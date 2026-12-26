@@ -5,6 +5,7 @@
 import {facingSurface} from "./armor-locations.mjs";
 import {BUSES_OFFERED} from "./oversized.mjs";
 import {DRAG_RACERS_OFFERED} from "./drag-racing.mjs";
+import {TRAILERS_OFFERED} from "./car-trailers.mjs";
 import {BOATS_OFFERED,BOAT_TARGET_SIZES} from "./boats.mjs";
 import {HOVERCRAFT_OFFERED,HOVER_TARGET_SIZES} from "./hovercraft.mjs";
 
@@ -19,6 +20,13 @@ const CAR=row(-1,-1,0),SMALL_CAR=row(-2,-2,-1),CYCLE=row(-3,-3,-2);
 export const BUS_TARGET_SIZES=Object.freeze({minibus:row(0,0,1),bus30:row(0,0,2),bus40:row(0,0,2)});
 // Drag racers (Compendium 1990 p. 75): lift-body drag racer uses the car row; rail dragster is +1 from sides and -1 from front or back.
 export const DRAG_TARGET_SIZES=Object.freeze({funnyCar:CAR,dragster:row(-1,-1,1)});
+// Car trailers (Compendium 1990 p. 29): 20'+ trailers use Trailer/Bus (+2 from side); 6'-15' use Car; mini uses Small Car.
+const LONG_TRAILER=row(0,0,2);
+export const CAR_TRAILER_TARGET_SIZES=Object.freeze({
+  trailerMini:SMALL_CAR,
+  trailer6Van:CAR,trailer6Flatbed:CAR,trailer10Van:CAR,trailer10Flatbed:CAR,trailer15Van:CAR,trailer15Flatbed:CAR,
+  trailer20Van:LONG_TRAILER,trailer20Flatbed:LONG_TRAILER,trailer25Van:LONG_TRAILER,trailer25Flatbed:LONG_TRAILER,trailer30Van:LONG_TRAILER,trailer30Flatbed:LONG_TRAILER
+});
 export const TARGET_SIZES=Object.freeze({
   subcompact:SMALL_CAR,compact:SMALL_CAR,
   midsize:CAR,sedan:CAR,luxury:CAR,wagon:CAR,pickup:CAR,camper:CAR,van:CAR,
@@ -27,6 +35,7 @@ export const TARGET_SIZES=Object.freeze({
   trikeLight:row(-3,-3,-2,-2),trikeMedium:row(-2,-2,-1,-2),trikeHeavy:row(-1,-1,-1,-2),trikeXL:row(-1,-1,0,-2),
   ...(BUSES_OFFERED?BUS_TARGET_SIZES:{}),
   ...(DRAG_RACERS_OFFERED?DRAG_TARGET_SIZES:{}),
+  ...(TRAILERS_OFFERED?CAR_TRAILER_TARGET_SIZES:{}),
   ...(BOATS_OFFERED?BOAT_TARGET_SIZES:{}),
   ...(HOVERCRAFT_OFFERED?HOVER_TARGET_SIZES:{})
 });
@@ -45,7 +54,7 @@ const PARTS_WITHOUT_FACING=Object.freeze(["turret","searchlight","rack","station
 // size counts for a shot at a part as well (the page's tire example; Sacha, 2026-12-26, for turrets and
 // searchlights); only a shot at the top armor itself takes the top's extra. A body with no row adds nothing.
 export function targetSizeModifier({body="",firerArc="front",side=firerArc,targetType="body"}={}) {
-  const size=targetType==="sidecar"?SIDECAR_SIZE:Object.hasOwn(TARGET_SIZES,body)?TARGET_SIZES[body]:Object.hasOwn(BUS_TARGET_SIZES,body)?BUS_TARGET_SIZES[body]:Object.hasOwn(TRUCK_TARGET_SIZES,body)?TRUCK_TARGET_SIZES[body]:Object.hasOwn(DRAG_TARGET_SIZES,body)?DRAG_TARGET_SIZES[body]:Object.hasOwn(BOAT_TARGET_SIZES,body)?BOAT_TARGET_SIZES[body]:Object.hasOwn(HOVER_TARGET_SIZES,body)?HOVER_TARGET_SIZES[body]:null;
+  const size=targetType==="sidecar"?SIDECAR_SIZE:Object.hasOwn(TARGET_SIZES,body)?TARGET_SIZES[body]:Object.hasOwn(BUS_TARGET_SIZES,body)?BUS_TARGET_SIZES[body]:Object.hasOwn(TRUCK_TARGET_SIZES,body)?TRUCK_TARGET_SIZES[body]:Object.hasOwn(DRAG_TARGET_SIZES,body)?DRAG_TARGET_SIZES[body]:Object.hasOwn(CAR_TRAILER_TARGET_SIZES,body)?CAR_TRAILER_TARGET_SIZES[body]:Object.hasOwn(BOAT_TARGET_SIZES,body)?BOAT_TARGET_SIZES[body]:Object.hasOwn(HOVER_TARGET_SIZES,body)?HOVER_TARGET_SIZES[body]:null;
   if(!size)return 0;
   // Only a shot at the armor of a truck's bed front takes that place's own figure.
   if(side==="bedFront"&&targetType==="body")return size.bedFront;

@@ -3,6 +3,7 @@
 // Dueltrack 1986 p. 23). Pure deterministic rules with no Foundry globals.
 // Both bodies stay gated behind DRAG_RACERS_OFFERED until live Foundry v14 verification passes on #186.
 import {choice,finite,nonnegative} from "./validation.mjs";
+import {isMiniTrailer} from "./car-trailers.mjs";
 
 // Whether the designer offers the lift-body drag racer and rail dragster bodies (matches BUSES_OFFERED / TRUCKS_OFFERED).
 export const DRAG_RACERS_OFFERED=false;
@@ -57,7 +58,7 @@ export function dragBodyRow(body) {
 // Compendium 1990 p. 75: rail dragsters use motorcycle tires in front (indices 0, 1) and car tires in back (2, 3).
 export function isSmallWheel(body,index=0) {
   const name=String(body??"");
-  return name.startsWith("cycle")||name.startsWith("trike")||(isDragster(name)&&index<2);
+  return name.startsWith("cycle")||name.startsWith("trike")||isMiniTrailer(name)||(isDragster(name)&&index<2);
 }
 
 // Compendium 1990 p. 75: if engine power factors exceed twice the loaded vehicle weight in pounds,

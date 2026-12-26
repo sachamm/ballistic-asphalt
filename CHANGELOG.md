@@ -12,6 +12,18 @@
   rifle or gyroslugger (+1 GE to host, shared turn firing except GS + URGS
   firing both in the same turn).
 
+- New gated Compendium car trailer bodies, construction, hitches and towing
+  rules (pp. 11, 16–17, 29, 58–59; gated behind `TRAILERS_OFFERED = false`
+  until live Foundry v14 verification on `#186`): all thirteen car trailer
+  bodies (mini cargo trailer and 6'–30' box and flatbed trailers), van
+  conversions (chilled, tanker with minimum armor and leak rates, dumper with
+  1/6 weapon cap and no top/turret), flatbed 4-space armored weapon box,
+  chassis-modified tongue DP, 10 armor locations and dual turrets on 20'+ box
+  trailers, towing hitches (light through extra-heavy, explosive and
+  quick-release, and hitch armor), Crash Table 3, two-counter movement and
+  jackknife rules, towing braking/reversing helpers, schema fields and record
+  locks (play services and sheet integration follow in Part 2b).
+
 - New aquatic personal gear from the Compendium (p. 47): speargun ($200
   unloaded, 2 GE, to-hit 8, 2 damage, 1 shot, 2-second / 10-phase reload,
   $15 standard spare spear or $20 spear with line at 1/3 GE each) and swim fins
