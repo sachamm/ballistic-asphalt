@@ -79,8 +79,8 @@ falling case, widths over 4 ft included. Tests: `tests/terrain.test.mjs`,
 `tests/obstacle-preview.test.mjs`.
 
 **Wide dry gullies (the coordinator's reading, not put to Sacha).** P. 24 also
-lets a vehicle cross a very wide gully with no water in it by driving down one
-side and up the other. Such a gully is not marked as a ditch Region: a ditch
+lets a vehicle cross a very wide gully with no water in it by descending into it
+and climbing out the far side. Such a gully is not marked as a ditch Region: a ditch
 Region always means the crossing rule above. The GM leaves the gully untagged,
 or marks its sides with other terrain as fits the scene. The terrain form's
 ditch fields say so. There is no new Region kind for it.
@@ -604,8 +604,8 @@ Tests: `tests/pedestrian-rubble-combat.test.mjs`.
 
 ### Water travel, December 21, 2026
 
-Classic p. 24 says that radical maneuvers are impossible in water: no maneuver
-whose original, unmodified difficulty is over D3 can be made. It also says
+Classic p. 24 limits how sharply a vehicle can maneuver in water: nothing rated
+over D3 before modifiers is allowed. It also says
 that water slows a vehicle by 5 mph per turn for each half foot of depth (for
 off-road suspension, each half foot over 1.5 ft). Classic p. 8 calls braking
 of 20 mph or more a maneuver (D2, D3, D5 and so on), so the cap covers braking
@@ -1265,8 +1265,8 @@ Sourced outcomes:
   (p. 21 TST). A Sideswipe never changes speed (p. 21, step 7), and the vehicle
   slides along an unbroken obstacle.
 - Hazards: one step per 10 mph of speed change for a Head-On and per 10 mph of
-  Swipe-Speed for a Sideswipe, at least D1 (pp. 20–21). The control roll is made
-  at the original speed through the same path as vehicle collisions.
+  Swipe-Speed for a Sideswipe, at least D1 (pp. 20–21). The control roll uses
+  the speed before the collision, through the same path as vehicle collisions.
 - Later phases still in contact are not new collisions (p. 20, which names
   sliding along a building as an example). The contact is recorded with the
   vehicle collision contacts and cleared at a phase end once the counter is
@@ -1574,9 +1574,9 @@ Tests: `tests/curbs-barriers-banking.test.mjs`.
 ## Evening-out, December 21, 2026 (Issue #12)
 
 Classic p. 14: after a maneuver that leaves the counter parallel to the grid
-lines, the owner may move it a fraction of a square in any direction so that
-it sits exactly on the grid lines. This is a D0 maneuver and changes neither
-speed nor handling. The `evenOut` encounter command and the sheet's "Even out
+lines, the owner may shift it by less than a square, in any direction, to line it up
+with the grid. The shift is rated D0 and leaves speed and handling
+unchanged. The `evenOut` encounter command and the sheet's "Even out
 onto the grid" control apply it:
 
 - The counter must face a multiple of 90 degrees, and its length and width
@@ -1809,8 +1809,8 @@ Implementation policies (not settled source contracts):
 Issue #37, after a live check found a falling vehicle could still brake, turn
 and fire without a penalty. Rechecked on the page image of Classic 2014, p. 16,
 the Falling text:
-- A vehicle cannot accelerate, decelerate, maneuver or jump while in flight,
-  and its weapons fire at −2.
+- In flight a vehicle keeps its speed and heading: no acceleration, braking,
+  maneuver or further jump. Its weapons fire at −2.
 - It keeps going forward meanwhile. The printed example has a car at 20 mph
   drive off a 1" cliff and hit the ground after 2" of forward movement, at the
   start of its move in the landing phase. A vehicle that goes over by its side
@@ -2443,7 +2443,7 @@ and are recorded in the December 24, 2026 grenade sections:
   direct 1-inch concussion injury, and see a night flash when sight and
   smoke/paint are clear. They are safe from irritant gas, breached armor or
   not (corrected for Sacha's ruling of December 24, 2026, Q4 on #19: people
-  inside cars are safe from tear gas). Direct
+  inside cars are safe from tear gas), unless it goes off inside with them. Direct
   blast-fragment penetration through breached vehicle armor remains an open
   scene-geometry contract.
 - **Buildings and destructible scene objects (`buildingGrenadeInteraction`,
@@ -2961,13 +2961,11 @@ physical ownership do not establish that a section has been implemented or check
 
 Sacha subsequently confirmed a starting physical collection; see
 [sourcebooks.md](sourcebooks.md). The [digital reference index](digital-editions.md)
-links the matching publisher listings and 25 free previews acquired outside Git.
+links the matching publisher listings and their 25 free previews.
 Preview coverage is partial and is not recorded as a complete rulebook reference.
 
-Sacha explicitly broadened the reference search beyond publisher-hosted copies
-to third-party scans, archives and mirrors for the owned collection. The
-[acquisition record](third-party-references.md) documents 19 downloaded PDFs,
-edition mismatches, image-only files and remaining gaps. Acquisition and OCR do
+The [reference editions list](third-party-references.md) records the exact editions,
+edition differences and titles without a full reference. Having a reference does
 not establish rules accuracy: verify page coverage and numbers against rendered
 pages before adding mechanics or data, and keep reference files outside Git.
 
@@ -2983,7 +2981,7 @@ copyright; 2041 catalogue). Its local extraction includes equipment, tournament
 restriction notes, jumping/falling, vehicle design and weapon summaries. Printed
 pages in selected content are PDF pages minus two. Joke equipment has a separate
 chunk profile and review flag; military and other vehicle-family content still
-requires edition/profile reconciliation. This acquisition adds no implemented rules.
+requires edition/profile reconciliation. It adds no implemented rules.
 
 The first additional Classic batch in module/data/equipment.mjs uses pp. 55-56
 for seven direct-fire presets, p. 58 for enhanced suppressant and the large
@@ -3521,8 +3519,7 @@ only its own level (see Grenade blast levels).
 A firer whose vehicle's occupants are blinded this turn takes the p. 27 "firer
 blinded by searchlight" −10. This applies to vehicle weapon fire, hand weapons
 fired from the vehicle, area sweeps and tripods fired by a tripod gunner inside
-the vehicle. Page 59 states no exemption: "A blinded character can still fire,
-but with a −10 modifier". Fixed automatic fire is exempt, consistent with its
+the vehicle. Page 59 states no exemption: blinded people may shoot, at −10. Fixed automatic fire is exempt, consistent with its
 exemption from personal impairment, because no character aims it (an
 interpretation). Area sweeps and tripods are never automatic, so the −10 always
 applies to them. Page 59 blinds "the driver and crew of another vehicle", and a
@@ -5559,8 +5556,8 @@ reconfiguration. When a save names no aimed weapon, the saved choice is kept
 while it still passes; otherwise the first passing type is stored. This is
 application integrity policy, not a source rule.
 
-Page 57 lets one link join any two or more pieces of equipment so that a single
-firing action activates them, including weapons together with other equipment.
+Page 57 lets one link join two or more items of any kind, and a single firing
+action then activates them all, including weapons together with other equipment.
 An ordinary link mixing weapons with raise/lower mechanisms is fired with one
 chosen direction for its mechanisms, using the crew member's firing action:
 - Its weapons follow every ordinary link rule; mechanisms take no part in the
@@ -5658,8 +5655,8 @@ the GM, as for the hand-weapon power pack.
   - The battery takes what its DP allow and the rest of the hit goes on to the
     wearer, as with the worn medical kit and field radio. The page says the
     battery is hit "instead"; read strictly, the wearer would take nothing.
-  - The fire die is rolled at the end of the turn in which the battery was
-    struck, once for each hit that struck it. The burn damage starts at the
+  - The fire die is rolled when the turn that saw the battery struck
+    ends, once for each hit that struck it. The burn damage starts at the
     end of the next turn, so the wearer has a turn to take it off.
   - Putting it on or taking it off is the tripod position change, and uses the
     turn's firing action, as picking it up does. Worn, it is 3 GE and powers
@@ -6250,12 +6247,12 @@ attached-sidecar passenger) in an active encounter. Sources and choices:
   and range modifiers, the five-inch thrown range, and a natural 2 or 3 meaning
   the grenade drops inside the vehicle. Classic p. 34 says any occupant may use
   a hand weapon in a turn they do not fire a vehicle weapon. The throw therefore
-  spends the shared crew firing action. Classic p. 25 gives the arc for hand
-  weapons fired from a car, truck or sidecar: the left or right side, chosen on
+  spends the shared crew firing action. Classic p. 25 gives a hand weapon
+  used from inside a car, truck or sidecar the left or right side arc, chosen on
   the sheet. A cycle driver throws in any direction.
-- Interpretation: p. 34 also has a general moving-vehicle hand-weapon penalty
-  (driver `-3`, others `-1`). The specific p. 35 grenade `-2` is applied instead
-  of it, not on top of it. This matches the on-foot profile, which uses the
+- Sacha's ruling, December 25, 2026 (#17): p. 34 also has a general
+  moving-vehicle hand-weapon penalty (driver `-3`, others `-1`). The specific
+  p. 35 grenade `-2` is applied instead of it, not on top of it. This matches the on-foot profile, which uses the
   specific grenade modifiers. Hand weapons get no computer aiming. The vehicle's
   current maneuver and crash fire penalties apply, as they do for the vehicle
   grenade launcher.
@@ -6347,7 +6344,10 @@ inside, without a mechanical outcome. Sacha decided the outcome on 2026-12-23
 - For blast-damage payloads, every interior component takes the full damage
   roll. Payloads with no blast damage do no component damage.
 
-Implementation choices, flagged for review:
+Sacha confirmed two readings below on December 25, 2026 (#17): a needle grenade
+inside damages the components, and an inside blast reaches the body's weapons,
+plants and cargo but not turret weapons or sidecar items. Tear gas inside is
+ruled too; see "Tear gas grenades" below. The rest are implementation choices:
 
 - One 1d6 is rolled. Each occupant gets a queued personal hit of the payload's
   personal damage for that roll (`grenadeBlastDamage`, "person"). It goes through
@@ -6357,8 +6357,7 @@ Implementation choices, flagged for review:
   outside blast counts them aboard.
 - The blast-damage payloads are those with a blast profile: fragmentation,
   needles, thermal and smoke-and-fire. Needles do no damage to vehicles outside,
-  but Sacha's wording covers every blast-damage payload, so a needle grenade
-  inside also damages the components. Smoke, paint, burning oil and the inert
+  but a needle grenade inside also damages the components (Sacha's ruling). Smoke, paint, burning oil and the inert
   device do no damage inside and place no cloud or fire field; the GM gets a
   report and resolves any other effect. A thermal or smoke-and-fire payload's
   fire chance inside is likewise left to the GM.
@@ -6366,7 +6365,7 @@ Implementation choices, flagged for review:
   the item components the existing interior-damage path can damage: the body's
   weapons (every mount but the turret), its power plants and its cargo items.
   Turret weapons sit in the turret and sidecar items are outside the body, so
-  neither is reached. Each loses the roll from its DP, and a rocket pod loses
+  neither is reached (Sacha's ruling). Each loses the roll from its DP, and a rocket pod loses
   two rockets per DP, as for any interior hit. The vehicle gets one queued
   interior hit that writes every component in one step of the existing
   pending-hit path, with the same retry markers. Armor, tires and the handling
@@ -7305,8 +7304,8 @@ Foundry.
 
 ## Concussion grenades, December 24, 2026 (Issue #19, slice 1)
 
-Classic (2014) p. 35. A concussion grenade does 1 point of damage to
-pedestrians and exposed cyclists within 1", and every person within 2" rolls
+Classic (2014) p. 35. A concussion grenade injures anyone on foot
+or exposed on a cycle within 1" for 1 point, and every person within 2" rolls
 1d6 on its effect table: unconsciousness of 10 minutes, 1 minute or 10
 seconds, and stunning (no vehicle or weapon controls) for 2 more minutes, 30
 seconds or 10 seconds; 7 or more has no effect. Occupants behind intact
@@ -7367,8 +7366,8 @@ The coordinator's readings (not Sacha's rulings):
 
 Implementation choices for the follow-up slice (open for review):
 - **Whether +3 cover stops the 1-point injury** is not settled by the ruling.
-  The book gives the 1 point to "pedestrians and exposed cyclists in a 1-inch
-  burst radius" and applies the modifiers to the effect roll. The code keeps
+  The book gives the 1 point only to people on foot or exposed on a cycle within
+  1 inch, and applies the modifiers to the effect roll. The code keeps
   the recorded burst-shielding readings: an occupant behind breached armor is
   not an exposed pedestrian or cyclist, so no injury; a window is a wall that
   stops movement and shields bursts like any other wall line (p. 28), so no
@@ -7464,7 +7463,7 @@ minute and affects weapon and laser fire as smoke does. Unprotected
 pedestrians and cyclists roll 1d6 once each turn they are in a cloud; results
 do not add up, the worst so far applies: on a 1, unconscious for 5 minutes; on
 2 to 4, -6 to hit and crawling only (3 squares a turn) for 1 minute; on 5 or
-6, -2 to hit for this turn and 3 more. Code: `module/rules/tear-gas.mjs`
+6, -2 to hit for four turns, counting this one. Code: `module/rules/tear-gas.mjs`
 (`tearGasRoll`, `tearGasExposed`, using the reviewed `irritantEffects`
 table), `module/services/tear-gas.mjs` (`tearGasExposures`) and
 `tearGasUpdate` in `module/services/personal-effects.mjs`. The cloud is the
@@ -7491,8 +7490,24 @@ The coordinator's readings (not Sacha's rulings):
   mask or combined optics, or working improved body armor.
 - A sidecar's passenger is protected by the sidecar, extending Sacha's
   concussion ruling. Sacha was not asked this about gas.
-- A tear gas grenade going off inside a vehicle is not ruled: nothing is
-  applied and no cloud is placed; the report sends it to the GM.
+
+Sacha's ruling, December 25, 2026 (#17): tear gas going off inside a vehicle
+affects everyone aboard without a gas mask, as if they were in the cloud. This
+replaces the earlier hand-off to the GM. A cloud outside still does not reach
+people inside a car. How it is built:
+- Everyone aboard means the crew and the attached-sidecar passenger seated in
+  that vehicle, as for the other grenades that go off inside.
+- The gas stays in the vehicle for the cloud's one minute. This follows from
+  "in the cloud"; Sacha was not asked about the time separately. The first
+  roll is at the end of the phase it goes off in, then one each turn, under
+  the same table and once-a-turn list as a cloud outside. Someone who gets out
+  stops rolling, and someone who gets in starts.
+- A second tear gas grenade inside starts the minute again; it adds no roll.
+- No cloud is placed on the scene, so nothing outside is affected and fire
+  from or at the vehicle is not modified. Opening a door or window, or a
+  breach in the armor, does not clear the gas.
+- The encounter keeps one record per gassed vehicle (`insideGas`), saved with
+  the detonation and dropped when it runs out or the encounter ends.
 
 Implementation choices:
 - The roll is made at the phase end, after that phase end's grenades have
@@ -8456,7 +8471,7 @@ landed on its roof, and all its tires took the vaulting damage.
 wheels, each tire takes the landing damage, as p. 16 says for a roll over an edge;
 with no tires left the underbody takes it.
 
-**End over end.** After "a tight bend or a hard swerve" the vehicle flips end over
+**End over end.** After a tight enough bend or hard enough swerve, the vehicle flips end over
 end from its front tires, so those take the 3d6. The page doesn't say how tight or
 hard. *Sacha's ruling, 2026-12-25:* D4 or more. *Our readings:* that is the
 maneuver's own difficulty from its angle, so a bend of 60 degrees or more, or a
@@ -9669,7 +9684,7 @@ Source: Compendium (1990) pp. 59, 64 and 82. Every number was read from the page
 - A 30-foot or 40-foot bus mounts weapons at the front, at the rear, and on the front or back half of a long side
   (pp. 59, 64). A weapon's mount names its place: `left` is the front half and `leftBack` the back half.
 - A weapon on a long bus fires through the arc of its own place, the same arcs a shot at that place uses (p. 64).
-- A dropped weapon cannot go on the front half of a bus (p. 64).
+- The front half of a bus cannot hold a dropped weapon (p. 64).
 - A bus takes a turret of up to four spaces and a rocket platform of up to three (p. 82).
 - A hit that gets through a back half reaches the weapons mounted on that half.
 
@@ -10142,8 +10157,8 @@ The weapon: 1 DP, $100, 50 lb, 1 space, 2 shots. It is sold with one of three lo
 | Cloud streamer, tear gas | $100, 25 lb | $300, 100 lb | Tear gas |
 | Cloud streamer, paint | $50, 10 lb | $200, 70 lb | Paint |
 
-**The rule.** A shot lays a straight cloud 5 inches long and ½ inch wide out from the side the weapon is mounted
-on. It is built from five ordinary 1 by ½ inch cloud counters laid end to end, using the smoke rocket's line
+**The rule.** A shot lays a straight cloud 5 inches long and ½ inch wide, starting at the weapon's own side of the
+vehicle. It is built from five ordinary 1 by ½ inch cloud counters laid end to end, using the smoke rocket's line
 (`module/rules/smoke-rockets.mjs`, weapon fields `smokeLine` and the new `lineKind`). The firer picks a ground point
 to give the direction, which must lie in the mount's firing arc; there is no to-hit roll. Each counter then works
 and clears exactly as a dropped smoke, tear gas or paint cloud does. The weapon is declared with the dropped
@@ -10320,7 +10335,7 @@ Source: Compendium, second edition (1990), p. 85. Each number was read from the 
 - No money moves when it is fitted: its price is part of the vehicle's total at the first build, and after
   that the GM settles the price by hand.
 
-**Cycles, added December 25, 2026.** The page says a cycle can use hubs but must buy two, one for each side.
+**Cycles, added December 25, 2026.** The page lets a cycle use hubs if it buys a pair, covering both sides.
 - Each of a cycle's two wheels has a hub position on its left and one on its right. Each hub is priced and
   weighed as any hub and has its own armor.
 - A side shot that reaches a wheel is rolled against the hub on that side only. A wheel hit from the front or
@@ -10958,7 +10973,7 @@ Source: Compendium, second edition (1990), pp. 77 and 90. Each number was read f
 
 Source: Compendium, second edition (1990), pp. 87 and 89. Each number was read from the page image.
 
-- The logic unit is $4,000, and a sensor for each weapon or set of linked weapons connected to it is $1,000. No
+- The logic unit is $4,000, and every connected weapon, or linked set, needs a $1,000 sensor. No
   weight or space (`module/rules/automatic-targeting.mjs`).
 - Each connected weapon has a critical range of 0 to 10 inches, set before combat or as a firing action.
 - When a solid object bigger than a basketball comes inside that range and into the weapon's arc, the weapon fires
@@ -12550,6 +12565,48 @@ Pure rules: `module/rules/special-movement.mjs` (`turnIntoSkid`), planned by `mo
 
 Sacha's ruling, December 25, 2026: where the point-defense charge halves a number, the half rounds up. How it
 treats armor is not yet answered, so the charge is not built.
+
+## Spike plates (Compendium, second edition, 1990, p. 80; issue #27)
+
+Read from the page image. A plate of spikes carried under a vehicle and dropped once.
+
+| Key | Our name | Price | Weight | Spaces | DP | Page |
+| --- | --- | --- | --- | --- | --- | --- |
+| `spikePlate` | Underbody spike plate | $200 | 50 lb | 1 | 4 | 80 |
+| `fakeSpikePlate` | Dummy underbody spike plate | $50 | 10 lb | 1 | 1 | 80 |
+
+- **Dropping it** is a firing action. The plate is a half-inch square counter centred under the vehicle that drops
+  it (`aimDrop` in `module/services/gameplay.mjs`). That vehicle is not harmed by it as it drives off.
+- **Touching it.** If any part of another vehicle's counter touches the plate, every tire takes two dice, or one
+  die if the tires are solid or plastic-core. No die is rolled to see whether the spikes strike, and only a touch
+  counts, not a near pass (`zoneEffect`, `zoneProximity`, `spikePlate` in `module/rules/hazards.mjs`).
+- **It stays.** Being driven over does not use it up or damage it.
+- **The dummy** looks the same on the map and does nothing to tires.
+- **Where it fits.** On the underbody only, and not under a cycle, a light trike, a reversed trike or a subcompact
+  (`construction` in `module/rules/construction.mjs`).
+- Both need the Compendium allowed in the world.
+
+**How it is stored.** A plate is a spike field with its own load (`plate` or `fakePlate`), so it is declared with
+the dropped weapons, cannot go on a tripod and lies hidden when it lands wholly in water, as tire spikes do. Each
+is a one-use item, replaced rather than reloaded, like a single rocket.
+
+**Readings, for Sacha to confirm.**
+- The dropping vehicle is spared by the same record that spares a spike layer from its own drop. The page's one
+  exception, being rammed onto its own plate, is not modelled apart from that: a vehicle that leaves its plate and
+  later comes back onto it, by its own driving or by being pushed, is struck like any other.
+- Racing slicks take double damage from a plate, as they do from tire spikes. The page does not say.
+- Solid and plastic-core truck tires take nothing from a plate, as p. 61 says of spikes.
+- A person on foot is not harmed by a plate: the page speaks only of tires. (Tire spikes can injure a walker.)
+- A plate cannot be shot away or cleared. The page gives no way to remove one.
+- The contact report names a "spike plate" for both, so a dummy is known for what it is once someone drives over
+  it and nothing happens. Its load is kept on the map's record, which every client receives; it is hidden from
+  view, not secret.
+
+**Not entered.** The large plate and its dummy (6 DP, $350, 100 lb; dummy $75): the page allows them only on buses
+and on semitrailers longer than 20 feet, and its 1 by 1/2 inch counter waits for those vehicles (#28).
+
+Saved worlds are unchanged: two new catalogue entries and two new values of a field's existing `load`. Tests:
+`tests/spike-plate.test.mjs`.
 
 ## The driver's seat side (Classic 2014 pp. 25 and 50-51; issue #34)
 

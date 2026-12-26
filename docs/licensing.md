@@ -1,9 +1,12 @@
 # Licensing and project identity
 
-Ballistic Asphalt is an independent, unofficial implementation of classic Car Wars
-for Foundry VTT. It is not affiliated with or endorsed by Steve Jackson Games.
-Car Wars identifies the game this project supports; its trademarks and publisher
-materials are not project-owned assets.
+Ballistic Asphalt is an independent, unofficial system for Foundry VTT, compatible with
+the classic Car Wars rules. It is not affiliated with or endorsed by Steve Jackson Games.
+
+Car Wars, Autoduel, AADA and Uncle Albert's are trademarks or registered trademarks of
+Steve Jackson Games Incorporated. They are used here only to identify the
+game this system is compatible with. These marks and publisher materials are not
+project-owned assets.
 
 ## Project license
 
@@ -38,6 +41,18 @@ license Steve Jackson Games' text, art, trademarks, or other publisher-owned
 material, or Foundry VTT itself. Separately identified third-party material and
 license texts retain their own terms. No additional linking exception is granted.
 
+GPL-3.0-only covers the project's original code, documentation and assets. Game
+mechanics, statistics and titles come from the publisher's games. The project claims
+no right in them and grants none. The `license` field in a data file under
+`docs/` has the same limits: it covers the project's own wording and arrangement
+of that file, and `licenseScope` says so beside it.
+
+## How the project is made
+
+The code, documentation and assets were written with AI assistance under Sacha's
+direction. The license grant covers whatever rights the contributors hold in the
+result. [Asset sources](../assets/SOURCES.md) names the tool behind each image.
+
 Preserve copyright, license, and warranty notices, and identify distributed
 modifications as required by the GPL. Ship LICENSE with every installable package.
 Provide the complete corresponding source for that exact release, including any
@@ -57,6 +72,9 @@ publisher text, scans, artwork, logos, and setting fiction out of the repository
 Assess specific equipment compilations and expressive table descriptions when
 adding them. Necessary mechanical outcomes are not categorically excluded from
 the implementation plan.
+
+[Asset sources](../assets/SOURCES.md) records who or what made each image, and the project
+checks and packaging refuse an image, font or sound without a matching record.
 
 The named stock vehicle designs printed in the books are their designers' own
 choices of parts. The project does not ship them, keep them as test data or

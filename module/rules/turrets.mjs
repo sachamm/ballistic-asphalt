@@ -32,8 +32,8 @@ export function streetLevelElevationCheck({targetHeightFeet,horizontalDistanceFe
   return horizontalDistanceFeet>targetHeightFeet?{allowed:true,reason:"distance-exceeds-height"}:{allowed:false,reason:"too-steep"};
 }
 
-// Classic p. 37: firing at a target on a higher level is at -1 for every ten
-// feet of height difference; firing down has no penalty.
+// Classic p. 37: shooting upward costs -1 per full ten feet of height;
+// firing down has no penalty.
 export function heightModifier(differenceFeet) {
   if(typeof differenceFeet!=="number"||!Number.isFinite(differenceFeet))throw new Error("Height difference must be a number of feet.");
   return differenceFeet>=10?-Math.floor(differenceFeet/10):0;

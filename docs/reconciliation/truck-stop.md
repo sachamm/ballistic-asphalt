@@ -1,6 +1,6 @@
 # Truck Stop (1983)
 
-Issue [#26](https://github.com/sachamm/ballistic-asphalt/issues/26). This compares the owned booklet with Classic (2014)
+Issue [#26](https://github.com/sachamm/ballistic-asphalt/issues/26). This compares the booklet with Classic (2014)
 and with the [1990 Compendium](compendium-1990.md). The [index](README.md) explains the columns.
 
 **Coverage.** PDF pages 4–12, and the rule changes and index on PDF 1, were read from the page image. PDF 2 and 3 (skills,
@@ -45,7 +45,7 @@ profile should start from the Compendium.
 | Antipersonnel charge after use | Half price to replace | No lower price given (p. 85) | 4 |
 | Hard braking in a rig | Over 30 mph in a turn goes straight to the rig crash table | Braked like a car (p. 18); the old rule stays for car trailers (p. 16) | 6 |
 | Rig crash table | Eleven results, from −1 to 9 | Same kinds of result spread up to 19, with worse ones added (p. 11) | 7 |
-| Losing the first tire of a pair on a trailer | D1 hazard | D2 (p. 9) | 7 |
+| First of a trailer's paired tires lost | D1 hazard | D2 (p. 9) | 7 |
 | Running over a small vehicle | Cycles, compacts and subcompacts | Adds light and medium trikes; ten-wheel trucks only run over cycles (p. 19) | 7 |
 | Ram damage | Doubled, tripled or quadrupled in three weight bands | One modifier that keeps rising with weight, about 1 for each 4,000 lbs (p. 18 points to the car rules); same as Classic (p. 19) | 7 |
 | Moving three squares a turn on top of a vehicle | 5 or more to stay on | 6 or more (p. 45) | 8 |

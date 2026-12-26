@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import { counterCorners, counterPoint, overlaps, sweptPoses } from "./geometry.mjs";
 import { choice, die, finite } from "./validation.mjs";
 import {FLAME_CLOUD,FLAME_MIST,FLAME_CLOUD_DAMAGE,FLAME_CLOUD_HAZARD,FLAME_CLOUD_FUSE,FLAME_CLOUD_BURN,FLAME_CLOUD_FIRE} from "./flame-clouds.mjs";
@@ -8,10 +9,14 @@ export function phaseStamp({turn, phase}) {
 }
 // What a dropper can be loaded with in place of its plain round (Compendium 1990, pp. 80-81; #27 step 3).
 // The load is kept on the weapon (`fieldLoad`) and on the field it lays (`load`); anything else is the plain round.
-export const FIELD_LOADS=Object.freeze({spikes:["explosive"],mine:["dummy","napalm","beacon"],improvedMine:["wideTrigger","flatCharge","napalm"],burningOil:["highTemperature"],paint:["glow"]});
+export const FIELD_LOADS=Object.freeze({spikes:["explosive","plate","fakePlate"],mine:["dummy","napalm","beacon"],improvedMine:["wideTrigger","flatCharge","napalm"],burningOil:["highTemperature"],paint:["glow"]});
 export const fieldLoad=(kind,load)=>FIELD_LOADS[kind]?.includes(load)?load:"";
+// A spike plate dropped under a vehicle, or its harmless look-alike (Compendium 1990 p. 80). It is kept as a spike
+// field with its own load, so it is dropped, declared and hidden by water as spikes are.
+export const SPIKE_PLATE_LOADS=Object.freeze(["plate","fakePlate"]);
+export const spikePlate=(kind,load)=>kind==="spikes"&&SPIKE_PLATE_LOADS.includes(load);
 // How near a tire must come to set a field off without touching it: a quarter inch, or half an inch for wide-trigger mines (p. 81).
-export const zoneProximity=(kind,load)=>["mine","improvedMine","spikes"].includes(kind)?fieldLoad(kind,load)==="wideTrigger"?0.5:0.25:0;
+export const zoneProximity=(kind,load)=>spikePlate(kind,load)?0:["mine","improvedMine","spikes"].includes(kind)?fieldLoad(kind,load)==="wideTrigger"?0.5:0.25:0;
 export function hazardTiming(kind,state,load="") {
   const stamp=phaseStamp(state);
   // High-temperature fuel burns for two turns, not five (p. 81).
@@ -78,6 +83,10 @@ export function zoneEffect(kind,{roll=6,adjacent=false,solid=false,plasticCore=f
   if(truck&&kind==="spikes"&&(solid||plasticCore))return {...zoneEffect(kind,{roll,adjacent,solid,plasticCore,load,fused}),tireDamage:"0",tireHalf:false};
   choice(kind,ZONE_KINDS,"road zone");die(roll);
   const triggered=fused&&["mine","improvedMine"].includes(kind)?!adjacent||roll<=4:roll<=(adjacent?2:4),loaded=fieldLoad(kind,load);
+  // A spike plate needs no die: every tire of a vehicle that touches it takes two dice, or one die if the tires are
+  // solid or plastic-core. It is not used up. The look-alike does nothing (p. 80).
+  if(loaded==="plate")return {road:0,hazard:0,tireDamage:solid||plasticCore?"1d6":"2d6",tireHalf:false,underbodyDamage:"0",consumed:false,burst:false,fireModifier:0,burnDuration:0,painted:false};
+  if(loaded==="fakePlate")return {road:0,hazard:0,tireDamage:"0",tireHalf:false,underbodyDamage:"0",consumed:false,burst:false,fireModifier:0,burnDuration:0,painted:false};
   // Explosive spikes go off under the vehicle that sets them off and are then gone; no burst (p. 80).
   if(loaded==="explosive")return {road:0,hazard:0,tireDamage:triggered?solid?"1d6-1":"1d6+1":"0",tireHalf:false,underbodyDamage:"0",consumed:triggered,burst:false,fireModifier:0,burnDuration:0,painted:false};
   // Dummy mines look like mines and do nothing; beacon mines harm nothing either (p. 80; module/rules/beacon-mines.mjs).

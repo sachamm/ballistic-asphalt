@@ -1,15 +1,15 @@
 # Compendium, second edition (1990)
 
-Issue [#26](https://github.com/sachamm/ballistic-asphalt/issues/26). This compares the owned scan with Classic (2014)
+Issue [#26](https://github.com/sachamm/ballistic-asphalt/issues/26). This compares the book with Classic (2014)
 and with what the repository can do. The [index](README.md) explains the columns and holds the ordered work list.
 
-**Coverage.** Every page of the 1990 scan was viewed. Printed page = PDF page − 1.
+**Coverage.** Every page of the 1990 book was viewed. Printed page = PDF page − 1.
 
 - Weapon, construction and gear numbers were compared by eye with Classic's text and our presets, not by script.
 - The movement chart and control table (pp. 4 and 6) were compared at reduced size and showed no difference. Check single
   cells again before building a Compendium profile from them.
 - Prices and statistics of new items are not copied here. Read them from the page when the item is entered.
-- The publisher's preview is of a later printing with different page numbers. Its page references do not fit this scan.
+- The publisher's preview is of a later printing with different page numbers. Its page references do not fit the 1990 book.
 
 ## Rules that differ from Classic (2014)
 
@@ -74,7 +74,7 @@ weapons.
 | Heavy-duty smoke, paint, oil and flaming oil | New | Larger counters | Part | 79 |
 | Ice dropper, two sizes | New | Ice counter that fire melts | Part | 79 |
 | Chaff dispenser, two sizes | New | Radar-guided fire | Yes | 79–80 |
-| Drop-spike plate, two sizes, and dummies | New | Underbody mount, one-use plate counter | No | 80 |
+| Drop-spike plate, two sizes, and dummies | New | Underbody mount, one-use plate counter | Part | 80 |
 | Junk dropper | New | Random debris counters | Part | 80 |
 
 ## Ammunition

@@ -1,7 +1,7 @@
 # Scan audit
 
-Issue [#25](https://github.com/sachamm/ballistic-asphalt/issues/25). This page records, for each acquired reference,
-whether the scan is complete, how printed page numbers map to PDF pages, and how the numbers this system uses compare
+Issue [#25](https://github.com/sachamm/ballistic-asphalt/issues/25). This page records, for each reference,
+whether the copy is complete, how printed page numbers map to PDF pages, and how the numbers this system uses compare
 with the printed page. It holds only our own findings. Page images, extracts and the audit scripts stay in the external
 library, under `scan-audit/`.
 
@@ -14,7 +14,7 @@ the book's own contents or index where it has one. The source PDFs matched their
 | Source | PDF pages | Complete | Printed page numbers |
 | --- | --- | --- | --- |
 | Classic (2014) | 64 | Yes | Same as the PDF page for 3–63. PDF 1, 2 and 64 have no number. |
-| Compendium, second edition (1990 scan) | 114 | Yes | PDF page − 1 for PDF 3–113 (printed 2–112). PDF 2 has no number; 1 and 114 are the covers. |
+| Compendium, second edition (1990) | 114 | Yes | PDF page − 1 for PDF 3–113 (printed 2–112). PDF 2 has no number; 1 and 114 are the covers. |
 | 2035 Catalog | 41 | **No: printed p. 40 is missing** | PDF page − 1 for PDF 3–40 (printed 2–39). PDF 2 has no number; 1 and 41 are the covers. |
 | 2036 Catalog Update | 42 | Yes | PDF page − 1 for PDF 4–41 (printed 3–40). PDF 2 and 3 have no number; 1 and 42 are the covers. |
 | 2038 Catalog Update | 41 | **No: printed p. 40 is missing** | PDF page − 1 for PDF 3–40 (printed 2–39). PDF 2 has no number; 1 and 41 are the covers. |
@@ -43,7 +43,7 @@ complete books. They are listed separately below.
 - **Classic (2014)** refers to an insert with the Weapon List and tables (pp. 26 and 28), record sheets (p. 52) and
   game maps (p. 5). The PDF does not contain them. The weapon figures themselves are printed on pp. 55–56.
 - **Compendium.** The text on p. 10 mentions an insert, and the back cover advertises eight extra pages of charts and
-  tables. The scan has no separate insert. I could not tell whether those eight pages are the record sheets on
+  tables. The reference copy has no separate insert. I could not tell whether those eight pages are the record sheets on
   pp. 100–107.
 - **2035 and 2038 Catalogs.** The missing page is the second half of the index in both: each index stops at the letter
   O. No equipment page is missing. The publisher preview of each catalogue includes that page. Its p. 39 matches ours, so
@@ -57,7 +57,7 @@ complete books. They are listed separately below.
     place comes from the page order.
   - Page map for the readable pages: PDF 4–11 are printed 3–10, PDF 13–21 are printed 14–22, PDF 23 is printed 26.
     These PDF numbers count only the 25 pages that open, in order.
-  - The book needs a better copy ([#24](https://github.com/sachamm/ballistic-asphalt/issues/24)).
+  - A complete copy is still needed ([#24](https://github.com/sachamm/ballistic-asphalt/issues/24)).
 - **Dueltrack p. 25** has faded figures in the maximum weight and top speed columns of the oversized gas engine table.
   They can still be read when enlarged. The table gives the large engine a top speed of 100, but the worked example on the
   same page uses 120. The control table on the back cover has dark shaded rows; enlarge it before copying figures.
@@ -97,9 +97,9 @@ contents pages in most cases and often a publisher advertisement. Only pages wit
 | Expansion Set 7 | 4 | None; one map sample |
 | Expansion Set 8 | 4 | None; one map sample |
 
-- **The Compendium preview comes from a later printing than our scan.** Its copyright line runs to 1998, and its contents
-  page runs to an index on p. 142. Our 1990 scan ends at p. 112. Page references to one do not fit the other. The later
-  printing also lists charts and tables from p. 134, which our scan does not have as a section.
+- **The Compendium preview comes from a later printing than the 1990 one used here.** Its copyright line runs to 1998, and its contents
+  page runs to an index on p. 142. The 1990 printing ends at p. 112. Page references to one do not fit the other. The later
+  printing also lists charts and tables from p. 134, which the 1990 printing does not have as a section.
 - **The Deluxe Edition preview** is of a later box that contains the Compendium. It is not a sample of the 1985 rulebook
   in the status table.
 - The Vehicle Guide 3 preview has none of the pages missing from our damaged file.

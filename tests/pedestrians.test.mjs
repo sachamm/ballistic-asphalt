@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {pedestrianSpeed,pedestrianAllowance,pedestrianStep,choosePace,tickPedestrian,resting,pedestrianSize,pedestrianTarget} from "../module/rules/pedestrians.mjs";

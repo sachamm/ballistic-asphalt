@@ -1,10 +1,10 @@
 # Deluxe Edition rulebook (1985)
 
-Issue [#26](https://github.com/sachamm/ballistic-asphalt/issues/26). This compares the owned scan with Classic (2014)
+Issue [#26](https://github.com/sachamm/ballistic-asphalt/issues/26). This compares the book with Classic (2014)
 and with the [1990 Compendium](compendium-1990.md). The [index](README.md) explains the columns.
 
 **Coverage.** The rules and equipment (printed pp. 8–52, and the off-road rules on p. 58) were read from the page image.
-Setup (p. 7) and the scenarios (pp. 53–57) were read as extracted text. Printed page = PDF page − 2. The scan is complete.
+Setup (p. 7) and the scenarios (pp. 53–57) were read as extracted text. Printed page = PDF page − 2. The copy is complete.
 Sample vehicles were not recalculated. The short starter rules (pp. 3–6) are a cut-down version of the same game and were
 not compared.
 
@@ -71,7 +71,7 @@ This was the whole game in 1985. The Compendium replaced it, so its numbers belo
 | Top speed of truck plants | Always 100 mph | By formula (Compendium p. 61) | 37 |
 | Refrigerated car trailer | More expensive, loses less space, loses some load | Compendium p. 58 | 40 |
 | Rig crash table | Results from −1 to 12 | Same kinds of result spread up to 19 (Compendium p. 11) | 41 |
-| Losing the first tire of a pair on a car trailer | D1 hazard | D2 (Compendium p. 17) | 43 |
+| First of a car trailer's paired tires lost | D1 hazard | D2 (Compendium p. 17) | 43 |
 | Helicopter top speed | 180 or 200 mph by plant | By formula (Compendium p. 72) | 48 |
 | Where a missed bomb lands | Its own rule by height | The grenade rule (Compendium p. 38) | 52 |
 

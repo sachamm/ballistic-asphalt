@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import { finite, nonnegative, choice } from "./validation.mjs";
 import { protectedInterior } from "./equipment.mjs";
 

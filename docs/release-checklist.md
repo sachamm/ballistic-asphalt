@@ -33,18 +33,25 @@ They do not authorize publishing, tagging, creating a draft or opening a channel
 | Configure the chosen repository, channel, version and stage | Script, once Sacha approves | `configure-release.mjs` on a task branch, reviewed and merged |
 | Rehearse without changing the version | Script | `rehearse-release.mjs` |
 | Source checks and behavioral tests | Script | `check.mjs` and `node --test tests/*.test.mjs`; CI repeats them |
-| Copied-prose check against the reference library | Script, run on Sacha's PC | `check-originality.mjs` with [every owned book](#copied-prose-texts); CI has no reference text |
+| Copied-prose check against the reference library | Script, run on Sacha's PC | `check-originality.mjs` with [every book](#copied-prose-texts); CI has no reference text. Record the result for the release commit |
+| Copied-prose check of issue and pull request text | Script, run on Sacha's PC | `check-github-text.mjs`; it only reports |
 | Content review: rulebook text, numeric tables and artwork origin | Review council on [#522](https://github.com/sachamm/ballistic-asphalt/issues/522) | It must have no open findings; see [licensing](licensing.md) |
 
 ### Copied-prose texts
 
-Run the check against the whole `full-text` folder of the external library:
+Both scripts read the `full-text` folder of the external library:
 
 ```sh
-node scripts/check-originality.mjs C:/Users/sacha/Projects/references/ballistic-asphalt/full-text
+node scripts/check-originality.mjs
+node scripts/check-github-text.mjs 2026-12-25
 ```
 
-The result must say 21 reference texts, one for each owned book:
+The date is optional and limits the second one to text changed since then.
+The library's `originality-lists/` folder holds `coined-names.txt`, names that only the
+planning documents may use, and `allowed-runs.txt`, titles and notices that may match.
+Keep both short lists there and not in Git.
+
+The result must say 21 reference texts, one for each book:
 
 - Rules: Classic (2014), Classic (1990, `car-wars-corebook`), Deluxe Edition
   (1985, `car-wars-book`), Compendium second edition, Sunday Drivers, Truck Stop
@@ -53,8 +60,8 @@ The result must say 21 reference texts, one for each owned book:
 - AADA Vehicle Guides 1, 2 and 3, and Combat Showcase.
 - AADA Road Atlases 1, 2, 3, 4 and 6.
 
-Do not use the library's `third-party` text files instead: six are empty because
-those scans are images only. The `ingest/books` copies leave prose out. After adding
+Do not use the library's other text files instead: some are empty because their
+pages are images only, and the `ingest/books` copies leave prose out. After adding
 a book to the library, run `full-text/build-full-text.mjs` there and update this list.
 Scanned text has recognition errors, so a clean result does not prove that nothing
 was copied. Keep any output that quotes a book out of Git and GitHub.

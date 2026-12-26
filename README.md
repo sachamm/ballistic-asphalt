@@ -2,9 +2,14 @@
 
 Classic vehicular combat for Foundry VTT v14.
 
-An independent, unofficial implementation of classic Car Wars. Not affiliated
-with or endorsed by Steve Jackson Games. All project code, explanatory wording,
-practice designs, arena layout and SVG artwork are original.
+An independent, unofficial system compatible with the classic
+[Car Wars](https://www.sjgames.com/car-wars/) rules. Not affiliated with or endorsed by
+Steve Jackson Games. All project code, explanatory wording, practice designs, arena
+layout and SVG artwork are original.
+
+Car Wars, Autoduel, AADA and Uncle Albert's are trademarks or registered trademarks of
+Steve Jackson Games Incorporated. They are used here only to identify the
+game this system is compatible with.
 
 ## Playable alpha 0.2.0-alpha.1 (not yet released)
 
@@ -40,7 +45,7 @@ step is required.
 ```powershell
 node --test tests/*.test.mjs
 node scripts/check.mjs
-node scripts/check-originality.mjs <external-reference-text-or-folder>
+node scripts/check-originality.mjs
 node scripts/check-foundry.mjs <installed-foundry-app-directory>
 node scripts/package.mjs
 ```
@@ -64,7 +69,7 @@ See [source decisions](docs/rules-sources.md), [licensing](docs/licensing.md), a
 [roadmap status](docs/roadmap.md). The [active TODO list](docs/todo.md) includes
 [classic sourcebook coverage](docs/sourcebooks.md). Publisher references stay
 in the [central external library](docs/reference-ingestion.md), outside Git and
-the install archive. A source scan checks for matching twelve-word prose passages;
+the install archive. A local source scan checks for runs of nine words shared with the books;
 short labels, numeric mechanics and artwork provenance are reviewed separately.
 No upstream implementation, publisher prose, rulebook files, artwork, logos or
 stock vehicle designs are bundled.
@@ -82,6 +87,9 @@ assets are licensed under the GNU General Public License, version 3 only
 The project is provided without warranty, including any implied warranty of
 merchantability or fitness for a particular purpose. See [LICENSE](LICENSE)
 for the full terms and [licensing](docs/licensing.md) for scope and source
-distribution requirements. Publisher material and Foundry itself are not covered
-by this grant. Nothing has been released yet, so the manifest's install and update
-links do not work; pushing source does not publish a tested Foundry release.
+distribution requirements. Publisher material, including the game's mechanics,
+statistics and titles, and Foundry itself are not covered by this grant. The code and
+documentation were written with AI assistance under Sacha's direction.
+
+Nothing has been released yet, so the manifest's install and update links do not work;
+pushing source does not publish a tested Foundry release.

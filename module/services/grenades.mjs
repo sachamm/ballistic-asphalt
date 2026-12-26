@@ -14,6 +14,7 @@ import {cycleRiderBlastPlan,foamGrenadeEffect,FOAM_GRENADE} from "../rules/grena
 import {concussionExposure,concussionOutcome} from "../rules/concussion-grenade.mjs";
 import {flashExposure} from "../rules/flash-grenade.mjs";
 import {PERSONAL_EFFECTS} from "../rules/personal-effects.mjs";
+import {gasInside} from "../rules/tear-gas.mjs";
 import {loadGrenadeFeed,consumeGrenadeRound} from "../rules/grenade-launcher.mjs";
 import {cloudSteps,spendShot} from "../rules/combat.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
@@ -325,7 +326,7 @@ export function cycleRiders(vehicle,token,state) {
 }
 // The people aboard this token's vehicle: its crew and attached-sidecar
 // passenger, each by aboardThisToken.
-function vehicleOccupants(vehicle,token,state) {
+export function vehicleOccupants(vehicle,token,state) {
   const sidecar=(vehicle.system.design?.sidecar&&vehicle.system.sidecar?.attached&&vehicle.system.sidecar?.passengerId)||"",people=new Map();
   for(const id of [...(vehicle.system.crew??[]).map(member=>member?.actorId),sidecar]) {
     const person=id&&game.actors?.get(id);
@@ -618,8 +619,8 @@ async function detonateInside(grenade,scene,state,deps) {
   if(!carrier)return `${grenade.type} grenade went off inside a vehicle that is no longer on its scene; GM resolves its effects.`;
   const pose=deps.tokenPose(token).pose;grenade.position={x:pose.x,y:pose.y};
   if(STATUS_BURSTS[grenade.type]){const planned=await STATUS_BURSTS[grenade.type](grenade,scene,state,deps,{inside:token});state.pending.push(...planned.hits);return planned.report;}
-  // Tear gas inside a vehicle has no ruling yet: nothing is applied or placed.
-  if(grenade.type==="irritant")return `irritant grenade went off inside ${carrier.name}: tear gas inside a vehicle is not automated (Classic p. 36 describes a cloud in the open); GM resolves its occupants' exposure. No cloud is placed.`;
+  // Tear gas fills the vehicle (Sacha, 2026-12-25): everyone aboard rolls at this phase end and once a turn while it lasts.
+  if(grenade.type==="irritant"){state.insideGas=gasInside(state.insideGas,carrier.uuid,state);return `irritant grenade went off inside ${carrier.name}: tear gas fills it for one minute; while it lasts, everyone aboard without a gas mask rolls once a turn. No cloud is placed outside.`;}
   if(!interiorBlastPayload(grenade.type))return `${grenade.type} grenade went off inside ${carrier.name}; it does no blast damage, so nothing is damaged; GM resolves any other effect inside (no automatic cloud).`;
   const damage=await deps.roll("1d6"),cause="grenade blast inside the vehicle",hits=[],reports=[];
   for(const person of vehicleOccupants(carrier,token,state)) {
@@ -728,7 +729,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   if(actor.system.destroyed)throw new Error("The vehicle is destroyed.");
   const weapon=actor.items.get(payload.itemId),data=weapon?.system;
   if(weapon?.type!=="weapon"||data.kind!=="grenadeLauncher"||data.location==="cargo")throw new Error("Choose an installed vehicle grenade launcher.");
-  if(data.onSidecar&&!actor.system.sidecar?.attached)throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
+  if(data.onSidecar&&!actor.system.sidecar?.attached)throw new Error("A detached sidecar's weapons cannot fire.");
   if((data.quantity??1)!==1)throw new Error("Split grouped launchers into individual records before firing.");
   requireWeaponMount(actor.items.contents,data);
   const gunner=crewActor(actor,payload.person,"driver");

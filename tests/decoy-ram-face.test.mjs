@@ -16,8 +16,8 @@ const increment=(design,items=[decoy()])=>{
   return {cost:fitted.cost-bare.cost,weight:fitted.weight-bare.weight,errors:fitted.errors};
 };
 
-// Classic p. 57: a decoy face costs and weighs as much as five points of the
-// vehicle's front armor, including special-material modifiers. Mid-size armor
+// Classic p. 57: a decoy face has the price and weight of five front armor
+// points on that vehicle, including special-material modifiers. Mid-size armor
 // is $16 and 8 lb per plastic point (p. 49); each value below is worked by hand.
 test("decoy ram face prices as five front armor points of the vehicle's material",()=>{
   const midsize={body:"midsize",armor:{front:10}};

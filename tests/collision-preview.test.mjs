@@ -33,10 +33,10 @@ test("ram formulas match the collision command's",()=>{
 test("the plan states each vehicle's damage factors, speeds after, hazards and the GM's departures from contact",()=>{
   const selected={type:"head-on",opposite:false,derived:["sideA"],differences:[{field:"type",selected:"head-on",geometry:"t-bone"},{field:"rammer",selected:"A",geometry:"B"}]};
   const result={speed:60,dice:{count:7,modifier:0},dmA:2/3,dmB:1,speedA:0,speedB:15,hazardA:6,hazardB:3};
-  assert.equal(collisionPlanText({nameA:"Kart",nameB:"Hotshot",selected,result,sideA:"front",sideB:"front",ramplateA:true,spikesB:true,finalSpeedA:0,finalSpeedB:-15}),
-    "Planned head-on: Kart's front against Hotshot's front (from counter contact: own facing). Impact 60 mph: 7d6 ram damage, rolled once for both. "
-    +"Hotshot takes the roll × 2/3 (Kart's DM) × 2 (Kart's ramplate), rounded down; Kart takes (the roll + 1d6 for Hotshot's bumper spikes) × 1 (Hotshot's DM) × 1/2 (Kart's ramplate), rounded down. "
-    +"Speeds after: Kart 0 mph, Hotshot -15 mph. Control hazards: Kart D6, Hotshot D3. "
+  assert.equal(collisionPlanText({nameA:"First car",nameB:"Second car",selected,result,sideA:"front",sideB:"front",ramplateA:true,spikesB:true,finalSpeedA:0,finalSpeedB:-15}),
+    "Planned head-on: First car's front against Second car's front (from counter contact: own facing). Impact 60 mph: 7d6 ram damage, rolled once for both. "
+    +"Second car takes the roll × 2/3 (First car's DM) × 2 (First car's ramplate), rounded down; First car takes (the roll + 1d6 for Second car's bumper spikes) × 1 (Second car's DM) × 1/2 (First car's ramplate), rounded down. "
+    +"Speeds after: First car 0 mph, Second car -15 mph. Control hazards: First car D6, Second car D3. "
     +"Differs from counter contact: type head-on (contact: t-bone); rammer this vehicle (contact: the other vehicle).");
   // A sideswipe names its direction; an impact with no dice gives no damage line.
   const swipe={type:"sideswipe",opposite:true,derived:["type","opposite"],differences:[]};
