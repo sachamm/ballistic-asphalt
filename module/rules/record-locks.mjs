@@ -112,9 +112,13 @@ export const LOCKED_SERVICE="A vehicle's service funds, ledger and parts invento
 export const LAND_WHEELS_MIN="Land vehicles require at least two wheels.";
 export function vehicleUpdateRefusal(actor,changes,user,options={}) {
   if(actor?.type!=="vehicle")return null;
-  const nextBody=changes?.["system.design.body"]??changes?.system?.design?.body??actor.system?.design?.body;
-  const nextWheels=changes?.["system.design.wheels"]??changes?.system?.design?.wheels;
-  if(nextWheels!==undefined&&!isWaterBody(nextBody)&&Number(nextWheels)<2)return LAND_WHEELS_MIN;
+  const changedBody=changes?.["system.design.body"]??changes?.system?.design?.body;
+  const changedWheels=changes?.["system.design.wheels"]??changes?.system?.design?.wheels;
+  if(changedBody!==undefined||changedWheels!==undefined) {
+    const nextBody=changedBody??actor.system?.design?.body;
+    const nextWheels=changedWheels??actor.system?.design?.wheels;
+    if(nextWheels!==undefined&&!isWaterBody(nextBody)&&Number(nextWheels)<2)return LAND_WHEELS_MIN;
+  }
   if(user?.isGM)return null;
   const paths=changedSystemPaths(changes,options);
   const keptService=serviceUnchanged(actor,changes,options);

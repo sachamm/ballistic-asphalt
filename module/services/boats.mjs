@@ -33,6 +33,24 @@ function boatStateOf(actor) {
   return saved && typeof saved === "object" ? structuredClone(saved) : {};
 }
 
+// Records a water body's forward/reverse distance and left/right maneuvers during a turn for breach flooding (p. 66).
+export function recordBoatMove(boatState, {kind = "straight", distance = 0, reverse = false, angle = 0, drift = 0} = {}) {
+  const next = boatState && typeof boatState === "object" ? structuredClone(boatState) : {};
+  const dist = Number.isFinite(distance) && distance > 0 ? distance : 0;
+  if (dist > 0) {
+    if (reverse) next.turnReverseInches = (next.turnReverseInches ?? 0) + dist;
+    else next.turnForwardInches = (next.turnForwardInches ?? 0) + dist;
+  }
+  if (kind === "bend" || kind === "pivot") {
+    if (angle < 0) next.turnLeftManeuvers = (next.turnLeftManeuvers ?? 0) + 1;
+    else if (angle > 0) next.turnRightManeuvers = (next.turnRightManeuvers ?? 0) + 1;
+  } else if (kind === "drift") {
+    if (drift < 0) next.turnLeftManeuvers = (next.turnLeftManeuvers ?? 0) + 1;
+    else if (drift > 0) next.turnRightManeuvers = (next.turnRightManeuvers ?? 0) + 1;
+  }
+  return next;
+}
+
 function breachedFacings(actor) {
   const armor = actor.system.armor ?? {};
   const breached = {};
@@ -85,6 +103,7 @@ export async function boatAction(actor, action, payload, state, user, deps) {
 
   if (action === "boatSeaState") {
     deps.requireGM(user);
+    if (!state?.active) throw new Error("Start an encounter before setting sea state.");
     const current = state.seaState ?? "calm";
     const target = choice(payload.seaState, SEA_STATE_ORDER, "sea state");
     if (!payload.force && !validSeaStateStep(current, target)) {
@@ -101,8 +120,6 @@ export async function boatAction(actor, action, payload, state, user, deps) {
 
   if (action === "boatBilgePump") {
     if (!isBoatHull(body)) throw new Error("Personal watercraft do not carry bilge pumps.");
-    const pumps = activeBilgePumpCount(actor);
-    if (pumps < 1) throw new Error("This boat has no working bilge pump installed.");
     const enable = payload.enabled !== false;
     if (!enable) {
       const next = {...boat, bilgePumpOn: false};
@@ -110,6 +127,8 @@ export async function boatAction(actor, action, payload, state, user, deps) {
       if (!saved.saved) throw new Error(`${actor.name}: could not save bilge pump state.`);
       return `${actor.name}: bilge pump switched off.`;
     }
+    const pumps = activeBilgePumpCount(actor);
+    if (pumps < 1) throw new Error("This boat has no working bilge pump installed.");
     const person = deps.crewActor(actor, payload.person, "driver");
     if (!conscious(person.system) || !controlsAvailable(person.system)) throw new Error("This crew member cannot act.");
     if (deps.barredPassenger(actor.system, person.id)) throw new Error("Passengers cannot operate bilge pumps.");
@@ -125,6 +144,7 @@ export async function boatAction(actor, action, payload, state, user, deps) {
     const mode = choice(payload.mode ?? "drop", ["drop", "retrieve", "cut"], "anchor command");
     if (mode === "drop") {
       if (boat.anchorLost) throw new Error("This boat's anchor chain broke; replace the anchor before dropping it again.");
+      if (boat.anchor?.deployed) throw new Error("The anchor is already deployed.");
       const depth = nonnegative(payload.waterDepth ?? 1, "Water depth");
       const next = {...boat, anchor: {deployed: true, depth, descended: 0, bottomed: false}};
       const saved = await confirmedWrite(() => actor.update({"system.turnState.boat": replace(next)}), () => sameFacts(actor.system.turnState?.boat ?? null, next));
@@ -160,6 +180,7 @@ export async function boatAction(actor, action, payload, state, user, deps) {
       await spendFiringActionAndSaveBoat(actor, person, key, next, {}, deps);
       return `${actor.name}: ${person.name} cuts the sea anchor loose (firing action).`;
     }
+    if ((boat.seaAnchor.retrievingTurns ?? 0) > 0) throw new Error("Sea anchor retrieval is already in progress.");
     const next = {...boat, seaAnchor: {...boat.seaAnchor, retrievingTurns: BOAT_EQUIPMENT.seaAnchor.retrieveSeconds}};
     const saved = await confirmedWrite(() => actor.update({"system.turnState.boat": replace(next)}), () => sameFacts(actor.system.turnState?.boat ?? null, next));
     if (!saved.saved) throw new Error(`${actor.name}: sea anchor retrieval was not saved.`);
@@ -171,17 +192,29 @@ export async function boatAction(actor, action, payload, state, user, deps) {
     if (operation === "unground") {
       if (!boat.aground) throw new Error("This craft is not currently aground.");
       if (boat.permanentlyStuck) throw new Error("This craft is permanently stuck and requires outside salvage help.");
+      const nowTime = typeof game.time?.worldTime === "number" ? game.time.worldTime : null;
+      const last = boat.ungroundAttemptAt;
+      if (last) {
+        const sameEncounter = last.encounter === state.id;
+        const elapsedTurns = sameEncounter && typeof last.turn === "number" ? state.turn - last.turn : 0;
+        const elapsedTime = nowTime !== null && typeof last.worldTime === "number" ? nowTime - last.worldTime : 0;
+        if (elapsedTime < 3600 && (!sameEncounter || elapsedTurns < 3600)) {
+          throw new Error("An ungrounding attempt can only be made once per hour.");
+        }
+      }
       const roll2d = await deps.roll("2d6");
       const twoPropellers = (actor.system.design.propellers ?? 0) === 2 && !actor.system.design.jetDrive;
       const res = boatUngroundRoll({body, roll: roll2d.total, twoPropellers, propsDamaged: Boolean(boat.propsDamaged)});
-      const next = {...boat, aground: !res.freed, permanentlyStuck: res.permanentlyStuck};
+      const attempt = {encounter: state.id, turn: state.turn, worldTime: nowTime};
+      const next = {...boat, aground: !res.freed, permanentlyStuck: res.permanentlyStuck, ungroundAttemptAt: attempt};
       const saved = await confirmedWrite(() => actor.update({"system.turnState.boat": replace(next)}), () => sameFacts(actor.system.turnState?.boat ?? null, next));
       if (!saved.saved) throw new Error(`${actor.name}: ungrounding result was not saved.`);
       if (res.permanentlyStuck) return `${actor.name}: ungrounding roll natural 2 — permanently stuck; requires outside salvage help.`;
       return `${actor.name}: ungrounding roll 2d6=${roll2d.total} (mod ${res.modifier >= 0 ? `+${res.modifier}` : res.modifier}, total ${res.total}) — ${res.freed ? "freed from the bottom!" : "remains aground (try again in 1 hour)."}`;
     }
     deps.requireGM(user);
-    const depth = nonnegative(payload.waterDepth ?? 0, "Water depth");
+    if (payload.waterDepth === undefined || payload.waterDepth === null) throw new Error("Provide a water depth for the grounding check.");
+    const depth = nonnegative(payload.waterDepth, "Water depth");
     const bottom = choice(payload.bottom ?? "soft", ["soft", "hard"], "bottom type");
     const hardDie = bottom === "hard" ? (await deps.roll("1d6")).total : null;
     const propDie = !actor.system.design.jetDrive ? (await deps.roll("1d6")).total : null;
@@ -271,16 +304,6 @@ export async function boatEndTurn(actor, state, update, {roll, designFor}) {
   let speed = Math.abs(update["system.speed"] ?? actor.system.speed ?? 0);
   const sign = Math.sign((update["system.speed"] ?? actor.system.speed) || 1);
 
-  // Hydrofoils automatically rise at 35+ mph and settle below 35 mph (p. 68).
-  if (design.hydrofoils) {
-    const shouldRaise = speed >= HYDROFOIL_LIFT_SPEED && !boat.capsized;
-    if (Boolean(boat.foilsRaised) !== shouldRaise) {
-      boat.foilsRaised = shouldRaise;
-      changed = true;
-      reports.push(`${actor.name}: hydrofoils ${shouldRaise ? "lift the hull out of the water (draft 0\", +20 mph top speed, +1 HC)" : "settle back into the water"}.`);
-    }
-  }
-
   // Standard anchor descent / bottomed deceleration / chain break (p. 24).
   if (boat.anchor?.deployed) {
     let bottomed = Boolean(boat.anchor.bottomed);
@@ -344,6 +367,17 @@ export async function boatEndTurn(actor, state, update, {roll, designFor}) {
         delete boat.keelRightingTurns;
         reports.push(`${actor.name}: weighted keel rights the capsized hull (operational next turn).`);
       }
+    }
+  }
+
+  // Hydrofoils automatically rise at 35+ mph and settle below 35 mph (p. 68), evaluated AFTER turn-end speed reductions
+  // and BEFORE flooding checks so draft and breach intake reflect the final turn-end state.
+  if (design.hydrofoils) {
+    const shouldRaise = speed >= HYDROFOIL_LIFT_SPEED && !boat.capsized;
+    if (Boolean(boat.foilsRaised) !== shouldRaise) {
+      boat.foilsRaised = shouldRaise;
+      changed = true;
+      reports.push(`${actor.name}: hydrofoils ${shouldRaise ? "lift the hull out of the water (draft 0\", +20 mph top speed, +1 HC)" : "settle back into the water"}.`);
     }
   }
 

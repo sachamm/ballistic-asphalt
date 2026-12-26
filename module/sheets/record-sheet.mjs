@@ -2036,7 +2036,7 @@ function recordSheet(Base) {
       const oversizedChoices=busChoices??truckChoices;
       const boatStatus=vehicle&&isWaterBody(document.system.design.body)?(()=>{
         const b=document.system.turnState?.boat??{};
-        const seaKey=state.seaState??"calm";
+        const seaKey=state?.seaState??"calm";
         const draft=boatDraft(document.system.design.body,{hydrofoils:Boolean(document.system.design.hydrofoils),foilsRaised:Boolean(b.foilsRaised),weightedKeel:Boolean(document.system.design.weightedKeel)});
         return {
           draft,
