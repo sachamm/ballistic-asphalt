@@ -2,7 +2,7 @@
 // A refit keeps each removed tire's specification and damage (Classic pp. 41, 50).
 import {TIRE_FLAGS as FLAGS,tireLayout,tireType,tireSize,splitAxles,wheelSpec,sameType,refitLayout} from "./tire-fit.mjs";
 import {FRONT_SLICK_REFUSAL,isDragRacer,isDragster} from "./drag-racing.mjs";
-import {isMiniTrailer} from "./car-trailers.mjs";
+import {isCarTrailer,isMiniTrailer} from "./car-trailers.mjs";
 import {SLICK_SOURCE} from "./racing-slicks.mjs";
 import {SNOW_TIRE_SOURCE} from "./snow-tires.mjs";
 import {requireAllowedSource} from "./publications.mjs";
@@ -58,7 +58,7 @@ export function fitStoredTire(design,stock,index=0,allowed) {
   const stored=stock.tireSpec;
   if(stored?.size&&tireSize(stored.size)!==tireSize(design.body,index))throw new Error("This tire is the wrong size for the vehicle body.");
   const current=currentTireSpec({...design,...tireType(wheelSpec(design,index))},index);
-  if(!stored?.tire||stored.cycle!==current.cycle||(!stored.size||!splitAxles(design))&&!sameTireSpec(stored,current))
+  if(!stored?.tire||stored.cycle!==current.cycle||(!stored.size||(!splitAxles(design)&&!isCarTrailer(design.body)))&&!sameTireSpec(stored,current))
     throw new Error("The salvaged tire must match the vehicle's tire specification.");
   const spec=tireType(stored),profile=tireUnitProfile(design,spec,{index});
   checkTireSources(spec,allowed,current);

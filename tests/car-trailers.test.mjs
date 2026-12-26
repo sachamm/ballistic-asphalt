@@ -488,4 +488,22 @@ test("pure rules regressions: move-plan caps, skidFishtail readiness, flatbed ar
   // Codex P2 #4: armorTypeChangePlan blocks body plastic armor-type change while hitchArmor > 0.
   const hitchCarDesign=towingCarDesign({hitch:"standard",hitchArmor:5,armorType:"plastic"});
   assert.throws(()=>armorTypeChangePlan({design:hitchCarDesign,section:"body",layer:"plastic",armorType:"fireproof",armor:{front:{value:20,max:20,metal:0,metalMax:0}}}),/Hitch armor shares the vehicle's armor type/);
+
+  // Codex P2 #5: sized stored tire of a different spec fits individually onto a car trailer without enabling splitAxles.
+  const van15Std=vanTrailerDesign("trailer15Van",{crew:0,tire:"standard"});
+  const van15Res=vanTrailerDesign("trailer15Van",{crew:0,tire:"resistant"});
+  const resDP=tireUnitProfile(van15Res).dp;
+  const salvagedRes=removedTireEntry({label:"Rear Left",value:resDP,max:resDP},van15Res,"inv-res","Resistant",0);
+  const nextWheelTires=fitStoredTire(van15Std,salvagedRes,0);
+  assert.equal(nextWheelTires.length,1);
+  assert.equal(nextWheelTires[0].tire,"resistant");
+  assert.equal(construction({...van15Std,wheelTires:nextWheelTires}).tireMismatch,true);
+
+  // Codex P2 #6: extra magazines and component armor on a flatbed weapon count toward the 4-space armored box limit.
+  const bigGunWithMag={_id:"w-mag",type:"weapon",system:{...structuredClone(PRESETS.gun.system),mount:"rear",spaces:4,magazines:[{id:"m1",ammunition:{value:10,max:10}}]}};
+  const overMagBox=construction(flatbedDesign("trailer10Flatbed",{crew:0,bedBox:true,items:[bigGunWithMag]}));
+  assert.ok(overMagBox.errors.some(e=>e.includes(`at most ${FLATBED_BOX_SPACES} spaces`)));
+  const bigGunWithCA={_id:"w-ca",type:"weapon",system:{...structuredClone(PRESETS.gun.system),mount:"rear",spaces:4,componentArmor:{value:10,max:10}}};
+  const overCABox=construction(flatbedDesign("trailer10Flatbed",{crew:0,bedBox:true,items:[bigGunWithCA]}));
+  assert.ok(overCABox.errors.some(e=>e.includes(`at most ${FLATBED_BOX_SPACES} spaces`)));
 });

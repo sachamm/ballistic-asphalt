@@ -343,7 +343,7 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
   const mountSpaces = Object.fromEntries([...bodyFacings(body), ...TURRET_MOUNTS].map(mount => [mount,0]));
   let cargoUsed = 0;
   // Of that, what the weapons and the turret fixed to a truck's bed take, and the weapons' share of it.
-  let bedFixed = 0, bedWeaponSpaces = 0;
+  let bedFixed = 0, bedWeaponSpaces = 0, trailerWeaponSpaces = 0;
   // Cargo that fell off with a destroyed cargo rack is no longer on the vehicle (Catalog from Hell p. 79).
   items = items.filter(item => !droppedCargo(item));
   const guardErrors=[],guardCorners=[];
@@ -362,7 +362,7 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
     // the turret that stands on the bed.
     // A weapon in the bed's turret rides in the turret, but its extra magazines are in the bed.
     const inBed = truck && data.location !== "cargo" && (item.type === "weapon" ? isBedFacing(data.mount) || rearCorner(data.mount) || data.mount === BACK_TURRET : data.kind === "turret" && data.mount === BACK_TURRET);
-    const take = amount => { if (inBed) { cargoUsed += amount; bedFixed += amount; if (item.type === "weapon") bedWeaponSpaces += amount; } else usedSpaces += amount; };
+    const take = amount => { if (inBed) { cargoUsed += amount; bedFixed += amount; if (item.type === "weapon") bedWeaponSpaces += amount; } else { usedSpaces += amount; if (carTrailer && item.type === "weapon" && !podded(item)) trailerWeaponSpaces += amount; } };
     let launcherFeeds = null;
     if (launcher) {
       try { launcherFeeds = grenadeLauncherFeeds(data); } catch (error) { guardErrors.push(error.message); }
@@ -546,14 +546,14 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
     if(trailerConversion === "tanker" && allowedPlaces.some(face => !tankerLocationMeetsMinimum(armor[face] ?? 0, metal[face] ?? 0))) {
       errors.push("A tanker trailer needs at least 20 points of plastic armor (or 4 points of metal armor) in each location.");
     }
-    const trailerWeaponSpaces = Object.values(mountSpaces).reduce((sum, value) => sum + value, 0);
+    const totalTrailerWeaponSpaces = trailerWeaponSpaces + (mountSpaces.turret ?? 0) + (mountSpaces.turretBack ?? 0);
     if(isFlatbedTrailer(body)) {
-      if(trailerWeaponSpaces > 0 && !bedBox)errors.push("Weapons on a flatbed trailer require an armored box.");
-      if(bedBox && trailerWeaponSpaces > FLATBED_BOX_SPACES)errors.push(`A flatbed trailer's armored box holds at most ${FLATBED_BOX_SPACES} spaces of weapons.`);
+      if(totalTrailerWeaponSpaces > 0 && !bedBox)errors.push("Weapons on a flatbed trailer require an armored box.");
+      if(bedBox && totalTrailerWeaponSpaces > FLATBED_BOX_SPACES)errors.push(`A flatbed trailer's armored box holds at most ${FLATBED_BOX_SPACES} spaces of weapons.`);
     }
     if(trailerConversion === "dumper") {
       if(fitted.some(data => data.mount === "top" || data.mount === "topBack"))errors.push("A dumper trailer has no top to mount a weapon on.");
-      if(trailerWeaponSpaces > dumperWeaponLimit(spaces))errors.push(`A dumper trailer can devote at most one sixth of its spaces (${dumperWeaponLimit(spaces)}) to weapons.`);
+      if(totalTrailerWeaponSpaces > dumperWeaponLimit(spaces))errors.push(`A dumper trailer can devote at most one sixth of its spaces (${dumperWeaponLimit(spaces)}) to weapons.`);
     }
   }
   if(truck) {
