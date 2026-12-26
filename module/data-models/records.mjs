@@ -91,6 +91,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       tow: state(),
       sidecar: state(),
       doors:state(),
+      autopilot:new SchemaField({engaged:flag(),route:text(),cruise:number({min:0}),passing:number({min:0}),turning:number({min:0})}),
       ignition:new SchemaField({running:new BooleanField({initial:true}),operation:state()}),
       conditions:new SchemaField({surface:new StringField({initial:"paved"}),weather:new StringField({initial:"dry"}),bank:new StringField({initial:"flat"})}),
       // Whether the counter's wheels ended its last move on different surfaces (#245).
@@ -297,7 +298,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       burstRadius:number({min:0}),
       tripodShield:resource(),
       tripodLinked:new ArrayField(new SchemaField({profile:text(),rounds:count(),lastFired:text(),lastTarget:text(),sustained:count()})),
-      link: text(), lastFired: text(), lastTarget: text(), sustained: count()
+      weaponCover: flag(), coverClosed: flag(), coverTurn: text(), link: text(), lastFired: text(), lastTarget: text(), sustained: count()
     };
   }
 }

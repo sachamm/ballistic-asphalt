@@ -57,8 +57,13 @@
   pedestrians, −1 to hand-weapon fire), and portable searchlight ($100, 2 GE,
   4 seconds full intensity at to-hit 7, $5 recharge).
 
+- Conceal an installed weapon on a land vehicle. Its port disappears
+  from the declaration until a crew member reveals it, and the weapon
+  must wait until the following turn to fire.
+
 - Underbody mine blasts now hit a latched wind shell. Reflective and
   fireproof lining reduces eligible damage until the lining wears out.
+  A hit stopped by the shell still checks for fire, including napalm.
 
 - A cycle without a sidecar can fit an armored wind shell. It improves
   speed and high-speed handling. Riders can raise, latch or jettison it
@@ -95,6 +100,12 @@
   pistols, rifles, shotguns and SMGs (+1 GE and +1 to hit unfolded on pistols;
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
+
+- Road autopilots can follow a plotted route using the usual speed and steering
+  controls, even without an able driver. The sheet tracks navigation equipment,
+  handling, software damage and manual takeover (Compendium pp. 87–88).
+  Using the vehicle's radar jammer suspends radar-only driving. Players choose
+  the maneuvers and confirm map coverage and positioning.
 
 - A live anti-theft system now stops a mechanic from removing a spent
   launcher. If removal is already complete, the mechanic can still fit

@@ -9452,7 +9452,7 @@ Choices made here:
 
 - The book prints damage points for the mannequin (1), the loudspeaker system (2) and the tow bar (2). The others
   hold 1, the least a part that can be hit may have.
-- Vehicle parts are of kind `carriedGear`. The equipment gate gives them one action, `carried`, which says plainly
+- Except for the navigation computer (now used by the autopilot), these parts are of kind `carriedGear`. The equipment gate gives them one action, `carried`, which says plainly
   that the part has no built effect. Nothing reads them during movement or combat.
 - The tow bar is only the part. Towing another vehicle belongs with the vehicle families of #28.
 - The vehicle cameras are entered as carried parts. Mounting one in a weapon position is not built.
@@ -12858,6 +12858,34 @@ Source: Compendium, second edition (1990), pp. 87 and 89. Each number was read f
 - The personal identifier for someone on foot, and the sonar identifier for torpedoes.
 - A cloud between the sensor and something already inside does not make it "come in" again when the cloud clears.
 
+## Road autopilot and driving software (issue #27, December 26, 2026)
+
+Compendium, second edition (1990), pp. 87–88. The controller costs $9,000 and weighs 50 lb.
+It takes no space. The navigation computer ($500) needs a map card ($20). Both are weightless
+and take no space. We treat the fitted navigator as connected when the route is saved. The
+entry gives no separate price for that connection. The controller depends on the power unit
+and either a radar set or infrared sight. A motorcycle needs its sidecar attached.
+
+- Before the encounter the owner records roads, turns, destination and three speeds, confirming
+  map coverage and access to positioning services. The owner plays the route with the ordinary
+  movement controls. Use the safest available turn or pass, request permission before passing,
+  keep right to let others by and give obstacles clearance. The service allows intermediate
+  speeds up to the fastest setting and slowing from a higher speed.
+- The computer drives without a person's skill, reflexes or injury hazard. Subtract two from
+  the vehicle's handling class. Recover at the rate for the unmodified class, up to the
+  computer's class. The first fitted driving package changes that class by +1, or −2 after a
+  scramble. Extra copies do not stack. Price, damage roll, surge protection and GM restoration
+  follow the gunnery package below. The existing one-point component convention applies.
+- The onboard jammer (p. 90) suppresses both radar models while powered and switched on.
+  Infrared still works. When radar is the only sensor, suspend computer driving and its HC
+  adjustment until the jammer stops, including automatic shutdown on loss of power.
+- Missing equipment suspends control. A person takes over only after disengagement. No new
+  reflex roll is granted. The hit report flags damage. The table judges lane changes, clearance,
+  communications, loss of positioning, detours needing a control roll and arrival. Disengage
+  when navigation fails. Route finding and the optional $500 gunner response are not automated.
+
+Tests in `tests/autopilot.test.mjs` cover controller loss, steering, recovery and software failure.
+
 ## The computer gunner's software, December 25, 2026 (Issue #27, step 10)
 
 Source: Compendium, second edition (1990), p. 88. Each number was read from the page image.
@@ -12880,7 +12908,6 @@ Source: Compendium, second edition (1990), p. 88. Each number was read from the 
 **Not built.**
 - (The surge protector that prevents the roll is on p. 92 and has its own section below. An earlier note here said
   the book did not price one; that was wrong.)
-- The autopilot (p. 87) and so the package's handling bonus.
 - The personalities a package may be bought with: they have no effect in play.
 
 ## Chaff dispensers, December 25, 2026 (Issue #27, step 10)
@@ -15252,6 +15279,31 @@ Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Num
 Pure rules: `module/rules/personal-rounds.mjs`, `module/rules/folding-stock.mjs`. Service:
 `module/services/folding-stock.mjs`. Tests: `tests/hollow-point-folding-stock.test.mjs`.
 
+## Weapon concealment (Compendium, second edition, 1990, pp. 55 and 85, issue #27)
+
+A cover encloses one installed land vehicle weapon. Use the weapon's
+space plus its extra magazines, component armor or insulating jacket to
+calculate the fitting at $250 and 50 lb per space. We use the actual
+space for fractional mounts. An assembly over two spaces needs one
+more for the cover. Charge that space against the mounting position,
+including the facing limit, or against the turret or pod where it sits.
+
+Fit the cover closed. Between encounters the owner can set the initial
+position without refitting it or using a firing action. Omit a closed
+port from the public declaration and
+link descriptions. Opening it restores the normal port class, subject
+to other concealment such as a lowered turret. A weapon already fired
+stays known for the encounter under the existing Classic p. 55 decision.
+Moving the cover alone does not identify the weapon.
+
+We count the crew member's firing action and reserve the weapon for
+the turn, including any automatic drops that would otherwise follow.
+Do not fire through a closed cover. After opening it, wait for the next
+turn. The cover does not expend rounds. This is the reusable mechanism,
+separate from the p. 82 patch. The fitting is available during design,
+with GM corrections after build. Paid retrofit and live multiplayer
+verification remain separate.
+
 ## Cycle wind shell (Compendium, second edition, 1990, pp. 51, 56–57, issue #27)
 
 A cycle can start with one shell in place of a sidecar. The $500, 50 lb
@@ -15265,6 +15317,10 @@ rounded down, and fireproof lining spends the incendiary reduction once
 (p. 81). Only actual damage consumes points. The two unlined points
 underneath have neither benefit. Underbody blasts from contact and
 remote mines strike this layer, while wheel hits still go to the tire.
+A shell that stops the whole hit still gets the usual fire check. Napalm
+mines (p. 81) add 4 to the fire roll for three turns unless both the
+armor and tires are fireproof. When damage gets through, the normal
+damage procedure handles fire once.
 
 We apply the benefits while latched. Apply the p. 51 speed and mileage
 multipliers once more after any ordinary streamlining, without a second

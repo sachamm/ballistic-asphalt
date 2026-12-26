@@ -266,7 +266,10 @@ for(const [rocket,label] of [["rocket","heavy"],["mediumRocket","medium"],["ligh
     PRESETS[`${rocket}Magazine${size}`].flags["ballistic-asphalt"].supplementalSources=structuredClone(PRESETS[rocket].flags["ballistic-asphalt"].supplementalSources);
   }
 Object.assign(PRESETS, {
-  navigationUnit: carriedGear(88, "Navigation computer", 500, 0, 0, 1, {repairClass: "computer"}),
+  navigationUnit: carriedGear(88, "Navigation computer", 500, 0, 0, 1, {kind:"navigationUnit",repairClass: "computer"}),
+  mapCard: carriedGear(88, "Navigation map card", 20, 0, 0, 1, {kind:"mapCard"}),
+  autopilot: carriedGear(87, "Autopilot", 9000, 50, 0, 1, {kind:"autopilot",repairClass:"computer",requiresPlant:true}),
+  autopilotSoftware: carriedGear(88, "Autopilot software", 2500, 0, 0, 1, {kind:"autopilotSoftware",repairClass:"computer"}),
   camouflageNet: carriedGear(88, "Camouflage netting, one-inch square", 35, 20, 0.5),
   mannequin: carriedGear(89, "Fake passenger", 50, 25, 1),
   movingMannequin: carriedGear(89, "Fake passenger, moving", 150, 25, 1),

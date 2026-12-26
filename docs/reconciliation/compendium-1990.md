@@ -130,7 +130,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Three cycles, two sidecars, five cycle plants, four trikes, reversed trikes | Same | – | Yes | 56–57 |
 | Cycle wheelguards, jettison joining, cycle blades | Same | – | Yes | 56–57 |
 | Sidecar turrets, two sizes | New | One or two weapon spaces above a separate body space, outward arc and top protection | Yes, including universal versions | 56 |
-| Cycle wind shell | New | Shared protection on four faces including mine blasts and material effects, speed and handling, rider arcs, timed access, jettison and debris | Yes, at construction | 56–57 |
+| Cycle wind shell | New | Shared protection on four faces including mine blasts, fire checks and material effects, speed and handling, rider arcs, timed access, jettison and debris | Yes, at construction | 56–57 |
 
 ## Accessories
 
@@ -138,7 +138,8 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | --- | --- | --- | --- | --- |
 | Body blades, imitation blades, brush blade, bumper spikes, ram face and decoy | Same | – | Yes | 82, 84 |
 | Fake weapons, fake turrets | New | Items that show as weapons but cannot fire | Part, fake weapons only. Fake turrets remain | 83, 86 |
-| Firing-port cover, weapon concealment | New | Hidden weapon state in the declaration; one action to reveal | No | 82, 85 |
+| Firing-port cover | New | Blow-through patch over a port | No | 82 |
+| Weapon concealment | New | Fitting cost, hidden ports, crew operation and weapon interlock | Yes, land vehicle weapons | 85 |
 | Link, smart link, extra magazine, magazine switch, weapon-control helmet | Same | – | Yes | 83–84 |
 | Mixed loads in one magazine; rotary magazine (our "round selector") | New | A magazine lists its rounds from the top down; the selector lets the firer pick | Part: vehicle weapons; the selector is fitted to new vehicles only; hand weapons and tripods hold one kind | 80–81, 84 |
 | Targeting, single-weapon and general vehicle computers | Same | – | Yes | 84–85 |
@@ -171,14 +172,14 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Amphibious conversion | New | Boats (#28) | No | 87 |
 | Anti-theft system | New | Dischargers | Yes. Outside entry triggers automatically. GM records other intrusions. Workshop removal includes spent launchers. Very Hard disarming between encounters | 87 |
 | Automatic targeting sensor | New | Reaction fire at a set range; laser, radar or sonar types | Part: laser and radar; no sonar | 87 |
-| Autopilot and its software | New | Computer-driven movement with its own handling | No | 87–88 |
-| Computer gunner and its software | New | Non-character gunner with orders and a skill of 0 | Part: the gunner and its to-hit software; no roll for confused orders, no autopilot bonus | 88 |
+| Autopilot and its software | New | Computer-driven movement with its own handling | Part: mapped road program, onboard jamming, sensor and sidecar checks, movement, HC, recovery and scrambling. Route choices and positioning at the table, no gunner response link | 87–88 |
+| Computer gunner and its software | New | Non-character gunner with orders and a skill of 0 | Part: the gunner and its to-hit software; no roll for confused orders or automatic return fire | 88 |
 | Radio blocker | New | Radio and radar rules | No | 87–88 |
 | Bulk ammunition box | New | Armored cargo container for ammunition | Yes (vehicle weapon rounds and 12 GE of hand-weapon magazines) | 88 |
 | Bumper trigger | New | Weapons fire on contact, before collision damage | No | 88 |
 | Camouflage net | New | Carried item; hiding is a referee matter | Data | 88 |
 | Roof carrier, three sizes, and a dummy | New | Own armor on five sides, speed penalty, cargo only | Part: the three sizes, their armor, the speed loss and the hit; no dummy carrier and no explosive bolts | 88 |
-| Navigation computer, galley, bunks, long-distance radio, satellite station, vehicle camera, sound systems, tow bar, mannequins | New | Mostly description, cost and weight | Data | 88–92 |
+| Navigation computer, galley, bunks, long-distance radio, satellite station, vehicle camera, sound systems, tow bar, mannequins | New | Mostly description, cost and weight | Data, with navigation computer and map card used by road autopilot | 88–92 |
 | Convertible top | New | Body and armor limits, retrofit price, five-phase operation, firing arcs and numbered crew targets | Yes, supported land bodies. Pintle fitting separate | 89 |
 | Sunroof | New | Replaces a turret over the crew. One phase to operate, stance, hand fire, exposed occupant and top damage | Yes, supported land bodies | 92 |
 | Remote ignition; second driver position | New | Control handed between positions | No | 89 |

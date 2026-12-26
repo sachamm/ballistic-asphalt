@@ -27,7 +27,6 @@ const GEAR={
   largeSafe:[86,700,150,4,30],
   // The bulk ammunition box (p. 88) prints 5; its rounds are tested in ammo-box.test.mjs.
   ammoBox:[88,50,10,1,5],
-  navigationUnit:[88,500,0,0,1],
   camouflageNet:[88,35,20,0.5,1],
   mannequin:[89,50,25,1,1],
   movingMannequin:[89,150,25,1,1],
