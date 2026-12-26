@@ -78,7 +78,7 @@ test("a vehicle built before the record adopts its current tires at its next enc
 test("the paid tire type change updates the record in the same write, so the next build passes",async()=>{
   const {a,payload}=await car();
   await command("changeTireType",a,{...payload,tire:"reinforced",steelbelt:true});
-  assert.deepEqual({...a.system.installedTires},{tire:"reinforced",steelbelt:true,radial:false,offroad:false,tireFireproof:false,slick:false,snowTire:false});
+  assert.deepEqual(tireRecord(a.system.installedTires),{tire:"reinforced",steelbelt:true,radial:false,offroad:false,tireFireproof:false,slick:false,snowTire:false});
   await command("build",a);
   await command("start",a);
   assert.equal(encounter().active,true);

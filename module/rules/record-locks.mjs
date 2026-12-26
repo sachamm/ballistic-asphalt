@@ -57,7 +57,7 @@ export const CALCULATED_VEHICLE_FIELDS=["handlingClass","acceleration","topSpeed
 export const LIVE_VEHICLE_FIELDS=["speed","handling","power.value","powerCredit"];
 // The build, construction and service records the system keeps, and the flag that says the first build happened:
 // written only by the system's own commands (on the GM), never typed in by a player after the first build.
-export const VEHICLE_RECORD_FIELDS=["initialized","originalConstruction","installedPlant","originalPlant","armorTypes","installedArmor","installedTires","originalWeapons","originalArmor","originalSidecarArmor","service"];
+export const VEHICLE_RECORD_FIELDS=["design.rearTires","design.wheelTires","initialized","originalConstruction","installedPlant","originalPlant","armorTypes","installedArmor","installedTires","originalWeapons","originalArmor","originalSidecarArmor","service"];
 // A part's own stats and settings on a built vehicle (Sacha: components change by buying, installing from inventory
 // or selling): GM-only after the first build. Its notes stay open.
 export const ITEM_STAT_FIELDS=["weight","cost","spaces","quantity","mount","location","kind","repairClass","capacity","durability.value","durability.max",

@@ -7,7 +7,7 @@ export const PLASTIC_CORE_STRIP=4;
 // tire was taken off whole does not, and a fresh tire fitted there ends it.
 export const tireStripped=tire=>tire.max>0&&tire.max-tire.value>=PLASTIC_CORE_STRIP&&!(tire.missing&&!tire.wheelLost);
 
-// `plasticCore`: the vehicle rides on plastic-core tires. One of them down to its core costs a handling class.
+// A per-wheel list identifies plastic cores. A single flag still covers a uniform set.
 export function tireCondition(tires,{family="car",activeSuspension=false,plasticCore=false}={}) {
   choice(family,["car","cycle","trike"],"vehicle family");
   const corners=new Map();
@@ -21,7 +21,7 @@ export function tireCondition(tires,{family="car",activeSuspension=false,plastic
   const lostWheels=[...corners].filter(([,pair])=>pair.every(tire=>tire.wheelLost)).map(([corner])=>corner);
   // Classic pp. 15, 59: even the first lost wheel in a pair changes HC.
   // A corner has one penalty; do not add tire loss on top of whole-wheel loss.
-  const stripped=plasticCore&&tires.some(tireStripped);
+  const stripped=tires.some((tire,index)=>(Array.isArray(plasticCore)?plasticCore[index]:plasticCore)&&tireStripped(tire));
   const penalty=[...corners.values()].reduce((sum,pair)=>sum+(pair.some(tire=>tire.wheelLost)?(activeSuspension?2:3):pair.every(tire=>tire.missing||!tire.value)?2:0),0)+(stripped?1:0);
   return {penalty,bare,lostWheels,stripped,immobilized:lostWheels.length>=(family==="car"?2:1)};
 }

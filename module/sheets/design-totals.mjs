@@ -89,6 +89,7 @@ export function designDraft(root) {
     if(input.type==="number"&&(input.value===""||NOT_A_NUMBER_HERE.some(flag=>input.validity[flag]))){unreadable.push(input);continue;}
     const value=input.type==="checkbox"?input.checked:input.multiple?[...input.selectedOptions].map(option=>option.value):input.type==="number"?Number(input.value):input.value;
     if(armored){const section=armored[1]==="armor"?armor:sidecarArmor;(section[armored[2]]??={})[armored[3]]=value;}
+    else if(input.name.startsWith(DESIGN+"rearTires."))(design.rearTires??={})[input.name.slice((DESIGN+"rearTires.").length)]=value;
     else design[input.name.slice(DESIGN.length)]=value;
   }
   return {design,armor,sidecarArmor,unreadable};

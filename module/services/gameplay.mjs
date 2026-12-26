@@ -23,7 +23,7 @@ import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetra
 import {RECORD_FACINGS,TRUCK_CAB_SHARE,counterLayout,contactPlace,isBedFacing,isEndFacing,isTruckBody,mountLayout,placeLabel,sectionOpposite,bodyFacings,facingHalf,facingLabel,isLongBody,isBackHalf,oppositeFacing,facingSurface,longAimModifier,longDefaultPlace,longPlaceVisible,longCounterOffset} from "../rules/armor-locations.mjs";
 import { construction, FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE,CYCLE_PILLION,weaponSpacesByFacing } from "../rules/construction.mjs";
 import {builtArmorTypes,refitStock} from "../rules/armor-type-change.mjs";
-import {carriedTires} from "../rules/tire-fit.mjs";
+import {carriedTires,wheelSpecs,wheelSpec,allTires} from "../rules/tire-fit.mjs";
 import {builtTires} from "../rules/tire-change.mjs";
 import {builtArmor,installedArmorView} from "../rules/record-locks.mjs";
 import {projectTokenPosition} from "../rules/token-position.mjs";
@@ -248,7 +248,7 @@ function requireWeaponPower(actor,data) {
   const refusal=drawRefusal(actor.items.contents,actor.system,data);
   if(refusal)throw new Error(refusal[0]);
 }
-const tireOptions=actor=>({family:vehicleFamily(actor.system.design.body),activeSuspension:installedWorking(actor.items.contents,"activeSuspension"),plasticCore:actor.system.design.tire===PLASTIC_CORE});
+const tireOptions=actor=>({family:vehicleFamily(actor.system.design.body),activeSuspension:installedWorking(actor.items.contents,"activeSuspension"),plasticCore:wheelSpecs(actor.system.design).map(spec=>spec.tire===PLASTIC_CORE)});
 const driverAbility=(actor,person)=>drivingAbility(actor.system.design,person.system);
 const wheelDisabled=actor=>tireCondition(actor.system.tires,tireOptions(actor)).immobilized;
 const escape = value => foundry.utils.escapeHTML(String(value));
@@ -1398,7 +1398,8 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   // An armed proximity fuse needs no die at a touch.
   const plate=spikePlate(zone.data.kind,zone.data.load);
   const fused=Boolean(field.fused),trigger=["mine","improvedMine","spikes"].includes(zone.data.kind)&&!plate&&!(fused&&!adjacent)?await roll("1d6"):null;
-  const effect=zoneEffect(zone.data.kind,{roll:trigger?.total??6,adjacent,fused,solid:actor.system.design.tire==="solid",plasticCore:actor.system.design.tire===PLASTIC_CORE,truck:isOversizedBody(actor.system.design.body),load:zone.data.load});
+  const fieldEffect=spec=>zoneEffect(zone.data.kind,{roll:trigger?.total??6,adjacent,fused,solid:spec.tire==="solid",plasticCore:spec.tire===PLASTIC_CORE,truck:isOversizedBody(actor.system.design.body),load:zone.data.load});
+  const effect=fieldEffect(actor.system.design);
   summaries.push(`${actor.name}, ${plate?SPIKE_PLATE_NAME:roadNames[zone.data.kind]}: ${adjacent?"adjacent":"direct"} contact${trigger?`; trigger ${rollReport("1d6",trigger)}${effect.consumed?", detonated":effect.tireDamage==="0"?", no effect":", tire strike"}`:fused?`; proximity fuse${effect.consumed?", detonated":", no effect"}`:""}`);
   // The entry pose is the mine's detonation point and where own control, oil and heading are read.
   const detonation=mine&&effect.consumed?at:null,fieldControl=controlAt(at);
@@ -1464,14 +1465,14 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
     if(hits.length)await clearHitRecords().catch(()=>{});
     summaries.push(...burst.reports);
   }
-  if(effect.tireDamage!=="0"&&!detonation)summaries.push(...await damageTires(actor,effect.tireDamage,{half:effect.tireHalf,double:zone.data.kind==="spikes"&&Boolean(actor.system.design?.slick),control:fieldControl,heading:headingOf(at),inherit:inheritAt(at),onLoss}));
+  if(effect.tireDamage!=="0"&&!detonation)summaries.push(...await damageTires(actor,effect.tireDamage,{fieldEffect:zone.data.kind==="spikes"?fieldEffect:null,half:effect.tireHalf,control:fieldControl,heading:headingOf(at),inherit:inheritAt(at),onLoss}));
   if(effect.underbodyDamage!=="0"&&!detonation) {
     const damage=await roll(effect.underbodyDamage);
     summaries.push(`underbody ${rollReport(effect.underbodyDamage,damage)}`,await damageVehicle(actor,{side:"underbody",amount:damage.total,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,flamingOil:zone.data.kind==="burningOil",controlAmount:zone.data.kind==="burningOil"?0:undefined,travelHeading:headingOf(at),inherit:inheritAt(at),controlAt:at,onLoss},state));
   }
   if(effect.engulf&&!detonation)summaries.push(...await engulfVehicle(actor,effect,state,{control:fieldControl,heading:headingOf(at),inherit:inheritAt(at),at,onLoss}));
   // On snow tires a dropped ice patch is a D1 hazard (Catalog from Hell p. 85).
-  const fieldHazard=snowPatchHazard(Boolean(actor.system.design?.snowTire),zone.data.kind,slickFieldHazard(Boolean(actor.system.design?.slick),zone.data.kind,effect.hazard));
+  const fieldHazard=snowPatchHazard(allTires(actor.system.design,"snowTire"),zone.data.kind,slickFieldHazard(wheelSpecs(actor.system.design).some(spec=>spec.slick),zone.data.kind,effect.hazard));
   if(fieldHazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,fieldHazard,2,state,headingOf(at),{road:false,onLoss,inherit:inheritAt(at)}));
   // A paint cloud does nothing to a vehicle with a paint-proof windshield (Compendium 1990 p. 90).
   if(effect.painted&&paintWindshieldFitted(actor.items.contents))summaries.push(`${actor.name}: paint-proof windshield; the paint cloud does nothing`);
@@ -1532,7 +1533,7 @@ function ownMovementInputs(actor,state) {
   if(!savedLocal||typeof savedLocal!=="object"||Array.isArray(savedLocal))throw new MovementDataRejection();
   const local=savedLocal.phase===phaseKey(state)?savedLocal:{...savedLocal,phase:phaseKey(state),spent:0,maneuvered:false,maneuver:0};
   const driver=vehicleDriver(actor,state);
-  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,reversed:Boolean(actor.system.design.reversed),slick:Boolean(actor.system.design.slick),local,conditions:chainedConditions(actor),items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:driverBlind(actor,state,driver),substituteRefusal:driver?substituteManeuverRefusal(actor.system,driver.system,state):null,substituteDifficulty:substituteDifficulty(actor.system,true),wheelDisabled:wheelDisabled(actor),reflexes:orderStanding(actor,state).reflexes});
+  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,reversed:Boolean(actor.system.design.reversed),slick:wheelSpecs(actor.system.design).some(spec=>spec.slick),local,conditions:chainedConditions(actor),items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:driverBlind(actor,state,driver),substituteRefusal:driver?substituteManeuverRefusal(actor.system,driver.system,state):null,substituteDifficulty:substituteDifficulty(actor.system,true),wheelDisabled:wheelDisabled(actor),reflexes:orderStanding(actor,state).reflexes});
 }
 function verifyOwnMovement(actor,readSet) {
   for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
@@ -1775,7 +1776,7 @@ function counterInFlight(token) {
 
 // Field audit, inputs taken before the first roll: speed, handling, conditions, the crash it may replace, the driver (id, eligibility, skill),
 // whether a sidecar is attached (a sidecar hazard is due only then) and the effective travel heading (given, else the counter's). applyControl adds oil at the event and working brake control.
-const controlFacts=(state,heading,token)=>actor=>{const driver=vehicleDriver(actor,state),able=driver?.system.health.value>=2;return {speed:actor.system.speed,handling:actor.system.handling,slick:Boolean(actor.system.design?.slick),conditions:clone(chainedConditions(actor)),crash:clone(actor.system.turnState.crash??null),sidecar:sidecarAttached(actor),driver:driver?.id??null,able,skill:able?driverAbility(actor,driver).skill:0,heading:heading??headingOfTravel(actor,undefined,token)};};
+const controlFacts=(state,heading,token)=>actor=>{const driver=vehicleDriver(actor,state),able=driver?.system.health.value>=2;return {speed:actor.system.speed,handling:actor.system.handling,slick:wheelSpecs(actor.system.design).some(spec=>spec.slick),conditions:clone(chainedConditions(actor)),crash:clone(actor.system.turnState.crash??null),sidecar:sidecarAttached(actor),driver:driver?.id??null,able,skill:able?driverAbility(actor,driver).skill:0,heading:heading??headingOfTravel(actor,undefined,token)};};
 // Whether the field lies under the counter at the pose. A field the counter's vehicle laid and has not been clear of
 // counts only once the counter is in it, not while it lies flush against it.
 const fieldUnder=(token,geometry,zone,pose)=>layerSpared(zone.data,token.actor?.uuid)?zoneContact([pose],geometry.length,geometry.width,zone,-LAID_FLUSH_INSET):zoneContact([pose],geometry.length,geometry.width,zone);
@@ -1865,7 +1866,7 @@ const landingRules=(state,heading)=>({
 // The road conditions a control check reads, with a mark when working tire chains are fitted (Catalog from Hell
 // p. 89): the mark is read by the weather difficulty and never saved with the conditions.
 // Snow tires (p. 85) are marked the same way.
-const chainedConditions=actor=>{const chains=tireChainsFitted(actor.items.contents),snowTires=Boolean(actor.system.design?.snowTire);
+const chainedConditions=actor=>{const chains=tireChainsFitted(actor.items.contents),snowTires=allTires(actor.system.design,"snowTire");
   return chains||snowTires?{...(actor.system.conditions?.toObject?.()??actor.system.conditions),...(chains?{chains:true}:{}),...(snowTires?{snowTires:true}:{})}:actor.system.conditions;};
 // Working heavy-duty shock absorbers, as a control check's fact. Left out when there are none, so a check begun
 // before they existed reads the same facts.
@@ -2114,7 +2115,7 @@ function hitInputs(actor,hit,state) {
   const internals=(bedHit?[cargo]:[plants,crew,cargo,rearPlants]).filter(group=>group.length);
   const face=f=>({plastic:data.armor[f].value,metal:data.armor[f].metal,metalMax:data.armor[f].metalMax});
   const turret=reached.flatMap(weapons);
-  return {side,open:hit.amount>0&&Boolean(data.doors?.[side])&&!hit.collision,armorType:data.design.armorType,tireFireproof:Boolean(data.design.tireFireproof),metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
+  return {side,open:hit.amount>0&&Boolean(data.doors?.[side])&&!hit.collision,armorType:data.design.armorType,tireFireproof:Boolean(wheelSpec(data.design,hit.tire??0).tireFireproof),metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
     near:surface==="top"?turret:surface==="underbody"?[]:weapons(side),center:side==="rear"||side==="cabBack"?[...internals].reverse():internals,...(truck?{opposite}:{}),far:surface==="underbody"?turret:surface==="top"?[]:weapons(opposite),turret,
     cage:installedWorking(installed,"rollCage"),barrier:false,items,gear,turn:state.turn,...(pod?{pod}:{}),...(cupola?{cupola}:{})};
 }
@@ -2569,9 +2570,9 @@ async function buildVehicle(actor,state) {
     for(const mod of actor.system.design.engineMods??[])if(engineModSource(mod))requireAllowedSource(ENGINE_MOD_NAMES[mod],engineModSource(mod),worldPublications());
   }
   if(!actor.system.initialized&&isRacingBody(actor.system.design.body))requireAllowedSource("A racing body",RACING_SOURCE,worldPublications());
-  if(!actor.system.initialized&&actor.system.design.slick)requireAllowedSource("A racing slick tire",SLICK_SOURCE,worldPublications());
-  if(!actor.system.initialized&&actor.system.design.snowTire)requireAllowedSource("A snow tire",SNOW_TIRE_SOURCE,worldPublications());
-  if(!actor.system.initialized&&actor.system.design.tire===PLASTIC_CORE)requireAllowedSource("A plastic-core tire",PLASTIC_CORE_SOURCE,worldPublications());
+  if(!actor.system.initialized&&wheelSpecs(actor.system.design).some(spec=>spec.slick))requireAllowedSource("A racing slick tire",SLICK_SOURCE,worldPublications());
+  if(!actor.system.initialized&&wheelSpecs(actor.system.design).some(spec=>spec.snowTire))requireAllowedSource("A snow tire",SNOW_TIRE_SOURCE,worldPublications());
+  if(!actor.system.initialized&&wheelSpecs(actor.system.design).some(spec=>spec.tire===PLASTIC_CORE))requireAllowedSource("A plastic-core tire",PLASTIC_CORE_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.streamlined)requireAllowedSource("Streamlining",BODY_OPTIONS_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.sloped)requireAllowedSource("Sloped armor",BODY_OPTIONS_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.lightFrame)requireAllowedSource("A lightweight frame",LIGHT_FRAME_SOURCE,worldPublications());
@@ -2597,7 +2598,7 @@ async function buildVehicle(actor,state) {
   const armor = clone(actor.system.armor);
   for (const face of bodyFacings(actor.system.design.body)) {armor[face].value=fresh?armor[face].max:Math.min(armor[face].value,armor[face].max);armor[face].metal=fresh?armor[face].metalMax:Math.min(armor[face].metal,armor[face].metalMax);}
   const corners = wheelPositions(actor.system.design,stats.wheels);
-  const tires=corners.map((corner,i)=>({label:`Tire ${i+1}`,corner,value:fresh?stats.tireDP:Math.min(actor.system.tires[i]?.value??0,stats.tireDP),max:stats.tireDP,missing:fresh?false:(actor.system.tires[i]?.missing??!actor.system.tires[i]),wheelLost:fresh?false:(actor.system.tires[i]?.wheelLost??false)}));
+  const tires=corners.map((corner,i)=>({label:`Tire ${i+1}`,corner,value:fresh?stats.wheelProfiles[i].dp:Math.min(actor.system.tires[i]?.value??0,stats.wheelProfiles[i].dp),max:stats.wheelProfiles[i].dp,missing:fresh?false:(actor.system.tires[i]?.missing??!actor.system.tires[i]),wheelLost:fresh?false:(actor.system.tires[i]?.wheelLost??false)}));
   const handlingClass=stats.handlingClass-tireCondition(tires,tireOptions(actor)).penalty+terrainHandling(actor.system.design,actor.system.conditions);
   await actor.update({"system.originalConstruction":original,"system.originalWeapons":actor.system.originalWeapons?.recorded?clone(actor.system.originalWeapons):weaponPlan(actor.items.contents,{legacy:!fresh}),"system.originalMagazines":actor.system.originalMagazines?.recorded?clone(actor.system.originalMagazines):magazinePlan(actor.items.contents,{legacy:!fresh}),"system.originalAccessories":actor.system.originalAccessories?.recorded?clone(actor.system.originalAccessories):accessoryPlan(actor.items.contents,{legacy:!fresh,design:actor.system.design}),"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(actor.items.contents,"activeSuspension")});
   const sidecarFresh = fresh || !actor.system.sidecar?.frame;
@@ -2808,13 +2809,17 @@ function turnStartRecovery(actor,state) {
 async function offroadWear(actor,state) {
   const results=[];
   for(let check=0;check<offroadWearChecks(actor.system.design,actor.system.conditions,actor.system.speed);check++) {
-    const dice=(await roll("2d6")).total,effect=offroadWearEffect(actor.system.design,dice);
+    const dice=(await roll("2d6")).total;
+    const exposed=wheelSpecs(actor.system.design).find(spec=>!spec.offroad&&spec.tire!=="solid");
+    const effect=offroadWearEffect({...actor.system.design,offroad:false,tire:exposed?.tire??"solid"},dice);
     let outcome="no damage";
     if(effect==="underbody"&&(actor.system.armor.underbody.value>0||actor.system.armor.underbody.metal>0))outcome=await damageVehicle(actor,{side:"underbody",amount:1,controlAmount:0},state);
     if(effect==="tire"&&actor.system.tires.length) {
       const index=await randomIndex(actor.system.tires.length);
-      const consequences=await updateTires(actor,actor.system.tires.map((tire,i)=>({...tire.toObject?.()??tire,value:i===index?Math.max(0,tire.value-offroadTireWear(actor.system.design)):tire.value})),state);
-      outcome=`${actor.system.tires[index].label}: ${offroadTireWear(actor.system.design)===1?"one point":"two points of"} wear, ${actor.system.tires[index].value} DP remaining${consequences.length?` (${consequences.join("; ")})`:""}`;
+      const spec=wheelSpec(actor.system.design,index);
+      if(spec.offroad||spec.tire==="solid"){results.push("2d6 "+dice+": no damage");continue;}
+      const consequences=await updateTires(actor,actor.system.tires.map((tire,i)=>({...tire.toObject?.()??tire,value:i===index?Math.max(0,tire.value-offroadTireWear(spec)):tire.value})),state);
+      outcome=`${actor.system.tires[index].label}: ${offroadTireWear(spec)===1?"one point":"two points of"} wear, ${actor.system.tires[index].value} DP remaining${consequences.length?` (${consequences.join("; ")})`:""}`;
     }
     results.push(`2d6 ${dice}: ${outcome}`);
   }
@@ -3947,9 +3952,11 @@ async function createPractice(user,payload={}) {
   return `Created the practice arena with ${vehicles[0].name} and ${vehicles[1].name}. Open a vehicle sheet to start the encounter.`;
 }
 
-async function damageTires(actor,formula,{half=false,double=false,select=()=>true,wheelDamage=false,control,heading,onLoss,inherit=true,now=false}={}) {
+async function damageTires(actor,baseFormula,{half:baseHalf=false,fieldEffect=null,double:baseDouble=false,select=()=>true,wheelDamage=false,control,heading,onLoss,inherit=true,now=false}={}) {
   const tires=[],summaries=[];
   for(const [index,tire]of actor.system.tires.entries()) {
+    const spec=wheelSpec(actor.system.design,index),effect=fieldEffect?.(spec);
+    const formula=effect?.tireDamage??baseFormula,half=effect?.tireHalf??baseHalf,double=effect?Boolean(spec.slick):baseDouble;
     const result=select(tire)&&!tire.missing?await roll(formula):null,rolled=Math.max(0,result?.total??0),damage=slickDamage(double,half?Math.floor(rolled/2):rolled),value=Math.max(0,tire.value-damage);
     tires.push({...tire.toObject?.()??tire,value,...(wheelDamage&&tire.value>0&&!value?{wheelLost:true,missing:true}:{})});
     if(result)summaries.push(`${actor.name}, tire ${index+1}: ${rollReport(formula,result)}${half?", halved down":""}${double?", doubled for a racing slick":""}; ${tire.value-value} damage`);

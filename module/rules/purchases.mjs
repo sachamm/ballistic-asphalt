@@ -5,10 +5,9 @@ import {AERO_KINDS,CYCLE_AERO_REFUSAL,weaponType} from "./equipment.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
 import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight} from "./tire-chains.mjs";
-import {snowTireCost} from "./snow-tires.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal} from "./overdrive.mjs";
-import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,SLICK,PLASTIC_CORE,tireOptionRefusal,originalConstruction} from "./construction.mjs";
-import {BUS_NEEDS_TRUCK_PLANT,TRUCK_ENGINE_NEEDS_BUS,OVERSIZED_SOURCE,TRUCK_PLANTS,TRUCK_PLANT_NAMES,TRUCK_TIRES,isBusBody,isOversizedBody,isTruckPlant} from "./oversized.mjs";
+import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,wheelProfile,PLASTIC_CORE,tireOptionRefusal,originalConstruction} from "./construction.mjs";
+import {BUS_NEEDS_TRUCK_PLANT,TRUCK_ENGINE_NEEDS_BUS,OVERSIZED_SOURCE,TRUCK_PLANTS,TRUCK_PLANT_NAMES,isBusBody,isOversizedBody,isTruckPlant} from "./oversized.mjs";
 import {bodyFacings} from "./armor-locations.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {wheelguardConstruction} from "./wheelguards.mjs";
@@ -89,14 +88,7 @@ export function tireUnitProfile(design,spec={}) {
   const truck=isOversizedBody(body);
   if(truck&&(radial||offroad||slick||snowTire))throw new Error("Truck tires are not made as radial, off-road, racing or snow tires.");
   if(truck&&tire===PLASTIC_CORE&&tireFireproof)throw new Error("A plastic-core truck tire cannot be fireproofed.");
-  let [cost,weight,dp]=(truck?TRUCK_TIRES:TIRES)[tire];
-  if(small)weight/=2;
-  if(steelbelt){cost*=1.5;weight*=1.5;dp=Math.floor(dp*1.25);}
-  if(radial){cost*=2.5;weight*=1.2;dp--;}
-  if(offroad){cost*=1.2;weight+=small?2.5:5;}
-  if(slick){cost*=SLICK.cost;weight*=SLICK.weight;dp+=SLICK.dp;}
-  if(tireFireproof)cost*=2;
-  if(snowTire)cost+=snowTireCost(offroad);
+  const {cost,weight,dp}=wheelProfile({tire,steelbelt,radial,offroad,slick,snowTire,tireFireproof},small,truck);
   // The snow mark is recorded only when set, so specifications made before snow tires existed stay the same.
   return {cost:roundCurrency(cost),weight:roundCurrency(weight),dp,spec:{tire,steelbelt,radial,offroad,tireFireproof,slick,...(snowTire?{snowTire:true}:{}),cycle:isCycle}};
 }

@@ -7504,13 +7504,19 @@ Decided 2026-12-25 under Sacha's direction to implement the recommended reading.
 
 ## Tire type changes and removed parts, December 23, 2026 (Issue #236)
 
-Sacha's decision recorded in issue #236 (2026-12-23):
+The service procedure follows #236 (2026-12-23). Axle choices extend that decision
+under the 2026-12-25 instruction to apply the recommended reading of edge cases.
 
-- **Tire type change.** The system records one tire type per vehicle, so a
-  change swaps the whole set. The new set costs the new tires' normal price
-  (the construction tire table, with p. 50's options) for every wheel, with
-  no p. 52 retrofit charge, and installs as a Trivial job (p. 41). It is GM
-  only, between encounters, through the GM query. The design must still pass
+- **Axles (Classic 2014 p. 50, #578).** A blank rear selection follows the front, including on existing vehicles. On four- and six-wheel cars
+  treat all wheels behind the front pair as one group. An odd type or option within either group costs one HC in
+  total. A complete set is required for vehicle-wide handling and weather benefits. Any slick exposes the vehicle
+  to slippery-surface penalties. Use the actual wheel for cost, weight, DP, spike and debris damage and wear.
+  The single-tire service preserves the other positions and their damage. Replacing the last odd tire clears the loss.
+- **Tire type change.** A change swaps the selected axle or the whole set.
+  The new set costs the new tires' normal price
+  (the construction tire table, with p. 50's options) for each selected wheel, with
+  no p. 52 retrofit charge, and installs as a Trivial job (p. 41). The GM
+  client handles it between encounters. The design must still pass
   with the new tires. The charge, the new set at full DP, the stored old
   tires and the service log are saved in one ledger update, so a retry
   cannot charge twice. Repeating the request is refused ("already has these
@@ -7519,7 +7525,7 @@ Sacha's decision recorded in issue #236 (2026-12-23):
   entry with its current damage, in the shape tire salvage already stores.
   It can be transferred, sold or installed like any stored tire. A missing
   tire has nothing to store, though its wheel still gets a new tire. A stored
-  tire needs the correct body size and tire specification.
+  tire must fit the body size. A different type may be fitted to a single car wheel.
 - **Every removal path stores the old part.** Audit of the existing paths:
   - Tire and power-unit replacement need the old part salvaged first, and
     salvage already stores it with its damage.
@@ -12750,8 +12756,7 @@ option, `snowTire`, beside steelbelted, radial, off-road, fireproof and racing s
 
 **Decisions.**
 - The added price is a flat sum after every other tire option, so a fireproof tire's doubling does not double it.
-- Like the other tire options it belongs to the whole set: it is chosen at the first build, or fitted and removed
-  by the paid tire type change.
+- As with other options, choose it per axle on cars. The handling benefit requires a full set.
 - A maneuver made while on a dropped ice patch keeps the patch's D4: the page changes only the hazard of
   hitting the patch.
 - With tire chains as well, both count: D5 less in all.

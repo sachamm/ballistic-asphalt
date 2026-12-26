@@ -102,7 +102,9 @@ function inventoryChecks({operation,target,tire:tireIndex,items,system,mechanic,
       if(tire.wheelLost)refuse("The GM must adjudicate and record wheel replacement before fitting a tire.");
       if(!tire.missing)refuse("Salvage the installed tire before replacing it.");
       checkTireBody(system);
-      fitStoredTire(system.design,stock);
+      const wheelTires=fitStoredTire(system.design,stock,tireIndex);
+      const proposed=designFor(undefined,{design:{wheelTires},stock:salvaged.filter(entry=>entry!==stock)});
+      if(!proposed.valid)refuse(proposed.errors.join(" "));
     } else {
       difficulty=installationProcedure(stock).difficulty;
       {const full=stock.system.kind==="wheelguard"?guardPositionRefusal(system.design,items,stock.system.guardCorner):"";if(full)refuse(full);}
@@ -119,7 +121,8 @@ function inventoryChecks({operation,target,tire:tireIndex,items,system,mechanic,
     if(operation==="salvageTire"&&tire.missing)refuse("This tire was already removed.");
     if(operation==="replaceTire") {
       if(!tire.missing)refuse("Salvage the installed tire before replacing it.");
-      requireFunds(service,stats.tireCost,`A new matching tire requires $${stats.tireCost}.`);
+      const cost=stats.wheelProfiles[tires.indexOf(tire)].cost;
+      requireFunds(service,cost,`A new matching tire requires $${cost}.`);
     }
   }
   mechanicCanAttempt(mechanic,difficulty,tools);
