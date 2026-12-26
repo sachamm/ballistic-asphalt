@@ -180,7 +180,7 @@ export async function areaSweep(actor, payload, state, user, {
       if (energy && beamThroughCloud({distance: obscured, infrared: data.infrared}).blocked) {
         throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
       }
-      return {range, over, obscured, worse: over};
+      return {range, over, obscured, worse: over ? 1 : 0};
     });
     // Classic pp. 37, 58: as for a single target.
     const height = shotHeightModifier(source, target, {range, mount: data.mount, items: actor.items.contents});

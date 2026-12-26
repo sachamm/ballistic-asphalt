@@ -20,7 +20,7 @@ import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
 import {targetRider} from "./cycles-trikes.mjs";
-import {inArc,targetBearing,rayIntersection,counterCorners,movementPreview} from "../rules/geometry.mjs";
+import {inArc,targetBearing,movementPreview} from "../rules/geometry.mjs";
 import {isLongBody,longAim} from "../rules/armor-locations.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {exposedTurret} from "../rules/turrets.mjs";
@@ -31,7 +31,7 @@ import {
 } from "../rules/personal-tripods.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
 import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
-import {firingPoint,counterParts,chooseLine,lineHeading,outOfArc} from "../rules/line-of-fire.mjs";
+import {firingPoint,counterParts,chooseLine,lineHeading,outOfArc,reachesCounter} from "../rules/line-of-fire.mjs";
 import {chargeCampaign} from "./funds.mjs";
 import {addPersonItem,itemPatch,savePerson} from "./person-update.mjs";
 import {wallBlocksSight,wallsAt,arenaWallFireRefusal} from "./scene-walls.mjs";
@@ -381,8 +381,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
       // Where a hit bursts: the counter's edge on the line, or the pedestrian.
       let burstPoint = impact;
       if (radius && !person && !carried) {
-        const shape = tokenPose(target);
-        const distance = rayIntersection(ray, counterCorners(second, shape.length, shape.width));
+        const distance = reachesCounter(ray, tokenPose(target));
         if (Number.isFinite(distance)) burstPoint = movementPreview(ray, {distance});
       }
       const sidecarSplit = !person && isCycleBody(target.actor.system.design.body) && Boolean(target.actor.system.design.sidecar && target.actor.system.sidecar?.attached) && tire === undefined && !rider && part !== "turret" && onSidecarSideStrictly(target.actor.system.sidecar.side, targetBearing(second, first));
@@ -491,7 +490,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     state.pending.push(...hits);
     await saveEncounter(state);
   }
-  const smoke = flame ? await layFlameSmoke(source, shot.impact, latest, shot.muzzle) : "";
+  const smoke = flame ? await layFlameSmoke(source, shot.impact, latest, shot.muzzle, shot.ray.rotation) : "";
   const carriedReport = !rolled.missed || !carry ? "" : carry.none ? ` The miss goes no further: ${carry.none}.` : ` The miss carries on to ${carry.target.name ?? carry.target.actor.name}: ${carriedOn.report}`;
   return `${actor.name}, ${weapon.name} → ${target.name ?? target.actor.name}: ${rolled.report}${carriedReport}${smoke}`;
 }
