@@ -2,7 +2,8 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,token,scene,RegionDocument,mergePath,command,saved} from "./support/gameplay-fixture.mjs";
-import {terrainFormData,terrainRegionFormView} from "../module/sheets/terrain-region-form.mjs";
+import {configureTerrainRegion} from "../module/services/terrain-regions.mjs";
+import {applyTerrainFormView,terrainFormData,terrainRegionFormView} from "../module/sheets/terrain-region-form.mjs";
 import {terrainTagAdmission,sceneTerrainRegions} from "../module/rules/terrain-scene.mjs";
 import {arenaWallRegions,arenaWallsBetween} from "../module/services/scene-walls.mjs";
 import {blastFixedObstacles} from "../module/services/grenade-obstacles.mjs";
@@ -38,6 +39,8 @@ test("building form defaults to one breach per DP and admits a separate collapse
   assert.ok(view.show.building);assert.equal(view.values.wall,"building");assert.equal(view.values.collapseAt,3);
   assert.match(terrainTagAdmission(source,{...data,collapseAt:0}).problem,/collapse/);
   assert.match(terrainTagAdmission(source,{...data,dp:2.5,collapseAt:2}).problem,/integer/);
+  source.shapes[0].rotation=30;
+  assert.match(terrainTagAdmission(source,data).problem,/unrotated/);
   const triangle={shapes:[{type:"polygon",points:[0,0,200,0,0,200]}]};
   assert.match(terrainTagAdmission(triangle,data).problem,/rectangle/);
 });
@@ -151,4 +154,23 @@ test("an exposed cycle rider inside takes one collapse hit despite a stray linke
   const state=encounter(grenade());
   await resolveGrenades(state,deps);
   assert.deepEqual(state.pending.map(hit=>[hit.actorUuid,hit.amount]),[[bike.uuid,6],[rider.uuid,6]]);
+});
+
+test("switching wall type toggles the threshold and editing its rating preserves openings",async()=>{
+  const garage=building();
+  await burst("first");
+  const source=garage.toObject(true),input={disabled:true};
+  const group={dataset:{terrainField:"building"},querySelectorAll:()=>[input]};
+  const root={querySelector:()=>null,querySelectorAll:()=>[group]};
+  for(const wall of ["heavy","building"]){
+    applyTerrainFormView(root,terrainRegionFormView({source,isGM:true,values:{wall}}));
+    assert.equal(group.hidden,wall!=="building");
+    assert.equal(input.disabled,group.hidden);
+  }
+  const values={kind:"fixedObstacle",wall:"building",heightFeet:"10",dp:"4",collapseAt:"5"};
+  await configureTerrainRegion(garage,terrainFormData(values));
+  assert.equal(terrain(garage).breaches.length,1);
+  assert.equal(terrain(garage).dp,4);
+  await assert.rejects(configureTerrainRegion(garage,terrainFormData({...values,collapseAt:"1"})),/already has enough/);
+  assert.equal(terrain(garage).collapseAt,5);
 });

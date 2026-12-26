@@ -86,6 +86,7 @@ function buildingTargets(reached,sources,scale,grenade,roll) {
   for(const target of [...reached]) {
     if(!target.building||target.shared)continue;
     const building=buildings.find(entry=>entry.source.id===target.id);
+    if(!building)continue;
     const wall=building.walls[target.run];
     const result=buildingGrenadeInteraction({wallDp:target.building.dp,payload:grenade.type,distance:target.distance,
       breaches:breachCount(target.building),collapseAt:target.building.collapseAt,roll});
@@ -155,7 +156,7 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
     if(target.shared&&!recordOf(scene.regions.get(target.shared),grenade.id))continue;
     const region=scene.regions?.get?.(target.id),snapshot=snapshots.get(target.id);if(!region||!snapshot||applied.has(target.id))continue;
     let outcome=null,result="",skip="",collapse=null;
-    const building=target.building;
+    const building=target.building,plannedBefore=planned.length;
     const opens=building&&(target.shared||buildingGrenadeInteraction({
       wallDp:building.dp,payload:grenade.type,distance:target.distance,roll
     }).breached);
@@ -170,7 +171,7 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
     // Decided in the terrain write queue, against the obstacle as it then stands.
     const revise=current=>{
       if(recordOf(region,grenade.id)){skip="applied";return undefined;}
-      if((building||current?.collapseAt)&&!sameTerrain(current,building))throw new Error("The building changed after the blast was measured.");
+      if((building||current?.collapseAt)&&!sameTerrain(current,building)){skip="changed";return undefined;}
       if(current?.kind!=="fixedObstacle"||!(current.dp>0)){skip="untagged";return undefined;}
       outcome=destructibleObjectGrenadeDamage({payload:grenade.type,distance:target.distance,dp:current.dp,roll});
       if(outcome.status!=="resolved"||!outcome.damage){skip="unharmed";return undefined;}
@@ -205,6 +206,10 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
     };
     try {
       await configureTerrainRegion(region,revise,user,{snapshot,damage:true,also:latest=>skip?{}:record(latest)});
+      if(skip==="changed"){
+        gmNotice(`${target.name}: the building changed after the blast was measured. Check the original wall against the blast roll of ${roll}.`);
+        reports.push(`${target.name}: the wall changed before its update, no damage applied`);continue;
+      }
       if(skip==="applied"){reports.push(`${target.name}: this blast was already applied`);continue;}
       if(skip==="untagged"){reports.push(`${target.name}: no longer a fixed obstacle with DP, so the blast leaves it alone`);continue;}
       if(skip==="opening"){reports.push(`${target.name}: this blast met an opening already made at the impact point`);continue;}
@@ -218,6 +223,9 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
       if(error?.message===TERRAIN_CHANGED&&!recordOf(region,grenade.id)){gmNotice(`${target.name}: not damaged by the ${grenade.type} grenade blast: its shape changed while the blast was being applied; apply the blast's structural damage to it.`);reports.push(`${target.name}: not damaged (the GM has the reason); the GM applies the blast's structural damage to it`);continue;}
       gmNotice(`${target.name}: the grenade blast's damage could not be confirmed saved: ${failureText(error)}.`);
       reports.push(`${target.name}: ${result?`${result}, but this`:"the blast's damage"} could not be confirmed saved (the GM has the reason); the GM checks its DP`);
+    } finally {
+      // A skipped or vetoed collapse must not reserve space in the street.
+      if(collapse&&!recordOf(region,grenade.id)?.collapse)planned.length=plannedBefore;
     }
   }
   return reports;

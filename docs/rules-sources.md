@@ -5741,6 +5741,9 @@ standing instruction of 2026-12-25 to implement the recommended resolution.
   the board, in structures, water or ditches, or overlapping other counters.
   After 100 attempts per counter the report gives the shortfall. Keep the
   drop positions and dice with the grenade's Region record for a retry.
+  If collapse planning fails, a grenade leaves the last breach unapplied
+  and continues to other targets. A ram still stops against the rubble.
+  The collision report flags unresolved effects for reconciliation.
 - Limits: the building tag covers a single rectangular footprint. A ram
   applies to the struck Region only. Ordinary aimed and missed shots do not
   damage building walls. Separate damage to untagged scenery, loose gear
