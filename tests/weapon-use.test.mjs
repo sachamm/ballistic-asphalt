@@ -13,6 +13,7 @@ NOT_WEAPON_USE.add("recordFightAwards");NOT_WEAPON_USE.add("dropFightReport");
 NOT_WEAPON_USE.add("loadRounds");
 NOT_WEAPON_USE.add("moveCargoDoor");
 NOT_WEAPON_USE.add("sunroof");
+NOT_WEAPON_USE.add("moveConvertible");
 // The GM's race controls (issue #28).
 NOT_WEAPON_USE.add("startRace");NOT_WEAPON_USE.add("endRace");NOT_WEAPON_USE.add("correctRace");
 // The GM buys a replacement power unit (#23).
@@ -84,6 +85,8 @@ NOT_WEAPON_USE.add("stockDesign");
 for(const name of ["atlasRoadSection","reinforcementClock","bystanderDriver","eventScoreboard"])NOT_WEAPON_USE.add(name);
 // Operating a ten-wheel truck's tipping bed controls (#28).
 NOT_WEAPON_USE.add("tipBed");
+// Naval controls and adjudication for boats and personal watercraft (#28 Track C).
+for(const name of ["boatBilgePump","boatAnchor","boatSeaAnchor","boatSeaState","boatGrounding","boatCrash"])NOT_WEAPON_USE.add(name);
 
 test("every dispatcher action is classified as weapon use or not",()=>{
   const services=new URL("../module/services/",import.meta.url);

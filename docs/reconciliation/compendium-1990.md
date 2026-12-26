@@ -179,7 +179,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Camouflage net | New | Carried item; hiding is a referee matter | Data | 88 |
 | Roof carrier, three sizes, and a dummy | New | Own armor on five sides, speed penalty, cargo only | Part: the three sizes, their armor, the speed loss and the hit; no dummy carrier and no explosive bolts | 88 |
 | Navigation computer, galley, bunks, long-distance radio, satellite station, vehicle camera, sound systems, tow bar, mannequins | New | Mostly description, cost and weight | Data | 88–92 |
-| Convertible top | New | Crew exposed from above and firing arcs for crew | No | 89 |
+| Convertible top | New | Body and armor limits, retrofit price, five-phase operation, firing arcs and numbered crew targets | Yes, supported land bodies. Pintle fitting separate | 89 |
 | Sunroof | New | Replaces a turret over the crew. One phase to operate, stance, hand fire, exposed occupant and top damage | Yes, supported land bodies | 92 |
 | Remote ignition; second driver position | New | Control handed between positions | No | 89 |
 | Heavy-duty brakes | New | A second braking table | Yes | 89 |

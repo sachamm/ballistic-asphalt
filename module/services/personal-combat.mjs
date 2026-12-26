@@ -19,7 +19,7 @@ import {finite,choice} from "../rules/validation.mjs";
 import {inArc,targetBearing} from "../rules/geometry.mjs";
 import {firingPoint,counterParts,justInside,lineLength,chooseLine,lineHeading,outOfArc} from "../rules/line-of-fire.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
-import {throughSunroof,targetSunroof} from "../rules/sunroof.mjs";
+import {handOpening,roofPerson,targetRoofPerson} from "../rules/convertible-top.mjs";
 import {targetRider} from "./cycles-trikes.mjs";
 import {counterLayout,isLongBody,longAim} from "../rules/armor-locations.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
@@ -89,7 +89,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
     if(payload.carryMiss)requireBuildingScenario(state);
     const first=tokenPose(source).pose,local=loose?{firePenalty:loose.crash?.firePenalty}:carrier?localState(carrier,state):{};
     // Classic p. 25: from aboard, the line starts at the middle of the side fired through; a cycle's driver and someone on foot fire from the middle.
-    const roof=carrier&&throughSunroof(carrier,actor,state);
+    const roof=carrier&&handOpening(carrier,actor,state);
     const firingSide=carrier&&!roof&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")?choice(payload.firingSide??"left",["left","right"],"firing side"):null;
     const muzzle=firingPoint(tokenPose(source),firingSide??"");
     // The shot at `target`, read only. `carried` is where a miss at another target (`passed`) enters this one's counter
@@ -98,15 +98,16 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       const person=target.actor.type==="driver",posture=person?pedestrianPosture(target,{tokenPose}):{blocked:false,modifier:0};
       if(person&&(target.actor.system.onFoot===false||!state.participants.includes(target.actor.uuid)))throw new Error("Target an on-foot encounter participant.");
       if(posture.blocked)throw new Error("The pedestrian is fully protected by cover.");
-      const part=carried?"body":choice(payload.targetType??"body",person?["body","pedestrian"]:["body","tire","turret","searchlight","rack","station","solarPanel","carrier","rider","sunroof"],"target part");
+      const part=carried?"body":choice(payload.targetType??"body",person?["body","pedestrian"]:["body","tire","turret","searchlight","rack","station","solarPanel","carrier","rider","sunroof","convertible"],"target part");
       // Turrets and searchlights are separate target parts, exempt from armor-facing checks.
-      const component=["turret","searchlight","rack","station","solarPanel","sunroof"].includes(part);
+      const component=["turret","searchlight","rack","station","solarPanel","sunroof","convertible"].includes(part);
       const second=tokenPose(target).pose,scale=tokenPose(source).scale,clouds=sceneCloudVolumes(source.parent,scale,roadZones);
       const poses=new Map(),poseOf=token=>{if(!poses.has(token))poses.set(token,tokenPose(token));return poses.get(token);};
       // Any part of the target's counter will do: its middle first.
       const {range,distance,ray,crossed,vegetation}=chooseLine(carried?[carried.point]:counterParts(tokenPose(target)),spot=>{
         // Arc and range go by the spot itself; the line ends a hair inside the counter.
         const impact=carried?spot:justInside(spot,second),range=carried?.range??lineLength(muzzle,spot),distance=climbRange(source,target,range);
+        if(roof==="driver"&&!carried&&inArc(first,spot,"front"))throw outOfArc("The driver cannot fire forward through a lowered convertible top.");
         if(firingSide&&!carried&&!inArc(first,spot,firingSide))throw outOfArc("Fire through the selected vehicle side arc.");
         if(distance>Math.min(20,data.maxRange??20))throw new Error("Hand weapons have a maximum range of twenty inches.");
         const origin={x:muzzle.x*scale,y:muzzle.y*scale},destination={x:impact.x*scale,y:impact.y*scale};
@@ -117,7 +118,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
         const ray=carried?.ray??{...first,...muzzle,rotation:lineHeading(muzzle,impact,lineHeading(first,muzzle,first.rotation))};
         requireOpenLine({source,target,ray,range:carried?.range??lineLength(muzzle,impact),state,poseOf,except:new Set(carried?[carried.passed]:[]),only:carried?levelWith(source):undefined});
         // Issue #225: traced in 3D, from a pedestrian's 5 ft (a firer inside a vehicle shoots from half its height, #37) to the target point.
-        const crossed=cloudLineDistance({...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier,mount:roof?"sunroof":""})},{...second,...impact,z:lowestPoint(target)+targetHeight({pedestrian:person,part,vehicle:target.actor})},clouds);
+        const crossed=cloudLineDistance({...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier,mount:roof==="sunroof"?"sunroof":""})},{...second,...impact,z:lowestPoint(target)+targetHeight({pedestrian:person,part,vehicle:target.actor})},clouds);
         if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke, paint or gas cloud blocks this personal laser.");
         const irGoggles=wornVision(actor).some(item=>visionFeatures(item.system.personalVision).infrared&&!item.system.painted);
         const vegetation=vegetationShotEffect(source,muzzle,impact,{laser:Boolean(data.personalBeam),radarOrIr:irGoggles,tokenPose});
@@ -128,7 +129,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       const long=!person&&isLongBody(target.actor.system.design.body)?longAim(second,first,counterLayout(target.actor.system.design.body,tokenPose(target).length,tokenPose(target).width,target.actor.system.design.bed),carried?undefined:payload.side):null;
       const side=person?"front":long?long.side:carried?facing(second,first):choice(payload.side??facing(second,first),["front","rear","left","right"],"target facing"),sideBearing={front:0,right:90,rear:180,left:270}[side];
       if(!person&&!component&&(long?!long.visible:Math.abs(((targetBearing(second,first)-sideBearing+540)%360)-180)>90))throw new Error("The requested armor facing is hidden.");
-      const roofTarget=part==="sunroof"?targetSunroof(target.actor,occupants(target.actor,state),state):null;
+      const roofTarget=roofPerson(part)?targetRoofPerson(part,target.actor,occupants(target.actor,state),state,payload.crewPosition):null;
       const rider=part==="rider"?targetRider(target.actor,side,occupants(target.actor,state),inArc(second,first,side)):null;
       const tire=part==="tire"?finite(payload.tire??0,"Tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
       const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose},tire).modifier;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,token,command,scene} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,phases} from "./support/gameplay-fixture.mjs";
 import {encounter} from "../module/services/gameplay.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {webWeapons,webCovered,bodyLaserHit,externalWebLocations} from "../module/rules/laser-web.mjs";
@@ -291,12 +291,13 @@ test("a whole-cycle designator split onto the sidecar leaves the cycle's sensors
   }finally{globalThis.Roll=Original;}
 });
 
-test("an exposed cycle wheel struck instead of front armor signals the wheelguard",async()=>{
-  for(const source of ["targetingLaser","laser"]){
+test("an exposed cycle or trike wheel struck instead of front armor signals the wheelguard",async()=>{
+  for(const trike of [false,true])for(const source of ["targetingLaser","laser"]){
     resetGameplay();
     const {b,beam,weapon,configure,fire}=await pair({start:false,guided:false,source});
-    Object.assign(b.system.design,{body:"cycleHeavy",wheels:2,plant:"cycle3"});
-    b.system.tires=[{corner:"front",value:4,max:4},{corner:"rear",value:4,max:4}];
+    Object.assign(b.system.design,{body:trike?"trikeLight":"cycleHeavy",wheels:trike?3:2,plant:"cycle3"});
+    const corners=trike?["front","rear-left","rear-right"]:["front","rear"];
+    b.system.tires=corners.map(corner=>({corner,value:4,max:4}));
     const guard=await add(b,"wheelguard");
     await command("configureWheelguard",b,{itemId:guard.id,corner:"front",plastic:5,metal:0});
     await configure([weapon.id],"external:"+guard.id);
@@ -313,4 +314,35 @@ test("an exposed cycle wheel struck instead of front armor signals the wheelguar
       assert.equal(b.system.armor.front.value,20);
     }finally{globalThis.Roll=Original;}
   }
+});
+
+test("a damaging laser aimed at a top pod signals it only if its armor survives",async()=>{
+  for(const armor of [3,4]) {
+    resetGameplay();
+    const {b,beam,web,weapon,configure,fire}=await pair({start:false,guided:false,source:"laser"});
+    await command("configureWeaponPods",b,{mount:"top",size:1,armor});
+    const pod=b.items.find(item=>item.system.kind==="weaponPod");
+    await configure([weapon.id],"external:"+pod.id);
+    beam.system.damage="3";
+    await command("start");
+    const rounds=weapon.system.ammunition.value;
+    await fire({targetType:"turret",modifier:20});
+    const report=await command("next");
+    assert.equal(pod.system.guardArmor.value,armor-3,report);
+    assert.equal(web.system.durability.value,Number(armor>3),report);
+    assert.equal(weapon.system.ammunition.value,rounds-Number(armor>3),report);
+  }
+});
+
+test("a designator lighting a convertible occupant does not signal the vehicle's armor",async()=>{
+  const {b,q,weapon,fire}=await pair({start:false,guided:false});
+  await add(b,"convertibleTop");
+  await command("start");
+  await command("moveConvertible",b,{down:true,person:q.id});
+  await phases(5);
+  const rounds=weapon.system.ammunition.value;
+  assert.match(await fire({targetType:"convertible",crewPosition:1,modifier:20}),/hit/i);
+  assert.equal(encounter().pending.length,0);
+  await command("next");
+  assert.equal(weapon.system.ammunition.value,rounds);
 });

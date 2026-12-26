@@ -25,6 +25,33 @@ The system does not hide tokens or change Foundry vision or audio.
 
 See `tests/stealth.test.mjs` for installation, driver control, boosts, braking and maneuver reports.
 
+## Convertible top
+
+Compendium, second edition (1990), p. 89. The top adds 50 lb and costs $1,500 in a new design.
+A later conversion costs $2,500 total, replacing the usual percentage surcharge. Replacing a
+top on a vehicle originally built with one uses the original price. A pickup gives up two
+spaces. For other bodies we round a sixth of the shaped interior capacity up to a whole space.
+The pickup supplies the catalogue example. Construction recalculates space when the body changes.
+
+Exclude vans, wagons, campers, buses and motorcycles. This entry covers supported land bodies.
+The roof takes up to 20 plastic points and no metal. Other roof fittings, including solar panels,
+are incompatible. The printed pintle exception awaits a fitting of its own. One operating point
+tracks the mechanism because the page gives no separate damage rating.
+
+Before movement in any phase, the selected crew member can spend a firing action. The top changes
+position five phases later, after the fifth phase's damage. The previous position applies in
+transit. Each encounter starts with the roof up.
+
+With the roof down, a shot at the vehicle still meets the normal armor. To hit someone directly,
+select the convertible occupant and their number in the vehicle crew list. The −5 location
+modifier includes the whole penalty. We use the same personal damage and vehicle movement rules
+as for an exposed sunroof occupant. An area burst does not separately add every seated person.
+Hand weapons and hand-held grenade launchers fire from the counter center at seated height.
+The driver cannot fire forward. Passengers and gunners have all arcs. Thrown grenades and
+tripod weapons keep their own firing rules.
+
+See `tests/convertible-top.test.mjs` for construction, price, timing, rollback, fire and protection.
+
 ## Sunroof
 
 Compendium, second edition (1990), p. 92. The fitting costs $500, adds 25 lb and uses zero spaces.
@@ -13537,7 +13564,8 @@ as the component `earthStation`: $700, 150 lb, 2 spaces, 1 DP. Each number was r
 
 **Not built.**
 - A vehicle that rolls or is struck from above with the station set up: no automatic hit on the station.
-- The convertible top (p. 89) still awaits implementation. The sunroof excludes the station.
+
+Both the convertible top and the sunroof exclude the station.
 
 Saved worlds are unchanged: the set-up record is a new field, empty on every existing item. Tests:
 `tests/earth-station.test.mjs`.
