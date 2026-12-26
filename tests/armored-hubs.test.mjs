@@ -189,7 +189,7 @@ test("in play damage that gets through a wheel shroud meets the hub next, each w
   const source=token(a,400,1200,0),target=token(b,400,800,270);canvas.scene=scene;await command("start");dice(4);
   await command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side:"left",modifier:5,targetType:"tire",tire:0});
   const report=await turn();
-  assert.match(report,/shroud intercepted \(4\), absorbed 2; hub intercepted \(4\), absorbed 1/);
+  assert.match(report,/wheel guard intercepted \(4\), absorbed 2; hub intercepted \(4\), absorbed 1/);
   assert.deepEqual([shroud.system.guardArmor.value,hubsOf(b)[0].system.guardArmor.value,b.system.tires[0].value],[0,3,9]);
 });
 

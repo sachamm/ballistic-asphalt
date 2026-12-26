@@ -10,7 +10,7 @@ import {saved,driver,vehicle,token,command,resetGameplay,gun} from "./support/ga
 
 beforeEach(()=>resetGameplay());
 
-const REFUSED=/Cycles cannot carry aerodynamic stabilizers/;
+const REFUSED=/Cycles cannot carry spoilers or air dams/;
 const KINDS=["spoiler","airdam"];
 
 function bike() {

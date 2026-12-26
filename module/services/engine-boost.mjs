@@ -56,7 +56,7 @@ export function ownLimits(actor,state,topSpeed=actor.system.topSpeed) {
     // An electric vehicle with a capacitor's surge running (p. 51).
     // A plant that has stopped working takes no surge.
     const count=installedWorking(actor.items.contents,"plant")?surgeCount(actor,state):0;
-    if(count)return {...surgeLimits({acceleration,topSpeed},count),notes:[...notes,`surge capacitor${count===1?"":"s"} +${CAPACITOR.acceleration*count} mph acceleration, +${CAPACITOR.topSpeed*count} mph top speed`],engine:null};
+    if(count)return {...surgeLimits({acceleration,topSpeed},count),notes:[...notes,`acceleration capacitor${count===1?"":"s"} +${CAPACITOR.acceleration*count} mph acceleration, +${CAPACITOR.topSpeed*count} mph top speed`],engine:null};
   }
   if(!engine||engine.system.durability.value<=0||engineRuined(engine))return {acceleration,topSpeed,notes,engine:null};
   const boosted=boostedLimits({acceleration,topSpeed,speed:actor.system.speed,mods:modsOf(engine),

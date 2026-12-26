@@ -56,23 +56,23 @@ test("a raised wheelguard pair explains only the position it already holds, and 
   const f=await guardFixture();
   assert.equal(guardPairBlocker(guardInput(f,false)),null);
   const raise=guardPairBlocker(guardInput(f,true));
-  assert.match(raise.remedy,/Choose Retract wheelguards/);
+  assert.match(raise.remedy,/Choose Retract wheel guards/);
   await sameRefusal(raise,deployPair(f,true),f,"already raised");
   await command("deployGuardPair",f.car,{itemId:f.actuator.id,person:f.pilot.id,raised:false});
   assert.equal(f.pilot.system.lastFired,`${saved.id}:${saved.turn}`);
 });
 
 const guardCases=[
-  ["retracted pair asked to retract",f=>{for(const guard of f.guards)guard.system.guardRaised=false;},false,/Choose Raise wheelguards/],
+  ["retracted pair asked to retract",f=>{for(const guard of f.guards)guard.system.guardRaised=false;},false,/Choose Raise wheel guards/],
   ["disabled actuators",f=>{f.actuator.system.durability.value=0;},false,/Repair the actuators/],
   ["actuators disabled before a destroyed guard is reported",f=>{f.actuator.system.durability.value=0;f.guards[0].system.durability.value=0;},false,/Repair the actuators/],
-  ["destroyed wheelguard",f=>{f.guards[0].system.durability.value=0;},false,/between encounters/],
+  ["destroyed wheel guard",f=>{f.guards[0].system.durability.value=0;},false,/between encounters/],
   ["pair already moving",f=>{f.actuator.system.guardOperation={encounter:saved.id,at:99,raised:false};},false,/five phases/],
-  ["guard moved off its axle",f=>{f.guards[1].system.guardCorner="rear-right";},false,/Choose this pair's wheelguards again/],
-  ["guard removed to cargo",f=>{f.guards[0].system.location="cargo";},false,/Choose this pair's wheelguards again/],
+  ["guard moved off its axle",f=>{f.guards[1].system.guardCorner="rear-right";},false,/Choose this pair's wheel guards again/],
+  ["guard removed to cargo",f=>{f.guards[0].system.location="cargo";},false,/Choose this pair's wheel guards again/],
   ["destroyed vehicle",f=>{f.car.system.destroyed=true;},false,/^$/],
 ];
-for(const [label,prepare,raised,remedy] of guardCases)test(`Raise/Retract wheelguards explains the service refusal: ${label}`,async()=>{
+for(const [label,prepare,raised,remedy] of guardCases)test(`Raise/Retract wheel guards explains the service refusal: ${label}`,async()=>{
   const f=await guardFixture();prepare(f);
   const explained=guardPairBlocker(guardInput(f,raised));
   assert.match(explained?.remedy??"",remedy);
@@ -97,7 +97,7 @@ test("the sheet context names each refused button with a unique help id, only in
 test("the wheelguard pair context uses raise and retract keys",async()=>{
   const f=await guardFixture();
   const context=guardPairAvailabilityContext({sheetId:"sheet",actuator:f.actuator,items:f.car.items.contents,vehicle:f.car.system,vehicleUuid:f.car.uuid,state:saved});
-  assert.deepEqual(context,{raiseUnavailable:"This pair is already in that position. Choose Retract wheelguards to lower it.",raiseHelpId:`sheet-guard-pair-raise-unavailable-${f.actuator.id}`,retractUnavailable:"",retractHelpId:""});
+  assert.deepEqual(context,{raiseUnavailable:"This pair is already in that position. Choose Retract wheel guards to lower it.",raiseHelpId:`sheet-guard-pair-raise-unavailable-${f.actuator.id}`,retractUnavailable:"",retractHelpId:""});
   f.car.system.design=undefined;
   assert.deepEqual(guardPairAvailabilityContext({sheetId:"sheet",actuator:f.actuator,items:f.car.items.contents,vehicle:f.car.system,vehicleUuid:f.car.uuid,state:saved}),{raiseUnavailable:"",raiseHelpId:"",retractUnavailable:"",retractHelpId:""},"an unreadable design is left to the service");
 });
@@ -126,8 +126,8 @@ test("the record sheet links each unavailable crew mechanism command to its visi
 
 test("every service-owned refusal the sheet explains is still raised by the mechanism commands",()=>{
   const turrets=readFileSync(new URL("../module/services/turrets.mjs",import.meta.url),"utf8");
-  for(const reason of ["Choose an installed concealed turret.","The turret mechanism is disabled.","This turret is already moving.","The turret is already in that position."])assert.ok(turrets.includes(reason),reason);
+  for(const reason of ["Choose an installed pop-up turret.","The turret mechanism is disabled.","This turret is already moving.","The turret is already in that position."])assert.ok(turrets.includes(reason),reason);
   const guards=readFileSync(new URL("../module/services/wheelguards.mjs",import.meta.url),"utf8");
-  for(const reason of ["Choose an installed pair of shroud actuators.","The shroud actuators are disabled.","Replace the destroyed wheelguard before operating this pair.","This pair is already moving.","This pair is already in that position."])assert.ok(guards.includes(reason),reason);
+  for(const reason of ["Choose an installed pair of retractable wheel guards.","The retractable wheel guards are disabled.","Replace the destroyed wheel guard before operating this pair.","This pair is already moving.","This pair is already in that position."])assert.ok(guards.includes(reason),reason);
   assert.ok(guards.includes("wheelguardPair(actor.items.contents,item.system.guardMembers,actor.system.design)"));
 });

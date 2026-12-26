@@ -22,7 +22,7 @@ const moving=f=>Boolean(f.mechanism.system[f.field]?.encounter);
 // How a write goes wrong: a hook or the server refuses it (no document comes back), or it throws.
 const refuse={cancel:async()=>undefined,throw:async()=>{throw new Error("secret hook detail");}};
 
-for(const [label,fixture] of [["a concealed turret",turretFixture],["a wheelguard pair",guardFixture]]) for(const mode of ["cancel","throw"]) {
+for(const [label,fixture] of [["a concealed turret",turretFixture],["a wheel guard pair",guardFixture]]) for(const mode of ["cancel","throw"]) {
   test(`${label} whose operation is not saved (${mode}) is not started and spends no action`,async()=>{
     const f=await fixture(),update=f.mechanism.update;
     f.mechanism.update=refuse[mode];
@@ -76,7 +76,7 @@ for(const mode of ["cancel","throw"]) {
     f.mechanism.update=update;
     assert.match(await advance(1),/: raised\./);assert.equal(f.mechanism.system.turretRaised,true);assert.equal(moving(f),false);
   });
-  test(`a wheelguard pair whose completion is not saved (${mode}) keeps its position and its operation together`,async()=>{
+  test(`a wheel guard pair whose completion is not saved (${mode}) keeps its position and its operation together`,async()=>{
     const f=await guardFixture(),update=f.car.update,guards=[...f.car.items].filter(item=>item.system.kind==="wheelguard");await f.run();await advance(4);
     // Only the completion's own update (the one carrying items) goes wrong.
     f.car.update=function(change,...rest){return change.items?refuse[mode]():update.call(this,change,...rest);};

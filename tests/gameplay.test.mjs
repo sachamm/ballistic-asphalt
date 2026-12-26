@@ -464,7 +464,7 @@ test("timed personal clip swaps preserve both ammunition records and installed b
   await command("reloadPersonal",p,{itemId:weapon.id,clipId:clip.id});await phases(5);assert.equal(weapon.system.ge,1);assert.equal(weapon.system.ammunition.value,2);assert.equal(clip.system.ammunition.value,16);assert.equal(clip.system.ge,1);
 });
 
-for(const assisted of [false,true])test(`anti-armor tube reload ${assisted?"with":"without"} a helper consumes a shell after the sourced interval`,async()=>{
+for(const assisted of [false,true])test(`bazooka reload ${assisted?"with":"without"} a helper consumes a shell after the sourced interval`,async()=>{
   const p=driver("Launcher user"),q=driver("Helper");p.system.pedestrian=q.system.pedestrian={pace:"stationary"};game.actors.push(p,q);const foot=token(p,0,400,0),helper=token(q,25,400,0);canvas.scene=scene;await command("setupPersonal",p,{preset:"bazooka"});const weapon=p.items[0];await command("setupPersonalClip",p,{itemId:weapon.id});const shell=p.items[1];weapon.system.ammunition.value=0;await command("start");helper.x=foot.x+25;helper.y=foot.y;
   await command("reloadPersonal",p,{itemId:weapon.id,clipId:shell.id,...(assisted?{person:q.id}:{})});if(assisted)assert(q.system.personalOperation.encounter);
   await phases((assisted?5:10)-1);assert.equal(weapon.system.ammunition.value,0);assert(p.items.get(shell.id));await command("next");assert.equal(weapon.system.ammunition.value,1);assert.equal(p.items.get(shell.id),undefined);assert.deepEqual(p.system.personalOperation,{});if(assisted)assert.deepEqual(q.system.personalOperation,{});
@@ -831,7 +831,7 @@ test("concealed turrets take a crew action and five phases before changing expos
   const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);token(a,0,400,0);const target=token(b,0,0,180);
   await command("preset",a,{preset:"popup1"});const turret=a.items.at(-1);await command("preset",a,{preset:"gun"});const weapon=a.items.at(-1);weapon.system.mount="turret";await command("build",a);await command("start");
   const attack={itemId:weapon.id,targetUuid:target.uuid,person:p.id,side:"front",modifier:10};
-  await assert.rejects(command("attack",a,attack),/Raise the concealed/);assert.equal(weapon.system.ammunition.value,20);assert.equal(p.system.lastFired,"");
+  await assert.rejects(command("attack",a,attack),/Raise the pop-up/);assert.equal(weapon.system.ammunition.value,20);assert.equal(p.system.lastFired,"");
   await command("deployTurret",a,{itemId:turret.id,person:p.id,raised:true});assert.equal(p.system.lastFired,`${saved.id}:1`);
   assert.deepEqual(turret.toObject().system.turretOperation,{encounter:saved.id,at:5,raised:true});
   await assert.rejects(command("deployTurret",a,{itemId:turret.id,person:p.id,raised:true}),/already moving/);
@@ -1068,7 +1068,7 @@ test("wheelguard assignment persists construction without restoring damaged armo
   await command("configureWheelguard",a,{itemId:guard.id,corner:"front-left",plastic:8,metal:0});assert.equal(guard.system.guardArmor.value,2);
   await command("build",a);assert.equal(guard.system.guardArmor.value,2);assert.equal(a.system.handlingClass,2);
   await assert.rejects(command("configureWheelguard",a,{itemId:guard.id,corner:"front-left",plastic:11,metal:0}),/40 lb/);
-  await assert.rejects(command("configureWheelguard",a,{itemId:guard.id,corner:"front-left",plastic:0,metal:1}),/Metal wheelguards/);
+  await assert.rejects(command("configureWheelguard",a,{itemId:guard.id,corner:"front-left",plastic:0,metal:1}),/Metal wheel guards/);
 });
 
 test("intercepted tire shots erode guard armor and pass only penetration to the tire",async()=>{
@@ -1119,7 +1119,7 @@ test("invalid or unavailable retractable pairs reject before consuming the crew 
   const {guards,actuator}=await retractableGuards(a);await command("build",a);await command("start");
   await assert.rejects(command("deployGuardPair",a,{itemId:actuator.id,person:p.id,raised:true}),/already in/);assert.equal(p.system.lastFired,"");
   guards[0].system.durability.value=0;
-  await assert.rejects(command("deployGuardPair",a,{itemId:actuator.id,person:p.id,raised:false}),/destroyed wheelguard/);assert.equal(p.system.lastFired,"");
+  await assert.rejects(command("deployGuardPair",a,{itemId:actuator.id,person:p.id,raised:false}),/destroyed wheel guard/);assert.equal(p.system.lastFired,"");
   guards[0].system.durability.value=1;actuator.system.durability.value=0;
   await assert.rejects(command("deployGuardPair",a,{itemId:actuator.id,person:p.id,raised:false}),/disabled/);assert.equal(p.system.lastFired,"");
 });
@@ -1852,7 +1852,7 @@ test("an improved mine's saved road marker applies its own damage and is consume
   roadDrawing({x:0,y:300,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"improvedMine",checked:[]}}}});
   await command("start");a.system.speed=10;const report=await command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1});
   assert.equal(a.system.armor.underbody.value,11);assert.equal(a.system.tires[0].value,9);assert.equal(scene.drawings.length,0);
-  assert.match(report,/reinforced mines: direct contact; trigger 1d6 \[3\] = 3, detonated/);
+  assert.match(report,/improved mines: direct contact; trigger 1d6 \[3\] = 3, detonated/);
   assert.match(report,/underbody 2d6\+3 \[3, 3\] = 9/);assert.match(report,/tire 1: 1d6-3 \[3\] = 0; 0 damage/);assert.match(report,/mine field removed/);
 });
 
@@ -2251,7 +2251,7 @@ test("a mixed link can change which type is aimed, while an unaimed rotating mou
   await command("configureLink",a,{itemId:link.id,members:[first.id,second.id],aimedWeaponId:first.id});
   const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("start");
   const payload={tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:link.id,person:p.id,side:"front",modifier:10};
-  await assert.rejects(command("attack",a,payload),/rotating mount/);
+  await assert.rejects(command("attack",a,payload),/A turret cannot fire/);
   assert.equal(first.system.ammunition.value,20);assert.equal(second.system.ammunition.value,20);assert.equal(p.system.lastFired,"");
   await command("attack",a,{...payload,aimedWeaponId:second.id});
   assert.equal(first.system.ammunition.value,19);assert.equal(second.system.ammunition.value,19);assert.equal(saved.pending.length,2);
@@ -2338,7 +2338,7 @@ test("paid wheelguard purchase targets an existing wheel, retains stock on failu
   p.system.mechanic=3;await command("service",a,{operation:"installPart",target:`stock:${stock.inventoryId}`,person:p.id,tools:"basic"});
   const guard=a.items.find(item=>item.system.kind==="wheelguard");assert.equal(guard.system.guardCorner,"front-left");assert.equal(guard.system.guardArmor.max,5);
   assert.equal(fundsBalance(a.system.service),145);assert.equal(a.system.service.salvaged.length,0);assert.equal(a.system.service.log.filter(entry=>entry.operation==="purchase").length,1);
-  await assert.rejects(command("purchaseAccessory",a,{preset:"wheelguard",corner:"front-left",person:p.id,tools:"basic"}),/already has a shroud/);
+  await assert.rejects(command("purchaseAccessory",a,{preset:"wheelguard",corner:"front-left",person:p.id,tools:"basic"}),/already has a wheel guard/);
   await assert.rejects(command("purchaseAccessory",a,{preset:"wheelguard",corner:"middle",person:p.id,tools:"basic"}),/wheel position/);
   assert.equal(fundsBalance(a.system.service),145);
 });
@@ -2359,7 +2359,7 @@ test("accessory purchase preflight rejects weapons, separate services, skill, fu
   // Every accessory preset now has an installation difficulty (#23), so these reach the funds check.
   const skill=p.system.mechanic;p.system.mechanic=3;for(const preset of ["smartLink","extinguisher","aimComputer","turret1","safetySeat"])await assert.rejects(command("purchaseAccessory",a,{...payload,preset}),/from the vehicle's service funds/);p.system.mechanic=skill;
   await assert.rejects(command("purchaseAccessory",a,{...payload,preset:"gun"}),/accessory preset/);
-  await assert.rejects(command("purchaseAccessory",a,{...payload,preset:"rollCage"}),/roll frame cannot be retrofitted/);
+  await assert.rejects(command("purchaseAccessory",a,{...payload,preset:"rollCage"}),/roll cage cannot be retrofitted/);
   await assert.rejects(command("purchaseAccessory",a,payload),/cannot be attempted/);p.system.mechanic=3;
   await assert.rejects(command("purchaseAccessory",a,payload),/\$55/);
   assert.equal(fundsBalance(a.system.service),40);assert.equal(a.system.service.minutes,0);assert.equal(a.system.service.log.length,0);assert.equal(a.system.service.salvaged.length,0);

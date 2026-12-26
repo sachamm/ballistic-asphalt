@@ -77,7 +77,7 @@ export function personalFireBlocker({person,weapon,items=[],state,actors=[]}) {
   const packs=energy?items.filter(pack=>pack.system.personal&&pack.system.kind==="personalPowerPack"&&pack.system.durability.value>0&&(pack.system.quantity??1)===1):[];
   const packShots=Math.max(0,...packs.map(pack=>Math.floor(pack.system.power.value/data.powerPerShot)));
   const recharge="Carry a weapon power pack with enough charge and choose it under Personal weapon power, or record a recharge between encounters.";
-  if(energy&&!data.personalBeam&&!packs.length)return blocker("This magnetic weapon requires a carried power pack as well as ammunition.","Carry a charged weapon power pack and choose it under Personal weapon power.");
+  if(energy&&!data.personalBeam&&!packs.length)return blocker("This Gauss weapon requires a carried power pack as well as ammunition.","Carry a charged weapon power pack and choose it under Personal weapon power.");
   if(energy&&!data.personalBeam&&packShots<1)return blocker("Insufficient personal weapon power.",recharge);
   if(energy&&data.personalBeam&&(data.personalPower?.value??0)<1&&packShots<1)return blocker("Insufficient personal weapon power.",recharge);
   // A one-shot beam tube (Compendium p. 48) has only its internal shot.
@@ -111,7 +111,7 @@ export function personalReloadBlocker({person,weapon,spares=[],state,actors=[]})
   if(weapon.type!=="weapon"||!data.personal||data.durability.value<=0)return blocker("The weapon or loaded spare is unavailable.",data.durability.value<=0?"This weapon is destroyed. Repair or replace it between encounters.":"");
   // A launcher whose load order does not match its count cannot give up its clip.
   if(personalLauncherItem(weapon)){try{personalLauncherRounds(data);}catch(error){return blocker(error.message,"Set its load again between encounters.");}}
-  if(data.personalProfile==="bazooka"&&data.ammunition.value>0&&spares.some(clip=>compatibleSpare(data,clip)))return blocker("The anti-armor tube is already loaded.","Fire it before loading another shell.");
+  if(data.personalProfile==="bazooka"&&data.ammunition.value>0&&spares.some(clip=>compatibleSpare(data,clip)))return blocker("The bazooka is already loaded.","Fire it before loading another shell.");
   return null;
 }
 
@@ -181,7 +181,7 @@ export function tripodFireBlocker({person,weapon,items=[],state,actors=[]}) {
     if(!batteries.length)return blocker("Powered tripod weapons require an operational battery with sufficient power.","Carry or deploy a charged tripod battery.");
     supply=Math.floor(batteries[0].system.power.value/shotPower(data));
   } else if(energy) {
-    if(!beamPowerWorking(itemsOf(carrier))||carrier.system.power.value<shotPower(data))return blocker("Insufficient vehicle power for this tripod beam weapon.","The vehicle needs working beam power with enough charge.");
+    if(!beamPowerWorking(itemsOf(carrier))||carrier.system.power.value<shotPower(data))return blocker("Insufficient vehicle power for this tripod laser.","The vehicle needs working laser power with enough charge.");
     supply=Math.floor(carrier.system.power.value/shotPower(data));
   } else if(data.rocketPod) {
     supply=rocketPodSize(data.durability.value,data.rockets);

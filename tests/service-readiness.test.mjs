@@ -70,8 +70,8 @@ const cases=[
   ["a pending launcher installation blocks other work",async f=>{f.car.system.service.replacements=[{itemId:f.weapon.id}];f.weapon.system.durability.value=2;return {};}],
   ["a destroyed weapon cannot be reloaded",async f=>{f.weapon.system.durability.value=0;f.weapon.system.ammunition.value=1;return {operation:"reload"};}],
   ["a missing selected magazine",async f=>{f.weapon.system.ammunition.value=1;f.weapon.system.selectedMagazine="gone";return {operation:"reload"};}],
-  ["a wheelguard layer target without a layer",async f=>({target:`guard:${f.weapon.id}`})],
-  ["a wheelguard layer target that is not a wheelguard",async f=>({target:`guard:${f.weapon.id}:plastic`})],
+  ["a wheel guard layer target without a layer",async f=>({target:`guard:${f.weapon.id}`})],
+  ["a wheel guard layer target that is not a wheel guard",async f=>({target:`guard:${f.weapon.id}:plastic`})],
 ];
 for(const [label,prepare,options] of cases)test(`Attempt service explains the service refusal: ${label}`,async()=>{
   const f=await fixture();

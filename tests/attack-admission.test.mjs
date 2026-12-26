@@ -52,7 +52,7 @@ for(const [name,mode,change,reason]of [
   ["crew already acted","single",f=>{f.pilot.system.lastFired="duel:1";},/already/],
   ["late empty explicit-link member","same",f=>{f.second.system.ammunition.value=0;},/empty/],
   ["late empty legacy-link member","legacy",f=>{f.second.system.ammunition.value=0;},/empty/],
-  ["invalid unaimed rotating mount","mixed",async f=>{f.second.system.mount="turret";await f.car.createEmbeddedDocuments("Item",[{name:"Original mount",type:"component",system:{kind:"turret",durability:{value:1,max:1}}}]);},/rotating mount/],
+  ["invalid unaimed turret","mixed",async f=>{f.second.system.mount="turret";await f.car.createEmbeddedDocuments("Item",[{name:"Original mount",type:"component",system:{kind:"turret",durability:{value:1,max:1}}}]);},/turret cannot fire an unaimed/],
   ["invalid dropped source Token","drops",f=>{f.payload.tokenUuid="Scene.missing.Token.missing";},/owned scene token/],
   ["invalid turret drop direction","single",async f=>{f.first.system.kind="mine";f.first.system.mount="turret";f.payload.dropMount="unknown";await f.car.createEmbeddedDocuments("Item",[{name:"Original mount",type:"component",system:{kind:"turret",durability:{value:1,max:1}}}]);},/drop direction/],
   ["combined beam power","same",async f=>{for(const gun of [f.first,f.second])Object.assign(gun.system,{kind:"laser",energyCost:100});f.car.system.power.value=150;await f.car.createEmbeddedDocuments("Item",[{name:"Original power unit",type:"component",system:{kind:"plant",durability:{value:10,max:10}}}]);},/Insufficient power for the linked volley/]

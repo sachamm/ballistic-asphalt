@@ -56,7 +56,7 @@ test("a vehicle moved into the firing line while a volley's dice are rolled refu
 
 test("a smoke cloud placed while a beam volley's dice are rolled refuses the volley",async()=>{
   const f=await volley({lasers:true}),power=f.car.system.power.value;
-  await duringFirstRoll(()=>{roadDrawing({x:0,y:200,rotation:0,shape:{width:50,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"smoke",created:1,checked:[]}}}});},()=>assert.rejects(command("attack",f.car,f.payload),/^Error: A smoke, paint or gas cloud blocks this beam weapon\.$/));
+  await duringFirstRoll(()=>{roadDrawing({x:0,y:200,rotation:0,shape:{width:50,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"smoke",created:1,checked:[]}}}});},()=>assert.rejects(command("attack",f.car,f.payload),/^Error: A smoke, paint or gas cloud blocks this laser\.$/));
   unspent(f,power);
 });
 

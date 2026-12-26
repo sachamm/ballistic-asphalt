@@ -35,7 +35,7 @@ test("roll frame construction follows family facings and bare metal armor weight
     const empty=construction({body,plant}),frame=construction({body,plant,items:[PRESETS.rollCage]});
     assert.equal(frame.weight-empty.weight,weight);assert.equal(frame.cost-empty.cost,cost);assert.equal(frame.usedSpaces-empty.usedSpaces,1);
   }
-  assert(construction({items:[PRESETS.rollCage,PRESETS.rollCage]}).errors.some(error=>error.includes("one integral")));
+  assert(construction({items:[PRESETS.rollCage,PRESETS.rollCage]}).errors.some(error=>error.includes("only one roll cage")));
   assert.equal(protectedInterior(9,{cage:true,cause:"ram"}),5);
   assert.equal(protectedInterior(9,{cage:true,cause:"roll"}),0);
   assert.equal(protectedInterior(9,{cage:true,cause:"landing"}),9);
@@ -73,8 +73,8 @@ test("explicit links include each physical link's cost without weight or space",
 test("impact seats add their load and cost and exclude cycles",()=>{
   const base=construction({}),seat=construction({items:[PRESETS.safetySeat]});
   assert.equal(seat.weight-base.weight,25);assert.equal(seat.cost-base.cost,500);assert.equal(seat.usedSpaces,base.usedSpaces);
-  assert(construction({body:"cycleHeavy",plant:"cycle4",items:[PRESETS.safetySeat]}).errors.some(error=>error.includes("impact seats")));
-  assert(!construction({body:"trikeHeavy",plant:"cycle4",items:[PRESETS.safetySeat]}).errors.some(error=>error.includes("impact seats")));
+  assert(construction({body:"cycleHeavy",plant:"cycle4",items:[PRESETS.safetySeat]}).errors.some(error=>error.includes("safety seats")));
+  assert(!construction({body:"trikeHeavy",plant:"cycle4",items:[PRESETS.safetySeat]}).errors.some(error=>error.includes("safety seats")));
 });
 
 test("adaptive suspension adds its load and on-road handling without stacking",()=>{
@@ -147,7 +147,7 @@ test("only the weapons Classic p. 30 names make a burning vehicle explode",()=>{
   // Compendium p. 32 names any flamethrower, so both of its own count; its other new weapons are not on the list.
   // A weapon loaded with another round is as volatile as the weapon itself.
   const base=preset=>!preset.flags["ballistic-asphalt"].ammunition;
-  assert.deepEqual(Object.entries(PRESETS).filter(([,preset])=>!classic(preset)&&base(preset)&&preset.system.explosive).map(([key])=>key).sort(),["heavyBurningOil","heavyFlame","lightFlame","superRocket","radarMissile","wireMissile","plantShortRocket",...["rocket","mediumRocket","lightRocket","miniRocket"].flatMap(key=>[1,2,3].map(size=>`${key}Magazine${size}`))].sort());// A rocket magazine holds rockets.// The heavy-duty igniting oil dispenser is a flaming oil jet. The 1992 catalogue's rocket is a rocket (its p. 23 calls it volatile).
+  assert.deepEqual(Object.entries(PRESETS).filter(([,preset])=>!classic(preset)&&base(preset)&&preset.system.explosive).map(([key])=>key).sort(),["heavyBurningOil","heavyFlame","lightFlame","superRocket","radarMissile","wireMissile","plantShortRocket",...["rocket","mediumRocket","lightRocket","miniRocket"].flatMap(key=>[1,2,3].map(size=>`${key}Magazine${size}`))].sort());// A rocket magazine holds rockets.// The heavy-duty flaming oil jet is a flaming oil jet. The 1992 catalogue's rocket is a rocket (its p. 23 calls it volatile).
   // Napalm mines are the one round the page calls volatile in a weapon that is not (Compendium p. 81).
   for(const preset of Object.values(PRESETS).filter(preset=>!base(preset)))assert.equal(Boolean(preset.system.explosive),preset.system.fieldLoad==="napalm"||Boolean(PRESETS[preset.flags["ballistic-asphalt"].ammunition.weapon].system.explosive),preset.name);
   assert.deepEqual(explosive,["antiArmor","burningOil","flame","launcher","lightRocket","mediumRocket","microLauncher","miniRocket","rocket","rocketPod"].sort());
