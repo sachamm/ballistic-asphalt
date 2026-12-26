@@ -40,6 +40,7 @@ test("a plate strikes every tire with no die for a hit: two dice, or one for sol
   assert.deepEqual([zoneProximity("spikes","plate"),zoneProximity("spikes","fakePlate"),zoneProximity("spikes","")],[0,0,0.25],"only a touch counts");
   assert.deepEqual([spikePlate("spikes","plate"),spikePlate("spikes","fakePlate"),spikePlate("spikes","explosive"),spikePlate("mine","plate")],[true,true,false,false]);
   assert.equal(fieldLoad("mine","plate"),"");
+  assert.equal(zoneEffect("spikes",{load:"plate",solid:true,truck:true}).tireDamage,"0","solid truck tires take nothing from spikes");
 });
 
 test("a car that touches a plate takes two dice on every tire, and the plate stays",async()=>{
@@ -96,4 +97,5 @@ test("a plate takes no other round, and is refused off the underbody or under a 
   assert.match(problems("subcompact",[fake]),new RegExp(SPIKE_PLATE_BODY_REFUSAL),"the look-alike fits where the plate fits");
   assert.match(problems("trikeMedium",[plate("underbody")],{reversed:true}),new RegExp(SPIKE_PLATE_BODY_REFUSAL));
   assert.doesNotMatch(problems("trikeMedium",[plate("underbody")]),/spike plate/i);
+  assert.match(problems("cycleLight",[{system:{...structuredClone(PRESETS.spikePlate.system),onSidecar:true}}]),new RegExp(SPIKE_PLATE_BODY_REFUSAL),"nor on a sidecar");
 });

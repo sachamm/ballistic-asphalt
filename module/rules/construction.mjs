@@ -393,7 +393,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if(!isLongBody(body) && fitted.some(data => isBackHalf(data.mount)))errors.push("Only a long vehicle has a back half to mount a weapon on.");
   // A spike plate goes on the underside, and not under a cycle, a light trike, a reversed trike or a subcompact
   // (Compendium 1990 p. 80).
-  const plates=fitted.filter(data=>spikePlate(data.kind,data.fieldLoad));
+  // One on a sidecar is counted too: a sidecar's cycle is refused like any other.
+  const plates=items.map(item=>item.system??item).filter(data=>data.location!=="cargo"&&spikePlate(data.kind,data.fieldLoad));
   if(plates.length&&(cycle||body==="trikeLight"||(trike&&reversed)||body==="subcompact"))errors.push(SPIKE_PLATE_BODY_REFUSAL);
   if(plates.some(data=>data.mount!=="underbody"))errors.push(SPIKE_PLATE_MOUNT_REFUSAL);
   if(bus&&!truckPlant)errors.push(BUS_NEEDS_TRUCK_PLANT);
