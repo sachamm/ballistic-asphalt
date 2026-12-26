@@ -1621,7 +1621,7 @@ function movementObstacles(token,geometry,state) {
     if(!row?.impact||row.actors[row.tokens.indexOf(token.uuid)]!==token.actor.uuid||row.actors[row.tokens.indexOf(document.uuid)]!==document.actor.uuid||row.status!=="applied"||!countersTouch(geometry,other)||isNewBlow(row,token,geometry,other))return other;
     const a=row.tokens[0]===token.uuid,{mover,type,sideA,sideB,finish,push,over}=row.impact;
     const current=row.turn===state.turn&&row.phase===state.phase&&mover===(a?"A":"B");
-    return {...other,episode:{token:document.uuid,type,side:a?sideB:sideA,finish:current&&finish,push:current&&push,over}};
+    return {...other,episode:{token:document.uuid,type,side:a?sideB:sideA,finish:current&&finish,push:current&&push,over:over===(a?"B":"A")}};
   });
 }
 
@@ -3612,7 +3612,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="skipMovement") {requireGM(user);await actor.update({"system.turnState":replace({...local,...waiveMovement(local,state,movementSchedule(actor.system.speed)[state.phase-1])})});return `${actor.name}: remaining movement waived by GM.`;}
   if(action==="continueSpecial")return continueSpecial(actor,payload,state,user);
   if(action==="move") {
-    const {token,geometry,local:moveLocal,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet,special,skid,difficulty,ground,bank,spent,tokenPatch,path,airborne,travel,pushing=[]}=await prepareVehicleMove(actor,payload,user,state);
+    const {token,geometry,local:moveLocal,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet,special,skid,difficulty,ground,bank,spent,tokenPatch,path,airborne,travel,pushing=[],sliding}=await prepareVehicleMove(actor,payload,user,state);
     // A vehicle turning into its skid is still travelling along it, not the way it faces.
     const travelling=skid?skid.travelHeading:travelHeadingOf(geometry.pose,actor.system.speed);
     // A banked-turn Region under the counter's centre as the maneuver began (#12).
@@ -3655,6 +3655,12 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
         if(error.adjusted){state.movementStarted=true;try{await saveEncounter(state);}catch{throw amendError(error,text=>`${text} The encounter's record that movement has begun was not saved either.`);}}
         throw error;
       }
+    }
+    // Each approved slide ends at an integer pixel. Compare the next
+    // approach with that position so subpixel offsets do not accumulate.
+    if(sliding){
+      const row=state.collisionContacts.find(record=>record.tokens.includes(token.uuid)&&record.tokens.includes(sliding));
+      row.impact.shapes[row.tokens.indexOf(token.uuid)]=tokenPose(token);
     }
     for(const {other,source,patch,preview} of pushing) {
       try {

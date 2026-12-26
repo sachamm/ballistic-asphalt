@@ -195,3 +195,18 @@ test("an unsaved push reports the committed movement without replaying it",async
   assert.equal(a.actor.system.turnState.spent,0.25);
   assert.equal(a.y,375);assert.equal(b.y,325);
 });
+
+test("rounding a 30 degree slide inward neither blocks it nor records a fresh collision",async()=>{
+  registerGameplay();
+  const a=car("A",400,400,30),b=car("B",443,425,30);
+  await start();running(a,40,3000);running(b,20);
+  await collision(a,b);
+  await serialGM(()=>advance(a,0.5));await serialGM(()=>{});
+  assert.deepEqual([a.x,a.y],[425,357]);
+  assert.equal(saved.collisionContacts[0].impact.shapes[0].pose.y,4.07);
+  assert.deepEqual(saved.vehicleMeetings??[],[]);
+  await assert.rejects(collision(a,b),/not a new collision/);
+  await b.update({x:441});await serialGM(()=>{});
+  await collision(a,b);
+  assert.equal(saved.collisionContacts[0].status,"applied");
+});

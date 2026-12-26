@@ -1242,8 +1242,12 @@ implementation decisions.
   contact. Choosing a different pivot, pushes during a maneuver, and road
   effects on the displaced vehicle remain outside this implementation.
 - **Fresh impacts, p. 20.** Save the two shapes after resolution and after
-  a push. A turn or inward translation that increases overlap is a new blow.
+  a push. A turn or inward translation that increases overlap by more than
+  half a pixel diagonal (the Token rounding limit) is a new blow.
   Sliding, changing armor halves, or a repeated command alone adds nothing.
+  During a run-over the larger counter can keep moving across the smaller
+  one in later phases. Increasing overlap remains part of that same hit
+  until the pair separates (Compendium 1990 p. 19, L12 below).
   Observed separation ends an applied contact. Phase end also checks for
   separation, including older records without measurements. An interrupted
   pair stays protected against replay.

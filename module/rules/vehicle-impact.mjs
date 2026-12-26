@@ -18,7 +18,10 @@ export const awayFrom=side=>side.startsWith("right")?1:side.startsWith("left")?-
 // Later contact only counts when the two bodies actually close on each
 // other. Sliding lengthwise, even across a long body's midpoint, is free.
 // Saved shapes are always in the original pair order.
-export function renewedImpact([a,b],[nowA,nowB],tolerance=1e-7) {
+export function renewedImpact([a,b],[nowA,nowB]) {
+  // Rounding a single endpoint to the Token grid moves it at most half
+  // a pixel diagonally. Apply that bound to both admission and replay.
+  const tolerance=1e-7+(a.scale>0?Math.SQRT1_2/a.scale:0);
   const old=obbContact(a,b),now=obbContact(nowA,nowB);
   if(!now.contact)return false;
   if(!old.contact)return true;

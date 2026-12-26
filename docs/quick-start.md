@@ -189,6 +189,7 @@ box clears after each submission. At exactly 45 or 135 degrees ask the defender
 to choose a type. In a pile-up, resolve the first pair the preview identifies,
 then the next. For simultaneous contact the GM chooses which pair goes first.
 
+Account for distance already covered when positioning counters manually.
 Read the move result in chat. If movement remains, use a straight move to
 push or slide. A T-boned counter pivots as the rammer advances. Sliding along
 the same face does no further damage. Turning or moving farther into the

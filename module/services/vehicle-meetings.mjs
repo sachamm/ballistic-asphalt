@@ -13,7 +13,9 @@ export function rememberVehicles(scene,shape) {
 }
 
 export function isNewBlow(prior,source,a,b) {
-  if(prior?.status!=="applied"||!prior.impact||!prior.tokens.includes(source.uuid))return false;
+  // During a run-over the larger counter traverses the smaller one.
+  // Their increasing overlap is the already-paid impact until separation.
+  if(prior?.status!=="applied"||!prior.impact||prior.impact.over||!prior.tokens.includes(source.uuid))return false;
   return renewedImpact(prior.impact.shapes,prior.tokens[0]===source.uuid?[a,b]:[b,a]);
 }
 

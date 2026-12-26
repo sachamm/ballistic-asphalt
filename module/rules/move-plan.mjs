@@ -121,5 +121,5 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   });
   const met=travel?vehicleMet(travel,{length:geometry.length,width:geometry.width,elevation,height},blocking):null;
   if(met)throw new MovePlanRejection("movement-contact",`Movement contacts ${met.name}; resolve the collision instead.`);
-  return {...(pushes.length?{pushes}:{}),version:projected?2:1,profile:"legacy-alpha-unverified",preview,path,spent,difficulty,special,...(skid?{skid}:{}),...(travel?.air?{travel}:{}),...(ground?{ground}:{}),...(bank?{bank}:{}),...(flight?{airborne:flight}:{}),...(projected?{continuousPreview,tokenPatch:projected.patch}:{})};
+  return {...(pushes.length?{pushes}:{}),...(sliding?{sliding:sliding.episode.token}:{}),version:projected?2:1,profile:"legacy-alpha-unverified",preview,path,spent,difficulty,special,...(skid?{skid}:{}),...(travel?.air?{travel}:{}),...(ground?{ground}:{}),...(bank?{bank}:{}),...(flight?{airborne:flight}:{}),...(projected?{continuousPreview,tokenPatch:projected.patch}:{})};
 }

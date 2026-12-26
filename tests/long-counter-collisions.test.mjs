@@ -12,7 +12,7 @@ import {longSideHalf} from "../module/rules/fixed-obstacle-collision.mjs";
 import {facePoints,collisionPlanText} from "../module/rules/collision-preview.mjs";
 import {collisionResult} from "../module/rules/collision.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
-import {collisionPreview,phaseKey} from "../module/services/gameplay.mjs";
+import {collisionPreview,phaseKey,registerGameplay,serialGM} from "../module/services/gameplay.mjs";
 
 BODIES.bus40=busBodyRow("bus40");
 after(()=>{delete BODIES.bus40;});
@@ -322,4 +322,30 @@ test("a bus touching the back of a compact at the same speed has no impact, so n
   assert.match(preview,/Impact 0 mph: no ram damage/);assert.doesNotMatch(preview,/One die decides/);
   assert.doesNotMatch(await command("collision",big.record,payload),/Run-over die/);
   assert.equal(runabout.record.system.speed,20);
+});
+
+for(const [speed,distance] of [[5,0.5],[20,1]])test("a bus drives over a stopped compact in phase 3 at "+distance+" inch without another impact (#186)",async()=>{
+  resetGameplay();canvas.scene=scene;registerGameplay();
+  const big=coach(),car=small("Clean Car","compact",700,500,180);
+  Object.assign(big.counter,{x:700,y:600});
+  await command("build",big.record);await command("build",car.record);await command("start");
+  big.record.system.speed=30;car.record.system.speed=speed;
+  big.record.system.handling=6;
+  const pair={tokenUuid:big.counter.uuid,targetUuid:car.counter.uuid,type:"auto",sideA:"auto",sideB:"auto"};
+  assert.match(await command("collision",big.record,pair),/Run-over die 3/);
+  assert.equal(car.record.system.speed,0);assert.equal(big.record.system.speed,20);
+  await command("skipMovement",big.record);await command("next");await command("next");
+  assert.equal(saved.phase,3);
+  // Isolate the contact as in the live retest, without generated debris.
+  scene.regions.length=0;
+  const before=armor(car.record);
+  const move=()=>serialGM(()=>command("move",big.record,{tokenUuid:big.counter.uuid,kind:"straight",distance}));
+  await move();await serialGM(()=>{});
+  assert.equal(big.counter.y,600-100*distance);
+  assert.equal(car.counter.y,500);
+  await assert.rejects(command("collision",big.record,pair),/not a new collision/);
+  if(distance===0.5){await move();await serialGM(()=>{});}
+  assert.equal(big.counter.y,500);assert.deepEqual(armor(car.record),before);
+  assert.equal(saved.collisionContacts.length,1);
+  assert.deepEqual(saved.vehicleMeetings??[],[]);
 });
