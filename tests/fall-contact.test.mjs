@@ -4,7 +4,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {fallHeightFeet,heightMeetsRange,heightsMeet,splitTravel,vaultHeightFeet,vehicleMet} from "../module/rules/fall-contact.mjs";
-import {fallStartRecord} from "../module/rules/falls.mjs";
+import {fallImpactDue,fallStartRecord} from "../module/rules/falls.mjs";
 import {airborneRemaining,flightAtSpeed,readAirborne} from "../module/rules/airborne.mjs";
 import {airborneSummary} from "../module/sheets/airborne-status.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
@@ -37,7 +37,9 @@ test("heights meet between the ground a counter stands on and its top",()=>{
   assert.equal(heightsMeet(faller(9),{elevation:0,dropFeet:15,feet:10},3),true);assert.equal(heightsMeet({elevation:0},{elevation:0,dropFeet:15,feet:3},3),false);
   // A Region's range; no saved top is unknown until the vehicle is down to its foot.
   assert.equal(heightMeetsRange(faller(9),{bottom:0,top:10}),true);assert.equal(heightMeetsRange(faller(10),{bottom:0,top:10}),false);
-  assert.equal(heightMeetsRange(faller(2),{bottom:null,top:null}),null);assert.equal(heightMeetsRange(faller(0),{}),true);
+  assert.equal(heightMeetsRange(faller(2),{bottom:null,top:null}),null);
+  // No saved bottom: nothing to measure the top from, so a 6 ft top is not "hit" from 15 ft up.
+  assert.equal(heightMeetsRange(faller(15),{bottom:null,top:6}),null);assert.equal(heightMeetsRange(faller(0),{bottom:null,top:6}),true);assert.equal(heightMeetsRange(faller(0),{}),true);
   assert.equal(heightMeetsRange(high,{bottom:24,top:40}),false);assert.equal(heightMeetsRange(high,{bottom:15,top:22}),true);
 });
 
@@ -247,15 +249,22 @@ async function fallOver(car){await command("start");await press(car,"move",strai
 
 test("a sideways stop under way at the drop is left as it is, and the GM is told what to do",async()=>{
   const {car}=await rig();edge([-100,750,200,750],4);await command("start");
-  car.system.turnState.special={kind:"tStop",direction:1,initialSpeed:50,lost:0,difficulty:5,notBefore:99,travelHeading:0};
+  car.system.turnState.special={kind:"tStop",direction:1,initialSpeed:50,lost:0,difficulty:5,notBefore:0,travelHeading:0};
+  const move=await press(car,"continueSpecial");
   const special=structuredClone(car.system.turnState.special);
-  // The stage that carries it over is crash travel here, so the pending maneuver is still recorded at the drop.
-  car.system.turnState.crash={kind:"skid",total:0,distance:1,deceleration:0,tireDamage:"0",firePenalty:null,followup:0,travelHeading:0,direction:1,controlled:true};
-  const move=await press(car,"crash");
-  assert.match(move.text,/went over the edge front end first/);
-  if(car.system.turnState.special)assert.match(move.text,/its sideways stop is not finished and does nothing more while it falls: the GM waives the movement it cannot make, and decides how the maneuver ends once the vehicle has landed/);
-  car.system.turnState.special=special;car.system.turnState.crash=null;await next(car);
+  assert.match(move.text,/went over the edge/);
+  assert.ok(special);assert.match(move.text,/its sideways stop is not finished and does nothing more while it falls: the GM waives the movement it cannot make, and decides how the maneuver ends once the vehicle has landed/);
+  await next(car);
   const refused=await press(car,"continueSpecial");
   assert.match(refused.text,/A falling vehicle cannot continue a special maneuver until it lands; the GM waives its movement now and decides how the maneuver ends after the landing\./);
   assert.deepEqual(car.system.turnState.special,special);
+});
+
+test("a vehicle slowed in the air can have its impact resolved from its landing phase",()=>{
+  // 30 mph, a 1/2" fall begun in phase 1: it lands in phase 4 and, at 30 mph, next moves in phase 5.
+  const record=fallStartRecord({heightInches:0.5,speed:30,at:{turn:1,phase:1},id:"slowed"});
+  assert.ok(phaseStamp(record.landing)<phaseStamp(record.impactAt));
+  assert.equal(fallImpactDue(record,record.landing),false);assert.equal(fallImpactDue(record,record.landing,30),false);
+  assert.equal(fallImpactDue(record,record.landing,20),true);assert.equal(fallImpactDue(record,record.departure,20),false);
+  assert.equal(fallImpactDue(record,record.impactAt),true);
 });

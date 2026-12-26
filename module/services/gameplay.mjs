@@ -3840,7 +3840,7 @@ async function resolveCrash(actor,payload,state,user) {
   const zoneOutcome={};road=flying?crossingNotes(actor,token,path,state,"jump"):vaulting?(arc?await fallContacts(actor,token,arc,state,{headingAt:()=>crash.travelHeading,speedAt:()=>dropSpeed,hazard:false,what:"vaulting"}):crossingNotes(actor,token,path,state,"vault")):crash.kind==="roll"?[]:await travelContacts(actor,token,parts,state,zoneOutcome,{headingAt:pose=>onSlide(pose)?crash.travelHeading:null,speedAt:pose=>onSlide(pose)?dropSpeed:speed});
   // A rolling vehicle hits people as it goes, and a vaulting one those it lands on, with no hazard: it is already
   // out of control.
-  const people=flying?null:crash.kind==="roll"&&parts.ground?pedestriansMet(actor,token,sampleMovementPath(parts.ground),state):vaulting&&landed?pedestriansMet(actor,token,[path.at(-1)],state,true):null;
+  const people=flying?null:crash.kind==="roll"&&parts.ground?pedestriansMet(actor,token,sampleMovementPath(parts.ground),state):vaulting&&landed&&!arc?pedestriansMet(actor,token,[path.at(-1)],state,true):null;
   if(people) {
     road.push(...people.notes);
     for(const event of people.events)road.push(...await strikePedestrian(actor,token,event,state,{speed:dropSpeed,heading:crash.travelHeading,hazard:false,down:vaulting}));
@@ -3850,7 +3850,7 @@ async function resolveCrash(actor,payload,state,user) {
   // A roll or vault resolves no zone events, but what it began on still counts as met this phase.
   if(!flying&&!falling&&["roll","vault"].includes(crash.kind))road.push(...await countTerrainUnder(actor,token,path[0],state,{tokenPose}));
   if(rubbleHalt)road.push(rubbleStopReport(actor,token,rubbleHalt,state,zoneOutcome.halted));
-  if(!flying&&!falling&&(vaulting||!parts?.air))road.push(...await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end??result,halted:zoneOutcome.halted??null}));
+  if(!flying&&!falling&&(vaulting?landed:!parts?.air))road.push(...await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end??result,halted:zoneOutcome.halted??null}));
   if(!flying)road.push(...await settleEdges(actor,token,{path,dropSpeed,tokenPose,to:zoneOutcome.end??result,halted:zoneOutcome.halted??null,state,roll,tumbling:["roll","vault"].includes(crash.kind),hazard:difficulty=>applyControl(actor,difficulty,2,state,crash.travelHeading)}));
   state.movementStarted=true;await saveEncounter(state);
   } catch(error) {

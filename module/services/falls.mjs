@@ -47,7 +47,7 @@ export function planFallImpact(actor,payload,state) {
   const record=readFalling(recordOf(actor));
   if(!record)throw new Error("No fall is recorded for this vehicle; record the fall when it leaves support.");
   if(payload.fall!==undefined&&payload.fall!==null&&payload.fall!==record.id)throw new Error("This impact request is for a fall that has already been resolved or replaced; refresh the sheet.");
-  if(!fallImpactDue(record,state))throw new Error(`The vehicle is still falling: it lands in turn ${record.landing.turn}, phase ${record.landing.phase}, and the impact is resolved from turn ${record.impactAt.turn}, phase ${record.impactAt.phase}.`);
+  if(!fallImpactDue(record,state,actor.system.speed))throw new Error(`The vehicle is still falling: it lands in turn ${record.landing.turn}, phase ${record.landing.phase}, and the impact is resolved from turn ${record.impactAt.turn}, phase ${record.impactAt.phase}.`);
   return record;
 }
 

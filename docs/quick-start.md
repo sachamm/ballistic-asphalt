@@ -469,8 +469,8 @@ A vehicle in the air hits what its path and height meet:
   or obstacle at its height is reported; the GM puts the counter at contact and
   resolves either with the collision controls. A vehicle counts as 3 ft high
   and a person as 5 ft. A wall or obstacle is as high as its Region's elevation
-  range, so give those Regions a top elevation; one without a top is reported
-  for the GM to decide. What the vehicle clears is not hit.
+  range, so give those Regions both a bottom and a top elevation; one without
+  either is reported for the GM to decide. What the vehicle clears is not hit.
 - **Jumping.** The rules give a jump no height, so each thing its path crosses
   is named for the GM to decide. Whoever is under it when it lands is hit.
 - **The ground** (mines, spikes, oil, debris, water, the road surface) does

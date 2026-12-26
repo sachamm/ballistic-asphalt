@@ -1934,10 +1934,14 @@ Our readings, for Sacha to confirm or change:
    proportion.
 
 Left to the GM, with a message: every crossing on a jump's path; a solid
-Region with no saved top elevation, whose height is unknown; a person in
+Region with no saved bottom or top elevation, whose height is unknown; a person in
 cover; a drop the edge rules already leave to the GM (corners the rules do
 not name together, or edges of different heights); a vault saved before its
 inches were kept.
+
+A vehicle a hit in the air left at another speed may be due to move before
+the impact phase worked out when the fall began. It does not move from its
+landing phase on, so its impact can be resolved from the landing phase.
 
 Existing worlds need no migration. Saved falls and flights are read as before.
 

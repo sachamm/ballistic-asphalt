@@ -88,8 +88,10 @@ export function readFalling(value) {
   return expected;
 }
 
-// Whether the impact can be assessed at `now` ({turn, phase}).
-export const fallImpactDue=(record,now)=>phaseStamp(now)>=phaseStamp(record.impactAt);
+// Whether the impact can be assessed at `now` ({turn, phase}). The impact phase was worked out for the speed the fall
+// began at; a vehicle a hit in the air left at another speed may be due to move sooner, and it does not move after
+// its landing phase until the impact is resolved, so its impact can be assessed from the landing phase.
+export const fallImpactDue=(record,now,speed=record.speed)=>phaseStamp(now)>=phaseStamp(speed===record.speed?record.impactAt:record.landing);
 
 // Movement while falling (Classic p. 16): the vehicle goes straight on at its
 // original speed, and lands at the start of its move in the impact phase, so

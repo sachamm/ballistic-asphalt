@@ -72,13 +72,16 @@ export function heightsMeet(mover,other,height) {
 }
 /**
  * The same against a Region's saved elevation range: true, false, or null when it saves no top, so its height is
- * unknown. One whose bottom is the vehicle's own saved elevation stands on the ground below, as a counter would.
+ * unknown. One whose bottom is the vehicle's own saved elevation stands on the ground below, as a counter would. One
+ * with no saved bottom has nothing to measure its top from, so its height is unknown too.
  */
 export function heightMeetsRange(mover,{bottom=null,top=null}={}) {
-  const ground=mover.elevation-(mover.dropFeet??0),feet=mover.feet??0,low=bottom===null?-Infinity:bottom===mover.elevation?0:bottom-ground;
+  const ground=mover.elevation-(mover.dropFeet??0),feet=mover.feet??0;
+  if(bottom===null)return feet<=EPSILON?true:null;
+  const low=bottom===mover.elevation?0:bottom-ground;
   if(feet+VEHICLE_HEIGHT_FT<=low+EPSILON)return false;
   if(top===null)return feet<=Math.max(low,0)+EPSILON?true:null;
-  return feet<(bottom===null?top-ground:low+top-bottom)-EPSILON;
+  return feet<low+top-bottom-EPSILON;
 }
 
 /**

@@ -85,7 +85,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
     const rubble=rubbleEntered(groundPath,geometry,sceneRegions);
     if(rubble.length)throw new MovePlanRejection("rubble-entry",vehicleRubbleRefusal(rubble.map(region=>region.name)));
   }
-  const oily=payload.kind!=="straight"&&zones.some(zone=>["oil","burningOil"].includes(zone.kind)&&zoneContact(path,geometry.length,geometry.width,zone));
+  const oily=payload.kind!=="straight"&&(flight||groundPath)&&zones.some(zone=>["oil","burningOil"].includes(zone.kind)&&zoneContact(flight?path:groundPath,geometry.length,geometry.width,zone));
   if(oily)difficulty+=2;
   // A maneuver on an ice patch is D4 harder (Compendium 1990, p. 79). A counter in flight is on no surface.
   const icy=payload.kind!=="straight"&&!flight&&zones.some(zone=>zone.kind==="ice"&&zoneContact(path,geometry.length,geometry.width,zone));
