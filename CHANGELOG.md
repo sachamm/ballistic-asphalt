@@ -10,12 +10,36 @@
   pedestrians, −1 to hand-weapon fire), and portable searchlight ($100, 2 GE,
   4 seconds full intensity at to-hit 7, $5 recharge).
 
+- Racing slicks fitted to one end only (front pair or rear wheels) on a four-
+  or six-wheel vehicle now grant +1 handling class (Compendium, p. 54), with
+  off-road terrain taking back that +1.
+
+- New gated Compendium racing bodies (p. 75, gated behind
+  `DRAG_RACERS_OFFERED = false` until live Foundry v14 verification on `#186`):
+  the lift-body drag racer and rail dragster. Includes 20 mph/turn base
+  acceleration when power factors exceed twice vehicle weight, rear-only
+  racing slicks (+1 HC, p. 54), motorcycle front / car rear tires and 1.5" x
+  0.5" front-inch counter turning for the rail dragster, front-arc 2-space
+  weapon cap, engine-position turret arc blocking, dragster target-size
+  modifiers (+1 side, -1 front/rear), unmodified maneuver difficulty caps,
+  and the lift-body drag racer's 5-second hinged body shell (bypassing front
+  and side armor while raising/open/lowering and granting +1 to mechanic repair
+  rolls).
+
 - New personal equipment from the Compendium (p. 46): hollow-point ammunition
   for light pistols, heavy pistols, SMGs, rifles and assault rifles (twice shot
   cost, +1 damage to pedestrians and tires), and folding stocks ($10) for
   pistols, rifles, shotguns and SMGs (+1 GE and +1 to hit unfolded on pistols;
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
+
+- Radar detectors report range and bearing for missile and automatic targeting
+  locks. The jammer now uses one power unit per minute of active play and
+  switches off when its supply runs out. The vehicle sheet shows elapsed use.
+
+- A timed firing switch starts automatic fire at a chosen turn and phase or
+  after a delay. Choose a shot count or let the weapon run until empty.
+  Skipped shots leave the count unchanged.
 
 - Bulk ammunition boxes (Compendium, p. 88) can now also hold up to 12
   grenade-equivalents of extra hand-weapon magazines. Buy magazines into a box

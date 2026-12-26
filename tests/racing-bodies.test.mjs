@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,command} from "./support/gameplay-fixture.mjs";
 import {construction,BODIES} from "../module/rules/construction.mjs";
 import {RACING_BODIES,RACING_BODY_NAMES,RACING_SOURCE,counterSize,isRacingBody,vehicleFamily,wheelPositions} from "../module/rules/vehicles.mjs";
+import {DRAG_RACERS_OFFERED} from "../module/rules/drag-racing.mjs";
 import {validSource} from "../module/rules/publications.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 beforeEach(resetGameplay);
@@ -16,13 +17,14 @@ test("the three racing bodies carry the printed price, weight, load, spaces and 
   assert.deepEqual(BODIES.formulaOne,[6500,600,4000,15,0,22,10]);
   assert.deepEqual(BODIES.canAm,[6500,800,4500,18,0,24,12]);
   assert.deepEqual(BODIES.sprint,[5600,300,3200,10,0,15,7]);
-  assert.deepEqual(Object.keys(RACING_BODIES),["formulaOne","canAm","sprint"]);
+  assert.deepEqual(Object.keys(RACING_BODIES),["formulaOne","canAm","sprint","funnyCar","dragster"]);
   assert.deepEqual(Object.keys(RACING_BODY_NAMES),Object.keys(RACING_BODIES));
-  // The two bodies whose own rules are not built are not offered.
-  for(const key of ["funnyCar","dragster"]){assert.equal(Object.hasOwn(BODIES,key),false);assert.equal(isRacingBody(key),false);}
+  // The two drag-racing bodies stay gated out of BODIES until live Foundry v14 verification on #186.
+  assert.equal(DRAG_RACERS_OFFERED,false);
+  for(const key of ["funnyCar","dragster"]){assert.equal(Object.hasOwn(BODIES,key),false);assert.equal(isRacingBody(key),true);}
   assert.equal(validSource(RACING_SOURCE),true);assert.equal(RACING_SOURCE.page,75);
-  // They are cars: a car's counter, four wheels and the driver's car skill.
-  for(const key of Object.keys(RACING_BODIES)){assert.equal(vehicleFamily(key),"car");assert.deepEqual(counterSize(key),counterSize("midsize"));}
+  // The three circuit racers use a standard car's counter; the rail dragster uses a 1.5" x 0.5" counter.
+  for(const key of ["formulaOne","canAm","sprint"]){assert.equal(vehicleFamily(key),"car");assert.deepEqual(counterSize(key),counterSize("midsize"));}
   assert.equal(wheelPositions({body:"sprint"},4).length,4);
 });
 

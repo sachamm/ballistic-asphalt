@@ -6,6 +6,7 @@
 import {choice} from "../rules/validation.mjs";
 import {gasEngineItem,engineFaults,engineRuined} from "../rules/gasoline.mjs";
 import {DUELTRACK,ENGINE_FAULT_NAMES,faultRepair,faultRepairCost} from "../rules/engine-repair.mjs";
+import {funnyCarRepairBonus} from "../rules/drag-racing.mjs";
 import {plantPrice} from "../rules/construction.mjs";
 import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
 import {characterSkill} from "../rules/characters.mjs";
@@ -37,7 +38,7 @@ export async function repairEngineFault(actor,payload,person,roll,recalculate) {
   if(fundsBalance(actor.system.service)<most)throw new Error(short(most));
   const {tools,portableShop}=await resolvePortableShop(actor,person,payload.tools,roll);
   const costDie=spec.shareDie?(await roll("1d6")).total:null;
-  const attempt=maintenanceAttempt({skill,difficulty:spec.difficulty,tools,dice:(await roll("2d6")).total,wounded});
+  const attempt=maintenanceAttempt({skill,difficulty:spec.difficulty,tools,dice:(await roll("2d6")).total,wounded,bonus:funnyCarRepairBonus(actor.system.design.body)});
   // Read again after the rolls; the update is built from this read with no wait before it is saved.
   const {engine,faults}=faultOf(actor,payload),{cost}=faultRepairCost(spec,price,costDie),paid=attempt.success?cost:0;
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});

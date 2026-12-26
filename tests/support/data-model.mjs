@@ -36,8 +36,8 @@ async function schemas() {
   const previous=globalThis.foundry;
   globalThis.foundry={...previous,abstract:{TypeDataModel:class{}},data:{...previous?.data,fields:{NumberField,StringField:Field,SchemaField,ArrayField,BooleanField:Field,ObjectField:Field,AnyField:Field}}};
   try {
-    const {VehicleData,WeaponData,ComponentData}=await import("../../module/data-models/records.mjs");
-    models={vehicle:new SchemaField(VehicleData.defineSchema()),weapon:new SchemaField(WeaponData.defineSchema()),component:new SchemaField(ComponentData.defineSchema())};
+    const {VehicleData,DriverData,WeaponData,ComponentData}=await import("../../module/data-models/records.mjs");
+    models={vehicle:new SchemaField(VehicleData.defineSchema()),driver:new SchemaField(DriverData.defineSchema()),weapon:new SchemaField(WeaponData.defineSchema()),component:new SchemaField(ComponentData.defineSchema())};
   } finally {globalThis.foundry=previous;}
   return models;
 }
