@@ -53,6 +53,9 @@ test("the sheet takes its mounts and its wheel limit from the record",async()=>{
   assert.match(sheet,/wheelMax:busChoices\?busChoices\.wheels:6/);
   const service=await readFile(new URL("../module/services/purchases.mjs",import.meta.url),"utf8");
   assert.match(service,/choice\(payload\.mount,vehiclePurchaseMounts\(actor\.system\.design\.body\),"weapon mount"\)/);
+  // The sheet's "can I buy this" check reads the same list, so it never refuses a mount the service takes.
+  const readiness=await readFile(new URL("../module/rules/purchase-readiness.mjs",import.meta.url),"utf8");
+  assert.match(readiness,/choice\(mount,vehiclePurchaseMounts\(system\.design\?\.body\),"weapon mount"\)/);
 });
 
 // The paid services price a bus's tires and plant from the truck tables.
