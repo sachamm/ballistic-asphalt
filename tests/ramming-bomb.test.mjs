@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {driver,vehicle,token,scene,command,resetGameplay,saved,observer,RegionDocument,mergePath,owner} from "./support/gameplay-fixture.mjs";
+import {execute,phaseKey} from "../module/services/gameplay.mjs";
+import {publicationSettingKey} from "../module/rules/publications.mjs";
+import {bombRoll,bombGroup,liveBomb} from "../module/rules/ramming-bomb.mjs";
+import {itemUpdateRefusal} from "../module/rules/record-locks.mjs";
+
+beforeEach(()=>{
+  resetGameplay();canvas.scene=scene;
+  const get=game.settings.get;
+  game.settings.get=(scope,key)=>key===publicationSettingKey("compendium-2e-1990")?true:get(scope,key);
+});
+
+test("one pool supplies all the distance bands through the outer edge",()=>{
+  const one=bombRoll(1,[6,5,4,3]),three=bombRoll(3,Array(12).fill(1));
+  assert.deepEqual([0,0.25,0.251,0.5,0.501,1,1.01,2,2.01].map(d=>one(d).amount),[18,18,11,11,6,6,6,6,0]);
+  assert.deepEqual([0,0.5,1,2,4,6,6.01].map(d=>three(d).amount),[12,6,3,2,1,1,0]);
+  assert.throws(()=>bombRoll(1,[1,1,1]),/complete/);
+  assert.throws(()=>bombRoll(1,[1,2,3,7]),/complete/);
+});
+
+async function setup({count=1,bumper=false}={}) {
+  const p=driver("One"),q=driver("Two"),a=vehicle("Rammer",p),b=vehicle("Other",q);
+  game.actors.push(p,q,a,b);
+  const source=token(a,400,450,0),target=token(b,400,bumper?380:300,bumper?90:0);
+  const units=[];
+  for(let n=0;n<count;n++) {
+    await command("preset",a,{preset:"rammingBomb"});
+    units.push(a.items.at(-1));
+  }
+  const ids=units.map(i=>i.id);
+  let trigger;
+  if(bumper) {
+    await command("preset",a,{preset:"bumperTrigger"});
+    trigger=a.items.at(-1);
+    await command("connectBumper",a,{itemId:trigger.id,side:"front",members:ids});
+  }
+  for(const car of [a,b])await command("build",car);
+  await command("start");
+  const payload={tokenUuid:source.uuid,ids,person:p.id};
+  const fire=()=>command("detonateBomb",a,payload);
+  return {a,b,p,source,target,fire,payload,units,trigger};
+}
+
+test("full damage to carrier and target, one crew action, single use after a repair",async()=>{
+  const {a,b,p,fire,units}=await setup({count:2});
+  const initial=a.system.armor.front.value;
+  assert.ok(itemUpdateRefusal(units[0],{"system.bombSpent":true},owner));
+  assert.match(await fire(),/2 BP/);
+  assert.deepEqual(saved.pending.map(h=>[h.actorUuid,h.side,h.amount]),[[a.uuid,"front",24],[b.uuid,"rear",12]]);
+  assert.ok(p.system.lastFired);
+  assert.equal(a.system.armor.front.value,initial);
+  assert.ok(units.every(u=>u.system.bombSpent&&u.system.durability.value===0));
+  units[0].system.durability.value=2;
+  assert.equal(liveBomb(units[0]),false);
+  await assert.rejects(fire(),/already acted/);
+  await command("next");
+  assert.equal(saved.pending.length,0);
+  assert.ok(a.system.armor.front.value<initial);
+});
+
+test("ownership, stale phase, movement, duplicate selection, cargo and damage are checked before spending",async()=>{
+  const {a,p,payload,fire,units}=await setup();
+  const unit=units[0];
+  await assert.rejects(execute({actorUuid:a.uuid,action:"detonateBomb",payload:{...payload,phase:phaseKey(saved)}},observer),/own/i);
+  await assert.rejects(command("detonateBomb",a,{...payload,phase:"old"}),/phase/);
+  a.system.speed=50;
+  await assert.rejects(fire(),/move/i);
+  a.system.speed=0;
+  assert.throws(()=>bombGroup(units,[unit.id,unit.id]),/once/);
+  unit.system.location="cargo";
+  await assert.rejects(fire(),/unused/);
+  unit.system.location="equipment";unit.system.durability.value=0;
+  await assert.rejects(fire(),/unused/);
+  assert.ok(!p.system.lastFired);
+  assert.equal(saved.pending.length,0);
+});
+
+test("a failed charge update refunds the crew action and queues no hit",async()=>{
+  const {a,p,fire,units}=await setup();
+  a.updateEmbeddedDocuments=async()=>undefined;
+  await assert.rejects(fire(),/cancelled/);
+  assert.equal(saved.pending.length,0);
+  assert.ok(!p.system.lastFired);
+  assert.ok(liveBomb(units[0]));
+});
+
+test("an armed front bumper detonates on contact before collision damage",async()=>{
+  const {a,b,source,target,units,trigger}=await setup({bumper:true});
+  await command("switchBumper",a,{itemId:trigger.id,armed:true});
+  a.system.speed=40;b.system.speed=20;a.system.handling=b.system.handling=6;
+  const report=await command("collision",a,{tokenUuid:source.uuid,targetUuid:target.uuid,type:"auto",sideA:"auto",sideB:"auto"});
+  assert.match(report,/Bumper trigger: .*ramming bomb/);
+  assert.equal(units[0].system.bombSpent,true);
+  assert.equal(saved.pending.length,0);
+});
+
+function garage(dp,collapseAt) {
+  const region=new RegionDocument();
+  Object.assign(region,{documentName:"Region",name:"Garage"});
+  Object.assign(region.source,{name:region.name,shapes:[{type:"rectangle",x:300,y:220,width:250,height:200}],
+    flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",wall:"heavy",heightFeet:10,dp,collapseAt,breaches:[]}}}});
+  region.update=async patch=>{for(const [path,value] of Object.entries(patch))mergePath(region.source,path,value);return region;};
+  scene.regions.push(region);return region;
+}
+
+test("quarter-inch tests use the intact building for cover, with each successful opening saved",async()=>{
+  const {a,b,fire}=await setup();
+  const region=garage(5,5);
+  const report=await fire();
+  assert.match(report,/opened in 4 quarter-inch sections/);
+  const cuts=region.flags["ballistic-asphalt"].terrain.breaches;
+  assert.equal(cuts.length,4);
+  assert.ok(cuts.every(c=>c.width===25&&c.run===2));
+  assert.deepEqual(saved.pending.map(h=>h.actorUuid),[a.uuid]);
+  assert.ok(!saved.pending.some(h=>h.actorUuid===b.uuid));
+});
+
+test("enough openings collapse the building and queue the roof hit for the sheltered car",async()=>{
+  const {b,fire}=await setup();
+  const region=garage(3,3);
+  const report=await fire();
+  assert.match(report,/Garage collapsed, 12 of 12/);
+  assert.equal(region.flags["ballistic-asphalt"].terrain.kind,"rubble");
+  assert.deepEqual(saved.pending.filter(h=>h.actorUuid===b.uuid).map(h=>h.cause),["building collapse"]);
+});

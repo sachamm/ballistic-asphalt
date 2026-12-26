@@ -78,7 +78,7 @@ async function reopen(car) {
 }
 const serve=(car,pilot,operation,target)=>command("service",car,{operation,target,person:pilot.id,tools:"garage",tire:0});
 // The parts with more than one damage point that no repair chart row covers.
-const NO_REPAIR=["portableShopCase","armoredSearchlight","soundSystem","towBar","cargoRack","armoredCooler","armoredSmallCooler","smallSafe","largeSafe","ammoBox"];
+const NO_REPAIR=["rammingBomb","portableShopCase","armoredSearchlight","soundSystem","towBar","cargoRack","armoredCooler","armoredSmallCooler","smallSafe","largeSafe","ammoBox"];
 // A field the catalogue leaves out is saved as nothing: zero, or an empty magazine.
 const numbers=system=>({cost:system.cost??0,weight:system.weight??0,spaces:system.spaces??0,durability:{...system.durability},toHit:system.toHit??0,damage:system.damage??"",ammunition:{...system.ammunition??{value:0,max:0}},ammoCost:system.ammoCost??0,ammoWeight:system.ammoWeight??0});
 

@@ -325,6 +325,7 @@ export class ComponentData extends foundry.abstract.TypeDataModel {
       rocketBurn:count(),rocketSpent:count(),rocketPhase:count(),rocketEncounter:text(),podSide:text(),
       antiTheftArmed:flag(),triggerArmed:flag(),
       ignitionReceiver:text(),
+      bombSpent:flag(),
       escapeMode:new StringField({initial:"",blank:true,choices:["","glider","parachute","none"]}),
       ejectionState:state(),
       // The position each connected mechanism should take on a laser hit.

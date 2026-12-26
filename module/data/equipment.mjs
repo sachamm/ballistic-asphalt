@@ -279,6 +279,7 @@ Object.assign(PRESETS, {
   navigationUnit: carriedGear(88, "Navigation computer", 500, 0, 0, 1, {kind:"navigationUnit",repairClass: "computer"}),
   mapCard: carriedGear(88, "Navigation map card", 20, 0, 0, 1, {kind:"mapCard"}),
   ignitionReceiver: carriedGear(89, "Remote ignition receiver", 100, 0, 0, 1, {kind:"ignitionReceiver",requiresPlant:true}),
+  rammingBomb: carriedGear(89, "Ramming bomb", 100, 100, 1, 2, {kind:"rammingBomb",bombSpent:false}),
   rocketBooster: carriedGear(91, "Rocket booster", 500, 100, 1, 1, {kind:"rocketBooster",mount:"rear",rocketBurn:100,rocketSpent:0}),
   bumperTrigger: carriedGear(88, "Bumper trigger", 50, 0, 0, 1, {kind:"bumperTrigger",mount:"front",linkMembers:[],triggerArmed:false}),
   gunnerResponse: carriedGear(87, "Autopilot response link", 500, 0, 0, 1, {kind:"gunnerResponse",linkMembers:[]}),
