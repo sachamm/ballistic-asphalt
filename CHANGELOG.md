@@ -2,6 +2,14 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New personal combat gear from the Compendium (pp. 46–47): laser targeting
+  scope ($500, 0 GE, +1 to hit on personal ranged and tripod weapons, aim
+  without rolling to build sustained fire, and laser guidance at to-hit 6 for
+  MPRL, PMML and rocket tripod weapons), riot shield ($750, 3 GE, 7 DP
+  vehicular plastic armor intercepting front hits on 1–4 for on-foot
+  pedestrians, −1 to hand-weapon fire), and portable searchlight ($100, 2 GE,
+  4 seconds full intensity at to-hit 7, $5 recharge).
+
 - New personal equipment from the Compendium (p. 46): hollow-point ammunition
   for light pistols, heavy pistols, SMGs, rifles and assault rifles (twice shot
   cost, +1 damage to pedestrians and tires), and folding stocks ($10) for
