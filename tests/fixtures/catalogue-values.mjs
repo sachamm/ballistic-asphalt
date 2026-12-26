@@ -410,6 +410,10 @@ export const VEHICLE_ENTRIES=[
   {publication:"catalog-from-hell-1992",page:32,rows:{
     superRocketIncendiaryWarhead:[30000,225,1,2,9,"9d6+9",1,0,0]
   }},
+  {publication:"catalog-from-hell-1992",page:46,rows:{retractableBlade:[250,30,1,1]}},
+  {publication:"catalog-from-hell-1992",page:48,rows:{
+    sponson1:[750,75,1,1],sponson2:[1125,100,2,1],sponson3:[1875,150,2,1],sponson4:[2625,200,2,1]
+  }},
   {publication:"catalog-from-hell-1992",page:67,rows:{
     compactTelevision:[700,0,0,1]
   }},

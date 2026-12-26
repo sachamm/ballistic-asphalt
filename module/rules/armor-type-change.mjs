@@ -8,7 +8,7 @@
 // p. 52 retrofit charge on points beyond the original design's (pp. 49, 52), and go on as ordinary paid armor
 // stock, three points per Medium roll (p. 41). The old points go to the parts inventory with their damage
 // (issue #236). Pure helpers only.
-import {ARMOR,BODIES,FACINGS} from "./construction.mjs";
+import {ARMOR,BODIES,designBody,FACINGS} from "./construction.mjs";
 import {bodyFacings} from "./armor-locations.mjs";
 import {SIDECAR_FRAMES} from "./cycles-trikes.mjs";
 import {armorPurchaseQuote,bedBoxArmorPurchaseQuote,sidecarArmorPurchaseQuote} from "./purchases.mjs";
@@ -48,7 +48,7 @@ export function plasticUnit(design,section,armorType,facing=null) {
   const flatbedBox=section==="bedBox"&&isFlatbedTrailer(design?.body);
   const semiFlatbedBox=section==="bedBox"&&isSemiFlatbed(design?.body);
   const truckRate=section==="sidecar"||flatbedBox||semiFlatbedBox?null:truckArmorRate(design?.body,facing,section);
-  const {armorCost,armorWeight}=semiFlatbedBox?{armorCost:SEMI_FLATBED_BOX_ARMOR.cost,armorWeight:SEMI_FLATBED_BOX_ARMOR.weight}:flatbedBox?{armorCost:FLATBED_BOX_ARMOR.cost,armorWeight:FLATBED_BOX_ARMOR.weight}:truckRate?{armorCost:truckRate.cost,armorWeight:truckRate.weight}:section==="sidecar"?SIDECAR_FRAMES[choice(design.sidecar,Object.keys(SIDECAR_FRAMES),"sidecar frame")]:(([,,,,,cost,weight])=>({armorCost:cost,armorWeight:weight}))(BODIES[choice(design.body,Object.keys(BODIES),"body")]);
+  const {armorCost,armorWeight}=semiFlatbedBox?{armorCost:SEMI_FLATBED_BOX_ARMOR.cost,armorWeight:SEMI_FLATBED_BOX_ARMOR.weight}:flatbedBox?{armorCost:FLATBED_BOX_ARMOR.cost,armorWeight:FLATBED_BOX_ARMOR.weight}:truckRate?{armorCost:truckRate.cost,armorWeight:truckRate.weight}:section==="sidecar"?SIDECAR_FRAMES[choice(design.sidecar,Object.keys(SIDECAR_FRAMES),"sidecar frame")]:(([,,,,,cost,weight])=>({armorCost:cost,armorWeight:weight}))(designBody({...design,body:choice(design.body,Object.keys(BODIES),"body")}));
   return {cost:roundCurrency(armorCost*costFactor),weight:roundCurrency(armorWeight*weightFactor)};
 }
 

@@ -50,6 +50,22 @@ test("a wreck, complete cover and a wall between them are left out",async()=>{
   assert.doesNotMatch(await ones(()=>command("next")),/explosion reaches/);assert.equal(armor(g.a,"front"),20);
 });
 
+test("protected ammunition vents every magazine through the roof without a surface blast",async()=>{
+  const f=await scenario();
+  const weapon=f.b.items.find(item=>item.type==="weapon");
+  // The saved schema includes the back half even on a short body.
+  f.b.system.armor.topBack={value:0,max:0,metal:0,metalMax:0};
+  await weapon.update({"system.mount":"rear","system.protectedAmmo":true,"system.magazines":[{id:"spare",ammunition:{value:1,max:20}}]});
+  const report=await ones(()=>command("next"));
+  assert.match(report,/vents Test gun through the roof.*21 dice/);
+  assert.equal(armor(f.b,"top"),9);
+  assert.equal(weapon.system.ammunition.value,0);
+  assert.equal(weapon.system.magazines[0].ammunition.value,0);
+  assert.equal(Boolean(f.b.system.destroyed),false);
+  assert.equal(armor(f.a,"front"),20);
+  assert.equal(f.foot.system.bodyArmor.value,6);
+});
+
 test("a second turn end doesn't repeat the blast",async()=>{
   const f=await scenario();await ones(async()=>{for(let phase=0;phase<6;phase++)await command("next");});
   assert.equal(armor(f.a,"front"),19);

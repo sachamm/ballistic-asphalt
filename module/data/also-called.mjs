@@ -17,6 +17,8 @@ const VEHICLE={
   oilDischarger:["OD"],burningOilDischarger:["FOD"],iceDischarger:["IcD"],paintDischarger:["PD"],glowPaintDischarger:["Glow-in-the-dark paint","PD"],
   smokeDischarger:["SkD"],tearGasDischarger:["TGD"],dartDischarger:["FD"],closeDefenseDischarger:["Point-defense grenade","PDG"],flameCloudDischarger:["FCD"],
   brakeControl:["Antilock","ABS"],airdam:["Airdam"],wheelguard:["Wheelguard"],decoyWheelguard:["Fake wheelguard"],guardActuator:["Retractable wheelguards"],
+  retractableBlade:["Retractable brushcutter"],
+  ...Object.fromEntries([1,2,3,4].map(n=>["sponson"+n,["Sponson turret mounts"]])),
   ramplate:["Ramplate"],decoyRamplate:["Fake ramplate"],precisionAimComputer:["Hi-res targeting computer"],singleComputer:["SWC"],precisionSingleComputer:["Hi-res","SWC"],
   neuralAim:["Cyberlink"],vehicleComputer:["Vehicular computer"],atadLaser:["Automatic target acquisition device","ATAD"],atadRadar:["Automatic target acquisition device","ATAD"],
   iff:["Identification friend or foe","IFF"],irSight:["Infrared sighting system","IRSS"],gunnerTurret3:["Cupola"],gunnerPopup3:["Pop-up cupola"],
