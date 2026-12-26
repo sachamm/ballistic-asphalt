@@ -211,7 +211,7 @@ test("on a 1 or 2 the same collision is an ordinary one",async()=>{
   try{report=await command("collision",big.record,{tokenUuid:big.counter.uuid,targetUuid:runabout.counter.uuid,type:"auto",sideA:"auto",sideB:"auto"});}
   finally{globalThis.Roll=Dice;}
   assert.match(report,/Run-over die 2: not run over; an ordinary collision/);
-  assert.match(report,/The GM conforms the counters/);
+  assert.match(report,/Coach may finish this move, pushing/);
   const after=armor(runabout.record);
   // One hit on the front; what gets through may reach the rear, but never the sides, the top or the underbody.
   for(const place of ["left","right","top","underbody"])assert.equal(after[place],before[place],place);

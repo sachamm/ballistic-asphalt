@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {renewedImpact,slideEndpoint,conformToAdvance} from "./vehicle-impact.mjs";
 import {movementSchedule,maneuverDifficulty,consumeMovement} from "./movement.mjs";
 import {movementOrderRefusal} from "./movement-order.mjs";
 import {movementPreview,sweptPoses} from "./geometry.mjs";
@@ -46,7 +47,11 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // Classic p. 59: a driver blinded by a searchlight makes every maneuver at +D3.
   const blinded=blindedManeuverDifficulty({blinded:driverBlinded,maneuver:payload.kind!=="straight"});
   const spent=consumeMovement({allowance:movementSchedule(speed)[phase-1],spent:local.spent,maneuvered:local.maneuvered},{distance:payload.distance,kind:payload.kind,speed});
-  const continuousPreview=special?specialPreview(geometry.pose,{...special,length:geometry.length,width:geometry.width}):skid?turnIntoSkidPreview(geometry.pose,{...skid,length:geometry.length,width:geometry.width}):movementPreview(geometry.pose,{...payload,length:geometry.length,width:geometry.width,reverse:speed<0});
+  const continuing=obstacles.filter(other=>other.episode?.finish);
+  const sliding=continuing.find(other=>other.episode.type==="sideswipe");
+  if(sliding&&payload.kind!=="straight")throw new Error("Finish this sideswipe by sliding straight along the other vehicle.");
+  let continuousPreview=special?specialPreview(geometry.pose,{...special,length:geometry.length,width:geometry.width}):skid?turnIntoSkidPreview(geometry.pose,{...skid,length:geometry.length,width:geometry.width}):movementPreview(geometry.pose,{...payload,length:geometry.length,width:geometry.width,reverse:speed<0});
+  if(sliding)continuousPreview=slideEndpoint(geometry.pose,continuousPreview,sliding);
   const projected=positionProjection?projectTokenPosition(continuousPreview,positionProjection):null;
   const preview=projected?.preview??continuousPreview;
   const path=sweptPoses(geometry.pose,preview);
@@ -102,7 +107,19 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // A counter in flight passes over ground counters; the GM adjudicates a
   // landing on another counter with the collision tools. Likewise a grounded
   // counter passes under a counter in flight until that one lands.
-  const met=travel?vehicleMet(travel,{length:geometry.length,width:geometry.width,elevation,height},obstacles):null;
+  const pushes=[];
+  const blocking=obstacles.filter(other=>{
+    if(!other.episode||!groundPath||travel.air)return true;
+    if(other.episode.over)return false;
+    // A slide or withdrawal starts in contact but never presses farther in.
+    const closes=groundPath.some(pose=>renewedImpact([geometry,other],[{...geometry,pose},other]));
+    if(!closes)return false;
+    if(!other.episode.push||payload.kind!=="straight")return true;
+    const end=conformToAdvance(geometry,other,preview,other.episode.type,other.episode.side);
+    pushes.push({token:other.episode.token,end});
+    return false;
+  });
+  const met=travel?vehicleMet(travel,{length:geometry.length,width:geometry.width,elevation,height},blocking):null;
   if(met)throw new MovePlanRejection("movement-contact",`Movement contacts ${met.name}; resolve the collision instead.`);
-  return {version:projected?2:1,profile:"legacy-alpha-unverified",preview,path,spent,difficulty,special,...(skid?{skid}:{}),...(travel?.air?{travel}:{}),...(ground?{ground}:{}),...(bank?{bank}:{}),...(flight?{airborne:flight}:{}),...(projected?{continuousPreview,tokenPatch:projected.patch}:{})};
+  return {...(pushes.length?{pushes}:{}),version:projected?2:1,profile:"legacy-alpha-unverified",preview,path,spent,difficulty,special,...(skid?{skid}:{}),...(travel?.air?{travel}:{}),...(ground?{ground}:{}),...(bank?{bank}:{}),...(flight?{airborne:flight}:{}),...(projected?{continuousPreview,tokenPatch:projected.patch}:{})};
 }

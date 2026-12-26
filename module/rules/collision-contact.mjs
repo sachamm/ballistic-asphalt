@@ -43,7 +43,7 @@ export function counterCollisionGeometry(first, second, { speedA = 0, speedB = 0
   if (!countersTouch(first, second)) return null;
   const result = classifyCollision(first, second, { speedA, speedB }), point = result.contact.contactPoint;
   const place = (long, face, counter) => long && point ? longCollisionPlace(face, counter, point) : face;
-  return { type: result.type, faceA: place(longA, result.faceA, first), faceB: place(longB, result.faceB, second), rammer: result.rammer, opposite: result.opposite };
+  return { ...(result.border?{border:true}:{}), type: result.type, faceA: place(longA, result.faceA, first), faceB: place(longB, result.faceB, second), rammer: result.rammer, opposite: result.opposite };
 }
 
 const automatic = value => value === AUTOMATIC;
@@ -55,6 +55,7 @@ const automatic = value => value === AUTOMATIC;
  * default; an omitted sideswipe direction follows geometry when available.
  */
 export function selectCollision({ type, sideA, sideB, opposite, rammerConfirmed = false } = {}, geometry = null, { longA = false, longB = false } = {}) {
+  if(geometry?.border&&automatic(type))throw new Error("The approach is exactly on a collision arc boundary. Ask the defender which type applies and select it.");
   const derived = [];
   const take = (field, value, fallback, values, name) => {
     if (automatic(value)) {
@@ -102,6 +103,13 @@ export const CONTACT_STATUSES = ["applying", "applied"];
 export const FIXED_OBSTACLE_CONTACT = "fixedObstacle";
 export const regionReference = (sceneId, regionId) => `Scene.${sceneId}.Region.${regionId}`;
 
+const validShape=shape=>Number.isFinite(shape?.length)&&shape.length>0&&Number.isFinite(shape.width)&&shape.width>0
+  &&[shape.pose?.x,shape.pose?.y,shape.pose?.rotation].every(Number.isFinite);
+const validImpact=impact=>impact&&Array.isArray(impact.shapes)&&impact.shapes.length===2&&impact.shapes.every(validShape)
+  &&COLLISION_TYPES.includes(impact.type)&&["A","B"].includes(impact.mover)&&[null,"A","B"].includes(impact.over)
+  &&typeof impact.push==="boolean"&&typeof impact.finish==="boolean"&&(!impact.push||impact.finish)
+  &&[impact.sideA,impact.sideB].every(side=>FACINGS.includes(side)||LONG_SIDE_BACKS.includes(side));
+
 /** Validate the saved list. A malformed record stops mutation for GM review. */
 export function readContacts(records) {
   if (records === undefined || records === null) return [];
@@ -114,6 +122,7 @@ export function readContacts(records) {
       && record.key === contactKey(...record.actors)
       && Number.isInteger(record.turn) && Number.isInteger(record.phase)
       && CONTACT_STATUSES.includes(record.status)
+      && (record.impact===undefined||record.kind===undefined&&validImpact(record.impact))
       && (record.operation === undefined || (typeof record.operation === "string" && record.operation.length > 0))
       && (record.kind === undefined ? record.region === undefined : (record.kind === FIXED_OBSTACLE_CONTACT && typeof record.region === "string" && record.region.length > 0
         && typeof record.scene === "string" && record.scene.length > 0
@@ -139,7 +148,7 @@ export function assertContactCapacity(records, a, b) {
 
 /**
  * Classic p. 20: while a recorded pair stays in contact, a later contact is
- * continued contact, not a new collision. Only phase-end separation clears
+ * continued contact, not a new collision. Separation or a new blow ends
  * the record. An interrupted collision ("applying") is reported as such, so
  * the GM adjudicates its remaining effects instead of repeating it.
  */
