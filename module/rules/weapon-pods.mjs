@@ -66,9 +66,11 @@ const inGroup=(pod,group)=>group===POD_TOP?data(pod).mount===POD_TOP:POD_SIDES.i
 export const podEjectors=(items,group="sides")=>workingPods(items).filter(pod=>data(pod).ejector===true&&inGroup(pod,group));
 const fittedEjector=(items,group)=>installedPods(items).some(pod=>data(pod).ejector===true&&inGroup(pod,group));
 export const podEjectionGroup=items=>podEjectors(items,"sides").length?"sides":podEjectors(items,POD_TOP).length?POD_TOP:fittedEjector(items,"sides")||!fittedEjector(items,POD_TOP)?"sides":POD_TOP;
-export const podEjectionRefusal=(items,group="sides")=>podEjectors(items,group).length?"":installedPods(items).some(pod=>data(pod).ejector===true&&inGroup(pod,group))?(group===POD_TOP?"The top weapon pod is already off the vehicle.":"The weapon pods are already off the vehicle."):(group===POD_TOP?"This vehicle has no top weapon pod with an ejection system.":"This vehicle has no weapon pod with an ejection system.");
+export const podEjectionRefusal=(items,group="sides")=>podEjectors(items,group).some(pod=>
+  podWeapons(items,data(pod).mount).some(item=>data(item).kind==="rocketBooster"&&data(item).durability.value>0&&data(item).rocketSpent>0&&data(item).rocketSpent<data(item).weight))
+  ?"Wait for the booster to burn out before ejecting its pod.":podEjectors(items,group).length?"":installedPods(items).some(pod=>data(pod).ejector===true&&inGroup(pod,group))?(group===POD_TOP?"The top weapon pod is already off the vehicle.":"The weapon pods are already off the vehicle."):(group===POD_TOP?"This vehicle has no top weapon pod with an ejection system.":"This vehicle has no weapon pod with an ejection system.");
 export const podsEjected=(items,group="sides")=>podEjectors(items,group).flatMap(pod=>[pod,...podWeapons(items,data(pod).mount).filter(item=>(data(item).durability?.value??0)>0)]).map(item=>item.id??item._id);
-export const podded=item=>item.type==="weapon"&&POD_MOUNTS.includes(data(item).podSide)&&data(item).location!=="cargo";
+export const podded=item=>(item.type==="weapon"||data(item).kind==="rocketBooster")&&POD_MOUNTS.includes(data(item).podSide)&&data(item).location!=="cargo";
 export const podWeapons=(items,side)=>items.filter(item=>podded(item)&&data(item).podSide===side);
 // The largest pod a body carries (p. 82's table): one space on a subcompact, a compact and the light, medium and
 // heavy trikes; two on the other cars, the pickup, the station wagon and the extra-heavy trike; three on a van,

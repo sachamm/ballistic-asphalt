@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {requirePintleGunner} from "../rules/pintle.mjs";
 import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
 import {paintPenalty} from "../rules/field-guns.mjs";
 import {turretGunnerBonus,turretGunnerRefusal,isTurretMount,turretBlockedEnd,turretBlockedMessage} from "../rules/turrets.mjs";
@@ -108,6 +109,7 @@ export async function areaSweep(actor, payload, state, user, {
   requireWeaponPower(actor, data);
   requireWeaponMount(actor.items.contents,data,actor.system,state);
   const gunner = crewActor(actor, payload.person, "driver");
+  requirePintleGunner(actor,weapon,gunner,state);
   if (!gunner) throw new Error("Choose an eligible crew member.");
   if (barredPassenger(actor.system,gunner.id)) {
     throw new Error("Passengers cannot fire vehicle weapons.");
@@ -136,14 +138,14 @@ export async function areaSweep(actor, payload, state, user, {
   const sourceShape = tokenPose(source);
   const first = sourceShape.pose;
   // Classic p. 25: non-turret shots originate at the midpoint of their mounting facing; turret shots originate at counter center.
-  const muzzle = firingPoint(sourceShape, data.mount, mountLayout(actor.system.design.body));
+  const muzzle = firingPoint(sourceShape, data.pintle?"sunroof":data.mount, mountLayout(actor.system.design.body));
   const targetUuids = payload.targetUuids;
   if (!Array.isArray(targetUuids) || targetUuids.length < 2) {
     throw new Error("An area-effect sweep requires at least two pedestrian targets.");
   }
   // Issue #225: each line of fire is traced in 3D, from the weapon's mount height to the pedestrian's.
   const clouds = sceneCloudVolumes(source.parent, sourceShape.scale, roadZones);
-  const firerHeight = counterElevation(source) + firingHeight({mount: data.mount, vehicle: source.actor});
+  const firerHeight = counterElevation(source) + firingHeight({mount:data.pintle?"sunroof":data.mount, vehicle: source.actor});
   const targetRecords = [];
   const sweepIds = new Set();
   for (const uuid of targetUuids) sweepIds.add((await fromUuid(uuid))?.id);
@@ -165,7 +167,7 @@ export async function areaSweep(actor, payload, state, user, {
     const {range, distance, over, obscured} = chooseLine(counterParts(tokenPose(target)), spot => {
       // Arc and range go by the spot itself; the line ends a hair inside the counter.
       const impact = justInside(spot, second), range = lineLength(muzzle, spot), distance = climbRange(source, target, range);
-      if (!vehicleArc(first, spot, data.mount, actor.system.design.body, {onSidecar: Boolean(data.onSidecar), sidecarSide: actor.system.sidecar?.side ?? actor.system.design.sidecarSide ?? "right", blockedEnd: turretBlockedEnd(actor.items.contents, actor.system.design, data.mount)})) throw outOfArc(!data.onSidecar && isTurretMount(data.mount) ? `${target.name ?? target.actor.name}: ${turretBlockedMessage(actor.system.design)}` : `${target.name ?? target.actor.name} is outside the weapon's firing arc.`);
+      if (!vehicleArc(first, spot, data.mount, actor.system.design.body, {pintle:data.pintle,onSidecar: Boolean(data.onSidecar), sidecarSide: actor.system.sidecar?.side ?? actor.system.design.sidecarSide ?? "right", blockedEnd: turretBlockedEnd(actor.items.contents, actor.system.design, data.mount)})) throw outOfArc(!data.onSidecar && isTurretMount(data.mount) ? `${target.name ?? target.actor.name}: ${turretBlockedMessage(actor.system.design)}` : `${target.name ?? target.actor.name} is outside the weapon's firing arc.`);
       if (distance > (data.maxRange ?? 1000)) throw new Error(`${target.name ?? target.actor.name} is beyond maximum range.`);
       const origin = {x: muzzle.x * sourceShape.scale, y: muzzle.y * sourceShape.scale};
       const destination = {x: impact.x * sourceShape.scale, y: impact.y * sourceShape.scale};

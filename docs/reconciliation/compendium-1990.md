@@ -150,7 +150,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Rocket magazines; free-choice magazine | New | Several single-shot rockets feeding one mount; ammunition choice per shot | Part: rocket magazines | 84 |
 | External weapon pods, four sizes, and the rocket version | New | Own armor, a hit roll by pod size, paired mounting, ejection, speed penalty | Part: side pairs and a top pod, with collisions, rolls, aimed shots and ejection; lost pods leave obstacle counters (#593); none on cycles | 82–84 |
 | Rotating rocket rack, three sizes | New | Turret that uses no internal space | Yes | 82, 84 |
-| Standing weapon mount | New | Exposed gunner, half-circle arc, sunroof or open top | No | 84 |
+| Standing weapon mount | New | Exposed gunner, half-circle arc, sunroof or open top | Yes, initial construction and play ([tests](../../tests/pintle.test.mjs)) | 84 |
 | Laser guidance link | New | Laser hit first, then a separate roll per rocket | Yes | 83 |
 | Radar-seeking rockets | New | Radar rules | No | 83 |
 | Laser battery | New | Power supply for beams and electronics | Part: combustion vehicles, including recharging. No separate electric vehicle reserve | 83 |
@@ -182,7 +182,8 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Navigation computer, galley, bunks, long-distance radio, satellite station, vehicle camera, sound systems, tow bar, mannequins | New | Mostly description, cost and weight | Data, with navigation computer and map card used by road autopilot | 88–92 |
 | Convertible top | New | Body and armor limits, retrofit price, five-phase operation, firing arcs and numbered crew targets | Yes, supported land bodies. Pintle fitting separate | 89 |
 | Sunroof | New | Replaces a turret over the crew. One phase to operate, stance, hand fire, exposed occupant and top damage | Yes, supported land bodies | 92 |
-| Remote ignition; second driver position | New | Control handed between positions | No | 89 |
+| Remote ignition | New | Paired handheld control and vehicle receiver | Yes. Start, stop, open doors and signal within 15 inches. Horn and lights are reported as momentary signals | 89 |
+| Second driver position | New | Control handed between positions | No | 89 |
 | Heavy-duty brakes | New | A second braking table | Yes | 89 |
 | Heavy-duty transmission; overdrive | New | Changed power factors, acceleration and top speed | Yes; towing waits for trailers | 89–90 |
 | Friend-or-foe identifier | New | Automatic targeting sensor or computer gunner | Part: the vehicle's; no personal or sonar one | 89 |

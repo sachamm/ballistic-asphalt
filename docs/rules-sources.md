@@ -4,6 +4,36 @@ Equipment names follow [the naming rule](licensing.md#names-shown-to-players). S
 use the names of their time, such as "mine layer" for today's "mine dropper". The preset key in
 `module/data/equipment.mjs` or `module/data/personal-equipment.mjs` identifies an entry and does not change.
 
+## Rocket boosters and jump jets
+
+Compendium, second edition (1990), pp. 89 and 91. A land vehicle buys a charge in 10 lb steps at $50 a step.
+Each started 100 lb uses a space and adds one damage point. Each unit has a facing and an equal, whole-pound
+burn for each turn, fixed at construction. The facing shares its space limit with weapons. Ordinary external
+weapon pods can carry horizontal units. Each selected side-pod unit ignites its match across the vehicle. Identical pairs use installation order. A burning
+pod cannot be ejected. Losing one pod leaves just the other burn and triples its hazard. Unspent fuel is volatile.
+
+Before movement, spend a crew firing action to start one or more units on one facing. Ordinary speed changes
+are separate. Each following turn repeats the burn in that phase without another action. Another group can
+join on that facing in that phase. Ending the encounter lets lit units burn out. The workshop preset replaces standard rear units. Custom replacements require a GM
+to restore the original configuration. Divide a thousand times the pounds burned by the vehicle's design weight for mph. Use rated weight
+throughout the burn, as in the example. Require at least 10 mph at ignition. Round only horizontal speed
+to the nearest 2.5 mph, bounded by the movement table. Thrust is signed and can reverse travel. Each started 10 mph gives one hazard level.
+
+Light through extra-heavy frames allow 10, 20, 30 and 40 mph respectively. In the first 10 mph above
+that, the first two fail on three faces of a die and the others on two. In the next 10 only the heavier
+two have a chance, failing half the time. Any further excess ruins the frame. Each turn has a fresh frame check. An extra ignition that turn checks
+the combined thrust against the same die. The scan prints HC 6 but also says the vehicle cannot be driven.
+We apply the bottom of the handling scale (-6), disable steering and normal speed changes, and use the
+existing disabled-wheel coasting rule. The frame stays bent after repairs.
+
+An underbody jet adds a quarter inch of climb per 10 mph and a roof jet subtracts it. A level start uses
+20 mph before any lift. Past 45 degrees of pitch the axes trade roles. Vertical thrust arrests rotation at
+the current pitch. A jet launch uses the optional phase-based flight and landing rules from Catalog From Hell
+(1992), pp. 150-154. Gravity on the launch phase is already paid for. Later rate changes keep the earlier
+altitudes. A Classic ramp jump can change horizontal reach but has no climb rate. If an already lit jet
+needs a vertical change during a Classic flight, the GM applies the reported change. Towed combinations
+and non-land vehicles are outside this implementation.
+
 ## Stealth equipment on land vehicles
 
 Compendium, second edition (1990), p. 92. The car fitting costs $6,000 and weighs 150 lb. Cycles and trikes
@@ -35,7 +65,7 @@ The pickup supplies the catalogue example. Construction recalculates space when 
 
 Exclude vans, wagons, campers, buses and motorcycles. This entry covers supported land bodies.
 The roof takes up to 20 plastic points and no metal. Other roof fittings, including solar panels,
-are incompatible. The printed pintle exception awaits a fitting of its own. One operating point
+are incompatible. The standing weapon mount below is the exception. One operating point
 tracks the mechanism because the page gives no separate damage rating.
 
 Before movement in any phase, the selected crew member can spend a firing action. The top changes
@@ -51,6 +81,28 @@ The driver cannot fire forward. Passengers and gunners have all arcs. Thrown gre
 tripod weapons keep their own firing rules.
 
 See `tests/convertible-top.test.mjs` for construction, price, timing, rollback, fire and protection.
+
+## Standing weapon mount
+
+Compendium, second edition (1990), printed pp. 84 (pintle) and 47 (tripod shield).
+The one-space gun adds a $150, 20 lb mount. The two-space gun adds $300 and 40 lb.
+Only the gun uses space. These sizes follow the Compendium over the earlier one-space
+limit in the 2039 Catalog. A shield adds $10 and 4 lb per point, up to ten points.
+
+During initial construction choose one weapon beside the crew opening. We use one
+mount per opening and center its 180° arc on the weapon's installed facing. An aimed
+shot starts at roof height in the center of the counter. The usual vehicle gunner
+rules apply. Stand in the open sunroof or lowered convertible before shooting.
+We use the sunroof firing action for a change of stance in either vehicle.
+The gun fires separately by hand. A fixed dropper keeps its installed drop direction.
+
+The weapon is exposed even with the roof closed. We use the same −2 as for other
+small roof fittings since p. 84 gives no hit modifier. A hit bypasses body armor,
+stops at the gun and cannot reach the crew. Aim separately at the exposed occupant.
+For either target a shield takes the hit first on 1–4, passing any excess to the
+target. A roll or vault onto the roof reduces the weapon and shield to zero DP.
+We keep their records for repair and accounting. Paid retrofit is outside this
+construction option. See `tests/pintle.test.mjs`.
 
 ## Sunroof
 
@@ -2838,8 +2890,8 @@ A flight or fall keeps the rules it began under: a saved record carries a mark
 applies only when the GM has turned it on and the world allows the publication
 (`flightRuleSet`).
 
-Not built, because the vehicles or gear do not exist here yet: jump jets;
-rocket boosters, drag chutes and parachutes used in the air; boats and
+The booster and jump jet entry above extends this flight model. Remaining gaps include
+drag chutes and parachutes used in the air, boats and
 aquabikes; hovercraft; aircraft and helicopters; trailers (the hazard takes a
 trailer flag, but no trailer exists to set it); snowmobiles; ramplate heights.
 Vehicle heights by body (p. 154) are separate work under #37.
@@ -12883,6 +12935,30 @@ and either a radar set or infrared sight. A motorcycle needs its sidecar attache
   reflex roll is granted. The hit report flags damage. The table judges lane changes, clearance,
   communications, loss of positioning, detours needing a control roll and arrival. Disengage
   when navigation fails. Route finding remains with the table.
+
+### Remote ignition (Compendium 1990 p. 89)
+
+- We read $500 as the complete set. To keep purchases on their respective
+  records, the character pays $400 for the half-GE transmitter and the vehicle
+  pays $100 for the receiver. The receiver adds no weight or space. Track each
+  part with one damage point. The receiver follows the normal power plant
+  loss and surge protection rules.
+- Pair the handset between encounters with a particular installed receiver on
+  an owned vehicle. Its item identity represents the encoded match. A different
+  receiver needs a new pairing. The normal rules for owning the character and
+  targeting an owned vehicle still apply. No actual password is entered.
+- Once phase movement is complete, measure up to 15 tabletop inches from the center of
+  the sender's pedestrian or occupied vehicle counter to the center of the
+  targeted vehicle, including elevation. Sending one command spends the
+  character's firing action for the turn. It requires no reserved seat in the
+  target. A rejected command leaves that action available.
+- Starting uses the regular fifteen-phase delay and needs a stopped vehicle
+  with an available energy supply. Switching off cancels a pending start or
+  cuts power immediately. A moving vehicle coasts. Opening uses both ordinary
+  side doors while stopped. The door record tracks open and closed, so opening
+  includes unlocking. Cycles and lift-body racers have no such doors.
+- Horn and light commands give momentary reports. They leave no light field
+  and grant no perception modifier. See `tests/remote-ignition.test.mjs`.
 
 ### Bumper trigger (p. 88)
 

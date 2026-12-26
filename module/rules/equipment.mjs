@@ -48,7 +48,7 @@ export const itemConcealedFrom=(item,user)=>item?.documentName==="Item"&&item.pa
 export const BUMPER_SPIKE_FACINGS=["front","rear"];
 // Cycle blades (p. 53) and car/trike body blades (p. 57) share the pass and roll rules.
 export const BLADE_KINDS=["cycleBlades","bodyBlades"];
-export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalRadio","personalGrenade","rollCage","safetySeat","ejectionSeat","brakeControl","heavyBrakes","heavyShocks","tireChains","stealthCar","stealthCycle","overdrive","heavyTransmission","activeSuspension","extinguisher","turret","ramplate","decoyRamplate","bumperSpikes","brushcutter","wheelguard","wheelHub","weaponPod","guardActuator","jettisonJoining","cycleBlades","bodyBlades","fakeBlades","fakeWeapon"];
+export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalRadio","ignitionTransmitter","ignitionReceiver","personalGrenade","rollCage","safetySeat","ejectionSeat","brakeControl","heavyBrakes","heavyShocks","tireChains","stealthCar","stealthCycle","overdrive","heavyTransmission","activeSuspension","extinguisher","turret","ramplate","decoyRamplate","bumperSpikes","brushcutter","wheelguard","wheelHub","weaponPod","guardActuator","jettisonJoining","cycleBlades","bodyBlades","fakeBlades","fakeWeapon"];
 // A drowned power unit (Classic p. 24) is undamaged but gives no power, so it
 // does not count as working.
 export const installedWorking=(items,kind)=>items.some(item=>item.system.kind===kind&&item.system.location!=="cargo"&&item.system.durability.value>0&&!plantDrowned(item));
@@ -217,6 +217,7 @@ export function linkedWeapons(items,rootId,{trike=false,operational=false,aimedW
     if(done.has(id))return done.get(id);
     const item=byId.get(id);if(!item)throw new Error("A linked item is missing; configure the link again.");
     if(item.system.location==="cargo")throw new Error("Install linked equipment before firing it.");
+    if(item.type==="weapon"&&item.system.pintle)throw new Error("Fire the standing mount separately by hand.");
     if(item.type==="weapon")return {item,weapons:[item],children:[]};
     if(withMechanisms&&deploymentMechanism(item))return {item,weapons:[],children:[]};
     if(!LINK_KINDS.includes(item.system.kind))throw new Error("Links can contain weapons or other weapon links only.");

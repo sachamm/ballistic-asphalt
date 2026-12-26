@@ -81,6 +81,7 @@ const destroyed=vehicle=>vehicle.destroyed?blocker("This vehicle is destroyed.")
 // change, or {reason, remedy}. Typed targets that reverse, exceed the powered
 // limit or exceed acceleration are checked when the command is sent.
 export function vehicleSpeedBlocker({vehicle,items=[],driver=null,vehicleUuid,state}) {
+  if(vehicle.rocketFrameBent)return blocker("A bent frame prevents driving.");
   const wrecked=destroyed(vehicle);if(wrecked)return wrecked;
   const local=phaseTurnState(vehicle.turnState,state);
   if(local.special)return blocker("Complete the special maneuver before changing speed.",SPECIAL_REMEDY);
@@ -132,6 +133,7 @@ export function vehicleMoveBlocker({vehicle,state}) {
 // this phase, or {reason, remedy} when only straight movement would be. Use
 // only when straight movement itself is available.
 export function vehicleManeuverBlocker({vehicle,items=[],driver=null,vehicleUuid,state}) {
+  if(vehicle.rocketFrameBent)return blocker("A bent frame prevents driving.");
   const local=phaseTurnState(vehicle.turnState,state);
   if(wheelsDisabled(vehicle,items))return blocker("Missing wheels prevent steering.","Only straight movement is legal while wheels are missing.");
   if(local.crash)return blocker("Resolve the pending crash before choosing a maneuver; any remaining movement this phase must be straight.",STRAIGHT_REMEDY);

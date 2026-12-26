@@ -20,7 +20,7 @@ export const componentArmorLeft=data=>Math.min(points(data?.componentArmor?.valu
 // What its armor adds to a working part's DP. A destroyed part's armor protects nothing.
 export const componentArmorShield=data=>(data?.durability?.value??0)>0?componentArmorLeft(data):0;
 // The parts that can be armored here: an installed weapon or the power plant.
-export const componentArmorFits=item=>{const data=item.system??item;return (item.type==="weapon"||data.kind==="plant")&&data.discharger!==true&&data.personal!==true;};
+export const componentArmorFits=item=>{const data=item.system??item;return (item.type==="weapon"||data.kind==="plant")&&!data.pintle&&data.discharger!==true&&data.personal!==true;};
 
 const identity=item=>item.id??item._id;
 const record=item=>item.system??item;

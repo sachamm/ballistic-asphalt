@@ -86,7 +86,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       // ObjectField casts malformed nonobjects to {}, which would imply legacy.
       tripMass:new AnyField({required:true,nullable:true,initial:()=>({})}),
       service: new SchemaField({...fundsFields(),minutes:count(),log:new ArrayField(new ObjectField()),salvaged:new ArrayField(new ObjectField()),replacements:new ArrayField(new ObjectField()),armorStock:new ArrayField(new ObjectField()),pitCrew:new ArrayField(new ObjectField())}),
-      turnState: state(),
+      turnState: state(), rocketFrameBent:flag(),
       // Towing link state (attached trailer UUID, hitch DP/armor, jackknife count, loose trailer state; Compendium pp. 16-18, 58-59).
       tow: state(),
       sidecar: state(),
@@ -314,7 +314,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       burstRadius:number({min:0}),
       tripodShield:resource(),
       tripodLinked:new ArrayField(new SchemaField({profile:text(),rounds:count(),lastFired:text(),lastTarget:text(),sustained:count()})),
-      weaponCover: flag(), coverClosed: flag(), coverTurn: text(), link: text(), lastFired: text(), lastTarget: text(), sustained: count()
+      pintle: flag(), weaponCover: flag(), coverClosed: flag(), coverTurn: text(), link: text(), lastFired: text(), lastTarget: text(), sustained: count()
     };
   }
 }
@@ -324,7 +324,9 @@ export class ComponentData extends foundry.abstract.TypeDataModel {
     // grenadeRounds: the load order of a hand-held launcher's spare clip.
     return {...equipmentFields(),cargoDoorMove:state(),sunroofMove:state(),topMove:state(),portClass:new StringField({initial:"",blank:true,choices:["",...PORT_CLASSES]}),ammunition:resource(),grenadeRounds:new ArrayField(new StringField({blank:false})),requiresPlant:flag(),manned:flag(),aimingPosition:text(),assignedCrew:text(),assignedWeapon:text(),sensor:text(),passcode:text(),scrambled:flag(),surgeHeld:number({min:0,max:999,initial:0}),packBurning:flag(),fireChecks:number({min:0,max:99,initial:0}),fireTurn:text(),aimingWeaponType:text(),aimingMount:text(),seatHarness:flag(),armorType:new StringField({initial:"plastic"}),aeroMetal:flag(),impactDamage:count(),guardCorner:text(),guardSlot:number({integer:true,min:0,max:1,initial:0}),guardArmor:resource(),guardMetal:resource(),guardRaised:new BooleanField({initial:true}),guardConfigured:flag(),guardFake:flag(),guardMembers:new ArrayField(new StringField({blank:false})),guardOperation:state(),popUp:flag(),universal:flag(),rocketPlatform:flag(),rocketOnly:flag(),ejector:flag(),turretRaised:new BooleanField({initial:true}),turretOperation:state(),searchlightState:state(),linkMembers:new ArrayField(new StringField({blank:false})),linkAimedWeapon:text(),linkBroken:flag(),
       sharedMagazine:new SchemaField({max:count(),value:count(),lost:flag(),selected:flag(),pair:new ArrayField(text())}),
+      rocketBurn:count(),rocketSpent:count(),rocketPhase:count(),rocketEncounter:text(),podSide:text(),
       antiTheftArmed:flag(),triggerArmed:flag(),
+      ignitionReceiver:text(),
       escapeMode:new StringField({initial:"",blank:true,choices:["","glider","parachute","none"]}),
       ejectionState:state(),
       // The position each connected mechanism should take on a laser hit.

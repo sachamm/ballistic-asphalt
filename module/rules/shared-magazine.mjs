@@ -18,7 +18,7 @@ export function magazinePair(items,link) {
     const gun=item?.system;
     if(item?.type!=="weapon"||gun.personal||gun.location==="cargo"||(gun.quantity??1)!==1)
       throw new Error("A shared magazine needs two individually installed weapons.");
-    if(gun.disposable||gun.rocketMagazine||gun.rocketPod||gun.discharger||gun.kind==="laser"||
+    if(gun.pintle||gun.disposable||gun.rocketMagazine||gun.rocketPod||gun.discharger||gun.kind==="laser"||
        gun.kind==="grenadeLauncher"||!Number.isSafeInteger(gun.ammunition?.max)||gun.ammunition.max<2)
       throw new Error("Choose reloadable linked weapons with a standard ammunition feed. Rocket magazines cannot be shared.");
   }

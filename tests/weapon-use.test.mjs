@@ -25,6 +25,8 @@ NOT_WEAPON_USE.add("repairFault");
 NOT_WEAPON_USE.add("triggerCapacitors");NOT_WEAPON_USE.add("assignTurretGunner");NOT_WEAPON_USE.add("boostBottle");NOT_WEAPON_USE.add("openBoostBottle");
 // Overdrive is switched with a dashboard button: a firing action, not a weapon (#27).
 NOT_WEAPON_USE.add("switchOverdrive");
+NOT_WEAPON_USE.add("configureRocket");
+NOT_WEAPON_USE.add("fireRockets");
 NOT_WEAPON_USE.add("switchStealth");
 NOT_WEAPON_USE.add("switchJammer");
 // Packing a cargo box of grenades and taking one out (#16).
@@ -35,6 +37,7 @@ NOT_WEAPON_USE.add("ejectPods");
 NOT_WEAPON_USE.add("configureLaserWeb");
 // An alarm fires its own dischargers without a crew firing action.
 for(const action of ["configureAntiTheft","switchAntiTheft","intrusion"])NOT_WEAPON_USE.add(action);
+NOT_WEAPON_USE.add("pairIgnition");NOT_WEAPON_USE.add("sendIgnition");
 NOT_WEAPON_USE.add("connectBumper");NOT_WEAPON_USE.add("connectGunnerResponse");NOT_WEAPON_USE.add("linkComputerGunner");NOT_WEAPON_USE.add("orderComputerGunner");NOT_WEAPON_USE.add("computerGunnerFire");
 // Pit crews and pit stops (#28).
 NOT_WEAPON_USE.add("pitCrew");NOT_WEAPON_USE.add("pitStop");NOT_WEAPON_USE.add("raceAward");
@@ -43,6 +46,7 @@ NOT_WEAPON_USE.add("changeEngineMod");
 NOT_WEAPON_USE.add("refitGear");
 // Someone takes over from a driver who is out (Classic p. 30).
 NOT_WEAPON_USE.add("takeControl");NOT_WEAPON_USE.add("changeDriver");
+NOT_WEAPON_USE.add("configurePintle");
 NOT_WEAPON_USE.add("configureWeaponCover");NOT_WEAPON_USE.add("setWeaponCover");
 NOT_WEAPON_USE.add("jettisonWindShell");
 // A fallen cycle is picked up, or the work stopped (Classic p. 45; #15).
