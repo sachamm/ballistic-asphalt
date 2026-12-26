@@ -1363,6 +1363,63 @@ Code: `fixedObstacleCollision`, `crashBarrierCollision` and
 `obstacleCollision` command. Tests: `tests/fixed-obstacle-collision.test.mjs`,
 `tests/obstacle-preview.test.mjs`.
 
+### A move that drives into a fixed object: resolved by the game, December 25, 2026 (Issue #22)
+
+Source: Classic 2014 pp. 20-22 for the collision itself, as built above. What the vehicle does next follows
+Sacha's instruction and rulings.
+
+**Sacha's instruction, December 25, 2026.** Fixed obstacles on the ground are to work by very simple, intuitive
+physics, and the same is then to apply to vehicles in the air.
+
+**Sacha's rulings, December 25, 2026** (the three choices of the proposal, confirmed through the coordinating
+thread).
+- *Head-on or glancing is decided by angle.* A vehicle that meets the object's face at 45 degrees or steeper hits
+  it head-on. At a shallower angle it scrapes along it (a sideswipe).
+- *After breaking through, the move ends where the object stood for that phase.* From the next phase the vehicle
+  drives on at its new speed.
+- *A scrape along a face that holds turns the vehicle to lie along the face*, and it finishes that phase's move
+  along it, the way it was heading. While it stays touching, no new collision is charged (p. 20).
+
+**The four cases.**
+
+| The vehicle meets the object | The object holds | The object breaks |
+| --- | --- | --- |
+| Head-on | It stops at the object. | The object is gone; the vehicle is slowed (p. 21 table) and its move ends there. |
+| At a shallow angle | It keeps its speed, is turned along the face and slides on. | The object is gone; it keeps its speed and heading, and its move ends there. |
+
+**In the system.** When an ordinary move reaches a fixed obstacle, an arena wall or a crash barrier, the counter is
+put where it met the object and the collision is resolved at once by the same rules as the GM's control
+(`strikeObstacle` in `module/services/gameplay.mjs`). `obstacleImpact` in
+`module/rules/fixed-obstacle-collision.mjs` reads the angle, and `slideAlongFace` places a scraping counter.
+A player's own move resolves it; no GM is needed. The GM's control stays for corrections. Tests:
+`tests/obstacle-crash.test.mjs`.
+
+**Our readings, for Sacha to confirm or change** (P1 to P8).
+- P1. *The face met is the one the vehicle is driving at.* Where two faces are as near, as at a corner, the one
+  squarer to its travel counts.
+- P2. *Exactly 45 degrees is head-on.*
+- P3. *The angle is taken from the way the vehicle travels*, so one backing up is judged by its line of travel and
+  hits with its back.
+- P4. *In a scrape the side of the counter toward the face is the side struck.*
+- P5. *The slide covers what was left of that move's distance*, measured straight from where the vehicle met the
+  object to where the move would have ended.
+- P6. *After the slide the counter lies beside the face with one pixel to spare*, so that driving on along the
+  wall next phase is not a new collision and steering into it again is.
+- P7. *A vehicle that loses control in the crash does not slide*: its crash result moves it.
+- P8. *A vehicle already recorded as touching the object is put back at the object and charged nothing* when its
+  move drives at it again (p. 20).
+
+**Limits.**
+- Only ordinary moves do this. A crash result's own movement that reaches an obstacle is still reported for the
+  GM's collision control, as is an obstacle reached after an earlier loss of control in the same move.
+- What the rules already refuse is still left to the GM, with the reason: damage that would pass a part outside
+  the armor, for one.
+- A slide that the obstacle's own outline or another vehicle would block is not made; the GM places the counter.
+  What the slide crosses (road fields, people on foot, other terrain) is resolved as for any move, and a second
+  fixed object met during the slide goes to the GM.
+- A vehicle in the air is not covered yet: see "Hitting things while falling or jumping".
+- Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
+
 ### Collisions with a long counter, and running small vehicles over, December 25, 2026 (Issue #22)
 
 Source: Compendium (1990) pp. 9, 19 and 63, read from the page images.
