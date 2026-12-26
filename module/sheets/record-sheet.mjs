@@ -110,7 +110,7 @@ import {worldPublications} from "../services/publications.mjs";
 import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
 import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
 import {RACING_BODY_NAMES,RACING_SOURCE,isRacingBody} from "../rules/vehicles.mjs";
-import {GAS_ENGINES,ENGINE_MODS,ENGINE_MOD_NAMES,FUEL_TANKS,FUEL_TANK_NAMES,GAS_SOURCE,engineModSource,gasEngineSize,isGasEngine} from "../rules/gasoline.mjs";
+import {GAS_ENGINES,TRUCK_GAS_ENGINES,ENGINE_MODS,ENGINE_MOD_NAMES,FUEL_TANKS,FUEL_TANK_NAMES,GAS_SOURCE,engineModSource,engineTakesMod,gasEngineName,isGasEngine,isTruckEngine} from "../rules/gasoline.mjs";
 import {RACING_SOURCE as PIT_SOURCE,pitView} from "../rules/racing.mjs";
 import {raceView,raceLineChoices} from "../services/race-laps.mjs";
 import {encounterSceneId} from "../services/encounter-scene.mjs";
@@ -2105,7 +2105,7 @@ function recordSheet(Base) {
           {name:"suspension",label:"Suspension",locked:Boolean(document.system.originalConstruction?.suspension),options:choiceOptions(busChoices?busChoices.suspension:["light","improved","heavy","offroad"],document.system.design.suspension).map(option=>busChoices&&option.value==="heavy"?{...option,label:"included with the body"}:option)},
           // Fixed once built; a design whose side differs from the built one can only be set back.
           ...(vehicleFamily(document.system.design.body)==="cycle"?[]:[{name:"driverSide",label:"Driver's seat",locked:Boolean(document.system.initialized||document.system.originalConstruction?.chassis)&&builtDriverSide(document.system.design)===fixedDriverSide(document.system.design,document.system.originalConstruction),options:choiceOptions(["left","right"],document.system.design.driverSide||"left")}]),
-          {name:"plant",label:"Power unit",locked:Boolean(document.system.initialized),options:(busChoices?choiceOptions(busChoices.plant,document.system.design.plant):[...choiceOptions([...Object.keys(PLANTS),...(isTruckPlant(document.system.design.plant)?[document.system.design.plant]:[])],document.system.design.plant),...Object.keys(GAS_ENGINES).filter(key=>gasAllowed||key===document.system.design.plant).map(key=>({value:key,label:`combustion engine, ${gasEngineSize(key)} cu in`,selected:key===document.system.design.plant}))]).map(option=>isTruckPlant(option.value)?{...option,label:`${TRUCK_PLANT_NAMES[option.value]}${busChoices?"":" (for a bus)"}`}:{...option,label:`${Object.hasOwn(PLANTS,option.value)?plantChoiceLabel(option.value):option.label}${busChoices?" (not for a bus)":""}`})},
+          {name:"plant",label:"Power unit",locked:Boolean(document.system.initialized),options:(busChoices?choiceOptions(busChoices.plant.filter(key=>!isTruckEngine(key)||gasAllowed||key===document.system.design.plant),document.system.design.plant):[...choiceOptions([...Object.keys(PLANTS),...(isTruckPlant(document.system.design.plant)||isTruckEngine(document.system.design.plant)?[document.system.design.plant]:[])],document.system.design.plant),...Object.keys(GAS_ENGINES).filter(key=>gasAllowed||key===document.system.design.plant).map(key=>({value:key,label:gasEngineName(key),selected:key===document.system.design.plant}))]).map(option=>isTruckPlant(option.value)||isTruckEngine(option.value)?{...option,label:`${TRUCK_PLANT_NAMES[option.value]??gasEngineName(option.value)}${busChoices?"":" (for a bus)"}`}:{...option,label:`${Object.hasOwn(PLANTS,option.value)?plantChoiceLabel(option.value):isGasEngine(option.value)?gasEngineName(option.value):option.label}${busChoices?" (not for a bus)":""}`})},
           {name:"tire",label:busChoices?"Truck tire":"Tire",locked:Boolean(document.system.initialized),options:offeredTireTypes(document.system.design.tire,{plasticCoreAllowed}).map(value=>({value,label:tireLabel(value),selected:value===document.system.design.tire}))},
           {name:"armorType",label:"Armor material",locked:Boolean(document.system.initialized),options:choiceOptions(["plastic","fireproof","reflective","reflectiveFireproof"],document.system.design.armorType)},
           {name:"metalFinish",label:"Metal armor finish",locked:Boolean(document.system.initialized),options:choiceOptions(["plain","reflective"],document.system.design.metalFinish||"plain")},
@@ -2113,7 +2113,7 @@ function recordSheet(Base) {
         ]:[],
         raceAwards:worldPublications().has(PIT_SOURCE.publication),
         legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
-        gasDesign:vehicle&&isGasEngine(document.system.design.plant)?{locked:Boolean(document.system.initialized),mods:engineModOptions(document.system.design.engineMods??[]),bottle:gasAllowed&&mayAddEquipment(document,game.user)}:null,boostBottles:vehicle&&document.system.initialized?boostBottleView(document,state):null,overdrive:vehicle&&document.system.initialized?overdriveView(document,state):null,guided:vehicle&&document.system.initialized?guidedView(document,state):null,capacitors:vehicle&&document.system.initialized?capacitorView(document,state):null,pit:vehicle&&document.system.initialized?pitView(document.system,document.items.contents,{allowed:worldPublications().has(PIT_SOURCE.publication),state}):null,
+        gasDesign:vehicle&&isGasEngine(document.system.design.plant)?{locked:Boolean(document.system.initialized),mods:engineModOptions(document.system.design.engineMods??[],document.system.design.plant),bottle:gasAllowed&&!isTruckEngine(document.system.design.plant)&&mayAddEquipment(document,game.user)}:null,boostBottles:vehicle&&document.system.initialized?boostBottleView(document,state):null,overdrive:vehicle&&document.system.initialized?overdriveView(document,state):null,guided:vehicle&&document.system.initialized?guidedView(document,state):null,capacitors:vehicle&&document.system.initialized?capacitorView(document,state):null,pit:vehicle&&document.system.initialized?pitView(document.system,document.items.contents,{allowed:worldPublications().has(PIT_SOURCE.publication),state}):null,
         fuelTankTypes:vehicle&&gasAllowed&&isGasEngine(document.system.design.plant)&&mayAddEquipment(document,game.user)?Object.keys(FUEL_TANKS).map(value=>({value,label:FUEL_TANK_NAMES[value]})):null,
         designStatus:stat?designStatus(stat.errors):"",
         designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof",...(slickAllowed||document.system.design.slick?["slick"]:[]),...(snowAllowed||document.system.design.snowTire?["snowTire"]:[]),"reversed",...(["streamlined","sloped"].filter(name=>shapeAllowed||document.system.design[name])),...(["lightFrame"].filter(name=>worldPublications().has(LIGHT_FRAME_SOURCE.publication)||document.system.design[name])),...(["platinumCatalysts","superconductors","extraCells"].filter(name=>(boostersAllowed&&!isGasEngine(document.system.design.plant))||document.system.design[name])),...(["highOutputCells"].filter(name=>(worldPublications().has(HIGH_OUTPUT_SOURCE.publication)&&/^(cycle|trike)/.test(document.system.design.body??"")&&!isGasEngine(document.system.design.plant))||document.system.design[name]))].filter(name=>!busChoices||busChoices.flag(name)).map(name=>({name,label:name==="highOutputCells"?"high-output cells":name==="slick"?"racing slick":name==="snowTire"?"snow tires":name==="sloped"?"sloped armor":name==="lightFrame"?"lightweight frame":name==="platinumCatalysts"?"platinum catalysts":name==="extraCells"?"extra power cells":name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name],locked:name==="reversed"?Boolean(document.system.originalConstruction?.chassis):Boolean(document.system.initialized)})):[],bodyLocked:vehicle&&Boolean(document.system.originalConstruction?.chassis),wheelMax:busChoices?busChoices.wheels:6,
@@ -2213,13 +2213,13 @@ function plantPurchaseOffer(actor) {
     // A combustion engine may also be bought, priced here without modifications: by a combustion-engined vehicle, or
     // by an electric one whose fuel tank is already fitted (the request refuses it otherwise).
     const own=actor.system.design.plant;
-    const types=(isBusBody(actor.system.design.body)?Object.keys(TRUCK_PLANT_NAMES):[...Object.keys(PLANTS).filter(key=>key.startsWith("cycle")===small),...Object.keys(GAS_ENGINES)]).flatMap(key=>{
-      try{const {quote:price}=plantPurchaseRequest(actor,{plant:key,...(isGasEngine(key)?{mods:[]}:{})}),name=isGasEngine(key)?`combustion engine, ${gasEngineSize(key)} cu in`:TRUCK_PLANT_NAMES[key]??plantLabel(key);return [{value:key,selected:key===own,label:`${name}${key===own?" (same type)":""}: $${isGasEngine(key)?`${price.base} before modifications and any retrofit surcharge`:`${price.total} ($${price.surcharge} retrofit surcharge)`}`}];}
+    const types=(isBusBody(actor.system.design.body)?[...Object.keys(TRUCK_PLANT_NAMES),...Object.keys(TRUCK_GAS_ENGINES)]:[...Object.keys(PLANTS).filter(key=>key.startsWith("cycle")===small),...Object.keys(GAS_ENGINES)]).flatMap(key=>{
+      try{const {quote:price}=plantPurchaseRequest(actor,{plant:key,...(isGasEngine(key)?{mods:[]}:{})}),name=isGasEngine(key)?gasEngineName(key):TRUCK_PLANT_NAMES[key]??plantLabel(key);return [{value:key,selected:key===own,label:`${name}${key===own?" (same type)":""}: $${isGasEngine(key)?`${price.base} before modifications and any retrofit surcharge`:`${price.total} ($${price.surcharge} retrofit surcharge)`}`}];}
       catch{return [];}
     });
     if(!types.length)throw refused??new Error("No power unit can be bought for this vehicle.");
     // Modifications are offered only while a combustion engine is: a hidden publication sells none.
-    const mods=types.some(type=>isGasEngine(type.value))?engineModOptions(actor.system.design.engineMods??[]):null;
+    const gasType=types.find(type=>isGasEngine(type.value)),mods=gasType?engineModOptions(actor.system.design.engineMods??[],gasType.value):null;
     return {available:true,quoted:Boolean(quote),total:quote?.total,surcharge:quote?.surcharge,types,mods,ownGas:isGasEngine(own)};
   }
   catch(error){return {available:false,reason:error.message};}
@@ -2235,9 +2235,10 @@ function engineModChangeOffer(actor) {
   return choices.length?{choices}:null;
 }
 // The engine modifications on offer: one from another book only while that book is allowed, or already chosen.
-function engineModOptions(chosen) {
+// A truck engine is offered its own short list, and a car engine everything but the truck turbocharger.
+function engineModOptions(chosen,engine) {
   const allowed=worldPublications();
-  return Object.keys(ENGINE_MODS).filter(value=>chosen.includes(value)||!engineModSource(value)||allowed.has(engineModSource(value).publication)).map(value=>({value,label:ENGINE_MOD_NAMES[value],selected:chosen.includes(value)}));
+  return Object.keys(ENGINE_MODS).filter(value=>chosen.includes(value)||(engineTakesMod(engine,value)&&(!engineModSource(value)||allowed.has(engineModSource(value).publication)))).map(value=>({value,label:ENGINE_MOD_NAMES[value],selected:chosen.includes(value)}));
 }
 // A vehicle's computer gunners (Compendium 1990 p. 88): what each is joined to, the weapons it may be joined to, and
 // the target it holds in this encounter.

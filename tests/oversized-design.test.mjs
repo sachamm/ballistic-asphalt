@@ -73,7 +73,7 @@ test("a bus that is too heavy, too full or badly equipped says why",()=>{
   assert.deepEqual(full.errors,["Interior space exceeded."]);
   assert.deepEqual(oversizedDesign({body:"minibus",plant:"truckSmall",crew:0}).errors,["A bus needs a driver."]);
   assert.deepEqual(oversizedDesign({body:"minibus",plant:"truckSmall",bed:"box"}).errors,["A bus has no load bed."]);
-  assert.deepEqual(oversizedDesign({body:"minibus",plant:"truckGasSmall"}).errors,["Truck combustion engines are not built yet; choose an electric truck plant."]);
+  assert.deepEqual(oversizedDesign({body:"minibus",plant:"truckGasSmall"}).errors,[]);
   assert.throws(()=>oversizedDesign({body:"van",plant:"truckSmall"}),/Invalid oversized body/);
   assert.throws(()=>oversizedDesign({body:"minibus",plant:"car3"}),/Invalid truck plant/);
   assert.throws(()=>oversizedDesign({body:"minibus",plant:"truckSmall",chassis:"light"}),/Invalid chassis/);

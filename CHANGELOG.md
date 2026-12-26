@@ -71,9 +71,14 @@
   gas mask, as Sacha ruled on 2026-12-25: each rolls that phase and once a
   turn for the minute it lasts, or until they get out. It used to be left to
   the GM.
+
+- Truck combustion engines and the truck turbocharger are built for buses:
+  four engines rated by the weight they move, with fuel, tanks, faults and
+  mileage as for a car engine. Buses are still not offered in the designer.
 - The landing report of an impact grenade names the vehicle or arena wall it
   struck in flight, where it used to print an internal id. A hidden vehicle is
   reported only as "a vehicle".
+
 - A mechanic can change the arming time of a mine layer's proximity fuses
   between fights (Compendium, 1990, p. 81), as Sacha ruled on 2026-12-25: an
   Easy job in the vehicle's service panel, from the usual 2 phases to any
@@ -81,6 +86,7 @@
 
 - In a race the GM can correct a vehicle's lap count by hand: not yet over the
   line, a number of laps completed, or finished.
+
 - A bus can carry a second turret toward the back of its top, with its own
   weapons, damage and aimed shots. Turrets already saved are front turrets and
   work as before. The limited firing arcs for the two turrets come next, and
