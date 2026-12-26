@@ -78,6 +78,7 @@ import {settleDrowning,settleDrowningOutside,clearDrowned,dryOutPlants} from "./
 import {plantDrowned} from "../rules/drowning.mjs";
 import {gasEngineOf,fuelTankItem,motiveSupply,engineAccelerationRefusal,fuelTankPart,beamBatteryPart,isGasEngine,GAS_SOURCE,ENGINE_MOD_NAMES,engineModSource} from "../rules/gasoline.mjs";
 import {gasEndTurn,gasHitPaths,settleGasoline,faultedPerformance} from "./gasoline.mjs";
+import {isOversizedBody} from "../rules/oversized.mjs";
 import {speedLimits,turboUpdate,boostEndTurn,openBoostBottle,surgeEndTurn} from "./engine-boost.mjs";
 import {triggerCapacitors} from "./capacitor.mjs";
 import {capacitorsFitted,capacitorsCounted,plantDpChange} from "../rules/capacitor.mjs";
@@ -1138,7 +1139,7 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   field.contacts=contacts;
   // An armed proximity fuse needs no die at a touch.
   const fused=Boolean(field.fused),trigger=["mine","improvedMine","spikes"].includes(zone.data.kind)&&!(fused&&!adjacent)?await roll("1d6"):null;
-  const effect=zoneEffect(zone.data.kind,{roll:trigger?.total??6,adjacent,fused,solid:actor.system.design.tire==="solid",plasticCore:actor.system.design.tire===PLASTIC_CORE,load:zone.data.load});
+  const effect=zoneEffect(zone.data.kind,{roll:trigger?.total??6,adjacent,fused,solid:actor.system.design.tire==="solid",plasticCore:actor.system.design.tire===PLASTIC_CORE,truck:isOversizedBody(actor.system.design.body),load:zone.data.load});
   summaries.push(`${actor.name}, ${roadNames[zone.data.kind]}: ${adjacent?"adjacent":"direct"} contact${trigger?`; trigger ${rollReport("1d6",trigger)}${effect.consumed?", detonated":effect.tireDamage==="0"?", no effect":", tire strike"}`:fused?`; proximity fuse${effect.consumed?", detonated":", no effect"}`:""}`);
   // The entry pose is the mine's detonation point and where own control, oil and heading are read.
   const detonation=mine&&effect.consumed?at:null,fieldControl=controlAt(at);
@@ -1776,7 +1777,7 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
     tireReports=await updateTires(actor,tires,state,hit.travelHeading,{onLoss:hit.onLoss,at:hit.controlAt??null,inherit:hit.inherit!==false,hit:{progress,found,items:[intercepted.guard,intercepted.hub].filter(Boolean),value:{amount:intercepted.amount,summary:intercepted.summary,...plan}}});
   }
   // A shot that harms only people and tires, stopped whole by a shroud or hub, did no damage: no hazard.
-  const hazard=hit.wheelDamage&&!(hit.softOnly&&intercepted.amount===0)&&damageHazard(hit.controlAmount??amount);
+  const hazard=hit.wheelDamage&&!(hit.softOnly&&intercepted.amount===0)&&damageHazard(hit.controlAmount??amount,{oversized:isOversizedBody(actor.system.design.body)});
   const control=hazard?await controlOnce(actor,progress,"hazard","the damage hazard",()=>applyControl(actor,hazard,2,state,hit.travelHeading,{progress})):"";
   return {report:`${actor.name}: tire ${tireIndex+1} ${done?`damage was already recorded (${done.amount} damage)`:`took ${intercepted.amount} damage`}${intercepted.summary?`; ${intercepted.summary}`:""}${[...tireReports,control].filter(Boolean).length?`; ${[...tireReports,control].filter(Boolean).join("; ")}`:""}`,excess};
 }
@@ -1834,7 +1835,7 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     // enemy fire by the damage the vehicle takes, so the control check applies.
     // A cargo rack (Catalog from Hell p. 79) and a car-top carrier (Compendium 1990 p. 88) are targets of their own in the same way.
     const report = hit.carrier ? await damageCarrier(actor, hit, progress) : hit.rack ? await damageRack(actor, hit, progress) : hit.station ? await damageStation(actor, hit, progress) : await damageSearchlight(actor, hit, progress);
-    const hazard = damageHazard(hit.controlAmount ?? hit.amount), driver = vehicleDriver(actor, state);
+    const hazard = damageHazard(hit.controlAmount ?? hit.amount,{oversized:isOversizedBody(actor.system.design.body)}), driver = vehicleDriver(actor, state);
     const control = await hazardOnce(actor, progress, hazard && driver?.system.health.value >= 2, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress, driven: true}), Boolean(hazard));
     return control ? `${report} ${control}` : report;
   }
@@ -2016,7 +2017,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   if(!hit.turret){const lost=await dischargerLoss(actor,hit,record.side,progress);if(lost)injuryReports.push(lost);}
   await refreshHandlingEquipment(actor);
   // A hit that carries its own hazard (a pedestrian struck, p. 15) is checked like any road hazard, whoever is at the wheel.
-  const own=hit.hazard!==undefined,hazard=own?hit.hazard:hit.collision?0:damageHazard(hit.controlAmount??record.amount),driver=vehicleDriver(actor,state);
+  const own=hit.hazard!==undefined,hazard=own?hit.hazard:hit.collision?0:damageHazard(hit.controlAmount??record.amount,{oversized:isOversizedBody(actor.system.design.body)}),driver=vehicleDriver(actor,state);
   const control=await hazardOnce(actor,progress,hazard&&(own||driver?.system.health.value>=2),()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,surface:hit.surface??null,progress,driven:!own}),Boolean(hazard));
   return {control,injuryReports,shorted};
 }

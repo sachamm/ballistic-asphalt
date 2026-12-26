@@ -54,8 +54,11 @@ export function recoverHandling({ handling, handlingClass, skill = 0, reflex = 0
   return Math.max(-6,Math.min(handlingClass + reflex, handling + Math.max(1, handlingClass + skill)));
 }
 
-export function damageHazard(damage) {
+// `oversized`: a bus or a larger vehicle shrugs off lighter fire (Compendium 1990 p. 9): 13 to 21 points are a D2
+// hazard and 22 or more a D3. The page lists nothing below 13, so less is no hazard.
+export function damageHazard(damage, {oversized = false} = {}) {
   nonnegative(damage, "Damage");
+  if (oversized) return damage < 13 ? 0 : damage < 22 ? 2 : 3;
   return damage === 0 ? 0 : damage < 6 ? 1 : damage < 10 ? 2 : 3;
 }
 
