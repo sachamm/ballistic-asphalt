@@ -18,6 +18,9 @@ export function suppressorPrice(data) {
 export const suppressedShot=weapon=>weapon?.system?.silencer&&!weapon.system.personal?' Suppressed shot. Sound reaches 1″ and flash reaches ½″.':"";
 
 export function suppressorChange(item,fitted,publications) {
+  // A draft can move, group or damage a gun after fitting it. The owner
+  // must still be able to undo the fitting, even if its source is now off.
+  if(fitted===false&&item?.type==="weapon"&&!item.system.personal&&item.system.silencer)return {silencer:false};
   if(item?.type!=="weapon"||!single(item.system)||!usable(item)||!suppressorPrice(item.system))
     throw new Error("Select one working, installed machine gun or rotary machine gun.");
   if(typeof fitted!=="boolean"||Boolean(item.system.silencer)===fitted)throw new Error("Choose a change to the suppressor.");
@@ -27,14 +30,15 @@ export function suppressorChange(item,fitted,publications) {
 
 export function catalogFittings(system,items,publications) {
   const rows=[],built=system.initialized,refits=built&&publications.has(CATALOG);
-  if(refits&&system.design.body==="pickup")rows.push({name:"Pickup",job:"fitCamper",action:"Fit camper shell (17 interior, 7 cargo)"});
+  if(refits&&system.design.body==="pickup")rows.push({name:"Pickup",job:"fitCamper",action:"Fit camper shell (17 interior, 7 cargo)",note:"Existing armor keeps its damage and takes camper rates for design value."});
   if(system.originalConstruction?.camperShell)rows.push({name:"Camper shell",note:"Enclosed cargo. Camper armor rates apply."});
   for(const item of items) {
     const {id,name,system:data}=item;
     if(refits&&highAngle(item)&&usable(item))rows.push({id,name,job:"raiseElevation",action:"Convert to universal mount ($1,500)"});
     if(item.type==="component"&&data.kind==="turret"&&data.universal&&data.location!=="cargo")
       rows.push({name,note:"Universal mount · 90° elevation"});
-    if(item.type!=="weapon"||!single(data))continue;
+    if(item.type!=="weapon"||data.personal)continue;
+    if(!single(data)&&(built||!data.silencer))continue;
     if(data.silencer)rows.push({id,name,note:suppressedShot(item),...(!built?{job:"removeSuppressor",action:"Remove suppressor"}:{})});
     else if(publications.has(SILENCER_SOURCE.publication)&&usable(item)&&suppressorPrice(data))
       rows.push({id,name,job:"fitSuppressor",action:`Fit suppressor ($${suppressorPrice(data)} parts)`});

@@ -320,7 +320,7 @@ export function construction(options) {
     if(!data.silencer||data.personal)continue;
     const cost=suppressorPrice(data);
     if(!cost)errors.push("Vehicle suppressors fit only machine guns and rotary machine guns.");
-    else fittings.push({type:"component",system:{kind:"suppressor",location:"equipment",spaces:0,weight:0,cost:cost*(data.quantity??1)}});
+    else fittings.push({type:"component",system:{kind:"suppressor",location:data.location??"equipment",spaces:0,weight:0,cost:cost*(data.quantity??1)}});
   }
   const mount=pintleHardware(options.items??[]);
   if(mount.fittings.length&&!coverFamily(vehicleFamily(options.body??"midsize")))errors.push("A standing mount requires a land vehicle with a crew opening.");

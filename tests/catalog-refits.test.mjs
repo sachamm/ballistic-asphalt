@@ -147,6 +147,24 @@ test("draft suppressors leave feed identity and weight intact, including special
   assert.equal(suppressorPrice(PRESETS.cannon.system),0);
 });
 
+test("draft edits cannot strand a suppressor on a gun that is no longer eligible",async()=>{
+  for(const change of [{location:"cargo"},{quantity:2},{durability:{value:0,max:3}}]) {
+    allowed=true;
+    const {a,order,item,rows}=await setup("gun",{draft:true});
+    await order("fitSuppressor");
+    Object.assign(item.system,change);
+    allowed=false;
+    const fitted=designFor(a);
+    assert.equal(rows()[0].job,"removeSuppressor");
+    await assert.rejects(order("removeSuppressor",{},observer),/own/);
+    await order("removeSuppressor");
+    assert.equal(item.system.silencer,false);
+    assert.equal(fitted.cost-designFor(a).cost,500*(change.quantity??1));
+    allowed=true;
+    await assert.rejects(order("fitSuppressor"),/working, installed/);
+  }
+});
+
 test("paid rotary suppressor uses the campaign fee and cannot be toggled like a draft",async()=>{
   const {order,balance,a,rows}=await setup("rotary");
   const before=designFor(a);

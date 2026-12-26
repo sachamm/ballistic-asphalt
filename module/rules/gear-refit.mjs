@@ -56,7 +56,7 @@ export function gearRefitPlan(items,system,order,publications,designFor) {
   const original=originalGear(items,system.originalGear);
   if(["fitCamper","raiseElevation","fitSuppressor"].includes(order.job)) {
     const plan=catalogRefit(items,system,order,publications,designFor);
-    const {difficulty}=installationProcedure({type:"component",system:{kind:order.job}});
+    const {difficulty}=installationProcedure({type:"component",system:{kind:"accessory"}});
     return {...plan,total:money(plan.base+plan.surcharge),difficulty,original};
   }
   if(externalOrder(order))return externalRefitPlan(items,system,order,publications,designFor,original);
