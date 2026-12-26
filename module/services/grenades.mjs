@@ -672,7 +672,8 @@ async function detonateInside(grenade,scene,state,deps) {
     const amount=grenadeBlastDamage(grenade.type,damage.total,"person");
     hits.push({actorUuid:person.uuid,amount,dice:damage.dice,personalBurst:true,inside:carrier.uuid,cause});reports.push(`${person.name}: ${amount} personal damage queued, no vehicle armor`);
   }
-  hits.push({actorUuid:carrier.uuid,interior:true,amount:damage.total,dice:damage.dice,...(GRENADE_BLASTS[grenade.type]?.engineTankFireModifier?{engineTankFireModifier:GRENADE_BLASTS[grenade.type].engineTankFireModifier}:{}),cause});reports.push(`${carrier.name}: ${damage.total} to every interior component queued`);
+  const interiorAmount=grenade.type==="fireBomb"?grenadeBlastDamage(grenade.type,damage.total,"vehicle"):damage.total;
+  hits.push({actorUuid:carrier.uuid,interior:true,amount:interiorAmount,dice:damage.dice,...(GRENADE_BLASTS[grenade.type]?.engineTankFireModifier?{engineTankFireModifier:GRENADE_BLASTS[grenade.type].engineTankFireModifier}:{}),cause});reports.push(`${carrier.name}: ${interiorAmount} to every interior component queued`);
   state.pending.push(...hits);grenade.blastRoll=damage.total;
   const fire=(grenade.fireModifier??GRENADE_BLASTS[grenade.type].fireModifier)?"; GM resolves any fire":GRENADE_BLASTS[grenade.type]?.engineTankFireModifier?"; +4 fire modifier if engine or fuel tank is damaged":"";
   return `${grenadeLabel(grenade)} went off inside ${carrier.name}: 1d6 [${damage.dice.join(", ")}] = ${damage.total}; ${reports.join("; ")}${fire}.`;

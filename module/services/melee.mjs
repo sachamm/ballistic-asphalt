@@ -78,7 +78,12 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   if(tireChosen){const gearRefusal=heliRetractedWheelRefusal(target.actor);if(gearRefusal)throw new Error(gearRefusal);}
   const tire=tireChosen?finite(payload.tire,"Tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
   if(tire!==undefined&&(target.actor.system.tires[tire].missing||target.actor.system.tires[tire].value<=0))throw new Error("That tire is already gone.");
-  if(mode==="blade"&&!riderWanted&&pikeMode==="standard"&&!bladeTargetAllowed(person?"pedestrian":tire!==undefined?"tire":"vehicle",held))throw new Error("This blade damages people and tires only: choose a tire to strike, or use a heavy object for an improvised strike against vehicle armor.");
+  if(mountedCharge&&inArc(first,second,"rear"))throw new Error("A mounted pike charge cannot strike a target behind the vehicle.");
+  if(pikeMode==="setCharge") {
+    const moving=person?pedestrianSpeed(target.actor.system)>0||(target.actor.system.pedestrian?.movementTurn===key&&(target.actor.system.pedestrian?.turnMoved??0)>0):Math.abs(target.actor.system.speed??0)>0;
+    if(!moving)throw new Error("A set pike can strike only a moving or charging target.");
+  }
+  if(mode==="blade"&&!riderWanted&&!mountedCharge&&!bladeTargetAllowed(person?"pedestrian":tire!==undefined?"tire":"vehicle",held))throw new Error("This blade damages people and tires only: choose a tire to strike, or use a heavy object for an improvised strike against vehicle armor.");
   // A blade's strike on a vehicle is a weapon attack with a to-hit roll, not the one improvised strike a turn.
   const weaponStrike=mode==="blade"&&!person;
   if(mode==="object"&&(!user.isGM||payload.objectAvailable!==true))throw new Error("The GM must confirm an available rock or other heavy object.");
@@ -86,7 +91,9 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   const bearing=targetBearing(second,first),side=person?"front":bearing<45||bearing>315?"front":bearing<135?"right":bearing<225?"rear":"left";
   const riderTarget=riderWanted&&occupants?targetRider(target.actor,side,occupants(target.actor,state),inArc(second,first,side)):null;
   if(riderWanted&&!riderTarget)throw new Error("No exposed cycle rider can be struck from this side.");
-  const collisionSpeed=mountedCharge?(payload.collisionSpeed!==undefined&&payload.collisionSpeed!==null&&payload.collisionSpeed!==""?finite(payload.collisionSpeed,"Collision speed",{min:0,max:600}):pikeCollisionSpeed({attackerSpeed:carrier.system.speed,targetSpeed:person?pedestrianSpeed(target.actor.system):target.actor.system.speed,approaching:!person&&headingsApproaching(first.rotation,second.rotation),overtaking:!person&&!headingsApproaching(first.rotation,second.rotation)})):0;
+  const speedOverride=payload.collisionSpeed!==undefined&&payload.collisionSpeed!==null&&payload.collisionSpeed!=="";
+  if(mountedCharge&&speedOverride&&!user.isGM)throw new Error("Only the GM may override mounted pike charge collision speed.");
+  const collisionSpeed=mountedCharge?(speedOverride?finite(payload.collisionSpeed,"Collision speed",{min:0,max:600}):pikeCollisionSpeed({attackerSpeed:carrier.system.speed,targetSpeed:person?pedestrianSpeed(target.actor.system):target.actor.system.speed,approaching:!person&&headingsApproaching(first.rotation,second.rotation),overtaking:!person&&!headingsApproaching(first.rotation,second.rotation)})):0;
   const pikeProfile=mode==="blade"&&isPike(held)?pikeAttackProfile({mode:pikeMode,collisionSpeed}):null;
   const vision=personalVision(actor,{night:state.nightCombat});
   // Classic p. 59: a tracked target is attacked with no darkness penalty. Melee
@@ -128,7 +135,7 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   }
   if(failure)console.warn("ballistic-asphalt | melee attack saved with an error",failure);
   if(amount>0) {
-    state.pending.push({actorUuid:target.actor.uuid,side,...(weaponStrike?{weapon:true}:{}),...(person&&hitFromFront(second,first)?{fromFront:true,vehicleEffect:mode==="blade"&&bladeTargetAllowed("vehicle",held)?"full":"none"}:{}),...(riderTarget?{rider:true}:{}),...(tire!==undefined?{tire,wheelDamage:true}:{}),amount,dice:result.dice,travelHeading:travelHeadingOf(target,target.actor.system.speed)});
+    state.pending.push({actorUuid:target.actor.uuid,side,...(person&&hitFromFront(second,first)?{fromFront:true,vehicleEffect:mode==="blade"&&bladeTargetAllowed("vehicle",held)?"full":"none"}:{}),...(riderTarget?{weapon:true,rider:true}:{}),...(tire!==undefined?{tire,wheelDamage:true}:{}),amount,dice:result.dice,travelHeading:travelHeadingOf(target,target.actor.system.speed)});
     try{await saveEncounter(state);}
     catch(error){const text=reason=>`${actor.name}: the melee attack is used, but its damage was not queued (${reason}). Do not attack again for it; the GM applies ${amount} damage to ${riderTarget?riderTarget.name:target.name??target.actor.name}${person||riderTarget?"":tire!==undefined?` (tire ${tire+1})`:` (${side})`} by hand.`;throw Object.assign(reasonedError(error,text),{committed:true});}
   }

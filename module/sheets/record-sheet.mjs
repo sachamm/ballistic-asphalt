@@ -403,7 +403,6 @@ export function personalEquipmentRows(document,{reloadErrors,id,state=encounter(
       ...(item.type==="weapon"&&!data.personalMelee&&!tripodGear?personalWeaponAvailabilityContext({sheetId:id,person:document,weapon:item,items:document.items.contents,spares,state,actors,reloadable:!data.disposable&&!data.personalBeam}):{})};
     // Dueltrack p. 16 adjustments: AV crossbow uses tripod deploy/fire with single-bolt personal reload; fire bomb uses built-in impact ignition.
     if(isAvCrossbow(item))Object.assign(row,{packable:false,refillable:data.ammunition?.max>0,reloadable:true,clipsOffered:true,...personalWeaponAvailabilityContext({sheetId:id,person:document,weapon:item,items:document.items.contents,spares,state,actors,reloadable:true})});
-    else if(tripodGear)row.packable=false;
     if(isFireBomb(item))Object.assign(row,{fireBomb:true,resource:data.charges.value?'Impact ignition (3/4" burning square, +4 fire vs engine/tank)':"Expended fire bomb",...(grenadeLabels.has(item.id)?{grenadeActionLabel:`${grenadeLabels.get(item.id).label} · ${data.charges.value?'Impact ignition (3/4" burning square, +4 fire vs engine/tank)':"Expended fire bomb"}`}:{})});
     // Only controls the row shows are explained: a grenade's when it is ready,
     // the launcher's Fire when it is ready and loaded. Otherwise the row says
