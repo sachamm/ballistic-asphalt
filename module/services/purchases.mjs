@@ -3,11 +3,9 @@ import {conscious} from "../rules/personal-effects.mjs";
 import {assertOwnedMechanic,assertRefitRequester} from "../rules/refit-access.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
-import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
-import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
 import {worldPublications} from "./publications.mjs";
 import {choice,finite} from "../rules/validation.mjs";
-import {FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE,BOTTLE_NOT_FOR_TRUCK_ENGINE} from "../rules/construction.mjs";
+import {FACINGS,originalConstruction,installedPlantType,BOTTLE_NOT_FOR_TRUCK_ENGINE} from "../rules/construction.mjs";
 import {bodyFacings} from "../rules/armor-locations.mjs";
 import {vehiclePurchaseMounts} from "../rules/turrets.mjs";
 import {guardPositionRefusal,freeGuardSlot} from "../rules/wheelguards.mjs";
@@ -20,7 +18,7 @@ import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHa
 import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
 import {plantLabel,tireLabel} from "./design-labels.mjs";
 import {wheelSpec} from "../rules/tire-fit.mjs";
-import {builtTires,removedTireEntry,tireTypeChange} from "../rules/tire-change.mjs";
+import {builtTires,checkTireSources,removedTireEntry,tireTypeChange} from "../rules/tire-change.mjs";
 import {armorRecordWith as armorRecordWithCells,assertArmorWithinRecord} from "../rules/record-locks.mjs";
 
 const armorRecordWith=(actor,cells)=>armorRecordWithCells(actor.system,cells);
@@ -528,9 +526,7 @@ export async function changeTireType(actor,payload,state,user,roll,designFor,rec
   const {person,tools}=purchaseContext(actor,payload,state,user);
   const plan=tireTypeChange(actor.system.design,actor.system.tires,payload);
   // Slicks are bought only where their publication is allowed; a set already fitted may always be taken off (#27, #28).
-  if(plan.spec.slick)requireAllowedSource("A racing slick tire",SLICK_SOURCE,worldPublications());
-  if(plan.spec.snowTire)requireAllowedSource("A snow tire",SNOW_TIRE_SOURCE,worldPublications());
-  if(plan.spec.tire===PLASTIC_CORE)requireAllowedSource("A plastic-core tire",PLASTIC_CORE_SOURCE,worldPublications());
+  checkTireSources(plan.spec,worldPublications());
   const proposed=designFor(undefined,{design:plan.layout});
   if(!proposed.valid)throw new Error(proposed.errors.join(" "));
   maintenanceRequirements({skill:characterSkill(person.system,"mechanic"),difficulty:"trivial",tools,wounded:person.system.health.value===2});

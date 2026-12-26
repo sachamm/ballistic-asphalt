@@ -7511,6 +7511,8 @@ under the 2026-12-25 instruction to apply the recommended reading of edge cases.
   treat all wheels behind the front pair as one group. An odd type or option within either group costs one HC in
   total. A complete set is required for vehicle-wide handling and weather benefits. Any slick exposes the vehicle
   to slippery-surface penalties. Use the actual wheel for cost, weight, DP, spike and debris damage and wear.
+  For a wheels-down fall, only surviving non-solid tires share the damage. A full solid set stays exempt.
+  Fitting a new option from storage checks its publication. Matching replacements can keep an existing option.
   The single-tire service preserves the other positions and their damage. Replacing the last odd tire clears the loss.
 - **Tire type change.** A change swaps the selected axle or the whole set.
   The new set costs the new tires' normal price

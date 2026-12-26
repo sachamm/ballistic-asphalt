@@ -6,6 +6,8 @@ import {construction} from "../module/rules/construction.mjs";
 import {designFor,resolveGmQuery} from "../module/services/gameplay.mjs";
 import {wheelSpec} from "../module/rules/tire-fit.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
+import {fallTireSplit} from "../module/rules/falls.mjs";
+import {fitStoredTire,removedTireEntry} from "../module/rules/tire-change.mjs";
 import {tireCondition} from "../module/rules/tires.mjs";
 
 beforeEach(resetGameplay);
@@ -90,4 +92,20 @@ test("options count within each pair, and a stripped tire only counts on a plast
   assert.equal(tireCondition(tires,{plasticCore:[false,true]}).penalty,0);
   tires[1].value=20;
   assert.equal(tireCondition(tires,{plasticCore:[false,true]}).penalty,1);
+});
+
+test("a fall distributes points only among non-solid wheels",()=>{
+  const tires=Array.from({length:4},()=>({value:10}));
+  const split=fallTireSplit({total:5,tires,solid:[true,true,false,false],picks:[1]});
+  assert.deepEqual(split.tires.map(t=>[t.index,t.damage]),[[2,2],[3,3]]);
+});
+
+test("odd installations respect family and source restrictions",()=>{
+  const car={body:"midsize",tire:"standard",wheels:4},slick={...car,slick:true};
+  const stock=removedTireEntry({label:"Spare",value:5,max:5},slick,"slick");
+  assert.throws(()=>fitStoredTire(car,stock,1,new Set()),/does not allow/);
+  assert.deepEqual(fitStoredTire(slick,stock,1,new Set()),[]);
+  const cycle={body:"cycleHeavy",wheels:2,tire:"standard"};
+  const spare=removedTireEntry({label:"Spare",value:5,max:6},{...cycle,tire:"reinforced"},"spare");
+  assert.throws(()=>fitStoredTire(cycle,spare,0),/must match/);
 });

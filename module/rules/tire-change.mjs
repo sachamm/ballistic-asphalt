@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // A refit keeps each removed tire's specification and damage (Classic pp. 41, 50).
 import {TIRE_FLAGS as FLAGS,tireLayout,tireType,tireSize,splitAxles,wheelSpec,sameType,refitLayout} from "./tire-fit.mjs";
-import {checkBuiltBody,TIRES,PLASTIC_CORE,tireOptionRefusal} from "./construction.mjs";
+import {SLICK_SOURCE} from "./racing-slicks.mjs";
+import {SNOW_TIRE_SOURCE} from "./snow-tires.mjs";
+import {requireAllowedSource} from "./publications.mjs";
+import {checkBuiltBody,TIRES,PLASTIC_CORE,PLASTIC_CORE_SOURCE,tireOptionRefusal} from "./construction.mjs";
 import {tireUnitProfile} from "./purchases.mjs";
 import {choice} from "./validation.mjs";
 
@@ -41,15 +44,22 @@ export function removedTireEntry(tire,design,inventoryId,typeLabel=design.tire,i
   return {inventoryId,name:tire.label+" ("+typeLabel+")",type:"component",tireSpec:{...currentTireSpec(fitted),size:tireSize(design.body)},system:{kind:"tire",repairClass:"tire",weight:profile.weight,cost:profile.cost,spaces:0,durability:{value:tire.value,max:tire.max}}};
 }
 
+export function checkTireSources(spec,allowed,current={}) {
+  if(spec.slick&&!current.slick)requireAllowedSource("A racing slick tire",SLICK_SOURCE,allowed);
+  if(spec.snowTire&&!current.snowTire)requireAllowedSource("A snow tire",SNOW_TIRE_SOURCE,allowed);
+  if(spec.tire===PLASTIC_CORE&&current.tire!==PLASTIC_CORE)requireAllowedSource("A plastic-core tire",PLASTIC_CORE_SOURCE,allowed);
+}
+
 // Legacy stock without size can still replace a matching tire on its home vehicle.
 // A transfer stamps that size before the tire leaves.
-export function fitStoredTire(design,stock,index=0) {
+export function fitStoredTire(design,stock,index=0,allowed) {
   const stored=stock.tireSpec;
   if(stored?.size&&stored.size!==tireSize(design.body))throw new Error("This tire is the wrong size for the vehicle body.");
   const current=currentTireSpec({...design,...tireType(wheelSpec(design,index))});
   if(!stored?.tire||stored.cycle!==current.cycle||(!stored.size||!splitAxles(design))&&!sameTireSpec(stored,current))
     throw new Error("The salvaged tire must match the vehicle's tire specification.");
   const spec=tireType(stored),profile=tireUnitProfile(design,spec);
+  checkTireSources(spec,allowed,current);
   if(stock.system.durability.max!==profile.dp||stock.system.durability.value>profile.dp)throw new Error("The stored tire's DP do not match its type.");
   const wheelTires=(design.wheelTires??[]).filter(entry=>entry.index!==index);
   if(!sameType(spec,wheelSpec({...design,wheelTires},index)))wheelTires.push({index,...spec});

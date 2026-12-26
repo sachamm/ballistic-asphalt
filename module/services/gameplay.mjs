@@ -1399,12 +1399,13 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   const plate=spikePlate(zone.data.kind,zone.data.load);
   const fused=Boolean(field.fused),trigger=["mine","improvedMine","spikes"].includes(zone.data.kind)&&!plate&&!(fused&&!adjacent)?await roll("1d6"):null;
   const fieldEffect=spec=>zoneEffect(zone.data.kind,{roll:trigger?.total??6,adjacent,fused,solid:spec.tire==="solid",plasticCore:spec.tire===PLASTIC_CORE,truck:isOversizedBody(actor.system.design.body),load:zone.data.load});
-  const effect=fieldEffect(actor.system.design);
-  summaries.push(`${actor.name}, ${plate?SPIKE_PLATE_NAME:roadNames[zone.data.kind]}: ${adjacent?"adjacent":"direct"} contact${trigger?`; trigger ${rollReport("1d6",trigger)}${effect.consumed?", detonated":effect.tireDamage==="0"?", no effect":", tire strike"}`:fused?`; proximity fuse${effect.consumed?", detonated":", no effect"}`:""}`);
+  const wheelEffects=wheelSpecs(actor.system.design).map(fieldEffect),effect=wheelEffects[0];
+  const tireStrike=wheelEffects.some((wheel,index)=>wheel.tireDamage!=="0"&&!actor.system.tires[index]?.missing);
+  summaries.push(`${actor.name}, ${plate?SPIKE_PLATE_NAME:roadNames[zone.data.kind]}: ${adjacent?"adjacent":"direct"} contact${trigger?`; trigger ${rollReport("1d6",trigger)}${effect.consumed?", detonated":tireStrike?", tire strike":", no effect"}`:fused?`; proximity fuse${effect.consumed?", detonated":", no effect"}`:""}`);
   // The entry pose is the mine's detonation point and where own control, oil and heading are read.
   const detonation=mine&&effect.consumed?at:null,fieldControl=controlAt(at);
   // Whoever laid the field is credited with what it does (issue #590); a mine that goes off, with its queued hits below.
-  if(!detonation&&(effect.consumed||effect.hazard||effect.engulf||effect.tireDamage!=="0"||effect.underbodyDamage!=="0"))noteStruck(zone.data.by,actor.uuid);
+  if(!detonation&&(effect.consumed||effect.hazard||effect.engulf||tireStrike||effect.underbodyDamage!=="0"))noteStruck(zone.data.by,actor.uuid);
   // A detonating mine (p. 32) rolls all its damage first. One save then records the field as gone off, puts its vehicle hits at the head of the
   // queue and queues its burst; the hits then resolve at once, as recorded steps (resolveQueueHead). A failed save applies nothing and leaves
   // the field live; an interrupted hit, and those after it, resume at phase end, so nothing applies twice and the field never goes off again.
@@ -1465,7 +1466,7 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
     if(hits.length)await clearHitRecords().catch(()=>{});
     summaries.push(...burst.reports);
   }
-  if(effect.tireDamage!=="0"&&!detonation)summaries.push(...await damageTires(actor,effect.tireDamage,{fieldEffect:zone.data.kind==="spikes"?fieldEffect:null,half:effect.tireHalf,control:fieldControl,heading:headingOf(at),inherit:inheritAt(at),onLoss}));
+  if(tireStrike&&!detonation)summaries.push(...await damageTires(actor,effect.tireDamage,{wheelEffects,spikes:zone.data.kind==="spikes",control:fieldControl,heading:headingOf(at),inherit:inheritAt(at),onLoss}));
   if(effect.underbodyDamage!=="0"&&!detonation) {
     const damage=await roll(effect.underbodyDamage);
     summaries.push(`underbody ${rollReport(effect.underbodyDamage,damage)}`,await damageVehicle(actor,{side:"underbody",amount:damage.total,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,flamingOil:zone.data.kind==="burningOil",controlAmount:zone.data.kind==="burningOil"?0:undefined,travelHeading:headingOf(at),inherit:inheritAt(at),controlAt:at,onLoss},state));
@@ -2115,7 +2116,7 @@ function hitInputs(actor,hit,state) {
   const internals=(bedHit?[cargo]:[plants,crew,cargo,rearPlants]).filter(group=>group.length);
   const face=f=>({plastic:data.armor[f].value,metal:data.armor[f].metal,metalMax:data.armor[f].metalMax});
   const turret=reached.flatMap(weapons);
-  return {side,open:hit.amount>0&&Boolean(data.doors?.[side])&&!hit.collision,armorType:data.design.armorType,tireFireproof:Boolean(wheelSpec(data.design,hit.tire??0).tireFireproof),metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
+  return {side,open:hit.amount>0&&Boolean(data.doors?.[side])&&!hit.collision,armorType:data.design.armorType,tireFireproof:hit.tire===undefined?allTires(data.design,"tireFireproof"):Boolean(wheelSpec(data.design,hit.tire).tireFireproof),metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
     near:surface==="top"?turret:surface==="underbody"?[]:weapons(side),center:side==="rear"||side==="cabBack"?[...internals].reverse():internals,...(truck?{opposite}:{}),far:surface==="underbody"?turret:surface==="top"?[]:weapons(opposite),turret,
     cage:installedWorking(installed,"rollCage"),barrier:false,items,gear,turn:state.turn,...(pod?{pod}:{}),...(cupola?{cupola}:{})};
 }
@@ -3952,12 +3953,12 @@ async function createPractice(user,payload={}) {
   return `Created the practice arena with ${vehicles[0].name} and ${vehicles[1].name}. Open a vehicle sheet to start the encounter.`;
 }
 
-async function damageTires(actor,baseFormula,{half:baseHalf=false,fieldEffect=null,double:baseDouble=false,select=()=>true,wheelDamage=false,control,heading,onLoss,inherit=true,now=false}={}) {
+async function damageTires(actor,baseFormula,{half:baseHalf=false,wheelEffects=null,spikes=false,select=()=>true,wheelDamage=false,control,heading,onLoss,inherit=true,now=false}={}) {
   const tires=[],summaries=[];
   for(const [index,tire]of actor.system.tires.entries()) {
-    const spec=wheelSpec(actor.system.design,index),effect=fieldEffect?.(spec);
-    const formula=effect?.tireDamage??baseFormula,half=effect?.tireHalf??baseHalf,double=effect?Boolean(spec.slick):baseDouble;
-    const result=select(tire)&&!tire.missing?await roll(formula):null,rolled=Math.max(0,result?.total??0),damage=slickDamage(double,half?Math.floor(rolled/2):rolled),value=Math.max(0,tire.value-damage);
+    const effect=wheelEffects?.[index];
+    const formula=effect?.tireDamage??baseFormula,half=effect?.tireHalf??baseHalf,double=spikes&&Boolean(wheelSpec(actor.system.design,index).slick);
+    const result=formula!=="0"&&select(tire)&&!tire.missing?await roll(formula):null,rolled=Math.max(0,result?.total??0),damage=slickDamage(double,half?Math.floor(rolled/2):rolled),value=Math.max(0,tire.value-damage);
     tires.push({...tire.toObject?.()??tire,value,...(wheelDamage&&tire.value>0&&!value?{wheelLost:true,missing:true}:{})});
     if(result)summaries.push(`${actor.name}, tire ${index+1}: ${rollReport(formula,result)}${half?", halved down":""}${double?", doubled for a racing slick":""}; ${tire.value-value} damage`);
   }

@@ -22,14 +22,14 @@ export function fallRow(heightInches) {
 }
 
 // The tires that share the damage: still on the vehicle and not destroyed.
-const sharing=tires=>tires.map((tire,index)=>({tire,index})).filter(({tire})=>!tire.missing&&!tire.wheelLost&&tire.value>0);
+export const fallShares=(tires,solid)=>tires.map((tire,index)=>({tire,index})).filter(({tire,index})=>!solid?.[index]&&!tire.missing&&!tire.wheelLost&&tire.value>0);
 
 // How many remainder points need a random tire: 0 when the damage divides
 // evenly, the vehicle is on solid tires or no tire is left.
 export function fallRemainderCount({total,tires,solid=false}) {
   finite(total,"Fall damage",{min:0,integer:true});
-  const count=sharing(tires).length;
-  return solid||!count?0:total%count;
+  const count=fallShares(tires,solid).length;
+  return solid===true||!count?0:total%count;
 }
 
 // Places a wheels-down fall's damage. `picks` are the positions (among the
@@ -39,8 +39,8 @@ export function fallRemainderCount({total,tires,solid=false}) {
 export function fallTireSplit({total,tires,solid=false,picks=[]}) {
   finite(total,"Fall damage",{min:0,integer:true});
   if(!Array.isArray(tires))throw new TypeError("Tires must be a list.");
-  if(solid)return {exempt:true,tires:[],underbody:0};
-  const shares=sharing(tires);
+  if(solid===true||Array.isArray(solid)&&solid.length&&solid.every(Boolean))return {exempt:true,tires:[],underbody:0};
+  const shares=fallShares(tires,solid);
   if(!shares.length)return {exempt:false,tires:[],underbody:total};
   const remainder=total%shares.length,base=Math.floor(total/shares.length);
   if(!Array.isArray(picks)||picks.length!==remainder||new Set(picks).size!==picks.length||!picks.every(pick=>Number.isInteger(pick)&&pick>=0&&pick<shares.length))

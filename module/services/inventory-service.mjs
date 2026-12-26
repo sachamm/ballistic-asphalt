@@ -272,7 +272,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
       if(tire.wheelLost)throw new Error("The GM must adjudicate and record wheel replacement before fitting a tire.");
       if(!tire.missing)throw new Error("Salvage the installed tire before replacing it.");
       checkTireBody(actor.system);
-      const wheelTires=fitStoredTire(actor.system.design,stock,target);
+      const wheelTires=fitStoredTire(actor.system.design,stock,target,worldPublications());
       fittedDesign={...actor.system.design,wheelTires};
       stats=designFor(undefined,{design:{wheelTires},stock:service.salvaged.filter(entry=>entry!==stock)});
       if(!stats.valid)throw new Error(stats.errors.join(" "));
