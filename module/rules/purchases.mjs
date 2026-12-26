@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {retainedFittings} from "./vehicle-mounts.mjs";
 import {suppressorPrice} from "./catalog-refits.mjs";
 import {installedCover} from "./weapon-covers.mjs";
 import {roundsPrice,ROUND_SELECTOR} from "./mixed-loads.mjs";
@@ -111,7 +112,9 @@ function weaponFeedsProfile(data) {
   // Use the bare gun's price, before magazines and other feed hardware.
   if(data.silencer&&!data.personal)hardwareCost+=suppressorPrice(data);
   let ammunitionCost=0;
-  let weight=nonnegative(data.weight??0,"Weapon weight");
+  const fittings=retainedFittings(data);
+  hardwareCost+=fittings.cost;
+  let weight=nonnegative(data.weight??0,"Weapon weight")+fittings.weight;
   const ammo=finite(data.ammunition?.max??0,"Initial ammunition",{min:0,integer:true});
   const magazines=data.magazines??[];
   const launcher=data.kind==="grenadeLauncher",autoLauncher=isAutoGrenadeLauncher(data);

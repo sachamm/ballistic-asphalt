@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Catalog from Hell pp. 48–49, 52–53. The mount and weapon keep their
 // ordinary facing so penetrating fire uses the vehicle's existing plate.
+import {accessoryPrice,emptyFeeds} from "./combat-accessories.mjs";
 import {DROPPED_KINDS} from "./equipment.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {catalogueKey,roundWeapon} from "./mixed-loads.mjs";
@@ -10,7 +11,7 @@ import {magazineFeeds} from "./ammunition.mjs";
 
 export const MOUNT_BOOK="catalog-from-hell-1992";
 export const SIDE_POSITIONS=["left","right","rear"];
-export const PROTECTED_STORAGE={publication:MOUNT_BOOK,page:52,military:true};
+export const PROTECTED_STORAGE={publication:MOUNT_BOOK,page:52,military:true,cost:300};
 export const volatileRound=data=>data.explosive||isNapalmField({kind:data.kind,load:data.fieldLoad});
 export const inBody=data=>!data.personal&&!data.onSidecar&&!data.podSide&&!data.pintle&&!data.discharger&&data.location!=="cargo"&&(data.quantity??1)===1;
 export const rotatingGun=data=>inBody(data)&&!DROPPED_KINDS.includes(data.kind)&&SIDE_POSITIONS.includes(data.mount)&&!data.automatic&&!data.universal;
@@ -18,6 +19,17 @@ export function storageWeight(data) {
   const base=PRESETS[roundWeapon(catalogueKey(data))]?.system;
   if(!inBody(data)||!volatileRound(data)||!base?.ammoWeight||!data.ammunition?.max)return null;
   return magazineFeeds(data).reduce((sum,feed)=>sum+feed.ammunition.max,0)*base.ammoWeight/2;
+}
+
+// A salvaged weapon keeps its fittings even while stored as cargo.
+export function retainedFittings(data) {
+  const gun=data.location==="cargo"?{...data,location:"installed"}:data;
+  const gear=accessoryPrice(gun);
+  if(gun.protectedAmmo) {
+    gear.cost+=PROTECTED_STORAGE.cost;
+    gear.weight+=storageWeight(gun)??0;
+  }
+  return gear;
 }
 
 // A back-half installation vents through its own roof section. The
@@ -41,8 +53,7 @@ export function ventedLoad(data) {
     dice+=strength(data.damage)*(count-rounds.length);
     for(const key of rounds)dice+=strength(PRESETS[key]?.system.damage);
   }
-  return {dice,patch:{"system.ammunition.value":0,"system.rounds":[],
-    "system.magazines":(data.magazines??[]).map(feed=>({...feed,ammunition:{...feed.ammunition,value:0},rounds:[]}))}};
+  return {dice,patch:emptyFeeds(data)};
 }
 
 export function mountChange(item,job,allowed) {

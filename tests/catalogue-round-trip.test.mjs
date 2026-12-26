@@ -220,7 +220,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     assert.deepEqual(totals(car),crewed,`${key} taken off and refitted`);
     assert.deepEqual(numbers(car.items.at(-1).system),installed,`${key} Item refitted`);
   }
-  assert.deepEqual([repaired,refitted],[185,350]);
+  assert.deepEqual([repaired,refitted],[185,354]);
 });
 
 test("a retractable guard pair keeps its numbers through the same steps",async()=>{
@@ -249,7 +249,7 @@ test("an Item saved with other values than today's catalogue keeps them",async()
     Object.assign(item.system,{cost:preset.cost+111,weight:preset.weight+7,requiresPlant:false});
     await command("build",car);await reopen(car);
     const before=totals(car),kept=numbers(item.system);
-    assert.deepEqual([item.system.cost,item.system.weight,item.system.requiresPlant],[preset.cost+111,preset.weight+7,item.type==="weapon"?undefined:false],key);
+    assert.deepEqual([item.system.cost,item.system.weight,item.system.requiresPlant],[preset.cost+111,preset.weight+7,false],key);
     await command("build",car);
     if(kept.durability.max>1){item.system.durability.value--;await serve(car,pilot,"repair",item.id);}
     await serve(car,pilot,"salvage",item.id);

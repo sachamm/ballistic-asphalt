@@ -75,14 +75,14 @@ These need no missing book.
 | Turret on a side or the back, half-circle arc | Shared facing armor and 180° traverse. Separate aim with vehicle guns only | Part | 48 |
 | Retractable brush blade | One firing action and five phases to move | Yes | 46 |
 | Protected ammunition storage (military) | Roof damage and D4. GM applies the overhead blast | Part | 52–53 |
-| Ammunition ejector | Disarms, then throws out ammunition in a burning vehicle | No | 61 |
-| Weapon stabilizer for the vehicle's own maneuvers | Halves the fire modifier from maneuvers | No | 77 |
+| Ammunition ejector | Automatic or manual for individual feeds, excluding grenades and disposable loads | Part | 61 |
+| Weapon stabilizer for the vehicle's own maneuvers | Halves own maneuver penalty for fitted aimed weapons, rounding up | Yes | 77 |
 | Extended cab for a pickup | Trade cargo for cabin space at first build, including frame and armor rates | Yes | 71 |
 | Snow tires | A tire that lowers ice and snow hazards | Yes | 85 |
 | Compact television, large galley | Description, cost and weight | Yes | 67, 72 |
 | Cargo rack for a pickup | Eight cargo spaces outside the body; a target of its own; cargo lost with it | Yes | 79 |
-| Poison-gas and radiation detector | Toxic gas rules | No | 73, 140 |
-| Laser communication set | Radio rules | No | 76 |
+| Poison-gas and radiation detector | GM supplies distance and hazard. Checks linked crew protection | Yes | 73, 140 |
+| Laser communication set | Targeting, channel check and receiver loss. Players relay messages | Part | 76 |
 | Bayonet use, axe, hatchet, chainsaw, machete, spear | Hand-weapon data; the chainsaw can break | Part | 133 |
 | Rifle-launched grenade | A grenade that blocks normal fire until used | Yes | 134 |
 | Drug-needle rifle and pistol; stun gun | A roll against body armor, then sleep, poison or stun | Yes | 136, 137 |

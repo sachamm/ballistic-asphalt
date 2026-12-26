@@ -34,6 +34,34 @@ Page 71 moves one or two cargo spaces into the pickup cab. Add $1,000 and
 sets the base armor rate to $24 and 12 lb. Support covers initial construction.
 There is no combined camper-shell conversion.
 
+## Catalog from Hell combat accessories (#27)
+
+In the 1992 printing, p. 61 prices an ejector at $500 per gun. Allow 10%
+of the full ammunition weight across all its feeds. The first turn of fire
+still risks explosion. A surviving load is disarmed next turn and leaves
+the gun before another explosion check if suppression fails. A driver or
+gunner may spend a firing action to empty it early. This covers individual
+weapons with their own magazines, excluding grenades and disposable loads.
+
+Page 77 charges $5 per pound of the loaded weapon for stabilization. Add
+10% of its empty weight. Round the halved maneuver penalty up in magnitude.
+Hazards and target movement retain their full modifiers.
+Sale and repair prices include fittings that remain with the weapon,
+including protected storage. Split salvos from a side or rear turret
+need a common firing arc (Compendium, second edition, p. 77).
+
+Pages 73 and 140 distinguish a $500 vehicle detector (10 inches) from a
+$250 portable one (5 inches). Neither consumes load capacity. The GM gives
+the hazard and distance and declares any link to the sealed compartment.
+An alert checks linked protection immediately. Enter actual exposure time
+through Crew air to account for reserve use.
+
+Page 76 uses a targeting laser with a communications option ($1,750,
+125 lb, no spaces, 6 to hit). On a clear body hit, check for a $3,000
+computer at each end and a $200 receiver on the struck face. Penetration
+disables that receiver. The plant powers the computers and transmitter.
+The report confirms the channel. Players exchange the message themselves.
+
 ## Ramming bombs
 
 Compendium, second edition (1990), pp. 89-90. Each space is an individual $100, 100 lb unit with two
