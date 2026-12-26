@@ -4,7 +4,7 @@ import {finite} from "../rules/validation.mjs";
 import {isBoatHull} from "../rules/boats.mjs";
 import {grenadeDeviation} from "../rules/grenades.mjs";
 import {advancePoint,chargeBands,depthSetting,launchRound,navalStep,roundPosition} from "../rules/naval-ordnance.mjs";
-import {requireWeaponMount} from "../rules/turrets.mjs";
+import {requireWeaponMount,turretGunnerRefusal} from "../rules/turrets.mjs";
 import {tuningLaser} from "./air-marine-fittings.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 
@@ -17,6 +17,8 @@ export async function fireNaval(actor,p,state,deps) {
     throw new Error("Select one working loaded naval weapon.");
   requireWeaponMount(actor.items.contents,data,actor.system,state);
   const person=crewActor(actor,p.person,"driver"),key=turnKey(state);
+  const refusal=turretGunnerRefusal(actor.items.contents,actor.system.crew,person.id,item);
+  if(refusal)throw new Error(refusal);
   if(barredPassenger(actor.system,person.id))throw new Error("This passenger cannot fire.");
   if(person.system.lastFired===key||data.lastFired===key)throw new Error("The firing action has already been used.");
   let patch,round,report;

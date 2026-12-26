@@ -1108,6 +1108,10 @@ function waterConstruction({
     itemCost += (nonnegative(data.cost ?? 0, "Equipment cost") + primaryLoad.cost) * count + extraMagCost;
     const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
     if (data.location === "cargo") {
+      if(data.ammoEjector||data.stabilized||data.protectedAmmo) {
+        const gear=retainedFittings(data);
+        itemCost+=gear.cost*count; itemWeight+=gear.weight*count;
+      }
       cargoUsed += space + extraMagSpaces;
     } else {
       if (data.kind === "turret") turrets.push(item);
@@ -1504,6 +1508,10 @@ function helicopterConstruction({
     itemCost += (nonnegative(data.cost ?? 0, "Equipment cost") + podExtra.cost + primaryLoad.cost) * count + extraMagCost;
     const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
     if (data.location === "cargo") {
+      if(data.ammoEjector||data.stabilized||data.protectedAmmo) {
+        const gear=retainedFittings(data);
+        itemCost+=gear.cost*count; itemWeight+=gear.weight*count;
+      }
       cargoUsed += space + extraMagSpaces;
     } else {
       if (data.kind === "turret") turrets.push(item);

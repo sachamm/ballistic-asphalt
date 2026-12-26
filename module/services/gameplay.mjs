@@ -25,7 +25,7 @@ import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetra
 import {RECORD_FACINGS,TRUCK_CAB_SHARE,counterFace,counterLayout,contactPlace,isBedFacing,isEndFacing,isTruckBody,mountLayout,placeLabel,sectionOpposite,bodyFacings,facingHalf,facingLabel,isLongBody,isBackHalf,oppositeFacing,facingSurface,longAimModifier,longDefaultPlace,longPlaceVisible,longCounterOffset} from "../rules/armor-locations.mjs";
 import {advanceNaval,fireNaval,navalContact} from "./naval-ordnance.mjs";
 import {craftFitting,craftFitted,tuningLaser} from "./air-marine-fittings.mjs";
-import {keelActive,keelPerformance} from "../rules/air-marine-fittings.mjs";
+import {keelActive,keelHazard,keelPerformance} from "../rules/air-marine-fittings.mjs";
 import { BODIES, construction, FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE,CYCLE_PILLION,weaponSpacesByFacing } from "../rules/construction.mjs";
 import {builtArmorTypes,refitStock} from "../rules/armor-type-change.mjs";
 import {carriedTires,wheelSpecs,wheelSpec,allTires,tireFact} from "../rules/tire-fit.mjs";
@@ -2286,7 +2286,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {imp
 // crashTable: the crash table a loss of control goes to when it is not the check's own (a truck's braking, below).
 async function controlOutcome(seen,difficulty,table,state,dice,{crashTable=null,fishtailDirection=null,road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,onLoss=null,inherit=true,surface=null,flip=false,aloft=false,now=false,design=null}={}) {
   if(table===2&&seen.externalKeel&&!lost&&!forceCrash&&!braking&&difficulty>0) {
-    difficulty=Math.max(0,difficulty-2);
+    difficulty=keelHazard(seen.externalKeel,difficulty);
     if(!difficulty)return {update:{"system.handling":seen.handling},summary:"External keel absorbs the hazard.",difficulty:0,crash:null,held:true};
   }
   // Heavy-duty shock absorbers (Compendium 1990 p. 86) take one off a hazard, before the road adds to it. Hazards are

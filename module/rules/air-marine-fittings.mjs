@@ -70,7 +70,7 @@ export function keelActive(system) {
     !(design.hydrofoils&&system.turnState?.boat?.foilsRaised));
 }
 export const effectiveSea=(system,sea="calm")=>keelActive(system)&&sea!=="majorStorm"?"calm":sea;
-export const keelHazard=(system,difficulty)=>Math.max(0,difficulty-(keelActive(system)?2:0));
+export const keelHazard=(active,difficulty)=>Math.max(0,difficulty-(active?2:0));
 export function keelPerformance(system,stats) {
   if(!system.design.externalKeel||!system.design.hydrofoils||!system.turnState?.boat?.foilsRaised)return stats;
   return {...stats,handlingClass:stats.foilHandlingClass,topSpeed:stats.topSpeedFoils};

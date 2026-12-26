@@ -114,6 +114,8 @@ options. They do not add aircraft or marine equipment to ordinary car lists.
   Add half an inch of draft, or three quarters on a yacht. Reduce HC by one
   and top speed by 10 mph. Reduce hazards by D2 and add one to weapons fire.
   Ignore lesser sea states. Raised foils suspend the operating modifiers.
+  Enter the grounding report’s full hazard in the control check. The
+  check handles the keel reduction once.
 - **Page 129.** The $8,000 noise treatment takes one space and 150 lb.
   At up to a quarter of top speed, including jet propulsion, the GM can
   check the four-inch hearing limit and loss of homing eligibility.

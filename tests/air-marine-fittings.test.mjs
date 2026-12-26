@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {BODIES,construction,originalConstruction} from "../module/rules/construction.mjs";
 import {BOATS_OFFERED,BOAT_PRESETS,boatBodyRow,boatDraft,boatDesign,boatGroundingCheck,torpedoSpec} from "../module/rules/boats.mjs";
 import {HELICOPTERS_OFFERED,helicopterBodyRow} from "../module/rules/helicopters.mjs";
-import {wingPair,rotorCamera,mastSight,marineNoise,keelHazard,wingFitErrors} from "../module/rules/air-marine-fittings.mjs";
+import {wingPair,rotorCamera,mastSight,marineNoise,keelActive,keelHazard,wingFitErrors} from "../module/rules/air-marine-fittings.mjs";
 import {chargeBlast,depthCharge,catalogTorpedo,navalStep,launchRound} from "../module/rules/naval-ordnance.mjs";
 import {seaStateFireModifier,seaStateManeuverModifier} from "../module/services/boats.mjs";
 import {heliHandlingBonus} from "../module/services/helicopters.mjs";
@@ -60,13 +60,33 @@ test("keel price and mass use the hull, and raised foils suspend draft, handling
   assert.equal(boatGroundingCheck({body:boat,externalKeel:true,speed:0,waterDepth:0.5}).status,"aground");
   assert.match(boatDesign({...other,body:"dinghy"}).errors.join(),/external keel/);
   const actor={system:{design:other,turnState:{boat:{}}}};
-  const mods=seaState=>[seaStateFireModifier(actor,{seaState}),seaStateManeuverModifier(actor,{seaState}),keelHazard(actor.system,3)];
+  const mods=seaState=>[seaStateFireModifier(actor,{seaState}),seaStateManeuverModifier(actor,{seaState}),keelHazard(keelActive(actor.system),3)];
   assert.deepEqual(mods("stormy"),[1,0,1]);
   assert.deepEqual(mods("majorStorm"),[-3,2,1]);
   actor.system.turnState.boat.foilsRaised=true;
   assert.deepEqual(mods("stormy"),[-2,1,3]);
   assert.equal(boatDraft(boat,{...other,foilsRaised:true}),0);
 });
+test("grounding reports the base hazard and control takes off D2 just once",async()=>{
+  const {a,fit}=setup();
+  await fit("keel");await command("start");
+  const report=await command("boatGrounding",a,{operation:"check",bottom:"hard",waterDepth:0.25});
+  assert.match(report,/D4 hazard/);
+  const resolution=await command("hazard",a,{difficulty:4});
+  assert.doesNotMatch(resolution,/absorbs/);
+  assert.equal(a.system.turnState.hazard.difficulty,2);
+});
+
+test("cargo fittings keep their value and weight on both craft families",()=>{
+  for(const body of [boat,heli]) {
+    const gun=structuredClone(PRESETS.launcher);gun.system.location="cargo";
+    const initial=construction({body,items:[gun]});
+    gun.system.ammoEjector=true;
+    const withGear=construction({body,items:[gun]});
+    assert.deepEqual([withGear.cost-initial.cost,withGear.weight-initial.weight],[500,5]);
+  }
+});
+
 test("quiet operation includes a jet drive at exactly quarter speed",async()=>{
   const {a,fit}=setup();await fit("silencer");
   Object.assign(a.system,{speed:-20,topSpeed:80});a.system.design.jetDrive=true;

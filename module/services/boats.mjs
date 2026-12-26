@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {keelActive,keelHazard,effectiveSea} from "../rules/air-marine-fittings.mjs";
+import {keelActive,effectiveSea} from "../rules/air-marine-fittings.mjs";
 // Boats and personal watercraft in play (issue #28 Track C; Compendium 1990 pp. 12, 23-26, 65-68).
 // Persists naval state under `system.turnState.boat` using read-back confirmed writes.
 import {
@@ -285,8 +285,8 @@ export async function boatAction(actor, action, payload, state, user, deps) {
     );
     if (!saved.saved) throw new Error(`${actor.name}: grounding state was not saved.`);
     if (res.status === "clear") return `${actor.name}: clears ${depth}\" water (draft ${res.draft}\").`;
-    if (res.status === "scraping") return `${actor.name}: scrapes ${bottom} bottom at ${depth}\" (D${keelHazard(actor.system,res.hazard)} hazard${res.takesSideswipe ? "; underbody takes sideswipe collision damage" : ""}${res.propDamaged ? "; propellers hit" : ""}).`;
-    return `${actor.name}: runs aground on ${bottom} bottom (${depth}\" < draft ${res.draft}\")! Speed drops to ${res.speedAfter} mph, D${keelHazard(actor.system,res.hazard)} hazard, underbody sideswipe (${res.damagePerDieModifier > 0 ? "+1" : "-1"}/die)${res.propDamaged ? ", propellers hit" : ""}.`;
+    if (res.status === "scraping") return `${actor.name}: scrapes ${bottom} bottom at ${depth}\" (D${res.hazard} hazard${res.takesSideswipe ? "; underbody takes sideswipe collision damage" : ""}${res.propDamaged ? "; propellers hit" : ""}).`;
+    return `${actor.name}: runs aground on ${bottom} bottom (${depth}\" < draft ${res.draft}\")! Speed drops to ${res.speedAfter} mph, D${res.hazard} hazard, underbody sideswipe (${res.damagePerDieModifier > 0 ? "+1" : "-1"}/die)${res.propDamaged ? ", propellers hit" : ""}.`;
   }
 
   if (action === "boatCrash") {
