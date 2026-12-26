@@ -2,10 +2,10 @@
 // Compendium, second edition (1990), p. 88: the computer gunner (#27 step 10). Numbers were read from the page image.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {scene,driver,vehicle,token,gun,command,phases,resetGameplay,owner} from "./support/gameplay-fixture.mjs";
+import {scene,driver,vehicle,token,gun,command,phases,resetGameplay,owner,gmNotices} from "./support/gameplay-fixture.mjs";
 import {execute} from "../module/services/gameplay.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
-import {COMPUTER_GUNNER,COMPUTER_GUNNER_SOURCE,computerGunners,gunnerWeapons,joinRefusal,gunnerOrder,gunnerFireRefusal,sharedSetRefusal} from "../module/rules/computer-gunner.mjs";
+import {COMPUTER_GUNNER,COMPUTER_GUNNER_SOURCE,ORDER_ENDS,computerGunners,gunnerWeapons,joinRefusal,gunnerOrder,gunnerFireRefusal,orderEnd,orderEndText,sharedSetRefusal} from "../module/rules/computer-gunner.mjs";
 import {GUNNER_AFTER_BUILD} from "../module/services/computer-gunner.mjs";
 import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
@@ -144,7 +144,7 @@ test("in play a linked set fires together, and an empty weapon in it does not st
   await assert.rejects(command("computerGunnerFire",f.a,{itemId:f.gunner.id}),/empty/);
 });
 
-test("in play a target out of the weapon's arc is not fired on, and a gunner without power or a weapon does nothing",async()=>{
+test("in play a target out of the weapon's arc ends the order and is not fired on, and a gunner without power or a weapon does nothing",async()=>{
   const f=await range();
   await command("start");
   await assert.rejects(command("orderComputerGunner",f.a,{itemId:f.gunner.id,person:f.p.id,targetUuid:f.target.uuid}),/not joined to a weapon/);
@@ -152,8 +152,104 @@ test("in play a target out of the weapon's arc is not fired on, and a gunner wit
   await command("orderComputerGunner",f.a,{itemId:f.gunner.id,person:f.p.id,targetUuid:f.target.uuid});
   f.target.y=1600;
   const rounds=f.weapon.system.ammunition.value;
-  await assert.rejects(command("computerGunnerFire",f.a,{itemId:f.gunner.id}),/firing arc/);
+  // Issue #597 (Q173, follow the page): the order is struck out and nothing is fired.
+  assert.equal(String(await command("computerGunnerFire",f.a,{itemId:f.gunner.id})),"Shooter: Target is out of its weapon's arc of fire, so Computer gunner stops firing at it. It needs a new order to fire again. Nothing is fired.");
+  assert.equal(f.weapon.system.ammunition.value,rounds);
+  assert.equal(f.a.system.turnState.gunnerOrders[f.gunner.id],undefined);
+  // Back in its arc, it does not fire again without a new order.
+  f.target.y=800;
+  await assert.rejects(command("computerGunnerFire",f.a,{itemId:f.gunner.id}),/no target/);
   assert.equal(f.weapon.system.ammunition.value,rounds);
   f.gunner.system.durability.value=0;
   await assert.rejects(command("computerGunnerFire",f.a,{itemId:f.gunner.id}),/working computer gunner/);
+});
+
+test("an order ends when its target leaves the map, the weapon's arc or the gunner's sight, in that order (#597)",()=>{
+  assert.deepEqual(ORDER_ENDS,{map:"has left the map",arc:"is out of its weapon's arc of fire",sight:"is out of its line of sight"});
+  assert.equal(orderEnd({}),"");
+  assert.equal(orderEnd({onMap:false,inArc:false,inSight:false}),"map");
+  assert.equal(orderEnd({inArc:false,inSight:false}),"arc");
+  assert.equal(orderEnd({inSight:false}),"sight");
+  assert.equal(orderEndText({vehicle:"Van",gunner:"Gunner",target:"",end:"map"}),"Van: its target has left the map, so Gunner stops firing at it. It needs a new order to fire again.");
+  assert.throws(()=>orderEndText({vehicle:"Van",gunner:"Gunner",target:"Car",end:""}),/Unknown reason/);
+});
+
+test("in play an order is refused for a target already out of the arc or sight; the phase end strikes out one whose target leaves (#597)",async()=>{
+  const f=await range();
+  await command("linkComputerGunner",f.a,{itemId:f.gunner.id,weaponId:f.weapon.id});
+  await command("start");
+  f.target.y=1600;
+  await assert.rejects(command("orderComputerGunner",f.a,{itemId:f.gunner.id,person:f.p.id,targetUuid:f.target.uuid}),/Target is out of its weapon's arc of fire; Computer gunner cannot be ordered to fire at it/);
+  f.target.y=800;
+  CONFIG.Canvas.polygonBackends.sight.testCollision=()=>true;
+  await assert.rejects(command("orderComputerGunner",f.a,{itemId:f.gunner.id,person:f.p.id,targetUuid:f.target.uuid}),/Target is out of its line of sight/);
+  CONFIG.Canvas.polygonBackends.sight.testCollision=()=>false;
+  assert.equal(f.a.system.turnState?.gunnerOrders?.[f.gunner.id],undefined,"a refused order leaves nothing");
+  await command("orderComputerGunner",f.a,{itemId:f.gunner.id,person:f.p.id,targetUuid:f.target.uuid});
+  // It stays in its arc and sight: the phase end leaves the order.
+  assert.doesNotMatch(String(await phases(1)),/stops firing/);
+  assert.equal(f.a.system.turnState.gunnerOrders[f.gunner.id].target,f.target.uuid);
+  // A wall comes between them during a phase: the order ends at that phase end, though the wall is gone by the next turn.
+  CONFIG.Canvas.polygonBackends.sight.testCollision=()=>true;
+  assert.match(String(await phases(1)),/Shooter: Target is out of its line of sight, so Computer gunner stops firing at it\./);
+  CONFIG.Canvas.polygonBackends.sight.testCollision=()=>false;
+  assert.equal(f.a.system.turnState.gunnerOrders[f.gunner.id],undefined);
+  await phases(3);
+  await assert.rejects(command("computerGunnerFire",f.a,{itemId:f.gunner.id}),/no target/);
+});
+
+test("in play an order ends when its target leaves the map: off the scene's edge, or its counter gone (#597)",async()=>{
+  const f=await range();
+  await command("linkComputerGunner",f.a,{itemId:f.gunner.id,weaponId:f.weapon.id});
+  scene.width=2000;scene.height=2000;
+  await command("start");
+  await command("orderComputerGunner",f.a,{itemId:f.gunner.id,person:f.p.id,targetUuid:f.target.uuid});
+  f.target.y=-200;
+  assert.match(String(await phases(1)),/Shooter: Target has left the map, so Computer gunner stops firing at it\./);
+  assert.equal(f.a.system.turnState.gunnerOrders[f.gunner.id],undefined);
+  f.target.y=800;
+  await command("orderComputerGunner",f.a,{itemId:f.gunner.id,person:f.p.id,targetUuid:f.target.uuid});
+  const rounds=f.weapon.system.ammunition.value;
+  await scene.deleteEmbeddedDocuments("Token",[f.target.id]);
+  assert.equal(String(await command("computerGunnerFire",f.a,{itemId:f.gunner.id})),"Shooter: its target has left the map, so Computer gunner stops firing at it. It needs a new order to fire again. Nothing is fired.");
+  assert.equal(f.weapon.system.ammunition.value,rounds);
+  assert.equal(f.a.system.turnState.gunnerOrders[f.gunner.id],undefined);
+});
+
+test("in play someone who has got into a vehicle is out of the gunner's sight: no order is taken for them (#597)",async()=>{
+  const f=await range();
+  await command("linkComputerGunner",f.a,{itemId:f.gunner.id,weaponId:f.weapon.id});
+  const walker=driver("Walker");walker.system.pedestrian={pace:"stationary"};game.actors.push(walker);const counter=token(walker,400,700,0);
+  await command("start");
+  walker.system.onFoot=false;
+  await assert.rejects(command("orderComputerGunner",f.a,{itemId:f.gunner.id,person:f.p.id,targetUuid:counter.uuid}),/Walker is out of its line of sight/);
+});
+
+test("the order and its phase check use the chosen vehicle counter even with a second one facing away (#597)",async()=>{
+  const f=await range();
+  await command("linkComputerGunner",f.a,{itemId:f.gunner.id,weaponId:f.weapon.id});
+  await command("start");
+  const other=token(f.a,900,1200,180),give=tokenUuid=>command("orderComputerGunner",f.a,{itemId:f.gunner.id,person:f.p.id,targetUuid:f.target.uuid,tokenUuid});
+  await assert.rejects(give(f.target.uuid),/owned scene token/);
+  await give(f.source.uuid);
+  await assert.rejects(command("computerGunnerFire",f.a,{itemId:f.gunner.id,tokenUuid:other.uuid}),/counter that received/);
+  await phases(1);
+  assert.equal(f.a.system.turnState.gunnerOrders[f.gunner.id].source,f.source.uuid);
+  f.source.rotation=180;
+  assert.match(String(await phases(1)),/out of its weapon's arc/);
+  assert.equal(f.a.system.turnState.gunnerOrders[f.gunner.id],undefined);
+});
+
+test("in play an order whose end cannot be saved stays, and the phase end goes on and says so (#597)",async()=>{
+  const f=await range();
+  await command("linkComputerGunner",f.a,{itemId:f.gunner.id,weaponId:f.weapon.id});
+  await command("start");
+  await command("orderComputerGunner",f.a,{itemId:f.gunner.id,person:f.p.id,targetUuid:f.target.uuid});
+  f.target.y=1600;
+  const update=f.a.update.bind(f.a);f.a.update=async change=>Object.hasOwn(change,"system.turnState.gunnerOrders")?f.a:update(change);
+  const notices=gmNotices();
+  const report=String(await phases(1));
+  assert.match(report,/Computer gunner's order should end \(its target is out of its weapon's arc of fire\), but the change was not saved\. Tell it to stop by hand; the GM has the reason/);
+  assert.equal(f.a.system.turnState.gunnerOrders[f.gunner.id].target,f.target.uuid);
+  assert.ok(notices.some(text=>/could not be checked or ended/.test(text)));
 });

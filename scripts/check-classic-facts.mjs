@@ -6,8 +6,9 @@ import {createHash} from "node:crypto";
 import {readFile} from "node:fs/promises";
 import {resolve} from "node:path";
 import {fileURLToPath} from "node:url";
-import {factLists, mentionsOption, mergeWorksheet, readWorksheetParts} from "./classic-worksheet.mjs";
 
+const factLists = ["knownDecisions", "knownRandomness", "knownEffects"];
+export const mentionsOption = record => /\boption(?:s|al|ally)?\b/i.test(JSON.stringify(record));
 const text = value => typeof value === "string" && value.trim().length > 0;
 
 export function checkFactRecord({factRecord, procedures}) {
@@ -46,12 +47,6 @@ export function checkFacts(worksheet, bytes) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   assert(process.argv.length === 3, "Expected the path of the external fact file");
-  const parts = await readWorksheetParts(), bytes = await readFile(process.argv[2]);
-  const count = checkFacts(JSON.parse(mergeWorksheet(parts)), bytes);
-  // Records still waiting to move carry their lists; they must be the ones in the fact file.
-  const facts = new Map(JSON.parse(bytes).procedures.map(record => [record.id, record]));
-  for (const record of parts.unsorted?.procedures ?? []) for (const field of factLists) {
-    assert.deepEqual(record[field], facts.get(record.id)[field], `${field} differs from the fact file: ${record.id}`);
-  }
-  console.log(`Checked the fact lists of ${count} candidates against the pinned digest. This is no source or rule signoff.`);
+  const worksheet = JSON.parse(await readFile(new URL("../docs/classic-procedures.json", import.meta.url), "utf8"));
+  console.log(`Checked the fact lists of ${checkFacts(worksheet, await readFile(process.argv[2]))} candidates against the pinned digest. This is no source or rule signoff.`);
 }

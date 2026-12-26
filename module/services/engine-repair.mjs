@@ -46,7 +46,7 @@ export async function repairEngineFault(actor,payload,person,roll,recalculate) {
   service.log.push({operation:"repairFault",target,fault:key,mechanicId:person.id,tools,...(portableShop?{portableShop}:{}),...(costDie===null?{}:{costDie}),cost:paid,...attempt});
   const left=faults.filter(fault=>fault.key!==key);
   // A repaired fuel fault lets a stopped engine start again.
-  const patches=attempt.success?[itemPatch(engine,{"system.gas.faults":left,...(key==="fuel"?{"system.gas.stalled":false}:{})})]:[];
+  const patches=attempt.success?[itemPatch(engine,{"system.gas.faults":left,...(!left.length?{"system.gas.tripFraction":0}:{}),...(key==="fuel"?{"system.gas.stalled":false}:{})})]:[];
   const result=await applyFundsTransaction(actor,{delta:-paid,kind:"service-repairFault",label:target,insufficient:short(cost)},{"system.service":service,...(patches.length?{items:patches}:{})});
   const saved=!result?.cancelled&&actor.system.service?.log?.length===service.log.length&&(!attempt.success||!engineFaults(engine).some(fault=>fault.key===key));
   if(!saved)throw new Error(`${target}: the repair could not be saved (the update was refused); nothing changed.`);

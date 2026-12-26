@@ -129,9 +129,10 @@ test("a six-rocket smoke pod lays its overlapped two-inch line once and is used 
   await assert.rejects(command("attack",a,{itemId:weapon.id,person:p.id,targetType:"ground",groundX:pose.x,groundY:pose.y-3}),/no live rockets|empty/);
 });
 
-test("an ordinary rocket still refuses a ground point",async()=>{
+test("an ordinary rocket aimed at a ground point bursts there and lays no smoke (#574)",async()=>{
   const {p,a,weapon}=await armed("mediumRocket");
-  await assert.rejects(command("attack",a,{itemId:weapon.id,person:p.id,targetType:"ground",groundX:6,groundY:3}),/no supported ground effect/);
+  assert.match(String(await command("attack",a,{itemId:weapon.id,person:p.id,targetType:"ground",groundX:6,groundY:3,modifier:10})),/it bursts on the square/);
+  assert.equal(scene.drawings.length,0);
 });
 
 test("fired unaimed along its fixed line, a right-mounted smoke rocket lays its line straight out of that side",async()=>{

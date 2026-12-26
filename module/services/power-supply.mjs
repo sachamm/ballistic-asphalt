@@ -13,7 +13,7 @@ import {fuelService} from "./fuel-supply.mjs";
 import {solarCharge} from "./solar-panel.mjs";
 
 export const POWER_OPERATIONS=Object.freeze(["recharge","trip","refuel","upkeep","refillBoost","rechargeCapacitor","solarCharge"]);
-export async function powerService(actor,payload) {
+export async function powerService(actor,payload,roll) {
   assertSupportedRecord(actor);
   // A surge capacitor is recharged on its own, whatever state the plant is in (Compendium 1990 p. 51).
   if(payload.operation==="rechargeCapacitor"){const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});service.log??=[];return rechargeCapacitors(actor,service);}
@@ -21,7 +21,7 @@ export async function powerService(actor,payload) {
   // batteries (Compendium 1990 p. 91).
   if(payload.operation==="solarCharge")return solarCharge(actor,payload);
   // A combustion engine burns fuel on a trip, buys fuel, and recharges only its beam battery (issue #28).
-  if(gasEngineOf(actor.items.contents))return fuelService(actor,payload);
+  if(gasEngineOf(actor.items.contents))return fuelService(actor,payload,roll);
   if(payload.operation==="refuel")throw new Error("Only a combustion-engined vehicle takes on fuel.");
   if(payload.operation==="upkeep")throw new Error("Only a combustion engine has monthly upkeep.");
   if(payload.operation==="refillBoost")throw new Error("Only a combustion engine uses a boost bottle.");

@@ -1188,8 +1188,7 @@ formula is introduced.
 - p. 18: every collision is one of the four types, and the type is decided with
   common sense when "front" or "side" is unclear. The command accepts "auto" for
   the type and for each facing. It then uses the classification from the saved
-  token poses and signed speeds above. That classification is an implementation
-  convention; it is not a reproduction of the Figure 9 arcs.
+  token poses and signed speeds above. The sector tests below follow Figure 9.
 - p. 20: when a collision sits on the border between two types, the defender
   decides. An explicit GM selection therefore always wins over geometry, and
   the report lists any field where the GM selection and the geometry differ,
@@ -1211,7 +1210,7 @@ formula is introduced.
 - p. 20: later phases in which the same vehicles remain in contact are not new
   collisions. A resolved collision records the vehicle pair and its tokens in
   the encounter state. A repeat collision command for that pair is rejected
-  before dice or writes while the record stands. Each phase end drops records whose counters no longer touch, or whose tokens
+  before dice or writes unless a fresh impact is detected. Each phase end drops records whose counters no longer touch, or whose tokens
   are missing, fail to resolve, no longer represent the recorded vehicles, or are
   on different scenes. The references are resolved before any phase-end effect
   is applied. At most 64 pairs are recorded. A full list rejects a new pair
@@ -1223,27 +1222,62 @@ formula is introduced.
   with the signed final speeds, and a repeated command is refused so nothing
   applies twice. The GM adjudicates the remaining effects. Duplicate pairs and
   overlong saved lists stop mutation for GM review.
-- Limit: the command does not tell a genuine second impact between vehicles
-  that are still touching apart from continued contact. Classic p. 20 treats a
-  vehicle hitting "something else" as a new collision, but a same-pair second
-  impact during contact, or a separation and fresh contact within one phase,
-  needs its own design. That is deferred to a later, separately designed slice.
-  Until then the GM adjudicates it with the damage tools.
+### Vehicle impacts, December 25, 2026 (#580-582, #22, Q73)
 
-Not implemented, and still open under Issue #22:
+These readings implement the preference for automatic outcomes. The sector
+limits, movement comparisons and order of damage come from Classic 2014.
+The choices for counter geometry, simultaneous contacts and odd points are
+implementation decisions.
 
-- Conforming movement (pp. 19–20). The conforming vehicle pivots on a corner that
-  its driver selects from Figure 10 until regular movement ends the contact. The
-  extracted text gives no corner choices because Figure 10 is an image, so the
-  pivot is not automated. The `conformCollisionPoses` deflection helpers stay
-  unwired and the GM positions counters.
-- Collisions that involve more than two vehicles at once. Classic pp. 18–21
-  define only two-party collisions, and p. 20 treats hitting something else
-  during contact as a new pairwise collision. No source procedure was found for
-  simultaneous multi-vehicle impacts, so this needs a design decision.
-- Live Foundry v14 verification, including the canvas preview's rendering. The
-  sheet and canvas previews are described below.
+- **Figure 9, pp. 18-20.** Use the angle between travel headings, reversing a
+  backing vehicle's heading. Between 45 and 135 degrees the approach is across
+  the other vehicle. The vehicle aimed more directly along the contact normal
+  is the rammer. Near parallel or opposed headings, contact along the flank
+  gives a sideswipe. At an end, use rear-end or head-on respectively. At 45
+  or 135 degrees the defender picks the type. Keep the physical armor places
+  separate from travel direction. Two trailing ends placed together moving
+  apart have no clear approach and retain the manual-placement fallback.
+- **Movement, pp. 19-21.** The counter moved into contact has the phase.
+  With no observed placement use the faster vehicle still due to move, with
+  the commanding vehicle first on a tie. Compare departure DMs strictly.
+  The rear rammer needs the greater DM, as does a T-boned vehicle moving
+  when struck. In a sideswipe the lighter mover may slide parallel to the
+  other flank. A fishtail from that check swings the rear away from contact.
+  A stopped vehicle cannot continue. End a disallowed move using the phase
+  allowance at the new speed, without counting waived inches as travel.
+- **Conforming, Figures 9-10.** During a continuing straight push the struck
+  counter moves with the rammer. For a T-bone pivot the nearer end away,
+  taking the front on a central hit, around the opposite end's corner.
+  Turn only as far as the advancing counter requires. A hit with no further
+  rammer movement gives no free displacement. Block a push through another
+  vehicle or a fixed obstacle. The GM positions the pair at an intervening
+  contact. Choosing a different pivot, pushes during a maneuver, and road
+  effects on the displaced vehicle remain outside this implementation.
+- **Fresh impacts, p. 20.** Save the two shapes after resolution and after
+  a push. A turn or inward translation that increases overlap by more than
+  half a pixel diagonal (the Token rounding limit) is a new blow.
+  Sliding, changing armor halves, or a repeated command alone adds nothing.
+  During a run-over the larger counter can keep moving across the smaller
+  one in later phases. Increasing overlap remains part of that same hit
+  until the pair separates (Compendium 1990 p. 19, L12 below).
+  Observed separation ends an applied contact. Phase end also checks for
+  separation, including older records without measurements. An interrupted
+  pair stays protected against replay.
+- **Q73.** Resolve one pair at a time. The active GM records ground
+  placements in order and uses the fraction along each sweep to order
+  contacts within a placement. The earliest unresolved pair in a connected
+  pile-up goes first. Only a tie lets the GM choose the first pair.
+  Recompute each collision at the speeds and damage then saved. This uses
+  saved token updates, not animation frames. Pre-existing contact without
+  a recorded approach has no recoverable chronology. The GM still places
+  vehicles at contact and initiates each collision.
+- **Damage, pp. 29-30.** Repeatedly divide remaining collision points among
+  surviving exposed components of the current face. Assign indivisible
+  points in the existing component order on each pass. Only a cleared face
+  passes damage onward. A part receives a single combined loss in the result.
 
+Tests in `tests/vehicle-impact.test.mjs` cover the boundaries, motion,
+contact order and new blows. Live Foundry verification is tracked by #186.
 
 ### Sheet collision preview (issue #22)
 
@@ -1437,8 +1471,6 @@ A player's own move resolves it; no GM is needed. The GM's control stays for cor
 - A maneuver's own control roll is made first, at the maneuver's speed. A vehicle that loses control in it, or on
   the way to the object, still has its crash resolved by the game (Sacha, 2026-12-25: prefer what the game can
   work out over leaving it to the GM); it is only not turned along the face, and its crash result moves it next.
-- What the rules already refuse is still left to the GM, with the reason: damage that would pass a part outside
-  the armor, for one.
 - A slide that the obstacle's own outline or another vehicle would block stops short of it, by the same instruction
   of Sacha's: the counter is turned along the face and goes as far as is clear, measured in steps of a fiftieth
   of an inch, and the report says what stopped it. With no room even to turn, the counter stays where it met the
@@ -1535,10 +1567,7 @@ No bus is offered yet: `BUSES_OFFERED` stays off until Sacha says so.
   over the small vehicle is not a second collision.
 
 **Limits.**
-- Each share is checked before anything is written: one that would pass a part outside the armor stops the whole
-  collision for the GM, as an ordinary collision's damage does. The check reads the vehicle as it stands before
-  the collision; once the shares are being applied it is not made again, so a collision is never stopped half
-  applied by what an earlier share did inside.
+- Each share is checked before anything is written and read again as applied. Exterior excess follows #580.
 - Against a fixed obstacle the GM cannot name the half; the nearer one is always used (L4).
 - A vehicle run over takes its shares one after another. If one fails to save, the collision is reported as
   interrupted with its numbers, as any collision is, and is not repeated.
@@ -6067,8 +6096,9 @@ the GM, as for the hand-weapon power pack.
   - The battery takes what its DP allow and the rest of the hit goes on to the
     wearer, as with the worn medical kit and field radio. The page says the
     battery is hit "instead"; read strictly, the wearer would take nothing.
-    **Open for Sacha:** we recommend keeping it as built, so that every worn
-    item works the same way.
+    **Decided (2026-12-25, PM under Sacha's authorization; flagged in final
+    summary to Sacha):** keep as built, so that every worn item works the same
+    way (Q167).
   - The fire die is rolled when the turn that saw the battery struck
     ends, once for each hit that struck it. The burn damage starts at the
     end of the next turn, so the wearer has a turn to take it off.
@@ -8312,9 +8342,10 @@ confirmed as built:
 - landing on the front tips onto the top and landing on the back tips onto the
   wheels, whichever end went over first.
 
-**The coordinator's reading of "scale in a similar way".** **Open for Sacha,**
-because it supplies damage and times the book does not print. We recommend
-keeping it: one formula gives every printed damage row too. The printed fall
+**The coordinator's reading of "scale in a similar way".** **Decided
+(2026-12-25, PM under Sacha's authorization; flagged in final summary to
+Sacha):** keep as built (Q169), because one formula gives every printed damage
+row too. The printed fall
 table (Classic p. 16) is the ram damage (p. 21) at the speed of the falling car.
 A landing speed of 22 × √(height in inches) mph, rounded down to 5 mph and
 looked up as a ram, reproduces all 16 printed damage rows. The printed times fit
@@ -9091,7 +9122,9 @@ A trip's use is rounded up to a whole unit, because charge is
 kept in whole units. Driving during an encounter uses none: a one-second turn
 at top speed is a few hundredths of a percent of the charge.
 
-*Open for Sacha* (we recommend keeping the formula): the page also says a vehicle goes about 200 miles at 60% of top
+**Decided (2026-12-25, PM under Sacha's authorization; flagged in final summary
+to Sacha):** keep the printed formula as built (Q168). The page also says a
+vehicle goes about 200 miles at 60% of top
 speed. Its formula gives 167, and the formula is what we use. The extra drain above
 a power unit's top speed waits until something can take a vehicle past it. Where a
 recharge is for sale is left to the GM.
@@ -9249,10 +9282,7 @@ into the existing end-of-turn update with the vehicle's other fields.
 **Limits.**
 - The oil slick and the patch of burning fuel are laid on the scene since
   "An engine's oil slick and burning fuel on the scene" below.
-- Wear faults count only turns in an encounter. The hour, ten-minute and
-  two-minute rechecks between encounters are left to the GM.
-  **Open:** we recommend that the game makes them; see
-  [#596](https://github.com/sachamm/ballistic-asphalt/issues/596).
+- Trips now count towards all four wear checks. See “Engine wear on trips” below.
 - Repairing a fault came later: see "Repairing engine faults and fuel tanks,
   and engine upkeep" below.
 - Fire's own damage to the engine each turn rolls no fault.
@@ -9740,13 +9770,38 @@ result is reported. Nothing new is stored, so no migration is needed.
   decide; the page says prices vary by region.
 - Driving during an encounter still burns nothing: a turn uses a few
   thousandths of a gallon.
-- A trip does not advance an engine's wear faults. Their rechecks between
-  encounters stay with the GM.
+- See “Engine wear on trips” below for trips interrupted by damage.
 - No live Foundry check was possible; the sheet controls are listed on #186.
 
 Rules: `module/rules/fuel-supply.mjs`. Service:
 `module/services/fuel-supply.mjs`, reached through `powerService`. Tests:
 `tests/fuel-supply.test.mjs`.
+
+## Engine wear on trips, December 26, 2026 (Issue #596)
+
+Compendium, second edition (1990), pp. 52–53. **Our reading.** Recording a trip
+means the engine ran, even if it was switched off when the encounter ended.
+The only between-encounter record of engine time is a trip. Service, upkeep
+and elapsed world time say nothing about how long the engine ran.
+
+Distance divided by speed gives hours. Count complete seconds, carrying the
+fraction on the engine across trips until the last fault is repaired. Each
+wear clock keeps its own progress across encounters. Check at 3,600, 600, 120
+or 30 seconds, including the last second of a trip. Resolve ties in saved
+order. A new fault starts counting on the following second. A duplicate
+leaves the existing clock alone.
+
+Use the encounter rules for faults that can stop or slow the engine. A trip
+is one stretch at a steady speed. End it on a stall, seizure, engine death,
+new fire or forced drop below that speed. An engine already breaking down
+cannot set out. Check fuel for the requested trip before rolling, then charge
+only for the distance covered at the starting mileage. The trip has no scene
+on which to lay spills. A command needing over 4,096 individual steps asks
+for shorter legs. Seconds with no possible event are skipped in bulk.
+
+The trip log keeps the rolls and elapsed seconds with the fuel and engine
+changes in a single vehicle update. The rounded minutes shown for travel
+never advance wear. See `tests/fuel-supply.test.mjs`.
 
 ## Buying engines, tanks and beam batteries, December 25, 2026 (Issue #28)
 
@@ -9876,9 +9931,7 @@ after the rolls. No new field is stored and no migration is needed.
   Sacha settled this on December 25, 2026: a salvaged
   engine follows the quarter-price ruling (see "Sacha's answers for the large
   vehicles").
-- Wear faults' rechecks between encounters are still left to the GM.
-  **Open:** we recommend that the game makes them; see
-  [#596](https://github.com/sachamm/ballistic-asphalt/issues/596).
+- See “Engine wear on trips” above for checks between encounters.
 - No live Foundry check was possible; the sheet controls are listed on #186.
 
 Rules: `module/rules/engine-repair.mjs`, `serviceDifficulty` in
@@ -10724,7 +10777,9 @@ possible; the sheet lists are on #186.
      share*: 15% less for the single carburetor, 10% less for the multi-barrel one, 5% more for the tuned exhaust,
      10% more for the hand-balanced build. The page names the modifications and nothing else; a truck engine has no
      power factors. Price and mileage change as on a car engine.
-     **Open for Sacha:** we recommend keeping it, since the page allows the parts but prints no figure for them.
+     **Decided (2026-12-25, PM under Sacha's authorization; flagged in final
+     summary to Sacha):** keep as built (Q170), since the page allows the parts
+     but prints no figure for them.
 156. *Either carburetor may be fitted.* The page says "carburetors".
 157. *A truck engine takes no other turbocharger and no supercharger.* The page names three modifications and calls
      the truck turbocharger the one part that improves a truck engine's performance.
@@ -11630,7 +11685,9 @@ was read from the page image.
   replaced with a fresh one. A stripped tire that is later destroyed, or whose wheel is shot off, still counts,
   and the bare corner's own loss is added. The other reading, a loss the vehicle keeps for good even on new
   tires, was not taken.
-  **Open for Sacha:** we recommend keeping it as built, since the loss comes from the stripped tire.
+  **Decided (2026-12-25, PM under Sacha's authorization; flagged in final
+  summary to Sacha):** keep as built (Q171), since the loss comes from the
+  stripped tire.
 - The handling class drops when the fourth point lands. The handling status is not reset and there is no hazard.
 - Fireproofing is allowed at double the price, as for any tire. The page forbids only the three other options. It
   may also be a racing slick, which the page does not forbid.
@@ -11661,7 +11718,8 @@ was read from the page image.
   The rule was taken, because it is stated as the rule and gives every row: 15 mph safe, 20 D1, 25 D2, 30 D3,
   35 D5, 40 D7 and 2 to each tire, 45 D9 and a die, 50 D11 and a die plus 3. Taking the list instead would make
   the brakes help only at 15, 20 and 50 mph.
-  **Open for Sacha:** we recommend keeping the rule.
+  **Decided (2026-12-25, PM under Sacha's authorization; flagged in final
+  summary to Sacha):** keep the rule as built (Q172).
 - The 2036 catalogue's earlier version (p. 27: 20 mph free, 40 mph or more straight to the crash table) is not
   used; the Compendium's replaces it.
 - The price counts the wheels the vehicle was built with. A sidecar's wheel is not counted, because this system
@@ -11829,11 +11887,27 @@ Source: Compendium, second edition (1990), p. 88. Each number was read from the 
 
 - "As each turn starts" is phase 1 of the turn. The owner presses "Computer gunner fires" then; it is not fired by
   the system on its own. In the turn of the order it may fire in any phase.
-- The order is kept until someone cancels it or the encounter ends. The page ends it when the target leaves the
-  weapon's arc, its line of sight or the map. Here such a shot is refused and nothing is fired, but the order is
-  not struck out, so the gunner fires again without a new order if the target comes back. The other reading
-  needs the order cancelled by hand.
-  **Open for Sacha:** we recommend following the page, with the game ending the order; see [#597](https://github.com/sachamm/ballistic-asphalt/issues/597).
+- The order is kept until someone cancels it, the encounter ends, or its target leaves the weapon's arc, the
+  gunner's line of sight or the map, as the page says. *Decided by Sacha (Q173, December 25, 2026): follow the page;
+  [#597](https://github.com/sachamm/ballistic-asphalt/issues/597).* The game strikes the order out and says so in the
+  report; the gunner needs a new order to fire again, even if the target comes back.
+  - The order is checked at the end of every phase, after that phase's movement, with the phase's other automatic
+    fire, and again when the owner presses "Computer gunner fires". A target that leaves and comes back within one
+    phase has not left. When the button finds the order ended, nothing is fired.
+  - "The map" is the encounter's scene. The target has left it when its counter is gone, is on another scene, or
+    has its middle off the scene's edge.
+  - "Its arc of fire" is the arc of any working weapon the gunner fires: in a linked set, the order holds while one
+    weapon can still bear on any part of the target's counter, as for a shot.
+  - "Line of sight" is checked against walls, as for the wire-guided missile above: the order holds while a line
+    from a weapon that bears on the target reaches some part of the target's counter past every wall. Smoke and
+    other clouds do not end it; they change the roll as usual. Someone on foot who gets into a vehicle is out of sight.
+  - A target that is already out of arc, sight or the map when the order is given is refused: such an order would
+    end at once.
+  - When the gunner has no working weapon, or its own vehicle has no counter on the scene, nothing is checked: the
+    shot itself is refused then. An order whose end cannot be saved stays; the GM is told, and the phase end goes on.
+  - Give the order from the vehicle counter that will fire. The order records that counter so the phase check
+    and the shot use the same arc and sight. If the counter disappears, give a new order from its replacement.
+    For older orders without a recorded counter, the phase check requires exactly one on the encounter scene.
 - A target can also be given by firing the gunner's weapon at it. Only the spoken order is built.
 - Its shot is worked as an automatic weapon's is: skill 0, no sustained-fire bonus, and a searchlight that
   blinds the crew does not blind it. The page says only "a gunner with skill 0".
@@ -13929,9 +14003,47 @@ inch away.
   nothing is laid.
 - *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases:* the page speaks of ground near an enemy; the system strays every missed ground shot.
   Spikes that would come down off the scene, or with a wall, a vehicle or a person in the way, leave no counter.
-- Burst weapons can't be aimed at the ground yet, so there is nothing of theirs to stray. That is left for after the alpha (issue #574).
+- Burst weapons aimed at the ground: see the next section.
 
 Rules: `module/rules/grenades.mjs`. Tests: `tests/ground-scatter.test.mjs`.
+
+## A burst weapon aimed at the ground (Classic 2014 pp. 27-28, 34-35; issue #574)
+
+Read from the page images. Page 27 lets a firer aim a burst weapon at the ground, to reach people near a point with
+its burst, and gives that shot the ground's bonus. A miss lands by the grenade scatter rules. Page 28 gives the burst
+itself: one die to each person on foot in the burst radius who is not behind an intact wall or vehicle, and nothing
+to walls or vehicles.
+
+- A weapon with a burst radius (rockets, recoilless rifles, cannon and the like) may be aimed at a ground square on
+  the scene. It takes the same modifiers as any ground shot: +4 for the ground, +1 because the point does not move,
+  and the firer's own.
+- A hit bursts on the square. Who it reaches, and who is under cover, is worked out with the shot, by the same rules
+  as a burst on a vehicle it hits.
+- A miss strays by the grenade direction and distance tables, as projected spikes do (previous section), and bursts
+  where it comes down. A shot past the weapon's range reaches nothing.
+- Each rocket of a pod that is aimed at the ground is rolled for, and bursts, by itself.
+
+**Decisions.** *Decided December 26, 2026, under Sacha's standing instruction to follow our recommendation on edge cases and to prefer automatic resolution.*
+
+- A shot that strays into a wall, a vehicle or a person on foot on its line from the weapon goes off against the first
+  of them, a hair short of it on the firer's side, and bursts there. What it ran into takes no damage of its own: the
+  roll missed, and the burst does nothing to walls or vehicles. A person it runs into is in reach of the burst.
+- A shot that strays off the scene still bursts where it lands. It reaches anyone on the scene within its radius;
+  nobody is kept off the scene to reach. (A grenade that lands off the scene is left to the GM; this is a shot whose
+  burst the system can work out.)
+- A gun firing explosive rounds is not a burst weapon (Compendium 1990 p. 80: the round bursts, the gun does not),
+  so it is not aimed at the ground. Neither is a custom burst weapon with no burst radius set.
+- A guided missile is fired at a vehicle only, as decided in its own section. A laser-guided rocket is not aimed at
+  the ground either: it needs its guiding beam on a target, and a bare square cannot be lit.
+- Incendiary warheads burst on the ground as any other warhead: their fire modifier counts only on a vehicle they
+  hit. Nothing is left burning on the square.
+- Who the burst reaches is judged at the firer's own level and ground height, as for any ground shot. A square on
+  another level, such as the road under a bridge, is not told apart.
+- The page also lets a burst be aimed in front of a vehicle with both vehicles' speed modifiers. The target vehicle's
+  speed is not counted for a ground square: the free modifier can carry it, as the rules check (#34) noted.
+
+Code: `aimShot`, `strike`, `strayStop` and `resolveShot` in `module/services/gameplay.mjs`. Tests:
+`tests/ground-burst.test.mjs`.
 
 ## A sidecar's top armor (Classic 2014 p. 52; issue #34)
 
