@@ -17,6 +17,12 @@
   over an edge recorded before the setting changed finishes under the rules
   it began with. Worlds with the setting off play as before.
 
+- New personal equipment from the Compendium (p. 47): tinted goggles, $20.
+  Against a searchlight they protect their wearer as tinted windows protect
+  a car: the first turn of light has its full effect, and from the next turn
+  the wearer ignores it. While they are dark the wearer fires at 1 worse at
+  night. They cannot be worn with other goggles.
+
 - The mine thrower is no longer sold loaded with improved mines, plain or
   napalm: its page (Compendium 1990 p. 77) does not allow them. A thrower
   already carrying them keeps working as before.
