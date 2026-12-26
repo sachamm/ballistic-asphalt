@@ -130,7 +130,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Three cycles, two sidecars, five cycle plants, four trikes, reversed trikes | Same | – | Yes | 56–57 |
 | Cycle wheelguards, jettison joining, cycle blades | Same | – | Yes | 56–57 |
 | Sidecar turrets, two sizes | New | One or two weapon spaces above a separate body space, outward arc and top protection | Yes, including universal versions | 56 |
-| Cycle wind shell | New | Extra shell DP, streamlining, limited rider arcs, jettison | No | 56–57 |
+| Cycle wind shell | New | Shared protection on four faces, speed and handling, rider arcs, timed access, jettison and debris | Yes, at construction | 56–57 |
 
 ## Accessories
 

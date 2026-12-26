@@ -6,6 +6,7 @@ import {phaseStamp} from "../rules/hazards.mjs";
 import {representedOnFoot,resting,pedestrianPhase,pedestrianSize} from "../rules/pedestrians.mjs";
 import {climbRecord,offGroundRefusal} from "../rules/climbing.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
+import {windShellFitted,windShellClosed,windShellOperation} from "../rules/wind-shell.mjs";
 import {SHELL_PHASES,isFunnyCar,shellOpen,shellState} from "../rules/drag-racing.mjs";
 import {installedWorking} from "../rules/equipment.mjs";
 import {motiveSupply} from "../rules/gasoline.mjs";
@@ -275,7 +276,10 @@ export async function boardingAction(person,action,payload,state,user,helpers) {
   if(person.system.seatedVehicle&&person.system.seatedVehicle!==vehicle.uuid)throw new Error("This person occupies a different vehicle.");
   // Anyone beside a fallen cycle can pick it up, crew or not.
   if(action!=="pickUpCycle")crewMember(vehicle,person);
-  available(person,state,{firingAction:!["startVehicle","stopVehicle"].includes(action)});readyVehicle(vehicle);
+  available(person,state,{firingAction:!["startVehicle","stopVehicle"].includes(action)});
+  const windAction=action==="jettisonWindShell"||(action==="door"&&windShellFitted(vehicle.system.design));
+  if(!windAction||vehicle.system.destroyed||isOutside(person,state))readyVehicle(vehicle);
+  if(["board","disembark"].includes(action)&&windShellClosed(vehicle.system.design))throw new Error("Open the wind shell before getting on or off.");
   if(["board","changeDriver","startVehicle"].includes(action)&&cycleDown(vehicle.system.turnState))throw new Error(FALLEN_REASON);
   const side=choice(payload.side,["left","right"],"door side"),outside=isOutside(person,state),cycle=vehicleFamily(vehicle.system.design.body)==="cycle",funnyCar=isFunnyCar(vehicle.system.design.body),seat=seatFor(vehicle,person);
   let foot;
@@ -294,7 +298,19 @@ export async function boardingAction(person,action,payload,state,user,helpers) {
     await vehicle.update({"system.ignition.operation":replace({encounter:state.id,at:phaseStamp(state)+15})});
     return `${vehicle.name}: starting; movement available after fifteen phases. Weapons remain available.`;
   }
-  if(action==="door") {
+  if(windAction) {
+    if(action==="jettisonWindShell"&&outside)throw new Error("Only a rider can jettison the wind shell.");
+    const {motion,phases}=windShellOperation(vehicle.system.design,action,payload.open);
+    const path="system.design.windShellState.motion";
+    await confirmedUpdate(vehicle,{[path]:motion},document=>document.system.design.windShellState.motion===motion,"Wind shell operation");
+    try {
+      const boarding={...base,action,motion,open:motion==="opening",outside,at:phaseStamp(state)+phases};
+      await confirmedUpdate(person,{"system.boarding":replace(boarding)},document=>document.system.boarding?.motion===motion,"Rider operation");
+    } catch(error) {
+      await vehicle.update({[path]:""});
+      throw error;
+    }
+  } else if(action==="door") {
     if(cycle)throw new Error("Cycles have no enclosed door.");
     if(typeof payload.open!=="boolean")throw new Error("Choose open or close.");
     if(funnyCar) {
@@ -362,7 +378,7 @@ export async function boardingAction(person,action,payload,state,user,helpers) {
   if(!state.participants.includes(person.uuid))state.participants.push(person.uuid);
   await person.update({...(outside?{}:{"system.onFoot":false,"system.seatedVehicle":vehicle.uuid}),"system.pedestrian.pace":"stationary","system.pedestrian.encounter":state.id,"system.pedestrian.phase":pedestrianPhase(state),"system.pedestrian.stamp":phaseStamp(state),"system.lastFired":`${state.id}:${state.turn}`});
   await helpers.saveEncounter(state);
-  return `${person.name}: ${action==="door"?(funnyCar?(payload.open?"raising":"lowering")+" body shell (front and side armor exposed)":(payload.open?"opening":"closing")+" door"):action==="board"?"entering seat":action==="changeDriver"?"taking the driver's seat":action==="pickUpCycle"?`picking up ${vehicle.name}`:"leaving seat"}; ${person.system.boarding.at-phaseStamp(state)} phases.`;
+  return `${person.name}: ${windAction?person.system.boarding.motion+" wind shell":action==="door"?(funnyCar?(payload.open?"raising":"lowering")+" body shell (front and side armor exposed)":(payload.open?"opening":"closing")+" door"):action==="board"?"entering seat":action==="changeDriver"?"taking the driver's seat":action==="pickUpCycle"?`picking up ${vehicle.name}`:"leaving seat"}; ${person.system.boarding.at-phaseStamp(state)} phases.`;
 }
 
 // Classic p. 45: any occupant may jump from a moving vehicle at once. The jumper
@@ -377,6 +393,7 @@ export async function jumpFromVehicle(person,payload,state,user,helpers) {
   crewMember(vehicle,person);available(person,state,{firingAction:false});
   if(isOutside(person,state))throw new Error("This person is not aboard the vehicle.");
   if(trapped(vehicle,state))throw new Error("Rubble still traps the occupants of this vehicle.");
+  if(windShellClosed(vehicle.system.design))throw new Error("Open the wind shell before jumping off.");
   if(isFunnyCar(vehicle.system.design.body)&&!shellOpen(vehicle.system.doors))throw new Error("Raise the body shell first: a lift-body drag racer has no doors.");
   const impact=vehicleJumpImpact(Number(vehicle.system.speed??0),{surface:vehicle.system.conditions?.surface??"paved"});
   choice(payload.side,["left","right"],"jump side");const seat=seatFor(vehicle,person);
@@ -419,13 +436,14 @@ export async function jumpFromVehicle(person,payload,state,user,helpers) {
 export async function finishBoarding(person,state,helpers,{reset=false}={}) {
   const operation=clone(person.system.boarding);if(!operation.encounter)return "";
   const revertShell=async vehicle=>{
+    if(operation.motion&&vehicle?.system.design.windShellState?.motion===operation.motion)await vehicle.update({"system.design.windShellState.motion":""});
     if(!operation.shell||!vehicle)return;
     const expected=operation.open?"raising":"lowering";
     if(shellState(vehicle.system.doors)===expected)await vehicle.update({"system.doors.shell":operation.open?"closed":"open"});
   };
-  if(reset||operation.encounter!==state.id){const token=operation.shell?await fromUuid(operation.token).catch(()=>null):null;await revertShell(token?.actor);await person.update({"system.boarding":replace({})});return "";}
+  if(reset||operation.encounter!==state.id){const token=operation.shell||operation.motion?await fromUuid(operation.token).catch(()=>null):null;await revertShell(token?.actor);await person.update({"system.boarding":replace({})});return "";}
   const token=await fromUuid(operation.token),vehicle=token?.actor;
-  let invalid=!vehicle||vehicle.system.destroyed||vehicle.system.speed!==0||!consciousSystem(person.system);
+  let invalid=!vehicle||vehicle.system.destroyed||(vehicle.system.speed!==0&&(!operation.motion||operation.outside))||!consciousSystem(person.system);
   if(!invalid&&operation.action==="disembark"&&trapped(vehicle,state)){
     await person.update({"system.boarding":replace({})});
     return `${person.name}: exit cancelled, rubble traps the occupants`;
@@ -440,6 +458,13 @@ export async function finishBoarding(person,state,helpers,{reset=false}={}) {
     crewMember(vehicle,person);
     if(operation.action==="changeDriver")return await finishDriverChange(person,vehicle,token,operation,state,helpers);
     const funnyCar=isFunnyCar(vehicle.system.design.body);
+    if(operation.motion) {
+      const report=await helpers.finishWindShell(vehicle,operation);
+      await revertShell(vehicle);
+      await written("The wind shell action could not be cleared",()=>person.update({"system.boarding":replace({})}));
+      return `${person.name}: ${report}`;
+    }
+    if(["board","disembark"].includes(operation.action)&&windShellClosed(vehicle.system.design))throw new Error("wind shell closed");
     if(operation.action==="door") {
       if(operation.shell)await written("The body shell change could not be confirmed saved",()=>vehicle.update({"system.doors.shell":operation.open?"open":"closed"}));
       else await written("The door change could not be confirmed saved",()=>vehicle.update({[`system.doors.${operation.side}`]:operation.open}));
