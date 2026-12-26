@@ -13,6 +13,7 @@ import {CATALOG_FLIGHT,flightRuleSet} from "../rules/catalog-flight.mjs";
 import {CATALOG_LANDING_SLOPES,MAX_JUMP_DROP,catalogFall,catalogLanding,catalogLandingDue,catalogTakeoff,isCatalogFall,isCatalogFlight} from "../rules/catalog-airborne.mjs";
 import {readAirborne} from "../rules/airborne.mjs";
 import {readFalling} from "../rules/falls.mjs";
+import {readEdgeWheels} from "../rules/edges.mjs";
 import {damageModifier,ramDice} from "../rules/collision.mjs";
 import {frameDamage} from "../rules/body-options.mjs";
 import {heavyShocksFitted} from "../rules/heavy-shocks.mjs";
@@ -63,7 +64,9 @@ export function planCatalogTakeoff(actor,payload,local,state,ramp=null) {
 export function planCatalogFall(actor,payload,state) {
   if(readFalling(actor.system.turnState?.falling))throw new Error("A fall is already recorded for this vehicle; resolve its impact first.");
   if(readAirborne(actor.system.turnState?.airborne))throw new Error("This vehicle is already in the air; resolve its landing first.");
-  return catalogFall({speed:actor.system.speed,at:{turn:state.turn,phase:state.phase},height:Number(payload.height)});
+  // One with wheel positions recorded over an edge (stuck there, say) falls from that edge.
+  let wheels=null;try{wheels=readEdgeWheels(actor.system.turnState?.edgeWheels);}catch{}
+  return catalogFall({speed:actor.system.speed,at:{turn:state.turn,phase:state.phase},height:Number(payload.height),...(wheels?{edges:[...new Set(wheels.off.map(entry=>entry.edge))]}:{})});
 }
 const fallText=record=>`falls ${inches(record.drop)} under the ${BOOK} rules, coming down at the end of turn ${record.expectedLanding.turn}, phase ${record.expectedLanding.phase}, after its movement in that phase, at ${inches(record.downward)} a phase`;
 /**
@@ -80,7 +83,8 @@ export async function saveCatalogFall(actor,record,counter=null,also={}) {
   return fallText(saved);
 }
 export async function recordCatalogFall(actor,payload,state,counter=null) {
-  const text=await saveCatalogFall(actor,planCatalogFall(actor,payload,state),counter);
+  // The record of wheel positions over an edge ends with the fall, as when the vehicle goes over by itself.
+  const text=await saveCatalogFall(actor,planCatalogFall(actor,payload,state),counter,actor.system.turnState?.edgeWheels!=null?{"system.turnState.edgeWheels":null}:{});
   return `${actor.name}: ${text}. Until the GM resolves the landing it moves only straight, cannot change speed, and its weapon fire takes -2.`;
 }
 

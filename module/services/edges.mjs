@@ -153,8 +153,8 @@ async function settleWheels(actor,token,wheels,edges,{path,geometry,family,rever
   const name=actor.name;
   if(wheels&&wheels.scene!==token.parent.id)return [`${name}: its wheels are recorded over an edge on another scene; GM checks the edges and clears the record`];
   if(wheels&&!wheels.off.every(entry=>edges.some(edge=>edge.id===entry.edge)))return [`${name}: its wheels are recorded over an edge Wall that is gone or no longer an edge on this level; GM clears the record`];
-  const before=offMap(wheels),trace=traceWheelPositions({poses:path,length:geometry.length,width:geometry.width,family,reversed,edges,off:before,fallsAt:edgeFallsAt(family)});
-  const off=Object.entries(trace.off).map(([corner,edge])=>({corner,edge})),inPlay=state.active&&state.participants.includes(actor.uuid),lines=[];
+  const before=offMap(wheels),tracing={poses:path,length:geometry.length,width:geometry.width,family,reversed,edges,off:before,fallsAt:edgeFallsAt(family)},trace=traceWheelPositions(tracing);
+  let off=Object.entries(trace.off).map(([corner,edge])=>({corner,edge}));const inPlay=state.active&&state.participants.includes(actor.uuid),lines=[];
   for(const entry of trace.went)lines.push(`${entry.corner} wheel position over edge Wall ${entry.edge}`);
   for(const corner of trace.returned)lines.push(`${corner} wheel position back over ground`);
   // The hazards of the positions that went off before any fall: rolled once the record is saved.
@@ -169,16 +169,20 @@ async function settleWheels(actor,token,wheels,edges,{path,geometry,family,rever
     const drop=await startWheelDrop(actor,token,trace.fall,edges,{state,speed});
     return [`${name}: ${[...lines,drop].join("; ")}`];
   }
+  // One that stopped on the edge stopped where its move ended: the positions over the edge are read there. The
+  // hazards of the positions that went off on the way come before it stops.
+  if(stuck){off=Object.entries(traceWheelPositions({...tracing,stop:false}).off).map(([corner,edge])=>({corner,edge}));await hazards();}
   const next=off.length?{scene:token.parent.id,off,...(stuck?{stuck:true}:{})}:null;
   if(!lines.length&&sameFacts(next,wheels))return [];
-  const update={"system.turnState.edgeWheels":next,...(stuck?{"system.speed":0}:{})};
+  // The record is replaced whole, so a mark it no longer carries (stuck) is not left behind.
+  const update={"system.turnState.edgeWheels":next?new foundry.data.operators.ForcedReplacement(next):null,...(stuck?{"system.speed":0}:{})};
   const result=await confirmedWrite(()=>actor.update(update),()=>sameFacts(actor.system.turnState?.edgeWheels??null,next)&&(!stuck||actor.system.speed===0));
   if(!result.saved) {
     if(result.error)gmNotice(`${name}: the record of its wheels over the edge was not saved (${failureText(result.error)}).`);
     return [`${name}: ${[...lines,`that was not saved (${result.error?"the GM has the reason":"it did not read back as written"}); GM records it`].join("; ")}`];
   }
   if(stuck)lines.push("its speed is 0. A collision knocks it over: the GM then records its fall with the edge's height. If it drives on with more than half its wheel positions still off, it goes over");
-  await hazards();
+  else await hazards();
   if(next&&!stuck)lines.push(`${off.length} of ${wheelPositions(family)} wheel positions off the edge; it goes over once more than half are`);
   return [`${name}: ${lines.join("; ")}`];
 }
@@ -240,7 +244,7 @@ export async function clearEdgeCorner(actor) {
   // The wheel positions recorded under the Catalog From Hell edge rule carry no handling class penalty.
   if(value==null&&actor.system.turnState?.edgeWheels!=null) {
     const result=await confirmedWrite(()=>actor.update({"system.turnState.edgeWheels":null}),()=>actor.system.turnState?.edgeWheels==null);
-    if(!result.saved){if(result.error)gmNotice(`${actor.name}: the record of its wheels over an edge was not cleared (${failureText(result.error)}).`);throw new Error("The record of wheels over an edge was not cleared (the GM has the reason); try again.");}
+    if(!result.saved){if(result.error)gmNotice(`${actor.name}: the record of its wheels over an edge was not cleared (${failureText(result.error)}).`);throw new Error(`The record of wheels over an edge was not cleared${result.error?" (the GM has the reason)":""}; try again.`);}
     return `${actor.name}: no wheel position is recorded over an edge any more.`;
   }
   if(value==null)throw new Error("No corner is recorded over an edge.");

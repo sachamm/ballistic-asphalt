@@ -212,3 +212,33 @@ test("a fall that lands with a wheel still behind the edge it left stays there, 
   assert.match(on,/clear of the edge it fell from \(Wall w1\)/);
   assert.deepEqual([car.system.turnState.airborne??null,car.system.turnState.edgeWheels??null],[null,null]);
 });
+
+test("a vehicle stuck on the edge: backing off drops the mark, and a fall the GM records ends its wheel record",async()=>{
+  rules();
+  const {car,counter}=await rig({speed:-10,y:600});edgeWall([-100,750,200,750],{height:0.25});
+  car.system.turnState.edgeWheels={scene:"scene",off:CARS.map(corner=>({corner,edge:"w1"})),stuck:true};
+  // Backing three quarters of an inch brings the rear pair back: two positions off, no longer stuck, nothing unsaved.
+  let report;
+  for(let turns=0;turns<6;turns++){try{report=await command("move",car,move(counter,{distance:0.75}));break;}catch(error){if(!/movement/i.test(error.message))throw error;await command("skipMovement",car).catch(()=>{});await command("next");}}
+  assert.match(report,/rear-left wheel position back over ground; rear-right wheel position back over ground; 2 of 4 wheel positions off the edge/);assert.doesNotMatch(report,/not saved/);
+  assert.deepEqual(car.system.turnState.edgeWheels,{scene:"scene",off:[{corner:"front-left",edge:"w1"},{corner:"front-right",edge:"w1"}]});
+  // The GM clears a record left by a counter moved by hand.
+  assert.match(await command("edgeCornerClear",car),/no wheel position is recorded over an edge any more/);
+  assert.equal(car.system.turnState.edgeWheels??null,null);
+  // Knocked over while stuck: the fall the GM records is from that edge and ends the wheel record.
+  car.system.speed=0;car.system.turnState.edgeWheels={scene:"scene",off:CARS.map(corner=>({corner,edge:"w1"})),stuck:true};
+  await command("fallStart",car,{height:0.25});
+  assert.deepEqual([car.system.turnState.airborne.edges,car.system.turnState.edgeWheels??null],[["w1"],null]);
+  await command("next");scriptDice([6,6]);
+  await command("fallImpact",car,{fall:car.system.turnState.airborne.id,landingSlope:"0"});
+  assert.deepEqual([car.system.turnState.airborne??null,car.system.turnState.edgeWheels??null],[null,null]);
+});
+
+test("one that stops on a slanting edge records the wheel positions off where its move ended",()=>{
+  const slanted={id:"s",height:1,a:{x:-1,y:7.2},b:{x:2,y:8.2},normal:{x:1/Math.hypot(1,3),y:-3/Math.hypot(1,3)}};
+  const input={length:1,width:0.5,family:"car",edges:[slanted],fallsAt:3,off:{"front-left":"s","front-right":"s"},poses:[pose(7.25),pose(7.1),pose(7)]};
+  // Rear right crosses on the first step (the fall), rear left on the second.
+  assert.deepEqual([traceWheelPositions(input).fall.index,Object.keys(traceWheelPositions(input).off).length],[1,3]);
+  const through=traceWheelPositions({...input,stop:false});
+  assert.deepEqual([through.fall.index,Object.keys(through.off).length,through.went],[1,4,[]]);
+});

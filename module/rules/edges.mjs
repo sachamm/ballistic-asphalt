@@ -127,9 +127,10 @@ export function traceEdgeSupport({poses,length,width,family="car",reversed=false
 // trace as above, stopping at the first pose where that many are off because one went over on that step. `went`
 // are the positions that went over before that (each a hazard for the caller to roll); `fall` is {index, edges}.
 // A vehicle already that far over when the move starts was stuck on the edge: it falls at the move's end unless
-// the move brought enough positions back.
-export function traceWheelPositions({poses,length,width,family="car",reversed=false,edges=[],off={},fallsAt}) {
-  const now={...off},went=[],returned=[],held=Object.keys(now).length>=fallsAt;
+// the move brought enough positions back. With `stop` false the trace goes on to the end of the move, for a vehicle
+// that stopped on the edge where the move ended: `off` is then what is over the edge there.
+export function traceWheelPositions({poses,length,width,family="car",reversed=false,edges=[],off={},fallsAt,stop=true}) {
+  const now={...off},went=[],returned=[],held=Object.keys(now).length>=fallsAt;let fall=null;
   let previous=supportPoints(poses[0],length,width,{family,reversed});
   for(let index=1;index<poses.length;index++) {
     const points=supportPoints(poses[index],length,width,{family,reversed}),step=[];
@@ -142,10 +143,14 @@ export function traceWheelPositions({poses,length,width,family="car",reversed=fa
       const edge=edges.find(entry=>edgeCrossing(entry,previous[corner],points[corner])===1);
       if(edge){now[corner]=edge.id;step.push({corner,edge:edge.id});}
     }
-    if(Object.keys(now).length>=fallsAt&&(step.length||(held&&index===poses.length-1)))return {off:now,went,returned,fall:{index,edges:[...new Set(Object.values(now))]}};
-    went.push(...step);previous=points;
+    if(!fall&&Object.keys(now).length>=fallsAt&&(step.length||(held&&index===poses.length-1))) {
+      fall={index,edges:[...new Set(Object.values(now))]};
+      if(stop)return {off:now,went,returned,fall};
+    }
+    if(!fall)went.push(...step);
+    previous=points;
   }
-  return {off:now,went,returned,fall:null};
+  return {off:now,went,returned,fall};
 }
 // The saved record of wheel positions over an edge under that rule set: {scene, off: [{corner, edge}], stuck}.
 // `stuck`: the vehicle stopped on the edge when it would have fallen.
