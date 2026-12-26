@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Compendium, second edition (1990), pp. 31, 48-49: one-shot anti-aircraft
+// shoulder missile launcher and portable flamethrower (PFT) (#27).
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
+import {personalTerms} from "../module/data/also-called.mjs";
+import {personalLoadedPrice,personalClip} from "../module/rules/personal-equipment.mjs";
+import {pftCargoWeight,pftInterception,pftExplosionHeading,antiAircraftTargetToHit} from "../module/rules/anti-aircraft-pft.mjs";
+import {jumpTakeoff} from "../module/rules/airborne.mjs";
+import {publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
+import {resetGameplay,scene,driver,vehicle,token,command} from "./support/gameplay-fixture.mjs";
+
+const BOOK="compendium-2e-1990";
+const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?true:get(scope,key);};
+const fixedRoll=value=>{
+  globalThis.Roll=class{
+    constructor(formula){this.formula=formula;}
+    async evaluate(){
+      if(/^\d+$/.test(this.formula)){this.total=Number(this.formula);this.dice=[];return this;}
+      const m=/^(\d+)d(\d+)([+-]\d+)?$/.exec(this.formula);
+      const count=m?Number(m[1]):1,sides=m?Number(m[2]):6,mod=Number(m?.[3]??0);
+      const values=Array(count).fill(Math.min(value,sides));
+      this.total=values.reduce((a,b)=>a+b,0)+mod;
+      this.dice=[{results:values.map(result=>({result,active:true}))}];
+      return this;
+    }
+  };
+};
+
+beforeEach(resetGameplay);
+
+test("anti-aircraft launcher and PFT presets carry printed Compendium pp. 31, 48-49 values, gating, aliases and clip rules",async()=>{
+  const aa=PERSONAL_PRESETS.antiAircraftMissile,pft=PERSONAL_PRESETS.portableFlamethrower;
+  assert.deepEqual(sourceOf(aa),{publication:BOOK,page:48});
+  assert.deepEqual(sourceOf(pft),{publication:BOOK,page:48});
+  assert.deepEqual([aa.system.ge,aa.system.damage,aa.system.toHit,aa.system.cost,aa.system.ammunition.max,aa.system.ammoCost,aa.system.vehicleEffect,aa.system.disposable,aa.system.burst],[5,"4d6",7,1000,1,0,"full",true,true]);
+  assert.equal(personalLoadedPrice(aa),1000);
+  assert.deepEqual([pft.system.ge,pft.system.damage,pft.system.toHit,pft.system.cost,pft.system.ammunition.max,pft.system.ammoCost,pft.system.maxRange,pft.system.durability.max,pft.system.fireModifier,pft.system.burnDuration,pft.system.spaces],[5,"1d6",6,750,5,25,5,2,3,2,1]);
+  assert.equal(personalLoadedPrice(pft),875);
+  assert.equal(pftCargoWeight(pft),75,"loaded PFT weighs 75 lb as cargo");
+  assert.equal(pftCargoWeight({system:{ammunition:{value:0}}}),50,"empty PFT weighs 50 lb as cargo");
+
+  assert.deepEqual(personalTerms("portableFlamethrower",pft),["PFT"]);
+  assert.equal(antiAircraftTargetToHit({aerial:true}),7);
+  assert.equal(antiAircraftTargetToHit({aerial:false}),11);
+  assert.throws(()=>personalClip("antiAircraftMissile"),/disposable/);
+  assert.throws(()=>personalClip("portableFlamethrower"),/Refill a portable flamethrower/);
+  assert.equal(pftExplosionHeading(1),0);
+  assert.equal(pftExplosionHeading(4),90);
+
+  const trooper=driver("Trooper");game.actors.push(trooper);
+  await assert.rejects(command("setupPersonal",trooper,{preset:"antiAircraftMissile"}),/which this world does not allow/);
+  await assert.rejects(command("setupPersonal",trooper,{preset:"portableFlamethrower"}),/which this world does not allow/);
+});
+
+test("anti-aircraft launcher uses to-hit 11 vs grounded targets, 7 vs airborne targets, deals 4d6 full vehicle damage + 2-inch burst, and is one-shot",async()=>{
+  allow();
+  const shooter=driver("AA Gunner"),pilot=driver("Pilot"),bystander=driver("Bystander");
+  shooter.system.campaign={general:0,fundsBase:5000,ledger:{},ledgerVersion:1,prestige:0,months:0,skillPoints:[],skills:[{key:"handgunner",level:0}],log:[]};
+  const car=vehicle("Target Car",pilot);
+  car.system.armor.left={value:40,max:40,metal:0,metalMax:0};
+  game.actors.push(shooter,pilot,car,bystander);
+
+  await command("setupPersonal",shooter,{preset:"antiAircraftMissile"});
+  const launcher=shooter.items.at(-1);
+  token(shooter,100,200,0);
+  const carTok=token(car,400,200,0); // 3" away
+  token(bystander,550,200,0); // 1.5" from car -> inside 2" burst
+  canvas.scene=scene;
+
+  // Against grounded car: 2d6 = 8 (4+4), range 3" -> 0, total 8 vs 11 -> MISS!
+  fixedRoll(4);
+  await command("start");
+  await command("pedestrianPace",bystander,{pace:"stationary"});
+  await command("finishPedestrianMove",shooter);
+  await command("finishPedestrianMove",bystander);
+  const groundedMiss=await command("personalAttack",shooter,{itemId:launcher.id,targetUuid:carTok.uuid,side:"left"});
+  assert.match(groundedMiss,/vs 11: miss/,"anti-aircraft launcher requires to-hit 11 against grounded targets");
+  assert.equal(launcher.system.ammunition.value,0,"one-shot launcher is expended");
+  await command("end");
+  await assert.rejects(command("refillPersonal",shooter,{itemId:launcher.id}),/reusable personal weapon/);
+
+  // Against airborne vehicle: 2d6 = 8 (4+4) vs 7 -> HIT, 4d6 @ 4 = 16 vehicle damage + 2" burst hits bystander!
+  const shooter2=driver("AA Gunner 2");
+  shooter2.system.campaign={general:0,fundsBase:5000,ledger:{},ledgerVersion:1,prestige:0,months:0,skillPoints:[],skills:[{key:"handgunner",level:0}],log:[]};
+  game.actors.push(shooter2);
+  await command("setupPersonal",shooter2,{preset:"antiAircraftMissile"});
+  const launcher2=shooter2.items.at(-1);
+  token(shooter2,100,300,0);
+  await command("start");
+  car.system.turnState={airborne:jumpTakeoff({speed:30,angle:30,at:{turn:1,phase:1}})};
+  await command("pedestrianPace",shooter,{pace:"stationary"});
+  await command("pedestrianPace",bystander,{pace:"stationary"});
+  await command("finishPedestrianMove",shooter);
+  await command("finishPedestrianMove",shooter2);
+  await command("finishPedestrianMove",bystander);
+  const aerialHit=await command("personalAttack",shooter2,{itemId:launcher2.id,targetUuid:carTok.uuid,side:"left"});
+  assert.match(aerialHit,/vs 7: hit/,"anti-aircraft launcher uses to-hit 7 against aerial targets");
+  assert.match(aerialHit,/16 damage queued/,"4d6 @ 4 = 16 full vehicle damage");
+  assert.match(aerialHit,/Burst:/,"launcher triggers 2-inch burst");
+  await command("next");
+  assert.equal(car.system.armor.left.value,40-16);
+  assert.ok(bystander.system.health.value<3,"2-inch burst injures nearby bystander");
+});
+
+test("PFT enforces 5-inch range, lays adjacent smoke toward target, sets vehicle fire modifier 3/2, and halves pedestrian speed",async()=>{
+  allow();
+  const flamer=driver("Flamer"),pilot=driver("Pilot"),victim=driver("Victim");
+  flamer.system.campaign={general:0,fundsBase:5000,ledger:{},ledgerVersion:1,prestige:0,months:0,skillPoints:[],skills:[{key:"handgunner",level:2}],log:[]};
+  const car=vehicle("Target Car",pilot);
+  game.actors.push(flamer,pilot,car,victim);
+
+  await command("setupPersonal",flamer,{preset:"portableFlamethrower"});
+  const pft=flamer.items.at(-1);
+  token(flamer,100,200,0);
+  const farCarTok=token(car,800,200,0); // 7" away (> 5" PFT max range)
+  const nearPedTok=token(victim,400,200,0); // 3" away (within 5" range)
+  canvas.scene=scene;
+  await command("start");
+  await command("pedestrianPace",victim,{pace:"stationary"});
+  await command("finishPedestrianMove",victim);
+
+  // Phase 1: halved to 5 mph -> 1 square in phase 1, 0 squares in phase 2 (unhalved 12.5 mph moves every phase!)
+  const paceReport=await command("pedestrianPace",flamer,{pace:"run",speed:12.5});
+  assert.match(paceReport,/5 mph.*halved by portable flamethrower/);
+  const step1=await command("movePedestrian",flamer,{dx:1,dy:0});
+  assert.match(step1,/carrying a portable flamethrower halves pedestrian speed/);
+  await command("next"); // phase 2: halved 5 mph gets 0 steps!
+  await assert.rejects(command("movePedestrian",flamer,{dx:1,dy:0}),/halves pedestrian speed/);
+
+  // 7" target exceeds PFT 5" range
+  await assert.rejects(command("personalAttack",flamer,{itemId:pft.id,targetUuid:farCarTok.uuid,side:"left"}),/maximum range/);
+
+  // 3" target hits, deals 1d6, and lays a standard smoke cloud toward target
+  const drawingsBefore=scene.drawings.contents.length;
+  fixedRoll(5);
+  const fireReport=await command("personalAttack",flamer,{itemId:pft.id,targetUuid:nearPedTok.uuid});
+  assert.match(fireReport,/hit/);
+  assert.match(fireReport,/smoke cloud lies along the line of fire/);
+  assert.equal(pft.system.ammunition.value,4);
+  assert.equal(scene.drawings.contents.length,drawingsBefore+1,"PFT lays one standard smoke cloud");
+  assert.equal(scene.drawings.contents.at(-1).flags["ballistic-asphalt"].hazard.kind,"smoke");
+
+  // Also test PFT hitting a vehicle queues fireModifier 3 / burnDuration 2 even with 0 armor DP damage
+  farCarTok.x=350;farCarTok.y=200; // 2.5" away
+  for(let i=0;i<5;i++)await command("next"); // turn 2
+  await command("pedestrianPace",flamer,{pace:"stationary"});
+  await command("finishPedestrianMove",flamer);
+  const carHit=await command("personalAttack",flamer,{itemId:pft.id,targetUuid:farCarTok.uuid,side:"left"});
+  assert.match(carHit,/hit/);
+  const pending=game.settings.get("ballistic-asphalt","encounter").pending;
+  assert.equal(pending.at(-1).fireModifier,3);
+  assert.equal(pending.at(-1).burnDuration,2);
+  assert.equal(pending.at(-1).flamethrower,true);
+});
+
+test("PFT wearer-hit rolls 1-2 to strike 2 DP pack, and 1 on second die explodes fatally with random smoke cloud",async()=>{
+  assert.deepEqual(pftInterception({amount:3,pftDP:2,strikeDie:3,explodeDie:1}),{hit:false,exploded:false,fatal:false,pftDamage:0,remainingPftDP:2,overflow:3});
+  assert.deepEqual(pftInterception({amount:3,pftDP:2,strikeDie:2,explodeDie:2}),{hit:true,exploded:false,fatal:false,pftDamage:2,remainingPftDP:0,overflow:1});
+  assert.deepEqual(pftInterception({amount:1,pftDP:2,strikeDie:1,explodeDie:1}),{hit:true,exploded:true,fatal:true,pftDamage:2,remainingPftDP:0,overflow:0});
+  assert.deepEqual(pftInterception({amount:1,pftDP:2,strikeDie:1,explodeDie:1,hasFuel:false}),{hit:true,exploded:false,fatal:false,pftDamage:1,remainingPftDP:1,overflow:0});
+
+  allow();
+  const shooter=driver("Sniper"),flamer=driver("FuelPack");
+  shooter.system.campaign={general:0,fundsBase:5000,ledger:{},ledgerVersion:1,prestige:0,months:0,skillPoints:[],skills:[{key:"handgunner",level:4}],log:[]};
+  game.actors.push(shooter,flamer);
+  await command("setupPersonal",shooter,{preset:"rifle"});
+  const rifle=shooter.items.at(-1);
+  await command("setupPersonal",flamer,{preset:"portableFlamethrower"});
+  const pft=flamer.items.at(-1);
+
+  token(shooter,100,200,0);
+  const flamerTok=token(flamer,300,200,0);
+  canvas.scene=scene;
+  await command("start");
+  await command("pedestrianPace",flamer,{pace:"stationary"});
+  await command("finishPedestrianMove",shooter);
+  await command("finishPedestrianMove",flamer);
+
+  // Shooter hits FuelPack with rifle (3 damage); during phase end:
+  // 1st die = 2 (PFT struck), 2nd die = 1 (PFT explodes!), 3rd die = 4 (1d6 -> 90 deg smoke cloud)
+  fixedRoll(5);
+  await command("personalAttack",shooter,{itemId:rifle.id,targetUuid:flamerTok.uuid});
+  const rolls=[2,1,4];let idx=0;
+  globalThis.Roll=class{
+    constructor(formula){this.formula=formula;}
+    async evaluate(){
+      const v=rolls[idx++]??3;
+      this.total=v;this.dice=[{results:[{result:v,active:true}]}];return this;
+    }
+  };
+  const drawingsBefore=scene.drawings.contents.length;
+  const endReport=await command("next");
+  assert.match(endReport,/explodes fatally/);
+  assert.match(endReport,/Random smoke cloud placed at 90°/);
+  assert.equal(pft.system.durability.value,0,"exploded PFT has 0 DP");
+  assert.equal(pft.system.ammunition.value,0,"exploded PFT has 0 shots");
+  assert.equal(flamer.system.medical.dead,true,"PFT explosion is instantly fatal");
+  assert.ok(flamer.system.health.value<0);
+  assert.equal(scene.drawings.contents.length,drawingsBefore+1,"explosion places a randomly aligned smoke cloud");
+  assert.equal(scene.drawings.contents.at(-1).rotation,90);
+});

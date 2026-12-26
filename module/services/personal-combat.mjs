@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,cloudSteps,headingsApproaching} from "../rules/combat.mjs";
-import {airborneFireModifier} from "../rules/airborne.mjs";
+import {airborneFireModifier,readAirborne} from "../rules/airborne.mjs";
+import {blastLevels} from "../rules/field-levels.mjs";
+import {antiAircraftMissileItem,antiAircraftTargetToHit,ANTI_AIRCRAFT_BURST_RADIUS,portableFlamethrowerItem} from "../rules/anti-aircraft-pft.mjs";
+import {levelOf} from "./evening-out.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
 import {windShellClosed} from "../rules/wind-shell.mjs";
 import {isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
@@ -45,7 +48,7 @@ import {wallStance} from "../rules/arena-walls.mjs";
 import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
 import {levelWith,planNextTarget,requireBuildingScenario} from "./missed-shots.mjs";
 const facing=(source,target)=>{const angle=targetBearing(source,target);return angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";};
-export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,encounter=()=>state,occupants}) {
+export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,encounter=()=>state,occupants,burstHits,layFlameSmoke}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to fire a personal weapon.");
   if(!state.active||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   if(!controlsAvailable(actor.system))throw new Error("This character cannot act.");
@@ -184,7 +187,10 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       if(shieldMod)modifiers.riotShield=shieldMod;
       if(carried)modifiers.missedShot=MISSED_SHOT_MODIFIER;
       const hitSide=!person&&isCycleBody(target.actor.system.design.body)&&target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached&&tire===undefined&&!rider&&!component&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first));
-      return {target,person,part,roofTarget,...(rider?{rider:rider.id}:{}),side,tire,turretAimed,lightTarget,rackTarget,stationTarget,carrierTarget,range,distance,ray,crossed,fromFront:person&&hitFromFront(second,first),sustained,modifiers,sidecarSplit:Boolean(hitSide),automaticHit:!carried&&!person&&!rider&&!roofTarget&&!data.laserGuided&&distance<1&&targetSpeed===0,travelHeading:travelHeadingOf(target,target.actor.system.speed)};
+      const targetLocal=!person&&localState?localState(target.actor,state):null;
+      const aerial=antiAircraftMissileItem(weapon)?Boolean((!person&&readAirborne(targetLocal?.airborne))||target.actor.system.escapeFlight?.active):false;
+      const toHit=antiAircraftMissileItem(weapon)?antiAircraftTargetToHit({aerial}):data.toHit;
+      return {target,person,part,roofTarget,...(rider?{rider:rider.id}:{}),side,tire,turretAimed,lightTarget,rackTarget,stationTarget,carrierTarget,range,distance,ray,crossed,fromFront:person&&hitFromFront(second,first),sustained,modifiers,sidecarSplit:Boolean(hitSide),automaticHit:!carried&&!person&&!rider&&!roofTarget&&!data.laserGuided&&distance<1&&targetSpeed===0,travelHeading:travelHeadingOf(target,target.actor.system.speed),toHit,first,second,muzzle};
     };
     const shot=aim(target);
     const carry=payload.carryMiss&&!shot.automaticHit?planNextTarget({source,target,ray:shot.ray,range:shot.range,maxRange:Math.min(20,data.maxRange??20),state,own:[actor.uuid,...(carrier?[carrier.uuid]:[])],poseOf:tokenPose},({token,...carried})=>aim(token,{...carried,passed:target.id})):null;
@@ -192,7 +198,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   };
   const planned=plan(state),planKey=({shot,carry})=>JSON.stringify([shot,carry].map(entry=>entry&&{...entry,target:entry.target?.uuid,lightTarget:entry.lightTarget?.id,rackTarget:entry.rackTarget?.id,stationTarget:entry.stationTarget?.id,carrierTarget:entry.carrierTarget?.id}));
   // Every die is rolled before anything is written.
-  const strike=async({person,part,roofTarget,rider,side,tire,turretAimed,lightTarget,rackTarget,stationTarget,carrierTarget,distance,crossed,fromFront,modifiers,automaticHit,sidecarSplit,travelHeading,target})=>{
+  const strike=async({person,part,roofTarget,rider,side,tire,turretAimed,lightTarget,rackTarget,stationTarget,carrierTarget,distance,crossed,fromFront,modifiers,automaticHit,sidecarSplit,travelHeading,target,toHit,second})=>{
     let result,guideNote="";
     if(data.laserGuided) {
       const spotterBeam=hasPersonalGuidanceBeam(state,target.uuid,key);
@@ -204,26 +210,32 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       }
       result=guidedAttack({beam,dice:beam?(await roll("2d6")).total:null,range:distance,maxRange:20});
     } else {
-      result=automaticHit?{hit:true}:attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,range:distance,maxRange:20});
+      result=automaticHit?{hit:true}:attackResult({dice:(await roll("2d6")).total,toHit:toHit??data.toHit,modifiers,range:distance,maxRange:Math.min(20,data.maxRange??20)});
     }
-    let amount=0,damage,hit=null;
+    let amount=0,damage,hit=null,extraHits=[],burstNote="";
     if(result.hit){damage=await roll(data.doubleBarrel?String(2*barrels):data.damage);// A rider is a person, not a part of the vehicle; antipersonnel and hollow-point bonuses apply to pedestrians (and tires for hollow-point), not exposed riders.
       amount=personalDamage(damage.total,{target:person||roofTarget||rider?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect:data.vehicleEffect??"none",pointBlankStationary:automaticHit,antipersonnel:Boolean(data.antipersonnel)&&!rider,hollowPoint:Boolean(data.hollowPoint)&&!rider});}
-    if(result.hit&&amount>0){
+    if(result.hit&&(amount>0||(data.fireModifier??0)>0)){
       const hitSidecar = turretAimed===SIDECAR_TURRET||sidecarSplit&&wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
-      hit={actorUuid:roofTarget??target.actor.uuid,weapon:true,side:part==="turret"?turretFace(target.actor.system.design.body,turretAimed):side,...(fromFront?{fromFront:true}:{}),tire,wheelDamage:tire!==undefined,turret:part==="turret",...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id,rackToken:target.uuid}:{}),...(stationTarget?{station:stationTarget.id,...(part==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading};
+      hit={actorUuid:roofTarget??target.actor.uuid,weapon:true,side:part==="turret"?turretFace(target.actor.system.design.body,turretAimed):side,...(fromFront?{fromFront:true}:{}),tire,wheelDamage:tire!==undefined,turret:part==="turret",...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id,rackToken:target.uuid}:{}),...(stationTarget?{station:stationTarget.id,...(part==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(portableFlamethrowerItem(weapon)?{flamethrower:true}:{}),...(data.burst?{burst:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading};
+    }
+    if(result.hit&&antiAircraftMissileItem(weapon)&&burstHits) {
+      const burst=await burstHits(source.parent,second,ANTI_AIRCRAFT_BURST_RADIUS,state,{levels:blastLevels(levelOf(target)),ignoreOriginVehicle:!person});
+      extraHits=burst.hits.filter(entry=>entry.actorUuid!==target.actor.uuid);
+      if(burst.reports.length)burstNote=` Burst: ${burst.reports.join("; ")}.`;
     }
     const rollText=result.guided?(result.beam?`guided 2d6 ${result.dice} vs ${result.required}: ${result.hit?"hit":"miss"}`:"no guidance beam: miss"):automaticHit?"automatic point-blank hit":`2d6 ${result.dice}, total ${result.total} vs ${result.required}: ${result.hit?"hit":"miss"}`;
-    return {hit,report:`${guideNote}${rollText}; modifiers ${JSON.stringify(modifiers)}; ${damage?`${data.doubleBarrel?2*barrels:data.damage} [${damage.dice.join(", ")}] = ${damage.total}; `:""}${amount} damage queued for phase end.`,missed:!result.hit};
+    return {hit,extraHits,report:`${guideNote}${rollText}; modifiers ${JSON.stringify(modifiers)}; ${damage?`${data.doubleBarrel?2*barrels:data.damage} [${damage.dice.join(", ")}] = ${damage.total}; `:""}${amount} damage queued for phase end.${burstNote}`,missed:!result.hit};
   };
   const {shot,carry}=planned,rolled=await strike(shot),carriedOn=rolled.missed&&carry&&!carry.none?await strike(carry):null;
   const latest=encounter();
   if(loose&&JSON.stringify(looseSeat(actor,latest))!==JSON.stringify(loose)||!latest.active||latest.id!==state.id||latest.turn!==state.turn||latest.phase!==state.phase||planKey(plan(latest))!==planKey(planned))throw new Error("The shot changed while the dice were rolled, so nothing was spent. Check the target and fire again.");
-  const {sustained}=shot,hits=[rolled.hit,carriedOn?.hit].filter(Boolean);
+  const {sustained}=shot,hits=[rolled.hit,...(rolled.extraHits??[]),carriedOn?.hit,...(carriedOn?.extraHits??[])].filter(Boolean);
   await weapon.update({...(data.personalBeam?(pack&&energy?{}:{"system.personalPower.value":data.personalPower.value-1}):{"system.ammunition.value":data.ammunition.value-barrels}),"system.lastFired":key,"system.lastTarget":target.uuid,"system.sustained":Math.min(2,sustained+1)});
   if(energy&&pack)await pack.update({"system.power.value":pack.system.power.value-data.powerPerShot});
   await actor.update({"system.lastFired":key,...(foot?{"system.pedestrian.pace":"stationary"}:{})});
   if(hits.length){state.pending.push(...hits);await saveEncounter(state);}
+  const smokeNote=portableFlamethrowerItem(weapon)&&layFlameSmoke?await layFlameSmoke(source,shot.second,state,shot.muzzle,lineHeading(shot.muzzle,shot.second,shot.first.rotation)):"";
   const carriedReport=!rolled.missed||!carry?"":carry.none?` The miss goes no further: ${carry.none}.`:` The miss carries on to ${carry.target.name??carry.target.actor.name}: ${carriedOn.report}`;
-  return `${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${rolled.report}${carriedReport}`;
+  return `${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${rolled.report}${smokeNote}${carriedReport}`;
 }

@@ -217,8 +217,8 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Under-barrel launcher and under-barrel rocket shell tube | New | A weapon attached to another weapon | Yes | 47–48 |
 | Two one-shot laser tubes | New | Beam weapon with no charge | Data | 48 |
 | Four-shot rocket and eight-shot micromissile launchers | New | – | Data | 48 |
-| One-shot anti-aircraft missile | New | A different to-hit number for flying targets | No | 48 |
-| Backpack flamethrower | New | Short range, halves running speed, may explode when hit | Part | 48–49 |
+| One-shot anti-aircraft missile | New | A different to-hit number for flying targets | Yes | 48 |
+| Backpack flamethrower | New | Short range, halves running speed, may explode when hit | Yes | 48–49 |
 | Weight-based encumbrance | New, optional | A second carrying system | No | 49 |
 
 ## Characters and people on foot

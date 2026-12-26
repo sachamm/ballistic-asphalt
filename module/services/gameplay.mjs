@@ -171,7 +171,8 @@ import {specialPreview,specialStep} from "../rules/special-movement.mjs";
 import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
 import {driverInjuryHazards} from "./driver-injury.mjs";
 import {startPedestrian,advancePedestrian,pedestrianAction} from "./pedestrians.mjs";
-import {pedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot,resting} from "../rules/pedestrians.mjs";
+import {pedestrianSpeed,halvedPedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot,resting} from "../rules/pedestrians.mjs";
+import {activePortableFlamethrower,carriesPortableFlamethrower,PFT_STRIKE_MAX,pftExplosionHeading} from "../rules/anti-aircraft-pft.mjs";
 import {cycleBalance,cycleDown,fallenRecord,markFallenRefusal,FALLEN_REASON} from "../rules/fallen-cycle.mjs";
 import {walkCycle} from "./walk-cycle.mjs";
 import {gmFall,retryFall} from "./personal-falls.mjs";
@@ -470,8 +471,8 @@ function prepareSpeedChange(actor,payload,state) {
   }
   return {local,speed,limits,strain};
 }
-const movementSpeed=actor=>actor.type==="driver"?pedestrianSpeed(actor.system):Math.abs(actor.system.speed);
-const movementLeft=(actor,state)=>actor.type==="driver"?pedestrianAllowance(actor.system,state)-pedestrianSpent(actor.system,state):movementSchedule(actor.system.speed)[state.phase-1]-localState(actor,state).spent;
+const movementSpeed=actor=>actor.type==="driver"?(carriesPortableFlamethrower(actor.items.contents)?halvedPedestrianSpeed(pedestrianSpeed(actor.system)):pedestrianSpeed(actor.system)):Math.abs(actor.system.speed);
+const movementLeft=(actor,state)=>actor.type==="driver"?pedestrianAllowance(actor.system,state,{halved:carriesPortableFlamethrower(actor.items.contents)})-pedestrianSpent(actor.system,state):movementSchedule(actor.system.speed)[state.phase-1]-localState(actor,state).spent;
 // Car Wars dice are d6s. The one exception is the plain percentile roll for
 // a rule stated as a percentage chance (the portable-shop part search, p. 59).
 function validateRollFormula(formula) {
@@ -2149,12 +2150,19 @@ const personGear=person=>({...(wornFlakJacket(person)?{jacket:wornFlakJacket(per
 // A queued injury outside crew layers (a pedestrian, a sidecar passenger): its protection and interception dice are kept in the GM-only record before it applies, so a retry uses the same dice and stops if the protection changed.
 // The protection worn (tripod shield by item and DP) and its interception dice, in injurePerson's order.
 // With the on-foot state and encounter injurePerson reads, taken before the protection roll.
-const protectionGear=(person,pose,{fromFront=false}={})=>{const shield=activeTripodShield(person,pose??null,encounter()),riot=fromFront?activeRiotShield(person):null;return {...personGear(person),shield:shield?{id:shield.id,value:shield.system.tripodShield.value}:null,...(riot?{riotShield:{id:riot.id,value:riot.system.durability.value}}:{}),onFoot:person.system.onFoot??null,encounter:person.system.pedestrian?.encounter??null};};
+const protectionGear=(person,pose,{fromFront=false}={})=>{const shield=activeTripodShield(person,pose??null,encounter()),riot=fromFront?activeRiotShield(person):null,pft=activePortableFlamethrower(person);return {...personGear(person),shield:shield?{id:shield.id,value:shield.system.tripodShield.value}:null,...(riot?{riotShield:{id:riot.id,value:riot.system.durability.value}}:{}),...(pft?{pft:{id:pft.id,value:pft.system.durability.value,ammo:pft.system.ammunition?.value??0}}:{}),onFoot:person.system.onFoot??null,encounter:person.system.pedestrian?.encounter??null};};
 async function injuryProtection(person,amount,options,dice=roll) {
   const gear=protectionGear(person,options.pose,{fromFront:options.fromFront===true}),rolls=options.weaponHit&&amount>0,kept={shield:null,kit:null,vest:null};
   if(rolls&&gear.shield!==null)kept.shield=(await dice("1d6")).total;
   if(rolls&&gear.riotShield!==undefined)kept.riotShield=(await dice("1d6")).total;
   if(rolls&&gear.kit!==null)kept.kit=(await dice("1d6")).total;
+  if(rolls&&gear.pft!==undefined) {
+    kept.pft=(await dice("1d6")).total;
+    if(kept.pft<=PFT_STRIKE_MAX&&gear.pft.ammo>0) {
+      kept.pftExplode=(await dice("1d6")).total;
+      if(kept.pftExplode===1)kept.pftHeading=pftExplosionHeading((await dice("1d6")).total);
+    }
+  }
   if(rolls&&gear.jacket!==undefined)kept.jacket=(await dice("1d6")).total;
   if(rolls&&gear.vest!==null)kept.vest=(await dice("1d6")).total;
   return {gear,dice:kept};
@@ -2170,7 +2178,12 @@ async function protectedInjury(person,amount,state,{protection,recovery=RECONCIL
     const die=value=>value===null||(Number.isSafeInteger(value)&&value>=1&&value<=6);
     // A die is kept exactly for the protection worn that rolls one.
     const rolls=options.weaponHit&&amount>0;
-    if(!plain(kept)||!plain(kept.dice)||!plain(kept.gear)||!["shield","kit","vest"].every(name=>die(kept.dice[name])&&(kept.dice[name]!==null)===Boolean(rolls&&kept.gear[name]!==null&&kept.gear[name]!==undefined))||(kept.dice.jacket!==undefined)!==Boolean(rolls&&kept.gear.jacket!==undefined)||(kept.dice.jacket!==undefined&&!(die(kept.dice.jacket)&&kept.dice.jacket!==null))||(kept.dice.riotShield!==undefined)!==Boolean(rolls&&kept.gear.riotShield!==undefined)||(kept.dice.riotShield!==undefined&&!(die(kept.dice.riotShield)&&kept.dice.riotShield!==null)))throw new Error(`The progress record for ${person.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+    const pftOk=(kept.dice.pft!==undefined)===Boolean(rolls&&kept.gear.pft!==undefined)&&(kept.dice.pft===undefined||(die(kept.dice.pft)&&kept.dice.pft!==null))
+      &&(kept.dice.pftExplode!==undefined)===Boolean(rolls&&kept.gear.pft!==undefined&&kept.dice.pft<=PFT_STRIKE_MAX&&kept.gear.pft.ammo>0)
+      &&(kept.dice.pftExplode===undefined||(die(kept.dice.pftExplode)&&kept.dice.pftExplode!==null))
+      &&(kept.dice.pftHeading!==undefined)===Boolean(kept.dice.pftExplode===1)
+      &&(kept.dice.pftHeading===undefined||(Number.isSafeInteger(kept.dice.pftHeading)&&kept.dice.pftHeading>=0&&kept.dice.pftHeading<360));
+    if(!plain(kept)||!plain(kept.dice)||!plain(kept.gear)||!["shield","kit","vest"].every(name=>die(kept.dice[name])&&(kept.dice[name]!==null)===Boolean(rolls&&kept.gear[name]!==null&&kept.gear[name]!==undefined))||(kept.dice.jacket!==undefined)!==Boolean(rolls&&kept.gear.jacket!==undefined)||(kept.dice.jacket!==undefined&&!(die(kept.dice.jacket)&&kept.dice.jacket!==null))||(kept.dice.riotShield!==undefined)!==Boolean(rolls&&kept.gear.riotShield!==undefined)||(kept.dice.riotShield!==undefined&&!(die(kept.dice.riotShield)&&kept.dice.riotShield!==null))||!pftOk)throw new Error(`The progress record for ${person.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   } else {
     // The protection is saved with the injury's plan, so a plan without it is malformed.
     if(stepResult(progress,`plan:${step}`)!==undefined)throw new Error(`The progress record for ${person.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
@@ -2182,7 +2195,16 @@ async function protectedInjury(person,amount,state,{protection,recovery=RECONCIL
   const stop=!now.aboard?`${person.name} left the sidecar seat before this hit's injury (${amount} damage) applied`:!sameFacts(now.gear,kept.gear)?`${person.name}: the protection of the person this hit injures (${amount} damage) changed since it struck`:null;
   // A change during the roll keeps the snapshot first (first plan wins), so a retry stops instead of rolling again.
   if(stop){if(progress.staged){delete progress.staged;await keepResult(progress,step,kept);}throw new Error(`${stop}; nothing more was applied. ${recovery}`);}
-  return injurePerson(person,amount,state,{...options,progress,inputs:facts,tripodShieldInterceptionDie:kept.dice.shield??undefined,riotShieldInterceptionDie:kept.dice.riotShield??undefined,kitInterceptionDie:kept.dice.kit??undefined,jacketInterceptionDie:kept.dice.jacket??undefined,vestInterceptionDie:kept.dice.vest??undefined});
+  const report=await injurePerson(person,amount,state,{...options,progress,inputs:facts,tripodShieldInterceptionDie:kept.dice.shield??undefined,riotShieldInterceptionDie:kept.dice.riotShield??undefined,kitInterceptionDie:kept.dice.kit??undefined,pftInterceptionDie:kept.dice.pft??undefined,pftExplodeDie:kept.dice.pftExplode??undefined,jacketInterceptionDie:kept.dice.jacket??undefined,vestInterceptionDie:kept.dice.vest??undefined});
+  if(kept.dice.pftExplode===1) {
+    const token=encounterCounters(person,state)[0]??game.scenes?.contents?.flatMap(s=>s.tokens?.contents??[]).find(t=>t.actor?.uuid===person.uuid);
+    if(token?.parent) {
+      const heading=kept.dice.pftHeading??0;
+      const {placed}=await placeField(flameSmokeField(token,{bearing:heading,center:tokenPose(token).pose},state),state);
+      return `${report}${placed?` Random smoke cloud placed at ${heading}°.`:" Explosion smoke cloud could not be placed."}`;
+    }
+  }
+  return report;
 }
 // injurePerson's call shape, for the sidecar path.
 const injureQueued=(person,amount,state,{progress=null,...options}={})=>protectedInjury(person,amount,state,options,progress);
@@ -3640,7 +3662,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="reloadTripod")return reloadTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="fireTripod")return fireTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,burstHits,encounter,layFlameSmoke,occupants});
   if(action==="reloadPersonal")return beginPersonalReload(actor,payload,encounter(),user,{assertMovementComplete,tokenPose});
-  if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,encounter,occupants});
+  if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,encounter,occupants,burstHits,layFlameSmoke});
   if(action==="personalFlare")return personalFlare(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,rejectionText});
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});
   if(["door","jettisonWindShell","board","disembark","changeDriver","pickUpCycle","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,occupants});
