@@ -59,7 +59,8 @@
 
 - Conceal an installed weapon on a land vehicle. Its port disappears
   from the declaration until a crew member reveals it, and the weapon
-  must wait until the following turn to fire.
+  must wait until the following turn to fire. Paid upgrades include the
+  cost of enlarging the cover for armor, insulation or an extra magazine.
 
 - Underbody mine blasts now hit a latched wind shell. Reflective and
   fireproof lining reduces eligible damage until the lining wears out.

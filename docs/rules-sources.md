@@ -15301,8 +15301,12 @@ the turn, including any automatic drops that would otherwise follow.
 Do not fire through a closed cover. After opening it, wait for the next
 turn. The cover does not expend rounds. This is the reusable mechanism,
 separate from the p. 82 patch. The fitting is available during design,
-with GM corrections after build. Paid retrofit and live multiplayer
-verification remain separate.
+with GM corrections after build. Buying a cover for an already built
+weapon remains separate. When a paid refit adds a magazine, component
+armor or insulation to a covered weapon, include the increase in cover
+price before the usual retrofit surcharge. More points on existing
+armor and a magazine selector add no covered space. Removing a fitting
+gives no refund. Live multiplayer verification remains pending.
 
 ## Cycle wind shell (Compendium, second edition, 1990, pp. 51, 56–57, issue #27)
 

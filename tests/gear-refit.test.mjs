@@ -12,7 +12,7 @@ beforeEach(()=>{
   game.settings.get=(scope,key)=>key==="publication-compendium-2e-1990"?true:get(scope,key);
 });
 
-async function car({linked=false,original=false}={}) {
+async function car({linked=false,original=false,covered=false}={}) {
   const p=driver("Mechanic"),a=vehicle("Car",p);
   p.system.mechanic=3;game.actors.push(p,a);
   const weapon=await gun(a);
@@ -22,6 +22,7 @@ async function car({linked=false,original=false}={}) {
     await a.createEmbeddedDocuments("Item",[{name:"Link",type:"component",system:{kind:"weaponLink",location:"equipment",spaces:0,weight:0,cost:50,quantity:1,durability:{value:1,max:1}}}]);
     await command("configureLink",a,{itemId:a.items.at(-1).id,members:[weapon.id,a.items[1].id]});
   }
+  if(covered)await command("configureWeaponCover",a,{itemId:weapon.id,fitted:true});
   if(original)await command("configureComponentArmor",a,{itemId:weapon.id,points:3});
   await command("build",a);
   a.system.service={funds:5000,minutes:0,log:[],salvaged:[],replacements:[]};
@@ -44,6 +45,33 @@ test("owner pays for added armor in the same write, preserving prior damage",asy
   await order({points:0});
   assert.equal(balance(),4967);
   assert.equal(weapon.system.componentArmor.max,0);
+});
+
+test("paid component armor resizes a cover once, then charges only for extra points",async()=>{
+  const {a,weapon,order,balance}=await car({covered:true});
+  const before=designFor(a);
+  await assert.rejects(order({quoted:22}),/quote|price|cost/i);
+  assert.equal(balance(),5000);
+  await order({quoted:297});
+  assert.equal(designFor(a).cost-before.cost,270);
+  assert.equal(balance(),4703);
+  await order({points:6,quoted:11});
+  assert.equal(balance(),4692);
+  await order({points:0,quoted:0});
+  assert.equal(balance(),4692);
+  assert.equal(weapon.system.weaponCover,true);
+});
+
+test("a jacket on a covered weapon includes the cover extension in its surcharge",async()=>{
+  const {order,balance}=await car({covered:true});
+  await order({job:"configureFireInsulation",insulated:true,quoted:440});
+  assert.equal(balance(),4560);
+});
+
+test("a shared armor refit extends only the covered member's fitting",async()=>{
+  const {order,balance}=await car({linked:true,covered:true});
+  await order({linked:true,quoted:319});
+  assert.equal(balance(),4681);
 });
 
 test("restoring the original armor has no retrofit charge and rebuilding cannot reset the baseline",async()=>{
