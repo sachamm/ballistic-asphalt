@@ -148,8 +148,8 @@ export async function clearEdgeLanding(actor) {
   const turnState=actor.system.turnState??{};
   if(turnState.upsideDown==null&&turnState.edgeSlide==null&&turnState.rolledTo==null&&!cycleDown(turnState))throw new Error("No edge landing, roll or fall is recorded.");
   // A cycle the GM stands up stays up, even with a helpless rider still on it (rules/fallen-cycle.mjs).
-  const fell=cycleDown(turnState);
-  const result=await confirmedWrite(()=>actor.update({"system.turnState.upsideDown":null,"system.turnState.edgeSlide":null,"system.turnState.rolledTo":null,...(fell?{"system.turnState.fallenCycle":new foundry.data.operators.ForcedReplacement({upright:true})}:{})}),()=>!cycleDown(actor.system.turnState)&&actor.system.turnState?.rolledTo==null&&actor.system.turnState?.upsideDown==null&&actor.system.turnState?.edgeSlide==null);
+  const stood=vehicleFamily(actor.system.design?.body)==="cycle"&&(cycleDown(turnState)||turnState.rolledTo!=null||turnState.upsideDown===true);
+  const result=await confirmedWrite(()=>actor.update({"system.turnState.upsideDown":null,"system.turnState.edgeSlide":null,"system.turnState.rolledTo":null,...(stood?{"system.turnState.fallenCycle":new foundry.data.operators.ForcedReplacement({upright:true}),...(actor.system.speed===0?{"system.turnState.riderJumped":null}:{})}:{})}),()=>!cycleDown(actor.system.turnState)&&actor.system.turnState?.rolledTo==null&&actor.system.turnState?.upsideDown==null&&actor.system.turnState?.edgeSlide==null);
   if(!result.saved){if(result.error)gmNotice(`${actor.name}: the edge landing was not cleared (${failureText(result.error)}).`);throw new Error("The edge landing was not cleared (the GM has the reason); try again.");}
   return `${actor.name}: no longer upside down or sliding from an edge drop, or lying where a roll or fall left it.`;
 }

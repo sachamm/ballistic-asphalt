@@ -11371,7 +11371,8 @@ damaged such that it can't be ridden, which a roll will do".
 2. *When it doesn't.* One left by riders who got off normally stays up, as does one with a sidecar. So does one that
    skids or spins to a stop with a conscious rider, even a stunned one.
 3. *Falling does no damage*, as the page gives none.
-4. *A helpless rider* lies with the cycle and is moved off beside it as it comes up.
+4. *A helpless rider* lies with the cycle and is moved off beside it as it comes up, even if they have come round by
+   then. The work can't start while someone conscious is still on it.
 5. *Stunned or knocked prone*, the helper loses the time spent so far.
 
 **Left to the GM.** Anything else that would knock a cycle over, and what a fallen cycle's weapons can bear on. The GM

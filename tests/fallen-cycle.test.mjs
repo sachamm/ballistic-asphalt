@@ -67,6 +67,8 @@ test("a fallen cycle can't be ridden, and its state is shown",async()=>{
   const f=await fallen();f.p.system.health.value=3;
   await assert.rejects(command("speed",f.a,{speed:5}),/has fallen over/);
   await assert.rejects(command("startVehicle",f.p,f.payload),/has fallen over/);
+  f.a.system.crew.push({actorId:f.q.id,role:"passenger"});
+  for(const action of ["board","changeDriver"])await assert.rejects(command(action,f.q,{...f.payload,harness:false}),/has fallen over/);
   assert.match(vehicleSpeedBlocker({vehicle:f.a.system,items:f.a.items.contents,driver:f.p,vehicleUuid:f.a.uuid,state:saved}).reason,/has fallen over/);
   assert.match(edgeLandingSummary(f.a.system.turnState),/has fallen over/);
 });
@@ -95,6 +97,7 @@ test("without fuel it comes up but doesn't start",async()=>{
 for(const [name,change,reason] of [
   ["the helper is knocked out",f=>{f.q.system.health.value=1;},/cancelled/],
   ["the helper is stunned",f=>{f.q.system.personalEffects={stunned:50};},/can't act/],
+  ["the helper is knocked prone",f=>{f.q.system.pedestrian.prone=true;},/cancelled/],
   ["the helper is moved away",f=>{f.foot.x=100;},/cancelled/],
   ["a tire is shot out",f=>{f.a.system.tires[0].value=0;f.a.system.tires[0].wheelLost=true;},/lost a wheel/],
   ["the plant is destroyed",f=>{f.a.items.contents.find(item=>item.system.kind==="plant").system.durability.value=0;},/power plant/],
@@ -133,6 +136,20 @@ test("a cycle the GM stands up stays up with a helpless rider on it, until it is
   assert.doesNotMatch(await phases(3),/falls over/);
   f.p.system.health.value=3;await phases(1);assert.equal(f.a.system.turnState.fallenCycle,null);
   f.p.system.health.value=1;assert.match(await phases(1),/falls over/);
+});
+
+for(const [name,mark] of [["a roll",{rolledTo:{side:"left side",drivable:false}}],["an upside-down landing",{upsideDown:true}]])
+  test(`a cycle the GM rights after ${name} stays up, its rider jumped or helpless`,async()=>{
+    const f=await ride({speed:0});f.p.system.health.value=1;Object.assign(f.a.system.turnState,structuredClone(mark),{riderJumped:true});
+    assert.doesNotMatch(await phases(1),/falls over/);await command("edgeLandingClear",f.a);
+    assert.equal(f.a.system.turnState.riderJumped,null);assert.doesNotMatch(await phases(3),/falls over/);assert.equal(cycleDown(f.a.system.turnState),false);
+  });
+
+test("a rider who comes round during the work, and is getting off, ends up off it once",async()=>{
+  const f=await fallen();await f.lift();await phases(147);f.p.system.health.value=3;
+  await command("disembark",f.p,{...f.payload,side:"right"});
+  assert.match(await phases(3),/has picked up Bike/);assert.equal(f.p.system.onFoot,true);
+  await phases(5);assert.deepEqual(f.p.system.boarding,{});assert.equal(cycleDown(f.a.system.turnState),false);
 });
 
 test("a cycle still down starts the next encounter down",async()=>{
