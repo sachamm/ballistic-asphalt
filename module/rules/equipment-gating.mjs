@@ -336,9 +336,11 @@ export function auditEquipmentPresets(presets = INSTALLABLE_PRESETS, personalPre
   }
   for (const [key, preset] of Object.entries(personalPresets)) {
     // A payload with no automatic effect counts as blocked, listed or not.
-    if (preset?.system?.kind === "personalGrenade" && (BLOCKED_STATUS_GRENADES.includes(preset.system.grenadeType) || !Object.hasOwn(SUPPORTED_LAUNCHER_GRENADES, preset.system.grenadeType))) {
+    // Fire bombs (Dueltrack p. 16) are hand-thrown personal weapons with full automatic effect, not vehicle launcher shells.
+    const type = preset?.system?.grenadeType;
+    if (preset?.system?.kind === "personalGrenade" && (BLOCKED_STATUS_GRENADES.includes(type) || (!Object.hasOwn(SUPPORTED_LAUNCHER_GRENADES, type) && type !== "fireBomb"))) {
       exposedBlockedGrenades.push(`personal:${key}`);
-      errors.push(`Grenade payload "${preset.system.grenadeType}" has no automatic effect and must not be exposed in PERSONAL_PRESETS (${key}).`);
+      errors.push(`Grenade payload "${type}" has no automatic effect and must not be exposed in PERSONAL_PRESETS (${key}).`);
     }
   }
 

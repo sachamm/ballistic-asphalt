@@ -8,10 +8,13 @@ export const GRENADE_BLASTS={
   // A discharger's close-defense charge (Compendium 1990 p. 85): the die to everything within 1 inch. Armor takes
   // it whole; tires, and whatever gets past the armor to the parts inside, take half, and the half rounds up
   // (Sacha's rulings, December 25, 2026). `chargeOnly`: never a hand grenade or a launcher round.
-  closeDefense:{personRadius:1,vehicleRadius:1,vehicleScale:1,tireScale:0.5,partScale:0.5,roundUp:true,chargeOnly:true}
+  closeDefense:{personRadius:1,vehicleRadius:1,vehicleScale:1,tireScale:0.5,partScale:0.5,roundUp:true,chargeOnly:true},
+  // Dueltrack (1986), p. 16: fire bomb breaks on impact into a 3/4" burning square (landing square plus
+  // adjoining squares), dealing 1d6 to pedestrians and half damage to vehicles, with +4 fire vs engine/fuel tank.
+  fireBomb:{personRadius:0.375,vehicleRadius:0.375,vehicleScale:0.5,tireScale:0.5,squareSize:0.75,cloud:"burningOil",cloudSize:0.75,immediateBurn:true,engineTankFireModifier:4,fireBomb:true}
 };
-// The blast payloads a hand grenade can carry: every row but a discharger's own.
-export const HAND_GRENADE_BLASTS=Object.freeze(Object.keys(GRENADE_BLASTS).filter(type=>!GRENADE_BLASTS[type].chargeOnly));
+// The blast payloads a hand grenade can carry: every row but a discharger's own or the glass fire bomb.
+export const HAND_GRENADE_BLASTS=Object.freeze(Object.keys(GRENADE_BLASTS).filter(type=>!GRENADE_BLASTS[type].chargeOnly&&!GRENADE_BLASTS[type].fireBomb));
 // The share of the damage past a vehicle's armor that a payload leaves for the parts inside: 1 for all of it.
 export const blastPartScale=type=>GRENADE_BLASTS[type]?.partScale??1;
 // That share of an amount; the half rounds up.

@@ -10,8 +10,8 @@ import {plantDrowned} from "../rules/drowning.mjs";
 const plain=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(value);
 const gallons=value=>Math.round(value*100)/100;
 const bodyTanks=actor=>actor.items.contents.filter(item=>fuelTankItem(item)&&item.system.location!=="cargo"&&!item.system.onSidecar);
-// Damage from beams, flame weapons, incendiary rounds or burning oil raises the fire chances by one (p. 32).
-export const hotHit=hit=>Boolean(hit?.laser||hit?.flamethrower||hit?.fireModifier>0);
+// Damage from beams, flame weapons, incendiary rounds, burning oil or fire bombs raises the fire chances by one (p. 32).
+export const hotHit=hit=>Boolean(hit?.laser||hit?.flamethrower||hit?.fireModifier>0||hit?.engineTankFireModifier>0);
 
 // The extra item paths that record a hit on a combustion engine or fuel tank, by item id, for the write that
 // applies its damage. `changes`: [{id, loss}] of that write. Outside an encounter nothing is recorded: there is no

@@ -2,11 +2,22 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New Dueltrack low-tech personal weapons (1986, p. 16): bow ($50, 2 GE, 7+,
+  1d6−2, 1-turn reload, $2 arrows @ 10/GE), crossbow ($75, 3 GE, 6+, 1d6−3,
+  2-turn reload, $2 bolts @ 10/GE), tripod anti-vehicle crossbow ($100, 6 GE
+  carried / 0 GE deployed, 7+, 2d6 full vehicle damage, $5 bolts @ 5/GE,
+  4-turn solo / 2-turn helper reload, shifted 4"/8"/12" range bands), pike
+  ($80, 3 GE, 8+, 1d6−3, 2-square reach, set vs. charge 7+ / 2d6, mounted
+  charge 8+ / 1d6 per 25 mph up to 3d6 breaking >50 mph), bricks ($5, 1 GE,
+  8+, 1d6−4, 5" range), and fire bomb ($25, 1 GE, 9+, impact 3/4" burning
+  square, 1d6 ped / half veh, +4 fire vs. engine or fuel tank).
+
 - Catalog from Hell (#27, pp. 44, 46, 48–49, 52–53, 71, 91). Pickups can
   trade cargo for a larger cab. Side and rear turrets share the facing's
   armor. Retractable brush blades take a firing action to move. Military
   ammunition protection vents through the roof, with overhead damage for
   the GM to apply. Five-space pod data respects existing body limits.
+
 - New sourcebook personal tactical hardware from the 2036 Catalog Update
   (p. 33), 2038 Catalog Update (p. 37), and Catalog from Hell (p. 141):
   homing beacon ($250, 1 GE, hand-placed on vehicle exterior with active

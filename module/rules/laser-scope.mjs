@@ -7,6 +7,7 @@
 // Pure helpers only; no Foundry globals.
 import {GUIDANCE_LASER_COST,GUIDED_ROCKET_COST} from "./laser-guidance.mjs";
 import {finite} from "./validation.mjs";
+import {isBricks} from "./dueltrack-weapons.mjs";
 
 export const LASER_SCOPE_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:46});
 export const LASER_SCOPE_COST=500;
@@ -15,7 +16,7 @@ export const LASER_SCOPE_GUIDE_TO_HIT=6;
 export const GUIDED_PERSONAL_LAUNCHERS=Object.freeze(["portableRocketLauncher","portableMicroLauncher"]);
 
 export function canFitLaserScope(weapon) {
-  if(weapon?.type!=="weapon"||!weapon.system?.personal||weapon.system.personalMelee)return false;
+  if(weapon?.type!=="weapon"||!weapon.system?.personal||weapon.system.personalMelee||isBricks(weapon))return false;
   return ["personalWeapon","personalGrenadeLauncher","personalGyroslugger","tripodWeapon"].includes(weapon.system.kind);
 }
 

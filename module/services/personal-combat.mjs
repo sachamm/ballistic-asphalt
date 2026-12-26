@@ -124,7 +124,8 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
         if(roof==="driver"&&!carried&&inArc(first,spot,"front"))throw outOfArc("The driver cannot fire forward through a lowered convertible top.");
         if(!carried&&windShellClosed(carrier?.system.design)&&!["left","right"].some(side=>inArc(first,spot,side)))throw outOfArc("Fire through a wind shell side arc.");
         if(firingSide&&!carried&&!inArc(first,spot,firingSide))throw outOfArc("Fire through the selected vehicle side arc.");
-        if(distance>Math.min(20,data.maxRange??20))throw new Error("Hand weapons have a maximum range of twenty inches.");
+        const maxRange=Math.min(20,data.maxRange??20);
+        if(distance>maxRange)throw new Error(maxRange<20?`Target exceeds this weapon's maximum range of ${maxRange} inches.`:"Hand weapons have a maximum range of twenty inches.");
         const origin={x:muzzle.x*scale,y:muzzle.y*scale},destination={x:impact.x*scale,y:impact.y*scale};
         // Arena walls (#12): a heavy wall blocks the line; across a low wall tires can't be aimed at, and someone lying down can neither be hit nor fire unless peeking.
         const wallRefusal=arenaWallFireRefusal(wallsAt(source),origin,destination,{part,target:person?wallStance(target.actor.system):{},firer:carrier?{}:wallStance(actor.system)});
