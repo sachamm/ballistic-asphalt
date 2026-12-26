@@ -8,8 +8,9 @@ use the names of their time, such as "mine layer" for today's "mine dropper". Th
 
 The 2035 Catalog (1985), printed p. 26, prices enclosing a pickup at $500 and
 200 lb. We treat this as the complete conversion price and match the shell to
-the vehicle's plastic armor finish using the usual multipliers. The pickup
-retains its frame, chassis and suspension costs. On success it uses the camper
+the vehicle's plastic armor finish using the usual multipliers. Its value and weight
+follow the current finish. The pickup retains its frame, chassis and suspension
+costs. Both bodies have a 6,500 lb base load limit. On success it uses the camper
 body for cargo protection, 17 interior spaces, seven cargo spaces and armor at
 $30 and 14 lb per plain point (also Classic 2014, p. 48). The new rates apply
 to design value and future purchases. Conversion preserves paid armor and damage.
@@ -27,6 +28,9 @@ reports maximum sound and flash distances of one inch and half an inch
 respectively. Players judge individual observers at the table. The range note is public.
 Weapon declarations and chat recipients stay the same. We apply the
 usual 10% campaign surcharge when adding a suppressor after construction.
+A salvaged gun retains its suppressor. The inventory sale uses the combined
+hardware price before the usual repair deduction and half-value calculation
+(Classic 2014, p. 52). Neither ammunition nor installation charges contribute.
 All three jobs use the campaign accessory installation procedure.
 
 ## Rocket boosters and jump jets

@@ -2,7 +2,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,command,owner,observer,token,scene} from "./support/gameplay-fixture.mjs";
-import {execute,designFor} from "../module/services/gameplay.mjs";
+import {execute,designFor,resolveGmQuery} from "../module/services/gameplay.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {catalogFittings,suppressorPrice} from "../module/rules/catalog-refits.mjs";
 import {worldPublications} from "../module/services/publications.mjs";
@@ -44,6 +44,7 @@ for(const [armorType,price,weight] of [["plastic",500,200],["reflective",550,220
     assert.equal(balance(),5000-price);
     assert.equal(a.system.design.body,"camper");
     assert.equal(a.system.armor.front.value,2);
+    assert.equal(after.maxLoad,before.maxLoad);
     assert.equal(after.spaces,17);assert.equal(after.cargoSpaces,7);
     assert.equal(after.weight-before.weight,weight+30*3*weight/200);
     assert.equal(after.cost-before.cost,price+30*8*price/500);
@@ -142,6 +143,24 @@ test("paid rotary suppressor uses the campaign fee and cannot be toggled like a 
   assert.equal(rows()[0].job,undefined);
   await assert.rejects(order("removeSuppressor"),/supported fitting/);
 });
+
+for(const [preset,parts,credit] of [["gun",500,750],["rotary",1000,1500]]) {
+  test(preset+" salvage sells attached suppressor at hardware value without labor or ammunition",async()=>{
+    const {a,p,item,order,balance}=await setup(preset);
+    await order("fitSuppressor");
+    allowed=false;
+    await command("service",a,{operation:"salvage",target:item.id,person:p.id,tools:"basic"});
+    const [entry]=a.system.service.salvaged;
+    assert.equal(entry.system.silencer,true);
+    assert.equal(catalogueKey(entry.system),preset);
+    assert.equal(entry.system.cost,PRESETS[preset].system.cost);
+    const before=balance();
+    await resolveGmQuery({action:"sellInventory",actorUuid:a.uuid,payload:{target:"stock:"+entry.inventoryId}},{user:owner});
+    assert.equal(balance()-before,credit);
+    assert.equal(a.system.service.log.at(-1).listPrice,PRESETS[preset].system.cost+parts);
+    assert.equal(a.system.service.salvaged.length,0);
+  });
+}
 
 test("paid suppressor survives a publication change and reports both distance limits on fire",async()=>{
   const {a,p,item,order,balance,rows}=await setup("gun");
