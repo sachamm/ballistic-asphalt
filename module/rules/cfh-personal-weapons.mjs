@@ -76,12 +76,13 @@ export function planRifleGrenadeAttach(weapon, grenade) {
     phases: RIFLE_GRENADE_ATTACH_PHASES,
     surcharge: RIFLE_GRENADE_SURCHARGE,
     grenadeData: {
+      grenadeId: grenade.id ?? grenade._id ?? "",
       type: g.grenadeType,
       fuse: g.grenadeFuse ?? "timer",
       delay: g.grenadeDelay ?? 1,
       name: grenade.name,
       profile: g.personalProfile || "",
-      cost: (g.cost ?? 0) + RIFLE_GRENADE_SURCHARGE,
+      cost: g.cost ?? 0,
       ge: g.ge ?? 1
     }
   };

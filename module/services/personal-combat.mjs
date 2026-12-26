@@ -197,8 +197,8 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       // Compendium p. 86: -6 to hit climbing ejection seat; -2 to hit descending parachutist.
       const escapeMod=person?escapeTargetModifier(target.actor.system,state):0;
       if(escapeMod)modifiers.escapeFlight=escapeMod;
-      // Catalog from Hell p. 137: targets protected by a riot shield take -2 to hit with a stun gun.
-      if(stunWeapon&&person&&activeRiotShield(target.actor))modifiers.riotShieldTarget=STUN_GUN_RIOT_SHIELD_PENALTY;
+      // Catalog from Hell p. 137: targets protected by a riot shield from the front take -2 to hit with a stun gun.
+      if(stunWeapon&&person&&hitFromFront(second,first)&&activeRiotShield(target.actor))modifiers.riotShieldTarget=STUN_GUN_RIOT_SHIELD_PENALTY;
       if(carried)modifiers.missedShot=MISSED_SHOT_MODIFIER;
       const hitSide=!person&&isCycleBody(target.actor.system.design.body)&&target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached&&tire===undefined&&!rider&&!component&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first));
       const aerial=antiAircraftMissileItem(weapon)?Boolean((!person&&(readAirborne(localState?.(target.actor,state)?.airborne)||((isHelicopterBody(target.actor.system.design?.body)||target.actor.system.design?.grasshopper)&&(target.elevation??0)>0)))||activeEscapeFlight(target.actor.system,state)):false;

@@ -130,10 +130,21 @@ test("rifle-launched grenade (CfH p. 134): adapter fit, 3s attach / 1s remove, b
   assert.equal(hasRifleGrenadeAdapter(rifle), true);
   assert.equal(rifle.system.cost, 270);
 
-  // Attach first grenade between encounters with $5 surcharge -> blocks normal rifle fire!
+  // Attach first grenade between encounters with $5 surcharge -> blocks normal rifle fire & preserves total GE!
+  const countBeforeAttach = trooper.items.filter(i => i.system.kind === "personalGrenade").length;
   await command("attachRifleGrenade", trooper, {itemId: rifle.id, grenadeId: g1.id, paid: true});
   assert.equal(rifleNormalFireBlocked(rifle), true);
   assert.equal(attachedRifleGrenade(rifle).type, "fragmentation");
+  assert.equal(rifle.system.ge, 3, "attached grenade GE transfers to rifle (2 + 1 = 3 GE)");
+  assert.equal(g1.system.ge, 0);
+
+  // Removing between encounters restores the original grenade item in-place (no orphan/duplicate) and restores rifle GE!
+  await command("removeRifleGrenade", trooper, {itemId: rifle.id});
+  assert.equal(trooper.items.filter(i => i.system.kind === "personalGrenade").length, countBeforeAttach, "no duplicate grenade item created on remove");
+  assert.equal(g1.system.charges.value, 1, "original grenade restored in-place");
+  assert.equal(g1.system.ge, 1);
+  assert.equal(rifle.system.ge, 2, "rifle GE restored after removal");
+  await command("attachRifleGrenade", trooper, {itemId: rifle.id, grenadeId: g1.id});
 
   token(trooper, 200, 300, 90);
   const foeTok = token(foe, 1000, 300, 270); // 8" east
@@ -147,10 +158,11 @@ test("rifle-launched grenade (CfH p. 134): adapter fit, 3s attach / 1s remove, b
   // Target past 15" refused!
   await assert.rejects(command("fireRifleGrenade", trooper, {itemId: rifle.id, x: 18, y: 3}), /maximum range of 15 inches/i);
 
-  // Launch rifle grenade at 8" -> uses rifle to-hit 7, clears rifleGrenade!
+  // Launch rifle grenade at 8" -> uses rifle to-hit 7, clears rifleGrenade & restores rifle GE!
   const launchMsg = await command("fireRifleGrenade", trooper, {itemId: rifle.id, x: 10, y: 3, delay: 1});
   assert.match(launchMsg, /to-hit 7.*normal rifle fire restored/i);
   assert.equal(rifleNormalFireBlocked(rifle), false);
+  assert.equal(rifle.system.ge, 2, "rifle GE restored after launching attached grenade");
   assert.equal(encounter().grenades.at(-1).required, 7);
 
   // Next turn: attach second grenade in play (takes 3s / 15 phases) then remove it (takes 1s / 5 phases)!
@@ -161,12 +173,16 @@ test("rifle-launched grenade (CfH p. 134): adapter fit, 3s attach / 1s remove, b
   assert.equal(trooper.system.personalOperation.kind, "rifleGrenadeAttach");
   for (let i = 0; i < 15; i++) await command("next");
   assert.equal(rifleNormalFireBlocked(rifle), true, "3s (15 phases) completes in-play rifle grenade attachment");
+  assert.equal(rifle.system.ge, 3);
 
   await command("pedestrianPace", trooper, {pace: "stationary"});
   await command("pedestrianPace", foe, {pace: "stationary"});
   await command("removeRifleGrenade", trooper, {itemId: rifle.id});
   for (let i = 0; i < 5; i++) await command("next");
   assert.equal(rifleNormalFireBlocked(rifle), false, "1s (5 phases) completes removal and restores normal fire");
+  assert.equal(trooper.items.filter(i => i.system.kind === "personalGrenade").length, countBeforeAttach, "in-play remove restores original grenade without duplicates");
+  assert.equal(g2.system.charges.value, 1);
+  assert.equal(rifle.system.ge, 2);
 
   // Schema round-trip.
   const reopenedRifle = await reopened("weapon", rifle.system);
@@ -228,6 +244,41 @@ test("needle gun & needle pistol (CfH pp. 136-137): armor penetration roll, sopo
   assert.equal(unarmored.system.health.value, 0);
   assert.equal(unarmored.system.medical.dead, true);
   assert.equal(unarmored.system.needleDrug.active, false);
+
+  // Verify soporific in-play sleep (1d6 x 10 min, non-lethal), idempotent per-turn progression, and encounter-end cleanup!
+  resetGameplay();
+  allowAllPublications();
+  const medic = driver("Medic");
+  medic.system.onFoot = true;
+  const sleeper = driver("Sleeper");
+  sleeper.system.onFoot = true;
+  sleeper.system.bodyArmor = {value: 0, max: 0};
+  game.actors.push(medic, sleeper);
+  await command("setupPersonal", medic, {preset: "needleGun"});
+  const sopGun = medic.items.find(i => i.system.personalProfile === "needleGun");
+  token(medic, 200, 300, 90);
+  const sleepTok = token(sleeper, 350, 300, 270);
+  canvas.scene = scene;
+  await command("start");
+  await command("pedestrianPace", medic, {pace: "stationary"});
+  await command("pedestrianPace", sleeper, {pace: "stationary"});
+  fixedRolls({"2d6": 12, "1d6": 4, default: 4});
+  await command("personalAttack", medic, {itemId: sopGun.id, targetUuid: sleepTok.uuid, targetType: "body"});
+  await command("next");
+  assert.equal(sleeper.system.needleDrug.drug, "soporific");
+  // End of turn 1 -> 2 remaining; re-invoking advanceNeedleDrugs on same turn is idempotent!
+  for (let i = 0; i < 4; i++) await command("next");
+  assert.equal(sleeper.system.needleDrug.remaining, 2);
+  const {advanceNeedleDrugs} = await import("../module/services/cfh-personal-weapons.mjs");
+  assert.deepEqual(await advanceNeedleDrugs(encounter(), {roll: async () => ({total: 4})}), [], "same-turn retry is idempotent");
+  // End of turn 2 -> 1 remaining (unconscious); end of turn 3 -> asleep 40 min (12000 phases), health still 3, alive!
+  for (let i = 0; i < 10; i++) await command("next");
+  assert.equal(sleeper.system.needleDrug.active, false);
+  assert.equal(sleeper.system.needleDrug.sleepMinutes, 40);
+  assert.equal(sleeper.system.health.value, 3);
+  assert.equal(sleeper.system.medical.dead, false);
+  assert.equal(sleeper.system.personalEffects.unconscious, 12000);
+  await command("end");
 
   const reopenedDriver = await reopened("driver", unarmored.system);
   assert.equal(reopenedDriver.needleDrug.resolved, "dead");

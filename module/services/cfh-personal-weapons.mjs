@@ -100,7 +100,14 @@ export async function attachRifleGrenade(actor, payload, state, user, deps) {
   const weapon = actor.items.get(payload.itemId);
   const grenade = actor.items.get(payload.grenadeId);
   const plan = planRifleGrenadeAttach(weapon, grenade);
+  const addedGe = plan.grenadeData.ge ?? 1;
   if (!state.active) {
+    const nextWeaponGe = (weapon.system.ge ?? 0) + addedGe;
+    const items = [
+      itemPatch(weapon, {"system.rifleGrenade": replace(plan.grenadeData), "system.ge": nextWeaponGe}),
+      itemPatch(grenade, {"system.charges.value": 0, "system.ge": 0})
+    ];
+    const check = () => Boolean(attachedRifleGrenade(weapon)) && grenade.system.charges.value === 0 && weapon.system.ge === nextWeaponGe;
     if (payload.paid) {
       await chargeCampaign(actor, {
         cost: RIFLE_GRENADE_SURCHARGE,
@@ -108,18 +115,16 @@ export async function attachRifleGrenade(actor, payload, state, user, deps) {
         name: grenade.name,
         insufficient: `Attaching a rifle-launched grenade costs a $${RIFLE_GRENADE_SURCHARGE} surcharge.`
       });
+      const unsaved = await tryPerson(actor, {items}, check);
+      if (unsaved) {
+        throw Object.assign(
+          new Error(`${actor.name}: $${RIFLE_GRENADE_SURCHARGE} was charged, but attaching ${grenade.name} to ${weapon.name} ${unsaved}. Do not pay again; the GM records the attachment or refunds the charge.`),
+          {committed: true}
+        );
+      }
+    } else {
+      await savePerson(actor, {items}, check, `attaching ${grenade.name} to ${weapon.name}`);
     }
-    await savePerson(
-      actor,
-      {
-        items: [
-          itemPatch(weapon, {"system.rifleGrenade": replace(plan.grenadeData)}),
-          itemPatch(grenade, {"system.charges.value": 0, "system.ge": 0})
-        ]
-      },
-      () => Boolean(attachedRifleGrenade(weapon)) && grenade.system.charges.value === 0,
-      `attaching ${grenade.name} to ${weapon.name}`
-    );
     return `${actor.name}: attached ${grenade.name} to ${weapon.name}${payload.paid ? ` (+$${RIFLE_GRENADE_SURCHARGE})` : ""}; normal rifle fire is blocked until launched or removed.`;
   }
   const pose = await personalEquipmentContext(actor, payload, state, user, deps, true, true);
@@ -158,14 +163,32 @@ export async function removeRifleGrenade(actor, payload, state, user, deps) {
   const weapon = actor.items.get(payload.itemId);
   const plan = planRifleGrenadeRemove(weapon);
   if (!state.active) {
-    await savePerson(
-      actor,
-      {items: [itemPatch(weapon, {"system.rifleGrenade": replace({})})]},
-      () => !attachedRifleGrenade(weapon),
-      `removing rifle grenade from ${weapon.name}`
-    );
-    await restoreRemovedGrenade(actor, plan.grenadeData);
-    return `${actor.name}: removed ${plan.grenadeData.name} from ${weapon.name}; normal rifle fire restored.`;
+    const removed = plan.grenadeData;
+    const restoredGe = removed.ge ?? 1;
+    const nextWeaponGe = Math.max(0, (weapon.system.ge ?? 0) - restoredGe);
+    const original = removed.grenadeId ? actor.items.get(removed.grenadeId) : null;
+    if (original && original.system.kind === "personalGrenade") {
+      await savePerson(
+        actor,
+        {
+          items: [
+            itemPatch(weapon, {"system.rifleGrenade": replace({}), "system.ge": nextWeaponGe}),
+            itemPatch(original, {"system.charges.value": 1, "system.ge": restoredGe})
+          ]
+        },
+        () => !attachedRifleGrenade(weapon) && original.system.charges.value === 1 && original.system.ge === restoredGe,
+        `removing rifle grenade from ${weapon.name}`
+      );
+    } else {
+      await savePerson(
+        actor,
+        {items: [itemPatch(weapon, {"system.rifleGrenade": replace({}), "system.ge": nextWeaponGe})]},
+        () => !attachedRifleGrenade(weapon),
+        `removing rifle grenade from ${weapon.name}`
+      );
+      await restoreRemovedGrenade(actor, removed);
+    }
+    return `${actor.name}: removed ${removed.name} from ${weapon.name}; normal rifle fire restored.`;
   }
   const pose = await personalEquipmentContext(actor, payload, state, user, deps, true, true);
   if (!controlsAvailable(actor.system)) throw new Error("This character cannot act.");
@@ -208,7 +231,7 @@ async function restoreRemovedGrenade(actor, grenadeData) {
         grenadeType: grenadeData.type,
         grenadeFuse: grenadeData.fuse ?? "timer",
         grenadeDelay: grenadeData.delay ?? 1,
-        cost: Math.max(0, (grenadeData.cost ?? 25) - RIFLE_GRENADE_SURCHARGE),
+        cost: grenadeData.cost ?? 25,
         ge: grenadeData.ge ?? 1,
         charges: {value: 1, max: 1},
         durability: {value: 1, max: 1}
@@ -219,10 +242,16 @@ async function restoreRemovedGrenade(actor, grenadeData) {
   preset.system.grenadeDelay = grenadeData.delay ?? 1;
   preset.system.charges = {value: 1, max: 1};
   const before = new Set(actor.items.map(i => i.id));
-  await confirmedWrite(
+  const created = await confirmedWrite(
     () => actor.createEmbeddedDocuments("Item", [preset]),
     () => actor.items.some(i => !before.has(i.id))
   );
+  if (!created.saved) {
+    throw Object.assign(
+      new Error(`${actor.name}: detached ${preset.name} from the rifle, but could not recreate its inventory record; the GM adds it by hand.`),
+      {committed: true}
+    );
+  }
 }
 
 // Completes a pending rifleGrenadeAttach or rifleGrenadeRemove operation at phase end.
@@ -241,12 +270,13 @@ export async function finishRifleGrenadeOperation(actor, operation, state) {
       await actor.update({"system.personalOperation": replace({})});
       return `${actor.name}: rifle-grenade attachment cancelled (grenade unavailable).`;
     }
+    const nextWeaponGe = (weapon.system.ge ?? 0) + (op.grenadeData.ge ?? 1);
     await savePerson(
       actor,
       {
         "system.personalOperation": replace({}),
         items: [
-          itemPatch(weapon, {"system.rifleGrenade": replace(op.grenadeData)}),
+          itemPatch(weapon, {"system.rifleGrenade": replace(op.grenadeData), "system.ge": nextWeaponGe}),
           itemPatch(grenade, {"system.charges.value": 0, "system.ge": 0})
         ]
       },
@@ -256,16 +286,34 @@ export async function finishRifleGrenadeOperation(actor, operation, state) {
     return `${actor.name}: attached ${op.grenadeData.name} to ${weapon.name}; normal rifle fire is blocked until launched or removed.`;
   }
   const removed = attachedRifleGrenade(weapon) ?? op.grenadeData;
-  await savePerson(
-    actor,
-    {
-      "system.personalOperation": replace({}),
-      items: [itemPatch(weapon, {"system.rifleGrenade": replace({})})]
-    },
-    () => !attachedRifleGrenade(weapon) && !actor.system.personalOperation?.kind,
-    `completing rifle-grenade removal from ${weapon.name}`
-  );
-  await restoreRemovedGrenade(actor, removed);
+  const restoredGe = removed.ge ?? 1;
+  const nextWeaponGe = Math.max(0, (weapon.system.ge ?? 0) - restoredGe);
+  const original = removed.grenadeId ? actor.items.get(removed.grenadeId) : null;
+  if (original && original.system.kind === "personalGrenade") {
+    await savePerson(
+      actor,
+      {
+        "system.personalOperation": replace({}),
+        items: [
+          itemPatch(weapon, {"system.rifleGrenade": replace({}), "system.ge": nextWeaponGe}),
+          itemPatch(original, {"system.charges.value": 1, "system.ge": restoredGe})
+        ]
+      },
+      () => !attachedRifleGrenade(weapon) && !actor.system.personalOperation?.kind && original.system.charges.value === 1,
+      `completing rifle-grenade removal from ${weapon.name}`
+    );
+  } else {
+    await savePerson(
+      actor,
+      {
+        "system.personalOperation": replace({}),
+        items: [itemPatch(weapon, {"system.rifleGrenade": replace({}), "system.ge": nextWeaponGe})]
+      },
+      () => !attachedRifleGrenade(weapon) && !actor.system.personalOperation?.kind,
+      `completing rifle-grenade removal from ${weapon.name}`
+    );
+    await restoreRemovedGrenade(actor, removed);
+  }
   return `${actor.name}: removed ${removed.name} from ${weapon.name}; normal rifle fire restored.`;
 }
 
@@ -386,12 +434,14 @@ export async function fireRifleGrenade(actor, payload, state, user, deps) {
     status: "flying"
   };
 
+  const launchedGe = attachedRifleGrenade(weapon)?.ge ?? 1;
+  const nextWeaponGe = Math.max(0, (weapon.system.ge ?? 0) - launchedGe);
   await savePerson(
     actor,
     {
       "system.lastFired": key,
       ...(foot ? {"system.pedestrian.pace": "stationary"} : {}),
-      items: [itemPatch(weapon, {"system.rifleGrenade": replace({}), "system.lastFired": key})]
+      items: [itemPatch(weapon, {"system.rifleGrenade": replace({}), "system.ge": nextWeaponGe, "system.lastFired": key})]
     },
     () => !attachedRifleGrenade(weapon) && actor.system.lastFired === key,
     `launching rifle grenade from ${weapon.name}`
@@ -452,9 +502,15 @@ export async function advanceNeedleDrugs(state, {roll}) {
       visited.add(person.uuid);
       const aff = person.system.needleDrug;
       if (!aff?.active || aff.encounter !== state.id) continue;
+      if (aff.lastTurn === state.turn) continue;
+      if (person.system.medical?.dead) {
+        await savePerson(person, {"system.needleDrug": replace({...aff, active: false, lastTurn: state.turn})}, () => person.system.needleDrug?.active === false, `${person.name}'s needle cleanup`);
+        continue;
+      }
       const sleepDie = aff.drug === "soporific" ? (await roll("1d6")).total : 3;
       const step = advanceNeedleDrug(aff, {health: person.system.health?.value ?? 3, sleepDie});
-      const patch = {"system.needleDrug": replace(step.affliction)};
+      const nextAffliction = {...step.affliction, lastTurn: state.turn};
+      const patch = {"system.needleDrug": replace(nextAffliction)};
       if (step.outcome === "dead") {
         patch["system.health.value"] = 0;
         patch["system.medical.dead"] = true;
@@ -480,19 +536,24 @@ export async function advanceNeedleDrugs(state, {roll}) {
       if (step.outcome === "unconscious") {
         const eff = afflictionUpdate(person, step.effects, {cause: `${aff.drug} needle (1 DP remaining)`});
         Object.assign(patch, eff.update);
-        await savePerson(person, patch, () => (person.system.needleDrug?.remaining ?? -1) === step.affliction.remaining, `${person.name}'s needle unconsciousness`);
+        await savePerson(person, patch, () => person.system.needleDrug?.lastTurn === state.turn, `${person.name}'s needle unconsciousness`);
         reports.push(`${person.name}: ${aff.drug} needle reduced remaining DP to 1; passed out.`);
         continue;
       }
-      // Still conscious (> 1 DP): roll 2d6 (7+ to act; -2 if soporific).
+      // Still > 1 DP: roll 2d6 (7+ to act; -2 if soporific) only if currently conscious.
+      if (!conscious(person.system)) {
+        await savePerson(person, patch, () => person.system.needleDrug?.lastTurn === state.turn, `${person.name}'s needle progression`);
+        reports.push(`${person.name}: ${aff.drug} needle (-1 DP, ${nextAffliction.remaining} left); already unconscious.`);
+        continue;
+      }
       const checkRoll = await roll("2d6");
       const check = needleActCheck({dice: checkRoll.total, drug: aff.drug});
       if (!check.canAct) {
         const eff = afflictionUpdate(person, effectDurations({stunned: 5}), {cause: `${aff.drug} needle act check failed (${check.total} vs 7)`});
         Object.assign(patch, eff.update);
       }
-      await savePerson(person, patch, () => (person.system.needleDrug?.remaining ?? -1) === step.affliction.remaining, `${person.name}'s needle progression`);
-      reports.push(`${person.name}: ${aff.drug} needle (-1 DP, ${step.affliction.remaining} left); act check 2d6 ${check.dice}${check.penalty ? ` ${check.penalty}` : ""} = ${check.total} vs 7: ${check.canAct ? "may act this turn" : "cannot act this turn"}.`);
+      await savePerson(person, patch, () => person.system.needleDrug?.lastTurn === state.turn, `${person.name}'s needle progression`);
+      reports.push(`${person.name}: ${aff.drug} needle (-1 DP, ${nextAffliction.remaining} left); act check 2d6 ${check.dice}${check.penalty ? ` ${check.penalty}` : ""} = ${check.total} vs 7: ${check.canAct ? "may act this turn" : "cannot act this turn"}.`);
     }
   }
   return reports;
