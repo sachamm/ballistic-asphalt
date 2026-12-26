@@ -860,7 +860,14 @@ function vehicleConstruction({ lowTech = false, cabExtension = 0, camperShell = 
   if ((!cycle || !sidecar) && items.some(item => (item.system ?? item).kind === "jettisonJoining" && (item.system ?? item).location !== "cargo")) {
     errors.push("A sidecar jettison joining requires a cycle with an attached sidecar.");
   }
-  if(items.some(item=>(item.system??item).personal&&(item.system??item).location!=="cargo"))errors.push("Assign carried personal equipment to character loadouts, rather than vehicle mounts.");
+  const unmountedPersonalGear = items.some(item => {
+    const data = item.system ?? item;
+    if (!data.personal || data.location === "cargo") return false;
+    if (item.type !== "weapon" || (data.quantity ?? 1) !== 1) return true;
+    const mount = mountedOnLowTechMount(items, item.id ?? item._id)?.mount;
+    return mount?.type !== "component" || (mount.system ?? mount).linkMembers.length !== 1;
+  });
+  if (unmountedPersonalGear) errors.push("Assign carried personal equipment to character loadouts, rather than vehicle mounts.");
   const actuatedGuards=[];
   for(const item of items.filter(item=>(item.system??item).kind==="guardActuator"&&(item.system??item).location!=="cargo")) {
     const data=item.system??item;
