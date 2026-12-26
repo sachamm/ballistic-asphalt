@@ -7,6 +7,7 @@ import {BODIES} from "../module/rules/construction.mjs";
 import {BUS_BODIES,TRUCK_CABS} from "../module/rules/oversized.mjs";
 import {saved,scene,driver,vehicle,token,gun,command,resetGameplay} from "./support/gameplay-fixture.mjs";
 import {vehicleHeightFeet} from "../module/rules/cloud-lines.mjs";
+import {PRESETS} from "../module/data/equipment.mjs";
 
 test("the page's heights by body, in feet",()=>{
   for(const body of ["subcompact","compact","cycleLight","cycleMedium","cycleHeavy","trikeLight","trikeMedium","trikeHeavy","trikeXL"])assert.equal(bodyHeightFeet(body),3.75,body);
@@ -112,4 +113,20 @@ for(const [name,options] of [
 test("a person on foot in the line still blocks a turret that could fire over the vehicle",async()=>{
   const f=await line({foot:true});
   await assert.rejects(f.fire(),/Bystander blocks the firing line/);
+});
+
+test("an area sweep from a van's turret fires over a compact at people beyond it; from a body mount it is blocked",async()=>{
+  resetGameplay();
+  const p=driver("Sweeper"),r=driver("Middle pilot"),a=vehicle("Shooter",p),c=vehicle("Middle",r);game.actors.push(p,r,a,c);
+  a.system.design.body="van";c.system.design.body="compact";
+  await a.createEmbeddedDocuments("Item",[structuredClone(PRESETS.gun),{name:"Turret",type:"component",system:{kind:"turret",durability:{value:1,max:1}}}]);
+  const weapon=a.items.find(item=>item.type==="weapon");weapon.system.mount="turret";
+  const source=token(a,400,1200,0);token(c,400,900,0);canvas.scene=scene;
+  const targets=["Near","Far"].map((name,index)=>{const walker=driver(name);walker.system.onFoot=true;walker.system.pedestrian={pace:"stationary"};walker.system.bodyArmor={value:20,max:20};game.actors.push(walker);return token(walker,430,630-30*index,0);});
+  await command("start");
+  const sweep=()=>command("areaSweep",a,{itemId:weapon.id,tokenUuid:source.uuid,targetUuids:targets.map(entry=>entry.uuid),modifier:4});
+  weapon.system.mount="front";
+  await assert.rejects(sweep(),/Middle blocks the firing line/);
+  weapon.system.mount="turret";
+  assert.match(await sweep(),/area sweep/);
 });

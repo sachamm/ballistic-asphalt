@@ -4127,8 +4127,9 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(payload.targetType==="turret"&&!topPod&&!exposedTurret(target.actor.items.contents))throw new Error("The target has no exposed installed turret.");
   const trikeTopAutoTurret=trikeTopShot&&exposedTurret(target.actor.items.contents);
   const firingRay=automaticSolution?.ray??{...first,rotation:Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI};
-  // A turret weapon may fire over a shorter vehicle at a taller target, at -2 (Catalog From Hell p. 154). A miss that carries on does not.
-  const {over:shotOver}=requireOpenLine({source,target:ground?null:target,ray:firingRay,range,state,poseOf:token=>obstructionPose(token,shared),except:new Set(passed===null?[]:[passed]),only:passed===null?undefined:levelWith(source),turret:passed===null&&data.mount==="turret"});
+  // A turret weapon may fire over a shorter vehicle at a taller target, at -2 (Catalog From Hell p. 154). A miss that
+  // carries on does not, and neither does a guided missile already in flight.
+  const {over:shotOver}=requireOpenLine({source,target:ground?null:target,ray:firingRay,range,state,poseOf:token=>obstructionPose(token,shared),except:new Set(passed===null?[]:[passed]),only:passed===null?undefined:levelWith(source),turret:!missile&&passed===null&&data.mount==="turret"});
   const previousTurn=`${state.id}:${state.turn-1}`;
   // A miss that carries on wasn't aimed at this target, so it earns no sustained fire.
   const sustained=passed===null&&data.lastTarget===target.uuid&&data.lastFired===previousTurn?data.sustained:0;

@@ -2312,13 +2312,15 @@ Readings of ours on that rule, for Sacha to confirm:
    -2 is taken once.
 4. People on foot in the line still block. The page speaks only of vehicles.
 5. Only a vehicle's turret weapon qualifies. Hand weapons and tripods do not,
-   and neither does a missed shot that carries on to the next target.
+   and neither does a missed shot that carries on to the next target or a
+   guided missile already in flight.
 6. A body with no height recorded here (a custom one, or a record with no
    body) counts as 3.75 ft.
 
 What changes in play. On one level, shots between vehicles that can be built
-today measure the same smoke as before, because every height stays under the
-10 ft top of a cloud. Between levels the smoke measured changes by a fraction
+today (none taller than 7.5 ft) measure the same smoke as before, because
+every height stays under the 10 ft top of a cloud. A ten-wheeler's or long
+bus's turret, at 11.25 ft, will sit above it once those can be played. Between levels the smoke measured changes by a fraction
 of an inch. A falling or vaulting vehicle now has to be 3.75 ft up to
 clear a cycle or compact and 7.5 ft up to clear a van; before, 3 ft cleared
 any vehicle.
