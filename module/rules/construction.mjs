@@ -14,6 +14,7 @@ import {STREAMLINE_COST,SLOPE_ARMOR_COST,shapedSpaces,streamlinedTopSpeed,builtS
 import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,workingPods} from "./weapon-pods.mjs";
 import {droppedCargo,onRack,rackErrors} from "./cargo-racks.mjs";
 import {stationErrors} from "./earth-station.mjs";
+import {convertibleErrors,convertibleSpaces} from "./convertible-top.mjs";
 import {sunroofErrors} from "./sunroof.mjs";
 import {turretCapacity as bodyTurretCapacity} from "./turrets.mjs";
 import {cargoDoorErrors} from "./cargo-door.mjs";
@@ -46,6 +47,16 @@ export const BOTTLE_NOT_FOR_TRUCK_ENGINE="A boost bottle does not work with a tr
 export const isPlantKey=key=>Object.hasOwn(PLANTS,key)||isBoatPlant(key)||isGasEngine(key);
 // A power unit's price: an electric plant's, a boat plant's, or a combustion engine's with its modifications.
 export const plantPrice=(key,engineMods=[])=>isGasEngine(key)?gasEngine(key,engineMods).cost:isBoatPlant(key)?BOAT_PLANTS[key][0]:PLANTS[choice(key,Object.keys(PLANTS),"power plant")][0];
+
+// The catalogue uses the pickup size. Save the fitted size on new items and
+// recalculate it in construction when a draft's body or shape changes.
+export function sizeConvertible(part,design) {
+  if(part.system.kind==="convertibleTop"&&BODIES[design.body]) {
+    const spaces=convertibleSpaces(design.body,shapedSpaces(BODIES[design.body][3],design));
+    return {...part,system:{...part.system,spaces}};
+  }
+  return part;
+}
 
 // Bare numeric construction relationships, Classic pp. 48-54. Original UI labels.
 export const BODIES = {
@@ -406,7 +417,7 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
     const primaryAmmoCost = (launcher ? grenadeRoundsCost(primaryRounds, ammo) : primaryLoad.cost) + primarySelector.cost;
     weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + decoyWeight + spikeWeight + bladeWeight + cageWeight + shockWeight + aeroWeight + guard.weight + primaryAmmoWeight) * count;
     cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + decoyCost + spikeCost + bladeCost + cageCost + brakeCost + shockCost + aeroCost + guard.cost + primaryAmmoCost) * count;
-    const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
+    const space = (data.kind==="convertibleTop"&&data.location!=="cargo"?convertibleSpaces(body,spaces):nonnegative(data.spaces ?? 0, "Equipment space")) * count;
     // Cargo hung on a cargo rack is outside the body: the rack has its own eight spaces.
     if (data.location === "cargo") { if (!onRack(item) && !inCarrier(item)) cargoUsed += space; }
     // A weapon in a pod is outside the body: it takes no interior space and none of a facing's share.
@@ -677,6 +688,7 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
   // A bus takes a turret of up to four spaces (Compendium 1990 p. 82).
   const turretCapacity = bodyTurretCapacity(body);
   errors.push(...sunroofErrors(items,body));
+  errors.push(...convertibleErrors(items,{body,top:armor.top,metal:metal.top}));
   // A solar panel goes on any vehicle that can carry a turret (Compendium 1990 p. 91).
   errors.push(...cargoDoorErrors(items,body));
   errors.push(...panelErrors(items,{turret:turretCapacity>0}));
