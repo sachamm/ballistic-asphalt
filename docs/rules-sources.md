@@ -400,12 +400,12 @@ after the maneuver" and "kept when unsure") are replaced by Sacha's ruling of
   treat a road's shoulder as plain pavement (`paved`), as a surface that adds
   D1 to maneuvers only (`shoulder`), or as off-road ground (`offroad`).
   `shoulder` adds D1 to maneuvers (including rapid braking, Classic p. 8, which
-  ABS does not ease since ABS eases only rain, snow, ice, oil and gravel per
-  p. 59), never to straight moves or hazards, and has no handling-class loss,
-  off-road wear, crash-table modifier or firing penalty. Under the whole-counter
-  surface rule (#245) it sits between `paved` and `gravel` in `SURFACE_KINDS`,
-  and wheels split between pavement and shoulder count as straddling (+D1 to
-  maneuvers).
+  likewise adds D1 on `offroad` and is not eased by ABS since ABS eases only
+  rain, snow, ice, oil and gravel per p. 59), never to straight moves or
+  hazards, and has no handling-class loss, off-road wear, crash-table modifier
+  or firing penalty. Under the whole-counter surface rule (#245) it sits
+  between `paved` and `gravel` in `SURFACE_KINDS`, and wheels split between
+  pavement and shoulder count as straddling (+D1 to maneuvers).
 
 Tests: `tests/terrain-surfaces.test.mjs`, `tests/surface-footprint.test.mjs`, `tests/conditions.test.mjs` and the Region cases in
 `tests/movement-scene-inputs.test.mjs`.
@@ -13082,7 +13082,7 @@ between turns, so letting go needs no action.
   A lost tire or a dead power plant doesn't matter.
 - Mines, spikes, oil and the like on the way affect the cycle and the walker as in any other move.
 - **Terrain when walking a cycle (#598).** *Decided December 25, 2026, under Sacha's standing instruction to automate over leaving outcomes to the GM.* Both counters follow what they can cross rather than refusing every non-ground Region:
-  - **The cycle** crosses surfaces (`paved`, `shoulder`, `gravel`, `offroad`), passive markers (`slope`, `banked`, `ramp`, `climb`), `debris`, loose `obstacle`s, `curb`s, ditches under 2 ft wide, and water up to 3 ft deep (or out of deeper water it started in). Its road-zone pass resolves debris/obstacle tire damage, curb/ditch/water hazards, and engine drowning past its depth limit; `settleSurfaceRegion` updates its surface at the end. It is refused only where a cycle clearly cannot go: `rubble` (Classic p. 37, though one placed in rubble can walk clear of it), `fixedObstacle`s (including low and heavy arena walls), `crashBarrier`s, pedestrian `bunker`s, ditches 2 ft wide or more, and entering water over 3 ft deep.
+  - **The cycle** crosses surfaces (`paved`, `shoulder`, `gravel`, `offroad`), passive markers (`slope`, `banked`, `ramp`, `climb`), `debris`, loose `obstacle`s, `curb`s, ditches under 2 ft wide, and water up to 3 ft deep (a cycle already in water over 3 ft deep may still be walked, as in the on-foot water rule). Its road-zone pass resolves debris/obstacle tire damage, curb/ditch/water hazards, and engine drowning past its depth limit; `settleSurfaceRegion` updates its surface at the end. It is refused only where a cycle clearly cannot go: `rubble` (Classic p. 37, though one placed in rubble can walk clear of it), `fixedObstacle`s (including low and heavy arena walls), `crashBarrier`s, pedestrian `bunker`s, ditches 2 ft wide or more, and entering water over 3 ft deep.
   - **The walker** follows the on-foot movement rules: low arena walls, debris, loose obstacles, curbs, rubble (recording `rubbleTurn`), water up to 3 ft deep (or out of deeper water; walking a cycle is already 1 square a turn in phase 1, like rubble, so 1½–3 ft water does not slow it further), and ditches (leaving one 2 ft wide or more still requires having climbed out first). Entering a heavy arena wall, other fixed obstacle, crash barrier, pedestrian bunker, or water over 3 ft deep is refused.
   - Another counter, the scene border, or a scene edge still stops the walk before anything moves.
 

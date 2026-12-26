@@ -92,8 +92,9 @@ test("paved, shoulder, ramp and climb terrain don't stop walking a cycle (#583, 
   for(const [kind,extra] of [["paved",{}],["shoulder",{}],["ramp",{angle:30}],["climb",{climb:"tree"}]]) {
     resetGameplay();
     const f=await beside();region(kind,300,300,200,extra);
-    await f.walk();assert.deepEqual(at(f.bike),[400,375],kind);
+    const report=await f.walk();assert.deepEqual(at(f.bike),[400,375],kind);
     if(kind==="shoulder")assert.equal(f.a.system.conditions.surface,"shoulder");
+    if(kind==="ramp")assert.doesNotMatch(report,/jump|launch|airborne/i);
   }
 });
 

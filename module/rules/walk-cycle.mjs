@@ -93,7 +93,7 @@ export function walkerTerrainCheck(regions,path,{ditchClimb=null,encounter="",no
     if(hit)return {refusal:`${hit.region.name||hit.id} is in the way.`,rubble:[],leftDitches:[],waded:[]};
   }
   const bunker=regions.find(region=>region.kind==="bunker"&&enters(region.points)&&!inside(region.points));
-  if(bunker)return {refusal:`${bunker.name} is a pedestrian bunker; let go of the cycle to step into it.`,rubble:[],leftDitches:[],waded:[]};
+  if(bunker)return {refusal:`${bunker.name||bunker.id} is a pedestrian bunker; let go of the cycle to step into it.`,rubble:[],leftDitches:[],waded:[]};
   const from=pedestrianTerrainAt(regions,fromPose),to=pedestrianTerrainAt(regions,toPose);
   const water=waterStepEffect(from,to);
   if(water.refusal)return {refusal:water.refusal,rubble:[],leftDitches:[],waded:[]};

@@ -269,12 +269,16 @@ test("a road shoulder Region adds D1 to maneuvers and rapid braking, but not to 
   terrainRegion("Scrap",{kind:"debris"},[rect(160,340,30,10)]);
   const debrisReport=await move({kind:"straight"});
   assert.match(debrisReport,/Car, Scrap \(debris\): D1 hazard; handling 2; /);
-  // Rapid braking is a maneuver (Classic p. 8): 15 mph braking (D1) on shoulder (+D1) = D2, even with ABS fitted.
-  resetGameplay();
-  const absCar=await moving({speed:40,handlingClass:5});
-  await command("end");await command("preset",absCar.car,{preset:"brakeControl"});await command("build",absCar.car);
-  absCar.car.system.conditions={surface:"shoulder",weather:"dry",bank:"flat"};absCar.car.system.speed=40;
-  await command("start");absCar.car.system.handling=5;
-  await command("speed",absCar.car,{speed:25});
-  assert.equal(absCar.car.system.handling,3);
+  // Rapid braking is a maneuver (Classic p. 8): 15 mph braking (D1) on shoulder (+D1) = D2; with light rain (+D1)
+  // and ABS fitted, ABS eases only the rain D1 while the shoulder D1 still applies (total D2 -> handling 3).
+  // Off-road rapid braking likewise adds +D1 (not eased by ABS).
+  for(const [surface,weather,expectedHandling] of [["shoulder","dry",3],["shoulder","lightRain",3],["offroad","dry",3]]) {
+    resetGameplay();
+    const absCar=await moving({speed:40,handlingClass:5});
+    await command("end");await command("preset",absCar.car,{preset:"brakeControl"});await command("build",absCar.car);
+    absCar.car.system.conditions={surface,weather,bank:"flat"};absCar.car.system.speed=40;
+    await command("start");absCar.car.system.handling=5;
+    await command("speed",absCar.car,{speed:25});
+    assert.equal(absCar.car.system.handling,expectedHandling,`${surface}/${weather}`);
+  }
 });
