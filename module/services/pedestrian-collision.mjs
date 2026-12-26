@@ -11,7 +11,7 @@ import {ramFormula} from "../rules/collision-preview.mjs";
 import {collisionMass} from "../rules/trip-mass.mjs";
 import {frameDamage} from "../rules/body-options.mjs";
 import {bumperSpikesAtContact,installedWorking,ramplateAtContact} from "../rules/equipment.mjs";
-import {bladeKind} from "../rules/cycle-command-readiness.mjs";
+import {bladeKind,bladePassKey} from "../rules/cycle-command-readiness.mjs";
 import {FACINGS} from "../rules/construction.mjs";
 import {choice} from "../rules/validation.mjs";
 import {levelOf} from "./evening-out.mjs";
@@ -64,7 +64,7 @@ export function planPedestrianHit(actor,token,person,state,{pose,heading,speed,t
   const face=side===null?impact.face:choice(side,FACINGS,"First collision facing"),kind=type??(face in {front:1,right:1,rear:1,left:1}?pedestrianImpactType(shape,face,heading):impact.type);
   const items=actor.items.contents,mass=collisionMass(actor.system,()=>designFor(actor).weight),blade=bladeKind(actor);
   // A passing strike already made this phase used the blades on this person.
-  const passed=(state.cycleBladePasses??[]).includes(`${state.id}:${state.turn}:${state.phase}:${actor.uuid}:${person.actor.uuid}`);
+  const passed=(state.cycleBladePasses??[]).includes(bladePassKey(state,actor,person.actor));
   const input={type:kind,speed:Math.abs(speed),vehicleDm:mass.modifier,ramplate:Boolean(ramplateAtContact(items,face)),blades:installedWorking(items,blade.kind)&&!passed,
     brushcutter:face==="front"&&installedWorking(items.filter(item=>item.system.mount==="front"),"brushcutter")};
   const base=pedestrianCollision(input);
@@ -116,7 +116,7 @@ export async function hitPedestrian(actor,token,person,plan,state,{at=null,headi
     for(const _ of hits)await deps.resolveQueueHead(state,reports,hit=>hit.actorUuid===actor.uuid?{onLoss}:{});
   } catch(error) {
     const outcome=saved?"landed":saving?savedOutcome(state,deps.encounter,actor,person):"absent",hit=`${actor.name}'s collision with ${name}`;
-    const facts=`${rollReport(formula,ram)}; ${result.personDamage} damage to ${name}, ${ownDamage} to the vehicle`;
+    const facts=`${rollReport(formula,ram)}${spike?`, bumper spikes ${rollReport("1d6",spike)}`:""}; ${result.personDamage} damage to ${name}, ${ownDamage} to the vehicle`;
     if(outcome==="absent") {
       // Nothing of it stays in memory for a later save.
       state.collisionContacts=earlier.contacts;state.pending=earlier.pending;

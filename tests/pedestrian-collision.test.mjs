@@ -4,6 +4,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {pedestrianCollision,pedestrianImpact,pedestrianImpactSpeed} from "../module/rules/pedestrian-collision.mjs";
 import {encounter,collisionPreview,previewMove,movementPreviewFeedback,phaseKey} from "../module/services/gameplay.mjs";
+import {fallStartRecord} from "../module/rules/falls.mjs";
 import {movementPreviewText} from "../module/sheets/movement-preview.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,gm,owner,gmNotices} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
@@ -146,7 +147,7 @@ test("a loss of control on the hazard stops the move's automation before the nex
   const [report]=await withDice([6,1,4,4,4],()=>f.go());
   assert.match(report,/Second: hit after loss of control on hitting Walker; not applied/);assert.equal(second.system.health.value,30);assert.ok(f.car.system.turnState.crash);
 });
-test("vehicle damage applies through a weak facing and the hazard needs no able driver",async()=>{
+test("the hazard needs no able driver",async()=>{
   const f=await meeting();f.p.system.health.value=1;f.car.system.driverId=f.p.id;
   assert.match(await f.go(),/D3 hazard/);assert.notEqual(f.car.system.handling,3);
 });
@@ -170,4 +171,16 @@ test("impact armor halves the damage; the GM's facing sets the type",async()=>{
   const taken=30-f.ped.system.health.value+6-f.ped.system.bodyArmor.value;assert.ok(taken>0&&taken<=Math.ceil(full/2),`${taken} of ${full}`);
   resetGameplay();const g=await meeting({y:4.9}),pick=sideA=>collisionPreview(g.car,{tokenUuid:g.source.uuid,targetUuid:g.walker.uuid,type:"auto",sideA}).text;
   assert.match(pick("right"),/sideswipe on the right/);assert.match(pick("front"),/t-bone on the front/);
+});
+test("blades already used in a passing strike this phase add nothing to a later hit",async()=>{
+  const f=await meeting({x:2.625,presets:["bodyBlades"]});
+  await f.go();await f.go();f.walker.y=f.source.y+25;
+  assert.match(await command("cycleBladePass",f.car,{targetUuid:f.walker.uuid}),/body blades/);
+  f.walker.x=237.5;f.walker.y=f.source.y+25;
+  const text=collisionPreview(f.car,{tokenUuid:f.source.uuid,targetUuid:f.walker.uuid,type:"auto",sideA:"front"}).text;
+  assert.match(text,/^Ready/);assert.doesNotMatch(text,/body blades/);
+});
+test("a falling vehicle passes over people",async()=>{
+  const f=await meeting();f.car.system.turnState.falling=fallStartRecord({heightInches:1,speed:60,at:{turn:1,phase:1},id:"fall"});
+  const report=await f.go();assert.doesNotMatch(report,/Walker/);assert.equal(f.ped.system.health.value,30);
 });

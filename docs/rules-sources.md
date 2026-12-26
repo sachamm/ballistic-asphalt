@@ -1797,7 +1797,54 @@ Implementation policies (not settled source contracts):
   Its excess goes to the underbody hit. Fall damage to tires is not intercepted
   by wheelguards and causes no damage hazard; tire-loss consequences follow the
   ordinary tire rules when the hits resolve.
-- Movement during the fall is left to the GM. The record only times the impact.
+- Movement and weapon fire during the fall: see Moving and firing while
+  falling, below.
+
+### Moving and firing while falling, December 25, 2026
+
+Issue #37, after a live check found a falling vehicle could still brake, turn
+and fire without a penalty. Rechecked on the page image of Classic 2014, p. 16,
+the Falling text:
+- A vehicle cannot accelerate, decelerate, maneuver or jump while in flight,
+  and its weapons fire at −2.
+- It keeps going forward meanwhile. The printed example has a car at 20 mph
+  drive off a 1" cliff and hit the ground after 2" of forward movement, at the
+  start of its move in the landing phase. A vehicle that goes over by its side
+  or end continues at its original speed.
+
+So from the moment a fall is recorded, by the GM or over an edge Wall, until
+the GM resolves its impact:
+- Speed changes and every move but a straight one are refused, and so are a
+  special maneuver's later stages, spinout recovery and evening out. Once the
+  impact phase arrives, straight moves and crash travel are refused too until
+  the impact is resolved.
+- Nothing else slows or speeds it up: coasting, lost wheels, engine faults, a
+  steep road, water, scheduled deceleration and a skid's slowdown wait or are
+  skipped, as in a jump flight.
+- All weapon fire that takes the −2 in a jump flight takes it in a fall, and
+  gravel or oil below no longer counts.
+- The vehicle goes over no edge again during the fall. The record keeps the
+  ids of the edge Walls it went over (`edges`). Crossing any other edge is
+  reported to the GM and records no new drop.
+
+Implementation policies (not settled source contracts):
+- Sacha's 2026-12-23 decisions for a vehicle in flight (issue #205) are read as
+  covering a fall: personal weapons and thrown grenades used aboard take the
+  −2, and dropped weapons have no effect.
+- A special maneuver under way when the vehicle drops is kept and waits for the
+  landing. The GM waives the movement it cannot make.
+
+Open, for Sacha:
+- Road fields, terrain and other counters under a falling vehicle still affect
+  it as if it were on the ground. A jump flight touches no ground.
+- A vehicle that lands with its rear still behind the edge can go over that
+  edge again when it next moves. The page does not say where such a vehicle's
+  counter stands after it lands.
+
+Code: `offGround` in `module/rules/airborne.mjs`, `requireFallMovement` and
+`requireStillFalling` in `module/rules/falls.mjs`. Tests:
+`tests/falling-controls.test.mjs`, which presses the sheet's own buttons as the
+vehicle's owner.
 
 ### Ramp markers, December 22, 2026
 
@@ -11186,6 +11233,8 @@ vehicle's damage modifier.
 5. *Rolling vehicles* hurt people they roll over, with no hazard check: they are already out of control.
 6. *Bootlegger.* Page 18 rates a car in one at 15 mph with its leading side as its front, so it hits at 15 mph.
 7. *A sideways stop* hits at the speed it has left where it struck. A skid hits at the speed it began with.
+
+A vehicle in flight or falling passes over people.
 
 **Left to the GM, with a message.** A person in cover; a person already under the counter when the move begins; a
 person a vehicle lands on after a jump or vault; anyone past the point where control was lost. The GM's vehicle
