@@ -58,7 +58,7 @@ export async function climb(person,payload,state,user,{climbables,roll,rollRepor
   if(!same(current,seen))throw new Error("Something changed while this climb was rolled; nothing was applied. Try again.");
   const turn=`${state.id}:${state.turn}`,before=facts(now());
   const next={lastFired:turn,pedestrian:{...data,ditchClimb:null,movedPhase:pedestrianPhase(state),phase:pedestrianPhase(state),spent:0.25,movementTurn:turn,turnMoved:0.25,turnBudget:0.25,
-    climb:outcome.height>0?{encounter:state.id,region:target.id,name:target.name,height:outcome.height,top}:null,
+    climb:outcome.height>0?{encounter:state.id,region:target.id,name:target.name,height:outcome.height,top:Math.max(top,outcome.height)}:null,
     ...(outcome.falls?{prone:true,pace:"stationary",standingUntil:null}:{})}};
   const ended=outcome.falls?`falls ${height} ft and lands prone; ${injury?`${rollReport(fall.formula,injury)}: ${damage} damage`:"no injury from that height"}`
     :outcome.result.success?outcome.height===0?"back on the ground":outcome.height===top&&direction==="up"?`at the top, ${top} ft up`:`now ${outcome.height} of ${top} ft up`

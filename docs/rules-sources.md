@@ -5919,7 +5919,8 @@ amount").
   this turn. A failure on the ground is never a fall.
 - *Part of the way up* they can't step, drop prone, board a vehicle or handle an obstacle. They may still fire in a turn
   without a check.
-- *At the top* they may step about on what they climbed. Leaving it means climbing down. This is how a fence is crossed:
+- *At the top* they may step about on what they climbed, and onto anything climbable of the same height that joins it.
+  Water, ditches and rubble on the ground don't affect those steps. Leaving it means climbing down. This is how a fence is crossed:
   up, a step across, and down.
 - *Others.* Nobody runs into a climber from the ground, and a vehicle's path past one is reported for the GM instead of
   being applied. Range, blasts, fire and smoke ignore the height.

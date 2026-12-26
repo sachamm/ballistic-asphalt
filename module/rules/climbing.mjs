@@ -13,7 +13,7 @@ export const CLIMB_FALL_MARGIN=5;
 const NEEDED=7,FEET_PER_INCH=15,tidy=feet=>Math.round(feet*1e6)/1e6;
 
 /** Where this person is on a climb in this encounter: {region, name, height, top} in feet, or null on the ground. */
-export const climbRecord=(data,state)=>data?.climb&&data.climb.encounter===state?.id&&data.climb.height>0?data.climb:null;
+export const climbRecord=(data,state)=>data?.climb&&state?.active&&data.climb.encounter===state.id&&data.climb.height>0?data.climb:null;
 /** Whether they are part of the way up, holding on. At the top they stand on what they climbed. */
 export const partWayUp=(data,state)=>{const up=climbRecord(data,state);return Boolean(up)&&up.height<up.top;};
 export const climbText=up=>`${up.height} of ${up.top} ft up ${up.name}`;

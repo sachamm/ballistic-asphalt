@@ -83,16 +83,19 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   // ground is an ordinary step (Sacha's ruling, 2026-12-24).
   // Movement declined earlier this turn rules the step out, through an explicit
   // marker, since a crawler can decline in a phase that allots it nothing.
-  const sources=terrainRegionSources(token.parent,token),{regions,unsupported}=sceneTerrainRegions(sources,geometry.scale);
+  // At the top of a climb (#15) nothing on the ground is read, and the steps stay on what was climbed or on something
+  // joined to it of the same height; getting off is climbing down.
+  const up=climbRecord(data,state),placed=terrainRegionSources(token.parent,token),scenery=sceneTerrainRegions(placed,geometry.scale);
+  const footing=up?scenery.regions.filter(region=>(region.id===up.region||region.climb&&region.climbFeet===up.top)&&besideClimb({...geometry,pose:preview},region)):[];
+  if(up&&!footing.length)throw new Error(`That step leaves ${up.name}. ${offGroundRefusal(up)}`);
+  const stood=footing.find(region=>region.id===up.region)??footing[0];
+  const sources=up?[]:placed,{regions,unsupported}=up?{regions:[],unsupported:[]}:scenery;
   const rubble=rubbleUnder(regions,[preview]).map(region=>region.name);
   // A rubble Region whose shape cannot be read is named rather than skipped silently.
   const rubbleIds=new Set(sources.filter(source=>source.terrain?.kind==="rubble").map(source=>source.id));
   const notes=unsupported.filter(entry=>rubbleIds.has(entry.id)).map(entry=>`${entry.name}: rubble ignored; ${entry.reason}`);
   // Sacha's house rule for water and ditches (2026-12-24, #278), by the squares the step leaves and enters.
   const from=pedestrianTerrainAt(regions,geometry.pose),to=pedestrianTerrainAt(regions,preview);
-  // At the top of a climb the steps stay on what was climbed (#15); getting off it is climbing down.
-  const up=climbRecord(data,state);
-  if(up&&!regions.some(region=>region.id===up.region&&besideClimb({...geometry,pose:preview},region)))throw new Error(`That step leaves ${up.name}. ${offGroundRefusal(up)}`);
   const water=waterStepEffect(from,to);
   if(water.refusal)throw new Error(water.refusal);
   const ditchRefusal=ditchStepRefusal(ditchesLeft(from,to),data.ditchClimb,{encounter:state.id,now:phaseStamp(state),pose:geometry.pose});
@@ -144,7 +147,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   const turnMoved=(sameTurn?data.turnMoved??0:0)+0.25;
   // The record and the counter are two documents. Each write is confirmed by reading it back, as for a vehicle's ordinary move (#98, #35): a counter
   // that does not move puts the record back, so nothing is spent and nothing below runs. The counter is compared within the Token's pixel rounding.
-  const priorRecord=foundry.utils.deepClone(data),nextRecord={...data,...(rubble.length?{rubbleTurn:movementTurn}:{}),ditchClimb:null,...(bunker.length?{cover:"safe",bunker:bunker.join(", ")}:{}),movedPhase:pedestrianPhase(state),lastStep:{encounter:state.id,turn:state.turn,at:phaseStamp(state),dx:payload.dx,dy:payload.dy,...(rubble.length?{rubble:true}:{})},phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved,turnBudget:rubble.length?turnMoved:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system)/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path]};
+  const priorRecord=foundry.utils.deepClone(data),nextRecord={...data,...(up?{climb:{...up,region:stood.id,name:stood.name}}:{}),...(rubble.length?{rubbleTurn:movementTurn}:{}),ditchClimb:null,...(bunker.length?{cover:"safe",bunker:bunker.join(", ")}:{}),movedPhase:pedestrianPhase(state),lastStep:{encounter:state.id,turn:state.turn,at:phaseStamp(state),dx:payload.dx,dy:payload.dy,...(rubble.length?{rubble:true}:{})},phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved,turnBudget:rubble.length?turnMoved:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system)/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path]};
   const inches=at=>`${Math.round(at.x*1000)/1000} in, ${Math.round(at.y*1000)/1000} in`,near=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<=savedPositionTolerance(geometry.scale);
   try{await moveOnGround({name:actor.name,subject:"pedestrian",readTurn:()=>actor.system.pedestrian??{},turnState:nextRecord,saveTurn:()=>actor.update({"system.pedestrian":replace(foundry.utils.deepClone(nextRecord))}),restoreTurn:()=>actor.update({"system.pedestrian":replace(foundry.utils.deepClone(priorRecord))}),moveToken:()=>updatePose(token,preview,geometry.scale),readToken:()=>tokenPose(token).pose,original:geometry.pose,intended:preview,samePosition:near,where:inches});}
   catch(error) {

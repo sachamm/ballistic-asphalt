@@ -59,6 +59,9 @@ function paceRefusal(system,state,paces) {
 export function pedestrianControlsContext({sheetId,person,state,paces=[],rubbleOnScene=false,terrainHere=null}) {
   const empty=Object.fromEntries(Object.entries(CONTROLS).map(([key,label])=>[key,{label,text:"",id:`${sheetId}-pedestrian-${key}-unavailable`}]));
   if(!state?.active||person.system.onFoot===false)return {pedestrianHelp:empty,pedestrianTerrain:"",pedestrianClimb:""};
+  // Up something they climbed (#15), the ground below doesn't affect a step.
+  const up=climbRecord(person.system.pedestrian,state);
+  if(up){terrainHere=null;rubbleOnScene=false;}
   const system=person.system,participant=Boolean(state.participants?.includes(person.uuid));
   const refusal=action=>pedestrianActionRefusal(system,action,state,{participant});
   const text={
@@ -72,6 +75,5 @@ export function pedestrianControlsContext({sheetId,person,state,paces=[],rubbleO
     climb:refusal("climbDitch")??(terrainHere?climbStartRefusal(terrainHere,system.pedestrian?.ditchClimb,{encounter:state.id,now:phaseStamp(state),pose:terrainHere.pose})??"":""),
     climbObject:refusal("climb")??wholeTurnRefusal(system,state,"climbing","Climbing")??""
   };
-  const up=climbRecord(system.pedestrian,state);
   return {pedestrianClimb:up?`${climbText(up)}.`:"",pedestrianHelp:Object.fromEntries(Object.entries(empty).map(([key,entry])=>[key,{...entry,text:text[key]}])),pedestrianTerrain:pedestrianTerrainNote(system,state,terrainHere)};
 }

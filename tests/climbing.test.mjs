@@ -124,3 +124,15 @@ test("a vehicle's path past a climber is reported for the GM, not applied",async
   const counter=token(car,385,500,0),state=encounter();state.participants.push(car.uuid);await game.settings.set("ballistic-asphalt","encounter",state);car.system.speed=50;f.p.system.pedestrian.pace="stationary";scene.regions.length=0;
   assert.match(await command("move",car,{kind:"straight",distance:1,tokenUuid:counter.uuid}),/crosses someone 7\.5 of 15 ft up Tower; not applied/);assert.equal(f.p.system.health.value,3);
 });
+
+test("at the top the ground below is ignored, and a joined object of the same height carries on",async()=>{
+  const f=await climber();mark("Lake",{kind:"water",depthFeet:9},300,300,400);mark("Gully",{kind:"ditch",widthFeet:9,hasRamp:false},390,390,45);mark("Heap",{kind:"rubble"},420,390,60);
+  mark("Annex",{kind:"climb",climb:"fence",climbFeet:15},475,400);f.aloft(15);f.foot.x=425;
+  const steps=async count=>{for(let done=0;done<count;){const before=f.foot.x;try{assert.doesNotMatch(await command("movePedestrian",f.p,{dx:1,dy:0,tokenUuid:f.foot.uuid}),/half speed|rubble|climbed out/);}catch(error){if(!/No quarter-inch step/.test(error.message))throw error;await phases(1);}if(f.foot.x!==before)done++;}};
+  await steps(3);assert.equal(f.foot.x,500);assert.equal(f.p.system.pedestrian.climb.name,"Annex");assert.equal(f.height(),15);
+});
+
+test("a map height lowered below the climber still reads sensibly",async()=>{
+  const f=await climber();f.aloft(11.25);f.region.source.flags["ballistic-asphalt"].terrain.climbFeet=7.5;rolls(7);
+  assert.match(await f.act("down"),/no progress/);assert.equal(f.p.system.pedestrian.climb.top,11.25);
+});
