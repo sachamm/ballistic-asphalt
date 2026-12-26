@@ -37,6 +37,12 @@ test("spikes that miss land to the side and long or short, one distance roll for
   assert.equal(f.weapon.system.ammunition.value,9);
 });
 
+test("a roll under the table's minimum says what it counts as",async()=>{
+  const f=await projector();dice(3,4,0);
+  assert.match(await f.fire({modifier:-3}),/along 1d6-1 \[0\] = 0, counted as 1 quarter-inch squares/);
+  assert.deepEqual(centers(),[[4.25,8.75]]);
+});
+
 test("a hit still lands on its square and rolls nothing more",async()=>{
   const f=await projector(),left=dice(10,6);await f.fire();
   assert.deepEqual(centers(),[[4.25,9]]);assert.equal(left.length,1);
