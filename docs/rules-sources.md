@@ -6208,19 +6208,23 @@ a 10 take them 11.25 ft up in three turns. A 3 then misses by 5: they fall 11.25
 This covers climbing falls only. Falling damage to people in general is still open (see "Explicit GM personal-fall
 amount").
 
-**Our readings, for Sacha to confirm or change.**
+**Sacha's rulings on the first version, December 25, 2026.**
+1. Someone knocked out part of the way up falls from the height reached, hurt as by a failed climb.
+2. A climber's lowest point, against a vehicle's height, decides whether they collide, and it counts for range, blasts,
+   fire and smoke. See "A climber's height" below.
+3. The readings below stand.
+
+**Our readings, all confirmed by Sacha on December 25, 2026.**
 - *The last climb* is shorter when the height isn't a multiple of 3.75 ft.
 - *Starting.* The climber stands, not sprinting, resting, carrying an obstacle or on stairs, and hasn't moved or fired
   this turn. A failure on the ground is never a fall.
-- *Part of the way up* they can't step, drop prone, board a vehicle or handle an obstacle. They may still fire in a turn
-  without a check.
+- *Part of the way up* they can't step, change pace or drop prone. They may still fire in a turn without a check.
 - *At the top* they may step about on what they climbed, and onto anything climbable of the same height that joins it.
-  Water, ditches and rubble on the ground don't affect those steps. Leaving it means climbing down. This is how a fence is crossed:
-  up, a step across, and down.
-- *Others.* Nobody runs into a climber from the ground, and a vehicle's path past one is reported for the GM instead of
-  being applied. Range, blasts, fire and smoke ignore the height.
-- *Knocked out.* Someone who passes out up there stays where they are until the GM decides. The GM's **Put on the ground**
-  takes any climber down without a roll or damage.
+  Each step passes over it and ends on it or at its edge, so nobody walks along its outside. A heavy arena wall stops
+  them, as on the ground. Water, ditches and rubble below don't affect those steps. Leaving it means climbing down. This
+  is how a fence is crossed: up, a step across, and down.
+- *Off the ground at all*, part of the way up or at the top, they can't board a vehicle, handle an obstacle or walk a cycle.
+- *The GM's* **Put on the ground** takes any climber down without a roll or damage.
 - *Between encounters* no height is kept.
 - *No height on the map* refuses the climb before any roll. A Region saved with only a grade keeps working for the plain
   check.
@@ -6229,7 +6233,51 @@ amount").
 movement and firing action, and any fall. The injury is queued in one save of the encounter, so it can't apply twice; if
 that save fails, the report tells the GM the amount to record.
 
-Pure rules: `module/rules/climbing.mjs`. Service: `module/services/climbing.mjs`. Tests: `tests/climbing.test.mjs`.
+#### Knocked out part of the way up
+
+They fall as soon as the command or phase end that knocked them out is done, and land prone. The dead land without a
+roll. Someone only stunned holds on, and someone at the top lies where they are. In a world saved before this rule, a
+climber already unconscious part of the way up falls after the next command. One save of the encounter records the fall
+and queues the injury; the landing is then written. If that write fails it is tried again after the next command, and
+nothing is rolled or applied twice.
+
+#### A climber's height
+
+Sacha's ruling 2 above. A climber's lowest point is the height they have climbed, over their counter's own elevation. They
+are 5 ft tall from there, as in lines of fire. Heights are compared only where someone is up a climb; everything else is
+as it was.
+
+- *Vehicles.* A vehicle on the ground hits a climber whose lowest point is below its top, exactly as it hits anyone on
+  foot. Otherwise it passes under, and the report says so. Its top is `vehicleHeightFeet`. A falling or jumping vehicle
+  hits a climber where their heights meet.
+- *Runners* are 5 ft tall, so they run into someone 3.75 ft up and pass under anyone higher. Walkers may pass under too.
+- *Smoke, gas and fire* reach 10 ft above the floor they lie on, as clouds do for lines of fire. That covers tear gas,
+  paint, burning oil, flame clouds and bursting smoke clouds. A climber is in one if their lowest point is below its top
+  and their head above its floor, by the elevation saved on their counter.
+- *Lines of fire* run to and from the climber's real height, through clouds or over them. The penalty for a higher
+  target and the limit on steep shots (p. 37) count it. A miss at or by a climber doesn't carry on, as it wasn't level.
+
+**Our readings where the rules had no height. Not yet confirmed.**
+- *Range* to or from a climber is the straight line between the two lowest points, at 15 ft to the inch. A steep shot's
+  limit still uses the distance on the map, as p. 37 does. A throw or launch by a climber is measured the same way, and
+  they can't set a grenade down on the ground by hand.
+- *Blasts.* A grenade, mine or exploding vehicle is on the ground, and its reach is measured in a straight line to the
+  nearest part of the climber, counting the elevation saved on the counter it came from or went off at. A mine
+  or cloud bomb on the road is at its level's floor. A missile that comes down short counts as on the ground under the climber. A burst on a climber, or
+  a grenade still in their hands, is at their lowest point, so people below may be out of its reach. An exploding vehicle and a bursting cloud are as tall as they are.
+- *What lies on the ground* (oil, spikes, mines, ice) does nothing to someone up a climb. A mine's burst still can.
+- *Hand to hand.* A blow, or a vehicle's blades in passing, needs the two heights to meet.
+- *Hit but awake*, a climber holds on.
+- *In the way.* A climb is refused, before any roll, if it would bring the climber into someone's space. After a fall
+  onto a person or a vehicle, anyone in the same space may step clear, or head away from its middle if one step
+  isn't enough.
+
+**Not changed.** Vehicles, people and walls between two others still block a shot or shield from a blast at any height,
+except that a turret fires over shorter vehicles (#37), and a climber counts as tall as they stand there.
+A thrown grenade still lands on the ground, not on top of what was climbed.
+
+Pure rules: `module/rules/climbing.mjs`. Services: `module/services/climbing.mjs` and
+`module/services/climb-height.mjs`. Tests: `tests/climbing.test.mjs` and `tests/climber-height.test.mjs`.
 
 ## Contests of skill
 
@@ -12145,6 +12193,8 @@ jump meets them. A falling or vaulting vehicle hits those whose height it is at,
 on. People a jump's path crosses are named for the GM until the height of a jump is ruled. See "Hitting things while
 falling or jumping".
 
+**Someone up a climb** is hit only if their lowest point is below the vehicle's top; see "A climber's height".
+
 **Left to the GM, with a message.** A person in cover; a person already under the counter when the move begins; a
 person a jump's path crosses; anyone past the point where control was lost. The GM's vehicle
 collision control now takes a person on foot as its target and resolves the same hit. The GM also moves the person's
@@ -12210,7 +12260,7 @@ damage modifier at 1/5. It leaves out how one starts, its type and its speed.
 **Example.** Two people running at each other at 12.5 mph meet at 25 mph, so one die is rolled: a 5 or 6 costs each of
 them 1 point. At 17.5 mph each it is 35 mph and two dice.
 
-**Our readings, for Sacha to confirm or change.**
+**Our readings, all confirmed by Sacha on December 25, 2026.**
 - *Direction.* A person has no facing, so the way they are going is that of their last step, if it was within the last
   five phases and they haven't stopped, fired or finished moving since. Someone who can't move now (unconscious,
   resting, getting up, boarding or busy with a task) counts as standing still. Within 45 degrees of the runner's own way is
@@ -12220,7 +12270,8 @@ them 1 point. At 17.5 mph each it is 35 mph and two dice.
 - *Staying in contact.* As on p. 20, two people still beside each other after a collision don't collide again. That ends
   at the end of a phase in which they have parted.
 - *Who.* Anyone alive on foot in the encounter, lying down or unconscious included. The step stays refused into a dead
-  person, someone in complete cover or peeking, and someone outside the encounter.
+  person, someone in complete cover or peeking, and someone outside the encounter. Someone up a climb is hit only if
+  their lowest point is below the runner's 5 ft ("A climber's height").
 - *Not running.* Someone carrying an obstacle, and a step through rubble.
 - *Deep water* halves the speeds counted, as it does the movement.
 - If a step reaches several people, the first one reached is hit.
