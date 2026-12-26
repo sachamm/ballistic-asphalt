@@ -2,6 +2,15 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New personal weapons from the Compendium (pp. 31, 48–49): one-shot
+  anti-aircraft missile launcher ($1,000, 5 GE, 4d6, to-hit 7 vs aerial
+  targets / 11 vs grounded targets, 1 shot disposable, 2" burst, full damage
+  to vehicles) and portable flamethrower (PFT: $750 empty / $875 loaded, 5 GE,
+  1d6, to-hit 6, 5 shots at $25 each, 50 lb empty / 75 lb loaded, 1 space
+  cargo, 5" max range, fire modifier 3 / burn duration 2, standard smoke cloud
+  toward target, halves pedestrian speed while carried, 2 DP hit on 1–2 with
+  fatal explosion + random smoke cloud on a 1 on a second die).
+
 - New personal weapons from the Compendium (pp. 47–48): single-barrel and
   double-barrel gyrosluggers (GS1: $1,200, 2 GE, 1 shot; GS2: $1,500, 3 GE,
   2 shots; to-hit 8, full damage to vehicles, eligible for folding stocks and
@@ -47,6 +56,9 @@
   vehicular plastic armor intercepting front hits on 1–4 for on-foot
   pedestrians, −1 to hand-weapon fire), and portable searchlight ($100, 2 GE,
   4 seconds full intensity at to-hit 7, $5 recharge).
+
+- Underbody mine blasts now hit a latched wind shell. Reflective and
+  fireproof lining reduces eligible damage until the lining wears out.
 
 - A cycle without a sidecar can fit an armored wind shell. It improves
   speed and high-speed handling. Riders can raise, latch or jettison it
