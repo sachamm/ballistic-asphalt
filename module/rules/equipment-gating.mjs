@@ -31,6 +31,7 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   computerGunner: "Computer gunner joined to a weapon, given a target by word of mouth, and fired as a gunner of skill 0",
   jettisonSidecar: "Cycle sidecar jettison release",
   operateSearchlight: "Night searchlight tracking or blinding roll by a crew member",
+  switchStealth: "Switch vehicle stealth on or off",
   switchOverdrive: "Overdrive engaged or disengaged by a crew member as a firing action",
   triggerCapacitors: "Acceleration capacitors triggered by a crew member as a firing action",
   deployStation: "Earth station set up in two turns, or stowed, by a crew member",
@@ -148,6 +149,8 @@ function classifyPreset(presetId, preset) {
       readyActions = ["setIffCode"];
     } else if (kind === "radarJammer") {
       readyActions = ["switchJammer"];
+    } else if (kind === "stealthCar" || kind === "stealthCycle") {
+      readyActions = ["switchStealth"];
     } else if (kind === "overdrive") {
       readyActions = ["switchOverdrive"];
     } else if (kind === "capacitor") {

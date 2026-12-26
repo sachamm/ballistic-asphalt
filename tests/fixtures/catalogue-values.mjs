@@ -333,6 +333,7 @@ export const VEHICLE_ENTRIES=[
     vehicleCamera:[1500,25,0.5,1],
     largeVehicleCamera:[1700,25,1,1],
     surgeProtector:[250,0,0,1],
+    stealthCar:[6000,150,1,1],stealthCycle:[3000,75,1,1],
     tintedWindows:[500,0,0,1]
   }},
   {publication:"catalog-from-hell-1992",page:19,rows:{
