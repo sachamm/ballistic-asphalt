@@ -159,3 +159,18 @@ test("someone fighting on foot counts as an opponent when their vehicle took no 
 });
 
 test("a skill award without its skill is refused",()=>assert.throws(()=>awardTotals([{type:"specific",amount:1}]),/needs its skill/));
+
+test("someone who got out before their vehicle left can still win on foot",()=>{
+  const facts=duel({vehicles:[car("A",["ann","gus"],{left:true,aboard:["gus"]}),car("B",["bob"],{out:{reason:"destroyed",by:foot("ann")}})],people:[person("ann",{footAttack:true}),person("gus"),person("bob")],attacks:[{from:"A",to:"B"},{from:"ann",to:"B"}]});
+  const result=fightAwards(facts),row=id=>result.people.find(entry=>entry.id===id);
+  assert.equal(result.winner,"A");assert.equal(row("ann").winner,true);assert.equal(row("gus").winner,false);
+  assert.ok(!keys(result,"ann").includes("leftArena"));assert.ok(keys(result,"gus").includes("leftArena"));
+});
+
+test("a rescued crew member's awards do not hang on the order of the vehicles",()=>{
+  const beaten=car("R",["rae"],{side:"red",aboard:[],out:{reason:"destroyed",by:by("B",["bob"])}}),rescuer=car("A",["ann","rae"],{side:"red"}),foe=car("B",["bob"],{out:{reason:"destroyed",by:by("A",["ann","rae"])}});
+  const facts=vehicles=>duel({vehicles,people:[person("ann"),person("rae"),person("bob")],attacks:[{from:"B",to:"R"},{from:"A",to:"B"}]});
+  const one=fightAwards(facts([beaten,rescuer,foe])),other=fightAwards(facts([rescuer,beaten,foe]));
+  for(const id of ["ann","rae","bob"])assert.deepEqual(keys(one,id),keys(other,id),id);
+  assert.equal(keys(one,"rae").filter(key=>key==="lostVehicle").length,1);assert.ok(keys(one,"rae").includes("arenaWin"));
+});

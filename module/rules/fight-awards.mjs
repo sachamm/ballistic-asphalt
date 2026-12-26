@@ -50,10 +50,11 @@ const occupantPrestige=value=>value>20?2:value>=15?1:0;
  *   kind      "arena" or "road"
  *   counts    whether it counts for prestige (see witnessed)
  *   vehicles  [{id,name,side,crew:[person id],driver:{person,skill}|null,gunners:[person id],out:null|{reason,by},
- *             left,working,salvageable}]
+ *             left,working,salvageable,aboard:[person id]}]
  *             out.by: null or {vehicle,person,skill,hand,driver:{person,skill}|null,crew:[person id]}, the attack credited
  *             with it as it stood when made; vehicle is null for someone on foot.
- *             left: it got away. working: it can still both move and fire.
+ *             left: it got away. working: it can still both move and fire. crew: everyone who was in it during the fight.
+ *             aboard: those in it at the end, the whole crew when not given.
  *   people    [{id,name,side,prestige,kills,hurt,dead,death,onFoot,footAttack,out,left,quit}]
  *             kills: earlier confirmed kills. onFoot: went into combat on foot, never in a vehicle of this fight.
  *             footAttack: attacked with a hand weapon outside a vehicle. out: null or {by}, killed or knocked out while
@@ -61,7 +62,7 @@ const occupantPrestige=value=>value>20?2:value>=15?1:0;
  *   attacks   [{from:id,to:id}] between vehicles and people on foot, hits and misses alike
  * An empty `side` is a side of its own.
  */
-export function fightAwards({kind,counts,vehicles=[],people=[],attacks=[]}) {
+export function fightAwards({kind,counts=kind==="arena",vehicles=[],people=[],attacks=[]}) {
   choice(kind,Object.keys(FIGHT_KINDS),"kind of fight");
   const vehicle=new Map(vehicles.map(entry=>[entry.id,entry])),person=new Map(people.map(entry=>[entry.id,entry]));
   const unit=id=>vehicle.get(id)??person.get(id);
@@ -87,8 +88,12 @@ export function fightAwards({kind,counts,vehicles=[],people=[],attacks=[]}) {
 
   // Who took part, and with what.
   const taking=new Map();
-  for(const entry of vehicles)if(inCombat(entry.id))for(const id of entry.crew)if(person.has(id))taking.set(id,entry);
+  for(const entry of vehicles)if(inCombat(entry.id))for(const id of entry.crew)if(person.has(id)&&!taking.has(id))taking.set(id,entry);
   for(const entry of people)if(!taking.has(entry.id)&&inCombat(entry.id))taking.set(entry.id,null);
+
+  // Who got away: on their own, or in a vehicle that did. Someone who had got out of it before is still in the fight.
+  const aboard=entry=>new Set(entry.aboard??entry.crew),gone=new Set(people.filter(entry=>entry.left).map(entry=>entry.id));
+  for(const entry of vehicles)if(entry.left)for(const id of aboard(entry))gone.add(id);
 
   // The sides, and which of them still has someone in the fight. A side wins when it is the only one left standing.
   const standing=new Set(),units=new Map();
@@ -97,14 +102,14 @@ export function fightAwards({kind,counts,vehicles=[],people=[],attacks=[]}) {
     // Someone who got out of a vehicle that was in combat is not another opponent when the odds are counted.
     const own=person.has(entry.id)&&Boolean(taking.get(entry.id));
     if(!own)units.set(sideOf(entry),(units.get(sideOf(entry))??0)+1);
-    if(!entry.out&&!entry.left&&!entry.dead)standing.add(sideOf(entry));
+    if(!entry.out&&!entry.left&&!gone.has(entry.id)&&!entry.dead)standing.add(sideOf(entry));
   }
   const winner=units.size>1&&standing.size===1?[...standing][0]:null;
   const outnumbered=winner!==null&&[...units].filter(([side])=>side!==winner).reduce((sum,[,count])=>sum+count,0)>units.get(winner);
 
-  for(const [id,ride] of taking) {
+  for(const id of taking.keys()) {
     const entry=person.get(id),row=results.get(id);
-    row.winner=winner!==null&&!entry.dead&&!entry.left&&!ride?.left&&sideOf(ride??entry)===winner;
+    row.winner=winner!==null&&!entry.dead&&!gone.has(id)&&sideOf(entry)===winner;
     prestige(id,1,"combat","Entered combat");
     if(row.winner)prestige(id,2,"win","Won the event");
     if(entry.footAttack)prestige(id,1,"footAttack","Attacked with hand weapons outside a vehicle");
@@ -118,14 +123,15 @@ export function fightAwards({kind,counts,vehicles=[],people=[],attacks=[]}) {
   for(const entry of vehicles) {
     if(!inCombat(entry.id))continue;
     if(entry.driver)point(entry.driver.person,entry.driver.skill,1,"drove","Drove a vehicle in combat and survived");
-    for(const id of entry.gunners??[])point(id,"gunnery",1,"gunner","Entered combat in control of a weapon");
-    for(const id of entry.crew)if(taking.get(id)===entry&&!person.get(id).dead) {
+    for(const id of new Set(entry.gunners??[]))point(id,"gunnery",1,"gunner","Entered combat in control of a weapon");
+    // Each vehicle beaten is a loss for all who were its crew, whichever other one they were in.
+    for(const id of new Set(entry.crew))if(person.has(id)&&!person.get(id).dead) {
       if(entry.out)prestige(id,person.get(id).hurt?-2:-1,"lostVehicle",person.get(id).hurt?"Vehicle beaten; survived with injury":"Vehicle beaten; survived unhurt");
-      else if(kind==="arena"&&entry.left&&entry.working)prestige(id,-1,"leftArena","Left the arena in a vehicle that could still move and fire");
+      else if(kind==="arena"&&entry.left&&entry.working&&aboard(entry).has(id))prestige(id,-1,"leftArena","Left the arena in a vehicle that could still move and fire");
     }
   }
   for(const {target,by} of kills) {
-    const riders=by.vehicle?(by.crew??[]).filter(id=>person.has(id)):[by.person];
+    const riders=by.vehicle?[...new Set(by.crew??[])].filter(id=>person.has(id)):[by.person];
     const highest=Math.max(0,...target.crew.map(id=>person.get(id)?.prestige??0)),extra=occupantPrestige(highest);
     // Hand weapons fired from a vehicle earn no skill points (p. 38); the kill is still the vehicle's.
     if(!by.vehicle)point(by.person,by.skill,VEHICLE_KILL_ON_FOOT,"footKill",`Beat ${target.name} on foot`);

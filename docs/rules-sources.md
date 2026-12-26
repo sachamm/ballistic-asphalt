@@ -13254,6 +13254,7 @@ place; otherwise nobody in it gains or loses any.
 8. The bonus for a famous foe goes by the highest prestige aboard, once for each vehicle.
 9. Someone who dies earns no skill points. Their prestige still counts, with the loss for the death; the loss for the
    vehicle is not added to it. A death is an ordinary one unless the GM says otherwise.
+   Someone who was in two vehicles that were beaten bears the loss of each.
 10. Getting out of a vehicle and fighting on is not going into combat on foot. The +1 for hand weapons still applies.
 
 Tests: `tests/fight-awards.test.mjs`.
