@@ -83,3 +83,10 @@ test("doors in the back of a cab cost 200 with no weight or space, and need a tr
   assert.ok(build({bed:"",cabDoors:true}).errors.includes("Back doors in a cab need a load bed to open into."));
   assert.ok(construction({body:"van",cabDoors:true}).errors.includes("Only a truck's cab takes back doors."));
 });
+
+test("in play braking throws no die for the bed",async()=>{
+  const record=await rig([["Barrels",4],["Tools",2],["Girders",30]]);
+  record.system.speed=50;record.system.handling=-4;
+  assert.doesNotMatch(await command("speed",record,{speed:35}),/open bed/);
+  assert.deepEqual(dropped(record),[]);
+});

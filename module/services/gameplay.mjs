@@ -1895,7 +1895,8 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {cra
   // A queued hit's check (progress) writes its step's marker with it.
   await dice.save();
   // What the same write also saves, checked again now that the dice are in.
-  if(also)Object.assign(update,also());
+  // Item changes of both are kept: what fell from the bed and what the caller saves.
+  if(also){const more=also(),items=[...(update.items??[]),...(more.items??[])];Object.assign(update,more,items.length?{items}:{});}
   await stepUpdate(actor,progress,step,update,`${actor.name}: the control check`,undefined,base);
   return `${outcome.summary}${spill?.summary??""}`;
 }
