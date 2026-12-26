@@ -461,4 +461,34 @@ test("Codex P2 fixes: trailer path contacts, detach preserves spent movement, co
   await command("next");
   assert.equal(tr.system.tires[0].value,tireBefore-3);
   assert.equal(game.settings.get("ballistic-asphalt","encounter").pending.length,0);
+
+  // smm-auto-review P2 #2 & #3: 20 mph reverse jackknife spans non-adjacent movement phases (2 -> 4), breaks coupling on 2nd movement phase, and flips travelHeading by 180 deg.
+  await command("end");
+  await command("coupleTrailer",car,{uncouple:true});
+  await command("coupleTrailer",car,{repair:true});
+  await command("coupleTrailer",tr,{repair:true});
+  await carTok.update({x:1200,y:1200,rotation:0});
+  await command("coupleTrailer",car,{trailerUuid:tr.uuid});
+  await command("start");
+  await rammer.update({"system.speed":0});
+  await bystander.update({"system.speed":0});
+  await car.update({"system.speed":-20});
+  await tr.update({"system.speed":-20});
+  // Phase 1 at -20 mph is the 1st movement phase (schedule [1,0,1,0,0]); phase 2 has 0 movement; phase 3 is the 2nd movement phase.
+  const setRevJK=()=>trTok.update({x:carTok.x-150,y:carTok.y+20,rotation:110});
+  await setRevJK();
+  const savedRoll=globalThis.Roll;
+  globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){const n=/^2d6/i.test(this.formula)?2:1;this.total=n===2?12:1;this.dice=[{results:Array.from({length:n},()=>({result:n===2?6:1,active:true}))}];return this;}};
+  try {
+    await command("move",car,{kind:"straight",distance:1});
+    assert.equal(car.system.tow.jackknifePhases,1);
+    await command("next"); // Phase 2: 0 movement at -20 mph
+    await command("next"); // Phase 3: 2nd consecutive movement phase -> must NOT reset priorPhases!
+    await setRevJK();
+    await command("move",car,{kind:"straight",distance:1});
+    assert.equal(car.system.tow.hitchBroken,true);
+    assert.equal(car.system.tow.trailerUuid,"");
+    // Phase 3 movement was already consumed while coupled -> advancing to Phase 4 succeeds without demanding a second move from the trailer!
+    await command("next");
+  } finally {globalThis.Roll=savedRoll;}
 });

@@ -1944,7 +1944,7 @@ const catalogLandingDeps=(actor,counter,local,state)=>{
     askew:()=>{const travel=local.crash?.travelHeading;if(!Number.isFinite(travel))return false;const turn=Math.abs(((travel-heading)%360+540)%360-180);return turn>0.5;},
     facts:target=>clone({...controlFacts(state,heading,counter)(target),oil:counter?oilAt(counter,state):false,...(counter?iceFact(counter,state):{}),brakeControl:installedWorking(target.items.contents,"brakeControl"),...shockFact(target)}),
     control:(seen,difficulty,dice,{table,lost=false})=>controlOutcome(seen,difficulty,table,state,dice,{lost,design:actor.system.design}),
-    detachTrailer:(target,crash,h)=>applyTable3Detach(target,crash,state,{reason:"Crash Table 3 jump landing",heading:h}),
+    detachTrailer:(target,crash,h)=>applyTable3Detach(target,crash,state,{reason:"Crash Table 3 jump landing",heading:h??heading}),
     spill:(met,dice)=>openBedSpill(actor,met,dice,false)};
 };
 // The landing of a jump under either rule set, or of a fall under the Catalog From Hell rules, and then the ground
@@ -4492,11 +4492,11 @@ async function updateTires(actor,tires,state,heading,options) {
       if(trailerEvents.forcedCrash) {
         if(stepDone(towedBy,progress,"tireCrash")!==undefined){summaries.push(`${towedBy.name}: the trailer tire-loss crash from this hit already applied`);return summaries;}
         onLoss?.();
-        const facts=controlFacts(state,heading),base=progress?stepBase(towedBy,facts):null,seen=base?.seen??facts(towedBy),dice=stepDice(progress,"tireCrash",roll);
-        const {update,crashRoll,crash}=await directCrash(seen,state,dice,{difficulty:6,skill:seen.skill,inherit:options?.inherit!==false,now:options?.now===true});
+        const facts=controlFacts(state,undefined),base=progress?stepBase(towedBy,facts):null,seen=base?.seen??facts(towedBy),dice=stepDice(progress,"tireCrash",roll);
+        const {update,crashRoll,crash,saved}=await directCrash(seen,state,dice,{difficulty:6,skill:seen.skill,inherit:options?.inherit!==false,now:options?.now===true});
         await dice.save();
         await stepUpdate(towedBy,progress,"tireCrash",{"system.handlingClass":Math.min(towedBy.system.handlingClass,-3),"system.handling":Math.min(towedBy.system.handling,-3),...update},`${towedBy.name}: the trailer tire-loss crash`,undefined,base);
-        summaries.push(`${towedBy.name}: trailer lost all tires on one side (HC -3), Crash Table 3 ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${crash.kind==="hitchBreak"?"hitch break":crash.kind}`);
+        summaries.push(`${towedBy.name}: trailer lost all tires on one side (HC -3), Crash Table 3 ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${crash.kind==="hitchBreak"?"hitch break":saved?crash.kind:`${towedBy.system.turnState.crash?.kind??crash.kind} retained over ${crash.kind}`}`);
         summaries.push(...await applyTable3Detach(towedBy,crash,state,{reason:"Crash Table 3 trailer tire loss",heading:seen.heading,now:options?.now===true}));
       } else for(const hazard of trailerEvents.hazards) {
         summaries.push(`${towedBy.name} (trailer tire loss): ${await controlOnce(towedBy,progress,`tireHazard-${hazard.corner}`,"this trailer tire-loss hazard",()=>applyControl(towedBy,hazard.difficulty,2,state,heading,{crashTable:3,at:options?.at??null,onLoss,inherit:options?.inherit!==false,now:options?.now===true,progress,step:`tireHazard-${hazard.corner}`}))}`);
@@ -4637,6 +4637,10 @@ async function recoverSpin(actor,payload,state,user) {
     Object.assign(turn,{spinReverse:true,lastDirection:-1});result="the spin stops with the vehicle facing backward: it now moves in reverse";
   } else if(check.success){Object.assign(turn,{lastDirection:1});result="the spin stops and the vehicle drives on";}
   await actor.update({"system.turnState":replace(turn),...(check.success?{"system.speed":facing==="backward"?-speed:speed}:{}),...(outcome?{"system.handling":outcome.update["system.handling"]}:{}),...(spill?.changes.length?{items:spill.changes}:{})});
+  if(check.success&&facing==="backward") {
+    const coupled=coupledTrailerActor(actor);
+    if(coupled&&coupled.system.speed!==actor.system.speed)await coupled.update({"system.speed":actor.system.speed});
+  }
   if(outcome?.crash?.trailerLoose) {
     const detachNotes=await applyTable3Detach(actor,outcome.crash,state,{reason:"Crash Table 3 spin recovery",heading:travel});
     if(detachNotes.length)result+=`; ${detachNotes.join("; ")}`;

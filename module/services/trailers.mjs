@@ -10,6 +10,7 @@ import {
 } from "../rules/trailer-movement.mjs";
 import {crashResult} from "../rules/handling.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {movementSchedule} from "../rules/movement.mjs";
 import {counterCorners,overlaps,sweptPoses} from "../rules/geometry.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {finite} from "../rules/validation.mjs";
@@ -310,14 +311,24 @@ export async function followCoupledTrailer(towActor,towToken,movePayload,state,d
   const rawPrior=towActor.system.tow?.jackknifePhases??0;
   const lastPhase=towActor.system.tow?.jackknifeLastPhase??"";
   const samePhase=lastPhase===currentPhase;
-  // Reset consecutive jackknife phase count if an entire movement phase elapsed without a jackknifed move.
+  // Reset consecutive jackknife phase count only if an intervening phase with non-zero movement allowance elapsed without a jackknifed move.
   let priorPhases=rawPrior;
   if(!samePhase&&rawPrior>0) {
     const parts=String(lastPhase).split(":");
     const lastTurn=Number(parts[parts.length-2]),lastP=Number(parts[parts.length-1]);
     const sameEnc=parts.slice(0,-2).join(":")===String(state.id??"");
     const lastStamp=sameEnc&&Number.isInteger(lastTurn)&&Number.isInteger(lastP)&&lastTurn>=1&&lastP>=1&&lastP<=5?phaseStamp({turn:lastTurn,phase:lastP}):null;
-    if(lastStamp===null||phaseStamp(state)-lastStamp>1)priorPhases=0;
+    const nowStamp=phaseStamp(state);
+    if(lastStamp===null||nowStamp<=lastStamp) {
+      priorPhases=0;
+    } else if(nowStamp-lastStamp>1) {
+      const schedule=movementSchedule(towActor.system.speed??0);
+      let skippedMovePhase=false;
+      for(let s=lastStamp+1;s<nowStamp;s++) {
+        if((schedule[s%5]??0)>0){skippedMovePhase=true;break;}
+      }
+      if(skippedMovePhase)priorPhases=0;
+    }
   }
   // Two sub-inch moves in the same phase do not double-count as two consecutive phases (Compendium p. 17).
   const alreadyCheckedThisPhase=jackknifed&&cause==="maneuver"&&samePhase&&priorPhases>0;
@@ -347,7 +358,7 @@ export async function followCoupledTrailer(towActor,towToken,movePayload,state,d
         await trailer.update({"system.tow.tongueDP":0,"system.tow.tongueBroken":true});
         notes.push(`${trailer.name}'s tongue breaks`);
       }
-      notes.push(...await detachTrailerInPlay(towActor,trailer,state,{reason:"jackknife break",travelHeading:towShape.pose.rotation,roll:deps.roll,damageVehicle:deps.damageVehicle}));
+      notes.push(...await detachTrailerInPlay(towActor,trailer,state,{reason:"jackknife break",travelHeading:(towShape.pose.rotation+(reverse?180:0))%360,roll:deps.roll,damageVehicle:deps.damageVehicle}));
       await deps.refreshPerformance(towActor);
     }
   }
@@ -357,8 +368,10 @@ export async function followCoupledTrailer(towActor,towToken,movePayload,state,d
 /** End-of-turn step for loose car trailers: slows 15 mph/turn (preserving sign) and takes tongue-ground damage at the new speed (p. 17). */
 export async function looseTrailerEndTurn(actor,state,{roll,damageVehicle}) {
   if(!isCarTrailer(actor.system.design?.body)||actor.system.tow?.loose!==true)return [];
+  const ts=actor.system.turnState??{};
+  if(ts.airborne||ts.falling||(ts.crash?.kind==="vault"&&ts.crash.started))return [];
   // A rolling loose trailer already takes 20 mph/turn roll deceleration; only a controlled loose trailer slows 15 mph/turn (p. 17).
-  if(["spin","roll"].includes(actor.system.turnState?.crash?.kind)) {
+  if(["spin","roll"].includes(ts.crash?.kind)) {
     if((actor.system.speed??0)===0)await actor.update({"system.tow.loose":false,"system.tow.looseSpeed":0});
     return [];
   }
