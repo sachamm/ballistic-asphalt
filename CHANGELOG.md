@@ -162,6 +162,10 @@
   ram or a scrape lands on the cab or the bed by where the cab ends; weapons
   fire from their own section; a truck that loses control braking goes to the
   second crash table.
+- A truck's open bed loaded past its safe figure may shed its load at a D3
+  maneuver or hazard (#28, trucks still unoffered): the die, what stays and
+  what falls are resolved with the control check. Doors in the back of a cab
+  are in the designer's sums.
 - Truck combustion engines and the truck turbocharger are built for buses:
   four engines rated by the weight they move, with fuel, tanks, faults and
   mileage as for a car engine. Buses are still not offered in the designer.

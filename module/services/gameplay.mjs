@@ -85,7 +85,7 @@ import {settleDrowning,settleDrowningOutside,clearDrowned,dryOutPlants} from "./
 import {plantDrowned} from "../rules/drowning.mjs";
 import {gasEngineOf,fuelTankItem,motiveSupply,engineAccelerationRefusal,fuelTankPart,beamBatteryPart,isGasEngine,GAS_SOURCE,ENGINE_MOD_NAMES,engineModSource} from "../rules/gasoline.mjs";
 import {gasEndTurn,gasHitPaths,settleGasoline,faultedPerformance} from "./gasoline.mjs";
-import {isOversizedBody,TRUCK_BRAKING_CRASH_TABLE} from "../rules/oversized.mjs";
+import {isOversizedBody,TRUCK_BRAKING_CRASH_TABLE,SPILL_DIFFICULTY,spillChance,bedSpill} from "../rules/oversized.mjs";
 import {speedLimits,turboUpdate,boostEndTurn,openBoostBottle,surgeEndTurn} from "./engine-boost.mjs";
 import {triggerCapacitors} from "./capacitor.mjs";
 import {capacitorsFitted,capacitorsCounted,plantDpChange} from "../rules/capacitor.mjs";
@@ -1829,11 +1829,29 @@ async function packBatteryTurn(person,state) {
   }
   return reports;
 }
+// An overloaded open bed at a hard maneuver or hazard (Compendium 1990 p. 61): the die, and the two dice of spaces
+// that stay when the load goes. The dice are the step's own, so a retry replays them; what falls is marked dropped
+// in the same write as the control check. Braking is not a maneuver for this.
+async function openBedSpill(actor,stated,dice,braking) {
+  const design=actor.system.design;
+  if(braking||stated<SPILL_DIFFICULTY||!isTruckBody(design.body)||design.bed!=="open")return null;
+  const over=designFor(actor).bedOverload??0,chance=spillChance(over);
+  if(!chance)return null;
+  const die=(await dice("1d6")).total;
+  const loose=actor.items.contents.filter(insideCargo),rows=loose.map(item=>({id:item.id,spaces:(item.system.spaces??0)*(item.system.quantity??1)}));
+  const keep=die<=chance?(await dice("2d6")).total:0,result=bedSpill({over,die,keep,cargo:rows});
+  const lead=`; open bed ${over} spaces over its safe load, 1d6 ${die} against ${chance}`;
+  if(!result.falls)return {changes:[],summary:`${lead}: the load holds`};
+  const fallen=loose.filter(item=>result.fallen.includes(item.id));
+  return {changes:fallen.map(item=>itemChange(item.id,{"system.dropped":true})),
+    summary:`${lead}: the load falls, 2d6 ${keep} spaces may stay (${result.kept} do)${fallen.length?`; fallen: ${fallen.map(item=>item.name).join(", ")}. GM: place it on the road behind the truck as an obstacle`:""}`};
+}
 async function applyControl(actor, difficulty, table, state, travelHeading, {crashTable=null,road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null,flip=false,aloft=false,now=false,also=null,queued=Boolean(progress)}={}) {
   // The road under a vehicle in the air does nothing until it lands (#37): it adds nothing to the difficulty or to
   // the crash roll. `aloft` marks a hit on the move that takes it off the ground, before the fall is saved.
   if(actor.system.turnState?.falling!=null)aloft=true;
   if(aloft)road=false;
+  const stated=difficulty;
   // The step's dice: kept before the write and replayed on any retry.
   const dice=stepDice(progress,step,roll);
   // Under the Catalog From Hell rule set a hazard met in the air is not rolled when it happens (p. 152; #37): its
@@ -1859,6 +1877,8 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {cra
   // driven: a hazard that needs an able driver, checked after the refresh's wait; one now unable skips it (recorded), unless the step already has dice, a plan or a base.
   if(driven&&!seen.able){if(progress&&["dice","plan","base"].some(kind=>stepResult(progress,`${kind}:${step}`)!==undefined))throw new Error(`${actor.name}: the control check this hit began is no longer due (its driver changed); nothing more was applied. ${RECONCILE}`);if(progress)await keepResult(progress,step,{skipped:true});return "";}
   const outcome=await controlOutcome(seen,difficulty,table,state,dice,{crashTable,road,braking,crashModifier,forceCrash,lost,onLoss,inherit,surface,flip,aloft,now,design:actor.system.design}),update=outcome.update;difficulty=outcome.difficulty;
+  const spill=aloft?null:await openBedSpill(actor,stated,dice,braking);
+  if(spill?.changes.length)update.items=[...(update.items??[]),...spill.changes];
   if(braking) {
     // Rapid braking is this phase's maneuver, even when control is retained.
     // Persist the effective D once, including weather/oil and working ABS.
@@ -1873,7 +1893,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {cra
   // What the same write also saves, checked again now that the dice are in.
   if(also)Object.assign(update,also());
   await stepUpdate(actor,progress,step,update,`${actor.name}: the control check`,undefined,base);
-  return outcome.summary;
+  return `${outcome.summary}${spill?.summary??""}`;
 }
 
 // A control check's outcome from its facts and dice, without writing.
