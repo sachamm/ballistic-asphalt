@@ -128,7 +128,7 @@ async function loadLauncher(actor,payload,state,user,deps) {
   // Rounds are only sold for a launcher that could fire them; setup may still repair or unload.
   if(paid&&!personalLauncherClip(item))personalLauncherLimits(item.system);
   const written={ammunition:plan.ammunition.value,capacity:item.system.ammunition.max,grenadeRounds:plan.nextRounds,lastFired:item.system.lastFired??""};
-  const step=personalLauncherClip(item)?tracked("the clip's rounds",item,clipState,clipChanges,{...written,cost:personalLauncherClipCost(plan.nextRounds)},[...LAUNCHER_FIELDS,"cost"]):tracked("the launcher's rounds",item,launcherState,launcherChanges,written,LAUNCHER_FIELDS);
+  const step=personalLauncherClip(item)?tracked("the clip's rounds",item,clipState,clipChanges,{...written,cost:personalLauncherClipCost(plan.nextRounds,item.system.clipType||"standard")},[...LAUNCHER_FIELDS,"cost"]):tracked("the launcher's rounds",item,launcherState,launcherChanges,written,LAUNCHER_FIELDS);
   // An encounter that started while the launcher write was pending undoes the load.
   const settled=()=>{
     if(fresh(state,deps).active)throw new Error("An encounter started while the launcher was being loaded; nothing was loaded.");

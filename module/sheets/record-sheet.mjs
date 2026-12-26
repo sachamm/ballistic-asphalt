@@ -1650,7 +1650,7 @@ function recordSheet(Base) {
         quote();
       };
       select.addEventListener("change",quote,listenerOptions);purchaseMount?.addEventListener("change",quote,listenerOptions);this.element.querySelector('[data-input="purchaseSidecar"]')?.addEventListener("change",quote,listenerOptions);purchaseCorner?.addEventListener("change",quote,listenerOptions);
-      bindEquipmentKeys({search,select,clear:()=>{this._rememberControls();filter();}},listenerOptions);
+      bindEquipmentKeys({search,select,clear:()=>{filter();this._rememberControls();}},listenerOptions);
       search.addEventListener("input",filter,listenerOptions);type.addEventListener("change",filter,listenerOptions);filter();
       this._bindPurchaseAvailability(listenerOptions);
       this._restoreRecordFocus();this._restoreRecordSelection();
@@ -1693,8 +1693,8 @@ function recordSheet(Base) {
     }
     // The typed grenades, in load order, for a launcher or one of its clips.
     _launcherRounds(itemId) {return String(this._input(`launcherRounds-${itemId}`)??"").split(",").map(entry=>entry.trim()).filter(Boolean);}
-    // A launcher's clip takes the grenades listed beside the launcher and has one size.
-    _clipInput(target) {const itemId=target.dataset.itemId;return target.dataset.launcher==="true"?{itemId,clipType:"standard",rounds:this._launcherRounds(itemId)}:{itemId,clipType:this._input("personalClipType")};}
+    // A launcher's clip takes the grenades listed beside the launcher.
+    _clipInput(target) {const itemId=target.dataset.itemId;return {itemId,clipType:this._input("personalClipType"),...(target.dataset.launcher==="true"?{rounds:this._launcherRounds(itemId)}:{})};}
     _tokenUuid() {return this.document?.type==="vehicle"?sceneSourceView(this._sceneSourceState()).uuid:this._characterCounter();}
     // A character acts through its own (unlinked) counter, its one selected
     // counter, or its only counter on the viewed scene. Otherwise (several and
