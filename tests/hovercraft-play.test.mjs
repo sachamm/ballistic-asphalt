@@ -3,6 +3,7 @@
 import test, {beforeEach, after} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay, vehicle, driver, command} from "./support/gameplay-fixture.mjs";
+import {execute, encounter, phaseKey} from "../module/services/gameplay.mjs";
 import {BODIES} from "../module/rules/construction.mjs";
 import {HOVER_BODIES, hoverBodyRow} from "../module/rules/hovercraft.mjs";
 import {hoverManeuverModifier, hoverAccelerationRefusal, hoverSheetStatus} from "../module/services/hovercraft.mjs";
@@ -65,10 +66,30 @@ test("hoverVectorAccelerate updates speed, vector heading, side-thrust hazard an
   assert.equal(craft.system.turnState.hover.vectorHeading, 30);
   assert.equal(craft.system.handling, 2);
 
-  // Turning ignition off refuses powered vector thrust.
+  // Second thrust in the same turn is refused (as is a standard speed change in the same turn).
+  await assert.rejects(command("hoverVectorAccelerate", craft, {acceleration: 5}), /once per turn/i);
+  await assert.rejects(command("speed", craft, {speed: 40}), /already changed|once per turn/i);
+
+  // Advance to turn 2 to test power/fuel checks and non-GM heading forge refusal.
+  for (let i = 0; i < 5; i++) {
+    await command("skipMovement", craft, {});
+    await command("next", craft, {});
+  }
+
+  // Non-GM owner cannot forge facing or vectorHeading.
+  const playerUser = {id: "player1", isGM: false};
+  craft.testUserPermission = () => true;
+  await assert.rejects(execute({action: "hoverVectorAccelerate", actorUuid: craft.uuid, payload: {phase: phaseKey(encounter()), acceleration: 5, vectorHeading: 180}}, playerUser), /Only the GM may override/i);
+  await assert.rejects(execute({action: "hoverRotate", actorUuid: craft.uuid, payload: {phase: phaseKey(encounter()), angle: 30, facing: 180}}, playerUser), /Only the GM may override/i);
+
+  // Turning ignition off or draining power refuses powered vector thrust.
   craft.system.ignition = {running: false};
   await assert.rejects(command("hoverVectorAccelerate", craft, {acceleration: 5}), /running operational power unit/i);
   craft.system.ignition = {running: true};
+  const savedPower = craft.system.power.value;
+  craft.system.power.value = 0;
+  await assert.rejects(command("hoverVectorAccelerate", craft, {acceleration: 5}), /running operational power unit/i);
+  craft.system.power.value = savedPower;
 
   // Non-hovercraft vehicle is refused.
   const carPilot = driver("Car Driver");
@@ -120,15 +141,26 @@ test("hoverEmergencyBrake drags skirts or shuts off power, damaging skirts/under
   assert.equal(craft.system.handling, 1);
   assert.equal(craft.system.turnState.hover.skirts.rear.value, 16);
 
-  // Power shutoff: -30 mph, 2d6=8 to all skirts, 1d6=5 to underbody (15 -> 10), D5 hazard, plenum collapses.
+  // Power shutoff: -30 mph, 2d6=8 to all skirts, 1d6=5 to underbody (15 -> 10), D5 hazard, plenum collapses, ignition stops.
   queueRolls(8, 5);
   const off = await command("hoverEmergencyBrake", craft, {mode: "powerOff"});
   assert.match(off, /powerOff braking.*-30 mph to 15 mph.*D5.*plenum collapsed/i);
   assert.equal(craft.system.speed, 15);
   assert.equal(craft.system.armor.underbody.value, 10);
   assert.equal(craft.system.turnState.hover.plenumCollapsed, true);
+  assert.equal(craft.system.ignition.running, false);
   assert.match(hoverAccelerationRefusal(craft.system), /plenum chamber has collapsed/i);
+  await assert.rejects(command("speed", craft, {speed: 25}), /running operational power unit/i);
+  craft.system.ignition.running = true;
   await assert.rejects(command("speed", craft, {speed: 25}), /plenum chamber has collapsed/i);
+
+  // Reverse speed sign is preserved on emergency braking, and duplicate skirt positions are deduplicated.
+  craft.system.speed = -20;
+  const beforeRear = craft.system.turnState.hover.skirts.rear.value;
+  queueRolls(3);
+  await command("hoverEmergencyBrake", craft, {mode: "trailingAndAdjacent", skirts: ["rear", "rear"]});
+  assert.equal(craft.system.speed, -10);
+  assert.equal(craft.system.turnState.hover.skirts.rear.value, Math.max(0, beforeRear - 3));
 });
 
 test("hoverDamagePart handles thrust fan loss, lift fan plenum collapse and oversized vs small skirt loss", async () => {
@@ -196,7 +228,7 @@ test("hoverCrash, phase-5 turn end deceleration, encounter restart persistence a
   assert.equal(craft.system.speed, 0);
   assert.equal(craft.system.turnState.hover.spinout, false);
 
-  // Natural coasting: speed 25 without thrust loses 5 mph at turn end; using thrust prevents natural coasting.
+  // Natural coasting: speed 25 without thrust loses 5 mph at turn end; using vector thrust or standard speed prevents coasting.
   craft.system.speed = 25;
   await advanceTurn();
   assert.equal(craft.system.speed, 20);
@@ -204,14 +236,22 @@ test("hoverCrash, phase-5 turn end deceleration, encounter restart persistence a
   assert.equal(craft.system.speed, 25);
   await advanceTurn();
   assert.equal(craft.system.speed, 25);
+  await command("speed", craft, {speed: 30});
+  await advanceTurn();
+  assert.equal(craft.system.speed, 30);
 
-  // Destroy lift fan -> plenum collapses; restart encounter and confirm collapsed plenum persists while thrustUsedTurn resets.
+  // Destroy a thrust fan (-1 HC) and lift fan -> plenum collapses; restart encounter and confirm both HC loss and plenum collapse persist.
+  const hcBefore = craft.system.handlingClass;
+  await command("hoverDamagePart", craft, {part: "thrustFan", fanIndex: 0, roll: 6});
+  await command("hoverDamagePart", craft, {part: "thrustFan", fanIndex: 0, roll: 6});
+  assert.equal(craft.system.handlingClass, hcBefore - 1);
   queueRolls(7, 3);
   await command("hoverDamagePart", craft, {part: "liftFan", roll: 6});
   await command("hoverDamagePart", craft, {part: "liftFan", roll: 6});
   assert.equal(craft.system.turnState.hover.plenumCollapsed, true);
   await command("end", craft, {});
   await command("start", craft, {});
+  assert.equal(craft.system.handlingClass, hcBefore - 1);
   assert.equal(craft.system.turnState.hover.plenumCollapsed, true);
   assert.equal(craft.system.turnState.hover.liftFanAlive, false);
   assert.equal(craft.system.turnState.hover.thrustUsedTurn, undefined);
