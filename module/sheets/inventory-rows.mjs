@@ -16,6 +16,6 @@ export function inventoryRows(actor,{sell=false}={}) {
 // through, for the weapon named in `item`, taking no time. The saved entry itself is left as it is.
 const PAID_LOADS=new Set(["loadRounds","loadGrenadeLauncher"]);
 export function serviceLogRows(actor) {
-  return (actor.system.service?.log??[]).map(entry=>PAID_LOADS.has(entry?.operation)&&entry.success===undefined
+  return (actor.system.service?.log??[]).map(entry=>PAID_LOADS.has(entry?.operation)&&entry.success==null
     ?{...entry,target:entry.target??entry.item??"",minutes:entry.minutes??0,success:true}:entry);
 }
