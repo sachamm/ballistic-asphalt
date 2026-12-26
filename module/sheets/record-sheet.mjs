@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {reserveItem,workingReserves,reserveCharge} from "../rules/laser-reserve.mjs";
+import {reserveItem,workingReserves,reserveCharge,reserveOrder} from "../rules/laser-reserve.mjs";
 import {aquaticPanel} from "../services/aquatic-gear.mjs";
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
@@ -3076,7 +3076,7 @@ function overdriveView(actor,state) {
 }
 function reserveRows(actor) {
   const items=actor.items.contents,working=workingReserves(actor.system,items);
-  return items.filter(reserveItem).map((item,index)=>{
+  return items.filter(reserveItem).sort(reserveOrder).map((item,index)=>{
     const value=reserveCharge(item),online=working.includes(item);
     return {id:item.id,label:item.name+" "+(index+1),value,capacity:LASER_BATTERY.powerUnits,offline:!online,
       recharge:online&&actor.system.initialized&&value<LASER_BATTERY.powerUnits};

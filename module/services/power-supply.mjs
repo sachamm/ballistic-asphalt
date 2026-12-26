@@ -66,9 +66,11 @@ export async function powerService(actor,payload,roll) {
   // The trip's own figures are checked first, so a bad speed is reported as one.
   const driveUnits=tripPower({max:own,topSpeed,speed,miles}),sensors=payload.sensors??[],sensorUnits=sensorTripPower(actor.items.contents,sensors,miles/speed);
   const used=driveUnits+sensorUnits,drain=sensorUnits?sensorDrain(sensors):0;
-  const reserve=reservePower(actor.system,actor.items.contents);
-  if(reserve&&driveUnits+Math.max(0,sensorUnits-reserve)>value)
-    throw new Error("This trip needs "+driveUnits+" propulsion units plus "+sensorUnits+" sensor units. Only the plant can power propulsion.");
+  const reserve=sensorUnits?reservePower(actor.system,actor.items.contents):0;
+  if(reserve&&driveUnits>value)
+    throw new Error("This trip needs "+driveUnits+" propulsion units. The plant has "+value+" and only the plant can power travel.");
+  if(reserve&&used>value+reserve)
+    throw new Error("The sensors need "+sensorUnits+" units. After propulsion, the plant and batteries can supply "+(value+reserve-driveUnits)+".");
   if(!reserve&&used>value)throw new Error(`This trip needs ${used} power units and ${value} are left: about ${drain?Math.floor(value/(own*speed/(topSpeed*100)+drain/speed)+1e-9):powerRange({value,max:own,topSpeed,speed})} miles at ${speed} mph${drain?" with those sensors on":""}.`);
   const plan=electronicsDrain(actor.system,actor.items.contents,sensorUnits,driveUnits);
   const minutes=Math.round(miles/speed*60),left=plan.fields["system.power.value"]??value,trip=`${miles} miles at ${speed} mph, ${used} power units${sensorUnits?` (${sensorUnits} for ${sensors.map(kind=>SENSORS[kind].label).join(", ")})`:""}`;

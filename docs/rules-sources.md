@@ -162,7 +162,7 @@ A separate $10 service restores one battery in two minutes. Charging the plant l
 The battery shares the plant's component armor and is lost with the plant. A short that empties a surviving
 plant leaves the battery charged. Only the plant powers travel. Lasers, other powered weapons and metered
 electronics (including trip sensors, jamming and remote driving controls) can draw on the reserve.
-For predictable spending we draw from working batteries in item ID order, then from the plant. A single
+The sheet lists batteries in item ID order. We draw from working batteries in that order, then from the plant. A single
 volley may split the cost. The needle gun's existing half-unit credit still belongs to the weapons.
 Combustion vehicles keep their existing battery arrangement.
 

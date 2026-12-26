@@ -59,12 +59,22 @@ test("the reserve is priced separately, adds no traction power and remains attac
   assert.equal(total(),0);await settleDependents(a);assert.equal(cell.system.durability.value,0);
 });
 
+test("trailers refuse a reserve before installation",async()=>{
+  const p=driver("Pilot"),a=vehicle("Trailer",p);
+  game.actors.push(p,a);
+  for(const body of ["trailerMini","semiFlatbed"]){
+    a.system.design.body=body;
+    await assert.rejects(fit(a,battery),/trailer cannot fit/i);
+    assert.equal(a.items.length,0);
+  }
+});
+
 test("combustion engines retain their existing store and cannot fit the electric accessory",async()=>{
-  const {a,plant}=await setup();
+  const {a,plant}=await setup(battery);
   a.system.design.plant="gas200";plant.system.gas={engine:"gas200"};
   assert.equal(electronicsPower(a.system,a.items.contents),a.system.power.value);
   await assert.rejects(fit(a,battery),/combustion/);
-  assert.ok(designFor(a).errors.some(reason=>reason.includes("electric power plant")));
+  assert.equal(designFor(a).errors.filter(reason=>reason.includes("The electric laser reserve requires")).length,1);
 });
 
 test("a laser fires with no traction charge, then draws the balance from the plant",async()=>{
@@ -86,6 +96,7 @@ test("two batteries supply one linked volley, with no partial debit when short",
   const {a,gear:[,first,second,link],shoot}=await setup(battery,"laser","laser","weaponLink");
   await command("configureLink",a,{itemId:link.id,members:[first.id,second.id]});
   const cells=workingReserves(a.system,a.items.contents);
+  assert.deepEqual(workingReserves(a.system,[...a.items.contents].reverse()),cells);
   cells[0].system.power.value=2;cells[1].system.power.value=1;
   a.system.power.value=0;
   await command("start");
@@ -123,7 +134,11 @@ test("a trip can spend reserve units on its radar but never on movement",async()
   const trip=()=>command("service",a,{operation:"trip",speed:50,miles:50,sensors:["radar"]});
   a.system.power.value=drive-1;
   await assert.rejects(trip(),/propulsion/);assert.equal(cell.system.power.value,100);
-  a.system.power.value=drive;await trip();
+  await assert.rejects(command("service",a,{operation:"trip",speed:50,miles:50}),/about [0-9]+ miles at 50 mph/);
+  a.system.power.value=drive;cell.system.power.value=9;
+  await assert.rejects(trip(),/sensors need 10 units.*can supply 9/);
+  assert.deepEqual([a.system.power.value,cell.system.power.value],[drive,9]);
+  cell.system.power.value=100;await trip();
   assert.deepEqual([a.system.power.value,cell.system.power.value],[0,90]);
 });
 

@@ -9,12 +9,13 @@ export const reserveItem=item=>(item.system??item).kind===RESERVE_KIND;
 const installed=item=>item?.system&&reserveItem(item)&&item.system.location!=="cargo"&&!item.system.onSidecar&&
   (item.system.quantity??1)===1;
 export const reserveCharge=item=>Math.max(0,Math.min(LASER_BATTERY.powerUnits,Math.floor(item.system.power?.value??0)));
+// A stable draw and display order on every client, even after an inventory sort.
+const id=item=>item.id??item._id;
+export const reserveOrder=(a,b)=>id(a)<id(b)?-1:id(a)>id(b)?1:0;
 export const workingReserves=(vehicle,items)=>{
   const fitted=items.filter(item=>installed(item)&&item.system.durability?.value>0);
   if(!fitted.length||isGasEngine(vehicle.design?.plant)||gasEngineOf(items)||!installedWorking(items,"plant"))return [];
-  // Stable order on different clients, including after an inventory sort.
-  const id=item=>item.id??item._id;
-  return fitted.sort((a,b)=>id(a)<id(b)?-1:id(a)>id(b)?1:0);
+  return fitted.sort(reserveOrder);
 };
 export const reservePower=(vehicle,items)=>workingReserves(vehicle,items).reduce((sum,item)=>sum+reserveCharge(item),0);
 export const electronicsPower=(vehicle,items)=>(vehicle?.power?.value??0)+reservePower(vehicle,items);

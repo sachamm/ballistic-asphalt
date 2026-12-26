@@ -346,11 +346,11 @@ export function construction(options) {
   fittings.push(...mount.fittings);
   errors.push(...mount.errors);
   const body=options.body??"midsize";
-  for(const battery of (options.items??[]).filter(reserveItem)) {
-    const data=battery.system??battery;
-    if(isGasEngine(options.plant)||isCarTrailer(body)||isSemiTrailer(body))errors.push("The electric laser reserve requires an electric power plant.");
-    if(data.location==="cargo"||data.onSidecar||(data.quantity??1)!==1)errors.push("Fit each laser reserve separately beside the main power plant.");
-  }
+  const reserves=(options.items??[]).filter(reserveItem).map(item=>item.system??item);
+  if(reserves.length&&(isGasEngine(options.plant)||isCarTrailer(body)||isSemiTrailer(body)))
+    errors.push("The electric laser reserve requires an electric power plant.");
+  if(reserves.some(data=>data.location==="cargo"||data.onSidecar||(data.quantity??1)!==1))
+    errors.push("Fit each laser reserve separately beside the main power plant.");
   if((options.items??[]).some(item=>(item.system??item).kind==="torpedoDecoy"&&(item.system??item).location!=="cargo"&&
     (vehicleFamily(body)!=="boat"||(item.system??item).mount!=="rear")))errors.push("Fit a floating decoy at a boat's stern.");
   errors.push(...chuteErrors(options),...foilErrors(body,options.items??[]));
