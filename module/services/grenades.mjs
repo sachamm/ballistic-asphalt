@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
 import {paintPenalty} from "../rules/field-guns.mjs";
-import {turretGunnerBonus,turretGunnerRefusal} from "../rules/turrets.mjs";
+import {turretGunnerBonus,turretGunnerRefusal,isTurretMount,turretBlockedEnd,TURRET_BLOCKED} from "../rules/turrets.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {jammerOn} from "./radar-jammer.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
@@ -46,6 +46,7 @@ import {recordCrewAction} from "./linked-deployments.mjs";
 import {blastFixedObstacles,recordedBlastRoll,recordedBlastPosition} from "./grenade-obstacles.mjs";
 import {grenadeItemRefusal,occupiedVehicleRefusal,vehicleThrowRefusal,vehicleTimerRefusal} from "../rules/grenade-readiness.mjs";
 import {fieldReachesLevel,fieldLevelData,blastLevels,levelsMeet} from "../rules/field-levels.mjs";
+import {grenadeSource,noteQueued} from "./fight-record.mjs";
 import {levelOf} from "./evening-out.mjs";
 import {arenaWallSegments,lowWallShields} from "./scene-walls.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
@@ -666,7 +667,7 @@ async function detonate(grenade,scene,state,deps) {
   // goes off again: the field it already placed is kept, not placed a second time (#35).
   const placed=[...(scene.drawings?.contents??scene.drawings??[])].some(drawing=>grenade.id!=null&&drawing.getFlag?.("ballistic-asphalt","hazard")?.grenade===grenade.id);
   if(placed){commit();return `${report}${report?" ":""}${grenade.type} grenade: its ${size}-inch field was already placed.`;}
-  const created=await scene.createEmbeddedDocuments("Drawing",[{x:(point.x-size/2)*scale,y:(point.y-size/2)*scale,rotation:0,shape:{type:"r",width:size*scale,height:size*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",burningOil:"#292535",irritant:"#9aa86b"}[kind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(grenade.level),flags:{"ballistic-asphalt":{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,grenade:grenade.id},state)}}}]);
+  const created=await scene.createEmbeddedDocuments("Drawing",[{x:(point.x-size/2)*scale,y:(point.y-size/2)*scale,rotation:0,shape:{type:"r",width:size*scale,height:size*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",burningOil:"#292535",irritant:"#9aa86b"}[kind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(grenade.level),flags:{"ballistic-asphalt":{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,grenade:grenade.id,by:grenadeSource(grenade)},state)}}}]);
   // A preCreate hook can veto creation and resolve with no document; treat that
   // as a failed write so nothing is queued and the grenade stays pending.
   if(!Array.isArray(created)||created.length!==1)throw new Error(`${grenade.type} grenade cloud was not created; ${planned?"no blast hits were queued and ":""}the grenade remains pending.`);
@@ -702,7 +703,8 @@ export async function resolveGrenades(state,deps,{endPhase=false}={}) {
     else if(phaseStatus.shouldLand)reports.push(await land(grenade,scene,deps));
     if(phaseStatus.shouldDetonate&&grenade.heldBy){const followed=followHolder(grenade,scene,state,deps);if(followed)reports.push(followed);}
     if(phaseStatus.shouldDetonate) {
-      reports.push(await detonate(grenade,scene,state,deps));completed.add(grenade.id);state.grenadeHistory=[...(state.grenadeHistory??[]),{...grenade,completedAt:phaseStamp(state)}].slice(-50);
+      const queued=state.pending.length;
+      reports.push(await detonate(grenade,scene,state,deps));noteQueued(grenadeSource(grenade),state.pending.slice(queued));completed.add(grenade.id);state.grenadeHistory=[...(state.grenadeHistory??[]),{...grenade,completedAt:phaseStamp(state)}].slice(-50);
     }
   }
   state.grenades=(state.grenades??[]).filter(grenade=>!completed.has(grenade.id));return reports;
@@ -770,7 +772,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   if(scene.width&&target.x*shape.scale>scene.width||scene.height&&target.y*shape.scale>scene.height)throw new Error("Choose a target square within the scene.");
   const range=Math.hypot(target.x-origin.x,target.y-origin.y),maxRange=data.maxRange??1000;
   if(range>maxRange)throw new Error(`Target exceeds this grenade launcher's maximum range of ${maxRange} inches.`);
-  if(!vehicleArc(shape.pose,target,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right"}))throw new Error("The target is outside the weapon's firing arc.");
+  if(!vehicleArc(shape.pose,target,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)}))throw new Error(!data.onSidecar&&isTurretMount(data.mount)?TURRET_BLOCKED:"The target is outside the weapon's firing arc.");
   const fuse=consumed.fuse;
   if(payload.fuse!==undefined&&payload.fuse!==fuse)throw new Error(`The next loaded grenade uses a ${fuse} fuse; load impact-fused rounds explicitly.`);
   const delay=finite(payload.delay??1,"Grenade delay",{min:1,max:5,integer:true});
@@ -796,7 +798,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   const schedule=grenadeSchedule(state,{delay,fuse,placed:false});
   const grenade={
     id:`${state.id}:${weapon.uuid}:${state.turn}:${state.phase}:${foundry.utils.randomID()}`,
-    actor:actor.uuid,
+    actor:actor.uuid,gunner:gunner.uuid,
     scene:scene.id,
     ...levelRecord(source),
     type:consumed.round,

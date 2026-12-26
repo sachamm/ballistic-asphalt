@@ -40,7 +40,7 @@ function reloadParts(person,operation) {
   // A launcher and its clip must each show the grenades they hold; a record that does not match is refused.
   if(personalLauncherItem(weapon)){if(!personalLauncherClip(clip))throw new Error("Choose a compatible loaded spare.");personalLauncherRounds(weapon.system);personalLauncherRounds(clip.system);}
   if(clip.system.personalProfile!==weapon.system.personalProfile||clip.system.ammunition.max!==expected.system.ammunition.max||clip.system.ammunition.value<=0)throw new Error("Choose a compatible loaded spare.");
-  if(weapon.system.personalProfile==="bazooka"&&weapon.system.ammunition.value>0)throw new Error("The anti-armor tube is already loaded.");
+  if(weapon.system.personalProfile==="bazooka"&&weapon.system.ammunition.value>0)throw new Error("The bazooka is already loaded.");
   return {weapon,clip,expected};
 }
 export async function beginPersonalReload(person,payload,state,user,{assertMovementComplete,tokenPose}) {
@@ -50,7 +50,7 @@ export async function beginPersonalReload(person,payload,state,user,{assertMovem
   const {weapon}=reloadParts(person,{weapon:payload.itemId,clip:payload.clipId}),shell=weapon.system.personalProfile==="bazooka";
   let helper;
   if(payload.person) {
-    if(!shell)throw new Error("A helper shortens only the reusable anti-armor tube reload.");
+    if(!shell)throw new Error("A helper shortens only the bazooka reload.");
     helper=game.actors.get(payload.person);if(helper?.id===person.id||!helper?.testUserPermission(user,"OWNER"))throw new Error("Choose another owned helper.");
     available(helper,state);if(!canHelp(person,helper,state,tokenPose))throw new Error("The helper must be adjacent or seated in the same vehicle.");
   }

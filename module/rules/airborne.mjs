@@ -57,8 +57,9 @@ export function jumpTakeoff({speed,angle,at,spent=0}) {
 export function readAirborne(value) {
   if(value===undefined||value===null)return null;
   const invalid=()=>new Error("The saved flight record is unsupported; review this vehicle's turn state before continuing.");
-  if(typeof value!=="object"||Array.isArray(value)||value.kind!=="jump")throw invalid();
-  // A jump begun under the Catalog From Hell rule set (#37) is timed by phases and keeps other numbers.
+  // A jump or a fall begun under the Catalog From Hell rule set (#37) is timed by phases and keeps other numbers.
+  // Only that rule set saves a fall here; Classic's is the separate fall record (falls.mjs).
+  if(typeof value!=="object"||Array.isArray(value)||(value.kind!=="jump"&&!(value.kind==="fall"&&value.rules!==undefined)))throw invalid();
   if(value.rules!==undefined)return readCatalogFlight(value);
   try {
     finite(value.angle,"Takeoff ramp angle",{min:15,max:45});

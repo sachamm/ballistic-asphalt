@@ -24,6 +24,7 @@ import {personalVision} from "../rules/personal-vision.mjs";
 import {searchlightConditions,targetSearchlight} from "./searchlights.mjs";
 import {targetRack} from "./cargo-racks.mjs";
 import {targetStation} from "./earth-station.mjs";
+import {targetPanel} from "./solar-panel.mjs";
 import {targetCarrier} from "./car-top-carrier.mjs";
 import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
@@ -64,7 +65,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   const pack=payload.powerPackId?actor.items.get(payload.powerPackId):null,energy=data.powerPerShot>0;
   if(pack&&(!pack.system.personal||pack.system.kind!=="personalPowerPack"||pack.system.durability.value<=0||(pack.system.quantity??1)!==1))throw new Error("Choose an available carried weapon power pack.");
   if(payload.powerPackId&&!pack)throw new Error("The selected power pack is missing.");
-  if(energy&&!data.personalBeam&&!pack)throw new Error("This magnetic weapon requires a carried power pack as well as ammunition.");
+  if(energy&&!data.personalBeam&&!pack)throw new Error("This Gauss weapon requires a carried power pack as well as ammunition.");
   // A beam with no power cost a shot is a one-shot tube: it has only its internal shot and ignores any pack.
   const availablePower=energy?(pack?Math.floor(pack.system.power.value/data.powerPerShot):data.personalBeam?data.personalPower?.value??0:0):data.personalBeam?data.personalPower?.value??0:Infinity;
   if(availablePower<1)throw new Error("Insufficient personal weapon power.");
@@ -87,9 +88,9 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       const person=target.actor.type==="driver",posture=person?pedestrianPosture(target,{tokenPose}):{blocked:false,modifier:0};
       if(person&&(target.actor.system.onFoot===false||!state.participants.includes(target.actor.uuid)))throw new Error("Target an on-foot encounter participant.");
       if(posture.blocked)throw new Error("The pedestrian is fully protected by cover.");
-      const part=carried?"body":choice(payload.targetType??"body",person?["body","pedestrian"]:["body","tire","turret","searchlight","rack","station","carrier","rider"],"target part");
+      const part=carried?"body":choice(payload.targetType??"body",person?["body","pedestrian"]:["body","tire","turret","searchlight","rack","station","solarPanel","carrier","rider"],"target part");
       // Turrets and searchlights are separate target parts, exempt from armor-facing checks.
-      const component=["turret","searchlight","rack","station"].includes(part);
+      const component=["turret","searchlight","rack","station","solarPanel"].includes(part);
       const second=tokenPose(target).pose,scale=tokenPose(source).scale,clouds=sceneCloudVolumes(source.parent,scale,roadZones);
       const poses=new Map(),poseOf=token=>{if(!poses.has(token))poses.set(token,tokenPose(token));return poses.get(token);};
       // Any part of the target's counter will do: its middle first.
@@ -107,7 +108,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
         requireOpenLine({source,target,ray,range:carried?.range??lineLength(muzzle,impact),state,poseOf,except:new Set(carried?[carried.passed]:[]),only:carried?levelWith(source):undefined});
         // Issue #225: traced in 3D, from a pedestrian's 5 ft (a firer inside a vehicle shoots from half its height, #37) to the target point.
         const crossed=cloudLineDistance({...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier})},{...second,...impact,z:lowestPoint(target)+targetHeight({pedestrian:person,part,vehicle:target.actor})},clouds);
-        if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke, paint or gas cloud blocks this personal beam.");
+        if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke, paint or gas cloud blocks this personal laser.");
         return {range,distance,ray,crossed};
       });
       // A long vehicle is aimed at by the half of its side (Compendium 1990 pp. 59, 64; issue #28).
@@ -127,7 +128,8 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       // A pickup's cargo rack is a part of its own at -4 (Catalog from Hell p. 79), chosen before the roll like a light.
       const rackTarget=part==="rack"?targetRack(target.actor):null;
       // A satellite station set up on the roof is a part of its own at -2 (Compendium 1990 p. 90).
-      const stationTarget=part==="station"?targetStation(target.actor,state):null;
+      // A solar panel that is out is aimed at the same way (p. 91).
+      const stationTarget=part==="station"?targetStation(target.actor,state):part==="solarPanel"?targetPanel(target.actor,state):null;
       // A car-top carrier is struck on the side aimed at, which must be in view like the body's (Compendium 1990 p. 88).
       const carrierTarget=part==="carrier"?targetCarrier(target.actor,side):null;
       const speed=carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system),targetSpeed=person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
@@ -167,7 +169,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       amount=personalDamage(damage.total,{target:person||rider?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect:data.vehicleEffect??"none",pointBlankStationary:automaticHit,antipersonnel:Boolean(data.antipersonnel)&&!rider});}
     if(result.hit&&amount>0){
       const hitSidecar=sidecarSplit&&wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
-      hit={actorUuid:target.actor.uuid,weapon:true,side:part==="turret"?turretFace(target.actor.system.design.body,turretAimed):side,tire,wheelDamage:tire!==undefined,turret:part==="turret",...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id}:{}),...(stationTarget?{station:stationTarget.id}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading};
+      hit={actorUuid:target.actor.uuid,weapon:true,side:part==="turret"?turretFace(target.actor.system.design.body,turretAimed):side,tire,wheelDamage:tire!==undefined,turret:part==="turret",...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id}:{}),...(stationTarget?{station:stationTarget.id,...(part==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading};
     }
     return {hit,report:`${automaticHit?"automatic point-blank hit":`2d6 ${result.dice}, total ${result.total} vs ${result.required}: ${result.hit?"hit":"miss"}`}; modifiers ${JSON.stringify(modifiers)}; ${damage?`${data.doubleBarrel?2*barrels:data.damage} [${damage.dice.join(", ")}] = ${damage.total}; `:""}${amount} damage queued for phase end.`,missed:!result.hit};
   };

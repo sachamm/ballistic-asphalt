@@ -2,14 +2,30 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
-- Unfinished reloads, grenade timers, medical kit changes, backpack access and
-  grenades taken from cargo are now kept in the GM's records, so editing a
-  character can't finish, change or cancel one. Their times are unchanged, and
-  an encounter already under way carries on.
+- Under the optional Catalog from Hell jump and fall rule, a hazard met while
+  the vehicle is in the air (a hit, a collision) no longer has its own control
+  roll. Its difficulty is kept, shown on the sheet, and added to the landing's
+  single hazard, as the book has it. Classic jumps and falls are unchanged.
 
-- Optional rule, off by default: people on foot can look for cover in open
-  ground (AADA Atlas 4 p. 54). One die gives up to -4 to fire at them until they
-  leave that square, and looking carefully slows them for the turn.
+- The optional Catalog from Hell rule now covers falls and drops over an edge
+  as well as jumps, and its setting is named "Jumps and falls from Catalog
+  from Hell (1992) (optional rule)". When on, a vehicle goes over an edge once
+  more than half its wheel positions are off it, with a D6 hazard for each one
+  that goes off before that, and at 2.5 mph it has an even chance of stopping
+  on the edge. It then drops a little faster each phase, and lands like a
+  jump: damage and hazard from how fast it is coming down. A fall or a corner
+  over an edge recorded before the setting changed finishes under the rules
+  it began with. Worlds with the setting off play as before.
+
+- The mine thrower is no longer sold loaded with improved mines, plain or
+  napalm: its page (Compendium 1990 p. 77) does not allow them. A thrower
+  already carrying them keeps working as before.
+
+- New equipment from the Compendium (p. 91): the solar panel. A crew member
+  puts the panels out or takes them in during a fight, one turn each way;
+  while out, a panel can be aimed at (-2) and is outside the top armor.
+  Between fights, hours of daylight add charge for free under Campaign
+  service: 20 power units a panel an hour, half under a partly cloudy sky.
 
 - New optional rule for the GM: jumps from Uncle Albert's Catalog from Hell
   (pp. 150-154). It is off by default and is listed in the settings once the
@@ -17,16 +33,39 @@
   the vehicle rises and falls phase by phase, and the landing's damage and
   hazard come from how fast it is falling and how it is pitched. Classic's
   jump stays the default, and a jump already in the air finishes under the
-  rules it took off with. Falls and drops over an edge still use Classic.
+  rules it took off with.
 
 - The personal equipment and tripod weapon lists have a search box, like the
   vehicle equipment list.
+
+- Optional rule, off by default: people on foot can look for cover in open
+  ground (AADA Atlas 4 p. 54). One die gives up to -4 to fire at them until they
+  leave that square, and looking carefully slows them for the turn.
+
+- Unfinished reloads, grenade timers, medical kit changes, backpack access and
+  grenades taken from cargo are now kept in the GM's records, so editing a
+  character can't finish, change or cancel one. Their times are unchanged, and
+  an encounter already under way carries on.
+
+
+- The rules for what a fight earns are in: when a vehicle counts as beaten and by
+  whom, the skill points, and the prestige (Classic pp. 38-39, 41-43). The game
+  does not use them in play yet; the GM still enters awards by hand.
+
+- A fight now keeps a record of what its awards depend on: who drove and fired,
+  who attacked whom, and whose hit beat each vehicle or downed each person on
+  foot. Hits from mines, dropped fields, clouds and missiles are credited to
+  whoever launched them. Nothing is shown or awarded from it yet.
 
 - Equipment has clearer names, such as "Machine gun", "Mine dropper" and "Roll
   cage", and every buy list shows the book and page after the name. A search
   also finds an entry by the rulebook's own term or short form. Five skills
   have clearer names too. Items already on a sheet keep their saved names, and
   no number or rule changed. Entries below use the earlier names.
+
+- A skill check or contest on Driving or Cyclist now adds the handling class of
+  the vehicle being driven, less 2 (Classic p. 39). The report names the vehicle.
+  The check modifier still works, and the GM can leave the vehicle out.
 
 - A vehicle now meets a D2 hazard by itself when its driver is wounded or killed
   (Classic pp. 15 and 30). The GM used to enter it. What body armor stops is no
@@ -78,6 +117,12 @@
   the next command.
 - At the top of a climb nobody can step along the outside of what they climbed
   or onto a heavy arena wall any more. Part of the way up, pace can't be changed.
+- A vehicle is no longer harmed by a field it has just laid behind or beside
+  itself, as Sacha ruled on 2026-12-25. A parked car that dropped a flame
+  cloud or burning oil used to be burned by it. Backing into the field, or
+  coming back to it after driving clear, harms it as it does anyone else.
+  A drop from the front, top or underbody still lands under the vehicle and
+  affects it. Fields already on a scene are unchanged.
 - Fix the pale marker of an illumination shell or a flare staying on the
   scene after its encounter ended. The light itself already ended with the
   encounter; the marker now goes with it.
@@ -113,8 +158,9 @@
 
 - A bus can carry a second turret toward the back of its top, with its own
   weapons, damage and aimed shots. Turrets already saved are front turrets and
-  work as before. The limited firing arcs for the two turrets come next, and
-  buses are still not offered in the designer.
+  work as before. One turret is set higher, the front unless the design says
+  the back, and the lower one cannot fire into the bus's end arc beyond it.
+  Buses are still not offered in the designer.
 
 - The practice window keeps keyboard focus on its status line while a request
   is being sent. Focus used to drop to the page, where Tab could not bring it

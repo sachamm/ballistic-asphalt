@@ -45,7 +45,7 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
     const die=finite(kitInterceptionDie??(await new Roll("1d6").evaluate()).total,"Portable kit interception die",{min:1,max:6,integer:true}),absorbed=die<=backUnitStrikeOn(kit)?Math.min(kit.system.durability.value,amount):0;
     // A struck pack battery may catch fire (2035 Catalog p. 33): the check is counted here and rolled at the turn's end.
     if(absorbed)change(kit,{"system.durability.value":kit.system.durability.value-absorbed,...(packBatteryItem(kit)&&state.active&&kit.system.packBurning!==true?{"system.fireChecks":batteryFireChecks(kit,`${state.id}:${state.turn}`)+1,"system.fireTurn":`${state.id}:${state.turn}`}:{})});amount-=absorbed;
-    kitReport=`${packBatteryItem(kit)?"pack battery":fieldRadioItem(kit)?"field radio":"portable kit"} 1d6 ${die}, ${absorbed} damage intercepted`;
+    kitReport=`${packBatteryItem(kit)?"tripod battery":fieldRadioItem(kit)?"field radio":"portable kit"} 1d6 ${die}, ${absorbed} damage intercepted`;
   }
   // A flak jacket (2038 Catalog p. 31) is the outer layer: its own die, before the armored vest.
   const jacket=!bypassArmor&&weaponHit&&amount>0?wornFlakJacket(person):null;

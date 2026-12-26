@@ -22,8 +22,8 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   configureWheelguard: "Wheel guard corner and armor configuration",
   toggleWheelguardPair: "Timed retractable wheel guard pair raise/lower action",
   assignAiming: "Aiming hardware crew and weapon assignment",
-  configureLink: "Explicit ordinary or smart weapon trigger link configuration",
-  configureSeat: "Restrained impact seat occupant and harness configuration",
+  configureLink: "Explicit ordinary or smart weapon link configuration",
+  configureSeat: "Safety seat occupant and harness configuration",
   assignTurretGunner: "Gunner's turret occupant assignment",
   automaticTargeting: "Weapons connected to automatic targeting fire on what comes inside their critical range",
   setIffCode: "Friend-or-foe identifier password",
@@ -32,8 +32,10 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   jettisonSidecar: "Cycle sidecar jettison release",
   operateSearchlight: "Night searchlight tracking or blinding roll by a crew member",
   switchOverdrive: "Overdrive engaged or disengaged by a crew member as a firing action",
-  triggerCapacitors: "Surge capacitors triggered by a crew member as a firing action",
-  deployStation: "Satellite station set up in two turns, or stowed, by a crew member",
+  triggerCapacitors: "Acceleration capacitors triggered by a crew member as a firing action",
+  deployStation: "Earth station set up in two turns, or stowed, by a crew member",
+  deployPanels: "Solar panels put out or taken in, in one turn, by a crew member",
+  solarCharge: "Hours of daylight between encounters turned into power units",
   passive: "Passive construction, handling, protection, or turn-end component effect",
   carried: "Bought, carried and damaged like any part; the book gives it no game effect, so its use is the referee's to judge"
 });
@@ -43,7 +45,7 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
 export const GATED_SPECIAL_ACTIONS = Object.freeze({
   utilityComputerAutopilot: Object.freeze({
     blocker: null,
-    reason: "Classic (p. 58) leaves a vehicular computer's other programs to the referee, so only its targeting bonus is automated."
+    reason: "Classic (p. 58) leaves a vehicle computer's other programs to the referee, so only its targeting bonus is automated."
   }),
   communications: Object.freeze({
     blocker: null,
@@ -120,6 +122,8 @@ function classifyPreset(presetId, preset) {
       readyActions = ["configureWheelguard", "passive"];
     } else if (kind === "earthStation") {
       readyActions = ["deployStation", "passive"];
+    } else if (kind === "solarPanel") {
+      readyActions = ["deployPanels", "solarCharge", "passive"];
     } else if (kind === "guardActuator") {
       readyActions = ["toggleWheelguardPair"];
     } else if (kind === "turret") {

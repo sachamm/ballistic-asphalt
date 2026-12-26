@@ -35,20 +35,20 @@ export const stationSetUpRecord=state=>({encounter:state.id,at:phaseStamp(state)
 export function stationErrors(items) {
   const stations=items.filter(item=>isStation(item)&&data(item).location!=="cargo"),errors=[];
   if(!stations.length)return errors;
-  if(stations.length>1)errors.push("Install only one satellite station.");
-  if(stations.some(item=>(data(item).quantity??1)!==1))errors.push("Record a satellite station as a single item.");
-  if(stations.some(item=>data(item).onSidecar))errors.push("A satellite station goes under a vehicle's roof, not on a sidecar.");
+  if(stations.length>1)errors.push("Install only one earth station.");
+  if(stations.some(item=>(data(item).quantity??1)!==1))errors.push("Record an earth station as a single item.");
+  if(stations.some(item=>data(item).onSidecar))errors.push("An earth station goes under a vehicle's roof, not on a sidecar.");
   const installed=kind=>items.some(item=>data(item).kind===kind&&data(item).location!=="cargo");
-  if(items.some(item=>data(item).kind==="turret"&&data(item).location!=="cargo"))errors.push("A vehicle with a turret or rocket platform cannot carry a satellite station.");
-  if(installed("carTopCarrier"))errors.push("A vehicle with a car-top carrier cannot carry a satellite station.");
-  if(items.some(item=>data(item).kind==="weaponPod"&&data(item).mount==="top"&&data(item).location!=="cargo"))errors.push("A vehicle with a weapon pod on top cannot carry a satellite station.");
+  if(items.some(item=>data(item).kind==="turret"&&data(item).location!=="cargo"))errors.push("A vehicle with a turret or rocket platform cannot carry an earth station.");
+  if(installed("carTopCarrier"))errors.push("A vehicle with a car-top carrier cannot carry an earth station.");
+  if(items.some(item=>data(item).kind==="weaponPod"&&data(item).mount==="top"&&data(item).location!=="cargo"))errors.push("A vehicle with a weapon pod on top cannot carry an earth station.");
   return errors;
 }
 
 // Damage to the station set up: its own DP takes it and nothing passes on to the vehicle.
 export function stationDamage({durability,amount}) {
-  finite(durability,"Satellite station DP",{min:0,integer:true});
-  finite(amount,"Satellite station damage",{min:0,integer:true});
+  finite(durability,"Earth station DP",{min:0,integer:true});
+  finite(amount,"Earth station damage",{min:0,integer:true});
   const value=Math.max(0,durability-amount);
   return {value,absorbed:durability-value,excess:Math.max(0,amount-durability),destroyed:durability>0&&value===0};
 }

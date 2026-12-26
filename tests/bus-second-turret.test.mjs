@@ -54,7 +54,7 @@ test("a turret saved before the second mount existed is the front one",()=>{
   assert.equal(installedTurret(items),items[0]);assert.equal(installedTurret(items,BACK_TURRET),items[1]);
   // A weapon fires through its own turret: the lowered back one refuses, the front one does not.
   assert.doesNotThrow(()=>requireWeaponMount(items,{mount:"turret"}));
-  assert.throws(()=>requireWeaponMount(items,{mount:BACK_TURRET}),/Raise the concealed turret/);
+  assert.throws(()=>requireWeaponMount(items,{mount:BACK_TURRET}),/Raise the pop-up turret/);
   assert.throws(()=>requireWeaponMount([items[0]],{mount:BACK_TURRET}),/operational installed mount/);
   // An aimed shot strikes the turret named, or the first that can be seen.
   assert.equal(aimedTurretPlace(items),"turret");assert.equal(aimedTurretPlace(items,BACK_TURRET),null);

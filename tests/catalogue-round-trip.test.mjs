@@ -6,7 +6,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {INSTALLABLE_PRESETS} from "../module/data/equipment.mjs";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
-import {PUBLICATIONS,publicationSettingKey} from "../module/rules/publications.mjs";
+import {PUBLICATIONS,publicationSettingKey,withdrawalOf} from "../module/rules/publications.mjs";
 import {designFor} from "../module/services/gameplay.mjs";
 import {VEHICLE_ENTRIES,PERSONAL_ENTRIES} from "./fixtures/catalogue-values.mjs";
 import {reopened} from "./support/data-model.mjs";
@@ -63,7 +63,9 @@ const totals=car=>{const stats=designFor(car);return {cost:stats.cost,weight:sta
 const near=(actual,expected,label)=>actual.forEach((value,i)=>assert.ok(Math.abs(value-expected[i])<=(i<2?0.5:0)+1e-9,`${label}: ${actual} is not ${expected}`));
 
 async function install(car,key) {
-  await command("preset",car,{preset:key});
+  // A withdrawn entry cannot be bought; a copy saved before it was withdrawn must still keep its numbers.
+  if(withdrawalOf(INSTALLABLE_PRESETS[key]))await car.createEmbeddedDocuments("Item",[structuredClone(INSTALLABLE_PRESETS[key])]);
+  else await command("preset",car,{preset:key});
   const item=car.items.at(-1);
   if(key==="wheelguard")await command("configureWheelguard",car,{itemId:item.id,corner:"front-left",plastic:5,metal:0});
   if(key==="decoyWheelguard")await command("configureWheelguard",car,{itemId:item.id,corner:"front-left",plastic:1,metal:0});
@@ -131,7 +133,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     assert.deepEqual(totals(car),crewed,`${key} taken off and refitted`);
     assert.deepEqual(numbers(car.items.at(-1).system),installed,`${key} Item refitted`);
   }
-  assert.deepEqual([repaired,refitted],[171,297]);
+  assert.deepEqual([repaired,refitted],[171,298]);
 });
 
 test("a retractable guard pair keeps its numbers through the same steps",async()=>{

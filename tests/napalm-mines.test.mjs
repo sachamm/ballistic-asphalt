@@ -118,7 +118,7 @@ test("napalm mines under burning oil at the end of a phase go off under the car 
 
 test("a burning flame cloud sets them off too; oil not yet alight, smoke and plain mines do not go off",async()=>{
   const cloud=await standing({kind:"improvedMine",load:"napalm"},{kind:"flameCloud"});
-  assert.match(String(await command("next")),/The reinforced mines field under the fire goes off/);assert.equal(cloud.mines().length,0);
+  assert.match(String(await command("next")),/The improved mines field under the fire goes off/);assert.equal(cloud.mines().length,0);
   resetGameplay();
   const unlit=await standing({kind:"mine",load:"napalm"},{kind:"burningOil",sourceKind:"burningOil",ignites:99,burnsOut:120,expiresPhase:400});
   assert.doesNotMatch(String(await command("next")),/goes off/);assert.equal(unlit.mines().length,1);

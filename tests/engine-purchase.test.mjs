@@ -149,7 +149,7 @@ test("a fuel tank is bought empty and a beam battery charged",async()=>{
   assert.deepEqual(tankState(tank),{type:"armored",gallons:10,dp:8,breached:false,fuel:0});
   assert.match(await command("service",f.a,{operation:"refuel"}),/bought 10 gallons of fuel for \$400; 25 of 25 gallons aboard/);
   before=f.left();report=await command("purchaseEnginePart",f.a,{part:"beamBattery",...f.garage});
-  assert.match(report,/Purchased Beam battery: \$550, including \$50 retrofit surcharge\./);assert.equal(before-f.left(),550);
+  assert.match(report,/Purchased Laser battery: \$550, including \$50 retrofit surcharge\./);assert.equal(before-f.left(),550);
   assert.deepEqual({value:f.a.system.power.value,max:f.a.system.power.max},{value:100,max:100});
   assert.match(await command("build",f.a),/Recalculated/);assert.equal(f.a.system.power.max,100);
   // Taking the battery out takes its capacity with it; putting it back does not recharge it.

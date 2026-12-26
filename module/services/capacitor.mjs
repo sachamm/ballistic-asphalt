@@ -18,7 +18,7 @@ export const surgeCount=(actor,state)=>surgePhase(actor.system.turnState?.capaci
 
 // Triggering capacitors (p. 51). `deps`: crewActor, barredPassenger, turnKey, rejectionText from the dispatcher.
 export async function triggerCapacitors(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText}) {
-  if(actor.type!=="vehicle")throw new Error("Trigger a surge capacitor from its vehicle.");
+  if(actor.type!=="vehicle")throw new Error("Trigger an acceleration capacitor from its vehicle.");
   if(actor.system.destroyed)throw new Error("Resolve escape from the destroyed vehicle first.");
   const person=crewActor(actor,payload.person,"driver");
   if(!person)throw new Error("Choose a crew member to trigger the capacitor.");
@@ -44,7 +44,7 @@ export async function triggerCapacitors(actor,payload,state,{crewActor,barredPas
   }
   const limits=surgeLimits({acceleration:actor.system.acceleration,topSpeed:actor.system.topSpeed},count);
   const dead=after<=0?" The power plant is destroyed: the vehicle cannot accelerate.":actor.system.acceleration>0?"":" The vehicle has no acceleration to add to.";
-  return `${actor.name}: ${person.name} triggers ${count===1?"a surge capacitor":`${count} surge capacitors`} (firing action). For ${surgeTurnsLeft(record,{turn:state.turn})} turns, this one included: ${CAPACITOR.acceleration*count} mph more acceleration and a top speed of ${limits.topSpeed} mph. The power plant takes ${taken} damage (${after} of ${full} left), with no fire and no hazard.${dead}`;
+  return `${actor.name}: ${person.name} triggers ${count===1?"an acceleration capacitor":`${count} acceleration capacitors`} (firing action). For ${surgeTurnsLeft(record,{turn:state.turn})} turns, this one included: ${CAPACITOR.acceleration*count} mph more acceleration and a top speed of ${limits.topSpeed} mph. The power plant takes ${taken} damage (${after} of ${full} left), with no fire and no hazard.${dead}`;
 }
 
 // The end of the turn: once the surge is over, a vehicle above its top speed loses 10 mph, and the record is cleared
@@ -68,8 +68,8 @@ export function capacitorEndTurn(actor,state,update,topSpeed) {
 // Between encounters: every used, working capacitor is recharged, $10 and two minutes each (p. 51).
 export async function rechargeCapacitors(actor,service) {
   const spent=spentCapacitors(actor.items.contents);
-  if(!spent.length)throw new Error("This vehicle has no used surge capacitor to recharge.");
-  const named=spent.length===1?"1 surge capacitor":`${spent.length} surge capacitors`,cost=CAPACITOR.rechargeCost*spent.length,minutes=CAPACITOR.rechargeMinutes*spent.length,label=`recharge of ${named}`;
+  if(!spent.length)throw new Error("This vehicle has no used acceleration capacitor to recharge.");
+  const named=spent.length===1?"1 acceleration capacitor":`${spent.length} acceleration capacitors`,cost=CAPACITOR.rechargeCost*spent.length,minutes=CAPACITOR.rechargeMinutes*spent.length,label=`recharge of ${named}`;
   service.minutes=(service.minutes??0)+minutes;
   service.log.push({operation:"rechargeCapacitor",target:label,cost,minutes,success:true});
   const result=await applyFundsTransaction(actor,{delta:-cost,kind:"service-rechargeCapacitor",label,insufficient:`Recharging ${named} requires $${cost} from the vehicle's service funds.`},{"system.service":service,items:spent.map(item=>itemPatch(item,{"system.capacitor.spent":false}))});

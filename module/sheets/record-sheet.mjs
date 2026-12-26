@@ -70,7 +70,7 @@ import {rubbleChoices,CHOOSE_RUBBLE,RUBBLE_SIDESWIPE_SIDE,STATIONARY_RUBBLE} fro
 import {fixedObstacleChoices,ditchFallChoices,STATIONARY_DITCH,CHOOSE_DITCH,CHOOSE_OBSTACLE,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
 import { BODIES, PLANTS, FACINGS,ARMOR,installedPlantType,PLASTIC_CORE_SOURCE,builtDriverSide,fixedDriverSide } from "../rules/construction.mjs";
 import {LONG_FACINGS,bodyFacings,facingLabel,isLongBody} from "../rules/armor-locations.mjs";
-import {BACK_TURRET,isTurretMount,vehiclePurchaseMounts} from "../rules/turrets.mjs";
+import {BACK_TURRET,higherTurret,isTurretMount,vehiclePurchaseMounts} from "../rules/turrets.mjs";
 import {guardsAtPosition,guardPair} from "../rules/wheelguards.mjs";
 import {BUS_BODY_NAMES,OVERSIZED_SOURCE,TRUCK_PLANT_NAMES,busDesignerChoices,isBusBody,isTruckPlant} from "../rules/oversized.mjs";
 import {tireStripped} from "../rules/tires.mjs";
@@ -90,7 +90,8 @@ import {drownedText} from "../rules/drowning.mjs";
 import {secondsPerHour} from "../services/drowning.mjs";
 import {linkCommandHelp,legacyLinkAvailabilityContext} from "./link-availability.mjs";
 import {isMixedLink} from "../rules/link-validation.mjs";
-import {SKILLS,CLIMBING_TASKS,CONTEST_KINDS,characterSkill,offeredSkills,usableSkills,skillSource} from "../rules/characters.mjs";
+import {skillVehicleOptions} from "../services/vehicle-skill.mjs";
+import {SKILLS,VEHICLE_SKILLS,CLIMBING_TASKS,CONTEST_KINDS,characterSkill,offeredSkills,usableSkills,skillSource} from "../rules/characters.mjs";
 import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
 import {FIRING_WEATHER} from "../rules/shot-conditions.mjs";
 import {installedLights} from "../services/searchlights.mjs";
@@ -131,7 +132,7 @@ import {validateRulesContext} from "../rules/profiles.mjs";
 import {readTripMass} from "../rules/trip-mass.mjs";
 import {damageModifier} from "../rules/collision.mjs";
 import {airborneSummary,fallingSummary} from "./airborne-status.mjs";
-import {edgeCornerSummary,edgeLandingSummary,cycleFallMarkOffered} from "./edge-status.mjs";
+import {edgeCornerSummary,edgeWheelsSummary,edgeLandingSummary,cycleFallMarkOffered} from "./edge-status.mjs";
 import {jumpAngleValue} from "./jump-angle.mjs";
 import {catalogJumpsOn} from "../services/catalog-jumps.mjs";
 import {isCatalogFlight} from "../rules/catalog-airborne.mjs";
@@ -152,6 +153,7 @@ import {POD_SOURCE,POD_ARMOR_MAX,bodyPodCapacity,podRows,podded} from "../rules/
 import {boxPanel,takeRows,vehiclesAboard} from "../rules/grenade-box.mjs";
 import {rackPanel} from "../rules/cargo-racks.mjs";
 import {stationPanel} from "../rules/earth-station.mjs";
+import {solarPanelView} from "../rules/solar-panel.mjs";
 import {flareCoordinate} from "../rules/flares.mjs";
 import {CARRIER_SOURCE,carrierPanel,fittedCarrier} from "../rules/car-top-carrier.mjs";
 import {SENSORS,workingSensors} from "../rules/vehicle-sensors.mjs";
@@ -355,8 +357,8 @@ function recordSheet(Base) {
         adjustServiceFunds: function() {return this._command("adjustServiceFunds",{amount:this._input("serviceFundsAmount",true),note:this._input("serviceFundsNote")});},
         improveSkill: function() {return this._command("improveSkill",{skill:this._input("characterSkill")});},
         startingSkills: function() {return this._command("startingSkills",{allocations:Object.fromEntries([...this.element.querySelectorAll('[data-starting-skill]')].map(input=>[input.dataset.startingSkill,Number(input.value)]))});},
-        skillCheck: function() {const skill=this._input("characterSkill"),task=skill==="climbing"&&game.user.isGM?this._input("climbingTask"):"";return this._command("skillCheck",{skill,modifier:this._input("skillModifier",true),...(task?{climbingTask:task}:{})});},
-        skillContest: function() {return this._command("skillContest",{kind:this._input("contestKind"),skill:this._input("characterSkill"),modifier:this._input("skillModifier",true),opponent:this._input("contestOpponent"),opponentSkill:this._input("contestOpponentSkill"),opponentModifier:this._input("contestOpponentModifier",true)});},
+        skillCheck: function() {const skill=this._input("characterSkill"),task=skill==="climbing"&&game.user.isGM?this._input("climbingTask"):"",vehicle=this._skillVehicle(skill);return this._command("skillCheck",{skill,...(vehicle?{skillVehicle:vehicle}:{}),modifier:this._input("skillModifier",true),...(task?{climbingTask:task}:{})});},
+        skillContest: function() {const vehicle=this._skillVehicle(this._input("characterSkill")),other=this._skillVehicle(this._input("contestOpponentSkill"),"contestOpponentVehicle");return this._command("skillContest",{kind:this._input("contestKind"),skill:this._input("characterSkill"),modifier:this._input("skillModifier",true),opponent:this._input("contestOpponent"),opponentSkill:this._input("contestOpponentSkill"),opponentModifier:this._input("contestOpponentModifier",true),...(vehicle?{skillVehicle:vehicle}:{}),...(other?{opponentVehicle:other}:{})});},
         injurePerson: function() {return this._command("injurePerson",{bypassArmor:this.element.querySelector('[data-input="bypassBodyArmor"]').checked,kind:this._input("personalInjuryKind")});},
         firstAid: function() {return this._command("firstAid",{person:this._input("medicalHelper"),inContact:this.element.querySelector('[data-input="medicalContact"]').checked});},
         fallPerson: function() {return this._command("fallPerson",{feet:this._input("fallFeet",true)});},
@@ -474,7 +476,8 @@ function recordSheet(Base) {
         },
         fallStart: function() {return this._command("fallStart",{height:this._input("fallHeight",true)});},
         // Name the recorded fall, so a repeated request after its impact is refused.
-        fallImpact: function() {return this._command("fallImpact",{fall:this.document.system.turnState?.falling?.id??null});},
+        // A fall saved under the Catalog From Hell rules (#37) is a flight: its landing takes the landing ground's slope.
+        fallImpact: function() {const {falling,airborne}=this.document.system.turnState??{};return this._command("fallImpact",{fall:falling?.id??airborne?.id??null,...(input=>input?{landingSlope:input.value}:{})(this.element.querySelector(`[data-input="jumpLandingSlope"]`))});},
         edgeCornerClear: function() {return this._command("edgeCornerClear",{});},
         edgeLandingClear: function() {return this._command("edgeLandingClear",{});},
         cycleFallMark: function() {return this._command("cycleFallMark",{});},
@@ -562,6 +565,8 @@ function recordSheet(Base) {
         configureTurret: function(event,target) {return this._command("configureTurret",{itemId:target.dataset.itemId,raised:target.closest("li").querySelector('[data-turret-initial]')?.checked});},
         detonateMines: function() {return this._command("detonateMines",{fieldId:this._input("mineField"),person:this._input("firer")});},
         operateSearchlight: function(event,target) {return this._command("operateSearchlight",{itemId:target.dataset.itemId,mode:target.dataset.mode,person:this._input("firer"),targetUuid:game.user.targets.first()?.document.uuid,modifier:this._input("modifier",true)});},
+        deployPanels: function(event,target) {return this._command("deployPanels",{person:this._input("firer"),out:target.dataset.out==="true"});},
+        solarCharge: function() {return this._command("service",{operation:"solarCharge",hours:this._input("solarHours",true),sky:this._input("solarSky")});},
         deployStation: function(event,target) {return this._command("deployStation",{itemId:target.dataset.itemId,person:this._input("firer"),setUp:target.dataset.setUp==="true"});},
         deployTurret: function(event,target) {return this._command("deployTurret",{itemId:target.dataset.itemId,person:this._input("firer"),raised:target.dataset.raised==="true"});},
         configureLink: function(event,target) {return this._command("configureLink",{itemId:target.dataset.itemId,aimedWeaponId:target.closest("li").querySelector('[data-link-aimed]')?.value,members:[...target.closest("li").querySelectorAll('[data-link-member]:checked')].map(input=>input.value)});},
@@ -1749,6 +1754,8 @@ function recordSheet(Base) {
     // The GM's tire type change selection (issue #236).
     _tireChangeRequest() {return {tire:this._input("tireChangeType"),...Object.fromEntries(["steelbelt","radial","offroad","tireFireproof","slick","snowTire"].map(key=>[key,this._checked(`tireChange-${key}`)]))};}
 
+    // The vehicle chosen for a check on a vehicle skill (Classic p. 39); empty for the one being driven.
+    _skillVehicle(skill,key="skillVehicle") {return VEHICLE_SKILLS.includes(skill)?this._input(key):"";}
     _input(key,numeric=false) {
       const input=this.element.querySelector(`[data-input="${key}"]`);
       return numeric?Number(input?.value??0):input?.value??"";
@@ -1960,6 +1967,7 @@ function recordSheet(Base) {
         boxGrenades:document.type==="driver"?takeRows(vehiclesAboard(document,state,[...(game.actors??[])])):[],
         cargoRack:vehicle&&inspector?rackPanel(document.items.contents):null,
         satelliteStation:vehicle&&inspector?stationPanel(document.items.contents,encounter()):null,
+        solarPanels:vehicle&&inspector?solarChargeView(solarPanelView(document.items.contents,encounter()),document.system.power):null,
         // The carrier's panel: on a vehicle that has one, or on a car in a world that allows its book.
         carTopCarrier:vehicle&&inspector?(panel=>panel.fitted||panel.carried.length||(panel.max&&worldPublications().has(CARRIER_SOURCE.publication))?{...panel,editable:mayAddEquipment(document,game.user)}:null)(carrierPanel(document.items.contents,{body:document.system.design.body,spaces:BODIES[document.system.design.body]?.[3]??0})):null,
         weaponPods:vehicle&&inspector?(pods=>pods.length||(worldPublications().has(POD_SOURCE.publication)&&bodyPodCapacity(document.system.design.body))?{pods,max:bodyPodCapacity(document.system.design.body),armorMax:POD_ARMOR_MAX,...((pair,top)=>({size:pair[0]?.size??1,armor:pair[0]?.armorMax??0,rocketOnly:pair[0]?.rocketOnly??false,ejection:pair[0]?.ejector??false,hasPair:pair.length>0,ejectable:pair.some(pod=>pod.ejector&&!pod.gone),
@@ -2057,18 +2065,20 @@ function recordSheet(Base) {
         // The GM's Contest of skills control (Classic p. 39): the other side is
         // another conscious character, with plain skill names since its levels differ.
         ...(document.type==="driver"&&game.user.isGM?{contestOpponents:game.actors.filter(actor=>actor.type==="driver"&&actor.id!==document.id&&conscious(actor.system)).map(actor=>({id:actor.id,name:actor.name})),contestSkills:(publications=>Object.keys(SKILLS).filter(key=>!skillSource(key)||publications.has(skillSource(key).publication)||game.actors.some(actor=>actor.type==="driver"&&actor.id!==document.id&&conscious(actor.system)&&characterSkill(actor.system,key)>=0)))(worldPublications()).map(value=>({value,label:skillLabel(value)})),contestKinds:Object.entries(CONTEST_KINDS).map(([value,label])=>({value,label}))}:{}),
+        ...(document.type==="driver"&&game.user.isGM?{contestVehicles:game.actors.filter(actor=>actor.type==="driver"&&actor.id!==document.id&&conscious(actor.system)).flatMap(actor=>skillVehicleOptions(actor,state).map(option=>({...option,driver:actor.name})))}:{}),
+        skillVehicles:document.type==="driver"?skillVehicleOptions(document,state):[],
         climbingTasks:document.type==="driver"?Object.entries(CLIMBING_TASKS).map(([value,{label,modifier}])=>({value,label,modifier})):[],
         characterSkills:document.type==="driver"?usableSkills(document.system,worldPublications()).map(value=>[value,skillLabel(value)]).map(([value,label])=>({value,label:`${label}: ${characterSkill(document.system,value)<0?"untrained":characterSkill(document.system,value)}`})):[],
         phaseLabel:active?`Turn ${state.turn} · Phase ${state.phase} · ${document.type==="driver"?pedestrianAllowance(document.system,state):movementSchedule(document.system.speed)[state.phase-1]}″ allowance`:"Between encounters",
         spent:active?(document.type==="driver"?pedestrianSpent(document.system,state):document.system.turnState.phase===phaseKey(state)?document.system.turnState.spent??0:0):0,
         pending:state.pending?.length??0, crash:vehicle?document.system.turnState.crash?.kind:null,spinning:vehicle&&document.system.turnState.crash?.kind==="spin"&&document.system.turnState.crash.started===true,
-        airborne:vehicle?airborneSummary(document.system.turnState.airborne,document.system.speed):null,
+        airborne:vehicle?airborneSummary(document.system.turnState.airborne,document.system.speed,document.system.turnState.airDifficulty):null,
         falling:vehicle?fallingSummary(document.system.turnState.falling):null,
         spinStop:vehicle&&document.system.turnState.special?.kind==="tStop"&&document.system.turnState.special.fromSpin===true,
         specialManeuver:vehicle?(document.system.turnState.special?.kind==="bootlegger"?"Bootlegger reversal":document.system.turnState.special?.kind==="tStop"?"Sideways stop":null):null,
         maneuverCommandHelp:vehicle&&this._rulesSupported!==false?maneuverCommandContext({sheetId:this.id,vehicle:document.system,vehicleUuid:document.uuid,state,gm:game.user.isGM}):null,
         burning:document.system.burning, destroyed:document.system.destroyed,
-        edgeCorner:vehicle?edgeCornerSummary(document.system.turnState.edgeCorner):null,
+        edgeCorner:vehicle?edgeCornerSummary(document.system.turnState.edgeCorner)??edgeWheelsSummary(document.system.turnState.edgeWheels):null,
         edgeLanding:vehicle?edgeLandingSummary(document.system.turnState):null,
         cycleFallMark:vehicle&&game.user.isGM&&cycleFallMarkOffered(vehicleFamily(document.system.design.body),document.system),
         stats:stat, tires:vehicle?document.system.tires.map((tire,index)=>({index,label:tire.label,value:tire.value,max:tire.max,missing:tire.missing,wheelLost:tire.wheelLost,stripped:document.system.design.tire==="plasticCore"&&!tire.wheelLost&&tireStripped(tire)})):[],
@@ -2114,6 +2124,7 @@ function recordSheet(Base) {
           ...(vehicleFamily(document.system.design.body)==="cycle"?[]:[{name:"driverSide",label:"Driver's seat",locked:Boolean(document.system.initialized||document.system.originalConstruction?.chassis)&&builtDriverSide(document.system.design)===fixedDriverSide(document.system.design,document.system.originalConstruction),options:choiceOptions(["left","right"],document.system.design.driverSide||"left")}]),
           {name:"plant",label:"Power unit",locked:Boolean(document.system.initialized),options:(busChoices?choiceOptions(busChoices.plant.filter(key=>!isTruckEngine(key)||gasAllowed||key===document.system.design.plant),document.system.design.plant):[...choiceOptions([...Object.keys(PLANTS),...(isTruckPlant(document.system.design.plant)||isTruckEngine(document.system.design.plant)?[document.system.design.plant]:[])],document.system.design.plant),...Object.keys(GAS_ENGINES).filter(key=>gasAllowed||key===document.system.design.plant).map(key=>({value:key,label:gasEngineName(key),selected:key===document.system.design.plant}))]).map(option=>isTruckPlant(option.value)||isTruckEngine(option.value)?{...option,label:`${TRUCK_PLANT_NAMES[option.value]??gasEngineName(option.value)}${busChoices?"":" (for a bus)"}`}:{...option,label:`${Object.hasOwn(PLANTS,option.value)?plantChoiceLabel(option.value):isGasEngine(option.value)?gasEngineName(option.value):option.label}${busChoices?" (not for a bus)":""}`})},
           {name:"tire",label:busChoices?"Truck tire":"Tire",locked:Boolean(document.system.initialized),options:offeredTireTypes(document.system.design.tire,{plasticCoreAllowed}).map(value=>({value,label:tireLabel(value),selected:value===document.system.design.tire}))},
+          ...(busChoices?[{name:"higherTurret",label:"Higher turret (of two)",locked:false,options:[["turret","Front"],[BACK_TURRET,"Back"]].map(([value,label])=>({value,label,selected:value===higherTurret(document.system.design)}))}]:[]),
           {name:"armorType",label:"Armor material",locked:Boolean(document.system.initialized),options:choiceOptions(["plastic","fireproof","reflective","reflectiveFireproof"],document.system.design.armorType)},
           {name:"metalFinish",label:"Metal armor finish",locked:Boolean(document.system.initialized),options:choiceOptions(["plain","reflective"],document.system.design.metalFinish||"plain")},
           ...(document.system.design.sidecar?[{name:"sidecarMetalFinish",label:"Sidecar metal armor finish",locked:Boolean(document.system.initialized),options:choiceOptions(["plain","reflective"],document.system.design.sidecarMetalFinish||"plain")}]:[])
@@ -2297,6 +2308,12 @@ function overdriveView(actor,state) {
   // Braked back to its own top speed already, nothing more is due.
   const slowing=due&&overdriveSlowing({speed:actor.system.speed,topSpeed:own.topSpeed})!==null;
   return {engaged,slowing,topSpeed:with_.topSpeed,acceleration:with_.acceleration,ownTopSpeed:directionLimit(actor.system.speed,own.topSpeed),reverse:actor.system.speed<0};
+}
+// The solar panel view with what the between-encounters charge step needs: whether there is charge to add.
+function solarChargeView(view,power) {
+  if(!view)return null;
+  const max=power?.max??0,value=power?.value??0;
+  return {...view,chargeable:view.working>0&&max>0,full:max>0&&value>=max};
 }
 // A vehicle's surge capacitors: how many hold their charge, whether a surge is running, what triggering costs the
 // plant and what a recharge costs. Null without one, or with a combustion engine.

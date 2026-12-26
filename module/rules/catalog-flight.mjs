@@ -2,7 +2,7 @@
 // Jumping and falling as Uncle Albert's Catalog From Hell (1992) plays them, pp. 150-154, in our own words: an
 // optional rule set (#37; Sacha, 2026-12-25: "make it an optional rule set"). Classic's jump distances and fall table
 // (module/rules/jumping.mjs) stay the default. Every number here was read from the page images.
-// Pure: nothing here reads a record, and nothing in play uses it yet. The readings taken where the page leaves a
+// Pure: nothing here reads a record. The readings taken where the page leaves a
 // choice are listed in docs/rules-sources.md, "Catalog From Hell jumping and falling".
 // Distances are tabletop inches (1 in = 15 ft), speeds mph, angles degrees. A phase is one fifth of a turn.
 import {finite,choice} from "./validation.mjs";
@@ -168,11 +168,12 @@ export const wheelPositions=family=>({car:4,cycle:2,trike:3})[choice(family,["ca
  * vehicle falls in the phase that more than half its wheel positions are off (Sacha's ruling of 2026-12-25; the page
  * also says "half"): a car's third, a trike's second, both of a cycle's. Until it falls, one with more than two
  * positions takes a D6 hazard for each position that newly goes off (`hazards`, for this move only). Moving at 2.5 mph or less it
- * has an even chance of stopping on the edge instead (`stuckCheck`).
+ * has an even chance of stopping on the edge instead (`stuckCheck`). `edgeFallsAt` is how many positions off make it fall.
  */
+export const edgeFallsAt=family=>Math.floor(wheelPositions(family)/2)+1;
 export function edgeDeparture({family,off,before=0,speed}) {
   const positions=wheelPositions(family);finite(off,"Wheel positions off the edge",{min:0,max:positions,integer:true});finite(before,"Wheel positions already off the edge",{min:0,max:positions,integer:true});speedOf(speed);
-  const fallsAt=Math.floor(positions/2)+1,falls=off>=fallsAt;
+  const falls=off>=edgeFallsAt(family);
   return {positions,falls,hazards:positions>2&&!falls?Math.max(0,off-before):0,hazardDifficulty:6,stuckCheck:falls&&speed>0&&speed<=2.5};
 }
 

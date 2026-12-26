@@ -247,10 +247,10 @@ export function enginePartRequest(actor,payload={}) {
   const kind=choice(payload.part,["fuelTank","beamBattery","boostBottle"],"engine part");
   // A fuel tank may go into an electric vehicle, as the first step of changing it to combustion. A beam battery and
   // a boost bottle work only beside an engine.
-  if(!isGasEngine(actor.system.design.plant)&&kind!=="fuelTank")throw new Error("Beam batteries and boost bottles are fitted only to a combustion-engined vehicle.");
+  if(!isGasEngine(actor.system.design.plant)&&kind!=="fuelTank")throw new Error("Laser batteries and boost bottles are fitted only to a combustion-engined vehicle.");
   if(kind==="boostBottle"&&isTruckEngine(actor.system.design.plant))throw new Error(BOTTLE_NOT_FOR_TRUCK_ENGINE);
   const part=kind==="fuelTank"?fuelTankPart(payload.tank,finite(Number(payload.gallons),"Tank capacity",{min:1,integer:true})):kind==="boostBottle"?boostBottlePart():beamBatteryPart();
-  requireAllowedSource(kind==="fuelTank"?"A fuel tank":kind==="boostBottle"?"A boost bottle":"A beam battery",part.flags["ballistic-asphalt"].source,worldPublications());
+  requireAllowedSource(kind==="fuelTank"?"A fuel tank":kind==="boostBottle"?"A boost bottle":"A laser battery",part.flags["ballistic-asphalt"].source,worldPublications());
   if(kind==="fuelTank")part.system.gas.fuel=0;
   return quoted(actor,part);
 }

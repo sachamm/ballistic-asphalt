@@ -4,7 +4,7 @@ import {startCrewOperation,mechanismWrite} from "./crew-operation.mjs";
 const clearOperation=()=>new foundry.data.operators.ForcedReplacement({});
 function concealedTurret(actor,id) {
   const turret=actor.items.get(id);
-  if(!turret||turret.system.kind!=="turret"||!turret.system.popUp||turret.system.location==="cargo")throw new Error("Choose an installed concealed turret.");
+  if(!turret||turret.system.kind!=="turret"||!turret.system.popUp||turret.system.location==="cargo")throw new Error("Choose an installed pop-up turret.");
   return turret;
 }
 

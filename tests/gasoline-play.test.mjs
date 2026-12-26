@@ -49,7 +49,7 @@ test("an electric car is unchanged: it still runs on power units",async()=>{
   assert.equal(gasEngineOf(car.items.contents),null);
   assert.equal(motiveSupply(car.system,car.items.contents),250);
   assert.equal(beamPowerWorking(car.items.contents),true);
-  assert.deepEqual(beamPowerRefusal(car.items.contents),["Beam fire requires an operational installed power unit.","Repair or install a power unit between encounters."]);
+  assert.deepEqual(beamPowerRefusal(car.items.contents),["Laser fire requires an operational installed power unit.","Repair or install a power unit between encounters."]);
 });
 
 test("a destroyed tank's fuel is out of reach, and a stowed tank feeds nothing",async()=>{
@@ -249,13 +249,13 @@ test("the end-of-turn fire rule: another cause can start it, and the explosion d
 test("beam weapons on a combustion-engined car need a working beam battery, which is lost with the engine",async()=>{
   const {car,engine}=await gasCar();
   assert.equal(beamPowerWorking(car.items.contents),false);
-  assert.deepEqual(beamPowerRefusal(car.items.contents),["Beam fire on a combustion-engined vehicle requires a working beam battery.","Repair or install a beam battery between encounters."]);
-  const battery=await part(car,"Beam battery",{kind:"laserBattery",location:"equipment",durability:{value:1,max:1}});
+  assert.deepEqual(beamPowerRefusal(car.items.contents),["Laser fire on a combustion-engined vehicle requires a working laser battery.","Repair or install a laser battery between encounters."]);
+  const battery=await part(car,"Laser battery",{kind:"laserBattery",location:"equipment",durability:{value:1,max:1}});
   assert.equal(beamPowerWorking(car.items.contents),true);
   assert.deepEqual(dependentDestructions(car.items.contents),[]);
   engine.system.durability.value=0;
   assert.equal(beamPowerWorking(car.items.contents),false);
-  assert.deepEqual(beamPowerRefusal(car.items.contents)[0],"Beam fire requires an operational installed power unit.");
+  assert.deepEqual(beamPowerRefusal(car.items.contents)[0],"Laser fire requires an operational installed power unit.");
   assert.equal(dependentDestructions(car.items.contents).length,1);
   battery.system.durability.value=0;engine.system.durability.value=14;
   assert.equal(beamPowerWorking(car.items.contents),false);
@@ -267,7 +267,7 @@ test("a beam weapon on a combustion-engined car is refused without its battery",
   const beam=car.items.at(-1),person=driver("Target driver"),other=vehicle("Target",person);game.actors.push(person,other);const target=token(other,400,100,0);
   car.system.power={value:100,max:100};
   await command("start");
-  await assert.rejects(command("attack",car,{itemId:beam.id,person:car.system.crew[0].actorId,targetUuid:target.uuid,side:"rear"}),/requires a working beam battery/);
+  await assert.rejects(command("attack",car,{itemId:beam.id,person:car.system.crew[0].actorId,targetUuid:target.uuid,side:"rear"}),/requires a working laser battery/);
   assert.equal(car.system.power.value,100);
 });
 

@@ -103,6 +103,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         driverSide: new StringField({initial: "", blank: true, choices: ["", "left", "right"]}),
         budget: number({min: 0}),
         steelbelt: flag(), radial: flag(), offroad: flag(), tireFireproof: flag(), slick: flag(), snowTire: flag(), reversed: flag(), streamlined: flag(), sloped: flag(), lightFrame: flag(), platinumCatalysts: flag(), superconductors: flag(), extraCells: flag(), highOutputCells: flag(),
+        // Which of a bus's two turrets is set higher (Compendium 1990 p. 64): the front one unless the builder says the back.
+        higherTurret: new StringField({initial: "turret", choices: ["turret", "turretBack"]}),
         sidecar: new StringField({initial: "", blank: true}),
         sidecarSide: new StringField({initial: "right", choices: ["left", "right"]}),
         sidecarSuspension: new StringField({initial: "light", choices: ["light", "improved", "heavy", "offroad"]}),
@@ -163,7 +165,7 @@ function equipmentFields() {
     location: new StringField({initial: "equipment"}),
     kind: new StringField({initial: "accessory"}),
     quantity: number({min: 1,integer: true,initial: 1}),
-    storedIn:text(),storagePose:state(),attachedTo:text(),onSidecar:flag(),onRack:flag(),dropped:flag(),inCarrier:flag(),carrierArmor:state(),stationSetUp:state(),personalMelee:flag(),paintProof:flag(),armorSpikes:flag(),vestArmored:flag(),personalVision:text(),painted:flag(),grenadeType:text(),grenadeFuse:new StringField({initial:"timer",choices:["timer","impact"]}),grenadeDelay:number({min:1,max:5,integer:true,initial:1}),personal:flag(),ge:number({min:0}),fullLoad:flag(),personalProfile:text(),clipType:text(),power:resource(),charges:resource(),armorProtection:text(),thermalExposure:state(),wearMode:new StringField({initial:"carried",choices:["carried","worn","laidDown"]}),
+    storedIn:text(),storagePose:state(),attachedTo:text(),onSidecar:flag(),onRack:flag(),dropped:flag(),inCarrier:flag(),carrierArmor:state(),stationSetUp:state(),panelDeploy:state(),personalMelee:flag(),paintProof:flag(),armorSpikes:flag(),vestArmored:flag(),personalVision:text(),painted:flag(),grenadeType:text(),grenadeFuse:new StringField({initial:"timer",choices:["timer","impact"]}),grenadeDelay:number({min:1,max:5,integer:true,initial:1}),personal:flag(),ge:number({min:0}),fullLoad:flag(),personalProfile:text(),clipType:text(),power:resource(),charges:resource(),armorProtection:text(),thermalExposure:state(),wearMode:new StringField({initial:"carried",choices:["carried","worn","laidDown"]}),
     capacity: count(),
     // Laser guidance (module/rules/laser-guidance.mjs): a beam that does no damage, a laser tuned to guide, a rocket
     // built to be guided, and what the tuning or building added to the item's price.

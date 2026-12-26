@@ -2550,8 +2550,9 @@ Hell (1992), pp. 150-154, publication `catalog-from-hell-1992`. Every number
 was read from the page images, because the text layer loses fractions.
 
 The pure rules are in `module/rules/catalog-flight.mjs`, tested in
-`tests/catalog-flight.test.mjs`. Jumps use them in play (see "Catalog From Hell
-jumps in play" below); falls and drops over an edge do not yet.
+`tests/catalog-flight.test.mjs`. Jumps, falls and drops over an edge use them
+in play (see "Catalog From Hell jumps in play" and "Catalog From Hell falls
+and edge drops in play" below).
 
 What the pages give, in our words:
 
@@ -2624,8 +2625,9 @@ Vehicle heights by body (p. 154) are separate work under #37.
 
 ## Catalog From Hell jumps in play, December 25, 2026
 
-The GM's world setting "Jumps from Catalog from Hell (1992) (optional rule)"
-(`catalogJumps`, off by default) turns the rule set on for jumps (#37). It is
+The GM's world setting "Jumps and falls from Catalog from Hell (1992)
+(optional rule)" (`catalogJumps`, off by default; it was named for jumps
+alone until falls were built) turns the rule set on (#37). It is
 listed only while the world allows that publication, and it changes nothing
 unless both are on. Code: `module/rules/catalog-airborne.mjs` (the flight
 record) and `module/services/catalog-jumps.mjs` (setting, takeoff, landing),
@@ -2691,14 +2693,84 @@ Readings taken in play (ours, decided under Sacha's standing instruction of 2026
     between phases is met only if it is still there on the next move or at
     the landing.
 
-Not built yet, and said so on the sheet: difficulty taken in the air is rolled
-when it happens, as in Classic, instead of being added to the landing's single
-hazard; the landing does not turn the vehicle to its counter's heading; a
+Not built yet, and said so on the sheet: the landing does not turn the vehicle to its counter's heading; a
 landing with some wheels over an edge does not start a new fall by itself;
-long ramps do not change speed; and the list above under "Not built". Falls
-and drops over an edge still use Classic's fall table whatever the setting
-says: the edge rule (more than half the wheel positions) and falling by phase
-are the next part.
+long ramps do not change speed; and the list above under "Not built".
+
+## Catalog From Hell falls and edge drops in play, December 25, 2026
+
+The same setting puts falls and drops over an edge under the rule set (#37;
+pp. 150-152). Code: `catalogFall` in `module/rules/catalog-airborne.mjs`,
+`traceWheelPositions` in `module/rules/edges.mjs`, the edge rule in
+`module/services/edges.mjs` and the recording in
+`module/services/catalog-jumps.mjs`, tested in `tests/catalog-falls.test.mjs`.
+Not run in live Foundry; the steps are on #186.
+
+- **A fall is a flight with no climb.** It is saved where a jump is, marked
+  as a fall, level when it starts. It moves straight each phase and drops
+  after its movement: a quarter inch a phase, and a quarter inch more after
+  every third phase (p. 151). What it meets on the way is found by its height,
+  as for a jump. It lands by the jump's landing: collision speed from how fast
+  it is coming down, the damage divided among the wheel positions, one hazard.
+- **Which rules a fall uses.** A fall recorded by the GM, or begun at an edge,
+  starts under the rules the world uses at that moment. Classic's fall record
+  is a different record, so a fall saved under Classic finishes on Classic's
+  table. A vehicle with a corner recorded over an edge under Classic stays
+  under Classic's edge rule until that record is gone, and one with wheel
+  positions recorded under this rule set stays under it.
+- **Edges (p. 150).** After each move the wheel positions are traced over the
+  scene's edge Walls. Each position that goes off is a D6 hazard for a vehicle
+  with more than two positions. Once more than half are off (Sacha's ruling,
+  reading 4) the vehicle falls from the edge's height, in that phase. There is
+  no handling class penalty. At 2.5 mph or less it rolls a die: on 1 to 3 it
+  stops, stuck on the edge, and on 4 to 6 it goes over.
+- **A landing with a wheel still behind the edge** keeps Sacha's ruling of
+  2026-12-25 for Classic: the vehicle stays where it landed and that edge is
+  ignored until it has driven clear.
+
+Readings taken in play (ours, decided under Sacha's standing instruction of 2026-12-25 ("go with your recommendation for all edge cases, raise anything major to me")):
+
+18. The phase in which more than half the wheel positions go off is the first
+    phase of the fall: the vehicle finishes that phase's movement level with
+    the edge and then drops. The page's example moves an inch and then drops.
+19. Positions that go off on the very step that takes the vehicle over bring
+    no hazard; those that went off earlier, even earlier in the same move,
+    each bring one. The page gives hazards "until" the vehicle falls.
+20. The hazards replace Classic's single-corner rule (handling class 2 worse,
+    handling held at -6) while the rule set is on; the later book gives only
+    the hazards.
+21. A vehicle that stops stuck on the edge stops where its move ended, at
+    0 mph, and keeps its record of the positions off. If it later moves and
+    still has more than half off at the end of that move, it goes over (with
+    the even chance again at 2.5 mph or less). "Any collision will knock it
+    over" is not automatic yet: the report tells the GM to record its fall
+    (#610). The page's "roll 2 dice and pray" for other cases is left
+    to the GM, as the page leaves it.
+22. Every wheel position counts, whether or not its tires are left; the later
+    book does not exempt a bare corner as Classic's ruling does.
+23. A side-first or end-first drop has no separate outcome under this rule
+    set: the vehicle noses down 15 degrees after every third phase and the
+    landing is judged from its pitch. Its leading end takes a landing past
+    45 degrees (front, or rear when reversing), also when it left sideways.
+24. Edges of different heights under one vehicle, a vehicle outside the
+    encounter, and one tumbling in a roll or vault go to the GM, as under
+    Classic.
+25. A fall may be up to 100 inches, the limit a jump's drop has. A vehicle
+    with no speed can fall: it drops straight down and does not rotate.
+26. The fall controls resolve the landing of a fall saved under this rule
+    set, with the landing ground chosen in the jump controls; the jump
+    landing control does the same.
+27. **Hazards met in the air (p. 152).** While a jump or fall under this rule
+    set is in the air, a hazard has no control roll and does not lower the
+    handling status when it happens. Its difficulty is kept with the flight
+    (`turnState.airDifficulty`, in `applyControl`) and added to the
+    landing's one hazard, which then lowers handling and is rolled once.
+    Heavy-duty shocks take their 1 off that total once. The road adds nothing
+    to a hazard in the air. The difficulty still counts against that phase's
+    shots, as any hazard does. A loss of control that is already decided (a
+    forced crash result) is not a hazard and is resolved at once. Handling
+    recovers at the end of each turn as usual, as the page says. Classic
+    jumps and falls roll hazards when they happen, as before.
 
 ## Grenade foam, exposed rider, and destructible-object pure helpers
 
@@ -6503,10 +6575,10 @@ the page images.
 | 15 ft | 1d-2 | 1d |
 | 30 ft | 1d | 1d+1 |
 
-**Our reading, awaiting Sacha:** every fall by a person uses the climbing rule, so one height always does the same
+**Our reading:** *decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.* Every fall by a person uses the climbing rule, so one height always does the same
 damage. The older numbers are not used.
 
-**Where it applies. These choices are ours too, and await Sacha.**
+**Where it applies.** *Decided the same way.*
 - *Over a scene edge.* Someone on foot who steps over an edge onto its drop side falls its height, lands prone and has no
   further movement that turn. The middle of their square decides. Their counter goes down to the ground below, as a
   vehicle's does. Someone up a climb is above the ground's edges.
@@ -6538,7 +6610,8 @@ image. Someone on foot rolls one die to find cover in cleared ground.
 
 Keeping to half speed that turn adds 1 to the die, and quarter speed adds 2.
 
-**Our readings, awaiting Sacha.** The page says no more than the above.
+**Our readings.** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+The page says no more than the above.
 - *One look a turn, and one in each square.* Otherwise someone standing still would soon always find the best cover.
 - *The cover is where they looked.* It counts until they leave that square, and again if they come back before looking
   anywhere else.
@@ -6548,8 +6621,8 @@ Keeping to half speed that turn adds 1 to the die, and quarter speed adds 2.
   squares: two squares and one for an ordinary runner. Squares already moved this turn count, and a look that allows
   fewer is refused. Standing still allows the most careful look.
 - *It takes no firing action*, and they needn't lie down.
-- *The GM decides where there is anything to hide behind.* Recording any scene cover for a person, open ground included,
-  ends the cover they found.
+- *The die alone decides whether there is anything to hide behind.* The GM isn't asked. The GM's scene cover is a
+  correction afterwards: recording any for a person, open ground included, ends the cover they found.
 
 The die is rolled first, the facts are read again, and one confirmed write saves the result with its square. A new
 encounter starts without it.
@@ -6601,6 +6674,23 @@ opponent is a world character, as for first-aid helpers; an unlinked counter's
 own copy isn't offered. Whether an inconclusive contest continues is left to
 the GM, who rolls it again.
 `tests/skill-contests.test.mjs` drives the command path.
+
+## Checks on a vehicle skill (Classic p. 39, issue #587)
+
+A skill check on Driving or Cyclist adds the handling class of the vehicle the character is driving, less 2: +1 for a
+handling class of 3, −1 for 1. The game works it out and names the vehicle in the report. A contest does the same for
+each side, since the page has contests use the same rolls. The check modifier is still added on top.
+
+*Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases:*
+- The handling class is the vehicle's present one, so lost tires and off-road ground count.
+- What an untrained driver takes off a vehicle's handling class isn't counted again: the roll already has its own −4.
+- The vehicle is the one whose controls the character is at, and only for the skill that drives it: Cyclist for a
+  cycle or a trike with one front wheel, Driving for the rest. In an encounter only those taking part count, when
+  there are any. A driver of several picks one on the sheet.
+- Someone driving nothing rolls with no adjustment, and the report says so. The GM can leave the vehicle out of a roll.
+- Control rolls don't change. The page keeps this roll for when a control roll doesn't fit.
+
+Code: `module/services/vehicle-skill.mjs`. Tests: `tests/vehicle-skill-check.test.mjs`.
 
 ## Cargo box of twelve grenades
 
@@ -10193,7 +10283,7 @@ Source: Compendium (1990) pp. 59, 64 and 82. Every number was read from the page
 
 No bus is offered yet. Tests: `tests/bus-weapons.test.mjs`.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 122. *Each of the ten places takes up to a third of the body's spaces in weapons*, as each of a car's six does.
 123. *The top and the underbody have front and back halves for weapons too*, as they have for armor.
 124. *On a minibus a dropped weapon cannot go at the front*; its sides are not halved.
@@ -10322,7 +10412,7 @@ Source: Compendium (1990) pp. 50–51, 54, 60–61, 63–64 and 85–91. The num
 
 Tests: `tests/bus-designer.test.mjs`, `tests/bus-construction.test.mjs`, `tests/bus-ground.test.mjs`.
 
-**Our readings, for Sacha to confirm or change** (numbered on).
+**Our readings, confirmed by Sacha December 25, 2026** (numbered on).
 138. *A wheelguard on a bus is a car's wheelguard*: $10 and 4 lb a point, 40 lb at most, struck on a 1 to 4. The
      page gives no figures for a truck's.
 139. *The three a side are one at the front wheel and one for each pair at the back.* A sample truck in the same
@@ -10368,7 +10458,7 @@ see is refused, and a place seen from outside its arc takes -2. With no place na
 whose arc holds the firer. The sheet's personal facing list adds the two back halves when the world holds a long
 vehicle.
 
-**Readings recorded for Sacha.**
+**Our readings, confirmed by Sacha December 25, 2026.**
 
 147. *A long counter backing up also turns by its front inch.* The page speaks of maneuvers in general. The other
      reading turns a reversing bus by its back inch.
@@ -10403,7 +10493,7 @@ Sacha answered through the coordinating thread on December 25, 2026 (Vancouver).
   154). Each is now a ruling, whatever its section's heading says. No code changed.
 - **A second turret on a bus** is to be built, with a restricted firing arc for each turret.
 - **Race laps:** the GM gets a control to correct a lap count by hand; see "Correcting a count" below.
-- Readings from 155 on stay in use but unconfirmed.
+- Readings from 155 on are not covered here; each one's own section says where it stands.
 
 A second set of answers came the same day ("all open questions ... use your recommendations"), so these stand as
 Sacha's rulings of December 25, 2026:
@@ -10420,7 +10510,7 @@ Sacha's rulings of December 25, 2026:
 
 **Source.** Page 64 lets a bus carry two turrets with one set higher than the other; page 82 gives the turret
 sizes a bus takes. Sacha asked on December 25, 2026 for the second turret and a restricted arc for each. This
-section covers the second mount. The arcs and the choice of the higher turret follow in their own change.
+section covers the second mount; the arcs are under "The two turrets' firing arcs" below.
 
 **Built.**
 - Every bus, the minibus included, takes up to two turrets: one toward the front of its top and one toward the
@@ -10430,7 +10520,8 @@ section covers the second mount. The arcs and the choice of the higher turret fo
 - An aimed shot at a turret names the front or the back one. The sheet's aim lists offer "Back turret (bus)".
 - Fire through the top of a bus reaches turret weapons as below.
 
-**Readings (unconfirmed).**
+**Our readings.** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
 163. Front and back. The page says only that there are two and one is higher. We place one toward the front of the
      top and one toward the back, since two turrets on one spot could not both turn.
 164. On a 30-foot or 40-foot bus the front turret sits on the front half of the top and the back turret on the back
@@ -10450,8 +10541,47 @@ section covers the second mount. The arcs and the choice of the higher turret fo
 **How to set it up.** On the turret's item, the "Weapon facing / turret" field takes `turretBack`. Weapons bought
 for the bus can be bought for "Back turret".
 
-**Not built here.** The restricted arcs and the higher turret (next change). Buses are still not offered in the
-designer.
+**Not built here.** Buses are still not offered in the designer.
+
+## The two turrets' firing arcs on a bus, December 25, 2026 (Compendium, second edition, 1990, p. 64; issue #28)
+
+**Source.** Page 64 sets one of a bus's two turrets higher than the other and gives no arcs. Sacha's ruling of
+December 25, 2026 supplies them: the lower turret cannot fire into the bus's own end arc that lies beyond the
+higher turret, and the builder picks the higher one, the front unless they say otherwise.
+
+**Built.**
+- The design has a "Higher turret (of two)" choice on a bus: front (the default) or back.
+- With the front turret higher, a weapon in the back turret cannot fire at anything in the bus's front arc. With
+  the back turret higher, a weapon in the front turret cannot fire at anything in the bus's back arc. The arc is
+  the same one a front or back weapon fires through.
+- The higher turret fires all round. So does a turret that is the only one on the bus.
+- The limit holds for aimed fire, area sweeps, fire at a chosen direction and fire by an automatic targeting unit.
+
+**Readings** (decided; see "Standing instruction" below).
+169. The higher turret is in the way while it is installed, working or destroyed. A concealed turret that is
+     lowered is not in the way; raised, it is.
+170. A point exactly on the line between the end arc and a side arc lies in both and counts as in the end arc.
+     As for any weapon (Classic p. 25), a target can still be fired on when some other part of it is outside the
+     blocked arc and in view.
+171. Which turret is higher is a fact of the design that can be changed after the bus is built, since a second
+     turret can be added later. It costs nothing.
+172. The lower turret's own weapons are no easier or harder to hit for being lower, and height figures do not
+     change. Heights are issue #37's.
+
+**Saved worlds.** Nothing is migrated. A design with no choice recorded reads as front higher. A vehicle with one
+turret is unchanged.
+
+## Standing instruction on open details, December 25, 2026 (issue #28)
+
+Sacha, through the coordinating thread on December 25, 2026: where a page leaves a detail open, the recommended
+reading is built and recorded, and only major matters are raised. Under that instruction readings 155 to 173 are
+decided as written: the truck engines (155 to 162 and 173), a bus's second turret (163 to 168) and the two turrets'
+arcs (169 to 172), whatever their sections' headings say. That includes one gunner's seat between the two turrets,
+the higher turret standing in the way even when destroyed while a lowered concealed one does not, and the higher
+turret being changeable later at no cost.
+
+Sacha also asked the same day that outcomes be resolved in the game with a GM correction afterwards, and left to
+the GM only where automation is not yet feasible, with the reason stated.
 
 ## Race laps over a start/finish line, December 25, 2026 (Issue #28)
 
@@ -11807,7 +11937,8 @@ our name for the page's cloud bomb (key `cloudBomb`).
 - "After two phases": laid in phase 1, it bursts at the end of phase 3.
 - "Like a flame cloud": two dice are rolled once for each armor facing and once for each tire of every vehicle whose
   counter is in or touching the cloud, with wheel shrouds and hubs taking tire damage first, exactly as a flame
-  cloud's damage is applied. The vehicle that dropped it is not spared if it is still touching the cloud.
+  cloud's damage is applied. The vehicle that dropped it was first not spared while still touching the cloud; it now
+  is, until it has been clear of the cloud once (see "A vehicle and the field it has just laid").
 - People on foot in or touching the cloud take two dice each, whatever stands between them and its centre.
 - The 2-inch burst is measured from the cloud's centre. It gives one die to each person on foot within it who is not
   already in the cloud, with cover worked out as for any burst. Vehicles take nothing from it.
@@ -12429,6 +12560,56 @@ as the component `earthStation`: $700, 150 lb, 2 spaces, 1 DP. Each number was r
 Saved worlds are unchanged: the set-up record is a new field, empty on every existing item. Tests:
 `tests/earth-station.test.mjs`.
 
+## Solar panel (#27)
+
+Source: Compendium, second edition (1990), p. 91. Hidden in a world until its GM allows the publication. Entered
+as the component `solarPanel`: $1,000, 100 lb, 2 spaces, 1 DP. Each number was read from the page image.
+
+**The rule.** Helpers are in `module/rules/solar-panel.mjs`; the controls and the charge step are in
+`module/services/solar-panel.mjs`. A hit on a panel is applied by the satellite station's code
+(`module/services/earth-station.mjs`).
+
+- It goes on any vehicle that can carry a turret. A design on a body that cannot is refused.
+- Stowed, a panel is inside the vehicle behind the top armor, hit like any other part.
+- A crew member puts the panels out, or takes them in, during an encounter from the sheet's Solar panels panel.
+  Either takes one turn (five phases).
+- Out, a panel is a target of its own at -2, for vehicle weapons and hand weapons. Its 1 DP takes the damage.
+- By day it charges the vehicle: 20 power units a panel an hour under a clear sky, half that under a partly cloudy
+  one. This is recorded between encounters under Campaign service: the hours of daylight and the sky are entered,
+  and the charge is added at no cost.
+
+**Decisions.** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
+- A vehicle may carry several panels; the page counts the charge "per panel". Unlike the satellite station, a panel
+  may share the roof with a turret: the page asks only that the vehicle could carry one.
+- One action moves every working panel together. It is not a firing action: the page does not say it is. Any crew
+  member who may work the vehicle's controls can do it.
+- A panel coming out is still behind the armor until the turn is up; a panel going in is still outside it until
+  the turn is up. Panels that are moving cannot be given a new order until they are out or in.
+- A shot at "the solar panel" strikes the first working panel that is out. The firer does not choose among them.
+- Damage beyond its 1 DP goes nowhere, and it can be aimed at from any side, as the satellite station is. Like any
+  other part but a tire, it takes damage only from weapons that affect vehicles.
+- A panel destroyed while out is stowed again once repaired.
+- Between encounters the panels are stowed. A record left from one encounter counts for nothing in the next.
+- No charge is added during an encounter. One panel gives one unit in three minutes, which is 180 turns; the
+  between-encounters step covers the time instead.
+- The charge is worked in whole units, rounded down, and stops at a full charge. One entry records up to 24 hours.
+  An entry that would give less than one unit is refused.
+- The player states the hours of daylight and the sky. Night and a sky heavier than partly cloudy give nothing: the
+  page gives a rate only for clear and partly cloudy daytime skies.
+- The time spent is written in the service record's line but not added to the mechanic's minutes, as for a trip.
+- On a combustion-engined vehicle the panels charge its laser batteries, which are what hold its power units. On
+  an electric vehicle the plant has to be working, as for a paid recharge.
+- Extra power cells are filled like the rest of the charge.
+
+**Not built.**
+- An encounter that starts with the panels already out: the crew puts them out in the first turn.
+- A vehicle that rolls or is struck from above with the panels out: no automatic hit on a panel.
+- The sheet does not stop a trip and solar hours being recorded for the same stretch of time; the GM keeps the clock.
+
+Saved worlds are unchanged: `panelDeploy` is a new field, empty on every existing item. Tests:
+`tests/solar-panel.test.mjs`.
+
 ## Hand flare launcher (#27)
 
 Source: 2038 Catalog Update (1988), p. 33. Hidden in a world until its GM allows the publication. Entered as the
@@ -12482,10 +12663,11 @@ The others are decided December 25, 2026, under Sacha's standing instruction to 
 - The firer's own vehicle is not exempt from the counter it throws, unlike a mine layer's own drop: the counter lands
   ahead of it, not behind.
 - Other ground-shot modifiers apply as they do to the spike launcher's ground shot.
-- Only ordinary and reinforced mines are entered. The page bars proximity fuses, and two mine types that are not
-  in the system. The weapon list on p. 34 allows it "regular or napalm loads", so each is also sold with napalm
-  mines (p. 81), at the napalm mine's own price and weight: `mineThrowerNapalmMines` and
-  `mineThrowerImprovedNapalmMines`. Like the napalm mine layers, they are volatile.
+- Only ordinary mines are sold for it. The page bars proximity fuses and two mine types. One of the two is not in
+  the system. The other is the improved mine layer's mine, which the first entry of this weapon offered by
+  mistake; see "Corrected" below. The weapon list on p. 34 allows it "regular or napalm loads", so it is also sold
+  with napalm mines (p. 81), at the napalm mine's own price and weight: `mineThrowerNapalmMines`. Like the napalm
+  mine layers, it is volatile.
   Beacon, dummy and the other mine loads are not sold for it: neither page offers them.
 - It is declared with the large-bore projectile weapons, as the bag launchers on the same page are.
 
@@ -12496,6 +12678,15 @@ The others are decided December 25, 2026, under Sacha's standing instruction to 
 
 Saved worlds are unchanged: `thrownField` is a new field, empty on every existing item. Tests:
 `tests/mine-thrower.test.mjs`.
+
+**Corrected, December 25, 2026.** The page says plainly that the thrower cannot use the mines made for the improved
+mine layer. The system had sold it loaded with them, plain and napalm (`mineThrowerImproved`,
+`mineThrowerImprovedNapalmMines`). Both entries are now withdrawn: they are in no buy list, and a purchase or
+install of either is refused with the reason. `withdrawalOf` in `module/rules/publications.mjs` reads the mark.
+Decided under Sacha's standing instruction of December 25, 2026:
+- A thrower already on a vehicle with improved mines keeps them and works as before. Nothing saved is changed, and
+  the two entries stay in the catalogue data so that it does. The GM can swap such a weapon for the ordinary one.
+- The improved mine layer itself and its mines are untouched.
 
 ## Illumination launcher (Compendium, second edition, 1990, p. 77; issue #27)
 
@@ -13492,3 +13683,129 @@ records saved before it stay valid; such a record tells of its own target only.
 6. They protect the occupants from searchlights only. Flash grenades and other blinding are unchanged.
 
 Tests: `tests/tinted-windows.test.mjs`.
+
+## Awards after a fight: kills, skill points and prestige (Classic 2014 pp. 38-39, 41-43; issue #590)
+
+Read from the page images. `module/rules/fight-awards.mjs` works out the awards from the facts of a finished fight.
+Recording those facts in play, and the GM's one-step entry of the awards, are separate steps of the same issue. Until
+they are in, the GM still enters awards by hand.
+
+**When a vehicle is beaten.** It can neither move nor fire, it gives up, or its crew abandons it. One that can still do
+either is not beaten, and neither is one that gets away. The people in it need not be hurt. Putting down someone on
+foot is not a kill.
+
+**Skill points.** Driving in combat and living through it: 1 toward that vehicle's skill, and 1 more for each vehicle
+beaten. Being in control of a weapon: 1 toward Gunnery, and 1 for each kill with it, so a driver who fires gets both. On
+foot: 1 general point for going into combat, 1 in the skill used for each pedestrian downed, 5 for a vehicle. Hand
+weapons fired from a vehicle earn none.
+
+**General points.** Arena event: 3 for its winner, 1 for surviving it. Road fight won: 1, or 2 against more opponents
+than your own side had. A vehicle knocked out so that it can be salvaged: 1. Bravery, a rescue, an unusual tactic,
+escaping an ambush and a finished mission are the table's to judge, so the GM adds them.
+
+**Prestige.** An arena fight always counts. A road fight counts on 2 chances in 6, which the GM may change for the
+place; otherwise nobody in it gains or loses any.
+
+| What happened | Prestige |
+| --- | --- |
+| Entered combat | +1 |
+| Won | +2 |
+| Each vehicle beaten | +2 |
+| It carried someone with prestige 15 to 20, or over 20 | +1, or +2 |
+| Attacked with hand weapons outside a vehicle | +1 |
+| Own vehicle beaten: unhurt, or injured | -1, or -2 |
+| Left a vehicle that could still move and fire | -1 |
+| Left the arena in one that could do both | -1 |
+| Died: heroic, ordinary, mundane, cowardly | -1, -2, -3, -5 |
+| Fifth confirmed kill, tenth confirmed kill | +5, +10 |
+| The table's vote | up to +3 |
+
+**Decided under Sacha's standing instruction of 2026-12-25** (take the recommendation on edge cases):
+1. A kill goes to the last foe whose attack struck the vehicle before it was beaten. A crash or a surrender with no
+   such attack is a loss for its crew and a kill for nobody.
+2. A foe is anyone on another side. A fighter with no side is a side of its own. Attacks on your own side are neither
+   combat nor kills.
+3. Combat takes an attack, whether it hits or not. Attacking a foe or being attacked by one is enough.
+4. A side wins when it is the only one that still has someone in the fight. Its living members who did not leave all
+   win, a member whose own vehicle was beaten included.
+5. The arena's 3 for winning takes the place of its 1 for surviving. They are not added together. The same holds for
+   the road fight's 2 and 1.
+6. Everyone in a vehicle shares its prestige, gains and losses alike, and its kills count toward each one's ace. The
+   crew is the one aboard when the credited attack was made.
+7. Beating a vehicle on foot earns the same prestige as beating it from a vehicle.
+8. The bonus for a famous foe goes by the highest prestige aboard when the credited attack struck, once for each vehicle.
+9. Someone who dies earns no skill points. Their prestige still counts, with the loss for the death; the loss for the
+   vehicle is not added to it. A death is an ordinary one unless the GM says otherwise.
+   Someone who was in two vehicles that were beaten bears the loss of each.
+10. Getting out of a vehicle and fighting on is not going into combat on foot. The +1 for hand weapons still applies.
+    Someone who got out is still in the fight; someone who got back in stands or falls with the vehicle. With no side of
+    their own, people keep the side of the vehicle they came in, also when another one picks them up.
+
+Tests: `tests/fight-awards.test.mjs`.
+
+**How the facts are kept during a fight** (`module/rules/fight-record.mjs`, `module/services/fight-record.mjs`). The
+encounter carries a record, `fight`, that is worked out again inside each save of the encounter; no command edits it.
+Its `now` part lists the vehicles and people, who has attacked whom, who made each queued hit, the last foe to strike
+each one, and who was put out and by whom. When the encounter ends, the facts of a fight with at least one attack
+between foes go into `fight.reports`, and the next encounter keeps them. The encounter is a world setting without a
+schema, so nothing is migrated; one already running when this version loads is recorded from then on. A dropped field
+carries `by`, who laid it.
+
+11. Sides are the counters' dispositions, once both friendly and hostile counters take part. When they are all alike,
+    everyone is on their own, as in an arena. Sides count from when a counter of the other side joins.
+12. A vehicle can move with a working, supplied power unit, wheels to stand on, and someone aboard awake. It can fire
+    with a loaded, working weapon and someone awake to use it, or a weapon that fires itself. For one that cannot
+    move, weapons that only drop things behind it do not count.
+13. Mines, oil and other fields strike for whoever laid them. A collision is a strike by each on the other. Fire and
+    crashes go to the last foe that struck. A hit on someone aboard is also a strike on their vehicle, since a vehicle
+    whose crew is out can neither move nor fire. A hit the GM drops from the queue strikes nobody.
+14. Someone who gets back into the vehicle has not left it, and one that is working again is no longer beaten.
+
+Tests: `tests/fight-record.test.mjs`.
+
+## A vehicle and the field it has just laid (Compendium, second edition, 1990, pp. 79 and 85; issue #27)
+
+Found live on #186: a parked car that laid a flame cloud flush behind itself lost 3 on every facing and tire when
+the cloud lit, and one that laid burning oil lost 2 from its underbody.
+
+**What the pages say.** Read from the page images. The flame cloud and burning oil entries (p. 79) say what the
+field does to vehicles in it or passing through it and name no exception for the vehicle that laid it. The
+discharger entry (p. 85) says a dropped-weapon discharger may affect the vehicle that fires it unless it is mounted
+on a side or the back. So a drop from the rear or a side is meant to lie clear of its own vehicle, and one from the
+front, top or underbody is not.
+
+**Sacha's ruling, December 25, 2026.** The vehicle that lays a field is not touched by it at the moment it is laid,
+but is if it later moves into it.
+
+**The rule.** A field laid from the rear, the left or the right names the vehicle that laid it (`laidBy` on the
+field's record; `laidClearRecord`, `layerSpared` in `module/rules/hazards.mjs`). While it is named, the field does
+nothing to that vehicle: no hazard, no fire, no damage, and no share in a bursting smoke cloud's burst. A field so
+laid lies flush against the vehicle's counter. The name is removed the first time the counter is clear of the field
+or has moved into it, in either case by more than a fiftieth of an inch (`LAID_FLUSH_INSET`; `processZones` in
+`module/services/gameplay.mjs`). A move into the field is a contact like any other and takes the field's effect at
+once; so is a contact made after getting clear earlier in the same move. From then on the field treats the vehicle
+as any other.
+
+**Readings, decided under Sacha's standing instruction of December 25, 2026.**
+1. "Moves into it" is read as the counter coming to overlap the field, or touching it again after having been clear
+   of it. A vehicle that stays flush against its own field, such as one parked where it laid it, stays untouched.
+   Reversing into the field, or across it, is moving into it.
+2. A weapon on the front that is fired while reversing drops behind the direction of travel and counts as a rear
+   drop, as it already does for where the field lands.
+3. A drop from the front, the top or the underbody is not protected: p. 85 says it may affect its own vehicle.
+4. Mines and spikes are unchanged. They already record the vehicle that laid them and never go off under it.
+5. Counters thrown or fired to a point (the mine thrower, cloud streamers, grenades) are unchanged: they are aimed,
+   not laid beside the vehicle.
+6. People on foot are unchanged; only the vehicle that laid the field is protected.
+7. If the removal of the name cannot be saved, the GM is told. What that move met still happens; afterwards the
+   field spares the vehicle again while it lies flush against it.
+8. What a terrain stop keeps the vehicle from reaching in a move does not count.
+9. Oil or ice the vehicle lies flush against is not under it: it adds nothing to a maneuver or hazard made from
+   there (`oilAt`, `iceAt`; the `flush` mark on a planned move, `module/rules/move-plan.mjs`). It counts once the counter
+   is in the field.
+10. Where the removal of the name could not be saved and the vehicle stays in its field, a burn already recorded is
+   repeated at the usual interval, not at every check.
+
+**Saved worlds.** Fields already on a scene carry no name and behave as before.
+
+Tests: `tests/own-field.test.mjs`.

@@ -244,7 +244,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
       }
     } else {
       if (!beamPowerWorking(carrier.items.contents) || carrier.system.power.value < shotPower(data)) {
-        throw new Error("Insufficient vehicle power for this tripod beam weapon.");
+        throw new Error("Insufficient vehicle power for this tripod laser.");
       }
     }
   }
@@ -325,7 +325,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         requireOpenLine({source, target, ray, range: carried?.range ?? lineLength(muzzle, impact), state, poseOf, except: new Set(carried ? [carried.passed] : []), only: carried ? levelWith(source) : undefined});
         // Issue #225: traced in 3D, from a pedestrian's 5 ft (a tripod fired from a vehicle shoots from half its height, #37) to the target point.
         const crossedCloud = cloudLineDistance({...first, ...muzzle, z: lowestPoint(source) + firingHeight({pedestrian: !carrier, vehicle: carrier})}, {...second, ...impact, z: lowestPoint(target) + targetHeight({pedestrian: person, part, vehicle: target.actor})}, clouds);
-        if (energy && !data.infrared && crossedCloud > 1e-9) throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
+        if (energy && !data.infrared && crossedCloud > 1e-9) throw new Error("A smoke, paint or gas cloud blocks this laser.");
         return {impact, range, distance, ray, crossedCloud};
       });
       // A long vehicle is aimed at by the half of its side (Compendium 1990 pp. 59, 64; issue #28).

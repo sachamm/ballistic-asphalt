@@ -12,6 +12,7 @@ import {STREAMLINE_COST,SLOPE_ARMOR_COST,shapedSpaces,streamlinedTopSpeed,builtS
 import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,workingPods} from "./weapon-pods.mjs";
 import {droppedCargo,onRack,rackErrors} from "./cargo-racks.mjs";
 import {stationErrors} from "./earth-station.mjs";
+import {panelErrors} from "./solar-panel.mjs";
 import {areaLightMountError} from "./flares.mjs";
 import {CARRIER_KIND,carrierConstruction,carrierErrors,carrierTopSpeed,fittedCarrier,inCarrier} from "./car-top-carrier.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
@@ -385,7 +386,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   usedSpaces += seatedPassengers - cargoPassengers;
   // A reversed trike has one space fewer (p. 54).
   const usableSpaces = spaces - (reversed && trike ? 1 : 0);
-  if(sidecarItems.some(item=>fuelTankItem(item)||(item.system??item).kind==="laserBattery"))tankErrors.push("Install fuel tanks and beam batteries in the main vehicle, not on a sidecar.");
+  if(sidecarItems.some(item=>fuelTankItem(item)||(item.system??item).kind==="laserBattery"))tankErrors.push("Install fuel tanks and laser batteries in the main vehicle, not on a sidecar.");
   if (body === "van" || (body === "pickup" && weight > 5500)) handlingClass--;
   const activeItems = sidecarAttached ? items : mainItems;
   handlingClass+=equipmentHandling(activeItems.map(item=>({system:item.system??item})),conditions,speed,{body,reversed});
@@ -420,7 +421,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     // What the pages rule out for a bus, and what has no bus rule (issue #28; module/rules/oversized.mjs).
     for(const kind of new Set(items.map(item=>(item.system??item).kind).filter(kind=>Object.hasOwn(BUS_REFUSED_KINDS,kind))))errors.push(BUS_REFUSED_KINDS[kind]);
   }
-  if(mainItems.some(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location==="cargo"))errors.push("Install a beam battery in the vehicle, not in cargo.");
+  if(mainItems.some(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location==="cargo"))errors.push("Install a laser battery in the vehicle, not in cargo.");
   // A boost bottle feeds a combustion engine (Compendium 1990 p. 53).
   if(items.some(item=>(item.system??item).kind==="boostBottle")) {
     if(!gas)errors.push("A boost bottle needs a combustion engine.");
@@ -465,14 +466,14 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   errors.push(...guardPlacementErrors({body},items));
   if(trike&&!reversed&&items.some(item=>(item.system??item).kind==="airdam"&&(item.system??item).location!=="cargo"))errors.push("Only reversed trikes can carry an air dam.");
   const aeroFitted=aeroCounts(items);
-  for(const kind of AERO_KINDS)if(aeroFitted[kind]>1)errors.push("Install at most one spoiler and one air dam.");
+  if(AERO_KINDS.some(kind=>aeroFitted[kind]>1))errors.push("Install at most one spoiler and one air dam.");
   // Sacha, 2026-12-25: no stabilizers on cycles. `mountedAero` is what a built vehicle already carries: a cycle built
   // before this ruling keeps those, and gets no more.
   if(cycle&&AERO_KINDS.some(kind=>aeroFitted[kind]>(mountedAero[kind]??0)))errors.push(CYCLE_AERO_REFUSAL);
-  if(cycle&&items.some(item=>(item.system??item).kind==="safetySeat"&&(item.system??item).location!=="cargo"))errors.push("Cycles cannot carry restrained impact seats.");
-  if(capacitors&&gas)errors.push("A surge capacitor works only with an electric power plant.");
-  if(items.some(item=>(item.system??item).kind===CAPACITOR_KIND&&((item.system??item).quantity??1)!==1))errors.push("Record each surge capacitor as a separate item.");
-  if(capacitors>CAPACITOR.most)errors.push(`No more than ${CAPACITOR.most} surge capacitors can be fitted.`);
+  if(cycle&&items.some(item=>(item.system??item).kind==="safetySeat"&&(item.system??item).location!=="cargo"))errors.push("Cycles cannot carry safety seats.");
+  if(capacitors&&gas)errors.push("An acceleration capacitor works only with an electric power plant.");
+  if(items.some(item=>(item.system??item).kind===CAPACITOR_KIND&&((item.system??item).quantity??1)!==1))errors.push("Record each acceleration capacitor as a separate item.");
+  if(capacitors>CAPACITOR.most)errors.push(`No more than ${CAPACITOR.most} acceleration capacitors can be fitted.`);
   for(const [kind,name] of [[OVERDRIVE_KIND,"Overdrive"],[TRANSMISSION_KIND,"A heavy-duty transmission"]]) {
     const sets=items.map(item=>item.system??item).filter(data=>data.kind===kind);
     if(sets.some(data=>data.location==="cargo"||data.onSidecar))errors.push(`${name} is built into the vehicle; it cannot be packed as cargo or put on a sidecar.`);
@@ -489,7 +490,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const chainSets=items.map(item=>item.system??item).filter(data=>data.kind===TIRE_CHAINS_KIND);
   if(chainSets.some(data=>data.location==="cargo"||data.onSidecar))errors.push("Tire chains are fitted on the vehicle's own tires; they cannot be packed as cargo or put on a sidecar.");
   if(chainSets.reduce((count,data)=>count+(data.quantity??1),0)>1)errors.push("Install only one set of tire chains.");
-  if(items.filter(item=>(item.system??item).kind==="rollCage"&&(item.system??item).location!=="cargo").reduce((count,item)=>count+((item.system??item).quantity??1),0)>1)errors.push("Install only one integral roll frame.");
+  if(items.filter(item=>(item.system??item).kind==="rollCage"&&(item.system??item).location!=="cargo").reduce((count,item)=>count+((item.system??item).quantity??1),0)>1)errors.push("Install only one roll cage.");
   if (bus ? wheels !== OVERSIZED_WHEELS : cycle ? wheels !== 2 : trike ? wheels !== 3 : ![4,6].includes(wheels)) errors.push("Wheel count does not match the body family.");
   if (wheels === 6 && (["subcompact","compact"].includes(body) || racing)) errors.push("This body cannot use six wheels.");
   if (racing) {
@@ -558,6 +559,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if ((body === "pickup" || body === "van") && chassis === "extraHeavy" && wheels !== 6) errors.push("This chassis requires six wheels.");
   // A bus takes a turret of up to four spaces (Compendium 1990 p. 82).
   const turretCapacity = bus ? 4 : body === "van" ? 3 : ["subcompact","trikeLight"].includes(body) || cycle ? 0 : ["compact","trikeMedium"].includes(body) ? 1 : 2;
+  // A solar panel goes on any vehicle that can carry a turret (Compendium 1990 p. 91).
+  errors.push(...panelErrors(items,{turret:turretCapacity>0}));
   const turrets=items.filter(item=>(item.system??item).kind==="turret"&&(item.system??item).location!=="cargo");
   // One turret, or two on a bus: one toward the front of its top and one toward the back (p. 64).
   const turretCount=turrets.reduce((count,item)=>count+((item.system??item).quantity??1),0);
@@ -575,7 +578,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     if (platform) {
       if (installedTurret > bodyPlatformCapacity(body) || mountSpaces[place] > installedTurret) say("Rocket platform capacity exceeded for this body.");
       if (items.some(item => item.type === "weapon" && (item.system ?? item).mount === place && (item.system ?? item).location !== "cargo" && !platformRocket(item))) say("A rocket platform holds only rockets that are fired once.");
-      if ((turret.system ?? turret).popUp) say("A rocket platform cannot be a concealed mount.");
+      if ((turret.system ?? turret).popUp) say("A rocket platform cannot be a pop-up turret.");
     }
     else if (installedTurret > turretCapacity || mountSpaces[place] > installedTurret - (manned ? GUNNER_TURRET.gunnerSpaces : 0)) say(manned && installedTurret <= turretCapacity ? "Turret capacity exceeded: the gunner takes two of the turret's spaces." : "Turret capacity exceeded or no suitable turret is installed.");
     if (manned && (rocketPlatform(manned) || installedTurret < GUNNER_TURRET.least)) say("A gunner's turret is a turret of three spaces or more.");

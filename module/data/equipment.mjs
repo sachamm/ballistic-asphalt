@@ -228,6 +228,9 @@ const carriedGear = (page, name, cost, weight, spaces, dp = 1, extras = {}) => (
 });
 // Satellite station (p. 90): stowed under the roof, set up in two turns, a target of its own at -2 while set up
 // (module/rules/earth-station.mjs).
+// Solar panel (p. 91): stowed under the roof, out or in again in one turn, a target of its own at -2 while out, and
+// 20 power units an hour in daylight (module/rules/solar-panel.mjs).
+PRESETS.solarPanel={name:"Solar panel",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:91}}},system:{kind:"solarPanel",cost:1000,weight:100,spaces:2,durability:{value:1,max:1}}};
 PRESETS.earthStation={name:"Portable earth station",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"earthStation",cost:700,weight:150,spaces:2,durability:{value:1,max:1}}};
 // Rocket platforms (p. 84; body limits p. 82): a top mount that takes no space and holds one, two or three spaces
 // of single rockets.
@@ -539,6 +542,12 @@ for (const [key, label, page, groundField, ammoCost] of [["oilGunFlaming", "flam
   preset.flags["ballistic-asphalt"] = {source: {publication: COMPENDIUM, page}};
   Object.assign(preset.system, {groundField, ammoCost});
   PRESETS[key] = preset;
+}
+
+// The mine thrower's page (Compendium 1990 p. 77) bars the improved mine layer's mines, so the thrower loaded with
+// them is withdrawn: offered in no list and not sold. Its entries stay so a thrower saved with them keeps working.
+for (const key of ["mineThrowerImproved", "mineThrowerImprovedNapalmMines"]) {
+  PRESETS[key].flags["ballistic-asphalt"].withdrawn = "a mine thrower cannot throw the improved mine layer's mines (Compendium 1990 p. 77).";
 }
 
 export const INSTALLABLE_PRESETS = {...PRESETS, ...CYCLE_ACCESSORIES};

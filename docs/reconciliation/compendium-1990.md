@@ -53,7 +53,7 @@ weapons.
 | Vehicle shotgun | New | – | Data | 76 |
 | Blast cannon | New | – | Data | 76 |
 | Bomb, cluster bomb | New | Aircraft; two burst rings | No | 76 |
-| Mine thrower | New | Mine counter laid on a ground square within 2"; thrown at a vehicle: not built | Part | 77 |
+| Mine thrower | New | Mine counter laid on a ground square within 2", ordinary or napalm mines only; thrown at a vehicle: not built | Part | 77 |
 | Oil gun, paint gun | New | Ground target that places a slick; direct hit coats a vehicle | Yes | 77 |
 | Illumination launcher | New | Night penalty removed over the whole map | Yes | 77 |
 | Tank gun | New | Oversized vehicle, front or back only | No | 77 |
@@ -192,7 +192,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Sealed crew compartment | New | Air supply; gas protection until armor is breached | No | 90 |
 | Training paint ammunition | New | Rounds that do no damage | Yes | 90 |
 | Radio detonator; remote control | New | Remote actions on a to-hit roll | No | 90–91 |
-| Side door, solar panel, stealth equipment, tinted windows, weapon timer | New | One small rule each | Part: tinted windows only | 91–92 |
+| Side door, solar panel, stealth equipment, tinted windows, weapon timer | New | One small rule each | Part: solar panel and tinted windows only | 91–92 |
 | Surge protector | New | Saves the parts lost with the power plant; no software roll | Yes | 88, 92 |
 
 ## Personal equipment
