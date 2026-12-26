@@ -116,6 +116,7 @@ import {wheelPositions,vehicleFamily} from "../rules/vehicles.mjs";
 import {medicalStatus} from "../rules/medical.mjs";
 import {pedestrianAllowance,pedestrianSpent,pedestrianSpeed,restRequired,normalRunningSpeed} from "../rules/pedestrians.mjs";
 import {freeTimer,timerText} from "../rules/weapon-timer.mjs";
+import {autopilotRefusal,pilotPenalty,pilotPackage,PILOT_SOFTWARE} from "../rules/autopilot.mjs";
 import {operationalItems} from "../services/equipment.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {remoteMineFields} from "./remote-mine-fields.mjs";
@@ -690,6 +691,12 @@ function recordSheet(Base) {
         setAtadRange: function(event,target) {return this._command("setAtadRange",{itemId:target.dataset.itemId,person:this._input("firer"),range:rangeEntered(target)});},
         setIffCode: function(event,target) {return this._command("setIffCode",{itemId:target.dataset.itemId,code:target.closest("li").querySelector("[data-iff-code]")?.value??""});},
         douseBattery: function(event,target) {return this._command("douseBattery",{itemId:target.dataset.itemId});},
+        programAutopilot: function(event,target) {
+          return this._command("programAutopilot",target.dataset.stop?{engaged:false}:{
+            route:this._input("pilotRoute"),positionFix:this._checked("positionFix"),
+            cruise:this._input("cruise",true),turning:this._input("turning",true),passing:this._input("passing",true)
+          });
+        },
         restoreSoftware: function(event,target) {return this._command("restoreSoftware",{itemId:target.dataset.itemId});},
         configureAntiTheft: function(event,target) {
           const row=target.closest("[data-anti-theft]");
@@ -2272,6 +2279,7 @@ function recordSheet(Base) {
         ...(vehicle&&this._rulesSupported&&inspector?cycleControlsContext({sheetId:this.id,vehicle:document,items:document.items.contents,state,crew:document.system.crew.map(member=>game.actors.get(member.actorId)).filter(person=>person?.type==="driver")}):{}),
         areaSweep:vehicle&&this._rulesSupported&&inspector?areaSweepContext({sheetId:this.id,items:document.items.contents,system:document.system,state,inEncounter:active,labels:equipmentLabels}):null,
         vehicleLaunchers:vehicle&&inspector&&document.items.some(vehicleLauncherItem),
+        autopilot:vehicle&&inspector?autopilotView(document,state):null,
         targeting:vehicle&&inspector?targetingView(document):null,softwareRows:vehicle&&inspector?softwareRows(document,state):[],surgeRows:vehicle&&inspector?document.items.contents.filter(surgeHeld).map(item=>({name:item.name,points:item.system.surgeHeld})):[],computerGunnerRows:vehicle&&inspector?computerGunnerRows(document,state):[],
         gunnerTurrets:vehicle&&inspector?document.items?.filter(item=>item.system.kind==="turret"&&item.system.manned===true&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,gunner:game.actors.get((document.system.crew??[]).find(member=>member.role==="gunner"&&member.actorId===item.system.assignedCrew)?.actorId)?.name??"No gunner",people:[{value:"",label:"No gunner",selected:!item.system.assignedCrew},...(document.system.crew??[]).filter(member=>member.role==="gunner").map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))]}))??[]:[],
         safetySeats:document.items?.filter(item=>item.system.kind==="safetySeat"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,harness:item.system.seatHarness,occupant:game.actors.get(item.system.assignedCrew)?.name??"Unassigned",people:(document.system.crew??[]).map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))}))??[],
@@ -2627,6 +2635,16 @@ function computerGunnerRows(actor,state) {
 }
 // Every computer gunner software package fitted (Compendium 1990 p. 88): the gunner it serves, a spare included, and
 // whether it is scrambled, so the GM can restore any of them.
+function autopilotView(actor,state) {
+  const items=operationalItems(actor),program=actor.system.autopilot;
+  if(!program?.engaged&&!items.some(item=>["autopilot",PILOT_SOFTWARE].includes(item.system.kind)&&item.system.location!=="cargo"))return null;
+  const active=pilotPackage(items),refusal=autopilotRefusal(actor.system,items);
+  return {program,refusal,penalty:pilotPenalty(items),canProgram:actor.system.initialized&&!state?.active&&!refusal,
+    software:items.filter(item=>item.system.kind===PILOT_SOFTWARE&&item.system.location!=="cargo").map(item=>({
+      name:item.name,id:item.id,spare:item!==active,status:item.system.durability.value<=0?"destroyed":item.system.scrambled?"scrambled, −2 HC":"+1 HC",
+      restore:item.system.scrambled&&game.user.isGM&&!state?.active
+    }))};
+}
 function softwareRows(actor,state) {
   const items=actor.items.contents;
   return softwareFitted(items).map(pack=>{const gunner=softwareGunner(items,pack),scrambled=pack.system.scrambled===true;

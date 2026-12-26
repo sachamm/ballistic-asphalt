@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {pilotDriving,pilotPenalty} from "../rules/autopilot.mjs";
 import {atadSensors} from "../rules/automatic-targeting.mjs";
 import {lostWebs} from "../rules/laser-web.mjs";
 import {surgeLosses,surgeRestorations} from "../rules/surge-protector.mjs";
@@ -33,8 +34,11 @@ export async function refreshHandlingEquipment(actor) {
 export function handlingEquipmentFields(actor,items) {
   const active=installedWorking(items,"activeSuspension"),bonus=equipmentHandling(items,actor.system.conditions,actor.system.speed,actor.system.design);
   const tires=actor.system.tires,family=vehicleFamily(actor.system.design.body);
-  const change=bonus-(actor.system.equipmentHandling??0)+tireCondition(tires,{family,activeSuspension:actor.system.activeSuspension??false}).penalty-tireCondition(tires,{family,activeSuspension:active}).penalty;
-  return change||active!==Boolean(actor.system.activeSuspension)||bonus!==(actor.system.equipmentHandling??0)?{"system.equipmentHandling":bonus,"system.activeSuspension":active,"system.handlingClass":actor.system.handlingClass+change,"system.handling":Math.max(-6,actor.system.handling+change)}:null;
+  // Like an untrained driver's penalty, keep this separate from the car's built class.
+  const prior=actor.system.turnState?.driverPenalty??0;
+  const penalty=actor.system.autopilot?.engaged?(pilotDriving(actor.system,items)?pilotPenalty(items):0):prior;
+  const change=prior-penalty+bonus-(actor.system.equipmentHandling??0)+tireCondition(tires,{family,activeSuspension:actor.system.activeSuspension??false}).penalty-tireCondition(tires,{family,activeSuspension:active}).penalty;
+  return change||prior!==penalty||active!==Boolean(actor.system.activeSuspension)||bonus!==(actor.system.equipmentHandling??0)?{...(prior!==penalty?{"system.turnState.driverPenalty":penalty}:{}),"system.equipmentHandling":bonus,"system.activeSuspension":active,"system.handlingClass":actor.system.handlingClass+change,"system.handling":Math.max(-6,actor.system.handling+change)}:null;
 }
 
 export async function configureWheelguard(actor,payload,state) {

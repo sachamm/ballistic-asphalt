@@ -171,14 +171,14 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Amphibious conversion | New | Boats (#28) | No | 87 |
 | Anti-theft system | New | Dischargers | Yes. Outside entry triggers automatically. GM records other intrusions. Workshop removal includes spent launchers. Very Hard disarming between encounters | 87 |
 | Automatic targeting sensor | New | Reaction fire at a set range; laser, radar or sonar types | Part: laser and radar; no sonar | 87 |
-| Autopilot and its software | New | Computer-driven movement with its own handling | No | 87–88 |
-| Computer gunner and its software | New | Non-character gunner with orders and a skill of 0 | Part: the gunner and its to-hit software; no roll for confused orders, no autopilot bonus | 88 |
+| Autopilot and its software | New | Computer-driven movement with its own handling | Part: mapped road program, sensor and sidecar checks, movement, HC, recovery and scrambling. Route choices and positioning at the table, no gunner response link | 87–88 |
+| Computer gunner and its software | New | Non-character gunner with orders and a skill of 0 | Part: the gunner and its to-hit software; no roll for confused orders or automatic return fire | 88 |
 | Radio blocker | New | Radio and radar rules | No | 87–88 |
 | Bulk ammunition box | New | Armored cargo container for ammunition | Yes (vehicle weapon rounds and 12 GE of hand-weapon magazines) | 88 |
 | Bumper trigger | New | Weapons fire on contact, before collision damage | No | 88 |
 | Camouflage net | New | Carried item; hiding is a referee matter | Data | 88 |
 | Roof carrier, three sizes, and a dummy | New | Own armor on five sides, speed penalty, cargo only | Part: the three sizes, their armor, the speed loss and the hit; no dummy carrier and no explosive bolts | 88 |
-| Navigation computer, galley, bunks, long-distance radio, satellite station, vehicle camera, sound systems, tow bar, mannequins | New | Mostly description, cost and weight | Data | 88–92 |
+| Navigation computer, galley, bunks, long-distance radio, satellite station, vehicle camera, sound systems, tow bar, mannequins | New | Mostly description, cost and weight | Data, with navigation computer and map card used by road autopilot | 88–92 |
 | Convertible top | New | Body and armor limits, retrofit price, five-phase operation, firing arcs and numbered crew targets | Yes, supported land bodies. Pintle fitting separate | 89 |
 | Sunroof | New | Replaces a turret over the crew. One phase to operate, stance, hand fire, exposed occupant and top damage | Yes, supported land bodies | 92 |
 | Remote ignition; second driver position | New | Control handed between positions | No | 89 |

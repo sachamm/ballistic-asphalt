@@ -550,6 +550,7 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   handlingClass+=equipmentHandling(activeItems.map(item=>({system:item.system??item})),conditions,speed,{...shellDesign,reversed});
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
   const errors = [...shell.errors,...cornerErrors(items,body,bed),...guardErrors,...tankErrors,...(engine?.errors??[])];
+  if(cycle&&!sidecar&&items.some(item=>{const part=item.system??item;return part.kind==="autopilot"&&part.location!=="cargo";}))errors.push("A motorcycle needs a sidecar for an autopilot.");
   // Doors in the back of a truck's cab lead into its bed (Compendium 1990 p. 61).
   if(cabDoors){if(!truck)errors.push("Only a truck's cab takes back doors.");else if(!bed)errors.push("Back doors in a cab need a load bed to open into.");else cost+=CAB_DOORS_COST;}
   if(gas&&!tanks)errors.push("A combustion engine needs an installed fuel tank.");

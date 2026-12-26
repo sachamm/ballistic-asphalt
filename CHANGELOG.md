@@ -2,6 +2,11 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Road autopilots can follow a plotted route using the usual speed and steering
+  controls, even without an able driver. The sheet tracks navigation equipment,
+  handling, software damage and manual takeover (Compendium pp. 87–88).
+  Players choose the maneuvers and confirm map coverage and positioning.
+
 - New personal weapons from the Compendium (pp. 47–48): single-barrel and
   double-barrel gyrosluggers (GS1: $1,200, 2 GE, 1 shot; GS2: $1,500, 3 GE,
   2 shots; to-hit 8, full damage to vehicles, eligible for folding stocks and

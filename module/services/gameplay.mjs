@@ -144,6 +144,7 @@ import {takeMagazineFromBox} from "./ammo-box.mjs";
 import {targetCarrier,damageCarrier,configureCarrier} from "./car-top-carrier.mjs";
 import {insideCargo,cargoSpacesOf} from "../rules/cargo-racks.mjs";
 import {endGunnerOrder,linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
+import {autopilotRefusal,checkProgramSpeed,pilotDriving,pilotPenalty,routeProgram,PILOT_SOFTWARE,PILOT_SOURCE} from "../rules/autopilot.mjs";
 import {computerGunners,gunnerOrder,gunnerWeapons,gunnerFireRefusal,orderEnd,sharedSetRefusal,softwareModifier,softwarePackages,softwareScrambles,softwareSurgeDue,SOFTWARE_KIND} from "../rules/computer-gunner.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {guidedMissile,closePenalty,missileModifiers,missileStep,missileSpent,firerMoved,radarBearing,detectorFitted,jammerBlocks,RADAR_GUIDED,WIRE_GUIDED,MISSILE_SPEED} from "../rules/guided-missiles.mjs";
@@ -222,7 +223,7 @@ import {attachUnderRifle,gyroShellEquipment,loadGyroslugger,reloadGyroslugger,fi
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons,weaponUser,WEAPON_ACTIONS} from "../rules/weapon-use.mjs";
 import {rollEnding,rolledReason,spinRecovery,spinFacing,spinTurn,reverseLimit,rolledSide,vaultQuarters,vaultTire,flipTire,flipsEndOverEnd} from "../rules/crash-endings.mjs";
-import {controllerId,substituteOf,barredPassenger,barredSidecarRider,substituteManeuverRefusal,substituteSpeedRefusal,substituteWeaponRefusal,substituteDifficulty,substituteCoasts,controlsUsedMark,substituteSeat} from "../rules/substitute-driver.mjs";
+import {controllerId,seatedControllerId,substituteOf,barredPassenger,barredSidecarRider,substituteManeuverRefusal,substituteSpeedRefusal,substituteWeaponRefusal,substituteDifficulty,substituteCoasts,controlsUsedMark,substituteSeat} from "../rules/substitute-driver.mjs";
 import {grenadeFlightCounters,grenadePhaseStatus,grenadeLanding,groundShotDeviation} from "../rules/grenades.mjs";
 import {interiorComponents,interiorComponentDamage} from "../rules/grenade-interior.mjs";
 import {grenadePickupRefusal} from "../rules/grenade-pickup.mjs";
@@ -385,8 +386,10 @@ const occupants=(actor,state)=>[...new Set([...actor.system.crew.map(member=>mem
 function driverBlind(actor,state,driver=vehicleDriver(actor,state)) {
   return Boolean(driver)&&(crewBlinded(state,actor.uuid,driver)||personalImpairment(driver.system).blind);
 }
-// The person at the controls, if able: the assigned driver, or the substitute who took over (Classic p. 30).
+const drivingByComputer=actor=>actor.system.autopilot?.engaged===true&&pilotDriving(actor.system,operationalItems(actor));
+// The person at the controls, if able (Classic p. 30).
 function vehicleDriver(actor,state) {
+  if(actor.system.autopilot?.engaged)return undefined;
   const person=game.actors.get(controllerId(actor.system));
   return person&&controlsAvailable(person.system)&&!outsideCrew(person,state)&&!operationBlocksDriving(person.system)&&!resting(person.system.pedestrian??{})&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid)?person:undefined;
 }
@@ -452,8 +455,15 @@ function prepareSpeedChange(actor,payload,state) {
   const pushing=vehicleFamily(actor.system.design.body)==="cycle"&&cyclePushTarget(payload.speed)<0;
   if(wheelDisabled(actor))throw new Error("Missing wheels prevent acceleration and braking; this vehicle coasts at 30 mph less each turn.");
   if(state.movementStarted)throw new Error("Change speed before movement starts in this phase.");
-  const controller=crewActor(actor,controllerId(actor.system)||null,"driver",{driving:true}),substitute=substituteSpeedRefusal(actor.system,controller.system,state);
-  if(substitute)throw new Error(substitute);
+  if(actor.system.autopilot?.engaged) {
+    const refusal=autopilotRefusal(actor.system,operationalItems(actor));
+    if(refusal)throw new Error(refusal);
+    checkProgramSpeed(actor.system.autopilot,actor.system.speed,payload.speed);
+  } else {
+    const controller=crewActor(actor,controllerId(actor.system)||null,"driver",{driving:true});
+    const substitute=substituteSpeedRefusal(actor.system,controller.system,state);
+    if(substitute)throw new Error(substitute);
+  }
   if(!pushing&&Math.abs(payload.speed)>Math.abs(actor.system.speed)&&(!installedWorking(actor.items.contents,"plant")||motiveSupply(actor.system,actor.items.contents)<=0||actor.system.ignition?.running===false))throw new Error("Acceleration requires a running operational power unit with fuel remaining.");
   if(!pushing&&Math.abs(payload.speed)>Math.abs(actor.system.speed)&&engineAccelerationRefusal(actor.items.contents))throw new Error(engineAccelerationRefusal(actor.items.contents));
   if(!pushing&&Math.abs(payload.speed)>Math.abs(actor.system.speed)&&boatAccelerationRefusal(actor.system))throw new Error(boatAccelerationRefusal(actor.system));
@@ -1637,7 +1647,7 @@ function ownMovementInputs(actor,state) {
   if(!savedLocal||typeof savedLocal!=="object"||Array.isArray(savedLocal))throw new MovementDataRejection();
   const local=savedLocal.phase===phaseKey(state)?savedLocal:{...savedLocal,phase:phaseKey(state),spent:0,maneuvered:false,maneuver:0};
   const driver=vehicleDriver(actor,state),towingTrailer=coupledTrailerActor(actor);
-  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,reversed:Boolean(actor.system.design.reversed),slick:wheelSpecs(actor.system.design).some(spec=>spec.slick),towing:Boolean(towingTrailer),hitchArmor:towingTrailer?(actor.system.tow?.hitchArmor??actor.system.design?.hitchArmor??0):0,local,conditions:chainedConditions(actor),items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:driverBlind(actor,state,driver),substituteRefusal:driver?substituteManeuverRefusal(actor.system,driver.system,state):null,substituteDifficulty:substituteDifficulty(actor.system,true),wheelDisabled:wheelDisabled(actor),reflexes:orderStanding(actor,state).reflexes});
+  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,reversed:Boolean(actor.system.design.reversed),slick:wheelSpecs(actor.system.design).some(spec=>spec.slick),towing:Boolean(towingTrailer),hitchArmor:towingTrailer?(actor.system.tow?.hitchArmor??actor.system.design?.hitchArmor??0):0,local,conditions:chainedConditions(actor),items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:drivingByComputer(actor)||Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:driverBlind(actor,state,driver),substituteRefusal:driver?substituteManeuverRefusal(actor.system,driver.system,state):null,substituteDifficulty:substituteDifficulty(actor.system,true),wheelDisabled:wheelDisabled(actor),reflexes:orderStanding(actor,state).reflexes});
 }
 function verifyOwnMovement(actor,readSet) {
   for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
@@ -1890,7 +1900,7 @@ function counterInFlight(token) {
 
 // Field audit, inputs taken before the first roll: speed, handling, conditions, the crash it may replace, the driver (id, eligibility, skill),
 // whether a sidecar is attached (a sidecar hazard is due only then) and the effective travel heading (given, else the counter's). applyControl adds oil at the event and working brake control.
-const controlFacts=(state,heading,token)=>actor=>{const driver=vehicleDriver(actor,state),able=driver?.system.health.value>=2;return {...(stealthOn(actor,state)?{stealth:true}:{}),...(coupledTrailerActor(actor)?{towing:true}:{}),speed:actor.system.speed,handling:actor.system.handling,slick:wheelSpecs(actor.system.design).some(spec=>spec.slick),conditions:clone(chainedConditions(actor)),crash:clone(actor.system.turnState.crash??null),sidecar:sidecarAttached(actor),driver:driver?.id??null,able,skill:able?driverAbility(actor,driver).skill:0,heading:heading??headingOfTravel(actor,undefined,token)};};
+const controlFacts=(state,heading,token)=>actor=>{const driver=vehicleDriver(actor,state),automatic=drivingByComputer(actor),able=automatic||driver?.system.health.value>=2;return {...(stealthOn(actor,state)?{stealth:true}:{}),...(coupledTrailerActor(actor)?{towing:true}:{}),speed:actor.system.speed,handling:actor.system.handling,slick:wheelSpecs(actor.system.design).some(spec=>spec.slick),conditions:clone(chainedConditions(actor)),crash:clone(actor.system.turnState.crash??null),sidecar:sidecarAttached(actor),driver:automatic?"autopilot":driver?.id??null,able,skill:able&&!automatic?driverAbility(actor,driver).skill:0,heading:heading??headingOfTravel(actor,undefined,token)};};
 // Whether the field lies under the counter at the pose. A field the counter's vehicle laid and has not been clear of
 // counts only once the counter is in it, not while it lies flush against it.
 const fieldUnder=(token,geometry,zone,pose)=>layerSpared(zone.data,token.actor?.uuid)?zoneContact([pose],geometry.length,geometry.width,zone,-LAID_FLUSH_INSET):zoneContact([pose],geometry.length,geometry.width,zone);
@@ -2481,7 +2491,7 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     return `${shell.report} ${await damagePastShell(actor,excess,state,prepared,progress)}`;
   }
   const hazard = hit.softOnly ? 0 : damageHazard(hit.controlAmount??hit.amount);
-  const control = await hazardOnce(actor,progress,hazard && vehicleDriver(actor,state)?.system.health.value>=2,
+  const control = await hazardOnce(actor,progress,hazard && (drivingByComputer(actor)||vehicleDriver(actor,state)?.system.health.value>=2),
     ()=>applyControl(actor,hazard,2,state,hit.travelHeading,{progress,driven:true,at:hit.controlAt??null,
       onLoss:hit.onLoss??null,inherit:hit.inherit!==false,surface:hit.surface??null,...(hit.aloft?{aloft:true}:{})}),Boolean(hazard));
   return `${actor.name}: ${shell.report}${control ? " "+control : ""}`;
@@ -2496,7 +2506,7 @@ async function damagePastShell(actor, hit, state, prepared, progress=null) {
     await settleDependents(actor);
     await refreshHandlingEquipment(actor);
     const hazard = damageHazard(hit.controlAmount ?? hit.amount, {oversized: isOversizedBody(actor.system.design.body)}), driver = vehicleDriver(actor, state);
-    const control = await hazardOnce(actor, progress, hazard && driver?.system.health.value >= 2, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress, driven: true}), Boolean(hazard));
+    const control = await hazardOnce(actor, progress, hazard && (drivingByComputer(actor)||driver?.system.health.value >= 2), () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress, driven: true}), Boolean(hazard));
     return control ? `${report} ${control}` : report;
   }
   if (hit.searchlight || hit.rack || hit.station || hit.carrier) {
@@ -2506,7 +2516,7 @@ async function damagePastShell(actor, hit, state, prepared, progress=null) {
     const report = hit.carrier ? await damageCarrier(actor, hit, progress) : hit.rack ? await damageRack(actor, hit, progress, state, tokenPose) : hit.station ? await damageStation(actor, hit, progress) : await damageSearchlight(actor, hit, progress);
     await settleExternalWebs(actor);
     const hazard = damageHazard(hit.controlAmount ?? hit.amount,{oversized:isOversizedBody(actor.system.design.body)}), driver = vehicleDriver(actor, state);
-    const control = await hazardOnce(actor, progress, hazard && driver?.system.health.value >= 2, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress, driven: true}), Boolean(hazard));
+    const control = await hazardOnce(actor, progress, hazard && (drivingByComputer(actor)||driver?.system.health.value >= 2), () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress, driven: true}), Boolean(hazard));
     return control ? `${report} ${control}` : report;
   }
   if (hit.sidecar === true) return damageSidecar(actor, hit, state, {roll: pickRoll, randomIndex, injuryProtection, protectionGear, occupants, vehicleDriver, injurePerson: injureQueued, damageHazard, applyControl, hazardOnce, settleDependents, refreshHandlingEquipment, progress});
@@ -2649,7 +2659,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     if(record.fire)update["system.turnState.fireEffects"]=[...(actor.system.turnState.fireEffects??[]),structuredClone(record.fire)];
     const ignitable=componentFireMark(hit,plan.items.filter(entry=>entry.to.durability<entry.from.durability).map(entry=>actor.items.get(entry.id)).filter(Boolean),{turn:turnKey(state),previous:actor.system.turnState.componentFire});
     if(ignitable)update["system.turnState.componentFire"]=replace(ignitable);
-    // A hit on the power plant can scramble computer gunner software at the end of the turn (Compendium 1990 p. 88).
+    // A hit on the power plant can scramble driving or gunnery software at the end of the turn (Compendium 1990 p. 88).
     if(plan.items.some(entry=>entry.to.durability<entry.from.durability&&actor.items.get(entry.id)?.system.kind==="plant")&&!surgeProtectedAtHit(actor.items.contents,plan.items.map(entry=>({id:entry.id,durability:entry.to.durability}))))update["system.turnState.plantHit"]=turnKey(state);
     if(shorted)update["system.power.value"]=0;
     // A combustion engine or fuel tank records the hit in the same write (#28).
@@ -2692,7 +2702,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   await refreshHandlingEquipment(actor);
   // A hit that carries its own hazard (a pedestrian struck, p. 15) is checked like any road hazard, whoever is at the wheel.
   const own=hit.hazard!==undefined,hazard=own?hit.hazard:hit.collision?0:damageHazard(hit.controlAmount??record.amount,{oversized:isOversizedBody(actor.system.design.body)}),driver=vehicleDriver(actor,state);
-  const control=await hazardOnce(actor,progress,hazard&&(own||driver?.system.health.value>=2),()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,surface:hit.surface??null,progress,driven:!own,...(hit.aloft?{aloft:true}:{})}),Boolean(hazard));
+  const control=await hazardOnce(actor,progress,hazard&&(own||drivingByComputer(actor)||driver?.system.health.value>=2),()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,surface:hit.surface??null,progress,driven:!own,...(hit.aloft?{aloft:true}:{})}),Boolean(hazard));
   return {control,injuryReports,shorted};
 }
 
@@ -2774,6 +2784,7 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
       if(!hit.coat&&!hit.foam&&!hit.gas&&!hit.personalEffects&&(hit.amount??0)>0) {
         const dealt=target.type==="driver"?Math.max(0,beforeHealth-target.system.health.value):hit.amount;
         if(dealt>0) {
+          if(target.type==="vehicle"&&target.system.autopilot?.engaged)summaries.push(target.name+(drivingByComputer(target)?": autopilot reports damage.":": autopilot offline after damage. Disengage for manual control."));
           const tagNote=await tagOnHitApplied(state,{attackerUuid:hit.attackerUuid??tagOrigin?.vehicle??tagOrigin?.person??null,targetUuid:target.uuid,damage:dealt,resolveName:async uuid=>(await fromUuid(uuid))?.name??uuid});
           if(tagNote)summaries.push(tagNote);
         }
@@ -3030,7 +3041,8 @@ async function startEncounter(user) {
     }
     await refreshHandlingEquipment(actor);
     const driver=vehicleDriver(actor,state),awake=driver?.type==="driver"&&driver.system.health.value>=2;
-    const ability=awake?driverAbility(actor,driver):{skill:0,penalty:0},handlingClass=actor.system.handlingClass+(actor.system.turnState.driverPenalty??0)-ability.penalty;
+    const ability=awake?driverAbility(actor,driver):{skill:0,penalty:drivingByComputer(actor)?pilotPenalty(operationalItems(actor)):0},handlingClass=actor.system.handlingClass+(actor.system.turnState.driverPenalty??0)-ability.penalty;
+    if(actor.system.autopilot?.engaged)reflexReports.push(autopilotRefusal(actor.system,operationalItems(actor))?`${actor.name}: autopilot offline, no control until disengaged or restored.`:`${actor.name}: autopilot driving, handling class ${handlingClass}.`);
     let reflex=0,reflexCheck={version:1,status:"not-rolled",encounterId:state.id,reason:"driver-unavailable"};
     if(awake) {
       const result=await roll("1d6"),personalPenalty=personalReflexPenalty(driver.system),check=reflexResult(result.total,ability.skill-personalPenalty);
@@ -3098,7 +3110,7 @@ function turnStartRecovery(actor,state) {
   const mark=turnKey(state);
   if(actor.system.turnState.recovered===mark)return {};
   const driver=vehicleDriver(actor,state),able=driver?.system.health.value>=2;
-  return {"system.handling":edgeHandlingCap(actor,recoverHandling({handling:actor.system.handling,handlingClass:actor.system.handlingClass,skill:able?driverAbility(actor,driver).skill:0,reflex:able&&!substituteOf(actor.system)?actor.system.reflex:0})),"system.turnState.recovered":mark};
+  return {"system.handling":edgeHandlingCap(actor,recoverHandling({handling:actor.system.handling,handlingClass:actor.system.handlingClass,skill:drivingByComputer(actor)?actor.system.turnState.driverPenalty:able?driverAbility(actor,driver).skill:0,reflex:able&&!substituteOf(actor.system)?actor.system.reflex:0})),"system.turnState.recovered":mark};
 }
 async function offroadWear(actor,state) {
   const results=[];
@@ -3320,10 +3332,10 @@ async function advancePhase(user,payload) {
     if(fireChance)summaries.push(`${actor.name}: fire check for a damaged power plant or flame weapon, 1d6 = ${fireDie}, fire on ${fireChance} or less: ${componentIgnited?fire.extinguished?"it catches fire, and the extinguisher puts it out":"it catches fire":"no fire"}.`);
     // Compendium 1990 p. 88: the power plant was hit this turn, so each working package has its 1 chance in 6.
     // With a surge protector working when the plant was hit there is no mark, and so no roll (p. 88).
-    if(softwareSurgeDue(actor.system.turnState.plantHit,turnKey(state)))for(const pack of softwarePackages(actor.items.contents).filter(item=>item.system.scrambled!==true)) {
+    if(softwareSurgeDue(actor.system.turnState.plantHit,turnKey(state)))for(const pack of softwarePackages(operationalItems(actor)).filter(item=>item.system.scrambled!==true)) {
       const die=(await roll("1d6")).total,gone=softwareScrambles(die);
       const saved=gone?await confirmedWrite(()=>pack.update({"system.scrambled":true}),()=>pack.system.scrambled===true):{saved:true};
-      summaries.push(`${actor.name}: the power plant was hit this turn; ${pack.name}, 1d6 = ${die}: ${gone?saved.saved?"scrambled, and its +1 to hit is now -2":"scrambled, but that could not be saved; the GM marks it":"it holds"}.`);
+      summaries.push(`${actor.name}: the power plant was hit this turn; ${pack.name}, 1d6 = ${die}: ${gone?saved.saved?pack.system.kind===PILOT_SOFTWARE?"scrambled, and its +1 to handling is now -2":"scrambled, and its +1 to hit is now -2":"scrambled, but that could not be saved; the GM marks it":"it holds"}.`);
     }
     // A vehicle's first explosion in the encounter is recorded in steps.
     // Before its effects, a pending note is saved, so an attempt interrupted
@@ -3365,7 +3377,7 @@ async function advancePhase(user,payload) {
     const engineOut=!isTrailer&&(!plant || plant.system.durability.value<=0 || plantDrowned(plant) || motiveSupply(actor.system,actor.items.contents)<=0||actor.system.ignition?.running===false);
     if(wheelDisabled(actor)&&!isTrailer)update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
     // A spinning or rolling vehicle loses its 20 mph a turn instead, whoever is at the controls.
-    else if(!isTrailer&&!isHoverBody(actor.system.design?.body)&&!["spin","roll"].includes(actor.system.turnState.crash?.kind)&&(!driver || driver.system.health.value<2 || substituteCoasts(actor.system,driver.system,state) || (engineOut&&!riderPush) || reverseCoasts(actor))) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
+    else if(!isTrailer&&!isHoverBody(actor.system.design?.body)&&!["spin","roll"].includes(actor.system.turnState.crash?.kind)&&((!drivingByComputer(actor)&&(!driver || driver.system.health.value<2 || substituteCoasts(actor.system,driver.system,state))) || (engineOut&&!riderPush) || reverseCoasts(actor))) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     // Classic pp. 15-16: a vehicle in flight cannot decelerate; it keeps its
     // takeoff speed until the GM resolves the landing. A falling one keeps its speed until the impact.
     // An engine fault's forced slowing, and its own item change, go into the same update (#28).
@@ -3764,14 +3776,16 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="assignTurretGunner")return assignTurretGunner(actor,payload,state);
   if(action==="linkComputerGunner")return linkComputerGunner(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   // Automatic targeting and the friend-or-foe identifier are set up between encounters (Compendium 1990 pp. 87, 89; #27).
-  // Scrambled computer gunner software is put right by the GM between encounters (Compendium 1990 p. 88 gives no repair).
+  if(action==="programAutopilot")return programAutopilot(actor,payload,state);
+  // Scrambled gunner or driving software is put right by the GM between encounters (Compendium 1990 p. 88 gives no repair).
   if(action==="restoreSoftware") {
     requireGM(user);if(state.active)throw new Error("Restore the software between encounters.");
-    const pack=actor.items.get(payload.itemId);if(pack?.system.kind!==SOFTWARE_KIND)throw new Error("Choose a computer gunner software package.");
+    const pack=actor.items.get(payload.itemId);if(![SOFTWARE_KIND,PILOT_SOFTWARE].includes(pack?.system.kind))throw new Error("Choose a computer gunner or autopilot software package.");
     if(pack.system.scrambled!==true)return `${pack.name}: not scrambled.`;
     const saved=await confirmedWrite(()=>pack.update({"system.scrambled":false}),()=>pack.system.scrambled===false);
     if(!saved.saved)throw new Error(`${pack.name}: the change was not saved.`);
-    return `${pack.name}: restored; it gives +1 to hit again.`;
+    if(pack.system.kind===PILOT_SOFTWARE)await refreshHandlingEquipment(actor);
+    return `${pack.name}: restored; it gives +1 to ${pack.system.kind===PILOT_SOFTWARE?"handling":"hit"} again.`;
   }
   if(action==="connectAtad")return connectAtad(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="setIffCode")return setIffCode(actor,payload,state);
@@ -4605,6 +4619,7 @@ async function recoverSpin(actor,payload,state,user) {
     if(local.airborne!=null)throw new Error("A vehicle in flight cannot recover from a spinout.");
     if(local.falling!=null)throw new Error("A falling vehicle cannot recover from a spinout.");
     // The same check as any other driving: conscious, not stunned, aboard and not busy.
+    if(actor.system.autopilot?.engaged)throw new Error("Disengage the autopilot before a driver tries to recover from a spin.");
     const driver=crewActor(actor,controllerId(actor.system)||null,"driver",{driving:true});
     const steering=substituteManeuverRefusal(actor.system,driver.system,state);if(steering)throw new Error(steering);
     if(local.spinTry===phaseKey(state))throw new Error("The driver already tried to recover from the spinout this phase.");
@@ -4654,14 +4669,46 @@ function driverOut(actor,state) {
   const driver=game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId);
   return !driver||driver.system.health.value<2||!controlsAvailable(driver.system)||outsideCrew(driver,state)||Boolean(driver.system.seatedVehicle&&driver.system.seatedVehicle!==actor.uuid);
 }
+// Map access and roads are established at the table. Program before play. The owner can
+// hand back control during play, including after losing positioning or a required part.
+async function programAutopilot(actor,payload,state) {
+  if(actor.type!=="vehicle"||!actor.system.initialized||actor.system.destroyed)throw new Error("Choose a built, intact vehicle.");
+  const items=operationalItems(actor);
+  if(state.active) {
+    requireEncounter(actor,state);
+    if(payload.phase!==phaseKey(state))throw new Error("The phase has changed.");
+  }
+  let fields,report;
+  if(payload.engaged===false) {
+    if(!actor.system.autopilot?.engaged)throw new Error("The autopilot is already off.");
+    const person=state.active?game.actors.get(seatedControllerId(actor.system)):null;
+    fields={"system.autopilot.engaged":false,...controlsUpdate(actor,person)};
+    report="Autopilot disengaged.";
+  } else {
+    if(state.active)throw new Error("Program the autopilot between encounters.");
+    const refusal=autopilotRefusal(actor.system,items);
+    if(refusal)throw new Error(refusal);
+    requireAllowedSource("Autopilot",PILOT_SOURCE,worldPublications());
+    const program=routeProgram(payload,actor.system.topSpeed);
+    fields={"system.autopilot":program,...controlsUpdate(actor,null,pilotPenalty(items))};
+    report="Autopilot engaged. Follow the plotted route using the movement controls.";
+  }
+  const saved=await confirmedWrite(()=>actor.update(fields),()=>Object.entries(fields).every(([key,value])=>{
+    const actual=key.split(".").reduce((record,field)=>record?.[field],actor);
+    return typeof value==="object"?Object.entries(value).every(([field,v])=>actual?.[field]===v):actual===value;
+  }));
+  if(!saved.saved)throw new Error("Autopilot change was not confirmed. Check the route and handling before proceeding.");
+  return actor.name+": "+report;
+}
 // The handling change when someone else takes the controls: only the unskilled driver penalty moves; status keeps its distance from the class.
-function controlsUpdate(actor,person) {
-  const penalty=person?driverAbility(actor,person).penalty:0,change=(actor.system.turnState.driverPenalty??0)-penalty;
+function controlsUpdate(actor,person,penalty=person?driverAbility(actor,person).penalty:0) {
+  const change=(actor.system.turnState.driverPenalty??0)-penalty;
   return {"system.turnState.driverPenalty":penalty,...(change?{"system.handlingClass":actor.system.handlingClass+change,"system.handling":edgeHandlingCap(actor,Math.max(-6,actor.system.handling+change))}:{})};
 }
 // Classic p. 30: a sidecar passenger, or a gunner or passenger in the front seat, takes over from a driver who is out.
 async function takeControl(actor,payload,state,user) {
   if(actor.type!=="vehicle")throw new Error("Choose a vehicle to take control of.");
+  if(actor.system.autopilot?.engaged)throw new Error("Disengage the autopilot first.");
   if(!driverOut(actor,state))throw new Error("The driver can still drive.");
   if(actor.system.speed===0)throw new Error("The vehicle has stopped: a new driver must take the driver's seat before it can move again.");
   const person=crewActor(actor,payload.person||"none","driver",{driving:true}),held=substituteOf(actor.system);
@@ -4678,7 +4725,7 @@ async function seatDriver(actor,person) {
   const crew=actor.system.crew.map(member=>({...member.toObject?.()??member})).filter(member=>member.actorId!==person.id&&member.actorId!==old?.actorId);
   if(old?.actorId&&mine)crew.push({actorId:old.actorId,role:mine.role});
   crew.push({actorId:person.id,role:"driver"});
-  await actor.update({...controlsUpdate(actor,person),"system.crew":crew,...(fromSidecar?{"system.sidecar.passengerId":old?.actorId??""}:{}),"system.reflex":0,"system.turnState.substitute":null,"system.turnState.driverLost":null});
+  await actor.update({...(actor.system.autopilot?.engaged?{}:controlsUpdate(actor,person)),"system.crew":crew,...(fromSidecar?{"system.sidecar.passengerId":old?.actorId??""}:{}),"system.reflex":0,"system.turnState.substitute":null,"system.turnState.driverLost":null});
 }
 // A driver who is able again takes the controls back when the phase ends.
 async function returnControl(actor,state) {
