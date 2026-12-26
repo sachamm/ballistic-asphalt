@@ -9234,7 +9234,8 @@ Sacha answered the four open questions on #28 with "all recommended":
 4. **Salvaged engines.** They follow the quarter-price ruling of December 23, 2026, not Dueltrack's 50% and 80%.
 
 Not settled: target sizes ([#293](https://github.com/sachamm/ballistic-asphalt/issues/293)), and readings 1 to 96
-above, which stay in use but unconfirmed.
+above, which stay in use but unconfirmed. (Later: readings 1 to 137 were confirmed; see "Sacha's rulings on readings
+1 to 137" below.)
 
 ## Ten armor places for long vehicles, December 25, 2026 (Issue #28)
 
@@ -9606,6 +9607,20 @@ vehicle.
      trailer work.
 150. *A person on foot is treated as a vehicle is when naming a half of a bus's side*: the same arcs, the same -2
      outside the arc, and the same default place.
+
+## Sacha's rulings on readings 1 to 137, December 25, 2026 (Issue #28)
+
+Sacha answered through the coordinating thread on December 25, 2026 (Vancouver).
+
+- **Readings 1 to 137 are confirmed as built.** Every #28 reading with a number from 1 to 137 in the sections above
+  is now a ruling, whatever its section's heading says. No code changed.
+- Named in the answer: 106 (a vehicle heavier than its truck plant's rated load is refused), 113 (the minibus keeps
+  a car's 15-foot counter), 117 (fire of 12 points or fewer is no hazard to a bus), 118 (a bus cannot bootleg), and
+  129 to 137 (the order and charges for changing an electric vehicle to combustion; the prices, no refunds, Hard
+  jobs and the failed-job rule for a single engine change).
+- **Readings from 138 on are not covered** and stay in use but unconfirmed.
+- **Race starts and laps.** The earlier answer left them to the GM. Sacha now asks for a simple way to automate
+  them; the design is to be agreed before it is built.
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 

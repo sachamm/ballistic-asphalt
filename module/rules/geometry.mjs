@@ -23,9 +23,11 @@ export function turnAtCorner(pose, angle, length = 1, width = 0.5, front = false
 // pictures show the front inch of an oversized vehicle). `move` is applied to a one-inch counter laid over the front
 // inch, and the long counter is put back with its front inch where that counter ends.
 export const CAR_LENGTH = 1;
+// The one test of "longer than a car", shared by everything that hands a move to `byFrontInch`.
+export const isLongCounter = length => length > CAR_LENGTH + 1e-9;
 export function byFrontInch(pose, length, move) {
+  if (!isLongCounter(length)) return move(pose, length);
   const lead = (length - CAR_LENGTH) / 2;
-  if (!(lead > 1e-9)) return move(pose, length);
   return translate(move(translate(pose, lead), CAR_LENGTH), -lead);
 }
 
@@ -33,7 +35,7 @@ export function movementPreview(pose, { kind = "straight", distance = 1, angle =
   for (const value of [pose.x, pose.y, pose.rotation, angle, drift]) finite(value, "Geometry value");
   nonnegative(distance, "Distance");
   finite(length, "Length", { min: Number.EPSILON }); finite(width, "Width", { min: Number.EPSILON });
-  if (length > CAR_LENGTH + 1e-9) return byFrontInch(pose, length, (front, inch) => movementPreview(front, { kind, distance, angle, drift, reverse, length: inch, width }));
+  if (isLongCounter(length)) return byFrontInch(pose, length, (front, inch) => movementPreview(front, { kind, distance, angle, drift, reverse, length: inch, width }));
   let result = translate(pose, (reverse ? -1 : 1) * distance, kind === "drift" ? drift : ["swerve","controlledSwerve"].includes(kind) ? -Math.sign(angle) * 0.25 : 0);
   if (["bend", "swerve", "pivot", "controlledSkid", "controlledSwerve"].includes(kind)) result = turnAtCorner(result, angle, length, width, reverse);
   return result;

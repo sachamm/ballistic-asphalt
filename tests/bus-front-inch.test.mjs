@@ -30,9 +30,18 @@ test("a long counter bends about the back corner of its front inch, not of the w
   same(movementPreview(start,{kind:"bend",angle:90}),{x:0.75,y:-0.75,rotation:90});
   // A two-inch counter: its front inch does the same and the back inch trails behind it.
   same(movementPreview(start,{kind:"bend",angle:90,length:2}),{x:0.25,y:-1.25,rotation:90});
-  for(const length of [2,8/3])for(const [kind,angle] of [["bend",15],["bend",-45],["swerve",30],["drift",0],["pivot",60],["controlledSkid",-15]]) {
-    const move={kind,angle,distance:1,drift:-0.25},car=movementPreview(frontInch(start,length),move);
+  for(const length of [2,8/3])for(const reverse of [false,true])for(const [kind,angle] of [["bend",15],["bend",-45],["swerve",30],["drift",0],["pivot",60],["controlledSkid",-15]]) {
+    const move={kind,angle,distance:1,drift:-0.25,reverse},car=movementPreview(frontInch(start,length),move);
     same(frontInch(movementPreview(start,{...move,length}),length),car);
+  }
+});
+
+test("a counter a hair over an inch is still a car",()=>{
+  // Every length gets an answer: none falls between the two tests of "long".
+  for(const extra of [0,5e-10,1.5e-9,2e-9,3e-9,1e-6]) {
+    const moved=movementPreview(start,{kind:"bend",angle:90,length:1+extra}),turned=specialPreview(start,{kind:"tStop",direction:1,length:1+extra});
+    assert.ok(Math.abs(moved.x-0.75)<1e-5&&Math.abs(moved.y+0.75)<1e-5&&moved.rotation===90,JSON.stringify(moved));
+    assert.equal(turned.rotation,90);
   }
 });
 
@@ -45,6 +54,11 @@ test("a long counter turns sideways as its front inch does",()=>{
   for(const kind of ["bootlegger","tStop"])for(const direction of [-1,1])for(const length of [2,8/3]) {
     const car=specialPreview(frontInch(start,length),{kind,direction});
     same(frontInch(specialPreview(start,{kind,direction,length}),length),car);
+    // The second step, taken while sideways, is the front inch's too.
+    const sideways={x:3,y:2,rotation:90*direction},slide={kind,direction,continuing:true,travelHeading:0,distance:1.5};
+    same(frontInch(specialPreview(sideways,{...slide,length}),length),specialPreview(frontInch(sideways,length),slide));
+    // A T-stop's slide carries the whole counter along its line of travel without turning it.
+    if(kind==="tStop")same(specialPreview(sideways,{...slide,length}),{x:3,y:0.5,rotation:sideways.rotation});
   }
 });
 
@@ -89,6 +103,10 @@ test("an anti-vehicle rifle shot at the back half of a bus's side strikes that h
   // Both halves' arcs hold the rifleman, so naming the back half costs nothing beyond the 30 given.
   assert.match(report,/hit; .*"other":30/);await phases(1);
   const after=armorLeft(coach);
+  // With no half named, the shot goes to the first place whose arc holds the rifleman: the front half of that side.
+  await phases(4);coach.system.speed=0;
+  await command("personalAttack",p,{itemId:rifle.id,targetUuid:target.uuid,modifier:30});await phases(1);
+  assert.ok(armorLeft(coach).left<before.left,"the left front half lost armor");
   assert.ok(after.leftBack<before.leftBack,"the left back half lost armor");
   for(const place of LONG_FACINGS)if(place!=="leftBack")assert.equal(after[place],before[place],place);
 });

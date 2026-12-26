@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {finite,choice} from "./validation.mjs";
-import {movementPreview,normalizeAngle,byFrontInch,CAR_LENGTH} from "./geometry.mjs";
+import {movementPreview,normalizeAngle,byFrontInch,isLongCounter} from "./geometry.mjs";
 import {isOversizedBody} from "./oversized.mjs";
 
 export const SPECIAL_MANEUVERS=["bootlegger","tStop"];
@@ -23,7 +23,7 @@ export function specialPreview(pose,{kind,direction,length=1,width=0.5,continuin
   choice(kind,SPECIAL_MANEUVERS,"special maneuver");choice(direction,[-1,1],"turn direction");
   finite(length,"Length",{min:Number.EPSILON});finite(width,"Width",{min:Number.EPSILON});
   // A long counter turns sideways as its front inch does (Compendium 1990 p. 18).
-  if(length>CAR_LENGTH+1e-9)return byFrontInch(pose,length,(front,inch)=>specialPreview(front,{kind,direction,length:inch,width,continuing,travelHeading,distance}));
+  if(isLongCounter(length))return byFrontInch(pose,length,(front,inch)=>specialPreview(front,{kind,direction,length:inch,width,continuing,travelHeading,distance}));
   const travel={...pose,rotation:travelHeading};
   if(!continuing) {
     const result=movementPreview(travel,{distance:(length+width)/2+(kind==="bootlegger"?0.5:1)});
