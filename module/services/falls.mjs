@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {wheelSpecs} from "../rules/tire-fit.mjs";
 // GM-resolved wheels-down falls (Classic 2014 pp. 15-16; Sacha's decisions of
 // 2026-12-23, issue #209). The GM records the fall when the vehicle leaves
 // support; once the fall table's impact phase arrives, the GM resolves the
@@ -7,7 +8,7 @@
 // queued as hits for phase end, like other damage. The encounter save that
 // queues them also records the fall's id, so resolving again never queues a
 // fall twice; the vehicle's fall record is then removed.
-import {fallImpactDue,fallRemainderCount,fallStartRecord,fallTireSplit,readFalling,landingDestination} from "../rules/falls.mjs";
+import {fallImpactDue,fallShares,fallRemainderCount,fallStartRecord,fallTireSplit,readFalling,landingDestination} from "../rules/falls.mjs";
 import {readAirborne} from "../rules/airborne.mjs";
 import {dropLanding,landingControl,dropFire,SLIDE_PER_TURN} from "../rules/edge-drops.mjs";
 import {finite} from "../rules/validation.mjs";
@@ -93,9 +94,9 @@ export function planFallImpact(actor,payload,state) {
 
 // The plain wheels-down split: tire hits and the underbody's excess.
 async function plainSplit(actor,total,deps,hit,lines) {
-  const tires=JSON.parse(JSON.stringify(actor.system.tires)),solid=actor.system.design?.tire==="solid";
+  const tires=JSON.parse(JSON.stringify(actor.system.tires)),solid=wheelSpecs(actor.system.design??{}).map(spec=>spec.tire==="solid");
   // One point each to tires chosen at random, without repeats.
-  const left=[...Array(solid?0:tires.filter(tire=>!tire.missing&&!tire.wheelLost&&tire.value>0).length).keys()],picks=[],pickRolls=[];
+  const left=[...Array(fallShares(tires,solid).length).keys()],picks=[],pickRolls=[];
   for(let point=fallRemainderCount({total,tires,solid});point>0;point--){const index=await deps.pick(left.length);pickRolls.push(index+1);picks.push(left.splice(index,1)[0]);}
   const split=fallTireSplit({total,tires,solid,picks});
   if(split.exempt)lines.push("solid tires: no damage from a wheels-down fall");

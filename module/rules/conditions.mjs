@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {allTires} from "./tire-fit.mjs";
 import {choice,finite} from "./validation.mjs";
 import {vehicleFamily} from "./vehicles.mjs";
 import {isOversizedBody} from "./oversized.mjs";
@@ -25,7 +26,7 @@ export const weatherDifficulty=data=>weatherPart(data,roadConditions(data).weath
 // The handling classes a design's radial tires or racing slicks gave it. A reversed trike's class stops at 3, so
 // only the part of the bonus it was given counts.
 export function tireHandlingBonus(design={}) {
-  const tireBonus=(design.radial?1:0)+(design.slick?2:0);
+  const tireBonus=(allTires(design,"radial")?1:0)+(allTires(design,"slick")?2:0);
   const room=vehicleFamily(design.body??"midsize")==="trike"&&design.reversed?Math.max(0,3-((({light:0,improved:1,heavy:2,offroad:2})[design.suspension]??2)+1)):tireBonus;
   return Math.min(tireBonus,room);
 }
@@ -49,7 +50,7 @@ export function terrainHandling(design,data) {
   // The handling a radial or racing slick tire gave does not count off-road (Compendium 1990 p. 15). A reversed
   // trike's class stops at 3, so only the part of the bonus it was given is taken back.
   // An oversized vehicle loses two classes off-road, not a car's three (p. 15).
-  return (design.suspension==="offroad"?0:isOversizedBody(design.body)?-2:{car:-3,cycle:-2,trike:-1}[family])-tireHandlingBonus(design)+(design.offroad?1:0);
+  return (design.suspension==="offroad"?0:isOversizedBody(design.body)?-2:{car:-3,cycle:-2,trike:-1}[family])-tireHandlingBonus(design)+(allTires(design,"offroad")?1:0);
 }
 
 // The record change for new road conditions. The off-road handling difference
@@ -66,7 +67,7 @@ export function terrainCrashModifier(data) {return roadConditions(data).surface=
 
 export function offroadWearChecks(design,data,speed) {
   finite(speed,"Speed",{min:-300,max:300});
-  if(roadConditions(data).surface!=="offroad"||vehicleFamily(design.body)!=="car"||design.offroad)return 0;
+  if(roadConditions(data).surface!=="offroad"||vehicleFamily(design.body)!=="car"||allTires(design,"offroad"))return 0;
   return Math.max(0,Math.ceil((Math.abs(speed)-10)/20));
 }
 

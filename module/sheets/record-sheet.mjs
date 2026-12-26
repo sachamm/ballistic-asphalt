@@ -75,7 +75,8 @@ import {BACK_TURRET,higherTurret,isTurretMount,vehiclePurchaseMounts} from "../r
 import {guardsAtPosition,guardPair} from "../rules/wheelguards.mjs";
 import {BUS_BODY_NAMES,OVERSIZED_SOURCE,TRUCK_PLANT_NAMES,busDesignerChoices,isBusBody,isTruckPlant} from "../rules/oversized.mjs";
 import {tireStripped} from "../rules/tires.mjs";
-import {tireChangeOffer,tireChangeQuote,offeredTireTypes} from "../rules/tire-change.mjs";
+import {splitAxles,wheelSpec} from "../rules/tire-fit.mjs";
+import {TIRE_OPTION_LABELS,rearTireOffer,tireChangeOffer,tireChangeQuote,offeredTireTypes} from "../rules/tire-change.mjs";
 import {plantLabel,plantChoiceLabel,tireLabel,partLabel} from "../services/design-labels.mjs";
 import {buyListOrder} from "../rules/buy-list.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
@@ -765,7 +766,7 @@ function recordSheet(Base) {
       const help=this.element?.querySelector("[data-service-unavailable]"),button=this.element?.querySelector('[data-action="service"]');
       if(!help||!button)return;
       const document=this.document,selection=Object.fromEntries(Object.entries(SERVICE_INPUTS).map(([key,input])=>[key,this._input(input)]));
-      const state=encounter(),text=serviceAvailabilityText({vehicle:document,user:game.user,active:state.active,encounterRules:state.rules,selection,actors:game.actors,resolveUuid:uuid=>foundry.utils.fromUuidSync(uuid),designFor:items=>designFor(document,items),publications:worldPublications()});
+      const state=encounter(),text=serviceAvailabilityText({vehicle:document,user:game.user,active:state.active,encounterRules:state.rules,selection,actors:game.actors,resolveUuid:uuid=>foundry.utils.fromUuidSync(uuid),designFor:(items,options)=>designFor(document,items,options),publications:worldPublications()});
       if(help.textContent!==text)help.textContent=text;
       help.hidden=!text;
       if(text)button.setAttribute("aria-describedby",help.id);else button.removeAttribute("aria-describedby");
@@ -1783,7 +1784,7 @@ function recordSheet(Base) {
     // The GM's sidecar frame selection (issue #23).
     _sidecarFrameRequest() {return {frame:this._input("sidecarFrame"),suspension:this._input("sidecarFrameSuspension"),side:this._input("sidecarFrameSide"),armorType:this._input("sidecarFrameArmor")};}
     // The GM's tire type change selection (issue #236).
-    _tireChangeRequest() {return {tire:this._input("tireChangeType"),...Object.fromEntries(["steelbelt","radial","offroad","tireFireproof","slick","snowTire"].map(key=>[key,this._checked(`tireChange-${key}`)]))};}
+    _tireChangeRequest() {return {axle:this._input("tireChangeAxle")||"all",tire:this._input("tireChangeType"),...Object.fromEntries(["steelbelt","radial","offroad","tireFireproof","slick","snowTire"].map(key=>[key,this._checked(`tireChange-${key}`)]))};}
 
     // The vehicle chosen for a check on a vehicle skill (Classic p. 39); empty for the one being driven.
     _skillVehicle(skill,key="skillVehicle") {return VEHICLE_SKILLS.includes(skill)?this._input(key):"";}
@@ -2131,7 +2132,12 @@ function recordSheet(Base) {
         edgeCorner:vehicle?edgeCornerSummary(document.system.turnState.edgeCorner)??edgeWheelsSummary(document.system.turnState.edgeWheels):null,
         edgeLanding:vehicle?edgeLandingSummary(document.system.turnState):null,
         cycleFallMark:vehicle&&game.user.isGM&&cycleFallMarkOffered(vehicleFamily(document.system.design.body),document.system),
-        stats:stat, tires:vehicle?document.system.tires.map((tire,index)=>({index,label:tire.label,value:tire.value,max:tire.max,missing:tire.missing,wheelLost:tire.wheelLost,stripped:document.system.design.tire==="plasticCore"&&!tire.wheelLost&&tireStripped(tire)})):[],
+        stats:stat, tires:vehicle?document.system.tires.map((tire,index)=>{
+          const spec=wheelSpec(document.system.design,index);
+          const options=Object.entries(TIRE_OPTION_LABELS).filter(([key])=>spec[key]).map(([,label])=>label);
+          return {index,label:tire.label,type:[tireLabel(spec.tire),...options].join(", "),value:tire.value,max:tire.max,
+            missing:tire.missing,wheelLost:tire.wheelLost,stripped:spec.tire==="plasticCore"&&!tire.wheelLost&&tireStripped(tire)};
+        }):[],
         takeControl:vehicle?takeControlView(document.system,id=>game.actors.get(id),{gm:game.user.isGM,uuid:document.uuid}):null,
         crew:vehicle?document.system.crew.map(member=>({id:member.actorId,name:game.actors.get(member.actorId)?.name??"Missing crew record",role:member.role})):[],
         // Players run refit on their own cars (Sacha, 2026-12-24): the owner sees the service and purchase controls, with
@@ -2154,6 +2160,7 @@ function recordSheet(Base) {
         armorTypeChange:vehicle&&document.system.initialized&&refitRefusal(document,game.user)===null?armorTypeChangeOffer(document):null,
         armorReplacement:vehicle&&document.system.initialized&&refitRefusal(document,game.user)===null?armorReplacementOffer(document):null,
         metalFinishChange:vehicle&&document.system.initialized&&refitRefusal(document,game.user)===null?metalFinishChangeOffer(document):null,
+        rearChoice:vehicle?rearTireOffer(document.system.design,{slickAllowed,plasticCoreAllowed,snowAllowed,labelOf:tireLabel}):null,
         tireChange:vehicle&&document.system.initialized?tireChangeOffer(document.system.design,document.system.tires??[],{slickAllowed,plasticCoreAllowed,snowAllowed,labelOf:tireLabel}):null,
         suspensionUpgrade:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")?suspensionUpgradeOffer(document):null,
         fusedLayers:vehicle&&document.system.initialized?fusedLayerChoices(document):[],fuseArmingLimits:FUSE_ARMING_LIMITS,
@@ -2175,7 +2182,7 @@ function recordSheet(Base) {
           // Fixed once built; a design whose side differs from the built one can only be set back.
           ...(vehicleFamily(document.system.design.body)==="cycle"?[]:[{name:"driverSide",label:"Driver's seat",locked:Boolean(document.system.initialized||document.system.originalConstruction?.chassis)&&builtDriverSide(document.system.design)===fixedDriverSide(document.system.design,document.system.originalConstruction),options:choiceOptions(["left","right"],document.system.design.driverSide||"left")}]),
           {name:"plant",label:"Power unit",locked:Boolean(document.system.initialized),options:(busChoices?choiceOptions(busChoices.plant.filter(key=>!isTruckEngine(key)||gasAllowed||key===document.system.design.plant),document.system.design.plant):[...choiceOptions([...Object.keys(PLANTS),...(isTruckPlant(document.system.design.plant)||isTruckEngine(document.system.design.plant)?[document.system.design.plant]:[])],document.system.design.plant),...Object.keys(GAS_ENGINES).filter(key=>gasAllowed||key===document.system.design.plant).map(key=>({value:key,label:gasEngineName(key),selected:key===document.system.design.plant}))]).map(option=>isTruckPlant(option.value)||isTruckEngine(option.value)?{...option,label:`${TRUCK_PLANT_NAMES[option.value]??gasEngineName(option.value)}${busChoices?"":" (for a bus)"}`}:{...option,label:`${Object.hasOwn(PLANTS,option.value)?plantChoiceLabel(option.value):isGasEngine(option.value)?gasEngineName(option.value):option.label}${busChoices?" (not for a bus)":""}`})},
-          {name:"tire",label:busChoices?"Truck tire":"Tire",locked:Boolean(document.system.initialized),options:offeredTireTypes(document.system.design.tire,{plasticCoreAllowed}).map(value=>({value,label:tireLabel(value),selected:value===document.system.design.tire}))},
+          {name:"tire",label:busChoices?"Truck tire":splitAxles(document.system.design)?"Front tire":"Tire",locked:Boolean(document.system.initialized),options:offeredTireTypes(document.system.design.tire,{plasticCoreAllowed}).map(value=>({value,label:tireLabel(value),selected:value===document.system.design.tire}))},
           ...(busChoices?[{name:"higherTurret",label:"Higher turret (of two)",locked:false,options:[["turret","Front"],[BACK_TURRET,"Back"]].map(([value,label])=>({value,label,selected:value===higherTurret(document.system.design)}))}]:[]),
           {name:"armorType",label:"Armor material",locked:Boolean(document.system.initialized),options:choiceOptions(["plastic","fireproof","reflective","reflectiveFireproof"],document.system.design.armorType)},
           {name:"metalFinish",label:"Metal armor finish",locked:Boolean(document.system.initialized),options:choiceOptions(["plain","reflective"],document.system.design.metalFinish||"plain")},

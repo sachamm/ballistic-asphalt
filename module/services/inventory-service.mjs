@@ -27,8 +27,8 @@ import {STORED_ARMOR_KIND} from "../rules/armor-type-change.mjs";
 import {assertRefitRequester} from "../rules/refit-access.mjs";
 import {installStoredArmor} from "./armor-removal.mjs";
 import {REMOVAL_PENDING,refitPartIds} from "../rules/sidecar-removal.mjs";
-import {tireSize} from "../rules/tire-fit.mjs";
-import {builtTires,fitStoredTire,checkTireBody,removedTireEntry} from "../rules/tire-change.mjs";
+import {tireSize,wheelSpec,wheelSpecs} from "../rules/tire-fit.mjs";
+import {builtTires,checkTireBody,fitStoredTire,removedTireEntry,tireRecord} from "../rules/tire-change.mjs";
 import {tireLabel} from "./design-labels.mjs";
 import {armorRecord,assertArmorWithinRecord,sectionRecord} from "../rules/record-locks.mjs";
 // The vehicle's armor record, or its current armor for a vehicle not yet recorded.
@@ -252,6 +252,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.salvaged=service.salvaged.map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
   let stats=designFor();const tires=foundry.utils.deepClone(actor.system.tires);
+  let fittedDesign=actor.system.design;
   let stock,index,tire,cost=0,difficulty="trivial";
   if(operation==="installPart") {
     if(!payload.target?.startsWith("stock:"))throw new Error("Choose a salvaged inventory entry.");
@@ -271,7 +272,10 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
       if(tire.wheelLost)throw new Error("The GM must adjudicate and record wheel replacement before fitting a tire.");
       if(!tire.missing)throw new Error("Salvage the installed tire before replacing it.");
       checkTireBody(actor.system);
-      fitStoredTire(actor.system.design,stock);
+      const wheelTires=fitStoredTire(actor.system.design,stock,target,worldPublications());
+      fittedDesign={...actor.system.design,wheelTires};
+      stats=designFor(undefined,{design:{wheelTires},stock:service.salvaged.filter(entry=>entry!==stock)});
+      if(!stats.valid)throw new Error(stats.errors.join(" "));
     }
     // Classic p. 41: installing a part uses the same roll as repairing it.
     else difficulty=installationProcedure(stock).difficulty;
@@ -283,7 +287,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     if(operation==="salvageTire"&&tire.missing)throw new Error("This tire was already removed.");
     if(operation==="replaceTire") {
       if(!tire.missing)throw new Error("Salvage the installed tire before replacing it.");
-      cost=stats.tireCost;if(fundsBalance(actor.system.service)<cost)throw new Error(`A new matching tire requires $${cost}.`);
+      cost=stats.wheelProfiles[index].cost;if(fundsBalance(actor.system.service)<cost)throw new Error(`A new matching tire requires $${cost}.`);
     }
   }
   const {tools,portableShop}=await resolvePortableShop(actor,person,payload.tools,roll);
@@ -296,17 +300,20 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   const actorEffects={};let itemId=null;
   if(attempt.success) {
     if(operation==="salvageTire") {
-      service.salvaged.push(removedTireEntry(tire,actor.system.design,foundry.utils.randomID()+"-"+service.log.length,tireLabel(actor.system.design.tire)));
+      service.salvaged.push(removedTireEntry(tire,fittedDesign,foundry.utils.randomID()+"-"+service.log.length,tireLabel(wheelSpec(fittedDesign,index).tire),index));
       tire.value=0;tire.missing=true;
-    } else if(operation==="replaceTire") {tire.value=stats.tireDP;tire.max=stats.tireDP;tire.missing=false;}
+    } else if(operation==="replaceTire") {tire.value=tire.max=stats.wheelProfiles[index].dp;tire.missing=false;}
     else {
-      if(stock.system.kind==="tire") {tire.value=stock.system.durability.value;tire.max=stock.system.durability.max;tire.missing=false;service.salvaged.splice(index,1);}
+      if(stock.system.kind==="tire") {tire.value=stock.system.durability.value;tire.max=stock.system.durability.max;tire.missing=false;service.salvaged.splice(index,1);
+        actorEffects["system.design.wheelTires"]=fittedDesign.wheelTires;
+        actorEffects["system.installedTires"]={...tireRecord(fittedDesign),wheelTires:fittedDesign.wheelTires};
+      }
       else {itemId=foundry.utils.randomID(16);service.salvaged[index]={...stock,installing:{itemId}};}
     }
     if(tire) {
       const activeSuspension=installedWorking(actor.items.contents,"activeSuspension");
-      const handlingClass=stats.handlingClass-tireCondition(tires,{activeSuspension,plasticCore:actor.system.design.tire===PLASTIC_CORE}).penalty+terrainHandling(actor.system.design,actor.system.conditions);
-      Object.assign(actorEffects,{"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":activeSuspension,"system.tires":tires,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass),"system.turnState.driverPenalty":0});
+      const handlingClass=stats.handlingClass-tireCondition(tires,{activeSuspension,plasticCore:wheelSpecs(fittedDesign).map(spec=>spec.tire===PLASTIC_CORE)}).penalty+terrainHandling(fittedDesign,actor.system.conditions);
+      Object.assign(actorEffects,{"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,fittedDesign),"system.activeSuspension":activeSuspension,"system.tires":tires,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass),"system.turnState.driverPenalty":0});
     }
   }
   const label=stock?.name??tire.label;

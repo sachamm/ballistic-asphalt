@@ -3,11 +3,9 @@ import {conscious} from "../rules/personal-effects.mjs";
 import {assertOwnedMechanic,assertRefitRequester} from "../rules/refit-access.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
-import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
-import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
 import {worldPublications} from "./publications.mjs";
 import {choice,finite} from "../rules/validation.mjs";
-import {FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE,BOTTLE_NOT_FOR_TRUCK_ENGINE} from "../rules/construction.mjs";
+import {FACINGS,originalConstruction,installedPlantType,BOTTLE_NOT_FOR_TRUCK_ENGINE} from "../rules/construction.mjs";
 import {bodyFacings} from "../rules/armor-locations.mjs";
 import {vehiclePurchaseMounts} from "../rules/turrets.mjs";
 import {guardPositionRefusal,freeGuardSlot} from "../rules/wheelguards.mjs";
@@ -19,7 +17,8 @@ import {boostBottlePart} from "../rules/engine-boost.mjs";
 import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,originalEnginePlan,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,sidecarFramePart,sidecarFrameQuote,suspensionKitPart,suspensionUpgradeQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
 import {plantLabel,tireLabel} from "./design-labels.mjs";
-import {builtTires,removedTireEntry,tireRecord,tireTypeChange} from "../rules/tire-change.mjs";
+import {wheelSpec} from "../rules/tire-fit.mjs";
+import {builtTires,checkTireSources,removedTireEntry,tireTypeChange} from "../rules/tire-change.mjs";
 import {armorRecordWith as armorRecordWithCells,assertArmorWithinRecord} from "../rules/record-locks.mjs";
 
 const armorRecordWith=(actor,cells)=>armorRecordWithCells(actor.system,cells);
@@ -476,11 +475,6 @@ export async function changeArmorType(actor,payload,state,user,roll,designFor,re
   catch(error) {return `${head} Installation was not completed: ${error.message} The paid armor stays in stock for a later installation.`;}
 }
 
-// A tire type change (issue #236, Sacha 2026-12-23): the whole set is swapped for the requested type at its normal
-// price, with no retrofit charge, as a Trivial job (p. 41). Every tire still on a wheel goes to the parts inventory
-// with its own damage. The design check, the funds check and the roll come first; then the new design, the new
-// tires, the stored old tires, the service log and the payment's ledger entry are one actor update, so a change is
-// applied once or not at all. Resolved by the active GM on the one-at-a-time query queue.
 // One modification of the installed engine fitted or taken off (Compendium 1990 pp. 52-53; issue #28). The dice are
 // rolled first, the vehicle is read again, and the design, the engine item, the log and the payment are one update.
 export function engineModChangeRequest(actor,payload={}) {
@@ -527,14 +521,13 @@ export async function changeEngineMod(actor,payload,state,user,roll,designFor,re
   return `Engine: ${again.label}, for $${again.total}${again.surcharge?`, including $${again.surcharge} retrofit surcharge`:""}; ${attempt.minutes} service minutes${shop}.`;
 }
 
+// A paid change replaces the selected wheels and stores each old tire with its damage in the same ledger write.
 export async function changeTireType(actor,payload,state,user,roll,designFor,recalculate) {
   const {person,tools}=purchaseContext(actor,payload,state,user);
   const plan=tireTypeChange(actor.system.design,actor.system.tires,payload);
   // Slicks are bought only where their publication is allowed; a set already fitted may always be taken off (#27, #28).
-  if(plan.spec.slick)requireAllowedSource("A racing slick tire",SLICK_SOURCE,worldPublications());
-  if(plan.spec.snowTire)requireAllowedSource("A snow tire",SNOW_TIRE_SOURCE,worldPublications());
-  if(plan.spec.tire===PLASTIC_CORE)requireAllowedSource("A plastic-core tire",PLASTIC_CORE_SOURCE,worldPublications());
-  const proposed=designFor(undefined,{design:plan.spec});
+  checkTireSources(plan.spec,worldPublications());
+  const proposed=designFor(undefined,{design:plan.layout});
   if(!proposed.valid)throw new Error(proposed.errors.join(" "));
   maintenanceRequirements({skill:characterSkill(person.system,"mechanic"),difficulty:"trivial",tools,wounded:person.system.health.value===2});
   const insufficient=`The new set of ${plan.count} tires costs $${plan.total} from the vehicle's service funds.`;
@@ -544,7 +537,7 @@ export async function changeTireType(actor,payload,state,user,roll,designFor,rec
   // Read again after the rolls; the update is built from this read with no wait before it is saved.
   const again=tireTypeChange(actor.system.design,actor.system.tires,payload);
   if(again.total!==plan.total||again.count!==plan.count)throw new Error("The vehicle's tires changed while the change was being rolled; nothing was changed. Try again.");
-  const checked=designFor(undefined,{design:again.spec});
+  const checked=designFor(undefined,{design:again.layout});
   if(!checked.valid)throw new Error(`The vehicle changed while the change was being rolled, and the design no longer passes with these tires; nothing was changed. ${checked.errors.join(" ")}`);
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.salvaged=(service.salvaged??[]).map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
@@ -552,12 +545,12 @@ export async function changeTireType(actor,payload,state,user,roll,designFor,rec
   const label=`${again.count} ${tireLabel(again.spec.tire).toLocaleLowerCase()} tires${["steelbelt","radial","offroad","tireFireproof","slick","snowTire"].filter(key=>again.spec[key]).map(key=>`, ${{steelbelt:"steelbelted",radial:"radial",offroad:"off-road",tireFireproof:"fireproof",slick:"racing slick",snowTire:"snow"}[key]}`).join("")}`;
   const txId=nextTransactionId(),effects={};
   if(attempt.success) {
-    const stored=again.removed.map(({tire},position)=>removedTireEntry(tire,actor.system.design,`tires-${txId}-${position}`,tireLabel(actor.system.design.tire)));
+    const stored=again.removed.map(({tire,index},position)=>removedTireEntry(tire,actor.system.design,`tires-${txId}-${position}`,tireLabel(wheelSpec(actor.system.design,index).tire),index));
     service.salvaged.push(...stored);
-    for(const [key,value] of Object.entries(again.spec))effects[`system.design.${key}`]=value;
+    for(const [key,value] of Object.entries(again.layout))effects[`system.design.${key}`]=value;
     // The new set is the installed one (the tire lock, issue #23).
-    effects["system.installedTires"]=tireRecord(again.spec);
-    effects["system.tires"]=actor.system.tires.map(tire=>({...(tire.toObject?.()??tire),value:again.unit.dp,max:again.unit.dp,missing:false,wheelLost:false}));
+    effects["system.installedTires"]=again.layout;
+    effects["system.tires"]=actor.system.tires.map((tire,index)=>!again.positions.includes(index)?(tire.toObject?.()??tire):({...(tire.toObject?.()??tire),value:again.unit.dp,max:again.unit.dp,missing:false,wheelLost:false}));
     service.log.push({operation:"changeTires",target:label,txId,mechanicId:person.id,tools:used,...(portableShop?{portableShop}:{}),cost:again.total,unitCost:again.unit.cost,retrofitCost:0,stored:stored.map(entry=>entry.inventoryId),success:true,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes});
   } else service.log.push({operation:"changeTires",target:label,mechanicId:person.id,tools:used,...(portableShop?{portableShop}:{}),cost:0,success:false,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes});
   const saved=await privately(`The tire change was not saved, so nothing was charged`,()=>applyFundsTransaction(actor,{txId,delta:attempt.success?-again.total:0,kind:"purchase",label,insufficient},{"system.service":service,...effects}));

@@ -13,8 +13,10 @@ import {resetGameplay,scene,driver,vehicle,token,command,roadDrawing} from "./su
 const BOOK="compendium-2e-1990";
 const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?true:get(scope,key);};
 const hazard=data=>({"ballistic-asphalt":{hazard:{checked:[],...data}}});
-async function ahead(data,{tire="resistant"}={}) {
-  const p=driver("Pilot"),a=vehicle("A",p);a.system.design.tire=tire;game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
+async function ahead(data,{tire="resistant",rearTires}={}) {
+  const p=driver("Pilot"),a=vehicle("A",p);a.system.design.tire=tire;game.actors.push(p,a);
+  if(rearTires){a.system.design.rearTires=rearTires;await command("build",a);}
+  const t=token(a,0,400,0);canvas.scene=scene;
   roadDrawing({x:0,y:300,rotation:0,shape:{width:50,height:50},flags:hazard(data)});
   await command("start");a.system.speed=10;
   return {a,t,go:()=>command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1})};
@@ -54,6 +56,14 @@ test("a car that touches a plate takes two dice on every tire, and the plate sta
 test("solid tires take one die from a plate, not half of two",async()=>{
   const {a,go}=await ahead({kind:"spikes",load:"plate"},{tire:"solid"}),before=a.system.tires.map(tire=>tire.value);await go();
   assert.deepEqual(a.system.tires.map((tire,index)=>before[index]-tire.value),before.map(()=>3));
+});
+
+test("a plate rolls for each axle using that wheel's type",async()=>{
+  const {a,go}=await ahead({kind:"spikes",load:"plate"},{tire:"solid",rearTires:{tire:"resistant"}});
+  const report=await go();
+  assert.match(report,/tire 1: 1d6/);
+  assert.match(report,/tire 3: 2d6/);
+  assert.deepEqual(a.system.tires.map(tire=>tire.max-tire.value),[3,3,6,6]);
 });
 
 test("the look-alike harms nothing and stays",async()=>{

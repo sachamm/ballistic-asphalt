@@ -72,7 +72,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       // The armor points built and paid for, per section, facing and layer (builtArmor); unrecorded until the first build.
       installedArmor:state(),
       // The tire type and options the vehicle was built or last refitted with (builtTires); an empty tire means unrecorded.
-      installedTires:new SchemaField({tire:text(),steelbelt:flag(),radial:flag(),offroad:flag(),tireFireproof:flag(),slick:flag(),snowTire:flag()}),
+      installedTires:new SchemaField({rearTires:state(),wheelTires:new ArrayField(new ObjectField()),tire:text(),steelbelt:flag(),radial:flag(),offroad:flag(),tireFireproof:flag(),slick:flag(),snowTire:flag()}),
       // The original design's power unit type, for the p. 52 retrofit charge after a type change.
       originalPlant:text(),
       originalWeapons:new SchemaField({recorded:flag(),origin:text(),sidecarKeys:flag(),slots:new ArrayField(new SchemaField({key:text(),count:count()}))}),
@@ -98,6 +98,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         suspension: new StringField({initial: "heavy"}),
         plant: new StringField({initial: "car3"}),
         tire: new StringField({initial: "resistant"}),
+        rearTires:new SchemaField({tire:text(),steelbelt:flag(),radial:flag(),offroad:flag(),tireFireproof:flag(),slick:flag(),snowTire:flag()}),
+        wheelTires:new ArrayField(new ObjectField()),
         // A combustion engine's modifications (Compendium 1990 pp. 52-53); empty for an electric plant.
         engineMods: new ArrayField(new StringField()),
         armorType: new StringField({initial: "plastic"}),

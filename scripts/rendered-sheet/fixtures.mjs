@@ -39,6 +39,7 @@ export function vehicleEncounter({gm=true}={}) {
     maneuverCommandHelp:{waive:{unavailable:"No movement remains to waive.",helpId:id("waive-help")},continueSpecial:{unavailable:"Continue in the next phase with movement.",helpId:id("special-help")},crash:{unavailable:"The crash movement resolves next phase.",helpId:id("crash-help")}},
     jumpMarkerAngle:30,airborne:"Airborne: 2 of 4 inches flown.",falling:"Falling: impact in phase 4.",specialManeuver:"Bootlegger reversal",edgeCorner:"One corner hangs over an edge.",edgeLanding:"Landed on its side after an edge drop.",crash:"skid",
     conditionLabel:"Dry road, level.",conditionChoices:[{label:"Surface",input:"surface",options:options("Dry","Wet","Oil")},{label:"Bank",input:"bank",options:options("Level","Banked left","Banked right")}],
+    rearChoice:{types:options("Standard","Solid"),options:[{key:"radial",label:"Radial"}]},
     designChoices:[{label:"Body",name:"body",locked:true,options:options("Midsize")},{label:"Tires",name:"tire",options:options("Puncture resistant")}],designFlags:[{name:"streamlined",label:"Streamlined",checked:true},{name:"reversed",label:"Reversed layout",locked:true}],
     design:{wheels:4,budget:0},stats:{weight:5480,maxLoad:5760,cost:18250,usedSpaces:13,spaces:13,acceleration:5,topSpeed:120,handlingClass:3,errors:["Interior space exceeded.","Budget exceeded."]},designStatus:"2 design problems.",
     crew:[{id:"p1",name:"Synthetic driver",role:"driver"},{id:"p2",name:"Synthetic gunner with a long name",role:"gunner"}],people:[{id:"p1",name:"Synthetic driver"}],

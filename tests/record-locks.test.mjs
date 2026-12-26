@@ -203,6 +203,20 @@ test("a player's replace or delete operator on a locked field is refused like a 
   assert.equal(checkItemUpdate(gun,{system:{notes:"x"}},{},owner.id),true,"notes alone stay open");
 });
 
+test("an owner can set or clear rear tires on a draft, then only the GM can edit them directly",async()=>{
+  const {a}=await car({build:false});
+  const choice={"system.design.rearTires.tire":"reinforced","system.design.rearTires.steelbelt":true};
+  const clear={system:{design:{rearTires:{tire:"",steelbelt:false}}}};
+  for(const changes of [choice,clear])assert.equal(checkVehicleUpdate(a,changes,{},owner.id),true);
+  await a.update(choice);
+  await command("build",a);
+  assert.deepEqual(a.system.tires.map(tire=>tire.max),[4,4,7,7]);
+  for(const changes of [choice,clear,{"system.design.wheelTires":[]}]) {
+    assert.equal(checkVehicleUpdate(a,changes,{},owner.id),false);
+    assert.equal(checkVehicleUpdate(a,changes,{},gm.id),true);
+  }
+});
+
 test("after the first build a player can't rewrite the vehicle's records or change its parts through the vehicle's update; the GM can",async()=>{
   const {a}=await car();
   await command("preset",a,{preset:"gun"});

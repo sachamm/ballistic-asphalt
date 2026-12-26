@@ -1,16 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// A tire type change between encounters (issue #236, Sacha's decision of
-// 2026-12-23). The system records one tire type per vehicle, so a change
-// swaps the whole set. The new set costs its normal price with no p. 52
-// retrofit charge and installs as a Trivial job (p. 41). Each tire taken off
-// becomes its own inventory entry with its own damage. Pure helpers only.
-import {tireSize} from "./tire-fit.mjs";
-import {checkBuiltBody,TIRES,PLASTIC_CORE,tireOptionRefusal} from "./construction.mjs";
+// A refit keeps each removed tire's specification and damage (Classic pp. 41, 50).
+import {TIRE_FLAGS as FLAGS,tireLayout,tireType,tireSize,splitAxles,wheelSpec,sameType,refitLayout} from "./tire-fit.mjs";
+import {SLICK_SOURCE} from "./racing-slicks.mjs";
+import {SNOW_TIRE_SOURCE} from "./snow-tires.mjs";
+import {requireAllowedSource} from "./publications.mjs";
+import {checkBuiltBody,TIRES,PLASTIC_CORE,PLASTIC_CORE_SOURCE,tireOptionRefusal} from "./construction.mjs";
 import {tireUnitProfile} from "./purchases.mjs";
 import {choice} from "./validation.mjs";
 
-export const TIRE_SPEC_KEYS=["tire","steelbelt","radial","offroad","tireFireproof","slick","snowTire"];
-const FLAGS=["steelbelt","radial","offroad","tireFireproof","slick","snowTire"];
+export const TIRE_SPEC_KEYS=["tire",...FLAGS];
 const roundCurrency=value=>Math.round(value*100)/100;
 const flag=(value,label)=>{
   if(value===true||value==="true")return true;
@@ -18,15 +16,13 @@ const flag=(value,label)=>{
   throw new RangeError(`${label} must be on or off.`);
 };
 
-// After the first build the tire type and tire options are locked (issue #23, following Sacha's rulings for the
-// power unit type and the sidecar): only the paid tire type change alters them, and it updates the record in the same
-// write. A same-type tire replacement is not a change. The record is {tire, steelbelt, radial, offroad,
-// tireFireproof}; an empty record (a vehicle built before it existed) adopts the design's tires.
-export const TIRES_LOCKED="After the first build, the tire type and tire options change only through a paid tire type change; set the design's tires back to the installed ones.";
-export const tireRecord=design=>Object.fromEntries(TIRE_SPEC_KEYS.map(key=>[key,key==="tire"?String(design?.[key]??""):Boolean(design?.[key])]));
+// The first build locks the layout. A refit or a single installation writes
+// its new layout and the matching record together. Old saves adopt their design.
+export const TIRES_LOCKED="After the first build, the tire type and tire options change only through a paid tire type change or stored tire installation; set the design's tires back to the installed ones.";
+export const tireRecord=tireLayout;
 export function builtTires(design,recorded) {
   const now=tireRecord(design);
-  if(recorded?.tire&&TIRE_SPEC_KEYS.some(key=>now[key]!==(key==="tire"?recorded[key]:Boolean(recorded[key]))))throw new Error(TIRES_LOCKED);
+  if(recorded?.tire&&JSON.stringify(now)!==JSON.stringify(tireLayout(recorded)))throw new Error(TIRES_LOCKED);
   return now;
 }
 
@@ -35,39 +31,55 @@ export function checkTireBody({design,originalConstruction:record}) {
   checkBuiltBody(design,record);
 }
 
-export function fitStoredTire(design,stock) {
-  if(stock.tireSpec?.size&&stock.tireSpec.size!==tireSize(design.body))throw new Error("This tire is the wrong size for the vehicle body.");
-  if(!sameTireSpec(stock.tireSpec,currentTireSpec(design)))throw new Error("The salvaged tire must match the vehicle's tire specification.");
-}
-
 // The vehicle's current tire specification, as stored tires record it.
 export function currentTireSpec(design) {
-  return {...Object.fromEntries(TIRE_SPEC_KEYS.map(key=>[key,key==="tire"?design[key]:Boolean(design[key])])),cycle:String(design.body??"").startsWith("cycle")};
+  return {...tireType(design),cycle:String(design.body??"").startsWith("cycle")};
 }
 
 // An inventory entry for one tire taken off, with its own damage, in the
 // shape the tire salvage service stores (so it installs, transfers and sells
 // like any salvaged tire).
-export function removedTireEntry(tire,design,inventoryId,typeLabel=design.tire) {
-  const profile=tireUnitProfile(design,{});
-  return {inventoryId,name:`${tire.label} (${typeLabel})`,type:"component",tireSpec:{...currentTireSpec(design),size:tireSize(design.body)},system:{kind:"tire",repairClass:"tire",weight:profile.weight,cost:profile.cost,spaces:0,durability:{value:tire.value,max:tire.max}}};
+export function removedTireEntry(tire,design,inventoryId,typeLabel,index=0) {
+  const fitted={...design,...tireType(wheelSpec(design,index))},profile=tireUnitProfile(fitted);
+  return {inventoryId,name:tire.label+" ("+(typeLabel??fitted.tire)+")",type:"component",tireSpec:{...currentTireSpec(fitted),size:tireSize(design.body)},system:{kind:"tire",repairClass:"tire",weight:profile.weight,cost:profile.cost,spaces:0,durability:{value:tire.value,max:tire.max}}};
 }
 
-// The change: the requested specification (base type and options), the new
-// set's price for every wheel, and the tires that go to the inventory (every
-// tire still on a wheel, at its current DP). Refused for the specification
-// already fitted, for a lost wheel the GM has not yet recorded, and for
-// options the construction rules do not combine.
+export function checkTireSources(spec,allowed,current={}) {
+  if(spec.slick&&!current.slick)requireAllowedSource("A racing slick tire",SLICK_SOURCE,allowed);
+  if(spec.snowTire&&!current.snowTire)requireAllowedSource("A snow tire",SNOW_TIRE_SOURCE,allowed);
+  if(spec.tire===PLASTIC_CORE&&current.tire!==PLASTIC_CORE)requireAllowedSource("A plastic-core tire",PLASTIC_CORE_SOURCE,allowed);
+}
+
+// Legacy stock without size can still replace a matching tire on its home vehicle.
+// A transfer stamps that size before the tire leaves.
+export function fitStoredTire(design,stock,index=0,allowed) {
+  const stored=stock.tireSpec;
+  if(stored?.size&&stored.size!==tireSize(design.body))throw new Error("This tire is the wrong size for the vehicle body.");
+  const current=currentTireSpec({...design,...tireType(wheelSpec(design,index))});
+  if(!stored?.tire||stored.cycle!==current.cycle||(!stored.size||!splitAxles(design))&&!sameTireSpec(stored,current))
+    throw new Error("The salvaged tire must match the vehicle's tire specification.");
+  const spec=tireType(stored),profile=tireUnitProfile(design,spec);
+  checkTireSources(spec,allowed,current);
+  if(stock.system.durability.max!==profile.dp||stock.system.durability.value>profile.dp)throw new Error("The stored tire's DP do not match its type.");
+  const wheelTires=(design.wheelTires??[]).filter(entry=>entry.index!==index);
+  if(!sameType(spec,wheelSpec({...design,wheelTires},index)))wheelTires.push({index,...spec});
+  return wheelTires;
+}
+
+// A paid change charges for the selected positions, including empty ones.
+// Only tires still fitted at these positions enter storage.
 export function tireTypeChange(design,tires,request={}) {
   if(!Array.isArray(tires)||!tires.length)throw new Error("This vehicle has no tire positions to fit.");
   const spec={tire:choice(request.tire??design.tire,Object.keys(TIRES),"tire type"),...Object.fromEntries(FLAGS.map(key=>[key,flag(request[key],key)]))};
   const refusal=tireOptionRefusal(spec);
   if(refusal)throw new Error(refusal);
-  const current=currentTireSpec(design);
-  if(TIRE_SPEC_KEYS.every(key=>spec[key]===current[key]))throw new Error("The vehicle already has these tires.");
-  if(tires.some(tire=>tire.wheelLost))throw new Error("The GM must adjudicate and record wheel replacement before the tires are changed.");
-  const next={...design,...spec},unit=tireUnitProfile(next,{});
-  return {spec,unit,count:tires.length,total:roundCurrency(unit.cost*tires.length),removed:tires.map((tire,index)=>({tire,index})).filter(({tire})=>!tire.missing)};
+  const axle=choice(request.axle??"all",splitAxles(design)?["all","front","rear"]:["all"],"axle");
+  const positions=tires.map((_,index)=>index).filter(index=>axle==="all"||(axle==="front"?index<2:index>=2));
+  if(!positions.length)throw new Error("There are no tires on that axle.");
+  if(positions.every(index=>sameType(spec,wheelSpec(design,index))))throw new Error("The vehicle already has these tires.");
+  if(positions.some(index=>tires[index].wheelLost))throw new Error("The GM must adjudicate and record wheel replacement before the tires are changed.");
+  const layout=refitLayout(design,axle,spec),unit=tireUnitProfile(design,spec);
+  return {spec,layout,positions,unit,count:positions.length,total:roundCurrency(unit.cost*positions.length),removed:positions.filter(index=>!tires[index].missing).map(index=>({tire:tires[index],index}))};
 }
 
 // The record sheet's offer: the tire types and options with the vehicle's own
@@ -85,11 +97,18 @@ export function tireChangeQuote(design,tires,request) {
 // `slickAllowed`, `plasticCoreAllowed`: whether this world allows that tire's publication. A hidden one is offered
 // only to a vehicle already on it, so it can be taken off. `labelOf` names a tire type for the player.
 export const offeredTireTypes=(current,{plasticCoreAllowed=true}={})=>Object.keys(TIRES).filter(value=>value!==PLASTIC_CORE||plasticCoreAllowed||current===PLASTIC_CORE);
-export function tireChangeOffer(design,tires,{slickAllowed=true,plasticCoreAllowed=true,snowAllowed=true,labelOf=key=>key}={}) {
+function tireChoices(design,{slickAllowed=true,plasticCoreAllowed=true,snowAllowed=true,labelOf=key=>key}={}) {
   const current=currentTireSpec(design);
   return {
     types:offeredTireTypes(current.tire,{plasticCoreAllowed}).map(value=>({value,label:labelOf(value),selected:value===current.tire})),
     options:FLAGS.filter(key=>(key!=="slick"||slickAllowed||current.slick)&&(key!=="snowTire"||snowAllowed||current.snowTire)).map(key=>({key,label:TIRE_OPTION_LABELS[key],checked:current[key]})),
-    quote:tireChangeQuote(design,tires,current)
   };
+}
+// Keep the reset option reachable after changing an unfinished design to a
+// body without axle choices. Its stale rear type still blocks construction.
+export function rearTireOffer(design,options) {
+  return splitAxles(design)||design.rearTires?.tire?tireChoices(design.rearTires??{},options):null;
+}
+export function tireChangeOffer(design,tires,options) {
+  return {...tireChoices(design,options),quote:tireChangeQuote(design,tires,currentTireSpec(design))};
 }
