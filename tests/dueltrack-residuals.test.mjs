@@ -361,7 +361,7 @@ test("linked ring mount turns its weapon facing 90 degrees per turn, and articul
   await command("next");
   await command("end");
   const tight = vehicle("Tight", p);
-  tight.system.design = {body: "compact", chassis: "standard", suspension: "heavy", plant: "car3", tire: "standard", armorType: "plastic", wheels: 4, budget: 0};
+  tight.system.design = {body: "compact", chassis: "standard", suspension: "heavy", plant: "car2", tire: "standard", armorType: "plastic", wheels: 4, budget: 0};
   tight.system.armor.top = {value: 0, max: 0, metal: 0, metalMax: 0};
   game.actors.push(tight);
   await command("preset", tight, {preset: "ringMount"});
