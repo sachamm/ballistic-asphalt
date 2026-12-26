@@ -1955,9 +1955,10 @@ changed:
    *Our reading of when, for Sacha:* page 18 turns a vault half over for each
    inch it flies, so it is on its wheels for its first half inch and makes a
    quarter turn every half inch after that. A roll uses its own count of
-   quarter turns, and a vehicle a roll left on its side stays that high. The
-   height is read as the vehicle is when a move begins, and is used for what
-   it hits in the air and what hits it; lines of fire still use the body's
+   quarter turns, and a vehicle a roll left on its side stays that high. A
+   vault's own move reads the height at each point along it; anything else
+   reads the vehicle as it is at that moment. The height is used for what it
+   hits in the air and what hits it; lines of fire still use the body's
    height.
 3. The landing after a jump cut short still uses the takeoff speed and the
    full jump's hazard, as the landing rule already reads them from the record.

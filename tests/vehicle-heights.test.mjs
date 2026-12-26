@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {bodyHeightFeet,bodyHasHeight,firingHeightFeet,aimHeightFeet,canShootOver,SHOOT_OVER_MODIFIER,PERSON_HEIGHT_FT,vaultQuartersFlown,turnedHeightFeet,tumbleOf} from "../module/rules/vehicle-heights.mjs";
 import {arcPosition,flightAtSpeed,readAirborne} from "../module/rules/airborne.mjs";
-import {jumpHeightFeet} from "../module/rules/fall-contact.mjs";
+import {jumpHeightFeet,jumpTravel,vaultTravel,vehicleMet} from "../module/rules/fall-contact.mjs";
 import {BODIES} from "../module/rules/construction.mjs";
 import {BUS_BODIES,TRUCK_CABS} from "../module/rules/oversized.mjs";
 import {saved,scene,driver,vehicle,token,gun,command,resetGameplay} from "./support/gameplay-fixture.mjs";
@@ -188,4 +188,27 @@ test("a jump a hit has shortened keeps its arc over the new length, from the poi
   assert.equal(flightAtSpeed(old,10).reachFrom,undefined);
   // The arc's two fields come together, and only with a reach.
   for(const bad of [{...slowed,reachArc:undefined},{...whole,reachFrom:1,reachArc:1},{...slowed,reachFrom:5},{...slowed,reachArc:9}])assert.throws(()=>readAirborne(bad),/flight record is unsupported/);
+});
+
+test("a vault's move reads the vehicle's height at each point along it",()=>{
+  // An end-over-end vault of 2 inches, moved one inch from its start: flat for the first half inch, on its nose after.
+  const path=Array.from({length:21},(_,index)=>({x:0,y:10-index*0.05,rotation:0}));
+  const heightAt=flown=>turnedHeightFeet({body:"sedan",lengthFeet:15,widthFeet:7.5,quarters:vaultQuartersFlown(flown),endOverEnd:true});
+  const travel=vaultTravel(path,{inches:2,before:0,distance:1,heightAt});
+  assert.deepEqual([0,0.4,0.5,0.9,1].map(fraction=>travel.fall.heightAt(fraction)),[5.625,5.625,15,15,5.625]);
+  // Something hanging 14 ft above the road, over the second half of the move: only a vehicle on end reaches it.
+  const beam={pose:{x:0,y:9.2,rotation:0},length:0.2,width:1,elevation:0,fall:{dropFeet:0,feet:14}};
+  const mover={length:1,width:0.5,elevation:0,height:5.625};
+  assert.equal(vehicleMet(travel,mover,[beam]),beam);
+  assert.equal(vehicleMet(vaultTravel(path,{inches:2,before:0,distance:1}),mover,[beam]),null);
+});
+
+test("a shortened or lengthened jump's move follows its new arc to its new end; an old record has none",()=>{
+  const whole={kind:"jump",angle:30,speed:50,feet:45,inches:3,flownInches:1,takeoff:{turn:1,phase:1}},path=[{x:0,y:1,rotation:0},{x:0,y:0,rotation:0}];
+  const slowed=flightAtSpeed(whole,25),move=jumpTravel(path,slowed,1);
+  assert.ok(Math.abs(move.fall.feetAt(0)-jumpHeightFeet(whole,1))<1e-6);assert.equal(move.fall.feetAt(1),0);
+  // Lengthened to five inches: three inches on it is still in the air.
+  const faster={...flightAtSpeed(whole,100),flownInches:3};
+  assert.ok(jumpTravel(path,faster,1).fall.feetAt(0.5)>0);assert.equal(jumpTravel(path,{...faster,flownInches:4},1).fall.feetAt(1),0);
+  assert.equal(jumpTravel(path,{...whole,reach:2,reachSpeed:25},1),null);
 });

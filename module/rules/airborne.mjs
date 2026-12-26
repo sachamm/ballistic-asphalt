@@ -101,7 +101,7 @@ export function flightAtSpeed(record,speed) {
   const left=Math.max(0,flightEnd(record)-record.flownInches);
   // The arc goes on from the point of the hit (arcPosition). A record whose arc was never kept still has none.
   const arc=arcPosition(record,record.flownInches);
-  return {...record,reach:round(record.flownInches+(was>0?left*now/was:left)),reachSpeed:now,...(arc===null?{}:{reachFrom:record.flownInches,reachArc:round(arc)})};
+  return {...record,reach:round(record.flownInches+(was>0?left*now/was:left)),reachSpeed:now,...(arc===null?{}:{reachFrom:round(record.flownInches),reachArc:round(arc)})};
 }
 /**
  * How far along its first arc a jump is after `flown` inches (Sacha's ruling of 2026-12-25: a jump a hit in the air

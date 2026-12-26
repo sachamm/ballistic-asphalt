@@ -51,7 +51,8 @@ export function jumpHeightFeet(record,flown) {
 /** A jump's move as travel in the air, from the flight record before it; null where its height is not known. */
 export const jumpTravel=(path,record,distance)=>jumpHeightFeet(record,record.flownInches)===null?null:{ground:null,air:path,fall:{dropFeet:0,feetAt:fraction=>jumpHeightFeet(record,Math.min(flightEnd(record),record.flownInches+distance*fraction))}};
 /** A vault's step as travel in the air: `before` inches already flown, `distance` on this step. */
-export const vaultTravel=(path,{inches,before,distance})=>({ground:null,air:path,fall:{dropFeet:0,feetAt:fraction=>vaultHeightFeet(inches,before+distance*fraction)}});
+// `heightAt(flown)`, when given, is how tall the vehicle stands that far into its vault (it turns as it flies).
+export const vaultTravel=(path,{inches,before,distance,heightAt=null})=>({ground:null,air:path,fall:{dropFeet:0,feetAt:fraction=>vaultHeightFeet(inches,before+distance*fraction),...(heightAt?{heightAt:fraction=>heightAt(before+distance*fraction)}:{})}});
 
 /**
  * One move divided at the point where the vehicle leaves the ground: `ground` and `air` are its poses on each side
@@ -109,7 +110,7 @@ export function vehicleMet({ground,air,fall},{length,width,elevation=0,height},o
   const body=other=>({elevation:other.elevation??0,...other.fall});
   return obstacles.find(other=>!other.airborne&&(
     (ground??[]).some(pose=>touches(pose,other)&&(!other.fall||heightsMeet({elevation,height},body(other),heightOf(other))))||
-    (air??[]).some((pose,index,poses)=>touches(pose,other)&&heightsMeet({elevation,height,dropFeet:fall.dropFeet,feet:fall.feetAt(index/Math.max(1,poses.length-1))},body(other),heightOf(other)))
+    (air??[]).some((pose,index,poses)=>{const fraction=index/Math.max(1,poses.length-1);return touches(pose,other)&&heightsMeet({elevation,height:fall.heightAt?.(fraction)??height,dropFeet:fall.dropFeet,feet:fall.feetAt(fraction)},body(other),heightOf(other));})
   ))??null;
 }
 

@@ -185,7 +185,7 @@ import {fieldReachesLevel,fieldLevelData,levelsMeet} from "../rules/field-levels
 import {ICE_DIFFICULTY,meltedIce} from "../rules/ice.mjs";
 import {isDischarger,dischargersLost,burstChargeOf,burstChargeOffset,chargeClearsOwnVehicle} from "../rules/dischargers.mjs";
 import {fallHeightFeet,firstMeeting,heightMeetsRange,heightsMeet,splitTravel,jumpHeightFeet,jumpTravel,vaultTravel,vehicleMet,PERSON_HEIGHT_FT} from "../rules/fall-contact.mjs";
-import {SHOOT_OVER_MODIFIER,tumbleOf,turnedHeightFeet} from "../rules/vehicle-heights.mjs";
+import {SHOOT_OVER_MODIFIER,tumbleOf,turnedHeightFeet,vaultQuartersFlown} from "../rules/vehicle-heights.mjs";
 import {edgeSupport,edgesBehind,landingEdges,settleEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
 import {dropLanding,readEdgeSlide,slideSpeed} from "../rules/edge-drops.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
@@ -1149,9 +1149,11 @@ async function strikePedestrian(actor,token,{pedestrian,pose},state,{speed,headi
 // Hitting things while falling or jumping (#37; Sacha's ruling of 2026-12-25). What a counter is above, in feet:
 // `fall` is splitTravel's, `fraction` how far along its move.
 // How high a vehicle's counter stands: its body's height, or its width or length while a vault or roll has it on
-// its side or on end (Sacha's ruling of 2026-12-25). It is read as the vehicle is when the move begins.
-const counterHeightFeet=token=>{const {length,width}=tokenPose(token),system=token.actor?.system;return turnedHeightFeet({body:system?.design?.body,lengthFeet:length*15,widthFeet:width*15,...tumbleOf(system?.turnState)});};
-const fallBody=(token,fall,fraction)=>({elevation:counterElevation(token),height:counterHeightFeet(token),dropFeet:fall.dropFeet,feet:fall.feetAt(fraction)});
+// its side or on end (Sacha's ruling of 2026-12-25). A vault's own move reads it along the move (`fall.heightAt`);
+// anything else reads it as the vehicle is now.
+const turnedHeight=(token,turn)=>{const {length,width}=tokenPose(token);return turnedHeightFeet({body:token.actor?.system?.design?.body,lengthFeet:length*15,widthFeet:width*15,...turn});};
+const counterHeightFeet=token=>turnedHeight(token,tumbleOf(token.actor?.system?.turnState));
+const fallBody=(token,fall,fraction)=>({elevation:counterElevation(token),height:fall.heightAt?.(fraction)??counterHeightFeet(token),dropFeet:fall.dropFeet,feet:fall.feetAt(fraction)});
 // Where a move leaves the ground, if it does. `kind`: the crash that moves it; one tumbling records no drop.
 function travelOf(actor,token,path,state,{spent,distance,kind=null}) {
   const {scale,length,width}=tokenPose(token);
@@ -3878,7 +3880,7 @@ async function resolveCrash(actor,payload,state,user) {
   // collision. A vault passes over ground counters and is left to the GM.
   const flown=crash.kind==="fishtail"?0:distance,vaulting=crash.kind==="vault";
   // A vault's height along its inches (Sacha's ruling of 2026-12-25); one saved before the inches were kept has none.
-  const arc=flying?(flown>0?jumpTravel(path,flight,flown):null):vaulting&&!falling&&flownInches!=null?vaultTravel(path,{inches:flownInches,before:flownInches-crash.remaining,distance}):null;
+  const arc=flying?(flown>0?jumpTravel(path,flight,flown):null):vaulting&&!falling&&flownInches!=null?vaultTravel(path,{inches:flownInches,before:flownInches-crash.remaining,distance,heightAt:flownTo=>turnedHeight(token,{quarters:vaultQuartersFlown(flownTo),endOverEnd:Boolean(crash.flip)})}):null;
   let parts=flying||(vaulting&&!falling)?arc:travelOf(actor,token,path,state,{spent:local.spent,distance:flown,kind:crash.kind});
   const rubbleHalt=parts?.ground?forcedRubbleStop(token,parts.ground,{tokenPose}):null;
   if(rubbleHalt){path=rubbleHalt.path;result={...rubbleHalt.pose};parts={ground:path};}
