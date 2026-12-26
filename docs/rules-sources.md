@@ -58,7 +58,10 @@ Page 77 charges $5 per pound of the loaded weapon for stabilization. Add
 10% of its empty weight. Round the halved maneuver penalty up in magnitude.
 Hazards and target movement retain their full modifiers.
 Sale and repair prices include fittings that remain with the weapon,
-including protected storage. Split salvos from a side or rear turret
+including protected storage. Packing a fitted weapon still counts its
+price and mass. Empty feeds lose any programmed burst distances. The
+communications computer uses the usual computer service rules.
+Split salvos from a side or rear turret
 need a common firing arc (Compendium, second edition, p. 77).
 
 Pages 73 and 140 distinguish a $500 vehicle detector (10 inches) from a
@@ -72,6 +75,57 @@ Page 76 uses a targeting laser with a communications option ($1,750,
 computer at each end and a $200 receiver on the struck face. Penetration
 disables that receiver. The plant powers the computers and transmitter.
 The report confirms the channel. Players exchange the message themselves.
+
+## Catalog from Hell boat and helicopter additions (#27)
+
+Use the 1992 printing with the gated Compendium families. These are draft
+options. They do not add aircraft or marine equipment to ordinary car lists.
+
+- **Pages 121–122.** Each helicopter may carry one matched pair of weapon
+  wings, except the single-seat body. The other bodies take up to one, two
+  or four spaces per side in size order. Charge once per pair, add equal
+  armor up to ten points per side and count one pair of maneuver foils
+  without paying for foils again. Record equipment against each side's
+  capacity. Treat these external mounts separately from the hull facing
+  limit. Each side supports one underwing pod. Balance the loaded weights
+  including protective shells, insulation and attached hardware.
+  The GM tracks individual wing hits and any jettison. The camera raises
+  the sight line a quarter inch in all directions. It changes no gun arc.
+  Its optional laser and sensor modes are priced, with sensor prerequisites.
+  Light intensification requires a matching installed system, unavailable
+  in the current vehicle list. The GM handles the extra sensor effects.
+- **Page 15.** Use the prose for both charge sizes. The large charge costs
+  $500 and weighs 250 lb for two spaces and 8 DP. Disregard the shifted
+  columns on p. 204. Set the range before rolling against 5 and use ordinary
+  grenade deviation with the boat's current firing penalties. Launch
+  charges and torpedoes individually through the naval controls.
+  Depth increases a quarter inch each phase. A change
+  of preset costs a firing action. A floating sonar charge holds its purchase
+  depth. The GM confirms a qualifying contact within five inches and applies
+  the reported band to the near facing. Only directly overhead surface
+  targets qualify. Use the next band beyond a printed boundary for fractional
+  distances between quarter-inch steps.
+- **Pages 25–26.** The mini uses the existing Compendium p. 78 values.
+  These launches use the catalog's half-inch running depth. Adding $200
+  lets a non-homing round follow a paired underwater blue-green beam
+  (Compendium p. 78). Retain the laser's horizontal facing. An ordinary
+  hit guides from that phase through turn end, up to 15 degrees per phase.
+  Torpedoes may turn to their chosen heading at launch, then keep it
+  between corrections. Depth charges use their launcher arc. Counters
+  leaving the scene expire. The GM may clear a miss without a damage
+  roll. The GM identifies submerged collisions
+  and applies rolled damage, including any burst. The anti-homing launcher
+  on p. 26 is a separate weapon.
+- **Page 126.** The external keel uses a tenth of bare hull price and mass.
+  Add half an inch of draft, or three quarters on a yacht. Reduce HC by one
+  and top speed by 10 mph. Reduce hazards by D2 and add one to weapons fire.
+  Ignore lesser sea states. Apply the same weather adjustment to area
+  sweeps and single attacks. Raised foils suspend the keel modifiers.
+  Enter the grounding report’s full hazard in the control check. The
+  check handles the keel reduction once.
+- **Page 129.** The $8,000 noise treatment takes one space and 150 lb.
+  At up to a quarter of top speed, including jet propulsion, the GM can
+  check the four-inch hearing limit and loss of homing eligibility.
 
 ## Ramming bombs
 

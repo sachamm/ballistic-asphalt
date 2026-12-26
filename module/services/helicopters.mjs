@@ -136,7 +136,7 @@ export function heliRecomputeClimbForSpeed(actor, targetSpeed, state, {turnKey, 
 
 const foilActive = (system, minSets) => {
   const design = system?.design;
-  if (!isAirCapable(design) || Number(design?.maneuverFoils ?? 0) < minSets) return false;
+  if (!isAirCapable(design) || Number(design?.maneuverFoils ?? 0) + Number(Boolean(design?.weaponWingSize)) < minSets) return false;
   if (!isHelicopterBody(design?.body) && !system?.turnState?.heli?.airborne) return false;
   return Math.abs(system?.speed ?? 0) > HELICOPTER_ACCESSORIES.maneuverFoil.minSpeed;
 };

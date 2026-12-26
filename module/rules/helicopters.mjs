@@ -692,6 +692,7 @@ export const builtHelicopter = design => isHelicopterBody(design?.body) || Boole
   extraMainBlades: Number(design?.extraMainBlades ?? 0),
   extraTailBlades: Number(design?.extraTailBlades ?? 0),
   improvedTail: Boolean(design?.improvedTail),
+  ...(design.weaponWingSize ? {weaponWingSize:design.weaponWingSize,wingArmor:design.wingArmor??0} : {}),
   maneuverFoils: Number(design?.maneuverFoils ?? 0),
   pontoons: Boolean(design?.pontoons),
   retractableLandingGear: Boolean(design?.retractableLandingGear),
