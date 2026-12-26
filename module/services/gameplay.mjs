@@ -12,7 +12,7 @@ const COLLISION_STOPPED="The collision stopped (the GM has the reason).";
 import {copyMovementData,copyMovementItemData,sameMovementData,MovementDataRejection} from "./movement-snapshot.mjs";
 import {COMMAND_VERSION,validateRulesContext,encounterRules,validateEncounterRules,validateCommandVersion} from "../rules/profiles.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
-import { controlRequirement,controlCheck, crashResult, LOST_DRIVER_DIFFICULTY,LOST_DRIVER_CRASH_MODIFIER, isPlainSkid, damageHazard, recoverHandling, reflexResult } from "../rules/handling.mjs";
+import { controlRequirement,controlCheck, crashResult, LOST_DRIVER_DIFFICULTY,LOST_DRIVER_CRASH_MODIFIER, isPlainSkid, damageHazard, hazardRecord, hazardInPhase, recoverHandling, reflexResult } from "../rules/handling.mjs";
 import { movementPreview, counterCorners, counterPoint, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
 import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
 import {levelWith,planNextTarget,requireBuildingScenario} from "./missed-shots.mjs";
@@ -146,7 +146,7 @@ import {MINE_BURST_RADIUS} from "../rules/area-sweeps.mjs";
 import {areaSweep,selectSweepCasualties} from "./area-sweeps.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
 import {CYCLE_PUSH_SPEED,cyclePushTarget,SIDECAR_FRAMES,isCycleBody,isTrikeBody,trikeTopTargetable,trikeExposedWheelHit,sidecarVisible,onSidecarSideStrictly,wholeCycleSidecarSplit,detachedSidecarStep} from "../rules/cycles-trikes.mjs";
-import {damageSidecar,sidecarAttached,damageCycleWeaponHit,jettisonSidecarAction,cycleBladePassAction} from "./cycles-trikes.mjs";
+import {damageSidecar,sidecarAttached,damageCycleWeaponHit,targetRider,jettisonSidecarAction,cycleBladePassAction} from "./cycles-trikes.mjs";
 import {personalEquipment} from "./personal-equipment.mjs";
 import {personalAttack} from "./personal-combat.mjs";
 import {personalFlare} from "./personal-flare.mjs";
@@ -1674,6 +1674,7 @@ const landingRules=(state,heading)=>({
   // From the facts' tires.
   tireEvents:(actor,tires,facts)=>tireLossEvents(facts.tires,tires,tireOptions(actor)),
   control:(seen,difficulty,dice)=>controlOutcome(seen,difficulty,2,state,dice),
+  hazard:(actor,difficulty)=>state.active?hazardRecord(actor.system.turnState,phaseKey(state),difficulty):null,
   wheelLoss:(seen,dice)=>wheelLossCrash(seen,state,dice)
 });
 // The road conditions a control check reads, with a mark when working tire chains are fitted (Catalog from Hell
@@ -1725,6 +1726,9 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
     const local=localState(actor,state);
     Object.assign(update,{"system.turnState.phase":phaseKey(state),"system.turnState.spent":local.spent,"system.turnState.maneuvered":true,"system.turnState.maneuver":Math.max(local.maneuver??0,difficulty)});
   }
+  // A hazard met before the phase's shots counts against them (Classic pp. 27-28), with what the road added. A queued
+  // hit's comes at the phase's end, after every shot, so it isn't recorded.
+  if(table===2&&difficulty>0&&!progress&&state.active)update["system.turnState.hazard"]=replace(hazardRecord(actor.system.turnState,phaseKey(state),difficulty));
   // A queued hit's check (progress) writes its step's marker with it.
   await dice.save();
   await stepUpdate(actor,progress,step,update,`${actor.name}: the control check`,undefined,base);
@@ -2060,8 +2064,8 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
         if (!(isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide))) throw new Error(`${actor.name}: the vehicle's design changed since this hit began; nothing more was applied. Check what it applied. ${RECONCILE}`);
       }
       const cycleReport = await damageCycleWeaponHit(actor, hit, state, {roll, randomIndex, damageTireDetailed, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment});
-      // Dischargers on the cycle's facing struck (Compendium 1990 p. 85).
-      const cycleLost = await dischargerLoss(actor, hit, hitSide, progress);
+      // Dischargers on the cycle's facing struck (Compendium 1990 p. 85); a shot at the rider strikes no facing.
+      const cycleLost = hit.rider ? null : await dischargerLoss(actor, hit, hitSide, progress);
       return cycleLost ? `${cycleReport}; ${cycleLost}` : cycleReport;
     }
     if (trikeRoute) {
@@ -3018,9 +3022,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   if(action==="changeTripod")return changeTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="reloadTripod")return reloadTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
-  if(action==="fireTripod")return fireTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,burstHits,encounter,layFlameSmoke});
+  if(action==="fireTripod")return fireTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,burstHits,encounter,layFlameSmoke,occupants});
   if(action==="reloadPersonal")return beginPersonalReload(actor,payload,encounter(),user,{assertMovementComplete,tokenPose});
-  if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,encounter});
+  if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,encounter,occupants});
   if(action==="personalFlare")return personalFlare(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,rejectionText});
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});
   if(["door","board","disembark","changeDriver","pickUpCycle","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,occupants});
@@ -4121,6 +4125,9 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   // A car-top carrier is aimed at on the side the firer sees, as the body is (Compendium 1990 p. 88).
   if(payload.targetType==="carrier"&&(ground||pedestrian||targetingSidecar))throw new Error("Select a vehicle to aim at its car-top carrier.");
   const carrierTarget=payload.targetType==="carrier"?targetCarrier(target.actor,side):null;
+  // A cycle's rider is aimed at from the cycle's side (Classic p. 27).
+  if(payload.targetType==="rider"&&(ground||pedestrian))throw new Error("Select a cycle to aim at its rider.");
+  const rider=payload.targetType==="rider"?targetRider(target.actor,side,occupants(target.actor,state)):null;
   const tire=payload.targetType==="tire"?finite(payload.tire??0,"Target tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
   const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose},tire).modifier;
   // A pod on top is aimed at as a turret is (Compendium 1990 p. 83).
@@ -4148,7 +4155,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const slopeFace=ground||pedestrian||targetingSidecar?null:target.actor.system.armor?.[payload.targetType==="turret"?"top":side];
   const slope=slopeFace?slopeModifier({sloped:Boolean(target.actor.system.design.sloped),targetType:payload.targetType??"body",facingArmor:(slopeFace.value??0)+(slopeFace.metal??0)}):0;
   const sizeMod=ground||pedestrian?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body"});
-  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope});
+  const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope});
   // Point-blank range gives a mine thrower no bonus (Compendium 1990 p. 77).
   if(thrownMine(data))modifiers.range=mineThrowRangeModifier(modifiers.range);
   if(waterTire)modifiers.water=waterTire;
@@ -4161,7 +4168,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(passed!==null)modifiers.missedShot=MISSED_SHOT_MODIFIER;
   if(shotOver)modifiers.shootOver=SHOOT_OVER_MODIFIER;
   // Everything the dice and damage routing read is taken here, so the key holds it.
-  const sidecarSplit=!targetingSidecar&&targetIsCycle&&Boolean(target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached)&&tire===undefined&&!partTarget&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first));
+  const sidecarSplit=!targetingSidecar&&!rider&&targetIsCycle&&Boolean(target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached)&&tire===undefined&&!partTarget&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first));
   // A burst's point and the bystanders it reaches, as planned: the key compares them.
   let burstPoint=impact,bystanders=[];
   if(radius&&!ground) {
@@ -4180,7 +4187,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   }
   const launch=guidance?{kind:guidance,penalty:closePenalty(range),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:first.x,y:first.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorFitted(target.actor.items.contents)&&!jammerOn(target.actor,state)}:null;
   const carry=payload.carryMiss&&!automatic&&!guidance&&passed===null?planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}):null;
-  return keyed({round,...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind}:null,carry,burstPoint,bystanders,type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,first,second,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),lightTarget,rackTarget,stationTarget,carrierTarget,tire,side,first,second,impact,range,arc,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
+  return keyed({round,...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind}:null,carry,burstPoint,bystanders,type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,first,second,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),lightTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,second,impact,range,arc,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
 
 // Where a miss goes next (Classic p. 37), planned with the shot so its key holds it: a second shot, {none: why not},
@@ -4234,7 +4241,7 @@ async function rollShot(shot,state,{beam=false}={}) {
 // `count` attacks on one target, with their damage.
 async function strike(shot,count,state,{beam=false}={}) {
   // The weapon as planned: its key's record, not the live item.
-  const {key:{weapon:{system:data}},payload,energy,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,topPod,lightTarget,rackTarget,stationTarget,carrierTarget,tire,side,range,arc,radius,obscured,modifiers,travelHeading,burstPoint,bystanders,cycleTarget=false}=shot;
+  const {key:{weapon:{system:data}},payload,energy,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,topPod,lightTarget,rackTarget,stationTarget,carrierTarget,rider,tire,side,range,arc,radius,obscured,modifiers,travelHeading,burstPoint,bystanders,cycleTarget=false}=shot;
   const attacks=[];let damage=0,harmless=0;const hits=[],burstReports=[],soft=softOnly(data);
   // A guided rocket rolls two dice with no modifiers when the beam is on the target, and cannot hit without it.
   const guided=guidedRocket(data);
@@ -4273,7 +4280,7 @@ async function strike(shot,count,state,{beam=false}={}) {
     // A weapon that harms only people and tires does nothing to armor or any other part (Compendium 1990 p. 76).
     if(soft&&softReach({pedestrian,tire:tire!==undefined,cycle:cycleTarget&&["front","rear","left","right"].includes(side),sidecar:hitSidecar,part:Boolean(lightTarget)||Boolean(rackTarget)||Boolean(stationTarget)||Boolean(carrierTarget)||Boolean(topPod)||trikeTopAutoTurret||payload.targetType==="turret"||attack.pod==="pod"})==="none"){harmless++;continue;}
     damage+=amount;
-    hits.push({actorUuid:targetActor,weapon:true,...(soft?{softOnly:true}:{}),side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id}:{}),...(stationTarget?{station:stationTarget.id}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(attack.pod==="pod"||topPod?{pod:true}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
+    hits.push({actorUuid:targetActor,weapon:true,...(soft?{softOnly:true}:{}),side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id}:{}),...(stationTarget?{station:stationTarget.id}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(attack.pod==="pod"||topPod?{pod:true}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
     if(radius){const burst=await burstHits(source.parent,burstPoint,radius,state,{victims:bystanders,half:explosiveRound(data)});hits.push(...burst.hits);burstReports.push(...burst.reports);}
   }
   if(data.rocketPod){const direct=hits.filter(hit=>!hit.personalBurst);direct.forEach((hit,index)=>{hit.controlAmount=index===direct.length-1?damage:0;});}
@@ -4668,7 +4675,7 @@ const queueStatus=(hits,queued)=>{const sum=list=>list.reduce((total,hit)=>total
 const rejectionText=error=>String((error instanceof Error?error.message:error)??"unknown error").replace(/\.$/,"");
 // A hit as the GM would apply it: amount, target (named, with its UUID so the right document is damaged), part and kind of damage.
 function damageNote(hit) {
-  const struck=hit.personalBurst?"burst":hit.interior?"every interior component":hit.tire!==undefined?`tire ${hit.tire+1}`:hit.turret?"turret":hit.searchlight?`searchlight ${hit.searchlight}`:hit.rack?"cargo rack":hit.station?"satellite station":hit.carrier?`car-top carrier ${hit.side}`:hit.side,part=hit.sidecar?["sidecar",struck].filter(Boolean).join(" "):struck;
+  const struck=hit.personalBurst?"burst":hit.interior?"every interior component":hit.tire!==undefined?`tire ${hit.tire+1}`:hit.turret?"turret":hit.searchlight?`searchlight ${hit.searchlight}`:hit.rack?"cargo rack":hit.station?"satellite station":hit.carrier?`car-top carrier ${hit.side}`:hit.rider?"the cycle's rider":hit.side,part=hit.sidecar?["sidecar",struck].filter(Boolean).join(" "):struck;
   const kind=[hit.laser&&"laser",hit.flamethrower&&"flamethrower",hit.burst&&"burst weapon"].filter(Boolean);
   if(hit.dice?.length)kind.push(`dice ${hit.dice.join(", ")}`);
   if(hit.fireModifier)kind.push(`fire modifier ${hit.fireModifier}`);
