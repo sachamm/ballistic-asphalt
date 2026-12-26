@@ -47,7 +47,7 @@ export function tripodRowContext({sheetId,person,item,items=[],state,actors=[],l
     return `${index+1}. ${PRESETS[data.personalProfile].name} · ${supply} · ${tripodAimed(item.system,data)?"aimed":"unaimed"}`;
   }).join(" · ");
   context.tripodFeeds=members.flatMap((data,index)=>{
-    const member={id,system:data};
+    const member={id,system:index?{...data,durability:item.system.durability}:data};
     if(!tripodReloadable(member))return [];
     const suffix=index?`${id}_${index}`:id;
     const label=members.length>1?`${name}, weapon ${index+1} (${PRESETS[data.personalProfile].name})`:name;

@@ -12,7 +12,7 @@ import {PRESETS} from "../module/data/equipment.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {attackNumberKeys} from "../module/sheets/attack-inputs.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,roadDrawing} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 resetGameplay();
 foundry.applications??={api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:class{},ItemSheetV2:class{}}};
@@ -105,6 +105,29 @@ test("a magazine addresses one numbered member, including two of the same type",
   assert.equal(f.weapon.system.tripodLinked[0].rounds,20);
   assert.equal(f.mag.system.ammunition.value,8);
   await assert.rejects(command("setupTripodMagazine",f.p,{...payload,member:2}),/Tripod weapon number/);
+});
+
+test("every numbered reload reflects the shared mount's condition",async()=>{
+  const f=await fixture({preset:["gun","gun"],start:false});
+  f.weapon.system.durability.value=0;
+  f.weapon.system.tripodLinked[0].rounds=1;
+  const row=tripodRowContext({sheetId:"s",person:f.p,item:f.weapon,items:f.p.items,state:saved});
+  assert.equal(row.tripodFeeds.length,2);
+  for(const feed of row.tripodFeeds)assert.match(feed.tripodReloadUnavailable,/destroyed/);
+  await assert.rejects(command("reloadTripod",f.p,{itemId:f.weapon.id,member:1,magazineId:f.mag.id}),/operational tripod/);
+});
+
+test("smoke blocking the second weapon cancels the entire mixed volley",async()=>{
+  const f=await fixture({preset:["gun","lightLaser"],magazine:false});
+  await f.p.createEmbeddedDocuments("Item",[{name:"Battery",type:"component",system:{
+    kind:"tripodBattery",personal:true,wearMode:"carried",ge:3,power:{value:3,max:12},durability:{value:2,max:2}
+  }}]);
+  roadDrawing({x:-150,y:180,rotation:0,shape:{width:400,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"smoke",created:1,checked:[]}}}});
+  await assert.rejects(f.shoot(),/cloud blocks this laser/);
+  assert.equal(f.p.items.at(-1).system.power.value,3);
+  assert.equal(f.weapon.system.ammunition.value,20);
+  assert.notEqual(f.p.system.lastFired,personalTurnKey(saved));
+  assert.equal(saved.pending.length,0);
 });
 
 test("a mixed set buys the correct magazine and only the aimed type gets the gunner's bonuses",async()=>{
@@ -294,10 +317,18 @@ test("an empty tripod weapon that takes no magazine is not told to reload, and a
   const van=vehicle("Van",drv);van.system.design.body="van";van.system.crew.push({actorId:pax.id,role:"tripodGunner"});
   pax.system.onFoot=false;pax.system.seatedVehicle=van.uuid;game.actors.push(drv,pax,foe,van);
   token(van,0,400,0);const target=token(foe,400,400,0);canvas.scene=scene;
-  await command("setupTripod",pax,{preset:"lightLaser"});const laser=pax.items.at(-1);
+  await command("setupTripod",pax,{preset:["lightLaser","lightLaser"]});const laser=pax.items.at(-1);
   van.items.unshift({id:"broken-plant",type:"component",system:{kind:"plant",location:"equipment",durability:{value:0,max:10}}});
   await command("start");
   await sameRefusal(fire(pax,laser),()=>command("fireTripod",pax,{itemId:laser.id,targetUuid:target.uuid,firingSide:"right"}),"no vehicle beam power");
+  van.items[0].system.durability.value=10;
+  van.system.power.value=1;
+  const volley=()=>command("fireTripod",pax,{itemId:laser.id,targetUuid:target.uuid,firingSide:"right",modifier:10});
+  await sameRefusal(fire(pax,laser),volley,"insufficient shared plant power");
+  assert.equal(van.system.power.value,1);
+  van.system.power.value=3;
+  await volley();
+  assert.equal(van.system.power.value,1);
 });
 
 test("the explanations read records without changing them",async()=>{
