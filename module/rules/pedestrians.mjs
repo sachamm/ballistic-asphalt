@@ -11,6 +11,7 @@ import {climbing,climbingRefusal} from "./pedestrian-water.mjs";
 import {climbRecord,offGroundRefusal,partWayUp} from "./climbing.mjs";
 import {inBunker,BUNKER_REFUSAL} from "./arena-walls.mjs";
 import {lookAllows} from "./open-cover.mjs";
+import {activeEscapeFlight} from "./escape-gear.mjs";
 
 export const PEDESTRIAN_PACES=["run","sprint","stationary","crawl","rest"];
 export const pedestrianPhase=state=>`${state.id}:${state.turn}:${state.phase}`;
@@ -38,7 +39,9 @@ export const restRequired=data=>Math.ceil((data.sprintPhases??0)/2);
 export const resting=data=>(data.pace==="rest"&&(data.restPhases??0)<restRequired(data));
 export const normalRunningSpeed=system=>Math.max(0,Math.min(25,12.5+2.5*Math.max(0,characterSkill(system,"running"))))-personalSpeedPenalty(system);
 // Classic p. 23: a pedestrian carrying an obstacle moves one square per turn.
-export function pedestrianSpeed(system) {
+export function pedestrianSpeed(system,state=null) {
+  const flight=activeEscapeFlight(system,state);
+  if(flight)return flight.speed??0;
   const speed=uncappedSpeed(system);
   return carryingObstacle(system)?Math.min(speed,OBSTACLE_CARRY_SPEED):speed;
 }
@@ -67,7 +70,7 @@ export function movementStopped(system,state) {
   const data=system.pedestrian??{};
   // A pedestrian in a bunker is out of the event (#12), so no movement waits on them.
   // Someone who ran into another person moves no more that turn (#15).
-  return !conscious(system)||inBunker(system)||system.onFoot===false||data.stoppedTurn===`${state.id}:${state.turn}`||partWayUp(data,state)||Boolean(system.personalOperation?.encounter)||Boolean(system.boarding?.encounter)||Boolean(stairsBlockingFloor(data,state))||resting(data)||data.standingUntil>phaseStamp(state)||system.lastFired===`${state.id}:${state.turn}`||climbing(data.ditchClimb,{encounter:state.id,now:phaseStamp(state)});
+  return !conscious(system)||Boolean(activeEscapeFlight(system,state))||inBunker(system)||system.onFoot===false||data.stoppedTurn===`${state.id}:${state.turn}`||partWayUp(data,state)||Boolean(system.personalOperation?.encounter)||Boolean(system.boarding?.encounter)||Boolean(stairsBlockingFloor(data,state))||resting(data)||data.standingUntil>phaseStamp(state)||system.lastFired===`${state.id}:${state.turn}`||climbing(data.ditchClimb,{encounter:state.id,now:phaseStamp(state)});
 }
 // Whether the pedestrian may take a step at its own pace this turn, ignoring
 // the phase schedule (used for the fixed one-square rubble rate, p. 37).

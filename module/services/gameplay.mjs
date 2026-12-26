@@ -141,6 +141,8 @@ import {roofPerson,targetRoofPerson} from "../rules/convertible-top.mjs";
 import {moveConvertible} from "./convertible-top.mjs";
 import {operateSunroof} from "./sunroof.mjs";
 import {moveCargoDoor} from "./cargo-door.mjs";
+import {escapeTargetModifier,topArmorLostToEjection} from "../rules/escape-gear.mjs";
+import {configureEjectionSeat,fireEjectionSeat,finishEjectionSeats,advanceEscapeFlights,clearEncounterEscapeState,launchHangGlider,maneuverHangGlider,gliderTurbulence} from "./escape-gear.mjs";
 import {targetPanel,deployPanels} from "./solar-panel.mjs";
 import {scatteredVolatile} from "../rules/ammo-box.mjs";
 import {takeMagazineFromBox} from "./ammo-box.mjs";
@@ -2369,7 +2371,7 @@ function hitInputs(actor,hit,state) {
   // two armor locations, but neither loses points when the door is open.
   const sunroof=side==="top"&&hit.amount>0&&!hit.collision&&sunroofStatus(installed,state).open;
   const cargoOpen=cargoSideOpen(installed,data.design.body,side,state);
-  const bypassed=[side,opposite].filter(f=>shellArmorExposed(data.design.body,data.doors,f)||cargoSideOpen(installed,data.design.body,f,state));
+  const bypassed=[side,opposite].filter(f=>shellArmorExposed(data.design.body,data.doors,f)||cargoSideOpen(installed,data.design.body,f,state)||(f===side&&!hit.turret&&facingSurface(f)==="top"&&topArmorLostToEjection(installed)));
   const face=f=>bypassed.includes(f)?{plastic:0,metal:0,metalMax:0}:{plastic:data.armor[f].value,metal:data.armor[f].metal,metalMax:data.armor[f].metalMax};
   const turret=reached.flatMap(weapons);
   // Weapons on an open bed sit inside its armored box: an ordinary open-bed hit reaches exposed cargo, never the box's weapons.
@@ -3070,6 +3072,7 @@ async function startEncounter(user) {
   // start stops setup at the next actor rather than after all of them.
   const stillStarting=()=>{if(!primaryGM())throw new Error("The active GM changed while the encounter was being set up; actors set up so far keep their reset. Start the encounter again.");const saved=encounter();if(saved.active||(saved.id??"")!==(previous.id??""))throw new Error("Another encounter started while this one was being set up; actors set up so far keep their reset. End it before starting another.");};
   for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.boarding?.encounter)){stillStarting();await finishBoarding(person,state,{tokenPose,updatePose},{reset:true});}
+  await clearEncounterEscapeState([...game.actors,...actors]);
   for(const person of withOperations([...game.actors,...actors])){stillStarting();await clearCopy(person);}
   // Unfinished obstacle handling is cancelled; its reports (cleanup failures included) join the start summary.
   stillStarting();
@@ -3543,6 +3546,7 @@ async function advancePhase(user,payload) {
     if(actor){const ignition=await finishIgnition(actor,state);if(ignition)summaries.push(ignition);}
     if(actor)summaries.push(...await finishGuardOperations(actor,state));
     if(actor)summaries.push(...await finishTurretOperations(actor,state));
+    if(actor?.type==="vehicle")summaries.push(...await finishEjectionSeats(actor,state,{tokenPose,scene:encounterScene(state),headingOf:headingOfTravel}));
     if(actor?.type==="vehicle")summaries.push(...await returnControl(actor,state));
     if(scheduled&&!offGround(actor.system.turnState)&&scheduled.at<=phaseStamp(state)){await actor.update({"system.speed":Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-scheduled.amount),"system.turnState.deceleration":null});await refreshHandlingEquipment(actor);}
     // After the scheduled loss, which can be what stops it.
@@ -3555,6 +3559,7 @@ async function advancePhase(user,payload) {
     if(actor?.type==="vehicle"&&actor.system.turnState?.edgeSlide!=null&&actor.system.turnState?.airborne==null&&actor.system.turnState?.falling==null)summaries.push(await settleEdgeSlide(actor,state));
     if(actor?.type==="vehicle"&&!actor.system.destroyed){await actor.update({...(recovered?{}:turnStartRecovery(actor,state)),"system.turnState.turnStartSpeed":actor.system.speed,...(actor.system.speed===0?{"system.turnState.specialAimBlocked":false}:{})});const summary=actor.system.turnState?.airborne==null?await offroadWear(actor,state):"";if(summary)summaries.push(summary);}
   }
+  summaries.push(...await advanceEscapeFlights(state,{roll,newTurn:state.phase===1,scene:encounterScene(state)}));
   // The encounter's scene: the one recorded at start, or the viewed scene for an encounter saved without one (#158).
   const phaseScene=encounterScene(state);
   if(phaseScene) {
@@ -3715,7 +3720,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="next") return phaseEnds(()=>advancePhase(user,payload));
   if(action==="confirmPhaseEnd"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Confirm a phase end during an encounter.");return confirmPhaseEnd(state);}
   if(action==="discardPhaseDebris"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Discard a debris record during an encounter.");return discardPhaseDebris(state);}
-  if(action==="end") {requireGM(user);const state=encounter();const recovery=outstandingRecovery(state),outstanding=recovery.find(entry=>entry.blocks!==false);if(outstanding)throw new Error(outstanding.reason);if(fightToReport(state))noteCrewDie((await roll("1d6")).total);await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});clearPreview();await removeSidecars(state);const markers=await clearLightMarkers(state);const report=state.active&&fightReports().some(entry=>entry.id===state.id);if(report)Hooks.callAll?.(`${ID}.fightEnded`,state.id);return ["Encounter ended.",...(report?["The GM can now check and record what the fight earned."]:[]),...recovery.map(entry=>entry.reason),...(markers?[markers]:[])].join(" ");}
+  if(action==="end") {requireGM(user);const state=encounter();const recovery=outstandingRecovery(state),outstanding=recovery.find(entry=>entry.blocks!==false);if(outstanding)throw new Error(outstanding.reason);if(fightToReport(state))noteCrewDie((await roll("1d6")).total);await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});const endedActors=[...game.actors,...(await Promise.all((state.participants??[]).map(uuid=>fromUuid(uuid).catch(()=>null)))).filter(Boolean)];await clearEncounterEscapeState(endedActors,{...state,active:false});clearPreview();await removeSidecars(state);const markers=await clearLightMarkers(state);const report=state.active&&fightReports().some(entry=>entry.id===state.id);if(report)Hooks.callAll?.(`${ID}.fightEnded`,state.id);return ["Encounter ended.",...(report?["The GM can now check and record what the fight earned."]:[]),...recovery.map(entry=>entry.reason),...(markers?[markers]:[])].join(" ");}
   if(action==="recordFightAwards")return recordFightAwards(payload,user);
   if(action==="dropFightReport")return dropFightReport(payload,user);
   // While a saved phase-end step waits on the advance, the old phase is over:
@@ -3804,6 +3809,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(OBSTACLE_ACTIONS.includes(action))return obstacleAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="jumpFromVehicle")return jumpFromVehicle(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,roll,afterMove:processPedestrianZones});
   if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover","climbDitch","lookForCover"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones,collisionDeps:pedestrianDeps});
+  if(action==="launchHangGlider")return launchHangGlider(actor,payload,encounter(),user,{tokenFor});
+  if(action==="maneuverHangGlider")return maneuverHangGlider(actor,payload,encounter(),user,{roll,scene:encounterScene(encounter())});
+  if(action==="gliderTurbulence")return gliderTurbulence(actor,payload,encounter(),user,{roll});
   if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll,{onPftExplode:layDirectPftExplosionSmoke});
   if(["startingSkills","recordCampaign","improveSkill","skillCheck","skillContest","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose})});
   owned(actor,user);
@@ -3834,6 +3842,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="build") return buildVehicle(actor,state);
   if(action==="assignAiming")return assignAiming(actor,payload,state);
   if(action==="configureSeat")return configureSeat(actor,payload,state);
+  if(action==="configureEjectionSeat")return configureEjectionSeat(actor,payload,state);
   if(action==="assignTurretGunner")return assignTurretGunner(actor,payload,state);
   if(action==="connectBumper")return connectBumper(actor,payload,state);
   if(action==="switchBumper") {
@@ -4011,7 +4020,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","moveWeaponCover","deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor","sunroof","moveConvertible","takeControl","recoverSpin","openBoostBottle","switchStealth","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","moveWeaponCover","deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor","sunroof","moveConvertible","fireEjectionSeat","takeControl","recoverSpin","openBoostBottle","switchStealth","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -4023,6 +4032,13 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="recoverSpin") return recoverSpin(actor,payload,state,user);
   if(action==="moveConvertible")return moveConvertible(actor,payload,state,crewActor(actor,payload.person,"driver"));
   if(action==="sunroof")return operateSunroof(actor,payload,state,crewActor(actor,payload.person,"driver"),occupants(actor,state));
+  if(action==="fireEjectionSeat") {
+    const person=crewActor(actor,payload.person,"driver");
+    const counter=encounterCounters(actor,state)[0];
+    const heading=counter?headingOfTravel(actor,tokenPose(counter).pose.rotation):0;
+    const altitude=counter?Math.max(0,(counter.elevation??0)/15):0;
+    return fireEjectionSeat(actor,payload,state,person,{turnKey,heading,altitude});
+  }
   if(action==="holdMovement") return holdMovement(actor,state);
   if(action==="takeControl") return takeControl(actor,payload,state,user);
   if(action==="detonateMines") return detonateMines(actor,payload,state,user);
@@ -5349,6 +5365,9 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   if(surface)modifiers.surface=surface;
   if(passed!==null)modifiers.missedShot=MISSED_SHOT_MODIFIER;
   if(shotOver)modifiers.shootOver=SHOOT_OVER_MODIFIER;
+  // Compendium p. 86: -6 to hit climbing ejection seat; -2 to hit descending parachutist.
+  const escapeMod=pedestrian?escapeTargetModifier(targetActor?.system,state):0;
+  if(escapeMod)modifiers.escapeFlight=escapeMod;
   // Everything the dice and damage routing read is taken here, so the key holds it.
   const sidecarSplit=!targetingSidecar&&!rider&&targetIsCycle&&Boolean(target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached)&&tire===undefined&&!partTarget&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first));
   // A burst's point and the bystanders it reaches, as planned: the key compares them.

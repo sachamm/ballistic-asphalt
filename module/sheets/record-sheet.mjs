@@ -43,6 +43,7 @@ import {pedestrianControlsContext,rubbleOnScene} from "./pedestrian-availability
 import {LIMPET_MINE_KIND,PLASTIQUE_KIND,DETONATOR_KIND,PLUNGER_KIND,CONTACT_WIRE_KIND,plastiqueQuarters,plastiqueShaped,plastiqueBlastPoints,plastiqueBlastRadius} from "../rules/personal-explosives.mjs";
 import {SWIM_FINS_KIND} from "../rules/swim-fins.mjs";
 import {GYROSLUGGER_KIND,GYRO_SHELL_KIND,GYRO_RELOAD_KIND,GYRO_SHELLS,underRifleItem,underRifleHostEligible,gyroSummary} from "../rules/gyrosluggers.mjs";
+import {activeEscapeFlight,ejectionSeatItem,ejectionSeatMode,ejectionSeatPending,personalHangGliderItem} from "../rules/escape-gear.mjs";
 // The pace choices offered: irritant exposure leaves only crawling or staying still.
 const offeredPaces=system=>[["run","Run"],["sprint","Sprint"],["stationary","Stay still"],["crawl","Crawl"],["rest","Rest"]].filter(([value])=>!personalImpairment(system).crawlOnly||!["run","sprint"].includes(value)).map(([value,label])=>({value,label}));
 
@@ -739,6 +740,12 @@ function recordSheet(Base) {
         computerGunnerFire: function(event,target) {return this._command("computerGunnerFire",{itemId:target.dataset.itemId});},
         assignTurretGunner: function(event,target) {return this._command("assignTurretGunner",{itemId:target.dataset.itemId,person:target.closest("li").querySelector('[data-turret-gunner]')?.value??""});},
         configureSeat: function(event,target) {const row=target.closest("li");return this._command("configureSeat",{itemId:target.dataset.itemId,person:row.querySelector('[data-seat-person]')?.value,harness:row.querySelector('[data-seat-harness]')?.checked});},
+        configureEjectionSeat: function(event,target) {const row=target.closest("li");return this._command("configureEjectionSeat",{itemId:target.dataset.itemId,person:row.querySelector('[data-ejection-person]')?.value??""});},
+        fireEjectionSeat: function(event,target) {return this._command("fireEjectionSeat",{itemId:target.dataset.itemId,person:this._input("firer")});},
+        replaceEjectionSeat: function(event,target) {return this._command("service",{operation:"replaceEjectionSeat",target:target.dataset.itemId});},
+        launchHangGlider: function() {const feet=this._input("gliderLaunchFeet");return this._command("launchHangGlider",{...(feet!==""&&feet!==undefined?{altitudeFeet:Number(feet)}:{}),heading:this._input("gliderLaunchHeading",true)});},
+        maneuverHangGlider: function() {const updraft=this._input("gliderUpdraft");return this._command("maneuverHangGlider",{maneuver:this._input("gliderManeuver"),difficulty:this._input("gliderDifficulty",true),altitudeChange:this._input("gliderAltitudeChange",true),...(updraft!==""&&updraft!==undefined?{updraft:Number(updraft)}:{}),forwardDistance:this._input("gliderForward",true),headingChange:this._input("gliderHeadingChange",true)});},
+        gliderTurbulence: function() {return this._command("gliderTurbulence",{helicopterBody:this._input("turbulenceHeliBody"),heliAltitude:this._input("turbulenceHeliAltitude",true)});},
         configureWeaponCover: function(event,target) {return this._command("configureWeaponCover",{itemId:target.dataset.itemId,fitted:target.dataset.fitted==="true"});},
         setWeaponCover: function(event,target) {return this._command("setWeaponCover",{itemId:target.dataset.itemId,closed:target.dataset.closed==="true"});},
         moveWeaponCover: function(event,target) {return this._command("moveWeaponCover",{itemId:target.dataset.itemId,person:this._input("firer"),closed:target.dataset.closed==="true"});},
@@ -2310,6 +2317,13 @@ function recordSheet(Base) {
         targeting:vehicle&&inspector?targetingView(document):null,softwareRows:vehicle&&inspector?softwareRows(document,state):[],surgeRows:vehicle&&inspector?document.items.contents.filter(surgeHeld).map(item=>({name:item.name,points:item.system.surgeHeld})):[],computerGunnerRows:vehicle&&inspector?computerGunnerRows(document,state):[],
         gunnerTurrets:vehicle&&inspector?document.items?.filter(item=>item.system.kind==="turret"&&item.system.manned===true&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,gunner:game.actors.get((document.system.crew??[]).find(member=>member.role==="gunner"&&member.actorId===item.system.assignedCrew)?.actorId)?.name??"No gunner",people:[{value:"",label:"No gunner",selected:!item.system.assignedCrew},...(document.system.crew??[]).filter(member=>member.role==="gunner").map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))]}))??[]:[],
         safetySeats:document.items?.filter(item=>item.system.kind==="safetySeat"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,harness:item.system.seatHarness,occupant:game.actors.get(item.system.assignedCrew)?.name??"Unassigned",people:(document.system.crew??[]).map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))}))??[],
+        ejectionSeats:vehicle&&inspector?document.items?.filter(ejectionSeatItem).map(item=>{
+          const pending=ejectionSeatPending(item,state);
+          const spent=item.system.ejectionState?.spent===true;
+          const mode=ejectionSeatMode(item);
+          const remaining=pending?Math.max(0,item.system.ejectionState.pending.due-phaseStamp(state)):0;
+          return {id:item.id,name:item.name,mode,modeLabel:mode==="none"?"no glider or chute":mode==="parachute"?"parachute":"hang glider",occupant:game.actors.get(item.system.assignedCrew)?.name??"Unassigned",pending,remaining,spent,working:(item.system.durability?.value??0)>0,people:[{value:"",label:"Unassigned",selected:!item.system.assignedCrew},...(document.system.crew??[]).map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))]};
+        })??[]:[],
         // Classic p. 55: a viewer who may not inspect the vehicle sees its weapons only as declared ports.
         equipment: concealEquipmentRows(document.items?.contents.map(item => {
           const weapon=item.type==="weapon",energy=item.system.kind==="laser",feeds=weapon&&!energy?magazineFeeds(item.system):[];
@@ -2356,6 +2370,9 @@ function recordSheet(Base) {
         conditionChoices:vehicle?[["surface","Surface",SURFACES],["weather","Weather",WEATHER],["bank","Bank direction",BANKS]].map(([key,label,values])=>({input:`condition${key[0].toUpperCase()+key.slice(1)}`,label,options:Object.entries(values).map(([value,label])=>({value,label,selected:value===roadConditions(document.system.conditions)[key]}))})):[],
         conditionLabel:vehicle?Object.entries(roadConditions(document.system.conditions)).map(([key,value])=>({surface:SURFACES,weather:WEATHER,bank:BANKS}[key][value])).concat(document.system.straddling?["straddling surfaces"]:[]).join(" · "):"",
         character:document.documentName==="Actor"&&document.type==="driver",
+        escapeFlight:document.type==="driver"&&(flight=>flight?{...flight,isGlider:flight.mode==="glider",isClimb:flight.mode==="climb",isParachute:flight.mode==="parachute",parachuteLandings:document.system.parachuteLandings??0}:null)(activeEscapeFlight(document.system,state)),
+        canLaunchHangGlider:document.type==="driver"&&state.active&&document.system.onFoot!==false&&!activeEscapeFlight(document.system,state)&&document.items.some(item=>personalHangGliderItem(item)&&!item.system.storedIn&&(item.system.durability?.value??0)>0),
+        parachuteLandings:document.type==="driver"?document.system.parachuteLandings??0:0,
         meleeWeapons:document.type==="driver"?document.items.filter(item=>item.type==="weapon"&&item.system.personal&&!item.system.storedIn).map(item=>({value:item.id,label:item.name})):[],
         personalLoad:document.type==="driver"?personalLoad(document.items.contents,personalCarryLimit(document.system)):0,
         personalCapacity:document.type==="driver"?personalCarryLimit(document.system):0,

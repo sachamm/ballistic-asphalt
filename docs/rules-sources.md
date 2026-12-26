@@ -15899,3 +15899,39 @@ v14 checks pass.
   trucks remain on `driving` while `RIGS_OFFERED` is `false` so live worlds do not silently change before `#186`
   verification. Without `trucker`, having `driving` reduces the untrained HC penalty from -4 to -2 without granting
   car Driving skill bonuses to oversized recovery or crash rolls.
+
+## Escape gear: ejection seat, parachute option, and hang glider (Compendium, second edition, 1990, pp. 85–86; issue #27)
+
+Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Classic keeps its `ejectionSeat` gate in
+`module/rules/equipment-gating.mjs`, while the Compendium presets use `configureEjectionSeat` and `fireEjectionSeat`.
+Numbers verified from scanned page images (`086.png`, `087.png`, plus helicopter climb/dive and maneuvers on `027.png`–`028.png` and rotor wash cloud dispersal on `074.png`).
+
+- **Ejection seat (`ejectionSeat`, `ejectionSeatNoGlider`, `ejectionSeatParachute`, pp. 85–86).** 100 lb, 0 spaces,
+  assigned to one specific crew seat (driver, gunner, or passenger) between encounters; cycles, sidecars, and
+  helicopters cannot mount one. Three variants: standard with hang glider ($500), Option 1 without glider or parachute
+  ($400), and Option 2 with parachute ($500). Firing uses the occupant's firing action and starts an unabortable
+  3-phase delay; ejection still occurs if the occupant is knocked unconscious or killed before the third phase ends.
+  Upon ejection, the breakaway roof panel is gone and the vehicle is treated as having no top armor against rolls or
+  attacks from above while any turret remains protected (`topArmorLostToEjection`), until the rocket and roof panel are
+  replaced between encounters for $300 (`replaceEjectionSeat` via the keyed funds ledger). The ejected occupant climbs
+  at 1"/phase for 10 phases (10" total) at −6 to hit (`escapeTargetModifier`), then transitions according to the seat
+  option:
+  - *Standard (glider):* becomes a hang glider moving at 20 mph along the ejecting vehicle's heading (HC 2).
+  - *Option 1 (no glider/parachute):* falls for `3d6+3` impact damage (`physicalImpact: true`, so only impact body
+    armor protects); notes when extra damage exceeds 10 hits past 0 DP (`memoryScanUnreadable`).
+  - *Option 2 (parachute):* descends 1"/turn (0.2"/phase) at −2 to hit (on top of other modifiers); landing deals
+    `max(0, 1d6 - 4 - priorLandings)` impact damage and increments `system.parachuteLandings` on each successful landing.
+- **Hang glider (`hangGlider` vehicle cargo & personal preset, p. 86).** $500, 60 lb and 1 space as cargo, 1 GE when
+  carried on foot. Launches from a cliff or building edge at least 50 ft (~3.5") high (`launchHangGlider`), flying at
+  20 mph average with HC 2. Follows helicopter climb and dive rules (p. 26: climbing requires a referee-declared
+  updraft, max 0.5"/turn, sacrificing 0.5" forward per 0.25" climb; diving gains +5 mph per 0.5" lost up to +10 mph/turn;
+  gentle 0.5"/turn descent has no speed change or hazard). Stalls at 15 mph or less and must immediately dive to regain
+  safe speed (`planHangGliderMove`). Allows straight flight, Dive, Veer (D1–D3), and Drift (D1 or D3) while refusing
+  Rotate and other maneuvers. Overhead helicopters within rotor-wash cloud-dispersal distance directly below (p. 73:
+  2" below small, 4" below standard/transport; 0" for one-man) inflict a D6 turbulence hazard (`helicopterTurbulenceHazard`,
+  `gliderTurbulence`). Active `system.escapeFlight` records are recognized as aerial targets by anti-aircraft missiles.
+
+Pure rules: `module/rules/escape-gear.mjs`, `module/rules/equipment-gating.mjs`, `module/rules/construction.mjs`, `module/rules/purchases.mjs`, `module/rules/pedestrians.mjs`.
+Schemas: `module/data-models/records.mjs` (`DriverData.escapeFlight`, `DriverData.parachuteLandings`, `ComponentData.escapeMode`, `ComponentData.ejectionState`).
+Services & UI: `module/services/escape-gear.mjs`, `module/services/gameplay.mjs`, `module/services/personal-combat.mjs`, `module/services/maintenance.mjs`, `module/sheets/record-sheet.mjs`, `templates/record-sheet.hbs`.
+Tests: `tests/escape-gear.test.mjs`.

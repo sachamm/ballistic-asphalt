@@ -29,6 +29,8 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   configureLaserWeb: "Set a laser sensor location, weapons and mechanism positions",
   configureLink: "Explicit ordinary or smart weapon link configuration",
   configureSeat: "Safety seat occupant and harness configuration",
+  configureEjectionSeat: "Ejection seat occupant assignment",
+  fireEjectionSeat: "Trigger ejection seat (unabortable 3-phase delay)",
   assignTurretGunner: "Gunner's turret occupant assignment",
   automaticTargeting: "Weapons connected to automatic targeting fire on what comes inside their critical range",
   setIffCode: "Friend-or-foe identifier password",
@@ -126,10 +128,12 @@ function classifyPreset(presetId, preset) {
   } else if (preset?.type === "component") {
     if (PASSIVE_COMPONENT_KINDS.has(kind)) {
       readyActions = ["passive"];
-    } else if (kind === "carriedGear" || kind === "bunk") {
+    } else if (kind === "carriedGear" || kind === "bunk" || kind === "hangGlider") {
       readyActions = ["carried"];
     } else if (kind === "safetySeat") {
       readyActions = ["configureSeat", "passive"];
+    } else if (kind === "ejectionSeat") {
+      readyActions = ["configureEjectionSeat", "fireEjectionSeat"];
     } else if (kind === "wheelguard") {
       readyActions = ["configureWheelguard", "passive"];
     } else if (kind === "earthStation") {
