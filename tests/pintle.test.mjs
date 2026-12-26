@@ -114,6 +114,13 @@ test("fire insulation is only for internal parts, regardless of which fitting go
   await fit();
   await assert.rejects(jacket(true),/installed weapon/);
   assert.equal(w.system.fireInsulated,false);
+  // The GM can still correct a built vehicle saved with both options.
+  car.system.initialized=true;
+  w.system.fireInsulated=true;
+  assert.match(construction({items:car.items.contents}).errors.join(),/Remove the fire insulation/);
+  await jacket(false);
+  assert.equal(w.system.fireInsulated,false);
+  await assert.rejects(jacket(true),/installed weapon/);
 });
 
 test("a standing dropper needs the gunner and cannot be triggered remotely",async()=>{

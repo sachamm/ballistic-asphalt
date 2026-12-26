@@ -49,6 +49,13 @@ test("reserve a real roof position without granting weapon capacity",()=>{
   assert.deepEqual(weaponDeclaration(items),[]);
 });
 
+test("a rear decoy keeps its price and weight beside a bus sunroof",()=>{
+  const build=items=>construction({body:"bus40",plant:"truckRegular",tire:"standard",items});
+  const base=build([item("sunroof")]),stats=build([item("sunroof"),fake({mount:"turretBack"})]);
+  assert.deepEqual(stats.errors,[]);
+  assert.deepEqual([stats.cost-base.cost,stats.weight-base.weight,stats.usedSpaces-base.usedSpaces],[250,50,0]);
+});
+
 test("roof refit checks also see the occupied position on saved items",()=>{
   assert.match(stationErrors([fake(),item("earthStation")]).join(),/turret/);
   assert.match(podErrors([fake(),{kind:"weaponPod",mount:"top",capacity:1}],"midsize").join(),/turret/);

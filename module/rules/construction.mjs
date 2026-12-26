@@ -296,7 +296,7 @@ function reserveFakeTurrets(items,body,conversion,errors) {
     if(!coverFamily(vehicleFamily(body))||!bodyTurretCapacity(body,conversion)||part.onSidecar||!isTurretMount(part.mount)||
        (part.quantity??1)!==1||part.manned||part.popUp||part.universal||part.rocketPlatform||part.capacity>0)
       errors.push("A fake turret needs one ordinary turret position on a land vehicle.");
-    if(items.some(other=>other!==item&&data(other).kind!=="fakeWeapon"&&!data(other).onSidecar&&
+    if(isTurretMount(part.mount)&&items.some(other=>other!==item&&data(other).kind!=="fakeWeapon"&&!data(other).onSidecar&&
       data(other).location!=="cargo"&&data(other).mount===place))
       errors.push("A fake turret takes only fake weapons.");
     return {type:"component",id:item.id??item._id,system:{...part,kind:"turret",capacity:0}};
