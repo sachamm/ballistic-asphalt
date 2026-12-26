@@ -148,6 +148,7 @@ import {repairableArmorTargets} from "../rules/armor-repair.mjs";
 import {bindDesignTotals,bindEquipmentKeys,designStatus,goToDesignCause} from "./design-totals.mjs";
 import {bindBuyListSearches} from "./buy-list-search.mjs";
 import {MAX_FALL_INCHES} from "../rules/jumping.mjs";
+import {gearRefitPlan} from "../rules/gear-refit.mjs";
 import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorFits,componentArmorFitted,componentArmorLeft,componentArmorSet} from "../rules/component-armor.mjs";
 import {FIRE_INSULATION_SOURCE,fireInsulated,fireInsulationFits} from "../rules/fire-insulation.mjs";
 import {GUIDANCE_SOURCE,canGuide,canBeGuided,guidingLaser,guidedRocket} from "../rules/laser-guidance.mjs";
@@ -552,7 +553,7 @@ function recordSheet(Base) {
         clearStuckTransfer: function(event,target) {return this._command("clearStuckTransfer",{target:`stock:${target.dataset.stock}`});},
         installArmor: function(event,target) {return this._command("installArmor",{stock:target.dataset.stock,person:this._input("mechanic"),tools:this._input("serviceTools")});},
         assignAiming: function(event,target) {const row=target.closest("li");return this._command("assignAiming",{itemId:target.dataset.itemId,person:row.querySelector('[data-aiming-person]')?.value,weaponId:row.querySelector('[data-aiming-weapon]')?.value});},
-        connectAtad: function(event,target) {return this._command("connectAtad",{itemId:target.dataset.itemId,connected:target.dataset.off!=="true",range:rangeEntered(target)});},
+        connectAtad: function(event,target) {return this._orderFitting("connectAtad",{itemId:target.dataset.itemId,connected:target.dataset.off!=="true",range:rangeEntered(target)});},
         setAtadRange: function(event,target) {return this._command("setAtadRange",{itemId:target.dataset.itemId,person:this._input("firer"),range:rangeEntered(target)});},
         setIffCode: function(event,target) {return this._command("setIffCode",{itemId:target.dataset.itemId,code:target.closest("li").querySelector("[data-iff-code]")?.value??""});},
         douseBattery: function(event,target) {return this._command("douseBattery",{itemId:target.dataset.itemId});},
@@ -562,7 +563,7 @@ function recordSheet(Base) {
         computerGunnerFire: function(event,target) {return this._command("computerGunnerFire",{itemId:target.dataset.itemId});},
         assignTurretGunner: function(event,target) {return this._command("assignTurretGunner",{itemId:target.dataset.itemId,person:target.closest("li").querySelector('[data-turret-gunner]')?.value??""});},
         configureSeat: function(event,target) {const row=target.closest("li");return this._command("configureSeat",{itemId:target.dataset.itemId,person:row.querySelector('[data-seat-person]')?.value,harness:row.querySelector('[data-seat-harness]')?.checked});},
-        configureFireInsulation: function(event,target) {return this._command("configureFireInsulation",{itemId:target.dataset.itemId,insulated:target.dataset.insulated==="true"});},
+        configureFireInsulation: function(event,target) {return this._orderFitting("configureFireInsulation",{itemId:target.dataset.itemId,insulated:target.dataset.insulated==="true"});},
         configureWeaponPods: function(event,target) {const panel=target.closest("section");if(target.dataset.mount==="top")return this._command("configureWeaponPods",target.dataset.remove?{mount:"top",size:0}:{mount:"top",size:Number(panel.querySelector("[data-top-pod-size]")?.value),armor:Number(panel.querySelector("[data-top-pod-armor]")?.value??0),rocketOnly:Boolean(panel.querySelector("[data-top-pod-rockets]")?.checked),ejection:Boolean(panel.querySelector("[data-top-pod-ejection]")?.checked)});if(target.dataset.remove)return this._command("configureWeaponPods",{size:0});return this._command("configureWeaponPods",{size:Number(panel.querySelector("[data-pod-size]")?.value),armor:Number(panel.querySelector("[data-pod-armor]")?.value??0),rocketOnly:Boolean(panel.querySelector("[data-pod-rockets]")?.checked),ejection:Boolean(panel.querySelector("[data-pod-ejection]")?.checked)});},
         podWeapon: function(event,target) {return this._command("podWeapon",{itemId:target.dataset.itemId,side:target.dataset.side??""});},
         addGrenadeBox: function(event,target) {return this._command("addGrenadeBox",{paid:target.dataset.paid==="true",rounds:String(this._input("grenadeBoxRounds")).split(",").filter(entry=>entry.trim())});},
@@ -571,7 +572,7 @@ function recordSheet(Base) {
         configureCarrier: function(event,target) {const panel=target.closest("section");if(target.dataset.remove)return this._command("configureCarrier",{size:0});return this._command("configureCarrier",{size:Number(panel.querySelector("[data-carrier-size]").value),armor:Object.fromEntries([...panel.querySelectorAll("[data-carrier-armor]")].map(input=>[input.dataset.carrierArmor,Number(input.value)]))});},
         configureWheelHub: function(event,target) {return this._command("configureWheelHub",{corner:target.dataset.corner,points:Number(target.closest("li").querySelector('[data-hub-points]')?.value),decoy:target.closest("li").querySelector('[data-hub-decoy]')?.checked===true});},
         configureLaserGuidance: function(event,target) {return this._command("configureLaserGuidance",{itemId:target.dataset.itemId,guided:target.dataset.guided==="true"});},
-        configureComponentArmor: function(event,target) {return this._command("configureComponentArmor",{itemId:target.dataset.itemId,points:Number(target.closest("li").querySelector('[data-component-armor]')?.value),...(target.dataset.linked?{linked:true}:{})});},
+        configureComponentArmor: function(event,target) {return this._orderFitting("configureComponentArmor",{itemId:target.dataset.itemId,points:Number(target.closest("li").querySelector('[data-component-armor]')?.value),...(target.dataset.linked?{linked:true}:{})});},
         configureWheelguard: function(event,target) {const row=target.closest("li");return this._command("configureWheelguard",{itemId:target.dataset.itemId,corner:row.querySelector('[data-guard-corner]')?.value,plastic:Number(row.querySelector('[data-guard-plastic]')?.value),metal:Number(row.querySelector('[data-guard-metal]')?.value)});},
         configureGuardPair: function(event,target) {const row=target.closest("li");return this._command("configureGuardPair",{itemId:target.dataset.itemId,members:[...row.querySelectorAll('[data-guard-member]:checked')].map(input=>input.value),raised:row.querySelector('[data-guard-initial]')?.checked});},
         deployGuardPair: function(event,target) {return this._command("deployGuardPair",{itemId:target.dataset.itemId,person:this._input("firer"),raised:target.dataset.raised==="true"});},
@@ -1837,6 +1838,22 @@ function recordSheet(Base) {
       const shown=this.element?.querySelector?.('[data-obstacle-unavailable="pickUp"]')?.textContent?.replace(/^Pick up obstacle unavailable now:\s*/,"").trim();
       return `Obstacle: ${shown||NO_OBSTACLE_IN_REACH}`;
     }
+    async _orderFitting(job,payload) {
+      const actor=this.document;
+      const rangeOnly=job==="connectAtad"&&payload.connected&&atadConnected(actor.items.get(payload.itemId));
+      if(!actor.system.initialized||rangeOnly||(game.user.isGM&&this.element.querySelector("[data-gear-correction]")?.checked))
+        return this._command(job,payload);
+      const order={...payload,job,person:this._input("mechanic"),tools:this._input("serviceTools")};
+      let plan;
+      try{plan=gearRefitPlan(actor.items.contents,actor.system,order,worldPublications(),items=>designFor(actor,items));}
+      catch(error){ui.notifications.warn(error.message);return;}
+      const confirmed=await foundry.applications.api.DialogV2.confirm({
+        window:{title:"Order a refit"},
+        content:`<p>Parts $${plan.base} plus retrofit charge $${plan.surcharge}. Pay $${plan.total} on success.</p><p>This ${plan.difficulty} job uses the mechanic and tools selected in Campaign service. A failed roll still takes time.</p>`
+      });
+      if(confirmed)return this._command("refitGear",{...order,quoted:plan.total});
+    }
+
     async _command(action,payload={}) {
       const request={action,actorUuid:this.document.uuid,authorId:game.user?.id,stage:"checking"};
       this._lastActionRequest=request;this._actionReportOpenError=false;
