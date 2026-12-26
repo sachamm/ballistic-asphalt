@@ -10,7 +10,7 @@ import {explosiveRound} from "../rules/explosive-rounds.mjs";
 // A sweep with explosive rounds has one burst over the whole swept area (Compendium 1990 p. 80). That burst is not built.
 const sweepBurstNote=data=>explosiveRound(data)?" Explosive rounds: the single burst over the swept area is not worked out here; the GM applies it.":"";
 import {ammunitionSupply,firingRound} from "../rules/ammunition.mjs";
-import {damageFormula,cloudBonusLoss} from "../rules/twin-laser.mjs";
+import {damageFormula,cloudBonusLoss,shotPower} from "../rules/twin-laser.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {pedestrianSpeed} from "../rules/pedestrians.mjs";
@@ -119,7 +119,7 @@ export async function areaSweep(actor, payload, state, user, {
   if (local.specialAimBlocked && actor.system.speed !== 0) throw new Error("This maneuver prevents aimed fire until the vehicle stops.");
   if (local.firePenalty === null) throw new Error("The crash prevents aimed fire this turn.");
   spendShot({
-    ammunition: energy ? Math.floor(actor.system.power.value / Math.max(1, data.energyCost)) : ammunitionSupply(data).ammunition.value,
+    ammunition: energy ? Math.floor(actor.system.power.value / Math.max(1, shotPower(data))) : ammunitionSupply(data).ammunition.value,
     lastFired: data.lastFired,
     crewLastFired: gunner.system.lastFired,
     turnKey: `${state.id}:${state.turn}`,
@@ -251,7 +251,7 @@ export async function areaSweep(actor, payload, state, user, {
     throw amendError(error, text => `${text.replace(/\.$/, "")}; nothing was fired.`);
   }
   try {
-    await spendSweep(actor, weapon, {...(energy ? {} : ammoUpdate(data)), "system.lastFired": key, "system.lastTarget": "", "system.sustained": 0}, energy ? data.energyCost : 0);
+    await spendSweep(actor, weapon, {...(energy ? {} : ammoUpdate(data)), "system.lastFired": key, "system.lastTarget": "", "system.sustained": 0}, energy ? shotPower(data) : 0);
   } catch (error) {
     if (error?.committed) throw error;
     throw amendError(error, text => `${text.replace(/\.$/, "")}. Nothing was fired; this firing action is used.`);

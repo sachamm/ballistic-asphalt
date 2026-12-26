@@ -13,6 +13,7 @@ import {beamPowerWorking,beamPowerRefusal} from "./equipment.mjs";
 import {grenadeLauncherFeeds,nextGrenadeRound} from "./grenade-launcher.mjs";
 import {requireWeaponMount} from "./turrets.mjs";
 import {fireTurnKey} from "./weapon-readiness.mjs";
+import {shotPower} from "./twin-laser.mjs";
 
 const blocker=(reason,remedy="")=>({reason,remedy});
 const refusal=run=>{try{run();return "";}catch(error){return error.message;}};
@@ -47,7 +48,7 @@ export function areaSweepBlocker({weapon,items=[],system,state}) {
   if(data.automatic)return blocker("Automatic weapons cannot perform manual area-effect sweeps.","Choose Stop auto to aim it by hand.");
   if(energy&&!beamPowerWorking(items))return blocker(...beamPowerRefusal(items));
   return mountBlocker(items,data)??aimBlocker(system)
-    ??shotBlocker(data,state,energy?Math.floor(system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,energy?"The power unit needs enough charge for one shot.":"Select a loaded magazine, or reload between encounters.");
+    ??shotBlocker(data,state,energy?Math.floor(system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,energy?"The power unit needs enough charge for one shot.":"Select a loaded magazine, or reload between encounters.");
 }
 
 export const vehicleLauncherItem=item=>item?.type==="weapon"&&item.system.kind==="grenadeLauncher";

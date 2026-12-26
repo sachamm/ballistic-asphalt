@@ -264,6 +264,15 @@ export async function finishGrenadeSetting(actor,state,{reset=false}={}) {
   const unsaved=await tryPerson(actor,{"system.personalOperation":replace({}),...(set?{items:[itemPatch(set,{"system.grenadeDelay":operation.delay})]}:{})},()=>!actor.system.personalOperation?.kind&&(!set||set.system.grenadeDelay===operation.delay));
   return unsaved?`${actor.name}: the end of the timer setting ${unsaved}; ${reset?"it is still recorded on the character":"it stays pending and is tried again at the next phase end"}.`:report;
 }
+// What a grenade struck in flight, for the public landing report: never an internal id, and no name for a counter the
+// GM keeps hidden or one that has left the scene. Only arena walls have a name of their own.
+function struckName(scene,impact,solid) {
+  if(impact.kind==="vehicle") {
+    const token=scene.tokens.contents.find(entry=>entry.uuid===impact.id);
+    return token&&!token.hidden&&(token.name||token.actor?.name)||"a vehicle";
+  }
+  return solid.find(segment=>segment.id===impact.id)?.name||"a wall";
+}
 async function land(grenade,scene,deps) {
   let position=grenade.target,report="placed in the chosen square";
   if(!grenade.placed) {
@@ -283,12 +292,12 @@ async function land(grenade,scene,deps) {
   }
   // Each fifth of the actual path meets the other counters where they stood during
   // that flight phase; walls are checked along the whole path.
-  const levels=blastLevels(grenade.level),flight=grenadeFlightImpacts(grenade.origin,position,grenade,{snapshots:grenade.flightCounters,current:vehicleCounters(scene,deps.tokenPose,grenade.vehicle??grenade.actor,levels),walls:walls(scene,levels)});
+  const levels=blastLevels(grenade.level),solid=walls(scene,levels),flight=grenadeFlightImpacts(grenade.origin,position,grenade,{snapshots:grenade.flightCounters,current:vehicleCounters(scene,deps.tokenPose,grenade.vehicle??grenade.actor,levels),walls:solid});
   if(flight.missingSteps.length)report+=`; no counter record for flight phase${flight.missingSteps.length===1?"":"s"} ${flight.missingSteps.join(", ")}, landing positions used`;
   const bounce=flight.history.length&&grenade.fuse!=="impact"?await deps.roll("1d6"):null,resolved=resolveGrenadeFlightHistory(grenade.origin,position,flight.history,{distanceDie:bounce?.total??1,fuse:grenade.fuse}),impact=resolved.impact;
   if(impact) {
     position=resolved.position;const during=impact.kind==="vehicle"&&grenade.landsAt>grenade.activatedAt?` during flight phase ${impact.stamp-grenade.activatedAt}`:"";
-    report+=grenade.fuse==="impact"?`; solid-object impact at ${impact.id}${during}`:`; solid-object bounce die ${bounce.total}${during?` (impact${during})`:""}, ${bounce.total-1} quarter-inch squares`;
+    report+=grenade.fuse==="impact"?`; solid-object impact at ${struckName(scene,impact,solid)}${during}`:`; solid-object bounce die ${bounce.total}${during?` (impact${during})`:""}, ${bounce.total-1} quarter-inch squares`;
   }
   position=grenadeClampBehindThrower(grenade.origin,grenade.target,position);
   if(impact&&(grenade.fuse==="impact"||Math.hypot(position.x-impact.point.x,position.y-impact.point.y)<1e-8)){const dx=grenade.origin.x-impact.point.x,dy=grenade.origin.y-impact.point.y,length=Math.hypot(dx,dy)||1;grenade.coverOrigin={x:position.x+dx/length*1e-6,y:position.y+dy/length*1e-6};}
