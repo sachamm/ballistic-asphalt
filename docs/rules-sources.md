@@ -2794,10 +2794,14 @@ Readings taken in play (ours, decided under Sacha's standing instruction of 2026
 21. A vehicle that stops stuck on the edge stops where its move ended, at
     0 mph, and keeps its record of the positions off. If it later moves and
     still has more than half off at the end of that move, it goes over (with
-    the even chance again at 2.5 mph or less). "Any collision will knock it
-    over" is not automatic yet: the report tells the GM to record its fall
-    (#610). The page's "roll 2 dice and pray" for other cases is left
-    to the GM, as the page leaves it.
+    the even chance again at 2.5 mph or less). A collision with a vehicle or
+    fixed object knocks it over immediately. A pedestrian contact does not.
+    This is our reading of Catalog p. 150 for #610, decided 2026-12-25 under
+    Sacha's standing instruction. The fall starts in the collision phase at
+    the speed left by the impact, straight down if stopped. The saved wheel
+    positions identify the edge Walls. Count each Wall once and use their
+    common drop height. Missing or conflicting heights leave the wheel record
+    for the GM to check. Unspecified situations on that page stay with the GM.
 22. Every wheel position counts, whether or not its tires are left; the later
     book does not exempt a bare corner as Classic's ruling does.
 23. A side-first or end-first drop has no separate outcome under this rule
