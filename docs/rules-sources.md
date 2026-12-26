@@ -84,7 +84,9 @@ options. They do not add aircraft or marine equipment to ordinary car lists.
   or four spaces per side in size order. Charge once per pair, add equal
   armor up to ten points per side and count one pair of maneuver foils
   without paying for foils again. Record equipment against each side's
-  capacity. The pod system supports one balanced underwing pod per side.
+  capacity. Treat these external mounts separately from the hull facing
+  limit. Each side supports one underwing pod. Balance the loaded weights
+  including protective shells, insulation and attached hardware.
   The GM tracks individual wing hits and any jettison. The camera raises
   the sight line a quarter inch in all directions. It changes no gun arc.
   Its optional laser and sensor modes are priced, with sensor prerequisites.
@@ -93,7 +95,9 @@ options. They do not add aircraft or marine equipment to ordinary car lists.
 - **Page 15.** Use the prose for both charge sizes. The large charge costs
   $500 and weighs 250 lb for two spaces and 8 DP. Disregard the shifted
   columns on p. 204. Set the range before rolling against 5 and use ordinary
-  grenade deviation. Depth increases a quarter inch each phase. A change
+  grenade deviation with the boat's current firing penalties. Launch
+  charges and torpedoes individually through the naval controls.
+  Depth increases a quarter inch each phase. A change
   of preset costs a firing action. A floating sonar charge holds its purchase
   depth. The GM confirms a qualifying contact within five inches and applies
   the reported band to the near facing. Only directly overhead surface
@@ -113,7 +117,8 @@ options. They do not add aircraft or marine equipment to ordinary car lists.
 - **Page 126.** The external keel uses a tenth of bare hull price and mass.
   Add half an inch of draft, or three quarters on a yacht. Reduce HC by one
   and top speed by 10 mph. Reduce hazards by D2 and add one to weapons fire.
-  Ignore lesser sea states. Raised foils suspend the operating modifiers.
+  Ignore lesser sea states. Apply the same weather adjustment to area
+  sweeps and single attacks. Raised foils suspend the keel modifiers.
   Enter the grounding report’s full hazard in the control check. The
   check handles the keel reduction once.
 - **Page 129.** The $8,000 noise treatment takes one space and 150 lb.

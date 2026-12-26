@@ -11,6 +11,9 @@ const installed=item=>item.system.location!=="cargo";
 const working=item=>installed(item)&&item.system.durability.value>0;
 export const tuningLaser=item=>item?.type==="weapon"&&item.system.kind==="laser"&&working(item)&&
   item.system.naval?.blueGreen&&item.system.naval?.underwater;
+const facingLaser=item=>item?.type==="weapon"&&item.system.kind==="laser"&&!item.system.personal&&installed(item)&&
+  !item.system.naval?.blueGreen&&["front","rear","left","right"].includes(item.system.mount);
+const xrayLaser=data=>/xray/i.test(catalogueKey(data)??"");
 const component=(name,page,system)=>({type:"component",name,flags:marineFlags(page),system});
 const marineKinds=["propSilencer","depthCharge","rotorCamera"];
 export const craftFitted=actor=>actor.system.design.externalKeel||actor.system.design.weaponWingSize||
@@ -22,7 +25,7 @@ export function craftView(actor,state,allowed,gm) {
   const edit=!actor.system.initialized&&!state.active&&allowed.has(CATALOG);
   const items=actor.items.filter(installed);
   const view={boat,heli,edit,design,gm,items,lasers:items.filter(tuningLaser),
-    tunable:items.filter(item=>item.type==="weapon"&&item.system.kind==="laser"&&!item.system.naval?.blueGreen),
+    tunable:items.filter(item=>facingLaser(item)&&!item.system.infrared&&!xrayLaser(item.system)),
     wingDP:wingDP(design.weaponWingSize),
     camera:items.find(item=>item.system.kind==="rotorCamera"&&working(item)),
     silencer:items.some(item=>item.system.kind==="propSilencer"&&working(item)),
@@ -85,11 +88,11 @@ export async function craftFitting(actor,p,state,allowed) {
     if(p.job==="silencer")return add(component("Propeller silencer",129,
       {kind:"propSilencer",cost:8000,weight:150,spaces:1,durability:{value:1,max:1}}));
     if(p.job==="charge")return add(depthCharge(p.size,{depth:p.depth,proximity:p.proximity===true,floating:p.floating===true}));
-    if(p.job==="tune"&&item?.type==="weapon"&&item.system.kind==="laser"&&!item.system.personal&&installed(item)) {
+    if(p.job==="tune") {
+      if(!facingLaser(item))throw new Error("Choose an untuned facing laser.");
       const d=item.system;
-      if(d.naval?.blueGreen||!["front","rear","left","right"].includes(d.mount))throw new Error("Choose an untuned facing laser.");
       requireAllowedSource("Underwater laser",{publication:"compendium-2e-1990",page:78},allowed);
-      const xray=/xray/i.test(catalogueKey(d)??"");
+      const xray=xrayLaser(d);
       return save(item,{cost:blueGreenLaserCost(d.cost,{infrared:d.infrared,xray}),"naval.blueGreen":true,"naval.underwater":true});
     }
     if(p.job==="torpedo") {

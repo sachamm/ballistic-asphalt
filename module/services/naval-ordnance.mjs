@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {hazardInPhase} from "../rules/handling.mjs";
+import {airborneFireModifier} from "../rules/airborne.mjs";
+import {paintPenalty} from "../rules/field-guns.mjs";
+import {guidanceModifier} from "../rules/radio-control.mjs";
 import {vehicleArc} from "../rules/vehicles.mjs";
 import {finite} from "../rules/validation.mjs";
 import {isBoatHull} from "../rules/boats.mjs";
@@ -29,6 +33,9 @@ export async function fireNaval(actor,p,state,deps) {
     patch={"system.naval.depth":depth};
     report="Depth set to "+depth+" inches.";
   } else {
+    const local=deps.localState(actor,state);
+    if(local.specialAimBlocked&&actor.system.speed!==0)throw new Error("This maneuver prevents aimed fire until the vehicle stops.");
+    if(local.firePenalty===null)throw new Error("The crash prevents aimed fire this turn.");
     const token=await counter(actor,state);
     if(!token)throw new Error("Place the boat on the encounter scene.");
     const {pose:origin,scale}=tokenPose(token);
@@ -38,8 +45,11 @@ export async function fireNaval(actor,p,state,deps) {
     round=launchRound(data,origin,p);
     let landing="";
     if(charge) {
+      const modifier=finite(p.modifier??0,"Other fire modifiers",{min:-30,max:30})+seaStateFireModifier(actor,state)
+        -(local.maneuver??0)-hazardInPhase(local)+(local.firePenalty??0)+guidanceModifier(actor.system)
+        +airborneFireModifier(local)+paintPenalty(local,state.turn);
       const dice=(await roll("2d6")).total;
-      const total=dice+seaStateFireModifier(actor,state)+finite(p.modifier??0,"Other fire modifiers",{min:-30,max:30});
+      const total=dice+modifier;
       const profile=grenadeDeviation({dice,total,required:5});
       landing=" Landing "+total+" vs 5.";
       if(!profile.exact) {

@@ -5,6 +5,10 @@ import {grenadeLanding} from "./grenades.mjs";
 import {torpedoSpec,TORPEDO_TYPES} from "./boats.mjs";
 import {CATALOG} from "./air-marine-fittings.mjs";
 
+// Older Compendium torpedoes keep their original attack path.
+export const navalLauncher=data=>data.kind==="depthCharge"||data.kind==="torpedo"&&Boolean(data.naval?.type);
+export const NAVAL_LAUNCH_ONLY="Use the naval launch controls.";
+
 const bands={
   small:[[1,"3d6"],[2.5,"1d6+3"],[7.5,"concussion"]],
   large:[[1,"10d6"],[2.5,"7d6"],[5,"5d6"],[10,"2d6"],[20,"concussion"]]

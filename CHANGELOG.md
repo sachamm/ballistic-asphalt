@@ -64,7 +64,9 @@
 - Added gated boat and helicopter fittings from Catalog from Hell
   (#27, pp. 15, 25–26, 121–122, 126, 129). Check wing loads, mast
   sight lines, external keel effects and quiet propulsion. Track
-  depth charges and torpedoes by phase. The GM resolves underwater
+  depth charges and torpedoes by phase. Charge launches use current
+  firing penalties and area sweeps respect sea conditions. Underwing
+  pod balance includes protection and fittings. The GM resolves underwater
   contacts and applies blast damage. Both family gates remain off.
 - Packed weapons retain the value and weight of fittings. Ejection clears
   burst settings. Communications computers follow computer repair rules.

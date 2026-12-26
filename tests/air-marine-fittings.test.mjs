@@ -8,7 +8,7 @@ import {wingPair,rotorCamera,mastSight,marineNoise,keelActive,keelHazard,wingFit
 import {chargeBlast,depthCharge,catalogTorpedo,navalStep,launchRound} from "../module/rules/naval-ordnance.mjs";
 import {seaStateFireModifier,seaStateManeuverModifier} from "../module/services/boats.mjs";
 import {heliHandlingBonus} from "../module/services/helicopters.mjs";
-import {craftFitted} from "../module/services/air-marine-fittings.mjs";
+import {craftFitted,craftView} from "../module/services/air-marine-fittings.mjs";
 import {advanceNaval} from "../module/services/naval-ordnance.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {reopened} from "./support/data-model.mjs";
@@ -83,6 +83,7 @@ test("cargo fittings keep their value and weight on both craft families",()=>{
     const initial=construction({body,items:[gun]});
     gun.system.ammoEjector=true;
     const withGear=construction({body,items:[gun]});
+    assert.equal(withGear.fittedGearCost,500);
     assert.deepEqual([withGear.cost-initial.cost,withGear.weight-initial.weight],[500,5]);
   }
 });
@@ -253,3 +254,110 @@ test("beam guidance uses only the tuned hit in the same turn, including phase re
   state.phase++;advanceNaval(state,deps);assert.equal(state.navalRounds[0].bearing,25);
   state.turn++;advanceNaval(state,deps);assert.equal(state.navalRounds[0].bearing,25);
 });
+
+for(const [mode,hits] of [["no keel",0],["keel",2],["raised foils",0]]) {
+  test("major storm area sweep with "+mode+" applies the sea modifier once",async()=>{
+    const {a,p,fit}=setup();
+    p.system.gunnery=2;
+    const targetUuids=[0,30].map(x=>{
+      const person=driver("Target "+x);
+      person.system.pedestrian={pace:"stationary"};
+      game.actors.push(person);
+      return token(person,x,200,0).uuid;
+    });
+    await command("preset",a,{preset:"gun"});
+    const gun=a.items.at(-1);
+    if(mode!=="no keel")await fit("keel");
+    await command("start");
+    await command("boatSeaState",a,{seaState:"majorStorm",force:true});
+    if(mode==="raised foils") {
+      a.system.design.hydrofoils=true;
+      a.system.turnState.boat={foilsRaised:true};
+    }
+    const report=await command("areaSweep",a,{itemId:gun.id,person:p.id,targetUuids,modifier:3});
+    assert.match(report,hits ? /2\/2 hits/ : /0 hits/);
+  });
+}
+
+test("underwing balance includes each pod weapon's protection and attached hardware",()=>{
+  const pod=side=>({id:"pod-"+side,type:"component",system:{kind:"weaponPod",location:"equipment",mount:side,wingSide:side,
+    capacity:1,guardArmor:{value:0,max:0},quantity:1,durability:{value:1,max:1}}});
+  const gun=(side,extra)=>({id:side,type:"weapon",system:{...structuredClone(PRESETS.gun.system),mount:"front",podSide:side,...extra}});
+  const build=(left,right)=>construction({body:heli,plant:"heliStandard",weaponWingSize:1,
+    items:[pod("left"),pod("right"),gun("left",left),gun("right",right)]});
+  assert.deepEqual(build().errors,[]);
+  for(const gear of [{componentArmor:{value:10,max:10}},{fireInsulated:true},{ammoEjector:true},{stabilized:true}]) {
+    assert.match(build(gear).errors.join(),/Balance/);
+    const matching=gear.componentArmor?{weight:PRESETS.gun.system.weight+20}:gear;
+    assert.deepEqual(build(gear,matching).errors,[]);
+  }
+  assert.match(build({protectedAmmo:true}).errors.join(),/internal volatile/);
+});
+
+test("wing weapons use wing capacity separately from the hull facing limit",()=>{
+  const design={body:heli,plant:"heliStandard",weaponWingSize:1};
+  const items=Array.from({length:Math.floor(construction(design).spaces/3)+1},()=>structuredClone(PRESETS.gun));
+  assert.match(construction({...design,items}).errors.join(),/one third/);
+  items[0].system.wingSide="left";
+  assert.doesNotMatch(construction({...design,items}).errors.join(),/one third/);
+});
+
+test("construction rechecks camera sensors after a sight is stowed or removed",()=>{
+  const sight=structuredClone(PRESETS.irSight);
+  const camera={type:"component",system:rotorCamera({infrared:true},[sight])};
+  const errors=items=>construction({body:heli,plant:"heliStandard",items}).errors.join();
+  assert.doesNotMatch(errors([camera,sight]),/infrared sight/);
+  sight.system.location="cargo";
+  assert.match(errors([camera,sight]),/infrared sight/);
+  assert.match(errors([camera]),/infrared sight/);
+});
+
+test("only untuned conventional facing lasers appear in the tuning selector",async()=>{
+  const {a}=setup();
+  const lasers=[{}, {personal:true},{mount:"turret"},{location:"cargo"},{infrared:true},{naval:{blueGreen:true}}]
+    .map(extra=>({type:"weapon",name:"Laser",system:{...PRESETS.laser.system,mount:"front",...extra}}));
+  await a.createEmbeddedDocuments("Item",[...lasers,structuredClone(PRESETS.xrayLaser)]);
+  const view=craftView(a,{},new Set(["catalog-from-hell-1992"]),true);
+  assert.deepEqual(Array.from(view.tunable,item=>item.id),[a.items[0].id]);
+});
+
+test("depth charges check crash restrictions and apply current maneuver, hazard and firing penalties",async()=>{
+  const {a,p,fit,fire}=setup();
+  await fit("charge",{size:"small",depth:1});
+  const item=a.items.at(-1);
+  await command("start");
+  const phase=[saved.id,saved.turn,saved.phase].join(":");
+  Object.assign(a.system.turnState,{phase,maneuver:2,hazard:{phase,difficulty:3},firePenalty:null});
+  await assert.rejects(fire(item),/crash prevents/);
+  a.system.turnState.firePenalty=-1;
+  const Roll=globalThis.Roll;
+  try {
+    globalThis.Roll=class {constructor(){throw new Error("Unexpected dice");}};
+    await assert.rejects(fire(item,{modifier:31}),/Other fire modifiers/);
+  } finally {globalThis.Roll=Roll;}
+  assert.equal(p.system.lastFired,"");assert.equal(item.system.ammunition.value,1);
+  assert.match(await fire(item),/Landing 0 vs 5/);
+});
+
+test("stale phase penalties do not follow a charge into the next phase",async()=>{
+  const {a,fit,fire}=setup();await fit("charge",{size:"small",depth:1});
+  await command("start");
+  Object.assign(a.system.turnState,{phase:"past",maneuver:2,hazard:{phase:"past",difficulty:3}});
+  assert.match(await fire(a.items.at(-1)),/Landing 6 vs 5/);
+});
+
+for(const [job,options] of [["charge",{size:"small",depth:1}],["torpedo",{type:"miniTorpedo"}]]) {
+  test("ordinary automatic fire cannot consume a naval "+job,async()=>{
+    const {a,p,fit}=setup();await fit(job,options);
+    const item=a.items.at(-1);
+    await command("start");
+    const toggle=()=>command("automatic",a,{person:p.id,itemId:item.id});
+    await assert.rejects(toggle(),/naval launch/);
+    assert.equal(p.system.lastFired,"");
+    item.system.automatic=true;
+    for(let i=0;i<5;i++)await command("next");
+    assert.equal(item.system.ammunition.value,1);
+    assert.equal(saved.navalRounds?.length??0,0);
+    await toggle();assert.equal(item.system.automatic,false);
+  });
+}

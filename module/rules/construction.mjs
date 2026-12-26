@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {wingFitErrors,wingPair} from "./air-marine-fittings.mjs";
+import {wingFitErrors,wingPair,rotorCamera} from "./air-marine-fittings.mjs";
 import {accessoryPrice} from "./combat-accessories.mjs";
 import {retainedFittings,PROTECTED_STORAGE,storageWeight,rotatingGun,SIDE_POSITIONS} from "./vehicle-mounts.mjs";
 import {suppressorPrice} from "./catalog-refits.mjs";
@@ -1079,7 +1079,7 @@ function waterConstruction({
   if (watercraft && passengers > 0) errors.push("Personal watercraft carry only the rider.");
   if (grasshopper && !helicoptersAvailable()) errors.push("Grasshopper helicopter conversions are not enabled yet.");
 
-  let itemCost = 0, itemWeight = 0, itemSpaces = 0, cargoUsed = 0, spoiler = false, oarItems = 0;
+  let itemCost = 0, itemWeight = 0, itemSpaces = 0, cargoUsed = 0, fittedGearCost = 0, spoiler = false, oarItems = 0;
   let tankGallons = 0, tanks = 0, batteries = 0;
   const equipmentKinds = [];
   const mountSpaces = {};
@@ -1132,7 +1132,7 @@ function waterConstruction({
     if (data.location === "cargo") {
       if(data.ammoEjector||data.stabilized||data.protectedAmmo) {
         const gear=retainedFittings(data);
-        itemCost+=gear.cost*count; itemWeight+=gear.weight*count;
+        itemCost+=gear.cost*count; fittedGearCost+=gear.cost*count; itemWeight+=gear.weight*count;
       }
       cargoUsed += space + extraMagSpaces;
     } else {
@@ -1217,7 +1217,7 @@ function waterConstruction({
     cycleWeight: result.weight,
     sidecar: null,
     cost: result.cost,
-    fittedGearCost: 0,
+    fittedGearCost,
     maxLoad: result.maxLoad,
     spaces: result.spaces,
     usedSpaces: result.usedSpaces,
@@ -1526,25 +1526,45 @@ function helicopterConstruction({
       extraMagSpaces += count;
     }
     if (data.magazineSwitch) extraMagCost += 250 * count;
+    const weightBefore = itemWeight;
     itemWeight += (nonnegative(data.weight ?? 0, "Equipment weight") + podExtra.weight + primaryLoad.weight) * count + extraMagWeight;
     itemCost += (nonnegative(data.cost ?? 0, "Equipment cost") + podExtra.cost + primaryLoad.cost) * count + extraMagCost;
     const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
     if (data.location === "cargo") {
       if(data.ammoEjector||data.stabilized||data.protectedAmmo) {
         const gear=retainedFittings(data);
-        itemCost+=gear.cost*count; itemWeight+=gear.weight*count;
+        itemCost+=gear.cost*count; fittedGearCost+=gear.cost*count; itemWeight+=gear.weight*count;
       }
       cargoUsed += space + extraMagSpaces;
     } else {
       if (data.kind === "turret") turrets.push(item);
       const inWing=data.wingSide&&!podded(item)&&data.kind!==POD_KIND;
-      wingLoads.push({data,space:space+extraMagSpaces,weight:((data.weight??0)+podExtra.weight+primaryLoad.weight)*count+extraMagWeight});
+      if (data.kind === "rotorCamera") {
+        try { rotorCamera(data.naval, items); } catch (error) { errors.push(error.message); }
+      }
+      if (data.ammoEjector || data.stabilized) {
+        try {
+          const gear = accessoryPrice(data);
+          itemCost += gear.cost; fittedGearCost += gear.cost; itemWeight += gear.weight;
+        } catch (error) { errors.push(error.message); }
+      }
+      if (data.protectedAmmo) {
+        const storage = storageWeight(data);
+        if (inWing || storage === null) errors.push("Protected storage requires an internal volatile weapon with separately weighed ammunition.");
+        else {
+          itemCost += PROTECTED_STORAGE.cost; fittedGearCost += PROTECTED_STORAGE.cost; itemWeight += storage;
+          if (data.mount === "rear") backWeaponSpaces++;
+          else itemSpaces++;
+          const face = data.mount ?? "front";
+          if (!isTurretMount(face)) mountSpaces[face] = (mountSpaces[face] ?? 0) + 1;
+        }
+      }
       if (item.type === "weapon" && !podded(item)) {
         const mount = data.mount ?? "front";
         const mountErr = helicopterWeaponMountError(body, data.kind, mount);
         if (mountErr) errors.push(mountErr);
         if (isBackHalf(mount)) errors.push("Helicopters have six standard armor facings and no back-half weapon mounts.");
-        mountSpaces[mount] = (mountSpaces[mount] ?? 0) + space;
+        if (!inWing) mountSpaces[mount] = (mountSpaces[mount] ?? 0) + space;
         if (!inWing && mount === "rear") {
           backWeaponSpaces += space + extraMagSpaces;
         } else if (!inWing) {
@@ -1572,6 +1592,8 @@ function helicopterConstruction({
         if (item.type === "weapon" && isTurretMount(data.mount)) mountSpaces[data.mount] = (mountSpaces[data.mount] ?? 0) + jacket.space;
         else itemSpaces += jacket.space;
       }
+      // Balance the complete installed load, including its ammunition, fittings and protection.
+      wingLoads.push({data, space: space + extraMagSpaces, weight: itemWeight - weightBefore});
     }
   }
   itemCost += new Set(items.filter(item => item.type === "weapon" && (item.system ?? item).link).map(item => (item.system ?? item).link)).size * 50;

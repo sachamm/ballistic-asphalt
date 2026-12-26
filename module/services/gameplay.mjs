@@ -23,6 +23,7 @@ import {CORNERS,cornerDrop,cornerErrors,cornerStream,isCorner,rearCorner,weaponO
 import { smokeLine, smokeLineLength, smokeLineKind, cloudStreamer, SMOKE_COUNTER_LENGTH, SMOKE_COUNTER_WIDTH } from "../rules/smoke-rockets.mjs";
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, fireproofLessFor, fireTakes, onFootDamage, trainingRound, sustainedLimit, nextSustained, damageLayers,interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
 import {RECORD_FACINGS,TRUCK_CAB_SHARE,counterFace,counterLayout,contactPlace,isBedFacing,isEndFacing,isTruckBody,mountLayout,placeLabel,sectionOpposite,bodyFacings,facingHalf,facingLabel,isLongBody,isBackHalf,oppositeFacing,facingSurface,longAimModifier,longDefaultPlace,longPlaceVisible,longCounterOffset} from "../rules/armor-locations.mjs";
+import {navalLauncher,NAVAL_LAUNCH_ONLY} from "../rules/naval-ordnance.mjs";
 import {advanceNaval,fireNaval,navalContact} from "./naval-ordnance.mjs";
 import {craftFitting,craftFitted,tuningLaser} from "./air-marine-fittings.mjs";
 import {keelActive,keelHazard,keelPerformance} from "../rules/air-marine-fittings.mjs";
@@ -4162,7 +4163,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     requireEncounter(actor,state);
     await assertMovementComplete(state);
     return fireNaval(actor,payload,state,{crewActor,barredPassenger,turnKey,tokenPose,counter:()=>tokenFor(actor,payload.tokenUuid,user),
-      roll,rollDeviation,saveEncounter,seaStateFireModifier});
+      roll,rollDeviation,saveEncounter,seaStateFireModifier,localState});
   }
   // A single write to the vehicle's own light; no shared handling refresh.
   if(action==="operateSearchlight")return operateSearchlight(actor,payload,state,user,{crewActor,requireEncounter,phaseKey,assertMovementComplete,tokenFor,tokenPose,roadZones,localState,roll});
@@ -4608,6 +4609,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   if(action==="automatic") {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon")throw new Error("Choose a weapon.");
+    if(navalLauncher(weapon.system)&&!weapon.system.automatic)throw new Error(NAVAL_LAUNCH_ONLY);
     if(weapon.system.pintle&&!weapon.system.automatic)throw new Error("Fire the standing mount by hand.");
     if((isTurretMount(weapon.system.mount)||weapon.system.sponson)&&!weapon.system.automatic)throw new Error("A turret cannot use automatic fire.");
     // Compendium 1990 pp. 33, 79. Check the immediate shot before spending the action.
@@ -5610,7 +5612,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   if(gunner&&barredSidecarRider(actor.system,gunner.id)&&!data.onSidecar)throw new Error("A sidecar passenger can only fire sidecar-mounted weapons.");
   // The gunner in a gunner's turret fires its weapons only (Compendium 1990 p. 82).
   if(gunner){const refusal=turretGunnerRefusal(actor.items.contents,actor.system.crew,gunner.id,weapon);if(refusal)throw new Error(refusal);}
-  if(data.kind==="depthCharge"||data.kind==="torpedo"&&data.naval?.type)throw new Error("Use the naval launch controls.");
+  if(navalLauncher(data))throw new Error(NAVAL_LAUNCH_ONLY);
   if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
   if(!missile&&data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("A detached sidecar's weapons cannot fire.");
   if(!missile&&isSemiTrailer(actor.system.design?.body)&&!isFullTrailer(actor.system.design)&&actor.system.tow?.loose&&actor.system.speed!==0)throw new Error("A moving loose semi-trailer cannot fire weapons.");
@@ -6270,6 +6272,7 @@ async function prepareAutomaticShot(actor,weapon,state,user,tokenUuid) {
   return planAutomaticShot(actor,weapon,state,user,await tokenFor(actor,tokenUuid,user));
 }
 function planAutomaticShot(actor,weapon,state,user,token,{contact=false}={}) {
+  if(navalLauncher(weapon.system))throw new Error(NAVAL_LAUNCH_ONLY);
   // A contact switch can go off before the remaining counters move.
   if(!contact)assertMovementSettled(state);
   ownedToken(actor,token,user);
@@ -7069,7 +7072,7 @@ async function automaticFire(state) {
       weapon.system.location!=="cargo"&&(weapon.system.quantity??1)===1&&!weapon.system.personal&&
       !cloudStreamer(weapon.system)&&!areaLightShell(weapon.system)&&!thrownMine(weapon.system)&&!guidedMissile(weapon.system)&&
       timerDue(weapon.system.timer,operationalItems(actor),state));
-    const eligible=weapon=>!disarmed(weapon.system,state)&&!weapon.system.pintle&&!coverClosed(weapon.system)&&!coverMoved(weapon.system,state)&&timerAllows(weapon)&&(!cloudStreamer(weapon.system)||isCorner(weapon.system.mount)&&weapon.system.streamerPhase===state.phase)&&!actor.system.destroyed&&actor.items.get(weapon.id)===weapon&&weapon.system.automatic&&weapon.system.durability.value>0&&!isTurretMount(weapon.system.mount)&&weapon.system.kind!=="grenadeLauncher"&&!(weapon.system.onSidecar&&!actor.system.sidecar?.attached);
+    const eligible=weapon=>!navalLauncher(weapon.system)&&!disarmed(weapon.system,state)&&!weapon.system.pintle&&!coverClosed(weapon.system)&&!coverMoved(weapon.system,state)&&timerAllows(weapon)&&(!cloudStreamer(weapon.system)||isCorner(weapon.system.mount)&&weapon.system.streamerPhase===state.phase)&&!actor.system.destroyed&&actor.items.get(weapon.id)===weapon&&weapon.system.automatic&&weapon.system.durability.value>0&&!isTurretMount(weapon.system.mount)&&weapon.system.kind!=="grenadeLauncher"&&!(weapon.system.onSidecar&&!actor.system.sidecar?.attached);
     // Its ammunition, power or rockets, read again at the commit as well.
     const ready=weapon=>weapon.system.kind==="laser"?beamPowerWorking(actor.items.contents)&&actor.system.power.value>=shotPower(weapon.system):ammunitionSupply(weapon.system).ammunition.value>0&&!drawRefusal(actor.items.contents,actor.system,weapon.system)&&(!weapon.system.rocketPod||rocketPodSize(weapon.system.durability.value,weapon.system.rockets)>0);
     const dropped=weapon=>DROPPED_KINDS.includes(weapon.system.kind);

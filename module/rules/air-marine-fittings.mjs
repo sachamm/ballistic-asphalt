@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Catalog from Hell (1992), pp. 121–122, 126 and 129.
 import {choice,finite} from "./validation.mjs";
+import {isTurretMount} from "./turrets.mjs";
 import {POD_KIND} from "./weapon-pods.mjs";
 
 export const CATALOG="catalog-from-hell-1992";
@@ -37,7 +38,7 @@ export function wingFitErrors({body,weaponWingSize,wingArmor,maneuverFoils},load
     } else if(data.podSide) {
       if(data.podSide!==side)errors.push("A pod weapon must travel with its pod.");
     } else {
-      if(!space||["plant","turret","rotorCamera"].includes(data.kind)||["turret","turretBack"].includes(data.mount))
+      if(!space||["plant","turret","rotorCamera"].includes(data.kind)||isTurretMount(data.mount))
         errors.push("Only space-taking equipment and fixed weapons fit in a wing.");
       spaces[side]+=space;
     }
