@@ -2,7 +2,7 @@
 // Presses a vehicle sheet's button the way the live game does: the sheet's own handler as the vehicle's owner, its
 // request card, the createChatMessage hook and the GM's resolver. Import it after the gameplay fixture is reset.
 import {registerGameplay} from "../../module/services/gameplay.mjs";
-import {resetGameplay,scene,hooks,owner,saveAsFoundry} from "./gameplay-fixture.mjs";
+import {resetGameplay,scene,hooks,owner,saveAsFoundry,expandKeys} from "./gameplay-fixture.mjs";
 
 class BaseSheet {
   constructor(){this.rendered=true;this.isEditable=true;this.form={};}
@@ -28,7 +28,7 @@ export async function press(car,button,values={},{target=null,event=null,element
   sheet._permittedRecordNames=()=>new Set();
   let done;const settled=new Promise(resolve=>{done=resolve;});
   globalThis.ChatMessage={create:async data=>{
-    const card={id:`card${cards.length+1}`,flags:structuredClone(data.flags),content:data.content,
+    const card={id:`card${cards.length+1}`,flags:structuredClone(expandKeys(data.flags)),content:data.content,
       getFlag(scope,key){return this.flags[scope]?.[key];},
       async update(patch){saveAsFoundry(this,patch);if(["complete","failed","blocked"].includes(this.getFlag("ballistic-asphalt","status")))done();return this;}};
     cards.push(card);

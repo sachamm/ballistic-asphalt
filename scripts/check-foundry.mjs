@@ -376,6 +376,9 @@ console.log(`Native Item/embedded ActiveEffect DTO admission passes ${itemSource
   const logged=new VehicleData({});logged.updateSource({"service.log":[record()]});assert.deepEqual(logged.toObject().service.log,[split],"a list's entries");
   const merged=new VehicleData({turnState:record()});merged.updateSource({turnState:{"Actor.z9":1}});
   assert.deepEqual(merged.toObject().turnState,{...split,Actor:{...split.Actor,z9:1}},"an object merges into the saved one");
+  // Keys that overlap: the later one wins or adds to the earlier, in the order written.
+  for(const overlap of [{"a.b":1,a:{c:2}},{a:{c:2},"a.b":1},{"a.b.c":1,"a.b":{d:2}},{"a.b":{d:2},"a.b.c":1}])
+    assert.deepEqual(new VehicleData({turnState:structuredClone(overlap)}).toObject().turnState,expandKeys(overlap),JSON.stringify(overlap));
   const packed=new VehicleData({});packed.updateSource({turnState:new ForcedReplacement(packKeys(record()))});
   assert.deepEqual(unpackKeys(packed.toObject().turnState),record(),"packed keys survive a save");
   const setting=new foundry.documents.BaseSetting({key:"world.check",value:JSON.stringify(record())});
