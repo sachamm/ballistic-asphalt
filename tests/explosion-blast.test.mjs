@@ -53,7 +53,9 @@ test("a wreck, complete cover and a wall between them are left out",async()=>{
 test("protected ammunition vents every magazine through the roof without a surface blast",async()=>{
   const f=await scenario();
   const weapon=f.b.items.find(item=>item.type==="weapon");
-  await weapon.update({"system.protectedAmmo":true,"system.magazines":[{id:"spare",ammunition:{value:1,max:20}}]});
+  // The saved schema includes the back half even on a short body.
+  f.b.system.armor.topBack={value:0,max:0,metal:0,metalMax:0};
+  await weapon.update({"system.mount":"rear","system.protectedAmmo":true,"system.magazines":[{id:"spare",ammunition:{value:1,max:20}}]});
   const report=await ones(()=>command("next"));
   assert.match(report,/vents Test gun through the roof.*21 dice/);
   assert.equal(armor(f.b,"top"),9);

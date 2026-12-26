@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
+import {militaryOf} from "../module/rules/publications.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {vehicleArc} from "../module/rules/vehicles.mjs";
 import {construction,originalConstruction} from "../module/rules/construction.mjs";
@@ -110,9 +111,9 @@ test("venting respects engine and exposed risks and uses the local roof section"
   assert.equal(ventsOn(fire,gas,true,2),false);
   assert.equal(ventsOn({...fire,exploded:true},gas,false,1),false);
   assert.equal(ventsOn({damage:0},gas,false,2),false);
-  assert.equal(ventRoof({topBack:{}},"leftBack"),"topBack");
-  assert.equal(ventRoof({topBack:{}},"rear"),"topBack");
-  assert.equal(ventRoof({},"rear"),"top");
+  assert.equal(ventRoof("bus40","leftBack"),"topBack");
+  assert.equal(ventRoof("bus40","rear"),"topBack");
+  assert.equal(ventRoof("midsize","rear"),"top");
   assert.deepEqual(ventDamage({value:18,metal:6},2),{value:0,metal:3});
   assert.deepEqual(ventDamage({value:0,metal:1},1),{value:0,metal:0});
 });
@@ -126,11 +127,13 @@ test("military protection prices every feed using base weight and cannot be stac
   data.magazines=[{id:"spare",ammunition:{value:2,max:10}}];
   const before=construction({items:[item]});
   await fit("protectAmmo");
+  assert.equal(militaryOf(item),true);
   assert.equal(data.durability.max,dp+2);
   assert.equal(ventedLoad(data).dice,24);
   await assert.rejects(fit("protectAmmo"),/eligible/);
   const after=construction({items:[item]});
   assert.deepEqual([after.cost-before.cost,after.weight-before.weight,after.usedSpaces-before.usedSpaces],[300,50,1]);
   allowed=false;await fit("unprotectAmmo");assert.equal(data.durability.value,dp);
+  assert.equal(militaryOf(item),false);
   await assert.rejects(fit("protectAmmo"),/eligible/);
 });

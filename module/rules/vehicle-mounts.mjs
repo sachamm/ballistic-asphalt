@@ -5,7 +5,7 @@ import {DROPPED_KINDS} from "./equipment.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {catalogueKey,roundWeapon} from "./mixed-loads.mjs";
 import {isNapalmField} from "./napalm-mines.mjs";
-import {isBackHalf} from "./armor-locations.mjs";
+import {isBackHalf,bodyFacings} from "./armor-locations.mjs";
 import {magazineFeeds} from "./ammunition.mjs";
 
 export const MOUNT_BOOK="catalog-from-hell-1992";
@@ -22,8 +22,8 @@ export function storageWeight(data) {
 
 // A back-half installation vents through its own roof section. The
 // turn's ordinary fire damage is already in the pending update.
-export function ventRoof(armor,mount) {
-  return armor.topBack&&(mount==="rear"||mount==="turretBack"||isBackHalf(mount))?"topBack":"top";
+export function ventRoof(body,mount) {
+  return bodyFacings(body).includes("topBack")&&(mount==="rear"||mount==="turretBack"||isBackHalf(mount))?"topBack":"top";
 }
 export function ventDamage(roof,count) {
   const plastic=Math.max(0,roof.value-1),loss=10*count;

@@ -3486,7 +3486,7 @@ async function advancePhase(user,payload) {
     // Keep the vehicle's one explosion die. A gas engine can still wreck
     // the vehicle on a 1, and exposed loads retain their ordinary risk.
     const vents=ventsOn(fire,gas,exposed,explosionRoll)?
-      protectedLoads.map(item=>({item,face:ventRoof(actor.system.armor,item.system.mount),...ventedLoad(item.system)})):[];
+      protectedLoads.map(item=>({item,face:ventRoof(actor.system.design.body,item.system.mount),...ventedLoad(item.system)})):[];
     if(fireChance)summaries.push(`${actor.name}: fire check for a damaged power plant or flame weapon, 1d6 = ${fireDie}, fire on ${fireChance} or less: ${componentIgnited?fire.extinguished?"it catches fire, and the extinguisher puts it out":"it catches fire":"no fire"}.`);
     // Compendium 1990 p. 88: the power plant was hit this turn, so each working package has its 1 chance in 6.
     // With a surge protector working when the plant was hit there is no mark, and so no roll (p. 88).
@@ -3521,7 +3521,7 @@ async function advancePhase(user,payload) {
           update["system.armor."+face+".value"]=after.value;
           if(roof.metal)update["system.armor."+face+".metal"]=after.metal;
         }
-        update.items=vents.map(({item,patch})=>({_id:item.id,...patch}));
+        update.items=vents.map(({item,patch})=>itemChange(item.id,patch));
       }
       if(((isTruckBody(actor.system.design.body)&&actor.system.design.bed==="open")||isFlatbedTrailer(actor.system.design.body)||isSemiFlatbed(actor.system.design.body))&&actor.system.design.bedBox) {
         for(const face of FACINGS) update[`system.bedBoxArmor.${face}.value`]=Math.max(0,(actor.system.bedBoxArmor?.[face]?.value??0)-1);
