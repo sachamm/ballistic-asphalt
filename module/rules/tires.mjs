@@ -9,7 +9,7 @@ export const tireStripped=tire=>tire.max>0&&tire.max-tire.value>=PLASTIC_CORE_ST
 
 // A per-wheel list identifies plastic cores. A single flag still covers a uniform set.
 export function tireCondition(tires,{family="car",activeSuspension=false,plasticCore=false}={}) {
-  if(family==="boat"||family==="watercraft")return {penalty:0,bare:[],lostWheels:[],stripped:false,immobilized:false};
+  if(family==="boat"||family==="watercraft"||family==="hovercraft")return {penalty:0,bare:[],lostWheels:[],stripped:false,immobilized:false};
   choice(family,["car","cycle","trike"],"vehicle family");
   const corners=new Map();
   for(const tire of tires) {

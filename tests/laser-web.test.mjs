@@ -439,3 +439,150 @@ test("pod designations distinguish direct hits, side interceptions, side armor a
     assert.equal(b.system.armor.left.value,20);
   }
 });
+
+test("a mounted rocket or streamer fires its line straight out, without a crew action or schedule",async()=>{
+  for(const [response,kind,count] of [
+    ["mediumRocketSmokeRocket","smoke",4],["mediumRocketTearGasRocket","irritant",4],
+    ["smokeStreamer","smoke",5],["paintStreamer","paint",5],
+    ["tearGasStreamer","irritant",5],["flameStreamer","flameCloud",5]
+  ]) {
+    resetGameplay();
+    const {b,q,weapon,fire}=await pair({response});
+    const before=weapon.system.ammunition.value,prior=q.system.lastFired;
+    await fire();
+    const report=await command("next");
+    assert.match(report,/Laser response:.*line of .* counters.*placed/i);
+    assert.match(report,/screen breaks guidance/);
+    // A flame cloud can still burn the vehicle where the line touches it.
+    assert.equal(b.system.armor.front.value,kind==="flameCloud"?18:20,report);
+    const line=scene.drawings.filter(d=>d.flags["ballistic-asphalt"]?.hazard?.kind===kind);
+    assert.equal(line.length,count,response);
+    assert.ok(line.every(d=>d.rotation===180),response);
+    assert.equal(weapon.system.ammunition.value,before-1);
+    assert.equal(q.system.lastFired,prior);
+    assert.ok(weapon.system.lastFired);
+    assert.ok(!weapon.system.automatic);
+  }
+});
+
+test("a line aimed away from the beam or a spent launcher cannot interrupt guidance",async()=>{
+  for(const spent of [false,true]) {
+    resetGameplay();
+    const {b,weapon,fire}=await pair({response:"smokeStreamer",facing:spent?"front":"rear"});
+    if(spent)weapon.system.lastFired=encounter().id+":"+encounter().turn;
+    await fire();
+    const report=await command("next");
+    assert.doesNotMatch(report,/screen breaks guidance/);
+    assert.equal(scene.drawings.length,spent?0:5,report);
+    assert.equal(weapon.system.ammunition.value,spent?2:1);
+    assert.ok(b.system.armor.front.value<20,report);
+  }
+});
+
+test("a sensor uses the top round of a mixed launcher for line or direct fire",async()=>{
+  for(const line of [true,false]) {
+    resetGameplay();
+    const {b,weapon,fire}=await pair({start:false,response:line?"launcher":"launcherSmokeRocket"});
+    await command("loadRounds",b,{itemId:weapon.id,rounds:line?"smokeRocket":"plain"});
+    const before=weapon.system.ammunition.value;
+    await command("start");
+    await fire();
+    const report=await command("next");
+    assert.equal(/screen breaks guidance/.test(report),line,report);
+    assert.equal(scene.drawings.length,line?4:0,report);
+    assert.equal(weapon.system.ammunition.value,before-1);
+    assert.deepEqual(weapon.system.rounds,[]);
+  }
+});
+
+test("an illumination shell needs no target and does not screen the beam",async()=>{
+  for(const facing of ["top","turret"]) {
+    resetGameplay();
+    const {b,q,weapon,fire}=await pair({start:false,response:"illuminationLauncher",facing});
+    if(facing==="turret")await add(b,"turret1");
+    await command("start");
+    const prior=q.system.lastFired;
+    await fire();
+    const report=await command("next");
+    assert.match(report,/Laser response:.*illumination shell fired/);
+    assert.doesNotMatch(report,/screen breaks guidance/);
+    assert.ok(b.system.armor.front.value<20,report);
+    assert.equal(scene.drawings.filter(d=>d.flags["ballistic-asphalt"]?.flare?.whole).length,1);
+    assert.equal(weapon.system.ammunition.value,4);
+    assert.equal(q.system.lastFired,prior);
+    assert.ok(!weapon.system.automatic);
+  }
+});
+
+test("the response needs a legal mount and cannot pick a direction or ground target",async()=>{
+  const {b,configure,fire}=await pair({start:false,guided:false});
+  const light=await add(b,"illuminationLauncher"),stream=await add(b,"smokeStreamer"),mine=await add(b,"mineThrower");
+  light.system.mount="front";
+  stream.system.mount="turret";
+  for(const item of [light,stream,mine])await assert.rejects(configure([item.id]),/installed response/);
+  light.system.mount="turret";
+  const turret=await add(b,"turret1");
+  await configure([light.id]);
+  await command("start");
+  await fire();
+  turret.system.durability.value=0;
+  const report=await command("next");
+  assert.match(report,/operational installed mount/);
+  assert.equal(light.system.ammunition.value,5);
+  assert.equal(scene.drawings.length,0);
+});
+
+test("a cancelled line spends its round but leaves guidance intact",async()=>{
+  const {b,weapon,fire}=await pair({response:"mediumRocketSmokeRocket"});
+  const create=scene.createEmbeddedDocuments;
+  try {
+    await fire();
+    scene.createEmbeddedDocuments=async()=>[];
+    const report=await command("next");
+    assert.doesNotMatch(report,/screen breaks guidance/);
+    assert.ok(b.system.armor.front.value<20,report);
+    assert.equal(scene.drawings.length,0);
+    assert.equal(weapon.system.ammunition.value,0);
+  }finally{scene.createEmbeddedDocuments=create;}
+});
+
+test("a corner response uses the fixed diagonal or drops at the corner without starting automatic fire",async()=>{
+  for(const response of ["smokeStreamer","oil"]) {
+    resetGameplay();
+    const {weapon,fire}=await pair({response,facing:"frontLeft",guided:false});
+    await fire();
+    const report=await command("next"),stream=response==="smokeStreamer";
+    assert.equal(scene.drawings.length,stream?5:1,report);
+    const first=scene.drawings[0];
+    // The receiver faces down the page. Its front left corner is at (450,900).
+    if(stream){
+      assert.equal(Math.round(first.rotation),135);
+      assert.ok(Math.abs(first.x+25-(450+50*Math.SQRT1_2))<1e-6);
+      assert.ok(Math.abs(first.y+50-(900+50*Math.SQRT1_2))<1e-6);
+    }else{
+      assert.ok(Math.abs(first.x-450)<1e-6);
+      assert.ok(Math.abs(first.y-900)<1e-6);
+    }
+    assert.ok(!weapon.system.automatic);
+    const rounds=weapon.system.ammunition.value;
+    await phases(5);
+    assert.equal(weapon.system.ammunition.value,rounds);
+  }
+});
+
+test("a sensor refuses illegal or overloaded corners and rechecks the mount before responding",async()=>{
+  const {b,configure,weapon}=await pair({response:"smokeStreamer",facing:"frontRight",start:false});
+  const extra=await add(b,"paintStreamer");
+  extra.system.mount="frontRight";
+  await configure([weapon.id]);
+  const rocket=await add(b,"mediumRocketSmokeRocket");
+  rocket.system.mount="frontRight";
+  await assert.rejects(configure([rocket.id]),/installed response/);
+  rocket.system.mount="front";
+  const third=await add(b,"smokeStreamer");
+  third.system.mount="frontRight";
+  await assert.rejects(configure([weapon.id]),/installed response/);
+  assert.deepEqual(webWeapons(b.system,b.items.contents,"front"),[]);
+  third.system.mount="rear";
+  assert.deepEqual(webWeapons(b.system,b.items.contents,"front"),[weapon.id]);
+});

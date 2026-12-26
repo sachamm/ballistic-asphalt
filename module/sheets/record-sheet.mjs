@@ -2381,7 +2381,7 @@ function recordSheet(Base) {
           return {id:web.id,location:location??faces[0].label,working:web.system.durability.value>0&&webCovered(document.system,mount,document.items.contents),
             edit:!state.active&&mayAddEquipment(document,game.user),
             faces:faces.map(face=>({...face,selected:mount===face.value})),
-            choices:document.items.contents.filter(webChoice).map(item=>({id:item.id,name:item.name,selected:members.includes(item.id)})),
+            choices:document.items.contents.filter(item=>webChoice(item,document.system,document.items.contents)).map(item=>({id:item.id,name:item.name,selected:members.includes(item.id)})),
             names:members.map(id=>document.items.get(id)?.name??"removed item").join(", ")};
         }):[],
         canPushPlant:vehicle&&inspector&&state.active&&worldPublications().has(OVERSPEED_SOURCE.publication),
