@@ -118,6 +118,8 @@ import {targetRack,damageRack,loadRack} from "./cargo-racks.mjs";
 import {addGrenadeBox,struckBoxes,takeGrenadeFromBox,tellGm} from "./grenade-box.mjs";
 import {boxesAboard,boxSentence,burningBoxText,reachableBoxes,struckBoxText} from "../rules/grenade-box.mjs";
 import {targetStation,damageStation,deployStation} from "./earth-station.mjs";
+import {cargoSideOpen} from "../rules/cargo-door.mjs";
+import {moveCargoDoor} from "./cargo-door.mjs";
 import {targetPanel,deployPanels} from "./solar-panel.mjs";
 import {scatteredVolatile} from "../rules/ammo-box.mjs";
 import {takeMagazineFromBox} from "./ammo-box.mjs";
@@ -1446,7 +1448,7 @@ async function engulfVehicle(actor,effect,state,{control,heading,inherit,at,onLo
   reports.push(...await updateTires(actor,tires,state,heading,{control,onLoss,inherit,hit:{progress:null,items,value:{}}}));
   // Every facing is rolled first: the fire modifier goes on the weakest facing that takes damage.
   const burns=[];for(const side of bodyFacings(actor.system.design.body)){const result=await roll(effect.engulf);burns.push({side,result,amount:Math.max(0,result.total)});}
-  const burned=burns.filter(burn=>burn.amount>0).map(burn=>burn.side),fireFace=burned.length?weakestFacing(actor.system.armor,burned):null;
+  const burned=burns.filter(burn=>burn.amount>0).map(burn=>burn.side),fireFace=burned.find(side=>cargoSideOpen(actor.items.contents,actor.system.design.body,side,state))??(burned.length?weakestFacing(actor.system.armor,burned):null);
   for(const {side,result,amount} of burns) {
     if(!amount){reports.push(`${side} ${effect.label??"flame"} ${rollReport(effect.engulf,result)}: no damage`);continue;}
     reports.push(`${side} ${effect.label??"flame"} ${rollReport(effect.engulf,result)}`,await damageVehicle(actor,{side,amount,weapon:true,flameCloud:true,controlAmount:0,...(side===fireFace?{fireModifier:effect.fireModifier,burnDuration:effect.burnDuration}:{}),travelHeading:heading,inherit,controlAt:at,onLoss},state));
@@ -2219,12 +2221,15 @@ function hitInputs(actor,hit,state) {
   const internals=(bedHit?[cargo]:[plants,crew,cargo,rearPlants]).filter(group=>group.length);
   // Compendium 1990 p. 75: while a lift-body drag racer's hinged body shell is raising, open, or lowering,
   // it has no front or side armor; the armor stays intact on the lifted shell.
-  const bypassed=[side,opposite].filter(f=>shellArmorExposed(data.design.body,data.doors,f));
+  // A cargo opening also bypasses the plate on exit. Its side can have
+  // two armor locations, but neither loses points when the door is open.
+  const cargoOpen=cargoSideOpen(installed,data.design.body,side,state);
+  const bypassed=[side,opposite].filter(f=>shellArmorExposed(data.design.body,data.doors,f)||cargoSideOpen(installed,data.design.body,f,state));
   const face=f=>bypassed.includes(f)?{plastic:0,metal:0,metalMax:0}:{plastic:data.armor[f].value,metal:data.armor[f].metal,metalMax:data.armor[f].metalMax};
   const turret=reached.flatMap(weapons);
   // Weapons on an open bed sit inside its armored box: an ordinary open-bed hit reaches exposed cargo, never the box's weapons.
   const boxShielded=bedHit&&data.design.bed==="open"&&Boolean(data.design.bedBox);
-  return {side,open:hit.amount>0&&!isFunnyCar(data.design.body)&&Boolean(data.doors?.[side])&&!hit.collision,...(bypassed.length?{bypassed}:{}),armorType:data.design.armorType,tireFireproof:hit.tire==null?allTires(data.design,"tireFireproof"):Boolean(wheelSpec(data.design,hit.tire).tireFireproof),metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
+  return {side,...(cargoOpen?{cargoOpen}:{}),open:!cargoOpen&&hit.amount>0&&!isFunnyCar(data.design.body)&&Boolean(data.doors?.[side])&&!hit.collision,...(bypassed.length?{bypassed}:{}),armorType:data.design.armorType,tireFireproof:hit.tire==null?allTires(data.design,"tireFireproof"):Boolean(wheelSpec(data.design,hit.tire).tireFireproof),metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
     near:boxShielded?[]:surface==="top"?turret:surface==="underbody"?[]:weapons(side),center:side==="rear"||side==="cabBack"?[...internals].reverse():internals,...(truck?{opposite}:{}),far:boxShielded?[]:surface==="underbody"?turret:surface==="top"?[]:weapons(opposite),turret,
     cage:installedWorking(installed,"rollCage"),barrier:false,items,gear,turn:state.turn,...(pod?{pod}:{}),...(cupola?{cupola}:{})};
 }
@@ -2470,13 +2475,13 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     // A retry works the damage out again from the stored inputs and rolls, never the vehicle as it is now.
     const {inputs}=keyed.record,plan=storedPlan(actor,hit,keyed.record),record=plan.record,recorded=stepDone(actor,keyed,"damage")!==undefined;
     const {control,injuryReports,shorted}=await runHitSteps(state,actor,hit,keyed,plan,inputs);
-    return `${actor.name}: ${record.amount} damage to ${inputs.bedBox?`armored box ${record.side}`:record.side}${recorded?" was already recorded":" (from this hit's record)"}; ${podText(record)}armor absorbed ${record.absorbed}; ${record.remaining} penetrated${inputs.bypassed?.includes(record.side)?`; lifted body shell (no ${record.side} armor)`:""}${shorted?"; the power plant is shorted and loses all its power":""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
+    return `${actor.name}: ${record.amount} damage to ${inputs.bedBox?`armored box ${record.side}`:record.side}${recorded?" was already recorded":" (from this hit's record)"}; ${podText(record)}armor absorbed ${record.absorbed}; ${record.remaining} penetrated${inputs.cargoOpen?"; open cargo door":inputs.bypassed?.includes(record.side)?`; lifted body shell (no ${record.side} armor)`:""}${shorted?"; the power plant is shorted and loses all its power":""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
   }
   const prep=prepared??await prepareVehicleDamage(actor,hit,state),{side,amount,open,doorRoll,exposure,armor,inputs,rolls,plan}=prep;
   // Saved before the first effect, so every retry applies the same damage.
   if(keyed){const record={...keyed.record,inputs,rolls};await saveHitRecord(keyed.key,record);keyed.record=record;}
   const {control,injuryReports,shorted}=await runHitSteps(state,actor,hit,keyed,plan,inputs);
-  return `${actor.name}: ${amount} damage to ${inputs.bedBox?`armored box ${side}`:side}; ${podText(plan.record)}armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${inputs.bypassed?.includes(side)?`; lifted body shell (no ${side} armor)`:""}${open?`; open door: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${shorted?"; the power plant is shorted and loses all its power":""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
+  return `${actor.name}: ${amount} damage to ${inputs.bedBox?`armored box ${side}`:side}; ${podText(plan.record)}armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${inputs.cargoOpen?"; open cargo door":inputs.bypassed?.includes(side)?`; lifted body shell (no ${side} armor)`:""}${open?`; open door: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${shorted?"; the power plant is shorted and loses all its power":""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
 }
 // Whether stored rolls hold every die the inputs call for: door die, one pick per layer, location, and interception dice for exactly the struck crew wearing a kit or vest.
 function rollsComplete(inputs,hit,rolls) {
@@ -2519,7 +2524,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   // A plant-shorting rocket that damages an electric plant empties it (Compendium 1990 p. 77). Read from the hit's own plan, so a retry says the same.
   const electric=gasEngineOf(actor.items.contents)?null:actor.items.find(item=>item.system.kind==="plant"&&item.system.location!=="cargo"),shorted=plantShorted(hit,plan.items,electric?.id);
   if(stepDone(actor,progress,"damage")===undefined) {
-    // Its absolute values apply only over the armor the hit found (bypassed lifted-shell facings are left untouched).
+    // Its absolute values apply only over the armor the hit found (bypassed facings are left untouched).
     if(progress)for(const entry of [record,record.far].filter(Boolean)){if(inputs.bypassed?.includes(entry.side))continue;const now=armorBlock?.[entry.side]??{value:0,metal:0};if(now.value!==entry.from.plastic||now.metal!==entry.from.metal)throw new Error(`${actor.name}: the ${inputs.bedBox?`armored box ${entry.side}`:entry.side} armor changed since this hit struck; nothing was applied. Restore it to retry. ${RECONCILE}`);}
     // Its penetration used the crew's protection, so a change to it (after a cancelled damage write) stops the hit before any write.
     const crewCheck=()=>{for(const {id,received} of record.crew??[]){const person=game.actors.get(id);if(person&&!sameFacts(personGear(person),inputs.gear[id]))throw new Error(`${actor.name}: the protection of ${person.name}, whom this hit injures (${received} damage), changed since it struck; nothing was applied. ${RECONCILE}`);}
@@ -3728,7 +3733,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","deployGuardPair","deployTurret","deployStation","deployPanels","takeControl","recoverSpin","openBoostBottle","switchStealth","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor","takeControl","recoverSpin","openBoostBottle","switchStealth","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -3811,9 +3816,10 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   await refreshHandlingEquipment(actor);
   readmit?.();
   const local=action==="move"?null:localState(actor,state);
-  if(["deployGuardPair","deployTurret","deployStation","deployPanels"].includes(action)) {
+  if(["deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor"].includes(action)) {
     const person=crewActor(actor,payload.person,"driver");
     if(barredPassenger(actor.system,person.id))throw new Error("Passengers cannot operate vehicle weapon controls.");
+    if(action==="moveCargoDoor")return moveCargoDoor(actor,payload,state,person);
     if(action==="deployStation")return deployStation(actor,payload,state,person,{rejectionText});
     if(action==="deployPanels")return deployPanels(actor,payload,state,person,{rejectionText});
     return action==="deployGuardPair"?deployGuardPair(actor,payload,state,person):deployTurret(actor,payload,state,person);
@@ -4895,7 +4901,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:ground?"":target.actor.uuid,firerVehicleUuid:actor.uuid,automatic,targetToken:ground?null:target,scene:source.parent,firer:automatic?null:gunner});
   lit.night=radarSight(lit.night,sensors);
   // Sloped armor (Compendium 1990 p. 51): -1 to hit the body or a turret, unless the facing aimed at has no armor left.
-  const slopeFace=ground||pedestrian||targetingSidecar||targetingBedBox?null:target.actor.system.armor?.[payload.targetType==="turret"?turretFace(target.actor.system.design.body,turretAimed):side];
+  const slopeSide=payload.targetType==="turret"&&!ground&&!pedestrian&&!targetingSidecar&&!targetingBedBox?turretFace(target.actor.system.design.body,turretAimed):side;
+  const slopeFace=ground||pedestrian||targetingSidecar||targetingBedBox||cargoSideOpen(target.actor.items.contents,target.actor.system.design.body,slopeSide,state)?null:target.actor.system.armor?.[slopeSide];
   const slope=slopeFace?slopeModifier({sloped:Boolean(target.actor.system.design.sloped),targetType:payload.targetType??"body",facingArmor:(slopeFace.value??0)+(slopeFace.metal??0)}):0;
   const sizeMod=ground||pedestrian||targetingBedBox?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body"});
   const modifiers=attackModifiers({range:distance,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope});

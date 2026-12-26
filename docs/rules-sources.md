@@ -25,6 +25,26 @@ The system does not hide tokens or change Foundry vision or audio.
 
 See `tests/stealth.test.mjs` for installation, driver control, boosts, braking and maneuver reports.
 
+## Side cargo doors
+
+Compendium, second edition (1990), p. 91. Each door costs $1,000, weighs 500 lb and takes
+zero spaces. The later Catalog from Hell (1992), p. 85 prints 50 lb. Both page images were
+checked. This entry follows the Compendium throughout, including the heavier weight.
+The system uses one point to track an operable mechanism because no separate rating is given.
+
+The left and right fittings are independent. Each side can have one. Supported hosts are vans,
+buses and truck cabs with or without beds. Aircraft await their vehicle rules. A crew member
+uses a firing action to start a change. If ordered in turn 1, the door reaches its new position
+after turn 2 damage, in time for turn 3. The encounter clock determines the position on reload.
+A new encounter starts closed. Ordinary boarding doors and the truck cab's rear doors are separate.
+
+We read the side as the entire left or right surface, including both halves on a long body.
+An open door bypasses plastic and metal for incoming damage and overflow exiting on that side,
+including collisions. It also removes slope protection there and exposes occupants to concussion.
+No opening roll or area split applies. Closing restores the protection of the remaining plate.
+External pods still intercept hits first and a truck's separate armored bed box keeps its protection.
+See `tests/cargo-door.test.mjs`.
+
 ## Timed firing switch
 
 Compendium, second edition (1990), p. 92, weapon timer. The switch costs $350 with zero weight and
@@ -10983,7 +11003,7 @@ Tests: `tests/bus-designer.test.mjs`, `tests/bus-construction.test.mjs`, `tests/
   since; see "A bus's second turret" below.)
 - A hub on the outside wheel of the second back pair (reading 140).
 - Dropped weapons mounted on a corner, up to four spaces on an oversized vehicle (p. 54), the assault ramp and the
-  side door (pp. 63, 91). No vehicle has these yet.
+  side door (pp. 63, 91). The side door has since been added under "Side cargo doors".
 - Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
 
 ## Long counters: maneuvers by the front inch, and fire from people on foot, December 25, 2026 (Issue #28)

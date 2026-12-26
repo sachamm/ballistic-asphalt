@@ -33,6 +33,10 @@
   after a delay. Choose a shot count or let the weapon run until empty.
   Skipped shots leave the count unchanged.
 
+- Vans and oversized vehicles can fit a cargo door on either side. Opening
+  or closing one spends a firing action and finishes at the end of the next
+  turn. While open, that side's armor offers no protection.
+
 - Bulk ammunition boxes (Compendium, p. 88) can now also hold up to 12
   grenade-equivalents of extra hand-weapon magazines. Buy magazines into a box
   from Campaign service between encounters; anyone aboard can take a magazine
