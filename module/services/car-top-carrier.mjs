@@ -6,7 +6,7 @@ import {BODIES} from "../rules/construction.mjs";
 import {finite} from "../rules/validation.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
-import {boxesAboard,struckBoxText} from "../rules/grenade-box.mjs";
+import {boxesAboard,boxSentence,struckBoxText} from "../rules/grenade-box.mjs";
 import {isCount,stepDone,stepResult,stepUpdate,itemChange,stepBase} from "./component-hits.mjs";
 
 export const CARRIER_AFTER_BUILD="After the vehicle's first build only the GM can fit, change or remove a car-top carrier.";
@@ -20,7 +20,7 @@ export function targetCarrier(actor,side) {
 }
 
 // Damage past the carrier's armor reaches a box of grenades in it (Classic p. 34; #16): the GM decides what happens.
-const boxNote=(actor,through)=>{const boxes=through>0?boxesAboard(actor.items.contents).filter(inCarrier):[];return boxes.length?` ${struckBoxText(boxes,"car-top carrier")}`:"";};
+const boxNote=(actor,through)=>{const boxes=through>0?boxesAboard(actor.items.contents).filter(inCarrier):[];return boxSentence(struckBoxText(boxes,"car-top carrier"));};
 
 // Phase-end damage to the carrier: its armor on the side struck, then the cargo inside, in one update. Nothing
 // passes on to the vehicle. `progress` marks a queued hit, as for a searchlight.

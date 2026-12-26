@@ -65,7 +65,7 @@ export async function takeGrenadeFromBox(person,payload,state,user,{assertMoveme
   const access=boxAccess(person,payload,state);
   if(!state.active) {
     const note=await transfer(person,access,refresh);
-    return `${person.name}: ${access.grenade.name} taken from the box in ${access.vehicle.name}.${note}`;
+    return `${person.name}: ${roundLabel(payload.round)} taken from the box in ${access.vehicle.name}.${note}`;
   }
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   const key=`${state.id}:${state.turn}`,at=phaseStamp(state)+5;
@@ -88,7 +88,7 @@ export async function finishGrenadeBox(person,state,{reset=false,refresh}={}) {
     const access=boxAccess(person,{vehicleUuid:operation.vehicle,itemId:operation.item,round:operation.round},state);
     const note=await transfer(person,access,refresh);
     return `${person.name}: ${roundLabel(operation.round)} taken from the box in ${access.vehicle.name}.${note}`;
-  }catch(error){return `${person.name}: no grenade was taken from cargo; ${error.publicMessage??error.message}`;}
+  }catch(error){return error.committed?error.message:`${person.name}: no grenade was taken from cargo; ${error.publicMessage??error.message}`;}
 }
 
 // The boxes a hit's damage reached, from the hit's own list of struck parts.

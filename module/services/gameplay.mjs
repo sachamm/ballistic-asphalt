@@ -93,7 +93,7 @@ import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
 import {ejectPods} from "./pod-ejection.mjs";
 import {targetRack,damageRack,loadRack} from "./cargo-racks.mjs";
 import {addGrenadeBox,struckBoxes,takeGrenadeFromBox} from "./grenade-box.mjs";
-import {boxesAboard,burningBoxText,reachableBoxes,struckBoxText} from "../rules/grenade-box.mjs";
+import {boxesAboard,boxSentence,burningBoxText,reachableBoxes,struckBoxText} from "../rules/grenade-box.mjs";
 import {targetStation,damageStation,deployStation} from "./earth-station.mjs";
 import {targetCarrier,damageCarrier,configureCarrier} from "./car-top-carrier.mjs";
 import {insideCargo} from "../rules/cargo-racks.mjs";
@@ -1761,7 +1761,7 @@ async function hazardOnce(actor,progress,due,run,hazard=false) {
 // occupants take their own queued personal hits.
 async function damageInterior(actor,hit,progress) {
   // A box of grenades inside has no DP to lose (Classic p. 34; #16): the GM decides what the blast does to it.
-  const boxes=struckBoxText(reachableBoxes(actor.items.contents)),boxNote=boxes?` ${boxes}`:"";
+  const boxNote=boxSentence(struckBoxText(reachableBoxes(actor.items.contents)));
   const amount=finite(hit.amount,"Damage",{min:1,max:6,integer:true});
   if(stepDone(actor,progress,"interior")!==undefined) {
     const kept=stepResult(progress,"interior");

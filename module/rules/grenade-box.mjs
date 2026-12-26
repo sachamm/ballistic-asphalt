@@ -71,6 +71,7 @@ export function vehiclesAboard(person,state,actors) {
 // What a character aboard can take: every kind of grenade in every box they can reach.
 export const takeRows=vehicles=>vehicles.flatMap(vehicle=>reachableBoxes(vehicle.items.contents).map(item=>({...row(item),vehicleUuid:vehicle.uuid,vehicle:vehicle.name,rounds:boxCounts(item)})));
 // The line that hands a struck or burning box to the GM; nothing about the box is changed.
-const ruling="GM: decide what happens to it; the box is left as it is.";
+const ruling="GM: decide what happens; nothing is changed automatically.";
 export const struckBoxText=(boxes,place="cargo space")=>boxes.length?`${boxes.length===1?"a box of grenades":`${boxes.length} boxes of grenades`} in the ${place} ${boxes.length===1?"was":"were"} in the way of this damage. ${ruling}`:"";
+export const boxSentence=text=>text?` ${text[0].toUpperCase()}${text.slice(1)}`:"";
 export const burningBoxText=(name,boxes)=>boxes.length?`${name}: the burning vehicle carries ${boxes.length===1?"a box of grenades":`${boxes.length} boxes of grenades`}. ${ruling}`:"";

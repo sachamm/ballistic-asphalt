@@ -5,8 +5,9 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {resetGameplay,driver,vehicle,token,command,phases,scene,saved,owner} from "./support/gameplay-fixture.mjs";
 import {expandBoxRounds,boxContents,grenadeBoxItem,boxGrenade,boxCounts,takeRows,vehiclesAboard,struckBoxText} from "../module/rules/grenade-box.mjs";
+import {SUPPORTED_LAUNCHER_GRENADES} from "../module/rules/grenade-launcher.mjs";
 import {construction} from "../module/rules/construction.mjs";
-import {execute,encounter,phaseKey} from "../module/services/gameplay.mjs";
+import {execute,encounter} from "../module/services/gameplay.mjs";
 import {damageCarrier} from "../module/services/car-top-carrier.mjs";
 beforeEach(resetGameplay);
 
@@ -42,6 +43,7 @@ test("a grenade out of the box is the ordinary hand grenade, with its fuse and p
   assert.deepEqual((({grenadeType,grenadeFuse,grenadeDelay,cost,ge,charges})=>({grenadeType,grenadeFuse,grenadeDelay,cost,ge,charges}))(boxGrenade("fragmentation:impact").system),
     {grenadeType:"fragmentation",grenadeFuse:"impact",grenadeDelay:1,cost:75,ge:1,charges:{value:1,max:1}});
   assert.equal(boxGrenade("smoke").system.grenadeFuse,"timer");
+  for(const [type,cost] of Object.entries(SUPPORTED_LAUNCHER_GRENADES)){const {system}=boxGrenade(type);assert.deepEqual([system.grenadeType,system.cost],[type,cost]);}
 });
 
 test("packing: between encounters, paid from service funds or free during setup, and only where it fits",async()=>{
@@ -53,8 +55,6 @@ test("packing: between encounters, paid from service funds or free during setup,
   assert.equal(a.items[0].system.kind,"grenadeBox");assert.equal(a.items[0].system.location,"cargo");
   assert.equal(a.system.service.log.at(-1).cost,570);
   assert.equal(Object.values(a.system.service.ledger).reduce((sum,entry)=>sum+entry.delta,0)<=0,true);
-  await a.createEmbeddedDocuments("Item",[{name:"Ballast",type:"component",system:{kind:"carriedGear",location:"cargo",spaces:30,weight:0,cost:0,quantity:1,durability:{value:1,max:1}}}]);
-  a.items.at(-1).system.spaces=0;
   let full=false;for(let i=0;i<40&&!full;i++)full=await command("addGrenadeBox",a,{rounds:["12 inert"]}).then(()=>false,error=>/cannot be packed/.test(error.message));
   assert.equal(full,true);
   await command("start");
@@ -128,6 +128,11 @@ test("a grenade that cannot be given goes back in the box, and a refused box wri
   const update=f.a.update;f.a.update=async()=>undefined;
   await assert.rejects(take(f.g,f),/could not be saved/);
   f.a.update=update;assert.equal(grenades(f.g).length,0);
+  // In an encounter, when neither the grenade nor its return can be saved, the report says only that.
+  await command("start");await take(f.g,f);await phases(4);
+  f.g.createEmbeddedDocuments=async()=>{f.a.update=async()=>undefined;return [];};
+  const report=await command("next");f.a.update=update;
+  assert.match(report,/left the box in Hauler but could not be given/);assert.doesNotMatch(report,/no grenade was taken/);
 });
 
 test("a new encounter clears an unfinished taking and leaves the box alone",async()=>{
@@ -146,7 +151,7 @@ test("damage that reaches the box changes nothing about it and asks the GM to de
 
 test("a blast inside, and damage past a carrier's armor, ask the GM too",async()=>{
   const f=await car();await command("start");
-  assert.match(await command("damage",f.a,{interior:true,amount:3}),/box of grenades in the cargo space was in the way/);
+  assert.match(await command("damage",f.a,{interior:true,amount:3}),/A box of grenades in the cargo space was in the way/);
   await command("end");f.box.system.inCarrier=true;
   assert.doesNotMatch(await damageInside(f.a),/box of grenades/);
   await f.a.createEmbeddedDocuments("Item",[{name:"Carrier",type:"component",system:{kind:"carTopCarrier",location:"equipment",capacity:2,weight:0,cost:0,spaces:0,quantity:1,durability:{value:1,max:1},carrierArmor:{front:{value:2,max:2}}}}]);
