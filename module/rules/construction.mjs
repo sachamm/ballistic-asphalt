@@ -713,7 +713,7 @@ function vehicleConstruction({ lowTech = false, cabExtension = 0, camperShell = 
   if(sidecarItems.some(item=>fuelTankItem(item)||(item.system??item).kind==="laserBattery"))tankErrors.push("Install fuel tanks and laser batteries in the main vehicle, not on a sidecar.");
   if (!lowTech && (body === "van" || (body === "pickup" && weight > 5500))) handlingClass--;
   const activeItems = sidecarAttached ? items : mainItems;
-  handlingClass+=equipmentHandling(activeItems.map(item=>({system:item.system??item})),conditions,speed,{...shellDesign,reversed});
+  handlingClass+=equipmentHandling(activeItems.map(item=>({system:item.system??item})),conditions,speed,{...shellDesign,...layout,suspension,reversed});
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
   if(items.some(item=>(item.system??item).weaponCover&&(item.system??item).location!=="cargo"&&!coverCandidate(item)))guardErrors.push("Fit concealment to one installed weapon that takes space.");
   const errors = [...shell.errors,...cornerErrors(items,body,bed),...guardErrors,...tankErrors,...(engine?.errors??[]),...guardSums.errors,...kingpinSums.errors,...rampSums.errors,...plateSums.errors,...jammerSums.errors];
