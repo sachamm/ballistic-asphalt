@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {personalTerms} from "../module/data/also-called.mjs";
 import {personalLoadedPrice,personalClip} from "../module/rules/personal-equipment.mjs";
+import {packable} from "../module/rules/personal-storage.mjs";
 import {pftCargoWeight,pftInterception,pftExplosionHeading,antiAircraftTargetToHit} from "../module/rules/anti-aircraft-pft.mjs";
 import {jumpTakeoff} from "../module/rules/airborne.mjs";
 import {publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
@@ -40,6 +41,7 @@ test("anti-aircraft launcher and PFT presets carry printed Compendium pp. 31, 48
   assert.equal(personalLoadedPrice(pft),875);
   assert.equal(pftCargoWeight(pft),75,"loaded PFT weighs 75 lb as cargo");
   assert.equal(pftCargoWeight({system:{ammunition:{value:0}}}),50,"empty PFT weighs 50 lb as cargo");
+  assert.equal(packable(pft),false,"PFT is worn as a backpack and cannot be packed inside another backpack");
 
   assert.deepEqual(personalTerms("portableFlamethrower",pft),["PFT"]);
   assert.equal(antiAircraftTargetToHit({aerial:true}),7);

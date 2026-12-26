@@ -60,7 +60,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   if(action==="pedestrianPace") {
     await actor.update({"system.pedestrian":replace(choosePace(actor.system,payload,state))});
     const pft=carriesPortableFlamethrower(actor.items.contents),effective=pft?halvedPedestrianSpeed(pedestrianSpeed(actor.system)):pedestrianSpeed(actor.system);
-    return `${actor.name}: ${payload.pace}, ${effective} mph${pft?" (halved by portable flamethrower)":""}.`;
+    return `${actor.name}: ${payload.pace}, ${effective} mph${pft&&effective>0?" (halved by portable flamethrower)":""}.`;
   }
   if(action==="finishPedestrianMove") {
     const pft=carriesPortableFlamethrower(actor.items.contents);

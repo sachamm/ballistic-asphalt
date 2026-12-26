@@ -2251,7 +2251,7 @@ async function placePftExplosionSmoke(person,kept,state,progress) {
 async function protectedInjury(person,amount,state,{protection,recovery=RECONCILE,aboard=null,...options},progress) {
   const step=`injury-${person.id}`;
   if(!progress||stepDone(person,progress,step)!==undefined) {
-    const report=await injurePerson(person,amount,state,{...options,progress});
+    const report=await injurePerson(person,amount,state,{...options,progress,...(!progress?{onPftExplode:layDirectPftExplosionSmoke}:{})});
     const prior=progress?(protection??stepResult(progress,step)):null;
     const smoke=prior?await placePftExplosionSmoke(person,prior,state,progress):"";
     return `${report}${smoke}`;
@@ -2261,7 +2261,8 @@ async function protectedInjury(person,amount,state,{protection,recovery=RECONCIL
     const die=value=>value===null||(Number.isSafeInteger(value)&&value>=1&&value<=6);
     // A die is kept exactly for the protection worn that rolls one.
     const rolls=options.weaponHit&&amount>0;
-    const pftOk=(kept.dice.pft!==undefined)===Boolean(rolls&&kept.gear.pft!==undefined)&&(kept.dice.pft===undefined||(die(kept.dice.pft)&&kept.dice.pft!==null))
+    const pftOk=plain(kept)&&plain(kept.dice)&&plain(kept.gear)&&(kept.gear.pft===undefined||plain(kept.gear.pft))
+      &&(kept.dice.pft!==undefined)===Boolean(rolls&&kept.gear.pft!==undefined)&&(kept.dice.pft===undefined||(die(kept.dice.pft)&&kept.dice.pft!==null))
       &&(kept.dice.pftExplode!==undefined)===Boolean(rolls&&kept.gear.pft!==undefined&&kept.dice.pft<=PFT_STRIKE_MAX&&kept.gear.pft.ammo>0)
       &&(kept.dice.pftExplode===undefined||(die(kept.dice.pftExplode)&&kept.dice.pftExplode!==null))
       &&(kept.dice.pftHeading!==undefined)===Boolean(kept.dice.pftExplode===1)
