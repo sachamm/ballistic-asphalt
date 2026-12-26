@@ -155,6 +155,37 @@ test("in play a pedestrian crossing an antipersonnel mine in multiple steps roll
   const step2=String(await command("movePedestrian",walker,{dx:1,dy:0}));
   assert.doesNotMatch(step2,/antipersonnel mines/,"staying on the same counter does not re-roll");
   assert.equal(triggerRolls,1,"still only one roll for this crossing");
+  // Exit the proximity area (x=2.00 -> 2.25, past 1.80 + 0.25) and immediately reverse back in: exit clears occupancy, so re-entry rolls again.
+  await command("finishPedestrianMove",walker,{});await command("next");
+  await command("movePedestrian",walker,{dx:1,dy:0});await command("finishPedestrianMove",walker,{});await command("next");
+  const exitStep=String(await command("movePedestrian",walker,{dx:1,dy:0}));
+  assert.doesNotMatch(exitStep,/antipersonnel mines/);
+  assert.deepEqual(scene.drawings.at(0).getFlag(ID,"hazard").checked,[],"exiting proximity clears occupancy immediately");
+  await command("finishPedestrianMove",walker,{});await command("next");
+  const reenter=String(await command("movePedestrian",walker,{dx:-1,dy:0}));
+  assert.match(reenter,/antipersonnel mines.*no effect/);
+  assert.equal(triggerRolls,2,"re-entering after exit gets a fresh trigger roll");
+});
+
+test("in play an intervening vehicle shields an exposed cycle rider from an antipersonnel mine burst",async()=>{
+  allow();
+  const walker=driver("Walker"),rider=driver("Biker"),blockerPilot=driver("Blocker");
+  walker.system.pedestrian={pace:"run"};walker.system.bodyArmor={value:20,max:20};
+  rider.system.bodyArmor={value:20,max:20};
+  const cycle=vehicle("Bike",rider),blocker=vehicle("ShieldCar",blockerPilot);
+  cycle.system.design={body:"cycleHeavy",chassis:"standard",suspension:"heavy",plant:"cycle4",tire:"standard",armorType:"plastic",wheels:2,budget:0};
+  cycle.system.tires=[{corner:"front",value:9,max:9,missing:false},{corner:"rear",value:9,max:9,missing:false}];
+  game.actors.push(walker,rider,blockerPilot,cycle,blocker);
+  // Mine centered at (1.55, 4.5); blocker car sits directly between mine and cycle (x=1.80..2.30, y=4.0..5.0); cycle at x=2.35..2.85, y=4.0..5.0 (within 1" of mine).
+  token(walker,100,400,0);token(blocker,180,400,0);token(cycle,235,400,0);canvas.scene=scene;
+  roadDrawing({x:130,y:425,rotation:0,shape:{width:50,height:50},flags:hazard({kind:"mine",load:"antipersonnel"})});
+  await command("start");
+  forceDie(3);
+  await command("movePedestrian",walker,{dx:1,dy:0});
+  await command("finishPedestrianMove",walker,{});
+  await command("next");
+  assert.equal(walker.system.bodyArmor.value,14,"walker still takes 2d6");
+  assert.equal(rider.system.bodyArmor.value,20,"shielding vehicle protects exposed cycle rider from the mine burst");
 });
 
 test("in play chemical mines deal no damage, remove the mine counter, and create a 1 by 1 inch cloud of the matching chemical",async()=>{

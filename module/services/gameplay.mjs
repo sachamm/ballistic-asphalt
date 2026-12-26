@@ -1075,9 +1075,19 @@ async function burstHits(scene,point,radius,state,options={}) {
       const shape=tokenPose(token),override=options.vehiclePoses?.get?.(token.id)??options.vehiclePoses?.[token.id];
       const pose=override??shape.pose;
       if(zoneDistance(point,{pose,length:shape.length,width:shape.width})>radius+1e-8)continue;
+      const riderPath=Math.hypot(pose.x-point.x,pose.y-point.y)<1e-8?[]:sweptPoses({...point,rotation:0},pose).slice(1,-1);
       let shielded=false;
-      try{shielded=wallBlocksSight(wallsAt(token),{x:point.x*shape.scale,y:point.y*shape.scale},{x:pose.x*shape.scale,y:pose.y*shape.scale});}
-      catch(error){if(!error?.wallsUnreadable)throw error;for(const rider of riders){reports.push(`${rider.name}: the burst's cover could not be checked; the GM decides whether it hits`);gmNotice(`${rider.name}: the burst's cover could not be checked (${failureText(error)}).`);seen.add(rider.uuid);}continue;}
+      for(const other of scene.tokens.contents)if(other.id!==token.id&&other.actor?.type==="vehicle"&&(!options.levels||levelOf(other)===levelOf(token))) {
+        const body=tokenPose(other),otherOverride=options.vehiclePoses?.get?.(other.id)??options.vehiclePoses?.[other.id];
+        if(otherOverride)body.pose=otherOverride;
+        const polygon=counterCorners(body.pose,body.length-1e-8,body.width-1e-8);
+        if(options.ignoreOriginVehicle&&overlaps(counterCorners({...point,rotation:0},1e-6,1e-6),polygon))continue;
+        if(riderPath.some(step=>overlaps(counterCorners(step,1e-6,1e-6),polygon))){shielded=true;break;}
+      }
+      if(!shielded) {
+        try{shielded=wallBlocksSight(wallsAt(token),{x:point.x*shape.scale,y:point.y*shape.scale},{x:pose.x*shape.scale,y:pose.y*shape.scale});}
+        catch(error){if(!error?.wallsUnreadable)throw error;for(const rider of riders){reports.push(`${rider.name}: the burst's cover could not be checked; the GM decides whether it hits`);gmNotice(`${rider.name}: the burst's cover could not be checked (${failureText(error)}).`);seen.add(rider.uuid);}continue;}
+      }
       if(shielded)continue;
       for(const rider of riders) {
         seen.add(rider.uuid);
@@ -1177,16 +1187,19 @@ async function processPedestrianZones(actor,token,path,state) {
     for(const zone of apmZones) {
       const proximity=zoneProximity(zone.data.kind,zone.data.load);
       const direct=zoneContact(path,0.25-1e-8,0.25-1e-8,zone),near=!direct&&zoneContact(path,0.25-1e-8,0.25-1e-8,zone,proximity);
+      const stillOn=zoneContact([shape.pose],0.25-1e-8,0.25-1e-8,zone,proximity);
       const checked=zone.data.checked??[],wasChecked=checked.includes(actor.uuid);
       if(!direct&&!near) {
         if(wasChecked)await zone.drawing.setFlag(ID,"hazard",{...zone.data,checked:checked.filter(id=>id!==actor.uuid)});
         continue;
       }
-      if(wasChecked)continue;
+      if(wasChecked) {
+        if(!stillOn)await zone.drawing.setFlag(ID,"hazard",{...zone.data,checked:checked.filter(id=>id!==actor.uuid)});
+        continue;
+      }
       const trigger=await roll("1d6"),effect=zoneEffect(zone.data.kind,{roll:trigger.total,adjacent:near,fused:fuseArmed(zone.data,state),load:zone.data.load});
       if(effect.consumed)reports.push(...await minesGoOff(token.parent,[zone],state,`triggered by ${actor.name} (${near?"adjacent":"direct"} contact, 1d6 = ${trigger.total})`));
       else {
-        const stillOn=zoneContact([shape.pose],0.25-1e-8,0.25-1e-8,zone,proximity);
         if(stillOn)await zone.drawing.setFlag(ID,"hazard",{...zone.data,checked:[...checked,actor.uuid]});
         reports.push(`${actor.name}, antipersonnel mines: ${near?"adjacent":"direct"} contact; trigger ${rollReport("1d6",trigger)}, no effect`);
       }
