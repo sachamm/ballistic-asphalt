@@ -10660,7 +10660,8 @@ type", so those come from Classic's two mines: $50 and 5 lb for an ordinary mine
   ahead of it, not behind.
 - Other ground-shot modifiers apply as they do to the spike launcher's ground shot.
 - Only ordinary and reinforced mines are entered. The page bars proximity fuses, and two mine types that are not
-  in the system. Napalm, beacon, dummy and the other mine loads are not sold for it: the page does not price them here.
+  in the system. The weapon list on p. 34 allows it "regular or napalm loads"; the napalm load is not sold for it yet.
+  Beacon, dummy and the other mine loads are not sold for it: neither page offers them.
 - It is declared with the large-bore projectile weapons, as the bag launchers on the same page are.
 
 **Not built.**
@@ -10730,3 +10731,29 @@ costs $100; it is entered as three items for people, each $100 dearer than the p
 
 Saved worlds are unchanged: `paintProof` is a new field, empty on every existing item. Tests:
 `tests/paint-proofing.test.mjs`.
+
+## Plant-shorting rocket (Compendium, second edition, 1990, pp. 34 and 77; issue #27)
+
+Entered as the weapon `plantShortRocket`: to hit 9, 1d6-1 damage, 1 DP, $500, 40 lb, 1 space, one shot, with a
+1 inch burst (p. 34). Each number was read from the page images.
+
+**The rule.** Helpers are in `module/rules/plant-short.mjs`; the effect is applied with the hit's damage, in the
+same write.
+
+- A hit that takes even one damage point off an electric power plant sets the vehicle's power units to 0.
+- A vehicle that runs on a combustion engine is not affected.
+- The same holds for a cycle, whose hits take their own route, and for the rocket fired from a tripod.
+- The plant is not otherwise harmed beyond the damage it took, and is recharged as usual.
+
+**Decisions, for Sacha to confirm.**
+- "Loses all power" is read as the plant's stored power units, including those that extra power cells add. The page
+  says batteries are not drained; the system has no battery apart from the plant's own store.
+- Only damage from the rocket's own hit counts, not its burst on people nearby.
+- It is treated as a single-shot rocket like the others: it can go on a rocket platform.
+
+**Not built.**
+- Its place in a rocket magazine, and the armor-piercing and other warheads the page lists for "all normal rockets".
+- The laser battery the page names as unaffected: it is not in the system.
+
+Saved worlds are unchanged: `plantShort` is a new field, empty on every existing item. Tests:
+`tests/plant-shorting-rocket.test.mjs`.

@@ -57,7 +57,7 @@ weapons.
 | Oil gun, paint gun | New | Ground target that places a slick; direct hit coats a vehicle | Yes | 77 |
 | Illumination launcher | New | Night penalty removed over the whole map | Yes | 77 |
 | Tank gun | New | Oversized vehicle, front or back only | No | 77 |
-| Plant-shorting rocket | New | Electric plant loses all power on any plant damage | No | 77 |
+| Plant-shorting rocket | New | Electric plant loses all power on any plant damage | Yes | 77 |
 | Radar-guided and wire-guided missiles | New | Missile counter that moves over several phases and needs line of sight | Part: both missiles; no armor-piercing ones, none on platforms or in magazines | 77 |
 | Anti-aircraft missile | New | Separate to-hit number for flying targets | No | 77 |
 | Variable rocket pod | New | One to six rockets in one action, split targets, growing penalty | No | 77 |
