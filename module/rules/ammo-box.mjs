@@ -46,6 +46,7 @@ export function boxMagazineSpec(profile,clipType="standard") {
   if(typeof profile!=="string"||!Object.hasOwn(PERSONAL_PRESETS,profile))throw new Error("Choose a hand weapon that uses ammunition magazines.");
   if(profile==="grenadeLauncher")throw new Error("A bulk ammunition box holds hand-weapon magazines; pack grenades in a cargo box of 12 grenades instead.");
   if(profile==="bazooka")throw new Error("A bulk ammunition box holds hand-weapon magazines, not single bazooka shells.");
+  if(profile==="speargun")throw new Error("A bulk ammunition box holds hand-weapon magazines, not single spears.");
   const clip=personalClip(profile,clipType);
   if(clip.system.kind!=="personalClip")throw new Error("A bulk ammunition box holds hand-weapon magazines only.");
   return {profile,clipType,ge:clip.system.ge,cost:clip.system.cost,weight:clipWeight(profile,clipType),label:clip.name,clip};

@@ -98,6 +98,12 @@ PERSONAL_PRESETS.shapedPlastique={name:"Shaped plastique",type:"component",img:"
 PERSONAL_PRESETS.detonator={name:"Detonator",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:47}}},system:{personal:true,kind:"personalDetonator",cost:50,ge:0,weight:0,spaces:0,charges:{value:1,max:1},durability:{value:1,max:1}}};
 PERSONAL_PRESETS.plunger={name:"Plunger",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:47}}},system:{personal:true,kind:"personalPlunger",cost:100,ge:1,durability:{value:1,max:1}}};
 PERSONAL_PRESETS.contactWire={name:"Contact wire",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:47}}},system:{personal:true,kind:"personalContactWire",cost:25,ge:1,charges:{value:20,max:20},durability:{value:1,max:1}}};
+// Compendium p. 47: speargun ($200 unloaded, 2 GE, to-hit 8, 2 damage, 1 shot, $15 spear, 2-second reload),
+// spare spear with line ($20, 1/3 GE), and swim fins ($50, 1 GE when carried / 0 GE when worn, 7.5 mph swim).
+PERSONAL_PRESETS.speargun=weapon("Speargun",2,"2",8,200,1,15,"none");
+PERSONAL_PRESETS.speargun.flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:47};
+PERSONAL_PRESETS.linedSpear={name:"Spear with line",type:"component",img:"systems/ballistic-asphalt/assets/weapon.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:47}}},system:{personal:true,kind:"personalShell",personalProfile:"speargun",clipType:"standard",cost:20,ge:1/3,ammunition:{value:1,max:1},durability:{value:1,max:1}}};
+PERSONAL_PRESETS.swimFins={name:"Swim fins",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:47}}},system:{personal:true,kind:"personalSwimFins",cost:50,ge:1,wearMode:"carried",durability:{value:1,max:1}}};
 // 2039 Catalog Update (1989), p. 38: a two-shot pocket pistol, $30 and $1 a shot ($32 loaded). The first one carried
 // has no bulk; each further one is 1/4 GE (personalLoad).
 PERSONAL_PRESETS.derringer=weapon("Derringer",0,"2",8,30,2,1);

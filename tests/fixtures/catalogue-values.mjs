@@ -486,7 +486,10 @@ export const PERSONAL_ENTRIES=[
     shapedPlastique:[4500,1,1],
     detonator:[50,0,1],
     plunger:[100,1,1],
-    contactWire:[25,1,1]
+    contactWire:[25,1,1],
+    speargun:[200,2,1,8,"2",1,15],
+    linedSpear:[20,1/3,1],
+    swimFins:[50,1,1]
   }},
   {publication:"compendium-2e-1990",page:48,rows:{
     portableRocketLauncher:[800,6,1,9,"2d6",4,50],
