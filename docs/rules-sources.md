@@ -2757,6 +2757,9 @@ Readings taken in play (ours, decided under Sacha's standing instruction of 2026
     Classic.
 25. A fall may be up to 100 inches, the limit a jump's drop has. A vehicle
     with no speed can fall: it drops straight down and does not rotate.
+26. The fall controls resolve the landing of a fall saved under this rule
+    set, with the landing ground chosen in the jump controls; the jump
+    landing control does the same.
 27. **Hazards met in the air (p. 152).** While a jump or fall under this rule
     set is in the air, a hazard has no control roll and does not lower the
     handling status when it happens. Its difficulty is kept with the flight
@@ -2768,9 +2771,6 @@ Readings taken in play (ours, decided under Sacha's standing instruction of 2026
     forced crash result) is not a hazard and is resolved at once. Handling
     recovers at the end of each turn as usual, as the page says. Classic
     jumps and falls roll hazards when they happen, as before.
-26. The fall controls resolve the landing of a fall saved under this rule
-    set, with the landing ground chosen in the jump controls; the jump
-    landing control does the same.
 
 ## Grenade foam, exposed rider, and destructible-object pure helpers
 
