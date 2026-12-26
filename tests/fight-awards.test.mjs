@@ -144,7 +144,7 @@ test("someone who got out of a vehicle with no named side stays on its side",()=
   const both=fightAwards({kind:"road",counts:true,vehicles:[car("A",["ann"]),beaten],people:[ann,bob],attacks});
   assert.equal(both.winner,"A");assert.ok(keys(both,"ann").includes("roadWin"));
   // Her car is beaten and she wins on foot, against two.
-  const lost=car("A",["ann"],{out:{reason:"destroyed",by:by("B",["bob"])}}),second=car("C",["cal"],{out:{reason:"destroyed",by:foot("ann")}});
+  const lost=car("A",["ann"],{aboard:[],out:{reason:"destroyed",by:by("B",["bob"])}}),second=car("C",["cal"],{out:{reason:"destroyed",by:foot("ann")}});
   const alone=fightAwards({kind:"road",counts:true,vehicles:[lost,beaten,second],people:[ann,bob,cal],attacks:[...attacks,{from:"ann",to:"C"}]});
   assert.equal(alone.winner,"A");assert.equal(alone.outnumbered,true);
   assert.ok(keys(alone,"ann").includes("roadWinOutnumbered"));assert.ok(keys(alone,"ann").includes("win"));
@@ -173,4 +173,25 @@ test("a rescued crew member's awards do not hang on the order of the vehicles",(
   const one=fightAwards(facts([beaten,rescuer,foe])),other=fightAwards(facts([rescuer,beaten,foe]));
   for(const id of ["ann","rae","bob"])assert.deepEqual(keys(one,id),keys(other,id),id);
   assert.equal(keys(one,"rae").filter(key=>key==="lostVehicle").length,1);assert.ok(keys(one,"rae").includes("arenaWin"));
+});
+
+test("a rescued crew member is on the side they came with, whatever the order, when no vehicle has a side",()=>{
+  const beaten=car("R",["rae"],{aboard:[],out:{reason:"destroyed",by:by("B",["bob"])}}),rescuer=car("A",["ann","rae"]),foe=car("B",["bob"],{out:{reason:"destroyed",by:by("A",["ann","rae"])}});
+  const facts=vehicles=>duel({vehicles,people:[person("ann",{ride:"A"}),person("rae",{ride:"R"}),person("bob",{ride:"B"})],attacks:[{from:"B",to:"R"},{from:"A",to:"B"}]});
+  const one=fightAwards(facts([beaten,rescuer,foe])),other=fightAwards(facts([foe,rescuer,beaten]));
+  for(const result of [one,other]){assert.equal(result.winner,"A");assert.equal(result.people.find(row=>row.id==="rae").winner,false);}
+  for(const id of ["ann","rae","bob"])assert.deepEqual(keys(one,id),keys(other,id),id);
+});
+
+test("a famous passenger counts only when aboard as the credited attack struck",()=>{
+  const beaten=(more,out={})=>duel({vehicles:[car("A",["ann"]),car("B",["bob","star"],{...more,out:{reason:"destroyed",by:by("A",["ann"]),...out}})],people:[person("ann"),person("bob"),person("star",{prestige:21})]});
+  assert.ok(keys(fightAwards(beaten({})),"ann").includes("famousFoe"));
+  assert.ok(!keys(fightAwards(beaten({aboard:["bob"]})),"ann").includes("famousFoe"));
+  assert.ok(keys(fightAwards(beaten({aboard:[]},{aboard:["bob","star"]})),"ann").includes("famousFoe"),"got out of the wreck afterwards");
+});
+
+test("someone who fought on foot and got back in falls with their vehicle",()=>{
+  const facts=aboard=>duel({vehicles:[car("A",["ann"]),car("B",["bob"],{aboard,out:{reason:"surrendered",by:by("A",["ann"])}})],people:[person("ann"),person("bob",{footAttack:true})],attacks:[{from:"bob",to:"A"},{from:"A",to:"B"}]});
+  assert.equal(fightAwards(facts(["bob"])).winner,"A");
+  assert.equal(fightAwards(facts([])).winner,null,"on foot, he is still in the fight");
 });
