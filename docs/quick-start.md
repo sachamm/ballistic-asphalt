@@ -492,8 +492,10 @@ A vehicle in the air hits what its path and height meet:
 - **Falling or vaulting.** It hits people on foot it comes down to, and anyone
   under it when it lands. A vehicle at its height refuses the move, and a wall
   or obstacle at its height is reported; the GM puts the counter at contact and
-  resolves either with the collision controls. A vehicle counts as 3 ft high
-  and a person as 5 ft. A wall or obstacle is as high as its Region's elevation
+  resolves either with the collision controls. A vehicle is as high as its body (3.75 ft
+  for a cycle, trike, subcompact or compact; 5.6 ft for a mid-size car, sedan,
+  luxury car or station wagon; 7.5 ft for a pickup, camper or van) and a
+  person is 5 ft. A wall or obstacle is as high as its Region's elevation
   range, so give those Regions both a bottom and a top elevation; one without
   either is reported for the GM to decide. What the vehicle clears is not hit.
 - **Jumping.** A jump rises at its ramp's angle and comes down at its end, and

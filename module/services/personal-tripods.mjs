@@ -331,9 +331,9 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         approaching: headingsApproaching(first.rotation,second.rotation)
       });
       if ((local.specialAimBlocked && speed) || local.firePenalty === null) throw new Error("The vehicle's current movement prevents aimed fire.");
-      // Issue #225: traced in 3D, from a pedestrian's 5 ft (a tripod fired from a vehicle shoots from its body, 3 ft) to the target point.
+      // Issue #225: traced in 3D, from a pedestrian's 5 ft (a tripod fired from a vehicle shoots from half its height, #37) to the target point.
       const clouds = sceneCloudVolumes(source.parent, sourceShape.scale, roadZones);
-      const crossedCloud = cloudLineDistance({...first, z: counterElevation(source) + firingHeight({pedestrian: !carrier})}, {...impact, z: counterElevation(target) + targetHeight({pedestrian: person, part})}, clouds);
+      const crossedCloud = cloudLineDistance({...first, z: counterElevation(source) + firingHeight({pedestrian: !carrier, vehicle: carrier})}, {...impact, z: counterElevation(target) + targetHeight({pedestrian: person, part, vehicle: target.actor})}, clouds);
       if (energy && !data.infrared && crossedCloud > 1e-9) throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
       const cloudMeasures = cloudSteps(crossedCloud);
       const sustained = !carried && data.lastFired === `${state.id}:${state.turn - 1}` && data.lastTarget === target.uuid ? data.sustained ?? 0 : 0;
