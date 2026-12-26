@@ -8,7 +8,8 @@ import {conditionDifficulty,weatherDifficulty} from "./conditions.mjs";
 import {slickSlip} from "./racing-slicks.mjs";
 import {dragManeuverRefusal} from "./drag-racing.mjs";
 import {isHoverBody} from "./hovercraft.mjs";
-import {helicopterClimbDeduction} from "./helicopters.mjs";
+import {helicopterClimbDeduction,helicopterManeuverLimit,helicopterMoveKind} from "./helicopters.mjs";
+import {FEET_PER_INCH} from "./jumping.mjs";
 import {isOversizedBody} from "./oversized.mjs";
 import {towingManeuverRefusal} from "./trailer-movement.mjs";
 import {ICE_DIFFICULTY} from "./ice.mjs";
@@ -48,6 +49,11 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   if(driverBusy&&payload.kind!=="straight")throw new Error("The driver is busy with a door or seat action.");
   if(substituteRefusal&&payload.kind!=="straight")throw new Error(substituteRefusal);
   const early=movementOrderRefusal(participants,{speed:Math.abs(speed),onFoot:false,reflexes});if(early)throw new MovePlanRejection(early.code,early.message);
+  const poweredFlight=Boolean(local.heli?.airborne);
+  if(poweredFlight&&SPECIAL_MANEUVERS.includes(payload.kind)) {
+    const heliSpecial=helicopterManeuverLimit(payload.kind,0,{speed,reverse:speed<0});
+    if(!heliSpecial.allowed)throw new MovePlanRejection("helicopter-maneuver",heliSpecial.reason);
+  }
   const special=SPECIAL_MANEUVERS.includes(payload.kind)?specialManeuver({...payload,speed,turnStartSpeed:local.turnStartSpeed,body}):null;
   const maneuverBase=(special?.difficulty??skid?.difficulty??maneuverDifficulty({...payload,reverse:speed<0}))+(payload.kind==="straight"?0:aerodynamicDifficulty(items,speed));
   // Classic p. 59: a driver blinded by a searchlight makes every maneuver at +D3.
@@ -68,8 +74,8 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // From where the vehicle leaves the ground (a fall under way, or a drop on this move), nothing on the ground
   // touches it and only what its height meets is hit (#37; Sacha's ruling of 2026-12-25).
   // Powered flight (airborne helicopter/grasshopper) stays above ground contacts, terrain, and banked turns.
-  const poweredFlight=Boolean(local.heli?.airborne);
-  const travel=flight?jumpTravel(path,flightAtSpeed(airborne,speed),payload.distance,stamp):poweredFlight?{ground:null,air:path}:splitTravel({path,falling,support,stamp,spent:local.spent??0,allowance:spent.allowance,distance:payload.distance,length:geometry.length,width:geometry.width});
+  const heliAltitudeFeet=poweredFlight?Math.max(0,Number(local.heli?.altitude??0))*FEET_PER_INCH:0;
+  const travel=flight?jumpTravel(path,flightAtSpeed(airborne,speed),payload.distance,stamp):poweredFlight?{ground:null,air:path,fall:{dropFeet:0,feetAt:()=>heliAltitudeFeet}}:splitTravel({path,falling,support,stamp,spent:local.spent??0,allowance:spent.allowance,distance:payload.distance,length:geometry.length,width:geometry.width});
   const groundPath=poweredFlight?null:(travel?.ground??null);
   // Sacha, 2026-12-23 (#245): the move already uses the surface it crosses onto: the worst surface any part of the
   // counter touches along the path, and +D1 for a maneuver whose wheels are on different surfaces anywhere along
@@ -88,6 +94,12 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // is refused if any part of its path is in water. Reversing (+D1) and road
   // modifiers are modifications, so they are left out of that difficulty.
   const base=special?.difficulty??skid?.difficulty??maneuverDifficulty({...payload,reverse:false,road:0});
+  // Compendium 1990 p. 26: airborne helicopters and grasshoppers may only perform flight maneuvers up to D3 unmodified.
+  if(poweredFlight) {
+    const heliCheck=helicopterManeuverLimit(helicopterMoveKind(payload),base,{speed,reverse:speed<0});
+    if(!heliCheck.allowed)throw new MovePlanRejection("helicopter-maneuver",heliCheck.reason);
+    if(payload.kind!=="straight")difficulty=Math.max(0,heliCheck.difficulty+weatherDifficulty(moveConditions))+blinded+substituteDifficulty;
+  }
   // Compendium 1990 p. 75: lift-body drag racers and rail dragsters cap unmodified maneuver difficulty by speed.
   const dragRefusal=dragManeuverRefusal(body,speed,{kind:payload.kind,baseDifficulty:base});
   if(dragRefusal)throw new MovePlanRejection("drag-maneuver",dragRefusal);
@@ -125,7 +137,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   if(icy)difficulty+=ICE_DIFFICULTY;
   // Racing slicks make a maneuver on oil, rain, snow or ice D4 harder in all (Compendium 1990 p. 54). A counter
   // in flight is on no surface.
-  if(payload.kind!=="straight"&&!flight)difficulty+=slickSlip(slick,(oily?2:0)+(icy?ICE_DIFFICULTY:0)+weatherDifficulty(moveConditions));
+  if(payload.kind!=="straight"&&!flight&&!poweredFlight)difficulty+=slickSlip(slick,(oily?2:0)+(icy?ICE_DIFFICULTY:0)+weatherDifficulty(moveConditions));
   // A counter in flight passes over ground counters; the GM adjudicates a
   // landing on another counter with the collision tools. Likewise a grounded
   // counter passes under a counter in flight until that one lands.

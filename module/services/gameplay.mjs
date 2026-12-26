@@ -126,7 +126,7 @@ import {BOAT_ACTIONS,boatAction,boatEndTurn,recordBoatMove,preserveBoatState,boa
 import {isWaterBody} from "../rules/boats.mjs";
 import {HOVER_ACTIONS,hoverAction,hoverEndTurn,preserveHoverState,hoverAccelerationRefusal,hoverManeuverModifier,hoverHandlingPenalty} from "./hovercraft.mjs";
 import {isHoverBody} from "../rules/hovercraft.mjs";
-import {HELICOPTER_ACTIONS,isAirCapable,helicopterAction,heliEndTurn,preserveHelicopterState,heliSpeedRefusal,heliRecomputeClimbForSpeed,heliHandlingBonus,heliManeuverModifier,heliHazardReduction,heliEffectiveTopSpeed,heliEffectivePerformance,heliBombBayOpen,heliResolveHazard,heliResolveManeuver,heliForcedCrash} from "./helicopters.mjs";
+import {HELICOPTER_ACTIONS,isAirCapable,helicopterAction,heliEndTurn,preserveHelicopterState,heliSpeedRefusal,heliRecomputeClimbForSpeed,heliHandlingBonus,heliManeuverModifier,heliHazardReduction,heliEffectiveTopSpeed,heliEffectivePerformance,heliBombBayOpen,heliRetractedWheelRefusal,heliResolveHazard,heliResolveManeuver,heliForcedCrash} from "./helicopters.mjs";
 import {isHelicopterBody,helicopterClimbDeduction,helicopterDecelerateCheck} from "../rules/helicopters.mjs";
 import {ejectPods,placeLostPod} from "./pod-ejection.mjs";
 import {targetRack,damageRack,loadRack} from "./cargo-racks.mjs";
@@ -1747,7 +1747,7 @@ function vehiclesNear(token,state) {
     // One in a jump is as high as its arc puts it; where the arc is not known it is passed under, as before.
     // A Catalog jump is as high as its phases have left it, above the ground it will land on.
     let aloft=null,drop=0;if(counterInFlight(other)){try{const flight=readAirborne(turnState.airborne);if(isCatalogFlight(flight)){aloft=catalogHeightFeet(flight,phaseStamp(state),movedThisPhase(other.actor,state));drop=catalogDropFeet(flight);}else aloft=flight?jumpHeightFeet(flight,flight.flownInches):null;}catch{aloft=null;}}
-    return {document:other,...tokenPose(other),name:other.name??other.actor.name,height:vehicleBodyHeight(other),...(elevation?{elevation}:{}),...(counterInFlight(other)?(aloft===null?{airborne:true}:{fall:{dropFeet:drop,feet:aloft}}):{}),
+    return {document:other,...tokenPose(other),name:other.name??other.actor.name,height:vehicleBodyHeight(other),...(elevation?{elevation}:{}),...(counterInFlight(other)?(aloft===null?{airborne:true}:{fall:{dropFeet:drop,feet:aloft}}):!falling&&turnState.heli?.airborne?{fall:{dropFeet:0,feet:Math.max(0,Number(turnState.heli.altitude??0))*15}}:{}),
       ...(falling?{fall:{dropFeet:falling.heightInches*15,feet:fallHeightFeet(falling.heightInches,phaseStamp(state)-phaseStamp(falling.departure)+moved)}}:{})};
   });
 }
@@ -5313,6 +5313,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(roofPerson(payload.targetType)&&(ground||pedestrian))throw new Error("Choose a vehicle with exposed crew.");
   const roofTarget=roofPerson(payload.targetType)?targetRoofPerson(payload.targetType,target.actor,occupants(target.actor,state),state,payload.crewPosition):null;
   const rider=payload.targetType==="rider"?targetRider(target.actor,side,occupants(target.actor,state),inArc(second,first,side)):null;
+  if(payload.targetType==="tire"){const gearRefusal=heliRetractedWheelRefusal(target.actor);if(gearRefusal)throw new Error(gearRefusal);}
   const tire=payload.targetType==="tire"?finite(payload.tire??0,"Target tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
   const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose},tire).modifier;
   // A pod on top is aimed at as a turret is (Compendium 1990 p. 83).

@@ -217,6 +217,16 @@ export function heliBombBayOpen(system) {
   return isAirCapable(system?.design) && system?.turnState?.heli?.bombBayState === "open";
 }
 
+// Retracted landing gear wheels are shielded behind underbody armor and cannot be targeted directly (p. 73).
+export function heliRetractedWheelRefusal(actor) {
+  if (!actor || actor.type !== "vehicle") return null;
+  if (!isAirCapable(actor.system?.design)) return null;
+  if (actor.system?.turnState?.heli?.gearState === "retracted") {
+    return "Landing gear is retracted; wheels are protected behind underbody armor and cannot be targeted directly.";
+  }
+  return null;
+}
+
 // Summary object for record-sheet display.
 export function helicopterSheetStatus(system) {
   const design = system?.design;
@@ -381,10 +391,7 @@ export async function heliResolveHazard(actor, difficulty, state, {driver = null
     ...grounded.patch,
     "system.handling": finalHandling,
     ...(nextHazard ? {"system.turnState.hazard": replace(nextHazard)} : {}),
-    ...(ctrl.crash ? {
-      "system.turnState.firePenalty": ctrl.crash.firePenalty,
-      "system.turnState.specialAimBlocked": ctrl.crash.firePenalty === null
-    } : {})
+    ...(ctrl.crash ? {"system.turnState.firePenalty": ctrl.crash.firePenalty} : {})
   };
   const saved = await confirmedWrite(
     () => actor.update(patch),
@@ -418,10 +425,7 @@ export async function heliResolveManeuver(actor, difficulty, state, {driver = nu
     "system.turnState.heli": replace(heli),
     ...grounded.patch,
     "system.handling": finalHandling,
-    ...(ctrl.crash ? {
-      "system.turnState.firePenalty": ctrl.crash.firePenalty,
-      "system.turnState.specialAimBlocked": ctrl.crash.firePenalty === null
-    } : {})
+    ...(ctrl.crash ? {"system.turnState.firePenalty": ctrl.crash.firePenalty} : {})
   };
   const saved = await confirmedWrite(
     () => actor.update(patch),
@@ -459,7 +463,6 @@ export async function heliForcedCrash(actor, {speed, difficulty = 3, skill = 0, 
     ...grounded.patch,
     "system.turnState.heli": replace(heli),
     "system.turnState.firePenalty": outcome.result.firePenalty,
-    "system.turnState.specialAimBlocked": outcome.result.firePenalty === null,
     ...(nextHandling !== (actor.system.handling ?? 0) ? {"system.handling": nextHandling} : {})
   };
   const expectedSpeed = patch["system.speed"];
@@ -725,10 +728,7 @@ export async function helicopterAction(actor, action, payload, state, user, deps
       ...landedGrasshopperPatch,
       ...(nextSpeed !== (actor.system.speed ?? 0) ? {"system.speed": nextSpeed} : {}),
       ...(nextHandling !== (actor.system.handling ?? 0) ? {"system.handling": nextHandling} : {}),
-      ...(crash ? {
-        "system.turnState.firePenalty": crash.firePenalty,
-        "system.turnState.specialAimBlocked": crash.firePenalty === null
-      } : {})
+      ...(crash ? {"system.turnState.firePenalty": crash.firePenalty} : {})
     };
     const saved = await confirmedWrite(
       () => actor.update(patch),
@@ -892,10 +892,7 @@ export async function helicopterAction(actor, action, payload, state, user, deps
       ...grounded.patch,
       ...(tirePatch ? {"system.tires": tirePatch} : {}),
       ...(nextHandling !== (actor.system.handling ?? 0) ? {"system.handling": nextHandling} : {}),
-      ...(ctrl.crash ? {
-        "system.turnState.firePenalty": ctrl.crash.firePenalty,
-        "system.turnState.specialAimBlocked": ctrl.crash.firePenalty === null
-      } : {})
+      ...(ctrl.crash ? {"system.turnState.firePenalty": ctrl.crash.firePenalty} : {})
     };
     const saved = await confirmedWrite(
       () => actor.update(patch),
@@ -932,7 +929,6 @@ export async function helicopterAction(actor, action, payload, state, user, deps
       "system.turnState.heli": replace(next),
       ...grounded.patch,
       "system.turnState.firePenalty": outcome.result.firePenalty,
-      "system.turnState.specialAimBlocked": outcome.result.firePenalty === null,
       ...(nextHandling !== (actor.system.handling ?? 0) ? {"system.handling": nextHandling} : {})
     };
     const saved = await confirmedWrite(
@@ -941,7 +937,6 @@ export async function helicopterAction(actor, action, payload, state, user, deps
         && (actor.system.handling ?? 0) === nextHandling
         && (!outcome.grounded || (actor.system.speed ?? 0) === 0)
         && actor.system.turnState?.firePenalty === outcome.result.firePenalty
-        && Boolean(actor.system.turnState?.specialAimBlocked) === (outcome.result.firePenalty === null)
     );
     if (!saved.saved) throw new Error(`${actor.name}: Crash Table 4 outcome was not saved.`);
     return `${actor.name}: ${outcome.note}${outcome.result.firePenalty === null ? "; no aimed fire" : outcome.result.firePenalty < 0 ? `; fire ${outcome.result.firePenalty}` : ""}.`;
@@ -1117,7 +1112,6 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
       changed = true;
       const crashOutcome = await applyCrashTable4({actor, heli, speed, difficulty: 3, skill: pilotSkill, roll});
       update["system.turnState.firePenalty"] = crashOutcome.result.firePenalty;
-      update["system.turnState.specialAimBlocked"] = crashOutcome.result.firePenalty === null;
       if (crashOutcome.result.kind === "spinout" || crashOutcome.result.rotorsFail || heli.rotorsFailed) {
         update["system.handling"] = -6;
       }

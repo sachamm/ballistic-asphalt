@@ -2,7 +2,7 @@
 // Gameplay service tests for Compendium helicopters and grasshoppers in play (#28 Track C).
 import test, {beforeEach, after} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay, vehicle, driver, token, command} from "./support/gameplay-fixture.mjs";
+import {resetGameplay, vehicle, driver, token, gun, command} from "./support/gameplay-fixture.mjs";
 import {execute, encounter, phaseKey} from "../module/services/gameplay.mjs";
 import {BODIES} from "../module/rules/construction.mjs";
 import {BOAT_HULLS, boatBodyRow} from "../module/rules/boats.mjs";
@@ -299,7 +299,7 @@ test("heliDamagePart, heliCrash, CACR blades, pontoon sinking and autorotation w
   assert.equal(craft.system.turnState.heli.diveSpeed, 10);
   assert.equal(craft.system.turnState.heli.rotorsDamaged, true);
   assert.equal(craft.system.turnState.firePenalty, null);
-  assert.equal(craft.system.turnState.specialAimBlocked, true);
+  assert.equal(Boolean(craft.system.turnState.specialAimBlocked), false);
 
   // Engine-out autorotation at turn end: slows by EXACTLY 5 mph (not 10 mph!) and drops 0.5" altitude + Crash Table 4 + damaged rotor check!
   await craft.update({"system.ignition.running": false, "system.speed": 30, "system.turnState.heli.diveSpeed": 0});
@@ -769,4 +769,84 @@ test("Codex P2 fixes: climb horizontal deduction, >10 mph decel Crash Table 4, a
   assert.equal(hopper.system.turnState.heli.airborne, false);
   assert.equal(hopper.system.speed, 0);
   assert.equal(hopper.system.handling, -5); // preserved post-crash -5, never raised to ground HC 1!
+});
+
+test("Codex round-3 P2 fixes: powered-flight height metadata, airborne maneuver limits, retracted-gear tire targeting, and crash fire block expiry", async () => {
+  const pilot = driver("Pilot");
+  pilot.system.campaign = {skills: [{key: "helicopterPilot", level: 1}]};
+  const craft = vehicle("AirborneHeli", pilot);
+  const carDriver = driver("Car Driver");
+  const car = vehicle("Ground Target", carDriver);
+  game.actors.push(pilot, craft, carDriver, car);
+  craft.system.design = {...craft.system.design, body: "heliSmall", plant: "heliSmall", wheels: 3, retractableLandingGear: true};
+  for (const face of ["front", "rear", "left", "right", "top", "underbody"]) {
+    craft.system.armor[face] = {value: 10, max: 10, metal: 0, metalMax: 0};
+  }
+  const heliMg = await gun(craft);
+  const carMg = await gun(car);
+  await command("build", craft, {});
+  await command("build", car, {});
+  const tok = token(craft, 500, 500, 0);
+  const carTok = token(car, 500, 450, 0); // 0.5" north of craft at (500, 500)
+  await command("start", craft, {participants: [craft.uuid, car.uuid]});
+
+  // 14. Powered flight supplies altitude height metadata: helicopter at 3" flies over a ground vehicle without throwing!
+  await craft.update({
+    "system.speed": 40,
+    "system.handling": 2,
+    "system.turnState.heli": {
+      airborne: true, altitude: 3, diveSpeed: 0, flightPhase: "airborne", warmedUp: true,
+      mainRotorDP: 5, mainRotorMaxDP: 5, tailRotorDP: 3, tailRotorMaxDP: 3,
+      rotorsDamaged: false, rotorsFailed: false, tailRotorLost: false,
+      skidDPs: [0, 0], pontoonDPs: [0, 0], onWater: false, pontoonSinkTurnsLeft: null,
+      gearState: "retracted", gearTurnsLeft: 0, bombBayState: "closed", bombBayTurnsLeft: 0,
+      winchCableDP: 10, dustingActive: false
+    },
+    "system.turnState.phase": phaseKey(encounter()),
+    "system.turnState.spent": 0
+  });
+  await car.update({"system.speed": 0});
+  const flyOver = await command("move", craft, {kind: "straight", distance: 1, tokenUuid: tok.uuid, phase: phaseKey(encounter())});
+  assert.match(flyOver, /moved 1 inches/i);
+
+  // 15. Airborne maneuver restrictions reject maneuvers > D3 unmodified and disallowed ground maneuvers before saving!
+  await craft.update({"system.turnState.spent": 0, "system.turnState.maneuvered": false});
+  await assert.rejects(
+    command("move", craft, {kind: "bend", angle: 75, distance: 1, tokenUuid: tok.uuid, phase: phaseKey(encounter())}),
+    /harder than D3/i
+  );
+  await assert.rejects(
+    command("move", craft, {kind: "controlledSkid", angle: 15, skid: 0.25, distance: 1, tokenUuid: tok.uuid, phase: phaseKey(encounter())}),
+    /cannot perform controlledSkid/i
+  );
+  await assert.rejects(
+    command("move", craft, {kind: "bootlegger", angle: 90, distance: 1, tokenUuid: tok.uuid, phase: phaseKey(encounter())}),
+    /cannot perform bootlegger/i
+  );
+
+  // 16. Retracted landing gear protects wheels from ordinary weapon attacks with targetType: "tire"!
+  await carTok.update({x: 500, y: 700, rotation: 0}); // facing north toward craft
+  await tok.update({x: 500, y: 500, rotation: 180}); // facing south toward carTok
+  await craft.update({"system.turnState.spent": 1});
+  await assert.rejects(
+    command("attack", car, {itemId: carMg.id, targetUuid: tok.uuid, targetType: "tire", tire: 0, phase: phaseKey(encounter())}),
+    /retracted.*cannot be targeted/i
+  );
+
+  // 17. Crash Table 4 firing block (firePenalty = null) blocks aimed fire on the crash turn and expires cleanly at turn boundary!
+  queueRolls(11, 2); // divingVeer -> firePenalty = null; rotor check ok
+  await command("heliCrash", craft, {difficulty: 3, skill: 0});
+  assert.equal(craft.system.turnState.firePenalty, null);
+  assert.equal(Boolean(craft.system.turnState.specialAimBlocked), false);
+  await assert.rejects(
+    command("attack", craft, {itemId: heliMg.id, targetUuid: carTok.uuid, targetType: "body", phase: phaseKey(encounter())}),
+    /crash prevents aimed fire/i
+  );
+  await advanceTurn(craft, car);
+  assert.equal(craft.system.speed > 0, true);
+  assert.equal(craft.system.turnState.firePenalty, 0);
+  await command("skipMovement", craft, {});
+  queueRolls(12, 4); // aimed fire succeeds on the next turn without stopping!
+  const firedAfterTurn = await command("attack", craft, {itemId: heliMg.id, targetUuid: carTok.uuid, targetType: "body", phase: phaseKey(encounter())});
+  assert.match(firedAfterTurn, new RegExp(heliMg.name, "i"));
 });

@@ -449,6 +449,17 @@ export const HELICOPTER_MAX_CLIMB_PER_TURN = 0.5;
 export const HELICOPTER_MAX_REGULAR_DESCENT_PER_TURN = 0.5;
 export const HELICOPTER_MAX_DIVE_ACCEL_PER_TURN = 10;
 
+// Maps ordinary vehicle movement payload kinds to Compendium p. 26 helicopter maneuver kinds.
+export function helicopterMoveKind(payload) {
+  const kind = payload?.kind ?? "straight";
+  if (kind === "straight") return "straight";
+  if (kind === "bend") return "coordinatedTurn";
+  if (kind === "swerve") return "veer";
+  if (kind === "drift") return Math.abs(payload?.drift ?? 0.25) <= 0.25 ? "shift" : "drift";
+  if (kind === "pivot") return "rotate";
+  return kind;
+}
+
 export function helicopterManeuverLimit(kind, baseDifficulty, {speed = 0, reverse = false, maneuverFoils = 0} = {}) {
   finite(baseDifficulty, "Base maneuver difficulty", {min: 0, integer: true});
   const absSpeed = nonnegative(Math.abs(speed), "Speed");

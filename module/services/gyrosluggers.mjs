@@ -28,6 +28,7 @@ import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {fieldLevelData,blastLevels} from "../rules/field-levels.mjs";
 import {choice,finite} from "../rules/validation.mjs";
+import {heliRetractedWheelRefusal} from "./helicopters.mjs";
 import {requireAllowedPreset} from "../rules/publications.mjs";
 import {counterLayout,isLongBody,longAim} from "../rules/armor-locations.mjs";
 import {worldPublications} from "./publications.mjs";
@@ -305,6 +306,7 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
   const side=person?"front":long?long.side:choice(payload.side||autoSide,["front","rear","left","right"],"target facing");
   const sideBearing={front:0,right:90,rear:180,left:270}[side];
   if(!person&&(long?!long.visible:Math.abs(((targetBearing(impact,origin)-sideBearing+540)%360)-180)>90))throw new Error("The requested armor facing is hidden.");
+  if(part==="tire"){const gearRefusal=heliRetractedWheelRefusal(target.actor);if(gearRefusal)throw new Error(gearRefusal);}
   const tire=part==="tire"?finite(payload.tire??0,"Tire index",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
   const vision=personalVision(actor,{night:state.nightCombat});
   const lit=grenadeSearchlight(state,{scene,point:impact,night:vision.night,firerVehicleUuid:carrier?.uuid,tokenPose,firer:actor});
