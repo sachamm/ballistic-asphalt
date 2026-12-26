@@ -17,6 +17,9 @@
   it: $500, 100 lb, 1 space, 2 damage points, 5 shells, mounted on top.
   A shell needs no target. It removes the night penalty over the whole
   scene for the rest of the encounter.
+- The "This phase" panel shows players token names, as far as they may see
+  them, instead of Actor names, and leaves out the GM's reconcile notes.
+  This only hides them from view; Foundry still sends the records.
 - Mine thrower (Compendium, 1990, p. 77), for worlds that allow it: $2,250,
   275 lb, 3 spaces, 3 damage points, 5 shots, with ordinary or reinforced
   mines. Aimed at a ground square up to 2 inches away, a hit lays a mine

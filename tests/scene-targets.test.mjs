@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import{test}from"node:test";import assert from"node:assert/strict";
-import{sceneTargetView,chooseSceneTarget,requireSceneTarget}from"../module/sheets/scene-targets.mjs";
+import{participantLabel,sceneTargetView,chooseSceneTarget,requireSceneTarget}from"../module/sheets/scene-targets.mjs";
 const displayModes={NONE:0,CONTROL:10,OWNER_HOVER:20,HOVER:30,OWNER:40,ALWAYS:50};
 const token=(id,options={})=>({isVisible:true,isOwner:false,actor:{type:"vehicle"},document:{id,uuid:`Scene.s.Token.${id}`,parent:{id:"s"},name:id,displayName:50,x:0,y:0,...options.document},...Object.fromEntries(Object.entries(options).filter(([key])=>key!=="document"))});
 const snapshot=(tokens,options={})=>({ready:true,sceneId:"s",tokens,targeted:[],isGM:false,displayModes,...options});
@@ -53,6 +53,20 @@ test("selection identity does not depend on option order or duplicate names",()=
 });
 test("untrusted display text is returned as text data without being interpreted as markup",()=>{
   const name='<img src=x onerror="fail()">',row=sceneTargetView(snapshot([token("a",{document:{name}})])).options[1];assert.equal(row.label,`${name} · Vehicle`);
+});
+
+test("a player's label for a participant is its token's name as Scene target would show it, never the Actor's",()=>{
+  const actor=(uuid,extra={})=>Object.defineProperty({uuid,type:"vehicle",...extra},"name",{get(){throw Error("Actor name read");}});
+  const mark=(name,who,options={})=>token(name,{...options,actor:who});
+  const a=actor("A");
+  assert.equal(participantLabel(a,snapshot([mark("Red coupe",a)])),"Red coupe");
+  assert.equal(participantLabel(a,snapshot([mark("Red coupe",a,{document:{displayName:0}})])),"a vehicle");
+  assert.equal(participantLabel({...{uuid:"P",type:"driver"}},snapshot([mark("Bob",{uuid:"P",type:"driver"},{document:{displayName:0}})])),"a person");
+  for(const options of [{document:{hidden:true}},{isVisible:false},{document:{isSecret:true}},{document:{parent:{id:"other"}}},{isPreview:true}])assert.equal(participantLabel(a,snapshot([mark("Ambush",a,options)])),"another participant",JSON.stringify(options));
+  assert.equal(participantLabel(a,snapshot([],{ready:false})),"another participant");
+  // The owner keeps their own token's name whatever others may see of it.
+  const mine=actor("M",{isOwner:true});assert.equal(participantLabel(mine,snapshot([mark("My van",mine,{isVisible:false,document:{displayName:0}})])),"My van");
+  assert.equal(participantLabel({uuid:"N",type:"vehicle",isOwner:true,name:"Parked van"},snapshot([])),"Parked van");
 });
 
 test("token-targeted actions admit exactly one currently visible target",()=>{
