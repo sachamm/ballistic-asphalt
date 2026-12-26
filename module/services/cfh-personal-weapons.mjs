@@ -266,24 +266,30 @@ export async function finishRifleGrenadeOperation(actor, operation, state) {
   }
   if (op.kind === "rifleGrenadeAttach") {
     const grenade = actor.items.get(op.grenadeId);
-    if (!grenade || (grenade.system.charges?.value ?? 0) < 1 || attachedRifleGrenade(weapon)) {
-      await actor.update({"system.personalOperation": replace({})});
-      return `${actor.name}: rifle-grenade attachment cancelled (grenade unavailable).`;
+    let attachPlan = null;
+    try {
+      if (grenade) attachPlan = planRifleGrenadeAttach(weapon, grenade);
+    } catch {
+      attachPlan = null;
     }
-    const nextWeaponGe = (weapon.system.ge ?? 0) + (op.grenadeData.ge ?? 1);
+    if (!attachPlan) {
+      await actor.update({"system.personalOperation": replace({})});
+      return `${actor.name}: rifle-grenade attachment cancelled (rifle or grenade unavailable).`;
+    }
+    const nextWeaponGe = (weapon.system.ge ?? 0) + (attachPlan.grenadeData.ge ?? 1);
     await savePerson(
       actor,
       {
         "system.personalOperation": replace({}),
         items: [
-          itemPatch(weapon, {"system.rifleGrenade": replace(op.grenadeData), "system.ge": nextWeaponGe}),
+          itemPatch(weapon, {"system.rifleGrenade": replace(attachPlan.grenadeData), "system.ge": nextWeaponGe}),
           itemPatch(grenade, {"system.charges.value": 0, "system.ge": 0})
         ]
       },
       () => Boolean(attachedRifleGrenade(weapon)) && !actor.system.personalOperation?.kind,
       `completing rifle-grenade attachment on ${weapon.name}`
     );
-    return `${actor.name}: attached ${op.grenadeData.name} to ${weapon.name}; normal rifle fire is blocked until launched or removed.`;
+    return `${actor.name}: attached ${attachPlan.grenadeData.name} to ${weapon.name}; normal rifle fire is blocked until launched or removed.`;
   }
   const removed = attachedRifleGrenade(weapon) ?? op.grenadeData;
   const restoredGe = removed.ge ?? 1;
@@ -507,7 +513,8 @@ export async function advanceNeedleDrugs(state, {roll}) {
         await savePerson(person, {"system.needleDrug": replace({...aff, active: false, lastTurn: state.turn})}, () => person.system.needleDrug?.active === false, `${person.name}'s needle cleanup`);
         continue;
       }
-      const sleepDie = aff.drug === "soporific" ? (await roll("1d6")).total : 3;
+      const needsSleepRoll = aff.drug === "soporific" && Math.max(0, (aff.remaining ?? 0) - 1) <= 0;
+      const sleepDie = needsSleepRoll ? (await roll("1d6")).total : 3;
       const step = advanceNeedleDrug(aff, {health: person.system.health?.value ?? 3, sleepDie});
       const nextAffliction = {...step.affliction, lastTurn: state.turn};
       const patch = {"system.needleDrug": replace(nextAffliction)};
