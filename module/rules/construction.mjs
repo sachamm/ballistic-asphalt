@@ -28,6 +28,7 @@ import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
 import {DRAG_BODIES,DRAG_RACERS_OFFERED,DRAGSTER_FRONT_WEAPON_SPACES,DRAGSTER_FRONT_WEAPON_REFUSAL,ENGINE_POSITIONS,FRONT_SLICK_REFUSAL,dragBodyRow,dragRacerAcceleration,isDragRacer,isDragster,isSmallWheel} from "./drag-racing.mjs";
 import {CAR_TRAILERS,FLATBED_BOX_SPACES,TRAILERS_OFFERED,dumperWeaponLimit,flatbedBoxSums,hitchConstruction,isCarTrailer,isFlatbedTrailer,isLongCarTrailer,isVanTrailer,tankerLocationMeetsMinimum,trailerArmorPlaces,trailerBodyRow,trailerConversionStats,trailerMaxTurrets,trailerTireMismatch,trailerTongueDP,trailerTurretCapacity,trailerWheels} from "./car-trailers.mjs";
+import {RIGS_OFFERED,RIG_LOCKED,TRACTOR_BODIES,SEMI_TRAILERS,TRACTOR_SOLO_HC,TRACTOR_COUPLED_HC,TRACTOR_NEEDS_BIG_PLANT,SLEEPER_AREA_SPACES,FIFTH_WHEEL_DP,LANDING_LEG_DP,isTractorBody,isSleeperTractor,isSemiTrailer,isSemiFlatbed,isTractorPlant,tractorBodyRow,semiTrailerBodyRow,semiTrailerWheels,semiTurretCapacity,semiMaxTurrets,fifthWheelGuardConstruction,semiFlatbedBoxSums,kingpinConstruction,rampsConstruction,emergencyPlateConstruction,windjammerConstruction,hasRigOptions,builtRig,rigRecordChanged,semiTrailerErrors} from "./big-rigs.mjs";
 import {slickHandlingBonus} from "./racing-slicks.mjs";
 import {BASE_FACINGS,CAB_FACINGS,bodyFacings,isBackHalf,isBedFacing,isLongBody,tallBed} from "./armor-locations.mjs";
 import {CAB_DOORS_COST,BUSES_OFFERED,BUS_BODIES,BUS_NEEDS_TRUCK_PLANT,TRUCK_PLANT_NEEDS_BUS,TRUCK_ENGINE_NEEDS_BUS,busBodyRow,isTruckPlant,BUS_REFUSED_KINDS,BUS_PASSENGER_SPACES,BUS_PASSENGER_WEIGHT,OVERSIZED_HANDLING_CLASS,OVERSIZED_WHEELS,TRUCK_PLANTS,TRUCK_TIRES,isBusBody,oversizedAcceleration,oversizedTopSpeed,TRUCKS_OFFERED,TRUCK_CABS,TRUCK_REFUSED_KINDS,TRUCK_NEEDS_TRUCK_PLANT,OPEN_BED_BOX_SPACES,TIPPER_WEAPON_SPACES,CREW_SPACES,isTruckCab,truckCabRow,truckBedSums,openBedBoxSums} from "./oversized.mjs";
@@ -85,6 +86,10 @@ if(TRUCKS_OFFERED)for(const body of Object.keys(TRUCK_CABS))BODIES[body]=truckCa
 if(DRAG_RACERS_OFFERED)for(const body of Object.keys(DRAG_BODIES))BODIES[body]=dragBodyRow(body);
 // Car trailers (Compendium 1990 pp. 58-59); see TRAILERS_OFFERED.
 if(TRAILERS_OFFERED)for(const body of Object.keys(CAR_TRAILERS))BODIES[body]=trailerBodyRow(body);
+if(RIGS_OFFERED) {
+  for(const body of Object.keys(TRACTOR_BODIES))BODIES[body]=tractorBodyRow(body);
+  for(const body of Object.keys(SEMI_TRAILERS))BODIES[body]=semiTrailerBodyRow(body);
+}
 // Boats and personal watercraft (Compendium 1990 pp. 65, 68); see BOATS_OFFERED.
 if(BOATS_OFFERED) {
   for(const body of Object.keys(BOAT_HULLS))BODIES[body]=boatBodyRow(body);
@@ -126,7 +131,7 @@ export function wheelProfile({tire,steelbelt,radial,offroad,slick,snowTire,tireF
 }
 export const FACINGS = BASE_FACINGS;
 // Compendium 1990 p. 90: passenger bunks go only in a van or a larger vehicle (van, buses and ten-wheel trucks).
-export const BUNK_BODIES = Object.freeze(["van", ...(BUSES_OFFERED ? Object.keys(BUS_BODIES) : []), ...Object.keys(TRUCK_CABS)]);
+export const BUNK_BODIES = Object.freeze(["van", ...(BUSES_OFFERED ? Object.keys(BUS_BODIES) : []), ...Object.keys(TRUCK_CABS), ...(RIGS_OFFERED ? [...Object.keys(TRACTOR_BODIES), ...Object.keys(SEMI_TRAILERS).filter(body => !isSemiFlatbed(body))] : [])]);
 export const ARMOR = { plastic: [1,1], fireproof: [2,1], reflective: [1.1,1.1], reflectiveFireproof: [2.5,1.1] };
 
 // The built chassis and suspension, and (issue #23; Sacha, 2026-12-23) the built sidecar frame and sidecar
@@ -149,7 +154,7 @@ export function checkBuiltBody(design,record) {
   const now=builtBody(design);
   if(now.body!==(record.body??"")||now.wheels!==Number(record.wheels)||now.reversed!==Boolean(record.reversed))throw new Error(BODY_LOCKED);
 }
-export const builtBody=design=>{const body=String(design.body??"");return {body,wheels:isHelicopterBody(body)?(design.retractableLandingGear?3:0):isWaterBody(body)||isHoverBody(body)?0:Number(design.wheels)||(isBusBody(body)||isTruckCab(body)?OVERSIZED_WHEELS:body.startsWith("cycle")?2:body.startsWith("trike")?3:4),reversed:Boolean(design.reversed)};};
+export const builtBody=design=>{const body=String(design.body??"");return {body,wheels:isHelicopterBody(body)?(design.retractableLandingGear?3:0):isWaterBody(body)||isHoverBody(body)?0:Number(design.wheels)||(isSemiTrailer(body)?semiTrailerWheels(design.trailerFrontWheels??0):isBusBody(body)||isTruckCab(body)||isTractorBody(body)?OVERSIZED_WHEELS:body.startsWith("cycle")?2:body.startsWith("trike")?3:4),reversed:Boolean(design.reversed)};};
 export const TRUCK_BED_LOCKED="After the first build, a truck's load bed, cab back doors and open-bed armored box cannot be changed on this vehicle; they are part of the original design.";
 export const builtTruck=design=>isTruckCab(design?.body)?{bed:String(design.bed??""),cabDoors:Boolean(design.cabDoors),bedBox:Boolean(design.bedBox)}:{bed:"",cabDoors:false,bedBox:false};
 // Classic p. 51: the driver sits on the left or the right, said when the vehicle is built (Sacha, 2026-12-25, #34). No
@@ -209,6 +214,14 @@ export function originalConstruction(design,record={},legacy=false) {
       if(record.truckRecorded&&(now.bed!==(record.bed??"")||now.cabDoors!==Boolean(record.cabDoors)||now.bedBox!==Boolean(record.bedBox)))throw new Error(TRUCK_BED_LOCKED);
       if(!record.truckRecorded)next={...next,truckRecorded:true,...now};
     }
+    if(hasRigOptions(design)||record.rigRecorded) {
+      const changed=rigRecordChanged(design,record);
+      if(record.rigRecorded&&changed)throw new Error(RIG_LOCKED);
+      if(!record.rigRecorded) {
+        if(!isTractorBody(design.body)&&!isSemiTrailer(design.body)&&changed)throw new Error(RIG_LOCKED);
+        next={...next,rigRecorded:true,...builtRig(design)};
+      }
+    }
     if(isWaterBody(design.body)||record.boatRecorded) {
       const now=builtBoat(design);
       if(record.boatRecorded&&(now.boatTop!==(record.boatTop??"none")||now.boatDeck!==Boolean(record.boatDeck)||now.jetDrive!==Boolean(record.jetDrive)||now.hydrofoils!==Boolean(record.hydrofoils)||now.metalHydrofoils!==Boolean(record.metalHydrofoils)||now.twinHull!==Boolean(record.twinHull)||now.weightedKeel!==Boolean(record.weightedKeel)))throw new Error(BOAT_LOCKED);
@@ -231,7 +244,7 @@ export function originalConstruction(design,record={},legacy=false) {
     }
     return {...next,...driverSideRecord(design,record)};
   }
-  return {...(design.windShell?{windShell:true,windShellArmor:design.windShellArmor??0}:{}),chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build",sidecarRecorded:true,...builtSidecar(design),sidecarSideRecorded:true,sidecarSide:builtSidecarSide(design),bodyRecorded:true,...builtBody(design),shapeRecorded:true,...builtShape(design),boostersRecorded:true,...builtBoosters(design),cellsRecorded:true,...builtCells(design),highOutputRecorded:true,...builtHighOutput(design),frameRecorded:true,...builtFrame(design),...(isTruckCab(design.body)?{truckRecorded:true,...builtTruck(design)}:{}),...(isWaterBody(design.body)?{boatRecorded:true,...builtBoat(design)}:{}),...(isHoverBody(design.body)?{hoverRecorded:true,...builtHovercraft(design)}:{}),...(isHelicopterBody(design.body)||Boolean(design.grasshopper)?{heliRecorded:true,...builtHelicopter(design)}:{}),...(legacy?driverSideRecord(design):{driverSideRecorded:true,driverSide:builtDriverSide(design)})};
+  return {...(design.windShell?{windShell:true,windShellArmor:design.windShellArmor??0}:{}),chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build",sidecarRecorded:true,...builtSidecar(design),sidecarSideRecorded:true,sidecarSide:builtSidecarSide(design),bodyRecorded:true,...builtBody(design),shapeRecorded:true,...builtShape(design),boostersRecorded:true,...builtBoosters(design),cellsRecorded:true,...builtCells(design),highOutputRecorded:true,...builtHighOutput(design),frameRecorded:true,...builtFrame(design),...(isTruckCab(design.body)?{truckRecorded:true,...builtTruck(design)}:{}),...(hasRigOptions(design)?{rigRecorded:true,...builtRig(design)}:{}),...(isWaterBody(design.body)?{boatRecorded:true,...builtBoat(design)}:{}),...(isHoverBody(design.body)?{hoverRecorded:true,...builtHovercraft(design)}:{}),...(isHelicopterBody(design.body)||Boolean(design.grasshopper)?{heliRecorded:true,...builtHelicopter(design)}:{}),...(legacy?driverSideRecord(design):{driverSideRecorded:true,driverSide:builtDriverSide(design)})};
 }
 
 // Sacha, 2026-12-23: once a vehicle is built, its power unit type changes only by
@@ -280,7 +293,7 @@ export function construction(options) {
   return stats;
 }
 
-function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBoxArmor = {}, bedBoxMetal = {}, trailerConversion = "", hitch = "", hitchRelease = "", hitchArmor = 0, towedWeight = 0, towedTireMismatch = false, boatTop = "none", boatDeck = false, propellers = null, jetDrive = false, hydrofoils = false, metalHydrofoils = false, twinHull = false, weightedKeel = false, oars = 0, thrustFans = 3, turbofans = false, skirtType = "standard", skirts = null, skirtFireproof = false, skirtGuards = [], fanArmor = [], fanArmorType = "plastic", verticalStabilizer = false, stowaway = false, cacr = false, extraMainBlades = 0, extraTailBlades = 0, improvedTail = false, maneuverFoils = 0, pontoons = false, retractableLandingGear = false, mainRotorArmor = 0, tailRotorArmor = 0, grasshopper = false, body = "midsize", chassis = "standard", suspension = "heavy", plant, enginePosition = "rear", tire = "resistant", rearTires, wheelTires=[], wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, windShell = false, windShellArmor = 0, windShellState = {}, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBoxArmor = {}, bedBoxMetal = {}, trailerConversion = "", hitch = "", hitchRelease = "", hitchArmor = 0, towedWeight = 0, towedTireMismatch = false, trailerFrontWheels = 0, kingpin = "standard", fifthWheelGuard = 0, sleeperAreas = 0, wheelRamps = false, assaultRamp = false, emergencyPlate = false, windjammer = false, windjammerArmor = 0, windjammerRetract = false, coupledRig = false, boatTop = "none", boatDeck = false, propellers = null, jetDrive = false, hydrofoils = false, metalHydrofoils = false, twinHull = false, weightedKeel = false, oars = 0, thrustFans = 3, turbofans = false, skirtType = "standard", skirts = null, skirtFireproof = false, skirtGuards = [], fanArmor = [], fanArmorType = "plastic", verticalStabilizer = false, stowaway = false, cacr = false, extraMainBlades = 0, extraTailBlades = 0, improvedTail = false, maneuverFoils = 0, pontoons = false, retractableLandingGear = false, mainRotorArmor = 0, tailRotorArmor = 0, grasshopper = false, body = "midsize", chassis = "standard", suspension = "heavy", plant, enginePosition = "rear", tire = "resistant", rearTires, wheelTires=[], wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, windShell = false, windShellArmor = 0, windShellState = {}, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body");
   if (isHelicopterBody(body)) {
     const heliPlant = plant === undefined ? helicopterDefaultPlant(body) : plant;
@@ -310,26 +323,25 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   plant ??= "car3";
   const boatPlant = isBoatPlant(plant);
   const heliPlant = isHelicopterPlant(plant);
-  // Car trailers (Compendium 1990 pp. 58-59): unpowered towed bodies with 1, 2 or 4 wheel pairs.
-  const carTrailer = isCarTrailer(body);
-  // A bus (Compendium 1990 pp. 60-61, 64) runs on ten truck tires and a truck plant, on a standard or stronger chassis.
+  // Car trailers (Compendium 1990 pp. 58-59) and 40-foot semi/full trailers (p. 63): unpowered towed bodies.
+  const smallTrailer = isCarTrailer(body), semiTrailer = isSemiTrailer(body), carTrailer = smallTrailer || semiTrailer;
+  // A bus (pp. 60-61, 64), ten-wheel truck (pp. 60-62) or tractor (p. 62) runs on ten truck tires and a truck plant.
   const bus = isBusBody(body);
-  // A ten-wheel truck (pp. 60-62) is a cab with a load bed fixed behind it, on the same tires and plants. `bed` names
-  // the bed, "" for a bare cab; any other body ignores it.
-  const truck = isTruckCab(body), oversized = bus || truck;
+  const truck = isTruckCab(body), tractor = isTractorBody(body), oversized = bus || truck || tractor, truckTires = oversized || semiTrailer;
   // A plant of the wrong kind for the body is listed as a problem below, so a record that names one can still be
   // opened and put right; a name no table holds is refused.
   const truckPlant = isTruckPlant(plant);
   if(!carTrailer && !truckPlant && !boatPlant && !heliPlant && !isPlantKey(plant)) choice(plant, Object.keys(oversized ? TRUCK_PLANTS : PLANTS), oversized ? "truck plant" : "plant");
-  choice(tire, Object.keys(oversized ? TRUCK_TIRES : TIRES), oversized ? "truck tire" : "tire");
+  choice(tire, Object.keys(truckTires ? TRUCK_TIRES : TIRES), truckTires ? "truck tire" : "tire");
   choice(chassis, ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type"); choice(enginePosition || "rear", ENGINE_POSITIONS, "engine position");
   [crew, gunners, passengers, tripodOperators].forEach(value => finite(value, "Crew count", { min: 0, integer: true }));
+  finite(sleeperAreas, "Sleeper areas", { min: 0, integer: true });
   nonnegative(towedWeight, "Towed trailer weight");
   if (tripodOperators > gunners) throw new Error("Count each vehicle tripod operator among the vehicle's gunners.");
   const cycle = body.startsWith("cycle"), trike = body.startsWith("trike"), small = cycle || trike;
-  wheels ??= carTrailer ? trailerWheels(body) : oversized ? OVERSIZED_WHEELS : cycle ? 2 : trike ? 3 : 4;
-  finite(wheels, "Wheels", { min: 2, max: OVERSIZED_WHEELS, integer: true }); nonnegative(budget, "Budget");
-  const trailerConv = carTrailer ? trailerConversionStats(body, trailerConversion) : null;
+  wheels ??= smallTrailer ? trailerWheels(body) : semiTrailer ? semiTrailerWheels(trailerFrontWheels) : oversized ? OVERSIZED_WHEELS : cycle ? 2 : trike ? 3 : 4;
+  finite(wheels, "Wheels", { min: 2, max: 12, integer: true }); nonnegative(budget, "Budget");
+  const trailerConv = smallTrailer ? trailerConversionStats(body, trailerConversion) : null;
   const [rawCost, rawWeight, load, rawSpaces, bodyCargo, armorCost, armorWeight] = BODIES[body];
   const baseCost = trailerConv ? trailerConv.cost : rawCost, baseWeight = trailerConv ? trailerConv.weight : rawWeight, bodySpaces = trailerConv ? trailerConv.spaces : rawSpaces;
   // Streamlining and sloped armor take interior space, the cargo area's worked out separately (Compendium 1990 p. 51).
@@ -338,8 +350,14 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   // Metal's cost factor carries its finish (p. 49: a laser-reflective finish adds 10%, no weight).
   const [metalCost] = metalFactors(metalFinish);
   const bedSums = truck ? truckBedSums({bed, armor, metal}, {factors: [costFactor, weightFactor], metalCost}) : null;
-  const boxSums = truck ? openBedBoxSums({bed, bedBox, armor: bedBoxArmor, metal: bedBoxMetal}, {factors: [costFactor, weightFactor], metalCost}) : carTrailer ? flatbedBoxSums({body, bedBox, armor: bedBoxArmor, metal: bedBoxMetal}, {factors: [costFactor, weightFactor], metalCost}) : null;
-  const hitchSums = !carTrailer ? hitchConstruction({hitch, hitchRelease, hitchArmor}, {factors: [costFactor, weightFactor]}) : null;
+  const boxSums = truck ? openBedBoxSums({bed, bedBox, armor: bedBoxArmor, metal: bedBoxMetal}, {factors: [costFactor, weightFactor], metalCost}) : isSemiFlatbed(body) ? semiFlatbedBoxSums({body, bedBox, armor: bedBoxArmor, metal: bedBoxMetal}, {factors: [costFactor, weightFactor], metalCost}) : smallTrailer ? flatbedBoxSums({body, bedBox, armor: bedBoxArmor, metal: bedBoxMetal}, {factors: [costFactor, weightFactor], metalCost}) : null;
+  const hitchSums = !carTrailer && !tractor ? hitchConstruction({hitch, hitchRelease, hitchArmor}, {factors: [costFactor, weightFactor]}) : null;
+  const guardSums = fifthWheelGuardConstruction({body, fifthWheelGuard}, {factors: [costFactor, weightFactor]});
+  const kingpinSums = kingpinConstruction({body, kingpin});
+  const rampSums = rampsConstruction({body, wheelRamps, assaultRamp});
+  const plateSums = emergencyPlateConstruction({body, trailerFrontWheels, emergencyPlate});
+  const hasSpoiler = items.some(item => (item.system ?? item).kind === "spoiler" && (item.system ?? item).location !== "cargo");
+  const jammerSums = windjammerConstruction({body, windjammer, windjammerArmor, windjammerRetract, hasSpoiler}, {factors: [costFactor, weightFactor]});
   const spaces = shapedSpaces(bodySpaces, {streamlined, sloped}), cargoSpaces = truck ? bedSums.spaces : shapedSpaces(bodyCargo, {streamlined, sloped});
   // Sloping adds a tenth to the price of all armor, a reinforced ram face included; streamlining costs half the body's price.
   const slopeCost = sloped ? SLOPE_ARMOR_COST : 1;
@@ -351,7 +369,7 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   const truckEngine=!carTrailer&&isTruckEngine(plant),gas=!carTrailer&&isGasEngine(plant)&&truckEngine===oversized,engine=gas?gasEngine(plant,engineMods):null;
   // A truck plant is rated by the heaviest vehicle it moves, not in power factors (p. 61).
   // A bus given another plant is summed without one, and a truck plant in another body gives no power.
-  const plantLoad = !oversized ? 0 : engine ? engine.load : truckPlant ? TRUCK_PLANTS[plant][4] : 0;
+  const plantLoad = !oversized || (tractor && !isTractorPlant(plant)) ? 0 : engine ? engine.load : truckPlant ? TRUCK_PLANTS[plant][4] : 0;
   const [barePlantCost, ownPlantWeight, ownPlantSpaces, ownPlantDP, barePower] = carTrailer?[0,0,0,0,0]:engine?[engine.cost,engine.weight,engine.spaces,engine.dp,engine.power]:truckPlant?[...TRUCK_PLANTS[plant].slice(0,4),0]:grasshopper&&heliPlant?[...HELICOPTER_PLANTS[plant]]:oversized||truckEngine||boatPlant||heliPlant?[0,0,0,0,0]:PLANTS[plant];
   // Platinum catalysts and superconductors (Compendium 1990 p. 51) add to an electric plant's price and power factors.
   // They do nothing for a combustion engine, which has its own list: a vehicle built with them and later given an engine keeps working.
@@ -364,20 +382,20 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   // Each surge capacitor in an electric vehicle adds a damage point to its plant (p. 51).
   const capacitors = carTrailer ? 0 : capacitorsFitted(items), plantDP = plantOwnDP + (gas ? 0 : capacitors * CAPACITOR.plantDp);
   const plantCost = boostedPlantCost(barePlantCost, boosters) + highOutput.cost, power = boostedPower(barePower, boosters);
-  const [loadMultiplier, chassisCost] = {light:[0.9,-0.2],standard:[1,0],heavy:[1.1,0.5],extraHeavy:[1.2,1]}[chassis];
+  const [loadMultiplier, chassisCost] = semiTrailer ? [1, 0] : {light:[0.9,-0.2],standard:[1,0],heavy:[1.1,0.5],extraHeavy:[1.2,1]}[chassis];
   const suspensionIndex = ["light", "improved", "heavy", "offroad"].indexOf(suspension);
   // A racing body's own suspension sets its handling class and is in its price. The design's suspension stays at
   // heavy (checked below), so nothing else reads an off-road or other suspension the body does not have.
   const racing = isRacingBody(body) ? RACING_BODIES[body] : null;
   const suspensionCost = carTrailer || racing || oversized ? 0 : (small ? [0,1,2,3] : [0,1,1.5,5])[suspensionIndex];
   // A bus has the one suspension its price includes, at handling class 1 (p. 64).
-  let handlingClass = carTrailer ? 0 : oversized ? OVERSIZED_HANDLING_CLASS : racing ? racing.handling : (small ? [0,1,2,2] : [1,2,3,2])[suspensionIndex] + (body === "subcompact" ? 1 : 0) + (reversed && trike ? 1 : 0);
+  let handlingClass = carTrailer ? 0 : tractor ? (coupledRig || towedWeight > 0 ? TRACTOR_COUPLED_HC : TRACTOR_SOLO_HC) : oversized ? OVERSIZED_HANDLING_CLASS : racing ? racing.handling : (small ? [0,1,2,2] : [1,2,3,2])[suspensionIndex] + (body === "subcompact" ? 1 : 0) + (reversed && trike ? 1 : 0);
   // A long body's ten places all count (module/rules/armor-locations.mjs). A truck's cab has six of its twelve; the
   // bed's are priced with the bed.
   const hullFacings = truck ? CAB_FACINGS : bodyFacings(body);
   const armorPoints = hullFacings.reduce((sum, face) => sum + finite(armor[face] ?? 0, "Armor", { min: 0, integer: true }), 0);
   const metalPoints = hullFacings.reduce((sum, face) => sum + finite(metal[face] ?? 0, "Metal armor", { min: 0, integer: true }), 0);
-  const layout={body,wheels,tire,steelbelt,radial,offroad,slick,snowTire,tireFireproof,rearTires,wheelTires};
+  const layout={body,wheels,tire,steelbelt,radial,offroad,slick,snowTire,tireFireproof,rearTires,wheelTires,trailerFrontWheels};
   const positions=new Set();
   for(const spec of wheelTires) {
     if(!Number.isInteger(spec.index)||spec.index<0||spec.index>=wheels||positions.has(spec.index)) {
@@ -385,9 +403,9 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
     }
     positions.add(spec.index);
   }
-  const specs=wheelSpecs(layout),wheelProfiles=specs.map((spec,index)=>wheelProfile(spec,isSmallWheel(body,index),oversized));
+  const specs=wheelSpecs(layout),wheelProfiles=specs.map((spec,index)=>wheelProfile(spec,isSmallWheel(body,index),truckTires));
   const {cost:tireCost,weight:tireWeight,dp:tireDP}=wheelProfiles[0];
-  const tireMismatch=carTrailer?trailerTireMismatch(specs):splitAxles(layout)&&mismatchedAxle(specs);
+  const tireMismatch=smallTrailer?trailerTireMismatch(specs):splitAxles(layout)&&mismatchedAxle(specs);
   if(!carTrailer) {
     if(specs.every(spec=>spec.radial))handlingClass++;
     handlingClass+=slickHandlingBonus(specs);
@@ -395,14 +413,14 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
     if(towedTireMismatch)handlingClass--;
     if(trike&&reversed)handlingClass=Math.min(3,handlingClass);
   }
-  let weight = frameWeight + plantWeight + wheelProfiles.reduce((sum,wheel)=>sum+wheel.weight,0) + armorPoints * armorWeight * weightFactor + metalPoints * armorWeight * 5 + 150 * crew + (bus ? BUS_PASSENGER_WEIGHT : 150) * passengers + (truck ? bedSums.weight + bedSums.armorWeight + boxSums.armorWeight : 0) + (carTrailer ? boxSums.armorWeight : hitchSums.weight);
-  let cost = frameCost * (1 + chassisCost + suspensionCost) + (reversed && trike ? baseCost * 0.5 : 0) + plantCost + wheelProfiles.reduce((sum,wheel)=>sum+wheel.cost,0) + (armorPoints * armorCost * costFactor + metalPoints * armorCost * metalCost) * slopeCost + (streamlined ? baseCost * STREAMLINE_COST : 0) + (wheels === 6 ? 100 : 0) + (truck ? bedSums.cost + bedSums.armorCost + boxSums.armorCost : 0) + (carTrailer ? boxSums.armorCost : hitchSums.cost);
+  let weight = frameWeight + plantWeight + wheelProfiles.reduce((sum,wheel)=>sum+wheel.weight,0) + armorPoints * armorWeight * weightFactor + metalPoints * armorWeight * 5 + 150 * crew + (bus ? BUS_PASSENGER_WEIGHT : 150) * passengers + (truck ? bedSums.weight + bedSums.armorWeight + boxSums.armorWeight : 0) + (boxSums && !truck ? boxSums.armorWeight : 0) + (hitchSums ? hitchSums.weight : 0) + guardSums.weight + kingpinSums.weight + rampSums.weight + plateSums.weight + jammerSums.weight;
+  let cost = frameCost * (1 + chassisCost + suspensionCost) + (reversed && trike ? baseCost * 0.5 : 0) + plantCost + wheelProfiles.reduce((sum,wheel)=>sum+wheel.cost,0) + (armorPoints * armorCost * costFactor + metalPoints * armorCost * metalCost) * slopeCost + (streamlined ? baseCost * STREAMLINE_COST : 0) + (wheels === 6 ? 100 : 0) + (truck ? bedSums.cost + bedSums.armorCost + boxSums.armorCost : 0) + (boxSums && !truck ? boxSums.armorCost : 0) + (hitchSums ? hitchSums.cost : 0) + guardSums.cost + kingpinSums.cost + rampSums.cost + plateSums.cost + jammerSums.cost;
   const shell = windShellBuild(shellDesign, ARMOR[armorType]);
   weight += shell.weight;
   cost += shell.cost;
   // A gunner's turret carries one gunner inside it (Compendium 1990 p. 82): that gunner takes no room in the body.
   const mannedTurret = items.map(item => item.system ?? item).find(data => data.kind === "turret" && data.manned === true && data.location !== "cargo");
-  let usedSpaces = plantSpaces + crew * 2 + tripodOperators - (mannedTurret && gunners > 0 ? GUNNER_TURRET.gunnerSpaces : 0);
+  let usedSpaces = plantSpaces + crew * 2 + tripodOperators - (mannedTurret && gunners > 0 ? GUNNER_TURRET.gunnerSpaces : 0) + (isSleeperTractor(body) ? sleeperAreas * SLEEPER_AREA_SPACES : 0) + rampSums.spaces + plateSums.spaces + jammerSums.spaces;
   const mountSpaces = Object.fromEntries([...bodyFacings(body), ...TURRET_MOUNTS].map(mount => [mount,0]));
   let cargoUsed = 0;
   // Of that, what the weapons and the turret fixed to a truck's bed take, and the weapons' share of it.
@@ -497,6 +515,7 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
     cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + decoyCost + spikeCost + bladeCost + cageCost + brakeCost + shockCost + aeroCost + guard.cost + primaryAmmoCost) * count;
     const cover = item.type==="weapon" ? installedCover(data) : {cost:0,weight:0,space:0};
     cost += cover.cost * count;
+    fittedGearCost += cover.cost * count;
     weight += cover.weight * count;
     const space = (cover.space + (data.kind==="convertibleTop"&&data.location!=="cargo"?convertibleSpaces(body,spaces):nonnegative(data.spaces ?? 0, "Equipment space"))) * count;
     // Cargo hung on a cargo rack is outside the body: the rack has its own eight spaces.
@@ -545,7 +564,7 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   // passenger rides behind a cycle's driver and takes none.
   // A bus passenger, with luggage and aisle, takes two spaces (Compendium 1990 p. 64).
   // Everyone riding in a truck's cab takes two spaces, as its crew do, and nobody rides in the bed.
-  const seatedPassengers = Math.max(0, passengers - (cycle ? CYCLE_PILLION : 0)) * (bus ? BUS_PASSENGER_SPACES : truck ? CREW_SPACES : 1);
+  const seatedPassengers = Math.max(0, passengers - (cycle ? CYCLE_PILLION : 0)) * (bus ? BUS_PASSENGER_SPACES : truck || tractor || semiTrailer ? CREW_SPACES : 1);
   const cargoPassengers = truck ? 0 : Math.min(seatedPassengers, Math.max(0, Math.floor(cargoSpaces - cargoUsed + 1e-9)));
   cargoUsed += cargoPassengers;
   usedSpaces += seatedPassengers - cargoPassengers;
@@ -557,7 +576,8 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   handlingClass+=equipmentHandling(activeItems.map(item=>({system:item.system??item})),conditions,speed,{...shellDesign,reversed});
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
   if(items.some(item=>(item.system??item).weaponCover&&(item.system??item).location!=="cargo"&&!coverCandidate(item)))guardErrors.push("Fit concealment to one installed weapon that takes space.");
-  const errors = [...shell.errors,...cornerErrors(items,body,bed),...guardErrors,...tankErrors,...(engine?.errors??[])];
+  const errors = [...shell.errors,...cornerErrors(items,body,bed),...guardErrors,...tankErrors,...(engine?.errors??[]),...guardSums.errors,...kingpinSums.errors,...rampSums.errors,...plateSums.errors,...jammerSums.errors];
+  if(sleeperAreas > 0 && !isSleeperTractor(body))errors.push("Sleeper areas can only be allocated in a sleeper cab tractor.");
   if(cycle&&!sidecar&&items.some(item=>{const part=item.system??item;return part.kind==="autopilot"&&part.location!=="cargo";}))errors.push("A motorcycle needs a sidecar for an autopilot.");
   // Doors in the back of a truck's cab lead into its bed (Compendium 1990 p. 61).
   if(cabDoors){if(!truck)errors.push("Only a truck's cab takes back doors.");else if(!bed)errors.push("Back doors in a cab need a load bed to open into.");else cost+=CAB_DOORS_COST;}
@@ -585,9 +605,10 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
     grasshopperResult=grasshopperSpec({body,plant,weight:Math.round(weight),cacr,extraMainBlades,extraTailBlades,retractableLandingGear});
     errors.push(...grasshopperResult.errors);
   }
-  if(oversized&&!truckPlant&&!truckEngine)errors.push(bus?BUS_NEEDS_TRUCK_PLANT:TRUCK_NEEDS_TRUCK_PLANT);
-  if(!oversized&&truckPlant)errors.push(TRUCK_PLANT_NEEDS_BUS);
-  if(!oversized&&truckEngine)errors.push(TRUCK_ENGINE_NEEDS_BUS);
+  if(tractor&&!isTractorPlant(plant))errors.push(TRACTOR_NEEDS_BIG_PLANT);
+  else if(oversized&&!truckPlant&&!truckEngine)errors.push(bus?BUS_NEEDS_TRUCK_PLANT:TRUCK_NEEDS_TRUCK_PLANT);
+  if(!oversized&&!semiTrailer&&truckPlant)errors.push(TRUCK_PLANT_NEEDS_BUS);
+  if(!oversized&&!semiTrailer&&truckEngine)errors.push(TRUCK_ENGINE_NEEDS_BUS);
   if(bus) {
     // Dropped weapons stay off the front half of a bus (p. 64): on a long bus they go at the rear or on a back
     // half, and on a minibus anywhere but the front.
@@ -595,7 +616,7 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
     if(fitted.some(data => DROPPED_KINDS.includes(data.kind) && frontHalf.includes(data.mount ?? "front")))errors.push("Mount a dropped weapon behind the front half of a bus.");
   }
   if(oversized) {
-    const name = bus ? "bus" : "truck";
+    const name = bus ? "bus" : tractor ? "tractor" : "truck";
     // What a bus or a truck cannot have (pp. 60-61), and what is not built for one yet.
     if(radial||offroad||slick||snowTire)errors.push("Truck tires are not made as radial, off-road, racing or snow tires.");
     if(tire===PLASTIC_CORE&&tireFireproof)errors.push("A plastic-core truck tire cannot be fireproofed.");
@@ -608,16 +629,21 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
     const refused = bus ? BUS_REFUSED_KINDS : TRUCK_REFUSED_KINDS;
     for(const kind of new Set(items.map(item=>(item.system??item).kind).filter(kind=>Object.hasOwn(refused,kind))))errors.push(refused[kind]);
   }
-  if(!truck && !carTrailer && (bedBox || BASE_FACINGS.some(face => (bedBoxArmor[face] ?? 0) > 0 || (bedBoxMetal[face] ?? 0) > 0)))errors.push("Only a truck with an open bed can mount an armored box.");
+  if(!truck && !smallTrailer && !isSemiFlatbed(body) && (bedBox || BASE_FACINGS.some(face => (bedBoxArmor[face] ?? 0) > 0 || (bedBoxMetal[face] ?? 0) > 0)))errors.push("Only a truck with an open bed can mount an armored box.");
+  if(tractor && (hitch || hitchRelease || hitchArmor > 0))errors.push("A tractor uses its built-in fifth wheel rather than a car trailer hitch.");
   if(!carTrailer) {
-    errors.push(...hitchSums.errors);
+    if(hitchSums)errors.push(...hitchSums.errors);
     if(trailerConversion)errors.push("Trailer conversions apply to car trailers only.");
-    if(towedWeight > 0) {
+    if(towedWeight > 0 && !tractor) {
       if(!hitch)errors.push("Attach a trailer hitch before towing a trailer.");
       else if(towedWeight > hitchSums.maxLoad)errors.push("Trailer weight exceeds the hitch's load rating.");
     }
   }
-  if(carTrailer) {
+  if(semiTrailer) {
+    if(boxSums)errors.push(...boxSums.errors);
+    errors.push(...semiTrailerErrors({body,chassis,suspension,tire,radial,offroad,slick,snowTire,tireFireproof,platinumCatalysts,superconductors,extraCells,highOutputCells,sidecar,reversed,trailerConversion,hitch,hitchRelease,hitchArmor,armor,metal,bedBox,items,fitted,totalWeaponSpaces:trailerWeaponSpaces+(mountSpaces.turret??0)+(mountSpaces.turretBack??0),tankerOk:tankerLocationMeetsMinimum,droppedKinds:DROPPED_KINDS}));
+  }
+  if(smallTrailer) {
     errors.push(...trailerConv.errors, ...boxSums.errors);
     if(hitch || hitchRelease || hitchArmor > 0)errors.push("Mount trailer hitches and hitch armor on the towing vehicle.");
     const allowedPlaces = trailerArmorPlaces(body, trailerConversion);
@@ -728,7 +754,7 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   if(chainSets.some(data=>data.location==="cargo"||data.onSidecar))errors.push("Tire chains are fitted on the vehicle's own tires; they cannot be packed as cargo or put on a sidecar.");
   if(chainSets.reduce((count,data)=>count+(data.quantity??1),0)>1)errors.push("Install only one set of tire chains.");
   if(items.filter(item=>(item.system??item).kind==="rollCage"&&(item.system??item).location!=="cargo").reduce((count,item)=>count+((item.system??item).quantity??1),0)>1)errors.push("Install only one roll cage.");
-  if (carTrailer ? wheels !== trailerWheels(body) : oversized ? wheels !== OVERSIZED_WHEELS : cycle ? wheels !== 2 : trike ? wheels !== 3 : ![4,6].includes(wheels)) errors.push("Wheel count does not match the body family.");
+  if (smallTrailer ? wheels !== trailerWheels(body) : semiTrailer ? wheels !== semiTrailerWheels(trailerFrontWheels) : oversized ? wheels !== OVERSIZED_WHEELS : cycle ? wheels !== 2 : trike ? wheels !== 3 : ![4,6].includes(wheels)) errors.push("Wheel count does not match the body family.");
   if (wheels === 6 && (["subcompact","compact"].includes(body) || racing)) errors.push("This body cannot use six wheels.");
   if (racing) {
     if (suspension !== "heavy") errors.push("A racing body comes with its own suspension. Leave the suspension choice at heavy; it adds no cost.");
@@ -782,9 +808,9 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   if(shopCases.some(data=>(data.quantity??1)!==1))errors.push("Record each portable shop case as a separate item.");
   if(shopCases.reduce((total,data)=>total+(data.quantity??1),0)>4)errors.push("A portable shop has only four cases.");
   // Installed or in cargo space, a bunk needs the larger body (Compendium 1990 p. 90).
-  if(!BUNK_BODIES.includes(body)&&items.some(item=>(item.system??item).kind==="bunk"))errors.push("Passenger bunks fit only a van or a larger vehicle.");
+  if(!BUNK_BODIES.includes(body)&&!tractor&&!(semiTrailer&&!isSemiFlatbed(body))&&items.some(item=>(item.system??item).kind==="bunk"))errors.push("Passenger bunks fit only a van or a larger vehicle.");
   if (!carTrailer && !gas && !oversized && !truckPlant && !truckEngine && !(grasshopper && heliPlant) && small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
-  if(!splitAxles(layout)&&(rearTires?.tire||(!carTrailer&&wheelTires.length)))errors.push("Separate axle choices require a four- or six-wheel car.");
+  if(!splitAxles(layout)&&(rearTires?.tire||(!smallTrailer&&wheelTires.length)))errors.push("Separate axle choices require a four- or six-wheel car.");
   for(const spec of [...(rearTires?.tire?[rearTires]:[]),...wheelTires]) {
     const refusal=tireOptionRefusal(spec);
     if(refusal)errors.push(refusal);
@@ -793,12 +819,9 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   if (slick && (radial || offroad)) errors.push(SLICK_ALONE);
   if (slick && snowTire) errors.push(SNOW_NOT_SLICK);
   if (tire === PLASTIC_CORE && (steelbelt || radial || offroad)) errors.push(PLASTIC_CORE_PLAIN);
-  if (carTrailer ? crew !== gunners : crew - gunners !== 1) errors.push(carTrailer ? "A car trailer has no driver; count crew inside a trailer as gunners." : "Allocate one driver and count each gunner among the crew.");
-  if (weight > load * loadMultiplier) errors.push("Maximum chassis load exceeded.");
-  // An open bed's spaces are a safe load and not a limit (p. 61): what is stacked past them risks falling off in
-  // play and takes no room in the cab.
-  // What is fixed to a bed must fit in the bed: only loose cargo can ride in the cab.
-  const cargoOverflow = truck && bed === "open" ? 0 : Math.max(0,cargoUsed - Math.max(cargoSpaces, bedFixed));
+  if (carTrailer ? crew !== gunners : crew - gunners !== 1) errors.push(smallTrailer ? "A car trailer has no driver; count crew inside a trailer as gunners." : semiTrailer ? "A 40-foot trailer has no driver; count crew inside a trailer as gunners." : "Allocate one driver and count each gunner among the crew.");
+  if (!semiTrailer && weight > load * loadMultiplier) errors.push("Maximum chassis load exceeded.");
+  const cargoOverflow = (truck && bed === "open") || isSemiFlatbed(body) ? 0 : Math.max(0,cargoUsed - Math.max(cargoSpaces, bedFixed));
   if (truck && bedSums.spaces && bedFixed > cargoSpaces) errors.push("Load bed space exceeded by what is mounted on the bed.");
   if (usedSpaces + cargoOverflow > usableSpaces) errors.push("Interior space exceeded.");
   if (budget && cost > budget) errors.push("Budget exceeded.");
@@ -810,7 +833,7 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   if (cycle && FACINGS.slice(2).some(face => (armor[face] ?? 0) || (metal[face] ?? 0) || mountSpaces[face])) errors.push("Cycles use front and rear armor and weapon mounts only.");
   if ((body === "pickup" || body === "van") && chassis === "extraHeavy" && wheels !== 6) errors.push("This chassis requires six wheels.");
   // A bus takes a turret of up to four spaces (Compendium 1990 p. 82). Car trailers use their p. 59 size caps.
-  const turretCapacity = carTrailer ? trailerTurretCapacity(body, trailerConversion) : bodyTurretCapacity(body);
+  const turretCapacity = smallTrailer ? trailerTurretCapacity(body, trailerConversion) : semiTrailer ? semiTurretCapacity(body) : bodyTurretCapacity(body);
   errors.push(...sunroofErrors(items,body));
   errors.push(...convertibleErrors(items,{body,top:armor.top,metal:metal.top}));
   // A solar panel goes on any vehicle that can carry a turret (Compendium 1990 p. 91).
@@ -827,9 +850,10 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
     } else if(!FACINGS.includes(mount)||cycle&&!data.onSidecar&&!["front","rear"].includes(mount))errors.push("Choose a valid facing for the fake weapon.");
   }
   // One turret, or two on a bus, truck, or 20'+ box trailer: one toward the front of its top and one toward the back (pp. 59, 64).
-  const dualTurret = oversized || (carTrailer && trailerMaxTurrets(body, trailerConversion) > 1);
+  const dualTurret = bus || truck || (smallTrailer && trailerMaxTurrets(body, trailerConversion) > 1) || (semiTrailer && semiMaxTurrets(body) > 1);
+  const zeroTurrets = (smallTrailer && trailerMaxTurrets(body, trailerConversion) === 0) || (semiTrailer && semiMaxTurrets(body) === 0);
   const turretCount=turrets.reduce((count,item)=>count+((item.system??item).quantity??1),0);
-  if(turretCount>(dualTurret?TURRET_MOUNTS.length:carTrailer&&trailerMaxTurrets(body,trailerConversion)===0?0:1))errors.push(bus?"A bus carries at most two turrets.":truck?"A truck carries at most two turrets: its cab takes one and its bed takes one.":carTrailer&&trailerMaxTurrets(body,trailerConversion)===0?"This trailer cannot mount a turret.":carTrailer&&dualTurret?"A 20-foot or longer box trailer carries at most two turrets.":"This body profile supports one installed turret.");
+  if(turretCount>(dualTurret?TURRET_MOUNTS.length:zeroTurrets?0:1))errors.push(bus?"A bus carries at most two turrets.":truck?"A truck carries at most two turrets: its cab takes one and its bed takes one.":zeroTurrets?"This trailer cannot mount a turret.":semiTrailer&&dualTurret?"A 40-foot trailer carries at most two turrets.":smallTrailer&&dualTurret?"A 20-foot or longer box trailer carries at most two turrets.":"This body profile supports one installed turret.");
   else if((bus||(carTrailer&&dualTurret))&&turretCount===2&&(turrets.length!==2||turretPlace(turrets[0])===turretPlace(turrets[1])))errors.push(carTrailer?"A trailer's two turrets sit one toward the front and one toward the back of its top; set one of them to the back.":"A bus's two turrets sit one toward the front and one toward the back of its top; set one of them to the back.");
   else if(truck&&turretCount===2&&(turrets.length!==2||turretPlace(turrets[0])===turretPlace(turrets[1])))errors.push("A truck's cab takes one turret and its bed the other; set one of them to the back.");
   if(!dualTurret&&(turrets.some(item=>turretPlace(item)===BACK_TURRET)||fitted.some(data=>data.mount===BACK_TURRET)))errors.push("Only a bus has a second turret toward the back of its top.");
@@ -883,7 +907,8 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   // Tire chains take 10 mph off the top speed (Catalog from Hell p. 89).
   if (!carTrailer && tireChainsFitted(items)) stats.topSpeed = chainedTopSpeed(stats.topSpeed);
   const batteries=mainItems.filter(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0);
-  return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, cost: Math.round(cost), fittedGearCost, maxLoad: Math.floor(load * loadMultiplier), spaces: usableSpaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, wheelProfiles, tireMismatch, tireDP, tireCost, tireWeight, wheels, plantDP, plantOwnDP, capacitors, power, ...(carTrailer?{tongueDP:trailerTongueDP(body,chassis),trailerTireMismatch:tireMismatch}:{}), ...(!carTrailer&&hitch?{hitch:hitchSums}:{}), ...(oversized?{plantLoad}:{}), ...(truck?{bedSpaces:cargoSpaces,bedFixed,bedOverload:bed==="open"?Math.max(0,cargoUsed-cargoSpaces):0}:{}), ...(grasshopperResult?{grasshopper:grasshopperResult}:{}), powerCapacity: carTrailer || gas ? batteries * LASER_BATTERY.powerUnits : grasshopper && heliPlant ? HELI_BATTERY_UNITS : cellsCapacity(small ? ownPlantDP * 25 : ownPlantSpaces * 50, boosters), ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };
+  const fullTrailer = semiTrailer && Number(trailerFrontWheels ?? 0) > 0;
+  return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, cost: Math.round(cost), fittedGearCost, maxLoad: semiTrailer ? 0 : Math.floor(load * loadMultiplier), spaces: usableSpaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, wheelProfiles, tireMismatch, tireDP, tireCost, tireWeight, wheels, plantDP, plantOwnDP, capacitors, power, ...(smallTrailer?{tongueDP:trailerTongueDP(body,chassis),trailerTireMismatch:tireMismatch}:{}), ...(!carTrailer&&!tractor&&hitch?{hitch:hitchSums}:{}), ...(oversized?{plantLoad}:{}), ...(tractor?{fifthWheelDP:FIFTH_WHEEL_DP,fifthWheelGuard:guardSums.points,windjammer:Boolean(windjammer),windjammerArmor:windjammer?windjammerArmor:0}:{}), ...(semiTrailer?{kingpin:kingpinSums.kingpin,fullTrailer,trailerFrontWheels:Number(trailerFrontWheels??0),landingLegDP:fullTrailer?0:LANDING_LEG_DP,emergencyPlate:Boolean(emergencyPlate),...(isSemiFlatbed(body)?{flatbedOverload:Math.max(0,usedSpaces+cargoUsed-usableSpaces)}:{})}:{}), ...(truck?{bedSpaces:cargoSpaces,bedFixed,bedOverload:bed==="open"?Math.max(0,cargoUsed-cargoSpaces):0}:{}), ...(grasshopperResult?{grasshopper:grasshopperResult}:{}), powerCapacity: carTrailer || gas ? batteries * LASER_BATTERY.powerUnits : grasshopper && heliPlant ? HELI_BATTERY_UNITS : cellsCapacity(small ? ownPlantDP * 25 : ownPlantSpaces * 50, boosters), ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };
 }
 
 // Boats and personal watercraft construction integration (Compendium 1990 pp. 65-68; gated behind BOATS_OFFERED).

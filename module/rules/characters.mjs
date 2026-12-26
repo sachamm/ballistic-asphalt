@@ -11,7 +11,7 @@ const CLASSIC_SKILLS={driving:"Driving",gunnery:"Gunnery",cyclist:"Cyclist",hand
 export const OPTIONAL_SKILLS=Object.freeze(Object.fromEntries(Object.entries({
   animalHandling:["Animal handling",40],boatPilot:["Boat pilot",40],communications:["Communications",40],engineering:["Engineering",40,"mechanic"],
   espionage:["Espionage",40],helicopterPilot:["Helicopter pilot",41],hobbies:["Hobbies and arts",41],hoverPilot:["Hover pilot",41],journalism:["Journalism",41],law:["Law",41],leadership:["Leadership",41],
-  navigation:["Navigation",42],politics:["Politics",42],science:["Science",42],survival:["Survival",42],teaching:["Teaching",42],theft:["Theft",42]
+  navigation:["Navigation",42],politics:["Politics",42],science:["Science",42],survival:["Survival",42],teaching:["Teaching",42],theft:["Theft",42],trucker:["Trucker",42]
 }).map(([key,[label,page,requires]])=>[key,Object.freeze({label,source:Object.freeze({publication:"compendium-2e-1990",page}),...(requires?{requires}:{})})])));
 export const SKILLS={...CLASSIC_SKILLS,...Object.fromEntries(Object.entries(OPTIONAL_SKILLS).map(([key,{label}])=>[key,label]))};
 // A skill's source label; null for the base publication's skills.
@@ -90,7 +90,7 @@ export function skillCheck({dice,level=-1,modifier=0}) {
 
 // Classic p. 39: a roll against a vehicle skill adds how far the vehicle's handling class is above 2, or takes off how
 // far it is below.
-export const VEHICLE_SKILLS=Object.freeze(["driving","cyclist","boatPilot","hoverPilot","helicopterPilot"]);
+export const VEHICLE_SKILLS=Object.freeze(["driving","cyclist","boatPilot","hoverPilot","helicopterPilot","trucker"]);
 export const vehicleSkillModifier=handlingClass=>finite(handlingClass,"Handling class")-2;
 
 // Classic p. 39 Contests of Skill. The referee calls the contest, picks each

@@ -14,6 +14,7 @@ import {finite,choice} from "./validation.mjs";
 import {metalFactors} from "./metal-finish.mjs";
 import {BASE_FACINGS,BED_FACINGS,bodyFacings,isBedFacing} from "./armor-locations.mjs";
 import {TRUCK_GAS_ENGINES,TRUCK_STEPS,TRUCK_TURBO_STEPS,gasEngine,isTruckEngine} from "./gasoline.mjs";
+import {isTractorBody,isSemiTrailer} from "./big-rigs.mjs";
 
 const rows=table=>Object.freeze(Object.fromEntries(Object.entries(table).map(([key,row])=>[key,Object.freeze(row)])));
 export const OVERSIZED_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:60});
@@ -167,7 +168,7 @@ export function openBedBoxSums({bed="",bedBox=false,armor={},metal={}}={},{facto
   if(bed!=="open"){errors.push("An armored box can only be mounted on an open bed.");return none;}
   return {cost:0,weight:0,armorCost:plastic*OPEN_BED_BOX_ARMOR.cost*factors[0]+steel*OPEN_BED_BOX_ARMOR.cost*metalCost,armorWeight:plastic*OPEN_BED_BOX_ARMOR.weight*factors[1]+steel*OPEN_BED_BOX_ARMOR.weight*5,errors};
 }
-export const isOversizedBody=body=>isBusBody(body)||isTruckCab(body);
+export const isOversizedBody=body=>isBusBody(body)||isTruckCab(body)||isTractorBody(body)||isSemiTrailer(body);
 // Per-point plastic armor cost and weight for a truck bed facing ($30, 14 lb; p. 61) or an open-bed armored weapon
 // box ($11, 5 lb; p. 62); null for any other place, which uses its body or sidecar table.
 export function truckArmorRate(body,facing,section="body") {
@@ -203,7 +204,7 @@ const points=(armor,places,name)=>places.reduce((sum,place)=>sum+finite(armor?.[
 // `armor` is the body's or cab's points by place and `bedArmor` the bed's. `used` is the space its other parts
 // take in the body or cab, `bedUsed` in the bed, and `otherWeight` and `otherCost` what those parts add.
 export function oversizedDesign({body,chassis="standard",plant,engineMods=[],tire="standard",steelbelt=false,tireFireproof=false,bed="",armor={},bedArmor={},armorType="plastic",crew=1,passengers=0,used=0,bedUsed=0,otherWeight=0,otherCost=0}={}) {
-  if(!isOversizedBody(body))throw new RangeError(`Invalid oversized body: ${body}`);
+  if(!isBusBody(body)&&!isTruckCab(body))throw new RangeError(`Invalid oversized body: ${body}`);
   const bus=isBusBody(body),[bodyCost,bodyWeight,load,spaces,armorCost,armorWeight]=(bus?BUS_BODIES:TRUCK_CABS)[body];
   const [chassisCost,chassisLoad]=OVERSIZED_CHASSIS[choice(chassis,Object.keys(OVERSIZED_CHASSIS),"chassis")];
   const [costFactor,weightFactor]=ARMOR_FACTORS[choice(armorType,Object.keys(ARMOR_FACTORS),"armor type")];

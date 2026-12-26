@@ -9,6 +9,7 @@ import {slickSlip} from "./racing-slicks.mjs";
 import {dragManeuverRefusal} from "./drag-racing.mjs";
 import {isHoverBody} from "./hovercraft.mjs";
 import {helicopterClimbDeduction} from "./helicopters.mjs";
+import {isOversizedBody} from "./oversized.mjs";
 import {towingManeuverRefusal} from "./trailer-movement.mjs";
 import {ICE_DIFFICULTY} from "./ice.mjs";
 import {aerodynamicDifficulty} from "./equipment.mjs";
@@ -30,7 +31,7 @@ import {bankAtPoint,BANKED_MANEUVERS} from "./banking.mjs";
 export class MovePlanRejection extends Error {
   constructor(code,message){super(message);this.code=code;}
 }
-export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],terrainRegions=[],unmarkedGround=null,atlasAllowed=false,support=null,elevation=0,height,reversed=false,slick=false,towing=false,hitchArmor=0,driverAvailable=true,driverBusy=false,driverBlinded=false,substituteRefusal=null,substituteDifficulty=0,wheelDisabled=false,reflexes},payload) {
+export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],terrainRegions=[],unmarkedGround=null,atlasAllowed=false,support=null,elevation=0,height,reversed=false,slick=false,towing=false,hitchArmor=0,fifthWheelGuard=0,driverAvailable=true,driverBusy=false,driverBlinded=false,substituteRefusal=null,substituteDifficulty=0,wheelDisabled=false,reflexes},payload) {
   finite(phase,"Phase",{min:1,max:5,integer:true});
   // Breaking off a forced sideways stop is planned as the bend it is priced as; only its path differs.
   const skid=payload.kind===TURN_INTO_SKID?turnIntoSkid(local.special,geometry.pose.rotation,stamp):null;
@@ -53,7 +54,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   const blinded=blindedManeuverDifficulty({blinded:driverBlinded,maneuver:payload.kind!=="straight"});
   const climbTurnKey=typeof local.phase==="string"?local.phase.split(":").slice(0,2).join(":"):"";
   const climbDeduct=helicopterClimbDeduction(local.heli,phase,climbTurnKey);
-  const spent=consumeMovement({allowance:Math.max(0,movementSchedule(speed)[phase-1]-climbDeduct),spent:local.spent,maneuvered:local.maneuvered},{distance:payload.distance,kind:payload.kind,speed});
+  const spent=consumeMovement({allowance:Math.max(0,movementSchedule(speed)[phase-1]-climbDeduct),spent:local.spent,maneuvered:local.maneuvered},{distance:payload.distance,kind:payload.kind,speed,ultraSlow:isOversizedBody(body)&&Math.abs(speed)===2.5});
   const continuing=obstacles.filter(other=>other.episode?.finish);
   const sliding=continuing.find(other=>other.episode.type==="sideswipe");
   if(sliding&&payload.kind!=="straight")throw new Error("Finish this sideswipe by sliding straight along the other vehicle.");
@@ -90,8 +91,8 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // Compendium 1990 p. 75: lift-body drag racers and rail dragsters cap unmodified maneuver difficulty by speed.
   const dragRefusal=dragManeuverRefusal(body,speed,{kind:payload.kind,baseDifficulty:base});
   if(dragRefusal)throw new MovePlanRejection("drag-maneuver",dragRefusal);
-  // Compendium 1990 pp. 16, 59: vehicles towing a trailer cannot bootlegger, and hitch armor caps maneuvers at D3.
-  const towRefusal=towingManeuverRefusal({towing,hitchArmor,kind:payload.kind,baseDifficulty:base});
+  // Compendium 1990 pp. 16, 18, 59, 62: vehicles towing a trailer cannot bootlegger, and hitch armor / fifth wheel guard cap maneuvers at D3.
+  const towRefusal=towingManeuverRefusal({towing,hitchArmor,fifthWheelGuard,kind:payload.kind,baseDifficulty:base});
   if(towRefusal)throw new MovePlanRejection("towing-maneuver",towRefusal);
   if(payload.kind!=="straight"&&base>WATER_MANEUVER_CAP&&terrainRegions.length) {
     // A special maneuver's later stages are checked now, along the path its
