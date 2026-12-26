@@ -1705,7 +1705,7 @@ async function packBatteryTurn(person,state) {
   }
   return reports;
 }
-async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null,flip=false,aloft=false}={}) {
+async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null,flip=false,aloft=false,queued=Boolean(progress)}={}) {
   // The road under a vehicle in the air does nothing until it lands (#37): it adds nothing to the difficulty or to
   // the crash roll. `aloft` marks a hit on the move that takes it off the ground, before the fall is saved.
   if(actor.system.turnState?.falling!=null)aloft=true;
@@ -1728,7 +1728,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   }
   // A hazard met before the phase's shots counts against them (Classic pp. 27-28), with what the road added. A queued
   // hit's comes at the phase's end, after every shot, so it isn't recorded.
-  if(table===2&&difficulty>0&&!progress&&state.active)update["system.turnState.hazard"]=replace(hazardRecord(actor.system.turnState,phaseKey(state),difficulty));
+  if(table===2&&difficulty>0&&!queued&&state.active)update["system.turnState.hazard"]=replace(hazardRecord(actor.system.turnState,phaseKey(state),difficulty));
   // A queued hit's check (progress) writes its step's marker with it.
   await dice.save();
   await stepUpdate(actor,progress,step,update,`${actor.name}: the control check`,undefined,base);
@@ -2063,7 +2063,7 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
         // The design is read again after the marker's wait, before any damage.
         if (!(isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide))) throw new Error(`${actor.name}: the vehicle's design changed since this hit began; nothing more was applied. Check what it applied. ${RECONCILE}`);
       }
-      const cycleReport = await damageCycleWeaponHit(actor, hit, state, {roll, randomIndex, damageTireDetailed, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment});
+      const cycleReport = await damageCycleWeaponHit(actor, hit, state, {roll, randomIndex, damageTireDetailed, occupants, vehicleDriver, injurePerson, damageHazard, applyControl: (target, difficulty, table, at, heading) => applyControl(target, difficulty, table, at, heading, {queued: Boolean(progress)}), settleDependents, settleAerodynamics, refreshHandlingEquipment});
       // Dischargers on the cycle's facing struck (Compendium 1990 p. 85); a shot at the rider strikes no facing.
       const cycleLost = hit.rider ? null : await dischargerLoss(actor, hit, hitSide, progress);
       return cycleLost ? `${cycleReport}; ${cycleLost}` : cycleReport;

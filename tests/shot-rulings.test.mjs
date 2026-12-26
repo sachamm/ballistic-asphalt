@@ -57,10 +57,19 @@ test("rain adds to the hazard's difficulty, for the shot as for the control roll
 });
 
 test("a hit queued for the phase's end leaves no hazard on that phase's shots",async()=>{
-  const f=await duel("midsize",180);
+  for(const body of ["midsize","cycleHeavy"]) {
+  resetGameplay();
+  const f=await duel(body,180);f.q.system.bodyArmor.value=9;
   await f.fire({modifier:30});assert.equal(saved.pending.length,1);await command("next");
   assert.match(String(f.b.system.handling),/^-?\d+$/);assert.ok(f.b.system.handling<3,"the hit's own hazard still lowers handling");
-  assert.equal(f.b.system.turnState?.hazard,undefined);
+  assert.equal(f.b.system.turnState?.hazard,undefined,body);
+  }
+});
+
+test("the hazard also comes off a passenger's own shot",async()=>{
+  const f=await duel();f.source.rotation=90;await command("hazard",f.a,{difficulty:2});
+  const report=await command("personalAttack",f.r,{itemId:f.rifle.id,carrierTokenUuid:f.source.uuid,targetUuid:f.target.uuid,firingSide:"left"});
+  assert.equal(modifiersOf(report).hazard,-2);
 });
 
 test("a cycle's rider is aimed at from the side at -3 and takes the hit, with no location roll",async()=>{
