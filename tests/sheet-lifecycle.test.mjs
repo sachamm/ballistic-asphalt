@@ -1641,3 +1641,24 @@ test("a sheet whose record was deleted closes without trying to save its draft",
     await kept.close();assert.deepEqual(kept.events,["submit","saved","closed"]);
   }
 });
+test("an item whose owner was deleted, and a counter's record whose counter was deleted, close the same way",async()=>{
+  const failing=sheet=>{sheet.submit=async()=>{sheet.events.push("submit");throw new Error("Document creation is not supported.");};return sheet;};
+  // Deleting an actor leaves its items in the actor's own collection.
+  const owner={id:"owner",collection:new Map()},item=failing(new BallisticItemSheet());
+  item.document={id:"item",name:"Orphaned",system:{},collection:new Map([["item",{}]]),parent:owner};
+  await item.close();assert.deepEqual(item.events,["closed"]);
+  // An unlinked counter's record shares its base record's world entry.
+  const scene={id:"scene",collection:new Map([["scene",{}]])},token={id:"token",collection:new Map(),parent:scene},counter=failing(new BallisticActorSheet());
+  counter.document={id:"base",name:"Counter",system:{},collection:new Map([["base",{}]]),parent:token};
+  await counter.close();assert.deepEqual(counter.events,["closed"]);
+  const lostScene={id:"scene",collection:new Map()},orphan=failing(new BallisticActorSheet());
+  orphan.document={id:"base",name:"Counter",system:{},collection:new Map([["base",{}]]),parent:{id:"token",collection:new Map([["token",{}]]),parent:lostScene}};
+  await orphan.close();assert.deepEqual(orphan.events,["closed"]);
+  const live=new BallisticActorSheet();live.document={id:"base",name:"Counter",system:{},collection:new Map([["base",{}]]),parent:{id:"token",collection:new Map([["token",{}]]),parent:scene}};
+  await live.close();assert.deepEqual(live.events,["submit","saved","closed"]);
+});
+test("an invalid draft does not hold a deleted record's sheet open",async()=>{
+  const {sheet,input}=namedFixture();let reports=0;Object.assign(input,{checkValidity:()=>false,reportValidity:()=>reports++});await sheet._onRender({},{});input.value="";input.dispatchEvent(new Event("input"));
+  Object.assign(sheet.document,{id:"gone",collection:new Map()});
+  await sheet.close();assert.equal(sheet.rendered,false);assert.equal(reports,0);assert.equal(sheet.savedPatches,undefined);
+});

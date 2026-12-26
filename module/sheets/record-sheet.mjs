@@ -599,7 +599,10 @@ function recordSheet(Base) {
       this._rememberRecordDrafts();
       // A deleted record has nowhere to save a draft. Trying to would fail and
       // leave the sheet on screen with no way to close it.
-      const deleted=Boolean(this.document?.id&&this.document.collection?.has&&!this.document.collection.has(this.document.id));
+      // The same holds for an item whose owner is gone, and for a counter's
+      // own record once the counter or its scene is deleted.
+      let deleted=false;
+      for(let record=this.document;record&&!deleted;record=record.parent)deleted=Boolean(record.id&&record.collection?.has&&!record.collection.has(record.id));
       if(!deleted&&this.isEditable&&this._rulesSupported!==false) {
         const permitted=this._permittedRecordNames();
         if(this._recordDrafts?.changes(path=>foundry.utils.getProperty(this.document,path),name=>permitted.has(name)).conflicts.length){this.element.querySelector("[data-record-conflicts] button")?.focus();throw new Error(game.i18n.localize("BA.Drafts.Resolve"));}
