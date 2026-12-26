@@ -10553,6 +10553,89 @@ possible; the sheet lists are on #186.
      10 mph step keeps 5 after one turn of the fault, and every smaller step is gone. (Numbered 173 because 163 to
      172 are the second turret's.)
 
+## Ten-wheel trucks in the designer's sums, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 29, 59–62, 64, 82 and 103. Every number was read from the page images.
+
+A ten-wheel truck is a cab with a load bed fixed behind it. The record's body is the cab (`cabOverEngine` or
+`cabLongHood`) and a new design field, `bed`, names the bed (`open`, `box`, `chilled`, `tank`, `tipper`, or
+blank for a bare cab). The designer's own sums (`construction`) now work for one.
+
+- **Twelve armor places.** The cab and the bed are armored apart, six places each (pp. 60, 62). The truck record
+  sheet (p. 103) lists ten: the front, the back, and a front and a back section for each side, the top and the
+  underbody. Those are the ten fields a long bus already uses, read here as the cab's front, sides, top and
+  underbody, the bed's sides, top and underbody, and the bed's back. Two more are new: the cab's back (`cabBack`)
+  and the bed's front (`bedFront`).
+- **The bed.** It has its own price and weight and no load of its own. Its armor is $30 and 14 lb a point whatever
+  the bed. An open bed is armored underneath only, a tipping bed has no top, and a tank bed needs 20 points in each
+  place (p. 61). Its spaces are the truck's cargo area.
+- **The counter** is 22.5 feet long and 7.5 wide. The front third is the cab.
+- **Arcs.** The cab's four arcs meet at the cab's middle and the bed's four at the bed's middle, each running
+  through its own section's corners (p. 61's diagram). A weapon fires through the arc of its own place.
+- **Weapons.** A cab mounts them on its front and sides. Its back takes one only with an open bed or none, since
+  any other bed stands taller than the cab. A bed mounts them on its sides and back, never its front (pp. 61–62).
+  A tipping bed gives at most 5 of its spaces to weapons.
+- **Turrets.** The cab takes one and so does the bed, each of up to four spaces, or a rocket platform of up to three
+  (p. 82). An open bed and a tipping bed carry none (pp. 61–62). The cab's turret cannot fire into the cab's back
+  arc while a bed other than an open one stands behind it; the bed's turret fires all round (pp. 61–62).
+- **To hit** (p. 29): +1 at the cab or the bed from the side, and -2 at the bed from the front.
+- **What can be seen.** The bed's front shows over the cab to a firer ahead of the truck. The cab's back shows to
+  a firer behind it only with an open bed or none.
+- **Height** (#37): both cabs are already 11.25 ft in `module/rules/vehicle-heights.mjs`.
+
+**No truck is offered.** `TRUCKS_OFFERED` in `module/rules/oversized.mjs` is off, the body table does not list
+the cabs, and the tests put them in for the test process only. Saved worlds are unchanged: the two armor places and
+the `bed` field are new optional fields that stay empty on every other vehicle, and nothing is migrated.
+
+Rules: `module/rules/oversized.mjs`, `module/rules/armor-locations.mjs`, `module/rules/construction.mjs`.
+Tests: `tests/truck-construction.test.mjs`.
+
+**Our readings** (numbered on). *Decided December 25, 2026, under Sacha's standing instruction to follow our
+recommendation on edge cases.*
+174. *The cab is 7.5 feet of a 22.5-foot counter.* The page gives every bed as 15 feet and no length for a cab; its
+     diagram draws the cab at about a third of the whole. A bare cab keeps the same counter: the frame and the back
+     wheels are still there.
+175. *Each section's arcs follow its own diagonals*, as a car's do. The diagram's lines are drawn loosely and do
+     not all pass through the corners.
+176. *The cab's back and the bed's front are armor places of their own.* The pages name six places for each
+     section; the record sheet has no line for these two.
+177. *A tall bed is every bed but the open one*, the tipping bed included. It hides the cab's back, blocks the
+     cab's turret to the back and can be hit from ahead.
+178. *Nothing is added or taken at the cab's front, the cab's back or the bed's back.* The page lists the side and
+     the bed's front only.
+179. *A bed's armor is of the cab's armor type*, and metal on a bed weighs five times its 14 lb and is priced by
+     the metal's own factor. This carries reading 110 on.
+180. *Streamlining, sloped armor and a lightweight frame are the cab's.* They change the cab's price and spaces and
+     the price of the cab's armor, not the bed.
+181. *A weapon on the bed takes the bed's spaces*, with its extra magazines and its own armor, and so does the
+     turret on the bed. A place on the bed takes up to a third of the bed's spaces, as a place on the cab takes a
+     third of the cab's (reading 122).
+182. *A bed may mount weapons on its top and underbody too*, as any body may. The page names the sides and the
+     back, and rules out only the front.
+183. *The cab turret's blind area is the cab's own back arc*: the quarter behind the cab's middle.
+184. *A turret is four spaces at most.* Page 62 puts no limit on the size of a bed's one turret; page 82's table
+     has four spaces as the largest turret made, for cabs and beds alike.
+185. *A tank bed may carry a turret.* The remark that tankers do not normally have one is about tank trailers
+     (p. 64) and is not a rule.
+186. *Everyone in the cab takes two spaces and 150 lb, and nobody rides in the bed.* This carries reading 108 on.
+187. *Cargo that a closed bed cannot hold goes in the cab*, as in any vehicle. An open bed has no limit but the
+     truck's weight; what is stacked past its 20 safe spaces is reported as `bedOverload` for the spill rule.
+188. *A roll cage on a truck counts the cab's six places.*
+189. *A bare cab is a legal truck.* Page 61 allows for a cab that carries no bed.
+190. *A truck is refused what a bus is*: a car-top carrier, active suspension, the braking computer, overdrive and
+     a heavy-duty transmission. Weapon pods are refused as not built yet: page 82 gives a cab and a bed a pod of
+     up to three spaces.
+191. *A dropped weapon may go on any place of a truck that takes a weapon.* The page keeps them off the front
+     half of a bus or a trailer only.
+
+**Not built, before a truck can be offered.**
+- The hit path in play: aiming at a truck's twelve places, damage through the cab or the bed, and bed cargo.
+- An open bed shedding its load, the tipping bed's raising and lowering, and the armored box on an open bed
+  (weapons on an open bed are refused until then).
+- Doors in the back of a cab (p. 61), and the braking crash on Crash Table 2 (p. 18).
+- Weapon pods on a cab or a bed.
+- The designer and sheet controls, and the paid services for a truck's tires, plant and bed.
+
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
 Source: Compendium, second edition (1990), p. 90. Hidden in a world until its GM allows the publication. Name ours.

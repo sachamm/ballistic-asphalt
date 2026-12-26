@@ -97,6 +97,11 @@
   turn for the minute it lasts, or until they get out. It used to be left to
   the GM.
 
+- Ten-wheel trucks are worked out by the designer's sums: a cab with a load bed,
+  twelve armor places, the bed as the cargo area, weapons and a turret on the
+  cab and on the bed, and their firing arcs (Compendium 1990 pp. 60-62). Trucks
+  are not offered yet; their rules in play come next.
+
 - Truck combustion engines and the truck turbocharger are built for buses:
   four engines rated by the weight they move, with fuel, tanks, faults and
   mileage as for a car engine. Buses are still not offered in the designer.

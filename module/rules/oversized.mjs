@@ -11,7 +11,7 @@
 //   of 30 or 40 feet is armored in ten places (p. 64; module/rules/armor-locations.mjs).
 // These vehicles are not offered until their movement, combat, damage and crew rules work together.
 import {finite,choice} from "./validation.mjs";
-import {BASE_FACINGS,bodyFacings} from "./armor-locations.mjs";
+import {BASE_FACINGS,BED_FACINGS,bodyFacings} from "./armor-locations.mjs";
 import {TRUCK_GAS_ENGINES,TRUCK_STEPS,TRUCK_TURBO_STEPS,gasEngine,isTruckEngine} from "./gasoline.mjs";
 
 const rows=table=>Object.freeze(Object.fromEntries(Object.entries(table).map(([key,row])=>[key,Object.freeze(row)])));
@@ -28,6 +28,9 @@ export const BUS_REFUSED_KINDS=Object.freeze({carTopCarrier:"A car-top carrier f
 // Counter lengths in feet (p. 64 names the two long buses by their length). The page gives no length for the
 // minibus, which keeps a car's counter.
 export const BUS_LENGTHS=Object.freeze({bus30:30,bus40:40});
+// A ten-wheel truck's counter (p. 61's diagram): a cab of 7.5 feet and the 15 feet of its bed. It is this long with
+// no bed too: the frame and the eight back wheels are still there.
+export const TRUCK_LENGTH=22.5;
 export const OVERSIZED_WHEELS=10;
 export const OVERSIZED_HANDLING_CLASS=1;
 // Truck tires (p. 61): [price, weight, damage points] for one tire. The five types cars have, under the same names.
@@ -69,6 +72,10 @@ export const BUSES_OFFERED=false;
 // Our own names for the bodies and the plants.
 export const BUS_BODY_NAMES=Object.freeze({minibus:"minibus",bus30:"30-foot bus",bus40:"40-foot bus"});
 export const TRUCK_PLANT_NAMES=Object.freeze({truckSmall:"truck plant, small",truckMedium:"truck plant, medium",truckRegular:"truck plant, regular",truckLarge:"truck plant, large",truckSuper:"truck plant, super"});
+// A truck is refused what a bus is, for the same reasons (the pages speak of oversized vehicles), but for weapon
+// pods: page 82 gives a cab and a bed a pod size, and pods on a truck are not built yet.
+export const TRUCK_REFUSED_KINDS=Object.freeze({...Object.fromEntries(Object.entries(BUS_REFUSED_KINDS).map(([kind,reason])=>[kind,reason.replaceAll("a bus","a truck")])),carTopCarrier:BUS_REFUSED_KINDS.carTopCarrier,weaponPod:"Weapon pods on a truck are not built yet."});
+export const TRUCK_NEEDS_TRUCK_PLANT="A truck takes a truck power plant or a truck engine.";
 export const BUS_NEEDS_TRUCK_PLANT="A bus takes a truck power plant or a truck engine.";
 export const TRUCK_PLANT_NEEDS_BUS="A truck power plant fits only a bus.";
 export const TRUCK_ENGINE_NEEDS_BUS="A truck engine fits only a bus.";
@@ -85,6 +92,39 @@ export function busDesignerChoices(design={}) {
     flag:name=>BUS_DESIGN_FLAGS.includes(name)||Boolean(design[name]),wheels:OVERSIZED_WHEELS};
 }
 export const isTruckCab=body=>Object.hasOwn(TRUCK_CABS,body);
+// Whether the designer offers the truck cabs. Off until the whole set of truck rules works in play.
+export const TRUCKS_OFFERED=false;
+// Our own names for the cabs and the beds.
+export const TRUCK_CAB_NAMES=Object.freeze({cabOverEngine:"truck cab, flat front",cabLongHood:"truck cab, long hood"});
+export const TRUCK_BED_NAMES=Object.freeze({open:"open bed",box:"box bed",chilled:"chilled box bed",tank:"tank bed",tipper:"tipping bed"});
+export const isTruckBed=bed=>Object.hasOwn(TRUCK_BEDS,bed);
+// A cab as a row of the designer's body table, like busBodyRow below. Its cargo spaces are its bed's, which the
+// designer's sums add.
+export function truckCabRow(body) {
+  const [cost,weight,load,spaces,armorCost,armorWeight]=TRUCK_CABS[choice(body,Object.keys(TRUCK_CABS),"truck cab")];
+  return [cost,weight,load,spaces,0,armorCost,armorWeight];
+}
+// The armor places a bed has (p. 61): all six, only the underbody on an open bed, and no top on a tipping bed.
+export function bedArmorPlaces(bed) {
+  if(!isTruckBed(bed))return [];
+  return bed==="open"?["underbodyBack"]:bed==="tipper"?BED_FACINGS.filter(place=>place!=="topBack"):[...BED_FACINGS];
+}
+// What a truck's bed adds to the designer's sums, and what is wrong with it. `armor` and `metal` are points by
+// place; `factors` the plastic type's price and weight factors and `metalCost` the metal's price factor.
+// - A bed has its own price and weight and no load of its own (p. 61).
+// - Its armor is $30 and 14 lb a point whatever the bed, in the cab's armor type (p. 61; reading 110).
+export const BED_WEAPONS_NOT_BUILT="Weapons on an open bed go in an armored box, which is not built yet.";
+export function truckBedSums({bed="",armor={},metal={}},{factors=[1,1],metalCost=0}={}) {
+  const errors=[],none={cost:0,weight:0,spaces:0,armorCost:0,armorWeight:0,errors};
+  const on=place=>(armor?.[place]??0)+(metal?.[place]??0);
+  if(bed===""){if(BED_FACINGS.some(place=>on(place)>0))errors.push("Bed armor needs a load bed.");return none;}
+  if(!isTruckBed(bed)){errors.push(`Unknown load bed: ${bed}`);return none;}
+  const [cost,weight,spaces]=TRUCK_BEDS[bed],places=bedArmorPlaces(bed);
+  if(BED_FACINGS.some(place=>!places.includes(place)&&on(place)>0))errors.push(bed==="open"?"An open bed is armored underneath only.":"A tipping bed has no top to armor.");
+  if(bed==="tank"&&places.some(place=>on(place)<TANK_MINIMUM_ARMOR))errors.push(`A tank bed needs at least ${TANK_MINIMUM_ARMOR} points of armor in each place.`);
+  const plastic=points(armor,places,"Bed armor"),steel=points(metal,places,"Bed metal armor");
+  return {cost,weight,spaces,armorCost:plastic*BED_ARMOR.cost*factors[0]+steel*BED_ARMOR.cost*metalCost,armorWeight:plastic*BED_ARMOR.weight*factors[1]+steel*BED_ARMOR.weight*5,errors};
+}
 export const isOversizedBody=body=>isBusBody(body)||isTruckCab(body);
 
 // Top speed (p. 61), kept to the 2.5 mph steps speeds use.
@@ -129,7 +169,7 @@ export function oversizedDesign({body,chassis="standard",plant,engineMods=[],tir
   const wheel=truckTire(tire,{steelbelt,fireproof:tireFireproof});errors.push(...wheel.errors);
   if(bus&&bed)errors.push("A bus has no load bed.");
   const carried=!bus&&bed?TRUCK_BEDS[choice(bed,Object.keys(TRUCK_BEDS),"load bed")]:null;
-  const bodyPoints=points(armor,bodyFacings(body),"Armor");
+  const bodyPoints=points(armor,bus?bodyFacings(body):BASE_FACINGS,"Armor");
   // An open bed is armored underneath only; a tipping bed has no top (p. 61).
   const bedPlaces=!carried?[]:bed==="open"?["underbody"]:bed==="tipper"?BASE_FACINGS.filter(place=>place!=="top"):BASE_FACINGS;
   if(carried&&points(bedArmor,BASE_FACINGS.filter(place=>!bedPlaces.includes(place)),"Bed armor")>0)errors.push(bed==="open"?"An open bed is armored underneath only.":"A tipping bed has no top to armor.");
