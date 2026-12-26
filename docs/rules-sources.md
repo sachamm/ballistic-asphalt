@@ -5807,9 +5807,8 @@ the rule-computed landing roll and maximum range, and offers Fire only for a
 launcher with a valid, nonempty load; the timer input is checked only when the next
 round is timer-fused.
 
-Not yet covered: firing a hand-held launcher from inside a vehicle (the p. 34
-hand-weapon vehicle penalties and the p. 35 thrown-grenade mishap are not assumed
-to transfer), status payloads (#19), and live Foundry verification.
+The launcher's live Foundry checks passed on December 25, 2026 (14.371): clips and
+their reload, firing from a vehicle (#16), and the status payloads (#19).
 `tests/personal-grenade-launcher.test.mjs` covers the rules, saved workflows,
 sheet input grouping and failed-write recovery.
 
