@@ -11756,7 +11756,8 @@ our name for the page's cloud bomb (key `cloudBomb`).
 - "After two phases": laid in phase 1, it bursts at the end of phase 3.
 - "Like a flame cloud": two dice are rolled once for each armor facing and once for each tire of every vehicle whose
   counter is in or touching the cloud, with wheel shrouds and hubs taking tire damage first, exactly as a flame
-  cloud's damage is applied. The vehicle that dropped it is not spared if it is still touching the cloud.
+  cloud's damage is applied. The vehicle that dropped it was first not spared while still touching the cloud; it now
+  is, until it has been clear of the cloud once (see "A vehicle and the field it has just laid").
 - People on foot in or touching the cloud take two dice each, whatever stands between them and its centre.
 - The 2-inch burst is measured from the cloud's centre. It gives one die to each person on foot within it who is not
   already in the cloud, with cover worked out as for any burst. Vehicles take nothing from it.
@@ -13441,3 +13442,50 @@ records saved before it stay valid; such a record tells of its own target only.
 6. They protect the occupants from searchlights only. Flash grenades and other blinding are unchanged.
 
 Tests: `tests/tinted-windows.test.mjs`.
+
+## A vehicle and the field it has just laid (Compendium, second edition, 1990, pp. 79 and 85; issue #27)
+
+Found live on #186: a parked car that laid a flame cloud flush behind itself lost 3 on every facing and tire when
+the cloud lit, and one that laid burning oil lost 2 from its underbody.
+
+**What the pages say.** Read from the page images. The flame cloud and burning oil entries (p. 79) say what the
+field does to vehicles in it or passing through it and name no exception for the vehicle that laid it. The
+discharger entry (p. 85) says a dropped-weapon discharger may affect the vehicle that fires it unless it is mounted
+on a side or the back. So a drop from the rear or a side is meant to lie clear of its own vehicle, and one from the
+front, top or underbody is not.
+
+**Sacha's ruling, December 25, 2026.** The vehicle that lays a field is not touched by it at the moment it is laid,
+but is if it later moves into it.
+
+**The rule.** A field laid from the rear, the left or the right names the vehicle that laid it (`laidBy` on the
+field's record; `laidClearRecord`, `layerSpared` in `module/rules/hazards.mjs`). While it is named, the field does
+nothing to that vehicle: no hazard, no fire, no damage, and no share in a bursting smoke cloud's burst. A field so
+laid lies flush against the vehicle's counter. The name is removed the first time the counter is clear of the field
+or has moved into it, in either case by more than a fiftieth of an inch (`LAID_FLUSH_INSET`; `processZones` in
+`module/services/gameplay.mjs`). A move into the field is a contact like any other and takes the field's effect at
+once; so is a contact made after getting clear earlier in the same move. From then on the field treats the vehicle
+as any other.
+
+**Readings, decided under Sacha's standing instruction of December 25, 2026.**
+1. "Moves into it" is read as the counter coming to overlap the field, or touching it again after having been clear
+   of it. A vehicle that stays flush against its own field, such as one parked where it laid it, stays untouched.
+   Reversing into the field, or across it, is moving into it.
+2. A weapon on the front that is fired while reversing drops behind the direction of travel and counts as a rear
+   drop, as it already does for where the field lands.
+3. A drop from the front, the top or the underbody is not protected: p. 85 says it may affect its own vehicle.
+4. Mines and spikes are unchanged. They already record the vehicle that laid them and never go off under it.
+5. Counters thrown or fired to a point (the mine thrower, cloud streamers, grenades) are unchanged: they are aimed,
+   not laid beside the vehicle.
+6. People on foot are unchanged; only the vehicle that laid the field is protected.
+7. If the removal of the name cannot be saved, the GM is told. What that move met still happens; afterwards the
+   field spares the vehicle again while it lies flush against it.
+8. What a terrain stop keeps the vehicle from reaching in a move does not count.
+9. Oil or ice the vehicle lies flush against is not under it: it adds nothing to a maneuver or hazard made from
+   there (`oilAt`, `iceAt`; the `flush` mark on a planned move, `module/rules/move-plan.mjs`). It counts once the counter
+   is in the field.
+10. Where the removal of the name could not be saved and the vehicle stays in its field, a burn already recorded is
+   repeated at the usual interval, not at every check.
+
+**Saved worlds.** Fields already on a scene carry no name and behave as before.
+
+Tests: `tests/own-field.test.mjs`.

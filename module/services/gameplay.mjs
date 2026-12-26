@@ -33,7 +33,7 @@ import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
 import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
 import {registerRamConcussion,rollRamConcussion,applyRamConcussion} from "./ram-concussion.mjs";
 import {registerPublicationSettings,worldPublications} from "./publications.mjs";
-import { zoneContact, zoneEffect, spikePlate, zoneProximity, fieldLoad, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG, fieldContacts, fieldContact, withFieldContact } from "../rules/hazards.mjs";
+import { zoneContact, zoneEffect, layerSpared, laidClearRecord, LAID_FLUSH_INSET, spikePlate, zoneProximity, fieldLoad, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG, fieldContacts, fieldContact, withFieldContact } from "../rules/hazards.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
 import {performService} from "./maintenance.mjs";
 import {garageToolsNote} from "../rules/refit-access.mjs";
@@ -1018,14 +1018,29 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
   const fields=roadZones(token.parent,geometry.scale,state,{token}).map(zone=>{
     // Mines with a proximity fuse (Compendium 1990 p. 81) answer the whole counter, not only its tires, and are inert until armed.
     const mine=["mine","improvedMine"].includes(zone.data.kind),fused=mine&&fusedField(zone.data),proximity=fused?Math.max(FUSE_NEAR_INCHES,zoneProximity(zone.data.kind,zone.data.load)):zoneProximity(zone.data.kind,zone.data.load);
-    if(["mine","improvedMine","spikes"].includes(zone.data.kind)&&path.length<2)return {zone,mine,proximity,ignored:true};
-    if(fused&&!fuseArmed(zone.data,state))return {zone,mine,proximity,ignored:true};
-    // Remote-only mines go off only by remote control (Classic p. 32), and a field already gone off never goes off again.
-    if(remoteOnly(zone.data)||mineGoneOff(token.parent,zone.drawing,state))return {zone,mine,proximity,ignored:true};
+    // The vehicle that laid a field behind or beside itself lies flush against it and is not touched by it. That ends
+    // the first time its counter is clear of the field or has moved into it; a move into it is a contact like any
+    // other, and so is one made after getting clear in the same move. What a terrain stop keeps it from reaching
+    // has not happened.
     // A field already checked this occupancy is a no-op unless burning oil repeats.
     const prior=fieldContact(zone.data.contacts,actor.uuid),repeat=["burningOil","flameCloud"].includes(zone.data.kind)&&(!prior||prior.kind!==zone.data.kind||stamp-prior.stamp>=5);
     // Arrival ignores occupancy recorded before takeoff.
     const checkedBefore=!arrival&&(zone.data.checked??[]).includes(actor.uuid)&&!repeat;
+    if(layerSpared(zone.data,actor.uuid)) {
+      // Flush is within a fiftieth of an inch of the field's edge either way, so a counter running along that edge
+      // is neither clear of the field nor in it.
+      const beside=pose=>zoneContact([pose],geometry.length,geometry.width,zone,0),within=pose=>zoneContact([pose],geometry.length,geometry.width,zone,-LAID_FLUSH_INSET),clear=pose=>!zoneContact([pose],geometry.length,geometry.width,zone,LAID_FLUSH_INSET);
+      // Where the release could not be saved, a contact already recorded for this stay is not made again.
+      const change=firstContact(samples,pose=>clear(pose)||within(pose));
+      if(!change||terrain.stop&&change.index>terrain.stop.index)return {zone,mine,proximity,ignored:true};
+      if(within(change.pose))return {zone,mine,proximity,noop:checkedBefore,contact:change,adjacent:false,near:null,release:true};
+      const from=Math.ceil(change.index),later=firstContact(samples.slice(from),beside);
+      return later?{zone,mine,proximity,noop:checkedBefore,contact:{...later,index:later.index+from},adjacent:false,near:null,release:true}:{zone,mine,proximity,ignored:true,release:true};
+    }
+    if(["mine","improvedMine","spikes"].includes(zone.data.kind)&&path.length<2)return {zone,mine,proximity,ignored:true};
+    if(fused&&!fuseArmed(zone.data,state))return {zone,mine,proximity,ignored:true};
+    // Remote-only mines go off only by remote control (Classic p. 32), and a field already gone off never goes off again.
+    if(remoteOnly(zone.data)||mineGoneOff(token.parent,zone.drawing,state))return {zone,mine,proximity,ignored:true};
     const touches=padding=>pose=>mine&&!fused?actor.system.tires.some(tire=>!tire.missing&&zoneContact([tirePoint(pose,tire.corner,geometry.length,geometry.width)],0,0,zone,padding)):zoneContact([pose],geometry.length,geometry.width,zone,padding);
     // Direct contact is preferred; a proximity contact reached earlier is
     // `near`, the fallback when automation stops before the direct contact.
@@ -1036,6 +1051,14 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
     const noop=checkedBefore&&!(fused&&direct);
     return {zone,mine,fused,proximity,noop,contact:direct??close,adjacent:!direct&&Boolean(close),near};
   });
+  // A layer that has been clear of its own field, or has moved into it, loses its protection from it. If that
+  // cannot be saved the GM is told; what this move met still happens, and the field spares it again afterwards.
+  for(const {zone} of fields.filter(field=>field.release)) {
+    const kept=await confirmedWrite(()=>zone.drawing.setFlag(ID,"hazard",{...zone.data,laidBy:""}),()=>!layerSpared(zone.drawing.getFlag(ID,"hazard"),actor.uuid));
+    // Later writes of this field's record in the same move start from what is saved now.
+    if(kept.saved)zone.data={...zone.data,laidBy:""};
+    else gmNotice(`${actor.name} is no longer flush against the ${roadNames[zone.data.kind]??"field"} it laid, but that could not be recorded${kept.error?` (${rejectionText(kept.error)})`:""}; the field still spares it.`);
+  }
   fields.forEach((field,order)=>{
     field.order=order;
     // Direct contact cut off by the first terrain stop (deterministic): the
@@ -1573,7 +1596,7 @@ function movementSceneInputs(token,geometry,state) {
   // Terrain Regions (#13) are admitted as their saved shapes and terrain flags,
   // so a Region edited during preparation refuses the move like a Drawing edit.
   // The scene's unmarked-ground setting (#245) is admitted the same way.
-  return copyMovementData({unmarkedGround:sceneUnmarkedGround(token.parent),zones:roadZones(token.parent,geometry.scale,state,{token}).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind,...(zone.data.dry?{dry:zone.data.dry}:{})})),terrainRegions:terrainRegionSources(token.parent,token).filter(source=>source.terrain!==undefined&&source.terrain!==null),obstacles:vehiclesNear(token,state).map(({document:_,...other})=>other),
+  return copyMovementData({unmarkedGround:sceneUnmarkedGround(token.parent),zones:roadZones(token.parent,geometry.scale,state,{token}).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind,...(zone.data.dry?{dry:zone.data.dry}:{}),...(layerSpared(zone.data,token.actor?.uuid)?{flush:true}:{})})),terrainRegions:terrainRegionSources(token.parent,token).filter(source=>source.terrain!==undefined&&source.terrain!==null),obstacles:vehiclesNear(token,state).map(({document:_,...other})=>other),
     // The scene's edges (#37): from where this move goes over one, the vehicle is falling.
     ...(support=>support?{support}:{})(token.actor?.type==="vehicle"?edgeSupport(token.actor,token,geometry.scale):null),...(counterElevation(token)?{elevation:counterElevation(token)}:{}),...(token.actor?.type==="vehicle"?{height:vehicleBodyHeight(token)}:{})});
 }
@@ -1685,17 +1708,20 @@ function counterInFlight(token) {
 // Field audit, inputs taken before the first roll: speed, handling, conditions, the crash it may replace, the driver (id, eligibility, skill),
 // whether a sidecar is attached (a sidecar hazard is due only then) and the effective travel heading (given, else the counter's). applyControl adds oil at the event and working brake control.
 const controlFacts=(state,heading,token)=>actor=>{const driver=vehicleDriver(actor,state),able=driver?.system.health.value>=2;return {speed:actor.system.speed,handling:actor.system.handling,slick:Boolean(actor.system.design?.slick),conditions:clone(chainedConditions(actor)),crash:clone(actor.system.turnState.crash??null),sidecar:sidecarAttached(actor),driver:driver?.id??null,able,skill:able?driverAbility(actor,driver).skill:0,heading:heading??headingOfTravel(actor,undefined,token)};};
+// Whether the field lies under the counter at the pose. A field the counter's vehicle laid and has not been clear of
+// counts only once the counter is in it, not while it lies flush against it.
+const fieldUnder=(token,geometry,zone,pose)=>layerSpared(zone.data,token.actor?.uuid)?zoneContact([pose],geometry.length,geometry.width,zone,-LAID_FLUSH_INSET):zoneContact([pose],geometry.length,geometry.width,zone);
 // Whether oil (or burning oil) lies under the counter, at `at` or its saved pose.
 function oilAt(token,state,at=null) {
   if(!token)return false;
   const geometry=tokenPose(token);
-  return roadZones(token.parent,geometry.scale,state,{token}).some(zone=>["oil","burningOil"].includes(zone.data.kind)&&zoneContact([at??geometry.pose],geometry.length,geometry.width,zone));
+  return roadZones(token.parent,geometry.scale,state,{token}).some(zone=>["oil","burningOil"].includes(zone.data.kind)&&fieldUnder(token,geometry,zone,at??geometry.pose));
 }
 // Whether an ice patch lies under the counter, at `at` or its saved pose (Compendium 1990, p. 79).
 function iceAt(token,state,at=null) {
   if(!token)return false;
   const geometry=tokenPose(token);
-  return roadZones(token.parent,geometry.scale,state,{token}).some(zone=>zone.data.kind==="ice"&&zoneContact([at??geometry.pose],geometry.length,geometry.width,zone));
+  return roadZones(token.parent,geometry.scale,state,{token}).some(zone=>zone.data.kind==="ice"&&fieldUnder(token,geometry,zone,at??geometry.pose));
 }
 // The ice fact of a control check: recorded only when there is ice, so a check with none reads as it always did.
 const iceFact=(token,state,at=null)=>iceAt(token,state,at)?{ice:true}:{};
@@ -5501,7 +5527,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
         // Road hazards add to the control roll's difficulty only through oil,
         // burning oil or ice under the counter (applyControl): those zones, by id and
         // kind, read as applyControl reads them. Hazards elsewhere do not count.
-        road:canonical(token?(()=>{const geometry=tokenPose(token);return roadZones(scene,geometry.scale,state,{token}).filter(zone=>["oil","burningOil","ice"].includes(zone.data.kind)&&zoneContact([geometry.pose],geometry.length,geometry.width,zone)).map(zone=>[zone.drawing.id??null,zone.data.kind]);})():null),
+        road:canonical(token?(()=>{const geometry=tokenPose(token);return roadZones(scene,geometry.scale,state,{token}).filter(zone=>["oil","burningOil","ice"].includes(zone.data.kind)&&fieldUnder(token,geometry,zone,geometry.pose)).map(zone=>[zone.drawing.id??null,zone.data.kind]);})():null),
         speed:canonical(current),
         handling:canonical(handling),
         vehicle:canonical([system,actor.items.contents.map(item=>[item.id,item.toObject?.().system??item.system])]),
@@ -5848,7 +5874,7 @@ function resolveDrop(actor,shot,{port,portDamage,mix=null},state) {
   }
   if(shot.airborne)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped from the airborne vehicle has no effect; no field placed, shot used; ammunition ${weapon.system.ammunition.value}.`};
   if(effect&&!effect.effective)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ammunition ${weapon.system.ammunition.value}.`};
-  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${fieldName} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,fired.fieldLoad)?{load:fieldLoad(fieldKind,fired.fieldLoad)}:{}),...hazardTiming(fieldKind,state,fired.fieldLoad),...fuseRecord(fired,state),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)&&!fusedLayer(fired)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...beaconRecord(weapon,fired.fieldLoad),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${fieldName} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ammunition ${weapon.system.ammunition.value}.`};
+  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${fieldName} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,fired.fieldLoad)?{load:fieldLoad(fieldKind,fired.fieldLoad)}:{}),...laidClearRecord(fieldKind,shot.mount,actor.uuid),...hazardTiming(fieldKind,state,fired.fieldLoad),...fuseRecord(fired,state),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)&&!fusedLayer(fired)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...beaconRecord(weapon,fired.fieldLoad),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${fieldName} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ammunition ${weapon.system.ammunition.value}.`};
 }
 
 // The ice a napalm mine's blast melts (Compendium 1990 p. 79): patches within the mine burst's radius of the counter's centre, on a level it reaches.
@@ -5916,6 +5942,8 @@ async function cloudBombBursts(state) {
     for(const token of scene.tokens?.contents??[]) {
       const actor=token.actor;if(actor?.type!=="vehicle"||actor.system.destroyed||!state.participants.includes(actor.uuid)||!fieldReachesLevel(zone.levels,levelOf(token)))continue;
       const shape=tokenPose(token);
+      // The vehicle that laid the cloud behind or beside itself and still lies flush against it is spared.
+      if(layerSpared(zone.data,actor.uuid)&&!zoneContact([shape.pose],shape.length,shape.width,zone,-LAID_FLUSH_INSET))continue;
       if(zoneContact([shape.pose],shape.length,shape.width,zone))vehicles.push({actor,pose:shape.pose});
     }
   }

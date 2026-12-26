@@ -69,6 +69,12 @@
   the next command.
 - At the top of a climb nobody can step along the outside of what they climbed
   or onto a heavy arena wall any more. Part of the way up, pace can't be changed.
+- A vehicle is no longer harmed by a field it has just laid behind or beside
+  itself, as Sacha ruled on 2026-12-25. A parked car that dropped a flame
+  cloud or burning oil used to be burned by it. Backing into the field, or
+  coming back to it after driving clear, harms it as it does anyone else.
+  A drop from the front, top or underbody still lands under the vehicle and
+  affects it. Fields already on a scene are unchanged.
 - Fix the pale marker of an illumination shell or a flare staying on the
   scene after its encounter ended. The light itself already ended with the
   encounter; the marker now goes with it.
