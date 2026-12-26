@@ -46,6 +46,7 @@ export function requirePintleGunner(vehicle,weapon,person,state) {
 // Capture exposure at declaration, before phase-end damage and any change of stance.
 export function pintleContact(vehicle,part,person,state) {
   if(part!=="pintle"&&!person)return {};
+  if(vehicle?.type!=="vehicle")throw new Error("Select a vehicle with a standing mount.");
   const weapon=pintleOf(vehicle.items.contents);
   if(part==="pintle") {
     if(!(weapon?.system.durability.value>0))throw new Error("The target has no working standing mount.");

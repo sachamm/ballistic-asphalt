@@ -3,6 +3,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {construction} from "../module/rules/construction.mjs";
+import {responseWeapon} from "../module/rules/laser-web.mjs";
 import {vehicleArc} from "../module/rules/vehicles.mjs";
 import {reopened} from "./support/data-model.mjs";
 import {resetGameplay,driver,vehicle,gun,token,command,saved,scene,phases} from "./support/gameplay-fixture.mjs";
@@ -77,6 +78,30 @@ test("shield intercepts an aimed hit before weapon DP, leaving the car untouched
   await phases(1);
   assert.deepEqual([w.system.tripodShield.value,w.system.durability.value,car.system.armor.front.value],[0,2,20]);
 });
+test("a standing dropper needs the gunner and cannot be triggered remotely",async()=>{
+  const {w,car,fire,stance}=await setup();
+  Object.assign(w.system,{kind:"smoke",mount:"rear"});
+  assert.equal(responseWeapon(w,car.system,car.items.contents),false);
+  await assert.rejects(fire(),/stand/);
+  await stance("open");await phases(1);await stance("stand");await phases(5);
+  await fire();
+  assert.equal(scene.drawings.length,1);
+});
+
+test("a shield hit passes excess to the gunner once, even if injury needs a retry",async()=>{
+  const {w,person,stance,incoming}=await setup({shield:1});
+  await stance("open");await phases(1);await stance("stand");
+  await incoming("sunroof");
+  const before=person.system.health.value,amount=saved.pending[0].amount,update=person.update;
+  assert.ok(amount>1);
+  person.update=async()=>undefined;
+  await assert.rejects(phases(1),/cancelled/);
+  assert.equal(w.system.tripodShield.value,0);
+  person.update=update;
+  await phases(1);
+  assert.equal(person.system.health.value,before-amount+1);
+});
+
 test("shield protects the exposed gunner independently of the weapon",async()=>{
   const {w,person,stance,incoming}=await setup({shield:10});
   await stance("open");await phases(1);await stance("stand");

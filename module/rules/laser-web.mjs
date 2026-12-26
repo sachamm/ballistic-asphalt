@@ -151,7 +151,7 @@ export function lightChecks(vehicle,items,hit,contacts) {
 export function responseWeapon(item,vehicle,items) {
   if(item?.type!=="weapon"||!installed(item))return false;
   const data=item.system;
-  if(data.personal||(data.quantity??1)!==1||data.kind==="grenadeLauncher"||guidedMissile(data)||data.thrownField)return false;
+  if(data.pintle||data.personal||(data.quantity??1)!==1||data.kind==="grenadeLauncher"||guidedMissile(data)||data.thrownField)return false;
   // The shell goes up over the vehicle, even from a turret. Streamers and
   // smoke rockets instead need a fixed mount to supply their direction.
   if(areaLightShell(data))return !areaLightMountError(data);
@@ -214,7 +214,7 @@ export function webWeapons(vehicle,items,side) {
 }
 
 export const bodyLaserHit=hit=>hit.laser===true&&!hit.sidecar&&!hit.wheelDamage&&!hit.turret&&!hit.pod&&
-  !hit.searchlight&&!hit.rack&&!hit.station&&!hit.carrier&&!hit.rider&&!hit.bedBox&&!hit.interior&&!hit.personalBurst;
+  !hit.pintle&&!hit.searchlight&&!hit.rack&&!hit.station&&!hit.carrier&&!hit.rider&&!hit.bedBox&&!hit.interior&&!hit.personalBurst;
 
 // A new screen can cut one line of a split salvo while another stays clear.
 // All hits of a rocket, including its burst, use its own guiding line.
