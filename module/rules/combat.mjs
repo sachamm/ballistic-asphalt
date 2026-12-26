@@ -71,13 +71,15 @@ export function attackResult({ dice, toHit, modifiers = {}, inArc = true, lineOf
   return { dice, modifiers, total: dice + bonus, required: toHit, hit: inArc && lineOfFire && range <= maxRange && dice !== 2 && dice + bonus >= toHit };
 }
 
-export function spendShot({ ammunition, lastFired = "", crewLastFired = "", turnKey, automatic = false, durability = 1 }) {
+export function spendShot({ ammunition, count = 1, lastFired = "", crewLastFired = "", turnKey, automatic = false, durability = 1 }) {
   finite(ammunition, "Ammunition", { min: 0, integer: true });
   if (durability <= 0) throw new Error("The weapon is destroyed.");
+  finite(count, "Rounds to spend", { min: 1, integer: true });
   if (!ammunition) throw new Error("The weapon is empty.");
+  if (count > ammunition) throw new Error("Too few rounds in the firing magazine.");
   if (lastFired === turnKey) throw new Error("This weapon has already fired this turn.");
   if (!automatic && crewLastFired === turnKey) throw new Error("This crew member has already fired this turn.");
-  return { ammunition: ammunition - 1, lastFired: turnKey };
+  return { ammunition: ammunition - count, lastFired: turnKey };
 }
 
 // What a hit from this weapon does to a person on foot: antipersonnel rounds double it (Compendium 1990, p. 80).

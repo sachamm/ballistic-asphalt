@@ -4,6 +4,22 @@ Equipment names follow [the naming rule](licensing.md#names-shown-to-players). S
 use the names of their time, such as "mine layer" for today's "mine dropper". The preset key in
 `module/data/equipment.mjs` or `module/data/personal-equipment.mjs` identifies an entry and does not change.
 
+## Variable rocket pod
+
+Compendium, second edition (1990), pp. 34 and 77. The table on p. 34 gives the two-inch burst and settles
+the price discrepancy on p. 77. At $35 each, 30 rockets add $1,050 and 225 lb to the empty pod. That matches
+both the loaded pod ($3,050, 425 lb) and a full spare magazine ($1,100, 240 lb).
+
+Choose one to six rockets before firing at one target or ground square. They come from the same magazine.
+Roll for each in order, subtracting the number already launched in this action. A miss that continues to
+another target keeps that deduction. Ground misses scatter individually. Each hit deals its own die of damage.
+The disposable pod's loss of rockets with damage and its combined control roll apply only to that pod.
+
+Only the standard round is offered. Linked, automatic and sweep fire use one rocket. Assigning rockets to
+different targets in one arc and resolving guided salvos remain in #658. Tests cover the catalogue and
+firing action in `compendium-weapons.test.mjs`, ground bursts in `ground-burst.test.mjs` and continuing
+misses in `missed-shots.test.mjs`.
+
 ## Weapons that make a burning vehicle explode
 
 Classic (2014) p. 30 names them: any flamethrower, flaming oil jet, rocket or missile weapon, or anti-tank gun. The
