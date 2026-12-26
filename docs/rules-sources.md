@@ -12269,7 +12269,8 @@ Source: Compendium, second edition (1990), pp. 87 and 89. Each number was read f
     15 feet to the tabletop inch. Only tagged counters with readable shapes are considered.
   - Aim at the center of a rectangular counter. For another outline, use the interior point used for carrying
     obstacles. A direct shot treats the object as stationary with no special size or location modifier. A miss
-    does not scatter. Weapons that lay a field still use their own placement rules. Guided missiles cannot
+    does not scatter. A flare round aimed at an object makes a direct attack, so a laser sensor must see
+    the object and no light marker is placed. Weapons that lay a field still use their own placement rules. Guided missiles cannot
     be connected. A laser-guided rocket fired automatically has no guiding beam and misses as usual.
   - Hits burst as usual. Direct damage reduces a fixed obstacle's DP after the shot is spent. At zero it loses
     its terrain tag. Damage to beacon mines counts toward their usual dispersal. The other counters have no DP

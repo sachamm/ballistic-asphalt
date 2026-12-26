@@ -41,7 +41,8 @@ export async function hitTargetingObstacle({scene,object,damage}) {
     const region=scene.regions.get(object.id);
     if(!region||region.hidden||terrainTagRecord(region)!==object.snapshot)throw new Error("the obstacle changed");
     const terrain=region.toObject(true).flags["ballistic-asphalt"].terrain,dp=Math.max(0,terrain.dp-damage);
-    await configureTerrainRegion(region,dp?{...terrain,dp}:null,game.user,{snapshot:object.snapshot});
+    // Damage can lower DP on an older obstacle without requiring a new height entry (#589).
+    await configureTerrainRegion(region,dp?{...terrain,dp}:null,game.user,{snapshot:object.snapshot,damage:true});
     return dp?`${object.name}: DP ${terrain.dp} to ${dp}.`:`${object.name} destroyed, fixed obstacle tag removed.`;
   } catch(error) {
     gmNotice(`${object.name}: check ${damage} automatic targeting damage against the obstacle's DP (${failureText(error)}).`);
