@@ -96,8 +96,8 @@ export const fallImpactDue=(record,now)=>phaseStamp(now)>=phaseStamp(record.impa
 // from then on it does not move until the GM has resolved the impact.
 // `stamp` is the current phase stamp.
 export function requireFallMovement(record,{kind,stamp}) {
-  if(kind!=="straight")throw new Error("A falling vehicle cannot maneuver; it continues straight until it lands.");
   requireStillFalling(record,stamp);
+  if(kind!=="straight")throw new Error("A falling vehicle cannot maneuver; it continues straight until it lands.");
 }
 export function requireStillFalling(record,stamp) {
   if(stamp>=phaseStamp(record.impactAt))throw new Error("The fall is over; the GM must resolve the impact before this vehicle moves again.");

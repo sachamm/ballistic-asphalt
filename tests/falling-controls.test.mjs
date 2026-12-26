@@ -116,6 +116,7 @@ test("the same presses work once the fall is over",async()=>{
   assert.match((await press(car,"speed",{speed:45})).text,/falling vehicle cannot/);
   // It lands at the start of its move, so the impact comes before any movement.
   const early=await press(car,"move",straight);assert.equal(early.status,"failed");assert.match(early.text,/The fall is over; the GM must resolve the impact before this vehicle moves again\./);
+  assert.match((await press(car,"move",bend)).text,/The fall is over/);
   await command("fallImpact",car);
   assert.equal((await press(car,"speed",{speed:45})).status,"complete");assert.equal(car.system.speed,45);
   const turned=await press(car,"move",bend);assert.equal(turned.status,"complete",turned.text);

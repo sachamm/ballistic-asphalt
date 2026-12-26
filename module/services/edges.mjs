@@ -48,6 +48,8 @@ async function settle(actor,token,{path,tokenPose,to=null,halted=null,state,roll
   const record=readEdgeCorner(actor.system.turnState?.edgeCorner);
   if(!edges.length&&!record)return reports;
   if(halted)return [...reports,`${actor.name}: automation stopped at ${halted}, so the GM checks the scene edges once the vehicle is placed`];
+  const at=geometry.pose;
+  if(to&&Math.hypot(at.x-to.x,at.y-to.y)>savedPositionTolerance(geometry.scale))return [...reports,`${actor.name}: the counter is not where this move ended; GM checks the scene edges`];
   // A falling vehicle has no corner left to drop, so it goes over no edge again (p. 16). Only an edge other than
   // the ones it fell from is reported, for the GM who decides the landing.
   if(actor.system.turnState?.falling!=null) {
@@ -55,8 +57,6 @@ async function settle(actor,token,{path,tokenPose,to=null,halted=null,state,roll
     const crossed=edges.filter(edge=>!known.includes(edge.id)&&path.slice(1).some((pose,index)=>edgeCrossing(edge,path[index],pose)===1));
     return crossed.length?[...reports,`${actor.name}: crossed edge ${crossed.map(edge=>`Wall ${edge.id} (${inches(edge.height)})`).join(", ")} while falling; no new drop is recorded, and the GM decides whether the landing changes`]:reports;
   }
-  const at=geometry.pose;
-  if(to&&Math.hypot(at.x-to.x,at.y-to.y)>savedPositionTolerance(geometry.scale))return [...reports,`${actor.name}: the counter is not where this move ended; GM checks the scene edges`];
   if(record&&record.scene!==token.parent.id)return [...reports,`${actor.name}: its ${record.corner} corner is recorded over an edge on another scene; GM checks the edges and clears the record`];
   if(record&&!edges.some(edge=>edge.id===record.edge))return [...reports,`${actor.name}: its ${record.corner} corner is recorded over edge Wall ${record.edge}, which is gone or no longer an edge on this level; GM clears the record`];
   // A tumbling counter has no wheels down: only whether it crossed an edge is reported.
