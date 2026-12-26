@@ -7,6 +7,7 @@ import {atadConnected,atadWeapon,atadRange,atadSensors,ATAD_OFF,ATAD_SOURCE} fro
 import {gunnerWeapons,isComputerGunner} from "./computer-gunner.mjs";
 import {installationProcedure} from "./purchases.mjs";
 import {requireAllowedSource} from "./publications.mjs";
+import {externalSlots,externalOrder,externalRefitPlan} from "./external-refit.mjs";
 import {finite} from "./validation.mjs";
 
 const id=item=>item.id??item._id;
@@ -17,8 +18,9 @@ const insulated=item=>fireInsulated(item.system);
 
 // Slot identity survives a change to an item's name. Sensors are counted per
 // vehicle because a working link can turn two connections into one sensor.
-export function originalGear(items) {
-  return {recorded:true,sensors:atadSensors(items),parts:items.filter(item=>fitted(item)&&(armor(item)||insulated(item)))
+export function originalGear(items,recorded) {
+  if(recorded?.recorded)return recorded.external?recorded:{...recorded,external:externalSlots(items)};
+  return {recorded:true,external:externalSlots(items),sensors:atadSensors(items),parts:items.filter(item=>fitted(item)&&(armor(item)||insulated(item)))
     .map(item=>({id:id(item),points:armor(item),insulated:insulated(item)}))};
 }
 
@@ -50,9 +52,10 @@ function sensorChange(items,item,order,publications) {
 
 export function gearRefitPlan(items,system,order,publications,designFor) {
   items=items.map(other=>other.toObject?.()??other);
+  const original=originalGear(items,system.originalGear);
+  if(externalOrder(order))return externalRefitPlan(items,system,order,publications,designFor,original);
   const item=items.find(other=>id(other)===order.itemId);
   if(!item||!fitted(item))throw new Error("Choose a part fitted to the vehicle.");
-  const original=system.originalGear?.recorded?system.originalGear:originalGear(items);
   let patches,label,kind;
   if(order.job==="configureComponentArmor") {
     patches=armorChanges(items,item,order,publications);

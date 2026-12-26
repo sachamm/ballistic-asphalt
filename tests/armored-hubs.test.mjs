@@ -112,7 +112,7 @@ const dice=one=>{globalThis.Roll=class{constructor(formula){this.formula=formula
 const turn=async()=>{const reports=[];for(let i=0;i<5;i++)reports.push(String(await command("next")));return reports.join("\n");};
 const hubsOf=actor=>actor.items.filter(item=>item.system.kind===HUB_KIND);
 
-test("in play a hub is fitted, changed and removed between encounters; after the first build only by the GM",async()=>{
+test("in play a hub is fitted, changed and removed between encounters; only the GM can bypass a service order after the first build",async()=>{
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
   const as=(user,corner,points)=>execute({action:"configureWheelHub",actorUuid:a.uuid,payload:{corner,points}},user);
   await assert.rejects(as(owner,"front-left",4),/Compendium|publication|allow/i);
