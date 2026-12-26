@@ -16,7 +16,7 @@ Before movement, spend a crew firing action to start one or more units on one fa
 are separate. Each following turn repeats the burn in that phase without another action. Another group can
 join on that facing in that phase. Ending the encounter lets lit units burn out. The workshop preset replaces standard rear units. Custom replacements require a GM
 to restore the original configuration. Divide a thousand times the pounds burned by the vehicle's design weight for mph. Use rated weight
-throughout the burn, as in the example. Require at least 10 mph at ignition. Round only horizontal speed
+throughout the burn, as in the example. Require at least 10 mph at ignition. When one unit burns out early, the others keep firing even below that minimum. A body booster takes penetrating hits with the weapons on its facing. Round only horizontal speed
 to the nearest 2.5 mph, bounded by the movement table. Thrust is signed and can reverse travel. Each started 10 mph gives one hazard level.
 
 Light through extra-heavy frames allow 10, 20, 30 and 40 mph respectively. In the first 10 mph above

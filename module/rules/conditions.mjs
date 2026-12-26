@@ -57,9 +57,10 @@ export function terrainHandling(design,data) {
 // The record change for new road conditions. The off-road handling difference
 // (p. 23) moves the handling class and the current handling status together;
 // handling status keeps its -6 floor.
-export function conditionsChange(design,{conditions,handlingClass,handling},next) {
+export function conditionsChange(design,{conditions,handlingClass,handling,rocketFrameBent},next) {
   finite(handlingClass,"Handling class");finite(handling,"Handling status");
   const current=roadConditions(conditions),target=roadConditions({...current,...next});
+  if(rocketFrameBent)return {conditions:target,handlingClass:-6,handling:-6};
   const difference=terrainHandling(design,target)-terrainHandling(design,current);
   return {conditions:target,handlingClass:handlingClass+difference,handling:Math.max(-6,handling+difference)};
 }
