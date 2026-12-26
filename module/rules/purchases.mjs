@@ -10,6 +10,7 @@ import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmis
 import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,wheelProfile,PLASTIC_CORE,tireOptionRefusal,originalConstruction} from "./construction.mjs";
 import {FRONT_SLICK_REFUSAL,dragsterEnginePosition,isDragRacer,isDragster,isSmallWheel} from "./drag-racing.mjs";
 import {FLATBED_BOX_ARMOR,isCarTrailer,isFlatbedTrailer,isMiniTrailer,trailerArmorPlaces,trailerTurretCapacity} from "./car-trailers.mjs";
+import {SEMI_FLATBED_BOX_ARMOR,TRACTOR_NEEDS_BIG_PLANT,isSemiFlatbed,isSemiTrailer,isTractorBody,isTractorPlant,semiArmorPlaces,semiTurretCapacity} from "./big-rigs.mjs";
 import {BUS_NEEDS_TRUCK_PLANT,TRUCK_NEEDS_TRUCK_PLANT,TRUCK_ENGINE_NEEDS_BUS,OVERSIZED_SOURCE,TRUCK_PLANTS,TRUCK_PLANT_NAMES,isBusBody,isOversizedBody,isTruckCab,isTruckPlant,truckArmorRate} from "./oversized.mjs";
 import {bodyFacings} from "./armor-locations.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
@@ -67,6 +68,7 @@ function vehicleMetalTotal(armor,metal,body) {
 
 function bodyTurretCapacity(body,conversion="") {
   if(isCarTrailer(body))return trailerTurretCapacity(body,conversion);
+  if(isSemiTrailer(body))return semiTurretCapacity(body);
   if(isOversizedBody(body))return 4;
   if(body==="van")return 3;
   if(["subcompact","trikeLight"].includes(body)||body.startsWith("cycle"))return 0;
@@ -288,6 +290,7 @@ export function armorPlan(design,armor={},{metal=null,legacy=false}={}) {
     const metalPoints=armorFacingPoints(armor,metal,facing,"metal");
     if(cycle&&!["front","rear"].includes(facing)&&(plastic>0||metalPoints>0))throw new Error("Cycles use front and rear armor facings only.");
     if(isCarTrailer(body)&&!trailerArmorPlaces(body,design?.trailerConversion).includes(facing)&&(plastic>0||metalPoints>0))throw new Error(isFlatbedTrailer(body)?"A flatbed trailer is armored underneath only.":"A dumper trailer has no top to armor.");
+    if(isSemiTrailer(body)&&!semiArmorPlaces(body).includes(facing)&&(plastic>0||metalPoints>0))throw new Error(body==="semiFlatbed"?"A flatbed trailer is armored underneath only.":body==="semiDualFlatbed"?"A dual-level flatbed trailer can only armor its underbody and top decks.":"A dumper trailer has no top to armor.");
     facings[facing]={plastic,metal:metalPoints};
   }
   return {recorded:true,origin:legacy?"legacy-current":"first-build",body,armorType,metalFinish:sectionMetalFinish(design,"body"),facings};
@@ -360,6 +363,7 @@ export function armorPurchaseQuote({design,facing,layer="plastic",points,current
     :choice(armorType??design.armorType??"plastic",Object.keys(ARMOR),"armor type");
   if(body.startsWith("cycle")&&!["front","rear"].includes(facing))throw new Error("Cycles use front and rear armor facings only.");
   if(isCarTrailer(body)&&!trailerArmorPlaces(body,design?.trailerConversion).includes(facing))throw new Error(isFlatbedTrailer(body)?"A flatbed trailer is armored underneath only.":"A dumper trailer has no top to armor.");
+  if(isSemiTrailer(body)&&!semiArmorPlaces(body).includes(facing))throw new Error(body==="semiFlatbed"?"A flatbed trailer is armored underneath only.":body==="semiDualFlatbed"?"A dual-level flatbed trailer can only armor its underbody and top decks.":"A dumper trailer has no top to armor.");
   if(layer==="plastic"&&resolvedArmorType!==(design.armorType??"plastic"))throw new Error("Plastic armor additions must match the vehicle's installed armor material.");
   finite(points,"Armor modification points",{min:1,integer:true});
   finite(currentArmor,"Current facing armor",{min:0,integer:true});
@@ -466,9 +470,9 @@ export function sidecarArmorPurchaseQuote({design,facing,layer="plastic",points,
   };
 }
 
-// Compendium 1990 pp. 58, 62: an open-bed truck's armored weapon box ($11 and 5 lb/pt) or a flatbed trailer's
-// armored weapon box ($9 and 5 lb/pt) carries six armor facings in the vehicle's armor type and metal finish.
-const hasArmoredBox=(body,design)=>Boolean(design?.bedBox)&&((isTruckCab(body)&&design?.bed==="open")||isFlatbedTrailer(body));
+// Compendium 1990 pp. 58, 62-63: an open-bed truck's or 40-foot flatbed's armored weapon box ($11 and 5 lb/pt)
+// or a car flatbed trailer's armored weapon box ($9 and 5 lb/pt) carries six armor facings in the vehicle's armor type and metal finish.
+const hasArmoredBox=(body,design)=>Boolean(design?.bedBox)&&((isTruckCab(body)&&design?.bed==="open")||isFlatbedTrailer(body)||isSemiFlatbed(body));
 export function bedBoxArmorPlan(design,bedBoxArmor={},{legacy=false}={}) {
   const body=choice(design?.body,Object.keys(BODIES),"body");
   if(!hasArmoredBox(body,design))throw new Error("An armored box requires a ten-wheel truck with an open bed or a flatbed trailer with an armored box.");
@@ -485,7 +489,7 @@ export function bedBoxArmorPurchaseQuote({design,facing,layer="plastic",points,c
   const armorType=layer==="metal"?"metal":choice(design.armorType??"plastic",Object.keys(ARMOR),"armor type");
   finite(points,"Armor modification points",{min:1,integer:true});
   finite(currentArmor,"Current facing armor",{min:0,integer:true});
-  const {cost:armorCost,weight:armorWeight}=isFlatbedTrailer(body)?FLATBED_BOX_ARMOR:truckArmorRate(body,facing,"bedBox");
+  const {cost:armorCost,weight:armorWeight}=isSemiFlatbed(body)?SEMI_FLATBED_BOX_ARMOR:isFlatbedTrailer(body)?FLATBED_BOX_ARMOR:truckArmorRate(body,facing,"bedBox");
   const [costFactor,weightFactor]=layer==="metal"?metalFactors(design.metalFinish):ARMOR[armorType];
   const unitCost=armorCost*costFactor,unitWeight=armorWeight*weightFactor;
   const plan=activePlan(originalBedBoxArmor);
@@ -609,8 +613,10 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     base=roundCurrency(guard.cost);
     weight=roundCurrency(guard.weight);
   } else if(kind==="plant") {
+    if(isCarTrailer(body)||isSemiTrailer(body))throw new Error("A trailer has no power plant.");
     const named=data.plant||data.gas?.engine||design.plant;
     const oversized=isOversizedBody(body);
+    if(isTractorBody(body)&&!isTractorPlant(named))throw new Error(TRACTOR_NEEDS_BIG_PLANT);
     if(isGasEngine(named)) {
       // A combustion engine fits any vehicle whose design passes with it (Compendium 1990 p. 52; issue #28): a
       // truck engine in a bus or ten-wheel truck, a car engine in anything else (p. 61).

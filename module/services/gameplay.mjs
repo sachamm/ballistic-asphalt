@@ -62,8 +62,11 @@ import {collisionPlanText,collisionOverlay,ramFormula} from "../rules/collision-
 import {vehicleFamily,drivingAbility,vehicleArc,salvoArcs,wheelPositions,isRacingBody,RACING_SOURCE,counterSize} from "../rules/vehicles.mjs";
 import {dragsterEnginePosition,isDragster,isFunnyCar,shellArmorExposed} from "../rules/drag-racing.mjs";
 import {CAR_TRAILER_SOURCE,TRAILER_HITCHES,isCarTrailer,isFlatbedTrailer,trailerTongueDP} from "../rules/car-trailers.mjs";
+import {BIG_RIG_SOURCE,SEMI_FLATBED_SPILL_DIFFICULTY,isBigRigBody,isFullTrailer,isSemiFlatbed,isSemiTrailer,isTractorBody} from "../rules/big-rigs.mjs";
 import {TOWING_REVERSE_LIMIT,towingBrakingConsequence,towingCollisionWeight,trailerTireLoss} from "../rules/trailer-movement.mjs";
 import {coupledTrailerActor,coupleTrailer,damageHitch,detachTrailerInPlay,followCoupledTrailer,looseTrailerEndTurn,releaseTrailer,towingActorOf} from "./trailers.mjs";
+import {RIG_ACTIONS,carriedByActor,coupledFlatbedSpillCheck,finishRampOperations,finishWindjammerOperations,rigAction,semiFlatbedSpillCheck} from "./rigs.mjs";
+import {rigTowInit} from "./rig-tow.mjs";
 import {resizeVehicleCounters} from "./counters.mjs";
 import {characterSkill,vehicleGunnery} from "../rules/characters.mjs";
 import {WATER_DROPPED_WEAPONS,waterDroppedWeaponEffect,deepWaterDropRefusal,waterPortFlooded,WATER_PORT_DAMAGE,offroadRollDamage} from "../rules/terrain.mjs";
@@ -331,12 +334,13 @@ export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidec
   const scArmor = hasSidecar ? (sidecarArmorOverride ?? actor.system.sidecarArmor ?? {}) : {};
   const hasBox = Boolean(effectiveDesign.bedBox);
   const boxArmor = hasBox ? (bedBoxArmorOverride ?? actor.system.bedBoxArmor ?? {}) : {};
-  const trailerBody = isCarTrailer(effectiveDesign.body);
-  // Compendium 1990 pp. 16, 58: a coupled trailer's weight counts in the towing vehicle's performance (not its chassis limit),
-  // and mismatched trailer tires subtract 1 from the towing vehicle's handling class.
+  const trailerBody = isCarTrailer(effectiveDesign.body) || isSemiTrailer(effectiveDesign.body);
+  // Compendium 1990 pp. 16, 58, 62: a coupled trailer's weight counts in the towing vehicle's performance (not its chassis limit),
+  // mismatched trailer tires subtract 1 from the towing vehicle's handling class, and a coupled tractor gains HC 1 (vs solo HC 0).
   const coupled = !trailerBody ? coupledTrailerActor(actor) : null;
   const coupledStats = coupled ? designFor(coupled) : null;
-  return construction({ ...actor.system.design,...designOverride,...(plant?{plant}:{}),...(coupledStats?{towedWeight:coupledStats.weight,towedTireMismatch:Boolean(coupledStats.trailerTireMismatch)}:{}),conditions:actor.system.conditions,speed:actor.system.speed, crew: trailerBody ? crew.filter(member => member.role !== "passenger").length : (crew.filter(member => member.role !== "passenger").length || 1),
+  const carriedCargo = (actor.system.tow?.carriedVehicles ?? []).map((entry, idx) => ({ id: `carried-${idx}`, type: "component", system: { kind: "cargo", location: "cargo", weight: Number(entry.weight ?? 0), spaces: Number(entry.spaces ?? 0), cost: 0 } }));
+  return construction({ ...actor.system.design,...designOverride,...(plant?{plant}:{}),...(coupledStats?{towedWeight:coupledStats.weight,towedTireMismatch:Boolean(coupledStats.trailerTireMismatch||coupledStats.tireMismatch)}:{}),coupledRig:isTractorBody(effectiveDesign.body)&&Boolean(coupled),conditions:actor.system.conditions,speed:actor.system.speed, crew: trailerBody ? crew.filter(member => member.role !== "passenger").length : (crew.filter(member => member.role !== "passenger").length || 1),
     gunners: crew.filter(member => ["gunner", "tripodGunner"].includes(member.role)).length,
     tripodOperators: crew.filter(member => member.role === "tripodGunner").length,
     passengers: crew.filter(member => member.role === "passenger").length,
@@ -357,7 +361,7 @@ export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidec
       if(data.kind!=="plant")return [item];
       if(!data.componentArmor?.max&&!data.fireInsulated)return [];
       return [{id:item.id??item._id,type:item.type,system:{kind:"plant",location:data.location,gas:data.gas,componentArmor:data.componentArmor,fireInsulated:data.fireInsulated}}];
-    }),...carriedTires(stock)]
+    }),...carriedTires(stock),...carriedCargo]
   });
 }
 
@@ -511,7 +515,7 @@ function prepareSpeedChange(actor,payload,state) {
   return {local,speed,limits,strain,climbDeductions};
 }
 const movementSpeed=actor=>actor.type==="driver"?(carriesPortableFlamethrower(actor.items.contents)?halvedPedestrianSpeed(pedestrianSpeed(actor.system)):pedestrianSpeed(actor.system)):Math.abs(actor.system.speed);
-const movementLeft=(actor,state)=>actor.type==="driver"?pedestrianAllowance(actor.system,state,{halved:carriesPortableFlamethrower(actor.items.contents)})-pedestrianSpent(actor.system,state):towingActorOf(actor)?0:Math.max(0,movementSchedule(actor.system.speed)[state.phase-1]-helicopterClimbDeduction(actor.system.turnState?.heli,state.phase,turnKey(state)))-localState(actor,state).spent;
+const movementLeft=(actor,state)=>actor.type==="driver"?pedestrianAllowance(actor.system,state,{halved:carriesPortableFlamethrower(actor.items.contents)})-pedestrianSpent(actor.system,state):(towingActorOf(actor)||carriedByActor(actor))?0:Math.max(0,movementSchedule(actor.system.speed)[state.phase-1]-helicopterClimbDeduction(actor.system.turnState?.heli,state.phase,turnKey(state)))-localState(actor,state).spent;
 // Car Wars dice are d6s. The one exception is the plain percentile roll for
 // a rule stated as a percentage chance (the portable-shop part search, p. 59).
 function validateRollFormula(formula) {
@@ -1664,7 +1668,7 @@ function ownMovementInputs(actor,state) {
   if(!savedLocal||typeof savedLocal!=="object"||Array.isArray(savedLocal))throw new MovementDataRejection();
   const local=savedLocal.phase===phaseKey(state)?savedLocal:{...savedLocal,phase:phaseKey(state),spent:0,maneuvered:false,maneuver:0};
   const driver=vehicleDriver(actor,state),towingTrailer=coupledTrailerActor(actor);
-  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,reversed:Boolean(actor.system.design.reversed),slick:wheelSpecs(actor.system.design).some(spec=>spec.slick),towing:Boolean(towingTrailer),hitchArmor:towingTrailer?(actor.system.tow?.hitchArmor??actor.system.design?.hitchArmor??0):0,local,conditions:chainedConditions(actor),items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:drivingByComputer(actor,state)||Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:driverBlind(actor,state,driver),substituteRefusal:driver?substituteManeuverRefusal(actor.system,driver.system,state):null,substituteDifficulty:substituteDifficulty(actor.system,true),wheelDisabled:wheelDisabled(actor),reflexes:orderStanding(actor,state).reflexes});
+  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,reversed:Boolean(actor.system.design.reversed),slick:wheelSpecs(actor.system.design).some(spec=>spec.slick),towing:Boolean(towingTrailer),hitchArmor:towingTrailer?(actor.system.tow?.hitchArmor??actor.system.design?.hitchArmor??0):0,fifthWheelGuard:towingTrailer?(actor.system.tow?.fifthWheelGuard??actor.system.design?.fifthWheelGuard??0):0,local,conditions:chainedConditions(actor),items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:drivingByComputer(actor,state)||Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:driverBlind(actor,state,driver),substituteRefusal:driver?substituteManeuverRefusal(actor.system,driver.system,state):null,substituteDifficulty:substituteDifficulty(actor.system,true),wheelDisabled:wheelDisabled(actor),reflexes:orderStanding(actor,state).reflexes});
 }
 function verifyOwnMovement(actor,readSet) {
   for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
@@ -1742,12 +1746,12 @@ export function takeoffMarkerAngle(token) {
   try{const ramp=token?rampUnder(token,{tokenPose}):null;return ramp&&!ramp.conflict&&ramp.angle!=null?ramp.angle:"";}catch{return "";}
 }
 // Whether a vehicle has finished the movement it has in this phase (one with none has).
-const movedThisPhase=(actor,state)=>{if(towingActorOf(actor))return true;const {turnState={},speed}=actor.system;return (turnState.phase===phaseKey(state)?turnState.spent??0:0)>=movementSchedule(speed)[state.phase-1]-1e-8;};
+const movedThisPhase=(actor,state)=>{if(towingActorOf(actor)||carriedByActor(actor))return true;const {turnState={},speed}=actor.system;return (turnState.phase===phaseKey(state)?turnState.spent??0:0)>=movementSchedule(speed)[state.phase-1]-1e-8;};
 // The other vehicles' counters on the scene, for contact: saved shape and elevation, and how high one falling is now.
 // A towing vehicle and its coupled trailer move as one linked rig and do not block each other as obstacles.
 function vehiclesNear(token,state) {
   const partnerUuid=(coupledTrailerActor(token.actor)??towingActorOf(token.actor))?.uuid??null;
-  return token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle"&&other.actor.uuid!==partnerUuid).map(other=>{
+  return token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle"&&other.actor.uuid!==partnerUuid&&!carriedByActor(other.actor)).map(other=>{
     const elevation=counterElevation(other),{turnState={},speed}=other.actor.system;
     let falling;try{falling=readFalling(turnState.falling);}catch{throw new Error(`${other.actor.name}'s saved fall record is unsupported; the GM reviews it before any counter moves past it.`);}
     const allowance=falling?movementSchedule(speed)[state.phase-1]:0,moved=falling&&allowance>0&&turnState.phase===phaseKey(state)?Math.min(1,(turnState.spent??0)/allowance):0;
@@ -1818,6 +1822,7 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
   validateEncounterRules(state.rules);for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
   requireEncounter(actor,state);
   if(towingActorOf(actor))throw new Error("A coupled trailer moves with its towing vehicle and cannot move independently.");
+  if(carriedByActor(actor))throw new Error("A vehicle carried aboard a trailer cannot move until unloaded.");
   if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");
   const orderState={id:state.id,turn:state.turn,phase:state.phase,participants:[...state.participants],nightCombat:state.nightCombat===true},participantReadSet={state:orderState,records:[]};
   const token=await tokenFor(actor,payload.tokenUuid,user),sourceGeometry=readTokenGeometry(token),geometry=tokenPose(token,sourceGeometry),positionProjection=captureTokenPosition(token,geometry),participants=[];
@@ -1828,7 +1833,7 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
   }
   const own=ownMovementInputs(actor,orderState),local=own.local,ownInputReadSet={state:orderState,expected:copyMovementData(own)};
   const sceneInputs=movementSceneInputs(token,geometry,orderState),sceneInputReadSet={state:orderState,expected:copyMovementData(sceneInputs)};
-  const snapshot={speed:own.speed,body:own.body,reversed:own.reversed,slick:own.slick,towing:own.towing,hitchArmor:own.hitchArmor,phase:orderState.phase,stamp:phaseStamp(orderState),local,geometry,conditions:own.conditions,items:own.items,participants,driverAvailable:own.driverAvailable,driverBusy:own.driverBusy,driverBlinded:own.driverBlinded,substituteRefusal:own.substituteRefusal,substituteDifficulty:own.substituteDifficulty,wheelDisabled:own.wheelDisabled,reflexes:own.reflexes,...sceneInputs};
+  const snapshot={speed:own.speed,body:own.body,reversed:own.reversed,slick:own.slick,towing:own.towing,hitchArmor:own.hitchArmor,fifthWheelGuard:own.fifthWheelGuard,phase:orderState.phase,stamp:phaseStamp(orderState),local,geometry,conditions:own.conditions,items:own.items,participants,driverAvailable:own.driverAvailable,driverBusy:own.driverBusy,driverBlinded:own.driverBlinded,substituteRefusal:own.substituteRefusal,substituteDifficulty:own.substituteDifficulty,wheelDisabled:own.wheelDisabled,reflexes:own.reflexes,...sceneInputs};
   snapshot.positionProjection=positionProjection;
   return {token,geometry,local,snapshot,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet};
 }
@@ -2051,6 +2056,7 @@ async function packBatteryTurn(person,state) {
 // made at, with what the road, the weather and the equipment did to it.
 async function openBedSpill(actor,met,dice,braking,{dropped=null}={}) {
   const design=actor.system.design;
+  if(isSemiFlatbed(design.body))return semiFlatbedSpillCheck(actor,met,dice,braking,{dropped,designFor,insideCargo,cargoSpacesOf,itemChange});
   if(braking||met<SPILL_DIFFICULTY||!isTruckBody(design.body)||design.bed!=="open")return null;
   // When several hazards run before one write (a jump landing), exclude items already shed by an earlier one.
   const items=dropped?.size?actor.items.contents.map(item=>{const data=item.toObject();return dropped.has(item.id)?{...data,system:{...data.system,dropped:true}}:data;}):undefined;
@@ -2143,8 +2149,9 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {imp
   // Item changes of both are kept: what fell from the bed and what the caller saves.
   if(also){const more=also(),items=[...(update.items??[]),...(more.items??[])];Object.assign(update,more,items.length?{items}:{});}
   await stepUpdate(actor,progress,step,update,`${actor.name}: the control check`,undefined,base);
+  const rigSpill=!braking&&!aloft&&difficulty>=SEMI_FLATBED_SPILL_DIFFICULTY?await coupledFlatbedSpillCheck(actor,difficulty,roll,{designFor,insideCargo,cargoSpacesOf,itemChange,refreshPerformance:refreshInstalledPerformance}):"";
   const trailerNotes=outcome.crash?.trailerLoose?await applyTable3Detach(actor,outcome.crash,state,{reason:"Crash Table 3 hitch break",heading:seen.heading,now}):[];
-  return `${outcome.summary}${spill?.summary??""}${trailerNotes.length?`; ${trailerNotes.join("; ")}`:""}`;
+  return `${outcome.summary}${spill?.summary??""}${rigSpill}${trailerNotes.length?`; ${trailerNotes.join("; ")}`:""}`;
 }
 
 // A control check's outcome from its facts and dice, without writing.
@@ -2323,7 +2330,7 @@ function hitInputs(actor,hit,state) {
   // An open bed's armored weapon box (Compendium 1990 p. 62) or a flatbed trailer's armored weapon box (p. 58)
   // has its own six armor locations and protects only its weapons.
   if(hit.bedBox===true) {
-    const flatbed=isFlatbedTrailer(data.design.body);
+    const flatbed=isFlatbedTrailer(data.design.body)||isSemiFlatbed(data.design.body);
     if((!(truck&&data.design.bed==="open")&&!flatbed)||!data.design.bedBox)throw new Error(flatbed?"This flatbed trailer has no armored box.":"This vehicle has no armored box on an open bed.");
     const boxSide=choice(counterFace(hit.side??"rear"),FACINGS,"armored box facing"),boxOpp=OPPOSITE_FACE[boxSide];
     const boxWeapons=installed.filter(item=>item.type==="weapon"&&!isDischarger(item.system)&&!podded(item)&&(flatbed||isBedFacing(item.system.mount)||rearCorner(item.system.mount)));
@@ -2900,6 +2907,7 @@ async function buildVehicle(actor,state) {
   if(!actor.system.initialized&&turretFrame(actor.system.design.sidecar))requireAllowedSource("A turret sidecar",SIDECAR_TURRET_SOURCE,worldPublications());
   if(!actor.system.initialized&&isRacingBody(actor.system.design.body))requireAllowedSource("A racing body",RACING_SOURCE,worldPublications());
   if(!actor.system.initialized&&(isCarTrailer(actor.system.design.body)||actor.system.design.hitch))requireAllowedSource("Car trailers and hitches",CAR_TRAILER_SOURCE,worldPublications());
+  if(!actor.system.initialized&&isBigRigBody(actor.system.design.body))requireAllowedSource("Tractors and 40-foot trailers",BIG_RIG_SOURCE,worldPublications());
   if(!actor.system.initialized&&wheelSpecs(actor.system.design).some(spec=>spec.slick))requireAllowedSource("A racing slick tire",SLICK_SOURCE,worldPublications());
   if(!actor.system.initialized&&wheelSpecs(actor.system.design).some(spec=>spec.snowTire))requireAllowedSource("A snow tire",SNOW_TIRE_SOURCE,worldPublications());
   if(!actor.system.initialized&&wheelSpecs(actor.system.design).some(spec=>spec.tire===PLASTIC_CORE))requireAllowedSource("A plastic-core tire",PLASTIC_CORE_SOURCE,worldPublications());
@@ -2970,13 +2978,13 @@ async function buildVehicle(actor,state) {
   // The sidecar's original armor is recorded the same way, once a sidecar is part of the build.
   const originalSidecar=actor.system.design.sidecar&&!(actor.system.initialized&&actor.system.originalSidecarArmor?.recorded)?{"system.originalSidecarArmor":sidecarArmorPlan(actor.system.design,builtSidecarArmor,{legacy:!fresh})}:{};
   // An open bed's or flatbed trailer's armored weapon box records its original armor the same way.
-  const originalBedBox=((isTruckBody(actor.system.design.body)&&actor.system.design.bed==="open")||isFlatbedTrailer(actor.system.design.body))&&actor.system.design.bedBox&&!(actor.system.initialized&&actor.system.originalBedBoxArmor?.recorded)?{"system.originalBedBoxArmor":bedBoxArmorPlan(actor.system.design,builtBoxArmor,{legacy:!fresh})}:{};
+  const originalBedBox=((isTruckBody(actor.system.design.body)&&actor.system.design.bed==="open")||isFlatbedTrailer(actor.system.design.body)||isSemiFlatbed(actor.system.design.body))&&actor.system.design.bedBox&&!(actor.system.initialized&&actor.system.originalBedBoxArmor?.recorded)?{"system.originalBedBoxArmor":bedBoxArmorPlan(actor.system.design,builtBoxArmor,{legacy:!fresh})}:{};
   const wasInitialized=Boolean(actor.system.initialized);
-  const trailerBody=isCarTrailer(actor.system.design.body);
-  const towInit=fresh?(trailerBody?{"system.tow":{tongueDP:trailerTongueDP(actor.system.design.body,actor.system.design.chassis),tongueMax:trailerTongueDP(actor.system.design.body,actor.system.design.chassis)}}:actor.system.design.hitch?{"system.tow":{hitchDP:TRAILER_HITCHES[actor.system.design.hitch][3],hitchMax:TRAILER_HITCHES[actor.system.design.hitch][3],hitchArmor:actor.system.design.hitchArmor??0,hitchArmorMax:actor.system.design.hitchArmor??0}}:{}):{};
+  const body=actor.system.design.body,trailerBody=isCarTrailer(body),semiBody=isSemiTrailer(body);
+  const towInit=fresh?(rigTowInit(actor.system.design)??(trailerBody?{"system.tow":{tongueDP:trailerTongueDP(body,actor.system.design.chassis),tongueMax:trailerTongueDP(body,actor.system.design.chassis)}}:actor.system.design.hitch?{"system.tow":{hitchDP:TRAILER_HITCHES[actor.system.design.hitch][3],hitchMax:TRAILER_HITCHES[actor.system.design.hitch][3],hitchArmor:actor.system.design.hitchArmor??0,hitchArmorMax:actor.system.design.hitchArmor??0}}:{})):{};
   await actor.update({"system.turnState.driverPenalty":0,...(fresh&&isHoverBody(actor.system.design.body)?{"system.turnState.hover":replace(null)}:{}),...(fresh&&isAirCapable(actor.system.design)?{"system.turnState.heli":replace(null)}:{}),"system.initialized":true,...(original.driverSide?{}:{"system.design.driverSide":""}),"system.installedPlant":installedPlant,"system.armorTypes":armorTypes,"system.installedTires":installedTires,"system.installedArmor":installedArmor,"system.originalPlant":actor.system.originalPlant||installedPlant,"system.originalArmor":originalArmor,"system.armor":armor,"system.bedBoxArmor":builtBoxArmor,"system.acceleration":heliPerf.acceleration,"system.topSpeed":heliPerf.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate,...originalSidecar,...originalBedBox,...towInit});
-  // Car trailers have no power plant (Compendium 1990 p. 58).
-  if(!trailerBody) {
+  // Trailers have no power plant (Compendium 1990 pp. 58, 63).
+  if(!trailerBody&&!semiBody) {
   // A combustion engine's item names its engine and modifications, which is how play recognises it (#28).
   const gasRecord=stats.engine?{engine:installedPlant,mods:[...stats.engine.mods]}:null;
   const plantLocation=(isWaterBody(actor.system.design.body)||isHoverBody(actor.system.design.body)||isHelicopterBody(actor.system.design.body)||(isDragster(actor.system.design.body)&&dragsterEnginePosition(actor.system.design)==="rear"))?"rearPlant":"frontPlant";
@@ -3102,6 +3110,8 @@ async function startEncounter(user) {
     await settleDependents(actor);
     await finishGuardOperations(actor,state,{reset:true});
     await finishTurretOperations(actor,state,{reset:true});
+    await finishWindjammerOperations(actor,state,{reset:true});
+    await finishRampOperations(actor,state,{reset:true});
     await finishIgnition(actor,state,{reset:true});
     // Timers use the encounter clock. Ordinary automatic settings persist across encounters.
     for(const weapon of actor.items.filter(item=>item.type==="weapon"&&item.system.timer?.device)) {
@@ -3428,7 +3438,7 @@ async function advancePhase(user,payload) {
     if (["spin","roll"].includes(actor.system.turnState.crash?.kind)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-20);
     if(fire.damage) {
       for(const face of bodyFacings(actor.system.design.body)) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-1);
-      if(((isTruckBody(actor.system.design.body)&&actor.system.design.bed==="open")||isFlatbedTrailer(actor.system.design.body))&&actor.system.design.bedBox) {
+      if(((isTruckBody(actor.system.design.body)&&actor.system.design.bed==="open")||isFlatbedTrailer(actor.system.design.body)||isSemiFlatbed(actor.system.design.body))&&actor.system.design.bedBox) {
         for(const face of FACINGS) update[`system.bedBoxArmor.${face}.value`]=Math.max(0,(actor.system.bedBoxArmor?.[face]?.value??0)-1);
       }
       // An insulated part or a fireproof box takes no damage from the fire (pp. 85-86); an explosion spares nothing.
@@ -3445,7 +3455,7 @@ async function advancePhase(user,payload) {
     // A rider's 2.5 mph push (Classic p. 14) is not engine-driven, so only a
     // missing or incapacitated rider stops it at the end of the turn.
     const riderPush=vehicleFamily(actor.system.design.body)==="cycle"&&actor.system.speed===-CYCLE_PUSH_SPEED;
-    const isTrailer=isCarTrailer(actor.system.design.body);
+    const isTrailer=isCarTrailer(actor.system.design.body)||isSemiTrailer(actor.system.design.body);
     const engineOut=!isTrailer&&(!plant || plant.system.durability.value<=0 || plantDrowned(plant) || motiveSupply(actor.system,actor.items.contents)<=0||actor.system.ignition?.running===false);
     const airborneCraft=isAirCapable(actor.system.design)&&Boolean(actor.system.turnState?.heli?.airborne);
     if(wheelDisabled(actor)&&!isTrailer&&!airborneCraft)update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
@@ -3558,7 +3568,7 @@ async function advancePhase(user,payload) {
     if(actor){const ignition=await finishIgnition(actor,state);if(ignition)summaries.push(ignition);}
     if(actor)summaries.push(...await finishGuardOperations(actor,state));
     if(actor)summaries.push(...await finishTurretOperations(actor,state));
-    if(actor?.type==="vehicle")summaries.push(...await finishEjectionSeats(actor,state,{tokenPose,scene:encounterScene(state),headingOf:headingOfTravel}));
+    if(actor?.type==="vehicle")summaries.push(...await finishWindjammerOperations(actor,state),...await finishRampOperations(actor,state),...await finishEjectionSeats(actor,state,{tokenPose,scene:encounterScene(state),headingOf:headingOfTravel}));
     if(actor?.type==="vehicle")summaries.push(...await returnControl(actor,state));
     if(scheduled&&!offGround(actor.system.turnState)&&scheduled.at<=phaseStamp(state)){await actor.update({"system.speed":Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-scheduled.amount),"system.turnState.deceleration":null});await refreshHandlingEquipment(actor);}
     // After the scheduled loss, which can be what stops it.
@@ -3813,6 +3823,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="coupleTrailer")return coupleTrailer(actor,payload,encounter(),user,{owned,designFor,singleCounter,tokenPose,updatePose,refreshPerformance:refreshInstalledPerformance});
   if(action==="releaseTrailer")return releaseTrailer(actor,payload,encounter(),user,{owned,requireEncounter,crewActor,barredPassenger,turnKey,travelHeading:a=>headingOfTravel(a),roll,damageVehicle,refreshPerformance:refreshInstalledPerformance});
   if(action==="damageHitch"){requireGM(user);return damageHitch(actor,payload,encounter(),user,{requireGM,owned,travelHeading:a=>headingOfTravel(a),roll,damageVehicle,refreshPerformance:refreshInstalledPerformance});}
+  if(RIG_ACTIONS.includes(action))return rigAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,crewActor,barredPassenger,turnKey,travelHeading:a=>headingOfTravel(a),roll,damageVehicle,designFor,encounterCounter,tokenPose,updatePose,refreshPerformance:refreshInstalledPerformance});
   if(BOAT_ACTIONS.includes(action))return boatAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,turnKey,crewActor,barredPassenger,roll,saveEncounter,rejectionText,designFor});
   if(HOVER_ACTIONS.includes(action))return hoverAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,turnKey,crewActor,roll,counter:veh=>encounterCounters(veh,encounter())[0]??encounterCounter(veh),pilotSkill:(veh,person)=>driverAbility(veh,person).skill,motiveCheck:veh=>{if(!installedWorking(veh.items.contents,"plant")||motiveSupply(veh.system,veh.items.contents)<=0||veh.system.ignition?.running===false)return "Acceleration requires a running operational power unit with fuel remaining.";return engineAccelerationRefusal(veh.items.contents)||"";}});
   if(HELICOPTER_ACTIONS.includes(action))return helicopterAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,turnKey,crewActor,controllerId,substituteSpeedRefusal,barredPassenger,spent:(veh,st)=>localState(veh,st).spent,designFor,faultedPerformance,roll,motiveCheck:veh=>{if(!installedWorking(veh.items.contents,"plant")||motiveSupply(veh.system,veh.items.contents)<=0||veh.system.ignition?.running===false)return "This flight action requires a running operational power unit with fuel remaining.";return engineAccelerationRefusal(veh.items.contents)||"";}});
@@ -4343,7 +4354,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     const zoneOutcome={},road=airborne?(travel?.air?await fallContacts(actor,token,travel,state,{what:isCatalogFall(airborne)?"dropping":"jumping",user,placed:zoneOutcome}):crossingNotes(actor,token,path,state,"jump")):heliAirborne?(travel?.air?await fallContacts(actor,token,travel,state,{what:"flying",user,placed:zoneOutcome}):[]):await travelContacts(actor,token,travel??{ground:path},state,zoneOutcome,{user,...(special?.kind==="bootlegger"?{speedAt:()=>BOOTLEGGER_IMPACT_SPEED}:skid?{headingAt:()=>skid.travelHeading}:{})});
     // Coupled trailer counter follows the towing vehicle by the actual distance moved (Compendium 1990 pp. 16-17).
     const movedStart=path[0],movedEnd=zoneOutcome.end??path.at(-1);
-    const movedDistance=movedStart&&movedEnd?Math.hypot(movedEnd.x-movedStart.x,movedEnd.y-movedStart.y):(payload.distance??1);
+    const movedDistance=payload.kind==="pivot"&&isTractorBody(actor.system.design.body)&&!zoneOutcome.halted?Number(payload.distance??0):movedStart&&movedEnd?Math.hypot(movedEnd.x-movedStart.x,movedEnd.y-movedStart.y):(payload.distance??1);
     const trailerNotes=!airborne?await followCoupledTrailer(actor,token,{...payload,distance:movedDistance},state,trailerFollowDeps(state)):[];
     if(trailerNotes.length)road.push(...trailerNotes);
     // The move itself is saved by now; the encounter save confirms its own write.
@@ -5204,6 +5215,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   if(gunner){const refusal=turretGunnerRefusal(actor.items.contents,actor.system.crew,gunner.id,weapon);if(refusal)throw new Error(refusal);}
   if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
   if(!missile&&data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("A detached sidecar's weapons cannot fire.");
+  if(!missile&&isSemiTrailer(actor.system.design?.body)&&!isFullTrailer(actor.system.design)&&actor.system.tow?.loose&&actor.system.speed!==0)throw new Error("A moving loose semi-trailer cannot fire weapons.");
+  if(!missile&&carriedByActor(actor))throw new Error("A vehicle carried aboard a trailer cannot fire weapons until unloaded.");
   if(data.automatic&&!automatic)throw new Error("This weapon fires automatically at its scheduled time.");
   const energy=data.kind==="laser";
   if(!missile){requireWeaponPower(actor,data);requireWeaponMount(actor.items.contents,data,actor.system,state);requireLegalCorner(actor,data);}
@@ -5251,6 +5264,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const pedestrian=!ground&&target?.actor?.type==="driver",posture=pedestrian?pedestrianPosture(target,{tokenPose}):{blocked:false,modifier:0};
   if(!ground&&(!target||target.documentName!=="Token"||!["vehicle","driver"].includes(target.actor?.type)||target.parent.id!==source.parent.id||target.id===source.id||(pedestrian&&(target.actor.system.onFoot===false||!state.participants.includes(target.actor.uuid)))))throw new Error("Target another vehicle or participating pedestrian in the same scene.");
   const targetActor=ground?null:target.actor;
+  if(!ground&&!pedestrian&&carriedByActor(targetActor))throw new Error("A vehicle carried aboard a trailer cannot be targeted directly.");
   if(pedestrian&&posture.blocked)throw new Error("The pedestrian is fully protected by cover.");
   if(pedestrian&&!["body","pedestrian"].includes(payload.targetType??"body"))throw new Error("Select the pedestrian rather than a vehicle part.");
   if(!pedestrian&&payload.targetType==="pedestrian")throw new Error("Select an on-foot pedestrian target.");
@@ -5308,7 +5322,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const turretSidecar=targetIsCycle&&payload.targetType==="turret"?sidecarAim(target.actor.system,second,first,payload.turretPlace):null;
   const targetingSidecar=Boolean(turretSidecar)||!ground&&!pedestrian&&payload.targetType==="sidecar";
   const targetingBedBox=!ground&&!pedestrian&&payload.targetType==="bedBox";
-  if(targetingBedBox&&(!((isTruckBody(target.actor.system.design.body)&&target.actor.system.design.bed==="open")||isFlatbedTrailer(target.actor.system.design.body))||!target.actor.system.design.bedBox))throw new Error(isFlatbedTrailer(target.actor.system.design.body)?"The target flatbed trailer has no armored box.":"The target has no armored box on an open bed.");
+  if(targetingBedBox&&(!((isTruckBody(target.actor.system.design.body)&&target.actor.system.design.bed==="open")||isFlatbedTrailer(target.actor.system.design.body)||isSemiFlatbed(target.actor.system.design.body))||!target.actor.system.design.bedBox))throw new Error(isFlatbedTrailer(target.actor.system.design.body)||isSemiFlatbed(target.actor.system.design.body)?"The target flatbed trailer has no armored box.":"The target has no armored box on an open bed.");
   // Turrets and searchlights are separate target parts, not an armor facing.
   const partTarget=["turret","searchlight","rack","station","solarPanel","sunroof","convertible"].includes(payload.targetType);
   // A pickup's cargo rack is aimed at as a part of its own (Catalog from Hell p. 79).

@@ -12,6 +12,17 @@
   / flash suppressor (half base weapon cost, 0 GE, audible within 1/2" and no
   visible muzzle flash).
 
+- New gated Compendium tractor and 40-foot trailer gameplay services, refit
+  parity and designer controls (pp. 18–19, 62–64; gated behind
+  `RIGS_OFFERED = false` until `#186` live checks): fifth-wheel/kingpin
+  coupling and GM repair (`coupleTrailer`), in-play kingpin release
+  (`releaseTrailer`), linked movement with 90° jackknife checks, GM
+  coupling/plate/leg damage (`damageFifthWheel`), 5-phase retractable
+  windjammer (`toggleWindjammer`), assault ramp drop/close
+  (`toggleAssaultRamp`), vehicle-as-cargo ramp loading (`rampCargo`), 40-foot
+  flatbed 3d6 spill checks, loose semi/plate/full-trailer turn-end and firing
+  rules, campaign refit parity, and gated sheet designer controls.
+
 - New escape gear from the Compendium (pp. 85–86): vehicle ejection seats
   ($500 standard with hang glider, $400 Option 1 without glider or parachute,
   $500 Option 2 with parachute; 100 lb, 0 spaces, single-seat crew assignment,

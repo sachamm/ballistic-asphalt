@@ -10,7 +10,7 @@ export const tireType=spec=>({tire:spec?.tire??"",...Object.fromEntries(TIRE_FLA
 export const tireSize=(body,index=null)=>isOversizedBody(body)?"truck":isMiniTrailer(body)||(isDragster(body)&&index!==null&&index<2)?"cycle":["luxury","wagon"].includes(body)?"luxury":["pickup","camper","van"].includes(body)?"pickup":body;
 export const splitAxles=design=>[4,6].includes(design.wheels??4)&&!isOversizedBody(design.body)&&!isCarTrailer(design.body)&&!/^(cycle|trike)/.test(design.body);
 export function wheelSpec(design,index) {
-  if(!splitAxles(design))return isCarTrailer(design.body)?(design.wheelTires?.find(entry=>entry.index===index)??design):design;
+  if(!splitAxles(design))return (isCarTrailer(design.body)||isSemiTrailer(design.body))?(design.wheelTires?.find(entry=>entry.index===index)??design):design;
   return design.wheelTires?.find(entry=>entry.index===index)??(index>=2&&design.rearTires?.tire?design.rearTires:design);
 }
 export function wheelSpecs(design) {

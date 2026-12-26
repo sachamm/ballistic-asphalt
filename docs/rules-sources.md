@@ -15901,6 +15901,17 @@ v14 checks pass.
   trucks remain on `driving` while `RIGS_OFFERED` is `false` so live worlds do not silently change before `#186`
   verification. Without `trucker`, having `driving` reduces the untrained HC penalty from -4 to -2 without granting
   car Driving skill bonuses to oversized recovery or crash rolls.
+- *Gameplay services, refit parity and sheet designer (Track B slice 3b):*
+  - `module/services/rig-tow.mjs` and `module/services/trailers.mjs` extend coupling, GM repair, cab release
+    (`explosive`/`quickRelease` kingpins), linked movement (`RIG_TOW_GEOMETRY`, 90° immediate jackknife with guard
+    destruction), and loose end-of-turn resolution (unprotected semi, emergency plate, 10-/12-wheel full trailer).
+  - `module/services/rigs.mjs` adds `damageFifthWheel` (fifth wheel/guard, landing legs, emergency plate with live
+    failure fallback), `toggleWindjammer` (5-phase retract clearing front turret arc), `toggleAssaultRamp` (instant
+    drop, 5-phase close), `rampCargo` (vehicle-as-cargo with `carriedBy` exclusivity, ramp proximity, and token
+    hiding/re-placement), and 40-foot flatbed 3d6 overload spill checks.
+  - Campaign armor repair/removal/replacement/purchase and type-change rules cover 40-foot flatbed 6-space rear boxes
+    ($11 / 5 lb), tractor plant restrictions, and fifth-wheel guard / windjammer armor locks; `record-sheet.mjs` and
+    `record-sheet.hbs` wire designer controls gated behind `RIGS_OFFERED = false` until `#186` verification passes.
 
 ## Escape gear: ejection seat, parachute option, and hang glider (Compendium, second edition, 1990, pp. 85–86; issue #27)
 

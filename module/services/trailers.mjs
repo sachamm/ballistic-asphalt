@@ -3,6 +3,8 @@
 // movement following, Crash Table 3 trailer detachment, and loose trailer turn-end
 // resolution (issue #28, Track B slice 2; Compendium 1990 pp. 11, 16-17, 58-59).
 import {TRAILER_HITCHES,isCarTrailer,trailerTongueDP} from "../rules/car-trailers.mjs";
+import {RIG_TOW_GEOMETRY,isSemiTrailer,isTractorBody} from "../rules/big-rigs.mjs";
+import {coupleTractorRig,detachBigRigTrailer,looseBigTrailerTurnEnd,repairRigCoupling} from "./rig-tow.mjs";
 import {
   CAR_TRAILER_TONGUE_LENGTH,coupledTrailerPose,fishtailTrailerPose,followTrailerPose,
   followTrailerReverse,hitchDamage,isJackknifed,jackknifeCheck,looseTrailerControl,
@@ -17,23 +19,28 @@ import {finite} from "../rules/validation.mjs";
 import {conscious,controlsAvailable} from "../rules/personal-effects.mjs";
 
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
+const isAnyTrailer=body=>isCarTrailer(body)||isSemiTrailer(body);
 
-/** Active coupled car trailer actor for a towing vehicle, or null (never self, never trailer-to-trailer). */
+/** Active coupled trailer actor (car trailer or 40' trailer) for a towing vehicle, or null. */
 export function coupledTrailerActor(towActor) {
-  if(!towActor||towActor.type!=="vehicle"||isCarTrailer(towActor.system?.design?.body))return null;
+  const body=towActor?.system?.design?.body;
+  if(!towActor||towActor.type!=="vehicle"||isAnyTrailer(body))return null;
   const uuid=towActor.system?.tow?.trailerUuid;
   if(!uuid||uuid===towActor.uuid)return null;
   const trailer=foundry.utils.fromUuidSync?.(uuid)??game.actors?.find?.(a=>a.uuid===uuid)??null;
-  return trailer?.type==="vehicle"&&trailer.uuid!==towActor.uuid&&isCarTrailer(trailer.system?.design?.body)&&trailer.system?.tow?.towedBy===towActor.uuid?trailer:null;
+  if(!trailer||trailer.type!=="vehicle"||trailer.uuid===towActor.uuid||trailer.system?.tow?.towedBy!==towActor.uuid)return null;
+  return isTractorBody(body)?(isSemiTrailer(trailer.system?.design?.body)?trailer:null):(isCarTrailer(trailer.system?.design?.body)?trailer:null);
 }
 
-/** Active towing vehicle actor for a coupled car trailer, or null. */
+/** Active towing vehicle actor for a coupled car trailer or 40' trailer, or null. */
 export function towingActorOf(trailerActor) {
-  if(!trailerActor||trailerActor.type!=="vehicle"||!isCarTrailer(trailerActor.system?.design?.body))return null;
+  const body=trailerActor?.system?.design?.body;
+  if(!trailerActor||trailerActor.type!=="vehicle"||!isAnyTrailer(body))return null;
   const uuid=trailerActor.system?.tow?.towedBy;
   if(!uuid||uuid===trailerActor.uuid)return null;
   const tow=foundry.utils.fromUuidSync?.(uuid)??game.actors?.find?.(a=>a.uuid===uuid)??null;
-  return tow?.type==="vehicle"&&tow.uuid!==trailerActor.uuid&&!isCarTrailer(tow.system?.design?.body)&&tow.system?.tow?.trailerUuid===trailerActor.uuid?tow:null;
+  if(!tow||tow.type!=="vehicle"||tow.uuid===trailerActor.uuid||tow.system?.tow?.trailerUuid!==trailerActor.uuid)return null;
+  return isSemiTrailer(body)?(isTractorBody(tow.system?.design?.body)?tow:null):(!isAnyTrailer(tow.system?.design?.body)&&!isTractorBody(tow.system?.design?.body)?tow:null);
 }
 
 /** Couple, uncouple, or repair/replace hitch/tongue between encounters (Compendium 1990 pp. 16, 58-59). */
@@ -42,6 +49,7 @@ export async function coupleTrailer(actor,payload,state,user,deps) {
   if(state.active)throw new Error("Couple, uncouple or repair a trailer coupling between encounters (use releaseTrailer during an encounter).");
   // Between-encounters GM hitch or tongue reset/replacement so a broken coupling can be restored cleanly.
   if(payload.repair===true) {
+    if(isTractorBody(actor.system.design?.body)||isSemiTrailer(actor.system.design?.body))return repairRigCoupling(actor,user);
     if(!user?.isGM)throw new Error("Only the GM can repair or replace a trailer hitch or tongue directly between encounters.");
     if(isCarTrailer(actor.system.design?.body)) {
       const tongueMax=trailerTongueDP(actor.system.design.body,actor.system.design.chassis);
@@ -56,7 +64,8 @@ export async function coupleTrailer(actor,payload,state,user,deps) {
     await actor.update({"system.tow":replace(next)});
     return `${actor.name}: trailer hitch repaired/replaced (${hitchMax} DP${hitchArmorMax?`, hitch armor ${hitchArmorMax} pts`:""}).`;
   }
-  if(isCarTrailer(actor.system.design?.body))throw new Error("Couple or uncouple a trailer from the towing vehicle.");
+  if(isAnyTrailer(actor.system.design?.body))throw new Error("Couple or uncouple a trailer from the towing vehicle.");
+  if(isTractorBody(actor.system.design?.body))return coupleTractorRig(actor,payload,user,deps,{coupledTrailerActor,towingActorOf});
   if(payload.uncouple===true) {
     const existing=coupledTrailerActor(actor);
     if(!existing&&!actor.system.tow?.trailerUuid)throw new Error("This vehicle is not currently towing a trailer.");
@@ -86,6 +95,7 @@ export async function coupleTrailer(actor,payload,state,user,deps) {
   if(coupledTrailerActor(actor))throw new Error("Uncouple the current trailer before coupling another.");
   const trailer=payload.trailerUuid?await fromUuid(payload.trailerUuid):null;
   const trailerActor=trailer?.documentName==="Token"?trailer.actor:trailer;
+  if(trailerActor?.type==="vehicle"&&isSemiTrailer(trailerActor.system.design?.body))throw new Error("A 40-foot trailer must be coupled to a tractor's fifth wheel.");
   if(!trailerActor||trailerActor.type!=="vehicle"||!isCarTrailer(trailerActor.system.design?.body))throw new Error("Choose a car trailer to couple.");
   if(trailerActor.uuid===actor.uuid)throw new Error("A vehicle cannot tow itself.");
   if(!trailerActor.testUserPermission(user,"OWNER"))throw new Error("You must own the trailer to couple it.");
@@ -124,6 +134,9 @@ export async function coupleTrailer(actor,payload,state,user,deps) {
 
 /** Detach a trailer in play (from release, broken hitch/tongue, Crash Table 3, or jackknife break) and resolve loose-trailer effects. */
 export async function detachTrailerInPlay(towActor,trailerActor,state,{reason,explosive=false,hitchDamageFormula=null,trailerRoll=false,ignition=false,travelHeading=0,direction=1,roll,damageVehicle}) {
+  if(isTractorBody(towActor.system.design?.body)||isSemiTrailer(trailerActor?.system?.design?.body)) {
+    return detachBigRigTrailer(towActor,trailerActor,state,{reason,explosive,hitchDamageFormula,trailerRoll,ignition,travelHeading,direction,roll,damageVehicle});
+  }
   const signedSpeed=towActor.system.speed??0,absSpeed=Math.abs(signedSpeed);
   const priorTow=structuredClone(towActor.system.tow??{});
   const notes=[];
@@ -215,8 +228,9 @@ export async function releaseTrailer(actor,payload,state,user,deps) {
   deps.requireEncounter(actor,state);
   const trailer=coupledTrailerActor(actor);
   if(!trailer)throw new Error("This vehicle is not currently towing a trailer.");
-  const releaseType=actor.system.tow?.release||actor.system.design?.hitchRelease||"";
-  if(!["explosive","quickRelease"].includes(releaseType))throw new Error("In-play release requires an explosive or quick-release hitch.");
+  const tractor=isTractorBody(actor.system.design?.body);
+  const releaseType=tractor?(trailer.system.tow?.kingpin||trailer.system.design?.kingpin||"standard"):(actor.system.tow?.release||actor.system.design?.hitchRelease||"");
+  if(!["explosive","quickRelease"].includes(releaseType))throw new Error(tractor?"In-play cab release requires an explosive or quick-release kingpin.":"In-play release requires an explosive or quick-release hitch.");
   const person=deps.crewActor(actor,payload.person,"driver");
   if(!conscious(person.system)||!controlsAvailable(person.system))throw new Error("This crew member cannot act.");
   if(deps.barredPassenger(actor.system,person.id))throw new Error("Passengers cannot release the trailer hitch.");
@@ -226,13 +240,13 @@ export async function releaseTrailer(actor,payload,state,user,deps) {
   if(!fired.saved)throw new Error("The firing action was not recorded; the trailer was not released.");
   let notes;
   try {
-    notes=await detachTrailerInPlay(actor,trailer,state,{reason:releaseType==="explosive"?"explosive hitch":"quick-release hitch",explosive:releaseType==="explosive",travelHeading:deps.travelHeading?.(actor)??0,roll:deps.roll,damageVehicle:deps.damageVehicle});
+    notes=await detachTrailerInPlay(actor,trailer,state,{reason:`${releaseType==="explosive"?"explosive":"quick-release"} ${tractor?"kingpin":"hitch"}`,explosive:releaseType==="explosive",travelHeading:deps.travelHeading?.(actor)??0,roll:deps.roll,damageVehicle:deps.damageVehicle});
   } catch(error) {
     await person.update({"system.lastFired":priorFired}).catch(()=>{});
     throw error;
   }
   await deps.refreshPerformance(actor);
-  return `${actor.name}: ${person.name} triggers ${releaseType==="explosive"?"explosive":"quick-release"} hitch. ${notes.join("; ")}.`;
+  return `${actor.name}: ${person.name} triggers ${releaseType==="explosive"?"explosive":"quick-release"} ${tractor?"kingpin":"hitch"}. ${notes.join("; ")}.`;
 }
 
 /** Apply damage targeted at a vehicle's hitch or attached trailer tongue (Compendium 1990 pp. 58-59). */
@@ -274,18 +288,22 @@ export async function followCoupledTrailer(towActor,towToken,movePayload,state,d
   if(!trailer)return [];
   const trToken=deps.encounterCounter(trailer);
   if(!trToken||trToken.parent!==towToken.parent)return [];
+  const semi=isTractorBody(towActor.system.design?.body)||isSemiTrailer(trailer.system.design?.body);
+  const geom=semi?RIG_TOW_GEOMETRY:{tongueLength:CAR_TRAILER_TONGUE_LENGTH,hitchOffset:null};
   const towShape=deps.tokenPose(towToken),trShape=deps.tokenPose(trToken);
   const reverse=(towActor.system.speed??0)<0;
   const distance=movePayload.distance??1;
   let nextPose=trShape.pose;
   if(distance>0) {
     nextPose=reverse
-      ?followTrailerReverse({trailerPose:trShape.pose,towEndPose:towShape.pose,towLength:towShape.length,trailerLength:trShape.length,distance,tongueLength:CAR_TRAILER_TONGUE_LENGTH})
-      :followTrailerPose({trailerPose:trShape.pose,towEndPose:towShape.pose,towLength:towShape.length,trailerLength:trShape.length,distance,tongueLength:CAR_TRAILER_TONGUE_LENGTH});
+      ?followTrailerReverse({trailerPose:trShape.pose,towEndPose:towShape.pose,towLength:towShape.length,trailerLength:trShape.length,distance,...geom})
+      :followTrailerPose({trailerPose:trShape.pose,towEndPose:towShape.pose,towLength:towShape.length,trailerLength:trShape.length,distance,...geom});
+  } else if(movePayload.kind==="pivot") {
+    nextPose=coupledTrailerPose(towShape.pose,towShape.length,trShape.length,{rotation:trShape.pose.rotation,...geom});
   }
   const fishtailShift=movePayload.trailerFishtail??0;
   if(fishtailShift>0) {
-    nextPose=fishtailTrailerPose({trailerPose:nextPose,towPose:towShape.pose,towLength:towShape.length,trailerLength:trShape.length,shift:fishtailShift,direction:movePayload.direction??1,tongueLength:CAR_TRAILER_TONGUE_LENGTH});
+    nextPose=fishtailTrailerPose({trailerPose:nextPose,towPose:towShape.pose,towLength:towShape.length,trailerLength:trShape.length,shift:fishtailShift,direction:movePayload.direction??1,...geom});
   }
   const fullPath=sweptPoses(trShape.pose,nextPose);
   let finalPose=nextPose,contactPath=fullPath;
@@ -306,7 +324,7 @@ export async function followCoupledTrailer(towActor,towToken,movePayload,state,d
   }
   if(fishtailShift>0)notes.push(`${trailer.name} fishtails ${fishtailShift}"`);
   const cause=movePayload.cause==="fishtail"||fishtailShift>0?"fishtail":"maneuver";
-  const jackknifed=isJackknifed(towShape.pose.rotation,finalPose.rotation,{semi:false});
+  const jackknifed=isJackknifed(towShape.pose.rotation,finalPose.rotation,{semi});
   const currentPhase=deps.phaseKey?deps.phaseKey(state):`${state.id}:${state.turn}:${state.phase}`;
   const rawPrior=towActor.system.tow?.jackknifePhases??0;
   const lastPhase=towActor.system.tow?.jackknifeLastPhase??"";
@@ -330,14 +348,17 @@ export async function followCoupledTrailer(towActor,towToken,movePayload,state,d
       if(skippedMovePhase)priorPhases=0;
     }
   }
-  // Two sub-inch moves in the same phase do not double-count as two consecutive phases (Compendium p. 17).
+  // Two sub-inch moves in the same phase do not double-count or double-roll jackknife checks (Compendium pp. 17-18).
   const alreadyCheckedThisPhase=jackknifed&&cause==="maneuver"&&samePhase&&priorPhases>0;
   const previewCheck=alreadyCheckedThisPhase
     ?{jackknifed:true,phases:priorPhases,armorDestroyed:true,rollDue:false,breaks:false}
-    :jackknifeCheck({jackknifed,cause,priorPhases});
-  const finalCheck=previewCheck.needsRoll?jackknifeCheck({jackknifed,cause,priorPhases,roll:(await deps.roll("1d6")).total}):previewCheck;
+    :jackknifeCheck({jackknifed,cause,priorPhases,semi});
+  const finalCheck=previewCheck.needsRoll?jackknifeCheck({jackknifed,cause,priorPhases,semi,roll:(await deps.roll("1d6")).total}):previewCheck;
   const towPatch={"system.tow.jackknifePhases":finalCheck.phases,"system.tow.jackknifeLastPhase":finalCheck.jackknifed?currentPhase:""};
-  if(finalCheck.armorDestroyed&&(towActor.system.tow?.hitchArmor??0)>0) {
+  if(finalCheck.armorDestroyed&&semi&&(towActor.system.tow?.fifthWheelGuard??0)>0) {
+    towPatch["system.tow.fifthWheelGuard"]=0;
+    notes.push(`${towActor.name}: rig jackknifed at 90° — fifth wheel guard destroyed`);
+  } else if(finalCheck.armorDestroyed&&!semi&&(towActor.system.tow?.hitchArmor??0)>0) {
     towPatch["system.tow.hitchArmor"]=0;
     notes.push(`${towActor.name}: trailer jackknifed — hitch armor destroyed`);
   }
@@ -345,20 +366,21 @@ export async function followCoupledTrailer(towActor,towToken,movePayload,state,d
   if(finalCheck.jackknifed&&!finalCheck.rollDue&&!alreadyCheckedThisPhase) {
     notes.push(`${towActor.name}: trailer jackknifed (phase 1 of 2 before break roll)`);
   } else if(finalCheck.rollDue) {
-    notes.push(`${towActor.name}: trailer jackknifed (${cause==="fishtail"?"fishtail":"2 consecutive phases"}) — break check 1d6 ${finalCheck.roll}: ${finalCheck.breaks?"coupling snaps":"coupling holds"}`);
+    notes.push(`${towActor.name}: ${semi?"rig jackknifed (90°)":"trailer jackknifed ("+(cause==="fishtail"?"fishtail":"2 consecutive phases")+")"} — break check 1d6 ${finalCheck.roll}: ${finalCheck.breaks?"coupling snaps":"coupling holds"}`);
     if(finalCheck.breaks) {
+      if(semi){await trailer.update({"system.tow.kingpinBroken":true});notes.push(`${trailer.name}'s kingpin snaps`);}
       // Compendium 1990 p. 17: whichever has fewer DP (hitch or tongue) breaks; tie breaks tongue.
-      const hitchDP=towActor.system.tow?.hitchDP??TRAILER_HITCHES[towActor.system.design?.hitch]?.[3]??0;
-      const tongueDP=trailer.system.tow?.tongueDP??trailerTongueDP(trailer.system.design.body,trailer.system.design.chassis);
-      const breakHitch=hitchDP<tongueDP;
+      const hitchDP=semi?0:(towActor.system.tow?.hitchDP??TRAILER_HITCHES[towActor.system.design?.hitch]?.[3]??0);
+      const tongueDP=semi?0:(trailer.system.tow?.tongueDP??trailerTongueDP(trailer.system.design.body,trailer.system.design.chassis));
+      const breakHitch=!semi&&hitchDP<tongueDP;
       if(breakHitch) {
         await towActor.update({"system.tow.hitchDP":0,"system.tow.hitchBroken":true});
         notes.push(`${towActor.name}'s hitch breaks (fewer DP than tongue)`);
-      } else {
+      } else if(!semi) {
         await trailer.update({"system.tow.tongueDP":0,"system.tow.tongueBroken":true});
         notes.push(`${trailer.name}'s tongue breaks`);
       }
-      notes.push(...await detachTrailerInPlay(towActor,trailer,state,{reason:"jackknife break",travelHeading:(towShape.pose.rotation+(reverse?180:0))%360,roll:deps.roll,damageVehicle:deps.damageVehicle}));
+      notes.push(...await detachTrailerInPlay(towActor,trailer,state,{reason:semi?"90-degree jackknife break":"jackknife break",travelHeading:(towShape.pose.rotation+(reverse?180:0))%360,roll:deps.roll,damageVehicle:deps.damageVehicle}));
       await deps.refreshPerformance(towActor);
     }
   }
@@ -367,6 +389,7 @@ export async function followCoupledTrailer(towActor,towToken,movePayload,state,d
 
 /** End-of-turn step for loose car trailers: slows 15 mph/turn (preserving sign) and takes tongue-ground damage at the new speed (p. 17). */
 export async function looseTrailerEndTurn(actor,state,{roll,damageVehicle}) {
+  if(isSemiTrailer(actor.system.design?.body)&&actor.system.tow?.loose===true)return looseBigTrailerTurnEnd(actor,state,{roll,damageVehicle});
   if(!isCarTrailer(actor.system.design?.body)||actor.system.tow?.loose!==true)return [];
   const ts=actor.system.turnState??{};
   if(ts.airborne||ts.falling||(ts.crash?.kind==="vault"&&ts.crash.started))return [];
