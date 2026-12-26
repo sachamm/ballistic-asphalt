@@ -9,6 +9,7 @@ import {personalLauncherSummary,planTripodLauncherReload,vehicleLauncherModifier
 import {personalLoadedPrice} from "../module/rules/personal-equipment.mjs";
 import {tripodFireBlocker} from "../module/rules/personal-readiness.mjs";
 import {tripodPurchaseContext} from "../module/sheets/tripod-controls.mjs";
+import {grenadeSource} from "../module/services/fight-record.mjs";
 import {actorFunds} from "../module/services/funds.mjs";
 import {saved,scene,driver,vehicle,token,command,phases,resetGameplay} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
@@ -60,6 +61,7 @@ test("on foot it fires the next grenade from its deployed tripod with Gunner ski
   assert.equal(tripodFireBlocker({person:p,weapon:item,items:p.items,state:saved,actors:game.actors}).reason,TRIPOD_LAUNCHER_FIRE);
   assert.match(await fire(p,item,{y:30}),/launched smoke grenade \(to hit 7/);
   const [grenade]=saved.grenades;assert.equal(grenade.type,"smoke");assert.equal(grenade.required,7);assert.equal(grenade.modifiers.range,-6);assert.equal(grenade.modifiers.skill,2,"Gunner, not Handgunner");
+  assert.deepEqual(grenadeSource(grenade),{vehicle:null,person:p.uuid,skill:"gunnery",hand:true},"credited to Gunner when it goes off");assert.equal(grenadeSource({...grenade,tripod:undefined}).skill,"handgunner");
   assert.deepEqual(item.system.grenadeRounds,["paint:impact","inert"]);assert.equal(p.system.lastFired,`${saved.id}:${saved.turn}`);
   await assert.rejects(fire(p,item),/firing action/);
   await phases(5);assert.ok(saved.grenadeHistory.some(entry=>entry.id===grenade.id)||saved.grenades[0].status!=="flying","the shot lands through the grenade flight");
@@ -83,6 +85,7 @@ test("aboard, only a tripod gunner fires it, through a chosen side",async()=>{
   await assert.rejects(fire(p,item,{x:0.25,y:4.5,firingSide:"right"}),/side arc/);
   await fire(p,item,{x:0.25,y:4.5,firingSide:"left"});
   assert.equal(saved.grenades[0].vehicle,a.uuid);assert.ok(!("vehicle" in saved.grenades[0].modifiers));
+  assert.deepEqual(grenadeSource(saved.grenades[0]),{vehicle:a.uuid,person:p.uuid,skill:"gunnery",hand:false},"a gunner's shot, not a hand weapon's");
 });
 
 test("a reload moves grenades in firing order in one update and uses the firing action",async()=>{

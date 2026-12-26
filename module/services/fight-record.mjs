@@ -35,6 +35,8 @@ const lookup=uuid=>{try{return globalThis.foundry?.utils?.fromUuidSync?.(uuid)??
 const aboardOf=(actor,state)=>[...new Set([...(actor.system.crew??[]).map(member=>member.actorId),actor.system.design?.sidecar&&actor.system.sidecar?.attached?actor.system.sidecar.passengerId:""].filter(Boolean))]
   .map(id=>game.actors.get(id)).filter(person=>person?.type==="driver"&&!representedOnFoot(person.system,state.participants?.includes(person.uuid))&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid));
 
+// A tripod weapon is a vehicle weapon fired with Gunnery. From a vehicle its gunner earns what any gunner does; on foot it is the person's own attack.
+const tripodSource=(person,vehicle)=>({vehicle:vehicle??null,person,skill:"gunnery",hand:!vehicle});
 // Who makes the attacks of a command: its vehicle and the crew member who acts, or its character and what they ride in.
 function commandSource(action,actor,payload,state) {
   if(action==="selectSweepCasualties"){const sweep=(state.pendingSweeps??[]).find(entry=>entry.id===payload.sweepId);return sweep?{vehicle:sweep.attackerUuid,person:null,skill:"gunnery",hand:false}:null;}
@@ -45,9 +47,8 @@ function commandSource(action,actor,payload,state) {
   }
   if(actor?.type!=="driver")return null;
   const foot=representedOnFoot(actor.system,state.participants?.includes(actor.uuid)),carrier=foot?null:personalFiringVehicles(actor,state,[...game.actors])[0];
-  // A launcher on a tripod is fired with Gunnery, as every tripod weapon is.
-  const skill=action==="firePersonalGrenadeLauncher"&&tripodItem(actor.items?.get(payload.itemId))?HAND_SKILLS.fireTripod:HAND_SKILLS[action]??null;
-  return {vehicle:carrier?.uuid??null,person:actor.uuid,skill,hand:Object.hasOwn(HAND_SKILLS,action)};
+  if(action==="fireTripod"||action==="firePersonalGrenadeLauncher"&&tripodItem(actor.items?.get(payload.itemId)))return tripodSource(actor.uuid,carrier?.uuid);
+  return {vehicle:carrier?.uuid??null,person:actor.uuid,skill:HAND_SKILLS[action]??null,hand:Object.hasOwn(HAND_SKILLS,action)};
 }
 
 /** Runs one command, with every hit it queues credited to whoever gave it, and brings the record up to date after it. */
@@ -94,6 +95,7 @@ export const vehicleSource=(vehicle,person)=>({vehicle:vehicle.uuid,person:perso
 export function grenadeSource(grenade) {
   const actor=lookup(grenade.actor);
   if(actor?.type==="vehicle")return {vehicle:actor.uuid,person:grenade.gunner??null,skill:"gunnery",hand:false};
+  if(actor&&grenade.tripod)return tripodSource(actor.uuid,grenade.vehicle);
   return actor?{vehicle:grenade.vehicle??null,person:actor.uuid,skill:"handgunner",hand:true}:null;
 }
 
