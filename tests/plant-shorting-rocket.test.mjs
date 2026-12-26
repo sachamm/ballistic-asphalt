@@ -10,7 +10,7 @@ import {weaponDeclarationClass} from "../module/rules/weapon-declaration.mjs";
 import {platformRocket} from "../module/rules/turrets.mjs";
 import {PLANT_SHORT_SOURCE,plantShorting,plantShorted} from "../module/rules/plant-short.mjs";
 import {publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
-import {resetGameplay,driver,vehicle,command,token,phases,scene,gun} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,saved,driver,vehicle,command,token,phases,scene,gun} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 const BOOK="compendium-2e-1990";
@@ -81,4 +81,38 @@ test("in play a rocket that damages a combustion engine leaves the vehicle's pow
   const report=String(await phases(1));
   assert.ok(f.plant.system.durability.value<10,"the rocket reached the engine");
   assert.equal(f.b.system.power.value,60);assert.doesNotMatch(report,/shorted/);
+});
+
+// A cycle's hits take their own route (Classic p. 26): the side table's 6 is the power plant.
+test("in play a rocket that damages a cycle's electric plant empties it too",async()=>{
+  allow();
+  const p=driver("Gunner"),q=driver("Cyclist"),a=vehicle("Shooter",p),cycle=vehicle("Heavy cycle",q);
+  const [rocket]=await a.createEmbeddedDocuments("Item",[structuredClone(PRESETS.plantShortRocket)]);
+  cycle.system.design={body:"cycleHeavy",chassis:"standard",suspension:"heavy",plant:"cycle3",tire:"standard",armorType:"plastic",wheels:2,budget:0};
+  cycle.system.tires=[{label:"Tire 1",corner:"front",value:4,max:4},{label:"Tire 2",corner:"rear",value:4,max:4}];
+  cycle.system.power={value:40,max:60};
+  await cycle.createEmbeddedDocuments("Item",[{name:"Plant",type:"component",system:{kind:"plant",durability:{value:4,max:4}}}]);
+  const plant=cycle.items.find(item=>item.system.kind==="plant");
+  game.actors.push(p,q,a,cycle);token(a,0,500,90);const target=token(cycle,200,500,0);canvas.scene=scene;
+  await command("start");
+  const BaseRoll=globalThis.Roll,rolls=[{total:12,dice:[6,6]},{total:2,dice:[3]},{total:6,dice:[3,3]}];
+  globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){const next=rolls.shift()??{total:6,dice:[3,3]};this.total=next.total;this.dice=[{results:next.dice.map(result=>({result}))}];return this;}};
+  let report;
+  try{await command("attack",a,{itemId:rocket.id,targetUuid:target.uuid,modifier:10});report=String(await command("next"));}finally{globalThis.Roll=BaseRoll;}
+  assert.equal(plant.system.durability.value,2,"the rocket reached the plant");
+  assert.equal(cycle.system.power.value,0);
+  assert.match(report,/hit power plant \(2 damage\); the power plant is shorted and loses all its power/);
+});
+
+test("in play the rocket fired from a tripod carries its shorting effect to the hit",async()=>{
+  allow();
+  const operator=driver("Tripod operator");operator.system.campaign={funds:3000,log:[]};operator.system.pedestrian={pace:"stationary"};
+  const q=driver("Target pilot"),b=vehicle("Target",q);
+  game.actors.push(operator,q,b);token(operator,400,1200,0);const target=token(b,400,800,180);canvas.scene=scene;
+  await command("buyTripod",operator,{preset:"plantShortRocket"});
+  const tripod=operator.items.at(-1);
+  await command("changeTripod",operator,{itemId:tripod.id,mode:"laidDown"});
+  await command("start");dice();
+  await command("fireTripod",operator,{itemId:tripod.id,targetUuid:target.uuid,side:"front",modifier:10});
+  assert.deepEqual(saved.pending.filter(hit=>hit.actorUuid===b.uuid).map(hit=>hit.plantShort),[true]);
 });

@@ -10742,6 +10742,7 @@ same write.
 
 - A hit that takes even one damage point off an electric power plant sets the vehicle's power units to 0.
 - A vehicle that runs on a combustion engine is not affected.
+- The same holds for a cycle, whose hits take their own route, and for the rocket fired from a tripod.
 - The plant is not otherwise harmed beyond the damage it took, and is recharged as usual.
 
 **Decisions, for Sacha to confirm.**
