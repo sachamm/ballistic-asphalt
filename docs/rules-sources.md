@@ -203,6 +203,36 @@ open-ended run uses all programmed feeds. Another trigger spending the last roun
 switch. A disposable rocket pod empties in one shot. For a laser, the last shot is the one leaving too little
 power for another. See `tests/weapon-timer.test.mjs`.
 
+## Sealed crew compartment
+
+Compendium, second edition (1990), printed p. 90, NBC shielding. The seal has
+2 DP and adds $60,000, 50 lb and one space. It includes 12 person-hours of air.
+Each extra bottle adds the same supply for $100, 50 lb and one third of a space.
+A bottle uses the ordinary working status marker. Install one seal in a car,
+trike or oversized crew section. Cargo copies do nothing.
+
+The seal protects the interior against minor radiation and contamination from
+outside. An open door, missing escape hatch, open sunroof or lowered top interrupts protection. Penetration
+of the crew section breaks the seal even if no damage reaches the fitting.
+Using up the last armor point without excess leaves it intact. Damage through
+an opening alone and a hit in a separate truck bed do not puncture the seal.
+We group the hardware with interior cargo for damage and include it in an
+inside blast. At zero DP it cannot protect anyone.
+
+The GM records elapsed whole minutes for each interval with the same occupants
+and conditions. The filter handles breathable outside air. We treat toxic gas,
+biological or chemical contamination and airborne fallout as unsafe to draw in.
+The system switches to the shared reserve and reports any uncovered time.
+It counts living people aboard and keeps spent person-minutes on the vehicle
+through saves and refits. The GM confirms a refill and a repaired seal separately
+between encounters. These confirmations neither repair DP nor charge a fee.
+The book gives no exposure damage schedule or service price here.
+
+This check is for scenario hazards. The existing Classic p. 36 tear gas ruling
+still shelters people in cars from ordinary outside clouds even after a breach.
+Gas released inside bypasses the compartment. See [crew seal tests](../tests/crew-seal.test.mjs)
+and [tear gas tests](../tests/tear-gas.test.mjs).
+
 ## Fake turret
 
 Compendium, second edition (1990), printed p. 83. The imitation costs $250, weighs
@@ -16132,3 +16162,35 @@ Pure rules: `module/rules/personal-rounds.mjs`, `module/rules/personal-explosive
 Schema: `module/data-models/records.mjs` (`WeaponData.silencer`).
 Services & UI: `module/services/silencer.mjs`, `module/services/personal-explosives.mjs`, `module/services/grenades.mjs`, `module/services/personal-combat.mjs`, `module/services/gameplay.mjs`, `module/sheets/record-sheet.mjs`, `templates/record-sheet.hbs`.
 Tests: `tests/extra-personal-pack1.test.mjs`.
+
+## Catalog from Hell personal weapons pack 2 (Catalog from Hell, 1992, pp. 134, 136–137; issue #27)
+
+Gated behind `catalog-from-hell-1992`. Numbers verified from scanned page images (`hell/136.png`, `138.png`, `139.png`).
+
+- **Rifle-launched grenade (p. 134).** `+$150` adapter on any standard rifle (`rifle`, `assaultRifle`,
+  `antiVehicleRifle`, `heavyAntiVehicleRifle`, `gaussRifle`, `laserRifle`) fitted between encounters via
+  `setupRifleGrenadeAdapter` or `buyRifleGrenadeAdapter`; `+$5` surcharge per attached grenade when paid between
+  encounters. Attaching takes 3 seconds (15 phases) in play (`attachRifleGrenade`) and removing takes 1 second (5
+  phases, `removeRifleGrenade`), tracked through `personal-operations.mjs`. While attached, normal rifle fire is
+  blocked (`rifleNormalFireBlocked`); `fireRifleGrenade` launches up to 15" using the host rifle's to-hit number and
+  restores normal rifle fire immediately.
+- **Needle gun and needle pistol (pp. 136–137).** Four presets: `needleGun` / `needleGunNeurotoxin` ($100, 2 GE,
+  to-hit 6, 20 shots, $1 soporific / $2 neurotoxin) and `needlePistol` / `needlePistolNeurotoxin` ($50, 1 GE, to-hit
+  7, 20 shots, $1 / $2, max range 15", fits vest pistol slot). On a hit against a person, rolls `1d6`: strictly greater
+  than remaining body armor DP penetrates, otherwise sticks in armor; no effect against vehicles. Penetrating needles
+  record `system.needleDrug` and deduct 1 drug DP at the end of each turn (ignoring armor), knocking the target
+  unconscious at 1 DP and putting them to sleep for `1d6 × 10` minutes (soporific) or killing them (neurotoxin) at 0
+  DP. While still conscious, needled targets roll `2d6` (`−2` for soporific) each turn needing `7+` to act normally.
+  *Readings, decided 2026-12-26 under Sacha's standing instruction:* (a) `needleGun` honors the system's 20" hand-weapon
+  maximum range cap (CfH p. 136 prints 30" under CfH's extended hand-weapon ranges); (b) `needlePistol` uses the needle
+  gun's 20-shot magazine and $1/$2 shot cost ("uses the needle rifle rules"); (c) soporific drug DP tracks remaining
+  consciousness separately from lethal wound DP so non-lethal sleep never triggers fatal bleeding.
+- **Stun gun (`stunGun`, p. 137).** $750, 2 GE, to-hit 7, unlimited ammo ($0 CPS, no spare clips), max range 5".
+  Targets protected by an active riot shield take `−2` to hit; vehicular armor prevents any effect. Against a person,
+  rolls `1d6 − remaining body armor DP`: `<= 0` no effect, `1–2` stunned 1 minute, `3–4` unconscious 1 minute then
+  stunned 1 additional minute, `5` unconscious 5 minutes, `6` unconscious 10 minutes.
+
+Pure rules: `module/rules/cfh-personal-weapons.mjs`, `module/rules/weapon-use.mjs`, `module/rules/personal-storage.mjs`, `module/rules/personal-equipment.mjs`.
+Schemas: `module/data-models/records.mjs` (`DriverData.needleDrug`, `WeaponData.rifleGrenadeAdapter`, `WeaponData.rifleGrenade`, `WeaponData.needleDrug`, `WeaponData.stunGun`).
+Services & UI: `module/services/cfh-personal-weapons.mjs`, `module/services/personal-combat.mjs`, `module/services/gameplay.mjs`, `module/sheets/record-sheet.mjs`, `templates/record-sheet.hbs`.
+Tests: `tests/cfh-personal-weapons.test.mjs`.

@@ -306,6 +306,7 @@ export const VEHICLE_ENTRIES=[
   }},
   {publication:"compendium-2e-1990",page:90,rows:{
     longRangeRadio:[600,0,0,1],
+    crewSeal:[60000,50,1,2],airBottle:[100,50,1/3,1],
     earthStation:[700,150,2,1],
     bunk:[500,100,2,1],
     overdrive:[0,0,0,1],
@@ -551,6 +552,15 @@ export const PERSONAL_ENTRIES=[
     machete:[75,2,1,7,"1d6-3",0,0],
     spear:[50,3,1,7,"1d6-2",0,0],
     sword:[200,2,1,7,"1d6-1",0,0]
+  }},
+  {publication:"catalog-from-hell-1992",page:136,rows:{
+    needleGun:[100,2,1,6,"0",20,1],
+    needleGunNeurotoxin:[100,2,1,6,"0",20,2]
+  }},
+  {publication:"catalog-from-hell-1992",page:137,rows:{
+    needlePistol:[50,1,1,7,"0",20,1],
+    needlePistolNeurotoxin:[50,1,1,7,"0",20,2],
+    stunGun:[750,2,1,7,"0",0,0]
   }},
   {publication:"catalog-from-hell-1992",page:140,rows:{
     mirroredGoggles:[25,0,1]

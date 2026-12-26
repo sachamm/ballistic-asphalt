@@ -14,9 +14,10 @@ import {isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules
 import {personalLoad,personalGunnery,personalDamage} from "../rules/personal-equipment.mjs";
 import {foldingStockToHitModifier} from "../rules/folding-stock.mjs";
 import {hasSilencer,SILENCER_HEARING_RANGE} from "../rules/silencer.mjs";
+import {rifleNormalFireBlocked,isNeedleWeapon,needleDrugType,needlePenetrates,isStunGun,stunGunEffects,STUN_GUN_RIOT_SHIELD_PENALTY} from "../rules/cfh-personal-weapons.mjs";
 import {LASER_SCOPE_GUIDE_TO_HIT,hasLaserScope,laserScopeModifier,hasPersonalGuidanceBeam} from "../rules/laser-scope.mjs";
 import {guidedAttack} from "../rules/laser-guidance.mjs";
-import {riotShieldFirePenalty,hitFromFront} from "../rules/riot-shield.mjs";
+import {activeRiotShield,riotShieldFirePenalty,hitFromFront} from "../rules/riot-shield.mjs";
 import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
@@ -78,8 +79,10 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   if(data?.personalMelee)throw new Error("Use the adjacent melee action with this blade.");
   if(data?.storedIn)throw new Error("Retrieve this weapon from its backpack before firing.");
   if(weapon?.type!=="weapon"||!data.personal||data.kind!=="personalWeapon")throw new Error("Choose a supported personal weapon.");
+  if(rifleNormalFireBlocked(weapon))throw new Error("Launch or remove the attached rifle grenade before firing this rifle normally.");
   if((data.quantity??1)!==1)throw new Error("Use individual weapon records.");
-  if(!/^(?:\d{1,3}d6(?:[+-]\d{1,3})?|\d{1,4})$/.test(data.damage))throw new Error("Use a whole number or Nd6 damage formula.");
+  const stunWeapon=isStunGun(weapon),needleWeapon=isNeedleWeapon(weapon);
+  if(!stunWeapon&&!needleWeapon&&!/^(?:\d{1,3}d6(?:[+-]\d{1,3})?|\d{1,4})$/.test(data.damage))throw new Error("Use a whole number or Nd6 damage formula.");
   const barrels=data.doubleBarrel?finite(payload.barrels??1,"Barrels",{min:1,max:2,integer:true}):1;
   const pack=payload.powerPackId?actor.items.get(payload.powerPackId):null,energy=data.powerPerShot>0;
   if(pack&&(!pack.system.personal||pack.system.kind!=="personalPowerPack"||pack.system.durability.value<=0||(pack.system.quantity??1)!==1))throw new Error("Choose an available carried weapon power pack.");
@@ -88,8 +91,8 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   // A beam with no power cost a shot is a one-shot tube: it has only its internal shot and ignores any pack.
   const availablePower=energy?(pack?Math.floor(pack.system.power.value/data.powerPerShot):data.personalBeam?data.personalPower?.value??0:0):data.personalBeam?data.personalPower?.value??0:Infinity;
   if(availablePower<1)throw new Error("Insufficient personal weapon power.");
-  spendShot({ammunition:data.personalBeam?availablePower:data.ammunition.value,lastFired:data.lastFired,crewLastFired:actor.system.lastFired,turnKey:personalTurnKey(state),durability:data.durability.value});
-  if(!data.personalBeam&&data.ammunition.value<barrels)throw new Error("There are not enough shells for both barrels.");
+  spendShot({ammunition:stunWeapon?1:data.personalBeam?availablePower:data.ammunition.value,lastFired:data.lastFired,crewLastFired:actor.system.lastFired,turnKey:personalTurnKey(state),durability:data.durability.value});
+  if(!stunWeapon&&!data.personalBeam&&data.ammunition.value<barrels)throw new Error("There are not enough shells for both barrels.");
   await assertMovementComplete(state);
   const source=loose?firingCounter(loose,state,carrier):await tokenFor(carrier??actor,carrier?payload.carrierTokenUuid:payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
   if(!target||target.documentName!=="Token"||!["vehicle","driver"].includes(target.actor?.type)||target.parent.id!==source.parent.id||target.id===source.id||target.actor.uuid===actor.uuid)throw new Error("Target another vehicle or pedestrian in this scene.");
@@ -194,6 +197,8 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       // Compendium p. 86: -6 to hit climbing ejection seat; -2 to hit descending parachutist.
       const escapeMod=person?escapeTargetModifier(target.actor.system,state):0;
       if(escapeMod)modifiers.escapeFlight=escapeMod;
+      // Catalog from Hell p. 137: targets protected by a riot shield from the front take -2 to hit with a stun gun.
+      if(stunWeapon&&person&&hitFromFront(second,first)&&activeRiotShield(target.actor))modifiers.riotShieldTarget=STUN_GUN_RIOT_SHIELD_PENALTY;
       if(carried)modifiers.missedShot=MISSED_SHOT_MODIFIER;
       const hitSide=!person&&isCycleBody(target.actor.system.design.body)&&target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached&&tire===undefined&&!rider&&!component&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first));
       const aerial=antiAircraftMissileItem(weapon)?Boolean((!person&&(readAirborne(localState?.(target.actor,state)?.airborne)||((isHelicopterBody(target.actor.system.design?.body)||target.actor.system.design?.grasshopper)&&(target.elevation??0)>0)))||activeEscapeFlight(target.actor.system,state)):false;
@@ -220,12 +225,40 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
     } else {
       result=automaticHit?{hit:true}:attackResult({dice:(await roll("2d6")).total,toHit:toHit??data.toHit,modifiers,range:distance,maxRange:Math.min(20,data.maxRange??20)});
     }
-    let amount=0,damage,hit=null,extraHits=[],burstNote="";
-    if(result.hit){damage=await roll(data.doubleBarrel?String(2*barrels):data.damage);// A rider is a person, not a part of the vehicle; antipersonnel and hollow-point bonuses apply to pedestrians (and tires for hollow-point), not exposed riders.
-      amount=personalDamage(damage.total,{target:person||roofTarget||rider?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect:data.vehicleEffect??"none",pointBlankStationary:automaticHit,antipersonnel:Boolean(data.antipersonnel)&&!rider,hollowPoint:Boolean(data.hollowPoint)&&!rider});}
-    if(result.hit&&(amount>0||(data.fireModifier??0)>0)){
-      const hitSidecar = turretAimed===SIDECAR_TURRET||sidecarSplit&&wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
-      hit={actorUuid:roofTarget??target.actor.uuid,...mountHit,weapon:true,side:part==="turret"?turretFace(target.actor.system.design.body,turretAimed):side,...(fromFront?{fromFront:true}:{}),tire,wheelDamage:tire!==undefined,turret:part==="turret",...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id,rackToken:target.uuid}:{}),...(stationTarget?{station:stationTarget.id,...(part==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(portableFlamethrowerItem(weapon)?{flamethrower:true}:{}),...(data.burst?{burst:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading};
+    let amount=0,damage,hit=null,extraHits=[],burstNote="",specialNote="";
+    if(result.hit&&stunWeapon) {
+      const targetPerson=person?target.actor:roofTarget?await fromUuid(roofTarget):rider?game.actors.get(rider):null;
+      if(!targetPerson) {
+        specialNote=" Vehicular armor prevents any effect from stun guns.";
+      } else {
+        const stunRoll=await roll("1d6"),armorDP=targetPerson.system.bodyArmor?.value??0;
+        const stun=stunGunEffects({die:stunRoll.total,armorDP});
+        if(Object.values(stun.effects).some(v=>v>0)) {
+          hit={actorUuid:targetPerson.uuid,personalEffects:stun.effects,effectRoll:stunRoll.total,phaseOffset:1,cause:`stun gun (1d6 ${stunRoll.total} - ${armorDP} armor = ${stun.net})`};
+        }
+        specialNote=` Stun roll 1d6 ${stunRoll.total} - ${armorDP} armor DP = ${stun.net}: ${stun.label}.`;
+      }
+    } else if(result.hit&&needleWeapon) {
+      const targetPerson=person?target.actor:roofTarget?await fromUuid(roofTarget):rider?game.actors.get(rider):null;
+      if(!targetPerson) {
+        specialNote=" Needles have no effect on vehicles.";
+      } else {
+        const penRoll=await roll("1d6"),armorDP=targetPerson.system.bodyArmor?.value??0;
+        const pen=needlePenetrates({die:penRoll.total,armorDP});
+        if(pen.penetrates) {
+          const drug=needleDrugType(weapon);
+          hit={actorUuid:targetPerson.uuid,needleDrug:drug,effectRoll:pen.die,armorDP,cause:weapon.name};
+          specialNote=` Penetration 1d6 ${pen.die} > ${armorDP} armor DP: ${drug} needle injected.`;
+        } else {
+          specialNote=` Penetration 1d6 ${pen.die} <= ${armorDP} armor DP: needle sticks harmlessly in armor.`;
+        }
+      }
+    } else if(result.hit){damage=await roll(data.doubleBarrel?String(2*barrels):data.damage);// A rider is a person, not a part of the vehicle; antipersonnel and hollow-point bonuses apply to pedestrians (and tires for hollow-point), not exposed riders.
+      amount=personalDamage(damage.total,{target:person||roofTarget||rider?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect:data.vehicleEffect??"none",pointBlankStationary:automaticHit,antipersonnel:Boolean(data.antipersonnel)&&!rider,hollowPoint:Boolean(data.hollowPoint)&&!rider});
+      if(amount>0||(data.fireModifier??0)>0){
+        const hitSidecar = turretAimed===SIDECAR_TURRET||sidecarSplit&&wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
+        hit={actorUuid:roofTarget??target.actor.uuid,...mountHit,weapon:true,side:part==="turret"?turretFace(target.actor.system.design.body,turretAimed):side,...(fromFront?{fromFront:true}:{}),tire,wheelDamage:tire!==undefined,turret:part==="turret",...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id,rackToken:target.uuid}:{}),...(stationTarget?{station:stationTarget.id,...(part==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(portableFlamethrowerItem(weapon)?{flamethrower:true}:{}),...(data.burst?{burst:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading};
+      }
     }
     if(result.hit&&antiAircraftMissileItem(weapon)&&burstHits) {
       const hitDist=!person?reachesCounter(ray,{...tokenPose(target),pose:second}):NaN;
@@ -235,13 +268,13 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       if(burst.reports.length)burstNote=` Burst: ${burst.reports.join("; ")}.`;
     }
     const rollText=result.guided?(result.beam?`guided 2d6 ${result.dice} vs ${result.required}: ${result.hit?"hit":"miss"}`:"no guidance beam: miss"):automaticHit?"automatic point-blank hit":`2d6 ${result.dice}, total ${result.total} vs ${result.required}: ${result.hit?"hit":"miss"}`;
-    return {hit,extraHits,report:`${guideNote}${rollText}; modifiers ${JSON.stringify(modifiers)}; ${damage?`${data.doubleBarrel?2*barrels:data.damage} [${damage.dice.join(", ")}] = ${damage.total}; `:""}${amount} damage queued for phase end.${burstNote}`,missed:!result.hit};
+    return {hit,extraHits,report:`${guideNote}${rollText}; modifiers ${JSON.stringify(modifiers)}; ${stunWeapon||needleWeapon?specialNote.trim():`${damage?`${data.doubleBarrel?2*barrels:data.damage} [${damage.dice.join(", ")}] = ${damage.total}; `:""}${amount} damage queued for phase end.${burstNote}`}`,missed:!result.hit};
   };
   const {shot,carry}=planned,rolled=await strike(shot),carriedOn=rolled.missed&&carry&&!carry.none?await strike(carry):null;
   const latest=encounter();
   if(loose&&JSON.stringify(looseSeat(actor,latest))!==JSON.stringify(loose)||!latest.active||latest.id!==state.id||latest.turn!==state.turn||latest.phase!==state.phase||planKey(plan(latest))!==planKey(planned))throw new Error("The shot changed while the dice were rolled, so nothing was spent. Check the target and fire again.");
   const {sustained}=shot,hits=[rolled.hit,...(rolled.extraHits??[]),carriedOn?.hit,...(carriedOn?.extraHits??[])].filter(Boolean);
-  await weapon.update({...(data.personalBeam?(pack&&energy?{}:{"system.personalPower.value":data.personalPower.value-1}):{"system.ammunition.value":data.ammunition.value-barrels}),"system.lastFired":key,"system.lastTarget":target.uuid,"system.sustained":Math.min(2,sustained+1)});
+  await weapon.update({...(stunWeapon?{}:data.personalBeam?(pack&&energy?{}:{"system.personalPower.value":data.personalPower.value-1}):{"system.ammunition.value":data.ammunition.value-barrels}),"system.lastFired":key,"system.lastTarget":target.uuid,"system.sustained":Math.min(2,sustained+1)});
   if(energy&&pack)await pack.update({"system.power.value":pack.system.power.value-data.powerPerShot});
   await actor.update({"system.lastFired":key,...(foot?{"system.pedestrian.pace":"stationary"}:{})});
   if(hits.length){state.pending.push(...hits);await saveEncounter(state);}

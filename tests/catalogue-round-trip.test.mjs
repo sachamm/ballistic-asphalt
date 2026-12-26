@@ -78,7 +78,7 @@ async function reopen(car) {
 }
 const serve=(car,pilot,operation,target)=>command("service",car,{operation,target,person:pilot.id,tools:"garage",tire:0});
 // The parts with more than one damage point that no repair chart row covers.
-const NO_REPAIR=["rammingBomb","portableShopCase","armoredSearchlight","soundSystem","towBar","cargoRack","armoredCooler","armoredSmallCooler","smallSafe","largeSafe","ammoBox"];
+const NO_REPAIR=["rammingBomb","crewSeal","portableShopCase","armoredSearchlight","soundSystem","towBar","cargoRack","armoredCooler","armoredSmallCooler","smallSafe","largeSafe","ammoBox"];
 // A field the catalogue leaves out is saved as nothing: zero, or an empty magazine.
 const numbers=system=>({cost:system.cost??0,weight:system.weight??0,spaces:system.spaces??0,durability:{...system.durability},toHit:system.toHit??0,damage:system.damage??"",ammunition:{...system.ammunition??{value:0,max:0}},ammoCost:system.ammoCost??0,ammoWeight:system.ammoWeight??0});
 
@@ -168,6 +168,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     const {pilot,gunner,car,cycle}=host(key);
     const bumperGun=key==="bumperTrigger"?await install(car,"gun"):null;
     const charge=key==="antiTheft"?await install(car,"smokeDischarger"):null;
+    if(key==="airBottle")await install(car,"crewSeal");
     const bare=totals(car),item=await install(car,key);
     if(bumperGun)await command("connectBumper",car,{itemId:item.id,side:"right",members:[bumperGun.id]});
     if(charge) {
@@ -215,7 +216,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     assert.deepEqual(totals(car),crewed,`${key} taken off and refitted`);
     assert.deepEqual(numbers(car.items.at(-1).system),installed,`${key} Item refitted`);
   }
-  assert.deepEqual([repaired,refitted],[173,324]);
+  assert.deepEqual([repaired,refitted],[173,326]);
 });
 
 test("a retractable guard pair keeps its numbers through the same steps",async()=>{

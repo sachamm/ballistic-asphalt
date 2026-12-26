@@ -192,7 +192,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Ramming bomb | New | Explosion sized by spaces, damage by distance | No | 89–90 |
 | Radar, long-range radar, detector, jammer | New | Radar rules; power drain over time | Part: both sets, jammer power in encounters, detection and jamming of homing and automatic targeting radar. No long-distance spotting or detector-linked fire | 90 |
 | Paint-proof windshield | New | Exemption from paint clouds | Yes | 90 |
-| Sealed crew compartment | New | Air supply; gas protection until armor is breached | No | 90 |
+| Sealed crew compartment | New | Air supply and protection until penetration | Yes, [crew seal and reserve air](../../tests/crew-seal.test.mjs) on enclosed land vehicles | 90 |
 | Training paint ammunition | New | Rounds that do no damage | Yes | 90 |
 | Radio detonator; remote control | New | Remote actions on a to-hit roll | No | 90–91 |
 | Side door, solar panel, stealth equipment, tinted windows, weapon timer | New | One small rule each | Land vehicles: side doors, solar panel, stealth, tinted windows and weapon timer | 91–92 |

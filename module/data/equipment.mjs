@@ -253,6 +253,8 @@ PRESETS.ejectionSeatParachute={name:"Ejection seat (parachute)",type:"component"
 PRESETS.hangGlider={name:"Hang glider",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:86}}},
   system:{kind:"hangGlider",cost:500,weight:60,spaces:1,durability:{value:1,max:1}}};
 PRESETS.solarPanel={name:"Solar panel",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:91}}},system:{kind:"solarPanel",cost:1000,weight:100,spaces:2,durability:{value:1,max:1}}};
+PRESETS.crewSeal={name:"Sealed crew compartment (NBC shielding)",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"crewSeal",cost:60000,weight:50,spaces:1,durability:{value:2,max:2}}};
+PRESETS.airBottle={name:"Extra air bottle for sealed compartment",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"airBottle",cost:100,weight:50,spaces:1/3,durability:{value:1,max:1}}};
 PRESETS.earthStation={name:"Portable earth station",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"earthStation",cost:700,weight:150,spaces:2,durability:{value:1,max:1}}};
 // Rocket platforms (p. 84; body limits p. 82): a top mount that takes no space and holds one, two or three spaces
 // of single rockets.
