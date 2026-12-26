@@ -30,6 +30,7 @@ import {slickHandlingBonus} from "./racing-slicks.mjs";
 import {BASE_FACINGS,CAB_FACINGS,bodyFacings,isBackHalf,isBedFacing,isLongBody,tallBed} from "./armor-locations.mjs";
 import {CAB_DOORS_COST,BUSES_OFFERED,BUS_BODIES,BUS_NEEDS_TRUCK_PLANT,TRUCK_PLANT_NEEDS_BUS,TRUCK_ENGINE_NEEDS_BUS,busBodyRow,isTruckPlant,BUS_REFUSED_KINDS,BUS_PASSENGER_SPACES,BUS_PASSENGER_WEIGHT,OVERSIZED_HANDLING_CLASS,OVERSIZED_WHEELS,TRUCK_PLANTS,TRUCK_TIRES,isBusBody,oversizedAcceleration,oversizedTopSpeed,TRUCKS_OFFERED,TRUCK_CABS,TRUCK_REFUSED_KINDS,TRUCK_NEEDS_TRUCK_PLANT,OPEN_BED_BOX_SPACES,TIPPER_WEAPON_SPACES,CREW_SPACES,isTruckCab,truckCabRow,truckBedSums,openBedBoxSums} from "./oversized.mjs";
 import {BOATS_OFFERED,BOAT_HULLS,WATERCRAFT_FRAMES,BOAT_PLANTS,BOAT_LOCKED,BOAT_TURRET_CAPACITY,isBoatHull,isWatercraftFrame,isWaterBody,isBoatPlant,boatBodyRow,watercraftBodyRow,builtBoat,boatDesign,watercraftDesign,boatWeaponMountError} from "./boats.mjs";
+import {HOVERCRAFT_OFFERED,HOVER_BODIES,HOVER_LOCKED,HOVER_TURRET_CAPACITY,isHoverBody,isOversizedHover,hoverBodyRow,hoverDefaultPlant,builtHovercraft,hoverDesign,hoverWeaponMountError} from "./hovercraft.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
 import {SNOW_NOT_SLICK,snowTireCost} from "./snow-tires.mjs";
@@ -82,6 +83,8 @@ if(BOATS_OFFERED) {
   for(const body of Object.keys(BOAT_HULLS))BODIES[body]=boatBodyRow(body);
   for(const body of Object.keys(WATERCRAFT_FRAMES))BODIES[body]=watercraftBodyRow(body);
 }
+// Hovercraft (Compendium 1990 pp. 69-71); see HOVERCRAFT_OFFERED.
+if(HOVERCRAFT_OFFERED)for(const body of Object.keys(HOVER_BODIES))BODIES[body]=hoverBodyRow(body);
 export const PLANTS = {
   car1: [500,500,3,5,800], car2: [1000,700,4,8,1400], car3: [2000,900,5,10,2000],
   car4: [3000,1100,6,12,2600], car5: [6000,1000,6,12,3000], car6: [12000,2000,8,15,6700],
@@ -137,7 +140,7 @@ export function checkBuiltBody(design,record) {
   const now=builtBody(design);
   if(now.body!==(record.body??"")||now.wheels!==Number(record.wheels)||now.reversed!==Boolean(record.reversed))throw new Error(BODY_LOCKED);
 }
-export const builtBody=design=>{const body=String(design.body??"");return {body,wheels:isWaterBody(body)?0:Number(design.wheels)||(isBusBody(body)||isTruckCab(body)?OVERSIZED_WHEELS:body.startsWith("cycle")?2:body.startsWith("trike")?3:4),reversed:Boolean(design.reversed)};};
+export const builtBody=design=>{const body=String(design.body??"");return {body,wheels:isWaterBody(body)||isHoverBody(body)?0:Number(design.wheels)||(isBusBody(body)||isTruckCab(body)?OVERSIZED_WHEELS:body.startsWith("cycle")?2:body.startsWith("trike")?3:4),reversed:Boolean(design.reversed)};};
 export const TRUCK_BED_LOCKED="After the first build, a truck's load bed, cab back doors and open-bed armored box cannot be changed on this vehicle; they are part of the original design.";
 export const builtTruck=design=>isTruckCab(design?.body)?{bed:String(design.bed??""),cabDoors:Boolean(design.cabDoors),bedBox:Boolean(design.bedBox)}:{bed:"",cabDoors:false,bedBox:false};
 // Classic p. 51: the driver sits on the left or the right, said when the vehicle is built (Sacha, 2026-12-25, #34). No
@@ -201,9 +204,15 @@ export function originalConstruction(design,record={},legacy=false) {
       if(record.boatRecorded&&(now.boatTop!==(record.boatTop??"none")||now.boatDeck!==Boolean(record.boatDeck)||now.jetDrive!==Boolean(record.jetDrive)||now.hydrofoils!==Boolean(record.hydrofoils)||now.metalHydrofoils!==Boolean(record.metalHydrofoils)||now.twinHull!==Boolean(record.twinHull)||now.weightedKeel!==Boolean(record.weightedKeel)))throw new Error(BOAT_LOCKED);
       if(!record.boatRecorded)next={...next,boatRecorded:true,...now};
     }
+    if(isHoverBody(design.body)||record.hoverRecorded) {
+      const now=builtHovercraft(design);
+      const sameSkirts=JSON.stringify(Object.entries(now.skirts).sort())===JSON.stringify(Object.entries(record.skirts??{}).sort());
+      if(record.hoverRecorded&&(now.thrustFans!==Number(record.thrustFans??3)||now.turbofans!==Boolean(record.turbofans)||now.skirtType!==(record.skirtType??"standard")||!sameSkirts||now.skirtFireproof!==Boolean(record.skirtFireproof)||now.verticalStabilizer!==Boolean(record.verticalStabilizer)))throw new Error(HOVER_LOCKED);
+      if(!record.hoverRecorded)next={...next,hoverRecorded:true,...now};
+    }
     return {...next,...driverSideRecord(design,record)};
   }
-  return {chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build",sidecarRecorded:true,...builtSidecar(design),sidecarSideRecorded:true,sidecarSide:builtSidecarSide(design),bodyRecorded:true,...builtBody(design),shapeRecorded:true,...builtShape(design),boostersRecorded:true,...builtBoosters(design),cellsRecorded:true,...builtCells(design),highOutputRecorded:true,...builtHighOutput(design),frameRecorded:true,...builtFrame(design),...(isTruckCab(design.body)?{truckRecorded:true,...builtTruck(design)}:{}),...(isWaterBody(design.body)?{boatRecorded:true,...builtBoat(design)}:{}),...(legacy?driverSideRecord(design):{driverSideRecorded:true,driverSide:builtDriverSide(design)})};
+  return {chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build",sidecarRecorded:true,...builtSidecar(design),sidecarSideRecorded:true,sidecarSide:builtSidecarSide(design),bodyRecorded:true,...builtBody(design),shapeRecorded:true,...builtShape(design),boostersRecorded:true,...builtBoosters(design),cellsRecorded:true,...builtCells(design),highOutputRecorded:true,...builtHighOutput(design),frameRecorded:true,...builtFrame(design),...(isTruckCab(design.body)?{truckRecorded:true,...builtTruck(design)}:{}),...(isWaterBody(design.body)?{boatRecorded:true,...builtBoat(design)}:{}),...(isHoverBody(design.body)?{hoverRecorded:true,...builtHovercraft(design)}:{}),...(legacy?driverSideRecord(design):{driverSideRecorded:true,driverSide:builtDriverSide(design)})};
 }
 
 // Sacha, 2026-12-23: once a vehicle is built, its power unit type changes only by
@@ -236,12 +245,19 @@ export function weaponSpacesByFacing(items) {
 // Classic p. 51: a cycle seats one passenger behind its driver, who adds weight but takes no space.
 export const CYCLE_PILLION = 1;
 
-export function construction({ bed = "", cabDoors = false, bedBox = false, bedBoxArmor = {}, bedBoxMetal = {}, boatTop = "none", boatDeck = false, propellers = null, jetDrive = false, hydrofoils = false, metalHydrofoils = false, twinHull = false, weightedKeel = false, oars = 0, body = "midsize", chassis = "standard", suspension = "heavy", plant, enginePosition = "rear", tire = "resistant", rearTires, wheelTires=[], wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+export function construction({ bed = "", cabDoors = false, bedBox = false, bedBoxArmor = {}, bedBoxMetal = {}, boatTop = "none", boatDeck = false, propellers = null, jetDrive = false, hydrofoils = false, metalHydrofoils = false, twinHull = false, weightedKeel = false, oars = 0, thrustFans = 3, turbofans = false, skirtType = "standard", skirts = null, skirtFireproof = false, skirtGuards = [], fanArmor = [], fanArmorType = "plastic", verticalStabilizer = false, body = "midsize", chassis = "standard", suspension = "heavy", plant, enginePosition = "rear", tire = "resistant", rearTires, wheelTires=[], wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body");
   if (isWaterBody(body)) {
     const waterPlant = plant === undefined ? (isWatercraftFrame(body) ? "boatMini" : "boatMedium") : plant;
     return waterConstruction({
       body, plant: waterPlant, engineMods, boatTop, boatDeck, propellers, jetDrive, hydrofoils, metalHydrofoils, twinHull, weightedKeel, oars,
+      armor, armorType, metal, metalFinish, crew, gunners, passengers, items, budget, streamlined, sloped
+    });
+  }
+  if (isHoverBody(body)) {
+    const hoverPlant = plant === undefined ? hoverDefaultPlant(body) : plant;
+    return hoverConstruction({
+      body, plant: hoverPlant, engineMods, thrustFans, turbofans, skirtType, skirts, skirtFireproof, skirtGuards, fanArmor, fanArmorType, verticalStabilizer,
       armor, armorType, metal, metalFinish, crew, gunners, passengers, items, budget, streamlined, sloped
     });
   }
@@ -491,7 +507,7 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
   const plates=items.map(item=>item.system??item).filter(data=>data.location!=="cargo"&&spikePlate(data.kind,data.fieldLoad));
   if(plates.length&&(cycle||body==="trikeLight"||(trike&&reversed)||body==="subcompact"))errors.push(SPIKE_PLATE_BODY_REFUSAL);
   if(plates.some(data=>data.mount!=="underbody"))errors.push(SPIKE_PLATE_MOUNT_REFUSAL);
-  if(boatPlant)errors.push("A boat power plant fits only a boat or personal watercraft.");
+  if(boatPlant)errors.push("A boat power plant fits only a boat, personal watercraft or hovercraft.");
   if(oversized&&!truckPlant&&!truckEngine)errors.push(bus?BUS_NEEDS_TRUCK_PLANT:TRUCK_NEEDS_TRUCK_PLANT);
   if(!oversized&&truckPlant)errors.push(TRUCK_PLANT_NEEDS_BUS);
   if(!oversized&&truckEngine)errors.push(TRUCK_ENGINE_NEEDS_BUS);
@@ -919,6 +935,216 @@ function waterConstruction({
     draft: result.draft,
     ...(boat ? {propellers: result.propellers, propellerDP: result.propellerDP, jetDrive: result.jetDrive} : {}),
     hydrofoilDP: result.hydrofoilDP,
+    ...(gas ? {engine: {mods: engineMods, mpg: result.mpg, laggedAcceleration: gasEngine(plant, engineMods).laggedAcceleration, tankGallons}} : {}),
+    errors: allErrors,
+    valid: allErrors.length === 0
+  };
+}
+
+// Hovercraft construction integration (Compendium 1990 pp. 69-71; gated behind HOVERCRAFT_OFFERED).
+function hoverConstruction({
+  body, plant = "boatLarge", engineMods = [], thrustFans = 3, turbofans = false, skirtType = "standard",
+  skirts = null, skirtFireproof = false, skirtGuards = [], fanArmor = [], fanArmorType = "plastic",
+  verticalStabilizer = false, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain",
+  crew = 1, gunners = 0, passengers = 0, items = [], budget = 0, streamlined = false, sloped = false
+}) {
+  const oversized = isOversizedHover(body);
+  [crew, gunners, passengers].forEach(value => finite(value, "Crew count", {min: 0, integer: true}));
+  nonnegative(budget, "Budget");
+  const errors = [];
+  if (crew - gunners !== 1) errors.push("Allocate one pilot and count each gunner among the crew.");
+
+  let itemCost = 0, itemWeight = 0, itemSpaces = 0, cargoUsed = 0, fittedGearCost = 0;
+  let tankGallons = 0, tanks = 0, batteries = 0;
+  let hasStabilizer = Boolean(verticalStabilizer);
+  const equipmentKinds = [];
+  const mountSpaces = {};
+  const turrets = [];
+  const gas = isGasEngine(plant) && !isTruckEngine(plant);
+  const plantSpaces = gas ? gasEngine(plant, engineMods).spaces : isBoatPlant(plant) ? BOAT_PLANTS[plant][2] : 0;
+  const plantAttached = items.map(item => item.system ?? item).filter(data => data.location !== "cargo" && (data.kind === "laserBattery" || data.requiresPlant)).reduce((total, data) => total + (Number(data.spaces) || 0) * (data.quantity ?? 1), 0);
+
+  for (const item of items) {
+    const data = item.system ?? item;
+    if (data.onSidecar) { errors.push("Hovercraft do not mount sidecars."); continue; }
+    const count = finite(data.quantity ?? 1, "Quantity", {min: 1, integer: true});
+    if (data.kind && data.location !== "cargo") equipmentKinds.push(data.kind);
+    if (data.kind === "verticalStabilizer" && data.location !== "cargo") {
+      hasStabilizer = true;
+      continue;
+    }
+    if (fuelTankItem(item)) {
+      const record = data.gas;
+      if (!record || typeof record !== "object" || !Object.hasOwn(FUEL_TANKS, record.tank) || !Number.isSafeInteger(record.gallons) || record.gallons < 1) {
+        errors.push("A fuel tank needs a type and a whole number of gallons."); continue;
+      }
+      if (count !== 1) { errors.push("Record each fuel tank as a separate item."); continue; }
+      const tank = fuelTank(record.tank, record.gallons);
+      itemWeight += tank.weight + tank.fuelWeight;
+      itemCost += tank.cost + tank.fuelCost;
+      if (data.location === "cargo") errors.push("Install a fuel tank in the hull, not in cargo.");
+      else { tankGallons += record.gallons; tanks++; }
+      continue;
+    }
+    if (data.kind === "laserBattery" && data.location !== "cargo") batteries += count;
+    let podExtra = {weight: 0, cost: 0};
+    if (data.kind === POD_KIND && data.location !== "cargo") {
+      try { podExtra = podConstruction(data); } catch { /* reported by podErrors below */ }
+    }
+    const ammo = finite(data.ammunition?.max ?? 0, "Loaded ammunition", {min: 0, integer: true});
+    nonnegative(data.ammoWeight ?? 0, "Ammunition weight");
+    nonnegative(data.ammoCost ?? 0, "Ammunition cost");
+    const primaryLoad = roundsPrice(data, data.rounds, ammo);
+    let extraMagCost = 0, extraMagWeight = 0, extraMagSpaces = 0;
+    for (const mag of data.magazines ?? []) {
+      const rounds = finite(mag.ammunition?.max ?? 0, "Extra magazine capacity", {min: 0, integer: true});
+      const load = roundsPrice(data, mag.rounds, rounds);
+      extraMagWeight += (15 + load.weight) * count;
+      extraMagCost += (50 + load.cost) * count;
+      extraMagSpaces += count;
+    }
+    if (data.magazineSwitch) extraMagCost += 250 * count;
+    itemWeight += (nonnegative(data.weight ?? 0, "Equipment weight") + podExtra.weight + primaryLoad.weight) * count + extraMagWeight;
+    itemCost += (nonnegative(data.cost ?? 0, "Equipment cost") + podExtra.cost + primaryLoad.cost) * count + extraMagCost;
+    const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
+    if (data.location === "cargo") {
+      cargoUsed += space + extraMagSpaces;
+    } else {
+      if (data.kind === "turret") turrets.push(item);
+      if (!(item.type === "weapon" && isTurretMount(data.mount)) && !podded(item)) itemSpaces += space;
+      itemSpaces += extraMagSpaces;
+      if (item.type === "weapon" && !podded(item)) {
+        const mount = data.mount ?? "front";
+        mountSpaces[mount] = (mountSpaces[mount] ?? 0) + space;
+        if (!oversized && isBackHalf(mount)) errors.push("Only an oversized hovercraft has a back half to mount a weapon on.");
+        const mountErr = hoverWeaponMountError(body, data.kind, mount);
+        if (mountErr) errors.push(mountErr);
+      }
+      if (componentArmorFitted(data)) {
+        const set = componentArmorShared(items, item), own = entry => nonnegative((entry.system ?? entry).spaces ?? 0, "Equipment space") + ((entry.system ?? entry).magazines ?? []).length;
+        if (!set || (set[0].id ?? set[0]._id) === (item.id ?? item._id)) {
+          const shell = componentArmorBuild(componentArmorFitted(data), data.kind === "plant" ? plantSpaces + plantAttached : set ? set.reduce((total, entry) => total + own(entry), 0) : own(item));
+          itemWeight += shell.weight; itemCost += shell.cost; fittedGearCost += shell.cost;
+          if (item.type === "weapon" && isTurretMount(data.mount)) mountSpaces[data.mount] = (mountSpaces[data.mount] ?? 0) + shell.space;
+          else itemSpaces += shell.space;
+        }
+      }
+      if (fireInsulated(data)) {
+        const jacket = fireInsulationBuild(fireInsulationCovered(item, {plantSpaces}));
+        itemWeight += jacket.weight; itemCost += jacket.cost; fittedGearCost += jacket.cost;
+        if (item.type === "weapon" && isTurretMount(data.mount)) mountSpaces[data.mount] = (mountSpaces[data.mount] ?? 0) + jacket.space;
+        else itemSpaces += jacket.space;
+      }
+    }
+  }
+  itemSpaces += tankSpaces(tankGallons);
+  itemCost += new Set(items.filter(item => item.type === "weapon" && (item.system ?? item).link).map(item => (item.system ?? item).link)).size * 50;
+
+  if (gas && !tanks) errors.push("A combustion engine needs an installed fuel tank.");
+  errors.push(...podErrors(items, body));
+  errors.push(...componentArmorErrors(items, {plantSpaces}));
+  errors.push(...fireInsulationErrors(items, {plantSpaces}));
+
+  // Turret, rocket platform and vertical stabilizer compatibility checks (p. 71).
+  const turretCapacity = HOVER_TURRET_CAPACITY[body] ?? 0;
+  const maxTurrets = oversized ? (hasStabilizer ? 1 : 2) : (hasStabilizer ? 0 : 1);
+  const turretCount = turrets.reduce((sum, item) => sum + ((item.system ?? item).quantity ?? 1), 0);
+  if (turretCount > maxTurrets) {
+    errors.push(hasStabilizer && !oversized
+      ? "A non-oversized hovercraft with a vertical stabilizer cannot mount a turret or rocket platform."
+      : `This hovercraft supports at most ${maxTurrets} top mount(s).`);
+  }
+  if (turrets.filter(item => (item.system ?? item).manned === true).length > 1) {
+    errors.push("Only one of a vehicle's turrets can be a gunner's turret.");
+  }
+  if (!oversized && hasStabilizer && items.some(item => (item.system ?? item).kind === POD_KIND && (item.system ?? item).mount === "top" && (item.system ?? item).location !== "cargo")) {
+    errors.push("A non-oversized hovercraft with a vertical stabilizer cannot mount a top weapon pod.");
+  }
+  if (!oversized && turrets.some(item => turretPlace(item) === BACK_TURRET)) {
+    errors.push("Only an oversized hovercraft can mount a back turret.");
+  }
+  if (oversized && hasStabilizer && turrets.some(item => turretPlace(item) === BACK_TURRET)) {
+    errors.push("A vertical stabilizer occupies the top back on an oversized hovercraft; mount the turret at the front top.");
+  }
+  if (oversized && turretCount === 2 && (turrets.length !== 2 || turretPlace(turrets[0]) === turretPlace(turrets[1]))) {
+    errors.push("An oversized hovercraft's two turrets sit one at the front top and one at the back top.");
+  }
+  for (const place of TURRET_MOUNTS) {
+    const turret = turrets.find(item => turretPlace(item) === place);
+    const data = turret ? (turret.system ?? turret) : null;
+    const manned = data?.manned === true ? data : null;
+    const cap = data ? nonnegative(data.capacity ?? 0, "Turret capacity") : 0;
+    const usedOnMount = mountSpaces[place] ?? 0;
+    const say = message => errors.push(place === BACK_TURRET ? `Back turret: ${message}` : message);
+    if (!turret) {
+      if (usedOnMount > 0) say("Turret capacity exceeded or no suitable turret is installed.");
+      continue;
+    }
+    if (rocketPlatform(data)) {
+      if (cap > bodyPlatformCapacity(body) || usedOnMount > cap) say("Rocket platform capacity exceeded for this hovercraft.");
+      if (items.some(item => item.type === "weapon" && (item.system ?? item).mount === place && (item.system ?? item).location !== "cargo" && !podded(item) && !platformRocket(item))) {
+        say("A rocket platform holds only rockets that are fired once.");
+      }
+      if (data.popUp) say("A rocket platform cannot be a pop-up turret.");
+    } else if (cap > turretCapacity || usedOnMount > cap - (manned ? GUNNER_TURRET.gunnerSpaces : 0)) {
+      say(manned && cap <= turretCapacity ? "Turret capacity exceeded: the gunner takes two of the turret's spaces." : "Turret capacity exceeded or no suitable turret is installed.");
+    }
+    if (manned && (rocketPlatform(manned) || cap < GUNNER_TURRET.least)) say("A gunner's turret is a turret of three spaces or more.");
+    if (manned && manned.universal === true) say("A gunner's turret cannot be built as a universal turret.");
+  }
+
+  const mannedTurret = turrets.some(item => (item.system ?? item).manned === true);
+  const result = hoverDesign({
+    body, plant, engineMods, thrustFans, turbofans, skirtType, skirts, skirtFireproof, skirtGuards, fanArmor, fanArmorType,
+    verticalStabilizer: hasStabilizer, streamlined, sloped, armor, metal, armorType, metalFinish,
+    crew, turretGunner: mannedTurret && gunners > 0, passengers, used: itemSpaces, cargoUsed, otherWeight: itemWeight, otherCost: itemCost, equipmentKinds
+  });
+
+  // 1/3 hull spaces per side limitation (p. 71).
+  const facingLimit = result.spaces / 3;
+  for (const [face, usedFace] of Object.entries(mountSpaces)) {
+    if (!isTurretMount(face) && usedFace > facingLimit + 1e-9) {
+      errors.push("Weapon space on a facing exceeds one third of hovercraft space.");
+      break;
+    }
+  }
+  if (budget && result.cost > budget) errors.push("Budget exceeded.");
+
+  const allErrors = [...errors, ...result.errors];
+  const power = gas ? gasEngine(plant, engineMods).power : isBoatPlant(plant) ? BOAT_PLANTS[plant][4] : 0;
+  const topSpeed = workingPods(items).length ? podTopSpeed(result.topSpeed) : result.topSpeed;
+  const handlingClass = result.handlingClass - podHandlingLoss(items);
+  return {
+    weight: result.weight,
+    cycleWeight: result.weight,
+    sidecar: null,
+    cost: result.cost,
+    fittedGearCost,
+    maxLoad: result.maxLoad,
+    spaces: result.spaces,
+    usedSpaces: result.usedSpaces,
+    cargoSpaces: result.cargoSpaces,
+    cargoUsed: result.cargoUsed,
+    handlingClass,
+    wheelProfiles: [],
+    tireMismatch: false,
+    tireDP: 0,
+    tireCost: 0,
+    tireWeight: 0,
+    wheels: 0,
+    plantDP: result.plantDP,
+    plantOwnDP: result.plantDP,
+    fanDP: result.fanDP,
+    thrustFans: result.thrustFans,
+    turbofans: result.turbofans,
+    verticalStabilizer: result.verticalStabilizer,
+    skirtDPs: result.skirtDPs,
+    rearTurretBlocked: result.rearTurretBlocked,
+    capacitors: 0,
+    power,
+    powerCapacity: gas ? batteries * LASER_BATTERY.powerUnits : result.powerUnits ?? 0,
+    acceleration: result.acceleration,
+    topSpeed,
     ...(gas ? {engine: {mods: engineMods, mpg: result.mpg, laggedAcceleration: gasEngine(plant, engineMods).laggedAcceleration, tankGallons}} : {}),
     errors: allErrors,
     valid: allErrors.length === 0

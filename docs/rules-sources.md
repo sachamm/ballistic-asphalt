@@ -12042,7 +12042,6 @@ along their fixed lines. After the vehicle's first build only the GM fits or rem
 
 **Not built.**
 - The rocket types the page excludes (surface-to-air, radar-guided and wire-guided) are not in the catalogue.
-- External mounting points for the p. 86 sensor. See the armor implementation below.
 
 Saved worlds are unchanged: the new fields are off on every existing item, and a volley without a tuned laser
 and guided rockets is worked out exactly as before.
@@ -12083,8 +12082,20 @@ the response before rockets can follow the beam. Direct fire has no aim.
   pod loses its sensor with its last armor point. An unarmored pod keeps
   the sensor while attached. A destroyed or ejected part takes its sensor
   with it. Replacing a part does not transfer its wiring.
-- Turret and special weapon responses, additional beam sweeps of a split
-  salvo and nonweapon connections remain separate.
+- For the p. 86 signal, use the fixed direction from pp. 32 and 33. A cloud
+  streamer (p. 79) or a smoke or tear gas rocket (p. 81) lays its line
+  straight out from its mount. A corner streamer follows the diagonal
+  (pp. 33, 55). A corner drop uses the installed corner for one shot
+  since the signal does not put it on automatic.
+- A mixed launcher takes the round at the top of the feed (p. 84).
+  The actual cloud controls guidance. A flame cloud can still burn a
+  vehicle when it blocks the beam.
+- An illumination launcher (p. 77) needs no direction. A sensor can fire
+  it on the roof or in a working, raised turret. Its shell lights the
+  scene and leaves guidance intact. These reactions give a single firing
+  action. They do not put a weapon on a repeating schedule.
+- Responses needing a chosen direction or target, additional beam sweeps
+  of a split salvo and nonweapon connections remain separate.
   The GM resolves ambiguous counters or interrupted responses.
 
 See tests/laser-web.test.mjs and tests/catalogue-round-trip.test.mjs.
@@ -15357,3 +15368,49 @@ Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Num
 Pure rules: `module/rules/swim-fins.mjs`, `module/rules/pedestrian-water.mjs`, `module/rules/pedestrians.mjs`.
 Services: `module/services/personal-gear.mjs`, `module/services/personal-reload.mjs`, `module/services/pedestrians.mjs`.
 Tests: `tests/speargun-swim-fins.test.mjs`.
+
+## Hovercraft pure rules and integration (Compendium, second edition, 1990, pp. 12, 19–23, 29, 41, 69–71; issue #28, Track C)
+
+Pure rules in `module/rules/hovercraft.mjs`, integrated with `construction.mjs`, `armor-locations.mjs`, `turrets.mjs`,
+`vehicles.mjs`, `characters.mjs` (`hoverPilot`), `target-size.mjs`, `vehicle-heights.mjs`, `tires.mjs`,
+`record-locks.mjs`, and `module/data-models/records.mjs`. Tested in `tests/hovercraft.test.mjs`. New bodies remain
+gated behind `HOVERCRAFT_OFFERED = false` until gameplay services, sheet UI, and live Foundry v14 checks on `#186`
+are complete.
+
+- **Bodies, plants and performance (pp. 69–70).** Six bodies (`hoverOneMan`, `hoverSmall`, `hoverStandard`,
+  `hoverLarge`, `hoverSmallCargo`, `hoverCargo`), powered by boat electric power plants (`BOAT_PLANTS`) or car
+  combustion engines (`GAS_ENGINES`), refusing overdrive and heavy-duty transmissions. Acceleration uses the Hovercraft
+  Power Factors Table (`>= 1/3` -> 2.5, `>= 1/2` -> 5, `>= 1` -> 10, `>= 2` -> 15 mph/turn; no lift below 1/3).
+  Top speed follows the printed rule "normal formula for cars (see p. 55)" (`floor((360 * PF / (PF + W)) / 2.5) * 2.5`
+  electric, `240` gas), matching the p. 70 electric worked example (7,600 lb + 8,000 PF Super boat plant -> 10 mph
+  acceleration, 182.5 mph top speed). Electric range uses 200 power units (10 units/10 mi up to 55 mph, +2 per 10 mph
+  faster).
+- **Fans, turbofans, skirts, guards and stabilizer (pp. 70–71).** Configurable 2, 3, or 4 thrust fans (-10%/-1 HC
+  for 2; +15%/+1 HC for 4; top-mounted rear arc blocked with 3 or 4 thrust fans), optional turbofans (+20% base hull
+  cost, +5 mph accel, +20 mph top speed, incompatible with turbochargers/superchargers), fan armor ($10 and 4 lb/pt,
+  max 10 plastic pts per fan, non-metal), 4 skirts on small hovers and 6 on oversized hovers (standard/heavy/extra-heavy,
+  mixable, 2x cost fireproof), skirt guards ($10 and 4 lb/pt, max 10 plastic or 2 metal, 1–4 intercept), and vertical
+  tail stabilizer ($1,000, 150 lb, -1 maneuver difficulty at 60+ mph, targetable at -2, incompatible with turrets on
+  non-oversized hovers and occupying `topBack` on oversized hovers).
+- **Armor, turrets, arcs, heights and skills (pp. 29, 41, 69–71).** Six standard facings on small hovers, ten split
+  facings (`LONG_FACINGS`) on oversized hovers (`hoverSmallCargo`, `hoverCargo`); turret/platform capacities match
+  p. 71's car/van/bus equivalences; anti-tank guns side-mount only on oversized hovers; `hoverPilot` skill (p. 41)
+  added to `OPTIONAL_SKILLS` and `VEHICLE_SKILLS`.
+- **Vector movement, maneuver limits, emergency braking and Crash Table 6 (pp. 12, 19–23).** Straight, bend, drift
+  and rotate maneuvers only, with body size limits/penalties evaluated before vertical stabilizer reduction; vector
+  acceleration across forward, side-forward, side-backward and backward thrust bands with gradual vector accumulation
+  and side-thrust hazards; emergency skirt dragging (trailing, trailing+adjacent, all skirts) and power shutoff;
+  Crash Table 6 (`hoverCrashResult`).
+
+**Readings, decided 2026-12-26 under Sacha's standing instruction:**
+- *Gasoline top-speed worked example discrepancy (p. 70 vs p. 55):* p. 70's text explicitly directs hovercraft top
+  speed to use "the normal formula for cars (see p. 55)", whose gas factor is `240 * PF / (PF + W)` (giving 132.5 mph
+  for a 7,600 lb hover with a 9,500 PF 500 cid engine), whereas p. 70's worked gas example prints 167.5 mph (which
+  appears to use a ~300 factor). We follow the printed formula text (`240` gas / `360` electric) consistently with
+  `gasPerformance` on p. 55.
+- *Hovercraft heights (p. 71):* p. 71 states hovercraft ride only inches off the ground and receive no height
+  modifiers unless oversized, so each hovercraft maps to its p. 71 car/van/bus size equivalent (`LOW_HEIGHT_FT` for
+  one-seat/small, `MIDDLE_HEIGHT_FT` for standard, `TALL_HEIGHT_FT` for large, `TRUCK_HEIGHT_FT` for small cargo
+  and cargo).
+- *Oversized hovercraft vertical stabilizer vs turrets (p. 71):* because the vertical stabilizer mounts at `topBack`
+  on oversized hovers, it permits one front-top turret (`turret`) and refuses `turretBack`.
