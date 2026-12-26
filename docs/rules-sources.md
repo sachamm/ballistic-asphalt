@@ -555,7 +555,7 @@ the updated cases in
 
 ### Pedestrians in rubble, December 21, 2026 (Issue #13, slice d)
 
-Classic p. 37 lets pedestrians move through rubble at one square per second
+Classic p. 37 limits pedestrians crossing rubble to one square each second
 (one turn), moving only in phase 1. The pedestrian step command now applies
 this to rubble Regions:
 
@@ -1094,7 +1094,7 @@ and the service `module/services/debris-production.mjs`:
   Regions already there, keeps them and drops only missing ones. A repeated
   report checks every Region it says is in place. Classic p. 22: a counter
   that misses the board or lands on another counter is dropped again, and
-  counters line up with the road grid as closely as possible. The Regions
+  counters are placed as near to the road grid's alignment as they can be. The Regions
   go on the wreck's scene, level and elevation, as other produced debris.
   A wreck whose counter cannot be found, or whose scenes cannot all be
   checked, gets the by-hand instruction instead.
@@ -3440,23 +3440,14 @@ edition differences and titles without a full reference. Having a reference does
 not establish rules accuracy: verify page coverage and numbers against rendered
 pages before adding mechanics or data, and keep reference files outside Git.
 
-The [information-only ingestion pack](reference-ingestion.md) now provides local
-OCR, filtered text, edition/page provenance and machine-readable chunks. Sacha
-specified retaining rules, statistics and useful reference information while
-removing fiction, advertising, flavour prose, colour and pictures. The outputs
-are reference extractions, not independently verified rule outcomes or runtime
-data. Keep them outside Git and validate values against the source before use.
-
-On December 3, 2026, Sacha supplied a 211-page Catalog from Hell PDF (1992
-copyright; 2041 catalogue). Its local extraction includes equipment, tournament
-restriction notes, jumping/falling, vehicle design and weapon summaries. Printed
-pages in selected content are PDF pages minus two. Joke equipment has a separate
-chunk profile and review flag; military and other vehicle-family content still
-requires edition/profile reconciliation. It adds no implemented rules.
+Reference copies, including the 1992 Catalog from Hell (211 PDF pages; printed
+pages are PDF pages minus two), are held outside Git; see
+[external references](reference-ingestion.md) and verify values against the
+printed page before use.
 
 The first additional Classic batch in module/data/equipment.mjs uses pp. 55-56
-for seven direct-fire presets, p. 58 for enhanced suppressant and the large
-rotating mount, and pp. 30-31 for explosion eligibility and beam fire ratings.
+for seven direct-fire presets, p. 58 for the improved fire extinguisher and
+three-space turret, and pp. 30-31 for explosion eligibility and beam fire ratings.
 New preset Items carry publication/page references in flags; existing Items are
 unchanged. tests/equipment.test.mjs checks loaded construction totals, fractional
 spaces, van-only mount capacity and suppression thresholds. tests/gameplay.test.mjs
@@ -3778,8 +3769,8 @@ weighs five armor points of the vehicle's material at the body's armor rates
 weight factors, following the decoy face's documented interpretation. Separate
 front and rear presets record the only two permitted facings; construction
 rejects other facings, more than one set per end, sidecar mounting and any
-vehicle that also carries a real ram face. The page says spikes cannot be
-mounted "in conjunction with" a ramplate; this is applied to the whole vehicle,
+vehicle that also carries a real ram face. The page forbids fitting spikes
+together with a ram plate; this is applied to the whole vehicle,
 as an explicit interpretation, because the page does not limit it to one facing.
 The decoy face is not a ramplate and is allowed. The page does not state that
 the facing must be armored, but it prices spikes from that armor and destroys
@@ -3944,8 +3935,8 @@ smoke cloud lies between the light and the target. Interpretations:
 
 - A missed blinding attempt records no lesser tracking effect.
 - Each light rolls once per encounter turn, and its result lasts until that
-  turn ends. This reads "only as long as the searchlight hits him" as the
-  turn's roll.
+  turn ends. This reads the book's duration rule (lasting only while the beam
+  stays on target) as the turn's roll.
 - Operating the light does not use up the operator's weapon fire for the turn.
   Page 59 requires a crewman but does not say whether operating counts as his
   action.
@@ -4955,9 +4946,40 @@ Implementation readings. *Decided December 25, 2026, under Sacha's standing inst
   is not on it; refit them instead. A repaired hub with armor counts as working
   again.
 
-Paid fitting, changing or removal of this gear after the first build (the rest
-of #592) is not in this slice: after the build it is still the GM's change, and
-the GM settles its price by hand. Tests are in `tests/part-armor-repair.test.mjs`.
+Repair tests are in `tests/part-armor-repair.test.mjs`.
+
+### Paid fittings on installed parts (#592, Q174)
+
+Classic 2014 pp. 41 and 52 provide the installation roll and ordinary retrofit
+charge for changes after the original build. Compendium 1990 pp. 85–88 set
+the construction prices and restrictions for component armor, insulation and
+automatic targeting. Q174 adopts the ordinary retrofit procedure for those
+fittings. The GM can still correct the record without ordering work.
+
+Implementation readings under the December 25, 2026 standing decision
+
+- Charge the increase in construction price for the affected fittings. Take
+  nothing off the bill for old wear and give no refund for removal. A working
+  link needs only one targeting sensor. Disconnect weapons before changing
+  a link if the new arrangement would add a sensor. The attached parts of a plant count
+  toward its armor as in construction. Its own price and weight count once.
+  Existing vehicles with protected plants now include the protection in their
+  weight, space and price. A removal can ease an existing overload so long as
+  it introduces no new design error.
+- Add 10% to a new fitting. Restoring armor within its original points on
+  the same item, its original insulation or the original number of sensors
+  avoids that charge. A replacement item has a new identity. For vehicles
+  without this history, record the existing fittings on the first rebuild or
+  successful refit. Later rebuilds retain that record.
+- One fitting or linked set takes one installation roll, including removal.
+  Component armor uses the Medium armor job. Insulation and sensors use the
+  ordinary Easy accessory job. A failed attempt records time alone. On a
+  success the GM saves the fitting, log and debit together. Changing a sensor
+  range alone costs nothing.
+- The existing GM-only correction commands are separate from orders. Hub,
+  pod and carrier refits still await their paid service route.
+
+See `module/rules/gear-refit.mjs` and `tests/gear-refit.test.mjs`.
 
 Successful stored-part installation and campaign component removal now refresh
 saved acceleration, powered speed limit and derived handling from current equipment
@@ -5065,7 +5087,7 @@ class and location, with sidecar locations kept separate. It leaves out packed
 and personal weapons, records with a zero quantity, and turret weapons on a hull
 (main vehicle or sidecar) whose installed turrets are all lowered concealed
 turrets. That omission
-follows p. 58, which says the pop-up turret hides inside the vehicle so an
+follows p. 58, where a retracted pop-up turret sits concealed within the body so an
 opponent may think it lightly armed; Sacha confirmed it on December 20, 2026. A
 missing mount takes the schema's front default; an unknown mount is reported as
 an unrecorded location. The vehicle sheet shows the declaration as read-only
@@ -6249,7 +6271,7 @@ the GM, as for the hand-weapon power pack.
   same price and bulk but is written for three hand weapons, so it does not run
   tripods. A world that wants powered tripods allows the 2035 Catalog.
 - **Worn on the back (Issue #27, December 25, 2026).** The battery can be worn
-  as a backpack. A hit on its wearer strikes it first on a 1 or 2 on one die.
+  as a backpack. A hit on its wearer strikes the battery first on a 1d6 roll of 1 or 2.
   It has 2 DP. A struck battery catches fire on a 1 on one die, and alight it
   does its wearer 1 damage each turn it is on. Decisions.
   *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases, except where a point says it is open.*
@@ -6555,7 +6577,7 @@ commands, tested through the real command path in
   quarter inch once a turn. The one-square limit also applies when the pace is
   set to crawling by gas or a fall rather than by choice. Stairs are also
   limited to one square per turn. Choosing to sprint or crawl is refused.
-- A carried copy of the Region keeps only the name, display settings,
+- A carried copy of the Region keeps only the name, display settings, ownership,
   movement restriction settings (copied whole), one supported shape,
   elevation, levels and the movable-obstacle terrain flag. Admission is a
   positive allowlist: every key of the Region must either be kept unchanged
@@ -6565,6 +6587,17 @@ commands, tested through the real command path in
   bounds, more than 64 levels, shape settings beyond the supported fields,
   invalid obstacle data, or a setting the copy can't keep, refuses the
   pick-up rather than being stripped.
+- Foundry 14.371 supplies a hidden flag and an ownership map on plain Regions
+  (#186 part 7, December 26, 2026). Keep these and all five visibility modes
+  through a carry. For older copies with no such settings accept an unhidden
+  Region with no user overrides, default access of zero and layer visibility
+  (0 or 4). An explicit zero for one user must survive even if other users
+  have access. Check these settings again when recovering a put-down.
+- Our reading for play is that layer display alone does not stop a character
+  handling an ordinary obstacle. Hidden and GM-only Regions are for the GM.
+  An observer-only Region requires observer access. Respect an explicit denial
+  for the requesting player, even when the GM executes the command. Recheck
+  at completion in case access changed during the turn.
 - A placed Region is compared with the copy field by field, point for point
   in the same type, count and order: to a pixel for coordinates and sizes (a polygon's bounding box included), exactly for
   anchors and rotation, ignoring field order and inert native defaults. A
@@ -7239,8 +7272,8 @@ attached-sidecar passenger in an active encounter. Sources and choices:
 
 ### Vehicles crossing a grenade's flight
 
-Classic p. 35 says a grenade that hits a large solid object, such as a building
-or a car, while in flight bounces `1d - 1` squares, and an impact-fused grenade
+Classic p. 35 says a thrown grenade striking a large solid obstacle (such as a
+car or building) mid-flight bounces `1d - 1` squares, and an impact-fused grenade
 goes off at the point of impact. Classic pp. 34–35 give a one-second (five-phase)
 flight with the landing roll at touchdown. Sacha confirmed on 2026-12-23
 (issue #17) that the one-second flight is five equal phase segments, as built,
@@ -7280,7 +7313,7 @@ counters across that second instead of only where they stand at touchdown:
 
 Classic (2014) p. 32 lets mines be set off by remote control, by radio or by
 cable. Doing so is a firing action, and the mines go off when the controller
-chooses. Mines that go off either by remote control or when run over cost
+chooses. Mines that can be triggered both by remote control and by contact cost
 double. The p. 32 blast itself is unchanged: the mine's tire damage goes to
 every tire no more than 1" from the counter's edge, the vehicle over the mines takes
 the underbody damage, and the counter is removed.
@@ -7455,8 +7488,8 @@ Code: `module/rules/armor-type-change.mjs`, `changeArmorType` in
 
 ## Laser-reflective metal finish, December 23, 2026 (Issue #23, slice B)
 
-Classic p. 49 lets metal armor be polished and treated for a laser-reflective
-(LR) finish. The finish adds a tenth to the metal's price and nothing to its
+Classic p. 49 allows a laser-reflective (LR) finish on metal armor by polishing
+and treating it. The finish adds a tenth to the metal's price and nothing to its
 weight. p. 48 describes what LR does for plastic: lasers do half damage,
 rounded down, and repairs cost twice as much. The rulebook does not say how
 the finish acts on metal, which stops damage differently. Sacha decided on
@@ -7885,7 +7918,7 @@ GM-only."
   - adjudicating a lost wheel;
   - departure mass;
   - Add to design and Remove after the first build;
-  - clearing a drowned power unit. Classic p. 24: once the vehicle is out of
+  - clearing a drowned power unit. Classic p. 24: after leaving
     the water, the unit dries out and works again in 1d hours. Clearing it
     records the GM's judgement that this has happened, with no roll, cost or
     service time, so it stays a GM grant rather than refit work.
@@ -8154,10 +8187,10 @@ Foundry.
 Classic (2014) p. 35. A concussion grenade injures anyone on foot
 or exposed on a cycle within 1" for 1 point, and every person within 2" rolls
 1d6 on its effect table: unconsciousness of 10 minutes, 1 minute or 10
-seconds, and stunning (no vehicle or weapon controls) for 2 more minutes, 30
-seconds or 10 seconds; 7 or more has no effect. Occupants behind intact
-vehicle armor are safe. A building, wall or other solid object between adds 5
-to the roll; a doorway, a window or breached armor between adds 3. Code:
+seconds, followed by stunning (no vehicle or weapon controls) for an extra 2
+minutes, 30 seconds or 10 seconds; 7 or more has no effect. Occupants behind
+intact vehicle armor are safe. Any intervening wall, building or similar solid
+barrier adds 5 to the roll; a doorway, a window or breached armor between adds 3. Code:
 `module/rules/concussion-grenade.mjs` (`concussionExposure`,
 `concussionOutcome`, using the reviewed `concussionEffects` table) and
 `concussion` in `module/services/grenades.mjs`. The concussion charge preset
@@ -8310,7 +8343,7 @@ Tests: `tests/flash-grenade.test.mjs`.
 
 Classic (2014) p. 36. A tear gas grenade makes a 1" by 1" cloud that lasts one
 minute and affects weapon and laser fire as smoke does. Unprotected
-pedestrians and cyclists roll 1d6 once each turn they are in a cloud; results
+pedestrians and cyclists make one 1d6 roll per turn spent inside a cloud; results
 do not add up, the worst so far applies: on a 1, unconscious for 5 minutes; on
 2 to 4, -6 to hit and crawling only (3 squares a turn) for 1 minute; on 5 or
 6, -2 to hit for four turns, counting this one. Code: `module/rules/tear-gas.mjs`
@@ -8427,7 +8460,7 @@ Tests: `tests/tear-gas-dispenser.test.mjs`.
 ## Foam grenades, December 24, 2026 (Issue #19, slice 4)
 
 Classic (2014) pp. 33, 36. A foam grenade that goes off within 1/2" of a fire
-puts out all fire in a 1" by 1" area on a roll of 1 on 1d6. Going off inside a
+extinguishes every fire inside a 1" by 1" square when 1d6 rolls 1. Going off inside a
 vehicle, the same roll puts out all fire in that vehicle. Used against a
 vehicle within 1/2", it covers the windows as paint does: -2 to hit for the
 rest of the turn and the next three. Code: `foam()` in
@@ -8605,8 +8638,8 @@ check that the formula reproduces the 16 printed damage rows),
   one is a crash into a regular wall. A pedestrian crosses a low wall without
   stopping, and one lying down behind it can't be hit from the other side. A
   pedestrian who enters a bunker's notch is safe but out of the event.
-- p. 22: a vehicle ramming a building or wall must make two breaches to break
-  through, and the wall returns damage up to its DP.
+- p. 22: breaking through a wall or building by ramming takes two breaches,
+  and the wall returns damage up to its DP.
 - p. 36: one hit of at least a building's DP makes a breach at that spot.
   Smaller damage has no effect and isn't tracked.
 
@@ -9292,7 +9325,7 @@ rule)", off by default.
 
 When it is on, everyone in a vehicle that collides rolls two dice against a tenth
 of its speed change, rounded up. A lower roll stuns them for as many phases as they
-missed by, and at least to the end of the turn. A harnessed safety seat, impact
+missed by, lasting no shorter than the remainder of the turn. A harnessed safety seat, impact
 armor and a roll cage each add 1. If the driver is stunned, the collision's
 control hazard is D2 harder.
 - *T-bone:* both vehicles use the ramming vehicle's speed change.
@@ -9437,8 +9470,8 @@ doesn't say what that costs. Sacha ruled on that on December 25, 2026: see
 "Turning into the skid out of a forced sideways stop" below.
 
 **After a roll.** The quarter-rolls made give the side the vehicle lies on. It can
-be driven on only if it is on its wheels with tires on at least three corners. A
-cycle can't be driven after any roll. Otherwise its speed can't change until the
+be driven on only if upright on its wheels with working tires remaining on at least
+three corners. No cycle can be driven after rolling. Otherwise its speed can't change until the
 GM clears the mark ("Clear edge landing, roll or fall"). While it rolls, the driver
 can't change its speed.
 
@@ -9605,11 +9638,11 @@ ours. Each load is its own catalogue entry: the layer itself, sold holding that 
 
 | Entry | Layer | A round | What the field does | Page |
 |---|---|---|---|---|
-| Explosive-tipped spikes | Tire spike layer | $50, 5 lb | 1d+1 to each tire, 1d−1 to a solid tire; then the counter is gone. No burst. | 80 |
-| Dummy mines | Underbody mine layer | $10, 5 lb | Nothing. | 80 |
-| Wide-trigger mines | Reinforced mine layer | $150, 10 lb | A plain mine's damage (2d underbody, 1d tires), set off from ½ inch away where others need ¼ inch. | 81 |
-| Flat-charge mines | Reinforced mine layer | $100, 10 lb | 1d+3 to tires, 1d−2 to the underbody. | 81 |
-| High-temperature fuel | Igniting oil dispenser | 4× price, 1½× weight | 1d where the plain slick does 1d−2; fire modifier 4 for one more turn; the slick burns two turns. | 81 |
+| Explosive-tipped spikes | Spike dropper | $50, 5 lb | 1d+1 to each tire, 1d−1 to a solid tire; then the counter is gone. No burst. | 80 |
+| Dummy mines | Mine dropper | $10, 5 lb | Nothing. | 80 |
+| Wide-trigger mines | Improved mine dropper | $150, 10 lb | A plain mine's damage (2d underbody, 1d tires), set off from ½ inch away where others need ¼ inch. | 81 |
+| Flat-charge mines | Improved mine dropper | $100, 10 lb | 1d+3 to tires, 1d−2 to the underbody. | 81 |
+| High-temperature fuel | Flaming oil jet | 4× price, 1½× weight | 1d where the plain slick does 1d−2; fire modifier 4 for one more turn; the slick burns two turns. | 81 |
 
 **The rule.** The weapon carries the load (`fieldLoad`), the field it drops carries it too (`load` on the field's
 flag), and `zoneEffect`, `zoneProximity` and `hazardTiming` in `module/rules/hazards.mjs` read it. A field with no
@@ -9801,7 +9834,7 @@ was read from the page image; names and descriptions are ours.
 |---|---|---|---|---|---|
 | `axe` | 3 GE | 9 | 1 die | $50 | Damages vehicle armor |
 | `hatchet` | 1 GE | 8 | 1 die - 2 | $25 | Damages vehicle armor |
-| `chainsaw` | 4 GE | 9 | 1 die + 1 | $150 | Breaks on a to-hit roll of 2 |
+| `chainsaw` | 4 GE | 9 | 1 die + 1 | $150 | Rolling 2 to hit breaks it |
 | `knife` | 1 GE | 5 | 1 die - 4 | $25 | |
 | `machete` | 2 GE | 7 | 1 die - 3 | $75 | |
 | `spear` | 3 GE | 7 | 1 die - 2 | $50 | |
@@ -10255,7 +10288,7 @@ oil slick behind the vehicle once its gauge drops or the engine seizes; a
 fuel fault that catches fire leaves a 1/2 by 1 inch patch of burning fuel,
 treated as a flaming oil slick.
 
-**What it does.** At the end of the turn in which either is due, the field is
+**What it does.** When the turn in which either comes due ends, the field is
 drawn on the scene just behind the vehicle, and works like one dropped by a
 weapon: the slick is an oil field, and the patch is a burning oil field that
 lights the next phase and burns for five turns. Before, the report asked the
@@ -10614,7 +10647,7 @@ No bus is offered yet; see the section above. Tests: `tests/bus-movement.test.mj
 
 Source: Compendium (1990) pp. 59, 64 and 82. Every number was read from the page images.
 
-- A 30-foot or 40-foot bus mounts weapons at the front, at the rear, and on the front or back half of a long side
+- A 30-foot or 40-foot bus mounts weapons at the front, at the rear, and on either the forward or rear half of each long side
   (pp. 59, 64). A weapon's mount names its place: `left` is the front half and `leftBack` the back half.
 - A weapon on a long bus fires through the arc of its own place, the same arcs a shot at that place uses (p. 64).
 - The front half of a bus cannot hold a dropped weapon (p. 64).
@@ -11105,7 +11138,6 @@ recommendation on edge cases.*
      half of a bus or a trailer only.
 
 **Not built, before a truck can be offered.**
-- The armored box on an open bed (weapons on an open bed are refused until then).
 - Weapon pods on a cab or a bed, and a check of every other accessory against a truck (bunks among them).
 - The designer and sheet controls, and the paid services for a truck's tires, plant and bed.
 
@@ -11186,6 +11218,33 @@ Rules: `module/rules/tipping-bed.mjs`. Service: `module/services/tipping-bed.mjs
      Region is placed behind the truck for that turn's dump via `droppedObstacle` / `placeDroppedObstacle` (#593),
      with a GM fallback notice if placement fails or the truck is airborne.
 
+## Armored weapon box on an open bed, December 26, 2026 (Issue #28)
+
+Compendium 1990 p. 62. Trucks stay unoffered (`TRUCKS_OFFERED`). The readings below were decided under Sacha's
+standing instruction of 2026-12-25 on edge cases.
+
+Rules: `module/rules/oversized.mjs` (`openBedBoxSums`, `OPEN_BED_BOX_SPACES`, `OPEN_BED_BOX_ARMOR`),
+`module/rules/construction.mjs`, `module/rules/combat.mjs`, `module/rules/record-locks.mjs`, `module/rules/terrain.mjs`.
+Service: `module/services/gameplay.mjs`, `module/services/debris-production.mjs`.
+Tests: `tests/truck-construction.test.mjs`, `tests/truck-hits.test.mjs`.
+
+208. *Six places at $11 and 5 lb a point.* An open bed with `design.bedBox` holds a separate six-facing armor block
+     (`system.bedBoxArmor`: front, rear, left, right, top, underbody), distinct from the open bed's own underbody
+     armor (`underbodyBack`, $30 and 14 lb/pt). The box itself carries no separate base price or weight. Its armor
+     uses the cab's armor type and metal finish (metal at 5× weight = 25 lb/pt and `metalCost`, without the cab's
+     sloped-armor cost factor, carrying readings 179 and 180 on).
+209. *Up to six spaces of defensive weaponry.* Weapons on an open bed require `bedBox: true` and are capped at six
+     spaces total (counting extra magazines and component armor/insulation, as on any bed). They take space from the
+     open bed's 20 safe spaces alongside loose cargo (only loose cargo spills in `openBedSpill`). Mounting on
+     `bedFront` and mounting a turret remain refused.
+210. *Separate target and damage path.* An ordinary hit on an open bed reaches exposed loose cargo (through
+     `underbodyBack` from below, or unarmored from sides/rear/top) and never bypasses the armored box to strike its
+     weapons. Attacks with `targetType: "bedBox"` (location modifier 0, no truck side size bonus, no cab slope
+     modifier, off-facing -2 outside the box face's arc) or GM `damage` with `bedBox: true` strike `bedBoxArmor` on
+     the hit face, cross only the box's weapons, and exit through the opposite box face. Vehicle fire burns 1 point
+     from each box face at phase 5, `bedBoxArmor` is locked after build in `installedArmor`, and lost box armor
+     counts in phase debris baselines.
+
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
 Source: Compendium, second edition (1990), p. 90. Hidden in a world until its GM allows the publication. Name ours.
@@ -11231,14 +11290,14 @@ allowed. The weapon table (pp. 201-202) gives the loaded rows as a second readin
 
 | Weapon | Round | Damage | A round | Page |
 |---|---|---|---|---|
-| Light kinetic gun | Antipersonnel | 1 die - 1, double to a person on foot | $100, 2.5 lb | 27 |
-| Light kinetic gun | High-density | 1 die | $40, 5 lb | 29 |
-| Light kinetic gun | Tracer | 1 die - 2 | $20, 2.5 lb | 30 |
-| Heavy kinetic gun | Antipersonnel | 2 dice - 2, double to a person on foot | $250, 5 lb | 27 |
-| Heavy kinetic gun | High-density | 2 dice | $100, 10 lb | 29 |
-| Heavy kinetic gun | Tracer | 2 dice - 4 | $50, 5 lb | 30 |
-| Seven-die recoilless launcher | Shaped-charge | 7 dice + 7, no burst | $225, 15 lb | 29 |
-| Single nine-die rocket | Armor-piercing | 9 dice + 9, no burst | the rocket costs $22,500 | 30 |
+| Light machine gun | Antipersonnel | 1 die - 1, double to a person on foot | $100, 2.5 lb | 27 |
+| Light machine gun | High-density | 1 die | $40, 5 lb | 29 |
+| Light machine gun | Tracer | 1 die - 2 | $20, 2.5 lb | 30 |
+| Heavy machine gun | Antipersonnel | 2 dice - 2, double to a person on foot | $250, 5 lb | 27 |
+| Heavy machine gun | High-density | 2 dice | $100, 10 lb | 29 |
+| Heavy machine gun | Tracer | 2 dice - 4 | $50, 5 lb | 30 |
+| Heavy recoilless rifle | Shaped-charge | 7 dice + 7, no burst | $225, 15 lb | 29 |
+| Super rocket | Armor-piercing | 9 dice + 9, no burst | the rocket costs $22,500 | 30 |
 | All four | Training paint | none | $1; the rocket costs $7,500 | 30 |
 
 **The rule.** None is new. Each round is the one already built for the Compendium's weapons, with the same factors;
@@ -11279,8 +11338,8 @@ lie in the weapon's arc. Each counter is an ordinary smoke or tear gas field and
 `module/rules/smoke-rockets.mjs`.
 
 **Decisions.**
-- *Where the line lies.* The Compendium does not say. The later book puts the line at the side of the firing
-  vehicle, in a direction of the firer's choice within the weapon's arc, and that is what is built. The answer is
+- *Where the line lies.* The Compendium does not say. The later book starts the line from the firing vehicle's
+  side, aimed as the firer chooses inside the weapon's arc, and that is what is built. The answer is
   used in a world that allows only the Compendium, since it settles the same entry.
   *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
 - *Two counters a die.* The compact rocket rolls one die less one, so it counts one die and lays two counters.
@@ -11367,7 +11426,7 @@ allows the Compendium and are declared with the dropped liquids, where the page 
 
 **Decisions.** *Confirmed by Sacha, December 25, 2026: part 3's listed readings stand (see "Rulings by Sacha, 2026-12-25 (issue #27)").*
 
-- Page 79 names only maneuvers for the D4. Page 9 says ice adds D4 to any hazard or maneuver. We apply both: another
+- Page 79 names only maneuvers for the D4. Page 9 states that ice raises every maneuver or hazard by D4. We apply both: another
   hazard met while the vehicle is on a patch is also D4 harder. The D2 for driving onto the patch is not raised by
   the patch itself, as burning oil's own hazard is not raised by its oil.
 - Ice and oil under the same vehicle both add (D4 and D2), as rain and oil already do.
@@ -11488,7 +11547,7 @@ Source: Compendium, second edition (1990), p. 85. Each number was read from the 
 - A design may armor the plant and one weapon on each mount (front, rear, left, right, top, underbody, turret).
 - It is fitted between encounters with the vehicle sheet's "Component armor" panel, shown when the world allows
   the Compendium. Construction counts its price and weight, and its space: in the turret for a turret weapon,
-  otherwise in the body. After the vehicle's first build only the GM fits, changes or removes it.
+  otherwise in the body. Owners may order changes after the first build (#592).
 
 **Decisions.** *Confirmed by Sacha, December 25, 2026: part 3's listed readings stand (see "Rulings by Sacha, 2026-12-25 (issue #27)"), except where a point says it is open.*
 
@@ -11497,18 +11556,12 @@ Source: Compendium, second edition (1990), p. 85. Each number was read from the 
 - The plant's armor protects the plant. The parts fixed to it add to the price but are not hit separately in this
   system, so they have no armor of their own.
 - A destroyed part's armor protects nothing more.
-- Refitting armor to fewer points keeps no more than it had left; removing it and fitting new armor gives whole
-  armor. No money moves when it is fitted: its price is part of the vehicle's total at the first build, and after
-  that the GM, who alone can change it, settles the price by hand.
-  **Open:** we recommend that the game charges it; see [#592](https://github.com/sachamm/ballistic-asphalt/issues/592).
+- Reducing armor caps its remaining points at the new maximum. A paid increase adds only the new
+  points. Existing damage remains until repaired through Campaign service (#592).
 
 **Not built.**
 - Armor shared by a linked set of identical weapons was added later: see "Component armor for a linked set" below.
 - Component armor on cycles (half a space there) and on a sidecar's parts: refused with a clear message.
-- Repair of component armor. The GM sets the points left by hand.
-  **Open:** we recommend a repair job; see [#592](https://github.com/sachamm/ballistic-asphalt/issues/592).
-- The rule that it cannot be combined with fire insulation waits for fire insulation; corner mounts and outside
-  weapon pods are not in the system yet.
 
 Saved worlds are unchanged: `componentArmor` is a new field, zero on every existing part, and a hit on a part
 without armor is worked out and recorded exactly as before.
@@ -11528,7 +11581,7 @@ Source: Compendium, second edition (1990), p. 86. Each number was read from the 
   a burning vehicle is checked for an explosion.
 - A part has insulation or component armor, never both.
 - It is fitted between encounters with the vehicle sheet's "Fire insulation" panel, shown when the world allows
-  the Compendium. After the vehicle's first build only the GM fits or removes it.
+  the Compendium. Owners may order changes after the first build (#592).
 
 **Decisions.** *Confirmed by Sacha, December 25, 2026: part 3's listed readings stand (see "Rulings by Sacha, 2026-12-25 (issue #27)"), except where a point says it is open.*
 
@@ -11545,9 +11598,7 @@ Source: Compendium, second edition (1990), p. 86. Each number was read from the 
 - An explosion of the vehicle destroys insulated parts with the rest: the page protects them from the fire's
   damage, not from the vehicle blowing up.
 - An insulated power plant can still start a fire when damaged; the page names weapons only.
-- No money moves when it is fitted: its price is part of the vehicle's total at the first build, and after that
-  the GM settles the price by hand.
-  **Open:** we recommend that the game charges it; see [#592](https://github.com/sachamm/ballistic-asphalt/issues/592).
+- The first build includes the jacket in the design price. Subsequent changes use paid refits (#592).
 
 **Not built.**
 - Insulation on cycles and sidecars, and around parts other than weapons, the plant and fuel tanks.
@@ -11880,7 +11931,7 @@ the page images.
   face included, but not to parts such as wheel shrouds and airfoils. It takes a tenth of the interior space.
 - Space lost is rounded up, and the cargo area's is worked out separately. A vehicle with both loses fifteen
   hundredths, rounded up.
-- A shot at a vehicle with sloped armor is at -1. The penalty does not apply to a facing whose armor is gone, or
+- Firing at a vehicle fitted with sloped armor takes a -1 penalty. The penalty does not apply to a facing whose armor is gone, or
   to a shot at a tire. A turret is protected.
 
 **Decisions.** *Confirmed by Sacha, December 25, 2026: part 3's listed readings stand (see "Rulings by Sacha, 2026-12-25 (issue #27)").*
@@ -12016,7 +12067,7 @@ from the page images.
 
 - Overdrive is one set for the whole vehicle at $100 a wheel, with no weight or space. Fitting it later is a Hard
   job (`module/rules/overdrive.mjs`, `module/rules/construction.mjs`).
-- Switching it on or off is a firing action. While it is on, the top speed is 20 mph higher and the acceleration
+- Turning it on or off takes a firing action. While it is on, the top speed is 20 mph higher and the acceleration
   5 mph lower, but never under 2.5 mph (`module/services/overdrive.mjs`).
 - Switched off above the vehicle's own top speed, the vehicle loses 15 mph a turn until it is at or under that
   speed.
@@ -12208,8 +12259,8 @@ Source: Compendium, second edition (1990), p. 88. Each number was read from the 
 
 Source: Compendium, second edition (1990), pp. 77 and 90. Each number was read from the page image.
 
-- Radar-guided missile: to hit 7, 3 dice, 1 DP, $3,000, 100 lb, 1 space, one shot, burst. Wire-guided missile: to
-  hit 6, 3 dice, 2 DP, $2,000, 100 lb, 1 space, one shot, burst (`module/rules/guided-missiles.mjs`).
+- Radar-guided missile: $3,000, 100 lb, 1 space, 1 DP, to hit 7, 3 dice, single shot, burst. Wire-guided missile:
+  $2,000, 100 lb, 1 space, 2 DP, to hit 6, 3 dice, single shot, burst (`module/rules/guided-missiles.mjs`).
 - Neither has the point-blank bonus or the ordinary range penalty. The roll loses 1 for each full 4 inches the
   target is nearer than 24 inches.
 - A missile is not rolled for when fired. It flies 4 inches a phase, with fuel for 5 seconds, and is rolled for when
@@ -12217,7 +12268,7 @@ Source: Compendium, second edition (1990), pp. 77 and 90. Each number was read f
   brings it down to burst on the ground.
 - Radar-guided: no penalty for bad sight; no gunner skill and no targeting computer.
 - Wire-guided: skill, computer and sight count as usual. It is lost if its firer moves or cannot see the missile.
-- Radar jammer: $3,000, no weight or space, lost with the power unit. On a roll of 1 to 4 on one die it blocks a
+- Radar jammer: 0 lb, 0 spaces, $3,000, lost with the power unit. A 1d6 result of 1 to 4 blocks a
   radar-guided missile aimed at the vehicle. Switching it is a firing action. While it is on, the vehicle's own
   radar and radar-guided weapons do not work.
 - Radar detector: $300, no weight or space, stops with the power unit. It tells its vehicle when a missile's radar
@@ -12272,8 +12323,8 @@ Source: Compendium, second edition (1990), pp. 87 and 89. Each number was read f
 - When a solid object bigger than a basketball comes inside that range and into the weapon's arc, the weapon fires
   at it at once, as automatic fire, though the weapon is aimed at the object and not straight out.
 - A crew member can still fire a connected weapon. A weapon fires once a turn, whoever or whatever fires it.
-- Laser sensors do not work through smoke or paint. Radar sensors do not find a target hidden from radar: on a
-  roll of 1 to 4 on one die, a radar jammer hides its vehicle (p. 90).
+- Laser sensors do not work through smoke or paint. Radar sensors do not find a target hidden from radar: a radar
+  jammer hides its vehicle on a 1d6 result of 1 to 4 (p. 90).
 - The friend-or-foe identifier is $200, no weight or space. Joined to automatic targeting or a computer gunner,
   it checks a target first: one with an identifier and the right password is not fired on.
 
@@ -12314,9 +12365,8 @@ Source: Compendium, second edition (1990), pp. 87 and 89. Each number was read f
 - Each connected weapon fires by itself. Connected weapons in one link share a $1,000 sensor but are not fired
   together by the unit.
 - The $1,000 for each sensor is worked out with the vehicle's price from the weapons connected and the links
-  between them as they are, so it follows a link made or broken later. After the first build only the GM connects
-  or removes a weapon; the owner may change the range between encounters.
-  The price of such a change is not charged. **Open:** we recommend that the game charges it; see [#592](https://github.com/sachamm/ballistic-asphalt/issues/592).
+  between them as they are, so it follows a link made or broken later. The owner may order a
+  connection or removal through paid refits (#592). Changing only the range remains free between encounters.
 - A computer gunner cannot use automatic targeting (p. 88). A weapon a computer gunner fires cannot be connected,
   a connected weapon cannot be joined to a computer gunner, and if a link made later puts a connected weapon in a
   gunner's set, the unit leaves that weapon to the gunner.
@@ -12440,7 +12490,7 @@ Source: Compendium, second edition (1990), p. 77 for the two weapons, p. 80 for 
 ammo. Each number was read from the page images. Our names: "Oil bag launcher" (`oilGun`), "Paint bag launcher"
 (`paintGun`), and the oil launcher sold with "igniting oil bags" (`oilGunFlaming`) or "ice bags" (`oilGunIce`).
 
-- Both weapons: to hit 5, no damage, 3 DP, $1,000, 250 lb, 3 spaces, 10 shots at $25 and 5 lb each ($1,250 and
+- Both weapons: $1,000, 250 lb, 3 spaces, 3 DP, to hit 5, no damage, 10 shots at $25 and 5 lb each ($1,250 and
   300 lb loaded). Igniting oil bags are $90 and ice bags $40, 5 lb each.
 - Aimed at a ground square: a hit lays a 1 by 1 inch field centred on the point; a miss lays nothing.
 - Aimed at a vehicle: 2 less to hit. A hit coats the vehicle with the same effect as paint and leaves a slick of
@@ -12552,8 +12602,8 @@ publication. Each is its own catalogue entry: the mine layer, sold holding that 
 
 | Entry | A mine | Tires | Underbody | Fire |
 |---|---|---|---|---|
-| Underbody mine layer, napalm mines | $60, 5 lb | 1d | 1d | Modifier 4 for 3 turns |
-| Reinforced mine layer, napalm mines | $150, 10 lb | 1d | 2d | Modifier 4 for 3 turns |
+| Mine dropper, napalm mines | $60, 5 lb | 1d | 1d | Modifier 4 for 3 turns |
+| Improved mine dropper, napalm mines | $150, 10 lb | 1d | 2d | Modifier 4 for 3 turns |
 
 **The rule.** The load is `napalm` on the weapon and on the field it lays, as for the other mine loads.
 `zoneEffect` in `module/rules/hazards.mjs` gives the damage and marks the underbody hit `napalm`. `fireTakes` in
@@ -12641,7 +12691,7 @@ Tests: `tests/field-guns.test.mjs`.
 ## Beacon mines, December 25, 2026 (Issue #27)
 
 Source: Compendium, second edition (1990), p. 80. Hidden in a world until its GM allows the publication. Entered
-as the underbody mine layer sold holding them: $200 and 5 lb a mine. The same layer with remote control is sold
+as the mine dropper sold holding them: $200 and 5 lb a mine. The same layer with remote control is sold
 holding them too, at the same price (`remoteMineBeaconMines`): Classic p. 32 prices remote-only mines as plain ones.
 
 **The rule.** The load is `beacon` on the weapon and on the field it lays. The field harms nothing that crosses it
@@ -12682,7 +12732,7 @@ The page says only that the mines are switched on when dropped
 or by radio.
 - Which it is goes by the layer: the plain layer and the dual-trigger layer lay them working; the layer with remote
   control only lays them switched off. There is no choice at the moment of laying.
-- Switching on is a firing action for whoever does it, as setting off remote mines is (Classic p. 32).
+- Turning them on takes the activating crew member's firing action, matching remote-mine detonation (Classic p. 32).
 - Radio switches them on, never off again.
 - Only the vehicle that laid them can switch them on, and only in the encounter in which they were laid, as for
   remote mines.
@@ -12704,7 +12754,7 @@ Tests: `tests/beacon-mines.test.mjs`.
 ## Proximity fuses for mines, December 25, 2026 (Issue #27)
 
 Source: Compendium, second edition (1990), p. 81. Hidden in a world until its GM allows the publication. Entered as
-the underbody mine layer and the reinforced mine layer sold with fused mines: $100 more a mine ($150 and $200), with
+the mine dropper and the improved mine dropper sold with fused mines: $100 more a mine ($150 and $200), with
 no weight or space added.
 
 **The rule.** The layer carries `proximityFuse`; the field it lays carries the phase its fuse arms (`fuse.armsAt`).
@@ -13334,7 +13384,7 @@ The others are decided December 25, 2026, under Sacha's standing instruction to 
 - It is declared with the large-bore projectile weapons, as the bag launchers on the same page are.
 
 **Not built.**
-- Mines thrown at a vehicle (to hit 9, the mines going off on a 1 or 2 on one die). The page does not say which part
+- Mines thrown at a vehicle (to hit 9, detonating on a 1d6 result of 1 or 2). The page does not say which part
   of the vehicle they damage. The attack refuses a vehicle target and says so.
 - A magazine that mixes ordinary and napalm mines.
 
@@ -13501,7 +13551,7 @@ Saved worlds are unchanged: nothing about size is stored. Tests: `tests/target-s
 
 ## Flamethrower smoke (Classic 2014 pp. 32 and 56; issue #9)
 
-Page 56: any flamethrower that is fired makes a standard 1 by 1/2 inch smoke cloud, aligned along the line of
+Page 56: firing any flamethrower leaves a standard 1 by 1/2 inch smoke cloud running along its line of
 fire. Page 32 repeats the alignment. Neither page says where on the line it lies.
 
 **Sacha's ruling, December 25, 2026** (#9, question 1, "all recommended"): the cloud starts at the firing car's
@@ -13742,7 +13792,7 @@ sizes (#293).
 ## Explosive rounds (Compendium, second edition, 1990, pp. 34 and 80; Catalog from Hell, 1992, p. 28; issue #27)
 
 Entered as `gunExplosiveRounds` and `rotaryExplosiveRounds`: the two machine guns loaded with explosive rounds at
-twice the plain shot's price and weight ($50 and 5 lb; $70 and 10 lb). The 1992 catalogue's two kinetic guns are
+twice the plain shot's price and weight ($50 and 5 lb; $70 and 10 lb). The 1992 catalogue's light and heavy machine guns are
 entered the same way, with that book's page: `lightGunExplosiveRounds` ($40 and 5 lb a shot) and
 `heavyGunExplosiveRounds` ($100 and 10 lb). Each number was read from the page images.
 
@@ -13796,9 +13846,9 @@ read from the page images.
 
 | Weapon | Round | Damage | A shot | Page |
 |---|---|---|---|---|
-| Light kinetic gun | Incendiary | 1 die - 1 | $30, 2.5 lb | 30 |
-| Heavy kinetic gun | Incendiary | 2 dice - 2 | $75, 5 lb | 30 |
-| Seven-die recoilless launcher | Squash-head | 7 dice, keeps its burst | $225, 15 lb | 29 |
+| Light machine gun | Incendiary | 1 die - 1 | $30, 2.5 lb | 30 |
+| Heavy machine gun | Incendiary | 2 dice - 2 | $75, 5 lb | 30 |
+| Heavy recoilless rifle | Squash-head | 7 dice, keeps its burst | $225, 15 lb | 29 |
 
 - Incendiary: fire modifier 2 for one turn, and 1 point less against fireproof armor. The catalogue's extra point
   less against metal armor is not applied.

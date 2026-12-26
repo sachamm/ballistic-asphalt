@@ -19,7 +19,7 @@ import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./gren
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
 import {BASE_FACINGS,CAB_FACINGS,bodyFacings,isBackHalf,isBedFacing,isLongBody,tallBed} from "./armor-locations.mjs";
-import {CAB_DOORS_COST,BUSES_OFFERED,BUS_BODIES,BUS_NEEDS_TRUCK_PLANT,TRUCK_PLANT_NEEDS_BUS,TRUCK_ENGINE_NEEDS_BUS,busBodyRow,isTruckPlant,BUS_REFUSED_KINDS,BUS_PASSENGER_SPACES,BUS_PASSENGER_WEIGHT,OVERSIZED_HANDLING_CLASS,OVERSIZED_WHEELS,TRUCK_PLANTS,TRUCK_TIRES,isBusBody,oversizedAcceleration,oversizedTopSpeed,TRUCKS_OFFERED,TRUCK_CABS,TRUCK_REFUSED_KINDS,TRUCK_NEEDS_TRUCK_PLANT,BED_WEAPONS_NOT_BUILT,TIPPER_WEAPON_SPACES,CREW_SPACES,isTruckCab,truckCabRow,truckBedSums} from "./oversized.mjs";
+import {CAB_DOORS_COST,BUSES_OFFERED,BUS_BODIES,BUS_NEEDS_TRUCK_PLANT,TRUCK_PLANT_NEEDS_BUS,TRUCK_ENGINE_NEEDS_BUS,busBodyRow,isTruckPlant,BUS_REFUSED_KINDS,BUS_PASSENGER_SPACES,BUS_PASSENGER_WEIGHT,OVERSIZED_HANDLING_CLASS,OVERSIZED_WHEELS,TRUCK_PLANTS,TRUCK_TIRES,isBusBody,oversizedAcceleration,oversizedTopSpeed,TRUCKS_OFFERED,TRUCK_CABS,TRUCK_REFUSED_KINDS,TRUCK_NEEDS_TRUCK_PLANT,OPEN_BED_BOX_SPACES,TIPPER_WEAPON_SPACES,CREW_SPACES,isTruckCab,truckCabRow,truckBedSums,openBedBoxSums} from "./oversized.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
 import {SNOW_NOT_SLICK,snowTireCost} from "./snow-tires.mjs";
@@ -184,7 +184,7 @@ export function weaponSpacesByFacing(items) {
 // Classic p. 51: a cycle seats one passenger behind its driver, who adds weight but takes no space.
 export const CYCLE_PILLION = 1;
 
-export function construction({ bed = "", cabDoors = false, body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+export function construction({ bed = "", cabDoors = false, bedBox = false, bedBoxArmor = {}, bedBoxMetal = {}, body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body");
   // A bus (Compendium 1990 pp. 60-61, 64) runs on ten truck tires and a truck plant, on a standard or stronger chassis.
   const bus = isBusBody(body);
@@ -209,6 +209,7 @@ export function construction({ bed = "", cabDoors = false, body = "midsize", cha
   // Metal's cost factor carries its finish (p. 49: a laser-reflective finish adds 10%, no weight).
   const [metalCost] = metalFactors(metalFinish);
   const bedSums = truck ? truckBedSums({bed, armor, metal}, {factors: [costFactor, weightFactor], metalCost}) : null;
+  const boxSums = truck ? openBedBoxSums({bed, bedBox, armor: bedBoxArmor, metal: bedBoxMetal}, {factors: [costFactor, weightFactor], metalCost}) : null;
   const spaces = shapedSpaces(bodySpaces, {streamlined, sloped}), cargoSpaces = truck ? bedSums.spaces : shapedSpaces(bodyCargo, {streamlined, sloped});
   // Sloping adds a tenth to the price of all armor, a reinforced ram face included; streamlining costs half the body's price.
   const slopeCost = sloped ? SLOPE_ARMOR_COST : 1;
@@ -257,8 +258,8 @@ export function construction({ bed = "", cabDoors = false, body = "midsize", cha
   // Snow tires (Catalog from Hell p. 85) add a flat sum to each tire, less on an off-road tire.
   if (snowTire) tireCost += snowTireCost(offroad);
   if(trike&&reversed)handlingClass=Math.min(3,handlingClass);
-  let weight = frameWeight + plantWeight + wheels * tireWeight + armorPoints * armorWeight * weightFactor + metalPoints * armorWeight * 5 + 150 * crew + (bus ? BUS_PASSENGER_WEIGHT : 150) * passengers + (truck ? bedSums.weight + bedSums.armorWeight : 0);
-  let cost = frameCost * (1 + chassisCost + suspensionCost) + (reversed && trike ? baseCost * 0.5 : 0) + plantCost + wheels * tireCost + (armorPoints * armorCost * costFactor + metalPoints * armorCost * metalCost) * slopeCost + (streamlined ? baseCost * STREAMLINE_COST : 0) + (wheels === 6 ? 100 : 0) + (truck ? bedSums.cost + bedSums.armorCost : 0);
+  let weight = frameWeight + plantWeight + wheels * tireWeight + armorPoints * armorWeight * weightFactor + metalPoints * armorWeight * 5 + 150 * crew + (bus ? BUS_PASSENGER_WEIGHT : 150) * passengers + (truck ? bedSums.weight + bedSums.armorWeight + boxSums.armorWeight : 0);
+  let cost = frameCost * (1 + chassisCost + suspensionCost) + (reversed && trike ? baseCost * 0.5 : 0) + plantCost + wheels * tireCost + (armorPoints * armorCost * costFactor + metalPoints * armorCost * metalCost) * slopeCost + (streamlined ? baseCost * STREAMLINE_COST : 0) + (wheels === 6 ? 100 : 0) + (truck ? bedSums.cost + bedSums.armorCost + boxSums.armorCost : 0);
   // A gunner's turret carries one gunner inside it (Compendium 1990 p. 82): that gunner takes no room in the body.
   const mannedTurret = items.map(item => item.system ?? item).find(data => data.kind === "turret" && data.manned === true && data.location !== "cargo");
   let usedSpaces = plantSpaces + crew * 2 + tripodOperators - (mannedTurret && gunners > 0 ? GUNNER_TURRET.gunnerSpaces : 0);
@@ -272,6 +273,7 @@ export function construction({ bed = "", cabDoors = false, body = "midsize", cha
   const sidecarItems = items.filter(item => Boolean((item.system ?? item).onSidecar) && (item.system ?? item).location !== "cargo");
   const mainItems = items.filter(item => !((item.system ?? item).onSidecar && (item.system ?? item).location !== "cargo"));
   // What is fixed to the power plant is armored with it (Compendium 1990 p. 85), so its space counts in the armor's price.
+  let fittedGearCost = 0;
   const plantAttached = mainItems.map(item => item.system ?? item).filter(data => data.location !== "cargo" && (data.kind === "laserBattery" || data.requiresPlant)).reduce((total, data) => total + (Number(data.spaces) || 0) * (data.quantity ?? 1), 0);
   for (const item of mainItems) {
     const data = item.system ?? item;
@@ -367,7 +369,7 @@ export function construction({ bed = "", cabDoors = false, body = "midsize", cha
       const set = componentArmorShared(items, item), own = entry => nonnegative((entry.system ?? entry).spaces ?? 0, "Equipment space") + ((entry.system ?? entry).magazines ?? []).length;
       if (!set || (set[0].id ?? set[0]._id) === (item.id ?? item._id)) {
         const shell = componentArmorBuild(componentArmorFitted(data), data.kind === "plant" ? plantSpaces + plantAttached : set ? set.reduce((total, entry) => total + own(entry), 0) : own(item));
-        weight += shell.weight; cost += shell.cost;
+        weight += shell.weight; cost += shell.cost; fittedGearCost += shell.cost;
         // A turret weapon's armor rides in the turret with it; any other takes room in the body.
         if (item.type === "weapon" && isTurretMount(data.mount)) mountSpaces[data.mount] += shell.space; else take(shell.space);
       }
@@ -375,13 +377,13 @@ export function construction({ bed = "", cabDoors = false, body = "midsize", cha
     // Fire insulation (Compendium 1990 p. 86): priced by the space of the part it protects, and one space of its own.
     if (fireInsulated(data) && data.location !== "cargo") {
       const jacket = fireInsulationBuild(fireInsulationCovered(item, {plantSpaces}));
-      weight += jacket.weight; cost += jacket.cost;
+      weight += jacket.weight; cost += jacket.cost; fittedGearCost += jacket.cost;
       if (item.type === "weapon" && isTurretMount(data.mount)) mountSpaces[data.mount] += jacket.space; else take(jacket.space);
     }
   }
   // Automatic targeting (Compendium 1990 p. 87): $1,000 for each weapon or linked set connected, once for the vehicle
   // however many units it carries, with a sidecar's weapons counted.
-  if(items.some(item=>(item.system??item).kind===ATAD_KIND&&(item.system??item).location!=="cargo"))cost+=atadSensorCost(items);
+  if(items.some(item=>(item.system??item).kind===ATAD_KIND&&(item.system??item).location!=="cargo")){const price=atadSensorCost(items);cost+=price;fittedGearCost+=price;}
   // Fuel tanks (Compendium 1990 p. 52): each is priced and weighed by its type and size, with a full fill; the
   // installed tanks share their space, none for the first 5 gallons and one for each 10 gallons or part after.
   const tankErrors=[];let tankGallons=0,tanks=0;
@@ -446,8 +448,9 @@ export function construction({ bed = "", cabDoors = false, body = "midsize", cha
     const refused = bus ? BUS_REFUSED_KINDS : TRUCK_REFUSED_KINDS;
     for(const kind of new Set(items.map(item=>(item.system??item).kind).filter(kind=>Object.hasOwn(refused,kind))))errors.push(refused[kind]);
   }
+  if(!truck && (bedBox || BASE_FACINGS.some(face => (bedBoxArmor[face] ?? 0) > 0 || (bedBoxMetal[face] ?? 0) > 0)))errors.push("Only a truck with an open bed can mount an armored box.");
   if(truck) {
-    errors.push(...bedSums.errors);
+    errors.push(...bedSums.errors, ...boxSums.errors);
     const weapons = items.filter(item => item.type === "weapon" && !podded(item)).map(item => item.system ?? item).filter(data => data.location !== "cargo" && !data.onSidecar);
     const bedWeapons = weapons.filter(data => isBedFacing(data.mount) || data.mount === BACK_TURRET);
     // A cab fires forward and to its sides. Its back is covered by any bed but an open one (p. 61).
@@ -455,7 +458,10 @@ export function construction({ bed = "", cabDoors = false, body = "midsize", cha
     // A bed fires to its sides and its back, never forward (p. 62).
     if(weapons.some(data => data.mount === "bedFront"))errors.push("A bed mounts no weapon on its front.");
     if(bedWeapons.length && !bedSums.spaces)errors.push("A weapon on the bed needs a load bed.");
-    else if(bedWeapons.length && bed === "open")errors.push(BED_WEAPONS_NOT_BUILT);
+    else if(bed === "open") {
+      if(bedWeapons.length && !bedBox)errors.push("Weapons on an open bed require an armored box.");
+      if(bedBox && bedWeaponSpaces > OPEN_BED_BOX_SPACES)errors.push(`An open bed's armored box holds at most ${OPEN_BED_BOX_SPACES} spaces of weapons.`);
+    }
     if(bed === "tipper") {
       // All but five of a tipping bed's spaces are kept for its load, and it has no top (p. 61).
       if(weapons.some(data => data.mount === "topBack"))errors.push("A tipping bed has no top to mount a weapon on.");
@@ -660,5 +666,5 @@ export function construction({ bed = "", cabDoors = false, body = "midsize", cha
   // Tire chains take 10 mph off the top speed (Catalog from Hell p. 89).
   if (tireChainsFitted(items)) stats.topSpeed = chainedTopSpeed(stats.topSpeed);
   const batteries=mainItems.filter(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0);
-  return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, cost: Math.round(cost), maxLoad: Math.floor(load * loadMultiplier), spaces: usableSpaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, tireDP, tireCost, tireWeight, wheels, plantDP, plantOwnDP, capacitors, power, ...(oversized?{plantLoad}:{}), ...(truck?{bedSpaces:cargoSpaces,bedFixed,bedOverload:bed==="open"?Math.max(0,cargoUsed-cargoSpaces):0}:{}), powerCapacity: gas ? batteries * LASER_BATTERY.powerUnits : cellsCapacity(small ? ownPlantDP * 25 : ownPlantSpaces * 50, boosters), ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };
+  return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, cost: Math.round(cost), fittedGearCost, maxLoad: Math.floor(load * loadMultiplier), spaces: usableSpaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, tireDP, tireCost, tireWeight, wheels, plantDP, plantOwnDP, capacitors, power, ...(oversized?{plantLoad}:{}), ...(truck?{bedSpaces:cargoSpaces,bedFixed,bedOverload:bed==="open"?Math.max(0,cargoUsed-cargoSpaces):0}:{}), powerCapacity: gas ? batteries * LASER_BATTERY.powerUnits : cellsCapacity(small ? ownPlantDP * 25 : ownPlantSpaces * 50, boosters), ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };
 }
