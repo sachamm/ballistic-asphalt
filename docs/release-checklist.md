@@ -53,8 +53,8 @@ The result must say 21 reference texts, one for each owned book:
 - AADA Vehicle Guides 1, 2 and 3, and Combat Showcase.
 - AADA Road Atlases 1, 2, 3, 4 and 6.
 
-Do not use the library's `third-party` text files instead: six are empty because
-those scans are images only. The `ingest/books` copies leave prose out. After adding
+Do not use the library's other text files instead: some are empty because their
+pages are images only, and the `ingest/books` copies leave prose out. After adding
 a book to the library, run `full-text/build-full-text.mjs` there and update this list.
 Scanned text has recognition errors, so a clean result does not prove that nothing
 was copied. Keep any output that quotes a book out of Git and GitHub.

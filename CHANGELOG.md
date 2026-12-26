@@ -2,6 +2,12 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Power plants and tires show plain names on the vehicle sheet, in reports and
+  on new parts: "Large" instead of "car3", with its price and power factors in
+  the designer, and "Heavy-duty" instead of "reinforced". The vehicle
+  equipment, personal equipment and tripod weapon lists are sorted by kind and
+  price. Saved designs, items and every number are unchanged.
+
 - A sheet no longer creeps down the page when its record changes. With a
   section opened above the reader's place, every update from another player
   or the GM moved the page down by that section's height.
@@ -15,11 +21,16 @@
   In Foundry the retry always stopped with "the target changed since this
   hit's plan was saved", so the GM had to apply the rest by hand and discard
   the hit. It now carries on from where it stopped.
+- The landing report of an impact grenade names the vehicle or arena wall it
+  struck in flight, where it used to print an internal id. A hidden vehicle is
+  reported only as "a vehicle".
 - A mechanic can change the arming time of a mine layer's proximity fuses
   between fights (Compendium, 1990, p. 81), as Sacha ruled on 2026-12-25: an
   Easy job in the vehicle's service panel, from the usual 2 phases to any
   whole number from 1 to 99. Layers already saved keep the usual 2 phases.
 
+- In a race the GM can correct a vehicle's lap count by hand: not yet over the
+  line, a number of laps completed, or finished.
 - The practice window keeps keyboard focus on its status line while a request
   is being sent. Focus used to drop to the page, where Tab could not bring it
   back while a scene was on view.

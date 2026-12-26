@@ -645,7 +645,8 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
 // on 2026-12-23), named in system.plant so its price, retrofit charge (it varies
 // from the original design) and design check use that type; installing it sets
 // the design's type. Its inventory entry carries arrivesCharged until installed.
-export function purchasedPlantPart(design,plant=design?.plant,engineMods=[]) {
+// `typeLabel` names an electric plant of another type for the player.
+export function purchasedPlantPart(design,plant=design?.plant,engineMods=[],typeLabel=plant) {
   // A combustion engine (Compendium 1990 pp. 52-53; issue #28) names its engine and modifications as play reads them.
   if(isGasEngine(plant)) {
     const engine=gasEngine(plant,engineMods);
@@ -654,7 +655,7 @@ export function purchasedPlantPart(design,plant=design?.plant,engineMods=[]) {
   }
   if(isTruckPlant(plant)){const dp=TRUCK_PLANTS[plant][3];return {name:plant===design?.plant?"Power unit":`Power unit (${TRUCK_PLANT_NAMES[plant]})`,type:"component",arrivesCharged:true,flags:{"ballistic-asphalt":{source:{...OVERSIZED_SOURCE}}},system:{kind:"plant",plant,location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:dp,max:dp}}};}
   const plantKey=choice(plant,Object.keys(PLANTS),"power plant"),plantDP=cellsPlant({weight:0,spaces:0,dp:PLANTS[plantKey][3]},design).dp+highOutputPlant(0,{highOutputCells:plantKey.startsWith("cycle")&&design?.highOutputCells}).dp;
-  return {name:plantKey===design?.plant?"Power unit":`Power unit (${plantKey})`,type:"component",arrivesCharged:true,system:{kind:"plant",plant:plantKey,location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:plantDP,max:plantDP}}};
+  return {name:plantKey===design?.plant?"Power unit":`Power unit (${typeLabel})`,type:"component",arrivesCharged:true,system:{kind:"plant",plant:plantKey,location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:plantDP,max:plantDP}}};
 }
 
 // The charge an installed part sets on the vehicle: full capacity for a bought

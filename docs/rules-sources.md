@@ -2959,13 +2959,11 @@ physical ownership do not establish that a section has been implemented or check
 
 Sacha subsequently confirmed a starting physical collection; see
 [sourcebooks.md](sourcebooks.md). The [digital reference index](digital-editions.md)
-links the matching publisher listings and 25 free previews acquired outside Git.
+links the matching publisher listings and their 25 free previews.
 Preview coverage is partial and is not recorded as a complete rulebook reference.
 
-Sacha explicitly broadened the reference search beyond publisher-hosted copies
-to third-party scans, archives and mirrors for the owned collection. The
-[acquisition record](third-party-references.md) documents 19 downloaded PDFs,
-edition mismatches, image-only files and remaining gaps. Acquisition and OCR do
+The [reference editions list](third-party-references.md) records the exact editions,
+edition differences and titles without a full reference. Having a reference does
 not establish rules accuracy: verify page coverage and numbers against rendered
 pages before adding mechanics or data, and keep reference files outside Git.
 
@@ -2981,7 +2979,7 @@ copyright; 2041 catalogue). Its local extraction includes equipment, tournament
 restriction notes, jumping/falling, vehicle design and weapon summaries. Printed
 pages in selected content are PDF pages minus two. Joke equipment has a separate
 chunk profile and review flag; military and other vehicle-family content still
-requires edition/profile reconciliation. This acquisition adds no implemented rules.
+requires edition/profile reconciliation. It adds no implemented rules.
 
 The first additional Classic batch in module/data/equipment.mjs uses pp. 55-56
 for seven direct-fire presets, p. 58 for enhanced suppressant and the large
@@ -9864,9 +9862,21 @@ Sacha answered through the coordinating thread on December 25, 2026 (Vancouver).
   a car's 15-foot counter), 117 (fire of 12 points or fewer is no hazard to a bus), 118 (a bus cannot bootleg), and
   129 to 137 (the order and charges for changing an electric vehicle to combustion; the prices, no refunds, Hard
   jobs and the failed-job rule for a single engine change).
-- **Readings from 138 on are not covered** and stay in use but unconfirmed.
+- **Readings from 138 on are not covered** and stay in use but unconfirmed. (Later the same day: readings 138 to
+  154 were confirmed; see below.)
 - **Race starts and laps.** The earlier answer left them to the GM. Sacha now asks for a simple way to automate
   them; see "Race laps over a start/finish line" below.
+
+## Sacha's rulings on readings 138 to 154, December 25, 2026 (Issue #28)
+
+Sacha answered through the coordinating thread on December 25, 2026 (Vancouver).
+
+- **Readings 138 to 154 are confirmed as built** ("yes"): the bus controls, wheelguards and accessories (138 to
+  146), long counters turning by their front inch and fire from people on foot (147 to 150), and race laps (151 to
+  154). Each is now a ruling, whatever its section's heading says. No code changed.
+- **A second turret on a bus** is to be built, with a restricted firing arc for each turret.
+- **Race laps:** the GM gets a control to correct a lap count by hand; see "Correcting a count" below.
+- Readings from 155 on stay in use but unconfirmed.
 
 ## Race laps over a start/finish line, December 25, 2026 (Issue #28)
 
@@ -9908,8 +9918,14 @@ finish in the same phase are reported as level for the GM to separate.
 154. *Vehicles finishing in the same phase share a place, and the next finisher takes the place after them* (two
      level in 1st, then 3rd).
 
+**Correcting a count** (Sacha, December 25, 2026: yes to a GM control). On a sheet, while a race runs, the GM picks
+an entered vehicle and sets it to not yet over the line, to a number of laps completed, or to finished. A vehicle
+finished by hand takes the place after the finishers so far. A vehicle taken out of the finishers gives its place
+back: those placed after it move up one, and a vehicle level with it keeps the place. Counting carries on from the
+corrected figure at the next phase end. Only the encounter's race record changes.
+
 **Limits.** The page's faster ways to play a long race (a second, ten seconds or a lap at a time) are not built.
-The GM cannot yet correct a vehicle's lap count by hand. No live Foundry check was possible; steps are on #186.
+No live Foundry check was possible; steps are on #186.
 
 Rules: `module/rules/race-laps.mjs`. Service: `module/services/race-laps.mjs`. Tests:
 `tests/race-laps.test.mjs`.

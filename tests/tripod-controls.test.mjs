@@ -245,7 +245,7 @@ test("the tripod and magazine purchase commands have handlers and native control
 
 test("the purchase list offers each allowed tripod weapon at the price the service charges",async()=>{
   const view=tripodPurchaseContext();
-  assert.deepEqual(view.tripodPresets.map(option=>option.value),eligibleTripodPresets());
+  assert.deepEqual(view.tripodPresets.map(option=>option.value).sort(),eligibleTripodPresets().sort());
   assert.deepEqual(view.tripodShields.map(option=>option.value),Array.from({length:TRIPOD_GUNSHIELD_MAX_POINTS+1},(_,points)=>points));
   assert.equal(view.tripodShields[0].label,"No gunshield");assert.equal(view.tripodShields[5].label,"5 points · +$50 · +20 lb · +1 GE");assert.match(view.tripodShields[1].label,/^1 point · /);
   // The list follows the world's publications and uses the sheet's own labels.
