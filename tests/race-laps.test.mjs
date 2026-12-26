@@ -141,9 +141,15 @@ test("the GM puts a lap count right by hand",()=>{
   assert.deepEqual(undone.race.entries.map(entry=>[entry.key,entry.place,entry.crossings]),[["a",null,2],["b",1,4],["c",null,0]]);
   assert.equal(Object.hasOwn(undone.race.entries[0],"turn"),false);
   assert.deepEqual(raceStep(undone.race,[{key:"a",name:"Ace",x:5,y:6}],stamp).reports,["Ace crosses the line the wrong way"]);
-  // Two level in first: taking one out leaves the other first and the next finisher where it was.
+  // Two level in first, then a third: taking one of the two out leaves the other first and moves the third up to
+  // second, so a place is always one more than the number of finishers ahead.
   const level=structuredClone(set.race);Object.assign(level.entries[1],{place:1});Object.assign(level.entries[2],{place:3,crossings:4});
-  assert.deepEqual(correctLaps(level,"a","none",stamp).race.entries.map(entry=>[entry.key,entry.place,entry.crossings]),[["a",null,0],["b",1,4],["c",3,4]]);
+  const one=correctLaps(level,"a","none",stamp).race;
+  assert.deepEqual(one.entries.map(entry=>[entry.key,entry.place,entry.crossings]),[["a",null,0],["b",1,4],["c",2,4]]);
+  // Finished again by hand, it comes third, behind both.
+  assert.deepEqual(correctLaps(one,"a","finished",stamp).race.entries.map(entry=>[entry.key,entry.place]),[["a",3],["b",1],["c",2]]);
+  // Taking both of the level pair out leaves the third vehicle first.
+  assert.deepEqual(correctLaps(one,"b","0",stamp).race.entries.map(entry=>[entry.key,entry.place]),[["a",null],["b",null],["c",1]]);
   // Refused: a vehicle not in the race, and a count the race does not have.
   assert.throws(()=>correctLaps(r,"z",1,stamp),/entered in the race/);
   for(const bad of [3,-1,1.5,"many",""])assert.throws(()=>correctLaps(r,"a",bad,stamp),/Laps completed/,String(bad));
@@ -161,7 +167,7 @@ test("in play only the GM corrects a count, during a race",async()=>{
   assert.equal(saved.race.entries[0].crossings,2);
   // The sheet lists every entry and every count for the GM.
   const view=raceView(saved,car.uuid);
-  assert.deepEqual(view.correction.vehicles,[{value:car.uuid,label:"Ace: lap 2 of 2"}]);
+  assert.deepEqual(view.correction.vehicles,[{value:car.uuid,label:"Ace: lap 2 of 2",selected:true}]);assert.equal(raceView(saved,"other").correction.vehicles[0].selected,false);
   assert.deepEqual(view.correction.standings.map(choice=>choice.value),["none","0","1","finished"]);
   // Counting carries on from the corrected figure.
   assert.match(await go(counter,100,400),/Ace finishes 1st/);

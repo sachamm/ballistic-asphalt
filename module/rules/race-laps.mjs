@@ -70,7 +70,7 @@ export function raceStep(race,positions,{turn,phase}) {
 
 // The GM puts one vehicle's count right by hand. `standing` is "none" (not yet over the line), a number of laps
 // completed from 0 to one short of the race, or "finished". A vehicle taken out of the finishers gives its place
-// back: everyone placed after it moves up, unless another vehicle shares that place. A vehicle finished by hand
+// back: everyone placed after it moves up one, and a vehicle level with it keeps the place. A vehicle finished by hand
 // takes the place after the finishers so far. Its recorded position is kept, so the next phase counts on from it.
 // Returns the updated record and a report. The record is not changed in place.
 export function correctLaps(race,key,standing,{turn,phase}) {
@@ -81,7 +81,7 @@ export function correctLaps(race,key,standing,{turn,phase}) {
   if(entry.place!=null&&!finished) {
     const left=entry.place;
     delete entry.turn;delete entry.phase;entry.place=null;
-    if(!next.entries.some(item=>item.place===left))for(const item of next.entries)if(item.place!=null&&item.place>left)item.place-=1;
+    for(const item of next.entries)if(item.place!=null&&item.place>left)item.place-=1;
   }
   if(finished) {
     if(entry.place==null)Object.assign(entry,{place:next.entries.filter(item=>item.place!=null).length+1,turn,phase});

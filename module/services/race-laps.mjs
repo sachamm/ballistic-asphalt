@@ -61,6 +61,6 @@ export function raceView(state,key) {
   if(!race)return null;
   const order=raceStandings(race);
   // What the GM's correction control lists: every entry, and every count a vehicle can be given.
-  const correction={vehicles:order.map(entry=>({value:entry.key,label:`${entry.name}: ${entry.label}`})),standings:lapChoices(race)};
+  const correction={vehicles:order.map(entry=>({value:entry.key,label:`${entry.name}: ${entry.label}`,selected:entry.key===key})),standings:lapChoices(race)};
   return {correction,laps:race.laps,lapsText:`${race.laps} lap${race.laps===1?"":"s"}`,line:race.name||"the line",heading:race.heading,order,own:order.find(entry=>entry.key===key)??null};
 }

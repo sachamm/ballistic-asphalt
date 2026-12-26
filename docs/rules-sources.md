@@ -9858,7 +9858,7 @@ finish in the same phase are reported as level for the GM to separate.
 **Correcting a count** (Sacha, December 25, 2026: yes to a GM control). On a sheet, while a race runs, the GM picks
 an entered vehicle and sets it to not yet over the line, to a number of laps completed, or to finished. A vehicle
 finished by hand takes the place after the finishers so far. A vehicle taken out of the finishers gives its place
-back: those placed after it move up, unless another vehicle shares that place. Counting carries on from the
+back: those placed after it move up one, and a vehicle level with it keeps the place. Counting carries on from the
 corrected figure at the next phase end. Only the encounter's race record changes.
 
 **Limits.** The page's faster ways to play a long race (a second, ten seconds or a lap at a time) are not built.
