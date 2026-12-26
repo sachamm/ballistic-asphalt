@@ -13845,9 +13845,41 @@ inch away.
   nothing is laid.
 - *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases:* the page speaks of ground near an enemy; the system strays every missed ground shot.
   Spikes that would come down off the scene, or with a wall, a vehicle or a person in the way, leave no counter.
-- Burst weapons can't be aimed at the ground yet, so there is nothing of theirs to stray. That is left for after the alpha (issue #574).
+- Burst weapons aimed at the ground: see the next section.
 
 Rules: `module/rules/grenades.mjs`. Tests: `tests/ground-scatter.test.mjs`.
+
+## A burst weapon aimed at the ground (Classic 2014 pp. 27-28, 34-35; issue #574)
+
+Read from the page images. Page 27 lets a firer aim a burst weapon at the ground, to reach people near a point with
+its burst, and gives that shot the ground's bonus. A miss lands by the grenade scatter rules. Page 28 gives the burst
+itself: one die to each person on foot in the burst radius who is not behind an intact wall or vehicle, and nothing
+to walls or vehicles.
+
+- A weapon with a burst radius (rockets, recoilless rifles, cannon and the like) may be aimed at a ground square on
+  the scene. It takes the same modifiers as any ground shot: +4 for the ground, +1 because the point does not move,
+  and the firer's own.
+- A hit bursts on the square. Who it reaches, and who is under cover, is worked out with the shot, by the same rules
+  as a burst on a vehicle it hits.
+- A miss strays by the grenade direction and distance tables, as projected spikes do (previous section), and bursts
+  where it comes down. A shot past the weapon's range reaches nothing.
+- Each rocket of a pod that is aimed at the ground is rolled for, and bursts, by itself.
+
+**Decisions.** *Decided December 26, 2026, under Sacha's standing instruction to follow our recommendation on edge cases and to prefer automatic resolution.*
+
+- A shot that strays into a wall, a vehicle or a person on foot on its line from the weapon goes off against the first
+  of them, a hair short of it on the firer's side, and bursts there. What it ran into takes no damage of its own: the
+  roll missed, and the burst does nothing to walls or vehicles. A person it runs into is in reach of the burst.
+- A shot that strays off the scene still bursts where it lands. It reaches anyone on the scene within its radius;
+  nobody is kept off the scene to reach. (A grenade that lands off the scene is left to the GM; this is a shot whose
+  burst the system can work out.)
+- A gun firing explosive rounds is not a burst weapon (Compendium 1990 p. 80: the round bursts, the gun does not),
+  so it is not aimed at the ground. Neither is a custom burst weapon with no burst radius set.
+- The page also lets a burst be aimed in front of a vehicle with both vehicles' speed modifiers. The target vehicle's
+  speed is not counted for a ground square: the free modifier can carry it, as the rules check (#34) noted.
+
+Code: `aimShot`, `strike`, `strayStop` and `resolveShot` in `module/services/gameplay.mjs`. Tests:
+`tests/ground-burst.test.mjs`.
 
 ## A sidecar's top armor (Classic 2014 p. 52; issue #34)
 
