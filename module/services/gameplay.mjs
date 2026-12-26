@@ -187,7 +187,7 @@ import {evenOut,maneuverRecord,sameManeuverRecord,poseSnapshot,tokenStamp,watchC
 import {fieldReachesLevel,fieldLevelData,levelsMeet} from "../rules/field-levels.mjs";
 import {ICE_DIFFICULTY,meltedIce} from "../rules/ice.mjs";
 import {isDischarger,dischargersLost,burstChargeOf,burstChargeOffset,chargeClearsOwnVehicle} from "../rules/dischargers.mjs";
-import {catalogHeightFeet,fallHeightFeet,firstMeeting,heightMeetsRange,heightsMeet,splitTravel,jumpHeightFeet,jumpTravel,vaultTravel,vehicleMet,PERSON_HEIGHT_FT} from "../rules/fall-contact.mjs";
+import {catalogDropFeet,catalogHeightFeet,fallHeightFeet,firstMeeting,heightMeetsRange,heightsMeet,splitTravel,jumpHeightFeet,jumpTravel,vaultTravel,vehicleMet,PERSON_HEIGHT_FT} from "../rules/fall-contact.mjs";
 import {SHOOT_OVER_MODIFIER,tumbleOf,turnedHeightFeet,vaultQuartersFlown} from "../rules/vehicle-heights.mjs";
 import {edgeSupport,edgesBehind,landingEdges,settleEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
 import {dropLanding,readEdgeSlide,slideSpeed} from "../rules/edge-drops.mjs";
@@ -1548,7 +1548,7 @@ function vehiclesNear(token,state) {
     const allowance=falling?movementSchedule(speed)[state.phase-1]:0,moved=falling&&allowance>0&&turnState.phase===phaseKey(state)?Math.min(1,(turnState.spent??0)/allowance):0;
     // One in a jump is as high as its arc puts it; where the arc is not known it is passed under, as before.
     // A Catalog jump is as high as its phases have left it, above the ground it will land on.
-    let aloft=null,drop=0;if(counterInFlight(other)){try{const flight=readAirborne(turnState.airborne);if(isCatalogFlight(flight)){aloft=catalogHeightFeet(flight,phaseStamp(state),movedThisPhase(other.actor,state));drop=flight.drop*15;}else aloft=flight?jumpHeightFeet(flight,flight.flownInches):null;}catch{aloft=null;}}
+    let aloft=null,drop=0;if(counterInFlight(other)){try{const flight=readAirborne(turnState.airborne);if(isCatalogFlight(flight)){aloft=catalogHeightFeet(flight,phaseStamp(state),movedThisPhase(other.actor,state));drop=catalogDropFeet(flight);}else aloft=flight?jumpHeightFeet(flight,flight.flownInches):null;}catch{aloft=null;}}
     return {document:other,...tokenPose(other),name:other.name??other.actor.name,height:counterHeightFeet(other),...(elevation?{elevation}:{}),...(counterInFlight(other)?(aloft===null?{airborne:true}:{fall:{dropFeet:drop,feet:aloft}}):{}),
       ...(falling?{fall:{dropFeet:falling.heightInches*15,feet:fallHeightFeet(falling.heightInches,phaseStamp(state)-phaseStamp(falling.departure)+moved)}}:{})};
   });
@@ -3355,7 +3355,13 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(smallTree&&actor.system.speed>0&&brushcutterClearsSmallTree(actor.items.contents))return `${actor.name}: the front brush blade mows down the small tree; no D${difficulty} hazard.`;
     return applyControl(actor,difficulty,2,state,headingOfTravel(actor,local.heading));
   }
-  if(action==="jumpTakeoff"){const {counter,ramp}=takeoffRequest(actor,payload);return (catalogJumpsOn()?recordCatalogTakeoff:recordJumpTakeoff)(actor,payload,local,state,counter,ramp);}
+  if(action==="jumpTakeoff"){const {counter,ramp}=takeoffRequest(actor,payload);
+    if(!catalogJumpsOn())return recordJumpTakeoff(actor,payload,local,state,counter,ramp);
+    // The ramp changes the speed: speed-dependent equipment is refreshed after.
+    const report=await recordCatalogTakeoff(actor,payload,local,state,counter,ramp);
+    try{await refreshHandlingEquipment(actor);}catch(caught){return `${report} The takeoff is saved, but refreshing handling equipment failed (${rejectionText(caught)}); refresh the vehicle before play.`;}
+    return report;
+  }
   if(action==="fallStart")return recordFallStart(actor,payload,state);
   // A held landing check can stop the vehicle: speed-dependent equipment is refreshed after.
   if(action==="fallImpact"){
@@ -3480,7 +3486,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
       const firePenalty=[-1,-3,-6,null][index];
       await actor.update({"system.turnState.firePenalty":firePenalty,"system.turnState.deceleration":{amount:[0,5,5,10][index],at:phaseStamp(state)+1},"system.turnState.crash":replace({kind:"skid",total:0,notBefore:phaseStamp(state)+1,distance:payload.skid,deceleration:0,tireDamage:["0","0","1","2"][index],firePenalty,followup:0,travelHeading:travelHeadingOf(geometry.pose,actor.system.speed),direction:Math.sign(payload.angle)||1,controlled:true})});
     }
-    const flight=isCatalogFlight(airborne)?(done=>catalogLandingDue(airborne,{stamp:phaseStamp(state),moved:done})?"the jump comes down at the end of this phase; the GM resolves the landing":`in flight, ${feetText(catalogHeightFeet(airborne,phaseStamp(state),done))} above the ground it will land on${done?" after this phase's climb or fall":""}; it comes down at the end of turn ${airborne.expectedLanding.turn}, phase ${airborne.expectedLanding.phase}`)(spent.spent>=spent.allowance-1e-8):airborne?(flightComplete(airborne)?`jump distance complete; the GM resolves the landing`:`in flight, ${airborne.flownInches}/${flightEnd(airborne)} inches flown`):"";
+    const flight=isCatalogFlight(airborne)?(done=>catalogLandingDue(airborne,{stamp:phaseStamp(state),moved:done})?"the jump comes down at the end of this phase; the GM resolves the landing":`in flight, ${feetText(catalogHeightFeet(airborne,phaseStamp(state),done))} above ${airborne.drop<0?"the height it took off at":"the ground it will land on"}${done?" after this phase's climb or fall":""}; it comes down at the end of turn ${airborne.expectedLanding.turn}, phase ${airborne.expectedLanding.phase}`)(spent.spent>=spent.allowance-1e-8):airborne?(flightComplete(airborne)?`jump distance complete; the GM resolves the landing`:`in flight, ${airborne.flownInches}/${flightEnd(airborne)} inches flown`):"";
     const reports=[flight,bankNote,control,...road,...specialReports,...surfaceReports].filter(Boolean);
     // Recorded last, so a failed write cannot skip the move's road effects.
     // Without a count of the counter's changes the record could never be used (evening-out

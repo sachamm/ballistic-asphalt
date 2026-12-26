@@ -66,6 +66,39 @@ test("a flight is timed by phases: straight moves until its landing phase is ove
   assert.deepEqual([travel.ground,travel.fall.dropFeet,travel.fall.feetAt(0),travel.fall.feetAt(1)],[null,30,52.5,52.5]);
 });
 
+test("a jump onto higher ground is measured from the height it took off at until it lands",async()=>{
+  // 120 mph off a 45 degree ramp rises an inch and a half in each of its first phases; it lands 2 inches up.
+  const record=catalogTakeoff({speed:120,angle:45,at,drop:-2});
+  assert.deepEqual([catalogAltitude(record,0),catalogAltitude(record,0,true),catalogAltitude(record,1,true)],[0,1.5,3]);
+  // Landed: it stands on that ground, two inches above where it took off.
+  assert.equal(catalogAltitude(record,record.phases),2);assert.equal(catalogAltitude(record,record.phases-1,true),2);
+  const travel=jumpTravel([{x:0,y:0,rotation:0},{x:0,y:1,rotation:0}],record,1,1);
+  assert.deepEqual([travel.fall.dropFeet,travel.fall.feetAt(0.5)],[0,22.5]);
+  // In play: one standing at the takeoff height in its first inch is in the way, not flown over.
+  rules();
+  const park=()=>{const other=driver("Other"),parked=vehicle("Parked",other);game.actors.push(other,parked);token(parked,0,700,0);};
+  const {vehicleRecord,counter}=await car({speed:120,others:park});
+  assert.match(await command("jumpTakeoff",vehicleRecord,{angle:45,drop:"-2"}),/onto ground 2" above the ramp top/);
+  await assert.rejects(command("move",vehicleRecord,straight(counter)),/Parked/);
+});
+
+test("a 45 degree ramp leaves a speed between the usual steps, and the jump still flies and lands",async()=>{
+  rules();
+  const {vehicleRecord,counter}=await car({speed:50});
+  assert.match(await command("jumpTakeoff",vehicleRecord,{angle:45}),/The ramp leaves it 37\.5 mph and a climb of 0\.875" a phase, pitched up 45 degrees/);
+  assert.equal(vehicleRecord.system.speed,37.5);
+  const phases=vehicleRecord.system.turnState.airborne.phases;let flown=0;
+  // It moves what 37.5 mph gives in each phase, a part inch in one of them, and none in another.
+  for(let phase=1;phase<=phases;phase++) {
+    for(const distance of [1,0.75,0.5,0.25]){try{await command("move",vehicleRecord,straight(counter,distance));flown+=distance;break;}catch(error){if(!/insufficient movement|Distance/.test(error.message))throw error;}}
+    if(phase<phases)await command("next");
+  }
+  assert.ok(flown>=3.75*Math.floor(phases/5),`${flown}" in ${phases} phases`);assert.equal(counter.y,800-flown*100);
+  scriptDice([6,1,1,1,1,3,7,3,3,3]);
+  assert.match(await command("jumpLanding",vehicleRecord,{}),/lands its Catalog from Hell \(1992\) jump from a 45 degree ramp/);
+  assert.equal(vehicleRecord.system.turnState.airborne,null);assert.equal(vehicleRecord.system.speed,37.5);
+});
+
 test("takeoff numbers: a drop lengthens the flight, a slow hop barely leaves, and what cannot fly is refused",()=>{
   // 10 mph off a 45 degree ramp: one step of speed, so 3/8 inch of climb and 7.5 mph in the air.
   const hop=catalogTakeoff({speed:-10,angle:45,at,drop:1});
@@ -219,7 +252,7 @@ test("past 60 degrees it goes over onto its top: sideswipe damage, upside down, 
   await fly(vehicleRecord,counter,phases);
   const dice=scriptDice([9,3,7,3,3]);
   const landing=await command("jumpLanding",vehicleRecord,{});
-  assert.match(landing,/falling 1\.25" a phase, pitched 75 degrees down onto level ground \(75 degrees apart\): on its front, then over onto its top; landing collision at 50 mph: 5d6 \[9\] = 9, x0\.67 for its weight = 6; front 6; sideswipe onto its top at 50 mph: 1d6-1 \[3\] = 3, x0\.67 for its weight = 2; upside down; landing hazard D10: control lost; no control die; crash table 1 at D10, 50 mph/);
+  assert.match(landing,/falling 1\.25" a phase, pitched 75 degrees down onto level ground \(75 degrees apart\): on its front, then over onto its top; landing collision at 50 mph: 5d6 \[9\] = 9, x0\.67 for its weight = 6; front 6; sideswipe onto its top at 50 mph: 1d6-1 \[3\] = 3, x0\.67 for its weight = 2; top 2; upside down; landing hazard D10: control lost; no control die; crash table 1 at D10, 50 mph/);
   assert.match(landing,/the crash goes on from its top; the GM clears the upside-down mark if the crash rights it/);
   assert.deepEqual(saved.pending.map(({side,amount})=>({side,amount})),[{side:"front",amount:6},{side:"top",amount:2}]);
   assert.equal(vehicleRecord.system.turnState.upsideDown,true);assert.ok(vehicleRecord.system.turnState.crash);assert.equal(dice.remaining(),0);

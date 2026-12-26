@@ -27,7 +27,7 @@ import {worldPublications} from "./publications.mjs";
 
 const ID="ballistic-asphalt",KEY="catalogJumps",KEPT=50,BOOK=PUBLICATIONS[CATALOG_FLIGHT].label;
 const inches=value=>`${Math.round(value*1000)/1000}"`;
-const diceText=({count,modifier})=>count?`${count}d6${modifier?modifier:""}`:null;
+const diceText=({count,modifier})=>count?`${count}d6${modifier>0?`+${modifier}`:modifier||""}`:null;
 const rollText=(formula,rolled)=>`${formula} [${rolled.dice.join(", ")}] = ${rolled.total}`;
 
 // The GM's switch. It is listed in the settings only while the world allows the book, so it is registered again
@@ -61,7 +61,7 @@ export function planCatalogTakeoff(actor,payload,local,state,ramp=null) {
 export async function recordCatalogTakeoff(actor,payload,local,state,counter=null,ramp=null) {
   const marker=takeoffAngle(payload,ramp).ramp,before=actor.system.speed;
   const record={...planCatalogTakeoff(actor,payload,local,state,ramp),id:foundry.utils.randomID(),...(counter?{counter}:{})},expected=JSON.parse(JSON.stringify(record));
-  const speed=Math.sign(before)*record.speed,flying=()=>actor.system.turnState?.airborne??null;
+  const speed=record.speed?Math.sign(before)*record.speed:0,flying=()=>actor.system.turnState?.airborne??null;
   const result=await confirmedWrite(()=>actor.update({"system.turnState.airborne":record,"system.speed":speed}),()=>sameFacts(flying(),expected)&&actor.system.speed===speed);
   if(!result.saved) {
     const reason=result.error?` (${failureText(result.error)})`:"",untouched=()=>flying()===null&&actor.system.speed===before;
@@ -79,6 +79,8 @@ export async function recordCatalogTakeoff(actor,payload,local,state,counter=nul
 export function planCatalogLanding(actor,payload,state,moved) {
   const record=catalogFlightOf(actor);
   if(!record)throw new Error(`With the ${BOOK} jump rules on, a landing is worked out from its flight: record the takeoff first.`);
+  // The landing is marked done by the flight's id.
+  if(typeof record.id!=="string"||!record.id)throw new Error("The saved flight record has no id; the GM reviews this vehicle's turn state before the landing is resolved.");
   if(payload.flight!==undefined&&payload.flight!==null&&payload.flight!==record.id)throw new Error("This landing request is for a flight that has already landed or been replaced; refresh the sheet.");
   const landing=record.expectedLanding;
   if(!catalogLandingDue(record,{stamp:phaseStamp(state),moved}))throw new Error(`The vehicle is still in flight: it comes down at the end of turn ${landing.turn}, phase ${landing.phase}, after its movement in that phase.`);
@@ -156,7 +158,7 @@ export async function resolveCatalogLanding(actor,payload,state,deps) {
       // Onto its top: a sideswipe's damage at its speed, and control is lost on crash table 1 (p. 152).
       const speed=Math.abs(actor.system.speed),glance=await damage(ramDice(Math.ceil(speed/20)*5),`sideswipe onto its top at ${speed} mph`),amount=frameDamage(glance.total,design);
       if(amount>0)hits.push({...hit,dice:glance.dice,side:"top",amount});
-      after["system.turnState.upsideDown"]=true;lines.push("upside down");
+      after["system.turnState.upsideDown"]=true;lines.push(`top ${amount}`,"upside down");
     }
     const control=await deps.control(deps.facts(actor),plan.difficulty,deps.roll,plan.on==="top"?{table:1,lost:true}:{table:2});
     Object.assign(after,control.update,control.update["system.turnState.crash"]!==undefined?{"system.turnState.crash":control.crash}:{});
@@ -190,7 +192,7 @@ export async function resolveCatalogLanding(actor,payload,state,deps) {
     throw new Error(result.error?`${message} (the GM has the reason).`:`${message}.`);
   }
   if(lowered)lines.push(`its counter is lowered from ${lowered.from} ft to ${lowered.to} ft elevation${lowered.short>0?`, the lowest floor of the scene; the jump ends ${lowered.short} ft lower, so the GM sets the counter's elevation if the ground there is below that floor`:""}${lowered.underLevel?". That is below the floor of its scene level, which is not changed: the GM moves the counter to the level it landed on":""}`);
-  if(record.drop<0)lines.push(`it landed ${inches(-record.drop)} (${-record.drop*15} ft) above its takeoff: the GM raises the counter's elevation to match`);
+  if(record.drop<0)lines.push(`it landed ${inches(-record.drop)} (${Math.round(-record.drop*15000)/1000} ft) above its takeoff: the GM raises the counter's elevation to match`);
   try{await deps.refresh(actor);}catch(caught){lines.push(`the landing is saved, but refreshing handling equipment failed (${failureText(caught)}); refresh the vehicle before play`);}
   return lines.join("; ");
 }

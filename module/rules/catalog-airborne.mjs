@@ -59,12 +59,18 @@ export const catalogFlightOver=(record,stamp)=>stamp>catalogLandingStamp(record)
  */
 export const catalogLandingDue=(record,{stamp,moved=false})=>catalogFlightOver(record,stamp)||(stamp===catalogLandingStamp(record)&&moved===true);
 /**
- * Inches above the ground it will land on, in the phase at `stamp`. The altitude changes after a phase's movement, so
+ * How far the ground a flight's height is measured from lies below its takeoff, in inches: the ground it will land
+ * on, or the height it took off at when it will land higher (it starts on that level and has to climb from it).
+ */
+export const catalogBase=record=>Math.max(0,record.drop);
+/**
+ * Inches above that ground (catalogBase), in the phase at `stamp`. The altitude changes after a phase's movement, so
  * while the vehicle moves it is as high as the phases before left it; `moved` says this phase's movement is done.
+ * Once it has come down it stands on its landing ground.
  */
 export function catalogAltitude(record,stamp,moved=false) {
   const done=Math.max(0,Math.min(record.phases,stamp-phaseStamp(record.takeoff)+(moved?1:0)));
-  return done>=record.phases?0:Math.max(0,altitudeAfter(record.climb,done)+record.drop);
+  return done>=record.phases?Math.max(0,-record.drop):Math.max(0,altitudeAfter(record.climb,done)+catalogBase(record));
 }
 /** One move in flight: straight only, and none once the landing phase is over. Returns the record unchanged. */
 export function catalogMove(record,{kind},stamp) {

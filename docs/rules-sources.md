@@ -2532,7 +2532,9 @@ are on #186.
   never rises to higher ground is refused: it would meet the face of it.
 - **Flight (p. 151).** The vehicle moves straight each phase and changes height
   after its movement. Other vehicles, people and solid Regions are met only
-  where its height meets theirs. It cannot maneuver or change speed, and its
+  where its height meets theirs. Its height is measured from the ground it
+  will land on, or from the height it took off at when it will land higher.
+  It cannot maneuver or change speed, and its
   fire takes Classic's -2 for a vehicle in the air (the later book gives no
   other number).
 - **Landing (p. 152).** When its landing phase's movement is done, the GM
