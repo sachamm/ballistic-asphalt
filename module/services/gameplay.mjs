@@ -2642,7 +2642,6 @@ function vehicleHitPlan(inputs,hit,rolls) {
   return {exposure,armor,result,opposite,fire,items,crew,far:farRecord,breached,penetrations,passedThrough,
     record:{side,amount,absorbed:armor.absorbed,remaining:armor.remaining,from:faceRecord(side),to:{plastic:armor.plastic,metal:armor.metal},fire,far:farRecord,crew,...(passedThrough?{passedThrough:rolls.passThrough}:{}),...(inputs.pod?{pod:{die:rolls.pod??null,struck,armor:podHit?.armorLost??0,onward}}:{})}};
 }
-// What the pod die did, for the report.
 // Read the recorded hit, including on retries. Cargo doors can open on
 // several facings. The other bypasses each expose a distinct surface.
 function armorBypassText(inputs,side) {
@@ -2652,6 +2651,7 @@ function armorBypassText(inputs,side) {
   if(facingSurface(side)==="top")return "; top armor lost to ejection";
   return `; lifted body shell (no ${side} armor)`;
 }
+// What the pod die did, for the report.
 const podText=record=>{if(!record.pod)return "";const podSide=facingSurface(record.side);return `${record.pod.die===null||record.pod.die===undefined?"":`pod die ${record.pod.die}: `}${record.pod.struck?`the ${podSide} pod is struck, its armor takes ${record.pod.armor}, ${record.pod.onward} goes on to the ${podSide===POD_TOP?"top":"side"}`:"the pod is missed"}; `;};
 async function prepareVehicleDamage(actor, hit, state) {
   finite(hit.amount,"Damage",{min:0,integer:true});
