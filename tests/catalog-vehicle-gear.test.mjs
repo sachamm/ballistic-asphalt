@@ -37,8 +37,8 @@ test("each weapon carries its entry's numbers and totals to the table's loaded c
     assert.deepEqual([...equipmentGateFor(key).readyActions],["standardFire"],key);
   }
   // The same weapons loaded with another round are separate entries (tests/catalogue-rounds.test.mjs);
-  // heavyRotary and autoGrenadeLauncher have their own behavioral suites.
-  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].type==="weapon"&&sourceOf(PRESETS[key]).publication===BOOK&&!PRESETS[key].flags["ballistic-asphalt"].ammunition).sort(),[...Object.keys(WEAPONS),"autoGrenadeLauncher","heavyRotary"].sort());
+  // heavyRotary, autoGrenadeLauncher and heavyMine have their own behavioral suites.
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].type==="weapon"&&sourceOf(PRESETS[key]).publication===BOOK&&!PRESETS[key].flags["ballistic-asphalt"].ammunition).sort(),[...Object.keys(WEAPONS),"autoGrenadeLauncher","dualHeavyMine","heavyMine","heavyMineProximityFuse","heavyRotary","remoteHeavyMine"].sort());
   assert.equal(militaryOf(PRESETS.lightGun),false);
   assert.equal(militaryOf(PRESETS.heavyGun),false);
   assert.equal(militaryOf(PRESETS.heavyRotary),false);

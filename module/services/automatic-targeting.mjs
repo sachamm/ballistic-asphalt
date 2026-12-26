@@ -28,7 +28,7 @@ export function targetingObjects(source,scale,state,zones) {
   for(const zone of zones) {
     const {drawing,data,pose}=zone;
     if(drawing.hidden||!atadSolidField(zone)||mineGoneOff(scene,drawing,state))continue;
-    const name=spikePlate(data.kind,data.load)?"spike plate":data.kind==="spikes"?"spikes":data.kind==="improvedMine"?"improved mines":"mines";
+    const name=spikePlate(data.kind,data.load)?"spike plate":data.kind==="spikes"?"spikes":data.kind==="heavyMine"?"heavy mines":data.kind==="improvedMine"?"improved mines":"mines";
     const beacon=isBeaconField(data)?{beacon:{scene:scene.id,id:drawing.id,key:mineFieldKey(scene,drawing)}}:{};
     objects.push({uuid:`Scene.${scene.id}.Drawing.${drawing.id}`,name,kind:data.kind,point:{x:pose.x,y:pose.y},...beacon});
   }

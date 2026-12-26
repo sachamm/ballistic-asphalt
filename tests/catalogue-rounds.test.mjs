@@ -45,7 +45,14 @@ const ROWS={
   heavyRecoillessTraining:["heavyRecoilless","training",30,"0",9000,1000,1,15],
   superRocketTraining:["superRocket","training",30,"0",7500,150,0,0],
   // p. 32: twice the rocket's price, half again its weight, a point a die.
-  superRocketIncendiaryWarhead:["superRocket","incendiaryWarhead",32,"9d6+9",30000,225,0,0]
+  superRocketIncendiaryWarhead:["superRocket","incendiaryWarhead",32,"9d6+9",30000,225,0,0],
+  // pp. 15, 34-35: heavy spider mines, antipersonnel & chemical mines, incendiary spikes.
+  heavyMineWideTriggerMines:["heavyMine","wideTriggerMines",15,"2d6+1",1500,250,300,20],
+  mineAntipersonnelMines:["mine","antipersonnelMines",34,"1d6",500,150,25,3],
+  mineSmokeMines:["mine","smokeMines",35,"0",500,150,45,5],
+  minePaintMines:["mine","paintMines",35,"0",500,150,45,5],
+  mineTearGasMines:["mine","tearGasMines",35,"0",500,150,125,5],
+  spikesIncendiarySpikes:["spikes","incendiarySpikes",35,"1d6-1",100,25,50,5]
 };
 const entries=Object.entries(PRESETS).filter(([,preset])=>preset.flags["ballistic-asphalt"].ammunition&&sourceOf(preset).publication===BOOK);
 
@@ -58,7 +65,7 @@ test("each of the catalogue's weapons is sold with the rounds its entry names, a
     assert.deepEqual(sourceOf(preset),{publication:BOOK,page},key);
     assert.deepEqual([data.damage,data.cost,data.weight,data.ammoCost,data.ammoWeight],[damage,cost,weight,perShot,shotWeight],key);
     assert.equal(preset.name,`${PRESETS[weapon].name}, ${AMMUNITION_VARIANTS[round].label}`);
-    assert.deepEqual([...equipmentGateFor(key).readyActions],["standardFire"],key);
+    assert.deepEqual([...equipmentGateFor(key).readyActions],[["mine","heavyMine","spikes"].includes(data.kind)?"dropHazard":"standardFire"],key);
   }
 });
 
@@ -77,7 +84,7 @@ test("the rounds keep their rules: marks, burst and everything else about the we
   assert.deepEqual([system("heavyRecoillessSquashHead").metalLossFrom,system("heavyRecoillessSquashHead").burst,burstSpecification(system("heavyRecoillessSquashHead")).radius],[4,true,2]);
   assert.deepEqual(["lightGunIncendiary","heavyGunIncendiary"].map(key=>[system(key).fireModifier,system(key).burnDuration,system(key).fireproofLess]),[[2,1,1],[2,1,1]]);
   assert.deepEqual(["lightGunExplosiveRounds","heavyGunExplosiveRounds"].map(key=>[explosiveRound(system(key)),metalLossThreshold(system(key)),Boolean(system(key).burst)]),[[true,5,false],[true,5,false]]);
-  const changed=["damage","cost","weight","ammoCost","ammoWeight","burst","burstRadius","antipersonnel","tracer","training","metalLossFrom","fireModifier","burnDuration","fireproofLess","halfBurst"];
+  const changed=["damage","cost","weight","ammoCost","ammoWeight","burst","burstRadius","antipersonnel","tracer","training","metalLossFrom","fireModifier","burnDuration","fireproofLess","halfBurst","fieldLoad","smokeLine"];
   const rest=data=>Object.fromEntries(Object.entries(data).filter(([field])=>!changed.includes(field)));
   for(const [key,preset] of entries)assert.deepEqual(rest(preset.system),rest(PRESETS[preset.flags["ballistic-asphalt"].ammunition.weapon].system),key);
   assert.equal(system("superRocketArmorPiercing").explosive,true,"the rocket stays volatile");

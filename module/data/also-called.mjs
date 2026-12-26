@@ -10,7 +10,7 @@ const VEHICLE={
   radarMissile:["RGM"],wireMissile:["WGM"],plantShortRocket:["Anti-power-plant rocket","APPR"],
   lightLaser:["LL"],mediumLaser:["ML"],heavyLaser:["HL"],xrayLaser:["XL"],heavyXrayLaser:["HXL"],twinLaser:["TwL"],targetingLaser:["TL"],
   flame:["FT"],heavyFlame:["HDFT"],lightFlame:["LFT"],
-  mine:["Minedropper","MD"],improvedMine:["Spear 1000 minedropper","SMD"],spikes:["Spikedropper","SD"],spikePlate:["Drop-spike plate","DSP"],fakeSpikePlate:["Fake drop-spike plate","FDSP"],chaff:["CD"],heavyChaff:["HDCD"],
+  mine:["Minedropper","MD"],improvedMine:["Spear 1000 minedropper","SMD"],heavyMine:["Heavy minedropper","HMD"],spikes:["Spikedropper","SD"],spikePlate:["Drop-spike plate","DSP"],fakeSpikePlate:["Fake drop-spike plate","FDSP"],chaff:["CD"],heavyChaff:["HDCD"],
   oil:["OJ"],burningOil:["FOJ"],heavyOil:["HDOJ"],heavyBurningOil:["HFOJ"],iceDropper:["ID"],heavyIceDropper:["HDID"],
   smoke:["SS"],tearGasSmoke:["SS"],paint:["PS"],heavySmoke:["HDSS"],heavyPaint:["HDPS"],cloudBomb:["CBSS"],flameCloud:["FCE"],heavyFlameCloud:["HDFCE"],
   smokeStreamer:["GS"],tearGasStreamer:["GS"],paintStreamer:["GS"],flameStreamer:["Flame cloud gas streamer","FCGS"],
@@ -50,7 +50,7 @@ const PERSONAL={
 const LOADS={
   highDensity:["HD ammo"],shapedCharge:["High-explosive anti-tank","HEAT"],sabot:["APFSDS"],squashHead:["HESH"],armorPiercing:["AP"],antipersonnel:["Anti-personnel","AP"],hollowPoint:["Hollow-point ammo","Expanding ammo"],antiVehicular:["AV ammo","Anti-vehicular ammo"],
   highTemperature:["HT ammo"],training:["Paint pellet ammunition"],glowPaint:["Glow-in-the-dark paint"],
-  dummyMines:["Fake mines"],wideTriggerMines:["Spider mines"],flatChargeMines:["TDX mines"]
+  dummyMines:["Fake mines"],wideTriggerMines:["Spider mines"],flatChargeMines:["TDX mines"],antipersonnelMines:["Anti-pedestrian mines","APM"],incendiarySpikes:["Incendiary tire spikes"]
 };
 // Classic pp. 40-42 skill headings where our display label differs.
 const SKILLS={driving:["Driver"],gunnery:["Gunner"],handgunner:["Handgunner"]};
