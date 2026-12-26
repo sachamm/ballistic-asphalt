@@ -1072,7 +1072,7 @@ async function burstHits(scene,point,radius,state,options={}) {
         seen.add(rider.uuid);
         const damage=await roll(formula),amount=options.half?halfBurstDamage(damage.total):damage.total;
         hits.push({actorUuid:rider.uuid,amount,dice:damage.dice,personalBurst:true,rider:target.uuid,cause:"mine"});
-        reports.push(`${rider.name} (exposed rider, ${target.name}): burst ${rollReport(formula,damage)}`);
+        reports.push(`${rider.name} (exposed rider, ${target.name}): burst ${rollReport(formula,damage)}${options.half?`, halved and rounded up: ${amount}`:""}`);
       }
     }
   }
@@ -1159,14 +1159,27 @@ async function processPedestrianZones(actor,token,path,state) {
   const touched=roadZones(token.parent,shape.scale,state,{token}).filter(zone=>fuseArmed(zone.data,state)&&!remoteOnly(zone.data)&&!mineGoneOff(token.parent,zone.drawing,state)&&zoneContact(path,0.25-1e-8,0.25-1e-8,zone));
   if(touched.length)reports.push(...await minesGoOff(token.parent,touched,state,`touched by ${actor.name} (proximity fuse)`));
   // Anti-pedestrian mines (Catalog from Hell p. 34) trigger on anything weighing 50 lb or more, including pedestrians on foot.
+  // Track per-pedestrian occupancy in `checked` so one crossing rolls only once, and skip climbed pedestrians above ground level.
   const touchedIds=new Set(touched.map(zone=>zone.drawing.id));
-  const apmZones=roadZones(token.parent,shape.scale,state,{token}).filter(zone=>zone.data.kind==="mine"&&fieldLoad("mine",zone.data.load)==="antipersonnel"&&!touchedIds.has(zone.drawing.id)&&!remoteOnly(zone.data)&&!mineGoneOff(token.parent,zone.drawing,state)&&!(fusedField(zone.data)&&!fuseArmed(zone.data,state)));
-  for(const zone of apmZones) {
-    const direct=zoneContact(path,0.25-1e-8,0.25-1e-8,zone),near=!direct&&zoneContact(path,0.25-1e-8,0.25-1e-8,zone,zoneProximity(zone.data.kind,zone.data.load));
-    if(!direct&&!near)continue;
-    const trigger=await roll("1d6"),effect=zoneEffect(zone.data.kind,{roll:trigger.total,adjacent:near,fused:fuseArmed(zone.data,state),load:zone.data.load});
-    if(effect.consumed)reports.push(...await minesGoOff(token.parent,[zone],state,`triggered by ${actor.name} (${near?"adjacent":"direct"} contact, 1d6 = ${trigger.total})`));
-    else reports.push(`${actor.name}, antipersonnel mines: ${near?"adjacent":"direct"} contact; trigger ${rollReport("1d6",trigger)}, no effect`);
+  if(!climbedFeet(token)) {
+    const apmZones=roadZones(token.parent,shape.scale,state,{token}).filter(zone=>zone.data.kind==="mine"&&fieldLoad("mine",zone.data.load)==="antipersonnel"&&!touchedIds.has(zone.drawing.id)&&!remoteOnly(zone.data)&&!mineGoneOff(token.parent,zone.drawing,state)&&!(fusedField(zone.data)&&!fuseArmed(zone.data,state)));
+    for(const zone of apmZones) {
+      const proximity=zoneProximity(zone.data.kind,zone.data.load);
+      const direct=zoneContact(path,0.25-1e-8,0.25-1e-8,zone),near=!direct&&zoneContact(path,0.25-1e-8,0.25-1e-8,zone,proximity);
+      const checked=zone.data.checked??[],wasChecked=checked.includes(actor.uuid);
+      if(!direct&&!near) {
+        if(wasChecked)await zone.drawing.setFlag(ID,"hazard",{...zone.data,checked:checked.filter(id=>id!==actor.uuid)});
+        continue;
+      }
+      if(wasChecked)continue;
+      const trigger=await roll("1d6"),effect=zoneEffect(zone.data.kind,{roll:trigger.total,adjacent:near,fused:fuseArmed(zone.data,state),load:zone.data.load});
+      if(effect.consumed)reports.push(...await minesGoOff(token.parent,[zone],state,`triggered by ${actor.name} (${near?"adjacent":"direct"} contact, 1d6 = ${trigger.total})`));
+      else {
+        const stillOn=zoneContact([shape.pose],0.25-1e-8,0.25-1e-8,zone,proximity);
+        if(stillOn)await zone.drawing.setFlag(ID,"hazard",{...zone.data,checked:[...checked,actor.uuid]});
+        reports.push(`${actor.name}, antipersonnel mines: ${near?"adjacent":"direct"} contact; trigger ${rollReport("1d6",trigger)}, no effect`);
+      }
+    }
   }
   const oil=!climbedFeet(token)&&(kinds.has("oil")||kinds.has("burningOil")),steps=oil?(actor.system.pedestrian.oilSteps??0)+1:0;
   await actor.update({"system.pedestrian.oilSteps":steps});

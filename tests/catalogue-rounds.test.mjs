@@ -84,7 +84,7 @@ test("the rounds keep their rules: marks, burst and everything else about the we
   assert.deepEqual([system("heavyRecoillessSquashHead").metalLossFrom,system("heavyRecoillessSquashHead").burst,burstSpecification(system("heavyRecoillessSquashHead")).radius],[4,true,2]);
   assert.deepEqual(["lightGunIncendiary","heavyGunIncendiary"].map(key=>[system(key).fireModifier,system(key).burnDuration,system(key).fireproofLess]),[[2,1,1],[2,1,1]]);
   assert.deepEqual(["lightGunExplosiveRounds","heavyGunExplosiveRounds"].map(key=>[explosiveRound(system(key)),metalLossThreshold(system(key)),Boolean(system(key).burst)]),[[true,5,false],[true,5,false]]);
-  const changed=["damage","cost","weight","ammoCost","ammoWeight","burst","burstRadius","antipersonnel","tracer","training","metalLossFrom","fireModifier","burnDuration","fireproofLess","halfBurst","fieldLoad","smokeLine"];
+  const changed=["damage","cost","weight","ammoCost","ammoWeight","burst","burstRadius","antipersonnel","tracer","training","metalLossFrom","fireModifier","burnDuration","fireproofLess","halfBurst","fieldLoad"];
   const rest=data=>Object.fromEntries(Object.entries(data).filter(([field])=>!changed.includes(field)));
   for(const [key,preset] of entries)assert.deepEqual(rest(preset.system),rest(PRESETS[preset.flags["ballistic-asphalt"].ammunition.weapon].system),key);
   assert.equal(system("superRocketArmorPiercing").explosive,true,"the rocket stays volatile");

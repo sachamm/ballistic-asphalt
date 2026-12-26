@@ -135,6 +135,28 @@ test("in play antipersonnel mines are triggered by pedestrians on foot and deal 
   assert.equal(scene.drawings.length,0,"antipersonnel mine counter removed");
 });
 
+test("in play a pedestrian crossing an antipersonnel mine in multiple steps rolls only once per occupancy",async()=>{
+  allow();
+  const walker=driver("Walker");
+  walker.system.pedestrian={pace:"run"};walker.system.bodyArmor={value:20,max:20};
+  game.actors.push(walker);
+  token(walker,100,400,0);canvas.scene=scene;
+  // Mine sits at x=130..180, y=425..475; walker takes two 0.25" steps across it.
+  roadDrawing({x:130,y:425,rotation:0,shape:{width:50,height:50},flags:hazard({kind:"mine",load:"antipersonnel"})});
+  await command("start");
+  let triggerRolls=0;
+  const BaseRoll=Roll;
+  globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="1d6"){triggerRolls++;this.total=5;this.dice[0].results[0].result=5;}return this;}};
+  const step1=String(await command("movePedestrian",walker,{dx:1,dy:0}));
+  assert.match(step1,/antipersonnel mines.*no effect/);
+  assert.equal(triggerRolls,1,"first contact rolls once");
+  await command("finishPedestrianMove",walker,{});
+  await command("next");
+  const step2=String(await command("movePedestrian",walker,{dx:1,dy:0}));
+  assert.doesNotMatch(step2,/antipersonnel mines/,"staying on the same counter does not re-roll");
+  assert.equal(triggerRolls,1,"still only one roll for this crossing");
+});
+
 test("in play chemical mines deal no damage, remove the mine counter, and create a 1 by 1 inch cloud of the matching chemical",async()=>{
   allow();
   // Verify catalogue prices: $25 + 2x chemical shot cost, 5 lb each.
@@ -192,6 +214,11 @@ test("in play incendiary tire spikes detonate like mines, deal 1d6-1 to all tire
   assert.equal(normal.a.system.tires[0].value,7,"1d6-1 at 3 = 2 damage to 9-DP tire");
   assert.deepEqual(normal.a.system.turnState.fireEffects,[{modifier:2,expires:3}]);
   assert.equal(scene.drawings.length,0,"incendiary spike counter removed on detonation");
+  // End turn 1 with a 2d6 fire roll of 2 (<= modifier 2): vehicle catches fire from the incendiary spike modifier!
+  normal.a.system.speed=0;
+  forceDie(1);
+  await phases(5);
+  assert.equal(normal.a.system.burning,true,"incendiary spike fire modifier ignites vehicle at turn end");
 
   const proof=await runOver(true);
   assert.match(proof.report,/fireproof tires stop incendiary spike fire/);
