@@ -10,6 +10,7 @@ import {explosiveRound} from "../rules/explosive-rounds.mjs";
 // A sweep with explosive rounds has one burst over the whole swept area (Compendium 1990 p. 80). That burst is not built.
 const sweepBurstNote=data=>explosiveRound(data)?" Explosive rounds: the single burst over the swept area is not worked out here; the GM applies it.":"";
 import {ammunitionSupply,firingRound} from "../rules/ammunition.mjs";
+import {damageFormula,cloudBonusLoss} from "../rules/twin-laser.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {pedestrianSpeed} from "../rules/pedestrians.mjs";
@@ -235,7 +236,8 @@ export async function areaSweep(actor, payload, state, user, {
   const hits = attacks.filter(a => a.hit).length;
   // Training rounds roll no damage: their hits do nothing.
   const training = trainingRound(data);
-  const damage = hits && !training ? await roll(data.damage) : null;
+  const formula = damageFormula(data);
+  const damage = hits && !training ? await roll(formula) : null;
   // As for ordinary fire: the crew stamp first, then one vehicle update. No await between this check and the stamp.
   const key = `${state.id}:${state.turn}`;
   if (gunner.system.lastFired === key || actor.items.get(weapon.id)?.system.lastFired === key) throw new Error("This weapon or crew member has already fired this turn.");
@@ -263,7 +265,7 @@ export async function areaSweep(actor, payload, state, user, {
   }
 
   const damageFor = entry => {
-    const rolledAmount = energy ? beamThroughCloud({distance: entry.obscured, infrared: data.infrared, damage: damage.total, dice: damage.dice.length}).damage : damage.total;
+    const rolledAmount = energy ? beamThroughCloud({distance: entry.obscured, infrared: data.infrared, damage: damage.total, dice: damage.dice.length, bonusLoss: cloudBonusLoss(data)}).damage : damage.total;
     return areaSweepDamage(rolledAmount, {flamethrower: data.kind === "flame", antipersonnel: Boolean(data.antipersonnel)});
   };
   const victimDamage = Object.fromEntries(targetRecords.map(entry => [entry.id, damageFor(entry)]));
@@ -289,7 +291,7 @@ export async function areaSweep(actor, payload, state, user, {
     }
     if (queued) await queueSweep(actor, state, saveEncounter, targetRecords.filter(entry => victimDamage[entry.id] > 0).map(entry => `${victimDamage[entry.id]} to ${entry.name}`).join(", "));
     const damageSummary = uniformDamage !== null ? `${uniformDamage} damage queued to all ${cluster.length} targets` : `per-target damage [${amounts.join(", ")}] queued to ${cluster.length} targets`;
-    return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${data.damage} [${damage.dice.join(", ")}] = ${damage.total}; ${damageSummary} for phase end.${smoke}${sweepBurstNote(data)}`;
+    return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${formula} [${damage.dice.join(", ")}] = ${damage.total}; ${damageSummary} for phase end.${smoke}${sweepBurstNote(data)}`;
   }
 
   const sweepId = foundry.utils.randomID();
@@ -313,7 +315,7 @@ export async function areaSweep(actor, payload, state, user, {
   state.pendingSweeps = [...(state.pendingSweeps ?? []), pendingSweep];
   await queueSweep(actor, state, saveEncounter, `${hits} adjacent ${hits === 1 ? "victim" : "victims"} of the defender's choice among ${targetRecords.map(entry => `${entry.name} (${victimDamage[entry.id]})`).join(", ")}`);
   const pendingSummary = uniformDamage !== null ? `${uniformDamage} damage each` : `per-target damage [${amounts.join(", ")}]`;
-  return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${data.damage} [${damage.dice.join(", ")}] = ${damage.total} (${pendingSummary}); awaiting defender casualty selection (sweep ${sweepId}).${smoke}${sweepBurstNote(data)}`;
+  return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${formula} [${damage.dice.join(", ")}] = ${damage.total} (${pendingSummary}); awaiting defender casualty selection (sweep ${sweepId}).${smoke}${sweepBurstNote(data)}`;
 }
 
 export async function selectSweepCasualties(actor, payload, state, user, {saveEncounter}) {

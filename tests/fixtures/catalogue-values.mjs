@@ -125,6 +125,9 @@ export const VEHICLE_ENTRIES=[
     pulseHeavyLaser:[18000,1000,3,2,6,"4d6+4",0,0,0],
     pulseXrayLaser:[22500,750,3,3,7,"4d6+4",0,0,0],
     pulseHeavyXrayLaser:[30000,1500,5,3,7,"5d6+5",0,0,0],
+    twinLaser:[10000,750,2,3,6,"2d6+6",0,0,0],
+    infraredTwinLaser:[20000,750,2,3,6,"2d6+6",0,0,0],
+    pulseTwinLaser:[15000,750,2,3,6,"2d6+8",0,0,0],
     heavyFlame:[1250,650,3,3,6,"2d6",10,50,10],
     lightFlame:[350,250,1,1,6,"1d6-2",10,15,3]
   }},

@@ -11684,7 +11684,34 @@ damage for each die, no area effect, and it cannot guide rockets.
 - No pulse version of the targeting beam: it does no damage and exists to guide, which a pulse laser cannot do.
 - No entry combines the pulse and infrared options. The page prices each from the laser's "basic cost" and does not
   say whether the two multiply (three times the price) or add (two and a half times). Question for Sacha.
-- The twin laser has no entry here yet, so its pulse version (the page's 2d+8 example) waits for it.
+- The twin laser's pulse version (the page's 2d+8 example) came with the twin laser; see the next section.
 
 Saved worlds are unchanged: these are new catalogue entries and one new optional flag. Tests:
 `tests/pulse-lasers.test.mjs`.
+
+## Twin laser (Compendium, second edition, 1990, p. 78; issue #27)
+
+Read from the page images: the weapon's row on p. 78 and its line in the fire table on p. 31.
+
+- `twinLaser`, our "Twin beam": to hit 6, two dice and six, 3 DP, $10,000, 750 lb, 2 spaces, area effect, 3 power
+  units a shot, fire modifier 1 with no burn duration.
+- **One tube lost.** At its last point of durability it does one die and two (`damageFormula` in
+  `module/rules/twin-laser.mjs`). At 2 DP it is still whole: the page names only the last point.
+- **Infrared** (`infraredTwinLaser`, twice the price): through a cloud it loses a point a die like any infrared
+  laser, and one point more for each half inch from the fixed part of its damage (`cloudBonusLoss`, the
+  `bonusLoss` input of `beamThroughCloud`). The page's example, two dice less three through an inch and a half, is
+  a test.
+- **Pulse** (`pulseTwinLaser`, half as much again): two dice and eight, the page's own example, with no area effect
+  and no guiding.
+
+**Readings, for Sacha to confirm.**
+- A pulse twin laser on its last point does one die and three: the single tube's one die and two, plus the pulse
+  option's point a die. The page gives no number for it.
+- One tube draws the same 3 power units as two. The page changes only the damage.
+- The infrared loss on a single tube is a point for its die and one more for each half inch, as for the whole weapon.
+- A twin laser can be tuned to guide rockets like any other laser (not its pulse version). The page does not say
+  otherwise.
+- No entry combines pulse and infrared, for the same open price question as the other lasers.
+
+Saved worlds are unchanged: three new catalogue entries and one new optional flag (`twin`). Tests:
+`tests/twin-laser.test.mjs`.

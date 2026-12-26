@@ -17,7 +17,7 @@ beforeEach(resetGameplay);
 
 test("a pulse laser costs half as much again, weighs the same, adds a point a die and has no area effect",()=>{
   // key: price, damage. The page's own example: the four-die laser does 4d+4.
-  const rows={lightLaser:[4500,"1d6+1"],mediumLaser:[8250,"2d6+2"],laser:[12000,"3d6+3"],heavyLaser:[18000,"4d6+4"],xrayLaser:[22500,"4d6+4"],heavyXrayLaser:[30000,"5d6+5"]};
+  const rows={lightLaser:[4500,"1d6+1"],mediumLaser:[8250,"2d6+2"],laser:[12000,"3d6+3"],heavyLaser:[18000,"4d6+4"],xrayLaser:[22500,"4d6+4"],heavyXrayLaser:[30000,"5d6+5"],twinLaser:[15000,"2d6+8"]};
   assert.deepEqual([...PULSE_LASERS].sort(),Object.keys(rows).sort());
   for(const [key,[cost,damage]] of Object.entries(rows)) {
     const base=PRESETS[key],pulse=PRESETS[pulseKey(key)];

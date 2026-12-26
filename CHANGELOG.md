@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The twin laser (Compendium, 1990, p. 78): two dice and six, dropping to one
+  die and two on its last point of durability. It is also sold as an infrared
+  and as a pulse laser. It needs the Compendium allowed in the world.
 - A paid grenade load for a vehicle launcher is now listed in the service
   record with its weapon and as succeeded. It was shown as "failed", with no
   weapon name.
