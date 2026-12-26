@@ -180,6 +180,7 @@ import {bindDesignTotals,bindEquipmentKeys,designStatus,goToDesignCause} from ".
 import {bindBuyListSearches} from "./buy-list-search.mjs";
 import {MAX_FALL_INCHES} from "../rules/jumping.mjs";
 import {distanceRows} from "../rules/distance-rockets.mjs";
+import {craftView} from "../services/air-marine-fittings.mjs";
 import {accessoryJobs,detectorRange,ejectable,disarmed} from "../rules/combat-accessories.mjs";
 import {catalogFittings} from "../rules/catalog-refits.mjs";
 import {gearRefitPlan} from "../rules/gear-refit.mjs";
@@ -884,6 +885,30 @@ function recordSheet(Base) {
         fillAmmoBox: function() {return this._command("service",{operation:"fillAmmoBox",target:this._input("ammoBox"),weapon:this._input("ammoBoxWeapon"),round:this._input("ammoBoxRound"),count:this._input("ammoBoxCount",true)});},
         fillAmmoBoxMagazines: function() {return this._command("service",{operation:"fillAmmoBoxMagazines",target:this._input("ammoBoxMagBox"),profile:this._input("ammoBoxMagProfile"),clipType:this._input("ammoBoxMagType"),count:this._input("ammoBoxMagCount",true)});},
         reloadFromBox: function() {return this._command("service",{operation:"reloadFromBox",box:this._input("ammoBox"),target:this._input("ammoBoxWeapon"),round:this._input("ammoBoxRound"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        craftFitting: function(event,target) {
+          const job=target.dataset.job,num=key=>this._input(key,true);
+          const fields={
+            wings:()=>({size:num("wingSize"),armor:num("wingArmor")}),
+            assignWing:()=>({itemId:this._input("wingPart"),side:this._input("wingSide")}),
+            camera:()=>({laser:this._checked("mastLaser"),infrared:this._checked("mastInfrared"),intensification:this._checked("mastLight")}),
+            observe:()=>Object.fromEntries(["altitude","targetHeight","range","coverDistance","coverHeight"].map(key=>[key,num("mast"+key)])),
+            blast:()=>({size:this._input("blastSize"),distance:num("blastRange"),surface:this._checked("blastSurface"),directlyOver:this._checked("blastAbove")}),
+            listen:()=>({range:num("noiseRange")}),
+            tune:()=>({itemId:this._input("tuningLaser")}),
+            charge:()=>({size:this._input("chargeSize"),depth:num("chargeDepth"),proximity:this._checked("chargeProximity"),floating:this._checked("chargeFloat")}),
+            torpedo:()=>({type:this._input("torpedoType"),laserId:this._input("torpedoLaser"),armorPiercing:this._checked("torpedoAP")})
+          };
+          return this._command("craftFitting",{job,...fields[job]?.()});
+        },
+        fireNaval: function(event,target) {
+          const resetDepth=target.dataset.job==="depth";
+          return this._command("fireNaval",{person:this._input("firer"),itemId:this._input("navalWeapon"),resetDepth,
+            ...(resetDepth?{depth:this._input("resetDepth",true)}:{range:this._input("chargeRange",true),bearing:this._input("navalHeading",true),modifier:this._input("navalModifier",true)})});
+        },
+        navalContact: function(event,target) {
+          const distance=this._input("navalContactDistance",true);
+          return this._command("navalContact",{id:target.dataset.counterId,depth:distance,distance,discard:target.dataset.job==="discard"});
+        },
         detectHazard: function() {return this._command("detectHazard",{hazard:this._input("detectorHazard"),distance:this._input("detectorDistance",true),linked:this.element.querySelector('[data-input="detectorLinked"]')?.checked});},
         ejectAmmunition: function(event,target) {return this._command("ejectAmmunition",{itemId:target.dataset.itemId,person:this._input("firer")});},
         crewAir: function(event,target) {
@@ -2294,7 +2319,7 @@ function recordSheet(Base) {
       const boatStatus=vehicle&&isWaterBody(document.system.design.body)?(()=>{
         const b=document.system.turnState?.boat??{};
         const seaKey=state?.seaState??"calm";
-        const draft=boatDraft(document.system.design.body,{hydrofoils:Boolean(document.system.design.hydrofoils),foilsRaised:Boolean(b.foilsRaised),weightedKeel:Boolean(document.system.design.weightedKeel)});
+        const draft=boatDraft(document.system.design.body,{hydrofoils:Boolean(document.system.design.hydrofoils),foilsRaised:Boolean(b.foilsRaised),externalKeel:Boolean(document.system.design.externalKeel),weightedKeel:Boolean(document.system.design.weightedKeel)});
         return {
           draft,
           foilsRaised:Boolean(b.foilsRaised),
@@ -2371,6 +2396,7 @@ function recordSheet(Base) {
         name: document.name,
         notes: document.system.notes,
         waterChoices,
+        craft:vehicle&&inspector&&Object.hasOwn(BODIES,document.system.design.body)?craftView(document,state,worldPublications(),game.user.isGM):null,
         boatStatus,
         hoverChoices,
         hoverStatus,

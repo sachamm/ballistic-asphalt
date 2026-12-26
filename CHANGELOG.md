@@ -77,6 +77,16 @@
   with a vehicle or portable detector. A communications laser can open
   a channel through a working receiver on the facing it hits.
 
+- Added gated boat and helicopter fittings from Catalog from Hell
+  (#27, pp. 15, 25–26, 121–122, 126, 129). Check wing loads, mast
+  sight lines, external keel effects and quiet propulsion. Track
+  depth charges and torpedoes by phase. Charge launches use current
+  firing penalties and area sweeps respect sea conditions. Underwing
+  pod balance includes protection and fittings. The GM resolves underwater
+  contacts and applies blast damage. Both family gates remain off.
+- Packed weapons retain the value and weight of fittings. Ejection clears
+  burst settings. Communications computers follow computer repair rules.
+
 - New sourcebook personal tactical hardware from the 2036 Catalog Update
   (p. 33), 2038 Catalog Update (p. 37), and Catalog from Hell (p. 141):
   homing beacon ($250, 1 GE, hand-placed on vehicle exterior with active
