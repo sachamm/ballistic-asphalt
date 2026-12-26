@@ -21,9 +21,11 @@ const inRubbleCover=(data,inRubble)=>{const cover=data.cover??"open";return cove
 // Classic p. 37 and the to-hit table: fire at a pedestrian in rubble is at -4;
 // prone in rubble, -5 (p. 38); prone in the open, -1. Melee is not fire
 // (`fire: false`), so the standing -4 is left out there.
+// Classic p. 27: someone wholly behind solid cover with their head up to fire is shot at at -6 in all, lying down or
+// not (Sacha, 2026-12-25): -3 here on top of the -3 every pedestrian has. A melee strike at them keeps its -2.
 export function pedestrianTarget(system,{inRubble=false,fire=true}={}) {
   const data=system.pedestrian??{},cover=choice(data.cover??"open",["open","rubble","peeking","safe"],"pedestrian cover"),rubble=inRubbleCover(data,inRubble);
-  return {blocked:cover==="safe",rubble,modifier:cover==="peeking"?-2:data.prone?(rubble?-5:-1):rubble&&fire?-4:0};
+  return {blocked:cover==="safe",rubble,modifier:cover==="peeking"?(fire?-3:-2):data.prone?(rubble?-5:-1):rubble&&fire?-4:0};
 }
 // Classic p. 37: a pedestrian firing from rubble is braced (+1, the to-hit
 // table's bonus for a pedestrian braced against a solid object).
