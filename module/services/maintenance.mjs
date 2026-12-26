@@ -23,6 +23,7 @@ import {mechanicToolChoice} from "../rules/personal-tools.mjs";
 import {assertPortableShop,resolvePortableShop} from "./portable-shop.mjs";
 import {portableShopReport} from "../rules/portable-shop.mjs";
 import {facingArmorRepair,isFacingArmorTarget} from "../rules/armor-repair.mjs";
+import {isPartArmorTarget,partArmorRepair} from "../rules/part-armor-repair.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
@@ -65,12 +66,14 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(action==="removeArmor")return removeArmor(actor,payload,person,roll,recalculate,designFor);
   const guardTarget=payload.target?.startsWith("guard:")?payload.target.split(":"):null;
   if(guardTarget&&guardTarget.length!==3)throw new Error("Choose a wheel guard armor layer.");
-  const facingArmor=isFacingArmorTarget(payload.target),armor=Boolean(facingArmor||guardTarget);
+  const partArmor=isPartArmorTarget(payload.target);
+  const facingArmor=isFacingArmorTarget(payload.target)||partArmor,armor=Boolean(facingArmor||guardTarget);
   if(facingArmor&&action!=="repair")throw new Error("Armor supports repair only.");
-  // Body or sidecar facing armor, plastic or metal (#275), bounded by the armor record.
+  // Body or sidecar facing armor, plastic or metal (#275), bounded by the armor record; or the armor on a fitted part
+  // (component armor, a hub, a pod or a car-top carrier, #592).
   let facing=null;
   // A refusal that names its remedy says it in the service's message too.
-  if(facingArmor)try{facing=facingArmorRepair(actor.system,payload.target);}catch(error){if(typeof error?.remedy==="string"&&error.remedy)throw new Error(`${error.message} ${error.remedy}`);throw error;}
+  if(facingArmor)try{facing=partArmor?partArmorRepair(actor.items.contents,actor.system.design,payload.target):facingArmorRepair(actor.system,payload.target);}catch(error){if(typeof error?.remedy==="string"&&error.remedy)throw new Error(`${error.message} ${error.remedy}`);throw error;}
   const item=facingArmor?null:actor.items.get(guardTarget?guardTarget[1]:payload.target);
   if(!armor&&!item)throw new Error("Choose an installed component or armor facing.");
   // A part saved by a surge protector is only without power (Compendium 1990 p. 92): there is nothing to repair or replace.
@@ -85,7 +88,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.replacements??=[];
   const funds=()=>fundsBalance(actor.system.service);
-  const pending=service.replacements.find(replacement=>replacement.itemId===item?.id);
+  const pending=service.replacements.find(replacement=>replacement.itemId===(facing?.item?.id??facing?.item?._id??item?.id??item?._id));
   if(pending&&action!=="replaceDisposable")throw new Error("Finish the pending launcher installation first.");
   let feed,cost=0;
   if(action==="reload") {
@@ -171,6 +174,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
     } else {
       const result=restoreDurability({...restoration,success:true,shop});
       if(guardTarget)patches.push(itemPatch(item,{[`system.${guardResource}.value`]:result.value,"system.durability.value":result.value+item.system[guardLayer==="metal"?"guardArmor":"guardMetal"].value>0?1:0}));
+      else if(facing?.patches)for(const {_id,...fields} of facing.patches(result.value))patches.push(itemPatch(actor.items.get(_id),fields));
       else if(armor)actorEffects[facing.path]=result.value;
       // A tank repaired to its full DP is whole again: a later loss of all its DP is a first breach (issue #28).
       else patches.push(itemPatch(item,{"system.durability.value":result.value,"system.juryRigged":result.juryRigged,...(action==="repair"&&capacitorDamage(item)?{"system.capacitor.damage":shop?0:capacitorRepair(item).left}:{}),...(tank&&action==="repair"&&result.value===resource.max&&item.system.gas?.breached===true?{"system.gas.breached":false}:{})}));
