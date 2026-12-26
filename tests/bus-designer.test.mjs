@@ -49,7 +49,7 @@ test("the sheet takes its mounts and its wheel limit from the record",async()=>{
   assert.match(template,/data-input="purchaseMount">\{\{#each purchaseMounts\}\}/);
   assert.match(template,/name="system\.design\.wheels" min="2" max="\{\{wheelMax\}\}"/);
   const sheet=await readFile(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
-  assert.match(sheet,/wheelMax:busChoices\?busChoices\.wheels:6/);
+  assert.match(sheet,/wheelMax:oversizedChoices\?oversizedChoices\.wheels:6/);
   const service=await readFile(new URL("../module/services/purchases.mjs",import.meta.url),"utf8");
   assert.match(service,/choice\(payload\.mount,vehiclePurchaseMounts\(actor\.system\.design\.body,actor\.system\.design\.bed\),"weapon mount"\)/);
   // The sheet's "can I buy this" check reads the same list, so it never refuses a mount the service takes.
