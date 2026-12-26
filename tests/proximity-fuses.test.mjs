@@ -153,7 +153,7 @@ test("the arming time is the usual two phases unless the layer records another; 
   const layer={kind:"mine",proximityFuse:true,durability:{value:2,max:2}};
   assert.equal(fuseArmingRefusal(layer,4),null);
   assert.match(fuseArmingRefusal({kind:"mine"},4),/holds fused mines/);
-  assert.match(fuseArmingRefusal({...layer,location:"cargo"},4),/Fit the mine layer/);
+  assert.match(fuseArmingRefusal({...layer,location:"cargo"},4),/Fit the mine dropper/);
   assert.match(fuseArmingRefusal({...layer,durability:{value:0,max:2}},4),/destroyed/);
   for(const bad of [0,100,2.5,NaN,-3])assert.match(fuseArmingRefusal(layer,bad),/1 to 99 whole phases/);
   assert.match(fuseArmingRefusal(layer,2),/already arm 2 phases/);assert.match(fuseArmingRefusal({...layer,fuseArming:1},1),/already arm 1 phase after/);
@@ -199,6 +199,6 @@ test("the job is refused for a layer without fused mines, for a time out of rang
   resetGameplay();
   f=await workshop();
   for(const bad of [0,100,2.5,"abc"])await assert.rejects(f.set(bad),/1 to 99 whole phases/);
-  await assert.rejects(command("service",f.a,{operation:"setFuseArming",target:"missing",phases:4,person:f.p.id,tools:"basic"}),/Choose a mine layer/);
+  await assert.rejects(command("service",f.a,{operation:"setFuseArming",target:"missing",phases:4,person:f.p.id,tools:"basic"}),/Choose a mine dropper/);
   assert.equal(f.a.system.service.log.length,0);assert.equal(f.a.system.service.minutes,0);
 });

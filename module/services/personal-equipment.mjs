@@ -16,8 +16,8 @@ export async function personalEquipment(actor,action,payload,state,user) {
   if(action==="recordPersonalCharge") {
     if(!user.isGM||!String(payload.note??"").trim())throw new Error("The GM records recharging with a reason after adjudicating access, time and cost.");
     const item=actor.items.get(payload.itemId),path=["personalPowerPack","tripodBattery"].includes(item?.system.kind)?"power":item?.system.personalBeam?"personalPower":null;
-    if(!path)throw new Error("Choose a personal power pack, tripod battery or beam rifle.");
-    if(item.system.disposable)throw new Error("A one-shot beam tube cannot be recharged. Replace it.");
+    if(!path)throw new Error("Choose a personal power pack, tripod battery or laser rifle.");
+    if(item.system.disposable)throw new Error("A one-shot laser tube cannot be recharged. Replace it.");
     const log=[...(actor.system.campaign?.log??[]),{kind:"personalRecharge",name:item.name,note:payload.note}],full=item.system[path].max;
     // The charge and its log entry in one update of the character, read back (#35).
     await savePerson(actor,{"system.campaign.log":log,items:[itemPatch(item,{[`system.${path}.value`]:full})]},()=>item.system[path].value===full&&(actor.system.campaign?.log?.length??0)===log.length,`the recharge of ${item.name}`);return `${actor.name}: ${item.name} recharge recorded by GM: ${payload.note}.`;

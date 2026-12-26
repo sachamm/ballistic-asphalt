@@ -19,7 +19,7 @@ import {targetRider} from "./cycles-trikes.mjs";
 import {isLongBody,longAim} from "../rules/armor-locations.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
-import {exposedTurret} from "../rules/turrets.mjs";
+import {BACK_TURRET,TURRET_MOUNTS,aimedTurretPlace,turretFace} from "../rules/turrets.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {searchlightConditions,targetSearchlight} from "./searchlights.mjs";
 import {targetRack} from "./cargo-racks.mjs";
@@ -64,7 +64,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   const pack=payload.powerPackId?actor.items.get(payload.powerPackId):null,energy=data.powerPerShot>0;
   if(pack&&(!pack.system.personal||pack.system.kind!=="personalPowerPack"||pack.system.durability.value<=0||(pack.system.quantity??1)!==1))throw new Error("Choose an available carried weapon power pack.");
   if(payload.powerPackId&&!pack)throw new Error("The selected power pack is missing.");
-  if(energy&&!data.personalBeam&&!pack)throw new Error("This magnetic weapon requires a carried power pack as well as ammunition.");
+  if(energy&&!data.personalBeam&&!pack)throw new Error("This Gauss weapon requires a carried power pack as well as ammunition.");
   // A beam with no power cost a shot is a one-shot tube: it has only its internal shot and ignores any pack.
   const availablePower=energy?(pack?Math.floor(pack.system.power.value/data.powerPerShot):data.personalBeam?data.personalPower?.value??0:0):data.personalBeam?data.personalPower?.value??0:Infinity;
   if(availablePower<1)throw new Error("Insufficient personal weapon power.");
@@ -107,7 +107,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
         requireOpenLine({source,target,ray,range:carried?.range??lineLength(muzzle,impact),state,poseOf,except:new Set(carried?[carried.passed]:[]),only:carried?levelWith(source):undefined});
         // Issue #225: traced in 3D, from a pedestrian's 5 ft (a firer inside a vehicle shoots from half its height, #37) to the target point.
         const crossed=cloudLineDistance({...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier})},{...second,...impact,z:lowestPoint(target)+targetHeight({pedestrian:person,part,vehicle:target.actor})},clouds);
-        if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke, paint or gas cloud blocks this personal beam.");
+        if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke, paint or gas cloud blocks this personal laser.");
         return {range,distance,ray,crossed};
       });
       // A long vehicle is aimed at by the half of its side (Compendium 1990 pp. 59, 64; issue #28).
@@ -117,7 +117,9 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       const rider=part==="rider"?targetRider(target.actor,side,occupants(target.actor,state),inArc(second,first,side)):null;
       const tire=part==="tire"?finite(payload.tire??0,"Tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
       const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose},tire).modifier;
-      if(part==="turret"&&!exposedTurret(target.actor.items.contents))throw new Error("The target has no exposed installed turret.");
+      // Which of a bus's two turrets: the one named, or the first that can be seen.
+      const turretAimed=part==="turret"?aimedTurretPlace(target.actor.items.contents,payload.turretPlace===undefined?undefined:choice(payload.turretPlace,TURRET_MOUNTS,"turret")):null;
+      if(part==="turret"&&!turretAimed)throw new Error(payload.turretPlace===BACK_TURRET?"The target has no exposed turret toward the back of its top.":"The target has no exposed installed turret.");
       // Classic p. 59 lets a light be targeted at -3 with no weapon restriction. It is
       // chosen before the roll and any write. p. 34 makes it a non-tire component, so
       // the weapon's vehicle-damage profile below decides what it takes.
@@ -150,7 +152,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       if(braced)modifiers.braced=braced;
       if(carried)modifiers.missedShot=MISSED_SHOT_MODIFIER;
       const hitSide=!person&&isCycleBody(target.actor.system.design.body)&&target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached&&tire===undefined&&!rider&&!component&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first));
-      return {target,person,part,...(rider?{rider:rider.id}:{}),side,tire,lightTarget,rackTarget,stationTarget,carrierTarget,range,distance,ray,sustained,modifiers,sidecarSplit:Boolean(hitSide),automaticHit:!carried&&!person&&!rider&&distance<1&&targetSpeed===0,travelHeading:travelHeadingOf(target,target.actor.system.speed)};
+      return {target,person,part,...(rider?{rider:rider.id}:{}),side,tire,turretAimed,lightTarget,rackTarget,stationTarget,carrierTarget,range,distance,ray,sustained,modifiers,sidecarSplit:Boolean(hitSide),automaticHit:!carried&&!person&&!rider&&distance<1&&targetSpeed===0,travelHeading:travelHeadingOf(target,target.actor.system.speed)};
     };
     const shot=aim(target);
     const carry=payload.carryMiss&&!shot.automaticHit?planNextTarget({source,target,ray:shot.ray,range:shot.range,maxRange:Math.min(20,data.maxRange??20),state,own:[actor.uuid,...(carrier?[carrier.uuid]:[])],poseOf:tokenPose},({token,...carried})=>aim(token,{...carried,passed:target.id})):null;
@@ -158,14 +160,14 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   };
   const planned=plan(state),planKey=({shot,carry})=>JSON.stringify([shot,carry].map(entry=>entry&&{...entry,target:entry.target?.uuid,lightTarget:entry.lightTarget?.id,rackTarget:entry.rackTarget?.id,stationTarget:entry.stationTarget?.id,carrierTarget:entry.carrierTarget?.id}));
   // Every die is rolled before anything is written.
-  const strike=async({person,part,rider,side,tire,lightTarget,rackTarget,stationTarget,carrierTarget,distance,modifiers,automaticHit,sidecarSplit,travelHeading,target})=>{
+  const strike=async({person,part,rider,side,tire,turretAimed,lightTarget,rackTarget,stationTarget,carrierTarget,distance,modifiers,automaticHit,sidecarSplit,travelHeading,target})=>{
     const result=automaticHit?{hit:true}:attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,range:distance,maxRange:20});
     let amount=0,damage,hit=null;
     if(result.hit){damage=await roll(data.doubleBarrel?String(2*barrels):data.damage);// A rider is a person, not a part of the vehicle; antipersonnel rounds double only for people on foot.
       amount=personalDamage(damage.total,{target:person||rider?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect:data.vehicleEffect??"none",pointBlankStationary:automaticHit,antipersonnel:Boolean(data.antipersonnel)&&!rider});}
     if(result.hit&&amount>0){
       const hitSidecar=sidecarSplit&&wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
-      hit={actorUuid:target.actor.uuid,weapon:true,side:part==="turret"?"top":side,tire,wheelDamage:tire!==undefined,turret:part==="turret",...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id}:{}),...(stationTarget?{station:stationTarget.id}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading};
+      hit={actorUuid:target.actor.uuid,weapon:true,side:part==="turret"?turretFace(target.actor.system.design.body,turretAimed):side,tire,wheelDamage:tire!==undefined,turret:part==="turret",...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id}:{}),...(stationTarget?{station:stationTarget.id}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading};
     }
     return {hit,report:`${automaticHit?"automatic point-blank hit":`2d6 ${result.dice}, total ${result.total} vs ${result.required}: ${result.hit?"hit":"miss"}`}; modifiers ${JSON.stringify(modifiers)}; ${damage?`${data.doubleBarrel?2*barrels:data.damage} [${damage.dice.join(", ")}] = ${damage.total}; `:""}${amount} damage queued for phase end.`,missed:!result.hit};
   };

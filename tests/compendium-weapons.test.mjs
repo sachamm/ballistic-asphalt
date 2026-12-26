@@ -78,7 +78,7 @@ test("effects, power, fire values and ranges follow pp. 31, 34-35 and 78",()=>{
   assert.equal(Object.keys(PRESETS).some(key=>/^infrared.*xray/i.test(key)),false,"no infrared X-ray beam (p. 78)");
   assert.deepEqual(pick("heavyFlame","kind","fireModifier","burnDuration","maxRange","areaEffect","explosive"),["flame",5,3,15,true,true]);
   assert.deepEqual(pick("lightFlame","kind","fireModifier","burnDuration","maxRange","areaEffect","explosive"),["flame",2,3,5,true,true]);
-  assert.deepEqual(pick("flame","fireModifier","burnDuration","maxRange"),[4,3,10],"Classic's own flame projector is unchanged");
+  assert.deepEqual(pick("flame","fireModifier","burnDuration","maxRange"),[4,3,10],"Classic's own flamethrower is unchanged");
 });
 
 test("each is declared under its heading, fires as a direct weapon and is priced by construction",()=>{

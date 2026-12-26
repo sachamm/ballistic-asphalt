@@ -102,12 +102,12 @@ test("the capacitor: $500, 75 lb, one space, a damage point for the plant, three
   const plain=construction(base),one=construction({...base,items:[capacitor()]}),three=construction({...base,items:[capacitor(),capacitor(),capacitor()]});
   assert.deepEqual([one.cost-plain.cost,one.weight-plain.weight,one.usedSpaces-plain.usedSpaces,one.plantDP,one.plantOwnDP],[500,75,1,11,10]);
   assert.equal(three.plantDP,13);assert.deepEqual(three.errors,[]);
-  assert.match(construction({...base,items:[capacitor(),capacitor(),capacitor(),capacitor()]}).errors.join(" "),/No more than 3 surge capacitors/);
+  assert.match(construction({...base,items:[capacitor(),capacitor(),capacitor(),capacitor()]}).errors.join(" "),/No more than 3 acceleration capacitors/);
   assert.match(construction({...base,plant:"gas200",items:[capacitor()]}).errors.join(" "),/only with an electric power plant/);
   // One carried as cargo is neither counted nor refused.
   const packed=construction({...base,items:[capacitor({location:"cargo"})]});
   assert.equal(packed.plantDP,10);
-  assert.match(construction({...base,items:[capacitor({quantity:2})]}).errors.join(" "),/each surge capacitor as a separate item/);assert.equal(capacitorsFitted([capacitor({location:"cargo"}),capacitor({onSidecar:true}),capacitor()]),1);
+  assert.match(construction({...base,items:[capacitor({quantity:2})]}).errors.join(" "),/each acceleration capacitor as a separate item/);assert.equal(capacitorsFitted([capacitor({location:"cargo"}),capacitor({onSidecar:true}),capacitor()]),1);
 });
 
 test("the surge: three turns, 5 mph and 20 mph each, a third of the plant's damage points each, then 10 mph a turn down",()=>{
@@ -173,13 +173,13 @@ test("in play triggering is a firing action that damages the plant and lifts the
   await command("skipMovement",record);
   await assert.rejects(command("triggerCapacitors",record,{person:person.id,count:3}),/Only 2 charged/);
   const report=await command("triggerCapacitors",record,{person:person.id});
-  assert.match(report,/triggers a surge capacitor \(firing action\)\. For 3 turns, this one included: 5 mph more acceleration and a top speed of 120 mph\. The power plant takes 3 damage \(7 of 10 left\), with no fire and no hazard\./);
+  assert.match(report,/triggers an acceleration capacitor \(firing action\)\. For 3 turns, this one included: 5 mph more acceleration and a top speed of 120 mph\. The power plant takes 3 damage \(7 of 10 left\), with no fire and no hazard\./);
   assert.equal(plant.system.durability.value,7);assert.equal(plant.system.capacitor.damage,3);assert.equal(record.system.burning,false);
   assert.equal(chargedCapacitors(record.items.contents).length,1);
   const id=record.system.turnState.capacitor.encounter;
   assert.deepEqual(record.system.turnState.capacitor,{encounter:id,opened:1,count:1});
   const limits=speedLimits(record,{id,turn:1});
-  assert.deepEqual([limits.acceleration,limits.topSpeed],[15,120]);assert.match(limits.notes.join(" "),/surge capacitor \+5 mph acceleration, \+20 mph top speed/);
+  assert.deepEqual([limits.acceleration,limits.topSpeed],[15,120]);assert.match(limits.notes.join(" "),/acceleration capacitor \+5 mph acceleration, \+20 mph top speed/);
   // The firing action is used, and a second surge waits for the first to end.
   await assert.rejects(command("triggerCapacitors",record,{person:person.id}),/already used this turn's firing action/);
   person.system.lastFired="";
@@ -196,7 +196,7 @@ test("in play two triggered together double the gain and the damage, and a dead 
   await command("start");
   await command("skipMovement",record);
   const report=await command("triggerCapacitors",record,{person:person.id,count:2});
-  assert.match(report,/triggers 2 surge capacitors.*10 mph more acceleration and a top speed of 140 mph\. The power plant takes 6 damage \(4 of 10 left\)/);
+  assert.match(report,/triggers 2 acceleration capacitors.*10 mph more acceleration and a top speed of 140 mph\. The power plant takes 6 damage \(4 of 10 left\)/);
   assert.equal(plant.system.capacitor.damage,6);
   // The third, on a later surge, would do 3 more to a plant with 4 left; one with 2 left is destroyed by it.
   record.system.turnState.capacitor=null;person.system.lastFired="";plant.system.durability.value=2;
@@ -207,7 +207,7 @@ test("in play two triggered together double the gain and the damage, and a dead 
   const dead=speedLimits(record,{id:record.system.turnState.capacitor.encounter,turn:record.system.turnState.capacitor.opened});
   assert.deepEqual([dead.acceleration,dead.topSpeed,dead.notes],[10,100,[]]);
   record.system.turnState.capacitor=null;person.system.lastFired="";
-  await assert.rejects(command("triggerCapacitors",record,{person:person.id}),/no charged surge capacitor/);
+  await assert.rejects(command("triggerCapacitors",record,{person:person.id}),/no charged acceleration capacitor/);
 });
 
 test("in play a failed save gives the firing action back and changes nothing",async()=>{
@@ -219,7 +219,7 @@ test("in play a failed save gives the firing action back and changes nothing",as
   await assert.rejects(command("triggerCapacitors",record,{person:person.id}),/was not saved.*nothing changed and the firing action is still available/);
   assert.equal(plant.system.durability.value,10);assert.equal(chargedCapacitors(record.items.contents).length,1);assert.notEqual(person.system.lastFired,undefined);
   record.update=update;
-  assert.match(await command("triggerCapacitors",record,{person:person.id}),/triggers a surge capacitor/);
+  assert.match(await command("triggerCapacitors",record,{person:person.id}),/triggers an acceleration capacitor/);
 });
 
 test("when the surge ends above the top speed the car loses 10 mph a turn, and overdrive keeps its 20 mph",async()=>{
@@ -260,10 +260,10 @@ test("between encounters a used capacitor is recharged for $10 in two minutes, a
   // Two capacitors: the large plant's 10 damage points are 12.
   assert.deepEqual([plant.system.durability.value,plant.system.durability.max,plant.system.capacitor.fitted],[12,12,2]);
   a.system.service={funds:2000,minutes:0,log:[],salvaged:[]};
-  await assert.rejects(command("service",a,{operation:"rechargeCapacitor"}),/no used surge capacitor/);
+  await assert.rejects(command("service",a,{operation:"rechargeCapacitor"}),/no used acceleration capacitor/);
   for(const item of a.items.contents.filter(item=>item.system.kind==="capacitor"))item.system.capacitor={spent:true};
   const before=fundsBalance(a.system.service);
-  assert.match(await command("service",a,{operation:"rechargeCapacitor"}),/recharged 2 surge capacitors for \$20 in 4 minutes/);
+  assert.match(await command("service",a,{operation:"rechargeCapacitor"}),/recharged 2 acceleration capacitors for \$20 in 4 minutes/);
   assert.equal(fundsBalance(a.system.service),before-20);assert.equal(chargedCapacitors(a.items.contents).length,2);assert.equal(a.system.service.minutes,4);
   // Five points missing, one of them a capacitor's. The first repaired point is the capacitor's, at half price.
   plant.system.durability.value=7;plant.system.capacitor={fitted:2,damage:1};

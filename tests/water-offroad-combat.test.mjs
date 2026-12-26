@@ -456,10 +456,10 @@ test("burning oil on a partly wet field clouds a line only over its dry cells, a
   // Only a cloud over every line to the target stops the beam: it may be aimed at any part of the car (Classic p. 25).
   assert.match(await laserAcross({kind:"burningOil",dry:LINE_DRY}),/damage queued/);
   resetGameplay();
-  await assert.rejects(laserAcross({kind:"burningOil",dry:[...LINE_DRY,...LINE_WET,cellAt(0.125,-0.375),cellAt(-0.125,-0.375)]}),/blocks this beam weapon/);
+  await assert.rejects(laserAcross({kind:"burningOil",dry:[...LINE_DRY,...LINE_WET,cellAt(0.125,-0.375),cellAt(-0.125,-0.375)]}),/blocks this laser/);
   // Burnt out (the encounter starts at turn 1 phase 1, stamp 0): smoke over the whole field, wet part included.
   resetGameplay();
-  await assert.rejects(laserAcross({kind:"burningOil",sourceKind:"burningOil",ignites:0,burnsOut:0,expiresPhase:300,dry:LINE_WET}),/blocks this beam weapon/);
+  await assert.rejects(laserAcross({kind:"burningOil",sourceKind:"burningOil",ignites:0,burnsOut:0,expiresPhase:300,dry:LINE_WET}),/blocks this laser/);
   resetGameplay();
   assert.match(await laserAcross({kind:"burningOil",sourceKind:"burningOil",ignites:0,burnsOut:1,expiresPhase:300,dry:LINE_WET}),/A, Infrared laser → B: .*"visibility":0,.*damage queued/,"no cloud crossed");
 });

@@ -63,6 +63,9 @@ export function damageHazard(damage, {oversized = false} = {}) {
   return damage === 0 ? 0 : damage < 6 ? 1 : damage < 10 ? 2 : 3;
 }
 
+// Classic pp. 15 and 30: a hazard each time the driver is wounded or killed. What body armor stops is none.
+export const DRIVER_INJURY_DIFFICULTY = 2;
+
 // Classic pp. 27-28: the difficulty of a hazard met in a phase comes off the shots fired from the vehicle in that phase,
 // as a maneuver's does (Sacha, 2026-12-25). The record names its phase, so it lapses by itself; hazards of one phase add up.
 export function hazardRecord(turnState, phase, difficulty) {

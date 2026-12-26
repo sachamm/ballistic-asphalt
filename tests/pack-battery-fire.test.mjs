@@ -44,8 +44,8 @@ test("the worn battery's numbers: struck on 1 or 2, alight on 1, 1 damage a turn
 test("one thing on the back: one battery, and not with a kit or a radio",()=>{
   const kit={id:"k",type:"component",system:{personal:true,kind:"personalPortableMedikit",wearMode:"worn",ge:3,durability:{value:1,max:1}}};
   assert.doesNotThrow(()=>validatePortableKits([battery("a",{wearMode:"worn"}),battery("b")]));
-  assert.throws(()=>validatePortableKits([battery("a",{wearMode:"worn"}),battery("b",{wearMode:"worn"})]),/Only one pack battery/);
-  assert.throws(()=>validatePortableKits([battery("a",{wearMode:"worn"}),kit]),/Only one of a portable medical kit, a field radio and a pack battery/);
+  assert.throws(()=>validatePortableKits([battery("a",{wearMode:"worn"}),battery("b",{wearMode:"worn"})]),/Only one tripod battery/);
+  assert.throws(()=>validatePortableKits([battery("a",{wearMode:"worn"}),kit]),/Only one of a portable medical kit, a field radio and a tripod battery/);
   const person={items:[battery("a",{wearMode:"worn"})]};
   assert.equal(wornPackBattery(person).id,"a");assert.equal(wornPortableKit(person).id,"a");
   // Destroyed, it is still on the back but no longer takes hits.
@@ -68,17 +68,17 @@ test("in play the battery is put on and taken off as a firing action, and only a
   assert.equal(tripodChangeBlocker({person:g.p,item:tripod,mode:"worn",items:g.p.items,state:{active:false}}).reason,"Only a tripod battery can be worn on the back.");
   // With a kit on the back the battery cannot go on.
   await command("setupPersonal",g.p,{preset:"portableMedikit",initialMode:"worn"});
-  await assert.rejects(g.change("worn"),/Only one of a portable medical kit, a field radio and a pack battery/);
+  await assert.rejects(g.change("worn"),/Only one of a portable medical kit, a field radio and a tripod battery/);
 });
 
 test("in play a hit on the wearer strikes the battery on a 1 or 2, and the rest of the hit goes on",async()=>{
   const f=await wearer();await f.change("worn");await command("start");
   const health=f.p.system.health.value;
   let report=String(await injurePerson(f.p,1,encounter(),{weaponHit:true,kitInterceptionDie:3}));
-  assert.match(report,/pack battery 1d6 3, 0 damage intercepted/);
+  assert.match(report,/tripod battery 1d6 3, 0 damage intercepted/);
   assert.deepEqual([f.cell.system.durability.value,f.cell.system.fireChecks??0,f.p.system.health.value],[2,0,health-1]);
   report=String(await injurePerson(f.p,1,encounter(),{weaponHit:true,kitInterceptionDie:2}));
-  assert.match(report,/pack battery 1d6 2, 1 damage intercepted/);
+  assert.match(report,/tripod battery 1d6 2, 1 damage intercepted/);
   assert.deepEqual([f.cell.system.durability.value,f.cell.system.fireChecks,f.p.system.health.value],[1,1,health-1]);
   // Three points on its last point: one is taken, two go on to the wearer.
   await injurePerson(f.p,3,encounter(),{weaponHit:true,kitInterceptionDie:1,fatal:false});
@@ -87,7 +87,7 @@ test("in play a hit on the wearer strikes the battery on a 1 or 2, and the rest 
   // Carried in the hands it is not struck.
   resetGameplay();
   const g=await wearer();await command("start");
-  assert.doesNotMatch(String(await injurePerson(g.p,1,encounter(),{weaponHit:true,kitInterceptionDie:1})),/pack battery/);
+  assert.doesNotMatch(String(await injurePerson(g.p,1,encounter(),{weaponHit:true,kitInterceptionDie:1})),/tripod battery/);
   assert.equal(g.cell.system.durability.value,2);
 });
 

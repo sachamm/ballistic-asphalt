@@ -13,15 +13,15 @@ import {startCrewOperation,mechanismWrite} from "./crew-operation.mjs";
 const clearOperation=()=>new foundry.data.operators.ForcedReplacement({});
 function actuatorFor(actor,id) {
   const item=actor.items.get(id);
-  if(!item||item.system.kind!=="guardActuator"||item.system.location==="cargo")throw new Error("Choose an installed pair of shroud actuators.");
+  if(!item||item.system.kind!=="guardActuator"||item.system.location==="cargo")throw new Error("Choose an installed pair of retractable wheel guards.");
   return item;
 }
 
 export async function configureGuardPair(actor,payload,state) {
-  if(state.active)throw new Error("Configure retractable wheelguards between encounters.");
+  if(state.active)throw new Error("Configure retractable wheel guards between encounters.");
   const item=actuatorFor(actor,payload.itemId),guards=wheelguardPair(actor.items.contents,payload.members,actor.system.design);
   if(typeof payload.raised!=="boolean")throw new Error("Choose the pair's initial position.");
-  if(actor.items.some(other=>other.id!==item.id&&other.system.kind==="guardActuator"&&other.system.location!=="cargo"&&other.system.guardMembers?.some(id=>payload.members.includes(id))))throw new Error("A wheelguard already belongs to another actuator pair.");
+  if(actor.items.some(other=>other.id!==item.id&&other.system.kind==="guardActuator"&&other.system.location!=="cargo"&&other.system.guardMembers?.some(id=>payload.members.includes(id))))throw new Error("A wheel guard already belongs to another actuator pair.");
   const old=(item.system.guardMembers??[]).filter(id=>!payload.members.includes(id)&&actor.items.get(id)?.system.kind==="wheelguard");
   // The shrouds and their actuators are Items of one vehicle: one vehicle update, all or none, read back (#35).
   const positions=[...old.map(id=>[id,true]),...guards.map(guard=>[guard.id,payload.raised])];
@@ -34,8 +34,8 @@ export async function configureGuardPair(actor,payload,state) {
 
 export async function deployGuardPair(actor,payload,state,person) {
   const item=actuatorFor(actor,payload.itemId),guards=wheelguardPair(actor.items.contents,item.system.guardMembers,actor.system.design);
-  if(item.system.durability.value<=0)throw new Error("The shroud actuators are disabled.");
-  if(guards.some(guard=>guard.system.durability.value<=0))throw new Error("Replace the destroyed wheelguard before operating this pair.");
+  if(item.system.durability.value<=0)throw new Error("The retractable wheel guards are disabled.");
+  if(guards.some(guard=>guard.system.durability.value<=0))throw new Error("Replace the destroyed wheel guard before operating this pair.");
   if(typeof payload.raised!=="boolean")throw new Error("Choose raise or retract.");
   if(item.system.guardOperation?.encounter)throw new Error("This pair is already moving.");
   if(guards.every(guard=>guard.system.guardRaised===payload.raised))throw new Error("This pair is already in that position.");
@@ -94,8 +94,8 @@ export async function removeEquipment(actor,itemId,state,{notes=[],refresh=true}
   if(raise.length) {
     const error=await attempt(()=>actor.updateEmbeddedDocuments("Item",raise));
     if(!raise.every(row=>actor.items.get(row._id)?.system.guardRaised===true)) {
-      if(error)gmNotice(`${actor.name}: the wheelguards of the removed ${item.name} could not be recorded as raised (${failureText(error)}).`);
-      notes.push(`its wheelguards could not be recorded as raised (${error?"the GM has the reason":"the update was refused"}): the GM raises them`);
+      if(error)gmNotice(`${actor.name}: the wheel guards of the removed ${item.name} could not be recorded as raised (${failureText(error)}).`);
+      notes.push(`its wheel guards could not be recorded as raised (${error?"the GM has the reason":"the update was refused"}): the GM raises them`);
     }
   }
   // A caller that refreshes after its own save (salvage) asks for no refresh here.
@@ -109,13 +109,13 @@ export async function interceptWheelguard(actor,index,hit,roll) {
   const guard=guardForTire(actor.items.contents,actor.system.tires,index);
   if(!guard||!hit.wheelDamage||hit.amount===0)return {amount:hit.amount,summary:""};
   const dice=(await roll("1d6")).total;
-  if(!wheelguardIntercept(actor.system.design,guard.system.guardCorner,dice))return {amount:hit.amount,summary:`shroud bypassed (${dice})`};
+  if(!wheelguardIntercept(actor.system.design,guard.system.guardCorner,dice))return {amount:hit.amount,summary:`wheel guard bypassed (${dice})`};
   // A decoy shroud (Compendium 1990 p. 86) is lost to the first shot that meets it and stops none of the damage.
-  if(guard.system.guardFake)return {amount:hit.amount,summary:`decoy shroud destroyed (${dice}), nothing stopped`,guard:itemChange(guard.id,{"system.guardArmor.value":0,"system.guardMetal.value":0,"system.durability.value":0})};
+  if(guard.system.guardFake)return {amount:hit.amount,summary:`fake wheel guard destroyed (${dice}), nothing stopped`,guard:itemChange(guard.id,{"system.guardArmor.value":0,"system.guardMetal.value":0,"system.durability.value":0})};
   // A weapon that harms only people and tires is stopped by the shroud and does nothing to it (Compendium 1990 p. 76).
-  if(hit.softOnly)return {amount:0,summary:`shroud intercepted (${dice}); ${SOFT_NOTHING}`,guard:itemChange(guard.id,{"system.guardArmor.value":guard.system.guardArmor.value,"system.guardMetal.value":guard.system.guardMetal.value,"system.durability.value":guard.system.durability.value})};
+  if(hit.softOnly)return {amount:0,summary:`wheel guard intercepted (${dice}); ${SOFT_NOTHING}`,guard:itemChange(guard.id,{"system.guardArmor.value":guard.system.guardArmor.value,"system.guardMetal.value":guard.system.guardMetal.value,"system.durability.value":guard.system.durability.value})};
   const data=guard.system,result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:data.guardMetal.value,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),metalReflective:reflectiveMetal(sectionMetalFinish(actor.system.design,"body")),dice:hit.dice??[],burst:hit.burst,fireproofLess:fireproofLessFor(hit,data.armorType),metalLossFrom:hit.metalLossFrom??0});
-  return {amount:result.remaining,summary:`shroud intercepted (${dice}), absorbed ${result.absorbed}`,guard:itemChange(guard.id,{"system.guardArmor.value":result.plastic,"system.guardMetal.value":result.metal,"system.durability.value":result.plastic+result.metal>0?1:0})};
+  return {amount:result.remaining,summary:`wheel guard intercepted (${dice}), absorbed ${result.absorbed}`,guard:itemChange(guard.id,{"system.guardArmor.value":result.plastic,"system.guardMetal.value":result.metal,"system.durability.value":result.plastic+result.metal>0?1:0})};
 }
 
 // An armored hub (Compendium 1990 p. 85) is tried after any shroud, with its own die, and only against a shot from

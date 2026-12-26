@@ -86,7 +86,7 @@ test("in play the line can be aimed inside its side's arc and not outside it; a 
   const {a,p,t,item,fire}=await streamer("smokeStreamer","right");
   await assert.rejects(fire(10.25,2),/outside the weapon's firing arc/);
   assert.equal(item.system.ammunition.value,2);assert.equal(scene.drawings.length,0);
-  await assert.rejects(command("attack",a,{tokenUuid:t.uuid,itemId:item.id,person:p.id}),/Choose a ground point: a cloud streamer lays its line/);
+  await assert.rejects(command("attack",a,{tokenUuid:t.uuid,itemId:item.id,person:p.id}),/Choose a ground point: a gas streamer lays its line/);
   // Angled forward but still to the right.
   const report=await fire(14.25,7.5);
   assert.match(report,/smoke line of 5 counters/);
@@ -108,6 +108,6 @@ test("in play a streamer holds two shots and fires once a turn",async()=>{
 
 test("automatic fire is refused for a streamer, since its timing is not built",async()=>{
   const {a,p,item}=await streamer("smokeStreamer","right");
-  await assert.rejects(command("automatic",a,{itemId:item.id,person:p.id}),/cloud streamer's automatic fire is not supported yet/);
+  await assert.rejects(command("automatic",a,{itemId:item.id,person:p.id}),/gas streamer's automatic fire is not supported yet/);
   assert.equal(item.system.automatic??false,false);
 });

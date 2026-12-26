@@ -18,9 +18,9 @@ import {installationProcedure,weaponPlan,weaponPurchaseQuote} from "./purchases.
 import {Refusal,refuse,requireFunds,portableShop,mechanicCanAttempt} from "./service-readiness.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {requireAllowedPreset} from "./publications.mjs";
+import {vehiclePurchaseMounts} from "./turrets.mjs";
 
 export const PURCHASE_KINDS=Object.freeze(["weapon","accessory"]);
-const WEAPON_MOUNTS=["front","rear","left","right","turret"];
 const plain=item=>item?.toObject?.()??item;
 
 // Mirrors purchaseContext.
@@ -48,7 +48,7 @@ function stockChecks({part,quote,items,system,mechanic,tools,designFor}) {
 function weaponChecks({preset,mount,items,system,allowed}) {
   const part=structuredClone(requireAllowedPreset(PRESETS[choice(preset,Object.keys(PRESETS),"weapon preset")],allowed));
   if(part.type!=="weapon")refuse("Choose a supported weapon preset for campaign installation.");
-  part.system.mount=choice(mount,WEAPON_MOUNTS,"weapon mount");part.system.location="equipment";
+  part.system.mount=choice(mount,vehiclePurchaseMounts(system.design?.body),"weapon mount");part.system.location="equipment";
   const original=system.originalWeapons?.recorded?system.originalWeapons:weaponPlan(items,{legacy:true});
   return {part,quote:weaponPurchaseQuote(part,original,items)};
 }

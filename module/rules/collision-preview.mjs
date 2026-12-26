@@ -21,7 +21,7 @@ const fieldValue=(field,value)=>field==="opposite"?(value?"opposite":"same"):fie
 // What the struck vehicle takes: the shared roll, plus the striker's spike die,
 // times the striker's DM, doubled by the striker's ramplate and halved by its own.
 function takes({victim,striker,dm,spikes,strikerRamplate,victimRamplate}) {
-  const factors=[`× ${fraction(dm)} (${striker}'s DM)`,...(strikerRamplate?[`× 2 (${striker}'s ramplate)`]:[]),...(victimRamplate?[`× 1/2 (${victim}'s ramplate)`]:[])];
+  const factors=[`× ${fraction(dm)} (${striker}'s DM)`,...(strikerRamplate?[`× 2 (${striker}'s ram plate)`]:[]),...(victimRamplate?[`× 1/2 (${victim}'s ram plate)`]:[])];
   // With a spike die, the factors multiply the sum of both dice.
   return `${victim} takes ${spikes?`(the roll + 1d6 for ${striker}'s bumper spikes)`:"the roll"} ${factors.join(" ")}, rounded down`;
 }

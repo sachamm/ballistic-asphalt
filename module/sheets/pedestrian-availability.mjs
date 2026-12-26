@@ -20,7 +20,7 @@ export function rubbleOnScene(token) {
   try{return terrainRegionSources(token.parent,token).some(source=>source.terrain?.kind==="rubble");}catch{return true;}
 }
 
-const CONTROLS={pace:"Set pace",step:"Steps",finish:"Finish movement here",prone:"Drop prone",stand:"Stand up",climb:"Climb out of the ditch",climbObject:"Climb up or down"};
+const CONTROLS={pace:"Set pace",step:"Steps",finish:"Finish movement here",prone:"Drop prone",stand:"Stand up",climb:"Climb out of the ditch",climbObject:"Climb up or down",jump:"Jump down"};
 
 // What the water or ditch under the pedestrian does to its movement (Sacha's house rule, 2026-12-24, #278), as one
 // line for the sheet, or "". `here` is pedestrianTerrainHere's reading, or null when unknown.
@@ -73,7 +73,8 @@ export function pedestrianControlsContext({sheetId,person,state,paces=[],rubbleO
     prone:refusal("dropProne")??"",
     stand:refusal("standUp")??"",
     climb:refusal("climbDitch")??(terrainHere?climbStartRefusal(terrainHere,system.pedestrian?.ditchClimb,{encounter:state.id,now:phaseStamp(state),pose:terrainHere.pose})??"":""),
-    climbObject:refusal("climb")??wholeTurnRefusal(system,state,"climbing","Climbing")??""
+    climbObject:refusal("climb")??wholeTurnRefusal(system,state,"climbing","Climbing")??"",
+    jump:up?refusal("climb")??wholeTurnRefusal(system,state,"jumping down","Jumping down")??"":""
   };
   return {pedestrianClimb:up?`${climbText(up)}.`:"",pedestrianHelp:Object.fromEntries(Object.entries(empty).map(([key,entry])=>[key,{...entry,text:text[key]}])),pedestrianTerrain:pedestrianTerrainNote(system,state,terrainHere)};
 }
