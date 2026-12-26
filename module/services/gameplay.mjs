@@ -190,6 +190,8 @@ import {areaSweep,selectSweepCasualties} from "./area-sweeps.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
 import {CYCLE_PUSH_SPEED,cyclePushTarget,SIDECAR_FRAMES,isCycleBody,isTrikeBody,trikeTopTargetable,trikeExposedWheelHit,sidecarVisible,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
 import {advanceSidecars,removeSidecars} from "./loose-sidecar.mjs";
+import {WIND_SHELL_SOURCE} from "../rules/wind-shell.mjs";
+import {finishWindShell,interceptWindShell,slowAfterShellLoss} from "./wind-shell.mjs";
 import {damageSidecar,sidecarAttached,damageCycleWeaponHit,rollCycleSide,targetRider,jettisonSidecarAction,cycleBladePassAction} from "./cycles-trikes.mjs";
 import {personalEquipment} from "./personal-equipment.mjs";
 import {personalAttack} from "./personal-combat.mjs";
@@ -2457,7 +2459,23 @@ async function damageInterior(actor,hit,progress) {
   const parts=plan.map(entry=>`${entry.name} ${entry.from.armor!==undefined?`component armor ${entry.from.armor} → ${entry.to.armor}, `:""}DP ${entry.from.durability} → ${entry.to.durability}${entry.to.durability?"":" (destroyed)"}`);
   return `${actor.name}: ${amount} interior blast damage to every interior component${parts.length?`; ${parts.join("; ")}`:"; no interior component with DP left"}.${boxNote}`;
 }
+const windShellDeps = {encounterCounter,tokenPose,applyControl,async refreshPerformance(actor) {
+  await refreshHandlingEquipment(actor);
+  await refreshCargoWeight(actor);
+}};
 async function damageVehicle(actor, hit, state, prepared, progress=null) {
+  const shell = !prepared && await interceptWindShell(actor,hit,state,progress,windShellDeps);
+  if (!shell) return damagePastShell(actor,hit,state,prepared,progress);
+  if (shell.remaining) {
+    const excess = {...hit,amount:shell.remaining,controlAmount:hit.controlAmount??hit.amount};
+    return `${shell.report} ${await damagePastShell(actor,excess,state,prepared,progress)}`;
+  }
+  const hazard = hit.softOnly ? 0 : damageHazard(hit.controlAmount??hit.amount);
+  const control = await hazardOnce(actor,progress,hazard && vehicleDriver(actor,state)?.system.health.value>=2,
+    ()=>applyControl(actor,hazard,2,state,hit.travelHeading,{progress,driven:true}),Boolean(hazard));
+  return `${actor.name}: ${shell.report}${control ? " "+control : ""}`;
+}
+async function damagePastShell(actor, hit, state, prepared, progress=null) {
   if (hit.interior === true) return damageInterior(actor, hit, progress);
   // A hit that harms only people and tires (Compendium 1990 p. 76) does nothing to anything but a tire or a cycle's own body.
   if (hit.softOnly && hit.tire === undefined && (hit.sidecar === true || hit.bedBox === true || hit.turret || hit.searchlight || hit.rack || hit.station || hit.carrier || hit.pod || !isCycleBody(actor.system.design.body) || !["front", "rear", "left", "right"].includes(hit.side ?? "front"))) return `${actor.name}: ${SOFT_NOTHING}; nothing is damaged.`;
@@ -2799,6 +2817,7 @@ async function buildVehicle(actor,state) {
   if(!actor.system.initialized&&wheelSpecs(actor.system.design).some(spec=>spec.slick))requireAllowedSource("A racing slick tire",SLICK_SOURCE,worldPublications());
   if(!actor.system.initialized&&wheelSpecs(actor.system.design).some(spec=>spec.snowTire))requireAllowedSource("A snow tire",SNOW_TIRE_SOURCE,worldPublications());
   if(!actor.system.initialized&&wheelSpecs(actor.system.design).some(spec=>spec.tire===PLASTIC_CORE))requireAllowedSource("A plastic-core tire",PLASTIC_CORE_SOURCE,worldPublications());
+  if(!actor.system.initialized&&actor.system.design.windShell)requireAllowedSource("Cycle wind shell",WIND_SHELL_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.streamlined)requireAllowedSource("Streamlining",BODY_OPTIONS_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.sloped)requireAllowedSource("Sloped armor",BODY_OPTIONS_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.lightFrame)requireAllowedSource("A lightweight frame",LIGHT_FRAME_SOURCE,worldPublications());
@@ -3349,6 +3368,7 @@ async function advancePhase(user,payload) {
     if(!offGround(actor.system.turnState))summaries.push(...surgeEndTurn(actor,state,update));
     // A steep road under the counter takes speed from a climbing vehicle and gives it to a descending one (Dueltrack p. 35).
     if(!offGround(actor.system.turnState))summaries.push(...slopeEndTurn(actor,update));
+    if(!offGround(actor.system.turnState))summaries.push(...slowAfterShellLoss(actor,state,update));
     // A ten-wheel truck's tipping bed raises, lowers and dumps its loose load at turn end (Compendium 1990 p. 61; #28).
     const tipper=tipperEndTurn(actor,state,update,{designFor});
     summaries.push(...tipper.reports);
@@ -3434,7 +3454,7 @@ async function advancePhase(user,payload) {
   };
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid),scheduled=actor?.system.turnState?.deceleration;
-    if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose,seatDriver,occupants,afterMove:processPedestrianZones});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));const token=(scene=>scene?linkedFoot(actor,scene):undefined)(encounterScene(state));if(token&&actor.system.onFoot!==false&&pedestrianRoadKinds(token,state).has("paint")){const paint=await markPersonalPaint(actor);if(paint)reportField(token,[paint]);}continue;}
+    if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose,seatDriver,occupants,finishWindShell:(vehicle,operation)=>finishWindShell(vehicle,operation,state,windShellDeps),afterMove:processPedestrianZones});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));const token=(scene=>scene?linkedFoot(actor,scene):undefined)(encounterScene(state));if(token&&actor.system.onFoot!==false&&pedestrianRoadKinds(token,state).has("paint")){const paint=await markPersonalPaint(actor);if(paint)reportField(token,[paint]);}continue;}
     if(actor){const ignition=await finishIgnition(actor,state);if(ignition)summaries.push(ignition);}
     if(actor)summaries.push(...await finishGuardOperations(actor,state));
     if(actor)summaries.push(...await finishTurretOperations(actor,state));
@@ -3680,7 +3700,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,encounter,occupants});
   if(action==="personalFlare")return personalFlare(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,rejectionText});
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});
-  if(["door","board","disembark","changeDriver","pickUpCycle","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,occupants});
+  if(["door","jettisonWindShell","board","disembark","changeDriver","pickUpCycle","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,occupants});
   if(action==="tipBed")return tipBed(actor,payload,encounter(),user,{owned,requireEncounter,phaseKey,turnKey,assertMovementComplete,crewActor,barredPassenger,tokenFor,tokenPose,linkedFoot,encounterCounters,rejectionText});
   if(action==="coupleTrailer")return coupleTrailer(actor,payload,encounter(),user,{owned,designFor,singleCounter,tokenPose,updatePose,refreshPerformance:refreshInstalledPerformance});
   if(action==="releaseTrailer")return releaseTrailer(actor,payload,encounter(),user,{owned,requireEncounter,crewActor,barredPassenger,turnKey,travelHeading:a=>headingOfTravel(a),roll,damageVehicle,refreshPerformance:refreshInstalledPerformance});

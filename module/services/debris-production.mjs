@@ -448,9 +448,9 @@ function matchesRequest(saved,request) {
 
 // A lost part can leave the vehicle only once per encounter. Each gets its
 // own source, independent of the ordinary phase damage counter (#593).
-export function droppedObstacle(actor,token,state,tokenPose,{item,placement,label}) {
+export function droppedObstacle(actor,token,state,tokenPose,{item,placement,label,kind="obstacle"}) {
   const source=JSON.stringify(["drop",state.id,actor.uuid,item]);
-  const request=counterRequest(token,{kind:"obstacle",placement},{actor,state,source,tokenPose});
+  const request=counterRequest(token,{kind,placement},{actor,state,source,tokenPose});
   request.name=`${label} from ${actor.name} (turn ${state.turn}, phase ${state.phase})`;
   return {sceneId:token.parent.id,request};
 }

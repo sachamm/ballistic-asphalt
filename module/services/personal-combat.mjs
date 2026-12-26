@@ -3,6 +3,7 @@ import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,cloudSteps,headingsApproaching} from "../rules/combat.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
+import {windShellClosed} from "../rules/wind-shell.mjs";
 import {isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
 import {personalLoad,personalGunnery,personalDamage} from "../rules/personal-equipment.mjs";
 import {foldingStockToHitModifier} from "../rules/folding-stock.mjs";
@@ -109,6 +110,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
         // Arc and range go by the spot itself; the line ends a hair inside the counter.
         const impact=carried?spot:justInside(spot,second),range=carried?.range??lineLength(muzzle,spot),distance=climbRange(source,target,range);
         if(roof==="driver"&&!carried&&inArc(first,spot,"front"))throw outOfArc("The driver cannot fire forward through a lowered convertible top.");
+        if(!carried&&windShellClosed(carrier?.system.design)&&!["left","right"].some(side=>inArc(first,spot,side)))throw outOfArc("Fire through a wind shell side arc.");
         if(firingSide&&!carried&&!inArc(first,spot,firingSide))throw outOfArc("Fire through the selected vehicle side arc.");
         if(distance>Math.min(20,data.maxRange??20))throw new Error("Hand weapons have a maximum range of twenty inches.");
         const origin={x:muzzle.x*scale,y:muzzle.y*scale},destination={x:impact.x*scale,y:impact.y*scale};
