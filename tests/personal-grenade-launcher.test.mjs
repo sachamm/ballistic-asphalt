@@ -30,7 +30,7 @@ test("launcher loading keeps exact order, enforces five rounds and charges only 
   assert.throws(()=>planPersonalLauncherLoad(empty(),{rounds:["napalm"]}),/grenade payload/);
   assert.throws(()=>planPersonalLauncherLoad(empty(),{rounds:[],paid:true}),/at least one/);
   assert.throws(()=>personalLauncherRounds({...empty(),ammunition:{value:1,max:5}}),/exact grenade load order/);
-  assert.throws(()=>personalLauncherRounds({...empty(),magazines:[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}]}),/single five-round load/);
+  assert.throws(()=>personalLauncherRounds({...empty(),magazines:[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}]}),/single load/);
 });
 
 test("launcher shots pop the first round, use hand-weapon range modifiers and reach twenty inches",()=>{
@@ -299,7 +299,7 @@ test("rollback after an unsaved grenade leaves a firing action changed elsewhere
 test("the sheet readout separates invalid launcher records from repairable load orders",async()=>{
   const {personalLauncherSummary}=await import("../module/rules/personal-grenade-launcher.mjs");
   assert.match(personalLauncherSummary({...empty(),ammunition:{value:0,max:6}}),/^Invalid launcher record \(Launcher capacity must be/);
-  assert.match(personalLauncherSummary({...empty(),magazines:[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}]}),/^Invalid launcher record \(Hand-held grenade launchers use a single five-round load\.\)/);
+  assert.match(personalLauncherSummary({...empty(),magazines:[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}]}),/^Invalid launcher record \(Hand-held grenade launchers use a single load\.\)/);
   assert.equal(personalLauncherSummary({...empty(),ammunition:{value:1,max:5},grenadeRounds:["napalm"]}),"Load order needs repair: replace it during setup");
 });
 
@@ -577,7 +577,7 @@ test("a launcher destroyed or stored while a purchase is paid loads nothing and 
     const {p,item}=await grenadier({funds:100});
     const update=p.update.bind(p);let armed=true;
     p.update=async changes=>{const result=await update(changes);if(armed&&ledgerKey(changes)){armed=false;change(item);}return result;};
-    await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),/destroyed|individual launcher|single five-round load|Retrieve this launcher/);
+    await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),/destroyed|individual launcher|single load|Retrieve this launcher/);
     assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(actorFunds(p),100);
     assert.deepEqual(ledgerKinds(p),[[-100,"personalAmmunition"],[100,"personalAmmunitionRefund"]]);
   }
@@ -659,7 +659,7 @@ test("the setup control is labelled as replacing the load",async()=>{
 });
 
 test("a character who boards or a launcher destroyed during the shot's writes records no grenade",async()=>{
-  for(const [change] of [[(p)=>{p.system.onFoot=false;},/changed position/],[(p,item)=>{item.system.durability.value=0;},/destroyed/],[(p,item)=>{item.system.storedIn="pack";},/Retrieve this launcher|Repair the invalid backpack/],[(p,item)=>{item.system.magazines=[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}];},/single five-round load/],[(p,item)=>{item.system.ge=40;},/Reduce this loadout/]]) {
+  for(const [change] of [[(p)=>{p.system.onFoot=false;},/changed position/],[(p,item)=>{item.system.durability.value=0;},/destroyed/],[(p,item)=>{item.system.storedIn="pack";},/Retrieve this launcher|Repair the invalid backpack/],[(p,item)=>{item.system.magazines=[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}];},/single load/],[(p,item)=>{item.system.ge=40;},/Reduce this loadout/]]) {
     resetGameplay();
     const {p,item}=await launcherInEncounter();
     const update=p.update.bind(p);let armed=true;

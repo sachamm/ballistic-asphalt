@@ -58,6 +58,9 @@
   p. 86), for worlds that allow them: $2 and 1 lb each. The first shot or
   flame that meets one destroys it and loses no damage. A decoy need not be
   of the vehicle's armor type and does not change handling.
+- Hand-held grenade launchers can use extended clips: ten grenades in the order
+  you choose, $80 plus the grenades, 2 GE. A fitted one makes the launcher 1 GE
+  heavier.
 - Proximity fuses for the two mine layers (Compendium, second edition,
   1990, p. 81), for worlds that allow them: $100 more a mine. Fused mines
   arm two phases after they are laid. Armed, they go off when a vehicle's
