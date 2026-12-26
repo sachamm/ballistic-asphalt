@@ -205,6 +205,8 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       lineKind:new StringField({initial:"",blank:true,choices:["","smoke","irritant","paint","flameCloud"]}),
       // A round that can be fired at a ground point to light an area at night (module/rules/flares.mjs).
       flare:flag(),
+      // Explosive rounds (Compendium 1990 p. 80): a half-die burst around the point struck (module/rules/explosive-rounds.mjs).
+      halfBurst:flag(),
       // A plant-shorting rocket (Compendium 1990 p. 77): damage to an electric plant empties it (module/rules/plant-short.mjs).
       plantShort:flag(),
       // An illumination launcher (Compendium 1990 p. 77): its shell lights the whole play area (module/rules/flares.mjs).
