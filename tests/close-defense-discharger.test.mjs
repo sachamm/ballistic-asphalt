@@ -107,8 +107,9 @@ test("in play a charge under the car strikes its underbody and its own tires; on
 });
 
 test("in play a side charge strikes that side of its own car, which shields whoever is beyond it",async()=>{
-  const place=()=>{const left=walker("Left"),right=walker("Right");game.actors.push(left,right);token(left,230,440,0);token(right,400,440,0);return {left,right};};
-  // The car is at x 300-350. The burst point is (287.5, 450): Left is 0.45 inch from it, Right is beyond the car.
+  const place=()=>{const left=walker("Left"),right=walker("Right");game.actors.push(left,right);token(left,230,400,0);token(right,340,400,0);return {left,right};};
+  // The car is at x 300-350 and the burst point is (287.5, 450). Left and Right both stand within 1 inch of it,
+  // Left in the open and Right beyond the car.
   const f=await armed("left",place,300);await f.fire();await f.next();
   assert.deepEqual(armor(f.a),{...FULL,left:17});assert.deepEqual(tires(f.a),[9,9,9,9]);
   assert.deepEqual([f.left.system.bodyArmor.value,f.right.system.bodyArmor.value],[17,20]);
@@ -120,11 +121,13 @@ test("in play only half of what gets past the armor, rounded up, reaches the par
   await f.fire();const end=await f.next();
   assert.match(end,/B: 3 damage to front; armor absorbed 2; 1 penetrated/);
   assert.equal(other.b.system.armor.front.value,0);
+  assert.deepEqual(other.b.items.map(item=>[item.name,item.system.durability.value]),[["Power unit",9]]);
   resetGameplay();
   // With no front armor all 3 get past, and 2 go on.
   let bare;const g=await armed("rear",()=>{bare=behind();return {...bare,ready:()=>{bare.b.system.armor.front.value=0;}};});
   await g.fire();
   assert.match(await g.next(),/B: 3 damage to front; armor absorbed 0; 2 penetrated/);
+  assert.deepEqual(bare.b.items.map(item=>[item.name,item.system.durability.value]),[["Power unit",8]],"the power unit loses 2 of its 10");
 });
 
 test("a world that has not allowed the Compendium does not sell it",async()=>{
