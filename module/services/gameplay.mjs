@@ -2134,8 +2134,8 @@ function hitInputs(actor,hit,state) {
   // A pod on top is struck only by a collision there or a shot aimed at it, as a turret is: other hits on the top go
   // to the top armor with no die.
   const podCertain=Boolean(hit.collision)||hit.pod===true;
-  const sidePod=!hit.turret&&hit.cause!=="roll"&&POD_MOUNTS.includes(side)&&(side!==POD_TOP||podCertain)?workingPodOn(installed,side):null;
-  const pod=sidePod?{id:sidePod.id,capacity:sidePod.system.capacity,armor:sidePod.system.guardArmor?.value??0,weapons:podWeapons(installed,side).map(component),...(podCertain?{certain:true}:{})}:null;
+  const sidePod=!hit.turret&&hit.cause!=="roll"&&POD_MOUNTS.includes(surface)&&(surface!==POD_TOP||podCertain)?workingPodOn(installed,surface):null;
+  const pod=sidePod?{id:sidePod.id,capacity:sidePod.system.capacity,armor:sidePod.system.guardArmor?.value??0,weapons:podWeapons(installed,surface).map(component),...(podCertain?{certain:true}:{})}:null;
   const people=occupants(actor,state).filter(person=>person.id!==sidecarRiderId(actor)),gear={};
   const crew=people.map(person=>{gear[person.id]=personGear(person);return {id:`crew:${person.id}`,value:Math.max(0,person.system.health.value)+(!hit.collision||impactArmorActive(person.system)?person.system.bodyArmor.value:0),mortal:true,impactProtection:protectedCrew(installed,person.id),impactArmor:impactArmorActive(person.system),flameProtection:Boolean((hit.flamethrower||hit.flameCloud)&&wornFireSuit(person))};});
   const plants=installed.filter(item=>item.system.kind==="plant"&&item.system.location!=="rearPlant").map(component);
@@ -2210,7 +2210,7 @@ function vehicleHitPlan(inputs,hit,rolls) {
     record:{side,amount,absorbed:armor.absorbed,remaining:armor.remaining,from:faceRecord(side),to:{plastic:armor.plastic,metal:armor.metal},fire,far:farRecord,crew,...(inputs.pod?{pod:{die:rolls.pod??null,struck,armor:podHit?.armorLost??0,onward}}:{})}};
 }
 // What the pod die did, for the report.
-const podText=record=>record.pod?`${record.pod.die===null||record.pod.die===undefined?"":`pod die ${record.pod.die}: `}${record.pod.struck?`the ${record.side} pod is struck, its armor takes ${record.pod.armor}, ${record.pod.onward} goes on to the ${record.side===POD_TOP?"top":"side"}`:"the pod is missed"}; `:"";
+const podText=record=>{if(!record.pod)return "";const podSide=facingSurface(record.side);return `${record.pod.die===null||record.pod.die===undefined?"":`pod die ${record.pod.die}: `}${record.pod.struck?`the ${podSide} pod is struck, its armor takes ${record.pod.armor}, ${record.pod.onward} goes on to the ${podSide===POD_TOP?"top":"side"}`:"the pod is missed"}; `;};
 async function prepareVehicleDamage(actor, hit, state) {
   finite(hit.amount,"Damage",{min:0,integer:true});
   // Read before any roll, so the rolls and the inputs they apply to match.
