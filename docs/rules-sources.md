@@ -12936,6 +12936,30 @@ and either a radar set or infrared sight. A motorcycle needs its sidecar attache
   communications, loss of positioning, detours needing a control roll and arrival. Disengage
   when navigation fails. Route finding remains with the table.
 
+### Remote ignition (Compendium 1990 p. 89)
+
+- We read $500 as the complete set. To keep purchases on their respective
+  records, the character pays $400 for the half-GE transmitter and the vehicle
+  pays $100 for the receiver. The receiver adds no weight or space. Track each
+  part with one damage point. The receiver follows the normal power plant
+  loss and surge protection rules.
+- Pair the handset between encounters with a particular installed receiver on
+  an owned vehicle. Its item identity represents the encoded match. A different
+  receiver needs a new pairing. The normal rules for owning the character and
+  targeting an owned vehicle still apply. No actual password is entered.
+- Once phase movement is complete, measure up to 15 tabletop inches from the center of
+  the sender's pedestrian or occupied vehicle counter to the center of the
+  targeted vehicle, including elevation. Sending one command spends the
+  character's firing action for the turn. It requires no reserved seat in the
+  target. A rejected command leaves that action available.
+- Starting uses the regular fifteen-phase delay and needs a stopped vehicle
+  with an available energy supply. Switching off cancels a pending start or
+  cuts power immediately. A moving vehicle coasts. Opening uses both ordinary
+  side doors while stopped. The door record tracks open and closed, so opening
+  includes unlocking. Cycles and lift-body racers have no such doors.
+- Horn and light commands give momentary reports. They leave no light field
+  and grant no perception modifier. See `tests/remote-ignition.test.mjs`.
+
 ### Bumper trigger (p. 88)
 
 - Fit each $50 switch separately. It takes no space and adds no weight. Use a

@@ -293,6 +293,7 @@ export const VEHICLE_ENTRIES=[
     gunnerSoftware:[2500,0,0,1]
   }},
   {publication:"compendium-2e-1990",page:89,rows:{
+    ignitionReceiver:[100,0,0,1],
     convertibleTop:[1500,50,2,1],
     mannequin:[50,25,1,1],
     movingMannequin:[150,25,1,1],
@@ -406,6 +407,7 @@ export const VEHICLE_ENTRIES=[
 
 // [cost, GE, DP] and for a weapon also [to hit, damage, shots loaded, price of a shot].
 export const PERSONAL_ENTRIES=[
+  {publication:"compendium-2e-1990",page:89,rows:{ignitionTransmitter:[400,0.5,1]}},
   {publication:"catalog-2035-1985",page:33,rows:{
     tripodBattery:[1000,3,2]
   }},

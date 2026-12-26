@@ -24,6 +24,7 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   assignAiming: "Aiming hardware crew and weapon assignment",
   connectGunnerResponse: "Connect a computer gunner to the autopilot for immediate return fire",
   autopilot: "Program the route and speeds for computer driving",
+  remoteIgnition: "Pair a transmitter and send remote ignition commands",
   rocketBooster: "Set the fixed burn and fire rocket boosters or jump jets",
   bumperTrigger: "Wire a bumper trigger and switch it with a firing action",
   antiTheft: "Connect and arm anti-theft dischargers",
@@ -162,6 +163,8 @@ function classifyPreset(presetId, preset) {
       readyActions = ["jettisonSidecar"];
     } else if (kind === "searchlight") {
       readyActions = ["operateSearchlight"];
+    } else if (kind === "ignitionReceiver") {
+      readyActions = ["remoteIgnition"];
     } else if (kind === "rocketBooster") {
       readyActions = ["rocketBooster"];
     } else if (kind === "bumperTrigger") {
