@@ -9799,9 +9799,21 @@ Sacha answered through the coordinating thread on December 25, 2026 (Vancouver).
   a car's 15-foot counter), 117 (fire of 12 points or fewer is no hazard to a bus), 118 (a bus cannot bootleg), and
   129 to 137 (the order and charges for changing an electric vehicle to combustion; the prices, no refunds, Hard
   jobs and the failed-job rule for a single engine change).
-- **Readings from 138 on are not covered** and stay in use but unconfirmed.
+- **Readings from 138 on are not covered** and stay in use but unconfirmed. (Later the same day: readings 138 to
+  154 were confirmed; see below.)
 - **Race starts and laps.** The earlier answer left them to the GM. Sacha now asks for a simple way to automate
   them; see "Race laps over a start/finish line" below.
+
+## Sacha's rulings on readings 138 to 154, December 25, 2026 (Issue #28)
+
+Sacha answered through the coordinating thread on December 25, 2026 (Vancouver).
+
+- **Readings 138 to 154 are confirmed as built** ("yes"): the bus controls, wheelguards and accessories (138 to
+  146), long counters turning by their front inch and fire from people on foot (147 to 150), and race laps (151 to
+  154). Each is now a ruling, whatever its section's heading says. No code changed.
+- **A second turret on a bus** is to be built, with a restricted firing arc for each turret.
+- **Race laps:** the GM gets a control to correct a lap count by hand; see "Correcting a count" below.
+- Readings from 155 on stay in use but unconfirmed.
 
 ## Race laps over a start/finish line, December 25, 2026 (Issue #28)
 
@@ -9843,8 +9855,14 @@ finish in the same phase are reported as level for the GM to separate.
 154. *Vehicles finishing in the same phase share a place, and the next finisher takes the place after them* (two
      level in 1st, then 3rd).
 
+**Correcting a count** (Sacha, December 25, 2026: yes to a GM control). On a sheet, while a race runs, the GM picks
+an entered vehicle and sets it to not yet over the line, to a number of laps completed, or to finished. A vehicle
+finished by hand takes the place after the finishers so far. A vehicle taken out of the finishers gives its place
+back: those placed after it move up, unless another vehicle shares that place. Counting carries on from the
+corrected figure at the next phase end. Only the encounter's race record changes.
+
 **Limits.** The page's faster ways to play a long race (a second, ten seconds or a lap at a time) are not built.
-The GM cannot yet correct a vehicle's lap count by hand. No live Foundry check was possible; steps are on #186.
+No live Foundry check was possible; steps are on #186.
 
 Rules: `module/rules/race-laps.mjs`. Service: `module/services/race-laps.mjs`. Tests:
 `tests/race-laps.test.mjs`.
