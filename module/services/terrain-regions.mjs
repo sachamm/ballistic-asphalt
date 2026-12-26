@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
+import {foundCover} from "./open-cover.mjs";
 import {wheelPositions} from "../rules/vehicles.mjs";
 import {readFalling} from "../rules/falls.mjs";
 import {readAirborne} from "../rules/airborne.mjs";
@@ -59,7 +60,7 @@ export function climbablesAt(actor,scene,{tokenPose}) {
 export const besideClimb=(shape,region)=>counterTouchesPolygon(shape,region.points,{tolerance:savedPositionTolerance(shape.scale)});
 // A targeted pedestrian's cover and rubble modifier (see pedestrianTarget;
 // `fire: false` for melee).
-export const pedestrianPosture=(token,{tokenPose,fire=true})=>pedestrianTarget(token.actor.system,{inRubble:pedestrianInRubble(token,{tokenPose}),fire});
+export const pedestrianPosture=(token,{tokenPose,fire=true})=>pedestrianTarget(token.actor.system,{inRubble:pedestrianInRubble(token,{tokenPose}),fire,found:foundCover(token,{tokenPose})});
 
 // Foundry's own outline of a Region (the client RegionDocument's polygonTree:
 // every shape converted and combined, holes cut out, as Foundry tests tokens

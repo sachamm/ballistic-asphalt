@@ -2,6 +2,10 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Optional rule, off by default: people on foot can look for cover in open
+  ground (AADA Atlas 4 p. 54). One die gives up to -4 to fire at them until they
+  leave that square, and looking carefully slows them for the turn.
+
 - The personal equipment and tripod weapon lists have a search box, like the
   vehicle equipment list.
 
