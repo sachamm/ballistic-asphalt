@@ -304,3 +304,13 @@ test("crash movement away from an object in continued contact is free to leave",
   assert.equal(terrainOf(wall).dp,24);
   assert.equal(rig.counter.y,560);
 });
+
+test("a skid that spends the last 10 mph stops short of an obstacle beyond its slide",async()=>{
+  const rig=await moving({speed:10});
+  const wall=region("Wall",{kind:"fixedObstacle",dp:30},0,390,600,20);
+  const report=await crashInto(rig,{distance:0.75,deceleration:10});
+  assert.doesNotMatch(report,/Wall|collision tools/);
+  assert.equal(rig.counter.y,425);
+  assert.equal(rig.car.system.speed,0);
+  assert.equal(terrainOf(wall).dp,30);
+});

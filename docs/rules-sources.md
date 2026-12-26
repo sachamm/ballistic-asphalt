@@ -1468,7 +1468,8 @@ A player's own move resolves it; no GM is needed. The GM's control stays for cor
 **Crash movement (#588, decided 2026-12-25 under Sacha's standing instruction).** Classic pp. 15–16, 20–22.
 The ground part of a crash move ends at the first fixed obstacle, arena wall or crash barrier it reaches.
 A roll still ignores road hazards. During a skid the impact uses the original travel direction and speed.
-After the skid the remaining distance uses the new direction and reduced speed. The collision hazard uses
+After the skid the remaining distance uses the new direction and reduced speed. If the skid brings the
+vehicle to rest, it covers no further ground. The collision hazard uses
 the speed at impact and competes with the saved follow-up crash in the usual way. Keep the lower of the
 speed left by the skid and that left by the collision. A scrape during a crash leaves the counter where it
 met the face, without turning it along the object.

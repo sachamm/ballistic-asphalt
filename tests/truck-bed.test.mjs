@@ -134,7 +134,7 @@ async function loadedTruckCrash(change=null) {
 
 test("a crash move into a barrier saves both the spill and the collision stop",async()=>{
   const {truck,report}=await loadedTruckCrash();
-  assert.match(report,/fallen: Girders/);
+  assert.match(report,/open bed 16 spaces over its safe load, 1d6 3 against 3: the load falls, .*fallen: Girders/);
   assert.equal(truck.system.speed,0);
   assert.deepEqual(dropped(truck),["Girders"]);
   assert.equal(saved.collisionContacts[0].status,"applied");

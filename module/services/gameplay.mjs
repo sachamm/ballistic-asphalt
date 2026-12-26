@@ -4261,7 +4261,9 @@ async function resolveCrash(actor,payload,state,user) {
   if(crash.kind==="skid") {
     const skid=Math.min(crash.distance,distance),first=movementPreview(travel,{distance:skid});
     // The rest of the move is ordinary travel: backwards when reversing.
-    first.rotation=geometry.pose.rotation;skidCorner=first;result=movementPreview(first,{distance:distance-skid,reverse:actor.system.speed<0});
+    // No ordinary travel remains if the skid itself stops the vehicle. Flight and falls keep their speed.
+    const stopped=!flight&&!falling&&crash.deceleration>=Math.abs(actor.system.speed);
+    first.rotation=geometry.pose.rotation;skidCorner=first;result=stopped?{...first}:movementPreview(first,{distance:distance-skid,reverse:actor.system.speed<0});
   }
   if(crash.kind==="spin"||(crash.kind==="roll"&&!crash.started))result.rotation=(geometry.pose.rotation+90*crash.direction+360)%360;
   if(crash.fishtail&&!crash.started)result=turnAtCorner(result,crash.fishtail*crash.direction,geometry.length,geometry.width,true);
@@ -6086,13 +6088,13 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
     // planned dropped flags, and verify them against the pre-roll fingerprint.
     const controls=["handling"],exact={};
     const onSpill=({changes,summary})=>{
-      hazardReport+=" "+summary.slice(2)+".";
+      hazardReport+=" "+summary.replace(/^; /,"")+".";
       if(!changes.length)return;
       const [system,items]=JSON.parse(expected.vehicle);
       for(const {_id} of changes)items.find(([id])=>id===_id)[1].dropped=true;
       controls.push("vehicle");exact.vehicle=canonical([system,items]);
     };
-    await commit("the control roll",controls,vehicle=>applyControl(vehicle,result.hazard,2,state,travelHeading,{token:source,impactSpeed:initialSpeed,onSpill,...(moving.surface?{surface:moving.surface}:{})}),exact);
+    await commit("the control roll",controls,vehicle=>applyControl(vehicle,result.hazard,2,state,travelHeading,{token:source,impactSpeed:moving.impactSpeed,onSpill,...(moving.surface?{surface:moving.surface}:{})}),exact);
     // A sideswipe keeps its speed and writes nothing.
     // A stop records its time, as other stops do, so a full stationary turn is
     // recognised later; it also ends any pending T-stop or bootlegger.

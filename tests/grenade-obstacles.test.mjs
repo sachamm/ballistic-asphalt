@@ -175,6 +175,7 @@ test("a GM edit and a blast on the same obstacle are queued, and the blast damag
   release();await edit;
   assert.deepEqual(await blast,["Wall: 3 structural damage, DP 20 to 17"]);
   assert.equal(flagsOf(block).terrain.dp,17);
+  assert.equal(flagsOf(block).terrain.heightFeet,6);
 });
 
 test("a GM edit decided before a queued blast saved is refused rather than overwriting it",async()=>{
