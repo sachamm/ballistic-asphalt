@@ -6,6 +6,7 @@ import {skillCheck} from "./characters.mjs";
 import {fallProfile,fallLandingSpeed} from "./jumping.mjs";
 import {vehicleJumpImpact} from "./boarding.mjs";
 import {finite} from "./validation.mjs";
+import {conscious} from "./personal-effects.mjs";
 
 export const CLIMB_STEP_FEET=3.75;
 // The margin that makes a failure a fall: the "five or more" of a contest (p. 39).
@@ -16,14 +17,26 @@ const NEEDED=7,FEET_PER_INCH=15,tidy=feet=>Math.round(feet*1e6)/1e6;
 export const climbRecord=(data,state)=>data?.climb&&state?.active&&data.climb.encounter===state.id&&data.climb.height>0?data.climb:null;
 /** Whether they are part of the way up, holding on. At the top they stand on what they climbed. */
 export const partWayUp=(data,state)=>{const up=climbRecord(data,state);return Boolean(up)&&up.height<up.top;};
+/**
+ * The climb of someone knocked out part of the way up, who now falls (Sacha, 2026-12-25), or null. Stunned is not
+ * knocked out, and at the top they lie on what they climbed.
+ */
+export const knockedOffClimb=(system,state)=>system.onFoot!==false&&!conscious(system)&&partWayUp(system.pedestrian,state)?climbRecord(system.pedestrian,state):null;
+/** Feet between two bodies, one above the other, each given by its lowest point and its height; 0 where they meet. */
+export const bodyGap=(low,height,otherLow,otherHeight)=>Math.max(0,otherLow-(low+height),low-(otherLow+otherHeight));
+/** Whether their heights overlap: one whose lowest point is level with the other's top is clear of it. */
+export const bodiesMeet=(low,height,otherLow,otherHeight)=>low<otherLow+otherHeight-1e-6&&otherLow<low+height-1e-6;
 export const climbText=up=>`${up.height} of ${up.top} ft up ${up.name}`;
 export const offGroundRefusal=up=>`This character is ${climbText(up)}; climb down first.`;
+
+/** The height a success reaches from here. */
+export const climbGoal=(direction,height,top)=>tidy(direction==="down"?Math.max(0,height-CLIMB_STEP_FEET):Math.min(top,height+CLIMB_STEP_FEET));
 
 /** One check's result. A fall needs height to fall from, and a miss by five or more or a natural 2. */
 export function climbOutcome({direction,dice,level,modifier,height,top}) {
   const result=skillCheck({dice,level,modifier});
   finite(height,"Climbed height",{min:0});finite(top,"Height to climb",{min:0});
-  if(result.success)return {result,falls:false,height:tidy(direction==="down"?Math.max(0,height-CLIMB_STEP_FEET):Math.min(top,height+CLIMB_STEP_FEET))};
+  if(result.success)return {result,falls:false,height:climbGoal(direction,height,top)};
   const falls=height>0&&(dice===2||NEEDED-result.total>=CLIMB_FALL_MARGIN);
   return {result,falls,height:falls?0:height};
 }

@@ -21,9 +21,11 @@ const inRubbleCover=(data,inRubble)=>{const cover=data.cover??"open";return cove
 // Classic p. 37 and the to-hit table: fire at a pedestrian in rubble is at -4;
 // prone in rubble, -5 (p. 38); prone in the open, -1. Melee is not fire
 // (`fire: false`), so the standing -4 is left out there.
+// Classic p. 27: someone wholly behind solid cover with their head up to fire is shot at at -6 in all, lying down or
+// not (Sacha, 2026-12-25): -3 here on top of the -3 every pedestrian has. A melee strike at them keeps its -2.
 export function pedestrianTarget(system,{inRubble=false,fire=true}={}) {
   const data=system.pedestrian??{},cover=choice(data.cover??"open",["open","rubble","peeking","safe"],"pedestrian cover"),rubble=inRubbleCover(data,inRubble);
-  return {blocked:cover==="safe",rubble,modifier:cover==="peeking"?-2:data.prone?(rubble?-5:-1):rubble&&fire?-4:0};
+  return {blocked:cover==="safe",rubble,modifier:cover==="peeking"?(fire?-3:-2):data.prone?(rubble?-5:-1):rubble&&fire?-4:0};
 }
 // Classic p. 37: a pedestrian firing from rubble is braced (+1, the to-hit
 // table's bonus for a pedestrian braced against a solid object).
@@ -123,9 +125,9 @@ export function pedestrianActionRefusal(system,action,state,{participant}) {
   if(system.boarding?.encounter)return "Finish the pending door or boarding action first.";
   if(system.personalOperation?.encounter)return "Finish the pending personal equipment action first.";
   const data=system.pedestrian??{};
-  // Part of the way up something, only climbing moves this character; at the top they may move about on it (#15).
+  // Part of the way up something, only climbing moves this character, so there is no pace to set; at the top they may move about on it (#15).
   const up=climbRecord(data,state);
-  if(up&&(["walkCycle","climbDitch"].includes(action)||partWayUp(data,state)&&["movePedestrian","dropProne","standUp"].includes(action)))return offGroundRefusal(up);
+  if(up&&(["walkCycle","climbDitch"].includes(action)||partWayUp(data,state)&&["movePedestrian","dropProne","standUp","pedestrianPace"].includes(action)))return offGroundRefusal(up);
   if(action==="dropProne"&&resting(data))return "Finish resting before another action.";
   // A ditch climb is a five-phase commitment like standing up: no step, stance or pace change until it ends, and
   // it starts only in a phase without moving, while not resting or standing up.

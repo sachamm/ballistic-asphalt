@@ -17,9 +17,11 @@ import {pedestrianSpeed} from "../rules/pedestrians.mjs";
 import {pedestrianPosture} from "./terrain-regions.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
+import {climbRange,lowestPoint} from "./climb-height.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {SHOOT_OVER_MODIFIER} from "../rules/vehicle-heights.mjs";
 import {targetBearing} from "../rules/geometry.mjs";
+import {hazardInPhase} from "../rules/handling.mjs";
 import {finite} from "../rules/validation.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
 import {areaEffectWeapon,areaSweepDamage,validateSweepCluster,validateCasualtySelection} from "../rules/area-sweeps.mjs";
@@ -154,7 +156,8 @@ export async function areaSweep(actor, payload, state, user, {
     if (posture.blocked) throw new Error(`${target.name ?? target.actor.name} is fully protected by cover.`);
     const second = tokenPose(target).pose;
     const range = Math.hypot(second.x - first.x, second.y - first.y);
-    if (range > (data.maxRange ?? 1000)) throw new Error(`${target.name ?? target.actor.name} is beyond maximum range.`);
+    const distance = climbRange(source, target, range);
+    if (distance > (data.maxRange ?? 1000)) throw new Error(`${target.name ?? target.actor.name} is beyond maximum range.`);
     if (!vehicleArc(first, second, data.mount, actor.system.design.body, {onSidecar: Boolean(data.onSidecar), sidecarSide: actor.system.sidecar?.side ?? actor.system.design.sidecarSide ?? "right"})) throw new Error(`${target.name ?? target.actor.name} is outside the weapon's firing arc.`);
     const origin = {x: first.x * sourceShape.scale, y: first.y * sourceShape.scale};
     const destination = {x: second.x * sourceShape.scale, y: second.y * sourceShape.scale};
@@ -170,7 +173,7 @@ export async function areaSweep(actor, payload, state, user, {
     const {over} = requireOpenLine({source, target, ray, range, state, poseOf: tokenPose, except: sweepIds, turret: data.mount === "turret"});
     // Classic pp. 37, 58: as for a single target.
     const height = shotHeightModifier(source, target, {range, mount: data.mount, items: actor.items.contents});
-    const obscured = cloudLineDistance({...first, z: firerHeight}, {...second, z: counterElevation(target) + targetHeight({pedestrian: true})}, clouds);
+    const obscured = cloudLineDistance({...first, z: firerHeight}, {...second, z: lowestPoint(target) + targetHeight({pedestrian: true})}, clouds);
     if (energy && beamThroughCloud({distance: obscured, infrared: data.infrared}).blocked) {
       throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
     }
@@ -183,7 +186,7 @@ export async function areaSweep(actor, payload, state, user, {
       ownerId: ownerKey(target.actor),
       posture,
       second,
-      range,
+      range: distance,
       obscured,
       height,
       over,
@@ -224,6 +227,7 @@ export async function areaSweep(actor, payload, state, user, {
       skill: vehicleGunnery(gunner.system),
       computer,
       maneuver: local.maneuver ?? 0,
+      hazard: hazardInPhase(local),
       sustained: 0,
       target: "pedestrian",
       visibility: sightPenalty(gunner.system, lit.blinded) + lit.night + vision.paint - cloudSteps(entry.obscured),

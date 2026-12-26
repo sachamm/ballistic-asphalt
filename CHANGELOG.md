@@ -2,6 +2,13 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Three shooting rules from Classic pp. 27-28, as Sacha ruled on 2026-12-25. A
+  hazard met in a phase (debris, a curb, a collision, a hard landing) now takes
+  its difficulty off every shot fired from that vehicle in the same phase, as a
+  maneuver already did. A person the GM marks as peeking from solid cover is
+  shot at at -6 in all, where it was -5. A cycle's rider can be picked as a
+  target from the cycle's side, at -3 besides the cycle's size.
+
 - A sheet with an unsaved change now closes when its record is deleted. It
   used to stay on screen, and its Close button did nothing until the page
   was reloaded.
@@ -14,6 +21,14 @@
 - A sheet no longer creeps down the page when its record changes. With a
   section opened above the reader's place, every update from another player
   or the GM moved the page down by that section's height.
+- A climber's height now counts, as Sacha ruled on 2026-12-25. A vehicle or a
+  runner hits a climber only if the climber's feet are below its top, and passes
+  under otherwise. The height also counts for range, blasts, fire, smoke and gas.
+- Someone knocked out part of the way up a climb falls from there, hurt as by a
+  failed climb. In a saved world, one already unconscious up there falls after
+  the next command.
+- At the top of a climb nobody can step along the outside of what they climbed
+  or onto a heavy arena wall any more. Part of the way up, pace can't be changed.
 - Beacon mines (Compendium, 1990, p. 80), as Sacha ruled on 2026-12-25: a
   guided rocket drawn off to the mines now bursts there, on people on foot
   within its burst. The mine layer with remote control can be bought holding
@@ -52,6 +67,13 @@
 - A jump that a hit in the air has shortened now keeps its arc over the shorter
   distance, so what it then crosses is hit or cleared by height like the rest.
   Before, each crossing was left to the GM.
+- When a fall's impact is resolved, the vehicle's counter is lowered by the
+  fall's height to the ground it fell to, as Sacha ruled on 2026-12-25. What
+  is under it is read at that elevation, and a wall standing there can be
+  picked in the collision controls. It is not lowered below the lowest floor
+  of the scene, so scenes with no elevations saved behave as before; its
+  scene level is not changed, and the report says when to move it. The GM no
+  longer has to set the counter's elevation by hand after a fall.
 - A vaulting or rolling vehicle's height now depends on which side is up: its
   body's height on its wheels or roof, its counter's width on its side, and
   its counter's length when it stands on end.
@@ -125,7 +147,9 @@
   stays where it lies. A dummy plate that harms nothing is sold too. Both
   need the Compendium allowed in the world.
 - Armored coolers and small safes (Compendium, 1990, pp. 85-86): four cargo
-  boxes with their own damage points, which a vehicle fire does not burn.
+  boxes with their own damage points, which a vehicle fire does not burn. An
+  incendiary round or warhead loses against them the points it loses
+  against fireproof armor, as Sacha ruled on 2026-12-25.
 - Remove the unfinished campaign command modules behind the retired "Campaign
   record review" entry. Nothing in play used them. Records a world already
   holds are left untouched and need no migration; see

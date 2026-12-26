@@ -10,6 +10,7 @@ import {settleStairs} from "../rules/pedestrian-stairs.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {runningStep} from "../rules/foot-collision.mjs";
 import {climbRecord,climbText,offGroundRefusal} from "../rules/climbing.mjs";
+import {heightsTouch} from "./climb-height.mjs";
 import {canBeRunInto,runInto} from "./foot-collision.mjs";
 import {counterCorners,overlaps,sweptPoses} from "../rules/geometry.mjs";
 import {resizePedestrianCounters} from "./counters.mjs";
@@ -83,11 +84,12 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   // ground is an ordinary step (Sacha's ruling, 2026-12-24).
   // Movement declined earlier this turn rules the step out, through an explicit
   // marker, since a crawler can decline in a phase that allots it nothing.
-  // At the top of a climb (#15) nothing on the ground is read, and the steps stay on what was climbed or on something
-  // joined to it of the same height; getting off is climbing down.
+  // At the top of a climb (#15) nothing on the ground is read, and each step passes over what was climbed, or something
+  // joined to it of the same height, and ends on it or at its edge; getting off is climbing down.
   const up=climbRecord(data,state),placed=terrainRegionSources(token.parent,token),scenery=sceneTerrainRegions(placed,geometry.scale);
-  const footing=up?scenery.regions.filter(region=>(region.id===up.region||region.climb&&region.climbFeet===up.top)&&besideClimb({...geometry,pose:preview},region)):[];
-  if(up&&!footing.length)throw new Error(`That step leaves ${up.name}. ${offGroundRefusal(up)}`);
+  const side=0.25-2*savedPositionTolerance(geometry.scale),passesOver=region=>path.some(pose=>polygonsOverlapInterior(counterCorners(pose,side,side),region.points));
+  const beside=up?scenery.regions.filter(region=>(region.id===up.region||region.climb&&region.climbFeet===up.top)&&besideClimb({...geometry,pose:preview},region)):[],footing=beside.filter(passesOver);
+  if(up&&!footing.length)throw new Error(beside.length?`That step goes along the outside of ${up.name}. Step onto it first, or climb down.`:`That step leaves ${up.name}. ${offGroundRefusal(up)}`);
   const stood=footing.find(region=>region.id===up.region)??footing[0];
   const sources=up?[]:placed,{regions,unsupported}=up?{regions:[],unsupported:[]}:scenery;
   const rubble=rubbleUnder(regions,[preview]).map(region=>region.name);
@@ -100,13 +102,14 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   if(water.refusal)throw new Error(water.refusal);
   const ditchRefusal=ditchStepRefusal(ditchesLeft(from,to),data.ditchClimb,{encounter:state.id,now:phaseStamp(state),pose:geometry.pose});
   if(ditchRefusal)throw new Error(ditchRefusal);
-  // Arena walls and bunkers (Classic p. 5, #12): a heavy wall can't be climbed, a low wall is crossed without
+  // Arena walls and bunkers (Classic p. 5, #12): a heavy wall can't be climbed, or stepped onto from the top
+  // of a climb; a low wall is crossed without
   // stopping, and entering a bunker's notch makes the pedestrian safe but out of the event.
   const enters=points=>polygonsOverlapInterior(counterCorners(preview,0.25,0.25),points);
   // Only on entering: a pedestrian already overlapping a heavy wall can step out of it, and one the GM brought
   // back to a bunker may walk on inside the notch or out of it.
   const inside=points=>polygonsOverlapInterior(counterCorners(geometry.pose,0.25,0.25),points);
-  const wallRefusal=heavyWallStepRefusal(regions,enters,inside);
+  const wallRefusal=heavyWallStepRefusal(scenery.regions,enters,inside);
   if(wallRefusal)throw new Error(wallRefusal);
   const bunker=regions.filter(region=>region.kind==="bunker"&&enters(region.points)&&!inside(region.points)).map(region=>region.name);
   const waterOrDitchIds=new Set(sources.filter(source=>["water","ditch"].includes(source.terrain?.kind)).map(source=>source.id));
@@ -126,11 +129,15 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   }
   const left=preview.x-0.125,top=preview.y-0.125;
   if(left<0||top<0||(token.parent.width&&left+0.25>token.parent.width/geometry.scale)||(token.parent.height&&top+0.25>token.parent.height/geometry.scale))throw new Error("The step leaves the scene.");
-  const met=[],barred=[],runs=runningStep(actor.system)&&!rubble.length&&!up;
+  const met=[],barred=[],runs=runningStep(actor.system)&&!rubble.length;
   for(const other of token.parent.tokens)if(other.id!==token.id&&other.actor&&["vehicle","driver"].includes(other.actor.type)&&other.actor.system.onFoot!==false&&levelOf(other)===levelOf(token)) {
     const shape=tokenPose(other);
     const reached=path.findIndex(pose=>overlaps(counterCorners(pose,0.25-1e-8,0.25-1e-8),counterCorners(shape.pose,shape.length-1e-8,shape.width-1e-8)));
-    if(reached<0)continue;
+    if(reached<0||!heightsTouch(token,other))continue;
+    // Someone already in the same space, such as a climber who fell onto a person or a vehicle, may step clear of it.
+    // A step can't always clear a car in one go, so one that heads away from its middle is enough.
+    const away=pose=>Math.hypot(pose.x-shape.pose.x,pose.y-shape.pose.y);
+    if(reached===0&&(!overlaps(counterCorners(preview,0.25-1e-8,0.25-1e-8),counterCorners(shape.pose,shape.length-1e-8,shape.width-1e-8))||away(preview)>away(geometry.pose)+1e-6))continue;
     (runs&&other.actor.uuid!==actor.uuid&&canBeRunInto(other,state)?met:barred).push({other,reached,shape});
   }
   const first=list=>list.reduce((best,next)=>!best||next.reached<best.reached?next:best,null),struck=first(met),bar=first(barred);
@@ -157,8 +164,8 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
     throw error;
   }
   const terrainNotes=[...(halved?[`${HALF_SPEED_NOTE}: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}`]:[]),...(ditchesLeft(from,to).length?[`climbed out of ${ditchesLeft(from,to).map(ditch=>ditch.name).join(", ")}`]:[]),...(bunker.length?[`entered the pedestrian bunker ${bunker.join(", ")}: safe, but out of the event until the GM changes their cover`]:[])];
-  const above=up?[`${climbText(up)}, so nothing on the ground is checked; the GM resolves anything up there`]:[];
-  const reports=[...terrainNotes,...notes,...above,...(up?[]:await afterMove(actor,token,path,state))];
+  const above=up?[`${climbText(up)}, so nothing on the ground is checked, only fire, smoke and gas that reach that high`]:[];
+  const reports=[...terrainNotes,...notes,...above,...await afterMove(actor,token,path,state)];
   state.movementStarted=true;await saveEncounter(state);
   const moved=rubble.length?`through rubble (${rubble.join(", ")}); no further movement this turn`:`${spent+0.25}/${allowance} this phase`;
   return `${actor.name}: moved one quarter-inch square${rubble.length?" ":"; "}${moved}.${reports.length?` ${reports.join("; ")}.`:""}`;

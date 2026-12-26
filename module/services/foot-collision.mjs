@@ -3,7 +3,6 @@
 // and everything is read again; the runner's stop is then saved, and one save of the encounter records the contact and
 // queues both injuries, which apply as any queued hit does, so an interrupted one never applies twice.
 import {footCollisionDamage,footCollisionDice,footImpact,movingPerson} from "../rules/foot-collision.mjs";
-import {climbRecord} from "../rules/climbing.mjs";
 import {ramFormula} from "../rules/collision-preview.mjs";
 import {assertContactCapacity,findContact,markContactApplied,recordContact} from "../rules/collision-contact.mjs";
 import {confirmedWrite,levelOf} from "./evening-out.mjs";
@@ -13,8 +12,8 @@ const COVERED=["safe","peeking"];
 const nameOf=token=>token.name??token.actor.name;
 const facts=value=>JSON.parse(JSON.stringify(value??null)),same=(a,b)=>sameFacts(facts(a),facts(b));
 
-/** Whether a runner's step into this counter's square is a collision; otherwise the step is refused, as for a walker. */
-export const canBeRunInto=(token,state)=>token.actor.type==="driver"&&state.participants.includes(token.actor.uuid)&&token.actor.system.medical?.dead!==true&&!climbRecord(token.actor.system.pedestrian,state)&&!COVERED.includes(token.actor.system.pedestrian?.cover);
+/** Whether a runner's step into this counter's square, at its height, is a collision; otherwise the step is refused, as for a walker. */
+export const canBeRunInto=(token,state)=>token.actor.type==="driver"&&state.participants.includes(token.actor.uuid)&&token.actor.system.medical?.dead!==true&&!COVERED.includes(token.actor.system.pedestrian?.cover);
 
 /** `speed`: the runner's, after any halving in deep water; `otherSpeed` applies the same to the other person's. */
 export async function runInto(runner,token,other,{dx,dy,speed,otherSpeed},state,{tokenPose,saveRunner,roll,rollReport,ensureHitStore,headStarted,saveEncounter,encounter,resolveQueueHead,clearHitRecords}) {

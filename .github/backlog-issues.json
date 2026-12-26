@@ -323,7 +323,7 @@
     },
     {
       "id": "b565b070df990aa47e5f",
-      "title": "Audit acquired scans for completeness and printed/PDF page mappings; verify numeric data and filtering decisions against rendered pages before implementation",
+      "title": "Audit reference editions for completeness and printed/PDF page mappings; verify numeric data and filtering decisions against rendered pages before implementation",
       "repository": "sachamm/ballistic-asphalt",
       "issue": 25,
       "url": "https://github.com/sachamm/ballistic-asphalt/issues/25",

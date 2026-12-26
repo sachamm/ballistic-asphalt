@@ -1931,6 +1931,25 @@ replaces the earlier rule that a vehicle in the air passes over everything.
 - *Where the ground is.* A counter saved at the same elevation as the falling
   one stands on the ground below the drop, because many scenes save no
   elevations. Counters saved at different elevations are compared by those.
+- *Where the counter is after it lands.* **Ruled by Sacha, December 25,
+  2026:** at landing the counter's saved elevation is lowered by the fall's
+  height, to the ground it fell to. The road, terrain, walls and counters
+  under it are then read at that elevation, and a wall standing on that
+  ground is offered by the collision controls. The counter and the vehicle
+  are separate documents, so the landing first lowers the counter in one
+  Token update that also marks the fall on it (`flags.ballistic-asphalt.landedFall`,
+  the fall's id and the feet lowered), read back before the fall record is
+  removed. A repeat that finds the mark lowers nothing; if the record's
+  removal fails the counter is put back (`lowerCounter` in
+  `module/services/falls.mjs`). *Our reading, for Sacha to confirm:* the
+  counter is not lowered below the lowest floor of the scene's levels. A
+  scene with no elevations saved therefore keeps the counter where it is,
+  which is where the reading above already puts the ground. When the fall
+  would end below that floor the GM is told how far and sets the elevation
+  if the ground really is lower. The landing does not change the counter's
+  scene level; when it ends below that level's floor the GM is told to move
+  the counter to the level it landed on. A wall the vehicle came down onto that stands wholly above the
+  landing elevation is still reported to the GM.
 - *A vault.* Page 18 gives only the 1 to 6 inches it flies. **Sacha's ruling,
   December 25, 2026:** it follows the arc of a 45 degree launch, so its height
   in inches is the distance flown times (1 − distance flown ÷ whole distance).
@@ -4806,8 +4825,8 @@ Rendered Classic pp. 27–28, 44–45 and 55 support individual pedestrian targe
 their three-point targeting penalty, prone/cover adjustments, phase-end injury
 and minimum one point on a successful weapon hit. The occupied quarter-inch
 square supplies the firing point. GM scene-cover choices distinguish open ground,
-prone rubble (five-point penalty), peeking from solid cover (two), and complete
-protection. Prone open-ground targets impose one additional point. Scene walls
+prone rubble (five-point penalty), peeking from solid cover (three, so -6 with the
+pedestrian's own), and complete protection. Prone open-ground targets impose one additional point. Scene walls
 and vehicle obstruction also retain their ordinary line-of-fire checks. Seated
 tokens cannot be selected as exposed pedestrian targets. Projected spikes apply
 their extra four-point direct-fire penalty, roll ordinary damage and create no
@@ -6189,19 +6208,23 @@ a 10 take them 11.25 ft up in three turns. A 3 then misses by 5: they fall 11.25
 This covers climbing falls only. Falling damage to people in general is still open (see "Explicit GM personal-fall
 amount").
 
-**Our readings, for Sacha to confirm or change.**
+**Sacha's rulings on the first version, December 25, 2026.**
+1. Someone knocked out part of the way up falls from the height reached, hurt as by a failed climb.
+2. A climber's lowest point, against a vehicle's height, decides whether they collide, and it counts for range, blasts,
+   fire and smoke. See "A climber's height" below.
+3. The readings below stand.
+
+**Our readings, all confirmed by Sacha on December 25, 2026.**
 - *The last climb* is shorter when the height isn't a multiple of 3.75 ft.
 - *Starting.* The climber stands, not sprinting, resting, carrying an obstacle or on stairs, and hasn't moved or fired
   this turn. A failure on the ground is never a fall.
-- *Part of the way up* they can't step, drop prone, board a vehicle or handle an obstacle. They may still fire in a turn
-  without a check.
+- *Part of the way up* they can't step, change pace or drop prone. They may still fire in a turn without a check.
 - *At the top* they may step about on what they climbed, and onto anything climbable of the same height that joins it.
-  Water, ditches and rubble on the ground don't affect those steps. Leaving it means climbing down. This is how a fence is crossed:
-  up, a step across, and down.
-- *Others.* Nobody runs into a climber from the ground, and a vehicle's path past one is reported for the GM instead of
-  being applied. Range, blasts, fire and smoke ignore the height.
-- *Knocked out.* Someone who passes out up there stays where they are until the GM decides. The GM's **Put on the ground**
-  takes any climber down without a roll or damage.
+  Each step passes over it and ends on it or at its edge, so nobody walks along its outside. A heavy arena wall stops
+  them, as on the ground. Water, ditches and rubble below don't affect those steps. Leaving it means climbing down. This
+  is how a fence is crossed: up, a step across, and down.
+- *Off the ground at all*, part of the way up or at the top, they can't board a vehicle, handle an obstacle or walk a cycle.
+- *The GM's* **Put on the ground** takes any climber down without a roll or damage.
 - *Between encounters* no height is kept.
 - *No height on the map* refuses the climb before any roll. A Region saved with only a grade keeps working for the plain
   check.
@@ -6210,7 +6233,51 @@ amount").
 movement and firing action, and any fall. The injury is queued in one save of the encounter, so it can't apply twice; if
 that save fails, the report tells the GM the amount to record.
 
-Pure rules: `module/rules/climbing.mjs`. Service: `module/services/climbing.mjs`. Tests: `tests/climbing.test.mjs`.
+#### Knocked out part of the way up
+
+They fall as soon as the command or phase end that knocked them out is done, and land prone. The dead land without a
+roll. Someone only stunned holds on, and someone at the top lies where they are. In a world saved before this rule, a
+climber already unconscious part of the way up falls after the next command. One save of the encounter records the fall
+and queues the injury; the landing is then written. If that write fails it is tried again after the next command, and
+nothing is rolled or applied twice.
+
+#### A climber's height
+
+Sacha's ruling 2 above. A climber's lowest point is the height they have climbed, over their counter's own elevation. They
+are 5 ft tall from there, as in lines of fire. Heights are compared only where someone is up a climb; everything else is
+as it was.
+
+- *Vehicles.* A vehicle on the ground hits a climber whose lowest point is below its top, exactly as it hits anyone on
+  foot. Otherwise it passes under, and the report says so. Its top is `vehicleHeightFeet`. A falling or jumping vehicle
+  hits a climber where their heights meet.
+- *Runners* are 5 ft tall, so they run into someone 3.75 ft up and pass under anyone higher. Walkers may pass under too.
+- *Smoke, gas and fire* reach 10 ft above the floor they lie on, as clouds do for lines of fire. That covers tear gas,
+  paint, burning oil, flame clouds and bursting smoke clouds. A climber is in one if their lowest point is below its top
+  and their head above its floor, by the elevation saved on their counter.
+- *Lines of fire* run to and from the climber's real height, through clouds or over them. The penalty for a higher
+  target and the limit on steep shots (p. 37) count it. A miss at or by a climber doesn't carry on, as it wasn't level.
+
+**Our readings where the rules had no height. Not yet confirmed.**
+- *Range* to or from a climber is the straight line between the two lowest points, at 15 ft to the inch. A steep shot's
+  limit still uses the distance on the map, as p. 37 does. A throw or launch by a climber is measured the same way, and
+  they can't set a grenade down on the ground by hand.
+- *Blasts.* A grenade, mine or exploding vehicle is on the ground, and its reach is measured in a straight line to the
+  nearest part of the climber, counting the elevation saved on the counter it came from or went off at. A mine
+  or cloud bomb on the road is at its level's floor. A missile that comes down short counts as on the ground under the climber. A burst on a climber, or
+  a grenade still in their hands, is at their lowest point, so people below may be out of its reach. An exploding vehicle and a bursting cloud are as tall as they are.
+- *What lies on the ground* (oil, spikes, mines, ice) does nothing to someone up a climb. A mine's burst still can.
+- *Hand to hand.* A blow, or a vehicle's blades in passing, needs the two heights to meet.
+- *Hit but awake*, a climber holds on.
+- *In the way.* A climb is refused, before any roll, if it would bring the climber into someone's space. After a fall
+  onto a person or a vehicle, anyone in the same space may step clear, or head away from its middle if one step
+  isn't enough.
+
+**Not changed.** Vehicles, people and walls between two others still block a shot or shield from a blast at any height,
+except that a turret fires over shorter vehicles (#37), and a climber counts as tall as they stand there.
+A thrown grenade still lands on the ground, not on top of what was climbed.
+
+Pure rules: `module/rules/climbing.mjs`. Services: `module/services/climbing.mjs` and
+`module/services/climb-height.mjs`. Tests: `tests/climbing.test.mjs` and `tests/climber-height.test.mjs`.
 
 ## Contests of skill
 
@@ -6279,19 +6346,13 @@ pure deterministic helpers in `module/rules/grenades.mjs`; implementation
 conventions where Classic leaves operational detail open are explicitly
 distinguished below:
 
-- **Moving-vehicle grenade throws (`vehicleVelocityVector`, `vehicleGrenadeThrow`,
-  `vehicleGrenadeLanding`):** Classic p. 35 establishes the `-2` moving-vehicle
+- **Moving-vehicle grenade throws (`vehicleGrenadeThrow`):** Classic p. 35 establishes the `-2` moving-vehicle
   throw penalty, point-blank (`< 1"`) `+4` and ordinary `-Math.floor(range / 4)`
   range modifiers, five-inch thrown range, no automatic adjacent-square
-  placement from a vehicle, and natural 2–3 inside-vehicle mishaps. Classic
-  pp. 7–8 and 34 establish the 10 mph = 1 inch per turn (5-phase / 1-second)
-  scale. Adding the vehicle's flight-window velocity carry
-  (`(speed / 10) * (phases / 5)` along vehicle heading, enabled by default via
-  `applyVelocity: true`), computing relative throw range and scatter around
-  `carriedOrigin` (with short-scatter clamped at `carriedOrigin`, including
-  zero-relative-range drops onto `carriedOrigin`), and placing natural 2–3
-  mishaps at `carriedOrigin` are explicit implementation choices for this
-  profile rather than verbatim Classic formulas.
+  placement from a vehicle, and natural 2–3 inside-vehicle mishaps. Sacha's
+  ruling, December 25, 2026 (#17): grenades target a square or object, and the
+  speed of the thrower's vehicle is irrelevant to where they go. Only the
+  printed `-2` depends on it.
 - **In-flight solid-object history (`grenadeFlightSegment`,
   `recordGrenadeFlightObstacles`, `resolveGrenadeFlightHistory`):** Classic
   pp. 34–35 establish five-phase flight, reflected timer-fuse bounces
@@ -6339,16 +6400,15 @@ attached-sidecar passenger) in an active encounter. Sources and choices:
   current maneuver and crash fire penalties apply, as they do for the vehicle
   grenade launcher.
 - Range, deviation axes and the never-behind-the-thrower clamp use the counter
-  centre at the moment of the throw (`vehicleGrenadeThrow` with
-  `applyVelocity: false`). The optional velocity-carry convention in that helper
-  is an implementation choice that Classic does not state, so it stays unused.
-  The thrower's own counter is not treated as a solid object along the flight.
+  centre at the moment of the throw. The vehicle's speed never carries the
+  grenade along (Sacha's ruling, December 25, 2026, #17). The rules helper once
+  had an option for that; no throw in play ever used it, and it is removed, so
+  a grenade saved in flight needs no change. The thrower's own counter is not treated as a solid object along the flight.
 - Classic gives no mechanical outcome for the inside-vehicle mishap. A natural
   2 or 3 records the grenade as inside the vehicle at the counter's current
   position. Sacha decided its effects on 2026-12-23; see "Grenades dropped
   inside the vehicle" below.
-- Not yet covered: velocity carry (live in-flight obstacle history is described
-  below) and status payloads gated on #19. Picking up a grenade from the ground
+- Live in-flight obstacle history is described below. Picking up a grenade from the ground
   is described under "Picking up a live grenade" below. `tests/grenade-vehicle-throws.test.mjs`
   covers the saved workflow in the gameplay fixture. It has not been verified
   live in Foundry v14.
@@ -12133,6 +12193,8 @@ jump meets them. A falling or vaulting vehicle hits those whose height it is at,
 on. People a jump's path crosses are named for the GM until the height of a jump is ruled. See "Hitting things while
 falling or jumping".
 
+**Someone up a climb** is hit only if their lowest point is below the vehicle's top; see "A climber's height".
+
 **Left to the GM, with a message.** A person in cover; a person already under the counter when the move begins; a
 person a jump's path crosses; anyone past the point where control was lost. The GM's vehicle
 collision control now takes a person on foot as its target and resolves the same hit. The GM also moves the person's
@@ -12198,7 +12260,7 @@ damage modifier at 1/5. It leaves out how one starts, its type and its speed.
 **Example.** Two people running at each other at 12.5 mph meet at 25 mph, so one die is rolled: a 5 or 6 costs each of
 them 1 point. At 17.5 mph each it is 35 mph and two dice.
 
-**Our readings, for Sacha to confirm or change.**
+**Our readings, all confirmed by Sacha on December 25, 2026.**
 - *Direction.* A person has no facing, so the way they are going is that of their last step, if it was within the last
   five phases and they haven't stopped, fired or finished moving since. Someone who can't move now (unconscious,
   resting, getting up, boarding or busy with a task) counts as standing still. Within 45 degrees of the runner's own way is
@@ -12208,7 +12270,8 @@ them 1 point. At 17.5 mph each it is 35 mph and two dice.
 - *Staying in contact.* As on p. 20, two people still beside each other after a collision don't collide again. That ends
   at the end of a phase in which they have parted.
 - *Who.* Anyone alive on foot in the encounter, lying down or unconscious included. The step stays refused into a dead
-  person, someone in complete cover or peeking, and someone outside the encounter.
+  person, someone in complete cover or peeking, and someone outside the encounter. Someone up a climb is hit only if
+  their lowest point is below the runner's 5 ft ("A climber's height").
 - *Not running.* Someone carrying an obstacle, and a step through rubble.
 - *Deep water* halves the speeds counted, as it does the movement.
 - If a step reaches several people, the first one reached is hit.
@@ -12555,20 +12618,27 @@ Read from the page images. Four cargo boxes with damage points of their own, ent
 **Sacha's ruling, December 25, 2026.** The safes' "30 points of armor" are entered as 30 DP of the box, like the
 coolers' printed DP: confirmed.
 
-**Reading, with Sacha.**
-- Flame weapons damage the boxes as they do any other part. Fireproof here means the vehicle's own fire does not
-  burn them, which is what fireproof armor means elsewhere in the rules. Asked on December 25, 2026, Sacha said
-  the boxes should take flame-weapon damage as fireproof armor does. Page 50 gives fireproof armor no reduction:
-  it takes full damage from every weapon, flamethrowers named among them, and only stops the fire roll until it is
-  breached. The game does the same, so nothing is changed here; the one lower number, an incendiary round's point
-  less against fireproof armor (p. 81), is not applied to the boxes. Passed back to Sacha.
+**Sacha's ruling, December 25, 2026: the boxes take flame weapons as fireproof armor does.** Page 50 gives
+fireproof armor no reduction against flame weapons: it takes full damage from every weapon, flamethrowers named
+among them, and only stops the fire roll until it is breached. The one lower number is on p. 81: an incendiary round
+does a point less to fireproof armor, and an incendiary warhead loses its extra point a die. So:
+- A flamethrower, a laser and every other weapon do full damage to a cooler or safe, as before.
+- An incendiary round or warhead loses those same points on reaching a cooler or safe (`fireproofLess` in
+  `damageLayers`, `module/rules/combat.mjs`; `boxLess` in `module/services/gameplay.mjs`). The lost points are not
+  passed on to what lies behind the box.
+- The points are lost once for a hit, however many boxes it reaches; a box with no damage points left takes none
+  off. If fireproof armor on the struck side already took them, the box takes the
+  rest in full. Our reading.
+- A box is struck by a shot when it is carried as cargo, as other carried gear is. Cargo on a cycle is not reached
+  by shots in this system, so this does not arise there.
+- The vehicle's own fire still does not burn the boxes.
 
 **Not entered.** The cargo safe (p. 85) weighs 12,000 lb and takes 15 spaces, so it fits only the large vehicles of
 #28; its refrigeration, air supply and self-destruct options wait with it. A cooler as a float for people in the
 water is not modelled.
 
-Saved worlds are unchanged: four new catalogue entries and one new optional flag. Tests:
-`tests/compendium-carried-gear.test.mjs`.
+Saved worlds are unchanged: four new catalogue entries and one new optional flag; the ruling on incendiary
+rounds reads that same flag. Tests: `tests/compendium-carried-gear.test.mjs`, `tests/fireproof-boxes.test.mjs`.
 
 ## Three movement rulings: braking crashes, 7.5 mph and equal speeds (Classic 2014 pp. 7-9 and 17; issue #34)
 
@@ -12752,6 +12822,38 @@ driver sits inside a body rather than astride. A sidecar has no driver, so it ha
 
 Saved worlds load as before: one new design field, blank (which means left) by default, and two new fields in the build
 record. Nothing is migrated. Tests: `tests/driver-side.test.mjs` and `tests/refit-followups.test.mjs`.
+
+## Small targets and hazards in a shot (Classic 2014 pp. 15, 26-28; issue #34)
+
+Read from the page images. **Sacha's rulings, December 25, 2026,** on questions the rules check raised in its firing group.
+
+**Head up behind cover (p. 27): -6.** Someone wholly behind solid cover with their head up to fire is shot at at -6 in
+all: the pedestrian's -3 and 3 more for the GM's "peeking" mark, which was 2. Lying down or standing makes no
+difference. A melee strike is not a shot and keeps its -2.
+
+**A hazard costs the shot its difficulty (pp. 27-28).** A hazard the vehicle meets comes off every shot fired from it
+later in the same phase, as a maneuver's difficulty already did. This covers vehicle, hand and tripod weapons, area
+sweeps, grenades thrown or launched from aboard, and searchlights. The report shows it as `hazard`.
+- The difficulty is the one the control roll used: road conditions add to it and heavy-duty shock absorbers take from it.
+- Debris, obstacles, curbs, collisions, tire losses, jump landings and a hazard the GM enters all count.
+- Damage from the phase's own fire doesn't: page 25 applies all of a phase's fire together at its end, after the shots.
+- *Our readings, open for Sacha:* two hazards in one phase add up, and a hazard adds to a maneuver, since page 26 makes
+  all the modifiers cumulative. As for maneuvers, it counts for everyone firing from the vehicle, not only the driver.
+
+**A cycle's rider as a target (p. 27): -3, from the side only.** The attack forms for vehicle, hand and tripod weapons
+have a "Cycle rider" target part. It needs the cycle's left or right facing with the firer in that side's arc. The cycle's size (-2 from the side)
+counts too, as in the page's own example of a cycle's tire.
+- A hit strikes the rider with no roll on the side table (p. 26). What is left over can still reach a sidecar on the
+  far side, and the hit is a hazard for the cycle by its damage, as when the table picks the driver.
+- A shot at the rider isn't split with a sidecar on the near side, as one at a tire isn't.
+- *Our readings, open for Sacha:* a rider is a person, so a hand weapon does its full damage even if it can't hurt a
+  vehicle, and the automatic hit on a parked vehicle at point-blank range doesn't apply. Antipersonnel rounds don't
+  double, since that is for people on foot. A trike has no rider to aim at: its driver sits inside.
+- A lamppost (-6) and a building (+10) wait for the buildings work.
+
+Saved worlds load as before. A vehicle's turn state gains a `hazard` note with its phase, and it means nothing in any
+other phase. Rules: `module/rules/handling.mjs`, `module/rules/pedestrians.mjs` and `module/rules/combat.mjs`.
+Tests: `tests/shot-rulings.test.mjs`.
 
 ## A sidecar's top armor (Classic 2014 p. 52; issue #34)
 

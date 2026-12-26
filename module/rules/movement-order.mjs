@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Who moves before whom within a phase (Classic p. 8). Faster movers finish first. Between vehicles at the same speed,
-// the one whose driver has the faster reflexes chooses when to move (Sacha's ruling of 2026-12-25: the game enforces
-// it). It moves when it likes, or lets the others go first; until it does either, they wait.
+// Who moves before whom within a phase (Classic p. 8). Faster movers finish first. When two vehicles are equally
+// fast, the driver with the better reflex roll picks the moment (Sacha's ruling of 2026-12-25: the game enforces
+// it). That vehicle moves when it likes, or lets the others go first; until it does either, they wait.
 // The reflexes compared are the whole reflex roll saved at the start of the fight (p. 9): die, skill and modifiers.
 import {controllerId} from "./substitute-driver.mjs";
 import {controlsAvailable} from "./personal-effects.mjs";
