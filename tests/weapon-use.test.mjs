@@ -47,6 +47,8 @@ NOT_WEAPON_USE.add("purchaseSuspension");
 NOT_WEAPON_USE.add("removeSidecar");
 // A mechanic changes a fused mine layer's arming time between fights (#27).
 NOT_WEAPON_USE.add("setFuseArming");
+// A mechanic reloads a weapon from a bulk ammunition box between fights (#27).
+NOT_WEAPON_USE.add("reloadFromBox");
 // The GM takes armor points off into the parts inventory (#23).
 NOT_WEAPON_USE.add("removeArmor");
 // The GM changes a vehicle's plastic armor type (#23).
@@ -65,6 +67,8 @@ NOT_WEAPON_USE.add("cycleFallMark");
 for(const name of ["fallStart","fallImpact"])NOT_WEAPON_USE.add(name);
 // The GM's hit-recovery commands (#164).
 for(const name of ["acknowledgeReconciliation","discardPendingHit"])NOT_WEAPON_USE.add(name);
+// Loading a stock design preset in the vehicle designer between encounters (#533).
+NOT_WEAPON_USE.add("stockDesign");
 
 test("every dispatcher action is classified as weapon use or not",()=>{
   const services=new URL("../module/services/",import.meta.url);

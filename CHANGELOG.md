@@ -18,6 +18,12 @@
   area-effect gun that spends half a power unit as well as a round on every
   shot. It cannot fire without a working power supply and power to draw.
 
+- New from the Compendium (p. 88): the bulk ammunition box. It carries up to
+  two full loads of rounds for one weapon in a fireproof 5-point box. Between
+  encounters, buy rounds into it from Campaign service, and have a mechanic
+  reload a weapon from it as a Trivial job at no charge. A destroyed box's
+  rounds are lost, and volatile ones then count in a vehicle fire.
+
 - The optional Catalog from Hell rule now covers falls and drops over an edge
   as well as jumps, and its setting is named "Jumps and falls from Catalog
   from Hell (1992) (optional rule)". When on, a vehicle goes over an edge once

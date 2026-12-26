@@ -4,6 +4,20 @@ import assert from "node:assert/strict";
 import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../module/rules/conditions.mjs";
 import {crashResult} from "../module/rules/handling.mjs";
 
+test("road shoulder adds D1 to maneuvers only, with no hazard, handling, crash or wear penalties (Classic p. 6; #583)",()=>{
+  const design={body:"midsize",suspension:"heavy",tire:"standard"},shoulder={surface:"shoulder"};
+  assert.deepEqual(roadConditions(shoulder),{surface:"shoulder",weather:"dry",bank:"flat"});
+  for(const kind of ["bend","swerve","drift","controlledSkid","controlledSwerve","pivot","bootlegger","tStop","brake"])assert.equal(conditionDifficulty(shoulder,{kind,angle:15,drift:0.25}),1,kind);
+  assert.equal(conditionDifficulty(shoulder,{kind:"hazard"}),0);
+  assert.equal(conditionDifficulty(shoulder),0);
+  assert.equal(conditionDifficulty(shoulder,{kind:"straight"}),0);
+  assert.equal(conditionDifficulty({surface:"shoulder",weather:"lightRain"},{kind:"bend",angle:15}),2);
+  assert.equal(conditionDifficulty({surface:"shoulder",weather:"lightRain"},{kind:"hazard"}),1);
+  assert.equal(terrainHandling(design,shoulder),0);
+  assert.equal(terrainCrashModifier(shoulder),0);
+  assert.equal(offroadWearChecks(design,shoulder,60),0);
+});
+
 test("road conditions distinguish maneuvers from hazards and never penalize straight travel",()=>{
   assert.deepEqual(roadConditions(),{surface:"paved",weather:"dry",bank:"flat"});
   assert.equal(conditionDifficulty({surface:"offroad"},{kind:"bend",angle:15}),1);

@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Walking a cycle forward, or pushing it back, from beside it (Sacha's house rule, 2026-12-25; issue #15). Nothing is
-// held between turns: each command is one square, and letting go needs no action.
+// Walking a cycle forward, or pushing it back, from beside it (Sacha's house rule, 2026-12-25; issue #15, #598).
+// Nothing is held between turns: each command is one square, and letting go needs no action.
 import {pedestrianActionRefusal,pedestrianAllowance,pedestrianPhase,pedestrianSpeed,pedestrianSpent} from "../rules/pedestrians.mjs";
-import {walkerRefusal,walkedCycleRefusal,walkShift,WALKABLE_GROUND,WALK_STEP} from "../rules/walk-cycle.mjs";
+import {walkerRefusal,walkedCycleRefusal,walkShift,walkedCycleTerrainRefusal,walkerTerrainCheck,WALK_STEP} from "../rules/walk-cycle.mjs";
 import {CYCLE_PUSH_SPEED} from "../rules/cycles-trikes.mjs";
 import {besideDoor} from "../rules/boarding.mjs";
 import {wheelsDisabled} from "../rules/movement-readiness.mjs";
 import {movementSchedule} from "../rules/movement.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {counterCorners,overlaps,sweptPoses} from "../rules/geometry.mjs";
-import {polygonsOverlapInterior} from "../rules/terrain.mjs";
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 import {edgeCrossing} from "../rules/edges.mjs";
+import {phaseStamp} from "../rules/hazards.mjs";
 import {savedPositionTolerance} from "../rules/fixed-obstacle-collision.mjs";
 import {choice} from "../rules/validation.mjs";
 import {terrainRegionSources,settleSurfaceRegion} from "./terrain-regions.mjs";
@@ -27,10 +27,12 @@ const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const clone=value=>foundry.utils.deepClone(value??{});
 const EDGE=1e-8;
 
-// Everything the square's path would run into; the GM moves the counters where one of these is right to cross.
-function clearPath(scene,counters) {
+// Everything the square's path would run into: scene border, other counters, scene edges, and terrain that
+// either the cycle or the person walking beside it cannot cross (#598). Returns the walker's terrain notes.
+function clearPath(scene,counters,person,state) {
   const names=new Set(counters.map(({token})=>token.id));
-  for(const {token,shape,path} of counters) {
+  let walkerTerrain={refusal:null,rubble:[],leftDitches:[],waded:[]};
+  for(const [index,{token,shape,path}] of counters.entries()) {
     const boxes=path.map(pose=>counterCorners(pose,shape.length-EDGE,shape.width-EDGE)),end=boxes.at(-1),rect=scene.dimensions?.sceneRect??scene,left=(rect.x??0)/shape.scale,top=(rect.y??0)/shape.scale;
     if(end.some(({x,y})=>x<left||y<top||(rect.width&&x>left+rect.width/shape.scale)||(rect.height&&y>top+rect.height/shape.scale)))throw new Error("That square leaves the scene.");
     for(const other of scene.tokens)if(!names.has(other.id)&&other.actor&&levelOf(other)===levelOf(token)&&["vehicle","driver"].includes(other.actor.type)&&other.actor.system.onFoot!==false) {
@@ -38,11 +40,17 @@ function clearPath(scene,counters) {
       if(boxes.some(box=>overlaps(box,corners)))throw new Error(`${other.name??other.actor.name} is in the way.`);
     }
     const {regions}=sceneTerrainRegions(terrainRegionSources(scene,token),shape.scale);
-    const blocked=regions.find(region=>!WALKABLE_GROUND.includes(region.kind)&&boxes.some(box=>polygonsOverlapInterior(box,region.points)));
-    if(blocked)throw new Error(`${blocked.name} is in the way. A cycle is walked over open ground only; elsewhere the GM moves the counters.`);
+    if(index===0) {
+      const blocked=walkedCycleTerrainRefusal(regions,path,shape);
+      if(blocked)throw new Error(blocked);
+    } else {
+      walkerTerrain=walkerTerrainCheck(regions,path,{ditchClimb:person.system.pedestrian?.ditchClimb??null,encounter:state.id,now:phaseStamp(state)});
+      if(walkerTerrain.refusal)throw new Error(walkerTerrain.refusal);
+    }
     const starts=counterCorners(shape.pose,shape.length,shape.width),ends=counterCorners(path.at(-1),shape.length,shape.width);
-    if(levelEdges(token,shape.scale).edges.some(edge=>starts.some((corner,index)=>edgeCrossing(edge,corner,ends[index])!==0)))throw new Error("A scene edge is in the way; the GM moves the counters.");
+    if(levelEdges(token,shape.scale).edges.some(edge=>starts.some((corner,cornerIndex)=>edgeCrossing(edge,corner,ends[cornerIndex])!==0)))throw new Error("A scene edge is in the way; the GM moves the counters.");
   }
+  return walkerTerrain;
 }
 
 export async function walkCycle(person,payload,state,user,{tokenFor,tokenPose,occupants,offGround,phaseKey,localState,saveEncounter,afterMove,processZones,refresh}) {
@@ -77,13 +85,13 @@ export async function walkCycle(person,payload,state,user,{tokenFor,tokenPose,oc
   const shift=walkShift(shape.pose.rotation,direction,shape.scale);
   const moved=({pose,scale})=>({...pose,x:pose.x+shift.x/scale,y:pose.y+shift.y/scale});
   const counters=[{token,shape},{token:foot,shape:own}].map(entry=>({...entry,tokenPose,to:moved(entry.shape),path:sweptPoses(entry.shape.pose,moved(entry.shape))}));
-  clearPath(scene,counters);
+  const walkerTerrain=clearPath(scene,counters,person,state);
   const patches=counters.map(({token:counter})=>({_id:counter.id,x:counter.x+shift.x,y:counter.y+shift.y}));
   verifyNativeTokenMovement(token,{x:patches[0].x,y:patches[0].y,rotation:token.toObject(true).rotation});
   // The person's record holds the whole move, the turn's firing action and which cycle it was, in one write; both
   // counters then move in one update. The usual read-back decides what was saved.
   const data=person.system.pedestrian??{},prior={pedestrian:clone(data),lastFired:person.system.lastFired??""};
-  const next={lastFired:turn,pedestrian:{...clone(data),ditchClimb:null,movedPhase:pedestrianPhase(state),phase:pedestrianPhase(state),spent:WALK_STEP,movementTurn:turn,turnMoved:WALK_STEP,turnBudget:WALK_STEP,walkedCycle:{turn,vehicle:cycle.uuid},trace:[...(data.trace??[]),...counters[1].path]}};
+  const next={lastFired:turn,pedestrian:{...clone(data),...(walkerTerrain.rubble.length?{rubbleTurn:turn}:{}),ditchClimb:null,movedPhase:pedestrianPhase(state),phase:pedestrianPhase(state),spent:WALK_STEP,movementTurn:turn,turnMoved:WALK_STEP,turnBudget:WALK_STEP,walkedCycle:{turn,vehicle:cycle.uuid},trace:[...(data.trace??[]),...counters[1].path]}};
   const save=record=>person.update({"system.lastFired":record.lastFired,"system.pedestrian":replace(clone(record.pedestrian))});
   const poses=()=>counters.map(entry=>tokenPose(entry.token).pose),near=nearPose(savedPositionTolerance(shape.scale));
   try {
@@ -98,7 +106,12 @@ export async function walkCycle(person,payload,state,user,{tokenFor,tokenPose,oc
   }
   // Saved before the zones, so a failure there still leaves movement begun this phase.
   state.movementStarted=true;await saveEncounter(state);
-  const outcome={},reports=[...await afterMove(person,foot,counters[1].path,state),...await processZones(cycle,token,counters[0].path,state,outcome,{walkedBy:person})];
+  const walkerNotes=[
+    ...(walkerTerrain.rubble.length?[`${person.name} walked through rubble (${walkerTerrain.rubble.join(", ")})`]:[]),
+    ...(walkerTerrain.waded.length?[`${person.name} waded through water (${walkerTerrain.waded.join(", ")})`]:[]),
+    ...(walkerTerrain.leftDitches.length?[`${person.name} climbed out of ${walkerTerrain.leftDitches.join(", ")}`]:[])
+  ];
+  const outcome={},reports=[...walkerNotes,...await afterMove(person,foot,counters[1].path,state),...await processZones(cycle,token,counters[0].path,state,outcome,{walkedBy:person})];
   reports.push(...await settleSurfaceRegion(cycle,token,{tokenPose,refresh,to:outcome.end,halted:outcome.halted}));
   await saveEncounter(state);
   return `${person.name}: ${direction==="back"?"pushed":"walked"} ${cycle.name} one square ${direction}; no further movement or firing this turn.${reports.length?` ${reports.join("; ")}.`:""}`;
