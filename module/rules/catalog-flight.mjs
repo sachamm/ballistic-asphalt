@@ -188,8 +188,7 @@ export function rampSpeedChange({angle,phase,uphill=true}) {
   return accel===null?null:times?(uphill?-1:1)*accel*times:0;
 }
 
-// What a vehicle in the air may do (p. 151): no maneuvers, and no speed change without gear this system has not
-// built (rocket boosters, a drag chute or a parachute). Both return the phase after the one it lands in.
+// Ordinary movement in the air (p. 151) resumes after landing. Rocket thrust is resolved separately.
 export const CATALOG_AIRBORNE=Object.freeze({canManeuver:false,canChangeSpeed:false,resumesAfterLandingPhase:true});
 // Parts of pp. 150-154 that wait for vehicles or gear not built yet.
-export const CATALOG_FLIGHT_NOT_BUILT=Object.freeze(["jump jets","rocket boosters, drag chutes and parachutes in the air","boats and aquabikes","hovercraft","aircraft and helicopters","trailers","snowmobiles","ram plate heights"]);
+export const CATALOG_FLIGHT_NOT_BUILT=Object.freeze(["drag chutes and parachutes in the air","boats and aquabikes","hovercraft","aircraft and helicopters","trailers","snowmobiles","ram plate heights"]);

@@ -202,6 +202,7 @@ import {SENSORS,workingSensors} from "../rules/vehicle-sensors.mjs";
 import {jammerOn,jammerPowered} from "../services/radar-jammer.mjs";
 import {jammerFitted,MISSILE_PHASES} from "../rules/guided-missiles.mjs";
 import {ATAD,ATAD_KIND,IFF_KIND,atadWeapon,atadConnected,atadCost} from "../rules/automatic-targeting.mjs";
+import {booster,boosterMounts,remaining} from "../rules/rocket-boosters.mjs";
 import {bumperTrigger,bumperSides,bumperWeapon} from "../rules/bumper-trigger.mjs";
 import {responseLink,responseTarget} from "../rules/gunner-response.mjs";
 import {isComputerGunner,gunnerWeapon,joinedWeapon,gunnerWeapons,gunnerOrder,gunnerFireRefusal,sharedSetRefusal,softwareFor,softwareModifier,softwareFitted,softwareGunner} from "../rules/computer-gunner.mjs";
@@ -730,6 +731,15 @@ function recordSheet(Base) {
             members:[...row.querySelectorAll("[data-web-member]:checked")].map(input=>input.value),
             deployments:[...row.querySelectorAll("[data-web-mechanism]")].filter(input=>input.value)
               .map(input=>({itemId:input.dataset.webMechanism,raised:input.value==="raise"}))});
+        },
+        configureRocket: function(event,target) {
+          const row=target.closest("[data-rocket]"),read=key=>row.querySelector("[data-rocket-"+key+"]").value;
+          return this._command("configureRocket",{itemId:target.dataset.itemId,weight:Number(read("weight")),
+            burn:Number(read("burn")),mount:read("mount"),podSide:read("pod")});
+        },
+        fireRockets: function(event,target) {
+          const ids=[...target.closest("[data-rockets]").querySelectorAll("[data-ignite]:checked")].map(input=>input.value);
+          return this._command("fireRockets",{person:this._input("firer"),ids});
         },
         connectBumper: function(event,target) {
           const row=target.closest("[data-bumper]");
@@ -2332,6 +2342,13 @@ function recordSheet(Base) {
         ...(vehicle&&this._rulesSupported&&inspector?cycleControlsContext({sheetId:this.id,vehicle:document,items:document.items.contents,state,crew:document.system.crew.map(member=>game.actors.get(member.actorId)).filter(person=>person?.type==="driver")}):{}),
         areaSweep:vehicle&&this._rulesSupported&&inspector?areaSweepContext({sheetId:this.id,items:document.items.contents,system:document.system,state,inEncounter:active,labels:equipmentLabels}):null,
         vehicleLaunchers:vehicle&&inspector&&document.items.some(vehicleLauncherItem),
+        rockets:vehicle&&this._rulesSupported&&inspector?document.items.contents.filter(booster).map(item=>{
+          const {weight,rocketBurn,mount,podSide="",rocketSpent,durability}=item.system;
+          return {id:item.id,weight,burn:rocketBurn,mount,podSide,left:remaining(item),
+            available:!rocketSpent&&durability.value>0,edit:!document.system.initialized&&!state.active,
+            mounts:boosterMounts.map(value=>({value,selected:value===mount})),
+            pods:["","left","right","top"].map(value=>({value,label:value||"Body",selected:value===podSide}))};
+        }):[],
         bumpers:vehicle&&this._rulesSupported&&inspector?bumperRows(document):[],
         responseLinks:vehicle&&inspector?responseRows(document):[],
         autopilot:vehicle&&inspector?autopilotView(document,state):null,

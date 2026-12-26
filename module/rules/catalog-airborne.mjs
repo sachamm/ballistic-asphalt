@@ -5,7 +5,8 @@
 // A Catalog jump is timed by phases, not by distance. The phase it leaves the ramp in is its first: it finishes that
 // phase's movement in the air and then climbs. It comes down at the end of the phase that brings its wheels to the
 // landing ground, after that phase's movement.
-import {CATALOG_FLIGHT,RAMP_ANGLES,altitudeAfter,descentTo,landingAttitude,landingCollisionSpeed,landingHazard,pitchAfter,rampTakeoff} from "./catalog-flight.mjs";
+import {flightPitch,jetHeight,replayJets} from "./jet-flight.mjs";
+import {CATALOG_FLIGHT,RAMP_ANGLES,descentTo,landingAttitude,landingCollisionSpeed,landingHazard,rampTakeoff} from "./catalog-flight.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {PHASES} from "./movement.mjs";
 import {ramDice} from "./collision.mjs";
@@ -53,7 +54,7 @@ export function catalogFall({speed,at,height,edges}) {
 export function readCatalogFlight(value) {
   const invalid=()=>new Error("The saved flight record is unsupported; review this vehicle's turn state before continuing.");
   let expected;
-  try{expected=value.kind==="fall"?catalogFall({speed:value.launchSpeed,at:value.takeoff??{},height:value.drop,edges:value.edges}):catalogTakeoff({speed:value.launchSpeed,angle:value.angle,at:value.takeoff??{},drop:value.drop});}
+  try{expected=value.jets&&value.kind==="jump"&&value.angle===0?null:value.kind==="fall"?catalogFall({speed:value.launchSpeed,at:value.takeoff??{},height:value.drop,edges:value.edges}):catalogTakeoff({speed:value.launchSpeed,angle:value.angle,at:value.takeoff??{},drop:value.drop});if(value.jets)expected=replayJets(value,expected);}
   catch{throw invalid();}
   const {id,counter,...core}=value;
   if(id!==undefined&&(typeof id!=="string"||!id))throw invalid();
@@ -92,12 +93,12 @@ export const catalogBase=record=>Math.max(0,record.drop);
  */
 export function catalogAltitude(record,stamp,moved=false) {
   const done=Math.max(0,Math.min(record.phases,stamp-phaseStamp(record.takeoff)+(moved?1:0)));
-  return done>=record.phases?Math.max(0,-record.drop):Math.max(0,altitudeAfter(record.climb,done)+catalogBase(record));
+  return done>=record.phases?Math.max(0,-record.drop):Math.max(0,jetHeight(record,done)+catalogBase(record));
 }
 /** The highest the flight rises above its takeoff, in inches. */
 export function catalogApex(record) {
   let top=0;
-  for(let done=1;done<record.phases;done++)top=Math.max(top,altitudeAfter(record.climb,done));
+  for(let done=1;done<record.phases;done++)top=Math.max(top,jetHeight(record,done));
   return top;
 }
 /** One move in flight: straight only, and none once the landing phase is over. Returns the record unchanged. */
@@ -116,7 +117,7 @@ export function catalogMove(record,{kind},stamp) {
  */
 export function catalogLanding(record,{slope=0,cycle=false,heavyShocks=false,water=false,askew=false,airborne=0}={}) {
   choice(slope,CATALOG_LANDING_SLOPES,"landing slope");
-  const pitch=pitchAfter({pitch:record.angle,speed:record.speed,phases:record.phases-1,cycle});
+  const pitch=flightPitch(record,catalogLandingStamp(record),cycle);
   const hazard=landingHazard({downward:record.downward,slope,pitch,askew,airborne}),on=landingAttitude({slope,pitch}).on;
   const collisionSpeed=landingCollisionSpeed({downward:record.downward,onWheels:on==="wheels",heavyShocks,water});
   return {pitch,slope,on,difference:hazard.difference,difficulty:hazard.difficulty,collisionSpeed,dice:ramDice(collisionSpeed)};

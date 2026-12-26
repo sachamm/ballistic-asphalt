@@ -337,6 +337,7 @@ export const VEHICLE_ENTRIES=[
     largeSafe:[700,150,4,30]
   }},
   {publication:"compendium-2e-1990",page:91,rows:{
+    rocketBooster:[500,100,1,1],
     cargoDoorLeft:[1000,500,0,1],cargoDoorRight:[1000,500,0,1],
     solarPanel:[1000,100,2,1],
     soundSystem:[1000,100,1,2]
