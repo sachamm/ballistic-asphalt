@@ -11400,7 +11400,32 @@ on foot in it.
 - No fire is started on the person: the fire table's modifier is for vehicles.
 - A person in cover is burned like anyone else; the cloud is around them.
 
-- The dead are not burned again.
+- The dead are not burned again. A casualty at 0 DP who is still alive is burned like anyone else.
+- If the injury cannot be saved, the burn is taken back off the cloud's record and the phase change fails, so the
+  retry applies it once.
 
 Saved worlds are unchanged: a burning cloud gains its own list of the people on foot it has burned (`footBurns`),
 empty on every existing cloud. Tests: `tests/flame-cloud-foot.test.mjs`.
+
+### Fault fixed here: a parked vehicle was burned every phase
+
+Found by the live check on #186 (Foundry 14.371): a vehicle standing on burning oil was burned in every phase
+instead of once a turn. Burning oil and burning flame clouds kept "who was burned, and when" in an object keyed by
+the vehicle's uuid. Foundry starts a nested object at each dot in an object key, and a uuid has dots, so the saved
+entry was never found again; nor was it removed when the vehicle left.
+
+- The record (`contacts` on the field's `hazard` flag) is now a list of `{uuid, kind, stamp}`
+  (`fieldContacts`, `fieldContact`, `withFieldContact` in `module/rules/hazards.mjs`).
+- **Saved worlds.** A field saved before this holds the split object. It is read as it stands: each nested entry is
+  turned back into its uuid, so nothing is lost, and the next time that field is written the list replaces the
+  object. No migration runs and nothing is deleted. An old entry for a vehicle that left (it could not be removed
+  before) is carried into the list and only matters if that vehicle comes back within the same turn.
+- **Other records checked.** The only other records keyed by a uuid (the encounter's exploded, pending-explosion and
+  damage-baseline records) live in the encounter state, which is saved whole as one world setting and is not split.
+  Hit-progress markers and stop details are keyed by random tokens and the encounter id, which have no dots. The
+  people-on-foot list above was already a list. No other record keyed by a uuid or a dotted key is written through
+  a document update.
+- The test fixture's road drawing now saves as Foundry does (dots in keys nest, objects merge, lists replace), so a
+  record of this shape fails in tests. Tests: `tests/gameplay.test.mjs`, `tests/hazards.test.mjs`.
+- Limit: the fixture's other documents (actors, items, tokens) still save by plain path; the check above for those
+  was by reading the code.

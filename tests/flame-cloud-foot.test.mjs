@@ -97,9 +97,35 @@ test("in play a fire suit halves the burn, two clouds burn twice, and the dead a
   await command("next");
   assert.equal(armor(twice),14,"one roll for each cloud");
   resetGameplay();
-  const gone=walker("Gone",10,240);canvas.scene=scene;gone.system.health={value:0,max:3};
+  for(const [health,medical] of [[-1,{}],[0,{dead:true}]]) {
+    const gone=walker("Gone",10,240);canvas.scene=scene;gone.system.health={value:health,max:3};gone.system.medical=medical;
+    cloud(FLAME_MIST,{ignites:1});
+    await command("start");dice(6);
+    assert.doesNotMatch(String(await command("next")),/Gone, flame cloud/);
+    assert.equal(armor(gone),20);
+    resetGameplay();
+  }
+  // A casualty at 0 DP who is still alive burns like anyone else.
+  const down=walker("Down",10,240);canvas.scene=scene;down.system.health={value:0,max:3};
   cloud(FLAME_MIST,{ignites:1});
   await command("start");dice(6);
-  assert.doesNotMatch(String(await command("next")),/Gone, flame cloud/);
-  assert.equal(armor(gone),20);
+  assert.match(String(await command("next")),/Down, flame cloud/);
+  assert.equal(armor(down),15);
+});
+
+test("in play a burn whose injury could not be saved is applied by the retry, once",async()=>{
+  const person=walker("Unsaved",10,240);canvas.scene=scene;
+  const field=cloud(FLAME_MIST,{ignites:1});
+  await command("start");dice(4);
+  const update=person.update;let refused=0;
+  person.update=async function(){refused++;throw new Error("The save was refused.");};
+  await assert.rejects(command("next"));
+  assert.ok(refused>0);
+  assert.equal(armor(person),20);
+  assert.deepEqual(field.getFlag(ID,"hazard").footBurns??[],[],"the cloud's record does not say the burn was done");
+  person.update=update;
+  assert.match(String(await command("next")),/Unsaved, flame cloud: 1d6-1/);
+  assert.equal(armor(person),17);
+  assert.doesNotMatch(String(await command("next")),/Unsaved, flame cloud/);
+  assert.equal(armor(person),17);
 });

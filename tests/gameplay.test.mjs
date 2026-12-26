@@ -4,6 +4,7 @@ import { execute, encounter, phaseKey, registerGameplay, designFor } from "../mo
 import {PRESETS} from "../module/data/equipment.mjs";
 import {PORTABLE_EXTINGUISHER_CASES} from "./fixtures/classic-2014-portable-extinguisher.mjs";
 
+import {phaseStamp} from "../module/rules/hazards.mjs";
 import {documents,saved,scene,hooks,gm,owner,observer,Collection,Document,driver,vehicle,token,gun,command,retractableGuards,boardingFixture,phases,roadDrawing,resetGameplay,setSaved} from "./support/gameplay-fixture.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 
@@ -1803,6 +1804,46 @@ test("stationary burning-oil exposure repeats every five phases rather than ever
   assert.equal(a.system.armor.underbody.value,19);assert.equal(a.system.turnState.fireEffects[0].modifier,3);
   await command("next");assert.equal(a.system.armor.underbody.value,19);
   saved.turn=2;saved.phase=1;await command("next");assert.equal(a.system.armor.underbody.value,18);
+});
+
+// The road drawing here saves as Foundry does (dots in keys nest, objects merge), which is where a record keyed by
+// uuid was lost and the vehicle burned every phase.
+for(const kind of ["burningOil","flameCloud"])test(`a vehicle parked on a ${kind} field is burned once a turn, through the real save path`,async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
+  const field=roadDrawing({x:0,y:400,rotation:0,shape:{width:50,height:100},flags:{"ballistic-asphalt":{hazard:{kind,checked:[],...(kind==="flameCloud"?{sourceKind:"flameCloud",ignites:0,burnsOut:1000,expiresPhase:2000}:{})}}}});
+  // Each burn stamps the field's record and is reported by the field's name (a fire it starts burns at the turn's end, apart).
+  const stampOf=()=>field.getFlag("ballistic-asphalt","hazard").contacts?.find?.(entry=>entry.uuid===a.uuid)?.stamp;
+  await command("start");
+  const burns=[];let before=stampOf();
+  for(let i=0;i<11;i++){await command("next");if(stampOf()!==before)burns.push(i);before=stampOf();}
+  assert.deepEqual(burns,[0,5,10],"phases burned in, of eleven");
+  const saved=field.getFlag("ballistic-asphalt","hazard").contacts;
+  assert.equal(Array.isArray(saved),true);assert.deepEqual(saved.map(entry=>entry.uuid),[a.uuid]);
+});
+
+test("a contact record a world saved split at the uuid's dots is honoured, then replaced by the list",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
+  await command("start");
+  const [head,...rest]=a.uuid.split("."),nested={[head]:rest.reduceRight((inner,key)=>({[key]:inner}),{kind:"burningOil",stamp:phaseStamp(saved)}),Other:{gone:{kind:"burningOil",stamp:1}}};
+  const field=roadDrawing({x:0,y:400,rotation:0,shape:{width:50,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"burningOil",checked:[a.uuid],contacts:nested}}}});
+  await command("next");
+  assert.equal(a.system.armor.underbody.value,20,"already burned this turn, by the old record");
+  const now=field.getFlag("ballistic-asphalt","hazard").contacts;
+  assert.equal(Array.isArray(now),true);
+  assert.deepEqual(now.map(entry=>entry.uuid).sort(),[a.uuid,"Other.gone"].sort(),"no saved entry is dropped in the change");
+  for(let i=0;i<5;i++)await command("next");
+  assert.equal(a.system.armor.underbody.value,19,"and again a turn later");
+});
+
+test("a vehicle that leaves a burning field is taken off its record",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
+  const field=roadDrawing({x:0,y:400,rotation:0,shape:{width:50,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"burningOil",checked:[]}}}});
+  await command("start");await command("next");
+  assert.deepEqual(field.getFlag("ballistic-asphalt","hazard").contacts.map(entry=>entry.uuid),[a.uuid]);
+  a.system.speed=30;a.system.handling=20;
+  for(let i=0;i<10&&field.getFlag("ballistic-asphalt","hazard").contacts.length;i++){try{await command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1});}catch{}await command("next");}
+  assert.deepEqual(field.getFlag("ballistic-asphalt","hazard").contacts,[]);
+  assert.deepEqual(field.getFlag("ballistic-asphalt","hazard").checked,[]);
 });
 
 test("an improved mine's saved road marker applies its own damage and is consumed",async()=>{

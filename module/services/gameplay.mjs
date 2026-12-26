@@ -31,7 +31,7 @@ import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
 import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
 import {registerRamConcussion,rollRamConcussion,applyRamConcussion} from "./ram-concussion.mjs";
 import {registerPublicationSettings,worldPublications} from "./publications.mjs";
-import { zoneContact, zoneEffect, zoneProximity, fieldLoad, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG } from "../rules/hazards.mjs";
+import { zoneContact, zoneEffect, zoneProximity, fieldLoad, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG, fieldContacts, fieldContact, withFieldContact } from "../rules/hazards.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
 import {performService} from "./maintenance.mjs";
 import {garageToolsNote} from "../rules/refit-access.mjs";
@@ -912,8 +912,9 @@ function pedestrianRoadKinds(token,state) {
 // walking into it or being found in it when it lights, and again once a turn while they stay. The cloud keeps the
 // record. `path` is the move just made, or only where they stand.
 async function burnOnFoot(actor,token,path,state) {
-  // The dead are not burned again.
-  if(!(actor.system.health?.value>0))return [];
+  // The dead are not burned again; a casualty at 0 DP who is still alive is.
+  const dead=()=>actor.system.health?.value<0||actor.system.medical?.dead===true;
+  if(dead())return [];
   const shape=tokenPose(token),stamp=phaseStamp(state),reports=[];
   for(const zone of roadZones(token.parent,shape.scale,state,{token})) {
     if(zone.data.kind!==FLAME_CLOUD)continue;
@@ -923,8 +924,16 @@ async function burnOnFoot(actor,token,path,state) {
     if(inside?due:prior)await zone.drawing.setFlag(ID,"hazard",{...zone.data,footBurns:[...burned.filter(entry=>entry!==prior),...(inside?[{uuid:actor.uuid,stamp}]:[])]});
     if(!due)continue;
     const damage=await roll(FLAME_CLOUD_DAMAGE);
-    reports.push(`${actor.name}, flame cloud: ${rollReport(FLAME_CLOUD_DAMAGE,damage)}`,await injurePerson(actor,Math.max(0,damage.total),state,{flamethrower:true,cause:"a flame cloud"}));
-    if(!(actor.system.health?.value>0))break;
+    let injured;
+    try{injured=await injurePerson(actor,Math.max(0,damage.total),state,{flamethrower:true,cause:"a flame cloud"});}
+    catch(error) {
+      // The injury was not saved: take this burn back off the cloud's record, so a retry applies it.
+      try{await zone.drawing.setFlag(ID,"hazard",{...zone.data,footBurns:burned});}
+      catch{gmNotice(`${actor.name}'s flame-cloud burn could not be saved, and the cloud's record of it could not be taken back; apply ${Math.max(0,damage.total)} flame injury by hand.`);}
+      throw error;
+    }
+    reports.push(`${actor.name}, flame cloud: ${rollReport(FLAME_CLOUD_DAMAGE,damage)}`,injured);
+    if(dead())break;
   }
   return reports;
 }
@@ -985,7 +994,7 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
     // Remote-only mines go off only by remote control (Classic p. 32), and a field already gone off never goes off again.
     if(remoteOnly(zone.data)||mineGoneOff(token.parent,zone.drawing,state))return {zone,mine,proximity,ignored:true};
     // A field already checked this occupancy is a no-op unless burning oil repeats.
-    const prior=zone.data.contacts?.[actor.uuid],repeat=["burningOil","flameCloud"].includes(zone.data.kind)&&(!prior||prior.kind!==zone.data.kind||stamp-prior.stamp>=5);
+    const prior=fieldContact(zone.data.contacts,actor.uuid),repeat=["burningOil","flameCloud"].includes(zone.data.kind)&&(!prior||prior.kind!==zone.data.kind||stamp-prior.stamp>=5);
     // Arrival ignores occupancy recorded before takeoff.
     const checkedBefore=!arrival&&(zone.data.checked??[]).includes(actor.uuid)&&!repeat;
     const touches=padding=>pose=>mine&&!fused?actor.system.tires.some(tire=>!tire.missing&&zoneContact([tirePoint(pose,tire.corner,geometry.length,geometry.width)],0,0,zone,padding)):zoneContact([pose],geometry.length,geometry.width,zone,padding);
@@ -1095,9 +1104,8 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
     if(field.ignored||field.skipped||field.consumed)continue;
     const {zone,mine,proximity}=field,data=zone.data;
     const current=mine&&!field.fused?actor.system.tires.some(tire=>!tire.missing&&zoneContact([tirePoint(end,tire.corner,geometry.length,geometry.width)],0,0,zone,proximity)):zoneContact([end],geometry.length,geometry.width,zone,proximity);
-    const checked=data.checked??[],contacts={...(field.contacts??data.contacts??{})};
+    const checked=data.checked??[],saved=field.contacts??fieldContacts(data.contacts),contacts=current?saved:withFieldContact(saved,actor.uuid);
     const next=checked.filter(uuid=>uuid!==actor.uuid);if(current)next.push(actor.uuid);
-    if(!current)delete contacts[actor.uuid];
     await zone.drawing.setFlag(ID,"hazard",{...zone.data,checked:next,contacts});
   }
   return summaries;
@@ -1155,8 +1163,8 @@ async function engulfVehicle(actor,effect,state,{control,heading,inherit,at,onLo
 async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,headingOf=pose=>travelHeadingOf(pose,actor.system.speed),inheritAt=()=>true) {
   const {zone,mine,adjacent}=field,geometry=tokenPose(token),summaries=[],at=field.contact.pose;
   const checked=zone.data.checked??[];
-  const contacts={...(zone.data.contacts??{})},stamp=phaseStamp(state);
-  field.contacts=contacts;
+  const stamp=phaseStamp(state);
+  field.contacts=fieldContacts(zone.data.contacts);
   // An armed proximity fuse needs no die at a touch.
   const fused=Boolean(field.fused),trigger=["mine","improvedMine","spikes"].includes(zone.data.kind)&&!(fused&&!adjacent)?await roll("1d6"):null;
   const effect=zoneEffect(zone.data.kind,{roll:trigger?.total??6,adjacent,fused,solid:actor.system.design.tire==="solid",plasticCore:actor.system.design.tire===PLASTIC_CORE,load:zone.data.load});
@@ -1247,7 +1255,7 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
     }
     return summaries;
   }
-  contacts[actor.uuid]={kind:zone.data.kind,stamp};
+  field.contacts=withFieldContact(field.contacts,actor.uuid,{kind:zone.data.kind,stamp});
   return summaries;
 }
 
