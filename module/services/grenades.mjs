@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {requirePintleGunner} from "../rules/pintle.mjs";
 import {cargoSideOpen} from "../rules/cargo-door.mjs";
 import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
 import {paintPenalty} from "../rules/field-guns.mjs";
@@ -766,6 +767,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   if((data.quantity??1)!==1)throw new Error("Split grouped launchers into individual records before firing.");
   requireWeaponMount(actor.items.contents,data,actor.system,state);
   const gunner=crewActor(actor,payload.person,"driver");
+  requirePintleGunner(actor,weapon,gunner,state);
   if(!gunner||barredPassenger(actor.system,gunner.id))throw new Error("Passengers cannot fire vehicle weapons.");
   if(barredSidecarRider(actor.system,gunner.id)&&!data.onSidecar)throw new Error("A sidecar passenger can only fire sidecar-mounted weapons.");
   // The gunner in a gunner's turret fires its weapons only, at +1 (Compendium 1990 p. 82).
@@ -778,12 +780,12 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   spendShot({ammunition:1,lastFired:data.lastFired,crewLastFired:gunner.system.lastFired,turnKey:`${state.id}:${state.turn}`,durability:data.durability.value});
   await assertMovementComplete(state);
   // The launcher fires from its own side of the counter, as any weapon does (Classic p. 25).
-  const source=await tokenFor(actor,payload.tokenUuid,user),shape=tokenPose(source),scene=source.parent,origin=firingPoint(shape,data.mount,mountLayout(actor.system.design.body));
+  const source=await tokenFor(actor,payload.tokenUuid,user),shape=tokenPose(source),scene=source.parent,origin=firingPoint(shape,data.pintle?"sunroof":data.mount,mountLayout(actor.system.design.body));
   const target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
   if(scene.width&&target.x*shape.scale>scene.width||scene.height&&target.y*shape.scale>scene.height)throw new Error("Choose a target square within the scene.");
   const range=Math.hypot(target.x-origin.x,target.y-origin.y),maxRange=data.maxRange??1000;
   if(range>maxRange)throw new Error(`Target exceeds this grenade launcher's maximum range of ${maxRange} inches.`);
-  if(!vehicleArc(shape.pose,target,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)}))throw new Error(!data.onSidecar&&isTurretMount(data.mount)?turretBlockedMessage(actor.system.design):"The target is outside the weapon's firing arc.");
+  if(!vehicleArc(shape.pose,target,data.mount,actor.system.design.body,{pintle:data.pintle,onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)}))throw new Error(!data.onSidecar&&isTurretMount(data.mount)?turretBlockedMessage(actor.system.design):"The target is outside the weapon's firing arc.");
   const fuse=consumed.fuse;
   if(payload.fuse!==undefined&&payload.fuse!==fuse)throw new Error(`The next loaded grenade uses a ${fuse} fuse; load impact-fused rounds explicitly.`);
   const delay=finite(payload.delay??1,"Grenade delay",{min:1,max:5,integer:true});

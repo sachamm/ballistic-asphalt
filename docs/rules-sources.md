@@ -35,7 +35,7 @@ The pickup supplies the catalogue example. Construction recalculates space when 
 
 Exclude vans, wagons, campers, buses and motorcycles. This entry covers supported land bodies.
 The roof takes up to 20 plastic points and no metal. Other roof fittings, including solar panels,
-are incompatible. The printed pintle exception awaits a fitting of its own. One operating point
+are incompatible. The standing weapon mount below is the exception. One operating point
 tracks the mechanism because the page gives no separate damage rating.
 
 Before movement in any phase, the selected crew member can spend a firing action. The top changes
@@ -51,6 +51,28 @@ The driver cannot fire forward. Passengers and gunners have all arcs. Thrown gre
 tripod weapons keep their own firing rules.
 
 See `tests/convertible-top.test.mjs` for construction, price, timing, rollback, fire and protection.
+
+## Standing weapon mount
+
+Compendium, second edition (1990), printed pp. 84 (pintle) and 47 (tripod shield).
+The one-space gun adds a $150, 20 lb mount. The two-space gun adds $300 and 40 lb.
+Only the gun uses space. These sizes follow the Compendium over the earlier one-space
+limit in the 2039 Catalog. A shield adds $10 and 4 lb per point, up to ten points.
+
+During initial construction choose one weapon beside the crew opening. We use one
+mount per opening and center its 180° arc on the weapon's installed facing. An aimed
+shot starts at roof height in the center of the counter. The usual vehicle gunner
+rules apply. Stand in the open sunroof or lowered convertible before shooting.
+We use the sunroof firing action for a change of stance in either vehicle.
+The gun fires separately by hand. A fixed dropper keeps its installed drop direction.
+
+The weapon is exposed even with the roof closed. We use the same −2 as for other
+small roof fittings since p. 84 gives no hit modifier. A hit bypasses body armor,
+stops at the gun and cannot reach the crew. Aim separately at the exposed occupant.
+For either target a shield takes the hit first on 1–4, passing any excess to the
+target. A roll or vault onto the roof reduces the weapon and shield to zero DP.
+We keep their records for repair and accounting. Paid retrofit is outside this
+construction option. See `tests/pintle.test.mjs`.
 
 ## Sunroof
 

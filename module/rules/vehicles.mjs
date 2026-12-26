@@ -58,12 +58,13 @@ export function salvoArcs(mount,body) {
   }
   return vehicleFamily(body)==="trike"&&["left","right"].includes(mount)?[mount,"front"]:[null];
 }
-export function vehicleArc(source,target,mount,body,{onSidecar=false,sidecarSide="right",blockedEnd="",salvoArc=null}={}) {
+export function vehicleArc(source,target,mount,body,{onSidecar=false,sidecarSide="right",blockedEnd="",salvoArc=null,pintle=false}={}) {
   const splitSides=isLongBody(body)||isYachtBody(body)||isOversizedHover(body);
   if(salvoArc) {
     const size=splitSides?counterSize(body):null;
     if(size?!longCounterArcs(longCounterOffset(source,target),counterLayout(body,size.height,size.width)).includes(salvoArc):!inArc(source,target,salvoArc))return false;
   }
+  if(pintle)return inArc(source,target,mount,90);
   if(onSidecar)return sidecarArc(source,target,mount,sidecarSide);
   // The lower of a bus's two turrets cannot fire into the end arc beyond the higher one, and the turret on a truck's
   // cab cannot fire back past a bed that stands behind it (module/rules/turrets.mjs).
