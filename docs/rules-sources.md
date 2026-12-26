@@ -9675,7 +9675,8 @@ No bus is offered yet. Tests: `tests/bus-weapons.test.mjs`.
 125. *A weapon on a long bus is ranged from the middle of the counter*, as on any vehicle.
 
 **Not built, before a bus can be offered** (added to the lists above).
-- A second turret, with one set higher than the other (p. 64). A bus takes one turret for now.
+- A second turret, with one set higher than the other (p. 64). A bus takes one turret for now. (The second mount
+  is built since; see "A bus's second turret" below.)
 - Hand weapons and tripod weapons aimed at a back half.
 - The sheet's choice of a back half as a weapon's mount.
 
@@ -9818,7 +9819,8 @@ Tests: `tests/bus-designer.test.mjs`, `tests/bus-construction.test.mjs`, `tests/
 - Hand weapons and tripod weapons aimed at a back half.
 
 **Not built, and not needed before a bus is offered.**
-- A second turret, with one set higher than the other (p. 64). A bus takes one turret.
+- A second turret, with one set higher than the other (p. 64). A bus takes one turret. (The second mount is built
+  since; see "A bus's second turret" below.)
 - A hub on the outside wheel of the second back pair (reading 140).
 - Dropped weapons mounted on a corner, up to four spaces on an oversized vehicle (p. 54), the assault ramp and the
   side door (pp. 63, 91). No vehicle has these yet.
@@ -9877,6 +9879,17 @@ Sacha answered through the coordinating thread on December 25, 2026 (Vancouver).
 - **A second turret on a bus** is to be built, with a restricted firing arc for each turret.
 - **Race laps:** the GM gets a control to correct a lap count by hand; see "Correcting a count" below.
 - Readings from 155 on stay in use but unconfirmed.
+
+A second set of answers came the same day ("all open questions ... use your recommendations"), so these stand as
+Sacha's rulings of December 25, 2026:
+
+- **Offering buses:** all three buses are offered together; the minibus is not offered ahead of the larger two.
+  Buses stay off until then.
+- **The lower turret's blind area:** the lower of a bus's two turrets cannot fire into the bus's own end arc that
+  lies beyond the higher turret (the front arc when the higher turret is the front one, the back arc otherwise).
+- **Which turret is higher:** the builder picks; the front one unless they say otherwise.
+- **A minibus may carry two turrets**, like the larger buses.
+- **Weapon pods on a bus:** pp. 82-83 are to be read again before pods are built for a bus (see reading 143).
 
 ## Race laps over a start/finish line, December 25, 2026 (Issue #28)
 
@@ -12498,3 +12511,40 @@ record. Nothing is migrated. Tests: `tests/driver-side.test.mjs` and `tests/refi
 
 Page 52 likens a sidecar to a small car without a top, and its next sentence gives it armor in all six of the normal
 places. **Sacha's ruling, December 25, 2026:** six places, top included, as built. No code change.
+
+## A bus's second turret, December 25, 2026 (Compendium, second edition, 1990, pp. 64 and 82; issue #28)
+
+**Source.** Page 64 lets a bus carry two turrets with one set higher than the other; page 82 gives the turret
+sizes a bus takes. Sacha asked on December 25, 2026 for the second turret and a restricted arc for each. This
+section covers the second mount. The arcs and the choice of the higher turret follow in their own change.
+
+**Built.**
+- Every bus, the minibus included, takes up to two turrets: one toward the front of its top and one toward the
+  back. Each is checked on its own against the body's turret size and holds its own weapons.
+- A weapon is mounted in the front turret or the back turret, and fires only while its own turret works and, for a
+  concealed turret, is raised. A lowered concealed turret hides only its own weapons.
+- An aimed shot at a turret names the front or the back one. The sheet's aim lists offer "Back turret (bus)".
+- Fire through the top of a bus reaches turret weapons as below.
+
+**Readings (unconfirmed).**
+163. Front and back. The page says only that there are two and one is higher. We place one toward the front of the
+     top and one toward the back, since two turrets on one spot could not both turn.
+164. On a 30-foot or 40-foot bus the front turret sits on the front half of the top and the back turret on the back
+     half. Fire through one half of the top reaches the weapons of the turret on that half only, and a shot aimed
+     at the back turret must pass the back half's armor. With one turret, either half reaches it, as before.
+165. A minibus has one top. Fire through it reaches the weapons of both turrets as one group, picked from like the
+     weapons on any struck side.
+166. A shot aimed at "a turret" with neither named goes to the front one if it can be seen, else the back one.
+167. Only one of the two can be a turret that carries its gunner. The record keeps one such seat; page 82 does not
+     speak to two.
+168. A second turret costs, weighs and takes space exactly as a first one does; the page gives no surcharge.
+
+**Saved worlds.** Nothing is migrated. A turret item is the back one only when its mount field reads
+`turretBack`; every turret saved before this reads otherwise and stays the front turret, and weapons mounted on
+`turret` stay in it. A vehicle that is not a bus is refused a back turret at its next build check.
+
+**How to set it up.** On the turret's item, the "Weapon facing / turret" field takes `turretBack`. Weapons bought
+for the bus can be bought for "Back turret".
+
+**Not built here.** The restricted arcs and the higher turret (next change). Buses are still not offered in the
+designer.

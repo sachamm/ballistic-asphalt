@@ -7,7 +7,7 @@ import {BODIES,construction} from "../module/rules/construction.mjs";
 import {BUS_BODIES,busBodyRow} from "../module/rules/oversized.mjs";
 import {LONG_FACINGS} from "../module/rules/armor-locations.mjs";
 import {BACK_TURRET,aimedTurretPlace,installedTurret,requireWeaponMount,turretFace,turretPlace,vehiclePurchaseMounts} from "../module/rules/turrets.mjs";
-import {resetGameplay,driver,vehicle,token,command} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,phases} from "./support/gameplay-fixture.mjs";
 
 for(const body of Object.keys(BUS_BODIES))BODIES[body]=busBodyRow(body);
 after(()=>{for(const body of Object.keys(BUS_BODIES))delete BODIES[body];});
@@ -69,17 +69,18 @@ test("a weapon is bought for the back turret on a bus only",()=>{
   assert.ok(!vehiclePurchaseMounts("van").includes(BACK_TURRET));assert.ok(vehiclePurchaseMounts("van").includes("turret"));
 });
 
+let busToken;
 function coach(body="bus40") {
   resetGameplay();
   const person=driver("Coach driver"),bus=vehicle("Coach",person);
   Object.assign(bus.system.design,{body,plant:"truckRegular",tire:"standard",wheels:10});
   bus.system.armor=Object.fromEntries((body==="minibus"?["front","rear","left","right","top","underbody"]:LONG_FACINGS).map(place=>[place,{value:10,max:10,metal:0,metalMax:0}]));
-  game.actors.push(person,bus);token(bus,1000,1000,0).height=body==="minibus"?4/3:8/3;
+  game.actors.push(person,bus);busToken=token(bus,1000,1000,0);busToken.height=body==="minibus"?4/3:8/3;
   return bus;
 }
 const part=(name,mount,type="weapon",extra={})=>({name,type,system:{kind:type==="weapon"?"projectile":"turret",mount,location:"equipment",weight:0,cost:0,spaces:type==="weapon"?1:0,quantity:1,durability:{value:3,max:3},...(type==="weapon"?{ammunition:{value:20,max:20}}:{capacity:2}),...extra}});
-async function twoTurrets(body) {
-  const bus=coach(body);
+async function twoTurrets(body,before=null) {
+  const bus=coach(body);if(before)await before();
   await bus.createEmbeddedDocuments("Item",[part("Front turret","front","component"),part("Back turret",BACK_TURRET,"component"),part("Front gun","turret"),part("Back gun",BACK_TURRET)]);
   await command("build",bus);await command("start");
   const named=name=>bus.items.contents.find(item=>item.name===name);
@@ -108,4 +109,20 @@ test("fire through a minibus's one top reaches the weapons of both turrets as on
   await command("damage",bus,{side:"top",amount:14});
   // Four points come through; one of the two turret weapons, picked like any weapon on a struck side, is destroyed.
   assert.deepEqual([front.system.durability.value,back.system.durability.value].sort(),[0,3]);
+});
+
+test("a rifleman aiming at a bus's back turret strikes the back half of its top",async()=>{
+  let p;
+  const {bus}=await twoTurrets("bus40",async()=>{
+    p=driver("Rifleman");p.system.pedestrian={pace:"stationary"};game.actors.push(p);await command("setupPersonal",p,{preset:"heavyAntiVehicleRifle"});
+    token(p,600,1150,0);canvas.scene=busToken.parent;
+  });
+  const target=busToken,rifle=p.items.at(-1),shot={itemId:rifle.id,targetUuid:target.uuid,modifier:30,targetType:"turret"};
+  await assert.rejects(command("personalAttack",p,{...shot,turretPlace:"roof"}),/Invalid turret/);
+  await command("personalAttack",p,{...shot,turretPlace:BACK_TURRET});await phases(1);
+  assert.ok(bus.system.armor.topBack.value<10,"the back half of the top lost armor");assert.equal(bus.system.armor.top.value,10);
+  // With no turret named the shot goes to the front one.
+  await phases(4);
+  await command("personalAttack",p,shot);await phases(1);
+  assert.ok(bus.system.armor.top.value<10,"the front half of the top lost armor");
 });
