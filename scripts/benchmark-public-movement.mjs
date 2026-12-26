@@ -8,7 +8,7 @@ import {cpus,release,totalmem} from "node:os";
 import {createRequire} from "node:module";
 import {join,resolve} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
-import {movementFixture} from "../experiments/architecture/movement-fixture.mjs";
+import {movementFixture,movementScenarioFixtures} from "../experiments/architecture/movement-fixture.mjs";
 import {measure,publicMovement,samples,warmups} from "../experiments/architecture/public-movement.mjs";
 
 
@@ -28,17 +28,35 @@ function cleanHead(){
   assert.equal(git("status","--porcelain"),"","Run on a clean worktree");
   return git("rev-parse","HEAD");
 }
+const scenarios=["baseline","terrain","water","rubble","jump","searchlight"];
+const operations=["legality","preview"],audiences=["gm","owner"],modes=["cold","warm"];
+export function meetsBudget(runs){
+  const measured=runs.filter(run=>run.vehicles===12);
+  if(measured.length!==48)return false;
+  for(const scenario of scenarios)for(const operation of operations){
+    for(const audience of audiences)for(const mode of modes){
+      const cell=measured.find(run=>run.hazards===100&&run.scenario===scenario&&
+        run.operation===operation&&run.audience===audience&&run.mode===mode);
+      if(!cell||!Number.isFinite(cell.p95)||cell.p95>limitMs)return false;
+    }
+  }
+  return true;
+}
+
 async function benchmark(run,environment){
   const commit=cleanHead(),hardware=cpus(),runs=[],fixtures=[];
-  for(const counts of [{vehicles:12,hazards:100},{vehicles:48,hazards:400}]){
-    const fixture=movementFixture(counts),fixtureSha256=hash(fixture);
+  const inputs={baseline:movementFixture(),...movementScenarioFixtures()};
+  const stress=movementFixture({vehicles:48,hazards:400});
+  for(const [scenario,fixture] of [...Object.entries(inputs),["baseline",stress]]){
+    const counts={scenario,vehicles:fixture.snapshot.participants.length+1,hazards:fixture.snapshot.zones.length};
+    const fixtureSha256=hash(fixture);
     const projections={};
-    for(const operation of ["legality","preview"]){
+    for(const operation of operations){
       const expected=publicMovement(fixture,operation,"gm");
       assert.equal(expected.available,true);
       assert.deepEqual(publicMovement(fixture,operation,"observer"),{available:false});
       projections[operation]=expected;
-      for(const audience of ["gm","owner"])for(const mode of ["cold","warm"]){
+      for(const audience of audiences)for(const mode of modes){
         const cell=await run({fixture,mode,operation,audience,expected});
         runs.push({...counts,fixtureSha256,...cell,...summarize(cell.samplesMilliseconds)});
       }
@@ -47,10 +65,9 @@ async function benchmark(run,environment){
     fixtures.push({...counts,fixtureSha256,fixture,projections});
   }
   assert.equal(cleanHead(),commit);
-  const measured=runs.filter(run=>run.vehicles===12);
-  const withinBudget=measured.length===8&&measured.every(run=>run.p95<=limitMs);
+  const withinBudget=meetsBudget(runs);
   const result={
-    version:2,...environment,commit,node:process.version,platform:process.platform,arch:process.arch,os:release(),
+    version:3,...environment,commit,node:process.version,platform:process.platform,arch:process.arch,os:release(),
     cpu:hardware[0]?.model??"unknown",logicalCpus:hardware.length,memoryBytes:totalmem(),
     scope:"Isolated public synthetic projection only. Excludes input cloning, gathering, rendering and transport.",
     cache:"No application cache. Cold uses a fresh clone, warm reuses frozen input.",
@@ -65,7 +82,7 @@ async function save(result){
   await mkdir(directory,{recursive:true});
   const file=new URL("public-movement-"+engine+"-"+commit+"-"+Date.now()+".json",directory);
   await writeFile(file,JSON.stringify(result)+"\n");
-  console.table(runs.map(({vehicles,audience,operation,mode,p50,p95})=>({vehicles,audience,operation,mode,p50,p95})));
+  console.table(runs.map(({scenario,vehicles,audience,operation,mode,p50,p95})=>({scenario,vehicles,audience,operation,mode,p50,p95})));
   console.log(fileURLToPath(file),{withinBudget});
   if(!withinBudget)process.exitCode=1;
 }
