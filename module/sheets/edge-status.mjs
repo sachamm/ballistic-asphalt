@@ -19,7 +19,7 @@ export function edgeWheelsSummary(value) {
   try{record=readEdgeWheels(value);}
   catch{return "Over an edge: the saved record of wheels over an edge is unsupported; the GM should review it.";}
   if(!record)return null;
-  return `Wheel positions over an edge: ${record.off.map(entry=>`${entry.corner} (Wall ${entry.edge})`).join(", ")}. ${record.stuck?"It is stuck on the edge: a collision knocks it over, and it goes over if it drives on with more than half still off.":"It goes over once more than half its wheel positions are off."}`;
+  return `Wheel positions over an edge: ${record.off.map(entry=>`${entry.corner} (Wall ${entry.edge})`).join(", ")}. ${record.stuck?"It is stuck on the edge. A collision with a vehicle or fixed object knocks it over. Driving on with more than half still off can also send it over.":"It goes over once more than half its wheel positions are off."}`;
 }
 
 // Whether the GM is offered the control that marks a cycle as fallen: a cycle not already down, rolled, upside down or

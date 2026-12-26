@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {atadSensors} from "../rules/automatic-targeting.mjs";
 import {surgeLosses,surgeRestorations} from "../rules/surge-protector.mjs";
 import {LINK_KINDS,brokenLink,BROKEN_LINK_MESSAGE,dependentDestructions,plantDependentLosses,facingDependentLosses,installedWorking,equipmentHandling,aerodynamicDamage,planAimingAssignment,planSeatAssignment} from "../rules/equipment.mjs";
 import {cycleSidecarLinkAllowed} from "../rules/cycles-trikes.mjs";
@@ -144,6 +145,7 @@ export async function configureLink(actor,payload,state) {
   const group=inspectEquipmentLink(proposed,link.id,{trike,aimedWeaponId});
   if(group.weapons?.length&&!cycleSidecarLinkAllowed(group.weapons))throw new Error("A cycle weapon cannot be linked to a sidecar weapon unless both are dropped weapons.");
   const savedProposal=proposed.map(item=>item.id===link.id?{...item,system:{...item.system,linkAimedWeapon:group.aimedWeaponId??""}}:item);
+  if(actor.system.initialized&&atadSensors(savedProposal)>atadSensors(actor.items.contents))throw new Error("Disconnect the affected weapons from automatic targeting before splitting their shared sensor.");
   const [broken]=brokenAncestorLinks(actor.items.contents,savedProposal,link.id,{trike});
   if(broken)throw new Error(`These members would break ${actor.items.get(broken.id)?.name||"a link that contains this one"}: ${broken.issue} Reconfigure that link first.`);
   await link.update({"system.linkMembers":members,"system.linkAimedWeapon":group.aimedWeaponId??""});

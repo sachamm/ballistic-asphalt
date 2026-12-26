@@ -289,6 +289,7 @@ export function construction({ bed = "", cabDoors = false, body = "midsize", cha
   const sidecarItems = items.filter(item => Boolean((item.system ?? item).onSidecar) && (item.system ?? item).location !== "cargo");
   const mainItems = items.filter(item => !((item.system ?? item).onSidecar && (item.system ?? item).location !== "cargo"));
   // What is fixed to the power plant is armored with it (Compendium 1990 p. 85), so its space counts in the armor's price.
+  let fittedGearCost = 0;
   const plantAttached = mainItems.map(item => item.system ?? item).filter(data => data.location !== "cargo" && (data.kind === "laserBattery" || data.requiresPlant)).reduce((total, data) => total + (Number(data.spaces) || 0) * (data.quantity ?? 1), 0);
   for (const item of mainItems) {
     const data = item.system ?? item;
@@ -384,7 +385,7 @@ export function construction({ bed = "", cabDoors = false, body = "midsize", cha
       const set = componentArmorShared(items, item), own = entry => nonnegative((entry.system ?? entry).spaces ?? 0, "Equipment space") + ((entry.system ?? entry).magazines ?? []).length;
       if (!set || (set[0].id ?? set[0]._id) === (item.id ?? item._id)) {
         const shell = componentArmorBuild(componentArmorFitted(data), data.kind === "plant" ? plantSpaces + plantAttached : set ? set.reduce((total, entry) => total + own(entry), 0) : own(item));
-        weight += shell.weight; cost += shell.cost;
+        weight += shell.weight; cost += shell.cost; fittedGearCost += shell.cost;
         // A turret weapon's armor rides in the turret with it; any other takes room in the body.
         if (item.type === "weapon" && isTurretMount(data.mount)) mountSpaces[data.mount] += shell.space; else take(shell.space);
       }
@@ -392,13 +393,13 @@ export function construction({ bed = "", cabDoors = false, body = "midsize", cha
     // Fire insulation (Compendium 1990 p. 86): priced by the space of the part it protects, and one space of its own.
     if (fireInsulated(data) && data.location !== "cargo") {
       const jacket = fireInsulationBuild(fireInsulationCovered(item, {plantSpaces}));
-      weight += jacket.weight; cost += jacket.cost;
+      weight += jacket.weight; cost += jacket.cost; fittedGearCost += jacket.cost;
       if (item.type === "weapon" && isTurretMount(data.mount)) mountSpaces[data.mount] += jacket.space; else take(jacket.space);
     }
   }
   // Automatic targeting (Compendium 1990 p. 87): $1,000 for each weapon or linked set connected, once for the vehicle
   // however many units it carries, with a sidecar's weapons counted.
-  if(items.some(item=>(item.system??item).kind===ATAD_KIND&&(item.system??item).location!=="cargo"))cost+=atadSensorCost(items);
+  if(items.some(item=>(item.system??item).kind===ATAD_KIND&&(item.system??item).location!=="cargo")){const price=atadSensorCost(items);cost+=price;fittedGearCost+=price;}
   // Fuel tanks (Compendium 1990 p. 52): each is priced and weighed by its type and size, with a full fill; the
   // installed tanks share their space, none for the first 5 gallons and one for each 10 gallons or part after.
   const tankErrors=[];let tankGallons=0,tanks=0;
@@ -682,5 +683,5 @@ export function construction({ bed = "", cabDoors = false, body = "midsize", cha
   // Tire chains take 10 mph off the top speed (Catalog from Hell p. 89).
   if (tireChainsFitted(items)) stats.topSpeed = chainedTopSpeed(stats.topSpeed);
   const batteries=mainItems.filter(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0);
-  return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, cost: Math.round(cost), maxLoad: Math.floor(load * loadMultiplier), spaces: usableSpaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, wheelProfiles, tireMismatch, tireDP, tireCost, tireWeight, wheels, plantDP, plantOwnDP, capacitors, power, ...(oversized?{plantLoad}:{}), ...(truck?{bedSpaces:cargoSpaces,bedOverload:bed==="open"?Math.max(0,cargoUsed-cargoSpaces):0}:{}), powerCapacity: gas ? batteries * LASER_BATTERY.powerUnits : cellsCapacity(small ? ownPlantDP * 25 : ownPlantSpaces * 50, boosters), ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };
+  return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, cost: Math.round(cost), fittedGearCost, maxLoad: Math.floor(load * loadMultiplier), spaces: usableSpaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, wheelProfiles, tireMismatch, tireDP, tireCost, tireWeight, wheels, plantDP, plantOwnDP, capacitors, power, ...(oversized?{plantLoad}:{}), ...(truck?{bedSpaces:cargoSpaces,bedOverload:bed==="open"?Math.max(0,cargoUsed-cargoSpaces):0}:{}), powerCapacity: gas ? batteries * LASER_BATTERY.powerUnits : cellsCapacity(small ? ownPlantDP * 25 : ownPlantSpaces * 50, boosters), ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };
 }
