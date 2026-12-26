@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {divingGear,wornTank} from "../rules/aquatic-gear.mjs";
 import {armoredVestCompatible,flakJacketCompatible,flakJacketItem,flakJacketRefusal,JACKET_OVER_IMPROVED} from "../rules/personal-vests.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
@@ -17,6 +18,10 @@ export async function wearPersonalArmor(actor,payload,state,user) {
   const capacity=personalCarryLimit({...actor.system,bodyArmorType:type});
   if(personalLoad(actor.items.contents,capacity)>capacity)throw new Error("Reduce the carried load before wearing this bulky armor (five-GE limit).");
   const prior=actor.items.get(actor.system.wornArmor);
+  if((divingGear(prior)||divingGear(armor))&&actor.system.waterExposure?.mode&&actor.system.waterExposure.mode!=="dry")
+    throw new Error("Change diving gear ashore.");
+  if(divingGear(armor)&&wornTank(actor.items.contents,actor.system)&&!divingGear(prior))
+    throw new Error("Remove the other diving set first.");
   if(prior&&prior.id===armor?.id)throw new Error("This armor is already worn.");
   // The armor taken off keeps its condition and the character's record changes in one update of the character, read back (#35).
   const kept={value:actor.system.bodyArmor.value,max:actor.system.bodyArmor.max},worn={value:armor?.system.durability.value??0,max:armor?.system.durability.max??0};

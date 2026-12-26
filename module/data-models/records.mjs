@@ -223,7 +223,7 @@ export class DriverData extends foundry.abstract.TypeDataModel {
       seatedVehicle:text(),sunroofSeat:state(),
       bodyArmor: resource(),
       bodyArmorType:new StringField({initial:"legacy",choices:["legacy","standard","improved","impact","blended","blendedImproved"]}),wornArmor:text(),
-      wornFireSuit:text(),
+      wornFireSuit:text(),waterExposure:state(),
       lastFired: text(),
       computer: number({min: 0,max: 3,integer: true}),
       mechanic: number({min:-1,max:3,integer:true,initial:-1}),
@@ -244,7 +244,7 @@ function equipmentFields() {
     location: new StringField({initial: "equipment"}),
     kind: new StringField({initial: "accessory"}),
     quantity: number({min: 1,integer: true,initial: 1}),
-    storedIn:text(),storagePose:state(),attachedTo:text(),onSidecar:flag(),onRack:flag(),dropped:flag(),inCarrier:flag(),carrierArmor:state(),stationSetUp:state(),ammoStore:state(),panelDeploy:state(),plastiqueState:state(),personalMelee:flag(),paintProof:flag(),armorSpikes:flag(),vestArmored:flag(),personalVision:text(),painted:flag(),grenadeType:text(),grenadeFuse:new StringField({initial:"timer",choices:["timer","impact"]}),grenadeDelay:number({min:1,max:5,integer:true,initial:1}),personal:flag(),ge:number({min:0}),fullLoad:flag(),personalProfile:text(),clipType:text(),power:resource(),charges:resource(),armorProtection:text(),thermalExposure:state(),wearMode:new StringField({initial:"carried",choices:["carried","worn","laidDown"]}),
+    storedIn:text(),storagePose:state(),attachedTo:text(),onSidecar:flag(),onRack:flag(),dropped:flag(),inCarrier:flag(),carrierArmor:state(),stationSetUp:state(),ammoStore:state(),panelDeploy:state(),plastiqueState:state(),personalMelee:flag(),paintProof:flag(),armorSpikes:flag(),vestArmored:flag(),personalVision:text(),painted:flag(),grenadeType:text(),grenadeFuse:new StringField({initial:"timer",choices:["timer","impact"]}),grenadeDelay:number({min:1,max:5,integer:true,initial:1}),personal:flag(),ge:number({min:0}),fullLoad:flag(),personalProfile:text(),clipType:text(),power:resource(),charges:resource(),armorProtection:text(),thermalExposure:state(),divingSet:flag(),leaking:flag(),airPhases:number({min:0,max:72000}),wearMode:new StringField({initial:"carried",choices:["carried","worn","laidDown"]}),
     capacity: count(),
     // Laser guidance (module/rules/laser-guidance.mjs): a beam that does no damage, a laser tuned to guide, a rocket
     // built to be guided, and what the tuning or building added to the item's price.
@@ -338,7 +338,7 @@ export class ComponentData extends foundry.abstract.TypeDataModel {
     return {...equipmentFields(),cargoDoorMove:state(),sunroofMove:state(),topMove:state(),portClass:new StringField({initial:"",blank:true,choices:["",...PORT_CLASSES]}),ammunition:resource(),grenadeRounds:new ArrayField(new StringField({blank:false})),requiresPlant:flag(),manned:flag(),aimingPosition:text(),assignedCrew:text(),assignedWeapon:text(),sensor:text(),passcode:text(),scrambled:flag(),surgeHeld:number({min:0,max:999,initial:0}),packBurning:flag(),fireChecks:number({min:0,max:99,initial:0}),fireTurn:text(),aimingWeaponType:text(),aimingMount:text(),seatHarness:flag(),armorType:new StringField({initial:"plastic"}),aeroMetal:flag(),impactDamage:count(),guardCorner:text(),guardSlot:number({integer:true,min:0,max:1,initial:0}),guardArmor:resource(),guardMetal:resource(),guardRaised:new BooleanField({initial:true}),guardConfigured:flag(),guardFake:flag(),guardMembers:new ArrayField(new StringField({blank:false})),guardOperation:state(),popUp:flag(),universal:flag(),rocketPlatform:flag(),rocketOnly:flag(),ejector:flag(),retractableBlade:flag(),turretRaised:new BooleanField({initial:true}),turretOperation:state(),searchlightState:state(),linkMembers:new ArrayField(new StringField({blank:false})),linkAimedWeapon:text(),linkBroken:flag(),
       sharedMagazine:new SchemaField({max:count(),value:count(),lost:flag(),selected:flag(),pair:new ArrayField(text())}),
       rocketBurn:count(),rocketSpent:count(),rocketPhase:count(),rocketEncounter:text(),podSide:text(),
-      antiTheftArmed:flag(),triggerArmed:flag(),watchTarget:text(),chuteState:text(),
+      antiTheftArmed:flag(),triggerArmed:flag(),watchTarget:text(),chuteState:text(),foilNumber:count(),foilArmor:resource(),
       ignitionReceiver:text(),
       bombSpent:flag(),
       escapeMode:new StringField({initial:"",blank:true,choices:["","glider","parachute","none"]}),
