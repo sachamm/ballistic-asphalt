@@ -11775,7 +11775,8 @@ type", so those come from Classic's two mines: $50 and 5 lb for an ordinary mine
 - A hit lays a half-inch mine counter centred on the square. It then acts as any dropped mine counter does.
 - A miss lays nothing: the mines land too far apart to matter. The shot is still spent.
 
-**Decisions, for Sacha to confirm.**
+**Decisions.** Sacha confirmed the first on December 25, 2026: mines thrown onto a square do not scatter on a hit.
+The others are still for Sacha to confirm.
 - A hit puts the counter on the chosen square with no scatter roll. The page points to the grenade scatter rule
   "to determine where the mines land" and also says a miss does nothing, so scatter has nothing left to place. If
   Sacha reads it the other way, a miss would lay the counter on a scattered square.
@@ -11812,7 +11813,8 @@ number was read from the page image. The page's loaded cost and weight ($750, 12
 - A marker over the firing vehicle carries the record.
 - It is mounted on top, in a turret or not. Any other mount is a design fault. It does not use up the turret's place.
 
-**Decisions, for Sacha to confirm.**
+**Decisions.** Sacha confirmed the first on December 25, 2026: the shell's light lasts the encounter. The others
+are still for Sacha to confirm.
 - The light lasts for the rest of the encounter. The page gives no duration. Catalog from Hell (1992, p. 20) gives
   90 seconds, which is longer than most encounters, and a 20 inch radius on a larger map; this entry follows the
   Compendium, so neither limit is applied.
@@ -11879,7 +11881,8 @@ same write.
 - The same holds for a cycle, whose hits take their own route, and for the rocket fired from a tripod.
 - The plant is not otherwise harmed beyond the damage it took, and is recharged as usual.
 
-**Decisions, for Sacha to confirm.**
+**Decisions.** Sacha confirmed the first on December 25, 2026: the short empties all the plant's power units. The
+others are still for Sacha to confirm.
 - "Loses all power" is read as the plant's stored power units, including those that extra power cells add. The page
   says batteries are not drained; the system has no battery apart from the plant's own store.
 - Only damage from the rocket's own hit counts, not its burst on people nearby.
@@ -12258,7 +12261,7 @@ a shot, burst, fire values and the round's marks) laid over the weapon's live re
 area sweeps and dropped weapons all fire the round on top and remove it from the list in the same write that
 spends the shot. `loadRounds` (`module/services/mixed-loads.mjs`) loads a magazine.
 
-**Decisions, for Sacha to confirm.**
+**Decisions, confirmed by Sacha on December 25, 2026.**
 - A weapon takes the rounds the catalogue sells for that weapon, and only those. A custom weapon, or one altered so
   that the catalogue no longer recognises it (laser-guided rounds, for one), holds one kind.
 - Rounds the pages bar from mixing with ordinary rounds stay alone in their magazine: sabot shells, glow paint,
@@ -12304,7 +12307,7 @@ on foot in it.
   (`burnOnFoot` in `module/services/gameplay.mjs`, `footBurnDue` in `module/rules/flame-clouds.mjs`).
 - A cloud not yet alight, and the smoke left afterwards, do no harm.
 
-**Decisions, for Sacha to confirm.**
+**Decisions, confirmed by Sacha on December 25, 2026.**
 - When: on walking into the burning cloud, or on being found in it when it lights, and again once a turn (five
   phases) while they stay. This is how vehicles are burned here; the page gives no timing.
 - Walking out and back in is burned again.
@@ -12381,18 +12384,24 @@ Read from the page images: the weapon's row on p. 78 and its line in the fire ta
 - **Pulse** (`pulseTwinLaser`, half as much again): two dice and eight, the page's own example, with no area effect
   and no guiding.
 
-**Readings, for Sacha to confirm.**
-- A pulse twin laser on its last point does one die and three: the single tube's one die and two, plus the pulse
-  option's point a die. The page gives no number for it.
-- One tube draws the same 3 power units as two. The page changes only the damage.
-- The infrared loss on a single tube is a point for its die and one more for each half inch, as for the whole weapon.
-- A twin laser can be tuned to guide rockets like any other laser (not its pulse version). The page does not say
-  otherwise.
+**Sacha's rulings, December 25, 2026.** Sacha answered each of these readings.
+- **Changed: one tube draws 2 power units.** The page changes only the damage, and the weapon was first built to
+  draw 3 either way. Sacha ruled that with one tube left a shot draws 2 (`shotPower`, `ONE_TUBE_POWER` in
+  `module/rules/twin-laser.mjs`). It applies to the plain, infrared, pulse and pulse infrared versions alike: the
+  page gives none of them a power figure of its own. Every place that checks or spends a shot's power reads it: the
+  readiness checks for a vehicle's weapons, links and crew weapons, aimed and automatic fire, sweeps
+  and tripod weapons. Our reading: a weapon altered to draw less than 2 keeps its own lower figure.
+- Confirmed: a pulse twin laser on its last point does one die and three: the single tube's one die and two, plus
+  the pulse option's point a die. The page gives no number for it.
+- Confirmed: the infrared loss on a single tube is a point for its die and one more for each half inch, as for the
+  whole weapon.
+- Confirmed: a twin laser can be tuned to guide rockets like any other laser (not its pulse version).
 - The pulse infrared twin laser (`pulseInfraredTwinLaser`, $25,000) follows Sacha's ruling of December 25, 2026
   that the two options add. It does two dice and eight, and through a cloud loses what the infrared twin laser does.
 
 Saved worlds are unchanged: new catalogue entries (three, and a fourth with the pulse infrared ruling) and one new
-optional flag (`twin`). Tests:
+optional flag (`twin`). The power ruling needs no migration either: the weapon's stored 3 power units stay as
+saved, and the lower draw is worked out from its remaining durability when it fires. Tests:
 `tests/twin-laser.test.mjs`.
 
 ## Armored coolers and small safes (Compendium, second edition, 1990, pp. 85-86; issue #27)
@@ -12413,10 +12422,16 @@ Read from the page images. Four cargo boxes with damage points of their own, ent
   holds. The page's sizes, for reference: the small safe holds half a space (or 3 grenade-equivalents) of small
   things, the large one 2 spaces.
 
-**Readings, for Sacha to confirm.**
-- The safes' "30 points of armor" are entered as 30 DP of the box, like the coolers' printed DP.
+**Sacha's ruling, December 25, 2026.** The safes' "30 points of armor" are entered as 30 DP of the box, like the
+coolers' printed DP: confirmed.
+
+**Reading, with Sacha.**
 - Flame weapons damage the boxes as they do any other part. Fireproof here means the vehicle's own fire does not
-  burn them, which is what fireproof armor means elsewhere in the rules.
+  burn them, which is what fireproof armor means elsewhere in the rules. Asked on December 25, 2026, Sacha said
+  the boxes should take flame-weapon damage as fireproof armor does. Page 50 gives fireproof armor no reduction:
+  it takes full damage from every weapon, flamethrowers named among them, and only stops the fire roll until it is
+  breached. The game does the same, so nothing is changed here; the one lower number, an incendiary round's point
+  less against fireproof armor (p. 81), is not applied to the boxes. Passed back to Sacha.
 
 **Not entered.** The cargo safe (p. 85) weighs 12,000 lb and takes 15 spaces, so it fits only the large vehicles of
 #28; its refrigeration, air supply and self-destruct options wait with it. A cooler as a float for people in the
@@ -12424,6 +12439,11 @@ water is not modelled.
 
 Saved worlds are unchanged: four new catalogue entries and one new optional flag. Tests:
 `tests/compendium-carried-gear.test.mjs`.
+
+## Point-defense charge: rounding (issue #27)
+
+Sacha's ruling, December 25, 2026: where the point-defense charge halves a number, the half rounds up. How it
+treats armor is not yet answered, so the charge is not built.
 
 ## The driver's seat side (Classic 2014 pp. 25 and 50-51; issue #34)
 
