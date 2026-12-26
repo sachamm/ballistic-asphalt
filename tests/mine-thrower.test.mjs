@@ -3,10 +3,10 @@
 // The fixture's dice always show 3, so 2d6 is 6 and the thrower's 5 to hit is made unless a modifier says otherwise.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {PRESETS,INSTALLABLE_PRESETS} from "../module/data/equipment.mjs";
+import {PRESETS,INSTALLABLE_PRESETS,searchEquipment} from "../module/data/equipment.mjs";
 import {weaponType} from "../module/rules/equipment.mjs";
 import {weaponDeclarationClass} from "../module/rules/weapon-declaration.mjs";
-import {publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
+import {publicationSettingKey,sourceOf,withdrawalOf,presetAllowed,requireAllowedPreset,allowedPublications,OPTIONAL_PUBLICATIONS} from "../module/rules/publications.mjs";
 import {MINE_THROWER_SOURCE,MINE_THROWER_REACH,THROWN_MINE_SIZE,THROWN_MINES,thrownMine,mineThrowRefusal,mineThrowRangeModifier} from "../module/rules/mine-thrower.mjs";
 import {resetGameplay,scene,driver,vehicle,token,command,phases} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
@@ -117,4 +117,27 @@ test("in play thrown napalm mines lay a napalm counter, and a car that sets it o
   assert.match(report,/underbody 1d6 /);
   assert.deepEqual(f.b.system.turnState.fireEffects,[{modifier:4,expires:4}]);
   assert.deepEqual(f.countersOf(),[]);
+});
+
+// The page bars the improved mine layer's mines, so the thrower loaded with them is withdrawn from sale.
+test("the thrower loaded with improved mines is offered in no list and cannot be bought; the ordinary one still can",async()=>{
+  const withdrawn=["mineThrowerImproved","mineThrowerImprovedNapalmMines"],all=allowedPublications(Object.fromEntries(OPTIONAL_PUBLICATIONS.map(id=>[id,true])));
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>withdrawalOf(PRESETS[key])).sort(),withdrawn);
+  for(const key of withdrawn) {
+    assert.match(withdrawalOf(PRESETS[key]),/cannot throw the improved mine layer's mines \(Compendium 1990 p\. 77\)/);
+    assert.equal(presetAllowed(PRESETS[key],all),false,key);
+    assert.throws(()=>requireAllowedPreset(PRESETS[key],all),/is not sold: a mine thrower cannot throw/,key);
+  }
+  const listed=searchEquipment("mine thrower","weapon",{allowed:all}).map(entry=>entry.value).sort();
+  assert.deepEqual(listed,["mineThrower","mineThrowerNapalmMines"]);
+  assert.deepEqual(searchEquipment("Mine-flinger","weapon",{allowed:all}).map(entry=>entry.value).sort(),["mineThrower","mineThrowerNapalmMines"],"the book's term finds only what is sold");
+  for(const key of ["mineThrower","mineThrowerNapalmMines"]){assert.equal(withdrawalOf(PRESETS[key]),"");assert.equal(presetAllowed(PRESETS[key],all),true);}
+  assert.equal(withdrawalOf({flags:{"ballistic-asphalt":{withdrawn:7}}}),"");assert.equal(withdrawalOf(undefined),"");
+  allow();
+  const p=driver("Buyer"),a=vehicle("Shopper",p);game.actors.push(p,a);
+  await assert.rejects(command("preset",a,{preset:"mineThrowerImproved"}),/Mine thrower, improved mines is not sold/);
+  await assert.rejects(command("preset",a,{preset:"mineThrowerImprovedNapalmMines"}),/is not sold/);
+  assert.equal(a.items.contents.filter(item=>thrownMine(item.system)).length,0);
+  await command("preset",a,{preset:"mineThrower"});
+  assert.equal(a.items.contents.filter(item=>thrownMine(item.system)).length,1);
 });
