@@ -62,7 +62,7 @@ test("the rounds keep their rules: marks, burst and everything else about the we
   }
   // The Compendium's version of each: the shell costs metal a point on a die of 4 or more and sends nothing on; the
   // incendiary round loses 1 point against fireproof armor only, with fire modifier 2 for one turn.
-  assert.deepEqual([system("heavyRecoillessSquashHead").metalLossFrom,system("heavyRecoillessSquashHead").burst],[4,true]);
+  assert.deepEqual([system("heavyRecoillessSquashHead").metalLossFrom,system("heavyRecoillessSquashHead").burst,burstSpecification(system("heavyRecoillessSquashHead")).radius],[4,true,2]);
   assert.deepEqual(["lightGunIncendiary","heavyGunIncendiary"].map(key=>[system(key).fireModifier,system(key).burnDuration,system(key).fireproofLess]),[[2,1,1],[2,1,1]]);
   const changed=["damage","cost","weight","ammoCost","ammoWeight","burst","burstRadius","antipersonnel","tracer","training","metalLossFrom","fireModifier","burnDuration","fireproofLess"];
   const rest=data=>Object.fromEntries(Object.entries(data).filter(([field])=>!changed.includes(field)));
@@ -124,7 +124,9 @@ test("in play the light gun's incendiary round loses its point to fireproof armo
   assert.deepEqual(normal,[0,2],"one die less one");
   assert.deepEqual(await shoot(hot),normal,"plastic armor takes the full damage");
   b.system.armor.front.metal=1;b.system.armor.front.metalMax=1;
-  assert.deepEqual(await shoot(hot),await shoot(plain),"metal armor treats it as a plain round");
+  // The metal stops 1 point of the 2 and keeps its point (one die showing 3).
+  assert.deepEqual(await shoot(hot),[0,1],"metal armor treats it as a plain round");
+  assert.deepEqual(await shoot(plain),[0,1]);
   b.system.armor.front.metal=0;b.system.armor.front.metalMax=0;b.system.design.armorType="fireproof";
   assert.deepEqual(await shoot(hot),[0,1],"fireproof armor takes 1 point less");
   assert.deepEqual(await shoot(plain),[0,2]);
