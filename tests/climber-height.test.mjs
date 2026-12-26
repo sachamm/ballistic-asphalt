@@ -57,7 +57,7 @@ test("a vehicle hits a climber only if their feet are below its top",async()=>{
 
 test("someone below never stops a climb down, and either can step clear afterwards",async()=>{
   const f=await climber(),r=await other("Runner",400,400,"stationary");f.aloft(7.5);rolls(9);
-  assert.match(await f.act("down"),/now 3\.75 of .*Runner is in the same space there; from the ground, either may step clear/);
+  assert.match(await f.act("down"),/now 3\.75 of .*Runner is in the same space there; the climber may step clear once on the ground/);
   assert.equal(f.p.system.pedestrian.climb.height,3.75);assert.equal(r.p.system.health.value,3);assert.deepEqual(rolled,["2d6"]);
   r.p.system.pedestrian.pace="run";f.p.system.pedestrian.climb=null;await r.step(0,1);assert.equal(r.foot.y,425);
 });

@@ -80,7 +80,7 @@ export async function climb(person,payload,state,user,{climbables,blocker,...dep
     const back=same(now(),before)||(await write(before)).saved;
     throw new Error(`${person.name}'s climb could not be saved; ${back?"nothing was applied. Try again.":"the GM checks their height and movement this turn."}`);
   }
-  const shared=other&&(jump||!outcome.falls&&outcome.height<height)?` ${other.name??other.actor.name} is in the same space there; from the ground, either may step clear.`:"";
+  const shared=other&&(jump||!outcome.falls&&outcome.height<height)?` ${other.name??other.actor.name} is in the same space there; the climber may step clear once on the ground.`:"";
   const rest=`No further movement or firing this turn.${shared}`;
   if(!damage) {
     state.movementStarted=true;await saveEncounter(state);

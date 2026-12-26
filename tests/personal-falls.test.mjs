@@ -74,7 +74,7 @@ test("a climber jumps down without a check, lands standing and is hurt by the he
 
 test("a jump down onto someone lands in their space, and either steps clear",async()=>{
   canvas.scene=scene;const f=person("Climber"),below=person("Below");f.p.system.pedestrian.pace="stationary";await command("start");aloft(f,15);rolls(1);
-  assert.match(await jump(f),/jumps down 15 ft .*lands standing.*Below is in the same space there; from the ground, either may step clear/);
+  assert.match(await jump(f),/jumps down 15 ft .*lands standing.*Below is in the same space there; the climber may step clear once on the ground/);
   assert.deepEqual([f.p.system.pedestrian.climb,f.p.system.health.value,below.p.system.health.value],[null,2,3]);
   await step(below,0,1);assert.equal(below.foot.y,425);
 });
