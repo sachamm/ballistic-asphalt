@@ -7,6 +7,12 @@
   work as before. The limited firing arcs for the two turrets come next, and
   buses are still not offered in the designer.
 
+- Lines of fire follow Classic p. 25, as Sacha ruled on 2026-12-25. A weapon
+  now fires from the middle of the side it is mounted on, and a turret from the
+  middle of the counter. A target can be fired on when any part of its counter
+  is in the arc and in view, where its middle had to be. Ranges for weapons not
+  in a turret are up to half an inch shorter on a car.
+
 - Three shooting rules from Classic pp. 27-28, as Sacha ruled on 2026-12-25. A
   hazard met in a phase (debris, a curb, a collision, a hard landing) now takes
   its difficulty off every shot fired from that vehicle in the same phase, as a
@@ -344,6 +350,13 @@
   them on a 1 or 2 on one die. Hits adding up to 5 points disperse the field.
 - Glow paint bags for the paint bag launcher (Compendium, second edition,
   1990, p. 80), for worlds that allow them.
+- Close-defense discharger (Compendium, second edition, 1990, p. 85), for
+  worlds that allow it, as Sacha ruled on 2026-12-25. Its charge bursts at
+  its facing at the end of the phase it is fired in: one die to everyone on
+  foot and to the armor of every vehicle within 1 inch, its own included.
+  Tires within 1 inch, and the parts behind armor the burst gets through,
+  take half, rounded up. Its own tires are spared unless it was fired from
+  the underbody.
 - Dart-burst discharger (Compendium, second edition, 1990, p. 85), for
   worlds that allow it. Its charge bursts at its facing at the end of the
   phase it is fired in: one die to each person on foot and each exposed

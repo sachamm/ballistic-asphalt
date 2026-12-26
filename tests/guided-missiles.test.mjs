@@ -98,8 +98,8 @@ test("in play a radar-guided missile is not rolled for at firing; it flies 4 inc
   let report="";
   for(let i=0;i<6;i++){report=String(await phases(1));assert.match(report,/flies on/);}
   assert.equal(encounter().missiles[0].flown,6);
-  // Counters are measured from their centers: the firer's is at 30.5 and the target's at 5.5.
-  assert.equal(Number(encounter().missiles[0].pose.y.toFixed(3)),6.5);
+  // From the middle of the firer's front, at 30, toward the target's center, at 5.5.
+  assert.equal(Number(encounter().missiles[0].pose.y.toFixed(3)),6);
   report=String(await phases(1));
   assert.match(report,/reaches Target/);
   // Dice 6, a stationary target +1, a car from the rear -1, no range, no skill, no computer: 6 against the 6 set above.
@@ -112,8 +112,8 @@ test("in play a radar-guided missile is not rolled for at firing; it flies 4 inc
 test("in play a near target costs the roll one for each full 4 inches short of 24, and a miss bursts on the ground",async()=>{
   const f=await field("radarMissile",10);
   assert.match(String(await f.fire()),/-3 for a target this near/);
-  assert.match(String(await phases(1)),/flies on: 6 inches/);
-  assert.match(String(await phases(1)),/flies on: 2 inches/);
+  assert.match(String(await phases(1)),/flies on: 5\.5 inches/);
+  assert.match(String(await phases(1)),/flies on: 1\.5 inches/);
   const report=String(await phases(1));
   assert.equal(modifiers(report).closeRange,-3);
   assert.match(report,/total 3 vs 7: miss/);assert.match(report,/hits the ground and bursts/);
@@ -128,13 +128,13 @@ test("in play a wire-guided missile has its firer's skill, and is lost when the 
   await phases(1);
   f.source.x+=50;
   const report=String(await phases(1));
-  assert.match(report,/its firer moved; it comes down at \(4\.25, 26\.5\) and bursts/);
+  assert.match(report,/its firer moved; it comes down at \(4\.25, 26\) and bursts/);
   assert.equal(encounter().missiles.length,0);
 });
 
 test("in play a jammer on the target has its die when a radar-guided missile is fired, and a detector sounds",async()=>{
   const f=await field("radarMissile",25,{targetParts:["radarJammer","radarDetector"]});
-  assert.match(String(await f.fire()),/the missile is away\..*radar detector sounds: a missile's homing radar, 25 inches away/);
+  assert.match(String(await f.fire()),/the missile is away\..*radar detector sounds: a missile's homing radar, 24\.5 inches away/);
   assert.doesNotMatch(String(await phases(5)),/jammer/);
   // The target's crew switches the jammer on: a firing action.
   await assert.rejects(command("switchJammer",f.b,{person:f.q.id,on:false}),/already off/);

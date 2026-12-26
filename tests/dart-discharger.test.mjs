@@ -27,7 +27,7 @@ test("the discharger carries its entry's numbers and bursts as needles: 2 inches
   assert.deepEqual(GRENADE_BLASTS.needles,{personRadius:2,vehicleRadius:0,vehicleScale:0,tireScale:0});
   assert.notEqual(weaponType(data),weaponType(PRESETS.smokeDischarger.system));
   assert.deepEqual([weaponDeclarationClass(data),weaponDeclarationClass(PRESETS.smokeDischarger.system)],["droppedSolid","droppedGas"]);
-  assert.deepEqual(Object.keys(PRESETS).filter(key=>burstChargeOf(PRESETS[key].system)),["dartDischarger"]);
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>burstChargeOf(PRESETS[key].system)),["dartDischarger","closeDefenseDischarger"]);
   assert.deepEqual([burstChargeOf(PRESETS.smokeDischarger.system),burstChargeOf({burstCharge:"needles"}),burstChargeOf({discharger:true,burstCharge:"other"}),burstChargeOf(undefined)],["","","",""]);
   const empty=construction({body:"luxury"}),built=construction({body:"luxury",items:[preset]});
   assert.deepEqual([built.cost-empty.cost,built.weight-empty.weight,built.spaces-empty.spaces],[50,5,0]);

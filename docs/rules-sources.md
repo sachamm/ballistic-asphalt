@@ -8105,7 +8105,7 @@ Pure rules: `module/rules/missed-shots.mjs`. Scene side:
 **Pedestrians block the line of fire** (p. 25), as vehicles already did. This
 covers vehicle, hand and tripod weapons and area sweeps. Only on-foot
 participants of the encounter count.
-- The line is the one the system already traces for vehicles, center to center.
+- The line is the shot's own: see "Where a line of fire starts and ends".
 - A pedestrian's counter can overlap a vehicle's. One within the firing
   counter, or no nearer than the target's edge, blocks nothing.
 - The targets of one area sweep don't shield one another.
@@ -10376,7 +10376,8 @@ A discharger is a single charge fixed to the outside of one facing: 5 lb, no spa
 
 **Not built.**
 - The flame cloud discharger waits for flame clouds (step 7).
-- The flechette charge and the point-defense charge are grenades with their own burst rules and are not entered.
+- The flechette charge and the point-defense charge are grenades with their own burst rules and were not entered
+  here; both came later (the dart-burst and close-defense dischargers below).
 - Dischargers on a sidecar are refused. Corner mounts wait for corner mounts in general.
 - Larger vehicles than the system has now would hold more on their longer facings by the same rule.
 
@@ -11448,9 +11449,8 @@ within 2 inches, nothing else. The same cover applies: a vehicle or wall between
 - Its record keeps the kind of the smoke discharger with `burstCharge` set; nothing reads that kind when it fires.
 
 **Not built.**
-- The point-defense charge (p. 85): 1d in a 1 inch burst, half to tires and vehicle parts, the firing vehicle's
-  armor included. The page does not say what the burst does to other vehicles' armor or how the halves round, and
-  no burst here damages vehicle parts by halves. Left for Sacha's reading.
+- The point-defense charge (p. 85) was left for Sacha's reading. It came later as the close-defense discharger;
+  see its section below.
 
 Tests: `tests/dart-discharger.test.mjs`.
 
@@ -12250,6 +12250,23 @@ damaged such that it can't be ridden, which a roll will do".
 **Left to the GM.** Anything else that would knock a cycle over, and what a fallen cycle's weapons can bear on. The GM
 can stand a cycle up at once with **Clear edge landing, roll or fall**.
 
+**The GM marks a cycle as fallen.** *Sacha's ruling, December 25, 2026 (question 72):* the GM can mark any cycle as
+fallen, or clear the mark. The GM's **Mark cycle as fallen** control saves exactly what a fall saves, so the refusals,
+the 30-turn pick-up and the clear control treat it the same.
+
+*The coordinator's readings, not Sacha's words.*
+- Cycles only. "Any cycle" includes one with a sidecar and one with a conscious rider aboard.
+- It is refused, with the reason, for a cycle that is moving, is already fallen, or has rolled or landed upside down.
+- Marking does no damage and stops the engine, as falling does. A conscious rider stays aboard and gets off in the
+  usual way; the pick-up can't start until they have.
+
+*Our choices.*
+- A destroyed cycle and one off the ground (in a jump or fall) are refused too, and so is one whose crash is still
+  being resolved, since a roll would leave it unrideable.
+- The control works outside an encounter, like the clear control.
+- A cycle the GM stood up can be marked again.
+- The sheet shows the control to the GM for any cycle the mark could apply to once it is stopped and on the ground.
+
 **How it is saved.** One write records the fall under its own id, and one stands the cycle up and restarts it. A repeated
 phase end finds either already done. The fall is kept across a new encounter's start. Saved worlds need no change.
 
@@ -12727,10 +12744,48 @@ angle corrected, D1 for each 15 degrees, so D6 for a full 90.
 Pure rules: `module/rules/special-movement.mjs` (`turnIntoSkid`), planned by `module/rules/move-plan.mjs`. Tests:
 `tests/crash-endings.test.mjs`.
 
-## Point-defense charge: rounding (issue #27)
+## Close-defense discharger (Compendium, second edition, 1990, p. 85; issue #27)
 
-Sacha's ruling, December 25, 2026: where the point-defense charge halves a number, the half rounds up. How it
-treats armor is not yet answered, so the charge is not built.
+Read from the page image. Hidden in a world until its GM allows the publication. Name ours; the page calls it a
+point-defense charge.
+
+| Key | Our name | Price | Weight | Space | Page |
+| --- | --- | --- | --- | --- | --- |
+| `closeDefenseDischarger` | Close-defense discharger | $100 | 5 lb | none | 85 |
+
+**Sacha's rulings, December 25, 2026.** Where the charge halves a number, the half rounds up. Armor takes the
+whole die; only tires and vehicle parts take half.
+
+**The rule.** It is a discharger like the others: one shot, fixed to one facing, counted against that facing's
+limit, knocked off when the facing is hit. Fired, it lays no field. Its charge bursts where the dart-burst
+discharger's does and at the same time, the end of the phase it is fired in (`burstCharge: "closeDefense"`;
+`BURST_CHARGES` in `module/rules/dischargers.mjs`). One die is rolled for the burst
+(`closeDefense` in `module/rules/grenade-payloads.mjs`; `blast` in `module/services/grenades.mjs`):
+
+- Each person on foot within 1 inch takes the die.
+- Each vehicle within 1 inch takes the die on the armor of the side facing the burst. Half of what gets past
+  that armor goes on to the parts inside (`partScale` on the hit; `vehicleHitPlan` in
+  `module/services/gameplay.mjs`).
+- Each tire within 1 inch takes half the die.
+- The vehicle that fired it takes the die on the armor of the facing the charge was on. Its own tires are left
+  out, unless the charge was on the underbody; then each of its tires within 1 inch takes half.
+- A vehicle or wall between the burst and a target shields it, as for a grenade.
+
+**How it is stored.** The charge is a blast payload of its own that no hand grenade or launcher round can carry
+(`chargeOnly`; `HAND_GRENADE_BLASTS`). Nothing saved changes: vehicles, grenades and charges already in a world
+are read as before.
+
+**Readings, for Sacha to confirm.**
+1. What gets past the armor is halved once, before anything inside is struck, so a crew member reached through
+   the armor takes from the halved amount too. What is left after the parts goes on to the far armor as it is.
+2. A cycle within 1 inch is struck as a vehicle. Its exposed rider is not also struck as a person on foot; the
+   page names riders only for the dart charge.
+3. A charge on the top strikes the top armor and no tire.
+4. A fixed obstacle with DP or a building wall within 1 inch takes the die, as from a fragmentation grenade.
+5. Metal armor loses a point on a die of 5 or 6, as from any other burst.
+6. The burst point and the timing are the dart-burst discharger's (see its decisions above).
+
+Tests: `tests/close-defense-discharger.test.mjs`.
 
 ## Spike plates (Compendium, second edition, 1990, p. 80; issue #27)
 
@@ -12829,6 +12884,36 @@ counts too, as in the page's own example of a cycle's tire.
 Saved worlds load as before. A vehicle's turn state gains a `hazard` note with its phase, and it means nothing in any
 other phase. Rules: `module/rules/handling.mjs`, `module/rules/pedestrians.mjs` and `module/rules/combat.mjs`.
 Tests: `tests/shot-rulings.test.mjs`.
+
+## Where a line of fire starts and ends (Classic 2014 p. 25; issue #34)
+
+Read from the page image. **Sacha's ruling, December 25, 2026:** follow the book. Until then every line ran from the
+middle of the firing counter to the middle of the target's.
+
+**Start.** A turret weapon fires from the middle of its counter. Any other vehicle weapon fires from the middle of the
+side it is mounted on. On a long vehicle each half of a side has its own middle (Compendium 1990 pp. 59, 64). A hand or
+tripod weapon fired from aboard starts at the side it is fired through. A cycle's driver and a person on foot fire from
+their own middle.
+
+**End.** Any part of the target's counter that is in the weapon's arc and that nothing hides. The system tries the
+target's middle first, then points a quarter inch apart or less over the whole counter, corners included, the nearest to the middle
+first. The first free line is the shot. A line that costs something (firing over a lower vehicle at -2, or beyond the
+weapon's range) is used only when no other is free. A target is refused only when every part is.
+
+- The range, the clouds crossed, walls, a miss that carries on, a burst's place and a flamethrower's smoke all follow
+  this line. A front weapon's range is therefore half an inch shorter on a car than before.
+- The arc is still drawn from the middle of the firing counter, as the page's picture has it. Which side of the target
+  is struck, and the -2 for a side out of its arc, still go by the two middles.
+- An unaimed shot runs straight out from the middle of the weapon's side and strikes what it meets there. Automatic
+  projected spikes land at their set distance from that side.
+- A guided missile starts from the weapon's side. In flight it keeps one line, to the target's middle.
+- Launched grenades start at the launcher's side too. Thrown grenades and searchlights are not weapons on a side and
+  keep the counter's middle, and so does automatic targeting's watch distance (Compendium 1990 p. 87).
+- *Our reading, open for Sacha:* the range ends at the point aimed at, so usually the target's middle. The page does
+  not say which part of the target to measure to.
+
+Nothing saved changes. Rules: `module/rules/line-of-fire.mjs` and `module/rules/shot-conditions.mjs`.
+Tests: `tests/line-of-fire.test.mjs`.
 
 ## A sidecar's top armor (Classic 2014 p. 52; issue #34)
 

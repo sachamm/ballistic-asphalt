@@ -86,7 +86,7 @@ test("an area sweep is one shot: one cloud, toward the middle of the group",asyn
   assert.match(report,/Its smoke cloud lies along the line of fire\.$/);
   assert.equal(scene.drawings.length,1);
   const center=(entry,axis,size)=>(entry[axis]+entry[size]*50)/100,middle=(axis,size)=>walkers.reduce((sum,entry)=>sum+center(entry,axis,size),0)/walkers.length;
-  const right=middle("x","width")-0.25,ahead=4.5-middle("y","height");
+  const right=middle("x","width")-0.25,ahead=4-middle("y","height");
   assert.ok(right>0.1);near(field().rotation,Math.atan2(right,ahead)*180/Math.PI,"rotation");
 });
 

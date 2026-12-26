@@ -27,6 +27,8 @@ import {airborneFireModifier} from "../rules/airborne.mjs";
 import {areaEffectWeapon,areaSweepDamage,validateSweepCluster,validateCasualtySelection} from "../rules/area-sweeps.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
 import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
+import {firingPoint,counterParts,justInside,lineLength,chooseLine,lineHeading,outOfArc} from "../rules/line-of-fire.mjs";
+import {isLongBody} from "../rules/armor-locations.mjs";
 import {operationalItems} from "./equipment.mjs";
 import {wallBlocksSight,wallsAt,arenaWallFireRefusal} from "./scene-walls.mjs";
 import {wallStance} from "../rules/arena-walls.mjs";
@@ -132,6 +134,8 @@ export async function areaSweep(actor, payload, state, user, {
   const source = await tokenFor(actor, payload.tokenUuid, user);
   const sourceShape = tokenPose(source);
   const first = sourceShape.pose;
+  // Classic p. 25: the line starts at the middle of the side the weapon is mounted on, or of the counter for a turret.
+  const muzzle = firingPoint(sourceShape, data.mount, {long: isLongBody(actor.system.design.body)});
   const targetUuids = payload.targetUuids;
   if (!Array.isArray(targetUuids) || targetUuids.length < 2) {
     throw new Error("An area-effect sweep requires at least two pedestrian targets.");
@@ -155,28 +159,33 @@ export async function areaSweep(actor, payload, state, user, {
     const posture = pedestrianPosture(target, {tokenPose});
     if (posture.blocked) throw new Error(`${target.name ?? target.actor.name} is fully protected by cover.`);
     const second = tokenPose(target).pose;
-    const range = Math.hypot(second.x - first.x, second.y - first.y);
-    const distance = climbRange(source, target, range);
-    if (distance > (data.maxRange ?? 1000)) throw new Error(`${target.name ?? target.actor.name} is beyond maximum range.`);
-    if (!vehicleArc(first, second, data.mount, actor.system.design.body, {onSidecar: Boolean(data.onSidecar), sidecarSide: actor.system.sidecar?.side ?? actor.system.design.sidecarSide ?? "right"})) throw new Error(`${target.name ?? target.actor.name} is outside the weapon's firing arc.`);
-    const origin = {x: first.x * sourceShape.scale, y: first.y * sourceShape.scale};
-    const destination = {x: second.x * sourceShape.scale, y: second.y * sourceShape.scale};
-    // Arena walls (#12): a heavy wall blocks the line, and someone lying down behind a low wall can't be hit.
-    const wallRefusal = arenaWallFireRefusal(wallsAt(source), origin, destination, {target: wallStance(target.actor.system)});
-    if (wallRefusal) throw new Error(`${target.name ?? target.actor.name}: ${wallRefusal}`);
-    if (wallBlocksSight(wallsAt(source), origin, destination)) {
-      throw new Error(`A wall blocks the line of fire to ${target.name ?? target.actor.name}.`);
-    }
-    const ray = {...first, rotation: Math.atan2(second.x - first.x, first.y - second.y) * 180 / Math.PI};
-    // The sweep's own targets stand together and don't shield one another.
-    // A turret weapon may fire over a vehicle shorter than itself and its target, at -2 (Catalog From Hell p. 154).
-    const {over} = requireOpenLine({source, target, ray, range, state, poseOf: tokenPose, except: sweepIds, turret: isTurretMount(data.mount)});
+    const height3d = lowestPoint(target) + targetHeight({pedestrian: true});
+    // Any part of the target's counter will do: its middle first.
+    const {range, distance, over, obscured} = chooseLine(counterParts(tokenPose(target)), spot => {
+      // Arc and range go by the spot itself; the line ends a hair inside the counter.
+      const impact = justInside(spot, second), range = lineLength(muzzle, spot), distance = climbRange(source, target, range);
+      if (!vehicleArc(first, spot, data.mount, actor.system.design.body, {onSidecar: Boolean(data.onSidecar), sidecarSide: actor.system.sidecar?.side ?? actor.system.design.sidecarSide ?? "right"})) throw outOfArc(`${target.name ?? target.actor.name} is outside the weapon's firing arc.`);
+      if (distance > (data.maxRange ?? 1000)) throw new Error(`${target.name ?? target.actor.name} is beyond maximum range.`);
+      const origin = {x: muzzle.x * sourceShape.scale, y: muzzle.y * sourceShape.scale};
+      const destination = {x: impact.x * sourceShape.scale, y: impact.y * sourceShape.scale};
+      // Arena walls (#12): a heavy wall blocks the line, and someone lying down behind a low wall can't be hit.
+      const wallRefusal = arenaWallFireRefusal(wallsAt(source), origin, destination, {target: wallStance(target.actor.system)});
+      if (wallRefusal) throw new Error(`${target.name ?? target.actor.name}: ${wallRefusal}`);
+      if (wallBlocksSight(wallsAt(source), origin, destination)) {
+        throw new Error(`A wall blocks the line of fire to ${target.name ?? target.actor.name}.`);
+      }
+      const ray = {...first, ...muzzle, rotation: lineHeading(muzzle, impact)};
+      // The sweep's own targets stand together and don't shield one another.
+      // A turret weapon may fire over a vehicle shorter than itself and its target, at -2 (Catalog From Hell p. 154).
+      const {over} = requireOpenLine({source, target, ray, range: lineLength(muzzle, impact), state, poseOf: tokenPose, except: sweepIds, turret: isTurretMount(data.mount)});
+      const obscured = cloudLineDistance({...first, ...muzzle, z: firerHeight}, {...second, ...impact, z: height3d}, clouds);
+      if (energy && beamThroughCloud({distance: obscured, infrared: data.infrared}).blocked) {
+        throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
+      }
+      return {range, distance, over, obscured, worse: over ? 1 : 0};
+    });
     // Classic pp. 37, 58: as for a single target.
     const height = shotHeightModifier(source, target, {range, mount: data.mount, items: actor.items.contents});
-    const obscured = cloudLineDistance({...first, z: firerHeight}, {...second, z: lowestPoint(target) + targetHeight({pedestrian: true})}, clouds);
-    if (energy && beamThroughCloud({distance: obscured, infrared: data.infrared}).blocked) {
-      throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
-    }
     targetRecords.push({
       id: target.uuid,
       actorUuid: target.actor.uuid,
@@ -263,7 +272,7 @@ export async function areaSweep(actor, payload, state, user, {
 
   // One shot, one cloud (Classic p. 56), toward the middle of the group it sweeps.
   const middle = axis => targetRecords.reduce((sum, entry) => sum + entry[axis], 0) / targetRecords.length;
-  const smoke = makesFlameSmoke(data) ? await layFlameSmoke(source, {x: middle("x"), y: middle("y")}, state) : "";
+  const smoke = makesFlameSmoke(data) ? await layFlameSmoke(source, {x: middle("x"), y: middle("y")}, state, muzzle) : "";
 
   if (!hits) {
     return `${actor.name}, ${weapon.name} area sweep (${cluster.length} targets): 0 hits.${smoke}`;

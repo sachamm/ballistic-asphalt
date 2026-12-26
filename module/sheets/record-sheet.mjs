@@ -131,7 +131,7 @@ import {validateRulesContext} from "../rules/profiles.mjs";
 import {readTripMass} from "../rules/trip-mass.mjs";
 import {damageModifier} from "../rules/collision.mjs";
 import {airborneSummary,fallingSummary} from "./airborne-status.mjs";
-import {edgeCornerSummary,edgeLandingSummary} from "./edge-status.mjs";
+import {edgeCornerSummary,edgeLandingSummary,cycleFallMarkOffered} from "./edge-status.mjs";
 import {jumpAngleValue} from "./jump-angle.mjs";
 import {weaponDeclaration,knownWeapons} from "../rules/weapon-declaration.mjs";
 import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weaponsConcealed} from "./weapon-concealment.mjs";
@@ -472,6 +472,7 @@ function recordSheet(Base) {
         fallImpact: function() {return this._command("fallImpact",{fall:this.document.system.turnState?.falling?.id??null});},
         edgeCornerClear: function() {return this._command("edgeCornerClear",{});},
         edgeLandingClear: function() {return this._command("edgeLandingClear",{});},
+        cycleFallMark: function() {return this._command("cycleFallMark",{});},
         evenOut: function() {return this._command("evenOut",{dx:this._input("evenOutX",true),dy:this._input("evenOutY",true)});},
         conditions: function() {return this._command("conditions",{surface:this._input("conditionSurface"),weather:this._input("conditionWeather"),bank:this._input("conditionBank")});},
         move: function() {return this._command("move",this._moveInput());},
@@ -2060,6 +2061,7 @@ function recordSheet(Base) {
         burning:document.system.burning, destroyed:document.system.destroyed,
         edgeCorner:vehicle?edgeCornerSummary(document.system.turnState.edgeCorner):null,
         edgeLanding:vehicle?edgeLandingSummary(document.system.turnState):null,
+        cycleFallMark:vehicle&&game.user.isGM&&cycleFallMarkOffered(vehicleFamily(document.system.design.body),document.system),
         stats:stat, tires:vehicle?document.system.tires.map((tire,index)=>({index,label:tire.label,value:tire.value,max:tire.max,missing:tire.missing,wheelLost:tire.wheelLost,stripped:document.system.design.tire==="plasticCore"&&!tire.wheelLost&&tireStripped(tire)})):[],
         takeControl:vehicle?takeControlView(document.system,id=>game.actors.get(id),{gm:game.user.isGM,uuid:document.uuid}):null,
         crew:vehicle?document.system.crew.map(member=>({id:member.actorId,name:game.actors.get(member.actorId)?.name??"Missing crew record",role:member.role})):[],
