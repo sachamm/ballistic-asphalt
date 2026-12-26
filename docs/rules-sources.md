@@ -13058,13 +13058,17 @@ but is if it later moves into it.
 
 **The rule.** A field laid from the rear, the left or the right names the vehicle that laid it (`laidBy` on the
 field's record; `laidClearRecord`, `layerSpared` in `module/rules/hazards.mjs`). While it is named, the field does
-nothing to that vehicle: no hazard, no fire, no damage, and no share in a bursting smoke cloud's burst. The first
-time the vehicle ends a move or a phase with its counter clear of the field, the name is removed (`processZones`
-in `module/services/gameplay.mjs`). From then on the field treats it as any other vehicle.
+nothing to that vehicle: no hazard, no fire, no damage, and no share in a bursting smoke cloud's burst. A field so
+laid lies flush against the vehicle's counter. The name is removed the first time the counter is clear of the field,
+or has moved into it by more than a fiftieth of an inch (`LAID_FLUSH_INSET`; `processZones` in
+`module/services/gameplay.mjs`). A move into the field is a contact like any other and takes the field's effect at
+once; so is a contact made after getting clear earlier in the same move. From then on the field treats the vehicle
+as any other.
 
 **Readings, decided under Sacha's standing instruction of December 25, 2026.**
-1. "Moves into it" is read as coming into contact after having been clear of the field. A vehicle that has never
-   been clear of its own field, such as one parked flush against it, stays untouched.
+1. "Moves into it" is read as the counter coming to overlap the field, or touching it again after having been clear
+   of it. A vehicle that stays flush against its own field, such as one parked where it laid it, stays untouched.
+   Reversing into the field, or across it, is moving into it.
 2. A weapon on the front that is fired while reversing drops behind the direction of travel and counts as a rear
    drop, as it already does for where the field lands.
 3. A drop from the front, the top or the underbody is not protected: p. 85 says it may affect its own vehicle.
@@ -13072,7 +13076,9 @@ in `module/services/gameplay.mjs`). From then on the field treats it as any othe
 5. Counters thrown or fired to a point (the mine thrower, cloud streamers, grenades) are unchanged: they are aimed,
    not laid beside the vehicle.
 6. People on foot are unchanged; only the vehicle that laid the field is protected.
-7. If the removal of the name cannot be saved, the GM is told and the field goes on sparing the vehicle.
+7. If the removal of the name cannot be saved, the GM is told. What that move met still happens; afterwards the
+   field spares the vehicle again while it lies flush against it.
+8. What a terrain stop keeps the vehicle from reaching in a move does not count.
 
 **Saved worlds.** Fields already on a scene carry no name and behave as before.
 

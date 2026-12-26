@@ -95,3 +95,29 @@ test("in play the layer of a bursting smoke cloud is spared its burst while it h
   assert.deepEqual(armorOf(f.a),before);
   assert.notDeepEqual(armorOf(f.b),others,"the other car is in the burst");
 });
+
+test("in play a car found inside its own burning cloud, never having been clear of it, is burned and loses its protection",async()=>{
+  const f=await laid("flameCloud");
+  await f.next();
+  const before=armorOf(f.a);
+  // Half a counter's length back into the cloud.
+  f.t.y=450;
+  await f.next();
+  assert.notDeepEqual(armorOf(f.a),before);
+  assert.equal(f.flag().laidBy,"");
+});
+
+test("in play reversing into its own burning cloud is driving into it: a hazard and the burn, at once",async()=>{
+  const f=await laid("flameCloud");
+  await f.next();
+  const before=armorOf(f.a);
+  f.a.system.speed=-15;f.a.system.handling=9;
+  let report="";
+  for(let tries=0;tries<6&&!report;tries++) {
+    try{report=String(await command("move",f.a,{tokenUuid:f.t.uuid,kind:"straight",distance:0.5}));}
+    catch(error){if(!/movement/.test(error.message))throw error;await f.next();}
+  }
+  assert.match(report,/flame cloud: direct contact/);
+  assert.notDeepEqual(armorOf(f.a),before);
+  assert.equal(f.flag().laidBy,"");
+});

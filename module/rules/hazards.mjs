@@ -44,10 +44,12 @@ export function hazardState(data,state) {
 }
 
 // A field laid from the rear or a side lies clear of the vehicle that laid it, so that vehicle is not touched by it
-// until its counter has been clear of the field once; after that the field treats it as any other (Sacha,
+// until its counter has been clear of the field once or has moved into it; after that the field treats it as any other (Sacha,
 // 2026-12-25; Compendium 1990 p. 85 warns only of drops from the front, top or underbody). `laidBy` on the field's
 // record names the vehicle while that still holds. Mines and spikes keep their own record of the layer.
 export const LAYER_CLEAR_MOUNTS=Object.freeze(["rear","left","right"]);
+// A counter lying flush against a field overlaps it by less than this, in inches; one that has moved into it by more.
+export const LAID_FLUSH_INSET=0.02;
 export const laidClearRecord=(kind,mount,uuid)=>LAYER_CLEAR_MOUNTS.includes(mount)&&!["mine","improvedMine","spikes"].includes(kind)&&typeof uuid==="string"&&uuid?{laidBy:uuid}:{};
 export const layerSpared=(data,uuid)=>typeof uuid==="string"&&uuid!==""&&data?.laidBy===uuid;
 export const ZONE_KINDS=["mine","improvedMine","spikes","oil","burningOil","smoke","paint","irritant","ice","chaff",FLAME_CLOUD,FLAME_MIST];

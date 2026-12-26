@@ -33,7 +33,7 @@ import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
 import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
 import {registerRamConcussion,rollRamConcussion,applyRamConcussion} from "./ram-concussion.mjs";
 import {registerPublicationSettings,worldPublications} from "./publications.mjs";
-import { zoneContact, zoneEffect, layerSpared, laidClearRecord, spikePlate, zoneProximity, fieldLoad, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG, fieldContacts, fieldContact, withFieldContact } from "../rules/hazards.mjs";
+import { zoneContact, zoneEffect, layerSpared, laidClearRecord, LAID_FLUSH_INSET, spikePlate, zoneProximity, fieldLoad, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG, fieldContacts, fieldContact, withFieldContact } from "../rules/hazards.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
 import {performService} from "./maintenance.mjs";
 import {garageToolsNote} from "../rules/refit-access.mjs";
@@ -1012,8 +1012,18 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
   const fields=roadZones(token.parent,geometry.scale,state,{token}).map(zone=>{
     // Mines with a proximity fuse (Compendium 1990 p. 81) answer the whole counter, not only its tires, and are inert until armed.
     const mine=["mine","improvedMine"].includes(zone.data.kind),fused=mine&&fusedField(zone.data),proximity=fused?Math.max(FUSE_NEAR_INCHES,zoneProximity(zone.data.kind,zone.data.load)):zoneProximity(zone.data.kind,zone.data.load);
-    // The vehicle that laid a field behind or beside itself is not touched by it until it has been clear of it once.
-    if(layerSpared(zone.data,actor.uuid))return {zone,mine,proximity,ignored:true,release:!zoneContact([samples.at(-1)],geometry.length,geometry.width,zone,0)};
+    // The vehicle that laid a field behind or beside itself lies flush against it and is not touched by it. That ends
+    // the first time its counter is clear of the field or has moved into it; a move into it is a contact like any
+    // other, and so is one made after getting clear in the same move. What a terrain stop keeps it from reaching
+    // has not happened.
+    if(layerSpared(zone.data,actor.uuid)) {
+      const beside=pose=>zoneContact([pose],geometry.length,geometry.width,zone,0),within=pose=>zoneContact([pose],geometry.length,geometry.width,zone,-LAID_FLUSH_INSET);
+      const change=firstContact(samples,pose=>!beside(pose)||within(pose));
+      if(!change||terrain.stop&&change.index>terrain.stop.index)return {zone,mine,proximity,ignored:true};
+      if(within(change.pose))return {zone,mine,proximity,noop:false,contact:change,adjacent:false,near:null,release:true};
+      const from=Math.ceil(change.index),later=firstContact(samples.slice(from),beside);
+      return later?{zone,mine,proximity,noop:false,contact:{...later,index:later.index+from},adjacent:false,near:null,release:true}:{zone,mine,proximity,ignored:true,release:true};
+    }
     if(["mine","improvedMine","spikes"].includes(zone.data.kind)&&path.length<2)return {zone,mine,proximity,ignored:true};
     if(fused&&!fuseArmed(zone.data,state))return {zone,mine,proximity,ignored:true};
     // Remote-only mines go off only by remote control (Classic p. 32), and a field already gone off never goes off again.
@@ -1032,11 +1042,13 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
     const noop=checkedBefore&&!(fused&&direct);
     return {zone,mine,fused,proximity,noop,contact:direct??close,adjacent:!direct&&Boolean(close),near};
   });
-  // A layer now clear of its own field loses its protection from it. If that cannot be saved the GM is told, and
-  // the field goes on sparing it.
+  // A layer that has been clear of its own field, or has moved into it, loses its protection from it. If that
+  // cannot be saved the GM is told; what this move met still happens, and the field spares it again afterwards.
   for(const {zone} of fields.filter(field=>field.release)) {
     const kept=await confirmedWrite(()=>zone.drawing.setFlag(ID,"hazard",{...zone.data,laidBy:""}),()=>!layerSpared(zone.drawing.getFlag(ID,"hazard"),actor.uuid));
-    if(!kept.saved)gmNotice(`${actor.name} is clear of the ${roadNames[zone.data.kind]??"field"} it laid, but that could not be recorded${kept.error?` (${rejectionText(kept.error)})`:""}; the field still spares it.`);
+    // Later writes of this field's record in the same move start from what is saved now.
+    if(kept.saved)zone.data={...zone.data,laidBy:""};
+    else gmNotice(`${actor.name} is no longer flush against the ${roadNames[zone.data.kind]??"field"} it laid, but that could not be recorded${kept.error?` (${rejectionText(kept.error)})`:""}; the field still spares it.`);
   }
   fields.forEach((field,order)=>{
     field.order=order;
