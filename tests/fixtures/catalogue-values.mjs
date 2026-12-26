@@ -381,6 +381,12 @@ export const VEHICLE_ENTRIES=[
     stealthCar:[6000,150,1,1],stealthCycle:[3000,75,1,1],
     tintedWindows:[500,0,0,1]
   }},
+  {publication:"catalog-from-hell-1992",page:15,rows:{
+    heavyMine:[1500,250,4,3,7,"3d6",10,200,20],
+    remoteHeavyMine:[1500,250,4,3,7,"3d6",10,200,20],
+    dualHeavyMine:[1500,250,4,3,7,"3d6",10,400,20],
+    heavyMineWideTriggerMines:[1500,250,4,3,7,"2d6+1",10,300,20]
+  }},
   {publication:"catalog-from-hell-1992",page:17,rows:{
     autoGrenadeLauncher:[5000,250,2,3,7,"0",20,0,5]
   }},
@@ -430,6 +436,18 @@ export const VEHICLE_ENTRIES=[
   }},
   {publication:"catalog-from-hell-1992",page:32,rows:{
     superRocketIncendiaryWarhead:[30000,225,1,2,9,"9d6+9",1,0,0]
+  }},
+  {publication:"catalog-from-hell-1992",page:34,rows:{
+    mineAntipersonnelMines:[500,150,2,2,7,"1d6",10,25,3]
+  }},
+  {publication:"catalog-from-hell-1992",page:35,rows:{
+    mineSmokeMines:[500,150,2,2,7,"0",10,45,5],
+    minePaintMines:[500,150,2,2,7,"0",10,45,5],
+    mineTearGasMines:[500,150,2,2,7,"0",10,125,5],
+    spikesIncendiarySpikes:[100,25,1,4,7,"1d6-1",10,50,5]
+  }},
+  {publication:"catalog-from-hell-1992",page:38,rows:{
+    heavyMineProximityFuse:[1500,250,4,3,7,"3d6",10,300,20]
   }},
   {publication:"catalog-from-hell-1992",page:46,rows:{retractableBlade:[250,30,1,1]}},
   {publication:"catalog-from-hell-1992",page:48,rows:{

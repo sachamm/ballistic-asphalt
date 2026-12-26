@@ -446,6 +446,8 @@ Object.assign(PRESETS, {
   heavyRecoilless: militaryItem(hellSource(weapon(22,"Heavy recoilless rifle",7,"7d6",9000,1000,8,9,10,150,15,{burst: true,burstRadius: 2}))),
   superRocket: militaryItem(hellSource(weapon(23,"Super rocket",9,"9d6",15000,150,1,2,1,0,0,{burst: true,burstRadius: 2,explosive: true,repairClass: "rocket",disposable: true}))),
   autoGrenadeLauncher: militaryItem(hellSource(weapon(17,"Automatic grenade launcher",7,"0",5000,250,2,3,20,0,5,{kind: "grenadeLauncher",ammunition: {value: 0,max: 20},grenadeRounds: [],maxRange: 400,autoGrenadeLauncher: true}))),
+  // p. 15 text (note: the p. 204 summary table row is misprinted/slipped one column left; use p. 15).
+  heavyMine: militaryItem(hellSource(weapon(15,"Heavy mine dropper",7,"3d6",1500,250,4,3,10,200,20,{kind: "heavyMine",mount: "rear"}))),
   // No game effect: a part to buy, carry and lose, like the Compendium's carried gear.
   // It runs off the engine and is lost with it.
   compactTelevision: hellSource(carriedGear(67, "Compact television", 700, 0, 0, 1, {requiresPlant: true})),
@@ -454,6 +456,19 @@ Object.assign(PRESETS, {
 // The burst radii are the table's (pp. 201-202); the rocket's own entry prints none.
 PRESETS.heavyRecoilless.flags["ballistic-asphalt"].supplementalSources = [{publication: HELL,page: 201,fields: ["burstRadius"]}];
 PRESETS.superRocket.flags["ballistic-asphalt"].supplementalSources = [{publication: HELL,page: 202,fields: ["burstRadius"]}];
+// Radio and dual triggers for the heavy mine dropper (Catalog from Hell p. 15): remote at normal cost, dual at twice base ammo cost.
+{
+  const base = PRESETS.heavyMine;
+  const remote = structuredClone(base);
+  remote.name = "Remote-detonated heavy mine dropper";
+  remote.system.mineTrigger = "remote";
+  PRESETS.remoteHeavyMine = remote;
+  const dual = structuredClone(base);
+  dual.name = "Dual-trigger heavy mine dropper";
+  dual.system.mineTrigger = "dual";
+  dual.system.ammoCost *= 2;
+  PRESETS.dualHeavyMine = dual;
+}
 
 // Ammunition variants (Compendium pp. 80-81, #27 step 3). A variant is the same
 // weapon sold loaded with another round: it changes the damage by a fixed
@@ -501,9 +516,18 @@ export const AMMUNITION_VARIANTS = {
 Object.assign(AMMUNITION_VARIANTS, {
   // 1d-1 to solid tires, 1d+1 to the others; the counter goes once they are set off.
   explosiveSpikes: {label: "explosive-tipped spikes", page: 80, weapons: ["spikes"], perDie: 0, ammoCost: 50, ammoWeight: 5, damage: "1d6+1", fieldLoad: "explosive"},
+  // Incendiary tire spikes (Catalog from Hell p. 35): 1d-1 to all tires, fire modifier 2, burn duration 2; counter removed on detonation.
+  incendiarySpikes: {label: "incendiary spikes", page: 35, source: Object.freeze({publication: HELL, page: 35}), weapons: ["spikes"], perDie: 0, ammoCost: 50, ammoWeight: 5, damage: "1d6-1", fieldLoad: "incendiary"},
   // Weighted imitations: no effect.
   dummyMines: {label: "dummy mines", page: 80, weapons: ["mine"], perDie: 0, ammoCost: 10, ammoWeight: 5, damage: "0", fieldLoad: "dummy"},
-  // A plain mine's damage, set off from half an inch away.
+  // Anti-pedestrian mines (Catalog from Hell p. 34): $25 and 3 lb; 2d6 to pedestrians and exposed cyclists within 1",
+  // 1d6 to tires, 0 to underbody; triggered by anything weighing 50 lb or more.
+  antipersonnelMines: {label: "antipersonnel mines", page: 34, source: Object.freeze({publication: HELL, page: 34}), weapons: ["mine"], perDie: 0, ammoCost: 25, ammoWeight: 3, damage: "1d6", fieldLoad: "antipersonnel"},
+  // Chemical mines (Catalog from Hell p. 35): $25 + 2x shot cost of the chemical, 5 lb each; release a 1" x 1" cloud on detonation.
+  smokeMines: {label: "smoke mines", page: 35, source: Object.freeze({publication: HELL, page: 35}), weapons: ["mine"], perDie: 0, ammoCost: 45, ammoWeight: 5, damage: "0", fieldLoad: "smoke"},
+  paintMines: {label: "paint mines", page: 35, source: Object.freeze({publication: HELL, page: 35}), weapons: ["mine"], perDie: 0, ammoCost: 45, ammoWeight: 5, damage: "0", fieldLoad: "paint"},
+  tearGasMines: {label: "tear gas mines", page: 35, source: Object.freeze({publication: HELL, page: 35}), weapons: ["mine"], perDie: 0, ammoCost: 125, ammoWeight: 5, damage: "0", fieldLoad: "irritant"},
+  // A plain mine's damage, set off from half an inch away (improvedMine p. 81; heavyMine Catalog from Hell p. 15).
   wideTriggerMines: {label: "wide-trigger mines", page: 81, weapons: ["improvedMine"], perDie: 0, ammoCost: 150, ammoWeight: 10, damage: "2d6", fieldLoad: "wideTrigger"},
   // 1d+3 to tires, 1d-2 to the underbody.
   flatChargeMines: {label: "flat-charge mines", page: 81, weapons: ["improvedMine"], perDie: 0, ammoCost: 100, ammoWeight: 10, damage: "1d6-2", fieldLoad: "flatCharge"},
@@ -549,6 +573,8 @@ const HELL_ROUNDS = {
   armorPiercing: {page: 30, weapons: ["superRocket"]},
   // p. 32: the nine-die rocket's incendiary warhead, fire modifier 6 and burn duration 4, as printed (Sacha, 2026-12-25).
   incendiaryWarhead: {page: 32, weapons: ["superRocket"], values: {fireModifier: 6, burnDuration: 4}},
+  // p. 15: spider/wide-trigger mines in the heavy mine dropper ($300, 20 lb, 2d6+1 underbody, 1d6+1 tires/pedestrians).
+  wideTriggerMines: {page: 15, weapons: ["heavyMine"], values: {ammoCost: 300, ammoWeight: 20, damage: "2d6+1"}},
   training: {page: 30, weapons: ["lightGun", "heavyGun", "heavyRotary", "heavyRecoilless", "superRocket"]}
 };
 for (const [variant, {page, weapons, values}] of Object.entries(HELL_ROUNDS)) {
@@ -600,11 +626,11 @@ for (const [variant, general] of Object.entries(AMMUNITION_VARIANTS)) for (const
   PRESETS[ammunitionVariantKey(weaponKey, variant)] = preset;
 }
 
-// Proximity fuses (Compendium 1990 p. 81): $100 a mine, no weight or space. Each is the mine layer sold with fused mines.
-for (const key of ["mine", "improvedMine"]) {
+// Proximity fuses (Compendium 1990 p. 81; Catalog from Hell p. 38 for the heavy mine dropper): $100 a mine, no weight or space.
+for (const [key, source] of [["mine", {publication: COMPENDIUM, page: 81}], ["improvedMine", {publication: COMPENDIUM, page: 81}], ["heavyMine", {publication: HELL, page: 38}]]) {
   const preset = structuredClone(PRESETS[key]);
   preset.name = `${preset.name}, proximity fuses`;
-  preset.flags["ballistic-asphalt"] = {source: {publication: COMPENDIUM, page: 81}};
+  preset.flags["ballistic-asphalt"] = {...preset.flags["ballistic-asphalt"], source};
   Object.assign(preset.system, {proximityFuse: true, ammoCost: preset.system.ammoCost + 100});
   PRESETS[`${key}ProximityFuse`] = preset;
 }

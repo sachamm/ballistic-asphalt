@@ -63,9 +63,9 @@ These need no missing book.
 | Heavy rotary machine gun | A handling hazard when a small vehicle fires it; turret only on large vehicles | Yes | 20 |
 | Heavy recoilless rifle, super rocket (both military) | – | Yes | 22, 23 |
 | Automatic grenade launcher and its fast grenades (military) | One to three grenades in one action, scattered separately | Yes | 17–18, 29 |
-| Reinforced minedropper of the largest size | A wider burst | Part | 15 |
-| Mines for people, and mines that release smoke, gas or paint | A trigger by weight; a mine that leaves a cloud | No | 34, 35 |
-| Incendiary spikes | One-use counter that starts a tire fire | No | 35 |
+| Reinforced minedropper of the largest size | A wider burst | Yes | 15 |
+| Mines for people, and mines that release smoke, gas or paint | A trigger by weight; a mine that leaves a cloud | Yes | 34, 35 |
+| Incendiary spikes | One-use counter that starts a tire fire | Yes | 35 |
 | Sand rounds | A counter that cancels ice, oil or burning oil | No | 38 |
 | Hot smoke | Smoke that blocks infrared weapons and sights | No | 38 |
 | Foam rockets | A rocket that puts out fires and blinds like paint | No | 31–32 |

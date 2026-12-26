@@ -60,7 +60,7 @@ export function atadRegionPoint({kind,points,wall,immovable}) {
   // Aim at the centre when possible, and inside even a concave obstacle.
   return interiorPoint(points);
 }
-export const atadSolidField=({data,length,width})=>["mine","improvedMine","spikes"].includes(data.kind)&&largeEnough(Math.max(length,width));
+export const atadSolidField=({data,length,width})=>["mine","improvedMine","heavyMine","spikes"].includes(data.kind)&&largeEnough(Math.max(length,width));
 // The counters that have come inside since the unit last looked, nearest first. `inside`: [{uuid,range}] now;
 // `before`: the uuids that were inside then, or undefined when it has not looked yet (nothing has "come in").
 export function atadEntered(before,inside) {

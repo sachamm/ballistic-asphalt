@@ -24,7 +24,7 @@ export function queueChange(before=[],after=[],settled=0) {
 /**
  * Brings a fight's record up to date. Nothing is changed in place.
  *   vehicles  views {id,name,side,aboard:[id],driver:{person,skill}|null,mobile,armed,able,destroyed,burning}
- *             mobile, armed: the machine can move, can fire. able: someone aboard can work it.
+ *             mobile, armed: the machine can move, can fire. able: an occupant or connected remote operator can work it.
  *             selfArmed: a weapon that needs nobody can fire.
  *   people    views {id,name,side,foot,awake,dead,health,prestige,kills}
  *   attacks   [{by,target}] made since the last record, hits and misses alike
