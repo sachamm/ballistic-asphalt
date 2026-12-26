@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Compendium, second edition (1990), pp. 47, 85-86 and 88-92: gear with a price, weight and size but no game effect
-// (#27 step 2). Numbers were read from each entry on its page.
+// (#27 step 2); the pp. 85-86 boxes are also spared by a vehicle fire. Numbers were read from each entry on its page.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {PRESETS,searchEquipment} from "../module/data/equipment.mjs";
