@@ -39,6 +39,7 @@ import {
   topArmorLostToEjection
 } from "../module/rules/escape-gear.mjs";
 import {reopened} from "./support/data-model.mjs";
+import {execute, encounter, phaseKey} from "../module/services/gameplay.mjs";
 import {resetGameplay, driver, vehicle, token, scene, command, saved} from "./support/gameplay-fixture.mjs";
 
 const BOOK = "compendium-2e-1990";
@@ -444,11 +445,69 @@ test("pre-review regressions: per-phase & per-turn glider caps, -6 climb modifie
   assert.equal(targetCar.system.armor.top.value, topBeforeRoll, "roll onto top bypasses top armor after ejection");
 
   // Vehicle weapon firing at climbing ejectee applies -6 escapeFlight modifier!
-  const pilotTok = token(pilot, 400, 220, 0);
+  // Ejectee's token was automatically placed on the scene at ejection; move it clear of ReverseCar's line of fire.
+  const pilotTok = scene.tokens.find(t => t.actorId === pilot.id || t.actor === pilot);
+  assert.ok(pilotTok, "ejection places the ejectee's token on the scene automatically");
+  pilotTok.x = 400; pilotTok.y = 220;
+  // After ejection, ReverseCar no longer treats pilot as aboard (driving/speed refused because crew member is on foot).
+  await assert.rejects(command("speed", targetCar, {speed: -15}), /on foot/i);
   await command("skipMovement", targetCar);
   fixedRolls({"2d6": 12, "1d6": 4, default: 6});
   const vehShot = await command("attack", attackerCar, {itemId: gun.id, single: true, targetUuid: pilotTok.uuid, targetType: "body", person: shooterDriver.id});
   assert.match(vehShot, /"escapeFlight":-6/, "vehicle weapon attack applies -6 to hit climbing ejectee");
+});
+
+test("round-2 pre-review regressions: horizontal glider token motion, non-GM elevation guard, gentle descent cap, and insufficient replacement funds", async () => {
+  // Non-GM player on flat ground (0 ft) cannot bypass the 50 ft launch minimum via payload override.
+  const player = {id: "p-user", isGM: false};
+  const asPlayer = (action, actor, payload = {}) => execute({action, actorUuid: actor.uuid, payload: {phase: phaseKey(encounter()), ...payload}}, player);
+  const flyer = driver("CliffFlyer");
+  flyer.system.onFoot = true;
+  flyer.testUserPermission = () => true;
+  game.actors.push(flyer);
+  await command("setupPersonal", flyer, {preset: "hangGlider"});
+  const tok = token(flyer, 200, 200, 0);
+  tok.elevation = 0;
+  canvas.scene = scene;
+  await command("start");
+  await assert.rejects(asPlayer("launchHangGlider", flyer, {altitudeFeet: 50, heading: 90}), /Only the GM can override launch elevation/i);
+  await assert.rejects(asPlayer("launchHangGlider", flyer, {heading: 90}), /at least 50 feet/i);
+
+  // Move to a 60 ft cliff -> non-GM launches using token elevation, then maneuvers move the token horizontally (east = +x)!
+  tok.elevation = 60;
+  await asPlayer("launchHangGlider", flyer, {heading: 90});
+  const startX = tok.x;
+  await asPlayer("maneuverHangGlider", flyer, {maneuver: "straight", forwardDistance: 2, altitudeChange: -0.5});
+  assert.ok(tok.x > startX, `expected glider token x (${tok.x}) to advance east from ${startX}`);
+  assert.equal(tok.elevation, Math.round(3.5 * 15), "token elevation reflects 3.5 inches");
+
+  // Second gentle descent in the same turn exceeds 0.5"/turn cap!
+  await command("next");
+  await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "straight", forwardDistance: 1, altitudeChange: -0.25}), /Gentle descent is limited to 0\.5 inches per turn/i);
+  await command("end");
+
+  // Unknown helicopter body returns no turbulence; insufficient service funds refuses $300 replacement; pending ejection cleared on end.
+  assert.equal(helicopterTurbulenceHazard({helicopterBody: "unknown", heliPos: {x: 0, y: 0}, heliAltitude: 5, gliderPos: {x: 0, y: 0}, gliderAltitude: 4}).triggered, false);
+
+  resetGameplay();
+  allowCompendium();
+  const pilot = driver("BrokePilot");
+  const car = vehicle("BrokeCar", pilot);
+  car.system.service = {fundsBase: 100, ledger: {}, ledgerVersion: 1, minutes: 0, log: [], salvaged: []};
+  game.actors.push(pilot, car);
+  await command("preset", car, {preset: "ejectionSeat"});
+  const seat = car.items.find(item => item.system.kind === "ejectionSeat");
+  await command("configureEjectionSeat", car, {itemId: seat.id, person: pilot.id});
+  await command("build", car);
+  token(car, 300, 300, 0);
+  canvas.scene = scene;
+  await command("start");
+  await command("fireEjectionSeat", car, {itemId: seat.id, person: pilot.id});
+  assert.ok(seat.system.ejectionState.pending, "pending ejection set");
+  await command("end");
+  assert.equal(seat.system.ejectionState.pending, null, "ending encounter clears unfinished pending ejection");
+  await seat.update({"system.ejectionState": {pending: null, spent: true}});
+  await assert.rejects(command("service", car, {operation: "replaceEjectionSeat", target: seat.id}), /\$300/);
 });
 
 test("record-sheet template exposes ejection seat and escape flight UI controls", async () => {

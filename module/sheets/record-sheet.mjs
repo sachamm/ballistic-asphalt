@@ -728,7 +728,7 @@ function recordSheet(Base) {
         configureEjectionSeat: function(event,target) {const row=target.closest("li");return this._command("configureEjectionSeat",{itemId:target.dataset.itemId,person:row.querySelector('[data-ejection-person]')?.value??""});},
         fireEjectionSeat: function(event,target) {return this._command("fireEjectionSeat",{itemId:target.dataset.itemId,person:this._input("firer")});},
         replaceEjectionSeat: function(event,target) {return this._command("service",{operation:"replaceEjectionSeat",target:target.dataset.itemId});},
-        launchHangGlider: function() {return this._command("launchHangGlider",{altitudeFeet:this._input("gliderLaunchFeet",true),heading:this._input("gliderLaunchHeading",true)});},
+        launchHangGlider: function() {const feet=this._input("gliderLaunchFeet");return this._command("launchHangGlider",{...(feet!==""&&feet!==undefined?{altitudeFeet:Number(feet)}:{}),heading:this._input("gliderLaunchHeading",true)});},
         maneuverHangGlider: function() {return this._command("maneuverHangGlider",{maneuver:this._input("gliderManeuver"),difficulty:this._input("gliderDifficulty",true),altitudeChange:this._input("gliderAltitudeChange",true),updraft:this._input("gliderUpdraft",true),forwardDistance:this._input("gliderForward",true),headingChange:this._input("gliderHeadingChange",true)});},
         gliderTurbulence: function() {return this._command("gliderTurbulence",{helicopterBody:this._input("turbulenceHeliBody"),heliAltitude:this._input("turbulenceHeliAltitude",true)});},
         configureWeaponCover: function(event,target) {return this._command("configureWeaponCover",{itemId:target.dataset.itemId,fitted:target.dataset.fitted==="true"});},

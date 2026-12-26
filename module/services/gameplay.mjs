@@ -3552,7 +3552,7 @@ async function advancePhase(user,payload) {
     if(actor?.type==="vehicle"&&actor.system.turnState?.edgeSlide!=null&&actor.system.turnState?.airborne==null&&actor.system.turnState?.falling==null)summaries.push(await settleEdgeSlide(actor,state));
     if(actor?.type==="vehicle"&&!actor.system.destroyed){await actor.update({...(recovered?{}:turnStartRecovery(actor,state)),"system.turnState.turnStartSpeed":actor.system.speed,...(actor.system.speed===0?{"system.turnState.specialAimBlocked":false}:{})});const summary=actor.system.turnState?.airborne==null?await offroadWear(actor,state):"";if(summary)summaries.push(summary);}
   }
-  summaries.push(...await advanceEscapeFlights(state,{roll,newTurn:state.phase===1}));
+  summaries.push(...await advanceEscapeFlights(state,{roll,newTurn:state.phase===1,scene:encounterScene(state)}));
   // The encounter's scene: the one recorded at start, or the viewed scene for an encounter saved without one (#158).
   const phaseScene=encounterScene(state);
   if(phaseScene) {
@@ -3713,7 +3713,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="next") return phaseEnds(()=>advancePhase(user,payload));
   if(action==="confirmPhaseEnd"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Confirm a phase end during an encounter.");return confirmPhaseEnd(state);}
   if(action==="discardPhaseDebris"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Discard a debris record during an encounter.");return discardPhaseDebris(state);}
-  if(action==="end") {requireGM(user);const state=encounter();const recovery=outstandingRecovery(state),outstanding=recovery.find(entry=>entry.blocks!==false);if(outstanding)throw new Error(outstanding.reason);if(fightToReport(state))noteCrewDie((await roll("1d6")).total);await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});await clearEncounterEscapeState(game.actors,{...state,active:false});clearPreview();await removeSidecars(state);const markers=await clearLightMarkers(state);const report=state.active&&fightReports().some(entry=>entry.id===state.id);if(report)Hooks.callAll?.(`${ID}.fightEnded`,state.id);return ["Encounter ended.",...(report?["The GM can now check and record what the fight earned."]:[]),...recovery.map(entry=>entry.reason),...(markers?[markers]:[])].join(" ");}
+  if(action==="end") {requireGM(user);const state=encounter();const recovery=outstandingRecovery(state),outstanding=recovery.find(entry=>entry.blocks!==false);if(outstanding)throw new Error(outstanding.reason);if(fightToReport(state))noteCrewDie((await roll("1d6")).total);await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});const endedActors=[...game.actors,...(await Promise.all((state.participants??[]).map(uuid=>fromUuid(uuid).catch(()=>null)))).filter(Boolean)];await clearEncounterEscapeState(endedActors,{...state,active:false});clearPreview();await removeSidecars(state);const markers=await clearLightMarkers(state);const report=state.active&&fightReports().some(entry=>entry.id===state.id);if(report)Hooks.callAll?.(`${ID}.fightEnded`,state.id);return ["Encounter ended.",...(report?["The GM can now check and record what the fight earned."]:[]),...recovery.map(entry=>entry.reason),...(markers?[markers]:[])].join(" ");}
   if(action==="recordFightAwards")return recordFightAwards(payload,user);
   if(action==="dropFightReport")return dropFightReport(payload,user);
   // While a saved phase-end step waits on the advance, the old phase is over:
@@ -3803,7 +3803,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="jumpFromVehicle")return jumpFromVehicle(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,roll,afterMove:processPedestrianZones});
   if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover","climbDitch","lookForCover"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones,collisionDeps:pedestrianDeps});
   if(action==="launchHangGlider")return launchHangGlider(actor,payload,encounter(),user,{tokenFor});
-  if(action==="maneuverHangGlider")return maneuverHangGlider(actor,payload,encounter(),user,{roll});
+  if(action==="maneuverHangGlider")return maneuverHangGlider(actor,payload,encounter(),user,{roll,scene:encounterScene(encounter())});
   if(action==="gliderTurbulence")return gliderTurbulence(actor,payload,encounter(),user,{roll});
   if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll,{onPftExplode:layDirectPftExplosionSmoke});
   if(["startingSkills","recordCampaign","improveSkill","skillCheck","skillContest","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose})});

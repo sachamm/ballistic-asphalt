@@ -182,6 +182,7 @@ export function startEscapeClimb({encounter, now, escapeMode = "glider", heading
     maneuverPhase: null,
     maneuverTurn: "",
     climbThisTurn: 0,
+    descentThisTurn: 0,
     diveGainThisTurn: 0,
     vehicleUuid,
     seatId
@@ -213,6 +214,7 @@ export function hangGliderLaunch({altitudeFeet, heading = 0, encounter, now}) {
     maneuverPhase: null,
     maneuverTurn: "",
     climbThisTurn: 0,
+    descentThisTurn: 0,
     diveGainThisTurn: 0,
     vehicleUuid: "",
     seatId: ""
@@ -274,6 +276,7 @@ export function advanceEscapeFlight(flight, {now, newTurn = false}) {
   if (next.mode === "glider" && newTurn) {
     next.handling = Math.min(HANG_GLIDER_HC, (next.handling ?? HANG_GLIDER_HC) + HANG_GLIDER_HC);
     next.climbThisTurn = 0;
+    next.descentThisTurn = 0;
     next.diveGainThisTurn = 0;
   }
   return {flight: next, event: null};
@@ -312,6 +315,7 @@ export function planHangGliderMove(flight, {
 
   const sameTurn = Boolean(turnKey) && flight.maneuverTurn === turnKey;
   let climbThisTurn = sameTurn ? (flight.climbThisTurn ?? 0) : 0;
+  let descentThisTurn = sameTurn ? (flight.descentThisTurn ?? 0) : 0;
   let diveGainThisTurn = sameTurn ? (flight.diveGainThisTurn ?? 0) : 0;
 
   const currentSpeed = flight.speed ?? HANG_GLIDER_BASE_SPEED;
@@ -363,8 +367,14 @@ export function planHangGliderMove(flight, {
       nextSpeed += diveGain;
       nextDiveRate += diveGain;
       diveGainThisTurn += diveGain;
+    } else {
+      // Regular gentle descent (Compendium p. 26): at most 0.5" per turn with no speed change or hazard.
+      const descentRoom = Math.max(0, roundThousandth(0.5 - descentThisTurn));
+      if (drop > descentRoom + 1e-9) {
+        throw new Error(`Gentle descent is limited to 0.5 inches per turn (${descentRoom} inches left); declare a dive to descend faster.`);
+      }
+      descentThisTurn = roundThousandth(descentThisTurn + drop);
     }
-    // Regular gentle descent (up to 0.5"/turn without diving) does not change speed and causes no hazard.
   }
 
   const nextAltitude = roundThousandth(Math.max(0, (flight.altitude ?? 0) + altitudeChange));
@@ -397,10 +407,12 @@ export function planHangGliderMove(flight, {
       ...(now !== null ? {maneuverPhase: now} : {}),
       ...(turnKey ? {maneuverTurn: turnKey} : {}),
       climbThisTurn: landed ? 0 : climbThisTurn,
+      descentThisTurn: landed ? 0 : descentThisTurn,
       diveGainThisTurn: landed ? 0 : diveGainThisTurn
     },
     maneuverDifficulty,
     sacrificedForward,
+    effectiveForward: roundThousandth(Math.max(0, forwardDistance - sacrificedForward)),
     control,
     landed,
     crashLanding
