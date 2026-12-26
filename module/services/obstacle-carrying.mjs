@@ -156,7 +156,7 @@ function leftOnCharacter(actor,recordId,pendingOf) {
 // limits. The same setting also holds each authorised obstacle operation
 // under "operation:<carrier UUID>"; the character's personalOperation only
 // mirrors it, so editing that mirror can't create, shorten or complete an
-// operation. (Other personal operations keep the owner-trusted model.)
+// operation. (Other personal operations have their own records: personal-operations.mjs.)
 const OPERATION="operation:";
 // Every read of the setting comes through here, including each write's read-back:
 // a failed read's own text goes to the GM's notice (issue #190).
