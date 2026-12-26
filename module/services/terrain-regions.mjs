@@ -2,6 +2,8 @@
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {wheelPositions} from "../rules/vehicles.mjs";
+import {readFalling} from "../rules/falls.mjs";
+import {vehicleHeightFeet} from "../rules/cloud-lines.mjs";
 import {oversizedTerrain} from "../rules/oversized.mjs";
 import {arrivalContacts,detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
 import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,COUNTED_KINDS,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterAtPoint,dryCells,waterSubmerges,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
@@ -55,14 +57,25 @@ export function regionOutline(region) {
 // outline where the client has one (regionOutline). With a token, Regions
 // whose elevation range or scene levels exclude that token's saved elevation
 // and level are left out.
-export function terrainRegionSources(scene,token) {
+export function terrainRegionSources(scene,token,reaches=null) {
   const position=token?.toObject(true);
   return (scene?.regions?.contents??[]).flatMap(region=>{
     const source=region.toObject(true);
-    if(position&&(!regionElevationIncludes(source.elevation,position.elevation??0)||(position.level!=null&&typeof region.includedInLevel==="function"&&!region.includedInLevel(position.level))))return [];
+    if(position&&(!(regionElevationIncludes(source.elevation,position.elevation??0)||reaches?.(source.elevation))||(position.level!=null&&typeof region.includedInLevel==="function"&&!region.includedInLevel(position.level))))return [];
     const terrain=source.flags?.[ID]?.terrain,outline=terrain===undefined||terrain===null?null:regionOutline(region);
     return [{id:region.id,name:source.name??region.name,shapes:source.shapes,terrain:source.flags?.[ID]?.terrain,...(outline?{outline}:{})}];
   });
+}
+
+// The Regions a collision can be resolved against. A falling vehicle's counter keeps the elevation it fell from, so
+// for it these are also the Regions whose range lies anywhere between that height and the ground it falls to (#37):
+// the GM resolves a wall hit on the way down with the same collision controls.
+export function collisionRegionSources(scene,token) {
+  let fall=null;
+  try{fall=readFalling(token?.actor?.system?.turnState?.falling);}catch{fall=null;}
+  if(!fall)return terrainRegionSources(scene,token);
+  const from=token.toObject(true).elevation??0,high=from+vehicleHeightFeet(token.actor),low=from-fall.heightInches*15;
+  return terrainRegionSources(scene,token,range=>(range?.bottom??-Infinity)<high&&(range?.top??Infinity)>low);
 }
 
 // The solid terrain Regions a vehicle in the air can meet (#37), each with its saved elevation range: fixed

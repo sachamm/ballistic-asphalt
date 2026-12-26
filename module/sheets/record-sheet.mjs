@@ -61,7 +61,7 @@ import {personalFiringVehicles} from "../rules/personal-readiness.mjs";
 import {deploymentMechanism} from "../rules/linked-deployments.mjs";
 import {participantLabel,sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
-import {terrainRegionSources} from "../services/terrain-regions.mjs";
+import {collisionRegionSources,terrainRegionSources} from "../services/terrain-regions.mjs";
 import {phaseEndRecoveryControls,phaseEndInProgress} from "../services/debris-production.mjs";
 import {phaseStatusContext,phaseStatusSignature} from "./phase-status.mjs";
 import {rubbleChoices,CHOOSE_RUBBLE,RUBBLE_SIDESWIPE_SIDE,STATIONARY_RUBBLE} from "../rules/rubble-vehicles.mjs";
@@ -989,7 +989,7 @@ function recordSheet(Base) {
       let token=null;
       try{const uuid=this._tokenUuid();token=uuid?foundry.utils.fromUuidSync(uuid):null;}catch{token=null;}
       let view={options:[],available:false,status:"Choose your counter on this scene to list its fixed obstacles."};
-      if(token?.parent)try{view=fixedObstacleChoices(terrainRegionSources(token.parent,token));}catch(error){view={options:[],available:false,status:`Fixed obstacles could not be read: ${error.message}`};}
+      if(token?.parent)try{view=fixedObstacleChoices(collisionRegionSources(token.parent,token));}catch(error){view={options:[],available:false,status:`Fixed obstacles could not be read: ${error.message}`};}
       const notes=["Head-on: the obstacle's damage modifier (DM) is the one set on its Region, 1 unless the GM set another; it sets the vehicle's Temporary Speed if the obstacle is destroyed.",`Sideswipe: ${SIDESWIPE_SIDE_REQUIRED}`];
       if((view.options??[]).some(option=>option.unbreakable))notes.push("Crash barrier: it never breaks, so no DM is used; the vehicle takes half its crash damage.");
       if(this.document?.system?.speed===0)notes.push(STATIONARY_VEHICLE);
@@ -1017,7 +1017,7 @@ function recordSheet(Base) {
       let token=null;
       try{const uuid=this._tokenUuid();token=uuid?foundry.utils.fromUuidSync(uuid):null;}catch{token=null;}
       let view={options:[],available:false,status:"Choose your counter on this scene to list its rubble."};
-      if(token?.parent)try{view=rubbleChoices(terrainRegionSources(token.parent,token));}catch(error){view={options:[],available:false,status:`Rubble could not be read: ${error.message}`};}
+      if(token?.parent)try{view=rubbleChoices(collisionRegionSources(token.parent,token));}catch(error){view={options:[],available:false,status:`Rubble could not be read: ${error.message}`};}
       const notes=["Vehicles cannot enter rubble: forced movement stops at its edge. The rubble never breaks, so the vehicle takes all the ram damage it gives; a Head-On stops it.",`Sideswipe: ${RUBBLE_SIDESWIPE_SIDE}`];
       if(this.document?.system?.speed===0)notes.push(STATIONARY_RUBBLE);
       if(ramplateAtContact(this.document?.items?.contents??[],"front"))notes.push(`Front impact: ${RAMPLATE_NOT_AUTOMATED}`);

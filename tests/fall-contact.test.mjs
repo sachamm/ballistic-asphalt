@@ -294,3 +294,13 @@ test("reversing alone does not bring the impact forward",()=>{
   const record=fallStartRecord({heightInches:0.5,speed:30,at:{turn:1,phase:1},id:"reverse"});
   assert.equal(fallImpactDue(record,record.landing,-30),false);assert.equal(fallImpactDue(record,record.landing,-20),true);
 });
+
+test("the collision controls reach a wall a falling vehicle passes on the way down",async()=>{
+  const {collisionRegionSources,terrainRegionSources}=await import("../module/services/terrain-regions.mjs");
+  const {car,counter}=await rig();region("Below",6,0.2,{kind:"fixedObstacle",dp:20},{bottom:15,top:25});region("Far below",5,0.2,{kind:"fixedObstacle",dp:20},{bottom:0,top:10});
+  counter.elevation=30;const names=list=>list.map(source=>source.name);
+  assert.deepEqual(names(terrainRegionSources(scene,counter)),[]);assert.deepEqual(names(collisionRegionSources(scene,counter)),[]);
+  // A 1" fall from 30 ft ends on ground at 15 ft: the wall from 15 to 25 ft is passed, the one under that ground is not.
+  car.system.turnState.falling=fallStartRecord({heightInches:1,speed:50,at:{turn:1,phase:1},id:"past"});
+  assert.deepEqual(names(collisionRegionSources(scene,counter)),["Below"]);assert.deepEqual(names(terrainRegionSources(scene,counter)),[]);
+});

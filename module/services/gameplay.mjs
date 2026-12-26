@@ -198,7 +198,7 @@ import {planFallImpact,planFallStart,recordFallStart,resolveFallImpact} from "./
 import {readFalling,requireStillFalling} from "../rules/falls.mjs";
 import {airborneDropWasted,airborneFireModifier,airborneRemaining,airborneTravel,flightAtSpeed,flightComplete,offGround,readAirborne} from "../rules/airborne.mjs";
 import {vehicleSlope} from "./terrain-regions.mjs";
-import {pedestrianPosture,planTerrainRegions,solidRegions,rampUnder,resolveTerrainEvent,settleCountedTerrain,reportCountedTerrain,countTerrainUnder,surfaceReader,settleSurfaceRegion,sceneUnmarkedGround,clearStraddling,terrainRegionSources,droppedFieldWater,configureTerrainRegion,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,settleWaterDeceleration,tireWaterTargeting,forcedRubbleStop} from "./terrain-regions.mjs";
+import {collisionRegionSources,pedestrianPosture,planTerrainRegions,solidRegions,rampUnder,resolveTerrainEvent,settleCountedTerrain,reportCountedTerrain,countTerrainUnder,surfaceReader,settleSurfaceRegion,sceneUnmarkedGround,clearStraddling,terrainRegionSources,droppedFieldWater,configureTerrainRegion,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,settleWaterDeceleration,tireWaterTargeting,forcedRubbleStop} from "./terrain-regions.mjs";
 import {rubbleChoices,selectRubbleCollision,rubbleCollision,NO_RUBBLE,CHOOSE_RUBBLE} from "../rules/rubble-vehicles.mjs";
 import {selectFixedObstacleCollision,fixedObstacleCollision,crashBarrierCollision,FIXED_OBSTACLE_KINDS,counterTouchesPolygon,savedPositionTolerance,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE,ditchFallChoices,ditchFallCollision,assertDitchFall,NO_DITCH,CHOOSE_DITCH} from "../rules/fixed-obstacle-collision.mjs";
 import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes,sceneTerrainRegions,waterManeuverRefusal,WATER_MANEUVER_CAP} from "../rules/terrain-scene.mjs";
@@ -4935,7 +4935,7 @@ async function collide(actor,payload,state,user) {
 function fixedObstacleRegion(token,regionId,kind="fixedObstacle") {
   // The fixed-obstacle collision also resolves a crash barrier (#12).
   const kinds=kind==="fixedObstacle"?FIXED_OBSTACLE_KINDS:[kind];
-  const entry=terrainRegionSources(token.parent,token).find(source=>source.id===regionId&&kinds.includes(source.terrain?.kind));
+  const entry=collisionRegionSources(token.parent,token).find(source=>source.id===regionId&&kinds.includes(source.terrain?.kind));
   if(!entry)return null;
   const {regions:[region],unsupported:[problem]}=sceneTerrainRegions([entry],tokenPose(token).scale);
   if(problem)throw new Error(`${problem.name}: ${problem.reason}`);
@@ -4966,7 +4966,7 @@ function fixedObstacleRegion(token,regionId,kind="fixedObstacle") {
 // (fixedObstaclePreview) both run it, so the two cannot drift apart.
 function planFixedObstacleCollision(actor,source,payload,state,mode) {
   const scene=source.parent,ditch=mode==="ditch",rubble=mode==="rubble";
-  const choices=(ditch?ditchFallChoices:rubble?rubbleChoices:fixedObstacleChoices)(terrainRegionSources(scene,source));
+  const choices=(ditch?ditchFallChoices:rubble?rubbleChoices:fixedObstacleChoices)(ditch?terrainRegionSources(scene,source):collisionRegionSources(scene,source));
   if(!choices.tagged)throw new Error(ditch?NO_DITCH:rubble?NO_RUBBLE:NO_FIXED_OBSTACLE);
   const obstacle=typeof payload.regionId==="string"?fixedObstacleRegion(source,payload.regionId,ditch?"ditch":rubble?"rubble":"fixedObstacle"):null;
   // Same availability text as the sheet when only unusable obstacles exist.
