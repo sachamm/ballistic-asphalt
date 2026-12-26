@@ -1140,3 +1140,92 @@ export function sonarDepthReading(actualDepth, roll) {
   const error = value <= 2 ? -0.5 : value <= 4 ? 0 : 0.5;
   return {reportedDepth: Math.max(0, actualDepth + error), error, roll: value};
 }
+
+// ---- Construction & Designer Integration Helpers ----
+
+// Body table row [cost, weight, maxLoad, spaces, cargoSpaces, armorCost, armorWeight] matching BODIES in construction.mjs.
+export function boatBodyRow(body) {
+  const [cost, weight, maxLoad, spaces, cargoSpaces, armorCost, armorWeight] = BOAT_HULLS[choice(body, Object.keys(BOAT_HULLS), "boat hull")];
+  return [cost, weight, maxLoad, spaces, cargoSpaces, armorCost, armorWeight];
+}
+
+export function watercraftBodyRow(body) {
+  const [cost, weight, maxLoad, spaces, cargoSpaces, armorCost, armorWeight] = WATERCRAFT_FRAMES[choice(body, Object.keys(WATERCRAFT_FRAMES), "personal watercraft frame")];
+  return [cost, weight, maxLoad, spaces, cargoSpaces, armorCost, armorWeight];
+}
+
+export const BOAT_LOCKED = "After the first build, a boat's enclosure roof, deck, jet drive, hydrofoils, twin-hull and weighted keel cannot be changed on this vehicle; they are part of the original design.";
+
+export const builtBoat = design => isWaterBody(design?.body) ? {
+  boatTop: String(design.boatTop ?? "none"),
+  boatDeck: Boolean(design.boatDeck || design.body === "cruiser" || design.body === "yacht"),
+  jetDrive: Boolean(design.jetDrive),
+  hydrofoils: Boolean(design.hydrofoils),
+  metalHydrofoils: Boolean(design.metalHydrofoils),
+  twinHull: Boolean(design.twinHull),
+  weightedKeel: Boolean(design.weightedKeel)
+} : {boatTop: "none", boatDeck: false, jetDrive: false, hydrofoils: false, metalHydrofoils: false, twinHull: false, weightedKeel: false};
+
+export const BOAT_DESIGN_FLAGS = Object.freeze(["streamlined", "sloped", "boatDeck", "jetDrive", "hydrofoils", "metalHydrofoils", "twinHull", "weightedKeel"]);
+export const WATERCRAFT_DESIGN_FLAGS = Object.freeze(["streamlined", "sloped", "hydrofoils", "metalHydrofoils"]);
+
+const kept = (offered, current) => current === undefined || current === "" || offered.includes(current) ? [...offered] : [...offered, current];
+
+export function boatDesignerChoices(design = {}) {
+  if (!isBoatHull(design.body)) throw new RangeError(`Not a boat hull: ${design.body}`);
+  const plants = [...Object.keys(BOAT_PLANTS), ...Object.keys(GAS_ENGINES)];
+  if (design.body === "rowboat" || design.body === "dinghy") plants.unshift("none");
+  return {
+    plant: kept(plants, design.plant),
+    boatTop: kept(["none", "half", "full"], design.boatTop ?? "none"),
+    flag: name => BOAT_DESIGN_FLAGS.includes(name) || Boolean(design[name]),
+    wheels: 0
+  };
+}
+
+export function watercraftDesignerChoices(design = {}) {
+  if (!isWatercraftFrame(design.body)) throw new RangeError(`Not a personal watercraft frame: ${design.body}`);
+  return {
+    plant: kept([...Object.keys(BOAT_PLANTS), ...Object.keys(GAS_ENGINES)], design.plant),
+    flag: name => WATERCRAFT_DESIGN_FLAGS.includes(name) || Boolean(design[name]),
+    wheels: 0
+  };
+}
+
+// Neutral equipment & torpedo presets for boats and personal watercraft (Compendium pp. 67-68, 78, 87).
+// Kept outside INSTALLABLE_PRESETS while BOATS_OFFERED is false so unverified naval gear does not enter land vehicle lists.
+const boatComponent = (page, name, kind, cost, weight, spaces, dp, extras = {}) => Object.freeze({
+  name,
+  type: "component",
+  img: "systems/ballistic-asphalt/assets/component.svg",
+  flags: Object.freeze({"ballistic-asphalt": Object.freeze({source: Object.freeze({publication: "compendium-2e-1990", page})})}),
+  system: Object.freeze({kind, cost, weight, spaces, durability: Object.freeze({value: dp, max: dp}), ...extras})
+});
+
+const boatWeapon = (page, name, damage, cost, weight, spaces, dp, extras = {}) => Object.freeze({
+  name,
+  type: "weapon",
+  img: "systems/ballistic-asphalt/assets/weapon.svg",
+  flags: Object.freeze({"ballistic-asphalt": Object.freeze({source: Object.freeze({publication: "compendium-2e-1990", page})})}),
+  system: Object.freeze({
+    kind: "torpedo", toHit: 7, damage, cost, weight, spaces,
+    durability: Object.freeze({value: dp, max: dp}),
+    ammunition: Object.freeze({value: 1, max: 1}),
+    ammoCost: 0, ammoWeight: 0, disposable: true, burst: true, explosive: true, repairClass: "rocket",
+    ...extras
+  })
+});
+
+export const BOAT_PRESETS = Object.freeze({
+  bilgePump: boatComponent(67, "Bilge pump", "bilgePump", 500, 200, 1, 2),
+  depthFinder: boatComponent(67, "Depth finder", "depthFinder", 500, 0, 0, 1),
+  lifeRaft: boatComponent(68, "Inflatable life raft", "lifeRaft", 500, 25, 0, 2),
+  oars: boatComponent(68, "Pair of oars", "oars", 25, 10, 1, 1),
+  seaAnchor: boatComponent(68, "Sea anchor", "seaAnchor", 200, 10, 1, 1),
+  sonar: boatComponent(68, "Marine sonar", "sonar", 4000, 100, 1, 2, {requiresPlant: true}),
+  amphibiousConversion: boatComponent(87, "Amphibious hull conversion", "amphibiousMod", 6000, 200, 2, 4),
+  miniTorpedo: boatWeapon(78, "Mini torpedo", "2d6", 200, 75, 0.5, 2),
+  standardTorpedo: boatWeapon(78, "Standard torpedo", "4d6", 300, 100, 1, 3),
+  heavyTorpedo: boatWeapon(78, "Heavy torpedo", "6d6", 600, 200, 2, 4)
+});
+

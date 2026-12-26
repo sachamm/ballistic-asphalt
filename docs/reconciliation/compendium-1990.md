@@ -164,7 +164,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | One-shot dischargers: flame, burning oil, fragments, ice, oil, paint, point defense, smoke, tear gas | New | One per 1/2" of a side; lost on a roll when that side is hit | Part (all nine are entered; none on a sidecar or a corner mount) | 85 |
 | Ejection seat; hang glider; parachute option | New | Airborne people | No | 85–86 |
 | Heavy-duty shock absorbers | New | One less difficulty for road hazards when on every tire | Yes | 86 |
-| Laser-triggered web | New | Reaction fire before guided rockets arrive | No | 86 |
+| Laser-triggered web | New | Reaction fire before guided rockets arrive | Part: armor locations, fixed fire and screens. External attachments remain | 86 |
 | Cargo safe, two small safes, two armored coolers | New | Armored container for cargo | Part: the two coolers and the two small safes, as fireproof boxes; contents are not recorded; the cargo safe waits for large vehicles (#28) | 85–86 |
 | Active suspension, anti-lock brakes, portable shop, spoiler, airdam, both searchlights | Same | – | Yes | 87, 90–92 |
 | One-hit radar-hiding coat | New | Radar rules; one extra DP over a side | No | 87 |
@@ -179,7 +179,8 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Camouflage net | New | Carried item; hiding is a referee matter | Data | 88 |
 | Roof carrier, three sizes, and a dummy | New | Own armor on five sides, speed penalty, cargo only | Part: the three sizes, their armor, the speed loss and the hit; no dummy carrier and no explosive bolts | 88 |
 | Navigation computer, galley, bunks, long-distance radio, satellite station, vehicle camera, sound systems, tow bar, mannequins | New | Mostly description, cost and weight | Data | 88–92 |
-| Convertible top; sunroof | New | Crew exposed from above; firing arcs for crew | No | 89, 92 |
+| Convertible top | New | Crew exposed from above and firing arcs for crew | No | 89 |
+| Sunroof | New | Replaces a turret over the crew. One phase to operate, stance, hand fire, exposed occupant and top damage | Yes, supported land bodies | 92 |
 | Remote ignition; second driver position | New | Control handed between positions | No | 89 |
 | Heavy-duty brakes | New | A second braking table | Yes | 89 |
 | Heavy-duty transmission; overdrive | New | Changed power factors, acceleration and top speed | Yes; towing waits for trailers | 89–90 |

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {atadSensors} from "../rules/automatic-targeting.mjs";
+import {lostWebs} from "../rules/laser-web.mjs";
 import {surgeLosses,surgeRestorations} from "../rules/surge-protector.mjs";
 import {LINK_KINDS,brokenLink,BROKEN_LINK_MESSAGE,dependentDestructions,plantDependentLosses,facingDependentLosses,installedWorking,equipmentHandling,aerodynamicDamage,planAimingAssignment,planSeatAssignment} from "../rules/equipment.mjs";
 import {cycleSidecarLinkAllowed} from "../rules/cycles-trikes.mjs";
@@ -115,7 +116,7 @@ export async function settleDependents(actor,options) {
   const items=actor.items.contents,lost=dependentDestructions(items,options);
   // Parts lost with the power plant keep their DP on record when a surge protector is fitted (Compendium 1990 p. 92);
   // a part lost with its armor facing is lost either way.
-  const facingIds=facingDependentLosses(items,options),ids=[...new Set([...lost,...facingIds])],plantIds=plantDependentLosses(items).filter(id=>lost.includes(id)&&!facingIds.includes(id));
+  const facingIds=facingDependentLosses(items,options),ids=[...new Set([...lost,...facingIds,...lostWebs(actor.system,items)])],plantIds=plantDependentLosses(items).filter(id=>lost.includes(id)&&!facingIds.includes(id));
   const held=new Map(surgeLosses(items,plantIds).map(update=>[update._id,update]));
   if(ids.length)await actor.updateEmbeddedDocuments("Item",ids.map(_id=>held.get(_id)??{_id,"system.durability.value":0,...((actor.items.get(_id)?.system.surgeHeld??0)>0?{"system.surgeHeld":0}:{})}));
   // Saved parts come back when a power plant works again.

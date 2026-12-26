@@ -25,6 +25,37 @@ The system does not hide tokens or change Foundry vision or audio.
 
 See `tests/stealth.test.mjs` for installation, driver control, boosts, braking and maneuver reports.
 
+## Sunroof
+
+Compendium, second edition (1990), p. 92. The fitting costs $500, adds 25 lb and uses zero spaces.
+We use one operating point because the page gives no separate damage rating. It replaces the turret
+over the crew, including a rocket platform in that position. A top pod, carrier or earth station
+also conflicts. On a long body we use the forward roof, leaving the rear position separate.
+
+A new encounter starts with the panel shut and everyone seated. Opening or closing takes effect
+after this phase's damage. The page assigns a firing action only to changing stance. Use the
+speed-change window before movement in a phase to stand or sit. We allow one gunner or passenger
+in the opening at once and require them to sit before closing. The driver cannot use the opening
+to shoot. Hand weapons, including hand-held grenade launchers, can fire all around from roof height.
+
+We treat standing in the opening as exposure, so shot order within the phase does not decide
+whether the person is visible. Aim at the occupant on the vehicle counter. The pedestrian penalty
+of 3 and an extra 2 for cover give −5 in all, with vehicle motion and no body size adjustment.
+The hit goes to the person. Against the open roof itself, the boarding-door calculation sends
+the larger half of odd area damage inside and the rest against the plate. For a single direct hit,
+a die result of 1–3 sends it all inside and 4–6 sends it to armor. Collisions use normal armor.
+
+A solar panel needs a turret-capable body but takes no turret position, so it can coexist with
+the opening. Damage to the operating mechanism prevents further operation and leaves an open
+panel open. The vehicle owner chooses the acting crew member as for other vehicle controls.
+Standing leaves the gunner's normal vehicle controls available on later turns.
+
+A direct shot uses personal damage rules, including applicable ammunition bonuses. The special
+damage treatment for cycle riders stays specific to cycles. Nearby bursts do not automatically
+add the standing person as a separate bystander. Thrown grenades still use the side arcs.
+
+See `tests/sunroof.test.mjs` for fitting, phase timing, saved stance, fire and damage.
+
 ## Side cargo doors
 
 Compendium, second edition (1990), p. 91. Each door costs $1,000, weighs 500 lb and takes
@@ -11986,12 +12017,40 @@ along their fixed lines. After the vehicle's first build only the GM fits or rem
 
 **Not built.**
 - The rocket types the page excludes (surface-to-air, radar-guided and wire-guided) are not in the catalogue.
-- The reactive web's reply before guided rockets land (p. 86).
+- External mounting points for the p. 86 sensor. See the armor implementation below.
 
 Saved worlds are unchanged: the new fields are off on every existing item, and a volley without a tuned laser
 and guided rockets is worked out exactly as before.
 
 Tests: `tests/laser-guidance.test.mjs`.
+
+## Laser response sensors on armor (issue #27, December 26, 2026)
+
+The 1990 Compendium image on p. 86 gives a price of $100 per sensor and
+no weight or space. The sensor covers one location. A direct laser strike
+signals its connections. Resolve the beam damage before the response and
+the response before rockets can follow the beam. Direct fire has no aim.
+
+- We use one point as an intact flag. Losing both armor layers at the
+  location destroys the sensor. The sensor and the weapons must survive
+  the hit to respond. Choose the location and connections before the
+  encounter. Direct connections have no surcharge in this entry.
+- A targeting beam can trigger the sensor without doing damage. A weapon
+  fires along its mount or lays its usual field. A computer gunner passes
+  the signal to its eligible weapons. Multiple connections cannot make a
+  weapon fire twice. Existing automatic schedules retain their weapons.
+  The crew spends no action. Normal ammunition and energy costs apply.
+- A screen must actually cross the guiding line in three dimensions.
+  A screen behind the target, a failed placement or an empty dispenser
+  cannot cancel the rockets. Infrared beams retain their cloud handling.
+  When the line closes, discard only the rockets following that beam,
+  including any burst hits on bystanders. The rounds are still spent. The phase report
+  supersedes the initial attack rolls.
+- External sensors, turret and special aimed responses, additional beam
+  sweeps of a split salvo and nonweapon connections remain separate.
+  The GM resolves ambiguous counters or interrupted responses.
+
+See tests/laser-web.test.mjs and tests/catalogue-round-trip.test.mjs.
 
 ## Flame clouds, December 25, 2026 (Issue #27, step 7)
 
@@ -13466,7 +13525,7 @@ as the component `earthStation`: $700, 150 lb, 2 spaces, 1 DP. Each number was r
 
 **Not built.**
 - A vehicle that rolls or is struck from above with the station set up: no automatic hit on the station.
-- Sunroofs and convertible tops (pp. 89, 92), which would also be on the roof, are not in the system.
+- The convertible top (p. 89) still awaits implementation. The sunroof excludes the station.
 
 Saved worlds are unchanged: the set-up record is a new field, empty on every existing item. Tests:
 `tests/earth-station.test.mjs`.

@@ -12,6 +12,7 @@ NOT_WEAPON_USE.add("recordFightAwards");NOT_WEAPON_USE.add("dropFightReport");
 // Loading a magazine with chosen rounds between encounters (#27), like loading the grenade launcher.
 NOT_WEAPON_USE.add("loadRounds");
 NOT_WEAPON_USE.add("moveCargoDoor");
+NOT_WEAPON_USE.add("sunroof");
 // The GM's race controls (issue #28).
 NOT_WEAPON_USE.add("startRace");NOT_WEAPON_USE.add("endRace");NOT_WEAPON_USE.add("correctRace");
 // The GM buys a replacement power unit (#23).
@@ -30,6 +31,7 @@ NOT_WEAPON_USE.add("addGrenadeBox");NOT_WEAPON_USE.add("takeGrenadeFromBox");
 for(const action of ["connectAtad","setAtadRange","setIffCode","restoreSoftware","douseBattery"])NOT_WEAPON_USE.add(action);
 NOT_WEAPON_USE.add("ejectPods");
 // A computer gunner fires for itself: no person uses a weapon (#27).
+NOT_WEAPON_USE.add("configureLaserWeb");
 NOT_WEAPON_USE.add("linkComputerGunner");NOT_WEAPON_USE.add("orderComputerGunner");NOT_WEAPON_USE.add("computerGunnerFire");
 // Pit crews and pit stops (#28).
 NOT_WEAPON_USE.add("pitCrew");NOT_WEAPON_USE.add("pitStop");NOT_WEAPON_USE.add("raceAward");

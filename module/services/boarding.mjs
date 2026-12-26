@@ -78,7 +78,7 @@ function landingPixels(point,shape,scene,obstacles) {
 // Actor fields an on-foot commit may have partly saved while onFoot stayed false.
 const seatedPedestrian=new WeakMap();
 function seatedSnapshot(person,{lastFired=false}={}) {
-  const system=person.system,pedestrian=clone(system.pedestrian??{}),changes={"system.onFoot":false,"system.seatedVehicle":system.seatedVehicle??"","system.pedestrian":replace(clone(pedestrian))};
+  const system=person.system,pedestrian=clone(system.pedestrian??{}),changes={"system.sunroofSeat":replace(clone(system.sunroofSeat??{})),"system.onFoot":false,"system.seatedVehicle":system.seatedVehicle??"","system.pedestrian":replace(clone(pedestrian))};
   seatedPedestrian.set(changes,pedestrian);
   if(lastFired)changes["system.lastFired"]=system.lastFired??"";
   return changes;
@@ -140,7 +140,7 @@ async function placeLandingCounter(person,token,point,helpers) {
   return {foot,undo};
 }
 async function commitOnFoot(person,state,extra={},extraSaved=()=>true) {
-  await confirmedUpdate(person,{"system.onFoot":true,"system.seatedVehicle":"",...extra,"system.pedestrian":replace({...clone(person.system.pedestrian),encounter:state.id,phase:pedestrianPhase(state),stamp:phaseStamp(state),spent:0,pace:"stationary",prone:false,standingUntil:null,oilSteps:0,ditchClimb:null,movedPhase:pedestrianPhase(state)})},
+  await confirmedUpdate(person,{"system.onFoot":true,"system.seatedVehicle":"","system.sunroofSeat":replace({}),...extra,"system.pedestrian":replace({...clone(person.system.pedestrian),encounter:state.id,phase:pedestrianPhase(state),stamp:phaseStamp(state),spent:0,pace:"stationary",prone:false,standingUntil:null,oilSteps:0,ditchClimb:null,movedPhase:pedestrianPhase(state)})},
     document=>{const saved=document.system.pedestrian??{};return document.system.onFoot===true&&document.system.seatedVehicle===""&&saved.encounter===state.id&&saved.stamp===phaseStamp(state)&&saved.pace==="stationary"&&saved.prone===false&&saved.oilSteps===0&&extraSaved(document);},"The on-foot state");
 }
 const isOutside=(person,state)=>representedOnFoot(person.system,state.participants.includes(person.uuid));

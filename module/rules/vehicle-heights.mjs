@@ -18,7 +18,9 @@ const BODY_HEIGHTS=Object.freeze({
   trailerMini:LOW_HEIGHT_FT,trailer6Flatbed:LOW_HEIGHT_FT,trailer10Flatbed:LOW_HEIGHT_FT,trailer15Flatbed:LOW_HEIGHT_FT,trailer20Flatbed:LOW_HEIGHT_FT,trailer25Flatbed:LOW_HEIGHT_FT,trailer30Flatbed:LOW_HEIGHT_FT,
   midsize:MIDDLE_HEIGHT_FT,sedan:MIDDLE_HEIGHT_FT,luxury:MIDDLE_HEIGHT_FT,wagon:MIDDLE_HEIGHT_FT,
   pickup:TALL_HEIGHT_FT,camper:TALL_HEIGHT_FT,van:TALL_HEIGHT_FT,minibus:TALL_HEIGHT_FT,trailer6Van:TALL_HEIGHT_FT,trailer10Van:TALL_HEIGHT_FT,trailer15Van:TALL_HEIGHT_FT,
-  cabOverEngine:TRUCK_HEIGHT_FT,cabLongHood:TRUCK_HEIGHT_FT,bus30:TRUCK_HEIGHT_FT,bus40:TRUCK_HEIGHT_FT,trailer20Van:TRUCK_HEIGHT_FT,trailer25Van:TRUCK_HEIGHT_FT,trailer30Van:TRUCK_HEIGHT_FT
+  cabOverEngine:TRUCK_HEIGHT_FT,cabLongHood:TRUCK_HEIGHT_FT,bus30:TRUCK_HEIGHT_FT,bus40:TRUCK_HEIGHT_FT,trailer20Van:TRUCK_HEIGHT_FT,trailer25Van:TRUCK_HEIGHT_FT,trailer30Van:TRUCK_HEIGHT_FT,
+  rowboat:LOW_HEIGHT_FT,watercraftLight:LOW_HEIGHT_FT,watercraftMedium:LOW_HEIGHT_FT,watercraftHeavy:LOW_HEIGHT_FT,
+  dinghy:MIDDLE_HEIGHT_FT,speedboat:MIDDLE_HEIGHT_FT,cruiser:TALL_HEIGHT_FT,yacht:TRUCK_HEIGHT_FT
 });
 /** Whether a body has a height of its own here. Every cycle and trike body does. */
 export const bodyHasHeight=body=>typeof body==="string"&&(Object.hasOwn(BODY_HEIGHTS,body)||body.startsWith("cycle")||body.startsWith("trike"));
@@ -35,7 +37,7 @@ export const bodyHeightFeet=body=>typeof body==="string"&&Object.hasOwn(BODY_HEI
 export function firingHeightFeet({pedestrian=false,mount="",body}={}) {
   if(pedestrian)return PERSON_HEIGHT_FT;
   const height=bodyHeightFeet(body);
-  return mount==="turret"||mount==="turretBack"?height:height/2;
+  return mount==="turret"||mount==="turretBack"||mount==="sunroof"?height:height/2;
 }
 /**
  * Feet above its counter of the point a shot is aimed at: the roof when a vehicle's turret is the target, half the
@@ -45,7 +47,7 @@ export function aimHeightFeet({pedestrian=false,part="body",ground=false,body}={
   if(ground)return 0;
   if(pedestrian)return PERSON_HEIGHT_FT;
   const height=bodyHeightFeet(body);
-  return part==="turret"?height:height/2;
+  return part==="turret"||part==="sunroof"?height:height/2;
 }
 
 export const SHOOT_OVER_MODIFIER=-2;

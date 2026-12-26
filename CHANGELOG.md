@@ -45,6 +45,9 @@
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
 
+- Laser response sensors on armor can fire fixed weapons or drop a screen
+  after a beam hit. Smoke across the guiding beam can spoil a rocket attack.
+
 - Drivers can choose to push past forward top speed with the Compendium
   enabled. Holding that speed risks damage to an electric plant or a
   combustion engine fault. Slowing down avoids that turn's roll.
@@ -56,6 +59,10 @@
 - A timed firing switch starts automatic fire at a chosen turn and phase or
   after a delay. Choose a shot count or let the weapon run until empty.
   Skipped shots leave the count unchanged.
+
+- A sunroof can replace the turret above the crew. Open it in one phase to
+  let a gunner or passenger stand and fire in any direction. Opponents can
+  aim at that person, and hits from above can reach the interior.
 
 - Vans and oversized vehicles can fit a cargo door on either side. Opening
   or closing one spends a firing action and finishes at the end of the next
