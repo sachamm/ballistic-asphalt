@@ -132,7 +132,7 @@ import {validateRulesContext} from "../rules/profiles.mjs";
 import {readTripMass} from "../rules/trip-mass.mjs";
 import {damageModifier} from "../rules/collision.mjs";
 import {airborneSummary,fallingSummary} from "./airborne-status.mjs";
-import {edgeCornerSummary,edgeLandingSummary,cycleFallMarkOffered} from "./edge-status.mjs";
+import {edgeCornerSummary,edgeWheelsSummary,edgeLandingSummary,cycleFallMarkOffered} from "./edge-status.mjs";
 import {jumpAngleValue} from "./jump-angle.mjs";
 import {catalogJumpsOn} from "../services/catalog-jumps.mjs";
 import {isCatalogFlight} from "../rules/catalog-airborne.mjs";
@@ -474,7 +474,8 @@ function recordSheet(Base) {
         },
         fallStart: function() {return this._command("fallStart",{height:this._input("fallHeight",true)});},
         // Name the recorded fall, so a repeated request after its impact is refused.
-        fallImpact: function() {return this._command("fallImpact",{fall:this.document.system.turnState?.falling?.id??null});},
+        // A fall saved under the Catalog From Hell rules (#37) is a flight: its landing takes the landing ground's slope.
+        fallImpact: function() {const {falling,airborne}=this.document.system.turnState??{};return this._command("fallImpact",{fall:falling?.id??airborne?.id??null,...(input=>input?{landingSlope:input.value}:{})(this.element.querySelector(`[data-input="jumpLandingSlope"]`))});},
         edgeCornerClear: function() {return this._command("edgeCornerClear",{});},
         edgeLandingClear: function() {return this._command("edgeLandingClear",{});},
         cycleFallMark: function() {return this._command("cycleFallMark",{});},
@@ -2071,7 +2072,7 @@ function recordSheet(Base) {
         specialManeuver:vehicle?(document.system.turnState.special?.kind==="bootlegger"?"Bootlegger reversal":document.system.turnState.special?.kind==="tStop"?"Sideways stop":null):null,
         maneuverCommandHelp:vehicle&&this._rulesSupported!==false?maneuverCommandContext({sheetId:this.id,vehicle:document.system,vehicleUuid:document.uuid,state,gm:game.user.isGM}):null,
         burning:document.system.burning, destroyed:document.system.destroyed,
-        edgeCorner:vehicle?edgeCornerSummary(document.system.turnState.edgeCorner):null,
+        edgeCorner:vehicle?edgeCornerSummary(document.system.turnState.edgeCorner)??edgeWheelsSummary(document.system.turnState.edgeWheels):null,
         edgeLanding:vehicle?edgeLandingSummary(document.system.turnState):null,
         cycleFallMark:vehicle&&game.user.isGM&&cycleFallMarkOffered(vehicleFamily(document.system.design.body),document.system),
         stats:stat, tires:vehicle?document.system.tires.map((tire,index)=>({index,label:tire.label,value:tire.value,max:tire.max,missing:tire.missing,wheelLost:tire.wheelLost,stripped:document.system.design.tire==="plasticCore"&&!tire.wheelLost&&tireStripped(tire)})):[],

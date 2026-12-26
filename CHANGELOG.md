@@ -2,6 +2,16 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- The optional Catalog from Hell rule now covers falls and drops over an edge
+  as well as jumps, and its setting is named "Jumps and falls from Catalog
+  from Hell (1992) (optional rule)". When on, a vehicle goes over an edge once
+  more than half its wheel positions are off it, with a D6 hazard for each one
+  that goes off before that, and at 2.5 mph it has an even chance of stopping
+  on the edge. It then drops a little faster each phase, and lands like a
+  jump: damage and hazard from how fast it is coming down. A fall or a corner
+  over an edge recorded before the setting changed finishes under the rules
+  it began with. Worlds with the setting off play as before.
+
 - The mine thrower is no longer sold loaded with improved mines, plain or
   napalm: its page (Compendium 1990 p. 77) does not allow them. A thrower
   already carrying them keeps working as before.
@@ -12,7 +22,7 @@
   the vehicle rises and falls phase by phase, and the landing's damage and
   hazard come from how fast it is falling and how it is pitched. Classic's
   jump stays the default, and a jump already in the air finishes under the
-  rules it took off with. Falls and drops over an edge still use Classic.
+  rules it took off with.
 
 - The personal equipment and tripod weapon lists have a search box, like the
   vehicle equipment list.
