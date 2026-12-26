@@ -951,7 +951,7 @@ and the service `module/services/debris-production.mjs`:
   reports (a counter placed by hand then would have no source record, and the
   retry would place another); the GM advances again, and the retry runs the
   debris step again as below. At the end of phase 5, the end-of-turn
-  effects (handling recovery, fire, speed losses, deceleration and the rest)
+  effects (fire, speed losses, deceleration and the rest)
   are marked begun in the same record before any is applied, and saved as
   done (with their reports) before the debris step, so a retry repeats their
   reports instead of applying them again. An attempt that stopped after
@@ -1294,7 +1294,7 @@ Interpretations for confirmation:
 - **Not automated.** A stationary vehicle is refused, since there is no
   collision speed. (A front ramplate impact was refused until the ruling of
   December 25, 2026, below.) Building and wall double breaches
-  (p. 22 note, p. 36), the optional concussion rule and the fishtail direction
+  (p. 22 note, p. 36) and the fishtail direction
   stay with the GM, as they do for vehicle collisions.
 
 ### Object DM and ramplates: Sacha's ruling, December 25, 2026 (Issue #22)
@@ -1876,7 +1876,7 @@ Implementation policies (not settled source contracts):
 - A corner whose tires are already gone goes over with the HC penalty only: no
   handling loss and no hazard. This is `edgeDropOutcome`'s
   `previouslySupported`.
-- At the end of the turn, handling recovers as usual but no higher than -6
+- As each turn begins, handling recovers as usual but no higher than -6
   while a corner is over.
 - The hazard uses Crash Table 2, like a tire-loss hazard, at the vehicle's
   direction of travel.
@@ -2458,7 +2458,7 @@ publisher explanations, crash narratives, worked examples, or equipment prose.
 | Phase timing, distances, speed changes | 7-8, 14 | module/rules/movement.mjs | tests/movement.test.mjs |
 | Printed braking amounts and rapid-braking phase bookkeeping | 8-9, 14-15, 27, 59 | module/rules/movement.mjs, module/services/gameplay.mjs | tests/classic-braking-oracle.test.mjs, tests/braking-workflow.test.mjs |
 | Bends, drifts, swerves, pivot geometry | 11-14 | module/rules/geometry.mjs | tests/movement.test.mjs |
-| Handling, reflexes, recovery, control | 9-10, 15 | module/rules/handling.mjs | tests/movement.test.mjs |
+| Handling, reflexes, recovery, control | 9-10, 15, 40 | module/rules/handling.mjs, module/services/gameplay.mjs | tests/movement.test.mjs, tests/handling-recovery.test.mjs |
 | Printed control thresholds and conditional control die | 10 | module/rules/handling.mjs, module/services/gameplay.mjs | tests/classic-control-oracle.test.mjs, tests/control-workflow.test.mjs |
 | Crash effects | 17-18 | module/rules/handling.mjs | tests/movement.test.mjs |
 | Selected crash classification and named follow-ups | 17-18 | module/rules/handling.mjs, module/services/gameplay.mjs | tests/classic-crash-oracle.test.mjs, tests/crash-workflow.test.mjs |
@@ -5737,6 +5737,40 @@ own copy isn't offered. Whether an inconclusive contest continues is left to
 the GM, who rolls it again.
 `tests/skill-contests.test.mjs` drives the command path.
 
+## Cargo box of twelve grenades
+
+Source: Classic (2014) p. 34, checked on the rendered page. A box of 12 grenades
+carried as cargo is 50 lb and one space, and getting a grenade out of cargo takes
+one turn. The page says nothing else about the box. Sacha ruled on 2026-12-25
+(#16, 3B) on the rest:
+
+- The box keeps its full weight and space until it is empty, then has neither.
+- Anyone aboard can take one grenade out per turn. In an encounter this is a
+  five-phase operation that uses the character's firing action, like a reload, so
+  a driver doing it is away from the controls. Between encounters it is immediate.
+- When the box's cargo space is hit, or the vehicle burns, the report tells the GM
+  to decide what happens. Nothing is applied to the box automatically.
+
+`module/rules/grenade-box.mjs` holds the helpers and
+`module/services/grenade-box.mjs` the two actions. The box is a cargo Item listing
+its grenades (`grenadeRounds`), with the vehicle launcher's payload names, prices
+and `:impact` surcharge. The grenade taken out is the ordinary hand grenade, its
+timer at one second until it is set.
+
+*Choices made here, not from the page:*
+
+- No price is given for the box, so it costs what its grenades cost, bought from
+  the vehicle's service funds.
+- It is packed full, between encounters, with any mix of supported grenades.
+- No damage points are given, so it has none: damage that reaches the cargo space
+  and picks the box passes on, as through an empty cargo space. The GM is told
+  after a hit that reaches it, a blast inside the vehicle, damage past the armor of
+  a car-top carrier holding it, and each end of turn at which the vehicle takes
+  fire damage. The chat report is public, so which box it was and what is left in
+  it go to the GM's own notice. A destroyed cargo rack already asks the GM to place what fell off.
+- A box on a cargo rack or in a car-top carrier is outside the body. It has to be
+  brought inside, between encounters, before anyone can take a grenade from it.
+
 ## Moving-vehicle grenade throws, in-flight obstacle history and retrieval helpers
 
 Classic (2014), pp. 7–8 and 34–35, supplies the sourced rules underlying the
@@ -7914,6 +7948,52 @@ character sheet with the doors and seats.
 
 Tests: `tests/change-driver.test.mjs`.
 
+## Concussion from rams (optional, Classic pp. 21-22)
+
+*Sacha's ruling, 2026-12-25:* a world setting, "Concussion from rams (optional
+rule)", off by default.
+
+When it is on, everyone in a vehicle that collides rolls two dice against a tenth
+of its speed change, rounded up. A lower roll stuns them for as many phases as they
+missed by, and at least to the end of the turn. A harnessed safety seat, impact
+armor and a roll cage each add 1. If the driver is stunned, the collision's
+control hazard is D2 harder.
+- *T-bone:* both vehicles use the ramming vehicle's speed change.
+- *Sideswipe:* speeds don't change, so nobody rolls.
+- *Fixed objects, ditch falls, rubble and crash barriers* count too (p. 22).
+
+*Our readings:* the phase of the collision counts as the first one stunned. A
+harness must be fastened, as for the seat's damage protection. A cycle's roll cage
+doesn't cover the sidecar. The D2 applies only if the driver could act before the
+collision, and it covers whoever is at the controls. A target of 2 or less can't be
+missed, so it isn't rolled.
+
+*Not covered:* hitting a pedestrian, falls and vaults, and collisions the GM
+resolves by hand. The collision preview shows the hazard before any D2.
+
+The dice are rolled with the collision's damage, before anything is saved. The stuns
+are part of the recorded collision, so a repeat can't apply them twice.
+
+Pure rules: `module/rules/ram-concussion.mjs`. Service:
+`module/services/ram-concussion.mjs`. Tests: `tests/ram-concussion.test.mjs`.
+
+## Rulings on #37's Classic questions, 2026-12-25
+
+Sacha accepted every recommendation, so these stay as built:
+- *Missed shots (p. 37):* a second miss goes no further, and automatic fire
+  doesn't carry on.
+- *Weather at night (p. 27):* only the worse penalty counts.
+- *"Bad road" (p. 28):* only oil and gravel give the -1 to hit.
+- *Component fires (p. 30):* one fire roll a turn; mines and grenades don't count
+  as enemy fire.
+- *Explosions (p. 31):* one die for each victim; walls protect, other vehicles don't.
+- *Lost drivers (p. 30):* no extra difficulty on the crash, no roll to take over, and
+  no +D2 for a sidecar passenger who steers.
+- *Spin recovery (p. 18):* one try in each phase the vehicle moves. Breaking off the
+  T-stop that can follow is left to the GM.
+- *Power drain above top speed (p. 50):* not built until something can take a vehicle
+  past its top speed.
+
 ## Charge for trips and recharges (Classic p. 50)
 
 - *Trips.* Each mile uses full charge x speed / (top speed x 100). A full charge
@@ -7961,6 +8041,36 @@ The vehicle's own weight still sets the damage modifier, as before (see "Vault
 audit boundary").
 
 Pure rules: `module/rules/crash-endings.mjs`. Tests: `tests/vault-landing.test.mjs`.
+
+## When handling recovers: Sacha's ruling, December 26, 2026 (Issue #34)
+
+Classic 2014 disagrees with itself: p. 9 restores handling at the end of each
+turn, p. 40 at the beginning. Sacha ruled for p. 40. The amount and its limit
+are unchanged.
+
+- **Order.** When the GM advances from phase 5, everything that ends the turn
+  comes first: the phase's hits, fire and what it burns, engine faults, speed
+  losses (a spin or roll included), nearby explosions, and an edge drop's slide.
+  Handling recovers next. Off-road wear, road hazards and contacts of the new
+  turn follow.
+- **What changes in play.** Handling lost as a turn ends is recovered from at
+  once. A tire that burns away at the end of the turn leaves -6, then the next
+  turn's recovery is added. Before, that recovery had already been used.
+- **Whose skill counts.** The driver as the turn begins: one put out of action
+  by the turn's fire gives nothing, and one who has just taken the controls
+  gives their own skill.
+- **Spinouts.** A spinning or rolling vehicle recovers like any other. A try to
+  end a spinout is still rolled at -6 (p. 18), whatever the handling.
+- **Encounter start.** Vehicles start at full handling, so the first recovery
+  comes with turn 2. A vehicle cannot join an encounter under way. A person who
+  gets out of one can, and has no handling.
+- **Encounters under way at the update.** The next recovery comes with the next
+  turn, once. If an earlier version had applied the end of a turn but not
+  finished the advance, its saved record shows the recovery was made, so it is
+  not made again. The vehicle's `turnState.recovered` names the turn it last
+  recovered in, so an advance tried again does not repeat it either.
+
+Tests: `tests/handling-recovery.test.mjs`. Not run in live Foundry.
 
 ## How spinouts and rolls end (Classic p. 18)
 
