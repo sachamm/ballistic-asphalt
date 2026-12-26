@@ -323,7 +323,7 @@ function assertStockFits(design,stock) {
     return;
   }
   if(section==="bedBox") {
-    if(!hasArmoredBox(design))throw new Error("Paid armored box armor stock requires a ten-wheel truck with an open bed and armored box; resolve it before buying or installing armor.");
+    if(!hasArmoredBox(design))throw new Error("Paid armored box armor stock requires a ten-wheel truck with an open bed or a flatbed trailer with an armored box; resolve it before buying or installing armor.");
     if(stock.layer==="plastic"&&stock.armorType!==(design.armorType??"plastic"))throw new Error("Paid plastic armor stock must match the vehicle's installed armor material; resolve it before buying or installing armor.");
     return;
   }

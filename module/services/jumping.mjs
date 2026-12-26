@@ -198,8 +198,9 @@ async function landingOutcome(actor,plan,facts,dice,rules) {
     if(events.classChange||events.handlingLost)lines.push(`HC ${facts.handlingClass+events.classChange}; handling ${now.handling}`);
     // As for any tire loss, a crash or tire hazards apply to an encounter participant.
     if(facts.participant&&events.forcedCrash) {
-      const crash=await rules.wheelLoss(now,dice);apply(crash.update,crash.saved??crash.crash);
-      lines.push(`wheel-loss crash 2d6 ${crash.crashRoll.total}, modified ${crash.crash.total}; next movement ${crash.crash.kind==="hitchBreak"?"hitch break":(crash.saved??now.crash)?.kind??crash.crash.kind}`);
+      const crash=await rules.wheelLoss(now,dice);apply(crash.update,crash.saved);
+      if(crash.crash?.trailerLoose)detachedCrash=crash.crash;
+      lines.push(`wheel-loss crash 2d6 ${crash.crashRoll.total}, modified ${crash.crash.total}; next movement ${crash.crash.kind==="hitchBreak"?"hitch break":crash.saved?crash.saved.kind:now.crash?`${now.crash.kind} retained over ${crash.crash.kind}`:crash.crash.kind}`);
     } else if(facts.participant)for(const hazard of events.hazards){const control=await rules.control(now,hazard.difficulty,dice);met+=control.difficulty;apply(control.update,control.crash);lines.push(`${hazard.corner}: ${control.summary}${await checkSpill(control.difficulty)}`);}
   }
   const hazard=await rules.control({...now,speed:plan.speed},result.difficulty,dice);met+=hazard.difficulty;apply(hazard.update,hazard.crash);

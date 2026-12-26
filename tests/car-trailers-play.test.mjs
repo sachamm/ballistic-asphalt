@@ -17,7 +17,10 @@ after(()=>{for(const key of Object.keys(CAR_TRAILERS))delete BODIES[key];});
 
 const allowAll=()=>{
   const get=game.settings.get;
-  game.settings.get=(scope,key)=>key.startsWith("publication-")?true:get(scope,key);
+  if(get._allowAll)return;
+  const wrapped=(scope,key)=>key.startsWith("publication-")?true:get(scope,key);
+  wrapped._allowAll=true;
+  game.settings.get=wrapped;
 };
 beforeEach(()=>{resetGameplay();allowAll();});
 
@@ -210,7 +213,7 @@ test("regressions: cycle guard, hitch source check, tire mismatch, write rollbac
   await command("start");
   await carA.update({"system.speed":60});
   await tr.update({"system.speed":60});
-  const setJackknife=()=>trTok.update({x:carTok.x-150,y:carTok.y+50,rotation:90});
+  const setJackknife=()=>trTok.update({x:carTok.x-150,y:carTok.y-20,rotation:110});
   await setJackknife();
   const savedRoll=globalThis.Roll;
   globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){const n=/^2d6/i.test(this.formula)?2:1;this.total=n;this.dice=[{results:Array.from({length:n},()=>({result:1,active:true}))}];return this;}};
@@ -321,4 +324,65 @@ test("flatbed armored box build and hit routing",async()=>{
   const dmgMsg=await command("damage",fb,{side:"rear",amount:4,bedBox:true});
   assert.match(dmgMsg,/rear|box/i);
   assert.equal(fb.system.bedBoxArmor.rear.value,6);
+});
+
+test("pre-review fixes: damageHitch requires GM, non-consecutive jackknife resets, and jump landing retains stronger existing crash",async()=>{
+  canvas.scene=scene;
+  const alice=driver("Gina");
+  const car=makeCar("GM Gate Car",alice,{hitch:"standard",hitchArmor:4});
+  const tr=makeTrailer("GM Gate Trailer",alice,"trailer6Van");
+  game.actors.push(alice,car,tr);
+  await command("build",car);
+  await command("build",tr);
+  const carTok=token(car,300,300,0),trTok=token(tr,300,500,0);
+  await command("coupleTrailer",car,{trailerUuid:tr.uuid});
+
+  // P2-2: non-GM owner is refused damageHitch (cannot detach trailer for free).
+  const prevGM=game.user.isGM;
+  game.user.isGM=false;
+  try {
+    await assert.rejects(()=>command("damageHitch",car,{target:"hitch",amount:10}),/GM|gamemaster/i);
+    assert.equal(car.system.tow.trailerUuid,tr.uuid);
+  } finally {game.user.isGM=prevGM;}
+
+  // P3-4: jackknife in phase 1 followed by skipping phase 2 and moving in phase 3 resets consecutive phase count to 1.
+  await command("start");
+  await car.update({"system.speed":60});
+  await tr.update({"system.speed":60});
+  const setJackknife=()=>trTok.update({x:carTok.x-150,y:carTok.y-20,rotation:110});
+  await setJackknife();
+  await command("move",car,{kind:"straight",distance:0.25});
+  assert.equal(car.system.tow.jackknifePhases,1);
+  await command("skipMovement",car);
+  await phases(1); // phase 2: skip without moving
+  await command("skipMovement",car);
+  await phases(1); // phase 3: non-consecutive phase resets count to 1 (no break roll)
+  await setJackknife();
+  await command("move",car,{kind:"straight",distance:0.25});
+  assert.equal(car.system.tow.jackknifePhases,1);
+  assert.equal(car.system.tow.trailerUuid,tr.uuid);
+
+  // P2-1: jump landing on a non-towing car with an existing stronger crash retains that crash over a milder wheel-loss crash.
+  await command("end");
+  const jumper=makeCar("Jumper",alice,{hitch:""});
+  game.actors.push(jumper);
+  await command("build",jumper);
+  token(jumper,600,600,0);
+  await command("start");
+  // Set front tires to 1 DP so landing tire damage blows both front tires -> forced wheel-loss crash; pre-load a stronger vault (total 15).
+  const tires=jumper.system.tires.map((t,i)=>({...t,value:i<2?1:t.value}));
+  await jumper.update({
+    "system.speed":40,
+    "system.tires":tires,
+    "system.turnState.crash":{kind:"vault",total:15,angle:0,distance:0,deceleration:0,damage:"2d6",ignition:false,firePenalty:-6,direction:1,travelHeading:0,notBefore:0,remaining:2}
+  });
+  const savedRoll=globalThis.Roll;
+  // All rolls return 1 (1d6=1 -> tire damage on 1-2? wait: 1d6=6 triggers damage, or let's roll 6 on 1d6 and 2 on 2d6 -> mild skid total 2 < 15!).
+  globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){if(/^2d6/i.test(this.formula)){this.total=2;this.dice=[{results:[{result:1,active:true},{result:1,active:true}]}];}else{this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  try {
+    const landMsg=await command("jumpLanding",jumper,{angle:30,slope:"level",speed:40});
+    assert.match(landMsg,/vault retained over/);
+    assert.equal(jumper.system.turnState.crash.kind,"vault");
+    assert.equal(jumper.system.turnState.crash.total,15);
+  } finally {globalThis.Roll=savedRoll;}
 });

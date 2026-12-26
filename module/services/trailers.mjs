@@ -224,6 +224,7 @@ export async function releaseTrailer(actor,payload,state,user,deps) {
 
 /** Apply damage targeted at a vehicle's hitch or attached trailer tongue (Compendium 1990 pp. 58-59). */
 export async function damageHitch(actor,payload,state,user,deps) {
+  deps.requireGM?.(user);
   deps.owned(actor,user);
   const amount=finite(payload.amount,"Damage",{min:0,integer:true});
   const target=payload.target==="tongue"?"tongue":"hitch";
@@ -280,8 +281,18 @@ export async function followCoupledTrailer(towActor,towToken,movePayload,state,d
   const cause=movePayload.cause==="fishtail"||fishtailShift>0?"fishtail":"maneuver";
   const jackknifed=isJackknifed(towShape.pose.rotation,nextPose.rotation,{semi:false});
   const currentPhase=deps.phaseKey?deps.phaseKey(state):`${state.id}:${state.turn}:${state.phase}`;
-  const priorPhases=towActor.system.tow?.jackknifePhases??0;
-  const samePhase=towActor.system.tow?.jackknifeLastPhase===currentPhase;
+  const rawPrior=towActor.system.tow?.jackknifePhases??0;
+  const lastPhase=towActor.system.tow?.jackknifeLastPhase??"";
+  const samePhase=lastPhase===currentPhase;
+  // Reset consecutive jackknife phase count if an entire movement phase elapsed without a jackknifed move.
+  let priorPhases=rawPrior;
+  if(!samePhase&&rawPrior>0) {
+    const parts=String(lastPhase).split(":");
+    const lastTurn=Number(parts[parts.length-2]),lastP=Number(parts[parts.length-1]);
+    const sameEnc=parts.slice(0,-2).join(":")===String(state.id??"");
+    const lastStamp=sameEnc&&Number.isInteger(lastTurn)&&Number.isInteger(lastP)&&lastTurn>=1&&lastP>=1&&lastP<=5?phaseStamp({turn:lastTurn,phase:lastP}):null;
+    if(lastStamp===null||phaseStamp(state)-lastStamp>1)priorPhases=0;
+  }
   // Two sub-inch moves in the same phase do not double-count as two consecutive phases (Compendium p. 17).
   const alreadyCheckedThisPhase=jackknifed&&cause==="maneuver"&&samePhase&&priorPhases>0;
   const previewCheck=alreadyCheckedThisPhase
