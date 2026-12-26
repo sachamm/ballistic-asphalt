@@ -338,6 +338,11 @@
   them on a 1 or 2 on one die. Hits adding up to 5 points disperse the field.
 - Glow paint bags for the paint bag launcher (Compendium, second edition,
   1990, p. 80), for worlds that allow them.
+- Light-reactive tinted windows (Compendium, second edition, 1990, p. 92),
+  for worlds that allow them. A searchlight blinds the occupants only in the
+  first turn its light reaches the vehicle. After that the windows are dark
+  until five turns after the last light, and the occupants' own fire at night
+  is 1 worse while they are.
 - Close-defense discharger (Compendium, second edition, 1990, p. 85), for
   worlds that allow it, as Sacha ruled on 2026-12-25. Its charge bursts at
   its facing at the end of the phase it is fired in: one die to everyone on
