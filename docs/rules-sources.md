@@ -11830,7 +11830,9 @@ Source: Compendium, second edition (1990), p. 88. Each number was read from the 
     end at once.
   - When the gunner has no working weapon, or its own vehicle has no counter on the scene, nothing is checked: the
     shot itself is refused then. An order whose end cannot be saved stays; the GM is told, and the phase end goes on.
-  - Every check is made from the same counter of the vehicle that its shots are fired from.
+  - Give the order from the vehicle counter that will fire. The order records that counter so the phase check
+    and the shot use the same arc and sight. If the counter disappears, give a new order from its replacement.
+    For older orders without a recorded counter, the phase check requires exactly one on the encounter scene.
 - A target can also be given by firing the gunner's weapon at it. Only the spoken order is built.
 - Its shot is worked as an automatic weapon's is: skill 0, no sustained-fire bonus, and a searchlight that
   blinds the crew does not blind it. The page says only "a gunner with skill 0".

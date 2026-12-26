@@ -3442,7 +3442,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   // Opening a boost bottle is a firing action (Compendium 1990 p. 53; #28).
   if(action==="openBoostBottle"){await assertMovementComplete(state);return openBoostBottle(actor,payload,state,{crewActor,barredPassenger,turnKey,roll,rejectionText});}
   // A computer gunner is given its target by word of mouth and fires for itself (Compendium 1990 p. 88; #27).
-  if(action==="orderComputerGunner")return orderComputerGunner(actor,payload,state,{crewActor,rejectionText,targetEnd:(vehicle,gunner,targetUuid)=>gunnerTargetEnd(vehicle,sceneDocs(vehicle,payload).source,gunner,targetUuid)});
+  if(action==="orderComputerGunner")return orderComputerGunner(actor,payload,state,{crewActor,rejectionText,
+    sourceCounter:()=>ownedToken(actor,sceneDocs(actor,payload).source,user),targetEnd:gunnerTargetEnd});
   if(action==="computerGunnerFire"){await assertMovementComplete(state);return computerGunnerFire(actor,payload,state,user);}
   // Switching the radar jammer is a firing action (Compendium 1990 p. 90; #27).
   // Changing the distance automatic targeting watches is a firing action (Compendium 1990 p. 87; #27).
@@ -5110,12 +5111,14 @@ async function gunnerOrderWatch(state) {
     const actor=await fromUuid(uuid);if(actor?.type!=="vehicle"||actor.system.destroyed)continue;
     const orders=actor.system.turnState?.gunnerOrders??{},held=Object.keys(orders).filter(id=>gunnerOrder(orders,id,state.id));
     if(!held.length)continue;
-    // The same counter the order and the fire buttons judge from.
-    let source=null;try{source=sceneDocs(actor,{}).source;}catch(error){gmNotice(`${actor.name}: its counter could not be found to check its computer gunners' orders (${rejectionText(error)}).`);continue;}
+    // Older orders didn't record a source. Only infer one when there's no choice on the encounter scene.
+    let counters;try{counters=encounterCounters(actor,state);}catch(error){gmNotice(`${actor.name}: its counter could not be found to check its computer gunners' orders (${rejectionText(error)}).`);continue;}
     for(const id of held) {
       const gunner=actor.items.get(id);if(!gunner)continue;
       try {
-        const end=gunnerTargetEnd(actor,source,gunner,orders[id].target);
+        const order=orders[id],source=order.source?counters.find(token=>token.uuid===order.source):counters.length===1?counters[0]:null;
+        if(!source)continue;
+        const end=gunnerTargetEnd(actor,source,gunner,order.target);
         if(end)reports.push(await endGunnerOrder(actor,gunner,end,{rejectionText}));
       } catch(error) {
         gmNotice(`${actor.name}, ${gunner.name}: its order could not be checked or ended (${rejectionText(error)}).`);
@@ -5138,7 +5141,9 @@ async function computerGunnerFire(actor,payload,state,user) {
   const shared=sharedSetRefusal(actor.items.contents,gunner);if(shared)throw new Error(shared);
   // The order ends when its target leaves the map, the weapon's arc or the gunner's sight (p. 88): it is struck out
   // and nothing is fired.
-  const end=gunnerTargetEnd(actor,sceneDocs(actor,payload).source,gunner,order.target);
+  const source=ownedToken(actor,sceneDocs(actor,payload).source,user);
+  if(order.source&&order.source!==source.uuid)throw new Error("Select the vehicle counter that received this order or give a new order.");
+  const end=gunnerTargetEnd(actor,source,gunner,order.target);
   if(end)return `${await endGunnerOrder(actor,gunner,end,{rejectionText})} Nothing is fired.`;
   // A friend-or-foe identifier holds its fire on a vehicle that answers with the right password (Compendium 1990 p. 89).
   const ordered=foundry.utils.fromUuidSync(order.target);
@@ -5147,7 +5152,7 @@ async function computerGunnerFire(actor,payload,state,user) {
   if(!weapons.length)throw new Error(`${gunner.name}: its ${gunnerWeapons(actor.items.contents,gunner).length?"weapons have fired this turn or are destroyed":"weapon is gone"}.`);
   // Its software, if it has a package: +1 to hit, or -2 once scrambled (Compendium 1990 p. 88).
   const software=softwareModifier(actor.items.contents,gunner);
-  const aim=weapon=>aimShot(actor,{itemId:weapon.id,tokenUuid:payload.tokenUuid,targetUuid:order.target,targetType:"body",modifier:software},state,user,{automatic:true,computerOverride:0});
+  const aim=weapon=>aimShot(actor,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:order.target,targetType:"body",modifier:software},state,user,{automatic:true,computerOverride:0});
   // A weapon of the set that cannot fire at the target (empty, out of arc) is left out and the rest fire. When
   // none can, the first one's reason is the refusal and nothing is fired.
   let refusal0=null;const ready=weapons.filter(weapon=>{try{supportedTarget(aim(weapon));return true;}catch(error){refusal0??=error instanceof Error?error:new Error(rejectionText(error));return false;}});

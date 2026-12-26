@@ -225,6 +225,21 @@ test("in play someone who has got into a vehicle is out of the gunner's sight: n
   await assert.rejects(command("orderComputerGunner",f.a,{itemId:f.gunner.id,person:f.p.id,targetUuid:counter.uuid}),/Walker is out of its line of sight/);
 });
 
+test("the order and its phase check use the chosen vehicle counter even with a second one facing away (#597)",async()=>{
+  const f=await range();
+  await command("linkComputerGunner",f.a,{itemId:f.gunner.id,weaponId:f.weapon.id});
+  await command("start");
+  const other=token(f.a,900,1200,180),give=tokenUuid=>command("orderComputerGunner",f.a,{itemId:f.gunner.id,person:f.p.id,targetUuid:f.target.uuid,tokenUuid});
+  await assert.rejects(give(f.target.uuid),/owned scene token/);
+  await give(f.source.uuid);
+  await assert.rejects(command("computerGunnerFire",f.a,{itemId:f.gunner.id,tokenUuid:other.uuid}),/counter that received/);
+  await phases(1);
+  assert.equal(f.a.system.turnState.gunnerOrders[f.gunner.id].source,f.source.uuid);
+  f.source.rotation=180;
+  assert.match(String(await phases(1)),/out of its weapon's arc/);
+  assert.equal(f.a.system.turnState.gunnerOrders[f.gunner.id],undefined);
+});
+
 test("in play an order whose end cannot be saved stays, and the phase end goes on and says so (#597)",async()=>{
   const f=await range();
   await command("linkComputerGunner",f.a,{itemId:f.gunner.id,weaponId:f.weapon.id});

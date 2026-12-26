@@ -33,9 +33,8 @@ export async function linkComputerGunner(actor,payload,state,{allowed=true}={}) 
 
 // A spoken order from someone in the vehicle: fire at this target, or stop (`stop: true`). An order with neither
 // is refused, so a missing target never cancels the order the gunner holds. A target already off the map, out of
-// the weapon's arc or out of sight is refused too: such an order would end at once (p. 88). `deps`: crewActor,
-// rejectionText and targetEnd (why an order at this target would end, or "") from the dispatcher.
-export async function orderComputerGunner(actor,payload,state,{crewActor,rejectionText,targetEnd}) {
+// the weapon's arc or out of sight is refused too: such an order would end at once (p. 88).
+export async function orderComputerGunner(actor,payload,state,{crewActor,rejectionText,sourceCounter,targetEnd}) {
   if(actor.type!=="vehicle")throw new Error("Give a computer gunner its orders from its vehicle.");
   if(actor.system.destroyed)throw new Error("Resolve escape from the destroyed vehicle first.");
   const gunner=computerGunners(actor.items.contents).find(item=>item.id===payload.itemId);
@@ -50,16 +49,16 @@ export async function orderComputerGunner(actor,payload,state,{crewActor,rejecti
     const target=typeof payload.targetUuid==="string"&&payload.targetUuid?foundry.utils.fromUuidSync(payload.targetUuid):null;
     if(!target||target.documentName!=="Token"||!target.actor)throw new Error("Target a counter on the scene for the computer gunner.");
     if(target.actor.uuid===actor.uuid)throw new Error("The computer gunner is not turned on its own vehicle.");
-    const end=targetEnd(actor,gunner,target.uuid);
+    const source=sourceCounter(),end=targetEnd(actor,source,gunner,target.uuid);
     if(end)throw new Error(`${target.name||target.actor.name} ${ORDER_ENDS[end]}; ${gunner.name} cannot be ordered to fire at it.`);
-    orders[gunner.id]={encounter:state.id,target:target.uuid,turn:state.turn,phase:state.phase};
+    orders[gunner.id]={encounter:state.id,source:source.uuid,target:target.uuid,turn:state.turn,phase:state.phase};
     report=`${actor.name}: ${person.name} tells ${gunner.name} to fire at ${target.name||target.actor.name}. It fires now, and as each later turn starts, until it is told to stop or the target leaves the map, the weapon's arc or its sight.`;
   } else {
     if(!held)return `${gunner.name} has no target.`;
     delete orders[gunner.id];
     report=`${actor.name}: ${person.name} tells ${gunner.name} to stop firing.`;
   }
-  const wanted=orders[gunner.id]??null,same=()=>{const saved=actor.system.turnState?.gunnerOrders?.[gunner.id]??null;return wanted===null?saved===null:saved?.encounter===wanted.encounter&&saved.target===wanted.target&&saved.turn===wanted.turn;};
+  const wanted=orders[gunner.id]??null,same=()=>{const saved=actor.system.turnState?.gunnerOrders?.[gunner.id]??null;return wanted===null?saved===null:saved?.encounter===wanted.encounter&&saved.source===wanted.source&&saved.target===wanted.target&&saved.turn===wanted.turn&&saved.phase===wanted.phase;};
   const saved=await confirmedWrite(()=>actor.update({"system.turnState.gunnerOrders":new foundry.data.operators.ForcedReplacement(orders)}),same);
   if(!saved.saved)throw Object.assign(new Error(`${actor.name}: the order to ${gunner.name} was not saved${saved.error?` (${rejectionText(saved.error)})`:""}; nothing changed.`),{publicMessage:`${actor.name}: the order to ${gunner.name} was not saved; nothing changed. The GM has the reason.`});
   return report;
