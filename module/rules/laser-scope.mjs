@@ -16,7 +16,7 @@ export const GUIDED_PERSONAL_LAUNCHERS=Object.freeze(["portableRocketLauncher","
 
 export function canFitLaserScope(weapon) {
   if(weapon?.type!=="weapon"||!weapon.system?.personal||weapon.system.personalMelee)return false;
-  return ["personalWeapon","personalGrenadeLauncher","tripodWeapon"].includes(weapon.system.kind);
+  return ["personalWeapon","personalGrenadeLauncher","personalGyroslugger","tripodWeapon"].includes(weapon.system.kind);
 }
 
 export const hasLaserScope=weapon=>Boolean((weapon?.system??weapon)?.laserScope);

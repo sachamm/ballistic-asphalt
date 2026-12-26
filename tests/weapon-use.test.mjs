@@ -33,6 +33,8 @@ for(const action of ["connectAtad","setAtadRange","setIffCode","restoreSoftware"
 NOT_WEAPON_USE.add("ejectPods");
 // A computer gunner fires for itself: no person uses a weapon (#27).
 NOT_WEAPON_USE.add("configureLaserWeb");
+// An alarm fires its own dischargers without a crew firing action.
+for(const action of ["configureAntiTheft","switchAntiTheft","intrusion"])NOT_WEAPON_USE.add(action);
 NOT_WEAPON_USE.add("linkComputerGunner");NOT_WEAPON_USE.add("orderComputerGunner");NOT_WEAPON_USE.add("computerGunnerFire");
 // Pit crews and pit stops (#28).
 NOT_WEAPON_USE.add("pitCrew");NOT_WEAPON_USE.add("pitStop");NOT_WEAPON_USE.add("raceAward");
@@ -55,7 +57,7 @@ NOT_WEAPON_USE.add("purchaseSuspension");
 // The GM takes a sidecar off its cycle into the parts inventory (#23).
 NOT_WEAPON_USE.add("removeSidecar");
 // A mechanic changes a fused mine layer's arming time between fights (#27).
-NOT_WEAPON_USE.add("setFuseArming");
+NOT_WEAPON_USE.add("setFuseArming");NOT_WEAPON_USE.add("disarmAntiTheft");
 // A mechanic reloads a weapon from a bulk ammunition box between fights, or a person aboard takes a hand-weapon magazine out (#27).
 NOT_WEAPON_USE.add("reloadFromBox");NOT_WEAPON_USE.add("takeMagazineFromBox");
 // Fitting a folding stock between encounters (#27); folding or unfolding it in play is a weapon action.
@@ -66,6 +68,8 @@ for(const action of ["setupLaserScope","buyLaserScope","configurePersonalGuidanc
 NOT_WEAPON_USE.add("cutPlastique");
 // Putting on or taking off swim fins (#27).
 NOT_WEAPON_USE.add("changeSwimFins");
+// Gyroslugger shell preparation, reloading and under-rifle attachment (#27); fireGyroslugger is a weapon action.
+for(const action of ["attachUnderRifle","setupGyroShell","buyGyroShell","loadGyroslugger","reloadGyroslugger"])NOT_WEAPON_USE.add(action);
 // The GM takes armor points off into the parts inventory (#23).
 NOT_WEAPON_USE.add("removeArmor");
 // A shop's whole-armor replacement (Classic p. 52, #575).

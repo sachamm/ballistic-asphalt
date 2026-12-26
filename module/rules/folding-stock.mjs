@@ -11,11 +11,11 @@ export const FOLDING_STOCK_COST=10;
 export const FOLDING_STOCK_PISTOLS=Object.freeze(["lightPistol","heavyPistol","machinePistol","gaussPistol"]);
 export const FOLDING_STOCK_LONG_ARMS=Object.freeze([
   "rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","laserRifle","gaussRifle",
-  "shotgun","doubleShotgun","smg"
+  "shotgun","doubleShotgun","smg","gyroslugger1","gyroslugger2"
 ]);
 
 export function foldingStockClass(weapon) {
-  if(weapon?.type!=="weapon"||!weapon.system?.personal||weapon.system.kind!=="personalWeapon")return null;
+  if(weapon?.type!=="weapon"||!weapon.system?.personal||!["personalWeapon","personalGyroslugger"].includes(weapon.system.kind))return null;
   const base=baseProfile(weapon.system.personalProfile);
   if(FOLDING_STOCK_PISTOLS.includes(base))return "pistol";
   if(FOLDING_STOCK_LONG_ARMS.includes(base))return "longArm";

@@ -127,6 +127,7 @@ function installedItem(stock) {
   const data=foundry.utils.deepClone(stock);
   for(const key of ["_id","id","inventoryId","originActorUuid","purchaseCost","txId","paidOn","payment","installing","transfer","arrivesCharged"])delete data[key];
   if(data.system.kind==="plant")delete data.system.plant;
+  if(data.system.kind==="antiTheft")Object.assign(data.system,{linkMembers:[],antiTheftArmed:false});
   if(data.system.kind==="laserWeb")data.system.webDeployments=[];
   if(data.system.kind==="laserWeb"||LINK_KINDS.includes(data.system.kind))Object.assign(data.system,{linkMembers:[],linkAimedWeapon:""});
   return data;

@@ -272,6 +272,7 @@ export const VEHICLE_ENTRIES=[
     heavyShocks:[0,0,0,1]
   }},
   {publication:"compendium-2e-1990",page:87,rows:{
+    antiTheft:[1000,0,0,1],
     atadLaser:[4000,0,0,1],
     atadRadar:[4000,0,0,1]
   }},
@@ -489,7 +490,11 @@ export const PERSONAL_ENTRIES=[
     contactWire:[25,1,1],
     speargun:[200,2,1,8,"2",1,15],
     linedSpear:[20,1/3,1],
-    swimFins:[50,1,1]
+    swimFins:[50,1,1],
+    gyroslugger1:[1200,2,1,8,"0",1,0],
+    gyroslugger2:[1500,3,1,8,"0",2,0],
+    underRifleGrenadeLauncher:[200,1,1,7,"0",1,0],
+    underRifleGyroslugger:[1200,1,1,8,"0",1,0]
   }},
   {publication:"compendium-2e-1990",page:48,rows:{
     portableRocketLauncher:[800,6,1,9,"2d6",4,50],

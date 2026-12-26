@@ -12048,6 +12048,36 @@ and guided rockets is worked out exactly as before.
 
 Tests: `tests/laser-guidance.test.mjs`.
 
+## Anti-theft system (issue #27, December 26, 2026)
+
+Compendium 1990 p. 87 puts the controller at $1,000 with no added weight or
+space. Buy its dischargers separately under p. 85. We use one point for the
+controller's working state. Connect one or more installed charges before
+building or arming. A refitted controller starts off with its wiring cleared.
+
+- An owner or GM represents someone with the key or combination. The sheet
+  stores only the armed setting and item IDs. A running motor suspends the
+  response even at a standstill. Ignition defaults to running. Switch it
+  off to protect a parked vehicle. A dead
+  power unit or stalled engine does not suppress the controller.
+- An accepted attempt to open a door from outside or board through an open
+  door triggers the armed system. Normal permission, position and timing
+  checks still apply. The GM can record other entry attempts, forced doors
+  or equipment dismantling on the encounter counter. Those controls resolve
+  the alarm alone. They grant no access and remove no parts.
+- Each surviving loaded charge fires once from its own mount, even if two
+  controllers share it. Use the regular field or phase-end burst procedure.
+  No crew action is spent on the response. A charge already committed to
+  automatic fire stays on its schedule.
+- For disarming without the key, use the Very Hard Mechanic job (Classic
+  2014 p. 41) between encounters. Record time on either outcome. Failure
+  leaves the setting alone. Resolve forced dismantling in an encounter.
+  Routine workshop removal requires any live protection to be switched off
+  or suspended first.
+
+Tests cover entry, dischargers, service, permissions and saved equipment in
+`tests/anti-theft.test.mjs` and `tests/catalogue-round-trip.test.mjs`.
+
 ## Laser response sensors (issue #27, December 26, 2026)
 
 The 1990 Compendium image on p. 86 gives a price of $100 per sensor and
@@ -15586,3 +15616,33 @@ Rules & schema: `module/rules/car-trailers.mjs`,
 `module/rules/armor-type-change.mjs`, `module/rules/record-locks.mjs`,
 `module/services/record-locks.mjs`, `module/data-models/records.mjs`.
 Tests: `tests/car-trailers.test.mjs`.
+
+## Gyrosluggers and under-rifle launchers (Compendium, second edition, 1990, pp. 46–48; issue #27)
+
+Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Numbers read from the scanned page images
+(`048.png`, `049.png`).
+
+- **Gyrosluggers (`gyroslugger1`, `gyroslugger2`, p. 47).** Single-barrel ($1,200, 2 GE, 1 shot) and double-barrel
+  ($1,500, 3 GE, 2 shots), to-hit 8, full damage to vehicles (`kind: "personalGyroslugger"`). Sold unloaded; shells
+  are loaded in firing order between encounters (`loadGyroslugger`, setup replace or paid append) or carried as 1/2-GE
+  spare shells (`setupGyroShell` / `buyGyroShell`, `kind: "personalGyroShell"`) and inserted via break-open reload
+  (`reloadGyroslugger`, 1 second / 5 phases per shell inserted). Both `gyroslugger1` and `gyroslugger2` are eligible
+  for folding stocks (`FOLDING_STOCK_LONG_ARMS`, p. 46) and laser targeting scopes (`canFitLaserScope`, p. 46).
+- **Seven gyroslugger shell types (p. 48, note `c`).** Standard ($100, `2d6`, 1" burst), AP ($150, `2d6+2`, no burst),
+  HESH ($250, `2d6`, metal armor loss on 4–6 via `metalLossFrom: 4`), Incendiary ($300, `1d6`, 1" burst, fire modifier
+  2, burn duration 1), Flare ($50, `1/2d6` rounded up via `Math.ceil(d6 / 2)` matching Sacha's half-die ruling, fire
+  modifier 1, burn duration 0, or `mode: "light"` for a 20"-radius flare within 15"), Smoke ($50, 1" × 1" smoke cloud
+  at impact or preset distance within 20"), and Paint ($100, 1" × 1" paint cloud or paint-gun vehicle coating via
+  `coatFor("paint")`).
+- **Under-rifle launchers (`underRifleGrenadeLauncher`, `underRifleGyroslugger`, pp. 47–48, notes `d`–`f`).** URGL
+  ($200, 1 GE, to-hit 7, 1 grenade, reuses `personalGrenadeLauncher` loading/firing) and URGS ($1,200, 1 GE, to-hit 8,
+  1 gyroslugger shell, full damage to vehicles). `attachUnderRifle` attaches either weapon to any rifle (`rifle`,
+  `antiVehicleRifle`, `heavyAntiVehicleRifle`, `assaultRifle`, `laserRifle`, `gaussRifle`) or gyroslugger (`GS1`,
+  `GS2`), adding its 1 GE to total carried load (at most one under-rifle weapon per host; coexists with a bayonet on
+  the same rifle). Both under-rifle weapons must be attached to a host before firing. Firing either a rifle or its
+  attached under-rifle weapon consumes the turn's firing action; under note `d`'s exception, a gyroslugger and its
+  attached URGS may both fire in the same turn (`allowsPairedGyroUrgs`).
+
+Pure rules: `module/rules/gyrosluggers.mjs`, `module/rules/folding-stock.mjs`.
+Services: `module/services/gyrosluggers.mjs`, `module/services/personal-gear.mjs`.
+Tests: `tests/gyroslugger-under-rifle.test.mjs`.
