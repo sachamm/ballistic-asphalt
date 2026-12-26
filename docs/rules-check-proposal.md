@@ -80,7 +80,8 @@ check covers the 2014 Classic book only.
 
 ## The groups
 
-The check runs one group at a time, in book order.
+The check runs one group at a time, in book order. A part is checked, and
+rechecked, together with its parent, even where the two sit in different groups.
 
 | # | Group | PDF pages | Rules | Tables | Not counted |
 | --- | --- | --- | --- | --- | --- |

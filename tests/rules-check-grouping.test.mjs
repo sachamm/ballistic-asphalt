@@ -56,17 +56,21 @@ test("the stated totals are the ones the entries give", () => {
 
 test("the page gives the same totals, group by group", () => {
   const rows = [...page.matchAll(/^\| \d+ \| ([^|]+) \| [^|]+ \| (\d+) \| (\d+) \| (\d+) \|$/gm)];
-  assert.equal(rows.length, grouping.groups.length);
+  const seen = new Set();
   for (const [, title, rules, tables, uncounted] of rows) {
     const group = grouping.groups.find(candidate => candidate.title === title.trim());
     assert(group, `${title} is not a group`);
+    seen.add(group.id);
     const mine = [...grouping.entries, ...grouping.additions].filter(entry => entry.group === group.id);
     assert.equal(Number(rules), count(mine, "kind", "rule"), `${title} rules`);
     assert.equal(Number(tables), count(mine, "kind", "table"), `${title} tables`);
     assert.equal(Number(uncounted), mine.length - count(mine, "kind", "rule") - count(mine, "kind", "table"), `${title} uncounted`);
   }
-  const {totals} = grouping;
-  assert.match(page, new RegExp(`\\| \\*\\*Total\\*\\* \\| \\| \\| \\*\\*${totals.rule}\\*\\* \\| \\*\\*${totals.table + totals.additions}\\*\\* \\| \\*\\*${totals.part + totals.heading + totals.guidance}\\*\\* \\|`));
+  assert.equal(rows.length, grouping.groups.length);
+  assert.equal(seen.size, grouping.groups.length, "a group is repeated or missing");
+  const {totals, additions} = grouping;
+  assert.equal(new Set(additions.map(added => added.id)).size, additions.length);
+  assert.match(page, new RegExp(`\\| \\*\\*Total\\*\\* \\| \\| \\| \\*\\*${totals.rule + count(additions, "kind", "rule")}\\*\\* \\| \\*\\*${totals.table + count(additions, "kind", "table")}\\*\\* \\| \\*\\*${totals.part + totals.heading + totals.guidance}\\*\\* \\|`));
   assert.match(page, new RegExp(`\\*\\*${totals.counted} counted items\\*\\*`));
 });
 
