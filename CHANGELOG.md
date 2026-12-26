@@ -2,6 +2,11 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Under the optional Catalog from Hell jump and fall rule, a hazard met while
+  the vehicle is in the air (a hit, a collision) no longer has its own control
+  roll. Its difficulty is kept, shown on the sheet, and added to the landing's
+  single hazard, as the book has it. Classic jumps and falls are unchanged.
+
 - The optional Catalog from Hell rule now covers falls and drops over an edge
   as well as jumps, and its setting is named "Jumps and falls from Catalog
   from Hell (1992) (optional rule)". When on, a vehicle goes over an edge once

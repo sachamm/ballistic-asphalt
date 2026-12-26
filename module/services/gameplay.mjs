@@ -208,7 +208,7 @@ import {wornPortableKit,packBatteryItem,wornPackBattery,backUnitStrikeOn,battery
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {angleEntered,moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding,settleFlightReach} from "./jumping.mjs";
 import {catalogFlightOf,catalogJumpsOn,planCatalogFall,planCatalogLanding,planCatalogTakeoff,recordCatalogFall,recordCatalogTakeoff,registerCatalogJumps,resolveCatalogLanding} from "./catalog-jumps.mjs";
-import {catalogLandingDue,isCatalogFall,isCatalogFlight} from "../rules/catalog-airborne.mjs";
+import {airDifficulty,catalogLandingDue,isCatalogFall,isCatalogFlight} from "../rules/catalog-airborne.mjs";
 import {landedFeet,planFallImpact,planFallStart,recordFallStart,resolveFallImpact} from "./falls.mjs";
 import {readFalling,requireStillFalling} from "../rules/falls.mjs";
 import {airborneDropWasted,airborneFireModifier,airborneRemaining,airborneTravel,flightAtSpeed,flightComplete,flightEnd,offGround,readAirborne} from "../rules/airborne.mjs";
@@ -1825,6 +1825,21 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   if(aloft)road=false;
   // The step's dice: kept before the write and replayed on any retry.
   const dice=stepDice(progress,step,roll);
+  // Under the Catalog From Hell rule set a hazard met in the air is not rolled when it happens (p. 152; #37): its
+  // difficulty is kept with the flight and added to the landing's single hazard. Handling is not touched now. A
+  // loss of control that is already decided, and a maneuver's check, are not hazards and are resolved as always.
+  const flight=table===2&&difficulty>0&&!lost&&!forceCrash&&!braking?(()=>{try{const record=catalogFlightOf(actor);return typeof record?.id==="string"&&record.id?record:null;}catch{return null;}})():null;
+  if(flight) {
+    const taken=target=>({air:airDifficulty(target.system.turnState?.airDifficulty,flight),flight:target.system.turnState?.airborne?.id??null});
+    const kept=progress?stepBase(actor,taken):null,total=(kept?.seen??taken(actor)).air+difficulty;
+    const update={"system.turnState.airDifficulty":replace({flight:flight.id,total})};
+    // It still counts against this phase's shots, as a hazard met before them does.
+    if(!queued&&state.active)update["system.turnState.hazard"]=replace(hazardRecord(actor.system.turnState,phaseKey(state),difficulty));
+    await dice.save();
+    if(also)Object.assign(update,also());
+    await stepUpdate(actor,progress,step,update,`${actor.name}: the hazard taken in the air`,undefined,kept);
+    return `D${difficulty} hazard taken in the air: no control roll now; it is added to the landing's hazard (D${total} from the air so far)`;
+  }
   await refreshHandlingEquipment(actor);
   // Worked out from these facts, read before its dice (stepBase, seen).
   // `at` reads oil where the event happened; otherwise the saved token pose.
