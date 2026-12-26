@@ -30,6 +30,7 @@ import {runOverChance,runOverRoll,runOverShares} from "../rules/run-over.mjs";
 import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts,countersTouch,assertContactCapacity,contactAdmission,markContactApplied,contactKey,FIXED_OBSTACLE_CONTACT,regionReference} from "../rules/collision-contact.mjs";
 import { finite, choice } from "../rules/validation.mjs";
 import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
+import { DEFAULT_PRACTICE_DESIGN, STOCK_DESIGNS, bodyDisplayName, requireAllowedStockDesign, stockDesignActorData, stockDesignItems } from "../data/stock-designs.mjs";
 import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
 import {registerRamConcussion,rollRamConcussion,applyRamConcussion} from "./ram-concussion.mjs";
 import {registerPublicationSettings,worldPublications} from "./publications.mjs";
@@ -50,7 +51,7 @@ import {characterAction} from "./characters.mjs";
 import {tireLossEvents,tireCondition} from "../rules/tires.mjs";
 import {readTripMass,createTripMass,collisionMass} from "../rules/trip-mass.mjs";
 import {collisionPlanText,collisionOverlay,ramFormula} from "../rules/collision-preview.mjs";
-import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions,isRacingBody,RACING_SOURCE} from "../rules/vehicles.mjs";
+import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions,isRacingBody,RACING_SOURCE,counterSize} from "../rules/vehicles.mjs";
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {WATER_DROPPED_WEAPONS,waterDroppedWeaponEffect,deepWaterDropRefusal,waterPortFlooded,WATER_PORT_DAMAGE,offroadRollDamage} from "../rules/terrain.mjs";
@@ -3177,7 +3178,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     await saveEncounter(state);return report;
   }
   if(action==="start") return startEncounter(user);
-  if(action==="practice")return createPractice(user);
+  if(action==="practice")return createPractice(user,payload);
   if(action==="next") return phaseEnds(()=>advancePhase(user,payload));
   if(action==="confirmPhaseEnd"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Confirm a phase end during an encounter.");return confirmPhaseEnd(state);}
   if(action==="discardPhaseDebris"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Discard a debris record during an encounter.");return discardPhaseDebris(state);}
@@ -3377,6 +3378,19 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     return `${part.name} installed on ${actor.name}${action==="fuelTank"?", full":""}.`;
   }
   if(action==="preset") {if(state.active)throw new Error("Install equipment between encounters.");if(!mayAddEquipment(actor,user))throw new Error(ADD_AFTER_BUILD);const preset=requireAllowedPreset(INSTALLABLE_PRESETS[choice(payload.preset,Object.keys(INSTALLABLE_PRESETS),"equipment preset")],worldPublications());if(AERO_KINDS.includes(preset.system.kind)&&vehicleFamily(actor.system.design.body)==="cycle")throw new Error(CYCLE_AERO_REFUSAL);if(["brushcutter","ramplate"].includes(preset.system.kind)&&cutterWithRamplate([...actor.items.contents,preset]))throw new Error(CUTTER_RAMPLATE_REFUSAL);if(preset.system.kind==="rollCage"&&(actor.system.initialized||actor.items.some(item=>item.system.kind==="plant")))throw new Error("A roll cage must be fitted before the vehicle's first build.");await actor.createEmbeddedDocuments("Item",[clone(preset)]);return `${preset.name} installed on ${actor.name}.`;}
+  if(action==="stockDesign") {
+    if(state.active)throw new Error("Load a stock design between encounters.");
+    if(actor.system.initialized||actor.system.originalConstruction?.chassis||actor.items.some(item=>item.system.kind==="plant"))throw new Error("A stock design can only be loaded before the vehicle's first build.");
+    if(!mayAddEquipment(actor,user))throw new Error(ADD_AFTER_BUILD);
+    const key=choice(payload.design,Object.keys(STOCK_DESIGNS),"stock design"),entry=requireAllowedStockDesign(STOCK_DESIGNS[key],worldPublications());
+    const data=stockDesignActorData(entry),existing=actor.items.contents.map(item=>item.id);
+    const updated=await actor.update({"system.design":data.design,"system.armor":data.armor,"system.sidecarArmor":data.sidecarArmor,"system.notes":data.notes,"system.sidecar":data.design.sidecar?{attached:true,frame:data.design.sidecar,side:data.design.sidecarSide}:{attached:false}});
+    if(!updated)throw new Error(`Could not load stock design ${entry.name} onto ${actor.name}.`);
+    if(existing.length)await actor.deleteEmbeddedDocuments("Item",existing);
+    const items=stockDesignItems(entry);
+    if(items.length)await actor.createEmbeddedDocuments("Item",items);
+    return `Loaded stock design ${entry.name} (${bodyDisplayName(entry.design.body)}) onto ${actor.name}.${entry.gunners?` Assign a driver and ${entry.gunners} gunner${entry.gunners===1?"":"s"} before building.`:" Assign a driver and initialize the design when ready."}`;
+  }
   if(action==="crew") {
     if(state.active)throw new Error("Assign crew between encounters.");
     const person=game.actors.get(payload.person);if(!person||person.type!=="driver"||!person.testUserPermission(user,"OBSERVER"))throw new Error("Choose an accessible driver record.");
@@ -3777,26 +3791,36 @@ function volleySnapshot(actor,payload) {
   return {mode,items:actor.items.contents.map(itemRecord).sort((a,b)=>a._id<b._id?-1:a._id>b._id?1:0),vehicle,gunner};
 }
 
-async function createPractice(user) {
+async function createPractice(user,payload={}) {
   requireGM(user);if(encounter().active)throw new Error("End the encounter before creating a practice scene.");
-  const people=await Actor.createDocuments([{name:"Amber pilot",type:"driver"},{name:"Slate pilot",type:"driver"}]);
+  const custom=Boolean(payload?.first||payload?.second);
+  const keys=[payload?.first||DEFAULT_PRACTICE_DESIGN,payload?.second||DEFAULT_PRACTICE_DESIGN].map(key=>choice(key,Object.keys(STOCK_DESIGNS),"stock design"));
+  const entries=keys.map(key=>requireAllowedStockDesign(STOCK_DESIGNS[key],worldPublications()));
+  const peopleSpecs=[{name:"Amber pilot",type:"driver"},{name:"Slate pilot",type:"driver"}];
+  if(entries[0].gunners>0)peopleSpecs.push({name:"Amber gunner",type:"driver"});
+  if(entries[1].gunners>0)peopleSpecs.push({name:"Slate gunner",type:"driver"});
+  const people=await Actor.createDocuments(peopleSpecs);
   const vehicles=[];
   for(let i=0;i<2;i++) {
-    const actor=await Actor.create({name:i?"Slate runner":"Amber runner",type:"vehicle",system:{
-      crew:[{actorId:people.find(person=>person.name===(i?"Slate pilot":"Amber pilot")).id,role:"driver"}],
-      armor:Object.fromEntries(FACINGS.map(face=>[face,{max:["front","rear"].includes(face)?20:12}]))
+    const side=i?"Slate":"Amber",entry=entries[i],data=stockDesignActorData(entry);
+    const crew=[{actorId:people.find(person=>person.name===`${side} pilot`).id,role:"driver"}];
+    if(entry.gunners>0)crew.push({actorId:people.find(person=>person.name===`${side} gunner`).id,role:"gunner"});
+    const actor=await Actor.create({name:custom?`${side} ${entry.name}`:`${side} runner`,type:"vehicle",system:{
+      crew,...data
     }});
-    await actor.createEmbeddedDocuments("Item",[clone(PRESETS.gun)]);
+    const items=stockDesignItems(entry);
+    if(items.length)await actor.createEmbeddedDocuments("Item",items);
     await buildVehicle(actor,encounter());vehicles.push(actor);
   }
   const scene=await Scene.create({name:"Practice arena",width:1600,height:1000,padding:0.1,backgroundColor:"#26313b",grid:{type:0,size:100,distance:15,units:"ft"},tokenVision:false});
   const tokens=[];
   for(let i=0;i<vehicles.length;i++) {
-    const token=await vehicles[i].getTokenDocument({x:750,y:i?200:650,rotation:i?180:0,actorLink:true,name:vehicles[i].name,texture:{src:"systems/ballistic-asphalt/assets/vehicle.svg",tint:i?"#9ab9d5":"#ffffff"}});
+    const size=counterSize(entries[i].design.body,15);
+    const token=await vehicles[i].getTokenDocument({x:750,y:i?200:650,rotation:i?180:0,width:size.width,height:size.height,actorLink:true,name:vehicles[i].name,texture:{src:"systems/ballistic-asphalt/assets/vehicle.svg",tint:i?"#9ab9d5":"#ffffff"}});
     tokens.push(token.toObject());
   }
   await scene.createEmbeddedDocuments("Token",tokens);await scene.activate();
-  return "Created the practice arena, two original vehicles and two drivers. Open a vehicle sheet to start the encounter.";
+  return `Created the practice arena with ${vehicles[0].name} and ${vehicles[1].name}. Open a vehicle sheet to start the encounter.`;
 }
 
 async function damageTires(actor,formula,{half=false,double=false,select=()=>true,wheelDamage=false,control,heading,onLoss,inherit=true,now=false}={}) {

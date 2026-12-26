@@ -65,6 +65,8 @@ NOT_WEAPON_USE.add("cycleFallMark");
 for(const name of ["fallStart","fallImpact"])NOT_WEAPON_USE.add(name);
 // The GM's hit-recovery commands (#164).
 for(const name of ["acknowledgeReconciliation","discardPendingHit"])NOT_WEAPON_USE.add(name);
+// Loading a stock design preset in the vehicle designer between encounters (#533).
+NOT_WEAPON_USE.add("stockDesign");
 
 test("every dispatcher action is classified as weapon use or not",()=>{
   const services=new URL("../module/services/",import.meta.url);

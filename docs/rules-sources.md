@@ -3216,10 +3216,15 @@ equipment text, layout, illustrations and stock vehicle designs are not included
 The temporary-speed relationship is calculated by rounding the damage-modifier
 ratio to quarters. Maximum powered speed is rounded down in 2.5 mph steps.
 
-Original practice vehicles and the arena are new compositions, not transcribed
-stock vehicles, scenarios or maps. The vehicle and weapon SVGs are authored
-directly as simple geometric shapes. Equipment presets use concise original
-names and bare numerical mechanics, with no publisher catalogue prose.
+Original practice vehicles, ready-made stock designs (`module/data/stock-designs.mjs`,
+issue #533) and the arena are new compositions, not transcribed or renamed book
+vehicles, scenarios or maps. Every stock design uses original names, original
+part combinations and original descriptions, covers each supported body type
+across multiple price points, is verified by automated construction tests, and
+can be loaded in the vehicle designer or chosen for the practice scene. The
+vehicle and weapon SVGs are authored directly as simple geometric shapes.
+Equipment presets use concise original names and bare numerical mechanics, with
+no publisher catalogue prose.
 
 ## Expanded data coverage
 
