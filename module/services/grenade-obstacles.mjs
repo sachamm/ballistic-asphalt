@@ -94,11 +94,11 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
     // Each target keeps the shapes it was measured with; a retry holds the
     // Region to those, not to whatever it has become since.
     const seen=new Set();
-    reached=recorded?recorded.targets:fixedObstacleBlastReach(grenade.type,grenade.position,regions,{segments,origin:grenade.coverOrigin??grenade.position}).flatMap(({id,name,distance,section})=>{
+    reached=recorded?recorded.targets:fixedObstacleBlastReach(grenade.type,grenade.position,regions,{segments,origin:grenade.coverOrigin??grenade.position}).flatMap(({id,name,distance,impact})=>{
       // Several pieces may be in reach. The nearest one takes the single hit.
       if(seen.has(id))return [];
       seen.add(id);
-      const region=scene.regions?.get?.(id);return region?[{id,name,distance,...(section===undefined?{}:{section}),shapes:region.toObject(true).shapes??[]}]:[];
+      const region=scene.regions?.get?.(id);return region?[{id,name,distance,...(impact?{impact}:{}),shapes:region.toObject(true).shapes??[]}]:[];
     });
     for(const target of reached)snapshots.set(target.id,JSON.stringify({shapes:target.shapes,terrain:null}));
   } catch(error) {
@@ -117,10 +117,15 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
       // Save the opening and the blast record in the same Region update (#595).
       if(current.wall){
         if(!arenaWallHit({damage:outcome.damage,dp:current.dp}).breach){skip="wall";return undefined;}
-        const {regions}=sceneTerrainRegions(terrainRegionSources(scene).filter(source=>source.id===target.id),scale);
-        const nearest=regions.filter(part=>target.section===undefined||target.section===part.section).map(section=>({section,...polygonDistance(grenade.position,section.points)})).sort((a,b)=>a.distance-b.distance)[0];
-        if(!nearest){skip="unharmed";return undefined;}
-        const cut=wallOpening(nearest.section.points,grenade.position,scale);
+        // Another queued blast can renumber the pieces. Keep the point
+        // reached before the write, even if another piece was nearer but shielded.
+        const source=terrainRegionSources(scene).find(entry=>entry.id===target.id);
+        const {regions,unsupported}=sceneTerrainRegions([{...source,terrain:current}],scale);
+        if(unsupported.length)throw new Error(unsupported[0].reason);
+        const impact=point(target.impact)?target.impact:grenade.position;
+        const nearest=regions.map(section=>({section,distance:polygonDistance(impact,section.points).distance})).sort((a,b)=>a.distance-b.distance)[0];
+        if(!nearest||point(target.impact)&&nearest.distance>1e-7){skip="unharmed";return undefined;}
+        const cut=wallOpening(nearest.section.points,impact,scale);
         result="an arena wall, quarter-inch breach at the impact";
         return {...current,breaches:[...(current.breaches??[]),cut]};
       }

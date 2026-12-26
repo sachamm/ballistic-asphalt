@@ -32,6 +32,9 @@ test("a fixed obstacle can be a low or heavy arena wall, and a bunker is its own
   assert.deepEqual(terrainFormData({kind:"fixedObstacle",dp:"",wall:""}),{kind:"fixedObstacle",dp:undefined});
   assert.equal(terrainFormValues({kind:"fixedObstacle",dp:80,wall:"low"}).wall,"low");
   assert.equal(describeTerrain({kind:"fixedObstacle",dp:80,wall:"low"}),"Arena low wall, 80 DP");
+  const rated=terrainFormData({kind:"fixedObstacle",dp:"12",wall:"heavy",dm:"2"});
+  assert.equal(terrainFormValues(rated).dm,"2");
+  assert.equal(describeTerrain(rated),"Arena heavy wall, 12 DP, DM 2");
   assert.equal(describeTerrain({kind:"bunker"}),"Pedestrian bunker (the notch)");
   assert.match(fixedObstacleChoices([{id:"r",name:"North wall",shapes:[{type:"rectangle",x:0,y:0,width:10,height:10,rotation:0,hole:false}],terrain:{kind:"fixedObstacle",dp:80,wall:"heavy"}}]).options[0].label,/North wall \(heavy wall, 80 DP\)/);
 });
@@ -380,6 +383,15 @@ test("the low-wall shield reads the pedestrian's own level and the caller's scal
   low.source.elevation={bottom:10,top:20};
   assert.equal(lowWallShields(scene,[],origin,pose,prone,{where:{scene,level:null,elevation:15},scale:100}),true);
   assert.equal(lowWallShields(scene,[],origin,pose,prone,{where:{scene,level:null,elevation:0},scale:100}),false);
+});
+
+test("queued blasts keep their own point when the first cut changes the section order",async()=>{
+  canvas.scene=scene;
+  const barrier=wall("heavy",rect(0,100,600,20),"Long wall",3);
+  const hit=x=>blastFixedObstacles({id:"blast"+x,type:"fragmentation",position:{x,y:0.75}},scene,4,{scale:100});
+  await hit(3);
+  await Promise.all([hit(1),hit(2),hit(4),hit(5)]);
+  assert.deepEqual(terrainOf(barrier).breaches.map(cut=>Math.round(cut.x)).sort(),[100,200,300,400,500]);
 });
 
 test("the grenade record and opening survive a retry together, leaving intact wall on either side",async()=>{

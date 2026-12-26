@@ -270,6 +270,15 @@ export function sceneTerrainRegions(sources,scale) {
       } else regions.push({id,name,...data,points:regionPoints(source,scale)});
     } catch(error) {
       if(!(error instanceof RangeError))throw error;
+      // Broken opening data must not turn a readable wall transparent.
+      // Keep the original outline for line and movement checks, and still
+      // report the error to the GM and refuse further damage to this tag.
+      if(source.terrain.wall&&source.terrain.breaches!==undefined) {
+        try {
+          const data=terrainRegionData({...source.terrain,breaches:undefined});
+          regions.push({id,name,...data,points:regionPoints(source,scale)});
+        } catch(fallback){if(!(fallback instanceof RangeError))throw fallback;}
+      }
       unsupported.push({id,name,reason:error.message});
     }
   }

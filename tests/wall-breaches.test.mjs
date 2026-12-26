@@ -62,6 +62,12 @@ test("sight, gunfire and blast rays share the opening but the rest still shields
   }
 });
 
+test("a malformed opening cannot make a whole wall transparent",()=>{
+  const {scene,terrain}=fixture();
+  terrain.breaches=[{...cut,width:-1}];
+  assert.ok(arenaWallFireRefusal({scene},{x:200,y:50},{x:200,y:200}));
+});
+
 test("a Region redraw replaces the opening marker and repair removes it",t=>{
   const {document,terrain}=fixture(),old=globalThis.PIXI;
   t.after(()=>{globalThis.PIXI=old;});
