@@ -355,7 +355,9 @@ export function terrainEventCandidates(contacts,regions=null,{waterControlLoss=f
 // the move. Only the first water reached does this.
 const HALTS=new Set(["rubble-blocked","fixed-obstacle","water-stall","ditch-fall-in","ditch-jump-required","water-control-loss"]);
 export const COUNTED_KINDS=Object.freeze(["debris","obstacle","water","ditch","curb"]);
-export function terrainEventResolver({speed=0,suspension="standard",debrisTriggeredThisPhase=false,countedThisPhase=[],waterControlLoss=false}={}) {
+// `oversized`: a bus or a truck, for which an obstacle is a D1 hazard (Compendium 1990 p. 9). `debrisProofTires`:
+// its solid or plastic-core truck tires, which debris does not damage though an obstacle does (p. 61).
+export function terrainEventResolver({speed=0,suspension="standard",debrisTriggeredThisPhase=false,countedThisPhase=[],waterControlLoss=false,oversized=false,debrisProofTires=false}={}) {
   const mph=Math.abs(finite(speed,"Speed"));
   let debrisTriggered=false,controlLost=false;
   const loss=(id,name,kind,atStart)=>{controlLost=true;return {type:"control-loss",id,name,kind,code:"water-control-loss",...(atStart?{atStart:true}:{})};};
@@ -387,9 +389,9 @@ export function terrainEventResolver({speed=0,suspension="standard",debrisTrigge
       if(COUNTED_KINDS.includes(kind))counted.add(id);
       if(repeat)return null;
       if(kind==="debris") {
-        if(!debrisTriggeredThisPhase&&!debrisTriggered){hitsDebris=true;own.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:1});}
+        if(!debrisTriggeredThisPhase&&!debrisTriggered){hitsDebris=true;own.push(...(debrisProofTires?[]:[{type:"tires",id,name,kind}]),{type:"hazard",id,name,kind,difficulty:1});}
       } else if(kind==="obstacle") {
-        own.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:3});
+        own.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:oversized?1:3});
       } else if(kind==="water"||kind==="ditch") {
         if(kind==="water") {
           const effect=waterTravelResult({depthFeet:region.depthFeet,suspension});

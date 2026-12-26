@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {choice,finite} from "./validation.mjs";
 import {vehicleFamily} from "./vehicles.mjs";
+import {isOversizedBody} from "./oversized.mjs";
 import {TIRE_CHAINS_EASE} from "./tire-chains.mjs";
 import {SNOW_TIRE_EASE} from "./snow-tires.mjs";
 
@@ -47,7 +48,8 @@ export function terrainHandling(design,data) {
   const family=vehicleFamily(design.body);
   // The handling a radial or racing slick tire gave does not count off-road (Compendium 1990 p. 15). A reversed
   // trike's class stops at 3, so only the part of the bonus it was given is taken back.
-  return (design.suspension==="offroad"?0:{car:-3,cycle:-2,trike:-1}[family])-tireHandlingBonus(design)+(design.offroad?1:0);
+  // An oversized vehicle loses two classes off-road, not a car's three (p. 15).
+  return (design.suspension==="offroad"?0:isOversizedBody(design.body)?-2:{car:-3,cycle:-2,trike:-1}[family])-tireHandlingBonus(design)+(design.offroad?1:0);
 }
 
 // The record change for new road conditions. The off-road handling difference
