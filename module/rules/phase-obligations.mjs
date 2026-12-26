@@ -22,7 +22,7 @@ export const orderSpeed=actor=>onFoot(actor)?pedestrianSpeed(actor.system):Math.
 export function phaseObligations({state,participants}) {
   if(!state?.active)return null;
   const movers=participants.filter(actor=>!actor.system.destroyed)
-    .map((actor,index)=>({uuid:actor.uuid,name:actor.name,onFoot:onFoot(actor),speed:orderSpeed(actor),remaining:participantMovementLeft(actor,state),...(onFoot(actor)?{}:{reflexes:driverReflexes(actor,actor.driver,state),held:movementHeld(actor.system.turnState,state)}),index}))
+    .map((actor,index)=>({uuid:actor.uuid,name:actor.name,onFoot:onFoot(actor),speed:orderSpeed(actor),remaining:participantMovementLeft(actor,state),...(onFoot(actor)?{}:{reflexes:driverReflexes(actor,actor.driver,state),held:movementHeld(actor.system,state)}),index}))
     .filter(mover=>mover.remaining>0);
   // Sorted first, so each waiting list reads in movement order too.
   movers.sort((a,b)=>b.speed-a.speed||Number(b.onFoot)-Number(a.onFoot)||choiceRank(b)-choiceRank(a)||a.index-b.index);

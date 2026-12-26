@@ -156,7 +156,7 @@ import {impactArmorActive,personalReflexPenalty} from "../rules/personal-armor.m
 import {wornFireSuit} from "../rules/fire-suits.mjs";
 import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
-import {breakReflexTies,choosesBefore,driverReflexes,movementHeld,movementOrderRefusal} from "../rules/movement-order.mjs";
+import {breakReflexTies,choosesBefore,driverReflexes,holdKey,movementHeld,movementOrderRefusal} from "../rules/movement-order.mjs";
 import {waiveMovement} from "../rules/movement-readiness.mjs";
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {activeTripodShield} from "../rules/personal-tripods.mjs";
@@ -1414,7 +1414,7 @@ function movementOrderEntry(other,actor,state) {
   return {name:other.name,speed:movementSpeed(other),onFoot:other.type==="driver",remaining:movementLeft(other,state),...(other.type==="vehicle"?orderStanding(other,state):{})};
 }
 // What decides who chooses when to move at equal speeds (Classic p. 8).
-const orderStanding=(vehicle,state)=>({reflexes:driverReflexes(vehicle,game.actors.get(controllerId(vehicle.system)),state),held:movementHeld(vehicle.system.turnState,state)});
+const orderStanding=(vehicle,state)=>({reflexes:driverReflexes(vehicle,game.actors.get(controllerId(vehicle.system)),state),held:movementHeld(vehicle.system,state)});
 const otherMovers=(actor,state)=>state.participants.map(uuid=>movementOrderEntry(foundry.utils.fromUuidSync(uuid),actor,state)).filter(Boolean);
 // Refuses a vehicle's forced movement (a crash, a special maneuver's next stage) out of turn. Read at one moment.
 function requireMovementOrder(actor,state) {
@@ -1428,7 +1428,7 @@ async function holdMovement(actor,state) {
   const own={speed:movementSpeed(actor),onFoot:false,...orderStanding(actor,state)};
   if(own.held)return `${actor.name} has already let the others at its speed go first this phase.`;
   if(movementLeft(actor,state)<=0||!otherMovers(actor,state).some(other=>other.remaining>0&&choosesBefore(own,other)))throw new Error("No vehicle at this speed is waiting for this driver's choice.");
-  await actor.update({"system.turnState.heldMove":phaseKey(state)});
+  await actor.update({"system.turnState.heldMove":holdKey(actor.system,state)});
   return `${actor.name} lets the others at ${own.speed} mph go first; its driver has the better reflexes. It still moves this phase, whenever it chooses.`;
 }
 function verifyMoveParticipants(actor,readSet) {
@@ -3299,7 +3299,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     let summary="";
     // Classic p. 59: a blinded driver's deceleration maneuver is at +D3.
     const blind=blindedManeuverDifficulty({blinded:driverBlind(actor,state),maneuver:speed.difficulty>0}),substitute=substituteDifficulty(actor.system,speed.difficulty>0);
-    const changed={"system.speed":speed.speed,"system.turnState.speedChangedTurn":turnKey(state),"system.turnState.lastDirection":Math.sign(speed.speed)||local.lastDirection||1,"system.turnState.stopStamp":speed.speed===0?state.turn*5+state.phase-1:null,"system.turnState.stoppedTurn":false,...(movementHeld(local,state)?{"system.turnState.heldMove":null}:{}),...turbo,...(substituteOf(actor.system)?{"system.turnState.controlsUsed":replace(controlsUsedMark(actor.system,state))}:{})};
+    const changed={"system.speed":speed.speed,"system.turnState.speedChangedTurn":turnKey(state),"system.turnState.lastDirection":Math.sign(speed.speed)||local.lastDirection||1,"system.turnState.stopStamp":speed.speed===0?state.turn*5+state.phase-1:null,"system.turnState.stoppedTurn":false,...turbo,...(substituteOf(actor.system)?{"system.turnState.controlsUsed":replace(controlsUsedMark(actor.system,state))}:{})};
     const before=actor.system.speed,crashBefore=JSON.stringify(actor.system.turnState.crash??null);
     // The new speed is saved in the same write as the control check and any crash: the crash can start at once, at the new speed.
     const also=()=>{if(phaseKey(encounter())!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");if(actor.system.speed!==before)throw new Error("The vehicle's speed changed while it was braking; try again.");prepareSpeedChange(actor,payload,state);return changed;};
@@ -3456,7 +3456,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
       const result=await confirmedWrite(()=>actor.update(Object.fromEntries(Object.entries(record).map(([key,value])=>[`system.turnState.${key}`,value]))),()=>sameManeuverRecord(actor.system.turnState,record));
       if(!result.saved){console.warn("ballistic-asphalt | evening-out eligibility not saved",result.error);if(result.error)gmNotice(`${actor.name}: the evening-out record was not saved (${rejectionText(result.error)}).`);reports.push(`evening-out is not available after this maneuver (${result.error?"its record was not saved; the GM has the reason":"its record did not read back as written"})`);}
     }
-    return `${actor.name}: ${skid?`turned ${Math.abs(skid.angle)} degrees into its skid (D${skid.difficulty}) and ended the sideways stop; `:""}moved ${payload.distance} inches; ${spent.spent}/${spent.allowance} this phase.${reports.length?` ${reports.join("; ")}.`:""}`;
+    return `${actor.name}: ${skid?`turned ${Math.abs(skid.angle)} degrees into its skid (D${skid.difficulty}) and ended the sideways stop; `:""}moved ${skid?1:payload.distance} inches; ${spent.spent}/${spent.allowance} this phase.${reports.length?` ${reports.join("; ")}.`:""}`;
   }
   if(action==="crash") return resolveCrash(actor,payload,state,user);
   if(action==="attack") {

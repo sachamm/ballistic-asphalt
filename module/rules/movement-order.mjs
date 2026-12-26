@@ -43,8 +43,10 @@ export async function breakReflexTies(checks,die,{rounds=20}={}) {
   const beats=(a,b)=>{for(let index=0;index<Math.min(a.rolls.length,b.rolls.length);index++)if(a.rolls[index]!==b.rolls[index])return a.rolls[index]>b.rolls[index];return false;};
   return new Map(entries.filter(entry=>entry.rolls.length).map(entry=>[entry.key,{rolls:entry.rolls,place:entries.filter(other=>other.total===entry.total&&beats(entry,other)).length}]));
 }
-// The driver has let the others at this speed go first, for this phase.
-export const movementHeld=(turnState,state)=>turnState?.heldMove===movementPhaseKey(state);
+// The driver has let the others at this speed go first, for this phase. The hold names its speed, so a vehicle that
+// changes speed in any way (braking, a skid, a sideways stop, a collision) chooses anew at the new one.
+export const holdKey=(system,state)=>`${movementPhaseKey(state)}@${Math.abs(system.speed)}`;
+export const movementHeld=(system,state)=>system.turnState?.heldMove===holdKey(system,state);
 
 // Both are {onFoot,speed,reflexes,held}. Ties are rolled again as the fight starts; one saved before that has no order.
 export function choosesBefore(other,mover) {

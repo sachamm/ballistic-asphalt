@@ -12503,8 +12503,7 @@ let either go first.
   body armor penalty. The whole result is compared, not just the handling bonus, so an 8 beats a 6.
 - *What the choice is.* That driver moves when they like. Until they move, or use **Let others go first** in the "This
   phase" panel, vehicles at the same speed with slower reflexes wait. Letting them go lasts for the phase, or until the
-  driver changes speed; the vehicle
-  still owes its movement and can take any inch of it between the others' inches. With three or more at one speed,
+  vehicle's speed changes for any reason; the vehicle still owes its movement and can take any inch of it between the others' inches. With three or more at one speed,
   each waits only for those with better reflexes who haven't let them go.
 - Nothing is asked when speeds differ, and nobody is prompted: moving is the choice. The rule also covers crash
   movement and the later stages of special maneuvers. Resolving a crash now waits for faster vehicles too, as every

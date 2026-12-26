@@ -96,6 +96,15 @@ test("changing speed ends a hold: the choice at the new speed is a new one",asyn
   await slow.go();await assert.rejects(third.go(),/Bravo is at the same speed/);await quick.go();await third.go();
 });
 
+test("a skid that slows a holding vehicle gives it the choice again at its new speed",async()=>{
+  const [slow,quick,third]=await fight(["Alpha",70,2],["Bravo",70,6],["Charlie",60,2]);
+  await quick.hold();await slow.go();await slow.go();
+  quick.actor.system.turnState.crash={kind:"skid",total:5,distance:0.75,deceleration:10,tireDamage:"0",firePenalty:-6,followup:0,travelHeading:0,notBefore:0};
+  await command("crash",quick.actor,{tokenUuid:quick.counter.uuid});assert.equal(quick.actor.system.speed,60);
+  await assert.rejects(third.go(),/Bravo is at the same speed/);assert.equal(status(quick).hold,true);
+  await quick.hold();await third.go();
+});
+
 test("a sideways stop's next inch and a crash wait for whoever goes first",async()=>{
   const [slow,quick]=await fight(["Alpha",30,2],["Bravo",30,6]);
   slow.actor.system.turnState.special={kind:"tStop",direction:1,initialSpeed:30,lost:0,difficulty:3,crashModifier:2,controlDifficulty:3,travelHeading:0,notBefore:0};
@@ -121,7 +130,7 @@ test("holding is one write that keeps the rest of the phase's record, and repeat
   quick.actor.update=async function(patch,...rest){writes.push(Object.keys(patch));return update.call(this,patch,...rest);};
   await quick.hold();assert.match(await quick.hold(),/already let/);quick.actor.update=update;
   assert.deepEqual(writes,[["system.turnState.heldMove"]]);
-  assert.deepEqual(quick.actor.system.turnState,{...before,heldMove:`${saved.id}:1:1`});
+  assert.deepEqual(quick.actor.system.turnState,{...before,heldMove:`${saved.id}:1:1@60`});
   await slow.go();
 });
 
