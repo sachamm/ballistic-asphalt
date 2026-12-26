@@ -43,3 +43,13 @@ export function alarmResponses(vehicle,items) {
   return items.filter(item=>ids.has(item.id)&&alarmCharge(item)&&item.system.durability.value>0&&
     item.system.ammunition.value>0);
 }
+
+// A disposable replacement first removes the spent launcher. Once that
+// launcher has its own paid replacement pending, only installation remains.
+export function alarmServiceRefusal(vehicle,items,operation,target) {
+  const removal=operation==="replaceDisposable"?
+    !vehicle.service?.replacements?.some(order=>order.itemId===target):
+    ["salvage","salvageTire","removeArmor","replaceAllArmor","removeSidecar"].includes(operation);
+  return removal&&alarmResponses(vehicle,items)?.length?
+    "Switch off or disarm the anti-theft system before dismantling equipment. Resolve a forced attempt in an encounter.":"";
+}
