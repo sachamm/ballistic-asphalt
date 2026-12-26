@@ -493,4 +493,19 @@ test("pre-review P2 fixes: grasshopper single coasting, reverse-flight sign, pil
   assert.equal(seaplane.system.turnState.heli.airborne, false);
   await advanceTurn(seaplane, craft, hopper); // turn 4: remains sunk/parked, never lifts off!
   assert.equal(seaplane.system.turnState.heli.airborne, false);
+
+  // 8. Warmed-up helicopter on water with 1 turn left on pontoon sink countdown CAN still lift off on that final turn!
+  await seaplane.update({
+    "system.turnState.heli.warmedUp": true,
+    "system.turnState.heli.onWater": true,
+    "system.turnState.heli.pontoonSinkTurnsLeft": 1,
+    "system.turnState.heli.flightPhase": "parked",
+    "system.turnState.heli.airborne": false
+  });
+  await command("heliTakeoff", seaplane, {});
+  assert.equal(seaplane.system.turnState.heli.flightPhase, "liftoff");
+  await advanceTurn(seaplane, craft, hopper);
+  assert.equal(seaplane.system.turnState.heli.airborne, true);
+  assert.equal(seaplane.system.turnState.heli.onWater, false);
+  assert.equal(seaplane.system.turnState.heli.pontoonSinkTurnsLeft, null);
 });

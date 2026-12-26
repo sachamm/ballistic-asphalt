@@ -729,12 +729,39 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
     changed = true;
   }
 
-  // Damaged pontoons on water countdown runs BEFORE takeoff progression (p. 73: 3 turns to take off before sinking).
+  // A warmed-up helicopter in `liftoff` completes liftoff within the current turn if it has not already sunk before this pass.
+  const sunkBeforePass = Boolean(heli.onWater && heli.pontoonSinkTurnsLeft === 0);
+  if (heli.flightPhase === "liftoff") {
+    if (engineOut || driverOut || heli.rotorsFailed || sunkBeforePass) {
+      heli.flightPhase = "parked";
+      if (engineOut || heli.rotorsFailed || sunkBeforePass) heli.warmedUp = false;
+      changed = true;
+      reports.push(`${actor.name}: liftoff aborted${sunkBeforePass ? " (sunk too far to take off)" : ""}.`);
+    } else {
+      heli.flightPhase = "airborne";
+      heli.airborne = true;
+      heli.altitude = 0.25;
+      heli.onWater = false;
+      heli.pontoonSinkTurnsLeft = null;
+      heli.dustingActive = true;
+      const liftAccel = isHelicopterBody(design.body)
+        ? (actor.system.acceleration ?? 5)
+        : (designFor ? (designFor(actor).grasshopper?.airAcceleration ?? 5) : 5);
+      speed = Math.max(speed, liftAccel);
+      update["system.speed"] = speed;
+      changed = true;
+      reports.push(`${actor.name}: lifts off to altitude 0.25" at ${speed} mph.`);
+    }
+  }
+
+  // Damaged pontoons on water countdown (p. 73: 3 turns to take off before sinking).
+  // Runs after liftoff so the 3rd/final turn ("1 turn left") can lift off, but before unfolding/warmingUp so
+  // unfinished warm-ups abort as soon as the 3-turn window expires.
   if (!heli.airborne && heli.onWater && heli.pontoonSinkTurnsLeft !== null && heli.pontoonSinkTurnsLeft > 0) {
     heli.pontoonSinkTurnsLeft = Math.max(0, heli.pontoonSinkTurnsLeft - 1);
     changed = true;
     if (heli.pontoonSinkTurnsLeft === 0) {
-      if (["unfolding", "warmingUp", "liftoff"].includes(heli.flightPhase)) {
+      if (["unfolding", "warmingUp"].includes(heli.flightPhase)) {
         heli.flightPhase = "parked";
         heli.unfoldTurnsLeft = 0;
         heli.warmupTurnsLeft = 0;
@@ -747,7 +774,7 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
   }
   const sunkOnWater = Boolean(heli.onWater && heli.pontoonSinkTurnsLeft === 0);
 
-  // Takeoff progression (pp. 26, 74).
+  // Takeoff progression for multi-turn phases (pp. 26, 74).
   if (heli.flightPhase === "unfolding") {
     if (sunkOnWater) {
       heli.flightPhase = "parked";
@@ -781,27 +808,6 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
       } else {
         reports.push(`${actor.name}: rotor warm-up (${heli.warmupTurnsLeft} turn${heli.warmupTurnsLeft === 1 ? "" : "s"} remaining).`);
       }
-    }
-  } else if (heli.flightPhase === "liftoff") {
-    if (engineOut || driverOut || heli.rotorsFailed || sunkOnWater) {
-      heli.flightPhase = "parked";
-      if (engineOut || heli.rotorsFailed || sunkOnWater) heli.warmedUp = false;
-      changed = true;
-      reports.push(`${actor.name}: liftoff aborted${sunkOnWater ? " (sunk too far to take off)" : ""}.`);
-    } else {
-      heli.flightPhase = "airborne";
-      heli.airborne = true;
-      heli.altitude = 0.25;
-      heli.onWater = false;
-      heli.pontoonSinkTurnsLeft = null;
-      heli.dustingActive = true;
-      const liftAccel = isHelicopterBody(design.body)
-        ? (actor.system.acceleration ?? 5)
-        : (designFor ? (designFor(actor).grasshopper?.airAcceleration ?? 5) : 5);
-      speed = Math.max(speed, liftAccel);
-      update["system.speed"] = speed;
-      changed = true;
-      reports.push(`${actor.name}: lifts off to altitude 0.25" at ${speed} mph.`);
     }
   }
 
