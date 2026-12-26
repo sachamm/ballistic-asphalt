@@ -29,7 +29,7 @@ export const bodyGap=(low,height,otherLow,otherHeight)=>Math.max(0,otherLow-(low
 /** Whether their heights overlap: one whose lowest point is level with the other's top is clear of it. */
 export const bodiesMeet=(low,height,otherLow,otherHeight)=>low<otherLow+otherHeight-1e-6&&otherLow<low+height-1e-6;
 export const LAY_DOWN_REFUSAL="Part of the way up a climb there is nowhere to lay equipment down.";
-export const climbText=up=>`${up.height} of ${up.top} ft up ${up.name}`;
+export const climbText=up=>up.roof?`on ${up.name}, ${up.height} ft above the road`:`${up.height} of ${up.top} ft up ${up.name}`;
 export const offGroundRefusal=up=>`This character is ${climbText(up)}; climb down first.`;
 
 /** The height a success reaches from here. */

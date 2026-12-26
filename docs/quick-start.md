@@ -170,7 +170,7 @@ way. Later changes use training or the GM's ordinary record controls.
 
 The GM damage tool applies a known amount to the chosen facing. Collision tools
 calculate impact damage, speed changes and control consequences; the GM positions
-the counters at contact and performs conforming movement. A pending crash is
+the counters at contact. A pending crash is
 resolved with its dedicated control before normal maneuver selection resumes.
 For each impact facing, choose the vehicle's physical body face touching the
 other vehicle. A collision labeled head-on can still involve another body face.
@@ -185,11 +185,16 @@ chat report lists every field where your choice and the geometry differ.
 **Sideswipe direction** works the same way. If the counters show the targeted
 vehicle as the rammer of a T-Bone or Rear-End, resolve the collision from that
 vehicle's sheet, or tick **This vehicle rammed (border case)** to rule otherwise. That
-box clears after each submission. A vehicle pair that stays in contact is not hit
-again: a new collision between them is possible only after a phase end finds their
-counters apart. A genuine second impact while they still touch is not supported yet;
-adjudicate it with the damage tool. If a collision is interrupted partway, it is not
-repeated. Adjudicate the rest with the damage tool.
+box clears after each submission. At exactly 45 or 135 degrees ask the defender
+to choose a type. In a pile-up, resolve the first pair the preview identifies,
+then the next. For simultaneous contact the GM chooses which pair goes first.
+
+Account for distance already covered when positioning counters manually.
+Read the move result in chat. If movement remains, use a straight move to
+push or slide. A T-boned counter pivots as the rammer advances. Sliding along
+the same face does no further damage. Turning or moving farther into the
+other counter can start another impact. If an impact was interrupted, check
+what was saved and adjudicate the rest with the damage tool.
 
 Below the **Vehicle collision** controls, the sheet previews the collision for the
 targeted counter before anything is rolled. It shows the refusal the command would give
@@ -239,8 +244,16 @@ Needle grenades leave obstacles alone.
 When a person falls, the GM opens **Injury & treatment** on their sheet, enters
 the **Height fallen (feet)** and chooses **Fall from a height**. The damage is
 rolled and applied, and in an encounter they land prone. A person who steps over
-a scene edge on foot falls the same way without the GM. Someone up a climb can
-**Jump down**, for the same damage, and lands standing.
+a scene edge on foot falls the same way without the GM. A cycle walked over an
+edge can fall even when its helper stays on solid ground.
+
+To make an edge climbable, set **Climb from below** on its Wall. Stand beside
+it on the low side, climb to the top and step across to reach the higher ground.
+**Jump down** from a climb to land standing and take fall damage. When a vehicle
+is directly below a jump or a step off a ledge, the game rolls to land on it.
+Success leaves you prone on the vehicle as it moves. Stand up before jumping
+off. Jumping off a moving vehicle uses its speed for injury. Jumping off a
+stopped one uses roof height. A miss leaves you prone on the road behind it.
 
 With the optional rule **Looking for cover in open ground** switched on in the
 game settings, a character on foot can choose **Look for cover** once a turn. One

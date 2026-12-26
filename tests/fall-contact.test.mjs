@@ -522,3 +522,13 @@ test("the landing checks only the descent since the last move: someone it was al
   while(phaseStamp(saved)<phaseStamp(car.system.turnState.falling.impactAt))await next(car);
   assert.doesNotMatch(await command("fallImpact",car),/hits High/);assert.equal(high.hurt(),0);
 });
+
+test("a tag height without native elevations clears a low barrier and hits a taller object",async()=>{
+  const {car}=await rig();
+  region("Low",7.6,0.1,{kind:"crashBarrier",heightFeet:2});
+  const post=region("High",7.3,0.1,{kind:"fixedObstacle",dp:20,heightFeet:60});
+  const [first]=await fall(car,1);
+  assert.doesNotMatch(first.text,/Low|no height saved/);
+  assert.match(first.text,/High: the falling vehicle hits it/);
+  assert.deepEqual(post.source.flags["ballistic-asphalt"].terrain,{kind:"fixedObstacle",dp:10,heightFeet:60});
+});

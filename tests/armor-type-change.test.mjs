@@ -69,16 +69,16 @@ test("an incomplete refit blocks starting an encounter until every new point is 
   assert.match(await command("start"),/./);
 });
 
-test("stored old armor can be sold under the #236 rule, but not installed under the new type",async()=>{
+test("stored old armor can be sold at its salvage value, but not installed under the new type",async()=>{
   const {p,a,payload}=await builtCar();
   a.system.armor.front.value=14;
   await command("changeArmorType",a,payload);
   const front=stored(a).find(entry=>entry.storedArmor.facing==="front");
   await assert.rejects(command("service",a,{operation:"installPart",target:`stock:${front.inventoryId}`,person:p.id,tools:"basic"}),/is plastic armor; this vehicle's armor is fireproof, and a section's armor is one type\. A different type goes on only through an armor type change\./);
   const before=fundsBalance(a.system.service);
-  // A quarter of 20 x $16, scaled by 14 of 20 points: $56.
-  assert.match(await resolveGmQuery({action:"sellInventory",actorUuid:a.uuid,payload:{target:`stock:${front.inventoryId}`}},{user:gm}),/\$56/);
-  assert.equal(fundsBalance(a.system.service),before+56);
+  // Half of 20 x $16 less 6 holes at $50 to patch: (320 - 300) / 2 = $10 (Classic p. 52).
+  assert.match(await resolveGmQuery({action:"sellInventory",actorUuid:a.uuid,payload:{target:`stock:${front.inventoryId}`}},{user:gm}),/\$10 /);
+  assert.equal(fundsBalance(a.system.service),before+10);
 });
 
 test("refusals come before any money moves: a non-owner, short funds, a sidecar-less vehicle",async()=>{

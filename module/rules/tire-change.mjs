@@ -4,7 +4,8 @@
 // swaps the whole set. The new set costs its normal price with no p. 52
 // retrofit charge and installs as a Trivial job (p. 41). Each tire taken off
 // becomes its own inventory entry with its own damage. Pure helpers only.
-import {TIRES,PLASTIC_CORE,tireOptionRefusal} from "./construction.mjs";
+import {tireSize} from "./tire-fit.mjs";
+import {checkBuiltBody,TIRES,PLASTIC_CORE,tireOptionRefusal} from "./construction.mjs";
 import {tireUnitProfile} from "./purchases.mjs";
 import {choice} from "./validation.mjs";
 
@@ -29,6 +30,16 @@ export function builtTires(design,recorded) {
   return now;
 }
 
+// Use the built body before stamping legacy stock or choosing a replacement.
+export function checkTireBody({design,originalConstruction:record}) {
+  checkBuiltBody(design,record);
+}
+
+export function fitStoredTire(design,stock) {
+  if(stock.tireSpec?.size&&stock.tireSpec.size!==tireSize(design.body))throw new Error("This tire is the wrong size for the vehicle body.");
+  if(!sameTireSpec(stock.tireSpec,currentTireSpec(design)))throw new Error("The salvaged tire must match the vehicle's tire specification.");
+}
+
 // The vehicle's current tire specification, as stored tires record it.
 export function currentTireSpec(design) {
   return {...Object.fromEntries(TIRE_SPEC_KEYS.map(key=>[key,key==="tire"?design[key]:Boolean(design[key])])),cycle:String(design.body??"").startsWith("cycle")};
@@ -39,7 +50,7 @@ export function currentTireSpec(design) {
 // like any salvaged tire).
 export function removedTireEntry(tire,design,inventoryId,typeLabel=design.tire) {
   const profile=tireUnitProfile(design,{});
-  return {inventoryId,name:`${tire.label} (${typeLabel})`,type:"component",tireSpec:currentTireSpec(design),system:{kind:"tire",repairClass:"tire",weight:profile.weight,cost:profile.cost,spaces:0,durability:{value:tire.value,max:tire.max}}};
+  return {inventoryId,name:`${tire.label} (${typeLabel})`,type:"component",tireSpec:{...currentTireSpec(design),size:tireSize(design.body)},system:{kind:"tire",repairClass:"tire",weight:profile.weight,cost:profile.cost,spaces:0,durability:{value:tire.value,max:tire.max}}};
 }
 
 // The change: the requested specification (base type and options), the new

@@ -405,14 +405,12 @@ test("phase end forgets a contact whose obstacle was destroyed in place",async()
   await command("next");assert.deepEqual(saved.collisionContacts,[]);
 });
 
-test("an exterior-excess decision preserves the rolled impact and writes nothing",async()=>{
-  const {car,tree,collide}=await setup({speed:20,dp:40});
+test("a fixed obstacle hit redistributes excess before reaching the interior",async()=>{
+  const {car,collide}=await setup({speed:20,dp:40});
   await gun(car);await gun(car);car.items.filter(item=>item.type==="weapon")[0].system.durability.value=1;car.system.armor.front.value=0;
-  const before=JSON.stringify([car.system,tree.source]);let writes=0;
-  for(const record of new Set(documents.values()))if(record.update)record.update=async()=>{writes++;throw new Error("Unexpected write");};
-  tree.update=async()=>{writes++;throw new Error("Unexpected Region write");};
-  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),error=>error.code==="collision-exterior-excess"&&error.details.impact.region===`Scene.scene.Region.${tree.id}`&&error.details.impact.total===3&&error.details.impact.finalSpeed===0&&error.details.impact.destroyed===false&&error.details.impact.remainingDp<40&&error.details.impact.hazard===2&&/planned damage \d+ to the vehicle and \d+ to Tree \(\d+ DP left\), final speed 0 mph, control hazard D2\. No collision effects were applied/.test(error.message));
-  assert.equal(writes,0);assert.equal(JSON.stringify([car.system,tree.source]),before);assert.equal(saved.collisionContacts,undefined);
+  await collide({type:"head-on",obstacleDm:"1"});
+  assert.deepEqual([...car.items.filter(i=>i.type==="weapon").map(i=>i.system.durability.value)],[0,1]);
+  assert.equal(car.system.speed,0);assert.equal(saved.collisionContacts[0].status,"applied");
 });
 
 for(const [label,change]of [
@@ -870,12 +868,12 @@ test("the obstacle's DP before the collision is named for recovery when another 
   await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/to the obstacle, which had 40 DP, 34 DP left.* Another user edited Tree during the collision, leaving it as a fixed obstacle with 7 DP; the collision's own save may have written over that edit, so reconcile it\.$/);
 });
 
-test("an exterior-excess refusal whose obstacle changed during the rolls offers no stale numbers",async()=>{
+test("a collision with unequal exposed parts still rejects a stale obstacle",async()=>{
   const {car,tree,collide}=await setup({speed:20,dp:40});
   await gun(car);await gun(car);car.items.filter(item=>item.type==="weapon")[0].system.durability.value=1;car.system.armor.front.value=0;
   const Previous=globalThis.Roll;let changed=false;
   globalThis.Roll=class extends Previous{async evaluate(){await super.evaluate();if(!changed){changed=true;tree.source.flags["ballistic-asphalt"].terrain={kind:"fixedObstacle",dp:1};}return this;}};
-  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),error=>error.code===undefined&&/changed while the collision was being resolved\. No collision effects were applied; resolve the collision again\./.test(error.message));}
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),error=>error.code===undefined&&/changed while the collision was being resolved, so its roll .* No collision effects were applied; resolve the collision again\./.test(error.message));}
   finally{globalThis.Roll=Previous;}
   assert.ok(changed);assert.equal(saved.collisionContacts,undefined);
 });

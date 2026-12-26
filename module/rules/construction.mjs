@@ -19,7 +19,7 @@ import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./gren
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
 import {BASE_FACINGS,CAB_FACINGS,bodyFacings,isBackHalf,isBedFacing,isLongBody,tallBed} from "./armor-locations.mjs";
-import {BUSES_OFFERED,BUS_BODIES,BUS_NEEDS_TRUCK_PLANT,TRUCK_PLANT_NEEDS_BUS,TRUCK_ENGINE_NEEDS_BUS,busBodyRow,isTruckPlant,BUS_REFUSED_KINDS,BUS_PASSENGER_SPACES,BUS_PASSENGER_WEIGHT,OVERSIZED_HANDLING_CLASS,OVERSIZED_WHEELS,TRUCK_PLANTS,TRUCK_TIRES,isBusBody,oversizedAcceleration,oversizedTopSpeed,TRUCKS_OFFERED,TRUCK_CABS,TRUCK_REFUSED_KINDS,TRUCK_NEEDS_TRUCK_PLANT,BED_WEAPONS_NOT_BUILT,TIPPER_WEAPON_SPACES,CREW_SPACES,isTruckCab,truckCabRow,truckBedSums} from "./oversized.mjs";
+import {CAB_DOORS_COST,BUSES_OFFERED,BUS_BODIES,BUS_NEEDS_TRUCK_PLANT,TRUCK_PLANT_NEEDS_BUS,TRUCK_ENGINE_NEEDS_BUS,busBodyRow,isTruckPlant,BUS_REFUSED_KINDS,BUS_PASSENGER_SPACES,BUS_PASSENGER_WEIGHT,OVERSIZED_HANDLING_CLASS,OVERSIZED_WHEELS,TRUCK_PLANTS,TRUCK_TIRES,isBusBody,oversizedAcceleration,oversizedTopSpeed,TRUCKS_OFFERED,TRUCK_CABS,TRUCK_REFUSED_KINDS,TRUCK_NEEDS_TRUCK_PLANT,BED_WEAPONS_NOT_BUILT,TIPPER_WEAPON_SPACES,CREW_SPACES,isTruckCab,truckCabRow,truckBedSums} from "./oversized.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
 import {SNOW_NOT_SLICK,snowTireCost} from "./snow-tires.mjs";
@@ -73,8 +73,8 @@ export const PLASTIC_CORE_PLAIN="A plastic-core tire cannot be steelbelted, radi
 export const tireOptionRefusal=({tire,steelbelt=false,radial=false,offroad=false,slick=false,snowTire=false})=>
   slick&&snowTire?SNOW_NOT_SLICK:radial&&offroad?"Radial and off-road tire options cannot be combined.":slick&&(radial||offroad)?SLICK_ALONE:tire===PLASTIC_CORE&&(steelbelt||radial||offroad)?PLASTIC_CORE_PLAIN:"";
 export const FACINGS = BASE_FACINGS;
-// Compendium 1990 p. 90: passenger bunks go only in a van or a larger vehicle. The van is the largest body here.
-export const BUNK_BODIES = Object.freeze(["van"]);
+// Compendium 1990 p. 90: passenger bunks go only in a van or a larger vehicle (van and the offered buses).
+export const BUNK_BODIES = Object.freeze(["van", ...(BUSES_OFFERED ? Object.keys(BUS_BODIES) : [])]);
 export const ARMOR = { plastic: [1,1], fireproof: [2,1], reflective: [1.1,1.1], reflectiveFireproof: [2.5,1.1] };
 
 // The built chassis and suspension, and (issue #23; Sacha, 2026-12-23) the built sidecar frame and sidecar
@@ -92,6 +92,11 @@ export const builtSidecarSide=design=>design.sidecar?(design.sidecarSide||"right
 export const SPIKE_PLATE_BODY_REFUSAL="A spike plate cannot be fitted under a cycle, a light trike, a reversed trike or a subcompact.";
 export const SPIKE_PLATE_MOUNT_REFUSAL="A spike plate is mounted on the underbody.";
 export const BODY_LOCKED="After the first build, the body, the wheel count and the reversed-trike layout cannot be changed on this vehicle; like the chassis, they are part of the original design.";
+export function checkBuiltBody(design,record) {
+  if(!record?.bodyRecorded)return;
+  const now=builtBody(design);
+  if(now.body!==(record.body??"")||now.wheels!==Number(record.wheels)||now.reversed!==Boolean(record.reversed))throw new Error(BODY_LOCKED);
+}
 export const builtBody=design=>{const body=String(design.body??"");return {body,wheels:Number(design.wheels)||(body.startsWith("cycle")?2:body.startsWith("trike")?3:4),reversed:Boolean(design.reversed)};};
 // Classic p. 51: the driver sits on the left or the right, said when the vehicle is built (Sacha, 2026-12-25, #34). No
 // rule reads the side. A cycle's driver sits astride, so it has none. A vehicle built before this
@@ -143,10 +148,7 @@ export function originalConstruction(design,record={},legacy=false) {
       if(!record.highOutputRecorded)next={...next,highOutputRecorded:true,...now};
     }
     if(!record.bodyRecorded)next={...next,bodyRecorded:true,...builtBody(design)};
-    else {
-      const now=builtBody(design);
-      if(now.body!==(record.body??"")||now.wheels!==Number(record.wheels)||now.reversed!==Boolean(record.reversed))throw new Error(BODY_LOCKED);
-    }
+    else checkBuiltBody(design,record);
     return {...next,...driverSideRecord(design,record)};
   }
   return {chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build",sidecarRecorded:true,...builtSidecar(design),sidecarSideRecorded:true,sidecarSide:builtSidecarSide(design),bodyRecorded:true,...builtBody(design),shapeRecorded:true,...builtShape(design),boostersRecorded:true,...builtBoosters(design),cellsRecorded:true,...builtCells(design),highOutputRecorded:true,...builtHighOutput(design),frameRecorded:true,...builtFrame(design),...(legacy?driverSideRecord(design):{driverSideRecorded:true,driverSide:builtDriverSide(design)})};
@@ -182,7 +184,7 @@ export function weaponSpacesByFacing(items) {
 // Classic p. 51: a cycle seats one passenger behind its driver, who adds weight but takes no space.
 export const CYCLE_PILLION = 1;
 
-export function construction({ bed = "", body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+export function construction({ bed = "", cabDoors = false, body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body");
   // A bus (Compendium 1990 pp. 60-61, 64) runs on ten truck tires and a truck plant, on a standard or stronger chassis.
   const bus = isBusBody(body);
@@ -409,6 +411,8 @@ export function construction({ bed = "", body = "midsize", chassis = "standard",
   handlingClass+=equipmentHandling(activeItems.map(item=>({system:item.system??item})),conditions,speed,{body,reversed});
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
   const errors = [...guardErrors,...tankErrors,...(engine?.errors??[])];
+  // Doors in the back of a truck's cab lead into its bed (Compendium 1990 p. 61).
+  if(cabDoors){if(!truck)errors.push("Only a truck's cab takes back doors.");else if(!bed)errors.push("Back doors in a cab need a load bed to open into.");else cost+=CAB_DOORS_COST;}
   if(gas&&!tanks)errors.push("A combustion engine needs an installed fuel tank.");
   // Only a long vehicle has a back half to mount a weapon on.
   const fitted = items.map(item => item.system ?? item).filter(data => data.location !== "cargo" && !data.onSidecar);

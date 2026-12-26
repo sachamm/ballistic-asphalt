@@ -1,18 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Selling a part from a vehicle's parts inventory (issue #236, Sacha's
-// decision of 2026-12-23). A sale pays a quarter of the part's list price,
-// without the 10% retrofit charge, scaled by its current DP over its full DP.
-// A part with no DP rating sells for the full quarter. Pure helpers only.
+// Selling a part from a vehicle's parts inventory. Classic p. 52, in our words: a part's salvage value is its
+// original price less what repairing it would cost, and it sells for half of that. This replaces the quarter of the
+// list price Sacha set for issue #236 on 2026-12-23, when the page was thought to give no figure (Q166, 2026-12-25).
+// The repair cost is the full shop price of mending everything the part has lost (p. 52, module/rules/maintenance.mjs);
+// the price is the list price without the 10% retrofit charge, as #236 decided. A part with no DP rating has nothing to
+// repair and sells for half its list price. Pure helpers only.
 import {partPurchaseQuote} from "./purchases.mjs";
 import {finite} from "./validation.mjs";
+import {ARMOR_REPAIR_MULTIPLIERS,shopRepairCost} from "./maintenance.mjs";
+import {capacitorDamage,capacitorRepair} from "./capacitor.mjs";
+import {fuelTankItem,fuelTankPrice} from "./gasoline.mjs";
+import {tankRepairCost} from "./engine-repair.mjs";
+import {metalRepairMultiplier} from "./metal-finish.mjs";
+import {STORED_ARMOR_KIND} from "./armor-type-change.mjs";
 import {REMOVAL_PENDING,sidecarCarries,storedSidecarArmor} from "./sidecar-removal.mjs";
 
-export const SALE_FRACTION=0.25;
+// The share of the salvage value a sale pays.
+export const SALE_FRACTION=0.5;
 const roundCurrency=value=>Math.round(value*100)/100;
 
 // The refusal for an entry that cannot be sold now, or null.
 export function saleRefusal(entry) {
   if(!entry||typeof entry!=="object"||!entry.system||typeof entry.system!=="object")return "The inventory entry cannot be read, so it cannot be sold.";
+  if(entry.carried)return "Unload the spare before selling it.";
   if(entry.installing)return `${entry.name||"This part"} is being installed; finish the installation before selling anything.`;
   if(entry.transfer)return `${entry.name||"This part"} is being transferred to another vehicle; finish or clear the transfer before selling it.`;
   if(entry.removing)return REMOVAL_PENDING(entry);
@@ -39,33 +49,66 @@ export function saleCondition(entry) {
   return {rated:true,value:Math.min(value,max),max,fraction:Math.min(value,max)/max};
 }
 
-// The vehicle facts a stored part's list price is quoted from (a vehicle actor or its data).
-export const saleVehicle=actor=>({design:actor.system.design,armor:actor.system.armor});
+// The shop price of armor points (p. 52): $50 a point times the armor's repair multiplier (p. 48), or the metal
+// repair multiplier for its finish.
+function armorPointsRepair(missing,{layer="plastic",armorType="plastic",metalFinish="plain"}={}) {
+  const multiplier=layer==="metal"?metalRepairMultiplier(metalFinish):ARMOR_REPAIR_MULTIPLIERS[armorType];
+  if(!multiplier)throw new Error(`${armorType} armor has no repair price, so its salvage value cannot be worked out.`);
+  return roundCurrency(missing*50*multiplier);
+}
 
-// The sale: list price, condition and the amount credited.
+// The full shop price of mending what this entry has lost (p. 52). Stored armor is priced by the point; any other
+// part by the share of its list price for the DP it has lost. A component at 0 DP has no repair (it must be replaced,
+// p. 41), so it is `null`: such a part has no salvage value.
+export function salvageRepairCost(entry,listPrice,condition=saleCondition(entry),{tankRepair=false}={}) {
+  if(!condition.rated||condition.value>=condition.max)return 0;
+  const stored=entry?.system?.kind===STORED_ARMOR_KIND?entry.storedArmor:null;
+  if(stored)return armorPointsRepair(Math.floor(condition.max)-Math.floor(condition.value),{layer:stored.layer==="metal"?"metal":"plastic",armorType:stored.armorType??"plastic",metalFinish:stored.metalFinish});
+  if(condition.value<=0)return null;
+  const max=Math.max(1,Math.floor(condition.max)),value=Math.min(max,Math.floor(condition.value));
+  // A fuel tank is mended at Dueltrack's tenth of the empty tank's price a point, where the world allows that repair.
+  if(tankRepair&&fuelTankItem(entry))return Math.round(tankRepairCost(fuelTankPrice(entry))*(max-value)*100)/100;
+  if(!(listPrice>0))return 0;
+  // Points a surge capacitor damaged on a plant cost half (Compendium 1990 p. 51), as a shop charges for them.
+  return shopRepairCost({value,max,originalCost:listPrice,discounted:capacitorDamage(entry),share:capacitorRepair(entry).share});
+}
+
+// Half of the list price less the repair cost, never below nothing.
+const salvageValueOf=(listPrice,repairCost)=>repairCost===null?0:roundCurrency(Math.max(0,listPrice-repairCost));
+
+// The vehicle facts a stored part's list price is quoted from (a vehicle actor or its data). `tankRepair`: whether the
+// world allows Dueltrack's fuel tank repair, which then prices a damaged tank's repair.
+export const saleVehicle=(actor,{tankRepair=false}={})=>({design:actor.system.design,armor:actor.system.armor,tankRepair});
+
+// The sale: list price, condition, repair cost, salvage value and the amount credited.
 export function inventorySaleQuote(entry,vehicle) {
   const refusal=saleRefusal(entry);
   if(refusal)throw new Error(refusal);
   if(entry.system.kind==="sidecarFrame"&&sidecarCarries(entry))return storedSidecarSaleQuote(entry,vehicle);
   const listPrice=inventoryListPrice(entry,vehicle),condition=saleCondition(entry);
-  return {listPrice,condition,price:roundCurrency(listPrice*SALE_FRACTION*condition.fraction)};
+  const repairCost=salvageRepairCost(entry,listPrice,condition,{tankRepair:vehicle?.tankRepair===true}),salvageValue=salvageValueOf(listPrice,repairCost);
+  return {listPrice,condition,repairCost,salvageValue,price:roundCurrency(salvageValue*SALE_FRACTION)};
 }
 
 // A stored sidecar with armor or mounted parts (issue #23; Sacha, 2026-12-23) sells as the sum of its pieces, each
-// at a quarter of its list price: the frame (with its suspension and wheel; no DP rating), each facing's plastic and
-// metal armor scaled by its current points over its full points, and each mounted part scaled by its own DP, as
-// that part would sell on its own. Each line is rounded to the cent, then added up.
+// valued as it would be on its own: the frame (with its suspension and wheel; no DP rating), each facing's plastic and
+// metal armor less the shop price of its missing points, and each mounted part as that part would sell. Each line is
+// rounded to the cent, then added up.
 export function storedSidecarSaleQuote(entry,vehicle) {
   const frame=inventoryListPrice({...entry,system:{...entry.system,mountedParts:[],sidecarArmor:{}}},vehicle);
-  const lines=[{label:"frame",unit:"",listPrice:frame,condition:{rated:false,value:null,max:null,fraction:1},price:roundCurrency(frame*SALE_FRACTION)}];
-  for(const row of storedSidecarArmor(entry))lines.push({label:`${row.facing} ${row.armorType} armor`,unit:"points",listPrice:row.listPrice,condition:{rated:true,value:row.value,max:row.max,fraction:row.value/row.max},price:roundCurrency(row.listPrice*SALE_FRACTION*row.value/row.max)});
+  const unrated={rated:false,value:null,max:null,fraction:1};
+  const lines=[{label:"frame",unit:"",listPrice:frame,condition:unrated,repairCost:0,salvageValue:frame,price:roundCurrency(frame*SALE_FRACTION)}];
+  for(const row of storedSidecarArmor(entry)) {
+    const repairCost=armorPointsRepair(Math.floor(row.max)-Math.floor(row.value),{layer:row.layer,armorType:entry.system.sidecarArmorType||"plastic",metalFinish:entry.system.sidecarMetalFinish});
+    const salvageValue=salvageValueOf(row.listPrice,repairCost);
+    lines.push({label:`${row.facing} ${row.armorType} armor`,unit:"points",listPrice:row.listPrice,condition:{rated:true,value:row.value,max:row.max,fraction:row.value/row.max},repairCost,salvageValue,price:roundCurrency(salvageValue*SALE_FRACTION)});
+  }
   // An armored accessory on the sidecar takes the sidecar's plastic type and metal finish (p. 49).
   const onSidecar={...vehicle,design:{...vehicle?.design,armorType:entry.system.sidecarArmorType||"plastic",metalFinish:entry.system.sidecarMetalFinish||"plain"}};
   for(const part of entry.system.mountedParts??[]) {
     const quote=inventorySaleQuote(part,onSidecar);
-    lines.push({label:part.name||"mounted part",unit:"DP",listPrice:quote.listPrice,condition:quote.condition,price:quote.price});
+    lines.push({label:part.name||"mounted part",unit:"DP",listPrice:quote.listPrice,condition:quote.condition,repairCost:quote.repairCost,salvageValue:quote.salvageValue,price:quote.price});
   }
-  const sum=key=>roundCurrency(lines.reduce((total,line)=>total+line[key],0));
-  const listPrice=sum("listPrice"),price=sum("price");
-  return {listPrice,condition:{rated:false,value:null,max:null,fraction:listPrice>0?price/(listPrice*SALE_FRACTION):1},price,lines};
+  const sum=key=>roundCurrency(lines.reduce((total,line)=>total+(line[key]??0),0));
+  return {listPrice:sum("listPrice"),condition:unrated,repairCost:sum("repairCost"),salvageValue:sum("salvageValue"),price:sum("price"),lines};
 }

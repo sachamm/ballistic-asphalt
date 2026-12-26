@@ -26,10 +26,12 @@ function rejectWrites() {
   game.settings.set=async()=>{writes++;throw new Error("Unexpected setting write before collision decision");};
   return ()=>writes;
 }
-for(const barrier of ["a","b"])test(`collision participant ${barrier.toUpperCase()} exterior excess blocks both plans before any gameplay write`,async()=>{
-  const {a,b,payload}=await collisionFixture({barrier}),before=worldSnapshot(),formulas=instrument(),writes=rejectWrites();
-  await assert.rejects(command("collision",a,payload),error=>error.code==="collision-exterior-excess"&&error.details.actorUuid===(barrier==="a"?a:b).uuid&&/planned damage 4\/4/.test(error.message)&&/Neither vehicle/.test(error.message)&&/do not repeat/.test(error.message));
-  assert.deepEqual(formulas,["1d6"]);assert.equal(writes(),0);assert.deepEqual(worldSnapshot(),before);
+for(const barrier of ["a","b"])test("collision on "+barrier+" redistributes the last point to the surviving gun",async()=>{
+  const {a,b,payload}=await collisionFixture({barrier}),formulas=instrument();
+  await command("collision",a,payload);
+  assert.deepEqual(formulas,["1d6"]);
+  assert.deepEqual([...(barrier==="a"?a:b).items.filter(item=>item.type==="weapon").map(item=>item.system.durability.value)],[0,0]);
+  assert.equal((barrier==="a"?b:a).system.armor.front.value,16);
 });
 for(const [options,message]of [[{alias:true},/distinct vehicle records/],[{sharedCrew:true},/share crew or equipment/]])test(`collision identity preflight rejects ${options.alias?"linked Actor aliases":"shared crew"} before dice or writes`,async()=>{
   const {a,payload}=await collisionFixture(options),before=worldSnapshot(),formulas=instrument(),writes=rejectWrites();
@@ -39,15 +41,13 @@ test("collision facing admission rejects the second invalid facing before dice o
   const {a,payload}=await collisionFixture(),before=worldSnapshot(),formulas=instrument(),writes=rejectWrites();
   await assert.rejects(command("collision",a,{...payload,sideB:"invalid"}),/Second collision facing/);assert.deepEqual(formulas,[]);assert.equal(writes(),0);assert.deepEqual(worldSnapshot(),before);
 });
-test("blocked collision chat preserves actual impact dice and decision details without changing participants",async()=>{
-  const {a,payload}=await collisionFixture({barrier:"b"}),before=worldSnapshot(),formulas=instrument(),writes=rejectWrites();registerGameplay();
+test("collision chat completes after sharing exterior excess",async()=>{
+  const {a,payload}=await collisionFixture({barrier:"b"}),formulas=instrument();registerGameplay();
   const message={id:"decision-message",flags:{"ballistic-asphalt":{status:"pending",command:{version:1,action:"collision",actorUuid:a.uuid,payload:{...payload,phase:phaseKey(encounter())}}}},getFlag(scope,key){return this.flags[scope]?.[key];},async setFlag(scope,key,value){mergePath(this,`flags.${scope}.${key}`,value);},async update(changes){saveAsFoundry(this,changes);}};
   hooks.createChatMessage(message,{},gm.id);
   for(let i=0;i<100&&["pending","running"].includes(message.getFlag("ballistic-asphalt","status"));i++)await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(message.getFlag("ballistic-asphalt","status"),"blocked");
-  const decision=message.getFlag("ballistic-asphalt","decision");assert.equal(decision.version,1);assert.equal(decision.code,"collision-exterior-excess");assert.equal(decision.excess,1);
-  assert.deepEqual([decision.impact.formula,decision.impact.total,decision.impact.dice,decision.impact.damageA,decision.impact.damageB],["1d6",4,[4],4,4]);
-  assert.match(message.content,/do not repeat/);assert.deepEqual(formulas,["1d6"]);assert.equal(writes(),0);assert.deepEqual(worldSnapshot(),before);
+  assert.equal(message.getFlag("ballistic-asphalt","status"),"complete");
+  assert.match(message.content,/4\/4 damage/);assert.deepEqual(formulas,["1d6"]);
 });
 test("an admitted collision uses no component/location selection dice and applies both prepared effects",async()=>{
   const {a,b,payload}=await collisionFixture();await gun(b);await gun(b);const formulas=instrument();

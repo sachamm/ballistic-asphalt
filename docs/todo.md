@@ -35,13 +35,16 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   ground accuracy and field placement, with safe legacy and obstructed-shot handling.
 - [x] Add projected-spike pedestrian targets with the distinct direct-fire penalty
   and phase-end personal armor/injury; direct hits do not create a road field.
-- [ ] Audit remaining Classic equipment against pp. 45-59. Implement special
+- [x] Audit remaining Classic equipment against pp. 45-59. Implement special
   actions before exposing grenade ammunition and other accessories.
   The [equipment audit](classic-equipment-audit.md) lists each entry's state,
-  what is left and the rulings it waits on.
+  the special actions are implemented, and the remaining live Foundry 14.371
+  checks passed on `origin/main` `8d4cebba`
+  ([#9 live checks, part 6](https://github.com/sachamm/ballistic-asphalt/issues/9#issuecomment-8087170066),
+  #186). Independent rules verification continues under #34.
   The [selected component values](vehicle-component-values-contract.md) have an
-  independent source-approved numeric oracle; broader operational and catalogue
-  scope remains open.
+  independent source-approved numeric oracle; broader catalogue and source
+  verification continues under #34.
 - [x] Add remote-only and dual-trigger mine layers (p. 32), with remote detonation
   as a firing action by the laying vehicle's crew; dual mines cost double.
 - [x] Implement extra magazines, feed selection, paid reloads and staged disposable
@@ -50,8 +53,12 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   effect as part of the remaining equipment work (twelve supported payloads on the
   vehicle grenade launcher, the four status grenades included since #19; sheet UI
   and live verification remain separate).
-- [ ] Complete linked equipment, aiming aids and their crew/weapon assignments,
+- [x] Complete linked equipment, aiming aids and their crew/weapon assignments,
   dependency destruction, wheel protection, roll cages, seats and aerodynamic aids.
+  All slices are implemented and the remaining live Foundry 14.371 checks passed
+  on `origin/main` `8d4cebba`
+  ([#11 live checks, part 6](https://github.com/sachamm/ballistic-asphalt/issues/11#issuecomment-8087182845),
+  #186); independent rules verification continues under #34.
 - [x] Add station/type-limited/neural aiming aids with crew and weapon assignment,
   non-stacking bonuses, automatic-fire exclusion and plant-dependent destruction.
 - [x] Destroy installed suppressants with their power plant and ram faces with
@@ -246,7 +253,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   other cycle reverse speeds stay refused. Someone on foot can walk a riderless
   cycle or push it back, by Sacha's house rule.
 - [x] Add graded Climbing checks for trees, fences and GM-graded buildings to the
-  ordinary skill check. Climbing time, distance and falls stay GM-adjudicated.
+  ordinary skill check. In encounters, climbs and falls include graded scene edges, drops onto
+  vehicles, walked cycles and retrying a rolled injury after a failed save (#621).
 - [x] Add GM-called ordinary and quick contests of skills between two characters,
   each side rolling its own skill, wounds and modifiers.
 - [x] Target pedestrians with vehicle weapons, using posture/GM-recorded cover,
@@ -278,7 +286,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   - [x] Resolve collisions with DP-rated fixed-obstacle Regions (Classic p. 22).
   - [x] Preview a vehicle collision on the sheet before the roll: the command's own
     refusal or plan (type, facings, ram dice, damage factors, speeds after, hazards).
-    Corner-pivot conforming (Figure 10) and multi-vehicle collisions remain open.
+  - [x] Resolve exterior overflow, approach arcs, a new blow during contact,
+    movement after a hit and ordered pairs in a pile-up (#580, #581, #582, Q73).
+    Straight pushes pivot T-boned vehicles. See the limits in rules-sources.md.
   - [x] Draw the same plan on the canvas while the GM panel is open: both impact faces,
     the contact point and an outcome label, client-side only (live rendering check pending).
   - [ ] Fixed-obstacle limits: an outside edit that lands inside one of the
@@ -335,6 +345,7 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   Assess catalogue compilations and expressive entries individually.
 - [ ] Cover trucks/trailers, gasoline engines/racing, boats, hovercraft, aircraft,
   military vehicles and other sourcebook families after implementing their rules.
+  Combustion engine trips now settle wear checks and save the results (#596).
 - [ ] Audit guides, atlases, scenarios and magazines for unique mechanics. Record
   duplicate or expressive material explicitly; renaming a stock design, map,
   story or copied description does not make an original replacement.

@@ -170,18 +170,19 @@ test("a GM edit and a blast on the same obstacle are queued, and the blast damag
   const update=block.update;let release;const held=new Promise(resolve=>release=resolve);
   // The GM's form write is slow to reach the server.
   block.update=async(...args)=>{if(!flagsOf(block).grenadeBlasts)await held;return update(...args);};
-  const edit=configureTerrainRegion(block,{kind:"fixedObstacle",dp:20},gm,{snapshot:terrainTagRecord(block)});
+  const edit=configureTerrainRegion(block,{kind:"fixedObstacle",dp:20,heightFeet:6},gm,{snapshot:terrainTagRecord(block)});
   const blast=blastFixedObstacles({id:"g1",type:"fragmentation",position:{x:1.25,y:1.25}},scene,3,{scale:100});
   release();await edit;
   assert.deepEqual(await blast,["Wall: 3 structural damage, DP 20 to 17"]);
   assert.equal(flagsOf(block).terrain.dp,17);
+  assert.equal(flagsOf(block).terrain.heightFeet,6);
 });
 
 test("a GM edit decided before a queued blast saved is refused rather than overwriting it",async()=>{
   canvas.scene=scene;const block=obstacle("Wall",10,rect(100,100,50,50));
   const formView=terrainTagRecord(block);
   const blast=blastFixedObstacles({id:"g1",type:"fragmentation",position:{x:1.25,y:1.25}},scene,3,{scale:100});
-  const edit=configureTerrainRegion(block,{kind:"fixedObstacle",dp:20},gm,{snapshot:formView});
+  const edit=configureTerrainRegion(block,{kind:"fixedObstacle",dp:20,heightFeet:6},gm,{snapshot:formView});
   assert.deepEqual(await blast,["Wall: 3 structural damage, DP 10 to 7"]);
   await assert.rejects(edit,{message:TERRAIN_CHANGED});
   assert.equal(flagsOf(block).terrain.dp,7);

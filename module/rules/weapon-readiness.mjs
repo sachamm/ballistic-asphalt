@@ -9,6 +9,7 @@ import {ammunitionSupply} from "./ammunition.mjs";
 import {requireWeaponMount,isTurretMount} from "./turrets.mjs";
 import {installedWorking,beamPowerWorking,beamPowerRefusal,DROPPED_KINDS} from "./equipment.mjs";
 import {shotPower} from "./twin-laser.mjs";
+import {drawRefusal} from "./shot-draw.mjs";
 
 // One shot per weapon per turn is keyed to the encounter and turn.
 export const fireTurnKey=state=>`${state.id}:${state.turn}`;
@@ -29,6 +30,8 @@ export function vehicleWeaponFireBlocker({weapon,items=[],vehicle,state}) {
   if(data.automatic)return blocker("This weapon fires automatically at its scheduled time.","Choose Stop auto to aim and fire it by hand.");
   const energy=data.kind==="laser";
   if(energy&&!beamPowerWorking(items))return blocker(...beamPowerRefusal(items));
+  const draw=drawRefusal(items,vehicle,data);
+  if(draw)return blocker(...draw);
   try{requireWeaponMount(items,data);}
   catch(error){return blocker(error.message,/^Raise/.test(error.message)?"":"Repair or install a turret between encounters.");}
   if(data.rocketPod&&!rocketPodSize(data.durability.value,data.rockets))return blocker("This pod has no live rockets; replace it.");

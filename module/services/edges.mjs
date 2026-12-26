@@ -18,6 +18,7 @@ import {fallStartRecord,readFalling} from "../rules/falls.mjs";
 import {sideDropControl} from "../rules/edge-drops.mjs";
 import {readAirborne} from "../rules/airborne.mjs";
 import {writeFalling} from "./falls.mjs";
+import {CLIMBING_TASKS} from "../rules/characters.mjs";
 
 const ID="ballistic-asphalt";
 const DROP_NAMES={front:"front end first",rear:"rear end first",full:"every wheel at once",unclear:"corners the rules do not name together"};
@@ -30,7 +31,12 @@ export function levelEdges(token,scale) {
   for(const wall of token.parent?.walls?.contents??[]) {
     const source=wall.toObject(true),flag=source.flags?.[ID]?.[EDGE_FLAG];
     if(flag==null||!fieldReachesLevel(source.levels,level))continue;
-    try{edges.push(edgeFromWall({id:source._id,c:source.c,dir:source.dir,move:source.move,sight:source.sight,light:source.light,sound:source.sound,flag},scale));}
+    try{
+      const edge=edgeFromWall({id:source._id,c:source.c,dir:source.dir,move:source.move,sight:source.sight,light:source.light,sound:source.sound,flag},scale);
+      const grade=source.flags[ID].edgeClimb;
+      if(typeof grade==="string"&&Object.hasOwn(CLIMBING_TASKS,grade))edge.climb=grade;
+      edges.push(edge);
+    }
     catch(error){unusable.push({id:source._id,reason:error.message});}
   }
   return {edges,unusable};

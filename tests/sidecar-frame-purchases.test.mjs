@@ -45,8 +45,8 @@ test("a sidecar frame is priced with its suspension and wheel, plus the retrofit
   assert.throws(()=>sidecarFrameQuote({design,frame:"bogus"}),/sidecar frame/);
   const part=sidecarFramePart(quote);
   assert.equal(installationProcedure(part).difficulty,"easy");
-  // A stored frame has no DP rating, so it sells for the full quarter of its price.
-  assert.equal(inventorySaleQuote(part,{design,armor:{}}).price,base/4);
+  // A stored frame has no DP rating, so it sells for half its price (Classic p. 52).
+  assert.equal(inventorySaleQuote(part,{design,armor:{}}).price,base/2);
 });
 
 test("the GM buys and fits a sidecar frame: charged, Easy roll, design and live sidecar set with no armor",async()=>{

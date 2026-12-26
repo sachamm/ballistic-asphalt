@@ -291,3 +291,101 @@ test("a wall that stops the car short of a drop: the edge beyond it is not gone 
   assert.match(report,/road surface Paved to Open country/);
   assert.equal(counter.y,460);assert.equal(car.system.turnState.falling??null,null);
 });
+
+async function crashInto({car,counter},details) {
+  car.system.turnState.crash={kind:"skid",total:9,notBefore:0,distance:0.5,direction:1,travelHeading:0,deceleration:10,tireDamage:"0",firePenalty:null,...details};
+  return command("crash",car,{tokenUuid:counter.uuid},owner);
+}
+
+test("a skid can breach a height-rated arena wall using the speed at contact",async()=>{
+  const rig=await moving(),wall=region("Divider",{kind:"fixedObstacle",wall:"heavy",dp:5,heightFeet:8},0,440,600,20);
+  const report=await crashInto(rig,{deceleration:40});
+  assert.match(report,/head-on with Divider \(heavy wall\): 40 mph impact/);
+  assert.match(report,/quarter-inch opening/);
+  assert.equal(terrainOf(wall).heightFeet,8);
+  assert.equal(terrainOf(wall).dp,5);
+  assert.equal(terrainOf(wall).breaches[0].width,25);
+  assert.equal(rig.counter.y,460);
+  assert.equal(rig.car.system.speed,0);
+});
+
+test("contact during a skid uses the original speed even when the skid leaves none",async()=>{
+  const rig=await moving(),wall=region("Wall",{kind:"fixedObstacle",dp:30,heightFeet:8},0,440,600,20);
+  const report=await crashInto(rig,{deceleration:40});
+  assert.match(report,/head-on with Wall: 40 mph impact/);
+  assert.doesNotMatch(report,/collision tools/);
+  assert.deepEqual(terrainOf(wall),{kind:"fixedObstacle",dp:24,heightFeet:8});
+  assert.equal(rig.counter.y,460);assert.equal(rig.car.system.speed,0);
+  assert.equal(saved.collisionContacts[0].status,"applied");
+});
+
+test("after turning the skid corner a crash barrier takes the ordinary heading and reduced speed",async()=>{
+  const rig=await moving();
+  region("Barrier",{kind:"crashBarrier"},0,440,600,20);
+  const report=await crashInto(rig,{travelHeading:90,distance:0.5});
+  assert.match(report,/met at 90 degrees to its face, head-on/);
+  assert.match(report,/head-on with Barrier \(crash barrier\): 30 mph impact/);
+  assert.equal(rig.counter.y,460);assert.equal(rig.car.system.speed,0);
+});
+
+test("a skid scraping a wall keeps its slowdown and does not turn along the wall",async()=>{
+  const rig=await moving({rotation:70});
+  region("Wall",{kind:"fixedObstacle",dp:30},0,480,900,20);
+  const report=await crashInto(rig,{travelHeading:70});
+  assert.match(report,/sideswipe with Wall: 10 mph impact/);
+  assert.match(report,/not turned along Wall/);assert.doesNotMatch(report,/finishes the phase sliding|collision tools/);
+  assert.equal(rig.counter.rotation,70);assert.equal(rig.car.system.speed,30);
+});
+
+for(const kind of ["spin","roll"])test(kind+" stops at the first obstacle and keeps a stronger follow-up",async()=>{
+  const rig=await moving(),wall=region("Wall",{kind:"fixedObstacle",dp:30},0,440,600,20);
+  const past=region("Past",{kind:"fixedObstacle",dp:30},0,390,600,20);
+  rig.car.system.handling=-6;
+  const report=await crashInto(rig,{kind,started:true,total:12,...(kind==="roll"?{damage:"1d6"}:{})});
+  assert.match(report,/head-on with Wall: 40 mph impact/);
+  assert.equal(terrainOf(wall).dp,24);assert.equal(terrainOf(past).dp,30);
+  assert.equal(rig.car.system.turnState.crash.kind,kind);
+  assert.equal(rig.car.system.turnState.crash.notBefore,1);
+  assert.equal(rig.car.system.speed,0);
+});
+
+test("a harder impact replaces a pending skid follow-up at the heading of travel",async()=>{
+  const rig=await moving({speed:60,rotation:90});
+  region("Wall",{kind:"fixedObstacle",dp:40},0,460,600,20);
+  rig.car.system.handling=-6;
+  const report=await crashInto(rig,{total:1,followup:0.25,travelHeading:0,deceleration:60});
+  assert.match(report,/head-on with Wall: 60 mph impact/);
+  const next=rig.car.system.turnState.crash;
+  assert.ok(next.total>1);
+  assert.equal(next.travelHeading,0);
+  assert.equal(next.notBefore,1);
+  assert.equal(rig.car.system.speed,0);
+});
+
+test("a reversing skid hits with the rear and retains the sign of its remaining speed",async()=>{
+  const rig=await moving({speed:-40});
+  region("Post",{kind:"fixedObstacle",dp:2},0,640,600,20);
+  const report=await crashInto(rig,{travelHeading:180});
+  assert.match(report,/40 mph impact on the rear/);
+  assert.ok(rig.car.system.speed<0);
+});
+
+test("crash movement away from an object in continued contact is free to leave",async()=>{
+  const rig=await moving();
+  const wall=region("Wall",{kind:"fixedObstacle",dp:30},0,440,600,20);
+  await rig.move(1);await command("next");rig.car.system.speed=-40;
+  const report=await crashInto(rig,{travelHeading:180});
+  assert.doesNotMatch(report,/continued contact|head-on with Wall/i);
+  assert.equal(terrainOf(wall).dp,24);
+  assert.equal(rig.counter.y,560);
+});
+
+test("a skid that spends the last 10 mph stops short of an obstacle beyond its slide",async()=>{
+  const rig=await moving({speed:10});
+  const wall=region("Wall",{kind:"fixedObstacle",dp:30},0,390,600,20);
+  const report=await crashInto(rig,{distance:0.75,deceleration:10});
+  assert.doesNotMatch(report,/Wall|collision tools/);
+  assert.equal(rig.counter.y,425);
+  assert.equal(rig.car.system.speed,0);
+  assert.equal(terrainOf(wall).dp,30);
+});

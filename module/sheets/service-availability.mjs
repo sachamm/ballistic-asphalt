@@ -38,11 +38,13 @@ export function serviceAvailabilityText({vehicle,user,active,encounterRules,sele
     const sidecar=vehicle.system.design?.sidecar&&vehicle.system.sidecar?.attached!==false?vehicle.system.sidecar?.passengerId:"";
     for(const record of [vehicle,sidecar?actors.get(sidecar):null])if(record)assertSupportedRecord(record);
     const mechanic=selection.mechanic?actors.get(selection.mechanic):undefined;
+    // A shop's repair takes no mechanic of the owner's (Classic p. 52), so the selected one is not admitted for it.
+    const shop=(selection.venue||"own")==="shop";
     const destination=selection.destination?resolveUuid(selection.destination):undefined;
     // The dispatcher then requires an owned vehicle before the service runs.
     const owned=vehicle.testUserPermission?.(user,"OWNER")?null:{reason:"You must own this vehicle.",remedy:""};
-    const result=admissionBlocker([mechanic,destination?.actor??destination])??owned??serviceBlocker({
-      vehicle,user,active,operation:selection.operation,target:selection.target,tire:Number(selection.tire??0)-1,tools:selection.tools,
+    const result=admissionBlocker([shop?null:mechanic,destination?.actor??destination])??owned??serviceBlocker({
+      vehicle,user,active,operation:selection.operation,target:selection.target,tire:Number(selection.tire??0)-1,tools:selection.tools,venue:selection.venue||"own",
       items:vehicle.items.contents,system:vehicle.system,mechanic,destination,vehicleUuid:vehicle.uuid,designFor,publications
     });
     return result?`${PREFIX}${sentence(result)}`:"";
@@ -53,4 +55,4 @@ export function serviceAvailabilityText({vehicle,user,active,encounterRules,sele
 }
 
 // The form controls whose values change the explanation.
-export const SERVICE_INPUTS=Object.freeze({mechanic:"mechanic",target:"serviceTarget",operation:"serviceOperation",destination:"serviceDestination",tire:"serviceTire",tools:"serviceTools"});
+export const SERVICE_INPUTS=Object.freeze({mechanic:"mechanic",target:"serviceTarget",operation:"serviceOperation",destination:"serviceDestination",tire:"serviceTire",tools:"serviceTools",venue:"serviceVenue"});

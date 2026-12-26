@@ -269,7 +269,7 @@ test("the terrain form offers the three kinds, with a direction and steep box on
   assert.match(view.problem,/Terrain was not set: Bank direction/);
   assert.equal(terrainRegionFormView({source,isGM:true,values:{kind:"banked",direction:"90",steep:true}}).problem,"");
   // A crash barrier shows no DP input and needs none.
-  const barrier=terrainRegionFormView({source,isGM:true,values:{kind:"crashBarrier"}});
+  const barrier=terrainRegionFormView({source,isGM:true,values:{kind:"crashBarrier",heightFeet:"3"}});
   assert.equal(barrier.problem,"");assert.equal(barrier.show.fixedObstacle,false);assert.equal(barrier.show.crashBarrier,true);
   for(const kind of ["curb","crashBarrier","banked"])assert.ok(view.options.some(option=>option.value===kind),kind);
 });
@@ -321,8 +321,8 @@ test("a fixed obstacle, an arena wall and a crash barrier each go through the co
   assert.deepEqual(choices.options.map(option=>option.label),["Tree (20 DP)","Wall (heavy wall, 80 DP)","Armco (crash barrier, does not break)"]);
 });
 
-test("the form shows each kind's own fields: DP and wall for a fixed obstacle, none for a barrier, curb or bunker",()=>{
-  const source={shapes:[rect(0,0,100,100)],flags:{}};
+test("with Region elevations, only the fixed obstacle needs DP and wall fields",()=>{
+  const source={shapes:[rect(0,0,100,100)],flags:{},elevation:{bottom:0,top:12}};
   const view=values=>terrainRegionFormView({source,isGM:true,values:{dp:"",wall:"",direction:"",...values}});
   const shown=values=>Object.entries(view(values).show).filter(([,on])=>on).map(([name])=>name);
   assert.deepEqual(shown({kind:"fixedObstacle"}),["fixedObstacle"]);

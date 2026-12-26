@@ -147,7 +147,7 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
       return {[`flags.${ID}.${BLASTS}`]:new foundry.data.operators.ForcedReplacement([...kept,{id:grenade.id,total:roll,dice:[...dice],result,position:{...grenade.position},...(point(grenade.coverOrigin)?{coverOrigin:{...grenade.coverOrigin}}:{}),targets:structuredClone(reached)}])};
     };
     try {
-      await configureTerrainRegion(region,revise,user,{snapshot,also:latest=>skip?{}:record(latest)});
+      await configureTerrainRegion(region,revise,user,{snapshot,damage:true,also:latest=>skip?{}:record(latest)});
       if(skip==="applied"){reports.push(`${target.name}: this blast was already applied`);continue;}
       if(skip==="untagged"){reports.push(`${target.name}: no longer a fixed obstacle with DP, so the blast leaves it alone`);continue;}
       if(skip==="opening"){reports.push(`${target.name}: this blast met an opening already made at the impact point`);continue;}

@@ -51,7 +51,7 @@ Start from the Compendium for everything it covers.
 
 | Entry | Needs | Support | Page |
 | --- | --- | --- | --- |
-| Engine upkeep each month; engine salvage | Campaign costs | Part (#28): upkeep is built; salvage follows the quarter-price ruling of December 23, 2026 | 9 |
+| Engine upkeep each month; engine salvage | Campaign costs | Part (#28): upkeep is built; salvage follows the inventory sale (Classic p. 52's half of salvage value since December 25, 2026; first the quarter-price ruling of December 23) | 9 |
 | Reusing metal armor from a wreck, and patching it | Repair rules by armor weight | No | 12 |
 | Low-tech campaign: rare and very rare weapons, no modern equipment, weak bodywork, shots that pass through | A campaign setting; a pass-through roll; burst damage to the whole crew | No | 14–17 |
 | Two gun mounts for that campaign, one swinging 90° a turn | An exposed gunner; a limited swing each turn | No | 14 |
