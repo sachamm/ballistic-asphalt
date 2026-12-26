@@ -163,14 +163,14 @@ test("all 7 gyroslugger shell types resolve their printed rules and break-open r
 
   // Turn 1: fire HESH shell (2d6 @ 4 = 8; two 4s strip 2 metal armor -> 3 metal left!)
   await command("fireGyroslugger",gunner,{itemId:gs2.id,targetUuid:carTok.uuid,side:"left"});
-  for(let i=0;i<5;i++)await command("next");
+  for(let i=0;i<10;i++)await command("next");
   assert.equal(car.system.armor.left.metal,3,"HESH strips metal armor on 4s (5 -> 3)");
   assert.equal(bystander.system.health.value,3,"HESH has no burst effect");
 
   // Turn 2: fire Standard shell (2d6 @ 4 = 8 + 1" burst to bystander!)
   await command("finishPedestrianMove",gunner);
   await command("fireGyroslugger",gunner,{itemId:gs2.id,targetUuid:carTok.uuid,side:"left"});
-  for(let i=0;i<5;i++)await command("next");
+  for(let i=0;i<10;i++)await command("next");
   assert.ok(bystander.system.health.value<3,"Standard shell burst hits nearby bystander");
 
   // Turn 3: break-open reload inserting BOTH spare shells takes 10 phases (2 seconds)
@@ -188,7 +188,7 @@ test("all 7 gyroslugger shell types resolve their printed rules and break-open r
   await command("finishPedestrianMove",gunner);
   const incReport=await command("fireGyroslugger",gunner,{itemId:gs2.id,targetUuid:carTok.uuid,side:"left"});
   assert.match(incReport,/Incendiary shell/);
-  for(let i=0;i<5;i++)await command("next");
+  for(let i=0;i<10;i++)await command("next");
 
   await command("finishPedestrianMove",gunner);
   const paintReport=await command("fireGyroslugger",gunner,{itemId:gs2.id,targetUuid:carTok.uuid,side:"left"});
@@ -213,8 +213,83 @@ test("smoke preset distance cloud and flare light shells work cleanly",async()=>
   assert.match(smokeReport,/preset distance burst; 1" x 1" smoke cloud placed/);
 
   // Next turn: flare shell fired for light (20" radius within 15")
-  for(let i=0;i<5;i++)await command("next");
+  for(let i=0;i<10;i++)await command("next");
   await command("finishPedestrianMove",scout);
   const flareReport=await command("fireGyroslugger",scout,{itemId:gs2.id,mode:"light",x:6,y:2});
   assert.match(flareReport,/flare shell fired for light.*lights 20" radius/);
+});
+
+test("detached UR weapons cannot fire, attached URGL fires cleanly, packing host with UR is refused, and refill/gating guards hold",async()=>{
+  const shooter=driver("GuardTest");
+  game.actors.push(shooter);
+  // Spare shells require the Compendium publication setting
+  await assert.rejects(command("setupGyroShell",shooter,{shellType:"standard"}),/which this world does not allow/);
+
+  allow();
+  await command("setupPersonal",shooter,{preset:"rifle"});
+  const rifle=shooter.items.at(-1);
+  await command("setupPersonal",shooter,{preset:"underRifleGrenadeLauncher"});
+  const urgl=shooter.items.at(-1);
+  await command("setupPersonal",shooter,{preset:"underRifleGyroslugger"});
+  const urgs=shooter.items.at(-1);
+  await command("setupPersonal",shooter,{preset:"backpack",initialMode:"worn"});
+  const pack=shooter.items.at(-1);
+
+  await command("loadPersonalGrenadeLauncher",shooter,{itemId:urgl.id,paid:false,rounds:["smoke"]});
+  await command("loadGyroslugger",shooter,{itemId:urgs.id,paid:false,shells:["standard"]});
+
+  // Generic refillPersonal refuses gyrosluggers
+  await assert.rejects(command("refillPersonal",shooter,{itemId:urgs.id}),/gyroslugger loading action/);
+
+  // Packing a host while an under-rifle weapon is attached is refused
+  await command("attachUnderRifle",shooter,{itemId:urgl.id,hostId:rifle.id});
+  await assert.rejects(command("movePersonalStorage",shooter,{itemId:rifle.id,containerId:pack.id,mode:"store"}),/Detach the under-rifle weapon/);
+  await command("attachUnderRifle",shooter,{itemId:urgl.id,hostId:""});
+
+  // Detached URGS and URGL both refuse to fire during an encounter
+  const target=driver("TargetPed");
+  game.actors.push(target);
+  token(shooter,200,200,0);
+  const targetTok=token(target,400,200,0);
+  canvas.scene=scene;
+  fixedRoll(5);
+  await command("start");
+  await command("pedestrianPace",target,{pace:"stationary"});
+  await command("finishPedestrianMove",shooter);
+  await command("finishPedestrianMove",target);
+  await assert.rejects(command("fireGyroslugger",shooter,{itemId:urgs.id,targetUuid:targetTok.uuid}),/Attach this under-rifle weapon to a rifle or gyroslugger first/);
+  await assert.rejects(command("firePersonalGrenadeLauncher",shooter,{itemId:urgl.id,x:4,y:2}),/Attach this under-rifle weapon to a rifle or gyroslugger first/);
+
+  // Attach URGL to rifle between encounters and verify it fires cleanly (to-hit 7, 1 round)
+  await command("end");
+  await command("attachUnderRifle",shooter,{itemId:urgl.id,hostId:rifle.id});
+  await command("start");
+  await command("pedestrianPace",target,{pace:"stationary"});
+  await command("finishPedestrianMove",shooter);
+  await command("finishPedestrianMove",target);
+  const launchReport=await command("firePersonalGrenadeLauncher",shooter,{itemId:urgl.id,x:4,y:2});
+  assert.match(launchReport,/launched smoke grenade.*to hit 7/);
+  assert.equal(urgl.system.ammunition.value,0);
+  for(let i=0;i<10;i++)await command("next");
+
+  // Invalid paired fire: URGL attached to a GS1 cannot fire in the same turn as GS1
+  await command("end");
+  const trooper=driver("PairedCheck");
+  game.actors.push(trooper);
+  await command("setupPersonal",trooper,{preset:"gyroslugger1"});
+  const gs1=trooper.items.at(-1);
+  await command("setupPersonal",trooper,{preset:"underRifleGrenadeLauncher"});
+  const gsUrgl=trooper.items.at(-1);
+  await command("attachUnderRifle",trooper,{itemId:gsUrgl.id,hostId:gs1.id});
+  await command("loadGyroslugger",trooper,{itemId:gs1.id,paid:false,shells:["standard"]});
+  await command("loadPersonalGrenadeLauncher",trooper,{itemId:gsUrgl.id,paid:false,rounds:["smoke"]});
+  token(trooper,200,300,0);
+  await command("start");
+  await command("pedestrianPace",shooter,{pace:"stationary"});
+  await command("pedestrianPace",target,{pace:"stationary"});
+  await command("finishPedestrianMove",shooter);
+  await command("finishPedestrianMove",target);
+  await command("finishPedestrianMove",trooper);
+  await command("fireGyroslugger",trooper,{itemId:gs1.id,targetUuid:targetTok.uuid});
+  await assert.rejects(command("firePersonalGrenadeLauncher",trooper,{itemId:gsUrgl.id,x:4,y:2}),/already used this turn's firing action/);
 });

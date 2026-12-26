@@ -28,7 +28,9 @@ import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {fieldLevelData,blastLevels} from "../rules/field-levels.mjs";
 import {choice,finite} from "../rules/validation.mjs";
+import {requireAllowedPreset} from "../rules/publications.mjs";
 import {bodyFacings} from "../rules/armor-locations.mjs";
+import {worldPublications} from "./publications.mjs";
 import {chargeCampaign} from "./funds.mjs";
 import {savePerson,tryPerson,itemPatch,addPersonItem} from "./person-update.mjs";
 import {beforeOperation,holdOperation} from "./personal-operations.mjs";
@@ -69,7 +71,7 @@ export async function attachUnderRifle(actor,payload,state,user) {
 export async function gyroShellEquipment(actor,action,payload,state,user) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to manage gyroslugger shells.");
   if(state.active)throw new Error("Change gyroslugger spares between encounters.");
-  const shell=gyroSpareShell(payload.shellType);
+  const shell=requireAllowedPreset(gyroSpareShell(payload.shellType),worldPublications());
   const limit=personalCarryLimit(actor.system);
   if(personalLoad([...actor.items.contents,shell],limit)>limit)throw new Error(`This spare shell exceeds the ${limit}-GE carrying limit.`);
   if(action==="buyGyroShell")await chargeCampaign(actor,{cost:shell.system.cost,kind:"personalPurchase",name:shell.name,insufficient:`Insufficient campaign funds; ${shell.name} costs $${shell.system.cost}.`});
@@ -108,8 +110,9 @@ export async function reloadGyroslugger(actor,payload,state,user,{assertMovement
   const plan=planGyroReload(weapon,spares);
   if(!state.active) {
     await savePerson(actor,{items:[itemPatch(weapon,{"system.ammunition.value":plan.nextRounds.length,"system.rounds":plan.nextRounds})]},()=>weapon.system.ammunition.value===plan.nextRounds.length,`reloading ${weapon.name}`);
-    await actor.deleteEmbeddedDocuments("Item",plan.shellIds);
-    return `${actor.name}: reloaded ${weapon.name} with [${plan.inserted.join(", ")}] (${plan.phases/5} s recorded between encounters).`;
+    const gone=await confirmedWrite(()=>actor.deleteEmbeddedDocuments("Item",plan.shellIds),()=>plan.shellIds.every(id=>!actor.items.get(id)));
+    const note=gone.saved?"":" (spare shell record could not be removed; GM deletes it by hand)";
+    return `${actor.name}: reloaded ${weapon.name} with [${plan.inserted.join(", ")}] (${plan.phases/5} s recorded between encounters).${note}`;
   }
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   if(!controlsAvailable(actor.system))throw new Error("Choose a conscious character.");
@@ -192,6 +195,9 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
   if(!gyrosluggerItem(weapon)||data.storedIn||(data.durability?.value??0)<=0||(data.quantity??1)!==1) {
     throw new Error("Choose an available unstored individual gyroslugger.");
   }
+  if(underRifleItem(weapon)&&!attachedUnderRifle(weapon,actor.items.contents)) {
+    throw new Error("Attach this under-rifle weapon to a rifle or gyroslugger first.");
+  }
   const {rounds}=gyroLoadedRounds(data);
   if(!rounds.length)throw new Error("This gyroslugger is empty.");
   const key=personalTurnKey(state);
@@ -226,7 +232,10 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
   // 1. Flare shell fired for illumination (no target roll, lights 20" around a point within 15").
   if(shell.flare&&payload.mode==="light") {
     const point={x:finite(payload.x,"Flare X",{min:0}),y:finite(payload.y,"Flare Y",{min:0})};
+    if(scene.width&&point.x*scale>scene.width||scene.height&&point.y*scale>scene.height)throw new Error("Choose a point within the scene.");
     flareCenter(origin,point);
+    if(carrier&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")&&!inArc(origin,point,firingSide))throw new Error("Fire through the selected vehicle side arc.");
+    if(wallBlocksSight(wallsAt(source),{x:origin.x*scale,y:origin.y*scale},{x:point.x*scale,y:point.y*scale}))throw new Error("A wall blocks the line of fire.");
     await savePerson(actor,{"system.lastFired":key,...(foot?{"system.pedestrian.pace":"stationary"}:{}),items:[itemPatch(weapon,{"system.ammunition.value":remaining.length,"system.rounds":remaining,"system.lastFired":key,"system.lastTarget":"","system.sustained":0})]},()=>weapon.system.lastFired===key&&weapon.system.ammunition.value===remaining.length,`firing ${weapon.name}`);
     const diameter=FLARE_RADIUS*2*scale;
     const created=await scene.createEmbeddedDocuments("Drawing",[{x:point.x*scale-diameter/2,y:point.y*scale-diameter/2,rotation:0,shape:{type:"e",width:diameter,height:diameter},fillType:1,fillColor:"#f5e7a1",fillAlpha:0.1,strokeWidth:2,strokeColor:"#f5e7a1",...fieldLevelData(levelOf(source)),flags:{[ID]:{flare:flareRecord(point,state)}}}]);
