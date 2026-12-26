@@ -121,7 +121,7 @@ export const HOVER_REFUSED_KINDS = Object.freeze({
   carTopCarrier: "A car-top carrier fits only a car.",
   tireChains: "Tire chains cannot be fitted to a hovercraft.",
   wheelguard: "Wheel guards cannot be fitted to a hovercraft.",
-  armoredHub: "Armored wheel hubs cannot be fitted to a hovercraft.",
+  wheelHub: "Armored wheel hubs cannot be fitted to a hovercraft.",
   bilgePump: "Bilge pumps cannot be fitted to a hovercraft.",
   depthFinder: "Depth finders cannot be fitted to a hovercraft.",
   sonar: "Marine sonar cannot be fitted to a hovercraft.",
@@ -317,7 +317,7 @@ export function hoverDesign({
       if (entry > HOVER_SKIRT_GUARD.maxPlastic) errors.push(`Plastic skirt guard cannot exceed ${HOVER_SKIRT_GUARD.maxPlastic} points per skirt.`);
       guardCost += entry * HOVER_SKIRT_GUARD.cost * costFactor;
       guardWeight += entry * HOVER_SKIRT_GUARD.weight * weightFactor;
-    } else if (entry && typeof entry === "object") {
+    } else if (entry && typeof entry === "object" && !Array.isArray(entry)) {
       const pPts = finite(entry.plastic ?? 0, "Skirt guard plastic", {min: 0, integer: true});
       const mPts = finite(entry.metal ?? 0, "Skirt guard metal", {min: 0, integer: true});
       if (pPts > 0 && mPts > 0) errors.push("Use either plastic or metal on a skirt guard.");
@@ -325,6 +325,8 @@ export function hoverDesign({
       if (mPts > HOVER_SKIRT_GUARD.maxMetal) errors.push(`Metal skirt guard cannot exceed ${HOVER_SKIRT_GUARD.maxMetal} points per skirt.`);
       guardCost += pPts * HOVER_SKIRT_GUARD.cost * costFactor + mPts * HOVER_SKIRT_GUARD.cost * metalCost;
       guardWeight += pPts * HOVER_SKIRT_GUARD.weight * weightFactor + mPts * HOVER_SKIRT_GUARD.weight * 5;
+    } else {
+      throw new RangeError("Each skirt guard entry must be a number of plastic points or a {plastic, metal} object.");
     }
   }
 
@@ -374,7 +376,15 @@ export function hoverDesign({
   if (weight > maxLoad) errors.push("Maximum hovercraft load exceeded.");
   if (usedSpaces > spaces) errors.push("Hovercraft interior space exceeded.");
 
-  const perf = hoverPerformance(power, weight, {gas, turbofans, streamlined});
+  const basePerf = hoverPerformance(power, weight, {gas, turbofans, streamlined: false});
+  const perf = basePerf.acceleration === 0
+    ? {acceleration: 0, topSpeed: 0}
+    : {
+        acceleration: basePerf.acceleration + (engine ? engine.acceleration : 0),
+        topSpeed: streamlined
+          ? streamlinedTopSpeed(basePerf.topSpeed + (engine ? engine.topSpeed : 0))
+          : basePerf.topSpeed + (engine ? engine.topSpeed : 0)
+      };
   if (perf.acceleration === 0) errors.push("Insufficient power to lift this hovercraft (requires at least 1/3 power factors per pound).");
 
   return {

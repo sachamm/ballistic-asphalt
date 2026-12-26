@@ -817,6 +817,7 @@ function waterConstruction({
       if (!record || typeof record !== "object" || !Object.hasOwn(FUEL_TANKS, record.tank) || !Number.isSafeInteger(record.gallons) || record.gallons < 1) {
         errors.push("A fuel tank needs a type and a whole number of gallons."); continue;
       }
+      if (count !== 1) { errors.push("Record each fuel tank as a separate item."); continue; }
       const tank = fuelTank(record.tank, record.gallons);
       itemWeight += tank.weight + tank.fuelWeight;
       itemCost += tank.cost + tank.fuelCost;
@@ -974,6 +975,7 @@ function hoverConstruction({
       if (!record || typeof record !== "object" || !Object.hasOwn(FUEL_TANKS, record.tank) || !Number.isSafeInteger(record.gallons) || record.gallons < 1) {
         errors.push("A fuel tank needs a type and a whole number of gallons."); continue;
       }
+      if (count !== 1) { errors.push("Record each fuel tank as a separate item."); continue; }
       const tank = fuelTank(record.tank, record.gallons);
       itemWeight += tank.weight + tank.fuelWeight;
       itemCost += tank.cost + tank.fuelCost;
@@ -1037,15 +1039,28 @@ function hoverConstruction({
   if (oversized && turretCount === 2 && (turrets.length !== 2 || turretPlace(turrets[0]) === turretPlace(turrets[1]))) {
     errors.push("An oversized hovercraft's two turrets sit one at the front top and one at the back top.");
   }
-  for (const turret of turrets) {
-    const data = turret.system ?? turret;
-    const cap = nonnegative(data.capacity ?? 0, "Turret capacity");
-    const place = turretPlace(turret);
-    if (rocketPlatform(data)) {
-      if (cap > bodyPlatformCapacity(body) || (mountSpaces[place] ?? 0) > cap) errors.push("Rocket platform capacity exceeded for this hovercraft.");
-    } else if (cap > turretCapacity || (mountSpaces[place] ?? 0) > cap) {
-      errors.push("Turret capacity exceeded for this hovercraft.");
+  for (const place of TURRET_MOUNTS) {
+    const turret = turrets.find(item => turretPlace(item) === place);
+    const data = turret ? (turret.system ?? turret) : null;
+    const manned = data?.manned === true ? data : null;
+    const cap = data ? nonnegative(data.capacity ?? 0, "Turret capacity") : 0;
+    const usedOnMount = mountSpaces[place] ?? 0;
+    const say = message => errors.push(place === BACK_TURRET ? `Back turret: ${message}` : message);
+    if (!turret) {
+      if (usedOnMount > 0) say("Turret capacity exceeded or no suitable turret is installed.");
+      continue;
     }
+    if (rocketPlatform(data)) {
+      if (cap > bodyPlatformCapacity(body) || usedOnMount > cap) say("Rocket platform capacity exceeded for this hovercraft.");
+      if (items.some(item => item.type === "weapon" && (item.system ?? item).mount === place && (item.system ?? item).location !== "cargo" && !podded(item) && !platformRocket(item))) {
+        say("A rocket platform holds only rockets that are fired once.");
+      }
+      if (data.popUp) say("A rocket platform cannot be a pop-up turret.");
+    } else if (cap > turretCapacity || usedOnMount > cap - (manned ? GUNNER_TURRET.gunnerSpaces : 0)) {
+      say(manned && cap <= turretCapacity ? "Turret capacity exceeded: the gunner takes two of the turret's spaces." : "Turret capacity exceeded or no suitable turret is installed.");
+    }
+    if (manned && (rocketPlatform(manned) || cap < GUNNER_TURRET.least)) say("A gunner's turret is a turret of three spaces or more.");
+    if (manned && manned.universal === true) say("A gunner's turret cannot be built as a universal turret.");
   }
 
   const result = hoverDesign({

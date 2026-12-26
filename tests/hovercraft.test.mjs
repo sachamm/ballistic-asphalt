@@ -11,6 +11,7 @@ import {
   hoverCrashResult, hoverDesignerChoices
 } from "../module/rules/hovercraft.mjs";
 import {BODIES, construction, originalConstruction, builtBody} from "../module/rules/construction.mjs";
+import {gasEngine} from "../module/rules/gasoline.mjs";
 import {BASE_FACINGS, LONG_FACINGS, bodyFacings, purchaseMounts, placeLabel} from "../module/rules/armor-locations.mjs";
 import {turretCapacity, bodyPlatformCapacity, turretBlockedEnd, turretBlockedMessage, turretFace, vehiclePurchaseMounts} from "../module/rules/turrets.mjs";
 import {vehicleFamily, counterSize, vehicleSkill, drivingAbility, salvoArcs, vehicleArc, wheelPositions} from "../module/rules/vehicles.mjs";
@@ -140,6 +141,16 @@ test("hoverDesign calculates hull, fan variants, skirts, guards, fan armor, stab
   assert(bad.errors.some(e => /Spoilers cannot be fitted/i.test(e)));
   assert(bad.errors.some(e => /Bilge pumps cannot be fitted/i.test(e)));
   assert(bad.errors.some(e => /Overdrive cannot be fitted/i.test(e)));
+  assert.throws(() => hoverDesign({body: "hoverStandard", plant: "boatLarge", skirtGuards: [null]}), /skirt guard entry/i);
+
+  // Gas engine modification bonuses (turboSupercharger: +5 accel, +20 top speed at loaded weight before streamlining).
+  const boostedGas = hoverDesign({body: "hoverStandard", plant: "gas300", engineMods: ["turboSupercharger"]});
+  assert.equal(boostedGas.valid, true, boostedGas.errors.join("; "));
+  const unboostedAtSameWeight = hoverPerformance(gasEngine("gas300", ["turboSupercharger"]).power, boostedGas.weight, {gas: true});
+  assert.equal(boostedGas.acceleration, unboostedAtSameWeight.acceleration + 5);
+  assert.equal(boostedGas.topSpeed, unboostedAtSameWeight.topSpeed + 20);
+  const streamlinedBoostedGas = hoverDesign({body: "hoverStandard", plant: "gas300", engineMods: ["turboSupercharger"], streamlined: true});
+  assert.equal(streamlinedBoostedGas.topSpeed, Math.floor((boostedGas.topSpeed * 1.1) / 2.5) * 2.5);
 });
 
 test("fan damage, plenum collapse, collision weight split and ATG mount rules work accurately", () => {
@@ -393,9 +404,31 @@ test("construction() handles all 6 hovercraft bodies, turrets, stabilizer, locks
   assert(badMods.errors.some(e => /Turbofans cannot be combined/i.test(e)));
   assert(badMods.errors.some(e => /Spoilers cannot be fitted/i.test(e)));
 
-  // One-seat hovercraft cannot fit a turret (cap 0) but can fit a 1-space rocket platform (p. 71).
+  // One-seat hovercraft cannot fit a turret (cap 0) but can fit a 1-space rocket platform (p. 71) with single-shot rockets only.
   const rp = {type: "component", system: {kind: "turret", mount: "turret", rocketPlatform: true, capacity: 1, spaces: 0, weight: 50, cost: 500}};
-  assert.equal(construction({body: "hoverOneMan", items: [rp]}).valid, true);
+  const singleRocket = {type: "weapon", system: {kind: "rocket", repairClass: "rocket", disposable: true, mount: "turret", spaces: 1, weight: 50, cost: 200, ammunition: {max: 1}, ammoCost: 0, ammoWeight: 0, quantity: 1}};
+  const turretGun = {type: "weapon", system: {kind: "mg", repairClass: "gun", mount: "turret", spaces: 1, weight: 150, cost: 1000, ammunition: {max: 20}, ammoCost: 25, ammoWeight: 2.5, quantity: 1}};
+  assert.equal(construction({body: "hoverOneMan", items: [rp, singleRocket]}).valid, true);
+  const badPlatformGun = construction({body: "hoverOneMan", items: [rp, turretGun]});
+  assert.equal(badPlatformGun.valid, false);
+  assert(badPlatformGun.errors.some(e => /only rockets that are fired once/i.test(e)));
+  const badPopupPlatform = construction({body: "hoverOneMan", items: [{...rp, system: {...rp.system, popUp: true}}]});
+  assert.equal(badPopupPlatform.valid, false);
+  assert(badPopupPlatform.errors.some(e => /cannot be a pop-up turret/i.test(e)));
+
+  // Turret-mounted weapon without an installed turret is refused.
+  const orphanTurretGun = construction({body: "hoverStandard", items: [turretGun]});
+  assert.equal(orphanTurretGun.valid, false);
+  assert(orphanTurretGun.errors.some(e => /no suitable turret is installed/i.test(e)));
+
+  // Stacked fuel tank (quantity > 1) and armored wheel hub (wheelHub) are refused.
+  const stackedTank = {type: "component", system: {kind: "fuelTank", quantity: 2, gas: {tank: "baffled", gallons: 15}, location: "equipment"}};
+  const badStackedTank = construction({body: "hoverStandard", plant: "gas300", items: [stackedTank]});
+  assert.equal(badStackedTank.valid, false);
+  assert(badStackedTank.errors.some(e => /Record each fuel tank as a separate item/i.test(e)));
+  const badHub = construction({body: "hoverStandard", items: [{type: "component", system: {kind: "wheelHub", cost: 0, weight: 0, spaces: 0}}]});
+  assert.equal(badHub.valid, false);
+  assert(badHub.errors.some(e => /Armored wheel hubs cannot be fitted/i.test(e)));
 
   // Gas engine needs a fuel tank, and 1/3 facing space limit applies.
   const bigGun = {type: "weapon", system: {kind: "cannon", mount: "front", spaces: 4, weight: 200, cost: 1000, ammunition: {max: 0}, ammoCost: 0, ammoWeight: 0, quantity: 1}};
