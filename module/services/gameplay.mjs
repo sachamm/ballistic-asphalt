@@ -39,8 +39,8 @@ import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
 import { DEFAULT_PRACTICE_DESIGN, STOCK_DESIGNS, bodyDisplayName, requireAllowedStockDesign, stockDesignActorData, stockDesignItems } from "../data/stock-designs.mjs";
 import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
 import {registerRamConcussion,rollRamConcussion,applyRamConcussion} from "./ram-concussion.mjs";
-import {registerLowTechCampaign,lowTechCampaignOn,rotateRingMount} from "./low-tech-campaign.mjs";
-import {lowTechBodySkin,lowTechPassThrough,lowTechInteriorBurstCrew} from "../rules/low-tech-campaign.mjs";
+import {registerLowTechCampaign,lowTechCampaignOn,configureLowTechMount,rotateRingMount} from "./low-tech-campaign.mjs";
+import {articulatedMountModifier,lowTechBodySkin,lowTechPassThrough,lowTechInteriorBurstCrew,mountedOnLowTechMount,ringMountBlocksOtherVehicular} from "../rules/low-tech-campaign.mjs";
 import {registerPublicationSettings,worldPublications} from "./publications.mjs";
 import { zoneContact, zoneEffect, layerSpared, laidClearRecord, LAID_FLUSH_INSET, spikePlate, zoneProximity, fieldLoad, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG, fieldContacts, fieldContact, withFieldContact } from "../rules/hazards.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
@@ -359,7 +359,7 @@ export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidec
   const coupled = !trailerBody ? coupledTrailerActor(actor) : null;
   const coupledStats = coupled ? designFor(coupled) : null;
   const carriedCargo = (actor.system.tow?.carriedVehicles ?? []).map((entry, idx) => ({ id: `carried-${idx}`, type: "component", system: { kind: "cargo", location: "cargo", weight: Number(entry.weight ?? 0), spaces: Number(entry.spaces ?? 0), cost: 0 } }));
-  return construction({ ...actor.system.design,camperShell:actor.system.originalConstruction?.camperShell,...designOverride,...(plant?{plant}:{}),...(coupledStats?{towedWeight:coupledStats.weight,towedTireMismatch:Boolean(coupledStats.trailerTireMismatch||coupledStats.tireMismatch)}:{}),coupledRig:isTractorBody(effectiveDesign.body)&&Boolean(coupled),conditions:actor.system.conditions,speed:actor.system.speed, crew: trailerBody ? crew.filter(member => member.role !== "passenger").length : (crew.filter(member => member.role !== "passenger").length || 1),
+  return construction({ ...actor.system.design,lowTech:lowTechCampaignOn(),camperShell:actor.system.originalConstruction?.camperShell,...designOverride,...(plant?{plant}:{}),...(coupledStats?{towedWeight:coupledStats.weight,towedTireMismatch:Boolean(coupledStats.trailerTireMismatch||coupledStats.tireMismatch)}:{}),coupledRig:isTractorBody(effectiveDesign.body)&&Boolean(coupled),conditions:actor.system.conditions,speed:actor.system.speed, crew: trailerBody ? crew.filter(member => member.role !== "passenger").length : (crew.filter(member => member.role !== "passenger").length || 1),
     gunners: crew.filter(member => ["gunner", "tripodGunner"].includes(member.role)).length,
     tripodOperators: crew.filter(member => member.role === "tripodGunner").length,
     passengers: crew.filter(member => member.role === "passenger").length,
@@ -2424,7 +2424,7 @@ function hitInputs(actor,hit,state) {
   // Weapons on an open bed sit inside its armored box: an ordinary open-bed hit reaches exposed cargo, never the box's weapons.
   const boxShielded=bedHit&&data.design.bed==="open"&&Boolean(data.design.bedBox);
   const lowTech=lowTechCampaignOn();
-  return {side,...(lowTech?{lowTech:true}:{}),...(seal?{crewSeal:seal.id}:{}),...(cargoOpen?{cargoOpen}:{}),...(sunroof?{sunroof}:{}),open:sunroof||!cargoOpen&&hit.amount>0&&!isFunnyCar(data.design.body)&&Boolean(data.doors?.[side])&&!hit.collision,...(bypassed.length?{bypassed}:{}),armorType:data.design.armorType,tireFireproof:hit.tire==null?allTires(data.design,"tireFireproof"):Boolean(wheelSpec(data.design,hit.tire).tireFireproof),metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
+  return {side,...(lowTech?{lowTech:true,cycle:isCycleBody(data.design.body)}:{}),...(seal?{crewSeal:seal.id}:{}),...(cargoOpen?{cargoOpen}:{}),...(sunroof?{sunroof}:{}),open:sunroof||!cargoOpen&&hit.amount>0&&!isFunnyCar(data.design.body)&&Boolean(data.doors?.[side])&&!hit.collision,...(bypassed.length?{bypassed}:{}),armorType:data.design.armorType,tireFireproof:hit.tire==null?allTires(data.design,"tireFireproof"):Boolean(wheelSpec(data.design,hit.tire).tireFireproof),metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
     near:sideMount?turret:boxShielded?[]:facingLayer(side),center:side==="rear"||side==="cabBack"?[...internals].reverse():internals,...(truck?{opposite}:{}),far:boxShielded?[]:facingLayer(opposite),turret,
     cage:installedWorking(installed,"rollCage"),barrier:false,items,gear,turn:state.turn,...(pod?{pod}:{}),...(cupola?{cupola}:{})};
 }
@@ -2439,7 +2439,8 @@ function vehicleHitPlan(inputs,hit,rolls) {
   // The pod die (p. 83): on the pod's spaces or less the pod is struck first and only what it leaves goes on.
   const struck=inputs.pod?inputs.pod.certain===true||podIntercept(rolls.pod,inputs.pod.capacity):false,podHit=struck?podDamage(amount,inputs.pod):null,onward=podHit?podHit.remaining:amount;
   const exposure=openDoorDamage(onward,{open:inputs.open,area:hit.burst,dice:rolls.door??6});
-  const skin=inputs.lowTech&&!inputs.bypassed?.includes(side)&&inputs.faces[side].plastic===0&&inputs.faces[side].metal===0&&!inputs.faces[side].metalMax?lowTechBodySkin({handWeapon:hit.handWeapon===true,antiVehicle:hit.antiVehicle===true}):0;
+  // Dueltrack p. 17: bare 20th-century bodywork skin on non-cycle body facings against weapon fire.
+  const skin=inputs.lowTech&&!inputs.cycle&&!hit.collision&&hit.weapon&&!hit.turret&&!hit.sidecar&&!hit.bedBox&&!inputs.bypassed?.includes(side)&&inputs.faces[side].plastic===0&&inputs.faces[side].metal===0&&!inputs.faces[side].metalMax?lowTechBodySkin({handWeapon:hit.handWeapon===true,antiVehicle:hit.antiVehicle===true}):0;
   const armorRaw=penetrateArmor({amount:exposure.armor,plastic:inputs.faces[side].plastic,metal:inputs.faces[side].metal+skin,...rules,fireproofLess:fireproofLessFor(hit,inputs.armorType)});
   const armor=skin?{...armorRaw,metal:0}:armorRaw;
   // Penetration, before any damage scaling or direct hits through an opening.
@@ -2447,8 +2448,8 @@ function vehicleHitPlan(inputs,hit,rolls) {
   armor.remaining+=exposure.direct;
   // A blast that leaves only a share for the parts inside (`partScale`; the close-defense charge, Compendium 1990 p. 85).
   if(hit.partScale)armor.remaining=blastPartDamage(armor.remaining,hit.partScale);
-  // Dueltrack p. 17: in a low-tech campaign, penetrating gunfire rolls 1d6; on 1-2 it passes straight through, hitting nothing.
-  const passedThrough=Boolean(inputs.lowTech&&!hit.collision&&armor.remaining>0&&lowTechPassThrough(rolls.passThrough).passedThrough);
+  // Dueltrack p. 17: in a low-tech campaign, penetrating weapon fire rolls 1d6; on 1-2 it passes straight through, hitting nothing.
+  const passedThrough=Boolean(inputs.lowTech&&!hit.collision&&hit.weapon&&armor.remaining>0&&lowTechPassThrough(rolls.passThrough).passedThrough);
   // A fireproof cooler or safe takes an incendiary round as fireproof armor does (Sacha, 2026-12-25): the round's
   // `fireproofLess` points are lost on reaching the box, unless fireproof armor already took them from this hit.
   const boxLess=fireproofLessFor(hit,inputs.armorType)>0&&inputs.faces[side].plastic>0&&exposure.armor>0?0:hit.fireproofLess??0;
@@ -2460,13 +2461,16 @@ function vehicleHitPlan(inputs,hit,rolls) {
     const inside=interiorDamage(seat.remaining,hit.turret?{near:inputs.turret,locations:[],far:[]}:{near:inputs.near,locations:center,far:inputs.far,sideHit:!isEndFacing(side)},{collision:hit.collision,location:rolls.location,selections:rolls.selections,interiorProtection:{cage:inputs.cage,cause:hit.cause},fireproofLess:boxLess});
     const events=[...seat.events,...inside.events],changes=[...seat.changes,...inside.changes];
     // Dueltrack p. 17: a burst-effect weapon that reaches the crew compartment hits every remaining crew member for full burst damage.
-    if(inputs.lowTech&&!hit.collision&&hit.burst) {
+    if(inputs.lowTech&&!hit.collision&&hit.weapon&&hit.burst) {
       const struckCrewIds=events.filter(event=>event.id.startsWith("crew:")&&event.received>0).map(event=>event.id.slice(5));
-      const allCrewIds=[...inputs.center.flat(),...(inputs.cupola??[])].filter(entry=>typeof entry?.id==="string"&&entry.id.startsWith("crew:")).map(entry=>entry.id.slice(5));
+      const allCrewEntries=[...inputs.center.flat(),...(inputs.cupola??[])].filter(entry=>typeof entry?.id==="string"&&entry.id.startsWith("crew:"));
+      const allCrewIds=allCrewEntries.map(entry=>entry.id.slice(5));
       for(const extraId of lowTechInteriorBurstCrew({burst:true,crewIds:allCrewIds,struckCrewIds,reachedCrewCompartment:struckCrewIds.length>0})) {
-        const key=`crew:${extraId}`,shieldedAmount=Math.max(0,amount-(shields[key]??0));
-        events.push({id:key,received:amount,applied:shieldedAmount});
-        changes.push({id:key,value:0});
+        const entry=allCrewEntries.find(e=>e.id===`crew:${extraId}`);
+        if(!entry)continue;
+        const splashed=damageLayers(amount,[shielded([entry])]);
+        events.push(...splashed.events);
+        changes.push(...splashed.changes);
       }
     }
     return {changes,events,remaining:inside.remaining};
@@ -2501,7 +2505,7 @@ async function prepareVehicleDamage(actor, hit, state) {
   // Read before any roll, so the rolls and the inputs they apply to match.
   const inputs=hitInputs(actor,hit,state),doorRoll=inputs.open&&!hit.burst?await roll("1d6"):null,rolls={door:doorRoll?.total??null,selections:[],location:0,personal:{}};
   if(inputs.pod&&!inputs.pod.certain)rolls.pod=(await roll("1d6")).total;
-  if(!hit.collision){for(const layer of [inputs.near,...inputs.center,inputs.far])rolls.selections.push(await randomIndex(layer.length));rolls.location=await randomIndex(inputs.center.length);if(inputs.lowTech)rolls.passThrough=(await roll("1d6")).total;}
+  if(!hit.collision){for(const layer of [inputs.near,...inputs.center,inputs.far])rolls.selections.push(await randomIndex(layer.length));rolls.location=await randomIndex(inputs.center.length);if(inputs.lowTech&&hit.weapon)rolls.passThrough=(await roll("1d6")).total;}
   let plan=vehicleHitPlan(inputs,hit,rolls);
   // Personal interception is rolled only for occupants actually struck.
   if(!hit.collision)for(const event of plan.result.events.filter(event=>event.id.startsWith("crew:")&&event.received>0)) {
@@ -2752,7 +2756,7 @@ async function damagePastShell(actor, hit, state, prepared, progress=null) {
 function rollsComplete(inputs,hit,rolls) {
   const die=value=>Number.isSafeInteger(value)&&value>=1&&value<=6,pick=(value,length)=>Number.isSafeInteger(value)&&value>=0&&value<Math.max(1,length);
   if(inputs.open&&!hit.burst?!die(rolls.door):rolls.door!==null)return false;
-  if(inputs.lowTech&&!hit.collision?!die(rolls.passThrough):rolls.passThrough!==undefined)return false;
+  if(inputs.lowTech&&!hit.collision&&hit.weapon?!die(rolls.passThrough):rolls.passThrough!==undefined)return false;
   // A pod on the side struck has its die, and its facts; no pod, no die.
   if(inputs.pod===undefined?rolls.pod!==undefined:!(plain(inputs.pod)&&isText(inputs.pod.id)&&Number.isSafeInteger(inputs.pod.capacity)&&inputs.pod.capacity>=1&&inputs.pod.capacity<=4&&isCount(inputs.pod.armor)&&Array.isArray(inputs.pod.weapons)&&inputs.pod.weapons.every(entry=>plain(entry)&&isText(entry.id)&&entry.id.startsWith("item:")&&isCount(entry.value))&&(inputs.pod.certain===undefined?die(rolls.pod):inputs.pod.certain===true&&rolls.pod===undefined)))return false;
   if(!Array.isArray(rolls.selections)||!plain(rolls.personal)||!Array.isArray(inputs.center))return false;
@@ -4059,6 +4063,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     return crewAir(actor,payload,state,people);
   }
   if(action==="configurePintle")return configurePintle(actor,payload,state,mayAddEquipment(actor,user));
+  if(action==="configureLowTechMount")return configureLowTechMount(actor,payload,state,user);
   if(action==="rotateRingMount")return rotateRingMount(actor,payload,state,user);
   if(action==="configureWeaponCover")return configureWeaponCover(actor,payload,state,{allowed:mayAddEquipment(actor,user),designFor,refresh:refreshCargoWeight});
   if(action==="configureFireInsulation")return configureFireInsulation(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
@@ -5583,6 +5588,18 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   // The gunner inside a gunner's turret aims its weapons at +1 (Compendium 1990 p. 82).
   const turretSeat=gunner?turretGunnerBonus(actor.items.contents,actor.system.crew,gunner.id,weapon):0;
   if(turretSeat)modifiers.gunnerTurret=turretSeat;
+  // Dueltrack p. 14: articulated mount gives gunner 0 penalty and driver -2; ring mount precludes other vehicular weapons for that gunner.
+  if(!automatic&&gunner) {
+    const lowMount=mountedOnLowTechMount(actor.items.contents,weapon.id);
+    const crewRole=actor.system.crew.find(member=>member.actorId===gunner.id)?.role;
+    if(lowMount?.kind==="articulatedMount") {
+      const mountMod=articulatedMountModifier(crewRole);
+      if(mountMod)modifiers.articulatedMount=mountMod;
+    }
+    if(lowMount?.kind==="ringMount"&&ringMountBlocksOtherVehicular(actor.system.turnState?.ringMountGunner===`${turnKey(state)}:${gunner.id}`)) {
+      throw new Error("A gunner firing a ring-mounted weapon may fire no other vehicular weapon this turn.");
+    }
+  }
   if(height)modifiers.height=height;
   const surface=missile?0:firingSurface(actor,source,{state,tokenPose,roadZones});
   if(surface)modifiers.surface=surface;

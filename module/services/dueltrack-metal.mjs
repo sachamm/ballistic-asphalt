@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Service handlers for Dueltrack (1986) p. 12 metal armor salvage, reuse,
 // conversion and scrap patching.
-import {DUELTRACK_METAL_SOURCE,metalPatchPlan,metalPlateInstallPlan,salvageMetalPlatePlan} from "../rules/dueltrack-metal.mjs";
+import {DUELTRACK_METAL_SOURCE,availableScrapWeight,consumeScrapMetal,metalPatchPlan,metalPlateInstallPlan,salvageMetalPlatePlan} from "../rules/dueltrack-metal.mjs";
 import {assertBuiltArmor} from "../rules/armor-removal.mjs";
 import {armorRecordWith} from "../rules/record-locks.mjs";
 import {characterSkill} from "../rules/characters.mjs";
@@ -11,7 +11,6 @@ import {applyFundsTransaction} from "./funds.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
-import {finite} from "../rules/validation.mjs";
 
 const newId = () => foundry.utils.randomID();
 
@@ -84,6 +83,9 @@ export async function installMetalPlate(actor, payload, person, roll, designFor,
     targetSection: payload.section || "body",
     targetFacing: payload.facing
   });
+  if (plan.points <= 0) {
+    throw new Error(`This salvaged plate (${plan.usableWeight} lbs usable after 10% conversion loss) is not enough for 1 point of ${plan.facing} metal armor (${plan.targetUnit.weight} lbs/pt).`);
+  }
   const addedWeight = plan.points * plan.targetUnit.weight;
   if (designFor) {
     const stats = designFor();
@@ -148,14 +150,14 @@ export async function installMetalPlate(actor, payload, person, roll, designFor,
 export async function patchMetalArmor(actor, payload, person, roll, recalculate) {
   requireAllowedSource("Dueltrack metal armor patching", DUELTRACK_METAL_SOURCE, worldPublications());
   assertBuiltArmor(actor.system);
-  const scrapProvided = payload.availableScrapWeight === undefined || payload.availableScrapWeight === null
-    ? null
-    : finite(Number(payload.availableScrapWeight), "Available scrap metal", {min: 0});
+  const service = foundry.utils.deepClone(actor.system.service ?? {minutes: 0, log: [], salvaged: []});
+  service.salvaged ??= [];
+  const scrapAvailable = availableScrapWeight(service.salvaged);
   const plan = metalPatchPlan({
     system: actor.system,
     section: payload.section || "body",
     facing: payload.facing,
-    availableScrapWeight: scrapProvided
+    availableScrapWeight: scrapAvailable
   });
   const funds = fundsBalance(actor.system.service);
   if (funds < plan.cost) {
@@ -168,7 +170,6 @@ export async function patchMetalArmor(actor, payload, person, roll, recalculate)
     dice: (await roll("2d6")).total,
     wounded: person.system.health.value === 2
   });
-  const service = foundry.utils.deepClone(actor.system.service ?? {minutes: 0, log: [], salvaged: []});
   service.minutes += attempt.minutes;
   service.log.push({
     operation: "patchMetalArmor",
@@ -184,6 +185,8 @@ export async function patchMetalArmor(actor, payload, person, roll, recalculate)
     "system.service.log": service.log
   };
   if (attempt.success) {
+    service.salvaged = consumeScrapMetal(service.salvaged, plan.scrapRequired);
+    changes["system.service.salvaged"] = service.salvaged;
     changes[`system.${plan.field}.${plan.facing}.metal`] = plan.nextValue;
   }
   await applyFundsTransaction(actor, {

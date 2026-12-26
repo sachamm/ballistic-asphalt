@@ -168,10 +168,51 @@ export function reworkScrapMetal({scrapWeight, targetUnitWeight}) {
   return {wasteWeight, usableWeight, points, remainingScrap};
 }
 
+// Sum of available scrap metal weight stored in a vehicle's salvaged inventory.
+export function availableScrapWeight(salvaged = []) {
+  const total = (salvaged ?? []).reduce((sum, entry) => {
+    const w = Number(entry?.scrapMetal?.weight ?? 0);
+    return sum + (Number.isFinite(w) && w > 0 ? w : 0);
+  }, 0);
+  return roundWeight(total);
+}
+
+// Deducts `requiredWeight` lbs of scrap metal from `salvaged` entries, returning
+// the updated inventory array (dropping depleted entries, reducing partial ones).
+export function consumeScrapMetal(salvaged = [], requiredWeight) {
+  finite(requiredWeight, "Required scrap metal weight", {min: Number.EPSILON});
+  const avail = availableScrapWeight(salvaged);
+  if (avail + 1e-9 < requiredWeight) {
+    throw new Error(`Requires ${requiredWeight} lbs of scrap metal (${avail} lbs available).`);
+  }
+  let remaining = requiredWeight;
+  const next = [];
+  for (const entry of salvaged ?? []) {
+    const w = Number(entry?.scrapMetal?.weight ?? 0);
+    if (!(Number.isFinite(w) && w > 0) || remaining <= 1e-9) {
+      next.push(entry);
+      continue;
+    }
+    if (w <= remaining + 1e-9) {
+      remaining = roundWeight(Math.max(0, remaining - w));
+      continue;
+    }
+    const left = roundWeight(w - remaining);
+    remaining = 0;
+    next.push({
+      ...structuredClone(entry),
+      name: `Scrap metal (${left} lbs)`,
+      scrapMetal: {...structuredClone(entry.scrapMetal), weight: left},
+      system: {...structuredClone(entry.system), weight: left}
+    });
+  }
+  return next;
+}
+
 // Dueltrack p. 12: patching metal armor without salvage is a Hard mechanic job
 // restoring 1 point per successful roll, at 1.5x original cost and 1.5x original
 // weight of scrap metal per point (the extra 0.5x weight is lost in working).
-export function metalPatchPlan({system, section = "body", facing, availableScrapWeight = null}) {
+export function metalPatchPlan({system, section = "body", facing, availableScrapWeight: availableScrap = null}) {
   section = choice(section || "body", ["body", "sidecar", "bedBox"], "armor section");
   assertMetalSection(system, section);
   facing = choice(facing, facingsOf(system.design, section), "armor facing");
@@ -187,10 +228,10 @@ export function metalPatchPlan({system, section = "body", facing, availableScrap
   const cost = roundCurrency(unit.cost * METAL_PATCH_COST_MULTIPLIER);
   const scrapRequired = roundWeight(unit.weight * METAL_PATCH_WEIGHT_MULTIPLIER);
   const scrapLost = roundWeight(scrapRequired - unit.weight);
-  if (availableScrapWeight !== null) {
-    finite(availableScrapWeight, "Available scrap metal", {min: 0});
-    if (availableScrapWeight + 1e-9 < scrapRequired) {
-      throw new Error(`Patching 1 point of ${facing} metal armor requires ${scrapRequired} lbs of scrap metal (${availableScrapWeight} lbs available).`);
+  if (availableScrap !== null) {
+    finite(availableScrap, "Available scrap metal", {min: 0});
+    if (availableScrap + 1e-9 < scrapRequired) {
+      throw new Error(`Patching 1 point of ${facing} metal armor requires ${scrapRequired} lbs of scrap metal (${availableScrap} lbs available).`);
     }
   }
   return {

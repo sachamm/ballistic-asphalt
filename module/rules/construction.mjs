@@ -22,7 +22,7 @@ import {droppedCargo,onRack,rackErrors} from "./cargo-racks.mjs";
 import {stationErrors} from "./earth-station.mjs";
 import {convertibleErrors,convertibleSpaces} from "./convertible-top.mjs";
 import {pintleHardware} from "./pintle.mjs";
-import {lowTechVehicleErrors,validateLowTechMounts} from "./low-tech-campaign.mjs";
+import {LOW_TECH_GUNNER_SPACES,lowTechAdditionalMetalUnit,lowTechBaseHandlingClass,lowTechVehicleErrors,lowTechWeaponAvailability,lowTechWeaponKey,mountedHandWeaponSpaces,mountedOnLowTechMount,validateLowTechMounts} from "./low-tech-campaign.mjs";
 import {crewSealErrors} from "./crew-seal.mjs";
 import {sunroofErrors} from "./sunroof.mjs";
 import {turretCapacity as bodyTurretCapacity} from "./turrets.mjs";
@@ -342,7 +342,7 @@ export function construction(options) {
   errors.push(...mount.errors);
   const body=options.body??"midsize";
   errors.push(...crewSealErrors(options.items??[],body));
-  errors.push(...validateLowTechMounts({body,armor:options.armor,items:options.items??[]}));
+  errors.push(...validateLowTechMounts({body,armor:options.armor,metal:options.metal,items:options.items??[]}));
   if(options.lowTech===true)errors.push(...lowTechVehicleErrors(options,options.items??[]));
   const items=reserveFakeTurrets(options.items??[],body,options.trailerConversion,errors);
   const stats=vehicleConstruction({...options,items:fittings.length?[...items,...fittings]:items});
@@ -354,7 +354,7 @@ export function construction(options) {
   return stats;
 }
 
-function vehicleConstruction({ cabExtension = 0, camperShell = false, bed = "", cabDoors = false, bedBox = false, bedBoxArmor = {}, bedBoxMetal = {}, trailerConversion = "", hitch = "", hitchRelease = "", hitchArmor = 0, towedWeight = 0, towedTireMismatch = false, trailerFrontWheels = 0, kingpin = "standard", fifthWheelGuard = 0, sleeperAreas = 0, wheelRamps = false, assaultRamp = false, emergencyPlate = false, windjammer = false, windjammerArmor = 0, windjammerRetract = false, coupledRig = false, boatTop = "none", boatDeck = false, propellers = null, jetDrive = false, hydrofoils = false, metalHydrofoils = false, twinHull = false, weightedKeel = false, oars = 0, thrustFans = 3, turbofans = false, skirtType = "standard", skirts = null, skirtFireproof = false, skirtGuards = [], fanArmor = [], fanArmorType = "plastic", verticalStabilizer = false, stowaway = false, cacr = false, extraMainBlades = 0, extraTailBlades = 0, improvedTail = false, maneuverFoils = 0, pontoons = false, retractableLandingGear = false, mainRotorArmor = 0, tailRotorArmor = 0, grasshopper = false, body = "midsize", chassis = "standard", suspension = "heavy", plant, enginePosition = "rear", tire = "resistant", rearTires, wheelTires=[], wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, windShell = false, windShellArmor = 0, windShellState = {}, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+function vehicleConstruction({ lowTech = false, cabExtension = 0, camperShell = false, bed = "", cabDoors = false, bedBox = false, bedBoxArmor = {}, bedBoxMetal = {}, trailerConversion = "", hitch = "", hitchRelease = "", hitchArmor = 0, towedWeight = 0, towedTireMismatch = false, trailerFrontWheels = 0, kingpin = "standard", fifthWheelGuard = 0, sleeperAreas = 0, wheelRamps = false, assaultRamp = false, emergencyPlate = false, windjammer = false, windjammerArmor = 0, windjammerRetract = false, coupledRig = false, boatTop = "none", boatDeck = false, propellers = null, jetDrive = false, hydrofoils = false, metalHydrofoils = false, twinHull = false, weightedKeel = false, oars = 0, thrustFans = 3, turbofans = false, skirtType = "standard", skirts = null, skirtFireproof = false, skirtGuards = [], fanArmor = [], fanArmorType = "plastic", verticalStabilizer = false, stowaway = false, cacr = false, extraMainBlades = 0, extraTailBlades = 0, improvedTail = false, maneuverFoils = 0, pontoons = false, retractableLandingGear = false, mainRotorArmor = 0, tailRotorArmor = 0, grasshopper = false, body = "midsize", chassis = "standard", suspension = "heavy", plant, enginePosition = "rear", tire = "resistant", rearTires, wheelTires=[], wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, windShell = false, windShellArmor = 0, windShellState = {}, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body");
   if (isHelicopterBody(body)) {
     const heliPlant = plant === undefined ? helicopterDefaultPlant(body) : plant;
@@ -454,7 +454,8 @@ function vehicleConstruction({ cabExtension = 0, camperShell = false, bed = "", 
   const racing = isRacingBody(body) ? RACING_BODIES[body] : null;
   const suspensionCost = carTrailer || racing || oversized ? 0 : (small ? [0,1,2,3] : [0,1,1.5,5])[suspensionIndex];
   // A bus has the one suspension its price includes, at handling class 1 (p. 64).
-  let handlingClass = carTrailer ? 0 : tractor ? (coupledRig || towedWeight > 0 ? TRACTOR_COUPLED_HC : TRACTOR_SOLO_HC) : oversized ? OVERSIZED_HANDLING_CLASS : racing ? racing.handling : (small ? [0,1,2,2] : [1,2,3,2])[suspensionIndex] + (body === "subcompact" ? 1 : 0) + (reversed && trike ? 1 : 0);
+  // Dueltrack p. 14: low-tech vehicles have base HC 1 (HC 0 for vans).
+  let handlingClass = lowTech ? lowTechBaseHandlingClass(body) : carTrailer ? 0 : tractor ? (coupledRig || towedWeight > 0 ? TRACTOR_COUPLED_HC : TRACTOR_SOLO_HC) : oversized ? OVERSIZED_HANDLING_CLASS : racing ? racing.handling : (small ? [0,1,2,2] : [1,2,3,2])[suspensionIndex] + (body === "subcompact" ? 1 : 0) + (reversed && trike ? 1 : 0);
   // A long body's ten places all count (module/rules/armor-locations.mjs). A truck's cab has six of its twelve; the
   // bed's are priced with the bed.
   const hullFacings = truck ? CAB_FACINGS : bodyFacings(body);
@@ -478,8 +479,11 @@ function vehicleConstruction({ cabExtension = 0, camperShell = false, bed = "", 
     if(towedTireMismatch)handlingClass--;
     if(trike&&reversed)handlingClass=Math.min(3,handlingClass);
   }
-  let weight = frameWeight + plantWeight + wheelProfiles.reduce((sum,wheel)=>sum+wheel.weight,0) + armorPoints * armorWeight * weightFactor + metalPoints * armorWeight * 5 + 150 * crew + (bus ? BUS_PASSENGER_WEIGHT : 150) * passengers + (truck ? bedSums.weight + bedSums.armorWeight + boxSums.armorWeight : 0) + (boxSums && !truck ? boxSums.armorWeight : 0) + (hitchSums ? hitchSums.weight : 0) + guardSums.weight + kingpinSums.weight + rampSums.weight + plateSums.weight + jammerSums.weight;
-  let cost = frameCost * (1 + chassisCost + suspensionCost) + (reversed && trike ? baseCost * 0.5 : 0) + plantCost + wheelProfiles.reduce((sum,wheel)=>sum+wheel.cost,0) + (armorPoints * armorCost * costFactor + metalPoints * armorCost * metalCost) * slopeCost + (streamlined ? baseCost * STREAMLINE_COST : 0) + (wheels === 6 ? 100 : 0) + (truck ? bedSums.cost + bedSums.armorCost + boxSums.armorCost : 0) + (boxSums && !truck ? boxSums.armorCost : 0) + (hitchSums ? hitchSums.cost : 0) + guardSums.cost + kingpinSums.cost + rampSums.cost + plateSums.cost + jammerSums.cost;
+  const lowTechMetal = lowTech ? lowTechAdditionalMetalUnit({cost: armorCost, weight: armorWeight}) : null;
+  const bodyMetalWeight = lowTechMetal ? metalPoints * lowTechMetal.weight : metalPoints * armorWeight * 5;
+  const bodyMetalCost = lowTechMetal ? metalPoints * lowTechMetal.cost : metalPoints * armorCost * metalCost;
+  let weight = frameWeight + plantWeight + wheelProfiles.reduce((sum,wheel)=>sum+wheel.weight,0) + armorPoints * armorWeight * weightFactor + bodyMetalWeight + 150 * crew + (bus ? BUS_PASSENGER_WEIGHT : 150) * passengers + (truck ? bedSums.weight + bedSums.armorWeight + boxSums.armorWeight : 0) + (boxSums && !truck ? boxSums.armorWeight : 0) + (hitchSums ? hitchSums.weight : 0) + guardSums.weight + kingpinSums.weight + rampSums.weight + plateSums.weight + jammerSums.weight;
+  let cost = frameCost * (1 + chassisCost + suspensionCost) + (reversed && trike ? baseCost * 0.5 : 0) + plantCost + wheelProfiles.reduce((sum,wheel)=>sum+wheel.cost,0) + (armorPoints * armorCost * costFactor + bodyMetalCost) * slopeCost + (streamlined ? baseCost * STREAMLINE_COST : 0) + (wheels === 6 ? 100 : 0) + (truck ? bedSums.cost + bedSums.armorCost + boxSums.armorCost : 0) + (boxSums && !truck ? boxSums.armorCost : 0) + (hitchSums ? hitchSums.cost : 0) + guardSums.cost + kingpinSums.cost + rampSums.cost + plateSums.cost + jammerSums.cost;
   const camperShellCost=converted?Math.round(500*costFactor):0;
   if(converted) {
     cost+=camperShellCost;
@@ -489,8 +493,10 @@ function vehicleConstruction({ cabExtension = 0, camperShell = false, bed = "", 
   weight += shell.weight;
   cost += shell.cost;
   // A gunner's turret carries one gunner inside it (Compendium 1990 p. 82): that gunner takes no room in the body.
+  // Dueltrack p. 14: in a low-tech campaign, gunners take 1 space each while drivers still take 2.
   const mannedTurret = items.map(item => item.system ?? item).find(data => data.kind === "turret" && data.manned === true && data.location !== "cargo");
-  let usedSpaces = plantSpaces + crew * 2 + tripodOperators - (mannedTurret && gunners > 0 ? GUNNER_TURRET.gunnerSpaces : 0) + (isSleeperTractor(body) ? sleeperAreas * SLEEPER_AREA_SPACES : 0) + rampSums.spaces + plateSums.spaces + jammerSums.spaces;
+  const crewSpaces = lowTech ? (crew - gunners) * 2 + gunners * LOW_TECH_GUNNER_SPACES : crew * 2;
+  let usedSpaces = plantSpaces + crewSpaces + tripodOperators - (mannedTurret && gunners > 0 ? GUNNER_TURRET.gunnerSpaces : 0) + (isSleeperTractor(body) ? sleeperAreas * SLEEPER_AREA_SPACES : 0) + rampSums.spaces + plateSums.spaces + jammerSums.spaces;
   const mountSpaces = Object.fromEntries([...bodyFacings(body), ...TURRET_MOUNTS].map(mount => [mount,0]));
   let cargoUsed = 0;
   // Of that, what the weapons and the turret fixed to a truck's bed take, and the weapons' share of it.
@@ -592,13 +598,25 @@ function vehicleConstruction({ cabExtension = 0, camperShell = false, bed = "", 
     const primarySelector = data.roundSelector && !launcher ? ROUND_SELECTOR : {cost: 0, weight: 0};
     const primaryAmmoWeight = (launcher ? grenadeRoundsWeight(primaryRounds, ammo, {auto: autoLauncher}) : primaryLoad.weight) + primarySelector.weight;
     const primaryAmmoCost = (launcher ? grenadeRoundsCost(primaryRounds, ammo, {auto: autoLauncher}) : primaryLoad.cost) + primarySelector.cost;
+    let rarityExtraCost = 0;
+    if (lowTech && item.type === "weapon" && data.location !== "cargo" && !data.personal) {
+      const avail = lowTechWeaponAvailability(lowTechWeaponKey(item));
+      if (!avail.available) guardErrors.push(`${item.name ?? data.kind} is not available in a low-tech campaign.`);
+      else if (avail.costMultiplier > 1) rarityExtraCost = (nonnegative(data.cost ?? 0, "Equipment cost") + primaryAmmoCost) * (avail.costMultiplier - 1);
+    }
     weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + decoyWeight + spikeWeight + bladeWeight + cageWeight + shockWeight + aeroWeight + guard.weight + primaryAmmoWeight) * count;
-    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + decoyCost + spikeCost + bladeCost + cageCost + brakeCost + shockCost + aeroCost + guard.cost + primaryAmmoCost) * count;
+    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + rarityExtraCost + ramCost + decoyCost + spikeCost + bladeCost + cageCost + brakeCost + shockCost + aeroCost + guard.cost + primaryAmmoCost) * count;
     const cover = item.type==="weapon" ? installedCover(data) : {cost:0,weight:0,space:0};
     cost += cover.cost * count;
     fittedGearCost += cover.cost * count;
     weight += cover.weight * count;
-    const space = (cover.space + (data.kind==="convertibleTop"&&data.location!=="cargo"?convertibleSpaces(body,spaces):nonnegative(data.spaces ?? 0, "Equipment space"))) * count;
+    const lowTechMount = item.type === "weapon" && data.location !== "cargo" ? mountedOnLowTechMount(items, item.id ?? item._id) : null;
+    const baseItemSpace = lowTechMount?.kind === "ringMount"
+      ? 0
+      : lowTechMount?.kind === "articulatedMount" && data.personal
+        ? mountedHandWeaponSpaces("articulatedMount", data.ge ?? 0)
+        : data.kind==="convertibleTop"&&data.location!=="cargo"?convertibleSpaces(body,spaces):nonnegative(data.spaces ?? 0, "Equipment space");
+    const space = (cover.space + baseItemSpace) * count;
     // Cargo hung on a cargo rack is outside the body: the rack has its own eight spaces.
     if (data.location === "cargo") { if (!onRack(item) && !inCarrier(item)) cargoUsed += space; }
     // A weapon in a pod is outside the body: it takes no interior space and none of a facing's share.
@@ -662,7 +680,7 @@ function vehicleConstruction({ cabExtension = 0, camperShell = false, bed = "", 
   // A reversed trike has one space fewer (p. 54).
   const usableSpaces = spaces - (reversed && trike ? 1 : 0);
   if(sidecarItems.some(item=>fuelTankItem(item)||(item.system??item).kind==="laserBattery"))tankErrors.push("Install fuel tanks and laser batteries in the main vehicle, not on a sidecar.");
-  if (body === "van" || (body === "pickup" && weight > 5500)) handlingClass--;
+  if (!lowTech && (body === "van" || (body === "pickup" && weight > 5500))) handlingClass--;
   const activeItems = sidecarAttached ? items : mainItems;
   handlingClass+=equipmentHandling(activeItems.map(item=>({system:item.system??item})),conditions,speed,{...shellDesign,reversed});
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;

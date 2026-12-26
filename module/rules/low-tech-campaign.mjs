@@ -73,7 +73,7 @@ export function ringMountBlocksOtherVehicular(firedRingMountThisTurn) {
 }
 
 // Construction checks for articulated and ring mounts (Dueltrack p. 14).
-export function validateLowTechMounts({body = "midsize", armor = {}, items = []} = {}) {
+export function validateLowTechMounts({body = "midsize", armor = {}, metal = {}, items = []} = {}) {
   const errors = [];
   const active = items.filter(item => (item.system ?? item)?.location !== "cargo");
   const articulated = active.filter(item => (item.system ?? item)?.kind === "articulatedMount");
@@ -86,8 +86,8 @@ export function validateLowTechMounts({body = "midsize", armor = {}, items = []}
     errors.push("A vehicle may fit at most one ring mount.");
   }
   if (rings.length > 0) {
-    const topPlastic = Number(armor?.top?.max ?? armor?.top?.value ?? 0) || 0;
-    const topMetal = Number(armor?.top?.metalMax ?? armor?.top?.metal ?? 0) || 0;
+    const topPlastic = Number(typeof armor?.top === "number" ? armor.top : (armor?.top?.max ?? armor?.top?.value ?? 0)) || 0;
+    const topMetal = Number(typeof metal?.top === "number" ? metal.top : (armor?.top?.metalMax ?? armor?.top?.metal ?? 0)) || 0;
     if (topPlastic > 0 || topMetal > 0) {
       errors.push("A vehicle with a ring mount may not carry top armor.");
     }
@@ -109,6 +109,35 @@ export function lowTechWeaponAvailability(key) {
   if (RARE_WEAPONS.has(name)) return {available: true, rarity: "rare", costMultiplier: 2};
   if (VERY_RARE_WEAPONS.has(name)) return {available: true, rarity: "veryRare", costMultiplier: 4};
   return {available: false, rarity: "unavailable", costMultiplier: null};
+}
+
+// Identifies the low-tech rarity key for a vehicle weapon item from its kind/name/stats.
+export function lowTechWeaponKey(item) {
+  const data = item?.system ?? item ?? {};
+  const kind = String(data.kind ?? "");
+  if (["oil", "spikes", "flame", "smoke", "mine", "burningOil"].includes(kind)) return kind;
+  if (kind !== "projectile") return kind;
+  if (data.disposable && data.repairClass === "rocket" && data.damage === "3d6") return "heavyRocket";
+  if (data.repairClass === "rocket" && !data.disposable && data.damage === "2d6") return "rocketLauncher";
+  const label = String(item?.name ?? "").toLowerCase();
+  if (/rotary|vulcan/.test(label)) return "vulcan";
+  if (/machine gun/.test(label)) return "mg";
+  if (/recoilless/.test(label)) return "recoilless";
+  if (/anti-tank|anti-armor/.test(label)) return "atg";
+  return "";
+}
+
+// Returns the installed articulated or ring mount that carries `weaponId`, or null.
+export function mountedOnLowTechMount(items = [], weaponId) {
+  if (!weaponId) return null;
+  for (const item of items) {
+    const data = item?.system ?? item;
+    if (data?.location === "cargo") continue;
+    if ((data?.kind === "articulatedMount" || data?.kind === "ringMount") && Array.isArray(data.linkMembers) && data.linkMembers.includes(weaponId)) {
+      return {mount: item, kind: data.kind};
+    }
+  }
+  return null;
 }
 
 // Dueltrack p. 17: additional metal armor in a low-tech campaign costs 5x and

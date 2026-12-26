@@ -29,6 +29,43 @@ export function lowTechCampaignOn() {
   }
 }
 
+// Links an installed weapon to an installed articulated or ring mount between encounters (Dueltrack p. 14).
+export async function configureLowTechMount(actor, payload, state, user) {
+  if (!user?.isGM && !actor.testUserPermission?.(user, "OWNER")) {
+    throw new Error("You must own this vehicle to configure its weapon mount.");
+  }
+  assertSupportedRecord(actor);
+  if (actor.type !== "vehicle") throw new Error("Choose a vehicle with an articulated or ring mount.");
+  if (state?.active) throw new Error("Configure weapon mounts between encounters.");
+  requireAllowedSource("Low-tech weapon mount", LOW_TECH_SOURCE, worldPublications());
+  const mount = actor.items.get(payload.itemId);
+  if (!mount || !["articulatedMount", "ringMount"].includes(mount.system.kind) || mount.system.location === "cargo") {
+    throw new Error("Choose an installed articulated or ring mount.");
+  }
+  const weaponId = payload.weaponId ? String(payload.weaponId) : "";
+  const updates = [{_id: mount.id, "system.linkMembers": weaponId ? [weaponId] : []}];
+  if (weaponId) {
+    const weapon = actor.items.get(weaponId);
+    if (!weapon || weapon.type !== "weapon" || weapon.system.location === "cargo") {
+      throw new Error("Choose an installed weapon to mount.");
+    }
+    const existing = actor.items.contents.find(item =>
+      item.id !== mount.id && ["articulatedMount", "ringMount"].includes(item.system.kind) &&
+      item.system.location !== "cargo" && item.system.linkMembers?.includes(weaponId)
+    );
+    if (existing) throw new Error(`${weapon.name} is already linked to another low-tech mount.`);
+    if (mount.system.kind === "ringMount") {
+      const facing = RING_MOUNT_FACINGS.includes(mount.system.mount) ? mount.system.mount : "front";
+      updates.push({_id: weapon.id, "system.mount": facing});
+    }
+  }
+  const saved = await actor.update({items: updates});
+  if (!saved) throw new Error(`${actor.name}: the mount configuration was not saved.`);
+  return weaponId
+    ? `${actor.name}: linked ${actor.items.get(weaponId)?.name ?? "weapon"} to ${mount.name}.`
+    : `${actor.name}: cleared ${mount.name}.`;
+}
+
 // Swings an installed ring mount up to 90 degrees once per turn during an encounter,
 // or sets its starting facing between encounters (Dueltrack p. 14).
 export async function rotateRingMount(actor, payload, state, user) {
@@ -54,7 +91,14 @@ export async function rotateRingMount(actor, payload, state, user) {
       throw new Error(`A ring mount may swing at most 90 degrees per turn (cannot rotate from ${currentFacing} directly to ${targetFacing}).`);
     }
   }
-  const update = {items: [{_id: item.id, "system.mount": targetFacing}]};
+  const itemUpdates = [{_id: item.id, "system.mount": targetFacing}];
+  for (const weaponId of item.system.linkMembers ?? []) {
+    const weapon = actor.items.get(weaponId);
+    if (weapon && weapon.type === "weapon" && weapon.system.location !== "cargo") {
+      itemUpdates.push({_id: weapon.id, "system.mount": targetFacing});
+    }
+  }
+  const update = {items: itemUpdates};
   if (state?.active && targetFacing !== currentFacing) {
     update["system.turnState.ringMountTurn"] = key;
   }
