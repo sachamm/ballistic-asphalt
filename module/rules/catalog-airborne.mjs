@@ -62,6 +62,12 @@ export function readCatalogFlight(value) {
   return value;
 }
 export const isCatalogFlight=record=>record?.rules===CATALOG_FLIGHT;
+/**
+ * The difficulty a flight has taken in the air so far (p. 152): hazards met in the air are not rolled when they
+ * happen but kept, as {flight, total}, and added to the landing's single hazard. A total kept for another flight
+ * does not count.
+ */
+export const airDifficulty=(kept,record)=>kept&&typeof kept==="object"&&typeof record?.id==="string"&&record.id.length>0&&kept.flight===record.id&&Number.isInteger(kept.total)&&kept.total>0?kept.total:0;
 /** Whether a saved flight is a fall under these rules: one that left an edge or its support, not a ramp. */
 export const isCatalogFall=record=>isCatalogFlight(record)&&record.kind==="fall";
 
@@ -105,13 +111,13 @@ export function catalogMove(record,{kind},stamp) {
  * The landing of a flight, without dice (p. 152): the pitch it comes down at, what it lands on, the hazard's
  * difficulty and the collision speed with its dice. `slope` is the landing ground's, in degrees along the travel;
  * `cycle` turns the other way in the air; `askew` says the counter does not point the way it travels; `water` says
- * it lands in water. Heavy-duty shocks take their 10 mph off the collision here; their 1 off the hazard is taken
+ * it lands in water; `airborne` is the difficulty of every hazard it took in the air, added to this one. Heavy-duty shocks take their 10 mph off the collision here; their 1 off the hazard is taken
  * where the control roll is made, like any other hazard's.
  */
-export function catalogLanding(record,{slope=0,cycle=false,heavyShocks=false,water=false,askew=false}={}) {
+export function catalogLanding(record,{slope=0,cycle=false,heavyShocks=false,water=false,askew=false,airborne=0}={}) {
   choice(slope,CATALOG_LANDING_SLOPES,"landing slope");
   const pitch=pitchAfter({pitch:record.angle,speed:record.speed,phases:record.phases-1,cycle});
-  const hazard=landingHazard({downward:record.downward,slope,pitch,askew}),on=landingAttitude({slope,pitch}).on;
+  const hazard=landingHazard({downward:record.downward,slope,pitch,askew,airborne}),on=landingAttitude({slope,pitch}).on;
   const collisionSpeed=landingCollisionSpeed({downward:record.downward,onWheels:on==="wheels",heavyShocks,water});
   return {pitch,slope,on,difference:hazard.difference,difficulty:hazard.difficulty,collisionSpeed,dice:ramDice(collisionSpeed)};
 }

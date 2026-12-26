@@ -10,12 +10,16 @@ import {applyFundsTransaction} from "./funds.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import {gasEngineOf} from "../rules/gasoline.mjs";
 import {fuelService} from "./fuel-supply.mjs";
+import {solarCharge} from "./solar-panel.mjs";
 
-export const POWER_OPERATIONS=Object.freeze(["recharge","trip","refuel","upkeep","refillBoost","rechargeCapacitor"]);
+export const POWER_OPERATIONS=Object.freeze(["recharge","trip","refuel","upkeep","refillBoost","rechargeCapacitor","solarCharge"]);
 export async function powerService(actor,payload) {
   assertSupportedRecord(actor);
   // A surge capacitor is recharged on its own, whatever state the plant is in (Compendium 1990 p. 51).
   if(payload.operation==="rechargeCapacitor"){const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});service.log??=[];return rechargeCapacitors(actor,service);}
+  // Solar panels charge whatever holds the vehicle's power units: a plant, or a combustion-engined vehicle's beam
+  // batteries (Compendium 1990 p. 91).
+  if(payload.operation==="solarCharge")return solarCharge(actor,payload);
   // A combustion engine burns fuel on a trip, buys fuel, and recharges only its beam battery (issue #28).
   if(gasEngineOf(actor.items.contents))return fuelService(actor,payload);
   if(payload.operation==="refuel")throw new Error("Only a combustion-engined vehicle takes on fuel.");

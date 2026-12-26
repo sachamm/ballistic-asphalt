@@ -1,0 +1,45 @@
+{{! SPDX-License-Identifier: GPL-3.0-only }}
+{{!-- record-body supplies the audited button palette, disabled styling and dual focus ring. --}}
+<section class="record-body ba-fight-awards" aria-labelledby="ba-fight-awards-heading">
+  <h2 id="ba-fight-awards-heading">What the fight earned{{#if fight.scene}}: {{fight.scene}}{{/if}}</h2>
+  {{#if reports}}<div class="ba-controls"><label>Finished fight<select name="fight">{{#each reports}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label></div>{{/if}}
+  {{#if fight}}
+  <p>The game worked this out from what happened. Correct whatever is wrong; the awards follow. Nothing is saved until you record it.</p>
+  <section class="ba-panel" aria-labelledby="ba-fight-awards-event"><h3 id="ba-fight-awards-event">The fight</h3>
+    <div class="ba-controls">
+      <label>Kind<select name="kind">{{#each fight.kinds}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+      {{#if fight.road}}<label>Seen by a TV crew<select name="seen">{{#each fight.seen}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+      {{#if fight.showChance}}<label>Chances in 6 of a crew here<input type="number" name="chance" min="0" max="6" step="1" value="{{fight.chance}}"></label>{{/if}}{{/if}}
+    </div>
+    <p>{{fight.counted}}</p><p>{{fight.winner}}</p>
+  </section>
+  {{#if fight.vehicles.length}}<section class="ba-panel" aria-labelledby="ba-fight-awards-vehicles"><h3 id="ba-fight-awards-vehicles">Vehicles</h3>
+    <p>Vehicles with the same side are allies. One with no side is on its own.</p>
+    {{#each fight.vehicles}}<fieldset><legend>{{name}}</legend><div class="ba-controls">
+      <label>Side<input type="text" name="vehicle.{{index}}.side" value="{{side}}" maxlength="60" placeholder="On its own"></label>
+      <label>Result<select name="vehicle.{{index}}.result">{{#each results}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+      <label>If beaten, by<select name="vehicle.{{index}}.by">{{#each credits}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+    </div></fieldset>{{/each}}
+  </section>{{/if}}
+  <section class="ba-panel" aria-labelledby="ba-fight-awards-people"><h3 id="ba-fight-awards-people">Awards</h3>
+    {{#each fight.people}}<fieldset><legend>{{name}}</legend>
+      <p><strong>Gets: {{totals}}</strong></p>
+      {{#each lines}}<label class="ba-fight-line"><input type="checkbox" name="keep.{{../index}}.{{ref}}"{{#if kept}} checked{{/if}}> {{text}}</label>{{/each}}
+      <details data-person="{{index}}"{{#if open}} open{{/if}}><summary>Correct or add</summary><div class="ba-controls">
+        <label>Side<input type="text" name="person.{{index}}.side" value="{{side}}" maxlength="60" placeholder="Their vehicle's, or their own"></label>
+        <label>Came out<select name="person.{{index}}.fate">{{#each fates}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+        {{#if foot}}<label>On foot<select name="person.{{index}}.result">{{#each results}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+        <label>If downed, by<select name="person.{{index}}.by">{{#each credits}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>{{/if}}
+        {{#each judged}}{{#if fixed}}<label><input type="checkbox" name="judged.{{../index}}.{{key}}"{{#if value}} checked{{/if}}> {{label}}</label>{{else}}<label>{{label}}<input type="number" name="judged.{{../index}}.{{key}}" min="0" max="{{max}}" step="1" value="{{value}}"></label>{{/if}}{{/each}}
+        <label>The table's vote (prestige, up to {{tableMax}})<input type="number" name="table.{{index}}" min="0" max="{{tableMax}}" step="1" value="{{table}}"></label>
+        <label>Adjust prestige by<input type="number" name="adjust.{{index}}.prestige" step="1" value="{{adjust.prestige}}"></label>
+        <label>Adjust general points by<input type="number" name="adjust.{{index}}.general" step="1" value="{{adjust.general}}"></label>
+        <label>Adjust a skill's points by<input type="number" name="adjust.{{index}}.specific" step="1" value="{{adjust.specific}}"></label>
+        <label>Skill to adjust<select name="adjust.{{index}}.skill">{{#each adjust.skills}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+      </div></details>
+    </fieldset>{{/each}}
+  </section>
+  <p class="ba-error" data-fight-error role="alert" aria-atomic="true"></p>
+  <div class="ba-buttons"><button type="button" data-action="record">Record these awards</button><button type="button" data-action="drop">Drop this report</button></div>
+  {{else}}<p>No finished fight has awards waiting.</p>{{/if}}
+</section>

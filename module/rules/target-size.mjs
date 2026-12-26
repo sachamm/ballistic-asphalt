@@ -27,7 +27,7 @@ const TRUCK=row(0,0,1,0,-2);
 export const TRUCK_TARGET_SIZES=Object.freeze({cabOverEngine:TRUCK,cabLongHood:TRUCK});
 
 // Parts aimed at with no facing: an attack ignores the chosen facing for them, so it can't decide their size.
-const PARTS_WITHOUT_FACING=Object.freeze(["turret","searchlight","rack","station"]);
+const PARTS_WITHOUT_FACING=Object.freeze(["turret","searchlight","rack","station","solarPanel"]);
 
 // `side`: the facing picked as the target, which decides front, side or rear (Sacha, 2026-12-25, #293). `firerArc`:
 // the target's arc the firer is in, which decides where no facing is picked (our reading): the parts above, an attack

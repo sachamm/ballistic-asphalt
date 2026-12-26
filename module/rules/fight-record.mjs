@@ -78,13 +78,17 @@ export function updateFight(fight,{vehicles=[],people=[],attacks=[],struck=[],tu
 // Whether the fight had an exchange between foes at all: one without has nothing to award.
 export const foughtAtAll=fight=>(fight?.attacks?.length??0)>0;
 
-/** A finished fight's facts, in the form fightAwards() takes, with what is still the GM's to correct at its usual value. */
-export function fightFacts(fight) {
+/** A finished fight's facts, in the form fightAwards() takes, with what is still the GM's to correct at its usual
+ * value. `details` are kept with them: the scene's name, the kind of fight and the TV crew roll. */
+export function fightFacts(fight,details={}) {
   const ridden=new Set(fight.vehicles.flatMap(entry=>entry.crew));
   return {
-    id:fight.id,
-    vehicles:fight.vehicles.map(entry=>({id:entry.key,name:entry.name,side:entry.side,crew:[...entry.crew],aboard:[...entry.aboard],driver:entry.driver,gunners:[...entry.gunners],out:entry.out?{reason:entry.out.reason,by:entry.out.by,aboard:entry.out.aboard}:null,left:false,working:entry.working,salvageable:Boolean(entry.out)&&!entry.wreck})),
-    people:fight.people.map(entry=>({id:entry.key,name:entry.name,side:entry.side,prestige:entry.prestige,kills:entry.kills,hurt:entry.health<entry.start,dead:entry.dead,death:"ordinary",ride:entry.ride,onFoot:entry.foot&&!ridden.has(entry.key),footAttack:entry.footAttack,out:entry.out?{by:entry.out.by}:null,left:false,quit:entry.quit})),
+    id:fight.id,...details,
+    vehicles:fight.vehicles.map(entry=>({id:entry.key,name:entry.name,side:entry.side,crew:[...entry.crew],aboard:[...entry.aboard],driver:entry.driver,gunners:[...entry.gunners],out:entry.out?{reason:entry.out.reason,by:entry.out.by,aboard:entry.out.aboard}:null,left:false,working:entry.working,salvageable:Boolean(entry.out)&&!entry.wreck,foe:entry.foe})),
+    people:fight.people.map(entry=>({id:entry.key,name:entry.name,side:entry.side,prestige:entry.prestige,kills:entry.kills,hurt:entry.health<entry.start,dead:entry.dead,death:"ordinary",ride:entry.ride,onFoot:entry.foot&&!ridden.has(entry.key),footAttack:entry.footAttack,out:entry.out?{by:entry.out.by}:null,left:false,quit:entry.quit,foot:entry.foot,foe:entry.foe})),
     attacks:fight.attacks.map(({from,to})=>({from,to}))
   };
 }
+
+// Confirmed kills recorded so far, read from a character's own campaign log.
+export const confirmedKills=system=>(system.campaign?.log??[]).reduce((sum,entry)=>sum+(Number.isInteger(entry?.confirmedKills)?entry.confirmedKills:0),0);

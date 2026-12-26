@@ -12,6 +12,7 @@ import {STREAMLINE_COST,SLOPE_ARMOR_COST,shapedSpaces,streamlinedTopSpeed,builtS
 import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,workingPods} from "./weapon-pods.mjs";
 import {droppedCargo,onRack,rackErrors} from "./cargo-racks.mjs";
 import {stationErrors} from "./earth-station.mjs";
+import {panelErrors} from "./solar-panel.mjs";
 import {areaLightMountError} from "./flares.mjs";
 import {CARRIER_KIND,carrierConstruction,carrierErrors,carrierTopSpeed,fittedCarrier,inCarrier} from "./car-top-carrier.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
@@ -601,6 +602,8 @@ export function construction({ bed = "", body = "midsize", chassis = "standard",
   if ((body === "pickup" || body === "van") && chassis === "extraHeavy" && wheels !== 6) errors.push("This chassis requires six wheels.");
   // A bus takes a turret of up to four spaces (Compendium 1990 p. 82).
   const turretCapacity = oversized ? 4 : body === "van" ? 3 : ["subcompact","trikeLight"].includes(body) || cycle ? 0 : ["compact","trikeMedium"].includes(body) ? 1 : 2;
+  // A solar panel goes on any vehicle that can carry a turret (Compendium 1990 p. 91).
+  errors.push(...panelErrors(items,{turret:turretCapacity>0}));
   const turrets=items.filter(item=>(item.system??item).kind==="turret"&&(item.system??item).location!=="cargo");
   // One turret, or two on a bus: one toward the front of its top and one toward the back (p. 64).
   const turretCount=turrets.reduce((count,item)=>count+((item.system??item).quantity??1),0);

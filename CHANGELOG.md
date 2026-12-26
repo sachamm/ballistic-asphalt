@@ -2,6 +2,11 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Under the optional Catalog from Hell jump and fall rule, a hazard met while
+  the vehicle is in the air (a hit, a collision) no longer has its own control
+  roll. Its difficulty is kept, shown on the sheet, and added to the landing's
+  single hazard, as the book has it. Classic jumps and falls are unchanged.
+
 - The optional Catalog from Hell rule now covers falls and drops over an edge
   as well as jumps, and its setting is named "Jumps and falls from Catalog
   from Hell (1992) (optional rule)". When on, a vehicle goes over an edge once
@@ -16,6 +21,12 @@
   napalm: its page (Compendium 1990 p. 77) does not allow them. A thrower
   already carrying them keeps working as before.
 
+- New equipment from the Compendium (p. 91): the solar panel. A crew member
+  puts the panels out or takes them in during a fight, one turn each way;
+  while out, a panel can be aimed at (-2) and is outside the top armor.
+  Between fights, hours of daylight add charge for free under Campaign
+  service: 20 power units a panel an hour, half under a partly cloudy sky.
+
 - New optional rule for the GM: jumps from Uncle Albert's Catalog from Hell
   (pp. 150-154). It is off by default and is listed in the settings once the
   world allows that book. When on, a ramp takes some speed and gives a climb,
@@ -27,14 +38,18 @@
 - The personal equipment and tripod weapon lists have a search box, like the
   vehicle equipment list.
 
-- The rules for what a fight earns are in: when a vehicle counts as beaten and by
-  whom, the skill points, and the prestige (Classic pp. 38-39, 41-43). The game
-  does not use them in play yet; the GM still enters awards by hand.
+- At the end of a fight the game works out what everyone earned: skill points,
+  general points, prestige and confirmed kills, with the bonus for a new ace
+  (Classic pp. 38-39, 41-43). A window shows the GM the list and why each award
+  is there. The GM can correct what happened, leave an award out or add one, and
+  records it all with one button. The TV crew roll for a road fight is made when
+  the encounter ends. A fight can also be recorded later, from "Fight awards" on
+  a sheet, or dropped. Earlier confirmed kills can be entered in the campaign
+  record. Totals already on a character stay as they are.
 
-- A fight now keeps a record of what its awards depend on: who drove and fired,
-  who attacked whom, and whose hit beat each vehicle or downed each person on
-  foot. Hits from mines, dropped fields, clouds and missiles are credited to
-  whoever launched them. Nothing is shown or awarded from it yet.
+- Optional rule, off by default: people on foot can look for cover in open
+  ground (AADA Atlas 4 p. 54). One die gives up to -4 to fire at them until they
+  leave that square, and looking carefully slows them for the turn.
 
 - Equipment has clearer names, such as "Machine gun", "Mine dropper" and "Roll
   cage", and every buy list shows the book and page after the name. A search
