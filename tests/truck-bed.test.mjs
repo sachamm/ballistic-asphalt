@@ -90,3 +90,12 @@ test("in play braking throws no die for the bed",async()=>{
   assert.doesNotMatch(await command("speed",record,{speed:35}),/open bed/);
   assert.deepEqual(dropped(record),[]);
 });
+
+test("magazines packed with a cargo item count in the spaces it takes on the bed",async()=>{
+  const record=await rig([["Barrels",4],["Girders",30]]);
+  const spare={name:"Spare gun",type:"weapon",system:{kind:"projectile",location:"cargo",weight:150,cost:1000,spaces:2,quantity:1,durability:{value:3,max:3},ammunition:{value:20,max:20},toHit:7,damage:"1d6",magazines:[{id:"m",ammunition:{value:0,max:20}}]}};
+  await record.createEmbeddedDocuments("Item",[spare]);
+  // 4 + 30 + (2 + 1) = 37 spaces, 17 over; six may stay: the barrels do, and the gun's three no longer fit.
+  const report=await command("hazard",record,{difficulty:3});
+  assert.match(report,/open bed 17 spaces over its safe load, 1d6 3 against 3: the load falls, 2d6 6 spaces may stay \(4 do\); fallen: Girders, Spare gun/);
+});
