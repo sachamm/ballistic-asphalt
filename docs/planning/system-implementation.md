@@ -69,12 +69,14 @@ order. A disputed rule blocks only the affected operation and its dependents.
   declaration, phase settlement and a conditional miss run against current code and
   fail when a write is omitted or a cost is charged twice (#303). Their expected
   values were written by hand from the fixture, not by a referee.
+  The [December 26 legality and preview matrix](../public-movement-timing.md)
+  at `a86bd140` covers both baseline sizes and five 12/100 variants. Node and
+  isolated Chromium each passed all 48 reference cells. Raw samples are retained.
+  [Live checks](https://github.com/sachamm/ballistic-asphalt/issues/33#issuecomment-8084828132)
+  covered the traces, partial renders and the Chromium rendering matrix (#186).
 - **Left:**
-  - the legality and preview timing matrix on the current planner. The
-    [#97 figures](../public-movement-timing.md) are for the December 15 planner,
-    and the fixture has no terrain, water, rubble, jump or searchlight case. It
-    needs a quiet machine;
-  - the partial-render comparison, which needs a live Foundry runtime (#186);
+  - broader movement and geometry parity and a decision on retaining or deleting
+    `codex/33-baseline-traces`.
   - independently derived expected results, which need a rules checker other than
     the author (question 3 below).
 - **Accept when:** each trace runs against current code, the budgets in the reviewed
