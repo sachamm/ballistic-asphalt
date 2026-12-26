@@ -99,8 +99,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         armorType: new StringField({initial: "plastic"}),
         metalFinish: new StringField({initial: "plain", choices: ["plain", "reflective"]}),
         wheels: number({integer: true,min: 2,max: 10,initial: 4}),
-        // The side the driver sits on (Classic p. 51); no rule reads it. A vehicle saved without one is left-seated.
-        driverSide: new StringField({initial: "left", choices: ["left", "right"]}),
+        // The side the driver sits on (Classic p. 51); no rule reads it. Blank is left-seated, or a cycle, which has none.
+        driverSide: new StringField({initial: "", blank: true, choices: ["", "left", "right"]}),
         budget: number({min: 0}),
         steelbelt: flag(), radial: flag(), offroad: flag(), tireFireproof: flag(), slick: flag(), snowTire: flag(), reversed: flag(), streamlined: flag(), sloped: flag(), lightFrame: flag(), platinumCatalysts: flag(), superconductors: flag(), extraCells: flag(), highOutputCells: flag(),
         sidecar: new StringField({initial: "", blank: true}),
@@ -223,6 +223,8 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       fieldLoad:text(),
       // A mine layer whose mines carry proximity fuses (module/rules/proximity-fuses.mjs).
       proximityFuse:flag(),
+      // Phases after laying before this layer's fused mines arm; 0 is the usual 2 (set by a mechanic between fights).
+      fuseArming:count(),
       // A heavy-duty dispenser, whose counter is twice as long and wide (module/rules/equipment.mjs).
       heavyField:flag(), cloudBomb:flag(), groundField:text(),thrownField:text(),
       // A one-shot discharger fixed to the outside of its facing (module/rules/dischargers.mjs).

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {mergePath} from "./support/gameplay-fixture.mjs";
 import {foundryReceiptStore} from "../experiments/architecture/foundry-receipt-store.mjs";
 import {prepareReplay,replayEffects} from "../experiments/architecture/effect-replay.mjs";
 function document(value){
-  return {value:structuredClone(value),flags:{},writes:[],toObject(){return structuredClone(this.value);},getFlag(scope,key){return this.flags[key];},async update(changes){this.writes.push(changes);for(const [path,value]of Object.entries(changes)){if(path.startsWith("flags."))this.flags[path.split(".").at(-1)]=structuredClone(value);else {const parts=path.split(".");let target=this.value;for(const key of parts.slice(0,-1))target=target[key]??={};target[parts.at(-1)]=structuredClone(value);}}}};
+  return {value:structuredClone(value),flags:{},writes:[],toObject(){return structuredClone(this.value);},getFlag(scope,key){return this.flags[key];},async update(changes){this.writes.push(changes);for(const [path,value]of Object.entries(changes)){if(path.startsWith("flags."))mergePath(this.flags,path.split(".").at(-1),value);else mergePath(this.value,path,value);}}};
 }
 function fixture(){
   const journalDocument=document({}),actor=document({system:{turnState:{spent:0},speed:10}}),token=document({x:100,y:400});

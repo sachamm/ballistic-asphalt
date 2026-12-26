@@ -222,16 +222,18 @@ its line of fire in 3D, and a cloud matters only where that line actually
 passes through it. This replaces the earlier reading (Issue #210) that
 counted every cloud on the firer's level and none on any other.
 
-Classic gives no heights for weapons or clouds. Sacha confirmed these house
-values:
+Classic gives no heights for weapons or clouds. Sacha first confirmed house
+values of 3 ft for a vehicle's body and 5 ft for a turret, on every vehicle.
+**On December 25, 2026 Sacha replaced them with heights by body** (#37; see
+"Vehicle heights by body" below). The values now are:
 
-- A weapon fires from above its counter's own elevation: 3 ft for a
-  body-mounted weapon on a car, trike or cycle; 5 ft for a turret weapon or a
-  pedestrian's weapon. A hand weapon or tripod fired from inside a vehicle uses
-  the body height, 3 ft.
-- The point aimed at sits at the same heights for its target: 3 ft on a
-  vehicle (5 ft when its turret is targeted), 5 ft on a pedestrian, and the
-  firer's own elevation for a ground square.
+- A weapon fires from above its counter's own elevation: half its vehicle's
+  height for a body-mounted weapon, the vehicle's roof for a turret weapon,
+  and 5 ft for a pedestrian's weapon. A hand weapon or tripod fired from
+  inside a vehicle uses half that vehicle's height.
+- The point aimed at sits at the same heights for its target: half the
+  vehicle's height (its roof when its turret is targeted), 5 ft on a
+  pedestrian, and the firer's own elevation for a ground square.
 - Every cloud, whatever its kind, fills its footprint from the floor of the
   level it was laid on (`Level.elevation.bottom`) up to 10 ft above that
   floor. A cloud with no recorded level, or recorded on every level of a
@@ -257,11 +259,13 @@ throws and launches and searchlight beams, so every line through a cloud
 follows one rule:
 
 - A grenade is thrown or launched from the firer heights above: 5 ft for a
-  pedestrian's throw or a hand-held launcher, 3 ft for a throw from inside a
-  vehicle, and a vehicle launcher's mount height (3 ft, or 5 ft in a turret).
+  pedestrian's throw or a hand-held launcher, half the vehicle's height for a
+  throw from inside one, and a vehicle launcher's mount height (half the
+  vehicle's height, or its roof in a turret).
   Its line ends at the target square, taken at the firer's own elevation.
 - A searchlight shines from its mount height. Lamps record no mount, so a
-  searchlight uses the 3 ft body height unless it is recorded as turret-mounted.
+  searchlight uses half the vehicle's height unless it is recorded as
+  turret-mounted.
   The beam ends at the target's point, and the smoke-only check that refuses
   blinding through smoke uses the same 3D line.
 
@@ -1854,14 +1858,12 @@ replaces the earlier rule that a vehicle in the air passes over everything.
   the table finishes in that time, and it moves evenly between phases. A 1"
   fall is 15 ft up at the start, 11.25 ft after two phases, 7.5 after three,
   3.75 after four and down after five (`fallHeightFeet`).
-- *What it can hit.* A vehicle is 3 ft high and a person on foot 5 ft: the
-  heights Sacha confirmed for lines of fire (#225). A wall, fixed obstacle,
-  crash barrier or rubble is as high as its Region's saved elevation range.
-  **Sacha's ruling, December 25, 2026, pending separate work:** vehicles are
-  to use the Catalog From Hell's heights by body everywhere, lines of fire
-  included. That is not built here. Every vehicle's height in these rules is
-  read through `vehicleHeightFeet` (`module/rules/cloud-lines.mjs`), which
-  returns 3 ft for now, so that work can set the values in one place.
+- *What it can hit.* A vehicle is as high as its body (3.75 ft to 11.25 ft;
+  see "Vehicle heights by body") and a person on foot 5 ft. A wall, fixed
+  obstacle, crash barrier or rubble is as high as its Region's saved elevation
+  range. Until Sacha's ruling of December 25, 2026 was built, every vehicle
+  was 3 ft high. Every vehicle's height in these rules is read through
+  `vehicleHeightFeet` (`module/rules/cloud-lines.mjs`).
 - *Where the ground is.* A counter saved at the same elevation as the falling
   one stands on the ground below the drop, because many scenes save no
   elevations. Counters saved at different elevations are compared by those.
@@ -1938,7 +1940,8 @@ Our readings, for Sacha to confirm or change:
    rams them with the face that leads, a T-bone at its own speed. A falling
    vehicle that lost control still makes the D3 hazard check; a rolling or
    vaulting one does not.
-2. A vaulting vehicle is treated as 3 ft high however it is turned.
+2. A vaulting vehicle is treated as being as high as its body however it is
+   turned.
 3. The landing after a jump cut short still uses the takeoff speed and the
    full jump's hazard, as the landing rule already reads them from the record.
 4. A vault that hits something goes on at the speed it was left with. Whether
@@ -2261,6 +2264,69 @@ without ground are still the GM's: a fall cannot be recorded while the flight
 record exists, so jump-then-fall is not wired. Landing without a
 recorded takeoff keeps the PR #103 shortcut, using the sheet angle and the
 current speed.
+
+## Vehicle heights by body, December 25, 2026
+
+Sacha's ruling (#37, 2026-12-25): use the Catalog From Hell's vehicle heights
+everywhere, lines of fire included, in place of the single 3 ft. The source is
+Uncle Albert's Catalog From Hell (1992), p. 154, read from the page image and
+turned into feet at 15 ft to the inch. The rules are in
+`module/rules/vehicle-heights.mjs`; tests are in
+`tests/vehicle-heights.test.mjs`. Heights are always on: they are not part of
+the optional jumping rule set below and do not depend on the world allowing
+the publication.
+
+| Height | Bodies |
+| --- | --- |
+| 3.75 ft | cycles, trikes, subcompact, compact; the three racing bodies; a sidecar, as its cycle |
+| 5.625 ft | mid-size, sedan, luxury, station wagon |
+| 7.5 ft | pickup, camper, van; minibus |
+| 11.25 ft | ten-wheel truck cabs; 30 ft and 40 ft buses |
+
+The page lists the first three rows' car, cycle and trike bodies, and
+ten-wheelers. **Sacha's rulings of the same day** set the rest: the racing
+bodies and sidecars at 3.75 ft, the minibus at 7.5 ft, the two long buses at
+11.25 ft, and a person on foot stays 5 ft. The page's 15 ft for an 18-wheeler
+waits for that vehicle.
+
+**Where a weapon fires from and where a shot is aimed (Sacha's ruling).**
+Body weapons, and shots at the body or any part other than the turret, sit at
+half the vehicle's height. Turret weapons, and shots at the turret, sit at the
+roof. A compact gives 1.9 ft and 3.75 ft, a mid-size car 2.8 ft and 5.6 ft, a
+van 3.75 ft and 7.5 ft.
+
+**Firing over a vehicle (p. 154; Sacha's ruling: add it).** A vehicle in the
+line of fire normally blocks the shot. A turret weapon may fire over one that
+is shorter than both the firing vehicle and the target, at -2. The check is
+`canShootOver`, applied in `requireOpenLine`
+(`module/services/shot-conditions.mjs`) to aimed and automatic vehicle fire
+and to area sweeps; the report shows the modifier as `shootOver`.
+
+Readings of ours on that rule, for Sacha to confirm:
+
+1. "Taller" compares tops: each counter's saved elevation plus its height. A
+   compact on a deck 10 ft up is taller than a van on the road.
+2. The target may be a person on foot (5 ft) as well as a vehicle. A ground
+   square is never fired at over a vehicle.
+3. Several vehicles in the line can all be fired over if each is shorter; the
+   -2 is taken once.
+4. People on foot in the line still block. The page speaks only of vehicles.
+5. Only a vehicle's turret weapon qualifies. Hand weapons and tripods do not,
+   and neither does a missed shot that carries on to the next target or a
+   guided missile already in flight.
+6. A body with no height recorded here (a custom one, or a record with no
+   body) counts as 3.75 ft.
+
+What changes in play. On one level, shots between vehicles that can be built
+today (none taller than 7.5 ft) measure the same smoke as before, because
+every height stays under the 10 ft top of a cloud. A ten-wheeler's or long
+bus's turret, at 11.25 ft, will sit above it once those can be played. Between levels the smoke measured changes by a fraction
+of an inch. A falling or vaulting vehicle now has to be 3.75 ft up to
+clear a cycle or compact and 7.5 ft up to clear a van; before, 3 ft cleared
+any vehicle.
+
+Saved worlds are unchanged: a height is worked out from the body whenever it
+is needed, and no record stores one.
 
 ## Catalog From Hell jumping and falling (optional rule set), December 25, 2026
 
@@ -5741,9 +5807,8 @@ the rule-computed landing roll and maximum range, and offers Fire only for a
 launcher with a valid, nonempty load; the timer input is checked only when the next
 round is timer-fused.
 
-Not yet covered: firing a hand-held launcher from inside a vehicle (the p. 34
-hand-weapon vehicle penalties and the p. 35 thrown-grenade mishap are not assumed
-to transfer), status payloads (#19), and live Foundry verification.
+The launcher's live Foundry checks passed on December 25, 2026 (14.371): clips and
+their reload, firing from a vehicle (#16), and the status payloads (#19).
 `tests/personal-grenade-launcher.test.mjs` covers the rules, saved workflows,
 sheet input grouping and failed-write recovery.
 
@@ -7367,8 +7432,8 @@ Implementation choices:
 - Walls are classified as for concussion: see-through when sight is None or
   Limited, or Proximity or Distance with a sight threshold; solid otherwise.
 - The cloud check traces from the blast, on the floor of the grenade's own
-  level, to a person's eyes: 5 ft above their counter for someone on foot, the
-  vehicle body height for people aboard. Any length of smoke or paint on that
+  level, to a person's eyes: 5 ft above their counter for someone on foot, half
+  the vehicle's height for people aboard. Any length of smoke or paint on that
   line blocks it, the smoke a burnt-out oil fire leaves included; burning oil
   does not.
 - Automatic fire keeps exactly what the searchlight rules give it (no blinded
@@ -11249,7 +11314,8 @@ Tests: `tests/field-guns.test.mjs`.
 ## Beacon mines, December 25, 2026 (Issue #27)
 
 Source: Compendium, second edition (1990), p. 80. Hidden in a world until its GM allows the publication. Entered
-as the underbody mine layer sold holding them: $200 and 5 lb a mine.
+as the underbody mine layer sold holding them: $200 and 5 lb a mine. The same layer with remote control is sold
+holding them too, at the same price (`remoteMineBeaconMines`): Classic p. 32 prices remote-only mines as plain ones.
 
 **The rule.** The load is `beacon` on the weapon and on the field it lays. The field harms nothing that crosses it
 and is never used up by a crossing. Helpers are in `module/rules/beacon-mines.mjs`.
@@ -11259,7 +11325,11 @@ and is never used up by a crossing. Helpers are in `module/rules/beacon-mines.mj
   at the field.
 - A laser-guided rocket whose beam is on its target rolls the same die for each live beacon field within 3 inches
   of its straight flight from the firer to the target, nearest the firer first. On a 1 or 2 it hits those mines
-  and not its target.
+  and not its target. A rocket with a burst then bursts at the field: one die on each exposed person on foot
+  within its burst radius of the counter, queued for the end of the phase with the volley's other damage.
+- Beacon mines from the layer with remote control only are laid switched off and draw nothing. The vehicle that
+  laid them switches them on by radio with the command that sets off remote mines. It is a firing action, rolls
+  nothing, and leaves the counter where it is. Once on, they stay on.
 - The damage each field takes is kept in the encounter. A field that has taken 5 points or more is dispersed: it is
   recorded as gone and its counter is removed once that is saved.
 
@@ -11273,12 +11343,31 @@ and is never used up by a crossing. Helpers are in `module/rules/beacon-mines.mj
 - "Any hit (or multiple hits)" is read as hits adding up across the encounter.
 - Rockets of one volley fly together: each is rolled against every field that was live when the volley was aimed,
   even one an earlier rocket of the same volley disperses.
-- Beacon mines are active from the moment they are laid. The page also allows switching them on by radio; that is
-  not built, and the remote-control command refuses a beacon field so that it is not removed by mistake.
-- Only the plain mine layer is sold with them, as the page's price is for its 5 lb mine.
+- Only the plain mine layer, with or without remote control, is sold with them, as the page's price is for its
+  5 lb mine.
+
+**Ruled by Sacha, 2026-12-25.** Asked about switching beacon mines on by radio and about the burst of a rocket
+drawn off to the field: yes to both. Both are built as described above. The other decisions listed here were
+confirmed the same day.
+
+**Our readings of the ruling, marked for Sacha.** The page says only that the mines are switched on when dropped
+or by radio.
+- Which it is goes by the layer: the plain layer and the dual-trigger layer lay them working; the layer with remote
+  control only lays them switched off. There is no choice at the moment of laying.
+- Switching on is a firing action for whoever does it, as setting off remote mines is (Classic p. 32).
+- Radio switches them on, never off again.
+- Only the vehicle that laid them can switch them on, and only in the encounter in which they were laid, as for
+  remote mines.
+- A working beacon field given to the remote command is refused and left alone.
+- The drawn-off rocket's burst reaches people on foot as any burst does. It adds nothing to the mines' damage
+  beyond the rocket's own hit.
+
+**Saved worlds.** A beacon field already on a scene carries no switched-off mark and is read as working, as
+before, whichever layer laid it; nothing is rewritten. Only beacon mines laid by a remote-only layer from now on
+start switched off (`beaconOff` on the field). Before this, no catalogue entry sold a remote layer with beacon
+mines.
 
 **Not built.**
-- The burst of a drawn-off rocket at the field (a drawn-off missile's burst is resolved).
 - Shooting at a beacon field with other weapons: fields cannot be aimed at.
 - Mixed loads and the mine thrower, as for the other mine loads.
 
@@ -11293,7 +11382,11 @@ no weight or space added.
 **The rule.** The layer carries `proximityFuse`; the field it lays carries the phase its fuse arms (`fuse.armsAt`).
 Helpers are in `module/rules/proximity-fuses.mjs`; `zoneEffect` takes `fused`.
 
-- A fused field is inert until it arms, two phases after it is laid.
+- A fused field is inert until it arms, two phases after it is laid unless the layer's time has been changed.
+- Between fights a mechanic can change a layer's arming time: an Easy job (`setFuseArming`, in
+  `module/services/fuse-arming.mjs`). It costs only the job's time. A success records the new time on the layer
+  (`fuseArming`), and every fused mine the layer lays from then on arms that many phases after it is laid. A failure
+  spends the time and changes nothing.
 - Armed, it answers a vehicle's whole counter, where other mines answer only its tires. A counter that touches the
   field sets it off with no die. A counter that passes within a quarter inch sets it off on 1 to 4 on one die.
 - A person on foot who steps onto an armed field sets it off. The mines go off where they lie: the tires within
@@ -11304,9 +11397,9 @@ Helpers are in `module/rules/proximity-fuses.mjs`; `zoneEffect` takes `fused`.
 - "Anything" that touches the counter is read as a vehicle's counter or a person on foot. Debris, obstacles and
   other counters do not set it off.
 - The page's quarter inch is measured from the vehicle's counter to the mine counter.
-- The arming time is the page's usual two phases. Changing it between fights, and different times for the mines
-  of one layer, are not built.
-- The fuse is on the layer for all its mines. Fused and unfused mines are not mixed in one layer.
+- The arming time is the page's usual two phases until a mechanic changes it.
+- The fuse is on the layer for all its mines. (Mixed loads, built later, let a magazine list fused and unfused
+  mines; the arming time is still the layer's, for whichever of its mines are fused.)
 - The page says the fuse cannot be detected. Foundry sends the field's data to every player, so that is kept at
   the table, not in the data.
 - A stationary vehicle beside a field that arms is not rolled for: fields are checked when something moves.
@@ -11315,8 +11408,25 @@ Helpers are in `module/rules/proximity-fuses.mjs`; `zoneEffect` takes `fused`.
 - Mines set off by remote control or by fire are not held back by an unarmed fuse.
 - The mine thrower takes no fused mines: none is sold for it (see its section below).
 
+**Ruled by Sacha, 2026-12-25.** In Sacha's words: "implement changing time between fights". Built as described
+above, within what the page allows: between fights only, and as an Easy job for a mechanic. Different times for the
+mines of one layer were not asked for and are not built. The other decisions listed here were confirmed the same day.
+
+**Our readings of the ruling, marked for Sacha.** The page says only that the time "can be adjusted between combats"
+and that this is an Easy job.
+- The page gives no shortest or longest time. Ours is a whole number of phases, at least 1, so that mines never arm
+  in the phase they are laid; the form stops at 99.
+- The job has no price: the page names none. It takes the time any service job takes.
+- One job sets one layer, and applies to all its fused mines, those in spare magazines included.
+- Fields already on the map keep the time they were laid with.
+
+**Saved worlds.** `fuseArming` is a new field on the layer, empty on every layer saved before this, and an empty
+one reads as the usual two phases. Fused fields already laid carry their own arming phase and are not touched. No
+migration.
+
 **Not built.**
 - Fuses on the remote-control layers and on layers holding another load: only the two plain layers are sold fused.
+- Different arming times for the mines of one layer.
 
 Tests: `tests/proximity-fuses.test.mjs`.
 
@@ -11703,7 +11813,8 @@ type", so those come from Classic's two mines: $50 and 5 lb for an ordinary mine
 - A hit lays a half-inch mine counter centred on the square. It then acts as any dropped mine counter does.
 - A miss lays nothing: the mines land too far apart to matter. The shot is still spent.
 
-**Decisions, for Sacha to confirm.**
+**Decisions.** Sacha confirmed the first on December 25, 2026: mines thrown onto a square do not scatter on a hit.
+The others are still for Sacha to confirm.
 - A hit puts the counter on the chosen square with no scatter roll. The page points to the grenade scatter rule
   "to determine where the mines land" and also says a miss does nothing, so scatter has nothing left to place. If
   Sacha reads it the other way, a miss would lay the counter on a scattered square.
@@ -11740,7 +11851,8 @@ number was read from the page image. The page's loaded cost and weight ($750, 12
 - A marker over the firing vehicle carries the record.
 - It is mounted on top, in a turret or not. Any other mount is a design fault. It does not use up the turret's place.
 
-**Decisions, for Sacha to confirm.**
+**Decisions.** Sacha confirmed the first on December 25, 2026: the shell's light lasts the encounter. The others
+are still for Sacha to confirm.
 - The light lasts for the rest of the encounter. The page gives no duration. Catalog from Hell (1992, p. 20) gives
   90 seconds, which is longer than most encounters, and a 20 inch radius on a larger map; this entry follows the
   Compendium, so neither limit is applied.
@@ -11807,7 +11919,8 @@ same write.
 - The same holds for a cycle, whose hits take their own route, and for the rocket fired from a tripod.
 - The plant is not otherwise harmed beyond the damage it took, and is recharged as usual.
 
-**Decisions, for Sacha to confirm.**
+**Decisions.** Sacha confirmed the first on December 25, 2026: the short empties all the plant's power units. The
+others are still for Sacha to confirm.
 - "Loses all power" is read as the plant's stored power units, including those that extra power cells add. The page
   says batteries are not drained; the system has no battery apart from the plant's own store.
 - Only damage from the rocket's own hit counts, not its burst on people nearby.
@@ -12186,7 +12299,7 @@ a shot, burst, fire values and the round's marks) laid over the weapon's live re
 area sweeps and dropped weapons all fire the round on top and remove it from the list in the same write that
 spends the shot. `loadRounds` (`module/services/mixed-loads.mjs`) loads a magazine.
 
-**Decisions, for Sacha to confirm.**
+**Decisions, confirmed by Sacha on December 25, 2026.**
 - A weapon takes the rounds the catalogue sells for that weapon, and only those. A custom weapon, or one altered so
   that the catalogue no longer recognises it (laser-guided rounds, for one), holds one kind.
 - Rounds the pages bar from mixing with ordinary rounds stay alone in their magazine: sabot shells, glow paint,
@@ -12232,7 +12345,7 @@ on foot in it.
   (`burnOnFoot` in `module/services/gameplay.mjs`, `footBurnDue` in `module/rules/flame-clouds.mjs`).
 - A cloud not yet alight, and the smoke left afterwards, do no harm.
 
-**Decisions, for Sacha to confirm.**
+**Decisions, confirmed by Sacha on December 25, 2026.**
 - When: on walking into the burning cloud, or on being found in it when it lights, and again once a turn (five
   phases) while they stay. This is how vehicles are burned here; the page gives no timing.
 - Walking out and back in is burned again.
@@ -12309,18 +12422,24 @@ Read from the page images: the weapon's row on p. 78 and its line in the fire ta
 - **Pulse** (`pulseTwinLaser`, half as much again): two dice and eight, the page's own example, with no area effect
   and no guiding.
 
-**Readings, for Sacha to confirm.**
-- A pulse twin laser on its last point does one die and three: the single tube's one die and two, plus the pulse
-  option's point a die. The page gives no number for it.
-- One tube draws the same 3 power units as two. The page changes only the damage.
-- The infrared loss on a single tube is a point for its die and one more for each half inch, as for the whole weapon.
-- A twin laser can be tuned to guide rockets like any other laser (not its pulse version). The page does not say
-  otherwise.
+**Sacha's rulings, December 25, 2026.** Sacha answered each of these readings.
+- **Changed: one tube draws 2 power units.** The page changes only the damage, and the weapon was first built to
+  draw 3 either way. Sacha ruled that with one tube left a shot draws 2 (`shotPower`, `ONE_TUBE_POWER` in
+  `module/rules/twin-laser.mjs`). It applies to the plain, infrared, pulse and pulse infrared versions alike: the
+  page gives none of them a power figure of its own. Every place that checks or spends a shot's power reads it: the
+  readiness checks for a vehicle's weapons, links and crew weapons, aimed and automatic fire, sweeps
+  and tripod weapons. Our reading: a weapon altered to draw less than 2 keeps its own lower figure.
+- Confirmed: a pulse twin laser on its last point does one die and three: the single tube's one die and two, plus
+  the pulse option's point a die. The page gives no number for it.
+- Confirmed: the infrared loss on a single tube is a point for its die and one more for each half inch, as for the
+  whole weapon.
+- Confirmed: a twin laser can be tuned to guide rockets like any other laser (not its pulse version).
 - The pulse infrared twin laser (`pulseInfraredTwinLaser`, $25,000) follows Sacha's ruling of December 25, 2026
   that the two options add. It does two dice and eight, and through a cloud loses what the infrared twin laser does.
 
 Saved worlds are unchanged: new catalogue entries (three, and a fourth with the pulse infrared ruling) and one new
-optional flag (`twin`). Tests:
+optional flag (`twin`). The power ruling needs no migration either: the weapon's stored 3 power units stay as
+saved, and the lower draw is worked out from its remaining durability when it fires. Tests:
 `tests/twin-laser.test.mjs`.
 
 ## Armored coolers and small safes (Compendium, second edition, 1990, pp. 85-86; issue #27)
@@ -12341,10 +12460,16 @@ Read from the page images. Four cargo boxes with damage points of their own, ent
   holds. The page's sizes, for reference: the small safe holds half a space (or 3 grenade-equivalents) of small
   things, the large one 2 spaces.
 
-**Readings, for Sacha to confirm.**
-- The safes' "30 points of armor" are entered as 30 DP of the box, like the coolers' printed DP.
+**Sacha's ruling, December 25, 2026.** The safes' "30 points of armor" are entered as 30 DP of the box, like the
+coolers' printed DP: confirmed.
+
+**Reading, with Sacha.**
 - Flame weapons damage the boxes as they do any other part. Fireproof here means the vehicle's own fire does not
-  burn them, which is what fireproof armor means elsewhere in the rules.
+  burn them, which is what fireproof armor means elsewhere in the rules. Asked on December 25, 2026, Sacha said
+  the boxes should take flame-weapon damage as fireproof armor does. Page 50 gives fireproof armor no reduction:
+  it takes full damage from every weapon, flamethrowers named among them, and only stops the fire roll until it is
+  breached. The game does the same, so nothing is changed here; the one lower number, an incendiary round's point
+  less against fireproof armor (p. 81), is not applied to the boxes. Passed back to Sacha.
 
 **Not entered.** The cargo safe (p. 85) weighs 12,000 lb and takes 15 spaces, so it fits only the large vehicles of
 #28; its refrigeration, air supply and self-destruct options wait with it. A cooler as a float for people in the
@@ -12352,6 +12477,11 @@ water is not modelled.
 
 Saved worlds are unchanged: four new catalogue entries and one new optional flag. Tests:
 `tests/compendium-carried-gear.test.mjs`.
+
+## Point-defense charge: rounding (issue #27)
+
+Sacha's ruling, December 25, 2026: where the point-defense charge halves a number, the half rounds up. How it
+treats armor is not yet answered, so the charge is not built.
 
 ## The driver's seat side (Classic 2014 pp. 25 and 50-51; issue #34)
 
@@ -12365,14 +12495,17 @@ says which when the car is built. **Sacha's ruling, December 25, 2026:** add the
   that side to the seat. So the side is still chosen at each shot.
 - Cost, weight, space and handling do not depend on it.
 
-**Our readings, for Sacha to confirm or change.**
+**Sacha's answers to our readings, December 25, 2026.**
 - A vehicle that has no side recorded is left-seated. The page gives no default.
-- A vehicle built before this choice may still name its side. The side it has at its next rebuild or encounter start is
-  the one recorded.
-- A cycle has no seat side, because its driver sits astride. The page says "each vehicle" and then speaks of a car.
+- A vehicle built before this choice is left-seated, and that is fixed like any other. It cannot name another side, as
+  we had first let it do.
+- A cycle has no seat side. The designer offers none, and a build leaves its side blank.
 
-Saved worlds load as before: one new design field, left by default, and two new fields in the build record. Nothing is
-migrated. Tests: `tests/driver-side.test.mjs` and `tests/refit-followups.test.mjs`.
+**Our reading, for Sacha to confirm or change.** A trike has the choice: page 54 armors it like a car, on six sides, so
+its driver sits inside a body rather than astride. A sidecar has no driver, so it has no seat side.
+
+Saved worlds load as before: one new design field, blank (which means left) by default, and two new fields in the build
+record. Nothing is migrated. Tests: `tests/driver-side.test.mjs` and `tests/refit-followups.test.mjs`.
 
 ## A sidecar's top armor (Classic 2014 p. 52; issue #34)
 

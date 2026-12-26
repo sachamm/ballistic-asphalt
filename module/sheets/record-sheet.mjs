@@ -53,6 +53,8 @@ import {grenadeRowHelp,insideGrenadeRows,liveGrenadeRows} from "./grenade-availa
 import {gearRowHelp} from "./gear-availability.mjs";
 import {serviceAvailabilityText,SERVICE_INPUTS} from "./service-availability.mjs";
 import {sidecarRemovalRefusal} from "../rules/sidecar-removal.mjs";
+import {holdsFusedMines,fuseArmingPhases,FUSE_ARMING_LIMITS} from "../rules/proximity-fuses.mjs";
+import {fusedRound} from "../services/fuse-arming.mjs";
 import {purchaseAvailabilityText,PURCHASE_INPUTS,PURCHASE_ACTIONS} from "./purchase-availability.mjs";
 import {meleeAvailabilityContext,firstAidAvailabilityText,FIRST_AID_INPUTS} from "./melee-aid-availability.mjs";
 import {gmEncounterHelpContext,gmEncounterControlText} from "./gm-encounter-availability.mjs";
@@ -66,7 +68,7 @@ import {phaseEndRecoveryControls,phaseEndInProgress} from "../services/debris-pr
 import {phaseStatusContext,phaseStatusSignature} from "./phase-status.mjs";
 import {rubbleChoices,CHOOSE_RUBBLE,RUBBLE_SIDESWIPE_SIDE,STATIONARY_RUBBLE} from "../rules/rubble-vehicles.mjs";
 import {fixedObstacleChoices,ditchFallChoices,STATIONARY_DITCH,CHOOSE_DITCH,CHOOSE_OBSTACLE,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
-import { BODIES, PLANTS, FACINGS,ARMOR,installedPlantType,PLASTIC_CORE_SOURCE } from "../rules/construction.mjs";
+import { BODIES, PLANTS, FACINGS,ARMOR,installedPlantType,PLASTIC_CORE_SOURCE,builtDriverSide,fixedDriverSide } from "../rules/construction.mjs";
 import {LONG_FACINGS,bodyFacings,facingLabel,isLongBody,purchaseMounts} from "../rules/armor-locations.mjs";
 import {guardsAtPosition,guardPair} from "../rules/wheelguards.mjs";
 import {BUS_BODY_NAMES,OVERSIZED_SOURCE,TRUCK_PLANT_NAMES,busDesignerChoices,isBusBody,isTruckPlant} from "../rules/oversized.mjs";
@@ -511,6 +513,7 @@ function recordSheet(Base) {
         refuelTanks: function() {return this._command("service",{operation:"refuel",gallons:this._input("refuelGallons")});},
         recordTrip: function(event,target) {const sensors=[...(target.closest("[data-power-supply]")?.querySelectorAll("[data-trip-sensor]:checked")??[])].map(input=>input.value);return this._command("service",{operation:"trip",miles:this._input("tripMiles",true),speed:this._input("tripSpeed",true),...(sensors.length?{sensors}:{})});},
         removeSidecar: function() {return this._command("service",{operation:"removeSidecar",person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        setFuseArming: function() {return this._command("service",{operation:"setFuseArming",target:this._input("fuseLayer"),phases:this._input("fuseArming",true),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchaseSidecar: function() {return this._command("purchaseSidecar",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._sidecarFrameRequest()});},
         purchaseSuspension: function() {return this._command("purchaseSuspension",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._suspensionRequest()});},
         removeArmor: function() {return this._command("service",{operation:"removeArmor",section:this._input("armorSection"),facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true),person:this._input("mechanic"),tools:this._input("serviceTools")});},
@@ -681,8 +684,7 @@ function recordSheet(Base) {
         }
         if(value!==undefined){if(input.type==="checkbox"){if(input.checked!==Boolean(value))input.checked=value;}else if((input.tagName!=="SELECT"||[...input.options].some(option=>option.value===value))&&input.value!==String(value))input.value=value;}
       }
-      this._detailsState??=new Map();
-      for(const details of this.element.querySelectorAll("details")){const key=details.querySelector("summary")?.textContent;if(this._detailsState.has(key))details.open=this._detailsState.get(key);}
+      this._restoreDetails(this.element);
       this._refreshPersonalInjuryKind();
     }
     _refreshPersonalInjuryKind() {
@@ -871,7 +873,16 @@ function recordSheet(Base) {
       if(priorElement.contains(focus)&&Number.isInteger(focus.selectionStart))state.recordSelection={start:focus.selectionStart,end:focus.selectionEnd,direction:focus.selectionDirection,scrollTop:focus.scrollTop,scrollLeft:focus.scrollLeft};
     }
 
+    _restoreDetails(root) {
+      this._detailsState??=new Map();
+      for(const details of root.querySelectorAll("details")){const key=details.querySelector("summary")?.textContent;if(this._detailsState.has(key))details.open=this._detailsState.get(key);}
+    }
+
     _syncPartState(partId,newElement,priorElement,state) {
+      // Sections reopen before Foundry puts the scroll position back. Opened
+      // afterwards, each one above the reader's place moves the page down by
+      // its own height on every re-render.
+      this._restoreDetails(newElement);
       super._syncPartState(partId,newElement,priorElement,state);
       this._recordSelection=state.recordSelection?{selector:state.focus,...state.recordSelection}:null;
       this._recordFocus=state.focus?{selector:state.focus,field:state.recordFocusField,expected:newElement.ownerDocument.activeElement}:null;
@@ -2053,6 +2064,7 @@ function recordSheet(Base) {
         metalFinishChange:vehicle&&document.system.initialized&&refitRefusal(document,game.user)===null?metalFinishChangeOffer(document):null,
         tireChange:vehicle&&document.system.initialized?tireChangeOffer(document.system.design,document.system.tires??[],{slickAllowed,plasticCoreAllowed,snowAllowed}):null,
         suspensionUpgrade:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")?suspensionUpgradeOffer(document):null,
+        fusedLayers:vehicle&&document.system.initialized?fusedLayerChoices(document):[],fuseArmingLimits:FUSE_ARMING_LIMITS,
         sidecarRemoval:vehicle&&document.system.initialized?sidecarRemovalOffer(document):null,sidecarRemovalHelpId:`${this.id}-sidecar-removal-unavailable`,
         sidecarFrame:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")&&!document.system.design.sidecar&&!(document.system.service?.salvaged??[]).some(entry=>entry?.removing)?sidecarFrameOffer(document):null,
         purchaseCorners:vehicle?[...new Set((document.system.tires??[]).map(tire=>tire.corner))]:[],
@@ -2068,7 +2080,8 @@ function recordSheet(Base) {
           {name:"body",label:"Body",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(Object.keys(BODIES).filter(key=>key===document.system.design.body||(isBusBody(key)?oversizedAllowed:!isRacingBody(key)||racingAllowed)),document.system.design.body).map(option=>isRacingBody(option.value)?{...option,label:RACING_BODY_NAMES[option.value]}:isBusBody(option.value)?{...option,label:BUS_BODY_NAMES[option.value]}:option)},
           {name:"chassis",label:"Chassis",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(busChoices?busChoices.chassis:["light","standard","heavy","extraHeavy"],document.system.design.chassis)},
           {name:"suspension",label:"Suspension",locked:Boolean(document.system.originalConstruction?.suspension),options:choiceOptions(busChoices?busChoices.suspension:["light","improved","heavy","offroad"],document.system.design.suspension).map(option=>busChoices&&option.value==="heavy"?{...option,label:"included with the body"}:option)},
-          ...(vehicleFamily(document.system.design.body)==="cycle"?[]:[{name:"driverSide",label:"Driver's seat",locked:Boolean(document.system.originalConstruction?.driverSideRecorded),options:choiceOptions(["left","right"],document.system.design.driverSide||"left")}]),
+          // Fixed once built; a design whose side differs from the built one can only be set back.
+          ...(vehicleFamily(document.system.design.body)==="cycle"?[]:[{name:"driverSide",label:"Driver's seat",locked:Boolean(document.system.initialized||document.system.originalConstruction?.chassis)&&builtDriverSide(document.system.design)===fixedDriverSide(document.system.design,document.system.originalConstruction),options:choiceOptions(["left","right"],document.system.design.driverSide||"left")}]),
           {name:"plant",label:"Power unit",locked:Boolean(document.system.initialized),options:(busChoices?choiceOptions(busChoices.plant.filter(key=>!isTruckEngine(key)||gasAllowed||key===document.system.design.plant),document.system.design.plant):[...choiceOptions([...Object.keys(PLANTS),...(isTruckPlant(document.system.design.plant)||isTruckEngine(document.system.design.plant)?[document.system.design.plant]:[])],document.system.design.plant),...Object.keys(GAS_ENGINES).filter(key=>gasAllowed||key===document.system.design.plant).map(key=>({value:key,label:gasEngineName(key),selected:key===document.system.design.plant}))]).map(option=>isTruckPlant(option.value)||isTruckEngine(option.value)?{...option,label:`${TRUCK_PLANT_NAMES[option.value]??gasEngineName(option.value)}${busChoices?"":" (for a bus)"}`}:busChoices?{...option,label:`${isGasEngine(option.value)?gasEngineName(option.value):option.label} (not for a bus)`}:option)},
           {name:"tire",label:busChoices?"Truck tire":"Tire",locked:Boolean(document.system.initialized),options:offeredTireTypes(document.system.design.tire,{plasticCoreAllowed}).map(value=>({value,label:TIRE_TYPE_LABELS[value],selected:value===document.system.design.tire}))},
           {name:"armorType",label:"Armor material",locked:Boolean(document.system.initialized),options:choiceOptions(["plastic","fireproof","reflective","reflectiveFireproof"],document.system.design.armorType)},
@@ -2115,6 +2128,10 @@ function suspensionUpgradeOffer(actor) {
 
 // A sidecar frame purchase for a cycle with none (issue #23): the choices, and the quote for a selection (the service
 // checks it again).
+// The fitted mine layers that hold fused mines, with the arming time each is set to (Compendium 1990 p. 81).
+function fusedLayerChoices(actor) {
+  return actor.items.filter(item=>item.type==="weapon"&&item.system.location!=="cargo"&&holdsFusedMines(item.system,fusedRound)).map(item=>{const phases=fuseArmingPhases(item.system);return {id:item.id,label:`${item.name}: arms after ${phases} phase${phases===1?"":"s"}`};});
+}
 // Taking the sidecar off (issue #23), or finishing a removal whose parts are not yet off the cycle.
 function sidecarRemovalOffer(actor) {
   if((actor.system.service?.salvaged??[]).some(entry=>entry?.removing))return {pending:true,refusal:""};

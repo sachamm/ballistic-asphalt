@@ -2,7 +2,7 @@
 import {takingOffBattery,batteryBackSwap} from "../rules/personal-gear.mjs";
 import {tireWaterTargeting,pedestrianPosture,pedestrianInRubble} from "./terrain-regions.mjs";
 import {controlsAvailable,conscious,sightPenalty} from "../rules/personal-effects.mjs";
-import {damageFormula,cloudBonusLoss} from "../rules/twin-laser.mjs";
+import {damageFormula,cloudBonusLoss,shotPower} from "../rules/twin-laser.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud,cloudSteps,headingsApproaching,onFootDamage,sustainedLimit,nextSustained,trainingRound} from "../rules/combat.mjs";
 import {softOnly,softReach,SOFT_NOTHING} from "../rules/soft-targets.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
@@ -231,12 +231,12 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   let battery = null;
   if (energy) {
     if (foot) {
-      battery = payload.batteryId ? actor.items.get(payload.batteryId) : chargedTripodBatteries(actor.items.contents, data.energyCost)[0];
-      if (!battery || !chargedTripodBatteries([battery], data.energyCost).length) {
+      battery = payload.batteryId ? actor.items.get(payload.batteryId) : chargedTripodBatteries(actor.items.contents, shotPower(data))[0];
+      if (!battery || !chargedTripodBatteries([battery], shotPower(data)).length) {
         throw new Error("Powered tripod weapons require an operational battery with sufficient power.");
       }
     } else {
-      if (!beamPowerWorking(carrier.items.contents) || carrier.system.power.value < data.energyCost) {
+      if (!beamPowerWorking(carrier.items.contents) || carrier.system.power.value < shotPower(data)) {
         throw new Error("Insufficient vehicle power for this tripod beam weapon.");
       }
     }
@@ -245,7 +245,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   if (data.rocketPod && !shotCount) throw new Error("This pod has no live rockets; replace it.");
   const availableSupply = energy ? (foot ? battery.system.power.value : carrier.system.power.value) : (data.rocketPod ? shotCount : data.ammunition.value);
   spendShot({
-    ammunition: energy ? Math.floor(availableSupply / data.energyCost) : availableSupply,
+    ammunition: energy ? Math.floor(availableSupply / shotPower(data)) : availableSupply,
     lastFired: data.lastFired,
     crewLastFired: actor.system.lastFired,
     turnKey: `${state.id}:${state.turn}`,
@@ -260,7 +260,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     if (battery?.system.wearMode === "laidDown") {
       // With none named, one left behind elsewhere does not stop the shot while another is in reach.
       const inReach = item => {try {checkReach(item, pose);return true;} catch {return false;}};
-      if (!payload.batteryId) battery = chargedTripodBatteries(actor.items.contents, data.energyCost).find(inReach) ?? battery;
+      if (!payload.batteryId) battery = chargedTripodBatteries(actor.items.contents, shotPower(data)).find(inReach) ?? battery;
       checkReach(battery, pose, "tripod battery");
     }
   }
@@ -331,9 +331,9 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         approaching: headingsApproaching(first.rotation,second.rotation)
       });
       if ((local.specialAimBlocked && speed) || local.firePenalty === null) throw new Error("The vehicle's current movement prevents aimed fire.");
-      // Issue #225: traced in 3D, from a pedestrian's 5 ft (a tripod fired from a vehicle shoots from its body, 3 ft) to the target point.
+      // Issue #225: traced in 3D, from a pedestrian's 5 ft (a tripod fired from a vehicle shoots from half its height, #37) to the target point.
       const clouds = sceneCloudVolumes(source.parent, sourceShape.scale, roadZones);
-      const crossedCloud = cloudLineDistance({...first, z: counterElevation(source) + firingHeight({pedestrian: !carrier})}, {...impact, z: counterElevation(target) + targetHeight({pedestrian: person, part})}, clouds);
+      const crossedCloud = cloudLineDistance({...first, z: counterElevation(source) + firingHeight({pedestrian: !carrier, vehicle: carrier})}, {...impact, z: counterElevation(target) + targetHeight({pedestrian: person, part, vehicle: target.actor})}, clouds);
       if (energy && !data.infrared && crossedCloud > 1e-9) throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
       const cloudMeasures = cloudSteps(crossedCloud);
       const sustained = !carried && data.lastFired === `${state.id}:${state.turn - 1}` && data.lastTarget === target.uuid ? data.sustained ?? 0 : 0;
@@ -467,12 +467,12 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     }
   }
   // The weapon, the battery it draws on and the character's action in one update of the character, read back (#35).
-  const charge = battery ? battery.system.power.value - data.energyCost : null;
+  const charge = battery ? battery.system.power.value - shotPower(data) : null;
   await savePerson(actor, {
     "system.lastFired": key, ...(foot ? {"system.pedestrian.pace": "stationary"} : {}),
     items: [itemPatch(weapon, weaponUpdate), ...(battery ? [itemPatch(battery, {"system.power.value": charge})] : [])]
   }, () => actor.system.lastFired === key && weapon.system.lastFired === key && (!battery || battery.system.power.value === charge), `the shot from ${weapon.name}`);
-  if (energy && !foot) await carrier.update({"system.power.value": carrier.system.power.value - data.energyCost});
+  if (energy && !foot) await carrier.update({"system.power.value": carrier.system.power.value - shotPower(data)});
   const hits = [...rolled.hits, ...(carriedOn?.hits ?? [])];
   if (hits.length) {
     state.pending.push(...hits);

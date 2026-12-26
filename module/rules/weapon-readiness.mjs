@@ -8,6 +8,7 @@ import {spendShot,rocketPodSize} from "./combat.mjs";
 import {ammunitionSupply} from "./ammunition.mjs";
 import {requireWeaponMount} from "./turrets.mjs";
 import {installedWorking,beamPowerWorking,beamPowerRefusal,DROPPED_KINDS} from "./equipment.mjs";
+import {shotPower} from "./twin-laser.mjs";
 
 // One shot per weapon per turn is keyed to the encounter and turn.
 export const fireTurnKey=state=>`${state.id}:${state.turn}`;
@@ -33,7 +34,7 @@ export function vehicleWeaponFireBlocker({weapon,items=[],vehicle,state}) {
   if(data.rocketPod&&!rocketPodSize(data.durability.value,data.rockets))return blocker("This pod has no live rockets; replace it.");
   try{
     // The selected gunner's own once-per-turn limit is checked when firing.
-    spendShot({ammunition:energy?Math.floor(vehicle.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:fireTurnKey(state),automatic:true,durability:data.durability.value});
+    spendShot({ammunition:energy?Math.floor(vehicle.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:fireTurnKey(state),automatic:true,durability:data.durability.value});
   }catch(error){return blocker(error.message,shotRemedy(error.message,data,energy));}
   if(DROPPED_KINDS.includes(data.kind))return null;
   const local=vehicle.turnState??{};

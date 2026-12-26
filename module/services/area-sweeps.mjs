@@ -10,7 +10,7 @@ import {explosiveRound} from "../rules/explosive-rounds.mjs";
 // A sweep with explosive rounds has one burst over the whole swept area (Compendium 1990 p. 80). That burst is not built.
 const sweepBurstNote=data=>explosiveRound(data)?" Explosive rounds: the single burst over the swept area is not worked out here; the GM applies it.":"";
 import {ammunitionSupply,firingRound} from "../rules/ammunition.mjs";
-import {damageFormula,cloudBonusLoss} from "../rules/twin-laser.mjs";
+import {damageFormula,cloudBonusLoss,shotPower} from "../rules/twin-laser.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {pedestrianSpeed} from "../rules/pedestrians.mjs";
@@ -18,6 +18,7 @@ import {pedestrianPosture} from "./terrain-regions.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
+import {SHOOT_OVER_MODIFIER} from "../rules/vehicle-heights.mjs";
 import {targetBearing} from "../rules/geometry.mjs";
 import {finite} from "../rules/validation.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
@@ -118,7 +119,7 @@ export async function areaSweep(actor, payload, state, user, {
   if (local.specialAimBlocked && actor.system.speed !== 0) throw new Error("This maneuver prevents aimed fire until the vehicle stops.");
   if (local.firePenalty === null) throw new Error("The crash prevents aimed fire this turn.");
   spendShot({
-    ammunition: energy ? Math.floor(actor.system.power.value / Math.max(1, data.energyCost)) : ammunitionSupply(data).ammunition.value,
+    ammunition: energy ? Math.floor(actor.system.power.value / Math.max(1, shotPower(data))) : ammunitionSupply(data).ammunition.value,
     lastFired: data.lastFired,
     crewLastFired: gunner.system.lastFired,
     turnKey: `${state.id}:${state.turn}`,
@@ -135,7 +136,7 @@ export async function areaSweep(actor, payload, state, user, {
   }
   // Issue #225: each line of fire is traced in 3D, from the weapon's mount height to the pedestrian's.
   const clouds = sceneCloudVolumes(source.parent, sourceShape.scale, roadZones);
-  const firerHeight = counterElevation(source) + firingHeight({mount: data.mount});
+  const firerHeight = counterElevation(source) + firingHeight({mount: data.mount, vehicle: source.actor});
   const targetRecords = [];
   const sweepIds = new Set();
   for (const uuid of targetUuids) sweepIds.add((await fromUuid(uuid))?.id);
@@ -165,7 +166,8 @@ export async function areaSweep(actor, payload, state, user, {
     }
     const ray = {...first, rotation: Math.atan2(second.x - first.x, first.y - second.y) * 180 / Math.PI};
     // The sweep's own targets stand together and don't shield one another.
-    requireOpenLine({source, target, ray, range, state, poseOf: tokenPose, except: sweepIds});
+    // A turret weapon may fire over a vehicle shorter than itself and its target, at -2 (Catalog From Hell p. 154).
+    const {over} = requireOpenLine({source, target, ray, range, state, poseOf: tokenPose, except: sweepIds, turret: data.mount === "turret"});
     // Classic pp. 37, 58: as for a single target.
     const height = shotHeightModifier(source, target, {range, mount: data.mount, items: actor.items.contents});
     const obscured = cloudLineDistance({...first, z: firerHeight}, {...second, z: counterElevation(target) + targetHeight({pedestrian: true})}, clouds);
@@ -184,6 +186,7 @@ export async function areaSweep(actor, payload, state, user, {
       range,
       obscured,
       height,
+      over,
       speed: pedestrianSpeed(target.actor.system)
     });
   }
@@ -227,6 +230,7 @@ export async function areaSweep(actor, payload, state, user, {
       other: extraMod + entry.posture.modifier + (local.firePenalty ?? 0) + airborneFireModifier(local) + paintPenalty(local, state.turn) + spikePenalty
     });
     if (entry.height) modifiers.height = entry.height;
+    if (entry.over) modifiers.shootOver = SHOOT_OVER_MODIFIER;
     if (surface) modifiers.surface = surface;
     if (turretSeat) modifiers.gunnerTurret = turretSeat;
     attacks.push(attackResult({dice: (await roll("2d6")).total, toHit: data.toHit, modifiers, range: entry.range, maxRange: data.maxRange}));
@@ -247,7 +251,7 @@ export async function areaSweep(actor, payload, state, user, {
     throw amendError(error, text => `${text.replace(/\.$/, "")}; nothing was fired.`);
   }
   try {
-    await spendSweep(actor, weapon, {...(energy ? {} : ammoUpdate(data)), "system.lastFired": key, "system.lastTarget": "", "system.sustained": 0}, energy ? data.energyCost : 0);
+    await spendSweep(actor, weapon, {...(energy ? {} : ammoUpdate(data)), "system.lastFired": key, "system.lastTarget": "", "system.sustained": 0}, energy ? shotPower(data) : 0);
   } catch (error) {
     if (error?.committed) throw error;
     throw amendError(error, text => `${text.replace(/\.$/, "")}. Nothing was fired; this firing action is used.`);

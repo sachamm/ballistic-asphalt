@@ -5,7 +5,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {phaseKey,registerGameplay} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,hooks,roadDrawing} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,hooks,roadDrawing,mergePath} from "./support/gameplay-fixture.mjs";
 
 beforeEach(resetGameplay);
 
@@ -181,7 +181,7 @@ test("the shared chat command reports a cancelled Token update as failed, not co
   registerGameplay();
   counter.update=async()=>{throw new Error("secret hook detail");};
   const flags={status:"pending",command:{action:"move",actorUuid:car.uuid,payload}};
-  const message={id:"cancelled-move",getFlag:(_scope,key)=>flags[key],setFlag:async(_scope,key,value)=>{flags[key]=value;},
+  const message={id:"cancelled-move",getFlag:(_scope,key)=>flags[key],setFlag:async(_scope,key,value)=>{mergePath(flags,key,value);},
     update:async patch=>{message.content=patch.content;flags.status=patch["flags.ballistic-asphalt.status"];}};
   hooks.createChatMessage(message,{},owner.id);
   for(let i=0;i<50&&!["failed","complete"].includes(flags.status);i++)await new Promise(resolve=>setImmediate(resolve));
