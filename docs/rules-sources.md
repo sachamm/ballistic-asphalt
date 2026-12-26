@@ -33,6 +33,7 @@ Page 71 moves one or two cargo spaces into the pickup cab. Add $1,000 and
 100 lb or $1,500 and 250 lb before frame modifiers. Only the larger change
 sets the base armor rate to $24 and 12 lb. Support covers initial construction.
 There is no combined camper-shell conversion.
+
 ## Ramming bombs
 
 Compendium, second edition (1990), pp. 89-90. Each space is an individual $100, 100 lb unit with two

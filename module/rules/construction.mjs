@@ -538,7 +538,8 @@ function vehicleConstruction({ cabExtension = 0, camperShell = false, bed = "", 
       else {
         cost+=300; fittedGearCost+=300; weight+=pounds;
         take(1);
-        if(SIDE_POSITIONS.includes(data.mount)||data.mount==="front")mountSpaces[data.mount]++;
+        const face=data.mount??"front";
+        if(bodyFacings(body).includes(face))mountSpaces[face]=(mountSpaces[face]??0)+1;
       }
     }
     if(data.magazineSwitch)cost+=250*count;

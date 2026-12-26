@@ -5,6 +5,7 @@ import {DROPPED_KINDS} from "./equipment.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {catalogueKey,roundWeapon} from "./mixed-loads.mjs";
 import {isNapalmField} from "./napalm-mines.mjs";
+import {isBackHalf} from "./armor-locations.mjs";
 import {magazineFeeds} from "./ammunition.mjs";
 
 export const MOUNT_BOOK="catalog-from-hell-1992";
@@ -18,6 +19,17 @@ export function storageWeight(data) {
   if(!inBody(data)||!volatileRound(data)||!base?.ammoWeight||!data.ammunition?.max)return null;
   return magazineFeeds(data).reduce((sum,feed)=>sum+feed.ammunition.max,0)*base.ammoWeight/2;
 }
+
+// A back-half installation vents through its own roof section. The
+// turn's ordinary fire damage is already in the pending update.
+export function ventRoof(armor,mount) {
+  return armor.topBack&&(mount==="rear"||mount==="turretBack"||isBackHalf(mount))?"topBack":"top";
+}
+export function ventDamage(roof,count) {
+  const plastic=Math.max(0,roof.value-1),loss=10*count;
+  return {value:Math.max(0,plastic-loss),metal:Math.max(0,(roof.metal??0)-Math.max(0,loss-plastic))};
+}
+export const ventsOn=(fire,gas,exposed,die)=>Boolean(fire.damage&&!fire.exploded&&!exposed&&die===(gas.explosive?gas.explosionChance+1:1));
 
 // Protect one weapon and all its feeds together, including rounds that
 // were never selected. Count actual dice, ignoring flat damage modifiers.

@@ -51,7 +51,7 @@ import {recordFightAwards,dropFightReport,fightReports} from "./fight-awards.mjs
 import {sharedVolley,sharedExpenditure,fittedFeed,SHARED_SOURCE} from "../rules/shared-magazine.mjs";
 import {configureShared,configureMagazines} from "./ammunition.mjs";
 import {loadRounds} from "./mixed-loads.mjs";
-import {SIDE_POSITIONS,ventedLoad,volatileRound} from "../rules/vehicle-mounts.mjs";
+import {SIDE_POSITIONS,ventedLoad,volatileRound,ventRoof,ventDamage,ventsOn} from "../rules/vehicle-mounts.mjs";
 import {ammunitionSupply,consumeAmmunition,declaredRounds,firingRound,podSalvo} from "../rules/ammunition.mjs";
 import {firedData,firedRecord} from "../rules/mixed-loads.mjs";
 import {damageFormula,cloudBonusLoss,shotPower} from "../rules/twin-laser.mjs";
@@ -3479,8 +3479,8 @@ async function advancePhase(user,payload) {
     const fire=fireEndTurn({componentIgnited,burning:actor.system.burning,ignited:gas.ignited,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll,extinguisher:gas.extinguisher,extinguisherRoll,explosive:gas.explosive,explosionChance:gas.explosionChance,explosionRoll});
     // Keep the vehicle's one explosion die. A gas engine can still wreck
     // the vehicle on a 1, and exposed loads retain their ordinary risk.
-    const vents=fire.burning&&!fire.exploded&&explosionRoll===(gas.explosive?2:1)&&!exposed?
-      protectedLoads.map(item=>({item,...ventedLoad(item.system)})):[];
+    const vents=ventsOn(fire,gas,exposed,explosionRoll)?
+      protectedLoads.map(item=>({item,face:ventRoof(actor.system.armor,item.system.mount),...ventedLoad(item.system)})):[];
     if(fireChance)summaries.push(`${actor.name}: fire check for a damaged power plant or flame weapon, 1d6 = ${fireDie}, fire on ${fireChance} or less: ${componentIgnited?fire.extinguished?"it catches fire, and the extinguisher puts it out":"it catches fire":"no fire"}.`);
     // Compendium 1990 p. 88: the power plant was hit this turn, so each working package has its 1 chance in 6.
     // With a surge protector working when the plant was hit there is no mark, and so no roll (p. 88).
@@ -3509,10 +3509,12 @@ async function advancePhase(user,payload) {
     if(fire.damage) {
       for(const face of bodyFacings(actor.system.design.body)) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-1);
       if(vents.length) {
-        const roof=actor.system.armor.top;
-        const loss=10*vents.length,remaining=Math.max(0,loss-Math.max(0,roof.value-1));
-        update["system.armor.top.value"]=Math.max(0,roof.value-1-loss);
-        if(remaining&&roof.metal)update["system.armor.top.metal"]=Math.max(0,roof.metal-remaining);
+        for(const face of new Set(vents.map(vent=>vent.face))) {
+          const roof=actor.system.armor[face];
+          const after=ventDamage(roof,vents.filter(vent=>vent.face===face).length);
+          update["system.armor."+face+".value"]=after.value;
+          if(roof.metal)update["system.armor."+face+".metal"]=after.metal;
+        }
         update.items=vents.map(({item,patch})=>({_id:item.id,...patch}));
       }
       if(((isTruckBody(actor.system.design.body)&&actor.system.design.bed==="open")||isFlatbedTrailer(actor.system.design.body)||isSemiFlatbed(actor.system.design.body))&&actor.system.design.bedBox) {
@@ -3564,8 +3566,8 @@ async function advancePhase(user,payload) {
     summaries.push(...await heliEndTurn(actor,state,update,{roll,engineOut,driverOut:!driver||driver.system.health.value<2,driver,designFor,faultedPerformance}));
     if(offGround(actor.system.turnState))delete update["system.speed"];
     await actor.update(update);
-    for(const {item,dice} of vents) {
-      if(ammunitionSupply(item.system).ammunition.value>0||actor.system.armor.top.value!==update["system.armor.top.value"])
+    for(const {item,dice,face} of vents) {
+      if(ammunitionSupply(item.system).ammunition.value>0||actor.system.armor[face].value!==update["system.armor."+face+".value"])
         throw new Error("Check the vented ammunition and roof armor before continuing.");
       summaries.push(actor.name+" vents "+item.name+" through the roof. GM resolves the overhead blast within 2 inches, 1d6 per 3 dice from "+dice+" dice of ammunition.");
       summaries.push(await applyControl(actor,4,2,state,headingOfTravel(actor,0)));

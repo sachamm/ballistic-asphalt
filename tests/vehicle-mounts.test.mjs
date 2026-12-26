@@ -5,7 +5,7 @@ import {PRESETS} from "../module/data/equipment.mjs";
 import {vehicleArc} from "../module/rules/vehicles.mjs";
 import {construction,originalConstruction} from "../module/rules/construction.mjs";
 import {brushcutterClearsSmallTree} from "../module/rules/equipment.mjs";
-import {storageWeight,ventedLoad,mountChange,PROTECTED_STORAGE} from "../module/rules/vehicle-mounts.mjs";
+import {storageWeight,ventedLoad,mountChange,PROTECTED_STORAGE,ventRoof,ventDamage,ventsOn} from "../module/rules/vehicle-mounts.mjs";
 import {command,driver,vehicle,resetGameplay,token,scene,gun,owner,observer,saved} from "./support/gameplay-fixture.mjs";
 import {execute} from "../module/services/gameplay.mjs";
 
@@ -91,6 +91,30 @@ test("an aimed side turret hit spends side armor and reaches only its mounted gu
   assert.equal(a.system.armor.top.value,20);
   assert.equal(g.system.durability.value,0);
   assert.equal(fixed.system.durability.value,fixed.system.durability.max);
+});
+
+test("protected storage on the first weapon still counts against a full facing",()=>{
+  for(const mount of ["front","right","rear","left"]) {
+    const weapon=part("launcher",{mount,protectedAmmo:true});
+    const more=part("gun",{mount});
+    const errors=items=>construction({body:"compact",items}).errors.join();
+    assert.doesNotMatch(errors([weapon]),/one third/);
+    assert.match(errors([weapon,more]),/one third/);
+    assert.match(errors([more,weapon]),/one third/);
+  }
+});
+
+test("venting respects engine and exposed risks and uses the local roof section",()=>{
+  const gas={explosive:true,explosionChance:1},fire={damage:1,exploded:false};
+  assert.equal(ventsOn(fire,gas,false,2),true);
+  assert.equal(ventsOn(fire,gas,true,2),false);
+  assert.equal(ventsOn({...fire,exploded:true},gas,false,1),false);
+  assert.equal(ventsOn({damage:0},gas,false,2),false);
+  assert.equal(ventRoof({topBack:{}},"leftBack"),"topBack");
+  assert.equal(ventRoof({topBack:{}},"rear"),"topBack");
+  assert.equal(ventRoof({},"rear"),"top");
+  assert.deepEqual(ventDamage({value:18,metal:6},2),{value:0,metal:3});
+  assert.deepEqual(ventDamage({value:0,metal:1},1),{value:0,metal:0});
 });
 
 test("military protection prices every feed using base weight and cannot be stacked",async()=>{
