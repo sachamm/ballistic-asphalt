@@ -241,8 +241,9 @@ test("detached UR weapons cannot fire, attached URGL fires cleanly, packing host
   // Generic refillPersonal refuses gyrosluggers
   await assert.rejects(command("refillPersonal",shooter,{itemId:urgs.id}),/gyroslugger loading action/);
 
-  // Packing a host while an under-rifle weapon is attached is refused
+  // Packing a host while an under-rifle weapon is attached is refused; a second UR on the same host is also refused
   await command("attachUnderRifle",shooter,{itemId:urgl.id,hostId:rifle.id});
+  await assert.rejects(command("attachUnderRifle",shooter,{itemId:urgs.id,hostId:rifle.id}),/at most one under-rifle weapon/);
   await assert.rejects(command("movePersonalStorage",shooter,{itemId:rifle.id,containerId:pack.id,mode:"store"}),/Detach the under-rifle weapon/);
   await command("attachUnderRifle",shooter,{itemId:urgl.id,hostId:""});
 
@@ -290,6 +291,10 @@ test("detached UR weapons cannot fire, attached URGL fires cleanly, packing host
   await command("finishPedestrianMove",shooter);
   await command("finishPedestrianMove",target);
   await command("finishPedestrianMove",trooper);
+  // Mismatched fire modes (flare light or ground cloud when next shell is standard) are refused and spend nothing
+  await assert.rejects(command("fireGyroslugger",trooper,{itemId:gs1.id,mode:"light",x:4,y:2,targetUuid:targetTok.uuid}),/not a flare/);
+  await assert.rejects(command("fireGyroslugger",trooper,{itemId:gs1.id,ground:true,x:4,y:2,targetUuid:targetTok.uuid}),/not smoke or paint/);
+  assert.equal(gs1.system.ammunition.value,1,"refused mode mismatch spends no shell");
   await command("fireGyroslugger",trooper,{itemId:gs1.id,targetUuid:targetTok.uuid});
   await assert.rejects(command("firePersonalGrenadeLauncher",trooper,{itemId:gsUrgl.id,x:4,y:2}),/already used this turn's firing action/);
 });

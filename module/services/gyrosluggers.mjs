@@ -61,7 +61,8 @@ export async function attachUnderRifle(actor,payload,state,user) {
   }
   const host=actor.items.get(hostId);
   if(!host||!underRifleHostEligible(host)||host.id===ur.id||(host.system.quantity??1)!==1)throw new Error("Attach an under-rifle weapon to an available rifle or gyroslugger.");
-  const proposed=actor.items.contents.map(entry=>entry.id===ur.id?{...entry,system:{...entry.system,attachedTo:host.id}}:entry);
+  if(actor.items.some(entry=>entry.id!==ur.id&&underRifleItem(entry)&&entry.system.attachedTo===host.id))throw new Error("A rifle or gyroslugger may carry at most one under-rifle weapon.");
+  const proposed=actor.items.contents.map(entry=>entry.id===ur.id?{id:entry.id,name:entry.name,type:entry.type,system:{...entry.system,attachedTo:host.id}}:entry);
   attachedUnderRifle(proposed.find(entry=>entry.id===ur.id),proposed);
   await savePerson(actor,{items:[itemPatch(ur,{"system.attachedTo":host.id})]},()=>ur.system.attachedTo===host.id,`attaching ${ur.name} to ${host.name}`);
   return `${actor.name}: attached ${ur.name} to ${host.name} (+${ur.system.ge} GE added to host weapon).`;
@@ -224,6 +225,8 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
   }
 
   const shellKey=rounds[0],shell=gyroShellSpec(shellKey),remaining=rounds.slice(1);
+  if(payload.mode==="light"&&!shell.flare)throw new Error("The next loaded shell is not a flare.");
+  if(payload.ground===true&&!shell.cloud)throw new Error("The next loaded shell is not smoke or paint.");
   await assertMovementComplete(state);
   const source=await tokenFor(carrier??actor,carrier?payload.carrierTokenUuid:payload.tokenUuid,user);
   const scene=source.parent,sourceShape=tokenPose(source),origin=sourceShape.pose,scale=sourceShape.scale;
