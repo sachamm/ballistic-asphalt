@@ -31,7 +31,7 @@ import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
 import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
 import {registerRamConcussion,rollRamConcussion,applyRamConcussion} from "./ram-concussion.mjs";
 import {registerPublicationSettings,worldPublications} from "./publications.mjs";
-import { zoneContact, zoneEffect, zoneProximity, fieldLoad, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG, fieldContacts, fieldContact, withFieldContact } from "../rules/hazards.mjs";
+import { zoneContact, zoneEffect, spikePlate, zoneProximity, fieldLoad, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG, fieldContacts, fieldContact, withFieldContact } from "../rules/hazards.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
 import {performService} from "./maintenance.mjs";
 import {garageToolsNote} from "../rules/refit-access.mjs";
@@ -834,6 +834,7 @@ function roadZones(scene,scale,state=encounter(),{token}={}) {
     return data?[{drawing,data,levels,pose:{x:(drawing.x+drawing.shape.width/2)/scale,y:(drawing.y+drawing.shape.height/2)/scale,rotation:drawing.rotation},length:drawing.shape.height/scale,width:drawing.shape.width/scale}]:[];
   });
 }
+const SPIKE_PLATE_NAME="spike plate";
 const roadNames={mine:"mines",improvedMine:"reinforced mines",spikes:"tire spikes",oil:"oil",burningOil:"burning oil",smoke:"smoke",paint:"paint",irritant:"tear gas",ice:"ice",chaff:"chaff",flameCloud:"flame cloud",flameMist:"flame cloud (not yet alight)"};
 const rollReport=(formula,result)=>`${formula}${result.dice.length?` [${result.dice.join(", ")}]`:""} = ${result.total}`;
 const exposedPedestrians=(scene,state)=>scene.tokens.contents.filter(token=>token.actor?.type==="driver"&&token.actor.system.onFoot!==false&&state.participants.includes(token.actor.uuid));
@@ -920,7 +921,8 @@ async function recordExplosion(actor,state,summaries) {
 }
 function pedestrianRoadKinds(token,state) {
   const shape=tokenPose(token);
-  return new Set(roadZones(token.parent,shape.scale,state,{token}).filter(zone=>zoneContact([shape.pose],0.25-1e-8,0.25-1e-8,zone)).map(zone=>zone.data.kind));
+  // A spike plate is a hazard to tires only: the page gives it no effect on a person on foot.
+  return new Set(roadZones(token.parent,shape.scale,state,{token}).filter(zone=>!spikePlate(zone.data.kind,zone.data.load)&&zoneContact([shape.pose],0.25-1e-8,0.25-1e-8,zone)).map(zone=>zone.data.kind));
 }
 // A person on foot in a burning flame cloud (Compendium 1990 p. 79; Sacha, 2026-12-25): one roll for each cloud, on
 // walking into it or being found in it when it lights, and again once a turn while they stay. The cloud keeps the
@@ -1314,9 +1316,10 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   const stamp=phaseStamp(state);
   field.contacts=fieldContacts(zone.data.contacts);
   // An armed proximity fuse needs no die at a touch.
-  const fused=Boolean(field.fused),trigger=["mine","improvedMine","spikes"].includes(zone.data.kind)&&!(fused&&!adjacent)?await roll("1d6"):null;
+  const plate=spikePlate(zone.data.kind,zone.data.load);
+  const fused=Boolean(field.fused),trigger=["mine","improvedMine","spikes"].includes(zone.data.kind)&&!plate&&!(fused&&!adjacent)?await roll("1d6"):null;
   const effect=zoneEffect(zone.data.kind,{roll:trigger?.total??6,adjacent,fused,solid:actor.system.design.tire==="solid",plasticCore:actor.system.design.tire===PLASTIC_CORE,truck:isOversizedBody(actor.system.design.body),load:zone.data.load});
-  summaries.push(`${actor.name}, ${roadNames[zone.data.kind]}: ${adjacent?"adjacent":"direct"} contact${trigger?`; trigger ${rollReport("1d6",trigger)}${effect.consumed?", detonated":effect.tireDamage==="0"?", no effect":", tire strike"}`:fused?`; proximity fuse${effect.consumed?", detonated":", no effect"}`:""}`);
+  summaries.push(`${actor.name}, ${plate?SPIKE_PLATE_NAME:roadNames[zone.data.kind]}: ${adjacent?"adjacent":"direct"} contact${trigger?`; trigger ${rollReport("1d6",trigger)}${effect.consumed?", detonated":effect.tireDamage==="0"?", no effect":", tire strike"}`:fused?`; proximity fuse${effect.consumed?", detonated":", no effect"}`:""}`);
   // The entry pose is the mine's detonation point and where own control, oil and heading are read.
   const detonation=mine&&effect.consumed?at:null,fieldControl=controlAt(at);
   // A detonating mine (p. 32) rolls all its damage first. One save then records the field as gone off, puts its vehicle hits at the head of the
@@ -5435,7 +5438,8 @@ function aimDrop(actor,weapon,payload,state,user,docs) {
   const stationary=actor.system.speed===0;
   const forward=mount==="rear"?-(length/2+zoneLength/2):mount==="front"?length/2+(stationary?zoneLength/2:-zoneLength/2):stationary?0:-zoneLength/2;
   const lateral=["left","right"].includes(mount)?(mount==="right"?1:-1)*(stationary?width/2+zoneWidth/2:0.25+zoneWidth/2):0;
-  const center=movementPreview(pose,{kind:"drift",distance:Math.abs(forward),reverse:forward<0,drift:lateral});
+  // A spike plate comes to rest directly under the vehicle that drops it (Compendium 1990 p. 80).
+  const center=spikePlate(kind,fired.fieldLoad)?{x:pose.x,y:pose.y}:movementPreview(pose,{kind:"drift",distance:Math.abs(forward),reverse:forward<0,drift:lateral});
   // Dropped from a vehicle in flight: nothing lands, and the port is clear of the water below.
   if(airborneDropWasted(localState(actor,state)))return keyed({round,type:"drop",weapon,token,scale,pose,center,zoneLength,zoneWidth,kind,mount,effect:null,inWater:false,waterNames:"",airborne:true});
   // Classic p. 24, with Sacha's rulings of 2026-12-24: smoke and paint work in
@@ -5488,7 +5492,7 @@ function resolveDrop(actor,shot,{port,portDamage,mix=null},state) {
   // Only what the round decides is read from `fired`; the weapon's own state is read live.
   const fired=firedData(shot.weapon.system,shot.round,()=>shot.weapon.system);
   const live=mix!==null&&cloudBombMixes(mix),mixText=mix===null?"":`; 2d6 ${mix} vs ${CLOUD_BOMB_TO_HIT}: ${live?`the charge mixes and the cloud bursts at the end of the ${CLOUD_BOMB_FUSE===2?"second":`${CLOUD_BOMB_FUSE}th`} phase from now`:"the charge does not mix; the cloud is plain smoke"}`;
-  const {weapon,token,scale,pose,center,zoneLength,zoneWidth,kind,effect,inWater,covered,waterNames,dry}=shot,fieldKind=droppedFieldKind(fired);
+  const {weapon,token,scale,pose,center,zoneLength,zoneWidth,kind,effect,inWater,covered,waterNames,dry}=shot,fieldKind=droppedFieldKind(fired),fieldName=spikePlate(fieldKind,fired.fieldLoad)?SPIKE_PLATE_NAME:roadNames[fieldKind];
   const patch={...ammoUpdate(shot.weapon.system,shot.round),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state),...(portDamage?{"system.durability.value":Math.max(0,weapon.system.durability.value-portDamage)}:{})};
   // A bursting charge becomes a grenade of its payload lying at its burst point, due at the end of this phase, so
   // its blast is rolled and queued once with the other grenades. Its id holds no random part: a retry adds nothing.
@@ -5497,9 +5501,9 @@ function resolveDrop(actor,shot,{port,portDamage,mix=null},state) {
     const grenade={id:`${state.id}:${weapon.uuid}:${state.turn}:${state.phase}:charge`,actor:actor.uuid,scene:token.parent.id,...(level==null?{}:{level}),type:shot.charge,fuse:"timer",status:"landed",placed:true,activatedAt:stamp,landsAt:stamp,detonatesAt:stamp,position:{x:center.x,y:center.y},charge:weapon.id,...(chargeClearsOwnVehicle(shot.mount)?{clearOf:token.uuid}:{})};
     return {weapon,patch,cost:0,hits:[],fields:[],grenade,report:()=>`${actor.name}, ${weapon.name}: the charge on the ${shot.mount} goes off; its burst resolves at the end of this phase; ammunition ${weapon.system.ammunition.value}.`};
   }
-  if(shot.airborne)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${roadNames[fieldKind]} dropped from the airborne vehicle has no effect; no field placed, shot used; ammunition ${weapon.system.ammunition.value}.`};
-  if(effect&&!effect.effective)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${roadNames[fieldKind]} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ammunition ${weapon.system.ammunition.value}.`};
-  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${roadNames[fieldKind]} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,fired.fieldLoad)?{load:fieldLoad(fieldKind,fired.fieldLoad)}:{}),...hazardTiming(fieldKind,state,fired.fieldLoad),...fuseRecord(fired,state),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)&&!fusedLayer(fired)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...beaconRecord(weapon,fired.fieldLoad),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${roadNames[fieldKind]} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ammunition ${weapon.system.ammunition.value}.`};
+  if(shot.airborne)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped from the airborne vehicle has no effect; no field placed, shot used; ammunition ${weapon.system.ammunition.value}.`};
+  if(effect&&!effect.effective)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ammunition ${weapon.system.ammunition.value}.`};
+  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${fieldName} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,fired.fieldLoad)?{load:fieldLoad(fieldKind,fired.fieldLoad)}:{}),...hazardTiming(fieldKind,state,fired.fieldLoad),...fuseRecord(fired,state),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)&&!fusedLayer(fired)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...beaconRecord(weapon,fired.fieldLoad),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${fieldName} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ammunition ${weapon.system.ammunition.value}.`};
 }
 
 // The ice a napalm mine's blast melts (Compendium 1990 p. 79): patches within the mine burst's radius of the counter's centre, on a level it reaches.

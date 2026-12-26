@@ -1,4 +1,5 @@
 import {metalFactors} from "./metal-finish.mjs";
+import {spikePlate} from "./hazards.mjs";
 import {roundsPrice,ROUND_SELECTOR} from "./mixed-loads.mjs";
 import { finite, choice, nonnegative } from "./validation.mjs";
 import {DROPPED_KINDS,equipmentHandling,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts,CUTTER_RAMPLATE_REFUSAL,cutterWithRamplate,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "./equipment.mjs";
@@ -83,6 +84,8 @@ export const builtSidecarSide=design=>design.sidecar?(design.sidecarSide||"right
 // p. 52 fixes the chassis and suspension; p. 49 prices six wheels and p. 54 prices a reversed trike as chassis
 // options, so they are chassis choices; and changing the body means building a different vehicle. The wheel count is
 // the design's, or its body family's default. A record from before this (no bodyRecorded) adopts the current values.
+export const SPIKE_PLATE_BODY_REFUSAL="A spike plate cannot be fitted under a cycle, a light trike, a reversed trike or a subcompact.";
+export const SPIKE_PLATE_MOUNT_REFUSAL="A spike plate is mounted on the underbody.";
 export const BODY_LOCKED="After the first build, the body, the wheel count and the reversed-trike layout cannot be changed on this vehicle; like the chassis, they are part of the original design.";
 export const builtBody=design=>{const body=String(design.body??"");return {body,wheels:Number(design.wheels)||(body.startsWith("cycle")?2:body.startsWith("trike")?3:4),reversed:Boolean(design.reversed)};};
 // Classic p. 51: the driver sits on the left or the right, said when the vehicle is built (Sacha, 2026-12-25, #34). No
@@ -388,6 +391,11 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // Only a long vehicle has a back half to mount a weapon on.
   const fitted = items.map(item => item.system ?? item).filter(data => data.location !== "cargo" && !data.onSidecar);
   if(!isLongBody(body) && fitted.some(data => isBackHalf(data.mount)))errors.push("Only a long vehicle has a back half to mount a weapon on.");
+  // A spike plate goes on the underside, and not under a cycle, a light trike, a reversed trike or a subcompact
+  // (Compendium 1990 p. 80).
+  const plates=fitted.filter(data=>spikePlate(data.kind,data.fieldLoad));
+  if(plates.length&&(cycle||body==="trikeLight"||(trike&&reversed)||body==="subcompact"))errors.push(SPIKE_PLATE_BODY_REFUSAL);
+  if(plates.some(data=>data.mount!=="underbody"))errors.push(SPIKE_PLATE_MOUNT_REFUSAL);
   if(bus&&!truckPlant)errors.push(BUS_NEEDS_TRUCK_PLANT);
   if(!bus&&truckPlant)errors.push(TRUCK_PLANT_NEEDS_BUS);
   if(bus) {

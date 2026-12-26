@@ -77,6 +77,11 @@
 - The twin laser (Compendium, 1990, p. 78): two dice and six, dropping to one
   die and two on its last point of durability. It is also sold as an infrared
   and as a pulse laser. It needs the Compendium allowed in the world.
+- Spike plates (Compendium, 1990, p. 80): a one-use plate dropped straight
+  down from the underbody. Every tire of another vehicle that touches it
+  takes two dice, or one die for solid and plastic-core tires, and the plate
+  stays where it lies. A dummy plate that harms nothing is sold too. Both
+  need the Compendium allowed in the world.
 - Armored coolers and small safes (Compendium, 1990, pp. 85-86): four cargo
   boxes with their own damage points, which a vehicle fire does not burn.
 - Remove the unfinished campaign command modules behind the retired "Campaign
