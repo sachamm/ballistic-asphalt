@@ -19,6 +19,7 @@ import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {inArc,targetBearing,rayIntersection,counterCorners,movementPreview} from "../rules/geometry.mjs";
+import {isLongBody,longAim} from "../rules/armor-locations.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {exposedTurret} from "../rules/turrets.mjs";
 import {choice,finite} from "../rules/validation.mjs";
@@ -308,9 +309,11 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
       }
       const ray = carried?.ray ?? {...first, rotation: Math.atan2(second.x - first.x, first.y - second.y) * 180 / Math.PI};
       requireOpenLine({source, target, ray, range, state, poseOf: tokenPose, except: new Set(carried ? [carried.passed] : []), only: carried ? levelWith(source) : undefined});
-      const side = person ? "front" : carried ? facing(second, first) : choice(payload.side ?? facing(second, first), ["front", "rear", "left", "right"], "target facing");
+      // A long vehicle is aimed at by the half of its side (Compendium 1990 pp. 59, 64; issue #28).
+      const long = !person && isLongBody(target.actor.system.design.body) ? longAim(second, first, {length: tokenPose(target).length, width: tokenPose(target).width}, carried ? undefined : payload.side) : null;
+      const side = person ? "front" : long ? long.side : carried ? facing(second, first) : choice(payload.side ?? facing(second, first), ["front", "rear", "left", "right"], "target facing");
       const sideBearing = {front: 0, right: 90, rear: 180, left: 270}[side];
-      if (!person && part !== "turret" && Math.abs(((targetBearing(second, first) - sideBearing + 540) % 360) - 180) > 90) {
+      if (!person && part !== "turret" && (long ? !long.visible : Math.abs(((targetBearing(second, first) - sideBearing + 540) % 360) - 180) > 90)) {
         throw new Error("The requested armor facing is hidden.");
       }
       const tire = part === "tire" ? finite(payload.tire ?? 0, "Tire", {min: 0, max: target.actor.system.tires.length - 1, integer: true}) : undefined;
@@ -350,7 +353,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         target: person ? "pedestrian" : part,
         size: person ? 0 : targetSizeModifier({body: target.actor.system.design.body, firerArc, side, targetType: part}),
         visibility: sightPenalty(actor.system, lit.blinded) + lit.night + vision.paint - cloudMeasures,
-        other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!person && part !== "turret" && !inArc(second, first, side) ? -2 : 0) + (projectedSpikes ? -4 : 0)
+        other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!person && part !== "turret" ? (long ? long.modifier : inArc(second, first, side) ? 0 : -2) : 0) + (projectedSpikes ? -4 : 0)
       });
       if (waterTire) modifiers.water = waterTire;
       // Classic p. 37: only universal turrets and hand weapons escape the limit on
