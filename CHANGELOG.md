@@ -2,6 +2,12 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Beacon mines (Compendium, 1990, p. 80), as Sacha ruled on 2026-12-25: a
+  guided rocket drawn off to the mines now bursts there, on people on foot
+  within its burst. The mine layer with remote control can be bought holding
+  beacon mines; it lays them switched off, and its vehicle switches them on
+  by radio as a firing action. Beacon fields already laid stay working.
+
 - Fix retrying a phase-end hit after one of its saves was cancelled or failed.
   In Foundry the retry always stopped with "the target changed since this
   hit's plan was saved", so the GM had to apply the rest by hand and discard

@@ -60,7 +60,7 @@ import {guidingLaser,guidedRocket,guidedAttack} from "../rules/laser-guidance.mj
 import {throughWheelArmor,weakestFacing,FLAME_CLOUD,FLAME_CLOUD_DAMAGE,footBurnDue} from "../rules/flame-clouds.mjs";
 import {isNapalmField,underFire,iceInBlast} from "../rules/napalm-mines.mjs";
 import {fuseRecord,fusedLayer,fusedField,fuseArmed,FUSE_NEAR_INCHES} from "../rules/proximity-fuses.mjs";
-import {isBeaconField,beaconDiverts,beaconsPassed,beaconTally} from "../rules/beacon-mines.mjs";
+import {isBeaconField,beaconDiverts,beaconsPassed,beaconTally,beaconLaidOff,beaconSwitchedOff,beaconLive} from "../rules/beacon-mines.mjs";
 import {hubForTire,hubTireIndex} from "../rules/armored-hubs.mjs";
 import {BODY_OPTIONS_SOURCE,slopeModifier,LIGHT_FRAME_SOURCE,frameDamage} from "../rules/body-options.mjs";
 import {PLANT_BOOSTER_SOURCE,BOOSTER_NAMES,EXTRA_CELLS_NAME,HIGH_OUTPUT_NAME,HIGH_OUTPUT_SOURCE,HIGH_OUTPUT_FAMILY} from "../rules/plant-boosters.mjs";
@@ -4244,7 +4244,10 @@ async function strike(shot,count,state,{beam=false}={}) {
   const beaconHits=[];
   if(guided&&beam&&!ground)for(const attack of attacks)for(const beacon of shot.beacons??[]) {
     const drawn=(await roll("1d6")).total;if(!beaconDiverts(drawn))continue;
-    const result=await roll(damageFormula(data));attack.hit=false;attack.diverted=true;beaconHits.push({...beacon,die:drawn,amount:Math.max(0,result.total),dice:result.dice});break;
+    const result=await roll(damageFormula(data));attack.hit=false;attack.diverted=true;beaconHits.push({...beacon,die:drawn,amount:Math.max(0,result.total),dice:result.dice});
+    // A rocket with a burst bursts at the field it hit, on the people on foot the burst reaches there.
+    if(radius){const burst=await burstHits(source.parent,{x:beacon.x,y:beacon.y},radius,state,{levels:beacon.levels});hits.push(...burst.hits);burstReports.push(...burst.reports.map(text=>`at the beacon mines, ${text}`));}
+    break;
   }
   // A targeting beam does no damage: its hit only lights the target.
   if(data.targetingLaser===true&&!ground)return {attacks,hits,damage,burstReports,lit:attacks.some(attack=>attack.hit)};
@@ -4349,7 +4352,7 @@ export function keyData(value) {
 // (Compendium 1990 p. 80). Read from the scene as it is; a shot's plan keeps the list in its key.
 function beaconsOnPath(scene,from,to,state,level) {
   const scale=scene.grid.size*15/scene.grid.distance;
-  return beaconsPassed(from,to,roadZones(scene,scale,state).filter(zone=>isBeaconField(zone.data)&&!mineGoneOff(scene,zone.drawing,state)&&fieldReachesLevel(zone.levels,level))).map(zone=>({id:zone.drawing.id,scene:scene.id,key:mineFieldKey(scene,zone.drawing),x:zone.pose.x,y:zone.pose.y}));
+  return beaconsPassed(from,to,roadZones(scene,scale,state).filter(zone=>beaconLive(zone.data)&&!mineGoneOff(scene,zone.drawing,state)&&fieldReachesLevel(zone.levels,level))).map(zone=>({id:zone.drawing.id,scene:scene.id,key:mineFieldKey(scene,zone.drawing),x:zone.pose.x,y:zone.pose.y,levels:zone.levels}));
 }
 // What the rockets drawn off did. Whether a field is dispersed is said once its damage is recorded (followUps).
 function beaconText(hits) {
@@ -4428,6 +4431,25 @@ function planAutomaticShot(actor,weapon,state,user,token) {
 function remoteMineRecord(actor,weapon) {
   const trigger=weapon.system.mineTrigger??"contact";
   return ["mine","improvedMine"].includes(weapon.system.kind)&&["remote","dual"].includes(trigger)?{trigger,layer:actor.uuid}:{};
+}
+// Beacon mines from a layer with remote control only are laid switched off (Compendium 1990 p. 80).
+const beaconRecord=(weapon,load)=>weapon.system.kind==="mine"&&beaconLaidOff(load,weapon.system.mineTrigger??"contact")?{beaconOff:true}:{};
+// Switching a beacon field on by radio: the field's own record, judged by read-back; true once it holds.
+async function setBeaconOff(drawing,off) {
+  const held=()=>(drawing.getFlag?.(ID,"hazard")?.beaconOff===true)===off;
+  if(held())return true;
+  return (await confirmedWrite(()=>drawing.setFlag(ID,"hazard",{...drawing.getFlag(ID,"hazard"),beaconOff:off}),held)).saved;
+}
+// Switching on a beacon field laid switched off is a firing action, as setting off a remote field is. No dice.
+async function switchOnBeacons(actor,gunner,zone,state) {
+  if(!beaconSwitchedOff(zone.data))throw new Error("These beacon mines are already working; there is nothing to switch on or set off.");
+  if(!await setBeaconOff(zone.drawing,false))throw new Error("The beacon mines could not be switched on; the firing action is still available.");
+  const fired=await confirmedWrite(()=>gunner.update({"system.lastFired":turnKey(state)}),()=>gunner.system.lastFired===turnKey(state));
+  if(!fired.saved) {
+    const back=await setBeaconOff(zone.drawing,true);
+    throw Object.assign(new Error(`The firing action was not recorded${fired.error?` (${rejectionText(fired.error)})`:""}; ${back?"the beacon mines stay switched off":"the beacon mines are switched on all the same, and the GM decides whether the action counts"}.`),{publicMessage:`The firing action was not recorded; ${back?"the beacon mines stay switched off":"the beacon mines are switched on all the same"}. The GM has the reason.`});
+  }
+  return `${actor.name}: ${gunner.name} switched on the beacon mine field by radio; it draws guided weapons from now on.`;
 }
 // A gone-off mine's counter, removed and judged by read-back; a removal cancelled or rejected is reported for the GM (the field stays gone off).
 async function removeMineCounter(scene,drawing,noun="mine") {
@@ -4511,7 +4533,7 @@ async function detonateMines(actor,payload,state,user) {
   // The drawing's flags alone are not trusted: the field must match a deployment recorded in this encounter.
   if(!(state.remoteMines??[]).some(entry=>matchesRemoteDeployment(entry,{key,layer:actor.uuid,kind:zone.data.kind,trigger:zone.data.trigger})))throw new Error("These mines have no remote-control deployment recorded in this encounter for this vehicle.");
   if(mineGoneOff(scene,zone.drawing,state))throw new Error("These mines have already gone off.");
-  if(isBeaconField(zone.data))throw new Error("Beacon mines work from the moment they are laid; there is nothing to set off.");
+  if(isBeaconField(zone.data))return switchOnBeacons(actor,gunner,zone,state);
   // Every die is rolled before the firing action is spent.
   const effect=zoneEffect(zone.data.kind,{roll:1,load:zone.data.load}),hits=[],summaries=[`${actor.name}: ${gunner.name} set off the ${roadNames[zone.data.kind]} field by remote control`];
   const burst=await mineBlast(scene,zone,effect,state,hits,summaries);
@@ -4762,10 +4784,10 @@ async function missileFlight(state,afterSave=[]) {
     const label=`${actor?.name??"A vehicle"}'s ${missile.name}`,at=point=>`(${Number(point.x.toFixed(2))}, ${Number(point.y.toFixed(2))})`;
     const drop=()=>{state.missiles=(state.missiles??[]).filter(entry=>entry.id!==missile.id);};
     // The burst on the ground: the exposed pedestrians it reaches, queued with the phase's other hits.
-    const burstAt=async point=>{
+    const burstAt=async(point,levels=null)=>{
       const ground=source?.parent??target?.parent??encounterScene(state);
       if(!missile.radius||!ground)return "";
-      try{const burst=await burstHits(ground,point,missile.radius,state);state.pending.push(...burst.hits);return burst.reports.length?`. ${burst.reports.join("; ")}`:"";}
+      try{const burst=await burstHits(ground,point,missile.radius,state,levels?{levels}:{});state.pending.push(...burst.hits);return burst.reports.length?`. ${burst.reports.join("; ")}`:"";}
       catch(error){gmNotice(`${label}: its burst on the ground could not be worked out (${rejectionText(error)}).`);return ". Its burst could not be worked out; the GM decides who it reaches";}
     };
     const lost=async why=>{drop();reports.push(`${label} ${why}; it comes down at ${at(missile.pose)} and bursts${await burstAt(missile.pose)}`);};
@@ -4789,7 +4811,7 @@ async function missileFlight(state,afterSave=[]) {
         const result=await roll(weapon.system.damage),hit={...drawn,amount:Math.max(0,result.total)},dispersed=recordBeaconHits(state,[hit]);
         drop();
         if(dispersed.length)afterSave.push(()=>removeBeaconCounter(hit));
-        reports.push(`${label} is drawn off by beacon mines (1d6 = ${drawn.die}) and hits them: ${rollReport(weapon.system.damage,result)}${dispersed.length?"; the beacon field is dispersed":""}. It bursts there${await burstAt({x:drawn.x,y:drawn.y})}`);
+        reports.push(`${label} is drawn off by beacon mines (1d6 = ${drawn.die}) and hits them: ${rollReport(weapon.system.damage,result)}${dispersed.length?"; the beacon field is dispersed":""}. It bursts there${await burstAt({x:drawn.x,y:drawn.y},drawn.levels)}`);
         continue;
       }
     }
@@ -5477,7 +5499,7 @@ function resolveDrop(actor,shot,{port,portDamage,mix=null},state) {
   }
   if(shot.airborne)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${roadNames[fieldKind]} dropped from the airborne vehicle has no effect; no field placed, shot used; ammunition ${weapon.system.ammunition.value}.`};
   if(effect&&!effect.effective)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${roadNames[fieldKind]} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ammunition ${weapon.system.ammunition.value}.`};
-  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${roadNames[fieldKind]} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,fired.fieldLoad)?{load:fieldLoad(fieldKind,fired.fieldLoad)}:{}),...hazardTiming(fieldKind,state,fired.fieldLoad),...fuseRecord(fired,state),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)&&!fusedLayer(fired)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${roadNames[fieldKind]} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ammunition ${weapon.system.ammunition.value}.`};
+  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${roadNames[fieldKind]} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,fired.fieldLoad)?{load:fieldLoad(fieldKind,fired.fieldLoad)}:{}),...hazardTiming(fieldKind,state,fired.fieldLoad),...fuseRecord(fired,state),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)&&!fusedLayer(fired)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...beaconRecord(weapon,fired.fieldLoad),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${roadNames[fieldKind]} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ammunition ${weapon.system.ammunition.value}.`};
 }
 
 // The ice a napalm mine's blast melts (Compendium 1990 p. 79): patches within the mine burst's radius of the counter's centre, on a level it reaches.

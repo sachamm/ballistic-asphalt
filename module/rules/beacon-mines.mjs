@@ -12,6 +12,13 @@ export const BEACON_DIVERT_ROLL=2;
 // Hits adding up to this many points disperse the counter.
 export const BEACON_DISPERSAL=5;
 export const isBeaconField=data=>data?.kind==="mine"&&fieldLoad("mine",data.load)==="beacon";
+// The page lets them be switched on when dropped or by radio (Sacha, 2026-12-25: build the radio). A layer with
+// remote control only lays them switched off, to be switched on from the vehicle; any other layer lays them
+// working. A field with no mark is working, so every field laid before this stays as it was.
+export const beaconLaidOff=(load,trigger)=>fieldLoad("mine",load)==="beacon"&&trigger==="remote";
+export const beaconSwitchedOff=data=>isBeaconField(data)&&data.beaconOff===true;
+// A field that draws guided weapons: a beacon field that is switched on.
+export const beaconLive=data=>isBeaconField(data)&&data.beaconOff!==true;
 export const beaconDiverts=roll=>die(roll)<=BEACON_DIVERT_ROLL;
 // How near the straight flight from `from` to `to` comes to a counter ({pose, length, width}), and how far along the
 // flight (0 to 1) that is. Sampled every 1/32 inch; BEACON_SAMPLING covers what a sample can miss at the edge of reach.
