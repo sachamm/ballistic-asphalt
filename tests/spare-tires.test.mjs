@@ -3,6 +3,8 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,command,observer} from "./support/gameplay-fixture.mjs";
 import {designFor,resolveGmQuery} from "../module/services/gameplay.mjs";
+import {BODIES} from "../module/rules/construction.mjs";
+import {truckCabRow} from "../module/rules/oversized.mjs";
 import {tireSize} from "../module/rules/tire-fit.mjs";
 import {fitStoredTire,removedTireEntry} from "../module/rules/tire-change.mjs";
 
@@ -17,6 +19,20 @@ test("fit follows body groups without changing tire price or weight",()=>{
   for(const body of ["pickup","subcompact","midsize"]) {
     assert.throws(()=>fitStoredTire({...design,body},stock),/wrong size/);
     assert.deepEqual(removedTireEntry(tire,{...design,body},"other").system,stock.system);
+  }
+});
+
+test("a salvaged truck tire retains its truck price and weight in cargo",t=>{
+  // The truck construction fixture enables these bodies only for this test.
+  for(const body of ["cabLongHood","cabOverEngine"]) {
+    if(!Object.hasOwn(BODIES,body)) {
+      BODIES[body]=truckCabRow(body);
+      t.after(()=>{delete BODIES[body];});
+    }
+    const stock=removedTireEntry({label:"Front",value:7,max:8},{body,tire:"standard"},"spare");
+    assert.equal(stock.system.cost,150);
+    assert.equal(stock.system.weight,60);
+    assert.equal(stock.tireSpec.size,body);
   }
 });
 
@@ -74,6 +90,16 @@ test("editing the body cannot bypass size checks or stamp old stock for a differ
   await assert.rejects(transfer(other),/first build/);
   assert.equal(part.tireSpec.size,undefined);
   assert.equal(a.system.service.salvaged.length,1);
+});
+
+test("spares stay put on an unfinished vehicle or during an encounter",async()=>{
+  const {a,carry}=await garage();
+  a.system.initialized=false;
+  await assert.rejects(command("carrySpare",a,carry),/built vehicle/);
+  a.system.initialized=true;
+  await command("start");
+  await assert.rejects(command("carrySpare",a,carry),/between encounters/);
+  assert.equal(a.system.service.salvaged[0].carried,undefined);
 });
 
 test("a full vehicle cannot load another spare",async()=>{
