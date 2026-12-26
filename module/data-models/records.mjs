@@ -60,7 +60,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       burning: flag(),
       destroyed: flag(),
       initialized: flag(),
-      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag(),shapeRecorded:flag(),streamlined:flag(),sloped:flag(),boostersRecorded:flag(),platinumCatalysts:flag(),superconductors:flag(),cellsRecorded:flag(),extraCells:flag(),highOutputRecorded:flag(),highOutputCells:flag(),frameRecorded:flag(),lightFrame:flag()}),
+      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag(),shapeRecorded:flag(),streamlined:flag(),sloped:flag(),boostersRecorded:flag(),platinumCatalysts:flag(),superconductors:flag(),cellsRecorded:flag(),extraCells:flag(),highOutputRecorded:flag(),highOutputCells:flag(),frameRecorded:flag(),lightFrame:flag(),driverSideRecorded:flag(),driverSide:text()}),
       // The power unit type the vehicle was built or last refitted with (installedPlantType).
       installedPlant:text(),
       // The plastic armor types (body, sidecar) and metal finishes (bodyMetal, sidecarMetal) the vehicle was built or
@@ -99,6 +99,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         armorType: new StringField({initial: "plastic"}),
         metalFinish: new StringField({initial: "plain", choices: ["plain", "reflective"]}),
         wheels: number({integer: true,min: 2,max: 10,initial: 4}),
+        // The side the driver sits on (Classic p. 51); no rule reads it. A vehicle saved without one is left-seated.
+        driverSide: new StringField({initial: "left", choices: ["left", "right"]}),
         budget: number({min: 0}),
         steelbelt: flag(), radial: flag(), offroad: flag(), tireFireproof: flag(), slick: flag(), snowTire: flag(), reversed: flag(), streamlined: flag(), sloped: flag(), lightFrame: flag(), platinumCatalysts: flag(), superconductors: flag(), extraCells: flag(), highOutputCells: flag(),
         sidecar: new StringField({initial: "", blank: true}),
