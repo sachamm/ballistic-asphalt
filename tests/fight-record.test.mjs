@@ -29,7 +29,7 @@ test("the last foe to strike is credited once, and a later shot at the wreck cha
   fight=updateFight(fight,{...views({mobile:false}),struck:[{by:shot("C","cat"),target:"B"}]});
   assert.equal(entry(fight,"B").out,null,"it can still fire");
   fight=updateFight(fight,{...views({mobile:false,armed:false}),struck:[{by:shot("A","ann"),target:"B"}],turn:3});
-  assert.deepEqual(entry(fight,"B").out,{reason:"helpless",turn:3,by:{...shot("A","ann"),driver:{person:"ann",skill:"driving"},crew:["ann"]}});
+  assert.deepEqual(entry(fight,"B").out,{reason:"helpless",turn:3,by:{...shot("A","ann"),driver:{person:"ann",skill:"driving"},crew:["ann"]},aboard:["bob"]});
   fight=updateFight(fight,{...views({mobile:false,armed:false,destroyed:true}),struck:[{by:shot("C","cat"),target:"B"}],turn:4});
   assert.equal(entry(fight,"B").out.by.vehicle,"A");assert.equal(entry(fight,"B").out.reason,"destroyed");
   // One that recovers is back in the fight.
@@ -63,6 +63,16 @@ test("a vehicle beaten by a hit on its rider is the shooter's",()=>{
   const people=[body("ann"),body("bob")],cars=more=>[ride("A",["ann"]),ride("B",["bob"],more)];
   const fight=updateFight(updateFight(newFight("f"),{people,vehicles:cars()}),{people:[body("ann"),body("bob",{awake:false,health:0})],vehicles:cars({able:false}),struck:[{by:shot("A","ann"),target:"bob"}]});
   assert.equal(entry(fight,"B").out.by.vehicle,"A");assert.deepEqual(fight.attacks.map(row=>[row.from,row.to]),[["A","B"]]);
+});
+
+test("the record keeps the vehicle each one came in and who was aboard when the last strike landed",()=>{
+  const people=["ann","bob","star"].map(id=>body(id));
+  let fight=updateFight(newFight("f"),{people,vehicles:[ride("A",["ann"]),ride("B",["bob","star"])]});
+  fight=updateFight(fight,{people,vehicles:[ride("A",["ann","star"]),ride("B",["bob"])],struck:[{by:shot("A","ann"),target:"B"}]});
+  fight=updateFight(fight,{people:[body("ann"),body("bob",{foot:true}),body("star")],vehicles:[ride("A",["ann","star"]),ride("B",[],{mobile:false,armed:false})]});
+  const facts=fightFacts(fight);
+  assert.deepEqual(facts.people.map(row=>row.ride),["A","B","B"]);
+  assert.deepEqual(facts.vehicles[1].out.aboard,["bob"]);assert.deepEqual(facts.vehicles[1].aboard,[]);
 });
 
 async function duel({damage="1d6"}={}) {

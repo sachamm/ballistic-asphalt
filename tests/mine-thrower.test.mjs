@@ -93,7 +93,7 @@ test("in play a car that drives over the thrown counter sets the mines off like 
     assert.match(report,underbody,preset);
     assert.deepEqual(f.countersOf(),[],"the counter is used up");
     assert.ok(f.b.system.armor.underbody.value<20,preset);
-    assert.deepEqual(encounter().fight.now.vehicles.find(entry=>entry.key===f.b.uuid).foe,f.by,"whoever threw the mines is credited (issue #590)");
+    assert.deepEqual(encounter().fight.now.vehicles.find(entry=>entry.key===f.b.uuid).foe,{...f.by,aboard:f.b.system.crew.map(member=>game.actors.get(member.actorId).uuid)},"whoever threw the mines is credited (issue #590)");
   }
 });
 

@@ -25,7 +25,7 @@ export function recordedCorrections(report) {
 function credited(entry,by,vehicles,people) {
   if(!by)return null;
   if((entry.out?.by?.vehicle??entry.out?.by?.person)===by)return entry.out.by;
-  const vehicle=vehicles.get(by),last=entry.foe&&(entry.foe.vehicle??entry.foe.person)===by?entry.foe:null;
+  const vehicle=vehicles.get(by),{aboard:_aboard,...foe}=entry.foe??{},last=(foe.vehicle??foe.person)===by?foe:null;
   if(vehicle)return {vehicle:by,person:vehicle.gunners[0]??vehicle.driver?.person??null,skill:"gunnery",hand:false,...last,driver:vehicle.driver,crew:[...vehicle.crew]};
   if(!people.has(by))throw new Error("Choose who gets the credit from the vehicles and people of this fight.");
   return {vehicle:null,person:by,skill:"handgunner",hand:true,...last,driver:null,crew:[]};
@@ -45,8 +45,8 @@ export function correctedFacts(report,corrections) {
   const vehicleFacts=report.vehicles.map(entry=>{
     const change=cars.get(entry.id);if(!change)return entry;
     const result=choice(change.result,Object.keys(VEHICLE_RESULTS),"result of a vehicle"),side=sideText(change.side),beaten=Object.hasOwn(OUT_REASONS,result);
-    if(side!==entry.side)for(const id of entry.crew)moved.set(id,side);
-    return {...entry,side,left:result==="escaped",out:beaten?{reason:result,by:credited(entry,change.by,vehicles,people)}:null,salvageable:beaten&&(entry.out?entry.salvageable:result!=="destroyed")};
+    if(side!==entry.side)for(const id of entry.crew)if((people.get(id)?.ride??entry.id)===entry.id)moved.set(id,side);
+    return {...entry,side,left:result==="escaped",out:beaten?{reason:result,by:credited(entry,change.by,vehicles,people),aboard:entry.out?.aboard??entry.foe?.aboard??entry.aboard}:null,salvageable:beaten&&(entry.out?entry.salvageable:result!=="destroyed")};
   });
   const personFacts=report.people.map(entry=>{
     const change=persons.get(entry.id);if(!change)return entry;

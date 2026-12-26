@@ -35,7 +35,7 @@ export function updateFight(fight,{vehicles=[],people=[],attacks=[],struck=[],tu
   const next=structuredClone(fight);
   for(const view of people) {
     let entry=find(next.people,view.id);
-    if(!entry)next.people.push(entry={key:view.id,start:view.health,foot:view.foot,footAttack:false,foe:null,out:null,quit:false});
+    if(!entry)next.people.push(entry={key:view.id,start:view.health,foot:view.foot,ride:null,footAttack:false,foe:null,out:null,quit:false});
     Object.assign(entry,{name:view.name,side:view.side||entry.side||"",health:view.health,dead:view.dead,prestige:view.prestige,kills:view.kills});
   }
   for(const view of vehicles) {
@@ -45,12 +45,12 @@ export function updateFight(fight,{vehicles=[],people=[],attacks=[],struck=[],tu
     entry.side=view.side||entry.side;
     // Someone who gets out of a vehicle that can still both move and fire has left it, until they are back.
     for(const id of entry.aboard)if(!view.aboard.includes(id)&&view.mobile&&view.armed&&!view.destroyed){const person=find(next.people,id);if(person&&!person.dead)person.quit=true;}
-    for(const id of view.aboard){const person=find(next.people,id);if(person){person.quit=false;person.foot=false;person.side=entry.side;}}
+    for(const id of view.aboard){const person=find(next.people,id);if(person){person.quit=false;person.foot=false;person.ride??=entry.key;person.side=entry.side;}}
     Object.assign(entry,{name:view.name,crew:union(entry.crew,view.aboard),aboard:view.aboard,driver:view.driver??entry.driver,working:Boolean(view.mobile&&view.armed&&view.able&&!view.destroyed),wreck:view.destroyed||view.burning});
   }
   const unit=id=>find(next.vehicles,id)??find(next.people,id),source=by=>by?by.vehicle||by.person:null;
   // As in fightAwards(): with no side of their own, someone is on the side of the vehicle they came in.
-  const sideOf=id=>{const entry=unit(id);if(!entry)return undefined;const ride=find(next.vehicles,id)?null:next.vehicles.find(other=>other.crew.includes(id));return entry.side||ride?.side||ride?.key||entry.key;};
+  const sideOf=id=>{const entry=unit(id);if(!entry)return undefined;const ride=entry.ride?find(next.vehicles,entry.ride):null;return entry.side||ride?.side||ride?.key||entry.key;};
   const foes=(a,b)=>Boolean(unit(a)&&unit(b))&&sideOf(a)!==sideOf(b);
   // Whoever attacks someone aboard attacks the vehicle they are in: losing its crew can beat it.
   const rideOf=id=>next.vehicles.find(entry=>entry.aboard.includes(id))?.key??id;
@@ -60,12 +60,12 @@ export function updateFight(fight,{vehicles=[],people=[],attacks=[],struck=[],tu
     if(by.vehicle&&by.person&&by.skill==="gunnery"&&!by.hand){const vehicle=find(next.vehicles,by.vehicle);if(vehicle)vehicle.gunners=union(vehicle.gunners,[by.person]);}
     if(!by.vehicle&&by.hand)unit(by.person).footAttack=true;
   }
-  for(const {by,target:aimed} of struck)for(const target of new Set([aimed,rideOf(aimed)])){const from=source(by);if(from&&foes(from,target))unit(target).foe={vehicle:by.vehicle??null,person:by.person??null,skill:by.skill??null,hand:by.hand===true};}
+  for(const {by,target:aimed} of struck)for(const target of new Set([aimed,rideOf(aimed)])){const from=source(by);if(from&&foes(from,target))unit(target).foe={vehicle:by.vehicle??null,person:by.person??null,skill:by.skill??null,hand:by.hand===true,...(find(next.vehicles,target)?{aboard:[...unit(target).aboard]}:{})};}
   // Whoever is out is credited once, to the last foe that struck them, for as long as they stay out.
-  const credited=foe=>{if(!foe)return null;const vehicle=foe.vehicle&&find(next.vehicles,foe.vehicle);return {...foe,driver:vehicle?.driver??null,crew:vehicle?[...(vehicle.aboard.length?vehicle.aboard:vehicle.crew)]:[]};};
+  const credited=foe=>{if(!foe)return null;const {aboard:_aboard,...by}=foe,vehicle=foe.vehicle&&find(next.vehicles,foe.vehicle);return {...by,driver:vehicle?.driver??null,crew:vehicle?[...(vehicle.aboard.length?vehicle.aboard:vehicle.crew)]:[]};};
   for(const view of vehicles) {
     const entry=find(next.vehicles,view.id),reason=vehicleOut({destroyed:view.destroyed,crewed:entry.crew.length>0,aboard:view.aboard.length,canMove:view.mobile&&view.able,canFire:view.armed&&view.able||view.selfArmed===true});
-    entry.out=reason?entry.out?{...entry.out,reason}:{reason,turn,by:credited(entry.foe)}:null;
+    entry.out=reason?entry.out?{...entry.out,reason}:{reason,turn,by:credited(entry.foe),aboard:entry.foe?.aboard??[...entry.aboard]}:null;
   }
   for(const view of people) {
     const entry=find(next.people,view.id);
@@ -84,8 +84,8 @@ export function fightFacts(fight,details={}) {
   const ridden=new Set(fight.vehicles.flatMap(entry=>entry.crew));
   return {
     id:fight.id,...details,
-    vehicles:fight.vehicles.map(entry=>({id:entry.key,name:entry.name,side:entry.side,crew:[...entry.crew],aboard:[...entry.aboard],driver:entry.driver,gunners:[...entry.gunners],out:entry.out?{reason:entry.out.reason,by:entry.out.by}:null,left:false,working:entry.working,salvageable:Boolean(entry.out)&&!entry.wreck,foe:entry.foe})),
-    people:fight.people.map(entry=>({id:entry.key,name:entry.name,side:entry.side,prestige:entry.prestige,kills:entry.kills,hurt:entry.health<entry.start,dead:entry.dead,death:"ordinary",onFoot:entry.foot&&!ridden.has(entry.key),footAttack:entry.footAttack,out:entry.out?{by:entry.out.by}:null,left:false,quit:entry.quit,foot:entry.foot,foe:entry.foe})),
+    vehicles:fight.vehicles.map(entry=>({id:entry.key,name:entry.name,side:entry.side,crew:[...entry.crew],aboard:[...entry.aboard],driver:entry.driver,gunners:[...entry.gunners],out:entry.out?{reason:entry.out.reason,by:entry.out.by,aboard:entry.out.aboard}:null,left:false,working:entry.working,salvageable:Boolean(entry.out)&&!entry.wreck,foe:entry.foe})),
+    people:fight.people.map(entry=>({id:entry.key,name:entry.name,side:entry.side,prestige:entry.prestige,kills:entry.kills,hurt:entry.health<entry.start,dead:entry.dead,death:"ordinary",ride:entry.ride,onFoot:entry.foot&&!ridden.has(entry.key),footAttack:entry.footAttack,out:entry.out?{by:entry.out.by}:null,left:false,quit:entry.quit,foot:entry.foot,foe:entry.foe})),
     attacks:fight.attacks.map(({from,to})=>({from,to}))
   };
 }
