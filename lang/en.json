@@ -36,6 +36,14 @@
       "top": "Front top armor", "underbody": "Front underbody armor", "leftBack": "Back left armor",
       "rightBack": "Back right armor", "topBack": "Back top armor", "underbodyBack": "Back underbody armor"
     },
+    "PowerPlant": {
+      "car1": "Small", "car2": "Medium", "car3": "Large", "car4": "Super", "car5": "Sport", "car6": "Top-output",
+      "cycle1": "Small cycle", "cycle2": "Medium cycle", "cycle3": "Large cycle", "cycle4": "Super cycle", "cycle5": "Super trike"
+    },
+    "TireType": {
+      "standard": "Standard", "reinforced": "Heavy-duty", "resistant": "Puncture-resistant", "solid": "Solid",
+      "plasticCore": "Plastic-core"
+    },
     "Skills": "Skills",
     "Driving": "Driving",
     "Gunnery": "Gunnery",

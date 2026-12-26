@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,command} from "./support/gameplay-fixture.mjs";
 import {construction,TIRES,PLASTIC_CORE,PLASTIC_CORE_SOURCE,PLASTIC_CORE_PLAIN,tireOptionRefusal} from "../module/rules/construction.mjs";
 import {tireUnitProfile} from "../module/rules/purchases.mjs";
-import {tireTypeChange,tireChangeOffer,offeredTireTypes,TIRE_TYPE_LABELS} from "../module/rules/tire-change.mjs";
+import {tireTypeChange,tireChangeOffer,offeredTireTypes} from "../module/rules/tire-change.mjs";
 import {tireCondition,tireLossEvents,tireStripped,PLASTIC_CORE_STRIP} from "../module/rules/tires.mjs";
 import {zoneEffect} from "../module/rules/hazards.mjs";
 import {jumpLanding} from "../module/rules/jumping.mjs";
@@ -91,10 +91,10 @@ test("the sheet offers it only where its publication is allowed, or to a vehicle
   assert.equal(offeredTireTypes("standard",{plasticCoreAllowed:true}).includes(PLASTIC_CORE),true);
   assert.equal(offeredTireTypes(PLASTIC_CORE,{plasticCoreAllowed:false}).includes(PLASTIC_CORE),true);
   assert.deepEqual(offeredTireTypes("standard",{plasticCoreAllowed:false}),["standard","reinforced","resistant","solid"]);
-  assert.deepEqual(Object.keys(TIRE_TYPE_LABELS),Object.keys(TIRES));
   const types=offer=>offer.types.map(type=>type.value);
   assert.equal(types(tireChangeOffer(base,set([4,4,4,4]),{plasticCoreAllowed:false})).includes(PLASTIC_CORE),false);
-  assert.equal(tireChangeOffer(core,set([25,25,25,25]),{plasticCoreAllowed:false}).types.find(type=>type.selected).label,"plastic core");
+  const named=tireChangeOffer(core,set([25,25,25,25]),{plasticCoreAllowed:false,labelOf:key=>key===PLASTIC_CORE?"Plastic-core":key});
+  assert.equal(named.types.find(type=>type.selected).label,"Plastic-core");
 });
 
 test("in play it is built only where the GM allows the publication, and an older vehicle is untouched",async()=>{

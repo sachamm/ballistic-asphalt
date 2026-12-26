@@ -26,6 +26,7 @@ import {assertRefitRequester} from "../rules/refit-access.mjs";
 import {installStoredArmor} from "./armor-removal.mjs";
 import {REMOVAL_PENDING,refitPartIds} from "../rules/sidecar-removal.mjs";
 import {builtTires,sameTireSpec} from "../rules/tire-change.mjs";
+import {tireLabel} from "./design-labels.mjs";
 import {armorRecord,assertArmorWithinRecord,sectionRecord} from "../rules/record-locks.mjs";
 // The vehicle's armor record, or its current armor for a vehicle not yet recorded.
 const installedArmorOf=actor=>actor.system.installedArmor?.recorded?foundry.utils.deepClone(actor.system.installedArmor):armorRecord(actor.system);
@@ -291,7 +292,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   const actorEffects={};let itemId=null;
   if(attempt.success) {
     if(operation==="salvageTire") {
-      service.salvaged.push({inventoryId:`${foundry.utils.randomID()}-${service.log.length}`,name:`${tire.label} (${actor.system.design.tire})`,type:"component",tireSpec:tireSpec(),system:{kind:"tire",repairClass:"tire",weight:stats.tireWeight,cost:stats.tireCost,spaces:0,durability:{value:tire.value,max:tire.max}}});
+      service.salvaged.push({inventoryId:`${foundry.utils.randomID()}-${service.log.length}`,name:`${tire.label} (${tireLabel(actor.system.design.tire)})`,type:"component",tireSpec:tireSpec(),system:{kind:"tire",repairClass:"tire",weight:stats.tireWeight,cost:stats.tireCost,spaces:0,durability:{value:tire.value,max:tire.max}}});
       tire.value=0;tire.missing=true;
     } else if(operation==="replaceTire") {tire.value=stats.tireDP;tire.max=stats.tireDP;tire.missing=false;}
     else {
