@@ -20,6 +20,10 @@
 - New world setting, off by default: concussion from rams (Classic
   pp. 21-22, optional rule). Everyone in a vehicle that collides rolls two
   dice against its speed change, and a low roll stuns them.
+- Catalog from Hell weapons can be bought with incendiary rounds (both
+  kinetic guns) and squash-head shells (the seven-die recoilless launcher),
+  for worlds that allow that catalogue. The Compendium's version of each
+  rule applies, as Sacha ruled on 2026-12-25.
 - Explosive rounds for the two machine guns (Compendium, 1990, p. 80), for
   worlds that allow it: twice the price and weight of a shot, the same
   damage, and a burst of half a die, rounded up, on people within half
