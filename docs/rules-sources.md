@@ -6248,8 +6248,11 @@ are 5 ft tall from there, as in lines of fire. Heights are compared only where s
 as it was.
 
 - *Vehicles.* A vehicle on the ground hits a climber whose lowest point is below its top, exactly as it hits anyone on
-  foot. Otherwise it passes under, and the report says so. Its top is `vehicleHeightFeet`. A falling or jumping vehicle
-  hits a climber where their heights meet.
+  foot. Otherwise it passes under, and the report says so. Its top is that of the side that is up: a vehicle rolling or
+  left on its side is as high as its counter is wide ("Hitting things while falling or jumping", reading 2), and a roll
+  makes its next quarter turn as it moves. That height
+  also counts for its explosion, for a blast that reaches it from a climber, and for whether it is in a climber's way. A
+  falling, jumping or vaulting vehicle hits a climber where their heights meet.
 - *Runners* are 5 ft tall, so they run into someone 3.75 ft up and pass under anyone higher. Walkers may pass under too.
 - *Smoke, gas and fire* reach 10 ft above the floor they lie on, as clouds do for lines of fire. That covers tear gas,
   paint, burning oil, flame clouds and bursting smoke clouds. A climber is in one if their lowest point is below its top

@@ -4,10 +4,12 @@
 // changes only what involves someone up a climb: for anyone else each distance and reach is what it was.
 import {bodiesMeet,bodyGap,climbHeight} from "../rules/climbing.mjs";
 import {counterCorners,overlaps} from "../rules/geometry.mjs";
-import {CLOUD_DEPTH_FT,fieldFloors,personHeightFeet,vehicleHeightFeet} from "../rules/cloud-lines.mjs";
+import {CLOUD_DEPTH_FT,fieldFloors,personHeightFeet} from "../rules/cloud-lines.mjs";
+import {tumbleOf,turnedHeightFeet} from "../rules/vehicle-heights.mjs";
 import {FEET_PER_INCH} from "../rules/jumping.mjs";
 import {counterElevation,sceneLevelFloors} from "./cloud-lines.mjs";
 import {levelOf} from "./evening-out.mjs";
+import {readTokenGeometry} from "./token-position.mjs";
 
 const encounterNow=()=>game.settings.get("ballistic-asphalt","encounter");
 /** Feet from the ground under this counter to the lowest point of the climber it shows; 0 for anyone else. */
@@ -18,8 +20,16 @@ export function climbedFeet(token) {
 }
 /** The lowest point of what a counter shows, in feet: its saved elevation and any climb. */
 export const lowestPoint=token=>counterElevation(token)+climbedFeet(token);
-/** How tall what a counter shows is, in feet. */
-export const bodyHeight=token=>token?.actor?.type==="vehicle"?vehicleHeightFeet(token.actor):personHeightFeet();
+/**
+ * How high a vehicle's counter stands: its body's height, or its width or length while a vault or roll has it on its side
+ * or on end (Sacha, 2026-12-25; #37). `turn`: how it is turned, or as it is now.
+ */
+export function vehicleBodyHeight(token,turn=tumbleOf(token.actor?.system?.turnState)) {
+  const {width,height,gridDistance}=readTokenGeometry(token);
+  return turnedHeightFeet({body:token.actor?.system?.design?.body,lengthFeet:height*gridDistance,widthFeet:width*gridDistance,...turn});
+}
+/** How tall what a counter shows is, in feet, with the side that is up for a vehicle. */
+export const bodyHeight=token=>token?.actor?.type==="vehicle"?vehicleBodyHeight(token):personHeightFeet();
 
 /** What a position records of a climb: the height, in this encounter, for gear laid down there. Nothing on the ground. */
 export function climbPose(token) {

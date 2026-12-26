@@ -28,6 +28,8 @@
   ground can no longer be used by someone up a climb, and one laid down at the
   top stays out of reach from below. A climber can't pick up a live grenade
   from the ground either.
+- A vehicle that is rolling or lies on its side meets a climber by the height
+  of the side that is up, as it already did in a fall or a vault.
 - Someone knocked out part of the way up a climb falls from there, hurt as by a
   failed climb. In a saved world, one already unconscious up there falls after
   the next command.
