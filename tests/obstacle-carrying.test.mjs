@@ -277,7 +277,7 @@ test("an encounter left unfinished doesn't block handling between encounters",as
   assert.equal(carryingObstacle(p.system),false);assert.equal(scene.regions.length,1);
 });
 
-for(const config of [{hidden:false,visibility:4,ownership:{default:0}},{hidden:true,visibility:3,ownership:{default:2,abcDEF1234567890:0,DEFabc1234567890:3}}])
+for(const config of [0,1,2,3,4].map(visibility=>visibility===3?{hidden:true,visibility,ownership:{default:2,abcDEF1234567890:0,DEFabc1234567890:3}}:{hidden:false,visibility,ownership:{default:0}}))
   test(`a plain 50 px v14 obstacle keeps visibility ${config.visibility}, hidden and ownership when carried and put down`,async()=>{
     const {p}=walker(),obstacle=crate();
     Object.assign(obstacle.source,structuredClone(config));
@@ -289,6 +289,44 @@ for(const config of [{hidden:false,visibility:4,ownership:{default:0}},{hidden:t
     regionCount(1);carryingIs(p,false);
     assert.deepEqual(settings(scene.regions[0].toObject()),config);
   });
+
+test("a player may pick up a default Region but cannot target hidden or restricted obstacles by id",async()=>{
+  const {p,foot}=walker(),obstacle=crate();
+  const pick=()=>execute({action:"pickUpObstacle",actorUuid:p.uuid,payload:{regionId:obstacle.id}},owner);
+  const defaults={hidden:false,visibility:4,ownership:{default:0}};
+  const choices=()=>{const gm=game.user;try{game.user=owner;return obstacleChoices(foot);}finally{game.user=gm;}};
+  for(const patch of [{hidden:true},{visibility:1},{visibility:3}]) {
+    Object.assign(obstacle.source,defaults,patch);
+    assert.deepEqual(choices(),[]);
+    assert.equal(obstacleChoices(foot,{gm:true}).length,1);
+    await assert.rejects(pick(),/Choose an obstacle Region/);
+    regionCount(1);storeIs({});carryingIs(p,false);
+  }
+  obstacle.testUserPermission=(user,level)=>user===owner&&level==="OBSERVER";
+  assert.equal(choices().length,1);
+  Object.assign(obstacle.source,defaults);
+  assert.equal(choices().length,1);
+  assert.match(await pick(),/picked up Crate/);
+});
+
+test("an explicit denial overrides wider access for the requesting player",async()=>{
+  const {p,foot}=walker(),obstacle=crate(),user={id:"abcDEF1234567890",isGM:false};
+  obstacle.source.ownership={default:2,[user.id]:0};
+  const gm=game.user;
+  try{game.user=user;assert.deepEqual(obstacleChoices(foot),[]);}finally{game.user=gm;}
+  p.testUserPermission=requester=>requester===user||requester.isGM;
+  await assert.rejects(execute({action:"pickUpObstacle",actorUuid:p.uuid,payload:{regionId:obstacle.id}},user),/Choose an obstacle Region/);
+  regionCount(1);storeIs({});carryingIs(p,false);
+});
+
+test("a player's timed pick-up cannot take a Region hidden before completion",async()=>{
+  const {p,foot}=walker(),obstacle=crate();
+  await command("start");Object.assign(foot,{x:100,y:100,width:0.25,height:0.25});
+  await execute({action:"pickUpObstacle",actorUuid:p.uuid,payload:{regionId:obstacle.id,tokenUuid:foot.uuid,phase:phaseKey(encounter())}},owner);
+  obstacle.source.hidden=true;
+  assert.match(String(await phases(5)),/pick-up cancelled/);
+  regionCount(1);carryingIs(p,false);assert.equal(carriedEntry(p),null);
+});
 
 test("a tampered carried record can't create a Region, and nothing on a Region is silently lost",async()=>{
   const {p}=walker(),obstacle=crate(),original=structuredClone(obstacle.source);

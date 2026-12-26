@@ -6567,6 +6567,11 @@ commands, tested through the real command path in
   Region with no user overrides, default access of zero and layer visibility
   (0 or 4). An explicit zero for one user must survive even if other users
   have access. Check these settings again when recovering a put-down.
+- Our reading for play is that layer display alone does not stop a character
+  handling an ordinary obstacle. Hidden and GM-only Regions are for the GM.
+  An observer-only Region requires observer access. Respect an explicit denial
+  for the requesting player, even when the GM executes the command. Recheck
+  at completion in case access changed during the turn.
 - A placed Region is compared with the copy field by field, point for point
   in the same type, count and order: to a pixel for coordinates and sizes (a polygon's bounding box included), exactly for
   anchors and rotation, ignoring field order and inert native defaults. A

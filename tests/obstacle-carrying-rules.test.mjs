@@ -214,6 +214,8 @@ test("v14 Region visibility and ownership are verified on placement and recovery
       assert.equal(matches(patch),false);
     const old=obstacleRegionData(obstacle()),defaults={...old,visibility:4,hidden:false,ownership:{default:0}};
     assert.ok(placedConfigMatches(defaults,old,{placed}));
+    assert.ok(placedConfigMatches(old,{...old,ownership:{default:0}},{placed}));
+    assert.equal(placedConfigMatches({...old,ownership:null},old,{placed}),false);
     assert.equal(placedConfigMatches({...defaults,ownership:{default:0,[user]:3}},old,{placed}),false);
   }
   for(const ownership of [null,[],{default:4},{default:1.5},{default:"2"},{constructor:1},{"x.y":2},JSON.parse('{"__proto__":3}')]) {
