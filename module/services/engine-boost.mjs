@@ -10,6 +10,7 @@ import {engineRunning,rollEngineFault} from "./gasoline.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {CAPACITOR,surgeLimits} from "../rules/capacitor.mjs";
 import {installedWorking} from "../rules/equipment.mjs";
+import {isBusBody,oversizedAcceleration} from "../rules/oversized.mjs";
 import {capacitorEndTurn,surgeCount} from "./capacitor.mjs";
 import {OVERDRIVE,TRANSMISSION,overdriveEngaged,overdriveFitted,overdriveLimits,transmissionFitted,transmissionLimit} from "../rules/overdrive.mjs";
 
@@ -33,6 +34,8 @@ export function ownLimits(actor,state,topSpeed=actor.system.topSpeed) {
   // A heavy-duty transmission holds the vehicle's own acceleration to a truck's (Compendium 1990 p. 89). What a
   // turbocharger or a boost bottle adds in play comes on top of that.
   let acceleration=actor.system.acceleration;const notes=[];
+  // A bus gains 2.5 mph a turn until it reaches 25 mph, and 5 mph a turn from there (Compendium 1990 p. 61).
+  if(acceleration>0&&isBusBody(actor.system.design.body))acceleration=oversizedAcceleration(Math.abs(actor.system.speed));
   if(transmissionFitted(actor.items.contents)) {
     const geared=transmissionLimit(acceleration,actor.system.speed);
     if(geared<acceleration){acceleration=geared;notes.push(`heavy-duty transmission, ${geared} mph a turn below ${TRANSMISSION.slowBelow} mph`);}

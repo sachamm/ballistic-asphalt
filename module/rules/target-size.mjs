@@ -17,12 +17,15 @@ export const TARGET_SIZES=Object.freeze({
   trikeLight:row(-3,-3,-2,-2),trikeMedium:row(-2,-2,-1,-2),trikeHeavy:row(-1,-1,-1,-2),trikeXL:row(-1,-1,0,-2)
 });
 export const SIDECAR_SIZE=CYCLE;
+// Buses (Compendium 1990 p. 29): a minibus is +1 from the side, a longer bus +2. The page gives them nothing from
+// the front or rear. Kept apart from the table above, which lists the bodies the designer offers.
+export const BUS_TARGET_SIZES=Object.freeze({minibus:row(0,0,1),bus30:row(0,0,2),bus40:row(0,0,2)});
 
 // `firerArc`: the target's arc the firer is in. `side`: the facing aimed at. `targetType`: the part aimed at. The
 // size counts for a shot at a part as well (the page's tire example; Sacha, 2026-12-26, for turrets and
 // searchlights); only a shot at the top armor itself takes the top's extra. A body with no row adds nothing.
 export function targetSizeModifier({body="",firerArc="front",side=firerArc,targetType="body"}={}) {
-  const size=targetType==="sidecar"?SIDECAR_SIZE:Object.hasOwn(TARGET_SIZES,body)?TARGET_SIZES[body]:null;
+  const size=targetType==="sidecar"?SIDECAR_SIZE:Object.hasOwn(TARGET_SIZES,body)?TARGET_SIZES[body]:Object.hasOwn(BUS_TARGET_SIZES,body)?BUS_TARGET_SIZES[body]:null;
   if(!size)return 0;
   return (firerArc==="front"?size.front:firerArc==="rear"?size.rear:size.side)+(side==="top"&&targetType==="body"?size.top:0);
 }

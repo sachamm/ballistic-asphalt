@@ -215,9 +215,9 @@ Changes to separate documents (embedded Items) are not one transaction, and
 an interrupted command is not resumed: a paid item step that failed (a
 reload, repair or new item) needs GM review. A paid vehicle purchase whose
 installation failed keeps its part in stock for the normal install service.
-Campaign-state `resources.fundsDollars` (the paused campaign review store and
-Mechanic settlement) is a separate decimal-text record with its own write
-path and revision checks; it does not share this path and is out of scope.
+The paused campaign review store, which kept its own `resources.fundsDollars`
+text record, never shared this path and is
+[retired](campaign-commands-retired.md).
 
 ## Encounter writer
 

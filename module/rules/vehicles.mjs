@@ -3,6 +3,8 @@ import {inArc} from "./geometry.mjs";
 import {characterSkill} from "./characters.mjs";
 import {finite} from "./validation.mjs";
 import {sidecarArc} from "./cycles-trikes.mjs";
+import {BUS_LENGTHS,OVERSIZED_WHEELS} from "./oversized.mjs";
+import {isLongBody,longCounterArcs,longCounterOffset} from "./armor-locations.mjs";
 
 // Racing bodies (Compendium 1990 p. 75): the handling class their fixed racing suspension gives, and how many
 // people they seat besides the driver. The funny car and the dragster are not here: their own rules are not built.
@@ -14,7 +16,7 @@ export const RACING_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:
 export const vehicleFamily=body=>body.startsWith("cycle")?"cycle":body.startsWith("trike")?"trike":"car";
 export function counterSize(body,gridDistance=15) {
   finite(gridDistance,"Scene grid distance",{min:Number.EPSILON});
-  return {width:7.5/gridDistance,height:(vehicleFamily(body)==="cycle"?7.5:15)/gridDistance};
+  return {width:7.5/gridDistance,height:(Object.hasOwn(BUS_LENGTHS,body)?BUS_LENGTHS[body]:vehicleFamily(body)==="cycle"?7.5:15)/gridDistance};
 }
 export function drivingAbility(design,person) {
   const family=vehicleFamily(design.body);
@@ -24,6 +26,9 @@ export function drivingAbility(design,person) {
 }
 export function vehicleArc(source,target,mount,body,{onSidecar=false,sidecarSide="right"}={}) {
   if(onSidecar)return sidecarArc(source,target,mount,sidecarSide);
+  // A weapon on a long vehicle fires through the arc of the place it is mounted on (Compendium 1990 pp. 59, 64):
+  // the front, the rear, or the front or back half of a side.
+  if(isLongBody(body)&&mount!=="turret"){const size=counterSize(body);return longCounterArcs(longCounterOffset(source,target),{length:size.height,width:size.width}).includes(mount);}
   const family=vehicleFamily(body);
   if(family==="cycle"&&!["front","rear"].includes(mount))return false;
   return inArc(source,target,mount)||(family==="trike"&&["left","right"].includes(mount)&&inArc(source,target,"front"));
@@ -31,5 +36,7 @@ export function vehicleArc(source,target,mount,body,{onSidecar=false,sidecarSide
 export function wheelPositions(design,wheels) {
   if(wheels===2)return ["front","rear"];
   if(wheels===3)return design.reversed?["front-left","front-right","rear"]:["front","rear-left","rear-right"];
+  // Ten truck tires (Compendium 1990 p. 64): two in front, and two pairs of two on each side at the back.
+  if(wheels===OVERSIZED_WHEELS)return ["front-left","front-right",...Array.from({length:4},()=>["rear-left","rear-right"]).flat()];
   return ["front-left","front-right","rear-left","rear-right",...(wheels===6?["rear-left","rear-right"]:[])];
 }

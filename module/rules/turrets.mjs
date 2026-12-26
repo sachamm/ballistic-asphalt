@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {isBusBody} from "./oversized.mjs";
 export const installedTurret=items=>items.find(item=>item.system.kind==="turret"&&item.system.location!=="cargo");
 export function exposedTurret(items) {
   const turret=installedTurret(items);return Boolean(turret&&(!turret.system.popUp||turret.system.turretRaised));
@@ -59,7 +60,8 @@ export const rocketPlatform=data=>data?.kind==="turret"&&data.rocketPlatform===t
 export function bodyPlatformCapacity(body) {
   if(typeof body!=="string"||body.startsWith("cycle")||["formulaOne","canAm","sprint"].includes(body))return 0;
   if(["subcompact","trikeLight"].includes(body))return 1;
-  if(["van","camper"].includes(body))return 3;
+  // A bus takes a platform of up to three spaces too (Compendium 1990 p. 82).
+  if(["van","camper"].includes(body)||isBusBody(body))return 3;
   return ["compact","midsize","sedan","luxury","wagon","pickup","trikeMedium","trikeHeavy","trikeXL"].includes(body)?2:0;
 }
 // A rocket fired once and gone: a single rocket, not a pod of several and not a launcher that is reloaded.
