@@ -196,7 +196,7 @@ import {angleEntered,moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTake
 import {planFallImpact,planFallStart,recordFallStart,resolveFallImpact} from "./falls.mjs";
 import {readFalling,requireStillFalling} from "../rules/falls.mjs";
 import {airborneDropWasted,airborneFireModifier,airborneRemaining,airborneTravel,flightComplete,offGround,readAirborne} from "../rules/airborne.mjs";
-import {vehicleSlope} from "./terrain-regions.mjs";
+import {vehicleSlope,climbGradeAt} from "./terrain-regions.mjs";
 import {pedestrianPosture,planTerrainRegions,rampUnder,resolveTerrainEvent,settleCountedTerrain,reportCountedTerrain,countTerrainUnder,surfaceReader,settleSurfaceRegion,sceneUnmarkedGround,clearStraddling,terrainRegionSources,droppedFieldWater,configureTerrainRegion,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,settleWaterDeceleration,tireWaterTargeting,forcedRubbleStop} from "./terrain-regions.mjs";
 import {rubbleChoices,selectRubbleCollision,rubbleCollision,NO_RUBBLE,CHOOSE_RUBBLE} from "../rules/rubble-vehicles.mjs";
 import {selectFixedObstacleCollision,fixedObstacleCollision,crashBarrierCollision,FIXED_OBSTACLE_KINDS,counterTouchesPolygon,savedPositionTolerance,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE,ditchFallChoices,ditchFallCollision,assertDitchFall,NO_DITCH,CHOOSE_DITCH} from "../rules/fixed-obstacle-collision.mjs";
@@ -2847,7 +2847,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="jumpFromVehicle")return jumpFromVehicle(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,roll,afterMove:processPedestrianZones});
   if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover","climbDitch"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones});
   if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll);
-  if(["startingSkills","recordCampaign","improveSkill","skillCheck","skillContest","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll);
+  if(["startingSkills","recordCampaign","improveSkill","skillCheck","skillContest","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose})});
   owned(actor,user);
   const state=encounter();
   // A single write to the vehicle's own light; no shared handling refresh.

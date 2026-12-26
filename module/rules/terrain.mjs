@@ -22,7 +22,9 @@ export const TERRAIN_REGION_KINDS = [
   "crashBarrier",
   "banked",
   // #28: a steep road that changes speed each turn (Dueltrack 1986 p. 35).
-  "slope"
+  "slope",
+  // #15: something to climb that has no other terrain effect; it only holds a climb grade (Classic p. 40).
+  "climb"
 ];
 
 export const HIT_LOCATIONS = ["front", "rear", "left", "right", "top", "underbody"];

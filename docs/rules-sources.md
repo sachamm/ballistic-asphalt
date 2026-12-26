@@ -5855,18 +5855,33 @@ task: a tree is −1, a fence −2 and some buildings −3 to −5. The roll its
 the ordinary skill check from p. 39: 2d6 plus skill and modifiers, succeeding
 on 7 or more, and a natural 2 always fails. `CLIMBING_TASKS` and
 `climbingTask` in `module/rules/characters.mjs` hold the five grades. The
-existing `skillCheck` command takes an optional `climbingTask`, adds its
-modifier on top of the free additional modifier, the wounded −2 and the
-character's Climbing level, and names the task in the report. A task sent
-with any other skill is refused before rolling. The sheet's skill controls
-offer the grades and send one only with a Climbing check.
+existing `skillCheck` command adds the grade's modifier on top of the free
+additional modifier, the wounded −2 and the character's Climbing level, and
+names the grade in the report. A grade sent with any other skill is refused
+before rolling.
 
-Interpretations for confirmation: the building grade is chosen from the
-sheet like the free modifier, so the GM's p. 40 call is applied by whoever
-rolls rather than enforced as GM-only. Page 40 doesn't give a climbing
-duration, height per check or the result of a failed climb, so the check
-reports only success or failure. Moving the counter, timing and any fall
-injury stay with the GM (see "Explicit GM personal-fall amount").
+**Sacha's ruling, December 25, 2026:** the grade is set by the map maker and is
+stored on the map.
+
+- *On the map.* The GM sets a **Climb grade** in a Region's terrain form: on a
+  fixed obstacle, or as the kind **Something to climb**, which has no other
+  effect. An arena wall takes none, since page 5 already says what people do at
+  those.
+- *The check* uses the graded Region the climber's square is in, or else one it
+  touches, on their level, and names it in the report.
+- *No grade there* (our choice): a player's check is refused before rolling,
+  with a message asking for the GM. The same goes for a climber with no
+  counter, or Regions there with different grades.
+- *The GM* can choose a grade, or none, for a single roll on the sheet. Players
+  can't.
+- *Existing scenes* keep working and need no migration. Their Regions simply
+  hold no grade, so until the GM sets one the GM makes the roll.
+
+Page 40 doesn't give a climbing duration, height per check or the result of a
+failed climb, so the check reports only success or failure. Sacha chose on
+December 25, 2026 to add a house rule for those; it is proposed and not built.
+Until then, moving the counter, timing and any fall injury stay with the GM
+(see "Explicit GM personal-fall amount").
 `tests/climbing-check.test.mjs` drives the command path.
 
 ## Contests of skill
@@ -11570,7 +11585,7 @@ damaged such that it can't be ridden, which a roll will do".
 - It can't be picked up if it rolled, landed upside down, was destroyed, lost a wheel (a lost tire is not enough), or
   has no working power plant. If one of these happens during the work, the work ends.
 
-**Our readings, for Sacha to confirm or change.** The game had no way for a cycle to be down without rolling.
+**Our readings, all confirmed by Sacha on December 25, 2026.** The game had no way for a cycle to be down without rolling.
 1. *When it falls.* At the end of the phase in which it stands still with nobody able to hold it up: its last rider
    jumped off while it moved, or everyone still on it is unconscious or dead. This includes a rider knocked out while
    it is already stopped.
