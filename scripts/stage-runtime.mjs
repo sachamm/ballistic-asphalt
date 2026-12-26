@@ -6,7 +6,7 @@ const target = process.argv[2];
 if (!target || !isAbsolute(target)) throw new Error("Supply an absolute isolated Data/systems/ballistic-asphalt destination.");
 const destination = resolve(target);
 // On another drive, relative() returns the absolute destination.
-const inside = (parent, child) => { const path = relative(parent, child); return !path.startsWith("..") && !isAbsolute(path); };
+const inside = (parent, child) => { const path = relative(parent, child); return !/^\.\.(?:[/\\]|$)/.test(path) && !isAbsolute(path); };
 if (!/[/\\]development[/\\]ballistic-asphalt[/\\].+[/\\]Data[/\\]systems[/\\]ballistic-asphalt$/i.test(destination) || inside(root,destination)) throw new Error("Destination must be an isolated Ballistic Asphalt development runtime.");
 await mkdir(destination, { recursive: true });
 if ((await lstat(destination)).isSymbolicLink()) throw new Error("Refusing to overwrite a runtime link.");

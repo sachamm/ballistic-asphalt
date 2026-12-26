@@ -151,7 +151,7 @@ for(const offered of [true,false])test(`a sheet ${offered?"with":"without"} the 
     assert.match(parts["[data-equipment-count]"].textContent,/^[1-9]\d* equipment choices$/);
     assert.equal(restored,1,"Render must reach the focus step after the equipment filter");
     if(offered)assert.equal(install.disabled,false);
-  }finally{Object.assign(globalThis,{Option:previous.Option});game.settings=previous.settings;}
+  }finally{if(previous.Option===undefined)delete globalThis.Option;else globalThis.Option=previous.Option;game.settings=previous.settings;}
 });
 for(const newer of ["Second","Original"])test(`pending record save preserves the newer ${newer} edit and coalesces queued writes`,async()=>{
   const {sheet,input}=namedFixture();await sheet._onRender({},{});let release;sheet.waitForSave=new Promise(resolve=>{release=resolve;});
