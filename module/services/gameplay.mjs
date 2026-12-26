@@ -82,6 +82,7 @@ import {heavyBrakesFitted,HEAVY_BRAKES_SHIFT} from "../rules/heavy-brakes.mjs";
 import {surgeProtectedAtHit} from "../rules/surge-protector.mjs";
 import {softOnly,softReach,SOFT_NOTHING} from "../rules/soft-targets.mjs";
 import {plantShorting,plantShorted} from "../rules/plant-short.mjs";
+import {paintWindshieldFitted} from "../rules/paint-proofing.mjs";
 import {thrownMine,mineThrowRefusal,mineThrowRangeModifier,THROWN_MINE_SIZE} from "../rules/mine-thrower.mjs";
 import {groundFieldOf,glowBag,FIELD_GUN_VEHICLE_PENALTY,GROUND_FIELD_SIZE,UNDER_FIELD,coatFor,underFieldKind,paintPenalty} from "../rules/field-guns.mjs";
 import {CLOUD_BOMB_TO_HIT,CLOUD_BOMB_FUSE,CLOUD_BOMB_DAMAGE,CLOUD_BOMB_BURST_RADIUS,isCloudBomb,cloudBombMixes,cloudBombRecord,cloudBombDue} from "../rules/cloud-bombs.mjs";
@@ -1166,7 +1167,9 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   // On snow tires a dropped ice patch is a D1 hazard (Catalog from Hell p. 85).
   const fieldHazard=snowPatchHazard(Boolean(actor.system.design?.snowTire),zone.data.kind,slickFieldHazard(Boolean(actor.system.design?.slick),zone.data.kind,effect.hazard));
   if(fieldHazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,fieldHazard,2,state,headingOf(at),{road:false,onLoss,inherit:inheritAt(at)}));
-  if(effect.painted){await actor.update({"system.turnState.paintedUntil":Math.max(actor.system.turnState?.paintedUntil??0,state.turn+3),...(effect.glowing?{"system.turnState.glowing":true}:{})});summaries.push(`${actor.name}: ${effect.glowing?"glow paint":"paint"} coating recorded`);}
+  // A paint cloud does nothing to a vehicle with a paint-proof windshield (Compendium 1990 p. 90).
+  if(effect.painted&&paintWindshieldFitted(actor.items.contents))summaries.push(`${actor.name}: paint-proof windshield; the paint cloud does nothing`);
+  else if(effect.painted){await actor.update({"system.turnState.paintedUntil":Math.max(actor.system.turnState?.paintedUntil??0,state.turn+3),...(effect.glowing?{"system.turnState.glowing":true}:{})});summaries.push(`${actor.name}: ${effect.glowing?"glow paint":"paint"} coating recorded`);}
   if(effect.consumed){
     // Spikes that went off are recorded like a mine field, so a counter that cannot be removed stays spent.
     if(!mine)state.detonatedMines=[...(state.detonatedMines??[]),mineFieldKey(token.parent,zone.drawing)];

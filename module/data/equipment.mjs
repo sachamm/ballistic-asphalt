@@ -275,6 +275,8 @@ PRESETS.wireMissile = compendiumWeapon(77,"Wire-guided missile",6,"3d6",2000,100
 PRESETS.plantShortRocket = compendiumWeapon(77,"Plant-shorting rocket",9,"1d6-1",500,40,1,1,1,0,0,{burst: true,explosive: true,repairClass: "rocket",disposable: true,plantShort: true,burstRadius: 1});
 for(const key of ["radarMissile","wireMissile","plantShortRocket"])PRESETS[key].flags["ballistic-asphalt"].supplementalSources=[{publication:COMPENDIUM,page:34,fields:["burstRadius"]}];
 PRESETS.radarJammer = {name:"Radar jammer",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"radarJammer",cost:3000,weight:0,spaces:0,requiresPlant:true,durability:{value:1,max:1}}};
+// Paint-proof windshield (p. 90): a paint cloud does nothing to the vehicle (module/rules/paint-proofing.mjs).
+PRESETS.paintWindshield = {name:"Paint-proof windshield",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"paintWindshield",cost:1000,weight:0,spaces:0,durability:{value:1,max:1}}};
 PRESETS.radarDetector = {name:"Radar detector",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"radarDetector",cost:300,weight:0,spaces:0,requiresPlant:true,durability:{value:1,max:1}}};
 // Compendium pp. 87 and 89: automatic targeting, with a laser or a radar sensor, and the friend-or-foe identifier
 // (rules/automatic-targeting.mjs). The unit's price grows by $1,000 for each weapon or linked set connected to it.

@@ -71,6 +71,7 @@ const PASSIVE_COMPONENT_KINDS = new Set([
   "heavyTransmission",
   "irSight",
   "radarDetector",
+  "paintWindshield",
   "gunnerSoftware",
   "surgeProtector",
   "radar",

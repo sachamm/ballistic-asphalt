@@ -10660,7 +10660,8 @@ type", so those come from Classic's two mines: $50 and 5 lb for an ordinary mine
   ahead of it, not behind.
 - Other ground-shot modifiers apply as they do to the spike launcher's ground shot.
 - Only ordinary and reinforced mines are entered. The page bars proximity fuses, and two mine types that are not
-  in the system. Napalm, beacon, dummy and the other mine loads are not sold for it: the page does not price them here.
+  in the system. The weapon list on p. 34 allows it "regular or napalm loads"; the napalm load is not sold for it yet.
+  Beacon, dummy and the other mine loads are not sold for it: neither page offers them.
 - It is declared with the large-bore projectile weapons, as the bag launchers on the same page are.
 
 **Not built.**
@@ -10702,3 +10703,56 @@ number was read from the page image. The page's loaded cost and weight ($750, 12
 
 Saved worlds are unchanged: `areaLight` is a new field, empty on every existing item. Tests:
 `tests/illumination-launcher.test.mjs`.
+
+## Paint-proof windshield (Compendium, second edition, 1990, p. 90; issue #27)
+
+Entered as the component `paintWindshield`: $1,000, no weight, no space. The same treatment on a mask or helmet
+costs $100; it is entered as three items for people, each $100 dearer than the plain one:
+`gasMaskPaintProof`, `nightMaskPaintProof` and `improvedArmorPaintProof`. Each number was read from the page image.
+
+**The rule.** Helpers are in `module/rules/paint-proofing.mjs`.
+
+- A vehicle with the windshield that touches a paint cloud is not coated, and glow paint does not mark it.
+- Paint-proof face equipment is not coated when its wearer is in a paint cloud.
+
+**Decisions, for Sacha to confirm.**
+- Only clouds are stopped. A paint bag from the paint launcher still coats the vehicle, as do oil and foam: the page
+  names paint clouds.
+- The paint field a paint launcher lays on a ground square counts as a paint cloud, as it does everywhere else in the
+  system.
+- A paint cloud still hides a target behind it. The windshield keeps paint off; it does not let anyone see through
+  the cloud.
+- "Helmets" is read as the six-point armor's helmet, the one helmet in the system that covers the face. Night
+  goggles and infrared goggles are neither masks nor helmets, so they are not sold treated.
+- The treatment is sold as part of a new item. Treating a mask the character already owns is not built; the old
+  one can be sold and the treated one bought.
+- The page gives the windshield no damage points. It carries the 1 DP that other parts without weight or space
+  carry, and it stops working if that is lost.
+
+Saved worlds are unchanged: `paintProof` is a new field, empty on every existing item. Tests:
+`tests/paint-proofing.test.mjs`.
+
+## Plant-shorting rocket (Compendium, second edition, 1990, pp. 34 and 77; issue #27)
+
+Entered as the weapon `plantShortRocket`: to hit 9, 1d6-1 damage, 1 DP, $500, 40 lb, 1 space, one shot, with a
+1 inch burst (p. 34). Each number was read from the page images.
+
+**The rule.** Helpers are in `module/rules/plant-short.mjs`; the effect is applied with the hit's damage, in the
+same write.
+
+- A hit that takes even one damage point off an electric power plant sets the vehicle's power units to 0.
+- A vehicle that runs on a combustion engine is not affected.
+- The plant is not otherwise harmed beyond the damage it took, and is recharged as usual.
+
+**Decisions, for Sacha to confirm.**
+- "Loses all power" is read as the plant's stored power units, including those that extra power cells add. The page
+  says batteries are not drained; the system has no battery apart from the plant's own store.
+- Only damage from the rocket's own hit counts, not its burst on people nearby.
+- It is treated as a single-shot rocket like the others: it can go on a rocket platform.
+
+**Not built.**
+- Its place in a rocket magazine, and the armor-piercing and other warheads the page lists for "all normal rockets".
+- The laser battery the page names as unaffected: it is not in the system.
+
+Saved worlds are unchanged: `plantShort` is a new field, empty on every existing item. Tests:
+`tests/plant-shorting-rocket.test.mjs`.
