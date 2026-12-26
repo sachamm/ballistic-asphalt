@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {zoneEffect} from "../module/rules/hazards.mjs";
 import {weaponType} from "../module/rules/equipment.mjs";
-import {FUSE_SOURCE,FUSE_COST,FUSE_ARMING_PHASES,FUSE_NEAR_ROLL,FUSE_NEAR_INCHES,fusedLayer,fuseRecord,fusedField,fuseArmed} from "../module/rules/proximity-fuses.mjs";
+import {FUSE_SOURCE,FUSE_COST,FUSE_ARMING_PHASES,FUSE_ARMING_LIMITS,FUSE_NEAR_ROLL,FUSE_NEAR_INCHES,fusedLayer,fuseRecord,fusedField,fuseArmed,fuseArmingPhases,holdsFusedMines,fuseArmingRefusal} from "../module/rules/proximity-fuses.mjs";
 import {publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
 import {resetGameplay,scene,driver,vehicle,token,command,roadDrawing} from "./support/gameplay-fixture.mjs";
 
@@ -132,4 +132,69 @@ test("a world that has not allowed the Compendium does not sell them",async()=>{
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
   await command("build",a);
   await assert.rejects(command("preset",a,{preset:"mineProximityFuse"}),/./);
+});
+
+// Sacha, 2026-12-25: build changing a fused layer's arming time between fights. The page (p. 81): the time can be
+// adjusted between combats, an Easy job for a mechanic. The fixture's 2d6 always rolls 6, so a Mechanic+3 passes an
+// Easy job and a Mechanic+0 fails it.
+test("the arming time is the usual two phases unless the layer records another; it is at least one whole phase",()=>{
+  assert.deepEqual(FUSE_ARMING_LIMITS,{min:1,max:99});
+  assert.deepEqual([undefined,{},{fuseArming:0},{fuseArming:1},{fuseArming:7},{fuseArming:99},{fuseArming:100},{fuseArming:2.5},{fuseArming:-1}].map(fuseArmingPhases),[2,2,2,1,7,99,2,2,2]);
+  const laid={turn:1,phase:3};
+  assert.deepEqual(fuseRecord({kind:"mine",proximityFuse:true},laid),{fuse:{armsAt:4}},"a layer saved before this keeps the usual time");
+  assert.deepEqual(fuseRecord({kind:"mine",proximityFuse:true,fuseArming:4},laid),{fuse:{armsAt:6}});
+  assert.deepEqual(fuseRecord({kind:"mine",fuseArming:4},laid),{},"a time on an unfused layer does nothing");
+  const fused=key=>key==="mineProximityFuse";
+  assert.deepEqual([holdsFusedMines({kind:"mine",proximityFuse:true}),holdsFusedMines({kind:"mine"}),holdsFusedMines({kind:"mine",rounds:["mine","mineProximityFuse"]},fused),holdsFusedMines({kind:"mine",magazines:[{rounds:["mineProximityFuse"]}]},fused),holdsFusedMines({kind:"mine",rounds:["mine"]},fused),holdsFusedMines({kind:"spikes",proximityFuse:true})],[true,false,true,true,false,false]);
+  const layer={kind:"mine",proximityFuse:true,durability:{value:2,max:2}};
+  assert.equal(fuseArmingRefusal(layer,4),null);
+  assert.match(fuseArmingRefusal({kind:"mine"},4),/holds fused mines/);
+  assert.match(fuseArmingRefusal({...layer,location:"cargo"},4),/Fit the mine layer/);
+  assert.match(fuseArmingRefusal({...layer,durability:{value:0,max:2}},4),/destroyed/);
+  for(const bad of [0,100,2.5,NaN,-3])assert.match(fuseArmingRefusal(layer,bad),/1 to 99 whole phases/);
+  assert.match(fuseArmingRefusal(layer,2),/already arm 2 phases/);assert.match(fuseArmingRefusal({...layer,fuseArming:1},1),/already arm 1 phase after/);
+});
+
+// A car with a fused mine layer, service funds and a mechanic of the given level.
+async function workshop(mechanic=3,preset="mineProximityFuse") {
+  allow();
+  const p=driver("Mechanic"),a=vehicle("A",p);p.system.mechanic=mechanic;game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
+  await command("preset",a,{preset});const layer=a.items.at(-1);await command("build",a);
+  a.system.service={funds:1000,minutes:0,log:[],salvaged:[]};
+  return {p,a,t,layer,set:(phases,extra={})=>command("service",a,{operation:"setFuseArming",target:layer.id,phases,person:p.id,tools:"basic",...extra})};
+}
+
+test("between fights a mechanic sets the arming time with an Easy job, and the layer's next field arms by it",async()=>{
+  const f=await workshop();
+  const report=String(await f.set(4));
+  assert.match(report,/its fused mines now arm 4 phases after they are laid \(it was 2\)/);
+  assert.equal(f.layer.system.fuseArming,4);
+  const [log]=f.a.system.service.log.filter(entry=>entry.operation==="setFuseArming");
+  assert.deepEqual([log.target,log.itemId,log.from,log.to,log.success,log.cost,log.mechanicId],[f.layer.name,f.layer.id,2,4,true,0,f.p.id]);
+  assert.equal(f.a.system.service.minutes,log.minutes);assert.ok(log.minutes>0);assert.equal(f.a.system.service.funds,1000,"the job costs only time");
+  await assert.rejects(f.set(4),/already arm 4 phases/);
+  await command("start");
+  await assert.rejects(f.set(3),/between encounters/);
+  await command("attack",f.a,{tokenUuid:f.t.uuid,itemId:f.layer.id,person:f.p.id});
+  // Laid in turn 1, phase 1 (stamp 0): armed four phases later, where the usual time gives 2.
+  assert.deepEqual(scene.drawings.at(-1).getFlag(ID,"hazard").fuse,{armsAt:4});
+});
+
+test("a failed job spends its time and leaves the arming time as it was",async()=>{
+  const f=await workshop(0);
+  const report=String(await f.set(5));
+  assert.match(report,/the job failed, and its fused mines still arm 2 phases after they are laid/);
+  assert.ok(!f.layer.system.fuseArming);
+  const [log]=f.a.system.service.log.filter(entry=>entry.operation==="setFuseArming");
+  assert.equal(log.success,false);assert.equal(f.a.system.service.minutes,log.minutes);
+});
+
+test("the job is refused for a layer without fused mines, for a time out of range, and for someone who cannot attempt it",async()=>{
+  let f=await workshop(3,"mine");
+  await assert.rejects(f.set(4),/holds fused mines/);
+  resetGameplay();
+  f=await workshop();
+  for(const bad of [0,100,2.5,"abc"])await assert.rejects(f.set(bad),/1 to 99 whole phases/);
+  await assert.rejects(command("service",f.a,{operation:"setFuseArming",target:"missing",phases:4,person:f.p.id,tools:"basic"}),/Choose a mine layer/);
+  assert.equal(f.a.system.service.log.length,0);assert.equal(f.a.system.service.minutes,0);
 });

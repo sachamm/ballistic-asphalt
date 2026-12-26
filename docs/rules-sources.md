@@ -11255,7 +11255,11 @@ no weight or space added.
 **The rule.** The layer carries `proximityFuse`; the field it lays carries the phase its fuse arms (`fuse.armsAt`).
 Helpers are in `module/rules/proximity-fuses.mjs`; `zoneEffect` takes `fused`.
 
-- A fused field is inert until it arms, two phases after it is laid.
+- A fused field is inert until it arms, two phases after it is laid unless the layer's time has been changed.
+- Between fights a mechanic can change a layer's arming time: an Easy job (`setFuseArming`, in
+  `module/services/fuse-arming.mjs`). It costs only the job's time. A success records the new time on the layer
+  (`fuseArming`), and every fused mine the layer lays from then on arms that many phases after it is laid. A failure
+  spends the time and changes nothing.
 - Armed, it answers a vehicle's whole counter, where other mines answer only its tires. A counter that touches the
   field sets it off with no die. A counter that passes within a quarter inch sets it off on 1 to 4 on one die.
 - A person on foot who steps onto an armed field sets it off. The mines go off where they lie: the tires within
@@ -11266,8 +11270,7 @@ Helpers are in `module/rules/proximity-fuses.mjs`; `zoneEffect` takes `fused`.
 - "Anything" that touches the counter is read as a vehicle's counter or a person on foot. Debris, obstacles and
   other counters do not set it off.
 - The page's quarter inch is measured from the vehicle's counter to the mine counter.
-- The arming time is the page's usual two phases. Changing it between fights, and different times for the mines
-  of one layer, are not built.
+- The arming time is the page's usual two phases until a mechanic changes it.
 - The fuse is on the layer for all its mines. Fused and unfused mines are not mixed in one layer.
 - The page says the fuse cannot be detected. Foundry sends the field's data to every player, so that is kept at
   the table, not in the data.
@@ -11277,8 +11280,25 @@ Helpers are in `module/rules/proximity-fuses.mjs`; `zoneEffect` takes `fused`.
 - Mines set off by remote control or by fire are not held back by an unarmed fuse.
 - The mine thrower takes no fused mines: none is sold for it (see its section below).
 
+**Ruled by Sacha, 2026-12-25.** In Sacha's words: "implement changing time between fights". Built as described
+above, within what the page allows: between fights only, and as an Easy job for a mechanic. Different times for the
+mines of one layer were not asked for and are not built. The other decisions listed here were confirmed the same day.
+
+**Our readings of the ruling, marked for Sacha.** The page says only that the time "can be adjusted between combats"
+and that this is an Easy job.
+- The page gives no shortest or longest time. Ours is a whole number of phases, at least 1, so that mines never arm
+  in the phase they are laid; the form stops at 99.
+- The job has no price: the page names none. It takes the time any service job takes.
+- One job sets one layer, and applies to all its fused mines, those in spare magazines included.
+- Fields already on the map keep the time they were laid with.
+
+**Saved worlds.** `fuseArming` is a new field on the layer, empty on every layer saved before this, and an empty
+one reads as the usual two phases. Fused fields already laid carry their own arming phase and are not touched. No
+migration.
+
 **Not built.**
 - Fuses on the remote-control layers and on layers holding another load: only the two plain layers are sold fused.
+- Different arming times for the mines of one layer.
 
 Tests: `tests/proximity-fuses.test.mjs`.
 
