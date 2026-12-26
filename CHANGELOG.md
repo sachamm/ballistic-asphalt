@@ -19,6 +19,10 @@
   have clearer names too. Items already on a sheet keep their saved names, and
   no number or rule changed. Entries below use the earlier names.
 
+- A vehicle now meets a D2 hazard by itself when its driver is wounded or killed
+  (Classic pp. 15 and 30). The GM used to enter it. What body armor stops is no
+  hazard.
+
 - Projected spikes that miss their square now land astray by the grenade tables
   (Classic p. 27), as Sacha ruled on 2026-12-25. A miss used to leave nothing.
 
