@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {electronicsPower,reserveItem} from "../rules/laser-reserve.mjs";
 import {reflectiveMetal} from "../rules/metal-finish.mjs";
 import {counterChoiceBlocker,encounterCandidates,encounterSceneBlocker,gmViewBlocker} from "../rules/counter-choice.mjs";
 import { movementSchedule, nextPhase, changeSpeed } from "../rules/movement.mjs";
@@ -66,7 +67,7 @@ import {SIDE_POSITIONS,ventedLoad,volatileRound,ventRoof,ventDamage,ventsOn} fro
 import {ammunitionSupply,consumeAmmunition,declaredRounds,firingRound,podSalvo} from "../rules/ammunition.mjs";
 import {firedData,firedRecord} from "../rules/mixed-loads.mjs";
 import {damageFormula,cloudBonusLoss,shotPower} from "../rules/twin-laser.mjs";
-import {weaponPower,powerShort,powerDrainUpdate,drawRefusal} from "../rules/shot-draw.mjs";
+import {weaponPower,powerShort,weaponDrain,drawRefusal} from "../rules/shot-draw.mjs";
 import {characterAction} from "./characters.mjs";
 import {tireLossEvents,tireCondition} from "../rules/tires.mjs";
 import {readTripMass,createTripMass,collisionMass} from "../rules/trip-mass.mjs";
@@ -4414,7 +4415,21 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     await actor.createEmbeddedDocuments("Item",[part]);
     return `${part.name} installed on ${actor.name}${action==="fuelTank"?", full":""}.`;
   }
-  if(action==="preset") {if(state.active)throw new Error("Install equipment between encounters.");if(!mayAddEquipment(actor,user))throw new Error(ADD_AFTER_BUILD);const preset=requireAllowedPreset(INSTALLABLE_PRESETS[choice(payload.preset,Object.keys(INSTALLABLE_PRESETS),"equipment preset")],worldPublications());if(AERO_KINDS.includes(preset.system.kind)&&vehicleFamily(actor.system.design.body)==="cycle")throw new Error(CYCLE_AERO_REFUSAL);if(["brushcutter","ramplate"].includes(preset.system.kind)&&cutterWithRamplate([...actor.items.contents,preset]))throw new Error(CUTTER_RAMPLATE_REFUSAL);if(preset.system.kind==="rollCage"&&(actor.system.initialized||actor.items.some(item=>item.system.kind==="plant")))throw new Error("A roll cage must be fitted before the vehicle's first build.");await actor.createEmbeddedDocuments("Item",[sizeConvertible(clone(preset),actor.system.design)]);return `${preset.name} installed on ${actor.name}.`;}
+  if(action==="preset") {
+    if(state.active)throw new Error("Install equipment between encounters.");
+    if(!mayAddEquipment(actor,user))throw new Error(ADD_AFTER_BUILD);
+    const preset=requireAllowedPreset(INSTALLABLE_PRESETS[choice(payload.preset,Object.keys(INSTALLABLE_PRESETS),"equipment preset")],worldPublications());
+    if(reserveItem(preset)){
+      const {body,plant}=actor.system.design;
+      if(isCarTrailer(body)||isSemiTrailer(body))throw new Error("A trailer cannot fit an electric laser reserve.");
+      if(isGasEngine(plant))throw new Error("Use the engine battery for a combustion vehicle.");
+    }
+    if(AERO_KINDS.includes(preset.system.kind)&&vehicleFamily(actor.system.design.body)==="cycle")throw new Error(CYCLE_AERO_REFUSAL);
+    if(["brushcutter","ramplate"].includes(preset.system.kind)&&cutterWithRamplate([...actor.items.contents,preset]))throw new Error(CUTTER_RAMPLATE_REFUSAL);
+    if(preset.system.kind==="rollCage"&&(actor.system.initialized||actor.items.some(item=>item.system.kind==="plant")))throw new Error("A roll cage must be fitted before the vehicle's first build.");
+    await actor.createEmbeddedDocuments("Item",[sizeConvertible(clone(preset),actor.system.design)]);
+    return `${preset.name} installed on ${actor.name}.`;
+  }
   if(action==="stockDesign") {
     if(state.active)throw new Error("Load a stock design between encounters.");
     if(actor.system.initialized||actor.system.originalConstruction?.chassis||actor.items.some(item=>item.system.kind==="plant"))throw new Error("A stock design can only be loaded before the vehicle's first build.");
@@ -4940,10 +4955,10 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
     const data=weapon.system;
     requireWeaponPower(actor,data);
     requireWeaponMount(actor.items.contents,data,actor.system,state);
-    spendShot({ammunition:feed?1:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:stamped?undefined:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
+    spendShot({ammunition:feed?1:data.kind==="laser"?Math.floor(electronicsPower(actor.system,actor.items.contents)/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:stamped?undefined:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
   }
   const energy=linked.reduce((sum,weapon)=>sum+weaponPower(weapon.system),0);
-  if(powerShort(actor.system,energy))throw new Error("Insufficient power for the linked volley.");
+  if(powerShort(actor.system,energy,actor.items.contents))throw new Error("Insufficient power for the linked volley.");
   const computers=volleyAimingBonuses({weapons:linked.filter(weapon=>!unaimedIds.has(weapon.id)),aimed,items:operationalItems(actor),crew:actor.system.crew,personId:gunner.id,legacy:gunner.system.computer??0});
   // Each shot's aim, with a supported target record. The loop is synchronous, so the
   // volley's shared reads (settled movement, gunner, clouds) are taken once for all its shots.
@@ -5683,7 +5698,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const rounds=declaredRounds(data,automatic?1:payload.salvo);
   const shotCount=data.rocketPod?rocketPodSize(data.durability.value,data.rockets):rounds;
   if(!shotCount)throw new Error("This pod has no live rockets; replace it.");
-  if(!missile)spendShot({count:rounds,ammunition:feed?1:energy?Math.floor(actor.system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner?.system.lastFired,turnKey:turnKey(state),automatic:automatic||sharedCrew,durability:data.durability.value});
+  if(!missile)spendShot({count:rounds,ammunition:feed?1:energy?Math.floor(electronicsPower(actor.system,actor.items.contents)/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner?.system.lastFired,turnKey:turnKey(state),automatic:automatic||sharedCrew,durability:data.durability.value});
   if(DROPPED_KINDS.includes(data.kind))return aimDrop(actor,weapon,payload,state,user,docs,feed,gunner);
   if(local.specialAimBlocked&&actor.system.speed!==0&&!automatic)throw new Error("This maneuver prevents aimed fire until the vehicle stops.");
   if(local.firePenalty===null&&!automatic)throw new Error("The crash prevents aimed fire this turn.");
@@ -6367,7 +6382,7 @@ function planAutomaticShot(actor,weapon,state,user,token,{contact=false}={}) {
   if((data.quantity??1)!==1)throw new Error("Split grouped weapons into individual records before firing them.");
   validateRollFormula(data.damage);finite(data.toHit,"To hit",{min:2,integer:true});
   if(data.rocketPod&&!rocketPodSize(data.durability.value,data.rockets))throw new Error("This pod has no live rockets; replace it.");
-  spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:turnKey(state),automatic:true,durability:data.durability.value});
+  spendShot({ammunition:data.kind==="laser"?Math.floor(electronicsPower(actor.system,actor.items.contents)/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:turnKey(state),automatic:true,durability:data.durability.value});
   // The fixed line starts at the weapon's own side (Classic p. 25).
   const source=tokenPose(token).pose,ray={...source,...weaponPoint(actor,token,data),rotation:source.rotation+mount},candidates=[];
   // Projected spikes land at their set distance; a smoke rocket's line runs straight out from its mount.
@@ -6555,7 +6570,7 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
   for(const result of results) {
     const data=result.weapon.system;
     if(data.automatic&&data.timer?.device&&(result.cost||result.patch["system.ammunition"]))
-      Object.assign(result.patch,timerExpenditure(data,actor.system,scheduledAuto));
+      Object.assign(result.patch,timerExpenditure(data,actor.system,scheduledAuto,actor.items.contents));
     merge(result.weapon.id,result.patch);
     if(data.mount==="rear"&&!DROPPED_KINDS.includes(data.kind)&&openChute(actor.items.contents)) {
       const chute=liveChute(actor.items.contents);
@@ -6568,7 +6583,8 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
   for(const {_id,...patch} of feeds)merge(_id,patch);
   if(feed)note=items.get(feed.id).system.sharedMagazine.lost?"Shared magazine destroyed.":`Shared magazine: ${feed.left} rounds left.`;
   for(const {_id,...patch} of deployment?.updates??[])merge(_id,Object.fromEntries(Object.entries(patch).map(([path,value])=>[path,new foundry.data.operators.ForcedReplacement(value)])));
-  const cost=results.reduce((sum,result)=>sum+result.cost,0),update={...powerDrainUpdate(actor.system,cost),items:[...items.values()]};
+  const cost=results.reduce((sum,result)=>sum+result.cost,0),drain=weaponDrain(actor.system,actor.items.contents,cost);
+  const update={...drain.fields,items:[...items.values(),...drain.updates]};
   // Track per-gunner ring-mount vs other vehicular fire this turn (Dueltrack p. 14).
   const key=turnKey(state);
   const ringSet=new Set(actor.system.turnState?.ringMountGunners?.turn===key?actor.system.turnState.ringMountGunners.ids??[]:[]);
@@ -6583,7 +6599,7 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
   if(ringChanged)update["system.turnState.ringMountGunners"]={turn:key,ids:[...ringSet]};
   if(otherChanged)update["system.turnState.otherVehicularGunners"]={turn:key,ids:[...otherSet]};
   // A weapon fired once its expenditure landed: only then is its damage or field given to the GM.
-  const units=[...results.map(result=>({id:result.weapon.id,rows:[...(result.cost?[[null,"system.power.value",update["system.power.value"]],[null,"system.powerCredit",update["system.powerCredit"]]]:[]),...Object.entries(result.patch).map(([path,value])=>[result.weapon.id,path,value])],key:([id,path])=>id===null||/^system\.(ammunition|magazines|rockets)(\.|$)/.test(path),done:"fired",undone:"did not fire; do not deduct its ammunition",notes:[...(result.hits.length?[`apply its damage by hand: ${result.hits.map(damageNote).join(", ")}`]:[]),...result.fields.map(placeNote)]})),...mechanismUnits(actor,deployment?.updates??[])];
+  const units=[...results.map(result=>({id:result.weapon.id,rows:[...(result.cost?drain.rows:[]),...Object.entries(result.patch).map(([path,value])=>[result.weapon.id,path,value])],key:([id,path])=>id===null||path==="system.power.value"||/^system\.(ammunition|magazines|rockets)(\.|$)/.test(path),done:"fired",undone:"did not fire; do not deduct its ammunition",notes:[...(result.hits.length?[`apply its damage by hand: ${result.hits.map(damageNote).join(", ")}`]:[]),...result.fields.map(placeNote)]})),...mechanismUnits(actor,deployment?.updates??[])];
   // The common ammunition write determines whether both shots landed.
   for(const {_id,...patch} of feeds){
     const pair=actor.items.get(_id).system.sharedMagazine.pair;
@@ -7169,7 +7185,7 @@ async function automaticFire(state) {
       timerDue(weapon.system.timer,operationalItems(actor),state));
     const eligible=weapon=>!navalLauncher(weapon.system)&&!disarmed(weapon.system,state)&&!weapon.system.pintle&&!coverClosed(weapon.system)&&!coverMoved(weapon.system,state)&&timerAllows(weapon)&&(!cloudStreamer(weapon.system)||isCorner(weapon.system.mount)&&weapon.system.streamerPhase===state.phase)&&!actor.system.destroyed&&actor.items.get(weapon.id)===weapon&&weapon.system.automatic&&weapon.system.durability.value>0&&!isTurretMount(weapon.system.mount)&&weapon.system.kind!=="grenadeLauncher"&&!(weapon.system.onSidecar&&!actor.system.sidecar?.attached);
     // Its ammunition, power or rockets, read again at the commit as well.
-    const ready=weapon=>weapon.system.kind==="laser"?beamPowerWorking(actor.items.contents)&&actor.system.power.value>=shotPower(weapon.system):ammunitionSupply(weapon.system).ammunition.value>0&&!drawRefusal(actor.items.contents,actor.system,weapon.system)&&(!weapon.system.rocketPod||rocketPodSize(weapon.system.durability.value,weapon.system.rockets)>0);
+    const ready=weapon=>weapon.system.kind==="laser"?beamPowerWorking(actor.items.contents)&&electronicsPower(actor.system,actor.items.contents)>=shotPower(weapon.system):ammunitionSupply(weapon.system).ammunition.value>0&&!drawRefusal(actor.items.contents,actor.system,weapon.system)&&(!weapon.system.rocketPod||rocketPodSize(weapon.system.durability.value,weapon.system.rockets)>0);
     const dropped=weapon=>DROPPED_KINDS.includes(weapon.system.kind);
     // The phase (drop) or turn stamp, also read again at the commit.
     const current=weapon=>{if(!eligible(weapon)||!ready(weapon))throw new Error("it or its vehicle can no longer fire automatically");if(weapon.system.lastFired===(dropped(weapon)?phaseKey(state):turnKey(state)))throw new Error("it has already fired");if(foundry.utils.fromUuidSync(token.uuid)!==token||!token.parent?.tokens?.contents?.includes(token))throw new Error("its firing Token is no longer on the scene");return token;};

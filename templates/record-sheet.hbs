@@ -280,6 +280,19 @@
     {{#if fakePorts}}<label>Imitated weapon port<select name="system.portClass" {{#if resourcesLocked}}disabled{{/if}}>{{#each fakePorts}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label><p>Choose its facing under Weapon facing. Other players can spot a fake from one inch away or closer.</p>{{/if}}
     {{#if weapon}}<div class="ba-options">{{#each itemFlags}}<label><input type="checkbox" name="system.{{name}}" {{#if ../resourcesLocked}}disabled{{/if}} {{#if checked}}checked{{/if}}> {{#if label}}{{label}}{{else}}{{name}}{{/if}}</label>{{/each}}</div>{{/if}}
     {{#if tires}}<h3>Tires &amp; wheels</h3>{{#if stats.tireMismatch}}<p>Unlike tires on the same axle reduce handling class by one.</p>{{/if}}<ul class="ba-list">{{#each tires}}<li><span>{{label}} &middot; {{type}}</span><span>{{value}} / {{max}} DP{{#if wheelLost}} · wheel missing{{else}}{{#if missing}} · tire removed{{/if}}{{/if}}{{#if stripped}} · down to its plastic core (handling class 1 lower){{/if}}</span>{{#if ../gm}}{{#if wheelLost}}{{#unless ../encounterActive}}<button type="button" data-action="wheel" data-tire="{{index}}" data-present="true" title="Record a wheel replacement after GM adjudication; this does not buy or fit a tire.">Record replaced wheel</button>{{/unless}}{{else}}<button type="button" data-action="wheel" data-tire="{{index}}" data-present="false">Destroy wheel assembly</button>{{/if}}{{/if}}</li>{{/each}}</ul>{{/if}}</details>
+    {{#if laserReserves.length}}
+    <section class="ba-panel" data-laser-reserves>
+      <h2>Laser battery reserve</h2>
+      <p>Weapons and electronics draw from working batteries first, then from the electric plant. Only the plant powers travel. Each battery recharges separately for $10 in two minutes.</p>
+      {{#each laserReserves}}
+        <div class="ba-controls"><strong>{{label}}</strong><span>{{value}} / {{capacity}} power units{{#if offline}} (offline){{/if}}</span>
+          {{#if recharge}}{{#if ../refitAllowed}}{{#unless ../encounterActive}}
+          <button type="button" data-action="rechargeReserve" data-item-id="{{id}}">Recharge battery</button>
+          {{/unless}}{{/if}}{{/if}}
+        </div>
+      {{/each}}
+    </section>
+    {{/if}}
     {{#if vehicle}}{{#if refitAllowed}}{{#unless encounterActive}}<details class="ba-panel"><summary data-focus-key="campaign-service">Campaign service</summary>{{#unless gmConnected}}<p class="ba-action-unavailable" data-refit-no-gm>No GM is connected. Refit work waits for one: the GM's client checks the rules, makes the rolls and moves the money.</p>{{/unless}}
     <p>{{service.minutes}} service minutes recorded; {{serviceFunds}} available. Unsuccessful attempts still take time. Successful repairs debit parts costs; reloads and new parts debit their purchase price. Your own mechanic pays two thirds of a repair's shop price. A hired shop bay costs $50 an hour of the job's time, roll or no, and comes with garage tools. A shop repairs damage in full at its whole price with no roll, but can't mend a destroyed part.</p>
     {{#if gm}}<div class="ba-controls"><label>Service funds adjustment (dollars; negative debits)<input type="number" step="any" value="0" data-input="serviceFundsAmount"></label><label>Reason<input type="text" data-input="serviceFundsNote"></label><button type="button" data-action="adjustServiceFunds">Record funds adjustment</button></div>{{/if}}

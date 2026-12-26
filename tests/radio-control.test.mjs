@@ -85,7 +85,7 @@ test("a radio mine field needs no added detonator and spends the sender's action
   assert.equal(person.system.lastFired,saved.id+":"+saved.turn);
 });
 
-async function pair(weapon="gun") {
+async function pair(weapon="gun",reserve=false) {
   const person=driver("Controller"),other=driver("Pilot"),sender=vehicle("Console",person),car=vehicle("Drone",other),target=vehicle("Target",other);
   car.system.crew=[];
   game.actors.push(person,other,sender,car,target);
@@ -95,6 +95,7 @@ async function pair(weapon="gun") {
   await command("preset",car,{preset:weapon});
   const gun=car.items.at(-1);
   if(weapon==="grenadeLauncher")await command("loadGrenadeLauncher",car,{itemId:gun.id,rounds:["fragmentation"]});
+  if(reserve)for(const actor of [sender,car])await command("preset",actor,{preset:"electricLaserBattery"});
   for(const actor of [car,sender,target])await command("build",actor);
   person.system.seatedVehicle=sender.uuid;
   const base=car.system.handlingClass;
@@ -128,6 +129,20 @@ test("a shot from an empty controlled vehicle uses the remote operator's firing 
   assert.equal(person.system.lastFired,saved.id+":"+saved.turn);
   await assert.rejects(command("attack",car,payload),/already|fired|action/);
 });
+test("each remote endpoint can meter its own battery with no plant charge",async()=>{
+  const {car,sender,connect}=await pair("gun",true);
+  for(const actor of [sender,car]){
+    actor.system.power.value=0;
+    actor.system.guidanceMeter={remainder:17996};
+  }
+  await connect();await command("start");
+  const charge=()=>[sender,car].map(actor=>actor.items.find(item=>item.system.kind==="electricLaserBattery").system.power.value);
+  await command("next");
+  assert.deepEqual(charge(),[99,100]);
+  await command("next");
+  assert.deepEqual(charge(),[99,99]);
+});
+
 test("the two meters retain separate usage and each charges only its own vehicle",async()=>{
   const {car,sender,connect}=await pair();
   await connect();await command("start");

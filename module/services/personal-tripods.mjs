@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {electronicsPower,electronicsDrain,drainPatch,reserveSaved} from "../rules/laser-reserve.mjs";
 import {takingOffBattery,batteryBackSwap} from "../rules/personal-gear.mjs";
 import {personalTurnKey} from "../rules/personal-readiness.mjs";
 import {LASER_SCOPE_GUIDE_TO_HIT,hasLaserScope,laserScopeModifier,hasPersonalGuidanceBeam} from "../rules/laser-scope.mjs";
@@ -280,7 +281,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     if (!battery || !chargedTripodBatteries([battery], power).length) {
       throw new Error("Powered tripod weapons require an operational battery with sufficient power.");
     }
-  } else if (power && (!beamPowerWorking(carrier.items.contents) || carrier.system.power.value < power)) {
+  } else if (power && (!beamPowerWorking(carrier.items.contents) || electronicsPower(carrier.system,carrier.items.contents) < power)) {
     throw new Error("Insufficient vehicle power for this tripod laser.");
   }
   const counts = members.map(member => {
@@ -335,7 +336,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   }
   // Preflight the whole set before the first die. A mixed set shares the
   // tripod's bearing, but only the lead type is aimed (Classic pp. 33, 46).
-  const snapshot = () => JSON.stringify([weapon.system, actor.system.lastFired, battery?.system, carrier?.system.power]);
+  const snapshot = () => JSON.stringify([weapon.system, actor.system.lastFired, battery?.system, carrier?.system.power, power && !foot ? electronicsDrain(carrier.system,carrier.items.contents,power) : null]);
   const before = snapshot();
   const prepare = spot => members.map((member, index) => prepareTripodShot({
     data: member, aimed: tripodAimed(data, member), shotCount: counts[index], actor, state, source, target, foot, carrier,
@@ -368,7 +369,10 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   }, () => actor.system.lastFired === key && tripodMembers(weapon.system).every((member, i) =>
     member.lastFired === key && member.ammunition.value === results[i].rounds && member.sustained === results[i].sustained &&
     member.lastTarget === results[i].lastTarget) && (!battery || battery.system.power.value === charge), `the shot from ${weapon.name}`);
-  if (power && !foot) await carrier.update({"system.power.value": carrier.system.power.value - power});
+  if (power && !foot) {
+    const plan=electronicsDrain(carrier.system,carrier.items.contents,power);
+    await savePerson(carrier,drainPatch(plan),()=>reserveSaved(carrier.system,carrier.items.contents,plan),"the tripod laser power");
+  }
   const hits = results.flatMap(result => result.hits);
   if (hits.length) {
     state.pending.push(...hits);

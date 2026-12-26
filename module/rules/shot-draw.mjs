@@ -6,6 +6,7 @@
 // leaves the store and the other half is kept on the vehicle as `powerCredit` (0 or 0.5) for the next draw. The
 // store therefore never claims more power than the vehicle has, and beams, trips and recharges keep working in
 // whole units.
+import {electronicsDrain,electronicsPower} from "./laser-reserve.mjs";
 import {beamPowerWorking,beamPowerRefusal} from "./equipment.mjs";
 import {shotPower} from "./twin-laser.mjs";
 
@@ -20,7 +21,19 @@ export const powerCredit=vehicle=>vehicle?.powerCredit===0.5?0.5:0;
 export const weaponPower=data=>data?.kind==="laser"?shotPower(data):shotDraw(data);
 // Whole units that must leave the store to supply `cost` (whole units and halves), after the half in hand.
 export const powerNeeded=(vehicle,cost)=>Math.max(0,Math.ceil(cost-powerCredit(vehicle)));
-export const powerShort=(vehicle,cost)=>cost>0&&powerNeeded(vehicle,cost)>(vehicle?.power?.value??0);
+export const powerShort=(vehicle,cost,items=[])=>cost>0&&powerNeeded(vehicle,cost)>electronicsPower(vehicle,items);
+
+// A half-unit credit belongs to the weapons bus. It cannot propel the
+// vehicle or raise the displayed charge of a battery.
+export function weaponDrain(vehicle,items,cost) {
+  const needed=powerNeeded(vehicle,cost),plan=electronicsDrain(vehicle,items,needed);
+  if(cost>0) {
+    const credit=powerCredit(vehicle)+needed-cost;
+    plan.fields["system.powerCredit"]=credit;
+    plan.rows.push([null,"system.powerCredit",credit]);
+  }
+  return plan;
+}
 // The vehicle's stored power and the half in hand after `cost` is drawn. The caller has checked there is enough.
 export function powerDrain(vehicle,cost) {
   const needed=powerNeeded(vehicle,cost);
@@ -38,6 +51,6 @@ export function drawRefusal(items,vehicle,data,others=0) {
   const draw=shotDraw(data);
   if(!draw)return null;
   if(!beamPowerWorking(items)){const [,remedy]=beamPowerRefusal(items);return ["This weapon draws power for every shot and has no working supply.",remedy];}
-  if(powerShort(vehicle,draw+others))return [`This weapon draws ${draw===0.5?"half a power unit":`${draw} power units`} a shot; the vehicle has too little power left.`,"Recharge the power unit between encounters."];
+  if(powerShort(vehicle,draw+others,items))return [`This weapon draws ${draw===0.5?"half a power unit":`${draw} power units`} a shot; the vehicle has too little power left.`,"Recharge the power unit between encounters."];
   return null;
 }

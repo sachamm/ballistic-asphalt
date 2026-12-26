@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {electronicsPower} from "./laser-reserve.mjs";
 // Read-side explanations for a configured equipment link's encounter commands:
 // Fire link, and Raise/Lower all linked mechanisms, and for a weapon row's
 // Fire linked group (its older Linked fire group name). These run the same checks
@@ -26,8 +27,8 @@ const blocker=(reason,remedy="",memberId="")=>({reason,remedy,memberId});
 // Mirrors the encounter check made before any vehicle encounter command.
 const destroyed=vehicle=>vehicle?.destroyed?blocker("This vehicle is destroyed."):null;
 
-const energyShots=(vehicle,data)=>Math.floor(vehicle.power.value/Math.max(1,shotPower(data)));
-const shotsLeft=(vehicle,data)=>data.kind==="laser"?energyShots(vehicle,data):ammunitionSupply(data).ammunition.value;
+const energyShots=(vehicle,data,items)=>Math.floor(electronicsPower(vehicle,items)/Math.max(1,shotPower(data)));
+const shotsLeft=(vehicle,data,items)=>data.kind==="laser"?energyShots(vehicle,data,items):ammunitionSupply(data).ammunition.value;
 
 function shotRemedy(message,data) {
   if(/destroyed/.test(message))return "Repair or replace it between encounters.";
@@ -45,7 +46,7 @@ function volleyMemberBlocker({weapon,items,vehicle,state}) {
   {const draw=drawRefusal(items,vehicle,data);if(draw)return blocker(...draw,id);}
   try{requireWeaponMount(items,data,vehicle,state);}
   catch(error){return blocker(error.message,mountRemedy(error.message),id);}
-  try{spendShot({ammunition:shotsLeft(vehicle,data),lastFired:data.lastFired,turnKey:fireTurnKey(state),automatic:true,durability:data.durability.value});}
+  try{spendShot({ammunition:shotsLeft(vehicle,data,items),lastFired:data.lastFired,turnKey:fireTurnKey(state),automatic:true,durability:data.durability.value});}
   catch(error){return blocker(error.message,shotRemedy(error.message,data),id);}
   return null;
 }
@@ -62,7 +63,7 @@ function unaimedMemberBlocker({weapon,items,vehicle,state}) {
   if(data.location==="cargo")return blocker("Install this weapon before firing it.","Install it in a weapon mount between encounters.",id);
   if((data.quantity??1)!==1)return blocker("Split grouped weapons into individual records before firing them.","Each installed weapon needs its own record.",id);
   if(data.rocketPod&&!rocketPodSize(data.durability.value,data.rockets))return blocker("This pod has no live rockets; replace it.","",id);
-  try{spendShot({ammunition:shotsLeft(vehicle,data),lastFired:data.lastFired,turnKey:fireTurnKey(state),automatic:true,durability:data.durability.value});}
+  try{spendShot({ammunition:shotsLeft(vehicle,data,items),lastFired:data.lastFired,turnKey:fireTurnKey(state),automatic:true,durability:data.durability.value});}
   catch(error){return blocker(error.message,shotRemedy(error.message,data),id);}
   return null;
 }
@@ -100,7 +101,7 @@ export function fireLinkBlocker({link,items=[],vehicle,state,trike=false,mixed=f
 function volleyBlocker({group,items,vehicle,state}) {
   for(const weapon of group.weapons){const result=volleyMemberBlocker({weapon,items,vehicle,state});if(result)return result;}
   const energy=group.weapons.reduce((sum,weapon)=>sum+weaponPower(weapon.system),0);
-  if(powerShort(vehicle,energy))return blocker("Insufficient power for the linked volley.","The power unit needs enough charge for one shot from every linked laser and every other linked weapon that draws power.");
+  if(powerShort(vehicle,energy,items))return blocker("Insufficient power for the linked volley.","The power unit needs enough charge for one shot from every linked laser and every other linked weapon that draws power.");
   const unaimed=new Set(group.unaimed.map(identity));
   for(const weapon of group.weapons) {
     const result=unaimed.has(identity(weapon))?unaimedMemberBlocker({weapon,items,vehicle,state}):vehicleWeaponFireBlocker({weapon,items,vehicle,state});

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {electronicsPower} from "./laser-reserve.mjs";
 // Read-side explanations for two vehicle weapon commands with their own
 // services: an area-effect sweep (Classic p. 28; services/area-sweeps.mjs) and
 // the vehicle grenade launcher (p. 55; services/grenades.mjs). Each follows its
@@ -51,7 +52,7 @@ export function areaSweepBlocker({weapon,items=[],system,state}) {
   const draw=drawRefusal(items,system,data);
   if(draw)return blocker(...draw);
   return mountBlocker(items,data,system,state)??aimBlocker(system)
-    ??shotBlocker(data,state,energy?Math.floor(system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,energy?"The power unit needs enough charge for one shot.":"Select a loaded magazine, or reload between encounters.");
+    ??shotBlocker(data,state,energy?Math.floor(electronicsPower(system,items)/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,energy?"The power unit needs enough charge for one shot.":"Select a loaded magazine, or reload between encounters.");
 }
 
 export const vehicleLauncherItem=item=>item?.type==="weapon"&&item.system.kind==="grenadeLauncher";
