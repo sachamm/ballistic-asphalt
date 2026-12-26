@@ -19,7 +19,7 @@ export const interiorBlastPayload=type=>Object.hasOwn(GRENADE_BLASTS,type);
 // existing interior-damage path can damage; crew take their own personal hits.
 // Cargo hung on a cargo rack, or fallen off with it, is not inside (Catalog from Hell 1992, p. 79).
 export function interiorComponents(items) {
-  return items.filter(item=>!item.system.onSidecar&&Number.isSafeInteger(item.system.durability?.value)&&(insideCargo(item)||(item.type==="weapon"&&!item.system.pintle&&!["turret","turretBack"].includes(item.system.mount))||item.system.kind==="plant"||item.system.kind==="fuelTank"));
+  return items.filter(item=>!item.system.onSidecar&&Number.isSafeInteger(item.system.durability?.value)&&(insideCargo(item)||(item.type==="weapon"&&!item.system.pintle&&!["turret","turretBack"].includes(item.system.mount))||item.system.kind==="plant"||item.system.kind==="fuelTank"||item.system.kind==="crewSeal"));
 }
 
 // Every interior component loses the full roll from its DP; a rocket pod loses

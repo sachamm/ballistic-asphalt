@@ -43,6 +43,9 @@ for(const [armorType,price,weight] of [["plastic",500,200],["reflective",550,220
     const after=designFor(a);
     assert.equal(balance(),5000-price);
     assert.equal(a.system.design.body,"camper");
+    assert.equal(a.system.originalArmor.body,"camper");
+    assert.equal(a.system.originalArmor.armorType,armorType);
+    assert.equal(a.system.armorTypes.body,armorType);
     assert.equal(a.system.armor.front.value,2);
     assert.equal(after.maxLoad,before.maxLoad);
     assert.equal(after.spaces,17);assert.equal(after.cargoSpaces,7);
@@ -54,6 +57,16 @@ for(const [armorType,price,weight] of [["plastic",500,200],["reflective",550,220
     assert.deepEqual(designFor(a),after);
   });
 }
+
+test("a converted pickup keeps its original armor material when the installed type changes",async()=>{
+  const {a,p,order}=await setup(null,{body:"pickup",armorType:"reflective"});
+  await order("fitCamper");
+  await command("changeArmorType",a,{person:p.id,tools:"basic",section:"body",armorType:"fireproof"});
+  assert.equal(a.system.originalArmor.body,"camper");
+  assert.equal(a.system.originalArmor.armorType,"reflective");
+  assert.equal(a.system.armorTypes.body,"fireproof");
+  assert.equal(designFor(a).camperShellCost,1000);
+});
 
 test("ineligible, hidden and overloaded conversions never charge",async()=>{
   const car=await setup();

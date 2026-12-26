@@ -190,6 +190,7 @@ import {convertibleOf,convertibleStatus} from "../rules/convertible-top.mjs";
 import {pintleOf,pintleCandidate,PINTLE_SOURCE} from "../rules/pintle.mjs";
 import {sunroofOf,sunroofStatus,throughSunroof} from "../rules/sunroof.mjs";
 import {cargoDoorView} from "../rules/cargo-door.mjs";
+import {crewSealView} from "../rules/crew-seal.mjs";
 import {solarPanelView} from "../rules/solar-panel.mjs";
 import {ammoBoxView,magazineBoxTakeRows} from "../rules/ammo-box.mjs";
 import {FOLDING_STOCK_SOURCE,foldingStockClass,foldingStockSummary,hasFoldingStock} from "../rules/folding-stock.mjs";
@@ -815,6 +816,11 @@ function recordSheet(Base) {
         fillAmmoBox: function() {return this._command("service",{operation:"fillAmmoBox",target:this._input("ammoBox"),weapon:this._input("ammoBoxWeapon"),round:this._input("ammoBoxRound"),count:this._input("ammoBoxCount",true)});},
         fillAmmoBoxMagazines: function() {return this._command("service",{operation:"fillAmmoBoxMagazines",target:this._input("ammoBoxMagBox"),profile:this._input("ammoBoxMagProfile"),clipType:this._input("ammoBoxMagType"),count:this._input("ammoBoxMagCount",true)});},
         reloadFromBox: function() {return this._command("service",{operation:"reloadFromBox",box:this._input("ammoBox"),target:this._input("ammoBoxWeapon"),round:this._input("ammoBoxRound"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        crewAir: function(event,target) {
+          const operation=target.dataset.operation;
+          return this._command("crewAir",operation==="exposure"
+            ?{operation,hazard:this._input("airHazard"),minutes:this._input("airMinutes",true)}:{operation});
+        },
         solarCharge: function() {return this._command("service",{operation:"solarCharge",hours:this._input("solarHours",true),sky:this._input("solarSky")});},
         deployStation: function(event,target) {return this._command("deployStation",{itemId:target.dataset.itemId,person:this._input("firer"),setUp:target.dataset.setUp==="true"});},
         deployTurret: function(event,target) {return this._command("deployTurret",{itemId:target.dataset.itemId,person:this._input("firer"),raised:target.dataset.raised==="true"});},
@@ -2329,6 +2335,7 @@ function recordSheet(Base) {
           occupant:document.system.crew.map(member=>game.actors.get(member.actorId)).find(person=>person&&throughSunroof(document,person,state))?.name
         }:null,
         cargoDoors:vehicle&&active&&inspector?cargoDoorView(document.items.contents,document.system.design.body,state):[],
+        crewSeal:vehicle&&inspector?crewSealView(document.system,document.items.contents,encounter()):null,
         solarPanels:vehicle&&inspector?solarChargeView(solarPanelView(document.items.contents,encounter()),document.system.power):null,
         // The carrier's panel: on a vehicle that has one, or on a car in a world that allows its book.
         carTopCarrier:vehicle&&inspector?(panel=>panel.fitted||panel.carried.length||(panel.max&&worldPublications().has(CARRIER_SOURCE.publication))?{...panel,editable:mayAddEquipment(document,game.user)||!refitRefusal(document,game.user)}:null)(carrierPanel(document.items.contents,{body:document.system.design.body,spaces:BODIES[document.system.design.body]?.[3]??0})):null,

@@ -206,6 +206,36 @@ open-ended run uses all programmed feeds. Another trigger spending the last roun
 switch. A disposable rocket pod empties in one shot. For a laser, the last shot is the one leaving too little
 power for another. See `tests/weapon-timer.test.mjs`.
 
+## Sealed crew compartment
+
+Compendium, second edition (1990), printed p. 90, NBC shielding. The seal has
+2 DP and adds $60,000, 50 lb and one space. It includes 12 person-hours of air.
+Each extra bottle adds the same supply for $100, 50 lb and one third of a space.
+A bottle uses the ordinary working status marker. Install one seal in a car,
+trike or oversized crew section. Cargo copies do nothing.
+
+The seal protects the interior against minor radiation and contamination from
+outside. An open door, missing escape hatch, open sunroof or lowered top interrupts protection. Penetration
+of the crew section breaks the seal even if no damage reaches the fitting.
+Using up the last armor point without excess leaves it intact. Damage through
+an opening alone and a hit in a separate truck bed do not puncture the seal.
+We group the hardware with interior cargo for damage and include it in an
+inside blast. At zero DP it cannot protect anyone.
+
+The GM records elapsed whole minutes for each interval with the same occupants
+and conditions. The filter handles breathable outside air. We treat toxic gas,
+biological or chemical contamination and airborne fallout as unsafe to draw in.
+The system switches to the shared reserve and reports any uncovered time.
+It counts living people aboard and keeps spent person-minutes on the vehicle
+through saves and refits. The GM confirms a refill and a repaired seal separately
+between encounters. These confirmations neither repair DP nor charge a fee.
+The book gives no exposure damage schedule or service price here.
+
+This check is for scenario hazards. The existing Classic p. 36 tear gas ruling
+still shelters people in cars from ordinary outside clouds even after a breach.
+Gas released inside bypasses the compartment. See [crew seal tests](../tests/crew-seal.test.mjs)
+and [tear gas tests](../tests/tear-gas.test.mjs).
+
 ## Fake turret
 
 Compendium, second edition (1990), printed p. 83. The imitation costs $250, weighs

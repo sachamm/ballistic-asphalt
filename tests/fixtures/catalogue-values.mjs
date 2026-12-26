@@ -305,6 +305,7 @@ export const VEHICLE_ENTRIES=[
   }},
   {publication:"compendium-2e-1990",page:90,rows:{
     longRangeRadio:[600,0,0,1],
+    crewSeal:[60000,50,1,2],airBottle:[100,50,1/3,1],
     earthStation:[700,150,2,1],
     bunk:[500,100,2,1],
     overdrive:[0,0,0,1],
