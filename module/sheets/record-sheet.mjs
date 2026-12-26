@@ -2256,6 +2256,9 @@ function recordSheet(Base) {
       const linkLabels=itemActionLabels(linkLabelItems,{noun:"Equipment",fallback:"Unnamed equipment"});
       // Classic p. 58: only the owner or GM can tell a decoy ram face from a real one.
       const inspector=equipmentInspector(document,game.user);
+      const bombs=vehicle&&this._rulesSupported&&inspector?document.items.contents.filter(rammingBomb).map((item,i)=>({
+        id:item.id,number:i+1,live:liveBomb(item),spent:item.system.bombSpent
+      })):[];
       // Live grenades inside the vehicle this character occupies, for Throw grenade out.
       const insideGrenades=document.type==="driver"?insideGrenadeRows({sheetId:this.id,person:document,state,actors:game.actors?.contents??[...(game.actors??[])]}):[];
       // Live timed grenades in this pedestrian's reach, for Pick up and throw.
@@ -2381,9 +2384,7 @@ function recordSheet(Base) {
             mounts:boosterMounts.map(value=>({value,selected:value===mount})),
             pods:["","left","right","top"].map(value=>({value,label:value||"Body",selected:value===podSide}))};
         }):[],
-        bombs:vehicle&&this._rulesSupported&&inspector?document.items.contents.filter(rammingBomb).map((item,i)=>({
-          id:item.id,number:i+1,live:liveBomb(item),spent:item.system.bombSpent
-        })):[],
+        bombs,hasLiveBomb:bombs.some(bomb=>bomb.live),
         bumpers:vehicle&&this._rulesSupported&&inspector?bumperRows(document):[],
         responseLinks:vehicle&&inspector?responseRows(document):[],
         autopilot:vehicle&&inspector?autopilotView(document,state):null,

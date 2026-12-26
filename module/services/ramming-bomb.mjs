@@ -75,14 +75,16 @@ function exposed(scene,source,side,state,plan,tokenPose) {
 
 async function buildings(scene,source,state,plan,deps) {
   const {point,radius,scale,damage,segments}=plan,changes=[],planned=[];
-  for(const target of terrainRegionSources(scene,source)) {
+  // Powered flight changes the blast height without moving the token's base.
+  // Keep the scene level filter and let the wall's full height determine reach.
+  for(const target of terrainRegionSources(scene,source,()=>plan.feet>0)) {
     if(!target.terrain?.collapseAt)continue;
     const region=scene.regions.get(target.id);
     const verticalGap=bombWallHeightGap(plan,region.toObject(true).elevation,target.terrain.heightFeet);
     if(verticalGap>radius+1e-8)continue;
     const {regions,unsupported}=sceneTerrainRegions([target],scale);
     if(unsupported.length) {
-      gmNotice(target.name+": unreadable building footprint. Check blast cover and wall damage manually.");
+      changes.push({target,unreadable:true});
       continue;
     }
     // An impact at the endpoint is the wall being tested. Other runs of
@@ -110,7 +112,11 @@ async function buildings(scene,source,state,plan,deps) {
 async function openWalls(scene,changes,hits,reports) {
   if(!changes.length)return;
   const key=foundry.utils.randomID();
-  for(const {target,region,snapshot,next,collapse,hits:fallen,count} of changes) {
+  for(const {target,region,snapshot,next,collapse,hits:fallen,count,unreadable} of changes) {
+    if(unreadable) {
+      gmNotice(target.name+": unreadable building footprint. Check blast cover and wall damage manually.");
+      continue;
+    }
     try {
       const updated=await confirmedWrite(()=>configureTerrainRegion(region,current=>{
         if(!sameTerrain(current,target.terrain))throw new Error("The building changed during detonation.");
@@ -130,10 +136,13 @@ async function openWalls(scene,changes,hits,reports) {
 
 export async function detonateBomb(actor,source,ids,side,state,person,deps) {
   requireAllowedSource("Ramming bomb",BOMB_SOURCE,worldPublications());
-  if(actor.type!=="vehicle"||actor.system.destroyed||!actor.system.initialized)throw new Error("Choose a built vehicle still in play.");
   const turn=fireTurnKey(state);
-  if(person&&person.system.lastFired===turn)throw new Error("This crew member has already acted this turn.");
-  const {bp,count,radius,units}=bombGroup(actor.items.contents,ids);
+  const checkReady=()=>{
+    if(actor.type!=="vehicle"||actor.system.destroyed||!actor.system.initialized)throw new Error("Choose a built vehicle still in play.");
+    if(person&&person.system.lastFired===turn)throw new Error("This crew member has already acted this turn.");
+  };
+  checkReady();
+  const {bp,count,radius}=bombGroup(actor.items.contents,ids);
   const scene=source.parent,shape=deps.tokenPose(source),{scale}=shape;
   const point=firingPoint(shape,side,mountLayout(actor.system.design.body));
   const {level,elevation=0}=levelRecord(source),levels=blastLevels(level),feet=flightFeet(source);
@@ -146,20 +155,30 @@ export async function detonateBomb(actor,source,ids,side,state,person,deps) {
   if(!deps.holds(state)||foundry.utils.fromUuidSync(source.uuid)!==source||source.actor!==actor||
     flightFeet(source)!==feet||(current.elevation??0)!==elevation||current.level!==level||
     JSON.stringify(deps.tokenPose(source).pose)!==JSON.stringify(shape.pose))throw new Error("Check the counter and phase before detonation.");
-  bombGroup(actor.items.contents,ids);
-  const priorUnits=units.map(unit=>({_id:unit.id,"system.bombSpent":false,"system.durability.value":unit.system.durability.value}));
+  checkReady();
+  const {units}=bombGroup(actor.items.contents,ids);
+  const priorUnits=units.map(unit=>({id:unit.id,dp:unit.system.durability.value}));
   const consumed=id=>actor.items.get(id)?.system.bombSpent===true&&actor.items.get(id).system.durability.value===0;
   const spent=()=>units.every(unit=>consumed(unit.id));
   let partial=false;
   const spend=async()=>{
     const result=await confirmedWrite(()=>actor.updateEmbeddedDocuments("Item",units.map(unit=>({_id:unit.id,"system.bombSpent":true,"system.durability.value":0}))),spent);
     if(result.saved)return;
-    // A hook can refuse part of a batch. Undo only the writes we can verify.
-    const undo=priorUnits.filter(change=>consumed(change._id));
+    // A hook can accept only one field. Restore just the values written by
+    // this operation, leaving unrelated damage alone.
+    const undo=[];
+    for(const {id,dp} of priorUnits) {
+      const current=actor.items.get(id)?.system;
+      if(!current?.bombSpent&&current?.durability.value!==0)continue;
+      const patch={_id:id};
+      if(current.bombSpent)patch["system.bombSpent"]=false;
+      if(current.durability.value===0)patch["system.durability.value"]=dp;
+      undo.push(patch);
+    }
     if(undo.length)partial=!(await confirmedWrite(()=>actor.updateEmbeddedDocuments("Item",undo),
       ()=>undo.every(change=>{
         const current=actor.items.get(change._id)?.system;
-        return current?.bombSpent===false&&current.durability.value===change["system.durability.value"];
+        return current&&!current.bombSpent&&(!("system.durability.value" in change)||current.durability.value===change["system.durability.value"]);
       }))).saved;
     if(result.error)throw result.error;
   };

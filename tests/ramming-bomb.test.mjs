@@ -80,6 +80,18 @@ test("a high airborne blast does not breach a low building",async()=>{
   assert.equal(region.flags["ballistic-asphalt"].terrain.breaches.length,0);
 });
 
+for(const [bottom,top,onLevel,expected] of [
+  [120,200,true,4], [152,200,true,4], [181,200,true,0], [120,200,false,0]
+])test("airborne wall reach "+bottom+" to "+top+" feet on "+(onLevel?"same":"other")+" level",async()=>{
+  const {a,fire}=await setup();
+  a.system.turnState.heli={airborne:true,altitude:10};
+  const region=garage(5,5);
+  region.source.elevation={bottom,top};
+  region.includedInLevel=()=>onLevel;
+  await fire();
+  assert.equal(region.flags["ballistic-asphalt"].terrain.breaches.length,expected);
+});
+
 test("a blast beside the rear half of a bus strikes the corresponding side armor",async()=>{
   const {b,target,fire}=await setup();
   b.system.design.body="bus30";
@@ -119,6 +131,43 @@ test("a failed charge update refunds the crew action and queues no hit",async()=
   assert.equal(saved.pending.length,0);
   assert.ok(!p.system.lastFired);
   assert.ok(liveBomb(units[0]));
+});
+
+test("a cancelled detonation suppresses unreadable building alerts",async()=>{
+  const {a,fire}=await setup();
+  const notices=gmNotices();
+  garage(5,5).source.shapes=[];
+  a.updateEmbeddedDocuments=async()=>undefined;
+  await assert.rejects(fire(),/cancelled/);
+  assert.ok(!notices.some(line=>line.includes("unreadable building")));
+});
+
+for(const field of ["system.bombSpent","system.durability.value"])test("a partial save of only "+field+" is undone",async()=>{
+  const {a,p,fire,units}=await setup();
+  const write=a.updateEmbeddedDocuments.bind(a);
+  a.updateEmbeddedDocuments=(type,[change])=>write(type,[{_id:change._id,[field]:change[field]}]);
+  await assert.rejects(fire(),/cancelled/);
+  assert.ok(liveBomb(units[0]));
+  assert.equal(units[0].system.durability.value,2);
+  assert.ok(!p.system.lastFired);
+  assert.equal(saved.pending.length,0);
+});
+
+for(const destroyed of [true,false])test("recheck "+(destroyed?"carrier":"crew")+" after rolling",async()=>{
+  const {a,p,fire,units}=await setup();
+  const Roll=globalThis.Roll;
+  globalThis.Roll=class extends Roll {
+    async evaluate(){
+      if(destroyed)a.system.destroyed=true;
+      else p.system.lastFired=saved.id+":"+saved.turn;
+      return super.evaluate();
+    }
+  };
+  try {
+    await assert.rejects(fire(),destroyed?/still in play/:/already acted/);
+    assert.ok(liveBomb(units[0]));
+    assert.equal(saved.pending.length,0);
+  } finally {globalThis.Roll=Roll;}
 });
 
 test("a partial group write restores the original charge and crew action",async()=>{
