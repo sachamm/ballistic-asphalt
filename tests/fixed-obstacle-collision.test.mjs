@@ -1050,3 +1050,18 @@ test("a control write that drops its crash record leaves the collision interrupt
   await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/a vehicle write while the control roll did not save/);
   assert.equal(car.system.turnState.crash,undefined);assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
 });
+
+test("with the optional rule on, hitting a fixed object can stun the driver and makes the hazard D2 harder",async()=>{
+  const get=game.settings.get;
+  for(const on of [false,true]) {
+    resetGameplay();const {car,collide}=await setup(),pilot=game.actors.find(actor=>actor.type==="driver"),plain=game.settings.get;
+    if(on)game.settings.get=(scope,key)=>key==="ramConcussion"?true:plain(scope,key);
+    const Base=globalThis.Roll;globalThis.Roll=class extends Base{async evaluate(){await super.evaluate();if(this.formula==="2d6")this.total=2;return this;}};
+    const report=await collide({type:"head-on",obstacleDm:"1"});
+    // A stop from 40 mph needs a 4.
+    if(on){assert.match(report,/D6 hazard\. Concussion: Pilot 2d6 .* against 4, stunned for 5 phases\./);assert.equal(pilot.system.personalEffects.stunned,5);}
+    else{assert.match(report,/D4 hazard\./);assert.doesNotMatch(report,/Concussion/);}
+    assert.equal(car.system.speed,0);assert.equal(saved.collisionContacts[0].status,"applied");
+  }
+  game.settings.get=get;
+});

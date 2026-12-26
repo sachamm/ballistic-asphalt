@@ -138,6 +138,21 @@ test("typing and then reverting a visible field removes the abandoned draft",asy
   input.value="First";input.dispatchEvent(new Event("input"));input.value="Original";input.dispatchEvent(new Event("input"));
   assert.deepEqual(sheet._processFormData(null,sheet.element,{object:{name:"Original"}}),{});assert.equal(sheet._recordDrafts.entries.size,0);
 });
+// Found live (#186): a player loses "Add to design" after the first build but keeps the equipment search.
+for(const offered of [true,false])test(`a sheet ${offered?"with":"without"} the Add to design button finishes rendering`,async()=>{
+  const {sheet}=namedFixture(),previous={Option:globalThis.Option,settings:game.settings};let restored=0;
+  const control=()=>Object.assign(new EventTarget(),{value:"",dataset:{},replaceChildren(...options){this.options=options;}});
+  const parts={'[data-input="equipmentSearch"]':control(),'[data-input="equipmentType"]':control(),'[data-input="preset"]':control(),"[data-equipment-count]":{}};
+  const install=parts['[data-action="install"]']=offered?{disabled:true}:null;
+  sheet.element.querySelector=selector=>parts[selector]??null;sheet._restoreRecordFocus=()=>{restored++;};
+  globalThis.Option=class{constructor(label,value){Object.assign(this,{label,value});}};game.settings={get:()=>false};
+  try{
+    await sheet._onRender({},{});
+    assert.match(parts["[data-equipment-count]"].textContent,/^[1-9]\d* equipment choices$/);
+    assert.equal(restored,1,"Render must reach the focus step after the equipment filter");
+    if(offered)assert.equal(install.disabled,false);
+  }finally{if(previous.Option===undefined)delete globalThis.Option;else globalThis.Option=previous.Option;game.settings=previous.settings;}
+});
 for(const newer of ["Second","Original"])test(`pending record save preserves the newer ${newer} edit and coalesces queued writes`,async()=>{
   const {sheet,input}=namedFixture();await sheet._onRender({},{});let release;sheet.waitForSave=new Promise(resolve=>{release=resolve;});
   input.value="First";input.dispatchEvent(new Event("input"));const initial=sheet._processFormData(null,sheet.element,{object:{name:"First"}}),first=sheet._processSubmitData(null,sheet.element,initial);await new Promise(resolve=>setImmediate(resolve));

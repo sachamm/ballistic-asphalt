@@ -951,7 +951,7 @@ and the service `module/services/debris-production.mjs`:
   reports (a counter placed by hand then would have no source record, and the
   retry would place another); the GM advances again, and the retry runs the
   debris step again as below. At the end of phase 5, the end-of-turn
-  effects (handling recovery, fire, speed losses, deceleration and the rest)
+  effects (fire, speed losses, deceleration and the rest)
   are marked begun in the same record before any is applied, and saved as
   done (with their reports) before the debris step, so a retry repeats their
   reports instead of applying them again. An attempt that stopped after
@@ -1294,7 +1294,7 @@ Interpretations for confirmation:
 - **Not automated.** A stationary vehicle is refused, since there is no
   collision speed. (A front ramplate impact was refused until the ruling of
   December 25, 2026, below.) Building and wall double breaches
-  (p. 22 note, p. 36), the optional concussion rule and the fishtail direction
+  (p. 22 note, p. 36) and the fishtail direction
   stay with the GM, as they do for vehicle collisions.
 
 ### Object DM and ramplates: Sacha's ruling, December 25, 2026 (Issue #22)
@@ -1876,7 +1876,7 @@ Implementation policies (not settled source contracts):
 - A corner whose tires are already gone goes over with the HC penalty only: no
   handling loss and no hazard. This is `edgeDropOutcome`'s
   `previouslySupported`.
-- At the end of the turn, handling recovers as usual but no higher than -6
+- As each turn begins, handling recovers as usual but no higher than -6
   while a corner is over.
 - The hazard uses Crash Table 2, like a tire-loss hazard, at the vehicle's
   direction of travel.
@@ -2458,7 +2458,7 @@ publisher explanations, crash narratives, worked examples, or equipment prose.
 | Phase timing, distances, speed changes | 7-8, 14 | module/rules/movement.mjs | tests/movement.test.mjs |
 | Printed braking amounts and rapid-braking phase bookkeeping | 8-9, 14-15, 27, 59 | module/rules/movement.mjs, module/services/gameplay.mjs | tests/classic-braking-oracle.test.mjs, tests/braking-workflow.test.mjs |
 | Bends, drifts, swerves, pivot geometry | 11-14 | module/rules/geometry.mjs | tests/movement.test.mjs |
-| Handling, reflexes, recovery, control | 9-10, 15 | module/rules/handling.mjs | tests/movement.test.mjs |
+| Handling, reflexes, recovery, control | 9-10, 15, 40 | module/rules/handling.mjs, module/services/gameplay.mjs | tests/movement.test.mjs, tests/handling-recovery.test.mjs |
 | Printed control thresholds and conditional control die | 10 | module/rules/handling.mjs, module/services/gameplay.mjs | tests/classic-control-oracle.test.mjs, tests/control-workflow.test.mjs |
 | Crash effects | 17-18 | module/rules/handling.mjs | tests/movement.test.mjs |
 | Selected crash classification and named follow-ups | 17-18 | module/rules/handling.mjs, module/services/gameplay.mjs | tests/classic-crash-oracle.test.mjs, tests/crash-workflow.test.mjs |
@@ -3114,7 +3114,7 @@ command is refused and no recorded light has any effect.
 
 During an encounter a crew member other than a passenger operates the light
 against a vehicle or on-foot participant token. It is a to-hit roll: 2d6 plus
-range, stationary, speed, target-size (cycle/trike and pedestrian), the
+range, stationary, speed, target-size (every vehicle body, and pedestrian), the
 operator's gunnery skill, maneuver and crash penalties, smoke/paint distance,
 a paint coating on the operator's vehicle, the operator's own impairment and
 paint, any searchlight blinding the operator's own vehicle, posture and an
@@ -5501,9 +5501,9 @@ in `module/rules/cycles-trikes.mjs`, `module/services/cycles-trikes.mjs`,
 `module/rules/construction.mjs`, `module/rules/vehicles.mjs`,
 `module/rules/equipment.mjs` and `module/services/gameplay.mjs`:
 
-- **Targeting modifiers and trike top/wheel hits:** `cycleTrikeSizeModifier`
-  applies Classic p. 27 size modifiers for cycles, sidecars and trikes (including
-  the additional `-2` slope penalty for trike top shots). Trike top shots are
+- **Targeting modifiers and trike top/wheel hits:** `targetSizeModifier`
+  (`module/rules/target-size.mjs`, see Target size below) applies the Classic p. 27
+  size modifiers, with the additional `-2` slope penalty for trike top shots. Trike top shots are
   permitted from the front or either side (never from behind) and automatically
   strike an exposed turret with no extra turret penalty. Weapon hits on a
   regular trike's front or a reversed trike's rear roll 2d6; 11–12 strikes the
@@ -7948,6 +7948,52 @@ character sheet with the doors and seats.
 
 Tests: `tests/change-driver.test.mjs`.
 
+## Concussion from rams (optional, Classic pp. 21-22)
+
+*Sacha's ruling, 2026-12-25:* a world setting, "Concussion from rams (optional
+rule)", off by default.
+
+When it is on, everyone in a vehicle that collides rolls two dice against a tenth
+of its speed change, rounded up. A lower roll stuns them for as many phases as they
+missed by, and at least to the end of the turn. A harnessed safety seat, impact
+armor and a roll cage each add 1. If the driver is stunned, the collision's
+control hazard is D2 harder.
+- *T-bone:* both vehicles use the ramming vehicle's speed change.
+- *Sideswipe:* speeds don't change, so nobody rolls.
+- *Fixed objects, ditch falls, rubble and crash barriers* count too (p. 22).
+
+*Our readings:* the phase of the collision counts as the first one stunned. A
+harness must be fastened, as for the seat's damage protection. A cycle's roll cage
+doesn't cover the sidecar. The D2 applies only if the driver could act before the
+collision, and it covers whoever is at the controls. A target of 2 or less can't be
+missed, so it isn't rolled.
+
+*Not covered:* hitting a pedestrian, falls and vaults, and collisions the GM
+resolves by hand. The collision preview shows the hazard before any D2.
+
+The dice are rolled with the collision's damage, before anything is saved. The stuns
+are part of the recorded collision, so a repeat can't apply them twice.
+
+Pure rules: `module/rules/ram-concussion.mjs`. Service:
+`module/services/ram-concussion.mjs`. Tests: `tests/ram-concussion.test.mjs`.
+
+## Rulings on #37's Classic questions, 2026-12-25
+
+Sacha accepted every recommendation, so these stay as built:
+- *Missed shots (p. 37):* a second miss goes no further, and automatic fire
+  doesn't carry on.
+- *Weather at night (p. 27):* only the worse penalty counts.
+- *"Bad road" (p. 28):* only oil and gravel give the -1 to hit.
+- *Component fires (p. 30):* one fire roll a turn; mines and grenades don't count
+  as enemy fire.
+- *Explosions (p. 31):* one die for each victim; walls protect, other vehicles don't.
+- *Lost drivers (p. 30):* no extra difficulty on the crash, no roll to take over, and
+  no +D2 for a sidecar passenger who steers.
+- *Spin recovery (p. 18):* one try in each phase the vehicle moves. Breaking off the
+  T-stop that can follow is left to the GM.
+- *Power drain above top speed (p. 50):* not built until something can take a vehicle
+  past its top speed.
+
 ## Charge for trips and recharges (Classic p. 50)
 
 - *Trips.* Each mile uses full charge x speed / (top speed x 100). A full charge
@@ -7995,6 +8041,36 @@ The vehicle's own weight still sets the damage modifier, as before (see "Vault
 audit boundary").
 
 Pure rules: `module/rules/crash-endings.mjs`. Tests: `tests/vault-landing.test.mjs`.
+
+## When handling recovers: Sacha's ruling, December 26, 2026 (Issue #34)
+
+Classic 2014 disagrees with itself: p. 9 restores handling at the end of each
+turn, p. 40 at the beginning. Sacha ruled for p. 40. The amount and its limit
+are unchanged.
+
+- **Order.** When the GM advances from phase 5, everything that ends the turn
+  comes first: the phase's hits, fire and what it burns, engine faults, speed
+  losses (a spin or roll included), nearby explosions, and an edge drop's slide.
+  Handling recovers next. Off-road wear, road hazards and contacts of the new
+  turn follow.
+- **What changes in play.** Handling lost as a turn ends is recovered from at
+  once. A tire that burns away at the end of the turn leaves -6, then the next
+  turn's recovery is added. Before, that recovery had already been used.
+- **Whose skill counts.** The driver as the turn begins: one put out of action
+  by the turn's fire gives nothing, and one who has just taken the controls
+  gives their own skill.
+- **Spinouts.** A spinning or rolling vehicle recovers like any other. A try to
+  end a spinout is still rolled at -6 (p. 18), whatever the handling.
+- **Encounter start.** Vehicles start at full handling, so the first recovery
+  comes with turn 2. A vehicle cannot join an encounter under way. A person who
+  gets out of one can, and has no handling.
+- **Encounters under way at the update.** The next recovery comes with the next
+  turn, once. If an earlier version had applied the end of a turn but not
+  finished the advance, its saved record shows the recovery was made, so it is
+  not made again. The vehicle's `turnState.recovered` names the turn it last
+  recovered in, so an advance tried again does not repeat it either.
+
+Tests: `tests/handling-recovery.test.mjs`. Not run in live Foundry.
 
 ## How spinouts and rolls end (Classic p. 18)
 
@@ -8525,7 +8601,7 @@ Each has the printed price, weight, load, spaces and armor figures.
 own first: acceleration of 20 mph, limits on the maneuvers they may attempt, a
 longer and narrower counter for one of them, a lift-off body shell, different
 tires front and rear, a limit on front weapons, turret arcs that depend on
-where the engine sits, and a to-hit change by facing that belongs with #293.
+where the engine sits, and a to-hit change by facing (a row for the table under Target size).
 Race starts, laps, pit stops and crews (Dueltrack pp. 28–30) and slopes that
 change speed (#29 audit) are not built either.
 
@@ -8786,7 +8862,7 @@ optional fields; existing worlds need no migration.
     seizes the engine on a 5 or 6.
 
 **Limits.**
-- The dragster version of the combined unit is not offered (#293).
+- The dragster version of the combined unit is not offered: that body is not built.
 - The rule that a vehicle may be driven past its top speed at the risk of
   engine damage (p. 53) is not built; only a bottle lifts the limit.
 - Fitting a modification to an installed engine one part at a time is still
@@ -10895,6 +10971,50 @@ same write.
 
 Saved worlds are unchanged: `plantShort` is a new field, empty on every existing item. Tests:
 `tests/plant-shorting-rocket.test.mjs`.
+
+## Target size (Issue #293)
+
+**Source.** Classic (2014) p. 27, the list of vehicle targets and the worked example, with p. 26 for the trike's top;
+read from the page image. The racing bodies are cars (Compendium, second edition, 1990, p. 75).
+
+**The rule.** One table, `TARGET_SIZES` in `module/rules/target-size.mjs`, says what each body adds to a roll to hit
+it, by the arc the firer is in:
+
+| Target | Front | Side | Rear |
+| --- | --- | --- | --- |
+| Compact, subcompact | −2 | −1 | −2 |
+| Every other car, with pickups, campers, vans and the racing bodies | −1 | 0 | −1 |
+| Cycle, sidecar | −3 | −2 | −3 |
+| Light trike | −3 | −2 | −3 |
+| Medium trike | −2 | −1 | −2 |
+| Heavy trike | −1 | −1 | −1 |
+| Extra-heavy trike | −1 | 0 | −1 |
+
+A trike's top armor is −2 more. The size is its own entry, `size`, in the roll's modifiers. The attack's modifier field
+is added on top, as before; a modifier typed in to make up for the missing size is no longer needed.
+
+**Sacha's rulings, December 26, 2026** ("yes" to all three as proposed):
+1. The compact line and the front-or-rear line add up, so a compact from the front is −2.
+2. Pickups, campers and vans count as cars.
+3. Size also counts when a turret or searchlight is aimed at, as the page's example does for a tire.
+
+**Where it applies.** Vehicle weapons (with linked, automatic and carried-on shots, and guided missiles when they
+arrive), hand weapons, tripods and searchlights. A guided rocket still rolls with no modifiers at all. An area sweep is
+aimed at people only, so it has none.
+
+**Our readings, for Sacha to confirm or change.**
+- *The parts later books add are treated as the searchlight is.* A weapon pod (−2), a cargo rack (−4), a satellite
+  station (−2) and a car-top carrier (no modifier of its own) take the vehicle's size as well. Their pages word the
+  penalty as the searchlight's page does, and none includes the vehicle's size.
+- *A blade that rolls to hit a vehicle counts its size too.* That roll already used the page's −3 for a tire. An
+  improvised strike has no roll, so nothing changes there.
+- *The arc the firer is in decides front, side or rear*, not the facing chosen as the target. The −2 for a side seen at
+  an angle is separate, as before.
+
+**For a new body.** Add one row to the table: front, rear, side, and the extra for its top. A test fails when a body
+that can be built has no row. Large vehicles and the dragster are not in the table; they come with #28.
+
+Saved worlds are unchanged: nothing about size is stored. Tests: `tests/target-size.test.mjs`.
 
 ## Flamethrower smoke (Classic 2014 pp. 32 and 56; issue #9)
 

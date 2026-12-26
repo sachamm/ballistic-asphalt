@@ -9,7 +9,7 @@ import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
 import {heightModifier} from "../rules/turrets.mjs";
 import {counterCorners,rayIntersection,targetBearing} from "../rules/geometry.mjs";
 import {pointInPolygon} from "../rules/terrain.mjs";
-import {cycleTrikeSizeModifier} from "../rules/cycles-trikes.mjs";
+import {targetSizeModifier} from "../rules/target-size.mjs";
 import {pedestrianSpeed} from "../rules/pedestrians.mjs";
 import {pedestrianPosture} from "./terrain-regions.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
@@ -186,7 +186,7 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   const targetSpeed=pedestrian?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed),firerSpeed=Math.abs(actor.system.speed);
   const firerArc=facing(second,first),targetArc=facing(first,second);
   const relative=effectiveTargetSpeed({firerSpeed,targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:headingsApproaching(first.rotation,second.rotation)});
-  const size=pedestrian?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side:firerArc,targetType:"body"});
+  const size=pedestrian?0:targetSizeModifier({body:target.actor.system.design.body,firerArc});
   // All normal modifiers except darkness: the operator's own impairment, paint
   // and any searchlight blinding them still count; the night entry does not.
   const ownBlinding=searchlightConditions(state,{firerVehicleUuid:actor.uuid}).blinded;

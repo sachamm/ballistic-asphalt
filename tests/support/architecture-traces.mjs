@@ -88,9 +88,9 @@ export async function adapterTrace(kind,{interrupt}={}) {
           return this;
         }
       };
-      await run("attack",f.a,{tokenUuid:f.ta.uuid,targetUuid:f.tb.uuid,itemId:f.ga.id,side:"front",person:f.p.id,...(kind==="miss"?{modifier:20}:{})});
+      await run("attack",f.a,{tokenUuid:f.ta.uuid,targetUuid:f.tb.uuid,itemId:f.ga.id,side:"front",person:f.p.id,modifier:kind==="miss"?20:1});
       if(kind==="mutualFire"||kind==="lostReply") {
-        await run("attack",f.b,{tokenUuid:f.tb.uuid,targetUuid:f.ta.uuid,itemId:f.gb.id,side:"front",person:f.q.id});
+        await run("attack",f.b,{tokenUuid:f.tb.uuid,targetUuid:f.ta.uuid,itemId:f.gb.id,side:"front",person:f.q.id,modifier:1});
         await run("next",null,{},(target,patch)=>kind==="lostReply"&&target===f.b.uuid&&Object.hasOwn(patch,"system.armor.front.value")?"lost":undefined);
         if(kind==="lostReply")await run("next");
       }

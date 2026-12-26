@@ -46,8 +46,8 @@ saved-data and vault boundaries.
    declared in that phase resolve together; a target may return fire before its
    pending damage is applied. Use **Waive remaining movement** for adjudicated
    exceptions rather than bypassing the phase budget.
-8. Repeat through phase five. Handling recovery, automatic fire and fire effects
-   are processed at the turn boundary. End the encounter after pending attacks
+8. Repeat through phase five. Automatic fire and fire effects are processed at
+   the turn boundary, then handling recovers as the next turn begins. End the encounter after pending attacks
    have resolved.
 
 ## Design a vehicle
