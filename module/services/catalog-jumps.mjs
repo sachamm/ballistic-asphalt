@@ -163,7 +163,7 @@ async function wheelHits(actor,total,deps,hit,lines) {
 export async function resolveCatalogLanding(actor,payload,state,deps) {
   const {record,slope}=planCatalogLanding(actor,payload,state,deps.moved());
   const queued=(deps.encounter().falls??[]).includes(record.id);
-  let lines=[],after={};
+  let lines=[],after={},items=[];
   if(!queued) {
     await deps.refresh(actor);
     const design=actor.system.design,reverse=actor.system.speed<0,askew=deps.askew(),inAir=airDifficulty(actor.system.turnState?.airDifficulty,record);
@@ -196,18 +196,20 @@ export async function resolveCatalogLanding(actor,payload,state,deps) {
     }
     const control=await deps.control(deps.facts(actor),plan.difficulty,deps.roll,plan.on==="top"?{table:1,lost:true}:{table:2});
     Object.assign(after,control.update,control.update["system.turnState.crash"]!==undefined?{"system.turnState.crash":control.crash}:{});
+    const spill=await deps.spill?.(control.difficulty,deps.roll);
+    if(spill?.changes?.length)items.push(...spill.changes);
     const parts=[askew?"D3 of it for landing askew":"",inAir?`D${inAir} of it taken in the air`:""].filter(Boolean);
     // Landing askew and keeping control, it now travels the way its counter points (p. 152): the skid or spin that
     // was carrying it another way is over. One that went onto its top has lost control.
     const straightened=askew&&plan.on!=="top"&&control.held===true&&control.update["system.turnState.crash"]===undefined&&actor.system.turnState?.crash!=null;
     if(straightened)after["system.turnState.crash"]=null;
-    lines.push(`landing hazard D${plan.difficulty}${parts.length?` (${parts.join(", ")})`:""}: ${control.summary}`,hits.length?"damage queued for phase end":"no damage to apply");
+    lines.push(`landing hazard D${plan.difficulty}${parts.length?` (${parts.join(", ")})`:""}: ${control.summary}${spill?.summary??""}`,hits.length?"damage queued for phase end":"no damage to apply");
     if(straightened)lines.push("it kept control, so it now travels the way its counter points: the skid or spin that carried it is over");
     if(plan.on==="top")lines.push("the crash goes on from its top; the GM clears the upside-down mark if the crash rights it");
     // The hits, the flight's id and what the landing changes are saved together; the id read back confirms them.
     const falls=[...(state.falls??[]),record.id].slice(-KEPT);
     state.pending.push(...hits);state.falls=falls;
-    state.fallLandings=Object.fromEntries(Object.entries({...(state.fallLandings??{}),[record.id]:{after,lines}}).filter(([id])=>falls.includes(id)));
+    state.fallLandings=Object.fromEntries(Object.entries({...(state.fallLandings??{}),[record.id]:{after,...(items.length?{items}:{}),lines}}).filter(([id])=>falls.includes(id)));
     let error=null;
     try{await deps.saveEncounter(state);}catch(caught){error=caught;}
     if(!(deps.encounter().falls??[]).includes(record.id)) {
@@ -218,14 +220,15 @@ export async function resolveCatalogLanding(actor,payload,state,deps) {
   } else {
     const kept=deps.encounter().fallLandings?.[record.id];
     after=kept?.after??{};
+    items=kept?.items??[];
     lines=[`${actor.name}: this landing was already rolled and its damage queued; only its flight record remains to be cleared, with the landing as rolled${kept?.lines?.length>1?` (${kept.lines.slice(1).join("; ")})`:""}`];
   }
   // The counter comes down to the ground it lands on, as after a fall; it is put back if the landing's write fails.
   const lowered=record.drop!==0?await lowerCounter(deps.counter??null,{id:record.id,heightInches:record.drop},actor.name):null;
   after={...after,...(deps.landed?.(record)??{})};
   const expected=JSON.parse(JSON.stringify(after)),readPath=path=>path.split(".").reduce((value,key)=>value?.[key],actor);
-  const update={...Object.fromEntries(Object.entries(after).map(([path,value])=>[path,path==="system.turnState.crash"&&value?deps.replace(value):value])),"system.turnState.airborne":null};
-  const result=await confirmedWrite(()=>actor.update(update),()=>(actor.system.turnState?.airborne??null)===null&&Object.entries(expected).every(([path,value])=>sameFacts(readPath(path)??null,value??null)));
+  const update={...Object.fromEntries(Object.entries(after).map(([path,value])=>[path,path==="system.turnState.crash"&&value?deps.replace(value):value])),...(items.length?{items:items.map(change=>({...change}))}:{}),"system.turnState.airborne":null};
+  const result=await confirmedWrite(()=>actor.update(update),()=>(actor.system.turnState?.airborne??null)===null&&Object.entries(expected).every(([path,value])=>sameFacts(readPath(path)??null,value??null))&&items.every(change=>actor.items.get(change._id)?.system.dropped===true));
   if(!result.saved) {
     let message=`${lines.join("; ")}. The flight record could not be removed and the landing's control result was not applied; resolve the landing again (nothing is rolled or queued twice)`;
     if(result.error)gmNotice(`${actor.name}: ${message} (${failureText(result.error)}).`);

@@ -11076,8 +11076,6 @@ recommendation on edge cases.*
      half of a bus or a trailer only.
 
 **Not built, before a truck can be offered.**
-- The open bed's die at the hazard of a landing from a jump or a fall: a landing resolves its hazards in its own
-  write (jumping and catalog jumps), which does not carry dropped cargo yet.
 - The tipping bed's raising and lowering, and the armored box on an open bed (weapons on an open bed are
   refused until then).
 - Weapon pods on a cab or a bed, and a check of every other accessory against a truck (bunks among them).
@@ -11122,7 +11120,9 @@ standing instruction of 2026-12-25 on edge cases.
      maneuver and every hazard of D3 or more, by the difficulty the control check is made at: a D2 bend that rain
      makes D3 throws the die, and a D3 hazard that heavy shock absorbers ease to D2 does not. Braking is a speed
      change, not a maneuver, and throws no die; nor does a hazard met in the air. The die is thrown whether or
-     not control is kept.
+     not control is kept, including at a jump or Catalog fall landing (Classic `jumping.mjs` and Catalog
+     `catalog-jumps.mjs`, carrying dropped cargo in the landing's vehicle write and replaying the saved dice or
+     queued landing on a retry).
 201. *The chance.* One in six for each full five spaces over the safe load, so thirty or more over always falls.
 202. *What falls.* Two dice give the spaces that may stay. Loose cargo is taken in the order it is listed: an item,
      counted with any magazines packed with it, stays whole while it still fits in what may stay, and falls whole when it does not, so less than the dice may

@@ -1828,7 +1828,8 @@ const catalogLandingDeps=(actor,counter,local,state)=>{
     // Askew: a crash is carrying it along a heading other than the one its counter points.
     askew:()=>{const travel=local.crash?.travelHeading;if(!Number.isFinite(travel))return false;const turn=Math.abs(((travel-heading)%360+540)%360-180);return turn>0.5;},
     facts:target=>clone({...controlFacts(state,heading,counter)(target),oil:counter?oilAt(counter,state):false,...(counter?iceFact(counter,state):{}),brakeControl:installedWorking(target.items.contents,"brakeControl"),...shockFact(target)}),
-    control:(seen,difficulty,dice,{table,lost=false})=>controlOutcome(seen,difficulty,table,state,dice,{lost,design:actor.system.design})};
+    control:(seen,difficulty,dice,{table,lost=false})=>controlOutcome(seen,difficulty,table,state,dice,{lost,design:actor.system.design}),
+    spill:(met,dice)=>openBedSpill(actor,met,dice,false)};
 };
 // The landing of a jump under either rule set, or of a fall under the Catalog From Hell rules, and then the ground
 // where the counter came down.
@@ -1852,13 +1853,23 @@ async function landCatalogFlight(actor,payload,local,state) {
   } catch(failure) {throw new Error(`${report}. The landing is saved, but resolving the ground where it landed failed (${failure?.message??failure}); the GM resolves the road fields and terrain under the counter.`);}
   return ground.length?`${report}; ${ground.join("; ")}`:report;
 }
+// What an overloaded open bed carries, for a recorded jump landing's fact check. Left out otherwise so saved
+// landings for other vehicles keep the same shape.
+const bedSpillFact=actor=>{
+  const design=actor.system.design;
+  if(!isTruckBody(design?.body)||design?.bed!=="open")return {};
+  const over=designFor(actor).bedOverload??0;
+  if(!spillChance(over))return {};
+  return {openBed:{over,cargo:actor.items.contents.filter(insideCargo).map(item=>({id:item.id,spaces:cargoSpacesOf(item)}))}};
+};
 // What a jump landing reads before its write (jumping.mjs), deep-copied.
 const landingRules=(state,heading)=>({
   roll,refresh:refreshHandlingEquipment,
-  facts:actor=>{const token=flightCounter(actor);return clone({...controlFacts(state,heading,token)(actor),oil:oilAt(token,state),...iceFact(token,state),brakeControl:installedWorking(actor.items.contents,"brakeControl"),...shockFact(actor),tires:JSON.parse(JSON.stringify(actor.system.tires)),tire:actor.system.design?.tire??null,handlingClass:actor.system.handlingClass,tireOptions:tireOptions(actor),participant:Boolean(state.active&&state.participants.includes(actor.uuid))});},
+  facts:actor=>{const token=flightCounter(actor);return clone({...controlFacts(state,heading,token)(actor),oil:oilAt(token,state),...iceFact(token,state),brakeControl:installedWorking(actor.items.contents,"brakeControl"),...shockFact(actor),...bedSpillFact(actor),tires:JSON.parse(JSON.stringify(actor.system.tires)),tire:actor.system.design?.tire??null,handlingClass:actor.system.handlingClass,tireOptions:tireOptions(actor),participant:Boolean(state.active&&state.participants.includes(actor.uuid))});},
   // From the facts' tires.
   tireEvents:(actor,tires,facts)=>tireLossEvents(facts.tires,tires,tireOptions(actor)),
   control:(seen,difficulty,dice)=>controlOutcome(seen,difficulty,2,state,dice),
+  spill:(actor,met,dice,dropped)=>openBedSpill(actor,met,dice,false,{dropped}),
   hazard:(actor,difficulty)=>state.active?hazardRecord(actor.system.turnState,phaseKey(state),difficulty):null,
   wheelLoss:(seen,dice)=>wheelLossCrash(seen,state,dice)
 });
@@ -1894,17 +1905,20 @@ async function packBatteryTurn(person,state) {
 // that stay when the load goes. The dice are the step's own, so a retry replays them; what falls is marked dropped
 // in the same write as the control check. Braking is not a maneuver for this. `met` is the difficulty the check was
 // made at, with what the road, the weather and the equipment did to it.
-async function openBedSpill(actor,met,dice,braking) {
+async function openBedSpill(actor,met,dice,braking,{dropped=null}={}) {
   const design=actor.system.design;
   if(braking||met<SPILL_DIFFICULTY||!isTruckBody(design.body)||design.bed!=="open")return null;
-  const over=designFor(actor).bedOverload??0,chance=spillChance(over);
+  // When several hazards run before one write (a jump landing), exclude items already shed by an earlier one.
+  const items=dropped?.size?actor.items.contents.map(item=>{const data=item.toObject();return dropped.has(item.id)?{...data,system:{...data.system,dropped:true}}:data;}):undefined;
+  const over=designFor(actor,items).bedOverload??0,chance=spillChance(over);
   if(!chance)return null;
   const die=(await dice("1d6")).total;
-  const loose=actor.items.contents.filter(insideCargo),rows=loose.map(item=>({id:item.id,spaces:cargoSpacesOf(item)}));
+  const loose=actor.items.contents.filter(item=>!dropped?.has(item.id)&&insideCargo(item)),rows=loose.map(item=>({id:item.id,spaces:cargoSpacesOf(item)}));
   const keep=die<=chance?(await dice("2d6")).total:0,result=bedSpill({over,die,keep,cargo:rows});
   const lead=`; open bed ${over} spaces over its safe load, 1d6 ${die} against ${chance}`;
   if(!result.falls)return {changes:[],summary:`${lead}: the load holds`};
   const fallen=loose.filter(item=>result.fallen.includes(item.id));
+  if(dropped)for(const item of fallen)dropped.add(item.id);
   return {changes:fallen.map(item=>itemChange(item.id,{"system.dropped":true})),
     summary:`${lead}: the load falls, 2d6 ${keep} spaces may stay (${result.kept} do)${fallen.length?`; fallen: ${fallen.map(item=>item.name).join(", ")}. GM: place it on the road behind the truck as an obstacle`:""}`};
 }
