@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {finite} from "../rules/validation.mjs";
-import {guardPositionRefusal} from "../rules/wheelguards.mjs";
+import {guardPositionRefusal,freeGuardSlot} from "../rules/wheelguards.mjs";
+// A stored wheelguard goes back on the first pair of wheels at its corner that has none (issue #28).
+const guardSeated=(actor,data)=>data.system?.kind==="wheelguard"?{...data,system:{...data.system,guardSlot:Math.max(0,freeGuardSlot(actor.system.design,actor.items.contents,data.system.guardCorner))}}:data;
 import {maintenanceAttempt} from "../rules/maintenance.mjs";
 import {MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,hardwareOfKind,installationProcedure,installedPlantCharge,originalEnginePlan,sidecarFrameDesign,suspensionKitDesign,suspensionUpgradeQuote} from "../rules/purchases.mjs";
 import {SIDECAR_FRAMES} from "../rules/cycles-trikes.mjs";
@@ -155,7 +157,7 @@ async function completeInstallation(actor,inventoryId,recalculate,stats) {
       if(parts.some(part=>!created?.some(item=>item?.id===part._id)))throw new Error(`${stock.name}: its mounted parts were not created (their creation was cancelled); ${again}.`);
     }
   } else if(!isSuspensionKit(stock)&&!actor.items.get(itemId)) {
-    const created=await privately(`${stock.name} was not created; ${again}`,()=>actor.createEmbeddedDocuments("Item",[{...installedItem(stock),_id:itemId}],{keepId:true}));
+    const created=await privately(`${stock.name} was not created; ${again}`,()=>actor.createEmbeddedDocuments("Item",[{...guardSeated(actor,installedItem(stock)),_id:itemId}],{keepId:true}));
     if(!created?.some(item=>item?.id===itemId))throw new Error(`${stock.name} was not created (its creation was cancelled); ${again}.`);
   }
   salvaged.splice(index,1);

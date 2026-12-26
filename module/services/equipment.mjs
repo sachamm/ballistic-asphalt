@@ -7,7 +7,7 @@ import {inspectEquipmentLink} from "../rules/linked-deployments.mjs";
 import {brokenAncestorLinks,defaultLinkAim} from "../rules/link-validation.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {tireCondition} from "../rules/tires.mjs";
-import {wheelguardConstruction,DECOY_GUARD,guardPositionRefusal} from "../rules/wheelguards.mjs";
+import {wheelguardConstruction,DECOY_GUARD,guardPositionRefusal,freeGuardSlot,guardPair} from "../rules/wheelguards.mjs";
 import {ARMOR} from "../rules/construction.mjs";
 import {finite} from "../rules/validation.mjs";
 import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorErrors,componentArmorFitted,componentArmorFits,componentArmorLeft,componentArmorSet} from "../rules/component-armor.mjs";
@@ -46,7 +46,9 @@ export async function configureWheelguard(actor,payload,state) {
   wheelguardConstruction(actor.system.design,proposed,ARMOR[actor.system.design.armorType]);
   if(metal&&!Object.values(actor.system.armor).some(face=>face.metalMax>0))throw new Error("Metal wheelguards require metal armor on the vehicle.");
   {const refusal=guardPositionRefusal(actor.system.design,actor.items.contents,payload.corner,item.id);if(refusal)throw new Error(refusal);}
-  await item.update({"system.guardCorner":payload.corner,"system.armorType":proposed.armorType,"system.guardConfigured":true,"system.guardArmor":{value:item.system.guardConfigured?Math.min(item.system.guardArmor.value,plastic):plastic,max:plastic},"system.guardMetal":{value:item.system.guardConfigured?Math.min(item.system.guardMetal.value,metal):metal,max:metal}});
+  // A guard that stays at its corner keeps its pair of wheels; one that moves takes the first free pair there.
+  const slot=item.system.guardConfigured&&item.system.guardCorner===payload.corner?guardPair(item):freeGuardSlot(actor.system.design,actor.items.contents,payload.corner,item.id);
+  await item.update({"system.guardCorner":payload.corner,"system.guardSlot":slot,"system.armorType":proposed.armorType,"system.guardConfigured":true,"system.guardArmor":{value:item.system.guardConfigured?Math.min(item.system.guardArmor.value,plastic):plastic,max:plastic},"system.guardMetal":{value:item.system.guardConfigured?Math.min(item.system.guardMetal.value,metal):metal,max:metal}});
   await refreshHandlingEquipment(actor);
   return decoy?`${item.name}: assigned to ${payload.corner}; it stops no damage.`:`${item.name}: assigned to ${payload.corner}; ${plastic} armor and ${metal} metal points installed.`;
 }

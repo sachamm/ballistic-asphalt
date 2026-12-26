@@ -9,7 +9,7 @@ import {worldPublications} from "./publications.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE} from "../rules/construction.mjs";
 import {bodyFacings,purchaseMounts} from "../rules/armor-locations.mjs";
-import {guardPositionRefusal} from "../rules/wheelguards.mjs";
+import {guardPositionRefusal,freeGuardSlot} from "../rules/wheelguards.mjs";
 // A section's armor places: a long body's ten for the body (Compendium 1990 p. 63), six otherwise.
 const sectionFacings=(design,section)=>section==="sidecar"?FACINGS:bodyFacings(design?.body);
 import {ENGINE_MODS,ENGINE_MOD_NAMES,GAS_SOURCE,beamBatteryPart,engineModSource,engineRuined,fuelTankItem,fuelTankPart,gasEngineOf,isGasEngine} from "../rules/gasoline.mjs";
@@ -92,7 +92,7 @@ export function accessoryPurchasePart(actor,payload) {
   if(part.system.kind==="wheelguard") {
     const design=actor.system.design,corner=choice(payload.corner,[...new Set((actor.system.tires??[]).map(tire=>tire.corner))],"wheel position");
     {const refusal=guardPositionRefusal(design,actor.items.contents,corner);if(refusal)throw new Error(refusal);}
-    Object.assign(part.system,{guardCorner:corner,armorType:design.armorType??"plastic",guardConfigured:true});
+    Object.assign(part.system,{guardCorner:corner,guardSlot:freeGuardSlot(design,actor.items.contents,corner),armorType:design.armorType??"plastic",guardConfigured:true});
   }
   return part;
 }

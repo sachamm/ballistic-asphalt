@@ -79,8 +79,8 @@ test("a hit through a back half reaches the weapon mounted on that half, not the
 test("a shot at a back tire meets the wheelguard of that tire's own pair",async()=>{
   const bus=coach();
   await command("build",bus);
-  const guard=name=>({name,type:"component",system:{kind:"wheelguard",location:"equipment",guardCorner:"rear-left",guardConfigured:true,armorType:"plastic",guardArmor:{value:10,max:10},guardMetal:{value:0,max:0},weight:0,cost:0,spaces:0,quantity:1,durability:{value:1,max:1}}});
-  await bus.createEmbeddedDocuments("Item",[guard("Front pair guard"),guard("Back pair guard")]);
+  const guard=(name,guardSlot)=>({name,type:"component",system:{kind:"wheelguard",location:"equipment",guardCorner:"rear-left",guardSlot,guardConfigured:true,armorType:"plastic",guardArmor:{value:10,max:10},guardMetal:{value:0,max:0},weight:0,cost:0,spaces:0,quantity:1,durability:{value:1,max:1}}});
+  await bus.createEmbeddedDocuments("Item",[guard("Front pair guard",0),guard("Back pair guard",1)]);
   const [first,second]=bus.items.contents.slice(-2);
   await command("start");
   // Tires 2 and 4 are the left pair nearer the front, 6 and 8 the pair behind. A die of 1 meets the guard.

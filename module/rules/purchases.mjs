@@ -8,7 +8,7 @@ import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight} from "./tire-chains.mj
 import {snowTireCost} from "./snow-tires.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal} from "./overdrive.mjs";
 import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,SLICK,PLASTIC_CORE,tireOptionRefusal,originalConstruction} from "./construction.mjs";
-import {OVERSIZED_SOURCE,TRUCK_PLANTS,TRUCK_PLANT_NAMES,TRUCK_TIRES,isBusBody,isTruckPlant} from "./oversized.mjs";
+import {BUS_NEEDS_TRUCK_PLANT,OVERSIZED_SOURCE,TRUCK_PLANTS,TRUCK_PLANT_NAMES,TRUCK_TIRES,isBusBody,isTruckPlant} from "./oversized.mjs";
 import {bodyFacings} from "./armor-locations.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {wheelguardConstruction} from "./wheelguards.mjs";
@@ -549,6 +549,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     const named=data.plant||data.gas?.engine||design.plant;
     if(isGasEngine(named)) {
       // A combustion engine fits any vehicle whose design passes with it (Compendium 1990 p. 52; issue #28).
+      if(isBusBody(body))throw new Error(BUS_NEEDS_TRUCK_PLANT);
       const engine=gasEngine(named,engineModsOf(data,design));
       if(engine.errors.length)throw new Error(engine.errors.join(" "));
       base=roundCurrency(engine.cost);

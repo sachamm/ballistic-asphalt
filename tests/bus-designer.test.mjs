@@ -58,7 +58,7 @@ test("the sheet takes its mounts and its wheel limit from the record",async()=>{
 // The paid services price a bus's tires and plant from the truck tables.
 import {after} from "node:test";
 import {busBodyRow} from "../module/rules/oversized.mjs";
-import {tireUnitProfile,purchasedPlantPart} from "../module/rules/purchases.mjs";
+import {tireUnitProfile,partPurchaseQuote,purchasedPlantPart} from "../module/rules/purchases.mjs";
 const offered=Object.keys(BODIES);
 BODIES.bus40=busBodyRow("bus40");
 after(()=>{delete BODIES.bus40;});
@@ -79,4 +79,8 @@ test("a replacement bus plant is a truck plant with its own damage points",()=>{
   const part=purchasedPlantPart(coach,"truckLarge");
   assert.equal(part.system.plant,"truckLarge");assert.equal(part.system.durability.max,26);assert.match(part.name,/truck plant, large/);
   assert.equal(purchasedPlantPart(coach).name,"Power unit");
+  // A combustion engine is not quoted for a bus.
+  assert.throws(()=>partPurchaseQuote({type:"component",system:{kind:"plant",plant:"gas150",cost:0,weight:0,spaces:0,durability:{value:9,max:9}}},{design:coach}),/A bus takes a truck power plant/);
+  const quote=partPurchaseQuote({type:"component",system:{kind:"plant",plant:"truckLarge",cost:0,weight:0,spaces:0,durability:{value:26,max:26}}},{design:coach});
+  assert.equal(quote.base,20000);
 });

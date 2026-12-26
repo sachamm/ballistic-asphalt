@@ -2,7 +2,7 @@ import {metalFactors} from "./metal-finish.mjs";
 import {roundsPrice,ROUND_SELECTOR} from "./mixed-loads.mjs";
 import { finite, choice, nonnegative } from "./validation.mjs";
 import {DROPPED_KINDS,equipmentHandling,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts,CUTTER_RAMPLATE_REFUSAL,cutterWithRamplate,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "./equipment.mjs";
-import {wheelguardConstruction,wheelguardPair,guardsAtPosition} from "./wheelguards.mjs";
+import {wheelguardConstruction,wheelguardPair,guardPlacementErrors} from "./wheelguards.mjs";
 import {HUB_KIND,hubConstruction,hubErrors} from "./armored-hubs.mjs";
 import {rocketPlatform,bodyPlatformCapacity,platformRocket,GUNNER_TURRET} from "./turrets.mjs";
 import {boostedPlantCost,boostedPower,builtBoosters,BOOSTERS_LOCKED,builtCells,cellsPlant,cellsCapacity,CELLS_LOCKED,builtHighOutput,highOutputPlant,HIGH_OUTPUT_FAMILY,HIGH_OUTPUT_LOCKED} from "./plant-boosters.mjs";
@@ -171,7 +171,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const truckPlant = isTruckPlant(plant);
   if(!truckPlant && !isPlantKey(plant)) choice(plant, Object.keys(bus ? TRUCK_PLANTS : PLANTS), bus ? "truck plant" : "plant");
   choice(tire, Object.keys(bus ? TRUCK_TIRES : TIRES), bus ? "truck tire" : "tire");
-  choice(chassis, bus ? ["standard", "heavy", "extraHeavy"] : ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type");
+  choice(chassis, ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type");
   [crew, gunners, passengers, tripodOperators].forEach(value => finite(value, "Crew count", { min: 0, integer: true }));
   if (tripodOperators > gunners) throw new Error("Count each vehicle tripod operator among the vehicle's gunners.");
   const cycle = body.startsWith("cycle"), trike = body.startsWith("trike"), small = cycle || trike;
@@ -386,6 +386,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     // What a bus cannot have (pp. 60-61), and what is not built for one yet.
     if(radial||offroad||slick||snowTire)errors.push("Truck tires are not made as radial, off-road, racing or snow tires.");
     if(tire===PLASTIC_CORE&&tireFireproof)errors.push("A plastic-core truck tire cannot be fireproofed.");
+    // No light chassis is made for a bus (pp. 60, 62). One named by the record is summed as it stands and listed.
+    if(chassis==="light")errors.push("A bus takes a standard, heavy or extra-heavy chassis.");
     if(suspension!=="heavy")errors.push("A bus comes with its own suspension. Leave the suspension choice at heavy; it adds no cost.");
     if(platinumCatalysts||superconductors||extraCells||highOutputCells)errors.push("Truck plants take no plant options.");
     if(sidecar||reversed)errors.push("A bus has no sidecar and no reversed layout.");
@@ -432,7 +434,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   }
   if(new Set(actuatedGuards).size!==actuatedGuards.length)errors.push("A wheelguard cannot belong to two actuator pairs.");
   // One wheelguard at each wheel position; a bus takes one for each of the two pairs at a back corner (p. 64).
-  if([...new Set(guardCorners)].some(corner=>guardCorners.filter(other=>other===corner).length>guardsAtPosition({body},corner)))errors.push(bus?"A bus takes one wheelguard at each front wheel and two at each back corner, one for each pair.":"Install only one wheelguard at each wheel position.");
+  errors.push(...guardPlacementErrors({body},items));
   if(trike&&!reversed&&items.some(item=>(item.system??item).kind==="airdam"&&(item.system??item).location!=="cargo"))errors.push("Only reversed trikes can carry a front aerodynamic stabilizer.");
   const aeroFitted=aeroCounts(items);
   for(const kind of AERO_KINDS)if(aeroFitted[kind]>1)errors.push("Install only one stabilizer at each end.");

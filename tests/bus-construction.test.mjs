@@ -5,8 +5,9 @@ import test,{after} from "node:test";
 import assert from "node:assert/strict";
 import {BODIES,construction} from "../module/rules/construction.mjs";
 import {BUS_BODIES,BUS_REFUSED_KINDS,busBodyRow} from "../module/rules/oversized.mjs";
-import {guardForTire,guardPair,guardPositionRefusal,tirePair} from "../module/rules/wheelguards.mjs";
+import {freeGuardSlot,guardForTire,guardPair,guardPositionRefusal,tirePair,wheelguardPair} from "../module/rules/wheelguards.mjs";
 import {hubFaces} from "../module/rules/armored-hubs.mjs";
+import {tireChainsCost,tireChainsWeight} from "../module/rules/tire-chains.mjs";
 import {LONG_FACINGS} from "../module/rules/armor-locations.mjs";
 import {counterSize,wheelPositions} from "../module/rules/vehicles.mjs";
 import {TARGET_SIZES,targetSizeModifier} from "../module/rules/target-size.mjs";
@@ -45,7 +46,7 @@ test("a 40-foot bus is priced, weighed and timed from the truck tables",()=>{
 test("a stronger chassis costs a share of the body price and carries more",()=>{
   assert.equal(bus({chassis:"heavy"}).cost,31000);assert.equal(bus({chassis:"heavy"}).maxLoad,23100);
   assert.equal(bus({chassis:"extraHeavy"}).cost,34500);assert.equal(bus({chassis:"extraHeavy"}).maxLoad,25200);
-  assert.throws(()=>bus({chassis:"light"}),/chassis/);
+  assert.throws(()=>bus({chassis:"featherweight"}),/chassis/);
 });
 
 test("a minibus is armored in six places and a long bus in ten",()=>{
@@ -67,6 +68,9 @@ test("a bus takes truck tires and a truck plant only",()=>{
   const car=construction({body:"midsize",plant:"truckSmall"});
   assert.match(car.errors.join(" "),/A truck power plant fits only a bus/);assert.equal(car.topSpeed,0);
   assert.doesNotMatch(car.errors.join(" "),/does not match the vehicle family/);
+  // A light chassis is listed too: no bus is made with one.
+  const light=bus({chassis:"light"});
+  assert.match(light.errors.join(" "),/A bus takes a standard, heavy or extra-heavy chassis/);assert.equal(light.maxLoad,18900);
   // A name no table holds is still refused outright.
   assert.throws(()=>bus({plant:"truckGasSmall"}),/truck plant/);
   assert.throws(()=>bus({plant:"warp"}),/truck plant/);assert.throws(()=>construction({body:"midsize",plant:"warp"}),/plant/);
@@ -103,6 +107,13 @@ test("a bus may be streamlined, have sloped armor and a lightweight frame, as an
   assert.equal(shaped.topSpeed,172.5);
 });
 
+test("brakes, shock absorbers and tire chains are bought for all ten wheels",()=>{
+  const added=kind=>{const built=bus({items:[part(kind)]});assert.deepEqual(built.errors,[]);return [built.cost-bus().cost,built.weight-bus().weight];};
+  // $100 a wheel; $400 and 5 lb a tire; the chains' own price and weight for each tire.
+  assert.deepEqual(added("heavyBrakes"),[1000,0]);assert.deepEqual(added("heavyShocks"),[4000,50]);
+  assert.deepEqual(added("tireChains"),[tireChainsCost(10),tireChainsWeight(10)]);
+});
+
 test("a roll cage on a long bus is priced and weighed for its ten armor places",()=>{
   const cage=[part("rollCage",{spaces:1})];
   // $150 a place; a place weighs as one point of metal armor, five times the 18 lb of a point of plastic.
@@ -111,16 +122,19 @@ test("a roll cage on a long bus is priced and weighed for its ten armor places",
   assert.equal(mini({items:cage}).cost-mini().cost,900);assert.equal(mini({items:cage}).weight-mini().weight,6*14*5);
 });
 
-const guard=(id,corner,points=10)=>({id,type:"component",kind:"wheelguard",location:"equipment",guardCorner:corner,guardConfigured:true,armorType:"plastic",guardArmor:{value:points,max:points},guardMetal:{value:0,max:0},durability:{value:1,max:1},spaces:0,weight:0,cost:0});
+const guard=(id,corner,slot=0,points=10)=>({id,type:"component",kind:"wheelguard",location:"equipment",guardCorner:corner,guardSlot:slot,guardConfigured:true,armorType:"plastic",guardArmor:{value:points,max:points},guardMetal:{value:0,max:0},durability:{value:1,max:1},spaces:0,weight:0,cost:0});
 test("a bus takes three wheelguards a side, and they never change its handling",()=>{
-  const six=[guard("a","front-left"),guard("b","front-right"),guard("c","rear-left"),guard("d","rear-left"),guard("e","rear-right"),guard("f","rear-right")];
+  const six=[guard("a","front-left"),guard("b","front-right"),guard("c","rear-left"),guard("d","rear-left",1),guard("e","rear-right"),guard("f","rear-right",1)];
   const built=bus({items:six});
   assert.deepEqual(built.errors,[]);
   // Six guards of ten points: $10 and 4 lb a point.
   assert.equal(built.cost-bus().cost,600);assert.equal(built.weight-bus().weight,240);
   assert.equal(built.handlingClass,1);
   assert.match(bus({items:[...six,guard("g","rear-left")]}).errors.join(" "),/two at each back corner, one for each pair/);
-  assert.match(bus({items:[guard("a","front-left"),guard("b","front-left")]}).errors.join(" "),/two at each back corner, one for each pair/);
+  assert.match(bus({items:[guard("a","front-left"),guard("b","front-left")]}).errors.join(" "),/only one wheelguard at each wheel position/);
+  // Two guards recorded on the same pair, or a guard on a pair its position does not have.
+  assert.match(bus({items:[guard("c","rear-left"),guard("d","rear-left")]}).errors.join(" "),/cover the same pair of wheels/);
+  assert.match(bus({items:[guard("a","front-left",1)]}).errors.join(" "),/cover the same pair of wheels/);
   // A car is as it was: one at each wheel position, and front guards cost a handling class.
   const car=items=>construction({body:"midsize",items});
   assert.match(car([guard("a","rear-left"),guard("b","rear-left")]).errors.join(" "),/only one wheelguard at each wheel position/);
@@ -130,16 +144,27 @@ test("a bus takes three wheelguards a side, and they never change its handling",
 test("on a bus each back wheelguard covers one pair of wheels",()=>{
   const tires=wheelPositions({},10).map(corner=>({corner,value:8,max:8}));
   const wrap=item=>({id:item.id,system:item});
-  const items=[guard("a","front-left"),guard("c","rear-left"),guard("d","rear-left"),guard("e","rear-right")].map(wrap);
+  const items=[guard("a","front-left"),guard("c","rear-left"),guard("d","rear-left",1),guard("e","rear-right")].map(wrap);
   // The left back tires are 2, 4, 6 and 8: the first two are the pair nearer the front.
   assert.deepEqual([2,4,6,8].map(index=>tirePair(tires,index)),[0,0,1,1]);
   assert.deepEqual([0,2,4,6,8].map(index=>guardForTire(items,tires,index)?.id),["a","c","c","d","d"]);
   // The right back corner has one guard: it covers the front pair only.
   assert.deepEqual([3,5,7,9].map(index=>guardForTire(items,tires,index)?.id??null),["e","e",null,null]);
-  assert.equal(guardPair(items,items[2]),1);assert.equal(guardPair(items,items[1]),0);
-  // A destroyed guard still holds its pair: the guard behind it does not move forward.
+  assert.equal(guardPair(items[2]),1);assert.equal(guardPair(items[1]),0);assert.equal(guardPair({system:{}}),0);
+  // A destroyed guard still holds its pair, and so does the guard behind it when the first is taken off.
   items[1].system.guardArmor.value=0;
   assert.deepEqual([2,6].map(index=>guardForTire(items,tires,index)?.id??null),[null,"d"]);
+  const without=items.filter(item=>item.id!=="c");
+  assert.deepEqual([2,6].map(index=>guardForTire(without,tires,index)?.id??null),[null,"d"]);
+  // The replacement goes on the pair that has none.
+  assert.equal(freeGuardSlot({body:"bus40"},without,"rear-left"),0);assert.equal(freeGuardSlot({body:"bus40"},items,"rear-left"),-1);
+  assert.equal(freeGuardSlot({body:"bus40"},items,"rear-right"),1);assert.equal(freeGuardSlot({body:"bus40"},items,"rear-left","c"),0);
+  // Records with no id are still counted.
+  const bare=[guard(undefined,"rear-left"),guard(undefined,"rear-left",1)];
+  assert.equal(guardPositionRefusal({body:"bus40"},bare,"rear-left"),"Both pairs of wheels at this corner already have a shroud.");
+  // A retractable pair covers the left and right wheels of one pair.
+  const pairUp=(left,right)=>wheelguardPair([guard("l","rear-left",left),guard("r","rear-right",right)].map(wrap),["l","r"],{body:"bus40"});
+  assert.equal(pairUp(1,1).length,2);assert.throws(()=>pairUp(0,1),/left and right wheels of one axle/);
   // A six-wheeler's two back tires at a corner are one pair behind one guard.
   const six=wheelPositions({},6).map(corner=>({corner,value:4,max:4})),one=[wrap(guard("x","rear-left"))];
   assert.deepEqual([2,4].map(index=>guardForTire(one,six,index)?.id),["x","x"]);

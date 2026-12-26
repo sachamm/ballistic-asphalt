@@ -22,23 +22,38 @@ const record=item=>item?.system??item;
 const fittedAt=(items,corner)=>items.filter(item=>record(item).kind==="wheelguard"&&record(item).location!=="cargo"&&record(item).guardCorner===corner);
 export const GUARD_POSITION_FULL="This wheel position already has a shroud.";
 export const GUARD_PAIRS_FULL="Both pairs of wheels at this corner already have a shroud.";
-// Why one more wheelguard cannot go at a position, or "" when it can. `exceptId` leaves out the guard being moved.
-export function guardPositionRefusal(design,items,corner,exceptId) {
-  const most=guardsAtPosition(design,corner);
-  return fittedAt(items,corner).filter(item=>(item.id??item._id)!==exceptId).length<most?"":most>1?GUARD_PAIRS_FULL:GUARD_POSITION_FULL;
+// Which pair of wheels at its corner a wheelguard covers, kept on the guard itself (`guardSlot`): 0 for the only
+// pair, or on a bus's back corner 0 for the pair nearer the front and 1 for the pair behind it. A guard keeps its
+// pair when another at its corner is destroyed, taken off or replaced.
+export const guardPair=guard=>Number(record(guard).guardSlot)||0;
+// The first pair at a position that has no wheelguard, or -1 when every pair has one. `exceptId` leaves out the
+// guard being moved.
+export function freeGuardSlot(design,items,corner,exceptId) {
+  const taken=new Set(fittedAt(items,corner).filter(item=>exceptId==null||(item.id??item._id)!==exceptId).map(guardPair));
+  for(let slot=0;slot<guardsAtPosition(design,corner);slot++)if(!taken.has(slot))return slot;
+  return -1;
 }
+// Why one more wheelguard cannot go at a position, or "" when it can.
+export const guardPositionRefusal=(design,items,corner,exceptId)=>freeGuardSlot(design,items,corner,exceptId)>=0?"":guardsAtPosition(design,corner)>1?GUARD_PAIRS_FULL:GUARD_POSITION_FULL;
 // Which pair at its corner a tire belongs to: 0 unless the corner holds more than one pair, as a bus's back corners do.
 export function tirePair(tires,index) {
   const corner=tires?.[index]?.corner,mates=(tires??[]).map((tire,at)=>tire.corner===corner?at:-1).filter(at=>at>=0);
   return mates.length>2?Math.floor(mates.indexOf(index)/2):0;
 }
-// Which pair a fitted wheelguard covers: the first fitted at a corner covers the pair nearer the front, the second
-// the pair behind it.
-export const guardPair=(items,guard)=>Math.max(0,fittedAt(items,record(guard).guardCorner).findIndex(item=>(item.id??item._id)===(guard.id??guard._id)));
 // The working wheelguard in front of a tire, or null.
 export function guardForTire(items,tires,index) {
-  const corner=tires?.[index]?.corner,guard=fittedAt(items,corner)[tirePair(tires,index)];
-  return guard&&workingWheelguards([guard]).length?guard:null;
+  const pair=tirePair(tires,index),guard=fittedAt(items,tires?.[index]?.corner).find(item=>guardPair(item)===pair);
+  return guard&&workingWheelguards(items).includes(guard)?guard:null;
+}
+// What is wrong with where a design's wheelguards sit; an empty list when nothing is.
+export function guardPlacementErrors(design,items) {
+  const fitted=items.filter(item=>record(item).kind==="wheelguard"&&record(item).location!=="cargo"),errors=[];
+  for(const corner of new Set(fitted.map(item=>record(item).guardCorner))) {
+    const here=fitted.filter(item=>record(item).guardCorner===corner),most=guardsAtPosition(design,corner);
+    if(here.length>most)errors.push(most>1?"A bus takes one wheelguard at each front wheel and two at each back corner, one for each pair.":"Install only one wheelguard at each wheel position.");
+    else if(new Set(here.map(guardPair)).size!==here.length||here.some(item=>guardPair(item)>=most))errors.push(`Two wheelguards at ${corner} cover the same pair of wheels; set one to the other pair.`);
+  }
+  return [...new Set(errors)];
 }
 
 export function wheelguardConstruction(design,data,factors=[1,1]) {
@@ -72,7 +87,7 @@ export function wheelguardPair(items,ids,design) {
   const corners=guards.map(item=>item.system.guardCorner).sort();
   if(!["front","rear"].some(axle=>corners[0]===`${axle}-left`&&corners[1]===`${axle}-right`))throw new Error("A retractable pair must cover the left and right wheels of one axle.");
   // At a bus's back corners the two guards of a pair must cover the same pair of wheels.
-  if(new Set(guards.map(item=>guardPair(items,item))).size!==1)throw new Error("A retractable pair must cover the left and right wheels of one axle.");
+  if(new Set(guards.map(guardPair)).size!==1)throw new Error("A retractable pair must cover the left and right wheels of one axle.");
   const family=vehicleFamily(design.body);
   if(family==="cycle"||(family==="trike"&&corners[0].startsWith(design.reversed?"rear":"front")))throw new Error("This wheel location cannot carry a retractable pair.");
   return guards;
