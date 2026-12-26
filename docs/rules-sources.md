@@ -11624,7 +11624,8 @@ them 1 point. At 17.5 mph each it is 35 mph and two dice.
 
 **Our readings, for Sacha to confirm or change.**
 - *Direction.* A person has no facing, so the way they are going is that of their last step, if it was within the last
-  five phases and they haven't stopped, fired or finished moving since. Within 45 degrees of the runner's own way is
+  five phases and they haven't stopped, fired or finished moving since. Someone who can't move now (unconscious,
+  resting, getting up, boarding or busy with a task) counts as standing still. Within 45 degrees of the runner's own way is
   from behind; within 45 degrees of the opposite way is head-on.
 - *Not catching up.* If the person ahead goes the same way at least as fast, there is no collision and the step is
   refused.

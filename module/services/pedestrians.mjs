@@ -124,7 +124,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
     const shape=tokenPose(other);
     const reached=path.findIndex(pose=>overlaps(counterCorners(pose,0.25-1e-8,0.25-1e-8),counterCorners(shape.pose,shape.length-1e-8,shape.width-1e-8)));
     if(reached<0)continue;
-    (runs&&canBeRunInto(other,state)?met:barred).push({other,reached,shape});
+    (runs&&other.actor.uuid!==actor.uuid&&canBeRunInto(other,state)?met:barred).push({other,reached,shape});
   }
   const first=list=>list.reduce((best,next)=>!best||next.reached<best.reached?next:best,null),struck=first(met),bar=first(barred);
   if(bar&&!(struck?.reached<bar.reached))throw new Error(`The step enters ${bar.other.name??bar.other.actor.name}; use boarding or resolve contact instead.`);

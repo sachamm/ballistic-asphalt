@@ -5,7 +5,7 @@
 import {footCollisionDamage,footCollisionDice,footImpact,movingPerson} from "../rules/foot-collision.mjs";
 import {ramFormula} from "../rules/collision-preview.mjs";
 import {assertContactCapacity,findContact,markContactApplied,recordContact} from "../rules/collision-contact.mjs";
-import {confirmedWrite} from "./evening-out.mjs";
+import {confirmedWrite,levelOf} from "./evening-out.mjs";
 import {pendingHitKey,sameFacts} from "./component-hits.mjs";
 
 const COVERED=["safe","peeking"];
@@ -22,7 +22,7 @@ export async function runInto(runner,token,other,{dx,dy,speed,otherSpeed},state,
   assertContactCapacity(state.collisionContacts,runner.uuid,person.uuid);
   const moving=movingPerson(person.system,state),impact=footImpact({dx,dy,speed},moving?{...moving,speed:otherSpeed(moving.speed)}:null);
   if(!impact.speed)throw new Error(`${who} is moving the same way at least as fast, so there is no collision; let them move first or go around.`);
-  const read=()=>facts([...[runner,person].map(({system})=>[system.pedestrian,system.lastFired,system.onFoot,system.health,system.medical?.dead,system.carriedObstacle]),tokenPose(token).pose,tokenPose(other).pose]);
+  const read=()=>facts([...[runner,person].map(({system})=>[system.pedestrian,system.lastFired,system.onFoot,system.health,system.medical?.dead,system.carriedObstacle,system.boarding,system.personalOperation]),tokenPose(token).pose,tokenPose(other).pose,levelOf(token),levelOf(other),encounter()]);
   const seen=read(),formula=ramFormula(footCollisionDice(impact.speed)),rolled=await roll(formula),damage=footCollisionDamage(rolled.total);
   if(!same(read(),seen))throw new Error("Someone in this collision changed while it was rolled; nothing was applied. Take the step again.");
   const facing=impact.type==="standing"?"":` ${impact.type}`;

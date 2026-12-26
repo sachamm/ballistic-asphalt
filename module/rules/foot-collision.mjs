@@ -4,9 +4,8 @@
 // docs/rules-sources.md, "Two people on foot colliding".
 import {ramDice} from "./collision.mjs";
 import {PEDESTRIAN_DM} from "./pedestrian-collision.mjs";
-import {pedestrianSpeed} from "./pedestrians.mjs";
+import {movementStopped,pedestrianSpeed} from "./pedestrians.mjs";
 import {carryingObstacle} from "./obstacle-carrying.mjs";
-import {climbing} from "./pedestrian-water.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {finite,nonnegative} from "./validation.mjs";
 
@@ -16,11 +15,11 @@ export const runningStep=system=>["run","sprint"].includes(system.pedestrian?.pa
 
 /**
  * How the person in the way is moving: {speed, dx, dy}, or null when they stand still. They are on the move from a step
- * until five phases have passed without another, unless they have stopped, fired, or been stopped by a collision.
+ * until five phases have passed without another, unless they have stopped, fired, or can't move now: out cold, resting, getting up, boarding or busy.
  */
 export function movingPerson(system,state) {
   const data=system.pedestrian??{},step=data.lastStep,now=phaseStamp(state);
-  if(!step||step.encounter!==state.id||now-step.at>=5||climbing(data.ditchClimb,{encounter:state.id,now}))return null;
+  if(!step||step.encounter!==state.id||now-step.at>=5||movementStopped(system,state))return null;
   // A stop in the turn of the step or in this one ends it.
   const turns=[step.turn,state.turn].map(turn=>`${state.id}:${turn}`);
   if([system.lastFired,data.stoppedTurn,data.declinedTurn].some(stop=>turns.includes(stop)))return null;

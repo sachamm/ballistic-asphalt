@@ -55,7 +55,7 @@ export function pedestrianAllowance(system,state,{halved=false}={}) {
   return carriedAllowance(allowance,data.movementTurn===key?data.turnMoved??0:0,pedestrianSpent(system,state));
 }
 // Conditions that stop all pedestrian movement this phase, whatever the pace.
-function movementStopped(system,state) {
+export function movementStopped(system,state) {
   const data=system.pedestrian??{};
   // A pedestrian in a bunker is out of the event (#12), so no movement waits on them.
   // Someone who ran into another person moves no more that turn (#15).

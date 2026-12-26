@@ -24,13 +24,15 @@ test("a person is on the move for five phases after a step, unless they stopped 
   assert.deepEqual(movingPerson(system,state),{speed:10,dx:1,dy:0});
   const slow=structuredClone(system);slow.pedestrian.lastStep.rubble=true;assert.equal(movingPerson(slow,state).speed,2.5);
   // Stopped in the turn of that step, the one before this.
-  for(const change of [s=>{s.lastFired="duel:1";},s=>{s.pedestrian.stoppedTurn="duel:1";},s=>{s.pedestrian.declinedTurn="duel:1";},s=>{s.pedestrian.ditchClimb={encounter:"duel",until:now+2};},s=>{s.pedestrian.lastStep.at=now-5;},s=>{s.pedestrian.lastStep.encounter="old";},s=>{s.pedestrian.pace="stationary";},s=>{s.lastFired="duel:2";},s=>{s.pedestrian.stoppedTurn="duel:2";},s=>{s.pedestrian.declinedTurn="duel:2";},s=>{delete s.pedestrian.lastStep;}]) {
+  for(const change of [s=>{s.lastFired="duel:1";},s=>{s.pedestrian.stoppedTurn="duel:1";},s=>{s.pedestrian.declinedTurn="duel:1";},s=>{s.pedestrian.ditchClimb={encounter:"duel",until:now+2};},s=>{s.pedestrian.lastStep.at=now-5;},s=>{s.pedestrian.lastStep.encounter="old";},s=>{s.pedestrian.pace="stationary";},s=>{s.lastFired="duel:2";},s=>{s.pedestrian.stoppedTurn="duel:2";},s=>{s.pedestrian.declinedTurn="duel:2";},s=>{delete s.pedestrian.lastStep;},
+    s=>{s.health.value=0;},s=>{s.pedestrian.standingUntil=now+2;},s=>{s.boarding={encounter:"duel"};},s=>{s.personalOperation={encounter:"duel"};},s=>{Object.assign(s.pedestrian,{pace:"rest",restSeconds:2});}]) {
     const other=structuredClone(system);change(other);assert.equal(movingPerson(other,state),null);
   }
 });
 
 const rolls=total=>{globalThis.Roll=class{constructor(formula){this.formula=formula;rolls.last=formula;}async evaluate(){this.total=total;this.dice=[{results:[{active:true,result:total}]}];return this;}};};
 const at=token=>[token.x,token.y];
+const ground=(terrain,height=50)=>{const made=new RegionDocument();Object.assign(made.source,{name:"Ground",shapes:[{type:"rectangle",x:375,y:350,width:75,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain}}});scene.regions.push(made);};
 // Two people in adjacent squares, the second one north of the runner.
 async function pair({pace="run",speed=12.5,other={pace:"stationary"},armor=null}={}) {
   const a=driver("Runner"),b=driver("Other");
@@ -82,7 +84,7 @@ const REFUSED={
   "someone carrying an obstacle":[f=>{f.a.system.carriedObstacle={id:"crate",name:"Crate"};}],
   "a body":[f=>{f.b.system.medical={dead:true};f.b.system.health.value=-1;}],
   "someone in complete cover":[f=>{f.b.system.pedestrian.cover="safe";}],
-  "a step through rubble":[()=>{const made=new RegionDocument();Object.assign(made.source,{name:"Rubble",shapes:[{type:"rectangle",x:375,y:350,width:75,height:50,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"rubble"}}}});scene.regions.push(made);}]
+  "a step through rubble":[()=>ground({kind:"rubble"})]
 };
 for(const [name,[change,later=0]] of Object.entries(REFUSED))
   test(`the step stays refused for ${name}`,async()=>{
@@ -121,4 +123,25 @@ test("while another hit is unfinished the injuries wait behind it and its record
 
 test("someone on another scene level is neither hit nor in the way",async()=>{
   const f=await pair();f.to.level="upperLevel000000";rolls(6);await f.step();assert.deepEqual(at(f.from),[400,375]);assert.equal(f.b.system.health.value,3);
+});
+
+test("someone knocked out just after a step is standing still, not running on",async()=>{
+  const f=await pair({other:{pace:"run",speed:12.5}});rolls(1);
+  f.b.system.pedestrian.lastStep={encounter:encounter().id,turn:encounter().turn,at:phaseStampOf(encounter()),dx:0,dy:-1};f.b.system.health.value=0;
+  assert.match(await f.step(),/runs into Other at 12\.5 mph/);
+});
+
+test("a second counter of the runner's own is in the way, not hit",async()=>{
+  const f=await pair();f.to.actor=f.a;rolls(6);
+  await assert.rejects(f.step(),/The step enters/);assert.equal(f.a.system.health.value,3);
+});
+
+test("a sprint is spent by its collision",async()=>{
+  const f=await pair({pace:"sprint"});rolls(1);await f.step();
+  assert.equal(f.a.system.pedestrian.sprintedPhase,true);await assert.rejects(f.step(f.a,f.from,1,0),/No quarter-inch step/);
+});
+
+test("deep water halves the speeds counted",async()=>{
+  const f=await pair();ground({kind:"water",depthFeet:3},100);rolls(1);
+  assert.match(await f.step(),/at 5 mph/);
 });
