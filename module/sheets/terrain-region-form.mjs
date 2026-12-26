@@ -72,6 +72,8 @@ const climbOptions=(chosen,none)=>[["",none],...Object.keys(CLIMBING_TASKS).map(
 export function terrainRegionFormView({source,isGM,values=null}) {
   const saved=source?.flags?.[ID]?.terrain??null;
   const current={...terrainFormValues(saved),...(values??{})};
+  const hasRange=Boolean(obstacleRange(source?.elevation??{}));
+  if(hasRange)current.heightFeet="";
   let ignored="";
   if(saved) {
     const {unsupported}=sceneTerrainRegions([{id:"region",name:"Region",shapes:source?.shapes,outline:source?.outline,terrain:saved}],1);
@@ -90,7 +92,7 @@ export function terrainRegionFormView({source,isGM,values=null}) {
   if(!Object.hasOwn(TERRAIN_KIND_LABELS,kind))options.push({value:kind,label:`Unrecognised kind: ${kind}`,selected:true});
   return {
     gm:Boolean(isGM),
-    needsHeight:["fixedObstacle","crashBarrier"].includes(kind)&&!obstacleRange(source?.elevation??{}),
+    needsHeight:["fixedObstacle","crashBarrier"].includes(kind)&&!hasRange,
     saved:saved?`Saved: ${describeTerrain(saved)}.`:"No terrain tag is saved on this Region.",
     ignored,problem,
     options,
@@ -102,7 +104,7 @@ export function terrainRegionFormView({source,isGM,values=null}) {
 // Reads the draft from the form's own controls.
 export function readTerrainForm(root) {
   const field=name=>root.querySelector(`[name="${name}"]`);
-  return {kind:field("kind")?.value??"",heightFeet:field("heightFeet")?.value??"",depthFeet:field("depthFeet")?.value??"",widthFeet:field("widthFeet")?.value??"",hasRamp:field("hasRamp")?.checked===true,immovable:field("immovable")?.checked===true,dp:field("dp")?.value??"",wall:field("wall")?.value??"",dm:field("dm")?.value??"",angle:field("angle")?.value??"",direction:field("direction")?.value??"",steep:field("steep")?.checked===true,downhill:field("downhill")?.value??"",slopeMph:field("slopeMph")?.value??"",climb:field("climb")?.value??"",climbGrade:field("climbGrade")?.value??"",climbFeet:field("climbFeet")?.value??"",climbHeight:field("climbHeight")?.value??""};
+  return {kind:field("kind")?.value??"",heightFeet:field("heightFeet")?.disabled?"":field("heightFeet")?.value??"",depthFeet:field("depthFeet")?.value??"",widthFeet:field("widthFeet")?.value??"",hasRamp:field("hasRamp")?.checked===true,immovable:field("immovable")?.checked===true,dp:field("dp")?.value??"",wall:field("wall")?.value??"",dm:field("dm")?.value??"",angle:field("angle")?.value??"",direction:field("direction")?.value??"",steep:field("steep")?.checked===true,downhill:field("downhill")?.value??"",slopeMph:field("slopeMph")?.value??"",climb:field("climb")?.value??"",climbGrade:field("climbGrade")?.value??"",climbFeet:field("climbFeet")?.value??"",climbHeight:field("climbHeight")?.value??""};
 }
 
 // Puts a draft back into the form's controls (after a re-render).

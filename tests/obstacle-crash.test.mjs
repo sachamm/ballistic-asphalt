@@ -286,3 +286,21 @@ test("a harder impact replaces a pending skid follow-up at the heading of travel
   assert.equal(next.notBefore,1);
   assert.equal(rig.car.system.speed,0);
 });
+
+test("a reversing skid hits with the rear and retains the sign of its remaining speed",async()=>{
+  const rig=await moving({speed:-40});
+  region("Post",{kind:"fixedObstacle",dp:2},0,640,600,20);
+  const report=await crashInto(rig,{travelHeading:180});
+  assert.match(report,/40 mph impact on the rear/);
+  assert.ok(rig.car.system.speed<0);
+});
+
+test("crash movement away from an object in continued contact is free to leave",async()=>{
+  const rig=await moving();
+  const wall=region("Wall",{kind:"fixedObstacle",dp:30},0,440,600,20);
+  await rig.move(1);await command("next");rig.car.system.speed=-40;
+  const report=await crashInto(rig,{travelHeading:180});
+  assert.doesNotMatch(report,/continued contact|head-on with Wall/i);
+  assert.equal(terrainOf(wall).dp,24);
+  assert.equal(rig.counter.y,560);
+});

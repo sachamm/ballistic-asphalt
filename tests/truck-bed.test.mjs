@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import {BODIES,construction} from "../module/rules/construction.mjs";
 import {truckCabRow,spillChance,bedSpill,SPILL_DIFFICULTY,CAB_DOORS_COST} from "../module/rules/oversized.mjs";
 import {TRUCK_FACINGS,CAB_FACINGS} from "../module/rules/armor-locations.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,RegionDocument,saved} from "./support/gameplay-fixture.mjs";
 
 BODIES.cabOverEngine=truckCabRow("cabOverEngine");
 after(()=>{delete BODIES.cabOverEngine;});
@@ -111,4 +111,37 @@ test("in play a spin that ends sideways goes into a T-stop, and the bed is check
   let report;try{report=await command("recoverSpin",record,{tokenUuid:counter.uuid});}finally{globalThis.Roll=Base;}
   assert.match(report,/goes into a T-stop at D3.*open bed 40 spaces over its safe load, 1d6 4 against 6: the load falls, 2d6 6 spaces may stay \(0 do\); fallen: Girders/);
   assert.deepEqual(dropped(record),["Girders"]);
+});
+
+async function loadedTruckCrash(change=null) {
+  const truck=await rig([["Barrels",4],["Tools",2],["Girders",30]]);
+  const counter=scene.tokens.find(entry=>entry.actor===truck);
+  const wall=new RegionDocument();
+  wall.name="Guardrail";wall.documentName="Region";wall.uuid="Scene.scene.Region."+wall.id;
+  Object.assign(wall.source,{name:wall.name,shapes:[{type:"rectangle",x:950,y:940,width:200,height:20,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"crashBarrier",heightFeet:4}}}});
+  scene.regions.push(wall);
+  truck.system.turnState.crash={kind:"skid",total:8,notBefore:0,distance:0.5,direction:1,travelHeading:0,deceleration:10,tireDamage:"0",firePenalty:null};
+  if(change) {
+    const update=truck.update.bind(truck);
+    truck.update=async data=>{
+      const result=await update(data);
+      if(data.items?.some(item=>item.system?.dropped))change(truck);
+      return result;
+    };
+  }
+  return {truck,report:await command("crash",truck,{tokenUuid:counter.uuid})};
+}
+
+test("a crash move into a barrier saves both the spill and the collision stop",async()=>{
+  const {truck,report}=await loadedTruckCrash();
+  assert.match(report,/fallen: Girders/);
+  assert.equal(truck.system.speed,0);
+  assert.deepEqual(dropped(truck),["Girders"]);
+  assert.equal(saved.collisionContacts[0].status,"applied");
+});
+
+test("an unrelated cargo change during the spill still interrupts a collision",async()=>{
+  const {report}=await loadedTruckCrash(truck=>{truck.items.find(item=>item.name==="Tools").system.dropped=true;});
+  assert.match(report,/changed while the control roll/);
+  assert.equal(saved.collisionContacts[0].status,"applying");
 });
