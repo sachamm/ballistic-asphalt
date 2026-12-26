@@ -208,7 +208,14 @@ test("an electric vehicle is changed to a combustion engine by fitting its tank,
   assert.equal(fundsBalance(a.system.service),20000-33-6050);
   // It runs once fuel is aboard, and no longer holds an electric plant's power units.
   assert.match(await command("service",a,{operation:"refuel",gallons:10,...garage}),/10 of 15 gallons aboard/);
-  assert.equal(a.system.power.max,0);
+  assert.equal(a.system.power.max,0);assert.equal(a.system.power.value,0);
+  // The tank may also go in while the electric plant is still fitted.
+  const c=vehicle("Third car",p);game.actors.push(c);await command("build",c);
+  c.system.service={funds:20000,minutes:0,log:[],salvaged:[],replacements:[]};
+  await command("purchaseEnginePart",c,{part:"fuelTank",tank:"light",gallons:15,...garage});
+  await command("service",c,{operation:"salvage",target:c.items.find(item=>item.system.kind==="plant").id,...garage});
+  await command("purchasePlant",c,{...garage,plant:"gas200"});
+  assert.equal(c.system.design.plant,"gas200");assert.equal(c.system.power.max,0);
   // A tank packed as cargo does not count as fitted.
   const b=vehicle("Other car",p);game.actors.push(b);await command("build",b);
   b.system.service={funds:20000,minutes:0,log:[],salvaged:[],replacements:[]};

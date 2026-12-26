@@ -2154,7 +2154,7 @@ function plantPurchaseOffer(actor) {
     if(!types.length)throw refused??new Error("No power unit can be bought for this vehicle.");
     // Modifications are offered only while a combustion engine is: a hidden publication sells none.
     const mods=types.some(type=>isGasEngine(type.value))?engineModOptions(actor.system.design.engineMods??[]):null;
-    return {available:true,quoted:Boolean(quote),total:quote?.total,surcharge:quote?.surcharge,types,mods};
+    return {available:true,quoted:Boolean(quote),total:quote?.total,surcharge:quote?.surcharge,types,mods,ownGas:isGasEngine(own)};
   }
   catch(error){return {available:false,reason:error.message};}
 }

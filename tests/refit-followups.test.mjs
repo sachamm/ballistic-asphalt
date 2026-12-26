@@ -277,7 +277,10 @@ test("an electric vehicle's sheet offers a fuel tank, then combustion engines on
   context=await sheetFor(a)._prepareContext({});
   assert.equal(context.plantPurchase.types.some(type=>type.value==="gas200"),true);assert.equal(context.plantPurchase.types.some(type=>type.value==="car3"),true);
   assert.ok(context.plantPurchase.mods.length>0);
+  // The design's own plant is still electric, so its quote names no modifications.
+  assert.equal(context.plantPurchase.ownGas,false);
   await command("purchasePlant",a,{...garage,plant:"gas200"});
   context=await sheetFor(a)._prepareContext({});
   assert.equal(context.enginePartPurchase.gas,true);
+  game.settings.get=get;
 });
