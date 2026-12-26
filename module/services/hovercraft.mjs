@@ -363,6 +363,8 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
         "system.turnState.specialAimBlocked": ctrl.crash.firePenalty === null
       } : {})
     };
+    const priorHover = actor.system.turnState?.hover !== undefined ? structuredClone(actor.system.turnState.hover) : null;
+    const priorHandling = actor.system.handling ?? 0;
     const saved = await confirmedWrite(
       () => actor.update(patch),
       () => sameFacts(actor.system.turnState?.hover ?? null, next)
@@ -375,7 +377,13 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
         () => activeToken.update({rotation: nextFacing}, {animate: false}),
         () => normalizeAngle(activeToken.toObject?.(true)?.rotation ?? activeToken.rotation ?? 0) === nextFacing
       );
-      if (!tokSaved.saved) throw new Error(`${actor.name}: hovercraft counter rotation was not saved.`);
+      if (!tokSaved.saved) {
+        await confirmedWrite(
+          () => actor.update({"system.turnState.hover": replace(priorHover), "system.handling": priorHandling}),
+          () => sameFacts(actor.system.turnState?.hover ?? null, priorHover) && (actor.system.handling ?? 0) === priorHandling
+        );
+        throw new Error(`${actor.name}: hovercraft counter rotation was not saved; rotation rolled back.`);
+      }
     }
     return `${actor.name}: rotates ${angle > 0 ? `+${angle}` : angle}° to facing ${nextFacing}° (D${limit.difficulty}; handling ${ctrl.handling}${ctrl.note}).`;
   }
@@ -521,8 +529,15 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
 
     const nextHC = (actor.system.handlingClass ?? 0) - hcDelta;
     const startHandling = dropHandlingToFloor ? -6 : (actor.system.handling ?? 0);
+    let damageSkill = 0;
+    if (hazard > 0 && deps.pilotSkill) {
+      try {
+        const pilot = deps.crewActor(actor, payload.person, "driver");
+        damageSkill = deps.pilotSkill(actor, pilot);
+      } catch { /* driverless craft defaults to skill 0 */ }
+    }
     const ctrl = hazard > 0
-      ? await resolveHoverControl({speed: Math.abs(actor.system.speed ?? 0), handling: startHandling, difficulty: hazard, skill: 0, roll: deps.roll, hover})
+      ? await resolveHoverControl({speed: Math.abs(actor.system.speed ?? 0), handling: startHandling, difficulty: hazard, skill: damageSkill, roll: deps.roll, hover})
       : {handling: startHandling, crash: null, note: ""};
     const nextHandling = dropHandlingToFloor ? -6 : ctrl.handling;
     const patch = {

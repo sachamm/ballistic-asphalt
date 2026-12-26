@@ -265,15 +265,25 @@ test("hovercraft connects counter rotation/vector movement, movementStarted gate
   assert.equal(craftTok.rotation, 90);
   assert.equal(craft.system.turnState.hover.vectorHeading, 0);
 
-  // Moving straight advances along vectorHeading (0° = negative Y) while keeping counter facing at 90°!
+  // Moving straight advances 1 full grid unit (100 px) along vectorHeading (0° = negative Y) while keeping counter facing at 90°!
   const startX = craftTok.x, startY = craftTok.y;
   await command("move", craft, {tokenUuid: craftTok.uuid, kind: "straight", distance: 1});
   assert.equal(craftTok.rotation, 90);
   assert(Math.abs(craftTok.x - startX) < 1, `expected north drift along vector 0°, x moved from ${startX} to ${craftTok.x}`);
-  assert(craftTok.y < startY, `expected north movement (y decreased from ${startY}, got ${craftTok.y})`);
+  assert(Math.abs((startY - craftTok.y) - 100) < 1, `expected 1-inch (100 px) north move along vector, moved ${startY - craftTok.y}`);
 
   // Movement has started this phase -> hoverVectorAccelerate is refused just like speed!
   await assert.rejects(command("hoverVectorAccelerate", craft, {acceleration: 5}), /before movement starts/i);
+
+  // Advance a phase and test reverse straight move: negative speed moves +100 px south (vectorHeading + 180°) while keeping facing 90°!
+  await command("skipMovement", targetCar, {});
+  await command("next", craft, {});
+  craft.system.speed = -40;
+  const revStartY = craftTok.y;
+  await command("move", craft, {tokenUuid: craftTok.uuid, kind: "straight", distance: 1});
+  assert.equal(craftTok.rotation, 90);
+  assert(Math.abs((craftTok.y - revStartY) - 100) < 1, `expected 1-inch (100 px) south reverse move, moved ${craftTok.y - revStartY}`);
+  craft.system.speed = 40;
 
   // Crash Table 6 spinout persists firePenalty: null and blocks aimed weapon fire!
   queueRolls(9);

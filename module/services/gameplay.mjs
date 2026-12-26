@@ -403,7 +403,7 @@ function crewActor(actor, id, role, {driving=false}={}) {
 // movement can turn it without a recorded move); `fallback` is used only
 // when the vehicle has no active counter.
 function headingOfTravel(actor,fallback,token=encounterCounters(actor,encounter())[0]) {
-  if(isHoverBody(actor?.system?.design?.body)&&Number.isFinite(actor.system.turnState?.hover?.vectorHeading))return actor.system.turnState.hover.vectorHeading;
+  if(isHoverBody(actor?.system?.design?.body)&&Number.isFinite(actor.system.turnState?.hover?.vectorHeading))return travelHeadingOf({rotation:actor.system.turnState.hover.vectorHeading},actor.system.speed);
   const rotation=token?.toObject?.(true)?.rotation??token?.rotation??fallback;
   return rotation===undefined?0:travelHeadingOf({rotation},actor.system.speed);
 }
@@ -4003,7 +4003,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="move") {
     const {token,geometry,local:moveLocal,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet,special,skid,difficulty,ground,bank,spent,tokenPatch,path,airborne,travel,pushing=[],sliding}=await prepareVehicleMove(actor,payload,user,state);
     // A vehicle turning into its skid is still travelling along it, not the way it faces.
-    const travelling=skid?skid.travelHeading:isHoverBody(actor.system.design?.body)&&Number.isFinite(moveLocal.hover?.vectorHeading)?moveLocal.hover.vectorHeading:travelHeadingOf(geometry.pose,actor.system.speed);
+    const travelling=skid?skid.travelHeading:isHoverBody(actor.system.design?.body)&&Number.isFinite(moveLocal.hover?.vectorHeading)?travelHeadingOf({rotation:moveLocal.hover.vectorHeading},actor.system.speed):travelHeadingOf(geometry.pose,actor.system.speed);
     // A banked-turn Region under the counter's centre as the maneuver began (#12).
     const names=bank?.regions.map(region=>region.name).join(", ");
     const bankNote=!bank?"":bank.conflict?`banked Regions ${names} under the vehicle are marked differently, so the bank set by hand (${BANKS[roadConditions(actor.system.conditions).bank]}) was used; the GM rules on it`:`banked turn ${names}: ${BANKS[bank.bank]}`;
