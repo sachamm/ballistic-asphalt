@@ -479,7 +479,7 @@ function prepareSpeedChange(actor,payload,state) {
   return {local,speed,limits,strain};
 }
 const movementSpeed=actor=>actor.type==="driver"?pedestrianSpeed(actor.system):Math.abs(actor.system.speed);
-const movementLeft=(actor,state)=>actor.type==="driver"?pedestrianAllowance(actor.system,state)-pedestrianSpent(actor.system,state):actor.system.tow?.towedBy?0:movementSchedule(actor.system.speed)[state.phase-1]-localState(actor,state).spent;
+const movementLeft=(actor,state)=>actor.type==="driver"?pedestrianAllowance(actor.system,state)-pedestrianSpent(actor.system,state):towingActorOf(actor)?0:movementSchedule(actor.system.speed)[state.phase-1]-localState(actor,state).spent;
 // Car Wars dice are d6s. The one exception is the plain percentile roll for
 // a rule stated as a percentage chance (the portable-shop part search, p. 59).
 function validateRollFormula(formula) {
@@ -1710,7 +1710,7 @@ export function takeoffMarkerAngle(token) {
   try{const ramp=token?rampUnder(token,{tokenPose}):null;return ramp&&!ramp.conflict&&ramp.angle!=null?ramp.angle:"";}catch{return "";}
 }
 // Whether a vehicle has finished the movement it has in this phase (one with none has).
-const movedThisPhase=(actor,state)=>{const {turnState={},speed}=actor.system;return (turnState.phase===phaseKey(state)?turnState.spent??0:0)>=movementSchedule(speed)[state.phase-1]-1e-8;};
+const movedThisPhase=(actor,state)=>{if(towingActorOf(actor))return true;const {turnState={},speed}=actor.system;return (turnState.phase===phaseKey(state)?turnState.spent??0:0)>=movementSchedule(speed)[state.phase-1]-1e-8;};
 // The other vehicles' counters on the scene, for contact: saved shape and elevation, and how high one falling is now.
 // A towing vehicle and its coupled trailer move as one linked rig and do not block each other as obstacles.
 function vehiclesNear(token,state) {

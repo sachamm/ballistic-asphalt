@@ -377,7 +377,7 @@ test("pre-review fixes: damageHitch requires GM, non-consecutive jackknife reset
     "system.turnState.crash":{kind:"vault",total:15,angle:0,distance:0,deceleration:0,damage:"2d6",ignition:false,firePenalty:-6,direction:1,travelHeading:0,notBefore:0,remaining:2}
   });
   const savedRoll=globalThis.Roll;
-  // All rolls return 1 (1d6=1 -> tire damage on 1-2? wait: 1d6=6 triggers damage, or let's roll 6 on 1d6 and 2 on 2d6 -> mild skid total 2 < 15!).
+  // Roll 1 on 1d6 (causes 1 tire damage, blowing both 1-DP front tires) and 2 on 2d6 (milder crash total < 15).
   globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){if(/^2d6/i.test(this.formula)){this.total=2;this.dice=[{results:[{result:1,active:true},{result:1,active:true}]}];}else{this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
   try {
     const landMsg=await command("jumpLanding",jumper,{angle:30,slope:"level",speed:40});
