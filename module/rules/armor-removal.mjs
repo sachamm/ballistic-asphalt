@@ -9,6 +9,7 @@
 import {FACINGS,originalConstruction} from "./construction.mjs";
 import {isTruckCab} from "./oversized.mjs";
 import {isFlatbedTrailer} from "./car-trailers.mjs";
+import {isSemiFlatbed} from "./big-rigs.mjs";
 import {bodyFacings} from "./armor-locations.mjs";
 import {installationProcedure} from "./purchases.mjs";
 import {choice,finite} from "./validation.mjs";
@@ -33,8 +34,8 @@ export function assertBuiltArmor(system) {
 const facingsOf=(design,section)=>section==="body"&&String(design?.body??"").startsWith("cycle")?["front","rear"]:section==="body"?bodyFacings(design?.body):FACINGS;
 function assertSection(system,section) {
   if(section==="sidecar"&&(!system.design?.sidecar||system.sidecar?.attached===false))throw new Error("This vehicle has no attached sidecar.");
-  const hasBox=Boolean(system.design?.bedBox)&&((isTruckCab(system.design?.body)&&system.design?.bed==="open")||isFlatbedTrailer(system.design?.body));
-  if(section==="bedBox"&&!hasBox)throw new Error(isFlatbedTrailer(system.design?.body)?"This flatbed trailer has no armored box.":"This vehicle has no open-bed armored box.");
+  const hasBox=Boolean(system.design?.bedBox)&&((isTruckCab(system.design?.body)&&system.design?.bed==="open")||isFlatbedTrailer(system.design?.body)||isSemiFlatbed(system.design?.body));
+  if(section==="bedBox"&&!hasBox)throw new Error(isFlatbedTrailer(system.design?.body)||isSemiFlatbed(system.design?.body)?"This flatbed trailer has no armored box.":"This vehicle has no open-bed armored box.");
 }
 
 // One removal roll's work: up to three of the requested points off one facing's layer. Only whole points can be taken

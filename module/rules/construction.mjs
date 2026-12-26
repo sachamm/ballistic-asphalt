@@ -409,7 +409,7 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   }
   const specs=wheelSpecs(layout),wheelProfiles=specs.map((spec,index)=>wheelProfile(spec,isSmallWheel(body,index),truckTires));
   const {cost:tireCost,weight:tireWeight,dp:tireDP}=wheelProfiles[0];
-  const tireMismatch=smallTrailer?trailerTireMismatch(specs):splitAxles(layout)&&mismatchedAxle(specs);
+  const tireMismatch=carTrailer?trailerTireMismatch(specs):splitAxles(layout)&&mismatchedAxle(specs);
   if(!carTrailer) {
     if(specs.every(spec=>spec.radial))handlingClass++;
     handlingClass+=slickHandlingBonus(specs);
@@ -814,7 +814,7 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   // Installed or in cargo space, a bunk needs the larger body (Compendium 1990 p. 90).
   if(!BUNK_BODIES.includes(body)&&!tractor&&!(semiTrailer&&!isSemiFlatbed(body))&&items.some(item=>(item.system??item).kind==="bunk"))errors.push("Passenger bunks fit only a van or a larger vehicle.");
   if (!carTrailer && !gas && !oversized && !truckPlant && !truckEngine && !(grasshopper && heliPlant) && small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
-  if(!splitAxles(layout)&&(rearTires?.tire||(!smallTrailer&&wheelTires.length)))errors.push("Separate axle choices require a four- or six-wheel car.");
+  if(!splitAxles(layout)&&(rearTires?.tire||(!smallTrailer&&!semiTrailer&&wheelTires.length)))errors.push("Separate axle choices require a four- or six-wheel car.");
   for(const spec of [...(rearTires?.tire?[rearTires]:[]),...wheelTires]) {
     const refusal=tireOptionRefusal(spec);
     if(refusal)errors.push(refusal);

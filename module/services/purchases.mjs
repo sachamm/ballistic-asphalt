@@ -10,6 +10,7 @@ import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction,installedPlantType,BOTTLE_NOT_FOR_TRUCK_ENGINE} from "../rules/construction.mjs";
 import {isTruckCab} from "../rules/oversized.mjs";
 import {isFlatbedTrailer} from "../rules/car-trailers.mjs";
+import {isSemiFlatbed} from "../rules/big-rigs.mjs";
 import {bodyFacings} from "../rules/armor-locations.mjs";
 import {vehiclePurchaseMounts} from "../rules/turrets.mjs";
 import {guardPositionRefusal,freeGuardSlot} from "../rules/wheelguards.mjs";
@@ -303,10 +304,10 @@ function assertSidecarPresent(actor) {
   if(actor.system.sidecar?.attached===false)throw new Error("The sidecar is detached; buy or install its armor once it is attached again.");
 }
 
-const hasArmoredBox=design=>Boolean(design?.bedBox)&&((isTruckCab(design?.body)&&design?.bed==="open")||isFlatbedTrailer(design?.body));
+const hasArmoredBox=design=>Boolean(design?.bedBox)&&((isTruckCab(design?.body)&&design?.bed==="open")||isFlatbedTrailer(design?.body)||isSemiFlatbed(design?.body));
 function assertBedBoxPresent(actor) {
   const design=actor.system.design;
-  if(!hasArmoredBox(design))throw new Error(isFlatbedTrailer(design?.body)?"This flatbed trailer has no armored box.":"This vehicle has no open-bed armored box.");
+  if(!hasArmoredBox(design))throw new Error(isFlatbedTrailer(design?.body)||isSemiFlatbed(design?.body)?"This flatbed trailer has no armored box.":"This vehicle has no open-bed armored box.");
 }
 
 // Stock bought before the body or armor material changed cannot be fitted.

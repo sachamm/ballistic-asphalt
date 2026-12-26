@@ -53,6 +53,8 @@ NOT_WEAPON_USE.add("recoverSpin");
 NOT_WEAPON_USE.add("holdMovement");
 // Car trailer coupling, release and hitch/tongue damage (#28).
 NOT_WEAPON_USE.add("coupleTrailer");NOT_WEAPON_USE.add("releaseTrailer");NOT_WEAPON_USE.add("damageHitch");
+// Tractor & 40-foot trailer rig controls and GM adjudication (#28 Track B Slice 3).
+for(const name of ["damageFifthWheel","toggleWindjammer","toggleAssaultRamp","rampCargo"])NOT_WEAPON_USE.add(name);
 NOT_WEAPON_USE.add("purchaseSidecar");
 NOT_WEAPON_USE.add("purchaseSuspension");
 // The GM takes a sidecar off its cycle into the parts inventory (#23).

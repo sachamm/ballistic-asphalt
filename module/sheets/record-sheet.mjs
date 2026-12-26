@@ -80,6 +80,7 @@ import {BACK_TURRET,higherTurret,isTurretMount,vehiclePurchaseMounts} from "../r
 import {guardsAtPosition,guardPair} from "../rules/wheelguards.mjs";
 import {BUS_BODY_NAMES,OVERSIZED_SOURCE,TRUCK_BED_NAMES,TRUCK_CAB_NAMES,TRUCK_PLANT_NAMES,TRUCKS_OFFERED,busDesignerChoices,isBusBody,isOversizedBody,isTruckCab,isTruckPlant,truckDesignerChoices} from "../rules/oversized.mjs";
 import {CAR_TRAILER_SOURCE,HITCH_NAMES,HITCH_RELEASE_NAMES,TRAILERS_OFFERED,TRAILER_BODY_NAMES,TRAILER_CONVERSION_NAMES,isCarTrailer,isFlatbedTrailer,isLongCarTrailer,isVanTrailer,trailerWheels} from "../rules/car-trailers.mjs";
+import {BIG_RIG_SOURCE,KINGPIN_NAMES,RIGS_OFFERED,SEMI_TRAILER_NAMES,TRACTOR_BODY_NAMES,TRACTOR_GAS_ENGINES,TRACTOR_PLANTS,isBigRigBody,isSemiFlatbed,isSemiTrailer,isSemiVanLike,isSleeperTractor,isTractorBody,semiMaxTurrets,semiTrailerDesignerChoices,semiTrailerWheels,tractorDesignerChoices} from "../rules/big-rigs.mjs";
 import {SEA_STATES,boatDesignerChoices,boatDraft,isBoatHull,isWaterBody,isWatercraftFrame,watercraftDesignerChoices} from "../rules/boats.mjs";
 import {hoverDesignerChoices,isHoverBody} from "../rules/hovercraft.mjs";
 import {hoverSheetStatus} from "../services/hovercraft.mjs";
@@ -2210,7 +2211,7 @@ function recordSheet(Base) {
       const insideGrenades=document.type==="driver"?insideGrenadeRows({sheetId:this.id,person:document,state,actors:game.actors?.contents??[...(game.actors??[])]}):[];
       // Live timed grenades in this pedestrian's reach, for Pick up and throw.
       const liveGrenades=document.type==="driver"&&state.active?(()=>{const token=this._characterToken();return token?liveGrenadeRows({sheetId:this.id,person:document,state,grenades:liveGrenadeChoices(token,state)}):[];})():[];
-      return {
+      return applyRigSheetContext({
         ...context,
         portableFireHelpId: `${this.id}-portable-fire-help`,
         grenadeTimerHelpId:`${this.id}-grenade-timer-help`,grenadeTargetHelpId:`${this.id}-grenade-target-help`,
@@ -2554,9 +2555,57 @@ function recordSheet(Base) {
         design:vehicle?document.system.design:null,
         weapon:document.documentName==="Item"&&document.type==="weapon"&&!personalItem, resourcesLocked:state.active&&!game.user.isGM||partStatsLocked(document,game.user),partStatsLocked:partStatsLocked(document,game.user),
         itemFlags:document.documentName==="Item"&&document.type==="weapon"?["automatic","explosive","burst","disposable","infrared","rocketPod",...(!personalItem&&(document.system.onSidecar||document.parent?.system?.design?.sidecar)?["onSidecar"]:[])].map(name=>({name,label:name==="onSidecar"?"Mount on sidecar":name,checked:document.system[name]})):[]
-      };
+      },document,{vehicle,gasAllowed,rigsAllowed:presetAllowed({flags:{"ballistic-asphalt":{source:BIG_RIG_SOURCE}}},worldPublications())});
     }
   };
+}
+
+// Adjusts vehicle sheet designer context for gated tractor & 40-foot trailer bodies (issue #28, Track B slice 3b).
+function applyRigSheetContext(ctx,document,{vehicle,gasAllowed,rigsAllowed}) {
+  if(!vehicle)return ctx;
+  const design=document.system.design,body=design.body,init=Boolean(document.system.initialized),lockedStruct=Boolean(document.system.originalConstruction?.chassis||init);
+  const bodyChoice=ctx.designChoices?.find(c=>c.name==="body");
+  if(bodyChoice) {
+    bodyChoice.options=bodyChoice.options
+      .filter(opt=>opt.value===body||!isBigRigBody(opt.value)||(RIGS_OFFERED&&rigsAllowed))
+      .map(opt=>isTractorBody(opt.value)?{...opt,label:TRACTOR_BODY_NAMES[opt.value]}:isSemiTrailer(opt.value)?{...opt,label:SEMI_TRAILER_NAMES[opt.value]}:opt);
+  }
+  const tractor=isTractorBody(body),semi=isSemiTrailer(body);
+  if(!tractor&&!semi) {
+    if(isBusBody(body)&&((RIGS_OFFERED&&rigsAllowed)||design.assaultRamp)) {
+      ctx.designFlags=[...(ctx.designFlags??[]),{name:"assaultRamp",label:"assault ramp ($1,000, 100 lb, 1 sp)",checked:Boolean(design.assaultRamp),locked:lockedStruct}];
+    }
+    return ctx;
+  }
+  const choices=tractor?tractorDesignerChoices(design):semiTrailerDesignerChoices(design);
+  ctx.wheelMax=choices.wheels;
+  if(semi&&isSemiFlatbed(body)&&design.bedBox) {
+    ctx.hasBedBox=true;
+    if(!ctx.armorSections?.some(s=>s.value==="bedBox"))ctx.armorSections=[...(ctx.armorSections?.length?ctx.armorSections:[{value:"body",label:"Vehicle body"}]),{value:"bedBox",label:"Flatbed armored box (6 base facings)"}];
+  }
+  const list=(ctx.designChoices??[]).filter(c=>!(semi&&["driverSide","plant","hitch","hitchRelease"].includes(c.name))&&!(tractor&&["hitch","hitchRelease"].includes(c.name)));
+  for(const c of list) {
+    if(c.name==="chassis")c.options=choices.chassis.map(v=>({value:v,label:v.replace(/([a-z])([A-Z])/g,"$1 $2"),selected:v===design.chassis}));
+    if(c.name==="suspension")c.options=choices.suspension.map(v=>({value:v,label:v==="heavy"?"included with the body":v,selected:v===design.suspension}));
+    if(c.name==="tire")c.label="Truck tire";
+    if(tractor&&c.name==="plant")c.options=choices.plant.filter(k=>!isTruckEngine(k)||gasAllowed||k===design.plant).map(k=>({value:k,label:TRUCK_PLANT_NAMES[k]??gasEngineName(k),selected:k===design.plant}));
+  }
+  if(semi) {
+    list.splice(1,0,
+      {name:"kingpin",label:"Kingpin",locked:init,options:choices.kingpin.map(v=>({value:v,label:KINGPIN_NAMES[v]??v,selected:v===(design.kingpin||"standard")}))},
+      {name:"trailerFrontWheels",label:"Front axle wheels",locked:init,options:choices.frontWheels.map(v=>({value:String(v),label:v===0?"None (semi-trailer, 8 wheels)":`${v} front wheels (full trailer, ${semiTrailerWheels(v)} wheels)`,selected:v===Number(design.trailerFrontWheels??0)}))}
+    );
+    if(semiMaxTurrets(body)>1&&!list.some(c=>c.name==="higherTurret")) {
+      list.push({name:"higherTurret",label:"Higher turret (of two)",locked:false,options:[["turret","Front"],[BACK_TURRET,"Back"]].map(([v,l])=>({value:v,label:l,selected:v===higherTurret(design)}))});
+    }
+  }
+  ctx.designChoices=list;
+  const extraFlags=tractor
+    ?[["windjammer","windjammer fairing ($500, 70 lb)"],...(design.windjammer||design.windjammerRetract?[["windjammerRetract","windjammer retract mechanism ($200, 30 lb, 1 sp)"]]:[])]
+    :[...(isSemiFlatbed(body)?[["bedBox","armored weapon box (40-foot flatbed, 6 spaces)"]]:[]),...(isSemiFlatbed(body)||isSemiVanLike(body)?[["wheelRamps","wheel ramps ($300, 200 lb)"]]:[]),...(isSemiVanLike(body)?[["assaultRamp","assault ramp ($1,000, 100 lb, 1 sp)"]]:[]),...(Number(design.trailerFrontWheels??0)===0||design.emergencyPlate?[["emergencyPlate","semi-trailer emergency plate ($1,500, 800 lb, 2 sp)"]]:[])];
+  ctx.designFlags=[...(ctx.designFlags??[]).filter(f=>choices.flag(f.name)),...extraFlags.map(([name,label])=>({name,label,checked:Boolean(design[name]),locked:lockedStruct}))];
+  if(tractor)ctx.rigDesigner={sleeper:isSleeperTractor(body),windjammer:Boolean(design.windjammer),windjammerLowered:design.windjammerState?.lowered===true,locked:lockedStruct};
+  return ctx;
 }
 
 // A counter captured before a save must still exist and still represent the
@@ -2648,6 +2697,7 @@ function engineCare(actor) {
 // The same family's power unit types, each with its price; the design's own type is selected.
 function plantPurchaseOffer(actor) {
   try{
+    if(isCarTrailer(actor.system.design.body)||isSemiTrailer(actor.system.design.body))return {available:false,reason:"A trailer has no power unit."};
     installedPlantType(actor.system.design,actor.system.installedPlant);
     const small=/^(cycle|trike)/.test(actor.system.design.body);
     // The design's own type as fitted. It may be refused while another type is still sold (a hidden publication).
@@ -2656,7 +2706,7 @@ function plantPurchaseOffer(actor) {
     // A combustion engine may also be bought, priced here without modifications: by a combustion-engined vehicle, or
     // by an electric one whose fuel tank is already fitted (the request refuses it otherwise).
     const own=actor.system.design.plant;
-    const types=(isOversizedBody(actor.system.design.body)?[...Object.keys(TRUCK_PLANT_NAMES),...Object.keys(TRUCK_GAS_ENGINES)]:[...Object.keys(PLANTS).filter(key=>key.startsWith("cycle")===small),...Object.keys(GAS_ENGINES)]).flatMap(key=>{
+    const types=(isTractorBody(actor.system.design.body)?[...TRACTOR_PLANTS,...TRACTOR_GAS_ENGINES]:isOversizedBody(actor.system.design.body)?[...Object.keys(TRUCK_PLANT_NAMES),...Object.keys(TRUCK_GAS_ENGINES)]:[...Object.keys(PLANTS).filter(key=>key.startsWith("cycle")===small),...Object.keys(GAS_ENGINES)]).flatMap(key=>{
       try{const {quote:price}=plantPurchaseRequest(actor,{plant:key,...(isGasEngine(key)?{mods:[]}:{})}),name=isGasEngine(key)?gasEngineName(key):TRUCK_PLANT_NAMES[key]??plantLabel(key);return [{value:key,selected:key===own,label:`${name}${key===own?" (same type)":""}: $${isGasEngine(key)?`${price.base} before modifications and any retrofit surcharge`:`${price.total} ($${price.surcharge} retrofit surcharge)`}`}];}
       catch{return [];}
     });

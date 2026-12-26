@@ -178,6 +178,13 @@
       <p>No sidecar. Latched, it streamlines the cycle, adds 1 HC at 60 mph or faster and shields both sides, top and underside. Riders fire hand weapons only to the sides. Use the rider's door controls to get on or off.</p>
     </fieldset>
     {{/if}}
+    {{#if rigDesigner}}
+    <fieldset data-rig-designer><legend>Tractor fittings</legend>
+      <label>Fifth wheel guard armor (max 200 lb; caps maneuvers at D3)<input type="number" name="system.design.fifthWheelGuard" min="0" max="20" step="1" value="{{design.fifthWheelGuard}}" {{#if rigDesigner.locked}}disabled{{/if}}></label>
+      {{#if rigDesigner.sleeper}}<label>Sleeper areas (3 spaces each)<input type="number" name="system.design.sleeperAreas" min="0" max="3" step="1" value="{{design.sleeperAreas}}" {{#if rigDesigner.locked}}disabled{{/if}}></label>{{/if}}
+      {{#if rigDesigner.windjammer}}<label>Windjammer armor (max 10 pts)<input type="number" name="system.design.windjammerArmor" min="0" max="10" step="1" value="{{design.windjammerArmor}}" {{#if rigDesigner.locked}}disabled{{/if}}></label><p>Fairing position: {{#if rigDesigner.windjammerLowered}}lowered (front turret arc clear){{else}}raised (front turret arc blocked){{/if}}.</p>{{/if}}
+    </fieldset>
+    {{/if}}
     <div class="ba-options">{{#each designFlags}}<label><input type="checkbox" name="system.design.{{name}}" {{#if locked}}disabled{{/if}} {{#if checked}}checked{{/if}}> {{label}}</label>{{/each}}</div>
     {{#if rearChoice}}<fieldset {{#if initialized}}disabled{{/if}}><legend>Rear tires</legend>
       <label>Rear tire type<select name="system.design.rearTires.tire"><option value="">Same as front, including options</option>{{#each rearChoice.types}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
