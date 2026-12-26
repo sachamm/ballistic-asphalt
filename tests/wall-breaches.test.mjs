@@ -26,6 +26,18 @@ test("quarter-inch cuts leave the return of a concave wall intact",()=>{
   assert.throws(()=>readBreaches([{...cut,x:NaN}]),/opening/);
 });
 
+test("an end-on ram or blast cannot tunnel down a thin or thick wall",()=>{
+  for(const thickness of [0.2,0.6])for(const through of [false,true]) {
+    const points=[{x:0,y:0},{x:0,y:4},{x:thickness,y:4},{x:thickness,y:0}];
+    const cut=wallOpening(points,{x:thickness/2,y:4},100,{through,heading:0,centre:{x:thickness/2,y:4.5},normal:{x:0,y:1}});
+    const {solid,open}=wallSections(points.map(p=>({x:p.x*100,y:p.y*100})),[cut]);
+    for(const x of [1,thickness*100/2,thickness*100-1]) {
+      assert.ok(inside(open,x,395));
+      assert.ok(inside(solid,x,300));
+    }
+  }
+});
+
 test("an oblique double breach clears both sides of the vehicle along travel",()=>{
   const opening=wallOpening(wall,{x:1,y:1.2},100,{through:true,centre:{x:1,y:1.8},normal:{x:0,y:1},heading:45});
   const {solid,open}=wallSections(px,[opening]);

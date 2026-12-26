@@ -27,9 +27,27 @@ function nearest(points,p) {
     if(!l)continue;
     const q=mix(a,b,Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l)));
     const gap=distance(p,q);
-    if(!best||gap<best.gap)best={...q,angle:Math.atan2(dy,dx),gap};
+    if(!best||gap<best.gap)best={...q,angle:Math.atan2(dy,dx),index:i,gap};
   }
   return best;
+}
+
+// At an end or the lip of an earlier opening the closest edge can be
+// the short side. Measure width along the longest local run. Looking at
+// just these three edges also works on the return of a bent wall.
+function openingAxis(points,face,angle) {
+  let length=0,axis=face.angle;
+  for(const offset of [0,-1,1]) {
+    const i=(face.index+offset+points.length)%points.length;
+    const a=points[i],b=points[(i+1)%points.length],size=distance(a,b);
+    if(size>length+EPS) {
+      length=size;
+      axis=Math.atan2(b.y-a.y,b.x-a.x);
+    }
+  }
+  // Preserve the approach angle for a ram crossing the wall (45 degrees
+  // or steeper). A ram down its length can only open the near end.
+  return Math.abs(Math.cos(angle-axis))>=Math.SQRT1_2-EPS?angle:axis;
 }
 
 // Inputs in tabletop inches. A ram cuts a path along its direction of
@@ -47,7 +65,7 @@ export function wallOpening(points,point,scale,{through=false,heading=null,centr
       ({x,y}=nearest(points,{x:centre.x+t*dx,y:centre.y+t*dy}));
     }
   }
-  return {x:x*scale,y:y*scale,angle,width:scale*(through?0.5:0.25)};
+  return {x:x*scale,y:y*scale,angle:openingAxis(points,face,angle),width:scale*(through?0.5:0.25)};
 }
 
 // Split a simple polygon at a line. Insert crossing vertices in boundary

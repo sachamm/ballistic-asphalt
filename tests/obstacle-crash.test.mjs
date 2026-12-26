@@ -106,6 +106,15 @@ test("a ram through an arena wall finishes its move and a later car can use the 
   assert.equal(next.car.system.speed,40);
 });
 
+test("a car hitting the end of a narrow wall cannot drive down the whole wall",async()=>{
+  const {counter,move}=await moving();
+  const barrier=region("Divider",{kind:"fixedObstacle",wall:"heavy",dp:3},165,60,20,400);
+  const report=await move(1,owner);
+  assert.equal(terrainOf(barrier).breaches.length,1);
+  assert.match(report,/still touches Divider/);
+  assert.ok(counter.y>=434&&counter.y<=436,String(counter.y));
+});
+
 test("a second impact beyond a breach uses the reduced speed and ends at the next obstacle",async()=>{
   const {car,counter,move}=await moving();
   region("Outer wall",{kind:"fixedObstacle",wall:"heavy",dp:3},0,440,600,20);

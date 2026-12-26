@@ -8398,8 +8398,9 @@ check that the formula reproduces the 16 printed damage rows),
   prevents a retry from cutting the wall again.
 - **Placement and travel.** Following Sacha's December 25, 2026 direction
   to automate the recommended reading, measure a single opening along the
-  nearest face and a double across the vehicle's direction of travel. Only
-  the struck strip opens, even on a wall that doubles back. Remaining pieces
+  struck face and a double across the vehicle's direction of travel. At an
+  end or the side of a gap, measure along the local wall run and clip the
+  opening at the edge. An end-on ram opens only that end. Remaining pieces
   still count for movement, shots, sight and blast cover. A breakthrough
   uses the fixed object's temporary speed rule with the saved DM (default
   1) and checks the hazard for speed lost. A moving car still under control

@@ -124,7 +124,7 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
         if(unsupported.length)throw new Error(unsupported[0].reason);
         const impact=point(target.impact)?target.impact:grenade.position;
         const nearest=regions.map(section=>({section,distance:polygonDistance(impact,section.points).distance})).sort((a,b)=>a.distance-b.distance)[0];
-        if(!nearest||point(target.impact)&&nearest.distance>1e-7){skip="unharmed";return undefined;}
+        if(!nearest||point(target.impact)&&nearest.distance>1e-7){skip="opening";return undefined;}
         const cut=wallOpening(nearest.section.points,impact,scale);
         result="an arena wall, quarter-inch breach at the impact";
         return {...current,breaches:[...(current.breaches??[]),cut]};
@@ -140,6 +140,7 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
       await configureTerrainRegion(region,revise,user,{snapshot,also:latest=>skip?{}:record(latest)});
       if(skip==="applied"){reports.push(`${target.name}: this blast was already applied`);continue;}
       if(skip==="untagged"){reports.push(`${target.name}: no longer a fixed obstacle with DP, so the blast leaves it alone`);continue;}
+      if(skip==="opening"){reports.push(`${target.name}: this blast met an opening already made at the impact point`);continue;}
       if(skip==="wall"){reports.push(`${target.name}: an arena wall, unharmed (damage under its DP has no effect and isn't tracked)`);continue;}
       if(skip)continue;
       if(!recordOf(region,grenade.id))throw new Error("its blast record did not read back as written");

@@ -5414,7 +5414,7 @@ function fixedObstacleRegion(token,regionId,kind="fixedObstacle",shape=tokenPose
   const {regions,unsupported:[problem]}=sceneTerrainRegions([entry],shape.scale);
   if(problem)throw new Error(`${problem.name}: ${problem.reason}`);
   // A breached wall can have several separate pieces with the same document id.
-  return regions.length<2?regions[0]??null:regions.find(part=>counterTouchesPolygon(shape,part.points,{tolerance:savedPositionTolerance(shape.scale)}))??regions[0];
+  return regions.length<2?regions[0]??null:regions.find(part=>counterTouchesPolygon(shape,part.points,{tolerance:savedPositionTolerance(shape.scale)}))??null;
 }
 
 // Classic p. 22: a vehicle collides with a DP-rated fixed object. The GM
@@ -5841,6 +5841,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
     if(!immovable&&(!obstacle.wall||result.breach))await commit(result.breach?"the wall opening was saved":"the obstacle's remaining DP was saved",["region"],async()=>{
       await configureTerrainRegion(taggedDocument(document,watch.id),terrain,writer,{confirm:false});
       const saved=document.toObject(true).flags?.[ID]?.terrain;
+      if(result.breach&&canonical(saved?.breaches)!==canonical(terrain.breaches))throw new Error(`${obstacle.name}: the opening did not save.`);
       if(terrain?saved?.kind!==terrain.kind||saved?.dp!==terrain.dp:saved!==undefined&&saved!==null)throw new Error(`${obstacle.name}: the obstacle's remaining DP did not save.`);
     },{region:regionAfter()});
     await commit("handling was refreshed",["handling"],vehicle=>refreshHandlingEquipment(vehicle));

@@ -281,6 +281,13 @@ test("a crash into an arena wall stops the car, damages it and leaves the wall's
   await command("next");assert.ok(car.system.armor.front.value<front,"the car takes the damage it gave");
 });
 
+test("a vetoed opening cannot be reported as a successful breakthrough",async()=>{
+  const {barrier,collide}=await crash({dp:3});
+  barrier.update=async()=>barrier;
+  await assert.rejects(collide({type:"head-on"}),/opening did not save/);
+  assert.equal(terrainOf(barrier).breaches,undefined);
+});
+
 test("a ram saves one or two breaches and only a double breach carries on at temporary speed",async()=>{
   let {car,barrier,collide}=await crash({dp:6}),report=await collide({type:"head-on"});
   assert.match(report,/quarter-inch opening/);
@@ -383,6 +390,29 @@ test("the low-wall shield reads the pedestrian's own level and the caller's scal
   low.source.elevation={bottom:10,top:20};
   assert.equal(lowWallShields(scene,[],origin,pose,prone,{where:{scene,level:null,elevation:15},scale:100}),true);
   assert.equal(lowWallShields(scene,[],origin,pose,prone,{where:{scene,level:null,elevation:0},scale:100}),false);
+});
+
+test("grenades at an end cap and inside a previous gap only open the struck neighbourhood",async()=>{
+  canvas.scene=scene;
+  const barrier=wall("heavy",rect(100,100,400,20),"Long wall",3);
+  const hit=(x,y)=>blastFixedObstacles({id:"blast"+x,type:"fragmentation",position:{x,y}},scene,4,{scale:100});
+  const blocked=x=>wallsOnLine(arenaWallRegions({scene}),{x,y:75},{x,y:150}).heavy.length>0;
+  await hit(0.9,1.1);
+  assert.deepEqual([105,150,300,480].map(blocked),[false,true,true,true]);
+  await hit(3,0.9);
+  assert.deepEqual([150,280,300,320,480].map(blocked),[true,true,false,true,true]);
+  await hit(3.10,1.1);
+  assert.deepEqual([150,280,300,320,380,480].map(blocked),[true,true,false,false,true,true]);
+  assert.equal(terrainOf(barrier).breaches.length,3);
+});
+
+test("two queued blasts at one spot report a single opening",async()=>{
+  canvas.scene=scene;
+  const barrier=wall("heavy",rect(0,100,600,20),"Long wall",3);
+  const hit=id=>blastFixedObstacles({id,type:"fragmentation",position:{x:3,y:0.75}},scene,4,{scale:100});
+  const reports=await Promise.all([hit("first"),hit("second")]);
+  assert.equal(terrainOf(barrier).breaches.length,1);
+  assert.match(reports.flat().join(" "),/opening already made/);
 });
 
 test("queued blasts keep their own point when the first cut changes the section order",async()=>{
