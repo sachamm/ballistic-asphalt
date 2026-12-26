@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The mine thrower can be bought loaded with napalm mines (Compendium,
+  1990, pp. 34 and 81): $60 and 5 lb a mine, or $150 and 10 lb for the
+  reinforced kind. A thrown counter acts as any napalm mine counter does.
+- Plant-shorting rocket (Compendium, 1990, p. 77), for worlds that allow
+  it: a single rocket, to hit 9, 1d6-1 damage, $500, 40 lb, 1 space. If
+  it does any damage to an electric power plant, the plant loses all its
+  power. A combustion engine is not affected.
 - Paint-proof windshield (Compendium, 1990, p. 90), for worlds that allow
   it: $1,000, no weight or space. A paint cloud does nothing to a vehicle
   that has one. A gas mask, a combined mask or the six-point armor's

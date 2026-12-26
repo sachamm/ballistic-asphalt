@@ -41,6 +41,8 @@ const VEHICLE={
   lightFlame:[78,6,"1d6-2",1,350,250,1,10,15,3,500,280],
   // The two guided missiles (p. 77): one shot each, nothing more to load. Their flight is in tests/guided-missiles.test.mjs.
   radarMissile:[77,7,"3d6",1,3000,100,1,1,0,0,3000,100],
+  // The plant-shorting rocket (p. 77); its rule is in tests/plant-shorting-rocket.test.mjs.
+  plantShortRocket:[77,9,"1d6-1",1,500,40,1,1,0,0,500,40],
   wireMissile:[77,6,"3d6",2,2000,100,1,1,0,0,2000,100]
 };
 
@@ -77,7 +79,7 @@ test("effects, power, fire values and ranges follow pp. 31, 34-35 and 78",()=>{
 });
 
 test("each is declared under its heading, fires as a direct weapon and is priced by construction",()=>{
-  const classes={scatterGun:"smallBore",dartGun:"smallBore",mineThrower:"largeBore",mineThrowerImproved:"largeBore",oilGun:"largeBore",paintGun:"largeBore",paintGunGlow:"largeBore",oilGunFlaming:"largeBore",oilGunIce:"largeBore",heavyCannon:"largeBore",xrayLaser:"laser",heavyXrayLaser:"laser",heavyFlame:"flamethrower",lightFlame:"flamethrower",radarMissile:"rocket",wireMissile:"rocket"};
+  const classes={scatterGun:"smallBore",dartGun:"smallBore",mineThrower:"largeBore",mineThrowerImproved:"largeBore",oilGun:"largeBore",paintGun:"largeBore",paintGunGlow:"largeBore",oilGunFlaming:"largeBore",oilGunIce:"largeBore",heavyCannon:"largeBore",xrayLaser:"laser",heavyXrayLaser:"laser",heavyFlame:"flamethrower",lightFlame:"flamethrower",radarMissile:"rocket",wireMissile:"rocket",plantShortRocket:"rocket"};
   const empty=construction({body:"luxury"});
   for(const [key,[,,,,cost,weight,spaces,shots,perShot,shotWeight]] of Object.entries(VEHICLE)) {
     assert.equal(weaponDeclarationClass(PRESETS[key].system),classes[key],key);
