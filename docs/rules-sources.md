@@ -12008,10 +12008,27 @@ Source: Compendium, second edition (1990), pp. 87 and 89. Each number was read f
   the encounter starts, before anyone moves. What is already inside then, or when its range is changed, has not
   come in and is not fired on. A counter that leaves and returns has come in again.
 - When more than one has come in, the weapon fires at the nearest it is allowed to fire on.
-- The objects are the encounter's vehicles and pedestrians on foot. Debris, obstacles, dropped weapons and
-  grenades do not set it off; the GM rules on those.
-  **Open:** the page has any solid object bigger than a basketball set it off, so we recommend that the game does
-  that; see [#594](https://github.com/sachamm/ballistic-asphalt/issues/594).
+- **Solid objects ([#594](https://github.com/sachamm/ballistic-asphalt/issues/594), December 26, 2026).**
+  Under Sacha's standing instruction to settle edge cases, the same sensor watches vehicles, people on foot and
+  solid counters. Either the watcher or the object can move. A newly placed counter can also draw fire.
+  - Count debris, movable obstacles (including fallen cargo and pods), rubble, fixed obstacles, crash barriers
+    and bunkers on the vehicle's level. A Region marked as an immovable road hazard represents a hole. Arena
+    walls bound the line of fire. Neither is treated as a separate target.
+  - Count each mine or spike field as one solid counter, including plates, dummies and beacons. Skip spent or
+    expired fields. Smoke, liquids, ice on the road and chaff are surface or visibility effects. Ignore grenade
+    markers regardless of how large the marker looks.
+  - For the size comparison use ten actual inches as the approximate diameter of a basketball. A counter must
+    exceed it along at least one dimension. Measure the map bounds of a Region, or the sides of a field, with
+    15 feet to the tabletop inch. Only tagged counters with readable shapes are considered.
+  - Aim at the center of a rectangular counter. For another outline, use the interior point used for carrying
+    obstacles. A direct shot treats the object as stationary with no special size or location modifier. A miss
+    does not scatter. Weapons that lay a field still use their own placement rules.
+  - Hits burst as usual. Direct damage reduces a fixed obstacle's DP after the shot is spent. At zero it loses
+    its terrain tag. Damage to beacon mines counts toward their usual dispersal. The other counters have no DP
+    to deduct and stay in place. Shooting an ordinary mine field does not set it off.
+  - The new object checks run on the opening and phase-end snapshots. In a continuing encounter saved before
+    this change, a solid counter missing from the old snapshot will count as new on the first check.
+  - The command tests are in `tests/automatic-targeting.test.mjs`. The live check is tracked in #186.
 - Range is measured between the centers of the two counters, as for any shot.
 - The shot is automatic fire: skill 0, no targeting computer, no sustained-fire bonus.
 - Each connected weapon fires by itself. Connected weapons in one link share a $1,000 sensor but are not fired
