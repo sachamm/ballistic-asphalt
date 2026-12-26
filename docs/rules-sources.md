@@ -6158,7 +6158,8 @@ as it was.
 
 **Our readings where the rules had no height. Not yet confirmed.**
 - *Range* to or from a climber is the straight line between the two lowest points, at 15 ft to the inch. A steep shot's
-  limit still uses the distance on the map, as p. 37 does. A throw or launch by a climber is measured the same way.
+  limit still uses the distance on the map, as p. 37 does. A throw or launch by a climber is measured the same way, and
+  they can't set a grenade down on the ground by hand.
 - *Blasts.* A grenade, mine or exploding vehicle is on the ground, and its reach is measured in a straight line to the
   nearest part of the climber. A burst on a climber, or a grenade still in their hands, is at their lowest point, so
   people below may be out of its reach. An exploding vehicle and a bursting cloud are as tall as they are.
@@ -6166,7 +6167,7 @@ as it was.
 - *Hand to hand.* A blow, or a vehicle's blades in passing, needs the two heights to meet.
 - *Hit but awake*, a climber holds on.
 - *In the way.* A climb is refused, before any roll, if it would bring the climber into someone's space. After a fall
-  onto someone, either may step clear.
+  onto a person or a vehicle, anyone in the same space may step clear.
 
 **Not changed.** Vehicles, people and walls between two others still block a shot or shield from a blast at any height,
 except that a turret fires over shorter vehicles (#37), and a climber counts as tall as they stand there.

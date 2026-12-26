@@ -105,9 +105,11 @@ export async function climb(person,payload,state,user,{climbables,blocker,roll,r
  * 2026-12-25). One save of the encounter records the fall and queues its injury; the landing is then written, and is
  * only written again if that failed, so a retry never rolls or hurts twice. The dead land without a roll.
  */
-export async function dropKnockedOut(state,{roll,rollReport,ensureHitStore,headStarted,saveEncounter,encounter,resolveQueueHead,clearHitRecords}) {
-  const reports=[],failures=[];
-  for(const uuid of state?.active?state.participants:[]) {
+export async function dropKnockedOut({roll,rollReport,ensureHitStore,headStarted,saveEncounter,encounter,resolveQueueHead,clearHitRecords}) {
+  const reports=[],failures=[],first=encounter();
+  for(const uuid of first?.active?first.participants:[]) {
+    // Read again for each: an earlier fall has saved the encounter.
+    const state=encounter();if(!state.active||state.id!==first.id)break;
     const person=await fromUuid(uuid),up=person?.type==="driver"?knockedOffClimb(person.system,state):null;
     if(!up)continue;
     // One check a turn moves a climber, so the turn of the last one tells this fall from any later one.

@@ -103,7 +103,8 @@ async function aimOnFoot(actor,payload,state,user,deps,check) {
   const target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})},climbed=climbedFeet(token),range=Math.hypot(target.x-origin.x,target.y-origin.y,climbed/FEET_PER_INCH);
   const rangeModifier=grenadeRangeModifier(range);
   if(scene.width&&target.x*pose.scale>scene.width||scene.height&&target.y*pose.scale>scene.height)throw new Error("Choose a target square within the scene.");
-  const placed=grenadePlacement(origin,target);
+  // Nobody up a climb can set one down on the ground: it is thrown.
+  const placed=!climbed&&grenadePlacement(origin,target);
   if(placed&&grenadeFirstImpact(origin,target,obstacles(scene,deps.tokenPose,null,blastLevels(levelOf(token)))))throw new Error("A solid object blocks placement into that adjacent square.");
   // Issue #229: the throw line is traced in 3D from a pedestrian's 5 ft.
   const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state,token,origin,target,climbed,height:firingHeight({pedestrian:true})});

@@ -133,3 +133,35 @@ test("a fall that can't be written is tried again without a second roll or injur
   f.p.update=update;assert.match(await phases(1),/falls 11\.25 ft and lands prone/);
   assert.equal(rolled.filter(formula=>formula==="1d6-4").length,1);assert.deepEqual([f.p.system.health.value,f.p.system.pedestrian.climb,encounter().pending.length],[0,null,0]);
 });
+
+test("two climbers knocked out together each fall and are hurt once",async()=>{
+  const f=await climber(),g=await other("Second",475,400,"stationary");f.aloft(11.25);
+  g.p.system.pedestrian.climb={encounter:encounter().id,region:"Tower",name:"Tower",height:11.25,top:TOP};for(const {p} of [f,g])p.system.health.value=1;rolls(1);
+  assert.match(await phases(1),/Climber, knocked out.*Second, knocked out/);assert.deepEqual([f.p.system.health.value,g.p.system.health.value,encounter().pending.length],[0,0,0]);
+});
+
+test("a climber who comes down onto a vehicle can step clear of it",async()=>{
+  const f=await climber(),car=vehicle("Car",driver("Pilot"));game.actors.push(car);token(car,410,375,0);
+  f.p.system.pedestrian.pace="run";await command("movePedestrian",f.p,{dx:-1,dy:0,tokenUuid:f.foot.uuid});assert.equal(f.foot.x,375);
+  await assert.rejects(command("movePedestrian",f.p,{dx:1,dy:0,tokenUuid:f.foot.uuid}),/The step enters Car/);
+});
+
+test("a grenade from up a climb is thrown, not set down, and one held up there bursts at that height",async()=>{
+  const setup=async()=>{const p=game.actors.find(actor=>actor.name==="Climber");await command("setupPersonal",p,{preset:"blastGrenade",impactFuse:true});};
+  const f=await climber({setup}),item=f.p.items.find(entry=>entry.system.kind==="personalGrenade");f.aloft(15);
+  assert.match(await command("throwGrenade",f.p,{itemId:item.id,x:4.125,y:4.375}),/thrown/);
+  const thrown=(encounter().grenades??[]).at(-1);assert.deepEqual([thrown.placed,thrown.modifiers.range],[false,0],"an inch down is not point-blank");
+  for(const [height,hurt] of [[15,true],[45,false]]) {
+    resetGameplay();const g=await climber(),r=await other("Below",400,475,"stationary");g.aloft(height,60);rolls(6);const at={x:4.125,y:4.125};
+    await save(state=>{state.grenades=[{id:"held",actor:g.p.uuid,scene:"scene",type:"fragmentation",required:7,fuse:"timer",origin:at,target:at,position:at,placed:true,heldBy:g.p.uuid,modifiers:{},activatedAt:0,landsAt:0,detonatesAt:1,status:"landed"}];});
+    const report=await phases(1);assert.match(report,/Climber: 6 personal damage/);assert.equal(/Below: 6 personal damage/.test(report),hurt,`${height} ft`);
+  }
+});
+
+test("blows reach only someone whose height meets the attacker's",async()=>{
+  for(const [height,reached] of [[3.75,true],[7.5,false]]) {
+    resetGameplay();const f=await climber(),r=await other("Puncher",375,400,"stationary");f.aloft(height);
+    const strike=command("melee",r.p,{tokenUuid:r.foot.uuid,targetUuid:f.foot.uuid,mode:"fist"});
+    if(reached)assert.match(await strike,/melee 2d6/);else await assert.rejects(strike,/up a climb, out of the other's reach/);
+  }
+});

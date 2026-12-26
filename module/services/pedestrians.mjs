@@ -134,8 +134,8 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
     const shape=tokenPose(other);
     const reached=path.findIndex(pose=>overlaps(counterCorners(pose,0.25-1e-8,0.25-1e-8),counterCorners(shape.pose,shape.length-1e-8,shape.width-1e-8)));
     if(reached<0||!heightsTouch(token,other))continue;
-    // Someone a climber came down onto, or the climber, may step clear of the other.
-    if(reached===0&&other.actor.type==="driver"&&!overlaps(counterCorners(preview,0.25-1e-8,0.25-1e-8),counterCorners(shape.pose,shape.length-1e-8,shape.width-1e-8)))continue;
+    // Someone already in the same space, such as a climber who fell onto a person or a vehicle, may step clear of it.
+    if(reached===0&&!overlaps(counterCorners(preview,0.25-1e-8,0.25-1e-8),counterCorners(shape.pose,shape.length-1e-8,shape.width-1e-8)))continue;
     (runs&&other.actor.uuid!==actor.uuid&&canBeRunInto(other,state)?met:barred).push({other,reached,shape});
   }
   const first=list=>list.reduce((best,next)=>!best||next.reached<best.reached?next:best,null),struck=first(met),bar=first(barred);

@@ -2916,7 +2916,7 @@ export async function execute(command,user) {
 // Whatever a command did to a climber, one it left knocked out part of the way up falls before the next command.
 async function climberFalls() {
   try {
-    const {reports,failures}=await dropKnockedOut(encounter(),pedestrianDeps());
+    const {reports,failures}=await dropKnockedOut(pedestrianDeps());
     for(const {name,error,text} of failures){gmNotice(`${name}'s fall from a climb: ${failureText(error)}.`);reports.push(`${text} (the GM has the reason).`);}
     return reports.join(" ");
   } catch(error){gmNotice(`Climbers were not checked for a fall: ${failureText(error)}.`);return "";}
