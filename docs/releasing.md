@@ -32,8 +32,7 @@ explicit throughout development.
 ## Packaging and hosting
 
 Use GitHub Releases in this repository for public distribution, with the testing
-and stable manifests on `main` (decided by Sacha on 2026-12-25; not yet
-configured). Publish an installable ZIP, `system.json`, a matching corresponding-source archive,
+and stable manifests on `main` (decided by Sacha on 2026-12-25). Publish an installable ZIP, `system.json`, a matching corresponding-source archive,
 checksums, and release notes for each version. The source archive must come from
 the same identified commit as the tested package and include the source, notices,
 and any scripts and configuration needed to build it.
@@ -47,15 +46,19 @@ references, worlds, test output, and other development runtime files.
 
 Use version-specific archive URLs. Configure stable and testing manifest URLs as
 separate update channels so testing builds cannot replace the stable version.
-The first version will be `0.2.0-alpha.1`, an alpha on the testing channel.
+The first version will be `0.2.0-alpha.1`, an alpha on the testing channel. The
+first full release will be `0.2.1` or later, because Foundry treats `0.2.0` as older
+than `0.2.0-alpha.1` and would not offer it to anyone on an alpha (decided by Sacha
+on 2026-12-25).
 Keep the system ID `ballistic-asphalt` consistent; use separate Foundry User Data
 directories for testing rather than installing two copies into a shared runtime.
 
 Automate checks, packaging, checksums, and draft release preparation. For the
 first release, create the draft by hand rather than from a workflow. Attach and
-verify all assets before publishing. Once the workflow supports it, use immutable
-public releases. Never replace the contents of a published version to fix a bug;
-publish a new version and retain the previous artifact for diagnosis.
+verify all assets before publishing. Use immutable public releases; Sacha
+approved the repository setting on 2026-12-25 and it is on. Never replace the
+contents of a published version to fix a bug; publish a new version and retain the
+previous artifact for diagnosis.
 
 ## Release evidence
 

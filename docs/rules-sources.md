@@ -9346,7 +9346,7 @@ ten truck tires, a truck plant, a standard, heavy or extra-heavy chassis, the on
 passengers at two spaces and 200 lb, armor in six places on a minibus and ten on a longer bus, the top speed from
 the plant's rated load, and 2.5 mph a turn from a stand. Metal armor is priced and weighed as on any body.
 
-- Ten tires: two in front, and two pairs of two on each side at the back (p. 64). The eight back tires stand at
+- Ten tires: the front axle has two, and each rear side has four in two pairs (p. 64). The eight back tires stand at
   the two back corners, as a six-wheeler's second pair does.
 - A 30-foot bus has a counter 30 feet long and a 40-foot bus one 40 feet long.
 - A minibus is +1 to hit from the side and a longer bus +2 (p. 29). These sit on #293's rule, in

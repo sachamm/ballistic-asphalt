@@ -8,21 +8,23 @@ explains each script. Nothing here has been published yet.
 
 - **Script**: runs locally or in CI, and stops on a problem.
 - **Sacha**: needs Sacha's decision or approval each time.
-- **Foundry**: needs a person and a licensed, isolated Foundry runtime. Permission
-  to run one is being settled in [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
+- **Foundry**: needs a person and a licensed, isolated Foundry runtime. See
+  [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
 
 ## Decisions for the first release
 
 Sacha decided these on 2026-12-25 ([#32](https://github.com/sachamm/ballistic-asphalt/issues/32)).
-They do not authorize publishing, tagging or changing the version.
+They do not authorize publishing, tagging, creating a draft or opening a channel.
 
 - **Hosting:** GitHub Releases in this repository, with the testing and stable
   manifests on `main`.
-- **Version:** `0.2.0-alpha.1`, alpha, on the testing channel.
+- **Version:** `0.2.0-alpha.1`, alpha, on the testing channel. The first full release
+  is `0.2.1` or later.
+- **Immutable releases:** on. Once a release is published, GitHub locks its assets and
+  tag, so attach and check every asset while it is still a draft.
+- **Accessibility checks:** put off until after this alpha (#454). The release notes
+  must say so.
 - **Draft release:** created by hand, not by a workflow.
-
-Still open: permission to use a licensed Foundry runtime (#186), and whether to
-turn on GitHub's immutable-releases setting before the first publication.
 
 ## Prepare
 
@@ -88,7 +90,7 @@ new commit, so build and test a new candidate afterwards.
 
 | Step | Who | How |
 | --- | --- | --- |
-| Finish the release notes | Script checks, person writes | `RELEASE-NOTES.md` |
+| Finish the release notes | Script checks, person writes | `RELEASE-NOTES.md`, started from `docs/release-notes/<version>.md` |
 | Confirm assets, evidence and notes agree | Script | `check-publishable.mjs`, which prints the draft command and runs nothing |
 | Create the draft release and attach the assets | Sacha | The printed command |
 | Download the draft's assets and compare them with `SHA256SUMS` | Sacha | `sha256sum -c SHA256SUMS` |

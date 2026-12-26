@@ -21,6 +21,7 @@ test("candidate preparation audits real archives, retains matching source and re
   const git=(...args)=>execFileSync("git",args,{cwd:root,encoding:"utf8",stdio:"pipe"}).trim();
   const run=(name,...args)=>execFileSync(process.execPath,[join(root,"scripts",name),...args],{cwd:root,encoding:"utf8",stdio:"pipe"});
   const commit=()=>git("-c","user.name=Release fixture","-c","user.email=fixture@example.invalid","commit","-m","Original fixture");
+  await mkdir(join(root,"docs/release-notes"));await writeFile(join(root,"docs/release-notes/0.2.0-alpha.1.md"),"# Draft\n\n## Player-visible changes\n\nA written change.\n");
   git("init","--initial-branch=main");
   git("add",".");commit();
   const plan=["example/project","testing","0.2.0-alpha.1","alpha"],unconfigured=git("rev-parse","HEAD");
@@ -42,6 +43,7 @@ test("candidate preparation audits real archives, retains matching source and re
   for(const check of evidence.checks)Object.assign(check,{result:"passed",evidence:"Original fixture evidence."});
   evidence.foundryBuild="14.370";await writeFile(join(output,"verification-required.json"),JSON.stringify(evidence));
   const notes=await readFile(join(output,"RELEASE-NOTES.md"),"utf8");
+  assert.match(notes,/## Player-visible changes\n\nA written change\.\n\n## Supported rules and editions\n\nTODO:/);
   await writeFile(join(output,"RELEASE-NOTES.md"),notes.replace(/^TODO:.*$/gm,"Tested on Foundry 14.370."));
   const ready=run("check-publishable.mjs",output);assert.match(ready,/Nothing was uploaded/);assert.match(ready,new RegExp(`gh release create v0\\.2\\.0-alpha\\.1 .*--draft --prerelease --target ${sha}`));
   await writeFile(join(output,"SHA256SUMS"),"0  other.zip\n");assert.throws(()=>run("check-publishable.mjs",output),/SHA256SUMS does not match/);

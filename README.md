@@ -6,7 +6,7 @@ An independent, unofficial implementation of classic Car Wars. Not affiliated
 with or endorsed by Steve Jackson Games. All project code, explanatory wording,
 practice designs, arena layout and SVG artwork are original.
 
-## Playable alpha candidate 0.1.1
+## Playable alpha 0.2.0-alpha.1 (not yet released)
 
 Implemented movement phases and previews, basic maneuvers, handling and control,
 crash effects, attacks and simultaneous phase-end damage, six armor facings,
@@ -81,5 +81,5 @@ The project is provided without warranty, including any implied warranty of
 merchantability or fitness for a particular purpose. See [LICENSE](LICENSE)
 for the full terms and [licensing](docs/licensing.md) for scope and source
 distribution requirements. Publisher material and Foundry itself are not covered
-by this grant. Public release publication and install manifest URLs remain
-unconfigured; pushing source does not publish a tested Foundry release.
+by this grant. Nothing has been released yet, so the manifest's install and update
+links do not work; pushing source does not publish a tested Foundry release.

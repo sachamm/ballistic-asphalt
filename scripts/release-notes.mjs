@@ -11,10 +11,11 @@ export const noteSections=Object.freeze([
   ["Skipped or failed checks","each check that was skipped or failed and why, or \"None\""]
 ]);
 
-export function releaseNotesTemplate({version,stage,channel,commit,packageSha256,sourceSha256,archive,sourceArchive}) {
+/** `draft` holds the sections already written in docs/release-notes for this version. */
+export function releaseNotesTemplate({version,stage,channel,commit,packageSha256,sourceSha256,archive,sourceArchive,draft=""}) {
   return `# Ballistic Asphalt ${version} (${stage})
 
-${noteSections.map(([title,hint])=>`## ${title}\n\n${marker} ${hint}.\n`).join("\n")}
+${noteSections.map(([title,hint])=>`## ${title}\n\n${noteSection(draft,title)||`${marker} ${hint}.`}\n`).join("\n")}
 ## Source and checksums
 
 - Update channel: ${channel}
