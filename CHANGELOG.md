@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fixed-object collisions no longer ask for the obstacle's damage modifier.
+  An obstacle has DM 1 unless the GM sets another on its Region's terrain
+  form; Regions already tagged count as DM 1. A working front ramplate now
+  works in a front head-on with an object: the object takes double damage
+  and the car takes half. Against a crash barrier the car's damage is halved
+  again, and an arena wall's breach is judged on the doubled damage.
 - Paint-proof windshield (Compendium, 1990, p. 90), for worlds that allow
   it: $1,000, no weight or space. A paint cloud does nothing to a vehicle
   that has one. A gas mask, a combined mask or the six-point armor's

@@ -65,7 +65,7 @@ import {terrainRegionSources} from "../services/terrain-regions.mjs";
 import {phaseEndRecoveryControls,phaseEndInProgress} from "../services/debris-production.mjs";
 import {phaseStatusContext,phaseStatusSignature} from "./phase-status.mjs";
 import {rubbleChoices,CHOOSE_RUBBLE,RUBBLE_SIDESWIPE_SIDE,STATIONARY_RUBBLE} from "../rules/rubble-vehicles.mjs";
-import {fixedObstacleChoices,ditchFallChoices,STATIONARY_DITCH,CHOOSE_DITCH,CHOOSE_OBSTACLE,OBSTACLE_DMS,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
+import {fixedObstacleChoices,ditchFallChoices,STATIONARY_DITCH,CHOOSE_DITCH,CHOOSE_OBSTACLE,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
 import { BODIES, PLANTS, FACINGS,ARMOR,installedPlantType,PLASTIC_CORE_SOURCE } from "../rules/construction.mjs";
 import {tireStripped} from "../rules/tires.mjs";
 import {tireChangeOffer,tireChangeQuote,offeredTireTypes,TIRE_TYPE_LABELS} from "../rules/tire-change.mjs";
@@ -973,12 +973,12 @@ function recordSheet(Base) {
       try{const uuid=this._tokenUuid();token=uuid?foundry.utils.fromUuidSync(uuid):null;}catch{token=null;}
       let view={options:[],available:false,status:"Choose your counter on this scene to list its fixed obstacles."};
       if(token?.parent)try{view=fixedObstacleChoices(terrainRegionSources(token.parent,token));}catch(error){view={options:[],available:false,status:`Fixed obstacles could not be read: ${error.message}`};}
-      const notes=[`Head-on: ${OBSTACLE_DM_REQUIRED}`,`Sideswipe: ${SIDESWIPE_SIDE_REQUIRED}`];
-      if((view.options??[]).some(option=>option.unbreakable))notes.push("Crash barrier: it never breaks, so no DM is needed; the vehicle takes half its crash damage.");
+      const notes=["Head-on: the obstacle's damage modifier (DM) is the one set on its Region, 1 unless the GM set another; it sets the vehicle's Temporary Speed if the obstacle is destroyed.",`Sideswipe: ${SIDESWIPE_SIDE_REQUIRED}`];
+      if((view.options??[]).some(option=>option.unbreakable))notes.push("Crash barrier: it never breaks, so no DM is used; the vehicle takes half its crash damage.");
       if(this.document?.system?.speed===0)notes.push(STATIONARY_VEHICLE);
-      if(ramplateAtContact(this.document?.items?.contents??[],"front"))notes.push(`Front impact: ${RAMPLATE_NOT_AUTOMATED}`);
+      if(ramplateAtContact(this.document?.items?.contents??[],"front"))notes.push("Front head-on: the working front ramplate doubles the damage to the obstacle and halves the vehicle's.");
       notes.push(...(view.unsupported??[]).map(reason=>`Not usable: ${reason}`));
-      return {...ids,...view,sceneId:token?.parent?.id??null,notes,dms:OBSTACLE_DMS};
+      return {...ids,...view,sceneId:token?.parent?.id??null,notes};
     }
     // Ditch Regions the selected counter could fall into (Classic p. 24). The
     // command gives the reason when this speed and width do not make a fall.
@@ -1178,16 +1178,14 @@ function recordSheet(Base) {
     // Keeps the fixed-obstacle and ditch-fall controls in step with the chosen
     // source counter and its scene's Regions without a full render.
     _refreshFixedObstacles() {
-      this._refreshRegionGroup({key:"obstacle",group:"[data-obstacle-group]",input:"obstacleRegion",action:"obstacleCollision",view:()=>this._fixedObstacleView(),placeholder:"Choose an obstacle",choose:CHOOSE_OBSTACLE,lost:"The chosen obstacle is no longer available. ",
-        // The obstacle DM belongs to one obstacle: a different choice clears it.
-        changed:group=>{const dm=group.querySelector('[data-input="obstacleDm"]');if(dm)dm.value="";this._controlValues?.set("obstacleDm","");}});
+      this._refreshRegionGroup({key:"obstacle",group:"[data-obstacle-group]",input:"obstacleRegion",action:"obstacleCollision",view:()=>this._fixedObstacleView(),placeholder:"Choose an obstacle",choose:CHOOSE_OBSTACLE,lost:"The chosen obstacle is no longer available. "});
       this._refreshRegionGroup({key:"ditch",group:"[data-ditch-group]",input:"ditchRegion",action:"ditchFall",view:()=>this._ditchFallView(),placeholder:"Choose a ditch",choose:CHOOSE_DITCH,lost:"The chosen ditch is no longer available. "});
       this._refreshRegionGroup({key:"rubble",group:"[data-rubble-group]",input:"rubbleRegion",action:"rubbleCollision",view:()=>this._rubbleCollisionView(),placeholder:"Choose rubble",choose:CHOOSE_RUBBLE,lost:"The chosen rubble is no longer available. "});
       this._refreshObstaclePreviews();
     }
     // The fixed-obstacle and ditch selections, as the commands read them.
     _obstacleSelection() {
-      return {regionId:this._input("obstacleRegion"),type:this._input("obstacleType"),side:this._input("obstacleSide")||"auto",obstacleDm:this._input("obstacleDm")||undefined};
+      return {regionId:this._input("obstacleRegion"),type:this._input("obstacleType"),side:this._input("obstacleSide")||"auto"};
     }
     _ditchSelection() {return {regionId:this._input("ditchRegion")};}
     _rubbleSelection() {return {regionId:this._input("rubbleRegion"),type:this._input("rubbleType"),side:this._input("rubbleSide")||"auto"};}
