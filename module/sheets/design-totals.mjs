@@ -8,7 +8,8 @@
 const DESIGN="system.design.",EQUIPMENT="equipment",CREW="crew";
 const CAUSES=[
   [/^Budget exceeded/,["budget"]],
-  [/^Insufficient power|^The power plant does not match/,["plant"]],
+  [/^Insufficient power/,["plant",EQUIPMENT]],
+  [/^The power plant does not match/,["plant"]],
   [/^High-output cells/,["highOutputCells","plant"]],
   [/^Wheel count|^This body cannot use six wheels|^This chassis requires six wheels/,["wheels","body"]],
   [/^Cycle frames require a standard chassis/,["chassis"]],
