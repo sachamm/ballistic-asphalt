@@ -9240,7 +9240,8 @@ Sacha answered the four open questions on #28 with "all recommended":
 4. **Salvaged engines.** They follow the quarter-price ruling of December 23, 2026, not Dueltrack's 50% and 80%.
 
 Not settled: target sizes ([#293](https://github.com/sachamm/ballistic-asphalt/issues/293)), and readings 1 to 96
-above, which stay in use but unconfirmed.
+above, which stay in use but unconfirmed. (Later: readings 1 to 137 were confirmed; see "Sacha's rulings on readings
+1 to 137" below.)
 
 ## Ten armor places for long vehicles, December 25, 2026 (Issue #28)
 
@@ -9584,6 +9585,48 @@ Tests: `tests/bus-designer.test.mjs`, `tests/bus-construction.test.mjs`, `tests/
 - Dropped weapons mounted on a corner, up to four spaces on an oversized vehicle (p. 54), the assault ramp and the
   side door (pp. 63, 91). No vehicle has these yet.
 - Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
+
+## Long counters: maneuvers by the front inch, and fire from people on foot, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 18, 59 and 64.
+
+**Maneuvers.** Page 18 has ten-wheelers, buses and tractors maneuver as cars do, with the maneuver pictures taken to
+show the front inch of the long vehicle. `byFrontInch` in `module/rules/geometry.mjs` does that: a one-inch counter
+is laid over the front inch, moved as a car is, and the long counter is put back with its front inch there. Bends,
+drifts, swerves, pivots, controlled skids, the bootlegger and the T-stop all go through it. Until now a long counter
+turned about the back corner of the whole counter, which swung its nose far wider than the page shows. A counter of
+one inch or less moves exactly as before.
+
+**People on foot and tripod weapons.** A hand weapon or a tripod weapon fired at a long vehicle now uses the same six
+places and arcs as fire from a vehicle (pp. 59, 64): the firer may name the back half of a side, a place they cannot
+see is refused, and a place seen from outside its arc takes -2. With no place named, the shot strikes the first place
+whose arc holds the firer. The sheet's personal facing list adds the two back halves when the world holds a long
+vehicle.
+
+**Readings recorded for Sacha.**
+
+147. *A long counter backing up also turns by its front inch.* The page speaks of maneuvers in general. The other
+     reading turns a reversing bus by its back inch.
+148. *Fishtails and crash-table results are unchanged for a long counter.* A fishtail already turns about a front
+     corner, which is a corner of the front inch too. Spins and rolls keep the counter's centre.
+149. *The back of a long counter follows its front inch rigidly.* A bus does not bend; articulated rigs wait for the
+     trailer work.
+150. *A person on foot is treated as a vehicle is when naming a half of a bus's side*: the same arcs, the same -2
+     outside the arc, and the same default place.
+
+## Sacha's rulings on readings 1 to 137, December 25, 2026 (Issue #28)
+
+Sacha answered through the coordinating thread on December 25, 2026 (Vancouver).
+
+- **Readings 1 to 137 are confirmed as built.** Every #28 reading with a number from 1 to 137 in the sections above
+  is now a ruling, whatever its section's heading says. No code changed.
+- Named in the answer: 106 (a vehicle heavier than its truck plant's rated load is refused), 113 (the minibus keeps
+  a car's 15-foot counter), 117 (fire of 12 points or fewer is no hazard to a bus), 118 (a bus cannot bootleg), and
+  129 to 137 (the order and charges for changing an electric vehicle to combustion; the prices, no refunds, Hard
+  jobs and the failed-job rule for a single engine change).
+- **Readings from 138 on are not covered** and stay in use but unconfirmed.
+- **Race starts and laps.** The earlier answer left them to the GM. Sacha now asks for a simple way to automate
+  them; the design is to be agreed before it is built.
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 

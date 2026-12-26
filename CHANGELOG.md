@@ -50,6 +50,10 @@
   three wheelguards a side, and each accessory is allowed or refused for a bus
   with its reason. No bus can be chosen yet: collisions with a long vehicle are
   not finished. Vehicles in saved worlds are unchanged.
+- A counter longer than one inch now turns by its front inch (Compendium, 1990,
+  p. 18), and a person on foot or a tripod weapon can aim at the back half of
+  a long vehicle's side. No vehicle that can be built today is that long, so
+  play is unchanged until buses are offered.
 - The "Campaign record review" entry in the system settings is gone. It was a
   read-only view of an unfinished campaign design that is no longer planned.
   Campaign play is unchanged, and records a world already holds are left as

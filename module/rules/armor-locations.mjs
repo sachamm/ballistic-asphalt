@@ -83,5 +83,15 @@ export function longAimModifier(place,point,size) {
   if(!longPlaceVisible(place,point,size))throw new Error("The requested armor facing is hidden from this attacker.");
   return arcs.includes(place)?0:OUT_OF_ARC;
 }
+// A shot at a long vehicle's body from a person on foot or a tripod weapon: the place it strikes, whether the firer
+// can see it, and the -2 for a place seen from outside its arc (pp. 59, 64). `requested` is the place the firer
+// named, if any. `counter` and `firer` are poses, and `size` the counter's length and width.
+export const LONG_AIM_PLACES=ARC_PLACES;
+export function longAim(counter,firer,size,requested) {
+  const point=longCounterOffset(counter,firer),side=requested??longDefaultPlace(point,size);
+  if(!ARC_PLACES.includes(side))throw new RangeError(`Invalid target facing: ${side}`);
+  const visible=longPlaceVisible(side,point,size);
+  return {side,visible,modifier:visible&&!longCounterArcs(point,size).includes(side)?OUT_OF_ARC:0};
+}
 // The place a shot strikes when the firer names none: the first place whose arc holds the firer, front and back first.
 export const longDefaultPlace=(point,size)=>longCounterArcs(point,size)[0]??ARC_PLACES.find(place=>longPlaceVisible(place,point,size))??"front";
