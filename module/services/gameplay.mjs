@@ -6365,7 +6365,15 @@ function strayStop({source,muzzle},to,state) {
   return nearest?{point:at(Math.max(0,nearest.distance-STRAY_STOP_GAP)),what:nearest.what}:null;
 }
 const attackText=attacks=>attacks.map(attack=>attack.guided?(attack.beam?`${attack.limpetDiverted?`${attack.limpetDiverted.note}, `:""}guided, 2d6 ${attack.dice}${attack.modifiers?.limpetBeacon?` +${attack.modifiers.limpetBeacon} beacon`:""} vs ${attack.required}${attack.modifiers?.limpetBeacon?"":" with no modifiers"}: ${attack.diverted?"drawn off":attack.hit?"hit":"miss"}`:"guided, no guiding beam on the target: miss"):`2d6 ${attack.dice}, ${attack.modifiers?.salvo?`salvo ${attack.modifiers.salvo}, `:""}total ${attack.total} vs ${attack.required}: ${attack.pod==="pod"?"the pod is hit":attack.pod==="side"?"the pod is missed and the side is struck":attack.hit?"hit":"miss"}`).join("; ");
-const damageText=({damage,hits,burstReports,training,harmless=0},queued)=>training?"training round: the hit is marked and does nothing.":harmless&&!hits.length?`no damage: ${SOFT_NOTHING}.`:`${damage} damage ${queueStatus(hits.filter(hit=>!hit.personalBurst),queued)}.${burstReports.length?` ${burstReports.join("; ")}; ${queueStatus(hits.filter(hit=>hit.personalBurst),queued)}.`:""}`;
+function damageText({damage,hits,burstReports,training,harmless=0},queued) {
+  if(training)return "training round: the hit is marked and does nothing.";
+  if(harmless&&!hits.length)return `no damage: ${SOFT_NOTHING}.`;
+  const direct=hits.filter(hit=>!hit.personalBurst);
+  const dice=direct.filter(hit=>hit.dice?.length).map(hit=>`[${hit.dice.join(", ")}]`);
+  const rolls=dice.length?` Damage dice: ${dice.join("; ")}.`:"";
+  const burst=burstReports.length?` ${burstReports.join("; ")}; ${queueStatus(hits.filter(hit=>hit.personalBurst),queued)}.`:"";
+  return `${damage} damage ${queueStatus(direct,queued)}.${rolls}${burst}`;
+}
 // What became of the shot's misses, when the shooter let them carry on.
 function carriedText({carry},{attacks,carried},queued) {
   if(!carry||attacks.every(attack=>attack.hit||attack.pod==="side"))return "";
