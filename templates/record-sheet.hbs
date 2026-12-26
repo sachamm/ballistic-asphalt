@@ -208,6 +208,7 @@
         {{#if edit}}
         <label>Armor or external part<select data-web-side data-input="webSide_{{id}}">{{#each faces}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
         {{#each choices}}<label><input type="checkbox" data-web-member data-input="web_{{../id}}_{{id}}" value="{{id}}" {{#if selected}}checked{{/if}}> {{name}}</label>{{/each}}
+        {{#if unavailable}}<p>A linked mechanism is unavailable. Saving removes its order. Restore the mechanism first to keep the order.</p>{{/if}}
         {{#if mechanisms.length}}
         <p>Choose a position for each mechanism. Movement takes five phases and uses no crew action.</p>
         {{#each mechanisms}}

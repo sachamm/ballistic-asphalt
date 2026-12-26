@@ -2393,8 +2393,12 @@ function recordSheet(Base) {
             edit:!state.active&&mayAddEquipment(document,game.user),
             faces:faces.map(face=>({...face,selected:mount===face.value})),
             choices:document.items.contents.filter(item=>webChoice(item,document.system,document.items.contents)).map(item=>({id:item.id,name:item.name,selected:members.includes(item.id)})),
-            mechanisms,names:[...members.map(id=>document.items.get(id)?.name??"removed item"),
-              ...orders.map(({itemId,raised})=>(raised?"Raise ":"Lower ")+(mechanisms.find(item=>item.id===itemId)?.name??"unavailable mechanism"))].join(", ")};
+            mechanisms,unavailable:orders.some(order=>!mechanisms.some(item=>item.id===order.itemId)),
+            names:[...members.map(id=>document.items.get(id)?.name??"removed item"),
+              ...orders.map(({itemId,raised})=>{
+                const mechanism=mechanisms.find(item=>item.id===itemId);
+                return mechanism?(raised?"Raise":mechanism.lowerLabel)+" "+mechanism.name:"unavailable mechanism";
+              })].join(", ")};
         }):[],
         canPushPlant:vehicle&&inspector&&state.active&&worldPublications().has(OVERSPEED_SOURCE.publication),
         pushingPlant:vehicle&&state.active&&document.system.turnState?.overwork?.encounter===state.id,

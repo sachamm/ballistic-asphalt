@@ -10,7 +10,7 @@ export async function configureLaserWeb(actor,payload,state,allowed) {
   if(state.active)throw new Error("Set up laser sensors between encounters.");
   if(actor.type!=="vehicle"||!allowed)throw new Error("Only the GM can change laser sensors after the first build.");
   requireAllowedSource("A laser sensor",WEB_SOURCE,worldPublications());
-  const web=actor.items.get(payload.itemId),{side,members,deployments=[]}=payload;
+  const web=actor.items.get(payload.itemId),{side,members,deployments=web?.system.webDeployments??[]}=payload;
   if(!laserWeb(web)||(web.system.quantity??1)!==1)throw new Error("Choose one installed laser sensor.");
   const external=externalWebLocations(actor.system,actor.items.contents).find(entry=>entry.value===side);
   if(typeof side!=="string"||!external&&!webCovered(actor.system,side))throw new Error("Choose a facing with armor or an intact external location.");

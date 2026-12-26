@@ -614,6 +614,7 @@ test("a designator alone starts opposing preset movements without a crew action"
   const {guards,actuator,retract}=await guardsOn(b);
   await connect([raise,retract]);
   await command("start");
+  q.system.lastFired=encounter().id+":"+encounter().turn;
   const prior=q.system.lastFired;
   await fire();
   assert.equal(encounter().pending[0].webLight,true);
@@ -658,6 +659,7 @@ test("sensor configuration validates each mechanism and supports disconnecting i
     turret.system=original;
   }
   await connect([raise]);
+  await command("configureLaserWeb",b,{itemId:web.id,side:"rear",members:[weapon.id]});
   assert.deepEqual(web.system.webDeployments,[raise]);
   await connect([]);
   assert.deepEqual(web.system.webDeployments,[]);
@@ -717,7 +719,7 @@ test("a cancelled mechanism start is reported and does not prevent the weapon re
   assert.ok(!turret.system.turretOperation?.encounter);
 });
 
-test("the sheet sends the selected positions and weapons from just the saved sensor row",async()=>{
+test("the sheet sends the selected positions and weapons from just the saved sensor row",async t=>{
   const {b,web,weapon,turret}=await mechanismPair();
   const {actuator}=await guardsOn(b);
   const selections=[[turret.id,"raise"],[actuator.id,"lower"],["ignore",""]];
@@ -728,6 +730,8 @@ test("the sheet sends the selected positions and weapons from just the saved sen
       selector==="[data-web-member]:checked"?[{value:weapon.id}]:[]
   };
   class Sheet {}
+  const applications=foundry.applications;
+  t.after(()=>{foundry.applications=applications;});
   foundry.applications={api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:Sheet,ItemSheetV2:Sheet}};
   const {BallisticActorSheet}=await import("../module/sheets/record-sheet.mjs");
   const sheet={_command:(action,payload)=>command(action,b,payload)};
