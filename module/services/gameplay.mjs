@@ -47,6 +47,7 @@ import {registerLowTechCampaign,lowTechCampaignOn,configureLowTechMount,rotateRi
 import {articulatedMountModifier,lowTechBodySkin,lowTechPassThrough,lowTechInteriorBurstCrew,mountedOnLowTechMount,ringMountBlocksOtherVehicular} from "../rules/low-tech-campaign.mjs";
 import {TRUCK_STOP_SOURCE,massiveCollisionOutcome,massiveCollisionNote} from "../rules/truck-stop.mjs";
 import {fireArtillery} from "./truck-stop.mjs";
+import {dropCarriedHazard,resolveStreetScenery} from "./sunday-drivers.mjs";
 import {registerPublicationSettings,worldPublications} from "./publications.mjs";
 import { MINE_KINDS, zoneContact, zoneEffect, layerSpared, laidClearRecord, LAID_FLUSH_INSET, spikePlate, zoneProximity, fieldLoad, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG, fieldContacts, fieldContact, withFieldContact } from "../rules/hazards.mjs";
 import { SAND_KIND, SAND_NEGATED_KINDS, trimFieldBySand, hotSmokeBlocksIr } from "../rules/sand-and-hot-smoke.mjs";
@@ -4209,6 +4210,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="gliderTurbulence")return gliderTurbulence(actor,payload,encounter(),user,{roll});
   if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll,{onPftExplode:layDirectPftExplosionSmoke});
   if(["startingSkills","recordCampaign","improveSkill","skillCheck","skillContest","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose})});
+  if(action==="dropCarriedHazard")return dropCarriedHazard(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,rollReport});
+  if(action==="resolveStreetScenery")return resolveStreetScenery(actor,payload,encounter(),user,{roll,rollReport,saveEncounter,applyHazard:async(target,hazard)=>{const st=encounter(),tok=encounterCounters(target,st)[0]??null;const heading=tok?travelHeadingOf(tokenPose(tok).pose,target.system.speed):0;await applyControl(target,hazard,2,st,heading,{token:tok});}});
   owned(actor,user);
   const state=encounter();
   if(action==="craftFitting"||action==="fireNaval"||action==="navalContact") {

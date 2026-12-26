@@ -117,7 +117,8 @@ const PASSIVE_COMPONENT_KINDS = new Set([
   "fakeTurret",
   "fakeWeapon",
   "fakeBlades",
-  "articulatedMount"
+  "articulatedMount",
+  "communicationsCenter"
 ]);
 
 function classifyPreset(presetId, preset) {

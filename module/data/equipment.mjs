@@ -690,6 +690,13 @@ PRESETS.ringMount = {
   flags: {"ballistic-asphalt": {source: {publication: "dueltrack-1986", page: 14}}},
   system: {kind: "ringMount", mount: "front", cost: 1000, weight: 200, spaces: 4, durability: {value: 1, max: 1}}
 };
+// Sunday Drivers (1982) p. 22: Communications center ($2,000, 0 lb, 0 spaces, 1 DP; 25-mile multi-frequency radio that automatically scrambles outgoing signals).
+PRESETS.communicationsCenter = {
+  name: "Communications center",
+  type: "component",
+  flags: {"ballistic-asphalt": {source: {publication: "sunday-drivers-1982", page: 22}}},
+  system: {kind: "communicationsCenter", repairClass: "radio", cost: 2000, weight: 0, spaces: 0, durability: {value: 1, max: 1}}
+};
 
 export const INSTALLABLE_PRESETS = {...PRESETS, ...CYCLE_ACCESSORIES};
 

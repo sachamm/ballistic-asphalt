@@ -249,4 +249,7 @@ for(const key of ANTI_VEHICULAR_HAND_WEAPONS) {
   preset.system.ammoCost*=15;preset.system.vehicleEffect="full";
   PERSONAL_PRESETS[antiVehicularProfile(key)]=preset;
 }
+// Sunday Drivers (1982), p. 11: pedestrian-carried boxes of mines and spikes (2 GE, 5 lb, regular prices, one-handed).
+PERSONAL_PRESETS.carriedMines={name:"Carried mines",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"sunday-drivers-1982",page:11}}},system:{personal:true,kind:"personalCarriedMines",cost:50,ge:2,weight:5,charges:{value:1,max:1},durability:{value:1,max:1}}};
+PERSONAL_PRESETS.carriedSpikes={name:"Carried spikes",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"sunday-drivers-1982",page:11}}},system:{personal:true,kind:"personalCarriedSpikes",cost:20,ge:2,weight:5,charges:{value:1,max:1},durability:{value:1,max:1}}};
 for(const [key,preset] of Object.entries(PERSONAL_PRESETS))preset.system.personalProfile=key;

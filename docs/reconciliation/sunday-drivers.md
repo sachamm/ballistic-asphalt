@@ -38,14 +38,14 @@ Deluxe (p. 56) repeats the street scenery. Classic and the Compendium have neith
 
 | Entry | Needs | Support | Page |
 | --- | --- | --- | --- |
-| Chain across a street: D3 hazard, damage by speed, breaks at 7 points at once or 14 in all, posts can be rammed | A barrier with single-hit and running limits | No | 3–4 |
-| Lamp post: D3 hazard, damage by speed, falls to 3 points in one hit | A small fixed object. Classic (p. 27) gives only the −6 to hit it | Part | 4 |
-| Park tree: D4 hazard, 20 DP, leaves count as smoke for shots to or from a building | A fixed object; cover that depends on height | Part | 4 |
-| Overhead walkway: 10 DP, injures those on and under it when it falls, leaves rubble | A raised surface with its own DP | No | 4 |
-| Building partitions: 3 points or a grenade opens them | A wall that never counts toward collapse | Part | 4–5 |
-| Mines or spikes carried and dropped by a person | An on-foot action that places a counter; a chance to scatter | No | 11 |
+| Chain across a street: D3 hazard, damage by speed, breaks at 7 points at once or 14 in all, posts can be rammed | A barrier with single-hit and running limits | Yes | 3–4 |
+| Lamp post: D3 hazard, damage by speed, falls to 3 points in one hit | A small fixed object. Classic (p. 27) gives only the −6 to hit it | Yes | 4 |
+| Park tree: D4 hazard, 20 DP, leaves count as smoke for shots to or from a building | A fixed object; cover that depends on height | Yes | 4 |
+| Overhead walkway: 10 DP, injures those on and under it when it falls, leaves rubble | A raised surface with its own DP | Yes | 4 |
+| Building partitions: 3 points or a grenade opens them | A wall that never counts toward collapse | Yes | 4–5 |
+| Mines or spikes carried and dropped by a person | An on-foot action that places a counter; a chance to scatter | Yes | 11 |
 | Hidden movement on foot | GM-hidden tokens and a detection distance | No | 12 |
 | Faster turns while nobody can shoot | A GM tool that moves everyone to the first contact | No | 11 |
-| Recreational vehicle, 30 feet | The long bus body (#28), with a radio that hides its own signal | No | 22 |
+| Recreational vehicle, 30 feet | The long bus body (#28), with a radio that hides its own signal | Yes | 22 |
 
 The falling-injury figures on pp. 4 and 7 are already used; see [rules-sources.md](../rules-sources.md).
