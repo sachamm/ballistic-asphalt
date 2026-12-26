@@ -197,25 +197,25 @@ test("a stored sidecar moves to another cycle and is refitted there",async()=>{
   assert.equal(designFor(second.a).valid,true);
 });
 
-test("a stored sidecar with armor or parts sells as the sum of its pieces, each a quarter of its list price after damage",async()=>{
+test("a stored sidecar with armor or parts sells as the sum of its pieces, each at half its salvage value",async()=>{
   const {a,remove}=await sidecarCycle({metalFinish:"reflective"});
   // Heavy sidecar armor is $5 a point: plastic at 1x, reflective metal at 2.75x (#246).
   Object.assign(a.system.sidecarArmor.right,{value:3,max:6,metal:1,metalMax:2});
   a.system.installedArmor={};// set up by hand, so built without an armor record (#23)
   a.items.get("sidecarGun00001").system.durability.value=1;
   await remove();
-  const entry=stored(a),frame=(SIDECAR_FRAMES.heavySidecar.cost*(1+SIDECAR_SUSPENSIONS.improved.costFactor)+50)/4;
+  const entry=stored(a),frame=(SIDECAR_FRAMES.heavySidecar.cost*(1+SIDECAR_SUSPENSIONS.improved.costFactor)+50)/2;
   const quote=inventorySaleQuote(entry,{design:a.system.design,armor:a.system.armor});
-  assert.deepEqual(quote.lines.map(line=>[line.label,line.listPrice,line.price]),[
-    ["frame",frame*4,frame],
-    ["right plastic armor",30,3.75],// 6 points at $5, 3 of 6 left
-    ["right metal armor",27.5,3.44],// 2 points at $13.75, 1 of 2 left
-    [PRESETS.gun.name,1000,83.33]// the gun's hardware price, 1 of 3 DP
+  assert.deepEqual(quote.lines.map(line=>[line.label,line.listPrice,line.repairCost,line.price]),[
+    ["frame",frame*2,0,frame],
+    ["right plastic armor",30,150,0],// 6 points at $5; patching 3 holes at $50 costs more than the armor
+    ["right metal armor",27.5,250,0],// 2 points at $13.75; one reflective metal point costs $50 x 2.5 x 2 to reweld
+    [PRESETS.gun.name,1000,300,350]// the gun's hardware price; 2 hits cost three tenths to mend
   ]);
-  assert.equal(quote.price,Math.round((frame+3.75+3.44+83.33)*100)/100);
+  assert.equal(quote.price,Math.round((frame+350)*100)/100);
   assert.equal(saleRefusal(entry),null);
   const report=await command("sellInventory",a,{target:`stock:${entry.inventoryId}`});
-  assert.match(report,/sold Sidecar \(heavy, improved suspension, right side\) for \$[\d.]+, a quarter of each piece's list price after damage: frame .*right plastic armor \$3\.75 \(quarter of \$30, 3\/6 points\).*1\/3 DP/);
+  assert.match(report,/sold Sidecar \(heavy, improved suspension, right side\) for \$[\d.]+, half of each piece's list price less its repair: frame .*right plastic armor \$0 \(half of \$30 list price less \$150 repair, 3\/6 points\).*1\/3 DP/);
   assert.equal(fundsBalance(a.system.service),1000+quote.price);
   assert.equal(stored(a),undefined);
   const [log]=a.system.service.log.filter(record=>record.operation==="sale");
@@ -227,7 +227,7 @@ test("a bare stored sidecar sells as a frame",async()=>{
   await bare.remove();
   const frame=stored(bare.a);
   const quote=inventorySaleQuote(frame,{design:bare.a.system.design,armor:bare.a.system.armor});
-  assert.equal(quote.price,frame.system.cost/4);assert.equal(quote.lines,undefined);
+  assert.equal(quote.price,frame.system.cost/2);assert.equal(quote.lines,undefined);
 });
 
 test("a mounted part that can't be priced stops the whole sale",()=>{

@@ -21,6 +21,8 @@ import {characterSkill} from "../rules/characters.mjs";
 import {fundsBalance,withoutFunds} from "../rules/funds-ledger.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 import {inventorySaleQuote,saleVehicle} from "../rules/inventory-sale.mjs";
+import {DUELTRACK} from "../rules/engine-repair.mjs";
+import {worldPublications} from "./publications.mjs";
 import {STORED_ARMOR_KIND} from "../rules/armor-type-change.mjs";
 import {assertRefitRequester} from "../rules/refit-access.mjs";
 import {installStoredArmor} from "./armor-removal.mjs";
@@ -387,8 +389,8 @@ export async function clearStuckTransfer(actor,payload,user) {
   return `${entry.name}: stuck transfer cleared; the part stays in ${actor.name}'s parts inventory.`;
 }
 
-// GM only, between encounters (issue #236): sells one inventory entry for a quarter of its list price, scaled by its
-// DP (inventorySaleQuote). The credit's ledger entry, the entry's removal and the sale's log record are one actor
+// The vehicle's owner or the GM, between encounters: sells one inventory entry for half its salvage value, its list price
+// less the shop price of its repair (Classic p. 52; inventorySaleQuote). The credit's ledger entry, the entry's removal and the sale's log record are one actor
 // update, so the sale is its own idempotency marker: once saved, the entry is gone and a repeat is refused. Entries
 // being installed or transferred are refused. Resolved on the GM query queue, one command at a time.
 export async function sellInventory(actor,payload,state,user) {
@@ -402,15 +404,16 @@ export async function sellInventory(actor,payload,state,user) {
   const source=serviceCopy(actor),index=source.salvaged.findIndex(part=>part.inventoryId===payload.target.slice(6));
   if(index<0)throw new Error("The salvaged inventory entry has changed; select it again.");
   const entry=source.salvaged[index];
-  const {listPrice,condition,price,lines}=inventorySaleQuote(entry,saleVehicle(actor));
+  const {listPrice,condition,repairCost,salvageValue,price,lines}=inventorySaleQuote(entry,saleVehicle(actor,{tankRepair:worldPublications().has(DUELTRACK)}));
   // A stored sidecar sells as the sum of its frame, armor and mounted parts; each line is logged.
-  const lineText=line=>`${line.label} $${line.price} (quarter of $${line.listPrice}${line.condition.rated?`, ${line.condition.value}/${line.condition.max} ${line.unit}`:""})`;
+  const worth=({listPrice,repairCost})=>repairCost===null?"nothing, as it is destroyed":repairCost?`$${listPrice} list price less $${repairCost} repair`:`$${listPrice} list price`;
+  const lineText=line=>`${line.label} $${line.price} (half of ${worth(line)}${line.condition.rated?`, ${line.condition.value}/${line.condition.max} ${line.unit}`:""})`;
   const conditionText=lines?`combined: ${lines.map(lineText).join("; ")}`:condition.rated?`${condition.value}/${condition.max} DP`:"no DP rating";
   const txId=nextTransactionId();
   source.salvaged.splice(index,1);
-  source.log.push({operation:"sale",success:true,minutes:0,target:entry.name,inventoryId:entry.inventoryId,txId,listPrice,condition:conditionText,...(lines?{lines}:{}),amount:price,part:entry});
+  source.log.push({operation:"sale",success:true,minutes:0,target:entry.name,inventoryId:entry.inventoryId,txId,listPrice,repairCost,salvageValue,condition:conditionText,...(lines?{lines}:{}),amount:price,part:entry});
   const result=await privately(`The sale of ${entry.name} was not saved, so nothing was credited`,()=>applyFundsTransaction(actor,{txId,delta:price,kind:"sale",label:entry.name},{"system.service.salvaged":source.salvaged,"system.service.log":source.log}));
   if(result?.cancelled)throw new Error(`The sale of ${entry.name} was cancelled; nothing was credited.`);
-  if(lines)return `${actor.name}: sold ${entry.name} for $${price}, a quarter of each piece's list price after damage: ${lines.map(lineText).join("; ")}; service funds $${result.after}.`;
-  return `${actor.name}: sold ${entry.name} for $${price} (a quarter of its $${listPrice} list price${condition.rated?`, at ${condition.value}/${condition.max} DP`:", no DP rating"}); service funds $${result.after}.`;
+  if(lines)return `${actor.name}: sold ${entry.name} for $${price}, half of each piece's list price less its repair: ${lines.map(lineText).join("; ")}; service funds $${result.after}.`;
+  return `${actor.name}: sold ${entry.name} for $${price} (half of ${worth({listPrice,repairCost})}${condition.rated?`, at ${condition.value}/${condition.max} DP`:", no DP rating"}); service funds $${result.after}.`;
 }

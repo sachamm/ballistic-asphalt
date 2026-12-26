@@ -136,7 +136,8 @@ test("a failed installation leaves the paid engine in stock, and the taken-out e
 test("a taken-out engine sells by its own price",async()=>{
   const f=await gasCar();await f.engineOut();
   const [old]=stocked(f.a,"plant");
-  assert.deepEqual((({listPrice,price})=>({listPrice,price}))(inventorySaleQuote(old,saleVehicle(f.a))),{listPrice:6600,price:1650});
+  // Undamaged, so half its price (Classic p. 52).
+  assert.deepEqual((({listPrice,price})=>({listPrice,price}))(inventorySaleQuote(old,saleVehicle(f.a))),{listPrice:6600,price:3300});
 });
 
 test("a fuel tank is bought empty and a beam battery charged",async()=>{

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Issue #23, Sacha's ruling of 2026-12-24: after the build, armor points come off into the parts inventory with their
-// damage (as #236 stores removed parts) and sell at a quarter of their price scaled by the damage; stored armor goes
+// damage (as #236 stores removed parts) and sell for half of their price less the cost of patching them (Classic p. 52); stored armor goes
 // back on a vehicle with the same armor type. Classic p. 41: both are the armor repair roll (Medium), three points a
 // successful roll. The record of armor built and paid for moves with the points, so they can't be duplicated.
 import {test,beforeEach} from "node:test";
@@ -109,12 +109,13 @@ test("points taken off can't be typed back in: the record went down with them",a
   await assert.rejects(command("start",a),exceeds);
 });
 
-test("stored armor sells at a quarter of its price scaled by its damage (#236)",async()=>{
+test("stored armor sells for half of its price less the shop price of patching its holes (Classic p. 52)",async()=>{
   const {a,payload}=await car();
   a.system.armor.rear.max=4;a.system.armor.rear.value=1;a.system.installedArmor.body.rear.plastic=4;
   await takeOff(a,payload,{facing:"rear"});
   const [entry]=stored(a),before=fundsBalance(a.system.service);
-  const price=Math.round(entry.system.cost/4/3*100)/100;// 1 of 3 points intact
+  // 1 of 3 points intact: two holes at $50 each to patch.
+  const price=Math.round(Math.max(0,entry.system.cost-100)/2*100)/100;
   assert.match(await resolveGmQuery({action:"sellInventory",actorUuid:a.uuid,payload:{target:`stock:${entry.inventoryId}`}},{user:gm}),new RegExp(`\\$${price}`));
   assert.equal(fundsBalance(a.system.service),before+price);
 });
@@ -226,9 +227,9 @@ test("metal armor comes off named and priced by its finish, sells, and goes back
   await putOn(a,payload,entry);
   assert.deepEqual([a.system.armor.front.metalMax,a.system.armor.front.metal,a.system.installedArmor.body.front.metal],[4,3,4]);
   await command("build",a);
-  // A second removal sells at a quarter of its price.
+  // A second removal, undamaged, sells for half its price.
   await takeOff(a,payload,{layer:"metal",points:1});
-  const [one]=stored(a),before=fundsBalance(a.system.service),price=Math.round(one.system.cost/4*100)/100;
+  const [one]=stored(a),before=fundsBalance(a.system.service),price=Math.round(one.system.cost/2*100)/100;
   await resolveGmQuery({action:"sellInventory",actorUuid:a.uuid,payload:{target:`stock:${one.inventoryId}`}},{user:gm});
   assert.equal(fundsBalance(a.system.service),before+price);
 });
