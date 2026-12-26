@@ -51,6 +51,15 @@ test("built range change is an Easy job on one round",async()=>{
   await set(8,1);assert.equal(distanceRows(w)[1].range,8);
   assert.equal(a.system.service.log.at(-1).cost,0);assert.ok(a.system.service.minutes>0);
 });
+test("paid append preserves existing distances and defaults new rounds to three",async()=>{
+  const {a,w,set}=await car("launcherDistanceSmoke");
+  await set(6,1);await command("build",a);w.system.ammunition.value=9;
+  w.system.burstRanges=w.system.burstRanges.slice(1);
+  a.system.service={funds:100,minutes:0,log:[],salvaged:[],replacements:[]};
+  await command("loadRounds",a,{itemId:w.id,rounds:["launcherDistanceChaff"],paid:true});
+  assert.equal(distanceRows(w)[0].range,6);
+  assert.equal(distanceRows(w).at(-1).kind,"chaff");assert.equal(distanceRows(w).at(-1).range,3);
+});
 test("order is fixed in mixed feeds and independent in a spare magazine",()=>{
   const d=structuredClone(PRESETS.launcher.system);
   d.rounds=["launcherDistanceSmoke","launcherDistanceChaff"];d.burstRanges=[4,9];d.roundSelector=true;

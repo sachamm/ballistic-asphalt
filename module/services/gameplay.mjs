@@ -3717,6 +3717,10 @@ async function advancePhase(user,payload) {
   if(state.turn!==previousTurn&&state.reinforcementClock?.active)summaries.push(...await reinforcementClockOnNewTurn(state,{roll,rollReport}));
   await settleContacts(state,contactTokens);
   await saveEncounter(state);
+  // Plant explosions, drug effects and field contacts may cause fresh
+  // losses after the phase changes. The new phase must be live before
+  // automatic shots can commit against it.
+  if(watched.length)await answerLosses(watched,state,summaries);
   summaries.push(...reconciliationNotes(state));
   return `${summaries.join("; ")}${summaries.length?". ":""}Turn ${state.turn}, phase ${state.phase}.`;
 }
@@ -6222,6 +6226,7 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
     merge(result.weapon.id,result.patch);
     if(data.mount==="rear"&&!DROPPED_KINDS.includes(data.kind)&&openChute(actor.items.contents)) {
       const chute=liveChute(actor.items.contents);
+      if(items.has(chute.id))continue;
       merge(chute.id,{"system.durability.value":0,"system.chuteState":"packed"});
       note+=" Rear fire destroyed the open chute.";
     }

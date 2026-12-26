@@ -85,6 +85,17 @@ for(const die of [2,3])test("packed rear interception on "+die,async()=>{
   const {chute,a,hit}=await setup();fixed(die);hit();await phases(1);
   assert.equal(chute.system.durability.value,die===2?0:1);assert.equal(a.system.armor.rear.value,die===2?19:18);
 });
+test("a personal attack can target a packed chute at turret difficulty",async()=>{
+  const p=driver("Walker"),q=driver("Driver"),b=vehicle("Car",q);
+  p.system.pedestrian={pace:"stationary"};game.actors.push(p,q,b);
+  token(p,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;
+  await command("setupPersonal",p,{preset:"antiVehicleRifle"});
+  await command("preset",b,{preset:"dragChute"});const unit=b.items.at(-1);
+  await command("start");
+  const report=await command("personalAttack",p,{itemId:p.items.at(-1).id,targetUuid:target.uuid,targetType:"chute",modifier:10});
+  assert.match(report,/"location":-2/);assert.equal(saved.pending[0].chute,unit.id);
+  await phases(1);assert.equal(unit.system.durability.value,0);
+});
 test("a direct gun hit cannot tear an open chute, an area hit can",async()=>{
   const {chute,operate,shoot,hit}=await setup();await operate();await shoot();
   assert.equal(saved.pending[0].chute,chute.id);

@@ -36,6 +36,16 @@ test("deadman switch ignores a conscious injury, then fires on unconsciousness",
   hit();await command("next");assert.equal(p.system.health.value,2);assert.equal(w.system.ammunition.value,10);
   hit();await command("next");assert.equal(p.system.health.value,1);assert.equal(w.system.ammunition.value,9);
 });
+test("a plant blast in the new turn can trip a deadman switch after queue resolution",async()=>{
+  const {a,p,w,start}=await rig("deadmanSwitch");await start();
+  for(let n=0;n<4;n++)await command("next");
+  p.system.health.value=2;
+  const plant=a.items.find(item=>item.system.kind==="plant");
+  a.system.turnState.plantBlast={encounter:saved.id,turn:2,plant:plant.id};
+  const result=await command("next");
+  assert.equal(p.system.health.value,1);assert.equal(w.system.ammunition.value,9,result);
+  assert.equal(w.system.lastFired,saved.id+":2");
+});
 test("wiring is owned, requires the right target and unique weapons, and locks during play",async()=>{
   const {a,p,t,w,wire,payload,start}=await rig();
   await assert.rejects(execute({action:"wireTrigger",actorUuid:a.uuid,payload},observer),/own/);
