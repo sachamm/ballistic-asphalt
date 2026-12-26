@@ -61,6 +61,9 @@
 - The mine thrower can be bought loaded with napalm mines (Compendium,
   1990, pp. 34 and 81): $60 and 5 lb a mine, or $150 and 10 lb for the
   reinforced kind. A thrown counter acts as any napalm mine counter does.
+- One modification of an installed combustion engine can now be fitted or
+  taken off as a paid job (Compendium, 1990, pp. 52-53), without buying a
+  whole new engine. The sheet lists each change with its price and job.
 - An electric vehicle can now be changed to a combustion engine through the
   paid services: buy and fit a fuel tank, salvage the power unit, then buy the
   engine. The sheet offers the tank to an electric vehicle and lists the

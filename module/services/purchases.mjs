@@ -11,7 +11,8 @@ import {FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_COR
 import {bodyFacings} from "../rules/armor-locations.mjs";
 // A section's armor places: a long body's ten for the body (Compendium 1990 p. 63), six otherwise.
 const sectionFacings=(design,section)=>section==="sidecar"?FACINGS:bodyFacings(design?.body);
-import {ENGINE_MODS,ENGINE_MOD_NAMES,GAS_SOURCE,beamBatteryPart,engineModSource,fuelTankItem,fuelTankPart,isGasEngine} from "../rules/gasoline.mjs";
+import {ENGINE_MODS,ENGINE_MOD_NAMES,GAS_SOURCE,beamBatteryPart,engineModSource,engineRuined,fuelTankItem,fuelTankPart,gasEngineOf,isGasEngine} from "../rules/gasoline.mjs";
+import {engineModChange} from "../rules/engine-mod-change.mjs";
 import {boostBottlePart} from "../rules/engine-boost.mjs";
 import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,originalEnginePlan,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,sidecarFramePart,sidecarFrameQuote,suspensionKitPart,suspensionUpgradeQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
@@ -476,6 +477,52 @@ export async function changeArmorType(actor,payload,state,user,roll,designFor,re
 // with its own damage. The design check, the funds check and the roll come first; then the new design, the new
 // tires, the stored old tires, the service log and the payment's ledger entry are one actor update, so a change is
 // applied once or not at all. Resolved by the active GM on the one-at-a-time query queue.
+// One modification of the installed engine fitted or taken off (Compendium 1990 pp. 52-53; issue #28). The dice are
+// rolled first, the vehicle is read again, and the design, the engine item, the log and the payment are one update.
+export function engineModChangeRequest(actor,payload={}) {
+  const design=actor.system.design,engine=gasEngineOf(actor.items.contents);
+  if(!isGasEngine(design.plant)||!engine)throw new Error("Engine modifications are changed on an installed combustion engine.");
+  if(engineRuined(engine)||engine.system.durability.value<=0)throw new Error("Repair or replace the engine before changing its modifications.");
+  const mods=Array.isArray(engine.system.gas.mods)?engine.system.gas.mods:[];
+  // The engine the vehicle was built with, when this is still that engine.
+  const slot=originalAccessoryPlan(actor).slots?.find(entry=>entry.key.startsWith('["plant"')),named=slot?JSON.parse(slot.key):null;
+  const plan=engineModChange({engine:engine.system.gas.engine,mods,mod:payload.mod,fit:payload.fit!==false&&payload.fit!=="false",original:named?.[1]===engine.system.gas.engine?named.slice(2):null});
+  return {plan,engine};
+}
+export async function changeEngineMod(actor,payload,state,user,roll,designFor,recalculate) {
+  const {person,tools}=purchaseContext(actor,payload,state,user);
+  requireAllowedSource("An engine modification",GAS_SOURCE,worldPublications());
+  const {plan}=engineModChangeRequest(actor,payload);
+  // A modification from another book needs that book too, to be fitted.
+  if(plan.fit&&engineModSource(plan.mod))requireAllowedSource(ENGINE_MOD_NAMES[plan.mod],engineModSource(plan.mod),worldPublications());
+  const proposed=designFor(undefined,{design:{engineMods:plan.mods}});
+  if(!proposed.valid)throw new Error(proposed.errors.join(" "));
+  const skill=characterSkill(person.system,"mechanic"),wounded=person.system.health.value===2;
+  maintenanceRequirements({skill,difficulty:plan.difficulty,tools,wounded});
+  const insufficient=`To ${plan.label} costs $${plan.total} from the vehicle's service funds.`;
+  if(fundsBalance(actor.system.service)<plan.total)throw new Error(insufficient);
+  const {tools:used,portableShop}=await resolvePortableShop(actor,person,tools,roll);
+  const attempt=maintenanceAttempt({skill,difficulty:plan.difficulty,tools:used,dice:(await roll("2d6")).total,wounded});
+  // Read again after the rolls; the update is built from this read with no wait before it is saved.
+  const {plan:again,engine}=engineModChangeRequest(actor,payload);
+  if(again.total!==plan.total||again.mods.join()!==plan.mods.join())throw new Error("The engine changed while the job was being rolled; nothing was changed. Try again.");
+  const checked=designFor(undefined,{design:{engineMods:again.mods}});
+  if(!checked.valid)throw new Error(`The vehicle changed while the job was being rolled, and the design no longer passes; nothing was changed. ${checked.errors.join(" ")}`);
+  const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
+  service.log??=[];service.minutes=(service.minutes??0)+attempt.minutes;
+  const txId=nextTransactionId(),label=`Engine: ${again.label}`;
+  const entry={operation:"changeEngineMod",target:label,mechanicId:person.id,tools:used,...(portableShop?{portableShop}:{}),success:attempt.success,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes};
+  service.log.push(attempt.success?{...entry,txId,cost:again.total,unitCost:again.base,retrofitCost:again.surcharge}:{...entry,cost:0});
+  // The original engine is written into the plan before its modifications change.
+  const effects=attempt.success?{"system.design.engineMods":again.mods,"system.originalAccessories":originalAccessoryPlan(actor),items:[{_id:engine.id,system:{gas:{mods:again.mods}}}]}:{};
+  const saved=await privately("The engine job was not saved, so nothing was charged",()=>applyFundsTransaction(actor,{txId,delta:attempt.success?-again.total:0,kind:"purchase",label,insufficient},{"system.service":service,...effects}));
+  if(!saved||saved.cancelled)throw new Error("The engine job was cancelled before it was saved, so nothing was charged.");
+  const shop=portableShopReport(portableShop);
+  if(!attempt.success)return `The job to ${again.label} failed (${attempt.total} against ${attempt.threshold}); ${attempt.minutes} service minutes${shop}. Nothing was charged.`;
+  await recalculate();
+  return `Engine: ${again.label}, for $${again.total}${again.surcharge?`, including $${again.surcharge} retrofit surcharge`:""}; ${attempt.minutes} service minutes${shop}.`;
+}
+
 export async function changeTireType(actor,payload,state,user,roll,designFor,recalculate) {
   const {person,tools}=purchaseContext(actor,payload,state,user);
   const plan=tireTypeChange(actor.system.design,actor.system.tires,payload);
