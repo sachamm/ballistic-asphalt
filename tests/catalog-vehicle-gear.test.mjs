@@ -9,7 +9,7 @@ import {construction} from "../module/rules/construction.mjs";
 import {equipmentGateFor,auditEquipmentPresets} from "../module/rules/equipment-gating.mjs";
 import {burstSpecification} from "../module/rules/weapon-effects.mjs";
 import {weaponDeclarationClass} from "../module/rules/weapon-declaration.mjs";
-import {allowedPublications,publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
+import {allowedPublications,militaryOf,presetListLabel,publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene} from "./support/gameplay-fixture.mjs";
 
 const BOOK="catalog-from-hell-1992";
@@ -36,8 +36,17 @@ test("each weapon carries its entry's numbers and totals to the table's loaded c
     assert.equal(data.weight+data.ammunition.max*data.ammoWeight,loadedWeight,key);
     assert.deepEqual([...equipmentGateFor(key).readyActions],["standardFire"],key);
   }
-  // The same weapons loaded with another round are separate entries (tests/catalogue-rounds.test.mjs).
-  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].type==="weapon"&&sourceOf(PRESETS[key]).publication===BOOK&&!PRESETS[key].flags["ballistic-asphalt"].ammunition).sort(),Object.keys(WEAPONS).sort());
+  // The same weapons loaded with another round are separate entries (tests/catalogue-rounds.test.mjs);
+  // heavyRotary and autoGrenadeLauncher have their own behavioral suites.
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].type==="weapon"&&sourceOf(PRESETS[key]).publication===BOOK&&!PRESETS[key].flags["ballistic-asphalt"].ammunition).sort(),[...Object.keys(WEAPONS),"autoGrenadeLauncher","heavyRotary"].sort());
+  assert.equal(militaryOf(PRESETS.lightGun),false);
+  assert.equal(militaryOf(PRESETS.heavyGun),false);
+  assert.equal(militaryOf(PRESETS.heavyRotary),false);
+  assert.equal(militaryOf(PRESETS.heavyRecoilless),true);
+  assert.equal(militaryOf(PRESETS.superRocket),true);
+  assert.equal(militaryOf(PRESETS.autoGrenadeLauncher),true);
+  assert.equal(presetListLabel(PRESETS.heavyRecoilless),"Heavy recoilless rifle · Military · Catalog from Hell p. 22");
+  assert.equal(presetListLabel(PRESETS.superRocket),"Super rocket · Military · Catalog from Hell p. 23");
   assert.equal(auditEquipmentPresets().ok,true);
 });
 

@@ -21,7 +21,7 @@ const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>[BOO
 
 test("explosive rounds cost and weigh twice a plain shot, keep the gun's damage, and are sold for the machine guns only",()=>{
   assert.deepEqual(EXPLOSIVE_ROUND_SOURCE,{publication:BOOK,page:80});
-  assert.deepEqual(AMMUNITION_VARIANTS.explosiveRounds.weapons,["gun","rotary","lightGun","heavyGun"]);
+  assert.deepEqual(AMMUNITION_VARIANTS.explosiveRounds.weapons,["gun","rotary","lightGun","heavyGun","heavyRotary"]);
   // The list on p. 34 prints the same per-shot numbers.
   for(const [key,base,cost,weight] of [["gunExplosiveRounds","gun",50,5],["rotaryExplosiveRounds","rotary",70,10]]) {
     const data=PRESETS[key].system,plain=PRESETS[base].system;
@@ -33,7 +33,7 @@ test("explosive rounds cost and weigh twice a plain shot, keep the gun's damage,
     assert.equal(weaponDeclarationClass(data),weaponDeclarationClass(plain));assert.notEqual(weaponType(data),weaponType(plain));
   }
   // The 1992 catalogue's two guns carry that book's page (tests/catalogue-rounds.test.mjs).
-  assert.deepEqual(Object.keys(PRESETS).filter(key=>explosiveRound(PRESETS[key].system)).sort(),["gunExplosiveRounds","heavyGunExplosiveRounds","lightGunExplosiveRounds","rotaryExplosiveRounds"]);
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>explosiveRound(PRESETS[key].system)).sort(),["gunExplosiveRounds","heavyGunExplosiveRounds","heavyRotaryExplosiveRounds","lightGunExplosiveRounds","rotaryExplosiveRounds"]);
   assert.equal(explosiveRound(PRESETS.gun.system),false);assert.equal(explosiveRound(undefined),false);
   assert.equal(explosiveRound(tripodWeapon("gunExplosiveRounds").system),true,"a tripod gun keeps the rounds' burst");
 });
