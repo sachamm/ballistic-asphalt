@@ -2587,7 +2587,7 @@ function recordSheet(Base) {
         canFitRadio:document.type==="driver"&&Boolean(carriedRadio(document.items.contents,"radioDetonator")),
         wiredExplosives:document.type==="driver"&&state.active?(state.explosives??[]).filter(entry=>entry.trigger==="wired"&&entry.actor===document.uuid).map(entry=>({id:entry.id,label:`${entry.name} (${entry.wireLength}" wire)`})):[],
         explosivePending:(state.explosives??[]).filter(entry=>entry.actor===document.uuid).map(entry=>entry.trigger==="radio"?entry.name+" (radio)":entry.trigger==="wired"?`${entry.name}: wired (${entry.wireLength}" wire)`:`${entry.name}: ${entry.delay}-s timer (turn ${Math.floor(entry.detonatesAt/5)+1}, phase ${entry.detonatesAt%5+1})`).join("; "),
-        grenadePending:(state.grenades??[]).filter(grenade=>grenade.actor===document.uuid).map(grenade=>{if(grenade.heldBy===document.uuid)return `${grenade.type}: in hand; goes off at the end of this phase`;const lands=grenade.fuse==="timer"?Math.min(grenade.landsAt,grenade.detonatesAt):grenade.landsAt;return `${grenade.type}: ${grenade.status}; lands turn ${Math.floor(lands/5)+1}, phase ${lands%5+1}; ${grenade.fuse==="impact"?"impact fuse":`timer ends turn ${Math.floor(grenade.detonatesAt/5)+1}, phase 5`}`;}).join("; "),
+        grenadePending:(state.grenades??[]).filter(grenade=>(grenade.radioOwner??grenade.actor)===document.uuid).map(grenade=>{if(grenade.heldBy===document.uuid)return `${grenade.type}: in hand; goes off at the end of this phase`;const lands=grenade.fuse==="timer"?Math.min(grenade.landsAt,grenade.detonatesAt):grenade.landsAt;return `${grenade.type}: ${grenade.status}; lands turn ${Math.floor(lands/5)+1}, phase ${lands%5+1}; ${grenade.fuse==="impact"?"impact fuse":grenade.fuse==="radio"?"radio trigger":`timer ends turn ${Math.floor(grenade.detonatesAt/5)+1}, phase 5`}`;}).join("; "),
         hasPortableExtinguisher:document.type==="driver"&&document.items.some(item=>item.system.kind==="personalExtinguisher"),
         aquatic:document.type==="driver"?aquaticPanel(document,state):null,
         personalPending:document.system.personalOperation?.encounter?`${Math.max(0,document.system.personalOperation.at-phaseStamp(state))} phases of ${document.system.personalOperation.kind==="portableKit"?(document.items.get(document.system.personalOperation.item)?.system.kind==="personalFieldRadio"?"changing the field radio":"changing the medical kit"):document.system.personalOperation.kind===SWIM_FINS_KIND?"changing swim fins":document.system.personalOperation.kind===GYRO_RELOAD_KIND?"reloading a gyroslugger":document.system.personalOperation.kind==="backpackStorage"?"backpack access":document.system.personalOperation.kind==="grenadeSetting"?"setting a grenade timer":document.system.personalOperation.kind==="grenadeBox"?"taking a grenade from cargo":document.system.personalOperation.kind==="ammoBoxMagazine"?"taking a magazine from cargo":"reloading"} remain; ${document.system.personalOperation.kind==="grenadeSetting"&&document.system.onFoot===false?"driving stays available, other actions are unavailable":"other actions are unavailable"}.`:null,
@@ -2976,10 +2976,12 @@ function radioChoices(person,state) {
         Number.isFinite(c.position?.x)&&Number.isFinite(c.position?.y)?c.position.x.toFixed(2)+", "+c.position.y.toFixed(2):"check placement";
       return {chargeId:c.id,label:c.name+" at "+location};
     });
-  for(const g of (state.grenades??[]).filter(entry=>entry.scene===scene.id&&entry.fuse==="radio"&&entry.status==="landed"&&(entry.radioOwner??entry.actor)===person.uuid)) {
-    const carrier=g.insideVehicle&&scene.tokens.contents.find(t=>t.actor?.uuid===g.insideVehicle&&t.actor);
-    const location=carrier?`inside ${carrier.actor.name}`:Number.isFinite(g.position?.x)&&Number.isFinite(g.position?.y)?`${g.position.x.toFixed(2)}, ${g.position.y.toFixed(2)}`:"landed";
-    choices.push({grenadeId:g.id,label:`${g.type} grenade at ${location}`});
+  if(worldPublications().has(GRENADE_RADIO_TRIGGER_SOURCE.publication)) {
+    for(const g of (state.grenades??[]).filter(entry=>entry.scene===scene.id&&entry.fuse==="radio"&&entry.status==="landed"&&(entry.radioOwner??entry.actor)===person.uuid)) {
+      const carrier=g.insideVehicle&&scene.tokens.contents.find(t=>t.actor?.uuid===g.insideVehicle&&t.actor);
+      const location=carrier?`inside ${carrier.actor.name}`:Number.isFinite(g.position?.x)&&Number.isFinite(g.position?.y)?`${g.position.x.toFixed(2)}, ${g.position.y.toFixed(2)}`:"landed";
+      choices.push({grenadeId:g.id,label:`${g.type} grenade at ${location}`});
+    }
   }
   for(const token of scene.tokens.contents) {
     const car=token.actor;

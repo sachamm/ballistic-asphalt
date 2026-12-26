@@ -59,7 +59,7 @@ export function insideGrenadeRows({sheetId,person,state,actors=[]}) {
   if(!state?.active||person?.type!=="driver"||representedOnFoot(person.system,Boolean(state.participants?.includes(person.uuid))))return [];
   const carrier=quietly(()=>occupiedVehicleRefusal(person,state,actors,"throwing a grenade out of it").carrier);
   if(!carrier?.uuid)return [];
-  return (state.grenades??[]).filter(grenade=>grenade.insideVehicle&&grenade.insideVehicle===carrier.uuid).map(grenade=>({id:grenade.id,label:`Live ${grenade.type} grenade inside ${carrier.name}; ${grenade.fuse==="impact"?"impact fuse":`timer ends turn ${Math.floor(grenade.detonatesAt/5)+1}, phase 5`}`,
+  return (state.grenades??[]).filter(grenade=>grenade.insideVehicle&&grenade.insideVehicle===carrier.uuid).map(grenade=>({id:grenade.id,label:`Live ${grenade.type} grenade inside ${carrier.name}; ${grenade.fuse==="impact"?"impact fuse":grenade.fuse==="radio"?"radio trigger":`timer ends turn ${Math.floor(grenade.detonatesAt/5)+1}, phase 5`}`,
     helpId:`${sheetId}-grenade-out-unavailable-${grenade.id.replace(/[^A-Za-z0-9_-]/g,"-")}`,unavailable:quietly(()=>weaponUseRefusal(person.system)??vehicleThrowRefusal(person,state,actors))}));
 }
 

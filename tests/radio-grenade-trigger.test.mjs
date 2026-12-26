@@ -153,11 +153,19 @@ test("a radio-triggered grenade in flight cannot be signaled until it lands, and
   saved.grenades[0].landsAt=999;
   await assert.rejects(command("radioSignal",op,{grenadeId}),/Wait for the radio-triggered grenade to land/);
 
-  // Simulate natural 2-3 drop inside vehicle, then passenger throws it out: original thrower retains radioOwner!
+  // Simulate natural 2-3 drop inside vehicle, then passenger throws it out: original thrower retains radioOwner and can detonate it after landing!
   saved.grenades[0].status="landed";
   saved.grenades[0].insideVehicle=car.uuid;
   saved.grenades[0].position={x:3.0,y:3.0};
   const outText=await command("throwOutGrenade",mate,{grenadeId,firingSide:"left",x:1.5,y:3.0});
   assert.match(outText,/radio trigger remains live/);
   assert.equal(saved.grenades[0].radioOwner,op.uuid);
+  // Once landed, original owner signals and detonates the smoke grenade, placing a smoke cloud!
+  saved.grenades[0].status="landed";
+  saved.grenades[0].position={x:1.5,y:3.0};
+  queueRolls([6]);
+  const smokeBoom=await command("radioSignal",op,{grenadeId});
+  assert.match(smokeBoom,/smoke grenade: 1-inch field placed/);
+  assert.equal(saved.grenades.length,0);
+  assert.equal(scene.drawings.contents.length,1);
 });
