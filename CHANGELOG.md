@@ -157,6 +157,11 @@
   cab and on the bed, and their firing arcs (Compendium 1990 pp. 60-62). Trucks
   are not offered yet; their rules in play come next.
 
+- Ten-wheel trucks under fire and in a crash (#28, still unoffered): a hit
+  crosses the cab or the bed alone and reaches only what that section holds; a
+  ram or a scrape lands on the cab or the bed by where the cab ends; weapons
+  fire from their own section; a truck that loses control braking goes to the
+  second crash table.
 - Truck combustion engines and the truck turbocharger are built for buses:
   four engines rated by the weight they move, with fuel, tanks, faults and
   mileage as for a car engine. Buses are still not offered in the designer.

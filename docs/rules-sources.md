@@ -10779,12 +10779,41 @@ recommendation on edge cases.*
      half of a bus or a trailer only.
 
 **Not built, before a truck can be offered.**
-- The hit path in play: aiming at a truck's twelve places, damage through the cab or the bed, and bed cargo.
 - An open bed shedding its load, the tipping bed's raising and lowering, and the armored box on an open bed
   (weapons on an open bed are refused until then).
-- Doors in the back of a cab (p. 61), and the braking crash on Crash Table 2 (p. 18).
+- Doors in the back of a cab (p. 61).
 - Weapon pods on a cab or a bed, and a check of every other accessory against a truck (bunks among them).
 - The designer and sheet controls, and the paid services for a truck's tires, plant and bed.
+
+## Ten-wheel trucks under fire and in a crash, December 25, 2026 (Issue #28)
+
+Compendium 1990 pp. 18 and 60-62. Trucks stay unoffered (`TRUCKS_OFFERED`). The readings below were decided under
+Sacha's standing instruction of 2026-12-25 on edge cases.
+
+192. *A truck's cab and bed are crossed apart.* A hit on a place of the cab reaches only what the cab holds and
+     leaves by the cab's far place; the same holds for the bed. From the cab's front the far place is the cab's
+     back, and from the bed's back it is the bed's front. A side, top or underbody leaves by its own section's
+     opposite, as on a bus.
+193. *What each section holds.* The cab holds its weapons, the power plant, the crew and passengers and the fuel
+     tank. The bed holds its weapons and the cargo. Nobody rides in the bed and no part of the plant is there, so a
+     hit through the bed reaches weapons and cargo only. A hit through a top reaches the turret of that section.
+194. *A contact on a truck's side is on the cab or the bed by where the cab ends.* The cab is the front third of
+     the counter (reading 176); a contact exactly at the join counts as the cab. Collisions with vehicles, walls
+     and pedestrians use this, and reports name the place as the cab's or the bed's.
+195. *A bare cab has no bed to strike.* Behind the cab there is only its frame: a contact on that length of a side
+     counts on the cab's side, and one from behind counts on the cab's back. A bed place cannot be named for a
+     bare cab, in a collision or as the place damage is applied to; the cab's back is judged and drawn as the
+     counter's rear face.
+196. *A weapon fires from the middle of its own section's side.* A cab side weapon's firing point is the middle of
+     the cab's side and a bed side weapon's the middle of the bed's side; the cab's back and the bed's front fire
+     from the join.
+197. *The cab's turret cannot fire back past a tall bed* (reading 184), and the message names the bed. The bed's
+     turret fires all round.
+198. *Braking.* A truck that loses control through braking goes to the second crash table where other vehicles go
+     to the first (p. 18). Only a control loss that comes from braking is moved; every other check keeps its own
+     table.
+199. *Terrain and repair.* Where a rule asks for the front or back armor of a vehicle as a whole, the bed's front
+     counts with the front and the cab's back with the back. Repair lists the twelve places by their truck names.
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 

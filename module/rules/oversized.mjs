@@ -93,6 +93,8 @@ export function busDesignerChoices(design={}) {
     flag:name=>BUS_DESIGN_FLAGS.includes(name)||Boolean(design[name]),wheels:OVERSIZED_WHEELS};
 }
 export const isTruckCab=body=>Object.hasOwn(TRUCK_CABS,body);
+// A ten-wheel truck that loses control braking goes to the second crash table, not the first (p. 18).
+export const TRUCK_BRAKING_CRASH_TABLE=2;
 // Whether the designer offers the truck cabs. Off until the whole set of truck rules works in play.
 export const TRUCKS_OFFERED=false;
 // Our own names for the cabs and the beds.
