@@ -11986,12 +11986,40 @@ along their fixed lines. After the vehicle's first build only the GM fits or rem
 
 **Not built.**
 - The rocket types the page excludes (surface-to-air, radar-guided and wire-guided) are not in the catalogue.
-- The reactive web's reply before guided rockets land (p. 86).
+- External mounting points for the p. 86 sensor. See the armor implementation below.
 
 Saved worlds are unchanged: the new fields are off on every existing item, and a volley without a tuned laser
 and guided rockets is worked out exactly as before.
 
 Tests: `tests/laser-guidance.test.mjs`.
+
+## Laser response sensors on armor (issue #27, December 26, 2026)
+
+The 1990 Compendium image on p. 86 gives a price of $100 per sensor and
+no weight or space. The sensor covers one location. A direct laser strike
+signals its connections. Resolve the beam damage before the response and
+the response before rockets can follow the beam. Direct fire has no aim.
+
+- We use one point as an intact flag. Losing both armor layers at the
+  location destroys the sensor. The sensor and the weapons must survive
+  the hit to respond. Choose the location and connections before the
+  encounter. Direct connections have no surcharge in this entry.
+- A targeting beam can trigger the sensor without doing damage. A weapon
+  fires along its mount or lays its usual field. A computer gunner passes
+  the signal to its eligible weapons. Multiple connections cannot make a
+  weapon fire twice. Existing automatic schedules retain their weapons.
+  The crew spends no action. Normal ammunition and energy costs apply.
+- A screen must actually cross the guiding line in three dimensions.
+  A screen behind the target, a failed placement or an empty dispenser
+  cannot cancel the rockets. Infrared beams retain their cloud handling.
+  When the line closes, discard only the rockets following that beam,
+  including any burst hits on bystanders. The rounds are still spent. The phase report
+  supersedes the initial attack rolls.
+- External sensors, turret and special aimed responses, additional beam
+  sweeps of a split salvo and nonweapon connections remain separate.
+  The GM resolves ambiguous counters or interrupted responses.
+
+See tests/laser-web.test.mjs and tests/catalogue-round-trip.test.mjs.
 
 ## Flame clouds, December 25, 2026 (Issue #27, step 7)
 
