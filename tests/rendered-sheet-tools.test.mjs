@@ -219,6 +219,15 @@ test("the other windows' fixtures name real templates, hold plain data and copy 
   assert.match(chat,/^<ol class="chat-log" data-audit-root data-host/);
 });
 
+test("the terrain form's fixture fills everything its template reads",()=>{
+  // A list left out renders empty, and the check then measures a control nobody sees (22 px wide, #15).
+  const template=readFileSync(new URL("../templates/terrain-region-config.hbs",import.meta.url),"utf8"),context=WINDOWS["terrain for a region"].context();
+  const read=path=>path.split(".").reduce((value,key)=>value?.[key],context);
+  const paths=[...new Set(template.match(/\b(?:ids|view\.show|view\.values)\.[a-zA-Z]+/g))];assert.ok(paths.length>40);
+  assert.deepEqual(paths.filter(path=>read(path)===undefined),[]);
+  for(const path of paths.filter(path=>path.endsWith("Options")))assert.ok(read(path).length>1,path);
+});
+
 test("a Tab stop on the host's own element is counted and reported, and its ring is not judged",()=>{
   const walk=forward=>({check:"keyboard",expected:["a","b","c"],forward,backward:[2,1,0]});
   const browserRing={outline:{style:"auto",width:1,offset:0,color:"#101010"}};
