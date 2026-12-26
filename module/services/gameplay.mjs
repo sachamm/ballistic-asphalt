@@ -4417,10 +4417,11 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const lightShot=ground&&data.flare===true;
   if(thrownMine(data)&&!ground)throw new Error("Aim the mine thrower at a ground square. Mines thrown at a vehicle are not supported yet.");
   // A burst weapon may be aimed at a ground square, to reach the people near it with its burst (Classic p. 27; #574).
-  const directObject=object&&data.kind!=="projectedSpikes"&&!groundFieldOf(data)&&!thrownMine(data)&&!lineCounters&&!lightShot;
-  const groundBurst=ground&&!object&&Boolean(data.burst)&&data.kind!=="projectedSpikes"&&!groundFieldOf(data)&&!thrownMine(data)&&!lineCounters&&!lightShot&&!explosiveRound(data)&&!guidedRocket(data);
+  const pointEffect=data.kind==="projectedSpikes"||groundFieldOf(data)||thrownMine(data)||lineCounters||lightShot;
+  const directObject=object&&!pointEffect;
+  const groundBurst=ground&&!object&&!pointEffect&&Boolean(data.burst)&&!explosiveRound(data)&&!guidedRocket(data);
   if(groundBurst&&!burstSpecification(data).radius)throw new Error("Set this custom weapon's verified burst radius before aiming it at the ground.");
-  if(ground&&!object&&data.kind!=="projectedSpikes"&&!groundFieldOf(data)&&!thrownMine(data)&&!lineCounters&&!lightShot&&!groundBurst)throw new Error("This weapon has no supported ground effect.");
+  if(ground&&!object&&!pointEffect&&!groundBurst)throw new Error("This weapon has no supported ground effect.");
   if(lineCounters&&!ground)throw new Error(`Choose a ground point: a ${cloudStreamer(data)?"gas streamer":"smoke rocket"} lays its line from the vehicle's side toward that point.`);
   // A spike counter must lie on the scene; a smoke line's point gives only a direction and may be any point.
   const point=!ground?null:lineCounters?{x:finite(payload.groundX,"Ground X"),y:finite(payload.groundY,"Ground Y"),rotation:0}:lightShot?{x:finite(payload.groundX,"Ground X",{min:0,max:source.parent.width?source.parent.width/tokenPose(source).scale:Infinity}),y:finite(payload.groundY,"Ground Y",{min:0,max:source.parent.height?source.parent.height/tokenPose(source).scale:Infinity}),rotation:0}:(edge=>({x:finite(payload.groundX,"Ground X",{min:edge,max:source.parent.width?source.parent.width/tokenPose(source).scale-edge:Infinity}),y:finite(payload.groundY,"Ground Y",{min:edge,max:source.parent.height?source.parent.height/tokenPose(source).scale-edge:Infinity}),rotation:0}))(groundFieldOf(data)?GROUND_FIELD_SIZE/2:thrownMine(data)?THROWN_MINE_SIZE/2:groundBurst||directObject?0:0.25);

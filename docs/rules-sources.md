@@ -12016,13 +12016,15 @@ Source: Compendium, second edition (1990), pp. 87 and 89. Each number was read f
     walls bound the line of fire. Neither is treated as a separate target.
   - Count each mine or spike field as one solid counter, including plates, dummies and beacons. Skip spent or
     expired fields. Smoke, liquids, ice on the road and chaff are surface or visibility effects. Ignore grenade
-    markers regardless of how large the marker looks.
+    markers regardless of how large the marker looks. Neither sensor detects hidden Regions or Drawings.
+    Submerged mines and spikes still work on contact without being revealed by a targeting report.
   - For the size comparison use ten actual inches as the approximate diameter of a basketball. A counter must
     exceed it along at least one dimension. Measure the map bounds of a Region, or the sides of a field, with
     15 feet to the tabletop inch. Only tagged counters with readable shapes are considered.
   - Aim at the center of a rectangular counter. For another outline, use the interior point used for carrying
     obstacles. A direct shot treats the object as stationary with no special size or location modifier. A miss
-    does not scatter. Weapons that lay a field still use their own placement rules.
+    does not scatter. Weapons that lay a field still use their own placement rules. Guided missiles cannot
+    be connected. A laser-guided rocket fired automatically has no guiding beam and misses as usual.
   - Hits burst as usual. Direct damage reduces a fixed obstacle's DP after the shot is spent. At zero it loses
     its terrain tag. Damage to beacon mines counts toward their usual dispersal. The other counters have no DP
     to deduct and stay in place. Shooting an ordinary mine field does not set it off.

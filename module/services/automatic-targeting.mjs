@@ -20,12 +20,14 @@ export function targetingObjects(source,scale,state,zones) {
   for(const region of regions) {
     const point=atadRegionPoint(region);if(!point)continue;
     const {id,name,kind}=region;
-    const fixed=kind==="fixedObstacle"?{snapshot:terrainTagRecord(scene.regions.get(id))}:{};
+    const document=scene.regions.get(id);
+    if(!document||document.hidden)continue;
+    const fixed=kind==="fixedObstacle"?{snapshot:terrainTagRecord(document)}:{};
     objects.push({uuid:`Scene.${scene.id}.Region.${id}`,id,name,kind,point,...fixed});
   }
   for(const zone of zones) {
     const {drawing,data,pose}=zone;
-    if(!atadSolidField(zone)||mineGoneOff(scene,drawing,state))continue;
+    if(drawing.hidden||!atadSolidField(zone)||mineGoneOff(scene,drawing,state))continue;
     const name=spikePlate(data.kind,data.load)?"spike plate":data.kind==="spikes"?"spikes":data.kind==="improvedMine"?"improved mines":"mines";
     const beacon=isBeaconField(data)?{beacon:{scene:scene.id,id:drawing.id,key:mineFieldKey(scene,drawing)}}:{};
     objects.push({uuid:`Scene.${scene.id}.Drawing.${drawing.id}`,name,kind:data.kind,point:{x:pose.x,y:pose.y},...beacon});
@@ -37,7 +39,7 @@ export function targetingObjects(source,scale,state,zones) {
 export async function hitTargetingObstacle({scene,object,damage}) {
   try {
     const region=scene.regions.get(object.id);
-    if(!region||terrainTagRecord(region)!==object.snapshot)throw new Error("the obstacle changed");
+    if(!region||region.hidden||terrainTagRecord(region)!==object.snapshot)throw new Error("the obstacle changed");
     const terrain=region.toObject(true).flags["ballistic-asphalt"].terrain,dp=Math.max(0,terrain.dp-damage);
     await configureTerrainRegion(region,dp?{...terrain,dp}:null,game.user,{snapshot:object.snapshot});
     return dp?`${object.name}: DP ${terrain.dp} to ${dp}.`:`${object.name} destroyed, fixed obstacle tag removed.`;

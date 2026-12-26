@@ -153,9 +153,20 @@ test("excluded fields and a grenade marker never enter the sensor history (#594)
   dropped("oil",2);dropped("smoke",4);
   const spent=dropped("mine",2);spent.flags[ID][SPENT_MINE_FLAG]=true;
   dropped("spikes",3).levels=["anotherLevel"];
+  dropped("mine",4).hidden=true;
+  solid("obstacle",3).hidden=true;
   roadDrawing({x:400,y:2800,shape:{width:50,height:50},flags:{[ID]:{grenade:{}}}});
   assert.doesNotMatch(String(await phases(1)),/Automatic targeting/);
   assert.deepEqual(f.seen(),[]);assert.equal(f.weapon.system.ammunition.value,f.rounds);
+});
+
+test("a hidden mine still triggers on contact although it cannot draw fire (#594)",async()=>{
+  const f=await watchObjects({before:()=>{dropped("mine",1.25).hidden=true;}});
+  assert.deepEqual(f.seen(),[]);
+  f.a.system.speed=10;
+  const report=await command("move",f.a,{tokenUuid:f.source.uuid,kind:"straight",distance:1});
+  assert.match(report,/mines: direct contact; .*detonated/);
+  assert.equal(scene.drawings.length,0);
 });
 
 test("an obstacle hidden behind smoke cannot draw laser-directed fire (#594)",async()=>{
@@ -168,6 +179,20 @@ test("a direct shot saves a fixed obstacle's DP without queuing an actor hit (#5
   const f=await watchObjects(),block=solid("fixedObstacle",3,{dp:7});
   assert.match(String(await phases(1)),/Road fixedObstacle: DP 7 to 4/);
   assert.equal(block.flags[ID].terrain.dp,4);
+  assert.equal(f.weapon.system.ammunition.value,f.rounds-1);
+});
+
+test("a fixed obstacle reduced to zero loses its terrain tag (#594)",async()=>{
+  await watchObjects();const block=solid("fixedObstacle",3,{dp:3});
+  assert.match(String(await phases(1)),/Road fixedObstacle destroyed/);
+  assert.equal(block.flags[ID].terrain,undefined);
+});
+
+test("a laser-guided rocket fired automatically at an object still needs a beam (#594)",async()=>{
+  const f=await watchObjects({weapon:"rocket"});f.weapon.system.laserGuided=true;
+  const block=solid("fixedObstacle",3,{dp:7});
+  assert.match(String(await phases(1)),/no guiding beam on the target: miss/);
+  assert.equal(block.flags[ID].terrain.dp,7);
   assert.equal(f.weapon.system.ammunition.value,f.rounds-1);
 });
 
