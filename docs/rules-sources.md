@@ -1359,6 +1359,64 @@ Code: `fixedObstacleCollision`, `crashBarrierCollision` and
 `obstacleCollision` command. Tests: `tests/fixed-obstacle-collision.test.mjs`,
 `tests/obstacle-preview.test.mjs`.
 
+### Collisions with a long counter, and running small vehicles over, December 25, 2026 (Issue #22)
+
+Source: Compendium (1990) pp. 9, 19 and 63, read from the page images.
+
+- Oversized vehicles collide by the rules cars use (p. 19). Nothing in the collision procedure changes for a bus:
+  the type, the speed, the damage and the speeds after come from the same tables.
+- A long vehicle is armored in ten places, with each long side split into a front and a back half (p. 63). A
+  collision on a side therefore lands on one half.
+- A ten-wheel truck or anything larger that hits a cycle in any collision but a sideswipe may drive over it. One
+  die is rolled: 1 or 2 is an ordinary collision, 3 to 6 runs the cycle over (p. 19).
+- Buses and big rigs can also run over compact and subcompact cars and light and medium trikes (p. 19).
+- A vehicle run over stops, and takes twice the ordinary collision damage shared evenly over the whole vehicle.
+  The big vehicle drives on over its counter (p. 19).
+- For the big vehicle that is one more hazard on top of the collision's own: D1 for a cycle (pp. 9, 19), D3 for a
+  car or a trike (p. 19).
+
+**In the system.** `longCollisionPlace` in `module/rules/collision-contact.mjs` names the half from the point of
+contact, and `counterCollisionGeometry` and `selectCollision` use it when a vehicle is long. The GM's facing lists
+add the two back halves when the world holds a long vehicle. A scrape along a fixed obstacle, rubble or a wall
+uses `longSideHalf` in `module/rules/fixed-obstacle-collision.mjs`, and a person on foot hit by a long vehicle
+uses the person's place along the side. The canvas preview draws the half. The run-over rule is
+`module/rules/run-over.mjs`; the GM collision command rolls its die with the damage, and the sheet preview says
+when a die will decide. Tests: `tests/long-counter-collisions.test.mjs`.
+
+No bus is offered yet: `BUSES_OFFERED` stays off until Sacha says so.
+
+**Our readings, for Sacha to confirm or change** (L1 to L12).
+- L1. *The half of a long side that is struck is the one the point of contact lies on.* The pages give the ten
+  places and send collisions to the car rules; they do not say which half a collision strikes.
+- L2. *Contact exactly at the middle of the side counts as the front half.* The GM may name the other.
+- L3. *When the GM names "left" or "right" on a long vehicle, that is the front half*, as everywhere else on a
+  long vehicle's record. The back halves are named apart.
+- L4. *Against a fixed obstacle, the half whose edge lies nearer the obstacle is struck*, and the front half when
+  neither is nearer.
+- L5. *All three buses can run small vehicles over, the minibus included.* The page says buses.
+- L6. *In a rear-end or a T-bone only the ramming vehicle can run the other over; in a head-on either can.* A
+  cycle that drives into a bus's side is not run over. The page says the big vehicle "hits" the small one.
+- L7. *The big vehicle's own side of the collision is unchanged*: its damage, its speed after and its collision
+  hazard are worked out as usual, and the run-over hazard is added to that hazard as one control roll.
+- L8. *"Shared evenly over the whole vehicle" is an equal share to each of the small vehicle's six armor places*
+  (front, back, both sides, top and underbody), with spare points going to the first places in that order. What a
+  place's armor does not stop goes on inside the way collision damage does. The other reading gives every tire,
+  weapon, power plant and person a share of its own.
+- L9. *The doubled figure is twice the damage the small vehicle would have taken*, after its own ramplate or a
+  lightweight frame has been counted.
+- L10. *The stopped vehicle's collision hazard is one step for each 10 mph it lost*, at least D1, as for any
+  speed change in a collision.
+- L11. *No run-over is rolled while either vehicle is falling, jumping or vaulting.*
+- L12. *After a run-over the counters are left where they are*; the continued contact is recorded, so driving on
+  over the small vehicle is not a second collision.
+
+**Limits.**
+- A vehicle run over takes its shares one after another. If one fails to save, the collision is reported as
+  interrupted with its numbers, as any collision is, and is not repeated.
+- A roll onto a long vehicle's side (a crash-table result) still damages the front half of that side only.
+- Ten-wheel trucks and big rigs are not bodies in play; the rule already names what a ten-wheel truck can run over.
+- Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
+
 ### Ditch falls, December 21, 2026 (Issue #13, slice b)
 
 Classic p. 24: a vehicle that tries to cross a 2–4 ft ditch at less than
@@ -9460,7 +9518,8 @@ body.
      front half of a side.
 
 **Limits.**
-- Collisions with a long counter are not changed: they wait for #22, and the collision controls keep six facings.
+- Collisions with a long counter were built later under #22: see "Collisions with a long counter, and running small
+  vehicles over".
 - Hand weapons and tripod weapons still aim at front, back, left and right only, by bearing from the centre. On a
   long vehicle that reaches the front halves alone. This belongs with the buses.
 - The top and underbody halves are reached only through the GM damage tool, as the top and underbody are on a car.

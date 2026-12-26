@@ -254,7 +254,9 @@ test("a long vehicle's sheet lists ten armor places; a car's lists six, and the 
     assert.deepEqual(armorGroups(long),LONG_FACINGS.map(side=>`BA.ArmorLong.${side}`));
     assert.deepEqual(long.groups.find(group=>group.label==="BA.ArmorLong.leftBack").fields.map(field=>field.name),["system.armor.leftBack.value","system.armor.leftBack.max","system.armor.leftBack.metal","system.armor.leftBack.metalMax"]);
     assert.deepEqual(long.facings.map(entry=>entry.label),["front","back","front left","front right","front top","front underbody","back left","back right","back top","back underbody"]);
-    assert.deepEqual(long.targetFacings,long.facings);assert.equal(long.collisionFacings.length,6);
+    assert.deepEqual(long.targetFacings,long.facings);// A collision may strike the back half of a long side (issue #22).
+    assert.deepEqual(long.collisionFacings.map(entry=>entry.value),["front","rear","left","right","top","underbody","leftBack","rightBack"]);
+    assert.deepEqual(long.collisionFacings.slice(-2).map(entry=>entry.label),["back left (long vehicle)","back right (long vehicle)"]);
     assert.deepEqual(long.serviceTargets.filter(target=>target.value.startsWith("armor:")).map(target=>target.label).slice(6),["back left armor","back right armor","back top armor","back underbody armor"]);
     // The car's sheet now offers the back halves as places to aim at, and nothing else of its own changes.
     context=await sheetFor(a)._prepareContext({});
