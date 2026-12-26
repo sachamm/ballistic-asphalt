@@ -4,6 +4,36 @@ Equipment names follow [the naming rule](licensing.md#names-shown-to-players). S
 use the names of their time, such as "mine layer" for today's "mine dropper". The preset key in
 `module/data/equipment.mjs` or `module/data/personal-equipment.mjs` identifies an entry and does not change.
 
+## Rocket boosters and jump jets
+
+Compendium, second edition (1990), pp. 89 and 91. A land vehicle buys a charge in 10 lb steps at $50 a step.
+Each started 100 lb uses a space and adds one damage point. Each unit has a facing and an equal, whole-pound
+burn for each turn, fixed at construction. The facing shares its space limit with weapons. Ordinary external
+weapon pods can carry horizontal units. Side pods need matching installations and ignite together. A burning
+pod cannot be ejected. Losing one pod leaves just the other burn and triples its hazard. Unspent fuel is volatile.
+
+Before movement, spend a crew firing action to start one or more units on one facing. Ordinary speed changes
+are separate. Each following turn repeats the burn in that phase without another action. Another group can
+join on that facing in that phase. Ending the encounter lets lit units burn out. Replace spent units in the
+workshop. Divide a thousand times the pounds burned by the vehicle's design weight for mph. Use rated weight
+throughout the burn, as in the example. Require at least 10 mph at ignition. Round only horizontal speed
+to the nearest 2.5 mph, bounded by the movement table. Each started 10 mph gives one hazard level.
+
+Light through extra-heavy frames allow 10, 20, 30 and 40 mph respectively. In the first 10 mph above
+that, the first two fail on three faces of a die and the others on two. In the next 10 only the heavier
+two have a chance, failing half the time. Any further excess ruins the frame. An extra ignition checks
+the combined thrust against the same die. The scan prints HC 6 but also says the vehicle cannot be driven.
+We apply the bottom of the handling scale (?6), disable steering and normal speed changes, and use the
+existing disabled-wheel coasting rule. The frame stays bent after repairs.
+
+An underbody jet adds a quarter inch of climb per 10 mph and a roof jet subtracts it. A level start uses
+20 mph before any lift. Past 45 degrees of pitch the axes trade roles. Vertical thrust arrests rotation at
+the current pitch. A jet launch uses the optional phase-based flight and landing rules from Catalog From Hell
+(1992), pp. 150?154. Gravity on the launch phase is already paid for. Later rate changes keep the earlier
+altitudes. A Classic ramp jump can change horizontal reach but has no climb rate. If an already lit jet
+needs a vertical change during a Classic flight, the GM applies the reported change. Towed combinations
+and non-land vehicles are outside this implementation.
+
 ## Stealth equipment on land vehicles
 
 Compendium, second edition (1990), p. 92. The car fitting costs $6,000 and weighs 150 lb. Cycles and trikes
@@ -2838,8 +2868,8 @@ A flight or fall keeps the rules it began under: a saved record carries a mark
 applies only when the GM has turned it on and the world allows the publication
 (`flightRuleSet`).
 
-Not built, because the vehicles or gear do not exist here yet: jump jets;
-rocket boosters, drag chutes and parachutes used in the air; boats and
+The booster and jump jet entry above extends this flight model. Remaining gaps include
+drag chutes and parachutes used in the air, boats and
 aquabikes; hovercraft; aircraft and helicopters; trailers (the hazard takes a
 trailer flag, but no trailer exists to set it); snowmobiles; ramplate heights.
 Vehicle heights by body (p. 154) are separate work under #37.

@@ -79,6 +79,8 @@ import {workingHubs,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
 import {attachedWebIds,beamContacts,cycleSideBeam,exposedWheel,laserWeb,lightChecks,struckLocation,webWeapons,wiredContact,screenedHits,hasWebResponse} from "../rules/laser-web.mjs";
 import {antiTheft,checkAlarm} from "../rules/anti-theft.mjs";
 import {bumperShots,bumperTrigger,checkBumper} from "../rules/bumper-trigger.mjs";
+import {volatileBooster} from "../rules/rocket-boosters.mjs";
+import {configureRocket,fireRockets,continueRockets,exhaustRockets} from "./rocket-boosters.mjs";
 import {connectBumper,switchBumper} from "./bumper-trigger.mjs";
 import {configureAntiTheft,switchAntiTheft,triggerAntiTheft} from "./anti-theft.mjs";
 import {configureLaserWeb,settleExternalWebs,orderedLaserHits,startWebDeployments} from "./laser-web.mjs";
@@ -305,7 +307,7 @@ function requireWeaponPower(actor,data) {
 }
 const tireOptions=actor=>({family:vehicleFamily(actor.system.design.body),activeSuspension:installedWorking(actor.items.contents,"activeSuspension"),plasticCore:tireFact(actor.system.design,spec=>spec.tire===PLASTIC_CORE)});
 const driverAbility=(actor,person)=>drivingAbility(actor.system.design,person.system);
-const wheelDisabled=actor=>!(isAirCapable(actor.system.design)&&actor.system.turnState?.heli?.airborne)&&tireCondition(actor.system.tires,tireOptions(actor)).immobilized;
+const wheelDisabled=actor=>actor.system.rocketFrameBent||!(isAirCapable(actor.system.design)&&actor.system.turnState?.heli?.airborne)&&tireCondition(actor.system.tires,tireOptions(actor)).immobilized;
 const escape = value => foundry.utils.escapeHTML(String(value));
 const primaryGM = () => game.users.activeGM?.id === game.user.id;
 const ruleDocuments=actor=>{const seen=new Set((actor.system.crew??[]).map(member=>member.actorId));const scId=actor.system.design?.sidecar&&actor.system.sidecar?.attached!==false?actor.system.sidecar?.passengerId:"";const ids=[...seen,...(scId&&!seen.has(scId)?[scId]:[])];return [actor,...(actor.items?.contents??[]),...ids.flatMap(id=>{const person=game.actors.get(id);return person?[person,...person.items.contents]:[];})];};
@@ -460,6 +462,7 @@ const localState = (actor,state) => actor.system.turnState.phase === phaseKey(st
 };
 function prepareSpeedChange(actor,payload,state) {
   const local=localState(actor,state);
+  if(actor.system.rocketFrameBent)throw new Error("A bent frame prevents acceleration and braking.");
   if(local.special)throw new Error("Complete the special maneuver before changing speed.");
   if(local.crash?.kind==="roll")throw new Error("A rolling vehicle is out of the driver's control until it stops.");
   if(local.crash?.kind==="vault")throw new Error("A vaulting vehicle is out of the driver's control.");
@@ -2943,7 +2946,7 @@ async function buildVehicle(actor,state) {
   const corners = wheelPositions(actor.system.design,stats.wheels);
   const tires=corners.map((corner,i)=>({label:`Tire ${i+1}`,corner,value:fresh?stats.wheelProfiles[i].dp:Math.min(actor.system.tires[i]?.value??0,stats.wheelProfiles[i].dp),max:stats.wheelProfiles[i].dp,missing:fresh?false:(actor.system.tires[i]?.missing??!actor.system.tires[i]),wheelLost:fresh?false:(actor.system.tires[i]?.wheelLost??false)}));
   const basePerf=faultedPerformance(actor,stats),heliPerf=fresh?{acceleration:basePerf.acceleration,topSpeed:basePerf.topSpeed,handlingClass:null}:heliEffectivePerformance(actor.system,stats,basePerf);
-  const handlingClass=heliPerf.handlingClass!==null?heliPerf.handlingClass:stats.handlingClass-tireCondition(tires,tireOptions(actor)).penalty-(fresh?0:hoverHandlingPenalty(actor.system))+(fresh?0:heliHandlingBonus(actor.system))+terrainHandling(actor.system.design,actor.system.conditions);
+  const handlingClass=actor.system.rocketFrameBent?-6:heliPerf.handlingClass!==null?heliPerf.handlingClass:stats.handlingClass-tireCondition(tires,tireOptions(actor)).penalty-(fresh?0:hoverHandlingPenalty(actor.system))+(fresh?0:heliHandlingBonus(actor.system))+terrainHandling(actor.system.design,actor.system.conditions);
   await actor.update({"system.originalGear":originalGear(actor.items.contents,actor.system.originalGear),"system.originalConstruction":original,"system.originalWeapons":actor.system.originalWeapons?.recorded?clone(actor.system.originalWeapons):weaponPlan(actor.items.contents,{legacy:!fresh}),"system.originalMagazines":actor.system.originalMagazines?.recorded?clone(actor.system.originalMagazines):magazinePlan(actor.items.contents,{legacy:!fresh}),"system.originalAccessories":actor.system.originalAccessories?.recorded?clone(actor.system.originalAccessories):accessoryPlan(actor.items.contents,{legacy:!fresh,design:actor.system.design}),"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(actor.items.contents,"activeSuspension")});
   const sidecarFresh = fresh || !actor.system.sidecar?.frame;
   const builtSidecarArmor = Object.fromEntries(FACINGS.map(face => {
@@ -3017,7 +3020,7 @@ async function refreshInstalledPerformance(actor) {
   if(!actor.system.initialized)return;
   const items=operationalItems(actor),driverPenalty=actor.system.turnState?.driverPenalty??0;
   const stats=designFor(actor),basePerf=faultedPerformance(actor,stats),heliPerf=heliEffectivePerformance(actor.system,stats,basePerf);
-  let handlingClass=heliPerf.handlingClass!==null?heliPerf.handlingClass-driverPenalty:stats.handlingClass-driverPenalty-tireCondition(actor.system.tires,tireOptions(actor)).penalty-hoverHandlingPenalty(actor.system)+heliHandlingBonus(actor.system)+terrainHandling(actor.system.design,actor.system.conditions);
+  let handlingClass=actor.system.rocketFrameBent?-6:heliPerf.handlingClass!==null?heliPerf.handlingClass-driverPenalty:stats.handlingClass-driverPenalty-tireCondition(actor.system.tires,tireOptions(actor)).penalty-hoverHandlingPenalty(actor.system)+heliHandlingBonus(actor.system)+terrainHandling(actor.system.design,actor.system.conditions);
   // Compendium 1990 p. 17: a coupled trailer with all tires lost on one side keeps towing HC at -3 until detached.
   const coupled=coupledTrailerActor(actor);
   if(coupled) {
@@ -3122,7 +3125,7 @@ async function startEncounter(user) {
     const driver=vehicleDriver(actor,state),awake=driver?.type==="driver"&&driver.system.health.value>=2;
     // The reset below clears the previous encounter's jammer switch.
     const pilotReady=actor.system.autopilot?.engaged&&pilotDriving(actor.system,operationalItems(actor),{jamming:false});
-    const ability=awake?driverAbility(actor,driver):{skill:0,penalty:pilotReady?pilotPenalty(operationalItems(actor)):0},handlingClass=actor.system.handlingClass+(actor.system.turnState.driverPenalty??0)-ability.penalty;
+    const ability=awake?driverAbility(actor,driver):{skill:0,penalty:pilotReady?pilotPenalty(operationalItems(actor)):0},handlingClass=actor.system.rocketFrameBent?-6:actor.system.handlingClass+(actor.system.turnState.driverPenalty??0)-ability.penalty;
     if(actor.system.autopilot?.engaged)reflexReports.push(!pilotReady?`${actor.name}: autopilot offline, no control until disengaged or restored.`:`${actor.name}: autopilot driving, handling class ${handlingClass}.`);
     let reflex=0,reflexCheck={version:1,status:"not-rolled",encounterId:state.id,reason:"driver-unavailable"};
     if(awake) {
@@ -3134,7 +3137,7 @@ async function startEncounter(user) {
     // The reflex roll and the resets above wait on other work, so authority and
     // the saved encounter are checked again before this encounter's phase key is written.
     stillStarting();
-    await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":edgeHandlingCap(actor,Math.max(-6,handlingClass+reflex)),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck,...(actor.system.turnState?.boat?{boat:preserveBoatState(actor.system.turnState.boat)}:{}),...(actor.system.turnState?.hover?{hover:preserveHoverState(actor.system.turnState.hover)}:{}),...(actor.system.turnState?.heli?{heli:preserveHelicopterState(actor.system.turnState.heli)}:{}),...Object.fromEntries(["edgeCorner","edgeWheels","upsideDown","edgeSlide","rolledTo","fallenCycle"].filter(key=>actor.system.turnState[key]!=null).map(key=>[key,clone(actor.system.turnState[key])]))})});
+    await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":actor.system.rocketFrameBent?-6:edgeHandlingCap(actor,Math.max(-6,handlingClass+reflex)),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck,...(actor.system.turnState?.boat?{boat:preserveBoatState(actor.system.turnState.boat)}:{}),...(actor.system.turnState?.hover?{hover:preserveHoverState(actor.system.turnState.hover)}:{}),...(actor.system.turnState?.heli?{heli:preserveHelicopterState(actor.system.turnState.heli)}:{}),...Object.fromEntries(["edgeCorner","edgeWheels","upsideDown","edgeSlide","rolledTo","fallenCycle"].filter(key=>actor.system.turnState[key]!=null).map(key=>[key,clone(actor.system.turnState[key])]))})});
     // Read back (#35): an encounter never starts with a participant still carrying an earlier encounter's turn state.
     if(actor.system.turnState?.phase!==phaseKey(state))throw new Error(`${actor.name}: its record could not be reset for the new encounter (a hook or the server refused the update); the encounter was not started. Start it again.`);
   }
@@ -3188,6 +3191,7 @@ async function settleEdgeSlide(actor,state) {
 // Classic p. 40, by Sacha's ruling of 2026-12-26 (p. 9 says the end of the turn): handling recovers as a turn begins.
 // The mark is written with it, so an advance retried after a later step failed never recovers twice.
 function turnStartRecovery(actor,state) {
+  if(actor.system.rocketFrameBent)return {"system.handling":-6,"system.handlingClass":-6,"system.turnState.recovered":turnKey(state)};
   const mark=turnKey(state);
   if(actor.system.turnState.recovered===mark)return {};
   const driver=vehicleDriver(actor,state),able=driver?.system.health.value>=2;
@@ -3307,6 +3311,9 @@ function raceCounters(sceneId) {
   }
   return list;
 }
+const rocketDeps={weight:actor=>designFor(actor).weight,roll,replace,
+  control:(actor,difficulty,state)=>applyControl(actor,difficulty,2,state,headingOfTravel(actor,actor.system.turnState.heading))};
+
 async function advancePhase(user,payload) {
   requireGM(user);
   let state = encounter();
@@ -3407,7 +3414,7 @@ async function advancePhase(user,payload) {
     // Classic p. 30: one roll for a power plant, flamethrower or flaming oil jet damaged this turn.
     const fireChance=actor.system.burning?0:componentFireDue(actor.system.turnState.componentFire,turnKey(state)),fireDie=fireChance?(await roll("1d6")).total:null,componentIgnited=fireChance>0&&componentIgnites(fireChance,fireDie);
     // A combustion engine adds its own fire checks, weakens the suppressant and can explode (Compendium 1990 p. 32; #28).
-    const gasUpdate={},gas=await gasEndTurn(actor,state,{roll,extinguisher:extinguisher?.system.capacity??0,volatileWeapons:actor.items.some(item=>item.type==="weapon"&&(item.system.explosive||isNapalmField({kind:item.system.kind,load:item.system.fieldLoad}))&&!fireInsulated(item.system)&&ammunitionSupply(item.system).ammunition.value>0)||scatteredVolatile(actor.items.contents),update:gasUpdate,airborne:offGround(actor.system.turnState),alight:componentIgnited});
+    const gasUpdate={},gas=await gasEndTurn(actor,state,{roll,extinguisher:extinguisher?.system.capacity??0,volatileWeapons:actor.items.some(volatileBooster)||actor.items.some(item=>item.type==="weapon"&&(item.system.explosive||isNapalmField({kind:item.system.kind,load:item.system.fieldLoad}))&&!fireInsulated(item.system)&&ammunitionSupply(item.system).ammunition.value>0)||scatteredVolatile(actor.items.contents),update:gasUpdate,airborne:offGround(actor.system.turnState),alight:componentIgnited});
     summaries.push(...gas.reports);
     const fire=fireEndTurn({componentIgnited,burning:actor.system.burning,ignited:gas.ignited,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll:(await roll("2d6")).total,extinguisher:gas.extinguisher,extinguisherRoll:(await roll("1d6")).total,explosive:gas.explosive,explosionChance:gas.explosionChance,explosionRoll:(await roll("1d6")).total});
     if(fireChance)summaries.push(`${actor.name}: fire check for a damaged power plant or flame weapon, 1d6 = ${fireDie}, fire on ${fireChance} or less: ${componentIgnited?fire.extinguished?"it catches fire, and the extinguisher puts it out":"it catches fire":"no fire"}.`);
@@ -3581,7 +3588,11 @@ async function advancePhase(user,payload) {
     if(actor?.type==="vehicle"&&!actor.system.destroyed){await actor.update({...(recovered?{}:turnStartRecovery(actor,state)),"system.turnState.turnStartSpeed":actor.system.speed,...(actor.system.speed===0?{"system.turnState.specialAimBlocked":false}:{})});const summary=actor.system.turnState?.airborne==null?await offroadWear(actor,state):"";if(summary)summaries.push(summary);}
   }
   summaries.push(...await advanceEscapeFlights(state,{roll,newTurn:state.phase===1,scene:encounterScene(state)}));
-  // The encounter's scene: the one recorded at start, or the viewed scene for an encounter saved without one (#158).
+  // Repeat a fixed burn after scheduled losses and recovery, before new movement.
+  for(const actor of participants)if(actor.type==="vehicle") {
+    const report=await continueRockets(actor,state,rocketDeps);
+    if(report)summaries.push(report);
+  }
   const phaseScene=encounterScene(state);
   if(phaseScene) {
     const expired=phaseScene.drawings.filter(drawing=>{const hazard=drawing.getFlag(ID,"hazard");return hazard&&!hazardState(hazard,state);});
@@ -3741,7 +3752,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="next") return phaseEnds(()=>advancePhase(user,payload));
   if(action==="confirmPhaseEnd"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Confirm a phase end during an encounter.");return confirmPhaseEnd(state);}
   if(action==="discardPhaseDebris"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Discard a debris record during an encounter.");return discardPhaseDebris(state);}
-  if(action==="end") {requireGM(user);const state=encounter();const recovery=outstandingRecovery(state),outstanding=recovery.find(entry=>entry.blocks!==false);if(outstanding)throw new Error(outstanding.reason);if(fightToReport(state))noteCrewDie((await roll("1d6")).total);await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});const endedActors=[...game.actors,...(await Promise.all((state.participants??[]).map(uuid=>fromUuid(uuid).catch(()=>null)))).filter(Boolean)];await clearEncounterEscapeState(endedActors,{...state,active:false});clearPreview();await removeSidecars(state);const markers=await clearLightMarkers(state);const report=state.active&&fightReports().some(entry=>entry.id===state.id);if(report)Hooks.callAll?.(`${ID}.fightEnded`,state.id);return ["Encounter ended.",...(report?["The GM can now check and record what the fight earned."]:[]),...recovery.map(entry=>entry.reason),...(markers?[markers]:[])].join(" ");}
+  if(action==="end") {requireGM(user);const state=encounter();const recovery=outstandingRecovery(state),outstanding=recovery.find(entry=>entry.blocks!==false);if(outstanding)throw new Error(outstanding.reason);if(fightToReport(state))noteCrewDie((await roll("1d6")).total);await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});const endedActors=[...game.actors,...(await Promise.all((state.participants??[]).map(uuid=>fromUuid(uuid).catch(()=>null)))).filter(Boolean)];await clearEncounterEscapeState(endedActors,{...state,active:false});if(state.active)await exhaustRockets(endedActors,state);clearPreview();await removeSidecars(state);const markers=await clearLightMarkers(state);const report=state.active&&fightReports().some(entry=>entry.id===state.id);if(report)Hooks.callAll?.(`${ID}.fightEnded`,state.id);return ["Encounter ended.",...(report?["The GM can now check and record what the fight earned."]:[]),...recovery.map(entry=>entry.reason),...(markers?[markers]:[])].join(" ");}
   if(action==="recordFightAwards")return recordFightAwards(payload,user);
   if(action==="dropFightReport")return dropFightReport(payload,user);
   // While a saved phase-end step waits on the advance, the old phase is over:
@@ -3867,6 +3878,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="configureSeat")return configureSeat(actor,payload,state);
   if(action==="configureEjectionSeat")return configureEjectionSeat(actor,payload,state);
   if(action==="assignTurretGunner")return assignTurretGunner(actor,payload,state);
+  if(action==="configureRocket")return configureRocket(actor,payload,state);
   if(action==="connectBumper")return connectBumper(actor,payload,state);
   if(action==="switchBumper") {
     requireEncounter(actor,state);
@@ -4043,7 +4055,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","moveWeaponCover","deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor","sunroof","moveConvertible","fireEjectionSeat","takeControl","recoverSpin","openBoostBottle","switchStealth","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","moveWeaponCover","deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor","sunroof","moveConvertible","fireEjectionSeat","takeControl","recoverSpin","openBoostBottle","switchStealth","fireRockets","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -4094,6 +4106,12 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Switching overdrive is a firing action too (Compendium 1990 p. 90; #27).
   if(action==="ejectPods"){await assertMovementComplete(state);const token=await tokenFor(actor,payload.tokenUuid,user);return ejectPods(actor,payload,state,{token,tokenPose,crewActor,barredPassenger,turnKey,rejectionText,refresh:refreshInstalledPerformance});}
+  if(action==="fireRockets") {
+    const person=crewActor(actor,payload.person,"driver");
+    if(barredPassenger(actor.system,person.id))throw new Error("Passengers cannot use vehicle controls.");
+    if(coupledTrailerActor(actor)||towingActorOf(actor)||carriedByActor(actor))throw new Error("Unhitch or unload before firing rockets.");
+    return fireRockets(actor,payload,state,person,rocketDeps);
+  }
   if(action==="switchOverdrive"){await assertMovementComplete(state);return switchOverdrive(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText});}
   if(action==="evenOut") return evenOut(actor,payload,state,user,{tokenFor,tokenPose,localState,roadZones,phaseKey,refresh:refreshHandlingEquipment});
   // Legacy vaults consult design weight at landing. Admit that existing input

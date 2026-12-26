@@ -57,13 +57,13 @@ export const sectionRecord=armor=>Object.fromEntries(FACINGS.map(face=>[face,{pl
 // read-only for everyone. Live state the game tracks (current speed, handling status, power left, current armor) and
 // the installed armor points are corrected by hand only by the GM after the first build.
 export const CALCULATED_VEHICLE_FIELDS=["handlingClass","acceleration","topSpeed","power.max"];
-export const LIVE_VEHICLE_FIELDS=["speed","handling","power.value","powerCredit"];
+export const LIVE_VEHICLE_FIELDS=["rocketFrameBent","turnState.boost","speed","handling","power.value","powerCredit"];
 // The build, construction and service records the system keeps, and the flag that says the first build happened:
 // written only by the system's own commands (on the GM), never typed in by a player after the first build.
 export const VEHICLE_RECORD_FIELDS=["design.wheelTires","initialized","originalConstruction","installedPlant","originalPlant","armorTypes","installedArmor","installedTires","originalWeapons","originalGear","originalArmor","originalSidecarArmor","originalBedBoxArmor","service","tow"];
 // A part's own stats and settings on a built vehicle (Sacha: components change by buying, installing from inventory
 // or selling): GM-only after the first build. Its notes stay open.
-export const ITEM_STAT_FIELDS=["weight","cost","spaces","quantity","mount","onSidecar","location","kind","repairClass","capacity","durability.value","durability.max",
+export const ITEM_STAT_FIELDS=["rocketBurn","rocketSpent","rocketPhase","rocketEncounter","weight","cost","spaces","quantity","mount","onSidecar","location","kind","repairClass","capacity","durability.value","durability.max",
   "damage","toHit","maxRange","ammoCost","ammoWeight","energyCost","shotDraw","burstRadius","rockets","fireModifier","burnDuration","link","ammunition.value","ammunition.max",
   "automatic","explosive","burst","disposable","infrared","pulse","twin","rocketPod","variablePod","portClass","rocketMagazine","podSide","rocketOnly","ejector","gasLoad","fieldLoad","proximityFuse","guardFake","heavyField","armorType","aeroMetal",
   "guardCorner","guardArmor","carrierArmor",

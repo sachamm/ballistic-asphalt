@@ -48,7 +48,7 @@ export function handlingEquipmentFields(actor,items,options) {
   }
   const penalty=actor.system.autopilot?.engaged?(pilotDriving(actor.system,items,options)?pilotPenalty(items):0):prior;
   const change=prior-penalty+bonus-(actor.system.equipmentHandling??0)+tireCondition(tires,{family,activeSuspension:actor.system.activeSuspension??false}).penalty-tireCondition(tires,{family,activeSuspension:active}).penalty;
-  return change||prior!==penalty||active!==Boolean(actor.system.activeSuspension)||bonus!==(actor.system.equipmentHandling??0)?{...(prior!==penalty?{"system.turnState.driverPenalty":penalty}:{}),"system.equipmentHandling":bonus,"system.activeSuspension":active,"system.handlingClass":actor.system.handlingClass+change,"system.handling":Math.max(-6,actor.system.handling+change)}:null;
+  return change||prior!==penalty||active!==Boolean(actor.system.activeSuspension)||bonus!==(actor.system.equipmentHandling??0)?{...(prior!==penalty?{"system.turnState.driverPenalty":penalty}:{}),"system.equipmentHandling":bonus,"system.activeSuspension":active,"system.handlingClass":actor.system.rocketFrameBent?-6:actor.system.handlingClass+change,"system.handling":actor.system.rocketFrameBent?-6:Math.max(-6,actor.system.handling+change)}:null;
 }
 
 export async function configureWheelguard(actor,payload,state) {

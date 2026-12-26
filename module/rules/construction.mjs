@@ -14,6 +14,7 @@ import {rocketPlatform,bodyPlatformCapacity,platformRocket,GUNNER_TURRET,BACK_TU
 import {boostedPlantCost,boostedPower,builtBoosters,BOOSTERS_LOCKED,builtCells,cellsPlant,cellsCapacity,CELLS_LOCKED,builtHighOutput,highOutputPlant,HIGH_OUTPUT_FAMILY,HIGH_OUTPUT_LOCKED} from "./plant-boosters.mjs";
 import {windShellBuild,windShellClosed} from "./wind-shell.mjs";
 import {STREAMLINE_COST,SLOPE_ARMOR_COST,shapedSpaces,streamlinedTopSpeed,builtShape,SHAPE_LOCKED,LIGHT_FRAME_COST,LIGHT_FRAME_WEIGHT,builtFrame,FRAME_LOCKED} from "./body-options.mjs";
+import {booster,boosterErrors} from "./rocket-boosters.mjs";
 import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,workingPods} from "./weapon-pods.mjs";
 import {droppedCargo,onRack,rackErrors} from "./cargo-racks.mjs";
 import {stationErrors} from "./earth-station.mjs";
@@ -269,7 +270,7 @@ export function weaponSpacesByFacing(items) {
   const result = {};
   for (const item of items) {
     const data = item.system ?? item;
-    if (item.type !== "weapon" || data.location === "cargo" || data.onSidecar || podded(item)) continue;
+    if ((item.type !== "weapon" && !booster(item)) || data.location === "cargo" || data.onSidecar || podded(item)) continue;
     const face = data.mount ?? "front";
     result[face] = (result[face] ?? 0) + ((Number(data.spaces) || 0) + installedCover(data).space) * (data.quantity ?? 1);
   }
@@ -291,6 +292,9 @@ export function construction(options) {
   }
   const {fittings,errors}=sharedHardware(options.items??[]);
   const stats=vehicleConstruction(fittings.length?{...options,items:[...options.items,...fittings]}:options);
+  const body=options.body??"midsize";
+  if (options.items?.some(booster)&&(isHelicopterBody(body)||isWaterBody(body)||isHoverBody(body)||isCarTrailer(body)||isSemiTrailer(body)))
+    return {...stats,valid:false,errors:[...stats.errors,"Booster controls require a powered land vehicle."]};
   if(errors.length)return {...stats,valid:false,errors:[...stats.errors,...errors]};
   if (!coverFamily(vehicleFamily(options.body??"midsize")) && options.items?.some(item=>(item.system??item).weaponCover&&(item.system??item).location!=="cargo"))
     return {...stats,valid:false,errors:[...stats.errors,"Weapon concealment requires a land vehicle."]};
@@ -527,7 +531,7 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
     // A weapon in a pod is outside the body: it takes no interior space and none of a facing's share.
     // A turret's own item takes body space like any part; only a weapon inside a turret rides outside the body.
     else if (!(item.type === "weapon" && isTurretMount(data.mount)) && !podded(item)) take(space);
-    if (item.type === "weapon" && data.location !== "cargo" && !podded(item)) mountSpaces[data.mount ?? "front"] = (mountSpaces[data.mount ?? "front"] ?? 0) + space;
+    if ((item.type === "weapon" || booster(item)) && data.location !== "cargo" && !podded(item)) mountSpaces[data.mount ?? "front"] = (mountSpaces[data.mount ?? "front"] ?? 0) + space;
     // Component armor (Compendium 1990 p. 85): priced by the space of the part it protects, a weapon with its extra
     // magazines or the plant with what is fixed to it, and one space of its own.
     if (componentArmorFitted(data) && data.location !== "cargo") {
@@ -795,7 +799,7 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   // Compendium 1990 p. 85: one discharger for each 7.5 feet of the facing it is fixed to.
   errors.push(...dischargerErrors(items,body),...alarmDesignErrors(items));
   errors.push(...hubErrors(items,{body}));
-  errors.push(...podErrors(items,body));
+  errors.push(...podErrors(items,body),...boosterErrors(items));
   errors.push(...rackErrors(items,body));
   errors.push(...carrierErrors(items,{body,spaces:bodySpaces,streamlined}));
   if(streamlined&&racing)errors.push("A racing body cannot be streamlined.");
