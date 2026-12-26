@@ -15,7 +15,7 @@ export function foilPanel(actor,publications) {
 
 export async function damageFoil(actor,hit,progress) {
   const step="airfoil";
-  if(stepDone(actor,progress,step))return stepResult(progress,step).report;
+  if(stepDone(actor,progress,step))return stepResult(progress,step);
   const read=vehicle=>{
     const unit=fittedFoils(vehicle.items.contents).find(item=>item.id===hit.foil);
     return unit?{foilArmor:unit.system.foilArmor,durability:unit.system.durability,number:unit.system.foilNumber}:null;
@@ -25,6 +25,7 @@ export async function damageFoil(actor,hit,progress) {
   const report=actor.name+(damage?": airfoil "+data.number+" lost "+damage.armor+" armor and "+damage.loss+" DP.":
     ": no damage to the targeted airfoil.");
   const patch=damage?{items:[itemChange(hit.foil,damage.patch)]}:{};
-  await stepUpdate(actor,progress,step,patch,"Airfoil hit",{report,id:hit.foil},base);
-  return report;
+  const result={report,id:hit.foil,damaged:Boolean(damage?.armor||damage?.loss)};
+  await stepUpdate(actor,progress,step,patch,"Airfoil hit",result,base);
+  return result;
 }

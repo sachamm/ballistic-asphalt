@@ -2698,7 +2698,13 @@ const windShellDeps = {encounterCounter,tokenPose,applyControl,async refreshPerf
   await refreshCargoWeight(actor);
 }};
 async function damageVehicle(actor, hit, state, prepared, progress=null) {
-  if(hit.foil)return damageFoil(actor,hit,progress);
+  if(hit.foil) {
+    const {report,damaged}=await damageFoil(actor,hit,progress);
+    const hazard=damaged?damageHazard(hit.controlAmount??hit.amount,{oversized:isOversizedBody(actor.system.design.body)}):0;
+    const control=await hazardOnce(actor,progress,hazard&&hasController(actor,state),
+      ()=>applyControl(actor,hazard,2,state,hit.travelHeading,{progress,driven:true}),Boolean(hazard));
+    return control?report+" "+control:report;
+  }
   const chute=!prepared&&await interceptChute(actor,hit,progress,roll);
   if(chute) {
     const report=actor.name+": "+chute.report;
@@ -3778,7 +3784,12 @@ async function advancePhase(user,payload) {
     await answerLosses(watched,state,summaries);
     watched=watchLosses(state);
   }
-  for(const person of closingActors)if(person.type==="driver") {
+  const waterActors=new Map();
+  for(const actor of closingActors) {
+    const people=actor.type==="vehicle"?occupants(actor,state):[actor];
+    for(const person of people)if(person.type==="driver")waterActors.set(person.uuid,person);
+  }
+  for(const person of waterActors.values()) {
     try{summaries.push(...await advanceWaterGear(person,state,roll));}
     catch(error){
       gmNotice(person.name+" ["+person.uuid+"]: "+failureText(error)+".");

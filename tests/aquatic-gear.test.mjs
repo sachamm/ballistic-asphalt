@@ -5,7 +5,7 @@ import {personalLoad} from "../module/rules/personal-equipment.mjs";
 import {rupture,TANK_PHASES} from "../module/rules/aquatic-gear.mjs";
 import {advanceWaterGear,aquaticPanel,waterGear} from "../module/services/aquatic-gear.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
-import {resetGameplay,scene,driver,token,command,phases,saved,owner,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,scene,driver,vehicle,token,command,phases,saved,owner,RegionDocument} from "./support/gameplay-fixture.mjs";
 
 let person;
 beforeEach(()=>{
@@ -57,6 +57,15 @@ test("an encounter storm checks at 300 phases and boarding ends a dive without s
   await advanceWaterGear(person,{...state,phase:3});
   assert.equal(tank.system.airPhases,TANK_PHASES);
   assert.equal(person.system.waterExposure.mode,"dry");
+});
+test("a leaking tank loses air each phase aboard a participating vehicle",async()=>{
+  const tank=await fit("divingGear"),car=vehicle("Transport",person);
+  tank.system.leaking=true;tank.system.airPhases=50;
+  person.system.onFoot=false;person.system.seatedVehicle=car.uuid;
+  game.actors.push(car);token(car,400,400,0);canvas.scene=scene;
+  await command("start");
+  assert.ok(saved.participants.includes(car.uuid)&&!saved.participants.includes(person.uuid));
+  await phases(2);assert.equal(tank.system.airPhases,48);
 });
 test("four-hour tank clock pauses at the surface and exhaustion leaves a diver submerged",async()=>{
   const tank=await fit("divingGear");

@@ -66,6 +66,33 @@ test("a numbered foil takes its own aimed damage before the handling benefit is 
   assert.equal(foilDifficulty("bus40",a.items.contents,60),0);
   await assert.rejects(fire(),/intact airfoil/);
 });
+test("an armored foil hit applies the oversized vehicle damage hazard once",async()=>{
+  const {a,fit}=coach();await fit();await command("build",a);await command("start");
+  const foil=a.items[2],before=a.system.handling;
+  saved.pending.push({actorUuid:a.uuid,foil:foil.id,side:"front",amount:13,weapon:true,travelHeading:0});
+  await phases(1);
+  assert.equal(foil.system.foilArmor.value,0);assert.equal(foil.system.durability.value,1);
+  assert.equal(a.system.handling,before-2);
+});
+test("designating an airfoil does not trip a sensor on the bus front",async()=>{
+  const {a,counter,fit}=coach();await fit();
+  const get=game.settings.get;
+  game.settings.get=(scope,key)=>key==="publication-compendium-2e-1990"||get(scope,key);
+  const q=driver("Gunner"),b=vehicle("Car",q);game.actors.push(q,b);token(b,500,1200,0);
+  await b.createEmbeddedDocuments("Item",[{name:"Plant",type:"component",system:{kind:"plant",location:"frontPlant",durability:{value:8,max:8}}}]);
+  const add=async(actor,preset)=>{await command("preset",actor,{preset});return actor.items.at(-1);};
+  const beam=await add(b,"targetingLaser"),web=await add(a,"laserWeb"),smoke=await add(a,"smoke");
+  smoke.system.mount="front";beam.system.toHit=2;
+  await command("configureLaserWeb",a,{itemId:web.id,side:"front",members:[smoke.id]});
+  await command("start");
+  const before=smoke.system.ammunition.value;
+  const fire=targetType=>command("attack",b,{itemId:beam.id,person:q.id,targetType,targetUuid:counter.uuid,modifier:10});
+  await fire("foil1");
+  assert.equal(saved.pending.length,0);await phases(5);
+  assert.equal(smoke.system.ammunition.value,before);
+  await fire("body");assert.equal(saved.pending[0].webLocation,"front");
+  await phases(1);assert.equal(smoke.system.ammunition.value,before-1);
+});
 test("a D1 bend becomes D0 from 60 mph",async()=>{
   const {a,fit,counter}=coach();await fit();await command("build",a);await command("start");
   a.system.speed=60;const before=a.system.handling;
