@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {tripodItem,tripodMembers,tripodAimed,tripodMagazineItem,tripodBatteryItem,tripodLauncherItem,eligibleTripodPresets,tripodWeapon,tripodMagazine,TRIPOD_EXTRA_MAGAZINE_GE,TRIPOD_GUNSHIELD_MAX_POINTS,TRIPOD_GUNSHIELD_COST_PER_POINT,TRIPOD_GUNSHIELD_WEIGHT_PER_POINT,TRIPOD_GUNSHIELD_GE} from "../rules/personal-tripods.mjs";
+import {tripodItem,tripodMembers,tripodAmmoLoad,tripodAimed,tripodMagazineItem,tripodBatteryItem,tripodLauncherItem,eligibleTripodPresets,tripodWeapon,tripodMagazine,TRIPOD_EXTRA_MAGAZINE_GE,TRIPOD_GUNSHIELD_MAX_POINTS,TRIPOD_GUNSHIELD_COST_PER_POINT,TRIPOD_GUNSHIELD_WEIGHT_PER_POINT,TRIPOD_GUNSHIELD_GE} from "../rules/personal-tripods.mjs";
 import {personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {buyListOrder} from "../rules/buy-list.mjs";
@@ -45,7 +45,7 @@ export function tripodRowContext({sheetId,person,item,items=[],state,actors=[],l
   if(members.length>1)context.resource=members.map((data,index)=>{
     const supply=data.energyCost>0?"powered":`${data.ammunition.value} / ${data.ammunition.max} rounds`;
     return `${index+1}. ${PRESETS[data.personalProfile].name} · ${supply} · ${tripodAimed(item.system,data)?"aimed":"unaimed"}`;
-  }).join(" · ");
+  }).join(" · ")+` · Current tripod weight ${item.system.weight+tripodAmmoLoad(members).weight} lb`;
   context.tripodFeeds=members.flatMap((data,index)=>{
     const member={id,system:index?{...data,durability:item.system.durability}:data};
     if(!tripodReloadable(member))return [];
