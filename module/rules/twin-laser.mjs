@@ -10,10 +10,10 @@ export const TWIN_LASER_SOURCE=Object.freeze({publication:"compendium-2e-1990",p
 export const ONE_TUBE_DAMAGE=Object.freeze({plain:"1d6+2",pulse:"1d6+3"});
 
 export const twinLaser=data=>data?.kind==="laser"&&data.twin===true;
-// How many tubes work: two, or one at the last point of durability. Null for any other weapon.
+// How many tubes work: two, one at the last point of durability, none once destroyed. Null for any other weapon.
 export function twinTubes(data) {
   if(!twinLaser(data))return null;
-  return finite(data.durability?.value??0,"Durability",{min:0,integer:true})>1?2:1;
+  return Math.min(2,finite(data.durability?.value??0,"Durability",{min:0,integer:true}));
 }
 // The damage this weapon rolls now.
 export const damageFormula=data=>twinTubes(data)===1?ONE_TUBE_DAMAGE[data.pulse===true?"pulse":"plain"]:data.damage;

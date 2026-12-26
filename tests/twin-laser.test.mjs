@@ -37,6 +37,7 @@ test("at its last point of durability one tube is gone and the damage drops",()=
   // The pulse version's single tube keeps its point a die.
   assert.deepEqual([3,2,1].map(dp=>damageFormula(at("pulseTwinLaser",dp))),["2d6+8","2d6+8","1d6+3"]);
   assert.deepEqual(ONE_TUBE_DAMAGE,{plain:"1d6+2",pulse:"1d6+3"});
+  assert.equal(twinTubes(at("twinLaser",0)),0,"a destroyed twin laser has no tube left");
   assert.equal(damageFormula(at("infraredTwinLaser",1)),"1d6+2");
   // Other weapons roll what they list, whatever their durability, and a flag alone does not make a twin laser.
   const laser={...structuredClone(PRESETS.laser.system),durability:{value:1,max:2}};
