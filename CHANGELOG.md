@@ -21,6 +21,10 @@
   In Foundry the retry always stopped with "the target changed since this
   hit's plan was saved", so the GM had to apply the rest by hand and discard
   the hit. It now carries on from where it stopped.
+- Tear gas going off inside a vehicle now affects everyone aboard without a
+  gas mask, as Sacha ruled on 2026-12-25: each rolls that phase and once a
+  turn for the minute it lasts, or until they get out. It used to be left to
+  the GM.
 - The landing report of an impact grenade names the vehicle or arena wall it
   struck in flight, where it used to print an internal id. A hidden vehicle is
   reported only as "a vehicle".

@@ -2443,7 +2443,7 @@ and are recorded in the December 24, 2026 grenade sections:
   direct 1-inch concussion injury, and see a night flash when sight and
   smoke/paint are clear. They are safe from irritant gas, breached armor or
   not (corrected for Sacha's ruling of December 24, 2026, Q4 on #19: people
-  inside cars are safe from tear gas). Direct
+  inside cars are safe from tear gas), unless it goes off inside with them. Direct
   blast-fragment penetration through breached vehicle armor remains an open
   scene-geometry contract.
 - **Buildings and destructible scene objects (`buildingGrenadeInteraction`,
@@ -6247,9 +6247,9 @@ attached-sidecar passenger) in an active encounter. Sources and choices:
   spends the shared crew firing action. Classic p. 25 gives a hand weapon
   used from inside a car, truck or sidecar the left or right side arc, chosen on
   the sheet. A cycle driver throws in any direction.
-- Interpretation: p. 34 also has a general moving-vehicle hand-weapon penalty
-  (driver `-3`, others `-1`). The specific p. 35 grenade `-2` is applied instead
-  of it, not on top of it. This matches the on-foot profile, which uses the
+- Sacha's ruling, December 25, 2026 (#17): p. 34 also has a general
+  moving-vehicle hand-weapon penalty (driver `-3`, others `-1`). The specific
+  p. 35 grenade `-2` is applied instead of it, not on top of it. This matches the on-foot profile, which uses the
   specific grenade modifiers. Hand weapons get no computer aiming. The vehicle's
   current maneuver and crash fire penalties apply, as they do for the vehicle
   grenade launcher.
@@ -6341,7 +6341,10 @@ inside, without a mechanical outcome. Sacha decided the outcome on 2026-12-23
 - For blast-damage payloads, every interior component takes the full damage
   roll. Payloads with no blast damage do no component damage.
 
-Implementation choices, flagged for review:
+Sacha confirmed two readings below on December 25, 2026 (#17): a needle grenade
+inside damages the components, and an inside blast reaches the body's weapons,
+plants and cargo but not turret weapons or sidecar items. Tear gas inside is
+ruled too; see "Tear gas grenades" below. The rest are implementation choices:
 
 - One 1d6 is rolled. Each occupant gets a queued personal hit of the payload's
   personal damage for that roll (`grenadeBlastDamage`, "person"). It goes through
@@ -6351,8 +6354,7 @@ Implementation choices, flagged for review:
   outside blast counts them aboard.
 - The blast-damage payloads are those with a blast profile: fragmentation,
   needles, thermal and smoke-and-fire. Needles do no damage to vehicles outside,
-  but Sacha's wording covers every blast-damage payload, so a needle grenade
-  inside also damages the components. Smoke, paint, burning oil and the inert
+  but a needle grenade inside also damages the components (Sacha's ruling). Smoke, paint, burning oil and the inert
   device do no damage inside and place no cloud or fire field; the GM gets a
   report and resolves any other effect. A thermal or smoke-and-fire payload's
   fire chance inside is likewise left to the GM.
@@ -6360,7 +6362,7 @@ Implementation choices, flagged for review:
   the item components the existing interior-damage path can damage: the body's
   weapons (every mount but the turret), its power plants and its cargo items.
   Turret weapons sit in the turret and sidecar items are outside the body, so
-  neither is reached. Each loses the roll from its DP, and a rocket pod loses
+  neither is reached (Sacha's ruling). Each loses the roll from its DP, and a rocket pod loses
   two rockets per DP, as for any interior hit. The vehicle gets one queued
   interior hit that writes every component in one step of the existing
   pending-hit path, with the same retry markers. Armor, tires and the handling
@@ -7485,8 +7487,24 @@ The coordinator's readings (not Sacha's rulings):
   mask or combined optics, or working improved body armor.
 - A sidecar's passenger is protected by the sidecar, extending Sacha's
   concussion ruling. Sacha was not asked this about gas.
-- A tear gas grenade going off inside a vehicle is not ruled: nothing is
-  applied and no cloud is placed; the report sends it to the GM.
+
+Sacha's ruling, December 25, 2026 (#17): tear gas going off inside a vehicle
+affects everyone aboard without a gas mask, as if they were in the cloud. This
+replaces the earlier hand-off to the GM. A cloud outside still does not reach
+people inside a car. How it is built:
+- Everyone aboard means the crew and the attached-sidecar passenger seated in
+  that vehicle, as for the other grenades that go off inside.
+- The gas stays in the vehicle for the cloud's one minute. This follows from
+  "in the cloud"; Sacha was not asked about the time separately. The first
+  roll is at the end of the phase it goes off in, then one each turn, under
+  the same table and once-a-turn list as a cloud outside. Someone who gets out
+  stops rolling, and someone who gets in starts.
+- A second tear gas grenade inside starts the minute again; it adds no roll.
+- No cloud is placed on the scene, so nothing outside is affected and fire
+  from or at the vehicle is not modified. Opening a door or window, or a
+  breach in the armor, does not clear the gas.
+- The encounter keeps one record per gassed vehicle (`insideGas`), saved with
+  the detonation and dropped when it runs out or the encounter ends.
 
 Implementation choices:
 - The roll is made at the phase end, after that phase end's grenades have
