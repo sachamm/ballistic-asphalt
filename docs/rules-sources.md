@@ -15250,6 +15250,32 @@ Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Num
 Pure rules: `module/rules/personal-rounds.mjs`, `module/rules/folding-stock.mjs`. Service:
 `module/services/folding-stock.mjs`. Tests: `tests/hollow-point-folding-stock.test.mjs`.
 
+## Cycle wind shell (Compendium, second edition, 1990, pp. 51, 56–57, issue #27)
+
+A cycle can start with one shell in place of a sidecar. The $500, 50 lb
+assembly uses no interior space and leaves the passenger position available.
+Its two damage points cover both sides, above and below, including a direct
+shot at a rider. Further points use the cycle's plastic material factors
+on $10 and 5 lb each, up to 50 lb of lining. The lining extends the same
+pool. The rule gives no separate metal lining profile.
+
+We apply the benefits while latched. Apply the p. 51 speed and mileage
+multipliers once more after any ordinary streamlining, without a second
+space charge. Handling class rises by one starting at 60 mph. Riders can
+shoot or throw to the sides only. Use the rider's door action to raise
+the shell in ten phases before entry or exit, or latch it in fifteen.
+Jettison takes five phases. Jettison and finishing an opening above
+20 mph break the shell and cause a D3 hazard.
+
+A shot spends protection before the ordinary hit location procedure.
+Aimed wheels, collisions and shots along the cycle's length bypass it.
+Losing the last point or throwing off the shell leaves one debris counter
+at the rear. Recompute performance without the shell's mass or benefits.
+We apply the required slowdown at the turn boundary, limiting speed to
+the new maximum in the current direction on the movement grid. There is
+no specified rate of deceleration. Replacement after loss is outside
+this initial construction option.
+
 ## Sidecar turrets (Compendium, second edition, 1990, p. 56, issue #27)
 
 Checked the printed frame and accessory entries in the external library. Each turret is part of a
@@ -15486,6 +15512,16 @@ are complete.
   and cargo).
 - *Oversized hovercraft vertical stabilizer vs turrets (p. 71):* because the vertical stabilizer mounts at `topBack`
   on oversized hovers, it permits one front-top turret (`turret`) and refuses `turretBack`.
+
+### Hovercraft gameplay service and sheet integration (`module/services/hovercraft.mjs`, issue #28 Track C)
+
+Gameplay actions (`HOVER_ACTIONS`: `hoverVectorAccelerate`, `hoverRotate`, `hoverEmergencyBrake`,
+`hoverDamagePart`, `hoverCrash`), turn-end deceleration (`hoverEndTurn`), vertical stabilizer maneuver reduction
+(`hoverManeuverModifier`), propulsion refusal (`hoverAccelerationRefusal`), persistent encounter-restart state
+(`preserveHoverState`), and record-sheet context (`hoverChoices`, `hoverStatus` in `module/sheets/record-sheet.mjs`).
+Wired into `module/services/gameplay.mjs`, `module/rules/move-plan.mjs`, and classified in `tests/weapon-use.test.mjs`;
+behavioral coverage in `tests/hovercraft-play.test.mjs`. Remains gated behind `HOVERCRAFT_OFFERED = false` until
+live Foundry v14 checks pass on `#186`.
 
 ## Car trailers, hitches and towing — rules and construction (Compendium, second edition, 1990, pp. 11, 16–17, 29, 58–59; issue #28)
 

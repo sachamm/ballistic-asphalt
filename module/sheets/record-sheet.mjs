@@ -78,6 +78,8 @@ import {BACK_TURRET,higherTurret,isTurretMount,vehiclePurchaseMounts} from "../r
 import {guardsAtPosition,guardPair} from "../rules/wheelguards.mjs";
 import {BUS_BODY_NAMES,OVERSIZED_SOURCE,TRUCK_BED_NAMES,TRUCK_CAB_NAMES,TRUCK_PLANT_NAMES,TRUCKS_OFFERED,busDesignerChoices,isBusBody,isOversizedBody,isTruckCab,isTruckPlant,truckDesignerChoices} from "../rules/oversized.mjs";
 import {SEA_STATES,boatDesignerChoices,boatDraft,isBoatHull,isWaterBody,isWatercraftFrame,watercraftDesignerChoices} from "../rules/boats.mjs";
+import {hoverDesignerChoices,isHoverBody} from "../rules/hovercraft.mjs";
+import {hoverSheetStatus} from "../services/hovercraft.mjs";
 import {TIPPER_MAX,tipperTurnsLeft} from "../rules/tipping-bed.mjs";
 import {tireStripped} from "../rules/tires.mjs";
 import {splitAxles,wheelSpec} from "../rules/tire-fit.mjs";
@@ -127,6 +129,7 @@ import {worldPublications} from "../services/publications.mjs";
 import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
 import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
 import {RACING_BODY_NAMES,RACING_SOURCE,isRacingBody} from "../rules/vehicles.mjs";
+import {windShellDP,windShellFitted} from "../rules/wind-shell.mjs";
 import {dragsterEnginePosition,isDragster,isFunnyCar,shellState} from "../rules/drag-racing.mjs";
 import {GAS_ENGINES,TRUCK_GAS_ENGINES,ENGINE_MODS,ENGINE_MOD_NAMES,FUEL_TANKS,FUEL_TANK_NAMES,GAS_SOURCE,engineModSource,engineTakesMod,gasEngineName,isGasEngine,isTruckEngine} from "../rules/gasoline.mjs";
 import {RACING_SOURCE as PIT_SOURCE,pitView} from "../rules/racing.mjs";
@@ -557,6 +560,7 @@ function recordSheet(Base) {
         reloadTripod: function(event,target) {return this._command("reloadTripod",{...tripodSelection(target),magazineId:this._input(`tripodMagazine_${target.dataset.suffix??target.dataset.itemId}`)});},
         personalFlare: function(event,target) {const row=target.closest("li"),coordinate=selector=>flareCoordinate(row?.querySelector(selector)?.value);return this._command("personalFlare",{itemId:target.dataset.itemId,x:coordinate("[data-flare-x]"),y:coordinate("[data-flare-y]")});},
         personalAttack: function(event,target) {return this._command("personalAttack",{itemId:target.dataset.itemId,powerPackId:this._input("personalPowerPack"),targetUuid:game.user.targets.first()?.document.uuid,...aimPart(this._input("personalTarget"),this),side:this._input("personalFacing"),firingSide:this._input("personalFiringSide"),tire:this._input("personalTire",true)-1,searchlight:this._input("personalSearchlight",true)-1,barrels:this._input("personalBarrels",true),...(this._checked("personalCarryMiss")?{carryMiss:true}:{}),modifier:this._input("personalModifier",true)});},
+        jettisonWindShell: function() {return this._command("jettisonWindShell",this._boardingInput());},
         openDoor: function() {return this._command("door",{...this._boardingInput(),open:true});},
         closeDoor: function() {return this._command("door",{...this._boardingInput(),open:false});},
         board: function() {return this._command("board",this._boardingInput());},
@@ -1980,7 +1984,7 @@ function recordSheet(Base) {
     _boardingInput() {return {targetUuid:game.user.targets.first()?.document.uuid,side:this._input("boardingSide"),harness:this.element.querySelector('[data-input="boardingHarness"]').checked};}
     _usesSceneTarget(action,payload) {
       if(action==="tipBed")return this.document?.type==="driver";
-      if(["meleeAttack","personalAttack","fireTripod","usePortableExtinguisher","collision","cycleBladePass","door","board","disembark","changeDriver","pickUpCycle","walkCycle","jumpFromVehicle","startVehicle","stopVehicle"].includes(action))return true;
+      if(["meleeAttack","personalAttack","fireTripod","usePortableExtinguisher","collision","cycleBladePass","door","jettisonWindShell","board","disembark","changeDriver","pickUpCycle","walkCycle","jumpFromVehicle","startVehicle","stopVehicle"].includes(action))return true;
       if(action!=="attack"||payload.targetType==="ground")return false;
       const selected=this.document.items?.get(payload.itemId);
       // A dropped weapon has no target, and neither has an illumination shell (Compendium 1990 p. 77).
@@ -2085,6 +2089,8 @@ function recordSheet(Base) {
       const busChoices=vehicle&&isBusBody(document.system.design.body)?busDesignerChoices(document.system.design):null;
       const truckChoices=vehicle&&isTruckCab(document.system.design.body)?truckDesignerChoices(document.system.design):null;
       const waterChoices=vehicle&&isBoatHull(document.system.design.body)?boatDesignerChoices(document.system.design):vehicle&&isWatercraftFrame(document.system.design.body)?watercraftDesignerChoices(document.system.design):null;
+      const hoverChoices=vehicle&&isHoverBody(document.system.design.body)?hoverDesignerChoices(document.system.design):null;
+      const hoverStatus=vehicle&&isHoverBody(document.system.design.body)?hoverSheetStatus(document.system):null;
       const oversizedChoices=busChoices??truckChoices;
       const boatStatus=vehicle&&isWaterBody(document.system.design.body)?(()=>{
         const b=document.system.turnState?.boat??{};
@@ -2164,6 +2170,8 @@ function recordSheet(Base) {
         notes: document.system.notes,
         waterChoices,
         boatStatus,
+        hoverChoices,
+        hoverStatus,
         reflexEvidence:vehicle?reflexEvidence(document.system):null,
         aerodynamicItem:document.documentName==="Item"&&AERO_KINDS.includes(document.system.kind),
         aeroMetal:document.system.aeroMetal,
@@ -2287,7 +2295,7 @@ function recordSheet(Base) {
         medicalLog:document.system.medical?.log??[],
         medicalResponsive:document.system.medical?.responsive??false,
         pickingUpCycle:state.active&&document.system.boarding?.action==="pickUpCycle",
-        boardingPending:document.system.boarding?.encounter?`${document.system.boarding.action==="changeDriver"?"Taking the driver's seat":document.system.boarding.action==="pickUpCycle"?"Picking up a cycle":document.system.boarding.shell?(document.system.boarding.open?"Raising body shell":"Lowering body shell"):document.system.boarding.action}: ${state.active?Math.max(0,document.system.boarding.at-phaseStamp(state))+" phases remaining":"unfinished; a new encounter cancels the action"}`:null,
+        boardingPending:document.system.boarding?.encounter?`${document.system.boarding.action==="changeDriver"?"Taking the driver's seat":document.system.boarding.action==="pickUpCycle"?"Picking up a cycle":document.system.boarding.motion?document.system.boarding.motion+" wind shell":document.system.boarding.shell?(document.system.boarding.open?"Raising body shell":"Lowering body shell"):document.system.boarding.action}: ${state.active?Math.max(0,document.system.boarding.at-phaseStamp(state))+" phases remaining":"unfinished; a new encounter cancels the action"}`:null,
         ignitionStatus:vehicle?(document.system.ignition.operation?.encounter?"Starting":document.system.ignition.running?"Running":"Switched off"):null,
         plantDrowned:vehicle?drownedText(document.items.find(item=>item.system.kind==="plant"&&item.system.location!=="cargo")?.system,game.time?.worldTime,secondsPerHour()):"",
         openDoors:vehicle&&!isFunnyCar(document.system.design.body)?["left","right"].filter(side=>document.system.doors[side]).join(", "):null,
@@ -2429,6 +2437,11 @@ function recordSheet(Base) {
         gasDesign:vehicle&&isGasEngine(document.system.design.plant)?{locked:Boolean(document.system.initialized),mods:engineModOptions(document.system.design.engineMods??[],document.system.design.plant),bottle:gasAllowed&&!isTruckEngine(document.system.design.plant)&&mayAddEquipment(document,game.user)}:null,boostBottles:vehicle&&document.system.initialized?boostBottleView(document,state):null,overdrive:vehicle&&document.system.initialized?overdriveView(document,state):null,guided:vehicle&&document.system.initialized?guidedView(document,state):null,capacitors:vehicle&&document.system.initialized?capacitorView(document,state):null,pit:vehicle&&document.system.initialized?pitView(document.system,document.items.contents,{allowed:worldPublications().has(PIT_SOURCE.publication),state}):null,
         fuelTankTypes:vehicle&&gasAllowed&&isGasEngine(document.system.design.plant)&&mayAddEquipment(document,game.user)?Object.keys(FUEL_TANKS).map(value=>({value,label:FUEL_TANK_NAMES[value]})):null,
         designStatus:stat?designStatus(stat.errors):"",
+        windShell:vehicle&&(document.system.design.windShell||document.system.design.windShellArmor||(shapeAllowed&&document.system.design.body.startsWith("cycle")))?{
+          fitted:windShellFitted(document.system.design),dp:windShellDP(document.system.design),
+          position:document.system.design.windShellState?.motion||(document.system.design.windShellState?.open?"open":"latched"),
+          locked:Boolean(document.system.initialized||document.system.originalConstruction?.chassis)
+        }:null,
         designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof",...(slickAllowed||document.system.design.slick?["slick"]:[]),...(snowAllowed||document.system.design.snowTire?["snowTire"]:[]),"reversed",...(["streamlined","sloped"].filter(name=>shapeAllowed||document.system.design[name])),...(["lightFrame"].filter(name=>worldPublications().has(LIGHT_FRAME_SOURCE.publication)||document.system.design[name])),...(["platinumCatalysts","superconductors","extraCells"].filter(name=>(boostersAllowed&&!isGasEngine(document.system.design.plant))||document.system.design[name])),...(["highOutputCells"].filter(name=>(worldPublications().has(HIGH_OUTPUT_SOURCE.publication)&&/^(cycle|trike)/.test(document.system.design.body??"")&&!isGasEngine(document.system.design.plant))||document.system.design[name])),...(truckChoices&&(document.system.design.bed||document.system.design.cabDoors)?["cabDoors"]:[]),...(truckChoices&&(document.system.design.bed==="open"||document.system.design.bedBox)?["bedBox"]:[])].filter(name=>!oversizedChoices||oversizedChoices.flag(name)).map(name=>({name,label:name==="highOutputCells"?"high-output cells":name==="slick"?"racing slick":name==="snowTire"?"snow tires":name==="sloped"?"sloped armor":name==="lightFrame"?"lightweight frame":name==="platinumCatalysts"?"platinum catalysts":name==="extraCells"?"extra power cells":name==="cabDoors"?"cab back doors ($200)":name==="bedBox"?"armored weapon box (open bed, 6 spaces)":name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name],locked:name==="reversed"?Boolean(document.system.originalConstruction?.chassis):["cabDoors","bedBox"].includes(name)?Boolean(document.system.originalConstruction?.chassis||document.system.initialized):Boolean(document.system.initialized)})):[],bodyLocked:vehicle&&Boolean(document.system.originalConstruction?.chassis),wheelMax:oversizedChoices?oversizedChoices.wheels:6,
         // A weapon bought for a long vehicle may go on the back half of a side (Compendium 1990 p. 64; issue #28).
         purchaseMounts:vehicle?vehiclePurchaseMounts(document.system.design.body,document.system.design.bed).map(value=>({value,label:value==="turret"?"Turret":value===BACK_TURRET?"Back turret":(text=>text[0].toUpperCase()+text.slice(1))(isCorner(value)?cornerLabel(value):placeLabel(value,document.system.design.body))})):[],

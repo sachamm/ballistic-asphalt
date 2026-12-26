@@ -43,6 +43,7 @@ NOT_WEAPON_USE.add("changeEngineMod");
 NOT_WEAPON_USE.add("refitGear");
 // Someone takes over from a driver who is out (Classic p. 30).
 NOT_WEAPON_USE.add("takeControl");NOT_WEAPON_USE.add("changeDriver");
+NOT_WEAPON_USE.add("jettisonWindShell");
 // A fallen cycle is picked up, or the work stopped (Classic p. 45; #15).
 NOT_WEAPON_USE.add("pickUpCycle");NOT_WEAPON_USE.add("walkCycle");NOT_WEAPON_USE.add("climb");NOT_WEAPON_USE.add("fallPerson");NOT_WEAPON_USE.add("lookForCover");NOT_WEAPON_USE.add("stopPickUp");
 // The driver tries to end a spinout (Classic p. 18).
@@ -93,6 +94,8 @@ for(const name of ["atlasRoadSection","reinforcementClock","bystanderDriver","ev
 NOT_WEAPON_USE.add("tipBed");
 // Naval controls and adjudication for boats and personal watercraft (#28 Track C).
 for(const name of ["boatBilgePump","boatAnchor","boatSeaAnchor","boatSeaState","boatGrounding","boatCrash"])NOT_WEAPON_USE.add(name);
+// Hovercraft controls and adjudication (#28 Track C).
+for(const name of ["hoverVectorAccelerate","hoverRotate","hoverEmergencyBrake","hoverDamagePart","hoverCrash"])NOT_WEAPON_USE.add(name);
 
 test("every dispatcher action is classified as weapon use or not",()=>{
   const services=new URL("../module/services/",import.meta.url);
