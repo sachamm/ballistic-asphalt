@@ -192,7 +192,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Sealed crew compartment | New | Air supply; gas protection until armor is breached | No | 90 |
 | Training paint ammunition | New | Rounds that do no damage | Yes | 90 |
 | Radio detonator; remote control | New | Remote actions on a to-hit roll | No | 90–91 |
-| Side door, solar panel, stealth equipment, tinted windows, weapon timer | New | One small rule each | Part: solar panel, land vehicle stealth and tinted windows | 91–92 |
+| Side door, solar panel, stealth equipment, tinted windows, weapon timer | New | One small rule each | Part: solar panel, land vehicle stealth, tinted windows and weapon timer | 91–92 |
 | Surge protector | New | Saves the parts lost with the power plant; no software roll | Yes | 88, 92 |
 
 ## Personal equipment
@@ -201,8 +201,8 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | --- | --- | --- | --- | --- |
 | The 17 ranged hand weapons, knife, power pack, armor, vests, pack, masks, night goggles, medical and tool kits, tripod, extinguisher and radio in Classic | Same | – | Yes | 46–48 |
 | Every grenade in Classic's list, dummy grenade, impact fuse | Same prices. Classic adds two details: paint also blocks a flash, and foam inside a car puts out every fire in it (p. 36) | – | Yes, except that throwing foam is still blocked in play (#19) | 48 |
-| Expanding ammunition for five hand weapons | New | Ammunition variants: extra damage to people and tires | No | 46 |
-| Folding stock | New | Changes size and accuracy, one firing action to switch | No | 46 |
+| Expanding ammunition for five hand weapons | New | Ammunition variants: extra damage to people and tires | Yes | 46 |
+| Folding stock | New | Changes size and accuracy, one firing action to switch | Yes | 46 |
 | Laser scope for hand weapons | New | Attachment with a to-hit bonus; sustained fire without shooting | No | 46 |
 | Infrared goggles | New | Infrared sight rules | Yes | 46 |
 | Adhesive timed mine | New | Long delay, attaches to one facing, direct damage to it | No | 46–47 |

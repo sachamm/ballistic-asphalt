@@ -38,7 +38,7 @@ const PERSONAL={
   machete:["Short sword"],spear:["Replica spear"],sword:["Replica sword"],tripodBattery:["Pedestrian laser battery"],flareLauncher:["Hand-held flare launcher"]
 };
 const LOADS={
-  highDensity:["HD ammo"],shapedCharge:["High-explosive anti-tank","HEAT"],sabot:["APFSDS"],squashHead:["HESH"],armorPiercing:["AP"],antipersonnel:["Anti-personnel","AP"],
+  highDensity:["HD ammo"],shapedCharge:["High-explosive anti-tank","HEAT"],sabot:["APFSDS"],squashHead:["HESH"],armorPiercing:["AP"],antipersonnel:["Anti-personnel","AP"],hollowPoint:["Hollow-point ammo","Expanding ammo"],
   highTemperature:["HT ammo"],training:["Paint pellet ammunition"],glowPaint:["Glow-in-the-dark paint"],
   dummyMines:["Fake mines"],wideTriggerMines:["Spider mines"],flatChargeMines:["TDX mines"]
 };

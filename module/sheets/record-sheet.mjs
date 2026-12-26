@@ -70,10 +70,11 @@ import {phaseStatusContext,phaseStatusSignature} from "./phase-status.mjs";
 import {rubbleChoices,CHOOSE_RUBBLE,RUBBLE_SIDESWIPE_SIDE,STATIONARY_RUBBLE} from "../rules/rubble-vehicles.mjs";
 import {fixedObstacleChoices,ditchFallChoices,STATIONARY_DITCH,CHOOSE_DITCH,CHOOSE_OBSTACLE,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
 import { BODIES, PLANTS, FACINGS,ARMOR,installedPlantType,PLASTIC_CORE_SOURCE,builtDriverSide,fixedDriverSide } from "../rules/construction.mjs";
-import {LONG_FACINGS,bodyFacings,facingLabel,isLongBody,placeLabel} from "../rules/armor-locations.mjs";
+import {LONG_FACINGS,TRUCK_FACINGS,bodyFacings,facingLabel,isLongBody,isTruckBody,placeLabel} from "../rules/armor-locations.mjs";
 import {BACK_TURRET,higherTurret,isTurretMount,vehiclePurchaseMounts} from "../rules/turrets.mjs";
 import {guardsAtPosition,guardPair} from "../rules/wheelguards.mjs";
-import {BUS_BODY_NAMES,OVERSIZED_SOURCE,TRUCK_PLANT_NAMES,busDesignerChoices,isBusBody,isTruckPlant} from "../rules/oversized.mjs";
+import {BUS_BODY_NAMES,OVERSIZED_SOURCE,TRUCK_BED_NAMES,TRUCK_CAB_NAMES,TRUCK_PLANT_NAMES,TRUCKS_OFFERED,busDesignerChoices,isBusBody,isOversizedBody,isTruckCab,isTruckPlant,truckDesignerChoices} from "../rules/oversized.mjs";
+import {TIPPER_MAX,tipperTurnsLeft} from "../rules/tipping-bed.mjs";
 import {tireStripped} from "../rules/tires.mjs";
 import {splitAxles,wheelSpec} from "../rules/tire-fit.mjs";
 import {TIRE_OPTION_LABELS,rearTireOffer,tireChangeOffer,tireChangeQuote,offeredTireTypes} from "../rules/tire-change.mjs";
@@ -105,6 +106,8 @@ import {ramplateAtContact,AIMING_KINDS,LINK_KINDS,DROPPED_KINDS,STATUS_KINDS,AER
 import {wheelPositions,vehicleFamily} from "../rules/vehicles.mjs";
 import {medicalStatus} from "../rules/medical.mjs";
 import {pedestrianAllowance,pedestrianSpent,pedestrianSpeed,restRequired,normalRunningSpeed} from "../rules/pedestrians.mjs";
+import {freeTimer,timerText} from "../rules/weapon-timer.mjs";
+import {operationalItems} from "../services/equipment.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {remoteMineFields} from "./remote-mine-fields.mjs";
 
@@ -164,6 +167,7 @@ import {rackPanel} from "../rules/cargo-racks.mjs";
 import {stationPanel} from "../rules/earth-station.mjs";
 import {solarPanelView} from "../rules/solar-panel.mjs";
 import {ammoBoxView,magazineBoxTakeRows} from "../rules/ammo-box.mjs";
+import {FOLDING_STOCK_SOURCE,foldingStockClass,foldingStockSummary,hasFoldingStock} from "../rules/folding-stock.mjs";
 import {flareCoordinate} from "../rules/flares.mjs";
 import {CARRIER_SOURCE,carrierPanel,fittedCarrier} from "../rules/car-top-carrier.mjs";
 import {SENSORS,workingSensors} from "../rules/vehicle-sensors.mjs";
@@ -183,9 +187,9 @@ const resourceRows = path => [
   [`${path}.max`, "BA.Maximum", "number", 0, 1]
 ];
 // One armor place's fields: plastic current and maximum, metal current and installed.
-const armorRows = side => [...resourceRows(`armor.${side}`),
-  [`armor.${side}.metal`, "Metal current", "number", 0, 1],
-  [`armor.${side}.metalMax`, "Metal installed", "number", 0, 1]];
+const armorRows = (side, field = "armor") => [...resourceRows(`${field}.${side}`),
+  [`${field}.${side}.metal`, "Metal current", "number", 0, 1],
+  [`${field}.${side}.metalMax`, "Metal installed", "number", 0, 1]];
 const equipmentGroups = [
   { label: "BA.Construction", rows: [
     ["weight", "BA.Weight", "number", 0, "any"],
@@ -200,16 +204,32 @@ const equipmentGroups = [
   ] },
   { label: "BA.Durability", rows: resourceRows("durability") }
 ];
-// A long vehicle's record lists its ten armor places in place of the six (Compendium 1990 p. 63; issue #28).
+// A long vehicle's record lists its ten armor places in place of the six (Compendium 1990 p. 63; issue #28);
+// a ten-wheel truck lists its twelve places (cab + bed, pp. 60-62) plus the open-bed armored box when fitted.
+const TRUCK_GROUP_ORDER=["front","left","right","top","underbody","cabBack","bedFront","leftBack","rightBack","topBack","underbodyBack","rear"];
 const vehicleGroups = document => {
-  const groups = groupsByType.vehicle;
-  if (!isLongBody(document.system?.design?.body)) return groups;
+  const groups = groupsByType.vehicle, design = document.system?.design;
+  if (!isLongBody(design?.body)) return groups;
   const first = groups.findIndex(group => group.label === "BA.Armor.front");
+  if (isTruckBody(design?.body)) {
+    const truckPlaces = TRUCK_GROUP_ORDER.map(side => ({label: `BA.ArmorTruck.${side}`, rows: armorRows(side)}));
+    const boxPlaces = design?.bed === "open" && design?.bedBox ? FACINGS.map(side => ({label: `BA.ArmorBedBox.${side}`, rows: armorRows(side, "bedBoxArmor")})) : [];
+    return [...groups.slice(0, first), ...truckPlaces, ...boxPlaces, ...groups.slice(first + FACINGS.length)];
+  }
   return [...groups.slice(0, first), ...LONG_FACINGS.map(side => ({label: `BA.ArmorLong.${side}`, rows: armorRows(side)})), ...groups.slice(first + FACINGS.length)];
 };
 // The aim list names a bus's back turret as its own choice; the command carries it as a turret and its place.
 const aimPart = value => value === BACK_TURRET ? {targetType: "turret", turretPlace: BACK_TURRET} : {targetType: value};
+// Armor facing choices for Paid armor / Take armor off: body uses the body's places, while sidecar and open-bed
+// armored box each use the six base facings with section-specific labels.
+export function armorFacingChoices(body,section="body") {
+  if(section==="bedBox")return FACINGS.map(value=>({value,label:`armored box ${value}`}));
+  if(section==="sidecar")return FACINGS.map(value=>({value,label:`sidecar ${value}`}));
+  return bodyFacings(body).map(value=>({value,label:placeLabel(value,body)}));
+}
 const longVehicleInWorld = () => Boolean(game.actors?.some?.(actor => actor.type === "vehicle" && isLongBody(actor.system?.design?.body)));
+const truckInWorld = () => Boolean(game.actors?.some?.(actor => actor.type === "vehicle" && isTruckBody(actor.system?.design?.body)));
+const tipperInWorld = () => Boolean(game.actors?.some?.(actor => actor.type === "vehicle" && isTruckBody(actor.system?.design?.body) && actor.system?.design?.bed === "tipper"));
 const groupsByType = {
   vehicle: [
     { label: "BA.Movement", rows: [
@@ -326,7 +346,7 @@ export function personalEquipmentRows(document,{reloadErrors,id,state=encounter(
     // Tripod gear has its own fire, position and reload commands (tripodRowContext); the hand-weapon ones refuse it.
     const data=item.system,tripodGear=["tripodWeapon","tripodMagazine"].includes(data.kind),launcher=data.kind==="personalGrenadeLauncher",launcherClip=personalLauncherClip(item),tripodLoads=tripodLauncherItem(item)||tripodLauncherMagazineItem(item),launcherLoad=launcher||launcherClip||tripodLoads,vest=data.kind==="personalVest",blade=Boolean(data.personalMelee),attachment=data.attachedTo?document.items.get(data.attachedTo)?.name:null,backpack=data.kind==="personalBackpack",stored=data.storedIn?document.items.get(data.storedIn)?.name:null,armor=data.kind==="personalArmor",fireSuit=data.kind==="personalFireSuit",flakJacket=data.kind==="personalFlakJacket",fieldRadio=data.kind==="personalFieldRadio",portableKit=data.kind==="personalPortableMedikit"||fieldRadio,worn=document.system.wornArmor===item.id||document.system.wornFireSuit===item.id||(portableKit||flakJacket)&&data.wearMode==="worn";
     const resource=launcherLoad?personalLauncherSummary(data):data.kind==="personalGrenade"?data.charges.value?data.grenadeFuse==="impact"?"Impact fuse":`${data.grenadeDelay}-second timer`:"Expended grenade":data.vestArmored?`${data.durability.value} / ${data.durability.max} vest DP`:flakJacket?`${data.durability.value} / ${data.durability.max} jacket DP, struck on 1 to 4`:blade?"Melee only":armor?`${worn?document.system.bodyArmor.value:data.durability.value} / ${data.durability.max} armor DP`:fireSuit?`${data.thermalExposure?.turns??0} environmental fire turns`:data.personalBeam?`${data.personalPower.value} internal shots`:data.kind==="personalRadio"?"Voice contact within 3 miles":data.kind==="personalFieldRadio"?`Voice contact within 25 miles · ${data.durability.value} / ${data.durability.max} DP`:data.kind==="personalPowerPack"?`${Math.round(data.power.value/3)}% shared charge`:data.kind==="tripodBattery"?`${data.power.value} / ${data.power.max} power units · ${data.durability.value} / ${data.durability.max} DP`:data.kind==="personalExtinguisher"?`${data.charges.value} / 20 uses`:item.type==="component"&&!["personalClip","personalShell","tripodMagazine"].includes(data.kind)?(STATUS_KINDS.includes(data.kind)?"Available gear":`${data.durability.value} / ${data.durability.max} gear DP`):`${data.ammunition?.value} / ${data.ammunition?.max} rounds`;
-    const row={id:item.id,name:item.name,flareLight:item.type==="weapon"&&data.flare===true&&!tripodGear,weaponOrdinal:weaponLabels.get(item.id)?.ordinal,weaponDisplayName:weaponLabels.get(item.id)?.name,weaponActionLabel:weaponLabels.get(item.id)?.label,grenade:data.kind==="personalGrenade",launcher,launcherLoad,launcherNoun:tripodLauncherMagazineItem(item)?"magazine":launcherClip?"clip":"launcher",launcherLoadLabel:(launcherClip?clipLabels:data.kind==="tripodMagazine"?magazineLabels:weaponLabels).get(item.id)?.label,...launcherLimits(launcherLoad,data),grenadeOrdinal:grenadeLabels.get(item.id)?.ordinal,grenadeActionLabel:grenadeLabels.has(item.id)?`${grenadeLabels.get(item.id).label} · ${resource}`:undefined,visionGear:Boolean(data.personalVision),facePainted:data.painted,visionCleanable:Boolean(data.personalVision)||data.armorProtection==="improved",vest,blade,attachment,spiked:data.armorSpikes,rifles:document.items.filter(rifle=>["rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","laserRifle","gaussRifle"].includes(baseProfile(rifle.system.personalProfile))&&!rifle.system.storedIn).map(rifle=>({value:rifle.id,label:rifle.name})),backpack,stored,packPosition:data.wearMode==="laidDown"?"laid down":data.wearMode,packable:item.type==="weapon"||Boolean(vestSlot(item)),packs:document.items.filter(pack=>pack.system.kind==="personalBackpack"&&pack.system.wearMode==="laidDown"||pack.system.kind==="personalVest"&&pack.system.wearMode==="worn").map(pack=>({value:pack.id,label:pack.name})),ge:containerItem(item)?containerBulk(item):data.fullLoad?personalCarryLimit(document.system):data.ge,armor,fireSuit,flakJacket,portableKit,extinguisher:data.kind==="personalExtinguisher",worn,resource,weapon:item.type==="weapon"&&!blade&&!launcher&&!tripodGear,rechargeable:(data.personalBeam&&!data.disposable)||["personalPowerPack","tripodBattery"].includes(data.kind),refillable:!launcher&&!launcherClip&&!tripodGear&&!data.disposable&&!data.personalBeam&&data.ammunition?.max>0,reloadable:item.type==="weapon"&&!blade&&!tripodGear&&!data.disposable&&!data.personalBeam,clipsOffered:item.type==="weapon"&&!blade&&!tripodGear&&!data.disposable&&!data.personalBeam&&!NO_SPARE_LOAD.includes(data.personalProfile)&&(!launcher||launcherLimits(launcher,data).launcherUsable),ready:(data.vestArmored||data.durability.value>0)&&!data.storedIn&&(data.kind!=="personalGrenade"||data.charges.value>0),doubleBarrel:data.doubleBarrel,
+    const row={id:item.id,name:item.name,flareLight:item.type==="weapon"&&data.flare===true&&!tripodGear,weaponOrdinal:weaponLabels.get(item.id)?.ordinal,weaponDisplayName:weaponLabels.get(item.id)?.name,weaponActionLabel:weaponLabels.get(item.id)?.label,grenade:data.kind==="personalGrenade",launcher,launcherLoad,launcherNoun:tripodLauncherMagazineItem(item)?"magazine":launcherClip?"clip":"launcher",launcherLoadLabel:(launcherClip?clipLabels:data.kind==="tripodMagazine"?magazineLabels:weaponLabels).get(item.id)?.label,...launcherLimits(launcherLoad,data),grenadeOrdinal:grenadeLabels.get(item.id)?.ordinal,grenadeActionLabel:grenadeLabels.has(item.id)?`${grenadeLabels.get(item.id).label} · ${resource}`:undefined,visionGear:Boolean(data.personalVision),facePainted:data.painted,visionCleanable:Boolean(data.personalVision)||data.armorProtection==="improved",vest,blade,attachment,spiked:data.armorSpikes,hasFoldingStock:hasFoldingStock(item),stockFolded:Boolean(data.stockFolded),foldingStockLabel:foldingStockSummary(item),foldingStockOffered:!hasFoldingStock(item)&&Boolean(foldingStockClass(item))&&worldPublications().has(FOLDING_STOCK_SOURCE.publication),rifles:document.items.filter(rifle=>["rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","laserRifle","gaussRifle"].includes(baseProfile(rifle.system.personalProfile))&&!rifle.system.storedIn).map(rifle=>({value:rifle.id,label:rifle.name})),backpack,stored,packPosition:data.wearMode==="laidDown"?"laid down":data.wearMode,packable:item.type==="weapon"||Boolean(vestSlot(item)),packs:document.items.filter(pack=>pack.system.kind==="personalBackpack"&&pack.system.wearMode==="laidDown"||pack.system.kind==="personalVest"&&pack.system.wearMode==="worn").map(pack=>({value:pack.id,label:pack.name})),ge:containerItem(item)?containerBulk(item):data.fullLoad?personalCarryLimit(document.system):data.ge,armor,fireSuit,flakJacket,portableKit,extinguisher:data.kind==="personalExtinguisher",worn,resource,weapon:item.type==="weapon"&&!blade&&!launcher&&!tripodGear,rechargeable:(data.personalBeam&&!data.disposable)||["personalPowerPack","tripodBattery"].includes(data.kind),refillable:!launcher&&!launcherClip&&!tripodGear&&!data.disposable&&!data.personalBeam&&data.ammunition?.max>0,reloadable:item.type==="weapon"&&!blade&&!tripodGear&&!data.disposable&&!data.personalBeam,clipsOffered:item.type==="weapon"&&!blade&&!tripodGear&&!data.disposable&&!data.personalBeam&&!NO_SPARE_LOAD.includes(data.personalProfile)&&(!launcher||launcherLimits(launcher,data).launcherUsable),ready:(data.vestArmored||data.durability.value>0)&&!data.storedIn&&(data.kind!=="personalGrenade"||data.charges.value>0),doubleBarrel:data.doubleBarrel,
       reloadError:reloadErrors?.get(item.id)??"",reloadErrorId:`${id}-reload-${item.id}-error`,
       portableKitDisplayName:kitLabels.get(item.id)?.name,portableKitActionLabel:kitLabels.get(item.id)?.label,portableKitOrdinal:kitLabels.get(item.id)?.ordinal,
       portableKitPosition:data.wearMode==="worn"?"worn":data.wearMode==="carried"?"carried by hand":"unrecorded",portableKitHelpId:`${id}-portable-kit-${item.id}-help`,portableKitNoun:fieldRadio?"field radio":"medical kit",portableKitBulkLabel:fieldRadio?"Radio":"Kit",
@@ -452,6 +472,9 @@ function recordSheet(Base) {
         attachBayonet: function(event,target) {return this._command("attachBayonet",{itemId:target.dataset.itemId,rifleId:this._input(`rifle-${target.dataset.itemId}`)});},
         setupArmorSpikes: function(event,target) {return this._command("setupArmorSpikes",{itemId:target.dataset.itemId});},
         buyArmorSpikes: function(event,target) {return this._command("buyArmorSpikes",{itemId:target.dataset.itemId});},
+        setupFoldingStock: function(event,target) {return this._command("setupFoldingStock",{itemId:target.dataset.itemId});},
+        buyFoldingStock: function(event,target) {return this._command("buyFoldingStock",{itemId:target.dataset.itemId});},
+        toggleFoldingStock: function(event,target) {return this._command("toggleFoldingStock",{itemId:target.dataset.itemId});},
         applyPersonalExposure: function() {return this._command("applyPersonalExposure",{kind:this._input("personalExposure"),cover:this._input("concussionCover")});},
         elapsePersonalEffects: function() {return this._command("elapsePersonalEffects",{seconds:this._input("personalEffectSeconds",true)});},
         throwGrenade: function(event,target) {return this._command("throwGrenade",{itemId:target.dataset.itemId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),modifier:this._input("grenadeModifier",true),firingSide:this._input("grenadeFiringSide")});},
@@ -554,6 +577,7 @@ function recordSheet(Base) {
         switchJammer: function(event,target) {return this._command("switchJammer",{person:this._input("firer"),on:target.dataset.on==="true"});},
         switchStealth: function(event,target) {return this._command("switchStealth",{on:target.dataset.on==="true"});},
         switchOverdrive: function(event,target) {return this._command("switchOverdrive",{person:this._input("firer"),on:target.dataset.on==="true"});},
+        tipBed: function(event,target) {return this.document.type==="driver"?this._command("tipBed",{targetUuid:game.user.targets.first()?.document.uuid,mode:target.dataset.mode}):this._command("tipBed",{control:"cab",person:this._input("firer"),mode:target.dataset.mode});},
         refillBoostBottles: function() {return this._command("service",{operation:"refillBoost"});},
         addFuelTank: function() {return this._command("fuelTank",{tank:this._input("fuelTankType"),gallons:this._input("fuelTankGallons",true)});},
         purchaseWeapon: function() {return this._command("purchaseWeapon",{preset:this._input("preset"),mount:this._input("purchaseMount"),sidecar:this._checked("purchaseSidecar"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
@@ -623,7 +647,15 @@ function recordSheet(Base) {
         assign: function() {return this._command("crew",{person:this._input("person"),role:this._input("role")});},
         removeCrew: function(event,target) {return this._command("removeCrew",{person:target.dataset.person});},
         fire: function(event,target) {return this._command("attack",{itemId:target.dataset.itemId,single:target.dataset.single==="true",...salvoInput(this,target),...(target.dataset.single==="true"&&this._input(`round-${target.dataset.itemId}`)?{round:this._input(`round-${target.dataset.itemId}`),roundFor:target.dataset.itemId}:{}),...(target.dataset.raised===undefined?{}:{raised:target.dataset.raised==="true"}),aimedWeaponId:target.closest("li").querySelector('[data-link-aimed]')?.value,person:this._input("firer"),...(this._checked("carryMiss")?{carryMiss:true}:{}),targetUuid:game.user.targets.first()?.document.uuid,side:this._input("facing"),...aimPart(this._input("targetType")),tire:this._input("tire",true)-1,searchlight:this._input("searchlightNumber",true)-1,modifier:this._input("modifier",true),dropMount:this._input("dropMount"),groundX:this._input("groundX",true),groundY:this._input("groundY",true)});},
-        automatic: function(event,target) {return this._command("automatic",{itemId:target.dataset.itemId,person:this._input("firer"),groundRange:this._input("automaticGroundRange",true)});},
+        automatic: function(event,target) {
+          const payload={itemId:target.dataset.itemId,person:this._input("firer"),groundRange:this._input("automaticGroundRange",true)};
+          if(target.dataset.timer) {
+            const mode=this._input("timerMode");
+            payload.timer={mode,...(mode==="delay"?{delay:this._input("timerDelay",true)}:{turn:this._input("timerTurn",true),phase:this._input("timerPhase",true)}),
+              shots:this._input("timerLimit")==="empty"?"empty":this._input("timerShots",true)};
+          }
+          return this._command("automatic",payload);
+        },
         damage: function() {return this._command("damage",{side:this._input("facing"),amount:this._input("damage",true)});},
         damageCarrierSide: function() {const carrier=fittedCarrier(this.document.items.contents);if(!carrier)throw new Error("This vehicle has no car-top carrier.");return this._command("damage",{side:this._input("facing"),amount:this._input("damage",true),carrier:carrier.id});},
         wheel: function(event,target) {return this._command("wheel",{tire:Number(target.dataset.tire),present:target.dataset.present==="true"});},
@@ -1790,9 +1822,21 @@ function recordSheet(Base) {
     _bindDesignTotals(listenerOptions) {
       const actor=this.document;
       if(actor?.documentName!=="Actor"||actor.type!=="vehicle"||!this.isEditable||this._rulesSupported===false)return;
-      const merged=(saved,typed)=>Object.fromEntries(LONG_FACINGS.filter(face=>FACINGS.includes(face)||saved?.[face]||typed[face]).map(face=>[face,{max:0,metalMax:0,...saved?.[face],...typed[face]}]));
-      bindDesignTotals(this.element,this.id,({design,armor,sidecarArmor})=>designFor(actor,undefined,{design,armor:merged(actor.system.armor,armor),sidecarArmor:merged(actor.system.sidecarArmor,sidecarArmor)}),
+      const merged=(saved,typed,faces=TRUCK_FACINGS)=>Object.fromEntries(faces.filter(face=>FACINGS.includes(face)||saved?.[face]||typed[face]).map(face=>[face,{max:0,metalMax:0,...saved?.[face],...typed[face]}]));
+      bindDesignTotals(this.element,this.id,({design,armor,sidecarArmor,bedBoxArmor})=>designFor(actor,undefined,{design,armor:merged(actor.system.armor,armor),sidecarArmor:merged(actor.system.sidecarArmor,sidecarArmor,FACINGS),bedBoxArmor:merged(actor.system.bedBoxArmor,bedBoxArmor,FACINGS)}),
         {...listenerOptions,keepInvalid:input=>Boolean(input.validity?.customError)||this._recordInvalidFields?.has(input.name)===true});
+    }
+
+    // Sync the paid-armor facing select to the chosen section (e.g. 6 base facings for bedBox/sidecar vs 12 for a truck body).
+    _syncArmorFacings() {
+      const select=this.element?.querySelector('[data-input="armorFacing"]');
+      if(!select||this.document?.type!=="vehicle")return;
+      const section=this._input("armorSection")||"body";
+      const choices=armorFacingChoices(this.document.system.design.body,section);
+      const current=select.value;
+      const doc=select.ownerDocument;
+      select.replaceChildren(...choices.map(({value,label})=>{const opt=doc.createElement("option");opt.value=value;opt.textContent=label;return opt;}));
+      select.value=choices.some(choice=>choice.value===current)?current:choices[0]?.value??"front";
     }
 
     // Quote paid armor with the same rules the GM purchase uses.
@@ -1801,11 +1845,14 @@ function recordSheet(Base) {
       if(!output)return;
       const quote=()=>{
         try {
-          const {quote:price}=armorPurchaseRequest(this.document,{section:this._input("armorSection"),facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true)},undefined,(armor,sidecarArmor)=>designFor(this.document,undefined,{armor,sidecarArmor}));
-          output.textContent=`$${price.total}: ${price.section==="sidecar"?"sidecar ":""}armor $${price.base}, retrofit $${price.surcharge} (${price.retrofitPoints} of ${price.points} points beyond the original facing); ${price.weight} lb; ${price.difficulty} installation, ${price.batchSize} points per successful roll. Failed installation keeps the paid armor in stock.`;
+          const {quote:price}=armorPurchaseRequest(this.document,{section:this._input("armorSection"),facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true)},undefined,(armor,sidecarArmor,bedBoxArmor)=>designFor(this.document,undefined,{armor,sidecarArmor,bedBoxArmor}));
+          const where=price.section==="sidecar"?"sidecar ":price.section==="bedBox"?"armored box ":"";
+          output.textContent=`$${price.total}: ${where}armor $${price.base}, retrofit $${price.surcharge} (${price.retrofitPoints} of ${price.points} points beyond the original facing); ${price.weight} lb; ${price.difficulty} installation, ${price.batchSize} points per successful roll. Failed installation keeps the paid armor in stock.`;
         } catch(error) {output.textContent=error.message;}
       };
-      for(const key of ["armorSection","armorFacing","armorLayer","armorPoints"])this.element.querySelector(`[data-input="${key}"]`)?.addEventListener(key==="armorPoints"?"input":"change",quote,listenerOptions);
+      this.element.querySelector('[data-input="armorSection"]')?.addEventListener("change",()=>{this._syncArmorFacings();quote();},listenerOptions);
+      for(const key of ["armorFacing","armorLayer","armorPoints"])this.element.querySelector(`[data-input="${key}"]`)?.addEventListener(key==="armorPoints"?"input":"change",quote,listenerOptions);
+      this._syncArmorFacings();
       quote();
     }
 
@@ -1865,6 +1912,7 @@ function recordSheet(Base) {
     _moveInput() {const kind=this._input("maneuver");return movementInputPayload(kind,Object.fromEntries(movementNumberKeys(kind).map(key=>[key,this._input(key,true)])));}
     _boardingInput() {return {targetUuid:game.user.targets.first()?.document.uuid,side:this._input("boardingSide"),harness:this.element.querySelector('[data-input="boardingHarness"]').checked};}
     _usesSceneTarget(action,payload) {
+      if(action==="tipBed")return this.document?.type==="driver";
       if(["meleeAttack","personalAttack","fireTripod","usePortableExtinguisher","collision","cycleBladePass","door","board","disembark","changeDriver","pickUpCycle","walkCycle","jumpFromVehicle","startVehicle","stopVehicle"].includes(action))return true;
       if(action!=="attack"||payload.targetType==="ground")return false;
       const selected=this.document.items?.get(payload.itemId);
@@ -1965,9 +2013,19 @@ function recordSheet(Base) {
       // Combustion engines and tanks are offered only where the GM allows their publication (#27, #28).
       const gasAllowed=presetAllowed({flags:{"ballistic-asphalt":{source:GAS_SOURCE}}},worldPublications());
       const racingAllowed=presetAllowed({flags:{"ballistic-asphalt":{source:RACING_SOURCE}}},worldPublications());
-      // Buses are offered where the GM allows their publication; a bus record gets a bus's own choices (issue #28).
+      // Buses and ten-wheel trucks are offered where the GM allows their publication; each gets its own choices (issue #28).
       const oversizedAllowed=presetAllowed({flags:{"ballistic-asphalt":{source:OVERSIZED_SOURCE}}},worldPublications());
       const busChoices=vehicle&&isBusBody(document.system.design.body)?busDesignerChoices(document.system.design):null;
+      const truckChoices=vehicle&&isTruckCab(document.system.design.body)?truckDesignerChoices(document.system.design):null;
+      const oversizedChoices=busChoices??truckChoices;
+      const hasBedBox=vehicle&&isTruckCab(document.system.design.body)&&document.system.design.bed==="open"&&Boolean(document.system.design.bedBox);
+      const armorSections=vehicle&&(document.system.design.sidecar||hasBedBox)?[{value:"body",label:"Vehicle body"},...(document.system.design.sidecar?[{value:"sidecar",label:"Sidecar"}]:[]),...(hasBedBox?[{value:"bedBox",label:"Open-bed armored box (6 base facings)"}]:[])]:[];
+      const tipper=vehicle&&active&&isTruckCab(document.system.design.body)&&document.system.design.bed==="tipper"?(()=>{
+        const rec=document.system.turnState?.tipper??{position:0,mode:"idle",spilling:false};
+        const percent=Math.round((rec.position??0)*100/TIPPER_MAX),turns=tipperTurnsLeft(rec);
+        const status=rec.mode==="raising"?`Raising (${percent}%, ${turns} turn${turns===1?"":"s"} to full height)`:rec.mode==="lowering"?`Lowering (${percent}%, ${turns} turn${turns===1?"":"s"} to flat)`:percent>0?`Stopped at ${percent}% raised`:"Flat (lowered)";
+        return {percent,mode:rec.mode??"idle",spilling:Boolean(rec.spilling),status:`${status}${rec.spilling?"; loose cargo spilling out":""}.`};
+      })():null;
       const slickAllowed=presetAllowed({flags:{"ballistic-asphalt":{source:SLICK_SOURCE}}},worldPublications());
       const snowAllowed=presetAllowed({flags:{"ballistic-asphalt":{source:SNOW_TIRE_SOURCE}}},worldPublications());
       const plasticCoreAllowed=worldPublications().has(PLASTIC_CORE_SOURCE.publication);
@@ -2038,6 +2096,7 @@ function recordSheet(Base) {
         })),
         hasEquipment: document.documentName === "Actor" && document.type === "vehicle",
         linkCommandHelp:vehicle&&inspector?linkCommandHelp({sheetId:this.id,items:document.items.contents,vehicle:document.system,vehicleUuid:document.uuid,state,labels:linkLabels}):{},
+        timerAvailable:vehicle&&active&&inspector&&Boolean(freeTimer(operationalItems(document))),timerTurn:state.turn,timerPhase:state.phase,
         automaticGroundProfiles:vehicle&&inspector?document.items.filter(item=>item.system.kind==="projectedSpikes"&&item.system.location!=="cargo").map(item=>({name:item.name,distance:item.system.automaticGroundRange,configured:item.system.automaticGroundRange>=0.25,automatic:item.system.automatic})):[],
         // Component armor (Compendium 1990 p. 85): shown when the world allows the book, or when a part already carries some.
         // Only for a viewer who may inspect the vehicle: the rows name its weapons. A cycle shows only armor it already
@@ -2086,7 +2145,7 @@ function recordSheet(Base) {
           const explicitLink=LINK_KINDS.includes(item.system.kind);
           const deployment=explicitLink?deploymentLinkContext({sheetId:this.id,link:item,items:document.items.contents,design:document.system.design,state,labels:linkLabels}):{};
           const member=document.system.crew?.find(member=>crewPosition(member)===item.system.aimingPosition);
-          return {id:item.id,name:equipmentDisplayName(item,{inspector}),concealed:concealedRamFace(item,{inspector}),weaponOrdinal:equipmentLabels.get(item.id)?.ordinal,weaponDisplayName:equipmentLabels.get(item.id)?.name,weaponActionLabel:equipmentLabels.get(item.id)?.label,weapon,energy,mount:item.system.mount,ammo:feeds.reduce((total,feed)=>total+feed.ammunition.value,0),durability:item.system.durability.value,automatic:item.system.automatic,magazineSwitch:item.system.magazineSwitch,magazineCompatible:weapon&&!energy&&!item.system.disposable&&!item.system.rocketMagazine,
+          return {id:item.id,name:equipmentDisplayName(item,{inspector}),concealed:concealedRamFace(item,{inspector}),weaponOrdinal:equipmentLabels.get(item.id)?.ordinal,weaponDisplayName:equipmentLabels.get(item.id)?.name,weaponActionLabel:equipmentLabels.get(item.id)?.label,weapon,energy,mount:item.system.mount,ammo:feeds.reduce((total,feed)=>total+feed.ammunition.value,0),durability:item.system.durability.value,automatic:item.system.automatic,timerStatus:inspector&&item.system.timer?.device?timerText(item.system.timer):"",magazineSwitch:item.system.magazineSwitch,magazineCompatible:weapon&&!energy&&!item.system.disposable&&!item.system.rocketMagazine,
             ...(weapon&&vehicle?vehicleLauncherContext({sheetId:this.id,weapon:item,items:document.items.contents,system:document.system,state,inEncounter:active}):{}),
             paidHardware:weapon&&!energy&&!item.system.disposable&&!item.system.rocketMagazine&&vehicle&&refitRefusal(document,game.user)===null&&document.system.initialized&&!active?paidHardwareContext(document,item):null,
             ...(weapon&&vehicle&&active?weaponAvailabilityContext({sheetId:this.id,weapon:item,items:document.items.contents,vehicle:document.system,state}):{}),
@@ -2203,22 +2262,25 @@ function recordSheet(Base) {
         sidecarRemoval:vehicle&&document.system.initialized?sidecarRemovalOffer(document):null,sidecarRemovalHelpId:`${this.id}-sidecar-removal-unavailable`,
         sidecarFrame:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")&&!document.system.design.sidecar&&!(document.system.service?.salvaged??[]).some(entry=>entry?.removing)?sidecarFrameOffer(document):null,
         purchaseCorners:vehicle?[...new Set((document.system.tires??[]).map(tire=>tire.corner))]:[],
-        serviceTargets:vehicle?[...bodyFacings(document.system.design.body).map(side=>({value:`armor:${side}`,label:`${facingLabel(side,isLongBody(document.system.design.body))} armor`})),...repairableArmorTargets(document.system),...repairablePartArmorTargets(document.items.contents),...document.items.contents.map(item=>({value:item.id,label:item.name})),...document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").flatMap(item=>["plastic","metal"].filter(layer=>item.system[layer==="metal"?"guardMetal":"guardArmor"].max>0).map(layer=>({value:`guard:${item.id}:${layer}`,label:`${item.name} · ${item.system.guardCorner} ${layer} armor`}))),...document.system.tires.map((tire,index)=>({value:`tire:${index}`,label:`${tire.label}${tire.missing?" (removed)":""}`})),...(document.system.service?.salvaged??[]).map((part,index)=>({value:`stock:${part.inventoryId??`legacy-${index}`}`,label:`${part.purchaseCost?"Purchased":"Salvage"}: ${partLabel(part)}`}))]:[],
-        // A long vehicle's sheet, and any sheet in a world that holds one, also lists the four back halves (issue #28).
-        facings:vehicle&&isLongBody(document.system.design.body)?LONG_FACINGS.map(value=>({value,label:facingLabel(value,true)})):FACINGS.map(value=>({value,label:value})),
-        targetFacings:vehicle&&isLongBody(document.system.design.body)?LONG_FACINGS.map(value=>({value,label:facingLabel(value,true)})):[...FACINGS.map(value=>({value,label:value})),...(longVehicleInWorld()?LONG_FACINGS.slice(FACINGS.length).map(value=>({value,label:`${facingLabel(value,true)} (long vehicle)`})):[])],
-        // A person on foot names a long vehicle's side by its half (issue #28).
-        personalBackHalves:longVehicleInWorld()?["leftBack","rightBack"].map(value=>({value,label:`${facingLabel(value,true)} (long vehicle)`})):[],
+        serviceTargets:vehicle?[...bodyFacings(document.system.design.body).map(side=>({value:`armor:${side}`,label:`${placeLabel(side,document.system.design.body)} armor`})),...repairableArmorTargets(document.system),...repairablePartArmorTargets(document.items.contents),...document.items.contents.map(item=>({value:item.id,label:item.name})),...document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").flatMap(item=>["plastic","metal"].filter(layer=>item.system[layer==="metal"?"guardMetal":"guardArmor"].max>0).map(layer=>({value:`guard:${item.id}:${layer}`,label:`${item.name} · ${item.system.guardCorner} ${layer} armor`}))),...document.system.tires.map((tire,index)=>({value:`tire:${index}`,label:`${tire.label}${tire.missing?" (removed)":""}`})),...(document.system.service?.salvaged??[]).map((part,index)=>({value:`stock:${part.inventoryId??`legacy-${index}`}`,label:`${part.purchaseCost?"Purchased":"Salvage"}: ${partLabel(part)}`}))]:[],
+        armorSections,hasBedBox,tipper,tipperOutside:document.type==="driver"&&active&&Boolean(document.system.onFoot)&&tipperInWorld(),
+        // A long vehicle's sheet lists its ten places, a truck its twelve (with cab/bed names), and any sheet in a
+        // world that holds one also offers those places for aiming (issue #28).
+        facings:vehicle?bodyFacings(document.system.design.body).map(value=>({value,label:placeLabel(value,document.system.design.body)})):FACINGS.map(value=>({value,label:value})),
+        targetFacings:vehicle&&isTruckBody(document.system.design.body)?TRUCK_FACINGS.map(value=>({value,label:placeLabel(value,document.system.design.body)})):vehicle&&isLongBody(document.system.design.body)?[...LONG_FACINGS.map(value=>({value,label:facingLabel(value,true)})),...(truckInWorld()?[{value:"cabBack",label:"cab back (truck)"},{value:"bedFront",label:"bed front (truck)"}]:[])]:[...FACINGS.map(value=>({value,label:value})),...(longVehicleInWorld()?LONG_FACINGS.slice(FACINGS.length).map(value=>({value,label:`${facingLabel(value,true)} (long vehicle)`})):[]),...(truckInWorld()?[{value:"cabBack",label:"cab back (truck)"},{value:"bedFront",label:"bed front (truck)"}]:[])],
+        // A person on foot names a long vehicle's side by its half, and a truck's cab back or bed front (issue #28).
+        personalBackHalves:[...(longVehicleInWorld()?["leftBack","rightBack"].map(value=>({value,label:`${facingLabel(value,true)} (long vehicle)`})):[]),...(truckInWorld()?[{value:"cabBack",label:"cab back (truck)"},{value:"bedFront",label:"bed front (truck)"}]:[])],
         // A collision may strike the back half of a long vehicle's side (issue #22). On a long vehicle "left" and "right" are the front halves.
-        collisionFacings:[...FACINGS.map(value=>({value,label:longVehicleInWorld()&&["left","right"].includes(value)?`${value} (front half on a long vehicle)`:value})),...(longVehicleInWorld()?["leftBack","rightBack"].map(value=>({value,label:`${facingLabel(value,true)} (long vehicle)`})):[])],
+        collisionFacings:[...FACINGS.map(value=>({value,label:longVehicleInWorld()&&["left","right"].includes(value)?`${value} (front half on a long vehicle)`:value})),...(longVehicleInWorld()?["leftBack","rightBack"].map(value=>({value,label:`${facingLabel(value,true)} (long vehicle)`})):[]),...(truckInWorld()?[{value:"cabBack",label:"cab back (bare truck cab)"}]:[])],
         designChoices:vehicle?[
-          {name:"body",label:"Body",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(Object.keys(BODIES).filter(key=>key===document.system.design.body||(isBusBody(key)?oversizedAllowed:!isRacingBody(key)||racingAllowed)),document.system.design.body).map(option=>isRacingBody(option.value)?{...option,label:RACING_BODY_NAMES[option.value]}:isBusBody(option.value)?{...option,label:BUS_BODY_NAMES[option.value]}:option)},
-          {name:"chassis",label:"Chassis",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(busChoices?busChoices.chassis:["light","standard","heavy","extraHeavy"],document.system.design.chassis)},
-          {name:"suspension",label:"Suspension",locked:Boolean(document.system.originalConstruction?.suspension),options:choiceOptions(busChoices?busChoices.suspension:["light","improved","heavy","offroad"],document.system.design.suspension).map(option=>busChoices&&option.value==="heavy"?{...option,label:"included with the body"}:option)},
+          {name:"body",label:"Body",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(Object.keys(BODIES).filter(key=>key===document.system.design.body||(isBusBody(key)?oversizedAllowed:isTruckCab(key)?(TRUCKS_OFFERED&&oversizedAllowed):!isRacingBody(key)||racingAllowed)),document.system.design.body).map(option=>isRacingBody(option.value)?{...option,label:RACING_BODY_NAMES[option.value]}:isBusBody(option.value)?{...option,label:BUS_BODY_NAMES[option.value]}:isTruckCab(option.value)?{...option,label:TRUCK_CAB_NAMES[option.value]}:option)},
+          ...(truckChoices?[{name:"bed",label:"Load bed",locked:Boolean(document.system.originalConstruction?.chassis||document.system.initialized),options:truckChoices.bed.map(value=>({value,label:value===""?"bare cab (no bed)":(TRUCK_BED_NAMES[value]??value),selected:value===(document.system.design.bed??"")}))}]:[]),
+          {name:"chassis",label:"Chassis",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(oversizedChoices?oversizedChoices.chassis:["light","standard","heavy","extraHeavy"],document.system.design.chassis)},
+          {name:"suspension",label:"Suspension",locked:Boolean(document.system.originalConstruction?.suspension),options:choiceOptions(oversizedChoices?oversizedChoices.suspension:["light","improved","heavy","offroad"],document.system.design.suspension).map(option=>oversizedChoices&&option.value==="heavy"?{...option,label:"included with the body"}:option)},
           // Fixed once built; a design whose side differs from the built one can only be set back.
           ...(vehicleFamily(document.system.design.body)==="cycle"?[]:[{name:"driverSide",label:"Driver's seat",locked:Boolean(document.system.initialized||document.system.originalConstruction?.chassis)&&builtDriverSide(document.system.design)===fixedDriverSide(document.system.design,document.system.originalConstruction),options:choiceOptions(["left","right"],document.system.design.driverSide||"left")}]),
-          {name:"plant",label:"Power unit",locked:Boolean(document.system.initialized),options:(busChoices?choiceOptions(busChoices.plant.filter(key=>!isTruckEngine(key)||gasAllowed||key===document.system.design.plant),document.system.design.plant):[...choiceOptions([...Object.keys(PLANTS),...(isTruckPlant(document.system.design.plant)||isTruckEngine(document.system.design.plant)?[document.system.design.plant]:[])],document.system.design.plant),...Object.keys(GAS_ENGINES).filter(key=>gasAllowed||key===document.system.design.plant).map(key=>({value:key,label:gasEngineName(key),selected:key===document.system.design.plant}))]).map(option=>isTruckPlant(option.value)||isTruckEngine(option.value)?{...option,label:`${TRUCK_PLANT_NAMES[option.value]??gasEngineName(option.value)}${busChoices?"":" (for a bus)"}`}:{...option,label:`${Object.hasOwn(PLANTS,option.value)?plantChoiceLabel(option.value):isGasEngine(option.value)?gasEngineName(option.value):option.label}${busChoices?" (not for a bus)":""}`})},
-          {name:"tire",label:busChoices?"Truck tire":splitAxles(document.system.design)?"Front tire":"Tire",locked:Boolean(document.system.initialized),options:offeredTireTypes(document.system.design.tire,{plasticCoreAllowed}).map(value=>({value,label:tireLabel(value),selected:value===document.system.design.tire}))},
+          {name:"plant",label:"Power unit",locked:Boolean(document.system.initialized),options:(oversizedChoices?choiceOptions(oversizedChoices.plant.filter(key=>!isTruckEngine(key)||gasAllowed||key===document.system.design.plant),document.system.design.plant):[...choiceOptions([...Object.keys(PLANTS),...(isTruckPlant(document.system.design.plant)||isTruckEngine(document.system.design.plant)?[document.system.design.plant]:[])],document.system.design.plant),...Object.keys(GAS_ENGINES).filter(key=>gasAllowed||key===document.system.design.plant).map(key=>({value:key,label:gasEngineName(key),selected:key===document.system.design.plant}))]).map(option=>isTruckPlant(option.value)||isTruckEngine(option.value)?{...option,label:`${TRUCK_PLANT_NAMES[option.value]??gasEngineName(option.value)}${oversizedChoices?"":" (for a bus)"}`}:{...option,label:`${Object.hasOwn(PLANTS,option.value)?plantChoiceLabel(option.value):isGasEngine(option.value)?gasEngineName(option.value):option.label}${oversizedChoices?" (not for this vehicle)":""}`})},
+          {name:"tire",label:oversizedChoices?"Truck tire":splitAxles(document.system.design)?"Front tire":"Tire",locked:Boolean(document.system.initialized),options:offeredTireTypes(document.system.design.tire,{plasticCoreAllowed}).map(value=>({value,label:tireLabel(value),selected:value===document.system.design.tire}))},
           ...(busChoices?[{name:"higherTurret",label:"Higher turret (of two)",locked:false,options:[["turret","Front"],[BACK_TURRET,"Back"]].map(([value,label])=>({value,label,selected:value===higherTurret(document.system.design)}))}]:[]),
           ...(isDragster(document.system.design.body)?[{name:"enginePosition",label:"Engine position",locked:Boolean(document.system.initialized),options:[["rear","Rear (turret ahead of driver, rear arc blocked)"],["front","Front (turret behind driver, front arc blocked)"]].map(([value,label])=>({value,label,selected:value===dragsterEnginePosition(document.system.design)}))}]:[]),
           {name:"armorType",label:"Armor material",locked:Boolean(document.system.initialized),options:choiceOptions(["plastic","fireproof","reflective","reflectiveFireproof"],document.system.design.armorType)},
@@ -2231,7 +2293,7 @@ function recordSheet(Base) {
         gasDesign:vehicle&&isGasEngine(document.system.design.plant)?{locked:Boolean(document.system.initialized),mods:engineModOptions(document.system.design.engineMods??[],document.system.design.plant),bottle:gasAllowed&&!isTruckEngine(document.system.design.plant)&&mayAddEquipment(document,game.user)}:null,boostBottles:vehicle&&document.system.initialized?boostBottleView(document,state):null,overdrive:vehicle&&document.system.initialized?overdriveView(document,state):null,guided:vehicle&&document.system.initialized?guidedView(document,state):null,capacitors:vehicle&&document.system.initialized?capacitorView(document,state):null,pit:vehicle&&document.system.initialized?pitView(document.system,document.items.contents,{allowed:worldPublications().has(PIT_SOURCE.publication),state}):null,
         fuelTankTypes:vehicle&&gasAllowed&&isGasEngine(document.system.design.plant)&&mayAddEquipment(document,game.user)?Object.keys(FUEL_TANKS).map(value=>({value,label:FUEL_TANK_NAMES[value]})):null,
         designStatus:stat?designStatus(stat.errors):"",
-        designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof",...(slickAllowed||document.system.design.slick?["slick"]:[]),...(snowAllowed||document.system.design.snowTire?["snowTire"]:[]),"reversed",...(["streamlined","sloped"].filter(name=>shapeAllowed||document.system.design[name])),...(["lightFrame"].filter(name=>worldPublications().has(LIGHT_FRAME_SOURCE.publication)||document.system.design[name])),...(["platinumCatalysts","superconductors","extraCells"].filter(name=>(boostersAllowed&&!isGasEngine(document.system.design.plant))||document.system.design[name])),...(["highOutputCells"].filter(name=>(worldPublications().has(HIGH_OUTPUT_SOURCE.publication)&&/^(cycle|trike)/.test(document.system.design.body??"")&&!isGasEngine(document.system.design.plant))||document.system.design[name]))].filter(name=>!busChoices||busChoices.flag(name)).map(name=>({name,label:name==="highOutputCells"?"high-output cells":name==="slick"?"racing slick":name==="snowTire"?"snow tires":name==="sloped"?"sloped armor":name==="lightFrame"?"lightweight frame":name==="platinumCatalysts"?"platinum catalysts":name==="extraCells"?"extra power cells":name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name],locked:name==="reversed"?Boolean(document.system.originalConstruction?.chassis):Boolean(document.system.initialized)})):[],bodyLocked:vehicle&&Boolean(document.system.originalConstruction?.chassis),wheelMax:busChoices?busChoices.wheels:6,
+        designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof",...(slickAllowed||document.system.design.slick?["slick"]:[]),...(snowAllowed||document.system.design.snowTire?["snowTire"]:[]),"reversed",...(["streamlined","sloped"].filter(name=>shapeAllowed||document.system.design[name])),...(["lightFrame"].filter(name=>worldPublications().has(LIGHT_FRAME_SOURCE.publication)||document.system.design[name])),...(["platinumCatalysts","superconductors","extraCells"].filter(name=>(boostersAllowed&&!isGasEngine(document.system.design.plant))||document.system.design[name])),...(["highOutputCells"].filter(name=>(worldPublications().has(HIGH_OUTPUT_SOURCE.publication)&&/^(cycle|trike)/.test(document.system.design.body??"")&&!isGasEngine(document.system.design.plant))||document.system.design[name])),...(truckChoices&&(document.system.design.bed||document.system.design.cabDoors)?["cabDoors"]:[]),...(truckChoices&&(document.system.design.bed==="open"||document.system.design.bedBox)?["bedBox"]:[])].filter(name=>!oversizedChoices||oversizedChoices.flag(name)).map(name=>({name,label:name==="highOutputCells"?"high-output cells":name==="slick"?"racing slick":name==="snowTire"?"snow tires":name==="sloped"?"sloped armor":name==="lightFrame"?"lightweight frame":name==="platinumCatalysts"?"platinum catalysts":name==="extraCells"?"extra power cells":name==="cabDoors"?"cab back doors ($200)":name==="bedBox"?"armored weapon box (open bed, 6 spaces)":name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name],locked:name==="reversed"?Boolean(document.system.originalConstruction?.chassis):["cabDoors","bedBox"].includes(name)?Boolean(document.system.originalConstruction?.chassis||document.system.initialized):Boolean(document.system.initialized)})):[],bodyLocked:vehicle&&Boolean(document.system.originalConstruction?.chassis),wheelMax:oversizedChoices?oversizedChoices.wheels:6,
         // A weapon bought for a long vehicle may go on the back half of a side (Compendium 1990 p. 64; issue #28).
         purchaseMounts:vehicle?vehiclePurchaseMounts(document.system.design.body,document.system.design.bed).map(value=>({value,label:value==="turret"?"Turret":value===BACK_TURRET?"Back turret":(text=>text[0].toUpperCase()+text.slice(1))(placeLabel(value,document.system.design.body))})):[],
         design:vehicle?document.system.design:null,
@@ -2334,7 +2396,7 @@ function plantPurchaseOffer(actor) {
     // A combustion engine may also be bought, priced here without modifications: by a combustion-engined vehicle, or
     // by an electric one whose fuel tank is already fitted (the request refuses it otherwise).
     const own=actor.system.design.plant;
-    const types=(isBusBody(actor.system.design.body)?[...Object.keys(TRUCK_PLANT_NAMES),...Object.keys(TRUCK_GAS_ENGINES)]:[...Object.keys(PLANTS).filter(key=>key.startsWith("cycle")===small),...Object.keys(GAS_ENGINES)]).flatMap(key=>{
+    const types=(isOversizedBody(actor.system.design.body)?[...Object.keys(TRUCK_PLANT_NAMES),...Object.keys(TRUCK_GAS_ENGINES)]:[...Object.keys(PLANTS).filter(key=>key.startsWith("cycle")===small),...Object.keys(GAS_ENGINES)]).flatMap(key=>{
       try{const {quote:price}=plantPurchaseRequest(actor,{plant:key,...(isGasEngine(key)?{mods:[]}:{})}),name=isGasEngine(key)?gasEngineName(key):TRUCK_PLANT_NAMES[key]??plantLabel(key);return [{value:key,selected:key===own,label:`${name}${key===own?" (same type)":""}: $${isGasEngine(key)?`${price.base} before modifications and any retrofit surcharge`:`${price.total} ($${price.surcharge} retrofit surcharge)`}`}];}
       catch{return [];}
     });

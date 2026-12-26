@@ -25,6 +25,27 @@ The system does not hide tokens or change Foundry vision or audio.
 
 See `tests/stealth.test.mjs` for installation, driver control, boosts, braking and maneuver reports.
 
+## Timed firing switch
+
+Compendium, second edition (1990), p. 92, weapon timer. The switch costs $350 with zero weight and
+space. Setting it uses the chosen crew member's firing action. As with other small devices without
+a printed damage rating, the system uses one point to track whether the switch works.
+
+The sheet uses encounter time. Pick a turn and phase (including the current phase), or a delay
+in phases from now. Five phases give one full turn. A switch controls one weapon at a time. Setting
+it puts the weapon on automatic immediately, reserving it against hand fire and manual feed changes.
+Stop auto cancels the program using the normal firing action. A fresh encounter clears old programs.
+
+The time is the first eligible phase end. Direct fire still runs in phase 5. A dropper fires on
+movement phases or in phase 5 at rest. No extra shot occurs at activation. Separate targeting sensors
+and computer gunner orders keep their own triggers and share the weapon's firing limit. Only shots
+from the timed schedule count toward its program. A spent shot counts even on a miss or an empty
+line. A skipped phase or a shot refused on recheck costs nothing. A disabled switch suspends the
+schedule. A counted run ends on the specified shot or when empty, whichever happens first. An
+open-ended run uses all programmed feeds. Another trigger spending the last round also frees the
+switch. A disposable rocket pod empties in one shot. For a laser, the last shot is the one leaving too little
+power for another. See `tests/weapon-timer.test.mjs`.
+
 ## Fake weapon
 
 Compendium, second edition (1990), p. 86. The $100, 20 lb fitting takes no space. It has the installed/disabled
@@ -11288,7 +11309,7 @@ recommendation on edge cases.*
      half of a bus or a trailer only.
 
 **Not built, before a truck can be offered.**
-- The designer and sheet controls for ten-wheel trucks.
+- Live Foundry v14 verification on `#186` (before flipping `TRUCKS_OFFERED` to `true`).
 
 ## Ten-wheel trucks under fire and in a crash, December 25, 2026 (Issue #28)
 
@@ -11454,6 +11475,26 @@ Tests: `tests/truck-services.test.mjs`.
 217. *Truck structure locked after first build.* Once built, `originalConstruction` locks `design.bed`,
      `design.cabDoors`, and `design.bedBox` (`TRUCK_BED_LOCKED`), and `vehicleUpdateRefusal` locks `bedBoxArmor` and
      `originalBedBoxArmor` against direct non-GM edits.
+
+## Truck designer and sheet controls, December 26, 2026 (Issue #28)
+
+Compendium 1990 pp. 60-62. Trucks stay unoffered (`TRUCKS_OFFERED`) until `#186` live Foundry v14 checks pass.
+
+Rules: `module/rules/oversized.mjs` (`truckDesignerChoices`, `TRUCK_DESIGN_FLAGS`).
+Sheet & template: `module/sheets/record-sheet.mjs`, `module/sheets/design-totals.mjs`, `templates/record-sheet.hbs`,
+`lang/en.json` (`BA.ArmorTruck`, `BA.ArmorBedBox`), `scripts/rendered-sheet/fixtures.mjs`.
+Tests: `tests/truck-designer.test.mjs`, `tests/bus-designer.test.mjs`.
+
+218. *Truck designer and sheet controls.* `truckDesignerChoices` provides the oversized chassis, suspension, truck
+     plant/engine, load bed (`""` bare cab plus all five beds in `TRUCK_BEDS`), 10-wheel limit, and truck flags
+     (`cabDoors`, `bedBox`). On a truck sheet, `vehicleGroups` renders all twelve cab/bed armor places
+     (`BA.ArmorTruck.*`) plus the six `bedBoxArmor` places (`BA.ArmorBedBox.*`) when an open-bed armored box is
+     fitted; `facings`, `targetFacings`, `personalBackHalves`, `collisionFacings`, and `serviceTargets` use
+     `placeLabel` and expose `cabBack`, `bedFront`, `bedBox` target options, and `armorSections` (including `bedBox`,
+     with `armorFacingChoices` switching the paid-armor facing selector to the six base facings when `bedBox` is
+     selected). In active encounters, tipping-bed trucks expose cab `tipBed` controls (`raise`/`lower`/`stop`) and
+     on-foot characters in a world with a tipping truck expose bed-side `tipBed` controls. `plantPurchaseOffer` uses
+     `isOversizedBody` so trucks list truck plants and engines for replacement.
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
@@ -14953,3 +14994,32 @@ Services & UI: `module/services/boarding.mjs`, `module/services/gameplay.mjs`,
 `module/data-models/records.mjs`, `module/sheets/record-sheet.mjs`,
 `templates/record-sheet.hbs`.
 Tests: `tests/drag-racing.test.mjs`, `tests/racing-bodies.test.mjs`.
+
+## Hollow-point ammunition and folding stock (Compendium, second edition, 1990, p. 46; issue #27)
+
+Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Numbers read from the scanned page image
+(`047.png`).
+
+- **Hollow-point ammunition (`hollowPoint`).** Available for the five hand weapons listed on p. 46: light pistol,
+  heavy pistol, submachine gun, rifle and assault rifle (`lightPistolHollowPoint`, `heavyPistolHollowPoint`,
+  `smgHollowPoint`, `rifleHollowPoint`, `assaultRifleHollowPoint`). Each costs twice the regular shot price ($2, $2,
+  $24, $2 and $30 per round) and adds +1 damage against pedestrians and tires (`personalDamage` in
+  `module/rules/personal-equipment.mjs`). Clips, refills, holsters, bayonets, folding stocks and bulk ammunition box
+  weights follow `baseProfile` (`module/rules/personal-rounds.mjs`).
+  - *Decided* under Sacha's standing instruction: like antipersonnel rounds, the pedestrian +1 bonus does not apply to
+    an exposed cycle rider (tires and on-foot pedestrians get +1; vehicle body armor is unchanged).
+- **Folding stock (`foldingStock`, `stockFolded`).** Costs $10, fitted between encounters (`setupFoldingStock`,
+  `buyFoldingStock`) on pistols (`lightPistol`, `heavyPistol`, `machinePistol`, `gaussPistol`) and long arms
+  (`rifle`, `antiVehicleRifle`, `heavyAntiVehicleRifle`, `assaultRifle`, `laserRifle`, `gaussRifle`, `shotgun`,
+  `doubleShotgun`, `smg`, plus their ammunition variants via `baseProfile`). Refused for other hand weapons (such as
+  derringers, grenade launchers, single-shot launchers and melee blades).
+  - *Decided* under Sacha's standing instruction:
+    - Pistols start unfolded when fitted (+1 GE, +1 to hit when unfolded; folding drops back to base GE and 0 to hit).
+      A pistol with an unfolded stock cannot be holstered in a battle vest until folded.
+    - Long arms start folded when fitted (-1 GE, -1 to hit when folded; unfolding returns to base GE and 0 to hit).
+    - Folding or unfolding (`toggleFoldingStock`) is free between encounters and spends the character's firing action
+      during an encounter (and is gated by `WEAPON_ACTIONS` so carrying an obstacle or taking cover in a bunker blocks
+      it). Unfolding is refused if the +1 GE would exceed the character's carrying limit.
+
+Pure rules: `module/rules/personal-rounds.mjs`, `module/rules/folding-stock.mjs`. Service:
+`module/services/folding-stock.mjs`. Tests: `tests/hollow-point-folding-stock.test.mjs`.

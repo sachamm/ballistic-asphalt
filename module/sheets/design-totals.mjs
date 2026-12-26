@@ -33,7 +33,7 @@ const textOf=label=>[...label?.childNodes??[]].filter(node=>node.nodeType===3||n
 
 // A field's own name, with the side it is for when it is an armor field: every side has the same labels.
 export function designFieldLabel(control) {
-  const label=textOf(control.closest("label"))||"this field",armored=/^system\.(armor|sidecarArmor)\./.exec(control.name??"");
+  const label=textOf(control.closest("label"))||"this field",armored=/^system\.(armor|sidecarArmor|bedBoxArmor)\./.exec(control.name??"");
   if(!armored)return label;
   const side=textOf(control.closest("fieldset")?.querySelector("legend"));
   return `${armored[1]==="sidecarArmor"?"Sidecar ":""}${side?`${side}: `:""}${label}`;
@@ -81,18 +81,18 @@ export const unreadableProblems=controls=>new Map(controls.map(control=>{const l
 
 // The design and armor as the fields read now, saved or not. Fixed fields are left out: the record has them.
 export function designDraft(root) {
-  const design={},armor={},sidecarArmor={},unreadable=[];
+  const design={},armor={},sidecarArmor={},bedBoxArmor={},unreadable=[];
   for(const input of root.querySelectorAll("[name]")) {
     if(!usable(input))continue;
-    const armored=/^system\.(armor|sidecarArmor)\.(\w+)\.(max|metalMax)$/.exec(input.name);
+    const armored=/^system\.(armor|sidecarArmor|bedBoxArmor)\.(\w+)\.(max|metalMax)$/.exec(input.name);
     if(!armored&&!input.name.startsWith(DESIGN))continue;
     if(input.type==="number"&&(input.value===""||NOT_A_NUMBER_HERE.some(flag=>input.validity[flag]))){unreadable.push(input);continue;}
     const value=input.type==="checkbox"?input.checked:input.multiple?[...input.selectedOptions].map(option=>option.value):input.type==="number"?Number(input.value):input.value;
-    if(armored){const section=armored[1]==="armor"?armor:sidecarArmor;(section[armored[2]]??={})[armored[3]]=value;}
+    if(armored){const section=armored[1]==="armor"?armor:armored[1]==="sidecarArmor"?sidecarArmor:bedBoxArmor;(section[armored[2]]??={})[armored[3]]=value;}
     else if(input.name.startsWith(DESIGN+"rearTires."))(design.rearTires??={})[input.name.slice((DESIGN+"rearTires.").length)]=value;
     else design[input.name.slice(DESIGN.length)]=value;
   }
-  return {design,armor,sidecarArmor,unreadable};
+  return {design,armor,sidecarArmor,bedBoxArmor,unreadable};
 }
 
 const FIGURES={
