@@ -1954,6 +1954,11 @@ cover; a drop the edge rules already leave to the GM (corners the rules do
 not name together, or edges of different heights); a vault saved before its
 inches were kept.
 
+A vehicle that comes straight down, with no move in its last phases, is
+checked at the landing against what is under it over the descent since its
+last move in the air. That move saves the height it ended at in
+`turnState.fallSwept`; with none saved, the whole drop is checked.
+
 A vehicle a hit in the air left at another speed may be due to move before
 the impact phase worked out when the fall began. It does not move from its
 landing phase on, so its impact can be resolved from the landing phase.

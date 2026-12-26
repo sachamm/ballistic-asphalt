@@ -352,3 +352,12 @@ test("coming straight down past someone on a ledge hits them, though they are ab
   assert.equal(ledge.hurt(),0);
   assert.match(await command("fallImpact",car),/Faller hits Ledge/);assert.ok(ledge.hurt()>0);
 });
+
+test("the landing checks only the descent since the last move: someone it was already below is not hit",async()=>{
+  // Saved 30 ft up, falling 15 ft and moving every phase: it reaches its last spot 3.75 ft above the ground, below
+  // someone standing at 25 ft.
+  const {car,counter}=await rig();counter.elevation=30;const high=walker(4.5,"High");high.counter.elevation=25;
+  await fall(car,5);assert.equal(counter.y,300);assert.equal(high.hurt(),0);
+  while(phaseStamp(saved)<phaseStamp(car.system.turnState.falling.impactAt))await next(car);
+  assert.doesNotMatch(await command("fallImpact",car),/hits High/);assert.equal(high.hurt(),0);
+});

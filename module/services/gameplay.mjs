@@ -1194,6 +1194,9 @@ async function fallContacts(actor,token,{air,fall},state,{headingAt=null,speedAt
     reports.push(...await strikePedestrian(actor,token,event,state,{speed:speedAt?.(event.pose)??actor.system.speed,heading:headingAt?.(event.pose)??travelHeadingOf(event.pose,actor.system.speed),hazard,down:true,aloft:true,onLoss:()=>{lost=true;}}));
     if(lost||JSON.stringify(actor.system.turnState?.crash??null)!==before)stopped=`loss of control on hitting ${name}`;
   }
+  // How far down this move swept, for the landing's check of the straight descent after it. Bookkeeping only: if it
+  // is not saved, the landing checks the whole drop.
+  if(what==="falling")try{await actor.update({"system.turnState.fallSwept":{stamp:phaseStamp(state),feet:fall.feetAt(1)}});}catch{/* the landing checks the whole drop */}
   return reports;
 }
 // After a collision in the air (Sacha's ruling of 2026-12-25): each vehicle goes on at the speed it was left with. A
@@ -1236,7 +1239,10 @@ async function fallLanding(actor,token,fall,state,speed) {
   const at=tokenPose(token).pose,path=[at,{...at}],body={dropFeet:fall.heightInches*15,feetAt:()=>0},outcome={},plain=!fall.drop||dropLanding(fall,fall.drop).plain;
   // What is under the counter as it comes straight down was swept by no move, so it is checked here at each foot of
   // the drop and at the ground itself: vehicles, people, and walls or obstacles.
-  const descent=[...Array.from({length:Math.ceil(body.dropFeet)},(_,index)=>body.dropFeet-index),0],above=feet=>({...fallBody(token,body,1),feet});
+  // Only the descent since its last move in the air, which swept its path down to the height it ended at
+  // (`fallSwept`, saved by that move). With none saved for this fall, the whole drop.
+  const swept=actor.system.turnState?.fallSwept,top=swept&&Number.isFinite(swept.feet)&&swept.stamp>=phaseStamp(fall.departure)?Math.max(0,Math.min(body.dropFeet,swept.feet)):body.dropFeet;
+  const descent=[...Array.from({length:Math.ceil(top)},(_,index)=>top-index),0],above=feet=>({...fallBody(token,body,1),feet});
   const reports=[...new Set(descent.flatMap(feet=>vehiclesUnder(actor,token,state,above(feet))))],meets=person=>descent.some(feet=>heightsMeet(above(feet),{elevation:counterElevation(person)},PERSON_HEIGHT_FT));
   // A wall or obstacle is left to the GM like any other. One at the counter's own saved elevation is met as ground
   // contact below.
@@ -3360,7 +3366,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     const specialReports=special?await beginSpecial(actor,{...special,controlDifficulty:difficulty},state,travelHeadingOf(geometry.pose,actor.system.speed)):[];
     // The surface is settled after this move's maneuver control check, which
     // used the worst surface along the move (#245); the recorded one changes here.
-    const surfaceReports=airborne||travel?[]:await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted});
+    // A move a hazard stopped on the ground, before its drop, is a ground move and settles its surface.
+    const surfaceReports=airborne||(travel&&!(travel.ground&&zoneOutcome.halted))?[]:await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted});
     // Scene edges (#209), checked along the move's path once it is settled.
     if(!airborne)surfaceReports.push(...await settleEdges(actor,token,{path,tokenPose,to:zoneOutcome.end,halted:zoneOutcome.halted,state,roll,hazard:difficulty=>applyControl(actor,difficulty,2,state,travelHeadingOf(geometry.pose,actor.system.speed))}));
     if(["controlledSkid","controlledSwerve"].includes(payload.kind)&&!actor.system.turnState.crash) {
@@ -3791,7 +3798,7 @@ async function continueSpecial(actor,payload,state,user) {
   if(rubbleHalt)reports.push(rubbleStopReport(actor,token,rubbleHalt,state,zoneOutcome.halted));
   if(actor.system.turnState.crash)await actor.update({"system.turnState.special":null});
   await refreshHandlingEquipment(actor);
-  if(!parts?.air)reports.push(...await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted}));
+  if(!parts?.air||(parts.ground&&zoneOutcome.halted))reports.push(...await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted}));
   reports.push(...await settleEdges(actor,token,{path,dropSpeed,tokenPose,to:zoneOutcome.end,halted:zoneOutcome.halted,state,roll,hazard:difficulty=>applyControl(actor,difficulty,2,state,operation.travelHeading??travelHeadingOf(preview,actor.system.speed))}));
   state.movementStarted=true;await saveEncounter(state);clearPreview();
   return `${actor.name}: ${operation.kind==="bootlegger"?"reversal":"sideways stop"} ${actor.system.turnState.crash?"ends in a crash":step.complete?"complete":"continues"}; ${actor.system.speed} mph.${reports.length?` ${reports.join("; ")}.`:""}`;
@@ -3948,7 +3955,7 @@ async function resolveCrash(actor,payload,state,user) {
   // A roll or vault resolves no zone events, but what it began on still counts as met this phase.
   if(!flying&&!falling&&["roll","vault"].includes(crash.kind))road.push(...await countTerrainUnder(actor,token,path[0],state,{tokenPose}));
   if(rubbleHalt)road.push(rubbleStopReport(actor,token,rubbleHalt,state,zoneOutcome.halted));
-  if(!flying&&!falling&&(vaulting?landed:!parts?.air))road.push(...await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end??result,halted:zoneOutcome.halted??null}));
+  if(!flying&&!falling&&(vaulting?landed:!parts?.air||(parts.ground&&zoneOutcome.halted)))road.push(...await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end??result,halted:zoneOutcome.halted??null}));
   if(!flying)road.push(...await settleEdges(actor,token,{path,dropSpeed,tokenPose,to:zoneOutcome.end??result,halted:zoneOutcome.halted??null,state,roll,tumbling:["roll","vault"].includes(crash.kind),hazard:difficulty=>applyControl(actor,difficulty,2,state,crash.travelHeading)}));
   state.movementStarted=true;await saveEncounter(state);
   } catch(error) {
