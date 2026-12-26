@@ -167,6 +167,7 @@ A person checks a sample to test the checker, not the code.
 
 The sample was picked on 2026-12-25 from merge commit `c57f8006`. Its 10 items
 are listed in the results file under `sample`, with the checker's results under `entries`.
+Sacha agreed with the checker's result on all 10 on 2026-12-25.
 
 The finished work is described as "checked by an independent agent, with a sample
 checked by a person". It is not a guarantee, and it is not signed approval of the
