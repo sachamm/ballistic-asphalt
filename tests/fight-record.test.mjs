@@ -15,10 +15,12 @@ const entry=(fight,key)=>[...fight.vehicles,...fight.people].find(row=>row.key==
 test("queued hits are followed through additions, removals and equal hits",()=>{
   const hit=(actorUuid,amount=1)=>({actorUuid,amount});
   assert.deepEqual(queueChange([hit("A")],[hit("A"),hit("B")]),{slots:[0,null],gone:[]});
-  assert.deepEqual(queueChange([hit("A"),hit("A")],[hit("A")]).gone,[1]);
-  assert.deepEqual(queueChange([hit("A"),hit("B")],[hit("C"),hit("B")]),{slots:[null,1],gone:[0]});
+  // Of two equal hits it is the first that settles.
+  assert.deepEqual(queueChange([hit("A"),hit("A")],[hit("A")],1),{slots:[1],gone:[0]});
+  assert.deepEqual(queueChange([hit("A")],[hit("A")],1),{slots:[null],gone:[0]},"settled, and an equal one queued");
+  assert.deepEqual(queueChange([hit("A"),hit("B")],[hit("C"),hit("B")],1),{slots:[null,1],gone:[0]});
   // A waiting hit that was filled in is the same hit while nothing has settled.
-  assert.deepEqual(queueChange([hit("A")],[{...hit("A"),queueId:"q"}],false),{slots:[0],gone:[]});
+  assert.deepEqual(queueChange([hit("A")],[{...hit("A"),queueId:"q"}]),{slots:[0],gone:[]});
 });
 
 test("the last foe to strike is credited once, and a later shot at the wreck changes nothing",()=>{
@@ -50,6 +52,19 @@ test("leaving a working vehicle is noted until its rider is back; leaving a stuc
   assert.equal(fightFacts(out).people[0].onFoot,false,"she came in a vehicle");
 });
 
+test("sides count from when a counter of the other side joins, and stay when a counter is gone",()=>{
+  const people=[body("ann"),body("cat")],alone=updateFight(newFight("f"),{people,vehicles:[ride("A",["ann"]),ride("C",["cat"])]});
+  const joined=updateFight(alone,{people:[...people,body("bob")],vehicles:[ride("A",["ann"],{side:"friendly"}),ride("C",["cat"],{side:"friendly"}),ride("B",["bob"],{side:"hostile"})],attacks:[{by:shot("A","ann"),target:"C"},{by:shot("A","ann"),target:"B"}]});
+  assert.deepEqual(joined.attacks.map(row=>row.to),["B"]);assert.equal(entry(joined,"ann").side,"friendly");
+  assert.equal(entry(updateFight(joined,{people,vehicles:[ride("A",["ann"])]}),"A").side,"friendly");
+});
+
+test("a vehicle beaten by a hit on its rider is the shooter's",()=>{
+  const people=[body("ann"),body("bob")],cars=more=>[ride("A",["ann"]),ride("B",["bob"],more)];
+  const fight=updateFight(updateFight(newFight("f"),{people,vehicles:cars()}),{people:[body("ann"),body("bob",{awake:false,health:0})],vehicles:cars({able:false}),struck:[{by:shot("A","ann"),target:"bob"}]});
+  assert.equal(entry(fight,"B").out.by.vehicle,"A");assert.deepEqual(fight.attacks.map(row=>[row.from,row.to]),[["A","B"]]);
+});
+
 async function duel({damage="1d6"}={}) {
   const ann=driver("Ann"),bob=driver("Bob"),a=vehicle("Red",ann),b=vehicle("Blue",bob);
   for(const [person,car] of [[ann,a],[bob,b]]){person.system.onFoot=false;person.system.seatedVehicle=car.uuid;game.actors.push(person,car);}
@@ -58,7 +73,7 @@ async function duel({damage="1d6"}={}) {
   const weapon=a.items.find(item=>item.type==="weapon");weapon.system.damage=damage;
   await command("start");
   const fire=(modifier=5)=>command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,targetType:"body",modifier});
-  return {ann,bob,a,b,weapon,fire};
+  return {ann,bob,a,b,weapon,fire,source,target};
 }
 
 test("in play: a miss is an exchange of fire, and a hit is credited when it lands",async()=>{
@@ -104,4 +119,29 @@ test("in play: a fault in the record never stops play",async()=>{
   saved.fight.now.vehicles=null;console.error=()=>{};
   try{assert.match(String(await f.fire()),/hit/);assert.equal(saved.pending.length,1);assert.equal(saved.fight.now.vehicles,null);}finally{console.error=error;}
   assert.ok(kept);
+});
+
+test("in play: two equal hits from two cars keep their own shooters as they settle",async()=>{
+  const f=await duel(),cat=driver("Cat"),c=vehicle("Green",cat);cat.system.onFoot=false;cat.system.seatedVehicle=c.uuid;game.actors.push(cat,c);
+  await command("end");await gun(c);await command("build",c);const third=token(c,120,700,0);await command("start");
+  await f.fire();
+  const gunC=c.items.find(item=>item.type==="weapon"),target=scene.tokens?.find?.(row=>row.actor===f.b)??[...canvas.scene.tokens].find(row=>row.actor===f.b);
+  await command("attack",c,{itemId:gunC.id,tokenUuid:third.uuid,targetUuid:target.uuid,targetType:"body",modifier:9});
+  assert.deepEqual(saved.fight.now.origins.map(row=>row.vehicle),[f.a.uuid,c.uuid]);
+  await phases(1);
+  assert.equal(saved.fight.now.vehicles.find(row=>row.key===f.b.uuid).foe.vehicle,c.uuid,"the later hit struck last");
+});
+
+test("in play: a hit the GM drops strikes nobody",async()=>{
+  const f=await duel();await f.fire();
+  const {pendingHitKey}=await import("../module/services/component-hits.mjs");
+  await command("discardPendingHit",null,{key:pendingHitKey(saved)});
+  assert.equal(saved.pending.length,0);assert.equal(saved.fight.now.vehicles.find(row=>row.key===f.b.uuid).foe,null);
+});
+
+test("in play: a named gunner is credited, and a substitute driver for the shots they fire",async()=>{
+  const f=await duel(),gus=driver("Gus");gus.system.onFoot=false;gus.system.seatedVehicle=f.a.uuid;game.actors.push(gus);f.a.system.crew.push({actorId:gus.id,role:"gunner"});
+  await command("attack",f.a,{itemId:f.weapon.id,person:gus.id,tokenUuid:f.source.uuid,targetUuid:f.target.uuid,targetType:"body",modifier:5});
+  assert.equal(saved.fight.now.origins[0].person,gus.uuid);
+  assert.deepEqual(saved.fight.now.vehicles.find(row=>row.key===f.a.uuid).gunners,[gus.uuid]);
 });

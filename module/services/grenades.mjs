@@ -797,7 +797,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   const schedule=grenadeSchedule(state,{delay,fuse,placed:false});
   const grenade={
     id:`${state.id}:${weapon.uuid}:${state.turn}:${state.phase}:${foundry.utils.randomID()}`,
-    actor:actor.uuid,
+    actor:actor.uuid,gunner:gunner.uuid,
     scene:scene.id,
     ...levelRecord(source),
     type:consumed.round,

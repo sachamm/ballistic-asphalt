@@ -67,6 +67,9 @@ test("in play a bomb whose charge mixes bursts two phases later: two dice in the
   assert.deepEqual(after.b,before.b.map(value=>Math.max(0,value-6)));
   assert.deepEqual(after.tires,before.tires.map(value=>Math.max(0,value-6)));
   assert.deepEqual(after.people,[before.people[0]-6,before.people[1]-3,before.people[2]]);
+  // The fight's record credits whoever dropped it (issue #590).
+  const struck=name=>[...encounter().fight.now.vehicles,...encounter().fight.now.people].find(entry=>entry.name===name).foe?.vehicle??null;
+  assert.deepEqual(["B","Walker in","Walker near","Walker far"].map(struck),[f.a.uuid,f.a.uuid,f.a.uuid,null]);
   assert.equal(f.flag().kind,"smoke","the smoke stays");
   for(let i=0;i<5;i++)assert.doesNotMatch(await f.next(),/bursts/,"it bursts once");
   assert.deepEqual(f.state(),after);

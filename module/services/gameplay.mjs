@@ -39,7 +39,7 @@ import {performService} from "./maintenance.mjs";
 import {garageToolsNote} from "../rules/refit-access.mjs";
 import {pedestrianTerrainAt} from "../rules/pedestrian-water.mjs";
 import {adjustServiceFunds,withFundsScope,assertCommandFresh} from "./funds.mjs";
-import {recordingFight,noteAttack,noteStruck,noteQueued,vehicleSource} from "./fight-record.mjs";
+import {recordingFight,noteAttack,noteStruck,noteQueued,noteDiscarded,vehicleSource} from "./fight-record.mjs";
 import {configureMagazines} from "./ammunition.mjs";
 import {loadRounds} from "./mixed-loads.mjs";
 import {ammunitionSupply,consumeAmmunition,firingRound} from "../rules/ammunition.mjs";
@@ -1347,8 +1347,8 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   summaries.push(`${actor.name}, ${plate?SPIKE_PLATE_NAME:roadNames[zone.data.kind]}: ${adjacent?"adjacent":"direct"} contact${trigger?`; trigger ${rollReport("1d6",trigger)}${effect.consumed?", detonated":effect.tireDamage==="0"?", no effect":", tire strike"}`:fused?`; proximity fuse${effect.consumed?", detonated":", no effect"}`:""}`);
   // The entry pose is the mine's detonation point and where own control, oil and heading are read.
   const detonation=mine&&effect.consumed?at:null,fieldControl=controlAt(at);
-  // Whoever laid the field is credited with what it does (issue #590).
-  if(effect.consumed||effect.hazard||effect.engulf||effect.tireDamage!=="0"||effect.underbodyDamage!=="0")noteStruck(zone.data.by,actor.uuid);
+  // Whoever laid the field is credited with what it does (issue #590); a mine that goes off, with its queued hits below.
+  if(!detonation&&(effect.consumed||effect.hazard||effect.engulf||effect.tireDamage!=="0"||effect.underbodyDamage!=="0"))noteStruck(zone.data.by,actor.uuid);
   // A detonating mine (p. 32) rolls all its damage first. One save then records the field as gone off, puts its vehicle hits at the head of the
   // queue and queues its burst; the hits then resolve at once, as recorded steps (resolveQueueHead). A failed save applies nothing and leaves
   // the field live; an interrupted hit, and those after it, resume at phase end, so nothing applies twice and the field never goes off again.
@@ -2681,7 +2681,7 @@ async function discardPendingHit(user,payload={}) {
   requireGM(user);
   const state=encounter();
   if(!state.active||!state.pending?.length||payload.key!==pendingHitKey(state))throw new Error("That hit is no longer the queue head; refresh first.");
-  const hit=state.pending.shift();
+  const hit=state.pending.shift();noteDiscarded();
   if(state.hitStarted===payload.key)state.hitStarted=null;
   state.resolvedHits=(state.resolvedHits??0)+1;
   settleHitNotes(state,payload.key);

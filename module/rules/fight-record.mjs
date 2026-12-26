@@ -11,12 +11,14 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const union=(list,more)=>[...new Set([...list,...more])];
 const find=(list,key)=>list.find(entry=>entry.key===key);
 
-// Which queued hits are new and which have left the queue, comparing two saves of it. Equal hits are matched in order.
-// A hit whose record was only filled in while it waited is still the same hit.
-export function queueChange(before=[],after=[],settled=true) {
-  const old=before.map((hit,index)=>({hit,index,text:JSON.stringify(hit)})),slots=after.map(hit=>{const text=JSON.stringify(hit),at=old.findIndex(entry=>entry.text===text);return at<0?null:old.splice(at,1)[0].index;});
+// Which queued hits are new and which have left the queue, comparing two saves of it. Hits are settled from the head, so
+// the first `settled` of them are gone; the rest are matched, equal hits in order. While nothing settles, a hit whose
+// record was only filled in while it waited is still the same hit. slots: for each hit now, its place before, or null.
+export function queueChange(before=[],after=[],settled=0) {
+  const gone=before.slice(0,settled).map((_,index)=>index),old=before.map((hit,index)=>({hit,index,text:JSON.stringify(hit)})).slice(settled);
+  const slots=after.map(hit=>{const text=JSON.stringify(hit),at=old.findIndex(entry=>entry.text===text);return at<0?null:old.splice(at,1)[0].index;});
   if(!settled)after.forEach((hit,index)=>{if(slots[index]!==null)return;const at=old.findIndex(entry=>entry.hit?.actorUuid===hit?.actorUuid);if(at>=0)slots[index]=old.splice(at,1)[0].index;});
-  return {slots,gone:old.map(entry=>entry.index)};
+  return {slots,gone};
 }
 
 /**
@@ -34,11 +36,13 @@ export function updateFight(fight,{vehicles=[],people=[],attacks=[],struck=[],tu
   for(const view of people) {
     let entry=find(next.people,view.id);
     if(!entry)next.people.push(entry={key:view.id,start:view.health,foot:view.foot,footAttack:false,foe:null,out:null,quit:false});
-    Object.assign(entry,{name:view.name,side:entry.side??view.side??"",health:view.health,dead:view.dead,prestige:view.prestige,kills:view.kills});
+    Object.assign(entry,{name:view.name,side:view.side||entry.side||"",health:view.health,dead:view.dead,prestige:view.prestige,kills:view.kills});
   }
   for(const view of vehicles) {
     let entry=find(next.vehicles,view.id);
-    if(!entry)next.vehicles.push(entry={key:view.id,side:view.side??"",crew:[],aboard:[],driver:null,gunners:[],foe:null,out:null});
+    if(!entry)next.vehicles.push(entry={key:view.id,side:"",crew:[],aboard:[],driver:null,gunners:[],foe:null,out:null});
+    // Sides can come in later, when a counter of the other side joins. One whose counter is gone keeps the side it had.
+    entry.side=view.side||entry.side;
     // Someone who gets out of a vehicle that can still both move and fire has left it, until they are back.
     for(const id of entry.aboard)if(!view.aboard.includes(id)&&view.mobile&&view.armed&&!view.destroyed){const person=find(next.people,id);if(person&&!person.dead)person.quit=true;}
     for(const id of view.aboard){const person=find(next.people,id);if(person){person.quit=false;person.foot=false;person.side=entry.side;}}
@@ -48,13 +52,15 @@ export function updateFight(fight,{vehicles=[],people=[],attacks=[],struck=[],tu
   // As in fightAwards(): with no side of their own, someone is on the side of the vehicle they came in.
   const sideOf=id=>{const entry=unit(id);if(!entry)return undefined;const ride=find(next.vehicles,id)?null:next.vehicles.find(other=>other.crew.includes(id));return entry.side||ride?.side||ride?.key||entry.key;};
   const foes=(a,b)=>Boolean(unit(a)&&unit(b))&&sideOf(a)!==sideOf(b);
-  for(const {by,target} of [...attacks,...struck]) {
-    const from=source(by);if(!from||!foes(from,target))continue;
+  // Whoever attacks someone aboard attacks the vehicle they are in: losing its crew can beat it.
+  const rideOf=id=>next.vehicles.find(entry=>entry.aboard.includes(id))?.key??id;
+  for(const {by,target:aimed} of [...attacks,...struck]) {
+    const from=source(by),target=rideOf(aimed);if(!from||!foes(from,target))continue;
     const key=`${from}|${target}`;if(!find(next.attacks,key))next.attacks.push({key,from,to:target});
     if(by.vehicle&&by.person&&by.skill==="gunnery"&&!by.hand){const vehicle=find(next.vehicles,by.vehicle);if(vehicle)vehicle.gunners=union(vehicle.gunners,[by.person]);}
     if(!by.vehicle&&by.hand)unit(by.person).footAttack=true;
   }
-  for(const {by,target} of struck){const from=source(by);if(from&&foes(from,target))unit(target).foe={vehicle:by.vehicle??null,person:by.person??null,skill:by.skill??null,hand:by.hand===true};}
+  for(const {by,target:aimed} of struck)for(const target of new Set([aimed,rideOf(aimed)])){const from=source(by);if(from&&foes(from,target))unit(target).foe={vehicle:by.vehicle??null,person:by.person??null,skill:by.skill??null,hand:by.hand===true};}
   // Whoever is out is credited once, to the last foe that struck them, for as long as they stay out.
   const credited=foe=>{if(!foe)return null;const vehicle=foe.vehicle&&find(next.vehicles,foe.vehicle);return {...foe,driver:vehicle?.driver??null,crew:vehicle?[...(vehicle.aboard.length?vehicle.aboard:vehicle.crew)]:[]};};
   for(const view of vehicles) {
@@ -77,7 +83,7 @@ export function fightFacts(fight) {
   const ridden=new Set(fight.vehicles.flatMap(entry=>entry.crew));
   return {
     id:fight.id,
-    vehicles:fight.vehicles.map(entry=>({id:entry.key,name:entry.name,side:entry.side,crew:[...entry.crew],driver:entry.driver,gunners:[...entry.gunners],out:entry.out?{reason:entry.out.reason,by:entry.out.by}:null,left:false,working:entry.working,salvageable:Boolean(entry.out)&&!entry.wreck})),
+    vehicles:fight.vehicles.map(entry=>({id:entry.key,name:entry.name,side:entry.side,crew:[...entry.crew],aboard:[...entry.aboard],driver:entry.driver,gunners:[...entry.gunners],out:entry.out?{reason:entry.out.reason,by:entry.out.by}:null,left:false,working:entry.working,salvageable:Boolean(entry.out)&&!entry.wreck})),
     people:fight.people.map(entry=>({id:entry.key,name:entry.name,side:entry.side,prestige:entry.prestige,kills:entry.kills,hurt:entry.health<entry.start,dead:entry.dead,death:"ordinary",onFoot:entry.foot&&!ridden.has(entry.key),footAttack:entry.footAttack,out:entry.out?{by:entry.out.by}:null,left:false,quit:entry.quit})),
     attacks:fight.attacks.map(({from,to})=>({from,to}))
   };

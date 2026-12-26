@@ -9,6 +9,7 @@ import {weaponDeclarationClass} from "../module/rules/weapon-declaration.mjs";
 import {publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
 import {MINE_THROWER_SOURCE,MINE_THROWER_REACH,THROWN_MINE_SIZE,THROWN_MINES,thrownMine,mineThrowRefusal,mineThrowRangeModifier} from "../module/rules/mine-thrower.mjs";
 import {resetGameplay,scene,driver,vehicle,token,command,phases} from "./support/gameplay-fixture.mjs";
+import {encounter} from "../module/services/gameplay.mjs";
 beforeEach(resetGameplay);
 
 const BOOK="compendium-2e-1990";
@@ -92,6 +93,7 @@ test("in play a car that drives over the thrown counter sets the mines off like 
     assert.match(report,underbody,preset);
     assert.deepEqual(f.countersOf(),[],"the counter is used up");
     assert.ok(f.b.system.armor.underbody.value<20,preset);
+    assert.deepEqual(encounter().fight.now.vehicles.find(entry=>entry.key===f.b.uuid).foe,f.by,"whoever threw the mines is credited (issue #590)");
   }
 });
 

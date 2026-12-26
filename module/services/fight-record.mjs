@@ -37,8 +37,9 @@ const aboardOf=(actor,state)=>[...new Set([...(actor.system.crew??[]).map(member
 function commandSource(action,actor,payload,state) {
   if(action==="selectSweepCasualties"){const sweep=(state.pendingSweeps??[]).find(entry=>entry.id===payload.sweepId);return sweep?{vehicle:sweep.attackerUuid,person:null,skill:"gunnery",hand:false}:null;}
   if(actor?.type==="vehicle") {
-    const skill=CREW_SKILLS[action]??null,member=skill&&(actor.system.crew??[]).find(entry=>payload.person?entry.actorId===payload.person:entry.role==="driver");
-    return {vehicle:actor.uuid,person:member?game.actors.get(member.actorId)?.uuid??null:null,skill,hand:false};
+    // The crew member named, a sidecar's passenger included, or whoever is driving now.
+    const skill=CREW_SKILLS[action]??null,shooter=skill?game.actors.get(payload.person||controllerId(actor.system)):null;
+    return {vehicle:actor.uuid,person:shooter&&aboardOf(actor,state).includes(shooter)?shooter.uuid:null,skill,hand:false};
   }
   if(actor?.type!=="driver")return null;
   const foot=representedOnFoot(actor.system,state.participants?.includes(actor.uuid)),carrier=foot?null:personalFiringVehicles(actor,state,[...game.actors])[0];
@@ -75,6 +76,8 @@ async function bringUpToDate() {
 export const noteAttack=(by,target)=>{if(by&&target)notes.push({kind:"attack",by,target});};
 /** Harm done at once, without a queued hit. */
 export const noteStruck=(by,target)=>{if(by&&target)notes.push({kind:"struck",by,target});};
+/** The queue's first hit is dropped by the GM: it strikes nobody. */
+export const noteDiscarded=()=>{notes.push({kind:"discarded"});};
 /** Hits about to be queued by something other than the running command; `by` null when nobody made them. */
 export const noteQueued=(by,hits)=>{for(const hit of hits)notes.push({kind:"queued",by:by??null,target:hit.actorUuid});};
 /** The vehicle and crew member of the running command's own shots; a weapon that fires itself has nobody. */
@@ -82,16 +85,18 @@ export const vehicleSource=(vehicle,person)=>({vehicle:vehicle.uuid,person:perso
 /** Whoever threw or launched a grenade. */
 export function grenadeSource(grenade) {
   const actor=lookup(grenade.actor);
-  if(actor?.type==="vehicle")return {vehicle:actor.uuid,person:null,skill:"gunnery",hand:false};
+  if(actor?.type==="vehicle")return {vehicle:actor.uuid,person:grenade.gunner??null,skill:"gunnery",hand:false};
   return actor?{vehicle:grenade.vehicle??null,person:actor.uuid,skill:"handgunner",hand:true}:null;
 }
 
 const plant=items=>items.some(item=>item.system.kind==="plant");
 function machine(actor) {
   const {system}=actor,items=actor.items.contents,turn=system.turnState??{};
-  const mobile=!system.destroyed&&!turn.rolledTo&&!turn.upsideDown&&!cycleDown(turn)&&!wheelsDisabled(system,items)&&installedWorking(items,"plant")&&motiveSupply(system,items)>0;
+  // A record that was never built up has no power unit to lose, so it is taken as fit to move.
+  const unbuilt=!plant(items)&&!system.initialized;
+  const mobile=!system.destroyed&&!turn.rolledTo&&!turn.upsideDown&&!cycleDown(turn)&&!wheelsDisabled(system,items)&&(unbuilt||installedWorking(items,"plant")&&motiveSupply(system,items)>0);
   const ready=items.filter(item=>item.type==="weapon"&&weaponLoaded(system,items,item,mobile));
-  return {mobile,armed:ready.length>0,selfArmed:ready.some(item=>item.system.automatic)||ready.length>0&&computerGunners(items).length>0,built:plant(items)};
+  return {mobile,armed:ready.length>0,selfArmed:ready.some(item=>item.system.automatic)||ready.length>0&&computerGunners(items).length>0};
 }
 // Whether a weapon can still be fired. One that only drops things behind a moving vehicle is no use to one that is stuck.
 function weaponLoaded(system,items,item,mobile) {
@@ -116,9 +121,7 @@ function views(state,fight) {
   const addPerson=(person,foot)=>{if(people.has(person.uuid))return;const {health,medical,campaign}=person.system;people.set(person.uuid,{id:person.uuid,name:person.name,side:sideOf(person.uuid),foot,awake:conscious(person.system),dead:medical?.dead===true||health.value<0||(health.value===0&&medical?.stable!==true),health:health.value,prestige:campaign?.prestige??0,kills:confirmedKills(person.system)});};
   for(const uuid of state.participants??[]) {
     const actor=lookup(uuid);if(actor?.type!=="vehicle")continue;
-    const aboard=aboardOf(actor,state),driver=aboard.find(person=>person.id===controllerId(actor.system)),{built,...can}=machine(actor);
-    // A record that was never built up has no power unit to lose, so it is taken as fit to move.
-    if(!built&&!actor.system.initialized&&!actor.system.destroyed)can.mobile=true;
+    const aboard=aboardOf(actor,state),driver=aboard.find(person=>person.id===controllerId(actor.system)),can=machine(actor);
     for(const person of aboard)addPerson(person,false);
     vehicles.push({id:uuid,name:actor.name,side:sideOf(uuid),aboard:aboard.map(person=>person.uuid),driver:driver?{person:driver.uuid,skill:drivingAbility(actor.system.design,driver.system).key}:null,able:aboard.some(person=>conscious(person.system)),destroyed:actor.system.destroyed===true,burning:actor.system.burning===true,...can});
   }
@@ -131,20 +134,20 @@ function views(state,fight) {
  * once the save is confirmed, when the attacks it took in are done with.
  */
 export function recordFight(current,next) {
-  const held=current.fight??{},reports=held.reports??[],taken=notes;
+  const held=current.fight??{},reports=held.reports??[],taken=[...notes];
   try {
     // A fight already under way when this record came in is recorded from here on.
     const fresh=current.id!==next.id||!current.active;
     if(!next.active&&(fresh||!held.now))return {fight:current.fight};
     let now=fresh||!held.now?newFight(next.id):held.now;
-    const before=fresh?[]:current.pending??[],after=next.pending??[],settled=(next.resolvedHits??0)>(current.resolvedHits??0);
+    const before=fresh?[]:current.pending??[],after=next.pending??[],settled=Math.max(0,(next.resolvedHits??0)-(current.resolvedHits??0)),discarded=taken.some(note=>note.kind==="discarded");
     const {slots,gone}=queueChange(before,after,settled),queued=taken.filter(note=>note.kind==="queued");
     const claim=hit=>{const at=queued.findIndex(note=>note.target===hit.actorUuid);if(at>=0)return queued.splice(at,1)[0].by;return source&&hit.explosionOf===undefined&&source.vehicle!==hit.actorUuid&&source.person!==hit.actorUuid?source:null;};
     const origins=after.map((hit,index)=>slots[index]===null?claim(hit):now.origins[slots[index]]??null);
     const attacks=[...taken.filter(note=>note.kind==="attack"),...after.flatMap((hit,index)=>slots[index]===null&&origins[index]?[{by:origins[index],target:hit.actorUuid}]:[])].map(({by,target})=>({by,target}));
     // The hit at the head of the queue counts from when it starts to apply: what it does can be saved before it leaves.
     const head=next.hitStarted&&after.length&&origins[0]?[{by:origins[0],target:after[0].actorUuid}]:[];
-    const struck=[...(settled?gone.map(index=>({by:now.origins[index]??null,target:before[index].actorUuid})):[]),...taken.filter(note=>note.kind==="struck").map(({by,target})=>({by,target})),...head];
+    const struck=[...(discarded?[]:gone.map(index=>({by:now.origins[index]??null,target:before[index].actorUuid}))),...taken.filter(note=>note.kind==="struck").map(({by,target})=>({by,target})),...head];
     const updated=updateFight(now,{...views(next.active?next:{...next,active:true},now),attacks,struck,turn:next.turn});
     now=JSON.stringify(updated.origins)===JSON.stringify(origins)?updated:{...updated,origins};
     const saved=()=>{notes=notes.filter(note=>!taken.includes(note));};
