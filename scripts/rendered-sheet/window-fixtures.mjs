@@ -20,6 +20,18 @@ const item=({editable=true,...extra}={})=>({
   ...extra
 });
 
+const fightAwards=()=>({
+  reports:options("1. Synthetic arena: Red car, Blue car","2. A road with a long name: Red car, Blue car, Green car"),
+  fight:{id:"synthetic",scene:"Synthetic arena with a long name",road:true,showChance:true,chance:2,winner:"Winner: Red car.",counted:`The TV crew roll was 2. ${LONG}`,
+    kinds:options("Arena event","Road fight"),seen:options("By the TV crew roll","Seen","Not seen"),
+    vehicles:["Red car","Blue car with a fairly long name"].map((name,index)=>({index,name,side:index?"":"friendly",results:options("Still in the fight","Beaten: can neither move nor fire"),credits:options("Nobody","Red car")})),
+    people:["Ann","Bob"].map((name,index)=>({index,name,side:"",foot:index===1,open:index===1,totals:"prestige +5, +4 general, +2 Driving, 1 confirmed kill",
+      lines:[{ref:"combat|1",kept:true,text:"Entered combat: +1 prestige"},{ref:"kill|1",kept:false,text:`Beat Blue car. ${LONG}`}],
+      results:options("Still in the fight","Downed"),credits:options("Nobody","Red car"),fates:options("Alive","Ordinary combat death"),
+      judged:[{key:"bravery",label:"Conspicuous bravery (+2 general)",fixed:true,max:2,value:2},{key:"mission",label:"Completing a mission or adventure (5 to 15 general)",fixed:false,max:15,value:5}],
+      table:1,tableMax:3,adjust:{prestige:0,general:-1,specific:0,skills:options("Driving","Gunnery")}}))}
+});
+
 const terrain=({pending=false}={})=>({
   ids:Object.fromEntries(["heading","saved","ignored","kind","problem","depthFeet","widthFeet","hasRamp","immovable","dp","wall","angle","direction","steep","bankHint","status","error"].map(key=>[key,id(`terrain-${key}`)])),
   regionName:"Synthetic region with a long name",pending,status:"Saved.",error:"The terrain tag could not be saved. Try again.",
@@ -45,6 +57,8 @@ export const WINDOWS={
   "item sheet: worn armor (observer, read-only)":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({editable:false,gm:false,wornArmorItem:true,personalFullLoad:true})},
   "practice setup":{template:"practice-setup.hbs",classes:"ballistic-asphalt",form:false,width:440,context:()=>({practice:{pending:false,locked:false,status:"Practice scene and records created.",error:`The practice records could not be created. ${LONG}`}})},
   "practice setup: working":{template:"practice-setup.hbs",classes:"ballistic-asphalt",form:false,width:440,context:()=>({practice:{pending:true,locked:true,status:"Creating the practice scene and records.",error:""}})},
+  "fight awards":{template:"fight-awards.hbs",classes:"ballistic-asphalt",form:true,width:620,context:()=>fightAwards()},
+  "fight awards: nothing waiting":{template:"fight-awards.hbs",classes:"ballistic-asphalt",form:true,width:620,context:()=>({fight:null,reports:null})},
   "terrain for a region":{template:"terrain-region-config.hbs",classes:"ballistic-asphalt",form:true,width:420,context:()=>terrain()},
   "terrain for a region: saving":{template:"terrain-region-config.hbs",classes:"ballistic-asphalt",form:true,width:420,context:()=>terrain({pending:true})},
   // The chat log belongs to Foundry, which sizes and scrolls it; the stand-in does the same.

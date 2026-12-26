@@ -3,6 +3,7 @@ import { VehicleData, DriverData, WeaponData, ComponentData } from "./module/dat
 import { BallisticActorSheet, BallisticItemSheet, closeConcealedRecords, inspectionRightsChanged, refreshRefitNotice } from "./module/sheets/record-sheet.mjs";
 import { configureTerrainFromApi, registerGameplay, requestAction, encounter, previewMove, clearPreview, designFor, migrateLegacyHitCutoff } from "./module/services/gameplay.mjs";
 import {PracticeSetup} from "./module/sheets/practice-setup.mjs";
+import {FightAwards} from "./module/sheets/fight-awards-window.mjs";
 import {initializeActorCounter,normalizeCounter} from "./module/services/counters.mjs";
 import {TerrainRegionConfig,addTerrainHeaderControl} from "./module/sheets/terrain-region-config.mjs";
 import {terrainTagRecord} from "./module/services/terrain-regions.mjs";
@@ -30,6 +31,8 @@ Hooks.once("ready",()=>{
   game.ballisticAsphalt={requestAction,encounter,previewMove,clearPreview,designFor,configureTerrainRegion:configureTerrainFromApi,terrainTagRecord,openTerrainRegion:region=>TerrainRegionConfig.open(region)};
   migrateLegacyHitCutoff().catch(error=>console.error("ballistic-asphalt | legacy hit migration failed",error));
 });
+// A finished fight's awards open for the GM whose client ended it (#590).
+Hooks.on(`${SYSTEM_ID}.fightEnded`,fight=>{if(game.user?.isGM)FightAwards.open(fight);});
 Hooks.on("preCreateActor",initializeActorCounter);
 Hooks.on("getHeaderControlsRegionConfig",addTerrainHeaderControl);
 // Scene edges (#209): edge fields on the Wall form, checked before each save.

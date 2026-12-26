@@ -199,6 +199,7 @@ const handlebars=require("handlebars");
 const template=await readFile(fileURLToPath(new URL("../templates/record-sheet.hbs",import.meta.url)),"utf8");
 handlebars.precompile(template);
 handlebars.precompile(await readFile(fileURLToPath(new URL("../templates/practice-setup.hbs",import.meta.url)),"utf8"));
+handlebars.precompile(await readFile(fileURLToPath(new URL("../templates/fight-awards.hbs",import.meta.url)),"utf8"));
 handlebars.registerHelper("localize",key=>key);
 const html=handlebars.compile(template)({editable:false,name:"<unsafe>",groups:[]});
 assert(html.includes("disabled"));assert(html.includes("&lt;unsafe&gt;"));assert(!html.includes('value="<unsafe>"'));
