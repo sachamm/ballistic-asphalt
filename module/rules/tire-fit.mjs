@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {isOversizedBody} from "./oversized.mjs";
+import {isDragster} from "./drag-racing.mjs";
 
 // Classic p. 50. Wheel order follows wheelPositions: two front, then all rear.
 export const TIRE_FLAGS=["steelbelt","radial","offroad","tireFireproof","slick","snowTire"];
 export const tireType=spec=>({tire:spec?.tire??"",...Object.fromEntries(TIRE_FLAGS.map(key=>[key,Boolean(spec?.[key])]))});
-export const tireSize=body=>["luxury","wagon"].includes(body)?"luxury":["pickup","camper","van"].includes(body)?"pickup":body;
+export const tireSize=(body,index=null)=>isDragster(body)&&index!==null&&index<2?"cycle":["luxury","wagon"].includes(body)?"luxury":["pickup","camper","van"].includes(body)?"pickup":body;
 export const splitAxles=design=>[4,6].includes(design.wheels??4)&&!isOversizedBody(design.body)&&!/^(cycle|trike)/.test(design.body);
 export function wheelSpec(design,index) {
   if(!splitAxles(design))return design;

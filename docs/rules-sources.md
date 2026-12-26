@@ -14722,6 +14722,73 @@ against the scanned source pages in the external library on 2026-12-26.
   the hole's interior are counted (`holeOverlapSquares`), and 1d6 is rolled: a roll strictly lower than the count drops
   the vehicle in (over 6 squares covered falls in automatically). Falling halts movement at that pose so later hazards
   beyond it do not trigger, and the GM resolves the drop.
+
+## Lift-body drag racer and rail dragster (Issue #28, Track B slice 1)
+
+**Source.** Compendium, second edition (1990), p. 75 (bodies, acceleration,
+maneuver caps, hinged body shell, dragster counter, mixed tires, front-arc
+weapon cap, turret placement and target-size modifiers) and p. 54 (+1 handling
+class for racing slicks fitted to one end only). Dueltrack (1986), p. 23 was
+also checked; per `docs/reconciliation/dueltrack.md`, the later Compendium
+rules govern where the two books differ.
+
+**Gating.** Both bodies stay gated behind `DRAG_RACERS_OFFERED = false` in
+`module/rules/drag-racing.mjs` (matching `BUSES_OFFERED` / `TRUCKS_OFFERED`)
+until live Foundry v14 verification passes on `#186`.
+
+**What is implemented.**
+- **Body figures** under original neutral names (`lift-body drag racer` for
+  `funnyCar`, `rail dragster` for `dragster`): $6,600 / 700 lb / 4,500 lb load /
+  20 spaces / $26 & 13 lb per armor point; and $6,200 / 600 lb / 4,000 lb load /
+  16 spaces / $20 & 8 lb per armor point. Both carry fixed racing suspensions
+  (base HC 5), seat the driver only, and use six standard car armor facings.
+  The lift-body drag racer may mount wheelguards; the rail dragster cannot.
+- **20 mph/turn acceleration:** when engine power factors strictly exceed twice
+  the loaded vehicle weight in pounds, base acceleration is 20 mph/turn (before
+  supercharger or combined-unit bonuses, and overridden if a heavy-duty
+  transmission is fitted).
+- **Mixed tires and rear-only racing slicks:** rail dragsters fit motorcycle
+  tires in front (half weight, cycle tire size) and car tires in back (full
+  weight). Neither drag-racing body may fit racing slicks on its front wheels;
+  slicks on the rear axle alone add +1 handling class (p. 54), and off-road
+  terrain takes back only that +1.
+- **Rail dragster counter and front-inch turning:** counter size is 22.5 ft by
+  7.5 ft (1.5 in by 0.5 in), which automatically uses `byFrontInch` in
+  `module/rules/geometry.mjs` so turning-key maneuvers align with the front inch.
+- **Rail dragster weapon, turret and target-size rules:** at most 2 spaces of
+  weaponry in the front arc; `design.enginePosition` (`"rear"` default or
+  `"front"`, locked after first build) places the built plant in `rearPlant` or
+  `frontPlant` and blocks the turret from firing into that end's arc; target
+  size is −1 from front or rear and +1 from sides (replacing the standard car
+  row; lift-body drag racer keeps the car row).
+- **Maneuver caps (unmodified difficulty):** at 20 mph or faster, a rail
+  dragster is capped at D1 and a lift-body drag racer at D3; below 20 mph, a
+  rail dragster is capped at D3 and a lift-body drag racer may attempt any
+  maneuver except a bootlegger reversal. Neither may attempt a bootlegger
+  reversal. Road, weather and reversing modifiers do not count against the
+  unmodified cap.
+- **Lift-body drag racer hinged body shell:** no side doors; raising or
+  lowering the shell via the boarding door command takes 5 full seconds (25
+  phases), immediately marking `doors.shell` as `"raising"` or `"lowering"`.
+  While raising, open or lowering, front, left and right armor are bypassed
+  without altering the intact armor stored on the lifted shell, while rear
+  armor still protects. Entering, leaving or jumping out requires the shell to
+  be fully raised (`"open"`). Cancelling mid-way reverts `"raising"` to
+  `"closed"` and `"lowering"` to `"open"`. Mechanic repair rolls (`repair` and
+  `repairFault`, not salvage, jury-rig, reload or shop repairs) gain +1.
+
+Rules: `module/rules/drag-racing.mjs`, `module/rules/racing-slicks.mjs`,
+`module/rules/vehicles.mjs`, `module/rules/construction.mjs`,
+`module/rules/conditions.mjs`, `module/rules/target-size.mjs`,
+`module/rules/vehicle-heights.mjs`, `module/rules/turrets.mjs`,
+`module/rules/special-movement.mjs`, `module/rules/move-plan.mjs`,
+`module/rules/tire-fit.mjs`, `module/rules/tire-change.mjs`,
+`module/rules/purchases.mjs`, `module/rules/maintenance.mjs`.
+Services & UI: `module/services/boarding.mjs`, `module/services/gameplay.mjs`,
+`module/services/maintenance.mjs`, `module/services/engine-repair.mjs`,
+`module/data-models/records.mjs`, `module/sheets/record-sheet.mjs`,
+`templates/record-sheet.hbs`.
+Tests: `tests/drag-racing.test.mjs`, `tests/racing-bodies.test.mjs`.
 - **Pool or pit edge (`pit`, Road Atlas 4, p. 50).** Exact counter-to-polygon area overlap is sampled continuously along
   grounded vehicle movement (`pitOverlapFraction`, Sutherland-Hodgman clipping against the counter rectangle) and
   resolved in path order. An immediate D1 Control Roll fires at the first sample after the start with positive overlap

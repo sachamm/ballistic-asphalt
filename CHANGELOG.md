@@ -2,6 +2,18 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New gated Compendium racing bodies (p. 75, gated behind
+  `DRAG_RACERS_OFFERED = false` until live Foundry v14 verification on `#186`):
+  the lift-body drag racer and rail dragster. Includes 20 mph/turn base
+  acceleration when power factors exceed twice vehicle weight, rear-only
+  racing slicks (+1 HC, p. 54), motorcycle front / car rear tires and 1.5" x
+  0.5" front-inch counter turning for the rail dragster, front-arc 2-space
+  weapon cap, engine-position turret arc blocking, dragster target-size
+  modifiers (+1 side, -1 front/rear), unmodified maneuver difficulty caps,
+  and the lift-body drag racer's 5-second hinged body shell (bypassing front
+  and side armor while raising/open/lowering and granting +1 to mechanic repair
+  rolls).
+
 - Cars, cycles and trikes can use stealth equipment. It halves acceleration
   and top speed. The sheet gives the drive's hearing range, and control
   reports show how far tire noise carries.

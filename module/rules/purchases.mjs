@@ -7,6 +7,7 @@ import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shock
 import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight} from "./tire-chains.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal} from "./overdrive.mjs";
 import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,wheelProfile,PLASTIC_CORE,tireOptionRefusal,originalConstruction} from "./construction.mjs";
+import {FRONT_SLICK_REFUSAL,isDragRacer,isDragster,isSmallWheel} from "./drag-racing.mjs";
 import {BUS_NEEDS_TRUCK_PLANT,TRUCK_ENGINE_NEEDS_BUS,OVERSIZED_SOURCE,TRUCK_PLANTS,TRUCK_PLANT_NAMES,isBusBody,isOversizedBody,isTruckPlant} from "./oversized.mjs";
 import {bodyFacings} from "./armor-locations.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
@@ -67,9 +68,10 @@ function bodyTurretCapacity(body) {
   return 2;
 }
 
-export function tireUnitProfile(design,spec={}) {
+export function tireUnitProfile(design,spec={},{index=null,axle=null}={}) {
   const body=choice(design?.body,Object.keys(BODIES),"body");
-  const isCycle=body.startsWith("cycle");
+  const frontDragster=isDragster(body)&&(axle==="front"||(index!==null&&index<2));
+  const isCycle=body.startsWith("cycle")||frontDragster;
   if(spec.cycle!==undefined&&Boolean(spec.cycle)!==isCycle)throw new Error("The tire specification does not match the vehicle family.");
   const tire=choice(spec.tire??design.tire,Object.keys(TIRES),"tire");
   const steelbelt=Boolean(spec.steelbelt??design.steelbelt);
@@ -83,7 +85,8 @@ export function tireUnitProfile(design,spec={}) {
   const snowTire=Boolean(spec.snowTire??(spec.tire===undefined?design.snowTire:false));
   const refusal=tireOptionRefusal({tire,steelbelt,radial,offroad,slick,snowTire});
   if(refusal)throw new Error(refusal);
-  const small=isCycle||body.startsWith("trike");
+  if(isDragRacer(body)&&slick&&(axle==="front"||(index!==null&&index<2)))throw new Error(FRONT_SLICK_REFUSAL);
+  const small=axle==="rear"&&isDragster(body)?false:isSmallWheel(body,index??(axle==="front"?0:2));
   // Buses and truck cabs use truck tires (Compendium 1990 pp. 60-61): their own prices, with steel belts and fireproofing only.
   const truck=isOversizedBody(body);
   if(truck&&(radial||offroad||slick||snowTire))throw new Error("Truck tires are not made as radial, off-road, racing or snow tires.");

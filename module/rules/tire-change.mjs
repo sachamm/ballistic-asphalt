@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // A refit keeps each removed tire's specification and damage (Classic pp. 41, 50).
 import {TIRE_FLAGS as FLAGS,tireLayout,tireType,tireSize,splitAxles,wheelSpec,sameType,refitLayout} from "./tire-fit.mjs";
+import {FRONT_SLICK_REFUSAL,isDragRacer,isDragster} from "./drag-racing.mjs";
 import {SLICK_SOURCE} from "./racing-slicks.mjs";
 import {SNOW_TIRE_SOURCE} from "./snow-tires.mjs";
 import {requireAllowedSource} from "./publications.mjs";
@@ -32,16 +33,16 @@ export function checkTireBody({design,originalConstruction:record}) {
 }
 
 // The vehicle's current tire specification, as stored tires record it.
-export function currentTireSpec(design) {
-  return {...tireType(design),cycle:String(design.body??"").startsWith("cycle")};
+export function currentTireSpec(design,index=null) {
+  return {...tireType(design),cycle:String(design.body??"").startsWith("cycle")||(isDragster(design.body)&&index!==null&&index<2)};
 }
 
 // An inventory entry for one tire taken off, with its own damage, in the
 // shape the tire salvage service stores (so it installs, transfers and sells
 // like any salvaged tire).
 export function removedTireEntry(tire,design,inventoryId,typeLabel,index=0) {
-  const fitted={...design,...tireType(wheelSpec(design,index))},profile=tireUnitProfile(fitted);
-  return {inventoryId,name:tire.label+" ("+(typeLabel??fitted.tire)+")",type:"component",tireSpec:{...currentTireSpec(fitted),size:tireSize(design.body)},system:{kind:"tire",repairClass:"tire",weight:profile.weight,cost:profile.cost,spaces:0,durability:{value:tire.value,max:tire.max}}};
+  const fitted={...design,...tireType(wheelSpec(design,index))},profile=tireUnitProfile(fitted,{},{index});
+  return {inventoryId,name:tire.label+" ("+(typeLabel??fitted.tire)+")",type:"component",tireSpec:{...currentTireSpec(fitted,index),size:tireSize(design.body,index)},system:{kind:"tire",repairClass:"tire",weight:profile.weight,cost:profile.cost,spaces:0,durability:{value:tire.value,max:tire.max}}};
 }
 
 export function checkTireSources(spec,allowed,current={}) {
@@ -54,11 +55,11 @@ export function checkTireSources(spec,allowed,current={}) {
 // A transfer stamps that size before the tire leaves.
 export function fitStoredTire(design,stock,index=0,allowed) {
   const stored=stock.tireSpec;
-  if(stored?.size&&stored.size!==tireSize(design.body))throw new Error("This tire is the wrong size for the vehicle body.");
-  const current=currentTireSpec({...design,...tireType(wheelSpec(design,index))});
+  if(stored?.size&&stored.size!==tireSize(design.body,index))throw new Error("This tire is the wrong size for the vehicle body.");
+  const current=currentTireSpec({...design,...tireType(wheelSpec(design,index))},index);
   if(!stored?.tire||stored.cycle!==current.cycle||(!stored.size||!splitAxles(design))&&!sameTireSpec(stored,current))
     throw new Error("The salvaged tire must match the vehicle's tire specification.");
-  const spec=tireType(stored),profile=tireUnitProfile(design,spec);
+  const spec=tireType(stored),profile=tireUnitProfile(design,spec,{index});
   checkTireSources(spec,allowed,current);
   if(stock.system.durability.max!==profile.dp||stock.system.durability.value>profile.dp)throw new Error("The stored tire's DP do not match its type.");
   const wheelTires=(design.wheelTires??[]).filter(entry=>entry.index!==index);
@@ -74,11 +75,12 @@ export function tireTypeChange(design,tires,request={}) {
   const refusal=tireOptionRefusal(spec);
   if(refusal)throw new Error(refusal);
   const axle=choice(request.axle??"all",splitAxles(design)?["all","front","rear"]:["all"],"axle");
+  if(isDragRacer(design.body)&&spec.slick&&axle!=="rear")throw new Error(FRONT_SLICK_REFUSAL);
   const positions=tires.map((_,index)=>index).filter(index=>axle==="all"||(axle==="front"?index<2:index>=2));
   if(!positions.length)throw new Error("There are no tires on that axle.");
   if(positions.every(index=>sameType(spec,wheelSpec(design,index))))throw new Error("The vehicle already has these tires.");
   if(positions.some(index=>tires[index].wheelLost))throw new Error("The GM must adjudicate and record wheel replacement before the tires are changed.");
-  const layout=refitLayout(design,axle,spec),unit=tireUnitProfile(design,spec);
+  const layout=refitLayout(design,axle,spec),unit=tireUnitProfile(design,spec,{axle});
   return {spec,layout,positions,unit,count:positions.length,total:roundCurrency(unit.cost*positions.length),removed:positions.filter(index=>!tires[index].missing).map(index=>({tire:tires[index],index}))};
 }
 

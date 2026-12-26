@@ -51,12 +51,13 @@ export function shopRepairCost({value,max,originalCost,discounted=0,share=1}) {
   return Math.round(total*100)/100;
 }
 
-export function maintenanceRequirements({skill=-1,difficulty,tools="basic",wounded=false}) {
+export function maintenanceRequirements({skill=-1,difficulty,tools="basic",wounded=false,bonus=0}) {
   finite(skill,"Mechanic level",{min:-1,max:3,integer:true});
+  finite(bonus,"Repair roll bonus",{integer:true});
   choice(difficulty,DIFFICULTIES,"service difficulty");choice(tools,Object.keys(TOOLS),"tools");
   const target=TARGETS[skill+1][DIFFICULTIES.indexOf(difficulty)];
   if(target===null)throw new Error("This job cannot be attempted at this mechanic level.");
-  return {threshold:target,modifier:TOOLS[tools]-(wounded?2:0),minutes:skill===3?30:60};
+  return {threshold:target,modifier:TOOLS[tools]-(wounded?2:0)+bonus,minutes:skill===3?30:60};
 }
 
 export function maintenanceAttempt({dice,...options}) {

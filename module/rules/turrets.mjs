@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {isBusBody,isTruckCab} from "./oversized.mjs";
 import {isLongBody,purchaseMounts,tallBed} from "./armor-locations.mjs";
+import {isDragster,dragsterTurretBlockedEnd,dragsterTurretBlockedMessage} from "./drag-racing.mjs";
+import {isRacingBody} from "./vehicles.mjs";
 // A bus may carry two turrets (Compendium 1990 p. 64; Sacha, 2026-12-25): one toward the front of its top and one
 // toward the back. A weapon in the back one is mounted on "turretBack", and the back turret's own item names that
 // mount too. Every other turret, and every turret in a world saved before this, is the front one: "turret".
@@ -18,9 +20,10 @@ export const TURRET_BLOCKED="The bus's higher turret stands in the way: the lowe
 // is every bed but an open one. The answer is then "cabBack", the cab's own back arc. The turret on the bed fires all
 // round, forward over the cab included (p. 62).
 export const CAB_TURRET_BLOCKED="The bed stands in the way: the cab's turret cannot fire to the back.";
-export const turretBlockedMessage=design=>isTruckCab(design?.body)?CAB_TURRET_BLOCKED:TURRET_BLOCKED;
+export const turretBlockedMessage=design=>isTruckCab(design?.body)?CAB_TURRET_BLOCKED:isDragster(design?.body)?dragsterTurretBlockedMessage(design):TURRET_BLOCKED;
 export function turretBlockedEnd(items,design,mount) {
   if(isTruckCab(design?.body))return mount==="turret"&&tallBed(design.bed)?"cabBack":"";
+  if(isDragster(design?.body)&&mount==="turret")return dragsterTurretBlockedEnd(design);
   if(!isTurretMount(mount)||!isBusBody(design?.body))return "";
   const high=higherTurret(design);
   if(mount===high)return "";
@@ -100,7 +103,7 @@ export const rocketPlatform=data=>data?.kind==="turret"&&data.rocketPlatform===t
 // three on a van or camper; two on the other cars, the pickup, the station wagon and the larger trikes. The racing
 // bodies are not in the table and carry none.
 export function bodyPlatformCapacity(body) {
-  if(typeof body!=="string"||body.startsWith("cycle")||["formulaOne","canAm","sprint"].includes(body))return 0;
+  if(typeof body!=="string"||body.startsWith("cycle")||isRacingBody(body))return 0;
   if(["subcompact","trikeLight"].includes(body))return 1;
   // A bus takes a platform of up to three spaces too (Compendium 1990 p. 82).
   // So do a truck's cab and its bed.

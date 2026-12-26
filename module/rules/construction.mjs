@@ -20,6 +20,8 @@ import {CARRIER_KIND,carrierConstruction,carrierErrors,carrierTopSpeed,fittedCar
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
+import {DRAG_BODIES,DRAG_RACERS_OFFERED,DRAGSTER_FRONT_WEAPON_SPACES,DRAGSTER_FRONT_WEAPON_REFUSAL,ENGINE_POSITIONS,FRONT_SLICK_REFUSAL,dragBodyRow,dragRacerAcceleration,isDragRacer,isDragster,isSmallWheel} from "./drag-racing.mjs";
+import {slickHandlingBonus} from "./racing-slicks.mjs";
 import {BASE_FACINGS,CAB_FACINGS,bodyFacings,isBackHalf,isBedFacing,isLongBody,tallBed} from "./armor-locations.mjs";
 import {CAB_DOORS_COST,BUSES_OFFERED,BUS_BODIES,BUS_NEEDS_TRUCK_PLANT,TRUCK_PLANT_NEEDS_BUS,TRUCK_ENGINE_NEEDS_BUS,busBodyRow,isTruckPlant,BUS_REFUSED_KINDS,BUS_PASSENGER_SPACES,BUS_PASSENGER_WEIGHT,OVERSIZED_HANDLING_CLASS,OVERSIZED_WHEELS,TRUCK_PLANTS,TRUCK_TIRES,isBusBody,oversizedAcceleration,oversizedTopSpeed,TRUCKS_OFFERED,TRUCK_CABS,TRUCK_REFUSED_KINDS,TRUCK_NEEDS_TRUCK_PLANT,OPEN_BED_BOX_SPACES,TIPPER_WEAPON_SPACES,CREW_SPACES,isTruckCab,truckCabRow,truckBedSums,openBedBoxSums} from "./oversized.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
@@ -57,6 +59,8 @@ export const BODIES = {
 if(BUSES_OFFERED)for(const body of Object.keys(BUS_BODIES))BODIES[body]=busBodyRow(body);
 // So do the cabs of ten-wheel trucks (pp. 60-61); see TRUCKS_OFFERED.
 if(TRUCKS_OFFERED)for(const body of Object.keys(TRUCK_CABS))BODIES[body]=truckCabRow(body);
+// Lift-body drag racer and rail dragster (Compendium 1990 p. 75); see DRAG_RACERS_OFFERED.
+if(DRAG_RACERS_OFFERED)for(const body of Object.keys(DRAG_BODIES))BODIES[body]=dragBodyRow(body);
 export const PLANTS = {
   car1: [500,500,3,5,800], car2: [1000,700,4,8,1400], car3: [2000,900,5,10,2000],
   car4: [3000,1100,6,12,2600], car5: [6000,1000,6,12,3000], car6: [12000,2000,8,15,6700],
@@ -199,7 +203,7 @@ export function weaponSpacesByFacing(items) {
 // Classic p. 51: a cycle seats one passenger behind its driver, who adds weight but takes no space.
 export const CYCLE_PILLION = 1;
 
-export function construction({ bed = "", cabDoors = false, bedBox = false, bedBoxArmor = {}, bedBoxMetal = {}, body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", rearTires, wheelTires=[], wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+export function construction({ bed = "", cabDoors = false, bedBox = false, bedBoxArmor = {}, bedBoxMetal = {}, body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", enginePosition = "rear", tire = "resistant", rearTires, wheelTires=[], wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body");
   // A bus (Compendium 1990 pp. 60-61, 64) runs on ten truck tires and a truck plant, on a standard or stronger chassis.
   const bus = isBusBody(body);
@@ -211,7 +215,7 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
   const truckPlant = isTruckPlant(plant);
   if(!truckPlant && !isPlantKey(plant)) choice(plant, Object.keys(oversized ? TRUCK_PLANTS : PLANTS), oversized ? "truck plant" : "plant");
   choice(tire, Object.keys(oversized ? TRUCK_TIRES : TIRES), oversized ? "truck tire" : "tire");
-  choice(chassis, ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type");
+  choice(chassis, ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type"); choice(enginePosition || "rear", ENGINE_POSITIONS, "engine position");
   [crew, gunners, passengers, tripodOperators].forEach(value => finite(value, "Crew count", { min: 0, integer: true }));
   if (tripodOperators > gunners) throw new Error("Count each vehicle tripod operator among the vehicle's gunners.");
   const cycle = body.startsWith("cycle"), trike = body.startsWith("trike"), small = cycle || trike;
@@ -270,11 +274,11 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
     }
     positions.add(spec.index);
   }
-  const specs=wheelSpecs(layout),wheelProfiles=specs.map(spec=>wheelProfile(spec,small,oversized));
+  const specs=wheelSpecs(layout),wheelProfiles=specs.map((spec,index)=>wheelProfile(spec,isSmallWheel(body,index),oversized));
   const {cost:tireCost,weight:tireWeight,dp:tireDP}=wheelProfiles[0];
   const tireMismatch=splitAxles(layout)&&mismatchedAxle(specs);
   if(specs.every(spec=>spec.radial))handlingClass++;
-  if(specs.every(spec=>spec.slick))handlingClass+=SLICK.handling;
+  handlingClass+=slickHandlingBonus(specs);
   if(tireMismatch)handlingClass--;
   if(trike&&reversed)handlingClass=Math.min(3,handlingClass);
   let weight = frameWeight + plantWeight + wheelProfiles.reduce((sum,wheel)=>sum+wheel.weight,0) + armorPoints * armorWeight * weightFactor + metalPoints * armorWeight * 5 + 150 * crew + (bus ? BUS_PASSENGER_WEIGHT : 150) * passengers + (truck ? bedSums.weight + bedSums.armorWeight + boxSums.armorWeight : 0);
@@ -566,6 +570,10 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
     if (suspension !== "heavy") errors.push("A racing body comes with its own suspension. Leave the suspension choice at heavy; it adds no cost.");
     if (crew - 1 + passengers > racing.others) errors.push(racing.others ? "This racing body seats the driver and one gunner or passenger." : "This racing body seats the driver only.");
     if (!racing.wheelguards && items.some(item => (item.system ?? item).kind === "wheelguard" && (item.system ?? item).location !== "cargo")) errors.push("This racing body cannot mount wheel guards.");
+    // Compendium 1990 p. 75: lift-body drag racers and rail dragsters mount racing slicks on the rear wheels only.
+    if (isDragRacer(body) && specs.slice(0, 2).some(spec => spec.slick)) errors.push(FRONT_SLICK_REFUSAL);
+    // Compendium 1990 p. 75: rail dragsters carry at most two spaces of weaponry in the front arc.
+    if (isDragster(body) && (mountSpaces.front ?? 0) > DRAGSTER_FRONT_WEAPON_SPACES) errors.push(DRAGSTER_FRONT_WEAPON_REFUSAL);
   }
   if (cycle && chassis !== "standard") errors.push("Cycle frames require a standard chassis.");
   const ramFaces=items.filter(item=>RAM_FACE_KINDS.includes((item.system??item).kind)&&(item.system??item).location!=="cargo").map(item=>item.system??item);
@@ -683,6 +691,8 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
   // A bus's top speed comes from its plant's rated load, and it gains 2.5 mph a turn from a stand (p. 61). A plant
   // asked to move more than its rated load moves nothing.
   const stats = oversized ? {acceleration: totalWeight > plantLoad ? 0 : oversizedAcceleration(0), topSpeed: plantLoad ? oversizedTopSpeed(plantLoad, totalWeight) : 0} : gas ? gasPerformance(power, totalWeight) : performance(power, totalWeight);
+  // Compendium 1990 p. 75: a lift-body drag racer or rail dragster whose power factors exceed twice its weight gets 20 mph/turn base acceleration.
+  if (!oversized && !geared) stats.acceleration = dragRacerAcceleration(body, power, totalWeight, stats.acceleration);
   // A heavy-duty transmission (p. 89) lets the plant move twice the load, at a truck's fixed acceleration. The top
   // speed is still worked out from the plant's own power factors.
   if (geared) stats.acceleration = transmissionAcceleration(power, totalWeight);
