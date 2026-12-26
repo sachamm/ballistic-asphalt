@@ -10,7 +10,7 @@ const NOT_WEAPON_USE=new Set(["adjudicateMedical","clearStuckTransfer","adjustSe
 // Loading a magazine with chosen rounds between encounters (#27), like loading the grenade launcher.
 NOT_WEAPON_USE.add("loadRounds");
 // The GM's race controls (issue #28).
-NOT_WEAPON_USE.add("startRace");NOT_WEAPON_USE.add("endRace");
+NOT_WEAPON_USE.add("startRace");NOT_WEAPON_USE.add("endRace");NOT_WEAPON_USE.add("correctRace");
 // The GM buys a replacement power unit (#23).
 NOT_WEAPON_USE.add("purchasePlant");
 // A fuel tank or beam battery bought for a combustion-engined vehicle (#28).

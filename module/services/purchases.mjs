@@ -17,6 +17,7 @@ import {engineModChange} from "../rules/engine-mod-change.mjs";
 import {boostBottlePart} from "../rules/engine-boost.mjs";
 import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,originalEnginePlan,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,sidecarFramePart,sidecarFrameQuote,suspensionKitPart,suspensionUpgradeQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
+import {plantLabel,tireLabel} from "./design-labels.mjs";
 import {builtTires,removedTireEntry,tireRecord,tireTypeChange} from "../rules/tire-change.mjs";
 import {armorRecordWith as armorRecordWithCells,assertArmorWithinRecord} from "../rules/record-locks.mjs";
 
@@ -218,7 +219,7 @@ export function plantPurchaseRequest(actor,payload={}) {
   if(actor.items.some(item=>item.system.kind==="plant"))throw new Error("Salvage the installed power unit before buying a replacement.");
   if((actor.system.service?.salvaged??[]).some(entry=>entry?.system?.kind==="plant"&&entry.arrivesCharged===true))throw new Error("A bought power unit is already waiting in the parts inventory; install it instead.");
   const design=actor.system.design,plant=payload.plant||design.plant;
-  if(!isGasEngine(plant))return quoted(actor,purchasedPlantPart(design,plant));
+  if(!isGasEngine(plant))return quoted(actor,purchasedPlantPart(design,plant,[],plantLabel(plant)));
   // A combustion engine (Compendium 1990 pp. 52-53; issue #28), with the modifications asked for. A replacement of
   // the design's own engine keeps the design's modifications unless others are named.
   requireAllowedSource("A combustion engine",GAS_SOURCE,worldPublications());
@@ -546,10 +547,10 @@ export async function changeTireType(actor,payload,state,user,roll,designFor,rec
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.salvaged=(service.salvaged??[]).map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
   service.log??=[];service.minutes=(service.minutes??0)+attempt.minutes;
-  const label=`${again.count} ${again.spec.tire} tires${["steelbelt","radial","offroad","tireFireproof","slick","snowTire"].filter(key=>again.spec[key]).map(key=>`, ${{steelbelt:"steelbelted",radial:"radial",offroad:"off-road",tireFireproof:"fireproof",slick:"racing slick",snowTire:"snow"}[key]}`).join("")}`;
+  const label=`${again.count} ${tireLabel(again.spec.tire).toLocaleLowerCase()} tires${["steelbelt","radial","offroad","tireFireproof","slick","snowTire"].filter(key=>again.spec[key]).map(key=>`, ${{steelbelt:"steelbelted",radial:"radial",offroad:"off-road",tireFireproof:"fireproof",slick:"racing slick",snowTire:"snow"}[key]}`).join("")}`;
   const txId=nextTransactionId(),effects={};
   if(attempt.success) {
-    const stored=again.removed.map(({tire},position)=>removedTireEntry(tire,actor.system.design,`tires-${txId}-${position}`));
+    const stored=again.removed.map(({tire},position)=>removedTireEntry(tire,actor.system.design,`tires-${txId}-${position}`,tireLabel(actor.system.design.tire)));
     service.salvaged.push(...stored);
     for(const [key,value] of Object.entries(again.spec))effects[`system.design.${key}`]=value;
     // The new set is the installed one (the tire lock, issue #23).
