@@ -33,6 +33,8 @@ test("a 40 mph optimal-ramp landing checks every tire and applies the D2 hazard"
   assert.match(report,/Tire 1 1d6 1, 1 damage, Tire 2 1d6 4, no damage, Tire 3 1d6 3, 1 damage, Tire 4 1d6 6, no damage/);
   assert.match(report,/landing hazard D2: handling 1/);
   assert.equal(vehicleRecord.system.handling,1);
+  // It counts against shots fired later in the phase (Classic pp. 27-28).
+  assert.deepEqual(JSON.parse(JSON.stringify(vehicleRecord.system.turnState.hazard)),{phase:phaseKey(saved),difficulty:2});
   assert.equal(dice.formulas.filter(formula=>formula==="1d6").length,dice.formulas.length);
 });
 
@@ -72,6 +74,8 @@ test("a tire destroyed on landing reports its loss consequence before the landin
   const report=await command("jumpLanding",vehicleRecord,{angle:30});
   assert.equal(vehicleRecord.system.tires[0].value,0);
   assert.ok(report.indexOf("front-left")>=0&&report.indexOf("front-left")<report.indexOf("landing hazard"),report);
+  // The lost tire's hazard (D6, the last at its corner) and the landing's own (D1) both count against the phase's shots.
+  assert.equal(vehicleRecord.system.turnState.hazard.difficulty,7);
 });
 
 for(const [label,payload,pattern] of [

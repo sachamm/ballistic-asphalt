@@ -99,7 +99,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       const long=!person&&isLongBody(target.actor.system.design.body)?longAim(second,first,{length:tokenPose(target).length,width:tokenPose(target).width},carried?undefined:payload.side):null;
       const side=person?"front":long?long.side:carried?facing(second,first):choice(payload.side??facing(second,first),["front","rear","left","right"],"target facing"),sideBearing={front:0,right:90,rear:180,left:270}[side];
       if(!person&&!component&&(long?!long.visible:Math.abs(((targetBearing(second,first)-sideBearing+540)%360)-180)>90))throw new Error("The requested armor facing is hidden.");
-      const rider=part==="rider"?targetRider(target.actor,side,occupants(target.actor,state)):null;
+      const rider=part==="rider"?targetRider(target.actor,side,occupants(target.actor,state),inArc(second,first,side)):null;
       const tire=part==="tire"?finite(payload.tire??0,"Tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
       const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose},tire).modifier;
       if(part==="turret"&&!exposedTurret(target.actor.items.contents))throw new Error("The target has no exposed installed turret.");

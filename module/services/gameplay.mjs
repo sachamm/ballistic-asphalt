@@ -4179,7 +4179,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const carrierTarget=payload.targetType==="carrier"?targetCarrier(target.actor,side):null;
   // A cycle's rider is aimed at from the cycle's side (Classic p. 27).
   if(payload.targetType==="rider"&&(ground||pedestrian))throw new Error("Select a cycle to aim at its rider.");
-  const rider=payload.targetType==="rider"?targetRider(target.actor,side,occupants(target.actor,state)):null;
+  const rider=payload.targetType==="rider"?targetRider(target.actor,side,occupants(target.actor,state),inArc(second,first,side)):null;
   const tire=payload.targetType==="tire"?finite(payload.tire??0,"Target tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
   const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose},tire).modifier;
   // A pod on top is aimed at as a turret is (Compendium 1990 p. 83).
