@@ -25,8 +25,10 @@ export function clearCreatedService(actor,user) {
   globalThis.ui?.notifications?.info(SERVICE_CLEARED_ON_CREATE);
 }
 // VehicleData._preUpdate: runs on every update, including Import Data, which saves with noHook and so skips the
-// preUpdateActor hook. A non-GM's whole-system replacement keeps the vehicle's service; then the locks apply.
+// preUpdateActor hook. A non-GM's whole-system replacement keeps the vehicle's service; then the locks apply. Foundry
+// takes noHook out of the options before calling this, so the locks can't be left to the hook when it is absent. A
+// save refused here never reaches the hook, so the reason shows once.
 export function checkVehicleSave(actor,changes,options,user) {
   if(keepServiceOnReplace(actor,changes,user,options))globalThis.ui?.notifications?.info(SERVICE_KEPT_ON_IMPORT);
-  return options?.noHook?refuse(vehicleUpdateRefusal(actor,changes,user,options)):true;
+  return refuse(vehicleUpdateRefusal(actor,changes,user,options));
 }

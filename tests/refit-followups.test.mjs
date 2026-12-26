@@ -76,8 +76,8 @@ test("each kind of service content counts: funds, ledger, time, history, stock, 
 
 // --- Import Data into an existing vehicle ---------------------------------------------------------------------------
 // Foundry's importFromJSON saves with {diff:false,recursive:false,noHook:true}: no preUpdateActor hook runs, only the
-// data model's _preUpdate.
-const IMPORT={diff:false,recursive:false,noHook:true};
+// data model's _preUpdate. The core removes noHook from the options it passes there (found live, #186).
+const IMPORT={diff:false,recursive:false};
 test("a player's Import Data into a vehicle that isn't built keeps the vehicle's own service and the rest imports",async()=>{
   const {a}=await car({build:false,funds:100});
   const before=structuredClone(a.system.service);
@@ -99,28 +99,30 @@ test("a player's Import Data into a built vehicle is refused as a record change,
   assert.deepEqual(notices,[["info",SERVICE_KEPT_ON_IMPORT],["warn",LOCKED_VEHICLE_RECORD]]);
 });
 
-test("the GM's Import Data, and ordinary saves left to the preUpdateActor hook, are not changed by the data model",async()=>{
+test("the GM's Import Data is not changed by the data model, and a player's ordinary save is checked there too",async()=>{
   const {a}=await car({build:false});
   const imported={system:{...structuredClone(a.system),service:stocked()}};
   assert.equal(await VehicleData.prototype._preUpdate.call({parent:a},imported,IMPORT,gm),true);
   assert.deepEqual(imported.system.service,stocked());
   const ordinary={"system.service.fundsBase":9000};
-  assert.equal(checkVehicleSave(a,ordinary,{},owner),true);
+  assert.equal(checkVehicleSave(a,ordinary,{},owner),false);
   assert.deepEqual(ordinary,{"system.service.fundsBase":9000});
-  // The hook refuses that one.
-  assert.equal(checkVehicleUpdate(a,ordinary,{},owner.id),false);
   assert.deepEqual(notices,[["warn",LOCKED_SERVICE]]);
+  assert.equal(checkVehicleSave(a,{"system.notes":"mine"},{},owner),true);
+  assert.equal(checkVehicleSave(a,ordinary,{},gm),true);
+  // The hook would refuse it as well.
+  assert.equal(checkVehicleUpdate(a,ordinary,{},owner.id),false);
 });
 
 test("replacing system by any other form is still the service lock",async()=>{
   const {a}=await car({build:false});
   const replaced={system:new foundry.data.operators.ForcedReplacement({...structuredClone(a.system),service:stocked()})};
   assert.equal(vehicleUpdateRefusal(a,replaced,owner,{}),LOCKED_SERVICE);
-  assert.equal(await VehicleData.prototype._preUpdate.call({parent:a},replaced,{noHook:true},owner),false);
+  assert.equal(await VehicleData.prototype._preUpdate.call({parent:a},replaced,{},owner),false);
   // A non-recursive save carrying only part of the service replaces system too: the service is set back to the
   // vehicle's current one rather than taking the partial change, and the unbuilt vehicle takes the rest.
   const partial={system:{service:{fundsBase:9000}}};
-  assert.equal(await VehicleData.prototype._preUpdate.call({parent:a},partial,{recursive:false,noHook:true},owner),true);
+  assert.equal(await VehicleData.prototype._preUpdate.call({parent:a},partial,{recursive:false},owner),true);
   assert.deepEqual(partial.system.service,a.system.service);
 });
 
