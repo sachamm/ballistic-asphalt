@@ -4,6 +4,7 @@ import {conscious} from "../rules/personal-effects.mjs";
 import {assertOwnedMechanic,assertRefitRequester} from "../rules/refit-access.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
+import {turretFrame,SIDECAR_TURRET_SOURCE} from "../rules/sidecar-turrets.mjs";
 import {worldPublications} from "./publications.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction,installedPlantType,BOTTLE_NOT_FOR_TRUCK_ENGINE} from "../rules/construction.mjs";
@@ -153,6 +154,7 @@ export async function purchaseAccessory(actor,payload,state,user,roll,designFor,
 // refills the original sidecar fitting, checked against the design before any money moves, then the ordinary
 // purchase and resumable Easy installation. One frame waits in the inventory at a time.
 export function sidecarFrameRequest(actor,payload={}) {
+  if(turretFrame(payload.frame))requireAllowedSource("A turret sidecar",SIDECAR_TURRET_SOURCE,worldPublications());
   const quote=sidecarFrameQuote({design:actor.system.design,frame:payload.frame,suspension:payload.suspension||"light",side:payload.side||"right",armorType:payload.armorType||"plastic",originalSidecarArmor:actor.system.originalSidecarArmor});
   return {quote,part:sidecarFramePart(quote)};
 }

@@ -18,6 +18,7 @@ import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
 import {levelWith,planNextTarget,requireBuildingScenario} from "./missed-shots.mjs";
 import { flareRecord, flareBurning, flareCenter, FLARE_RADIUS, areaLightShell, areaLightRecord } from "../rules/flares.mjs";
 import { flameSmoke, makesFlameSmoke } from "../rules/flame-smoke.mjs";
+import {SIDECAR_TURRET_SOURCE,sidecarAim,turretFrame,fittedTurret} from "../rules/sidecar-turrets.mjs";
 import {CORNERS,cornerDrop,cornerErrors,cornerStream,isCorner,rearCorner,weaponOnFace} from "../rules/corner-mounts.mjs";
 import { smokeLine, smokeLineLength, smokeLineKind, cloudStreamer, SMOKE_COUNTER_LENGTH, SMOKE_COUNTER_WIDTH } from "../rules/smoke-rockets.mjs";
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, fireproofLessFor, fireTakes, onFootDamage, trainingRound, sustainedLimit, nextSustained, damageLayers,interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
@@ -68,8 +69,8 @@ import {aimingBonus,volleyAimingBonuses,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts
 import {assignTurretGunner,assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,configureComponentArmor,configureFireInsulation,configureWheelHub,configureLaserGuidance,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
 import {componentArmorShield,componentArmorSplit} from "../rules/component-armor.mjs";
 import {workingHubs,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
-import {attachedWebIds,beamContacts,cycleSideBeam,exposedWheel,laserWeb,lightChecks,struckLocation,webWeapons,wiredContact} from "../rules/laser-web.mjs";
-import {configureLaserWeb,settleExternalWebs} from "./laser-web.mjs";
+import {attachedWebIds,beamContacts,cycleSideBeam,exposedWheel,laserWeb,lightChecks,struckLocation,webWeapons,wiredContact,screenedHits} from "../rules/laser-web.mjs";
+import {configureLaserWeb,settleExternalWebs,orderedLaserHits} from "./laser-web.mjs";
 import {guidingLaser,guidedRocket,guidedAttack} from "../rules/laser-guidance.mjs";
 import {throughWheelArmor,weakestFacing,FLAME_CLOUD,FLAME_CLOUD_DAMAGE,footBurnDue} from "../rules/flame-clouds.mjs";
 import {isNapalmField,underFire,iceInBlast} from "../rules/napalm-mines.mjs";
@@ -2745,6 +2746,7 @@ async function buildVehicle(actor,state) {
     requireAllowedSource("A combustion engine",GAS_SOURCE,worldPublications());
     for(const mod of actor.system.design.engineMods??[])if(engineModSource(mod))requireAllowedSource(ENGINE_MOD_NAMES[mod],engineModSource(mod),worldPublications());
   }
+  if(!actor.system.initialized&&turretFrame(actor.system.design.sidecar))requireAllowedSource("A turret sidecar",SIDECAR_TURRET_SOURCE,worldPublications());
   if(!actor.system.initialized&&isRacingBody(actor.system.design.body))requireAllowedSource("A racing body",RACING_SOURCE,worldPublications());
   if(!actor.system.initialized&&wheelSpecs(actor.system.design).some(spec=>spec.slick))requireAllowedSource("A racing slick tire",SLICK_SOURCE,worldPublications());
   if(!actor.system.initialized&&wheelSpecs(actor.system.design).some(spec=>spec.snowTire))requireAllowedSource("A snow tire",SNOW_TIRE_SOURCE,worldPublications());
@@ -3780,6 +3782,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     const crew=actor.system.crew.filter(member=>member.actorId!==person.id&&!(role==="driver"&&member.role==="driver")).map(member=>({...member.toObject?.()??member}));
     if(role==="sidecarPassenger") {
       if(!actor.system.design.sidecar)throw new Error("Attach a sidecar before assigning a sidecar passenger.");
+      if(fittedTurret(actor.system))throw new Error("A turret sidecar has no passenger seat.");
       await actor.update({"system.crew":crew,"system.sidecar.passengerId":person.id});
       return `${person.name} assigned as sidecarPassenger.`;
     }
@@ -4213,7 +4216,7 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
   for(const weapon of linked) {
     const data=weapon.system;
     requireWeaponPower(actor,data);
-    requireWeaponMount(actor.items.contents,data);
+    requireWeaponMount(actor.items.contents,data,actor.system);
     spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:stamped?undefined:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
   }
   const energy=linked.reduce((sum,weapon)=>sum+weaponPower(weapon.system),0);
@@ -4833,7 +4836,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(!missile&&data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("A detached sidecar's weapons cannot fire.");
   if(data.automatic&&!automatic)throw new Error("This weapon fires automatically at its scheduled time.");
   const energy=data.kind==="laser";
-  if(!missile){requireWeaponPower(actor,data);requireWeaponMount(actor.items.contents,data);requireLegalCorner(actor,data);}
+  if(!missile){requireWeaponPower(actor,data);requireWeaponMount(actor.items.contents,data,actor.system);requireLegalCorner(actor,data);}
   const guidance=missile?null:guidedMissile(data);
   if(guidance&&automatic)throw new Error("A guided missile is fired by a crew member, not on automatic.");
   if(guidance===RADAR_GUIDED&&jammerOn(actor,state))throw new Error("A radar-guided missile cannot be fired while this vehicle's radar jammer is on.");
@@ -4932,7 +4935,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const height=ground||missile?0:shotHeightModifier(source,target,{range,mount:data.mount,items:actor.items.contents});
   const targetIsTrike=!ground&&!pedestrian&&isTrikeBody(target.actor.system.design.body);
   const targetIsCycle=!ground&&!pedestrian&&isCycleBody(target.actor.system.design.body);
-  const targetingSidecar=!ground&&!pedestrian&&payload.targetType==="sidecar";
+  const turretSidecar=targetIsCycle&&payload.targetType==="turret"?sidecarAim(target.actor.system,second,first,payload.turretPlace):null;
+  const targetingSidecar=Boolean(turretSidecar)||!ground&&!pedestrian&&payload.targetType==="sidecar";
   const targetingBedBox=!ground&&!pedestrian&&payload.targetType==="bedBox";
   if(targetingBedBox&&(!isTruckBody(target.actor.system.design.body)||target.actor.system.design.bed!=="open"||!target.actor.system.design.bedBox))throw new Error("The target has no armored box on an open bed.");
   // Turrets and searchlights are separate target parts, not an armor facing.
@@ -4947,7 +4951,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const stationTarget=payload.targetType==="station"?targetStation(target.actor,state):payload.targetType==="solarPanel"?targetPanel(target.actor,state):null;
   if(payload.targetType==="searchlight"&&(ground||pedestrian))throw new Error("Select a vehicle to target its searchlight.");
   const lightTarget=payload.targetType==="searchlight"?targetSearchlight(target.actor,{id:payload.searchlightId,index:payload.searchlight}):null;
-  if(targetingSidecar) {
+  if(targetingSidecar&&!turretSidecar) {
     if(!targetIsCycle||!target.actor.system.design.sidecar||!target.actor.system.sidecar?.attached)throw new Error("Target a cycle with an attached sidecar.");
     if(!sidecarVisible(target.actor.system.sidecar.side,targetBearing(second,first)))throw new Error("The sidecar cannot be targeted from the opposite side of the cycle.");
   }
@@ -4980,9 +4984,9 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   // A pod on top is aimed at as a turret is (Compendium 1990 p. 83).
   // A shot that names one of a bus's turrets is at that turret or nothing; only an unnamed one falls to a top pod.
   const namedTurret=payload.targetType==="turret"&&!ground&&!pedestrian&&payload.turretPlace!==undefined?choice(payload.turretPlace,TURRET_MOUNTS,"turret"):undefined;
-  const topPod=payload.targetType==="turret"&&namedTurret===undefined&&!ground&&!pedestrian&&!exposedTurret(target.actor.items.contents)?workingPodOn(target.actor.items.contents,POD_TOP):null;
+  const topPod=!turretSidecar&&payload.targetType==="turret"&&namedTurret===undefined&&!ground&&!pedestrian&&!exposedTurret(target.actor.items.contents)?workingPodOn(target.actor.items.contents,POD_TOP):null;
   // Which of a bus's two turrets the shot is aimed at: the one named, or the first that can be seen.
-  const turretAimed=payload.targetType==="turret"&&!topPod&&!ground&&!pedestrian?aimedTurretPlace(target.actor.items.contents,namedTurret):null;
+  const turretAimed=payload.targetType==="turret"&&!topPod&&!ground&&!pedestrian?turretSidecar??aimedTurretPlace(target.actor.items.contents,namedTurret):null;
   if(payload.targetType==="turret"&&!topPod&&!turretAimed)throw new Error(namedTurret===BACK_TURRET?"The target has no exposed turret toward the back of its top.":"The target has no exposed installed turret.");
   const trikeTopAutoTurret=trikeTopShot&&exposedTurret(target.actor.items.contents);
   const previousTurn=`${state.id}:${state.turn-1}`;
@@ -5003,7 +5007,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const slopeFace=ground||pedestrian||targetingSidecar||targetingBedBox||cargoSideOpen(target.actor.items.contents,target.actor.system.design.body,slopeSide,state)?null:target.actor.system.armor?.[slopeSide];
   const slope=slopeFace?slopeModifier({sloped:Boolean(target.actor.system.design.sloped),targetType:payload.targetType??"body",facingArmor:(slopeFace.value??0)+(slopeFace.metal??0)}):0;
   const sizeMod=ground||pedestrian||roofTarget||targetingBedBox?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body"});
-  const modifiers=attackModifiers({range:distance,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope+seaStateFireModifier(actor,state)});
+  const modifiers=attackModifiers({range:distance,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":turretSidecar?"turret":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope+seaStateFireModifier(actor,state)});
+  if(turretSidecar)modifiers.location=-3;
   if(vegetation?.rangeModifier!==null&&vegetation?.rangeModifier!==undefined)modifiers.range=vegetation.rangeModifier;
   // Point-blank range gives a mine thrower no bonus (Compendium 1990 p. 77).
   if(thrownMine(data))modifiers.range=mineThrowRangeModifier(modifiers.range);
@@ -5045,7 +5050,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
     ...(makesFlameSmoke(data)?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{})});
   const launch=guidance?{kind:guidance,penalty:closePenalty(distance),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:muzzle.x,y:muzzle.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorFitted(target.actor.items.contents)&&!jammerOn(target.actor,state)}:null;
   const carry=payload.carryMiss&&!automatic&&!guidance&&passed===null?planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}):null;
-  const beamPath=energy&&!ground&&!pedestrian&&guidingLaser(data)?{
+  const beamPath=energy&&!ground&&guidingLaser(data)?{
     from:{x:muzzle.x,y:muzzle.y,z:firerHeight},to:{x:impact.x,y:impact.y,z:aimedHeight},infrared:!!data.infrared
   }:null;
   return keyed({round,...(beamPath?{beamPath}:{}),...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:roofTarget??targetActor?.uuid??null,pedestrian:pedestrian||Boolean(roofTarget),targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
@@ -5095,9 +5100,10 @@ async function rollShot(shot,state,{beam=false,offset=0}={}) {
       // rockets test aim again, without more laser damage or power expenditure.
       for(let i=0;i<part.shotCount;i++) {
         const index=start+i;
-        const aim=index?attackResult({dice:(await roll("2d6")).total,toHit:guide.key.weapon.system.toHit,inArc:guide.arc,
-          modifiers:{...guide.modifiers,salvo:-index},range:guide.range,maxRange:guide.key.weapon.system.maxRange}):null;
-        groups.push({shot:part,aim,rolled:await strike(part,1,state,{beam:aim?.hit??beam})});
+        const sweep=index?await strike(guide,1,state,{sweep:true,offset:index}):null;
+        const aim=sweep?.attacks[0];
+        const rolled=await strike(part,1,state,{beam:aim?.hit??beam});
+        groups.push({shot:part,aim,rolled,signal:sweep?.hits[0],sweepPath:index?guide.beamPath:null});
       }
     }
     return {groups};
@@ -5123,7 +5129,7 @@ async function rollShot(shot,state,{beam=false,offset=0}={}) {
 }
 
 // `count` attacks on one target, with their damage.
-async function strike(shot,count,state,{beam=false,indices,offset=0}={}) {
+async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false}={}) {
   // The weapon as planned: its key's record, not the live item.
   const {key:{weapon:{system:data}},payload,energy,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,topPod,turretPlace:aimedPlace,aimedFace,lightTarget,rackTarget,stationTarget,carrierTarget,rider,tire,side,range,arc,radius,obscured,modifiers,travelHeading,burstPoint,bystanders,cycleTarget=false}=shot;
   const attacks=[];let damage=0,harmless=0;const hits=[],burstReports=[],soft=softOnly(data);
@@ -5131,7 +5137,7 @@ async function strike(shot,count,state,{beam=false,indices,offset=0}={}) {
   const guided=guidedRocket(data);
   for(let i=0;i<count;i++) {
     const index=indices?.[i]??offset+i;
-    const adjusted=data.variablePod&&index?{...modifiers,salvo:-index}:modifiers;
+    const adjusted=(sweep||data.variablePod)&&index?{...modifiers,salvo:-index}:modifiers;
     attacks.push(guided?guidedAttack({beam,dice:beam?(await roll("2d6")).total:null,inArc:arc,range,maxRange:data.maxRange}):attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers:adjusted,inArc:arc,range,maxRange:data.maxRange}));
   }
   // Beacon mines a guided rocket passes may draw it off (Compendium 1990 p. 80): one die for each field it passes, in
@@ -5180,8 +5186,8 @@ async function strike(shot,count,state,{beam=false,indices,offset=0}={}) {
   // A shot aimed at a pod: a hit strikes the pod, a miss by one or two strikes that side (Compendium 1990 p. 83).
   const podAim=payload.targetType==="pod"&&!ground;
   if(podAim)for(const attack of attacks)attack.pod=guided?(attack.hit?"pod":"miss"):podAimOutcome(attack,arc&&range<=(data.maxRange??Infinity));
-  // A targeting beam does no damage: its hit only lights the target.
-  if(data.targetingLaser===true&&!ground) {
+  // Designators and later sweeps of a guiding laser only light the target.
+  if((sweep||data.targetingLaser===true)&&!ground) {
     // A near miss can signal the side without granting a lock on the aimed pod.
     const direct=attacks.find(attack=>attack.hit);
     const lit=Boolean(direct)||attacks.some(attack=>attack.pod==="side"),vehicle=shot.target?.actor;
@@ -5245,7 +5251,14 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
     const parts=rolled.groups.map(({shot:part,rolled:roll},i)=>resolveShot(actor,part,roll,state,i?0:rounds));
     const first=parts[0];
     if(shot.salvoShots.length>1)Object.assign(first.patch,{"system.lastTarget":"","system.sustained":0});
-    return {...first,hits:parts.flatMap(part=>part.hits),beacons:parts.flatMap(part=>part.beacons??[]),
+    // Keep the light separate from the damage report, including when the rocket misses.
+    const hits=parts.flatMap((part,i)=>{
+      const {signal,sweepPath}=rolled.groups[i];
+      const group=signal?[signal,...part.hits]:part.hits;
+      if(sweepPath)for(const hit of group)hit.sweepPath=sweepPath;
+      return group;
+    });
+    return {...first,hits,beacons:parts.flatMap(part=>part.beacons??[]),
       report:status=>parts.map((part,i)=>{
         const {aim}=rolled.groups[i];
         return (aim?`Guiding laser: ${attackText([aim])}. `:"")+part.report(status);
@@ -5597,21 +5610,7 @@ async function detonateMines(actor,payload,state,user) {
 // One vehicle update (Foundry v14: one database write, all or none); damage and fields follow it.
 async function commitShots(actor,entries,state,{deployment=null,note="",scheduledAuto=false}={}) {
   const results=entries.map(({shot,rolled})=>resolveShot(actor,shot,rolled,state)),items=new Map();
-  // Scope interruption to this volley and this target. The link may list
-  // rockets before its designator. Other attacks retain their order.
-  for(const [index,{shot}] of entries.entries()) {
-    if(!shot.beamPath||shot.automatic||shot.target?.actor?.type!=="vehicle")continue;
-    const target=shot.target.actor;
-    const items=target.items.contents;
-    const signal=results[index].hits.find(hit=>hit.actorUuid===target.uuid&&hit.laser&&items.some(laserWeb)&&
-      wiredContact(target.system,items,hit));
-    if(!signal)continue;
-    const following=results.flatMap(result=>result.hits).filter(hit=>hit.guidedTarget===target.uuid);
-    if(!following.length)continue;
-    const id=foundry.utils.randomID();
-    signal.webBeam={id,...shot.beamPath};
-    for(const hit of following)hit.followBeam=id;
-  }
+  const hits=orderedLaserHits(entries,results);
   const merge=(id,patch)=>{const item=items.get(id)??{_id:id};for(const [path,value] of Object.entries(patch))setPatch(item,path,value);items.set(id,item);};
   for(const result of results) {
     const data=result.weapon.system;
@@ -5633,17 +5632,10 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
     if(results[index].flight)results[index].flight.gunner=by.person;
     for(const field of results[index].fields)if(field.data.flags?.[ID]?.hazard)field.data.flags[ID].hazard.by=by;
   });
-  try{return await followUps(actor,results,state,note);}catch(error){if(error?.committed)throw error;const failure=new Error(`${actor.name}: the vehicle update saved, but its follow-ups failed (${rejectionText(error)}); check the damage queue and the scene.`);failure.publicMessage=`${actor.name}: the vehicle update saved, but its follow-ups failed (the GM has the reason); check the damage queue and the scene.`;failure.committed=true;throw failure;}
+  try{return await followUps(actor,results,state,note,hits);}catch(error){if(error?.committed)throw error;const failure=new Error(`${actor.name}: the vehicle update saved, but its follow-ups failed (${rejectionText(error)}); check the damage queue and the scene.`);failure.publicMessage=`${actor.name}: the vehicle update saved, but its follow-ups failed (the GM has the reason); check the damage queue and the scene.`;failure.committed=true;throw failure;}
 }
-async function followUps(actor,results,state,note) {
-  const hits=results.flatMap(result=>result.hits),missed=[],unplaced=new Set(),unqueued=new Set();
-  for(const signal of hits.filter(hit=>hit.webBeam)) {
-    const first=hits.findIndex(hit=>hit.followBeam===signal.webBeam.id);
-    if(first>=0&&first<hits.indexOf(signal)){
-      hits.splice(hits.indexOf(signal),1);
-      hits.splice(first,0,signal);
-    }
-  }
+async function followUps(actor,results,state,note,hits) {
+  const missed=[],unplaced=new Set(),unqueued=new Set();
   // Queued only while the encounter holds. After any save, resolved or rejected, each hit's id found in the queue confirms it.
   if(hits.length&&!encounterHolds(state)){hits.forEach(hit=>unqueued.add(hit));missed.push(`the damage was not queued (the encounter moved on); apply it by hand: ${hits.map(damageNote).join(", ")}`);}
   else if(hits.length) {
@@ -5856,16 +5848,19 @@ async function answerLaser(actor,location,hit,state) {
   const tokens=encounterCounters(actor,state);
   if(tokens.length!==1)return [actor.name+": GM to resolve the laser response with the correct counter"];
   const token=tokens[0],reports=[],beam=hit.webBeam;
-  const blocked=()=>beam&&!beam.infrared&&cloudLineDistance(beam.from,beam.to,sceneClouds(token.parent,tokenPose(token).scale))>1e-9;
-  const clear=beam&&!blocked();
+  const clouds=()=>sceneClouds(token.parent,tokenPose(token).scale);
+  const following=beam?state.pending.filter(entry=>entry.followBeam===beam.id):[];
+  const before=following.length?clouds():[];
   for(const id of ids) {
     const weapon=actor.items.get(id);
+    // Repeated contact on a clear line is normal. A spent response stays spent.
+    if(hit.sweepPath&&weapon?.system.lastFired===turnKey(state))continue;
     const plan=()=>{
       if(actor.system.destroyed||!responses().includes(id)||actor.items.get(id)!==weapon||foundry.utils.fromUuidSync(token.uuid)!==token)
         throw new Error("the sensor, counter or response weapon is unavailable");
       const data=weapon.system;
       if(data.automatic)throw new Error("the automatic schedule controls this weapon");
-      requireWeaponMount(actor.items.contents,data);
+      requireWeaponMount(actor.items.contents,data,actor.system);
       if(areaLightShell(data))return aimShot(actor,{itemId:id,tokenUuid:token.uuid},state,game.user,{automatic:true},{source:token});
       if(!DROPPED_KINDS.includes(data.kind))return planAutomaticShot(actor,weapon,state,game.user,token);
       spendShot({ammunition:ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:turnKey(state),durability:data.durability.value});
@@ -5877,14 +5872,15 @@ async function answerLaser(actor,location,hit,state) {
       reports.push(actor.name+": GM to check the laser response for "+weapon.name);
     }
   }
-  if(clear&&blocked()&&state.pending.some(entry=>entry.followBeam===beam.id)) {
-    state.pending=state.pending.filter(entry=>entry.followBeam!==beam.id);
+  const lost=following.length?screenedHits(following,beam,before,clouds()):new Set();
+  if(lost.size) {
+    state.pending=state.pending.filter(entry=>!lost.has(entry.queueId));
     const saved=await confirmedWrite(()=>saveEncounter(state),()=>{
       const current=encounter();
-      return current.id===state.id&&!current.pending.some(entry=>entry.followBeam===beam.id);
+      return current.id===state.id&&!current.pending.some(entry=>lost.has(entry.queueId));
     });
     if(!saved.saved)throw new Error(actor.name+": a laser screen broke guidance but cancelling the following rocket hits was not confirmed. The GM must check the queue before continuing.");
-    reports.push(actor.name+": the screen breaks guidance. The following rockets miss.");
+    reports.push(actor.name+": the screen breaks guidance. Rockets on the screened lines miss.");
   }
   return reports;
 }

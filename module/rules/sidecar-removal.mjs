@@ -4,6 +4,7 @@
 // inventory as one entry with its frame, suspension, side, armor material, armor (with its damage) and the parts
 // mounted on it (#234), so it can be refitted later with an Easy roll, to this cycle or another after a transfer.
 // Pure helpers only.
+import {sidecarName,elevationCost} from "./sidecar-turrets.mjs";
 import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS} from "./cycles-trikes.mjs";
 import {LINK_KINDS} from "./equipment.mjs";
 import {tireUnitProfile} from "./purchases.mjs";
@@ -53,8 +54,8 @@ export function storedSidecarEntry({design,sidecarArmor,parts,inventoryId}) {
     if(LINK_KINDS.includes(data.system?.kind))Object.assign(data.system,{linkMembers:[],linkAimedWeapon:""});
     return data;
   });
-  const label=`${frame==="heavySidecar"?"heavy":"light"}, ${suspension} suspension, ${side} side`;
-  return {inventoryId,name:`Sidecar (${label})`,type:"component",system:{kind:"sidecarFrame",location:"equipment",sidecarFrame:frame,sidecarSuspension:suspension,sidecarSide:side,sidecarArmorType:design.sidecarArmorType||"plastic",sidecarMetalFinish:metalFinish(design.sidecarMetalFinish),weight:spec.weight+wheel.weight,cost:roundCurrency(spec.cost*(1+SIDECAR_SUSPENSIONS[suspension].costFactor)+wheel.cost),spaces:0,durability:{value:0,max:0},sidecarArmor:armor,mountedParts}};
+  const label=`${sidecarName(frame)}, ${suspension} suspension, ${side} side`;
+  return {inventoryId,name:`Sidecar (${label})`,type:"component",system:{kind:"sidecarFrame",location:"equipment",sidecarFrame:frame,sidecarSuspension:suspension,sidecarSide:side,sidecarArmorType:design.sidecarArmorType||"plastic",sidecarMetalFinish:metalFinish(design.sidecarMetalFinish),weight:spec.weight+wheel.weight,cost:roundCurrency(elevationCost(spec)+spec.cost*(1+SIDECAR_SUSPENSIONS[suspension].costFactor)+wheel.cost),spaces:0,durability:{value:0,max:0},sidecarArmor:armor,mountedParts}};
 }
 
 // Whether a stored sidecar carries anything beyond its bare frame.

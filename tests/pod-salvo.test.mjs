@@ -7,7 +7,7 @@ import {publicationSettingKey} from "../module/rules/publications.mjs";
 
 beforeEach(resetGameplay);
 
-async function range({guided=false,turret=false,building=false}={}) {
+async function range({guided=false,turret=false,building=false,guide="targetingLaser",screens=[],walker=false}={}) {
   const get=game.settings.get;
   game.settings.get=(scope,key)=>key===publicationSettingKey("compendium-2e-1990")?true:get(scope,key);
   const p=driver("Gunner"),q=driver("Pilot"),r=driver("Rival");
@@ -20,17 +20,34 @@ async function range({guided=false,turret=false,building=false}={}) {
   let link,laser;
   if(guided) {
     await a.createEmbeddedDocuments("Item",[{name:"Plant",type:"component",system:{kind:"plant",location:"frontPlant",durability:{value:10,max:10}}}]);
-    laser=await add("targetingLaser");link=await add("weaponLink");
+    laser=await add(guide);link=await add("weaponLink");
     for(const item of [laser,pod])await command("configureLaserGuidance",a,{itemId:item.id,guided:true});
     await command("configureLink",a,{itemId:link.id,members:[pod.id,laser.id]});
   }
   if(turret){await add("turret3");pod.system.mount="turret";}
+  const bystander=walker?driver("Bystander"):null;
+  if(bystander) {
+    bystander.system.pedestrian={pace:"stationary"};
+    game.actors.push(bystander);
+    token(bystander,680,850,0);
+  }
+  const dispensers=[];
+  for(const [target,mount="front"] of screens) {
+    const car=target==="first"?b:c;
+    await command("preset",car,{preset:"laserWeb"});
+    const web=car.items.at(-1);
+    await command("preset",car,{preset:"smoke"});
+    const dispenser=car.items.at(-1);
+    dispenser.system.mount=mount;
+    await command("configureLaserWeb",car,{itemId:web.id,side:"front",members:[dispenser.id]});
+    dispensers.push(dispenser);
+  }
   if(building)await command("setBuildingScenario",null,{enabled:true});
   await command("start");
   const payload={itemId:link?.id??pod.id,aimedWeaponId:laser?.id,tokenUuid:source.uuid,person:p.id,targetUuid:first.uuid,side:"front",
     salvo:2,salvoTargets:[{targetUuid:second.uuid,count:2}],modifier:10};
   const fire=(extra={},user=owner)=>execute({action:"attack",actorUuid:a.uuid,payload:{phase:phaseKey(encounter()),...payload,...extra}},user);
-  return {a,b,c,p,pod,source,first,second,fire,laser};
+  return {a,b,c,p,pod,source,first,second,fire,laser,dispensers,bystander};
 }
 
 test("ordered groups spend one feed once and queue each rocket against its own target",async()=>{
@@ -120,6 +137,81 @@ test("later laser aim can recover after the initial beam misses and guide rocket
   assert.match(report,/guided, 2d6 4 vs 4 with no modifiers: hit/);
   assert.match(report,/guided, 2d6 3 vs 4 with no modifiers: miss/);
   assert.deepEqual(saved.pending.map(hit=>hit.actorUuid),[c.uuid]);
+});
+
+test("the second car screens both its rockets without saving the first car",async()=>{
+  const {b,c,pod,fire,dispensers:[smoke]}=await range({guided:true,screens:[["second"]]});
+  const rounds=smoke.system.ammunition.value;
+  await fire();
+  assert.deepEqual(saved.pending.map(hit=>hit.webLight?"light":hit.actorUuid),[b.uuid,b.uuid,"light",c.uuid,"light",c.uuid]);
+  const report=await command("next");
+  assert.match(report,/screen breaks guidance/);
+  assert.equal(smoke.system.ammunition.value,rounds-1);
+  assert.equal(b.system.armor.front.value,14);
+  assert.equal(c.system.armor.front.value,20);
+  assert.equal(pod.system.ammunition.value,26);
+});
+
+test("an opening screen stops return sweeps but a clear line to another target survives",async()=>{
+  const {b,c,first,second,fire}=await range({guided:true,screens:[["first"]]});
+  await fire({salvo:1,salvoTargets:[{targetUuid:second.uuid,count:2},{targetUuid:first.uuid,count:1}]});
+  const report=await command("next");
+  assert.match(report,/screen breaks guidance/);
+  assert.equal(b.system.armor.front.value,20);
+  assert.equal(c.system.armor.front.value,14);
+});
+
+test("later sweeps from a damaging guide signal both cars without another laser hit or power cost",async()=>{
+  const {a,b,c,fire,dispensers}=await range({guided:true,guide:"laser",screens:[["first"],["second"]]});
+  const rounds=dispensers.map(item=>item.system.ammunition.value);
+  await fire();
+  assert.equal(saved.pending.filter(hit=>hit.laser&&!hit.webLight).length,1);
+  assert.equal(saved.pending.filter(hit=>hit.webLight).length,3);
+  assert.equal(a.system.power.value,248);
+  const report=await command("next");
+  assert.equal(report.match(/screen breaks guidance/g)?.length,2,report);
+  assert.equal(b.system.armor.front.value,11);
+  assert.equal(c.system.armor.front.value,20);
+  assert.deepEqual(dispensers.map(item=>item.system.ammunition.value),rounds.map(n=>n-1));
+});
+
+test("a recovered sweep still signals if its rocket misses and can screen the next lock",async()=>{
+  const {b,c,fire,dispensers:[smoke]}=await range({guided:true,screens:[["second"]]}),Base=Roll;
+  const dice=[2,2,8,3,8,4];
+  globalThis.Roll=class extends Base{async evaluate(){await super.evaluate();if(this.formula==="2d6")this.total=dice.shift();return this;}};
+  try{await fire();}finally{globalThis.Roll=Base;}
+  assert.deepEqual(dice,[]);
+  assert.deepEqual(saved.pending.map(hit=>hit.webLight?"light":hit.actorUuid),["light","light",c.uuid]);
+  assert.match(await command("next"),/screen breaks guidance/);
+  assert.ok(smoke.system.lastFired);
+  for(const car of [b,c])assert.equal(car.system.armor.front.value,20);
+});
+
+test("a screen removes a later rocket's burst along with its impact",async()=>{
+  const {fire,bystander}=await range({guided:true,screens:[["second"]],walker:true});
+  await fire();
+  assert.deepEqual(saved.pending.filter(hit=>hit.personalBurst).map(hit=>hit.actorUuid),[bystander.uuid,bystander.uuid]);
+  assert.match(await command("next"),/screen breaks guidance/);
+  assert.equal(bystander.system.health.value,3);
+});
+
+test("repeated light on a clear line spends the response once and leaves both impacts",async()=>{
+  const {fire,c,dispensers:[smoke]}=await range({guided:true,screens:[["second","rear"]]});
+  const rounds=smoke.system.ammunition.value;
+  await fire();
+  const report=await command("next");
+  assert.doesNotMatch(report,/GM to check the laser response|screen breaks guidance/);
+  assert.equal(smoke.system.ammunition.value,rounds-1);
+  assert.equal(c.system.armor.front.value,14);
+});
+
+test("missed sweeps leave the later car's web silent",async()=>{
+  const {fire,dispensers:[smoke]}=await range({guided:true,screens:[["second"]]});
+  const rounds=smoke.system.ammunition.value;
+  await fire({modifier:0});
+  assert.ok(!saved.pending.some(hit=>hit.webLight));
+  await command("next");
+  assert.equal(smoke.system.ammunition.value,rounds);
 });
 
 test("a cancelled vehicle save queues neither group and leaves the saved crew action used",async()=>{
