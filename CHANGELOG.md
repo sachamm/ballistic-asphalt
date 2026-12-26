@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Explosive rounds for the two machine guns (Compendium, 1990, p. 80), for
+  worlds that allow it: twice the price and weight of a shot, the same
+  damage, and a burst of half a die, rounded up, on people within half
+  an inch of the point struck.
 - The mine thrower can be bought loaded with napalm mines (Compendium,
   1990, pp. 34 and 81): $60 and 5 lb a mine, or $150 and 10 lb for the
   reinforced kind. A thrown counter acts as any napalm mine counter does.
