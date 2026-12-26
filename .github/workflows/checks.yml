@@ -15,8 +15,9 @@ jobs:
     # GitHub-signed OIDC token naming the base branch and PR merge ref this run's workflow came from,
     # so the auto-merge gate can tell this PR's CI from a run of a ci.yml on another branch.
     name: Record PR CI attestation
-    # Dependabot runs get a read-only token and no OIDC token, so the job would only fail their CI.
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    # Dependabot's own runs get a read-only token and no OIDC token, so the job would only fail their CI.
+    # The gate never merges its PRs, whoever reopens them, so skip the job by PR author.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
