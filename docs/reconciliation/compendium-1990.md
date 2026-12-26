@@ -119,7 +119,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Two plant power boosters, alone or together | New | Power and cost factors on the plant | Yes | 51 |
 | Extra power cells | New | Plant cost, weight, DP, space and stored power units | Yes; fitting to a built vehicle is not | 51 |
 | One-use acceleration capacitor | New | Timed boost, self-damage to the plant, recharge | Yes | 51–52 |
-| Pushing a plant past its top speed | New: Classic p. 50 has only the power drain | Overspeed damage rolls, plant explosion | No | 53–54 |
+| Pushing a plant past its top speed | New: Classic p. 50 has only the power drain | Overspeed damage rolls, plant explosion | Yes, deliberate forward acceleration in encounters | 53–54 |
 | Gasoline engines, fuel, four tank types | New | Second power family, fuel use, tank leaks, gas fire modifiers (p. 32) | Yes (#28) | 52 |
 | Seven gasoline engine modifications | New | Power, economy and acceleration factors; one timed boost | Yes (#28) | 52–53 |
 | Engine critical damage table | New | Repeating timed rolls on a damaged engine | Yes (#28) | 53 |
@@ -192,7 +192,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Sealed crew compartment | New | Air supply; gas protection until armor is breached | No | 90 |
 | Training paint ammunition | New | Rounds that do no damage | Yes | 90 |
 | Radio detonator; remote control | New | Remote actions on a to-hit roll | No | 90–91 |
-| Side door, solar panel, stealth equipment, tinted windows, weapon timer | New | One small rule each | Part: solar panel, land vehicle stealth, tinted windows and weapon timer | 91–92 |
+| Side door, solar panel, stealth equipment, tinted windows, weapon timer | New | One small rule each | Land vehicles: side doors, solar panel, stealth, tinted windows and weapon timer | 91–92 |
 | Surge protector | New | Saves the parts lost with the power plant; no software roll | Yes | 88, 92 |
 
 ## Personal equipment

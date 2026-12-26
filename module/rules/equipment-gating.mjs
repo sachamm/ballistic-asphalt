@@ -36,6 +36,7 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   switchOverdrive: "Overdrive engaged or disengaged by a crew member as a firing action",
   triggerCapacitors: "Acceleration capacitors triggered by a crew member as a firing action",
   deployStation: "Earth station set up in two turns, or stowed, by a crew member",
+  moveCargoDoor: "Open or close a side cargo door",
   deployPanels: "Solar panels put out or taken in, in one turn, by a crew member",
   solarCharge: "Hours of daylight between encounters turned into power units",
   passive: "Passive construction, handling, protection, or turn-end component effect",
@@ -125,6 +126,8 @@ function classifyPreset(presetId, preset) {
       readyActions = ["configureWheelguard", "passive"];
     } else if (kind === "earthStation") {
       readyActions = ["deployStation", "passive"];
+    } else if (kind === "cargoDoor") {
+      readyActions = ["moveCargoDoor"];
     } else if (kind === "solarPanel") {
       readyActions = ["deployPanels", "solarCharge", "passive"];
     } else if (kind === "guardActuator") {

@@ -33,6 +33,10 @@
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
 
+- Drivers can choose to push past forward top speed with the Compendium
+  enabled. Holding that speed risks damage to an electric plant or a
+  combustion engine fault. Slowing down avoids that turn's roll.
+
 - Radar detectors report range and bearing for missile and automatic targeting
   locks. The jammer now uses one power unit per minute of active play and
   switches off when its supply runs out. The vehicle sheet shows elapsed use.
@@ -40,6 +44,10 @@
 - A timed firing switch starts automatic fire at a chosen turn and phase or
   after a delay. Choose a shot count or let the weapon run until empty.
   Skipped shots leave the count unchanged.
+
+- Vans and oversized vehicles can fit a cargo door on either side. Opening
+  or closing one spends a firing action and finishes at the end of the next
+  turn. While open, that side's armor offers no protection.
 
 - Bulk ammunition boxes (Compendium, p. 88) can now also hold up to 12
   grenade-equivalents of extra hand-weapon magazines. Buy magazines into a box

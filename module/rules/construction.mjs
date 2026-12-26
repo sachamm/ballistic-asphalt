@@ -14,6 +14,7 @@ import {STREAMLINE_COST,SLOPE_ARMOR_COST,shapedSpaces,streamlinedTopSpeed,builtS
 import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,workingPods} from "./weapon-pods.mjs";
 import {droppedCargo,onRack,rackErrors} from "./cargo-racks.mjs";
 import {stationErrors} from "./earth-station.mjs";
+import {cargoDoorErrors} from "./cargo-door.mjs";
 import {panelErrors} from "./solar-panel.mjs";
 import {areaLightMountError} from "./flares.mjs";
 import {CARRIER_KIND,carrierConstruction,carrierErrors,carrierTopSpeed,fittedCarrier,inCarrier} from "./car-top-carrier.mjs";
@@ -655,6 +656,7 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
   // A bus takes a turret of up to four spaces (Compendium 1990 p. 82).
   const turretCapacity = oversized ? 4 : body === "van" ? 3 : ["subcompact","trikeLight"].includes(body) || cycle ? 0 : ["compact","trikeMedium"].includes(body) ? 1 : 2;
   // A solar panel goes on any vehicle that can carry a turret (Compendium 1990 p. 91).
+  errors.push(...cargoDoorErrors(items,body));
   errors.push(...panelErrors(items,{turret:turretCapacity>0}));
   const turrets=items.filter(item=>(item.system??item).kind==="turret"&&(item.system??item).location!=="cargo");
   for(const item of items) {

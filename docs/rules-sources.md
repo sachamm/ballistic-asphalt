@@ -25,6 +25,26 @@ The system does not hide tokens or change Foundry vision or audio.
 
 See `tests/stealth.test.mjs` for installation, driver control, boosts, braking and maneuver reports.
 
+## Side cargo doors
+
+Compendium, second edition (1990), p. 91. Each door costs $1,000, weighs 500 lb and takes
+zero spaces. The later Catalog from Hell (1992), p. 85 prints 50 lb. Both page images were
+checked. This entry follows the Compendium throughout, including the heavier weight.
+The system uses one point to track an operable mechanism because no separate rating is given.
+
+The left and right fittings are independent. Each side can have one. Supported hosts are vans,
+buses and truck cabs with or without beds. Aircraft await their vehicle rules. A crew member
+uses a firing action to start a change. If ordered in turn 1, the door reaches its new position
+after turn 2 damage, in time for turn 3. The encounter clock determines the position on reload.
+A new encounter starts closed. Ordinary boarding doors and the truck cab's rear doors are separate.
+
+We read the side as the entire left or right surface, including both halves on a long body.
+An open door bypasses plastic and metal for incoming damage and overflow exiting on that side,
+including collisions. It also removes slope protection there and exposes occupants to concussion.
+No opening roll or area split applies. Closing restores the protection of the remaining plate.
+External pods still intercept hits first and a truck's separate armored bed box keeps its protection.
+See `tests/cargo-door.test.mjs`.
+
 ## Timed firing switch
 
 Compendium, second edition (1990), p. 92, weapon timer. The switch costs $350 with zero weight and
@@ -9534,8 +9554,37 @@ Sacha accepted every recommendation, so these stay as built:
 - *Spin recovery (p. 18):* one try in each phase the vehicle moves. Breaking off the
   T-stop that can follow was left to the GM until December 25, 2026 (see "Turning
   into the skid out of a forced sideways stop").
-- *Power drain above top speed (p. 50):* not built until something can take a vehicle
-  past its top speed.
+- *Power drain above top speed (p. 50)* applies to deliberate overspeed runs below.
+
+## Pushing past top speed (issue #27, December 26, 2026)
+
+Checked the printed pages in the 1990 Compendium (53 and 54) and Classic (50).
+The speed control offers this risk when the Compendium is enabled. Choose it
+to accelerate beyond the current forward limit or to start pushing while
+already above it. Steering, acceleration, reverse, terrain and stealth
+restrictions still apply. Overdrive and temporary performance changes count
+toward the rating. A descent alone does not start a powered run.
+
+- At the end of each turn of the run, compare the current speed to that rating.
+  The run continues when speed is held. Entering a lower speed (for example
+  5 mph less) skips the strain roll for the slowing turn. Returning to the
+  rating or below ends the run. Resolve before automatic turn-end speed losses.
+- Electric drive risks one die per started 10 mph of excess. Each result of
+  3 or more takes a damage point. Charge falls by one per complete 10 mph of
+  excess, including on slowing turns still above the rating. For example,
+  112.5 mph on a 100 mph rating risks two dice and spends one unit.
+- For combustion drive, use a single engine fault roll instead. Add one per
+  started 20 mph of actual speed. Use the existing fault and fire handling.
+- An electric plant that loses its last point to this roll explodes as the
+  next turn opens. Roll a die minus two separately for each adjacent weapon,
+  driver and gunner, with zero as the minimum. A separate die of 1 to 3
+  starts a fire. This is local damage, and by itself leaves the vehicle intact.
+  The system uses the weapon bank at the plant's end and the main crew seats
+  as neighbors. External pods, dischargers, cargo and sidecars are excluded.
+  The GM handles exceptional layouts and any interrupted crew injury writes.
+
+Rules and service use the plant-overspeed modules. Tests cover limits, stopping,
+turn retries, both drives, and the phase-one explosion in tests/plant-overspeed.test.mjs.
 
 ## Charge for trips and recharges (Classic p. 50)
 
@@ -10440,8 +10489,7 @@ optional fields; existing worlds need no migration.
 
 **Limits.**
 - The dragster version of the combined unit is not offered: that body is not built.
-- The rule that a vehicle may be driven past its top speed at the risk of
-  engine damage (p. 53) is not built; only a bottle lifts the limit.
+- Deliberate overspeed is covered separately under Pushing past top speed.
 - Fitting a modification to an installed engine one part at a time is still
   not built, so the combined unit comes with a new design or a bought engine.
 - No live Foundry check was possible; the sheet controls are listed on #186.
@@ -10983,7 +11031,7 @@ Tests: `tests/bus-designer.test.mjs`, `tests/bus-construction.test.mjs`, `tests/
   since; see "A bus's second turret" below.)
 - A hub on the outside wheel of the second back pair (reading 140).
 - Dropped weapons mounted on a corner, up to four spaces on an oversized vehicle (p. 54), the assault ramp and the
-  side door (pp. 63, 91). No vehicle has these yet.
+  side door (pp. 63, 91). The side door has since been added under "Side cargo doors".
 - Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
 
 ## Long counters: maneuvers by the front inch, and fire from people on foot, December 25, 2026 (Issue #28)
@@ -15084,3 +15132,51 @@ Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Num
 Pure rules: `module/rules/laser-scope.mjs`, `module/rules/riot-shield.mjs`, `module/rules/searchlights.mjs`.
 Services: `module/services/laser-scope.mjs`, `module/services/searchlights.mjs`, `module/services/medical.mjs`.
 Tests: `tests/scope-shield-searchlight.test.mjs`.
+
+## Boats and personal watercraft pure rules (Compendium, second edition, 1990, pp. 12, 23–26, 29, 40, 65–68, 78, 80, 87; issue #28, Track C)
+
+Pure rules in `module/rules/boats.mjs`, tested in `tests/boats.test.mjs`. New bodies remain gated behind
+`BOATS_OFFERED = false` until designer, schema, service, sheet integration and live Foundry v14 checks on `#186`
+are complete. Boat Wars-exclusive material stays blocked on `#24`.
+
+- **Hulls, frames and plants (pp. 65, 68).** Five boat hulls (`rowboat`, `dinghy`, `speedboat`, `cruiser`, `yacht`),
+  three personal watercraft frames (`watercraftLight`, `watercraftMedium`, `watercraftHeavy`), and six electric boat
+  power plants (`boatMini` through `boatHeavyDuty`). Car combustion engines (`GAS_ENGINES`) are also permitted;
+  heavy-duty transmissions and overdrive are refused.
+- **Power factors and speed (p. 65).** Acceleration follows the Boat Power Factors Table (capped at 20 mph without a
+  jet drive); top speed is `floor((240 * PF / (PF + W)) / 2.5) * 2.5` for electric plants and `160` in place of `240`
+  for combustion engines, matching the printed p. 65 worked examples (4,980 lb speedboat: 80 mph electric / 42.5 mph
+  150 cid gas). Electric range uses 200 power units (10 units/10 mi up to 20 mph, +2 units/10 mi per 10 mph faster).
+- **Propulsion and accessories (pp. 66–68, 87).** Six propeller tiers with required single/twin counts, propeller
+  armor ($10 and 4 lb/pt, max 10 pts, 1–4 intercept on 1d6), jet drives (+5 mph accel, +20 mph top speed, +1 HC,
+  PF >= 0.5 * W, no turbochargers, no reverse braking), full/half boat tops (half-top above-attack bypass: rear
+  automatic, side 7+ on 2d6, front 11–12 on 2d6), mandatory/optional decks (each section >= 1/3 total spaces),
+  hydrofoils (auto-lift at 35 mph for +20 mph top speed, +1 HC, 0" draft; +0.25" draft down; 15 DP / 3 DP metal),
+  twin-hull (+1 HC, -10% internal spaces rounded up, incompatible with hydrofoils), weighted keel (+0.5" draft, -1 on
+  Crash Table 5, rights on turn 6 / operational turn 7, forbidden on rowboat/dinghy), bilge pumps, oars, sea anchors,
+  depth finders, sonar, life rafts, underwater turrets, weapon waterproofing (+25% cost), and amphibious modification
+  specifications.
+- **Movement, grounding, flooding, wakes, weather and Crash Table 5 (pp. 12, 23–26, 66).** Bends, drifts and pivots
+  only, with size difficulty caps/modifiers, stern-pivot bend geometry (`boatBendPose`), natural/reverse/anchor/sea-anchor
+  deceleration, scraping and grounding checks, ungrounding rolls, salvage fees ($1,000 per 5,000 lb rounded up),
+  breach flooding intake (500 lb/space, 1/4, 1/2, 3/4 and sinking thresholds, escape rolls), optional wake hazards,
+  five sea states with single-step transitions, and Crash Table 5 (`boatCrashResult`).
+- **Torpedoes and blue-green lasers (pp. 78, 80).** Mini, standard and heavy torpedoes with high-velocity (2x base
+  cost, 80 mph), armor-piercing (1.5x base cost, +1/die, no burst), homing (+$350, +20% weight, 24" range, 15 deg/phase)
+  and wire-guided (+$200, max 50 mph launch, no air drop) options, plus +25% blue-green underwater laser tuning
+  (excluding IR and X-ray lasers).
+
+**Readings, decided 2026-12-26 under Sacha's standing instruction:**
+- *Spoiler on boats (p. 23 vs p. 67):* p. 67 explicitly states a spoiler's sole naval benefit is -1 on Crash Table 5
+  rolls at 40+ mph on speedboats and smaller boat hulls (rowboats, dinghies, speedboats; personal watercraft follow
+  p. 68's cycle-accessory list), and p. 65 forbids HC modifiers other than hydrofoils, twin propellers, or jet drives.
+  We implement p. 67 literally and do not apply a blanket maneuver reduction from the p. 23 speedboat example.
+- *Twin-hull space cut (p. 68):* the 10% (rounded up) reduction applies to internal hull spaces (`spaces`), leaving
+  open/deck cargo spaces (`cargoSpaces`) untouched.
+- *Personal watercraft target size (p. 29):* p. 29 prints no separate row for personal watercraft; because they are
+  the waterborne equivalent of motorcycles on the same counter size, they share the motorcycle target-size modifier
+  (-3 front/rear, -2 side).
+- *Personal watercraft storm crash modifier (p. 26):* personal watercraft match rowboats (+2 stormy, +6 major storm)
+  on Crash Table 5, reflecting their matching counter size and light displacement.
+- *High-velocity + armor-piercing torpedo cost (pp. 78, 80):* both multipliers apply to base torpedo cost before
+  flat homing (+$350) and wire-guidance (+$200) surcharges.

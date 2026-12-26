@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {cargoSideOpen} from "../rules/cargo-door.mjs";
 import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
 import {paintPenalty} from "../rules/field-guns.mjs";
 import {turretGunnerBonus,turretGunnerRefusal,isTurretMount,turretBlockedEnd,turretBlockedMessage} from "../rules/turrets.mjs";
@@ -491,7 +492,7 @@ async function concussion(grenade,scene,state,deps,{inside=null}={}) {
         if(seen.has(person.uuid))continue;seen.add(person.uuid);
         const sidecar=passenger&&person.id===passenger;
         if(cycle&&!sidecar){await expose(person,{status:"gm",reason:"cycle occupant"});continue;}
-        await expose(person,concussionExposure({kind:"occupant",distance,bonus,armor:armorOf(sidecar?actor.system.sidecarArmor:actor.system.armor)}));
+        await expose(person,concussionExposure({kind:"occupant",distance,bonus,armor:!sidecar&&cargoSideOpen(actor.items.contents,actor.system.design.body,side,state)?"breached":armorOf(sidecar?actor.system.sidecarArmor:actor.system.armor)}));
       }
     }
   }
