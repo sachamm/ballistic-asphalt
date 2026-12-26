@@ -179,6 +179,7 @@ import {wearPersonalArmor,wearFireSuit,wearFlakJacket} from "./personal-armor.mj
 import {impactArmorActive,personalReflexPenalty} from "../rules/personal-armor.mjs";
 import {wornFireSuit} from "../rules/fire-suits.mjs";
 import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
+import {addFoldingStock,toggleFoldingStock} from "./folding-stock.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
 import {breakReflexTies,choosesBefore,driverReflexes,holdKey,movementHeld,movementOrderRefusal} from "../rules/movement-order.mjs";
 import {waiveMovement} from "../rules/movement-readiness.mjs";
@@ -3491,6 +3492,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="wearFireSuit")return wearFireSuit(actor,payload,encounter(),user);
   if(action==="attachBayonet")return attachBayonet(actor,payload,encounter(),user);
   if(["setupArmorSpikes","buyArmorSpikes"].includes(action))return addArmorSpikes(actor,payload,encounter(),user,{paid:action==="buyArmorSpikes"});
+  if(["setupFoldingStock","buyFoldingStock"].includes(action))return addFoldingStock(actor,payload,encounter(),user,{paid:action==="buyFoldingStock"});
+  if(action==="toggleFoldingStock")return toggleFoldingStock(actor,payload,encounter(),user,{assertMovementComplete});
   if(action==="changeVest")return changeVest(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="changeBackpack")return changeBackpack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="movePersonalStorage")return movePersonalStorage(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll});

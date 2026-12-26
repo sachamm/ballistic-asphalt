@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Numeric profiles: Classic (2014), p. 47. Names follow the item naming rule in docs/licensing.md.
-import {ANTIPERSONNEL_HAND_WEAPONS,antipersonnelProfile} from "../rules/personal-rounds.mjs";
+import {ANTIPERSONNEL_HAND_WEAPONS,HOLLOW_POINT_HAND_WEAPONS,antipersonnelProfile,hollowPointProfile} from "../rules/personal-rounds.mjs";
 const weapon=(name,ge,damage,toHit,cost,shots,ammoCost,vehicleEffect="none",extras={})=>({
   name,type:"weapon",img:"systems/ballistic-asphalt/assets/weapon.svg",
   flags:{"ballistic-asphalt":{source:{publication:"classic-2014",page:47}}},
@@ -132,5 +132,14 @@ for(const key of ANTIPERSONNEL_HAND_WEAPONS) {
   preset.flags["ballistic-asphalt"]={source:{publication:"compendium-2e-1990",page:80},ammunition:{variant:"antipersonnel",weapon:key}};
   preset.system.ammoCost*=5;preset.system.antipersonnel=true;
   PERSONAL_PRESETS[antipersonnelProfile(key)]=preset;
+}
+// Compendium p. 46: hollow-point ammunition for light pistols, heavy pistols, SMGs, rifles and assault rifles.
+// Twice the regular shot price; +1 damage against pedestrians and tires.
+for(const key of HOLLOW_POINT_HAND_WEAPONS) {
+  const preset=structuredClone(PERSONAL_PRESETS[key]);
+  preset.name=`${preset.name}, hollow-point rounds`;
+  preset.flags["ballistic-asphalt"]={source:{publication:"compendium-2e-1990",page:46},ammunition:{variant:"hollowPoint",weapon:key}};
+  preset.system.ammoCost*=2;preset.system.hollowPoint=true;
+  PERSONAL_PRESETS[hollowPointProfile(key)]=preset;
 }
 for(const [key,preset] of Object.entries(PERSONAL_PRESETS))preset.system.personalProfile=key;

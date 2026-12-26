@@ -2,6 +2,7 @@
 import {finite,choice} from "./validation.mjs";
 import {HAND_TO_HAND_ONLY} from "./personal-blades.mjs";
 import {baseProfile} from "./personal-rounds.mjs";
+import {unfoldedPistolStock} from "./folding-stock.mjs";
 export const backpackItem=item=>item.system.personal&&item.system.kind==="personalBackpack";
 export const vestItem=item=>item.system.personal&&item.system.kind==="personalVest";
 export const containerItem=item=>backpackItem(item)||vestItem(item);
@@ -40,6 +41,7 @@ export const containerBulk=item=>vestItem(item)?item.system.wearMode==="worn"?3:
 export function storageMove(items,itemId,packId) {
   const item=items.find(item=>item.id===itemId),pack=packId?items.find(item=>item.id===packId):null,old=items.find(pack=>pack.id===item?.system.storedIn);
   if(item?.system.attachedTo)throw new Error("Detach the bayonet before moving it separately from its rifle.");
+  if(item&&pack&&vestItem(pack)&&unfoldedPistolStock(item))throw new Error("Fold the pistol's stock before putting it in a battle vest.");
   if(!item||!(packable(item)||vestSlot(item))||packId&&(!pack||!containerItem(pack)))throw new Error("Choose supported equipment and an owned backpack or vest.");
   if((item.system.storedIn??"")===(packId??""))throw new Error("This item is already in that position.");
   for(const container of [old,pack].filter(Boolean)) {

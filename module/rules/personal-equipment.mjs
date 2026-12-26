@@ -44,10 +44,11 @@ export function personalGunnery(system) {
   const level=characterSkill(system,"handgunner");return (level<0?-2:level)-(system.health.value===2?2:0);
 }
 // `antipersonnel`: the round doubles what a person on foot takes and is normal against everything else (Compendium 1990, p. 80).
-export function personalDamage(amount,{target="pedestrian",vehicleEffect="none",pointBlankStationary=false,antipersonnel=false}={}) {
+// `hollowPoint`: adds +1 damage against pedestrians and tires (Compendium 1990, p. 46).
+export function personalDamage(amount,{target="pedestrian",vehicleEffect="none",pointBlankStationary=false,antipersonnel=false,hollowPoint=false}={}) {
   finite(amount,"Damage",{min:0,integer:true});choice(target,["pedestrian","tire","vehicle"],"personal weapon target");
   choice(vehicleEffect,["none","half","full"],"vehicle damage effect");
-  if(target==="pedestrian")return Math.max(1,amount)*(antipersonnel?2:1);
-  if(target==="tire")return amount;
+  if(target==="pedestrian")return Math.max(1,amount)*(antipersonnel?2:1)+(hollowPoint?1:0);
+  if(target==="tire")return amount+(hollowPoint?1:0);
   return Math.max(pointBlankStationary?1:0,vehicleEffect==="full"?amount:vehicleEffect==="half"?Math.floor(amount/2):0);
 }

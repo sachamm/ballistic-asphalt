@@ -51,6 +51,8 @@ NOT_WEAPON_USE.add("removeSidecar");
 NOT_WEAPON_USE.add("setFuseArming");
 // A mechanic reloads a weapon from a bulk ammunition box between fights, or a person aboard takes a hand-weapon magazine out (#27).
 NOT_WEAPON_USE.add("reloadFromBox");NOT_WEAPON_USE.add("takeMagazineFromBox");
+// Fitting a folding stock between encounters (#27); folding or unfolding it in play is a weapon action.
+NOT_WEAPON_USE.add("setupFoldingStock");NOT_WEAPON_USE.add("buyFoldingStock");
 // The GM takes armor points off into the parts inventory (#23).
 NOT_WEAPON_USE.add("removeArmor");
 // A shop's whole-armor replacement (Classic p. 52, #575).

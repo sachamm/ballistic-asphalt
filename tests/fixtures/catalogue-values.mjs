@@ -462,7 +462,12 @@ export const PERSONAL_ENTRIES=[
     grenadeLauncher:[300,2,1,7,"0",5,0]
   }},
   {publication:"compendium-2e-1990",page:46,rows:{
-    irGoggles:[750,1,1]
+    irGoggles:[750,1,1],
+    lightPistolHollowPoint:[75,1,1,8,"1",8,2],
+    heavyPistolHollowPoint:[100,1,1,7,"2",8,2],
+    smgHollowPoint:[250,2,1,6,"1d6",10,24],
+    rifleHollowPoint:[120,2,1,7,"3",20,2],
+    assaultRifleHollowPoint:[400,3,1,7,"1d6+1",10,30]
   }},
   {publication:"compendium-2e-1990",page:47,rows:{
     portableCamera:[400,1,1],
