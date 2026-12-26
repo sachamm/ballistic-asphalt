@@ -461,12 +461,13 @@ function prepareSpeedChange(actor,payload,state) {
   const pushing=vehicleFamily(actor.system.design.body)==="cycle"&&cyclePushTarget(payload.speed)<0;
   if(wheelDisabled(actor))throw new Error("Missing wheels prevent acceleration and braking; this vehicle coasts at 30 mph less each turn.");
   if(state.movementStarted)throw new Error("Change speed before movement starts in this phase.");
+  let controller=null;
   if(actor.system.autopilot?.engaged) {
     const refusal=autopilotRefusal(actor.system,operationalItems(actor),{jamming:jammerOn(actor,state)});
     if(refusal)throw new Error(refusal);
     checkProgramSpeed(actor.system.autopilot,actor.system.speed,payload.speed);
   } else {
-    const controller=crewActor(actor,controllerId(actor.system)||null,"driver",{driving:true});
+    controller=crewActor(actor,controllerId(actor.system)||null,"driver",{driving:true});
     const substitute=substituteSpeedRefusal(actor.system,controller.system,state);
     if(substitute)throw new Error(substitute);
   }
