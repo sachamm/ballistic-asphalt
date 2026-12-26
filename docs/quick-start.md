@@ -72,9 +72,10 @@ encounters. Keep one power unit component; its construction cost and weight are
 already counted by the selected plant.
 
 Use the equipment search and type filter to narrow installation choices. The
-personal equipment and tripod weapon lists have a search box too. Each search
-finds an entry by its name or by the term or short form your rulebook uses, such
-as "RR", and the list shows the book and page after each name.
+personal equipment, tripod weapon and character skill lists have a search box
+too. Typing a rulebook term or design abbreviation (such as "RR") also finds the
+entry in the search box, and equipment lists show the book and page after each
+name.
 The GM's **Campaign service** panel resolves repairs, one-time jury rigs and
 component salvage between encounters. Choose a mechanic, tools and installed
 target. Successful armor work restores up to three points; component work restores
@@ -541,9 +542,9 @@ A vehicle in the air hits what its path and height meet:
   height, to the ground it fell to, and reads what is under it there. It
   stops at the lowest floor of the scene, so a scene with no elevations
   saved is unchanged. If the fall would end below that floor the report says
-  how far; set the elevation yourself if the ground is lower. The counter's
-  scene level is not changed: when the report says it landed below its
-  level's floor, move it to the level it landed on.
+  how far. Set the elevation yourself if the ground is lower. Falls and
+  jumps move the counter to the highest scene floor at or below its new
+  elevation. The report names the level when it changes.
 
 Gameplay state is stored in Actor/Item documents and a world encounter setting.
 Commands appear in chat with pending, completed or failed status. Ownership is

@@ -2,6 +2,15 @@
 import {finite} from "./validation.mjs";
 import {nextRound,withoutRound,firedData} from "./mixed-loads.mjs";
 
+// Compendium (1990), p. 77. A disposable pod spends one charge even when it launches
+// several rockets. Only the reloadable pod lets the firer choose the number to expend.
+export function declaredRounds(data,salvo=1) {
+  if(!data.variablePod)return 1;
+  finite(salvo,"Rockets",{min:1,max:6,integer:true});
+  if(salvo>1&&data.laserGuided)throw new Error("Fire guided rockets one at a time through a laser link.");
+  return salvo;
+}
+
 export function magazineFeeds(data) {
   const feeds=[{id:"",ammunition:data.ammunition,rounds:data.rounds,roundSelector:data.roundSelector},...(data.magazines??[])];
   const ids=new Set();
@@ -36,15 +45,18 @@ export function firingRound(data,wanted="",live=()=>data) {
 }
 
 // `round`: the firer's choice of round, for a feed with a round selector.
-export function consumeAmmunition(data,{round=""}={}) {
+export function consumeAmmunition(data,{round="",count=1}={}) {
   const selected=ammunitionSupply(data);
   if(!selected.ammunition.value)throw new Error(data.disposable?"Replace the spent launcher before firing again.":"All magazines are empty.");
+  finite(count,"Rounds to spend",{min:1,max:selected.ammunition.value,integer:true});
+  // Only a variable pod spends several rounds together. Its feed holds plain rockets only.
+  if(count>1&&(count!==declaredRounds(data,count)||selected.rounds?.length||round))throw new Error("A salvo requires a variable pod with plain rockets.");
   // A feed that lists its rounds loses the one fired; other feeds keep their records untouched.
   // Once only the weapon's own kind is left, the list is empty.
   const taken=nextRound(data,selected,round),own=taken?withoutRound(data,selected,taken.index):null;
   return {
-    ammunition:{...data.ammunition,value:data.ammunition.value-(selected.id===""?1:0)},
-    magazines:(data.magazines??[]).map(feed=>({...feed,ammunition:{...feed.ammunition,value:feed.ammunition.value-(feed.id===selected.id?1:0)},...(own&&feed.id===selected.id?{rounds:own}:{})})),
+    ammunition:{...data.ammunition,value:data.ammunition.value-(selected.id===""?count:0)},
+    magazines:(data.magazines??[]).map(feed=>({...feed,ammunition:{...feed.ammunition,value:feed.ammunition.value-(feed.id===selected.id?count:0)},...(own&&feed.id===selected.id?{rounds:own}:{})})),
     selectedMagazine:selected.id,
     ...(own&&selected.id===""?{rounds:own}:{})
   };

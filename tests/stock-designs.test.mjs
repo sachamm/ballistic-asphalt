@@ -187,7 +187,8 @@ test("stockDesign clears unused car facings and stale sidecar keys when loading 
   assert.equal(car.system.armor.underbody.max,0);
 
   // Loading a solo cycle afterwards clears stale sidecar keys completely.
-  await execute({action:"stockDesign",actorUuid:car.uuid,payload:{design:"tinSprocket"}},owner);
+  const soloReport=await execute({action:"stockDesign",actorUuid:car.uuid,payload:{design:"tinSprocket"}},owner);
+  assert.match(soloReport,/Pewter Pinion/);
   assert.equal(car.system.design.sidecar,"");
   assert.deepEqual(car.system.sidecar,{attached:false});
   assert.equal(car.system.design.budget,15000,"existing budget still preserved");

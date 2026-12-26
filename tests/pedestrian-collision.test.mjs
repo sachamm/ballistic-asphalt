@@ -184,3 +184,17 @@ test("a falling vehicle passes over people it is still above",async()=>{
   const f=await meeting();f.car.system.turnState.falling=fallStartRecord({heightInches:1,speed:60,at:{turn:1,phase:1},id:"fall"});
   const report=await f.go();assert.doesNotMatch(report,/Walker/);assert.equal(f.ped.system.health.value,30);
 });
+
+test("a pedestrian contact leaves a vehicle stuck on its edge",async()=>{
+  const {car,source,walker}=await meeting({y:4.9,speed:0});
+  const wheels={scene:"scene",off:["front-left","front-right","rear-left"].map(corner=>({corner,edge:"w1"})),stuck:true};
+  car.system.turnState.edgeWheels=structuredClone(wheels);
+  const hit=()=>command("collision",car,{tokenUuid:source.uuid,targetUuid:walker.uuid,type:"auto",sideA:"auto",sideB:"auto",opposite:"auto"});
+  await assert.rejects(hit(),/stationary vehicle/);
+  assert.deepEqual(car.system.turnState.edgeWheels,wheels);
+  car.system.speed=10;
+  const report=await hit();
+  assert.doesNotMatch(report,/off the edge|checks the fall/);
+  assert.equal(car.system.turnState.airborne??null,null);
+  assert.deepEqual(car.system.turnState.edgeWheels,wheels);
+});

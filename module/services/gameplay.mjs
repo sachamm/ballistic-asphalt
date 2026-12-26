@@ -48,7 +48,7 @@ import {recordingFight,noteAttack,noteStruck,noteQueued,noteDiscarded,vehicleSou
 import {recordFightAwards,dropFightReport,fightReports} from "./fight-awards.mjs";
 import {configureMagazines} from "./ammunition.mjs";
 import {loadRounds} from "./mixed-loads.mjs";
-import {ammunitionSupply,consumeAmmunition,firingRound} from "../rules/ammunition.mjs";
+import {ammunitionSupply,consumeAmmunition,declaredRounds,firingRound} from "../rules/ammunition.mjs";
 import {firedData,firedRecord} from "../rules/mixed-loads.mjs";
 import {damageFormula,cloudBonusLoss,shotPower} from "../rules/twin-laser.mjs";
 import {weaponPower,powerShort,powerDrainUpdate,drawRefusal} from "../rules/shot-draw.mjs";
@@ -209,7 +209,7 @@ import {blastPartDamage} from "../rules/grenade-payloads.mjs";
 import {catalogDropFeet,catalogHeightFeet,fallHeightFeet,firstMeeting,heightMeetsRange,heightsMeet,splitTravel,jumpHeightFeet,jumpTravel,vaultTravel,vehicleMet,PERSON_HEIGHT_FT} from "../rules/fall-contact.mjs";
 import {CLOUD_DEPTH_FT} from "../rules/cloud-lines.mjs";
 import {SHOOT_OVER_MODIFIER,vaultQuartersFlown} from "../rules/vehicle-heights.mjs";
-import {edgeSupport,edgesBehind,landingEdges,settleEdges,settleLandingEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
+import {collisionDrop,saveCollisionDrop,edgeSupport,edgesBehind,landingEdges,settleEdges,settleLandingEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
 import {dropLanding,readEdgeSlide,slideSpeed} from "../rules/edge-drops.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
 import {recordedEncounterScene,encounterScene,encounterSceneId,encounterCounters,sceneById} from "./encounter-scene.mjs";
@@ -242,7 +242,7 @@ export const encounter = readEncounter;
 export const phaseKey = state => `${state.id}:${state.turn}:${state.phase}`;
 const turnKey = fireTurnKey;
 // `round`: the round this shot was aimed with (mixed loads, Compendium 1990 p. 84); "" takes the top one.
-const ammoUpdate = (data,round="") => Object.fromEntries(Object.entries(consumeAmmunition(data,{round})).map(([key,value])=>[`system.${key}`,value]));
+const ammoUpdate = (data,round="",count=1) => Object.fromEntries(Object.entries(consumeAmmunition(data,{round,count})).map(([key,value])=>[`system.${key}`,value]));
 function requireWeaponPower(actor,data) {
   if(data.kind==="laser"&&!beamPowerWorking(actor.items.contents))throw new Error(beamPowerRefusal(actor.items.contents)[0]);
   // A weapon that draws power with every round (Compendium 1990 p. 76) needs a working supply with enough left.
@@ -1850,7 +1850,8 @@ const catalogLandingDeps=(actor,counter,local,state)=>{
     // Askew: a crash is carrying it along a heading other than the one its counter points.
     askew:()=>{const travel=local.crash?.travelHeading;if(!Number.isFinite(travel))return false;const turn=Math.abs(((travel-heading)%360+540)%360-180);return turn>0.5;},
     facts:target=>clone({...controlFacts(state,heading,counter)(target),oil:counter?oilAt(counter,state):false,...(counter?iceFact(counter,state):{}),brakeControl:installedWorking(target.items.contents,"brakeControl"),...shockFact(target)}),
-    control:(seen,difficulty,dice,{table,lost=false})=>controlOutcome(seen,difficulty,table,state,dice,{lost,design:actor.system.design})};
+    control:(seen,difficulty,dice,{table,lost=false})=>controlOutcome(seen,difficulty,table,state,dice,{lost,design:actor.system.design}),
+    spill:(met,dice)=>openBedSpill(actor,met,dice,false)};
 };
 // The landing of a jump under either rule set, or of a fall under the Catalog From Hell rules, and then the ground
 // where the counter came down.
@@ -1874,13 +1875,23 @@ async function landCatalogFlight(actor,payload,local,state) {
   } catch(failure) {throw new Error(`${report}. The landing is saved, but resolving the ground where it landed failed (${failure?.message??failure}); the GM resolves the road fields and terrain under the counter.`);}
   return ground.length?`${report}; ${ground.join("; ")}`:report;
 }
+// What an overloaded open bed carries, for a recorded jump landing's fact check. Left out otherwise so saved
+// landings for other vehicles keep the same shape.
+const bedSpillFact=actor=>{
+  const design=actor.system.design;
+  if(!isTruckBody(design?.body)||design?.bed!=="open")return {};
+  const over=designFor(actor).bedOverload??0;
+  if(!spillChance(over))return {};
+  return {openBed:{over,cargo:actor.items.contents.filter(insideCargo).map(item=>({id:item.id,spaces:cargoSpacesOf(item)}))}};
+};
 // What a jump landing reads before its write (jumping.mjs), deep-copied.
 const landingRules=(state,heading)=>({
   roll,refresh:refreshHandlingEquipment,
-  facts:actor=>{const token=flightCounter(actor);return clone({...controlFacts(state,heading,token)(actor),oil:oilAt(token,state),...iceFact(token,state),brakeControl:installedWorking(actor.items.contents,"brakeControl"),...shockFact(actor),tires:JSON.parse(JSON.stringify(actor.system.tires)),tire:actor.system.design?.tire??null,handlingClass:actor.system.handlingClass,tireOptions:tireOptions(actor),participant:Boolean(state.active&&state.participants.includes(actor.uuid))});},
+  facts:actor=>{const token=flightCounter(actor);return clone({...controlFacts(state,heading,token)(actor),oil:oilAt(token,state),...iceFact(token,state),brakeControl:installedWorking(actor.items.contents,"brakeControl"),...shockFact(actor),...bedSpillFact(actor),tires:JSON.parse(JSON.stringify(actor.system.tires)),tire:actor.system.design?.tire??null,handlingClass:actor.system.handlingClass,tireOptions:tireOptions(actor),participant:Boolean(state.active&&state.participants.includes(actor.uuid))});},
   // From the facts' tires.
   tireEvents:(actor,tires,facts)=>tireLossEvents(facts.tires,tires,tireOptions(actor)),
   control:(seen,difficulty,dice)=>controlOutcome(seen,difficulty,2,state,dice),
+  spill:(actor,met,dice,dropped)=>openBedSpill(actor,met,dice,false,{dropped}),
   hazard:(actor,difficulty)=>state.active?hazardRecord(actor.system.turnState,phaseKey(state),difficulty):null,
   wheelLoss:(seen,dice)=>wheelLossCrash(seen,state,dice)
 });
@@ -1916,17 +1927,20 @@ async function packBatteryTurn(person,state) {
 // that stay when the load goes. The dice are the step's own, so a retry replays them; what falls is marked dropped
 // in the same write as the control check. Braking is not a maneuver for this. `met` is the difficulty the check was
 // made at, with what the road, the weather and the equipment did to it.
-async function openBedSpill(actor,met,dice,braking) {
+async function openBedSpill(actor,met,dice,braking,{dropped=null}={}) {
   const design=actor.system.design;
   if(braking||met<SPILL_DIFFICULTY||!isTruckBody(design.body)||design.bed!=="open")return null;
-  const over=designFor(actor).bedOverload??0,chance=spillChance(over);
+  // When several hazards run before one write (a jump landing), exclude items already shed by an earlier one.
+  const items=dropped?.size?actor.items.contents.map(item=>{const data=item.toObject();return dropped.has(item.id)?{...data,system:{...data.system,dropped:true}}:data;}):undefined;
+  const over=designFor(actor,items).bedOverload??0,chance=spillChance(over);
   if(!chance)return null;
   const die=(await dice("1d6")).total;
-  const loose=actor.items.contents.filter(insideCargo),rows=loose.map(item=>({id:item.id,spaces:cargoSpacesOf(item)}));
+  const loose=actor.items.contents.filter(item=>!dropped?.has(item.id)&&insideCargo(item)),rows=loose.map(item=>({id:item.id,spaces:cargoSpacesOf(item)}));
   const keep=die<=chance?(await dice("2d6")).total:0,result=bedSpill({over,die,keep,cargo:rows});
   const lead=`; open bed ${over} spaces over its safe load, 1d6 ${die} against ${chance}`;
   if(!result.falls)return {changes:[],summary:`${lead}: the load holds`};
   const fallen=loose.filter(item=>result.fallen.includes(item.id));
+  if(dropped)for(const item of fallen)dropped.add(item.id);
   return {changes:fallen.map(item=>itemChange(item.id,{"system.dropped":true})),
     summary:`${lead}: the load falls, 2d6 ${keep} spaces may stay (${result.kept} do)${fallen.length?`; fallen: ${fallen.map(item=>item.name).join(", ")}. GM: place it on the road behind the truck as an obstacle`:""}`};
 }
@@ -3884,6 +3898,7 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
   const legacyMembers=!explicitLink&&selected.system.link&&!payload.single?actor.items.filter(item=>item.type==="weapon"&&item.system.link===selected.system.link):null;
   const legacyRoot=legacyMembers?{id:"legacy-trigger",type:"component",system:{kind:"weaponLink",durability:{value:1},linkMembers:legacyMembers.map(item=>item.id)}}:null;
   const group=explicitLink||legacyRoot?linkedWeapons(legacyRoot?[...actor.items.contents,legacyRoot]:actor.items.contents,legacyRoot?.id??selected.id,{trike:vehicleFamily(actor.system.design.body)==="trike",operational:true,aimedWeaponId:payload.aimedWeaponId||(legacyRoot?selected.id:undefined),withMechanisms:mixed}):null;
+  if(payload.salvo!==undefined&&(group||!selected.system.variablePod))throw new Error("Choose a single variable rocket pod to declare a salvo.");
   // Mechanisms planned from the same reading, no await between; their refusal waits for the weapon checks.
   let deployment=null,deploymentRefusal=null;
   if(mixed)try{deployment=prepareLinkedDeployment(actor,{itemId:selected.id,raised:payload.raised},state,crewActor(actor,payload.person,"driver"),{withWeapons:true});}catch(error){deploymentRefusal=error;}
@@ -4490,9 +4505,10 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const guidance=missile?null:guidedMissile(data);
   if(guidance&&automatic)throw new Error("A guided missile is fired by a crew member, not on automatic.");
   if(guidance===RADAR_GUIDED&&jammerOn(actor,state))throw new Error("A radar-guided missile cannot be fired while this vehicle's radar jammer is on.");
-  const shotCount=data.rocketPod?rocketPodSize(data.durability.value,data.rockets):1;
+  const rounds=declaredRounds(data,automatic?1:payload.salvo);
+  const shotCount=data.rocketPod?rocketPodSize(data.durability.value,data.rockets):rounds;
   if(!shotCount)throw new Error("This pod has no live rockets; replace it.");
-  if(!missile)spendShot({ammunition:energy?Math.floor(actor.system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner?.system.lastFired,turnKey:turnKey(state),automatic:automatic||sharedCrew,durability:data.durability.value});
+  if(!missile)spendShot({count:rounds,ammunition:energy?Math.floor(actor.system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner?.system.lastFired,turnKey:turnKey(state),automatic:automatic||sharedCrew,durability:data.durability.value});
   if(DROPPED_KINDS.includes(data.kind))return aimDrop(actor,weapon,payload,state,user,docs);
   if(local.specialAimBlocked&&actor.system.speed!==0&&!automatic)throw new Error("This maneuver prevents aimed fire until the vehicle stops.");
   if(local.firePenalty===null&&!automatic)throw new Error("The crash prevents aimed fire this turn.");
@@ -4735,19 +4751,25 @@ async function rollShot(shot,state,{beam=false}={}) {
     const result=await roll(WATER_PORT_DAMAGE),portDamage=Math.max(0,result.total);
     return {port:`; port roll ${die}: water backs up, ${rollReport(WATER_PORT_DAMAGE,result)}, ${portDamage} damage to the weapon`,portDamage};
   }
-  const rolled=await strike(shot,shot.shotCount,state,{beam}),missed=rolled.attacks.filter(attack=>!attack.hit&&attack.pod!=="side").length;// A shot at a pod that strikes the side has not gone by.
+  const rolled=await strike(shot,shot.shotCount,state,{beam});
+  // Keep a rocket's place in the salvo if it passes the first target. A side hit stops it.
+  const missed=rolled.attacks.flatMap((attack,index)=>!attack.hit&&attack.pod!=="side"?[index]:[]);
   // A guided rocket that misses is lost: it is too inaccurate to hit anything else.
-  return missed&&shot.carry?.type==="aimed"&&!guidedRocket(shot.key.weapon.system)&&shot.key.weapon.system.targetingLaser!==true?{...rolled,carried:await strike(shot.carry,missed,state)}:rolled;
+  return missed.length&&shot.carry?.type==="aimed"&&!guidedRocket(shot.key.weapon.system)&&shot.key.weapon.system.targetingLaser!==true?{...rolled,carried:await strike(shot.carry,missed.length,state,{indices:missed})}:rolled;
 }
 
 // `count` attacks on one target, with their damage.
-async function strike(shot,count,state,{beam=false}={}) {
+async function strike(shot,count,state,{beam=false,indices}={}) {
   // The weapon as planned: its key's record, not the live item.
   const {key:{weapon:{system:data}},payload,energy,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,topPod,turretPlace:aimedPlace,aimedFace,lightTarget,rackTarget,stationTarget,carrierTarget,rider,tire,side,range,arc,radius,obscured,modifiers,travelHeading,burstPoint,bystanders,cycleTarget=false}=shot;
   const attacks=[];let damage=0,harmless=0;const hits=[],burstReports=[],soft=softOnly(data);
   // A guided rocket rolls two dice with no modifiers when the beam is on the target, and cannot hit without it.
   const guided=guidedRocket(data);
-  for(let i=0;i<count;i++)attacks.push(guided?guidedAttack({beam,dice:beam?(await roll("2d6")).total:null,inArc:arc,range,maxRange:data.maxRange}):attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,inArc:arc,range,maxRange:data.maxRange}));
+  for(let i=0;i<count;i++) {
+    const index=indices?.[i]??i;
+    const adjusted=data.variablePod&&index?{...modifiers,salvo:-index}:modifiers;
+    attacks.push(guided?guidedAttack({beam,dice:beam?(await roll("2d6")).total:null,inArc:arc,range,maxRange:data.maxRange}):attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers:adjusted,inArc:arc,range,maxRange:data.maxRange}));
+  }
   // Beacon mines a guided rocket passes may draw it off (Compendium 1990 p. 80): one die for each field it passes, in
   // order; on a 1 or 2 it hits those mines, not its target. Rockets of one volley fly together: each is rolled against
   // every field that was live when the volley was aimed.
@@ -4816,7 +4838,7 @@ function resolveShot(actor,shot,rolled,state) {
   const weapon=shot.weapon,data=firedData(weapon.system,shot.round,()=>weapon.system);
   if(shot.type==="drop")return resolveDrop(actor,shot,rolled,state);
   // A missile in flight left its launcher when it was fired: nothing is taken from the weapon when it arrives.
-  const energy=data.kind==="laser",spent=shot.missile?{}:{...(energy?{}:ammoUpdate(weapon.system,shot.round)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state)},cost=shot.missile?0:weaponPower(data);
+  const energy=data.kind==="laser",spent=shot.missile?{}:{...(energy?{}:ammoUpdate(weapon.system,shot.round,data.variablePod?shot.shotCount:1)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state)},cost=shot.missile?0:weaponPower(data);
   if(shot.launch) {
     const {target,launch}=shot,name=target.name??target.actor.name,blocked=rolled.jam!==null&&jammerBlocks(rolled.jam);
     const jam=rolled.jam===null?"":` ${name}'s radar jammer: 1d6 ${rolled.jam}, ${blocked?"the missile's radar finds nothing":"the radar holds"}.`;
@@ -4918,7 +4940,7 @@ function strayStop({source,muzzle},to,state) {
   }
   return nearest?{point:at(Math.max(0,nearest.distance-STRAY_STOP_GAP)),what:nearest.what}:null;
 }
-const attackText=attacks=>attacks.map(attack=>attack.guided?(attack.beam?`guided, 2d6 ${attack.dice} vs ${attack.required} with no modifiers: ${attack.diverted?"drawn off":attack.hit?"hit":"miss"}`:"guided, no guiding beam on the target: miss"):`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.pod==="pod"?"the pod is hit":attack.pod==="side"?"the pod is missed and the side is struck":attack.hit?"hit":"miss"}`).join("; ");
+const attackText=attacks=>attacks.map(attack=>attack.guided?(attack.beam?`guided, 2d6 ${attack.dice} vs ${attack.required} with no modifiers: ${attack.diverted?"drawn off":attack.hit?"hit":"miss"}`:"guided, no guiding beam on the target: miss"):`2d6 ${attack.dice}, ${attack.modifiers?.salvo?`salvo ${attack.modifiers.salvo}, `:""}total ${attack.total} vs ${attack.required}: ${attack.pod==="pod"?"the pod is hit":attack.pod==="side"?"the pod is missed and the side is struck":attack.hit?"hit":"miss"}`).join("; ");
 const damageText=({damage,hits,burstReports,training,harmless=0},queued)=>training?"training round: the hit is marked and does nothing.":harmless&&!hits.length?`no damage: ${SOFT_NOTHING}.`:`${damage} damage ${queueStatus(hits.filter(hit=>!hit.personalBurst),queued)}.${burstReports.length?` ${burstReports.join("; ")}; ${queueStatus(hits.filter(hit=>hit.personalBurst),queued)}.`:""}`;
 // What became of the shot's misses, when the shooter let them carry on.
 function carriedText({carry},{attacks,carried},queued) {
@@ -5706,7 +5728,7 @@ async function collide(actor,payload,state,user) {
   // never applies twice. Later saves of this encounter object carry the record.
   state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,target.actor.uuid],tokens:[source.uuid,target.uuid],scene:source.parent.id,turn:state.turn,phase:state.phase});
   await saveEncounter(state);
-  const movement=impactMovement(selected.type,result,mover,over);
+  const movement=impactMovement(selected.type,result,mover,over),flightReports=[];
   // Each vehicle is struck by the other (issue #590).
   for(const [from,to] of [[actor,target.actor],[target.actor,actor]])noteStruck({vehicle:from.uuid,person:null,skill:null,hand:false},to.uuid);
   try {
@@ -5721,15 +5743,30 @@ async function collide(actor,payload,state,user) {
     const swipe=selected.type==="sideswipe";
     await applyControl(actor,result.hazardA,2,state,headingA,{token:source,fishtailDirection:swipe?awayFrom(sideA):null});
     await applyControl(target.actor,result.hazardB,2,state,headingB,{token:target,fishtailDirection:swipe?awayFrom(sideB):null});
-    for(const [vehicle,speed,role] of [[actor,finalSpeedA,"A"],[target.actor,finalSpeedB,"B"]]){
+    for(const [vehicle,speed,role,counter,shape] of [[actor,finalSpeedA,"A",source,sourceShape],[target.actor,finalSpeedB,"B",target,targetShape]]){
+      const drop=collisionDrop(vehicle,counter,shape.scale,state,speed);
       // Foundry can return undefined for an empty diff as well as a
       // cancelled update. Only require a write if something must change.
       const patch=speed===vehicle.system.speed?{}:{"system.speed":speed};
       if(role===mover&&!movement.finish){
         const local=localState(vehicle,state),allowance=movementSchedule(speed)[state.phase-1];
-        if(local.spent<allowance)patch["system.turnState"]=replace({...local,...waiveMovement(local,state,allowance)});
+        if(local.spent<allowance) {
+          const waived=waiveMovement(local,state,allowance);
+          // A fall writes other fields of this same turn state. Name the movement
+          // fields separately so the two updates do not replace one another.
+          if(drop?.record) {
+            for(const [key,value] of Object.entries({...local,...waived})) {
+              if(!sameFacts(vehicle.system.turnState[key],value))patch["system.turnState."+key]=value;
+            }
+          }
+          else patch["system.turnState"]=replace({...local,...waived});
+        }
       }
-      if(Object.keys(patch).length&&!await vehicle.update(patch))throw new Error("Collision speed and movement were not saved.");
+      if(drop?.record)flightReports.push(await saveCollisionDrop(vehicle,counter,drop.record,patch));
+      else {
+        if(Object.keys(patch).length&&!await vehicle.update(patch))throw new Error("Collision speed and movement were not saved.");
+        flightReports.push((drop?.report??"")+aloftNote(vehicle));
+      }
     }
     await refreshHandlingEquipment(actor);await refreshHandlingEquipment(target.actor);
   } catch(error) {
@@ -5745,7 +5782,7 @@ async function collide(actor,payload,state,user) {
   const sideswipe=selected.type==="sideswipe"?` (${selected.opposite?"opposite":"same"} direction)`:"";
   const derived=selected.derived.filter(field=>field!=="opposite"||selected.type==="sideswipe");
   const geometryReport=geometry?` Counter geometry: ${geometry.type}${geometry.type==="sideswipe"?` (${geometry.opposite?"opposite":"same"} direction)`:""}, facings ${placeLabel(geometry.faceA,actor.system.design.body)}/${placeLabel(geometry.faceB,target.actor.system.design.body)}.${derived.length?` Taken from geometry: ${derived.join(", ")}.`:""}${selected.differences.length?` GM selection differs on ${selected.differences.map(entry=>{const show=value=>entry.field==="opposite"?`${value?"opposite":"same"} direction`:entry.field==="rammer"?(value==="A"?actor.name:target.actor.name):value;return `${entry.field} (${show(entry.selected)}; geometry ${show(entry.geometry)})`;}).join(", ")}.`:""}`:"";
-  return `${selected.type}${sideswipe}: ${result.speed} mph impact on facings ${placeA}/${placeB}; ${spikeReport?`${spikeReport}; `:""}${result.damageA}/${result.damageB} damage, final speeds ${finalSpeedA}/${finalSpeedB} mph.${overReport}${stunReport} Mass inputs ${massReport(massA)} / ${massReport(massB)}.${geometryReport} Continued contact is recorded and will not count as a new collision. ${over?"The counters are left as they are: the larger vehicle passes over the smaller.":movementReport(actor,target.actor,mover,selected.type,result,over,false).trim()}${aloftNote(actor,target.actor)}`;
+  return `${selected.type}${sideswipe}: ${result.speed} mph impact on facings ${placeA}/${placeB}; ${spikeReport?`${spikeReport}; `:""}${result.damageA}/${result.damageB} damage, final speeds ${finalSpeedA}/${finalSpeedB} mph.${overReport}${stunReport} Mass inputs ${massReport(massA)} / ${massReport(massB)}.${geometryReport} Continued contact is recorded and will not count as a new collision. ${over?"The counters are left as they are: the larger vehicle passes over the smaller.":movementReport(actor,target.actor,mover,selected.type,result,over,false).trim()}${flightReports.join("")}`;
 }
 // The fixed-obstacle Region `regionId` on the token's scene, converted to
 // tabletop inches, or null when it is absent, untagged, out of the token's
@@ -5837,7 +5874,8 @@ export function fixedObstaclePreview(actor,{tokenUuid,mode="obstacle",...selecti
 // `automatic`: the game resolves it for a move that reached the obstacle, so the mover need not be the GM.
 async function collideFixedObstacle(actor,payload,state,user,mode="obstacle",{automatic=false,heading=null,surface=null,crossing=null,impactSpeed=undefined,tumbling=false}={}) {
   const watch={id:foundry.utils.randomID(),counts:new Map()};editWatches.add(watch);
-  try{return `${await resolveFixedObstacle(actor,payload,state,user,watch,mode,automatic,{heading,surface,crossing,impactSpeed,tumbling})}${aloftNote(actor)}`;}
+  const moving={heading,surface,crossing,impactSpeed,tumbling};
+  try{return (await resolveFixedObstacle(actor,payload,state,user,watch,mode,automatic,moving))+(moving.dropReport??"")+(moving.dropped?"":aloftNote(actor));}
   finally{editWatches.delete(watch);}
 }
 // A move that drove into a fixed obstacle, wall or crash barrier (Classic p. 22; Sacha's rulings of 2026-12-25,
@@ -5887,7 +5925,7 @@ async function strikeObstacle(actor,token,path,outcome,state,user,aloft=null,tum
   // A scrape slides on only along a face still standing, at the speed kept, by a vehicle still under control.
   let holds;try{holds=Boolean(fixedObstacleRegion(token,regionId));}catch{holds=true;}
   const through=crossing.breakThrough&&actor.system.speed!==0&&!actor.system.destroyed;
-  if(!through&&(impact.type!=="sideswipe"||!holds)){settled();return {resolved:true,reports,travelled};}
+  if((!aloft&&catalogFallSaved(actor))||(!through&&(impact.type!=="sideswipe"||!holds))){settled();return {resolved:true,reports,travelled};}
   if(tumbling||aloft&&(aloft.tumbling||crashBefore!=="null")){settled();reports.push(`${actor.name} is ${aloft?"tumbling ":""}out of control, so it is not turned along ${name}: its move ends there`);return {resolved:true,reports,travelled};}
   if((!through&&actor.system.speed!==speedBefore)||JSON.stringify(actor.system.turnState?.crash??null)!==crashBefore){settled();return {resolved:true,reports,travelled};}
   const rest=Math.hypot(path.at(-1).x-at.x,path.at(-1).y-at.y),[start,full]=through?[at,path.at(-1)]:slideAlongFace(shape,impact,rest,{clearance:OBSTACLE_SLIDE_CLEARANCE_PX/shape.scale,reversing:speedBefore<0});
@@ -6201,11 +6239,18 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
       controls.push("vehicle");exact.vehicle=canonical([system,items]);
     };
     await commit("the control roll",controls,vehicle=>applyControl(vehicle,result.hazard,2,state,travelHeading,{token:source,impactSpeed:moving.impactSpeed,onSpill,...(moving.surface?{surface:moving.surface}:{})}),exact);
-    // A sideswipe keeps its speed and writes nothing.
+    // A sideswipe keeps its speed but can still knock a vehicle off an edge.
     // A stop records its time, as other stops do, so a full stationary turn is
     // recognised later; it also ends any pending T-stop or bootlegger.
     const stopFields=vehicle=>finalSpeed!==0?{}:{"system.turnState.stopStamp":state.turn*5+state.phase-1,"system.turnState.stoppedTurn":false,...(vehicle.system.turnState?.special?{"system.turnState.special":null,"system.turnState.specialAimBlocked":false}:{})};
-    if(finalSpeed!==savedSpeed)await commit("the final speed was written",["speed","handling"],vehicle=>vehicle.update({"system.speed":finalSpeed,...stopFields(vehicle)}),{speed:canonical(finalSpeed)});
+    const drop=collisionDrop(actor,source,shape.scale,state,finalSpeed);
+    if(drop?.report)moving.dropReport=drop.report;
+    const step=finalSpeed===savedSpeed?"the edge fall was saved":"the final speed was written";
+    if(finalSpeed!==savedSpeed||drop?.record)await commit(step,["speed","handling"],async vehicle=>{
+      const patch=finalSpeed===savedSpeed?{}:{"system.speed":finalSpeed,...stopFields(vehicle)};
+      if(drop?.record){moving.dropReport=await saveCollisionDrop(vehicle,source,drop.record,patch);moving.dropped=true;}
+      else await vehicle.update(patch);
+    },{speed:canonical(finalSpeed)});
     await commit("handling was refreshed after the speed change",["handling"],vehicle=>refreshHandlingEquipment(vehicle));
   } catch(error) {
     throw amendError(error,text=>`${text} The ${selected.type} collision of ${actor.name} with ${obstacle.name} on the vehicle's ${selected.sideName} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, ${ditch?"the far wall, which does not break":rubble?"the rubble, which does not break":barrier?"the crash barrier, which does not break":`which had ${obstacle.dp} DP, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}`}, control hazard D${result.hazard} at ${initialSpeed} mph, final speed ${finalSpeed} mph; last completed step: ${completed}) may be partly applied, and ${recordState()}; the GM adjudicates the remaining effects with the damage tools.${hazardReport}${outsideRegionEdit()}`,COLLISION_STOPPED);
@@ -6220,15 +6265,16 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
   catch(error){if(error===unchanged)throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale()}`);if(!unconfirmed(error)){throw amendError(error,text=>`${text} ${stale()}`,COLLISION_STOPPED);}}
   if(savedStatus()!=="applied"||liveEncounter()!==canonical(state))throw new Error(stale());
   if(!encounterKept())throw new Error(`The encounter changed while the collision record was being saved, so another change may have been saved over. ${stale()}`);
+  const dropAtEdge=moving.dropped;
   if(ditch)return `${actor.name} falls into ${obstacle.name} (${obstacle.widthFeet} ft) and hits the far wall head-on at ${result.collisionSpeed} mph on the ${selected.sideName}; ${impact}; ${result.vehicleDamage} damage taken, the full ram damage for its speed (the wall does not break). The vehicle stops in the ditch. Final speed 0 mph, D${result.hazard} hazard.${hazardReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new fall. The GM positions the counter and adjudicates getting out of the ditch.`;
-  if(rubble)return `${actor.name}, ${selected.type} with ${obstacle.name} (rubble): ${result.collisionSpeed} mph impact on the ${selected.sideName}${selected.derived.length?" (leading face)":""}; ${impact}; ${result.vehicleDamage} damage taken, all the ram damage it gives (the rubble does not break). ${result.stopped?"The vehicle stops against the rubble":"The vehicle finishes the phase sliding along the rubble"}. Final speed ${finalSpeed} mph, D${result.hazard} hazard.${hazardReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new collision.`;
-  if(barrier)return `${actor.name}, ${selected.type} with ${obstacle.name} (crash barrier): ${result.collisionSpeed} mph impact on the ${selected.sideName}${selected.derived.length?" (leading face)":""}; ${impact}; ${result.vehicleDamage} damage taken, ${ramplate?"a quarter of":"half"} the ${result.damageGiven} of its crash damage, rounded down${ramplate?": half for the barrier and half again for the front ram plate":""} (the barrier does not break). ${result.stopped?"The vehicle stops dead against the barrier":moving.tumbling?"The vehicle stays at contact":"The vehicle finishes the phase sliding along the barrier"}. Final speed ${finalSpeed} mph, D${result.hazard} hazard.${hazardReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new collision. The GM positions the counter.`;
+  if(rubble)return `${actor.name}, ${selected.type} with ${obstacle.name} (rubble): ${result.collisionSpeed} mph impact on the ${selected.sideName}${selected.derived.length?" (leading face)":""}; ${impact}; ${result.vehicleDamage} damage taken, all the ram damage it gives (the rubble does not break). ${result.stopped?"The vehicle stops against the rubble":moving.tumbling||dropAtEdge?"The vehicle stays at contact":"The vehicle finishes the phase sliding along the rubble"}. Final speed ${finalSpeed} mph, D${result.hazard} hazard.${hazardReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new collision.`;
+  if(barrier)return `${actor.name}, ${selected.type} with ${obstacle.name} (crash barrier): ${result.collisionSpeed} mph impact on the ${selected.sideName}${selected.derived.length?" (leading face)":""}; ${impact}; ${result.vehicleDamage} damage taken, ${ramplate?"a quarter of":"half"} the ${result.damageGiven} of its crash damage, rounded down${ramplate?": half for the barrier and half again for the front ram plate":""} (the barrier does not break). ${result.stopped?"The vehicle stops dead against the barrier":moving.tumbling||dropAtEdge?"The vehicle stays at contact":"The vehicle finishes the phase sliding along the barrier"}. Final speed ${finalSpeed} mph, D${result.hazard} hazard.${hazardReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new collision. The GM positions the counter.`;
   // An arena wall keeps its Region and DP. Report the saved opening.
   if(moving.crossing)moving.crossing.breakThrough=result.breakThrough;
-  if(obstacle.wall)return `${actor.name}, ${selected.type} with ${obstacle.name} (${ARENA_WALL_LABELS[obstacle.wall]}): ${result.collisionSpeed} mph impact on the ${selected.sideName}${selected.derived.length?" (leading face)":""}; ${impact}; ${result.damageGiven} damage given${ramplate?` (doubled by the front ram plate before rounding down; ${result.normalDamage} without it)`:""}, ${result.vehicleDamage} taken by the vehicle${ramplate?" (half its share without the ram plate, rounded down)":""}. ${arenaWallCrashNote({name:obstacle.name,wall:obstacle.wall,dp:obstacle.dp,breach:result.breach,breakThrough:result.breakThrough})} ${result.breakThrough?"The vehicle breaks through":result.stopped?"The vehicle stops":moving.tumbling?"The vehicle stays at contact":"The vehicle finishes the phase sliding along it"}. Final speed ${finalSpeed} mph, D${result.hazard} hazard.${hazardReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new collision. The GM positions the counter.`;
+  if(obstacle.wall)return `${actor.name}, ${selected.type} with ${obstacle.name} (${ARENA_WALL_LABELS[obstacle.wall]}): ${result.collisionSpeed} mph impact on the ${selected.sideName}${selected.derived.length?" (leading face)":""}; ${impact}; ${result.damageGiven} damage given${ramplate?` (doubled by the front ram plate before rounding down; ${result.normalDamage} without it)`:""}, ${result.vehicleDamage} taken by the vehicle${ramplate?" (half its share without the ram plate, rounded down)":""}. ${arenaWallCrashNote({name:obstacle.name,wall:obstacle.wall,dp:obstacle.dp,breach:result.breach,breakThrough:result.breakThrough})} ${result.stopped?"The vehicle stops":moving.tumbling||dropAtEdge?"The vehicle stays at contact":result.breakThrough?"The vehicle breaks through":"The vehicle finishes the phase sliding along it"}. Final speed ${finalSpeed} mph, D${result.hazard} hazard.${hazardReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new collision. The GM positions the counter.`;
   const outcome=result.destroyed
     ?`${obstacle.name} is destroyed and its fixed-obstacle tag is removed${selected.type==="head-on"?`; the vehicle continues at its Temporary Speed against obstacle DM ${selected.obstacleDmLabel}`:""}`
-    :`${obstacle.name} has ${result.remainingDp} DP left; ${result.stopped?"the vehicle stops":moving.tumbling?"the vehicle stays at contact":"the vehicle finishes the phase sliding along it"}`;
+    :`${obstacle.name} has ${result.remainingDp} DP left; ${result.stopped?"the vehicle stops":moving.tumbling||dropAtEdge?"the vehicle stays at contact":"the vehicle finishes the phase sliding along it"}`;
   return `${actor.name}, ${selected.type} with ${obstacle.name}: ${result.collisionSpeed} mph impact on the ${selected.sideName}${selected.derived.length?" (leading face)":""}; ${impact}; ${ramplate?`${result.damageGiven} damage given (doubled by the front ram plate before rounding down; ${result.normalDamage} without it), ${result.objectDamage} taken by ${obstacle.name} and ${result.vehicleDamage} by the vehicle (half its share without the ram plate, rounded down)`:`${result.damageGiven} damage given, ${result.vehicleDamage} taken by each`}. ${outcome}. Final speed ${finalSpeed} mph, D${result.hazard} hazard.${hazardReport} Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}).${result.destroyed?"":" Continued contact is recorded and will not count as a new collision."} The GM positions the counter.`;
 }
 // Drop recorded contacts whose counters have separated or left the scene, so

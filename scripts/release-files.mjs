@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The install archive holds these files and nothing else. A file type that is not
 // listed here stops packaging, so a stray file cannot ship unnoticed.
-export const packagedFiles=Object.freeze(["system.json","ballistic-asphalt.mjs","LICENSE","README.md","CHANGELOG.md","docs/quick-start.md","docs/licensing.md","docs/trip-mass.md"]);
+export const packagedFiles=Object.freeze(["system.json","ballistic-asphalt.mjs","LICENSE","README.md","CHANGELOG.md","docs/quick-start.md","docs/licensing.md","docs/trip-mass.md","assets/SOURCES.md"]);
 export const packagedDirectories=Object.freeze({
   module:{runtime:[".mjs"],sourceOnly:[".md"]},
   templates:{runtime:[".hbs"],sourceOnly:[]},

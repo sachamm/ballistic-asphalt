@@ -2,6 +2,10 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- With the Compendium enabled, a variable rocket pod can fire one to six
+  rockets at one target or ground square. Choose the number before firing.
+  Each rocket after the first takes another −1 to hit.
+
 - After a landing under the optional Catalog from Hell rule the game now does
   three things the GM had to do by hand. A jump onto higher ground raises the
   counter's elevation. A vehicle that lands askew and keeps control stops
