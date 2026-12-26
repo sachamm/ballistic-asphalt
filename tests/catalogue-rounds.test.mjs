@@ -20,22 +20,28 @@ beforeEach(resetGameplay);
 const ROWS={
   lightGunAntipersonnel:["lightGun","antipersonnel",27,"1d6-1",850,100,100,2.5],
   heavyGunAntipersonnel:["heavyGun","antipersonnel",27,"2d6-2",1500,250,250,5],
+  heavyRotaryAntipersonnel:["heavyRotary","antipersonnel",27,"4d6",7000,650,375,15],
   // Explosive rounds (p. 28): twice the price and weight of a shot. Sacha, 2026-12-25: these guns get them.
   lightGunExplosiveRounds:["lightGun","explosiveRounds",28,"1d6-1",850,100,40,5],
   heavyGunExplosiveRounds:["heavyGun","explosiveRounds",28,"2d6-2",1500,250,100,10],
+  heavyRotaryExplosiveRounds:["heavyRotary","explosiveRounds",28,"4d6",7000,650,150,30],
   lightGunHighDensity:["lightGun","highDensity",29,"1d6",850,100,40,5],
   heavyGunHighDensity:["heavyGun","highDensity",29,"2d6",1500,250,100,10],
+  heavyRotaryHighDensity:["heavyRotary","highDensity",29,"4d6+4",7000,650,150,30],
   lightGunTracer:["lightGun","tracer",30,"1d6-2",850,100,20,2.5],
   heavyGunTracer:["heavyGun","tracer",30,"2d6-4",1500,250,50,5],
+  heavyRotaryTracer:["heavyRotary","tracer",30,"4d6-4",7000,650,75,15],
   heavyRecoillessShapedCharge:["heavyRecoilless","shapedCharge",29,"7d6+7",9000,1000,225,15],
   // Squash-head (p. 29) and incendiary (p. 30): the catalogue's price factors, which match the Compendium's, with
   // the Compendium's rule (Sacha, 2026-12-25).
   heavyRecoillessSquashHead:["heavyRecoilless","squashHead",29,"7d6",9000,1000,225,15],
   lightGunIncendiary:["lightGun","incendiary",30,"1d6-1",850,100,30,2.5],
   heavyGunIncendiary:["heavyGun","incendiary",30,"2d6-2",1500,250,75,5],
+  heavyRotaryIncendiary:["heavyRotary","incendiary",30,"4d6",7000,650,112.5,15],
   superRocketArmorPiercing:["superRocket","armorPiercing",30,"9d6+9",22500,150,0,0],
   lightGunTraining:["lightGun","training",30,"0",850,100,1,2.5],
   heavyGunTraining:["heavyGun","training",30,"0",1500,250,1,5],
+  heavyRotaryTraining:["heavyRotary","training",30,"0",7000,650,1,15],
   heavyRecoillessTraining:["heavyRecoilless","training",30,"0",9000,1000,1,15],
   superRocketTraining:["superRocket","training",30,"0",7500,150,0,0],
   // p. 32: twice the rocket's price, half again its weight, a point a die.

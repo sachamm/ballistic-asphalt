@@ -374,9 +374,15 @@ export const VEHICLE_ENTRIES=[
     stealthCar:[6000,150,1,1],stealthCycle:[3000,75,1,1],
     tintedWindows:[500,0,0,1]
   }},
+  {publication:"catalog-from-hell-1992",page:17,rows:{
+    autoGrenadeLauncher:[5000,250,2,3,7,"0",20,0,5]
+  }},
   {publication:"catalog-from-hell-1992",page:19,rows:{
     lightGun:[850,100,1,2,7,"1d6-1",20,20,2.5],
     heavyGun:[1500,250,1,4,7,"2d6-2",20,50,5]
+  }},
+  {publication:"catalog-from-hell-1992",page:20,rows:{
+    heavyRotary:[7000,650,3,5,6,"4d6",10,75,15]
   }},
   {publication:"catalog-from-hell-1992",page:22,rows:{
     heavyRecoilless:[9000,1000,8,9,7,"7d6",10,150,15]
@@ -386,15 +392,18 @@ export const VEHICLE_ENTRIES=[
   }},
   {publication:"catalog-from-hell-1992",page:27,rows:{
     lightGunAntipersonnel:[850,100,1,2,7,"1d6-1",20,100,2.5],
-    heavyGunAntipersonnel:[1500,250,1,4,7,"2d6-2",20,250,5]
+    heavyGunAntipersonnel:[1500,250,1,4,7,"2d6-2",20,250,5],
+    heavyRotaryAntipersonnel:[7000,650,3,5,6,"4d6",10,375,15]
   }},
   {publication:"catalog-from-hell-1992",page:28,rows:{
     lightGunExplosiveRounds:[850,100,1,2,7,"1d6-1",20,40,5],
-    heavyGunExplosiveRounds:[1500,250,1,4,7,"2d6-2",20,100,10]
+    heavyGunExplosiveRounds:[1500,250,1,4,7,"2d6-2",20,100,10],
+    heavyRotaryExplosiveRounds:[7000,650,3,5,6,"4d6",10,150,30]
   }},
   {publication:"catalog-from-hell-1992",page:29,rows:{
     lightGunHighDensity:[850,100,1,2,7,"1d6",20,40,5],
     heavyGunHighDensity:[1500,250,1,4,7,"2d6",20,100,10],
+    heavyRotaryHighDensity:[7000,650,3,5,6,"4d6+4",10,150,30],
     heavyRecoillessShapedCharge:[9000,1000,8,9,7,"7d6+7",10,225,15],
     heavyRecoillessSquashHead:[9000,1000,8,9,7,"7d6",10,225,15]
   }},
@@ -402,10 +411,13 @@ export const VEHICLE_ENTRIES=[
     superRocketArmorPiercing:[22500,150,1,2,9,"9d6+9",1,0,0],
     lightGunIncendiary:[850,100,1,2,7,"1d6-1",20,30,2.5],
     heavyGunIncendiary:[1500,250,1,4,7,"2d6-2",20,75,5],
+    heavyRotaryIncendiary:[7000,650,3,5,6,"4d6",10,112.5,15],
     lightGunTracer:[850,100,1,2,7,"1d6-2",20,20,2.5],
     heavyGunTracer:[1500,250,1,4,7,"2d6-4",20,50,5],
+    heavyRotaryTracer:[7000,650,3,5,6,"4d6-4",10,75,15],
     lightGunTraining:[850,100,1,2,7,"0",20,1,2.5],
     heavyGunTraining:[1500,250,1,4,7,"0",20,1,5],
+    heavyRotaryTraining:[7000,650,3,5,6,"0",10,1,15],
     heavyRecoillessTraining:[9000,1000,8,9,7,"0",10,1,15],
     superRocketTraining:[7500,150,1,2,9,"0",1,0,0]
   }},

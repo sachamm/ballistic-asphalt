@@ -51,7 +51,7 @@ const KIND_CLASSES=Object.freeze({
 // The scatter gun and heavy cannon take their Compendium p. 76 headings.
 const PROJECTILE_CLASSES=Object.freeze({gun:"smallBore",rotary:"smallBore",cannon:"smallBore",recoilless:"smallBore",antiArmor:"largeBore",scatterGun:"smallBore",dartGun:"smallBore",needleGun:"smallBore",illuminationLauncher:"largeBore",mineThrower:"largeBore",mineThrowerImproved:"largeBore",oilGun:"largeBore",paintGunGlow:"largeBore",paintGun:"largeBore",oilGunFlaming:"largeBore",oilGunIce:"largeBore",heavyCannon:"largeBore",
   // Catalog from Hell (1992): machine guns are small-bore; its p. 201 table lists the heavy recoilless launcher as large-bore.
-  lightGun:"smallBore",heavyGun:"smallBore",heavyRecoilless:"largeBore",
+  lightGun:"smallBore",heavyGun:"smallBore",heavyRotary:"smallBore",heavyRecoilless:"largeBore",
   // Compendium p. 79 lists the gas streamer with the dropped gases.
   smokeStreamer:"droppedGas",tearGasStreamer:"droppedGas",paintStreamer:"droppedGas",flameStreamer:"droppedGas"});
 // A weapon loaded with an ammunition variant is declared as the weapon it is.

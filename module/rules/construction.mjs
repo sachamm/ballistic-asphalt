@@ -30,7 +30,8 @@ import {ejectionSeatErrors} from "./escape-gear.mjs";
 import {panelErrors} from "./solar-panel.mjs";
 import {areaLightMountError} from "./flares.mjs";
 import {CARRIER_KIND,carrierConstruction,carrierErrors,carrierTopSpeed,fittedCarrier,inCarrier} from "./car-top-carrier.mjs";
-import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
+import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight,isAutoGrenadeLauncher} from "./grenade-launcher.mjs";
+import {heavyRotaryMountRefusal} from "./heavy-rotary.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
 import {DRAG_BODIES,DRAG_RACERS_OFFERED,DRAGSTER_FRONT_WEAPON_SPACES,DRAGSTER_FRONT_WEAPON_REFUSAL,ENGINE_POSITIONS,FRONT_SLICK_REFUSAL,dragBodyRow,dragRacerAcceleration,isDragRacer,isDragster,isSmallWheel} from "./drag-racing.mjs";
@@ -494,7 +495,7 @@ function vehicleConstruction({ camperShell = false, bed = "", cabDoors = false, 
     const count = finite(data.quantity ?? 1, "Quantity", { min: 1, integer: true });
     const ammo = finite(data.ammunition?.max ?? 0, "Loaded ammunition", { min: 0, integer: true });
     const magazines=data.magazines??[];
-    const launcher = data.kind === "grenadeLauncher";
+    const launcher = data.kind === "grenadeLauncher", autoLauncher = isAutoGrenadeLauncher(data);
     // A weapon mounted on a truck's bed takes the bed's space, with its magazines and its own armor (p. 61). So does
     // the turret that stands on the bed.
     // A weapon in the bed's turret rides in the turret, but its extra magazines are in the bed.
@@ -508,8 +509,8 @@ function vehicleConstruction({ camperShell = false, bed = "", cabDoors = false, 
       const rounds=finite(magazine.ammunition.max,"Extra magazine capacity",{min:0,integer:true});
       if (launcher) {
         const feedRounds = launcherFeeds?.find(feed => feed.id === magazine.id)?.rounds ?? [];
-        weight += (15 + grenadeRoundsWeight(feedRounds, rounds)) * count;
-        cost += (50 + grenadeRoundsCost(feedRounds, rounds)) * count;
+        weight += (15 + grenadeRoundsWeight(feedRounds, rounds, {auto: autoLauncher})) * count;
+        cost += (50 + grenadeRoundsCost(feedRounds, rounds, {auto: autoLauncher})) * count;
       } else {
         // A mixed load is priced and weighed round by round (Compendium 1990 p. 84); a round selector is $500 and 10 lb.
         nonnegative(data.ammoWeight??0,"Ammunition weight");nonnegative(data.ammoCost??0,"Ammunition cost");
@@ -565,8 +566,8 @@ function vehicleConstruction({ camperShell = false, bed = "", cabDoors = false, 
     nonnegative(data.ammoWeight ?? 0, "Ammunition weight"); nonnegative(data.ammoCost ?? 0, "Ammunition cost");
     const primaryLoad = launcher ? null : data.tripodLinked?.length ? tripodAmmoLoad(tripodMembers(data), {full: true}) : roundsPrice(data, data.rounds, ammo);
     const primarySelector = data.roundSelector && !launcher ? ROUND_SELECTOR : {cost: 0, weight: 0};
-    const primaryAmmoWeight = (launcher ? grenadeRoundsWeight(primaryRounds, ammo) : primaryLoad.weight) + primarySelector.weight;
-    const primaryAmmoCost = (launcher ? grenadeRoundsCost(primaryRounds, ammo) : primaryLoad.cost) + primarySelector.cost;
+    const primaryAmmoWeight = (launcher ? grenadeRoundsWeight(primaryRounds, ammo, {auto: autoLauncher}) : primaryLoad.weight) + primarySelector.weight;
+    const primaryAmmoCost = (launcher ? grenadeRoundsCost(primaryRounds, ammo, {auto: autoLauncher}) : primaryLoad.cost) + primarySelector.cost;
     weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + decoyWeight + spikeWeight + bladeWeight + cageWeight + shockWeight + aeroWeight + guard.weight + primaryAmmoWeight) * count;
     cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + decoyCost + spikeCost + bladeCost + cageCost + brakeCost + shockCost + aeroCost + guard.cost + primaryAmmoCost) * count;
     const cover = item.type==="weapon" ? installedCover(data) : {cost:0,weight:0,space:0};
@@ -641,6 +642,10 @@ function vehicleConstruction({ camperShell = false, bed = "", cabDoors = false, 
   // Only a long vehicle has a back half to mount a weapon on.
   const fitted = items.map(item => item.system ?? item).filter(data => data.location !== "cargo" && !data.onSidecar);
   if(!isLongBody(body) && fitted.some(data => isBackHalf(data.mount)))errors.push("Only a long vehicle has a back half to mount a weapon on.");
+  for (const data of fitted) {
+    const refusal = heavyRotaryMountRefusal(data, body);
+    if (refusal) errors.push(refusal);
+  }
   // A spike plate goes on the underside, and not under a cycle, a light trike, a reversed trike or a subcompact
   // (Compendium 1990 p. 80).
   // One on a sidecar is counted too: a sidecar's cycle is refused like any other.
@@ -1047,6 +1052,8 @@ function waterConstruction({
         if (!grasshopper && (data.kind === "bomb" || data.kind === "clusterBomb")) errors.push("Bombs and cluster bombs can only be carried by aircraft.");
         const mountErr = boatWeaponMountError(body, data.kind, mount);
         if (mountErr) errors.push(mountErr);
+        const rotaryErr = heavyRotaryMountRefusal(data, body);
+        if (rotaryErr) errors.push(rotaryErr);
         if (watercraft && !["front", "rear"].includes(mount)) errors.push("Personal watercraft weapons mount only on front or rear.");
       }
     }
@@ -1230,6 +1237,10 @@ function hoverConstruction({
         if (!oversized && isBackHalf(mount)) errors.push("Only an oversized hovercraft has a back half to mount a weapon on.");
         const mountErr = hoverWeaponMountError(body, data.kind, mount);
         if (mountErr) errors.push(mountErr);
+      }
+      if (item.type === "weapon") {
+        const rotaryErr = heavyRotaryMountRefusal(data, body);
+        if (rotaryErr) errors.push(rotaryErr);
       }
       if (componentArmorFitted(data)) {
         const set = componentArmorShared(items, item), own = entry => nonnegative((entry.system ?? entry).spaces ?? 0, "Equipment space") + ((entry.system ?? entry).magazines ?? []).length;
@@ -1442,6 +1453,10 @@ function helicopterConstruction({
         itemSpaces += space + extraMagSpaces;
       } else {
         itemSpaces += extraMagSpaces;
+      }
+      if (item.type === "weapon") {
+        const rotaryErr = heavyRotaryMountRefusal(data, body);
+        if (rotaryErr) errors.push(rotaryErr);
       }
       if (componentArmorFitted(data)) {
         const set = componentArmorShared(items, item), own = entry => nonnegative((entry.system ?? entry).spaces ?? 0, "Equipment space") + ((entry.system ?? entry).magazines ?? []).length;
