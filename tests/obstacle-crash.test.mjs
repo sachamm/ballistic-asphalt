@@ -75,7 +75,8 @@ const terrainOf=document=>document.source.flags["ballistic-asphalt"]?.terrain;
 test("head-on into a wall that holds: the car stops at the wall and both take the damage",async()=>{
   const {car,counter,move}=await moving();
   const barrier=region("Wall",{kind:"fixedObstacle",dp:30},0,440,600,20);
-  const front=car.system.armor.front.value,report=await move(1);
+  // A player's own move resolves it, wall damage included; no GM click is needed.
+  const front=car.system.armor.front.value,report=await move(1,owner);
   assert.match(report,/Car, Wall: met at 90 degrees to its face, head-on; the counter is placed where it met the obstacle/);
   // The fixture's dice all show 3: three dice at 40 mph give 9, times a damage modifier of 2/3.
   assert.match(report,/Car, head-on with Wall: 40 mph impact on the front \(leading face\); impact 3d6 \[3, 3, 3\] = 9; 6 damage given, 6 taken by each\. Wall has 24 DP left; the vehicle stops\. Final speed 0 mph, D4 hazard/);
@@ -90,7 +91,6 @@ test("head-on into a wall that holds: the car stops at the wall and both take th
 test("head-on through a post that breaks: the move ends where it stood and the car goes on slower",async()=>{
   const {car,counter,move}=await moving();
   const post=region("Post",{kind:"fixedObstacle",dp:2},160,440,30,20);
-  // A player's own move resolves it; no GM is needed.
   const report=await move(1,owner);
   assert.match(report,/6 damage given, 2 taken by each\. Post is destroyed and its fixed-obstacle tag is removed; the vehicle continues at its Temporary Speed against obstacle DM 1\. Final speed 20 mph, D2 hazard/);
   assert.deepEqual([counter.x,counter.y],[150,460]);

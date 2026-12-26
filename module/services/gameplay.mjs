@@ -5310,6 +5310,10 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
   // Sacha's ruling of 2026-12-24 (#12): a crash barrier can't be broken. Like a ditch wall or rubble it takes no
   // damage and is not written; the vehicle takes half its crash damage.
   const barrier=!ditch&&!rubble&&obstacle.kind==="crashBarrier",immovable=ditch||rubble||barrier;
+  // A crash the game resolves for a player's own move is written by the GM whose client runs the command, as its
+  // other effects are. Checked before anything is written.
+  const writer=automatic?game.user:user;
+  if(!writer?.isGM)throw new Error(TERRAIN_GM_ONLY);
   watch.region=document?.uuid;
   // One guard for every write. The fingerprint covers every input the outcome
   // depends on, in parts: the token (identity, vehicle, pose, size, elevation,
@@ -5521,7 +5525,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
   try {
     // A ditch or rubble is not written: its far wall or the rubble takes no damage.
     if(!immovable&&!obstacle.wall)await commit("the obstacle's remaining DP was saved",["region"],async()=>{
-      await configureTerrainRegion(taggedDocument(document,watch.id),terrain,user,{confirm:false});
+      await configureTerrainRegion(taggedDocument(document,watch.id),terrain,writer,{confirm:false});
       const saved=document.toObject(true).flags?.[ID]?.terrain;
       if(terrain?saved?.kind!==terrain.kind||saved?.dp!==terrain.dp:saved!==undefined&&saved!==null)throw new Error(`${obstacle.name}: the obstacle's remaining DP did not save.`);
     },{region:regionAfter()});
