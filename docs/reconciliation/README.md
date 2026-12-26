@@ -63,7 +63,7 @@ In this order, because each step unlocks more entries than the next. Page refere
    entered: high-density, shaped-charge, sabot, armor-piercing rockets and high-temperature fuel. Incendiary rounds
    and warheads are entered with their rule (less damage to fireproof armor), squash-head shells with theirs
    (metal armor lost on a 4), antipersonnel rounds for the two vehicle guns and five hand weapons (double damage to
-   people on foot), the incendiary six-rocket pod (half a fire point a rocket), and tracer rounds (+3 sustained fire from the third turn). Flare rounds are entered with theirs (a lit
+   people on foot), the incendiary six-rocket pod (half a fire point a rocket), and tracer rounds (+3 sustained fire from the third turn). Explosive rounds for the two machine guns are entered with theirs (a half-die burst, rounded up). Flare rounds are entered with theirs (a lit
    circle that eases night fire). Smoke and tear gas rockets are entered with theirs (a line of counters from the vehicle's
    side). The 1992 catalogue's four
    weapons are sold with the rounds that book gives them. Loads for the
@@ -134,6 +134,8 @@ each one with the step it belongs to.
 1. **Gasoline engines** (pp. 52–53). They fit the cars we already have, and racing needs them.
 2. **Racing cars** (p. 75): one counter and six armor sides, so the smallest new family.
 3. **Shared base for large vehicles:** ten armor locations, long counters, target-size modifiers (pp. 29, 60–64).
+   The ten armor locations and their arcs are built ([notes](../rules-sources.md)); no long body is offered yet.
+   Long counters in collisions wait for #22, and target sizes for #293.
 4. **Ten-wheel trucks and buses** (pp. 60–62, 64).
 5. **Two linked counters:** car trailers (pp. 16–17, 58–59), then tractors with semi-trailers (pp. 62–64).
 6. **Boats** (pp. 23–26, 65–68), then torpedoes and underwater lasers (p. 78).

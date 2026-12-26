@@ -15,6 +15,10 @@
   kinetic guns) and squash-head shells (the seven-die recoilless launcher),
   for worlds that allow that catalogue. The Compendium's version of each
   rule applies, as Sacha ruled on 2026-12-25.
+- Explosive rounds for the two machine guns (Compendium, 1990, p. 80), for
+  worlds that allow it: twice the price and weight of a shot, the same
+  damage, and a burst of half a die, rounded up, on people within half
+  an inch of the point struck.
 - Fixed-object collisions no longer ask for the obstacle's damage modifier.
   An obstacle has DM 1 unless the GM sets another on its Region's terrain
   form; Regions already tagged count as DM 1. A working front ramplate now
@@ -27,6 +31,10 @@
 - The mine thrower can be bought loaded with napalm mines (Compendium,
   1990, pp. 34 and 81): $60 and 5 lb a mine, or $150 and 10 lb for the
   reinforced kind. A thrown counter acts as any napalm mine counter does.
+- Groundwork for long vehicles (Compendium, 1990, pp. 59, 63-64): the
+  vehicle record can hold ten armor places, with a front and a back half
+  for each side, the top and the underbody. No long vehicle can be built
+  yet, and existing vehicles are unchanged.
 - Plant-shorting rocket (Compendium, 1990, p. 77), for worlds that allow
   it: a single rocket, to hit 9, 1d6-1 damage, $500, 40 lb, 1 space. If
   it does any damage to an electric power plant, the plant loses all its
