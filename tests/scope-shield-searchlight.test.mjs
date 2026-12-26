@@ -206,3 +206,47 @@ test("portable searchlight: $100, 2 GE, 4 s full intensity at to-hit 7, lifts ni
   assert.match(sheet,/operatePortableSearchlight: function/);
   assert.match(sheet,/aimLaserScope: function/);
 });
+
+test("buying guided ammo charges only for loaded rounds (empty launcher pays $0 now) and works on self-guided MPRL and guided tripod rockets",async()=>{
+  allow();
+  const gunner=driver("Gunner"),tripodOp=driver("TripodOp"),carPilot=driver("Pilot"),car=vehicle("TargetCar",carPilot);
+  gunner.system.onFoot=true;tripodOp.system.onFoot=true;
+  gunner.system.campaign={fundsBase:2000,ledger:{},ledgerVersion:1,skills:[{key:"handgunner",level:3}],log:[]};
+  tripodOp.system.gunnery=3;
+  tripodOp.system.campaign={fundsBase:2000,ledger:{},ledgerVersion:1,skills:[{key:"gunnery",level:3}],log:[]};
+  game.actors.push(gunner,tripodOp,carPilot,car);
+  token(gunner,0,0,0);token(tripodOp,50,0,0);const cTok=token(car,0,300,0);canvas.scene=scene;
+  // Empty MPRL converted with paid:true charges $0 (not 4 * $200), then refills at $250/shot.
+  await command("setupPersonal",gunner,{preset:"portableRocketLauncher"});
+  const mprl=gunner.items.at(-1);
+  mprl.system.ammunition.value=0;
+  const emptyConv=String(await command("configurePersonalGuidance",gunner,{itemId:mprl.id,role:"rocket",paid:true}));
+  assert.match(emptyConv,/empty launcher; future refills pay the guided price/);
+  assert.deepEqual([mprl.system.laserGuided,mprl.system.ammoCost,fundsBalance(gunner.system.campaign)],[true,250,2000]);
+  // Partly loaded MPRL (2 rockets) charges 2 * $200 = $400.
+  await command("setupPersonal",tripodOp,{preset:"portableMicroLauncher"});
+  const pmml=tripodOp.items.at(-1);
+  pmml.system.ammunition.value=2;
+  await command("configurePersonalGuidance",tripodOp,{itemId:pmml.id,role:"rocket",paid:true});
+  assert.deepEqual([pmml.system.laserGuided,pmml.system.ammoCost,fundsBalance(tripodOp.system.campaign)],[true,230,1600]);
+  // Fit tuned LTS directly onto gunner's MPRL and load 1 rocket: self-guided fire rolls LTS (6+) then guided rocket (4+).
+  mprl.system.ammunition.value=1;
+  await command("setupLaserScope",gunner,{itemId:mprl.id});
+  await command("configurePersonalGuidance",gunner,{itemId:mprl.id,role:"laser",paid:false});
+  // Tripod rocket launcher with tuned LTS on tripodOp (remove PMML to make GE room).
+  await command("removePersonal",tripodOp,{itemId:pmml.id});
+  await command("setupTripod",tripodOp,{preset:"launcher"});
+  const tripodRL=tripodOp.items.at(-1);
+  await command("changeTripod",tripodOp,{itemId:tripodRL.id,mode:"laidDown"});
+  await command("setupLaserScope",tripodOp,{itemId:tripodRL.id});
+  await command("configurePersonalGuidance",tripodOp,{itemId:tripodRL.id,role:"laser",paid:false});
+  await command("configurePersonalGuidance",tripodOp,{itemId:tripodRL.id,role:"rocket",paid:false});
+  await command("start");
+  await command("finishPedestrianMove",gunner);await command("finishPedestrianMove",tripodOp);await command("skipMovement",car);
+  globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){this.total=this.formula==="2d6"?5:7;this.dice=[{results:[{result:3,active:true},{result:2,active:true}]}];return this;}};
+  const selfGuided=String(await command("personalAttack",gunner,{itemId:mprl.id,targetUuid:cTok.uuid,targetType:"body"}));
+  assert.match(selfGuided,/laser scope guidance 2d6 5, total 8 vs 6: painted; guided 2d6 5 vs 4: hit/);
+  assert.doesNotMatch(selfGuided,/"laserScope":/);
+  const tripodGuided=String(await command("fireTripod",tripodOp,{itemId:tripodRL.id,targetUuid:cTok.uuid,targetType:"body"}));
+  assert.match(tripodGuided,/laser scope guidance 2d6 5, total 8 vs 6: painted; guided 2d6 5 vs 4: hit/);
+});

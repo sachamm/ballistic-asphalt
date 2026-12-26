@@ -15061,13 +15061,16 @@ Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Num
     when a guided launcher carries its own tuned LTS); painted targets are hit by guided rockets on an unmodified `4+`.
   - *Decided* under Sacha's standing instruction: because LTS is in Pedestrian Equipment, fitting is restricted to
     personal ranged weapons, hand grenade launchers and tripod weapons (not vehicle-mounted weapons, which use vehicle
-    targeting computers).
+    targeting computers). Personal guidance beams guide MPRL, PMML and rocket tripod weapons independently of vehicle
+    laser-guidance links, and converting a reusable launcher to guided ammo between encounters charges `$200` only for
+    rounds currently loaded (empty launchers pay `$0` now and pay the guided `ammoCost` on future refills).
 - **Riot shield (`riotShield`, p. 47).** $750, 3 GE, 7 DP (`kind: "personalRiotShield"`). Usable only by on-foot
   pedestrians (not passengers in vehicles or on motorcycles). When an on-foot pedestrian carrying an intact riot shield
-  takes weapon damage from their front arc (`inArc(targetPose, sourcePose, "front")`), `injurePerson` rolls 1d6: on
-  1–4 the shield intercepts as vehicular plastic armor (scaling hand-weapon damage by `vehicleEffect`: `none`, `half`,
-  or `full`), with any remaining overflow hitting the pedestrian; on 5–6 the shield is bypassed. Firing hand weapons
-  while carrying an active riot shield on foot takes `-1` to hit.
+  takes directional weapon or melee damage from their front arc (`inArc(targetPose, sourcePose, "front")`),
+  `injurePerson` rolls 1d6: on 1–4 the shield intercepts as vehicular plastic armor (scaling hand-weapon damage by
+  `vehicleEffect`: `none`, `half`, or `full`), with any remaining overflow hitting the pedestrian; on 5–6 the shield is
+  bypassed. Firing hand weapons while carrying an active riot shield on foot takes `-1` to hit. Non-directional area
+  bursts do not trigger front-arc interception.
 - **Portable searchlight (`portableSearchlight`, p. 47).** $100, 2 GE, 1 DP, 4 seconds of full-intensity charge
   (`charges: 4/4`, `kind: "personalSearchlight"`). During night combat, `operatePortableSearchlight` spends 1 second of
   charge and the character's firing action to track or blind a target at to-hit `7` (`PORTABLE_SEARCHLIGHT_REQUIRED`),

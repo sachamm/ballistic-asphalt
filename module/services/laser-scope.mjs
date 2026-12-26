@@ -87,17 +87,19 @@ export async function configurePersonalGuidance(actor,payload,state,user,{paid=f
   }
   if(weapon.system.laserGuided)throw new Error("This launcher already uses laser-guided ammunition.");
   const pricing=personalGuidancePrice(weapon);
-  const charge=pricing.field==="cost"?pricing.amount:pricing.amount*(weapon.system.ammunition?.max??0);
+  // Charge only for rounds currently loaded (disposable launchers charge on the launcher itself); future refills pay the raised ammoCost.
+  const loadedRounds=pricing.field==="cost"?1:Math.max(0,weapon.system.ammunition?.value??0);
+  const charge=pricing.amount*loadedRounds;
   const nextVal=(weapon.system[pricing.field]??0)+pricing.amount;
   const patch={"system.laserGuided":true,[`system.${pricing.field}`]:nextVal,"system.guidanceCost":(weapon.system.guidanceCost??0)+pricing.amount};
-  if(paid) {
+  if(paid&&charge>0) {
     await chargeCampaign(actor,{cost:charge,kind:"personalGuidance",name:weapon.name,insufficient:`Laser-guided ammunition costs $${charge}.`});
     const unsaved=await tryPerson(actor,{items:[itemPatch(weapon,patch)]},()=>weapon.system.laserGuided===true&&weapon.system[pricing.field]===nextVal);
     if(unsaved)throw Object.assign(new Error(`${actor.name}: $${charge} was charged, but laser-guided ammunition on ${weapon.name} ${unsaved}. Do not buy it again.`),{committed:true});
   } else {
     await savePerson(actor,{items:[itemPatch(weapon,patch)]},()=>weapon.system.laserGuided===true&&weapon.system[pricing.field]===nextVal,`laser-guided ammunition on ${weapon.name}`);
   }
-  return `${actor.name}: ${weapon.name} configured for laser-guided ammunition${paid?` for $${charge}`:" during setup"}.`;
+  return `${actor.name}: ${weapon.name} configured for laser-guided ammunition${paid&&charge>0?` for $${charge}`:paid?" (empty launcher; future refills pay the guided price)":" during setup"}.`;
 }
 
 // "Firing" the laser targeting scope for sustained fire (no to-hit roll, spends firing action, no ammo/power),
@@ -211,7 +213,8 @@ export async function aimLaserScope(actor,payload,state,user,{tokenFor,tokenPose
     ()=>actor.system.lastFired===key&&weapon.system.lastFired===key,`laser guidance with ${weapon.name}`);
   if(result.hit) {
     state.personalGuidance=withPersonalGuidanceBeam(state,{turn:key,targetUuid:target.uuid,by:actor.uuid});
-    await saveEncounter(state);
+    try{await saveEncounter(state);}
+    catch(error){const text=`${actor.name}: ${weapon.name} painted ${target.name??target.actor.name} and spent the firing action, but the encounter could not save the guidance beam; the GM applies guidance for this turn by hand.`;throw Object.assign(new Error(`${text} (${error?.message??error})`,{cause:error}),{committed:true,publicMessage:text});}
   }
   return `${actor.name}, ${weapon.name} (laser guidance) → ${target.name??target.actor.name}: 2d6 ${result.dice}, total ${result.total} vs ${result.required}: ${result.hit?"target painted for guided rockets this turn":"miss"}; modifiers ${JSON.stringify(modifiers)}.`;
 }

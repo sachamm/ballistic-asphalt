@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {takingOffBattery,batteryBackSwap} from "../rules/personal-gear.mjs";
+import {personalTurnKey} from "../rules/personal-readiness.mjs";
 import {LASER_SCOPE_GUIDE_TO_HIT,hasLaserScope,laserScopeModifier,hasPersonalGuidanceBeam} from "../rules/laser-scope.mjs";
 import {guidedAttack} from "../rules/laser-guidance.mjs";
 import {hitFromFront} from "../rules/riot-shield.mjs";
@@ -489,7 +490,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
     const attacks = [];
     let guideNote = "";
     if (data.laserGuided) {
-      const spotterBeam = hasPersonalGuidanceBeam(state, target.uuid, `${state.id}:${state.turn}`);
+      const spotterBeam = hasPersonalGuidanceBeam(state, target.uuid, personalTurnKey(state));
       let beam = spotterBeam;
       if (!beam && hasLaserScope(data) && data.guidanceLink && !(crossedCloud > 1e-9)) {
         const beamCheck = attackResult({dice: (await roll("2d6")).total, toHit: LASER_SCOPE_GUIDE_TO_HIT, modifiers, range: distance, maxRange});
