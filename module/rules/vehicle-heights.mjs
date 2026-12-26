@@ -14,7 +14,7 @@ export const PERSON_HEIGHT_FT=5;
 // sidecar is as tall as its cycle), the minibus with the vans, the 30 ft and 40 ft buses with the ten-wheelers.
 // The page's 15 ft for an 18-wheeler waits for that vehicle.
 const BODY_HEIGHTS=Object.freeze({
-  subcompact:LOW_HEIGHT_FT,compact:LOW_HEIGHT_FT,formulaOne:LOW_HEIGHT_FT,canAm:LOW_HEIGHT_FT,sprint:LOW_HEIGHT_FT,
+  subcompact:LOW_HEIGHT_FT,compact:LOW_HEIGHT_FT,formulaOne:LOW_HEIGHT_FT,canAm:LOW_HEIGHT_FT,sprint:LOW_HEIGHT_FT,funnyCar:LOW_HEIGHT_FT,dragster:LOW_HEIGHT_FT,
   midsize:MIDDLE_HEIGHT_FT,sedan:MIDDLE_HEIGHT_FT,luxury:MIDDLE_HEIGHT_FT,wagon:MIDDLE_HEIGHT_FT,
   pickup:TALL_HEIGHT_FT,camper:TALL_HEIGHT_FT,van:TALL_HEIGHT_FT,minibus:TALL_HEIGHT_FT,
   cabOverEngine:TRUCK_HEIGHT_FT,cabLongHood:TRUCK_HEIGHT_FT,bus30:TRUCK_HEIGHT_FT,bus40:TRUCK_HEIGHT_FT

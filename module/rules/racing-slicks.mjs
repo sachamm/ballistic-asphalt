@@ -11,6 +11,18 @@ export const SLICK_SLIPPERY_DIFFICULTY=4;
 export const SLICK_OIL_HAZARD=3;
 // Spikes, debris, obstacles and open country do this many times their damage to a slick.
 export const SLICK_DAMAGE_FACTOR=2;
+// Handling class bonus for racing slicks on all wheels (+2) or on one end / two corners only (+1) (Compendium 1990 p. 54).
+export const SLICK_FULL_HANDLING=2;
+export const SLICK_END_HANDLING=1;
+
+// Handling bonus granted by a design's racing slick layout (Compendium 1990 p. 54).
+// All wheels slick -> +2; on a four- or six-wheel vehicle, slicks on one end only (both front or all rear wheels) -> +1.
+export function slickHandlingBonus(specs) {
+  if(!Array.isArray(specs)||!specs.length)return 0;
+  if(specs.every(spec=>spec?.slick))return SLICK_FULL_HANDLING;
+  if(specs.length>=4&&(specs.slice(0,2).every(spec=>spec?.slick)||specs.slice(2).every(spec=>spec?.slick)))return SLICK_END_HANDLING;
+  return 0;
+}
 
 // What a slick adds to a check's difficulty. `slippery` is what oil, rain, snow or ice already add to this check;
 // nothing is added on a surface that is not slippery, or one already at least as hard.

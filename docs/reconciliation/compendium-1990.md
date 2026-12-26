@@ -68,7 +68,7 @@ weapons.
 | Targeting laser | New | Laser guidance link | Yes | 78 |
 | Twin laser | New | Damage falls when one tube is lost | Yes: plain, infrared, pulse and pulse infrared | 78 |
 | Light and heavy-duty flamethrowers | New | Own maximum ranges | Data | 78 |
-| Delayed-blast cloud | New | Smoke cloud that explodes two phases later | No | 79 |
+| Delayed-blast cloud | New | Smoke cloud that explodes two phases later | Yes | 79 |
 | Flame cloud ejector, two sizes | New | Cloud that ignites, damages every exposed part and leaves smoke | Yes | 79 |
 | Gas streamers: flame, smoke, paint, tear gas | New | Long narrow cloud from an aimed dropped weapon | Yes | 79 |
 | Heavy-duty smoke, paint, oil and flaming oil | New | Larger counters | Part | 79 |
@@ -152,7 +152,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Standing weapon mount | New | Exposed gunner, half-circle arc, sunroof or open top | No | 84 |
 | Laser guidance link | New | Laser hit first, then a separate roll per rocket | Yes | 83 |
 | Radar-seeking rockets | New | Radar rules | No | 83 |
-| Laser battery | New | Second power store beside the plant | No | 83 |
+| Laser battery | New | Power supply for beams and electronics | Part: combustion vehicles, including recharging. No separate electric vehicle reserve | 83 |
 | Bomb rack | New | Aircraft (#28) | No | 82 |
 | Component armor | New | Armor around one internal component | Part: weapons, linked sets of identical weapons and the plant; not on cycles or sidecars, no repair | 85 |
 | Fire insulation for components | New | Fire and flame damage by component | Part | 86 |
@@ -187,12 +187,12 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Infrared sight | New | Removes night penalties; draws power | Yes; power is drawn on trips | 89 |
 | Rocket boosters; jump jets | New | One-use acceleration by weight; climb rate in the air | No | 89, 91 |
 | Ramming bomb | New | Explosion sized by spaces, damage by distance | No | 89–90 |
-| Radar, long-range radar, detector, jammer | New | Radar rules; power drain over time | Part: the two radar sets, and the detector and jammer against radar-guided missiles; no spotting at a distance | 90 |
+| Radar, long-range radar, detector, jammer | New | Radar rules; power drain over time | Part: both sets, jammer power in encounters, detection and jamming of homing and automatic targeting radar. No long-distance spotting or detector-linked fire | 90 |
 | Paint-proof windshield | New | Exemption from paint clouds | Yes | 90 |
 | Sealed crew compartment | New | Air supply; gas protection until armor is breached | No | 90 |
 | Training paint ammunition | New | Rounds that do no damage | Yes | 90 |
 | Radio detonator; remote control | New | Remote actions on a to-hit roll | No | 90–91 |
-| Side door, solar panel, stealth equipment, tinted windows, weapon timer | New | One small rule each | Part: solar panel, land vehicle stealth and tinted windows | 91–92 |
+| Side door, solar panel, stealth equipment, tinted windows, weapon timer | New | One small rule each | Part: solar panel, land vehicle stealth, tinted windows and weapon timer | 91–92 |
 | Surge protector | New | Saves the parts lost with the power plant; no software roll | Yes | 88, 92 |
 
 ## Personal equipment

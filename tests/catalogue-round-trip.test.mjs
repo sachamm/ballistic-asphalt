@@ -98,6 +98,18 @@ test("the catalogue holds exactly the checked entries, with the checked numbers 
   }
 });
 
+test("the jammer keeps its unfinished minute across a vehicle save and reopen",async()=>{
+  const {car}=host("radarJammer");
+  await install(car,"radarJammer");
+  await command("build",car);
+  const meter={encounter:"arena",through:413,phases:299};
+  car.system.turnState={jammer:{encounter:"arena",on:true},jammerUse:{...meter}};
+  await reopen(car);
+  assert.deepEqual(car.system.turnState.jammerUse,meter);
+  assert.equal(car.system.turnState.jammer.on,true);
+  assert.ok(car.items.contents.some(item=>item.system.kind==="radarJammer"&&item.system.requiresPlant));
+});
+
 test("every vehicle entry keeps its cost, weight and spaces through design, crew, build, saving, reopening and service",async()=>{
   let repaired=0,refitted=0;
   for(const {key,values} of rows(VEHICLE_ENTRIES)) {
@@ -133,7 +145,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     assert.deepEqual(totals(car),crewed,`${key} taken off and refitted`);
     assert.deepEqual(numbers(car.items.at(-1).system),installed,`${key} Item refitted`);
   }
-  assert.deepEqual([repaired,refitted],[173,304]);
+  assert.deepEqual([repaired,refitted],[173,305]);
 });
 
 test("a retractable guard pair keeps its numbers through the same steps",async()=>{
