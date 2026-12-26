@@ -28,6 +28,7 @@ export function vehicleDamageRecord(actor) {
   return {
     armor:armor(actor.system.armor,bodyFacings(actor.system.design?.body)),
     sidecarArmor:armor(actor.system.sidecarArmor),
+    ...(actor.system.design?.bedBox?{bedBoxArmor:armor(actor.system.bedBoxArmor)}:{}),
     components:Object.fromEntries(components.map(item=>[item.id,item.system.durability.value])),
     wheelguards:Object.fromEntries(guards.map(item=>[item.id,{corner:item.system.guardCorner??"",plastic:item.system.guardFake?0:item.system.guardArmor?.value??0,metal:item.system.guardMetal?.value??0}])),
     // Keyed by position rather than listed, so the saved encounter holds no list here.

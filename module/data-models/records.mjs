@@ -111,6 +111,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         bed: new StringField({initial: "", blank: true}),
         // Doors in the back of a truck's cab, into its bed (p. 61).
         cabDoors: flag(),
+        // Small armored weapon box on the back of an open bed (p. 62).
+        bedBox: flag(),
         sidecar: new StringField({initial: "", blank: true}),
         sidecarSide: new StringField({initial: "right", choices: ["left", "right"]}),
         sidecarSuspension: new StringField({initial: "light", choices: ["light", "improved", "heavy", "offroad"]}),
@@ -126,6 +128,9 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         RECORD_FACINGS.map(side => [side, new SchemaField({value: count(),max: count(),metal: count(),metalMax: count()})])
       )),
       sidecarArmor: new SchemaField(Object.fromEntries(
+        ["front", "rear", "left", "right", "top", "underbody"].map(side => [side, new SchemaField({value: count(),max: count(),metal: count(),metalMax: count()})])
+      )),
+      bedBoxArmor: new SchemaField(Object.fromEntries(
         ["front", "rear", "left", "right", "top", "underbody"].map(side => [side, new SchemaField({value: count(),max: count(),metal: count(),metalMax: count()})])
       )),
       notes: text()

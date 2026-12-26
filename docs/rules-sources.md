@@ -11105,8 +11105,7 @@ recommendation on edge cases.*
      half of a bus or a trailer only.
 
 **Not built, before a truck can be offered.**
-- The tipping bed's raising and lowering, and the armored box on an open bed (weapons on an open bed are
-  refused until then).
+- The tipping bed's raising and lowering.
 - Weapon pods on a cab or a bed, and a check of every other accessory against a truck (bunks among them).
 - The designer and sheet controls, and the paid services for a truck's tires, plant and bed.
 
@@ -11160,6 +11159,33 @@ standing instruction of 2026-12-25 on edge cases.
      does to it, is left to the GM for now: counters for dropped cargo are not built (issue #593).
 203. *Doors in the back of a cab* are a price on a truck with a bed, with no weight and no space. They are
      allowed with a tank bed, which the page only advises against. No rule in play reads them.
+
+## Armored weapon box on an open bed, December 26, 2026 (Issue #28)
+
+Compendium 1990 p. 62. Trucks stay unoffered (`TRUCKS_OFFERED`). The readings below were decided under Sacha's
+standing instruction of 2026-12-25 on edge cases.
+
+Rules: `module/rules/oversized.mjs` (`openBedBoxSums`, `OPEN_BED_BOX_SPACES`, `OPEN_BED_BOX_ARMOR`),
+`module/rules/construction.mjs`, `module/rules/combat.mjs`, `module/rules/record-locks.mjs`, `module/rules/terrain.mjs`.
+Service: `module/services/gameplay.mjs`, `module/services/debris-production.mjs`.
+Tests: `tests/truck-construction.test.mjs`, `tests/truck-hits.test.mjs`.
+
+208. *Six places at $11 and 5 lb a point.* An open bed with `design.bedBox` holds a separate six-facing armor block
+     (`system.bedBoxArmor`: front, rear, left, right, top, underbody), distinct from the open bed's own underbody
+     armor (`underbodyBack`, $30 and 14 lb/pt). The box itself carries no separate base price or weight. Its armor
+     uses the cab's armor type and metal finish (metal at 5× weight = 25 lb/pt and `metalCost`, without the cab's
+     sloped-armor cost factor, carrying readings 179 and 180 on).
+209. *Up to six spaces of defensive weaponry.* Weapons on an open bed require `bedBox: true` and are capped at six
+     spaces total (counting extra magazines and component armor/insulation, as on any bed). They take space from the
+     open bed's 20 safe spaces alongside loose cargo (only loose cargo spills in `openBedSpill`). Mounting on
+     `bedFront` and mounting a turret remain refused.
+210. *Separate target and damage path.* An ordinary hit on an open bed reaches exposed loose cargo (through
+     `underbodyBack` from below, or unarmored from sides/rear/top) and never bypasses the armored box to strike its
+     weapons. Attacks with `targetType: "bedBox"` (location modifier 0, no truck side size bonus, no cab slope
+     modifier, off-facing -2 outside the box face's arc) or GM `damage` with `bedBox: true` strike `bedBoxArmor` on
+     the hit face, cross only the box's weapons, and exit through the opposite box face. Vehicle fire burns 1 point
+     from each box face at phase 5, `bedBoxArmor` is locked after build in `installedArmor`, and lost box armor
+     counts in phase debris baselines.
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
