@@ -121,13 +121,13 @@ test("in play only half of what gets past the armor, rounded up, reaches the par
   await f.fire();const end=await f.next();
   assert.match(end,/B: 3 damage to front; armor absorbed 2; 1 penetrated/);
   assert.equal(other.b.system.armor.front.value,0);
-  assert.deepEqual(other.b.items.map(item=>[item.name,item.system.durability.value]),[["Power unit",9]]);
+  assert.deepEqual([...other.b.items].map(item=>[item.name,item.system.durability.value]),[["Power unit",9]]);
   resetGameplay();
   // With no front armor all 3 get past, and 2 go on.
   let bare;const g=await armed("rear",()=>{bare=behind();return {...bare,ready:()=>{bare.b.system.armor.front.value=0;}};});
   await g.fire();
   assert.match(await g.next(),/B: 3 damage to front; armor absorbed 0; 2 penetrated/);
-  assert.deepEqual(bare.b.items.map(item=>[item.name,item.system.durability.value]),[["Power unit",8]],"the power unit loses 2 of its 10");
+  assert.deepEqual([...bare.b.items].map(item=>[item.name,item.system.durability.value]),[["Power unit",8]],"the power unit loses 2 of its 10");
 });
 
 test("a world that has not allowed the Compendium does not sell it",async()=>{
