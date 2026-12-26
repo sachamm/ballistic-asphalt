@@ -31,6 +31,17 @@ test("component loss fires the connected weapon once even for successive hits",a
   assert.equal(watched.system.durability.value,1);
   assert.equal(w.system.ammunition.value,9);assert.equal(scene.drawings.length,1);
 });
+test("the hit destroying a watched part can fire a forward gun",async()=>{
+  const {a,watched,wire}=await rig(),q=driver("Other"),b=vehicle("Target",q);
+  game.actors.push(q,b);token(b,500,200,180);
+  await gun(a);const reply=a.items.at(-1);reply.system.toHit=2;
+  await wire({members:[reply.id]});
+  await command("build",a);await command("build",b);await command("start");
+  saved.pending.push({actorUuid:a.uuid,weapon:true,amount:3,side:"front",travelHeading:0,directItemId:watched.id});
+  const report=await command("next");
+  assert.equal(watched.system.durability.value,0);
+  assert.equal(reply.system.ammunition.value,19,report);assert.equal(b.system.armor.front.value,17);
+});
 test("deadman switch ignores a conscious injury, then fires on unconsciousness",async()=>{
   const {p,w,start,hit}=await rig("deadmanSwitch");await start();
   hit();await command("next");assert.equal(p.system.health.value,2);assert.equal(w.system.ammunition.value,10);

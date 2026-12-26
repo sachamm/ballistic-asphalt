@@ -3649,7 +3649,10 @@ async function advancePhase(user,payload) {
       summaries.push(actor.name+": check jammer use with the GM before continuing.");
     }
   }
-  if(watched.length)await settleQueue();
+  if(watched.length) {
+    await answerLosses(watched,state,summaries);
+    watched=watchLosses(state);
+  }
   const previousTurn=state.turn;
   Object.assign(state,nextPhase(state),{movementStarted:false,cycleBladePasses:[],explosionReminders:{},explosionPending:{}});
   for(const [vehicle,until] of Object.entries(state.collapseTraps??{})){
@@ -6987,7 +6990,8 @@ async function answerLosses(watched,state,reports) {
         reports.push(...lines.map(line=>trigger.name+": "+line));
       }
     } catch(error) {
-      if(error?.committed||!encounterHolds(state))throw error;
+      if(error?.committed||!encounterHolds(state))
+        throw Object.assign(new Error("The triggering change was saved. Do not repeat it. Check the automatic response with the GM. "+failureText(error)),{committed:true});
       gmNotice(actor.name+", "+trigger.name+": "+failureText(error));
       reports.push(actor.name+": check the sensor response with the GM.");
     }

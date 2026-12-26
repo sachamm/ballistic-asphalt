@@ -51,6 +51,16 @@ test("built range change is an Easy job on one round",async()=>{
   await set(8,1);assert.equal(distanceRows(w)[1].range,8);
   assert.equal(a.system.service.log.at(-1).cost,0);assert.ok(a.system.service.minutes>0);
 });
+test("a selected spare magazine fires at its own distance and leaves the primary untouched",async()=>{
+  const {a,w,set,fire,payload}=await car("microLauncherDistanceSmoke");
+  w.system.magazines=[{id:"spare",ammunition:{value:10,max:10},rounds:[]}];
+  w.system.magazineSwitch=true;w.system.selectedMagazine="spare";
+  await set(2);await command("refitGear",a,{...payload,feed:"spare",range:6});
+  await command("build",a);await command("start");
+  assert.match(await fire(),/at 6 inches/);
+  assert.equal(w.system.magazines[0].ammunition.value,9);
+  assert.equal(w.system.ammunition.value,10);assert.equal(distanceRows(w)[0].range,2);
+});
 test("paid append preserves existing distances and defaults new rounds to three",async()=>{
   const {a,w,set}=await car("launcherDistanceSmoke");
   await set(6,1);await command("build",a);w.system.ammunition.value=9;
