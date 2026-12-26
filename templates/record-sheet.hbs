@@ -360,12 +360,11 @@
           {{#if armed}}<button type="button" data-action="switchBumper" data-item-id="{{id}}" data-arm="false">Switch off</button>
           {{else}}{{#unless broken}}<button type="button" data-action="switchBumper" data-item-id="{{id}}" data-arm="true">Arm trigger</button>{{/unless}}{{/if}}
         {{else}}
-          {{#unless armed}}
+          <p>Save with no weapons selected to disconnect. The trigger needs armor on its facing.</p>
           <label>Contact facing<select>{{#each sides}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{value}}</option>{{/each}}</select></label>
           {{#each guns}}<label><input type="checkbox" data-bumper-gun value="{{id}}" {{#if checked}}checked{{/if}}> {{name}} ({{mount}})</label>
           {{else}}<p>Install a weapon suitable for automatic fire.</p>{{/each}}
-          {{#if guns.length}}<button type="button" data-action="connectBumper" data-item-id="{{id}}">Save bumper connections</button>{{/if}}
-          {{/unless}}
+          <button type="button" data-action="connectBumper" data-item-id="{{id}}">Save connections and switch off</button>
         {{/if}}
       </div>
       {{/each}}

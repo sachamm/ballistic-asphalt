@@ -12890,7 +12890,9 @@ and either a radar set or infrared sight. A motorcycle needs its sidecar attache
   single damage point to record its loss with the last plastic or metal armor
   on its facing. Choose a front, rear or side position, including the matching
   side section of a long body. Cycles have only the two end positions.
-- Wire one or more individual weapons between encounters. Switches on the same
+- An unwired switch can stay installed. Saving connections between encounters
+  switches the trigger off, including when clearing stale wiring. Arming requires
+  one or more individual weapons. Switches on the same
   facing must control different weapons. Each change from off to armed or back
   takes one crew firing action in play. Firing on contact takes no further action.
 - On a new collision between vehicles, take the contact faces from the collision

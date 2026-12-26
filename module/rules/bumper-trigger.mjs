@@ -15,14 +15,14 @@ const bare=face=>face&&face.value===0&&(face.metal??0)===0;
 export const brokenBumpers=(vehicle,items)=>items.filter(item=>bumperTrigger(item)&&
   item.system.durability.value>0&&bare(vehicle.armor?.[item.system.mount])).map(item=>item.id);
 
-export function checkBumper(vehicle,items,trigger,side,members) {
+export function checkBumper(vehicle,items,trigger,side,members,{allowEmpty=false}={}) {
   if(!bumperTrigger(trigger)||(trigger.system.quantity??1)!==1)throw new Error("Choose one installed bumper trigger.");
   if(!bumperSides(vehicle.design.body).includes(side))throw new Error("Choose an outside bumper facing available to this vehicle.");
-  if(!Array.isArray(members)||!members.length||new Set(members).size!==members.length)
-    throw new Error("Choose at least one weapon and connect each weapon once.");
+  if(!Array.isArray(members)||(!allowEmpty&&!members.length)||new Set(members).size!==members.length)
+    throw new Error("Arming a bumper trigger requires at least one weapon. Connect each weapon only once.");
   for(const id of members) {
     if(typeof id!=="string"||!responseWeapon(items.find(item=>item.id===id),vehicle,items))
-      throw new Error("Choose an installed weapon that can fire automatically.");
+      throw new Error("Rewire the "+side+" bumper trigger. Choose an installed weapon that can fire automatically or clear the connection.");
     if(items.some(other=>other!==trigger&&bumperTrigger(other)&&other.system.mount===side&&other.system.linkMembers?.includes(id)))
       throw new Error("A weapon can answer only one bumper trigger on this facing.");
   }

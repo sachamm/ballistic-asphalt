@@ -9,14 +9,15 @@ import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 export async function connectBumper(actor,{itemId,side,members},state) {
   if(state.active)throw new Error("Wire bumper triggers between encounters.");
   if(actor.type!=="vehicle")throw new Error("Choose a vehicle.");
-  requireAllowedSource("Bumper trigger",BUMPER_SOURCE,worldPublications());
+  if(members?.length)requireAllowedSource("Bumper trigger",BUMPER_SOURCE,worldPublications());
   const trigger=actor.items.get(itemId);
-  checkBumper(actor.system,actor.items.contents,trigger,side,members);
-  if(trigger.system.triggerArmed)throw new Error("Switch off the bumper trigger before rewiring it.");
-  const result=await confirmedWrite(()=>trigger.update({"system.mount":side,"system.linkMembers":members}),
-    ()=>trigger.system.mount===side&&JSON.stringify(trigger.system.linkMembers)===JSON.stringify(members));
+  checkBumper(actor.system,actor.items.contents,trigger,side,members,{allowEmpty:true});
+  // Saving the wiring in the workshop also makes a previously armed unit safe.
+  const result=await confirmedWrite(()=>trigger.update({"system.mount":side,"system.linkMembers":members,"system.triggerArmed":false}),
+    ()=>trigger.system.mount===side&&trigger.system.triggerArmed===false&&JSON.stringify(trigger.system.linkMembers)===JSON.stringify(members));
   if(!result.saved)throw new Error("Bumper trigger wiring was not confirmed saved.");
-  return actor.name+": "+side+" bumper trigger connected to "+members.map(id=>actor.items.get(id).name).join(", ")+".";
+  const wiring=members.length?"connected to "+members.map(id=>actor.items.get(id).name).join(", "):"disconnected";
+  return actor.name+": "+side+" bumper trigger "+wiring+" and switched off.";
 }
 
 export async function switchBumper(actor,{itemId,armed},state,person) {

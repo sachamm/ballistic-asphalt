@@ -103,6 +103,30 @@ test("cycles take end triggers only and separate switches cannot share a gun on 
   assert.deepEqual(bumperShots(a.system,a.items.contents,"front","now"),[second]);
 });
 
+test("a new unwired trigger can be built but cannot be armed",async()=>{
+  const {a}=await crossing({start:false});
+  const unit=await fit(a);
+  await command("build",a);
+  await command("start");
+  await assert.rejects(command("switchBumper",a,{itemId:unit.id,armed:true}),/at least one weapon/);
+  assert.equal(unit.system.triggerArmed,false);
+});
+
+test("after an encounter the workshop can rewire an armed trigger and clear stale connections",async()=>{
+  const {a,left,first}=await crossing();
+  await command("end");
+  assert.equal(left.system.triggerArmed,true);
+  const wire=members=>command("connectBumper",a,{itemId:left.id,side:"left",members});
+  await wire([first.id]);
+  assert.equal(left.system.triggerArmed,false);
+  assert.equal(left.system.mount,"left");
+  first.system.location="cargo";
+  await assert.rejects(command("build",a),/Rewire the left bumper trigger/);
+  await wire([]);
+  assert.deepEqual(left.system.linkMembers,[]);
+  await command("build",a);
+});
+
 test("a crew member spends one action on each change, including disarming",async()=>{
   const {a,p,toggle,left,first}=await crossing();
   assert.equal(p.system.lastFired,saved.id+":1");
