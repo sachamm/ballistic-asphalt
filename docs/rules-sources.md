@@ -12443,7 +12443,7 @@ speed changes. A crash from anything else keeps page 17's timing.
 - *Our readings.* Tires lost to the braking itself are part of the speed change, so a crash they cause has the same
   timing. If the slower vehicle has no movement left in that phase, the crash waits for the next phase it moves: page 8
   lets nothing move in a phase the chart doesn't give it. A worse crash already waiting is kept, with its own timing.
-  A worse crash from another cause, before the vehicle moves, replaces the braking crash and follows page 17.
+  One at least as bad from another cause, before the vehicle moves, replaces the braking crash and follows page 17.
 - *Fights under way.* Each crash carries the phase it starts in (`notBefore`), and the game still goes by the saved
   one. A braking crash saved under the old timing finishes under it: a straight move in the braking phase, then the
   crash once. Nothing is migrated.

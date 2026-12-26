@@ -8,14 +8,12 @@
 // about order only, not whether a particular move is legal.
 import {participantMovementLeft} from "./encounter-readiness.mjs";
 import {pedestrianSpeed} from "./pedestrians.mjs";
-import {choosesBefore,driverReflexes,movementHeld,movesBefore} from "./movement-order.mjs";
+import {choiceRank,choosesBefore,driverReflexes,movementHeld,movesBefore} from "./movement-order.mjs";
 
 const onFoot=actor=>actor.type==="driver";
 // The speed the movement order compares, as the services read it.
 export const orderSpeed=actor=>onFoot(actor)?pedestrianSpeed(actor.system):Math.abs(actor.system.speed);
 
-// Who is listed first at one speed: the driver still to choose, best reflexes first.
-const choiceRank=mover=>mover.held||typeof mover.reflexes!=="number"?-1000:mover.reflexes;
 
 // `participants` are the encounter's participant records in encounter order,
 // as {uuid,name,type,system}; records that no longer resolve are omitted, as

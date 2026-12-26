@@ -86,6 +86,8 @@ test("the refusal names whoever goes first of all, whatever the encounter order"
   assert.deepEqual(refuse(mover("Bravo",40,6),mover("Fast",60,1)),["movement-order","Fast"]);
   assert.deepEqual(refuse(mover("Bravo",40,6),mover("Walker",40,0,true)),["movement-order","Walker"]);
   assert.deepEqual(refuse(mover("Mid",40,4),mover("Top",40,6)),["movement-choice","Top"]);
+  const top=mover("Top",60,6),others=[mover("None",60,NO_REFLEXES),mover("Old",60,REFLEXES_UNRECORDED),{...mover("Held",60,9),held:true},mover("Low",60,2)];
+  for(let at=0;at<=others.length;at++)assert.deepEqual(refuse(...others.slice(0,at),top,...others.slice(at)),["movement-order","Top"]);
 });
 
 test("changing speed ends a hold: the choice at the new speed is a new one",async()=>{
