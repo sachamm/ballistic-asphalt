@@ -28,7 +28,14 @@ export function applyPracticeRequestState(root,state) {
   const status=root.querySelector("[data-practice-status]"),error=root.querySelector("[data-practice-error]");
   const locked=state.pending||state.sent;
   if(busy){if(state.pending)busy.setAttribute("aria-busy","true");else busy.removeAttribute("aria-busy");}
-  if(button)button.disabled=locked;
+  if(button) {
+    // A disabled button loses keyboard focus to the page, where Foundry takes
+    // Tab for the canvas while a scene is on view. Hold focus on the status
+    // line, inside the window, until the request settles (#186).
+    const held=locked&&!button.disabled&&root.ownerDocument?.activeElement===button;
+    button.disabled=locked;
+    if(held&&status){status.tabIndex=-1;status.focus?.({preventScroll:true});}
+  }
   if(status)status.textContent=state.status;
   if(error)error.textContent=state.error;
 }

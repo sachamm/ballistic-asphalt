@@ -46,6 +46,7 @@
 .ballistic-asphalt .record-body :is(button,input,select,textarea,summary,[data-focus-key],.ba-banner) { scroll-margin-block: 8px; transition: none; }
 /* Two adjoining opaque bands remain distinct on light and dark surfaces. */
 .ballistic-asphalt .record-body :is(button,input,select,textarea,summary,[data-focus-key]):focus-visible,
+.ballistic-asphalt .record-body [data-practice-status]:focus,
 .ballistic-asphalt .record-body .ba-banner:focus { outline: 3px solid #faf2de; outline-offset: 3px; box-shadow: 0 0 0 3px #202936; }
 /* A window whose content scrolls but holds nothing focusable (a busy practice window at high zoom) is itself a Tab stop. */
 .ballistic-asphalt:where(.application,.record-sheet,#ba-practice-setup):not(.minimized) > .window-content:focus-visible { outline: 3px solid #faf2de; outline-offset: -3px; box-shadow: inset 0 0 0 6px #202936; }
@@ -114,6 +115,7 @@
   .ballistic-asphalt .record-body :is(input,select,textarea):disabled { color: GrayText; border-color: GrayText; border-style: dashed; }
   .ballistic-asphalt .record-body button:focus,
   .ballistic-asphalt .record-body :is(button,input,select,textarea,summary,[data-focus-key]):focus-visible,
+  .ballistic-asphalt .record-body [data-practice-status]:focus,
   .ballistic-asphalt .record-body .ba-banner:focus { outline: 3px solid Highlight; outline-offset: 3px; box-shadow: none; }
   .ballistic-asphalt:where(.application,.record-sheet,#ba-practice-setup):not(.minimized) > .window-content:focus-visible { outline: 3px solid Highlight; outline-offset: -3px; box-shadow: none; }
   .ballistic-asphalt > p.ba-error { color: CanvasText; background: Canvas; border-inline-start: 3px solid CanvasText; }
