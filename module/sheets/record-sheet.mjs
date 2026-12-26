@@ -2203,7 +2203,7 @@ function recordSheet(Base) {
       const tripStatus=tripError||(trip?`GM-recorded departure mass: ${trip.mass} lb; ordinary collision damage modifier ${tripDmLabel}.`:'No departure mass recorded. Ordinary collisions use the legacy design estimate with full magazines.');
       const equipmentLabels=itemActionLabels(document.items?.contents.filter(item=>item.type==="weapon")??[],{noun:"Weapon",fallback:"Unnamed weapon"});
       const linkLabelItems=document.items?.contents.filter(item=>item.type==="weapon"||LINK_KINDS.includes(item.system.kind)||deploymentMechanism(item))??[];
-      const linkableItems=linkLabelItems.filter(item=>item.system.location!=="cargo");
+      const linkableItems=linkLabelItems.filter(item=>item.system.location!=="cargo"&&!item.system.pintle);
       const linkLabels=itemActionLabels(linkLabelItems,{noun:"Equipment",fallback:"Unnamed equipment"});
       // Classic p. 58: only the owner or GM can tell a decoy ram face from a real one.
       const inspector=equipmentInspector(document,game.user);
@@ -2298,7 +2298,7 @@ function recordSheet(Base) {
         // Leave the removal control available when a draft edit invalidates the fitting.
         pintles:vehicle&&inspector?document.items.filter(item=>item.type==="weapon"&&(item.system.pintle||
           !state.active&&!document.system.initialized&&mayAddEquipment(document,game.user)&&worldPublications().has(PINTLE_SOURCE.publication)&&
-          (sunroofOf(document.items.contents)||convertibleOf(document.items.contents))&&!pintleOf(document.items.contents)&&pintleCandidate(item)))
+          (sunroofOf(document.items.contents)||convertibleOf(document.items.contents))&&!pintleOf(document.items.contents)&&pintleCandidate(item,document.items.contents)))
           .map(({id,name,system:d})=>({id,name,fitted:d.pintle,editable:!state.active&&!document.system.initialized&&mayAddEquipment(document,game.user),
             facing:d.mount,price:150*d.spaces,weight:20*d.spaces,shield:d.tripodShield,dp:d.durability.value})):[],
         weaponCovers:vehicle&&inspector?

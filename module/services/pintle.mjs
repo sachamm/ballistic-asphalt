@@ -16,8 +16,8 @@ export async function configurePintle(actor,{itemId,fitted,shield=0},state,allow
   if(fitted) {
     requireAllowedSource("Standing mount",PINTLE_SOURCE,worldPublications());
     if(!Number.isInteger(shield))throw new Error("Choose a whole number of gunshield points.");
-    if(!pintleCandidate(weapon))throw new Error("Choose an exposed one- or two-space vehicle weapon.");
-    const items=actor.items.contents.map(item=>item.id===itemId?{type:"weapon",system:{...item.system,pintle:true,tripodShield:{max:points}}}:item);
+    if(!pintleCandidate(weapon,actor.items.contents))throw new Error("Choose an unlinked, exposed one- or two-space vehicle weapon.");
+    const items=actor.items.contents.map(item=>item.id===itemId?{id:itemId,type:"weapon",system:{...item.system,pintle:true,tripodShield:{max:points}}}:item);
     const [error]=pintleHardware(items).errors;
     if(error)throw new Error(error);
   }

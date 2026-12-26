@@ -217,6 +217,7 @@ export function linkedWeapons(items,rootId,{trike=false,operational=false,aimedW
     if(done.has(id))return done.get(id);
     const item=byId.get(id);if(!item)throw new Error("A linked item is missing; configure the link again.");
     if(item.system.location==="cargo")throw new Error("Install linked equipment before firing it.");
+    if(item.type==="weapon"&&item.system.pintle)throw new Error("Fire the standing mount separately by hand.");
     if(item.type==="weapon")return {item,weapons:[item],children:[]};
     if(withMechanisms&&deploymentMechanism(item))return {item,weapons:[],children:[]};
     if(!LINK_KINDS.includes(item.system.kind))throw new Error("Links can contain weapons or other weapon links only.");

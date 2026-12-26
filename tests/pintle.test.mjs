@@ -83,6 +83,28 @@ test("shield intercepts an aimed hit before weapon DP, leaving the car untouched
   await phases(1);
   assert.deepEqual([w.system.tripodShield.value,w.system.durability.value,car.system.armor.front.value],[0,2,20]);
 });
+for(const linkedFirst of [false,true])test("standing weapons and links exclude each other, link first = "+linkedFirst,async()=>{
+  const {car,w,fit}=await setup({start:false});
+  await gun(car);
+  const second=car.items.at(-1);
+  await command("preset",car,{preset:"weaponLink"});
+  const link=car.items.at(-1),connect=()=>command("configureLink",car,{itemId:link.id,members:[w.id,second.id]});
+  if(linkedFirst){
+    w.system.link="legacy";
+    await assert.rejects(fit(),/unlinked/);
+    w.system.link="";
+    await connect();
+    await assert.rejects(fit(),/unlinked/);
+    await command("magazine",car,{itemId:link.id,operation:"fitShared"});
+    await assert.rejects(fit(),/unlinked/);
+    w.system.pintle=true;
+    assert.match(construction({items:car.items.contents}).errors.join(),/unlinked/);
+  }else{
+    await fit();
+    await assert.rejects(connect(),/standing mount/);
+  }
+});
+
 test("a standing dropper needs the gunner and cannot be triggered remotely",async()=>{
   const {w,car,fire,stance}=await setup();
   Object.assign(w.system,{kind:"smoke",mount:"rear"});
