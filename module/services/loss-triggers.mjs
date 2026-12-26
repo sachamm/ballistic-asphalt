@@ -2,6 +2,7 @@
 import {checkSensor,lossTrigger,monitor,signalledWeapons,sensorTargets,LOSS_SOURCE} from "../rules/loss-triggers.mjs";
 import {responseWeapon} from "../rules/laser-web.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
+import {confirmedWrite} from "./evening-out.mjs";
 import {worldPublications} from "./publications.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 
@@ -20,10 +21,13 @@ export function triggerRows(actor) {
 
 export async function wireTrigger(actor,{itemId,target,members},state) {
   if(state.active)throw new Error("Wire sensors between encounters.");
+  if(actor.type!=="vehicle")throw new Error("Choose a vehicle.");
   const trigger=actor.items.get(itemId);
   checkSensor(trigger,actor.system,actor.items.contents,person,target,members);
   if(target)requireAllowedSource(trigger.name,LOSS_SOURCE,worldPublications());
-  await trigger.update({"system.watchTarget":target,"system.linkMembers":members});
+  const result=await confirmedWrite(()=>trigger.update({"system.watchTarget":target,"system.linkMembers":members}),
+    ()=>trigger.system.watchTarget===target&&JSON.stringify(trigger.system.linkMembers)===JSON.stringify(members));
+  if(!result.saved)throw new Error("Trigger wiring was not confirmed saved.");
   return trigger.name+(target?" connected.":" disconnected.");
 }
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {chuteBraking,chuteErrors,chuteSpace,liveChute,openChute} from "../rules/drag-chute.mjs";
+import {flameHit} from "../rules/fire-insulation.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {startCrewOperation} from "./crew-operation.mjs";
@@ -14,7 +15,7 @@ export async function turnChute(actor,state) {
 
 export async function operateChute(actor,person,token,state,payload,{tokenPose,blockers,placeField,levelData,roll}) {
   const items=actor.items.contents,item=liveChute(items),turn=fireTurnKey(state);
-  if(!item||item.id!==payload.itemId||chuteErrors({...actor.system.design,items}).length)
+  if(actor.system.destroyed||!item||item.id!==payload.itemId||chuteErrors({...actor.system.design,items}).length)
     throw new Error("Choose an intact, installed rear chute.");
   const prior=item.system.chuteState,release=payload.release===true;
   if(prior!==(release?"open":"packed"))throw new Error("Check the chute's current state.");
@@ -63,10 +64,10 @@ export async function interceptChute(actor,hit,progress,roll) {
   const base=stepBase(actor,read),dice=stepDice(progress,key,roll);
   const face=direct?null:(await dice("1d6")).total;
   await dice.save();
-  const proof=unit.kind==="fireproofChute"&&(hit.flamethrower||hit.flameWeapon);
+  const proof=unit.kind==="fireproofChute"&&flameHit(hit);
   const loss=proof||open&&!hit.chuteArea||face>2?0:1;
   const result={loss,report:(face?"Rear chute roll "+face+". ":"")+(loss?"Chute destroyed.":"Chute unaffected.")};
-  await stepUpdate(actor,progress,key,loss?{items:[itemChange(unit.id,{"system.durability.value":0})]}:{},
+  await stepUpdate(actor,progress,key,loss?{items:[itemChange(unit.id,{"system.durability.value":0,"system.chuteState":"packed"})]}:{},
     "Drag chute damage",result,base);
   return result;
 }

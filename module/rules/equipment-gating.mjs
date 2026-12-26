@@ -28,6 +28,7 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   remoteIgnition: "Pair a transmitter and send remote ignition commands",
   rammingBomb: "Detonate selected units together or connect them to a bumper trigger",
   rocketBooster: "Set the fixed burn and fire rocket boosters or jump jets",
+  operateChute: "Deploy or cut loose a drag chute",
   lossTrigger: "Wire a weapon to component damage or crew loss",
   bumperTrigger: "Wire a bumper trigger and switch it with a firing action",
   antiTheft: "Connect and arm anti-theft dischargers",
