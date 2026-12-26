@@ -2426,12 +2426,14 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
   const shell = !prepared && await interceptWindShell(actor,hit,state,progress,windShellDeps);
   if (!shell) return damagePastShell(actor,hit,state,prepared,progress);
   if (shell.remaining) {
-    const excess = {...hit,amount:shell.remaining,controlAmount:hit.controlAmount??hit.amount};
+    const excess = {...hit,amount:shell.remaining,controlAmount:hit.controlAmount??hit.amount,
+      ...(shell.spentFireproof?{fireproofLess:0}:{})};
     return `${shell.report} ${await damagePastShell(actor,excess,state,prepared,progress)}`;
   }
   const hazard = hit.softOnly ? 0 : damageHazard(hit.controlAmount??hit.amount);
   const control = await hazardOnce(actor,progress,hazard && vehicleDriver(actor,state)?.system.health.value>=2,
-    ()=>applyControl(actor,hazard,2,state,hit.travelHeading,{progress,driven:true}),Boolean(hazard));
+    ()=>applyControl(actor,hazard,2,state,hit.travelHeading,{progress,driven:true,at:hit.controlAt??null,
+      onLoss:hit.onLoss??null,inherit:hit.inherit!==false,surface:hit.surface??null,...(hit.aloft?{aloft:true}:{})}),Boolean(hazard));
   return `${actor.name}: ${shell.report}${control ? " "+control : ""}`;
 }
 async function damagePastShell(actor, hit, state, prepared, progress=null) {

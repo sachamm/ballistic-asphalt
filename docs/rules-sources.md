@@ -15259,7 +15259,12 @@ assembly uses no interior space and leaves the passenger position available.
 Its two damage points cover both sides, above and below, including a direct
 shot at a rider. Further points use the cycle's plastic material factors
 on $10 and 5 lb each, up to 50 lb of lining. The lining extends the same
-pool. The rule gives no separate metal lining profile.
+pool. The rule gives no separate metal lining profile. Apply the selected
+material to the outer lining first. Reflective lining halves laser damage
+rounded down, and fireproof lining spends the incendiary reduction once
+(p. 81). Only actual damage consumes points. The two unlined points
+underneath have neither benefit. Underbody blasts from contact and
+remote mines strike this layer, while wheel hits still go to the tire.
 
 We apply the benefits while latched. Apply the p. 51 speed and mileage
 multipliers once more after any ordinary streamlining, without a second

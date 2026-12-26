@@ -55,6 +55,7 @@ export async function interceptWindShell(actor,hit,state,progress,deps) {
       "Wind shell damage",result);
   }
   let report = hit.softOnly ? "Wind shell stopped the shot." : `Wind shell absorbed ${result.absorbed}.`;
+  if (result.reduced) report += ` Lining reduced damage by ${result.reduced}.`;
   if (result.lost) {
     await deps.refreshPerformance(actor);
     report += ` Destroyed. ${await dropShell(actor,state,deps)}`;

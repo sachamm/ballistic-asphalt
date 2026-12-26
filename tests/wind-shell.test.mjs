@@ -24,10 +24,11 @@ function bike(){
   canvas.scene=scene;
   return {rider,cycle,targetUuid:counter.uuid};
 }
-async function start(){
+async function start(options={}){
   const get=game.settings.get;
   game.settings.get=(s,k)=>k===publicationSettingKey("compendium-2e-1990")?true:get(s,k);
   const setup=bike();
+  Object.assign(setup.cycle.system.design,options);
   await command("build",setup.cycle);
   await command("start");
   return setup;
@@ -136,10 +137,56 @@ test("jettison completes only after a full turn and applies a D3 hazard",async()
   assert.equal(scene.regions.contents.length,1);
 });
 
-test("queued underbody damage reaches the cycle only after exhausting the shell",async()=>{
+test("underbody mine blasts reach the shell but wheel hits and collisions bypass it",()=>{
+  const mine={mine:true,cause:"mine",side:"underbody",amount:4};
+  assert.deepEqual(windShellHit(design,mine),{absorbed:2,lost:true,remaining:2});
+  for(const other of [{tire:0,wheelDamage:true},{collision:true},{side:"left"},{mine:false}]){
+    assert.equal(windShellHit(design,{...mine,...other}),null);
+  }
+});
+
+test("a reflective lining halves laser damage before spending DP and wears out first",async()=>{
+  const {cycle}=await start({armorType:"reflective",windShellArmor:4});
+  const hit=amount=>command("damage",cycle,{weapon:true,side:"left",amount,laser:true});
+  await hit(6);
+  assert.equal(windShellDP(cycle.system.design),3);
+  await hit(1);
+  assert.equal(windShellDP(cycle.system.design),3);
+  await hit(3);
+  assert.equal(windShellDP(cycle.system.design),2);
+  await hit(1);
+  assert.equal(windShellDP(cycle.system.design),1);
+});
+
+for(const [armorType,points,attack] of [
+  ["reflective",1,{amount:10,laser:true}],
+  ["fireproof",2,{amount:8,fireproofLess:2}]
+])
+test(`only excess damage reaches the rider through ${armorType} lining`,async()=>{
+  const {cycle,rider}=await start({armorType,windShellArmor:points});
+  saved.pending.push({actorUuid:cycle.uuid,weapon:true,side:"left",rider:rider.id,...attack,travelHeading:0});
+  await command("next");
+  assert.equal(windShellDP(cycle.system.design),0);
+  assert.equal(rider.system.health.value,1);
+});
+
+test("incendiary reduction applies once and the bare shell gets no material benefit",async()=>{
+  const {cycle}=await start({armorType:"reflectiveFireproof",windShellArmor:2});
+  const hit={weapon:true,side:"underbody",amount:8,fireproofLess:2};
+  assert.equal(windShellHit({...design,armorType:"fireproof"},hit).remaining,6);
+  assert.equal(windShellHit({...design,windShellArmor:2},hit).remaining,4);
+  cycle.system.armor.underbody.value=cycle.system.armor.underbody.max=6;
+  saved.pending.push({actorUuid:cycle.uuid,...hit,travelHeading:0});
+  await command("next");
+  assert.equal(windShellDP(cycle.system.design),0);
+  assert.equal(cycle.system.armor.underbody.value,4);
+});
+
+for(const source of [{weapon:true},{mine:true,cause:"mine",dice:[4]}])
+test(`queued ${source.mine?"mine":"weapon"} damage reaches the cycle only after exhausting the shell`,async()=>{
   const {cycle}=await start();
   cycle.system.armor.underbody.value=cycle.system.armor.underbody.max=6;
-  saved.pending.push({actorUuid:cycle.uuid,weapon:true,side:"underbody",amount:4,travelHeading:0});
+  saved.pending.push({actorUuid:cycle.uuid,...source,side:"underbody",amount:4,travelHeading:0});
   await command("next");
   assert.equal(cycle.system.armor.underbody.value,4);
   assert.equal(windShellDP(cycle.system.design),0);

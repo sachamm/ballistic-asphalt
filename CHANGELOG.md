@@ -47,6 +47,9 @@
   pedestrians, −1 to hand-weapon fire), and portable searchlight ($100, 2 GE,
   4 seconds full intensity at to-hit 7, $5 recharge).
 
+- Underbody mine blasts now hit a latched wind shell. Reflective and
+  fireproof lining reduces eligible damage until the lining wears out.
+
 - A cycle without a sidecar can fit an armored wind shell. It improves
   speed and high-speed handling. Riders can raise, latch or jettison it
   from their sheets. A broken shell leaves debris behind the cycle.
