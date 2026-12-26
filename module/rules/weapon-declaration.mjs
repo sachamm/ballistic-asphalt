@@ -6,6 +6,7 @@
 import {PRESETS} from "../data/equipment.mjs";
 import {weaponType} from "./equipment.mjs";
 import {burstChargeOf} from "./dischargers.mjs";
+import {CORNERS,cornerLabel,isCorner} from "./corner-mounts.mjs";
 import {FACINGS} from "./construction.mjs";
 
 export const DECLARATION_CLASSES=Object.freeze({
@@ -21,7 +22,7 @@ export const DECLARATION_CLASSES=Object.freeze({
 });
 const CLASS_ORDER=Object.keys(DECLARATION_CLASSES);
 export const PORT_CLASSES=Object.freeze(CLASS_ORDER.filter(key=>key!=="unclassified"));
-const LOCATION_ORDER=[...FACINGS,"turret","turretBack"];
+const LOCATION_ORDER=[...FACINGS,...CORNERS,"turret","turretBack"];
 const SORT_ORDER=[...LOCATION_ORDER,"unrecorded"];
 
 // Kinds whose pp. 55-56 heading needs no further evidence.
@@ -80,7 +81,7 @@ function declaredLocation(data) {
   return {mount,sidecar:data.onSidecar===true};
 }
 
-const portLocation=({mount,sidecar})=>`${sidecar?"sidecar ":""}${mount==="unrecorded"?"unrecorded location":mount==="turretBack"?"back turret":mount}`;
+const portLocation=({mount,sidecar})=>`${sidecar?"sidecar ":""}${isCorner(mount)?cornerLabel(mount):mount==="unrecorded"?"unrecorded location":mount==="turretBack"?"back turret":mount}`;
 
 // The declared port of each record, aligned with the input: null for a record
 // that is not declared. Personal and packed weapons are not vehicle weapons.

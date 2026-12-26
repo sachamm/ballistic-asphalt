@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {isBusBody,isTruckCab} from "./oversized.mjs";
+import {cornerMounts} from "./corner-mounts.mjs";
+import {isBusBody,isTruckCab,TRUCKS_OFFERED} from "./oversized.mjs";
 import {isLongBody,purchaseMounts,tallBed} from "./armor-locations.mjs";
 import {isDragster,dragsterTurretBlockedEnd,dragsterTurretBlockedMessage} from "./drag-racing.mjs";
 import {isRacingBody} from "./vehicles.mjs";
@@ -38,7 +39,7 @@ export function turretBlockedEnd(items,design,mount) {
 }
 // Where a bought weapon may go: the body's own mounts, and the back turret on a bus.
 // A truck's cab also takes a weapon on its back when no tall bed stands behind it (`bed` is the design's bed).
-export const vehiclePurchaseMounts=(body,bed="")=>[...purchaseMounts(body).filter(mount=>mount!=="turret"),...(isTruckCab(body)&&!tallBed(bed)?["cabBack"]:[]),"turret",...(isBusBody(body)||isTruckCab(body)?[BACK_TURRET]:[])];
+export const vehiclePurchaseMounts=(body,bed="")=>[...purchaseMounts(body).filter(mount=>mount!=="turret"),...(isTruckCab(body)&&!tallBed(bed)?["cabBack"]:[]),"turret",...(isBusBody(body)||isTruckCab(body)?[BACK_TURRET]:[]),...(isTruckCab(body)&&!TRUCKS_OFFERED?[]:cornerMounts(body,bed))];
 // The armor a shot aimed at a turret must pass: the top, and on a long body the half of the top the turret sits on.
 export const turretFace=(body,place)=>place===BACK_TURRET&&isLongBody(body)?"topBack":"top";
 export const installedTurrets=items=>items.filter(item=>item.system.kind==="turret"&&item.system.location!=="cargo");
