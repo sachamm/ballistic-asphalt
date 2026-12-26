@@ -11176,10 +11176,12 @@ Rules: `module/rules/tipping-bed.mjs`. Service: `module/services/tipping-bed.mjs
      turn raising adds 5 ticks (7 turns from flat to full height) and each turn lowering removes 7 ticks (5 turns
      from full height to flat), so reversing partway stays strictly proportional with no rounding drift.
 206. *Two seconds to spill, ten seconds to empty.* Once the bed reaches the height of two turns of raising (10/35)
-     at the end of turn 2, loose cargo starts spilling; over the next eight turns spent at or above that angle
-     (turns 3 through 10), whole loose cargo items (`insideCargo`, leaving fixed weapons untouched) are marked
-     `dropped` in proportion to elapsed spill turns until every remaining loose item is gone at 10 seconds. Lowering
-     below 10/35 pauses spilling; lowering to flat clears the bed state.
+     at the end of turn 2, loose cargo in the bed (excluding cab overflow cargo past the bed's 30 spaces minus fixed
+     bed weapons, pinned when spilling begins) starts spilling; over the next eight turns spent at or above that
+     angle (turns 3 through 10), whole loose bed items (`insideCargo`, leaving fixed weapons and cab cargo untouched)
+     are marked `dropped` in proportion to elapsed spill turns until every remaining loose bed item is gone at 10
+     seconds, and cargo-dependent acceleration and top speed are refreshed once confirmed dropped. Lowering below
+     10/35 pauses spilling; lowering to flat clears the bed state.
 207. *Dumped cargo counter.* After the phase-5 update confirms the dumped cargo is marked dropped, one obstacle
      Region is placed behind the truck for that turn's dump via `droppedObstacle` / `placeDroppedObstacle` (#593),
      with a GM fallback notice if placement fails or the truck is airborne.

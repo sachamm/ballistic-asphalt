@@ -9,13 +9,13 @@ import {BODIES} from "../module/rules/construction.mjs";
 import {truckCabRow} from "../module/rules/oversized.mjs";
 import {TRUCK_FACINGS} from "../module/rules/armor-locations.mjs";
 import {TIPPER_MAX,TIPPER_RAISE_TURNS,TIPPER_LOWER_TURNS,TIPPER_SPILL_START_TURNS,TIPPER_EMPTY_TURNS,advanceTipperTurn,besideTipperBed,readTipper,tipperCommand,tipperTurnsLeft} from "../module/rules/tipping-bed.mjs";
-import {execute} from "../module/services/gameplay.mjs";
+import {execute,designFor} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,phases} from "./support/gameplay-fixture.mjs";
 
 BODIES.cabOverEngine=truckCabRow("cabOverEngine");
 after(()=>{delete BODIES.cabOverEngine;});
 
-const crate=(name,spaces)=>({name,type:"component",system:{kind:"carriedGear",location:"cargo",spaces,weight:50,cost:10,quantity:1,durability:{value:4,max:4}}});
+const crate=(name,spaces,weight=50)=>({name,type:"component",system:{kind:"carriedGear",location:"cargo",spaces,weight,cost:10,quantity:1,durability:{value:4,max:4}}});
 const rearGun=()=>({name:"Bed MG",type:"weapon",system:{kind:"projectile",location:"rear",mount:"rear",weight:150,cost:1000,spaces:1,quantity:1,durability:{value:3,max:3},ammunition:{value:20,max:20},toHit:7,damage:"1d6"}});
 
 async function dumper({loads=[["Gravel A",5],["Gravel B",5],["Gravel C",5],["Gravel D",5]],bed="tipper",speed=0,withGun=false,bystander=false}={}) {
@@ -26,7 +26,7 @@ async function dumper({loads=[["Gravel A",5],["Gravel B",5],["Gravel C",5],["Gra
   truck.system.armor=Object.fromEntries(TRUCK_FACINGS.map(place=>[place,unarmored.includes(place)?{value:0,max:0,metal:0,metalMax:0}:{value:10,max:10,metal:0,metalMax:0}]));
   game.actors.push(trucker,truck);
   const truckToken=token(truck,1000,1000,0);truckToken.height=1.5;truckToken.width=0.5;
-  for(const [name,spaces] of loads)await truck.createEmbeddedDocuments("Item",[crate(name,spaces)]);
+  for(const [name,spaces,weight=50] of loads)await truck.createEmbeddedDocuments("Item",[crate(name,spaces,weight)]);
   if(withGun)await truck.createEmbeddedDocuments("Item",[rearGun()]);
   let walker=null,walkerToken=null;
   if(bystander) {
@@ -174,6 +174,11 @@ test("in play: external bed-side controls work for a standing pedestrian beside 
   await assert.rejects(command("tipBed",walker,{targetUuid:truckToken.uuid,mode:"raise"}),/Stand up/);
   walker.system.pedestrian.prone=false;
 
+  // Elevated climber refused even when horizontally adjacent to the bed.
+  walker.system.pedestrian={...(walker.system.pedestrian??{}),climb:{encounter:saved.id,kind:"ladder",label:"Tower",feet:10,height:20,base:0}};
+  await assert.rejects(command("tipBed",walker,{targetUuid:truckToken.uuid,mode:"raise"}),/off the ground|climb|Reach/i);
+  delete walker.system.pedestrian.climb;
+
   // Standing beside the cab front (too far forward) refused.
   walkerToken.y=937.5;
   await assert.rejects(command("tipBed",walker,{targetUuid:truckToken.uuid,mode:"raise"}),/Stand in an adjacent square beside the left or right side of the tipping bed/);
@@ -202,4 +207,21 @@ test("malformed tipping bed state throws on read",()=>{
   assert.throws(()=>readTipper({position:99,mode:"idle"}),/Tipping bed position/);
   assert.throws(()=>readTipper({position:0,mode:"bogus"}),/tipping bed mode/);
   assert.throws(()=>readTipper("bad"),/malformed/);
+  assert.throws(()=>readTipper({position:10,mode:"idle",bedIds:[123]}),/cargo list is malformed/);
+});
+
+test("in play: dumping a heavy load refreshes topSpeed and excludes cab overflow cargo",async()=>{
+  // 7 crates of 5 spaces (30 in tipping bed + 5 overflow in cab), 600 lb each in the bed (3,600 lb dumped).
+  const loads=[["Bed 1",5,600],["Bed 2",5,600],["Bed 3",5,600],["Bed 4",5,600],["Bed 5",5,600],["Bed 6",5,600],["Cab Kit",5,100]];
+  const {trucker,truck}=await dumper({loads,speed:0});
+  const speedBefore=truck.system.topSpeed;
+  assert.equal(speedBefore,designFor(truck).topSpeed);
+  await command("tipBed",truck,{mode:"raise",person:trucker.id});
+  for(let turn=1;turn<=10;turn++) {
+    for(let p=0;p<5;p++)await command("next");
+  }
+  assert.deepEqual(dropped(truck),["Bed 1","Bed 2","Bed 3","Bed 4","Bed 5","Bed 6"]);
+  assert.equal(Boolean(truck.items.find(item=>item.name==="Cab Kit").system.dropped),false,"cab overflow cargo stays aboard");
+  assert.equal(truck.system.topSpeed,designFor(truck).topSpeed,"persisted topSpeed refreshed after dumping load");
+  assert.ok(truck.system.topSpeed>speedBefore,`topSpeed rose from ${speedBefore} to ${truck.system.topSpeed}`);
 });

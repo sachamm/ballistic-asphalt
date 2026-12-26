@@ -20,7 +20,7 @@ export const TIPPER_COMMANDS=Object.freeze(["raise","lower","stop"]);
 export const TIPPER_CONTROLS=Object.freeze(["cab","left","right"]);
 const MODES=["idle","raising","lowering"];
 
-const IDLE=Object.freeze({position:0,mode:"idle",spilling:false,spillSteps:0,dumpTotal:0,dumpedSpaces:0});
+const IDLE=Object.freeze({position:0,mode:"idle",spilling:false,spillSteps:0,dumpTotal:0,dumpedSpaces:0,bedIds:null});
 
 /** Validates and normalises a persisted tipping-bed state (or null -> lowered idle). */
 export function readTipper(raw) {
@@ -32,7 +32,9 @@ export function readTipper(raw) {
   const spillSteps=finite(raw.spillSteps??0,"Tipping bed spill turns",{min:0,max:TIPPER_SPILL_STEPS,integer:true});
   const dumpTotal=finite(raw.dumpTotal??0,"Tipping bed dump total",{min:0});
   const dumpedSpaces=finite(raw.dumpedSpaces??0,"Tipping bed dumped spaces",{min:0});
-  return {position,mode,spilling,spillSteps,dumpTotal,dumpedSpaces};
+  if(raw.bedIds!==undefined&&raw.bedIds!==null&&(!Array.isArray(raw.bedIds)||!raw.bedIds.every(id=>typeof id==="string")))throw new RangeError("The saved tipping bed cargo list is malformed.");
+  const bedIds=Array.isArray(raw.bedIds)?[...raw.bedIds]:null;
+  return {position,mode,spilling,spillSteps,dumpTotal,dumpedSpaces,bedIds};
 }
 
 /** Applies a raise, lower or stop control input to the current tipping-bed state. */
@@ -75,12 +77,28 @@ export function besideTipperBed(person,vehicle,side,length=1.5,width=0.5) {
 }
 
 /**
+ * Selects the loose cargo items that sit inside the tipping bed rather than
+ * overflowing into the cab (in item order, up to `bedCapacity` spaces).
+ */
+export function tipperBedCargo(cargo=[],bedCapacity=Infinity) {
+  if(!Number.isFinite(bedCapacity))return [...cargo];
+  let used=0;
+  const inBed=[];
+  for(const row of cargo) {
+    if(used+row.spaces<=bedCapacity+1e-9){used+=row.spaces;inBed.push(row);}
+  }
+  return inBed;
+}
+
+/**
  * Advances the tipping bed by one turn (at phase 5 end of turn). `cargo` lists
- * loose cargo items currently inside the bed in order, each `{id, spaces}`.
+ * loose cargo items currently inside the vehicle in order, each `{id, spaces}`.
+ * `bedCapacity` is the tipping bed's loose-cargo space (30 minus fixed bed
+ * weapons), so cab overflow cargo is excluded from tipping-bed dumps.
  * Returns the next persisted record (`null` once back down and idle) and the
  * ids of any loose items that leave the bed this turn.
  */
-export function advanceTipperTurn(raw,cargo=[]) {
+export function advanceTipperTurn(raw,cargo=[],{bedCapacity=Infinity}={}) {
   const current=readTipper(raw);
   if(current.mode==="idle"&&current.position===0) {
     return {changed:false,next:null,fallen:[],startedSpill:false,emptied:false,reachedTop:false,reachedBottom:false,position:0,mode:"idle"};
@@ -97,40 +115,44 @@ export function advanceTipperTurn(raw,cargo=[]) {
   if(position===0&&mode==="idle") {
     return {changed:true,next:null,fallen:[],startedSpill:false,emptied:false,reachedTop:false,reachedBottom,position:0,mode:"idle"};
   }
-  let {spilling,spillSteps,dumpTotal,dumpedSpaces}=current;
+  let {spilling,spillSteps,dumpTotal,dumpedSpaces,bedIds}=current;
   let startedSpill=false,emptied=false;
   const fallen=[];
   if(position>=TIPPER_SPILL_POSITION) {
     if(!spilling) {
+      const inBed=tipperBedCargo(cargo,bedCapacity);
       spilling=true;
       spillSteps=0;
-      dumpTotal=cargo.reduce((sum,row)=>sum+row.spaces,0);
+      bedIds=inBed.map(row=>row.id);
+      dumpTotal=inBed.reduce((sum,row)=>sum+row.spaces,0);
       dumpedSpaces=0;
       startedSpill=true;
     } else if(spillSteps<TIPPER_SPILL_STEPS) {
       spillSteps+=1;
-      if(cargo.length) {
+      const bedCargo=Array.isArray(bedIds)?cargo.filter(row=>bedIds.includes(row.id)):tipperBedCargo(cargo,Math.max(0,bedCapacity-dumpedSpaces));
+      if(bedCargo.length) {
         if(spillSteps>=TIPPER_SPILL_STEPS) {
-          for(const row of cargo){fallen.push(row.id);dumpedSpaces+=row.spaces;}
+          for(const row of bedCargo){fallen.push(row.id);dumpedSpaces+=row.spaces;}
           emptied=true;
         } else {
-          const remaining=cargo.reduce((sum,row)=>sum+row.spaces,0);
+          const remaining=bedCargo.reduce((sum,row)=>sum+row.spaces,0);
           const total=Math.max(dumpTotal,dumpedSpaces+remaining);
           dumpTotal=total;
           const target=Math.floor(total*spillSteps/TIPPER_SPILL_STEPS);
           let budget=Math.max(0,target-dumpedSpaces);
-          for(const row of cargo) {
+          for(const row of bedCargo) {
             if(row.spaces<=budget){fallen.push(row.id);dumpedSpaces+=row.spaces;budget-=row.spaces;}
           }
-          if(fallen.length===cargo.length)emptied=true;
+          if(fallen.length===bedCargo.length)emptied=true;
         }
       }
     }
   }
-  const unchanged=position===current.position&&mode===current.mode&&spilling===current.spilling&&spillSteps===current.spillSteps&&dumpTotal===current.dumpTotal&&dumpedSpaces===current.dumpedSpaces&&!fallen.length;
+  const sameIds=JSON.stringify(bedIds)===JSON.stringify(current.bedIds);
+  const unchanged=position===current.position&&mode===current.mode&&spilling===current.spilling&&spillSteps===current.spillSteps&&dumpTotal===current.dumpTotal&&dumpedSpaces===current.dumpedSpaces&&sameIds&&!fallen.length;
   return {
     changed:!unchanged,
-    next:{position,mode,spilling,spillSteps,dumpTotal,dumpedSpaces},
+    next:{position,mode,spilling,spillSteps,dumpTotal,dumpedSpaces,bedIds},
     fallen,startedSpill,emptied,reachedTop,reachedBottom,position,mode
   };
 }

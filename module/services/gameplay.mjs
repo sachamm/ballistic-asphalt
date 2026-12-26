@@ -3092,7 +3092,7 @@ async function advancePhase(user,payload) {
     // A steep road under the counter takes speed from a climbing vehicle and gives it to a descending one (Dueltrack p. 35).
     if(!offGround(actor.system.turnState))summaries.push(...slopeEndTurn(actor,update));
     // A ten-wheel truck's tipping bed raises, lowers and dumps its loose load at turn end (Compendium 1990 p. 61; #28).
-    const tipper=tipperEndTurn(actor,state,update);
+    const tipper=tipperEndTurn(actor,state,update,{designFor});
     summaries.push(...tipper.reports);
     if(offGround(actor.system.turnState))delete update["system.speed"];
     await actor.update(update);
@@ -3100,8 +3100,11 @@ async function advancePhase(user,payload) {
     // stops here; the begun mark leaves the GM to recover it.
     if(newExplosion&&(actor.system.destroyed!==true||actor.system.turnState?.explosion!==stamp))throw new Error(`${actor.name} exploded, but the update destroying it was not saved, so the phase was not advanced. Check the vehicle, then confirm the phase end applied or discard and re-run it.`);
     if(newExplosion)await confirmExplosion();
-    // Dumped cargo from a tipping bed leaves an obstacle behind the truck once confirmed dropped (#28, #593).
-    if(tipper.dropped.length)summaries.push(...await placeTipperObstacle(actor,tipper.dropped,state,{counter:encounterCounter,tokenPose,sceneById}));
+    // Dumped cargo from a tipping bed leaves an obstacle behind the truck and refreshes cargo-dependent performance once confirmed dropped (#28, #593).
+    if(tipper.dropped.length) {
+      summaries.push(...await placeTipperObstacle(actor,tipper.dropped,state,{counter:encounterCounter,tokenPose,sceneById}));
+      if(tipper.dropped.every(item=>actor.items.get(item.id)?.system.dropped===true))await refreshCargoWeight(actor);
+    }
     // An engine's oil slick or patch of burning fuel is laid behind it once its faults are saved (#28).
     if(gas.spills.length)summaries.push(...(gas.spillsSaved()?await placeEngineSpills(actor,gas.spills,state):[`${actor.name}: its engine's faults were not confirmed saved, so nothing was laid on the road; the GM checks the engine and places ${gas.spills.map(kind=>roadNames[kind]).join(" and ")} by hand if it is due`]));
     // A vehicle in flight is not in the water below it (and keeps its speed).

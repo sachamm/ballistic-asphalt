@@ -3,10 +3,11 @@
 // controls, turn-end raising/lowering and loose cargo dumping, and obstacle
 // counter placement behind the truck via #593's dropped-obstacle helper.
 import {TIPPER_CONTROLS,TIPPER_MAX,TIPPER_RAISE_TURNS,TIPPER_LOWER_TURNS,advanceTipperTurn,besideTipperBed,tipperCommand,tipperTurnsLeft} from "../rules/tipping-bed.mjs";
-import {isTruckCab} from "../rules/oversized.mjs";
+import {TRUCK_BEDS,isTruckCab} from "../rules/oversized.mjs";
 import {insideCargo,cargoSpacesOf} from "../rules/cargo-racks.mjs";
 import {conscious,controlsAvailable} from "../rules/personal-effects.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
+import {climbRecord,offGroundRefusal} from "../rules/climbing.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {choice} from "../rules/validation.mjs";
 import {offGround} from "../rules/airborne.mjs";
@@ -28,12 +29,16 @@ function checkOutsideOperator(person,vehicle,token,side,state,user,{tokenPose,li
   if(!representedOnFoot(person.system,state.participants.includes(person.uuid)))throw new Error("Use the cab controls from inside, or stand beside the tipping bed on foot.");
   if(person.system.boarding?.encounter)throw new Error("Finish the pending door or boarding action first.");
   if(person.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action first.");
+  const up=climbRecord(person.system.pedestrian,state);
+  if(up)throw new Error(offGroundRefusal(up));
   if(resting(person.system.pedestrian??{})||person.system.pedestrian?.standingUntil>phaseStamp(state))throw new Error("Finish resting or standing before operating the tipping bed.");
   if(person.system.pedestrian?.prone)throw new Error("Stand up before operating the tipping bed controls.");
   if(vehicle.system.speed!==0||offGround(vehicle.system.turnState))throw new Error("The bed-side controls can only be used while the truck is stationary on the ground.");
   const foot=linkedFoot(person,token.parent);
   if(!foot)throw new Error("Place the on-foot counter beside the tipping bed first.");
   if(!foot.testUserPermission(user,"OWNER"))throw new Error("Use this character's owned pedestrian token.");
+  const vLevel=token.toObject?.(true)?.level??token.level??null,fLevel=foot.toObject?.(true)?.level??foot.level??null;
+  if(vLevel!==fLevel)throw new Error("Stand on the same level beside the tipping bed.");
   const p=tokenPose(foot),v=tokenPose(token);
   const sides=side?[side]:["left","right"];
   const found=sides.find(candidate=>besideTipperBed(p.pose,v.pose,candidate,v.length,v.width));
@@ -107,25 +112,28 @@ export async function tipBed(actor,payload,state,user,deps) {
  * Returns report lines and the cargo items dropped this turn (so the caller
  * can place a road obstacle behind the truck once the vehicle update lands).
  */
-export function tipperEndTurn(actor,state,update) {
+export function tipperEndTurn(actor,state,update,{designFor=null}={}) {
   const design=actor.system.design;
   if(!isTruckCab(design?.body)||design?.bed!=="tipper"||actor.system.turnState?.tipper==null)return {reports:[],dropped:[]};
   const loose=actor.items.contents.filter(insideCargo);
   const rows=loose.map(item=>({id:item.id,spaces:cargoSpacesOf(item)}));
-  const step=advanceTipperTurn(actor.system.turnState.tipper,rows);
+  const stats=designFor?designFor(actor):null;
+  const bedCapacity=Math.max(0,(stats?.bedSpaces??TRUCK_BEDS.tipper[2])-(stats?.bedFixed??0));
+  const step=advanceTipperTurn(actor.system.turnState.tipper,rows,{bedCapacity});
   if(!step.changed)return {reports:[],dropped:[]};
   update["system.turnState.tipper"]=step.next?replace(step.next):null;
   const dropped=step.fallen.length?loose.filter(item=>step.fallen.includes(item.id)):[];
   if(dropped.length)update.items=[...(update.items??[]),...dropped.map(item=>itemChange(item.id,{"system.dropped":true}))];
+  const bedRemaining=Array.isArray(step.next?.bedIds)?loose.filter(item=>step.next.bedIds.includes(item.id)&&!step.fallen.includes(item.id)):loose.filter(item=>!step.fallen.includes(item.id));
   const parts=[];
   if(step.reachedTop)parts.push("tipping bed reaches full height");
   else if(step.reachedBottom)parts.push("tipping bed is fully lowered");
   else if(step.mode==="raising")parts.push(`tipping bed raising (${Math.round(step.position*100/TIPPER_MAX)}%)`);
   else if(step.mode==="lowering")parts.push(`tipping bed lowering (${Math.round(step.position*100/TIPPER_MAX)}%)`);
-  if(step.startedSpill&&loose.length)parts.push("2 seconds elevated: loose load starts to spill out");
+  if(step.startedSpill&&bedRemaining.length)parts.push("2 seconds elevated: loose load starts to spill out");
   if(dropped.length)parts.push(`dumped cargo: ${dropped.map(item=>item.name).join(", ")}${step.emptied?" (bed empty)":""}`);
   else if(step.emptied)parts.push("tipping bed is empty");
-  else if(step.next?.spilling&&loose.length&&!step.startedSpill)parts.push("loose load still spilling out");
+  else if(step.next?.spilling&&bedRemaining.length&&!step.startedSpill)parts.push("loose load still spilling out");
   return {reports:parts.length?[`${actor.name}: ${parts.join("; ")}.`]:[],dropped};
 }
 
