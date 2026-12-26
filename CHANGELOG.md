@@ -45,6 +45,10 @@
   after a delay. Choose a shot count or let the weapon run until empty.
   Skipped shots leave the count unchanged.
 
+- A sunroof can replace the turret above the crew. Open it in one phase to
+  let a gunner or passenger stand and fire in any direction. Opponents can
+  aim at that person, and hits from above can reach the interior.
+
 - Vans and oversized vehicles can fit a cargo door on either side. Opening
   or closing one spends a firing action and finishes at the end of the next
   turn. While open, that side's armor offers no protection.

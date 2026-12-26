@@ -237,6 +237,8 @@ for(const mount of ["left","right"]) {
   PRESETS[key]={name:"Side cargo door, "+mount,type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:91}}},
     system:{kind:"cargoDoor",mount,cost:1000,weight:500,spaces:0,durability:{value:1,max:1}}};
 }
+PRESETS.sunroof={name:"Sunroof",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:92}}},
+  system:{kind:"sunroof",mount:"top",cost:500,weight:25,spaces:0,durability:{value:1,max:1}}};
 PRESETS.solarPanel={name:"Solar panel",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:91}}},system:{kind:"solarPanel",cost:1000,weight:100,spaces:2,durability:{value:1,max:1}}};
 PRESETS.earthStation={name:"Portable earth station",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"earthStation",cost:700,weight:150,spaces:2,durability:{value:1,max:1}}};
 // Rocket platforms (p. 84; body limits p. 82): a top mount that takes no space and holds one, two or three spaces

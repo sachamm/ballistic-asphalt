@@ -166,6 +166,7 @@ import {POD_SOURCE,POD_ARMOR_MAX,bodyPodCapacity,podRows,podded} from "../rules/
 import {boxPanel,takeRows,vehiclesAboard} from "../rules/grenade-box.mjs";
 import {rackPanel} from "../rules/cargo-racks.mjs";
 import {stationPanel} from "../rules/earth-station.mjs";
+import {sunroofOf,sunroofStatus,throughSunroof} from "../rules/sunroof.mjs";
 import {cargoDoorView} from "../rules/cargo-door.mjs";
 import {solarPanelView} from "../rules/solar-panel.mjs";
 import {ammoBoxView,magazineBoxTakeRows} from "../rules/ammo-box.mjs";
@@ -647,6 +648,7 @@ function recordSheet(Base) {
         configureTurret: function(event,target) {return this._command("configureTurret",{itemId:target.dataset.itemId,raised:target.closest("li").querySelector('[data-turret-initial]')?.checked});},
         detonateMines: function() {return this._command("detonateMines",{fieldId:this._input("mineField"),person:this._input("firer")});},
         operateSearchlight: function(event,target) {return this._command("operateSearchlight",{itemId:target.dataset.itemId,mode:target.dataset.mode,person:this._input("firer"),targetUuid:game.user.targets.first()?.document.uuid,modifier:this._input("modifier",true)});},
+        sunroof: function(event,target) {return this._command("sunroof",{person:this._input("firer"),operation:target.dataset.operation});},
         moveCargoDoor: function(event,target) {return this._command("moveCargoDoor",{person:this._input("firer"),itemId:target.dataset.itemId,open:target.dataset.open==="true"});},
         deployPanels: function(event,target) {return this._command("deployPanels",{person:this._input("firer"),out:target.dataset.out==="true"});},
         fillAmmoBox: function() {return this._command("service",{operation:"fillAmmoBox",target:this._input("ammoBox"),weapon:this._input("ammoBoxWeapon"),round:this._input("ammoBoxRound"),count:this._input("ammoBoxCount",true)});},
@@ -2124,6 +2126,10 @@ function recordSheet(Base) {
         cargoRack:vehicle&&inspector?rackPanel(document.items.contents):null,
         satelliteStation:vehicle&&inspector?stationPanel(document.items.contents,encounter()):null,
         ammoBoxes:vehicle&&inspector?ammoBoxView(document.items.contents,{publications:worldPublications()}):null,
+        sunroof:vehicle&&active&&inspector&&sunroofOf(document.items.contents)?{
+          ...sunroofStatus(document.items.contents,state),
+          occupant:document.system.crew.map(member=>game.actors.get(member.actorId)).find(person=>person&&throughSunroof(document,person,state))?.name
+        }:null,
         cargoDoors:vehicle&&active&&inspector?cargoDoorView(document.items.contents,document.system.design.body,state):[],
         solarPanels:vehicle&&inspector?solarChargeView(solarPanelView(document.items.contents,encounter()),document.system.power):null,
         // The carrier's panel: on a vehicle that has one, or on a car in a world that allows its book.
