@@ -7,7 +7,7 @@ import {conditionDifficulty,weatherDifficulty} from "./conditions.mjs";
 import {slickSlip} from "./racing-slicks.mjs";
 import {ICE_DIFFICULTY} from "./ice.mjs";
 import {aerodynamicDifficulty} from "./equipment.mjs";
-import {zoneContact} from "./hazards.mjs";
+import {zoneContact,LAID_FLUSH_INSET} from "./hazards.mjs";
 import {finite} from "./validation.mjs";
 import {projectTokenPosition} from "./token-position.mjs";
 import {airborneMove,flightAtSpeed,readAirborne} from "./airborne.mjs";
@@ -89,10 +89,12 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
     const rubble=rubbleEntered(groundPath,geometry,sceneRegions);
     if(rubble.length)throw new MovePlanRejection("rubble-entry",vehicleRubbleRefusal(rubble.map(region=>region.name)));
   }
-  const oily=payload.kind!=="straight"&&(flight||groundPath)&&zones.some(zone=>["oil","burningOil"].includes(zone.kind)&&zoneContact(flight?path:groundPath,geometry.length,geometry.width,zone));
+  // A field marked flush is one this vehicle laid and has not been clear of: lying against it is not being on it.
+  const under=(poses,zone)=>zoneContact(poses,geometry.length,geometry.width,zone,zone.flush?-LAID_FLUSH_INSET:0);
+  const oily=payload.kind!=="straight"&&(flight||groundPath)&&zones.some(zone=>["oil","burningOil"].includes(zone.kind)&&under(flight?path:groundPath,zone));
   if(oily)difficulty+=2;
   // A maneuver on an ice patch is D4 harder (Compendium 1990, p. 79). A counter in flight is on no surface.
-  const icy=payload.kind!=="straight"&&!flight&&groundPath&&zones.some(zone=>zone.kind==="ice"&&zoneContact(groundPath,geometry.length,geometry.width,zone));
+  const icy=payload.kind!=="straight"&&!flight&&groundPath&&zones.some(zone=>zone.kind==="ice"&&under(groundPath,zone));
   if(icy)difficulty+=ICE_DIFFICULTY;
   // Racing slicks make a maneuver on oil, rain, snow or ice D4 harder in all (Compendium 1990 p. 54). A counter
   // in flight is on no surface.

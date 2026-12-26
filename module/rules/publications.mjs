@@ -40,7 +40,14 @@ export function allowedPublications(choices={}) {
   return new Set([BASE_PUBLICATION,...OPTIONAL_PUBLICATIONS.filter(id=>choices?.[id]===true)]);
 }
 const allowedSet=allowed=>allowed instanceof Set?allowed:allowedPublications();
+// A catalogue entry that is no longer sold carries flags["ballistic-asphalt"].withdrawn, the reason in words. It is
+// offered in no list and cannot be bought in any world; copies already on a record keep working as they are.
+export function withdrawalOf(preset) {
+  const reason=preset?.flags?.[SCOPE]?.withdrawn;
+  return typeof reason==="string"?reason:"";
+}
 export function presetAllowed(preset,allowed) {
+  if(withdrawalOf(preset))return false;
   const source=sourceOf(preset);
   return !source||allowedSet(allowed).has(source.publication);
 }
@@ -51,6 +58,8 @@ export function requireAllowedSource(name,source,allowed) {
   throw new Error(`${name} comes from ${PUBLICATIONS[id]?.label??id}, which this world does not allow. The GM can allow it in the system settings.`);
 }
 export function requireAllowedPreset(preset,allowed) {
+  const withdrawn=withdrawalOf(preset);
+  if(withdrawn)throw new Error(`${preset.name} is not sold: ${withdrawn}`);
   requireAllowedSource(preset.name,sourceOf(preset),allowed);
   return preset;
 }

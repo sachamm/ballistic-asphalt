@@ -73,7 +73,7 @@ export function refuel(tanks,gallons=null) {
 }
 // A beam battery's recharge (p. 83): $10 and two minutes a battery, whatever charge is left.
 export function batteryRecharge(batteries) {
-  finite(batteries,"Beam batteries",{min:1,integer:true});
+  finite(batteries,"Laser batteries",{min:1,integer:true});
   return {cost:batteries*LASER_BATTERY.rechargeCost,minutes:batteries*LASER_BATTERY.rechargeSeconds/60};
 }
 // Working beam batteries installed in the vehicle.

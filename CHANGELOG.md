@@ -12,6 +12,10 @@
   over an edge recorded before the setting changed finishes under the rules
   it began with. Worlds with the setting off play as before.
 
+- The mine thrower is no longer sold loaded with improved mines, plain or
+  napalm: its page (Compendium 1990 p. 77) does not allow them. A thrower
+  already carrying them keeps working as before.
+
 - New optional rule for the GM: jumps from Uncle Albert's Catalog from Hell
   (pp. 150-154). It is off by default and is listed in the settings once the
   world allows that book. When on, a ramp takes some speed and gives a climb,
@@ -23,11 +27,23 @@
 - The personal equipment and tripod weapon lists have a search box, like the
   vehicle equipment list.
 
+- The rules for what a fight earns are in: when a vehicle counts as beaten and by
+  whom, the skill points, and the prestige (Classic pp. 38-39, 41-43). The game
+  does not use them in play yet; the GM still enters awards by hand.
+
 - Equipment has clearer names, such as "Machine gun", "Mine dropper" and "Roll
   cage", and every buy list shows the book and page after the name. A search
   also finds an entry by the rulebook's own term or short form. Five skills
   have clearer names too. Items already on a sheet keep their saved names, and
   no number or rule changed. Entries below use the earlier names.
+
+- A skill check or contest on Driving or Cyclist now adds the handling class of
+  the vehicle being driven, less 2 (Classic p. 39). The report names the vehicle.
+  The check modifier still works, and the GM can leave the vehicle out.
+
+- A vehicle now meets a D2 hazard by itself when its driver is wounded or killed
+  (Classic pp. 15 and 30). The GM used to enter it. What body armor stops is no
+  hazard.
 
 - Projected spikes that miss their square now land astray by the grenade tables
   (Classic p. 27), as Sacha ruled on 2026-12-25. A miss used to leave nothing.
@@ -75,6 +91,12 @@
   the next command.
 - At the top of a climb nobody can step along the outside of what they climbed
   or onto a heavy arena wall any more. Part of the way up, pace can't be changed.
+- A vehicle is no longer harmed by a field it has just laid behind or beside
+  itself, as Sacha ruled on 2026-12-25. A parked car that dropped a flame
+  cloud or burning oil used to be burned by it. Backing into the field, or
+  coming back to it after driving clear, harms it as it does anyone else.
+  A drop from the front, top or underbody still lands under the vehicle and
+  affects it. Fields already on a scene are unchanged.
 - Fix the pale marker of an illumination shell or a flare staying on the
   scene after its encounter ended. The light itself already ended with the
   encounter; the marker now goes with it.
@@ -110,8 +132,9 @@
 
 - A bus can carry a second turret toward the back of its top, with its own
   weapons, damage and aimed shots. Turrets already saved are front turrets and
-  work as before. The limited firing arcs for the two turrets come next, and
-  buses are still not offered in the designer.
+  work as before. One turret is set higher, the front unless the design says
+  the back, and the lower one cannot fire into the bus's end arc beyond it.
+  Buses are still not offered in the designer.
 
 - The practice window keeps keyboard focus on its status line while a request
   is being sent. Focus used to drop to the page, where Tab could not bring it

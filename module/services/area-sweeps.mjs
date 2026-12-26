@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
 import {paintPenalty} from "../rules/field-guns.mjs";
-import {turretGunnerBonus,turretGunnerRefusal,isTurretMount} from "../rules/turrets.mjs";
+import {turretGunnerBonus,turretGunnerRefusal,isTurretMount,turretBlockedEnd,TURRET_BLOCKED} from "../rules/turrets.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {jammerOn} from "./radar-jammer.mjs";
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
@@ -164,7 +164,7 @@ export async function areaSweep(actor, payload, state, user, {
     const {range, distance, over, obscured} = chooseLine(counterParts(tokenPose(target)), spot => {
       // Arc and range go by the spot itself; the line ends a hair inside the counter.
       const impact = justInside(spot, second), range = lineLength(muzzle, spot), distance = climbRange(source, target, range);
-      if (!vehicleArc(first, spot, data.mount, actor.system.design.body, {onSidecar: Boolean(data.onSidecar), sidecarSide: actor.system.sidecar?.side ?? actor.system.design.sidecarSide ?? "right"})) throw outOfArc(`${target.name ?? target.actor.name} is outside the weapon's firing arc.`);
+      if (!vehicleArc(first, spot, data.mount, actor.system.design.body, {onSidecar: Boolean(data.onSidecar), sidecarSide: actor.system.sidecar?.side ?? actor.system.design.sidecarSide ?? "right", blockedEnd: turretBlockedEnd(actor.items.contents, actor.system.design, data.mount)})) throw outOfArc(!data.onSidecar && isTurretMount(data.mount) ? `${target.name ?? target.actor.name}: ${TURRET_BLOCKED}` : `${target.name ?? target.actor.name} is outside the weapon's firing arc.`);
       if (distance > (data.maxRange ?? 1000)) throw new Error(`${target.name ?? target.actor.name} is beyond maximum range.`);
       const origin = {x: muzzle.x * sourceShape.scale, y: muzzle.y * sourceShape.scale};
       const destination = {x: impact.x * sourceShape.scale, y: impact.y * sourceShape.scale};
@@ -180,7 +180,7 @@ export async function areaSweep(actor, payload, state, user, {
       const {over} = requireOpenLine({source, target, ray, range: lineLength(muzzle, impact), state, poseOf: tokenPose, except: sweepIds, turret: isTurretMount(data.mount)});
       const obscured = cloudLineDistance({...first, ...muzzle, z: firerHeight}, {...second, ...impact, z: height3d}, clouds);
       if (energy && beamThroughCloud({distance: obscured, infrared: data.infrared}).blocked) {
-        throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
+        throw new Error("A smoke, paint or gas cloud blocks this laser.");
       }
       return {range, distance, over, obscured, worse: over ? 1 : 0};
     });

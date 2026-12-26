@@ -17,7 +17,7 @@ const {PERSONAL_PRESETS}=await import("../module/data/personal-equipment.mjs");
 const {buyListOrder}=await import("../module/rules/buy-list.mjs");
 const {eligibleTripodPresets}=await import("../module/rules/personal-tripods.mjs");
 const {personalLoadedPrice}=await import("../module/rules/personal-equipment.mjs");
-const {allowedPublications,OPTIONAL_PUBLICATIONS}=await import("../module/rules/publications.mjs");
+const {allowedPublications,withdrawalOf,OPTIONAL_PUBLICATIONS}=await import("../module/rules/publications.mjs");
 const {plantLabel,plantChoiceLabel,tireLabel,partLabel}=await import("../module/services/design-labels.mjs");
 const {inventoryRows}=await import("../module/sheets/inventory-rows.mjs");
 const {tripodPurchaseContext}=await import("../module/sheets/tripod-controls.mjs");
@@ -117,7 +117,7 @@ function assertOrdered(keys,catalogue,price) {
 
 test("the vehicle equipment list holds every item, by kind and price, and leaves the catalogue alone",()=>{
   const before=JSON.stringify(INSTALLABLE_PRESETS),listed=searchEquipment("","",{allowed:everything}).map(entry=>entry.value);
-  assert.deepEqual([...listed].sort(),Object.keys(INSTALLABLE_PRESETS).sort());
+  assert.deepEqual([...listed].sort(),Object.keys(INSTALLABLE_PRESETS).filter(key=>!withdrawalOf(INSTALLABLE_PRESETS[key])).sort(),"every entry that is sold");
   assertOrdered(listed,INSTALLABLE_PRESETS,key=>INSTALLABLE_PRESETS[key].system.cost??0);
   assert.equal(JSON.stringify(INSTALLABLE_PRESETS),before);
 });

@@ -25,9 +25,9 @@ export const fuseRecord=(data,state)=>fusedLayer(data)?{fuse:{armsAt:phaseStamp(
 export const holdsFusedMines=(data,fusedRound=()=>false)=>MINES.includes(data?.kind)&&(data.proximityFuse===true||[data.rounds,...(data.magazines??[]).map(magazine=>magazine?.rounds)].some(list=>(list??[]).some(fusedRound)));
 // Why this layer's arming time cannot be set to `phases`; null when it can.
 export function fuseArmingRefusal(data,phases,fusedRound) {
-  if(!holdsFusedMines(data,fusedRound))return "Choose a mine layer that holds fused mines.";
-  if(data.location==="cargo")return "Fit the mine layer before setting its fuses.";
-  if((data.durability?.value??1)<=0)return "The mine layer is destroyed.";
+  if(!holdsFusedMines(data,fusedRound))return "Choose a mine dropper that holds fused mines.";
+  if(data.location==="cargo")return "Fit the mine dropper before setting its fuses.";
+  if((data.durability?.value??1)<=0)return "The mine dropper is destroyed.";
   if(!Number.isInteger(phases)||phases<FUSE_ARMING_LIMITS.min||phases>FUSE_ARMING_LIMITS.max)return `Choose an arming time of ${FUSE_ARMING_LIMITS.min} to ${FUSE_ARMING_LIMITS.max} whole phases.`;
   if(phases===fuseArmingPhases(data))return `Its fused mines already arm ${phases} phase${phases===1?"":"s"} after they are laid.`;
   return null;

@@ -120,7 +120,7 @@ export function characterEncounter({gm=true}={}) {
     personalEffectRows:[{label:"Stunned",seconds:2}],personalImpairment:{penalty:"−2",crawlOnly:true},medicalStatus:"Conscious, 2 of 3 DP.",personalInjuryHelpId:id("injury-help"),personalInjuryKinds:options("Weapon fire","Fall or collision"),personalInjuryKindSummary:"Weapon fire: body armor applies.",firstAidHelpId:id("first-aid-help"),medicalResponsive:true,
     medicalLog:[{action:"First aid",cause:"Weapon fire",helper:"Synthetic medic",amount:2,dice:"4, 3",total:7,note:"Stabilized."}],
     campaign:{general:10,months:2,prestige:1,skillPoints:[{key:"Gunner",points:20}],log:[{action:"award",kind:"general",amount:10,skill:"—",note:"Arena win",monthsUsed:1}]},campaignFunds:"$3,150",
-    characterSkills:options("Driver: 1","Gunner: untrained"),climbingTasks:[{value:"wall",label:"Rough wall",modifier:"+2"}],skillCheckUnavailable:"This character cannot act.",skillCheckHelpId:id("skill-help"),
+    characterSkills:options("Driver: 1","Gunner: untrained"),skillVehicles:[{value:"Actor.car",name:"Sample car",handlingClass:3,modifier:"+1"}],climbingTasks:[{value:"wall",label:"Rough wall",modifier:"+2"}],skillCheckUnavailable:"This character cannot act.",skillCheckHelpId:id("skill-help"),
     contestOpponents:[{id:"p2",name:"Synthetic rival"}],contestSkills:options("Driver","Gunner"),contestKinds:options("Simple contest")
   };
 }

@@ -198,7 +198,7 @@ async function assertInstallable(actor,stock,stats,designFor) {
     if(!proposed.valid)throw new Error(proposed.errors.join(" "));
     return assertPaid(actor,stock);
   }
-  if(stock.system.kind==="rollCage")throw new Error("An integral roll frame cannot be retrofitted from salvage.");
+  if(stock.system.kind==="rollCage")throw new Error("A roll cage cannot be retrofitted from salvage.");
   // Stored armor goes back on through its own installation (installStoredArmor), never as an item.
   if(stock.system.kind===STORED_ARMOR_KIND)throw new Error("Stored armor goes back on as armor points; install it from the parts inventory.");
   if(stock.system.durability.value<=0)throw new Error("A destroyed salvaged part must be replaced or jury-rigged before installation.");

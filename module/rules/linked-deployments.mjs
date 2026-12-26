@@ -86,7 +86,7 @@ export function planLinkedDeployment(items,rootId,{design,encounterId,stamp,rais
    if(guards.every(guard=>guard.system.guardRaised===raised))throw new Error("A linked guard pair is already in that position.");
    for(const guard of guards)guardsById.set(identity(guard),guard);
   }else{
-   if(typeof data.turretRaised!=="boolean")throw new Error("Record the concealed turret position before operating this link.");
+   if(typeof data.turretRaised!=="boolean")throw new Error("Record the pop-up turret position before operating this link.");
    if(data.turretRaised===raised)throw new Error("A linked turret is already in that position.");
   }
   updates.push({_id:id,["system."+field]:{encounter:encounterId,at,raised}});

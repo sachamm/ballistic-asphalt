@@ -93,7 +93,7 @@ function inventoryChecks({operation,target,tire:tireIndex,items,system,mechanic,
     const stock=salvaged.find(part=>part.inventoryId===target.slice(6));
     if(!stock)refuse("The salvaged inventory entry has changed; select it again.");
     validateRulesContext(stock.system.rules);
-    if(stock.system.kind==="rollCage")refuse("An integral roll frame cannot be retrofitted from salvage.");
+    if(stock.system.kind==="rollCage")refuse("A roll cage cannot be retrofitted from salvage.");
     if(stock.system.durability.value<=0)refuse("A destroyed salvaged part must be replaced or jury-rigged before installation.");
     if(stock.system.kind==="tire") {
       const tire=tires[finite(tireIndex,"Destination tire",{min:0,max:tires.length-1,integer:true})];

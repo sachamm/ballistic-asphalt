@@ -62,7 +62,7 @@ test("handling lost to fire at the end of the turn is recovered from as the next
 test("a driver the turn's fire puts out of action gives no skill to the recovery",async()=>{
   const {p,a}=await lastPhase({driving:2});a.system.burning=true;p.system.health.value=2;
   await command("next");
-  assert.equal(p.system.health.value,1);assert.equal(a.system.handling,0,"HC 3 without Driver +2");
+  assert.equal(p.system.health.value,1);assert.equal(a.system.handling,-2,"D2 for the injury (p. 30), then HC 3 without Driver +2");
 });
 
 test("a driver who has the controls back as the turn begins gives their skill to the recovery",async()=>{

@@ -57,10 +57,11 @@ test("a cancelled or failed interior write keeps the hit pending; one that saved
   await command("throwGrenade",p,{itemId:item.id,x:2.25,y:4.5,firingSide:"left"});await phases(5);
   // The two occupants' hits come first; the vehicle's interior hit is last.
   const original=a.update.bind(a);
-  a.update=async()=>undefined;
+  // The thrower was driving: their injury's hazard (p. 30) is a write of its own.
+  a.update=async update=>update.items?undefined:original(update);
   await assert.rejects(command("next"),/interior blast damage was cancelled before it saved.*The hit stays pending/);
   assert.equal(weapon.system.durability.value,3);assert.equal(saved.pending.length,1);assert.equal(saved.pending[0].interior,true);
-  a.update=async update=>{await original(update);throw new Error("render hook failed");};
+  a.update=async update=>{await original(update);if(update.items)throw new Error("render hook failed");};
   await assert.rejects(command("next"),/render hook failed/);assert.equal(weapon.system.durability.value,0);assert.equal(saved.pending.length,1);
   a.update=original;
   assert.match(await command("next"),/interior blast damage was already recorded \(1 component\)/);

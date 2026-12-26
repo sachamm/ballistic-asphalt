@@ -84,7 +84,7 @@ test("impact seat assignment validation rejects cargo, sidecar, cycle and duplic
   const cargoSeat={id:"s3",type:"component",system:{kind:"safetySeat",location:"cargo",durability:{value:1}}};
   const sidecarSeat={id:"s4",type:"component",system:{kind:"safetySeat",location:"equipment",onSidecar:true,durability:{value:1},assignedCrew:"a",seatHarness:true}};
   const design={body:"midsize"};
-  assert.throws(()=>planSeatAssignment([cargoSeat],crew,design,{itemId:"s3",person:"a",harness:true}),/installed restrained/);
+  assert.throws(()=>planSeatAssignment([cargoSeat],crew,design,{itemId:"s3",person:"a",harness:true}),/installed safety/);
   assert.throws(()=>planSeatAssignment([seat],crew,{body:"cycleHeavy"},{itemId:"s1",person:"a",harness:true}),/Cycles/);
   assert.throws(()=>planSeatAssignment([sidecarSeat],crew,design,{itemId:"s4",person:"a",harness:true}),/Sidecars/);
   assert.throws(()=>planSeatAssignment([seat,second],crew,design,{itemId:"s1",person:"a",harness:true}),/already/);
