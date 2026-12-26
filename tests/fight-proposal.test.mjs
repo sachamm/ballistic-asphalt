@@ -113,6 +113,19 @@ test("a crew follows its vehicle's corrected side, and one member can be given a
   assert.equal(row(proposeAwards(facts,correctionsFrom(facts,{"vehicle.0.side":"red","person.0.side":"friendly"})),"ann").winner,false);
 });
 
+test("the form gives back the credit of someone who got out and won on foot",()=>{
+  const by={vehicle:null,person:"ann",skill:"martialArts",hand:true},facts=report();
+  Object.assign(facts.vehicles[0],{aboard:[]});Object.assign(facts.vehicles[1],{foe:by,out:{reason:"abandoned",by:{...by,driver:null,crew:[]}}});
+  Object.assign(facts.people[0],{ride:"A",footAttack:true});
+  const view=fightAwardsView(facts,{}),picked=list=>list.find(entry=>entry.selected)?.value??"",values={};
+  assert.equal(view.people[0].foot,true,"how she came out on foot can be corrected");
+  for(const row of view.vehicles)Object.assign(values,{[`vehicle.${row.index}.side`]:row.side,[`vehicle.${row.index}.result`]:picked(row.results),[`vehicle.${row.index}.by`]:picked(row.credits)});
+  for(const row of view.people)Object.assign(values,{[`person.${row.index}.side`]:row.side,[`person.${row.index}.fate`]:picked(row.fates),...(row.foot?{[`person.${row.index}.result`]:picked(row.results),[`person.${row.index}.by`]:picked(row.credits)}:{})});
+  assert.equal(values["vehicle.1.by"],"ann");
+  const proposal=proposeAwards(facts,correctionsFrom(facts,values));
+  assert.deepEqual(proposal,proposeAwards(facts));assert.equal(row(proposal,"ann").kills,1);
+});
+
 test("every field the window reads is in its template, and the sheet offers the window",()=>{
   const template=readFileSync(new URL("../templates/fight-awards.hbs",import.meta.url),"utf8"),sheet=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   for(const name of ["kind","seen","chance","fight","vehicle.{{index}}.side","vehicle.{{index}}.result","vehicle.{{index}}.by","person.{{index}}.side","person.{{index}}.fate","person.{{index}}.result","person.{{index}}.by","keep.{{../index}}.{{ref}}","judged.{{../index}}.{{key}}","table.{{index}}","adjust.{{index}}.prestige","adjust.{{index}}.general","adjust.{{index}}.specific","adjust.{{index}}.skill"])assert.ok(template.includes(`name="${name}"`),name);
@@ -141,6 +154,7 @@ test("in play: the end of a fight saves its report with the crew roll, and one s
   // The roll was 3: nobody saw it. The GM knows better.
   const corrections=change(facts,edit=>{edit.seen="yes";}),payload={fight:facts.id,corrections};
   await assert.rejects(execute({action:"recordFightAwards",actorUuid:null,payload},owner),/Only the GM/);
+  await command("end");assert.equal(ended.length,1,"ending it again opens nothing");
   const report=await command("recordFightAwards",null,payload);
   assert.match(report,/Awards recorded for the road fight on Pit\. Ann: prestige \+5, \+2 general, \+2 Driving, \+2 Gunnery, 1 confirmed kill; Bob:/);
   assert.equal(ann.system.campaign.prestige,5);assert.equal(ann.system.campaign.general,3);

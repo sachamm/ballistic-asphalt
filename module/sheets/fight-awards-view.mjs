@@ -11,7 +11,10 @@ const EARNING_SKILLS=Object.fromEntries(Object.entries(SKILLS).filter(([key])=>!
 export function fightAwardsView(report,corrections,{open=new Set()}={}) {
   const shown={...recordedCorrections(report),...corrections},proposal=proposeAwards(report,shown);
   const name=id=>[...report.vehicles,...report.people].find(entry=>entry.id===id)?.name??id;
-  const credits=(self,by)=>[{value:"",label:"Nobody",selected:!by},...report.vehicles.map(entry=>({value:entry.id,label:entry.name})),...report.people.filter(entry=>entry.foot).map(entry=>({value:entry.id,label:`${entry.name}, on foot`}))].filter(entry=>entry.value!==self).map(entry=>({...entry,selected:entry.value===by}));
+  // Anyone may have fought on foot at some point, also after riding: a credit that is not offered would be lost when the
+  // form is read back.
+  const outside=entry=>entry.foot||Boolean(entry.out)||entry.footAttack||!report.vehicles.some(vehicle=>(vehicle.aboard??vehicle.crew).includes(entry.id));
+  const credits=(self,by)=>[{value:"",label:"Nobody",selected:!by},...report.vehicles.map(entry=>({value:entry.id,label:entry.name})),...report.people.map(entry=>({value:entry.id,label:`${entry.name}, on foot`}))].filter(entry=>entry.value!==self).map(entry=>({...entry,selected:entry.value===by}));
   const road=proposal.kind==="road",rolled=Number.isInteger(report.crewDie);
   const winner=proposal.winner===null?"No side won: more than one still had someone in the fight, or none did.":`Winner: ${report.vehicles.concat(report.people).some(entry=>entry.id===proposal.winner)?name(proposal.winner):`the ${proposal.winner} side`}${proposal.outnumbered?", while outnumbered":""}.`;
   return {
@@ -22,7 +25,7 @@ export function fightAwardsView(report,corrections,{open=new Set()}={}) {
     people:report.people.map((entry,index)=>{
       const change=shown.people[index],row=proposal.people[index],extra=key=>shown.extra.find(item=>item.person===entry.id&&item.key===key)?.amount??0,adjust=type=>shown.extra.find(item=>item.person===entry.id&&item.key==="adjust"&&item.type===type);
       return {
-        index,name:entry.name,side:change.side,foot:entry.foot,open:open.has(String(index)),totals:totalsText(row)||"nothing",
+        index,name:entry.name,side:change.side,foot:outside(entry),open:open.has(String(index)),totals:totalsText(row)||"nothing",
         lines:row.lines.filter(line=>!["table","adjust"].includes(line.key)&&!Object.hasOwn(JUDGED_AWARDS,line.key)).map(line=>({ref:line.ref,kept:line.kept,text:`${line.label}: ${line.amount<0?line.amount:`+${line.amount}`} ${line.type==="specific"?SKILLS[line.skill]??line.skill:line.type==="general"?"general":"prestige"}`})),
         results:choices(FOOT_RESULTS,change.result),credits:credits(entry.id,change.by),fates:choices(FATES,change.fate),
         judged:Object.entries(JUDGED_AWARDS).map(([key,{label,min,max}])=>({key,label:`${label} (${min===max?`+${min}`:`${min} to ${max}`} general)`,fixed:min===max,max,value:extra(key)})),
