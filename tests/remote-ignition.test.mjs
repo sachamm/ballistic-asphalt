@@ -78,6 +78,22 @@ test("a walker in range stops and restarts the motor with the normal delay",asyn
   assert.equal(car.system.ignition.running,true);
 });
 
+test("a seated sender uses the occupied vehicle's counter and cannot substitute the target",async()=>{
+  const {person,receiver,pair,send,target}=await setup({start:false});
+  const carrier=vehicle("Carrier",person);
+  game.actors.push(carrier);
+  const source=token(carrier,0,400,0);
+  person.system.onFoot=false;
+  person.system.seatedVehicle=carrier.uuid;
+  await command("build",carrier);
+  await pair(receiver.uuid);
+  await command("start");
+  await assert.rejects(send("horn",{carrierTokenUuid:target.uuid}),/counter carrying/);
+  await assert.rejects(send("horn",{carrierTokenUuid:source.uuid}),/15 inches/);
+  source.x=400;
+  assert.match(await send("horn",{carrierTokenUuid:source.uuid}),/horn sounds/);
+});
+
 test("a seated operator can open the side doors without discarding other door state",async()=>{
   const {person,car,send}=await setup({seated:true});
   car.system.doors={left:false,right:false,shell:"closed"};
@@ -147,7 +163,7 @@ for(const [reason,change,pattern,signal="horn"] of [
   ["a cycle's doors",f=>f.car.system.design.body="cycleHeavy",/no ordinary/,"open"],
   ["no charge",f=>{f.car.system.ignition={running:false};f.car.system.power.value=0;},/fuel or charge/,"start"],
   ["a forged command",()=>{},/command/,"accelerate"]
-])test(reason+" is refused without spending an action",async()=>{
+])test("remote command refused without spending an action ("+reason+")",async()=>{
   const f=await setup();
   change(f);
   await assert.rejects(f.send(signal,{distance:0}),pattern);
