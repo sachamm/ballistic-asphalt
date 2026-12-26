@@ -14,6 +14,9 @@ export const FIRE_INSULATION_WEIGHT=25;
 export const FIRE_INSULATION_SPACE=1;
 
 export const fireInsulated=data=>data?.fireInsulated===true;
+// A box built fireproof (the armored coolers and small safes, pp. 85-86): a vehicle fire does not burn it. It is
+// not insulation: it costs nothing more, and flame weapons damage it as they do anything else.
+export const fireproofCase=data=>data?.fireproofCase===true;
 // The parts that can be insulated here: an installed weapon, an electric power plant or a fuel tank. A combustion
 // engine cannot be; a discharger is outside the vehicle and a hand weapon is not part of it.
 export const fireInsulationFits=item=>{const data=item.system??item;return (item.type==="weapon"&&data.discharger!==true&&data.personal!==true)||(data.kind==="plant"&&!gasEngineItem(item))||fuelTankItem(item);};

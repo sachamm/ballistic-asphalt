@@ -2,12 +2,19 @@
 
 ## Unreleased
 
+- The practice window keeps keyboard focus on its status line while a request
+  is being sent. Focus used to drop to the page, where Tab could not bring it
+  back while a scene was on view.
+
 - Someone carrying an obstacle who falls unconscious or dies now drops it at
   once in their own square. Before, they kept it until the GM set it down.
 - Fix the service record of a paid mixed load, which listed a load that had
   worked as failed, with no weapon and no minutes. Loads already recorded that
   way (magazines and grenade launchers) are now listed correctly too; saved
   records are not changed.
+- Someone on foot beside a stopped cycle that nobody is on can walk it forward
+  or push it back, one square a turn (2.5 mph). It takes their whole move and
+  their firing action. A rider can still push their own cycle back as before.
 
 - A paid grenade load for a vehicle launcher is now listed in the service
   record with its weapon and as succeeded. It was shown as "failed", with no
@@ -25,6 +32,8 @@
   covers less ground in proportion to its new speed. A vehicle that lands
   across the edge it fell from stays there, and that edge is ignored until it
   has driven clear. Saved worlds need no migration.
+- Armored coolers and small safes (Compendium, 1990, pp. 85-86): four cargo
+  boxes with their own damage points, which a vehicle fire does not burn.
 - Remove the unfinished campaign command modules behind the retired "Campaign
   record review" entry. Nothing in play used them. Records a world already
   holds are left untouched and need no migration; see

@@ -178,6 +178,7 @@ test("a jump follows the arc of its ramp: it clears what is under its middle and
   assert.equal(person.hurt(),0);
   await next(car);
   // The preview names who the move will hit, as on the ground.
+  globalThis.PIXI={Graphics:class{lineStyle(){}beginFill(){}drawPolygon(){}endFill(){}destroy(){}}};canvas.controls={addChild(){}};
   await previewMove(car,{tokenUuid:counter.uuid,kind:"straight",distance:1,phase:phaseKey(encounter())},gm);assert.deepEqual([...movementPreviewFeedback(car.uuid).pedestrians],["Walker"]);
   const third=await press(car,"move",straight());
   assert.match(third.text,/Faller hits Walker: t-bone on the front at 50 mph/);assert.ok(person.hurt()>0);
