@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {carriedRadio,operatorCounter,radioAttempts,radioRoll,RADIO_SOURCE} from "../rules/radio-control.mjs";
+import {fireTurnKey} from "../rules/weapon-readiness.mjs";
+import {controlsAvailable} from "../rules/personal-effects.mjs";
+import {phaseStamp} from "../rules/hazards.mjs";
+import {liveBomb} from "../rules/ramming-bomb.mjs";
+import {firingPoint} from "../rules/line-of-fire.mjs";
+import {requireAllowedSource} from "../rules/publications.mjs";
+import {worldPublications} from "./publications.mjs";
+import {personalEquipmentContext} from "./personal-storage.mjs";
+import {attachedSurfacePoint,detonateCharge} from "./personal-explosives.mjs";
+import {savePerson} from "./person-update.mjs";
+import {confirmedWrite} from "./evening-out.mjs";
+import {flightFeet,climbedFeet} from "./climb-height.mjs";
+import {FEET_PER_INCH} from "../rules/jumping.mjs";
+import {assertSupportedRecord} from "./rule-admission.mjs";
+
+export async function radioSignal(person,payload,state,user,deps) {
+  requireAllowedSource("Detonator transmitter",RADIO_SOURCE,worldPublications());
+  if(!state.active)throw new Error("Use the transmitter during an encounter.");
+  await personalEquipmentContext(person,payload,state,user,deps,true,true);
+  const host=operatorCounter(person,state,game.actors);
+  if(!host)throw new Error("Choose a single operator counter.");
+  const source=await deps.tokenFor(host,host===person?payload.tokenUuid:null,user),scene=source.parent;
+  const {pose}=deps.tokenPose(source);
+  const turn=fireTurnKey(state);
+  const ready=()=>{
+    if(!controlsAvailable(person.system)||person.system.lastFired===turn)throw new Error("The operator needs a firing action.");
+    if(!carriedRadio(person.items.contents,"radioSender"))throw new Error("Carry a working detonator transmitter.");
+  };
+  ready();
+  async function signal(key,point,feet=0) {
+    if(!Number.isFinite(point?.x)||!Number.isFinite(point?.y))throw new Error("Check the receiver position first.");
+    const attempts=radioAttempts(state,key);
+    const distance=Math.hypot(point.x-pose.x,point.y-pose.y,(feet-climbedFeet(source)-flightFeet(source))/FEET_PER_INCH);
+    const {total}=await deps.roll("2d6");
+    const {needed,hit}=radioRoll(distance,total);
+    ready();
+    if(!deps.holds(state)||operatorCounter(person,state,game.actors)!==host||foundry.utils.fromUuidSync(source.uuid)!==source)throw new Error("The phase changed during transmission.");
+    const report=person.name+": radio roll "+total+" against "+needed+" at "+distance.toFixed(2)+" inches. ";
+    if(!hit) {
+      const before=person.system.lastFired??"";
+      await savePerson(person,{"system.lastFired":turn},()=>person.system.lastFired===turn,"sending a radio signal");
+      state.radioAttempts=attempts;
+      try {await deps.saveEncounter(state);}
+      catch(error) {
+        const back=await confirmedWrite(()=>person.update({"system.lastFired":before}),()=>person.system.lastFired===before);
+        if(!back.saved)throw Object.assign(new Error("Check the operator's action and receiver before retrying."),{committed:true});
+        throw error;
+      }
+    }
+    return {hit,report:hit?report:report+"Miss. Retry from turn "+(state.turn+2)+"."};
+  }
+  if(payload.chargeId) {
+    const charge=state.explosives?.find(c=>c.id===payload.chargeId&&c.trigger==="radio"&&c.actor===person.uuid&&c.scene===scene.id);
+    if(!charge)throw new Error("Select one of your radio charges on this scene.");
+    const target=charge.targetVehicleUuid&&scene.tokens.contents.find(t=>t.actor?.uuid===charge.targetVehicleUuid);
+    const point=target?attachedSurfacePoint(target,charge.side,deps.tokenPose).point:charge.position;
+    const {hit,report}=await signal(charge.id,point,target?flightFeet(target):0);
+    if(!hit)return report;
+    await savePerson(person,{"system.lastFired":turn},()=>person.system.lastFired===turn,"triggering a radio charge");
+    try {
+      const result=await detonateCharge(charge,scene,state,deps);
+      state.explosives=state.explosives.filter(entry=>entry.id!==charge.id);
+      state.explosiveHistory=[...(state.explosiveHistory??[]),{...charge,completedAt:phaseStamp(state)}].slice(-50);
+      await deps.saveEncounter(state);
+      return report+result;
+    } catch(error) {
+      throw Object.assign(new Error("Radio charge triggered. Check its result with the GM before continuing.",{cause:error}),{committed:true});
+    }
+  }
+  // The owner chooses the tuned field or installed unit explicitly. Never
+  // trust a drawing or an item id alone as permission to fire it.
+  const vehicle=game.actors.get(payload.vehicleId);
+  if(vehicle?.type!=="vehicle"||!vehicle.testUserPermission(user,"OWNER"))throw new Error("Choose an owned vehicle.");
+  assertSupportedRecord(vehicle);
+  if(payload.fieldId)return deps.mines(vehicle,payload,state,user,{person,source,signal});
+  deps.requireEncounter(vehicle,state);
+  const target=await deps.tokenFor(vehicle,payload.vehicleToken,user);
+  if(target.parent!==scene)throw new Error("Use a receiver on this scene.");
+  const unit=vehicle.items.get(payload.itemId);
+  if(!liveBomb(unit)||unit.system.kind!=="radioBomb")throw new Error("Select an unused radio-equipped ramming bomb.");
+  const {hit,report}=await signal(unit.uuid,firingPoint(deps.tokenPose(target),"front"),flightFeet(target));
+  if(!hit)return report;
+  const lines=await deps.bomb(vehicle,target,[unit.id],"front",state,person,deps);
+  return report+lines.join(" ");
+}

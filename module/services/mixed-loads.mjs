@@ -45,7 +45,10 @@ export async function loadRounds(actor,payload,state,user,{designFor,recalculate
     "system.service.log":[...(actor.system.service?.log??[]),{operation:"loadRounds",target:weapon.name,item:weapon.name,magazineId:plan.feedId,rounds:plan.addedRounds,cost:plan.addedCost,minutes:0,success:true}]
   });
   // The load is one update of the vehicle (the weapon is its Item), read back (#35). The payment above is already saved.
-  const unloaded=await tryPerson(actor,{items:[itemPatch(weapon,{"system.ammunition":plan.ammunition,"system.rounds":plan.rounds,"system.magazines":plan.magazines})]},()=>same(weapon.system.ammunition,plan.ammunition)&&same(weapon.system.rounds??[],plan.rounds)&&same(weapon.system.magazines??[],plan.magazines));
+  // Replacing a draft feed replaces the rockets whose distances were set.
+  const reset=!paid&&!plan.feedId&&weapon.system.burstRanges?.length;
+  if(!paid&&plan.feedId)for(const feed of plan.magazines)if(feed.id===plan.feedId&&feed.burstRanges?.length)feed.burstRanges=[];
+  const unloaded=await tryPerson(actor,{items:[itemPatch(weapon,{"system.ammunition":plan.ammunition,"system.rounds":plan.rounds,"system.magazines":plan.magazines,...(reset?{"system.burstRanges":[]}:{})})]},()=> (!reset||!weapon.system.burstRanges.length)&&same(weapon.system.ammunition,plan.ammunition)&&same(weapon.system.rounds??[],plan.rounds)&&same(weapon.system.magazines??[],plan.magazines));
   if(unloaded)throw paid?Object.assign(new Error(`${actor.name}, ${weapon.name}: $${plan.addedCost} was paid, but the rounds ${unloaded.replace("could not be saved","could not be loaded")}. Do not buy them again: the GM loads them or refunds the payment.`),{committed:true}):new Error(`${actor.name}, ${weapon.name}: the rounds ${unloaded.replace("could not be saved","could not be loaded")}; nothing changed.`);
   if(actor.system.initialized&&recalculate)await recalculate();
   return `${actor.name}, ${weapon.name}: ${plan.nextRounds.length} round${plan.nextRounds.length===1?"":"s"} from the top: ${listedRounds(plan.nextRounds)}${paid?` ($${plan.addedCost} paid)`:""}.`;

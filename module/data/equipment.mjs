@@ -228,6 +228,17 @@ const carriedGear = (page, name, cost, weight, spaces, dp = 1, extras = {}) => (
   name, type: "component", flags: {"ballistic-asphalt": {source: {publication: COMPENDIUM, page}}},
   system: {kind: "carriedGear", cost, weight, spaces, durability: {value: dp, max: dp}, ...extras}
 });
+for(const [kind,name,cost] of [["dragChute","Drag chute",300],["fireproofChute","Fireproof drag chute",450]]) {
+  const item=carriedGear(38,name,cost,20,1,1,{kind,mount:"rear",chuteState:"packed"});
+  item.flags["ballistic-asphalt"].source.publication="catalog-2036-1986";
+  PRESETS[kind]=item;
+}
+// 2038 Update p. 14. The link rides on the part or crew member it watches.
+for(const [kind,name] of [["damageSensor","Damage sensor"],["deadmanSwitch","Deadman switch"]]) {
+  const unit=carriedGear(14,name,100,0,0,1,{kind,watchTarget:"",linkMembers:[]});
+  unit.flags["ballistic-asphalt"].source.publication="catalog-2038-1988";
+  PRESETS[kind]=unit;
+}
 // Satellite station (p. 90): stowed under the roof, set up in two turns, a target of its own at -2 while set up
 // (module/rules/earth-station.mjs).
 // Solar panel (p. 91): stowed under the roof, out or in again in one turn, a target of its own at -2 while out, and
@@ -281,6 +292,9 @@ Object.assign(PRESETS, {
   navigationUnit: carriedGear(88, "Navigation computer", 500, 0, 0, 1, {kind:"navigationUnit",repairClass: "computer"}),
   mapCard: carriedGear(88, "Navigation map card", 20, 0, 0, 1, {kind:"mapCard"}),
   ignitionReceiver: carriedGear(89, "Remote ignition receiver", 100, 0, 0, 1, {kind:"ignitionReceiver",requiresPlant:true}),
+  guidanceReceiver: carriedGear(91, "Remote driving receiver", 2000, 0, 0, 1, {kind:"guidanceReceiver",requiresPlant:true}),
+  guidanceSender: carriedGear(91, "Remote driving console", 2000, 200, 3, 1, {kind:"guidanceSender",requiresPlant:true}),
+  radioBomb: carriedGear(90, "Ramming bomb with radio trigger", 150, 100, 1, 2, {kind:"radioBomb",bombSpent:false}),
   rammingBomb: carriedGear(89, "Ramming bomb", 100, 100, 1, 2, {kind:"rammingBomb",bombSpent:false}),
   rocketBooster: carriedGear(91, "Rocket booster", 500, 100, 1, 1, {kind:"rocketBooster",mount:"rear",rocketBurn:100,rocketSpent:0}),
   bumperTrigger: carriedGear(88, "Bumper trigger", 50, 0, 0, 1, {kind:"bumperTrigger",mount:"front",linkMembers:[],triggerArmed:false}),
@@ -409,6 +423,15 @@ for(const [capacity,cost,weight,spaces] of [[1,750,75,1],[2,1125,100,2],[3,1875,
     system:{kind:"sponson",mount:"left",capacity,cost,weight,spaces,durability:{value:1,max:1}}};
 }
 PRESETS.retractableBlade = {name:"Retractable brush blade",type:"component",flags:{"ballistic-asphalt":{source:{publication:HELL,page:46}}},system:{...PRESETS.brushcutter.system,retractableBlade:true,turretRaised:false,cost:250,weight:30,spaces:1}};
+PRESETS.hazardDetector={name:"Environmental detector",type:"component",flags:{"ballistic-asphalt":{source:{publication:HELL,page:73}}},
+  system:{kind:"hazardDetector",weight:0,spaces:0,cost:500,durability:{value:1,max:1}}};
+const laserSource=()=>({"ballistic-asphalt":{source:{publication:HELL,page:76}}});
+PRESETS.laserCodec={name:"Laser communications computer",type:"component",flags:laserSource(),
+  system:{kind:"laserCodec",requiresPlant:true,weight:0,spaces:0,cost:3000,durability:{value:1,max:1}}};
+PRESETS.laserReceiver={name:"Laser communications receiver",type:"component",flags:laserSource(),
+  system:{kind:"laserReceiver",mount:"front",weight:0,spaces:0,cost:200,durability:{value:1,max:1}}};
+PRESETS.commLaser={name:"Communications laser",type:"weapon",flags:laserSource(),
+  system:{...PRESETS.targetingLaser.system,cost:1750,weight:125,commLaser:true,requiresPlant:true}};
 // Tire chains (Catalog from Hell p. 89): $25 and 5 lb a tire, priced by construction.
 PRESETS.tireChains = {name:"Tire chains",type:"component",flags:{"ballistic-asphalt":{source:{publication:HELL,page:89}}},system:{kind:"tireChains",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
 // Cargo rack for a pickup (Catalog from Hell p. 79): eight cargo spaces outside the body, a target of its own.
@@ -505,6 +528,8 @@ Object.assign(AMMUNITION_VARIANTS, {
 // Smoke and tear gas rockets (p. 81): no damage; a line of smoke counters, two for each die of the plain rocket
 // (module/rules/smoke-rockets.mjs). Smoke costs and weighs what the plain rocket does; tear gas costs twice as much.
 Object.assign(AMMUNITION_VARIANTS, {
+  distanceSmoke: {label:"preset-distance smoke", source:{publication:"catalog-2036-1986",page:14}, weapons:["microLauncher","launcher"], damage:"0", noBurst:true, burstCloud:"smoke", costFactor:1, weightFactor:1},
+  distanceChaff: {label:"preset-distance chaff", source:{publication:"catalog-2036-1986",page:15}, weapons:["microLauncher","launcher"], damage:"0", noBurst:true, burstCloud:"chaff", costFactor:1, weightFactor:1, byWeapon:{launcher:{ammoCost:30,ammoWeight:5}}},
   smokeRocket: {label: "smoke warhead", page: 81, weapons: ["miniRocket", "lightRocket", "mediumRocket", "rocket", "rocketPod", "microLauncher", "launcher"], perDie: 0, damage: "0", costFactor: 1, weightFactor: 1, noBurst: true, smokeLine: true},
   tearGasRocket: {label: "tear gas warhead", page: 81, weapons: ["miniRocket", "lightRocket", "mediumRocket", "rocket", "rocketPod", "microLauncher", "launcher"], perDie: 0, damage: "0", costFactor: 2, weightFactor: 1, noBurst: true, smokeLine: true, gasLoad: true}
 });
@@ -561,6 +586,7 @@ for (const [variant, general] of Object.entries(AMMUNITION_VARIANTS)) for (const
   if (spec.antipersonnel) data.antipersonnel = true;
   if (spec.tracer) data.tracer = true;
   if (spec.training) data.training = true;
+  if(spec.burstCloud)data.burstCloud=spec.burstCloud;
   if (spec.smokeLine) data.smokeLine = smokeLineCounters(base.system.damage);
   if (spec.gasLoad) data.gasLoad = true;
   if (spec.flare) data.flare = true;

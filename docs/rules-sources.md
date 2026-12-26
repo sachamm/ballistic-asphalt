@@ -34,6 +34,34 @@ Page 71 moves one or two cargo spaces into the pickup cab. Add $1,000 and
 sets the base armor rate to $24 and 12 lb. Support covers initial construction.
 There is no combined camper-shell conversion.
 
+## Catalog from Hell combat accessories (#27)
+
+In the 1992 printing, p. 61 prices an ejector at $500 per gun. Allow 10%
+of the full ammunition weight across all its feeds. The first turn of fire
+still risks explosion. A surviving load is disarmed next turn and leaves
+the gun before another explosion check if suppression fails. A driver or
+gunner may spend a firing action to empty it early. This covers individual
+weapons with their own magazines, excluding grenades and disposable loads.
+
+Page 77 charges $5 per pound of the loaded weapon for stabilization. Add
+10% of its empty weight. Round the halved maneuver penalty up in magnitude.
+Hazards and target movement retain their full modifiers.
+Sale and repair prices include fittings that remain with the weapon,
+including protected storage. Split salvos from a side or rear turret
+need a common firing arc (Compendium, second edition, p. 77).
+
+Pages 73 and 140 distinguish a $500 vehicle detector (10 inches) from a
+$250 portable one (5 inches). Neither consumes load capacity. The GM gives
+the hazard and distance and declares any link to the sealed compartment.
+An alert checks linked protection immediately. Enter actual exposure time
+through Crew air to account for reserve use.
+
+Page 76 uses a targeting laser with a communications option ($1,750,
+125 lb, no spaces, 6 to hit). On a clear body hit, check for a $3,000
+computer at each end and a $200 receiver on the struck face. Penetration
+disables that receiver. The plant powers the computers and transmitter.
+The report confirms the channel. Players exchange the message themselves.
+
 ## Ramming bombs
 
 Compendium, second edition (1990), pp. 89-90. Each space is an individual $100, 100 lb unit with two
@@ -59,6 +87,75 @@ opening any gaps. Measure from each original corner so earlier breaches do not s
 existing building threshold, roof damage and debris rules for collapse. Only tagged building footprints
 have these wall sections. Vehicle-pair contact is the existing bumper trigger path. Radio activation is a
 separate control.
+
+## Radio detonators and remote driving
+
+Compendium, second edition (1990), pp. 90-91. A $500, 1 GE handset sends a firing command.
+Roll two dice against 4 plus one for each complete 20 inches to the receiver. A miss spends
+the operator's firing action and leaves the target live. Skip one turn before trying that
+receiver again. This uses the Compendium threshold even if the later Catalog is enabled.
+
+The $50 radio upgrade is included in the $100 personal detonator (base p. 47) and the
+$150 radio-equipped ramming bomb (base pp. 89-90). Select a charge placed by the operator,
+a fitted unit in an owned vehicle or a live remote or dual mine field laid by an owned vehicle.
+That selection represents matching the frequency. Mine fields need no upgrade. The separate
+Classic p. 32 controls aboard the laying vehicle still work without a handset. Use the current
+scene counter of the person or occupied vehicle, and follow an attached charge with its target.
+Radio range does not require sight. A radio ramming bomb fires at the front like a crew command.
+
+For guidance (p. 91), each end costs $2,000. The console occupies three spaces and weighs
+200 lb. The receiving set adds neither. Pair built vehicles between encounters. Assign one
+driver or gunner at the console, leaving the controlled vehicle empty. This models one active
+operator per link, including on a console with several crew to choose from. Use that person's
+skills and firing action on the receiving sheet. The person stays aboard the sending vehicle.
+Reduce handling class by three and apply a three-point penalty to aimed fire. Both owners'
+permissions are required. Loss of either power plant disables the link and uses the existing
+plant-dependent equipment damage rules. Both vehicles participate on the encounter scene.
+
+The sending and receiving sets draw five and two power units an hour respectively. Accumulate
+fractions over the five phases of each second and carry them between encounters. Time spent
+outside play and switching operators at a shared console during a fight remain table decisions.
+
+## Launcher settings, drag chutes and loss triggers (#27)
+
+**2036 Update (1986), printed pp. 14–15.** Both launchers accept ordered
+loads. Each new distance round starts at 3 inches. Set it from 1 to 10 on
+the draft, or have a mechanic make an Easy adjustment between encounters.
+Measure from the counter center along the chosen firing direction. One
+grid-aligned square inch of smoke costs $35 and weighs 5 lb. Chaff costs
+$30 at that weight. The micro launcher pays $20 and carries 2.5 lb for
+either, covering half that area with the long edge across the nearest grid
+axis. Smoke uses the existing smoke duration. Chaff lasts five phases,
+causes D1 on entry and costs radar fire 2 per distinct rocket cloud crossed.
+Dispenser chaff retains its separate distance calculation.
+
+**2036 Update, p. 38.** A single rear drag chute on a car, ordinary trike
+or car trailer costs $300, weighs 20 lb and needs one space. The $450
+model resists flame and vehicle fires. Both have 1 DP. Trailer play stays
+behind its existing gate. Opening and cutting loose each spend one firing
+action. The optional packing check is off unless the player selects it by
+agreement. Totals of 3 and 18 on three dice prevent opening.
+
+We check a counter-wide strip extending 2 inches behind the rear edge for
+vehicles, exposed people and fixed terrain. A blockage costs the chute and
+gives blocking vehicles the paint penalty. At turn start take off 40 mph
+from 100 through 150, or 60 above 150, before ordinary braking. Lower
+speeds get no reduction. Maneuvering forces Crash Table 1. Rear fire
+destroys the open chute except for dropped weapons. A packed chute takes
+a rear hit ahead of armor on 1–2 on one die and is aimed at like a turret.
+An open one gives +2 to hit and requires area damage. A detached counter
+sits 2 inches aft for 25 phases and causes D1 and paint effects. Recovering
+an intact chute uses a five-minute Easy repack job.
+
+**2038 Update (1988), p. 14.** Each $100 trigger uses zero space and
+weight. The equipment record uses the usual one-point hardware condition
+for an unrated accessory. A sensor watches one installed item's DP. A
+deadman switch watches one crew member for unconsciousness or death.
+The GM's encounter commands and queued hits compare the previous and
+current state, then attempt the wired weapons along their automatic
+directions. Existing ammunition and firing limits apply. Manual document
+edits, passengers and vehicle values outside the item list are outside
+this response path.
 
 ## Pickup, turret and vehicle gun fittings (#27)
 

@@ -5,6 +5,22 @@
 
 // [cost, weight, spaces, DP] and for a weapon also [to hit, damage, shots loaded, price of a shot, weight of a shot].
 export const VEHICLE_ENTRIES=[
+  {publication:"catalog-2036-1986",page:38,rows:{
+    dragChute:[300,20,1,1],
+    fireproofChute:[450,20,1,1],
+  }},
+  {publication:"catalog-2036-1986",page:14,rows:{
+    launcherDistanceSmoke:[1000,200,2,2,8,"0",10,35,5],
+    microLauncherDistanceSmoke:[750,100,1,2,8,"0",10,20,2.5],
+  }},
+  {publication:"catalog-2036-1986",page:15,rows:{
+    launcherDistanceChaff:[1000,200,2,2,8,"0",10,30,5],
+    microLauncherDistanceChaff:[750,100,1,2,8,"0",10,20,2.5],
+  }},
+  {publication:"catalog-2038-1988",page:14,rows:{
+    damageSensor:[100,0,0,1],
+    deadmanSwitch:[100,0,0,1],
+  }},
   {publication:"classic-2014",page:32,rows:{
     remoteMine:[500,150,2,2,7,"2d6",10,50,5],
     dualMine:[500,150,2,2,7,"2d6",10,100,5],
@@ -315,6 +331,7 @@ export const VEHICLE_ENTRIES=[
     bunk:[500,100,2,1],
     overdrive:[0,0,0,1],
     radar:[2500,0,0,1],
+    radioBomb:[150,100,1,2],
     longRadar:[10000,100,1,1],
     radarJammer:[3000,0,0,1],
     radarDetector:[300,0,0,1],
@@ -347,6 +364,7 @@ export const VEHICLE_ENTRIES=[
     largeSafe:[700,150,4,30]
   }},
   {publication:"compendium-2e-1990",page:91,rows:{
+    guidanceSender:[2000,200,3,1],guidanceReceiver:[2000,0,0,1],
     rocketBooster:[500,100,1,1],
     cargoDoorLeft:[1000,500,0,1],cargoDoorRight:[1000,500,0,1],
     solarPanel:[1000,100,2,1],
@@ -421,6 +439,10 @@ export const VEHICLE_ENTRIES=[
   }},
   {publication:"catalog-from-hell-1992",page:72,rows:{
     deluxeGalley:[2000,500,8,1]
+  }},
+  {publication:"catalog-from-hell-1992",page:73,rows:{hazardDetector:[500,0,0,1]}},
+  {publication:"catalog-from-hell-1992",page:76,rows:{
+    laserReceiver:[200,0,0,1],laserCodec:[3000,0,0,1],commLaser:[1750,125,0,1,6,"0",0,0,0]
   }},
   {publication:"catalog-from-hell-1992",page:79,rows:{
     cargoRack:[150,25,0,3]
@@ -546,6 +568,7 @@ export const PERSONAL_ENTRIES=[
     portableFlamethrower:[750,5,2,6,"1d6",5,25]
   }},
   {publication:"compendium-2e-1990",page:90,rows:{
+    radioSender:[500,1,1],radioDetonator:[100,0,1],
     gasMaskPaintProof:[130,1,1],nightMaskPaintProof:[500,1,1],improvedArmorPaintProof:[1600,0,6]
   }},
   {publication:"compendium-2e-1990",page:80,rows:{
@@ -588,7 +611,7 @@ export const PERSONAL_ENTRIES=[
     stunGun:[750,2,1,7,"0",0,0]
   }},
   {publication:"catalog-from-hell-1992",page:140,rows:{
-    mirroredGoggles:[25,0,1]
+    personalDetector:[250,0,1],mirroredGoggles:[25,0,1]
   }},
   {publication:"catalog-from-hell-1992",page:141,rows:{
     heavyLimpetMine:[250,2,1]

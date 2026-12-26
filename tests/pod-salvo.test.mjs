@@ -7,7 +7,7 @@ import {publicationSettingKey} from "../module/rules/publications.mjs";
 
 beforeEach(resetGameplay);
 
-async function range({guided=false,turret=false,building=false,guide="targetingLaser",screens=[],walker=false}={}) {
+async function range({guided=false,sponson=false,turret=false,building=false,guide="targetingLaser",screens=[],walker=false}={}) {
   const get=game.settings.get;
   game.settings.get=(scope,key)=>key===publicationSettingKey("compendium-2e-1990")?true:get(scope,key);
   const p=driver("Gunner"),q=driver("Pilot"),r=driver("Rival");
@@ -23,6 +23,13 @@ async function range({guided=false,turret=false,building=false,guide="targetingL
     laser=await add(guide);link=await add("weaponLink");
     for(const item of [laser,pod])await command("configureLaserGuidance",a,{itemId:item.id,guided:true});
     await command("configureLink",a,{itemId:link.id,members:[pod.id,laser.id]});
+  }
+  if(sponson) {
+    a.system.design.body="van";
+    game.settings.get=(scope,key)=>key===publicationSettingKey("catalog-from-hell-1992")||key===publicationSettingKey("compendium-2e-1990")||get(scope,key);
+    const mount=await add("sponson3");
+    mount.system.mount=pod.system.mount="left";
+    pod.system.sponson=true;
   }
   if(turret){await add("turret3");pod.system.mount="turret";}
   const bystander=walker?driver("Bystander"):null;
@@ -86,6 +93,17 @@ test("malformed counts, unavailable targets, obstruction, ownership and total fe
   second.x=first.x;second.y=400;
   await assert.rejects(fire(),/block|in the way|interven/i);
   assert.deepEqual([p.system.lastFired,pod.system.ammunition.value,saved.pending.length],["",30,0]);
+});
+
+test("a side turret needs one common firing arc before a salvo can debit its feed",async()=>{
+  const {first,second,fire,pod,p}=await range({sponson:true});
+  first.x=second.x=300;
+  second.y=1600;
+  await assert.rejects(fire(),/one firing arc/);
+  assert.deepEqual([p.system.lastFired,pod.system.ammunition.value,saved.pending.length],["",30,0]);
+  first.x=second.x=0;first.y=1100;second.y=1300;
+  await fire();
+  assert.equal(pod.system.ammunition.value,26);
 });
 
 test("a turret can traverse but cannot split across different arcs",async()=>{

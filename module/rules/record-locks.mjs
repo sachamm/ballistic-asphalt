@@ -63,11 +63,11 @@ export const LIVE_VEHICLE_FIELDS=["rocketFrameBent","turnState.boost","speed","h
 export const VEHICLE_RECORD_FIELDS=["design.cabExtension","design.wheelTires","initialized","originalConstruction","installedPlant","originalPlant","armorTypes","installedArmor","installedTires","originalWeapons","originalGear","originalArmor","originalSidecarArmor","originalBedBoxArmor","service","tow"];
 // A part's own stats and settings on a built vehicle (Sacha: components change by buying, installing from inventory
 // or selling): GM-only after the first build. Its notes stay open.
-export const ITEM_STAT_FIELDS=["protectedAmmo","sponson","retractableBlade","turretRaised","turretOperation","bombSpent","triggerArmed","rocketBurn","rocketSpent","rocketPhase","rocketEncounter","weight","cost","spaces","quantity","mount","onSidecar","location","kind","repairClass","capacity","durability.value","durability.max",
+export const ITEM_STAT_FIELDS=["ammoEjector","ejectorTurn","stabilized","commLaser","protectedAmmo","sponson","retractableBlade","turretRaised","turretOperation","bombSpent","triggerArmed","rocketBurn","rocketSpent","rocketPhase","rocketEncounter","weight","cost","spaces","quantity","mount","onSidecar","location","kind","repairClass","capacity","durability.value","durability.max",
   "damage","toHit","maxRange","ammoCost","ammoWeight","energyCost","shotDraw","burstRadius","rockets","fireModifier","burnDuration","link","ammunition.value","ammunition.max",
   "automatic","explosive","burst","disposable","infrared","pulse","twin","rocketPod","variablePod","portClass","rocketMagazine","podSide","rocketOnly","ejector","gasLoad","fieldLoad","proximityFuse","guardFake","heavyField","armorType","aeroMetal",
   "guardCorner","guardArmor","carrierArmor","silencer","universal",
-  "training","fireproofCase","ammoStore","plastiqueState","smokeLine","lineKind","flare","halfBurst","rounds","roundSelector","plantShort","areaLight","thrownField","discharger","burstCharge","componentArmor.value","componentArmor.max","fireInsulated","pintle","tripodShield.value","tripodShield.max","weaponCover","coverClosed","coverTurn","atadRange","sharedMagazine","linkMembers","targetingLaser","guidanceLink","laserGuided","guidanceCost","rocketPlatform",
+  "training","fireproofCase","ammoStore","plastiqueState","smokeLine","burstCloud","burstRanges","lineKind","flare","halfBurst","rounds","roundSelector","plantShort","areaLight","thrownField","discharger","burstCharge","componentArmor.value","componentArmor.max","fireInsulated","pintle","tripodShield.value","tripodShield.max","weaponCover","coverClosed","coverTurn","atadRange","sharedMagazine","chuteState","watchTarget","linkMembers","targetingLaser","guidanceLink","laserGuided","guidanceCost","rocketPlatform",
   // A combustion engine's or fuel tank's own state, fuel included (issue #28).
   "gas"];
 
@@ -130,6 +130,11 @@ export function vehicleUpdateRefusal(actor,changes,user,options={}) {
     ?!sameValue(changes.system.tow??{},actor?._source?.system?.tow??actor?.system?.tow??{})
     :paths.some(path=>path==="tow"||path.startsWith("tow."));
   if(towTouched)return LOCKED_VEHICLE_RECORD;
+  const defaults={guidance:{senderId:"",operatorId:""},guidanceMeter:{phase:"",remainder:0}};
+  for(const [key,empty] of Object.entries(defaults)) {
+    if(replacingSystem?!sameValue({...empty,...changes.system[key]},{...empty,...(actor._source?.system?.[key]??actor.system?.[key])}):touches(paths,[key]))
+      return LOCKED_VEHICLE_RECORD;
+  }
   if(!actor.system?.initialized)return null;
   // Structural/towing design choices and GM-commanded windjammer state are locked against non-GM hand edits after the build.
   if(touches(paths,["design.rearTires","design.enginePosition","design.trailerConversion","design.hitch","design.hitchRelease","design.hitchArmor","design.trailerFrontWheels","design.kingpin","design.fifthWheelGuard","design.sleeperAreas","design.wheelRamps","design.assaultRamp","design.emergencyPlate","design.windjammer","design.windjammerArmor","design.windjammerRetract","design.windjammerState"]))return LOCKED_VEHICLE_RECORD;

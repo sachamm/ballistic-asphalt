@@ -61,15 +61,15 @@ The Compendium page lists what each of these needs.
 
 | Entry | Needs | Support | Page |
 | --- | --- | --- | --- |
-| Smoke rounds that burst at a set distance, for both rocket launchers | A distance fixed before combat for each round | Part | 14 |
-| Chaff rounds for both rocket launchers | The same, and radar-guided fire | No | 15 |
+| Smoke rounds that burst at a set distance, for both rocket launchers | Individual presets, ordered feeds and grid-aligned clouds | Yes | 14 |
+| Chaff rounds for both rocket launchers | Individual presets, crossing hazard and radar penalty per cloud | Yes | 15 |
 | Vehicle-piercing ammunition for five hand weapons | An ammunition variant that does full damage to vehicles | Yes | 17 |
 | High-output cells for cycle and trike plants | Price, weight, DP and top-speed changes on a plant | Yes | 22 |
 | Silencer for guns | Hearing and seeing a shot by distance. The Compendium gives only its weight (p. 49) | Yes (hand weapons and vehicle MG/VMG, observer checks at the table) | 32 |
 | Homing beacon stuck on a vehicle | Bonus to guided weapons, and a chance to divert them. The Compendium gives only its weight (p. 49) | Yes | 33 |
 | Fire version of the adhesive mine | The adhesive mine, with fire values | Yes | 33 |
 | Turbocharger and supercharger in one, with a dragster model | Gasoline engines and racing (#28) | Part (#28): the combined unit is built; the dragster is not | 37 |
-| Drag chute, plain or fireproof | Braking by speed band, a towed target, a blinding obstacle when cut loose | No | 38 |
+| Drag chute, plain or fireproof | Speed bands, rear hit check, targeting, detached counter and repacking. Trailers remain gated | Part | 38 |
 
 ## Corrections to the 2035 Catalog
 

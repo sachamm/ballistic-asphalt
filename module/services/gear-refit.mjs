@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {distancePlan} from "../rules/distance-rockets.mjs";
 import {assertRefitRequester} from "../rules/refit-access.mjs";
+import {accessoryJobs,accessoryRows} from "../rules/combat-accessories.mjs";
 import {MOUNT_BOOK,mountChange} from "../rules/vehicle-mounts.mjs";
 import {suppressorChange} from "../rules/catalog-refits.mjs";
 import {fittedItems} from "../rules/external-refit.mjs";
@@ -26,6 +28,24 @@ export function fittingEffects(actor,plan) {
 // The sheet's quote must still match at the time of the order. Only the GM's fresh plan supplies
 // the item updates, difficulty and amount for the ledger.
 export async function refitGear(actor,order,state,user,roll,designFor,recalculate) {
+  if(!actor.system.initialized&&order.job==="setRocketRange") {
+    assertRefitRequester(actor,user);
+    if(state.active)throw new Error("Set rocket distances between encounters.");
+    const weapon=actor.items.get(order.itemId),plan=distancePlan(weapon,order,worldPublications());
+    await weapon.update({system:plan.patches[0].system});
+    return plan.label;
+  }
+  if(!actor.system.initialized&&accessoryJobs.includes(order.job)) {
+    assertRefitRequester(actor,user);
+    const weapon=actor.items.get(order.itemId);
+    if(state.active||!weapon||!accessoryRows(weapon,false,worldPublications().has(MOUNT_BOOK)).some(row=>row.job===order.job))
+      throw new Error("Choose an eligible weapon accessory between encounters.");
+    const field=order.job.endsWith("Ejector")?"ammoEjector":"stabilized";
+    const installed=order.job.startsWith("add");
+    await weapon.update({["system."+field]:installed});
+    if(weapon.system[field]!==installed)throw new Error("The weapon accessory change did not save.");
+    return weapon.name+" accessories updated.";
+  }
   if(!actor.system.initialized&&["mountSide","unmountSide","protectAmmo","unprotectAmmo"].includes(order.job)) {
     assertRefitRequester(actor,user);
     if(state.active)throw new Error("Change weapon fittings between encounters.");
@@ -62,6 +82,7 @@ export async function refitGear(actor,order,state,user,roll,designFor,recalculat
   const request=read(),{plan,job,mechanicId,insufficient}=request;
   const {tools,portableShop}=await resolvePortableShop(actor,game.actors.get(mechanicId),job.tools,roll);
   const attempt=maintenanceAttempt({...job,tools,dice:(await roll("2d6")).total});
+  if(plan.minutes)attempt.minutes=plan.minutes;
   if(JSON.stringify(read())!==JSON.stringify(request))throw new Error("The fitting or mechanic changed during the roll. Nothing was charged.");
   const service=foundry.utils.deepClone(actor.system.service),txId=nextTransactionId();
   const cost=attempt.success?plan.total:0;

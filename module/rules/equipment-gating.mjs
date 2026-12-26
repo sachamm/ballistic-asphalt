@@ -26,8 +26,11 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   connectGunnerResponse: "Connect a computer gunner to the autopilot for immediate return fire",
   autopilot: "Program the route and speeds for computer driving",
   remoteIgnition: "Pair a transmitter and send remote ignition commands",
+  guidance: "Pair a remote driving console and receiver between encounters",
   rammingBomb: "Detonate selected units together or connect them to a bumper trigger",
   rocketBooster: "Set the fixed burn and fire rocket boosters or jump jets",
+  operateChute: "Deploy or cut loose a drag chute",
+  lossTrigger: "Wire a weapon to component damage or crew loss",
   bumperTrigger: "Wire a bumper trigger and switch it with a firing action",
   antiTheft: "Connect and arm anti-theft dischargers",
   configureLaserWeb: "Set a laser sensor location, weapons and mechanism positions",
@@ -104,6 +107,7 @@ const PASSIVE_COMPONENT_KINDS = new Set([
   "ramplate",
   "decoyRamplate",
   "bumperSpikes",
+  "laserCodec","laserReceiver","hazardDetector",
   "sponson",
   "brushcutter",
   "portableShopCase",
@@ -176,10 +180,16 @@ function classifyPreset(presetId, preset) {
       readyActions = ["operateSearchlight"];
     } else if (kind === "ignitionReceiver") {
       readyActions = ["remoteIgnition"];
-    } else if (kind === "rammingBomb") {
+    } else if (kind === "guidanceSender" || kind === "guidanceReceiver") {
+      readyActions = ["guidance"];
+    } else if (kind === "rammingBomb" || kind === "radioBomb") {
       readyActions = ["rammingBomb"];
     } else if (kind === "rocketBooster") {
       readyActions = ["rocketBooster"];
+    } else if (kind === "dragChute" || kind === "fireproofChute") {
+      readyActions = ["operateChute"];
+    } else if (kind === "damageSensor" || kind === "deadmanSwitch") {
+      readyActions = ["lossTrigger"];
     } else if (kind === "bumperTrigger") {
       readyActions = ["bumperTrigger"];
     } else if (kind === "gunnerResponse") {

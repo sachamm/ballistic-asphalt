@@ -29,7 +29,7 @@ export function podSalvo(data,{salvo=1,salvoTargets=[]}) {
 }
 
 export function magazineFeeds(data) {
-  const feeds=[{id:"",ammunition:data.ammunition,rounds:data.rounds,roundSelector:data.roundSelector},...(data.magazines??[])];
+  const feeds=[{id:"",ammunition:data.ammunition,...(data.burstRanges?.length?{burstRanges:data.burstRanges}:{}),rounds:data.rounds,roundSelector:data.roundSelector},...(data.magazines??[])];
   const ids=new Set();
   for(const feed of feeds) {
     if(typeof feed.id!=="string"||ids.has(feed.id))throw new Error("Magazine identifiers must be unique.");
@@ -70,11 +70,13 @@ export function consumeAmmunition(data,{round="",count=1}={}) {
   if(count>1&&(count!==declaredRounds(data,count)||selected.rounds?.length||round))throw new Error("A salvo requires a variable pod with plain rockets.");
   // A feed that lists its rounds loses the one fired; other feeds keep their records untouched.
   // Once only the weapon's own kind is left, the list is empty.
+  const shifted=selected.burstRanges?.length?{burstRanges:selected.burstRanges.slice(count)}:{};
   const taken=nextRound(data,selected,round),own=taken?withoutRound(data,selected,taken.index):null;
   return {
     ammunition:{...data.ammunition,value:data.ammunition.value-(selected.id===""?count:0)},
-    magazines:(data.magazines??[]).map(feed=>({...feed,ammunition:{...feed.ammunition,value:feed.ammunition.value-(feed.id===selected.id?count:0)},...(own&&feed.id===selected.id?{rounds:own}:{})})),
+    magazines:(data.magazines??[]).map(feed=>({...feed,ammunition:{...feed.ammunition,value:feed.ammunition.value-(feed.id===selected.id?count:0)},...(feed.id===selected.id?shifted:{}),...(own&&feed.id===selected.id?{rounds:own}:{})})),
     selectedMagazine:selected.id,
+    ...(selected.id===""?shifted:{}),
     ...(own&&selected.id===""?{rounds:own}:{})
   };
 }
