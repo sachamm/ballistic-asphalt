@@ -2731,15 +2731,17 @@ export async function execute(command,user) {
   const result=await resolveCommand(command,user);
   const garage=typeof result==="string"&&mechanicRolls>rolled?garageToolsNote(command,user):null;
   const dropped=OBSTACLE_ACTIONS.includes(command.action)?"":await helplessDrops(command.action);
-  return typeof result==="string"?[result,garage,dropped].filter(Boolean).join(" "):result;
+  if(typeof result==="string")return [result,garage,dropped].filter(Boolean).join(" ");
+  if(dropped)gmNotice(dropped);
+  return result;
 }
 const OBSTACLE_ACTIONS=["pickUpObstacle","putDownObstacle","cancelObstaclePickUp","adoptCarriedObstacle","reconcileObstaclePutDown"];
 // Whatever a command did to a carrier, an obstacle they can no longer hold drops before the next command. The command
-// itself is already done, so a drop that fails is only reported, once a phase, and tried again after the next command.
+// itself is already done, so a drop that fails is only reported (once a phase in an encounter), and tried again after the next command.
 async function helplessDrops(action) {
   try {
-    const {reports,failures}=await dropFromHelpless(encounter(),{tokenPose});
-    if(["next","start"].includes(action))for(const {name,error} of failures) {
+    const state=encounter(),{reports,failures}=await dropFromHelpless(state,{tokenPose});
+    if(!state?.active||["next","start"].includes(action))for(const {name,error} of failures) {
       gmNotice(`${name}: the obstacle they can no longer carry was not set down: ${failureText(error)}.`);
       reports.push(`${name} can no longer carry their obstacle, but it could not be set down (the GM has the reason).`);
     }

@@ -1241,7 +1241,8 @@ export async function dropFromHelpless(state,{tokenPose}) {
     if(counters.length!==1||offEncounterScene(counters[0],state)||sourceBack(entry,counters[0].parent))continue;
     const released=()=>actor.system.onFoot===false?"the carrier is no longer on foot":conscious(actor.system)?"the carrier has come round":null;
     try{reports.push(`${actor.name} is unconscious or dead and drops the obstacle. ${await completePutDown(actor,counters[0],tokenPose,entry,{endOperation:obstacleOperation(actor),released,record:structuredClone(actor.system.carriedObstacle??{})})}`);}
-    catch(error){failures.push({name:actor.name,error});}
+    // One who came round or got aboard meanwhile keeps it: nothing failed.
+    catch(error){if(!released())failures.push({name:actor.name,error});}
   }
   return {reports,failures};
 }

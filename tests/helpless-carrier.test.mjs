@@ -61,3 +61,17 @@ test("a drop that can't be saved is reported to the GM and tried again",async()=
   assert.ok(notices.length>0);assert.equal(carryingObstacle(p.system),true);assert.equal(scene.regions.length,0);
   assert.match(await phases(1),/drops the obstacle/);dropped(p);
 });
+
+test("between encounters a drop that can't be saved is reported at once",async()=>{
+  const {p}=await carrying({active:false}),create=scene.createEmbeddedDocuments,notices=gmNotices();
+  scene.createEmbeddedDocuments=async()=>{throw new Error("disconnected");};
+  try{assert.match(await command("injurePerson",p,{amount:2}),/could not be set down \(the GM has the reason\)/);}finally{scene.createEmbeddedDocuments=create;}
+  assert.ok(notices.length>0);assert.equal(carryingObstacle(p.system),true);
+});
+
+test("a carrier who comes round while it is being set down is not reported as a failure",async()=>{
+  const {p}=await carrying();p.system.health.value=1;const create=scene.createEmbeddedDocuments,notices=gmNotices();
+  scene.createEmbeddedDocuments=async()=>{p.system.health.value=3;throw new Error("disconnected");};
+  try{assert.doesNotMatch(String(await phases(1)),/could not be set down/);}finally{scene.createEmbeddedDocuments=create;}
+  assert.ok(notices.every(text=>!/can no longer carry/.test(text)));assert.equal(carryingObstacle(p.system),true);
+});
