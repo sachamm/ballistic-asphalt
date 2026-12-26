@@ -27,6 +27,18 @@ test("walking over a ledge starts a front drop and the walker falls separately",
   assert.equal(f.a.system.turnState.falling.speed,2.5);
   assert.deepEqual([f.q.system.health.value,f.foot.elevation,f.q.system.pedestrian.prone],[2,0,true]);
 });
+test("a refused injury save leaves the cycle falling and retries only the walker's injury",async()=>{
+  const f=await beside();edge(395,2);f.foot.elevation=f.bike.elevation=15;
+  const settings=game.settings,set=settings.set;
+  settings.set=function(scope,key,value){if(key==="encounter"&&value.pending.some(hit=>hit.climbFall))throw new Error("offline");return set.apply(this,arguments);};
+  try{await assert.rejects(f.walk(),/will be retried/);}finally{settings.set=set;}
+  assert.equal(f.a.system.turnState.falling.drop.kind,"front");
+  assert.equal(f.q.system.pedestrian.fallDue.damage,1);
+  assert.equal(f.q.system.health.value,3);
+  await phases(1);
+  assert.equal(f.q.system.health.value,2);
+  assert.equal(f.q.system.pedestrian.fallDue,null);
+});
 test("a backwards push over a short edge drops the rear wheel alone",async()=>{
   const f=await beside();edge(460,1,400);
   await f.walk("back");

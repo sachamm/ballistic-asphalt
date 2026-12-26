@@ -47,6 +47,7 @@ export async function retryFall(person,state,deps) {
  */
 export async function queueFall(person,damage,summary,state,cause,{ensureHitStore,headStarted,saveEncounter,encounter,resolveQueueHead,clearHitRecords,movement=false}) {
   const reports=[summary],id=person.system.pedestrian.fallDue.id,hit={actorUuid:person.uuid,amount:damage,dice:[],collision:true,cause,climbFall:id};
+  const earlier=state.climbFalls;
   let saving=false,saved=false;
   try {
     await ensureHitStore();
@@ -63,7 +64,10 @@ export async function queueFall(person,damage,summary,state,cause,{ensureHitStor
     let outcomeOf=saved?"landed":saving?"unknown":"absent";
     if(outcomeOf==="unknown")try{const now=encounter();if(now.id===state.id)outcomeOf=now.pending.some(entry=>entry.climbFall===id)?"landed":"absent";}catch{/* stays unknown */}
     const publicText={landed:"the injury resolves at phase end, without applying twice.",absent:"the injury will be retried on the next command.",unknown:"the next command will check whether the injury was saved before retrying."}[outcomeOf];
-    if(outcomeOf==="absent")state.pending=state.pending.filter(entry=>entry!==hit);
+    if(outcomeOf==="absent") {
+      state.pending=state.pending.filter(entry=>entry!==hit);
+      if(earlier===undefined)delete state.climbFalls;else state.climbFalls=earlier;
+    }
     error.publicMessage=`${summary}. The fall is recorded, but ${publicText}`;
     error.message=`${error.publicMessage} (${error.message})`;
     throw error;

@@ -50,7 +50,7 @@ function clearPath(scene,counters,person,state) {
     }
     const starts=counterCorners(shape.pose,shape.length,shape.width),ends=counterCorners(path.at(-1),shape.length,shape.width);
     if(levelEdges(token,shape.scale).edges.some(edge=>starts.some((corner,cornerIndex)=>edgeCrossing(edge,corner,ends[cornerIndex])===-1)))
-      throw new Error("A cycle cannot be walked up a ledge.");
+      throw new Error(index===0?"A cycle cannot be walked up a ledge.":"The walker cannot step up a ledge while walking the cycle.");
   }
   return walkerTerrain;
 }

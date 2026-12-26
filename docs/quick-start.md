@@ -252,7 +252,8 @@ it on the low side, climb to the top and step across to reach the higher ground.
 **Jump down** from a climb to land standing and take fall damage. When a vehicle
 is directly below a jump or a step off a ledge, the game rolls to land on it.
 Success leaves you prone on the vehicle as it moves. Stand up before jumping
-off. A miss leaves you prone on the road behind it.
+off. Jumping off a moving vehicle uses its speed for injury. Jumping off a
+stopped one uses roof height. A miss leaves you prone on the road behind it.
 
 With the optional rule **Looking for cover in open ground** switched on in the
 game settings, a character on foot can choose **Look for cover** once a turn. One

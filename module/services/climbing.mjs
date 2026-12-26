@@ -7,6 +7,7 @@ import {pedestrianActionRefusal,pedestrianPhase,wholeTurnRefusal} from "../rules
 import {climbFall,climbGoal,climbOutcome,climbRecord,climbText,knockedOffClimb,partWayUp} from "../rules/climbing.mjs";
 import {climbingTask,climbGradeText,requireUsableSkill} from "../rules/characters.mjs";
 import {choice} from "../rules/validation.mjs";
+import {vehicleJumpImpact,vehicleJumpInjury} from "../rules/boarding.mjs";
 import {worldPublications} from "./publications.mjs";
 import {checkTerms} from "./characters.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
@@ -66,20 +67,30 @@ export async function climb(person,payload,state,user,{climbables,blocker,...dep
   const foot=jump?deps.footFor(person):null;
   const landing=()=>foot&&!up.roof?roofBelow(foot,deps.tokenPose(foot).pose,height,state,deps.tokenPose):null;
   const leaving=()=>up?.roof&&foot?foot.parent.tokens.find(other=>other.uuid===up.roof.vehicle):null;
-  const read=()=>facts([now(),person.system.health,person.system.medical?.dead,person.system.personalEffects,person.system.onFoot,person.system.boarding,person.system.personalOperation,person.system.carriedObstacle,checkTerms(person,"climbing"),targetNow(),inWay()?.id??null,encounter(),landing(),foot?.toObject(true),leaving()?.toObject(true)]);
+  const departure=()=>{
+    if(!up?.roof)return null;
+    const token=leaving(),car=token?.actor;
+    if(!foot||foot.uuid!==up.roof.foot||car?.type!=="vehicle")throw new Error("The roof or the person's counter is missing. The GM can put the person on the ground.");
+    return {token:token.toObject(true),speed:car.system.speed,surface:car.system.conditions?.surface};
+  };
+  const read=()=>facts([now(),person.system.health,person.system.medical?.dead,person.system.personalEffects,person.system.onFoot,person.system.boarding,person.system.personalOperation,person.system.carriedObstacle,checkTerms(person,"climbing"),targetNow(),inWay()?.id??null,encounter(),landing(),foot?.toObject(true),departure()]);
   const seen=read(),{level,adjustment}=checkTerms(person,"climbing");
   const dice=jump?null:await roll("2d6"),outcome=jump?{falls:true,height:0}:climbOutcome({direction,dice:dice.total,level,modifier:task.modifier+adjustment,height,top});
   const below=landing(),drop=below?await dropOnRoof(below,state,deps):null;
-  const fall=outcome.falls&&!drop?.climb?climbFall(height):null,injury=fall?.formula?await roll(fall.formula):null,damage=Math.max(0,injury?.total??0);
+  const roof=departure(),impact=roof?.speed?vehicleJumpImpact(roof.speed,roof):null;
+  const fall=impact??(outcome.falls&&!drop?.climb?climbFall(height):null),injury=fall?.formula?await roll(fall.formula):null;
+  const damage=impact?vehicleJumpInjury(impact,injury?.total):Math.max(0,injury?.total??0);
+  const cause=impact?"vehicle jump":jump?"a jump down":"a fall while climbing";
   let current;try{current=read();}catch{current=null;}
   if(!same(current,seen))throw new Error("Something changed while this climb was rolled; nothing was applied. Try again.");
   const turn=`${state.id}:${state.turn}`,before=facts(now());
   const next={lastFired:turn,pedestrian:{...data,ditchClimb:null,movedPhase:pedestrianPhase(state),phase:pedestrianPhase(state),spent:0.25,movementTurn:turn,turnMoved:0.25,turnBudget:0.25,
     climb:outcome.height>0?{encounter:state.id,region:target.id,name:target.name,height:outcome.height,top:Math.max(top,outcome.height)}:null,
-    ...fallRecord(state,damage,jump?"a jump down":"a fall while climbing"),
+    ...fallRecord(state,damage,cause),
     ...(drop?{climb:drop.climb}:{}),
     ...(drop||outcome.falls&&!jump?{prone:true,pace:"stationary",standingUntil:null}:{})}};
-  const hurt=injury?`${rollReport(fall.formula,injury)}: ${damage} damage`:"no injury from that height";
+  const hurt=(impact?`jump at ${Math.abs(roof.speed)} mph, impact at ${impact.collisionSpeed} mph, `:"")+
+    (injury?`${rollReport(fall.formula,injury)}: ${damage} damage`:impact?"no injury":"no injury from that height");
   const ended=outcome.falls?`falls ${height} ft and lands prone; ${hurt}`
     :outcome.result.success?outcome.height===0?"back on the ground":outcome.height===top&&direction==="up"?`at the top, ${top} ft up`:`now ${outcome.height} of ${top} ft up`
     :height?`no progress, still ${height} of ${top} ft up`:"no progress, still on the ground";
@@ -95,7 +106,7 @@ export async function climb(person,payload,state,user,{climbables,blocker,...dep
     state.movementStarted=true;await saveEncounter(state);
     return `${summary}. ${rest}`;
   }
-  return `${await queueFall(person,damage,summary,state,jump?"a jump down":"a fall while climbing",{...deps,movement:true})}. ${rest}`;
+  return `${await queueFall(person,damage,summary,state,cause,{...deps,movement:true})}. ${rest}`;
 }
 
 // The climb of someone on foot part of the way up, or null.

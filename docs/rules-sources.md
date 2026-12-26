@@ -6713,6 +6713,11 @@ the roof and holding on during maneuvers are separate boarding rules. A miss put
 the person prone behind the vehicle. Keep the injury rule above for the full
 distance to the road. The person's armor cannot absorb it.
 
+For a jump **off** a moving roof we use the moving vehicle exit (Classic, p. 45).
+Use the speed at departure, reducing its magnitude by 10 mph for impact. Do not
+add a second injury for height. The same off-road limitation as a jump from a
+seat applies. From a stopped roof use the usual jump down from that height.
+
 See the rules and service in `roof-landing.mjs` and the tests in
 `tests/personal-falls.test.mjs` and `tests/walk-cycle.test.mjs`.
 
