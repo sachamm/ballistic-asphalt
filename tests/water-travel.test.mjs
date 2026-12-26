@@ -21,8 +21,9 @@ function terrainRegion(name,terrain,shapes) {
   scene.regions.push(region);return region;
 }
 // The car's centre starts at (1.75, 5.5) in; its counter covers y 5.0-6.0.
-async function moving({speed=30,suspension="heavy"}={}) {
+async function moving({speed=30,suspension="heavy",body="midsize"}={}) {
   const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);car.system.speed=speed;car.system.design.suspension=suspension;
+  car.system.design.body=body;
   car.system.handling=10;
   const counter=token(car,150,500,0);canvas.scene=scene;await command("start");
   return {car,counter,move:payload=>command("move",car,{distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved),...payload})};
@@ -144,6 +145,24 @@ test("off-road suspension counts only water over 1.5 ft, and only whole half fee
   terrainRegion("Puddle",{kind:"water",depthFeet:0.25},[AROUND]);
   assert.doesNotMatch(await endTurn(fourth.car),/Puddle/);
   assert.equal(fourth.car.system.speed,35);
+});
+
+test("a speedboat can bend over D3 without road braking or shallow-water speed loss",async()=>{
+  const {car,move}=await moving({body:"speedboat"});
+  terrainRegion("Shallows",{kind:"water",depthFeet:1},[AROUND]);
+  assert.match(await move({kind:"bend",angle:60}),/moved 1 inches/);
+  assert.doesNotMatch(await endTurn(car),/Shallows/);
+});
+
+for(const body of ["speedboat","watercraftLight"])test(`${body} crosses a deep water Region without a road stall or drowning at turn end`,async()=>{
+  const {car,move}=await moving({body});
+  await car.createEmbeddedDocuments("Item",[{name:"Power unit",type:"component",system:{kind:"plant",location:"equipment",durability:{value:5,max:5}}}]);
+  terrainRegion("Channel",{kind:"water",depthFeet:6},[AHEAD]);
+  const report=await move({kind:"straight"});
+  assert.match(report,/moved 1 inches/);
+  assert.doesNotMatch(report,/drown|depth limit/);
+  assert.doesNotMatch(await endTurn(car),/drown|depth limit/);
+  assert.equal(car.items[0].system.drowned,undefined);
 });
 
 test("water past the depth limit is noted for drowning out, not decelerated",async()=>{
