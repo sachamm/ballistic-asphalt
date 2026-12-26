@@ -326,7 +326,7 @@ function resolveInstallationProcedure(target) {
   }
   if(target.type==="component") {
     const data=target.system??{},kind=data.kind??"accessory";
-    if(kind==="rollCage")throw new Error("An integral roll frame cannot be retrofitted after initial construction.");
+    if(kind==="rollCage")throw new Error("A roll cage cannot be retrofitted after initial construction.");
     // Fitting overdrive is a Hard job (Compendium 1990 p. 90).
     if(kind===OVERDRIVE_KIND)return {difficulty:"hard",batchSize:1};
     if(TRIVIAL_INSTALL_KINDS.includes(kind))return {difficulty:"trivial",batchSize:1};
@@ -480,7 +480,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
   }
   if(item.type!=="component")throw new Error("Choose a supported weapon or component for campaign modification.");
   const data=item.system??{},kind=data.kind??"accessory";
-  if(kind==="rollCage")throw new Error("An integral roll frame cannot be retrofitted after initial construction.");
+  if(kind==="rollCage")throw new Error("A roll cage cannot be retrofitted after initial construction.");
   // A stored sidecar frame or suspension kit lists at the base price it was bought at.
   if(kind==="sidecarFrame"||kind==="suspensionKit") {
     const base=finite(data.cost,"Stored part price",{min:0});
@@ -594,10 +594,10 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
       installSupported:true
     };
   } else {
-    if(kind==="safetySeat"&&cycle)throw new Error("Cycles cannot carry restrained impact seats.");
+    if(kind==="safetySeat"&&cycle)throw new Error("Cycles cannot carry safety seats.");
     if(kind==="cycleBlades"&&!cycle)throw new Error("Cycle blades can only be installed on cycles.");
     if(kind==="jettisonJoining"&&(!cycle||!design.sidecar))throw new Error("A sidecar jettison joining requires a cycle with an attached sidecar.");
-    if(rocketPlatform(data)){if(data.popUp)throw new Error("A rocket platform cannot be a concealed mount.");if(finite(data.capacity,"Rocket platform capacity",{min:1,integer:true})>bodyPlatformCapacity(body))throw new Error("Rocket platform capacity exceeds this body profile.");}
+    if(rocketPlatform(data)){if(data.popUp)throw new Error("A rocket platform cannot be a pop-up turret.");if(finite(data.capacity,"Rocket platform capacity",{min:1,integer:true})>bodyPlatformCapacity(body))throw new Error("Rocket platform capacity exceeds this body profile.");}
     else if(kind==="turret"&&finite(data.capacity,"Turret capacity",{min:1,integer:true})>bodyTurretCapacity(body))throw new Error("Turret capacity exceeds this body profile.");
     base=roundCurrency(finite(data.cost,"Accessory purchase price",{min:Number.EPSILON}));
   }

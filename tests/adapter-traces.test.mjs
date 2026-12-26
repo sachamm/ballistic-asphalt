@@ -81,7 +81,8 @@ const expected={
   }],
   // A to-hit roll of 2 misses whatever the modifier. The round and the
   // pilot's shot are still spent; no damage is rolled and nothing is queued.
-  miss:[{writes:["pilotA saved","carA saved","gunA saved"],rolls:["2d6=2"],changes:{"pilotA.lastFired":["","duel:1"],"gunA.ammunition":[20,19],"gunA.sustained":[0,1]}}],
+  // The encounter save records who attacked whom (issue #590).
+  miss:[{writes:["pilotA saved","carA saved","gunA saved","encounter saved"],rolls:["2d6=2"],changes:{"pilotA.lastFired":["","duel:1"],"gunA.ammunition":[20,19],"gunA.sustained":[0,1]}}],
   // #98: a counter that did not move restores the turn state, and the retry
   // is one ordinary move.
   tokenFailure:[{writes:["carA saved","counterA failed","carA saved"],changes:{},error:/the counter did not move \(injected write failure\); nothing was spent/},move],

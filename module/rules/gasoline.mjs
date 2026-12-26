@@ -50,7 +50,7 @@ export function fuelTankPart(type,gallons) {
 // because the design prices it from its type and size.
 export const fuelTankPrice=item=>fuelTank(dataOf(item).gas?.tank,dataOf(item).gas?.gallons).cost;
 // The battery a combustion-engined vehicle needs for beam weapons (p. 83), as a new item.
-export const beamBatteryPart=()=>({name:"Beam battery",type:"component",flags:{"ballistic-asphalt":{source:{publication:GAS_SOURCE.publication,page:83}}},
+export const beamBatteryPart=()=>({name:"Laser battery",type:"component",flags:{"ballistic-asphalt":{source:{publication:GAS_SOURCE.publication,page:83}}},
   system:{kind:"laserBattery",location:"equipment",cost:LASER_BATTERY.cost,weight:LASER_BATTERY.weight,spaces:LASER_BATTERY.spaces,durability:{value:LASER_BATTERY.dp,max:LASER_BATTERY.dp}}});
 
 // Spaces for all of a vehicle's tanks together: none up to 5 gallons, then one for each 10 gallons or part (p. 52).
@@ -183,7 +183,7 @@ export const ENGINE_HIT_FIRE_MODIFIER=2;
 export const TANK_BREACH_FIRE_MODIFIER=3;
 // A fire in a gasoline vehicle is harder to put out: one less in six for a fitted suppressant, and one in six for
 // a hand-held one (p. 32).
-export const gasExtinguisherChance=(chance,{portable=false}={})=>portable?1:Math.max(0,finite(chance,"Suppressant chance",{min:0,max:6,integer:true})-1);
+export const gasExtinguisherChance=(chance,{portable=false}={})=>portable?1:Math.max(0,finite(chance,"Extinguisher chance",{min:0,max:6,integer:true})-1);
 // A burning gasoline vehicle can explode: on a 1, or a 1-2 if it also carries volatile weapons (p. 32).
 export const gasExplosionChance=(volatileWeapons=false)=>volatileWeapons?2:1;
 

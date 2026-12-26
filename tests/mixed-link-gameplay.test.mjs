@@ -91,7 +91,7 @@ test("a raised turret fires its own weapon while the same action starts lowering
 
 test("a concealed turret's weapon can't fire in the action that starts raising it",async()=>{
  const f=await turretSetup(false),before=state(f);
- await assert.rejects(fire(f,{raised:true}),/Raise the concealed turret before firing its weapons/);
+ await assert.rejects(fire(f,{raised:true}),/Raise the pop-up turret before firing its weapons/);
  assert.equal(state(f),before);assert.notEqual(f.p.system.lastFired,`${saved.id}:1`);
 });
 

@@ -140,7 +140,7 @@ test("dummy mines never go off, whatever the trigger die shows",async()=>{
 
 test("a flat-charge mine does 1d+3 to the tires near it and 1d-2 to the underbody",async()=>{
   const {a,go}=await ahead({kind:"improvedMine",load:"flatCharge"}),report=await go();
-  assert.match(report,/reinforced mines: direct contact; trigger 1d6 \[3\] = 3, detonated/);
+  assert.match(report,/improved mines: direct contact; trigger 1d6 \[3\] = 3, detonated/);
   assert.match(report,/underbody 1d6-2 \[3\] = 1/);assert.match(report,/tire 1: 1d6\+3 \[3\] = 6/);
   assert.equal(a.system.armor.underbody.value,19);assert.equal(a.system.tires[0].value,3);assert.equal(scene.drawings.length,0);
 });
@@ -180,11 +180,11 @@ test("a tire passing a third of an inch from the counter sets off wide-trigger m
     await command("start");a.system.speed=10;forceDie(2);
     return command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1});
   };
-  assert.doesNotMatch(await beside({kind:"improvedMine"}),/reinforced mines/);assert.equal(scene.drawings.length,1);
+  assert.doesNotMatch(await beside({kind:"improvedMine"}),/improved mines/);assert.equal(scene.drawings.length,1);
   resetGameplay();
-  assert.doesNotMatch(await beside({kind:"improvedMine",load:"flatCharge"}),/reinforced mines/);assert.equal(scene.drawings.length,1);
+  assert.doesNotMatch(await beside({kind:"improvedMine",load:"flatCharge"}),/improved mines/);assert.equal(scene.drawings.length,1);
   resetGameplay();
-  assert.match(await beside({kind:"improvedMine",load:"wideTrigger"}),/reinforced mines: adjacent contact; trigger 1d6 \[2\] = 2, detonated/);assert.equal(scene.drawings.length,0);
+  assert.match(await beside({kind:"improvedMine",load:"wideTrigger"}),/improved mines: adjacent contact; trigger 1d6 \[2\] = 2, detonated/);assert.equal(scene.drawings.length,0);
   assert.deepEqual([car.system.tires[0].value,car.system.armor.underbody.value],[7,14],"1d (forced to 2) on the tire and 2d on the underbody");
 });
 

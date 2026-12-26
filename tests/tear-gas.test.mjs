@@ -192,7 +192,7 @@ describe("through the real commands",()=>{
     for(let i=0;i<5;i++)await command("next");
     weapon.system.kind="laser";a.system.power={value:50,max:50};
     await a.createEmbeddedDocuments("Item",[{name:"Plant",type:"component",system:{kind:"plant",durability:{value:10,max:10}}}]);
-    await assert.rejects(command("attack",a,{itemId:weapon.id,person:p.id,targetUuid:target.uuid,side:"front"}),/A smoke, paint or gas cloud blocks this beam weapon\./);
+    await assert.rejects(command("attack",a,{itemId:weapon.id,person:p.id,targetUuid:target.uuid,side:"front"}),/A smoke, paint or gas cloud blocks this laser\./);
   });
 
   test("moving through tear gas has no contact effect on a vehicle or a pedestrian",async()=>{

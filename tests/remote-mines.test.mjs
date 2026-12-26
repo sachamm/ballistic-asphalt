@@ -307,7 +307,7 @@ test("reinforced remote mines use their own damage",async()=>{
   const q=driver("Victim"),b=vehicle("Victim car",q);game.actors.push(q,b);token(b,0,450,0);saved.participants.push(b.uuid);
   nextTurn();
   const report=await command("detonateMines",a,{fieldId:drawing.id,person:p.id});
-  assert.match(report,/set off the reinforced mines field/i);
+  assert.match(report,/set off the improved mines field/i);
   assert.match(report,/Victim car: underbody 2d6\+3 \[3, 3\] = 9/);assert.match(report,/Victim car, tire 1: 1d6-3 \[3\] = 0/);
 });
 

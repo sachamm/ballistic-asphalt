@@ -18,14 +18,23 @@ export function counterSize(body,gridDistance=15) {
   finite(gridDistance,"Scene grid distance",{min:Number.EPSILON});
   return {width:7.5/gridDistance,height:(Object.hasOwn(BUS_LENGTHS,body)?BUS_LENGTHS[body]:vehicleFamily(body)==="cycle"?7.5:15)/gridDistance};
 }
-export function drivingAbility(design,person) {
+// The skill that drives a vehicle of this design.
+export function vehicleSkill(design) {
   const family=vehicleFamily(design.body);
-  const key=family==="cycle"||(family==="trike"&&!design.reversed)?"cyclist":"driving";
+  return family==="cycle"||(family==="trike"&&!design.reversed)?"cyclist":"driving";
+}
+export function drivingAbility(design,person) {
+  const key=vehicleSkill(design);
   const level=characterSkill(person,key);
   return {key,skill:Math.max(0,level)-(person.health.value===2?2:0),penalty:level<0?(key==="cyclist"?3:2):0};
 }
-export function vehicleArc(source,target,mount,body,{onSidecar=false,sidecarSide="right"}={}) {
+export function vehicleArc(source,target,mount,body,{onSidecar=false,sidecarSide="right",blockedEnd=""}={}) {
   if(onSidecar)return sidecarArc(source,target,mount,sidecarSide);
+  // The lower of a bus's two turrets cannot fire into the end arc beyond the higher one (module/rules/turrets.mjs).
+  if(blockedEnd&&(mount==="turret"||mount==="turretBack")) {
+    const size=isLongBody(body)?counterSize(body):null;
+    if(size?longCounterArcs(longCounterOffset(source,target),{length:size.height,width:size.width}).includes(blockedEnd):inArc(source,target,blockedEnd))return false;
+  }
   // A weapon on a long vehicle fires through the arc of the place it is mounted on (Compendium 1990 pp. 59, 64):
   // the front, the rear, or the front or back half of a side.
   if(isLongBody(body)&&mount!=="turret"&&mount!=="turretBack"){const size=counterSize(body);return longCounterArcs(longCounterOffset(source,target),{length:size.height,width:size.width}).includes(mount);}

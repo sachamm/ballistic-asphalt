@@ -64,7 +64,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   const pack=payload.powerPackId?actor.items.get(payload.powerPackId):null,energy=data.powerPerShot>0;
   if(pack&&(!pack.system.personal||pack.system.kind!=="personalPowerPack"||pack.system.durability.value<=0||(pack.system.quantity??1)!==1))throw new Error("Choose an available carried weapon power pack.");
   if(payload.powerPackId&&!pack)throw new Error("The selected power pack is missing.");
-  if(energy&&!data.personalBeam&&!pack)throw new Error("This magnetic weapon requires a carried power pack as well as ammunition.");
+  if(energy&&!data.personalBeam&&!pack)throw new Error("This Gauss weapon requires a carried power pack as well as ammunition.");
   // A beam with no power cost a shot is a one-shot tube: it has only its internal shot and ignores any pack.
   const availablePower=energy?(pack?Math.floor(pack.system.power.value/data.powerPerShot):data.personalBeam?data.personalPower?.value??0:0):data.personalBeam?data.personalPower?.value??0:Infinity;
   if(availablePower<1)throw new Error("Insufficient personal weapon power.");
@@ -107,7 +107,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
         requireOpenLine({source,target,ray,range:carried?.range??lineLength(muzzle,impact),state,poseOf,except:new Set(carried?[carried.passed]:[]),only:carried?levelWith(source):undefined});
         // Issue #225: traced in 3D, from a pedestrian's 5 ft (a firer inside a vehicle shoots from half its height, #37) to the target point.
         const crossed=cloudLineDistance({...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier})},{...second,...impact,z:lowestPoint(target)+targetHeight({pedestrian:person,part,vehicle:target.actor})},clouds);
-        if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke, paint or gas cloud blocks this personal beam.");
+        if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke, paint or gas cloud blocks this personal laser.");
         return {range,distance,ray,crossed};
       });
       // A long vehicle is aimed at by the half of its side (Compendium 1990 pp. 59, 64; issue #28).
