@@ -174,26 +174,7 @@ export const tripodAimed = (lead, member) => lead === member ||
 
 export function tripodMagazine(presetKey, {wearMode = "carried"} = {}) {
   choice(wearMode, ["carried", "laidDown"], "tripod magazine position");
-  if (presetKey === TWGM_PROFILE) {
-    return {
-      name: "Tripod wire-guided missile reload",
-      type: "component",
-      img: "systems/ballistic-asphalt/assets/weapon.svg",
-      flags: {"ballistic-asphalt": {source: structuredClone(TWGM_SOURCE)}},
-      system: {
-        personal: true,
-        kind: "tripodMagazine",
-        personalProfile: TWGM_PROFILE,
-        ge: wearMode === "laidDown" ? 0 : TWGM_RELOAD_GE,
-        wearMode,
-        cost: TWGM_CPS,
-        weight: 100,
-        spaces: 1,
-        ammunition: {value: 1, max: 1},
-        durability: {value: 1, max: 1}
-      }
-    };
-  }
+  if (presetKey === TWGM_PROFILE) return {name: "Tripod wire-guided missile reload", type: "component", img: "systems/ballistic-asphalt/assets/weapon.svg", flags: {"ballistic-asphalt": {source: structuredClone(TWGM_SOURCE)}}, system: {personal: true, kind: "tripodMagazine", personalProfile: TWGM_PROFILE, ge: wearMode === "laidDown" ? 0 : TWGM_RELOAD_GE, wearMode, cost: TWGM_CPS, weight: 100, spaces: 1, ammunition: {value: 1, max: 1}, durability: {value: 1, max: 1}}};
   const valid = choice(presetKey, eligibleTripodPresets(), "tripod weapon preset");
   const base = PRESETS[valid];
   if (base.system.disposable) throw new Error("Disposable weapons cannot use extra tripod magazines.");
