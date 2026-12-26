@@ -205,7 +205,8 @@ export function originalConstruction(design,record={},legacy=false) {
     }
     if(isHoverBody(design.body)||record.hoverRecorded) {
       const now=builtHovercraft(design);
-      if(record.hoverRecorded&&(now.thrustFans!==Number(record.thrustFans??3)||now.turbofans!==Boolean(record.turbofans)||now.skirtType!==(record.skirtType??"standard")||now.skirtFireproof!==Boolean(record.skirtFireproof)||now.verticalStabilizer!==Boolean(record.verticalStabilizer)))throw new Error(HOVER_LOCKED);
+      const sameSkirts=JSON.stringify(Object.entries(now.skirts).sort())===JSON.stringify(Object.entries(record.skirts??{}).sort());
+      if(record.hoverRecorded&&(now.thrustFans!==Number(record.thrustFans??3)||now.turbofans!==Boolean(record.turbofans)||now.skirtType!==(record.skirtType??"standard")||!sameSkirts||now.skirtFireproof!==Boolean(record.skirtFireproof)||now.verticalStabilizer!==Boolean(record.verticalStabilizer)))throw new Error(HOVER_LOCKED);
       if(!record.hoverRecorded)next={...next,hoverRecorded:true,...now};
     }
     return {...next,...driverSideRecord(design,record)};
@@ -1021,7 +1022,8 @@ function hoverConstruction({
   // Turret, rocket platform and vertical stabilizer compatibility checks (p. 71).
   const turretCapacity = HOVER_TURRET_CAPACITY[body] ?? 0;
   const maxTurrets = oversized ? (hasStabilizer ? 1 : 2) : (hasStabilizer ? 0 : 1);
-  if (turrets.length > maxTurrets) {
+  const turretCount = turrets.reduce((sum, item) => sum + ((item.system ?? item).quantity ?? 1), 0);
+  if (turretCount > maxTurrets) {
     errors.push(hasStabilizer && !oversized
       ? "A non-oversized hovercraft with a vertical stabilizer cannot mount a turret or rocket platform."
       : `This hovercraft supports at most ${maxTurrets} top mount(s).`);
@@ -1032,7 +1034,7 @@ function hoverConstruction({
   if (oversized && hasStabilizer && turrets.some(item => turretPlace(item) === BACK_TURRET)) {
     errors.push("A vertical stabilizer occupies the top back on an oversized hovercraft; mount the turret at the front top.");
   }
-  if (oversized && turrets.length === 2 && turretPlace(turrets[0]) === turretPlace(turrets[1])) {
+  if (oversized && turretCount === 2 && (turrets.length !== 2 || turretPlace(turrets[0]) === turretPlace(turrets[1]))) {
     errors.push("An oversized hovercraft's two turrets sit one at the front top and one at the back top.");
   }
   for (const turret of turrets) {

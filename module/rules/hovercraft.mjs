@@ -418,7 +418,7 @@ export function hoverManeuverLimit(body, kind, baseDifficulty, {flushBend = fals
   if (kind === "straight" && baseDifficulty === 0) return {allowed: true, difficulty: 0, reason: ""};
   const stabBonus = verticalStabilizer && Math.abs(speed) >= VERTICAL_STABILIZER.minSpeed ? -VERTICAL_STABILIZER.maneuverReduction : 0;
   if (kind === "rotate") {
-    return {allowed: true, difficulty: Math.max(0, 2 + (verticalStabilizer ? -1 : 0)), reason: ""};
+    return {allowed: true, difficulty: Math.max(0, 2 + stabBonus), reason: ""};
   }
   // Size restrictions apply to the base maneuver difficulty BEFORE vertical stabilizer reduction (p. 20).
   let sizeMod = 0;
@@ -640,13 +640,25 @@ export function hoverBodyRow(body) {
 
 export const HOVER_LOCKED = "After the first build, a hovercraft's thrust fan count, turbofans, skirt types, fireproof skirts and vertical stabilizer cannot be changed on this vehicle; they are part of the original design.";
 
-export const builtHovercraft = design => isHoverBody(design?.body) ? {
-  thrustFans: Number(design.thrustFans ?? 3),
-  turbofans: Boolean(design.turbofans),
-  skirtType: String(design.skirtType ?? "standard"),
-  skirtFireproof: Boolean(design.skirtFireproof),
-  verticalStabilizer: Boolean(design.verticalStabilizer)
-} : {thrustFans: 3, turbofans: false, skirtType: "standard", skirtFireproof: false, verticalStabilizer: false};
+export const builtHovercraft = design => {
+  if (!isHoverBody(design?.body)) {
+    return {thrustFans: 3, turbofans: false, skirtType: "standard", skirts: {}, skirtFireproof: false, verticalStabilizer: false};
+  }
+  const skirtType = String(design.skirtType ?? "standard");
+  const skirts = {};
+  for (const pos of hoverSkirtPositions(design.body)) {
+    const posType = design.skirts?.[pos];
+    if (posType && posType !== skirtType) skirts[pos] = String(posType);
+  }
+  return {
+    thrustFans: Number(design.thrustFans ?? 3),
+    turbofans: Boolean(design.turbofans),
+    skirtType,
+    skirts,
+    skirtFireproof: Boolean(design.skirtFireproof),
+    verticalStabilizer: Boolean(design.verticalStabilizer)
+  };
+};
 
 export const HOVER_DESIGN_FLAGS = Object.freeze(["streamlined", "sloped", "turbofans", "skirtFireproof", "verticalStabilizer"]);
 const kept = (offered, current) => current === undefined || current === "" || offered.includes(current) ? [...offered] : [...offered, current];

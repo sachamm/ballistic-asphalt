@@ -256,7 +256,9 @@ test("hoverManeuverLimit, hoverEmergencyBrake and Crash Table 6 follow Compendiu
   assert.equal(hoverManeuverLimit("hoverStandard", "bend", 6).difficulty, 7);
   assert.equal(hoverManeuverLimit("hoverStandard", "bend", 2, {flushBend: true}).difficulty, 3);
   assert.equal(hoverManeuverLimit("hoverStandard", "rotate", 2).difficulty, 2);
-  assert.equal(hoverManeuverLimit("hoverStandard", "rotate", 2, {verticalStabilizer: true}).difficulty, 1);
+  assert.equal(hoverManeuverLimit("hoverStandard", "rotate", 2, {verticalStabilizer: true, speed: 0}).difficulty, 2);
+  assert.equal(hoverManeuverLimit("hoverStandard", "rotate", 2, {verticalStabilizer: true, speed: 55}).difficulty, 2);
+  assert.equal(hoverManeuverLimit("hoverStandard", "rotate", 2, {verticalStabilizer: true, speed: 60}).difficulty, 1);
 
   // Emergency braking / skirt dragging.
   assert.equal(hoverEmergencyBrake("trailing").extraDeceleration, 5);
@@ -295,11 +297,15 @@ test("armor, turrets, arcs, heights, skills, target sizes, tires and record-lock
   assert.equal(turretFace("hoverCargo", "turretBack"), "topBack");
   assert.equal(vehiclePurchaseMounts("hoverCargo").includes("turretBack"), true);
 
-  // Turret rear arc blocked with 3 or 4 thrust fans, open with 2 thrust fans.
+  // Turret rear arc blocked with 3 or 4 thrust fans, open with 2 thrust fans (oversized 2-fan 2-turret uses higherTurret).
   assert.equal(turretBlockedEnd([], {body: "hoverStandard", thrustFans: 3}, "turret"), "rear");
   assert.equal(turretBlockedEnd([], {body: "hoverCargo", thrustFans: 4}, "turretBack"), "rear");
   assert.equal(turretBlockedEnd([], {body: "hoverStandard", thrustFans: 2}, "turret"), "");
   assert.match(turretBlockedMessage({body: "hoverStandard", thrustFans: 3}), /three or four thrust fans/i);
+  const frontTurret = {system: {kind: "turret", mount: "turret", location: "equipment"}};
+  const backTurret = {system: {kind: "turret", mount: "turretBack", location: "equipment"}};
+  assert.equal(turretBlockedEnd([frontTurret, backTurret], {body: "hoverCargo", thrustFans: 2, higherTurret: "turret"}, "turretBack"), "front");
+  assert.match(turretBlockedMessage({body: "hoverCargo", thrustFans: 2}), /hovercraft's higher turret/i);
 
   assert.equal(vehicleFamily("hoverStandard"), "hovercraft");
   assert.deepEqual(counterSize("hoverStandard"), {width: 0.5, height: 1});
@@ -361,6 +367,31 @@ test("construction() handles all 6 hovercraft bodies, turrets, stabilizer, locks
   assert(badOversizedBack.errors.some(e => /occupies the top back/i.test(e)));
   const twoTurrets = construction({body: "hoverCargo", items: [t1, t2]});
   assert.equal(twoTurrets.valid, true, twoTurrets.errors.join("; "));
+  const dupTurrets = construction({body: "hoverCargo", items: [t1, {...t1}]});
+  assert.equal(dupTurrets.valid, false);
+  assert(dupTurrets.errors.some(e => /one at the front top and one at the back top/i.test(e)));
+  const stackedQtyTurret = construction({body: "hoverStandard", items: [{...t1, system: {...t1.system, quantity: 2}}]});
+  assert.equal(stackedQtyTurret.valid, false);
+  assert(stackedQtyTurret.errors.some(e => /at most 1 top mount/i.test(e)));
+
+  // Valid gas hovercraft with installed fuel tank reports mpg and tankGallons.
+  const tank = {type: "component", system: {kind: "fuelTank", gas: {tank: "baffled", gallons: 15}, location: "equipment"}};
+  const gasOk = construction({body: "hoverStandard", plant: "gas300", items: [tank]});
+  assert.equal(gasOk.valid, true, gasOk.errors.join("; "));
+  assert.equal(gasOk.engine.tankGallons, 15);
+  assert(gasOk.engine.mpg > 0);
+
+  // Turbofan + supercharger and refused accessories rejected through construction().
+  const badMods = construction({
+    body: "hoverStandard",
+    plant: "gas300",
+    engineMods: ["supercharger"],
+    turbofans: true,
+    items: [tank, {type: "component", system: {kind: "spoiler", cost: 0, weight: 0, spaces: 0}}]
+  });
+  assert.equal(badMods.valid, false);
+  assert(badMods.errors.some(e => /Turbofans cannot be combined/i.test(e)));
+  assert(badMods.errors.some(e => /Spoilers cannot be fitted/i.test(e)));
 
   // One-seat hovercraft cannot fit a turret (cap 0) but can fit a 1-space rocket platform (p. 71).
   const rp = {type: "component", system: {kind: "turret", mount: "turret", rocketPlatform: true, capacity: 1, spaces: 0, weight: 50, cost: 500}};
@@ -374,14 +405,16 @@ test("construction() handles all 6 hovercraft bodies, turrets, stabilizer, locks
   assert(gasNoTank.errors.some(e => /exceeds one third/i.test(e)));
   assert(gasNoTank.errors.some(e => /Budget exceeded/i.test(e)));
 
-  // Build locks: originalConstruction locks hovercraft design choices.
-  const design = {body: "hoverStandard", chassis: "standard", suspension: "heavy", thrustFans: 4, turbofans: true, skirtType: "heavy", skirtFireproof: true, verticalStabilizer: true};
+  // Build locks: originalConstruction locks hovercraft design choices including mixed skirts.
+  const design = {body: "hoverStandard", chassis: "standard", suspension: "heavy", thrustFans: 4, turbofans: true, skirtType: "heavy", skirts: {front: "extraHeavy"}, skirtFireproof: true, verticalStabilizer: true};
   assert.equal(builtBody(design).wheels, 0);
   const locked = originalConstruction(design);
   assert.equal(locked.hoverRecorded, true);
   assert.equal(locked.thrustFans, 4);
   assert.equal(locked.turbofans, true);
+  assert.deepEqual(locked.skirts, {front: "extraHeavy"});
   assert.throws(() => originalConstruction({...design, thrustFans: 2}, locked), new RegExp(HOVER_LOCKED.slice(0, 30)));
+  assert.throws(() => originalConstruction({...design, skirts: {front: "standard"}}, locked), new RegExp(HOVER_LOCKED.slice(0, 30)));
 
   // Designer choices helper.
   const choices = hoverDesignerChoices({body: "hoverStandard", plant: "boatLarge"});
@@ -397,7 +430,11 @@ test("construction() handles all 6 hovercraft bodies, turrets, stabilizer, locks
       thrustFans: 4,
       turbofans: true,
       skirtType: "extraHeavy",
+      skirts: {front: "extraHeavy", rear: "heavy"},
       skirtFireproof: true,
+      skirtGuards: [{plastic: 6}],
+      fanArmor: [5, 5],
+      fanArmorType: "fireproof",
       verticalStabilizer: true
     },
     originalConstruction: {
@@ -407,6 +444,7 @@ test("construction() handles all 6 hovercraft bodies, turrets, stabilizer, locks
       thrustFans: 4,
       turbofans: true,
       skirtType: "extraHeavy",
+      skirts: {front: "extraHeavy", rear: "heavy"},
       skirtFireproof: true,
       verticalStabilizer: true
     }
@@ -415,7 +453,11 @@ test("construction() handles all 6 hovercraft bodies, turrets, stabilizer, locks
   assert.equal(saved.design.thrustFans, 4);
   assert.equal(saved.design.turbofans, true);
   assert.equal(saved.design.skirtType, "extraHeavy");
+  assert.deepEqual(saved.design.skirts, {front: "extraHeavy", rear: "heavy"});
   assert.equal(saved.design.skirtFireproof, true);
+  assert.deepEqual(saved.design.skirtGuards, [{plastic: 6}]);
+  assert.deepEqual(saved.design.fanArmor, [5, 5]);
+  assert.equal(saved.design.fanArmorType, "fireproof");
   assert.equal(saved.design.verticalStabilizer, true);
   assert.equal(saved.originalConstruction.hoverRecorded, true);
 });

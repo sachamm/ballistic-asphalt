@@ -28,7 +28,8 @@ export const TURRET_BLOCKED="The bus's higher turret stands in the way: the lowe
 // round, forward over the cab included (p. 62).
 export const CAB_TURRET_BLOCKED="The bed stands in the way: the cab's turret cannot fire to the back.";
 export const HOVER_TURRET_BLOCKED="A hovercraft with three or four thrust fans cannot fire top-mounted weapons into its rear arc.";
-export const turretBlockedMessage=design=>isTruckCab(design?.body)?CAB_TURRET_BLOCKED:isDragster(design?.body)?dragsterTurretBlockedMessage(design):isHoverBody(design?.body)&&hoverTurretRearBlocked(Number(design?.thrustFans??3))?HOVER_TURRET_BLOCKED:TURRET_BLOCKED;
+export const HOVER_HIGHER_TURRET_BLOCKED="The hovercraft's higher turret stands in the way: the lower turret cannot fire into that end's arc.";
+export const turretBlockedMessage=design=>isTruckCab(design?.body)?CAB_TURRET_BLOCKED:isDragster(design?.body)?dragsterTurretBlockedMessage(design):isHoverBody(design?.body)?(hoverTurretRearBlocked(Number(design?.thrustFans??3))?HOVER_TURRET_BLOCKED:HOVER_HIGHER_TURRET_BLOCKED):TURRET_BLOCKED;
 export function turretBlockedEnd(items,design,mount) {
   if(isTruckCab(design?.body))return mount==="turret"&&tallBed(design.bed)?"cabBack":"";
   if(isDragster(design?.body)&&mount==="turret")return dragsterTurretBlockedEnd(design);
