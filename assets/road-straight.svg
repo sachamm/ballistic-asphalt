@@ -1,0 +1,9 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300">
+<rect width="300" height="300" fill="#6b745d"/>
+<rect x="70" y="0" width="160" height="300" fill="#7c8490"/>
+<rect x="85" y="0" width="130" height="300" fill="#3a404a"/>
+<line x1="93" y1="0" x2="93" y2="300" stroke="#e5e7eb" stroke-width="4"/>
+<line x1="207" y1="0" x2="207" y2="300" stroke="#e5e7eb" stroke-width="4"/>
+<line x1="150" y1="0" x2="150" y2="300" stroke="#e6c24a" stroke-width="5" stroke-dasharray="22 18"/>
+</svg>

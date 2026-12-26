@@ -73,6 +73,8 @@ for(const name of ["fallStart","fallImpact"])NOT_WEAPON_USE.add(name);
 for(const name of ["acknowledgeReconciliation","discardPendingHit"])NOT_WEAPON_USE.add(name);
 // Loading a stock design preset in the vehicle designer between encounters (#533).
 NOT_WEAPON_USE.add("stockDesign");
+// Optional Road Atlas GM scenario tools (#311).
+for(const name of ["atlasRoadSection","reinforcementClock","bystanderDriver","eventScoreboard"])NOT_WEAPON_USE.add(name);
 // Operating a ten-wheel truck's tipping bed controls (#28).
 NOT_WEAPON_USE.add("tipBed");
 
