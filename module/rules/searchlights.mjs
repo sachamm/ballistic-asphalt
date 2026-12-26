@@ -100,10 +100,11 @@ export function searchlightEffects(lights,{turn,targetActorUuid="",firerVehicleU
 // or to nothing for a firer whose night optics had already reduced it.
 export const glowNight=night=>finite(night,"Night modifier")<-1?-1:0;
 // `flareLit`: the target is in a burning flare's light (Compendium 1990, p. 81), which cuts the entry to -1.
+// `areaLit`: an illumination shell lights the whole play area (Compendium 1990, p. 77), which removes the entry.
 // A target with more than one of these takes the mildest entry.
-export function searchlightVisibility({night=0,tracked=false,blinded=false,automatic=false,glowing=false,flareLit=false}={}) {
+export function searchlightVisibility({night=0,tracked=false,blinded=false,automatic=false,glowing=false,flareLit=false,areaLit=false}={}) {
   finite(night,"Night modifier");
-  return {night:tracked?0:Math.max(glowing?glowNight(night):night,flareLit?flareNight(night):night),blinded:blinded&&!automatic?SEARCHLIGHT_BLINDED_PENALTY:0};
+  return {night:tracked||areaLit?0:Math.max(glowing?glowNight(night):night,flareLit?flareNight(night):night),blinded:blinded&&!automatic?SEARCHLIGHT_BLINDED_PENALTY:0};
 }
 
 // Shooting the light: its DP takes the damage. p. 59 does not route excess
