@@ -28,8 +28,9 @@
 - When a fall's impact is resolved, the vehicle's counter is lowered by the
   fall's height to the ground it fell to, as Sacha ruled on 2026-12-25. What
   is under it is read at that elevation, and a wall standing there can be
-  picked in the collision controls. It is not lowered below the floor of its
-  scene level, so scenes with no elevations saved behave as before. The GM no
+  picked in the collision controls. It is not lowered below the lowest floor
+  of the scene, so scenes with no elevations saved behave as before; its
+  scene level is not changed, and the report says when to move it. The GM no
   longer has to set the counter's elevation by hand after a fall.
 - A vaulting or rolling vehicle's height now depends on which side is up: its
   body's height on its wheels or roof, its counter's width on its side, and

@@ -349,20 +349,34 @@ test("the landing lowers the counter to the ground it fell to, and what is there
   assert.deepEqual(names(),["Ground wall"]);
 });
 
-test("a landing does not lower the counter below the floor of its level",async()=>{
-  // No elevations saved: the counter is on its level's floor, where the ground below the drop already is.
+test("a landing does not lower the counter below the lowest floor of the scene",async()=>{
+  // No elevations saved: the counter is on the scene's floor, where the ground below the drop already is.
   const flat=await rig();await fall(flat.car,1);while(phaseStamp(saved)<phaseStamp(flat.car.system.turnState.falling.impactAt))await next(flat.car);
   const landed=await command("fallImpact",flat.car);
   assert.equal(flat.counter.elevation,0);assert.equal(flat.counter.flags?.["ballistic-asphalt"]?.landedFall,undefined);assert.doesNotMatch(landed,/lowered|elevation/);
 });
 
-test("a landing that would pass its level's floor stops there and tells the GM",async()=>{
-  // Saved 10 ft up on a level whose floor is 0, falling 15 ft.
+test("a landing that would pass the scene's lowest floor stops there and tells the GM",async()=>{
+  // Saved 10 ft up in a scene whose floor is 0, falling 15 ft.
   const {car,counter}=await rig();counter.elevation=10;
   await fall(car,1);while(phaseStamp(saved)<phaseStamp(car.system.turnState.falling.impactAt))await next(car);
   const landed=await command("fallImpact",car);
   assert.equal(counter.elevation,0);assert.equal(counter.flags["ballistic-asphalt"].landedFall.feet,10);
-  assert.match(landed,/its counter is lowered from 10 ft to 0 ft elevation, the floor of its level; the fall ends 5 ft lower, so if the ground there is below that floor the GM sets the counter's elevation/);
+  assert.match(landed,/its counter is lowered from 10 ft to 0 ft elevation, the lowest floor of the scene; the fall ends 5 ft lower, so if the ground there is below that floor the GM sets the counter's elevation/);
+});
+
+test("a counter already below the scene's floor is lowered as far as it fell",async()=>{
+  const {car,counter}=await rig();counter.elevation=-5;
+  await fall(car,1);while(phaseStamp(saved)<phaseStamp(car.system.turnState.falling.impactAt))await next(car);
+  assert.match(await command("fallImpact",car),/its counter is lowered from -5 ft to -20 ft elevation, the ground it fell to\./);assert.equal(counter.elevation,-20);
+});
+
+test("a fall from an upper level's floor lowers the counter and tells the GM its level is unchanged",async()=>{
+  const {car,counter}=await rig();scene.levels.set("upperLevel000000",{elevation:{bottom:30}});counter.level="upperLevel000000";counter.elevation=30;
+  await fall(car,1);while(phaseStamp(saved)<phaseStamp(car.system.turnState.falling.impactAt))await next(car);
+  const landed=await command("fallImpact",car);
+  assert.equal(counter.elevation,15);assert.equal(counter.level,"upperLevel000000");
+  assert.match(landed,/its counter is lowered from 30 ft to 15 ft elevation, the ground it fell to\. That is below the floor of its scene level, which is not changed: the GM moves the counter to the level it landed on/);
 });
 
 test("a landing whose counter cannot be lowered is not applied, and a repeat lowers it once",async()=>{

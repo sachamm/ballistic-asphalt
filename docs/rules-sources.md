@@ -1878,12 +1878,13 @@ replaces the earlier rule that a vehicle in the air passes over everything.
   removed. A repeat that finds the mark lowers nothing; if the record's
   removal fails the counter is put back (`lowerCounter` in
   `module/services/falls.mjs`). *Our reading, for Sacha to confirm:* the
-  counter is not lowered below the floor of its scene level, because the
-  landing does not move it to another level. A scene with no elevations
-  saved therefore keeps the counter where it is, which is where the reading
-  above already puts the ground. When the fall would end below that floor
-  the GM is told how far and sets the elevation if the ground really is
-  lower. A wall the vehicle came down onto that stands wholly above the
+  counter is not lowered below the lowest floor of the scene's levels. A
+  scene with no elevations saved therefore keeps the counter where it is,
+  which is where the reading above already puts the ground. When the fall
+  would end below that floor the GM is told how far and sets the elevation
+  if the ground really is lower. The landing does not change the counter's
+  scene level; when it ends below that level's floor the GM is told to move
+  the counter to the level it landed on. A wall the vehicle came down onto that stands wholly above the
   landing elevation is still reported to the GM.
 - *A vault.* Page 18 gives only the 1 to 6 inches it flies. **Sacha's ruling,
   December 25, 2026:** it follows the arc of a 45 degree launch, so its height

@@ -508,9 +508,11 @@ A vehicle in the air hits what its path and height meet:
   there. That edge is ignored until it has driven clear.
 - **Resolve fall impact** also lowers the counter's elevation by the fall's
   height, to the ground it fell to, and reads what is under it there. It
-  stops at the floor of the counter's scene level, so a scene with no
-  elevations saved is unchanged. If the fall would end below that floor the
-  report says how far; set the elevation yourself if the ground is lower.
+  stops at the lowest floor of the scene, so a scene with no elevations
+  saved is unchanged. If the fall would end below that floor the report says
+  how far; set the elevation yourself if the ground is lower. The counter's
+  scene level is not changed: when the report says it landed below its
+  level's floor, move it to the level it landed on.
 
 Gameplay state is stored in Actor/Item documents and a world encounter setting.
 Commands appear in chat with pending, completed or failed status. Ownership is
