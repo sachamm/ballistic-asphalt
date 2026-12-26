@@ -139,6 +139,7 @@ import {startPedestrian,advancePedestrian,pedestrianAction} from "./pedestrians.
 import {pedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {cycleBalance,cycleDown,fallenRecord,FALLEN_REASON} from "../rules/fallen-cycle.mjs";
 import {walkCycle} from "./walk-cycle.mjs";
+import {gmFall} from "./personal-falls.mjs";
 import {climb,dropKnockedOut,noteKnockedOut} from "./climbing.mjs";
 import {bodyHeight,vehicleBodyHeight,climbedFeet,climbRange,fieldGround,fieldReachesClimber,inWayOfClimb,lowestPoint,reachTo} from "./climb-height.mjs";
 import {boardingAction,stopPickUp,finishBoarding,finishIgnition,jumpFromVehicle,linkedFoot} from "./boarding.mjs";
@@ -3081,6 +3082,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="personalFlare")return personalFlare(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,rejectionText});
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});
   if(["door","board","disembark","changeDriver","pickUpCycle","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,occupants});
+  if(action==="fallPerson")return gmFall(actor,payload,encounter(),user,pedestrianDeps());
   if(action==="climb")return climb(actor,payload,encounter(),user,{climbables:person=>climbablesAt(person,encounterScene(encounter()),{tokenPose}),blocker:(person,from,to)=>{const token=linkedFoot(person,encounterScene(encounter()));return token?inWayOfClimb(token,from,to,{tokenPose}):null;},...pedestrianDeps()});
   if(action==="walkCycle")return walkCycle(actor,payload,encounter(),user,{tokenFor,tokenPose,occupants,offGround,phaseKey,localState,saveEncounter,processZones,afterMove:processPedestrianZones,refresh:refreshHandlingEquipment});
   if(action==="stopPickUp")return stopPickUp(actor,payload,encounter(),user);

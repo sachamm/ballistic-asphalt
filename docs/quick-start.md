@@ -233,11 +233,15 @@ of a fixed obstacle also damages it, unless a wall or vehicle is in between. The
 blast report gives its new DP, or says it was destroyed and lost its tag.
 Needle grenades leave obstacles alone.
 
-For a personal fall, the GM decides the incoming damage. On the character sheet,
-use **Injury & treatment**, choose **Fall / collision**, and enter **Incoming
-damage before protection** before choosing **Apply personal damage**. The selected
-kind applies the existing protection rules; fall height is not calculated here.
-Enter the full incoming amount before armor or other protection. Blank or
+When a person falls, the GM opens **Injury & treatment** on their sheet, enters
+the **Height fallen (feet)** and chooses **Fall from a height**. The damage is
+rolled and applied, and in an encounter they land prone. A person who steps over
+a scene edge on foot falls the same way without the GM. Someone up a climb can
+**Jump down**, for the same damage, and lands standing.
+
+To apply an amount you have already decided, choose **Fall / collision** and
+enter **Incoming damage before protection** before choosing **Apply personal
+damage**. Enter the full incoming amount before armor or other protection. Blank or
 incomplete damage blocks this action; enter `0` explicitly for zero damage.
 
 Road markers are native Foundry drawings. Mines and spikes test contact, oil

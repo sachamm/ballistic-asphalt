@@ -12,6 +12,7 @@ import {runningStep} from "../rules/foot-collision.mjs";
 import {climbRecord,climbText,offGroundRefusal} from "../rules/climbing.mjs";
 import {heightsTouch} from "./climb-height.mjs";
 import {canBeRunInto,runInto} from "./foot-collision.mjs";
+import {lowerFallen,queueFall,rollFall,steppedEdge} from "./personal-falls.mjs";
 import {counterCorners,overlaps,sweptPoses} from "../rules/geometry.mjs";
 import {resizePedestrianCounters} from "./counters.mjs";
 import {movementSchedule} from "../rules/movement.mjs";
@@ -149,12 +150,20 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
     const saveRunner=record=>actor.update({"system.pedestrian":replace(foundry.utils.deepClone(record))});
     return runInto(actor,token,other,{dx:payload.dx,dy:payload.dy,speed,otherSpeed},state,{...collisionDeps(),tokenPose,saveRunner,saveEncounter});
   }
+  // A step over a scene edge onto its drop side is a fall (#15). At the top of a climb the ground's edges don't count. Its
+  // injury is rolled before anything is written.
+  const edge=up?null:steppedEdge(token,geometry.pose,preview,geometry.scale);let fall=null;
+  if(edge) {
+    const read=()=>JSON.stringify([actor.system.pedestrian,actor.system.health,tokenPose(token).pose,collisionDeps().encounter()]),seen=read();
+    fall=await rollFall(edge.feet,collisionDeps());
+    if(read()!==seen)throw new Error("Something changed while this fall was rolled; nothing was applied. Try again.");
+  }
   // A rubble step is the whole turn's movement (p. 37): the turn's budget is
   // recorded as used up, so turn-wide limits such as melee's see a full move.
   const turnMoved=(sameTurn?data.turnMoved??0:0)+0.25;
   // The record and the counter are two documents. Each write is confirmed by reading it back, as for a vehicle's ordinary move (#98, #35): a counter
   // that does not move puts the record back, so nothing is spent and nothing below runs. The counter is compared within the Token's pixel rounding.
-  const priorRecord=foundry.utils.deepClone(data),nextRecord={...data,...(up?{climb:{...up,region:stood.id,name:stood.name}}:{}),...(rubble.length?{rubbleTurn:movementTurn}:{}),ditchClimb:null,...(bunker.length?{cover:"safe",bunker:bunker.join(", ")}:{}),movedPhase:pedestrianPhase(state),lastStep:{encounter:state.id,turn:state.turn,at:phaseStamp(state),dx:payload.dx,dy:payload.dy,...(rubble.length?{rubble:true}:{})},phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved,turnBudget:rubble.length?turnMoved:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system)/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path]};
+  const priorRecord=foundry.utils.deepClone(data),nextRecord={...data,...(up?{climb:{...up,region:stood.id,name:stood.name}}:{}),...(rubble.length?{rubbleTurn:movementTurn}:{}),ditchClimb:null,...(bunker.length?{cover:"safe",bunker:bunker.join(", ")}:{}),movedPhase:pedestrianPhase(state),lastStep:{encounter:state.id,turn:state.turn,at:phaseStamp(state),dx:payload.dx,dy:payload.dy,...(rubble.length?{rubble:true}:{})},phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved,turnBudget:rubble.length?turnMoved:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system)/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path],...(fall?{prone:true,pace:"stationary",standingUntil:null,declinedTurn:movementTurn}:{})};
   const inches=at=>`${Math.round(at.x*1000)/1000} in, ${Math.round(at.y*1000)/1000} in`,near=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<=savedPositionTolerance(geometry.scale);
   try{await moveOnGround({name:actor.name,subject:"pedestrian",readTurn:()=>actor.system.pedestrian??{},turnState:nextRecord,saveTurn:()=>actor.update({"system.pedestrian":replace(foundry.utils.deepClone(nextRecord))}),restoreTurn:()=>actor.update({"system.pedestrian":replace(foundry.utils.deepClone(priorRecord))}),moveToken:()=>updatePose(token,preview,geometry.scale),readToken:()=>tokenPose(token).pose,original:geometry.pose,intended:preview,samePosition:near,where:inches});}
   catch(error) {
@@ -165,8 +174,13 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   }
   const terrainNotes=[...(halved?[`${HALF_SPEED_NOTE}: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}`]:[]),...(ditchesLeft(from,to).length?[`climbed out of ${ditchesLeft(from,to).map(ditch=>ditch.name).join(", ")}`]:[]),...(bunker.length?[`entered the pedestrian bunker ${bunker.join(", ")}: safe, but out of the event until the GM changes their cover`]:[])];
   const above=up?[`${climbText(up)}, so nothing on the ground is checked, only fire, smoke and gas that reach that high`]:[];
-  const reports=[...terrainNotes,...notes,...above,...await afterMove(actor,token,path,state)];
+  const lowered=fall?await lowerFallen(token,edge.feet):"";
+  const reports=[...terrainNotes,...notes,...above,...(lowered?[lowered]:[]),...await afterMove(actor,token,path,state)];
   state.movementStarted=true;await saveEncounter(state);
   const moved=rubble.length?`through rubble (${rubble.join(", ")}); no further movement this turn`:`${spent+0.25}/${allowance} this phase`;
+  if(fall) {
+    const summary=`${actor.name}: steps over an edge, falls ${edge.feet} ft and lands prone; ${fall.text}`,rest=`No further movement this turn.${reports.length?` ${reports.join("; ")}.`:""}`;
+    return `${fall.damage?await queueFall(actor,fall.damage,summary,state,"a fall",collisionDeps()):summary}. ${rest}`;
+  }
   return `${actor.name}: moved one quarter-inch square${rubble.length?" ":"; "}${moved}.${reports.length?` ${reports.join("; ")}.`:""}`;
 }

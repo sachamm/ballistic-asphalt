@@ -11,6 +11,7 @@ import {worldPublications} from "./publications.mjs";
 import {checkTerms} from "./characters.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {pendingHitKey,sameFacts} from "./component-hits.mjs";
+import {queueFall} from "./personal-falls.mjs";
 
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const facts=value=>JSON.parse(JSON.stringify(value??null)),same=(a,b)=>sameFacts(facts(a),facts(b));
@@ -32,10 +33,11 @@ function climbTarget(up,direction,{reason,graded=[],here=[]}) {
   return here[0];
 }
 
-export async function climb(person,payload,state,user,{climbables,blocker,roll,rollReport,ensureHitStore,headStarted,saveEncounter,encounter,resolveQueueHead,clearHitRecords}) {
+export async function climb(person,payload,state,user,{climbables,blocker,...deps}) {
+  const {roll,rollReport,saveEncounter,encounter}=deps;
   if(person?.type!=="driver"||!person.testUserPermission(user,"OWNER"))throw new Error("Own this character to climb.");
   if(payload.phase!==pedestrianPhase(state))throw new Error("The phase has changed; refresh before acting.");
-  const direction=choice(payload.direction,["up","down","ground"],"climbing direction"),up=climbRecord(person.system.pedestrian,state);
+  const direction=choice(payload.direction,["up","down","jump","ground"],"climbing direction"),up=climbRecord(person.system.pedestrian,state);
   const data=foundry.utils.deepClone(person.system.pedestrian??{});
   const save=record=>person.update({"system.lastFired":record.lastFired,"system.pedestrian":replace(foundry.utils.deepClone(record.pedestrian))});
   const now=()=>({lastFired:person.system.lastFired??"",pedestrian:person.system.pedestrian??{}});
@@ -50,24 +52,28 @@ export async function climb(person,payload,state,user,{climbables,blocker,roll,r
   const participant=Boolean(state.active&&state.participants.includes(person.uuid));
   const refusal=pedestrianActionRefusal(person.system,"climb",state,{participant})??wholeTurnRefusal(person.system,state,"climbing","Climbing");
   if(refusal)throw new Error(refusal);
-  const target=climbTarget(up,direction,climbables(person)),height=up?.height??0,top=target.climbFeet,task=climbingTask(target.climb);
-  const inWay=()=>blocker(person,height,climbGoal(direction,height,top)),other=inWay();
+  // Jumping down (#15) needs no check and no way down: only whatever is below can stop it.
+  const jump=direction==="jump";if(jump&&!up)throw new Error("This character is on the ground.");
+  const targetNow=()=>jump?null:climbTarget(up,direction,climbables(person));
+  const target=targetNow()??{name:up.name},height=up?.height??0,top=target.climbFeet??up.top,task=jump?null:climbingTask(target.climb);
+  const inWay=()=>blocker(person,height,jump?0:climbGoal(direction,height,top)),other=inWay();
   if(other)throw new Error(`${other.name??other.actor.name} is in the way there; wait until they have moved.`);
-  requireUsableSkill(person.system,"climbing",worldPublications());
-  const read=()=>facts([now(),person.system.health,person.system.medical?.dead,person.system.personalEffects,person.system.onFoot,person.system.boarding,person.system.personalOperation,person.system.carriedObstacle,checkTerms(person,"climbing"),climbTarget(up,direction,climbables(person)),inWay()?.id??null,encounter()]);
+  if(!jump)requireUsableSkill(person.system,"climbing",worldPublications());
+  const read=()=>facts([now(),person.system.health,person.system.medical?.dead,person.system.personalEffects,person.system.onFoot,person.system.boarding,person.system.personalOperation,person.system.carriedObstacle,checkTerms(person,"climbing"),targetNow(),inWay()?.id??null,encounter()]);
   const seen=read(),{level,adjustment}=checkTerms(person,"climbing");
-  const dice=await roll("2d6"),outcome=climbOutcome({direction,dice:dice.total,level,modifier:task.modifier+adjustment,height,top});
+  const dice=jump?null:await roll("2d6"),outcome=jump?{falls:true,height:0}:climbOutcome({direction,dice:dice.total,level,modifier:task.modifier+adjustment,height,top});
   const fall=outcome.falls?climbFall(height):null,injury=fall?.formula?await roll(fall.formula):null,damage=Math.max(0,injury?.total??0);
   let current;try{current=read();}catch{current=null;}
   if(!same(current,seen))throw new Error("Something changed while this climb was rolled; nothing was applied. Try again.");
   const turn=`${state.id}:${state.turn}`,before=facts(now());
   const next={lastFired:turn,pedestrian:{...data,ditchClimb:null,movedPhase:pedestrianPhase(state),phase:pedestrianPhase(state),spent:0.25,movementTurn:turn,turnMoved:0.25,turnBudget:0.25,
     climb:outcome.height>0?{encounter:state.id,region:target.id,name:target.name,height:outcome.height,top:Math.max(top,outcome.height)}:null,
-    ...(outcome.falls?{prone:true,pace:"stationary",standingUntil:null}:{})}};
-  const ended=outcome.falls?`falls ${height} ft and lands prone; ${injury?`${rollReport(fall.formula,injury)}: ${damage} damage`:"no injury from that height"}`
+    ...(outcome.falls&&!jump?{prone:true,pace:"stationary",standingUntil:null}:{})}};
+  const hurt=injury?`${rollReport(fall.formula,injury)}: ${damage} damage`:"no injury from that height";
+  const ended=outcome.falls?`falls ${height} ft and lands prone; ${hurt}`
     :outcome.result.success?outcome.height===0?"back on the ground":outcome.height===top&&direction==="up"?`at the top, ${top} ft up`:`now ${outcome.height} of ${top} ft up`
     :height?`no progress, still ${height} of ${top} ft up`:"no progress, still on the ground";
-  const summary=`${person.name}, climbing ${direction} ${target.name} (${climbGradeText(target.climb)}): ${rollReport("2d6",dice)}, total ${outcome.result.total}, ${outcome.result.success?"success":"failure"}; ${ended}`;
+  const summary=jump?`${person.name} jumps down ${height} ft from ${up.name} and lands standing; ${hurt}`:`${person.name}, climbing ${direction} ${target.name} (${climbGradeText(target.climb)}): ${rollReport("2d6",dice)}, total ${outcome.result.total}, ${outcome.result.success?"success":"failure"}; ${ended}`;
   if(!(await write(next)).saved) {
     const back=same(now(),before)||(await write(before)).saved;
     throw new Error(`${person.name}'s climb could not be saved; ${back?"nothing was applied. Try again.":"the GM checks their height and movement this turn."}`);
@@ -77,28 +83,7 @@ export async function climb(person,payload,state,user,{climbables,blocker,roll,r
     state.movementStarted=true;await saveEncounter(state);
     return `${summary}. ${rest}`;
   }
-  const reports=[summary],id=foundry.utils.randomID(),hit={actorUuid:person.uuid,amount:damage,dice:[],collision:true,cause:"a fall while climbing",climbFall:id};
-  let saving=false,saved=false;
-  try {
-    await ensureHitStore();
-    // Ahead of the queue, unless its first hit has started: that hit's key must not change, so this waits for phase end.
-    const waits=headStarted(state,pendingHitKey);
-    if(waits)state.pending.push(hit);else state.pending.unshift(hit);
-    state.movementStarted=true;
-    saving=true;await saveEncounter(state);saved=true;
-    if(waits)return `${summary}; another hit is unfinished, so this one applies at phase end. ${rest}`;
-    await resolveQueueHead(state,reports);
-  } catch(error) {
-    let outcomeOf=saved?"landed":saving?"unknown":"absent";
-    if(outcomeOf==="unknown")try{const saved=encounter();if(saved.id===state.id)outcomeOf=saved.pending.some(entry=>entry.climbFall===id)?"landed":"absent";}catch{/* stays unknown */}
-    const publicText={landed:"the injury resolves at phase end, without applying twice.",absent:"the injury was not applied; the GM records it.",unknown:"whether the injury was saved could not be confirmed; the GM checks the queued hits."}[outcomeOf];
-    if(outcomeOf==="absent")state.pending=state.pending.filter(entry=>entry!==hit);
-    error.publicMessage=`${summary}. The fall is recorded, but ${publicText}`;
-    error.message=`${error.publicMessage} (${error.message})`;
-    throw error;
-  }
-  await clearHitRecords().catch(()=>{});
-  return `${reports.join("; ")}. ${rest}`;
+  return `${await queueFall(person,damage,summary,state,jump?"a jump down":"a fall while climbing",deps)}. ${rest}`;
 }
 
 // The climb of someone on foot part of the way up, or null.
