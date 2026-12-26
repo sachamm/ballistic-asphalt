@@ -165,13 +165,14 @@ export function landingHazard({downward,slope=0,pitch=0,heavyShocks=false,airbor
 export const wheelPositions=family=>({car:4,cycle:2,trike:3})[choice(family,["car","cycle","trike"],"vehicle family")];
 /**
  * Going over an edge (p. 150), for one move that leaves `off` wheel positions over it where `before` were. A
- * vehicle falls in the phase that half its wheel positions are off. Until it falls, one with more than two
+ * vehicle falls in the phase that more than half its wheel positions are off (Sacha's ruling of 2026-12-25; the page
+ * also says "half"): a car's third, a trike's second, both of a cycle's. Until it falls, one with more than two
  * positions takes a D6 hazard for each position that newly goes off (`hazards`, for this move only). Moving at 2.5 mph or less it
  * has an even chance of stopping on the edge instead (`stuckCheck`).
  */
 export function edgeDeparture({family,off,before=0,speed}) {
   const positions=wheelPositions(family);finite(off,"Wheel positions off the edge",{min:0,max:positions,integer:true});finite(before,"Wheel positions already off the edge",{min:0,max:positions,integer:true});speedOf(speed);
-  const fallsAt=Math.ceil(positions/2),falls=off>=fallsAt;
+  const fallsAt=Math.floor(positions/2)+1,falls=off>=fallsAt;
   return {positions,falls,hazards:positions>2&&!falls?Math.max(0,off-before):0,hazardDifficulty:6,stuckCheck:falls&&speed>0&&speed<=2.5};
 }
 
