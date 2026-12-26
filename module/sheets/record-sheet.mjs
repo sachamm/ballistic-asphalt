@@ -549,26 +549,12 @@ function recordSheet(Base) {
           });
         },
         triggerPlunger: function(event,target) {return this._command("triggerPlunger",{chargeId:target.dataset.chargeId});},
-        emplaceLimpetBeacon: function(event,target) {
-          const targeted=game.user.targets.first()?.document?.actor;
-          return this._command("emplaceLimpetBeacon",{
-            itemId:target.dataset.itemId,
-            targetVehicleUuid:targeted?.type==="vehicle"?targeted.uuid:undefined,
-            side:this._input("explosiveFacing")||"front",
-            active:target.dataset.active!=="false"
-          });
-        },
-        toggleLimpetBeacon: function(event,target) {return this._command("toggleLimpetBeacon",{beaconId:target.dataset.beaconId});},
-        setupPedestrianDischarger: function() {return this._command("setupPedestrianDischarger",{preset:this._input("pedestrianDischargerPreset")});},
-        buyPedestrianDischarger: function() {return this._command("buyPedestrianDischarger",{preset:this._input("pedestrianDischargerPreset")});},
-        changePedestrianDischarger: function(event,target) {
-          const mode=target.dataset.mode,trigger=target.dataset.trigger||"wired";
-          return this._command("changePedestrianDischarger",{
-            itemId:target.dataset.itemId,mode,
-            ...(mode==="laidDown"?{trigger,...(trigger==="wired"?{wireLength:this._input("explosiveWireLength",true)||20}:{})}:{})
-          });
-        },
-        triggerPedestrianDischarger: function(event,target) {return this._command("triggerPedestrianDischarger",{itemId:target.dataset.itemId});},
+        emplaceLimpetBeacon(event,target){const t=game.user.targets.first()?.document?.actor;return this._command("emplaceLimpetBeacon",{itemId:target.dataset.itemId,targetVehicleUuid:t?.type==="vehicle"?t.uuid:undefined,side:this._input("explosiveFacing")||"front",active:target.dataset.active!=="false"});},
+        toggleLimpetBeacon(event,target){return this._command("toggleLimpetBeacon",{beaconId:target.dataset.beaconId});},
+        setupPedestrianDischarger(){return this._command("setupPedestrianDischarger",{preset:this._input("pedestrianDischargerPreset")});},
+        buyPedestrianDischarger(){return this._command("buyPedestrianDischarger",{preset:this._input("pedestrianDischargerPreset")});},
+        changePedestrianDischarger(event,target){const mode=target.dataset.mode,trigger=target.dataset.trigger||"wired";return this._command("changePedestrianDischarger",{itemId:target.dataset.itemId,mode,...(mode==="laidDown"?{trigger,...(trigger==="wired"?{wireLength:this._input("explosiveWireLength",true)||20}:{})}:{})});},
+        triggerPedestrianDischarger(event,target){return this._command("triggerPedestrianDischarger",{itemId:target.dataset.itemId});},
         loadPersonalGrenadeLauncher: function(event,target) {return this._command("loadPersonalGrenadeLauncher",{itemId:target.dataset.itemId,paid:target.dataset.paid==="true",rounds:this._launcherRounds(target.dataset.itemId)});},
         firePersonalGrenadeLauncher: function(event,target) {const fuse=target.dataset.fuse||undefined;return this._command("firePersonalGrenadeLauncher",{itemId:target.dataset.itemId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),modifier:this._input("grenadeModifier",true),firingSide:this._input("grenadeFiringSide"),fuse,...(fuse==="impact"?{}:{delay:this._input("grenadeDelay",true)})});},
         pickUpGrenade: function(event,target) {return this._command("pickUpGrenade",{grenadeId:target.dataset.grenadeId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),modifier:this._input("grenadeModifier",true)});},
@@ -2460,7 +2446,8 @@ function recordSheet(Base) {
         explosivePending:(state.explosives??[]).filter(entry=>entry.actor===document.uuid).map(entry=>entry.trigger==="wired"?`${entry.name}: wired (${entry.wireLength}" wire)`:`${entry.name}: ${entry.delay}-s timer (turn ${Math.floor(entry.detonatesAt/5)+1}, phase ${entry.detonatesAt%5+1})`).join("; "),
         grenadePending:(state.grenades??[]).filter(grenade=>grenade.actor===document.uuid).map(grenade=>{if(grenade.heldBy===document.uuid)return `${grenade.type}: in hand; goes off at the end of this phase`;const lands=grenade.fuse==="timer"?Math.min(grenade.landsAt,grenade.detonatesAt):grenade.landsAt;return `${grenade.type}: ${grenade.status}; lands turn ${Math.floor(lands/5)+1}, phase ${lands%5+1}; ${grenade.fuse==="impact"?"impact fuse":`timer ends turn ${Math.floor(grenade.detonatesAt/5)+1}, phase 5`}`;}).join("; "),
         hasPortableExtinguisher:document.type==="driver"&&document.items.some(item=>item.system.kind==="personalExtinguisher"),
-        personalPending:document.system.personalOperation?.encounter?`${Math.max(0,document.system.personalOperation.at-phaseStamp(state))} phases of ${document.system.personalOperation.kind==="portableKit"?(document.items.get(document.system.personalOperation.item)?.system.kind==="personalFieldRadio"?"changing the field radio":"changing the medical kit"):document.system.personalOperation.kind===SWIM_FINS_KIND?"changing swim fins":document.system.personalOperation.kind===GYRO_RELOAD_KIND?"reloading a gyroslugger":document.system.personalOperation.kind===PEDESTRIAN_DISCHARGER_SETUP_OP?"setting up a pedestrian discharger":document.system.personalOperation.kind==="backpackStorage"?"backpack access":document.system.personalOperation.kind==="grenadeSetting"?"setting a grenade timer":document.system.personalOperation.kind==="grenadeBox"?"taking a grenade from cargo":document.system.personalOperation.kind==="ammoBoxMagazine"?"taking a magazine from cargo":"reloading"} remain; ${document.system.personalOperation.kind==="grenadeSetting"&&document.system.onFoot===false?"driving stays available, other actions are unavailable":"other actions are unavailable"}.`:null,
+        personalPending:document.system.personalOperation?.encounter?`${Math.max(0,document.system.personalOperation.at-phaseStamp(state))} phases of ${document.system.personalOperation.kind==="portableKit"?(document.items.get(document.system.personalOperation.item)?.system.kind==="personalFieldRadio"?"changing the field radio":"changing the medical kit"):document.system.personalOperation.kind===SWIM_FINS_KIND?"changing swim fins":document.system.personalOperation.kind===GYRO_RELOAD_KIND?"reloading a gyroslugger":document.system.personalOperation.kind==="backpackStorage"?"backpack access":document.system.personalOperation.kind==="grenadeSetting"?"setting a grenade timer":document.system.personalOperation.kind==="grenadeBox"?"taking a grenade from cargo":document.system.personalOperation.kind==="ammoBoxMagazine"?"taking a magazine from cargo":"reloading"} remain; ${document.system.personalOperation.kind==="grenadeSetting"&&document.system.onFoot===false?"driving stays available, other actions are unavailable":"other actions are unavailable"}.`:null,
+        ...(document.system.personalOperation?.kind===PEDESTRIAN_DISCHARGER_SETUP_OP&&document.system.personalOperation?.encounter?{personalPending:`${Math.max(0,document.system.personalOperation.at-phaseStamp(state))} phases of setting up a pedestrian discharger remain; other actions are unavailable.`}:{}),
         personalEffectRows:document.type==="driver"?Object.entries(effectDurations(document.system.personalEffects)).filter(([,phases])=>phases>0).map(([key,phases])=>({label:({unconscious:"Unconsciousness",stunned:"Vehicle / weapon controls disabled",blind:"Blindness",gasSevere:"Severe irritant exposure",gasMild:"Mild irritant exposure"})[key],seconds:phases/5})):[],
         personalImpairment:document.type==="driver"?personalImpairment(document.system):null,
         medicalStatus:document.type==="driver"?medicalStatus(document.system.health.value,document.system.medical):null,

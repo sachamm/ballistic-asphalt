@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // 2036 Catalog Update (1986), p. 33: homing beacon (limpet beacon) service.
-import {
-  LIMPET_BEACON_BONUS,limpetBeaconItem,limpetBeaconDiverts,
-  activeLimpetBeacons,limpetBeaconsOnPath
-} from "../rules/limpet-beacon.mjs";
+import {LIMPET_BEACON_BONUS,limpetBeaconItem,limpetBeaconDiverts,activeLimpetBeacons,limpetBeaconsOnPath,limpetBeaconToHitBonus} from "../rules/limpet-beacon.mjs";
 import {EMPLACE_MAX_REACH} from "../rules/personal-explosives.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {bodyFacings} from "../rules/armor-locations.mjs";
@@ -20,125 +17,86 @@ import {savePerson,itemPatch} from "./person-update.mjs";
 import {reasonedError} from "./gm-notice.mjs";
 import {walls,attachedSurfacePoint,vehicleSegments,distanceToFacing} from "./personal-explosives.mjs";
 
-// Emplace a homing beacon by hand on the exterior of an adjacent vehicle (2036 Catalog p. 33).
-export async function emplaceLimpetBeacon(actor,payload,state,user,deps) {
-  const pose=await personalEquipmentContext(actor,payload,state,user,deps);
-  if(!state.active||!pose.scene)throw new Error("Emplace a homing beacon from an on-foot participant in the current encounter.");
-  if(!controlsAvailable(actor.system))throw new Error("This character cannot operate equipment controls.");
-  const item=actor.items.get(payload.itemId);
-  if(!limpetBeaconItem(item)||item.system.storedIn||(item.system.charges?.value??0)!==1||(item.system.durability?.value??0)<=0||(item.system.quantity??1)!==1) {
-    throw new Error("Choose an available unstored homing beacon.");
-  }
-  const token=await deps.tokenFor(actor,payload.tokenUuid,user),scene=token.parent,origin={x:pose.x,y:pose.y},levels=blastLevels(levelOf(token));
-  if(!payload.targetVehicleUuid)throw new Error("Choose a vehicle token on the same scene and level.");
-  const vehicleToken=scene.tokens.contents.find(t=>t.actor?.type==="vehicle"&&t.actor.uuid===payload.targetVehicleUuid&&fieldReachesLevel(levels,levelOf(t)));
-  if(!vehicleToken)throw new Error("Choose a vehicle token on the same scene and level.");
-  if(vehicleToken.actor.system.destroyed)throw new Error("Cannot attach a homing beacon to a destroyed vehicle.");
-  const facings=bodyFacings(vehicleToken.actor.system.design?.body);
-  const side=choice(payload.side??"front",facings,"vehicle facing");
-  const anchor=attachedSurfacePoint(vehicleToken,side,deps.tokenPose);
-  const distance=reachTo(vehicleToken,distanceToFacing(origin,vehicleToken,side,anchor,deps.tokenPose),{feet:climbedFeet(token),ground:counterElevation(token)});
-  if(distance>EMPLACE_MAX_REACH+1e-8)throw new Error(`Move within 1/2 inch of the vehicle's ${side} facing to attach a homing beacon by hand.`);
-  const blockers=[...walls(scene,levels),...(anchor.isEdge?vehicleSegments(vehicleToken,deps.tokenPose):[])];
+function verifyAdjacentFacing(token,origin,levels,vehicleToken,side,tokenPose,verb) {
+  const anchor=attachedSurfacePoint(vehicleToken,side,tokenPose);
+  const dist=reachTo(vehicleToken,distanceToFacing(origin,vehicleToken,side,anchor,tokenPose),{feet:climbedFeet(token),ground:counterElevation(token)});
+  if(dist>EMPLACE_MAX_REACH+1e-8)throw new Error(`Move within 1/2 inch of ${vehicleToken.actor.name}'s ${side} facing to ${verb}.`);
+  const blockers=[...walls(token.parent,levels),...(anchor.isEdge?vehicleSegments(vehicleToken,tokenPose):[])];
   if(grenadeFirstImpact(origin,anchor.coverOrigin,blockers))throw new Error(`The vehicle's ${side} facing is blocked from your position.`);
-
-  const active=payload.active!==false;
-  const now=phaseStamp(state),turnKey=`${state.id}:${state.turn}`;
-  await savePerson(
-    actor,
-    {"system.lastFired":turnKey,"system.pedestrian.pace":"stationary",items:[itemPatch(item,{"system.charges.value":0,"system.ge":0})]},
-    ()=>item.system.charges.value===0&&item.system.ge===0&&actor.system.lastFired===turnKey,
-    `emplacement of ${item.name}`
-  );
-
-  const beacon={
-    id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,
-    actor:actor.uuid,
-    actorName:actor.name,
-    scene:scene.id,
-    ...levelRecord(token),
-    vehicleUuid:vehicleToken.actor.uuid,
-    vehicleName:vehicleToken.actor.name,
-    side,
-    active,
-    placedAt:now
-  };
-  state.limpetBeacons=[...(state.limpetBeacons??[]),beacon];
-  try {
-    await deps.saveEncounter(state);
-  } catch(error) {
-    throw Object.assign(reasonedError(error,reason=>`${actor.name}: ${item.name} was attached, but the encounter state did not save (${reason}). Do not repeat the action; the GM tracks this beacon by hand.`),{committed:true});
-  }
-  return `${actor.name}: attached ${item.name} to ${vehicleToken.actor.name}'s ${side} facing (${active?"switched on":"switched off"}).`;
 }
 
-// Switch an emplaced homing beacon on or off while adjacent on foot (2036 Catalog p. 33).
-export async function toggleLimpetBeacon(actor,payload,state,user,deps) {
+async function limpetContext(actor,payload,state,user,deps,verb) {
   const pose=await personalEquipmentContext(actor,payload,state,user,deps);
-  if(!state.active||!pose.scene)throw new Error("Switch a homing beacon from an on-foot participant in the current encounter.");
-  if(!controlsAvailable(actor.system))throw new Error("This character cannot operate equipment controls.");
-  const beacon=(state.limpetBeacons??[]).find(entry=>entry.id===payload.beaconId);
-  if(!beacon)throw new Error("Choose an attached homing beacon in the current encounter.");
-  const token=await deps.tokenFor(actor,payload.tokenUuid,user),scene=token.parent,origin={x:pose.x,y:pose.y},levels=blastLevels(levelOf(token));
-  if(beacon.scene!==scene.id)throw new Error("That homing beacon is on another scene.");
-  const vehicleToken=scene.tokens.contents.find(t=>t.actor?.type==="vehicle"&&t.actor.uuid===beacon.vehicleUuid&&fieldReachesLevel(levels,levelOf(t)));
-  if(!vehicleToken)throw new Error("The vehicle carrying that homing beacon is not reachable on this scene and level.");
-  const anchor=attachedSurfacePoint(vehicleToken,beacon.side,deps.tokenPose);
-  const distance=reachTo(vehicleToken,distanceToFacing(origin,vehicleToken,beacon.side,anchor,deps.tokenPose),{feet:climbedFeet(token),ground:counterElevation(token)});
-  if(distance>EMPLACE_MAX_REACH+1e-8)throw new Error(`Move within 1/2 inch of ${vehicleToken.actor.name}'s ${beacon.side} facing to switch the homing beacon.`);
-  const blockers=[...walls(scene,levels),...(anchor.isEdge?vehicleSegments(vehicleToken,deps.tokenPose):[])];
-  if(grenadeFirstImpact(origin,anchor.coverOrigin,blockers))throw new Error(`The vehicle's ${beacon.side} facing is blocked from your position.`);
+  if(!state.active||!pose.scene)throw new Error(`${verb} a homing beacon from an on-foot participant in the current encounter.`);
+  if(!controlsAvailable(actor.system))throw new Error("Cannot operate equipment controls.");
+  const token=await deps.tokenFor(actor,payload.tokenUuid,user),scene=token.parent,levels=blastLevels(levelOf(token));
+  return {pose,token,scene,levels,turnKey:`${state.id}:${state.turn}`};
+}
+const findVeh=(scene,uuid,levels)=>uuid?scene.tokens.contents.find(t=>t.actor?.type==="vehicle"&&t.actor.uuid===uuid&&fieldReachesLevel(levels,levelOf(t))):null;
 
-  const nextActive=payload.active===undefined?!beacon.active:Boolean(payload.active);
-  if(beacon.active===nextActive)throw new Error(`This homing beacon is already switched ${nextActive?"on":"off"}.`);
-  const turnKey=`${state.id}:${state.turn}`;
-  await savePerson(actor,{"system.lastFired":turnKey,"system.pedestrian.pace":"stationary"},()=>actor.system.lastFired===turnKey,"switching the homing beacon");
-  beacon.active=nextActive;
-  try {
-    await deps.saveEncounter(state);
-  } catch(error) {
-    throw Object.assign(reasonedError(error,reason=>`${actor.name}: switched the homing beacon ${nextActive?"on":"off"}, but the encounter state did not save (${reason}).`),{committed:true});
-  }
-  return `${actor.name}: switched the homing beacon on ${vehicleToken.actor.name}'s ${beacon.side} facing ${nextActive?"on":"off"}.`;
+export async function emplaceLimpetBeacon(actor,payload,state,user,deps) {
+  const {pose,token,scene,levels,turnKey}=await limpetContext(actor,payload,state,user,deps,"Emplace");
+  const item=actor.items.get(payload.itemId);
+  if(!limpetBeaconItem(item)||item.system.storedIn||(item.system.charges?.value??0)!==1||(item.system.durability?.value??0)<=0||(item.system.quantity??1)!==1)throw new Error("Choose an available unstored homing beacon.");
+  const veh=findVeh(scene,payload.targetVehicleUuid,levels);
+  if(!veh)throw new Error("Choose a vehicle token on the same scene and level.");
+  if(veh.actor.system.destroyed)throw new Error("Cannot attach a homing beacon to a destroyed vehicle.");
+  const side=choice(payload.side??"front",bodyFacings(veh.actor.system.design?.body),"vehicle facing");
+  verifyAdjacentFacing(token,{x:pose.x,y:pose.y},levels,veh,side,deps.tokenPose,"attach a homing beacon by hand");
+  const active=payload.active!==false;
+  await savePerson(actor,{"system.lastFired":turnKey,"system.pedestrian.pace":"stationary",items:[itemPatch(item,{"system.charges.value":0,"system.ge":0})]},()=>item.system.charges.value===0&&item.system.ge===0&&actor.system.lastFired===turnKey,`emplacement of ${item.name}`);
+  state.limpetBeacons=[...(state.limpetBeacons??[]),{id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,actorName:actor.name,scene:scene.id,...levelRecord(token),vehicleUuid:veh.actor.uuid,vehicleName:veh.actor.name,side,active,placedAt:phaseStamp(state)}];
+  try{await deps.saveEncounter(state);}catch(error){throw Object.assign(reasonedError(error,r=>`${actor.name}: ${item.name} attached, but encounter state did not save (${r}); GM tracks by hand.`),{committed:true});}
+  return `${actor.name}: attached ${item.name} to ${veh.actor.name}'s ${side} facing (${active?"switched on":"switched off"}).`;
 }
 
-// Live active homing beacons on `scene` reaching `level`, resolved to their current vehicle token and exterior point.
+export async function toggleLimpetBeacon(actor,payload,state,user,deps) {
+  const {pose,token,scene,levels,turnKey}=await limpetContext(actor,payload,state,user,deps,"Switch");
+  const beacon=(state.limpetBeacons??[]).find(e=>e.id===payload.beaconId);
+  if(!beacon)throw new Error("Choose an attached homing beacon in the current encounter.");
+  if(beacon.scene!==scene.id)throw new Error("That homing beacon is on another scene.");
+  const veh=findVeh(scene,beacon.vehicleUuid,levels);
+  if(!veh)throw new Error("Vehicle carrying that beacon is not reachable on this scene and level.");
+  verifyAdjacentFacing(token,{x:pose.x,y:pose.y},levels,veh,beacon.side,deps.tokenPose,"switch the homing beacon");
+  const next=payload.active===undefined?!beacon.active:Boolean(payload.active);
+  if(beacon.active===next)throw new Error(`Homing beacon is already switched ${next?"on":"off"}.`);
+  await savePerson(actor,{"system.lastFired":turnKey,"system.pedestrian.pace":"stationary"},()=>actor.system.lastFired===turnKey,"switching the homing beacon");
+  beacon.active=next;
+  try{await deps.saveEncounter(state);}catch(error){throw Object.assign(reasonedError(error,r=>`${actor.name}: switched homing beacon ${next?"on":"off"}, but encounter state did not save (${r}).`),{committed:true});}
+  return `${actor.name}: switched the homing beacon on ${veh.actor.name}'s ${beacon.side} facing ${next?"on":"off"}.`;
+}
+
 export function liveLimpetBeacons(state,scene,level,tokenPose) {
   if(!scene)return [];
   const levels=blastLevels(level),out=[];
-  for(const beacon of activeLimpetBeacons(state,{scene:scene.id})) {
-    const vehicleToken=scene.tokens.contents.find(t=>t.actor?.type==="vehicle"&&t.actor.uuid===beacon.vehicleUuid&&!t.actor.system.destroyed&&fieldReachesLevel(levels,levelOf(t)));
-    if(!vehicleToken)continue;
-    const anchor=attachedSurfacePoint(vehicleToken,beacon.side,tokenPose);
-    out.push({...beacon,token:vehicleToken,point:anchor.point,pose:tokenPose(vehicleToken).pose});
+  for(const b of activeLimpetBeacons(state,{scene:scene.id})) {
+    const tok=scene.tokens.contents.find(t=>t.actor?.type==="vehicle"&&t.actor.uuid===b.vehicleUuid&&!t.actor.system.destroyed&&fieldReachesLevel(levels,levelOf(t)));
+    if(!tok)continue;
+    out.push({...b,token:tok,point:attachedSurfacePoint(tok,b.side,tokenPose).point,pose:tokenPose(tok).pose});
   }
   return out;
 }
 
-// Resolve in-flight diversion for an instantaneous laser-guided rocket (2036 Catalog p. 33):
-// checks active beacons within 4" along the flight path (excluding the firing vehicle and current
-// target vehicle), rolls 1d6 (diverts on 1-2), never returns to an earlier target, and permits a
-// further diversion by another active beacon along the redirected path.
 export async function resolveGuidedLimpetDiversion({beacons,from,to,firingVehicleUuid=null,targetVehicleUuid=null,roll}) {
-  const testedIds=new Set();
-  const visitedVehicles=new Set([firingVehicleUuid,targetVehicleUuid].filter(Boolean));
+  const tested=new Set(),visited=new Set([firingVehicleUuid,targetVehicleUuid].filter(Boolean)),trail=[];
   let curFrom=from,curTo=to,diverted=null;
-  const trail=[];
   while(true) {
-    const candidates=limpetBeaconsOnPath(curFrom,curTo,beacons,{excludeVehicles:[...visitedVehicles],testedIds:[...testedIds]});
-    if(!candidates.length)break;
+    const candidates=limpetBeaconsOnPath(curFrom,curTo,beacons,{excludeVehicles:[...visited],testedIds:[...tested]});
     let turned=null;
-    for(const candidate of candidates) {
-      testedIds.add(candidate.id);
-      const die=(await roll("1d6")).total;
-      if(limpetBeaconDiverts(die)){turned={...candidate,die};break;}
-    }
+    for(const c of candidates){tested.add(c.id);const die=(await roll("1d6")).total;if(limpetBeaconDiverts(die)){turned={...c,die};break;}}
     if(!turned)break;
-    diverted=turned;
-    trail.push({beaconId:turned.id,vehicleUuid:turned.vehicleUuid,vehicleName:turned.vehicleName,die:turned.die});
-    visitedVehicles.add(turned.vehicleUuid);
-    curFrom=turned.closest;
-    curTo=turned.pose;
+    diverted=turned;trail.push({beaconId:turned.id,vehicleUuid:turned.vehicleUuid,vehicleName:turned.vehicleName,die:turned.die});
+    visited.add(turned.vehicleUuid);curFrom=turned.closest;curTo=turned.pose;
   }
   return {diverted,trail,bonus:diverted?LIMPET_BEACON_BONUS:0};
+}
+
+export async function guidedShotLimpet(state,{scene,level,tokenPose,beam,from,to,firingVehicleUuid=null,targetVehicleUuid=null,roll}) {
+  const base=targetVehicleUuid?limpetBeaconToHitBonus(state,targetVehicleUuid,{scene:scene.id,level}):0;
+  if(!beam)return {bonus:base,diverted:null,trail:[],note:""};
+  const beacons=liveLimpetBeacons(state,scene,level,tokenPose);
+  if(!beacons.length)return {bonus:base,diverted:null,trail:[],note:""};
+  const check=await resolveGuidedLimpetDiversion({beacons,from,to,firingVehicleUuid,targetVehicleUuid,roll});
+  if(!check.diverted)return {bonus:base,diverted:null,trail:[],note:""};
+  return {bonus:LIMPET_BEACON_BONUS,diverted:check.diverted,trail:check.trail,note:`drawn off by homing beacon on ${check.diverted.vehicleName} (1d6 = ${check.trail.map(t=>t.die).join(", ")})`};
 }

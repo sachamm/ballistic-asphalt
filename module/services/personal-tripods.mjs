@@ -42,8 +42,7 @@ import {
   tripodMagazineMatches,tripodWireMissileReloadItem,TWGM_PROFILE,TWGM_SOURCE
 } from "../rules/personal-tripods.mjs";
 import {guidedMissile,WIRE_GUIDED,closePenalty,MISSILE_SPEED} from "../rules/guided-missiles.mjs";
-import {LIMPET_BEACON_BONUS,limpetBeaconToHitBonus} from "../rules/limpet-beacon.mjs";
-import {liveLimpetBeacons,resolveGuidedLimpetDiversion} from "./limpet-beacon.mjs";
+import {guidedShotLimpet} from "./limpet-beacon.mjs";
 import {levelOf} from "./evening-out.mjs";
 import {reasonedError} from "./gm-notice.mjs";
 import {planTripodLauncherReload} from "../rules/personal-grenade-launcher.mjs";
@@ -309,67 +308,28 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   if (!target || target.documentName !== "Token" || !["vehicle", "driver"].includes(target.actor?.type) || target.parent.id !== source.parent.id || target.id === source.id || target.actor.uuid === actor.uuid) {
     throw new Error("Target another vehicle or pedestrian in this scene.");
   }
-  // Tripod Wire-Guided Missile (2038 Catalog p. 37): aimed and fired like a vehicular WGM (Compendium p. 77).
-  // Nothing is rolled at firing; the missile flies toward the target each phase and rolls to hit on arrival.
+  // Tripod Wire-Guided Missile (2038 Catalog p. 37): launches like vehicular WGM (Compendium p. 77).
   if (members.length === 1 && guidedMissile(data) === WIRE_GUIDED) {
-    if (target.actor.type !== "vehicle" || (payload.targetType ?? "body") !== "body") {
-      throw new Error("A wire-guided missile targets a vehicle.");
-    }
-    const local = carrier ? localState(carrier, state) : {};
-    const speed = carrier ? Math.abs(carrier.system.speed) : pedestrianSpeed(actor.system);
+    if (target.actor.type !== "vehicle" || (payload.targetType ?? "body") !== "body") throw new Error("A wire-guided missile targets a vehicle.");
+    const local = carrier ? localState(carrier, state) : {}, speed = carrier ? Math.abs(carrier.system.speed) : pedestrianSpeed(actor.system);
     if ((local.specialAimBlocked && speed) || local.firePenalty === null) throw new Error("The vehicle's current movement prevents aimed fire.");
-    const firingSide = carrier ? choice(payload.firingSide ?? "left", ["left", "right"], "firing side") : null;
-    const muzzle = firingPoint(sourceShape, firingSide ?? "");
-    const targetShape = tokenPose(target), second = targetShape.pose;
-    const maxRange = data.maxRange ?? 1000;
-    const poses = new Map(), poseOf = tok => {if (!poses.has(tok)) poses.set(tok, tokenPose(tok)); return poses.get(tok);};
+    const firingSide = carrier ? choice(payload.firingSide ?? "left", ["left", "right"], "firing side") : null, muzzle = firingPoint(sourceShape, firingSide ?? "");
+    const targetShape = tokenPose(target), second = targetShape.pose, maxRange = data.maxRange ?? 1000, poses = new Map(), poseOf = tok => poses.get(tok) ?? poses.set(tok, tokenPose(tok)).get(tok);
     const {distance} = chooseLine(counterParts(targetShape), spot => {
-      const impact = justInside(spot, second), range = lineLength(muzzle, spot), dist = climbRange(source, target, range);
+      const impact = justInside(spot, second), dist = climbRange(source, target, lineLength(muzzle, spot));
       if (firingSide && !inArc(sourceShape.pose, spot, firingSide)) throw outOfArc("Fire through the selected vehicle side arc.");
-      if (dist > maxRange) throw new Error(`Target exceeds this tripod weapon's maximum range of ${maxRange} inches.`);
-      const origin = {x: muzzle.x * sourceShape.scale, y: muzzle.y * sourceShape.scale};
-      const destination = {x: impact.x * sourceShape.scale, y: impact.y * sourceShape.scale};
-      const wallRefusal = arenaWallFireRefusal(wallsAt(source), origin, destination, {part: "body", target: {}, firer: carrier ? {} : wallStance(actor.system)});
-      if (wallRefusal) throw new Error(wallRefusal);
-      if (wallBlocksSight(wallsAt(source), origin, destination)) throw new Error("A wall blocks the line of fire.");
-      const ray = {...sourceShape.pose, ...muzzle, rotation: lineHeading(muzzle, impact, lineHeading(sourceShape.pose, muzzle, sourceShape.pose.rotation))};
-      requireOpenLine({source, target, ray, range: lineLength(muzzle, impact), state, poseOf});
+      if (dist > maxRange) throw new Error(`Target exceeds maximum range of ${maxRange} inches.`);
+      const o = {x: muzzle.x * sourceShape.scale, y: muzzle.y * sourceShape.scale}, d = {x: impact.x * sourceShape.scale, y: impact.y * sourceShape.scale}, wRef = arenaWallFireRefusal(wallsAt(source), o, d, {part: "body", target: {}, firer: carrier ? {} : wallStance(actor.system)});
+      if (wRef) throw new Error(wRef);
+      if (wallBlocksSight(wallsAt(source), o, d)) throw new Error("A wall blocks the line of fire.");
+      requireOpenLine({source, target, ray: {...sourceShape.pose, ...muzzle, rotation: lineHeading(muzzle, impact, lineHeading(sourceShape.pose, muzzle, sourceShape.pose.rotation))}, range: lineLength(muzzle, impact), state, poseOf});
       return {distance: dist};
     });
-    const penalty = closePenalty(distance), bonus = tripodGunnery(actor.system);
-    const radius = burstSpecification(data).radius || 2;
-    const nextRounds = data.ammunition.value - 1;
-    await savePerson(actor, {
-      "system.lastFired": key, ...(foot ? {"system.pedestrian.pace": "stationary"} : {}),
-      items: [itemPatch(weapon, {"system.lastFired": key, "system.lastTarget": "", "system.sustained": 0, "system.ammunition.value": nextRounds})]
-    }, () => actor.system.lastFired === key && weapon.system.lastFired === key && weapon.system.ammunition.value === nextRounds, `the launch of ${weapon.name}`);
-    const flight = {
-      id: foundry.utils.randomID(),
-      personal: true,
-      actor: actor.uuid,
-      carrier: carrier?.uuid ?? null,
-      weapon: weapon.id,
-      name: weapon.name,
-      kind: WIRE_GUIDED,
-      toHit: data.toHit,
-      damage: data.damage,
-      target: target.uuid,
-      source: source.uuid,
-      pose: {x: muzzle.x, y: muzzle.y},
-      firer: {x: sourceShape.pose.x, y: sourceShape.pose.y, rotation: sourceShape.pose.rotation},
-      penalty,
-      bonus,
-      radius,
-      flown: 0,
-      launched: {turn: state.turn, phase: state.phase}
-    };
-    state.missiles = [...(state.missiles ?? []), flight];
-    try {
-      await saveEncounter(state);
-    } catch (error) {
-      throw Object.assign(reasonedError(error, reason => `${actor.name}, ${weapon.name}: the missile was launched, but its flight could not be recorded (${reason}). Do not repeat; the GM tracks it by hand.`), {committed: true});
-    }
-    return `${actor.name}, ${weapon.name} → ${target.name ?? target.actor.name}: the wire-guided missile is away. It flies ${MISSILE_SPEED} inches at the end of each phase and is rolled for when it reaches its target${penalty ? ` (${penalty} for a target this near)` : ""}.`;
+    const penalty = closePenalty(distance), bonus = tripodGunnery(actor.system), nextRounds = data.ammunition.value - 1;
+    await savePerson(actor, {"system.lastFired": key, ...(foot ? {"system.pedestrian.pace": "stationary"} : {}), items: [itemPatch(weapon, {"system.lastFired": key, "system.lastTarget": "", "system.sustained": 0, "system.ammunition.value": nextRounds})]}, () => actor.system.lastFired === key && weapon.system.lastFired === key && weapon.system.ammunition.value === nextRounds, `the launch of ${weapon.name}`);
+    state.missiles = [...(state.missiles ?? []), {id: foundry.utils.randomID(), personal: true, actor: actor.uuid, carrier: carrier?.uuid ?? null, weapon: weapon.id, name: weapon.name, kind: WIRE_GUIDED, toHit: data.toHit, damage: data.damage, target: target.uuid, source: source.uuid, pose: {x: muzzle.x, y: muzzle.y}, firer: {x: sourceShape.pose.x, y: sourceShape.pose.y, rotation: sourceShape.pose.rotation}, penalty, bonus, radius: burstSpecification(data).radius || 2, flown: 0, launched: {turn: state.turn, phase: state.phase}}];
+    try { await saveEncounter(state); } catch (error) { throw Object.assign(reasonedError(error, r => `${actor.name}, ${weapon.name}: launched, but flight did not save (${r}); GM tracks by hand.`), {committed: true}); }
+    return `${actor.name}, ${weapon.name} → ${target.name ?? target.actor.name}: the wire-guided missile is away. It flies ${MISSILE_SPEED} inches at phase end${penalty ? ` (${penalty} for a target this near)` : ""}.`;
   }
   // Preflight the whole set before the first die. A mixed set shares the
   // tripod's bearing, but only the lead type is aimed (Classic pp. 33, 46).
@@ -570,10 +530,6 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
   const strike = async ({target, person, part, mountHit, roofTarget, rider, side, tire, second, muzzle, impact, distance, crossedCloud, fromFront, modifiers, burstPoint, sidecarSplit, turretAimed, travelHeading}, count) => {
     const attacks = [];
     let guideNote = "";
-    const beaconNotes = [];
-    const liveBeacons = data.laserGuided ? liveLimpetBeacons(state, source.parent, levelOf(source), tokenPose) : [];
-    const baseTargetBonus = data.laserGuided && !person && target.actor?.type === "vehicle"
-      ? limpetBeaconToHitBonus(state, target.actor.uuid, {scene: source.parent.id, level: levelOf(source)}) : 0;
     if (data.laserGuided) {
       const spotterBeam = hasPersonalGuidanceBeam(state, target.uuid, personalTurnKey(state));
       let beam = spotterBeam;
@@ -583,22 +539,9 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
         guideNote = `laser scope guidance 2d6 ${beamCheck.dice}, total ${beamCheck.total} vs ${beamCheck.required}: ${beam ? "painted" : "missed"}; `;
       }
       for (let i = 0; i < count; i++) {
-        let diverted = null, bonus = baseTargetBonus;
-        if (beam && liveBeacons.length) {
-          const check = await resolveGuidedLimpetDiversion({
-            beacons: liveBeacons, from: muzzle, to: impact,
-            firingVehicleUuid: carrier?.uuid ?? null,
-            targetVehicleUuid: !person ? target.actor.uuid : null,
-            roll
-          });
-          if (check.diverted) {
-            diverted = check;
-            bonus = LIMPET_BEACON_BONUS;
-            beaconNotes.push(`drawn off by homing beacon on ${check.diverted.vehicleName} (1d6 = ${check.trail.map(t => t.die).join(", ")})`);
-          }
-        }
-        const rollRes = guidedAttack({beam, dice: beam ? (await roll("2d6")).total : null, range: distance, maxRange, bonus});
-        attacks.push({...rollRes, ...(diverted ? {limpetDiverted: diverted.diverted} : {})});
+        const limpet = await guidedShotLimpet(state, {scene: source.parent, level: levelOf(source), tokenPose, beam, from: muzzle, to: impact, firingVehicleUuid: carrier?.uuid ?? null, targetVehicleUuid: !person && target.actor?.type === "vehicle" ? target.actor.uuid : null, roll});
+        if (limpet.diverted) guideNote += `${limpet.note}; `;
+        attacks.push({...guidedAttack({beam, dice: beam ? (await roll("2d6")).total : null, range: distance, maxRange, bonus: limpet.bonus}), ...(limpet.diverted ? {limpetDiverted: limpet.diverted} : {})});
       }
     } else {
       for (let i = 0; i < count; i++) {
@@ -616,25 +559,10 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       const formula = damageFormula(data);
       const damage = await roll(formula);
       if (attack.limpetDiverted) {
-        const divTok = attack.limpetDiverted.token, divVeh = divTok.actor, divPose = tokenPose(divTok).pose;
-        const divSide = facing(divPose, muzzle);
-        const amount = damage.total;
-        totalDamage += amount;
-        damageRolls.push(`${formula} [${damage.dice.join(", ")}] = ${damage.total} (on ${divVeh.name}, ${divSide})`);
-        if (amount > 0) {
-          hits.push({
-            actorUuid: divVeh.uuid, weapon: true, side: divSide, amount, dice: damage.dice,
-            burst: Boolean(data.burst), ...(data.plantShort === true ? {plantShort: true} : {}),
-            flamethrower: flame, fireModifier: data.fireModifier ?? 0, burnDuration: data.burnDuration ?? 0,
-            fireproofLess: data.fireproofLess ?? 0, metalLossFrom: metalLossThreshold(data),
-            vehicleEffect: "full", travelHeading: travelHeadingOf(divTok, divVeh.system.speed)
-          });
-        }
-        if (radius && burstHits) {
-          const burst = await burstHits(source.parent, divPose, radius, state, {ground: counterElevation(divTok)});
-          hits.push(...burst.hits);
-          burstReports.push(...burst.reports);
-        }
+        const divTok = attack.limpetDiverted.token, divVeh = divTok.actor, divPose = tokenPose(divTok).pose, divSide = facing(divPose, muzzle), amount = damage.total;
+        totalDamage += amount; damageRolls.push(`${formula} [${damage.dice.join(", ")}] = ${amount} (on ${divVeh.name}, ${divSide})`);
+        if (amount > 0) hits.push({actorUuid: divVeh.uuid, weapon: true, side: divSide, amount, dice: damage.dice, burst: Boolean(data.burst), ...(data.plantShort === true ? {plantShort: true} : {}), flamethrower: flame, fireModifier: data.fireModifier ?? 0, burnDuration: data.burnDuration ?? 0, fireproofLess: data.fireproofLess ?? 0, metalLossFrom: metalLossThreshold(data), vehicleEffect: "full", travelHeading: travelHeadingOf(divTok, divVeh.system.speed)});
+        if (radius && burstHits) { const burst = await burstHits(source.parent, divPose, radius, state, {ground: counterElevation(divTok)}); hits.push(...burst.hits); burstReports.push(...burst.reports); }
         continue;
       }
       const rolledAmount = energy ? beamThroughCloud({distance: crossedCloud, infrared: data.infrared, damage: damage.total, dice: damage.dice.length, bonusLoss: cloudBonusLoss(data)}).damage : damage.total;
@@ -684,8 +612,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       direct.forEach((hit, index) => {hit.controlAmount = index === direct.length - 1 ? totalDamage : 0;});
     }
     const summary = attacks.map(a => a.guided ? (a.beam ? `guided 2d6 ${a.dice}${a.modifiers?.limpetBeacon ? ` +${a.modifiers.limpetBeacon} beacon` : ""} vs ${a.required}: ${a.hit ? "hit" : "miss"}` : "no guidance beam: miss") : `2d6 ${a.dice}, total ${a.total} vs ${a.required}: ${a.hit ? "hit" : "miss"}`).join("; ");
-    const divNote = beaconNotes.length ? `${beaconNotes.join("; ")}; ` : "";
-    return {hits, missed: attacks.filter(attack => !attack.hit).length, report: `${guideNote}${divNote}${summary}; modifiers ${JSON.stringify(modifiers)}; ${training && attacks.some(a => a.hit) ? "training round: the hit is marked and does nothing" : `${damageRolls.length ? `${damageRolls.join("; ")}; ` : ""}${totalDamage} damage queued for phase end${burstReports.length ? `; ${burstReports.join("; ")}` : ""}`}.`};
+    return {hits, missed: attacks.filter(attack => !attack.hit).length, report: `${guideNote}${summary}; modifiers ${JSON.stringify(modifiers)}; ${training && attacks.some(a => a.hit) ? "training round: the hit is marked and does nothing" : `${damageRolls.length ? `${damageRolls.join("; ")}; ` : ""}${totalDamage} damage queued for phase end${burstReports.length ? `; ${burstReports.join("; ")}` : ""}`}.`};
   };
   const resolve = async () => {
     const {shot, carry} = planned;

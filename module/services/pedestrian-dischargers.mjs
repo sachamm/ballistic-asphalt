@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Catalog from Hell (1992), p. 141: pedestrian discharger mount service.
 import {PRESETS} from "../data/equipment.mjs";
-import {
-  PEDESTRIAN_DISCHARGER_SOURCE,PEDESTRIAN_DISCHARGER_SETUP_OP,PEDESTRIAN_DISCHARGER_GE,
-  PEDESTRIAN_DISCHARGER_SETUP_PHASES,PEDESTRIAN_DISCHARGER_TRIGGERS,
-  pedestrianDischargerItem,pedestrianDischargerItemData,pedestrianDischargerBulk,
-  remoteDetonatorRoll,remoteDetonatorRetryBlocked
-} from "../rules/pedestrian-dischargers.mjs";
+import {PEDESTRIAN_DISCHARGER_SOURCE,PEDESTRIAN_DISCHARGER_SETUP_OP,PEDESTRIAN_DISCHARGER_GE,PEDESTRIAN_DISCHARGER_SETUP_PHASES,PEDESTRIAN_DISCHARGER_TRIGGERS,pedestrianDischargerItem,pedestrianDischargerItemData,pedestrianDischargerBulk,remoteDetonatorRoll,remoteDetonatorRetryBlocked} from "../rules/pedestrian-dischargers.mjs";
 import {burstChargeOf} from "../rules/dischargers.mjs";
 import {droppedFieldKind,droppedFieldSize} from "../rules/equipment.mjs";
 import {fieldLoad,hazardState,hazardTiming,phaseStamp} from "../rules/hazards.mjs";
@@ -32,295 +27,133 @@ import {levelRecord} from "./grenades.mjs";
 import {droppedFieldWater} from "./terrain-regions.mjs";
 import {reasonedError,gmNotice,failureText} from "./gm-notice.mjs";
 
-const ID="ballistic-asphalt";
-const replace=value=>new foundry.data.operators.ForcedReplacement(value);
-
-const FIELD_COLORS={
-  smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",
-  burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7",
-  ice:"#bfe3f2",chaff:"#dfe3e8",flameCloud:"#c9a34b"
+const ID="ballistic-asphalt",replace=v=>new foundry.data.operators.ForcedReplacement(v);
+const COLORS={smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",chaff:"#dfe3e8",flameCloud:"#c9a34b"};
+const NAMES={smoke:"smoke",irritant:"tear gas",paint:"paint",oil:"oil",burningOil:"burning oil",chaff:"chaff",flameCloud:"flame cloud"};
+const checkCarry=(a,items)=>{const c=personalCarryLimit(a.system);if(personalLoad(items,c)>c)throw new Error(`Exceeds ${c}-GE carry limit.`);};
+const ownDriver=(a,u)=>{if(a?.type!=="driver"||!a.testUserPermission(u,"OWNER"))throw new Error("Own this character first.");};
+const scenePose=(a,tp,h)=>{const t=tp&&canvas.scene?a.getActiveTokens(false,true).find(x=>x.parent.id===canvas.scene?.id):null;if(!t)return null;const s=tp(t);return {scene:t.parent.id,level:wallsAt(t).level,x:s.pose.x,y:s.pose.y,scale:s.scale,heading:finite(h??s.pose.rotation??0,"Heading")};};
+const requireTurn=(a,p,s,foot,needFoot=false)=>{
+  if(p.phase!==`${s.id}:${s.turn}:${s.phase}`)throw new Error("Use the current encounter phase.");
+  const ped=a.system.pedestrian??{};
+  if(!conscious(a.system)||a.system.boarding?.encounter||a.system.personalOperation?.encounter||resting(ped)||ped.standingUntil>phaseStamp(s)||((needFoot||foot)&&["sprint","crawl"].includes(ped.pace)))throw new Error("Finish the pending action, standing, rest, sprint or crawl first.");
+  if(a.system.lastFired===`${s.id}:${s.turn}`)throw new Error("Already used this turn's firing action.");
+  if(needFoot&&!foot)throw new Error("Deploy or take down a pedestrian discharger while on foot.");
+  if(needFoot&&!s.participants.includes(a.uuid))throw new Error("Include this pedestrian in the encounter.");
 };
-const FIELD_NAMES={
-  smoke:"smoke",irritant:"tear gas",paint:"paint",oil:"oil",
-  burningOil:"burning oil",ice:"ice",chaff:"chaff",flameCloud:"flame cloud"
-};
+const deployPatches=(item,pose,trigger,det,wire)=>[itemPatch(item,{"system.wearMode":"laidDown","system.ge":0,"system.storagePose":replace(pose),"system.dischargerTrigger":replace({trigger,...(wire?{wireLength:wire.length}:{}),lastFailedTurn:-99})}),itemPatch(det,{"system.charges.value":0}),...(wire?wire.updates.map(e=>itemPatch(e.item,{"system.charges.value":e.left,"system.ge":e.ge})):[])];
 
-function checkCarryLimit(actor,items) {
-  const capacity=personalCarryLimit(actor.system);
-  if(personalLoad(items,capacity)>capacity)throw new Error(`This loadout exceeds the ${capacity}-GE carrying limit.`);
-}
-
-// Add or purchase a pedestrian tripod-mounted discharger between encounters (Catalog from Hell p. 141).
 export async function pedestrianDischargerEquipment(actor,action,payload,state,user,{tokenPose}={}) {
-  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change pedestrian discharger equipment.");
+  ownDriver(actor,user);
   if(state.active)throw new Error("Change personal loadouts between encounters.");
   const allowed=worldPublications();
   requireAllowedSource("Pedestrian discharger mount",PEDESTRIAN_DISCHARGER_SOURCE,allowed);
   if(typeof payload.preset==="string"&&Object.hasOwn(PRESETS,payload.preset))requireAllowedPreset(PRESETS[payload.preset],allowed);
   const item=pedestrianDischargerItemData(payload.preset,{wearMode:payload.initialMode??"carried"});
-  if(item.system.wearMode==="laidDown") {
-    const tok=tokenPose&&canvas.scene?actor.getActiveTokens(false,true).find(t=>t.parent.id===canvas.scene?.id):null;
-    if(!tok)throw new Error("Place this character on a scene before deploying a pedestrian discharger.");
-    const shape=tokenPose(tok);
-    item.system.storagePose={scene:tok.parent.id,level:wallsAt(tok).level,x:shape.pose.x,y:shape.pose.y,scale:shape.scale,heading:shape.pose.rotation??0};
-  }
-  checkCarryLimit(actor,[...actor.items.contents,item]);
-  const price=item.system.cost;
-  if(action==="buyPedestrianDischarger") {
-    await chargeCampaign(actor,{cost:price,kind:"personalPurchase",name:item.name,insufficient:`Insufficient campaign funds; ${item.name} costs $${price}.`});
-  }
-  await addPersonItem(actor,item,action==="buyPedestrianDischarger"?price:0);
-  return `${actor.name}: ${item.name} added${action==="buyPedestrianDischarger"?` for $${price}`:" during loadout setup"}.`;
+  if(item.system.wearMode==="laidDown"){const p=scenePose(actor,tokenPose);if(!p)throw new Error("Place character on a scene first.");item.system.storagePose=p;}
+  checkCarry(actor,[...actor.items.contents,item]);
+  const price=item.system.cost,buy=action==="buyPedestrianDischarger";
+  if(buy)await chargeCampaign(actor,{cost:price,kind:"personalPurchase",name:item.name,insufficient:`Insufficient funds; ${item.name} costs $${price}.`});
+  await addPersonItem(actor,item,buy?price:0);
+  return `${actor.name}: ${item.name} added${buy?` for $${price}`:" during loadout setup"}.`;
 }
 
-// Set up (2 seconds / 10 phases) or take down (firing action) a pedestrian discharger (Catalog from Hell p. 141).
 export async function changePedestrianDischarger(actor,payload,state,user,deps) {
-  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change pedestrian discharger equipment.");
+  ownDriver(actor,user);
   const item=actor.items.get(payload.itemId);
-  if(!pedestrianDischargerItem(item)||(item.system.quantity??1)!==1||(item.system.durability?.value??0)<=0) {
-    throw new Error("Choose an available individual pedestrian discharger.");
-  }
+  if(!pedestrianDischargerItem(item)||(item.system.quantity??1)!==1||(item.system.durability?.value??0)<=0)throw new Error("Choose an available pedestrian discharger.");
   const mode=choice(payload.mode,["carried","laidDown"],"pedestrian discharger position");
-  if(item.system.wearMode===mode)throw new Error("This pedestrian discharger is already in that position.");
-  if(mode==="laidDown"&&(item.system.ammunition?.value??0)<=0)throw new Error("This pedestrian discharger has already been fired.");
-
+  if(item.system.wearMode===mode)throw new Error("Already in that position.");
+  if(mode==="laidDown"&&(item.system.ammunition?.value??0)<=0)throw new Error("This discharger has already been fired.");
   let pose={};
-  if(!state.active) {
-    const tok=deps.tokenPose&&canvas.scene?actor.getActiveTokens(false,true).find(t=>t.parent.id===canvas.scene?.id):null;
-    if(tok) {
-      const shape=deps.tokenPose(tok);
-      pose={scene:tok.parent.id,level:wallsAt(tok).level,x:shape.pose.x,y:shape.pose.y,scale:shape.scale,heading:finite(payload.heading??shape.pose.rotation??0,"Heading")};
-    }
-  } else {
-    if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
-    const ped=actor.system.pedestrian??{};
-    const foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));
-    if(!conscious(actor.system)||actor.system.boarding?.encounter||actor.system.personalOperation?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state)||["sprint","crawl"].includes(ped.pace)) {
-      throw new Error("Finish the pending action, sprint, crawl, standing or rest before changing a pedestrian discharger.");
-    }
-    if(actor.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This character has already used this turn's firing action.");
-    if(!foot)throw new Error("Deploy or pick up a pedestrian discharger while on foot.");
-    if(!state.participants.includes(actor.uuid))throw new Error("Include this pedestrian in the encounter.");
+  if(!state.active)pose=scenePose(actor,deps.tokenPose,payload.heading)??{};
+  else {
+    requireTurn(actor,payload,state,representedOnFoot(actor.system,state.participants.includes(actor.uuid)),true);
     await deps.assertMovementComplete(state);
-    const token=await deps.tokenFor(actor,payload.tokenUuid,user),shape=deps.tokenPose(token);
-    pose={scene:token.parent.id,level:wallsAt(token).level,x:shape.pose.x,y:shape.pose.y,scale:shape.scale,heading:finite(payload.heading??shape.pose.rotation??0,"Heading"),...climbPose(token)};
+    const tok=await deps.tokenFor(actor,payload.tokenUuid,user),s=deps.tokenPose(tok);
+    pose={scene:tok.parent.id,level:wallsAt(tok).level,x:s.pose.x,y:s.pose.y,scale:s.scale,heading:finite(payload.heading??s.pose.rotation??0,"Heading"),...climbPose(tok)};
   }
-
-  if(mode==="laidDown") {
-    if(!pose.scene)throw new Error("Place this character on a scene before deploying a pedestrian discharger.");
-    if(state.active&&partWayUp(actor.system.pedestrian,state))throw new Error(LAY_DOWN_REFUSAL);
-    const trigger=choice(payload.trigger??"wired",PEDESTRIAN_DISCHARGER_TRIGGERS,"discharger trigger");
-    const detonator=availableDetonator(actor.items.contents);
-    if(!detonator)throw new Error("Setting up a pedestrian discharger for firing requires an available unstored detonator.");
-    const wirePlan=trigger==="wired"?spendWirePlan(actor.items.contents,payload.wireLength??20):null;
-    const triggerRecord={trigger,...(wirePlan?{wireLength:wirePlan.length}:{}),lastFailedTurn:-99};
-
-    if(!state.active) {
-      const patches=[
-        itemPatch(item,{"system.wearMode":"laidDown","system.ge":0,"system.storagePose":replace(pose),"system.dischargerTrigger":replace(triggerRecord)}),
-        itemPatch(detonator,{"system.charges.value":0}),
-        ...(wirePlan?wirePlan.updates.map(entry=>itemPatch(entry.item,{"system.charges.value":entry.left,"system.ge":entry.ge})):[])
-      ];
-      await savePerson(actor,{items:patches},()=>item.system.wearMode==="laidDown"&&detonator.system.charges.value===0,`setting up ${item.name}`);
-      return `${actor.name}: ${item.name} set up (${trigger==="wired"?`wired, ${wirePlan.length}" wire`:"remote trigger"}); two-second setup recorded between encounters.`;
-    }
-
-    const key=`${state.id}:${state.turn}`,at=phaseStamp(state)+PEDESTRIAN_DISCHARGER_SETUP_PHASES;
-    const before=beforeOperation([actor]);
-    const operation={
-      kind:PEDESTRIAN_DISCHARGER_SETUP_OP,
-      owner:actor.uuid,
-      encounter:state.id,
-      item:item.id,
-      trigger,
-      wireLength:wirePlan?.length??0,
-      pose,
-      at
-    };
-    await savePerson(
-      actor,
-      {"system.personalOperation":replace(operation),"system.lastFired":key,"system.pedestrian.pace":"stationary"},
-      ()=>actor.system.personalOperation?.kind===PEDESTRIAN_DISCHARGER_SETUP_OP&&actor.system.personalOperation.item===item.id&&actor.system.personalOperation.at===at&&actor.system.lastFired===key,
-      `the setup of ${item.name}`
-    );
-    await holdOperation(before,operation,state);
-    return `${actor.name}: setting up ${item.name} (${trigger==="wired"?`wired, ${wirePlan.length}" wire`:"remote trigger"}); completes in ${PEDESTRIAN_DISCHARGER_SETUP_PHASES} phases (2 seconds).`;
-  }
-
-  // Takedown: merely a firing action (Catalog from Hell p. 141).
-  if(pose.scene)checkReach(item,pose,"pedestrian discharger");
-  const proposed=actor.items.map(entry=>entry.id===item.id?{id:entry.id,type:entry.type,system:{...entry.system,wearMode:"carried"}}:entry);
-  checkCarryLimit(actor,proposed);
-  const nextGe=pedestrianDischargerBulk({type:item.type,system:{...item.system,wearMode:"carried"}});
   const key=`${state.id}:${state.turn}`;
-  await savePerson(
-    actor,
-    {
-      ...(state.active?{"system.lastFired":key,"system.pedestrian.pace":"stationary"}:{}),
-      items:[itemPatch(item,{"system.wearMode":"carried","system.ge":nextGe,"system.storagePose":replace({}),"system.dischargerTrigger":replace({})})]
-    },
-    ()=>item.system.wearMode==="carried"&&item.system.ge===nextGe&&(!state.active||actor.system.lastFired===key),
-    `taking down ${item.name}`
-  );
+  if(mode==="laidDown") {
+    if(!pose.scene)throw new Error("Place character on a scene first.");
+    if(state.active&&partWayUp(actor.system.pedestrian,state))throw new Error(LAY_DOWN_REFUSAL);
+    const trigger=choice(payload.trigger??"wired",PEDESTRIAN_DISCHARGER_TRIGGERS,"discharger trigger"),det=availableDetonator(actor.items.contents);
+    if(!det)throw new Error("Setting up a pedestrian discharger requires an unstored detonator.");
+    const wire=trigger==="wired"?spendWirePlan(actor.items.contents,payload.wireLength??20):null,desc=trigger==="wired"?`wired, ${wire.length}" wire`:"remote trigger";
+    if(!state.active) {
+      await savePerson(actor,{items:deployPatches(item,pose,trigger,det,wire)},()=>item.system.wearMode==="laidDown"&&det.system.charges.value===0,`setting up ${item.name}`);
+      return `${actor.name}: ${item.name} set up (${desc}); 2-s setup recorded between encounters.`;
+    }
+    const at=phaseStamp(state)+PEDESTRIAN_DISCHARGER_SETUP_PHASES,before=beforeOperation([actor]);
+    const op={kind:PEDESTRIAN_DISCHARGER_SETUP_OP,owner:actor.uuid,encounter:state.id,item:item.id,trigger,wireLength:wire?.length??0,pose,at};
+    await savePerson(actor,{"system.personalOperation":replace(op),"system.lastFired":key,"system.pedestrian.pace":"stationary"},()=>actor.system.personalOperation?.kind===PEDESTRIAN_DISCHARGER_SETUP_OP&&actor.system.personalOperation.item===item.id&&actor.system.personalOperation.at===at&&actor.system.lastFired===key,`setup of ${item.name}`);
+    await holdOperation(before,op,state);
+    return `${actor.name}: setting up ${item.name} (${desc}); completes in ${PEDESTRIAN_DISCHARGER_SETUP_PHASES} phases (2 seconds).`;
+  }
+  if(pose.scene)checkReach(item,pose,"pedestrian discharger");
+  checkCarry(actor,actor.items.map(e=>e.id===item.id?{id:e.id,type:e.type,system:{...e.system,wearMode:"carried"}}:e));
+  const nextGe=pedestrianDischargerBulk({type:item.type,system:{...item.system,wearMode:"carried"}});
+  await savePerson(actor,{...(state.active?{"system.lastFired":key,"system.pedestrian.pace":"stationary"}:{}),items:[itemPatch(item,{"system.wearMode":"carried","system.ge":nextGe,"system.storagePose":replace({}),"system.dischargerTrigger":replace({})})]},()=>item.system.wearMode==="carried"&&item.system.ge===nextGe&&(!state.active||actor.system.lastFired===key),`takedown of ${item.name}`);
   return `${actor.name}: took down ${item.name} (${PEDESTRIAN_DISCHARGER_GE} GE carried)${state.active?"; firing action used":""}.`;
 }
 
-// Phase-end completion of a 2-second pedestrian discharger setup (called from finishPersonalGear).
-export async function finishPedestrianDischargerSetup(actor,operation,state,{tokenPose}={}) {
+export async function finishPedestrianDischargerSetup(actor,op) {
   let report,patches=null;
   try {
-    if(!conscious(actor.system))throw new Error("the character is incapacitated");
-    const item=actor.items.get(operation.item);
-    if(!pedestrianDischargerItem(item)||item.system.wearMode!=="carried"||(item.system.durability?.value??0)<=0||(item.system.ammunition?.value??0)<=0) {
-      throw new Error("the pedestrian discharger is no longer available to deploy");
-    }
-    const detonator=availableDetonator(actor.items.contents);
-    if(!detonator)throw new Error("no available unstored detonator remains");
-    const wirePlan=operation.trigger==="wired"?spendWirePlan(actor.items.contents,operation.wireLength):null;
-    const triggerRecord={trigger:operation.trigger,...(wirePlan?{wireLength:wirePlan.length}:{}),lastFailedTurn:-99};
-    patches=[
-      itemPatch(item,{"system.wearMode":"laidDown","system.ge":0,"system.storagePose":replace(operation.pose),"system.dischargerTrigger":replace(triggerRecord)}),
-      itemPatch(detonator,{"system.charges.value":0}),
-      ...(wirePlan?wirePlan.updates.map(entry=>itemPatch(entry.item,{"system.charges.value":entry.left,"system.ge":entry.ge})):[])
-    ];
-    report=`${actor.name}: ${item.name} setup completed (${operation.trigger==="wired"?`wired, ${wirePlan.length}" wire`:"remote trigger"}; 0 GE while deployed).`;
-  } catch(error) {
-    report=`${actor.name}: pedestrian discharger setup cancelled; ${error.message}.`;
-  }
-  const unsaved=await tryPerson(
-    actor,
-    {"system.personalOperation":replace({}),...(patches?{items:patches}:{})},
-    ()=>!actor.system.personalOperation?.encounter&&(!patches||actor.items.get(operation.item)?.system.wearMode==="laidDown")
-  );
-  return unsaved?{pending:`${actor.name}: the end of the pedestrian discharger setup ${unsaved}; it stays pending and is tried again at the next phase end.`}:report;
+    if(!conscious(actor.system))throw new Error("character incapacitated");
+    const item=actor.items.get(op.item);
+    if(!pedestrianDischargerItem(item)||item.system.wearMode!=="carried"||(item.system.durability?.value??0)<=0||(item.system.ammunition?.value??0)<=0)throw new Error("discharger no longer available");
+    const det=availableDetonator(actor.items.contents);if(!det)throw new Error("no unstored detonator remains");
+    const wire=op.trigger==="wired"?spendWirePlan(actor.items.contents,op.wireLength):null;
+    patches=deployPatches(item,op.pose,op.trigger,det,wire);
+    report=`${actor.name}: ${item.name} setup completed (${op.trigger==="wired"?`wired, ${wire.length}" wire`:"remote trigger"}; 0 GE while deployed).`;
+  } catch(error) {report=`${actor.name}: pedestrian discharger setup cancelled; ${error.message}.`;}
+  const unsaved=await tryPerson(actor,{"system.personalOperation":replace({}),...(patches?{items:patches}:{})},()=>!actor.system.personalOperation?.encounter&&(!patches||actor.items.get(op.item)?.system.wearMode==="laidDown"));
+  return unsaved?{pending:`${actor.name}: end of pedestrian discharger setup ${unsaved}; retries next phase end.`}:report;
 }
 
-// Detonate a deployed pedestrian discharger via wired plunger or remote trigger (Catalog from Hell p. 141).
 export async function triggerPedestrianDischarger(actor,payload,state,user,deps) {
-  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to trigger a pedestrian discharger.");
-  if(!state.active||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
-  if(!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");
-  const ped=actor.system.pedestrian??{};
-  if(actor.system.boarding?.encounter||actor.system.personalOperation?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state)) {
-    throw new Error("Finish the pending action, standing or rest before triggering a pedestrian discharger.");
-  }
-  const foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));
-  if(foot&&["sprint","crawl"].includes(ped.pace))throw new Error("Sprinting or crawling characters cannot trigger a pedestrian discharger.");
-  const key=`${state.id}:${state.turn}`;
-  if(actor.system.lastFired===key)throw new Error("This character has already used this turn's firing action.");
-  const item=actor.items.get(payload.itemId);
-  if(!pedestrianDischargerItem(item)||item.system.wearMode!=="laidDown"||(item.system.durability?.value??0)<=0||(item.system.ammunition?.value??0)<=0) {
-    throw new Error("Choose a deployed, unfired pedestrian discharger.");
-  }
-  const where=item.system.storagePose,trig=item.system.dischargerTrigger??{};
-  if(!where?.scene)throw new Error("This pedestrian discharger has no recorded deployment position.");
-  if(!PEDESTRIAN_DISCHARGER_TRIGGERS.includes(trig.trigger))throw new Error("This pedestrian discharger has no armed detonator trigger.");
-
+  ownDriver(actor,user);
+  if(!state.active)throw new Error("Use the current encounter phase.");
+  if(!controlsAvailable(actor.system))throw new Error("Cannot operate weapon controls.");
+  const foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid)),key=`${state.id}:${state.turn}`;
+  requireTurn(actor,payload,state,foot,false);
+  const item=actor.items.get(payload.itemId),where=item?.system.storagePose,trig=item?.system.dischargerTrigger??{};
+  if(!pedestrianDischargerItem(item)||item.system.wearMode!=="laidDown"||(item.system.durability?.value??0)<=0||(item.system.ammunition?.value??0)<=0)throw new Error("Choose a deployed, unfired pedestrian discharger.");
+  if(!where?.scene||!PEDESTRIAN_DISCHARGER_TRIGGERS.includes(trig.trigger))throw new Error("Discharger has no armed trigger.");
   await deps.assertMovementComplete(state);
-  let operatorToken=null,operatorPose=null;
-  if(foot) {
-    operatorToken=await deps.tokenFor(actor,payload.tokenUuid,user);
-    operatorPose=deps.tokenPose(operatorToken).pose;
-  } else {
-    const vehicles=game.actors.filter(other=>other.type==="vehicle"&&state.participants.includes(other.uuid)&&other.system.crew.some(member=>member.actorId===actor.id)&&(!actor.system.seatedVehicle||actor.system.seatedVehicle===other.uuid));
-    if(vehicles.length!==1)throw new Error("Record this character's occupied vehicle before triggering a pedestrian discharger from it.");
-    operatorToken=await deps.tokenFor(vehicles[0],payload.carrierTokenUuid,user);
-    operatorPose=deps.tokenPose(operatorToken).pose;
-  }
-  const scene=operatorToken.parent;
-  if(where.scene!==scene.id)throw new Error("The deployed pedestrian discharger is on another scene.");
-  const distance=Math.hypot(where.x-operatorPose.x,where.y-operatorPose.y);
-
-  let triggerNote="";
+  const opTok=foot?await deps.tokenFor(actor,payload.tokenUuid,user):await (async()=>{const vs=game.actors.filter(o=>o.type==="vehicle"&&state.participants.includes(o.uuid)&&o.system.crew.some(m=>m.actorId===actor.id)&&(!actor.system.seatedVehicle||actor.system.seatedVehicle===o.uuid));if(vs.length!==1)throw new Error("Record occupied vehicle before triggering from it.");return deps.tokenFor(vs[0],payload.carrierTokenUuid,user);})();
+  const scene=opTok.parent,opPose=deps.tokenPose(opTok).pose;
+  if(where.scene!==scene.id)throw new Error("Deployed discharger is on another scene.");
+  const dist=Math.hypot(where.x-opPose.x,where.y-opPose.y);
+  let note="wired plunger";
   if(trig.trigger==="wired") {
-    if(!availablePlunger(actor.items.contents))throw new Error("Carry an available unstored plunger to trigger a wired pedestrian discharger.");
-    if(distance>(trig.wireLength??0)+1e-8)throw new Error(`The contact wire does not reach the discharger (${distance.toFixed(2)}" away, ${trig.wireLength??0}" wire laid).`);
-    triggerNote="wired plunger";
+    if(!availablePlunger(actor.items.contents))throw new Error("Carry an unstored plunger for a wired discharger.");
+    if(dist>(trig.wireLength??0)+1e-8)throw new Error(`Contact wire does not reach (${dist.toFixed(2)}" away, ${trig.wireLength??0}" wire laid).`);
   } else {
-    if(remoteDetonatorRetryBlocked(trig.lastFailedTurn,state.turn))throw new Error("A missed remote trigger can be tried again every other turn.");
-    const rolled=(await deps.roll("2d6")).total;
-    const check=remoteDetonatorRoll({dice:rolled,distance});
+    if(remoteDetonatorRetryBlocked(trig.lastFailedTurn,state.turn))throw new Error("Retry remote trigger every other turn.");
+    const check=remoteDetonatorRoll({dice:(await deps.roll("2d6")).total,distance:dist});
     if(!check.detonated) {
-      const nextTrig={...trig,lastFailedTurn:state.turn};
-      await savePerson(
-        actor,
-        {"system.lastFired":key,...(foot?{"system.pedestrian.pace":"stationary"}:{}),items:[itemPatch(item,{"system.dischargerTrigger":replace(nextTrig)})]},
-        ()=>actor.system.lastFired===key&&item.system.dischargerTrigger?.lastFailedTurn===state.turn,
-        `remote trigger attempt on ${item.name}`
-      );
-      return `${actor.name}: remote trigger on ${item.name} missed (2d6 ${check.dice} vs ${check.required} at ${Number(distance.toFixed(2))}"); can retry every other turn.`;
+      await savePerson(actor,{"system.lastFired":key,...(foot?{"system.pedestrian.pace":"stationary"}:{}),items:[itemPatch(item,{"system.dischargerTrigger":replace({...trig,lastFailedTurn:state.turn})})]},()=>actor.system.lastFired===key&&item.system.dischargerTrigger?.lastFailedTurn===state.turn,`remote trigger on ${item.name}`);
+      return `${actor.name}: remote trigger on ${item.name} missed (2d6 ${check.dice} vs ${check.required} at ${Number(dist.toFixed(2))}"); can retry every other turn.`;
     }
-    triggerNote=`remote trigger (2d6 ${check.dice} vs ${check.required})`;
+    note=`remote trigger (2d6 ${check.dice} vs ${check.required})`;
   }
-
-  // Spend the discharger shot and the character's firing action atomically before placing the burst/field.
-  await savePerson(
-    actor,
-    {"system.lastFired":key,...(foot?{"system.pedestrian.pace":"stationary"}:{}),items:[itemPatch(item,{"system.ammunition.value":0})]},
-    ()=>item.system.ammunition.value===0&&actor.system.lastFired===key,
-    `firing ${item.name}`
-  );
-
-  const base=PRESETS[item.system.personalProfile]?.system??item.system;
-  const charge=burstChargeOf(base);
+  await savePerson(actor,{"system.lastFired":key,...(foot?{"system.pedestrian.pace":"stationary"}:{}),items:[itemPatch(item,{"system.ammunition.value":0})]},()=>item.system.ammunition.value===0&&actor.system.lastFired===key,`firing ${item.name}`);
+  const base=PRESETS[item.system.personalProfile]?.system??item.system,charge=burstChargeOf(base);
   if(charge) {
     const stamp=phaseStamp(state);
-    const grenade={
-      id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}:pedDischarger`,
-      actor:actor.uuid,
-      scene:scene.id,
-      ...(where.level?{level:where.level}:levelRecord(operatorToken)),
-      type:charge,
-      fuse:"timer",
-      status:"landed",
-      placed:true,
-      activatedAt:stamp,
-      landsAt:stamp,
-      detonatesAt:stamp,
-      position:{x:where.x,y:where.y},
-      charge:item.id
-    };
-    state.grenades=[...(state.grenades??[]),grenade];
-    try {
-      await deps.saveEncounter(state);
-    } catch(error) {
-      throw Object.assign(reasonedError(error,reason=>`${actor.name}: ${item.name} fired, but the encounter state did not save (${reason}). Do not repeat; the GM resolves its burst by hand.`),{committed:true});
-    }
-    return `${actor.name}: triggered ${item.name} via ${triggerNote}; its burst resolves at the end of this phase.`;
+    state.grenades=[...(state.grenades??[]),{id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}:pedDischarger`,actor:actor.uuid,scene:scene.id,...(where.level?{level:where.level}:levelRecord(opTok)),type:charge,fuse:"timer",status:"landed",placed:true,activatedAt:stamp,landsAt:stamp,detonatesAt:stamp,position:{x:where.x,y:where.y},charge:item.id}];
+    try{await deps.saveEncounter(state);}catch(error){throw Object.assign(reasonedError(error,r=>`${actor.name}: ${item.name} fired, but encounter state did not save (${r}); GM resolves burst by hand.`),{committed:true});}
+    return `${actor.name}: triggered ${item.name} via ${note}; its burst resolves at the end of this phase.`;
   }
-
-  const fieldKind=droppedFieldKind(base),fieldName=FIELD_NAMES[fieldKind]??fieldKind;
-  const {length:zoneLength,width:zoneWidth}=droppedFieldSize(base);
-  const scale=where.scale||(scene.grid.size*15/scene.grid.distance);
-  const heading=where.heading??0;
-  const waterCheck=droppedFieldWater(operatorToken,{tokenPose:deps.tokenPose},{x:where.x,y:where.y,rotation:heading},{length:zoneLength,width:zoneWidth});
-  const inWater=waterCheck.touches,waterNames=waterCheck.water.map(region=>region.name).join(", ");
-  const effect=inWater&&WATER_DROPPED_WEAPONS.includes(base.kind)?waterDroppedWeaponEffect(base.kind,{touches:waterCheck.touches,covered:waterCheck.covered}):null;
-  if(effect&&!effect.effective) {
-    return `${actor.name}: triggered ${item.name} via ${triggerNote}; ${fieldName} released in water (${waterNames}) and has no effect.`;
-  }
-  const oily=["oil","burningOil"].includes(base.kind),dry=inWater&&oily?waterCheck.dry:null;
-  const placement=`${state.id}:${item.id}:${state.turn}:${state.phase}`;
-  const drawingData={
-    ...(effect?.hidden?{hidden:true}:{}),
-    x:where.x*scale-zoneWidth*scale/2,
-    y:where.y*scale-zoneLength*scale/2,
-    rotation:heading,
-    shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},
-    fillType:1,
-    fillColor:FIELD_COLORS[fieldKind]??"#737b89",
-    fillAlpha:0.4,
-    strokeWidth:2,
-    ...fieldLevelData(where.level??levelOf(operatorToken)),
-    flags:{[ID]:{placement,hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,base.fieldLoad)?{load:fieldLoad(fieldKind,base.fieldLoad)}:{}),...hazardTiming(fieldKind,state,base.fieldLoad),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:[]},state)}}
-  };
-  const created=await confirmedWrite(
-    ()=>scene.createEmbeddedDocuments("Drawing",[drawingData]),
-    ()=>scene.drawings.contents.some(d=>d.getFlag(ID,"placement")===placement)
-  );
-  if(!created.saved) {
-    if(created.error)gmNotice(`${actor.name}: ${item.name}'s ${fieldName} field could not be created (${failureText(created.error)}).`);
-    return `${actor.name}: triggered ${item.name} via ${triggerNote}, but the ${fieldName} field could not be placed; the GM places it by hand.`;
-  }
-  return `${actor.name}: triggered ${item.name} via ${triggerNote}; ${fieldName} field placed at (${Number(where.x.toFixed(2))}, ${Number(where.y.toFixed(2))}).`;
+  const fKind=droppedFieldKind(base),fName=NAMES[fKind]??fKind,{length:zL,width:zW}=droppedFieldSize(base),scale=where.scale||(scene.grid.size*15/scene.grid.distance),heading=where.heading??0;
+  const water=droppedFieldWater(opTok,{tokenPose:deps.tokenPose},{x:where.x,y:where.y,rotation:heading},{length:zL,width:zW});
+  const eff=water.touches&&WATER_DROPPED_WEAPONS.includes(base.kind)?waterDroppedWeaponEffect(base.kind,{touches:water.touches,covered:water.covered}):null;
+  if(eff&&!eff.effective)return `${actor.name}: triggered ${item.name} via ${note}; ${fName} released in water (${water.water.map(r=>r.name).join(", ")}) and has no effect.`;
+  const dry=water.touches&&["oil","burningOil"].includes(base.kind)?water.dry:null,placement=`${state.id}:${item.id}:${state.turn}:${state.phase}`;
+  const drawing={...(eff?.hidden?{hidden:true}:{}),x:where.x*scale-zW*scale/2,y:where.y*scale-zL*scale/2,rotation:heading,shape:{type:"r",width:zW*scale,height:zL*scale},fillType:1,fillColor:COLORS[fKind]??"#737b89",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(where.level??levelOf(opTok)),flags:{[ID]:{placement,hazard:hazardState({kind:fKind,...(fieldLoad(fKind,base.fieldLoad)?{load:fieldLoad(fKind,base.fieldLoad)}:{}),...hazardTiming(fKind,state,base.fieldLoad),...(eff?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:[]},state)}}};
+  const created=await confirmedWrite(()=>scene.createEmbeddedDocuments("Drawing",[drawing]),()=>scene.drawings.contents.some(d=>d.getFlag(ID,"placement")===placement));
+  if(!created.saved){if(created.error)gmNotice(`${actor.name}: ${item.name}'s ${fName} field could not be created (${failureText(created.error)}).`);return `${actor.name}: triggered ${item.name} via ${note}, but ${fName} field could not be placed; GM places it by hand.`;}
+  return `${actor.name}: triggered ${item.name} via ${note}; ${fName} field placed at (${Number(where.x.toFixed(2))}, ${Number(where.y.toFixed(2))}).`;
 }

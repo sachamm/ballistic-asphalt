@@ -16,8 +16,7 @@ import {foldingStockToHitModifier} from "../rules/folding-stock.mjs";
 import {hasSilencer,SILENCER_HEARING_RANGE} from "../rules/silencer.mjs";
 import {LASER_SCOPE_GUIDE_TO_HIT,hasLaserScope,laserScopeModifier,hasPersonalGuidanceBeam} from "../rules/laser-scope.mjs";
 import {guidedAttack} from "../rules/laser-guidance.mjs";
-import {LIMPET_BEACON_BONUS,limpetBeaconToHitBonus} from "../rules/limpet-beacon.mjs";
-import {liveLimpetBeacons,resolveGuidedLimpetDiversion} from "./limpet-beacon.mjs";
+import {guidedShotLimpet} from "./limpet-beacon.mjs";
 import {riotShieldFirePenalty,hitFromFront} from "../rules/riot-shield.mjs";
 import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
@@ -218,38 +217,22 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
         beam=beamCheck.hit;
         guideNote=`laser scope guidance 2d6 ${beamCheck.dice}, total ${beamCheck.total} vs ${beamCheck.required}: ${beam?"painted":"missed"}; `;
       }
-      let bonus=!person&&target.actor?.type==="vehicle"?limpetBeaconToHitBonus(state,target.actor.uuid,{scene:source.parent.id,level:levelOf(source)}):0;
-      if(beam) {
-        const liveBeacons=liveLimpetBeacons(state,source.parent,levelOf(source),tokenPose);
-        if(liveBeacons.length) {
-          const check=await resolveGuidedLimpetDiversion({
-            beacons:liveBeacons,from:muzzle,to:second,
-            firingVehicleUuid:carrier?.uuid??null,
-            targetVehicleUuid:!person?target.actor.uuid:null,
-            roll
-          });
-          if(check.diverted) {
-            diverted=check.diverted;
-            bonus=LIMPET_BEACON_BONUS;
-            guideNote+=`drawn off by homing beacon on ${diverted.vehicleName} (1d6 = ${check.trail.map(t=>t.die).join(", ")}); `;
-          }
-        }
-      }
-      result=guidedAttack({beam,dice:beam?(await roll("2d6")).total:null,range:distance,maxRange:20,bonus});
+      const limpet=await guidedShotLimpet(state,{scene:source.parent,level:levelOf(source),tokenPose,beam,from:muzzle,to:second,firingVehicleUuid:carrier?.uuid??null,targetVehicleUuid:!person&&target.actor?.type==="vehicle"?target.actor.uuid:null,roll});
+      if(limpet.diverted){diverted=limpet.diverted;guideNote+=`${limpet.note}; `;}
+      result=guidedAttack({beam,dice:beam?(await roll("2d6")).total:null,range:distance,maxRange:20,bonus:limpet.bonus});
     } else {
       result=automaticHit?{hit:true}:attackResult({dice:(await roll("2d6")).total,toHit:toHit??data.toHit,modifiers,range:distance,maxRange:Math.min(20,data.maxRange??20)});
     }
     let amount=0,damage,hit=null,extraHits=[],burstNote="";
     if(result.hit){damage=await roll(data.doubleBarrel?String(2*barrels):data.damage);// A rider is a person, not a part of the vehicle; antipersonnel and hollow-point bonuses apply to pedestrians (and tires for hollow-point), not exposed riders.
       amount=personalDamage(damage.total,{target:diverted?"vehicle":person||roofTarget||rider?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect:data.vehicleEffect??"none",pointBlankStationary:automaticHit,antipersonnel:Boolean(data.antipersonnel)&&!rider&&!diverted,hollowPoint:Boolean(data.hollowPoint)&&!rider&&!diverted});}
-    if(result.hit&&(amount>0||(data.fireModifier??0)>0)){
-      if(diverted) {
-        const divTok=diverted.token,divVeh=divTok.actor,divSide=facing(tokenPose(divTok).pose,muzzle);
-        hit={actorUuid:divVeh.uuid,weapon:true,side:divSide,...(data.burst?{burst:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading:travelHeadingOf(divTok,divVeh.system.speed)};
-      } else {
-        const hitSidecar = turretAimed===SIDECAR_TURRET||sidecarSplit&&wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
-        hit={actorUuid:roofTarget??target.actor.uuid,...mountHit,weapon:true,side:part==="turret"?turretFace(target.actor.system.design.body,turretAimed):side,...(fromFront?{fromFront:true}:{}),tire,wheelDamage:tire!==undefined,turret:part==="turret",...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id,rackToken:target.uuid}:{}),...(stationTarget?{station:stationTarget.id,...(part==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(portableFlamethrowerItem(weapon)?{flamethrower:true}:{}),...(data.burst?{burst:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading};
-      }
+    if(result.hit&&(amount>0||(data.fireModifier??0)>0)&&!diverted){
+      const hitSidecar = turretAimed===SIDECAR_TURRET||sidecarSplit&&wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
+      hit={actorUuid:roofTarget??target.actor.uuid,...mountHit,weapon:true,side:part==="turret"?turretFace(target.actor.system.design.body,turretAimed):side,...(fromFront?{fromFront:true}:{}),tire,wheelDamage:tire!==undefined,turret:part==="turret",...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id,rackToken:target.uuid}:{}),...(stationTarget?{station:stationTarget.id,...(part==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(portableFlamethrowerItem(weapon)?{flamethrower:true}:{}),...(data.burst?{burst:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading};
+    }
+    if(result.hit&&diverted&&(amount>0||(data.fireModifier??0)>0)){
+      const divTok=diverted.token,divVeh=divTok.actor,divSide=facing(tokenPose(divTok).pose,muzzle);
+      hit={actorUuid:divVeh.uuid,weapon:true,side:divSide,...(data.burst?{burst:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading:travelHeadingOf(divTok,divVeh.system.speed)};
     }
     if(result.hit&&antiAircraftMissileItem(weapon)&&burstHits) {
       const hitDist=!person?reachesCounter(ray,{...tokenPose(target),pose:second}):NaN;
