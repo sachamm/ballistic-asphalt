@@ -51,6 +51,8 @@ NOT_WEAPON_USE.add("setFuseArming");
 NOT_WEAPON_USE.add("reloadFromBox");
 // The GM takes armor points off into the parts inventory (#23).
 NOT_WEAPON_USE.add("removeArmor");
+// A shop's whole-armor replacement (Classic p. 52, #575).
+NOT_WEAPON_USE.add("replaceAllArmor");
 // The GM changes a vehicle's plastic armor type (#23).
 NOT_WEAPON_USE.add("changeArmorType");
 NOT_WEAPON_USE.add("clearDrowned");

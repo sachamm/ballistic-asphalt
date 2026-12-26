@@ -83,6 +83,7 @@ import { searchEquipment,PRESETS } from "../data/equipment.mjs";
 import { stockDesignChoices } from "../data/stock-designs.mjs";
 import {SUSPENSION_LABELS,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {inventoryRows,serviceLogRows} from "./inventory-rows.mjs";
+import {armorReplacementPlan} from "../rules/armor-replacement.mjs";
 import {mechanicRefusal,refitRefusal} from "../rules/refit-access.mjs";
 import {engineModChangeRequest,armorTypeChangeRequest,accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,magazinePurchaseRequest,plantPurchaseRequest,sidecarFrameRequest,suspensionUpgradeRequest} from "../services/purchases.mjs";
 import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS} from "../rules/cycles-trikes.mjs";
@@ -357,7 +358,9 @@ function recordSheet(Base) {
         confirmPhaseEnd: function() {return this._command("confirmPhaseEnd");},
         build: function() {return this._command("build");},
         recordTripMass: function() {const mass=this._tripMassInput();if(mass!==undefined)return this._command("recordTripMass",{mass});},
-        service: function() {return this._command("service",{operation:this._input("serviceOperation"),target:this._input("serviceTarget"),person:this._input("mechanic"),tools:this._input("serviceTools"),tire:this._input("serviceTire",true)-1,destinationUuid:this._input("serviceDestination")});},
+        // A shop's repair takes no mechanic of the owner's (Classic p. 52): none is sent, so none is admitted.
+        service: function() {const venue=this._input("serviceVenue")||"own";return this._command("service",{operation:this._input("serviceOperation"),target:this._input("serviceTarget"),...(venue==="shop"?{}:{person:this._input("mechanic")}),tools:this._input("serviceTools"),venue,tire:this._input("serviceTire",true)-1,destinationUuid:this._input("serviceDestination")});},
+        replaceAllArmor: function() {return this._command("service",{operation:"replaceAllArmor"});},
         raceAward: function() {return this._command("raceAward",{finish:this._input("raceFinish"),totalValue:this._input("raceValue",true),gasEvent:this._checked("raceGas"),escapedFire:this._checked("raceFire")});},
         recordCampaign: function() {return this._command("recordCampaign",{kind:this._input("campaignKind"),amount:this._input("campaignAmount",true),skill:this._input("characterSkill"),note:this._input("campaignNote")});},
         adjustServiceFunds: function() {return this._command("adjustServiceFunds",{amount:this._input("serviceFundsAmount",true),note:this._input("serviceFundsNote")});},
@@ -2112,6 +2115,7 @@ function recordSheet(Base) {
         engineModChange:vehicle&&document.system.initialized&&gasAllowed&&refitRefusal(document,game.user)===null?engineModChangeOffer(document):null,
         enginePartPurchase:vehicle&&document.system.initialized&&gasAllowed?{gas:isGasEngine(document.system.design.plant),tanks:Object.keys(FUEL_TANKS).map(value=>({value,label:FUEL_TANK_NAMES[value]}))}:null,
         armorTypeChange:vehicle&&document.system.initialized&&refitRefusal(document,game.user)===null?armorTypeChangeOffer(document):null,
+        armorReplacement:vehicle&&document.system.initialized&&refitRefusal(document,game.user)===null?armorReplacementOffer(document):null,
         metalFinishChange:vehicle&&document.system.initialized&&refitRefusal(document,game.user)===null?metalFinishChangeOffer(document):null,
         tireChange:vehicle&&document.system.initialized?tireChangeOffer(document.system.design,document.system.tires??[],{slickAllowed,plasticCoreAllowed,snowAllowed,labelOf:tireLabel}):null,
         suspensionUpgrade:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")?suspensionUpgradeOffer(document):null,
@@ -2213,6 +2217,12 @@ function metalFinishChangeOffer(actor) {
   const finishes=Object.keys(METAL_FINISHES).map(finish=>{const plan=quote(finish);return {value:finish,label:plan?`${finish}: $${plan.total} for the body ($${plan.surcharge} retrofit surcharge)`:finish};});
   const points=bodyFacings(design.body).reduce((sum,facing)=>sum+(actor.system.armor?.[facing]?.metalMax??0),0);
   return {finishes,text:`Replaces every metal armor point of the chosen section (the body has ${points} points with a ${design.metalFinish||"plain"} finish${design.sidecar?`; the sidecar's metal is ${design.sidecarMetalFinish||"plain"}`:""}) with metal of the new finish at its per-point price (a reflective finish costs a tenth more), plus the 10% retrofit charge on points beyond the original design's. The old metal goes to the parts inventory. The vehicle can't start an encounter until every new point is installed. After the first build the finish changes only this way.`};
+}
+
+// A shop's replacement of the whole armor (Classic p. 52, #575): its price, or why it isn't offered now.
+function armorReplacementOffer(actor) {
+  try{const plan=armorReplacementPlan(actor.system);return {price:plan.price,base:plan.base,stored:plan.stored.length};}
+  catch(error){return {refusal:error.message};}
 }
 
 function armorTypeChangeOffer(actor) {

@@ -180,7 +180,7 @@ test("the sheet adapter prefixes the explanation and explains selected-record ad
   f.car.system.rules={...f.car.system.rules,profileVersion:99};
   assert.equal(view({tools:"portable"}),"");
   assert.equal(serviceAvailabilityText({vehicle:f.car,user:gm,active:true,encounterRules:encounter().rules,selection,actors:game.actors,resolveUuid:()=>null,designFor:()=>({})}),"");
-  assert.deepEqual(Object.keys(SERVICE_INPUTS),["mechanic","target","operation","destination","tire","tools"]);
+  assert.deepEqual(Object.keys(SERVICE_INPUTS),["mechanic","target","operation","destination","tire","tools","venue"]);
 });
 
 test("the sheet connects the explanation to Attempt service",()=>{

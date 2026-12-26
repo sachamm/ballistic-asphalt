@@ -4633,8 +4633,8 @@ Implementation readings. *Decided December 25, 2026, under Sacha's standing inst
 - **Load.** An empty frame cannot exceed its own load, and the cycle's chassis
   load does not count the sidecar, so in practice the design check comes down
   to the body rule and any errors the vehicle already has.
-- **Sale.** A stored frame has no DP rating, so it sells for a quarter of the
-  base price it was bought at (#236).
+- **Sale.** A stored frame has no DP rating, so it sells for half the
+  base price it was bought at (Classic p. 52; see the #236 sale section below).
 
 **Sidecar lock.** Sacha (2026-12-23) made the sidecar frame and its
 suspension paid changes, locked the way #23 locks the power unit type. The
@@ -4702,18 +4702,20 @@ Implementation readings. *Decided December 25, 2026, under Sacha's standing inst
   and wheel, as the frame purchase prices it.
 - **Sale.** An empty stored frame sells as a bought one does.
 
-**Selling a stored sidecar.** The price was agreed with the orchestrator for #23,
-extending Sacha's #236 rule (a quarter of the list price, scaled by damage). A
+**Selling a stored sidecar.** The price was agreed with the orchestrator for #23
+and now follows Classic p. 52 (Q166, 2026-12-25): each piece is worth its list
+price less the shop price of its repair, and sells for half of that. A
 stored sidecar that carries armor or parts sells as the sum of its pieces. The
 code is `storedSidecarSaleQuote` in `module/rules/inventory-sale.mjs`, and
-each line is a quarter of a list price:
+each line is half of a salvage value:
 - **Frame.** The frame with its suspension and wheel, which has no DP rating.
 - **Armor.** Each facing's plastic and metal armor, priced at full points.
   The per-point price is the one the sidecar armor purchase uses: the frame's
   armor cost times the plastic type's factor or the metal finish's factor
-  (#246), with no retrofit charge. That amount is scaled by current points
-  over full points.
-- **Parts.** Each mounted part, scaled by its own DP, as it would sell alone.
+  (#246), with no retrofit charge. The repair is $50 for each missing point
+  times the plastic type's repair multiplier or the metal repair multiplier for
+  its finish (pp. 48, 52).
+- **Parts.** Each mounted part, valued by its own DP, as it would sell alone.
   A weapon's price is its hardware price, without loaded ammunition.
   An armored accessory is priced with the sidecar's plastic type and metal
   finish (p. 49).
@@ -4756,22 +4758,29 @@ Implementation choices. *Decided December 25, 2026, under Sacha's standing instr
   charge, so a change to light suspension costs $0.
 - **Retrofit charge.** It always applies, including when the vehicle returns
   to its first-build suspension.
-- **Sale.** A stored kit has no DP rating, so it sells for a quarter of its
-  base price (#236).
+- **Sale.** A stored kit has no DP rating, so it sells for half its
+  base price (Classic p. 52).
 - **Frame cost.** A kit records the frame cost it was priced for. It fits
   only a cycle or sidecar of that frame cost, so a kit transferred to another
   vehicle cannot fit a dearer frame than it was paid for. Tests are in `tests/suspension-upgrade.test.mjs`.
 
-Issue #236 selling from the parts inventory (Sacha's decision of 2026-12-23;
-the rules give no resale procedure). Anything bought, and anything taken off a
-vehicle, waits in that vehicle's parts inventory. From there the GM can install
-it or sell it. A sale pays a quarter of the part's list price, scaled by its
-current DP over its full DP (`inventorySaleQuote`,
-`module/rules/inventory-sale.mjs`). Sacha confirmed that the price is the
-part's list price without the ten-percent retrofit charge, scaled by current
-DP over full DP; that a part with no DP rating sells for the full quarter;
-and that the money is credited to that vehicle's service funds through the
-funds ledger as an idempotent transaction. Implementation readings.
+Issue #236 selling from the parts inventory (Sacha's decision of 2026-12-23).
+Anything bought, and anything taken off a vehicle, waits in that vehicle's parts
+inventory. From there the owner or the GM can install it or sell it.
+
+**Sale price: Classic p. 52 (Q166, Sacha, 2026-12-25).** This overrides the
+first #236 ruling. That ruling (a quarter of the list price, scaled by current
+DP over full DP) was made on 2026-12-23 in the belief that the rules gave no
+resale figure. Page 52 does give one, in our words: a part's salvage value is
+its original price less what repairing it would cost, and a part sells for half
+of that salvage value. The rules-check entry `campaign.salvage-prices` (#34)
+found the figure. So a sale now pays half of (list price minus repair cost)
+(`inventorySaleQuote` and `salvageRepairCost`,
+`module/rules/inventory-sale.mjs`). An undamaged part sells for half its list
+price where it sold for a quarter. Sacha's other #236 points stand: the price is
+the part's list price without the ten-percent retrofit charge, and the money is
+credited to that vehicle's service funds through the funds ledger as an
+idempotent transaction. Implementation readings.
 *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
 
 - **List price.** This is the price the campaign purchase quote gives for the
@@ -4780,13 +4789,35 @@ funds ledger as an idempotent transaction. Implementation readings.
   An ammunition entry's list price is its own price. A part whose price cannot
   be worked out for that vehicle is not offered for sale, and the reason is
   shown.
-- **Damage.** A destroyed part (0 DP) sells for nothing. Amounts are rounded
-  to the cent.
+- **Repair cost.** This is the full shop price of mending everything the part
+  has lost, as p. 52 prices repairs: for a part rated in DP, a tenth of its list
+  price for one hit lost, three tenths for two, half for three, and so on; for
+  stored armor, $50 for each missing point times the armor's repair multiplier
+  (p. 48) or the metal repair multiplier for its finish. It is the shop's whole
+  price, not the owner's two thirds, because salvage values a part as it stands,
+  and the page sets the value against the repair's own cost.
+- **Unrepairable kinds.** Parts p. 41 does not let a mechanic repair (tires,
+  computers), and fuel tanks where Dueltrack's repair is not allowed, are still
+  valued by the general p. 52 scale, since the page gives that scale for any
+  component.
+- **Special repair prices.** Where the shop's repair has its own price, the
+  salvage value uses it, as the shop repair (#575) does. A fuel tank, where the
+  world allows Dueltrack's repair, costs a tenth of the empty tank's price for
+  each missing point. A plant's points that a surge capacitor damaged cost half
+  (Compendium 1990 p. 51).
+- **No DP rating.** Nothing to repair, so half the list price.
+- **Damage.** A destroyed part (0 DP) has no repair on p. 41 (it must be
+  replaced), so it is worth nothing and sells for nothing. Armor worn to 0 can
+  still be patched, so it is valued by its patching price. A repair dearer than
+  the part leaves it worth nothing; a value never goes below nothing. Amounts
+  are rounded to the cent.
+- **Not built.** Buying a damaged part at its salvage value, and a burned wreck
+  being worthless (p. 52), are not built.
 
 How it is written:
 - **Payment.** The money goes to that vehicle's service funds. The ledger
   credit, the removal of the entry and the sale's service-log record (list
-  price, condition, amount and the part as sold) are one actor update. A sale
+  price, repair cost, salvage value, condition, amount and the part as sold) are one actor update. A sale
   is therefore its own idempotency marker: once it is saved, the entry is gone
   and a repeat is refused.
 - **Who and when.** The vehicle's owner or the GM sells (owners since
@@ -4798,6 +4829,66 @@ How it is written:
 Tests are in `tests/inventory-sale.test.mjs`. Moving a part to another of the
 player's vehicles stays the existing transfer, followed by a normal
 installation.
+
+Issue #575 shop repairs, bay hire and whole-armor replacement (Classic p. 52;
+the repair prices themselves are p. 52's, with p. 48's armor repair
+multipliers). In our words, the page says a repair's price covers parts and
+labor. Owners who do the work themselves take a third off. Many shops rent
+their bays to owners for $50 an hour. A vehicle's entire armor can instead be
+replaced for its cost under the building rules plus 10%. Before this, every
+repair was the owner's mechanic's roll at the do-it-yourself price. The Campaign
+service form now has a place of work (`serviceVenue`, `module/rules/maintenance.mjs`):
+- **Own mechanic and tools.** As before: one roll restores 1 DP, or 3 armor
+  points, at two thirds of the shop price.
+- **A shop repairs it** (`venue: "shop"`). The shop charges the whole p. 52
+  price for every missing point and restores the part or armor layer to full
+  in one job. There is no roll, no mechanic and none of the owner's time
+  (`repairPartsCost` with `shop`, `shopRepairCost`).
+- **Own mechanic in a hired bay** (`venue: "bay"`). The owner's mechanic rolls
+  as usual with the shop's garage tools. The bay costs $50 an hour of the job's
+  recorded time (`bayFee`) whether the roll succeeds or not. Parts are paid only
+  on a success, at the do-it-yourself price.
+- **Replace the whole armor** (`armorReplacementPlan`,
+  `module/rules/armor-replacement.mjs`; the "Replace the whole armor at a shop"
+  button under Paid armor). It costs the building price of every installed
+  plastic and metal point on the body and an attached sidecar, as the paid
+  armor purchase prices them before any retrofit charge, plus 10%, rounded to
+  the dollar (p. 52's rounding). Every facing goes back to its full points. The
+  payment, the armor, the stored old armor and the service record are one actor
+  update.
+
+Implementation readings. *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
+- **What a shop does.** It repairs damage only. Jury-rigging, salvage,
+  installation and the other jobs stay with the owner's mechanic, since the
+  page prices only repairs. A shop can't mend a destroyed component, which p. 41
+  says must be replaced; armor worn to nothing can still be patched.
+- **Shop time.** The page gives no time for a shop's work. A shop repair is
+  recorded with no minutes, because the service minutes count the owner's
+  mechanic's time.
+- **Fuel tanks and capacitor damage.** A shop charges Dueltrack's tenth of the
+  empty tank's price for every missing point of a tank, where the world allows
+  that repair. Points a surge capacitor damaged still cost half (Compendium 1990
+  p. 51). They are the first points mended, as they are for the owner's mechanic.
+- **What a bay covers.** Repairs, jury-rigging, salvage, reloads and launcher
+  replacement: the jobs of the general service form. The other jobs (installing,
+  armor removal, sidecar removal and so on) keep their own tool choice. The
+  bay's tools are the garage (+2) whatever tools are chosen. The fee is the
+  job's time at $50 an hour, prorated to the minute, so a Mechanic +3's
+  30-minute job costs $25. Funds must cover the fee and the parts before the
+  roll.
+- **Whole armor.** "Entire armor" means every facing's plastic and metal on the
+  body, and on the sidecar while it is attached. Armor on accessories
+  (wheelguards, hubs, component armor) has its own records and is not
+  included. The old armor comes off into the parts inventory with its damage,
+  as #236 stores every removed part: one stored armor entry for each facing and
+  layer that has intact points left. Armor with no intact points is gone.
+  The replacement is refused while paid armor waits in stock, since those
+  points would land on armor being replaced. It is also refused when no armor
+  is damaged, since nothing would be gained. There is no roll, because the shop
+  does the work.
+
+Tests are in `tests/shop-repair.test.mjs`.
 
 Successful stored-part installation and campaign component removal now refresh
 saved acceleration, powered speed limit and derived handling from current equipment
@@ -6333,14 +6424,27 @@ in `module/rules/cycles-trikes.mjs`, `module/services/cycles-trikes.mjs`,
   is broken and must be replaced, so it can't be set up again or jury-rigged;
   links whose weapons are all on one side stay whole), disables detached
   sidecar vehicular weapons and refreshes cycle HC and speed ratings.
+- **Loose sidecar (Classic 2014 pp. 7-8, 15-18, 22-23, 53, #577).** The half-inch square starts flush with
+  the chosen side. It keeps the departure heading, even in reverse. Release comes after movement, so it first
+  travels at the end of the following phase. Count its footprint as an ordinary road obstacle for a vehicle
+  entering it at that level and elevation. The counter stays there at rest until the encounter ends. A saved
+  release lacking coordinates resumes beside the cycle when it has one counter on the encounter scene.
+  A missing scene pauses that sidecar. Deleting its cycle actor retires the counter and reports the loss.
+  At turn end roll two dice on the first crash table at the incoming speed, without driver or difficulty shifts.
+  Apply the usual five mph coast loss, or the normal twenty for a continuing spin or roll. Resolve the crash
+  on the next scheduled travel, including skid slowdown, follow-up skid, spin, rolling damage or vault landing.
+  A worse continuing crash takes precedence over a lesser new roll. Keep the passenger aboard, using the
+  sidecar's position, arcs, speed and crash limits for hand fire. Its weapons stay disabled.
+  These readings follow the 2026-12-25 direction to automate edge cases. A failed marker move applies no damage.
+  If a crash stops during writes to separate documents, a retry reports the interruption and skips that crash
+  so damage cannot be applied twice. The GM checks for outstanding effects in that case.
   `cycleBladePass` resolves adjacent pedestrian passes at 20+ mph (1–3 on 1d6
   hits for `Math.floor(speed / 20)` damage and a D2 hazard), and cycle rolls
   destroy installed `cycleBlades`.
 - **Verification limits:** `tests/cycles-trikes-gameplay.test.mjs` covers pure
   rules, construction, schema fields and saved encounter workflows; sheet UI,
-  live Foundry verification, dedicated sidecar tire targeting, automated
-  detached-sidecar Crash Table 1 resolution, sidecar passenger ejection on
-  jettison, and cycle-blade ram/path-wide adjacency remain separate follow-up
+  live Foundry verification, dedicated sidecar tire targeting,
+  and cycle-blade ram/path-wide adjacency remain separate follow-up
   items.
 
 ## Pedestrian stairs movement
@@ -7531,8 +7635,9 @@ Tests: `tests/record-locks.test.mjs`.
 
 **Sacha's ruling (2026-12-24).** Armor can be changed after the build phase. A
 built vehicle's points come off into the parts inventory with their damage,
-as issue #236 stores removed parts. They sell at a quarter of their price,
-scaled by the damage. Stored armor reuses #241's stored armor entry. The
+as issue #236 stores removed parts. They sell for half of their price less the
+shop price of patching their missing points (Classic p. 52; this replaced the
+quarter price of #236 on 2026-12-25, Q166). Stored armor reuses #241's stored armor entry. The
 earlier refusal to install stored armor was our own choice, not one of
 Sacha's rulings: it guarded against armor of another type going on outside a
 type change. So stored armor now goes back on a vehicle with the same armor
@@ -7562,7 +7667,8 @@ So both directions are Medium, up to three points per successful roll
     - the inventory entry.
   - The entry is `Stored <type> armor (<facing>, <n> points)`. Its
     durability is its intact points over its points. It is priced at the
-    layer's per-point price, so a sale pays a quarter, scaled by the damage.
+    layer's per-point price; a sale pays half of that less the patching price
+    of its missing points (Classic p. 52).
   - It is refused in these cases:
     - before the first build, when armor is still a design choice;
     - for a non-GM who doesn't own both the vehicle and the mechanic;
@@ -9930,7 +10036,8 @@ after the rolls. No new field is stored and no migration is needed.
   built. They differ from the quarter-price sale Sacha ruled on 2026-12-23.
   Sacha settled this on December 25, 2026: a salvaged
   engine follows the quarter-price ruling (see "Sacha's answers for the large
-  vehicles").
+  vehicles"). Since 2026-12-25 (Q166) that sale is Classic p. 52's half of
+  the salvage value; see the #236 sale section.
 - See “Engine wear on trips” above for checks between encounters.
 - No live Foundry check was possible; the sheet controls are listed on #186.
 
@@ -10204,6 +10311,7 @@ Sacha answered the four open questions on #28 with "all recommended":
    [#22](https://github.com/sachamm/ballistic-asphalt/issues/22). The design rules can go ahead.
 3. **Races.** Race starts, laps and the finishing order stay with the GM.
 4. **Salvaged engines.** They follow the quarter-price ruling of December 23, 2026, not Dueltrack's 50% and 80%.
+   (Since Q166 on December 25, 2026, the inventory sale is Classic p. 52's half of salvage value; engines follow it.)
 
 Not settled: target sizes ([#293](https://github.com/sachamm/ballistic-asphalt/issues/293)), and readings 1 to 96
 above, which stay in use but unconfirmed. (Later: readings 1 to 137 were confirmed; see "Sacha's rulings on readings

@@ -47,7 +47,7 @@ test("the price is the new suspension's share of the frame cost plus the retrofi
   assert.throws(()=>suspensionUpgradeQuote({design,target:"trailer",suspension:"heavy"}),/suspension to change/);
   const part=suspensionKitPart(suspensionUpgradeQuote({design,target:"cycle",suspension:"heavy"}));
   assert.equal(installationProcedure(part).difficulty,"easy");
-  assert.equal(inventorySaleQuote(part,{design,armor:{}}).price,cycleFrame*2/4,"a stored kit sells for a quarter of its base price");
+  assert.equal(inventorySaleQuote(part,{design,armor:{}}).price,cycleFrame*2/2,"a stored kit sells for half its base price");
 });
 
 test("a cycle's suspension upgrade is charged, fitted with an Easy roll, recorded as built, and changes its handling",async()=>{
