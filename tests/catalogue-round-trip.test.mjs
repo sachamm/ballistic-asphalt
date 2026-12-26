@@ -166,8 +166,10 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     if(key==="guardActuator")continue;
     world();
     const {pilot,gunner,car,cycle}=host(key);
+    const bumperGun=key==="bumperTrigger"?await install(car,"gun"):null;
     const charge=key==="antiTheft"?await install(car,"smokeDischarger"):null;
     const bare=totals(car),item=await install(car,key);
+    if(bumperGun)await command("connectBumper",car,{itemId:item.id,side:"right",members:[bumperGun.id]});
     if(charge) {
       await command("configureAntiTheft",car,{itemId:item.id,members:[charge.id]});
       await command("switchAntiTheft",car,{itemId:item.id,armed:true});
@@ -185,6 +187,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     const installed=numbers(item.system);
     await reopen(car);
     assert.deepEqual(totals(car),crewed,`${key} reopened`);
+    if(bumperGun)assert.deepEqual([car.items.get(item.id).system.mount,car.items.get(item.id).system.linkMembers],["right",[bumperGun.id]]);
     assert.deepEqual(numbers(item.system),installed,`${key} Item reopened`);
     if(charge) {
       assert.deepEqual(item.system.linkMembers,[charge.id]);
@@ -212,7 +215,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     assert.deepEqual(totals(car),crewed,`${key} taken off and refitted`);
     assert.deepEqual(numbers(car.items.at(-1).system),installed,`${key} Item refitted`);
   }
-  assert.deepEqual([repaired,refitted],[173,315]);
+  assert.deepEqual([repaired,refitted],[173,316]);
 });
 
 test("a retractable guard pair keeps its numbers through the same steps",async()=>{

@@ -75,6 +75,8 @@ import {componentArmorShield,componentArmorSplit} from "../rules/component-armor
 import {workingHubs,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
 import {attachedWebIds,beamContacts,cycleSideBeam,exposedWheel,laserWeb,lightChecks,struckLocation,webWeapons,wiredContact,screenedHits,hasWebResponse} from "../rules/laser-web.mjs";
 import {antiTheft,checkAlarm} from "../rules/anti-theft.mjs";
+import {bumperShots,bumperTrigger,checkBumper} from "../rules/bumper-trigger.mjs";
+import {connectBumper,switchBumper} from "./bumper-trigger.mjs";
 import {configureAntiTheft,switchAntiTheft,triggerAntiTheft} from "./anti-theft.mjs";
 import {configureLaserWeb,settleExternalWebs,orderedLaserHits,startWebDeployments} from "./laser-web.mjs";
 import {guidingLaser,guidedRocket,guidedAttack} from "../rules/laser-guidance.mjs";
@@ -2911,6 +2913,8 @@ async function buildVehicle(actor,state) {
   // And its armor points: no more than were built and paid for (issue #23; Sacha, 2026-12-24). A vehicle with no
   // sidecar has no sidecar armor (the build clears it).
   const installedArmor=builtArmor(installedArmorView(actor.system),actor.system.initialized?actor.system.installedArmor:{});
+  for(const trigger of actor.items.contents.filter(bumperTrigger))
+    checkBumper(actor.system,actor.items.contents,trigger,trigger.system.mount,trigger.system.linkMembers);
   for(const unit of actor.items.contents.filter(antiTheft))checkAlarm(actor.items.contents,unit,unit.system.linkMembers);
   const stats = designFor(actor, undefined, {sidecarAttached: Boolean(actor.system.design.sidecar)});
   if (!stats.valid) throw new Error(stats.errors.join(" "));
@@ -3831,6 +3835,12 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="assignAiming")return assignAiming(actor,payload,state);
   if(action==="configureSeat")return configureSeat(actor,payload,state);
   if(action==="assignTurretGunner")return assignTurretGunner(actor,payload,state);
+  if(action==="connectBumper")return connectBumper(actor,payload,state);
+  if(action==="switchBumper") {
+    requireEncounter(actor,state);
+    if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase.");
+    return switchBumper(actor,payload,state,crewActor(actor,payload.person,"driver"));
+  }
   if(action==="connectGunnerResponse")return connectGunnerResponse(actor,payload,state);
   if(action==="linkComputerGunner")return linkComputerGunner(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   // Automatic targeting and the friend-or-foe identifier are set up between encounters (Compendium 1990 pp. 87, 89; #27).
@@ -5743,14 +5753,17 @@ async function prepareAutomaticShot(actor,weapon,state,user,tokenUuid) {
   await assertMovementComplete(state);
   return planAutomaticShot(actor,weapon,state,user,await tokenFor(actor,tokenUuid,user));
 }
-function planAutomaticShot(actor,weapon,state,user,token) {
-  assertMovementSettled(state);ownedToken(actor,token,user);
+function planAutomaticShot(actor,weapon,state,user,token,{contact=false}={}) {
+  // A contact switch can go off before the remaining counters move.
+  if(!contact)assertMovementSettled(state);
+  ownedToken(actor,token,user);
+  const shared={settled:true};
   const data=weapon.system;
   if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
   if(data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("A detached sidecar's weapons cannot fire.");
   if(cloudStreamer(data)&&isCorner(data.mount)) {
     const {point}=cornerStream(tokenPose(token),data.mount,null,true);
-    return aimShot(actor,{itemId:weapon.id,tokenUuid:token.uuid,targetType:"ground",groundX:point.x,groundY:point.y},state,user,{automatic:true},{source:token});
+    return aimShot(actor,{itemId:weapon.id,tokenUuid:token.uuid,targetType:"ground",groundX:point.x,groundY:point.y},state,user,{automatic:true,shared},{source:token});
   }
   const mount={front:0,right:90,rear:180,left:270}[data.mount];
   if(mount===undefined)throw new Error("A turret cannot fire an unaimed fixed-line shot.");
@@ -5769,7 +5782,7 @@ function planAutomaticShot(actor,weapon,state,user,token) {
   if(data.kind==="projectedSpikes"||line) {
     // The smoke line's point gives only its direction, so it is taken close to the center.
     const point=line?movementPreview({...ray,x:source.x,y:source.y},{distance:0.01}):movementPreview(ray,{distance:data.automaticGroundRange}),payload={itemId:weapon.id,tokenUuid:token.uuid,targetType:"ground",groundX:point.x,groundY:point.y};
-    try{return aimShot(actor,payload,state,user,{automatic:true},{source:token});}
+    try{return aimShot(actor,payload,state,user,{automatic:true,shared},{source:token});}
     catch(error){if(!/Ground [XY]|wall blocks|blocks the firing line/.test(error.message))throw error;return fixedShot(weapon,payload,error.message,token,ray);}
   }
   for(const other of token.parent.tokens.contents) {
@@ -5785,7 +5798,7 @@ function planAutomaticShot(actor,weapon,state,user,token) {
   if(!candidate)return fixedShot(weapon,payload,"no vehicle or pedestrian crossed the fixed firing line",token,ray);
   const angle=ray.rotation*Math.PI/180,solution={...candidate,ray,point:{x:ray.x+Math.sin(angle)*candidate.range,y:ray.y-Math.cos(angle)*candidate.range}};
   Object.assign(payload,{targetUuid:candidate.target.uuid,side:facing(candidate.pose,source)});
-  try {return aimShot(actor,payload,state,user,{automatic:true,automaticSolution:solution},{source:token,target:candidate.target});}
+  try {return aimShot(actor,payload,state,user,{automatic:true,automaticSolution:solution,shared},{source:token,target:candidate.target});}
   catch(error) {
     if(!/cloud blocks|wall blocks|blocks the firing line|fully protected by cover|elevation limit/.test(error.message))throw error;
     return fixedShot(weapon,payload,error.message,token,ray);
@@ -6589,6 +6602,54 @@ function movementReport(a,b,mover,type,result,over,simultaneous) {
   return (simultaneous?" Simultaneous contact. The GM chooses which pair goes first.":"")+
     " "+who.name+(finish?type==="sideswipe"?" may finish this move along the other vehicle.":push?" may finish this move, pushing the other vehicle ahead.":" may finish this move.":"'s move ends here.");
 }
+// Both sides fire on contact, before either takes damage. Only these new hits
+// move ahead of the phase queue. Never change the key of a hit already started.
+function bumperContact(actor,token,side,state) {
+  const ready=()=>bumperShots(actor.system,operationalItems(actor),side,turnKey(state));
+  const weapons=ready();
+  return weapons.map(weapon=>({actor,weapon,plan:()=>{
+    if(foundry.utils.fromUuidSync(token.uuid)!==token||token.actor!==actor||!ready().includes(weapon))
+      throw new Error("The counter, bumper trigger or its weapon changed.");
+    const data=weapon.system;
+    requireWeaponMount(actor.items.contents,data,actor.system,state);
+    if(areaLightShell(data))
+      return aimShot(actor,{itemId:weapon.id,tokenUuid:token.uuid},state,game.user,{automatic:true,shared:{settled:true}},{source:token});
+    if(!DROPPED_KINDS.includes(data.kind))return planAutomaticShot(actor,weapon,state,game.user,token,{contact:true});
+    spendShot({ammunition:ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:turnKey(state),automatic:true,durability:data.durability.value});
+    return aimDrop(actor,weapon,{tokenUuid:token.uuid},state,game.user,{source:token});
+  }}));
+}
+
+async function prepareBumperFire(shots,state) {
+  if(!shots.length)return;
+  if(state.hitStarted||(state.pending.length&&hasHitRecord(pendingHitKey(state))))
+    throw new Error("Resolve the started hit before firing bumper triggers.");
+  await ensureHitStore();
+}
+
+async function fireBumpers(shots,state,reports) {
+  const earlier=state.pending.length;
+  for(const {actor,weapon,plan} of shots) {
+    try {
+      assertSupportedRecord(actor);
+      const lines=await fireScheduled(actor,weapon,plan,plan,state);
+      reports.push(...lines.map(line=>"Bumper trigger: "+line));
+    } catch(error) {
+      if(error?.committed||!encounterHolds(state))throw error;
+      gmNotice(actor.name+", "+weapon.name+": "+failureText(error));
+      reports.push(actor.name+": check the bumper trigger with the GM.");
+    }
+  }
+  const immediate=state.pending.splice(earlier);
+  if(!immediate.length)return;
+  state.pending.unshift(...immediate);
+  if(earlier)await saveEncounter(state);
+  for(const hit of immediate) {
+    if(state.pending[0]?.queueId!==hit.queueId)throw new Error("Check the order of the bumper hits before applying collision damage.");
+    await resolveQueueHead(state,reports);
+  }
+}
+
 async function collide(actor,payload,state,user) {
   requireGM(user);
   const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
@@ -6627,9 +6688,11 @@ async function collide(actor,payload,state,user) {
   const hitA={side:sideA,amount:result.damageA,collision:true,cause:"ram"},hitB={side:sideB,amount:result.damageB,collision:true,cause:"ram"};
   // A vehicle run over takes its shares place by place instead of the one hit, each read as it is applied.
   const shareHits=flatShares.map(share=>({side:share.place,amount:share.amount,collision:true,cause:"ram"}));
-  const preparedA=over==="A"?null:await prepareVehicleDamage(actor,hitA,state);
-  const preparedB=over==="B"?null:await prepareVehicleDamage(target.actor,hitB,state);
-  for(const hit of shareHits)await prepareVehicleDamage(flat,hit,state);
+  const shots=[...bumperContact(actor,source,sideA,state),...bumperContact(target.actor,target,sideB,state)];
+  await prepareBumperFire(shots,state);
+  const preparedA=over==="A"||shots.length?null:await prepareVehicleDamage(actor,hitA,state);
+  const preparedB=over==="B"||shots.length?null:await prepareVehicleDamage(target.actor,hitB,state);
+  if(!shots.length)for(const hit of shareHits)await prepareVehicleDamage(flat,hit,state);
   // Final speeds keep each vehicle's direction sign; computed once for the
   // update and for any recovery report.
   const finalSpeedA=collisionFinalSpeed(actor.system.speed,result.speedA),finalSpeedB=collisionFinalSpeed(target.actor.system.speed,result.speedB);
@@ -6645,6 +6708,12 @@ async function collide(actor,payload,state,user) {
   for(const [from,to] of [[actor,target.actor],[target.actor,actor]])noteStruck({vehicle:from.uuid,person:null,skill:null,hand:false},to.uuid);
   try {
     await refreshHandlingEquipment(actor);
+    // Use the armor and internals remaining after both triggers have fired.
+    if(shots.length) {
+      const reports=[];
+      await fireBumpers(shots,state,reports);
+      flightReports.push(" "+reports.join(" "));
+    }
     // An earlier share may have reached the same internal parts. Read each again.
     const applyShares=async vehicle=>{for(const hit of shareHits)await damageVehicle(vehicle,hit,state);};
     if(over==="A")await applyShares(actor);
