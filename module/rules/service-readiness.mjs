@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {fittedFeed,sharedReload} from "./shared-magazine.mjs";
 // Read-side explanation for the vehicle sheet's Campaign service command.
 // serviceBlocker runs the checks performService, inventoryService and
 // transferInventory make before rolling or writing anything, in the same
@@ -149,7 +150,11 @@ function componentChecks({action,target,items,system,mechanic,tools,venue="own",
   const fundsRecord=system.service;
   const pending=(system.service?.replacements??[]).find(replacement=>replacement.itemId===(facing?.item?.id??facing?.item?._id??item?.id??item?._id));
   if(pending&&action!=="replaceDisposable")refuse("Finish the pending launcher installation first.");
-  if(action==="reload") {
+  if(action==="reload"&&fittedFeed(item)){
+    const cost=sharedReload(items,item);
+    requireFunds(fundsRecord,cost,`Reloading requires $${cost} from the vehicle's service funds.`);
+    partsCost=cost;
+  }else if(action==="reload") {
     if(item.system.kind==="grenadeLauncher")refuse("Use the grenade launcher loading action to specify mixed grenade types and load order.");
     if(item.type!=="weapon"||item.system.kind==="laser"||item.system.disposable||(item.system.ammunition.max<=1&&!item.system.rocketMagazine))refuse("This weapon requires power or launcher replacement, not reloading.");
     if(item.system.durability.value<=0)refuse("The weapon is destroyed.");
