@@ -511,11 +511,13 @@ test("Codex round-3 P2 fixes: powered-flight height metadata, airborne maneuver 
   queueRolls(12, 4);
   assert.match(await command("attack", craft, {itemId: heliMg.id, targetUuid: carTok.uuid, targetType: "body", phase: phaseKey(encounter())}), new RegExp(heliMg.name, "i"));
 
-  // Airborne helicopter rotation (pivot) succeeds at 10 mph (D2) and is refused > 20 mph!
+  // Airborne helicopter rotation (pivot) succeeds at 10 mph (D2), consumes the full phase allowance even with distance 0, and is refused > 20 mph!
   await advanceTurn(craft, car);
   await craft.update({"system.speed": 10, "system.handling": 4, "system.turnState.spent": 0, "system.turnState.maneuvered": false});
-  const rotMsg = await command("move", craft, {kind: "pivot", angle: 90, distance: 0.5, tokenUuid: tok.uuid, phase: phaseKey(encounter())});
+  const rotMsg = await command("move", craft, {kind: "pivot", angle: 90, distance: 0, tokenUuid: tok.uuid, phase: phaseKey(encounter())});
   assert.match(rotMsg, /D2 airborne maneuver/i);
+  assert.equal(craft.system.turnState.spent, 1);
+  await assert.rejects(command("move", craft, {kind: "straight", distance: 0.25, tokenUuid: tok.uuid, phase: phaseKey(encounter())}), /insufficient movement remaining/i);
   await craft.update({"system.speed": 25, "system.turnState.spent": 0, "system.turnState.maneuvered": false});
   await assert.rejects(command("move", craft, {kind: "pivot", angle: 90, distance: 0.5, tokenUuid: tok.uuid, phase: phaseKey(encounter())}), /only rotate at 20 mph or less/i);
 

@@ -90,5 +90,5 @@ export function consumeMovement({ allowance, spent = 0, maneuvered = false }, { 
       if(kind==="pivot"&&(spent!==0||allowance!==0.5))throw new Error("A pivot replaces the complete half-move.");
     }
   }
-  return { allowance, spent: kind==="pivot"?allowance:clamp(spent + distance, 0, allowance), maneuvered: maneuvered || kind !== "straight" };
+  return { allowance, spent: kind === "pivot" || airRotate ? allowance : clamp(spent + distance, 0, allowance), maneuvered: maneuvered || kind !== "straight" };
 }
