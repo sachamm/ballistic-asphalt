@@ -1,20 +1,123 @@
-# Public movement projection measurement · #97
+# Public movement projection measurements · #33 and #97
 
-> **These timings are for old code.** They were taken on 2026-12-15 at commits
-> `f82811b8`, `9b57ca3e` and `d77e8688`. The movement planner has since gained
-> terrain, water, rubble, jump and searchlight checks. No timing has been taken
-> on the newer planner, so none of the figures below shows that current code
-> meets the 50 ms limit. Rerun the script on a quiet machine for that.
->
-> On 2026-12-24 the planner on `main` at `ef30131a` still gave the same fixtures
-> and the same projected results as every retained file. The fixture has no
-> terrain Regions, water, rubble, jump or blinded driver, so neither the timings
-> nor that comparison covers those checks.
+## Current planner at `a86bd140` (2026-12-26)
 
-Run `node scripts/benchmark-public-movement.mjs` on a clean commit. The script
-prints the path to its ignored JSON file in `dist/benchmarks/`. Each file contains
-the exact inputs, projected outputs, environment and all 3,200 measured samples.
-Inspect every cell separately. Exit fails if any 12/100 p95 exceeds 50 ms.
+**All 48 reference cells per engine met the 50 ms p95 budget.** The highest
+12/100 p95 was 1.27 ms in Node (water, owner cold preview) and 1.70 ms in
+Chromium (terrain, GM cold legality). The eight 48/400 stress cells per engine
+are reported separately. Their highest p95 was 4.56 ms and 6.50 ms respectively.
+
+Both runs used clean commit `a86bd1407c7ee2ef34cd09bb3e91acc945f98639`
+on Windows x64 10.0.26300, Intel Core i7-14700KF, 28 logical CPUs,
+34,117,865,472 bytes RAM and Node 26.14.0. The browser run used Playwright
+1.65.2 and headless Chromium 159.0.8154.6 (revision 1255) at 1280 x 900.
+
+Immediately before each run, three one-second CPU samples averaged below 15%,
+free memory exceeded 6 GiB and no TCP port in 30000-30200 was listening.
+
+| Engine | Check time (UTC, 2026-12-26) | Mean CPU | Free memory | Listeners |
+| --- | --- | --- | --- | --- |
+| Node | 22:32:30 | 2.06% | 20.07 GiB | 0 |
+| Chromium | 22:32:55 | 1.35% | 20.03 GiB | 0 |
+
+### Scope and method
+
+This measures synthetic public legality and preview calls only. Both call
+the same planner. GM and owner receive availability, movement spent and
+difficulty. Preview also returns the destination and sampled path. The lab
+checks observer denial and compares each result with a Node reference outside
+the timer. This checks repeatability. Independent expected results and native
+permission checks require separate evidence. Input gathering, cloning, Foundry,
+DOM work, rendering, network traffic and browser startup are excluded.
+
+The baseline is a 15-degree bend with 12 vehicles and 100 hazard zones, also
+run at 48/400. Five variants keep the 12/100 counts.
+
+- **Terrain** straddles pavement and off-road ground on a left bank at the start.
+- **Water** takes a 60-degree bend (base D4) just clear of water. The existing
+  burning-oil zone adds two levels to the final difficulty.
+- **Rubble** passes just beside rubble. Both near misses allow the full move.
+  Tests shift the Regions onto the path to verify the matching refusals.
+- **Jump** flies one inch straight over rubble, oil and a counter. The planner
+  checks clearance against the jump arc. Straight moves skip the maneuver-only
+  oil and ice scans, so the zone is present without a timed zone contact test.
+- **Searchlight** blinds the driver on the baseline bend, adding three levels.
+
+Run `node scripts/benchmark-public-movement.mjs` on a clean commit. For Chromium,
+set `BA_PLAYWRIGHT_MODULE` to the external Playwright package directory and
+`PLAYWRIGHT_BROWSERS_PATH` to its browser cache, then append `--chromium`.
+Playwright serves the page and allowed tracked modules in memory. Each engine
+writes format 3 JSON with scenario names on fixtures and runs to the ignored
+`dist/benchmarks/` directory. An incomplete 12/100 matrix or a p95 above 50 ms
+in any reference cell fails the run.
+
+Each of 56 cells has 20 warm-ups and 200 observations (11,200 per engine).
+Cold uses a fresh clone and warm reuses frozen input. Neither uses an
+application cache. Fixed order and variable host load limit comparisons
+between roles. Tables show nearest-rank **p50 / p95 in milliseconds** to two
+decimals. Chromium's clock resolves about 0.1 ms.
+
+### Node
+
+| Scenario | Audience | Legality cold | Legality warm | Preview cold | Preview warm |
+| --- | --- | --- | --- | --- | --- |
+| baseline 12/100 | GM | 1.02 / 1.11 | 1.03 / 1.16 | 1.01 / 1.09 | 1.02 / 1.10 |
+| baseline 12/100 | Owner | 1.03 / 1.14 | 1.02 / 1.14 | 1.02 / 1.12 | 1.03 / 1.13 |
+| terrain 12/100 | GM | 1.15 / 1.27 | 1.10 / 1.27 | 1.08 / 1.21 | 1.08 / 1.20 |
+| terrain 12/100 | Owner | 1.10 / 1.23 | 1.08 / 1.21 | 1.07 / 1.16 | 1.07 / 1.19 |
+| water 12/100 | GM | 1.05 / 1.24 | 1.05 / 1.15 | 1.04 / 1.16 | 1.03 / 1.12 |
+| water 12/100 | Owner | 1.04 / 1.16 | 1.06 / 1.16 | 1.13 / 1.27 | 1.11 / 1.20 |
+| rubble 12/100 | GM | 1.10 / 1.22 | 1.03 / 1.10 | 1.04 / 1.17 | 1.02 / 1.10 |
+| rubble 12/100 | Owner | 1.03 / 1.17 | 1.03 / 1.13 | 1.02 / 1.16 | 1.02 / 1.12 |
+| jump 12/100 | GM | 0.14 / 0.17 | 0.13 / 0.16 | 0.13 / 0.15 | 0.13 / 0.15 |
+| jump 12/100 | Owner | 0.13 / 0.15 | 0.13 / 0.32 | 0.13 / 0.15 | 0.13 / 0.14 |
+| searchlight 12/100 | GM | 1.01 / 1.16 | 1.00 / 1.15 | 0.98 / 1.12 | 1.03 / 1.13 |
+| searchlight 12/100 | Owner | 0.97 / 1.09 | 0.97 / 1.05 | 0.96 / 1.05 | 0.96 / 1.05 |
+| baseline 48/400 stress | GM | 4.16 / 4.41 | 4.16 / 4.43 | 4.19 / 4.54 | 4.19 / 4.46 |
+| baseline 48/400 stress | Owner | 4.21 / 4.56 | 4.14 / 4.50 | 4.14 / 4.35 | 4.17 / 4.40 |
+
+### Isolated Chromium
+
+| Scenario | Audience | Legality cold | Legality warm | Preview cold | Preview warm |
+| --- | --- | --- | --- | --- | --- |
+| baseline 12/100 | GM | 1.50 / 1.60 | 1.50 / 1.60 | 1.50 / 1.60 | 1.50 / 1.60 |
+| baseline 12/100 | Owner | 1.50 / 1.60 | 1.50 / 1.60 | 1.50 / 1.60 | 1.50 / 1.60 |
+| terrain 12/100 | GM | 1.60 / 1.70 | 1.60 / 1.70 | 1.60 / 1.70 | 1.60 / 1.70 |
+| terrain 12/100 | Owner | 1.60 / 1.70 | 1.60 / 1.70 | 1.60 / 1.70 | 1.60 / 1.70 |
+| water 12/100 | GM | 1.50 / 1.70 | 1.50 / 1.60 | 1.50 / 1.60 | 1.50 / 1.60 |
+| water 12/100 | Owner | 1.50 / 1.70 | 1.50 / 1.60 | 1.50 / 1.60 | 1.50 / 1.60 |
+| rubble 12/100 | GM | 1.50 / 1.60 | 1.50 / 1.60 | 1.50 / 1.60 | 1.50 / 1.60 |
+| rubble 12/100 | Owner | 1.50 / 1.70 | 1.50 / 1.60 | 1.50 / 1.60 | 1.50 / 1.70 |
+| jump 12/100 | GM | 0.40 / 0.40 | 0.40 / 0.40 | 0.40 / 0.40 | 0.40 / 0.40 |
+| jump 12/100 | Owner | 0.40 / 0.50 | 0.40 / 0.50 | 0.30 / 0.40 | 0.40 / 0.40 |
+| searchlight 12/100 | GM | 1.50 / 1.60 | 1.50 / 1.70 | 1.50 / 1.60 | 1.50 / 1.70 |
+| searchlight 12/100 | Owner | 1.50 / 1.60 | 1.50 / 1.60 | 1.50 / 1.60 | 1.50 / 1.60 |
+| baseline 48/400 stress | GM | 6.20 / 6.50 | 6.20 / 6.40 | 6.20 / 6.50 | 6.20 / 6.50 |
+| baseline 48/400 stress | Owner | 6.20 / 6.50 | 6.00 / 6.20 | 6.20 / 6.50 | 6.10 / 6.30 |
+
+### Retained evidence
+
+Both raw files are outside Git under
+`bench-results/ballistic-asphalt-33-public-movement/` in the workspace.
+Each SHA-256 matched its original after copying.
+
+| File | SHA-256 |
+| --- | --- |
+| `public-movement-node-a86bd1407c7ee2ef34cd09bb3e91acc945f98639-1798324368330.json` | `5e7da25294a51bfab6f0e05a4733ad68afd2bf34841a6dda10572ee990895676` |
+| `public-movement-chromium-a86bd1407c7ee2ef34cd09bb3e91acc945f98639-1798324401358.json` | `bf28da86527233258a7480407366083673676ad659508484eb4e166ed6419f4e` |
+
+Sorting each retained sample set independently reproduced every recorded p50
+and p95 at ranks 100 and 190. Both engines agreed on all seven fixtures and
+projections. Both baseline inputs and projections matched all four December 15
+files. Their [original fixture SHA-256 values](architecture-spike.md) remain
+`ed754e9ab1e61b23331aefa67b1f7d31dc7b963859fe407c9fd3892beb3576fa` (12/100)
+and `4aaeaf3fda7ffe6257d7c247637e5aab187e2ee5e97f26ff1a24418bc5a21498` (48/400).
+
+## Historical baseline only (2026-12-15, #97)
+
+The following results and method describe the earlier planner at `f82811b8`,
+`9b57ca3e` and `d77e8688`. Those runs used only the two baseline sizes.
+On December 24, `ef30131a` also reproduced their inputs and projected results.
 
 Both operations invoke the alpha planner on the original synthetic bend. The
 timer includes its normalized movement checks, path calculations and a test-only
@@ -51,7 +154,7 @@ reported separately. The fixed run order and uncontrolled host load preclude
 attributing timing differences to roles. Native delivery, privacy, other
 operations and the full P0 matrix remain open.
 
-## Isolated Chromium and Node rerun
+### Isolated Chromium and Node rerun
 
 Use `node scripts/benchmark-public-movement.mjs --chromium` from a clean tree.
 Set `BA_PLAYWRIGHT_MODULE` to an external Playwright package directory and
