@@ -5,6 +5,22 @@
 
 // [cost, weight, spaces, DP] and for a weapon also [to hit, damage, shots loaded, price of a shot, weight of a shot].
 export const VEHICLE_ENTRIES=[
+  {publication:"catalog-2036-1986",page:38,rows:{
+    dragChute:[300,20,1,1],
+    fireproofChute:[450,20,1,1],
+  }},
+  {publication:"catalog-2036-1986",page:14,rows:{
+    launcherDistanceSmoke:[1000,200,2,2,8,"0",10,35,5],
+    microLauncherDistanceSmoke:[750,100,1,2,8,"0",10,20,2.5],
+  }},
+  {publication:"catalog-2036-1986",page:15,rows:{
+    launcherDistanceChaff:[1000,200,2,2,8,"0",10,30,5],
+    microLauncherDistanceChaff:[750,100,1,2,8,"0",10,20,2.5],
+  }},
+  {publication:"catalog-2038-1988",page:14,rows:{
+    damageSensor:[100,0,0,1],
+    deadmanSwitch:[100,0,0,1],
+  }},
   {publication:"classic-2014",page:32,rows:{
     remoteMine:[500,150,2,2,7,"2d6",10,50,5],
     dualMine:[500,150,2,2,7,"2d6",10,100,5],

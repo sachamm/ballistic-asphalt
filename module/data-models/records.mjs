@@ -272,7 +272,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       personalBeam:flag(),powerPerShot:count(),personalPower:resource(),
       magazines:new ArrayField(new SchemaField({id:text(),ammunition:resource(),grenadeRounds:new ArrayField(new StringField({blank:false})),
         // Mixed loads (Compendium 1990 p. 84): the rounds from the top down, by catalogue key, and the feed's round selector.
-        rounds:new ArrayField(new StringField({blank:false})),roundSelector:flag()})),
+        rounds:new ArrayField(new StringField({blank:false})),roundSelector:flag(),burstRanges:new ArrayField(number({min:1,max:10,initial:3}))})),
       rounds:new ArrayField(new StringField({blank:false})),roundSelector:flag(),
       selectedMagazine:text(),magazineSwitch:flag(),disposable:flag(),
       magazineOrder:new ArrayField(new StringField({blank:true})),
@@ -297,6 +297,8 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       gasLoad:flag(),
       // A rocket that lays this many smoke counters in a line and does no damage (module/rules/smoke-rockets.mjs).
       smokeLine:count(),
+      burstCloud:new StringField({initial:"",blank:true,choices:["","smoke","chaff"]}),
+      burstRanges:new ArrayField(number({min:1,max:10,initial:3})),
       // A cloud streamer's load, the field its line is made of: smoke, irritant, paint or a flame cloud (Compendium 1990, p. 79).
       // Blank for a rocket, whose line is smoke, or tear gas with gasLoad.
       lineKind:new StringField({initial:"",blank:true,choices:["","smoke","irritant","paint","flameCloud"]}),
@@ -336,7 +338,7 @@ export class ComponentData extends foundry.abstract.TypeDataModel {
     return {...equipmentFields(),cargoDoorMove:state(),sunroofMove:state(),topMove:state(),portClass:new StringField({initial:"",blank:true,choices:["",...PORT_CLASSES]}),ammunition:resource(),grenadeRounds:new ArrayField(new StringField({blank:false})),requiresPlant:flag(),manned:flag(),aimingPosition:text(),assignedCrew:text(),assignedWeapon:text(),sensor:text(),passcode:text(),scrambled:flag(),surgeHeld:number({min:0,max:999,initial:0}),packBurning:flag(),fireChecks:number({min:0,max:99,initial:0}),fireTurn:text(),aimingWeaponType:text(),aimingMount:text(),seatHarness:flag(),armorType:new StringField({initial:"plastic"}),aeroMetal:flag(),impactDamage:count(),guardCorner:text(),guardSlot:number({integer:true,min:0,max:1,initial:0}),guardArmor:resource(),guardMetal:resource(),guardRaised:new BooleanField({initial:true}),guardConfigured:flag(),guardFake:flag(),guardMembers:new ArrayField(new StringField({blank:false})),guardOperation:state(),popUp:flag(),universal:flag(),rocketPlatform:flag(),rocketOnly:flag(),ejector:flag(),retractableBlade:flag(),turretRaised:new BooleanField({initial:true}),turretOperation:state(),searchlightState:state(),linkMembers:new ArrayField(new StringField({blank:false})),linkAimedWeapon:text(),linkBroken:flag(),
       sharedMagazine:new SchemaField({max:count(),value:count(),lost:flag(),selected:flag(),pair:new ArrayField(text())}),
       rocketBurn:count(),rocketSpent:count(),rocketPhase:count(),rocketEncounter:text(),podSide:text(),
-      antiTheftArmed:flag(),triggerArmed:flag(),
+      antiTheftArmed:flag(),triggerArmed:flag(),watchTarget:text(),chuteState:text(),
       ignitionReceiver:text(),
       bombSpent:flag(),
       escapeMode:new StringField({initial:"",blank:true,choices:["","glider","parachute","none"]}),

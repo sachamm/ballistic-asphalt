@@ -29,6 +29,8 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   guidance: "Pair a remote driving console and receiver between encounters",
   rammingBomb: "Detonate selected units together or connect them to a bumper trigger",
   rocketBooster: "Set the fixed burn and fire rocket boosters or jump jets",
+  operateChute: "Deploy or cut loose a drag chute",
+  lossTrigger: "Wire a weapon to component damage or crew loss",
   bumperTrigger: "Wire a bumper trigger and switch it with a firing action",
   antiTheft: "Connect and arm anti-theft dischargers",
   configureLaserWeb: "Set a laser sensor location, weapons and mechanism positions",
@@ -181,6 +183,10 @@ function classifyPreset(presetId, preset) {
       readyActions = ["rammingBomb"];
     } else if (kind === "rocketBooster") {
       readyActions = ["rocketBooster"];
+    } else if (kind === "dragChute" || kind === "fireproofChute") {
+      readyActions = ["operateChute"];
+    } else if (kind === "damageSensor" || kind === "deadmanSwitch") {
+      readyActions = ["lossTrigger"];
     } else if (kind === "bumperTrigger") {
       readyActions = ["bumperTrigger"];
     } else if (kind === "gunnerResponse") {

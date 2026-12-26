@@ -228,6 +228,17 @@ const carriedGear = (page, name, cost, weight, spaces, dp = 1, extras = {}) => (
   name, type: "component", flags: {"ballistic-asphalt": {source: {publication: COMPENDIUM, page}}},
   system: {kind: "carriedGear", cost, weight, spaces, durability: {value: dp, max: dp}, ...extras}
 });
+for(const [kind,name,cost] of [["dragChute","Drag chute",300],["fireproofChute","Fireproof drag chute",450]]) {
+  const item=carriedGear(38,name,cost,20,1,1,{kind,mount:"rear",chuteState:"packed"});
+  item.flags["ballistic-asphalt"].source.publication="catalog-2036-1986";
+  PRESETS[kind]=item;
+}
+// 2038 Update p. 14. The link rides on the part or crew member it watches.
+for(const [kind,name] of [["damageSensor","Damage sensor"],["deadmanSwitch","Deadman switch"]]) {
+  const unit=carriedGear(14,name,100,0,0,1,{kind,watchTarget:"",linkMembers:[]});
+  unit.flags["ballistic-asphalt"].source.publication="catalog-2038-1988";
+  PRESETS[kind]=unit;
+}
 // Satellite station (p. 90): stowed under the roof, set up in two turns, a target of its own at -2 while set up
 // (module/rules/earth-station.mjs).
 // Solar panel (p. 91): stowed under the roof, out or in again in one turn, a target of its own at -2 while out, and
@@ -508,6 +519,8 @@ Object.assign(AMMUNITION_VARIANTS, {
 // Smoke and tear gas rockets (p. 81): no damage; a line of smoke counters, two for each die of the plain rocket
 // (module/rules/smoke-rockets.mjs). Smoke costs and weighs what the plain rocket does; tear gas costs twice as much.
 Object.assign(AMMUNITION_VARIANTS, {
+  distanceSmoke: {label:"preset-distance smoke", source:{publication:"catalog-2036-1986",page:14}, weapons:["microLauncher","launcher"], damage:"0", noBurst:true, burstCloud:"smoke", costFactor:1, weightFactor:1},
+  distanceChaff: {label:"preset-distance chaff", source:{publication:"catalog-2036-1986",page:15}, weapons:["microLauncher","launcher"], damage:"0", noBurst:true, burstCloud:"chaff", costFactor:1, weightFactor:1, byWeapon:{launcher:{ammoCost:30,ammoWeight:5}}},
   smokeRocket: {label: "smoke warhead", page: 81, weapons: ["miniRocket", "lightRocket", "mediumRocket", "rocket", "rocketPod", "microLauncher", "launcher"], perDie: 0, damage: "0", costFactor: 1, weightFactor: 1, noBurst: true, smokeLine: true},
   tearGasRocket: {label: "tear gas warhead", page: 81, weapons: ["miniRocket", "lightRocket", "mediumRocket", "rocket", "rocketPod", "microLauncher", "launcher"], perDie: 0, damage: "0", costFactor: 2, weightFactor: 1, noBurst: true, smokeLine: true, gasLoad: true}
 });
@@ -564,6 +577,7 @@ for (const [variant, general] of Object.entries(AMMUNITION_VARIANTS)) for (const
   if (spec.antipersonnel) data.antipersonnel = true;
   if (spec.tracer) data.tracer = true;
   if (spec.training) data.training = true;
+  if(spec.burstCloud)data.burstCloud=spec.burstCloud;
   if (spec.smokeLine) data.smokeLine = smokeLineCounters(base.system.damage);
   if (spec.gasLoad) data.gasLoad = true;
   if (spec.flare) data.flare = true;
