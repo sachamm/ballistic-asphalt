@@ -65,7 +65,7 @@ import {CAR_TRAILER_SOURCE,TRAILER_HITCHES,isCarTrailer,isFlatbedTrailer,trailer
 import {BIG_RIG_SOURCE,SEMI_FLATBED_SPILL_DIFFICULTY,isBigRigBody,isFullTrailer,isSemiFlatbed,isSemiTrailer,isTractorBody} from "../rules/big-rigs.mjs";
 import {TOWING_REVERSE_LIMIT,towingBrakingConsequence,towingCollisionWeight,trailerTireLoss} from "../rules/trailer-movement.mjs";
 import {coupledTrailerActor,coupleTrailer,damageHitch,detachTrailerInPlay,followCoupledTrailer,looseTrailerEndTurn,releaseTrailer,towingActorOf} from "./trailers.mjs";
-import {RIG_ACTIONS,coupledFlatbedSpillCheck,finishRampOperations,finishWindjammerOperations,rigAction,semiFlatbedSpillCheck} from "./rigs.mjs";
+import {RIG_ACTIONS,carriedByActor,coupledFlatbedSpillCheck,finishRampOperations,finishWindjammerOperations,rigAction,semiFlatbedSpillCheck} from "./rigs.mjs";
 import {rigTowInit} from "./rig-tow.mjs";
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
@@ -506,7 +506,7 @@ function prepareSpeedChange(actor,payload,state) {
   return {local,speed,limits,strain};
 }
 const movementSpeed=actor=>actor.type==="driver"?(carriesPortableFlamethrower(actor.items.contents)?halvedPedestrianSpeed(pedestrianSpeed(actor.system)):pedestrianSpeed(actor.system)):Math.abs(actor.system.speed);
-const movementLeft=(actor,state)=>actor.type==="driver"?pedestrianAllowance(actor.system,state,{halved:carriesPortableFlamethrower(actor.items.contents)})-pedestrianSpent(actor.system,state):(towingActorOf(actor)||actor.system.tow?.carriedBy)?0:movementSchedule(actor.system.speed)[state.phase-1]-localState(actor,state).spent;
+const movementLeft=(actor,state)=>actor.type==="driver"?pedestrianAllowance(actor.system,state,{halved:carriesPortableFlamethrower(actor.items.contents)})-pedestrianSpent(actor.system,state):(towingActorOf(actor)||carriedByActor(actor))?0:movementSchedule(actor.system.speed)[state.phase-1]-localState(actor,state).spent;
 // Car Wars dice are d6s. The one exception is the plain percentile roll for
 // a rule stated as a percentage chance (the portable-shop part search, p. 59).
 function validateRollFormula(formula) {
@@ -1737,12 +1737,12 @@ export function takeoffMarkerAngle(token) {
   try{const ramp=token?rampUnder(token,{tokenPose}):null;return ramp&&!ramp.conflict&&ramp.angle!=null?ramp.angle:"";}catch{return "";}
 }
 // Whether a vehicle has finished the movement it has in this phase (one with none has).
-const movedThisPhase=(actor,state)=>{if(towingActorOf(actor)||actor.system.tow?.carriedBy)return true;const {turnState={},speed}=actor.system;return (turnState.phase===phaseKey(state)?turnState.spent??0:0)>=movementSchedule(speed)[state.phase-1]-1e-8;};
+const movedThisPhase=(actor,state)=>{if(towingActorOf(actor)||carriedByActor(actor))return true;const {turnState={},speed}=actor.system;return (turnState.phase===phaseKey(state)?turnState.spent??0:0)>=movementSchedule(speed)[state.phase-1]-1e-8;};
 // The other vehicles' counters on the scene, for contact: saved shape and elevation, and how high one falling is now.
 // A towing vehicle and its coupled trailer move as one linked rig and do not block each other as obstacles.
 function vehiclesNear(token,state) {
   const partnerUuid=(coupledTrailerActor(token.actor)??towingActorOf(token.actor))?.uuid??null;
-  return token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle"&&other.actor.uuid!==partnerUuid).map(other=>{
+  return token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle"&&other.actor.uuid!==partnerUuid&&!carriedByActor(other.actor)).map(other=>{
     const elevation=counterElevation(other),{turnState={},speed}=other.actor.system;
     let falling;try{falling=readFalling(turnState.falling);}catch{throw new Error(`${other.actor.name}'s saved fall record is unsupported; the GM reviews it before any counter moves past it.`);}
     const allowance=falling?movementSchedule(speed)[state.phase-1]:0,moved=falling&&allowance>0&&turnState.phase===phaseKey(state)?Math.min(1,(turnState.spent??0)/allowance):0;
@@ -1813,7 +1813,7 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
   validateEncounterRules(state.rules);for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
   requireEncounter(actor,state);
   if(towingActorOf(actor))throw new Error("A coupled trailer moves with its towing vehicle and cannot move independently.");
-  if(actor.system.tow?.carriedBy)throw new Error("A vehicle carried aboard a trailer cannot move until unloaded.");
+  if(carriedByActor(actor))throw new Error("A vehicle carried aboard a trailer cannot move until unloaded.");
   if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");
   const orderState={id:state.id,turn:state.turn,phase:state.phase,participants:[...state.participants],nightCombat:state.nightCombat===true},participantReadSet={state:orderState,records:[]};
   const token=await tokenFor(actor,payload.tokenUuid,user),sourceGeometry=readTokenGeometry(token),geometry=tokenPose(token,sourceGeometry),positionProjection=captureTokenPosition(token,geometry),participants=[];
@@ -2140,8 +2140,8 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {imp
   // Item changes of both are kept: what fell from the bed and what the caller saves.
   if(also){const more=also(),items=[...(update.items??[]),...(more.items??[])];Object.assign(update,more,items.length?{items}:{});}
   await stepUpdate(actor,progress,step,update,`${actor.name}: the control check`,undefined,base);
-  const trailerNotes=outcome.crash?.trailerLoose?await applyTable3Detach(actor,outcome.crash,state,{reason:"Crash Table 3 hitch break",heading:seen.heading,now}):[];
   const rigSpill=!braking&&!aloft&&difficulty>=SEMI_FLATBED_SPILL_DIFFICULTY?await coupledFlatbedSpillCheck(actor,difficulty,roll,{designFor,insideCargo,cargoSpacesOf,itemChange,refreshPerformance:refreshInstalledPerformance}):"";
+  const trailerNotes=outcome.crash?.trailerLoose?await applyTable3Detach(actor,outcome.crash,state,{reason:"Crash Table 3 hitch break",heading:seen.heading,now}):[];
   return `${outcome.summary}${spill?.summary??""}${rigSpill}${trailerNotes.length?`; ${trailerNotes.join("; ")}`:""}`;
 }
 
@@ -3806,7 +3806,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="coupleTrailer")return coupleTrailer(actor,payload,encounter(),user,{owned,designFor,singleCounter,tokenPose,updatePose,refreshPerformance:refreshInstalledPerformance});
   if(action==="releaseTrailer")return releaseTrailer(actor,payload,encounter(),user,{owned,requireEncounter,crewActor,barredPassenger,turnKey,travelHeading:a=>headingOfTravel(a),roll,damageVehicle,refreshPerformance:refreshInstalledPerformance});
   if(action==="damageHitch"){requireGM(user);return damageHitch(actor,payload,encounter(),user,{requireGM,owned,travelHeading:a=>headingOfTravel(a),roll,damageVehicle,refreshPerformance:refreshInstalledPerformance});}
-  if(RIG_ACTIONS.includes(action))return rigAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,crewActor,barredPassenger,turnKey,travelHeading:a=>headingOfTravel(a),roll,damageVehicle,designFor,refreshPerformance:refreshInstalledPerformance});
+  if(RIG_ACTIONS.includes(action))return rigAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,crewActor,barredPassenger,turnKey,travelHeading:a=>headingOfTravel(a),roll,damageVehicle,designFor,encounterCounter,tokenPose,updatePose,refreshPerformance:refreshInstalledPerformance});
   if(BOAT_ACTIONS.includes(action))return boatAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,turnKey,crewActor,barredPassenger,roll,saveEncounter,rejectionText,designFor});
   if(HOVER_ACTIONS.includes(action))return hoverAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,turnKey,crewActor,roll,counter:veh=>encounterCounters(veh,encounter())[0]??encounterCounter(veh),pilotSkill:(veh,person)=>driverAbility(veh,person).skill,motiveCheck:veh=>{if(!installedWorking(veh.items.contents,"plant")||motiveSupply(veh.system,veh.items.contents)<=0||veh.system.ignition?.running===false)return "Acceleration requires a running operational power unit with fuel remaining.";return engineAccelerationRefusal(veh.items.contents)||"";}});
   if(action==="fallPerson")return gmFall(actor,payload,encounter(),user,pedestrianDeps());
@@ -5179,7 +5179,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
   if(!missile&&data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("A detached sidecar's weapons cannot fire.");
   if(!missile&&isSemiTrailer(actor.system.design?.body)&&!isFullTrailer(actor.system.design)&&actor.system.tow?.loose&&actor.system.speed!==0)throw new Error("A moving loose semi-trailer cannot fire weapons.");
-  if(!missile&&actor.system.tow?.carriedBy)throw new Error("A vehicle carried aboard a trailer cannot fire weapons until unloaded.");
+  if(!missile&&carriedByActor(actor))throw new Error("A vehicle carried aboard a trailer cannot fire weapons until unloaded.");
   if(data.automatic&&!automatic)throw new Error("This weapon fires automatically at its scheduled time.");
   const energy=data.kind==="laser";
   if(!missile){requireWeaponPower(actor,data);requireWeaponMount(actor.items.contents,data,actor.system,state);requireLegalCorner(actor,data);}
@@ -5227,6 +5227,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const pedestrian=!ground&&target?.actor?.type==="driver",posture=pedestrian?pedestrianPosture(target,{tokenPose}):{blocked:false,modifier:0};
   if(!ground&&(!target||target.documentName!=="Token"||!["vehicle","driver"].includes(target.actor?.type)||target.parent.id!==source.parent.id||target.id===source.id||(pedestrian&&(target.actor.system.onFoot===false||!state.participants.includes(target.actor.uuid)))))throw new Error("Target another vehicle or participating pedestrian in the same scene.");
   const targetActor=ground?null:target.actor;
+  if(!ground&&!pedestrian&&carriedByActor(targetActor))throw new Error("A vehicle carried aboard a trailer cannot be targeted directly.");
   if(pedestrian&&posture.blocked)throw new Error("The pedestrian is fully protected by cover.");
   if(pedestrian&&!["body","pedestrian"].includes(payload.targetType??"body"))throw new Error("Select the pedestrian rather than a vehicle part.");
   if(!pedestrian&&payload.targetType==="pedestrian")throw new Error("Select an on-foot pedestrian target.");

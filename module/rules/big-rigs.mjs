@@ -253,9 +253,8 @@ export function rigRecordChanged(design,record={}) {
     ||(isSemiFlatbed(design?.body)&&now.bedBox!==Boolean(record.bedBox));
 }
 export function semiTankerLocationMeetsMinimum(plastic=0,metal=0) {
-  finite(plastic,"Plastic armor",{min:0,integer:true});
-  finite(metal,"Metal armor",{min:0,integer:true});
-  return plastic>=SEMI_TANKER_MIN_PLASTIC||metal>=SEMI_TANKER_MIN_METAL||(plastic+metal*5)>=SEMI_TANKER_MIN_PLASTIC;
+  const p=finite(plastic??0,"Plastic armor",{min:0,integer:true}),m=finite(metal??0,"Metal armor",{min:0,integer:true});
+  return p>=SEMI_TANKER_MIN_PLASTIC||m>=SEMI_TANKER_MIN_METAL||(p+m*5)>=SEMI_TANKER_MIN_PLASTIC;
 }
 const kept=(offered,current)=>current===undefined||current===""||offered.includes(current)?[...offered]:[...offered,current];
 export function tractorDesignerChoices(design={}) {

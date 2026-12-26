@@ -7,6 +7,8 @@ import {
   looseBigTrailerImpactFormula,semiFlatbedSpill,semiFlatbedSpillChance,vehicleCargoSpaces
 } from "../rules/big-rigs.mjs";
 import {SIDECAR_FRAMES} from "../rules/cycles-trikes.mjs";
+import {counterPoint} from "../rules/geometry.mjs";
+import {coupledTrailerPose} from "../rules/trailer-movement.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {conscious,controlsAvailable} from "../rules/personal-effects.mjs";
 import {choice,finite} from "../rules/validation.mjs";
@@ -18,6 +20,14 @@ import {rollBigTrailerCT2} from "./rig-tow.mjs";
 const replace=v=>new foundry.data.operators.ForcedReplacement(v);
 const clearOp=()=>replace(null);
 export const RIG_ACTIONS=Object.freeze(["damageFifthWheel","toggleWindjammer","toggleAssaultRamp","rampCargo"]);
+
+/** Active carrier actor for a vehicle loaded via rampCargo, or null if unloaded or stale. */
+export function carriedByActor(actor) {
+  const uuid=actor?.type==="vehicle"?actor.system?.tow?.carriedBy:"";
+  if(!uuid||uuid===actor.uuid)return null;
+  const carrier=foundry.utils.fromUuidSync?.(uuid)??game.actors?.find?.(a=>a.uuid===uuid)??null;
+  return carrier?.type==="vehicle"&&(carrier.system?.tow?.carriedVehicles??[]).some(e=>e.uuid===actor.uuid)?carrier:null;
+}
 
 function requireActorCrew(actor,payload,state,deps,what) {
   const person=deps.crewActor(actor,payload.person,"driver");
@@ -139,6 +149,7 @@ export async function rampCargo(actor,payload,state,user,deps) {
   if(state.active&&!d.wheelRamps&&!openAssault)throw new Error("Drop the assault ramp open before loading or unloading a vehicle in play.");
   const carried=Array.isArray(actor.system.tow?.carriedVehicles)?structuredClone(actor.system.tow.carriedVehicles):[],prior=structuredClone(carried);
   const refresh=async()=>{await deps.refreshPerformance(actor);const tr=towingActorOf(actor);if(tr)await deps.refreshPerformance(tr);};
+  const tokOf=a=>{try{return deps.encounterCounter?.(a)??null;}catch{return null;}};
   if(mode==="unload") {
     const uuid=String(payload.vehicleUuid||""),idx=carried.findIndex(e=>e.uuid===uuid);
     if(idx<0)throw new Error("Choose a vehicle currently carried aboard this trailer.");
@@ -148,6 +159,12 @@ export async function rampCargo(actor,payload,state,user,deps) {
     const cargo=await fromUuid(uuid);
     if(cargo?.type==="vehicle"&&cargo.system.tow?.carriedBy===actor.uuid) {
       if(!(await confirmedWrite(()=>cargo.update({"system.tow.carriedBy":""}),()=>!cargo.system.tow?.carriedBy)).saved){await actor.update({"system.tow.carriedVehicles":replace(prior)}).catch(()=>{});throw new Error("Unloading failed: carried vehicle record was not updated; carrier restored.");}
+      const cTok=tokOf(actor),vTok=tokOf(cargo);
+      if(cTok&&vTok&&cTok.parent===vTok.parent&&deps.tokenPose&&deps.updatePose) {
+        const a=deps.tokenPose(cTok),b=deps.tokenPose(vTok);
+        await deps.updatePose(vTok,coupledTrailerPose(a.pose,a.length,b.length,{tongueLength:0.25}),a.scale);
+        await vTok.update({hidden:false});
+      } else if(vTok)await vTok.update({hidden:false});
     }
     await refresh();
     return `${actor.name}: unloaded ${removed.name} (${removed.spaces} spaces, ${removed.weight} lb).`;
@@ -158,16 +175,23 @@ export async function rampCargo(actor,payload,state,user,deps) {
   if(isTractorBody(cargo.system.design?.body)||isSemiTrailer(cargo.system.design?.body))throw new Error("A tractor or 40-foot trailer cannot be loaded as vehicle cargo.");
   if(!cargo.testUserPermission(user,"OWNER"))throw new Error("You must own the vehicle being loaded.");
   if(carried.some(e=>e.uuid===cargo.uuid))throw new Error(`${cargo.name} is already loaded aboard ${actor.name}.`);
-  const holder=cargo.system.tow?.carriedBy?(foundry.utils.fromUuidSync?.(cargo.system.tow.carriedBy)??game.actors?.find?.(a=>a.uuid===cargo.system.tow.carriedBy)):null;
-  if(holder&&holder.uuid!==actor.uuid&&(holder.system.tow?.carriedVehicles??[]).some(e=>e.uuid===cargo.uuid))throw new Error(`${cargo.name} is already loaded aboard ${holder.name}.`);
+  const holder=carriedByActor(cargo);
+  if(holder&&holder.uuid!==actor.uuid)throw new Error(`${cargo.name} is already loaded aboard ${holder.name}.`);
   if(coupledTrailerActor(cargo)||towingActorOf(cargo))throw new Error("Uncouple a vehicle before loading it as cargo.");
   if(state.active&&(Math.abs(actor.system.speed??0)>0||Math.abs(cargo.system.speed??0)>0))throw new Error("Both the carrier and the vehicle being loaded must be stopped to load in play.");
+  const cTok=tokOf(actor),vTok=tokOf(cargo);
+  if(state.active&&cTok&&vTok&&deps.tokenPose) {
+    if(cTok.parent!==vTok.parent)throw new Error("Move the vehicle to the same scene as the carrier before loading in play.");
+    const a=deps.tokenPose(cTok),b=deps.tokenPose(vTok),ramp=counterPoint(a.pose,-a.length/2,0);
+    if(Math.hypot(b.pose.x-ramp.x,b.pose.y-ramp.y)>2+b.length/2)throw new Error("Move the vehicle within reach of the carrier's rear ramp before loading in play.");
+  }
   const cs=deps.designFor(cargo),cd=cargo.system.design??{};
   const spaces=vehicleCargoSpaces({body:cd.body,spaces:cs.spaces,sidecar:Boolean(cd.sidecar),sidecarSpaces:cd.sidecar?(SIDECAR_FRAMES[cd.sidecar]?.spaces??2):0});
   const carrier=deps.designFor(actor),free=carrier.spaces-carrier.usedSpaces-carrier.cargoUsed;
   if(!isSemiFlatbed(d.body)&&spaces>free)throw new Error(`${cargo.name} requires ${spaces} cargo spaces, but ${actor.name} has only ${Math.max(0,free)} free.`);
   if(!(await confirmedWrite(()=>actor.update({"system.tow.carriedVehicles":replace([...carried,{uuid:cargo.uuid,name:cargo.name,body:cd.body,spaces,weight:cs.weight}])}),()=>(actor.system.tow?.carriedVehicles??[]).some(e=>e.uuid===cargo.uuid))).saved)throw new Error("Loading failed: carrier record was not saved.");
   if(!(await confirmedWrite(()=>cargo.update({"system.tow.carriedBy":actor.uuid,"system.speed":0}),()=>cargo.system.tow?.carriedBy===actor.uuid)).saved){await actor.update({"system.tow.carriedVehicles":replace(prior)}).catch(()=>{});throw new Error("Loading failed: carried vehicle record was not saved; carrier restored.");}
+  if(vTok)await vTok.update({hidden:true});
   await refresh();
   return `${actor.name}: loaded ${cargo.name} (${spaces} spaces, ${cs.weight} lb)${isSemiFlatbed(d.body)&&spaces>free?" (flatbed overloaded)":""}.`;
 }
