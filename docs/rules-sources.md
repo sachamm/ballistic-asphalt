@@ -11218,7 +11218,7 @@ recommendation on edge cases.*
      half of a bus or a trailer only.
 
 **Not built, before a truck can be offered.**
-- The designer and sheet controls, and the paid services for a truck's tires, plant and bed.
+- Paid services for a truck's tires, plant and bed (tracked in PR #682) and live Foundry v14 verification on `#186`.
 
 ## Ten-wheel trucks under fire and in a crash, December 25, 2026 (Issue #28)
 
@@ -11350,6 +11350,26 @@ Tests: `tests/bus-construction.test.mjs`, `tests/truck-construction.test.mjs`, `
      mount on the cab front, roll cages count the cab's six faces, and car-top carriers, cargo racks, active
      suspension, braking computer, overdrive, heavy-duty transmission, cycle blades and truck-engine boost bottles
      remain refused.
+
+## Truck designer and sheet controls, December 26, 2026 (Issue #28)
+
+Compendium 1990 pp. 60-62. Trucks stay unoffered (`TRUCKS_OFFERED`) until paid services and `#186` live Foundry v14
+checks pass.
+
+Rules: `module/rules/oversized.mjs` (`truckDesignerChoices`, `TRUCK_DESIGN_FLAGS`).
+Sheet & template: `module/sheets/record-sheet.mjs`, `module/sheets/design-totals.mjs`, `templates/record-sheet.hbs`,
+`lang/en.json` (`BA.ArmorTruck`, `BA.ArmorBedBox`), `scripts/rendered-sheet/fixtures.mjs`.
+Tests: `tests/truck-designer.test.mjs`, `tests/bus-designer.test.mjs`.
+
+218. *Truck designer and sheet controls.* `truckDesignerChoices` provides the oversized chassis, suspension, truck
+     plant/engine, load bed (`""` bare cab plus all five beds in `TRUCK_BEDS`), 10-wheel limit, and truck flags
+     (`cabDoors`, `bedBox`). On a truck sheet, `vehicleGroups` renders all twelve cab/bed armor places
+     (`BA.ArmorTruck.*`) plus the six `bedBoxArmor` places (`BA.ArmorBedBox.*`) when an open-bed armored box is
+     fitted; `facings`, `targetFacings`, `personalBackHalves`, `collisionFacings`, and `serviceTargets` use
+     `placeLabel` and expose `cabBack`, `bedFront`, `bedBox` target options, and `armorSections` (including `bedBox`).
+     In active encounters, tipping-bed trucks expose cab `tipBed` controls (`raise`/`lower`/`stop`) and on-foot
+     characters in a world with a tipping truck expose bed-side `tipBed` controls. `plantPurchaseOffer` uses
+     `isOversizedBody` so trucks list truck plants and engines for replacement.
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 

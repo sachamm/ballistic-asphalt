@@ -36,6 +36,16 @@
       "top": "Front top armor", "underbody": "Front underbody armor", "leftBack": "Back left armor",
       "rightBack": "Back right armor", "topBack": "Back top armor", "underbodyBack": "Back underbody armor"
     },
+    "ArmorTruck": {
+      "front": "Cab front armor", "left": "Cab left armor", "right": "Cab right armor",
+      "top": "Cab top armor", "underbody": "Cab underbody armor", "cabBack": "Cab back armor",
+      "bedFront": "Bed front armor", "leftBack": "Bed left armor", "rightBack": "Bed right armor",
+      "topBack": "Bed top armor", "underbodyBack": "Bed underbody armor", "rear": "Bed back armor"
+    },
+    "ArmorBedBox": {
+      "front": "Armored box front armor", "rear": "Armored box rear armor", "left": "Armored box left armor",
+      "right": "Armored box right armor", "top": "Armored box top armor", "underbody": "Armored box underbody armor"
+    },
     "PowerPlant": {
       "car1": "Small", "car2": "Medium", "car3": "Large", "car4": "Super", "car5": "Sport", "car6": "Top-output",
       "cycle1": "Small cycle", "cycle2": "Medium cycle", "cycle3": "Large cycle", "cycle4": "Super cycle", "cycle5": "Super trike"

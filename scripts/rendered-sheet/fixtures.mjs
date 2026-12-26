@@ -69,7 +69,8 @@ export function vehicleEncounter({gm=true}={}) {
     weaponDeclaration:[{text:"Front: one small-bore port."},{text:"Turret: one energy port."}],
     popupTurrets:[{id:"t1",name:"Pop-up turret",raised:false},{id:"t2",name:"Second pop-up turret",raised:true,pending:true}],crewMechanismHelp:{t1:crewHelp("t1"),a1:crewHelp("a1")},
     remoteMineFields:[{id:"m1",label:"Mine field at 14, 9"}],searchlights:[{id:"l1",number:1,name:"Searchlight",condition:"working",last:"tracked Opponent 1"}],
-    guardActuators:[{id:"a1",name:"Front guard pair",configured:true,raised:true}]
+    guardActuators:[{id:"a1",name:"Front guard pair",configured:true,raised:true}],
+    tipper:{percent:29,mode:"raising",spilling:true,status:"Raising (29%, 5 turns to full height); loose cargo spilling out."}
   };
 }
 
@@ -80,6 +81,7 @@ export function vehicleIdle() {
     plantPurchase:{available:false,reason:LONG},plantPurchaseHelpId:id("plant-help"),tireChange:{types:options("Standard","Solid"),options:[{key:"steelbelted",label:"Steelbelting",checked:true}],quote:"Four tires: $1,600."},
     suspensionUpgrade:null,sidecarRemoval:{refusal:LONG},sidecarRemovalHelpId:id("sidecar-help"),serviceHelpId:id("service-help"),
     service:{minutes:90,armorStock:[{facing:"front",layer:"plastic",remainingPoints:3,totalPoints:6,purchaseCost:120,stockId:"k1"}],log:[{operation:"repair",target:"Front armor",success:true,minutes:30,cost:50}],replacements:[{name:"Rocket launcher"}],salvaged:[{name:"Rear spare",tireSpec:{size:"midsize"},carried:true,system:{durability:{value:4,max:6}},inventoryId:"i3",sale:{refusal:"Unload the spare before selling it."}},{name:"Spare tire",system:{durability:{value:4,max:9}},purchaseCost:200,inventoryId:"i1",transfer:true,sale:{refusal:"A transfer is unfinished."}},{name:"Laser",system:{durability:{value:2,max:2}},inventoryId:"i2",sale:{price:1500}}]},
+    armorSections:[{value:"body",label:"Vehicle body"},{value:"bedBox",label:"Open-bed armored box (6 base facings)"}],tipper:null,
     mechanics:[{id:"p1",name:"Synthetic mechanic"}],serviceTargets:options("Front armor","Machine gun"),serviceDestinations:options("Parts inventory"),armorTypeChange:{types:options("Fireproof"),text:"Changing costs $900."},metalFinishChange:null,
     equipment:view.equipment.map(item=>({...item,aimingAid:item.id==="w2",aimingSummary:"Aided by the gunner",aimingPeople:options("Synthetic gunner"),linkChoices:[{value:"w1",label:"Machine gun (front)",checked:true},{value:"w2",label:"Laser (turret)"}],paidHardware:[{hardware:"switch",label:"magazine switch",total:250}]})),
     safetySeats:[{id:"s1",name:"Impact seat",occupant:"Synthetic driver",harness:true,people:options("Synthetic driver")}],wheelguards:[{id:"g1",name:"Wheelguard",corner:"front left",remaining:4,plastic:4,metal:0,positions:options("Front left","Front right")}],
@@ -98,7 +100,7 @@ export function characterEncounter({gm=true}={}) {
     pedestrianDirections:[{dx:0,dy:-1,label:"north"},{dx:1,dy:-1,label:"north-east"},{dx:1,dy:0,label:"east"},{dx:1,dy:1,label:"south-east"},{dx:0,dy:1,label:"south"},{dx:-1,dy:1,label:"south-west"},{dx:-1,dy:0,label:"west"},{dx:-1,dy:-1,label:"north-west"}],
     pedestrianTerrain:"Standing in rubble: one square a turn.",personalCoverChoices:options("None","Soft cover","Hard cover"),
     obstacleCarry:{carrying:"",pickUpUnavailable:LONG,pickUpHelpId:id("pick-up-help"),resuming:true,resumeName:"Crate",choices:[{sceneId:"s",id:"r1",label:"Crate at 4.125, 6.125"}],cancellable:[{entryId:"e1",label:"Crate"}],adoptable:[{entryId:"e2",label:"Drum"}],reconcilable:[{entryId:"e3",label:"Barrel"}]},
-    boardingSeatHelpId:id("seat-help"),boardingDoorHelpId:id("door-help"),boardingJumpHelpId:id("jump-help"),pickingUpCycle:true,boardingPending:"Entering the reserved seat: 3 phases left.",driverExitHelpId:id("exit-help"),
+    boardingSeatHelpId:id("seat-help"),boardingDoorHelpId:id("door-help"),boardingJumpHelpId:id("jump-help"),pickingUpCycle:true,boardingPending:"Entering the reserved seat: 3 phases left.",driverExitHelpId:id("exit-help"),tipperOutside:true,
     utilityCommandHelp:{ignition:{vehicleName:"Synthetic car",startUnavailable:LONG,startHelpId:id("ignition-start"),stopUnavailable:"It is not running.",stopHelpId:id("ignition-stop")},extinguishers:{x1:{useHelpId:id("extinguisher-help"),useUnavailable:"No burning vehicle is in reach."}}},
     personalVisionStatus:{night:"−3",paint:"none",gasProtected:true},personalLoad:5,personalCapacity:6,
     attackInputErrors:errors(["pedestrianSpeed","exitSquareX","exitSquareY","personalTire","personalSearchlight","personalModifier","grenadeX","grenadeY","grenadeModifier","grenadeDelay","injuryAmount"]),

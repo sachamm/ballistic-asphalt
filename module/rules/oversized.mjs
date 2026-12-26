@@ -87,7 +87,7 @@ export const BUS_PASSENGER_WEIGHT=200;
 export const isBusBody=body=>Object.hasOwn(BUS_BODIES,body);
 export const isTruckPlant=plant=>Object.hasOwn(TRUCK_PLANTS,plant);
 // Whether the designer offers the bus bodies. All three buses are offered together (Sacha's ruling, 2026-12-25;
-// Q175 enabled after live Foundry v14 checks passed on #186 comment 8087688347). Weapon pods on a bus remain refused.
+// Q175 enabled after live Foundry v14 checks passed on #186 comment 8087688347).
 export const BUSES_OFFERED=true;
 // Our own names for the bodies and the plants.
 export const BUS_BODY_NAMES=Object.freeze({minibus:"minibus",bus30:"30-foot bus",bus40:"40-foot bus"});
@@ -109,6 +109,13 @@ export function busDesignerChoices(design={}) {
   if(!isBusBody(design.body))throw new RangeError(`Not a bus body: ${design.body}`);
   return {chassis:kept(BUS_CHASSIS,design.chassis),suspension:kept(["heavy"],design.suspension),plant:kept([...Object.keys(TRUCK_PLANTS),...Object.keys(TRUCK_GAS_ENGINES)],design.plant),
     flag:name=>BUS_DESIGN_FLAGS.includes(name)||Boolean(design[name]),wheels:OVERSIZED_WHEELS};
+}
+export const TRUCK_DESIGN_FLAGS=Object.freeze([...BUS_DESIGN_FLAGS,"cabDoors","bedBox"]);
+export function truckDesignerChoices(design={}) {
+  if(!isTruckCab(design.body))throw new RangeError(`Not a truck cab: ${design.body}`);
+  return {chassis:kept(BUS_CHASSIS,design.chassis),suspension:kept(["heavy"],design.suspension),plant:kept([...Object.keys(TRUCK_PLANTS),...Object.keys(TRUCK_GAS_ENGINES)],design.plant),
+    bed:kept(["",...Object.keys(TRUCK_BEDS)],design.bed??""),
+    flag:name=>TRUCK_DESIGN_FLAGS.includes(name)||Boolean(design[name]),wheels:OVERSIZED_WHEELS};
 }
 export const isTruckCab=body=>Object.hasOwn(TRUCK_CABS,body);
 // A ten-wheel truck that loses control braking goes to the second crash table, not the first (p. 18).
