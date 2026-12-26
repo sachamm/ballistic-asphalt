@@ -18,6 +18,7 @@ import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
 import {levelWith,planNextTarget,requireBuildingScenario} from "./missed-shots.mjs";
 import { flareRecord, flareBurning, flareCenter, FLARE_RADIUS, areaLightShell, areaLightRecord } from "../rules/flares.mjs";
 import { flameSmoke, makesFlameSmoke } from "../rules/flame-smoke.mjs";
+import {CORNERS,cornerDrop,cornerErrors,cornerStream,isCorner,rearCorner,weaponOnFace} from "../rules/corner-mounts.mjs";
 import { smokeLine, smokeLineLength, smokeLineKind, cloudStreamer, SMOKE_COUNTER_LENGTH, SMOKE_COUNTER_WIDTH } from "../rules/smoke-rockets.mjs";
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, fireproofLessFor, fireTakes, onFootDamage, trainingRound, sustainedLimit, nextSustained, damageLayers,interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
 import {RECORD_FACINGS,TRUCK_CAB_SHARE,counterFace,counterLayout,contactPlace,isBedFacing,isEndFacing,isTruckBody,mountLayout,placeLabel,sectionOpposite,bodyFacings,facingHalf,facingLabel,isLongBody,isBackHalf,oppositeFacing,facingSurface,longAimModifier,longDefaultPlace,longPlaceVisible,longCounterOffset} from "../rules/armor-locations.mjs";
@@ -2191,9 +2192,10 @@ function hitInputs(actor,hit,state) {
   if(hit.bedBox===true) {
     if(!truck||data.design.bed!=="open"||!data.design.bedBox)throw new Error("This vehicle has no armored box on an open bed.");
     const boxSide=choice(counterFace(hit.side??"rear"),FACINGS,"armored box facing"),boxOpp=OPPOSITE_FACE[boxSide];
-    const boxWeapons=installed.filter(item=>item.type==="weapon"&&!isDischarger(item.system)&&!podded(item)&&isBedFacing(item.system.mount));
-    const onBox=face=>boxWeapons.filter(item=>counterFace(item.system.mount)===face).map(component);
-    const middle=boxWeapons.filter(item=>{const f=counterFace(item.system.mount);return f!==boxSide&&f!==boxOpp;}).map(component);
+    const boxWeapons=installed.filter(item=>item.type==="weapon"&&!isDischarger(item.system)&&!podded(item)&&(isBedFacing(item.system.mount)||rearCorner(item.system.mount)));
+    const onFace=(item,face)=>weaponOnFace(counterFace(item.system.mount),face);
+    const onBox=face=>boxWeapons.filter(item=>onFace(item,face)).map(component);
+    const middle=boxWeapons.filter(item=>!onFace(item,boxSide)&&!onFace(item,boxOpp)).map(component);
     const boxFace=f=>({plastic:data.bedBoxArmor?.[f]?.value??0,metal:data.bedBoxArmor?.[f]?.metal??0,metalMax:data.bedBoxArmor?.[f]?.metalMax??0});
     return {side:boxSide,opposite:boxOpp,bedBox:true,open:false,armorType:data.design.armorType,tireFireproof:Boolean(data.design.tireFireproof),metalFinish:data.design.metalFinish,
       faces:{[boxSide]:boxFace(boxSide),[boxOpp]:boxFace(boxOpp)},
@@ -2206,7 +2208,7 @@ function hitInputs(actor,hit,state) {
   const surface=facingSurface(side);
   // A discharger is outside the armor (Compendium 1990 p. 85): it is never a component a penetrating hit reaches.
   // A weapon in a pod is outside the armor too (p. 83): it is reached through its pod, never from inside.
-  const weapons=mount=>installed.filter(item=>item.type==="weapon"&&item.system.mount===mount&&!isDischarger(item.system)&&!podded(item)).map(component);
+  const weapons=mount=>installed.filter(item=>item.type==="weapon"&&weaponOnFace(item.system.mount,mount,data.design.body)&&!isDischarger(item.system)&&!podded(item)).map(component);
   // Enemy fire on a side that carries a pod may strike the pod first: its armor, then its weapons, then the side.
   // A collision on that side, and a shot aimed at the pod that hits, always strike it: no die. A roll has already torn
   // off the pods on the side that lands.
@@ -3945,8 +3947,13 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="automatic") {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon")throw new Error("Choose a weapon.");
     if(isTurretMount(weapon.system.mount)&&!weapon.system.automatic)throw new Error("A turret cannot use automatic fire.");
-    // Compendium 1990, p. 79: a streamer on automatic fires at once and then each turn in that same phase. That timing is not built.
-    if(cloudStreamer(weapon.system)&&!weapon.system.automatic)throw new Error("A gas streamer's automatic fire is not supported yet; fire it by hand.");
+    // Compendium 1990 pp. 33, 79. Check the immediate shot before spending the action.
+    if(!weapon.system.automatic)requireLegalCorner(actor,weapon.system);
+    const stream=cloudStreamer(weapon.system)&&!weapon.system.automatic;
+    if(stream&&!isCorner(weapon.system.mount))throw new Error("A gas streamer's automatic fire is not supported yet outside a corner. Fire it by hand.");
+    if(stream&&payload.timer!==undefined)throw new Error("A gas streamer fires immediately and cannot use a timer.");
+    const source=stream?await tokenFor(actor,payload.tokenUuid,user):null;
+    if(stream)planAutomaticShot(actor,weapon,state,user,source);
     // Neither has an automatic shot: a shell has no line to fire along, and thrown mines need a chosen square (Compendium 1990, p. 77).
     if(areaLightShell(weapon.system)&&!weapon.system.automatic)throw new Error("An illumination launcher is fired by hand, not on automatic.");
     if(thrownMine(weapon.system)&&!weapon.system.automatic)throw new Error("A mine thrower is fired by hand at a chosen square, not on automatic.");
@@ -3964,13 +3971,23 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     const person=crewActor(actor,payload.person,"driver");if(person.system.lastFired===turnKey(state))throw new Error("This crew member has already acted this turn.");
     // The weapon (an Item of the vehicle) and the crew member's action are two documents: each is read back, the weapon first, and it is
     // switched back if the action cannot be recorded (#35), as for a turret or wheelguard operation.
-    const before={timer:clone(weapon.system.timer??idleTimer()),automatic:weapon.system.automatic===true,sustained:weapon.system.sustained??0,lastTarget:weapon.system.lastTarget??"",range:weapon.system.automaticGroundRange},next=!before.automatic,key=turnKey(state);
+    const before={timer:clone(weapon.system.timer??idleTimer()),automatic:weapon.system.automatic===true,sustained:weapon.system.sustained??0,lastTarget:weapon.system.lastTarget??"",range:weapon.system.automaticGroundRange,phase:weapon.system.streamerPhase??0},next=!before.automatic,key=turnKey(state);
     await startCrewOperation({name:`${weapon.name} (automatic fire)`,
-      start:()=>weapon.update({"system.timer":timer,"system.automatic":next,"system.sustained":0,"system.lastTarget":"",...(groundRange===undefined?{}:{"system.automaticGroundRange":groundRange})}),
-      started:()=>weapon.system.automatic===next&&sameValue(weapon.system.timer,timer)&&(groundRange===undefined||weapon.system.automaticGroundRange===groundRange),
-      cancel:()=>weapon.update({"system.timer":before.timer,"system.automatic":before.automatic,"system.sustained":before.sustained,"system.lastTarget":before.lastTarget,...(groundRange===undefined||before.range===undefined?{}:{"system.automaticGroundRange":before.range})}),
-      idle:()=>weapon.system.automatic===before.automatic&&sameValue(weapon.system.timer,before.timer),
+      start:()=>weapon.update({"system.timer":timer,"system.automatic":next,...(stream?{"system.streamerPhase":state.phase}:{}),"system.sustained":0,"system.lastTarget":"",...(groundRange===undefined?{}:{"system.automaticGroundRange":groundRange})}),
+      started:()=>weapon.system.automatic===next&&(!stream||weapon.system.streamerPhase===state.phase)&&sameValue(weapon.system.timer,timer)&&(groundRange===undefined||weapon.system.automaticGroundRange===groundRange),
+      cancel:()=>weapon.update({"system.timer":before.timer,"system.automatic":before.automatic,...(stream?{"system.streamerPhase":before.phase}:{}),"system.sustained":before.sustained,"system.lastTarget":before.lastTarget,...(groundRange===undefined||before.range===undefined?{}:{"system.automaticGroundRange":before.range})}),
+      idle:()=>weapon.system.automatic===before.automatic&&(!stream||weapon.system.streamerPhase===before.phase)&&sameValue(weapon.system.timer,before.timer),
       spend:()=>person.update({"system.lastFired":key}),spent:()=>person.system.lastFired===key});
+    if(stream) {
+      const plan=()=>{
+        if(!weapon.system.automatic||!cloudStreamer(weapon.system)||!isCorner(weapon.system.mount)||weapon.system.streamerPhase!==state.phase||
+           actor.items.get(weapon.id)!==weapon||foundry.utils.fromUuidSync(source.uuid)!==source)
+          throw new Error("The streamer or its counter changed");
+        return planAutomaticShot(actor,weapon,state,user,source);
+      };
+      const reports=await fireScheduled(actor,weapon,plan,plan,state,{scheduledAuto:true});
+      return weapon.name+": automatic fire enabled in phase "+state.phase+". "+reports.join(" ");
+    }
     if(timer.device)return `${weapon.name}: automatic fire programmed. ${timerText(timer)}.`;
     return `${weapon.name}: automatic fire ${next?"enabled":"disabled"}.`;
   }
@@ -4781,6 +4798,12 @@ async function resolveCrash(actor,payload,state,user) {
 // One shot's aim, read synchronously; `key` is compared before the dice and before the commit.
 // `shared`: one synchronous volley plan's reads, the same for each of its shots: its gunner
 // (already admitted by the plan), settled movement once confirmed, the scene's clouds and obstruction counters.
+function requireLegalCorner(actor,data) {
+  if(!isCorner(data.mount))return;
+  const {body,bed}=actor.system.design;
+  const [error]=cornerErrors(actor.items.contents.filter(item=>item.system.mount===data.mount),body,bed);
+  if(error)throw new Error(error);
+}
 function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,computerOverride,automaticSolution,shared,passed=null,missile=null,radarDirected=false,object=null,salvoArc=null}={},docs=sceneDocs(actor,payload)) {
   // `radarDirected`: the shot is aimed by radar (a radar sensor's automatic targeting), so chaff on its line counts.
   // `missile`: a guided missile in flight, planned from where it is now; its launcher's own state no longer counts.
@@ -4804,7 +4827,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(!missile&&data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("A detached sidecar's weapons cannot fire.");
   if(data.automatic&&!automatic)throw new Error("This weapon fires automatically at its scheduled time.");
   const energy=data.kind==="laser";
-  if(!missile){requireWeaponPower(actor,data);requireWeaponMount(actor.items.contents,data);}
+  if(!missile){requireWeaponPower(actor,data);requireWeaponMount(actor.items.contents,data);requireLegalCorner(actor,data);}
   const guidance=missile?null:guidedMissile(data);
   if(guidance&&automatic)throw new Error("A guided missile is fired by a crew member, not on automatic.");
   if(guidance===RADAR_GUIDED&&jammerOn(actor,state))throw new Error("A radar-guided missile cannot be fired while this vehicle's radar jammer is on.");
@@ -4840,8 +4863,9 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   }
   if(lineCounters) {
     // No target and no to-hit roll: the direction must lie in the weapon's arc (Catalog from Hell 1992, p. 33).
-    const counter=tokenPose(source),laid=smokeLine(counter,point,lineCounters);
-    if(!vehicleArc(counter.pose,point,data.mount,actor.system.design.body,weaponArcOptions(actor,data)))throw new Error(!data.onSidecar&&isTurretMount(data.mount)?turretBlockedMessage(actor.system.design):"The chosen direction is outside the weapon's firing arc.");
+    const counter=tokenPose(source),corner=isCorner(data.mount)?cornerStream(counter,data.mount,point,automatic):null;
+    const laid=smokeLine(counter,corner?.point??point,lineCounters,corner?.origin);
+    if(!corner&&!vehicleArc(counter.pose,point,data.mount,actor.system.design.body,weaponArcOptions(actor,data)))throw new Error(!data.onSidecar&&isTurretMount(data.mount)?turretBlockedMessage(actor.system.design):"The chosen direction is outside the weapon's firing arc.");
     return keyed({round,type:"line",weapon,payload,automatic,source,scale:counter.scale,laid,fieldKind:smokeLineKind(data)});
   }
   const target=ground?{uuid:`ground:${source.parent.id}:${point.x}:${point.y}`,name:`ground (${Number(point.x.toFixed(3))}, ${Number(point.y.toFixed(3))})`,actor:{system:{speed:0}}}:docs.target;
@@ -5388,6 +5412,10 @@ function planAutomaticShot(actor,weapon,state,user,token) {
   const data=weapon.system;
   if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
   if(data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("A detached sidecar's weapons cannot fire.");
+  if(cloudStreamer(data)&&isCorner(data.mount)) {
+    const {point}=cornerStream(tokenPose(token),data.mount,null,true);
+    return aimShot(actor,{itemId:weapon.id,tokenUuid:token.uuid,targetType:"ground",groundX:point.x,groundY:point.y},state,user,{automatic:true},{source:token});
+  }
   const mount={front:0,right:90,rear:180,left:270}[data.mount];
   if(mount===undefined)throw new Error("A turret cannot fire an unaimed fixed-line shot.");
   requireWeaponPower(actor,data);
@@ -6005,7 +6033,7 @@ async function automaticFire(state) {
       weapon.system.location!=="cargo"&&(weapon.system.quantity??1)===1&&!weapon.system.personal&&
       !cloudStreamer(weapon.system)&&!areaLightShell(weapon.system)&&!thrownMine(weapon.system)&&!guidedMissile(weapon.system)&&
       timerDue(weapon.system.timer,operationalItems(actor),state));
-    const eligible=weapon=>timerAllows(weapon)&&!actor.system.destroyed&&actor.items.get(weapon.id)===weapon&&weapon.system.automatic&&weapon.system.durability.value>0&&!isTurretMount(weapon.system.mount)&&weapon.system.kind!=="grenadeLauncher"&&!(weapon.system.onSidecar&&!actor.system.sidecar?.attached);
+    const eligible=weapon=>timerAllows(weapon)&&(!cloudStreamer(weapon.system)||isCorner(weapon.system.mount)&&weapon.system.streamerPhase===state.phase)&&!actor.system.destroyed&&actor.items.get(weapon.id)===weapon&&weapon.system.automatic&&weapon.system.durability.value>0&&!isTurretMount(weapon.system.mount)&&weapon.system.kind!=="grenadeLauncher"&&!(weapon.system.onSidecar&&!actor.system.sidecar?.attached);
     // Its ammunition, power or rockets, read again at the commit as well.
     const ready=weapon=>weapon.system.kind==="laser"?beamPowerWorking(actor.items.contents)&&actor.system.power.value>=shotPower(weapon.system):ammunitionSupply(weapon.system).ammunition.value>0&&!drawRefusal(actor.items.contents,actor.system,weapon.system)&&(!weapon.system.rocketPod||rocketPodSize(weapon.system.durability.value,weapon.system.rockets)>0);
     const dropped=weapon=>DROPPED_KINDS.includes(weapon.system.kind);
@@ -6018,7 +6046,7 @@ async function automaticFire(state) {
         if(ready(weapon)&&weapon.system.lastFired!==phaseKey(state)){const plan=()=>{if(!dropDue())throw new Error("the vehicle's speed no longer drops this phase");return aimDrop(actor,weapon,{tokenUuid:token.uuid},state,game.user,{source:current(weapon)});};reports.push(...await fireScheduled(actor,weapon,plan,plan,state,{scheduledAuto:true}));}
         continue;
       }
-      if(state.phase!==5||weapon.system.lastFired===turnKey(state))continue;
+      if((!cloudStreamer(weapon.system)&&state.phase!==5)||weapon.system.lastFired===turnKey(state))continue;
       if(weapon.system.kind==="projectedSpikes"&&(!Number.isFinite(weapon.system.automaticGroundRange)||weapon.system.automaticGroundRange<0.25||weapon.system.automaticGroundRange>(weapon.system.maxRange??1000))){reports.push(`${actor.name}, ${weapon.name}: automatic fire skipped; configure its fixed ground distance by disabling and enabling automatic mode`);continue;}
       if(weapon.system.burst&&!burstSpecification(weapon.system).radius&&exposedPedestrians(token.parent,state).length){reports.push(`${actor.name}, ${weapon.name}: automatic fire skipped; configure a verified burst radius`);continue;}
       if(!ready(weapon))continue;
@@ -6811,6 +6839,7 @@ async function settleContacts(state,contactTokens) {
 
 // A dropped weapon's placement, read synchronously from its resolved Token.
 function aimDrop(actor,weapon,payload,state,user,docs) {
+  requireLegalCorner(actor,weapon.system);
   // What it drops is its next round's (mixed loads, Compendium 1990 p. 84).
   const {data:fired,round}=firingRound(weapon.system,!weapon.system.automatic&&payload?.roundFor===weapon.id?String(payload.round??""):"",()=>weapon.system);
   if(fired.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("A detached sidecar's weapons cannot fire.");
@@ -6820,13 +6849,16 @@ function aimDrop(actor,weapon,payload,state,user,docs) {
   if(charge){const offset=burstChargeOffset(fired.mount,length,width),at=counterPoint(pose,offset.forward,offset.right);return keyed({round,type:"drop",weapon,token,scale,pose,center:{x:at.x,y:at.y},zoneLength:0,zoneWidth:0,kind,mount:fired.mount,effect:null,inWater:false,waterNames:"",charge});}
   const {length:zoneLength,width:zoneWidth}=droppedFieldSize(fired);
   let mount=fired.automatic?"rear":fired.mount;
-  if(isTurretMount(mount))mount=choice(payload.dropMount??"rear",["front","rear","left","right","top","underbody"],"drop direction");
+  if(isTurretMount(mount))mount=choice(payload.dropMount??"rear",["front","rear","left","right","top","underbody",...CORNERS],"drop direction");
+  const corner=isCorner(fired.mount)?fired.mount:isCorner(mount)?mount:null;
   if(actor.system.speed<0)mount=mount==="front"?"rear":mount==="rear"?"front":mount;
   const stationary=actor.system.speed===0;
   const forward=mount==="rear"?-(length/2+zoneLength/2):mount==="front"?length/2+(stationary?zoneLength/2:-zoneLength/2):stationary?0:-zoneLength/2;
   const lateral=["left","right"].includes(mount)?(mount==="right"?1:-1)*(stationary?width/2+zoneWidth/2:0.25+zoneWidth/2):0;
   // A spike plate comes to rest directly under the vehicle that drops it (Compendium 1990 p. 80).
-  const center=spikePlate(kind,fired.fieldLoad)?{x:pose.x,y:pose.y}:movementPreview(pose,{kind:"drift",distance:Math.abs(forward),reverse:forward<0,drift:lateral});
+  const center=corner?cornerDrop({pose,length,width},corner,actor.system.speed,{length:zoneLength,width:zoneWidth},fired.automatic)
+    :spikePlate(kind,fired.fieldLoad)?{x:pose.x,y:pose.y}
+    :movementPreview(pose,{kind:"drift",distance:Math.abs(forward),reverse:forward<0,drift:lateral});
   // Dropped from a vehicle in flight: nothing lands, and the port is clear of the water below.
   if(airborneDropWasted(localState(actor,state)))return keyed({round,type:"drop",weapon,token,scale,pose,center,zoneLength,zoneWidth,kind,mount,effect:null,inWater:false,waterNames:"",airborne:true});
   // Classic p. 24, with Sacha's rulings of 2026-12-24: smoke and paint work in
@@ -6890,7 +6922,7 @@ function resolveDrop(actor,shot,{port,portDamage,mix=null},state) {
   }
   if(shot.airborne)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped from the airborne vehicle has no effect; no field placed, shot used; ammunition ${weapon.system.ammunition.value}.`};
   if(effect&&!effect.effective)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ammunition ${weapon.system.ammunition.value}.`};
-  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${fieldName} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,fired.fieldLoad)?{load:fieldLoad(fieldKind,fired.fieldLoad)}:{}),...laidClearRecord(fieldKind,shot.mount,actor.uuid),...hazardTiming(fieldKind,state,fired.fieldLoad),...fuseRecord(fired,state),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)&&!fusedLayer(fired)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...beaconRecord(weapon,fired.fieldLoad),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${fieldName} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ammunition ${weapon.system.ammunition.value}.`};
+  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${fieldName} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,fired.fieldLoad)?{load:fieldLoad(fieldKind,fired.fieldLoad)}:{}),...laidClearRecord(fieldKind,isCorner(shot.mount)?"rear":shot.mount,actor.uuid),...hazardTiming(fieldKind,state,fired.fieldLoad),...fuseRecord(fired,state),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)&&!fusedLayer(fired)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...beaconRecord(weapon,fired.fieldLoad),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${fieldName} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ammunition ${weapon.system.ammunition.value}.`};
 }
 
 // The ice a napalm mine's blast melts (Compendium 1990 p. 79): patches within the mine burst's radius of the counter's centre, on a level it reaches.

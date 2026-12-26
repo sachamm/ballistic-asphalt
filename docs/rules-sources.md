@@ -11826,9 +11826,7 @@ gases, where the page lists it.
 - The page prices no glow paint load for the streamer, so none is sold.
 
 **Not built.**
-- Automatic fire. The page has a streamer on automatic fire at once and then once a turn in that same phase, which
-  is not how automatic fire is timed here. The command refuses it for a streamer and says so.
-- Corner mounts (p. 55 allows them for streamers) wait for corner mounts in general.
+- Automatic fire outside corner mounts. See "Corner mounts" below for the timing on a corner.
 - The flame cloud streamer waits for flame clouds (step 7).
 
 Saved worlds are unchanged: `lineKind` is a new weapon field and is blank on every existing weapon.
@@ -11879,7 +11877,7 @@ A discharger is a single charge fixed to the outside of one facing: 5 lb, no spa
 - The flame cloud discharger waits for flame clouds (step 7).
 - The flechette charge and the point-defense charge are grenades with their own burst rules and were not entered
   here; both came later (the dart-burst and close-defense dischargers below).
-- Dischargers on a sidecar are refused. Corner mounts wait for corner mounts in general.
+- Dischargers cannot be installed on a sidecar or at a corner.
 - Larger vehicles than the system has now would hold more on their longer facings by the same rule.
 
 Saved worlds are unchanged: `discharger` is a new weapon flag and is off on every existing weapon. The part
@@ -15192,6 +15190,29 @@ Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Num
 
 Pure rules: `module/rules/personal-rounds.mjs`, `module/rules/folding-stock.mjs`. Service:
 `module/services/folding-stock.mjs`. Tests: `tests/hollow-point-folding-stock.test.mjs`.
+
+## Corner mounts (Compendium, second edition, 1990, pp. 31–33, 54–55, 64 and 79, issue #27)
+
+Checked the printed pages in the external library. The more specific limit on p. 55 applies separately
+to each corner. A car can spend two weapon spaces there. A bus gets four and can use only the back
+corners (p. 64). The same four-space limit applies to oversized truck designs, with rear weapons
+counted in the bed. Truck availability is unchanged. Cycles, sidecars, trikes and water vehicles have none. These are new positions for existing
+items, so the catalogue count stays the same. The weapon's existing mount field records its position.
+A discharger still needs a single facing and a spike plate still goes underneath.
+
+- For damage, the same weapon is exposed behind either adjoining plate. On a long side only the adjoining
+  half counts. A shot uses the normal choice among weapons there and an impact shares damage among them.
+  We count the space at the corner once. Neither adjoining side spends it again.
+- We align the near end of a moving drop with the mounted end of the vehicle, extending opposite its travel.
+  Reversing changes which way it trails. We use edge contact sideways, half an inch between center lines
+  for the ordinary car and field. At rest the two rectangles touch at their corners. A turret can choose
+  the same placement. Automatic drops use the center line behind the moving vehicle, or behind its rear
+  when stopped, even when the port is on a corner.
+- For hand aiming we take the outward quadrant from the port, including the two bounding directions.
+  In automatic mode a corner streamer fires halfway between them (45 degrees). It fires when switched on
+  and again at phase resolution in that phase of each later turn. The new weapon field `streamerPhase`
+  defaults to zero, meaning unscheduled. Timers and automatic fire on other streamer mounts remain outside
+  this change. Live Foundry verification is tracked in #186.
 
 ## Laser targeting scope, riot shield and portable searchlight (Compendium, second edition, 1990, pp. 46–47; issue #27)
 

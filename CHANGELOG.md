@@ -25,6 +25,11 @@
   pedestrians, −1 to hand-weapon fire), and portable searchlight ($100, 2 GE,
   4 seconds full intensity at to-hit 7, $5 recharge).
 
+- Cars can mount dropped weapons and gas streamers at any corner. Buses
+  can use the back two. Damage through either adjoining plate reaches the
+  weapon. Corner streamers can fire on a diagonal automatically, starting
+  immediately and repeating in the same phase each turn.
+
 - Racing slicks fitted to one end only (front pair or rear wheels) on a four-
   or six-wheel vehicle now grant +1 handling class (Compendium, p. 54), with
   off-road terrain taking back that +1.
