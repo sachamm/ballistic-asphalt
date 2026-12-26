@@ -21,8 +21,9 @@ export function ramConcussionOn(){try{return game.settings.get(ID,KEY)===true;}c
 
 // Rolls for one vehicle's people without writing. `hazard` is what a stunned driver adds to its control roll.
 export async function rollRamConcussion({vehicle,people,driverId,sidecarRider,change,phase,roll}) {
-  const target=concussionTarget(change),entries=[];
-  if(!ramConcussionOn()||target<=2)return {entries,hazard:0,report:""};
+  const entries=[],none={entries,hazard:0,report:""};
+  if(!ramConcussionOn())return none;
+  const target=concussionTarget(change);if(target<=2)return none;
   const items=vehicle.items.contents;
   for(const person of people.filter(person=>person.system.health.value>0)) {
     const bonus=concussionBonus({seat:protectedCrew(items,person.id),armor:impactArmorActive(person.system),cage:person.id!==sidecarRider&&installedWorking(items,"rollCage")});

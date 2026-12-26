@@ -46,7 +46,7 @@ test("everyone in both vehicles rolls against the rammer's speed change in a T-b
   turnOn();twoDice(2);const f=await ram(),report=await f.hit(),change=60-f.a.system.speed,target=Math.ceil(change/10);
   assert.ok(target>2);assert.equal((report.match(/2d6 \[/g)??[]).length,3);assert.match(report,new RegExp(`B driver 2d6 .* against ${target}, stunned for 5 phases`));
   assert.deepEqual([f.p,f.g,f.q].map(stun),[5,5,5]);
-  // They can act again when the next turn starts.
+  // Until then they cannot act.
   await assert.rejects(command("speed",f.b,{speed:5}),/cannot act|movement/);
 });
 
