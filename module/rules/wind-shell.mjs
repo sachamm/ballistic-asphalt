@@ -31,6 +31,7 @@ export function windShellHit(design,hit) {
   const fireproofLess = lining ? fireproofLessFor(hit,design.armorType) : 0;
   const armor = penetrateArmor({amount:hit.amount,plastic:lining,laser:hit.laser,
     reflective:design.armorType?.startsWith("reflective"),fireproofLess});
+  // Armor absorption includes damage prevented by the material. Only plasticLoss spends lining DP.
   const reduced = armor.absorbed-armor.plasticLoss;
   const absorbed = armor.plasticLoss+Math.min(dp-lining,armor.remaining);
   return {absorbed,lost:absorbed===dp,remaining:hit.amount-reduced-absorbed,

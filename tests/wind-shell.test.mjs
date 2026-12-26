@@ -145,6 +145,28 @@ test("underbody mine blasts reach the shell but wheel hits and collisions bypass
   }
 });
 
+test("a remote mine spends shell points and still causes a hazard and tire damage",async()=>{
+  const layerDriver=driver("Layer driver"),layer=vehicle("Layer",layerDriver);
+  game.actors.push(layerDriver,layer);
+  const counter=token(layer,0,400,0);
+  canvas.scene=scene;
+  await command("build",layer);
+  await command("preset",layer,{preset:"remoteMine"});
+  const {cycle,targetUuid}=await start({windShellArmor:6});
+  await command("attack",layer,{tokenUuid:counter.uuid,itemId:layer.items.at(-1).id,person:layerDriver.id});
+  const field=scene.drawings[0],target=await fromUuid(targetUuid);
+  target.x=field.x+field.shape.width/2;
+  target.y=field.y+field.shape.height/2;
+  saved.turn+=1;
+  const tire=cycle.system.tires[0].value,handling=cycle.system.handling;
+  await command("detonateMines",layer,{fieldId:field.id,person:layerDriver.id});
+  assert.ok(saved.pending.some(hit=>hit.actorUuid===cycle.uuid&&hit.mine&&hit.side==="underbody"&&hit.amount===6));
+  await command("next");
+  assert.equal(windShellDP(cycle.system.design),2);
+  assert.equal(cycle.system.tires[0].value,tire-3);
+  assert.equal(cycle.system.handling,handling-2);
+});
+
 test("a reflective lining halves laser damage before spending DP and wears out first",async()=>{
   const {cycle}=await start({armorType:"reflective",windShellArmor:4});
   const hit=amount=>command("damage",cycle,{weapon:true,side:"left",amount,laser:true});
