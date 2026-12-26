@@ -119,6 +119,7 @@ import {boxesAboard,boxSentence,burningBoxText,reachableBoxes,struckBoxText} fro
 import {targetStation,damageStation,deployStation} from "./earth-station.mjs";
 import {targetPanel,deployPanels} from "./solar-panel.mjs";
 import {scatteredVolatile} from "../rules/ammo-box.mjs";
+import {takeMagazineFromBox} from "./ammo-box.mjs";
 import {targetCarrier,damageCarrier,configureCarrier} from "./car-top-carrier.mjs";
 import {insideCargo,cargoSpacesOf} from "../rules/cargo-racks.mjs";
 import {endGunnerOrder,linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
@@ -3479,6 +3480,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="changeBackpack")return changeBackpack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="movePersonalStorage")return movePersonalStorage(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll});
   if(action==="takeGrenadeFromBox")return takeGrenadeFromBox(actor,payload,encounter(),user,{assertMovementComplete,refresh:refreshCargoWeight});
+  if(action==="takeMagazineFromBox")return takeMagazineFromBox(actor,payload,encounter(),user,{assertMovementComplete,refresh:refreshCargoWeight});
   if(action==="changePortableKit")return changePortableKit(actor,payload,encounter(),user,{assertMovementComplete});
   if(action==="usePortableExtinguisher")return usePortableExtinguisher(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll});
   if(action==="refillPortableExtinguisher")return refillPortableExtinguisher(actor,payload,encounter(),user);
