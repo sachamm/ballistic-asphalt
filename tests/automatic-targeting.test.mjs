@@ -87,6 +87,23 @@ async function field(inches,{sensor="atadLaser",own=[],theirs=[]}={}) {
   return {p,q,a,b,weapon,source,target,unit:find(a,"atad"),find,place:distance=>{target.y=3000-distance*100;}};
 }
 
+test("an automatic sensor remembers entries while the weapon is concealed",async()=>{
+  const f=await field(20);
+  await command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:5});
+  await command("configureWeaponCover",f.a,{itemId:f.weapon.id,fitted:true});
+  await command("start");
+  f.place(4);
+  await phases(1);
+  await command("moveWeaponCover",f.a,{itemId:f.weapon.id,person:f.p.id,closed:false});
+  await phases(6);
+  assert.equal(f.weapon.system.ammunition.value,20);
+  f.place(20);
+  await phases(1);
+  f.place(4);
+  await phases(1);
+  assert.equal(f.weapon.system.ammunition.value,19);
+});
+
 const ID="ballistic-asphalt";
 function solid(kind,distance,extra={}) {
   const region=new RegionDocument();

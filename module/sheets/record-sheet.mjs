@@ -169,6 +169,7 @@ import {bindBuyListSearches} from "./buy-list-search.mjs";
 import {MAX_FALL_INCHES} from "../rules/jumping.mjs";
 import {gearRefitPlan} from "../rules/gear-refit.mjs";
 import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorFits,componentArmorFitted,componentArmorLeft,componentArmorSet} from "../rules/component-armor.mjs";
+import {COVER_SOURCE,coverFamily,coverCandidate,coverQuote,coverClosed} from "../rules/weapon-covers.mjs";
 import {FIRE_INSULATION_SOURCE,fireInsulated,fireInsulationFits} from "../rules/fire-insulation.mjs";
 import {GUIDANCE_SOURCE,canGuide,canBeGuided,guidingLaser,guidedRocket} from "../rules/laser-guidance.mjs";
 import {HUB_SOURCE,hubRows} from "../rules/armored-hubs.mjs";
@@ -716,6 +717,9 @@ function recordSheet(Base) {
         computerGunnerFire: function(event,target) {return this._command("computerGunnerFire",{itemId:target.dataset.itemId});},
         assignTurretGunner: function(event,target) {return this._command("assignTurretGunner",{itemId:target.dataset.itemId,person:target.closest("li").querySelector('[data-turret-gunner]')?.value??""});},
         configureSeat: function(event,target) {const row=target.closest("li");return this._command("configureSeat",{itemId:target.dataset.itemId,person:row.querySelector('[data-seat-person]')?.value,harness:row.querySelector('[data-seat-harness]')?.checked});},
+        configureWeaponCover: function(event,target) {return this._command("configureWeaponCover",{itemId:target.dataset.itemId,fitted:target.dataset.fitted==="true"});},
+        setWeaponCover: function(event,target) {return this._command("setWeaponCover",{itemId:target.dataset.itemId,closed:target.dataset.closed==="true"});},
+        moveWeaponCover: function(event,target) {return this._command("moveWeaponCover",{itemId:target.dataset.itemId,person:this._input("firer"),closed:target.dataset.closed==="true"});},
         configureFireInsulation: function(event,target) {return this._orderFitting("configureFireInsulation",{itemId:target.dataset.itemId,insulated:target.dataset.insulated==="true"});},
         configureWeaponPods: function(event,target) {const panel=target.closest("section");if(target.dataset.mount==="top")return this._orderFitting("configureWeaponPods",target.dataset.remove?{mount:"top",size:0}:{mount:"top",size:Number(panel.querySelector("[data-top-pod-size]")?.value),armor:Number(panel.querySelector("[data-top-pod-armor]")?.value??0),rocketOnly:Boolean(panel.querySelector("[data-top-pod-rockets]")?.checked),ejection:Boolean(panel.querySelector("[data-top-pod-ejection]")?.checked)});if(target.dataset.remove)return this._orderFitting("configureWeaponPods",{size:0});return this._orderFitting("configureWeaponPods",{size:Number(panel.querySelector("[data-pod-size]")?.value),armor:Number(panel.querySelector("[data-pod-armor]")?.value??0),rocketOnly:Boolean(panel.querySelector("[data-pod-rockets]")?.checked),ejection:Boolean(panel.querySelector("[data-pod-ejection]")?.checked)});},
         podWeapon: function(event,target) {return this._orderFitting("podWeapon",{itemId:target.dataset.itemId,side:target.dataset.side??""});},
@@ -2257,6 +2261,12 @@ function recordSheet(Base) {
         armoredHubs:vehicle&&inspector?(rows=>rows.some(row=>row.fitted)||worldPublications().has(HUB_SOURCE.publication)?rows:[])(hubRows(document.system.design,document.items.contents,ARMOR[document.system.design.armorType]?.[1]??1)):[],
         // Laser guidance (Compendium 1990 p. 83): the vehicle's lasers and rocket weapons, on the same terms.
         laserGuidance:vehicle&&inspector?(rows=>rows.some(row=>row.guided)||worldPublications().has(GUIDANCE_SOURCE.publication)?rows:[])(document.items.filter(item=>item.system.location!=="cargo"&&(canGuide(item)||canBeGuided(item))).map(item=>({id:item.id,name:item.name,laser:canGuide(item),guided:canGuide(item)?guidingLaser(item.system):guidedRocket(item.system)}))):[],
+        // Leave the removal control available when a draft edit invalidates the fitting.
+        weaponCovers:vehicle&&inspector?
+          document.items.filter(item=>item.type==="weapon"&&(item.system.weaponCover
+            ? coverCandidate(item)||(!state.active&&mayAddEquipment(document,game.user))
+            : coverCandidate(item)&&!state.active&&coverFamily(vehicleFamily(document.system.design.body))&&mayAddEquipment(document,game.user)&&worldPublications().has(COVER_SOURCE.publication)))
+            .map(item=>({id:item.id,name:item.name,fitted:Boolean(item.system.weaponCover),canSet:item.system.weaponCover&&coverCandidate(item),closed:coverClosed(item.system),...coverQuote(item.system)})):[],
         // Fire insulation (Compendium 1990 p. 86), on the same terms as component armor.
         fireInsulation:vehicle&&inspector?(rows=>vehicleFamily(document.system.design.body)==="cycle"?rows.filter(row=>row.insulated):rows.some(row=>row.insulated)||worldPublications().has(FIRE_INSULATION_SOURCE.publication)?rows:[])(document.items.filter(item=>item.system.location!=="cargo"&&!item.system.onSidecar&&fireInsulationFits(item)).map(item=>({id:item.id,name:item.name,insulated:fireInsulated(item.system)}))):[],
         wheelguards:vehicle?document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,decoy:item.system.guardFake===true,corner:item.system.guardCorner?`${item.system.guardCorner}${guardsAtPosition(document.system.design,item.system.guardCorner)>1?(guardPair(item)?", back pair":", front pair"):""}`:"Unassigned",plastic:item.system.guardArmor?.max??0,metal:item.system.guardMetal?.max??0,remaining:item.system.guardFake?(item.system.guardArmor?.value?"decoy, whole":"decoy, destroyed"):`${item.system.guardArmor?.value??0} armor + ${item.system.guardMetal?.value??0} metal remaining`,positions:[...new Set(wheelPositions(document.system.design,document.system.design.wheels))].map(value=>({value,label:value,selected:value===item.system.guardCorner}))})):[],

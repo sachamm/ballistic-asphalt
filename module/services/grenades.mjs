@@ -764,7 +764,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   if(weapon?.type!=="weapon"||data.kind!=="grenadeLauncher"||data.location==="cargo")throw new Error("Choose an installed vehicle grenade launcher.");
   if(data.onSidecar&&!actor.system.sidecar?.attached)throw new Error("A detached sidecar's weapons cannot fire.");
   if((data.quantity??1)!==1)throw new Error("Split grouped launchers into individual records before firing.");
-  requireWeaponMount(actor.items.contents,data,actor.system);
+  requireWeaponMount(actor.items.contents,data,actor.system,state);
   const gunner=crewActor(actor,payload.person,"driver");
   if(!gunner||barredPassenger(actor.system,gunner.id))throw new Error("Passengers cannot fire vehicle weapons.");
   if(barredSidecarRider(actor.system,gunner.id)&&!data.onSidecar)throw new Error("A sidecar passenger can only fire sidecar-mounted weapons.");

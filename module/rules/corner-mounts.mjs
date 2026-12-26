@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Compendium 1990 pp. 31–33, 54–55, 64 and 79. Corners are weapon locations,
 // never extra armor faces. A hit through either plate reaches the same Item.
+import {coveredWeaponSpace} from "./weapon-covers.mjs";
 import {isLongBody} from "./armor-locations.mjs";
 import {isBusBody,isTruckCab} from "./oversized.mjs";
 import {vehicleFamily} from "./vehicles.mjs";
@@ -32,7 +33,7 @@ export function cornerErrors(items,body,bed) {
       errors.push(`This installation cannot use the ${cornerLabel(mount)}.`);
     if(data.discharger||spikePlate(data.kind,data.fieldLoad)||!(DROPPED_KINDS.includes(data.kind)||cloudStreamer(data)))
       errors.push("Only dropped weapons and gas streamers can use corners. Keep dischargers on a facing and spike plates underneath.");
-    used.set(mount,(used.get(mount)??0)+(data.spaces??0)*(data.quantity??1));
+    used.set(mount,(used.get(mount)??0)+coveredWeaponSpace(data)*(data.quantity??1));
   }
   for(const [mount,space] of used)if(space>limit)errors.push(`The ${cornerLabel(mount)} holds at most ${limit} weapon spaces.`);
   return errors;

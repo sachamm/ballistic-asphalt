@@ -161,6 +161,8 @@ import {accessoryPlan,armorPlan,bedBoxArmorPlan,magazinePlan,sidecarArmorPlan,we
 import {BACK_TURRET,TURRET_MOUNTS,turretFace,turretBlockedEnd,turretBlockedMessage,aimedTurretPlace,exposedTurret,gunnerTurret,installedTurret,isTurretMount,turretPlace,requireWeaponMount,turretGunnerBonus,turretGunnerId,turretGunnerRefusal} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
+import {configureWeaponCover,setWeaponCover,moveWeaponCover} from "./weapon-covers.mjs";
+import {coverClosed,coverMoved,requireOpenCover,COVER_SOURCE} from "../rules/weapon-covers.mjs";
 import {startCrewOperation} from "./crew-operation.mjs";
 import {componentFireDue,componentFireMark,componentIgnites} from "../rules/component-fire.mjs";
 import {EXPLOSION_DAMAGE,inExplosion,sideToward} from "../rules/explosion-blast.mjs";
@@ -2876,6 +2878,7 @@ async function buildVehicle(actor,state) {
   if(!actor.system.initialized&&wheelSpecs(actor.system.design).some(spec=>spec.slick))requireAllowedSource("A racing slick tire",SLICK_SOURCE,worldPublications());
   if(!actor.system.initialized&&wheelSpecs(actor.system.design).some(spec=>spec.snowTire))requireAllowedSource("A snow tire",SNOW_TIRE_SOURCE,worldPublications());
   if(!actor.system.initialized&&wheelSpecs(actor.system.design).some(spec=>spec.tire===PLASTIC_CORE))requireAllowedSource("A plastic-core tire",PLASTIC_CORE_SOURCE,worldPublications());
+  if(!actor.system.initialized&&actor.items.some(item=>item.type==="weapon"&&item.system.weaponCover&&item.system.location!=="cargo"))requireAllowedSource("Weapon concealment",COVER_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.windShell)requireAllowedSource("Cycle wind shell",WIND_SHELL_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.streamlined)requireAllowedSource("Streamlining",BODY_OPTIONS_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.sloped)requireAllowedSource("Sloped armor",BODY_OPTIONS_SOURCE,worldPublications());
@@ -3848,6 +3851,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="addGrenadeBox")return addGrenadeBox(actor,payload,state,user,{allowed:mayAddEquipment(actor,user),designFor,refresh:refreshInstalledPerformance});
   if(action==="loadRack")return loadRack(actor,payload,state,{designFor,rejectionText});
   if(action==="configureCarrier"){const report=await configureCarrier(actor,payload,state,{allowed:mayAddEquipment(actor,user),designFor});let note="";try{await refreshInstalledPerformance(actor);}catch(error){note=` Its top speed was not refreshed (${rejectionText(error)}); the GM refreshes the vehicle.`;}return report+note;}
+  if(action==="setWeaponCover")return setWeaponCover(actor,payload,state);
+  if(action==="configureWeaponCover")return configureWeaponCover(actor,payload,state,{allowed:mayAddEquipment(actor,user),designFor,refresh:refreshCargoWeight});
   if(action==="configureFireInsulation")return configureFireInsulation(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureGuardPair")return configureGuardPair(actor,payload,state);
   if(action==="configureTurret")return configureTurret(actor,payload,state);
@@ -3973,7 +3978,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor","sunroof","moveConvertible","takeControl","recoverSpin","openBoostBottle","switchStealth","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","moveWeaponCover","deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor","sunroof","moveConvertible","takeControl","recoverSpin","openBoostBottle","switchStealth","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -4058,9 +4063,19 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   await refreshHandlingEquipment(actor);
   readmit?.();
   const local=action==="move"?null:localState(actor,state);
-  if(["deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor"].includes(action)) {
+  if(action==="moveWeaponCover")await assertMovementComplete(state);
+  if(["deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor","moveWeaponCover"].includes(action)) {
     const person=crewActor(actor,payload.person,"driver");
     if(barredPassenger(actor.system,person.id))throw new Error("Passengers cannot operate vehicle weapon controls.");
+    if(action==="moveWeaponCover") {
+      const weapon=actor.items.get(payload.itemId);
+      if(barredSidecarRider(actor.system,person.id)&&!weapon?.system.onSidecar)throw new Error("Choose a weapon on the sidecar.");
+      if(weapon){
+        const reason=turretGunnerRefusal(actor.items.contents,actor.system.crew,person.id,weapon);
+        if(reason)throw new Error(reason);
+      }
+      return moveWeaponCover(actor,payload,turnKey(state),person);
+    }
     if(action==="moveCargoDoor")return moveCargoDoor(actor,payload,state,person);
     if(action==="deployStation")return deployStation(actor,payload,state,person,{rejectionText});
     if(action==="deployPanels")return deployPanels(actor,payload,state,person,{rejectionText});
@@ -4130,7 +4145,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon")throw new Error("Choose a weapon.");
     if(isTurretMount(weapon.system.mount)&&!weapon.system.automatic)throw new Error("A turret cannot use automatic fire.");
     // Compendium 1990 pp. 33, 79. Check the immediate shot before spending the action.
-    if(!weapon.system.automatic)requireLegalCorner(actor,weapon.system);
+    if(!weapon.system.automatic){requireOpenCover(weapon.system,state);requireLegalCorner(actor,weapon.system);}
     const stream=cloudStreamer(weapon.system)&&!weapon.system.automatic;
     if(stream&&!isCorner(weapon.system.mount))throw new Error("A gas streamer's automatic fire is not supported yet outside a corner. Fire it by hand.");
     if(stream&&payload.timer!==undefined)throw new Error("A gas streamer fires immediately and cannot use a timer.");
@@ -4394,7 +4409,7 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
   for(const weapon of linked) {
     const data=weapon.system;
     requireWeaponPower(actor,data);
-    requireWeaponMount(actor.items.contents,data,actor.system);
+    requireWeaponMount(actor.items.contents,data,actor.system,state);
     spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:stamped?undefined:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
   }
   const energy=linked.reduce((sum,weapon)=>sum+weaponPower(weapon.system),0);
@@ -5081,7 +5096,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(!missile&&data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("A detached sidecar's weapons cannot fire.");
   if(data.automatic&&!automatic)throw new Error("This weapon fires automatically at its scheduled time.");
   const energy=data.kind==="laser";
-  if(!missile){requireWeaponPower(actor,data);requireWeaponMount(actor.items.contents,data,actor.system);requireLegalCorner(actor,data);}
+  if(!missile){requireWeaponPower(actor,data);requireWeaponMount(actor.items.contents,data,actor.system,state);requireLegalCorner(actor,data);}
   const guidance=missile?null:guidedMissile(data);
   if(guidance&&automatic)throw new Error("A guided missile is fired by a crew member, not on automatic.");
   if(guidance===RADAR_GUIDED&&jammerOn(actor,state))throw new Error("A radar-guided missile cannot be fired while this vehicle's radar jammer is on.");
@@ -5682,6 +5697,7 @@ function planAutomaticShot(actor,weapon,state,user,token) {
   }
   const mount={front:0,right:90,rear:180,left:270}[data.mount];
   if(mount===undefined)throw new Error("A turret cannot fire an unaimed fixed-line shot.");
+  requireOpenCover(data,state);
   requireWeaponPower(actor,data);
   if(data.location==="cargo")throw new Error("Install this weapon before firing it.");
   if((data.quantity??1)!==1)throw new Error("Split grouped weapons into individual records before firing them.");
@@ -6129,7 +6145,7 @@ async function answerLaser(actor,location,hit,state) {
         throw new Error("the sensor, counter or response weapon is unavailable");
       const data=weapon.system;
       if(data.automatic)throw new Error("the automatic schedule controls this weapon");
-      requireWeaponMount(actor.items.contents,data,actor.system);
+      requireWeaponMount(actor.items.contents,data,actor.system,state);
       if(areaLightShell(data))return aimShot(actor,{itemId:id,tokenUuid:token.uuid},state,game.user,{automatic:true},{source:token});
       if(!DROPPED_KINDS.includes(data.kind))return planAutomaticShot(actor,weapon,state,game.user,token);
       spendShot({ammunition:ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:turnKey(state),durability:data.durability.value});
@@ -6202,6 +6218,7 @@ async function automaticTargeting(state) {
     for(const weapon of targetingWeapons(actor)) {
       const key=`${actor.uuid}|${weapon.id}`,before=atadSeen(memory[key],weapon.system.atadRange),inside=targetingInside(actor,source,weapon,state);
       memory[key]={range:weapon.system.atadRange,uuids:inside.map(entry=>entry.uuid)};
+      if(coverClosed(weapon.system)||coverMoved(weapon.system,state))continue;
       const entered=atadEntered(before,inside);if(!entered.length)continue;
       if(weapon.system.lastFired===turnKey(state)){reports.push(`${actor.name}, ${weapon.name}: automatic targeting holds; the weapon has fired this turn`);continue;}
       for(const {target,object,uuid} of entered) {
@@ -6307,7 +6324,7 @@ async function automaticFire(state) {
       weapon.system.location!=="cargo"&&(weapon.system.quantity??1)===1&&!weapon.system.personal&&
       !cloudStreamer(weapon.system)&&!areaLightShell(weapon.system)&&!thrownMine(weapon.system)&&!guidedMissile(weapon.system)&&
       timerDue(weapon.system.timer,operationalItems(actor),state));
-    const eligible=weapon=>timerAllows(weapon)&&(!cloudStreamer(weapon.system)||isCorner(weapon.system.mount)&&weapon.system.streamerPhase===state.phase)&&!actor.system.destroyed&&actor.items.get(weapon.id)===weapon&&weapon.system.automatic&&weapon.system.durability.value>0&&!isTurretMount(weapon.system.mount)&&weapon.system.kind!=="grenadeLauncher"&&!(weapon.system.onSidecar&&!actor.system.sidecar?.attached);
+    const eligible=weapon=>!coverClosed(weapon.system)&&!coverMoved(weapon.system,state)&&timerAllows(weapon)&&(!cloudStreamer(weapon.system)||isCorner(weapon.system.mount)&&weapon.system.streamerPhase===state.phase)&&!actor.system.destroyed&&actor.items.get(weapon.id)===weapon&&weapon.system.automatic&&weapon.system.durability.value>0&&!isTurretMount(weapon.system.mount)&&weapon.system.kind!=="grenadeLauncher"&&!(weapon.system.onSidecar&&!actor.system.sidecar?.attached);
     // Its ammunition, power or rockets, read again at the commit as well.
     const ready=weapon=>weapon.system.kind==="laser"?beamPowerWorking(actor.items.contents)&&actor.system.power.value>=shotPower(weapon.system):ammunitionSupply(weapon.system).ammunition.value>0&&!drawRefusal(actor.items.contents,actor.system,weapon.system)&&(!weapon.system.rocketPod||rocketPodSize(weapon.system.durability.value,weapon.system.rockets)>0);
     const dropped=weapon=>DROPPED_KINDS.includes(weapon.system.kind);
@@ -7125,6 +7142,7 @@ async function settleContacts(state,contactTokens) {
 
 // A dropped weapon's placement, read synchronously from its resolved Token.
 function aimDrop(actor,weapon,payload,state,user,docs) {
+  requireOpenCover(weapon.system,state);
   requireLegalCorner(actor,weapon.system);
   // What it drops is its next round's (mixed loads, Compendium 1990 p. 84).
   const {data:fired,round}=firingRound(weapon.system,!weapon.system.automatic&&payload?.roundFor===weapon.id?String(payload.round??""):"",()=>weapon.system);

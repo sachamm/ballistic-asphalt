@@ -15252,6 +15252,31 @@ Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Num
 Pure rules: `module/rules/personal-rounds.mjs`, `module/rules/folding-stock.mjs`. Service:
 `module/services/folding-stock.mjs`. Tests: `tests/hollow-point-folding-stock.test.mjs`.
 
+## Weapon concealment (Compendium, second edition, 1990, pp. 55 and 85, issue #27)
+
+A cover encloses one installed land vehicle weapon. Use the weapon's
+space plus its extra magazines, component armor or insulating jacket to
+calculate the fitting at $250 and 50 lb per space. We use the actual
+space for fractional mounts. An assembly over two spaces needs one
+more for the cover. Charge that space against the mounting position,
+including the facing limit, or against the turret or pod where it sits.
+
+Fit the cover closed. Between encounters the owner can set the initial
+position without refitting it or using a firing action. Omit a closed
+port from the public declaration and
+link descriptions. Opening it restores the normal port class, subject
+to other concealment such as a lowered turret. A weapon already fired
+stays known for the encounter under the existing Classic p. 55 decision.
+Moving the cover alone does not identify the weapon.
+
+We count the crew member's firing action and reserve the weapon for
+the turn, including any automatic drops that would otherwise follow.
+Do not fire through a closed cover. After opening it, wait for the next
+turn. The cover does not expend rounds. This is the reusable mechanism,
+separate from the p. 82 patch. The fitting is available during design,
+with GM corrections after build. Paid retrofit and live multiplayer
+verification remain separate.
+
 ## Cycle wind shell (Compendium, second edition, 1990, pp. 51, 56–57, issue #27)
 
 A cycle can start with one shell in place of a sidecar. The $500, 50 lb

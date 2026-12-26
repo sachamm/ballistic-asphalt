@@ -44,6 +44,7 @@ import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmis
 import {alarmDesignErrors} from "./anti-theft.mjs";
 import {dischargerErrors} from "./dischargers.mjs";
 import {ATAD_KIND,atadSensorCost} from "./automatic-targeting.mjs";
+import {coverFamily,coverCandidate,installedCover} from "./weapon-covers.mjs";
 import {componentArmorBuild,componentArmorErrors,componentArmorFitted,componentArmorShared} from "./component-armor.mjs";
 import {fireInsulated,fireInsulationBuild,fireInsulationCovered,fireInsulationErrors} from "./fire-insulation.mjs";
 import {FUEL_TANKS,LASER_BATTERY,fuelTank,fuelTankItem,gasEngine,gasPerformance,isGasEngine,isTruckEngine,tankSpaces} from "./gasoline.mjs";
@@ -255,7 +256,7 @@ export function weaponSpacesByFacing(items) {
     const data = item.system ?? item;
     if (item.type !== "weapon" || data.location === "cargo" || data.onSidecar || podded(item)) continue;
     const face = data.mount ?? "front";
-    result[face] = (result[face] ?? 0) + (Number(data.spaces) || 0) * (data.quantity ?? 1);
+    result[face] = (result[face] ?? 0) + ((Number(data.spaces) || 0) + installedCover(data).space) * (data.quantity ?? 1);
   }
   return result;
 }
@@ -273,7 +274,10 @@ export function construction(options) {
     const stats = vehicleConstruction({...options,windShell:false,windShellArmor:0});
     return {...stats,valid:false,errors:[...stats.errors,"Only a cycle can carry a wind shell."]};
   }
-  return vehicleConstruction(options);
+  const stats=vehicleConstruction(options);
+  if (!coverFamily(vehicleFamily(options.body??"midsize")) && options.items?.some(item=>(item.system??item).weaponCover&&(item.system??item).location!=="cargo"))
+    return {...stats,valid:false,errors:[...stats.errors,"Weapon concealment requires a land vehicle."]};
+  return stats;
 }
 
 function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBoxArmor = {}, bedBoxMetal = {}, trailerConversion = "", hitch = "", hitchRelease = "", hitchArmor = 0, towedWeight = 0, towedTireMismatch = false, boatTop = "none", boatDeck = false, propellers = null, jetDrive = false, hydrofoils = false, metalHydrofoils = false, twinHull = false, weightedKeel = false, oars = 0, thrustFans = 3, turbofans = false, skirtType = "standard", skirts = null, skirtFireproof = false, skirtGuards = [], fanArmor = [], fanArmorType = "plastic", verticalStabilizer = false, stowaway = false, cacr = false, extraMainBlades = 0, extraTailBlades = 0, improvedTail = false, maneuverFoils = 0, pontoons = false, retractableLandingGear = false, mainRotorArmor = 0, tailRotorArmor = 0, grasshopper = false, body = "midsize", chassis = "standard", suspension = "heavy", plant, enginePosition = "rear", tire = "resistant", rearTires, wheelTires=[], wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, windShell = false, windShellArmor = 0, windShellState = {}, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
@@ -491,7 +495,10 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
     const primaryAmmoCost = (launcher ? grenadeRoundsCost(primaryRounds, ammo) : primaryLoad.cost) + primarySelector.cost;
     weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + decoyWeight + spikeWeight + bladeWeight + cageWeight + shockWeight + aeroWeight + guard.weight + primaryAmmoWeight) * count;
     cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + decoyCost + spikeCost + bladeCost + cageCost + brakeCost + shockCost + aeroCost + guard.cost + primaryAmmoCost) * count;
-    const space = (data.kind==="convertibleTop"&&data.location!=="cargo"?convertibleSpaces(body,spaces):nonnegative(data.spaces ?? 0, "Equipment space")) * count;
+    const cover = item.type==="weapon" ? installedCover(data) : {cost:0,weight:0,space:0};
+    cost += cover.cost * count;
+    weight += cover.weight * count;
+    const space = (cover.space + (data.kind==="convertibleTop"&&data.location!=="cargo"?convertibleSpaces(body,spaces):nonnegative(data.spaces ?? 0, "Equipment space"))) * count;
     // Cargo hung on a cargo rack is outside the body: the rack has its own eight spaces.
     if (data.location === "cargo") { if (!onRack(item) && !inCarrier(item)) cargoUsed += space; }
     // A weapon in a pod is outside the body: it takes no interior space and none of a facing's share.
@@ -549,6 +556,7 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   const activeItems = sidecarAttached ? items : mainItems;
   handlingClass+=equipmentHandling(activeItems.map(item=>({system:item.system??item})),conditions,speed,{...shellDesign,reversed});
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
+  if(items.some(item=>(item.system??item).weaponCover&&(item.system??item).location!=="cargo"&&!coverCandidate(item)))guardErrors.push("Fit concealment to one installed weapon that takes space.");
   const errors = [...shell.errors,...cornerErrors(items,body,bed),...guardErrors,...tankErrors,...(engine?.errors??[])];
   // Doors in the back of a truck's cab lead into its bed (Compendium 1990 p. 61).
   if(cabDoors){if(!truck)errors.push("Only a truck's cab takes back doors.");else if(!bed)errors.push("Back doors in a cab need a load bed to open into.");else cost+=CAB_DOORS_COST;}

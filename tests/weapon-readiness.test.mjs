@@ -119,7 +119,7 @@ test("every service-owned refusal the sheet explains is still raised by the fire
   const fire=service.slice(start,end);
   for(const reason of ["Fire hand weapons from their character's personal loadout.","Install this weapon before firing it.","Split grouped weapons into individual records before firing them.","Use the grenade launcher firing action to launch mixed grenade rounds.","A detached sidecar's weapons cannot fire.","This weapon fires automatically at its scheduled time.","This pod has no live rockets; replace it.","This maneuver prevents aimed fire until the vehicle stops.","The crash prevents aimed fire this turn."])
     assert.ok(fire.includes(reason),`aimShot no longer raises: ${reason}`);
-  for(const call of ["requireWeaponPower(actor,data)","requireWeaponMount(actor.items.contents,data,actor.system)","spendShot("])assert.ok(fire.includes(call),call);
+  for(const call of ["requireWeaponPower(actor,data)","requireWeaponMount(actor.items.contents,data,actor.system,state)","spendShot("])assert.ok(fire.includes(call),call);
   // The beam power refusal is shared: the service raises the text the rules module holds (#28).
   assert.ok(service.includes("throw new Error(beamPowerRefusal(actor.items.contents)[0])"));
   assert.ok(readFileSync(new URL("../module/rules/equipment.mjs",import.meta.url),"utf8").includes("Laser fire requires an operational installed power unit."));
