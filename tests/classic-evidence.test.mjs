@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {checkEvidence, checkTarget, evidenceDigest, evidenceScope, loadRegister, reconcile} from "../scripts/check-classic-register.mjs";
+import {mentionsOption} from "../scripts/classic-worksheet.mjs";
 import {reopenCurbConflict} from "./support/classic-register.mjs";
 
 const data = await loadRegister();
@@ -22,13 +23,14 @@ function fixture(procedure = "allowance") {
 
 test("PDF scope leaves candidate options, evidence and unresolved obligations open", () => {
   const target = checkTarget(data);
-  const {procedures} = JSON.parse(data.files["docs/classic-procedures.json"]);
+  const {procedures, factRecord} = JSON.parse(data.files["docs/classic-procedures.json"]);
   assert.equal(target.corrections, 9);
   assert.deepEqual(target.applicability.map(a => a.candidate), procedures.map(p => p.id));
   assert(target.applicability.every(a => a.status === "open"));
-  // Guard against dropping option references outside the generic field.
+  // Guard against dropping option references outside the generic field. The fact lists are
+  // kept elsewhere, so the worksheet records which of them mention an option.
   const mentions = procedures.filter(({applicability, ...other}) =>
-    /\boption(?:s|al|ally)?\b/i.test(JSON.stringify(other)));
+    mentionsOption(other) || factRecord.optionMentions.includes(other.id));
   assert.deepEqual(target.applicability.filter(a => a.group).map(a => a.candidate), mentions.map(p => p.id));
   assert.equal(mentions.length, 19);
   assert.equal(new Set(target.applicability.map(a => a.group).filter(Boolean)).size, 17);

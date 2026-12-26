@@ -100,6 +100,11 @@ refreshes the pins.
 Counts, owners, links and variants match revision 4, which is on `main` at
 `a734ef9`.
 
+Since revision 5 the worksheet has been sorted by ID and its fact lists moved to the
+external library ([where they are](classic-inventory.md#where-the-facts-are-kept)).
+Candidates, counts, owners and links are the same. The worksheet, pilot and
+inventory page are reported as drift.
+
 Revision identity hashes the parsed register serialized with JSON.stringify
 in file key order. Preserve old revisions and pin a new reviewed revision for
 changes, with an explicit diff of links, variants and scope. Recheck affected

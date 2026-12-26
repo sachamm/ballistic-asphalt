@@ -6,8 +6,10 @@ import {attackModifiers,cloudSteps,effectiveTargetSpeed,headingsApproaching} fro
 import {SEARCHLIGHT_KIND,SEARCHLIGHT_RECORD_FIELDS,validSearchlightRecord,searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight,exposureStart,windowsPolarized,tintedWindowsFitted} from "../rules/searchlights.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
+import {climbRange,lowestPoint} from "./climb-height.mjs";
 import {heightModifier} from "../rules/turrets.mjs";
 import {counterCorners,rayIntersection,targetBearing} from "../rules/geometry.mjs";
+import {hazardInPhase} from "../rules/handling.mjs";
 import {pointInPolygon} from "../rules/terrain.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
 import {pedestrianSpeed} from "../rules/pedestrians.mjs";
@@ -188,7 +190,7 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   }
   // Issue #229: the beam is traced in 3D from the lamp's mount height (a searchlight records no mount, so half the
   // vehicle's height unless it is turret-mounted; #37) to the target's point (#225 heights).
-  const beam=volumes=>cloudLineDistance({...first,z:counterElevation(source)+firingHeight({mount:light.system.mount,vehicle:source.actor})},{...second,z:counterElevation(target)+targetHeight({pedestrian,vehicle:target.actor})},volumes);
+  const beam=volumes=>cloudLineDistance({...first,z:counterElevation(source)+firingHeight({mount:light.system.mount,vehicle:source.actor})},{...second,z:lowestPoint(target)+targetHeight({pedestrian,vehicle:target.actor})},volumes);
   const obscured=beam(sceneCloudVolumes(source.parent,scale,roadZones)),smoke=beam(sceneCloudVolumes(source.parent,scale,roadZones,{kinds:["smoke"]}));
   // Reject before rolling; searchlightAttempt repeats the check.
   if(mode==="blind"&&smoke>1e-9)throw new Error("A searchlight cannot blind through smoke.");
@@ -200,9 +202,9 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   // and any searchlight blinding them still count; the night entry does not.
   const ownBlinding=searchlightConditions(state,{firerVehicleUuid:actor.uuid}).blinded;
   const visibility=sightPenalty(operator.system,ownBlinding)+personalVision(operator,{night:false}).paint-cloudSteps(obscured);
-  const modifiers=attackModifiers({range,firerSpeed,targetSpeed,effectiveSpeed:relative,skill:vehicleGunnery(operator.system),maneuver:local.maneuver??0,target:pedestrian?"pedestrian":"body",size,visibility,other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(local.firePenalty??0)+paintPenalty(local,state.turn)});
+  const modifiers=attackModifiers({range:climbRange(source,target,range),firerSpeed,targetSpeed,effectiveSpeed:relative,skill:vehicleGunnery(operator.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),target:pedestrian?"pedestrian":"body",size,visibility,other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(local.firePenalty??0)+paintPenalty(local,state.turn)});
   // Classic p. 59 applies the normal modifiers, so p. 37's height penalty too. A light is not a weapon: no elevation limit.
-  const height=heightModifier(counterElevation(target)-counterElevation(source));
+  const height=heightModifier(lowestPoint(target)-counterElevation(source));
   if(height)modifiers.height=height;
   const dice=(await roll("2d6")).total;
   const attempt=searchlightAttempt({mode,dice,modifiers,night:true,smokeBetween:smoke>1e-9});

@@ -63,6 +63,16 @@ export function damageHazard(damage, {oversized = false} = {}) {
   return damage === 0 ? 0 : damage < 6 ? 1 : damage < 10 ? 2 : 3;
 }
 
+// Classic pp. 27-28: the difficulty of a hazard met in a phase comes off the shots fired from the vehicle in that phase,
+// as a maneuver's does (Sacha, 2026-12-25). The record names its phase, so it lapses by itself; hazards of one phase add up.
+export function hazardRecord(turnState, phase, difficulty) {
+  finite(difficulty, "Hazard difficulty", { min: 0, integer: true });
+  const earlier = turnState?.hazard;
+  return { phase, difficulty: (earlier?.phase === phase ? earlier.difficulty : 0) + difficulty };
+}
+// `local`: the vehicle's turn state brought to the current phase (localState).
+export const hazardInPhase = local => local?.hazard && local.hazard.phase === local.phase ? local.hazard.difficulty : 0;
+
 // A plain skid follows its prior travel path. Other kinds keep their existing
 // direction handling; this predicate does not establish their full entitlement.
 export function isPlainSkid(crash) {return crash.kind==="skid"&&!crash.fishtail;}

@@ -276,7 +276,8 @@ none, only the GM can make the roll.
 Set the **Height to climb** beside the grade to use climbing in an encounter.
 Someone on foot beside it then has **Climb up** and **Climb down** on their
 sheet, one check a turn, 3.75 ft for each success. A bad miss is a fall. The GM
-can put a climber on the ground at any time.
+can put a climber on the ground at any time. A vehicle or runner passes under a
+climber whose feet are above it, and hits a lower one.
 
 The GM can mark debris, obstacles, water, ditches, rubble and fixed obstacles
 with Foundry Regions. Draw a Region of any Foundry shape, or several shapes, as
@@ -509,6 +510,13 @@ A vehicle in the air hits what its path and height meet:
   proportion to its new speed; one that was stopped lands where it is.
 - A vehicle that lands with part of it still over the edge it fell from stays
   there. That edge is ignored until it has driven clear.
+- **Resolve fall impact** also lowers the counter's elevation by the fall's
+  height, to the ground it fell to, and reads what is under it there. It
+  stops at the lowest floor of the scene, so a scene with no elevations
+  saved is unchanged. If the fall would end below that floor the report says
+  how far; set the elevation yourself if the ground is lower. The counter's
+  scene level is not changed: when the report says it landed below its
+  level's floor, move it to the level it landed on.
 
 Gameplay state is stored in Actor/Item documents and a world encounter setting.
 Commands appear in chat with pending, completed or failed status. Ownership is

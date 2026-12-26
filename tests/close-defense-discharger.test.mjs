@@ -16,7 +16,7 @@ import {fixedObstacleBlastReach} from "../module/rules/grenade-obstacles.mjs";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
 import {encounter} from "../module/services/gameplay.mjs";
-import {resetGameplay,scene,driver,vehicle,token,command} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,scene,driver,vehicle,token,command,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 const BOOK="compendium-2e-1990",KEY="closeDefenseDischarger";
@@ -146,4 +146,26 @@ test("in play a cycle within 1 inch is struck as a vehicle: its armor takes the 
   assert.match(end,/Cycle, tire 1: 2 queued; Cycle, left: 3 queued/);assert.doesNotMatch(end,/exposed rider/);
   assert.deepEqual(armor(c),{...FULL,left:17});assert.deepEqual(tires(c),[7]);
   assert.equal(rider.system.bodyArmor.value,20);
+});
+
+// A fixed obstacle with DP, as a terrain Region of the scene (px).
+function block(name,dp,x,y,size) {
+  const region=new RegionDocument();
+  region.name=name;region.documentName="Region";region.uuid=`Scene.scene.Region.${region.id}`;
+  Object.assign(region.source,{name,shapes:[{type:"rectangle",x,y,width:size,height:size,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp}}}});
+  region.update=async update=>{for(const [path,value]of Object.entries(update))mergePath(region.source,path,value);return region;};
+  region.unsetFlag=async(scope,key)=>{delete region.source.flags?.[scope]?.[key];return region;};
+  scene.regions.push(region);return region;
+}
+const dpOf=region=>region.source.flags["ballistic-asphalt"].terrain.dp;
+
+test("in play a charge on top reaches a fixed obstacle beside its car; one on the far side is shielded by the car",async()=>{
+  // The car is at x 300-350; the block starts 0.2 inch to its right, level with its centre.
+  let post;const top=await armed("top",()=>{post=block("Post",10,370,440,20);return {};},300);
+  await top.fire();assert.match(await top.next(),/Post: 3 structural damage, DP 10 to 7/);
+  assert.equal(dpOf(post),7);
+  resetGameplay();
+  const left=await armed("left",()=>{post=block("Post",10,370,440,20);return {};},300);
+  await left.fire();assert.doesNotMatch(await left.next(),/Post/);
+  assert.equal(dpOf(post),10);
 });

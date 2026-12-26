@@ -106,45 +106,13 @@ export function grenadeFirstImpact(origin,target,segments) {
   return first;
 }
 const cleanZero=value=>Math.abs(value)<1e-12?0:value;
-export function vehicleVelocityVector(rotation,speed,phases=5) {
-  finite(rotation,"Vehicle heading");finite(speed,"Vehicle speed",{min:-300,max:300});finite(phases,"Flight phases",{min:0,integer:true});
-  const rad=rotation*Math.PI/180,distance=cleanZero((speed/10)*(phases/5));
-  return {x:cleanZero(Math.sin(rad)*distance),y:cleanZero(-Math.cos(rad)*distance),distance};
-}
-export function vehicleGrenadeThrow(origin,target,{rotation=0,speed=0,maxRange=5,phases=5,applyVelocity=true}={}) {
-  point(origin);point(target);finite(maxRange,"Grenade max range",{min:0});
-  const velocity=vehicleVelocityVector(rotation,speed,phases);
-  const carriedOrigin=applyVelocity?{x:origin.x+velocity.x,y:origin.y+velocity.y}:{x:origin.x,y:origin.y};
-  const groundRange=Math.hypot(target.x-origin.x,target.y-origin.y);
-  const relativeVector={x:target.x-carriedOrigin.x,y:target.y-carriedOrigin.y};
-  const relativeRange=Math.hypot(relativeVector.x,relativeVector.y);
-  const effectiveRange=applyVelocity?relativeRange:groundRange;
-  const moving=Math.abs(speed)>0;
-  const rangeModifier=effectiveRange<1-1e-8?4:cleanZero(-Math.floor((effectiveRange+1e-8)/4));
-  const vehicleModifier=moving?-2:0;
-  return {
-    moving,
-    velocity:{x:velocity.x,y:velocity.y},
-    carriedOrigin,
-    relativeVector,
-    groundRange,
-    relativeRange,
-    effectiveRange,
-    maxRange,
-    inRange:effectiveRange<=maxRange+1e-8,
-    placementAllowed:false,
-    modifiers:{range:rangeModifier,vehicle:vehicleModifier},
-    totalModifier:rangeModifier+vehicleModifier
-  };
-}
-export function vehicleGrenadeLanding(origin,target,{rotation=0,speed=0,maxRange=5,dice,total,required=9,across=0,along=0,acrossSquares=0,alongSquares=0,phases=5,applyVelocity=true}={}) {
-  const throwInfo=vehicleGrenadeThrow(origin,target,{rotation,speed,maxRange,phases,applyVelocity});
-  const deviation=grenadeDeviation({dice,total,required,fromVehicle:true});
-  if(deviation.disaster)return {disaster:true,insideVehicle:true,exact:false,position:{...throwInfo.carriedOrigin},deviation,throwInfo};
-  if(deviation.exact)return {disaster:false,insideVehicle:false,exact:true,position:{x:target.x,y:target.y},deviation,throwInfo};
-  const scatterOrigin=applyVelocity?throwInfo.carriedOrigin:origin;
-  const position=grenadeLanding(scatterOrigin,target,{across,along,acrossSquares,alongSquares});
-  return {disaster:false,insideVehicle:false,exact:false,position,deviation,throwInfo};
+// A throw from a vehicle (Classic p. 35): -2 while it moves, no adjacent
+// placement. The grenade goes to its target square or object; the speed of the
+// thrower's vehicle never moves it (Sacha, 2026-12-25, #17).
+export function vehicleGrenadeThrow(origin,target,{speed=0,maxRange=5}={}) {
+  point(origin);point(target);finite(speed,"Vehicle speed",{min:-300,max:300});finite(maxRange,"Grenade max range",{min:0});
+  const range=Math.hypot(target.x-origin.x,target.y-origin.y),moving=Math.abs(speed)>0;
+  return {moving,range,inRange:range<=maxRange+1e-8,placementAllowed:false,modifiers:{range:range<1-1e-8?4:cleanZero(-Math.floor((range+1e-8)/4)),vehicle:moving?-2:0}};
 }
 export function grenadeFlightSegment(origin,target,{activatedAt,landsAt},stamp) {
   point(origin);point(target);
