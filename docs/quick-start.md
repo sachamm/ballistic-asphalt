@@ -244,8 +244,15 @@ Needle grenades leave obstacles alone.
 When a person falls, the GM opens **Injury & treatment** on their sheet, enters
 the **Height fallen (feet)** and chooses **Fall from a height**. The damage is
 rolled and applied, and in an encounter they land prone. A person who steps over
-a scene edge on foot falls the same way without the GM. Someone up a climb can
-**Jump down**, for the same damage, and lands standing.
+a scene edge on foot falls the same way without the GM. A cycle walked over an
+edge can fall even when its helper stays on solid ground.
+
+To make an edge climbable, set **Climb from below** on its Wall. Stand beside
+it on the low side, climb to the top and step across to reach the higher ground.
+**Jump down** from a climb to land standing and take fall damage. When a vehicle
+is directly below a jump or a step off a ledge, the game rolls to land on it.
+Success leaves you prone on the vehicle as it moves. Stand up before jumping
+off. A miss leaves you prone on the road behind it.
 
 With the optional rule **Looking for cover in open ground** switched on in the
 game settings, a character on foot can choose **Look for cover** once a turn. One

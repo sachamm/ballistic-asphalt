@@ -149,7 +149,8 @@ import {startPedestrian,advancePedestrian,pedestrianAction} from "./pedestrians.
 import {pedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {cycleBalance,cycleDown,fallenRecord,markFallenRefusal,FALLEN_REASON} from "../rules/fallen-cycle.mjs";
 import {walkCycle} from "./walk-cycle.mjs";
-import {gmFall} from "./personal-falls.mjs";
+import {gmFall,retryFall} from "./personal-falls.mjs";
+import {followRoofs} from "./roof-landing.mjs";
 import {climb,dropKnockedOut,noteKnockedOut} from "./climbing.mjs";
 import {openCoverContext,registerOpenGroundCover} from "./open-cover.mjs";
 import {bodyHeight,vehicleBodyHeight,climbedFeet,climbRange,fieldGround,fieldReachesClimber,inWayOfClimb,lowestPoint,reachTo} from "./climb-height.mjs";
@@ -621,6 +622,9 @@ export function registerGameplay() {
   watchCounterEdits();
   Hooks.on("canvasReady",()=>rememberVehicles(canvas.scene,tokenPose));
   Hooks.on("createToken",token=>rememberVehicles(token.parent,tokenPose));
+  Hooks.on("updateToken",token=>{
+    if(token.actor?.type==="vehicle"&&primaryGM())void followRoofs({tokenPose,updatePose,encounter});
+  });
   let storage;try{storage=globalThis.localStorage;}catch{/* Retain single-client support when browser storage is disabled. */}
   if(CONFIG.queries){CONFIG.queries[GM_QUERY]=resolveGmQuery;CONFIG.queries[TERRAIN_QUERY]=resolveTerrainQuery;}
   const commandGate=(messageId,task)=>createCommandGate({locks:globalThis.navigator?.locks,storage,world:game.world?.id??"world",user:game.user.id})(messageId,task);
@@ -855,8 +859,8 @@ function posePatch(token, pose, scale) {
   const source=token.toObject(true);
   return {x: pose.x * scale - source.width * token.parent.grid.size/2,y: pose.y * scale - source.height * token.parent.grid.size/2,rotation: pose.rotation};
 }
-async function updatePose(token, pose, scale) {
-  await token.update(posePatch(token,pose,scale),{animate: false});
+async function updatePose(token, pose, scale,extra={}) {
+  await token.update({...posePatch(token,pose,scale),...extra},{animate: false});
 }
 // The road fields on a scene. With `token`, only those reaching that counter's scene level (#204); `levels` is the field's own, empty for every level.
 function roadZones(scene,scale,state=encounter(),{token}={}) {
@@ -3162,7 +3166,9 @@ async function advancePhase(user,payload) {
 export async function execute(command,user) {return recordingFight(command,()=>carryOut(command,user));}
 async function carryOut(command,user) {
   const rolled=mechanicRolls;
-  const result=await resolveCommand(command,user);
+  let result;
+  try{result=await resolveCommand(command,user);}
+  finally{if(primaryGM())await followRoofs({tokenPose,updatePose,encounter});}
   const garage=typeof result==="string"&&mechanicRolls>rolled?garageToolsNote(command,user):null;
   const injured=await injuryHazards();
   const fallen=await climberFalls();
@@ -3213,16 +3219,20 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="acknowledgeReconciliation")return phaseEnds(()=>acknowledgeReconciliation(user,payload));
   if(action==="discardPendingHit")return phaseEnds(()=>discardPendingHit(user,payload));
   // A failed lookup of the queue head's own target on an advance leaves the head's stop note so the GM can discard it; any other failure only throws.
+  const fallen=[];
   if(current.active)for(const uuid of current.participants) {
     let participant;
     try{participant=await fromUuid(uuid);}
     catch(error){const failed=new Error(`Participant ${uuid} cannot be read (${rejectionText(error)}).`);if(action==="next"&&user?.isGM&&current.pending?.length&&current.pending[0]?.actorUuid===uuid){let key=null;try{key=pendingHitKey(current);}catch{}if(key)await stopNote(key,"A participant",failed);}failed.publicMessage??=`Participant ${uuid} cannot be read; the GM has the reason.`;throw failed;}
     if(!participant)continue;
     for(const record of ruleDocuments(participant))validateRulesContext(record.system.rules);
+    if(participant.type==="driver"&&participant.system.pedestrian?.fallDue)fallen.push(participant);
   }
   if(current.active)await adoptOperations(current,async()=>[...game.actors,...(await Promise.all(current.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean)]);
   // Someone part-way through a timed action stays busy, whatever became of their own copy of it (#15).
   if(current.active)await restoreCopies(current);
+  // Recover before a new landing can replace the roll, or an advance/end can retire the encounter.
+  for(const person of fallen)await retryFall(person,current,pedestrianDeps());
   if(action==="next") {
     const scenes=game.scenes?.contents??[canvas.scene].filter(Boolean),grenadeScenes=new Set((current.grenades??[]).map(grenade=>grenade.scene));
     const timed=person=>person.type==="driver"&&(person.system.health.value<=0||person.system.boarding?.encounter||person.system.personalOperation?.encounter||Object.values(person.system.personalEffects??{}).some(value=>value>0));
@@ -3310,8 +3320,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});
   if(["door","board","disembark","changeDriver","pickUpCycle","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,occupants});
   if(action==="fallPerson")return gmFall(actor,payload,encounter(),user,pedestrianDeps());
-  if(action==="climb")return climb(actor,payload,encounter(),user,{climbables:person=>climbablesAt(person,encounterScene(encounter()),{tokenPose}),blocker:(person,from,to)=>{const token=linkedFoot(person,encounterScene(encounter()));return token?inWayOfClimb(token,from,to,{tokenPose}):null;},...pedestrianDeps()});
-  if(action==="walkCycle")return walkCycle(actor,payload,encounter(),user,{tokenFor,tokenPose,occupants,offGround,phaseKey,localState,saveEncounter,processZones,afterMove:processPedestrianZones,refresh:refreshHandlingEquipment});
+  if(action==="climb")return climb(actor,payload,encounter(),user,{tokenPose,updatePose,footFor:person=>linkedFoot(person,encounterScene(encounter())),climbables:person=>climbablesAt(person,encounterScene(encounter()),{tokenPose}),blocker:(person,from,to)=>{const token=linkedFoot(person,encounterScene(encounter()));return token?inWayOfClimb(token,from,to,{tokenPose}):null;},...pedestrianDeps()});
+  if(action==="walkCycle")return walkCycle(actor,payload,encounter(),user,{tokenFor,tokenPose,occupants,offGround,phaseKey,localState,saveEncounter,processZones,afterMove:processPedestrianZones,refresh:refreshHandlingEquipment,fallDeps:pedestrianDeps()});
   if(action==="stopPickUp")return stopPickUp(actor,payload,encounter(),user);
   if(OBSTACLE_ACTIONS.includes(action))return obstacleAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="jumpFromVehicle")return jumpFromVehicle(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,roll,afterMove:processPedestrianZones});

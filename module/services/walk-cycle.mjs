@@ -15,7 +15,8 @@ import {phaseStamp} from "../rules/hazards.mjs";
 import {savedPositionTolerance} from "../rules/fixed-obstacle-collision.mjs";
 import {choice} from "../rules/validation.mjs";
 import {terrainRegionSources,settleSurfaceRegion} from "./terrain-regions.mjs";
-import {levelEdges} from "./edges.mjs";
+import {levelEdges,settleEdges} from "./edges.mjs";
+import {fallRecord,lowerFallen,queueFall,rollFall,steppedEdge} from "./personal-falls.mjs";
 import {levelOf} from "./evening-out.mjs";
 import {linkedFoot} from "./boarding.mjs";
 import {moveOnGround,nearPose,poseText} from "./ground-move.mjs";
@@ -48,19 +49,19 @@ function clearPath(scene,counters,person,state) {
       if(walkerTerrain.refusal)throw new Error(walkerTerrain.refusal);
     }
     const starts=counterCorners(shape.pose,shape.length,shape.width),ends=counterCorners(path.at(-1),shape.length,shape.width);
-    if(levelEdges(token,shape.scale).edges.some(edge=>starts.some((corner,cornerIndex)=>edgeCrossing(edge,corner,ends[cornerIndex])!==0)))throw new Error("A scene edge is in the way; the GM moves the counters.");
+    if(levelEdges(token,shape.scale).edges.some(edge=>starts.some((corner,cornerIndex)=>edgeCrossing(edge,corner,ends[cornerIndex])===-1)))
+      throw new Error("A cycle cannot be walked up a ledge.");
   }
   return walkerTerrain;
 }
 
-export async function walkCycle(person,payload,state,user,{tokenFor,tokenPose,occupants,offGround,phaseKey,localState,saveEncounter,afterMove,processZones,refresh}) {
+export async function walkCycle(person,payload,state,user,{tokenFor,tokenPose,occupants,offGround,phaseKey,localState,saveEncounter,afterMove,processZones,refresh,fallDeps}) {
   if(person?.type!=="driver"||!person.testUserPermission(user,"OWNER"))throw new Error("Own this character to walk a cycle.");
   if(payload.phase!==phaseKey(state))throw new Error("The phase has changed; refresh before acting.");
   const direction=choice(payload.direction,["forward","back"],"direction");
   const target=await fromUuid(payload.targetUuid),cycle=target?.actor;
   if(target?.documentName!=="Token"||cycle?.type!=="vehicle")throw new Error("Target the cycle to walk.");
   const token=await tokenFor(cycle,target.uuid,user),scene=token.parent;
-  // From here to the first write nothing is awaited, so every fact below is read at one moment.
   const refusal=pedestrianActionRefusal(person.system,"walkCycle",state,{participant:Boolean(state.active&&state.participants.includes(person.uuid))})??walkerRefusal(person.system,state);
   if(refusal)throw new Error(refusal);
   if(!state.participants.includes(cycle.uuid))throw new Error("Target a cycle in this encounter.");
@@ -86,12 +87,22 @@ export async function walkCycle(person,payload,state,user,{tokenFor,tokenPose,oc
   const moved=({pose,scale})=>({...pose,x:pose.x+shift.x/scale,y:pose.y+shift.y/scale});
   const counters=[{token,shape},{token:foot,shape:own}].map(entry=>({...entry,tokenPose,to:moved(entry.shape),path:sweptPoses(entry.shape.pose,moved(entry.shape))}));
   const walkerTerrain=clearPath(scene,counters,person,state);
+  const over=()=>steppedEdge(foot,own.pose,counters[1].to,own.scale),edge=over();
+  let injury=null;
+  if(edge) {
+    const read=()=>JSON.stringify([over(),foot.toObject(true),token.toObject(true),person.system,cycle.system,fallDeps.encounter()]);
+    const before=read();
+    injury=await rollFall(edge.feet,fallDeps);
+    if(before!==read())throw new Error("The walker or cycle changed while the fall was rolled. Try again.");
+    clearPath(scene,counters,person,state);
+  }
   const patches=counters.map(({token:counter})=>({_id:counter.id,x:counter.x+shift.x,y:counter.y+shift.y}));
   verifyNativeTokenMovement(token,{x:patches[0].x,y:patches[0].y,rotation:token.toObject(true).rotation});
   // The person's record holds the whole move, the turn's firing action and which cycle it was, in one write; both
   // counters then move in one update. The usual read-back decides what was saved.
   const data=person.system.pedestrian??{},prior={pedestrian:clone(data),lastFired:person.system.lastFired??""};
   const next={lastFired:turn,pedestrian:{...clone(data),...(walkerTerrain.rubble.length?{rubbleTurn:turn}:{}),ditchClimb:null,movedPhase:pedestrianPhase(state),phase:pedestrianPhase(state),spent:WALK_STEP,movementTurn:turn,turnMoved:WALK_STEP,turnBudget:WALK_STEP,walkedCycle:{turn,vehicle:cycle.uuid},trace:[...(data.trace??[]),...counters[1].path]}};
+  if(injury)Object.assign(next.pedestrian,{prone:true,pace:"stationary",standingUntil:null,stoppedTurn:turn,...fallRecord(state,injury.damage,"a fall")});
   const save=record=>person.update({"system.lastFired":record.lastFired,"system.pedestrian":replace(clone(record.pedestrian))});
   const poses=()=>counters.map(entry=>tokenPose(entry.token).pose),near=nearPose(savedPositionTolerance(shape.scale));
   try {
@@ -104,15 +115,27 @@ export async function walkCycle(person,payload,state,user,{tokenFor,tokenPose,oc
     try{await saveEncounter(state);}catch{throw amendError(error,text=>`${text} The encounter's record that movement has begun was not saved either.`);}
     throw error;
   }
-  // Saved before the zones, so a failure there still leaves movement begun this phase.
-  state.movementStarted=true;await saveEncounter(state);
+  // The wheels and the walker's centre cross independently. Start the empty cycle's fall
+  // before a failed encounter save can interrupt the step. A cycle has no single-corner hazard.
+  const reports=await settleEdges(cycle,token,{path:counters[0].path,dropSpeed:CYCLE_PUSH_SPEED,tokenPose,state,roll:fallDeps.roll});
+  state.movementStarted=true;
+  if(injury) {
+    const lowered=await lowerFallen(foot,edge.feet);
+    const summary=`${person.name} falls ${edge.feet} ft and lands prone, ${injury.text}. ${lowered}`;
+    reports.push(injury.damage?await queueFall(person,injury.damage,summary,state,"a fall",{...fallDeps,movement:true}):summary);
+  }
+  await saveEncounter(state);
   const walkerNotes=[
     ...(walkerTerrain.rubble.length?[`${person.name} walked through rubble (${walkerTerrain.rubble.join(", ")})`]:[]),
     ...(walkerTerrain.waded.length?[`${person.name} waded through water (${walkerTerrain.waded.join(", ")})`]:[]),
     ...(walkerTerrain.leftDitches.length?[`${person.name} climbed out of ${walkerTerrain.leftDitches.join(", ")}`]:[])
   ];
-  const outcome={},reports=[...walkerNotes,...await afterMove(person,foot,counters[1].path,state),...await processZones(cycle,token,counters[0].path,state,outcome,{walkedBy:person})];
-  reports.push(...await settleSurfaceRegion(cycle,token,{tokenPose,refresh,to:outcome.end,halted:outcome.halted}));
+  reports.push(...walkerNotes,...await afterMove(person,foot,counters[1].path,state));
+  if(!offGround(cycle.system.turnState)) {
+    const outcome={};
+    reports.push(...await processZones(cycle,token,counters[0].path,state,outcome,{walkedBy:person}));
+    reports.push(...await settleSurfaceRegion(cycle,token,{tokenPose,refresh,to:outcome.end,halted:outcome.halted}));
+  }
   await saveEncounter(state);
   return `${person.name}: ${direction==="back"?"pushed":"walked"} ${cycle.name} one square ${direction}; no further movement or firing this turn.${reports.length?` ${reports.join("; ")}.`:""}`;
 }

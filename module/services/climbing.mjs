@@ -11,7 +11,8 @@ import {worldPublications} from "./publications.mjs";
 import {checkTerms} from "./characters.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {pendingHitKey,sameFacts} from "./component-hits.mjs";
-import {queueFall} from "./personal-falls.mjs";
+import {fallRecord,queueFall} from "./personal-falls.mjs";
+import {roofBelow,dropOnRoof,placeBehind} from "./roof-landing.mjs";
 
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const facts=value=>JSON.parse(JSON.stringify(value??null)),same=(a,b)=>sameFacts(facts(a),facts(b));
@@ -54,6 +55,7 @@ export async function climb(person,payload,state,user,{climbables,blocker,...dep
   if(refusal)throw new Error(refusal);
   // Jumping down (#15) needs no check and no way down.
   const jump=direction==="jump";if(jump&&!up)throw new Error("This character is on the ground.");
+  if(up?.roof&&!jump)throw new Error("Use Jump down to leave the vehicle.");
   const targetNow=()=>jump?null:climbTarget(up,direction,climbables(person));
   const target=targetNow()??{name:up.name},height=up?.height??0,top=target.climbFeet??up.top,task=jump?null:climbingTask(target.climb);
   // Someone above bars the way up. Nobody bars the way down (#15): a climber comes down beside or onto them, as after a
@@ -61,26 +63,33 @@ export async function climb(person,payload,state,user,{climbables,blocker,...dep
   const inWay=()=>blocker(person,height,jump?0:climbGoal(direction,height,top)),other=inWay();
   if(other&&direction==="up")throw new Error(`${other.name??other.actor.name} is in the way there; wait until they have moved.`);
   if(!jump)requireUsableSkill(person.system,"climbing",worldPublications());
-  const read=()=>facts([now(),person.system.health,person.system.medical?.dead,person.system.personalEffects,person.system.onFoot,person.system.boarding,person.system.personalOperation,person.system.carriedObstacle,checkTerms(person,"climbing"),targetNow(),inWay()?.id??null,encounter()]);
+  const foot=jump?deps.footFor(person):null;
+  const landing=()=>foot&&!up.roof?roofBelow(foot,deps.tokenPose(foot).pose,height,state,deps.tokenPose):null;
+  const leaving=()=>up?.roof&&foot?foot.parent.tokens.find(other=>other.uuid===up.roof.vehicle):null;
+  const read=()=>facts([now(),person.system.health,person.system.medical?.dead,person.system.personalEffects,person.system.onFoot,person.system.boarding,person.system.personalOperation,person.system.carriedObstacle,checkTerms(person,"climbing"),targetNow(),inWay()?.id??null,encounter(),landing(),foot?.toObject(true),leaving()?.toObject(true)]);
   const seen=read(),{level,adjustment}=checkTerms(person,"climbing");
   const dice=jump?null:await roll("2d6"),outcome=jump?{falls:true,height:0}:climbOutcome({direction,dice:dice.total,level,modifier:task.modifier+adjustment,height,top});
-  const fall=outcome.falls?climbFall(height):null,injury=fall?.formula?await roll(fall.formula):null,damage=Math.max(0,injury?.total??0);
+  const below=landing(),drop=below?await dropOnRoof(below,state,deps):null;
+  const fall=outcome.falls&&!drop?.climb?climbFall(height):null,injury=fall?.formula?await roll(fall.formula):null,damage=Math.max(0,injury?.total??0);
   let current;try{current=read();}catch{current=null;}
   if(!same(current,seen))throw new Error("Something changed while this climb was rolled; nothing was applied. Try again.");
   const turn=`${state.id}:${state.turn}`,before=facts(now());
   const next={lastFired:turn,pedestrian:{...data,ditchClimb:null,movedPhase:pedestrianPhase(state),phase:pedestrianPhase(state),spent:0.25,movementTurn:turn,turnMoved:0.25,turnBudget:0.25,
     climb:outcome.height>0?{encounter:state.id,region:target.id,name:target.name,height:outcome.height,top:Math.max(top,outcome.height)}:null,
-    ...(outcome.falls&&!jump?{prone:true,pace:"stationary",standingUntil:null}:{})}};
+    ...fallRecord(state,damage,jump?"a jump down":"a fall while climbing"),
+    ...(drop?{climb:drop.climb}:{}),
+    ...(drop||outcome.falls&&!jump?{prone:true,pace:"stationary",standingUntil:null}:{})}};
   const hurt=injury?`${rollReport(fall.formula,injury)}: ${damage} damage`:"no injury from that height";
   const ended=outcome.falls?`falls ${height} ft and lands prone; ${hurt}`
     :outcome.result.success?outcome.height===0?"back on the ground":outcome.height===top&&direction==="up"?`at the top, ${top} ft up`:`now ${outcome.height} of ${top} ft up`
     :height?`no progress, still ${height} of ${top} ft up`:"no progress, still on the ground";
-  const summary=jump?`${person.name} jumps down ${height} ft from ${up.name} and lands standing; ${hurt}`:`${person.name}, climbing ${direction} ${target.name} (${climbGradeText(target.climb)}): ${rollReport("2d6",dice)}, total ${outcome.result.total}, ${outcome.result.success?"success":"failure"}; ${ended}`;
+  const summary=drop?`${person.name} drops from ${up.name} and ${drop.text}${drop.climb?"":", lands prone on the road, "+hurt}`:jump?`${person.name} jumps down ${height} ft from ${up.name} and lands standing; ${hurt}`:`${person.name}, climbing ${direction} ${target.name} (${climbGradeText(target.climb)}): ${rollReport("2d6",dice)}, total ${outcome.result.total}, ${outcome.result.success?"success":"failure"}; ${ended}`;
   if(!(await write(next)).saved) {
     const back=same(now(),before)||(await write(before)).saved;
     throw new Error(`${person.name}'s climb could not be saved; ${back?"nothing was applied. Try again.":"the GM checks their height and movement this turn."}`);
   }
-  const shared=other&&(jump||!outcome.falls&&outcome.height<height)?` ${other.name??other.actor.name} is in the same space there; the climber may step clear once on the ground.`:"";
+  const behind=drop&&!drop.climb?below.shape:leaving()?deps.tokenPose(leaving()):null;
+  const shared=behind?" "+await placeBehind(foot,behind,deps):!drop&&other&&(jump||!outcome.falls&&outcome.height<height)?` ${other.name??other.actor.name} is in the same space there; the climber may step clear once on the ground.`:"";
   const rest=`No further movement or firing this turn.${shared}`;
   if(!damage) {
     state.movementStarted=true;await saveEncounter(state);

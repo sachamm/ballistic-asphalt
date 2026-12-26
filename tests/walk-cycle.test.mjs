@@ -15,6 +15,24 @@ async function beside({rotation=0,x=375,y=400}={}) {
   return {p,q,a,bike,foot,walk:(direction="forward",person=q)=>command("walkCycle",person,{targetUuid:bike.uuid,direction})};
 }
 const at=token=>[token.x,token.y];
+function edge(y,dir,x=0,end=1000) {
+  scene.walls={contents:[{toObject:()=>({_id:"lip",c:[x,y,end,y],dir,levels:[],move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:1}}})}]};
+}
+test("walking over a ledge starts a front drop and the walker falls separately",async()=>{
+  const f=await beside();edge(395,2);f.foot.elevation=f.bike.elevation=15;
+  const report=await f.walk();
+  assert.match(report,/front end first/);
+  assert.match(report,/Helper falls 15 ft/);
+  assert.equal(f.a.system.turnState.falling.drop.kind,"front");
+  assert.equal(f.a.system.turnState.falling.speed,2.5);
+  assert.deepEqual([f.q.system.health.value,f.foot.elevation,f.q.system.pedestrian.prone],[2,0,true]);
+});
+test("a backwards push over a short edge drops the rear wheel alone",async()=>{
+  const f=await beside();edge(460,1,400);
+  await f.walk("back");
+  assert.equal(f.a.system.turnState.falling.drop.kind,"rear");
+  assert.equal(f.q.system.health.value,3);
+});
 const region=(kind,x,y,size=50,more={})=>{const made=new RegionDocument();made.name="Patch";Object.assign(made.source,{name:"Patch",shapes:[{type:"rectangle",x,y,width:size,height:size,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind,...more}}}});scene.regions.push(made);return made;};
 
 test("one square is a quarter inch along the heading, in phase 1 only",()=>{
