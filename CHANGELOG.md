@@ -12,6 +12,9 @@
 
 - The personal equipment and tripod weapon lists have a search box, like the
   vehicle equipment list.
+- The rules for what a fight earns are in: when a vehicle counts as beaten and by
+  whom, the skill points, and the prestige (Classic pp. 38-39, 41-43). The game
+  does not use them in play yet; the GM still enters awards by hand.
 
 - Equipment has clearer names, such as "Machine gun", "Mine dropper" and "Roll
   cage", and every buy list shows the book and page after the name. A search
