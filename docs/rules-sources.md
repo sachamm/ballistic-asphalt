@@ -28,15 +28,22 @@ Compendium, second edition (1990), pp. 34 and 77. The table on p. 34 gives the t
 the price discrepancy on p. 77. At $35 each, 30 rockets add $1,050 and 225 lb to the empty pod. That matches
 both the loaded pod ($3,050, 425 lb) and a full spare magazine ($1,100, 240 lb).
 
-Choose one to six rockets before firing at one target or ground square. They come from the same magazine.
-Roll for each in order, subtracting the number already launched in this action. A miss that continues to
-another target keeps that deduction. Ground misses scatter individually. Each hit deals its own die of damage.
-The disposable pod's loss of rockets with damage and its combined control roll apply only to that pod.
+Declare one to six rockets from one magazine. Enter the first count for the usual target or ground square.
+Under **Split across targets**, give each further vehicle or person a count in firing order. Extra groups
+aim at the body or person, using the facing seen from the firer. All lines must fit one firing arc, even
+from a turret. A split clears the pod's sustained aim. One crew action covers the whole declaration.
 
-Only the standard round is offered. Linked, automatic and sweep fire use one rocket. Assigning rockets to
-different targets in one arc and resolving guided salvos remain in #658. Tests cover the catalogue and
-firing action in `compendium-weapons.test.mjs`, ground bursts in `ground-burst.test.mjs` and continuing
-misses in `missed-shots.test.mjs`.
+Subtract the number already launched from each rocket's roll, even after changing targets. A miss that
+continues to another target keeps that deduction. Ground misses scatter individually. Each hit deals its
+own die of damage. Only the disposable pod combines control rolls and loses rockets when damaged.
+
+For laser guidance (pp. 77 and 83), aim a tuned laser in a link with one guided variable pod. We count the
+laser as firing once, spending power and dealing its own damage only on the first shot. Check its aim again
+for each later rocket with the growing deduction. Only a rocket with a beam on its target rolls for guidance,
+still needing an unmodified 4 on two dice. Other links, automatic fire and sweeps use one rocket.
+
+Tests for #658 in `pod-salvo.test.mjs` cover split fire, guidance and interrupted saves. See also
+`compendium-weapons.test.mjs`, `ground-burst.test.mjs`, `missed-shots.test.mjs` and `sheet-lifecycle.test.mjs`.
 
 ## Weapons that make a burning vehicle explode
 
