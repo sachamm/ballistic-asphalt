@@ -12248,7 +12248,8 @@ the 30-turn pick-up and the clear control treat it the same.
   usual way; the pick-up can't start until they have.
 
 *Our choices.*
-- A destroyed cycle and one off the ground (in a jump or fall) are refused too.
+- A destroyed cycle and one off the ground (in a jump or fall) are refused too, and so is one whose crash is still
+  being resolved, since a roll would leave it unrideable.
 - The control works outside an encounter, like the clear control.
 - A cycle the GM stood up can be marked again.
 - The sheet shows the control to the GM for any cycle the mark could apply to once it is stopped and on the ground.

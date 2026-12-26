@@ -179,6 +179,7 @@ test("the GM's mark is for a stopped cycle that isn't already down, rolled, upsi
   assert.match(refusal({turnState:{upsideDown:true}}),/landed upside down/);
   assert.equal(refusal({destroyed:true}),"This cycle is destroyed.");
   assert.match(refusal({},{offGround:true}),/off the ground/);
+  assert.match(refusal({turnState:{crash:{kind:"roll",direction:1}}}),/crash is still being resolved/);
   // The sheet offers the control whenever only speed or flight is in the way.
   assert.equal(cycleFallMarkOffered("cycle",{speed:30,turnState:{}}),true);
   assert.equal(cycleFallMarkOffered("cycle",{speed:0,turnState:{fallenCycle:{id:"a",at:1}}}),false);
@@ -249,10 +250,12 @@ test("the GM can mark a cycle outside an encounter, and one with a sidecar; a mo
   assert.equal(cycleDown(f.a.system.turnState),false);
 });
 
-test("a GM mark that isn't saved is refused with the reason sent to the GM",async()=>{
+test("a GM mark that isn't saved is refused with the reason",async()=>{
   const f=await ride({speed:0}),update=f.a.update.bind(f.a);
   f.a.update=async changes=>{if("system.turnState.fallenCycle" in changes)return f.a;return update(changes);};
-  await assert.rejects(command("cycleFallMark",f.a),{message:"The fall was not saved (the GM has the reason); try again."});
+  await assert.rejects(command("cycleFallMark",f.a),{message:"The fall was not saved: the cycle's record did not read back as fallen; try again."});
+  f.a.update=async changes=>{if("system.turnState.fallenCycle" in changes)throw new Error("database offline");return update(changes);};
+  await assert.rejects(command("cycleFallMark",f.a),/^Error: The fall was not saved \(.*database offline.*\); try again\.$/);
   delete f.a.update;assert.equal(cycleDown(f.a.system.turnState),false);
   await command("cycleFallMark",f.a);assert.equal(cycleDown(f.a.system.turnState),true);
 });

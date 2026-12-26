@@ -3712,7 +3712,8 @@ async function markCycleFallen(actor,state) {
   const refusal=markFallenRefusal({family:vehicleFamily(actor.system.design.body),vehicle:actor.system,offGround:offGround(actor.system.turnState)});
   if(refusal)throw new Error(refusal);
   const result=await saveCycleFall(actor,state);
-  if(!result.saved){if(result.error)gmNotice(`${actor.name}: the fall was not saved (${failureText(result.error)}).`);throw new Error("The fall was not saved (the GM has the reason); try again.");}
+  // GM-only, so the reason goes straight back.
+  if(!result.saved)throw new Error(`The fall was not saved${result.error?` (${failureText(result.error)})`:": the cycle's record did not read back as fallen"}; try again.`);
   return `${actor.name}: marked as fallen by the GM; its engine is stopped, and it can be picked up and restarted.`;
 }
 // Classic p. 45: a cycle that stops with nobody able to hold it up falls over, and its engine stalls. One write, so a

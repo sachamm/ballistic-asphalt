@@ -51,5 +51,7 @@ export function markFallenRefusal({family,vehicle,offGround=false}) {
   if(cycleDown(turnState))return "This cycle is already marked as fallen.";
   if(vehicle.speed!==0)return "Stop this cycle before marking it as fallen.";
   if(offGround)return "This cycle is off the ground; mark it once it has landed.";
+  // A spin, roll or vault still to settle decides how it ends up (a roll leaves it unrideable).
+  if(turnState?.crash)return "This cycle's crash is still being resolved; mark it once that is over.";
   return null;
 }
