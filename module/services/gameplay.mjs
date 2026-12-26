@@ -197,6 +197,7 @@ import {adoptOperations,clearCopy,heldPeople,registerPersonalOperations,resetOpe
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,dropFromHelpless,orphanedEntry,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,endTurnRecovered,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,incompleteExplosionNote} from "./debris-production.mjs";
 import {aboardUuids,cycleRiders,throwGrenade,throwOutGrenade,pickUpGrenade,levelRecord,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher,rollDeviation} from "./grenades.mjs";
+import {cutPlastique,emplaceExplosive,triggerPlunger,resolveExplosives,damageDirectWeapon} from "./personal-explosives.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons,weaponUser,WEAPON_ACTIONS} from "../rules/weapon-use.mjs";
 import {rollEnding,rolledReason,spinRecovery,spinFacing,spinTurn,reverseLimit,rolledSide,vaultQuarters,vaultTire,flipTire,flipsEndOverEnd} from "../rules/crash-endings.mjs";
@@ -2397,6 +2398,14 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
   // A hit that harms only people and tires (Compendium 1990 p. 76) does nothing to anything but a tire or a cycle's own body.
   if (hit.softOnly && hit.tire === undefined && (hit.sidecar === true || hit.bedBox === true || hit.turret || hit.searchlight || hit.rack || hit.station || hit.carrier || hit.pod || !isCycleBody(actor.system.design.body) || !["front", "rear", "left", "right"].includes(hit.side ?? "front"))) return `${actor.name}: ${SOFT_NOTHING}; nothing is damaged.`;
   if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state, progress);
+  if (hit.directItemId) {
+    const report = await damageDirectWeapon(actor, hit, progress);
+    await settleDependents(actor);
+    await refreshHandlingEquipment(actor);
+    const hazard = damageHazard(hit.controlAmount ?? hit.amount, {oversized: isOversizedBody(actor.system.design.body)}), driver = vehicleDriver(actor, state);
+    const control = await hazardOnce(actor, progress, hazard && driver?.system.health.value >= 2, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress, driven: true}), Boolean(hazard));
+    return control ? `${report} ${control}` : report;
+  }
   if (hit.searchlight || hit.rack || hit.station || hit.carrier) {
     // The light's DP takes the hit, but Classic's hazard table (p. 15) rates
     // enemy fire by the damage the vehicle takes, so the control check applies.
@@ -2855,7 +2864,7 @@ async function startEncounter(user) {
   }
   const installedPlants=new Map(actors.filter(actor=>actor.type==="vehicle"&&actor.system.initialized).map(actor=>[actor.uuid,installedPlantType(actor.system.design,actor.system.installedPlant)]));
   // hitRecords: hits use the GM-only store (a valid one is kept); stepHits: light and tire hits are steps (old flag markers unread).
-  const state = {active:true,id:foundry.utils.randomID(),...(startScene?.id?{scene:startScene.id}:{}),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],hitRecords:true,stepHits:true,...(isValidStore(previous.hitStore)?{hitStore:previous.hitStore}:{}),reconcile:Array.isArray(previous.reconcile)?previous.reconcile:[],pendingSweeps:[],movementStarted:false,grenades:[],grenadeHistory:[],nightCombat:previous.nightCombat??false,buildingScenario:previous.buildingScenario===true};
+  const state = {active:true,id:foundry.utils.randomID(),...(startScene?.id?{scene:startScene.id}:{}),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],hitRecords:true,stepHits:true,...(isValidStore(previous.hitStore)?{hitStore:previous.hitStore}:{}),reconcile:Array.isArray(previous.reconcile)?previous.reconcile:[],pendingSweeps:[],movementStarted:false,grenades:[],grenadeHistory:[],explosives:[],explosiveHistory:[],nightCombat:previous.nightCombat??false,buildingScenario:previous.buildingScenario===true};
   const reflexReports=[],reflexRolls=[];
   // Setup resets actors before the encounter is saved. Authority and the saved
   // encounter are checked again before each actor, so a handoff or another
@@ -3110,6 +3119,7 @@ async function advancePhase(user,payload) {
   const afterSave=[];
   summaries.push(...await missileFlight(state,afterSave));
   summaries.push(...await resolveGrenades(state,{tokenPose,roll,roadZones},{endPhase:true}));
+  summaries.push(...await resolveExplosives(state,{tokenPose,roll,roadZones},{endPhase:true}));
   // Tear gas on the encounter's scene: each exposed person's one roll this turn, saved below with its queued hit.
   summaries.push(...await cloudBombBursts(state));
   // Napalm mines lying under a burning slick or flame cloud as the phase ends go off (Compendium 1990 p. 81).
@@ -3515,6 +3525,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="selectSweepCasualties")return selectSweepCasualties(actor,payload,encounter(),user,{saveEncounter});
   if(["applyPersonalExposure","elapsePersonalEffects"].includes(action))return personalEffectAction(actor,action,payload,encounter(),user,roll);
   if(action==="throwGrenade")return throwGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
+  if(action==="cutPlastique")return cutPlastique(actor,payload,encounter(),user);
+  if(action==="emplaceExplosive")return emplaceExplosive(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,roll,saveEncounter});
+  if(action==="triggerPlunger")return triggerPlunger(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,roll,saveEncounter});
   if(action==="pickUpGrenade")return pickUpGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
   if(action==="throwOutGrenade")return throwOutGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,saveEncounter});
   if(action==="loadPersonalGrenadeLauncher")return loadPersonalGrenadeLauncher(actor,payload,encounter(),user,{readEncounter:encounter});

@@ -56,6 +56,8 @@ NOT_WEAPON_USE.add("reloadFromBox");NOT_WEAPON_USE.add("takeMagazineFromBox");
 NOT_WEAPON_USE.add("setupFoldingStock");NOT_WEAPON_USE.add("buyFoldingStock");
 // Fitting a laser scope or personal guidance between encounters, and operating/recharging a portable searchlight (#27).
 for(const action of ["setupLaserScope","buyLaserScope","configurePersonalGuidance","operatePortableSearchlight","rechargePortableSearchlight"])NOT_WEAPON_USE.add(action);
+// Cutting plastique bricks into halves or quarters between encounters (#27); emplacing and plunging are weapon actions.
+NOT_WEAPON_USE.add("cutPlastique");
 // The GM takes armor points off into the parts inventory (#23).
 NOT_WEAPON_USE.add("removeArmor");
 // A shop's whole-armor replacement (Classic p. 52, #575).

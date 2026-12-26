@@ -15180,3 +15180,34 @@ are complete. Boat Wars-exclusive material stays blocked on `#24`.
   on Crash Table 5, reflecting their matching counter size and light displacement.
 - *High-velocity + armor-piercing torpedo cost (pp. 78, 80):* both multipliers apply to base torpedo cost before
   flat homing (+$350) and wire-guidance (+$200) surcharges.
+
+## Personal explosives: limpet mine, plastique, detonators, plunger and contact wire (Compendium, second edition, 1990, pp. 46–47, 89–90; issue #27)
+
+Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Numbers read from the scanned page images
+(`047.png`, `048.png`, `090.png`, `091.png`).
+
+- **Limpet mine (`limpetMine`, pp. 46–47).** $60, 1 GE, 1 DP (`kind: "personalLimpetMine"`). Can be thrown like a
+  standard explosive grenade (`throwGrenade` / `setGrenadeTimer`, 1–5 s timer, does not stick when thrown). When
+  emplaced by hand (`emplaceExplosive`, within 1/2" of a ground point or vehicle facing, timer 1–900 s / up to 15
+  minutes), it rides with an attached vehicle and detonates at timer expiry for standard explosive grenade damage in
+  a 2" burst radius plus `1d6+1` directly to the armor facing below it—or directly to the weapon (`damageDirectWeapon`)
+  when placed on a weapon port.
+- **Plastique (`plastique`, p. 47) and shaped plastique (`shapedPlastique`, p. 47).** $3,000 per brick ($4,500 shaped,
+  1.5×), 1 GE carried on foot, 5 lb and 0.1 space (10 bricks/space) as cargo. Inert unless electronically triggered by
+  a detonator. Sold only in full bricks (2 Blast Points); `cutPlastique` cuts a full brick into 2 halves (1 BP,
+  0.5 GE each) or 4 quarters (0.5 BP, 0.25 GE each), or a half into 2 quarters, between encounters.
+- **Blast Points scaling (pp. 89–90).** Unshaped blast radius is `2 × BP` inches rounded to the nearest 1/4" (halved
+  for shaped plastique). Dice by distance are `ceil(4 × BP / 2^band)` d6, where `band = 0` for `<= 1/4"`, `1` for
+  `<= 1/2"`, `2` for `<= 1"`, and `+1` per further doubling of distance (matching the printed p. 89–90 1-BP example:
+  4d within 1/4", 2d within 1/2", 1d out to 2"). Standard plastique inflicts full damage to pedestrians and half
+  (`floor`) to tires and vehicular components/armor; shaped plastique inflicts `floor(1.5 × rolled)` within its halved
+  radius and full `1.5×` damage directly to an attached vehicle facing or weapon port using limpet-mine rules.
+- **Detonator (`detonator`, p. 47), plunger (`plunger`, p. 47) and contact wire (`contactWire`, p. 47).** Detonators
+  cost $50 (0 GE, 0 weight/space); one is consumed per emplaced plastique charge, with either a timer (1–86,400 s /
+  up to 24 hours) or a wired trigger. Contact wire costs $25 and 1 GE per 20" coil; wiring a charge consumes the
+  chosen wire length in inches from carried coils. A carried plunger ($100, 1 GE) triggers an emplaced wired charge
+  within its wire length immediately (`triggerPlunger`, no roll).
+
+Pure rules: `module/rules/personal-explosives.mjs`.
+Services: `module/services/personal-explosives.mjs`, `module/services/gameplay.mjs`.
+Tests: `tests/personal-explosives.test.mjs`.

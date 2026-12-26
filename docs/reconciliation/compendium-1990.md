@@ -205,8 +205,8 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Folding stock | New | Changes size and accuracy, one firing action to switch | Yes | 46 |
 | Laser scope for hand weapons | New | Attachment with a to-hit bonus; sustained fire without shooting | Yes (includes personal laser guidance for MPRL, PMML and rocket tripods) | 46 |
 | Infrared goggles | New | Infrared sight rules | Yes | 46 |
-| Adhesive timed mine | New | Long delay, attaches to one facing, direct damage to it | No | 46–47 |
-| Plastic explosive, whole or divided; shaped form; detonators; wired trigger | New | Blast-point explosions (shared with ramming bombs, p. 89) | No | 47 |
+| Adhesive timed mine | New | Long delay, attaches to one facing, direct damage to it | Yes | 46–47 |
+| Plastic explosive, whole or divided; shaped form; detonators; wired trigger | New | Blast-point explosions (shared with ramming bombs, p. 89) | Yes | 47 |
 | Portable searchlight | New | Searchlight rules exist; needs a hand-held mount with its own charge | Yes | 47 |
 | Riot shield | New | Shield that takes hits on a roll, front only | Yes | 47 |
 | Tinted goggles | New | Protection after one turn of glare | Yes | 47 |
