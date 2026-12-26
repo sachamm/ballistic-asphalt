@@ -48,6 +48,10 @@
   pedestrians, −1 to hand-weapon fire), and portable searchlight ($100, 2 GE,
   4 seconds full intensity at to-hit 7, $5 recharge).
 
+- Conceal an installed weapon on a land vehicle. Its port disappears
+  from the declaration until a crew member reveals it, and the weapon
+  must wait until the following turn to fire.
+
 - Underbody mine blasts now hit a latched wind shell. Reflective and
   fireproof lining reduces eligible damage until the lining wears out.
 

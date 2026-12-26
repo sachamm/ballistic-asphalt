@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {installedCover} from "./weapon-covers.mjs";
 import {roundsPrice,ROUND_SELECTOR} from "./mixed-loads.mjs";
 import {tripodAmmoLoad,tripodMembers} from "./personal-tripods.mjs";
 import {metalFactors} from "./metal-finish.mjs";
@@ -120,7 +121,10 @@ export function sidecarConstruction({
     const primaryAmmoCost = (launcher ? grenadeRoundsCost(primaryRounds, ammo) : primaryLoad.cost) + primarySelector.cost;
     weight += (nonnegative(data.weight ?? 0, "Sidecar item weight") + primaryAmmoWeight) * count;
     cost += (nonnegative(data.cost ?? 0, "Sidecar item cost") + primaryAmmoCost) * count;
-    const space=nonnegative(data.spaces ?? 0, "Sidecar item space") * count;
+    const cover=item.type==="weapon"?installedCover(data):{cost:0,weight:0,space:0};
+    weight+=cover.weight*count;
+    cost+=cover.cost*count;
+    const space=(nonnegative(data.spaces ?? 0, "Sidecar item space")+cover.space)*count;
     if(spec.capacity&&item.type==="weapon"&&data.location!=="cargo"&&data.mount==="turret") {
       turretSpaces+=space;
       continue;

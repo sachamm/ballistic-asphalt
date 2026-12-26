@@ -4,6 +4,7 @@
 // the vehicle, the weapon and the current turn. Target, gunner, arc, range,
 // line of fire and unfinished movement are checked when the command is sent.
 // The service stays authoritative; this never permits or blocks a command.
+import {coverClosed,COVER_BLOCK,requireOpenCover} from "./weapon-covers.mjs";
 import {spendShot,rocketPodSize} from "./combat.mjs";
 import {ammunitionSupply} from "./ammunition.mjs";
 import {requireWeaponMount,isTurretMount} from "./turrets.mjs";
@@ -27,13 +28,14 @@ export function vehicleWeaponFireBlocker({weapon,items=[],vehicle,state}) {
   if((data.quantity??1)!==1)return blocker("Split grouped weapons into individual records before firing them.","Each installed weapon needs its own record.");
   if(data.kind==="grenadeLauncher")return blocker("Use the grenade launcher firing action to launch mixed grenade rounds.");
   if(data.onSidecar&&(!vehicle.design?.sidecar||!vehicle.sidecar?.attached))return blocker("A detached sidecar's weapons cannot fire.","Only weapons on an attached sidecar can fire.");
+  if(coverClosed(data))return blocker(COVER_BLOCK);
   if(data.automatic)return blocker("This weapon fires automatically at its scheduled time.","Choose Stop auto to aim and fire it by hand.");
   const energy=data.kind==="laser";
   if(energy&&!beamPowerWorking(items))return blocker(...beamPowerRefusal(items));
   const draw=drawRefusal(items,vehicle,data);
   if(draw)return blocker(...draw);
-  try{requireWeaponMount(items,data,vehicle);}
-  catch(error){return blocker(error.message,/^Raise/.test(error.message)?"":"Repair or install a turret between encounters.");}
+  try{requireWeaponMount(items,data,vehicle,state);}
+  catch(error){return blocker(error.message,/^(Raise|Concealment)/.test(error.message)?"":"Repair or install a turret between encounters.");}
   if(data.rocketPod&&!rocketPodSize(data.durability.value,data.rockets))return blocker("This pod has no live rockets; replace it.");
   try{
     // The selected gunner's own once-per-turn limit is checked when firing.
@@ -55,8 +57,9 @@ function shotRemedy(message,data,energy) {
 
 // Mirrors the automatic-fire toggle's weapon-level refusal. Turning automatic
 // fire off is always offered; the crew member's turn is checked when sent.
-export function vehicleWeaponAutomaticBlocker({weapon}) {
+export function vehicleWeaponAutomaticBlocker({weapon,state}) {
   const data=weapon.system;
+  if(!data.automatic)try{requireOpenCover(data,state);}catch(error){return blocker(error.message);}
   if(isTurretMount(data.mount)&&!data.automatic)return blocker("A turret cannot use automatic fire.","Fire this weapon by hand instead.");
   return null;
 }

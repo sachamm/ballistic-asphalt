@@ -34,7 +34,7 @@ function shotRemedy(message,data) {
   if(/already fired/.test(message))return "Each weapon fires once per turn. It can fire again next turn.";
   return "";
 }
-const mountRemedy=message=>/^Raise/.test(message)?"":"Repair or install a turret between encounters.";
+const mountRemedy=message=>/^(Raise|Reveal|Concealment)/.test(message)?"":"Repair or install a turret between encounters.";
 
 // The volley's first pass over every linked weapon: power unit, mount and one
 // shot. The selected Firer's own once-per-turn limit is checked when sent.
@@ -42,7 +42,7 @@ function volleyMemberBlocker({weapon,items,vehicle,state}) {
   const data=weapon.system,id=identity(weapon);
   if(data.kind==="laser"&&!beamPowerWorking(items))return blocker(...beamPowerRefusal(items),id);
   {const draw=drawRefusal(items,vehicle,data);if(draw)return blocker(...draw,id);}
-  try{requireWeaponMount(items,data,vehicle);}
+  try{requireWeaponMount(items,data,vehicle,state);}
   catch(error){return blocker(error.message,mountRemedy(error.message),id);}
   try{spendShot({ammunition:shotsLeft(vehicle,data),lastFired:data.lastFired,turnKey:fireTurnKey(state),automatic:true,durability:data.durability.value});}
   catch(error){return blocker(error.message,shotRemedy(error.message,data),id);}
