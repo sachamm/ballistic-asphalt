@@ -75,6 +75,30 @@ function attachedSurfacePoint(token,side,tokenPose) {
   };
 }
 
+function vehicleSegments(token,tokenPose) {
+  const shape=tokenPose(token),corners=counterCorners(shape.pose,shape.length,shape.width),out=[];
+  for(let i=0;i<corners.length;i++)out.push({id:token.uuid,a:corners[i],b:corners[(i+1)%corners.length]});
+  return out;
+}
+
+function pointToSegmentDistance(point,a,b) {
+  const dx=b.x-a.x,dy=b.y-a.y,lenSq=dx*dx+dy*dy;
+  if(lenSq<=1e-12)return Math.hypot(point.x-a.x,point.y-a.y);
+  const t=Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy)/lenSq));
+  return Math.hypot(point.x-(a.x+t*dx),point.y-(a.y+t*dy));
+}
+
+// Distance from `origin` to the chosen facing of `token` (exact facing edge for side/end facings, footprint for top/underbody).
+function distanceToFacing(origin,token,side,anchor,tokenPose) {
+  const shape=tokenPose(token);
+  if(!anchor.isEdge)return zoneDistance(origin,{pose:shape.pose,length:shape.length,width:shape.width});
+  const corners=counterCorners(shape.pose,shape.length,shape.width);
+  const face=facingSurface(side);
+  const edgeIndex=face==="front"?0:face==="right"?1:face==="rear"?2:face==="left"?3:-1;
+  if(edgeIndex<0)return Math.hypot(origin.x-anchor.point.x,origin.y-anchor.point.y);
+  return pointToSegmentDistance(origin,corners[edgeIndex],corners[(edgeIndex+1)%4]);
+}
+
 function activeDirectWeapon(vehicle,itemId) {
   if(!itemId)return null;
   const weapon=vehicle.items.get(itemId);
@@ -155,12 +179,13 @@ export async function emplaceExplosive(actor,payload,state,user,deps) {
   if(payload.targetVehicleUuid) {
     const vehicleToken=scene.tokens.contents.find(t=>t.actor?.type==="vehicle"&&t.actor.uuid===payload.targetVehicleUuid&&fieldReachesLevel(levels,levelOf(t)));
     if(!vehicleToken)throw new Error("Choose a vehicle token on the same scene and level.");
-    const shape=deps.tokenPose(vehicleToken);
-    const distance=reachTo(vehicleToken,zoneDistance(origin,{pose:shape.pose,length:shape.length,width:shape.width}),{feet:climbedFeet(token),ground:counterElevation(token)});
-    if(distance>EMPLACE_MAX_REACH+1e-8)throw new Error("Move within 1/2 inch of the vehicle to emplace an explosive by hand.");
-    if(grenadeFirstImpact(origin,shape.pose,walls(scene,levels)))throw new Error("A solid wall blocks emplacement onto that vehicle.");
     const facings=bodyFacings(vehicleToken.actor.system.design?.body);
     side=choice(payload.side??"front",facings,"vehicle facing");
+    const anchor=attachedSurfacePoint(vehicleToken,side,deps.tokenPose);
+    const distance=reachTo(vehicleToken,distanceToFacing(origin,vehicleToken,side,anchor,deps.tokenPose),{feet:climbedFeet(token),ground:counterElevation(token)});
+    if(distance>EMPLACE_MAX_REACH+1e-8)throw new Error(`Move within 1/2 inch of the vehicle's ${side} facing to emplace an explosive by hand.`);
+    const blockers=[...walls(scene,levels),...(anchor.isEdge?vehicleSegments(vehicleToken,deps.tokenPose):[])];
+    if(grenadeFirstImpact(origin,anchor.coverOrigin,blockers))throw new Error(`The vehicle's ${side} facing is blocked from your position.`);
     if(payload.targetItemId) {
       if(!isLimpet&&!plastiqueShaped(item))throw new Error("Only a limpet mine or shaped plastique can target a vehicle weapon port directly.");
       const weapon=vehicleToken.actor.items.get(payload.targetItemId);
@@ -172,7 +197,7 @@ export async function emplaceExplosive(actor,payload,state,user,deps) {
       targetLabel=`${vehicleToken.actor.name}'s ${side} armor`;
     }
     targetVehicleUuid=vehicleToken.actor.uuid;
-    targetPoint=attachedSurfacePoint(vehicleToken,side,deps.tokenPose).point;
+    targetPoint=anchor.point;
   } else {
     targetPoint={x:finite(payload.x??origin.x,"Explosive X",{min:0}),y:finite(payload.y??origin.y,"Explosive Y",{min:0})};
     if(scene.width&&targetPoint.x*pose.scale>scene.width||scene.height&&targetPoint.y*pose.scale>scene.height)throw new Error("Choose a placement point within the scene.");

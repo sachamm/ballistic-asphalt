@@ -506,7 +506,7 @@ function recordSheet(Base) {
             itemId:target.dataset.itemId,
             trigger,
             ...(trigger==="timer"?{delay:this._input("explosiveDelay",true)||1}:{wireLength:this._input("explosiveWireLength",true)||20}),
-            ...(onVehicle?{targetVehicleUuid:targeted.uuid,side:this._input("personalFacing")||"front",...(weaponId?{targetItemId:weaponId}:{})}:{...(Number.isFinite(rawX)?{x:rawX}:{}),...(Number.isFinite(rawY)?{y:rawY}:{})})
+            ...(onVehicle?{targetVehicleUuid:targeted.uuid,side:this._input("explosiveFacing")||"front",...(weaponId?{targetItemId:weaponId}:{})}:{...(Number.isFinite(rawX)?{x:rawX}:{}),...(Number.isFinite(rawY)?{y:rawY}:{})})
           });
         },
         triggerPlunger: function(event,target) {return this._command("triggerPlunger",{chargeId:target.dataset.chargeId});},
@@ -2224,7 +2224,7 @@ function recordSheet(Base) {
         personalPowerPacks:document.type==="driver"?document.items.filter(item=>item.system.kind==="personalPowerPack").map(item=>({value:item.id,label:`${item.name} · ${Math.floor(item.system.power.value/15)} laser / ${Math.floor(item.system.power.value/5)} rifle / ${Math.floor(item.system.power.value/3)} pistol shots of power` })):[],
         personalEquipment:document.type==="driver"?personalEquipmentRows(document,{reloadErrors:this._actionControlsWritable()?this._reloadInputErrors:undefined,id:this.id}):[],
         insideGrenades,liveGrenades,hasGrenades:document.type==="driver"&&(insideGrenades.length>0||liveGrenades.length>0||document.items.some(item=>["personalGrenade",LIMPET_MINE_KIND,"personalGrenadeLauncher"].includes(item.system.kind)||tripodLauncherItem(item))),
-        hasExplosives:document.type==="driver"&&document.items.some(item=>[LIMPET_MINE_KIND,PLASTIQUE_KIND].includes(item.system.kind)),
+        hasExplosives:document.type==="driver"&&document.items.some(item=>[LIMPET_MINE_KIND,PLASTIQUE_KIND].includes(item.system.kind)&&(item.system.charges?.value??0)>0),
         wiredExplosives:document.type==="driver"&&state.active?(state.explosives??[]).filter(entry=>entry.trigger==="wired"&&entry.actor===document.uuid).map(entry=>({id:entry.id,label:`${entry.name} (${entry.wireLength}" wire)`})):[],
         explosivePending:(state.explosives??[]).filter(entry=>entry.actor===document.uuid).map(entry=>entry.trigger==="wired"?`${entry.name}: wired (${entry.wireLength}" wire)`:`${entry.name}: ${entry.delay}-s timer (turn ${Math.floor(entry.detonatesAt/5)+1}, phase ${entry.detonatesAt%5+1})`).join("; "),
         grenadePending:(state.grenades??[]).filter(grenade=>grenade.actor===document.uuid).map(grenade=>{if(grenade.heldBy===document.uuid)return `${grenade.type}: in hand; goes off at the end of this phase`;const lands=grenade.fuse==="timer"?Math.min(grenade.landsAt,grenade.detonatesAt):grenade.landsAt;return `${grenade.type}: ${grenade.status}; lands turn ${Math.floor(lands/5)+1}, phase ${lands%5+1}; ${grenade.fuse==="impact"?"impact fuse":`timer ends turn ${Math.floor(grenade.detonatesAt/5)+1}, phase 5`}`;}).join("; "),

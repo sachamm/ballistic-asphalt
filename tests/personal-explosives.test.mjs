@@ -135,7 +135,7 @@ test("emplaced limpet mine rides with a vehicle and deals 2-inch burst plus 1d6+
   game.actors.push(sapper,pilot,bystander,car);
   await command("setupPersonal",sapper,{preset:"limpetMine"});
   const mine=sapper.items.at(-1);
-  token(sapper,200,200,0);
+  token(sapper,240,120,0);
   const carToken=token(car,240,200,0);
   token(bystander,250,120,0);
   canvas.scene=scene;
@@ -170,7 +170,7 @@ test("emplaced limpet mine on a weapon port damages the weapon directly, bypassi
 
   await command("setupPersonal",sapper,{preset:"limpetMine"});
   const mine=sapper.items.at(-1);
-  token(sapper,200,200,0);
+  token(sapper,240,120,0);
   token(car,240,200,0);
   canvas.scene=scene;
   fixedRoll(2); // direct 1d6+1 = 3 damage
@@ -242,7 +242,7 @@ test("shaped plastique on a vehicle deals full 1.5x damage via limpet-mine rules
   assert.equal(availableWireLength(sapper.items.contents),20);
   assert.equal(spendWirePlan(sapper.items.contents,15).updates[0].left,5);
 
-  const sapperToken=token(sapper,200,200,0);
+  const sapperToken=token(sapper,240,270,0);
   token(car,240,200,0);
   canvas.scene=scene;
   fixedRoll(3); // Full brick 2 BP -> 8d6 @ 3 = 24 -> shaped 1.5x = 36 full damage to rear armor!
@@ -310,8 +310,8 @@ test("plunger rejects a different character, timer bounds and weapon-port rules 
   await command("setupPersonal",sapper,{preset:"plunger"});
   await command("setupPersonal",intruder,{preset:"plunger"});
 
-  token(sapper,200,200,0);
-  token(intruder,210,200,0);
+  token(sapper,240,120,0);
+  token(intruder,210,120,0);
   token(car,240,200,0);
   canvas.scene=scene;
   fixedRoll(3);
@@ -330,6 +330,8 @@ test("plunger rejects a different character, timer bounds and weapon-port rules 
   // Insufficient wire refused
   await assert.rejects(command("emplaceExplosive",sapper,{itemId:plainBrick.id,trigger:"wired",wireLength:25}),/Not enough contact wire/);
 
+  // Emplacing on the opposite/far facing (rear while standing in front) is refused
+  await assert.rejects(command("emplaceExplosive",sapper,{itemId:mine.id,targetVehicleUuid:car.uuid,side:"rear",delay:1}),/Move within 1\/2 inch of the vehicle's rear facing/);
   // Emplace wired shaped plastique directly on front weapon port
   await command("emplaceExplosive",sapper,{itemId:shapedBrick.id,targetVehicleUuid:car.uuid,side:"front",targetItemId:gun.id,trigger:"wired",wireLength:10});
   const chargeId=game.settings.get("ballistic-asphalt","encounter").explosives[0].id;
