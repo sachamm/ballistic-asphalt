@@ -68,8 +68,8 @@ These need no missing book.
 | Incendiary spikes | One-use counter that starts a tire fire | Yes | 35 |
 | Sand rounds | A counter that cancels ice, oil or burning oil | Yes | 38 |
 | Hot smoke | Smoke that blocks infrared weapons and sights | Yes | 38 |
-| Foam rockets | A rocket that puts out fires and blinds like paint | No | 31–32 |
-| Dischargers for chaff, foam, hot smoke, sand, and a dummy one | As the Compendium's dischargers | No | 54 |
+| Foam rockets | A rocket that puts out fires and blinds like paint | Yes | 31–32 |
+| Dischargers for chaff, foam, hot smoke, sand, and a dummy one | As the Compendium's dischargers | Yes | 54 |
 | Pedestrian mount for a discharger | A discharger carried and set up by a person | Yes | 141 |
 | Five-space weapon pod | Price, weight and interception checked. No ordinary body eligible on p. 91 | Part | 44 |
 | Turret on a side or the back, half-circle arc | Shared facing armor and 180° traverse. Separate aim with vehicle guns only | Part | 48 |

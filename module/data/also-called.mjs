@@ -16,6 +16,7 @@ const VEHICLE={
   smokeStreamer:["GS"],tearGasStreamer:["GS"],paintStreamer:["GS"],flameStreamer:["Flame cloud gas streamer","FCGS"],
   oilDischarger:["OD"],burningOilDischarger:["FOD"],iceDischarger:["IcD"],paintDischarger:["PD"],glowPaintDischarger:["Glow-in-the-dark paint","PD"],
   smokeDischarger:["SkD"],tearGasDischarger:["TGD"],dartDischarger:["FD"],closeDefenseDischarger:["Point-defense grenade","PDG"],flameCloudDischarger:["FCD"],
+  chaffDischarger:["ChD"],fakeDischarger:["FkD","Dummy discharger"],foamDischarger:["FmD"],hotSmokeDischarger:["HsD"],sandDischarger:["SaD"],
   brakeControl:["Antilock","ABS"],airdam:["Airdam"],wheelguard:["Wheelguard"],decoyWheelguard:["Fake wheelguard"],guardActuator:["Retractable wheelguards"],
   hazardDetector:["Hazard detector"],laserReceiver:["Communications target"],laserCodec:["LCA computer"],
   retractableBlade:["Retractable brushcutter"],
@@ -52,7 +53,7 @@ const PERSONAL={
 const LOADS={
   highDensity:["HD ammo"],shapedCharge:["High-explosive anti-tank","HEAT"],sabot:["APFSDS"],squashHead:["HESH"],armorPiercing:["AP"],antipersonnel:["Anti-personnel","AP"],hollowPoint:["Hollow-point ammo","Expanding ammo"],antiVehicular:["AV ammo","Anti-vehicular ammo"],
   highTemperature:["HT ammo"],training:["Paint pellet ammunition"],glowPaint:["Glow-in-the-dark paint"],
-  dummyMines:["Fake mines"],wideTriggerMines:["Spider mines"],flatChargeMines:["TDX mines"],antipersonnelMines:["Anti-pedestrian mines","APM"],incendiarySpikes:["Incendiary tire spikes"]
+  dummyMines:["Fake mines"],wideTriggerMines:["Spider mines"],flatChargeMines:["TDX mines"],antipersonnelMines:["Anti-pedestrian mines","APM"],incendiarySpikes:["Incendiary tire spikes"],foamRocket:["Foam rocket"]
 };
 // Classic pp. 40-42 skill headings where our display label differs.
 const SKILLS={driving:["Driver"],gunnery:["Gunner"],handgunner:["Handgunner"]};

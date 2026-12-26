@@ -2,6 +2,7 @@
 // Catalog from Hell (1992), p. 141: pedestrian discharger mounts (+$25, 2 GE, 2s setup, wired/remote).
 import {PRESETS} from "../data/equipment.mjs";
 import {isDischarger,burstChargeOf} from "./dischargers.mjs";
+import {isFakeDischarger} from "./foam-and-dischargers.mjs";
 import {choice,finite} from "./validation.mjs";
 
 export const PEDESTRIAN_DISCHARGER_SOURCE=Object.freeze({publication:"catalog-from-hell-1992",page:141});
@@ -16,7 +17,7 @@ export const REMOTE_DETONATOR_RANGE_STEP=20;
 export const REMOTE_DETONATOR_RETRY_TURNS=2;
 
 export const pedestrianDischargerItem=item=>Boolean(item?.system?.personal&&item.system.kind===PEDESTRIAN_DISCHARGER_KIND);
-export const eligiblePedestrianDischargers=()=>Object.entries(PRESETS).filter(([,p])=>p.type==="weapon"&&isDischarger(p.system)).map(([k])=>k);
+export const eligiblePedestrianDischargers=()=>Object.entries(PRESETS).filter(([,p])=>p.type==="weapon"&&isDischarger(p.system)&&!isFakeDischarger(p.system)).map(([k])=>k);
 
 export function pedestrianDischargerSpec(presetKey) {
   const key=choice(presetKey,eligiblePedestrianDischargers(),"pedestrian discharger preset"),base=PRESETS[key];

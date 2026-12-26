@@ -44,6 +44,7 @@ import {articulatedMountModifier,lowTechBodySkin,lowTechPassThrough,lowTechInter
 import {registerPublicationSettings,worldPublications} from "./publications.mjs";
 import { MINE_KINDS, zoneContact, zoneEffect, layerSpared, laidClearRecord, LAID_FLUSH_INSET, spikePlate, zoneProximity, fieldLoad, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG, fieldContacts, fieldContact, withFieldContact } from "../rules/hazards.mjs";
 import { SAND_KIND, SAND_NEGATED_KINDS, trimFieldBySand, hotSmokeBlocksIr } from "../rules/sand-and-hot-smoke.mjs";
+import { FOAM_KIND, isFoamRocket, isFakeDischarger, foamFieldSize, foamExtinguishRoll } from "../rules/foam-and-dischargers.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
 import {performService} from "./maintenance.mjs";
 import {garageToolsNote} from "../rules/refit-access.mjs";
@@ -1045,7 +1046,7 @@ function roadZones(scene,scale,state=encounter(),{token}={}) {
   });
 }
 const SPIKE_PLATE_NAME="spike plate";
-const roadNames={chute:"detached chute",mine:"mines",improvedMine:"improved mines",heavyMine:"heavy mines",spikes:"tire spikes",oil:"oil",burningOil:"burning oil",smoke:"smoke",paint:"paint",irritant:"tear gas",ice:"ice",chaff:"chaff",sand:"sand",flameCloud:"flame cloud",flameMist:"flame cloud (not yet alight)"};
+const roadNames={chute:"detached chute",mine:"mines",improvedMine:"improved mines",heavyMine:"heavy mines",spikes:"tire spikes",oil:"oil",burningOil:"burning oil",smoke:"smoke",paint:"paint",irritant:"tear gas",ice:"ice",chaff:"chaff",sand:"sand",foam:"foam",flameCloud:"flame cloud",flameMist:"flame cloud (not yet alight)"};
 const rollReport=(formula,result)=>`${formula}${result.dice.length?` [${result.dice.join(", ")}]`:""} = ${result.total}`;
 const exposedPedestrians=(scene,state)=>scene.tokens.contents.filter(token=>token.actor?.type==="driver"&&token.actor.system.onFoot!==false&&state.participants.includes(token.actor.uuid));
 // With `levels` (a road field burst, #204), only a vehicle on the pedestrian's own level covers them, whatever levels the field reaches.
@@ -3051,7 +3052,7 @@ async function applyFoamHit(vehicle,hit,progress) {
   const foamed=Number.isFinite(until)&&until>painted;
   await stepUpdate(vehicle,progress,"foam",{...(out?{"system.burning":false}:{}),...(foamed?{"system.turnState.paintedUntil":until}:{})},`${vehicle.name}'s foam`);
   const parts=[hit.foam.extinguish===true?(out?"fire put out":"no longer burning"):null,Number.isFinite(until)?(foamed?`windows foamed, -2 to hit through turn ${until}`:"windows already coated at least as long"):null].filter(Boolean);
-  return `${vehicle.name}: foam grenade; ${parts.join("; ")}.`;
+  return `${vehicle.name}: ${hit.cause??"foam grenade"}; ${parts.join("; ")}.`;
 }
 // Resolves the queue head as recorded steps, then shifts it in one save. `context` adds a contact mine's movement callbacks (never saved).
 async function resolveQueueHead(state,summaries,context=()=>({}),{contact=false}={}) {
@@ -5665,14 +5666,14 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const lightShot=ground&&!object&&data.flare===true;
   if(thrownMine(data)&&!ground)throw new Error("Aim the mine thrower at a ground square. Mines thrown at a vehicle are not supported yet.");
   // A burst weapon may be aimed at a ground square, to reach the people near it with its burst (Classic p. 27; #574).
-  const pointEffect=data.kind==="projectedSpikes"||groundFieldOf(data)||thrownMine(data)||lineCounters||lightShot;
+  const pointEffect=data.kind==="projectedSpikes"||groundFieldOf(data)||thrownMine(data)||lineCounters||lightShot||isFoamRocket(data);
   const directObject=object&&!pointEffect;
   const groundBurst=ground&&!object&&!pointEffect&&Boolean(data.burst)&&!explosiveRound(data)&&!guidedRocket(data);
   if(groundBurst&&!burstSpecification(data).radius)throw new Error("Set this custom weapon's verified burst radius before aiming it at the ground.");
   if(ground&&!object&&!pointEffect&&!groundBurst)throw new Error("This weapon has no supported ground effect.");
   if(lineCounters&&!ground)throw new Error(`Choose a ground point: a ${cloudStreamer(data)?"gas streamer":"smoke rocket"} lays its line from the vehicle's side toward that point.`);
   // A spike counter must lie on the scene; a smoke line's point gives only a direction and may be any point.
-  const point=!ground?null:lineCounters?{x:finite(payload.groundX,"Ground X"),y:finite(payload.groundY,"Ground Y"),rotation:0}:lightShot?{x:finite(payload.groundX,"Ground X",{min:0,max:source.parent.width?source.parent.width/tokenPose(source).scale:Infinity}),y:finite(payload.groundY,"Ground Y",{min:0,max:source.parent.height?source.parent.height/tokenPose(source).scale:Infinity}),rotation:0}:(edge=>({x:finite(payload.groundX,"Ground X",{min:edge,max:source.parent.width?source.parent.width/tokenPose(source).scale-edge:Infinity}),y:finite(payload.groundY,"Ground Y",{min:edge,max:source.parent.height?source.parent.height/tokenPose(source).scale-edge:Infinity}),rotation:0}))(groundFieldOf(data)?groundFieldSize(groundFieldOf(data))/2:thrownMine(data)?THROWN_MINE_SIZE/2:groundBurst||directObject?0:0.25);
+  const point=!ground?null:lineCounters?{x:finite(payload.groundX,"Ground X"),y:finite(payload.groundY,"Ground Y"),rotation:0}:lightShot?{x:finite(payload.groundX,"Ground X",{min:0,max:source.parent.width?source.parent.width/tokenPose(source).scale:Infinity}),y:finite(payload.groundY,"Ground Y",{min:0,max:source.parent.height?source.parent.height/tokenPose(source).scale:Infinity}),rotation:0}:(edge=>({x:finite(payload.groundX,"Ground X",{min:edge,max:source.parent.width?source.parent.width/tokenPose(source).scale-edge:Infinity}),y:finite(payload.groundY,"Ground Y",{min:edge,max:source.parent.height?source.parent.height/tokenPose(source).scale-edge:Infinity}),rotation:0}))(groundFieldOf(data)?groundFieldSize(groundFieldOf(data))/2:isFoamRocket(data)?Math.min(foamFieldSize(data).length,foamFieldSize(data).width)/2:thrownMine(data)?THROWN_MINE_SIZE/2:groundBurst||directObject?0:0.25);
   if(lightShot) {
     // No target, no arc and no to-hit roll: the center lies within reach of the firer.
     const counter=tokenPose(source);flareCenter(counter.pose,point);
@@ -6091,6 +6092,29 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false}
     if(coat)hits.push({actorUuid:targetActor,amount:0,coat:{...coat,field:groundFieldOf(data),...(glowBag(data)?{glow:true}:{})},cause:groundFieldOf(data)==="paint"?"paint bag":"oil bag"});
     return {attacks,hits,damage,burstReports,bag:struck};
   }
+  // Foam rockets (Catalog from Hell pp. 31-32): no damage; hit vehicles are blinded like a paint cloud and burning vehicles roll 1d6 (1, +1 per extra hit, max 1-5) to extinguish.
+  if(isFoamRocket(data)) {
+    const foamHits=attacks.filter(attack=>attack.hit).length;
+    if(!ground&&foamHits>0&&!pedestrian&&shot.target?.actor?.type==="vehicle") {
+      const targetVeh=shot.target.actor,paintProtected=paintWindshieldFitted(targetVeh.items.contents);
+      const foam=paintProtected?{}:{foamedUntil:state.turn+3};
+      const extRolls=[];
+      let nextPrior=null;
+      if(targetVeh.system.burning===true) {
+        let prior=Number(state.foamHits?.[targetVeh.uuid]??0);
+        for(let i=0;i<foamHits;i++) {
+          const r=await roll("1d6"),check=foamExtinguishRoll({roll:r.total,priorHits:prior});
+          extRolls.push({...check,dice:r.dice});
+          if(check.extinguished){foam.extinguish=true;prior=0;break;}
+          prior++;
+        }
+        nextPrior=prior;
+      }
+      if(foam.extinguish||foam.foamedUntil!==undefined)hits.push({actorUuid:targetActor,amount:0,foam,cause:"foam rocket"});
+      return {attacks,hits,damage:0,burstReports,foamHits,paintProtected,extRolls,foamTargetUuid:targetVeh.uuid,foamNextPrior:nextPrior};
+    }
+    return {attacks,hits,damage:0,burstReports,foamHits};
+  }
   for(const attack of attacks)if((attack.hit||attack.pod==="side")&&!ground) {
     if(attack.limpetDiverted) {
       const divTok=attack.limpetDiverted.token,divVeh=divTok.actor,divPose=tokenPose(divTok).pose;
@@ -6195,6 +6219,13 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
     for(const stray of rolled.strays??[])parts.push(`${stray.text} quarter-inch squares; ${stray.stop?`it goes off against ${stray.stop} at ${at(stray)}`:`it comes down at ${at(stray)}${stray.off?", off the scene,":""}`} and bursts: ${bursts(stray.reports)}`);
     if(!parts.length)parts.push("it is out of range and reaches nothing");
     return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits,fields:[],report:({queued})=>`${actor.name}, ${weapon.name} → ${target.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${parts.join("; ")}${hits.length?`; ${queueStatus(hits,queued)}`:""}.`};
+  }
+  if(isFoamRocket(data)) {
+    const foamHits=rolled.foamHits??0,size=foamFieldSize(data),at=ground?point:{x:shot.second.x,y:shot.second.y};
+    const wide=size.width*scale,long=size.length*scale,rotation=ground?0:shot.second.rotation;
+    const fields=foamHits>0?[{scene:source.parent,name:"foam field",at,foamEffect:{cause:"foam rocket",count:foamHits,handledVehicle:rolled.foamTargetUuid??null,foamNextPrior:rolled.foamNextPrior??null},data:{x:at.x*scale-wide/2,y:at.y*scale-long/2,rotation,shape:{type:"r",width:wide,height:long},fillType:1,fillColor:"#e6eef2",fillAlpha:0.45,strokeWidth:2,...fieldLevelData(levelOf(ground?source:target)),flags:{[ID]:{hazard:hazardState({kind:FOAM_KIND,created:state.turn,checked:[]},state)}}}}]:[];
+    const extText=rolled.extRolls?.length?`; fire extinguish ${rolled.extRolls.map(e=>`1d6 [${e.dice.join(", ")}] = ${e.roll} vs 1–${e.threshold} (${e.extinguished?"out":"burns on"})`).join(", ")}`:"";
+    return {weapon,patch:shot.missile?{"system.lastTarget":""}:{...spent,"system.lastTarget":automatic||ground?"":target.uuid,"system.sustained":automatic||ground?0:nextSustained(shot.sustained,weapon.system)},cost:shot.missile?0:cost,hits,fields,beacons:rolled.beacons??[],report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${foamHits>0?`${size.width} by ${size.length} inch foam counter ${placed?"placed":"could not be placed"}${!ground&&!shot.pedestrian?(rolled.paintProtected?"; paint-proof windshield prevents blinding":`; windows foamed through turn ${state.turn+3} (${queueStatus(own,queued)})`):""}${extText}.`:"miss; no foam counter placed."}`};
   }
   if(bagField&&bagHit) {
     // On the ground: a square field centred on the point (1"x1", or 1/2"x1/2" for sand). On a vehicle: the usual counter under it, except sand which has no effect.
@@ -6633,7 +6664,7 @@ async function followUps(actor,results,state,note,hits) {
     }
   }
   for(const field of results.flatMap(result=>result.fields)) {
-    const result=await placeField(field,state);if(!result.placed)unplaced.add(field);missed.push(...result.missed);
+    const result=await placeField(field,state);if(!result.placed)unplaced.add(field);missed.push(...result.missed);if(result.notes?.length)extra.push(...result.notes);
   }
   const reports=[...results.map(result=>result.report({queued:hit=>!unqueued.has(hit),placed:!result.fields.some(field=>unplaced.has(field))})+suppressedShot(result.weapon)),...extra,...(note?[note]:[])];
   if(missed.length){const error=new Error(`${reports.join(" ")} Saved, but not completed: ${missed.join("; ")}.`);error.committed=true;throw error;}
@@ -6675,8 +6706,71 @@ async function placeField(field,state) {
       else if(changed)await drawing.setFlag(ID,"hazard",{...raw,dry});
     }
   }
+  const notes=[];
+  if(placed?.length&&hazard?.kind===FOAM_KIND) {
+    // Foam counters extinguish overlapping fires on 1 on 1d6 (+1 per extra foam hit, max 1-5; Catalog from Hell pp. 31-32, 54).
+    const scale=field.scene.grid.size*15/field.scene.grid.distance,stamp=phaseStamp(state);
+    const foamZone={pose:{x:field.at.x,y:field.at.y,rotation:field.data.rotation??0},length:field.data.shape.height/scale,width:field.data.shape.width/scale,levels:Array.from(field.data.levels??[])};
+    const foamPoly=counterCorners(foamZone.pose,foamZone.length,foamZone.width);
+    const cfg=field.foamEffect??{cause:"foam",count:1},hitsCount=Math.max(1,cfg.count??1);
+    let encounterDirty=false;
+    if(cfg.handledVehicle&&cfg.foamNextPrior!==null&&cfg.foamNextPrior!==undefined) {
+      state.foamHits={...(state.foamHits??{}),[cfg.handledVehicle]:cfg.foamNextPrior};
+      encounterDirty=true;
+    }
+    for(const drawing of field.scene.drawings?.contents??[]) {
+      const raw=drawing.getFlag?.(ID,"hazard");
+      if(!raw)continue;
+      const baseKind=raw.sourceKind??raw.kind;
+      const isBurnOil=baseKind==="burningOil"&&(raw.expiresPhase===undefined||stamp<raw.expiresPhase)&&(raw.burnsOut===undefined||stamp<raw.burnsOut);
+      const isFlame=raw.kind===FLAME_CLOUD&&(raw.expiresPhase===undefined||stamp<raw.expiresPhase);
+      if(!isBurnOil&&!isFlame)continue;
+      if(!levelsMeet(Array.from(drawing.levels??[]),foamZone.levels))continue;
+      const zPoly=counterCorners({x:(drawing.x+drawing.shape.width/2)/scale,y:(drawing.y+drawing.shape.height/2)/scale,rotation:drawing.rotation},drawing.shape.height/scale,drawing.shape.width/scale);
+      if(!polygonsOverlapInterior(foamPoly,zPoly))continue;
+      let prior=Number(raw.foamHits??0),out=false,lastRoll=null;
+      for(let i=0;i<hitsCount;i++) {
+        const r=await roll("1d6"),check=foamExtinguishRoll({roll:r.total,priorHits:prior});
+        lastRoll={...check,dice:r.dice};
+        if(check.extinguished){out=true;break;}
+        prior++;
+      }
+      if(out) {
+        if(isBurnOil)await drawing.update({fillColor:"#737b89","flags.ballistic-asphalt.hazard":{...raw,burnsOut:stamp,foamHits:0}});
+        else await drawing.setFlag(ID,"hazard",{...raw,expiresPhase:stamp,foamHits:0});
+        notes.push(`Foam extinguished ${isBurnOil?"burning oil":"flame cloud"} (1d6 [${lastRoll.dice.join(", ")}] = ${lastRoll.roll} vs 1–${lastRoll.threshold}).`);
+      } else {
+        await drawing.setFlag(ID,"hazard",{...raw,foamHits:prior});
+        notes.push(`Foam on ${isBurnOil?"burning oil":"flame cloud"}: 1d6 [${lastRoll.dice.join(", ")}] = ${lastRoll.roll} vs 1–${lastRoll.threshold} (burns on).`);
+      }
+    }
+    for(const tok of field.scene.tokens?.contents??[]) {
+      const veh=tok.actor;
+      if(veh?.type!=="vehicle"||veh.system.destroyed||veh.system.burning!==true)continue;
+      if(veh.uuid===cfg.handledVehicle||veh.uuid===cfg.skipSelf)continue;
+      if(!fieldReachesLevel(foamZone.levels,levelOf(tok)))continue;
+      const shape=tokenPose(tok);
+      if(!polygonsOverlapInterior(foamPoly,counterCorners(shape.pose,shape.length,shape.width)))continue;
+      let prior=Number(state.foamHits?.[veh.uuid]??0),out=false,lastRoll=null;
+      for(let i=0;i<hitsCount;i++) {
+        const r=await roll("1d6"),check=foamExtinguishRoll({roll:r.total,priorHits:prior});
+        lastRoll={...check,dice:r.dice};
+        if(check.extinguished){out=true;prior=0;break;}
+        prior++;
+      }
+      state.foamHits={...(state.foamHits??{}),[veh.uuid]:prior};
+      encounterDirty=true;
+      if(out) {
+        state.pending.push({actorUuid:veh.uuid,amount:0,foam:{extinguish:true},cause:cfg.cause??"foam"});
+        notes.push(`Foam on ${veh.name}: 1d6 [${lastRoll.dice.join(", ")}] = ${lastRoll.roll} vs 1–${lastRoll.threshold} (fire put out, queued for phase end).`);
+      } else {
+        notes.push(`Foam on ${veh.name}: 1d6 [${lastRoll.dice.join(", ")}] = ${lastRoll.roll} vs 1–${lastRoll.threshold} (burns on).`);
+      }
+    }
+    if(encounterDirty&&encounterHolds(state))await saveEncounter(state);
+  }
   if(!placed?.length){missed.push(unsure?`${fieldAt(field)} could not be confirmed placed (${failure}); check the scene for it before placing it by hand`:`${placeNote(field)} (${failure})`);}
-  return {placed:Boolean(placed?.length),missed};
+  return {placed:Boolean(placed?.length),missed,notes};
 }
 // A flamethrower's cloud (Classic pp. 32, 56) as an ordinary smoke field.
 function flameSmokeField(source,{bearing,center},state) {
@@ -8068,6 +8162,7 @@ function aimDrop(actor,weapon,payload,state,user,docs,feed=null,gunner=null) {
   // A discharger that bursts where it sits lays no field (Compendium 1990 p. 85): only its burst point is planned.
   const charge=burstChargeOf(fired);
   if(charge){const offset=burstChargeOffset(fired.mount,length,width),at=counterPoint(pose,offset.forward,offset.right);return keyed({round,type:"drop",weapon,token,scale,pose,center:{x:at.x,y:at.y},zoneLength:0,zoneWidth:0,kind,mount:fired.mount,effect:null,inWater:false,waterNames:"",charge});}
+  if(isFakeDischarger(fired))return keyed({round,type:"drop",weapon,token,scale,pose,center:{x:pose.x,y:pose.y},zoneLength:0,zoneWidth:0,kind,mount:fired.mount,effect:null,inWater:false,waterNames:"",fakeDischarger:true});
   const {length:zoneLength,width:zoneWidth}=droppedFieldSize(fired);
   let mount=fired.automatic?"rear":fired.mount;
   if(isTurretMount(mount))mount=choice(payload.dropMount??"rear",["front","rear","left","right","top","underbody",...CORNERS],"drop direction");
@@ -8132,9 +8227,10 @@ function resolveDrop(actor,shot,{port,portDamage,mix=null},state) {
   // Only what the round decides is read from `fired`; the weapon's own state is read live.
   const fired=firedData(shot.weapon.system,shot.round,()=>shot.weapon.system);
   const live=mix!==null&&cloudBombMixes(mix),mixText=mix===null?"":`; 2d6 ${mix} vs ${CLOUD_BOMB_TO_HIT}: ${live?`the charge mixes and the cloud bursts at the end of the ${CLOUD_BOMB_FUSE===2?"second":`${CLOUD_BOMB_FUSE}th`} phase from now`:"the charge does not mix; the cloud is plain smoke"}`;
-  const {weapon,token,scale,pose,center,zoneLength,zoneWidth,kind,effect,inWater,covered,waterNames,dry}=shot,fieldKind=droppedFieldKind(fired),fieldName=spikePlate(fieldKind,fired.fieldLoad)?SPIKE_PLATE_NAME:roadNames[fieldKind];
+  const {weapon,token,scale,pose,center,zoneLength,zoneWidth,kind,effect,inWater,covered,waterNames,dry}=shot,fieldKind=droppedFieldKind(fired),fieldName=spikePlate(fieldKind,fired.fieldLoad)?SPIKE_PLATE_NAME:fieldLoad(fieldKind,fired.fieldLoad)==="hotSmoke"?"hot smoke":roadNames[fieldKind];
   const ammoReport=()=>shot.sharedFeed?"shared feed":`ammunition ${weapon.system.ammunition.value}`;
   const patch={...(shot.sharedFeed?{}:ammoUpdate(shot.weapon.system,shot.round)),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state),...(portDamage?{"system.durability.value":Math.max(0,weapon.system.durability.value-portDamage)}:{})};
+  if(shot.fakeDischarger)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}, ${weapon.name}: fake discharger has no effect.`};
   if(shot.decoy) {
     const size=shot.decoy.width*scale,field={scene:token.parent,name:weapon.name,at:center,data:{
       x:center.x*scale-size/2,y:center.y*scale-size/2,rotation:pose.rotation,shape:{type:"r",width:size,height:size},
@@ -8153,7 +8249,8 @@ function resolveDrop(actor,shot,{port,portDamage,mix=null},state) {
   }
   if(shot.airborne)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped from the airborne vehicle has no effect; no field placed, shot used; ${ammoReport()}.`};
   if(effect&&!effect.effective)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ${ammoReport()}.`};
-  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${fieldName} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",heavyMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",sand:"#d6c598",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,fired.fieldLoad)?{load:fieldLoad(fieldKind,fired.fieldLoad)}:{}),...laidClearRecord(fieldKind,isCorner(shot.mount)?"rear":shot.mount,actor.uuid),...hazardTiming(fieldKind,state,fired.fieldLoad),...fuseRecord(fired,state),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:[...MINE_KINDS,"spikes"].includes(kind)&&!fusedLayer(fired)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...beaconRecord(weapon,fired.fieldLoad),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${fieldName} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ${ammoReport()}.`};
+  const foamEffect=fieldKind===FOAM_KIND?{cause:"foam discharger",count:1,skipSelf:["rear","left","right"].includes(shot.mount)?actor.uuid:null}:undefined;
+  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${fieldName} field`,at:center,...(foamEffect?{foamEffect}:{}),data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",heavyMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",sand:"#d6c598",foam:"#e6eef2",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,fired.fieldLoad)?{load:fieldLoad(fieldKind,fired.fieldLoad)}:{}),...laidClearRecord(fieldKind,isCorner(shot.mount)?"rear":shot.mount,actor.uuid),...hazardTiming(fieldKind,state,fired.fieldLoad),...fuseRecord(fired,state),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:[...MINE_KINDS,"spikes"].includes(kind)&&!fusedLayer(fired)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...beaconRecord(weapon,fired.fieldLoad),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${fieldName} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ${ammoReport()}.`};
 }
 
 // The ice a napalm mine's blast melts (Compendium 1990 p. 79): patches within the mine burst's radius of the counter's centre, on a level it reaches.

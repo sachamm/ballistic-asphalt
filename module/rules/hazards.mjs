@@ -65,7 +65,7 @@ export const LAYER_CLEAR_MOUNTS=Object.freeze(["rear","left","right"]);
 export const LAID_FLUSH_INSET=0.02;
 export const laidClearRecord=(kind,mount,uuid)=>LAYER_CLEAR_MOUNTS.includes(mount)&&![...MINE_KINDS,"spikes"].includes(kind)&&typeof uuid==="string"&&uuid?{laidBy:uuid}:{};
 export const layerSpared=(data,uuid)=>typeof uuid==="string"&&uuid!==""&&data?.laidBy===uuid;
-export const ZONE_KINDS=["mine","improvedMine","heavyMine","spikes","oil","burningOil","smoke","paint","irritant","ice","chaff","chute","sand",FLAME_CLOUD,FLAME_MIST];
+export const ZONE_KINDS=["mine","improvedMine","heavyMine","spikes","oil","burningOil","smoke","paint","irritant","ice","chaff","chute","sand","foam",FLAME_CLOUD,FLAME_MIST];
 export function tirePoint(pose,corner,length,width) {
   choice(corner,["front","rear","front-left","front-right","rear-left","rear-right"],"wheel position");
   const forward=(corner.startsWith("front")?1:-1)*length/2;

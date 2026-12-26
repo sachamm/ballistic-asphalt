@@ -28,8 +28,8 @@ import {droppedFieldWater} from "./terrain-regions.mjs";
 import {reasonedError,gmNotice,failureText} from "./gm-notice.mjs";
 
 const ID="ballistic-asphalt",replace=v=>new foundry.data.operators.ForcedReplacement(v);
-const COLORS={smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",chaff:"#dfe3e8",flameCloud:"#c9a34b"};
-const NAMES={smoke:"smoke",irritant:"tear gas",paint:"paint",oil:"oil",burningOil:"burning oil",chaff:"chaff",flameCloud:"flame cloud"};
+const COLORS={smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",chaff:"#dfe3e8",sand:"#d6c598",foam:"#e6eef2",flameCloud:"#c9a34b"};
+const NAMES={smoke:"smoke",irritant:"tear gas",paint:"paint",oil:"oil",burningOil:"burning oil",chaff:"chaff",sand:"sand",foam:"foam",flameCloud:"flame cloud"};
 const checkCarry=(a,items)=>{const c=personalCarryLimit(a.system);if(personalLoad(items,c)>c)throw new Error(`Exceeds ${c}-GE carry limit.`);};
 const ownDriver=(a,u)=>{if(a?.type!=="driver"||!a.testUserPermission(u,"OWNER"))throw new Error("Own this character first.");};
 const scenePose=(a,tp,h)=>{const t=tp&&canvas.scene?a.getActiveTokens(false,true).find(x=>x.parent.id===canvas.scene?.id):null;if(!t)return null;const s=tp(t);return {scene:t.parent.id,level:wallsAt(t).level,x:s.pose.x,y:s.pose.y,scale:s.scale,heading:finite(h??s.pose.rotation??0,"Heading")};};
@@ -152,9 +152,9 @@ export async function triggerPedestrianDischarger(actor,payload,state,user,deps)
   const eff=water.touches&&WATER_DROPPED_WEAPONS.includes(base.kind)?waterDroppedWeaponEffect(base.kind,water):null;
   if(eff&&!eff.effective)return `${actor.name}: triggered ${item.name} via ${note}; ${fName} in water (${water.water.map(r=>r.name).join(", ")}) has no effect.`;
   const dry=water.touches&&["oil","burningOil"].includes(base.kind)?water.dry:null,placement=`${state.id}:${item.id}:${state.turn}:${state.phase}`;
-  const load=fieldLoad(fKind,base.fieldLoad),hazard=hazardState({kind:fKind,...(load?{load}:{}),...hazardTiming(fKind,state,base.fieldLoad),...(eff?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:[]},state);
+  const load=fieldLoad(fKind,base.fieldLoad),fLabel=load==="hotSmoke"?"hot smoke":fName,hazard=hazardState({kind:fKind,...(load?{load}:{}),...hazardTiming(fKind,state,base.fieldLoad),...(eff?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:[]},state);
   const drawing={...(eff?.hidden?{hidden:true}:{}),x:where.x*scale-zW*scale/2,y:where.y*scale-zL*scale/2,rotation:heading,shape:{type:"r",width:zW*scale,height:zL*scale},fillType:1,fillColor:COLORS[fKind]??"#737b89",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(where.level??levelOf(opTok)),flags:{[ID]:{placement,hazard}}};
   const created=await confirmedWrite(()=>scene.createEmbeddedDocuments("Drawing",[drawing]),()=>scene.drawings.contents.some(d=>d.getFlag(ID,"placement")===placement));
-  if(!created.saved){if(created.error)gmNotice(`${actor.name}: ${item.name}'s ${fName} field failed (${failureText(created.error)}).`);return `${actor.name}: triggered ${item.name} via ${note}, but ${fName} field could not be placed; GM places by hand.`;}
-  return `${actor.name}: triggered ${item.name} via ${note}; ${fName} field placed at (${Number(where.x.toFixed(2))}, ${Number(where.y.toFixed(2))}).`;
+  if(!created.saved){if(created.error)gmNotice(`${actor.name}: ${item.name}'s ${fLabel} field failed (${failureText(created.error)}).`);return `${actor.name}: triggered ${item.name} via ${note}, but ${fLabel} field could not be placed; GM places by hand.`;}
+  return `${actor.name}: triggered ${item.name} via ${note}; ${fLabel} field placed at (${Number(where.x.toFixed(2))}, ${Number(where.y.toFixed(2))}).`;
 }
