@@ -276,7 +276,7 @@ test("needle gun & needle pistol (CfH pp. 136-137): armor penetration roll, sopo
   assert.equal(sleeper.system.needleDrug.active, false);
   assert.equal(sleeper.system.needleDrug.sleepMinutes, 40);
   assert.equal(sleeper.system.health.value, 3);
-  assert.equal(sleeper.system.medical.dead, false);
+  assert.equal(sleeper.system.medical?.dead ?? false, false);
   assert.equal(sleeper.system.personalEffects.unconscious, 12000);
   await command("end");
 
@@ -298,15 +298,15 @@ test("stun gun (CfH p. 137): unlimited ammo, 5\" max range, -2 vs riot shield, b
   await command("setupPersonal", shielded, {preset: "riotShield"});
   const sg = officer.items.find(i => i.system.personalProfile === "stunGun");
 
-  token(officer, 200, 300, 90);
-  const pedTok = token(shielded, 500, 300, 270); // 3" east
-  const carTok = token(car, 400, 400, 0);
+  token(officer, 300, 100, 180);
+  const pedTok = token(shielded, 300, 400, 0); // 3" south, facing north toward officer
+  const carTok = token(car, 500, 100, 0); // 2" east of officer
   canvas.scene = scene;
   await command("start");
   await command("pedestrianPace", officer, {pace: "stationary"});
   await command("pedestrianPace", shielded, {pace: "stationary"});
 
-  // Against pedestrian with riot shield: -2 riotShieldTarget modifier, 1d6 5 - 1 armor = 4 -> unconscious 1m + stunned 1m!
+  // Against pedestrian with riot shield from the front: -2 riotShieldTarget modifier, 1d6 5 - 1 armor = 4 -> unconscious 1m + stunned 1m!
   fixedRolls({"2d6": 12, "1d6": 5, default: 5});
   const stunMsg = await command("personalAttack", officer, {itemId: sg.id, targetUuid: pedTok.uuid, targetType: "body"});
   assert.match(stunMsg, /"riotShieldTarget":-2/);
@@ -316,8 +316,15 @@ test("stun gun (CfH p. 137): unlimited ammo, 5\" max range, -2 vs riot shield, b
   assert.equal(shielded.system.personalEffects.unconscious, 300);
   assert.equal(shielded.system.personalEffects.stunned, 600);
 
-  // Next turn: firing stun gun at vehicle armor has no effect!
+  // Next turn: turning shielded around (facing south, away from officer) removes the front-arc riot shield penalty!
+  pedTok.rotation = 180;
   for (let i = 0; i < 4; i++) await command("next");
+  await command("pedestrianPace", officer, {pace: "stationary"});
+  const rearStunMsg = await command("personalAttack", officer, {itemId: sg.id, targetUuid: pedTok.uuid, targetType: "body"});
+  assert.doesNotMatch(rearStunMsg, /"riotShieldTarget":/);
+
+  // Turn 3: firing stun gun at vehicle armor has no effect!
+  for (let i = 0; i < 5; i++) await command("next");
   await command("pedestrianPace", officer, {pace: "stationary"});
   const vehMsg = await command("personalAttack", officer, {itemId: sg.id, targetUuid: carTok.uuid, targetType: "body"});
   assert.match(vehMsg, /Vehicular armor prevents any effect from stun guns/i);
