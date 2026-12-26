@@ -41,6 +41,7 @@ import {configureMagazines} from "./ammunition.mjs";
 import {loadRounds} from "./mixed-loads.mjs";
 import {ammunitionSupply,consumeAmmunition,firingRound} from "../rules/ammunition.mjs";
 import {firedData,firedRecord} from "../rules/mixed-loads.mjs";
+import {damageFormula,cloudBonusLoss} from "../rules/twin-laser.mjs";
 import {characterAction} from "./characters.mjs";
 import {tireLossEvents,tireCondition} from "../rules/tires.mjs";
 import {readTripMass,createTripMass,collisionMass} from "../rules/trip-mass.mjs";
@@ -2989,7 +2990,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="stopPickUp")return stopPickUp(actor,payload,encounter(),user);
   if(OBSTACLE_ACTIONS.includes(action))return obstacleAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="jumpFromVehicle")return jumpFromVehicle(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,roll,afterMove:processPedestrianZones});
-  if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover","climbDitch"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones});
+  if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover","climbDitch"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones,collisionDeps:pedestrianDeps});
   if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll);
   if(["startingSkills","recordCampaign","improveSkill","skillCheck","skillContest","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose})});
   owned(actor,user);
@@ -4199,7 +4200,7 @@ async function strike(shot,count,state,{beam=false}={}) {
   const beaconHits=[];
   if(guided&&beam&&!ground)for(const attack of attacks)for(const beacon of shot.beacons??[]) {
     const drawn=(await roll("1d6")).total;if(!beaconDiverts(drawn))continue;
-    const result=await roll(data.damage);attack.hit=false;attack.diverted=true;beaconHits.push({...beacon,die:drawn,amount:Math.max(0,result.total),dice:result.dice});break;
+    const result=await roll(damageFormula(data));attack.hit=false;attack.diverted=true;beaconHits.push({...beacon,die:drawn,amount:Math.max(0,result.total),dice:result.dice});break;
   }
   // A targeting beam does no damage: its hit only lights the target.
   if(data.targetingLaser===true&&!ground)return {attacks,hits,damage,burstReports,lit:attacks.some(attack=>attack.hit)};
@@ -4215,8 +4216,8 @@ async function strike(shot,count,state,{beam=false}={}) {
   const podAim=payload.targetType==="pod"&&!ground;
   if(podAim)for(const attack of attacks)attack.pod=guided?(attack.hit?"pod":"miss"):podAimOutcome(attack,arc&&range<=(data.maxRange??Infinity));
   for(const attack of attacks)if((attack.hit||attack.pod==="side")&&!ground) {
-    const result=await roll(data.damage);
-    const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length}).damage:result.total,amount=pedestrian?onFootDamage(Math.max(1,rolledAmount),data):rolledAmount;
+    const result=await roll(damageFormula(data));
+    const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length,bonusLoss:cloudBonusLoss(data)}).damage:result.total,amount=pedestrian?onFootDamage(Math.max(1,rolledAmount),data):rolledAmount;
     let hitSidecar=targetingSidecar;
     if(sidecarSplit) {
       hitSidecar=wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
