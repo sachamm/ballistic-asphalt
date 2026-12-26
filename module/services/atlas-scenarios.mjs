@@ -37,14 +37,14 @@ export async function atlasRoadSection(state,payload,{roll,rollReport}) {
     vehicleRolls:typeRolls.map(entry=>entry.total)
   });
   const history=Array.isArray(state.atlasRoad)?[...state.atlasRoad]:[];
-  const number=history.length+1;
+  const number=(history.at(-1)?.number??history.length)+1;
   history.push({
     number,turn:state.turn,phase:state.phase,
     section:generated.section.key,label:generated.section.label,
     turnDegrees:generated.section.turnDegrees,tile:generated.section.tile,
     traffic:generated.traffic.map(entry=>({key:entry.key,label:entry.label,bodyLabel:entry.bodyLabel,cruisingMph:entry.cruisingMph}))
   });
-  state.atlasRoad=history;
+  state.atlasRoad=history.slice(-50);
   const parts=[`Endless road #${number}: ${rollReport("2d6",sectionRoll)} -> ${generated.section.label} (${generated.section.tile})`];
   if(withTraffic) {
     if(!generated.trafficCount)parts.push(`oncoming traffic ${rollReport("2d6",trafficRoll)}: none`);
@@ -127,7 +127,7 @@ export async function bystanderDriverCommand(actor,payload,state,{roll,rollRepor
     return `${actor.name} (bystander driver, ${rollReport("2d6",dice)}): ${result.label}. Place crew on foot if applicable; the vehicle coasts uncontrolled.`;
   }
   if(result.swerve) {
-    return `${actor.name} (bystander driver, ${rollReport("2d6",dice)}): ${result.label} at ${currentSpeed} mph.`;
+    return `${actor.name} (bystander driver, ${rollReport("2d6",dice)}): ${result.label} at ${currentSpeed} mph (resolve swerve during movement).`;
   }
   return `${actor.name} (bystander driver, ${rollReport("2d6",dice)}): ${result.label} at ${currentSpeed} mph.`;
 }

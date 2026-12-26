@@ -2644,7 +2644,7 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
       if(!hit.coat&&!hit.foam&&!hit.gas&&!hit.personalEffects&&(hit.amount??0)>0) {
         const dealt=target.type==="driver"?Math.max(0,beforeHealth-target.system.health.value):hit.amount;
         if(dealt>0) {
-          const tagNote=await tagOnHitApplied(state,{attackerUuid:tagOrigin?.vehicle??tagOrigin?.person??hit.attackerUuid??null,targetUuid:target.uuid,damage:dealt,resolveName:async uuid=>(await fromUuid(uuid))?.name??uuid});
+          const tagNote=await tagOnHitApplied(state,{attackerUuid:hit.attackerUuid??tagOrigin?.vehicle??tagOrigin?.person??null,targetUuid:target.uuid,damage:dealt,resolveName:async uuid=>(await fromUuid(uuid))?.name??uuid});
           if(tagNote)summaries.push(tagNote);
         }
       }
@@ -3235,6 +3235,7 @@ async function advancePhase(user,payload) {
   // An explosion's five debris counters are scattered with the debris step.
   summaries.push(...Object.values(state.explosionPending??{}).map(incompleteExplosionNote));
   summaries.push(...await phaseEndDebris(state,{scenes:()=>game.scenes?.contents??[],counter:encounterCounter,tokenPose,participants:(await Promise.all(state.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean)}));
+  const previousTurn=state.turn;
   Object.assign(state,nextPhase(state),{movementStarted:false,cycleBladePasses:[],explosionReminders:{},explosionPending:{}});
   // A climber who comes round as the timers below run down still falls from where they were knocked out.
   await noteKnockedOut(state);
@@ -3306,8 +3307,8 @@ async function advancePhase(user,payload) {
   }
   // Laps are counted from where each vehicle counter now stands, and saved with the phase (issue #28).
   if(state.race)summaries.push(...raceAtPhaseEnd(state,raceCounters(state.race.scene),{turn:state.turn,phase:state.phase}));
-  // Optional Road Atlas 6 (p. 46) reinforcement clock checked automatically at due turn starts (#311).
-  if(state.phase===1&&state.reinforcementClock?.active)summaries.push(...await reinforcementClockOnNewTurn(state,{roll,rollReport}));
+  // Optional Road Atlas 6 (p. 46) reinforcement clock checked automatically when a new turn begins (#311).
+  if(state.turn!==previousTurn&&state.reinforcementClock?.active)summaries.push(...await reinforcementClockOnNewTurn(state,{roll,rollReport}));
   await settleContacts(state,contactTokens);
   await saveEncounter(state);
   summaries.push(...reconciliationNotes(state));

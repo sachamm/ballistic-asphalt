@@ -166,7 +166,13 @@ export function nextBystanderSpeed(currentSpeed,speedDelta,{topSpeed=Infinity}={
   if(topSpeed!==Infinity)nonnegative(topSpeed,"Top speed");
   if(speedDelta===0)return currentSpeed;
   const dir=currentSpeed<0?-1:1;
-  const mag=Math.max(0,Math.min(topSpeed,Math.abs(currentSpeed)+speedDelta));
+  const currentMag=Math.abs(currentSpeed);
+  if(speedDelta<0) {
+    const mag=Math.max(0,currentMag+speedDelta);
+    return mag===0?0:dir*mag;
+  }
+  const limit=dir<0&&Number.isFinite(topSpeed)?topSpeed/5:topSpeed;
+  const mag=Math.max(currentMag,Math.min(limit,currentMag+speedDelta));
   return mag===0?0:dir*mag;
 }
 

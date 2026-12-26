@@ -123,6 +123,8 @@ test("uncontrolled bystander driver table matches Road Atlas 4 p. 53 (2d6) and s
   assert.equal(bystanderDriverAction(12).key,"abandon");
   assert.equal(nextBystanderSpeed(30,2.5,{topSpeed:60}),32.5);
   assert.equal(nextBystanderSpeed(60,2.5,{topSpeed:60}),60);
+  // Braking from above current topSpeed reduces by exactly 10 mph instead of clamping to topSpeed.
+  assert.equal(nextBystanderSpeed(70,-10,{topSpeed:40}),60);
   assert.equal(nextBystanderSpeed(5,-10,{topSpeed:60}),0);
   assert.equal(nextBystanderSpeed(-15,-10,{topSpeed:60}),-5);
   assert.equal(nextBystanderSpeed(0,2.5,{topSpeed:60}),2.5);
