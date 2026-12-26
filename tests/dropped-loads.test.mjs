@@ -47,7 +47,7 @@ test("each load is the layer itself with the page's price and weight for a round
     assert.notEqual(weaponType(data),weaponType(base),key);
     assert.ok(FIELD_LOADS[base.kind].includes(load),key);
   }
-  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.fieldLoad&&!PRESETS[key].system.heavyField&&!PRESETS[key].system.discharger&&!PRESETS[key].system.groundField).sort(),Object.keys(LOADS).sort(),"the heavy-duty dispensers' loads are in tests/heavy-droppers.test.mjs, the bag launcher's in tests/field-guns.test.mjs");
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.fieldLoad&&!PRESETS[key].system.heavyField&&!PRESETS[key].system.discharger&&!PRESETS[key].system.groundField&&!PRESETS[key].system.thrownField).sort(),Object.keys(LOADS).sort(),"the heavy-duty dispensers' loads are in tests/heavy-droppers.test.mjs, the bag launcher's in tests/field-guns.test.mjs, the mine thrower's in tests/mine-thrower.test.mjs");
   // The page's loaded magazine of explosive spikes: $550 and 65 lb with the $50, 15 lb magazine.
   const spikes=PRESETS.spikesExplosiveSpikes.system;
   assert.deepEqual([spikes.ammunition.max*spikes.ammoCost+50,spikes.ammunition.max*spikes.ammoWeight+15],[550,65]);

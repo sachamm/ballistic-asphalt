@@ -271,7 +271,9 @@ PRESETS.longRadar = {name:"Long-range radar set",type:"component",flags:{"ballis
 PRESETS.radarMissile = compendiumWeapon(77,"Radar-guided missile",7,"3d6",3000,100,1,1,1,0,0,{burst: true,explosive: true,repairClass: "rocket",disposable: true,missileGuidance: "radar",burstRadius: 2});
 PRESETS.wireMissile = compendiumWeapon(77,"Wire-guided missile",6,"3d6",2000,100,1,2,1,0,0,{burst: true,explosive: true,repairClass: "rocket",disposable: true,missileGuidance: "wire",burstRadius: 2});
 // Their 2-inch burst radius is on the weapon list (p. 34).
-for(const key of ["radarMissile","wireMissile"])PRESETS[key].flags["ballistic-asphalt"].supplementalSources=[{publication:COMPENDIUM,page:34,fields:["burstRadius"]}];
+// Plant-shorting rocket (p. 77; its burst radius is in the p. 34 list): module/rules/plant-short.mjs.
+PRESETS.plantShortRocket = compendiumWeapon(77,"Plant-shorting rocket",9,"1d6-1",500,40,1,1,1,0,0,{burst: true,explosive: true,repairClass: "rocket",disposable: true,plantShort: true,burstRadius: 1});
+for(const key of ["radarMissile","wireMissile","plantShortRocket"])PRESETS[key].flags["ballistic-asphalt"].supplementalSources=[{publication:COMPENDIUM,page:34,fields:["burstRadius"]}];
 PRESETS.radarJammer = {name:"Radar jammer",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"radarJammer",cost:3000,weight:0,spaces:0,requiresPlant:true,durability:{value:1,max:1}}};
 // Paint-proof windshield (p. 90): a paint cloud does nothing to the vehicle (module/rules/paint-proofing.mjs).
 PRESETS.paintWindshield = {name:"Paint-proof windshield",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"paintWindshield",cost:1000,weight:0,spaces:0,durability:{value:1,max:1}}};
@@ -375,8 +377,10 @@ Object.assign(AMMUNITION_VARIANTS, {
   beaconMines: {label: "beacon mines", page: 80, weapons: ["mine"], perDie: 0, ammoCost: 200, ammoWeight: 5, damage: "0", fieldLoad: "beacon"},
   // 1d to tires; 1d to the underbody from the plain layer and 2d from the reinforced one; fire modifier 4 for three
   // turns; volatile like a flame weapon (p. 81).
-  napalmMines: {label: "napalm mines", page: 81, weapons: ["mine", "improvedMine"], perDie: 0, fieldLoad: "napalm", explosive: true,
-    byWeapon: {mine: {ammoCost: 60, ammoWeight: 5, damage: "1d6"}, improvedMine: {ammoCost: 150, ammoWeight: 10, damage: "2d6"}}},
+  // The mine thrower takes ordinary or napalm loads (p. 34), at the mine's own price and weight (p. 77).
+  napalmMines: {label: "napalm mines", page: 81, weapons: ["mine", "improvedMine", "mineThrower", "mineThrowerImproved"], perDie: 0, fieldLoad: "napalm", explosive: true,
+    byWeapon: {mine: {ammoCost: 60, ammoWeight: 5, damage: "1d6"}, improvedMine: {ammoCost: 150, ammoWeight: 10, damage: "2d6"},
+      mineThrower: {ammoCost: 60, ammoWeight: 5, damage: "1d6"}, mineThrowerImproved: {ammoCost: 150, ammoWeight: 10, damage: "2d6"}}},
   // Four times the price of a shot, same weight; a vehicle coated by it is easier to see at night.
   glowPaint: {label: "glow paint", page: 80, weapons: ["paint", "heavyPaint"], perDie: 0, costFactor: 4, weightFactor: 1, fieldLoad: "glow"}
 });

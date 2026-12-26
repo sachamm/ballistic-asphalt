@@ -364,8 +364,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   still shows its own message on the card.
 - [ ] Prepare hosting/update channels and release automation when requested,
   following [the release policy](releasing.md). The scripts and the
-  [release checklist](release-checklist.md) are ready; hosting, the first version
-  and publication await Sacha's decisions (#32).
+  [release checklist](release-checklist.md) are ready, and hosting and the first
+  version are decided. Foundry testing, the immutable-releases setting and
+  publication await Sacha (#32).
 - [x] Prepare [automated checks and identified candidate bundles](release-automation.md),
   separate channel metadata, matching-source archive audits and verification records.
 

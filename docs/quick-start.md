@@ -290,7 +290,7 @@ time, check the Region before trying again: the save may still apply.
 
 Kinds and their extra values: `debris`, `obstacle` (optional `immovable`),
 `rubble`, `water` (`depthFeet`), `ditch` (`widthFeet`, optional `hasRamp`) and
-`fixedObstacle` (`dp`), plus `ramp` (`angle`, 0–90 degrees; see jumps below). Pass `null` instead of the data to remove the tag.
+`fixedObstacle` (`dp`, and an optional `dm`: a printed damage modifier, 1 when left out), plus `ramp` (`angle`, 0–90 degrees; see jumps below). Pass `null` instead of the data to remove the tag.
 Mark a pothole or anything else that can't be lifted with `immovable: true`.
 
 A pedestrian standing in or beside an `obstacle` Region can pick it up from the

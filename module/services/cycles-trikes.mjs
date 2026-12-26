@@ -16,6 +16,8 @@ import {meleeAdjacent} from "../rules/melee.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {stepDone,stepResult,stepDice,stepUpdate,itemChange,plain,isCount,isText,stepBase,sameFacts,RECONCILE} from "./component-hits.mjs";
 import {gasHitPaths} from "./gasoline.mjs";
+import {gasEngineOf} from "../rules/gasoline.mjs";
+import {plantShorted} from "../rules/plant-short.mjs";
 
 const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
 
@@ -273,6 +275,11 @@ export async function damageCycleWeaponHit(actor, hit, state, {
       itemUpdates.push({_id: plant.id, "system.durability.value": plant.system.durability.value - loss, ...gasHitPaths(actor, [{id: plant.id, loss}], hit, state).get(plant.id)});
       excess = remaining - loss;
       parts.push(`side 2d6=${sideRoll.total} hit power plant (${loss} damage)`);
+      // A plant-shorting rocket that damages an electric plant empties it (Compendium 1990 p. 77).
+      if (plantShorted(hit, [{id: plant.id, from: {durability: plant.system.durability.value}, to: {durability: plant.system.durability.value - loss}}], gasEngineOf(actor.items.contents) ? null : plant.id)) {
+        update["system.power.value"] = 0;
+        parts.push("the power plant is shorted and loses all its power");
+      }
     } else {
       excess = remaining;
       parts.push(`side 2d6=${sideRoll.total}: power plant already destroyed`);
