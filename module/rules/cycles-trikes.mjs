@@ -146,25 +146,6 @@ export function sidecarArc(source, target, mount, sidecarSide = "right") {
   return inArc(source, target, mount);
 }
 
-// Classic p. 26-27 targeting size modifiers for cycles, sidecars, and trikes.
-export function cycleTrikeSizeModifier({body = "", firerArc = "front", side = "front", targetType = "body", sidecar = false} = {}) {
-  if (!sidecar && !["body", "sidecar"].includes(targetType)) return 0;
-  const fromEnd = firerArc === "front" || firerArc === "rear";
-  if (sidecar) return fromEnd ? -3 : -2;
-  if (isCycleBody(body)) return fromEnd ? -3 : -2;
-  if (isTrikeBody(body)) {
-    const base = {
-      trikeLight: fromEnd ? -3 : -2,
-      trikeMedium: fromEnd ? -2 : -1,
-      trikeHeavy: -1,
-      trikeXL: fromEnd ? -1 : 0
-    }[body] ?? 0;
-    const topPenalty = side === "top" && targetType !== "turret" ? -2 : 0;
-    return base + topPenalty;
-  }
-  return 0;
-}
-
 // Classic p. 26: trike top can be fired at from front or either side, never from behind.
 export function trikeTopTargetable({firerArc = "front"} = {}) {
   choice(firerArc, ["front", "rear", "left", "right"], "attacker arc");

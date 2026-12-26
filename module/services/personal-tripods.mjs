@@ -4,7 +4,8 @@ import {tireWaterTargeting,pedestrianPosture,pedestrianInRubble} from "./terrain
 import {controlsAvailable,conscious,sightPenalty} from "../rules/personal-effects.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud,cloudSteps,headingsApproaching,onFootDamage,sustainedLimit,nextSustained,trainingRound} from "../rules/combat.mjs";
 import {softOnly,softReach,SOFT_NOTHING} from "../rules/soft-targets.mjs";
-import {cycleTrikeSizeModifier,isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
+import {targetSizeModifier} from "../rules/target-size.mjs";
+import {isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {beamPowerWorking} from "../rules/equipment.mjs";
 import {personalLoad,personalLoadedPrice} from "../rules/personal-equipment.mjs";
@@ -344,7 +345,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         sustained,
         sustainedMax: sustainedLimit(data),
         target: person ? "pedestrian" : part,
-        size: person ? 0 : cycleTrikeSizeModifier({body: target.actor.system.design.body, firerArc, side, targetType: part}),
+        size: person ? 0 : targetSizeModifier({body: target.actor.system.design.body, firerArc, side, targetType: part}),
         visibility: sightPenalty(actor.system, lit.blinded) + lit.night + vision.paint - cloudMeasures,
         other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!person && part !== "turret" && !inArc(second, first, side) ? -2 : 0) + (projectedSpikes ? -4 : 0)
       });

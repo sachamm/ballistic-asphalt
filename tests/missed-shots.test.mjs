@@ -41,20 +41,20 @@ test("the next counter on the line is the nearest one past the target, and only 
 test("a miss carries on to the next car, on its own range and -2, with ordinary damage and one shot spent",async()=>{
   const f=await range(),rolled=dice(2,11,5);
   const report=await command("attack",f.a,f.payload);
-  // 7.5 inches: -1 for range, +1 each for a stationary firer and target, -2 for the miss: 11-1 = 10.
+  // 7.5 inches: -1 for range, +1 each for a stationary firer and target, -1 for a car from the rear, -2 for the miss: 11-2 = 9.
   assert.deepEqual(rolled.formulas,["2d6","2d6","1d6"]);
-  assert.match(report,/Target: 2d6 2, .*: miss;.*0 damage/);assert.match(report,/The miss carries on to Second: 2d6 11, total 10 vs 7: hit;.*"missedShot":-2.*5 damage queued for phase end\./);
+  assert.match(report,/Target: 2d6 2, .*: miss;.*0 damage/);assert.match(report,/The miss carries on to Second: 2d6 11, total 9 vs 7: hit;.*"missedShot":-2.*5 damage queued for phase end\./);
   assert.equal(saved.pending.length,1);
   const [hit]=saved.pending;assert.equal(hit.actorUuid,f.c.uuid);assert.equal(hit.amount,5);assert.equal(hit.side,"rear");assert.equal(hit.tire,undefined);
   assert.equal(f.weapon.system.ammunition.value,19);assert.equal(f.weapon.system.lastTarget,f.target.uuid,"sustained fire stays with the aimed target");
 });
 
 test("the second roll needs its own total: one short misses, and a miss there ends the shot",async()=>{
-  // 8-1 = 7 hits a 7; 7-1 = 6 doesn't.
-  let f=await range();dice(2,8,1);await command("attack",f.a,f.payload);assert.equal(saved.pending.length,1);
-  resetGameplay();f=await range();const rolled=dice(2,7);
+  // 9-2 = 7 hits a 7; 8-2 = 6 doesn't.
+  let f=await range();dice(2,9,1);await command("attack",f.a,f.payload);assert.equal(saved.pending.length,1);
+  resetGameplay();f=await range();const rolled=dice(2,8);
   const report=await command("attack",f.a,f.payload);
-  assert.match(report,/carries on to Second: 2d6 7, total 6 vs 7: miss.*0 damage/);assert.equal(saved.pending.length,0);assert.equal(rolled.left(),0);
+  assert.match(report,/carries on to Second: 2d6 8, total 6 vs 7: miss.*0 damage/);assert.equal(saved.pending.length,0);assert.equal(rolled.left(),0);
 });
 
 test("a hit goes no further",async()=>{
@@ -150,7 +150,7 @@ const parts=report=>[...report.matchAll(/modifiers (\{[^}]*\})/g)].map(match=>JS
 
 for(const kind of ["hand","tripod"]) {
   test(`a ${kind} weapon's miss carries on to the next car, at its own range and -2`,async()=>{
-    const f=await afoot(kind,{setup:f=>{f.second.y=300;}});const rolled=dice(2,12,5);const report=await f.fire();
+    const f=await afoot(kind,{setup:f=>{f.second.y=300;}});const rolled=dice(2,12,5);const report=await f.fire({modifier:1});
     assert.match(report,/carries on to Second/);const [first,next]=parts(report);
     assert.equal(first.missedShot,undefined);assert.equal(next.missedShot,-2);assert.deepEqual([first.range,next.range],[-1,-2]);
     assert.equal(rolled.left(),0);assert.equal(f.spent(),1);assert.equal(f.weapon.system.lastTarget,f.target.uuid);

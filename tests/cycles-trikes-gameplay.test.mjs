@@ -3,7 +3,7 @@ import {test, beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {
   SIDECAR_FRAMES, sidecarConstruction, cycleSidecarLinkAllowed, sidecarArc,
-  cycleTrikeSizeModifier, trikeTopTargetable, trikeExposedWheelHit,
+  trikeTopTargetable, trikeExposedWheelHit,
   cycleFrontRearLocation, cycleSideLocation, sidecarVisible,
   onSidecarSideStrictly, wholeCycleSidecarSplit, sidecarPassThrough,
   cycleBladeOutcome, detachedSidecarStep
@@ -80,13 +80,7 @@ test("sidecar construction, HC addition, separate loads, firing arcs, and link r
   assert.throws(() => linkedWeapons([cycleGun, scGun, link], "l1"), /cycle weapon cannot be linked to a sidecar weapon/);
 });
 
-test("cycle/trike targeting size modifiers, hit location tables, sidecar visibility, and blades follow Classic pp. 26-27, 53", () => {
-  assert.equal(cycleTrikeSizeModifier({body: "cycleHeavy", firerArc: "front"}), -3);
-  assert.equal(cycleTrikeSizeModifier({body: "cycleHeavy", firerArc: "left"}), -2);
-  assert.equal(cycleTrikeSizeModifier({body: "trikeLight", firerArc: "front", side: "top"}), -5);
-  assert.equal(cycleTrikeSizeModifier({body: "trikeXL", firerArc: "right", side: "right"}), 0);
-  assert.equal(cycleTrikeSizeModifier({body: "cycleHeavy", firerArc: "front", targetType: "tire"}), 0);
-  assert.equal(cycleTrikeSizeModifier({body: "trikeLight", firerArc: "front", side: "top", targetType: "turret"}), 0);
+test("cycle/trike hit location tables, sidecar visibility, and blades follow Classic pp. 26-27, 53", () => {
 
   assert.equal(trikeTopTargetable({firerArc: "front"}), true);
   assert.equal(trikeTopTargetable({firerArc: "left"}), true);
