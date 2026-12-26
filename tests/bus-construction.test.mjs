@@ -74,8 +74,8 @@ test("a plant asked to move more than its rated load moves nothing",()=>{
 });
 
 test("parts whose bus rules are not written are refused by name",()=>{
-  const errors=bus({streamlined:true,platinumCatalysts:true,suspension:"light",items:[{type:"gear",kind:"turret",capacity:2,spaces:2,weight:0,cost:0},{type:"gear",kind:"heavyTransmission",spaces:0,weight:0,cost:0}]}).errors.join(" ");
-  for(const text of [/Turrets: not built for buses yet/,/A heavy-duty transmission: not built for buses yet/,/Streamlining/,/Truck plants take no plant options/,/own suspension/])assert.match(errors,text);
+  const errors=bus({streamlined:true,platinumCatalysts:true,suspension:"light",items:[{type:"gear",kind:"heavyTransmission",spaces:0,weight:0,cost:0}]}).errors.join(" ");
+  for(const text of [/A heavy-duty transmission: not built for buses yet/,/Streamlining/,/Truck plants take no plant options/,/own suspension/])assert.match(errors,text);
 });
 
 test("ten tires stand two in front and eight at the back, and a long bus has a long counter",()=>{

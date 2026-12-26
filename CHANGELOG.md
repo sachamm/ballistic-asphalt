@@ -22,6 +22,11 @@
   read-only view of an unfinished campaign design that is no longer planned.
   Campaign play is unchanged, and records a world already holds are left as
   they are.
+- Mixed loads (Compendium, 1990, pp. 80-81 and 84): a vehicle weapon's magazine
+  can hold rounds of several kinds, fired from the top down. A round selector
+  ($500, 10 lb) lets the firer pick any round in its magazine. New vehicles set
+  the load in the design; built vehicles buy rounds from service funds. Saved
+  weapons are unchanged and need no conversion.
 - Fix evening out, which Foundry worlds always refused as unavailable. If the
   GM's page reloads after the maneuver, it is refused for that phase.
 - Fix three faults found in a live world: a player's sheet of a built vehicle

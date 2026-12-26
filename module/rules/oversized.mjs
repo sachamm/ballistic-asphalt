@@ -134,3 +134,9 @@ export function busBodyRow(body) {
   const [cost,weight,load,spaces,armorCost,armorWeight]=BUS_BODIES[choice(body,Object.keys(BUS_BODIES),"bus body")];
   return [cost,weight,load,spaces,0,armorCost,armorWeight];
 }
+// What the ground rules need to know of a design: whether it is oversized, and whether its truck tires are the solid
+// or plastic-core ones that debris cannot damage (p. 61).
+export function oversizedTerrain(design) {
+  const oversized=isOversizedBody(design?.body??"");
+  return {oversized,debrisProofTires:oversized&&["solid","plasticCore"].includes(design?.tire)};
+}

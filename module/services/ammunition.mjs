@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {choice} from "../rules/validation.mjs";
 import {extraMagazine,selectMagazine,magazineFeeds} from "../rules/ammunition.mjs";
+import {MIXED_LOAD_SOURCE,loadableRounds} from "../rules/mixed-loads.mjs";
+import {requireAllowedSource} from "../rules/publications.mjs";
+import {worldPublications} from "./publications.mjs";
 
 export async function configureMagazines(actor,payload,state) {
   const weapon=actor.items.get(payload.itemId);
@@ -8,7 +11,7 @@ export async function configureMagazines(actor,payload,state) {
   const data=weapon.system;
   if(data.durability.value<=0)throw new Error("The weapon is destroyed.");
   if(data.kind==="laser"||data.disposable||data.rocketMagazine)throw new Error("This weapon does not support magazine hardware.");
-  const operation=choice(payload.operation,["add","selector","select","queue"],"magazine operation");
+  const operation=choice(payload.operation,["add","selector","select","queue","roundSelector"],"magazine operation");
   if(operation==="select") {
     const id=selectMagazine(data,payload.magazineId,{encounterActive:Boolean(state.active)});
     await weapon.update({"system.selectedMagazine":id});
@@ -22,6 +25,18 @@ export async function configureMagazines(actor,payload,state) {
   }
   if(data.juryRigged)throw new Error("Replace the jury-rigged weapon before adding hardware.");
   if((data.quantity??1)!==1)throw new Error("Split grouped weapons into individual records first.");
+  if(operation==="roundSelector") {
+    // The round selector (Compendium 1990 p. 84): $500 and 10 lb for one feed, no space; it lets the firer pick any
+    // round in that feed. Fitted while the vehicle is designed, so its price is part of the design.
+    requireAllowedSource("The round selector",MIXED_LOAD_SOURCE,worldPublications());
+    if(actor.system.initialized)throw new Error("A round selector is fitted while the vehicle is being designed.");
+    if(loadableRounds(data).length<2)throw new Error("The catalogue sells no other round for this weapon, so a round selector would have nothing to choose.");
+    const feed=magazineFeeds(data).find(entry=>entry.id===(payload.magazineId??""));
+    if(!feed)throw new Error("Choose an installed magazine.");
+    if(feed.roundSelector)throw new Error("This magazine already has a round selector.");
+    await weapon.update(feed.id===""?{"system.roundSelector":true}:{"system.magazines":foundry.utils.deepClone(data.magazines).map(entry=>entry.id===feed.id?{...entry,roundSelector:true}:entry)});
+    return `${weapon.name}: round selector fitted to ${feed.id===""?"its built-in magazine":"that magazine"}; its cost is included in the design.`;
+  }
   if(operation==="selector") {
     if(data.magazineSwitch)throw new Error("A magazine selector is already installed.");
     await weapon.update({"system.magazineSwitch":true});

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {reloadRefusal,reloadedRounds,roundSelectors,ROUND_SELECTOR} from "../rules/mixed-loads.mjs";
 import {surgeHeld} from "../rules/surge-protector.mjs";
 import {metalRepairMultiplier,sectionMetalFinish} from "../rules/metal-finish.mjs";
 import {conscious} from "../rules/personal-effects.mjs";
@@ -80,6 +81,8 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
     if(!feed)throw new Error("The selected magazine is missing.");
     const missing=feed.ammunition.max-feed.ammunition.value;
     if(!missing)throw new Error("The selected magazine is full.");
+    // Plain rounds are not put in with rounds that must stay alone (Compendium 1990 pp. 80-81).
+    const alone=reloadRefusal(item.system,feed);if(alone)throw new Error(alone);
     cost=missing*finite(item.system.ammoCost,"Ammunition unit cost",{min:Number.EPSILON});
     if(cost>0&&funds()<cost)throw new Error(`Reloading requires $${cost} from the vehicle's service funds.`);
   }
@@ -97,7 +100,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(!["salvage","reload","replaceDisposable"].includes(action))restoreDurability({...restoration,success:false});
   if(action==="repair") {
     if(item&&(item.system.quantity??1)!==1)throw new Error("Split grouped components into individual records before repairing them.");
-    const originalCost=armor?0:item.system.kind==="plant"?plantPrice(actor.system.design.plant,actor.system.design.engineMods??[]):fuelTankItem(item)?fuelTankPrice(item):item.system.cost+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0);
+    const originalCost=armor?0:item.system.kind==="plant"?plantPrice(actor.system.design.plant,actor.system.design.engineMods??[]):fuelTankItem(item)?fuelTankPrice(item):item.system.cost+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0)+roundSelectors(item.system)*ROUND_SELECTOR.cost;
     const armorType=guardTarget?item.system.armorType:actor.system.design.armorType;
     const armorMultiplier=facing?facing.multiplier:guardLayer==="metal"?metalRepairMultiplier(sectionMetalFinish(actor.system.design,"body")):ARMOR_REPAIR_MULTIPLIERS[armorType];
     // A fuel tank's point costs a tenth of the empty tank's price (Dueltrack p. 9), not the general repair price.
@@ -127,8 +130,11 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
         patches.push(itemPatch(item,{"system.durability.value":0}));
       }
     } else if(action==="reload") {
-      if(feed.id==="")patches.push(itemPatch(item,{"system.ammunition.value":feed.ammunition.max}));
-      else patches.push(itemPatch(item,{"system.magazines":item.system.magazines.map(magazine=>({...magazine,ammunition:{...magazine.ammunition,value:magazine.id===feed.id?magazine.ammunition.max:magazine.ammunition.value}}))}));
+      // A list of rounds (mixed loads, Compendium 1990 p. 84) is cut to the rounds that were there, so entries left
+      // over from rounds already gone do not come back as the plain rounds just bought.
+      const listed=feed.rounds?.length?{rounds:reloadedRounds(item.system,feed)}:{};
+      if(feed.id==="")patches.push(itemPatch(item,{"system.ammunition.value":feed.ammunition.max,...(listed.rounds?{"system.rounds":listed.rounds}:{})}));
+      else patches.push(itemPatch(item,{"system.magazines":item.system.magazines.map(magazine=>({...magazine,...(magazine.id===feed.id?listed:{}),ammunition:{...magazine.ammunition,value:magazine.id===feed.id?magazine.ammunition.max:magazine.ammunition.value}}))}));
     } else if(action==="salvage") {
       const saved=item.toObject();delete saved._id;delete saved.id;saved.inventoryId=`${foundry.utils.randomID()}-${service.log.length}`;
       service.salvaged.push(saved);entry.itemId=item.id;
