@@ -196,9 +196,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   provide GM-adjudicated exposure and elapsed time, and interrupt unavailable reloads.
 - [x] Connect automatic payload exposure before exposing the remaining status grenades
   (#19): concussion, flash, tear gas and foam grenades apply their effects
-  automatically and are sold as presets and launcher rounds. Left with the GM or
-  unbuilt: tear gas going off inside a vehicle (reported to the GM, nothing
-  applied), open-top crews as exposed riders, and fires the system does not
+  automatically and are sold as presets and launcher rounds. Tear gas going off
+  inside a vehicle reaches everyone aboard without a gas mask (#17). Left with
+  the GM or unbuilt: open-top crews as exposed riders, and fires the system does not
   record (burning tires, people and buildings), which foam cannot put out.
   [Native saved-effect controls and clocks](personal-effect-clock-verification.md)
   have bounded exposure/time/admission/reload evidence; live Foundry

@@ -41,6 +41,18 @@ license Steve Jackson Games' text, art, trademarks, or other publisher-owned
 material, or Foundry VTT itself. Separately identified third-party material and
 license texts retain their own terms. No additional linking exception is granted.
 
+GPL-3.0-only covers the project's original code, documentation and assets. Game
+mechanics, statistics and titles come from the publisher's games. The project claims
+no right in them and grants none. The `license` field in a data file under
+`docs/` has the same limits: it covers the project's own wording and arrangement
+of that file, and `licenseScope` says so beside it.
+
+## How the project is made
+
+The code, documentation and assets were written with AI assistance under Sacha's
+direction. The license grant covers whatever rights the contributors hold in the
+result. [Asset sources](../assets/SOURCES.md) names the tool behind each image.
+
 Preserve copyright, license, and warranty notices, and identify distributed
 modifications as required by the GPL. Ship LICENSE with every installable package.
 Provide the complete corresponding source for that exact release, including any
