@@ -235,8 +235,8 @@ export async function resolveCatalogLanding(actor,payload,state,deps) {
     if(lowered)try{await lowered.undo();}catch(undone){message=`${message}. ${undone.message}`;}
     throw new Error(result.error?`${message} (the GM has the reason).`:`${message}.`);
   }
-  if(lowered&&record.drop<0)lines.push(`its counter is raised from ${lowered.from} ft to ${lowered.to} ft elevation, the ground it landed on`);
-  else if(lowered)lines.push(`its counter is lowered from ${lowered.from} ft to ${lowered.to} ft elevation${lowered.short>0?`, the lowest floor of the scene; the ${isCatalogFall(record)?"fall":"jump"} ends ${lowered.short} ft lower, so the GM sets the counter's elevation if the ground there is below that floor`:""}${lowered.underLevel?". That is below the floor of its scene level, which is not changed: the GM moves the counter to the level it landed on":""}`);
+  if(lowered&&record.drop<0)lines.push(`its counter is raised from ${lowered.from} ft to ${lowered.to} ft elevation, the ground it landed on${lowered.transfer}`);
+  else if(lowered)lines.push(`its counter is lowered from ${lowered.from} ft to ${lowered.to} ft elevation${lowered.short>0?`, the lowest floor of the scene; the ${isCatalogFall(record)?"fall":"jump"} ends ${lowered.short} ft lower, so the GM sets the counter's elevation if the ground there is below that floor`:""}${lowered.transfer}`);
   try{await deps.refresh(actor);}catch(caught){lines.push(`the landing is saved, but refreshing handling equipment failed (${failureText(caught)}); refresh the vehicle before play`);}
   return lines.join("; ");
 }

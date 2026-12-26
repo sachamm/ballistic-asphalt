@@ -13,6 +13,26 @@ import {fallPlan,fallProfile,FALL_HEIGHT_REFUSAL} from "./jumping.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {finite} from "./validation.mjs";
 
+// The floor at the landing height belongs to the arriving counter. On a tie keep its
+// own level if possible, otherwise use scene order. Below every floor there is no transfer.
+export function landingLevel(floors,elevation,current) {
+  let result=current,best=-Infinity;
+  for(const [id,bottom] of floors) {
+    if(!Number.isFinite(bottom)||bottom>elevation||bottom<best)continue;
+    if(bottom>best||id===current){result=id;best=bottom;}
+  }
+  return result;
+}
+
+// A pedestrian checks for a roof before moving. Use the same ground and level
+// for that check and for the eventual counter update. Negative drops are rises.
+export function landingDestination(floors,from,current,drop) {
+  const ground=Math.round((from-drop)*1e6)/1e6;
+  const lowest=floors.size?Math.min(...floors.values()):0;
+  const to=drop<0||from<lowest?ground:Math.max(ground,lowest);
+  return {ground,to,level:landingLevel(floors,to,current)};
+}
+
 const plainObject=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(value);
 // The fall-table row for a height (the next printed row up to 4 inches, the
 // scaled formulas above that), refusing heights of 0 or less or over the limit.

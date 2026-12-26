@@ -124,7 +124,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   sourced rules, deterministic checks and scene controls (#12). Later slices:
   fall heights between and beyond the printed rows (#282), arena walls and
   pedestrian bunkers (#290), curbs, crash barriers and banked turns (#292),
-  and the arena wall follow-ups. Live Foundry verification is separate, listed
+  the arena wall follow-ups and transferring counters between scene levels
+  when they land (#623). Live Foundry verification is separate, listed
   under #186.
 - [x] Add two-stage bootlegger reversals and T-stops with saved turn-start speed,
   diagram-based geometry, tire wear, control/crash modifiers and persistent continuation.
