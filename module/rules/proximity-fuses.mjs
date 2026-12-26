@@ -16,7 +16,7 @@ export const fuseArmingPhases=data=>Number.isInteger(data?.fuseArming)&&data.fus
 // With a vehicle within a quarter inch and not touching, the mines go off on this roll of one die or less.
 export const FUSE_NEAR_ROLL=4;
 export const FUSE_NEAR_INCHES=0.25;
-const MINES=["mine","improvedMine"];
+const MINES=["mine","improvedMine","heavyMine"];
 export const fusedLayer=data=>MINES.includes(data?.kind)&&data.proximityFuse===true;
 // What a fused layer adds to the field it lays: the phase its fuse arms.
 export const fuseRecord=(data,state)=>fusedLayer(data)?{fuse:{armsAt:phaseStamp(state)+fuseArmingPhases(data)}}:{};

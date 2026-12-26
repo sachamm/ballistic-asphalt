@@ -2946,7 +2946,7 @@ function radioChoices(person,state) {
     const car=token.actor;
     if(car?.type!=="vehicle"||!car.testUserPermission(game.user,"OWNER"))continue;
     const vehicleId=car.id;
-    for(const field of remoteMineFields(car,state))if(!field.beacon)choices.push({vehicleId,fieldId:field.id,label:car.name+" / "+field.label});
+    for(const field of remoteMineFields(car,state))if(!field.beacon)choices.push({vehicleId,vehicleToken:token.uuid,fieldId:field.id,label:car.name+" / "+field.label});
     for(const [index,item] of car.items.contents.filter(rammingBomb).entries())
       if(item.system.kind==="radioBomb"&&liveBomb(item))choices.push({vehicleId,vehicleToken:token.uuid,itemId:item.id,label:car.name+" / Ramming bomb "+(index+1)});
   }

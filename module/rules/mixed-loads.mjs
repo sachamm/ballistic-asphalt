@@ -18,7 +18,14 @@ export const ROUND_SELECTOR=Object.freeze({cost:500,weight:10});
 // What a round may change about its weapon. Everything else belongs to the weapon.
 export const ROUND_FIELDS=Object.freeze(["damage","toHit","ammoCost","ammoWeight","burst","burstRadius","fireModifier","burnDuration","fireproofLess","metalLossFrom","antipersonnel","tracer","training","burstCloud","smokeLine","gasLoad","flare","halfBurst","fieldLoad","groundField","explosive","proximityFuse"]);
 // Entries sold as a weapon with its round that are not in the variant table: [weapon, name of the round].
-const OTHER_ROUNDS=Object.freeze({oilGunFlaming:["oilGun","flaming oil bags"],oilGunIce:["oilGun","ice bags"],paintGunGlow:["paintGun","glow paint bags"],mineProximityFuse:["mine","proximity fuses"],improvedMineProximityFuse:["improvedMine","proximity fuses"]});
+const OTHER_ROUNDS=Object.freeze({
+  oilGunFlaming:["oilGun","flaming oil bags"],
+  oilGunIce:["oilGun","ice bags"],
+  paintGunGlow:["paintGun","glow paint bags"],
+  mineProximityFuse:["mine","proximity fuses"],
+  improvedMineProximityFuse:["improvedMine","proximity fuses"],
+  heavyMineProximityFuse:["heavyMine","proximity fuses"]
+});
 // Rounds the pages say cannot share a magazine with ordinary rounds (pp. 80-81): sabot shells, glow paint,
 // high-temperature fuel, and the twin-die launcher's incendiary rounds.
 const ALONE=new Set(["sabot","glowPaint","highTemperature"]),ALONE_KEYS=new Set(["launcherIncendiaryWarhead","paintGunGlow"]);

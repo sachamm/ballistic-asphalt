@@ -4,6 +4,15 @@ Equipment names follow [the naming rule](licensing.md#names-shown-to-players). S
 use the names of their time, such as "mine layer" for today's "mine dropper". The preset key in
 `module/data/equipment.mjs` or `module/data/personal-equipment.mjs` identifies an entry and does not change.
 
+## Catalog from Hell vehicle mines and incendiary spikes (#27)
+
+Catalog from Hell (1992), printed pp. 15, 34–35 and 38.
+
+- **Heavy mine dropper (p. 15, military):** Uses the p. 15 text rather than the column-shifted p. 204 table row: $1,500, 250 lb, 4 spaces, 3 DP, 10 mines at $200 and 20 lb each (loaded $3,500, 450 lb). Detonation deals 3d6 to underbody armor, 2d6 to tires within 1", and 2d6 to pedestrians within 1". Wide-trigger (spider) mines ($300, 20 lb) trigger within 1/2" and deal 2d6+1 underbody and 1d6+1 to tires and pedestrians within 1". Remote ($200/mine), dual ($400/mine) and proximity-fuse ($300/mine, p. 38) versions carry the military flag.
+- **Antipersonnel mines (p. 34):** Loaded in a standard mine dropper at $25 and 3 lb per mine. Triggered on standard mine rolls by vehicles or by pedestrians on foot (50 lb threshold). Detonation deals 2d6 to pedestrians and exposed cycle riders within 1", 1d6 to tires within 1", and 0 to underbody or other vehicle parts.
+- **Chemical mines (p. 35):** Loaded in a standard mine dropper at $25 plus twice the cost of one chemical shot, 5 lb per mine (smoke $45, paint $45, tear gas $125). Detonation does no blast damage, removes the mine counter, and places a 1" × 1" cloud of that chemical centered on the mine counter (a paint mine also coats the triggering vehicle unless fitted with a paint-proof windshield).
+- **Incendiary tire spikes (p. 35):** Loaded in a standard spike dropper at $50 and 5 lb each (cannot be used in spike guns). Detonates on a standard mine trigger roll, removes the counter, deals 1d6−1 to all tires (unhalved for solid car tires; solid truck tires remain immune per Compendium p. 61), and records a fire modifier of +2 for 2 turns when any non-fireproof tire takes damage.
+
 ## Catalog from Hell vehicle fittings (#27)
 
 The 1992 printing gives the five-space pod a price of $4,500 and a weight of
@@ -101,6 +110,9 @@ a fitted unit in an owned vehicle or a live remote or dual mine field laid by an
 That selection represents matching the frequency. Mine fields need no upgrade. The separate
 Classic p. 32 controls aboard the laying vehicle still work without a handset. Use the current
 scene counter of the person or occupied vehicle, and follow an attached charge with its target.
+Passengers can use their own handsets. Measure range in three dimensions from the
+transmitter to the actual receiver, using the counter elevation plus climbing or flight,
+the saved ground charge elevation or the mine field floor as appropriate.
 Radio range does not require sight. A radio ramming bomb fires at the front like a crew command.
 
 For guidance (p. 91), each end costs $2,000. The console occupies three spaces and weighs
@@ -108,6 +120,8 @@ For guidance (p. 91), each end costs $2,000. The console occupies three spaces a
 driver or gunner at the console, leaving the controlled vehicle empty. This models one active
 operator per link, including on a console with several crew to choose from. Use that person's
 skills and firing action on the receiving sheet. The person stays aboard the sending vehicle.
+Credit the remote driver and their shots to the receiving vehicle in the fight record,
+while counting the operator as an occupant only at the console.
 Reduce handling class by three and apply a three-point penalty to aimed fire. Both owners'
 permissions are required. Loss of either power plant disables the link and uses the existing
 plant-dependent equipment damage rules. Both vehicles participate on the encounter scene.

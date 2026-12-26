@@ -40,7 +40,7 @@ import { DEFAULT_PRACTICE_DESIGN, STOCK_DESIGNS, bodyDisplayName, requireAllowed
 import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
 import {registerRamConcussion,rollRamConcussion,applyRamConcussion} from "./ram-concussion.mjs";
 import {registerPublicationSettings,worldPublications} from "./publications.mjs";
-import { zoneContact, zoneEffect, layerSpared, laidClearRecord, LAID_FLUSH_INSET, spikePlate, zoneProximity, fieldLoad, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG, fieldContacts, fieldContact, withFieldContact } from "../rules/hazards.mjs";
+import { MINE_KINDS, zoneContact, zoneEffect, layerSpared, laidClearRecord, LAID_FLUSH_INSET, spikePlate, zoneProximity, fieldLoad, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG, fieldContacts, fieldContact, withFieldContact } from "../rules/hazards.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
 import {performService} from "./maintenance.mjs";
 import {garageToolsNote} from "../rules/refit-access.mjs";
@@ -1021,7 +1021,7 @@ function roadZones(scene,scale,state=encounter(),{token}={}) {
   });
 }
 const SPIKE_PLATE_NAME="spike plate";
-const roadNames={chute:"detached chute",mine:"mines",improvedMine:"improved mines",spikes:"tire spikes",oil:"oil",burningOil:"burning oil",smoke:"smoke",paint:"paint",irritant:"tear gas",ice:"ice",chaff:"chaff",flameCloud:"flame cloud",flameMist:"flame cloud (not yet alight)"};
+const roadNames={chute:"detached chute",mine:"mines",improvedMine:"improved mines",heavyMine:"heavy mines",spikes:"tire spikes",oil:"oil",burningOil:"burning oil",smoke:"smoke",paint:"paint",irritant:"tear gas",ice:"ice",chaff:"chaff",flameCloud:"flame cloud",flameMist:"flame cloud (not yet alight)"};
 const rollReport=(formula,result)=>`${formula}${result.dice.length?` [${result.dice.join(", ")}]`:""} = ${result.total}`;
 const exposedPedestrians=(scene,state)=>scene.tokens.contents.filter(token=>token.actor?.type==="driver"&&token.actor.system.onFoot!==false&&state.participants.includes(token.actor.uuid));
 // With `levels` (a road field burst, #204), only a vehicle on the pedestrian's own level covers them, whatever levels the field reaches.
@@ -1060,14 +1060,47 @@ function burstVictims(scene,point,radius,state,{primary,pose,vehiclePoses,ignore
 }
 // `victims`: those a shot's plan picked, so its key compares them.
 async function burstHits(scene,point,radius,state,options={}) {
-  const hits=[],reports=[],unchecked=[];
+  const hits=[],reports=[],unchecked=[],formula=options.formula??"1d6";
   // A pedestrian whose cover can't be checked is not hit automatically: the burst still resolves for the others, the
   // public report says the GM decides, and the GM gets the reason. Cover is worked out before anything is written.
   const victims=options.victims??burstVictims(scene,point,radius,state,{...options,unchecked});
   for(const {name,reason} of unchecked){reports.push(`${name}: the burst's cover could not be checked; the GM decides whether it hits`);gmNotice(`${name}: the burst's cover could not be checked (${reason}).`);}
   for(const {actor,name} of victims) {
-    const damage=await roll("1d6"),amount=options.half?halfBurstDamage(damage.total):damage.total;
-    hits.push({actorUuid:actor,amount,dice:damage.dice,personalBurst:true});reports.push(`${name}: burst ${rollReport("1d6",damage)}${options.half?`, halved and rounded up: ${amount}`:""}`);
+    const damage=await roll(formula),amount=options.half?halfBurstDamage(damage.total):damage.total;
+    hits.push({actorUuid:actor,amount,dice:damage.dice,personalBurst:true});reports.push(`${name}: burst ${rollReport(formula,damage)}${options.half?`, halved and rounded up: ${amount}`:""}`);
+  }
+  // Anti-pedestrian mines (Catalog from Hell p. 34) also strike exposed cycle riders within the burst radius.
+  if(options.riders) {
+    const seen=new Set(victims.map(v=>v.actor));
+    for(const token of scene.tokens.contents) {
+      const target=token.actor;
+      if(target?.type!=="vehicle"||target.system.destroyed||options.levels&&!fieldReachesLevel(options.levels,levelOf(token)))continue;
+      const riders=cycleRiders(target,token,state).filter(rider=>!seen.has(rider.uuid));
+      if(!riders.length)continue;
+      const shape=tokenPose(token),override=options.vehiclePoses?.get?.(token.id)??options.vehiclePoses?.[token.id];
+      const pose=override??shape.pose;
+      if(zoneDistance(point,{pose,length:shape.length,width:shape.width})>radius+1e-8)continue;
+      const riderPath=Math.hypot(pose.x-point.x,pose.y-point.y)<1e-8?[]:sweptPoses({...point,rotation:0},pose).slice(1,-1);
+      let shielded=false;
+      for(const other of scene.tokens.contents)if(other.id!==token.id&&other.actor?.type==="vehicle"&&(!options.levels||levelOf(other)===levelOf(token))) {
+        const body=tokenPose(other),otherOverride=options.vehiclePoses?.get?.(other.id)??options.vehiclePoses?.[other.id];
+        if(otherOverride)body.pose=otherOverride;
+        const polygon=counterCorners(body.pose,body.length-1e-8,body.width-1e-8);
+        if(options.ignoreOriginVehicle&&overlaps(counterCorners({...point,rotation:0},1e-6,1e-6),polygon))continue;
+        if(riderPath.some(step=>overlaps(counterCorners(step,1e-6,1e-6),polygon))){shielded=true;break;}
+      }
+      if(!shielded) {
+        try{shielded=wallBlocksSight(wallsAt(token),{x:point.x*shape.scale,y:point.y*shape.scale},{x:pose.x*shape.scale,y:pose.y*shape.scale});}
+        catch(error){if(!error?.wallsUnreadable)throw error;for(const rider of riders){reports.push(`${rider.name}: the burst's cover could not be checked; the GM decides whether it hits`);gmNotice(`${rider.name}: the burst's cover could not be checked (${failureText(error)}).`);seen.add(rider.uuid);}continue;}
+      }
+      if(shielded)continue;
+      for(const rider of riders) {
+        seen.add(rider.uuid);
+        const damage=await roll(formula),amount=options.half?halfBurstDamage(damage.total):damage.total;
+        hits.push({actorUuid:rider.uuid,amount,dice:damage.dice,personalBurst:true,rider:target.uuid,cause:"mine"});
+        reports.push(`${rider.name} (exposed rider, ${target.name}): burst ${rollReport(formula,damage)}${options.half?`, halved and rounded up: ${amount}`:""}`);
+      }
+    }
   }
   return {hits,reports};
 }
@@ -1151,6 +1184,32 @@ async function processPedestrianZones(actor,token,path,state) {
   // Mines with an armed proximity fuse go off when anything touches their counter (Compendium 1990 p. 81).
   const touched=roadZones(token.parent,shape.scale,state,{token}).filter(zone=>fuseArmed(zone.data,state)&&!remoteOnly(zone.data)&&!mineGoneOff(token.parent,zone.drawing,state)&&zoneContact(path,0.25-1e-8,0.25-1e-8,zone));
   if(touched.length)reports.push(...await minesGoOff(token.parent,touched,state,`touched by ${actor.name} (proximity fuse)`));
+  // Anti-pedestrian mines (Catalog from Hell p. 34) trigger on anything weighing 50 lb or more, including pedestrians on foot.
+  // Track per-pedestrian occupancy in `checked` so one crossing rolls only once, and skip climbed pedestrians above ground level.
+  const touchedIds=new Set(touched.map(zone=>zone.drawing.id));
+  if(!climbedFeet(token)) {
+    const apmZones=roadZones(token.parent,shape.scale,state,{token}).filter(zone=>zone.data.kind==="mine"&&fieldLoad("mine",zone.data.load)==="antipersonnel"&&!touchedIds.has(zone.drawing.id)&&!remoteOnly(zone.data)&&!mineGoneOff(token.parent,zone.drawing,state)&&!(fusedField(zone.data)&&!fuseArmed(zone.data,state)));
+    for(const zone of apmZones) {
+      const proximity=zoneProximity(zone.data.kind,zone.data.load);
+      const direct=zoneContact(path,0.25-1e-8,0.25-1e-8,zone),near=!direct&&zoneContact(path,0.25-1e-8,0.25-1e-8,zone,proximity);
+      const stillOn=zoneContact([shape.pose],0.25-1e-8,0.25-1e-8,zone,proximity);
+      const checked=zone.data.checked??[],wasChecked=checked.includes(actor.uuid);
+      if(!direct&&!near) {
+        if(wasChecked)await zone.drawing.setFlag(ID,"hazard",{...zone.data,checked:checked.filter(id=>id!==actor.uuid)});
+        continue;
+      }
+      if(wasChecked) {
+        if(!stillOn)await zone.drawing.setFlag(ID,"hazard",{...zone.data,checked:checked.filter(id=>id!==actor.uuid)});
+        continue;
+      }
+      const trigger=await roll("1d6"),effect=zoneEffect(zone.data.kind,{roll:trigger.total,adjacent:near,fused:fuseArmed(zone.data,state),load:zone.data.load});
+      if(effect.consumed)reports.push(...await minesGoOff(token.parent,[zone],state,`triggered by ${actor.name} (${near?"adjacent":"direct"} contact, 1d6 = ${trigger.total})`));
+      else {
+        if(stillOn)await zone.drawing.setFlag(ID,"hazard",{...zone.data,checked:[...checked,actor.uuid]});
+        reports.push(`${actor.name}, antipersonnel mines: ${near?"adjacent":"direct"} contact; trigger ${rollReport("1d6",trigger)}, no effect`);
+      }
+    }
+  }
   const oil=!climbedFeet(token)&&(kinds.has("oil")||kinds.has("burningOil")),steps=oil?(actor.system.pedestrian.oilSteps??0)+1:0;
   await actor.update({"system.pedestrian.oilSteps":steps});
   if(oil&&!actor.system.pedestrian.prone&&conscious(actor.system)) {
@@ -1191,7 +1250,7 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
   const samples=sampleMovementPath(path),stamp=phaseStamp(state);
   const fields=roadZones(token.parent,geometry.scale,state,{token}).map(zone=>{
     // Mines with a proximity fuse (Compendium 1990 p. 81) answer the whole counter, not only its tires, and are inert until armed.
-    const mine=["mine","improvedMine"].includes(zone.data.kind),fused=mine&&fusedField(zone.data),proximity=fused?Math.max(FUSE_NEAR_INCHES,zoneProximity(zone.data.kind,zone.data.load)):zoneProximity(zone.data.kind,zone.data.load);
+    const mine=MINE_KINDS.includes(zone.data.kind),fused=mine&&fusedField(zone.data),proximity=fused?Math.max(FUSE_NEAR_INCHES,zoneProximity(zone.data.kind,zone.data.load)):zoneProximity(zone.data.kind,zone.data.load);
     // The vehicle that laid a field behind or beside itself lies flush against it and is not touched by it. That ends
     // the first time its counter is clear of the field or has moved into it; a move into it is a contact like any
     // other, and so is one made after getting clear in the same move. What a terrain stop keeps it from reaching
@@ -1211,7 +1270,7 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
       const from=Math.ceil(change.index),later=firstContact(samples.slice(from),beside);
       return later?{zone,mine,proximity,noop:checkedBefore,contact:{...later,index:later.index+from},adjacent:false,near:null,release:true}:{zone,mine,proximity,ignored:true,release:true};
     }
-    if(["mine","improvedMine","spikes"].includes(zone.data.kind)&&path.length<2)return {zone,mine,proximity,ignored:true};
+    if([...MINE_KINDS,"spikes"].includes(zone.data.kind)&&path.length<2)return {zone,mine,proximity,ignored:true};
     if(fused&&!fuseArmed(zone.data,state))return {zone,mine,proximity,ignored:true};
     // Remote-only mines go off only by remote control (Classic p. 32), and a field already gone off never goes off again.
     if(remoteOnly(zone.data)||mineGoneOff(token.parent,zone.drawing,state))return {zone,mine,proximity,ignored:true};
@@ -1574,7 +1633,7 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   field.contacts=fieldContacts(zone.data.contacts);
   // An armed proximity fuse needs no die at a touch.
   const plate=spikePlate(zone.data.kind,zone.data.load);
-  const fused=Boolean(field.fused),trigger=["mine","improvedMine","spikes"].includes(zone.data.kind)&&!plate&&!(fused&&!adjacent)?await roll("1d6"):null;
+  const fused=Boolean(field.fused),trigger=[...MINE_KINDS,"spikes"].includes(zone.data.kind)&&!plate&&!(fused&&!adjacent)?await roll("1d6"):null;
   const fieldEffect=spec=>zoneEffect(zone.data.kind,{roll:trigger?.total??6,adjacent,fused,solid:spec.tire==="solid",plasticCore:spec.tire===PLASTIC_CORE,truck:isOversizedBody(actor.system.design.body),load:zone.data.load});
   const wheelEffects=wheelSpecs(actor.system.design).map(fieldEffect),effect=wheelEffects[0];
   const tireStrike=wheelEffects.some((wheel,index)=>wheel.tireDamage!=="0"&&!actor.system.tires[index]?.missing);
@@ -1588,12 +1647,14 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   // the field live; an interrupted hit, and those after it, resume at phase end, so nothing applies twice and the field never goes off again.
   if(detonation) {
     const key=mineFieldKey(token.parent,zone.drawing),hits=[];
-    for(const {actor:other,tires,pose} of mineBlastTargets(token.parent,zone,{first:token,firstPose:detonation})) {
-      const own=other.uuid===actor.uuid;
-      for(const index of tires) {
-        const tire=other.system.tires[index],damage=await roll(effect.tireDamage);
-        summaries.push(`${other.name}, tire ${index+1}: ${rollReport(effect.tireDamage,damage)}; ${Math.min(damage.total,tire.value)} damage`);
-        if(damage.total>0)hits.push({actorUuid:other.uuid,tire:index,wheelDamage:true,amount:damage.total,dice:damage.dice,controlAmount:0,mine:true,cause:"mine",travelHeading:own?headingOf(at):travelHeadingOf(pose,other.system.speed),...(own?{controlAt:at,inherit:inheritAt(at)}:{})});
+    if(effect.tireDamage!=="0") {
+      for(const {actor:other,tires,pose} of mineBlastTargets(token.parent,zone,{first:token,firstPose:detonation})) {
+        const own=other.uuid===actor.uuid;
+        for(const index of tires) {
+          const tire=other.system.tires[index],damage=await roll(effect.tireDamage);
+          summaries.push(`${other.name}, tire ${index+1}: ${rollReport(effect.tireDamage,damage)}; ${Math.min(damage.total,tire.value)} damage`);
+          if(damage.total>0)hits.push({actorUuid:other.uuid,tire:index,wheelDamage:true,amount:damage.total,dice:damage.dice,controlAmount:0,mine:true,cause:"mine",travelHeading:own?headingOf(at):travelHeadingOf(pose,other.system.speed),...(own?{controlAt:at,inherit:inheritAt(at)}:{})});
+        }
       }
     }
     if(effect.underbodyDamage!=="0") {
@@ -1601,7 +1662,7 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
       summaries.push(`underbody ${rollReport(effect.underbodyDamage,damage)}`);
       if(damage.total>0)hits.push({actorUuid:actor.uuid,side:"underbody",amount:damage.total,dice:damage.dice,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,...(effect.napalm?{napalm:true}:{}),travelHeading:headingOf(at),controlAt:at,inherit:inheritAt(at),mine:true,cause:"mine"});
     }
-    const burst=await burstHits(token.parent,zone.pose,MINE_BURST_RADIUS,state,{vehiclePoses:{[token.id]:detonation},ignoreOriginVehicle:true,levels:zone.levels});
+    const burst=effect.burst?await burstHits(token.parent,zone.pose,MINE_BURST_RADIUS,state,{vehiclePoses:{[token.id]:detonation},ignoreOriginVehicle:true,levels:zone.levels,formula:effect.burstDamage??"1d6",riders:Boolean(effect.burstRiders)}):{hits:[],reports:[]};
     // Whether the gone-off record persisted, read back from the stored encounter.
     // One recovery path for every write of the detonation, the first save included; each failure rethrows the same error with a sanitized
     // publicMessage. The counter is flagged spent before the save, and the save's outcome is three-state: confirmed or read back as landed
@@ -1643,7 +1704,19 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
     if(hits.length)await clearHitRecords().catch(()=>{});
     summaries.push(...burst.reports);
   }
-  if(tireStrike&&!detonation)summaries.push(...await damageTires(actor,effect.tireDamage,{wheelEffects,spikes:zone.data.kind==="spikes",control:fieldControl,heading:headingOf(at),inherit:inheritAt(at),onLoss}));
+  if(tireStrike&&!detonation) {
+    const prevTires=actor.system.tires.map(t=>t.value);
+    summaries.push(...await damageTires(actor,effect.tireDamage,{wheelEffects,spikes:zone.data.kind==="spikes",control:fieldControl,heading:headingOf(at),inherit:inheritAt(at),onLoss}));
+    if(effect.tireFire) {
+      const burned=actor.system.tires.some((tire,index)=>tire.value<prevTires[index]&&!wheelSpec(actor.system.design,index).tireFireproof);
+      if(burned) {
+        await actor.update({"system.turnState.fireEffects":[...(actor.system.turnState.fireEffects??[]),{modifier:effect.fireModifier,expires:state.turn+effect.burnDuration}]});
+        summaries.push(`${actor.name}: incendiary tire spikes fire modifier +${effect.fireModifier} through turn ${state.turn+effect.burnDuration}`);
+      } else if(actor.system.tires.some((tire,index)=>tire.value<prevTires[index])) {
+        summaries.push(`${actor.name}: fireproof tires stop incendiary spike fire`);
+      }
+    }
+  }
   if(effect.underbodyDamage!=="0"&&!detonation) {
     const damage=await roll(effect.underbodyDamage);
     summaries.push(`underbody ${rollReport(effect.underbodyDamage,damage)}`,await damageVehicle(actor,{side:"underbody",amount:damage.total,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,flamingOil:zone.data.kind==="burningOil",controlAmount:zone.data.kind==="burningOil"?0:undefined,travelHeading:headingOf(at),inherit:inheritAt(at),controlAt:at,onLoss},state));
@@ -1659,6 +1732,7 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
     // Spikes that went off are recorded like a mine field, so a counter that cannot be removed stays spent.
     if(!mine)state.detonatedMines=[...(state.detonatedMines??[]),mineFieldKey(token.parent,zone.drawing)];
     summaries.push(await removeMineCounter(token.parent,zone.drawing,mine?"mine":"spike"));field.consumed=true;
+    if(effect.cloud)summaries.push(...await placeChemicalMineCloud(token.parent,zone,effect.cloud,state));
     summaries.push(...await napalmMelt(token.parent,zone,state));
     // A spike counter left on the scene without its spent mark is held spent only by the encounter's record, so that
     // record is saved here and does not wait for the movement command's own save.
@@ -6193,10 +6267,10 @@ function planAutomaticShot(actor,weapon,state,user,token,{contact=false}={}) {
   }
 }
 
-// Remote-controlled mines (Classic p. 32). A field laid by a remote or dual layer records its trigger and the vehicle that holds the control.
+// Remote-controlled mines (Classic p. 32; Catalog from Hell p. 15). A field laid by a remote or dual layer records its trigger and the vehicle that holds the control.
 function remoteMineRecord(actor,weapon) {
   const trigger=weapon.system.mineTrigger??"contact";
-  return ["mine","improvedMine"].includes(weapon.system.kind)&&["remote","dual"].includes(trigger)?{trigger,layer:actor.uuid}:{};
+  return MINE_KINDS.includes(weapon.system.kind)&&["remote","dual"].includes(trigger)?{trigger,layer:actor.uuid}:{};
 }
 // Beacon mines from a layer with remote control only are laid switched off (Compendium 1990 p. 80).
 const beaconRecord=(weapon,load)=>weapon.system.kind==="mine"&&beaconLaidOff(load,weapon.system.mineTrigger??"contact")?{beaconOff:true}:{};
@@ -6243,7 +6317,7 @@ async function markMineSpent(drawing) {
   if(drawing.getFlag?.(ID,SPENT_MINE_FLAG)===true)return true;
   return (await confirmedWrite(()=>drawing.setFlag(ID,SPENT_MINE_FLAG,true),()=>drawing.getFlag?.(ID,SPENT_MINE_FLAG)===true)).saved;
 }
-const remoteOnly=data=>["mine","improvedMine"].includes(data?.kind)&&data.trigger==="remote";
+const remoteOnly=data=>MINE_KINDS.includes(data?.kind)&&data.trigger==="remote";
 // The vehicles a mine blast reaches (p. 32): each once, its tires within 1" across all its tokens, and whether a counter is over the mine; posed by its first token reached.
 // For contact, the crossing token (first) leads, at its contact pose (firstPose). Only counters on the field's level are reached (#204).
 function mineBlastTargets(scene,zone,{first=null,firstPose=null}={}) {
@@ -6259,25 +6333,35 @@ function mineBlastTargets(scene,zone,{first=null,firstPose=null}={}) {
   }
   return [...vehicles.values()].filter(entry=>entry.pose).map(entry=>({...entry,tires:[...entry.tires].sort((a,b)=>a-b)}));
 }
+// Chemical mines (Catalog from Hell p. 35) release a 1" x 1" cloud centered on the mine's counter when detonated.
+async function placeChemicalMineCloud(scene,zone,cloud,state) {
+  const scale=scene.grid.size*15/scene.grid.distance,size=scale;
+  const name=roadNames[cloud.kind];
+  const field={scene,name:`${name} cloud`,at:zone.pose,data:{x:zone.pose.x*scale-size/2,y:zone.pose.y*scale-size/2,rotation:zone.pose.rotation,shape:{type:"r",width:size,height:size},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b"}[cloud.kind]??"#737b89",fillAlpha:0.4,strokeWidth:2,...(zone.levels?.length?{levels:[...zone.levels]}:{}),flags:{[ID]:{hazard:hazardState({kind:cloud.kind,...(cloud.load?{load:cloud.load}:{}),...hazardTiming(cloud.kind,state),created:state.turn,checked:[],...(zone.data.by?{by:zone.data.by}:{})},state)}}}};
+  const result=await placeField(field,state);
+  return [result.placed?`1 by 1 inch ${name} cloud placed`:`1 by 1 inch ${name} cloud could not be placed`];
+}
 // The dice of a mine field going off where it lies (set off by remote control, or napalm mines under a fire): the
 // tires within the blast, the underbody of a vehicle over the counter, and the burst. Fills `hits` and `summaries`.
 async function mineBlast(scene,zone,effect,state,hits,summaries) {
-  for(const {actor:other,tires,over,pose} of mineBlastTargets(scene,zone)) {
-    const travelHeading=travelHeadingOf(pose,other.system.speed);
-    for(const index of tires) {
-      const damage=await roll(effect.tireDamage);
-      summaries.push(`${other.name}, tire ${index+1}: ${rollReport(effect.tireDamage,damage)}`);
-      // As for contact mines: wheel damage, no wheelguard, only tire-loss hazards.
-      if(damage.total>0)hits.push({actorUuid:other.uuid,tire:index,wheelDamage:true,amount:damage.total,dice:damage.dice,controlAmount:0,travelHeading,mine:true,cause:"mine"});
-    }
-    if(over) {
-      const damage=await roll(effect.underbodyDamage);
-      summaries.push(`${other.name}: underbody ${rollReport(effect.underbodyDamage,damage)}`);
-      if(damage.total>0)hits.push({actorUuid:other.uuid,side:"underbody",amount:damage.total,dice:damage.dice,...(effect.fireModifier?{fireModifier:effect.fireModifier,burnDuration:effect.burnDuration}:{}),...(effect.napalm?{napalm:true}:{}),travelHeading,mine:true,cause:"mine"});
+  if(effect.tireDamage!=="0"||effect.underbodyDamage!=="0") {
+    for(const {actor:other,tires,over,pose} of mineBlastTargets(scene,zone)) {
+      const travelHeading=travelHeadingOf(pose,other.system.speed);
+      if(effect.tireDamage!=="0")for(const index of tires) {
+        const damage=await roll(effect.tireDamage);
+        summaries.push(`${other.name}, tire ${index+1}: ${rollReport(effect.tireDamage,damage)}`);
+        // As for contact mines: wheel damage, no wheelguard, only tire-loss hazards.
+        if(damage.total>0)hits.push({actorUuid:other.uuid,tire:index,wheelDamage:true,amount:damage.total,dice:damage.dice,controlAmount:0,travelHeading,mine:true,cause:"mine"});
+      }
+      if(over&&effect.underbodyDamage!=="0") {
+        const damage=await roll(effect.underbodyDamage);
+        summaries.push(`${other.name}: underbody ${rollReport(effect.underbodyDamage,damage)}`);
+        if(damage.total>0)hits.push({actorUuid:other.uuid,side:"underbody",amount:damage.total,dice:damage.dice,...(effect.fireModifier?{fireModifier:effect.fireModifier,burnDuration:effect.burnDuration}:{}),...(effect.napalm?{napalm:true}:{}),travelHeading,mine:true,cause:"mine"});
+      }
     }
   }
   // As for contact detonation, a vehicle over the mine does not shield the burst.
-  const burst=effect.burst?await burstHits(scene,zone.pose,MINE_BURST_RADIUS,state,{ignoreOriginVehicle:true,levels:zone.levels}):{hits:[],reports:[]};
+  const burst=effect.burst?await burstHits(scene,zone.pose,MINE_BURST_RADIUS,state,{ignoreOriginVehicle:true,levels:zone.levels,formula:effect.burstDamage??"1d6",riders:Boolean(effect.burstRiders)}):{hits:[],reports:[]};
   summaries.push(...burst.reports);
   return burst;
 }
@@ -6288,12 +6372,12 @@ async function detonateMines(actor,payload,state,user,radio=null) {
   await assertMovementComplete(state);
   const gunner=radio?.person??crewActor(actor,payload.person,"driver");
   if(!gunner)throw new Error("Choose a crew member to set off the mines.");
-  if(barredPassenger(actor.system,gunner.id))throw new Error("Passengers cannot use vehicle weapon controls.");
+  if(!radio&&barredPassenger(actor.system,gunner.id))throw new Error("Passengers cannot use vehicle weapon controls.");
   if(!controlsAvailable(gunner.system))throw new Error("This crew member cannot operate weapon controls.");
   if(gunner.system.lastFired===turnKey(state))throw new Error("This crew member has already used this turn's firing action.");
   const source=radio?.source??await tokenFor(actor,payload.tokenUuid,user),scene=source.parent,{scale}=tokenPose(source);
   const zone=roadZones(scene,scale,state).find(entry=>entry.drawing.id===payload.fieldId);
-  if(!zone||!["mine","improvedMine"].includes(zone.data.kind))throw new Error("Choose a mine field on this scene.");
+  if(!zone||!MINE_KINDS.includes(zone.data.kind))throw new Error("Choose a mine field on this scene.");
   if(!["remote","dual"].includes(zone.data.trigger)||zone.data.layer!==actor.uuid)throw new Error("Only the vehicle that laid remote-controlled mines can set them off.");
   const key=mineFieldKey(scene,zone.drawing);
   // The drawing's flags alone are not trusted: the field must match a deployment recorded in this encounter.
@@ -6301,7 +6385,7 @@ async function detonateMines(actor,payload,state,user,radio=null) {
   if(mineGoneOff(scene,zone.drawing,state))throw new Error("These mines have already gone off.");
   if(radio&&isBeaconField(zone.data))throw new Error("Beacon fields have no explosive charge.");
   if(isBeaconField(zone.data))return switchOnBeacons(actor,gunner,zone,state);
-  const attempt=radio?await radio.signal(key,zone.pose):null;
+  const attempt=radio?await radio.signal(key,zone.pose,fieldGround(scene,zone.levels)):null;
   if(attempt&&!attempt.hit)return attempt.report;
   // Every die is rolled before the firing action is spent.
   const effect=zoneEffect(zone.data.kind,{roll:1,load:zone.data.load}),hits=[],summaries=[`${actor.name}: ${gunner.name} set off the ${roadNames[zone.data.kind]} field by remote control`];
@@ -6325,6 +6409,7 @@ async function detonateMines(actor,payload,state,user,radio=null) {
   summaries.push("damage resolves at phase end");
   // Gone off whether or not its counter can be removed: a counter left behind is never crossed or set off again.
   summaries.push(await removeMineCounter(scene,zone.drawing));
+  if(effect.cloud)summaries.push(...await placeChemicalMineCloud(scene,zone,effect.cloud,state));
   summaries.push(...await napalmMelt(scene,zone,state));
   return (attempt?.report??"")+`${summaries.filter(Boolean).join("; ")}.`;
 }
@@ -7879,7 +7964,7 @@ function aimDrop(actor,weapon,payload,state,user,docs,feed=null,gunner=null) {
   // field has no effect; with some, only they are kept (zonePolygons).
   // Mines and spikes are hidden only when every cell is wholly in water; every
   // other kind (and the report's "in water") keeps the no-dry-cell reading.
-  const oily=["oil","burningOil"].includes(kind),dry=inWater&&oily?field.dry:null,covered=["mine","improvedMine","spikes"].includes(kind)?field.submerged:field.covered;
+  const oily=["oil","burningOil"].includes(kind),dry=inWater&&oily?field.dry:null,covered=[...MINE_KINDS,"spikes"].includes(kind)?field.submerged:field.covered;
   const effect=inWater&&WATER_DROPPED_WEAPONS.includes(kind)?waterDroppedWeaponEffect(kind,{touches:field.touches,covered}):null;
   return keyed({round,type:"drop",weapon,token,scale,pose,center,zoneLength,zoneWidth,kind,mount,effect,inWater,covered,waterNames,dry});
 }
@@ -7937,7 +8022,7 @@ function resolveDrop(actor,shot,{port,portDamage,mix=null},state) {
   }
   if(shot.airborne)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped from the airborne vehicle has no effect; no field placed, shot used; ${ammoReport()}.`};
   if(effect&&!effect.effective)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ${ammoReport()}.`};
-  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${fieldName} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,fired.fieldLoad)?{load:fieldLoad(fieldKind,fired.fieldLoad)}:{}),...laidClearRecord(fieldKind,isCorner(shot.mount)?"rear":shot.mount,actor.uuid),...hazardTiming(fieldKind,state,fired.fieldLoad),...fuseRecord(fired,state),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)&&!fusedLayer(fired)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...beaconRecord(weapon,fired.fieldLoad),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${fieldName} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ${ammoReport()}.`};
+  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${fieldName} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",heavyMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,fired.fieldLoad)?{load:fieldLoad(fieldKind,fired.fieldLoad)}:{}),...laidClearRecord(fieldKind,isCorner(shot.mount)?"rear":shot.mount,actor.uuid),...hazardTiming(fieldKind,state,fired.fieldLoad),...fuseRecord(fired,state),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:[...MINE_KINDS,"spikes"].includes(kind)&&!fusedLayer(fired)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...beaconRecord(weapon,fired.fieldLoad),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${fieldName} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ${ammoReport()}.`};
 }
 
 // The ice a napalm mine's blast melts (Compendium 1990 p. 79): patches within the mine burst's radius of the counter's centre, on a level it reaches.
@@ -7979,7 +8064,10 @@ async function minesGoOff(scene,due,state,why) {
   if(!marked.length)return [];
   try{await saveEncounter(state);}
   catch(error){for(const zone of marked)await clearMineSpent(zone.drawing);throw error;}
-  for(const zone of marked)reports.push(await removeMineCounter(scene,zone.drawing),...await napalmMelt(scene,zone,state));
+  for(const zone of marked) {
+    const effect=zoneEffect(zone.data.kind,{roll:1,load:zone.data.load});
+    reports.push(await removeMineCounter(scene,zone.drawing),...(effect.cloud?await placeChemicalMineCloud(scene,zone,effect.cloud,state):[]),...await napalmMelt(scene,zone,state));
+  }
   return [`${reports.filter(Boolean).join("; ")}.`];
 }
 // Bursting smoke bombs whose time has come (Compendium 1990 p. 79). Each bursts once: its id is kept in the encounter

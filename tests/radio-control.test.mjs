@@ -248,3 +248,80 @@ test("an attached charge waits through phase ends and follows its vehicle for th
   assert.match(await send({chargeId}),/Miss/);
   assert.equal(saved.explosives.length,1);
 });
+
+test("a passenger may use a handset but not the vehicle's mine controls",async()=>{
+  const p=driver("Driver"),person=driver("Passenger"),car=vehicle("Layer",p);
+  car.system.crew.push({actorId:person.id,role:"passenger"});
+  game.actors.push(p,person,car);const t=token(car,0,400,0);
+  await command("setupPersonal",person,{preset:"radioSender"});
+  await command("build",car);await command("preset",car,{preset:"remoteMine"});
+  const layer=car.items.find(i=>i.system.mineTrigger==="remote");
+  await command("start");
+  await command("attack",car,{tokenUuid:t.uuid,itemId:layer.id,person:p.id});
+  const fieldId=scene.drawings[0].id;
+  await assert.rejects(command("detonateMines",car,{fieldId,tokenUuid:t.uuid,person:person.id}),/Passenger/);
+  assert.match(await command("radioSignal",person,{vehicleId:car.id,vehicleToken:t.uuid,fieldId}),/radio roll/);
+  assert.equal(saved.detonatedMines.length,1);
+});
+
+test("a ground receiver retains its placement elevation when the operator descends",async()=>{
+  const {person,counter,send}=await operator();
+  counter.elevation=1350;
+  await command("setupPersonal",person,{preset:"plastique"});
+  const itemId=person.items.at(-1).id;
+  await command("setupPersonal",person,{preset:"radioDetonator"});
+  await command("start");await command("finishPedestrianMove",person);
+  await command("emplaceExplosive",person,{itemId,trigger:"radio"});
+  const charge=saved.explosives[0];
+  assert.equal(charge.elevation,1350);
+  await nextTurn(person);counter.elevation=150;
+  assert.match(await send({chargeId:charge.id}),/against 8 at 80.*Miss/);
+});
+
+test("remote drivers earn shooting credit without boarding the receiver",async()=>{
+  const {car,sender,person,source,mark,gun,connect}=await pair();
+  await connect();await command("start");
+  const record=()=>saved.fight.now.vehicles.find(entry=>entry.key===car.uuid);
+  assert.equal(record().out,null);
+  assert.equal(record().driver.person,person.uuid);
+  assert.deepEqual(record().aboard,[]);
+  assert.deepEqual(record().crew,[]);
+  assert.equal(saved.fight.now.people.find(entry=>entry.key===person.uuid).ride,sender.uuid);
+  await command("attack",car,{person:person.id,tokenUuid:source.uuid,targetUuid:mark.uuid,itemId:gun.id});
+  assert.deepEqual(record().gunners,[person.uuid]);
+  sender.items.find(i=>i.system.kind==="guidanceSender").system.durability.value=0;
+  await command("next");
+  assert.equal(record().out.reason,"helpless");
+});
+
+async function unlinkedReceiver(preset){
+  const operatorSetup=await operator(),p=driver("Pilot"),base=vehicle("Base",p),car=vehicle("Copy",p);
+  game.actors.push(p,base);
+  const t=token(car,240,200,0);t.actorLink=false;
+  car.id=base.id;
+  await command("build",car);await command("preset",car,{preset});
+  const item=car.items.at(-1);
+  await command("start");await command("finishPedestrianMove",operatorSetup.person);
+  assert.ok(saved.participants.includes(car.uuid)&&!saved.participants.includes(base.uuid));
+  return {...operatorSetup,car,t,p,item,payload:{vehicleId:car.id,vehicleToken:t.uuid,itemId:item.id}};
+}
+
+test("an elevated unlinked bomb uses its own actor, authority and absolute height",async()=>{
+  const {send,car,t,counter,payload,item}=await unlinkedReceiver("radioBomb");
+  t.elevation=750;counter.elevation=150;
+  await assert.rejects(send({...payload,vehicleToken:"missing"}),/receiver counter/);
+  const owns=car.testUserPermission;
+  car.testUserPermission=()=>false;
+  await assert.rejects(send(payload),/owned/);
+  car.testUserPermission=owns;
+  assert.match(await send(payload),/against 6 at 40.*1 BP/);
+  assert.ok(item.system.bombSpent);
+});
+
+test("an unlinked mine layer is matched by the selected counter, not the base actor",async()=>{
+  const {send,car,t,p,payload,item}=await unlinkedReceiver("remoteMine");
+  await command("attack",car,{tokenUuid:t.uuid,itemId:item.id,person:p.id});
+  const fieldId=scene.drawings[0].id;
+  assert.match(await send({...payload,fieldId}),/radio roll/);
+  assert.equal(saved.detonatedMines.length,1);
+});

@@ -2,6 +2,19 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New ordinary vehicle mines and incendiary spikes from Catalog from Hell
+  (pp. 15, 34–35, 38; `#27` Pack V2): military-flagged heavy mine dropper from
+  p. 15 text (not the column-shifted p. 204 summary row; $1,500, 250 lb, 4
+  spaces, 3 DP, 10 mines at $200 / 20 lb, 3d6 underbody, 2d6 tires and
+  pedestrians within 1", plus remote, dual, wide-trigger/spider at $300 /
+  2d6+1 underbody / 1d6+1 tires and pedestrians, and proximity-fuse loads);
+  antipersonnel mines ($25 / 3 lb, triggered by pedestrians on foot, 2d6 to
+  pedestrians and exposed cycle riders within 1", 1d6 to tires, 0 to
+  underbody); chemical mines for smoke ($45), paint ($45), and tear gas ($125)
+  at 5 lb each releasing a 1" × 1" cloud with no blast damage; and incendiary
+  tire spikes ($50 / 5 lb, one-use counter, 1d6−1 to all tires, fire modifier
+  2 for 2 turns unless fireproof).
+
 - New ordinary vehicle direct-fire and grenade weapons from Catalog from Hell
   (pp. 6, 17–20, 22–23, 29; `#27` Pack V2): military tagging (`military` flag
   and list label) on the heavy recoilless rifle, super rocket, automatic
