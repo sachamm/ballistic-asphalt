@@ -34,6 +34,7 @@ const KIND_CLASSES=Object.freeze({
   projectedSpikes:"largeBore",
   mine:"droppedSolid",
   improvedMine:"droppedSolid",
+  heavyMine:"droppedSolid",
   spikes:"droppedSolid",
   oil:"droppedLiquid",
   burningOil:"droppedLiquid",

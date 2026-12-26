@@ -9,7 +9,7 @@ export const NAPALM_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:
 export const NAPALM_FIRE=Object.freeze({modifier:4,duration:3});
 // Fields that set napalm mines off when they lie over them at the end of a phase: oil and flame clouds that are burning now.
 export const NAPALM_LIGHTERS=Object.freeze(["burningOil",FLAME_CLOUD]);
-export const isNapalmField=data=>["mine","improvedMine"].includes(data?.kind)&&fieldLoad(data.kind,data.load)==="napalm";
+export const isNapalmField=data=>["mine","improvedMine","heavyMine"].includes(data?.kind)&&fieldLoad(data.kind,data.load)==="napalm";
 // Whether one of `zones` ({pose, length, width, kind, dry?}) is a burning field lying over the mine field. Fields
 // that only share an edge do not overlap.
 export function underFire(mine,zones) {

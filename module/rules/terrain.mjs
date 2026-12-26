@@ -39,7 +39,7 @@ export const TERRAIN_REGION_KINDS = [
 
 export const HIT_LOCATIONS = ["front", "rear", "left", "right", "top", "underbody"];
 export const SUSPENSION_KINDS = ["light", "standard", "heavy", "offroad"];
-export const WATER_DROPPED_WEAPONS = ["oil", "burningOil", "spikes", "mine", "improvedMine"];
+export const WATER_DROPPED_WEAPONS = ["oil", "burningOil", "spikes", "mine", "improvedMine", "heavyMine"];
 
 function validPoint(point, label = "Point") {
   if (!point || typeof point !== "object") throw new RangeError(`${label} must be an object with finite x and y.`);

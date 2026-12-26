@@ -37,7 +37,7 @@ test("a fuse adds $100 to each mine, no weight or space, on either mine layer",(
   }
   // The page's numbers: the plain layer's $50 mine and the reinforced layer's $100 mine, each $100 more.
   assert.deepEqual(["mine","improvedMine"].map(key=>{const data=PRESETS[`${key}ProximityFuse`].system;return [data.ammoCost,data.cost+data.ammunition.max*data.ammoCost];}),[[150,2000],[200,1750]]);
-  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.proximityFuse).sort(),["improvedMineProximityFuse","mineProximityFuse"]);
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.proximityFuse).sort(),["heavyMineProximityFuse","improvedMineProximityFuse","mineProximityFuse"]);
   assert.equal(fusedLayer({kind:"spikes",proximityFuse:true}),false,"only mines take a fuse");
 });
 
