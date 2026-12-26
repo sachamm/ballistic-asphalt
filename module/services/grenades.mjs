@@ -393,9 +393,8 @@ async function blast(grenade,scene,state,deps) {
     const person=actor.type==="driver",shape=deps.tokenPose(token),radius=person?profile.personRadius:profile.vehicleRadius,others=segments.filter(segment=>segment.id!==token.uuid&&(!grenade.clearOf||segment.id!==grenade.clearOf));
     if(!person) {
       const riders=cycleRiders(actor,token,state).filter(rider=>!struck.has(rider.uuid));
-      if(riders.length) {
-        const riderInArea=profile.squareSize?inSquareArea(token,shape,false):null;
-        const plan=cycleRiderBlastPlan({payload:grenade.type,family:"cycle",distance:profile.squareSize?(riderInArea?0:Infinity):reachTo(token,zoneDistance(point,{pose:shape.pose,length:shape.length,width:shape.width}),{feet,ground:grenade.elevation??0}),covered:Boolean(grenadeFirstImpact(origin,shape.pose,others)),riders:riders.map(rider=>rider.uuid),roll:damage.total});
+      if(riders.length&&!profile.squareSize) {
+        const plan=cycleRiderBlastPlan({payload:grenade.type,family:"cycle",distance:reachTo(token,zoneDistance(point,{pose:shape.pose,length:shape.length,width:shape.width}),{feet,ground:grenade.elevation??0}),covered:Boolean(grenadeFirstImpact(origin,shape.pose,others)),riders:riders.map(rider=>rider.uuid),roll:damage.total});
         for(const hit of plan.hits) {
           const rider=riders.find(entry=>entry.uuid===hit.rider);struck.add(rider.uuid);
           hits.push({actorUuid:rider.uuid,amount:hit.damage,dice:damage.dice,personalBurst:true,rider:actor.uuid,cause:"grenade blast"});reports.push(`${rider.name} (exposed rider, ${actor.name}): ${hit.damage} personal damage queued`);

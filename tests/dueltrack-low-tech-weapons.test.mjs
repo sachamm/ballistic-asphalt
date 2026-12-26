@@ -251,11 +251,16 @@ test("fire bomb: to-hit 9, 3/4\" burning square, 1d6 ped / half veh, +4 fire vs 
 
   resetGameplay(); allow(true);
   const t2 = driver("T2"), p2 = driver("P2"), hv = vehicle("Heavy", p2); hv.system.armor.front = {value: 20, max: 20, metal: 0, metalMax: 0};
-  game.actors.push(t2, p2, hv); await command("build", hv); const fb2 = await give(t2, "fireBomb");
-  token(t2, 100, 300, 90); token(hv, 275, 300, 0); await fight([t2], [hv]);
+  const farR = driver("FarR"), farC = vehicle("FarCycle", farR), nearR = driver("NearR"), nearC = vehicle("NearCycle", nearR);
+  nearR.system.bodyArmor = {value: 20, max: 20};
+  for (const c of [farC, nearC]) { Object.assign(c.system.design, {body: "cycleHeavy", wheels: 2, plant: "cycle3"}); c.system.armor = Object.fromEntries(["front", "rear", "left", "right", "top", "underbody"].map(s => { const n = s === "front" || s === "rear" ? 10 : 0; return [s, {value: n, max: n, metal: 0, metalMax: 0}]; })); }
+  game.actors.push(t2, p2, hv, farR, farC, nearR, nearC); await command("build", hv); await command("build", farC); await command("build", nearC);
+  const fb2 = await give(t2, "fireBomb"); seat(farR, farC); seat(nearR, nearC);
+  ped(t2, 287.5, 100, 180); token(hv, 275, 300, 0); token(farC, 800, 300, 0); Object.assign(token(nearC, 325, 250, 270), {width: 0.25, height: 0.5});
+  await fight([t2], [hv, farC, nearC]);
   await command("throwGrenade", t2, {itemId: fb2.id, x: 3, y: 3}); rolls({"2d6": 12, "1d6": 6, "1d2": 1, "1d3": 1});
   for (let i = 0; i < 6; i++) await command("next");
-  assert.deepEqual([hv.system.armor.front.value, (hv.system.turnState.fireEffects ?? []).some(e => e.modifier >= 4)], [17, false]);
+  assert.deepEqual([hv.system.armor.front.value, (hv.system.turnState.fireEffects ?? []).some(e => e.modifier >= 4), farC.system.armor.front.value, nearC.system.armor.front.value, nearR.system.bodyArmor.value], [17, false, 10, 7, 20]);
 
   resetGameplay(); allow(true);
   const g3 = driver("G3"), gas3 = vehicle("DropCar", g3); g3.system.bodyArmor = {value: 10, max: 10}; gas3.system.design.plant = "gas100";
