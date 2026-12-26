@@ -1,14 +1,49 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {isBusBody} from "./oversized.mjs";
-export const installedTurret=items=>items.find(item=>item.system.kind==="turret"&&item.system.location!=="cargo");
-export function exposedTurret(items) {
-  const turret=installedTurret(items);return Boolean(turret&&(!turret.system.popUp||turret.system.turretRaised));
+import {isLongBody,purchaseMounts} from "./armor-locations.mjs";
+// A bus may carry two turrets (Compendium 1990 p. 64; Sacha, 2026-12-25): one toward the front of its top and one
+// toward the back. A weapon in the back one is mounted on "turretBack", and the back turret's own item names that
+// mount too. Every other turret, and every turret in a world saved before this, is the front one: "turret".
+export const BACK_TURRET="turretBack";
+export const TURRET_MOUNTS=Object.freeze(["turret",BACK_TURRET]);
+export const isTurretMount=mount=>TURRET_MOUNTS.includes(mount);
+export const turretPlace=item=>(item?.system??item)?.mount===BACK_TURRET?BACK_TURRET:"turret";
+// Two turrets on a bus (Compendium 1990 p. 64; Sacha's ruling, 2026-12-25): one is set higher than the other, the
+// front one unless the design says the back. The lower one cannot fire into the bus's own end arc that lies beyond
+// the higher: the front arc when the front turret is the higher, the back arc otherwise. A lowered concealed
+// turret is out of the way. Returns "front", "rear" or "" for a weapon on `mount`.
+export const higherTurret=design=>design?.higherTurret===BACK_TURRET?BACK_TURRET:"turret";
+export const TURRET_BLOCKED="The bus's higher turret stands in the way: the lower turret cannot fire into that end's arc.";
+export function turretBlockedEnd(items,design,mount) {
+  if(!isTurretMount(mount)||!isBusBody(design?.body))return "";
+  const high=higherTurret(design);
+  if(mount===high)return "";
+  const other=installedTurrets([...items]).find(item=>turretPlace(item)===high);
+  if(!other||(other.system.popUp&&!other.system.turretRaised))return "";
+  return high==="turret"?"front":"rear";
+}
+// Where a bought weapon may go: the body's own mounts, and the back turret on a bus.
+export const vehiclePurchaseMounts=body=>[...purchaseMounts(body),...(isBusBody(body)?[BACK_TURRET]:[])];
+// The armor a shot aimed at a turret must pass: the top, and on a long body the half of the top the turret sits on.
+export const turretFace=(body,place)=>place===BACK_TURRET&&isLongBody(body)?"topBack":"top";
+export const installedTurrets=items=>items.filter(item=>item.system.kind==="turret"&&item.system.location!=="cargo");
+// The turret at a place, the front one unless the back is asked for.
+export const installedTurret=(items,place="turret")=>installedTurrets(items).find(item=>turretPlace(item)===place);
+const raised=turret=>!turret.system.popUp||turret.system.turretRaised;
+// Whether a turret can be seen and aimed at: any of them, or the one at `place`.
+export function exposedTurret(items,place) {
+  return installedTurrets(items).some(turret=>(place===undefined||turretPlace(turret)===place)&&raised(turret));
+}
+// The exposed turret a shot aimed at a turret strikes: the one named, or the first that can be seen.
+export function aimedTurretPlace(items,place) {
+  if(place!==undefined&&place!==null&&place!=="")return exposedTurret(items,place)?place:null;
+  return TURRET_MOUNTS.find(mount=>exposedTurret(items,mount))??null;
 }
 export function requireWeaponMount(items,data) {
-  if(data.mount!=="turret")return;
-  const turret=installedTurret(items);
+  if(!isTurretMount(data.mount))return;
+  const turret=installedTurret(items,data.mount);
   if(!turret||turret.system.durability.value<=0)throw new Error("Turret fire requires an operational installed mount.");
-  if(turret.system.popUp&&!turret.system.turretRaised)throw new Error("Raise the concealed turret before firing its weapons.");
+  if(turret.system.popUp&&!turret.system.turretRaised)throw new Error("Raise the pop-up turret before firing its weapons.");
 }
 
 // Classic p. 58: ordinary turrets cannot fire above 45 degrees of elevation;
@@ -25,7 +60,7 @@ export const ELEVATED_TARGET_FEET=30;
 export function streetLevelElevationCheck({targetHeightFeet,horizontalDistanceFeet,mount="",universalTurret=false,handWeapon=false}={}) {
   for(const [label,value]of [["Target height",targetHeightFeet],["Horizontal distance",horizontalDistanceFeet]])
     if(typeof value!=="number"||!Number.isFinite(value)||value<0)throw new Error(`${label} must be a non-negative number of feet.`);
-  if(universalTurret&&mount!=="turret")throw new Error("Only a turret-mounted weapon uses the universal turret exemption.");
+  if(universalTurret&&!isTurretMount(mount))throw new Error("Only a turret-mounted weapon uses the universal turret exemption.");
   if(targetHeightFeet<ELEVATED_TARGET_FEET)return {allowed:true,reason:"below-restricted-height"};
   if(handWeapon)return {allowed:true,reason:"hand-weapon"};
   if(universalTurret)return {allowed:true,reason:"universal-turret"};
@@ -72,7 +107,8 @@ export const platformRocket=item=>{const data=item?.system??item;return item?.ty
 // is broken through. Our readings are in docs/rules-sources.md.
 export const GUNNER_TURRET_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:82});
 export const GUNNER_TURRET=Object.freeze({gunnerSpaces:2,least:3,toHit:1});
-export const gunnerTurret=items=>{const turret=installedTurret(items);return turret&&turret.system.manned===true?turret:null;};
+export const gunnerTurret=items=>installedTurrets(items).find(turret=>turret.system.manned===true)??null;
+const gunnerPlace=items=>{const turret=gunnerTurret(items);return turret?turretPlace(turret):null;};
 // Who is in a working gunner's turret, or "". `crew`: the vehicle's crew list; someone who is no longer one of its
 // gunners is not in the turret, whatever the turret's record says.
 export function turretGunnerId(items,crew) {
@@ -82,11 +118,12 @@ export function turretGunnerId(items,crew) {
 }
 const id=item=>item.id??item._id;
 // The gunner inside aims the turret's weapons at +1.
-export const turretGunnerBonus=(items,crew,personId,weapon)=>personId&&turretGunnerId(items,crew)===personId&&(weapon.system??weapon).mount==="turret"?GUNNER_TURRET.toHit:0;
+export const turretGunnerBonus=(items,crew,personId,weapon)=>personId&&turretGunnerId(items,crew)===personId&&(weapon.system??weapon).mount===gunnerPlace(items)?GUNNER_TURRET.toHit:0;
 // The gunner inside fires only the turret's weapons, and a weapon joined to one of them by a smart link.
 export function turretGunnerRefusal(items,crew,personId,weapon) {
-  if(!personId||turretGunnerId(items,crew)!==personId||(weapon.system??weapon).mount==="turret")return "";
-  const turretWeapons=new Set(items.filter(item=>item.type==="weapon"&&item.system.mount==="turret"&&item.system.location!=="cargo").map(id));
+  const place=gunnerPlace(items);
+  if(!personId||turretGunnerId(items,crew)!==personId||(weapon.system??weapon).mount===place)return "";
+  const turretWeapons=new Set(items.filter(item=>item.type==="weapon"&&item.system.mount===place&&item.system.location!=="cargo").map(id));
   const joined=items.some(item=>item.system.kind==="smartLink"&&item.system.location!=="cargo"&&item.system.durability.value>0&&item.system.linkBroken!==true&&(item.system.linkMembers??[]).includes(id(weapon))&&(item.system.linkMembers??[]).some(member=>turretWeapons.has(member)));
   return joined?"":"The gunner in the turret fires only its weapons, or a weapon smart-linked to one of them.";
 }

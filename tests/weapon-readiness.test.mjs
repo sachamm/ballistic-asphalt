@@ -58,9 +58,9 @@ test("turret weapons explain a missing, broken or concealed mount",()=>{
   const turretGun=gun({mount:"turret"});
   const missing=blocked(turretGun);assert.match(missing.reason,/operational installed mount/);assert.match(missing.remedy,/Repair or install a turret/);
   const concealed=blocked(turretGun,{items:[turretGun,component("turret",{popUp:true,turretRaised:false})]});
-  assert.match(concealed.reason,/Raise the concealed turret/);assert.equal(concealed.remedy,"");
+  assert.match(concealed.reason,/Raise the pop-up turret/);assert.equal(concealed.remedy,"");
   assert.equal(blocked(turretGun,{items:[turretGun,component("turret",{popUp:true,turretRaised:true})]}),null);
-  assert.match(vehicleWeaponAutomaticBlocker({weapon:turretGun}).reason,/rotating mount/);
+  assert.match(vehicleWeaponAutomaticBlocker({weapon:turretGun}).reason,/A turret cannot use automatic fire/);
   assert.equal(vehicleWeaponAutomaticBlocker({weapon:gun({mount:"turret",automatic:true})}),null,"stopping auto stays available");
 });
 
@@ -91,7 +91,7 @@ test("sheet context gives stable, sheet-unique description ids only for unavaila
   assert.equal(empty.fireHelpId,"sheet-fire-unavailable-gun");
   assert.notEqual(view(gun({lastFired:"enc:3"}),"other").fireHelpId,empty.fireHelpId);
   const turret=view(gun({mount:"turret"}));
-  assert.equal(turret.automaticHelpId,"sheet-automatic-unavailable-gun");assert.match(turret.automaticUnavailable,/rotating mount/);
+  assert.equal(turret.automaticHelpId,"sheet-automatic-unavailable-gun");assert.match(turret.automaticUnavailable,/A turret cannot use automatic fire/);
   assert.equal(view(gun({ammunition:{value:0,max:10}}),"sheet",{...state,active:false}).fireUnavailable,"","no commands between encounters");
   assert.equal(weaponAvailabilityContext({sheetId:"s",weapon:component("turret"),items:[],vehicle:vehicle(),state}).fireUnavailable,"");
 });
@@ -122,6 +122,6 @@ test("every service-owned refusal the sheet explains is still raised by the fire
   for(const call of ["requireWeaponPower(actor,data)","requireWeaponMount(actor.items.contents,data)","spendShot("])assert.ok(fire.includes(call),call);
   // The beam power refusal is shared: the service raises the text the rules module holds (#28).
   assert.ok(service.includes("throw new Error(beamPowerRefusal(actor.items.contents)[0])"));
-  assert.ok(readFileSync(new URL("../module/rules/equipment.mjs",import.meta.url),"utf8").includes("Beam fire requires an operational installed power unit."));
-  assert.ok(service.includes('throw new Error("A rotating mount cannot use automatic fire.")'));
+  assert.ok(readFileSync(new URL("../module/rules/equipment.mjs",import.meta.url),"utf8").includes("Laser fire requires an operational installed power unit."));
+  assert.ok(service.includes('throw new Error("A turret cannot use automatic fire.")'));
 });

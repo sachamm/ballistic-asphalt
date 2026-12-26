@@ -22,7 +22,7 @@ export function concealedTurretBlocker({turret,raised,vehicle}) {
   const wrecked=destroyed(vehicle);
   if(wrecked)return wrecked;
   const data=turret?.system;
-  if(!data||data.kind!=="turret"||!data.popUp||data.location==="cargo")return blocker("Choose an installed concealed turret.");
+  if(!data||data.kind!=="turret"||!data.popUp||data.location==="cargo")return blocker("Choose an installed pop-up turret.");
   if(data.durability.value<=0)return blocker("The turret mechanism is disabled.","Repair the turret between encounters.");
   if(data.turretOperation?.encounter)return blocker("This turret is already moving.",MOVING_REMEDY);
   if(data.turretRaised===raised)return blocker("The turret is already in that position.",raised?"Choose Conceal turret to lower it.":"Choose Raise turret to expose it.");
@@ -36,18 +36,18 @@ export function guardPairBlocker({actuator,raised,items=[],vehicle}) {
   const wrecked=destroyed(vehicle);
   if(wrecked)return wrecked;
   const data=actuator?.system;
-  if(!data||data.kind!=="guardActuator"||data.location==="cargo")return blocker("Choose an installed pair of shroud actuators.");
+  if(!data||data.kind!=="guardActuator"||data.location==="cargo")return blocker("Choose an installed pair of retractable wheel guards.");
   const design=vehicle.design;
   let guards;
   try{guards=wheelguardPair(items,data.guardMembers,design);}
   catch(error){
     // Only the rule's own refusals are explained; unreadable records are not.
     if(error?.constructor!==Error)throw error;
-    return blocker(error.message,"Choose this pair's wheelguards again between encounters.");
+    return blocker(error.message,"Choose this pair's wheel guards again between encounters.");
   }
-  if(data.durability.value<=0)return blocker("The shroud actuators are disabled.","Repair the actuators between encounters.");
-  if(guards.some(guard=>guard.system.durability.value<=0))return blocker("Replace the destroyed wheelguard before operating this pair.","Replacement happens between encounters.");
+  if(data.durability.value<=0)return blocker("The retractable wheel guards are disabled.","Repair the actuators between encounters.");
+  if(guards.some(guard=>guard.system.durability.value<=0))return blocker("Replace the destroyed wheel guard before operating this pair.","Replacement happens between encounters.");
   if(data.guardOperation?.encounter)return blocker("This pair is already moving.",MOVING_REMEDY);
-  if(guards.every(guard=>guard.system.guardRaised===raised))return blocker("This pair is already in that position.",raised?"Choose Retract wheelguards to lower it.":"Choose Raise wheelguards to raise it.");
+  if(guards.every(guard=>guard.system.guardRaised===raised))return blocker("This pair is already in that position.",raised?"Choose Retract wheel guards to lower it.":"Choose Raise wheel guards to raise it.");
   return null;
 }

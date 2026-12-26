@@ -28,7 +28,7 @@ test("construction charges each guard and applies one front HC penalty",()=>{
   const right=structuredClone(left);right.system.guardCorner="front-right";
   const base=construction({}),guards=construction({items:[left,right]});
   assert.equal(guards.cost-base.cost,100);assert.equal(guards.weight-base.weight,40);assert.equal(guards.usedSpaces,base.usedSpaces);assert.equal(guards.handlingClass,base.handlingClass-1);
-  assert(construction({items:[left,left]}).errors.some(error=>error.includes("one wheelguard")));
+  assert(construction({items:[left,left]}).errors.some(error=>error.includes("one wheel guard")));
   const cycle=structuredClone(left);cycle.system.guardCorner="front";
   const cycleBase=construction({body:"cycleHeavy",plant:"cycle4"}),protectedCycle=construction({body:"cycleHeavy",plant:"cycle4",items:[cycle]});
   assert.equal(protectedCycle.weight-cycleBase.weight,10);assert.equal(protectedCycle.handlingClass,cycleBase.handlingClass);
@@ -48,7 +48,7 @@ test("retractable actuators charge per complete axle pair and reject crossed axl
   assert.equal(wheelguardPair(guards,["g0","g1"],{body:"trikeHeavy",reversed:true}).length,2);
   assert.equal(operationalWheelguardPair(guards,actuator,{body:"midsize"}).length,2);
   guards[0].system.durability.value=0;
-  assert.throws(()=>operationalWheelguardPair(guards,actuator,{body:"midsize"}),/destroyed wheelguard/);
+  assert.throws(()=>operationalWheelguardPair(guards,actuator,{body:"midsize"}),/destroyed wheel guard/);
   guards[0].system.durability.value=1;actuator.system.durability.value=0;
   assert.throws(()=>operationalWheelguardPair(guards,actuator,{body:"midsize"}),/Actuator unavailable/);
 });

@@ -53,7 +53,7 @@ function unaimedMemberBlocker({weapon,items,vehicle,state}) {
   const data=weapon.system,id=identity(weapon);
   if(data.kind==="grenadeLauncher")return blocker("Use the grenade launcher firing action to launch mixed grenade rounds.","",id);
   if(data.onSidecar&&(!vehicle.design?.sidecar||!vehicle.sidecar?.attached))return blocker("A detached sidecar's weapons cannot fire.","Only weapons on an attached sidecar can fire.",id);
-  if({front:0,right:90,rear:180,left:270}[data.mount]===undefined)return blocker("A rotating mount cannot fire an unaimed fixed-line shot.","Choose this weapon's type as the aimed weapon, or link it separately between encounters.",id);
+  if({front:0,right:90,rear:180,left:270}[data.mount]===undefined)return blocker("A turret cannot fire an unaimed fixed-line shot.","Choose this weapon's type as the aimed weapon, or link it separately between encounters.",id);
   if(data.kind==="laser"&&!beamPowerWorking(items))return blocker(...beamPowerRefusal(items),id);
   if(data.location==="cargo")return blocker("Install this weapon before firing it.","Install it in a weapon mount between encounters.",id);
   if((data.quantity??1)!==1)return blocker("Split grouped weapons into individual records before firing them.","Each installed weapon needs its own record.",id);
@@ -88,7 +88,7 @@ export function fireLinkBlocker({link,items=[],vehicle,state,trike=false,mixed=f
 function volleyBlocker({group,items,vehicle,state}) {
   for(const weapon of group.weapons){const result=volleyMemberBlocker({weapon,items,vehicle,state});if(result)return result;}
   const energy=group.weapons.filter(weapon=>weapon.system.kind==="laser").reduce((sum,weapon)=>sum+shotPower(weapon.system),0);
-  if(energy>vehicle.power.value)return blocker("Insufficient power for the linked volley.","The power unit needs enough charge for one shot from every linked beam weapon.");
+  if(energy>vehicle.power.value)return blocker("Insufficient power for the linked volley.","The power unit needs enough charge for one shot from every linked laser.");
   const unaimed=new Set(group.unaimed.map(identity));
   for(const weapon of group.weapons) {
     const result=unaimed.has(identity(weapon))?unaimedMemberBlocker({weapon,items,vehicle,state}):vehicleWeaponFireBlocker({weapon,items,vehicle,state});

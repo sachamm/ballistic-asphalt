@@ -93,7 +93,7 @@ function inventoryChecks({operation,target,tire:tireIndex,items,system,mechanic,
     const stock=salvaged.find(part=>part.inventoryId===target.slice(6));
     if(!stock)refuse("The salvaged inventory entry has changed; select it again.");
     validateRulesContext(stock.system.rules);
-    if(stock.system.kind==="rollCage")refuse("An integral roll frame cannot be retrofitted from salvage.");
+    if(stock.system.kind==="rollCage")refuse("A roll cage cannot be retrofitted from salvage.");
     if(stock.system.durability.value<=0)refuse("A destroyed salvaged part must be replaced or jury-rigged before installation.");
     if(stock.system.kind==="tire") {
       const tire=tires[finite(tireIndex,"Destination tire",{min:0,max:tires.length-1,integer:true})];
@@ -123,15 +123,15 @@ function inventoryChecks({operation,target,tire:tireIndex,items,system,mechanic,
 
 function componentChecks({action,target,items,system,mechanic,tools,publications}) {
   const guardTarget=target?.startsWith("guard:")?target.split(":"):null;
-  if(guardTarget&&guardTarget.length!==3)refuse("Choose a wheelguard armor layer.");
+  if(guardTarget&&guardTarget.length!==3)refuse("Choose a wheel guard armor layer.");
   const facingArmor=isFacingArmorTarget(target),armor=Boolean(facingArmor||guardTarget);
   if(facingArmor&&action!=="repair")refuse("Armor supports repair only.");
   const facing=facingArmor?facingArmorRepair(system,target):null;
   const itemId=guardTarget?guardTarget[1]:target;
   const item=facingArmor?null:items.find(item=>(item.id??item._id)===itemId);
   if(!armor&&!item)refuse("Choose an installed component or armor facing.");
-  const guardLayer=guardTarget?choice(guardTarget[2],["plastic","metal"],"wheelguard armor layer"):null;
-  if(guardTarget&&(!item||item.system.kind!=="wheelguard"||item.system.location==="cargo"))refuse("Choose installed wheelguard armor.");
+  const guardLayer=guardTarget?choice(guardTarget[2],["plastic","metal"],"wheel guard armor layer"):null;
+  if(guardTarget&&(!item||item.system.kind!=="wheelguard"||item.system.location==="cargo"))refuse("Choose installed wheel guard armor.");
   if(item?.system.guardFake&&["repair","juryRig"].includes(action))refuse("A decoy has nothing to repair; take it off and fit a new one.");
   if(armor&&action!=="repair")refuse("Armor supports repair only.");
   const guardResource=guardLayer==="metal"?"guardMetal":"guardArmor";

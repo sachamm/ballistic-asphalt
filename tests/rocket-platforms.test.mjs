@@ -90,7 +90,7 @@ test("only rockets that are fired once ride a platform",()=>{
 
 test("a platform cannot be built as a concealed mount",()=>{
   const hidden=part("rocketPlatform1");hidden.system.popUp=true;
-  assert.ok(construction({body:"midsize",items:[hidden]}).errors.includes("A rocket platform cannot be a concealed mount."));
+  assert.ok(construction({body:"midsize",items:[hidden]}).errors.includes("A rocket platform cannot be a pop-up turret."));
 });
 
 test("buying a platform checks the body and keeps its own design key",()=>{
@@ -100,7 +100,7 @@ test("buying a platform checks the body and keeps its own design key",()=>{
   assert.equal(partPurchaseQuote(part("rocketPlatform3"),{design:{...design,body:"van",plant:"large"}}).base,150);
   assert.equal(partPurchaseQuote(part("universalRocketPlatform1"),{design}).base,1075);
   const hidden=part("rocketPlatform1");hidden.system.popUp=true;
-  assert.throws(()=>partPurchaseQuote(hidden,{design}),/cannot be a concealed mount/);
+  assert.throws(()=>partPurchaseQuote(hidden,{design}),/cannot be a pop-up turret/);
   const keys=["rocketPlatform1","universalRocketPlatform1","turret1","universalTurret1"].map(key=>accessoryDesignKey(part(key),design));
   assert.equal(new Set(keys).size,4);
 });

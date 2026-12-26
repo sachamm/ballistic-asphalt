@@ -8,7 +8,8 @@ import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
 import {worldPublications} from "./publications.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE,BOTTLE_NOT_FOR_TRUCK_ENGINE} from "../rules/construction.mjs";
-import {bodyFacings,purchaseMounts} from "../rules/armor-locations.mjs";
+import {bodyFacings} from "../rules/armor-locations.mjs";
+import {vehiclePurchaseMounts} from "../rules/turrets.mjs";
 import {guardPositionRefusal,freeGuardSlot} from "../rules/wheelguards.mjs";
 // A section's armor places: a long body's ten for the body (Compendium 1990 p. 63), six otherwise.
 const sectionFacings=(design,section)=>section==="sidecar"?FACINGS:bodyFacings(design?.body);
@@ -87,7 +88,7 @@ export function accessoryPurchasePart(actor,payload) {
   part.system.location="equipment";
   if(payload.sidecar===true||payload.sidecar==="true") {
     // A wheelguard belongs to a built wheel position; no source rule fits one to the sidecar's wheel.
-    if(part.system.kind==="wheelguard")throw new Error("Wheelguards are bought for one of the vehicle's wheel positions, not for the sidecar.");
+    if(part.system.kind==="wheelguard")throw new Error("Wheel guards are bought for one of the vehicle's wheel positions, not for the sidecar.");
     mountOnSidecar(actor,part,payload);
   }
   if(part.system.kind==="wheelguard") {
@@ -132,7 +133,7 @@ export async function purchaseWeapon(actor,payload,state,user,roll,designFor,rec
   const context=purchaseContext(actor,payload,state,user);
   const part=foundry.utils.deepClone(requireAllowedPreset(PRESETS[choice(payload.preset,Object.keys(PRESETS),"weapon preset")],worldPublications()));
   if(part.type!=="weapon")throw new Error("Choose a supported weapon preset for campaign installation.");
-  part.system.mount=choice(payload.mount,purchaseMounts(actor.system.design.body),"weapon mount");part.system.location="equipment";
+  part.system.mount=choice(payload.mount,vehiclePurchaseMounts(actor.system.design.body),"weapon mount");part.system.location="equipment";
   mountOnSidecar(actor,part,payload);
   const original=actor.system.originalWeapons?.recorded?foundry.utils.deepClone(actor.system.originalWeapons):weaponPlan(actor.items.contents,{legacy:true});
   const quote=weaponPurchaseQuote(part,original,actor.items.contents);
@@ -246,10 +247,10 @@ export function enginePartRequest(actor,payload={}) {
   const kind=choice(payload.part,["fuelTank","beamBattery","boostBottle"],"engine part");
   // A fuel tank may go into an electric vehicle, as the first step of changing it to combustion. A beam battery and
   // a boost bottle work only beside an engine.
-  if(!isGasEngine(actor.system.design.plant)&&kind!=="fuelTank")throw new Error("Beam batteries and boost bottles are fitted only to a combustion-engined vehicle.");
+  if(!isGasEngine(actor.system.design.plant)&&kind!=="fuelTank")throw new Error("Laser batteries and boost bottles are fitted only to a combustion-engined vehicle.");
   if(kind==="boostBottle"&&isTruckEngine(actor.system.design.plant))throw new Error(BOTTLE_NOT_FOR_TRUCK_ENGINE);
   const part=kind==="fuelTank"?fuelTankPart(payload.tank,finite(Number(payload.gallons),"Tank capacity",{min:1,integer:true})):kind==="boostBottle"?boostBottlePart():beamBatteryPart();
-  requireAllowedSource(kind==="fuelTank"?"A fuel tank":kind==="boostBottle"?"A boost bottle":"A beam battery",part.flags["ballistic-asphalt"].source,worldPublications());
+  requireAllowedSource(kind==="fuelTank"?"A fuel tank":kind==="boostBottle"?"A boost bottle":"A laser battery",part.flags["ballistic-asphalt"].source,worldPublications());
   if(kind==="fuelTank")part.system.gas.fuel=0;
   return quoted(actor,part);
 }

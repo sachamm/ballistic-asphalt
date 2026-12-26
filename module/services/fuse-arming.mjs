@@ -13,7 +13,7 @@ import {itemPatch} from "./person-update.mjs";
 
 // Whether a catalogue key in a magazine's list is a fused mine.
 export const fusedRound=key=>PRESETS[key]?.system?.proximityFuse===true;
-const refusal=(item,phases)=>!item||item.type!=="weapon"?"Choose a mine layer that holds fused mines.":fuseArmingRefusal(item.system,phases,fusedRound);
+const refusal=(item,phases)=>!item||item.type!=="weapon"?"Choose a mine dropper that holds fused mines.":fuseArmingRefusal(item.system,phases,fusedRound);
 
 export async function setFuseArming(actor,payload,person,roll) {
   const phases=["number","string"].includes(typeof payload.phases)?Number(payload.phases):NaN,first=refusal(actor.items.get(payload.target),phases);
@@ -24,7 +24,7 @@ export async function setFuseArming(actor,payload,person,roll) {
   const attempt=maintenanceAttempt({skill,difficulty:"easy",tools,dice:(await roll("2d6")).total,wounded});
   // Read again after the rolls; the update is built from this read with no wait before it is saved.
   const item=actor.items.get(payload.target),again=refusal(item,phases);
-  if(again)throw new Error(`The mine layer changed while the job was being rolled; nothing was changed. ${again}`);
+  if(again)throw new Error(`The mine dropper changed while the job was being rolled; nothing was changed. ${again}`);
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]}),before=fuseArmingPhases(item.system);
   service.log??=[];service.minutes=(service.minutes??0)+attempt.minutes;
   service.log.push({operation:"setFuseArming",target:item.name,itemId:item.id,mechanicId:person.id,tools,...(portableShop?{portableShop}:{}),from:before,to:phases,cost:0,...attempt});

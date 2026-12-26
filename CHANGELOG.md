@@ -28,6 +28,10 @@
   have clearer names too. Items already on a sheet keep their saved names, and
   no number or rule changed. Entries below use the earlier names.
 
+- A vehicle now meets a D2 hazard by itself when its driver is wounded or killed
+  (Classic pp. 15 and 30). The GM used to enter it. What body armor stops is no
+  hazard.
+
 - Projected spikes that miss their square now land astray by the grenade tables
   (Classic p. 27), as Sacha ruled on 2026-12-25. A miss used to leave nothing.
 
@@ -66,11 +70,20 @@
   from the ground either.
 - A vehicle that is rolling or lies on its side meets a climber by the height
   of the side that is up, as it already did in a fall or a vault.
+- People now take falling damage by height. Someone on foot who steps over a
+  scene edge falls and lands prone, someone up a climb can jump down, and the
+  GM can apply a fall from any height on the character sheet.
 - Someone knocked out part of the way up a climb falls from there, hurt as by a
   failed climb. In a saved world, one already unconscious up there falls after
   the next command.
 - At the top of a climb nobody can step along the outside of what they climbed
   or onto a heavy arena wall any more. Part of the way up, pace can't be changed.
+- A vehicle is no longer harmed by a field it has just laid behind or beside
+  itself, as Sacha ruled on 2026-12-25. A parked car that dropped a flame
+  cloud or burning oil used to be burned by it. Backing into the field, or
+  coming back to it after driving clear, harms it as it does anyone else.
+  A drop from the front, top or underbody still lands under the vehicle and
+  affects it. Fields already on a scene are unchanged.
 - Fix the pale marker of an illumination shell or a flare staying on the
   scene after its encounter ended. The light itself already ended with the
   encounter; the marker now goes with it.
@@ -103,6 +116,12 @@
 
 - In a race the GM can correct a vehicle's lap count by hand: not yet over the
   line, a number of laps completed, or finished.
+
+- A bus can carry a second turret toward the back of its top, with its own
+  weapons, damage and aimed shots. Turrets already saved are front turrets and
+  work as before. One turret is set higher, the front unless the design says
+  the back, and the lower one cannot fire into the bus's end arc beyond it.
+  Buses are still not offered in the designer.
 
 - The practice window keeps keyboard focus on its status line while a request
   is being sent. Focus used to drop to the page, where Tab could not bring it

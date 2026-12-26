@@ -20,8 +20,8 @@ export function wheelguardProfile(design,corner) {
 export const guardsAtPosition=(design,corner)=>isOversizedBody(design?.body??"")&&String(corner).startsWith("rear")?2:1;
 const record=item=>item?.system??item;
 const fittedAt=(items,corner)=>items.filter(item=>record(item).kind==="wheelguard"&&record(item).location!=="cargo"&&record(item).guardCorner===corner);
-export const GUARD_POSITION_FULL="This wheel position already has a shroud.";
-export const GUARD_PAIRS_FULL="Both pairs of wheels at this corner already have a shroud.";
+export const GUARD_POSITION_FULL="This wheel position already has a wheel guard.";
+export const GUARD_PAIRS_FULL="Both pairs of wheels at this corner already have a wheel guard.";
 // Which pair of wheels at its corner a wheelguard covers, kept on the guard itself (`guardSlot`): 0 for the only
 // pair, or on a bus's back corner 0 for the pair nearer the front and 1 for the pair behind it. A guard keeps its
 // pair when another at its corner is destroyed, taken off or replaced.
@@ -60,25 +60,25 @@ export function guardPlacementErrors(design,items) {
   const fitted=items.filter(item=>record(item).kind==="wheelguard"&&record(item).location!=="cargo"),errors=[];
   for(const corner of new Set(fitted.map(item=>record(item).guardCorner))) {
     const here=fitted.filter(item=>record(item).guardCorner===corner),most=guardsAtPosition(design,corner);
-    if(here.length>most)errors.push(most>1?"A bus takes one wheelguard at each front wheel and two at each back corner, one for each pair.":"Install only one wheelguard at each wheel position.");
-    else if(here.some(item=>guardPair(item)>=most))errors.push(`A wheelguard at ${corner} is set to a pair of wheels this vehicle does not have; set its wheel position again.`);
-    else if(new Set(here.map(guardPair)).size!==here.length)errors.push(`Two wheelguards at ${corner} cover the same pair of wheels; set one's wheel position again.`);
+    if(here.length>most)errors.push(most>1?"A bus takes one wheel guard at each front wheel and two at each back corner, one for each pair.":"Install only one wheel guard at each wheel position.");
+    else if(here.some(item=>guardPair(item)>=most))errors.push(`A wheel guard at ${corner} is set to a pair of wheels this vehicle does not have; set its wheel position again.`);
+    else if(new Set(here.map(guardPair)).size!==here.length)errors.push(`Two wheel guards at ${corner} cover the same pair of wheels; set one's wheel position again.`);
   }
   return [...new Set(errors)];
 }
 
 export function wheelguardConstruction(design,data,factors=[1,1]) {
   const wheels=design.wheels??(vehicleFamily(design.body)==="cycle"?2:vehicleFamily(design.body)==="trike"?3:4);
-  if(!wheelPositions(design,wheels).includes(data.guardCorner))throw new Error("Assign the wheelguard to an existing wheel position.");
+  if(!wheelPositions(design,wheels).includes(data.guardCorner))throw new Error("Assign the wheel guard to an existing wheel position.");
   if(isDecoyGuard(data)) {
-    if((data.guardArmor?.max??0)!==1||(data.guardMetal?.max??0)!==0)throw new Error("A decoy shroud carries no armor.");
+    if((data.guardArmor?.max??0)!==1||(data.guardMetal?.max??0)!==0)throw new Error("A fake wheel guard carries no armor.");
     return {...wheelguardProfile(design,data.guardCorner),handlingPenalty:0,weight:DECOY_GUARD.weight,cost:DECOY_GUARD.cost};
   }
-  if((data.armorType??"plastic")!==(design.armorType??"plastic"))throw new Error("Wheelguard material must match the vehicle armor material.");
-  const plastic=finite(data.guardArmor?.max??0,"Installed wheelguard armor",{min:0,integer:true}),metal=finite(data.guardMetal?.max??0,"Installed wheelguard metal",{min:0,integer:true});
-  if(plastic+metal===0)throw new Error("Install at least one wheelguard armor point.");
+  if((data.armorType??"plastic")!==(design.armorType??"plastic"))throw new Error("Wheel guard material must match the vehicle armor material.");
+  const plastic=finite(data.guardArmor?.max??0,"Installed wheel guard armor",{min:0,integer:true}),metal=finite(data.guardMetal?.max??0,"Installed wheel guard metal",{min:0,integer:true});
+  if(plastic+metal===0)throw new Error("Install at least one wheel guard armor point.");
   const profile=wheelguardProfile(design,data.guardCorner),weight=profile.weightPerPoint*(plastic*factors[1]+metal*5);
-  if(weight>profile.weightLimit+1e-8)throw new Error(`Wheelguard armor exceeds its ${profile.weightLimit} lb limit.`);
+  if(weight>profile.weightLimit+1e-8)throw new Error(`Wheel guard armor exceeds its ${profile.weightLimit} lb limit.`);
   return {...profile,weight,cost:10*(plastic*factors[0]+metal*metalFactors(design.metalFinish)[0])};
 }
 
@@ -87,14 +87,14 @@ export function workingWheelguards(items) {
 }
 
 export function wheelguardIntercept(design,corner,dice) {
-  finite(dice,"Wheelguard interception die",{min:1,max:6,integer:true});
+  finite(dice,"Wheel guard interception die",{min:1,max:6,integer:true});
   return dice<=wheelguardProfile(design,corner).interception;
 }
 
 export function wheelguardPair(items,ids,design) {
-  if(!Array.isArray(ids)||ids.length!==2||new Set(ids).size!==2)throw new Error("Choose two different wheelguards for the retractable pair.");
+  if(!Array.isArray(ids)||ids.length!==2||new Set(ids).size!==2)throw new Error("Choose two different wheel guards for the retractable pair.");
   const guards=ids.map(id=>items.find(item=>(item.id??item._id)===id));
-  if(guards.some(item=>!item||item.system.kind!=="wheelguard"||item.system.location==="cargo"||!item.system.guardConfigured))throw new Error("Choose installed, configured wheelguards.");
+  if(guards.some(item=>!item||item.system.kind!=="wheelguard"||item.system.location==="cargo"||!item.system.guardConfigured))throw new Error("Choose installed, configured wheel guards.");
   const corners=guards.map(item=>item.system.guardCorner).sort();
   if(!["front","rear"].some(axle=>corners[0]===`${axle}-left`&&corners[1]===`${axle}-right`))throw new Error("A retractable pair must cover the left and right wheels of one axle.");
   // At a bus's back corners the two guards of a pair must cover the same pair of wheels.
@@ -107,6 +107,6 @@ export function wheelguardPair(items,ids,design) {
 export function operationalWheelguardPair(items,actuator,design) {
   if(!actuator||actuator.system.kind!=="guardActuator"||actuator.system.location==="cargo"||actuator.system.durability.value<=0)throw new Error("Actuator unavailable.");
   const guards=wheelguardPair(items,actuator.system.guardMembers,design);
-  if(guards.some(guard=>guard.system.durability.value<=0))throw new Error("Replace the destroyed wheelguard before operating this pair.");
+  if(guards.some(guard=>guard.system.durability.value<=0))throw new Error("Replace the destroyed wheel guard before operating this pair.");
   return guards;
 }

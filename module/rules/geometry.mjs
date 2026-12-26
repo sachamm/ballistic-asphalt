@@ -61,7 +61,8 @@ export function targetBearing(source, target) {
   return normalizeAngle(Math.atan2(target.x - source.x, source.y - target.y) * 180 / Math.PI - source.rotation);
 }
 export function inArc(source, target, mount) {
-  if (mount === "turret") return true;
+  // Either of a bus's two turrets (module/rules/turrets.mjs).
+  if (mount === "turret" || mount === "turretBack") return true;
   const heading = { front: 0, right: 90, rear: 180, left: 270 }[mount];
   if (heading === undefined) return false;
   const angle = normalizeAngle(targetBearing(source, target) - heading + 180) - 180;
