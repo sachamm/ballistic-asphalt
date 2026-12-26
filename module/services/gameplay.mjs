@@ -3803,7 +3803,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="addGrenadeBox")return addGrenadeBox(actor,payload,state,user,{allowed:mayAddEquipment(actor,user),designFor,refresh:refreshInstalledPerformance});
   if(action==="loadRack")return loadRack(actor,payload,state,{designFor,rejectionText});
   if(action==="configureCarrier"){const report=await configureCarrier(actor,payload,state,{allowed:mayAddEquipment(actor,user),designFor});let note="";try{await refreshInstalledPerformance(actor);}catch(error){note=` Its top speed was not refreshed (${rejectionText(error)}); the GM refreshes the vehicle.`;}return report+note;}
-  if(action==="configureWeaponCover")return configureWeaponCover(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
+  if(action==="configureWeaponCover")return configureWeaponCover(actor,payload,state,{allowed:mayAddEquipment(actor,user),designFor,refresh:refreshCargoWeight});
   if(action==="configureFireInsulation")return configureFireInsulation(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureGuardPair")return configureGuardPair(actor,payload,state);
   if(action==="configureTurret")return configureTurret(actor,payload,state);
@@ -6167,9 +6167,9 @@ async function automaticTargeting(state) {
     // Its own jammer stops its radar (p. 90). What it saw is dropped: it looks afresh when the jammer is off.
     if(sensor==="radar"&&jammerOn(actor,state)){for(const weapon of targetingWeapons(actor))delete memory[`${actor.uuid}|${weapon.id}`];continue;}
     for(const weapon of targetingWeapons(actor)) {
-      if(coverClosed(weapon.system)||coverMoved(weapon.system,state))continue;
       const key=`${actor.uuid}|${weapon.id}`,before=atadSeen(memory[key],weapon.system.atadRange),inside=targetingInside(actor,source,weapon,state);
       memory[key]={range:weapon.system.atadRange,uuids:inside.map(entry=>entry.uuid)};
+      if(coverClosed(weapon.system)||coverMoved(weapon.system,state))continue;
       const entered=atadEntered(before,inside);if(!entered.length)continue;
       if(weapon.system.lastFired===turnKey(state)){reports.push(`${actor.name}, ${weapon.name}: automatic targeting holds; the weapon has fired this turn`);continue;}
       for(const {target,object,uuid} of entered) {

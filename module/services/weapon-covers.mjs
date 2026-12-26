@@ -1,22 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {coverCandidate,coverChange,COVER_SOURCE} from "../rules/weapon-covers.mjs";
+import {coverFamily,coverCandidate,coverChange,COVER_SOURCE} from "../rules/weapon-covers.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 import {startCrewOperation,mechanismWrite} from "./crew-operation.mjs";
-import {isWaterBody} from "../rules/boats.mjs";
-import {isHoverBody} from "../rules/hovercraft.mjs";
+import {vehicleFamily} from "../rules/vehicles.mjs";
 
-export async function configureWeaponCover(actor,payload,state,{allowed}) {
+export async function configureWeaponCover(actor,payload,state,{allowed,designFor,refresh}) {
   if(state.active)throw new Error("Fit weapon concealment between encounters.");
   if(!allowed)throw new Error("Only the GM can correct concealment after the first build.");
   const item=actor.items.get(payload.itemId),fitted=payload.fitted;
-  if(!coverCandidate(item)||(fitted&&(isWaterBody(actor.system.design.body)||isHoverBody(actor.system.design.body))))
+  if(!coverCandidate(item)||(fitted&&!coverFamily(vehicleFamily(actor.system.design.body))))
     throw new Error("Choose one installed land vehicle weapon that takes space.");
   if(typeof fitted!=="boolean"||Boolean(item.system.weaponCover)===fitted)throw new Error("Choose a different concealment fitting.");
   if(fitted)requireAllowedSource("Weapon concealment",COVER_SOURCE,worldPublications());
+  if(fitted&&actor.system.initialized){
+    const current=actor.items.contents.map(entry=>entry.toObject());
+    const before=designFor(actor,current).errors;
+    const proposed=current.map(entry=>(entry._id??entry.id)===item.id?{...entry,system:{...entry.system,weaponCover:true}}:entry);
+    const fault=designFor(actor,proposed).errors.find(error=>!before.includes(error));
+    if(fault)throw new Error(`Cannot fit concealment. ${fault}`);
+  }
   const problem=await mechanismWrite("Concealment",()=>item.update({"system.weaponCover":fitted,"system.coverClosed":fitted}),
     ()=>item.system.weaponCover===fitted&&item.system.coverClosed===fitted);
   if(problem)throw new Error(`Concealment ${problem}.`);
+  if(actor.system.initialized)try{await refresh(actor);}catch{return "Weapon fitting saved. GM, refresh acceleration and top speed before play.";}
   return "Weapon fitting updated.";
 }
 

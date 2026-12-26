@@ -169,7 +169,7 @@ import {bindBuyListSearches} from "./buy-list-search.mjs";
 import {MAX_FALL_INCHES} from "../rules/jumping.mjs";
 import {gearRefitPlan} from "../rules/gear-refit.mjs";
 import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorFits,componentArmorFitted,componentArmorLeft,componentArmorSet} from "../rules/component-armor.mjs";
-import {COVER_SOURCE,coverCandidate,coverQuote,coverClosed} from "../rules/weapon-covers.mjs";
+import {COVER_SOURCE,coverFamily,coverCandidate,coverQuote,coverClosed} from "../rules/weapon-covers.mjs";
 import {FIRE_INSULATION_SOURCE,fireInsulated,fireInsulationFits} from "../rules/fire-insulation.mjs";
 import {GUIDANCE_SOURCE,canGuide,canBeGuided,guidingLaser,guidedRocket} from "../rules/laser-guidance.mjs";
 import {HUB_SOURCE,hubRows} from "../rules/armored-hubs.mjs";
@@ -2262,7 +2262,7 @@ function recordSheet(Base) {
         laserGuidance:vehicle&&inspector?(rows=>rows.some(row=>row.guided)||worldPublications().has(GUIDANCE_SOURCE.publication)?rows:[])(document.items.filter(item=>item.system.location!=="cargo"&&(canGuide(item)||canBeGuided(item))).map(item=>({id:item.id,name:item.name,laser:canGuide(item),guided:canGuide(item)?guidingLaser(item.system):guidedRocket(item.system)}))):[],
         // Fire insulation (Compendium 1990 p. 86), on the same terms as component armor.
         weaponCovers:vehicle&&inspector?
-          document.items.filter(item=>coverCandidate(item)&&(item.system.weaponCover||(!state.active&&!isWaterBody(document.system.design.body)&&!isHoverBody(document.system.design.body)&&mayAddEquipment(document,game.user)&&worldPublications().has(COVER_SOURCE.publication))))
+          document.items.filter(item=>coverCandidate(item)&&(item.system.weaponCover||(!state.active&&coverFamily(vehicleFamily(document.system.design.body))&&mayAddEquipment(document,game.user)&&worldPublications().has(COVER_SOURCE.publication))))
             .map(item=>({id:item.id,name:item.name,fitted:Boolean(item.system.weaponCover),closed:coverClosed(item.system),...coverQuote(item.system)})):[],
         fireInsulation:vehicle&&inspector?(rows=>vehicleFamily(document.system.design.body)==="cycle"?rows.filter(row=>row.insulated):rows.some(row=>row.insulated)||worldPublications().has(FIRE_INSULATION_SOURCE.publication)?rows:[])(document.items.filter(item=>item.system.location!=="cargo"&&!item.system.onSidecar&&fireInsulationFits(item)).map(item=>({id:item.id,name:item.name,insulated:fireInsulated(item.system)}))):[],
         wheelguards:vehicle?document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,decoy:item.system.guardFake===true,corner:item.system.guardCorner?`${item.system.guardCorner}${guardsAtPosition(document.system.design,item.system.guardCorner)>1?(guardPair(item)?", back pair":", front pair"):""}`:"Unassigned",plastic:item.system.guardArmor?.max??0,metal:item.system.guardMetal?.max??0,remaining:item.system.guardFake?(item.system.guardArmor?.value?"decoy, whole":"decoy, destroyed"):`${item.system.guardArmor?.value??0} armor + ${item.system.guardMetal?.value??0} metal remaining`,positions:[...new Set(wheelPositions(document.system.design,document.system.design.wheels))].map(value=>({value,label:value,selected:value===item.system.guardCorner}))})):[],

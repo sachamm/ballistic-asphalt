@@ -44,7 +44,7 @@ import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmis
 import {alarmDesignErrors} from "./anti-theft.mjs";
 import {dischargerErrors} from "./dischargers.mjs";
 import {ATAD_KIND,atadSensorCost} from "./automatic-targeting.mjs";
-import {coverCandidate,installedCover} from "./weapon-covers.mjs";
+import {coverFamily,coverCandidate,installedCover} from "./weapon-covers.mjs";
 import {componentArmorBuild,componentArmorErrors,componentArmorFitted,componentArmorShared} from "./component-armor.mjs";
 import {fireInsulated,fireInsulationBuild,fireInsulationCovered,fireInsulationErrors} from "./fire-insulation.mjs";
 import {FUEL_TANKS,LASER_BATTERY,fuelTank,fuelTankItem,gasEngine,gasPerformance,isGasEngine,isTruckEngine,tankSpaces} from "./gasoline.mjs";
@@ -275,7 +275,7 @@ export function construction(options) {
     return {...stats,valid:false,errors:[...stats.errors,"Only a cycle can carry a wind shell."]};
   }
   const stats=vehicleConstruction(options);
-  if ((isWaterBody(options.body)||isHoverBody(options.body)) && options.items?.some(item=>(item.system??item).weaponCover&&(item.system??item).location!=="cargo"))
+  if (!coverFamily(vehicleFamily(options.body??"midsize")) && options.items?.some(item=>(item.system??item).weaponCover&&(item.system??item).location!=="cargo"))
     return {...stats,valid:false,errors:[...stats.errors,"Weapon concealment requires a land vehicle."]};
   return stats;
 }

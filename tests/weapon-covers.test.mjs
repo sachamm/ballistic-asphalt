@@ -62,6 +62,8 @@ test("sidecars pay once and turret capacity counts the cover space",()=>{
   const sc=weapon=>sidecarConstruction({body:"cycleHeavy",frame:"heavySidecar",side:"right",items:[weapon]});
   const a=sc(item({onSidecar:true,weaponCover:false})),b=sc(item({onSidecar:true}));
   assert.deepEqual([b.cost-a.cost,b.weight-a.weight,b.usedSpaces-a.usedSpaces],[250,50,0]);
+  const total=weaponCover=>construction({body:"cycleHeavy",wheels:2,plant:"cycle3",sidecar:"heavySidecar",items:[item({onSidecar:true,weaponCover})]});
+  assert.deepEqual([total(true).cost-total(false).cost,total(true).weight-total(false).weight],[250,50]);
   const turret={type:"component",system:{kind:"turret",spaces:3,capacity:3,mount:"top"}};
   assert.match(construction({body:"van",items:[turret,item({mount:"turret",spaces:3})]}).errors.join(),/Turret capacity/);
 });
@@ -140,6 +142,21 @@ test("a cancelled crew write restores the closed cover and action",async()=>{
 test("a phase-stamped automatic shot also spends the gun for concealment",()=>{
   assert.throws(()=>coverChange(item({lastFired:"race:1:2"}),false,"race:1"),/already acted/);
   assert.equal(coverChange(item({lastFired:"race:10:2"}),false,"race:1").coverClosed,false);
+});
+
+test("GM corrections on a built vehicle reject a facing overflow and refresh speed",async()=>{
+  const {a,w,fit}=await setup({start:false});
+  enable();
+  a.system.initialized=true;
+  a.system.design.body="compact";
+  for(const face of Object.values(a.system.armor))face.max=face.value=0;
+  w.system.spaces=3;
+  await assert.rejects(fit(true),/one third/);
+  assert.equal(coverClosed(w.system),false);
+  w.system.spaces=1;
+  a.system.topSpeed=0;
+  await fit(true);
+  assert.ok(a.system.topSpeed>0);
 });
 
 test("scheduled fire waits for the turn after a reveal",async()=>{

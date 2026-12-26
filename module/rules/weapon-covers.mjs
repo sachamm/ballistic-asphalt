@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Compendium 1990 p. 85. A weapon cover is independent of a pop-up turret.
 export const COVER_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:85});
+export const coverFamily=family=>["car","cycle","trike"].includes(family);
 export const coverClosed=data=>data?.weaponCover===true&&data.coverClosed===true;
 export const COVER_BLOCK="Reveal this weapon before firing it. It can fire from the next turn.";
 export const coverMoved=(data,state)=>Boolean(state&&data?.coverTurn===`${state.id}:${state.turn}`);
