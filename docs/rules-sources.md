@@ -5055,9 +5055,8 @@ tests. Twenty-five base rows, sixteen printed loaded/magazine pairs and four IR
 variants now pass the [bounded comparisons](vehicle-weapon-values-verification.md)
 and installed component replay; no numeric correction was found.
 
-Independent source review also confirms that flamethrower smoke emission/alignment
-is absent from current firing code, while its origin/current-shot timing remain
-contract questions. Nonweapon links, mixed launcher ammunition, portable-shop
+That review found flamethrower smoke missing from the firing code; it was added on
+December 25, 2026 (see Flamethrower smoke, below). Nonweapon links, mixed launcher ammunition, portable-shop
 cases, searchlights and universal-turret elevation retain separate implementation
 obligations. These numeric checks certify none of those workflows or a complete
 catalogue/profile. Source inventory status and denominator remain unchanged.
@@ -10757,3 +10756,27 @@ same write.
 
 Saved worlds are unchanged: `plantShort` is a new field, empty on every existing item. Tests:
 `tests/plant-shorting-rocket.test.mjs`.
+
+## Flamethrower smoke (Classic 2014 pp. 32 and 56; issue #9)
+
+Page 56: any flamethrower that is fired makes a standard 1 by 1/2 inch smoke cloud, aligned along the line of
+fire. Page 32 repeats the alignment. Neither page says where on the line it lies.
+
+**Sacha's ruling, December 25, 2026** (#9, question 1, "all recommended"): the cloud starts at the firing car's
+edge and runs 1 inch toward the target.
+
+- `flameSmoke` in `module/rules/flame-smoke.mjs` places it, using the smoke rocket's edge rule: it touches the
+  firing counter and never overlaps it.
+- Hit or miss, a shot that is spent leaves its cloud. A refused shot leaves none.
+- The cloud is an ordinary smoke field: one minute, on the firer's level, and it counts for fire as any smoke does.
+  It is laid once the shot is resolved, so it does not hamper that shot, or others fired in the same volley.
+- An automatic flamethrower with nothing on its fixed line still fires, so it smokes along that line.
+- It covers every weapon of the `flame` kind, the Compendium's heavy and light flamethrowers included. A flame
+  cloud streamer is not one.
+
+**Readings, for Sacha to confirm.**
+- A flamethrower fired from a tripod smokes from the edge of the counter that fires it: the person's on foot, or the
+  vehicle's when fired from inside one.
+- An area sweep is one shot, so it leaves one cloud, toward the middle of the group it sweeps.
+
+Tests: `tests/flame-smoke.test.mjs`.

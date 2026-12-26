@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Every flamethrower shot now leaves its smoke cloud: 1 by 1/2 inch, from
+  the firer's edge toward the target, for a minute. This goes for vehicle
+  weapons, automatic fire, area sweeps and tripods.
 - Plant-shorting rocket (Compendium, 1990, p. 77), for worlds that allow
   it: a single rocket, to hit 9, 1d6-1 damage, $500, 40 lb, 1 space. If
   it does any damage to an electric power plant, the plant loses all its
