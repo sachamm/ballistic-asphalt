@@ -1362,8 +1362,8 @@ test("both vehicles may declare fire before phase-end damage is applied",async()
   const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
   const ga=await gun(a),gb=await gun(b),ta=token(a,0,400,0),tb=token(b,0,0,180);
   await command("start");
-  await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:ga.id,side:"front",person:p.id});
-  await command("attack",b,{tokenUuid:tb.uuid,targetUuid:ta.uuid,itemId:gb.id,side:"front",person:q.id});
+  await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:ga.id,side:"front",person:p.id,modifier:1});
+  await command("attack",b,{tokenUuid:tb.uuid,targetUuid:ta.uuid,itemId:gb.id,side:"front",person:q.id,modifier:1});
   assert.equal(saved.pending.length,2);assert.equal(a.system.armor.front.value,20);assert.equal(b.system.armor.front.value,20);
   assert.equal(ga.system.ammunition.value,19);
   await assert.rejects(command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:ga.id,side:"front",person:p.id}),/already fired/);
@@ -1922,8 +1922,8 @@ test("projected spikes reject armor targets and apply the additional direct-fire
   const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("preset",a,{preset:"spikeProjector"});const weapon=a.items[0];
   await command("start");const payload={tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,person:p.id,side:"front"};
   await assert.rejects(command("attack",a,payload),/tire, pedestrian or ground/);assert.equal(weapon.system.ammunition.value,10);
-  // 6 roll + two stationary bonuses -1 range -3 tire -4 projector = 0.
-  const result=await command("attack",a,{...payload,targetType:"tire",tire:0});assert.match(result,/total 0 vs 7: miss/);
+  // 6 roll + two stationary bonuses -1 range -3 tire -1 car from the front -4 projector = -1.
+  const result=await command("attack",a,{...payload,targetType:"tire",tire:0});assert.match(result,/total -1 vs 7: miss/);
   assert.equal(saved.pending.length,0);assert.equal(weapon.system.ammunition.value,9);
 });
 
@@ -2083,7 +2083,7 @@ test("linked weapons consume one crew action but individual ammunition and hit r
   const p=driver("A pilot"),q=driver("B pilot"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
   const ga=await gun(a);await gun(a);for(const weapon of a.items)weapon.system.link="pair";
   const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("start");
-  await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:ga.id,side:"front",person:p.id});
+  await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:ga.id,side:"front",person:p.id,modifier:1});
   assert.equal(saved.pending.length,2);assert.equal(a.items[0].system.ammunition.value,19);assert.equal(a.items[1].system.ammunition.value,19);
   assert.equal(p.system.lastFired,"duel:1");
 });
