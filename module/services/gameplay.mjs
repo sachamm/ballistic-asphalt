@@ -48,7 +48,7 @@ import {pedestrianTerrainAt} from "../rules/pedestrian-water.mjs";
 import {adjustServiceFunds,withFundsScope,assertCommandFresh} from "./funds.mjs";
 import {recordingFight,noteAttack,noteStruck,noteQueued,noteDiscarded,vehicleSource,noteCrewDie,fightToReport} from "./fight-record.mjs";
 import {recordFightAwards,dropFightReport,fightReports} from "./fight-awards.mjs";
-import {sharedVolley,fittedFeed,SHARED_SOURCE} from "../rules/shared-magazine.mjs";
+import {sharedVolley,sharedExpenditure,fittedFeed,SHARED_SOURCE} from "../rules/shared-magazine.mjs";
 import {configureShared,configureMagazines} from "./ammunition.mjs";
 import {loadRounds} from "./mixed-loads.mjs";
 import {ammunitionSupply,consumeAmmunition,declaredRounds,firingRound,podSalvo} from "../rules/ammunition.mjs";
@@ -3930,7 +3930,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="magazine") {
     if(state.active){requireEncounter(actor,state);if(payload.phase!==phaseKey(state))throw new Error("The phase has changed.");}
     if(["fitShared","removeShared","useShared","usePrivate"].includes(payload.operation))
-      return configureShared(actor,payload,state,mayAddEquipment(actor,user));
+      return configureShared(actor,payload,state,{allowed:mayAddEquipment(actor,user),designFor,refresh:refreshCargoWeight});
     return configureMagazines(actor,payload,state);
   }
   if(action==="loadRounds")return loadRounds(actor,payload,state,user,{designFor:items=>designFor(actor,items),recalculate:()=>refreshInstalledPerformance(actor)});
@@ -5934,19 +5934,20 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
       Object.assign(result.patch,timerExpenditure(data,actor.system,scheduledAuto));
     merge(result.weapon.id,result.patch);
   }
-  if(feed){
-    merge(feed.id,{"system.sharedMagazine.value":feed.left,...(feed.left<2?{"system.sharedMagazine.selected":false}:{})});
-    note=`Shared magazine: ${feed.left} rounds left.`;
-  }
+  const feeds=sharedExpenditure(actor.items.contents,feed,results);
+  for(const {_id,...patch} of feeds)merge(_id,patch);
+  if(feed)note=items.get(feed.id).system.sharedMagazine.lost?"Shared magazine destroyed.":`Shared magazine: ${feed.left} rounds left.`;
   for(const {_id,...patch} of deployment?.updates??[])merge(_id,Object.fromEntries(Object.entries(patch).map(([path,value])=>[path,new foundry.data.operators.ForcedReplacement(value)])));
   const cost=results.reduce((sum,result)=>sum+result.cost,0),update={...powerDrainUpdate(actor.system,cost),items:[...items.values()]};
   // A weapon fired once its expenditure landed: only then is its damage or field given to the GM.
   const units=[...results.map(result=>({id:result.weapon.id,rows:[...(result.cost?[[null,"system.power.value",update["system.power.value"]],[null,"system.powerCredit",update["system.powerCredit"]]]:[]),...Object.entries(result.patch).map(([path,value])=>[result.weapon.id,path,value])],key:([id,path])=>id===null||/^system\.(ammunition|magazines|rockets)(\.|$)/.test(path),done:"fired",undone:"did not fire; do not deduct its ammunition",notes:[...(result.hits.length?[`apply its damage by hand: ${result.hits.map(damageNote).join(", ")}`]:[]),...result.fields.map(placeNote)]})),...mechanismUnits(actor,deployment?.updates??[])];
   // The common ammunition write determines whether both shots landed.
-  if(feed)for(const unit of units){
-    unit.rows.push([feed.id,"system.sharedMagazine.value",feed.left]);
-    if(feed.left<2)unit.rows.push([feed.id,"system.sharedMagazine.selected",false]);
-    unit.key=([id,path])=>id===feed.id&&path==="system.sharedMagazine.value";
+  for(const {_id,...patch} of feeds){
+    const pair=actor.items.get(_id).system.sharedMagazine.pair;
+    for(const unit of units.filter(unit=>pair.includes(unit.id))){
+      unit.rows.push(...Object.entries(patch).map(([path,value])=>[_id,path,value]));
+      if(feed?.id===_id)unit.key=([id,path])=>id===_id&&path==="system.sharedMagazine.value";
+    }
   }
   await saveVehicle(actor,update,units);
   // From here the vehicle update has landed: every failure keeps that status.
@@ -7281,17 +7282,18 @@ function resolveDrop(actor,shot,{port,portDamage,mix=null},state) {
   const fired=firedData(shot.weapon.system,shot.round,()=>shot.weapon.system);
   const live=mix!==null&&cloudBombMixes(mix),mixText=mix===null?"":`; 2d6 ${mix} vs ${CLOUD_BOMB_TO_HIT}: ${live?`the charge mixes and the cloud bursts at the end of the ${CLOUD_BOMB_FUSE===2?"second":`${CLOUD_BOMB_FUSE}th`} phase from now`:"the charge does not mix; the cloud is plain smoke"}`;
   const {weapon,token,scale,pose,center,zoneLength,zoneWidth,kind,effect,inWater,covered,waterNames,dry}=shot,fieldKind=droppedFieldKind(fired),fieldName=spikePlate(fieldKind,fired.fieldLoad)?SPIKE_PLATE_NAME:roadNames[fieldKind];
+  const ammoReport=()=>shot.sharedFeed?"shared feed":`ammunition ${weapon.system.ammunition.value}`;
   const patch={...(shot.sharedFeed?{}:ammoUpdate(shot.weapon.system,shot.round)),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state),...(portDamage?{"system.durability.value":Math.max(0,weapon.system.durability.value-portDamage)}:{})};
   // A bursting charge becomes a grenade of its payload lying at its burst point, due at the end of this phase, so
   // its blast is rolled and queued once with the other grenades. Its id holds no random part: a retry adds nothing.
   if(shot.charge) {
     const stamp=phaseStamp(state);
     const grenade={id:`${state.id}:${weapon.uuid}:${state.turn}:${state.phase}:charge`,actor:actor.uuid,scene:token.parent.id,...levelRecord(token),type:shot.charge,fuse:"timer",status:"landed",placed:true,activatedAt:stamp,landsAt:stamp,detonatesAt:stamp,position:{x:center.x,y:center.y},charge:weapon.id,mount:shot.mount,own:token.uuid,...(chargeClearsOwnVehicle(shot.mount)?{clearOf:token.uuid}:{})};
-    return {weapon,patch,cost:0,hits:[],fields:[],grenade,report:()=>`${actor.name}, ${weapon.name}: the charge on the ${shot.mount} goes off; its burst resolves at the end of this phase; ammunition ${weapon.system.ammunition.value}.`};
+    return {weapon,patch,cost:0,hits:[],fields:[],grenade,report:()=>`${actor.name}, ${weapon.name}: the charge on the ${shot.mount} goes off; its burst resolves at the end of this phase; ${ammoReport()}.`};
   }
-  if(shot.airborne)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped from the airborne vehicle has no effect; no field placed, shot used; ammunition ${weapon.system.ammunition.value}.`};
-  if(effect&&!effect.effective)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ammunition ${weapon.system.ammunition.value}.`};
-  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${fieldName} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,fired.fieldLoad)?{load:fieldLoad(fieldKind,fired.fieldLoad)}:{}),...laidClearRecord(fieldKind,isCorner(shot.mount)?"rear":shot.mount,actor.uuid),...hazardTiming(fieldKind,state,fired.fieldLoad),...fuseRecord(fired,state),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)&&!fusedLayer(fired)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...beaconRecord(weapon,fired.fieldLoad),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${fieldName} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ammunition ${weapon.system.ammunition.value}.`};
+  if(shot.airborne)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped from the airborne vehicle has no effect; no field placed, shot used; ${ammoReport()}.`};
+  if(effect&&!effect.effective)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ${ammoReport()}.`};
+  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${fieldName} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,fired.fieldLoad)?{load:fieldLoad(fieldKind,fired.fieldLoad)}:{}),...laidClearRecord(fieldKind,isCorner(shot.mount)?"rear":shot.mount,actor.uuid),...hazardTiming(fieldKind,state,fired.fieldLoad),...fuseRecord(fired,state),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)&&!fusedLayer(fired)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...beaconRecord(weapon,fired.fieldLoad),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${fieldName} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ${ammoReport()}.`};
 }
 
 // The ice a napalm mine's blast melts (Compendium 1990 p. 79): patches within the mine burst's radius of the counter's centre, on a level it reaches.

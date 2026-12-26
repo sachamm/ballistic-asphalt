@@ -15279,6 +15279,31 @@ Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Num
 Pure rules: `module/rules/personal-rounds.mjs`, `module/rules/folding-stock.mjs`. Service:
 `module/services/folding-stock.mjs`. Tests: `tests/hollow-point-folding-stock.test.mjs`.
 
+## Shared magazine (Compendium, second edition, 1990, pp. 83–84, issue #27)
+
+Fit one shared magazine on a direct link between two identical weapons
+on the same facing. It uses one space, costs $150 and weighs 50 lb
+empty. Add the price and weight of a single full load. Use the capacity
+of one weapon. Neither weapon gains a damage point. If either weapon
+is destroyed, discard the shared supply. Repairing the weapon leaves
+the magazine destroyed.
+
+We store a single count on the pair's link. Fire that link to spend
+two rounds in the same update, one shot from each weapon. A lone round
+cannot supply the pair. Firing either weapon independently or through
+another link uses only its own feeds. Normal extra magazines still work.
+By default the pair switches to shared ammunition once both private
+supplies run out. To draw from the common supply sooner, each weapon
+with rounds left needs a magazine switch. Selecting the supply costs
+no firing action. Use Reload on the link between encounters to pay for
+the rounds missing from the common magazine.
+
+This implementation covers standard rounds used by linked direct fire
+and dropped weapons. A round choice on a private magazine stays there.
+Rocket magazines cannot be shared. Mixed shared loads, grenade launchers
+with their separate firing procedure and paid installation after the
+first build are outside this implementation.
+
 ## Weapon concealment (Compendium, second edition, 1990, pp. 55 and 85, issue #27)
 
 A cover encloses one installed land vehicle weapon. Use the weapon's

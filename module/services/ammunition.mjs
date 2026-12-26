@@ -7,7 +7,7 @@ import {MIXED_LOAD_SOURCE,loadableRounds} from "../rules/mixed-loads.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 
-export async function configureShared(actor,payload,state,allowed) {
+export async function configureShared(actor,payload,state,{allowed,designFor,refresh}) {
   const link=actor.items.get(payload.itemId),op=payload.operation;
   if(link?.type!=="component")throw new Error("Choose a weapon link.");
   const before=link.system.sharedMagazine;
@@ -22,6 +22,12 @@ export async function configureShared(actor,payload,state,allowed) {
     if(op==="fitShared"&&!fittedFeed(link)){
       requireAllowedSource("A shared magazine",SHARED_SOURCE,worldPublications());
       next=newSharedMagazine(actor.items.contents,link);
+      if(actor.system.initialized){
+        const proposed=actor.items.contents.map(item=>item.toObject());
+        proposed.find(item=>(item.id??item._id)===link.id).system.sharedMagazine=next;
+        const stats=designFor(actor,proposed);
+        if(!stats.valid)throw new Error(stats.errors.join(" "));
+      }
     }else if(op==="removeShared"&&fittedFeed(link)){
       next={max:0,value:0,pair:[],selected:false,lost:false};
     }else throw new Error("Check the shared magazine fitting.");
@@ -31,6 +37,9 @@ export async function configureShared(actor,payload,state,allowed) {
     return saved?.max===next.max&&saved.value===next.value&&saved.selected===next.selected&&saved.lost===next.lost;
   });
   if(problem)throw new Error(`Shared magazine ${problem}.`);
+  if(actor.system.initialized&&(op==="fitShared"||op==="removeShared")){
+    try{await refresh(actor);}catch{return "Magazine fitting saved. GM, refresh acceleration and top speed before play.";}
+  }
   return next.max?`Shared magazine: ${next.value} of ${next.max} rounds. ${next.selected?"Shared feed selected.":"Private feeds first."}`:"Shared magazine removed.";
 }
 

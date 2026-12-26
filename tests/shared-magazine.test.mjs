@@ -6,8 +6,8 @@ import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {fireLinkBlocker} from "../module/rules/link-readiness.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {newSharedMagazine,sharedVolley,SHARED_SOURCE} from "../module/rules/shared-magazine.mjs";
-import {settleDependents} from "../module/services/equipment.mjs";
-import {resetGameplay,driver,vehicle,gun,command,token,saved,scene} from "./support/gameplay-fixture.mjs";
+import {execute} from "../module/services/gameplay.mjs";
+import {resetGameplay,driver,vehicle,gun,command,token,saved,scene,observer,owner} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 function allow(){
@@ -106,6 +106,29 @@ test("the last unpaired round and a blocked partner spend nothing",async()=>{
   assert.equal(feed().value,0);
 });
 
+test("source and ownership are checked before fitting or building",async()=>{
+  const {a,items,link}=await setup({fit:false});
+  const message={action:"magazine",actorUuid:a.uuid,payload:{itemId:link.id,operation:"fitShared"}};
+  await assert.rejects(execute(message,observer),/owner|own/i);
+  link.system.sharedMagazine=newSharedMagazine(items,link);
+  await assert.rejects(command("build",a),/shared magazine/i);
+  allow();
+  await command("build",a);
+  await assert.rejects(execute({...message,payload:{...message.payload,operation:"removeShared"}},owner),/GM/);
+});
+
+test("a cancelled vehicle update does not spend either weapon or the magazine",async()=>{
+  const {a,shoot,feed,left,right}=await setup();
+  left.system.ammunition.value=right.system.ammunition.value=0;
+  await command("start");
+  const update=a.update.bind(a);
+  a.update=async patch=>patch.items?.some(item=>item.system?.sharedMagazine)?undefined:update(patch);
+  await assert.rejects(shoot(),/cancelled/);
+  assert.equal(feed().value,20);
+  assert.equal(saved.pending.length,0);
+  assert.ok(!left.system.lastFired&&!right.system.lastFired);
+});
+
 test("the two private magazines stay usable without switches",async()=>{
   const {left,right,feed,shoot}=await setup();
   await command("start");
@@ -125,8 +148,10 @@ test("a shared drop places two fields but spends just one pair",async()=>{
 test("weapon loss destroys the shared magazine permanently, even after repair",async()=>{
   const {a,left,right,link,feed,items}=await setup();
   await assert.rejects(command("configureLink",a,{itemId:link.id,members:[left.id]}),/Remove the shared/);
-  right.system.durability.value=0;
-  await settleDependents(a);
+  await command("start");
+  saved.pending.push({actorUuid:a.uuid,directItemId:right.id,side:"front",amount:4,burst:true,travelHeading:0});
+  await command("next");
+  assert.equal(right.system.durability.value,0);
   assert.deepEqual([feed().lost,feed().value],[true,0]);
   right.system.durability.value=3;
   assert.equal(sharedVolley(items,link),null);

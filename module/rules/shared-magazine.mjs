@@ -58,10 +58,20 @@ export function sharedHardware(items) {
   return {fittings,errors};
 }
 
-export function sharedLosses(items) {
+export function sharedLosses(items,destroyed=new Set()) {
   return items.filter(link=>fittedFeed(link)&&!link.system.sharedMagazine.lost&&
-    link.system.sharedMagazine.pair.some(key=>!(items.find(item=>id(item)===key)?.system.durability.value>0)))
+    link.system.sharedMagazine.pair.some(key=>destroyed.has(key)||!(items.find(item=>id(item)===key)?.system.durability.value>0)))
     .map(link=>({_id:id(link),"system.sharedMagazine.lost":true,"system.sharedMagazine.value":0,"system.sharedMagazine.selected":false}));
+}
+
+// Water entering a drop port can destroy a member during the volley itself.
+export function sharedExpenditure(items,feed,results) {
+  const broken=new Set(results.filter(result=>result.patch["system.durability.value"]===0).map(result=>result.weapon.id));
+  const writes=broken.size?sharedLosses(items,broken):[];
+  if(feed&&!writes.some(change=>change._id===feed.id)){
+    writes.push({_id:feed.id,"system.sharedMagazine.value":feed.left,...(feed.left<2?{"system.sharedMagazine.selected":false}:{})});
+  }
+  return writes;
 }
 
 export function requireSharedReady(items,link) {

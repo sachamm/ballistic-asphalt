@@ -427,7 +427,7 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
     // A weapon mounted on a truck's bed takes the bed's space, with its magazines and its own armor (p. 61). So does
     // the turret that stands on the bed.
     // A weapon in the bed's turret rides in the turret, but its extra magazines are in the bed.
-    const inBed = truck && data.location !== "cargo" && (item.type === "weapon" ? isBedFacing(data.mount) || rearCorner(data.mount) || data.mount === BACK_TURRET : data.kind === "sharedMagazine" ? isBedFacing(data.mount) || rearCorner(data.mount) || data.mount === BACK_TURRET : data.kind === "turret" && data.mount === BACK_TURRET);
+    const inBed = truck && data.location !== "cargo" && (item.type === "weapon" || data.kind === "sharedMagazine" ? isBedFacing(data.mount) || rearCorner(data.mount) || data.mount === BACK_TURRET : data.kind === "turret" && data.mount === BACK_TURRET);
     const take = amount => { if (inBed) { cargoUsed += amount; bedFixed += amount; if (item.type === "weapon") bedWeaponSpaces += amount; } else { usedSpaces += amount; if (carTrailer && item.type === "weapon" && !podded(item)) trailerWeaponSpaces += amount; } };
     let launcherFeeds = null;
     if (launcher) {
