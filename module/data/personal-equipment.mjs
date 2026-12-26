@@ -70,6 +70,12 @@ for(const [key,values] of Object.entries({
   PERSONAL_PRESETS[key]=weapon(...values,{personalBeam:true,disposable:true,personalPower:{value:1,max:1}});
   PERSONAL_PRESETS[key].flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:48};
 }
+// Compendium p. 90: a gas mask or a helmet given the paint-proof windshield's treatment for $100. The helmet is the
+// six-point armor's, the one armor here whose helmet covers the face (module/rules/paint-proofing.mjs).
+for(const [key,base,name] of [["gasMaskPaintProof","gasMask","Irritant-filter mask, paint-proof"],["nightMaskPaintProof","nightMask","Combined filter and night optics, paint-proof"],["improvedArmorPaintProof","improvedArmor","Six-point heavy body armor, paint-proof helmet"]]) {
+  const preset=structuredClone(PERSONAL_PRESETS[base]);
+  PERSONAL_PRESETS[key]={...preset,name,flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:90}}},system:{...preset.system,cost:preset.system.cost+100,paintProof:true}};
+}
 // Compendium p. 47: a video camera to carry (1 GE) or, for $200 more, mount on a helmet (no bulk). The book gives it
 // no game effect; its use is the referee's to judge.
 for(const [key,name,cost,ge] of [["portableCamera","Hand-held video camera",400,1],["helmetCamera","Helmet-mounted video camera",600,0]])PERSONAL_PRESETS[key]={name,type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:47}}},system:{personal:true,kind:"personalCamera",cost,ge,wearMode:"carried",durability:{value:1,max:1}}};
