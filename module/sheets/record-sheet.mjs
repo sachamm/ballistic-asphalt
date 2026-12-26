@@ -53,6 +53,8 @@ import {grenadeRowHelp,insideGrenadeRows,liveGrenadeRows} from "./grenade-availa
 import {gearRowHelp} from "./gear-availability.mjs";
 import {serviceAvailabilityText,SERVICE_INPUTS} from "./service-availability.mjs";
 import {sidecarRemovalRefusal} from "../rules/sidecar-removal.mjs";
+import {holdsFusedMines,fuseArmingPhases,FUSE_ARMING_LIMITS} from "../rules/proximity-fuses.mjs";
+import {fusedRound} from "../services/fuse-arming.mjs";
 import {purchaseAvailabilityText,PURCHASE_INPUTS,PURCHASE_ACTIONS} from "./purchase-availability.mjs";
 import {meleeAvailabilityContext,firstAidAvailabilityText,FIRST_AID_INPUTS} from "./melee-aid-availability.mjs";
 import {gmEncounterHelpContext,gmEncounterControlText} from "./gm-encounter-availability.mjs";
@@ -511,6 +513,7 @@ function recordSheet(Base) {
         refuelTanks: function() {return this._command("service",{operation:"refuel",gallons:this._input("refuelGallons")});},
         recordTrip: function(event,target) {const sensors=[...(target.closest("[data-power-supply]")?.querySelectorAll("[data-trip-sensor]:checked")??[])].map(input=>input.value);return this._command("service",{operation:"trip",miles:this._input("tripMiles",true),speed:this._input("tripSpeed",true),...(sensors.length?{sensors}:{})});},
         removeSidecar: function() {return this._command("service",{operation:"removeSidecar",person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        setFuseArming: function() {return this._command("service",{operation:"setFuseArming",target:this._input("fuseLayer"),phases:this._input("fuseArming",true),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchaseSidecar: function() {return this._command("purchaseSidecar",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._sidecarFrameRequest()});},
         purchaseSuspension: function() {return this._command("purchaseSuspension",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._suspensionRequest()});},
         removeArmor: function() {return this._command("service",{operation:"removeArmor",section:this._input("armorSection"),facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true),person:this._input("mechanic"),tools:this._input("serviceTools")});},
@@ -2053,6 +2056,7 @@ function recordSheet(Base) {
         metalFinishChange:vehicle&&document.system.initialized&&refitRefusal(document,game.user)===null?metalFinishChangeOffer(document):null,
         tireChange:vehicle&&document.system.initialized?tireChangeOffer(document.system.design,document.system.tires??[],{slickAllowed,plasticCoreAllowed,snowAllowed}):null,
         suspensionUpgrade:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")?suspensionUpgradeOffer(document):null,
+        fusedLayers:vehicle&&document.system.initialized?fusedLayerChoices(document):[],fuseArmingLimits:FUSE_ARMING_LIMITS,
         sidecarRemoval:vehicle&&document.system.initialized?sidecarRemovalOffer(document):null,sidecarRemovalHelpId:`${this.id}-sidecar-removal-unavailable`,
         sidecarFrame:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")&&!document.system.design.sidecar&&!(document.system.service?.salvaged??[]).some(entry=>entry?.removing)?sidecarFrameOffer(document):null,
         purchaseCorners:vehicle?[...new Set((document.system.tires??[]).map(tire=>tire.corner))]:[],
@@ -2115,6 +2119,10 @@ function suspensionUpgradeOffer(actor) {
 
 // A sidecar frame purchase for a cycle with none (issue #23): the choices, and the quote for a selection (the service
 // checks it again).
+// The fitted mine layers that hold fused mines, with the arming time each is set to (Compendium 1990 p. 81).
+function fusedLayerChoices(actor) {
+  return actor.items.filter(item=>item.type==="weapon"&&item.system.location!=="cargo"&&holdsFusedMines(item.system,fusedRound)).map(item=>{const phases=fuseArmingPhases(item.system);return {id:item.id,label:`${item.name}: arms after ${phases} phase${phases===1?"":"s"}`};});
+}
 // Taking the sidecar off (issue #23), or finishing a removal whose parts are not yet off the cycle.
 function sidecarRemovalOffer(actor) {
   if((actor.system.service?.salvaged??[]).some(entry=>entry?.removing))return {pending:true,refusal:""};

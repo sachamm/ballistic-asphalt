@@ -6,6 +6,11 @@
   In Foundry the retry always stopped with "the target changed since this
   hit's plan was saved", so the GM had to apply the rest by hand and discard
   the hit. It now carries on from where it stopped.
+- A mechanic can change the arming time of a mine layer's proximity fuses
+  between fights (Compendium, 1990, p. 81), as Sacha ruled on 2026-12-25: an
+  Easy job in the vehicle's service panel, from the usual 2 phases to any
+  whole number from 1 to 99. Layers already saved keep the usual 2 phases.
+
 - The practice window keeps keyboard focus on its status line while a request
   is being sent. Focus used to drop to the page, where Tab could not bring it
   back while a scene was on view.
