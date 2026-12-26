@@ -422,6 +422,18 @@
       {{else}}<p>The rear adds speed and the front brakes. Underbody jets lift the vehicle and top jets push down. The burn rate locks at construction.</p>{{/if}}
     </section>
     {{/if}}
+    {{#each chutes}}<section class="ba-panel" data-chute>
+      <h2>{{name}} · {{status}}</h2>
+      {{#if ../active}}
+        {{#if packed}}<p>Allow 2 inches behind the vehicle. Turning with the chute open forces a crash roll.</p>
+          <label><input type="checkbox"> Check for packing failure (only by agreement)</label>
+          <button type="button" data-action="operateChute" data-item-id="{{id}}">Deploy · firing action</button>
+        {{/if}}
+        {{#if open}}<button type="button" data-action="operateChute" data-item-id="{{id}}" data-release="true">Detach · firing action</button>{{/if}}
+      {{else}}
+        {{#unless packed}}<button type="button" data-action="catalogFitting" data-job="repackChute" data-item-id="{{id}}">Recover and repack · Easy, 5 minutes</button>{{/unless}}
+      {{/if}}
+    </section>{{/each}}
     {{#if lossTriggers.length}}
     <section class="ba-panel"><h2>Damage and crew triggers</h2>
       <p>Connected weapons fire along their mounts when a watched component loses DP or a crew member falls unconscious or dies. To disconnect, clear the target and all weapons.</p>

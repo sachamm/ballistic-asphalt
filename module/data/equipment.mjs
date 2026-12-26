@@ -228,6 +228,11 @@ const carriedGear = (page, name, cost, weight, spaces, dp = 1, extras = {}) => (
   name, type: "component", flags: {"ballistic-asphalt": {source: {publication: COMPENDIUM, page}}},
   system: {kind: "carriedGear", cost, weight, spaces, durability: {value: dp, max: dp}, ...extras}
 });
+for(const [kind,name,cost] of [["dragChute","Drag chute",300],["fireproofChute","Fireproof drag chute",450]]) {
+  const item=carriedGear(38,name,cost,20,1,1,{kind,mount:"rear",chuteState:"packed"});
+  item.flags["ballistic-asphalt"].source.publication="catalog-2036-1986";
+  PRESETS[kind]=item;
+}
 // 2038 Update p. 14. The link rides on the part or crew member it watches.
 for(const [kind,name] of [["damageSensor","Damage sensor"],["deadmanSwitch","Deadman switch"]]) {
   const unit=carriedGear(14,name,100,0,0,1,{kind,watchTarget:"",linkMembers:[]});

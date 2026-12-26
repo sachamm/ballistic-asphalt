@@ -176,6 +176,8 @@ function classifyPreset(presetId, preset) {
       readyActions = ["rammingBomb"];
     } else if (kind === "rocketBooster") {
       readyActions = ["rocketBooster"];
+    } else if (kind === "dragChute" || kind === "fireproofChute") {
+      readyActions = ["operateChute"];
     } else if (kind === "damageSensor" || kind === "deadmanSwitch") {
       readyActions = ["lossTrigger"];
     } else if (kind === "bumperTrigger") {

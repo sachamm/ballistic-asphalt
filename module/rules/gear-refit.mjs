@@ -8,6 +8,7 @@ import {gunnerWeapons,isComputerGunner} from "./computer-gunner.mjs";
 import {installationProcedure} from "./purchases.mjs";
 import {requireAllowedSource} from "./publications.mjs";
 import {externalSlots,externalOrder,externalRefitPlan} from "./external-refit.mjs";
+import {repackPlan} from "./drag-chute.mjs";
 import {distancePlan} from "./distance-rockets.mjs";
 import {catalogRefit} from "./catalog-refits.mjs";
 import {finite} from "./validation.mjs";
@@ -60,6 +61,7 @@ export function gearRefitPlan(items,system,order,publications,designFor) {
     const {difficulty}=installationProcedure({type:"component",system:{kind:"accessory"}});
     return {...plan,total:money(plan.base+plan.surcharge),difficulty,original};
   }
+  if(order.job==="repackChute")return {...repackPlan(items.find(item=>id(item)===order.itemId),publications),original};
   if(order.job==="setRocketRange")return {...distancePlan(items.find(item=>id(item)===order.itemId),order,publications),original};
   if(externalOrder(order))return externalRefitPlan(items,system,order,publications,designFor,original);
   const item=items.find(other=>id(other)===order.itemId);

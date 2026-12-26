@@ -54,6 +54,7 @@ export async function refitGear(actor,order,state,user,roll,designFor,recalculat
   const request=read(),{plan,job,mechanicId,insufficient}=request;
   const {tools,portableShop}=await resolvePortableShop(actor,game.actors.get(mechanicId),job.tools,roll);
   const attempt=maintenanceAttempt({...job,tools,dice:(await roll("2d6")).total});
+  if(plan.minutes)attempt.minutes=plan.minutes;
   if(JSON.stringify(read())!==JSON.stringify(request))throw new Error("The fitting or mechanic changed during the roll. Nothing was charged.");
   const service=foundry.utils.deepClone(actor.system.service),txId=nextTransactionId();
   const cost=attempt.success?plan.total:0;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {suppressorPrice} from "./catalog-refits.mjs";
+import {chuteErrors} from "./drag-chute.mjs";
 import {sharedHardware} from "./shared-magazine.mjs";
 import {wheelSpecs,mismatchedAxle,splitAxles} from "./tire-fit.mjs";
 import {metalFactors} from "./metal-finish.mjs";
@@ -327,6 +328,7 @@ export function construction(options) {
   fittings.push(...mount.fittings);
   errors.push(...mount.errors);
   const body=options.body??"midsize";
+  errors.push(...chuteErrors(options));
   errors.push(...crewSealErrors(options.items??[],body));
   const items=reserveFakeTurrets(options.items??[],body,options.trailerConversion,errors);
   const stats=vehicleConstruction({...options,items:fittings.length?[...items,...fittings]:items});

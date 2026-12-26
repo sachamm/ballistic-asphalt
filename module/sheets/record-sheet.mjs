@@ -210,6 +210,7 @@ import {jammerFitted,MISSILE_PHASES} from "../rules/guided-missiles.mjs";
 import {ATAD,ATAD_KIND,IFF_KIND,atadWeapon,atadConnected,atadCost} from "../rules/automatic-targeting.mjs";
 import {ignitionRows} from "./remote-ignition.mjs";
 import {booster,boosterMounts,remaining} from "../rules/rocket-boosters.mjs";
+import {isChute} from "../rules/drag-chute.mjs";
 import {triggerRows} from "../services/loss-triggers.mjs";
 import {rammingBomb,liveBomb} from "../rules/ramming-bomb.mjs";
 import {bumperTrigger,bumperSides,bumperWeapon} from "../rules/bumper-trigger.mjs";
@@ -773,6 +774,10 @@ function recordSheet(Base) {
         fireRockets: function(event,target) {
           const ids=[...target.closest("[data-rockets]").querySelectorAll("[data-ignite]:checked")].map(input=>input.value);
           return this._command("fireRockets",{person:this._input("firer"),ids});
+        },
+        operateChute: function(event,target) {
+          return this._command("operateChute",{itemId:target.dataset.itemId,person:this._input("firer"),
+            release:target.dataset.release==="true",checkPacking:Boolean(target.closest("[data-chute]").querySelector("input")?.checked)});
         },
         wireTrigger: function(event,target) {
           const row=target.closest("[data-sensor]");
@@ -1895,6 +1900,11 @@ function recordSheet(Base) {
       // first asynchronous base-render boundary, then replace this early binding
       // with the normal lifecycle listeners after the base render completes.
       this._recordEarlyListeners?.abort();const early=this._recordEarlyListeners=new AbortController();
+      // Both aiming menus share the same chute target. Populate them before
+      // replaying a saved aim so a rerender can preserve the selection.
+      for(const menu of this.element.querySelectorAll('select[data-input="targetType"],select[data-input="personalTarget"]')) {
+        if(menu.options&&![...menu.options].some(option=>option.value==="chute"))menu.add(new Option("Drag chute (packed -2, open +2)","chute"));
+      }
       const renderedActions=new WeakMap();this._projectActionControls(renderedActions);
       this._bindActionControlDrafts({signal:early.signal});
       this._recordDrafts??=new RecordDrafts();this._recordBaselines=new Map();this._renderedRecordValues=new Map();this._recordRenderedControls=new WeakSet();
@@ -2147,7 +2157,7 @@ function recordSheet(Base) {
     async _orderFitting(job,payload) {
       const actor=this.document;
       const rangeOnly=job==="connectAtad"&&payload.connected&&atadConnected(actor.items.get(payload.itemId));
-      const catalog=["setRocketRange","fitCamper","raiseElevation","fitSuppressor","removeSuppressor"].includes(job);
+      const catalog=["repackChute","setRocketRange","fitCamper","raiseElevation","fitSuppressor","removeSuppressor"].includes(job);
       if(catalog&&!actor.system.initialized)return this._command("refitGear",{...payload,job});
       if(!catalog&&(!actor.system.initialized||rangeOnly||(game.user.isGM&&this.element.querySelector("[data-gear-correction]")?.checked)))
         return this._command(job,payload);
@@ -2412,6 +2422,8 @@ function recordSheet(Base) {
             mounts:boosterMounts.map(value=>({value,selected:value===mount})),
             pods:["","left","right","top"].map(value=>({value,label:value||"Body",selected:value===podSide}))};
         }):[],
+        chutes:vehicle&&this._rulesSupported&&inspector?document.items.contents.filter(item=>isChute(item.system)&&item.system.durability.value>0)
+          .map(({name,id,system})=>({name,id,status:system.chuteState,open:system.chuteState==="open",packed:system.chuteState==="packed"})):[],
         lossTriggers:vehicle&&this._rulesSupported&&inspector?triggerRows(document):[],
         bombs,hasLiveBomb:bombs.some(bomb=>bomb.live),
         bumpers:vehicle&&this._rulesSupported&&inspector?bumperRows(document):[],
