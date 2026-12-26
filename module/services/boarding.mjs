@@ -6,6 +6,7 @@ import {phaseStamp} from "../rules/hazards.mjs";
 import {representedOnFoot,resting,pedestrianPhase,pedestrianSize} from "../rules/pedestrians.mjs";
 import {climbRecord,offGroundRefusal} from "../rules/climbing.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
+import {SHELL_PHASES,isFunnyCar,shellOpen,shellState} from "../rules/drag-racing.mjs";
 import {installedWorking} from "../rules/equipment.mjs";
 import {motiveSupply} from "../rules/gasoline.mjs";
 import {counterCorners,overlaps} from "../rules/geometry.mjs";
@@ -276,7 +277,7 @@ export async function boardingAction(person,action,payload,state,user,helpers) {
   if(action!=="pickUpCycle")crewMember(vehicle,person);
   available(person,state,{firingAction:!["startVehicle","stopVehicle"].includes(action)});readyVehicle(vehicle);
   if(["board","changeDriver","startVehicle"].includes(action)&&cycleDown(vehicle.system.turnState))throw new Error(FALLEN_REASON);
-  const side=choice(payload.side,["left","right"],"door side"),outside=isOutside(person,state),cycle=vehicleFamily(vehicle.system.design.body)==="cycle",seat=seatFor(vehicle,person);
+  const side=choice(payload.side,["left","right"],"door side"),outside=isOutside(person,state),cycle=vehicleFamily(vehicle.system.design.body)==="cycle",funnyCar=isFunnyCar(vehicle.system.design.body),seat=seatFor(vehicle,person);
   let foot;
   if(outside)foot=checkBeside(person,token,side,helpers,state);
   if(foot&&!foot.testUserPermission(user,"OWNER"))throw new Error("Use this character's owned pedestrian token.");
@@ -296,17 +297,38 @@ export async function boardingAction(person,action,payload,state,user,helpers) {
   if(action==="door") {
     if(cycle)throw new Error("Cycles have no enclosed door.");
     if(typeof payload.open!=="boolean")throw new Error("Choose open or close.");
-    if(Boolean(vehicle.system.doors?.[side])===payload.open)throw new Error("The door is already in that position.");
-    await person.update({"system.boarding":replace({...base,action,open:payload.open,outside,at:phaseStamp(state)+5})});
+    if(funnyCar) {
+      const current=shellState(vehicle.system.doors);
+      if(payload.open) {
+        if(current==="open"||current==="raising")throw new Error("The body shell is already open or raising.");
+        if(current==="lowering")throw new Error("Wait for the body shell to finish lowering first.");
+      } else {
+        if(current==="closed"||current==="lowering")throw new Error("The body shell is already closed or lowering.");
+        if(current==="raising")throw new Error("Wait for the body shell to finish raising first.");
+      }
+      const moving=payload.open?"raising":"lowering";
+      // Compendium 1990 p. 75: raising or lowering the hinged body shell takes 5 full seconds (25 phases), during
+      // which the car has no front or side armor.
+      await confirmedUpdate(vehicle,{"system.doors.shell":moving},document=>shellState(document.system.doors)===moving,"The body shell state");
+      try {
+        await person.update({"system.boarding":replace({...base,action,open:payload.open,shell:true,outside,at:phaseStamp(state)+SHELL_PHASES})});
+      } catch(error) {
+        await vehicle.update({"system.doors.shell":current}).catch(()=>{});
+        throw error;
+      }
+    } else {
+      if(Boolean(vehicle.system.doors?.[side])===payload.open)throw new Error("The door is already in that position.");
+      await person.update({"system.boarding":replace({...base,action,open:payload.open,outside,at:phaseStamp(state)+5})});
+    }
   } else if(action==="board") {
     if(!outside)throw new Error("This person is already seated.");
-    if(!cycle&&!vehicle.system.doors?.[side])throw new Error("Open the door before entering.");
+    if(funnyCar?!shellOpen(vehicle.system.doors):!cycle&&!vehicle.system.doors?.[side])throw new Error(funnyCar?"Raise the body shell before entering.":"Open the door before entering.");
     if(typeof payload.harness!=="boolean")throw new Error("Choose whether to engage the seat harness.");
     await person.update({"system.boarding":replace({...base,action,harness:Boolean(seat&&payload.harness),seat:seat?.id??"",at:phaseStamp(state)+boardingDuration("enter",{seat:Boolean(seat),harness:payload.harness}),foot:foot.uuid,hiddenBefore:foot.hidden??false})});
   } else if(action==="disembark") {
     if(outside)throw new Error("This person is already outside.");
     if(trapped(vehicle,state))throw new Error("Rubble still traps the occupants of this vehicle.");
-    if(!cycle&&!vehicle.system.doors?.[side])throw new Error("Open the door before leaving.");
+    if(funnyCar?!shellOpen(vehicle.system.doors):!cycle&&!vehicle.system.doors?.[side])throw new Error(funnyCar?"Raise the body shell before leaving.":"Open the door before leaving.");
     const point=await destination(person,token,payload,helpers);
     await person.update({"system.boarding":replace({...base,action,point,at:phaseStamp(state)+boardingDuration("exit",{seat:Boolean(seat),harness:seat?.system.seatHarness===true})})});
   } else if(action==="pickUpCycle") {
@@ -340,7 +362,7 @@ export async function boardingAction(person,action,payload,state,user,helpers) {
   if(!state.participants.includes(person.uuid))state.participants.push(person.uuid);
   await person.update({...(outside?{}:{"system.onFoot":false,"system.seatedVehicle":vehicle.uuid}),"system.pedestrian.pace":"stationary","system.pedestrian.encounter":state.id,"system.pedestrian.phase":pedestrianPhase(state),"system.pedestrian.stamp":phaseStamp(state),"system.lastFired":`${state.id}:${state.turn}`});
   await helpers.saveEncounter(state);
-  return `${person.name}: ${action==="door"?(payload.open?"opening":"closing")+" door":action==="board"?"entering seat":action==="changeDriver"?"taking the driver's seat":action==="pickUpCycle"?`picking up ${vehicle.name}`:"leaving seat"}; ${person.system.boarding.at-phaseStamp(state)} phases.`;
+  return `${person.name}: ${action==="door"?(funnyCar?(payload.open?"raising":"lowering")+" body shell (front and side armor exposed)":(payload.open?"opening":"closing")+" door"):action==="board"?"entering seat":action==="changeDriver"?"taking the driver's seat":action==="pickUpCycle"?`picking up ${vehicle.name}`:"leaving seat"}; ${person.system.boarding.at-phaseStamp(state)} phases.`;
 }
 
 // Classic p. 45: any occupant may jump from a moving vehicle at once. The jumper
@@ -355,6 +377,7 @@ export async function jumpFromVehicle(person,payload,state,user,helpers) {
   crewMember(vehicle,person);available(person,state,{firingAction:false});
   if(isOutside(person,state))throw new Error("This person is not aboard the vehicle.");
   if(trapped(vehicle,state))throw new Error("Rubble still traps the occupants of this vehicle.");
+  if(isFunnyCar(vehicle.system.design.body)&&!shellOpen(vehicle.system.doors))throw new Error("Raise the body shell first: a lift-body drag racer has no doors.");
   const impact=vehicleJumpImpact(Number(vehicle.system.speed??0),{surface:vehicle.system.conditions?.surface??"paved"});
   choice(payload.side,["left","right"],"jump side");const seat=seatFor(vehicle,person);
   if(seat?.system.seatHarness===true)throw new Error("A harnessed occupant cannot jump; release the harness through the timed exit.");
@@ -395,7 +418,12 @@ export async function jumpFromVehicle(person,payload,state,user,helpers) {
 
 export async function finishBoarding(person,state,helpers,{reset=false}={}) {
   const operation=clone(person.system.boarding);if(!operation.encounter)return "";
-  if(reset||operation.encounter!==state.id){await person.update({"system.boarding":replace({})});return "";}
+  const revertShell=async vehicle=>{
+    if(!operation.shell||!vehicle)return;
+    const expected=operation.open?"raising":"lowering";
+    if(shellState(vehicle.system.doors)===expected)await vehicle.update({"system.doors.shell":operation.open?"closed":"open"});
+  };
+  if(reset||operation.encounter!==state.id){const token=operation.shell?await fromUuid(operation.token).catch(()=>null):null;await revertShell(token?.actor);await person.update({"system.boarding":replace({})});return "";}
   const token=await fromUuid(operation.token),vehicle=token?.actor;
   let invalid=!vehicle||vehicle.system.destroyed||vehicle.system.speed!==0||!consciousSystem(person.system);
   if(!invalid&&operation.action==="disembark"&&trapped(vehicle,state)){
@@ -403,7 +431,7 @@ export async function finishBoarding(person,state,helpers,{reset=false}={}) {
     return `${person.name}: exit cancelled, rubble traps the occupants`;
   }
   if(!invalid&&operation.outside)try{checkBeside(person,token,operation.side,helpers,state);}catch{invalid=true;}
-  if(invalid){await person.update({"system.boarding":replace({})});return `${person.name}: boarding action cancelled; person or vehicle unavailable`;}
+  if(invalid){await revertShell(vehicle);await person.update({"system.boarding":replace({})});return `${person.name}: boarding action cancelled; person or vehicle unavailable`;}
   const ended=operation.action==="changeDriver"?driverChangeEnded(vehicle,operation,state):operation.action==="pickUpCycle"?pickUpEnded(person,vehicle,operation):"";
   if(ended){await person.update({"system.boarding":replace({})});return `${person.name}: boarding action cancelled (${ended})`;}
   if(operation.at>phaseStamp(state))return "";
@@ -411,10 +439,13 @@ export async function finishBoarding(person,state,helpers,{reset=false}={}) {
     if(operation.action==="pickUpCycle")return await finishPickUp(person,vehicle,token,operation,state,helpers);
     crewMember(vehicle,person);
     if(operation.action==="changeDriver")return await finishDriverChange(person,vehicle,token,operation,state,helpers);
-    if(operation.action==="door")await written("The door change could not be confirmed saved",()=>vehicle.update({[`system.doors.${operation.side}`]:operation.open}));
-    else if(operation.action==="board") {
+    const funnyCar=isFunnyCar(vehicle.system.design.body);
+    if(operation.action==="door") {
+      if(operation.shell)await written("The body shell change could not be confirmed saved",()=>vehicle.update({"system.doors.shell":operation.open?"open":"closed"}));
+      else await written("The door change could not be confirmed saved",()=>vehicle.update({[`system.doors.${operation.side}`]:operation.open}));
+    } else if(operation.action==="board") {
       checkBeside(person,token,operation.side,helpers,state);
-      if(vehicleFamily(vehicle.system.design.body)!=="cycle"&&!vehicle.system.doors?.[operation.side])throw new Error("door closed");
+      if(funnyCar?!shellOpen(vehicle.system.doors):vehicleFamily(vehicle.system.design.body)!=="cycle"&&!vehicle.system.doors?.[operation.side])throw new Error(funnyCar?"body shell closed":"door closed");
       const seat=seatFor(vehicle,person);if(operation.seat&&seat?.id!==operation.seat)throw new Error("seat unavailable");
       const foot=await written("The pedestrian token could not be read",()=>fromUuid(operation.foot));if(!foot)throw new Error("pedestrian token missing");
       await written("The pedestrian token could not be confirmed hidden",()=>foot.update({hidden:true}));if(seat)await written("The seat harness could not be confirmed saved",()=>seat.update({"system.seatHarness":operation.harness}));
@@ -422,7 +453,7 @@ export async function finishBoarding(person,state,helpers,{reset=false}={}) {
     } else if(operation.action==="disembark") {
       // A record left behind after a completed exit is only cleared, never replayed.
       if(person.system.onFoot===true){await written("The finished exit record could not be confirmed cleared",()=>person.update({"system.boarding":replace({})}));return `${person.name}: outside`;}
-      if(vehicleFamily(vehicle.system.design.body)!=="cycle"&&!vehicle.system.doors?.[operation.side])throw new Error("door closed");
+      if(funnyCar?!shellOpen(vehicle.system.doors):vehicleFamily(vehicle.system.design.body)!=="cycle"&&!vehicle.system.doors?.[operation.side])throw new Error(funnyCar?"body shell closed":"door closed");
       const point=await destination(person,token,{side:operation.side,exitX:operation.point.x,exitY:operation.point.y},helpers,{stored:true});
       const seated=seatedSnapshot(person),{foot,undo}=await placeLandingCounter(person,token,point,helpers);
       // The exit record is cleared in the same write that puts the person on foot,
@@ -435,8 +466,8 @@ export async function finishBoarding(person,state,helpers,{reset=false}={}) {
       }
       return completeExit(person,vehicle,foot,state,helpers);
     }
-    await written("The finished boarding record could not be confirmed cleared",()=>person.update({"system.boarding":replace({})}));return `${person.name}: ${operation.action==="door"?"door "+(operation.open?"open":"closed"):"seated"}`;
-  } catch(error){await written("The cancelled boarding record could not be confirmed cleared",()=>person.update({"system.boarding":replace({})}));return `${person.name}: boarding action cancelled (${error.message})`;}
+    await written("The finished boarding record could not be confirmed cleared",()=>person.update({"system.boarding":replace({})}));return `${person.name}: ${operation.action==="door"?(operation.shell?"body shell "+(operation.open?"raised (front and side armor exposed)":"lowered"):"door "+(operation.open?"open":"closed")):"seated"}`;
+  } catch(error){await revertShell(vehicle);await written("The cancelled boarding record could not be confirmed cleared",()=>person.update({"system.boarding":replace({})}));return `${person.name}: boarding action cancelled (${error.message})`;}
 }
 // Runs once, after the on-foot commit has also cleared the exit record.
 // Harness release and road effects are reported, not retried.

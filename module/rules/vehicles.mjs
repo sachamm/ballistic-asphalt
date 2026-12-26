@@ -4,19 +4,20 @@ import {characterSkill} from "./characters.mjs";
 import {finite} from "./validation.mjs";
 import {sidecarArc} from "./cycles-trikes.mjs";
 import {BUS_LENGTHS,TRUCK_LENGTH,OVERSIZED_WHEELS,isTruckCab} from "./oversized.mjs";
+import {DRAG_BODY_SPECS,DRAG_BODY_NAMES,DRAGSTER_LENGTH,isDragster} from "./drag-racing.mjs";
 import {counterLayout,isLongBody,longCounterArcs,longCounterOffset,LONG_AIM_PLACES,TRUCK_EXTRA_FACINGS} from "./armor-locations.mjs";
 
 // Racing bodies (Compendium 1990 p. 75): the handling class their fixed racing suspension gives, and how many
-// people they seat besides the driver. The funny car and the dragster are not here: their own rules are not built.
-export const RACING_BODIES=Object.freeze({formulaOne:Object.freeze({handling:6,others:0,wheelguards:false}),canAm:Object.freeze({handling:5,others:1,wheelguards:true}),sprint:Object.freeze({handling:5,others:0,wheelguards:false})});
+// people they seat besides the driver. Lift-body drag racer and rail dragster are gated in BODIES by DRAG_RACERS_OFFERED.
+export const RACING_BODIES=Object.freeze({formulaOne:Object.freeze({handling:6,others:0,wheelguards:false}),canAm:Object.freeze({handling:5,others:1,wheelguards:true}),sprint:Object.freeze({handling:5,others:0,wheelguards:false}),...DRAG_BODY_SPECS});
 // Our own names for them.
-export const RACING_BODY_NAMES=Object.freeze({formulaOne:"open-wheel racer",canAm:"two-seat sports racer",sprint:"short-track racer"});
+export const RACING_BODY_NAMES=Object.freeze({formulaOne:"open-wheel racer",canAm:"two-seat sports racer",sprint:"short-track racer",...DRAG_BODY_NAMES});
 export const isRacingBody=body=>Object.hasOwn(RACING_BODIES,body);
 export const RACING_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:75});
 export const vehicleFamily=body=>body.startsWith("cycle")?"cycle":body.startsWith("trike")?"trike":"car";
 export function counterSize(body,gridDistance=15) {
   finite(gridDistance,"Scene grid distance",{min:Number.EPSILON});
-  return {width:7.5/gridDistance,height:(Object.hasOwn(BUS_LENGTHS,body)?BUS_LENGTHS[body]:isTruckCab(body)?TRUCK_LENGTH:vehicleFamily(body)==="cycle"?7.5:15)/gridDistance};
+  return {width:7.5/gridDistance,height:(Object.hasOwn(BUS_LENGTHS,body)?BUS_LENGTHS[body]:isTruckCab(body)?TRUCK_LENGTH:isDragster(body)?DRAGSTER_LENGTH:vehicleFamily(body)==="cycle"?7.5:15)/gridDistance};
 }
 // The skill that drives a vehicle of this design.
 export function vehicleSkill(design) {

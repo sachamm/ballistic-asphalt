@@ -6,6 +6,7 @@ import {movementPreview,sweptPoses} from "./geometry.mjs";
 import {SPECIAL_MANEUVERS,specialManeuver,specialPreview,TURN_INTO_SKID,turnIntoSkid,turnIntoSkidPreview} from "./special-movement.mjs";
 import {conditionDifficulty,weatherDifficulty} from "./conditions.mjs";
 import {slickSlip} from "./racing-slicks.mjs";
+import {dragManeuverRefusal} from "./drag-racing.mjs";
 import {ICE_DIFFICULTY} from "./ice.mjs";
 import {aerodynamicDifficulty} from "./equipment.mjs";
 import {zoneContact,LAID_FLUSH_INSET} from "./hazards.mjs";
@@ -78,6 +79,9 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // is refused if any part of its path is in water. Reversing (+D1) and road
   // modifiers are modifications, so they are left out of that difficulty.
   const base=special?.difficulty??skid?.difficulty??maneuverDifficulty({...payload,reverse:false,road:0});
+  // Compendium 1990 p. 75: lift-body drag racers and rail dragsters cap unmodified maneuver difficulty by speed.
+  const dragRefusal=dragManeuverRefusal(body,speed,{kind:payload.kind,baseDifficulty:base});
+  if(dragRefusal)throw new MovePlanRejection("drag-maneuver",dragRefusal);
   if(payload.kind!=="straight"&&base>WATER_MANEUVER_CAP&&terrainRegions.length) {
     // A special maneuver's later stages are checked now, along the path its
     // continuation will take (as continueSpecial previews it, on the travel

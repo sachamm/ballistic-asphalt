@@ -2,6 +2,22 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Racing slicks fitted to one end only (front pair or rear wheels) on a four-
+  or six-wheel vehicle now grant +1 handling class (Compendium, p. 54), with
+  off-road terrain taking back that +1.
+
+- New gated Compendium racing bodies (p. 75, gated behind
+  `DRAG_RACERS_OFFERED = false` until live Foundry v14 verification on `#186`):
+  the lift-body drag racer and rail dragster. Includes 20 mph/turn base
+  acceleration when power factors exceed twice vehicle weight, rear-only
+  racing slicks (+1 HC, p. 54), motorcycle front / car rear tires and 1.5" x
+  0.5" front-inch counter turning for the rail dragster, front-arc 2-space
+  weapon cap, engine-position turret arc blocking, dragster target-size
+  modifiers (+1 side, -1 front/rear), unmodified maneuver difficulty caps,
+  and the lift-body drag racer's 5-second hinged body shell (bypassing front
+  and side armor while raising/open/lowering and granting +1 to mechanic repair
+  rolls).
+
 - New personal equipment from the Compendium (p. 46): hollow-point ammunition
   for light pistols, heavy pistols, SMGs, rifles and assault rifles (twice shot
   cost, +1 damage to pedestrians and tires), and folding stocks ($10) for
