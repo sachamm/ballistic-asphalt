@@ -41,6 +41,9 @@ export function bladeKind(vehicle) {
   return {cycle,kind:cycle?"cycleBlades":"bodyBlades",noun:cycle?"cycle":"vehicle",blades:cycle?"cycle blades":"body blades",title:cycle?"Cycle blades":"Body blades"};
 }
 
+// The record of one vehicle's blade check against one person in one phase.
+export const bladePassKey=(state,vehicle,person)=>`${state.id}:${state.turn}:${state.phase}:${vehicle.uuid}:${person.uuid}`;
+
 // Whether the sheet offers the blade check: the matching blades are fitted.
 export const bladePassOffered=(vehicle,items)=>{const {kind}=bladeKind(vehicle);return items.some(item=>item.system.kind===kind&&item.system.location!=="cargo");};
 

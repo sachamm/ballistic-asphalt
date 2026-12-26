@@ -14,6 +14,8 @@ import {finite} from "../rules/validation.mjs";
 import {movedThisPhase} from "../rules/movement-readiness.mjs";
 import {meleeAdjacent} from "../rules/melee.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
+import {findContact} from "../rules/collision-contact.mjs";
+import {bladePassKey} from "../rules/cycle-command-readiness.mjs";
 import {stepDone,stepResult,stepDice,stepUpdate,itemChange,plain,isCount,isText,stepBase,sameFacts,RECONCILE} from "./component-hits.mjs";
 import {gasHitPaths} from "./gasoline.mjs";
 import {gasEngineOf} from "../rules/gasoline.mjs";
@@ -410,9 +412,13 @@ export async function cycleBladePassAction(actor, payload, state, user, {
   if (!target || target.documentName !== "Token" || target.actor?.type !== "driver" || target.parent.id !== source.parent.id || target.actor.system.onFoot === false || !state.participants.includes(target.actor.uuid)) {
     throw new Error("Target a participating on-foot pedestrian in the same scene.");
   }
-  const passKey = `${phase}:${actor.uuid}:${target.actor.uuid}`;
+  const passKey = bladePassKey(state, actor, target.actor);
   if ((state.cycleBladePasses ?? []).includes(passKey)) {
     throw new Error(`${cycle ? "Cycle" : "Body"} blades have already been checked against this pedestrian in this phase.`);
+  }
+  // A person the vehicle hit already took the blades' +2 in that collision (pp. 53, 57); a passing strike is for one it missed.
+  if (findContact(state.collisionContacts, actor.uuid, target.actor.uuid)) {
+    throw new Error(`The ${noun} hit this pedestrian, and its ${blades} counted in that collision; there is no passing strike as well.`);
   }
   const shape = tokenPose(source), first = shape.pose;
   const second = tokenPose(target).pose;

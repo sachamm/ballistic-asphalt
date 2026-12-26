@@ -3046,9 +3046,9 @@ with no damage dice (zero relative speed) rolls no spike die. The roll is made
 before any write, and a blocked exterior-excess decision records it with the
 impact dice so the collision is never repeated. Depleting all plastic and metal
 armor on a facing destroys the spikes there; cargo spares neither operate nor
-follow that dependency. Not implemented: the doubled damage to pedestrians,
-because vehicle-pedestrian impacts are not modelled here and the page does not
-fix how the doubling interacts with the damage modifier.
+follow that dependency. Against a pedestrian the spike die alone is doubled, after
+the vehicle's damage modifier (Sacha, 2026-12-25); see "Vehicles hitting
+pedestrians".
 
 Campaign spikes and decoy faces (issue #23): Sacha decided on 2026-12-23 that
 a bumper spike set or a decoy ram face bought between encounters is priced the
@@ -3082,9 +3082,8 @@ blades as it destroys cycle blades. Imitation blades ($20, no weight or space,
 pp. 53 and 57) are one record for both families with no effect, and survive a
 roll because neither page destroys them. Campaign retrofits quote the
 plastic-armor price and install at Easy (Issue #23 accessory installation).
-Not implemented: the +2 damage to a
-pedestrian struck by the bladed vehicle, because vehicle-pedestrian impacts are
-not modelled. Both blade checks need movement in the current phase: a path
+The +2 damage to a
+pedestrian the bladed vehicle hits is in "Vehicles hitting pedestrians". Both blade checks need movement in the current phase: a path
 recorded earlier in the turn, or movement the GM waived, does not count
 (`movedThisPhase`, Issue #36).
 
@@ -3135,9 +3134,8 @@ the flagged request is the ordinary hazard. Only forward travel uses the
 blade; a reversing vehicle takes the hazard. The flag is for frontal travel
 through a small tree; the GM adjudicates side contacts and larger trees
 (fixed barriers) as before. The blade's lack of effect on rocks and vehicles
-needs no code: it has no collision or debris effect. Not implemented: the two
-extra damage to a pedestrian struck by the front of the vehicle, because
-vehicle-pedestrian impacts are not modelled. Campaign retrofits quote the
+needs no code: it has no collision or debris effect. The two extra damage to a
+pedestrian struck by the front are in "Vehicles hitting pedestrians". Campaign retrofits quote the
 listed price and install at Easy (Issue #23 accessory installation).
 
 Restrained impact seats use rendered Classic p. 59: $500, 25 lb and no space;
@@ -11202,6 +11200,52 @@ edge and runs 1 inch toward the target.
 - An area sweep is one shot, so it leaves one cloud, toward the middle of the group it sweeps.
 
 Tests: `tests/flame-smoke.test.mjs`.
+
+## Vehicles hitting pedestrians (Classic 2014 pp. 15, 18-21, 45, 53 and 57; issue #15)
+
+Page 45 sends a vehicle that hits a pedestrian to the collision rules, with a damage modifier of 1/5 for the person.
+Page 15 makes hitting one a D3 hazard. The page gives no dodge roll.
+
+**What happens.** When a move, a bootlegger or sideways stop, or crash movement takes a vehicle's counter over the
+square of a participating person on foot, on the same level:
+- The ram dice are rolled for the collision speed. The person takes the roll times the vehicle's modifier; the
+  vehicle's struck face takes the roll times 1/5. Each is rounded down.
+- Body armor doesn't help, and impact armor halves the damage, as in any collision (p. 46).
+- The vehicle then makes a D3 hazard check where it hit. If it loses control, anyone further along is reported and
+  left to the GM.
+- The accessories add: blades 2, on any face (pp. 53, 57); a brushcutter 2, at the front (p. 57); bumper spikes at
+  the face that hit, one die that is doubled for the person after the vehicle's modifier.
+- Someone the vehicle hit can't also be given a passing blade strike while that contact is recorded.
+- Staying in contact is not a new collision (p. 20). A phase end that finds the counters apart clears it.
+
+**Sacha's ruling, December 25, 2026:** the spikes' double damage covers only the spike die, doubled after the
+vehicle's damage modifier.
+
+**Our readings, for Sacha to confirm or change.**
+1. *Type.* A person has no front or side. A vehicle face within 45 degrees of the direction of travel rams them: a
+   T-bone, at the vehicle's own speed. Any other face brushes them: a sideswipe, at a quarter of it. The person's own
+   pace is not counted.
+2. *Speed.* The vehicle's speed doesn't change, because the Temporary Speed Table has no 1/5 entry. So there is no
+   concussion roll, and the D3 hazard stands in for the one a speed change would give.
+3. *Ramplate.* It doubles what the person takes and halves the vehicle's damage, as against a vehicle or an object.
+4. *Flat points.* The 2 for blades and the 2 for a brushcutter are added last. No modifier or ramplate changes them,
+   and they apply even when the ram itself does nothing.
+5. *Rolling vehicles* hurt people they roll over, with no hazard check: they are already out of control.
+6. *Bootlegger.* Page 18 rates a car in one at 15 mph with its leading side as its front, so it hits at 15 mph.
+7. *A sideways stop* hits at the speed it has left where it struck. A skid hits at the speed it began with.
+
+A vehicle in flight or falling passes over people.
+
+**Left to the GM, with a message.** A person in cover; a person already under the counter when the move begins; a
+person a vehicle lands on after a jump or vault; anyone past the point where control was lost. The GM's vehicle
+collision control now takes a person on foot as its target and resolves the same hit. The GM also moves the person's
+counter clear, since the page doesn't say where they end up. A dead person is not hit.
+
+**How it is saved.** All dice are rolled first. One save then records the contact and queues both hits, which apply at
+once as recorded steps. An interrupted hit finishes at phase end and never applies twice. Saved worlds are unchanged.
+
+Pure rules: `module/rules/pedestrian-collision.mjs`. Service: `module/services/pedestrian-collision.mjs`. Tests:
+`tests/pedestrian-collision.test.mjs`.
 
 ## Rulings by Sacha, 2026-12-25 (issue #27)
 
