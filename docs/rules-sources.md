@@ -9155,12 +9155,57 @@ and no record can name one. They become available when movement, combat, damage 
 **Not built.**
 - Putting these bodies in the record and the designer, with their tires, plants and beds as parts.
 - Truck combustion engines, their modifications and the truck turbocharger: a design with one is refused.
-- Metal armor on these bodies.
+- Metal armor on a ten-wheel truck. A bus takes it through the designer's sums (next section).
 - The armored box on an open bed, doors in the back of a cab, the tipping mechanism's turns, and shedding a load in
   play.
 - Weapon places and turret limits on cabs, beds and buses (pp. 61–62, 64).
 - Movement, crash tables 2 and 3, hazards for oversized vehicles, and running over small vehicles (pp. 9, 18–19).
 - Target sizes are #293's, and collisions with long counters are #22's.
+
+## Buses in the designer's sums, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 29, 60–61 and 64. Every number was read from the page images.
+
+The designer's own sums (`construction` in `module/rules/construction.mjs`) now work for the three bus bodies:
+ten truck tires, a truck plant, a standard, heavy or extra-heavy chassis, the one suspension at handling class 1,
+passengers at two spaces and 200 lb, armor in six places on a minibus and ten on a longer bus, the top speed from
+the plant's rated load, and 2.5 mph a turn from a stand. Metal armor is priced and weighed as on any body.
+
+- Ten tires: two in front, and two pairs of two on each side at the back (p. 64). The eight back tires stand at
+  the two back corners, as a six-wheeler's second pair does.
+- A 30-foot bus has a counter 30 feet long and a 40-foot bus one 40 feet long.
+- A minibus is +1 to hit from the side and a longer bus +2 (p. 29). These sit on #293's rule, in
+  `BUS_TARGET_SIZES` beside its table.
+- The wheel count a record may hold goes up from 6 to 10. Saved worlds are unchanged.
+
+**No bus is offered yet.** The body table does not list them, so the designer cannot name one and no record can
+hold one. The tests put them in the table for the test process only. Tests: `tests/bus-construction.test.mjs`.
+
+**Refused on a bus, by name, because their bus rules are not written:** turrets, wheelguards, armored hubs,
+wheelguard actuators, weapon pods, a car-top carrier, overdrive, a heavy-duty transmission, streamlining, sloped
+armor and a lightweight frame. Refused because the page rules them out: radial, off-road, racing and snow tires,
+fireproofing or steel belts on a plastic-core tire, plant options, a sidecar, a light chassis, a car plant.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+112. *Truck tires are the five types cars have*, so they use the same names in a record. The page says "the
+     standard five types".
+113. *The minibus keeps a car's 15-foot counter.* The page gives no length for it. It has six armor places, so it
+     is not one of the "very long" bodies.
+114. *A truck plant holds 50 power units a space*, as a car plant does. The page gives no figure.
+115. *A bus adds nothing to the roll from the front or rear.* The page lists buses from the side only, and they are
+     not cars.
+116. *In the designer a bus's exact weight is compared with its limits*, as for every other body, and the weight
+     shown is rounded. Reading 111 stays for the ten-wheel truck sums, which the designer does not use yet.
+
+**Not built, before a bus can be offered.**
+- Movement: the 5 mph acceleration from 25 mph, crash tables 2 and 3, hazards for oversized vehicles, and running
+  over small vehicles (pp. 9, 18–19).
+- Weapons on the front and back halves, two turrets with one higher, no dropped weapons on the front half, and
+  the turret sizes a bus takes (pp. 64, 82).
+- Wheelguards, up to three a side, and hubs (p. 64).
+- A check of every other accessory against a bus.
+- Tire damage with eight tires at two corners, and the record sheet and designer controls.
+- Collisions with a long counter (#22).
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 

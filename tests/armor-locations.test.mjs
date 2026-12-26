@@ -17,7 +17,7 @@ const LONG="bus40";
 BODIES[LONG]=[7000,5500,21000,60,0,40,18];
 after(()=>{delete BODIES[LONG];});
 const places=(points=20)=>Object.fromEntries(LONG_FACINGS.map(side=>[side,{value:points,max:points,metal:0,metalMax:0}]));
-function longVehicle(name,person) {const actor=vehicle(name,person);actor.system.design.body=LONG;actor.system.armor=places();return actor;}
+function longVehicle(name,person) {const actor=vehicle(name,person);Object.assign(actor.system.design,{body:LONG,plant:"truckRegular",tire:"standard",wheels:10});actor.system.armor=places();return actor;}
 // A 40-foot counter on the fixture's scene: 100 pixels to the inch, half an inch wide.
 function longToken(actor,x,y,rotation) {const counter=token(actor,x,y,rotation);counter.height=8/3;return counter;}
 
@@ -154,8 +154,8 @@ test("repair, the armor record and the debris tally read a long body's ten place
 });
 
 test("a design's armor counts all ten places on a long body and six on any other",()=>{
-  const design=body=>construction({body,chassis:"standard",suspension:"heavy",plant:"car3",tire:"resistant",crew:1,armor:Object.fromEntries(LONG_FACINGS.map(side=>[side,1]))});
-  const bare=body=>construction({body,chassis:"standard",suspension:"heavy",plant:"car3",tire:"resistant",crew:1,armor:{}});
+  const design=body=>construction({body,chassis:"standard",suspension:"heavy",...(body===LONG?{plant:"truckRegular",tire:"standard"}:{plant:"car3",tire:"resistant"}),crew:1,armor:Object.fromEntries(LONG_FACINGS.map(side=>[side,1]))});
+  const bare=body=>construction({body,chassis:"standard",suspension:"heavy",...(body===LONG?{plant:"truckRegular",tire:"standard"}:{plant:"car3",tire:"resistant"}),crew:1,armor:{}});
   // The stand-in's armor is $40 and 18 lb a point: ten points.
   assert.equal(design(LONG).cost-bare(LONG).cost,400);assert.equal(design(LONG).weight-bare(LONG).weight,180);
   // A mid-sized body's is $16 and 8 lb: six points, the four extra fields ignored.

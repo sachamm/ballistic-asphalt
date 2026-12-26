@@ -248,7 +248,7 @@ test("a long vehicle's sheet lists ten armor places; a car's lists six, and the 
   assert.equal(context.serviceTargets.filter(target=>target.value.startsWith("armor:")).length,6);
   BODIES.bus40=[7000,5500,21000,60,0,40,18];
   try {
-    const p=driver("Coach driver"),bus=vehicle("Coach",p);bus.system.design.body="bus40";
+    const p=driver("Coach driver"),bus=vehicle("Coach",p);Object.assign(bus.system.design,{body:"bus40",plant:"truckRegular",tire:"standard",wheels:10});
     bus.system.armor=Object.fromEntries(LONG_FACINGS.map(side=>[side,{value:5,max:5,metal:0,metalMax:0}]));game.actors.push(p,bus);renderable(bus);
     const long=await sheetFor(bus)._prepareContext({});
     assert.deepEqual(armorGroups(long),LONG_FACINGS.map(side=>`BA.ArmorLong.${side}`));

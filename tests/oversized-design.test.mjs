@@ -8,7 +8,7 @@ import {LONG_FACINGS,isLongBody} from "../module/rules/armor-locations.mjs";
 
 test("the pages' numbers: tires, plants, engines, cabs, beds and buses",()=>{
   assert.deepEqual(OVERSIZED_SOURCE,{publication:"compendium-2e-1990",page:60});
-  assert.deepEqual(TRUCK_TIRES,{standard:[150,60,8],heavyDuty:[300,80,12],punctureResistant:[600,100,18],solid:[1500,150,24],plasticCore:[3000,300,40]});
+  assert.deepEqual(TRUCK_TIRES,{standard:[150,60,8],reinforced:[300,80,12],resistant:[600,100,18],solid:[1500,150,24],plasticCore:[3000,300,40]});
   assert.deepEqual(TRUCK_PLANTS,{truckSmall:[8000,2500,8,16,15000],truckMedium:[10000,2800,9,18,20000],truckRegular:[15000,3000,10,20,40000],truckLarge:[20000,3500,13,26,60000],truckSuper:[25000,4000,16,32,80000]});
   assert.deepEqual(TRUCK_ENGINES,{truckGasSmall:[12000,1500,6,18,18000,12],truckGasMedium:[18000,3000,8,24,25000,10],truckGasLarge:[27500,4000,12,32,60000,8],truckGasSuper:[35000,6500,14,38,90000,5]});
   assert.deepEqual(TRUCK_CABS,{cabOverEngine:[10500,3000,15000,17,30,14],cabLongHood:[12500,3200,16500,20,32,15]});
@@ -37,7 +37,7 @@ test("top speed is 200 x the plant's load over that load plus the weight; accele
 
 test("truck tires take steel belts and fireproofing at the usual prices, but not the plastic-core tire",()=>{
   assert.deepEqual(truckTire("standard"),{cost:150,weight:60,dp:8,errors:[]});
-  assert.deepEqual(truckTire("heavyDuty",{steelbelt:true}),{cost:450,weight:120,dp:15,errors:[]});
+  assert.deepEqual(truckTire("reinforced",{steelbelt:true}),{cost:450,weight:120,dp:15,errors:[]});
   assert.deepEqual(truckTire("solid",{steelbelt:true,fireproof:true}),{cost:4500,weight:225,dp:30,errors:[]});
   assert.deepEqual(truckTire("plasticCore",{fireproof:true}).errors,["A plastic-core truck tire cannot be steelbelted or fireproofed."]);
   assert.throws(()=>truckTire("radial"),/Invalid truck tire/);
@@ -45,7 +45,7 @@ test("truck tires take steel belts and fireproofing at the usual prices, but not
 
 test("a 40-foot bus: body, chassis, plant, ten tires, ten armor places, driver and passengers",()=>{
   const armor=Object.fromEntries(LONG_FACINGS.map(place=>[place,10]));
-  const bus=oversizedDesign({body:"bus40",chassis:"heavy",plant:"truckRegular",tire:"heavyDuty",armor,crew:1,passengers:20});
+  const bus=oversizedDesign({body:"bus40",chassis:"heavy",plant:"truckRegular",tire:"reinforced",armor,crew:1,passengers:20});
   // 7,000 x 1.5 + 15,000 + 10 x 300 + 100 points x $40.
   assert.equal(bus.cost,10500+15000+3000+4000);
   // 5,500 + 3,000 + 10 x 80 + 100 x 18 + 150 + 20 x 200.
@@ -57,7 +57,7 @@ test("a 40-foot bus: body, chassis, plant, ten tires, ten armor places, driver a
   assert.equal(bus.topSpeed,142.5);assert.equal(bus.acceleration,2.5);   // 200 x 40,000 / 55,250 = 144.8, kept to 2.5 mph steps
   assert.deepEqual(bus.errors,[]);assert.equal(bus.valid,true);
   // A fireproof, laser-reflective skin costs two and a half times as much and weighs a tenth more.
-  const clad=oversizedDesign({body:"bus40",chassis:"heavy",plant:"truckRegular",tire:"heavyDuty",armor,armorType:"reflectiveFireproof",crew:1,passengers:20});
+  const clad=oversizedDesign({body:"bus40",chassis:"heavy",plant:"truckRegular",tire:"reinforced",armor,armorType:"reflectiveFireproof",crew:1,passengers:20});
   assert.equal(clad.cost-bus.cost,6000);assert.equal(clad.weight-bus.weight,180);
   // The small bus is armored in six places: points in a back half are not its own.
   const small=oversizedDesign({body:"minibus",plant:"truckSmall",armor,crew:1});
@@ -81,7 +81,7 @@ test("a bus that is too heavy, too full or badly equipped says why",()=>{
 
 test("a ten-wheel truck: the cab carries its bed, and each is armored apart",()=>{
   const six=points=>({front:points,rear:points,left:points,right:points,top:points,underbody:points});
-  const truck=oversizedDesign({body:"cabLongHood",chassis:"extraHeavy",plant:"truckMedium",tire:"punctureResistant",steelbelt:true,bed:"box",armor:six(10),bedArmor:six(5),crew:2,bedUsed:30});
+  const truck=oversizedDesign({body:"cabLongHood",chassis:"extraHeavy",plant:"truckMedium",tire:"resistant",steelbelt:true,bed:"box",armor:six(10),bedArmor:six(5),crew:2,bedUsed:30});
   // 12,500 x 2 + 10,000 + 10 x 900 + 60 x $32 + 2,300 + 30 x $30.
   assert.equal(truck.cost,25000+10000+9000+1920+2300+900);
   // 3,200 + 2,800 + 10 x 150 + 60 x 15 + 1,150 + 30 x 14 + 300.

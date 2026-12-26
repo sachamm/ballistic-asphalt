@@ -16,10 +16,15 @@ import {BASE_FACINGS,bodyFacings} from "./armor-locations.mjs";
 const rows=table=>Object.freeze(Object.fromEntries(Object.entries(table).map(([key,row])=>[key,Object.freeze(row)])));
 export const OVERSIZED_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:60});
 export const OVERSIZED_UNAVAILABLE="Buses and ten-wheel trucks cannot be built yet: their movement, combat and damage rules are not finished.";
+// What the designer says of a part whose rules for a bus are not written yet.
+export const BUS_NOT_BUILT="not built for buses yet.";
+// Counter lengths in feet (p. 64 names the two long buses by their length). The page gives no length for the
+// minibus, which keeps a car's counter.
+export const BUS_LENGTHS=Object.freeze({bus30:30,bus40:40});
 export const OVERSIZED_WHEELS=10;
 export const OVERSIZED_HANDLING_CLASS=1;
-// Truck tires (p. 61): [price, weight, damage points] for one tire. Our names.
-export const TRUCK_TIRES=rows({standard:[150,60,8],heavyDuty:[300,80,12],punctureResistant:[600,100,18],solid:[1500,150,24],plasticCore:[3000,300,40]});
+// Truck tires (p. 61): [price, weight, damage points] for one tire. The five types cars have, under the same names.
+export const TRUCK_TIRES=rows({standard:[150,60,8],reinforced:[300,80,12],resistant:[600,100,18],solid:[1500,150,24],plasticCore:[3000,300,40]});
 // Electric truck plants (p. 61): [price, weight, spaces, damage points, heaviest vehicle moved].
 export const TRUCK_PLANTS=rows({truckSmall:[8000,2500,8,16,15000],truckMedium:[10000,2800,9,18,20000],truckRegular:[15000,3000,10,20,40000],truckLarge:[20000,3500,13,26,60000],truckSuper:[25000,4000,16,32,80000]});
 // Truck combustion engines (p. 61): the same columns, then miles to the gallon. Listed for the record; a design
@@ -43,7 +48,10 @@ export const OVERSIZED_CHASSIS=rows({standard:[0,0],heavy:[0.5,0.1],extraHeavy:[
 const ARMOR_FACTORS=rows({plastic:[1,1],fireproof:[2,1],reflective:[1.1,1.1],reflectiveFireproof:[2.5,1.1]});
 // Each person in the crew takes two spaces and 150 lb; each bus passenger, with luggage and aisle, two spaces and
 // 200 lb (pp. 62, 64).
-export const CREW_SPACES=2,CREW_WEIGHT=150,BUS_PASSENGER_SPACES=2,BUS_PASSENGER_WEIGHT=200;
+export const CREW_SPACES=2;
+export const CREW_WEIGHT=150;
+export const BUS_PASSENGER_SPACES=2;
+export const BUS_PASSENGER_WEIGHT=200;
 
 export const isBusBody=body=>Object.hasOwn(BUS_BODIES,body);
 export const isTruckCab=body=>Object.hasOwn(TRUCK_CABS,body);
@@ -120,3 +128,9 @@ export function openBedSpillChance(loaded) {
   return Math.min(6,Math.max(0,Math.floor((loaded-OPEN_BED_SAFE_SPACES)/5)));
 }
 export const openBedSpills=(loaded,die)=>finite(die,"Die",{min:1,max:6,integer:true})<=openBedSpillChance(loaded);
+// A bus body as a row of the designer's body table: price, weight, load, spaces, cargo spaces (none), and the
+// price and weight of a point of armor.
+export function busBodyRow(body) {
+  const [cost,weight,load,spaces,armorCost,armorWeight]=BUS_BODIES[choice(body,Object.keys(BUS_BODIES),"bus body")];
+  return [cost,weight,load,spaces,0,armorCost,armorWeight];
+}
