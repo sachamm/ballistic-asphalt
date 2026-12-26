@@ -12770,6 +12770,52 @@ as the component `solarPanel`: $1,000, 100 lb, 2 spaces, 1 DP. Each number was r
 Saved worlds are unchanged: `panelDeploy` is a new field, empty on every existing item. Tests:
 `tests/solar-panel.test.mjs`.
 
+## Bulk ammunition box (#27)
+
+Source: Compendium, second edition (1990), p. 88. Hidden in a world until its GM allows the publication. Entered
+as the component `ammoBox`: $50, 10 lb, 1 space, 5 DP, fireproof. Each number was read from the page image. The
+price and weight are the empty box's; what it holds is paid for and weighed on top.
+
+**The rule.** Helpers are in `module/rules/ammo-box.mjs`; the two jobs are in `module/services/ammo-box.mjs`.
+
+- A box carries up to two full loads of rounds for one weapon. Kinds of round that could share that weapon's
+  magazine can share the box; kinds that could not share a magazine cannot share a box.
+- Between encounters, rounds are bought into a box from the sheet's Campaign service section, paid from the
+  vehicle's service funds at the catalogue price. The box's price and weight go up by the rounds' own, so they
+  count against the vehicle's load at once. A purchase that would overload the vehicle is refused.
+- Between encounters, a mechanic reloads a weapon from a box as a Trivial job with no charge. It fills the
+  weapon's selected magazine with the round named, as far as the box and the magazine allow, or by a stated number.
+  A failed job moves nothing. The time is recorded like any other job.
+- The box is one of the fireproof boxes: a vehicle fire does not burn it or what it holds. It is damaged like any
+  other carried part when a hit gets inside.
+- Rounds in a whole box never count as a volatile load in a fire. Once the box is destroyed its rounds lie loose:
+  they can no longer be loaded, and volatile ones count toward a burning vehicle's explosion check like a loaded
+  volatile weapon.
+
+**Decided** under Sacha's standing instruction of December 25, 2026 (build the recommendation for edge cases):
+
+- The book fixes the weapon when the box is bought. Here it is fixed the first time rounds are bought into the
+  box, which is the same moment in play and needs no separate catalogue entry for each weapon. An emptied box
+  keeps its weapon.
+- "Two full loads" is counted from the weapon's own magazine as the catalogue sells it; extra magazines do not
+  enlarge a box.
+- The box's five points of armor are its 5 DP. Like the armored refrigerators and safes, it has no repair job.
+- A weapon sold with another round (an incendiary machine gun, say) is the same weapon to a box as the plain one.
+- Packing a box needs no mechanic and takes no recorded time; only loading a weapon from it is a job.
+- The box serves weapons that are reloaded round by round. Lasers, single-shot rockets and dischargers, rocket
+  magazines and the grenade launcher are refused, since they are reloaded in other ways here.
+- A box taken off the vehicle into the parts inventory keeps what it holds.
+- One record is one box. A grouped record (a quantity above one) is refused until it is split, since it could not
+  say which box holds what.
+- A box that fell from a cargo rack is no longer aboard: it cannot be filled or drawn from, and its rounds do not
+  count in the vehicle's fire.
+
+**Not built.** The page also lets a box hold hand-weapon magazines (12 grenade-equivalents); carried loads for
+hand weapons are not counted yet, so that use waits. Reloading from a box during an encounter is not offered:
+the book makes it a mechanic's job, and those run between fights here.
+
+Saved worlds are unchanged: `ammoStore` is a new field on parts. Tests: `tests/ammo-box.test.mjs`.
+
 ## Tinted goggles (#27)
 
 Source: Compendium, second edition (1990), p. 47. Hidden in a world until its GM allows the publication. Entered

@@ -108,6 +108,7 @@ import {addGrenadeBox,struckBoxes,takeGrenadeFromBox,tellGm} from "./grenade-box
 import {boxesAboard,boxSentence,burningBoxText,reachableBoxes,struckBoxText} from "../rules/grenade-box.mjs";
 import {targetStation,damageStation,deployStation} from "./earth-station.mjs";
 import {targetPanel,deployPanels} from "./solar-panel.mjs";
+import {scatteredVolatile} from "../rules/ammo-box.mjs";
 import {targetCarrier,damageCarrier,configureCarrier} from "./car-top-carrier.mjs";
 import {insideCargo} from "../rules/cargo-racks.mjs";
 import {linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
@@ -2931,7 +2932,7 @@ async function advancePhase(user,payload) {
     // Classic p. 30: one roll for a power plant, flamethrower or flaming oil jet damaged this turn.
     const fireChance=actor.system.burning?0:componentFireDue(actor.system.turnState.componentFire,turnKey(state)),fireDie=fireChance?(await roll("1d6")).total:null,componentIgnited=fireChance>0&&componentIgnites(fireChance,fireDie);
     // A combustion engine adds its own fire checks, weakens the suppressant and can explode (Compendium 1990 p. 32; #28).
-    const gasUpdate={},gas=await gasEndTurn(actor,state,{roll,extinguisher:extinguisher?.system.capacity??0,volatileWeapons:actor.items.some(item=>item.type==="weapon"&&(item.system.explosive||isNapalmField({kind:item.system.kind,load:item.system.fieldLoad}))&&!fireInsulated(item.system)&&ammunitionSupply(item.system).ammunition.value>0),update:gasUpdate,airborne:offGround(actor.system.turnState),alight:componentIgnited});
+    const gasUpdate={},gas=await gasEndTurn(actor,state,{roll,extinguisher:extinguisher?.system.capacity??0,volatileWeapons:actor.items.some(item=>item.type==="weapon"&&(item.system.explosive||isNapalmField({kind:item.system.kind,load:item.system.fieldLoad}))&&!fireInsulated(item.system)&&ammunitionSupply(item.system).ammunition.value>0)||scatteredVolatile(actor.items.contents),update:gasUpdate,airborne:offGround(actor.system.turnState),alight:componentIgnited});
     summaries.push(...gas.reports);
     const fire=fireEndTurn({componentIgnited,burning:actor.system.burning,ignited:gas.ignited,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll:(await roll("2d6")).total,extinguisher:gas.extinguisher,extinguisherRoll:(await roll("1d6")).total,explosive:gas.explosive,explosionChance:gas.explosionChance,explosionRoll:(await roll("1d6")).total});
     if(fireChance)summaries.push(`${actor.name}: fire check for a damaged power plant or flame weapon, 1d6 = ${fireDie}, fire on ${fireChance} or less: ${componentIgnited?fire.extinguished?"it catches fire, and the extinguisher puts it out":"it catches fire":"no fire"}.`);
