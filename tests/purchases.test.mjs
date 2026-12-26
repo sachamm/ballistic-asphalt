@@ -198,7 +198,7 @@ test("prohibited retrofits and invalid vehicle-family constraints reject cleanly
   assert.throws(()=>partPurchaseQuote(structuredClone(PRESETS.turret3),{design,armor}),/Turret capacity/);
   const metalGuard=structuredClone(PRESETS.wheelguard);
   metalGuard.system.guardCorner="front-left";metalGuard.system.guardArmor={value:0,max:0};metalGuard.system.guardMetal={value:2,max:2};
-  assert.throws(()=>partPurchaseQuote(metalGuard,{design,armor}),/Metal wheelguards require metal armor/);
+  assert.throws(()=>partPurchaseQuote(metalGuard,{design,armor}),/Metal wheel guards require metal armor/);
   // Accessories with no repair difficulty install at their salvage difficulty (Sacha, 2026-12-23): Easy, or Medium for a computer.
   const extQuote=partPurchaseQuote(structuredClone(PRESETS.extinguisher),{design,armor,originalProfile:profile});
   assert.equal(extQuote.base,300);assert.equal(extQuote.surcharge,30);assert.equal(extQuote.total,330);

@@ -84,7 +84,7 @@ export function planPedestrianHit(actor,token,person,state,{pose,heading,speed,t
 const fraction=value=>value===1/3?"1/3":value===2/3?"2/3":String(value);
 /** The plan as the GM reads it before rolling. */
 export function pedestrianPlanText(actor,person,{face,faceName=face,input,base,bladeName,spikes,formula}) {
-  const extra=[spikes&&"bumper spikes add a doubled 1d6",input.ramplate&&"the ramplate doubles it and halves the vehicle's own",input.blades&&`+2 for ${bladeName}`,input.brushcutter&&"+2 for the brushcutter"].filter(Boolean);
+  const extra=[spikes&&"bumper spikes add a doubled 1d6",input.ramplate&&"the ram plate doubles it and halves the vehicle's own",input.blades&&`+2 for ${bladeName}`,input.brushcutter&&"+2 for the brushcutter"].filter(Boolean);
   return `Ready: ${actor.name} hits ${nameOf(person)}, a pedestrian: ${input.type} on the ${faceName} facing at ${base.speed} mph; ${formula}, times ${fraction(input.vehicleDm)} to the person${extra.length?` (${extra.join("; ")})`:""} and times 1/5 to the vehicle, each rounded down; D${PEDESTRIAN_HAZARD} hazard, speed unchanged.`;
 }
 
@@ -108,7 +108,7 @@ export async function hitPedestrian(actor,token,person,plan,state,{at=null,headi
   if(ownDamage)try{await deps.prepareVehicleDamage(actor,vehicleHit,state,{exteriorBarrier:true});}
   catch(error){if(error.code!=="collision-exterior-excess")throw error;vehicleHit.amount=0;excess=`; the GM applies the vehicle's ${ownDamage} damage to its ${faceName}, because it goes past a part outside the armor`;}
   const hits=[...(result.personDamage?[{actorUuid:person.actor.uuid,amount:result.personDamage,dice:[],collision:true,cause:"collision"}]:[]),...(vehicleHit.amount||vehicleHit.hazard?[vehicleHit]:[])];
-  const extras=[spike&&`bumper spikes ${rollReport("1d6",spike)}, doubled`,input.ramplate&&"ramplate",input.blades&&`${bladeName} +2`,input.brushcutter&&"brushcutter +2"].filter(Boolean);
+  const extras=[spike&&`bumper spikes ${rollReport("1d6",spike)}, doubled`,input.ramplate&&"ram plate",input.blades&&`${bladeName} +2`,input.brushcutter&&"brushcutter +2"].filter(Boolean);
   const summary=`${actor.name} hits ${name}: ${input.type} on the ${faceName} at ${result.speed} mph, ${rollReport(formula,ram)}${extras.length?`; ${extras.join("; ")}`:""}; ${result.personDamage} damage to ${name}, ${ownDamage} to the vehicle${hazard?`; D${PEDESTRIAN_HAZARD} hazard`:""}${excess}`;
   let saving=false,saved=false;
   const earlier={contacts:state.collisionContacts,pending:[...state.pending]};

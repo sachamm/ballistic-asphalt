@@ -36,15 +36,15 @@ export function handlingEquipmentFields(actor,items) {
 }
 
 export async function configureWheelguard(actor,payload,state) {
-  if(state.active)throw new Error("Configure wheelguard construction between encounters.");
+  if(state.active)throw new Error("Configure wheel guard construction between encounters.");
   const item=actor.items.get(payload.itemId);
-  if(!item||item.system.kind!=="wheelguard"||item.system.location==="cargo")throw new Error("Choose an installed wheel armor shroud.");
+  if(!item||item.system.kind!=="wheelguard"||item.system.location==="cargo")throw new Error("Choose an installed wheel guard.");
   // A decoy shroud (Compendium 1990 p. 86) carries no armor and keeps its own material: only its wheel is chosen.
   const decoy=item.system.guardFake===true;
-  const plastic=decoy?1:finite(payload.plastic,"Wheelguard armor",{min:0,integer:true}),metal=decoy?0:finite(payload.metal,"Wheelguard metal",{min:0,integer:true});
+  const plastic=decoy?1:finite(payload.plastic,"Wheel guard armor",{min:0,integer:true}),metal=decoy?0:finite(payload.metal,"Wheel guard metal",{min:0,integer:true});
   const proposed={...item.system,guardCorner:payload.corner,armorType:decoy?item.system.armorType:actor.system.design.armorType,guardArmor:{max:plastic},guardMetal:{max:metal}};
   wheelguardConstruction(actor.system.design,proposed,ARMOR[actor.system.design.armorType]);
-  if(metal&&!Object.values(actor.system.armor).some(face=>face.metalMax>0))throw new Error("Metal wheelguards require metal armor on the vehicle.");
+  if(metal&&!Object.values(actor.system.armor).some(face=>face.metalMax>0))throw new Error("Metal wheel guards require metal armor on the vehicle.");
   {const refusal=guardPositionRefusal(actor.system.design,actor.items.contents,payload.corner,item.id);if(refusal)throw new Error(refusal);}
   // A guard keeps its pair of wheels where the corner has it free; otherwise it takes the first free pair there.
   const slot=seatedGuardSlot(actor.system.design,actor.items.contents,item,payload.corner);

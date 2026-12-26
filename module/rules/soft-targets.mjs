@@ -16,4 +16,4 @@ export function softReach({pedestrian=false,tire=false,cycle=false,sidecar=false
 }
 // On a cycle's location tables only the rider and the tires can be harmed.
 export const softCycleLocation=kind=>kind==="driver"||kind==="tire";
-export const SOFT_NOTHING="the darts harm only people and tires";
+export const SOFT_NOTHING="the flechettes harm only people and tires";

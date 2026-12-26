@@ -51,7 +51,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(action==="repairFault")return repairEngineFault(actor,payload,person,roll,recalculate);
   if(action==="removeArmor")return removeArmor(actor,payload,person,roll,recalculate,designFor);
   const guardTarget=payload.target?.startsWith("guard:")?payload.target.split(":"):null;
-  if(guardTarget&&guardTarget.length!==3)throw new Error("Choose a wheelguard armor layer.");
+  if(guardTarget&&guardTarget.length!==3)throw new Error("Choose a wheel guard armor layer.");
   const facingArmor=isFacingArmorTarget(payload.target),armor=Boolean(facingArmor||guardTarget);
   if(facingArmor&&action!=="repair")throw new Error("Armor supports repair only.");
   // Body or sidecar facing armor, plastic or metal (#275), bounded by the armor record.
@@ -62,8 +62,8 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(!armor&&!item)throw new Error("Choose an installed component or armor facing.");
   // A part saved by a surge protector is only without power (Compendium 1990 p. 92): there is nothing to repair or replace.
   if(item&&surgeHeld(item))throw new Error(`${item.name} is only without power; the surge protector saved it, and it works again when a power plant does.`);
-  const guardLayer=guardTarget?choice(guardTarget[2],["plastic","metal"],"wheelguard armor layer"):null;
-  if(guardTarget&&(!item||item.system.kind!=="wheelguard"||item.system.location==="cargo"))throw new Error("Choose installed wheelguard armor.");
+  const guardLayer=guardTarget?choice(guardTarget[2],["plastic","metal"],"wheel guard armor layer"):null;
+  if(guardTarget&&(!item||item.system.kind!=="wheelguard"||item.system.location==="cargo"))throw new Error("Choose installed wheel guard armor.");
   // A decoy shroud or hub (Compendium 1990 p. 86) is not mended, by its layer or as a part.
   if(item?.system.guardFake&&["repair","juryRig"].some(mend=>mend===action))throw new Error("A decoy has nothing to repair; take it off and fit a new one.");
   if(armor&&action!=="repair")throw new Error("Armor supports repair only.");

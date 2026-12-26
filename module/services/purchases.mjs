@@ -87,7 +87,7 @@ export function accessoryPurchasePart(actor,payload) {
   part.system.location="equipment";
   if(payload.sidecar===true||payload.sidecar==="true") {
     // A wheelguard belongs to a built wheel position; no source rule fits one to the sidecar's wheel.
-    if(part.system.kind==="wheelguard")throw new Error("Wheelguards are bought for one of the vehicle's wheel positions, not for the sidecar.");
+    if(part.system.kind==="wheelguard")throw new Error("Wheel guards are bought for one of the vehicle's wheel positions, not for the sidecar.");
     mountOnSidecar(actor,part,payload);
   }
   if(part.system.kind==="wheelguard") {

@@ -996,7 +996,7 @@ test("an unkeyed tire hit whose shroud intercepts it without loss changes nothin
   const guard=await shroud(b,0,2);
   const before=JSON.stringify([b.system.tires,guard.system]);emptyDiffUndefined(b);
   const report=await command("damage",b,{side:"front",tire:0,wheelDamage:true,amount:1,dice:[1]});
-  assert.match(report,/shroud intercepted/,"the fixture intercepts");
+  assert.match(report,/wheel guard intercepted/,"the fixture intercepts");
   assert.equal(JSON.stringify([b.system.tires,guard.system]),before,"nothing changed");
 });
 
@@ -1745,7 +1745,7 @@ for(const [label,edit] of [["its passenger's injury replaced with none",r=>{r.si
   const results=Object.values(records())[0].results;assert.ok(results.sidecar.injury,"the passenger is struck");edit(results);
   await stops(/progress record for Target car is malformed/);assert.equal(q.system.health.value,3);
 });
-for(const [label,face,edit] of [["no shroud change though its shroud intercepted",1,r=>{r.tire.guard=null;}],["a shroud change though its die bypassed the shroud",6,r=>{r.tire.guard={id:r["plan:tire"].inputs.guards[0][0],before:{plastic:2,metal:0},after:{plastic:0,metal:0}};}]])test(`a recorded tire step with ${label} is malformed`,async()=>{
+for(const [label,face,edit] of [["no shroud change though its wheel guard intercepted",1,r=>{r.tire.guard=null;}],["a shroud change though its die bypassed the shroud",6,r=>{r.tire.guard={id:r["plan:tire"].inputs.guards[0][0],before:{plastic:2,metal:0},after:{plastic:0,metal:0}};}]])test(`a recorded tire step with ${label} is malformed`,async()=>{
   const {b}=car();await shroud(b,2);await command("start");queue({...tireHit(b),amount:1});fixedDice(face);
   const restore=fault(b,control);await stops(/socket lost/);restore();
   const results=Object.values(records())[0].results;assert.equal(results.tire.guard===null,face===6);edit(results);

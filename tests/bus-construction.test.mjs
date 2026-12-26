@@ -131,13 +131,13 @@ test("a bus takes three wheelguards a side, and they never change its handling",
   assert.equal(built.cost-bus().cost,600);assert.equal(built.weight-bus().weight,240);
   assert.equal(built.handlingClass,1);
   assert.match(bus({items:[...six,guard("g","rear-left")]}).errors.join(" "),/two at each back corner, one for each pair/);
-  assert.match(bus({items:[guard("a","front-left"),guard("b","front-left")]}).errors.join(" "),/only one wheelguard at each wheel position/);
+  assert.match(bus({items:[guard("a","front-left"),guard("b","front-left")]}).errors.join(" "),/only one wheel guard at each wheel position/);
   // Two guards recorded on the same pair, or a guard on a pair its position does not have.
   assert.match(bus({items:[guard("c","rear-left"),guard("d","rear-left")]}).errors.join(" "),/cover the same pair of wheels/);
   assert.match(bus({items:[guard("a","front-left",1)]}).errors.join(" "),/a pair of wheels this vehicle does not have/);
   // A car is as it was: one at each wheel position, and front guards cost a handling class.
   const car=items=>construction({body:"midsize",items});
-  assert.match(car([guard("a","rear-left"),guard("b","rear-left")]).errors.join(" "),/only one wheelguard at each wheel position/);
+  assert.match(car([guard("a","rear-left"),guard("b","rear-left")]).errors.join(" "),/only one wheel guard at each wheel position/);
   assert.equal(car([guard("a","front-left")]).handlingClass,car([]).handlingClass-1);
 });
 
@@ -174,18 +174,18 @@ test("on a bus each back wheelguard covers one pair of wheels",()=>{
   const other={system:{kind:"spoiler"}};assert.equal(seatedGuard({body:"bus40"},[],other),other);
   // Records with no id are still counted.
   const bare=[guard(undefined,"rear-left"),guard(undefined,"rear-left",1)];
-  assert.equal(guardPositionRefusal({body:"bus40"},bare,"rear-left"),"Both pairs of wheels at this corner already have a shroud.");
+  assert.equal(guardPositionRefusal({body:"bus40"},bare,"rear-left"),"Both pairs of wheels at this corner already have a wheel guard.");
   // A retractable pair covers the left and right wheels of one pair.
   const pairUp=(left,right)=>wheelguardPair([guard("l","rear-left",left),guard("r","rear-right",right)].map(wrap),["l","r"],{body:"bus40"});
   assert.equal(pairUp(1,1).length,2);assert.throws(()=>pairUp(0,1),/left and right wheels of one axle/);
   // A six-wheeler's two back tires at a corner are one pair behind one guard.
   const six=wheelPositions({},6).map(corner=>({corner,value:4,max:4})),one=[wrap(guard("x","rear-left"))];
   assert.deepEqual([2,4].map(index=>guardForTire(one,six,index)?.id),["x","x"]);
-  assert.equal(guardPositionRefusal({body:"bus40"},items,"rear-left"),"Both pairs of wheels at this corner already have a shroud.");
+  assert.equal(guardPositionRefusal({body:"bus40"},items,"rear-left"),"Both pairs of wheels at this corner already have a wheel guard.");
   assert.equal(guardPositionRefusal({body:"bus40"},items,"rear-right"),"");
   assert.equal(guardPositionRefusal({body:"bus40"},items,"rear-left","d"),"");
-  assert.equal(guardPositionRefusal({body:"bus40"},items,"front-left"),"This wheel position already has a shroud.");
-  assert.equal(guardPositionRefusal({body:"midsize"},one,"rear-left"),"This wheel position already has a shroud.");
+  assert.equal(guardPositionRefusal({body:"bus40"},items,"front-left"),"This wheel position already has a wheel guard.");
+  assert.equal(guardPositionRefusal({body:"midsize"},one,"rear-left"),"This wheel position already has a wheel guard.");
 });
 
 test("a hub on a bus's back wheel stops a shot aimed at the back half of its side",()=>{

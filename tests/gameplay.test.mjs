@@ -1068,7 +1068,7 @@ test("wheelguard assignment persists construction without restoring damaged armo
   await command("configureWheelguard",a,{itemId:guard.id,corner:"front-left",plastic:8,metal:0});assert.equal(guard.system.guardArmor.value,2);
   await command("build",a);assert.equal(guard.system.guardArmor.value,2);assert.equal(a.system.handlingClass,2);
   await assert.rejects(command("configureWheelguard",a,{itemId:guard.id,corner:"front-left",plastic:11,metal:0}),/40 lb/);
-  await assert.rejects(command("configureWheelguard",a,{itemId:guard.id,corner:"front-left",plastic:0,metal:1}),/Metal wheelguards/);
+  await assert.rejects(command("configureWheelguard",a,{itemId:guard.id,corner:"front-left",plastic:0,metal:1}),/Metal wheel guards/);
 });
 
 test("intercepted tire shots erode guard armor and pass only penetration to the tire",async()=>{
@@ -1119,7 +1119,7 @@ test("invalid or unavailable retractable pairs reject before consuming the crew 
   const {guards,actuator}=await retractableGuards(a);await command("build",a);await command("start");
   await assert.rejects(command("deployGuardPair",a,{itemId:actuator.id,person:p.id,raised:true}),/already in/);assert.equal(p.system.lastFired,"");
   guards[0].system.durability.value=0;
-  await assert.rejects(command("deployGuardPair",a,{itemId:actuator.id,person:p.id,raised:false}),/destroyed wheelguard/);assert.equal(p.system.lastFired,"");
+  await assert.rejects(command("deployGuardPair",a,{itemId:actuator.id,person:p.id,raised:false}),/destroyed wheel guard/);assert.equal(p.system.lastFired,"");
   guards[0].system.durability.value=1;actuator.system.durability.value=0;
   await assert.rejects(command("deployGuardPair",a,{itemId:actuator.id,person:p.id,raised:false}),/disabled/);assert.equal(p.system.lastFired,"");
 });
@@ -2338,7 +2338,7 @@ test("paid wheelguard purchase targets an existing wheel, retains stock on failu
   p.system.mechanic=3;await command("service",a,{operation:"installPart",target:`stock:${stock.inventoryId}`,person:p.id,tools:"basic"});
   const guard=a.items.find(item=>item.system.kind==="wheelguard");assert.equal(guard.system.guardCorner,"front-left");assert.equal(guard.system.guardArmor.max,5);
   assert.equal(fundsBalance(a.system.service),145);assert.equal(a.system.service.salvaged.length,0);assert.equal(a.system.service.log.filter(entry=>entry.operation==="purchase").length,1);
-  await assert.rejects(command("purchaseAccessory",a,{preset:"wheelguard",corner:"front-left",person:p.id,tools:"basic"}),/already has a shroud/);
+  await assert.rejects(command("purchaseAccessory",a,{preset:"wheelguard",corner:"front-left",person:p.id,tools:"basic"}),/already has a wheel guard/);
   await assert.rejects(command("purchaseAccessory",a,{preset:"wheelguard",corner:"middle",person:p.id,tools:"basic"}),/wheel position/);
   assert.equal(fundsBalance(a.system.service),145);
 });

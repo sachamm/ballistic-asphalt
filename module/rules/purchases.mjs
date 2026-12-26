@@ -493,19 +493,19 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
   const [costFactor,weightFactor]=ARMOR[armorType];
   let base=0,weight=nonnegative(data.weight??0,"Accessory weight"),originalMatch=false;
   if(kind==="ramplate") {
-    if(cycle)throw new Error("Cycles cannot carry a reinforced ram face.");
-    if(trike&&!design.reversed)throw new Error("Only reversed trikes can carry a reinforced ram face.");
-    if((data.mount??"front")!=="front")throw new Error("A reinforced ram face mounts only at the front.");
+    if(cycle)throw new Error("Cycles cannot carry a ram plate.");
+    if(trike&&!design.reversed)throw new Error("Only reversed trikes can carry a ram plate.");
+    if((data.mount??"front")!=="front")throw new Error("A ram plate mounts only at the front.");
     const frontPlastic=armorFacingPoints(armor,metal,"front","plastic");
     const frontMetal=armorFacingPoints(armor,metal,"front","metal");
-    if(frontPlastic+frontMetal<=0)throw new Error("A reinforced ram face requires front armor on the vehicle.");
+    if(frontPlastic+frontMetal<=0)throw new Error("A ram plate requires front armor on the vehicle.");
     base=roundCurrency(1.5*(frontPlastic*armorCost*costFactor+frontMetal*armorCost*metalFactors(design.metalFinish)[0])*(design.sloped?SLOPE_ARMOR_COST:1));
     weight=roundCurrency(frontPlastic*armorWeight*weightFactor/2+frontMetal*armorWeight*5/2);
   } else if(kind==="decoyRamplate"||kind==="bumperSpikes") {
     // Sacha, 2026-12-23: priced as at construction (p. 57), from the facing's installed armor when bought: five
     // points of the vehicle's material, or of metal when the facing carries only metal (a mixed facing uses the
     // material).
-    if(kind==="decoyRamplate"&&(data.mount??"front")!=="front")throw new Error("A decoy ram face mounts only at the front.");
+    if(kind==="decoyRamplate"&&(data.mount??"front")!=="front")throw new Error("A fake ram plate mounts only at the front.");
     const facing=kind==="decoyRamplate"?"front":choice(data.mount??"front",["front","rear"],"bumper spike end");
     const metalOnly=armorFacingPoints(armor,metal,facing,"plastic")===0&&armorFacingPoints(armor,metal,facing,"metal")>0;
     const [unitCost,unitWeight]=metalOnly?metalFactors(design.metalFinish):[costFactor,weightFactor];
@@ -533,8 +533,8 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     weight=roundCurrency(3*armorWeight*ARMOR.plastic[1]);
   } else if(AERO_KINDS.includes(kind)) {
     if(cycle)throw new Error(CYCLE_AERO_REFUSAL);
-    if(kind==="airdam"&&trike&&!design.reversed)throw new Error("Only reversed trikes can carry a front aerodynamic stabilizer.");
-    const aeroFactors=data.aeroMetal?metalFactors(design.metalFinish):ARMOR[choice(data.armorType||"plastic",Object.keys(ARMOR),"Aerodynamic material")];
+    if(kind==="airdam"&&trike&&!design.reversed)throw new Error("Only reversed trikes can carry an air dam.");
+    const aeroFactors=data.aeroMetal?metalFactors(design.metalFinish):ARMOR[choice(data.armorType||"plastic",Object.keys(ARMOR),"Spoiler or air dam material")];
     base=roundCurrency(25*armorCost*aeroFactors[0]);
     weight=roundCurrency(10*armorWeight*aeroFactors[1]);
   } else if(kind==="wheelguard") {
@@ -542,7 +542,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     const rawGuardType=metalOnly&&data.armorType==="metal"?(design.armorType||"plastic"):(data.armorType||design.armorType||"plastic");
     const guardArmorType=choice(rawGuardType,Object.keys(ARMOR),"armor type");
     const guard=wheelguardConstruction(design,{...data,armorType:guardArmorType},ARMOR[guardArmorType]);
-    if((data.guardMetal?.max??0)>0&&vehicleMetalTotal(armor,metal,design.body)===0)throw new Error("Metal wheelguards require metal armor on the vehicle.");
+    if((data.guardMetal?.max??0)>0&&vehicleMetalTotal(armor,metal,design.body)===0)throw new Error("Metal wheel guards require metal armor on the vehicle.");
     base=roundCurrency(guard.cost);
     weight=roundCurrency(guard.weight);
   } else if(kind==="plant") {

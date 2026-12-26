@@ -83,15 +83,15 @@ test("a front ramplate is previewed for a front head-on only; the obstacle's own
   const f=await setup({terrain:{kind:"fixedObstacle",dp:40,dm:"3"}});
   assert.equal(f.preview({type:"head-on"}).text,"Ready: head-on collision with Tree on the front facing at 40 mph, obstacle DM 3; impact damage 3d6, rolled when resolved.");
   await f.car.createEmbeddedDocuments("Item",[{type:"equipment",name:"Ramplate",system:{kind:"ramplate",mount:"front",durability:{value:1,max:1}}}]);
-  assert.equal(f.preview({type:"head-on"}).text,"Ready: head-on collision with Tree on the front facing at 40 mph, obstacle DM 3; impact damage 3d6, rolled when resolved; the front ramplate doubles the damage to the obstacle and halves the vehicle's.");
-  assert.doesNotMatch(f.preview({type:"sideswipe",side:"left"}).text,/ramplate/,"a sideswipe has no ramplate effect");
+  assert.equal(f.preview({type:"head-on"}).text,"Ready: head-on collision with Tree on the front facing at 40 mph, obstacle DM 3; impact damage 3d6, rolled when resolved; the front ram plate doubles the damage to the obstacle and halves the vehicle's.");
+  assert.doesNotMatch(f.preview({type:"sideswipe",side:"left"}).text,/ram ?plate/,"a sideswipe has no ram plate effect");
 });
 
 test("a crash barrier's preview, with and without a front ramplate",async()=>{
   const f=await setup({terrain:{kind:"crashBarrier"}});
   assert.equal(f.preview({type:"head-on"}).text,"Ready: head-on collision with Tree (crash barrier, does not break) on the front facing at 40 mph; impact damage 3d6, rolled when resolved, halved.");
   await f.car.createEmbeddedDocuments("Item",[{type:"equipment",name:"Ramplate",system:{kind:"ramplate",mount:"front",durability:{value:1,max:1}}}]);
-  assert.equal(f.preview({type:"head-on"}).text,"Ready: head-on collision with Tree (crash barrier, does not break) on the front facing at 40 mph; impact damage 3d6, rolled when resolved, halved; the front ramplate halves the vehicle's damage again.");
+  assert.equal(f.preview({type:"head-on"}).text,"Ready: head-on collision with Tree (crash barrier, does not break) on the front facing at 40 mph; impact damage 3d6, rolled when resolved, halved; the front ram plate halves the vehicle's damage again.");
 });
 
 test("earlier contact: continued and interrupted collisions are previewed with the command's refusal",async()=>{

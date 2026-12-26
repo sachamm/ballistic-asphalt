@@ -307,8 +307,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     let guard={weight:0,cost:0};
     if(data.kind==="wheelguard") {
       try{guard=wheelguardConstruction({body,reversed,wheels,armorType,metalFinish},data,ARMOR[armorType]);}catch(error){guardErrors.push(error.message);}
-      if((data.guardMetal?.max??0)>0&&metalPoints===0&&data.location!=="cargo")guardErrors.push("Metal wheelguards require metal armor on the vehicle.");
-      if(data.location!=="cargo"){guardCorners.push(data.guardCorner);if(count!==1)guardErrors.push("Record each wheelguard as a separate item.");}
+      if((data.guardMetal?.max??0)>0&&metalPoints===0&&data.location!=="cargo")guardErrors.push("Metal wheel guards require metal armor on the vehicle.");
+      if(data.location!=="cargo"){guardCorners.push(data.guardCorner);if(count!==1)guardErrors.push("Record each wheel guard as a separate item.");}
     }
     // An armored hub (Compendium 1990 p. 85) is priced and weighed by its points, in the vehicle's armor type.
     if(data.kind===HUB_KIND&&data.location!=="cargo") {
@@ -322,7 +322,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     if(data.kind===POD_KIND&&data.location!=="cargo") {
       try{const pod=podConstruction(data);guard={weight:guard.weight+pod.weight,cost:guard.cost+pod.cost};}catch{/* reported with the other pod errors */}
     }
-    const aero=AERO_KINDS.includes(data.kind),aeroFactors=aero?ARMOR[choice(data.armorType??"plastic",Object.keys(ARMOR),"Aerodynamic material")]:[0,0];
+    const aero=AERO_KINDS.includes(data.kind),aeroFactors=aero?ARMOR[choice(data.armorType??"plastic",Object.keys(ARMOR),"Spoiler or air dam material")]:[0,0];
     const aeroCost=25*armorCost*aeroFactors[0]*(data.aeroMetal?metalCost:1),aeroWeight=10*armorWeight*aeroFactors[1]*(data.aeroMetal?5:1);
     const primaryRounds = launcher ? (launcherFeeds?.find(feed => feed.id === "")?.rounds ?? []) : null;
     nonnegative(data.ammoWeight ?? 0, "Ammunition weight"); nonnegative(data.ammoCost ?? 0, "Ammunition cost");
@@ -454,12 +454,12 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     try{wheelguardPair(items.map(item=>({...item,system:item.system??item})),data.guardMembers,{body,reversed});actuatedGuards.push(...data.guardMembers);}catch(error){errors.push(error.message);}
     if((data.quantity??1)!==1)errors.push("Record each actuator pair as a separate item.");
   }
-  if(new Set(actuatedGuards).size!==actuatedGuards.length)errors.push("A wheelguard cannot belong to two actuator pairs.");
+  if(new Set(actuatedGuards).size!==actuatedGuards.length)errors.push("A wheel guard cannot belong to two actuator pairs.");
   // One wheelguard at each wheel position; a bus takes one for each of the two pairs at a back corner (p. 64).
   errors.push(...guardPlacementErrors({body},items));
-  if(trike&&!reversed&&items.some(item=>(item.system??item).kind==="airdam"&&(item.system??item).location!=="cargo"))errors.push("Only reversed trikes can carry a front aerodynamic stabilizer.");
+  if(trike&&!reversed&&items.some(item=>(item.system??item).kind==="airdam"&&(item.system??item).location!=="cargo"))errors.push("Only reversed trikes can carry an air dam.");
   const aeroFitted=aeroCounts(items);
-  for(const kind of AERO_KINDS)if(aeroFitted[kind]>1)errors.push("Install only one stabilizer at each end.");
+  for(const kind of AERO_KINDS)if(aeroFitted[kind]>1)errors.push("Install at most one spoiler and one air dam.");
   // Sacha, 2026-12-25: no stabilizers on cycles. `mountedAero` is what a built vehicle already carries: a cycle built
   // before this ruling keeps those, and gets no more.
   if(cycle&&AERO_KINDS.some(kind=>aeroFitted[kind]>(mountedAero[kind]??0)))errors.push(CYCLE_AERO_REFUSAL);
@@ -489,28 +489,28 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if (racing) {
     if (suspension !== "heavy") errors.push("A racing body comes with its own suspension. Leave the suspension choice at heavy; it adds no cost.");
     if (crew - 1 + passengers > racing.others) errors.push(racing.others ? "This racing body seats the driver and one gunner or passenger." : "This racing body seats the driver only.");
-    if (!racing.wheelguards && items.some(item => (item.system ?? item).kind === "wheelguard" && (item.system ?? item).location !== "cargo")) errors.push("This racing body cannot mount wheelguards.");
+    if (!racing.wheelguards && items.some(item => (item.system ?? item).kind === "wheelguard" && (item.system ?? item).location !== "cargo")) errors.push("This racing body cannot mount wheel guards.");
   }
   if (cycle && chassis !== "standard") errors.push("Cycle frames require a standard chassis.");
   const ramFaces=items.filter(item=>RAM_FACE_KINDS.includes((item.system??item).kind)&&(item.system??item).location!=="cargo").map(item=>item.system??item);
-  if(cycle&&ramFaces.length)errors.push("Cycles cannot carry a real or decoy ram face.");
-  if(trike&&!reversed&&ramFaces.length)errors.push("Only reversed trikes can carry a real or decoy ram face.");
+  if(cycle&&ramFaces.length)errors.push("Cycles cannot carry a real or fake ram plate.");
+  if(trike&&!reversed&&ramFaces.length)errors.push("Only reversed trikes can carry a real or fake ram plate.");
   // Classic p. 57: a ramplate mounts only on the front; the page states no count.
-  if(ramFaces.some(data=>data.kind==="ramplate"&&(data.mount??"front")!=="front"))errors.push("A reinforced ram face mounts only at the front.");
-  if(ramFaces.some(data=>data.kind==="decoyRamplate"&&(data.mount??"front")!=="front"))errors.push("A decoy ram face mounts only at the front.");
+  if(ramFaces.some(data=>data.kind==="ramplate"&&(data.mount??"front")!=="front"))errors.push("A ram plate mounts only at the front.");
+  if(ramFaces.some(data=>data.kind==="decoyRamplate"&&(data.mount??"front")!=="front"))errors.push("A fake ram plate mounts only at the front.");
   const spikeSets=items.filter(item=>(item.system??item).kind==="bumperSpikes"&&(item.system??item).location!=="cargo").map(item=>item.system??item);
   if(spikeSets.some(data=>data.onSidecar))errors.push("Mount bumper spikes on the main vehicle, not a sidecar.");
   if(spikeSets.some(data=>!BUMPER_SPIKE_FACINGS.includes(data.mount??"front")))errors.push("Bumper spikes mount only at the front or rear.");
   for(const side of BUMPER_SPIKE_FACINGS)if(spikeSets.filter(data=>(data.mount??"front")===side).reduce((total,data)=>total+(data.quantity??1),0)>1)errors.push(`Install only one set of bumper spikes at the ${side}.`);
   if(spikeSets.some(data=>BUMPER_SPIKE_FACINGS.includes(data.mount??"front")&&(armor[data.mount??"front"]??0)+(metal[data.mount??"front"]??0)<=0))errors.push("Bumper spikes need armor on their facing.");
-  if(spikeSets.length&&ramFaces.some(data=>data.kind==="ramplate"))errors.push("Bumper spikes cannot be combined with a reinforced ram face.");
+  if(spikeSets.length&&ramFaces.some(data=>data.kind==="ramplate"))errors.push("Bumper spikes cannot be combined with a ram plate.");
   // Classic p. 57: one front brush blade, never alongside bumper spikes, and lost with the front armor.
   const cutters=items.filter(item=>(item.system??item).kind==="brushcutter"&&(item.system??item).location!=="cargo").map(item=>item.system??item);
-  if(cutters.some(data=>data.onSidecar))errors.push("Mount a brush blade on the main vehicle, not a sidecar.");
-  if(cutters.some(data=>(data.mount??"front")!=="front"))errors.push("A brush blade mounts only at the front.");
-  if(cutters.reduce((total,data)=>total+(data.quantity??1),0)>1)errors.push("Install only one brush blade.");
-  if(cutters.length&&(armor.front??0)+(metal.front??0)<=0)errors.push("A brush blade needs front armor.");
-  if(cutters.length&&spikeSets.length)errors.push("A brush blade cannot be combined with bumper spikes.");
+  if(cutters.some(data=>data.onSidecar))errors.push("Mount a brushcutter on the main vehicle, not a sidecar.");
+  if(cutters.some(data=>(data.mount??"front")!=="front"))errors.push("A brushcutter mounts only at the front.");
+  if(cutters.reduce((total,data)=>total+(data.quantity??1),0)>1)errors.push("Install only one brushcutter.");
+  if(cutters.length&&(armor.front??0)+(metal.front??0)<=0)errors.push("A brushcutter needs front armor.");
+  if(cutters.length&&spikeSets.length)errors.push("A brushcutter cannot be combined with bumper spikes.");
   // Sacha, 2026-12-25: nor with a ramplate, since the page does not allow the pair. `mountedCutterRamplate`: a vehicle
   // built with both before this ruling keeps them.
   if(!mountedCutterRamplate&&cutterWithRamplate(items))errors.push(CUTTER_RAMPLATE_REFUSAL);
