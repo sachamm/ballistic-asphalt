@@ -79,6 +79,8 @@ import {guardsAtPosition,guardPair} from "../rules/wheelguards.mjs";
 import {BUS_BODY_NAMES,OVERSIZED_SOURCE,TRUCK_BED_NAMES,TRUCK_CAB_NAMES,TRUCK_PLANT_NAMES,TRUCKS_OFFERED,busDesignerChoices,isBusBody,isOversizedBody,isTruckCab,isTruckPlant,truckDesignerChoices} from "../rules/oversized.mjs";
 import {CAR_TRAILER_SOURCE,HITCH_NAMES,HITCH_RELEASE_NAMES,TRAILERS_OFFERED,TRAILER_BODY_NAMES,TRAILER_CONVERSION_NAMES,isCarTrailer,isFlatbedTrailer,isLongCarTrailer,isVanTrailer,trailerWheels} from "../rules/car-trailers.mjs";
 import {SEA_STATES,boatDesignerChoices,boatDraft,isBoatHull,isWaterBody,isWatercraftFrame,watercraftDesignerChoices} from "../rules/boats.mjs";
+import {hoverDesignerChoices,isHoverBody} from "../rules/hovercraft.mjs";
+import {hoverSheetStatus} from "../services/hovercraft.mjs";
 import {TIPPER_MAX,tipperTurnsLeft} from "../rules/tipping-bed.mjs";
 import {tireStripped} from "../rules/tires.mjs";
 import {splitAxles,wheelSpec} from "../rules/tire-fit.mjs";
@@ -122,7 +124,7 @@ import {turretElevationText} from "./turret-elevation.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {sourceLabel,presetAllowed,presetListLabel} from "../rules/publications.mjs";
 import {OVERSPEED_SOURCE} from "../rules/plant-overspeed.mjs";
-import {laserWeb,webChoice,webCovered,externalWebLocations} from "../rules/laser-web.mjs";
+import {laserWeb,webChoice,webMechanism,webCovered,externalWebLocations} from "../rules/laser-web.mjs";
 import {worldPublications} from "../services/publications.mjs";
 import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
 import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
@@ -661,7 +663,9 @@ function recordSheet(Base) {
         configureLaserWeb: function(event,target) {
           const row=target.closest("[data-web]");
           return this._command("configureLaserWeb",{itemId:target.dataset.itemId,side:row.querySelector("[data-web-side]").value,
-            members:[...row.querySelectorAll("[data-web-member]:checked")].map(input=>input.value)});
+            members:[...row.querySelectorAll("[data-web-member]:checked")].map(input=>input.value),
+            deployments:[...row.querySelectorAll("[data-web-mechanism]")].filter(input=>input.value)
+              .map(input=>({itemId:input.dataset.webMechanism,raised:input.value==="raise"}))});
         },
         linkComputerGunner: function(event,target) {return this._command("linkComputerGunner",{itemId:target.dataset.itemId,weaponId:target.closest("li").querySelector("[data-gunner-weapon]")?.value??""});},
         orderComputerGunner: function(event,target) {return this._command("orderComputerGunner",{itemId:target.dataset.itemId,person:this._input("firer"),...(target.dataset.stop?{stop:true}:{targetUuid:game.user.targets.first()?.document.uuid??""})});},
@@ -2075,6 +2079,8 @@ function recordSheet(Base) {
       const truckChoices=vehicle&&isTruckCab(document.system.design.body)?truckDesignerChoices(document.system.design):null;
       const carTrailer=vehicle&&isCarTrailer(document.system.design.body);
       const waterChoices=vehicle&&isBoatHull(document.system.design.body)?boatDesignerChoices(document.system.design):vehicle&&isWatercraftFrame(document.system.design.body)?watercraftDesignerChoices(document.system.design):null;
+      const hoverChoices=vehicle&&isHoverBody(document.system.design.body)?hoverDesignerChoices(document.system.design):null;
+      const hoverStatus=vehicle&&isHoverBody(document.system.design.body)?hoverSheetStatus(document.system):null;
       const oversizedChoices=busChoices??truckChoices;
       const boatStatus=vehicle&&isWaterBody(document.system.design.body)?(()=>{
         const b=document.system.turnState?.boat??{};
@@ -2154,6 +2160,8 @@ function recordSheet(Base) {
         notes: document.system.notes,
         waterChoices,
         boatStatus,
+        hoverChoices,
+        hoverStatus,
         reflexEvidence:vehicle?reflexEvidence(document.system):null,
         aerodynamicItem:document.documentName==="Item"&&AERO_KINDS.includes(document.system.kind),
         aeroMetal:document.system.aeroMetal,
@@ -2384,7 +2392,14 @@ function recordSheet(Base) {
         raceAwards:worldPublications().has(PIT_SOURCE.publication),
         legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
         laserWebs:vehicle&&inspector?document.items.contents.filter(laserWeb).map(web=>{
-          const members=web.system.linkMembers??[],mount=web.system.mount;
+          const members=web.system.linkMembers??[],mount=web.system.mount,orders=web.system.webDeployments??[];
+          const mechanisms=document.items.contents.filter(item=>webMechanism(item,document.system,document.items.contents)).map(item=>{
+            const raised=orders.find(order=>order.itemId===item.id)?.raised;
+            const guard=item.system.kind==="guardActuator";
+            const corner=guard?document.items.get(item.system.guardMembers[0])?.system.guardCorner:null;
+            return {id:item.id,name:corner?item.name+" ("+corner.split("-")[0]+")":item.name,
+              raise:raised===true,lower:raised===false,lowerLabel:guard?"Retract":"Conceal"};
+          });
           const faces=[...armorFacingChoices(document.system.design.body),...externalWebLocations(document.system,document.items.contents)];
           const location=faces.find(face=>face.value===mount)?.label;
           if(!location)faces.unshift({value:mount,label:"Missing or destroyed attachment"});
@@ -2392,7 +2407,12 @@ function recordSheet(Base) {
             edit:!state.active&&mayAddEquipment(document,game.user),
             faces:faces.map(face=>({...face,selected:mount===face.value})),
             choices:document.items.contents.filter(item=>webChoice(item,document.system,document.items.contents)).map(item=>({id:item.id,name:item.name,selected:members.includes(item.id)})),
-            names:members.map(id=>document.items.get(id)?.name??"removed item").join(", ")};
+            mechanisms,unavailable:orders.some(order=>!mechanisms.some(item=>item.id===order.itemId)),
+            names:[...members.map(id=>document.items.get(id)?.name??"removed item"),
+              ...orders.map(({itemId,raised})=>{
+                const mechanism=mechanisms.find(item=>item.id===itemId);
+                return mechanism?(raised?"Raise":mechanism.lowerLabel)+" "+mechanism.name:"unavailable mechanism";
+              })].join(", ")};
         }):[],
         canPushPlant:vehicle&&inspector&&state.active&&worldPublications().has(OVERSPEED_SOURCE.publication),
         pushingPlant:vehicle&&state.active&&document.system.turnState?.overwork?.encounter===state.id,

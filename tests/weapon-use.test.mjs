@@ -93,6 +93,8 @@ for(const name of ["atlasRoadSection","reinforcementClock","bystanderDriver","ev
 NOT_WEAPON_USE.add("tipBed");
 // Naval controls and adjudication for boats and personal watercraft (#28 Track C).
 for(const name of ["boatBilgePump","boatAnchor","boatSeaAnchor","boatSeaState","boatGrounding","boatCrash"])NOT_WEAPON_USE.add(name);
+// Hovercraft controls and adjudication (#28 Track C).
+for(const name of ["hoverVectorAccelerate","hoverRotate","hoverEmergencyBrake","hoverDamagePart","hoverCrash"])NOT_WEAPON_USE.add(name);
 
 test("every dispatcher action is classified as weapon use or not",()=>{
   const services=new URL("../module/services/",import.meta.url);

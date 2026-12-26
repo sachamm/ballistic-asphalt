@@ -7,6 +7,7 @@ import {SPECIAL_MANEUVERS,specialManeuver,specialPreview,TURN_INTO_SKID,turnInto
 import {conditionDifficulty,weatherDifficulty} from "./conditions.mjs";
 import {slickSlip} from "./racing-slicks.mjs";
 import {dragManeuverRefusal} from "./drag-racing.mjs";
+import {isHoverBody} from "./hovercraft.mjs";
 import {towingManeuverRefusal} from "./trailer-movement.mjs";
 import {ICE_DIFFICULTY} from "./ice.mjs";
 import {aerodynamicDifficulty} from "./equipment.mjs";
@@ -53,7 +54,8 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   const continuing=obstacles.filter(other=>other.episode?.finish);
   const sliding=continuing.find(other=>other.episode.type==="sideswipe");
   if(sliding&&payload.kind!=="straight")throw new Error("Finish this sideswipe by sliding straight along the other vehicle.");
-  let continuousPreview=special?specialPreview(geometry.pose,{...special,length:geometry.length,width:geometry.width}):skid?turnIntoSkidPreview(geometry.pose,{...skid,length:geometry.length,width:geometry.width}):movementPreview(geometry.pose,{...payload,length:geometry.length,width:geometry.width,reverse:speed<0});
+  const hoverStraight=isHoverBody(body)&&payload.kind==="straight"&&Number.isFinite(local.hover?.vectorHeading);
+  let continuousPreview=special?specialPreview(geometry.pose,{...special,length:geometry.length,width:geometry.width}):skid?turnIntoSkidPreview(geometry.pose,{...skid,length:geometry.length,width:geometry.width}):hoverStraight?{...movementPreview({...geometry.pose,rotation:local.hover.vectorHeading},{...payload,length:geometry.length,width:geometry.width,reverse:speed<0}),rotation:geometry.pose.rotation}:movementPreview(geometry.pose,{...payload,length:geometry.length,width:geometry.width,reverse:speed<0});
   if(sliding)continuousPreview=slideEndpoint(geometry.pose,continuousPreview,sliding);
   const projected=positionProjection?projectTokenPosition(continuousPreview,positionProjection):null;
   const preview=projected?.preview??continuousPreview;

@@ -202,12 +202,23 @@
     {{#if laserWebs.length}}
     <section class="ba-panel" data-laser-webs>
       <h2>Laser response sensors</h2>
-      <p>A beam triggers only the sensor on the first part it strikes. Both the sensor and its response weapons must survive the hit. Guns, streamers and smoke or gas rockets fire straight out from their mounts. Corner streamers fire diagonally. A screen across the beam can break rocket guidance. Illumination shells light the scene without a target.</p>
+      <p>A beam triggers only the sensor on the first part it strikes. The sensor and connected equipment must survive the hit. Guns, streamers and smoke or gas rockets fire straight out from their mounts. Corner streamers fire diagonally. A screen across the beam can break rocket guidance. Illumination shells light the scene without a target.</p>
       {{#each laserWebs}}
       <fieldset data-web><legend>{{location}}{{#unless working}} (inactive){{/unless}}</legend>
         {{#if edit}}
         <label>Armor or external part<select data-web-side data-input="webSide_{{id}}">{{#each faces}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
         {{#each choices}}<label><input type="checkbox" data-web-member data-input="web_{{../id}}_{{id}}" value="{{id}}" {{#if selected}}checked{{/if}}> {{name}}</label>{{/each}}
+        {{#if unavailable}}<p>A linked mechanism is unavailable. Saving removes its order. Restore the mechanism first to keep the order.</p>{{/if}}
+        {{#if mechanisms.length}}
+        <p>Choose a position for each mechanism. Movement takes five phases and uses no crew action.</p>
+        {{#each mechanisms}}
+        <label>{{name}}<select data-web-mechanism="{{id}}" data-input="webMechanism_{{../id}}_{{id}}">
+          <option value="">No response</option>
+          <option value="raise" {{#if raise}}selected{{/if}}>Raise</option>
+          <option value="lower" {{#if lower}}selected{{/if}}>{{lowerLabel}}</option>
+        </select></label>
+        {{/each}}
+        {{/if}}
         <button type="button" data-action="configureLaserWeb" data-item-id="{{id}}">Save laser response</button>
         {{else}}<p>{{#if names}}{{names}}{{else}}No response selected{{/if}}</p>{{/if}}
       </fieldset>

@@ -12103,8 +12103,17 @@ the response before rockets can follow the beam. Direct fire has no aim.
   line loses its pending signal, impact and burst, including on a return
   to the same car. A clear line can still trigger a different sensor.
   Repeated contact cannot fire a spent weapon again.
-- Responses needing a chosen direction or target and nonweapon
-  connections remain separate.
+- Page 86 allows equipment to receive the firing action. For a pop-up
+  turret or a retractable wheelguard pair, choose the destination on
+  the sensor before play. The signal starts the usual five-phase move
+  without spending a crew action. The position at the time of the hit
+  still applies to incoming rockets. A later signal cannot restart or
+  reverse an unfinished move.
+- Several sensors at one location may request the same movement once.
+  We reject opposing settings there. A disabled mechanism or a broken
+  guard pair does not prevent another response. Removing and refitting
+  a sensor clears these choices along with its weapon connections.
+- Responses needing a chosen firing direction or target remain separate.
   The GM resolves ambiguous counters or interrupted responses.
 
 See tests/laser-web.test.mjs and tests/catalogue-round-trip.test.mjs.
@@ -15447,6 +15456,16 @@ are complete.
   and cargo).
 - *Oversized hovercraft vertical stabilizer vs turrets (p. 71):* because the vertical stabilizer mounts at `topBack`
   on oversized hovers, it permits one front-top turret (`turret`) and refuses `turretBack`.
+
+### Hovercraft gameplay service and sheet integration (`module/services/hovercraft.mjs`, issue #28 Track C)
+
+Gameplay actions (`HOVER_ACTIONS`: `hoverVectorAccelerate`, `hoverRotate`, `hoverEmergencyBrake`,
+`hoverDamagePart`, `hoverCrash`), turn-end deceleration (`hoverEndTurn`), vertical stabilizer maneuver reduction
+(`hoverManeuverModifier`), propulsion refusal (`hoverAccelerationRefusal`), persistent encounter-restart state
+(`preserveHoverState`), and record-sheet context (`hoverChoices`, `hoverStatus` in `module/sheets/record-sheet.mjs`).
+Wired into `module/services/gameplay.mjs`, `module/rules/move-plan.mjs`, and classified in `tests/weapon-use.test.mjs`;
+behavioral coverage in `tests/hovercraft-play.test.mjs`. Remains gated behind `HOVERCRAFT_OFFERED = false` until
+live Foundry v14 checks pass on `#186`.
 
 ## Car trailers, hitches and towing (Compendium, second edition, 1990, pp. 11, 16–17, 29, 58–59; issue #28)
 

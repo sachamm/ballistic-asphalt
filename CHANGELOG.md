@@ -70,6 +70,10 @@
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
 
+- A laser sensor can now raise or conceal a pop-up turret and raise or
+  retract paired wheelguards. Choose each position before the encounter.
+  The mechanisms move in five phases without using a crew action.
+
 - Each successful laser sweep in a guided rocket salvo can now trigger
   a sensor, even if the rocket misses. Smoke that cuts one guiding line
   leaves rockets on other clear lines in flight.
