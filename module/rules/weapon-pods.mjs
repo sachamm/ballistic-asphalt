@@ -6,6 +6,7 @@ import {finite} from "./validation.mjs";
 import {vehicleFamily,isRacingBody} from "./vehicles.mjs";
 import {platformRocket} from "./turrets.mjs";
 import {facingSurface} from "./armor-locations.mjs";
+import {isTractorBody,isSemiTrailer,isSemiFlatbed} from "./big-rigs.mjs";
 
 export const POD_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:83});
 export const POD_KIND="weaponPod";
@@ -75,8 +76,8 @@ export const podWeapons=(items,side)=>items.filter(item=>podded(item)&&data(item
 export function bodyPodCapacity(body) {
   if(typeof body!=="string"||vehicleFamily(body)==="cycle"||isRacingBody(body))return 0;
   if(["subcompact","compact","trikeLight","trikeMedium","trikeHeavy","hoverOneMan","hoverSmall","heliOneMan"].includes(body))return 1;
-  if(["van","camper","minibus","cabOverEngine","cabLongHood","hoverLarge","heliStandard"].includes(body))return 3;
-  if(["bus30","bus40","hoverSmallCargo","hoverCargo","heliTransport"].includes(body))return 4;
+  if(["van","camper","minibus","cabOverEngine","cabLongHood","hoverLarge","heliStandard"].includes(body)||isTractorBody(body))return 3;
+  if(["bus30","bus40","hoverSmallCargo","hoverCargo","heliTransport"].includes(body)||(isSemiTrailer(body)&&!isSemiFlatbed(body)))return 4;
   return ["midsize","sedan","luxury","wagon","pickup","trikeXL","hoverStandard","heliSmall"].includes(body)?2:0;
 }
 // The price and weight of one pod with its armor. A rocket pod is half the price and weight and has no armor.

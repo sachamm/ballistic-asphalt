@@ -2,7 +2,8 @@
 // Compendium 1990 pp. 31–33, 54–55, 64 and 79. Corners are weapon locations,
 // never extra armor faces. A hit through either plate reaches the same Item.
 import {isLongBody} from "./armor-locations.mjs";
-import {isBusBody,isTruckCab} from "./oversized.mjs";
+import {isBusBody,isTruckCab,isOversizedBody} from "./oversized.mjs";
+import {isSemiTrailer,isSemiFlatbed} from "./big-rigs.mjs";
 import {vehicleFamily} from "./vehicles.mjs";
 import {DROPPED_KINDS} from "./equipment.mjs";
 import {cloudStreamer} from "./smoke-rockets.mjs";
@@ -20,11 +21,11 @@ export const isCorner=mount=>Object.hasOwn(corners,mount);
 export const rearCorner=mount=>isCorner(mount)&&corners[mount].end==="rear";
 export const cornerLabel=mount=>`${corners[mount].end} ${corners[mount].side} corner`;
 export function cornerMounts(body,bed) {
-  if(!body||vehicleFamily(body)!=="car")return [];
-  return CORNERS.filter(mount=>rearCorner(mount)?!isTruckCab(body)||Boolean(bed):!isBusBody(body));
+  if(!body||vehicleFamily(body)!=="car"||isSemiFlatbed(body))return [];
+  return CORNERS.filter(mount=>rearCorner(mount)?!isTruckCab(body)||Boolean(bed):!isBusBody(body)&&!isSemiTrailer(body));
 }
 export function cornerErrors(items,body,bed) {
-  const used=new Map(),errors=[],limit=isBusBody(body)||isTruckCab(body)?4:2;
+  const used=new Map(),errors=[],limit=isOversizedBody(body)?4:2;
   for(const item of items) {
     const data=item.system??item,{mount}=data;
     if(item.type!=="weapon"||data.location==="cargo"||!isCorner(mount))continue;

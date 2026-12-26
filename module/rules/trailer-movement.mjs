@@ -162,10 +162,13 @@ export function towingBrakingConsequence(deceleration) {
   return {overbraked:true,crashTable:3,tireDamage:TOWING_OVERBRAKE_TIRE_DAMAGE};
 }
 
-// Compendium 1990 pp. 16, 59: maneuvers barred while towing a trailer.
-export function towingManeuverRefusal({towing=false,hitchArmor=0,kind="straight",baseDifficulty=0}={}) {
+// Compendium 1990 pp. 16, 18, 59, 62: maneuvers barred while towing a trailer or tractor-trailer rig.
+export function towingManeuverRefusal({towing=false,hitchArmor=0,fifthWheelGuard=0,kind="straight",baseDifficulty=0}={}) {
   if(!towing||kind==="straight")return "";
   if(kind==="bootlegger")return "A vehicle towing a trailer cannot perform a bootlegger reversal.";
+  if(fifthWheelGuard>0&&baseDifficulty>HITCH_ARMOR_MANEUVER_CAP) {
+    return `A fifth wheel guard prevents maneuvers with an unmodified difficulty above D${HITCH_ARMOR_MANEUVER_CAP} (this maneuver is D${baseDifficulty}).`;
+  }
   if(hitchArmor>0&&baseDifficulty>HITCH_ARMOR_MANEUVER_CAP) {
     return `Hitch armor prevents maneuvers with an unmodified difficulty above D${HITCH_ARMOR_MANEUVER_CAP} (this maneuver is D${baseDifficulty}).`;
   }
