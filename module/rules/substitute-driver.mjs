@@ -18,7 +18,8 @@ export function substituteOf(vehicle) {
 }
 const driverMember=vehicle=>(vehicle?.crew??[]).find(member=>member?.role==="driver");
 // The person at the controls: the substitute while one is recorded, else the assigned driver.
-export const controllerId=vehicle=>substituteOf(vehicle)?.person??driverMember(vehicle)?.actorId??"";
+export const seatedControllerId=vehicle=>substituteOf(vehicle)?.person??driverMember(vehicle)?.actorId??"";
+export const controllerId=vehicle=>vehicle?.autopilot?.engaged?"":seatedControllerId(vehicle);
 // A passenger can't use vehicle weapons, unless they took over the front controls.
 export const barredPassenger=(vehicle,id)=>(vehicle?.crew??[]).find(member=>member.actorId===id)?.role==="passenger"&&substituteOf(vehicle)?.person!==id;
 // A sidecar passenger fires only the sidecar's weapons, unless they took over the cycle ("any weapon").

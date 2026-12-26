@@ -577,6 +577,7 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
   if(items.some(item=>(item.system??item).weaponCover&&(item.system??item).location!=="cargo"&&!coverCandidate(item)))guardErrors.push("Fit concealment to one installed weapon that takes space.");
   const errors = [...shell.errors,...cornerErrors(items,body,bed),...guardErrors,...tankErrors,...(engine?.errors??[]),...guardSums.errors,...kingpinSums.errors,...rampSums.errors,...plateSums.errors,...jammerSums.errors];
   if(sleeperAreas > 0 && !isSleeperTractor(body))errors.push("Sleeper areas can only be allocated in a sleeper cab tractor.");
+  if(cycle&&!sidecar&&items.some(item=>{const part=item.system??item;return part.kind==="autopilot"&&part.location!=="cargo";}))errors.push("A motorcycle needs a sidecar for an autopilot.");
   // Doors in the back of a truck's cab lead into its bed (Compendium 1990 p. 61).
   if(cabDoors){if(!truck)errors.push("Only a truck's cab takes back doors.");else if(!bed)errors.push("Back doors in a cab need a load bed to open into.");else cost+=CAB_DOORS_COST;}
   if(gas&&!tanks)errors.push("A combustion engine needs an installed fuel tank.");
