@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {gearWorn} from "../rules/aquatic-gear.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {isAvCrossbow,isFireBomb} from "../rules/dueltrack-weapons.mjs";
 import {requireAllowedPreset} from "../rules/publications.mjs";
@@ -56,6 +57,7 @@ export async function personalEquipment(actor,action,payload,state,user) {
     if(item.system.storedIn||actor.items.some(other=>other.system.storedIn===item.id))throw new Error("Empty the backpack and retrieve this item before removing its record.");
     if(["personalBackpack","personalVest"].includes(item.system.kind)&&item.system.wearMode!=="carried")throw new Error("Carry this empty container before removing its record.");
     if(["tripodWeapon","tripodMagazine","tripodBattery","pedestrianDischarger"].includes(item.system.kind)&&item.system.wearMode!=="carried")throw new Error("Pick up this deployed tripod equipment before removing its record.");
+    if(gearWorn(item,actor.system))throw new Error("Take off worn water gear before removing it.");
     if(item.id===actor.system.wornArmor)throw new Error("Remove worn armor before removing its loadout record.");
     if(item.id===actor.system.wornFireSuit)throw new Error("Take off this fire suit before removing its loadout record.");
     if(item.system.personalVision&&item.system.wearMode==="worn")throw new Error("Remove this face equipment before removing its loadout record.");

@@ -460,6 +460,8 @@ export const PERSONAL_ENTRIES=[
     tripodWireMissile:[500,5,1,7,"3d6",1,2000],
     tripodWireMissileReload:[2000,3,1]
   }},
+  {publication:"catalog-2039-1989",page:30,rows:{lifeJacket:[75,2,1]}},
+  {publication:"catalog-2039-1989",page:31,rows:{divingGear:[400,3,1],armoredDivingGear:[1000,3,3]}},
   {publication:"catalog-2039-1989",page:38,rows:{
     derringer:[30,0,1,8,"2",2,1]
   }},

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {storageWeight,rotatingGun,SIDE_POSITIONS} from "./vehicle-mounts.mjs";
 import {suppressorPrice} from "./catalog-refits.mjs";
+import {foilErrors} from "./oversized-foils.mjs";
 import {chuteErrors} from "./drag-chute.mjs";
 import {sharedHardware} from "./shared-magazine.mjs";
 import {wheelSpecs,mismatchedAxle,splitAxles} from "./tire-fit.mjs";
@@ -341,7 +342,9 @@ export function construction(options) {
   fittings.push(...mount.fittings);
   errors.push(...mount.errors);
   const body=options.body??"midsize";
-  errors.push(...chuteErrors(options));
+  if((options.items??[]).some(item=>(item.system??item).kind==="torpedoDecoy"&&(item.system??item).location!=="cargo"&&
+    (vehicleFamily(body)!=="boat"||(item.system??item).mount!=="rear")))errors.push("Fit a floating decoy at a boat's stern.");
+  errors.push(...chuteErrors(options),...foilErrors(body,options.items??[]));
   errors.push(...crewSealErrors(options.items??[],body));
   const items=reserveFakeTurrets(options.items??[],body,options.trailerConversion,errors);
   const stats=vehicleConstruction({...options,items:fittings.length?[...items,...fittings]:items});

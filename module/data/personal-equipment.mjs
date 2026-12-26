@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {TANK_PHASES} from "../rules/aquatic-gear.mjs";
 // Numeric profiles: Classic (2014), p. 47. Names follow the item naming rule in docs/licensing.md.
 import {ANTIPERSONNEL_HAND_WEAPONS,HOLLOW_POINT_HAND_WEAPONS,ANTI_VEHICULAR_HAND_WEAPONS,antipersonnelProfile,hollowPointProfile,antiVehicularProfile} from "../rules/personal-rounds.mjs";
 const weapon=(name,ge,damage,toHit,cost,shots,ammoCost,vehicleEffect="none",extras={})=>({
@@ -119,6 +120,15 @@ PERSONAL_PRESETS.contactWire={name:"Contact wire",type:"component",img:"systems/
 PERSONAL_PRESETS.speargun=weapon("Speargun",2,"2",8,200,1,15,"none");
 PERSONAL_PRESETS.speargun.flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:47};
 PERSONAL_PRESETS.linedSpear={name:"Spear with line",type:"component",img:"systems/ballistic-asphalt/assets/weapon.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:47}}},system:{personal:true,kind:"personalShell",personalProfile:"speargun",clipType:"standard",cost:20,ge:1/3,ammunition:{value:1,max:1},durability:{value:1,max:1}}};
+for(const [key,name,cost,ge,page,kind,dp] of [
+  ["lifeJacket","Life jacket",75,2,30,"personalLifeJacket",1],
+  ["divingGear","Diving gear",400,3,31,"personalDivingGear",1],
+  ["armoredDivingGear","Armored diving gear",1000,3,31,"personalArmor",3]
+])PERSONAL_PRESETS[key]={name,type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",
+  flags:{"ballistic-asphalt":{source:{publication:"catalog-2039-1989",page}}},
+  system:{personal:true,kind,cost,ge,wearMode:"carried",durability:{value:dp,max:dp},
+    ...(page===31?{divingSet:true,airPhases:TANK_PHASES,leaking:false}:{}),
+    ...(kind==="personalArmor"?{armorProtection:"standard"}:{})}};
 PERSONAL_PRESETS.swimFins={name:"Swim fins",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:47}}},system:{personal:true,kind:"personalSwimFins",cost:50,ge:1,wearMode:"carried",durability:{value:1,max:1}}};
 // Compendium pp. 47-48: gyrosluggers (1 and 2 barrels) and under-rifle launchers (URGL/URGS).
 // Sold unloaded because shells/grenades are bought by type (just like grenadeLauncher).

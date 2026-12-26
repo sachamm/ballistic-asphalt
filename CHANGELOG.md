@@ -53,6 +53,10 @@
   2 GE, to-hit 7, unlimited ammo, 5" max range, −2 vs riot shields, blocked
   by vehicular armor, and armor-modified 1d6 stun/unconsciousness table).
 
+- Fit and armor bus airfoils, aim at individual foils, and track life jackets,
+  diving gear and leaking tanks on characters (2039 Update pp. 28, 30–31).
+  The floating decoy (p. 9) stays behind the existing boat gate.
+
 - Set each smoke or chaff rocket's distance before a fight, deploy or cut
   loose a rear drag chute, and connect automatic weapons to damage sensors
   or crew deadman switches (2036 Update pp. 14–15, 38 and 2038 Update p. 14).

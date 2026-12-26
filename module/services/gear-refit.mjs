@@ -27,6 +27,13 @@ export function fittingEffects(actor,plan) {
 // The sheet's quote must still match at the time of the order. Only the GM's fresh plan supplies
 // the item updates, difficulty and amount for the ledger.
 export async function refitGear(actor,order,state,user,roll,designFor,recalculate) {
+  if(!actor.system.initialized&&order.job==="configureAirfoils") {
+    assertRefitRequester(actor,user);
+    if(state.active)throw new Error("Fit airfoils between encounters.");
+    const plan=gearRefitPlan(actor.items.contents,actor.system,order,worldPublications(),designFor);
+    if(!await actor.update({items:fittingEffects(actor,plan)}))throw new Error("Airfoil changes were not saved.");
+    return plan.label;
+  }
   if(!actor.system.initialized&&order.job==="setRocketRange") {
     assertRefitRequester(actor,user);
     if(state.active)throw new Error("Set rocket distances between encounters.");

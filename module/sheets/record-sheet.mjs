@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {aquaticPanel} from "../services/aquatic-gear.mjs";
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",throwOutGrenade:"grenade-input",pickUpGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
@@ -213,6 +214,8 @@ import {jammerFitted,MISSILE_PHASES} from "../rules/guided-missiles.mjs";
 import {ATAD,ATAD_KIND,IFF_KIND,atadWeapon,atadConnected,atadCost} from "../rules/automatic-targeting.mjs";
 import {ignitionRows} from "./remote-ignition.mjs";
 import {booster,boosterMounts,remaining} from "../rules/rocket-boosters.mjs";
+import {FOIL_TARGETS} from "../rules/oversized-foils.mjs";
+import {foilPanel} from "../services/oversized-foils.mjs";
 import {isChute} from "../rules/drag-chute.mjs";
 import {triggerRows} from "../services/loss-triggers.mjs";
 import {rammingBomb,liveBomb} from "../rules/ramming-bomb.mjs";
@@ -604,6 +607,12 @@ function recordSheet(Base) {
         changeBackpack: function(event,target) {return this._command("changeBackpack",{itemId:target.dataset.itemId,mode:target.dataset.mode});},
         movePersonalStorage: function(event,target) {return this._command("movePersonalStorage",{itemId:target.dataset.itemId,packId:this._input(`pack-${target.dataset.itemId}`)});},
         changePortableKit: function(event,target) {return this._command("changePortableKit",{itemId:target.dataset.itemId,mode:target.dataset.mode});},
+        waterGear: function(event,target) {
+          const panel=target.closest("[data-water-gear]"),{job,itemId,mode}=target.dataset;
+          return this._command("waterGear",{job,itemId,mode,...(job==="time"?{
+            seconds:Number(panel.querySelector("[data-water-seconds]").value),
+            weather:panel.querySelector("[data-water-weather]").value}:{} )});
+        },
         changeSwimFins: function(event,target) {return this._command("changeSwimFins",{itemId:target.dataset.itemId,mode:target.dataset.mode});},
         attachUnderRifle: function(event,target) {return this._command("attachUnderRifle",{itemId:target.dataset.itemId,hostId:this._input(`urHost-${target.dataset.itemId}`)});},
         setupGyroShell: function(event,target) {return this._command("setupGyroShell",{shellType:this._input(`gyroShellType-${target.dataset.itemId}`)});},
@@ -792,6 +801,10 @@ function recordSheet(Base) {
         fireRockets: function(event,target) {
           const ids=[...target.closest("[data-rockets]").querySelectorAll("[data-ignite]:checked")].map(input=>input.value);
           return this._command("fireRockets",{person:this._input("firer"),ids});
+        },
+        configureAirfoils: function(event,target) {
+          const points=[...target.closest("[data-foils]").querySelectorAll("input")].map(input=>Number(input.value));
+          return this._orderFitting("configureAirfoils",{points,remove:target.dataset.remove==="true"});
         },
         operateChute: function(event,target) {
           return this._command("operateChute",{itemId:target.dataset.itemId,person:this._input("firer"),
@@ -1919,9 +1932,12 @@ function recordSheet(Base) {
       // first asynchronous base-render boundary, then replace this early binding
       // with the normal lifecycle listeners after the base render completes.
       this._recordEarlyListeners?.abort();const early=this._recordEarlyListeners=new AbortController();
-      // Both aiming menus share the same chute target. Populate them before
+      // Both aiming menus share the same external targets. Populate them before
       // replaying a saved aim so a rerender can preserve the selection.
       for(const menu of this.element.querySelectorAll('select[data-input="targetType"],select[data-input="personalTarget"]')) {
+        if(menu.options)for(const [index,value] of FOIL_TARGETS.entries()) {
+          if(![...menu.options].some(option=>option.value===value))menu.add(new Option("Airfoil "+(index+1)+" (-2)",value));
+        }
         if(menu.options&&![...menu.options].some(option=>option.value==="chute"))menu.add(new Option("Drag chute (packed -2, open +2)","chute"));
       }
       const renderedActions=new WeakMap();this._projectActionControls(renderedActions);
@@ -2176,7 +2192,7 @@ function recordSheet(Base) {
     async _orderFitting(job,payload) {
       const actor=this.document;
       const rangeOnly=job==="connectAtad"&&payload.connected&&atadConnected(actor.items.get(payload.itemId));
-      const catalog=["repackChute","setRocketRange","mountSide","unmountSide","protectAmmo","unprotectAmmo","cabOne","cabTwo","cabStandard","fitCamper","raiseElevation","fitSuppressor","removeSuppressor"].includes(job);
+      const catalog=["configureAirfoils","repackChute","setRocketRange","mountSide","unmountSide","protectAmmo","unprotectAmmo","cabOne","cabTwo","cabStandard","fitCamper","raiseElevation","fitSuppressor","removeSuppressor"].includes(job);
       if(catalog&&!actor.system.initialized)return this._command("refitGear",{...payload,job});
       if(!catalog&&(!actor.system.initialized||rangeOnly||(game.user.isGM&&this.element.querySelector("[data-gear-correction]")?.checked)))
         return this._command(job,payload);
@@ -2442,6 +2458,7 @@ function recordSheet(Base) {
             mounts:boosterMounts.map(value=>({value,selected:value===mount})),
             pods:["","left","right","top"].map(value=>({value,label:value||"Body",selected:value===podSide}))};
         }):[],
+        foils:vehicle&&this._rulesSupported&&inspector?foilPanel(document,worldPublications()):null,
         chutes:vehicle&&this._rulesSupported&&inspector?document.items.contents.filter(item=>isChute(item.system)&&item.system.durability.value>0)
           .map(({name,id,system})=>({name,id,status:system.chuteState,open:system.chuteState==="open",packed:system.chuteState==="packed"})):[],
         lossTriggers:vehicle&&this._rulesSupported&&inspector?triggerRows(document):[],
@@ -2529,6 +2546,7 @@ function recordSheet(Base) {
         explosivePending:(state.explosives??[]).filter(entry=>entry.actor===document.uuid).map(entry=>entry.trigger==="radio"?entry.name+" (radio)":entry.trigger==="wired"?`${entry.name}: wired (${entry.wireLength}" wire)`:`${entry.name}: ${entry.delay}-s timer (turn ${Math.floor(entry.detonatesAt/5)+1}, phase ${entry.detonatesAt%5+1})`).join("; "),
         grenadePending:(state.grenades??[]).filter(grenade=>grenade.actor===document.uuid).map(grenade=>{if(grenade.heldBy===document.uuid)return `${grenade.type}: in hand; goes off at the end of this phase`;const lands=grenade.fuse==="timer"?Math.min(grenade.landsAt,grenade.detonatesAt):grenade.landsAt;return `${grenade.type}: ${grenade.status}; lands turn ${Math.floor(lands/5)+1}, phase ${lands%5+1}; ${grenade.fuse==="impact"?"impact fuse":`timer ends turn ${Math.floor(grenade.detonatesAt/5)+1}, phase 5`}`;}).join("; "),
         hasPortableExtinguisher:document.type==="driver"&&document.items.some(item=>item.system.kind==="personalExtinguisher"),
+        aquatic:document.type==="driver"?aquaticPanel(document,state):null,
         personalPending:document.system.personalOperation?.encounter?`${Math.max(0,document.system.personalOperation.at-phaseStamp(state))} phases of ${document.system.personalOperation.kind==="portableKit"?(document.items.get(document.system.personalOperation.item)?.system.kind==="personalFieldRadio"?"changing the field radio":"changing the medical kit"):document.system.personalOperation.kind===SWIM_FINS_KIND?"changing swim fins":document.system.personalOperation.kind===GYRO_RELOAD_KIND?"reloading a gyroslugger":document.system.personalOperation.kind==="backpackStorage"?"backpack access":document.system.personalOperation.kind==="grenadeSetting"?"setting a grenade timer":document.system.personalOperation.kind==="grenadeBox"?"taking a grenade from cargo":document.system.personalOperation.kind==="ammoBoxMagazine"?"taking a magazine from cargo":"reloading"} remain; ${document.system.personalOperation.kind==="grenadeSetting"&&document.system.onFoot===false?"driving stays available, other actions are unavailable":"other actions are unavailable"}.`:null,
         ...(document.system.personalOperation?.kind===PEDESTRIAN_DISCHARGER_SETUP_OP&&document.system.personalOperation?.encounter?{personalPending:`${Math.max(0,document.system.personalOperation.at-phaseStamp(state))} phases of setting up a pedestrian discharger remain; other actions are unavailable.`}:{}),
         personalEffectRows:document.type==="driver"?Object.entries(effectDurations(document.system.personalEffects)).filter(([,phases])=>phases>0).map(([key,phases])=>({label:({unconscious:"Unconsciousness",stunned:"Vehicle / weapon controls disabled",blind:"Blindness",gasSevere:"Severe irritant exposure",gasMild:"Mild irritant exposure"})[key],seconds:phases/5})):[],

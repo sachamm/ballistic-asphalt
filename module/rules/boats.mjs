@@ -2,6 +2,7 @@
 // Pure rules for boats and personal watercraft (issue #28, Track C; Compendium 1990 pp. 12, 23-26, 29, 40, 65-68,
 // 78 and 87, written in our own words with every numeric value verified against the page images).
 // Nothing here reads Foundry globals. New bodies stay gated behind BOATS_OFFERED until live Foundry checks pass (#186).
+import {DECOY_PRESET} from "./torpedo-decoy.mjs";
 import {choice, clamp, die, finite, nonnegative} from "./validation.mjs";
 import {normalizeAngle} from "./geometry.mjs";
 import {crashModifier} from "./handling.mjs";
@@ -1220,6 +1221,7 @@ const boatWeapon = (page, name, damage, cost, weight, spaces, dp, extras = {}) =
 });
 
 export const BOAT_PRESETS = Object.freeze({
+  torpedoDecoy: DECOY_PRESET,
   bilgePump: boatComponent(67, "Bilge pump", "bilgePump", 500, 200, 1, 2),
   depthFinder: boatComponent(67, "Depth finder", "depthFinder", 500, 0, 0, 1),
   lifeRaft: boatComponent(68, "Inflatable life raft", "lifeRaft", 500, 25, 0, 2),
