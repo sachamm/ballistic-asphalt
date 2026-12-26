@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A falling vehicle can no longer change speed or maneuver, and its weapons
+  fire at -2 (Classic p. 16), as already in a jump flight. It moves straight on
+  at its speed until it lands, and goes over no edge again on the way down.
 - The "Campaign record review" entry in the system settings is gone. It was a
   read-only view of an unfinished campaign design that is no longer planned.
   Campaign play is unchanged, and records a world already holds are left as
