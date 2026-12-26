@@ -4057,13 +4057,15 @@ async function recoverSpin(actor,payload,state,user) {
   const said=`${actor.name}: spinout recovery at handling -6, ${target===0?"no roll needed":target===7?"impossible at this speed":`1d6 ${die}, target ${target}`}`;
   // The T-stop's own control dice come before the one write below.
   const {rotation}=tokenPose(token).pose,travel=ready().crash.travelHeading,facing=spinFacing(rotation,travel);
-  let outcome=null,special=null,extra=0;
+  let outcome=null,special=null,extra=0,spill=null;
   if(check.success&&facing==="sideways") {
     const difficulty=Math.ceil(speed/10),crashModifier=Math.ceil(speed/20);
     special={kind:"tStop",fromSpin:true,direction:spinTurn(rotation,travel),initialSpeed:speed,lost:0,difficulty,crashModifier,controlDifficulty:difficulty,travelHeading:travel,notBefore:phaseStamp(state)};
     // A blinded or substitute driver finds it harder, as with any maneuver.
     extra=blindedManeuverDifficulty({blinded:driverBlind(actor,state),maneuver:true})+substituteDifficulty(actor.system,true);
     outcome=await controlOutcome({...controlFacts(state,travel,token)(actor),crash:null},difficulty+extra,1,state,roll,{road:false,crashModifier});
+    // The T-stop is a maneuver: an overloaded open bed is checked at it (Compendium 1990 p. 61).
+    spill=await openBedSpill(actor,outcome.difficulty,roll,false);
   }
   if(JSON.stringify([ready().crash,actor.system.speed,tokenPose(token).pose])!==before)throw new Error("The vehicle changed while recovering from the spinout; try again.");
   const local=localState(actor,state),used=substituteOf(actor.system)?{controlsUsed:controlsUsedMark(actor.system,state)}:{};
@@ -4072,11 +4074,11 @@ async function recoverSpin(actor,payload,state,user) {
   if(check.success&&facing==="sideways") {
     Object.assign(turn,{special,specialAimBlocked:true,maneuvered:true});
     if(outcome.crash)Object.assign(turn,{special:null,crash:clone(outcome.crash),firePenalty:outcome.crash.firePenalty});
-    result=`the spin stops with the vehicle sideways, so it goes into a T-stop at D${special.difficulty}${extra?`+${extra}`:""}: ${outcome.summary}`;
+    result=`the spin stops with the vehicle sideways, so it goes into a T-stop at D${special.difficulty}${extra?`+${extra}`:""}: ${outcome.summary}${spill?.summary??""}`;
   } else if(check.success&&facing==="backward") {
     Object.assign(turn,{spinReverse:true,lastDirection:-1});result="the spin stops with the vehicle facing backward: it now moves in reverse";
   } else if(check.success){Object.assign(turn,{lastDirection:1});result="the spin stops and the vehicle drives on";}
-  await actor.update({"system.turnState":replace(turn),...(check.success?{"system.speed":facing==="backward"?-speed:speed}:{}),...(outcome?{"system.handling":outcome.update["system.handling"]}:{})});
+  await actor.update({"system.turnState":replace(turn),...(check.success?{"system.speed":facing==="backward"?-speed:speed}:{}),...(outcome?{"system.handling":outcome.update["system.handling"]}:{}),...(spill?.changes.length?{items:spill.changes}:{})});
   return `${said}: ${result}.`;
 }
 // Whether the assigned driver is out of it (killed, unconscious, stunned) or gone, not just busy.

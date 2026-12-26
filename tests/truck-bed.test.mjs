@@ -99,3 +99,16 @@ test("magazines packed with a cargo item count in the spaces it takes on the bed
   const report=await command("hazard",record,{difficulty:3});
   assert.match(report,/open bed 17 spaces over its safe load, 1d6 3 against 3: the load falls, 2d6 6 spaces may stay \(4 do\); fallen: Girders, Spare gun/);
 });
+
+test("in play a spin that ends sideways goes into a T-stop, and the bed is checked at it",async()=>{
+  // Sixty spaces is forty over: the load always falls. Six spaces may stay and the one sixty-space item cannot.
+  const record=await rig([["Girders",60]]);
+  const counter=scene.tokens.find(entry=>entry.actor===record);counter.rotation=90;
+  record.system.topSpeed=100;record.system.turnState.turnStartSpeed=30;
+  record.system.turnState.crash={kind:"spin",total:9,angle:90,direction:1,travelHeading:0,notBefore:0,started:true,deceleration:20,tireDamage:"0",firePenalty:null};
+  // The recovery needs a 4 at this speed, so every single die shows 4 here; two dice still total 6.
+  const Base=globalThis.Roll;globalThis.Roll=class extends Base{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=4;this.dice=[{results:[{result:4,active:true}]}];}return this;}};
+  let report;try{report=await command("recoverSpin",record,{tokenUuid:counter.uuid});}finally{globalThis.Roll=Base;}
+  assert.match(report,/goes into a T-stop at D3.*open bed 40 spaces over its safe load, 1d6 4 against 6: the load falls, 2d6 6 spaces may stay \(0 do\); fallen: Girders/);
+  assert.deepEqual(dropped(record),["Girders"]);
+});
