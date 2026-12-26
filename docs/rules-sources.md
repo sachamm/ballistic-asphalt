@@ -2787,7 +2787,12 @@ Readings taken in play (ours, decided under Sacha's standing instruction of 2026
     is no chance of stopping on the edge; the page gives neither for a
     landing. The edges the flight itself left stay under Sacha's ruling of
     2026-12-25 (ignored until the vehicle is clear). A vehicle that landed on
-    its top, or already has a corner or wheel record, is left to the GM.
+    its top, or already has a corner or wheel record, is left to the GM. An edge
+    is as long as it is drawn: a wheel is over it when the way to that wheel
+    from another wheel crosses the edge onto its drop side, so a wheel past
+    the end of an edge or beside the inner corner of a pit stays on the
+    ground, and the far wheel of a vehicle hanging over an outer corner is
+    off.
 
 ## Grenade foam, exposed rider, and destructible-object pure helpers
 

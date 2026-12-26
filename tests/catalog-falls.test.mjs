@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import {catalogAltitude,catalogFall,catalogLanding,isCatalogFall,readCatalogFlight} from "../module/rules/catalog-airborne.mjs";
 import {readAirborne} from "../module/rules/airborne.mjs";
 import {edgeFallsAt} from "../module/rules/catalog-flight.mjs";
-import {readEdgeWheels,traceWheelPositions} from "../module/rules/edges.mjs";
+import {positionsOverEdges,readEdgeWheels,traceWheelPositions} from "../module/rules/edges.mjs";
 import {splitTravel} from "../module/rules/fall-contact.mjs";
 import {airborneSummary} from "../module/sheets/airborne-status.mjs";
 import {edgeWheelsSummary} from "../module/sheets/edge-status.mjs";
@@ -302,4 +302,21 @@ test("landing askew and losing control keeps the crash that carried it, also whe
   const landing=await command("fallImpact",car,{fall,landingSlope:"0"});
   assert.match(landing,/skid retained over/);assert.doesNotMatch(landing,/it kept control/);
   assert.equal(car.system.turnState.crash?.total,99);
+});
+
+test("wheels over an edge at a landing are judged by what lies between them, not by an edge's whole line",()=>{
+  const wall=(id,a,b,normal)=>({id,height:1,a,b,normal});
+  const wheels=(x,y)=>({"rear-left":{x:x-0.2,y:y-0.2},"rear-right":{x:x+0.2,y:y-0.2},"front-left":{x:x-0.2,y:y+0.2},"front-right":{x:x+0.2,y:y+0.2}});
+  // The inner corner of a pit (its west and north rims): one wheel in the pit is one wheel off, not three.
+  const pit=[wall("west",{x:1,y:1},{x:1,y:3},{x:1,y:0}),wall("north",{x:1,y:1},{x:3,y:1},{x:0,y:1})];
+  assert.deepEqual(positionsOverEdges(pit,wheels(1.03,1.01)).map(entry=>entry.corner),["front-right"]);
+  // The outer corner of a ledge (its east and south rims): three wheels hang over it, the far one included.
+  const ledge=[wall("east",{x:1,y:0},{x:1,y:1},{x:1,y:0}),wall("south",{x:0,y:1},{x:1,y:1},{x:0,y:1})];
+  assert.deepEqual(positionsOverEdges(ledge,wheels(1.03,1.01)),[{corner:"rear-right",edge:"east"},{corner:"front-left",edge:"south"},{corner:"front-right",edge:"east"}]);
+  // Past the end of an edge, on the same ground as the rest: nothing is off.
+  assert.deepEqual(positionsOverEdges([wall("east",{x:1,y:0},{x:1,y:0.5},{x:1,y:0})],wheels(1,1)),[]);
+  // Square across one long edge: the two beyond it.
+  assert.deepEqual(positionsOverEdges([wall("east",{x:1,y:-5},{x:1,y:5},{x:1,y:0})],wheels(1,1)).map(entry=>entry.corner),["rear-right","front-right"]);
+  // Wholly beyond an edge, or wholly before it: no edge is under it.
+  assert.deepEqual(positionsOverEdges([wall("east",{x:1,y:-5},{x:1,y:5},{x:1,y:0})],wheels(3,1)),[]);
 });

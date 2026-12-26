@@ -41,7 +41,7 @@ export async function writeFalling(actor,value,message,also={}) {
 // `heightInches` is a rise, which no floor limits.
 const elevationOf=token=>{const value=token?.toObject?.(true)?.elevation??token?.elevation;return Number.isFinite(value)?value:0;};
 const markOf=token=>{const mark=(token?.toObject?.(true)?.flags??token?.flags)?.[ID]?.[LANDED];return mark&&typeof mark.id==="string"&&Number.isFinite(mark.feet)?mark:null;};
-// How far this fall's landing lowered the counter, in feet; 0 when it did not.
+// How far this fall's landing lowered the counter, in feet; 0 when it did not. Negative when a jump's landing raised it.
 export const landedFeet=(token,fall)=>{const mark=markOf(token);return mark&&mark.id===fall?.id?mark.feet:0;};
 export async function lowerCounter(token,record,name=token?.name??"The vehicle") {
   const drop=record.heightInches*15;

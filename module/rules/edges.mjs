@@ -152,16 +152,24 @@ export function traceWheelPositions({poses,length,width,family="car",reversed=fa
   }
   return {off:now,went,returned,fall};
 }
-// A vehicle that comes down from the air with an edge under it: the wheel positions over each edge that passes
-// between its wheels, as [{corner, edge}]. `points` are supportPoints'. An edge that does not pass between two of
-// its wheels is not under it, whichever side the vehicle stands on.
+// A vehicle that comes down from the air with an edge under it: the wheel positions over an edge, as
+// [{corner, edge}]. `points` are supportPoints'. Edges are segments, so each wheel is judged by what lies between
+// it and the others, never by which side of an edge's whole line it is on. Wheels with no edge between them stand
+// on the same ground. A group of wheels is over an edge when the way to it from another wheel crosses that edge
+// onto its drop side. So a wheel past the end of an edge, or beside the inner corner of a pit, is not counted,
+// and the far wheel of a vehicle hanging over an outer corner is.
 export function positionsOverEdges(edges,points) {
-  const names=Object.keys(points),off=[];
-  for(const edge of edges) {
-    if(!names.some((first,index)=>names.slice(index+1).some(second=>edgeCrossing(edge,points[first],points[second])!==0)))continue;
-    for(const corner of names)if(drop(edge,points[corner])>EPSILON&&!off.some(entry=>entry.corner===corner))off.push({corner,edge:edge.id});
+  const names=Object.keys(points),group=Object.fromEntries(names.map(name=>[name,name]));
+  const crossed=(first,second)=>edges.find(edge=>edgeCrossing(edge,points[first],points[second])!==0)??null;
+  for(const first of names)for(const second of names)if(first<second&&!crossed(first,second)){const from=group[second],to=group[first];for(const name of names)if(group[name]===from)group[name]=to;}
+  // The edge each group lies beyond, from any wheel outside it.
+  const over={},direct={};
+  for(const first of names)for(const second of names) {
+    if(group[first]===group[second])continue;
+    const edge=edges.find(entry=>edgeCrossing(entry,points[first],points[second])===1);
+    if(edge){over[group[second]]??=edge.id;direct[second]??=edge.id;}
   }
-  return off;
+  return names.filter(name=>over[group[name]]!==undefined).map(corner=>({corner,edge:direct[corner]??over[group[corner]]}));
 }
 // The saved record of wheel positions over an edge under that rule set: {scene, off: [{corner, edge}], stuck}.
 // `stuck`: the vehicle stopped on the edge when it would have fallen.
