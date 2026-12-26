@@ -138,7 +138,7 @@ import {specialPreview,specialStep} from "../rules/special-movement.mjs";
 import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
 import {startPedestrian,advancePedestrian,pedestrianAction} from "./pedestrians.mjs";
 import {pedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot,resting} from "../rules/pedestrians.mjs";
-import {cycleBalance,cycleDown,fallenRecord,FALLEN_REASON} from "../rules/fallen-cycle.mjs";
+import {cycleBalance,cycleDown,fallenRecord,markFallenRefusal,FALLEN_REASON} from "../rules/fallen-cycle.mjs";
 import {walkCycle} from "./walk-cycle.mjs";
 import {climb,dropKnockedOut,noteKnockedOut} from "./climbing.mjs";
 import {climbedFeet,climbRange,fieldGround,fieldReachesClimber,inWayOfClimb,lowestPoint,reachTo} from "./climb-height.mjs";
@@ -189,6 +189,7 @@ import {evenOut,maneuverRecord,sameManeuverRecord,poseSnapshot,tokenStamp,watchC
 import {fieldReachesLevel,fieldLevelData,levelsMeet} from "../rules/field-levels.mjs";
 import {ICE_DIFFICULTY,meltedIce} from "../rules/ice.mjs";
 import {isDischarger,dischargersLost,burstChargeOf,burstChargeOffset,chargeClearsOwnVehicle} from "../rules/dischargers.mjs";
+import {blastPartDamage} from "../rules/grenade-payloads.mjs";
 import {fallHeightFeet,firstMeeting,heightMeetsRange,heightsMeet,splitTravel,jumpHeightFeet,jumpTravel,vaultTravel,vehicleMet,PERSON_HEIGHT_FT} from "../rules/fall-contact.mjs";
 import {CLOUD_DEPTH_FT,vehicleHeightFeet} from "../rules/cloud-lines.mjs";
 import {SHOOT_OVER_MODIFIER,tumbleOf,turnedHeightFeet,vaultQuartersFlown} from "../rules/vehicle-heights.mjs";
@@ -1921,6 +1922,8 @@ function vehicleHitPlan(inputs,hit,rolls) {
   const exposure=openDoorDamage(onward,{open:inputs.open,area:hit.burst,dice:rolls.door??6});
   const armor=penetrateArmor({amount:exposure.armor,plastic:inputs.faces[side].plastic,metal:inputs.faces[side].metal,...rules,fireproofLess:fireproofLessFor(hit,inputs.armorType)});
   armor.remaining+=exposure.direct;
+  // A blast that leaves only a share for the parts inside (`partScale`; the close-defense charge, Compendium 1990 p. 85).
+  if(hit.partScale)armor.remaining=blastPartDamage(armor.remaining,hit.partScale);
   // A fireproof cooler or safe takes an incendiary round as fireproof armor does (Sacha, 2026-12-25): the round's
   // `fireproofLess` points are lost on reaching the box, unless fireproof armor already took them from this hit.
   const boxLess=fireproofLessFor(hit,inputs.armorType)>0&&inputs.faces[side].plastic>0&&exposure.armor>0?0:hit.fireproofLess??0;
@@ -3195,6 +3198,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   // In or out of an encounter: a stale record would otherwise hold its HC penalty (#209).
   if(action==="edgeCornerClear"){requireGM(user);return clearEdgeCorner(actor);}
   if(action==="edgeLandingClear"){requireGM(user);return clearEdgeLanding(actor);}
+  if(action==="cycleFallMark"){requireGM(user);return markCycleFallen(actor,state);}
   if(action==="purchaseArmor")return purchaseArmor(actor,payload,state,user,roll,(armor,sidecarArmor)=>designFor(actor,undefined,{armor,sidecarArmor}),()=>refreshInstalledPerformance(actor));
   if(action==="installArmor")return installArmor(actor,payload,state,user,roll,(armor,sidecarArmor)=>designFor(actor,undefined,{armor,sidecarArmor}),()=>refreshInstalledPerformance(actor));
   if(action==="magazine") {
@@ -3701,6 +3705,21 @@ async function settleStoppedCrash(actor,state) {
   await actor.update({"system.turnState.crash":null,"system.turnState.rollSide":0,"system.turnState.stopStamp":turn.stopStamp??phaseStamp(state)-1,...(rolled?{"system.turnState.rolledTo":replace(rolled)}:{})});
   return [`${actor.name} stops ${crash.kind==="vault"?"and its vault is over":crash.kind==="spin"?"spinning":rolled?rolled.side==="wheels"?`rolling, on its wheels${rolled.drivable?" and drivable":" but not drivable"}`:`rolling, on its ${rolled.side}`:"before it rolls"}`];
 }
+// The one write that puts a cycle down: the fall under its own id, the engine stopped.
+function saveCycleFall(actor,state) {
+  const id=foundry.utils.randomID();
+  return confirmedWrite(()=>actor.update({"system.turnState.fallenCycle":replace(fallenRecord(state,id)),"system.turnState.riderJumped":null,"system.turnState.crash":null,"system.ignition.running":false,"system.ignition.operation":replace({})}),()=>actor.system.turnState?.fallenCycle?.id===id);
+}
+// Sacha's ruling (2026-12-25): the GM can mark any cycle as fallen. It saves what a fall saves, so the refusals, the
+// pick-up and the GM's clear control treat it the same.
+async function markCycleFallen(actor,state) {
+  const refusal=markFallenRefusal({family:vehicleFamily(actor.system.design.body),vehicle:actor.system,offGround:offGround(actor.system.turnState)});
+  if(refusal)throw new Error(refusal);
+  const result=await saveCycleFall(actor,state);
+  // GM-only, so the reason goes straight back.
+  if(!result.saved)throw new Error(`The fall was not saved${result.error?` (${failureText(result.error)})`:": the cycle's record did not read back as fallen"}; try again.`);
+  return `${actor.name}: marked as fallen by the GM; its engine is stopped, and it can be picked up and restarted.`;
+}
 // Classic p. 45: a cycle that stops with nobody able to hold it up falls over, and its engine stalls. One write, so a
 // repeated phase end finds it already down.
 async function settleCycleBalance(actor,state) {
@@ -3708,8 +3727,7 @@ async function settleCycleBalance(actor,state) {
   const outcome=cycleBalance({family:vehicleFamily(actor.system.design.body),sidecar:sidecarAttached(actor),destroyed:actor.system.destroyed,offGround:offGround(turnState),speed:actor.system.speed,turnState,riders});
   if(!outcome)return [];
   if(outcome==="settled"){await actor.update({"system.turnState.fallenCycle":null,...(actor.system.speed===0?{"system.turnState.riderJumped":null}:{})});return [];}
-  const id=foundry.utils.randomID();
-  const result=await confirmedWrite(()=>actor.update({"system.turnState.fallenCycle":replace(fallenRecord(state,id)),"system.turnState.riderJumped":null,"system.turnState.crash":null,"system.ignition.running":false,"system.ignition.operation":replace({})}),()=>actor.system.turnState?.fallenCycle?.id===id);
+  const result=await saveCycleFall(actor,state);
   return [result.saved?`${actor.name} has nobody able to hold it up and falls over; it can be picked up and restarted`:`${actor.name} has nobody able to hold it up, but its fall was not saved; it is checked again at the next phase end`];
 }
 // Facing backward after a recovered spin, faster than it can reverse: at least 5 mph slower each turn until under that.
@@ -5639,7 +5657,7 @@ function resolveDrop(actor,shot,{port,portDamage,mix=null},state) {
   // its blast is rolled and queued once with the other grenades. Its id holds no random part: a retry adds nothing.
   if(shot.charge) {
     const stamp=phaseStamp(state);
-    const grenade={id:`${state.id}:${weapon.uuid}:${state.turn}:${state.phase}:charge`,actor:actor.uuid,scene:token.parent.id,...levelRecord(token),type:shot.charge,fuse:"timer",status:"landed",placed:true,activatedAt:stamp,landsAt:stamp,detonatesAt:stamp,position:{x:center.x,y:center.y},charge:weapon.id,...(chargeClearsOwnVehicle(shot.mount)?{clearOf:token.uuid}:{})};
+    const grenade={id:`${state.id}:${weapon.uuid}:${state.turn}:${state.phase}:charge`,actor:actor.uuid,scene:token.parent.id,...levelRecord(token),type:shot.charge,fuse:"timer",status:"landed",placed:true,activatedAt:stamp,landsAt:stamp,detonatesAt:stamp,position:{x:center.x,y:center.y},charge:weapon.id,mount:shot.mount,own:token.uuid,...(chargeClearsOwnVehicle(shot.mount)?{clearOf:token.uuid}:{})};
     return {weapon,patch,cost:0,hits:[],fields:[],grenade,report:()=>`${actor.name}, ${weapon.name}: the charge on the ${shot.mount} goes off; its burst resolves at the end of this phase; ammunition ${weapon.system.ammunition.value}.`};
   }
   if(shot.airborne)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${fieldName} dropped from the airborne vehicle has no effect; no field placed, shot used; ammunition ${weapon.system.ammunition.value}.`};

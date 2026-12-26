@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Sheet text for a corner recorded over a scene edge (#209).
 import {rolledReason} from "../rules/crash-endings.mjs";
-import {cycleDown,FALLEN_REASON} from "../rules/fallen-cycle.mjs";
+import {cycleDown,markFallenRefusal,FALLEN_REASON} from "../rules/fallen-cycle.mjs";
 import {readEdgeCorner} from "../rules/edges.mjs";
 import {readEdgeSlide} from "../rules/edge-drops.mjs";
 
@@ -12,6 +12,10 @@ export function edgeCornerSummary(value) {
   if(!record)return null;
   return `The ${record.corner} corner is over an edge (Wall ${record.edge}): HC -2 and handling no better than -6 until it is back over ground.`;
 }
+
+// Whether the GM is offered the control that marks a cycle as fallen: a cycle not already down, rolled, upside down or
+// destroyed. Moving or in the air, the control stays and the command gives the reason.
+export const cycleFallMarkOffered=(family,system)=>markFallenRefusal({family,vehicle:{...system,speed:0}})===null;
 
 // After an edge drop's landing: upside down, and any slide still slowing it.
 export function edgeLandingSummary(turnState) {

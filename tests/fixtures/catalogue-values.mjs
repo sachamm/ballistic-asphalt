@@ -261,6 +261,7 @@ export const VEHICLE_ENTRIES=[
     smokeDischarger:[50,5,0,1,7,"0",1,0,0],
     tearGasDischarger:[75,5,0,1,7,"0",1,0,0],
     dartDischarger:[50,5,0,1,7,"1d6",1,0,0],
+    closeDefenseDischarger:[100,5,0,1,7,"1d6",1,0,0],
     flameCloudDischarger:[150,5,0,1,7,"0",1,0,0]
   }},
   {publication:"compendium-2e-1990",page:86,rows:{

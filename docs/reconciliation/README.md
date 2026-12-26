@@ -75,7 +75,7 @@ In this order, because each step unlocks more entries than the next. Page refere
    their 2 by 1 inch counter, the two ice dispensers with their ice patch, and the gas streamer with its three loads (p. 79). Seven
    one-shot dischargers are entered with their per-facing limit and their loss when the facing is hit (p. 85).
    The flame cloud streamer and discharger came with step 7. The flechette charge is entered as a
-   burst at its facing. Not entered: the point-defense charge.
+   burst at its facing, and the point-defense charge as the close-defense discharger.
 5. **Protection of single parts:** component armor (p. 85) and fire insulation (p. 86) are entered for weapons and the
    power plant, insulation for fuel tanks too, and armored hubs (p. 85) for wheels that face a side and, in pairs,
    for a cycle's wheels. Decoy shrouds and decoy hubs (p. 86) are entered. Not built: metal hubs.

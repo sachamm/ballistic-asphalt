@@ -16,7 +16,7 @@ export const FOAM_GRENADE = Object.freeze({
 });
 
 export const RIDER_KINDS = Object.freeze(["cycle", "openTop", "enclosedBreached", "enclosedIntact"]);
-export const STRUCTURAL_BLAST_PAYLOADS = Object.freeze(["fragmentation", "thermal", "smokeFire"]);
+export const STRUCTURAL_BLAST_PAYLOADS = Object.freeze(["fragmentation", "thermal", "smokeFire", "closeDefense"]);
 // The one test of whether a measured distance is within a blast radius. Scene
 // distances carry floating-point error, so a target measured at exactly the
 // radius may come out a hair over it; this tolerance keeps it in reach, and

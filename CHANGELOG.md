@@ -347,6 +347,13 @@
   them on a 1 or 2 on one die. Hits adding up to 5 points disperse the field.
 - Glow paint bags for the paint bag launcher (Compendium, second edition,
   1990, p. 80), for worlds that allow them.
+- Close-defense discharger (Compendium, second edition, 1990, p. 85), for
+  worlds that allow it, as Sacha ruled on 2026-12-25. Its charge bursts at
+  its facing at the end of the phase it is fired in: one die to everyone on
+  foot and to the armor of every vehicle within 1 inch, its own included.
+  Tires within 1 inch, and the parts behind armor the burst gets through,
+  take half, rounded up. Its own tires are spared unless it was fired from
+  the underbody.
 - Dart-burst discharger (Compendium, second edition, 1990, p. 85), for
   worlds that allow it. Its charge bursts at its facing at the end of the
   phase it is fired in: one die to each person on foot and each exposed
