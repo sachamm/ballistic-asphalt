@@ -117,7 +117,7 @@ test("every service-owned refusal the sheet explains is still raised by the fire
   const start=service.indexOf("function aimShot("),end=service.indexOf("async function rollShot(");
   assert.ok(start>=0&&end>start,"aimShot is located");
   const fire=service.slice(start,end);
-  for(const reason of ["Fire hand weapons from their character's personal loadout.","Install this weapon before firing it.","Split grouped weapons into individual records before firing them.","Use the grenade launcher firing action to launch mixed grenade rounds.","A weapon on a sidecar cannot fire while the sidecar is detached.","This weapon fires automatically at its scheduled time.","This pod has no live rockets; replace it.","This maneuver prevents aimed fire until the vehicle stops.","The crash prevents aimed fire this turn."])
+  for(const reason of ["Fire hand weapons from their character's personal loadout.","Install this weapon before firing it.","Split grouped weapons into individual records before firing them.","Use the grenade launcher firing action to launch mixed grenade rounds.","A detached sidecar's weapons cannot fire.","This weapon fires automatically at its scheduled time.","This pod has no live rockets; replace it.","This maneuver prevents aimed fire until the vehicle stops.","The crash prevents aimed fire this turn."])
     assert.ok(fire.includes(reason),`aimShot no longer raises: ${reason}`);
   for(const call of ["requireWeaponPower(actor,data)","requireWeaponMount(actor.items.contents,data)","spendShot("])assert.ok(fire.includes(call),call);
   // The beam power refusal is shared: the service raises the text the rules module holds (#28).

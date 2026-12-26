@@ -24,7 +24,7 @@ export function vehicleWeaponFireBlocker({weapon,items=[],vehicle,state}) {
   if(data.location==="cargo")return blocker("Install this weapon before firing it.","Install it in a weapon mount between encounters.");
   if((data.quantity??1)!==1)return blocker("Split grouped weapons into individual records before firing them.","Each installed weapon needs its own record.");
   if(data.kind==="grenadeLauncher")return blocker("Use the grenade launcher firing action to launch mixed grenade rounds.");
-  if(data.onSidecar&&(!vehicle.design?.sidecar||!vehicle.sidecar?.attached))return blocker("A weapon on a sidecar cannot fire while the sidecar is detached.","Only weapons on an attached sidecar can fire.");
+  if(data.onSidecar&&(!vehicle.design?.sidecar||!vehicle.sidecar?.attached))return blocker("A detached sidecar's weapons cannot fire.","Only weapons on an attached sidecar can fire.");
   if(data.automatic)return blocker("This weapon fires automatically at its scheduled time.","Choose Stop auto to aim and fire it by hand.");
   const energy=data.kind==="laser";
   if(energy&&!beamPowerWorking(items))return blocker(...beamPowerRefusal(items));
