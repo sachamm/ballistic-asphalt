@@ -11078,8 +11078,7 @@ recommendation on edge cases.*
 **Not built, before a truck can be offered.**
 - The open bed's die at the hazard of a landing from a jump or a fall: a landing resolves its hazards in its own
   write (jumping and catalog jumps), which does not carry dropped cargo yet.
-- The tipping bed's raising and lowering, and the armored box on an open bed (weapons on an open bed are
-  refused until then).
+- The armored box on an open bed (weapons on an open bed are refused until then).
 - Weapon pods on a cab or a bed, and a check of every other accessory against a truck (bunks among them).
 - The designer and sheet controls, and the paid services for a truck's tires, plant and bed.
 
@@ -11131,6 +11130,30 @@ standing instruction of 2026-12-25 on edge cases.
      does to it, is left to the GM for now: counters for dropped cargo are not built (issue #593).
 203. *Doors in the back of a cab* are a price on a truck with a bed, with no weight and no space. They are
      allowed with a tank bed, which the page only advises against. No rule in play reads them.
+
+## A truck's tipping bed in play, December 26, 2026 (Issue #28)
+
+Compendium 1990 p. 61. Trucks stay unoffered (`TRUCKS_OFFERED`). The readings below were decided under Sacha's
+standing instruction of 2026-12-25 on edge cases.
+
+Rules: `module/rules/tipping-bed.mjs`. Service: `module/services/tipping-bed.mjs`. Tests: `tests/truck-tipper.test.mjs`.
+
+204. *Controls and firing action.* Raising, lowering or stopping a tipping bed (`tipBed`) takes the operator's
+     firing action for the turn. Duplicate controls in the cab can be used by an able cab crew member (not a barred
+     passenger) while moving or stopped; controls on either side of the bed can be used by any conscious, standing,
+     non-stunned character on foot standing in an adjacent square beside the left or right side of the bed (the rear
+     two-thirds of the truck's counter) while the truck is stationary on the ground.
+205. *Seven turns up, five turns down.* The bed's height is tracked in integer ticks out of 35 (`lcm(7, 5)`): each
+     turn raising adds 5 ticks (7 turns from flat to full height) and each turn lowering removes 7 ticks (5 turns
+     from full height to flat), so reversing partway stays strictly proportional with no rounding drift.
+206. *Two seconds to spill, ten seconds to empty.* Once the bed reaches the height of two turns of raising (10/35)
+     at the end of turn 2, loose cargo starts spilling; over the next eight turns spent at or above that angle
+     (turns 3 through 10), whole loose cargo items (`insideCargo`, leaving fixed weapons untouched) are marked
+     `dropped` in proportion to elapsed spill turns until every remaining loose item is gone at 10 seconds. Lowering
+     below 10/35 pauses spilling; lowering to flat clears the bed state.
+207. *Dumped cargo counter.* After the phase-5 update confirms the dumped cargo is marked dropped, one obstacle
+     Region is placed behind the truck for that turn's dump via `droppedObstacle` / `placeDroppedObstacle` (#593),
+     with a GM fallback notice if placement fails or the truck is airborne.
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
