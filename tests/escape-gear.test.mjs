@@ -8,36 +8,8 @@ import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {PUBLICATIONS, publicationSettingKey} from "../module/rules/publications.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {equipmentGateFor, isSpecialActionAllowed, auditEquipmentPresets} from "../module/rules/equipment-gating.mjs";
-import {
-  EJECTION_CLIMB_PHASES,
-  EJECTION_CLIMB_TO_HIT_MOD,
-  EJECTION_DELAY_PHASES,
-  EJECTION_FALL_DAMAGE_FORMULA,
-  EJECTION_REPLACEMENT_COST,
-  HANG_GLIDER_BASE_SPEED,
-  HANG_GLIDER_HC,
-  HANG_GLIDER_MIN_LAUNCH_FEET,
-  HANG_GLIDER_STALL_SPEED,
-  HANG_GLIDER_TURBULENCE_HAZARD,
-  MEMORY_SCAN_EXTRA_DAMAGE_LIMIT,
-  PARACHUTE_DESCENT_PER_TURN,
-  PARACHUTE_TO_HIT_MOD,
-  advanceEscapeFlight,
-  applyGliderHazard,
-  ejectionReplacementCost,
-  ejectionSeatBodyRefusal,
-  ejectionSeatErrors,
-  ejectionSeatTriggerPlan,
-  escapeTargetModifier,
-  hangGliderLaunch,
-  helicopterTurbulenceHazard,
-  memoryScanUnreadable,
-  parachuteLandingDamage,
-  planEjectionSeatAssignment,
-  planHangGliderMove,
-  startEscapeClimb,
-  topArmorLostToEjection
-} from "../module/rules/escape-gear.mjs";
+import * as eg from "../module/rules/escape-gear.mjs";
+const {advanceEscapeFlight, applyGliderHazard, ejectionSeatBodyRefusal, ejectionSeatErrors, ejectionSeatTriggerPlan, escapeTargetModifier, hangGliderLaunch, helicopterTurbulenceHazard, memoryScanUnreadable, parachuteLandingDamage, planEjectionSeatAssignment, planHangGliderMove, startEscapeClimb, topArmorLostToEjection} = eg;
 import {reopened} from "./support/data-model.mjs";
 import {execute, encounter, phaseKey} from "../module/services/gameplay.mjs";
 import {resetGameplay, driver, vehicle, token, scene, command, saved} from "./support/gameplay-fixture.mjs";
@@ -66,28 +38,12 @@ beforeEach(() => {
 });
 
 test("escape gear presets, costs, weights, spaces, and gating match Compendium pp. 85-86 while keeping Classic ejectionSeat gated", () => {
-  assert.deepEqual(
-    [PRESETS.ejectionSeat.system.cost, PRESETS.ejectionSeat.system.weight, PRESETS.ejectionSeat.system.spaces, PRESETS.ejectionSeat.system.escapeMode],
-    [500, 100, 0, "glider"]
-  );
-  assert.deepEqual(
-    [PRESETS.ejectionSeatNoGlider.system.cost, PRESETS.ejectionSeatNoGlider.system.weight, PRESETS.ejectionSeatNoGlider.system.spaces, PRESETS.ejectionSeatNoGlider.system.escapeMode],
-    [400, 100, 0, "none"]
-  );
-  assert.deepEqual(
-    [PRESETS.ejectionSeatParachute.system.cost, PRESETS.ejectionSeatParachute.system.weight, PRESETS.ejectionSeatParachute.system.spaces, PRESETS.ejectionSeatParachute.system.escapeMode],
-    [500, 100, 0, "parachute"]
-  );
-  assert.deepEqual(
-    [PRESETS.hangGlider.system.cost, PRESETS.hangGlider.system.weight, PRESETS.hangGlider.system.spaces],
-    [500, 60, 1]
-  );
-  assert.deepEqual(
-    [PERSONAL_PRESETS.hangGlider.system.cost, PERSONAL_PRESETS.hangGlider.system.ge, PERSONAL_PRESETS.hangGlider.system.weight, PERSONAL_PRESETS.hangGlider.system.spaces],
-    [500, 1, 60, 1]
-  );
-
-  // Classic ejectionSeat action stays gated for Classic presets, while Compendium seats expose configure/fire actions.
+  const row = p => [p.cost, p.weight, p.spaces, p.escapeMode];
+  assert.deepEqual(row(PRESETS.ejectionSeat.system), [500, 100, 0, "glider"]);
+  assert.deepEqual(row(PRESETS.ejectionSeatNoGlider.system), [400, 100, 0, "none"]);
+  assert.deepEqual(row(PRESETS.ejectionSeatParachute.system), [500, 100, 0, "parachute"]);
+  assert.deepEqual([PRESETS.hangGlider.system.cost, PRESETS.hangGlider.system.weight, PRESETS.hangGlider.system.spaces], [500, 60, 1]);
+  assert.deepEqual([PERSONAL_PRESETS.hangGlider.system.cost, PERSONAL_PRESETS.hangGlider.system.ge, PERSONAL_PRESETS.hangGlider.system.weight, PERSONAL_PRESETS.hangGlider.system.spaces], [500, 1, 60, 1]);
   assert.equal(isSpecialActionAllowed("gun", "ejectionSeat").allowed, false);
   assert.equal(isSpecialActionAllowed("gun", "ejectionSeat").blocker, null);
   for (const key of ["ejectionSeat", "ejectionSeatNoGlider", "ejectionSeatParachute"]) {
@@ -102,104 +58,58 @@ test("ejection seat construction and assignment rules enforce body eligibility a
   assert.match(ejectionSeatBodyRefusal("midsize", true), /Sidecars/);
   assert.match(ejectionSeatBodyRefusal("heliSmall"), /Helicopters/);
   assert.equal(ejectionSeatBodyRefusal("midsize"), "");
-
-  const cycleBuild = construction({body: "cycleHeavy", plant: "cycle4", wheels: 2, items: [PRESETS.ejectionSeat]});
-  assert.ok(cycleBuild.errors.some(e => /Cycles/.test(e)));
-
+  assert.ok(construction({body: "cycleHeavy", plant: "cycle4", wheels: 2, items: [PRESETS.ejectionSeat]}).errors.some(e => /Cycles/.test(e)));
   const seatA = {id: "s1", type: "component", system: {...PRESETS.ejectionSeat.system, location: "equipment", assignedCrew: "p1"}};
   const seatB = {id: "s2", type: "component", system: {...PRESETS.ejectionSeat.system, location: "equipment", assignedCrew: "p1"}};
   assert.ok(ejectionSeatErrors([seatA, seatB], "midsize").some(e => /at most one ejection seat/.test(e)));
-
   const crew = [{actorId: "p1", role: "driver"}, {actorId: "p2", role: "gunner"}];
   assert.throws(() => planEjectionSeatAssignment([seatA, seatB], crew, {body: "midsize"}, {itemId: "s2", person: "p1"}), /already has an assigned ejection seat/);
-  const assigned = planEjectionSeatAssignment([seatA, seatB], crew, {body: "midsize"}, {itemId: "s2", person: "p2"});
-  assert.deepEqual(assigned.update, {"system.assignedCrew": "p2"});
+  assert.deepEqual(planEjectionSeatAssignment([seatA, seatB], crew, {body: "midsize"}, {itemId: "s2", person: "p2"}).update, {"system.assignedCrew": "p2"});
 });
 
 test("pure rules: climb, transitions, parachute landing math, cloning scan limit, hang glider stall/maneuvers/updrafts, and helicopter turbulence", () => {
-  assert.equal(EJECTION_DELAY_PHASES, 3);
-  assert.equal(EJECTION_CLIMB_PHASES, 10);
-  assert.equal(EJECTION_CLIMB_TO_HIT_MOD, -6);
-  assert.equal(PARACHUTE_TO_HIT_MOD, -2);
-  assert.equal(PARACHUTE_DESCENT_PER_TURN, 1);
-  assert.equal(EJECTION_REPLACEMENT_COST, 300);
-  assert.equal(EJECTION_FALL_DAMAGE_FORMULA, "3d6+3");
-  assert.equal(MEMORY_SCAN_EXTRA_DAMAGE_LIMIT, 10);
-
-  // Climbing -> glider transition after 10 phases at 1"/phase.
+  assert.deepEqual(
+    [eg.EJECTION_DELAY_PHASES, eg.EJECTION_CLIMB_PHASES, eg.EJECTION_CLIMB_TO_HIT_MOD, eg.PARACHUTE_TO_HIT_MOD, eg.PARACHUTE_DESCENT_PER_TURN, eg.EJECTION_REPLACEMENT_COST, eg.EJECTION_FALL_DAMAGE_FORMULA, eg.MEMORY_SCAN_EXTRA_DAMAGE_LIMIT],
+    [3, 10, -6, -2, 1, 300, "3d6+3", 10]
+  );
   let flight = startEscapeClimb({encounter: "enc", now: 10, escapeMode: "glider", heading: 90, baseAltitude: 0});
   assert.equal(escapeTargetModifier({escapeFlight: flight}), -6);
-  for (let p = 11; p <= 19; p++) {
-    const step = advanceEscapeFlight(flight, {now: p});
-    flight = step.flight;
-    assert.equal(step.event, null);
-  }
-  assert.equal(flight.altitude, 9);
-  assert.equal(flight.climbPhasesLeft, 1);
+  for (let p = 11; p <= 19; p++) { const step = advanceEscapeFlight(flight, {now: p}); flight = step.flight; assert.equal(step.event, null); }
+  assert.deepEqual([flight.altitude, flight.climbPhasesLeft], [9, 1]);
   const done = advanceEscapeFlight(flight, {now: 20});
-  assert.equal(done.event, "transitionGlider");
-  assert.equal(done.flight.mode, "glider");
-  assert.equal(done.flight.altitude, 10);
-  assert.equal(done.flight.speed, HANG_GLIDER_BASE_SPEED);
-  assert.equal(done.flight.handling, HANG_GLIDER_HC);
-  assert.equal(done.flight.heading, 90);
-  assert.equal(escapeTargetModifier({escapeFlight: done.flight}), 0);
+  assert.deepEqual([done.event, done.flight.mode, done.flight.altitude, done.flight.speed, done.flight.handling, done.flight.heading, escapeTargetModifier({escapeFlight: done.flight})], ["transitionGlider", "glider", 10, eg.HANG_GLIDER_BASE_SPEED, eg.HANG_GLIDER_HC, 90, 0]);
 
-  // Parachute descent & landing damage: 1d6 - 4 - priorLandings (min 0).
-  assert.equal(parachuteLandingDamage({die: 6, priorLandings: 0}), 2);
-  assert.equal(parachuteLandingDamage({die: 6, priorLandings: 1}), 1);
-  assert.equal(parachuteLandingDamage({die: 6, priorLandings: 2}), 0);
-  assert.equal(parachuteLandingDamage({die: 4, priorLandings: 0}), 0);
-  assert.equal(memoryScanUnreadable(-10), false);
-  assert.equal(memoryScanUnreadable(-11), true);
+  assert.deepEqual([parachuteLandingDamage({die: 6, priorLandings: 0}), parachuteLandingDamage({die: 6, priorLandings: 1}), parachuteLandingDamage({die: 6, priorLandings: 2}), parachuteLandingDamage({die: 4, priorLandings: 0})], [2, 1, 0, 0]);
+  assert.deepEqual([memoryScanUnreadable(-10), memoryScanUnreadable(-11)], [false, true]);
 
-  // Hang glider launch requires >= 50 ft.
   assert.throws(() => hangGliderLaunch({altitudeFeet: 45, heading: 0, encounter: "enc", now: 5}), /at least 50 feet/);
   const glider = hangGliderLaunch({altitudeFeet: 60, heading: 180, encounter: "enc", now: 5});
-  assert.equal(glider.altitude, 4);
-  assert.equal(glider.speed, 20);
-  assert.equal(glider.handling, 2);
-
-  // Maneuver rules: Veer and Drift allowed; Rotate refused; climb needs updraft; stall at 15 mph forces dive.
+  assert.deepEqual([glider.altitude, glider.speed, glider.handling], [4, 20, 2]);
   assert.throws(() => planHangGliderMove(glider, {maneuver: "rotate", difficulty: 2}), /Rotate/);
   assert.throws(() => planHangGliderMove(glider, {maneuver: "straight", altitudeChange: 0.25, updraft: 0}), /updraft/);
   const climbed = planHangGliderMove(glider, {maneuver: "straight", altitudeChange: 0.25, updraft: 0.5});
-  assert.equal(climbed.flight.altitude, 4.25);
-  assert.equal(climbed.sacrificedForward, 0.5);
-
+  assert.deepEqual([climbed.flight.altitude, climbed.sacrificedForward], [4.25, 0.5]);
   const veered = planHangGliderMove(glider, {maneuver: "veer", difficulty: 2, headingChange: 30});
-  assert.equal(veered.flight.handling, 0);
-  assert.equal(veered.flight.heading, 210);
+  assert.deepEqual([veered.flight.handling, veered.flight.heading], [0, 210]);
+  assert.equal(planHangGliderMove(glider, {maneuver: "drift", difficulty: 1}).flight.handling, 1);
 
-  const drifted = planHangGliderMove(glider, {maneuver: "drift", difficulty: 1});
-  assert.equal(drifted.flight.handling, 1);
-
-  const stalledGlider = {...glider, speed: HANG_GLIDER_STALL_SPEED, stalled: true};
+  const stalledGlider = {...glider, speed: eg.HANG_GLIDER_STALL_SPEED, stalled: true};
   assert.throws(() => planHangGliderMove(stalledGlider, {maneuver: "straight", altitudeChange: 0}), /stalled.*must immediately dive/i);
   const dived = planHangGliderMove(stalledGlider, {maneuver: "dive", altitudeChange: -1, forwardDistance: 1});
-  assert.equal(dived.flight.speed, 25);
-  assert.equal(dived.flight.stalled, false);
-  assert.equal(dived.maneuverDifficulty, 0);
+  assert.deepEqual([dived.flight.speed, dived.flight.stalled, dived.maneuverDifficulty], [25, false, 0]);
   const fastDive = planHangGliderMove({...glider, speed: 50}, {maneuver: "dive", altitudeChange: -1, forwardDistance: 2, phase: 1});
-  assert.equal(fastDive.flight.speed, 60);
-  assert.equal(fastDive.maneuverDifficulty, 1);
+  assert.deepEqual([fastDive.flight.speed, fastDive.maneuverDifficulty], [60, 1]);
 
-  // Overhead helicopter rotor wash turbulence hazard (Compendium p. 86 & p. 73).
   assert.equal(helicopterTurbulenceHazard({helicopterBody: "heliOneMan", heliPos: {x: 0, y: 0}, heliAltitude: 5, gliderPos: {x: 0, y: 0}, gliderAltitude: 4}).triggered, false);
   const smallHit = helicopterTurbulenceHazard({helicopterBody: "heliSmall", heliPos: {x: 0.5, y: 0}, heliAltitude: 6, gliderPos: {x: 0, y: 0}, gliderAltitude: 4});
-  assert.equal(smallHit.triggered, true);
-  assert.equal(smallHit.difficulty, HANG_GLIDER_TURBULENCE_HAZARD);
+  assert.deepEqual([smallHit.triggered, smallHit.difficulty], [true, eg.HANG_GLIDER_TURBULENCE_HAZARD]);
   assert.equal(helicopterTurbulenceHazard({helicopterBody: "heliSmall", heliPos: {x: 0, y: 0}, heliAltitude: 7, gliderPos: {x: 0, y: 0}, gliderAltitude: 4}).triggered, false);
   const stdHit = helicopterTurbulenceHazard({helicopterBody: "heliStandard", heliPos: {x: 1, y: 0}, heliAltitude: 8, gliderPos: {x: 0, y: 0}, gliderAltitude: 4});
-  assert.equal(stdHit.triggered, true);
-  assert.equal(stdHit.difficulty, 6);
+  assert.deepEqual([stdHit.triggered, stdHit.difficulty], [true, 6]);
   const hazarded = applyGliderHazard(glider, {difficulty: 6});
-  assert.equal(hazarded.flight.handling, -4);
-  assert.equal(hazarded.control.rollRequired, false, "at 20 mph, handling -4 is still safe on the Control Table");
+  assert.deepEqual([hazarded.flight.handling, hazarded.control.rollRequired], [-4, false]);
   const hazardedFast = applyGliderHazard({...glider, speed: 40}, {difficulty: 6});
-  assert.equal(hazardedFast.flight.handling, -4);
-  assert.equal(hazardedFast.control.rollRequired, true, "at 40 mph, handling -4 requires a control roll");
-  assert.equal(hazardedFast.control.target, 2);
+  assert.deepEqual([hazardedFast.flight.handling, hazardedFast.control.rollRequired, hazardedFast.control.target], [-4, true, 2]);
 });
 
 test("end-to-end ejection seat: 3-phase unabortable delay even if unconscious, top armor lost except turret, 10-phase climb, glider transition, and $300 replacement", async () => {
@@ -544,12 +454,12 @@ test("codex review regressions: movement bounds, heading validation, GM updraft 
   await assert.rejects(asPlayer("maneuverHangGlider", flyer, {maneuver: "straight", forwardDistance: 1}), /Phase 2 movement allowance \(0"/i);
   await command("end");
 
-  // On-foot crew member cannot trigger their ejection seat from outside the vehicle.
   resetGameplay();
   allowCompendium();
   const {pilot: outPilot, car: outCar, seat: outSeat} = await setupSeatCar("OutPilot", "OutCar");
   await command("build", outCar);
   token(outCar, 300, 300, 0);
+  token(outPilot, 350, 300, 0);
   canvas.scene = scene;
   await command("start");
   await outPilot.update({"system.onFoot": true, "system.seatedVehicle": ""});
