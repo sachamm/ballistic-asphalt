@@ -397,10 +397,10 @@ PRESETS.heavyTransmission = {name:"Heavy-duty transmission",type:"component",fla
 PRESETS.heavyShocks = {name:"Heavy-duty shock absorbers",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:86}}},system:{kind:"heavyShocks",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
 PRESETS.heavyBrakes = {name:"Heavy-duty brakes",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"heavyBrakes",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
 
-// Catalog from Hell (1992): vehicle weapons and gear the present rules run from their numbers alone (#27 step 2).
-// Each line was read from the weapon's own entry and checked against the pp. 201-202 table, which also gives the
-// burst radii. The book marks the recoilless launcher and the rocket as military equipment (p. 6); that mark has no
-// rule here. Hidden in a world until its GM allows the publication.
+// Catalog from Hell (1992): vehicle weapons and gear (#27).
+// Each line was read from the weapon's own entry and checked against the pp. 200-202 tables, which also give the
+// burst radii. Military entries (p. 6) carry flags["ballistic-asphalt"].military = true. Hidden in a world until
+// its GM allows the publication.
 const HELL = "catalog-from-hell-1992";
 // Side and rear mounts use the corresponding roof turret's space (pp. 48–49).
 for(const [capacity,cost,weight,spaces] of [[1,750,75,1],[2,1125,100,2],[3,1875,150,2],[4,2625,200,2]]) {
@@ -414,11 +414,14 @@ PRESETS.tireChains = {name:"Tire chains",type:"component",flags:{"ballistic-asph
 // Cargo rack for a pickup (Catalog from Hell p. 79): eight cargo spaces outside the body, a target of its own.
 PRESETS.cargoRack = {name:"Pickup cargo rack",type:"component",flags:{"ballistic-asphalt":{source:{publication:HELL,page:79}}},system:{kind:"cargoRack",cost:150,weight:25,spaces:0,durability:{value:3,max:3}}};
 const hellSource = preset => { preset.flags["ballistic-asphalt"].source.publication = HELL; return preset; };
+const militaryItem = preset => { preset.flags["ballistic-asphalt"].military = true; return preset; };
 Object.assign(PRESETS, {
   lightGun: hellSource(weapon(19,"Light machine gun",7,"1d6-1",850,100,1,2,20,20,2.5,{areaEffect: true})),
   heavyGun: hellSource(weapon(19,"Heavy machine gun",7,"2d6-2",1500,250,1,4,20,50,5,{areaEffect: true})),
-  heavyRecoilless: hellSource(weapon(22,"Heavy recoilless rifle",7,"7d6",9000,1000,8,9,10,150,15,{burst: true,burstRadius: 2})),
-  superRocket: hellSource(weapon(23,"Super rocket",9,"9d6",15000,150,1,2,1,0,0,{burst: true,burstRadius: 2,explosive: true,repairClass: "rocket",disposable: true})),
+  heavyRotary: hellSource(weapon(20,"Heavy rotary machine gun",6,"4d6",7000,650,3,5,10,75,15,{areaEffect: true,heavyRotary: true})),
+  heavyRecoilless: militaryItem(hellSource(weapon(22,"Heavy recoilless rifle",7,"7d6",9000,1000,8,9,10,150,15,{burst: true,burstRadius: 2}))),
+  superRocket: militaryItem(hellSource(weapon(23,"Super rocket",9,"9d6",15000,150,1,2,1,0,0,{burst: true,burstRadius: 2,explosive: true,repairClass: "rocket",disposable: true}))),
+  autoGrenadeLauncher: militaryItem(hellSource(weapon(17,"Automatic grenade launcher",7,"0",5000,250,2,3,20,0,5,{kind: "grenadeLauncher",ammunition: {value: 0,max: 20},grenadeRounds: [],maxRange: 400,autoGrenadeLauncher: true}))),
   // No game effect: a part to buy, carry and lose, like the Compendium's carried gear.
   // It runs off the engine and is lost with it.
   compactTelevision: hellSource(carriedGear(67, "Compact television", 700, 0, 0, 1, {requiresPlant: true})),
@@ -509,18 +512,18 @@ Object.assign(AMMUNITION_VARIANTS, {
 // die less two, fire modifier 2 with no burn duration. Fired at a ground point: light (module/rules/flares.mjs).
 AMMUNITION_VARIANTS.flare = {label: "flare rounds", page: 81, weapons: ["launcher"], perDie: 0, damage: "1d6-2", toHit: 10, ammoCost: 20, ammoWeight: 5, fireModifier: 2, burnDuration: 0, noBurst: true, flare: true};
 const HELL_ROUNDS = {
-  antipersonnel: {page: 27, weapons: ["lightGun", "heavyGun"]},
+  antipersonnel: {page: 27, weapons: ["lightGun", "heavyGun", "heavyRotary"]},
   // p. 28. Sacha, 2026-12-25: every explosive round takes metal armor off on a 5 or 6, so these guns get the round.
-  explosiveRounds: {page: 28, weapons: ["lightGun", "heavyGun"]},
-  highDensity: {page: 29, weapons: ["lightGun", "heavyGun"]},
+  explosiveRounds: {page: 28, weapons: ["lightGun", "heavyGun", "heavyRotary"]},
+  highDensity: {page: 29, weapons: ["lightGun", "heavyGun", "heavyRotary"]},
   shapedCharge: {page: 29, weapons: ["heavyRecoilless"]},
   squashHead: {page: 29, weapons: ["heavyRecoilless"]},
-  incendiary: {page: 30, weapons: ["lightGun", "heavyGun"]},
-  tracer: {page: 30, weapons: ["lightGun", "heavyGun"]},
+  incendiary: {page: 30, weapons: ["lightGun", "heavyGun", "heavyRotary"]},
+  tracer: {page: 30, weapons: ["lightGun", "heavyGun", "heavyRotary"]},
   armorPiercing: {page: 30, weapons: ["superRocket"]},
   // p. 32: the nine-die rocket's incendiary warhead, fire modifier 6 and burn duration 4, as printed (Sacha, 2026-12-25).
   incendiaryWarhead: {page: 32, weapons: ["superRocket"], values: {fireModifier: 6, burnDuration: 4}},
-  training: {page: 30, weapons: ["lightGun", "heavyGun", "heavyRecoilless", "superRocket"]}
+  training: {page: 30, weapons: ["lightGun", "heavyGun", "heavyRotary", "heavyRecoilless", "superRocket"]}
 };
 for (const [variant, {page, weapons, values}] of Object.entries(HELL_ROUNDS)) {
   const general = AMMUNITION_VARIANTS[variant], source = Object.freeze({publication: HELL, page});

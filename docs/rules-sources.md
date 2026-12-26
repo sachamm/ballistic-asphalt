@@ -13112,12 +13112,13 @@ and either a radar set or infrared sight. A motorcycle needs its sidecar attache
   its own automatic line, so a different target or a shot into empty space is
   possible. An earlier shot in the turn prevents a second shot from a trigger.
   A dropped weapon uses its normal placement. No automatic schedule is started.
-- A connected autopilot can answer a bumper shot immediately, even while other
-  counters still have movement left. Resolve the trigger hits and those replies
-  ahead of the phase queue, then apply the collision to the remaining armor
-  and components. Do not move a hit whose resolution has
-  already begun. Continuing contact gives no new shot. Pedestrian impacts and
-  fixed obstacles use separate procedures and still need a table ruling.
+- A connected autopilot or a laser-web sensor struck by a bumper-fired beam can
+  answer immediately, even while other counters still have movement left.
+  Resolve the trigger hits and those replies ahead of the phase queue, then
+  apply the collision to the remaining armor and components. Do not move a hit
+  whose resolution has already begun. Continuing contact gives no new shot.
+  Pedestrian impacts and fixed obstacles use separate procedures and still need
+  a table ruling.
 
 See `tests/bumper-trigger.test.mjs` and `tests/catalogue-round-trip.test.mjs`.
 
@@ -16279,3 +16280,49 @@ Gated behind `dueltrack-1986` (verified against `dueltrack/017.png`; table `1-2`
 - **Fire bomb (`fireBomb`):** $25, 1 GE, to-hit 9, built-in impact ignition (no `$50` surcharge, no timer, not launcher-loadable). Places an immediately burning `3/4"` (`0.75"`) `burningOil` square (5-turn burn), dealing `1d6` to pedestrians and half (`Math.floor(roll/2)`) to vehicles/tires (cycles are struck as vehicles per the 2026-12-25 standing interpretation; interior vehicle drop deals `1d6` to occupants and half to interior components without an exterior square); adds `+4` fire modifier (`engineTankFireModifier: 4`, current turn) and hot-hit flag when a power plant (`plant`) or fuel tank (`fuelTank`) takes damage.
 
 Code/tests: `module/rules/dueltrack-weapons.mjs`, `module/data/personal-equipment.mjs`, `module/services/{personal-equipment,personal-reload,personal-combat,personal-tripods,melee,grenades,gameplay,gasoline,cycles-trikes}.mjs`, `module/sheets/record-sheet.mjs`, `templates/record-sheet.hbs`, `tests/dueltrack-low-tech-weapons.test.mjs`.
+
+## Catalog from Hell direct-fire and grenade weapons (#27 Pack V2)
+
+Verified from the scanned pages of *Uncle Albert's Catalog from Hell* (1992),
+pp. 6, 17–20, 22–23, 29–30, and 200–202 (hidden behind the
+`catalog-from-hell-1992` publication setting until enabled):
+
+- **Military-flagged entries (p. 6; `militaryOf` in `module/rules/publications.mjs`):**
+  The heavy recoilless rifle (`heavyRecoilless`, p. 22), super rocket
+  (`superRocket`, p. 23), automatic grenade launcher (`autoGrenadeLauncher`,
+  pp. 17–18), and high-velocity launcher grenades (`:hv`, p. 29) carry
+  `flags["ballistic-asphalt"].military = true` (shown as `Military` in
+  catalogue labels) to distinguish tournament-barred military gear without
+  silently blocking GM-allowed play.
+- **Light and heavy machine guns (p. 19; `lightGun`, `heavyGun`):** Already
+  entered with their verified numbers, area-effect sweeps, small-bore port
+  class, and machine-gun ammunition variants (`antipersonnel`,
+  `explosiveRounds`, `highDensity`, `incendiary`, `tracer`, `training`).
+- **Heavy rotary machine gun (p. 20; `heavyRotary`, `module/rules/heavy-rotary.mjs`):**
+  To-hit 6, 4d6 damage, $7,000, 650 lb, 3 spaces, 5 DP, 10 shots ($75 and
+  15 lb each), area effect, small-bore port class, and all six machine-gun
+  ammunition variants (pp. 19–20, 27–30, 200). Only oversized vehicles
+  (`isOversizedBody` or `isOversizedHover`) may turret-mount it; all other
+  vehicles are restricted to front or rear body/sidecar mounts (no turrets,
+  sides, corners, pintles, or pods). Firing on a non-oversized vehicle adds
+  a cumulative D1 handling hazard per weapon fired, resolved through
+  `applyControl` on direct fire, linked volleys, automatic fire, and area
+  sweeps.
+- **Automatic grenade launcher and high-velocity grenades (pp. 17–18, 29;
+  `autoGrenadeLauncher`, `module/rules/grenade-launcher.mjs`,
+  `module/services/grenades.mjs`):** To-hit 7, $5,000, 250 lb, 2 spaces,
+  3 DP, 20-round capacity, large-bore port class, built-in rotary selection
+  (any loaded round order without an extra selector fee). Extra magazines use
+  the standard $50 / 15 lb / 1 space / +1 DP hardware model (noting the
+  book's 105 lb loaded-magazine print figure vs. 100 lb of rounds + 15 lb
+  magazine). Three round grades are supported: standard GL ammo (`:gl`,
+  base cost, 4 lb, max 60" in an AGL), standard AGL ammo (`:agl`, default on
+  AGL loads, +$20, 5 lb, max 400", AGL-only), and military high-velocity
+  grenades (`:hv`, +$50, 8 lb, min 20", max 650", 8"/phase, AGL-only). One
+  firing action launches 1 to 3 grenades at the same target point using one
+  shared 2d6 to-hit roll to set the scatter band while rolling each grenade's
+  scatter direction and distance independently. AGL flights resolve at
+  4"/phase for AGL/GL rounds (p. 17) and 8"/phase for HV rounds (p. 29),
+  while Classic grenade launchers retain Classic's 5-phase flight. Indirect
+  fire (which cites the missing *Car Wars Tanks* pp. 32–34) is not
+  implemented.

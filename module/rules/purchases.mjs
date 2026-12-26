@@ -14,7 +14,7 @@ import {FLATBED_BOX_ARMOR,isCarTrailer,isFlatbedTrailer,isMiniTrailer,trailerArm
 import {SEMI_FLATBED_BOX_ARMOR,TRACTOR_NEEDS_BIG_PLANT,isSemiFlatbed,isSemiTrailer,isTractorBody,isTractorPlant,semiArmorPlaces,semiTurretCapacity} from "./big-rigs.mjs";
 import {BUS_NEEDS_TRUCK_PLANT,TRUCK_NEEDS_TRUCK_PLANT,TRUCK_ENGINE_NEEDS_BUS,OVERSIZED_SOURCE,TRUCK_PLANTS,TRUCK_PLANT_NAMES,isBusBody,isOversizedBody,isTruckCab,isTruckPlant,truckArmorRate} from "./oversized.mjs";
 import {bodyFacings} from "./armor-locations.mjs";
-import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
+import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight,isAutoGrenadeLauncher} from "./grenade-launcher.mjs";
 import {wheelguardConstruction} from "./wheelguards.mjs";
 import {sidecarName,elevationCost,SIDECAR_PLATES} from "./sidecar-turrets.mjs";
 import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS,sidecarAllowedForBody} from "./cycles-trikes.mjs";
@@ -114,15 +114,15 @@ function weaponFeedsProfile(data) {
   let weight=nonnegative(data.weight??0,"Weapon weight");
   const ammo=finite(data.ammunition?.max??0,"Initial ammunition",{min:0,integer:true});
   const magazines=data.magazines??[];
-  const launcher=data.kind==="grenadeLauncher";
+  const launcher=data.kind==="grenadeLauncher",autoLauncher=isAutoGrenadeLauncher(data);
   const launcherFeeds=launcher?grenadeLauncherFeeds(data):null;
   for(const magazine of magazines) {
     const rounds=finite(magazine.ammunition?.max??0,"Extra magazine capacity",{min:0,integer:true});
     hardwareCost+=50;
     if(launcher) {
       const feedRounds=launcherFeeds.find(feed=>feed.id===magazine.id)?.rounds??[];
-      ammunitionCost+=grenadeRoundsCost(feedRounds,rounds);
-      weight+=15+grenadeRoundsWeight(feedRounds,rounds);
+      ammunitionCost+=grenadeRoundsCost(feedRounds,rounds,{auto:autoLauncher});
+      weight+=15+grenadeRoundsWeight(feedRounds,rounds,{auto:autoLauncher});
     } else {
       finite(data.ammoCost??0,"Ammunition price",{min:0});nonnegative(data.ammoWeight??0,"Ammunition weight");
       const load=roundsPrice(data,magazine.rounds,rounds);
@@ -135,8 +135,8 @@ function weaponFeedsProfile(data) {
   const primaryRounds=launcher?(launcherFeeds.find(feed=>feed.id==="")?.rounds??[]):null;
   finite(data.ammoCost??0,"Ammunition price",{min:0});nonnegative(data.ammoWeight??0,"Ammunition weight");
   const primaryLoad=launcher?null:roundsPrice(data,data.rounds,ammo);
-  ammunitionCost+=launcher?grenadeRoundsCost(primaryRounds,ammo):primaryLoad.cost;
-  weight+=(launcher?grenadeRoundsWeight(primaryRounds,ammo):primaryLoad.weight)+(data.roundSelector&&!launcher?ROUND_SELECTOR.weight:0);
+  ammunitionCost+=launcher?grenadeRoundsCost(primaryRounds,ammo,{auto:autoLauncher}):primaryLoad.cost;
+  weight+=(launcher?grenadeRoundsWeight(primaryRounds,ammo,{auto:autoLauncher}):primaryLoad.weight)+(data.roundSelector&&!launcher?ROUND_SELECTOR.weight:0);
   if(data.roundSelector&&!launcher)hardwareCost+=ROUND_SELECTOR.cost;
   return {hardwareCost:roundCurrency(hardwareCost),ammunitionCost:roundCurrency(ammunitionCost),weight:roundCurrency(weight)};
 }

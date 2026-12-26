@@ -64,10 +64,15 @@ export function requireAllowedPreset(preset,allowed) {
   requireAllowedSource(preset.name,sourceOf(preset),allowed);
   return preset;
 }
-// A list label: the name, with the short name and page of the book its rule is in, such as "Machine gun · Classic p. 55".
+// Whether a catalogue entry or Item is marked as restricted military equipment (Catalog from Hell p. 6).
+export const militaryOf=record=>record?.flags?.[SCOPE]?.military===true;
+
+// A list label: the name, with any military mark and the short name and page of the book its rule is in,
+// such as "Machine gun · Classic p. 55".
 export function presetListLabel(preset) {
   const source=sourceOf(preset);
   if(!source)return preset.name;
   const page=Number.isSafeInteger(source.page)&&source.page>0?` p. ${source.page}`:"";
-  return `${preset.name} · ${PUBLICATIONS[source.publication]?.short??source.publication}${page}`;
+  const tag=militaryOf(preset)?" · Military":"";
+  return `${preset.name}${tag} · ${PUBLICATIONS[source.publication]?.short??source.publication}${page}`;
 }

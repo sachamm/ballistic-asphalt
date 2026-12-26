@@ -6,7 +6,8 @@ import {metalFactors} from "./metal-finish.mjs";
 import {choice, finite, nonnegative} from "./validation.mjs";
 import {TURRET_FRAMES,SIDECAR_PLATES,elevationCost,outwardArc} from "./sidecar-turrets.mjs";
 import {inArc,targetBearing} from "./geometry.mjs";
-import {grenadeLauncherFeeds, grenadeRoundsCost, grenadeRoundsWeight} from "./grenade-launcher.mjs";
+import {grenadeLauncherFeeds, grenadeRoundsCost, grenadeRoundsWeight, isAutoGrenadeLauncher} from "./grenade-launcher.mjs";
+import {heavyRotaryMountRefusal} from "./heavy-rotary.mjs";
 
 // Classic Car Wars (2014) pp. 26-27, 52-54: cycles, sidecars, and trikes.
 export const SIDECAR_FRAMES = {
@@ -93,7 +94,7 @@ export function sidecarConstruction({
     const count = finite(data.quantity ?? 1, "Quantity", {min: 1, integer: true});
     const ammo = finite(data.ammunition?.max ?? 0, "Loaded ammunition", {min: 0, integer: true});
     const magazines = data.magazines ?? [];
-    const launcher = data.kind === "grenadeLauncher";
+    const launcher = data.kind === "grenadeLauncher", autoLauncher = isAutoGrenadeLauncher(data);
     let launcherFeeds = null;
     if (launcher) {
       try { launcherFeeds = grenadeLauncherFeeds(data); } catch (error) { errors.push(error.message); }
@@ -102,8 +103,8 @@ export function sidecarConstruction({
       const rounds = finite(magazine.ammunition.max, "Extra magazine capacity", {min: 0, integer: true});
       if (launcher) {
         const feedRounds = launcherFeeds?.find(feed => feed.id === magazine.id)?.rounds ?? [];
-        weight += (15 + grenadeRoundsWeight(feedRounds, rounds)) * count;
-        cost += (50 + grenadeRoundsCost(feedRounds, rounds)) * count;
+        weight += (15 + grenadeRoundsWeight(feedRounds, rounds, {auto: autoLauncher})) * count;
+        cost += (50 + grenadeRoundsCost(feedRounds, rounds, {auto: autoLauncher})) * count;
       } else {
         nonnegative(data.ammoWeight ?? 0, "Ammunition weight"); nonnegative(data.ammoCost ?? 0, "Ammunition cost");
         const load = roundsPrice(data, magazine.rounds, rounds), selector = magazine.roundSelector ? ROUND_SELECTOR : {cost: 0, weight: 0};
@@ -117,14 +118,18 @@ export function sidecarConstruction({
     nonnegative(data.ammoWeight ?? 0, "Ammunition weight"); nonnegative(data.ammoCost ?? 0, "Ammunition cost");
     const primaryLoad = launcher ? null : data.tripodLinked?.length ? tripodAmmoLoad(tripodMembers(data), {full: true}) : roundsPrice(data, data.rounds, ammo);
     const primarySelector = data.roundSelector && !launcher ? ROUND_SELECTOR : {cost: 0, weight: 0};
-    const primaryAmmoWeight = (launcher ? grenadeRoundsWeight(primaryRounds, ammo) : primaryLoad.weight) + primarySelector.weight;
-    const primaryAmmoCost = (launcher ? grenadeRoundsCost(primaryRounds, ammo) : primaryLoad.cost) + primarySelector.cost;
+    const primaryAmmoWeight = (launcher ? grenadeRoundsWeight(primaryRounds, ammo, {auto: autoLauncher}) : primaryLoad.weight) + primarySelector.weight;
+    const primaryAmmoCost = (launcher ? grenadeRoundsCost(primaryRounds, ammo, {auto: autoLauncher}) : primaryLoad.cost) + primarySelector.cost;
     weight += (nonnegative(data.weight ?? 0, "Sidecar item weight") + primaryAmmoWeight) * count;
     cost += (nonnegative(data.cost ?? 0, "Sidecar item cost") + primaryAmmoCost) * count;
     const cover=item.type==="weapon"?installedCover(data):{cost:0,weight:0,space:0};
     weight+=cover.weight*count;
     cost+=cover.cost*count;
     const space=(nonnegative(data.spaces ?? 0, "Sidecar item space")+cover.space)*count;
+    if (item.type === "weapon" && data.location !== "cargo") {
+      const rotaryErr = heavyRotaryMountRefusal(data, "cycleHeavy");
+      if (rotaryErr) errors.push(rotaryErr);
+    }
     if(spec.capacity&&item.type==="weapon"&&data.location!=="cargo"&&data.mount==="turret") {
       turretSpaces+=space;
       continue;

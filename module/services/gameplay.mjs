@@ -131,6 +131,7 @@ import {CLOUD_BOMB_TO_HIT,CLOUD_BOMB_FUSE,CLOUD_BOMB_DAMAGE,CLOUD_BOMB_BURST_RAD
 import {heavyShocksFitted,shockedHazard} from "../rules/heavy-shocks.mjs";
 import {tireChainsFitted} from "../rules/tire-chains.mjs";
 import {SNOW_TIRE_SOURCE,snowPatchHazard} from "../rules/snow-tires.mjs";
+import {isHeavyRotary,heavyRotaryFireHazard} from "../rules/heavy-rotary.mjs";
 import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
 import {tipBed,tipperEndTurn,placeTipperObstacle} from "./tipping-bed.mjs";
 import {BOAT_ACTIONS,boatAction,boatEndTurn,recordBoatMove,preserveBoatState,boatAccelerationRefusal,seaStateFireModifier,seaStateManeuverModifier} from "./boats.mjs";
@@ -2886,7 +2887,7 @@ async function applyFoamHit(vehicle,hit,progress) {
   return `${vehicle.name}: foam grenade; ${parts.join("; ")}.`;
 }
 // Resolves the queue head as recorded steps, then shifts it in one save. `context` adds a contact mine's movement callbacks (never saved).
-async function resolveQueueHead(state,summaries,context=()=>({})) {
+async function resolveQueueHead(state,summaries,context=()=>({}),{contact=false}={}) {
     const hit = state.pending[0], key = pendingHitKey(state);let target=null,webLocation=null;
     try {
       // One check at entry: the active GM resolves this encounter's queue head.
@@ -2952,7 +2953,7 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
     // The hit is settled and cannot be replayed by a queue retry. Fire from
     // surviving gear before advancing to any rocket following this beam.
     if(webLocation&&!target.system.destroyed)
-      summaries.push(...await answerLaser(target,webLocation,hit,state));
+      summaries.push(...await answerLaser(target,webLocation,hit,state,{contact}));
 }
 
 async function buildVehicle(actor,state) {
@@ -4103,7 +4104,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="loadRounds")return loadRounds(actor,payload,state,user,{designFor:items=>designFor(actor,items),recalculate:()=>refreshInstalledPerformance(actor)});
   if(action==="loadGrenadeLauncher")return loadGrenadeLauncher(actor,payload,state,user,{designFor:items=>designFor(actor,items),recalculate:()=>refreshInstalledPerformance(actor)});
   if(action==="fireGrenadeLauncher")return fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,aimingBonus,recalculate:async()=>{const stats=designFor(actor);await actor.update({"system.acceleration":faultedPerformance(actor,stats).acceleration,"system.topSpeed":faultedPerformance(actor,stats).topSpeed});},saveEncounter});
-  if(action==="areaSweep")return areaSweep(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,requireWeaponPower,aimingBonus,ammoUpdate,validateRollFormula,roll,saveEncounter,layFlameSmoke});
+  if(action==="areaSweep")return areaSweep(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,requireWeaponPower,aimingBonus,ammoUpdate,validateRollFormula,roll,saveEncounter,layFlameSmoke,recoilHazard:difficulty=>applyControl(actor,difficulty,2,state,headingOfTravel(actor,localState(actor,state).heading))});
   if(action==="jettisonSidecar")return jettisonSidecarAction(actor,payload,state,user,{crewActor,occupants,assertMovementComplete,applyControl,refreshInstalledPerformance,saveEncounter,tokenFor,tokenPose,designFor,travelHeading:(actor,state,token)=>ongoingCrashHeading(actor.system.turnState?.crash,state)??headingOfTravel(actor,0,token)});
   if(action==="cycleBladePass")return cycleBladePassAction(actor,payload,state,user,{tokenFor,tokenPose,localState,assertMovementComplete,roll,applyControl,saveEncounter});
   // Hiring or dismissing a pit crew for a racing event (Dueltrack p. 30; #28).
@@ -6220,6 +6221,13 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
   });
   try{
     const reports=await followUps(actor,results,state,note,hits);
+    // Heavy rotary machine gun firing recoil (Catalog from Hell p. 20): cumulative D1 hazard per weapon fired for non-oversized vehicles.
+    const hvmgShots=new Set(results.filter(result=>isHeavyRotary(result.weapon.system)).map(result=>result.weapon.id)).size;
+    const recoil=heavyRotaryFireHazard(actor.system.design?.body,hvmgShots);
+    if(recoil>0) {
+      const recoilSummary=await applyControl(actor,recoil,2,state,headingOfTravel(actor,localState(actor,state).heading));
+      reports.push(`${actor.name}: heavy rotary machine gun recoil (D${recoil} hazard): ${recoilSummary}`);
+    }
     // Only after the attack has landed. A reply cannot start a return-fire chain.
     if(contacts.length)await answerIncomingFire(actor,contacts,state,reports,contact);
     return reports;
@@ -6499,7 +6507,7 @@ async function answerIntrusion(actor,token,state) {
   });
 }
 
-async function answerLaser(actor,location,hit,state) {
+async function answerLaser(actor,location,hit,state,{contact=false}={}) {
   const responses=()=>webWeapons(actor.system,actor.items.contents,location);
   const reports=[];
   try{reports.push(...await startWebDeployments(actor,location,state));}
@@ -6515,6 +6523,7 @@ async function answerLaser(actor,location,hit,state) {
   const clouds=()=>sceneClouds(token.parent,tokenPose(token).scale);
   const following=beam?state.pending.filter(entry=>entry.followBeam===beam.id):[];
   const before=following.length?clouds():[];
+  const shared=contact?{settled:true}:undefined;
   for(const id of ids) {
     const weapon=actor.items.get(id);
     // Repeated contact on a clear line is normal. A spent response stays spent.
@@ -6526,12 +6535,12 @@ async function answerLaser(actor,location,hit,state) {
       if(data.pintle)throw new Error("Fire the standing mount by hand.");
       if(data.automatic)throw new Error("the automatic schedule controls this weapon");
       requireWeaponMount(actor.items.contents,data,actor.system,state);
-      if(areaLightShell(data))return aimShot(actor,{itemId:id,tokenUuid:token.uuid},state,game.user,{automatic:true},{source:token});
-      if(!DROPPED_KINDS.includes(data.kind))return planAutomaticShot(actor,weapon,state,game.user,token);
+      if(areaLightShell(data))return aimShot(actor,{itemId:id,tokenUuid:token.uuid},state,game.user,{automatic:true,shared},{source:token});
+      if(!DROPPED_KINDS.includes(data.kind))return planAutomaticShot(actor,weapon,state,game.user,token,{contact});
       spendShot({ammunition:ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:turnKey(state),durability:data.durability.value});
       return aimDrop(actor,weapon,{tokenUuid:token.uuid},state,game.user,{source:token});
     };
-    try{reports.push(...(await fireScheduled(actor,weapon,plan,plan,state)).map(line=>"Laser response: "+line));}
+    try{reports.push(...(await fireScheduled(actor,weapon,plan,plan,state,{contact})).map(line=>"Laser response: "+line));}
     catch(error){
       gmNotice(actor.name+": "+weapon.name+" laser response: "+failureText(error)+".");
       reports.push(actor.name+": GM to check the laser response for "+weapon.name);
@@ -6926,13 +6935,28 @@ async function fireBumpers(shots,state,reports) {
       reports.push(actor.name+": check the bumper trigger with the GM.");
     }
   }
-  const immediate=state.pending.splice(earlier);
-  if(!immediate.length)return;
-  state.pending.unshift(...immediate);
+  const queue=state.pending.splice(earlier);
+  if(!queue.length)return;
+  state.pending.unshift(...queue);
   if(earlier)await saveEncounter(state);
-  for(const hit of immediate) {
+  while(queue.length) {
+    const hit=queue.shift();
     if(state.pending[0]?.queueId!==hit.queueId)throw new Error("Check the order of the bumper hits before applying collision damage.");
-    await resolveQueueHead(state,reports);
+    const known=new Set(state.pending.map(entry=>entry.queueId).filter(Boolean));
+    await resolveQueueHead(state,reports,undefined,{contact:true});
+    const added=state.pending.filter(entry=>entry.queueId&&!known.has(entry.queueId));
+    if(added.length) {
+      const addedIds=new Set(added.map(entry=>entry.queueId));
+      const rest=state.pending.filter(entry=>!addedIds.has(entry.queueId));
+      const pendingIds=new Set(rest.map(entry=>entry.queueId));
+      queue.splice(0,queue.length,...queue.filter(entry=>pendingIds.has(entry.queueId)),...added);
+      const ahead=queue.length-added.length;
+      state.pending.splice(0,Infinity,...rest.slice(0,ahead),...added,...rest.slice(ahead));
+      if(rest.length>ahead)await saveEncounter(state);
+    } else if(queue.length) {
+      const pendingIds=new Set(state.pending.map(entry=>entry.queueId));
+      queue.splice(0,queue.length,...queue.filter(entry=>pendingIds.has(entry.queueId)));
+    }
   }
 }
 

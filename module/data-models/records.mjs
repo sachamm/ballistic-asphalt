@@ -282,6 +282,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       rocketMagazine: flag(), podSide: text(),
       timer: new SchemaField({device:text(),at:count(),remaining:count()}),
       automatic: flag(), pulse: flag(), twin: flag(), explosive: flag(), burst: flag(), antipersonnel: flag(), hollowPoint: flag(), foldingStock: flag(), stockFolded: flag(), laserScope: flag(), softOnly: flag(), tracer: flag(), training: flag(), areaEffect: new BooleanField({required: false, nullable: true, initial: null}), infrared: flag(), rocketPod: flag(), variablePod: flag(),
+      heavyRotary: flag(), autoGrenadeLauncher: flag(),
       automaticGroundRange:number({min:0}),
       silencer:flag(),
       rifleGrenadeAdapter:flag(),

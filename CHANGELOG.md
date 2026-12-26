@@ -2,6 +2,20 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New ordinary vehicle direct-fire and grenade weapons from Catalog from Hell
+  (pp. 6, 17–20, 22–23, 29; `#27` Pack V2): military tagging (`military` flag
+  and list label) on the heavy recoilless rifle, super rocket, automatic
+  grenade launcher, and high-velocity grenades; heavy rotary machine gun
+  (to-hit 6, 4d6, $7,000, 650 lb, 3 spaces, 5 DP, 10 shots at $75 / 15 lb,
+  area effect, all machine-gun ammo variants, turret-only on oversized
+  vehicles and front/rear-only elsewhere, cumulative D1 firing hazard on
+  non-oversized vehicles including area sweeps); and automatic grenade
+  launcher (to-hit 7, $5,000, 250 lb, 2 spaces, 3 DP, 20-round built-in
+  rotary magazine, 1–3 grenade salvos sharing one to-hit roll with separate
+  scatter, standard AGL rounds at +$20 / 5 lb / 400" / 4" per phase, standard
+  GL ammo at 4 lb / 60", and military high-velocity grenades at +$50 / 8 lb /
+  20"–650" / 8" per phase).
+
 - New Dueltrack low-tech personal weapons (1986, p. 16): bow ($50, 2 GE, 7+,
   1d6−2, 1-turn reload, $2 arrows @ 10/GE), crossbow ($75, 3 GE, 6+, 1d6−3,
   2-turn reload, $2 bolts @ 10/GE), tripod anti-vehicle crossbow ($100, 6 GE
