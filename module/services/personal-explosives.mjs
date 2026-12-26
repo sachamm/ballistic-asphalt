@@ -203,7 +203,7 @@ export async function emplaceExplosive(actor,payload,state,user,deps) {
 
 async function detonateLimpet(charge,scene,state,deps,point,attachedToken) {
   const levels=blastLevels(charge.level),segments=obstacles(scene,deps.tokenPose,null,levels),aboard=aboardUuids(scene,state);
-  const blastRoll=await deps.roll("1d6"),directRoll=await deps.roll("1d6");
+  const blastRoll=await deps.roll("1d6"),directRoll=attachedToken?.actor?await deps.roll("1d6"):null;
   const hits=[],reports=[],struck=new Set(),profile=GRENADE_BLASTS.fragmentation;
 
   if(attachedToken?.actor) {
@@ -259,8 +259,7 @@ async function detonateLimpet(charge,scene,state,deps,point,attachedToken) {
   }
 
   const collapses=[];
-  const obstacleDamage=attachedToken?blastRoll.total:directRoll.total+1;
-  const obstacleReports=await blastFixedObstacles({id:charge.id,position:point,coverOrigin:point,level:charge.level,type:"fragmentation"},scene,obstacleDamage,{collapses,collapseDeps:deps,dice:attachedToken?blastRoll.dice:directRoll.dice,segments,scale:scene.grid.size*15/scene.grid.distance,live:new Set((state.explosives??[]).map(e=>e.id))});
+  const obstacleReports=await blastFixedObstacles({id:charge.id,position:point,coverOrigin:point,level:charge.level,type:"fragmentation"},scene,blastRoll.total,{collapses,collapseDeps:deps,dice:blastRoll.dice,segments,scale:scene.grid.size*15/scene.grid.distance,live:new Set((state.explosives??[]).map(e=>e.id))});
   reports.push(...obstacleReports);
   for(const {target,collapse} of collapses) {
     const fallen=collapseHits(scene,collapse,{tokenPose:deps.tokenPose,aboard,riders:(actor,token)=>cycleRiders(actor,token,state)});
@@ -268,7 +267,8 @@ async function detonateLimpet(charge,scene,state,deps,point,attachedToken) {
     hits.push(...fallen);
     reports.push(`${target.name}: ${collapse.dice.reduce((a,b)=>a+b,0)} collapse damage queued for ${fallen.length} inside, vehicles hit on top, ${debris}`);
   }
-  return {hits,report:`${charge.name}: burst 1d6 [${blastRoll.dice.join(", ")}] = ${blastRoll.total}, direct 1d6+1 [${directRoll.dice.join(", ")}] = ${directRoll.total+1}; ${reports.length?reports.join("; "):"no exposed targets in blast reach"}.`};
+  const directText=directRoll?`, direct 1d6+1 [${directRoll.dice.join(", ")}] = ${directRoll.total+1}`:"";
+  return {hits,report:`${charge.name}: burst 1d6 [${blastRoll.dice.join(", ")}] = ${blastRoll.total}${directText}; ${reports.length?reports.join("; "):"no exposed targets in blast reach"}.`};
 }
 
 async function detonatePlastique(charge,scene,state,deps,point,attachedToken) {
@@ -368,6 +368,7 @@ export async function triggerPlunger(actor,payload,state,user,deps) {
   if(!availablePlunger(actor.items.contents))throw new Error("Carry an available unstored plunger to trigger a wired explosive.");
   const charge=(state.explosives??[]).find(entry=>entry.id===payload.chargeId&&entry.trigger==="wired");
   if(!charge)throw new Error("Choose an emplaced wired explosive in the current encounter.");
+  if(charge.actor!==actor.uuid)throw new Error("Only the character who laid this wired explosive can trigger it with their plunger.");
   const token=await deps.tokenFor(actor,payload.tokenUuid,user),scene=token.parent;
   if(charge.scene!==scene.id)throw new Error("The wired explosive is on another scene.");
   let point=charge.position;

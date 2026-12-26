@@ -15187,15 +15187,18 @@ Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Num
 (`047.png`, `048.png`, `090.png`, `091.png`).
 
 - **Limpet mine (`limpetMine`, pp. 46–47).** $60, 1 GE, 1 DP (`kind: "personalLimpetMine"`). Can be thrown like a
-  standard explosive grenade (`throwGrenade` / `setGrenadeTimer`, 1–5 s timer, does not stick when thrown). When
-  emplaced by hand (`emplaceExplosive`, within 1/2" of a ground point or vehicle facing, timer 1–900 s / up to 15
-  minutes), it rides with an attached vehicle and detonates at timer expiry for standard explosive grenade damage in
-  a 2" burst radius plus `1d6+1` directly to the armor facing below it—or directly to the weapon (`damageDirectWeapon`)
-  when placed on a weapon port.
+  standard explosive grenade (`throwGrenade` / `setGrenadeTimer`, 1–5 s timer, `fragmentation` payload, does not stick
+  when thrown). When emplaced by hand (`emplaceExplosive`, within 1/2" of a ground point or vehicle facing, timer
+  1–900 s / up to 15 minutes), it rides with an attached vehicle and detonates at timer expiry for standard explosive
+  grenade damage (`1d6` fragmentation in a 2" burst radius, including fixed obstacles) plus `1d6+1` directly to the
+  attached vehicle's armor facing below it—or directly to the weapon (`damageDirectWeapon`) when placed on a weapon
+  port. When emplaced on the ground without a vehicle target, only the standard fragmentation burst applies (no extra
+  `1d6+1` against surrounding obstacles).
 - **Plastique (`plastique`, p. 47) and shaped plastique (`shapedPlastique`, p. 47).** $3,000 per brick ($4,500 shaped,
   1.5×), 1 GE carried on foot, 5 lb and 0.1 space (10 bricks/space) as cargo. Inert unless electronically triggered by
   a detonator. Sold only in full bricks (2 Blast Points); `cutPlastique` cuts a full brick into 2 halves (1 BP,
-  0.5 GE each) or 4 quarters (0.5 BP, 0.25 GE each), or a half into 2 quarters, between encounters.
+  0.5 GE each) or 4 quarters (0.5 BP, 0.25 GE each), or a half into 2 quarters, between encounters. Per-quarter-inch
+  wall breaching from Blast Point explosions against buildings (p. 90) is left to GM adjudication.
 - **Blast Points scaling (pp. 89–90).** Unshaped blast radius is `2 × BP` inches rounded to the nearest 1/4" (halved
   for shaped plastique). Dice by distance are `ceil(4 × BP / 2^band)` d6, where `band = 0` for `<= 1/4"`, `1` for
   `<= 1/2"`, `2` for `<= 1"`, and `+1` per further doubling of distance (matching the printed p. 89–90 1-BP example:

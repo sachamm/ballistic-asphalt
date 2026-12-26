@@ -29,10 +29,10 @@ export const contactWireItem=item=>Boolean(item?.system?.personal&&item.system.k
 export const personalExplosiveItem=item=>limpetMineItem(item)||plastiqueItem(item);
 
 export function plastiqueQuarters(item) {
-  const quarters=item?.system?.explosive?.quarters;
+  const quarters=item?.system?.plastiqueState?.quarters;
   return [1,2,4].includes(quarters)?quarters:PLASTIQUE_FULL_QUARTERS;
 }
-export const plastiqueShaped=item=>Boolean(item?.system?.explosive?.shaped);
+export const plastiqueShaped=item=>Boolean(item?.system?.plastiqueState?.shaped);
 export const plastiqueBlastPoints=item=>plastiqueQuarters(item)*PLASTIQUE_BP_PER_QUARTER;
 
 export const roundToQuarterInch=inches=>Math.round(finite(inches,"Distance",{min:0})*4)/4;
@@ -99,7 +99,7 @@ export function cutPlastiquePlan(item,pieces) {
       "system.ge":ge,
       "system.weight":weight,
       "system.spaces":spaces,
-      "system.explosive":{quarters:nextQuarters,shaped}
+      "system.plastiqueState":{quarters:nextQuarters,shaped}
     },
     extraPiece:()=>({
       name:`${baseName} (${label})`,
@@ -116,7 +116,7 @@ export function cutPlastiquePlan(item,pieces) {
         spaces,
         charges:{value:1,max:1},
         durability:{value:1,max:1},
-        explosive:{quarters:nextQuarters,shaped}
+        plastiqueState:{quarters:nextQuarters,shaped}
       }
     })
   };

@@ -11,7 +11,7 @@ import {
 } from "../module/rules/personal-explosives.mjs";
 import {personalLoad} from "../module/rules/personal-equipment.mjs";
 import {publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
-import {resetGameplay,scene,driver,vehicle,token,command} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,scene,driver,vehicle,token,command,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
 
 const BOOK="compendium-2e-1990";
 const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?true:get(scope,key);};
@@ -35,7 +35,7 @@ test("Compendium presets carry exact printed values and are gated behind Compend
   assert.deepEqual(sourceOf(PERSONAL_PRESETS.limpetMine),{publication:BOOK,page:46});
   assert.deepEqual([PERSONAL_PRESETS.limpetMine.system.cost,PERSONAL_PRESETS.limpetMine.system.ge],[60,1]);
   assert.deepEqual([PERSONAL_PRESETS.plastique.system.cost,PERSONAL_PRESETS.plastique.system.ge,PERSONAL_PRESETS.plastique.system.weight,PERSONAL_PRESETS.plastique.system.spaces],[3000,1,5,0.1]);
-  assert.deepEqual([PERSONAL_PRESETS.shapedPlastique.system.cost,PERSONAL_PRESETS.shapedPlastique.system.ge,PERSONAL_PRESETS.shapedPlastique.system.explosive.shaped],[4500,1,true]);
+  assert.deepEqual([PERSONAL_PRESETS.shapedPlastique.system.cost,PERSONAL_PRESETS.shapedPlastique.system.ge,PERSONAL_PRESETS.shapedPlastique.system.plastiqueState.shaped],[4500,1,true]);
   assert.deepEqual([PERSONAL_PRESETS.detonator.system.cost,PERSONAL_PRESETS.detonator.system.ge,PERSONAL_PRESETS.detonator.system.weight,PERSONAL_PRESETS.detonator.system.spaces],[50,0,0,0]);
   assert.deepEqual([PERSONAL_PRESETS.plunger.system.cost,PERSONAL_PRESETS.plunger.system.ge],[100,1]);
   assert.deepEqual([PERSONAL_PRESETS.contactWire.system.cost,PERSONAL_PRESETS.contactWire.system.ge,PERSONAL_PRESETS.contactWire.system.charges.max],[25,1,20]);
@@ -287,4 +287,84 @@ test("plunger refuses detonation when operator moves beyond laid contact wire le
   // 15" away exceeds 10" laid wire
   sapperToken.x=1700;
   await assert.rejects(command("triggerPlunger",sapper,{chargeId}),/contact wire does not reach/);
+});
+
+test("plunger rejects a different character, timer bounds and weapon-port rules are enforced, and cutPlastique refuses active play",async()=>{
+  allow();
+  const sapper=driver("Sapper"),intruder=driver("Intruder"),pilot=driver("Pilot");
+  const car=vehicle("Armed Car",pilot);
+  car.system.armor.front={value:40,max:40,metal:0,metalMax:0};
+  game.actors.push(sapper,intruder,pilot,car);
+  await command("preset",car,{preset:"gun",mount:"front"});
+  const gun=car.items.contents.find(item=>item.type==="weapon"&&item.system.mount==="front");
+
+  await command("setupPersonal",sapper,{preset:"limpetMine"});
+  const mine=sapper.items.at(-1);
+  await command("setupPersonal",sapper,{preset:"plastique"});
+  const plainBrick=sapper.items.at(-1);
+  await command("setupPersonal",sapper,{preset:"shapedPlastique"});
+  const shapedBrick=sapper.items.at(-1);
+  await command("setupPersonal",sapper,{preset:"detonator"});
+  await command("setupPersonal",sapper,{preset:"detonator"});
+  await command("setupPersonal",sapper,{preset:"contactWire"});
+  await command("setupPersonal",sapper,{preset:"plunger"});
+  await command("setupPersonal",intruder,{preset:"plunger"});
+
+  token(sapper,200,200,0);
+  token(intruder,210,200,0);
+  token(car,240,200,0);
+  canvas.scene=scene;
+  fixedRoll(3);
+  await command("start");
+  await command("pedestrianPace",intruder,{pace:"stationary"});
+  await command("finishPedestrianMove",sapper);
+  await command("finishPedestrianMove",intruder);
+
+  // Cutting refused during active encounter
+  await assert.rejects(command("cutPlastique",sapper,{itemId:plainBrick.id,pieces:2}),/between encounters/);
+  // Timer upper bounds: 901 s refused for limpet mine, 86401 s refused for detonator
+  await assert.rejects(command("emplaceExplosive",sapper,{itemId:mine.id,targetVehicleUuid:car.uuid,side:"front",delay:901}),/Explosive timer delay/);
+  await assert.rejects(command("emplaceExplosive",sapper,{itemId:plainBrick.id,trigger:"timer",delay:86401}),/Explosive timer delay/);
+  // Unshaped plastique cannot target a weapon port directly
+  await assert.rejects(command("emplaceExplosive",sapper,{itemId:plainBrick.id,targetVehicleUuid:car.uuid,side:"front",targetItemId:gun.id,trigger:"timer",delay:1}),/Only a limpet mine or shaped plastique/);
+  // Insufficient wire refused
+  await assert.rejects(command("emplaceExplosive",sapper,{itemId:plainBrick.id,trigger:"wired",wireLength:25}),/Not enough contact wire/);
+
+  // Emplace wired shaped plastique directly on front weapon port
+  await command("emplaceExplosive",sapper,{itemId:shapedBrick.id,targetVehicleUuid:car.uuid,side:"front",targetItemId:gun.id,trigger:"wired",wireLength:10});
+  const chargeId=game.settings.get("ballistic-asphalt","encounter").explosives[0].id;
+
+  // Intruder carrying a plunger cannot detonate Sapper's wired charge
+  await assert.rejects(command("triggerPlunger",intruder,{chargeId}),/Only the character who laid this wired explosive/);
+
+  // Next turn, Sapper triggers shaped plastique on the weapon port: outer armor stays 40, weapon is destroyed directly
+  for(let i=0;i<5;i++)await command("next");
+  await command("finishPedestrianMove",sapper);
+  await command("triggerPlunger",sapper,{chargeId});
+  await command("next");
+  assert.equal(car.system.armor.front.value,40,"shaped plastique on weapon port bypasses outer armor");
+  assert.equal(gun.system.durability.value,0,"shaped plastique on weapon port destroys the weapon directly");
+});
+
+test("ground-emplaced limpet mine deals standard 1d6 burst to fixed obstacles, not direct 1d6+1",async()=>{
+  allow();
+  const sapper=driver("Sapper");
+  game.actors.push(sapper);
+  await command("setupPersonal",sapper,{preset:"limpetMine"});
+  const mine=sapper.items.at(-1);
+  token(sapper,200,200,0);
+  canvas.scene=scene;
+  const block=new RegionDocument();
+  block.name="Concrete block";block.documentName="Region";block.uuid=`Scene.scene.Region.${block.id}`;
+  Object.assign(block.source,{name:"Concrete block",shapes:[{type:"rectangle",x:200,y:200,width:50,height:50,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:10}}}});
+  block.update=async update=>{for(const [path,value] of Object.entries(update))mergePath(block.source,path,value);return block;};
+  block.unsetFlag=async(scope,key)=>{delete block.source.flags?.[scope]?.[key];return block;};
+  scene.regions.push(block);
+
+  fixedRoll(3); // burst = 3 (NOT 1d6+1 = 4)
+  await command("start");
+  await command("finishPedestrianMove",sapper);
+  await command("emplaceExplosive",sapper,{itemId:mine.id,delay:1});
+  for(let i=0;i<5;i++)await command("next");
+  assert.equal(block.source.flags["ballistic-asphalt"].terrain.dp,7,"fixed obstacle takes standard 1d6=3 structural damage, not direct 1d6+1=4");
 });
