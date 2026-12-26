@@ -894,7 +894,7 @@ function recordSheet(Base) {
         },
         navalContact: function(event,target) {
           const distance=this._input("navalContactDistance",true);
-          return this._command("navalContact",{id:target.dataset.counterId,depth:distance,distance});
+          return this._command("navalContact",{id:target.dataset.counterId,depth:distance,distance,discard:target.dataset.job==="discard"});
         },
         detectHazard: function() {return this._command("detectHazard",{hazard:this._input("detectorHazard"),distance:this._input("detectorDistance",true),linked:this.element.querySelector('[data-input="detectorLinked"]')?.checked});},
         ejectAmmunition: function(event,target) {return this._command("ejectAmmunition",{itemId:target.dataset.itemId,person:this._input("firer")});},

@@ -12,9 +12,9 @@ const working=item=>installed(item)&&item.system.durability.value>0;
 export const tuningLaser=item=>item?.type==="weapon"&&item.system.kind==="laser"&&working(item)&&
   item.system.naval?.blueGreen&&item.system.naval?.underwater;
 const component=(name,page,system)=>({type:"component",name,flags:marineFlags(page),system});
-const marineKinds=["propSilencer","depthCharge","torpedo","rotorCamera"];
+const marineKinds=["propSilencer","depthCharge","rotorCamera"];
 export const craftFitted=actor=>actor.system.design.externalKeel||actor.system.design.weaponWingSize||
-  actor.items.some(item=>marineKinds.includes(item.system.kind)||item.system.naval?.blueGreen);
+  actor.items.some(item=>marineKinds.includes(item.system.kind)||item.system.naval?.type||item.system.naval?.blueGreen);
 
 export function craftView(actor,state,allowed,gm) {
   const design=actor.system.design,boat=isBoatHull(design.body),heli=isHelicopterBody(design.body);
@@ -52,7 +52,9 @@ export async function craftFitting(actor,p,state,allowed) {
   const item=actor.items.get(p.itemId);
   const save=async(document,fields)=>{
     const patch=Object.fromEntries(Object.entries(fields).map(([key,value])=>["system."+key,value]));
-    if(!await document.update(patch))throw new Error("The fitting did not save.");
+    const saved=()=>Object.entries(fields).every(([key,value])=>key.split(".").reduce((data,part)=>data?.[part],document.system)===value);
+    if(!saved())await document.update(patch);
+    if(!saved())throw new Error("The fitting did not save.");
     return "Craft fittings updated.";
   };
   const add=async record=>{

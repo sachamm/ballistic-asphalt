@@ -25,7 +25,7 @@ import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetra
 import {RECORD_FACINGS,TRUCK_CAB_SHARE,counterFace,counterLayout,contactPlace,isBedFacing,isEndFacing,isTruckBody,mountLayout,placeLabel,sectionOpposite,bodyFacings,facingHalf,facingLabel,isLongBody,isBackHalf,oppositeFacing,facingSurface,longAimModifier,longDefaultPlace,longPlaceVisible,longCounterOffset} from "../rules/armor-locations.mjs";
 import {advanceNaval,fireNaval,navalContact} from "./naval-ordnance.mjs";
 import {craftFitting,craftFitted,tuningLaser} from "./air-marine-fittings.mjs";
-import {keelHazard,keelPerformance} from "../rules/air-marine-fittings.mjs";
+import {keelActive,keelPerformance} from "../rules/air-marine-fittings.mjs";
 import { BODIES, construction, FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE,CYCLE_PILLION,weaponSpacesByFacing } from "../rules/construction.mjs";
 import {builtArmorTypes,refitStock} from "../rules/armor-type-change.mjs";
 import {carriedTires,wheelSpecs,wheelSpec,allTires,tireFact} from "../rules/tire-fit.mjs";
@@ -2144,7 +2144,10 @@ const chainedConditions=actor=>{const chains=tireChainsFitted(actor.items.conten
   return chains||snowTires?{...(actor.system.conditions?.toObject?.()??actor.system.conditions),...(chains?{chains:true}:{}),...(snowTires?{snowTires:true}:{})}:actor.system.conditions;};
 // Working heavy-duty shock absorbers, as a control check's fact. Left out when there are none, so a check begun
 // before they existed reads the same facts.
-const shockFact=actor=>heavyShocksFitted(actor.items.contents)?{shocks:true}:{};
+const shockFact=actor=>({
+  ...(heavyShocksFitted(actor.items.contents)?{shocks:true}:{}),
+  ...(keelActive(actor.system)?{externalKeel:true}:{})
+});
 // The end of a turn for a person's pack batteries (2035 Catalog p. 33). One worn and alight does its wearer 1 damage.
 // Then each battery struck this turn has its 1 chance in 6 of catching fire, once for each hit that struck it.
 async function packBatteryTurn(person,state) {
@@ -2217,10 +2220,6 @@ const trailerFollowDeps=state=>({
 });
 
 async function applyControl(actor, difficulty, table, state, travelHeading, {impactSpeed=null,onSpill=null,crashTable=null,fishtailDirection=null,road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null,flip=false,aloft=false,now=false,also=null,queued=Boolean(progress)}={}) {
-  if(table===2&&difficulty>0&&!lost&&!forceCrash&&!braking) {
-    difficulty=keelHazard(actor.system,difficulty);
-    if(!difficulty)return "External keel absorbs the hazard.";
-  }
   // The road under a vehicle in the air does nothing until it lands (#37): it adds nothing to the difficulty or to
   // the crash roll. `aloft` marks a hit on the move that takes it off the ground, before the fall is saved.
   if(actor.system.turnState?.falling!=null)aloft=true;
@@ -2286,6 +2285,10 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {imp
 // settle then moves to the surface it ends on.
 // crashTable: the crash table a loss of control goes to when it is not the check's own (a truck's braking, below).
 async function controlOutcome(seen,difficulty,table,state,dice,{crashTable=null,fishtailDirection=null,road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,onLoss=null,inherit=true,surface=null,flip=false,aloft=false,now=false,design=null}={}) {
+  if(table===2&&seen.externalKeel&&!lost&&!forceCrash&&!braking&&difficulty>0) {
+    difficulty=Math.max(0,difficulty-2);
+    if(!difficulty)return {update:{"system.handling":seen.handling},summary:"External keel absorbs the hazard.",difficulty:0,crash:null,held:true};
+  }
   // Heavy-duty shock absorbers (Compendium 1990 p. 86) take one off a hazard, before the road adds to it. Hazards are
   // the checks on crash table 2; maneuvers, on table 1, are not eased. A hazard brought to D0 has no control roll.
   const shocks=table===2&&!lost?shockedHazard(difficulty,Boolean(seen.shocks)):{difficulty,eased:false};
@@ -5579,7 +5582,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   if(gunner&&barredSidecarRider(actor.system,gunner.id)&&!data.onSidecar)throw new Error("A sidecar passenger can only fire sidecar-mounted weapons.");
   // The gunner in a gunner's turret fires its weapons only (Compendium 1990 p. 82).
   if(gunner){const refusal=turretGunnerRefusal(actor.items.contents,actor.system.crew,gunner.id,weapon);if(refusal)throw new Error(refusal);}
-  if(data.kind==="depthCharge"||data.kind==="torpedo")throw new Error("Use the naval launch controls.");
+  if(data.kind==="depthCharge"||data.kind==="torpedo"&&data.naval?.type)throw new Error("Use the naval launch controls.");
   if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
   if(!missile&&data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("A detached sidecar's weapons cannot fire.");
   if(!missile&&isSemiTrailer(actor.system.design?.body)&&!isFullTrailer(actor.system.design)&&actor.system.tow?.loose&&actor.system.speed!==0)throw new Error("A moving loose semi-trailer cannot fire weapons.");

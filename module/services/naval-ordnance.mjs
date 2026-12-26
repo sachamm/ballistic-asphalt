@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {vehicleArc} from "../rules/vehicles.mjs";
 import {finite} from "../rules/validation.mjs";
 import {isBoatHull} from "../rules/boats.mjs";
 import {grenadeDeviation} from "../rules/grenades.mjs";
-import {chargeBands,depthSetting,launchRound,navalStep,roundPosition} from "../rules/naval-ordnance.mjs";
+import {advancePoint,chargeBands,depthSetting,launchRound,navalStep,roundPosition} from "../rules/naval-ordnance.mjs";
 import {requireWeaponMount} from "../rules/turrets.mjs";
 import {tuningLaser} from "./air-marine-fittings.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
@@ -28,7 +29,10 @@ export async function fireNaval(actor,p,state,deps) {
   } else {
     const token=await counter(actor,state);
     if(!token)throw new Error("Place the boat on the encounter scene.");
-    const origin=tokenPose(token).pose;
+    const {pose:origin,scale}=tokenPose(token);
+    // Page 25 gives a torpedo its own heading on release. A charge uses the launcher's arc.
+    if(charge&&!vehicleArc(origin,advancePoint(origin,p.bearing,1),data.mount??"front",actor.system.design.body))
+      throw new Error("Aim the charge inside the launcher firing arc.");
     round=launchRound(data,origin,p);
     let landing="";
     if(charge) {
@@ -42,6 +46,9 @@ export async function fireNaval(actor,p,state,deps) {
         landing+=" "+deviation.text+".";
       }
     }
+    const rect=token.parent.dimensions?.sceneRect??token.parent;
+    if(rect.width&&rect.height)round.bounds={left:(rect.x??0)/scale,top:(rect.y??0)/scale,
+      right:((rect.x??0)+rect.width)/scale,bottom:((rect.y??0)+rect.height)/scale};
     Object.assign(round,{id:foundry.utils.randomID(16),source:actor.uuid,name:item.name});
     report=item.name+" launched at "+roundPosition(round)+"."+landing;
     patch={"system.ammunition.value":0,"system.lastFired":key};
@@ -74,7 +81,8 @@ export async function navalContact(actor,p,state,{saveEncounter,roll}) {
   const round=state.navalRounds?.find(r=>r.source===actor.uuid&&r.id===p.id);
   if(!round)throw new Error("Choose a live naval counter.");
   let report;
-  if(round.kind==="depthCharge") {
+  if(p.discard===true)report=round.name+" counter removed without damage.";
+  else if(round.kind==="depthCharge") {
     if(!round.proximity||finite(p.distance,"Distance to qualifying sonar contact",{min:0})>5)
       throw new Error("A proximity fuse must have a qualifying contact within five inches.");
     report=blastReport(round);
@@ -93,9 +101,11 @@ export function advanceNaval(state,{turnKey,phaseKey,resolve,tokenPose}) {
   const reports=[],remaining=[];
   for(const round of state.navalRounds) {
     if(round.moved===phaseKey(state)) {remaining.push(round);continue;}
+    const launcher=resolve(round.source);
+    if(!launcher){reports.push(round.name+" removed with its missing source.");continue;}
     let beam=null;
     if(round.laserId) {
-      const laser=resolve(round.source)?.items.get(round.laserId);
+      const laser=launcher.items.get(round.laserId);
       const mark=laser?.system.naval?.beam;
       if(tuningLaser(laser)&&mark?.turn===turnKey(state)) {
         const token=resolve(mark.target);
@@ -104,7 +114,9 @@ export function advanceNaval(state,{turnKey,phaseKey,resolve,tokenPose}) {
     }
     const next=navalStep(round,{beam});
     next.moved=phaseKey(state);
-    if(next.detonated)reports.push(blastReport(next));
+    const b=round.bounds;
+    if(b&&(next.x<b.left||next.x>b.right||next.y<b.top||next.y>b.bottom))reports.push(round.name+" left the scene.");
+    else if(next.detonated)reports.push(blastReport(next));
     else {
       remaining.push(next);
       if(next.kind==="torpedo"||next.depth!==round.depth)reports.push(next.name+" at "+roundPosition(next)+".");

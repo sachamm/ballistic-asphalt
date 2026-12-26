@@ -2,12 +2,13 @@
 import {test,after,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {BODIES,construction,originalConstruction} from "../module/rules/construction.mjs";
-import {BOATS_OFFERED,boatBodyRow,boatDraft,boatDesign,boatGroundingCheck,torpedoSpec} from "../module/rules/boats.mjs";
+import {BOATS_OFFERED,BOAT_PRESETS,boatBodyRow,boatDraft,boatDesign,boatGroundingCheck,torpedoSpec} from "../module/rules/boats.mjs";
 import {HELICOPTERS_OFFERED,helicopterBodyRow} from "../module/rules/helicopters.mjs";
 import {wingPair,rotorCamera,mastSight,marineNoise,keelHazard,wingFitErrors} from "../module/rules/air-marine-fittings.mjs";
 import {chargeBlast,depthCharge,catalogTorpedo,navalStep,launchRound} from "../module/rules/naval-ordnance.mjs";
 import {seaStateFireModifier,seaStateManeuverModifier} from "../module/services/boats.mjs";
 import {heliHandlingBonus} from "../module/services/helicopters.mjs";
+import {craftFitted} from "../module/services/air-marine-fittings.mjs";
 import {advanceNaval} from "../module/services/naval-ordnance.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {reopened} from "./support/data-model.mjs";
@@ -28,7 +29,7 @@ function setup(body=boat) {
   Object.assign(a.system.design,{body,plant:body===boat?"boatMedium":"heliStandard",wheels:0,boatTop:"full"});
   game.actors.push(a,p);canvas.scene=scene;token(a,0,500,0);
   const fit=(job,extra={})=>command("craftFitting",a,{job,...extra});
-  const fire=(item,extra={})=>command("fireNaval",a,{person:p.id,itemId:item.id,bearing:90,range:4,...extra});
+  const fire=(item,extra={})=>command("fireNaval",a,{person:p.id,itemId:item.id,bearing:item.system.kind==="torpedo"?90:0,range:4,...extra});
   return {a,p,fit,fire};
 }
 
@@ -43,6 +44,7 @@ test("gates stay closed and a family change cannot silently keep a fitting",asyn
   const original=originalConstruction(a.system.design);
   assert.throws(()=>originalConstruction({...a.system.design,externalKeel:false},original),/original design/);
   await command("start");await assert.rejects(fit("keel"),/between encounters/);
+  assert.match(await command("hazard",a,{difficulty:2}),/keel absorbs/);
 });
 
 test("keel price and mass use the hull, and raised foils suspend draft, handling, speed and weather modifiers",()=>{
@@ -128,6 +130,7 @@ test("page 15 charge records, distances and sonar thresholds",()=>{
 test("sinking charges check range before debit and explode only on reaching depth",async()=>{
   const {a,p,fit,fire}=setup();await fit("charge",{size:"large",depth:0.5});
   const item=a.items.at(-1);await command("start");
+  await assert.rejects(fire(item,{bearing:90}),/firing arc/);
   await assert.rejects(fire(item,{range:6.1}),/range/);
   assert.equal(p.system.lastFired,"");assert.equal(item.system.ammunition.value,1);
   await fire(item);assert.equal(item.system.ammunition.value,0);
@@ -175,6 +178,25 @@ test("mini torpedo advances one inch per phase, passes over deeper targets and h
   assert.match(await command("navalContact",a,{id,depth:0.5}),/2d6, burst, underbody/);
   assert.equal(saved.navalRounds.length,0);
 });
+test("Compendium torpedoes retain their original family and publication paths",async()=>{
+  const {a}=setup();allowed=false;
+  await a.createEmbeddedDocuments("Item",[structuredClone(BOAT_PRESETS.standardTorpedo)]);
+  assert.equal(Boolean(craftFitted(a)),false);
+  assert.equal(construction({body:heli,items:[BOAT_PRESETS.miniTorpedo]}).valid,true);
+  await command("build",a);
+});
+
+test("torpedo misses leave the scene or can be cleared by the GM with no damage",async()=>{
+  const {a,fit,fire}=setup();await fit("torpedo",{type:"miniTorpedo"});const item=a.items.at(-1);
+  await command("start");await fire(item);
+  const state=structuredClone(saved),round=state.navalRounds[0];
+  round.bounds={left:0,right:round.x+0.5,top:0,bottom:100};
+  assert.match(advanceNaval(state,{phaseKey:()=>"phase",resolve:()=>a}).join(),/left the scene/);
+  assert.equal(state.navalRounds.length,0);
+  assert.match(await command("navalContact",a,{id:round.id,discard:true}),/without damage/);
+  assert.equal(saved.navalRounds.length,0);
+});
+
 test("normal underwater laser fire steers its own torpedo after a hit",async()=>{
   const {a,p,fit,fire}=setup();
   const q=driver("Other pilot"),b=vehicle("Target boat",q),gunner=driver("Gunner");

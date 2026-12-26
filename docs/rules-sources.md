@@ -56,7 +56,10 @@ Page 77 charges $5 per pound of the loaded weapon for stabilization. Add
 10% of its empty weight. Round the halved maneuver penalty up in magnitude.
 Hazards and target movement retain their full modifiers.
 Sale and repair prices include fittings that remain with the weapon,
-including protected storage. Split salvos from a side or rear turret
+including protected storage. Packing a fitted weapon still counts its
+price and mass. Empty feeds lose any programmed burst distances. The
+communications computer uses the usual computer service rules.
+Split salvos from a side or rear turret
 need a common firing arc (Compendium, second edition, p. 77).
 
 Pages 73 and 140 distinguish a $500 vehicle detector (10 inches) from a
@@ -101,7 +104,10 @@ options. They do not add aircraft or marine equipment to ordinary car lists.
   lets a non-homing round follow a paired underwater blue-green beam
   (Compendium p. 78). Retain the laser's horizontal facing. An ordinary
   hit guides from that phase through turn end, up to 15 degrees per phase.
-  Otherwise preserve the heading. The GM identifies submerged collisions
+  Torpedoes may turn to their chosen heading at launch, then keep it
+  between corrections. Depth charges use their launcher arc. Counters
+  leaving the scene expire. The GM may clear a miss without a damage
+  roll. The GM identifies submerged collisions
   and applies rolled damage, including any burst. The anti-homing launcher
   on p. 26 is a separate weapon.
 - **Page 126.** The external keel uses a tenth of bare hull price and mass.

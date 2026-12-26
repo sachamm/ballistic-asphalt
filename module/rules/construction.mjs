@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {wingFitErrors,wingPair} from "./air-marine-fittings.mjs";
 import {accessoryPrice} from "./combat-accessories.mjs";
-import {PROTECTED_STORAGE,storageWeight,rotatingGun,SIDE_POSITIONS} from "./vehicle-mounts.mjs";
+import {retainedFittings,PROTECTED_STORAGE,storageWeight,rotatingGun,SIDE_POSITIONS} from "./vehicle-mounts.mjs";
 import {suppressorPrice} from "./catalog-refits.mjs";
 import {chuteErrors} from "./drag-chute.mjs";
 import {sharedHardware} from "./shared-magazine.mjs";
@@ -351,7 +351,7 @@ export function construction(options) {
     return {...stats,valid:false,errors:[...stats.errors,...errors,"Booster controls require a powered land vehicle."]};
   if(errors.length)return {...stats,valid:false,errors:[...stats.errors,...errors]};
   const installed=(options.items??[]).map(item=>item.system??item).filter(data=>data.location!=="cargo");
-  if((!isBoatHull(options.body)&&(options.externalKeel||installed.some(data=>["propSilencer","depthCharge","torpedo"].includes(data.kind))))||
+  if((!isBoatHull(options.body)&&(options.externalKeel||installed.some(data=>["propSilencer","depthCharge"].includes(data.kind)||data.naval?.type||data.naval?.blueGreen)))||
      (!isHelicopterBody(options.body)&&(options.weaponWingSize||options.wingArmor||installed.some(data=>data.wingSide||data.kind==="rotorCamera"))))
     return {...stats,valid:false,errors:[...stats.errors,"Fit the accessory on its own boat or helicopter body."]};
   if (!coverFamily(vehicleFamily(options.body??"midsize")) && options.items?.some(item=>(item.system??item).weaponCover&&(item.system??item).location!=="cargo"))
@@ -541,7 +541,10 @@ function vehicleConstruction({ cabExtension = 0, camperShell = false, bed = "", 
       // Installed magazines still use interior space, including turret feeds.
       if(data.location==="cargo"){if(!onRack(item)&&!inCarrier(item))cargoUsed+=count;}else take(count);
     }
-    if((data.ammoEjector||data.stabilized)&&data.location!=="cargo") {
+    if(data.location==="cargo"&&(data.ammoEjector||data.stabilized||data.protectedAmmo)) {
+      const gear=retainedFittings(data);
+      cost+=gear.cost*count; fittedGearCost+=gear.cost*count; weight+=gear.weight*count;
+    } else if(data.ammoEjector||data.stabilized) {
       try {
         const gear=accessoryPrice(data);
         cost+=gear.cost; fittedGearCost+=gear.cost; weight+=gear.weight;

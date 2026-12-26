@@ -55,6 +55,8 @@
   sight lines, external keel effects and quiet propulsion. Track
   depth charges and torpedoes by phase. The GM resolves underwater
   contacts and applies blast damage. Both family gates remain off.
+- Packed weapons retain the value and weight of fittings. Ejection clears
+  burst settings. Communications computers follow computer repair rules.
 
 - New sourcebook personal tactical hardware from the 2036 Catalog Update
   (p. 33), 2038 Catalog Update (p. 37), and Catalog from Hell (p. 141):

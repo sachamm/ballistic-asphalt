@@ -681,7 +681,7 @@
       {{/if}}
       {{#if counters.length}}
       {{#if gm}}<label>Sonar contact distance or obstacle depth in inches<input type="number" min="0" step="any" value="0" data-input="navalContactDistance"></label>{{/if}}
-      {{#each counters}}<p>{{name}} · {{position}} {{#if ../gm}}<button type="button" data-action="navalContact" data-counter-id="{{id}}">Resolve contact</button>{{/if}}</p>{{/each}}
+      {{#each counters}}<p>{{name}} · {{position}} {{#if ../gm}}<button type="button" data-action="navalContact" data-counter-id="{{id}}">Resolve contact</button> <button type="button" data-action="navalContact" data-job="discard" data-counter-id="{{id}}">Remove without damage</button>{{/if}}</p>{{/each}}
       {{/if}}
       {{/if}}
     </section>

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {test,beforeEach} from "node:test";
 import {resetGameplay,driver,vehicle,token,scene,command,saved,owner} from "./support/gameplay-fixture.mjs";
 import {execute,designFor} from "../module/services/gameplay.mjs";
+import {serviceDifficulty} from "../module/rules/maintenance.mjs";
 import {inventorySaleQuote} from "../module/rules/inventory-sale.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
@@ -43,6 +44,25 @@ test("ejector includes extra ammunition weight, stabilizer uses loaded price bas
   await assert.rejects(fit(gun,"addStabilizer"),/eligible/);
 });
 
+test("stored launchers retain purchased fittings and mass without an installed mount",()=>{
+  const cargo=structuredClone(PRESETS.launcher);
+  cargo.system.location="cargo";
+  const bare=construction({items:[cargo]});
+  Object.assign(cargo.system,{ammoEjector:true,stabilized:true});
+  const stowed=construction({items:[cargo]});
+  assert.deepEqual([stowed.cost-bare.cost,stowed.weight-bare.weight,stowed.usedSpaces-bare.usedSpaces],[1750,25,0]);
+  cargo.system.protectedAmmo=true;
+  const protectedLoad=construction({items:[cargo]});
+  assert.equal(protectedLoad.cost-stowed.cost,300);
+  assert.equal(protectedLoad.weight-stowed.weight,25);
+});
+
+test("laser communications computer uses the computer maintenance rules",()=>{
+  const difficulty=action=>serviceDifficulty({...PRESETS.laserCodec.system,action});
+  assert.equal(difficulty("salvage"),"medium");
+  for(const action of ["repair","juryRig"])assert.throws(()=>difficulty(action),/cannot be repaired/);
+});
+
 test("campaign resale and repair include retained fittings on a launcher",async()=>{
   const {a,add,fit}=setup(),gun=await add(a,"launcher");
   await fit(gun,"protectAmmo");
@@ -70,7 +90,8 @@ test("the odd maneuver penalty is rounded in a vehicle attack",async()=>{
 test("active fire disarms next turn, then the ejector empties all feeds ahead of an explosion",async()=>{
   const {a,add,fit,fire}=setup(),item=await add(a,"launcher");
   item.system.durability.value=1;
-  item.system.magazines=[{id:"spare",ammunition:{value:3,max:10}}];
+  item.system.burstRanges=[8];
+  item.system.magazines=[{id:"spare",ammunition:{value:3,max:10},burstRanges:[6]}];
   await fit(item,"addEjector");
   await command("start");a.system.burning=true;
   assert.equal(disarmed(item.system,saved),false);
@@ -87,6 +108,7 @@ test("active fire disarms next turn, then the ejector empties all feeds ahead of
   try{await nextTurn();}finally{globalThis.Roll=Fixed;}
   assert.equal(item.system.ammunition.value,0);
   assert.equal(item.system.magazines[0].ammunition.value,0);
+  assert.deepEqual([item.system.burstRanges,item.system.magazines[0].burstRanges],[[],[]]);
   assert.equal(Boolean(a.system.destroyed),false);
 });
 
