@@ -12,7 +12,7 @@ import {weaponType} from "../module/rules/equipment.mjs";
 import {personalVision} from "../module/rules/personal-vision.mjs";
 import {sensedNight} from "../module/rules/vehicle-sensors.mjs";
 import {publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
-import {resetGameplay,scene,driver,vehicle,token,command,roadDrawing,phases} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,scene,driver,vehicle,token,command,roadDrawing,phases,saved} from "./support/gameplay-fixture.mjs";
 
 const HELL="catalog-from-hell-1992",COMP="compendium-2e-1990",ID="ballistic-asphalt";
 const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>[publicationSettingKey(HELL),publicationSettingKey(COMP)].includes(key)?true:get(scope,key);};
@@ -164,4 +164,42 @@ test("in play hot smoke rockets and dispensers lay hot smoke clouds that block i
   assert.ok(hotCloud,"detonated hot smoke mine leaves a hot smoke cloud");
   assert.deepEqual([hotCloud.shape.width,hotCloud.shape.height],[100,100]);
   await assert.rejects(command("attack",a2,{itemId:ir2.id,tokenUuid:s2.uuid,targetUuid:t2.uuid,person:p2.id,side:"rear"}),/Hot smoke blocks this infrared laser/);
+});
+
+test("sand restricted to ground level does not negate a legacy multi-level oil field on an upper level",async()=>{
+  allow();
+  const GROUND="defaultLevel0000",UPPER="upperLevel000000";
+  scene.levels.set(UPPER,{});
+  const p=driver("UpperDriver"),c=vehicle("UpperCar",p);
+  const pg=driver("GroundDriver"),cg=vehicle("GroundCar",pg);
+  game.actors.push(p,c,pg,cg);
+  const tc=token(c,0,400,0);tc.level=UPPER;
+  const tg=token(cg,100,400,0);tg.level=GROUND;
+  canvas.scene=scene;
+  // Legacy oil drawing (no recorded levels -> spans all levels) overlapped by ground-level-only sand.
+  roadDrawing({x:0,y:300,rotation:0,shape:{width:150,height:50},flags:hazard({kind:"oil"})});
+  roadDrawing({x:0,y:300,rotation:0,shape:{width:150,height:50},levels:[GROUND],flags:hazard({kind:"sand"})});
+  c.system.speed=10;cg.system.speed=10;await command("start");
+  const moveUpper=String(await command("move",c,{tokenUuid:tc.uuid,kind:"straight",distance:1}));
+  assert.match(moveUpper,/oil/,"ground-only sand does not negate legacy oil for an upper-level vehicle");
+  const moveGround=String(await command("move",cg,{tokenUuid:tg.uuid,kind:"straight",distance:1}));
+  assert.doesNotMatch(moveGround,/oil/,"ground-only sand still negates legacy oil for a ground-level vehicle");
+});
+
+test("hot smoke blocks infrared goggles on personal grenade launcher shots at night",async()=>{
+  allow();
+  const p=driver("Grenadier");
+  p.system.pedestrian={pace:"stationary"};
+  game.actors.push(p);
+  await p.createEmbeddedDocuments("Item",[
+    {name:"Personal grenade launcher",type:"weapon",system:{personal:true,kind:"personalGrenadeLauncher",toHit:7,damage:"0",cost:100,weight:5,ge:3,ammunition:{value:1,max:4},grenadeRounds:["smoke"],durability:{value:1,max:1}}},
+    {name:"IR goggles",type:"equipment",system:{personal:true,personalVision:"infrared",wearMode:"worn",cost:100,weight:1,ge:1,durability:{value:1,max:1}}}
+  ]);
+  const launcher=p.items.find(i=>i.system.kind==="personalGrenadeLauncher");
+  const tp=token(p,400,1200,0);tp.width=0.25;tp.height=0.25;canvas.scene=scene;
+  // 1" hot smoke cloud between firer at (4.125, 12.125) and ground target at (4.125, 7).
+  roadDrawing({x:362.5,y:900,rotation:0,shape:{width:100,height:100},flags:hazard({kind:"smoke",load:HOT_SMOKE_LOAD})});
+  await command("setNightCombat",null,{enabled:true});await command("start");
+  await command("firePersonalGrenadeLauncher",p,{itemId:launcher.id,tokenUuid:tp.uuid,x:4.125,y:7});
+  assert.equal(saved.grenades.at(-1).modifiers.visibility,-5,"hot smoke blocks IR goggles (-3 night) plus -2 for 1 inch of smoke");
 });

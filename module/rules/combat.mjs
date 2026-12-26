@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {FOIL_TARGETS} from "./oversized-foils.mjs";
 import { finite, nonnegative, choice } from "./validation.mjs";
 import { protectedInterior } from "./equipment.mjs";
 
@@ -56,14 +57,14 @@ export function attackModifiers({ range, firerSpeed = 0, targetSpeed = 0, effect
   [range, firerSpeed, targetSpeed, effectiveSpeed, maneuver, hazard].forEach(value => nonnegative(value, "Attack input"));
   [skill, computer, sustained, size, visibility, other].forEach(value => finite(value, "Modifier"));
   finite(sustainedMax, "Sustained fire limit", { min: 2, max: 3, integer: true });
-  choice(target, ["body", "tire", "turret", "ground", "pedestrian", "searchlight", "pod", "chute", "rack", "carrier", "station", "solarPanel", "pintle", "sunroof", "convertible", "rider", "bedBox", "fifthWheel", "landingLegs", "emergencyPlate"], "target location");
+  choice(target, ["body", "tire", "turret", "ground", "pedestrian", "searchlight", "pod", ...FOIL_TARGETS, "chute", "rack", "carrier", "station", "solarPanel", "pintle", "sunroof", "convertible", "rider", "bedBox", "fifthWheel", "landingLegs", "emergencyPlate"], "target location");
   return {
     range: range < 1 ? 4 : -Math.floor(range / 4),
     stationaryFirer: firerSpeed === 0 ? 1 : 0,
     stationaryTarget: targetSpeed === 0 ? 1 : 0,
     speed: effectiveSpeed < 30 ? 0 : -Math.min(6, Math.floor((effectiveSpeed - 20) / 10)),
     skill, computer, maneuver: -maneuver, ...(hazard ? { hazard: -hazard } : {}), sustained: Math.min(sustainedMax, Math.max(0, sustained)),
-    location: {body: 0,tire: -3,turret: -2,ground: 4,pedestrian: -3,searchlight: -3,pod: -2,chute: -2,rack: -4,carrier: 0,station: -2,solarPanel: -2,pintle: -2,sunroof: -5,convertible: -5,rider: -3,bedBox: 0,fifthWheel: -6,landingLegs: -5,emergencyPlate: -5}[target],
+    location: FOIL_TARGETS.includes(target)?-2:{body: 0,tire: -3,turret: -2,ground: 4,pedestrian: -3,searchlight: -3,pod: -2,chute: -2,rack: -4,carrier: 0,station: -2,solarPanel: -2,pintle: -2,sunroof: -5,convertible: -5,rider: -3,bedBox: 0,fifthWheel: -6,landingLegs: -5,emergencyPlate: -5}[target],
     size, visibility, other
   };
 }

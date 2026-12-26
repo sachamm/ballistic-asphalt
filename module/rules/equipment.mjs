@@ -10,7 +10,7 @@ import {gasEngineOf} from "./gasoline.mjs";
 const itemId=item=>item?.id??item?._id;
 export const AIMING_KINDS=["aimingComputer","singleComputer","neuralAim","vehicleComputer"];
 export const LINK_KINDS=["weaponLink","smartLink"];
-export const DROPPED_KINDS=["mine","improvedMine","heavyMine","spikes","oil","burningOil","smoke","paint","ice","flameCloud","chaff","sand"];
+export const DROPPED_KINDS=["torpedoDecoy","mine","improvedMine","heavyMine","spikes","oil","burningOil","smoke","paint","ice","flameCloud","chaff","sand"];
 // The counter a dropped weapon lays, in inches along and across the vehicle's path: half an inch square for
 // mines and spikes, 1 by 1/2 for the rest. A heavy-duty dispenser's is twice as long and twice as wide
 // (Compendium 1990, p. 79).
