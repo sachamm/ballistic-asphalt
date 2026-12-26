@@ -50,7 +50,7 @@ test("the GM rolls a contest between two characters, each with their own skill, 
   const a=person("Ace",{driving:2}),b=person("Bolt",{driving:1});
   rolls(9,3);
   assert.equal(await command("skillContest",a,{kind:"ordinary",skill:"driving",modifier:0,opponent:b.id,opponentSkill:"driving",opponentModifier:1}),
-    "Contest of skills: Ace, Driving: 2d6 9, additional modifier 0, total 11, success; Bolt, Driving: 2d6 3, additional modifier 1, total 5, failure. Ace wins (only success).");
+    "Contest of skills: Ace, Driving (not driving a vehicle): 2d6 9, additional modifier 0, total 11, success; Bolt, Driving (not driving a vehicle): 2d6 3, additional modifier 1, total 5, failure. Ace wins (only success).");
   rolls(8,7);
   assert.match(await command("skillContest",a,{kind:"ordinary",skill:"driving",opponent:b.id,opponentSkill:"driving"}),/total 10, success; .*total 8, success\. Inconclusive \(both succeeded by less than 5 apart\); the GM may continue the contest\.$/);
   // Different skills on each side; the wounded side takes -2 and an untrained one -4.
@@ -95,9 +95,9 @@ test("only the GM calls a contest, against another conscious character, and ever
 test("the sheet offers the GM a contest control and sends both sides' choices",()=>{
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   assert.match(template,/\{\{#if gm\}\}<details><summary data-focus-key="skill-contest">Contest of skills<\/summary>/);
-  for(const input of ["contestOpponent","contestOpponentSkill","contestOpponentModifier","contestKind"])assert.match(template,new RegExp(`data-input="${input}"`));
+  for(const input of ["contestOpponent","contestOpponentSkill","contestOpponentModifier","contestKind","skillVehicle","contestOpponentVehicle"])assert.match(template,new RegExp(`data-input="${input}"`));
   assert.match(template,/data-action="skillContest">Roll contest of skills<\/button>/);
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
-  assert.match(sheet,/skillContest: function\(\) \{return this\._command\("skillContest",\{kind:this\._input\("contestKind"\),skill:this\._input\("characterSkill"\),modifier:this\._input\("skillModifier",true\),opponent:this\._input\("contestOpponent"\),opponentSkill:this\._input\("contestOpponentSkill"\),opponentModifier:this\._input\("contestOpponentModifier",true\)\}\);\}/);
+  assert.match(sheet,/skillContest: function\(\) \{.*return this\._command\("skillContest",\{kind:this\._input\("contestKind"\),skill:this\._input\("characterSkill"\),modifier:this\._input\("skillModifier",true\),opponent:this\._input\("contestOpponent"\),opponentSkill:this\._input\("contestOpponentSkill"\),opponentModifier:this\._input\("contestOpponentModifier",true\),\.\.\.\(vehicle\?\{skillVehicle:vehicle\}:\{\}\),\.\.\.\(other\?\{opponentVehicle:other\}:\{\}\)\}\);\}/);
   assert.match(sheet,/document\.type==="driver"&&game\.user\.isGM\?\{contestOpponents:game\.actors\.filter\(actor=>actor\.type==="driver"&&actor\.id!==document\.id&&conscious\(actor\.system\)\)/);
 });

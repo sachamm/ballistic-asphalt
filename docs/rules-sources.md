@@ -6494,6 +6494,23 @@ own copy isn't offered. Whether an inconclusive contest continues is left to
 the GM, who rolls it again.
 `tests/skill-contests.test.mjs` drives the command path.
 
+## Checks on a vehicle skill (Classic p. 39, issue #587)
+
+A skill check on Driving or Cyclist adds the handling class of the vehicle the character is driving, less 2: +1 for a
+handling class of 3, −1 for 1. The game works it out and names the vehicle in the report. A contest does the same for
+each side, since the page has contests use the same rolls. The check modifier is still added on top.
+
+*Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases:*
+- The handling class is the vehicle's present one, so lost tires and off-road ground count.
+- What an untrained driver takes off a vehicle's handling class isn't counted again: the roll already has its own −4.
+- The vehicle is the one whose controls the character is at, and only for the skill that drives it: Cyclist for a
+  cycle or a trike with one front wheel, Driving for the rest. In an encounter one taking part goes first. A driver
+  of several picks one on the sheet.
+- Someone driving nothing rolls with no adjustment, and the report says so. The GM can leave the vehicle out of a roll.
+- Control rolls don't change. The page keeps this roll for when a control roll doesn't fit.
+
+Code: `module/services/vehicle-skill.mjs`. Tests: `tests/vehicle-skill-check.test.mjs`.
+
 ## Cargo box of twelve grenades
 
 Source: Classic (2014) p. 34, checked on the rendered page. A box of 12 grenades

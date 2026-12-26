@@ -19,6 +19,10 @@
   have clearer names too. Items already on a sheet keep their saved names, and
   no number or rule changed. Entries below use the earlier names.
 
+- A skill check or contest on Driving or Cyclist now adds the handling class of
+  the vehicle being driven, less 2 (Classic p. 39). The report names the vehicle.
+  The check modifier still works, and the GM can leave the vehicle out.
+
 - Projected spikes that miss their square now land astray by the grenade tables
   (Classic p. 27), as Sacha ruled on 2026-12-25. A miss used to leave nothing.
 

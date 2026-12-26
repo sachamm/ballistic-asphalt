@@ -89,7 +89,8 @@ import {drownedText} from "../rules/drowning.mjs";
 import {secondsPerHour} from "../services/drowning.mjs";
 import {linkCommandHelp,legacyLinkAvailabilityContext} from "./link-availability.mjs";
 import {isMixedLink} from "../rules/link-validation.mjs";
-import {SKILLS,CLIMBING_TASKS,CONTEST_KINDS,characterSkill,offeredSkills,usableSkills,skillSource} from "../rules/characters.mjs";
+import {skillVehicleOptions} from "../services/vehicle-skill.mjs";
+import {SKILLS,VEHICLE_SKILLS,CLIMBING_TASKS,CONTEST_KINDS,characterSkill,offeredSkills,usableSkills,skillSource} from "../rules/characters.mjs";
 import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
 import {FIRING_WEATHER} from "../rules/shot-conditions.mjs";
 import {installedLights} from "../services/searchlights.mjs";
@@ -352,8 +353,8 @@ function recordSheet(Base) {
         adjustServiceFunds: function() {return this._command("adjustServiceFunds",{amount:this._input("serviceFundsAmount",true),note:this._input("serviceFundsNote")});},
         improveSkill: function() {return this._command("improveSkill",{skill:this._input("characterSkill")});},
         startingSkills: function() {return this._command("startingSkills",{allocations:Object.fromEntries([...this.element.querySelectorAll('[data-starting-skill]')].map(input=>[input.dataset.startingSkill,Number(input.value)]))});},
-        skillCheck: function() {const skill=this._input("characterSkill"),task=skill==="climbing"&&game.user.isGM?this._input("climbingTask"):"";return this._command("skillCheck",{skill,modifier:this._input("skillModifier",true),...(task?{climbingTask:task}:{})});},
-        skillContest: function() {return this._command("skillContest",{kind:this._input("contestKind"),skill:this._input("characterSkill"),modifier:this._input("skillModifier",true),opponent:this._input("contestOpponent"),opponentSkill:this._input("contestOpponentSkill"),opponentModifier:this._input("contestOpponentModifier",true)});},
+        skillCheck: function() {const skill=this._input("characterSkill"),task=skill==="climbing"&&game.user.isGM?this._input("climbingTask"):"",vehicle=this._skillVehicle(skill);return this._command("skillCheck",{skill,...(vehicle?{skillVehicle:vehicle}:{}),modifier:this._input("skillModifier",true),...(task?{climbingTask:task}:{})});},
+        skillContest: function() {const vehicle=this._skillVehicle(this._input("characterSkill")),other=this._skillVehicle(this._input("contestOpponentSkill"),"contestOpponentVehicle");return this._command("skillContest",{kind:this._input("contestKind"),skill:this._input("characterSkill"),modifier:this._input("skillModifier",true),opponent:this._input("contestOpponent"),opponentSkill:this._input("contestOpponentSkill"),opponentModifier:this._input("contestOpponentModifier",true),...(vehicle?{skillVehicle:vehicle}:{}),...(other?{opponentVehicle:other}:{})});},
         injurePerson: function() {return this._command("injurePerson",{bypassArmor:this.element.querySelector('[data-input="bypassBodyArmor"]').checked,kind:this._input("personalInjuryKind")});},
         firstAid: function() {return this._command("firstAid",{person:this._input("medicalHelper"),inContact:this.element.querySelector('[data-input="medicalContact"]').checked});},
         recoverPerson: function() {return this._command("recoverPerson",{days:this._input("recoveryDays",true)});},
@@ -1744,6 +1745,8 @@ function recordSheet(Base) {
     // The GM's tire type change selection (issue #236).
     _tireChangeRequest() {return {tire:this._input("tireChangeType"),...Object.fromEntries(["steelbelt","radial","offroad","tireFireproof","slick","snowTire"].map(key=>[key,this._checked(`tireChange-${key}`)]))};}
 
+    // The vehicle chosen for a check on a vehicle skill (Classic p. 39); empty for the one being driven.
+    _skillVehicle(skill,key="skillVehicle") {return VEHICLE_SKILLS.includes(skill)?this._input(key):"";}
     _input(key,numeric=false) {
       const input=this.element.querySelector(`[data-input="${key}"]`);
       return numeric?Number(input?.value??0):input?.value??"";
@@ -2051,6 +2054,8 @@ function recordSheet(Base) {
         // The GM's Contest of skills control (Classic p. 39): the other side is
         // another conscious character, with plain skill names since its levels differ.
         ...(document.type==="driver"&&game.user.isGM?{contestOpponents:game.actors.filter(actor=>actor.type==="driver"&&actor.id!==document.id&&conscious(actor.system)).map(actor=>({id:actor.id,name:actor.name})),contestSkills:(publications=>Object.keys(SKILLS).filter(key=>!skillSource(key)||publications.has(skillSource(key).publication)||game.actors.some(actor=>actor.type==="driver"&&actor.id!==document.id&&conscious(actor.system)&&characterSkill(actor.system,key)>=0)))(worldPublications()).map(value=>({value,label:skillLabel(value)})),contestKinds:Object.entries(CONTEST_KINDS).map(([value,label])=>({value,label}))}:{}),
+        ...(document.type==="driver"&&game.user.isGM?{contestVehicles:game.actors.filter(actor=>actor.type==="driver"&&actor.id!==document.id&&conscious(actor.system)).flatMap(actor=>skillVehicleOptions(actor,state).map(option=>({...option,driver:actor.name})))}:{}),
+        skillVehicles:document.type==="driver"?skillVehicleOptions(document,state):[],
         climbingTasks:document.type==="driver"?Object.entries(CLIMBING_TASKS).map(([value,{label,modifier}])=>({value,label,modifier})):[],
         characterSkills:document.type==="driver"?usableSkills(document.system,worldPublications()).map(value=>[value,skillLabel(value)]).map(([value,label])=>({value,label:`${label}: ${characterSkill(document.system,value)<0?"untrained":characterSkill(document.system,value)}`})):[],
         phaseLabel:active?`Turn ${state.turn} · Phase ${state.phase} · ${document.type==="driver"?pedestrianAllowance(document.system,state):movementSchedule(document.system.speed)[state.phase-1]}″ allowance`:"Between encounters",

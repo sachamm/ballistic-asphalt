@@ -18,9 +18,13 @@ export function counterSize(body,gridDistance=15) {
   finite(gridDistance,"Scene grid distance",{min:Number.EPSILON});
   return {width:7.5/gridDistance,height:(Object.hasOwn(BUS_LENGTHS,body)?BUS_LENGTHS[body]:vehicleFamily(body)==="cycle"?7.5:15)/gridDistance};
 }
-export function drivingAbility(design,person) {
+// The skill that drives a vehicle of this design.
+export function vehicleSkill(design) {
   const family=vehicleFamily(design.body);
-  const key=family==="cycle"||(family==="trike"&&!design.reversed)?"cyclist":"driving";
+  return family==="cycle"||(family==="trike"&&!design.reversed)?"cyclist":"driving";
+}
+export function drivingAbility(design,person) {
+  const key=vehicleSkill(design);
   const level=characterSkill(person,key);
   return {key,skill:Math.max(0,level)-(person.health.value===2?2:0),penalty:level<0?(key==="cyclist"?3:2):0};
 }

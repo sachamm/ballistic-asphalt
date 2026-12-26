@@ -3,10 +3,11 @@ import {requireAllowedSource} from "../rules/publications.mjs";
 import {RACING_SOURCE,raceAward} from "../rules/racing.mjs";
 import {conscious,controlsAvailable} from "../rules/personal-effects.mjs";
 import {choice,finite} from "../rules/validation.mjs";
-import {SKILLS,characterSkill,requireUsableSkill,startingSkills,advancementPlan,skillCheck,skillContest,CONTEST_KINDS,climbingTask,climbGradeText,campaignTransaction} from "../rules/characters.mjs";
+import {SKILLS,characterSkill,requireUsableSkill,startingSkills,advancementPlan,skillCheck,skillContest,VEHICLE_SKILLS,CONTEST_KINDS,climbingTask,climbGradeText,campaignTransaction} from "../rules/characters.mjs";
 import {resting} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {medicalEquipmentBonus} from "../rules/personal-tools.mjs";
+import {vehicleSkillChoice} from "./vehicle-skill.mjs";
 import {fundsBalance,withoutFunds} from "../rules/funds-ledger.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
 import {worldPublications} from "./publications.mjs";
@@ -25,6 +26,17 @@ function checkReady(person,skill,state) {
 export function checkTerms(person,skill) {
   const equipmentBonus=skill==="paramedic"?medicalEquipmentBonus(person.items.contents):0;
   return {level:characterSkill(person.system,skill),equipmentBonus,adjustment:equipmentBonus-(person.system.health.value===2?2:0)};
+}
+// Classic p. 39: a vehicle skill takes the handling class of the vehicle its user is driving, less 2.
+function vehicleTerms(person,skill,given,state,user) {
+  const chosen=given!==undefined&&given!==null&&given!=="";
+  if(!VEHICLE_SKILLS.includes(skill)) {
+    if(chosen)throw new Error("A vehicle applies only to Driving and Cyclist checks.");
+    return {modifier:0,text:""};
+  }
+  if(chosen&&given==="none"&&!user.isGM)throw new Error("Only the GM can leave the vehicle out of a roll.");
+  const {vehicle,modifier,handlingClass,reason}=vehicleSkillChoice(person,skill,chosen?given:null,state);
+  return vehicle?{modifier,text:` (${vehicle.name}, handling class ${handlingClass}: ${modifier>0?"+":""}${modifier})`}:{modifier:0,text:` (${reason})`};
 }
 const checkText=(result,modifier,equipmentBonus)=>`2d6 ${result.dice}, additional modifier ${modifier}${equipmentBonus?`, equipment +${equipmentBonus}`:""}, total ${result.total}`;
 
@@ -56,9 +68,10 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
     const taskKey=payload.climbingTask,graded=taskKey!==undefined&&taskKey!==null&&taskKey!=="";
     if(graded&&skill!=="climbing")throw new Error("A climbing task applies only to Climbing checks.");
     const task=skill==="climbing"?climbTask(actor,taskKey,user,gradeAt):null;
+    const car=vehicleTerms(actor,skill,payload.skillVehicle,state,user);
     const {level,equipmentBonus,adjustment}=checkTerms(actor,skill);
-    const result=skillCheck({dice:(await roll("2d6")).total,level,modifier:modifier+(task?.modifier??0)+adjustment});
-    return `${actor.name}, ${SKILLS[skill]}${task?` (${task.text})`:""}: ${checkText(result,modifier,equipmentBonus)}; ${result.success?"success":"failure"}.`;
+    const result=skillCheck({dice:(await roll("2d6")).total,level,modifier:modifier+(task?.modifier??0)+car.modifier+adjustment});
+    return `${actor.name}, ${SKILLS[skill]}${task?` (${task.text})`:car.text}: ${checkText(result,modifier,equipmentBonus)}; ${result.success?"success":"failure"}.`;
   }
   if(action==="skillContest") {
     // Classic p. 39: the referee calls a contest between two characters and
@@ -72,10 +85,11 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
     const sides=[[actor,payload.skill,payload.modifier],[opponent,payload.opponentSkill,payload.opponentModifier]].map(([person,key,value])=>({person,skill:requireUsableSkill(person.system,key,worldPublications()),modifier:finite(value??0,"Skill modifier",{integer:true})}));
     // Name the side that can't take part, since either may be refused.
     for(const side of sides)try{checkReady(side.person,side.skill,state);}catch(error){throw new Error(`${side.person.name}: ${error.message}`);}
+    const cars=sides.map((side,i)=>vehicleTerms(side.person,side.skill,i?payload.opponentVehicle:payload.skillVehicle,state,user));
     const terms=sides.map(side=>checkTerms(side.person,side.skill)),dice=[];
     for(let i=0;i<2;i++)dice.push((await roll("2d6")).total);
-    const contest=skillContest({kind,sides:sides.map((side,i)=>({dice:dice[i],level:terms[i].level,modifier:side.modifier+terms[i].adjustment}))});
-    const lines=sides.map((side,i)=>`${side.person.name}, ${SKILLS[side.skill]}: ${checkText(contest.results[i],side.modifier,terms[i].equipmentBonus)}${kind==="ordinary"?`, ${contest.results[i].success?"success":"failure"}`:""}`);
+    const contest=skillContest({kind,sides:sides.map((side,i)=>({dice:dice[i],level:terms[i].level,modifier:side.modifier+cars[i].modifier+terms[i].adjustment}))});
+    const lines=sides.map((side,i)=>`${side.person.name}, ${SKILLS[side.skill]}${cars[i].text}: ${checkText(contest.results[i],side.modifier,terms[i].equipmentBonus)}${kind==="ordinary"?`, ${contest.results[i].success?"success":"failure"}`:""}`);
     const outcome=contest.winner===null?`Inconclusive (${contest.reason}); the GM may continue the contest`:`${sides[contest.winner].person.name} wins (${contest.reason})`;
     return `${CONTEST_KINDS[kind]}: ${lines.join("; ")}. ${outcome}.`;
   }
