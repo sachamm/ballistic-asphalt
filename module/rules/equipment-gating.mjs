@@ -12,6 +12,7 @@ import {sourceOf,validSource} from "./publications.mjs";
 export const BLOCKED_STATUS_GRENADES = Object.freeze([]);
 
 export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
+  crewAir: "Check environmental shielding and record reserve air use",
   standardFire: "Direct-fire weapon attack resolution",
   dropHazard: "Dropped road-hazard or cloud deployment",
   detonateMines: "Remote detonation of the vehicle's own remote or dual mine field",
@@ -105,6 +106,7 @@ const PASSIVE_COMPONENT_KINDS = new Set([
   "portableShopCase",
   "cycleBlades",
   "bodyBlades",
+  "airBottle",
   "fakeTurret",
   "fakeWeapon",
   "fakeBlades"
@@ -147,6 +149,8 @@ function classifyPreset(presetId, preset) {
       readyActions = ["sunroof", "passive"];
     } else if (kind === "cargoDoor") {
       readyActions = ["moveCargoDoor"];
+    } else if (kind === "crewSeal") {
+      readyActions = ["crewAir", "passive"];
     } else if (kind === "solarPanel") {
       readyActions = ["deployPanels", "solarCharge", "passive"];
     } else if (kind === "guardActuator") {
