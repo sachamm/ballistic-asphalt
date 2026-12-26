@@ -129,7 +129,7 @@ function installedItem(stock) {
   if(data.system.kind==="plant")delete data.system.plant;
   if(data.system.kind==="antiTheft")Object.assign(data.system,{linkMembers:[],antiTheftArmed:false});
   if(data.system.kind==="laserWeb")data.system.webDeployments=[];
-  if(data.system.kind==="laserWeb"||LINK_KINDS.includes(data.system.kind))Object.assign(data.system,{linkMembers:[],linkAimedWeapon:""});
+  if(data.system.kind==="laserWeb"||data.system.kind==="gunnerResponse"||LINK_KINDS.includes(data.system.kind))Object.assign(data.system,{linkMembers:[],linkAimedWeapon:""});
   return data;
 }
 
