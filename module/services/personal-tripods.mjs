@@ -6,6 +6,7 @@ import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSiz
 import {softOnly,softReach,SOFT_NOTHING} from "../rules/soft-targets.mjs";
 import {cycleTrikeSizeModifier,isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
+import {explosiveRound,EXPLOSIVE_ROUND_RADIUS} from "../rules/explosive-rounds.mjs";
 import {beamPowerWorking} from "../rules/equipment.mjs";
 import {personalLoad,personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
@@ -266,7 +267,8 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   const projectedSpikes = data.personalProfile === "spikeProjector";
   const maxRange = data.maxRange ?? 1000;
   const key = `${state.id}:${state.turn}`;
-  const radius = data.burst ? burstSpecification(data).radius : 0;
+  // Explosive rounds keep their half-die burst on a tripod (Compendium 1990 p. 80).
+  const radius = explosiveRound(data) ? EXPLOSIVE_ROUND_RADIUS : data.burst ? burstSpecification(data).radius : 0;
   // The whole shot, read only, from the scene and the encounter as they are when it is called.
   const plan = state => {
     if (payload.carryMiss) requireBuildingScenario(state);
@@ -424,7 +426,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         });
       }
       if (radius && burstHits) {
-        const burst = await burstHits(source.parent, burstPoint, radius, state, person ? {primary: target.actor.uuid, pose: second} : {});
+        const burst = await burstHits(source.parent, burstPoint, radius, state, {...(person ? {primary: target.actor.uuid, pose: second} : {}), half: explosiveRound(data)});
         hits.push(...burst.hits);
         burstReports.push(...burst.reports);
       }
