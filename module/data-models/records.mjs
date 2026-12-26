@@ -120,6 +120,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         steelbelt: flag(), radial: flag(), offroad: flag(), tireFireproof: flag(), slick: flag(), snowTire: flag(), reversed: flag(), streamlined: flag(), sloped: flag(), cabExtension:count(),lightFrame:flag(), windShell: flag(), windShellArmor: count(), windShellState: state(), platinumCatalysts: flag(), superconductors: flag(), extraCells: flag(), highOutputCells: flag(),
         // Which of a bus's two turrets is set higher (Compendium 1990 p. 64): the front one unless the builder says the back.
         higherTurret: new StringField({initial: "turret", choices: ["turret", "turretBack"]}),
+        // Luxury bus passenger seats (Truck Stop 1983 sec. 3: 3 spaces, 200 lb, $500 each).
+        luxuryPassengers: count(),
         // Rail dragster engine placement (Compendium 1990 p. 75): rear (default) or front, setting turret arc block and plant location.
         enginePosition: new StringField({initial: "rear", choices: ["rear", "front"]}),
         // The load bed behind a ten-wheel truck's cab (Compendium 1990 p. 61); blank for no bed and on every other body.
