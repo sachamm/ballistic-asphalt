@@ -1017,8 +1017,10 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
     // other, and so is one made after getting clear in the same move. What a terrain stop keeps it from reaching
     // has not happened.
     if(layerSpared(zone.data,actor.uuid)) {
-      const beside=pose=>zoneContact([pose],geometry.length,geometry.width,zone,0),within=pose=>zoneContact([pose],geometry.length,geometry.width,zone,-LAID_FLUSH_INSET);
-      const change=firstContact(samples,pose=>!beside(pose)||within(pose));
+      // Flush is within a fiftieth of an inch of the field's edge either way, so a counter running along that edge
+      // is neither clear of the field nor in it.
+      const beside=pose=>zoneContact([pose],geometry.length,geometry.width,zone,0),within=pose=>zoneContact([pose],geometry.length,geometry.width,zone,-LAID_FLUSH_INSET),clear=pose=>!zoneContact([pose],geometry.length,geometry.width,zone,LAID_FLUSH_INSET);
+      const change=firstContact(samples,pose=>clear(pose)||within(pose));
       if(!change||terrain.stop&&change.index>terrain.stop.index)return {zone,mine,proximity,ignored:true};
       if(within(change.pose))return {zone,mine,proximity,noop:false,contact:change,adjacent:false,near:null,release:true};
       const from=Math.ceil(change.index),later=firstContact(samples.slice(from),beside);
@@ -5836,9 +5838,9 @@ async function cloudBombBursts(state) {
     }
     for(const token of scene.tokens?.contents??[]) {
       const actor=token.actor;if(actor?.type!=="vehicle"||actor.system.destroyed||!state.participants.includes(actor.uuid)||!fieldReachesLevel(zone.levels,levelOf(token)))continue;
-      // The vehicle that laid the cloud behind or beside itself and has not been clear of it since is spared.
-      if(layerSpared(zone.data,actor.uuid))continue;
       const shape=tokenPose(token);
+      // The vehicle that laid the cloud behind or beside itself and still lies flush against it is spared.
+      if(layerSpared(zone.data,actor.uuid)&&!zoneContact([shape.pose],shape.length,shape.width,zone,-LAID_FLUSH_INSET))continue;
       if(zoneContact([shape.pose],shape.length,shape.width,zone))vehicles.push({actor,pose:shape.pose});
     }
   }

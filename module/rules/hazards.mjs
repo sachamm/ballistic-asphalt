@@ -48,7 +48,8 @@ export function hazardState(data,state) {
 // 2026-12-25; Compendium 1990 p. 85 warns only of drops from the front, top or underbody). `laidBy` on the field's
 // record names the vehicle while that still holds. Mines and spikes keep their own record of the layer.
 export const LAYER_CLEAR_MOUNTS=Object.freeze(["rear","left","right"]);
-// A counter lying flush against a field overlaps it by less than this, in inches; one that has moved into it by more.
+// A counter lying flush against a field is within this of the field's edge, in inches: overlapping it by less, or
+// clear of it by less. One that has moved into the field overlaps it by more; one clear of it is farther off.
 export const LAID_FLUSH_INSET=0.02;
 export const laidClearRecord=(kind,mount,uuid)=>LAYER_CLEAR_MOUNTS.includes(mount)&&!["mine","improvedMine","spikes"].includes(kind)&&typeof uuid==="string"&&uuid?{laidBy:uuid}:{};
 export const layerSpared=(data,uuid)=>typeof uuid==="string"&&uuid!==""&&data?.laidBy===uuid;

@@ -121,3 +121,19 @@ test("in play reversing into its own burning cloud is driving into it: a hazard 
   assert.notDeepEqual(armorOf(f.a),before);
   assert.equal(f.flag().laidBy,"");
 });
+
+test("in play a moving car that lays a cloud from its side runs along the cloud's edge unharmed, then is clear of it",async()=>{
+  allow();
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,300,400,0);canvas.scene=scene;
+  await command("build",a);await command("preset",a,{preset:"flameCloud"});const item=a.items.at(-1);item.system.mount="left";
+  await command("start");
+  a.system.speed=50;a.system.handling=9;
+  await command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1});
+  await command("attack",a,{tokenUuid:t.uuid,itemId:item.id,person:p.id});
+  const drawing=scene.drawings.at(-1),flag=()=>drawing.getFlag(ID,"hazard"),before=armorOf(a);
+  assert.equal(flag().laidBy,a.uuid);
+  // Phase by phase along the cloud's edge and past its end; the cloud is alight from the second phase.
+  for(let phase=0;phase<3;phase++){await command("next");try{await command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1});}catch(error){if(!/movement/.test(error.message))throw error;}}
+  assert.deepEqual(armorOf(a),before);
+  assert.equal(flag().laidBy,"","past the cloud's end: clear of it");
+});

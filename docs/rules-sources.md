@@ -13059,8 +13059,8 @@ but is if it later moves into it.
 **The rule.** A field laid from the rear, the left or the right names the vehicle that laid it (`laidBy` on the
 field's record; `laidClearRecord`, `layerSpared` in `module/rules/hazards.mjs`). While it is named, the field does
 nothing to that vehicle: no hazard, no fire, no damage, and no share in a bursting smoke cloud's burst. A field so
-laid lies flush against the vehicle's counter. The name is removed the first time the counter is clear of the field,
-or has moved into it by more than a fiftieth of an inch (`LAID_FLUSH_INSET`; `processZones` in
+laid lies flush against the vehicle's counter. The name is removed the first time the counter is clear of the field
+or has moved into it, in either case by more than a fiftieth of an inch (`LAID_FLUSH_INSET`; `processZones` in
 `module/services/gameplay.mjs`). A move into the field is a contact like any other and takes the field's effect at
 once; so is a contact made after getting clear earlier in the same move. From then on the field treats the vehicle
 as any other.
