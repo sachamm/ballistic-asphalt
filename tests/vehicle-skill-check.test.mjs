@@ -49,6 +49,9 @@ test("a driver of several vehicles chooses one, or the encounter's counts",async
   assert.deepEqual(skillVehicleOptions(p,saved).map(entry=>[entry.value,entry.modifier]),[[a.uuid,"+1"],[b.uuid,"-2"]]);
   token(a,400,400,0);canvas.scene=scene;globalThis.Roll=plain;await command("start");dice(7);
   assert.match(await check(p),/Car, handling class/);
+  // The one left out of the fight is neither offered nor taken.
+  assert.deepEqual(skillVehicleOptions(p,encounter()).map(entry=>entry.value),[a.uuid]);
+  await assert.rejects(check(p,{skillVehicle:b.uuid}),/not driving that vehicle/);
   p.system.seatedVehicle=b.uuid;assert.match(await check(p),/Van, handling class/);
 });
 

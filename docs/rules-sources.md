@@ -6504,8 +6504,8 @@ each side, since the page has contests use the same rolls. The check modifier is
 - The handling class is the vehicle's present one, so lost tires and off-road ground count.
 - What an untrained driver takes off a vehicle's handling class isn't counted again: the roll already has its own −4.
 - The vehicle is the one whose controls the character is at, and only for the skill that drives it: Cyclist for a
-  cycle or a trike with one front wheel, Driving for the rest. In an encounter one taking part goes first. A driver
-  of several picks one on the sheet.
+  cycle or a trike with one front wheel, Driving for the rest. In an encounter only those taking part count, when
+  there are any. A driver of several picks one on the sheet.
 - Someone driving nothing rolls with no adjustment, and the report says so. The GM can leave the vehicle out of a roll.
 - Control rolls don't change. The page keeps this roll for when a control roll doesn't fit.
 
