@@ -26,6 +26,7 @@ import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shock
 import {SNOW_NOT_SLICK,snowTireCost} from "./snow-tires.mjs";
 import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight,tireChainsFitted,chainedTopSpeed} from "./tire-chains.mjs";
 import {CAPACITOR,CAPACITOR_KIND,capacitorsFitted} from "./capacitor.mjs";
+import {stealthRefusal} from "./stealth.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal,transmissionAcceleration} from "./overdrive.mjs";
 import {dischargerErrors} from "./dischargers.mjs";
 import {ATAD_KIND,atadSensorCost} from "./automatic-targeting.mjs";
@@ -543,6 +544,8 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
     if(sets.some(data=>data.location==="cargo"||data.onSidecar))errors.push(`${name} is built into the vehicle; it cannot be packed as cargo or put on a sidecar.`);
     if(sets.reduce((count,data)=>count+(data.quantity??1),0)>1)errors.push(`${name} can be fitted only once.`);
   }
+  const stealthError=stealthRefusal(items,body);
+  if(stealthError)errors.push(stealthError);
   const geared=items.map(item=>item.system??item).some(data=>data.kind===TRANSMISSION_KIND&&data.location!=="cargo"&&!data.onSidecar);
   if(geared){const refusal=transmissionRefusal({family:vehicleFamily(body),chassis,plant});if(refusal)errors.push(refusal);}
   const brakeSets=items.map(item=>item.system??item).filter(data=>data.kind===HEAVY_BRAKES_KIND);

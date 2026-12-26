@@ -4,6 +4,7 @@
 // and the surge record are one update of the vehicle, read back. If that update does not land, the firing action is
 // given back. Recharging between encounters is paid through the funds ledger.
 import {CAPACITOR,capacitorDamage,capacitorSpent,chargedCapacitors,spentCapacitors,surgeDamage,surgeLimits,surgePhase,surgeRefusal,surgeSlowing,surgeTurnsLeft} from "../rules/capacitor.mjs";
+import {stealthOn} from "../rules/stealth.mjs";
 import {directionLimit} from "../rules/engine-boost.mjs";
 import {gasEngineOf} from "../rules/gasoline.mjs";
 import {installedWorking} from "../rules/equipment.mjs";
@@ -17,7 +18,7 @@ const plantOf=actor=>actor.items.contents.find(item=>item.system.kind==="plant"&
 export const surgeCount=(actor,state)=>surgePhase(actor.system.turnState?.capacitor,at(state))==="active"?actor.system.turnState.capacitor.count:0;
 
 // Triggering capacitors (p. 51). `deps`: crewActor, barredPassenger, turnKey, rejectionText from the dispatcher.
-export async function triggerCapacitors(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText}) {
+export async function triggerCapacitors(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText,speedLimits}) {
   if(actor.type!=="vehicle")throw new Error("Trigger an acceleration capacitor from its vehicle.");
   if(actor.system.destroyed)throw new Error("Resolve escape from the destroyed vehicle first.");
   const person=crewActor(actor,payload.person,"driver");
@@ -42,9 +43,9 @@ export async function triggerCapacitors(actor,payload,state,{crewActor,barredPas
     const back=await confirmedWrite(()=>person.update({"system.lastFired":prior}),()=>(person.system.lastFired??null)===prior);
     throw Object.assign(new Error(`${actor.name}: triggering the capacitor was not saved${saved.error?` (${rejectionText(saved.error)})`:""}; nothing changed${back.saved?" and the firing action is still available":", but the firing action may still show as used"}.`),{publicMessage:`${actor.name}: triggering the capacitor was not saved; nothing changed. The GM has the reason.`});
   }
-  const limits=surgeLimits({acceleration:actor.system.acceleration,topSpeed:actor.system.topSpeed},count);
+  const quiet=stealthOn(actor,state),limits=quiet?speedLimits(actor,state):surgeLimits({acceleration:actor.system.acceleration,topSpeed:actor.system.topSpeed},count);
   const dead=after<=0?" The power plant is destroyed: the vehicle cannot accelerate.":actor.system.acceleration>0?"":" The vehicle has no acceleration to add to.";
-  return `${actor.name}: ${person.name} triggers ${count===1?"an acceleration capacitor":`${count} acceleration capacitors`} (firing action). For ${surgeTurnsLeft(record,{turn:state.turn})} turns, this one included: ${CAPACITOR.acceleration*count} mph more acceleration and a top speed of ${limits.topSpeed} mph. The power plant takes ${taken} damage (${after} of ${full} left), with no fire and no hazard.${dead}`;
+  return `${actor.name}: ${person.name} triggers ${count===1?"an acceleration capacitor":`${count} acceleration capacitors`} (firing action). For ${surgeTurnsLeft(record,{turn:state.turn})} turns, this one included: ${CAPACITOR.acceleration*count/(quiet?2:1)} mph more acceleration and a top speed of ${limits.topSpeed} mph. The power plant takes ${taken} damage (${after} of ${full} left), with no fire and no hazard.${dead}`;
 }
 
 // The end of the turn: once the surge is over, a vehicle above its top speed loses 10 mph, and the record is cleared

@@ -4,6 +4,27 @@ Equipment names follow [the naming rule](licensing.md#names-shown-to-players). S
 use the names of their time, such as "mine layer" for today's "mine dropper". The preset key in
 `module/data/equipment.mjs` or `module/data/personal-equipment.mjs` identifies an entry and does not change.
 
+## Stealth equipment on land vehicles
+
+Compendium, second edition (1990), p. 92. The car fitting costs $6,000 and weighs 150 lb. Cycles and trikes
+use the $3,000, 75 lb set. Each takes one space. A vehicle can use one working set on its own body. A set
+in cargo does nothing. Buses and trucks are oversized and cannot use it. The aircraft and hovercraft set
+waits for those vehicles.
+
+The driver can switch stealth during an encounter. The page gives no firing action or delay for the switch.
+We require the vehicle to slow to its reduced limit before engaging, including the reverse limit. Switching
+does not change the speed on the counter. Apply the factor of one half to the final top speed and
+acceleration, after gearing and temporary boosts. The normal 2.5 mph steps still apply, so a limit below
+one step allows no powered increase. Walking a cycle backward uses the rider's effort.
+
+The sheet gives the drive's two-inch hearing range and the barrier rule. A ground control report gives
+the separate range for tire noise in inches from the total difficulty. Apply one reduction for anti-lock
+braking even on dry pavement, as in the page's 25 mph stop. This changes only the hearing range. The
+handling check keeps Classic's reduction for adverse conditions. The table judges who hears each sound.
+The system does not hide tokens or change Foundry vision or audio.
+
+See `tests/stealth.test.mjs` for installation, driver control, boosts, braking and maneuver reports.
+
 ## Fake weapon
 
 Compendium, second edition (1990), p. 86. The $100, 20 lb fitting takes no space. It has the installed/disabled

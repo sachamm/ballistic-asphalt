@@ -66,6 +66,7 @@ export function vehicleEncounter({gm=true}={}) {
     sidecarJettison:{headingId:id("sidecar-jettison-heading"),unavailable:LONG,helpId:id("sidecar-jettison-help")},
     bladePass:{headingId:id("blade-pass-heading"),title:"Cycle blades",blades:"cycle blades",unavailable:LONG,helpId:id("blade-pass-help")},
     safetySeats:[{id:"s1",name:"Impact seat",occupant:"Synthetic driver",harness:true}],wheelguards:[{id:"g1",name:"Wheelguard",corner:"front left",remaining:4}],
+    stealth:{on:gm,topSpeed:52.5,acceleration:2.5,driveNoise:"Drive noise carries up to 2 inches in the open. A wall or closed door blocks it."},
     weaponDeclaration:[{text:"Front: one small-bore port."},{text:"Turret: one energy port."}],
     popupTurrets:[{id:"t1",name:"Pop-up turret",raised:false},{id:"t2",name:"Second pop-up turret",raised:true,pending:true}],crewMechanismHelp:{t1:crewHelp("t1"),a1:crewHelp("a1")},
     remoteMineFields:[{id:"m1",label:"Mine field at 14, 9"}],searchlights:[{id:"l1",number:1,name:"Searchlight",condition:"working",last:"tracked Opponent 1"}],
