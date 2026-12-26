@@ -202,7 +202,7 @@ export function targetRider(actor, side, aboard, fromSide) {
 }
 
 export async function damageCycleWeaponHit(actor, hit, state, {
-  roll, randomIndex, damageTireDetailed, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment
+  roll, randomIndex, damageTireDetailed, onDirectWheel, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment
 }) {
   const side = hit.side ?? "front";
   const amount = finite(hit.amount, "Cycle damage", {min: 0, integer: true});
@@ -217,7 +217,8 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     const loc = cycleFrontRearLocation(locRoll.total, side);
     const tireIdx = data.tires.findIndex(t => t.corner === side);
     if (loc.kind === "tire" && tireIdx >= 0) {
-      const {report} = await damageTireDetailed(actor, tireIdx, {...hit, amount, wheelDamage: true}, state);
+      const {report, contact} = await damageTireDetailed(actor, tireIdx, {...hit, amount, wheelDamage: true}, state);
+      onDirectWheel?.(contact);
       await refreshHandlingEquipment(actor);
       return `${actor.name} cycle (${side} 2d6=${locRoll.total}): exposed ${side} wheel hit; ${report}`;
     }

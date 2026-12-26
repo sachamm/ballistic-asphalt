@@ -116,7 +116,7 @@ import {turretElevationText} from "./turret-elevation.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {sourceLabel,presetAllowed,presetListLabel} from "../rules/publications.mjs";
 import {OVERSPEED_SOURCE} from "../rules/plant-overspeed.mjs";
-import {laserWeb,webChoice,webCovered} from "../rules/laser-web.mjs";
+import {laserWeb,webChoice,webCovered,externalWebLocations} from "../rules/laser-web.mjs";
 import {worldPublications} from "../services/publications.mjs";
 import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
 import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
@@ -2318,9 +2318,12 @@ function recordSheet(Base) {
         legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
         laserWebs:vehicle&&inspector?document.items.contents.filter(laserWeb).map(web=>{
           const members=web.system.linkMembers??[],mount=web.system.mount;
-          return {id:web.id,location:placeLabel(mount,document.system.design.body),working:web.system.durability.value>0&&webCovered(document.system,mount),
+          const faces=[...armorFacingChoices(document.system.design.body),...externalWebLocations(document.system,document.items.contents)];
+          const location=faces.find(face=>face.value===mount)?.label;
+          if(!location)faces.unshift({value:mount,label:"Missing or destroyed attachment"});
+          return {id:web.id,location:location??faces[0].label,working:web.system.durability.value>0&&webCovered(document.system,mount,document.items.contents),
             edit:!state.active&&mayAddEquipment(document,game.user),
-            faces:armorFacingChoices(document.system.design.body).map(face=>({...face,selected:mount===face.value})),
+            faces:faces.map(face=>({...face,selected:mount===face.value})),
             choices:document.items.contents.filter(webChoice).map(item=>({id:item.id,name:item.name,selected:members.includes(item.id)})),
             names:members.map(id=>document.items.get(id)?.name??"removed item").join(", ")};
         }):[],

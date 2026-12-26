@@ -12024,7 +12024,7 @@ and guided rockets is worked out exactly as before.
 
 Tests: `tests/laser-guidance.test.mjs`.
 
-## Laser response sensors on armor (issue #27, December 26, 2026)
+## Laser response sensors (issue #27, December 26, 2026)
 
 The 1990 Compendium image on p. 86 gives a price of $100 per sensor and
 no weight or space. The sensor covers one location. A direct laser strike
@@ -12046,8 +12046,20 @@ the response before rockets can follow the beam. Direct fire has no aim.
   When the line closes, discard only the rockets following that beam,
   including any burst hits on bystanders. The rounds are still spent. The phase report
   supersedes the initial attack rolls.
-- External sensors, turret and special aimed responses, additional beam
-  sweeps of a split salvo and nonweapon connections remain separate.
+- Page 86 also allows a sensor on one external part. We treat the first
+  part the beam strikes as the direct hit. Damage passing through a guard
+  or pod does not signal a second sensor behind it. A damaging beam uses
+  the recorded interception. A designator checks the same obstacles
+  without spending armor or damaging a tire. A whole-cycle shot that
+  lands on a sidecar does not signal the cycle.
+- Choose a wheelguard, hub, pod, turret, searchlight, rack, earth station,
+  solar panel or armored face of a carrier or bed box. We track separate
+  items by their installed IDs. A turret uses its roof armor. An armored
+  pod loses its sensor with its last armor point. An unarmored pod keeps
+  the sensor while attached. A destroyed or ejected part takes its sensor
+  with it. Replacing a part does not transfer its wiring.
+- Turret and special weapon responses, additional beam sweeps of a split
+  salvo and nonweapon connections remain separate.
   The GM resolves ambiguous counters or interrupted responses.
 
 See tests/laser-web.test.mjs and tests/catalogue-round-trip.test.mjs.

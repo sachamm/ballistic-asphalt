@@ -67,8 +67,8 @@ import {aimingBonus,volleyAimingBonuses,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts
 import {assignTurretGunner,assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,configureComponentArmor,configureFireInsulation,configureWheelHub,configureLaserGuidance,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
 import {componentArmorShield,componentArmorSplit} from "../rules/component-armor.mjs";
 import {workingHubs,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
-import {bodyLaserHit,laserWeb,webWeapons} from "../rules/laser-web.mjs";
-import {configureLaserWeb} from "./laser-web.mjs";
+import {attachedWebIds,beamContacts,exposedWheel,laserWeb,lightChecks,struckLocation,webWeapons,wiredContact} from "../rules/laser-web.mjs";
+import {configureLaserWeb,settleExternalWebs} from "./laser-web.mjs";
 import {guidingLaser,guidedRocket,guidedAttack} from "../rules/laser-guidance.mjs";
 import {throughWheelArmor,weakestFacing,FLAME_CLOUD,FLAME_CLOUD_DAMAGE,footBurnDue} from "../rules/flame-clouds.mjs";
 import {isNapalmField,underFire,iceInBlast} from "../rules/napalm-mines.mjs";
@@ -1454,6 +1454,7 @@ async function engulfVehicle(actor,effect,state,{control,heading,inherit,at,onLo
   }
   const items=[...changed].map(id=>{const item=actor.items.get(id),left=armorLeft.get(id);return itemChange(id,{"system.guardArmor.value":left.plastic,...(item.system.kind==="wheelguard"?{"system.guardMetal.value":left.metal}:{}),"system.durability.value":left.plastic+left.metal>0?1:0});});
   reports.push(...await updateTires(actor,tires,state,heading,{control,onLoss,inherit,hit:{progress:null,items,value:{}}}));
+  if(changed.size)await settleExternalWebs(actor);
   // Every facing is rolled first: the fire modifier goes on the weakest facing that takes damage.
   const burns=[];for(const side of bodyFacings(actor.system.design.body)){const result=await roll(effect.engulf);burns.push({side,result,amount:Math.max(0,result.total)});}
   const burned=burns.filter(burn=>burn.amount>0).map(burn=>burn.side),fireFace=burned.find(side=>cargoSideOpen(actor.items.contents,actor.system.design.body,side,state))??(burned.length?weakestFacing(actor.system.armor,burned):null);
@@ -2348,10 +2349,11 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
     const plan={tire:{index:tireIndex,corner:tires[tireIndex].corner,before,after:tires[tireIndex].value},guard:shroud?{id:shroud.id,before:armorOf(shroud.system),after:armorOf(intercepted.guard.system)}:null,...(hubItem?{hub:{id:hubItem.id,before:{plastic:hubItem.system.guardArmor.value},after:{plastic:intercepted.hub.system.guardArmor.value}}}:{})};
     tireReports=await updateTires(actor,tires,state,hit.travelHeading,{onLoss:hit.onLoss,at:hit.controlAt??null,inherit:hit.inherit!==false,hit:{progress,found,items:[intercepted.guard,intercepted.hub].filter(Boolean),value:{amount:intercepted.amount,summary:intercepted.summary,...plan}}});
   }
+  if(intercepted.guard||intercepted.hub)await settleExternalWebs(actor);
   // A shot that harms only people and tires, stopped whole by a shroud or hub, did no damage: no hazard.
   const hazard=hit.wheelDamage&&!(hit.softOnly&&intercepted.amount===0)&&damageHazard(hit.controlAmount??amount,{oversized:isOversizedBody(actor.system.design.body)});
   const control=hazard?await controlOnce(actor,progress,"hazard","the damage hazard",()=>applyControl(actor,hazard,2,state,hit.travelHeading,{progress})):"";
-  return {report:`${actor.name}: tire ${tireIndex+1} ${done?`damage was already recorded (${done.amount} damage)`:`took ${intercepted.amount} damage`}${intercepted.summary?`; ${intercepted.summary}`:""}${[...tireReports,control].filter(Boolean).length?`; ${[...tireReports,control].filter(Boolean).join("; ")}`:""}`,excess};
+  return {contact:intercepted,report:`${actor.name}: tire ${tireIndex+1} ${done?`damage was already recorded (${done.amount} damage)`:`took ${intercepted.amount} damage`}${intercepted.summary?`; ${intercepted.summary}`:""}${[...tireReports,control].filter(Boolean).length?`; ${[...tireReports,control].filter(Boolean).join("; ")}`:""}`,excess};
 }
 // Plain copies of items with nested item changes ({_id, system}) merged in.
 const merged=(base,change)=>Object.fromEntries([...new Set([...Object.keys(base??{}),...Object.keys(change)])].map(key=>[key,key in change?(plain(change[key])&&plain(base?.[key])?merged(base[key],change[key]):change[key]):base[key]]));
@@ -2407,6 +2409,7 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     // enemy fire by the damage the vehicle takes, so the control check applies.
     // A cargo rack (Catalog from Hell p. 79) and a car-top carrier (Compendium 1990 p. 88) are targets of their own in the same way.
     const report = hit.carrier ? await damageCarrier(actor, hit, progress) : hit.rack ? await damageRack(actor, hit, progress, state, tokenPose) : hit.station ? await damageStation(actor, hit, progress) : await damageSearchlight(actor, hit, progress);
+    await settleExternalWebs(actor);
     const hazard = damageHazard(hit.controlAmount ?? hit.amount,{oversized:isOversizedBody(actor.system.design.body)}), driver = vehicleDriver(actor, state);
     const control = await hazardOnce(actor, progress, hazard && driver?.system.health.value >= 2, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress, driven: true}), Boolean(hazard));
     return control ? `${report} ${control}` : report;
@@ -2434,7 +2437,8 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
         // The design is read again after the marker's wait, before any damage.
         if (!(isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide))) throw new Error(`${actor.name}: the vehicle's design changed since this hit began; nothing more was applied. Check what it applied. ${RECONCILE}`);
       }
-      const cycleReport = await damageCycleWeaponHit(actor, hit, state, {roll, randomIndex, damageTireDetailed, occupants, vehicleDriver, injurePerson, damageHazard, applyControl: (target, difficulty, table, at, heading, options) => applyControl(target, difficulty, table, at, heading, {...options, queued: Boolean(progress)}), settleDependents, settleAerodynamics, refreshHandlingEquipment});
+      const cycleReport = await damageCycleWeaponHit(actor, hit, state, {roll, randomIndex, damageTireDetailed,
+        onDirectWheel:contact=>{if(progress)progress.directWheel=contact;}, occupants, vehicleDriver, injurePerson, damageHazard, applyControl: (target, difficulty, table, at, heading, options) => applyControl(target, difficulty, table, at, heading, {...options, queued: Boolean(progress)}), settleDependents, settleAerodynamics, refreshHandlingEquipment});
       // Dischargers on the cycle's facing struck (Compendium 1990 p. 85); a shot at the rider strikes no facing.
       const cycleLost = hit.rider ? null : await dischargerLoss(actor, hit, hitSide, progress);
       return cycleLost ? `${cycleReport}; ${cycleLost}` : cycleReport;
@@ -2574,7 +2578,8 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     if(progress&&stepDone(person,progress,`injury-${person.id}`)===undefined&&!sameFacts(personGear(person),inputs.gear[id]))throw new Error(`${actor.name}: the protection of ${person.name}, whom this hit injures (${received} damage), changed since it struck; nothing more was applied. ${RECONCILE}`);
     injuryReports.push(await injurePerson(person,received,state,{weaponHit:!hit.collision,kitInterceptionDie:kit??undefined,jacketInterceptionDie:jacket??undefined,vestInterceptionDie:vest??undefined,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration"),progress,inputs:personGear}));
   }
-  if(!inputs.bedBox) {
+  if(inputs.bedBox)await settleExternalWebs(actor);
+  else {
     await settleDependents(actor,armorLossFlags(actor.system.armor));
     // Front and rear airfoils take a body hit (never a turret hit), both faces in one update.
     if(!hit.turret&&!progress) {
@@ -2650,7 +2655,7 @@ async function applyFoamHit(vehicle,hit,progress) {
 }
 // Resolves the queue head as recorded steps, then shifts it in one save. `context` adds a contact mine's movement callbacks (never saved).
 async function resolveQueueHead(state,summaries,context=()=>({})) {
-    const hit = state.pending[0], key = pendingHitKey(state);let target=null;
+    const hit = state.pending[0], key = pendingHitKey(state);let target=null,webLocation=null;
     try {
       // One check at entry: the active GM resolves this encounter's queue head.
       const now=encounter();
@@ -2668,6 +2673,8 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
       const targetPose=target.type==="driver"?poseOf():null;
       const tagOrigin=state.fight?.now?.origins?.[0]??null,beforeHealth=target.type==="driver"?target.system.health.value:null;
       if(!hit.webLight)summaries.push(hit.coat?await applyCoatHit(target,hit,progress):hit.foam?await applyFoamHit(target,hit,progress):hit.gas||hit.personalEffects?await applyEffectHit(target,hit,progress):target.type==="driver"?await protectedInjury(target,hit.amount,state,{...(hit.collision?{physicalImpact:true}:{weaponHit:true}),fromFront:hit.fromFront===true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,livePose:poseOf,cause:hit.collision?hit.cause??"collision":"weapon hit"},progress):await damageVehicle(target,{...hit,...context(hit)},state,undefined,progress));
+      if(hit.laser===true&&target.type==="vehicle"&&target.items.contents.some(laserWeb))
+        webLocation=struckLocation(target.system,target.items.contents,hit,progress.record,progress.directWheel??stepResult(progress,"tire"));
       // Optional Road Atlas 3 (p. 46) Tag scoreboard: damaging the marked target passes the mark (#311).
       if(!hit.coat&&!hit.foam&&!hit.gas&&!hit.personalEffects&&(hit.amount??0)>0) {
         const dealt=target.type==="driver"?Math.max(0,beforeHealth-target.system.health.value):hit.amount;
@@ -2709,8 +2716,8 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
     }
     // The hit is settled and cannot be replayed by a queue retry. Fire from
     // surviving gear before advancing to any rocket following this beam.
-    if(target?.type==="vehicle"&&bodyLaserHit(hit)&&!target.system.destroyed)
-      summaries.push(...await answerLaser(target,hit,state));
+    if(webLocation&&!target.system.destroyed)
+      summaries.push(...await answerLaser(target,webLocation,hit,state));
 }
 
 async function buildVehicle(actor,state) {
@@ -3271,7 +3278,7 @@ async function advancePhase(user,payload) {
     summaries.push(...await settleDrowning(actor,{water:()=>{if(offGround(actor.system.turnState))return [];const token=encounterCounter(actor);return token?vehicleWater(token,{tokenPose}):null;},stamp:`${state.id}:${state.turn}`,roll}));
     await settleDependents(actor,fire.damage?armorLossFlags(actor.system.armor):{});
     if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);
-    if(fire.damage&&!fire.exploded)await burnWheelguards(actor);
+    if(fire.damage&&!fire.exploded){await burnWheelguards(actor);await settleExternalWebs(actor);}
     await refreshHandlingEquipment(actor);
     if(fire.damage)await updateTires(actor,actor.system.tires.map(tire=>({...tire.toObject?.()??tire,value:Math.max(0,tire.value-1)})),state);
   }
@@ -4642,6 +4649,7 @@ async function resolveCrash(actor,payload,state,user) {
     // The pods on the side that lands are torn off, with the weapons in them (Compendium 1990 p. 83).
     const torn=podsTornOff(actor.items.contents,side);
     if(torn.length) {
+      torn.push(...attachedWebIds(actor.items.contents,torn));
       const lost=await confirmedWrite(()=>actor.updateEmbeddedDocuments("Item",torn.map(_id=>({_id,"system.durability.value":0}))),
         ()=>torn.every(id=>actor.items.get(id)?.system.durability.value===0));
       if(!lost.saved)throw new Error("The loss of the weapon pod and its weapons could not be confirmed. Check them and the obstacle before continuing.");
@@ -5094,16 +5102,37 @@ async function strike(shot,count,state,{beam=false,indices,offset=0}={}) {
     const [{total,required}]=attacks,strayed=await rollDeviation(roll,groundShotDeviation({total,required}));
     return {attacks,hits,damage,burstReports,strayed:{...grenadeLanding(shot.muzzle,shot.point,strayed.offset),text:strayed.text}};
   }
+  // Designators and damaging beams must agree on which part was aimed at.
+  const contact=pod=>({side:payload.targetType==="turret"||trikeTopAutoTurret?aimedFace??"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,
+    ...(aimedPlace===BACK_TURRET&&payload.targetType==="turret"&&!topPod?{turretPlace:BACK_TURRET}:{}),
+    ...(payload.targetType==="bedBox"?{bedBox:true}:{}),
+    ...(lightTarget?{searchlight:lightTarget.id}:{}),
+    ...(rackTarget?{rack:rackTarget.id,rackToken:shot.target.uuid}:{}),
+    ...(stationTarget?{station:stationTarget.id,...(payload.targetType==="solarPanel"?{panel:true}:{})}:{}),
+    ...(carrierTarget?{carrier:carrierTarget.id}:{}),
+    ...(rider?{rider:true}:{}),
+    ...(pod||topPod?{pod:true}:{})});
   // A targeting beam does no damage: its hit only lights the target.
   if(data.targetingLaser===true&&!ground) {
     const lit=attacks.some(attack=>attack.hit),vehicle=shot.target?.actor;
     // A designator has no damage packet. Queue its signal only when a sensor
     // can use it, without sending a zero-point attack through the damage rules.
-    if(lit&&vehicle?.type==="vehicle"&&(payload.targetType??"body")==="body"&&
-      !trikeTopAutoTurret&&!rider&&tire===undefined&&
-      webWeapons(vehicle.system,vehicle.items.contents,side).length&&
-      (!sidecarSplit||wholeCycleSidecarSplit((await roll("1d6")).total)!=="sidecar"))
-      hits.push({actorUuid:targetActor,side,laser:true,webLight:true,amount:0});
+    if(lit&&vehicle?.type==="vehicle"&&!pedestrian&&vehicle.items.contents.some(laserWeb)) {
+      const items=vehicle.items.contents;
+      let hit={...contact(payload.targetType==="pod"),laser:true,sidecar:targetingSidecar};
+      if(wiredContact(vehicle.system,items,hit)&&
+        (!sidecarSplit||wholeCycleSidecarSplit((await roll("1d6")).total)!=="sidecar")) {
+        const wheel=exposedWheel(vehicle.system,hit);
+        if(wheel&&wheel.struck((await roll("2d6")).total))hit=wheel.hit;
+        const contacts=beamContacts(vehicle.system,items,hit);
+        const checks=lightChecks(vehicle.system,items,hit,contacts);
+        let i=0;
+        while(checks[i]&&!checks[i]((await roll("1d6")).total))i++;
+        const webLocation=contacts[i];
+        if(webLocation&&webWeapons(vehicle.system,items,webLocation).length)
+          hits.push({actorUuid:targetActor,side,laser:true,webLight:true,webLocation,amount:0});
+      }
+    }
     return {attacks,hits,damage,burstReports,lit};
   }
   // A training round's hit rolls and queues nothing.
@@ -5127,7 +5156,7 @@ async function strike(shot,count,state,{beam=false,indices,offset=0}={}) {
     // A weapon that harms only people and tires does nothing to armor or any other part (Compendium 1990 p. 76).
     if(soft&&softReach({pedestrian,tire:tire!==undefined,cycle:cycleTarget&&["front","rear","left","right"].includes(side),sidecar:hitSidecar,part:Boolean(lightTarget)||Boolean(rackTarget)||Boolean(stationTarget)||Boolean(carrierTarget)||Boolean(topPod)||trikeTopAutoTurret||payload.targetType==="turret"||payload.targetType==="bedBox"||attack.pod==="pod"})==="none"){harmless++;continue;}
     damage+=amount;
-    if(!shot.object)hits.push({actorUuid:targetActor,weapon:true,...(soft?{softOnly:true}:{}),...(pedestrian&&payload.targetType!=="sunroof"&&hitFromFront(tokenPose(shot.target).pose,tokenPose(source).pose)?{fromFront:true}:{}),side:payload.targetType==="turret"||trikeTopAutoTurret?aimedFace??"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,...(aimedPlace===BACK_TURRET&&payload.targetType==="turret"&&!topPod?{turretPlace:BACK_TURRET}:{}),...(payload.targetType==="bedBox"?{bedBox:true}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id,rackToken:shot.target.uuid}:{}),...(stationTarget?{station:stationTarget.id,...(payload.targetType==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(attack.pod==="pod"||topPod?{pod:true}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
+    if(!shot.object)hits.push({actorUuid:targetActor,weapon:true,...(soft?{softOnly:true}:{}),...(pedestrian&&payload.targetType!=="sunroof"&&hitFromFront(tokenPose(shot.target).pose,tokenPose(source).pose)?{fromFront:true}:{}),...contact(attack.pod==="pod"),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
     if(radius){const burst=await burstHits(source.parent,burstPoint,radius,state,{victims:bystanders,half:explosiveRound(data)});hits.push(...burst.hits);burstReports.push(...burst.reports);}
   }
   // Keep the burst with its rocket, including when a pod splits its targets.
@@ -5496,8 +5525,9 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
   for(const [index,{shot}] of entries.entries()) {
     if(!shot.beamPath||shot.automatic||shot.target?.actor?.type!=="vehicle")continue;
     const target=shot.target.actor;
-    const signal=results[index].hits.find(hit=>bodyLaserHit(hit)&&hit.actorUuid===target.uuid&&
-      webWeapons(target.system,target.items.contents,hit.side).length);
+    const items=target.items.contents;
+    const signal=results[index].hits.find(hit=>hit.actorUuid===target.uuid&&hit.laser&&items.some(laserWeb)&&
+      wiredContact(target.system,items,hit));
     if(!signal)continue;
     const following=results.flatMap(result=>result.hits).filter(hit=>hit.guidedTarget===target.uuid);
     if(!following.length)continue;
@@ -5630,6 +5660,7 @@ const queueStatus=(hits,queued)=>{const sum=list=>list.reduce((total,hit)=>total
 const rejectionText=error=>String((error instanceof Error?error.message:error)??"unknown error").replace(/\.$/,"");
 // A hit as the GM would apply it: amount, target (named, with its UUID so the right document is damaged), part and kind of damage.
 function damageNote(hit) {
+  if(hit.webLight)return "resolve the laser sensor on "+(hit.webLocation??hit.side)+" of "+hit.actorUuid+" before guided rockets";
   const struck=hit.personalBurst?"burst":hit.interior?"every interior component":hit.tire!==undefined?`tire ${hit.tire+1}`:hit.turret?"turret":hit.searchlight?`searchlight ${hit.searchlight}`:hit.rack?"cargo rack":hit.station?(hit.panel?"solar panel":"earth station"):hit.carrier?`car-top carrier ${hit.side}`:hit.rider?"the cycle's rider":hit.side,part=hit.sidecar?["sidecar",struck].filter(Boolean).join(" "):struck;
   const kind=[hit.laser&&"laser",hit.flamethrower&&"flamethrower",hit.burst&&"burst weapon"].filter(Boolean);
   if(hit.dice?.length)kind.push(`dice ${hit.dice.join(", ")}`);
@@ -5741,8 +5772,8 @@ async function fireScheduled(actor,weapon,first,plan,state,{scheduledAuto=false}
   if(again instanceof Error||!sameValue(again.key,shot.key))return [`${actor.name}, ${weapon.name}: automatic fire not resolved; ${again instanceof Error?again.message.replace(/\.$/,""):"its weapon or target changed while its dice were rolled"}; nothing was spent`];
   return commitShots(actor,[{shot,rolled}],state,{scheduledAuto});
 }
-async function answerLaser(actor,hit,state) {
-  const responses=()=>webWeapons(actor.system,actor.items.contents,hit.side);
+async function answerLaser(actor,location,hit,state) {
+  const responses=()=>webWeapons(actor.system,actor.items.contents,location);
   const ids=responses();
   if(!ids.length)return [];
   const tokens=encounterCounters(actor,state);

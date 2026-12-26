@@ -108,6 +108,16 @@ test("an armor sensor keeps its facing and selected response across a save",asyn
   assert.deepEqual([...sensor.system.linkMembers],[gun.id]);
 });
 
+test("a sensor stays attached to the same wheelguard across a build and save",async()=>{
+  const {car}=host("laserWeb");
+  const guard=await install(car,"wheelguard"),sensor=await install(car,"laserWeb"),gun=await install(car,"gun");
+  await command("configureLaserWeb",car,{itemId:sensor.id,side:"external:"+guard.id,members:[gun.id]});
+  await command("build",car);
+  await reopen(car);
+  assert.equal(sensor.system.mount,"external:"+guard.id);
+  assert.deepEqual([...sensor.system.linkMembers],[gun.id]);
+});
+
 test("a built vehicle keeps its overspeed run and scheduled plant explosion when reopened",async()=>{
   const {car}=host("gun");
   await install(car,"gun");

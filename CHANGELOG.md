@@ -33,6 +33,9 @@
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
 
+- Laser sensors can cover external equipment, including wheelguards and
+  weapon pods. Only the first part hit can signal a response. Losing the
+  part or its protective armor destroys the sensor.
 - Laser response sensors on armor can fire fixed weapons or drop a screen
   after a beam hit. Smoke across the guiding beam can spoil a rocket attack.
 
