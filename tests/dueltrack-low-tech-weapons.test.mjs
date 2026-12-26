@@ -224,6 +224,9 @@ test("pike: 2-square reach, set vs charge (7+, 2d6 vs rider), mounted charge (de
 
   const owner = {id: "owner", isGM: false}, s = encounter();
   await assert.rejects(execute({action: "meleeAttack", actorUuid: biker.uuid, payload: {phase: `${s.id}:${s.turn}:${s.phase}`, itemId: lance.id, targetUuid: defTok.uuid, mode: "blade", pikeMode: "charge", collisionSpeed: 75}}, owner), /Only the GM/);
+  cycle.system.design.windShell = true; cycle.system.doors = {shell: false};
+  await assert.rejects(command("meleeAttack", biker, {itemId: lance.id, targetUuid: defTok.uuid, mode: "blade", pikeMode: "charge"}), /wind shell/);
+  cycle.system.design.windShell = false;
   cycleTok.rotation = 90;
   await assert.rejects(command("meleeAttack", biker, {itemId: lance.id, targetUuid: defTok.uuid, mode: "blade", pikeMode: "charge"}), /behind the vehicle/);
   cycleTok.rotation = 0;
@@ -238,6 +241,21 @@ test("pike: 2-square reach, set vs charge (7+, 2d6 vs rider), mounted charge (de
   fixedRolls({"2d6": 12, "3d6": 15});
   assert.match(await command("meleeAttack", biker, {itemId: lance.id, targetUuid: defTok.uuid, mode: "blade", pikeMode: "charge"}), /mounted pike charge at 75 mph.*15 damage queued.*Pike broke at 75 mph collision speed/);
   assert.equal(lance.system.durability.value, 0);
+
+  // Closed car refuses mounted pike charge; opening the side door allows it.
+  resetGameplay(); allowBook();
+  const carPilot = makeActor("CarPilot", [{key: "handgunner", level: 2}]), targetPed = driver("TargetPed");
+  targetPed.system.bodyArmor = {value: 20, max: 20};
+  const sedan = vehicle("Sedan", carPilot); sedan.system.speed = 50;
+  game.actors.push(carPilot, targetPed, sedan); await command("build", sedan);
+  const carPike = await give(carPilot, "pike");
+  carPilot.system.onFoot = false; carPilot.system.seatedVehicle = sedan.uuid;
+  token(sedan, 250, 300, 0); const pedT = token(targetPed, 200, 300, 90);
+  await startFight([targetPed], [sedan]);
+  await assert.rejects(command("meleeAttack", carPilot, {itemId: carPike.id, targetUuid: pedT.uuid, mode: "blade", pikeMode: "charge"}), /open side door/);
+  sedan.system.doors = {left: true};
+  fixedRolls({"2d6": 11});
+  assert.match(await command("meleeAttack", carPilot, {itemId: carPike.id, targetUuid: pedT.uuid, mode: "blade", pikeMode: "charge"}), /mounted pike charge at 50 mph.*vs 8; hit/);
 });
 
 test("bricks: $5, 1 GE, 5\" range on foot and from vehicle, 8+ for 1d6-4, disposable", async () => {
@@ -302,14 +320,23 @@ test("fire bomb: impact 3/4\" burning square, 1d6 ped / half veh, +4 fire vs eng
 
   resetGameplay(); allowBook(true);
   const g3 = driver("Gunner3"), gas3 = vehicle("DropGasCar", g3);
+  g3.system.bodyArmor = {value: 10, max: 10};
   gas3.system.design.plant = "gas100"; game.actors.push(g3, gas3);
   await gas3.createEmbeddedDocuments("Item", [fuelTankPart("light", 10)]); await command("build", gas3);
-  const fb3 = await give(g3, "fireBomb");
+  const fb3 = await give(g3, "fireBomb"), fbMiss = await give(g3, "fireBomb");
   g3.system.onFoot = false; g3.system.seatedVehicle = gas3.uuid; token(gas3, 275, 300, 0);
   await startFight([], [gas3]);
+  // Roll 8 vs to-hit 9 scatters (does not land exact); roll 2 drops inside for 1d6 ped / half veh + 4 fire.
+  await command("throwGrenade", g3, {itemId: fbMiss.id, x: 4, y: 3.5, firingSide: "right"});
+  fixedRolls({"2d6": 8, "1d6": 1, "1d2": 1, "1d3": 1});
+  let missDet = ""; for (let i = 0; i < 5; i++) missDet = await command("next");
+  assert.match(missDet, /vs 9; direction/);
   await command("throwGrenade", g3, {itemId: fb3.id, x: 5, y: 3, firingSide: "right"});
   fixedRolls({"2d6": 2, "1d6": 6, "1d2": 1, "1d3": 1});
-  for (let i = 0; i < 6; i++) await command("next");
+  let insideDet = ""; for (let i = 0; i < 5; i++) insideDet = await command("next");
+  assert.match(insideDet, /3 to every interior component queued/);
+  await command("next");
+  assert.equal(g3.system.bodyArmor.value, 4);
   assert.ok((gas3.system.turnState.fireEffects ?? []).some(e => e.modifier >= 4));
 });
 

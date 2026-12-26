@@ -15,6 +15,9 @@ import {choice,finite} from "../rules/validation.mjs";
 import {inArc,targetBearing} from "../rules/geometry.mjs";
 import {hitFromFront} from "../rules/riot-shield.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
+import {vehicleFamily} from "../rules/vehicles.mjs";
+import {windShellClosed} from "../rules/wind-shell.mjs";
+import {handOpening} from "../rules/convertible-top.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
 import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 import {reasonedError} from "./gm-notice.mjs";
@@ -78,7 +81,20 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   if(tireChosen){const gearRefusal=heliRetractedWheelRefusal(target.actor);if(gearRefusal)throw new Error(gearRefusal);}
   const tire=tireChosen?finite(payload.tire,"Tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
   if(tire!==undefined&&(target.actor.system.tires[tire].missing||target.actor.system.tires[tire].value<=0))throw new Error("That tire is already gone.");
-  if(mountedCharge&&inArc(first,second,"rear"))throw new Error("A mounted pike charge cannot strike a target behind the vehicle.");
+  if(mountedCharge) {
+    if(inArc(first,second,"rear"))throw new Error("A mounted pike charge cannot strike a target behind the vehicle.");
+    const role=carrier.system.crew.find(m=>m.actorId===actor.id)?.role??"sidecarPassenger";
+    const cycleDriver=vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver";
+    const roof=handOpening(carrier,actor,state);
+    if(cycleDriver) {
+      if(windShellClosed(carrier.system.design))throw new Error("Open or jettison the cycle's wind shell before making a mounted pike charge.");
+    } else if(roof) {
+      if(roof==="driver"&&inArc(first,second,"front"))throw new Error("The driver cannot charge forward through a lowered convertible top.");
+    } else {
+      const sideOpen=(carrier.system.doors?.left&&inArc(first,second,"left"))||(carrier.system.doors?.right&&inArc(first,second,"right"));
+      if(!sideOpen)throw new Error("A mounted pike charge from a closed vehicle requires an open side door, sunroof, or lowered convertible top.");
+    }
+  }
   if(pikeMode==="setCharge") {
     const moving=person?pedestrianSpeed(target.actor.system)>0||(target.actor.system.pedestrian?.movementTurn===key&&(target.actor.system.pedestrian?.turnMoved??0)>0):Math.abs(target.actor.system.speed??0)>0;
     if(!moving)throw new Error("A set pike can strike only a moving or charging target.");
@@ -93,7 +109,8 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   if(riderWanted&&!riderTarget)throw new Error("No exposed cycle rider can be struck from this side.");
   const speedOverride=payload.collisionSpeed!==undefined&&payload.collisionSpeed!==null&&payload.collisionSpeed!=="";
   if(mountedCharge&&speedOverride&&!user.isGM)throw new Error("Only the GM may override mounted pike charge collision speed.");
-  const collisionSpeed=mountedCharge?(speedOverride?finite(payload.collisionSpeed,"Collision speed",{min:0,max:600}):pikeCollisionSpeed({attackerSpeed:carrier.system.speed,targetSpeed:person?pedestrianSpeed(target.actor.system):target.actor.system.speed,approaching:!person&&headingsApproaching(first.rotation,second.rotation),overtaking:!person&&!headingsApproaching(first.rotation,second.rotation)})):0;
+  const diff=!person?(((first.rotation-second.rotation)%360)+360)%360:0,headingDiff=Math.min(diff,360-diff);
+  const collisionSpeed=mountedCharge?(speedOverride?finite(payload.collisionSpeed,"Collision speed",{min:0,max:600}):pikeCollisionSpeed({attackerSpeed:carrier.system.speed,targetSpeed:person?pedestrianSpeed(target.actor.system):target.actor.system.speed,approaching:!person&&headingsApproaching(first.rotation,second.rotation),overtaking:!person&&headingDiff<45})):0;
   const pikeProfile=mode==="blade"&&isPike(held)?pikeAttackProfile({mode:pikeMode,collisionSpeed}):null;
   const vision=personalVision(actor,{night:state.nightCombat});
   // Classic p. 59: a tracked target is attacked with no darkness penalty. Melee

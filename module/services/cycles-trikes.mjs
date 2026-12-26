@@ -336,7 +336,8 @@ export async function damageCycleWeaponHit(actor, hit, state, {
 
   const engineTankDamaged = hit.engineTankFireModifier > 0 && itemUpdates.some(change => {
     const item = actor.items.get(change._id);
-    return item && change["system.durability.value"] < item.system.durability.value && ["plant", "fuelTank"].includes(item.system.kind);
+    const next = change["system.durability.value"] ?? change.system?.durability?.value;
+    return item && next !== undefined && next < item.system.durability.value && ["plant", "fuelTank"].includes(item.system.kind);
   });
   const baseFire = fireTakes(hit, {armorType: data.design.armorType, tireFireproof: data.design.tireFireproof, breached: remaining > 0})
     ? {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}
