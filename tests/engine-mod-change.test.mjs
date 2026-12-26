@@ -74,6 +74,11 @@ test("a failed job changes nothing and charges nothing; refusals move no money",
   assert.deepEqual(f.mods(),["headers"]);assert.equal(f.left(),left);
   await assert.rejects(command("changeEngineMod",f.a,{mod:"headers",...f.garage}),/already fitted/);
   await assert.rejects(command("changeEngineMod",f.a,{mod:"wings",...f.garage}),/engine modification/);
+  // A wrecked engine is repaired or replaced first.
+  const engine=f.a.items.contents.find(item=>item.system.kind==="plant"),dp=engine.system.durability.value;
+  engine.system.durability.value=0;
+  await assert.rejects(command("changeEngineMod",f.a,{mod:"blueprinting",...f.garage}),/Repair or replace the engine/);
+  engine.system.durability.value=dp;
   // Not enough money.
   f.a.system.service.funds=100;
   await assert.rejects(command("changeEngineMod",f.a,{mod:"blueprinting",...f.garage}),/costs \$3025/);

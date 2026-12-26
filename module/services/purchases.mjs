@@ -485,7 +485,7 @@ export function engineModChangeRequest(actor,payload={}) {
   if(engineRuined(engine)||engine.system.durability.value<=0)throw new Error("Repair or replace the engine before changing its modifications.");
   const mods=Array.isArray(engine.system.gas.mods)?engine.system.gas.mods:[];
   // The engine the vehicle was built with, when this is still that engine.
-  const slot=originalAccessoryPlan(actor).slots?.find(entry=>entry.key.startsWith('["plant"')),named=slot?JSON.parse(slot.key):null;
+  const slot=originalAccessoryPlan(actor).slots?.find(entry=>entry.key.startsWith('["plant",')),named=slot?JSON.parse(slot.key):null;
   const plan=engineModChange({engine:engine.system.gas.engine,mods,mod:payload.mod,fit:payload.fit!==false&&payload.fit!=="false",original:named?.[1]===engine.system.gas.engine?named.slice(2):null});
   return {plan,engine};
 }
