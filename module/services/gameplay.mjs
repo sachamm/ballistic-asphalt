@@ -4707,9 +4707,9 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const slope=slopeFace?slopeModifier({sloped:Boolean(target.actor.system.design.sloped),targetType:payload.targetType??"body",facingArmor:(slopeFace.value??0)+(slopeFace.metal??0)}):0;
   const sizeMod=ground||pedestrian||targetingBedBox?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body"});
   const modifiers=attackModifiers({range:distance,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope});
+  if(vegetation?.rangeModifier!==null&&vegetation?.rangeModifier!==undefined)modifiers.range=vegetation.rangeModifier;
   // Point-blank range gives a mine thrower no bonus (Compendium 1990 p. 77).
   if(thrownMine(data))modifiers.range=mineThrowRangeModifier(modifiers.range);
-  else if(vegetation?.rangeModifier!==null&&vegetation?.rangeModifier!==undefined)modifiers.range=vegetation.rangeModifier;
   if(vegetation?.brushModifier)modifiers.brush=vegetation.brushModifier;
   if(waterTire)modifiers.water=waterTire;
   // The gunner inside a gunner's turret aims its weapons at +1 (Compendium 1990 p. 82).

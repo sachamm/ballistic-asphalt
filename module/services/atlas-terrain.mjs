@@ -60,7 +60,7 @@ export function vegetationShotEffect(source,muzzle,impact,{laser=false,radarOrIr
 // `samples` for grounded vehicles, so `processZones` resolves them in exact path order alongside mines,
 // road fields, pedestrians, and other terrain Regions.
 export function planAtlasMoveEvents(actor,token,samples,{tokenPose,arrival=false}) {
-  if(!atlasTerrainAllowed()||actor?.type!=="vehicle"||!token?.parent||!Array.isArray(samples)||samples.length<2)return [];
+  if(!atlasTerrainAllowed()||actor?.type!=="vehicle"||!token?.parent||!Array.isArray(samples)||samples.length<(arrival?1:2))return [];
   const turnState=actor.system.turnState??{};
   if(!arrival&&(turnState.airborne!=null||turnState.falling!=null))return [];
   const geometry=tokenPose(token);
@@ -92,6 +92,12 @@ export function planAtlasMoveEvents(actor,token,samples,{tokenPose,arrival=false
   };
   for(const pit of pits) {
     const overlapAt=pose=>pitOverlapFraction(pose,geometry,pit.points);
+    const order=regions.indexOf(pit);
+    if(samples.length===1) {
+      const fraction=overlapAt(samples[0]);
+      if(fraction>EPSILON)events.push({atlas:{kind:"pit",region:pit,fraction,pose:samples[0]},index:0,order});
+      continue;
+    }
     const overlapsPit=pose=>overlapAt(pose)>EPSILON,overHalfPit=pose=>overlapAt(pose)>0.5+EPSILON;
     const startFrac=overlapAt(samples[0]),startOverlap=startFrac>EPSILON,startAuto=startFrac>0.5+EPSILON;
     const autoHit=refine(overHalfPit,startAuto);
@@ -99,7 +105,6 @@ export function planAtlasMoveEvents(actor,token,samples,{tokenPose,arrival=false
     if(!startAuto)edgeHit=refine(overlapsPit,startOverlap);
     else if(!overHalfPit(samples[1])&&overlapsPit(samples[1]))edgeHit={index:1,pose:samples[1]};
     else if(!overlapsPit(samples[1])){const later=firstContact(samples.slice(1),overlapsPit);if(later)edgeHit={index:later.index+1,pose:later.pose};}
-    const order=regions.indexOf(pit);
     if(edgeHit&&(!autoHit||edgeHit.index<autoHit.index)) {
       const fraction=overlapAt(edgeHit.pose);
       if(fraction<=0.5+EPSILON)events.push({atlas:{kind:"pit",region:pit,fraction,pose:edgeHit.pose},index:edgeHit.index,order});
@@ -184,7 +189,8 @@ export async function shootCeiling(actor,payload,state,user,{
   spendShot({ammunition:energy?Math.floor(actor.system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner.system.lastFired,turnKey:turnKey(state),automatic:false,durability:data.durability.value});
 
   const source=await tokenFor(actor,payload.tokenUuid,user),geometry=tokenPose(source),scale=geometry.scale;
-  const targetPoint={x:finite(Number(payload.x),"Target X (inches)"),y:finite(Number(payload.y),"Target Y (inches)")};
+  const coordinate=(value,label)=>{if(value===""||value===null||value===undefined)throw new Error(`${label} is required.`);return finite(Number(value),label);};
+  const targetPoint={x:coordinate(payload.x,"Target X (inches)"),y:coordinate(payload.y,"Target Y (inches)")};
   const {regions}=sceneTerrainRegions(terrainRegionSources(source.parent,source),scale);
   const ceiling=ceilingAtPoint(regions,targetPoint);
   if(!ceiling)throw new Error("Choose a point inside a shootable ceiling Region.");
@@ -203,7 +209,7 @@ export async function shootCeiling(actor,payload,state,user,{
 
   const firerHeight=lowestPoint(source)+firingHeight({mount:data.mount,vehicle:actor});
   const clouds=sceneClouds(source.parent,scale);
-  const obscured=cloudLineDistance({...geometry.pose,...muzzle,z:firerHeight},{...targetPoint,z:counterElevation(source)+firerHeight},clouds);
+  const obscured=cloudLineDistance({...geometry.pose,...muzzle,z:firerHeight},{...targetPoint,z:firerHeight},clouds);
   if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared}).blocked)throw new Error("A smoke, paint or gas cloud blocks this laser.");
 
   const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)});

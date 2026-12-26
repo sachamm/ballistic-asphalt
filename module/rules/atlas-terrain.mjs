@@ -28,6 +28,10 @@ export const CEILING_DEBRIS_DAMAGE="1d6";
 
 const EPSILON=1e-9;
 const PEDESTRIAN_SQUARE=0.25;
+const uniqueRegions=list=>{
+  const seen=new Set();
+  return list.filter(region=>{const key=region.id??region.name;if(seen.has(key))return false;seen.add(key);return true;});
+};
 
 // --- Dense wet woods (Atlas 3, p. 46) ---
 
@@ -36,13 +40,13 @@ export function woodsUnder(regions,poses,{length,width}) {
   const woods=regions.filter(region=>region.kind==="woods");
   if(!woods.length||!poses.length)return [];
   const footprints=poses.map(pose=>counterCorners(pose,length,width));
-  return woods.filter(region=>footprints.some(footprint=>polygonsOverlapInterior(footprint,region.points))).map(({id,name})=>({id,name}));
+  return uniqueRegions(woods.filter(region=>footprints.some(footprint=>polygonsOverlapInterior(footprint,region.points))).map(({id,name})=>({id,name})));
 }
 
 export function pedestrianWoodsAt(regions,pose) {
   if(!Array.isArray(regions))throw new RangeError("Regions must be an array.");
   const square=counterCorners({x:pose.x,y:pose.y,rotation:0},PEDESTRIAN_SQUARE,PEDESTRIAN_SQUARE);
-  return regions.filter(region=>region.kind==="woods"&&polygonsOverlapInterior(square,region.points)).map(({id,name})=>({id,name}));
+  return uniqueRegions(regions.filter(region=>region.kind==="woods"&&polygonsOverlapInterior(square,region.points)).map(({id,name})=>({id,name})));
 }
 
 export function woodsSpeedRefusal(names) {
@@ -113,9 +117,10 @@ export function brushLineEffect(from,to,regions,{laser=false,radarOrIr=false}={}
   }
   const inches=mergedLength(intervals)*total;
   if(inches<=EPSILON)return {inches:0,blocked:false,modifier:0,regions:[]};
-  if(laser)return {inches,blocked:true,modifier:0,regions:touched};
+  const uniqueTouched=uniqueRegions(touched);
+  if(laser)return {inches,blocked:true,modifier:0,regions:uniqueTouched};
   const penalty=Math.floor(inches+EPSILON);
-  return {inches,blocked:false,modifier:radarOrIr||!penalty?0:-penalty,regions:touched};
+  return {inches,blocked:false,modifier:radarOrIr||!penalty?0:-penalty,regions:uniqueTouched};
 }
 
 // --- Road hole (Atlas 1, p. 25) ---

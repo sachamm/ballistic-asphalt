@@ -382,6 +382,16 @@ test("shootCeiling enforces heavy arena walls, smoke clouds and light brush on t
   a.system.crew.push({actorId:guest.id,role:"passenger"});
   saved.turn++;
   await assert.rejects(command("shootCeiling",a,{tokenUuid:tA.uuid,itemId:irLaser.id,person:guest.id,x:2.25,y:2.5,phase:phaseKey(saved)}),/Passengers cannot fire vehicle weapons/);
+  // Blank/missing coordinates are refused rather than silently coerced to (0, 0).
+  await assert.rejects(command("shootCeiling",a,{tokenUuid:tA.uuid,itemId:irLaser.id,person:p1.id,x:"",y:2.5,phase:phaseKey(saved)}),/Target X \(inches\) is required/);
+  // Non-zero token elevation (+15 ft upper level): cloud line does not double-count elevation (#311 agent-review P2).
+  scene.levels=new Map([["upper",{elevation:{bottom:15}}]]);
+  tA.level="upper";tA.elevation=15;
+  scene.regions[0].levels=new Set(["upper"]);
+  scene.drawings[0].levels=new Set(["upper"]);
+  await assert.rejects(command("shootCeiling",a,{tokenUuid:tA.uuid,itemId:laser.id,person:p1.id,x:2.25,y:2.5,phase:phaseKey(saved)}),/blocks this laser/);
+  const highIr=await command("shootCeiling",a,{tokenUuid:tA.uuid,itemId:irLaser.id,person:p1.id,x:2.25,y:2.5,phase:phaseKey(saved)});
+  assert.match(highIr,/attenuated from 6.*under 5 DP threshold; ceiling holds/);
 });
 
 test("walkCycle ignores saved hole/pit when Road Atlases is off and refuses them when allowed (#311 pre-review)",async()=>{
