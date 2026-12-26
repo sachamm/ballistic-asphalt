@@ -5,6 +5,7 @@ import {worldPublications} from "./publications.mjs";
 import {personalLoad,personalClip,personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {grenadeFuseConfig} from "../rules/grenades.mjs";
 import {personalLauncherItem,personalLauncherClip} from "../rules/personal-grenade-launcher.mjs";
+import {tripodGearItem} from "../rules/personal-tripods.mjs";
 import {choice} from "../rules/validation.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {armoredVestCompatible} from "../rules/personal-vests.mjs";
@@ -24,6 +25,8 @@ export async function personalEquipment(actor,action,payload,state,user) {
   }
   if(["setupPersonalClip","buyPersonalClip"].includes(action)) {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon"||!weapon.system.personal)throw new Error("Select a personal weapon for the spare clip.");
+    // A tripod launcher shares the hand launcher's profile name, not its clips.
+    if(tripodGearItem(weapon))throw new Error("Use the tripod magazine buttons for a weapon on a tripod.");
     // A launcher clip is priced with a full load (Classic p. 45), so every grenade is named in firing order.
     const launcher=personalLauncherItem(weapon),clip=personalClip(weapon.system.personalProfile,payload.clipType??"standard",{rounds:payload.rounds??[]});
     if(launcher&&clip.system.ammunition.value!==clip.system.ammunition.max)throw new Error(`List the clip's ${clip.system.ammunition.max} grenades in load order.`);
@@ -33,6 +36,7 @@ export async function personalEquipment(actor,action,payload,state,user) {
   }
   if(action==="refillPersonal") {
     const item=actor.items.get(payload.itemId),data=item?.system,preset=PERSONAL_PRESETS[data?.personalProfile];
+    if(tripodGearItem(item))throw new Error("Tripod weapons are loaded from their own magazines, or grenade by grenade for a launcher.");
     if(personalLauncherItem(item)||personalLauncherClip(item))throw new Error("Use the grenade launcher loading action to buy rounds in load order.");
     if(!data?.personal||!preset||preset.system.disposable||!data.ammunition?.max)throw new Error("Choose a reusable personal weapon or spare clip.");
     const missing=data.ammunition.max-data.ammunition.value,cost=missing*preset.system.ammoCost;

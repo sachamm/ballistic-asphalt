@@ -108,6 +108,12 @@
 - A climber's height now counts, as Sacha ruled on 2026-12-25. A vehicle or a
   runner hits a climber only if the climber's feet are below its top, and passes
   under otherwise. The height also counts for range, blasts, fire, smoke and gas.
+- The grenade launcher can go on a tripod. It is sold empty with its tripod
+  for $1,100, is loaded in firing order like the other launchers, and has its
+  own extra magazines. It fires from its character's sheet with the grenade
+  target fields. A tripod weapon fired from a vehicle now counts as a gunner's
+  shot for what a fight earns.
+
 - A tripod weapon, its battery or magazine, or a backpack laid down on the
   ground can no longer be used by someone up a climb, and one laid down at the
   top stays out of reach from below. A climber can't pick up a live grenade

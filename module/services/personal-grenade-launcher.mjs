@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {launcherLoadRefusal,launcherFiringRefusal,occupiedVehicleRefusal,vehicleLauncherRefusal} from "../rules/grenade-readiness.mjs";
 import {sightPenalty} from "../rules/personal-effects.mjs";
-import {personalLauncherClip,personalLauncherClipCost,planPersonalLauncherLoad,planPersonalLauncherShot,personalLauncherLimits,vehicleLauncherModifiers} from "../rules/personal-grenade-launcher.mjs";
+import {launcherSpare,personalLauncherClipCost,planPersonalLauncherLoad,planPersonalLauncherShot,personalLauncherLimits,vehicleLauncherModifiers} from "../rules/personal-grenade-launcher.mjs";
 import {grenadeSchedule} from "../rules/grenades.mjs";
 import {personalGunnery} from "../rules/personal-equipment.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
@@ -22,6 +22,8 @@ import {personalEquipmentContext} from "./personal-storage.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 import {privateFailure,failureText} from "./gm-notice.mjs";
 import {levelRecord} from "./grenades.mjs";
+import {tripodGunnery,tripodLauncherItem,tripodLauncherMagazineItem,tripodLauncherMagazineLoad} from "../rules/personal-tripods.mjs";
+import {checkReach} from "./personal-tripods.mjs";
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 // Key-order-independent fingerprint of a document's system data without the fields a step
 // writes, so any other edit made while a command runs (range, to-hit, storage, durability,
@@ -37,6 +39,8 @@ const launcherState=system=>({ammunition:system.ammunition?.value,capacity:syste
 const launcherChanges=(system,value)=>({"system.ammunition":{value:value.ammunition,max:value.capacity},"system.grenadeRounds":[...value.grenadeRounds],"system.lastFired":value.lastFired});
 // A clip's recorded value follows the grenades it holds.
 const clipState=system=>({...launcherState(system),cost:system.cost}),clipChanges=(system,value)=>({...launcherChanges(system,value),"system.cost":value.cost});
+// A tripod magazine weighs what its grenades do too.
+const magazineState=system=>({...clipState(system),weight:system.weight}),magazineChanges=(system,value)=>({...clipChanges(system,value),"system.weight":value.weight});
 const actionState=system=>({lastFired:system.lastFired??"",pace:system.pedestrian?.pace??"stationary"});
 const actionChanges=(system,value)=>({"system.lastFired":value.lastFired,"system.pedestrian.pace":value.pace});
 // Someone firing from a vehicle has no walking pace to record.
@@ -129,9 +133,9 @@ async function loadLauncher(actor,payload,state,user,deps) {
   const item=launcher(actor,payload.itemId),paid=payload.paid===true;
   const plan=planPersonalLauncherLoad(item.system,{rounds:payload.rounds,paid,mode:payload.mode??"replace"});
   // Rounds are only sold for a launcher that could fire them; setup may still repair or unload.
-  if(paid&&!personalLauncherClip(item))personalLauncherLimits(item.system);
+  if(paid&&!launcherSpare(item))personalLauncherLimits(item.system);
   const written={ammunition:plan.ammunition.value,capacity:item.system.ammunition.max,grenadeRounds:plan.nextRounds,lastFired:item.system.lastFired??""};
-  const step=personalLauncherClip(item)?tracked("the clip's rounds",item,clipState,clipChanges,{...written,cost:personalLauncherClipCost(plan.nextRounds,item.system.clipType||"standard")},[...LAUNCHER_FIELDS,"cost"]):tracked("the launcher's rounds",item,launcherState,launcherChanges,written,LAUNCHER_FIELDS);
+  const step=tripodLauncherMagazineItem(item)?tracked("the magazine's rounds",item,magazineState,magazineChanges,{...written,...tripodLauncherMagazineLoad(plan.nextRounds)},[...LAUNCHER_FIELDS,"cost","weight"]):launcherSpare(item)?tracked("the clip's rounds",item,clipState,clipChanges,{...written,cost:personalLauncherClipCost(plan.nextRounds,item.system.clipType||"standard")},[...LAUNCHER_FIELDS,"cost"]):tracked("the launcher's rounds",item,launcherState,launcherChanges,written,LAUNCHER_FIELDS);
   // An encounter that started while the launcher write was pending undoes the load.
   const settled=()=>{
     if(fresh(state,deps).active)throw new Error("An encounter started while the launcher was being loaded; nothing was loaded.");
@@ -183,8 +187,8 @@ async function loadLauncher(actor,payload,state,user,deps) {
 }
 // Every firing condition that the tracked snapshots do not cover. Run when the shot is planned
 // and again just before it is recorded, so nothing that changed during the writes slips by.
-function firingChecks(actor,payload) {
-  const item=actor.items.get(payload.itemId),refusal=launcherFiringRefusal(actor.system,actor.items.contents,item);
+function firingChecks(actor,payload,seat) {
+  const item=actor.items.get(payload.itemId),refusal=launcherFiringRefusal(actor.system,actor.items.contents,item,{foot:!seat,role:seat?.role});
   if(refusal)throw new Error(refusal);
   return item;
 }
@@ -229,7 +233,8 @@ async function fireLauncher(actor,payload,state,user,deps) {
   if(!state.active)throw new Error("Fire the grenade launcher during an encounter.");
   const {token,seat,pose}=await firingPosition(actor,payload,state,user,deps),scene=token?.parent,carrier=seat?.carrier;
   if(!scene)throw new Error("Fire the grenade launcher from a counter in the current encounter.");
-  const item=firingChecks(actor,payload),data=item.system,key=`${state.id}:${state.turn}`;
+  const item=firingChecks(actor,payload,seat),data=item.system,key=`${state.id}:${state.turn}`,tripod=tripodLauncherItem(item);
+  if(tripod&&!seat)checkReach(item,pose,"tripod weapon");
   if(data.lastFired===key)throw new Error("This launcher has already fired this turn.");
   // p. 25: hand weapons in a car, truck or sidecar fire through one side, from its middle; a cycle's driver fires any way.
   const side=seat&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&seat.role==="driver")?choice(payload.firingSide||"left",["left","right"],"firing side"):null;
@@ -243,16 +248,16 @@ async function fireLauncher(actor,payload,state,user,deps) {
     // The seat is read again too: speed, a crash or a maneuver since planning changes the shot.
     const now=seat?firingSeat(actor,current,deps,checkAction):null;
     if(seat&&(now.carrier!==carrier||now.role!==seat.role))throw new Error(LEFT_POSITION);
-    const fromVehicle=now?vehicleLauncherModifiers({speed:carrier.system.speed??0,role:now.role,maneuver:now.local.maneuver??0,hazard:hazardInPhase(now.local),firePenalty:now.local.firePenalty??0,airborne:airborneFireModifier(now.local)}):{};
+    const fromVehicle=now?vehicleLauncherModifiers({speed:carrier.system.speed??0,role:now.role,maneuver:now.local.maneuver??0,hazard:hazardInPhase(now.local),firePenalty:now.local.firePenalty??0,airborne:airborneFireModifier(now.local),tripod}):{};
     const surface=now?firingSurface(carrier,token,{state:current,tokenPose:deps.tokenPose,roadZones:deps.roadZones}):0;
     if(surface)fromVehicle.surface=surface;
     // Issue #229: launched from a pedestrian's 5 ft, or half a vehicle's height (#37), traced in 3D to the target square.
     const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state:current,token,origin,target,climbed:climbedFeet(token),height:firingHeight({pedestrian:!seat,vehicle:carrier})});
     const vision=personalVision(actor,{night:current.nightCombat}),lit=grenadeSearchlight(current,{scene,point:target,night:vision.night,...(carrier?{firerVehicleUuid:carrier.uuid}:{}),tokenPose:deps.tokenPose,firer:actor});
-    return {...planPersonalLauncherShot(planned,{origin,target,climbed:climbedFeet(token),skill:personalGunnery(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30}),delay:payload.delay??1,fuse:payload.fuse,aboard:fromVehicle}),lit};
+    return {...planPersonalLauncherShot(planned,{origin,target,climbed:climbedFeet(token),skill:tripod?tripodGunnery(actor.system):personalGunnery(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30}),delay:payload.delay??1,fuse:payload.fuse,aboard:fromVehicle}),lit};
   };
   const shot=aim(state),landing=plan=>stable({round:plan.round,fuse:plan.fuse,delay:plan.delay,required:plan.required,modifiers:plan.modifiers});
-  const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,...(carrier?{vehicle:carrier.uuid}:{}),scene:scene.id,...levelRecord(token),type:shot.round,required:shot.required,fuse:shot.fuse,origin,target,placed:false,modifiers:shot.modifiers,...grenadeSchedule(state,{delay:shot.delay,fuse:shot.fuse,placed:false}),status:"flying"};
+  const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,...(carrier?{vehicle:carrier.uuid}:{}),...(tripod?{tripod:true}:{}),scene:scene.id,...levelRecord(token),type:shot.round,required:shot.required,fuse:shot.fuse,origin,target,placed:false,modifiers:shot.modifiers,...grenadeSchedule(state,{delay:shot.delay,fuse:shot.fuse,placed:false}),status:"flying"};
   const recorded=current=>(current?.grenades??[]).some(entry=>entry.id===grenade.id);
   if(recorded(state))throw new Error("This launcher already has a grenade recorded this phase.");
   // A firing action spent meanwhile must refuse the shot, never look like a no-op write.
@@ -276,7 +281,7 @@ async function fireLauncher(actor,payload,state,user,deps) {
   } catch { placed=false; }
   if(!placed||!steps.every(step=>step.is(step.written)&&step.intact()))await recover(new Error("The launcher, character or token changed before the grenade was recorded; nothing was fired."),steps);
   // Eligibility outside the snapshots is checked again too, as it stands after both writes.
-  try { if(aboard(actor,state)!==Boolean(seat))throw new Error(LEFT_POSITION);if(seat)firingSeat(actor,state,deps,false);if(firingChecks(actor,payload)!==item)throw new Error("Choose a hand-held grenade launcher."); } catch(error) { await recover(new Error(`${error.message} The character or launcher changed before the grenade was recorded; nothing was fired.`,{cause:error}),steps); }
+  try { if(aboard(actor,state)!==Boolean(seat))throw new Error(LEFT_POSITION);if(seat)firingSeat(actor,state,deps,false);if(firingChecks(actor,payload,seat)!==item)throw new Error("Choose a hand-held grenade launcher."); } catch(error) { await recover(new Error(`${error.message} The character or launcher changed before the grenade was recorded; nothing was fired.`,{cause:error}),steps); }
   let latest;
   try { latest=deps.readEncounter(); } catch(error) { await recover(privateFailure(error,"The encounter could not be read to record the grenade"),steps); }
   if(!latest?.active||latest.id!==state.id||latest.turn!==state.turn||latest.phase!==state.phase||recorded(latest))await recover(new Error("The encounter changed before the grenade was recorded; nothing was fired."),steps);
