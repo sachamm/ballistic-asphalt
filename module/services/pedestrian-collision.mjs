@@ -102,13 +102,10 @@ export async function hitPedestrian(actor,token,person,plan,state,{at=null,headi
   const ram=await roll(formula),spike=spikes?await roll("1d6"):null;
   const result=pedestrianCollision({...input,damageRoll:ram.total,spike:spike?.total??0}),ownDamage=frameDamage(result.vehicleDamage,actor.system.design);
   const vehicleHit={actorUuid:actor.uuid,side:face,amount:ownDamage,dice:[],collision:true,cause:"ram",...(hazard?{hazard:PEDESTRIAN_HAZARD}:{}),...(surface?{surface}:{}),travelHeading:heading,inherit,...(aloft?{aloft:true}:{}),...(at?{controlAt:{...at}}:{})};
-  let excess="";
-  // Damage past an armored part outside the body has no printed order: only that part of the hit is the GM's.
-  if(ownDamage)try{await deps.prepareVehicleDamage(actor,vehicleHit,state,{exteriorBarrier:true});}
-  catch(error){if(error.code!=="collision-exterior-excess")throw error;vehicleHit.amount=0;excess=`; the GM applies the vehicle's ${ownDamage} damage to its ${faceName}, because it goes past a part outside the armor`;}
+  if(ownDamage)await deps.prepareVehicleDamage(actor,vehicleHit,state);
   const hits=[...(result.personDamage?[{actorUuid:person.actor.uuid,amount:result.personDamage,dice:[],collision:true,cause:"collision"}]:[]),...(vehicleHit.amount||vehicleHit.hazard?[vehicleHit]:[])];
   const extras=[spike&&`bumper spikes ${rollReport("1d6",spike)}, doubled`,input.ramplate&&"ram plate",input.blades&&`${bladeName} +2`,input.brushcutter&&"brushcutter +2"].filter(Boolean);
-  const summary=`${actor.name} hits ${name}: ${input.type} on the ${faceName} at ${result.speed} mph, ${rollReport(formula,ram)}${extras.length?`; ${extras.join("; ")}`:""}; ${result.personDamage} damage to ${name}, ${ownDamage} to the vehicle${hazard?`; D${PEDESTRIAN_HAZARD} hazard`:""}${excess}`;
+  const summary=`${actor.name} hits ${name}: ${input.type} on the ${faceName} at ${result.speed} mph, ${rollReport(formula,ram)}${extras.length?`; ${extras.join("; ")}`:""}; ${result.personDamage} damage to ${name}, ${ownDamage} to the vehicle${hazard?`; D${PEDESTRIAN_HAZARD} hazard`:""}`;
   let saving=false,saved=false;
   const earlier={contacts:state.collisionContacts,pending:[...state.pending]};
   const reports=[summary];

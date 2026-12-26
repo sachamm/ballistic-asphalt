@@ -125,13 +125,6 @@ export function penetrateArmor({ amount, plastic = 0, metal = 0, laser = false, 
   return { plastic: plastic - plasticLoss, metal: metal - metalLoss, remaining: amount, absorbed: initial - amount, plasticLoss, metalLoss };
 }
 
-export class DamageDecisionRequired extends Error {
-  constructor(details) {
-    super(`Collision damage leaves ${details.excess} excess point(s) while an exposed component survives. The exterior excess requires a GM ruling; no damage result is approved.`);
-    this.name="DamageDecisionRequired";this.code="collision-exterior-excess";this.details=structuredClone(details);
-  }
-}
-
 // Each layer contains competing components; a projectile selects one, a ram shares damage.
 // `fireproofLess`: the points an incendiary hit still has to lose against a fireproof box (`fireproofBox`; Sacha,
 // 2026-12-25). They are lost once for the hit, at the first such boxes it reaches that have damage points left;
@@ -144,21 +137,35 @@ export function damageLayers(amount, layers, { collision = false, selections = [
     const layer = layers[index];
     if (!layer.length) continue;
     const selected = collision ? layer : [layer[finite(selections[index] ?? 0, "Component selection", { min: 0, max: layer.length - 1, integer: true })]];
-    const shares = selected.map((_, i) => Math.floor(amount / selected.length) + (i < amount % selected.length ? 1 : 0));
-    let overflow = 0;
-    selected.forEach((component, i) => {
+    const start = changes.length;
+    selected.forEach(component => {
       finite(component.value, "Component durability", { min: 0, integer: true });
-      const raw=collision&&component.impactProtection?Math.ceil(shares[i]/2):shares[i];
-      const worn=Math.max(0,raw-(component.personalShield??0)),off=component.fireproofBox&&component.value>0?Math.min(fireproofLess,worn):0,shielded=worn-off;
-      fireproofLess-=off;
-      const received=collision&&component.impactArmor||!collision&&component.flameProtection?Math.floor(shielded/2):shielded;
-      const loss = Math.min(component.value, received);
-      changes.push({ id: component.id, value: component.value - loss });
-      events.push({ id: component.id, loss,...(component.mortal?{received:raw}:{}) }); overflow += received - loss;
+      changes.push({id:component.id,value:component.value});
+      events.push({id:component.id,loss:0,...(component.mortal?{received:0}:{})});
     });
-    const current=changes.slice(-selected.length);
-    if(outside&&collision&&overflow>0&&current.some(change=>change.value>0))throw new DamageDecisionRequired({amount,excess:overflow,components:selected.map((component,i)=>({id:component.id,before:component.value,assigned:shares[i],after:current[i].value}))});
-    amount = overflow;
+    // Classic pp. 29-30. Re-split excess on this face before going inside.
+    // Each further round has lost at least one receiver. Aggregate the losses
+    // so each Item is updated once even if it took several shares.
+    let receivers = selected.map((_, i) => i);
+    do {
+      let overflow = 0;
+      receivers.forEach((i, rank) => {
+        const component=selected[i],change=changes[start+i],event=events[start+i];
+        const share=Math.floor(amount/receivers.length)+(rank<amount%receivers.length?1:0);
+        const raw=collision&&component.impactProtection?Math.ceil(share/2):share;
+        const worn=Math.max(0,raw-(component.personalShield??0)),off=component.fireproofBox&&change.value>0?Math.min(fireproofLess,worn):0,shielded=worn-off;
+        fireproofLess-=off;
+        const received=collision&&component.impactArmor||!collision&&component.flameProtection?Math.floor(shielded/2):shielded;
+        const loss=Math.min(change.value,received);
+        change.value-=loss;
+        event.loss+=loss;
+        if(component.mortal)event.received+=raw;
+        overflow+=received-loss;
+      });
+      amount=overflow;
+      if(!collision||!outside||!amount)break;
+      receivers=receivers.filter(i=>changes[start+i].value>0);
+    } while(receivers.length);
   }
   return { changes, events, remaining: amount, ...(budgeted ? { fireproofLeft: fireproofLess } : {}) };
 }
@@ -176,12 +183,10 @@ export function fireEndTurn({ burning, ignition = 0, ignitionRoll = 12, extingui
   return { burning, extinguished, damage: burning ? 1 : 0, exploded: burning && explosive && explosionRoll <= explosionChance };
 }
 
-export function interiorDamage(amount, {near = [], locations = [], far = [], sideHit = false}, {collision = false, location = 0, selections = [], exteriorBarrier = false, interiorProtection = {}, fireproofLess = 0} = {}) {
+export function interiorDamage(amount, {near = [], locations = [], far = [], sideHit = false}, {collision = false, location = 0, selections = [], interiorProtection = {}, fireproofLess = 0} = {}) {
   const changes=[],events=[];
   const apply=(value,layers,choices=[],outside=false)=>{const result=damageLayers(value,layers,{collision,selections:choices,outside,fireproofLess});fireproofLess=result.fireproofLeft??0;changes.push(...result.changes);events.push(...result.events);return result.remaining;};
-  // Enabled by callers that can stop the whole action before its first write.
-  // Legacy roll/vault callers need their own movement preflight before opting in.
-  amount=apply(amount,[near],[selections[0]??0],exteriorBarrier);
+  amount=apply(amount,[near],[selections[0]??0],true);
   // Exposed weapons are outside the cage. Retain the existing bulk internal
   // convention here; multi-component protection/overflow needs its own audit.
   amount=protectedInterior(amount,interiorProtection);
@@ -194,6 +199,6 @@ export function interiorDamage(amount, {near = [], locations = [], far = [], sid
       amount=apply(amount,[locations[location]],[selections[location+1]??0]);
     }
   } else amount=apply(amount,locations,selections.slice(1));
-  amount=apply(amount,[far],[selections.at(-1)??0]);
+  amount=apply(amount,[far],[selections.at(-1)??0],true);
   return {changes,events,remaining:amount};
 }

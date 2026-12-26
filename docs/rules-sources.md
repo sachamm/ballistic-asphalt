@@ -1188,8 +1188,7 @@ formula is introduced.
 - p. 18: every collision is one of the four types, and the type is decided with
   common sense when "front" or "side" is unclear. The command accepts "auto" for
   the type and for each facing. It then uses the classification from the saved
-  token poses and signed speeds above. That classification is an implementation
-  convention; it is not a reproduction of the Figure 9 arcs.
+  token poses and signed speeds above. The sector tests below follow Figure 9.
 - p. 20: when a collision sits on the border between two types, the defender
   decides. An explicit GM selection therefore always wins over geometry, and
   the report lists any field where the GM selection and the geometry differ,
@@ -1211,7 +1210,7 @@ formula is introduced.
 - p. 20: later phases in which the same vehicles remain in contact are not new
   collisions. A resolved collision records the vehicle pair and its tokens in
   the encounter state. A repeat collision command for that pair is rejected
-  before dice or writes while the record stands. Each phase end drops records whose counters no longer touch, or whose tokens
+  before dice or writes unless a fresh impact is detected. Each phase end drops records whose counters no longer touch, or whose tokens
   are missing, fail to resolve, no longer represent the recorded vehicles, or are
   on different scenes. The references are resolved before any phase-end effect
   is applied. At most 64 pairs are recorded. A full list rejects a new pair
@@ -1223,27 +1222,62 @@ formula is introduced.
   with the signed final speeds, and a repeated command is refused so nothing
   applies twice. The GM adjudicates the remaining effects. Duplicate pairs and
   overlong saved lists stop mutation for GM review.
-- Limit: the command does not tell a genuine second impact between vehicles
-  that are still touching apart from continued contact. Classic p. 20 treats a
-  vehicle hitting "something else" as a new collision, but a same-pair second
-  impact during contact, or a separation and fresh contact within one phase,
-  needs its own design. That is deferred to a later, separately designed slice.
-  Until then the GM adjudicates it with the damage tools.
+### Vehicle impacts, December 25, 2026 (#580-582, #22, Q73)
 
-Not implemented, and still open under Issue #22:
+These readings implement the preference for automatic outcomes. The sector
+limits, movement comparisons and order of damage come from Classic 2014.
+The choices for counter geometry, simultaneous contacts and odd points are
+implementation decisions.
 
-- Conforming movement (pp. 19–20). The conforming vehicle pivots on a corner that
-  its driver selects from Figure 10 until regular movement ends the contact. The
-  extracted text gives no corner choices because Figure 10 is an image, so the
-  pivot is not automated. The `conformCollisionPoses` deflection helpers stay
-  unwired and the GM positions counters.
-- Collisions that involve more than two vehicles at once. Classic pp. 18–21
-  define only two-party collisions, and p. 20 treats hitting something else
-  during contact as a new pairwise collision. No source procedure was found for
-  simultaneous multi-vehicle impacts, so this needs a design decision.
-- Live Foundry v14 verification, including the canvas preview's rendering. The
-  sheet and canvas previews are described below.
+- **Figure 9, pp. 18-20.** Use the angle between travel headings, reversing a
+  backing vehicle's heading. Between 45 and 135 degrees the approach is across
+  the other vehicle. The vehicle aimed more directly along the contact normal
+  is the rammer. Near parallel or opposed headings, contact along the flank
+  gives a sideswipe. At an end, use rear-end or head-on respectively. At 45
+  or 135 degrees the defender picks the type. Keep the physical armor places
+  separate from travel direction. Two trailing ends placed together moving
+  apart have no clear approach and retain the manual-placement fallback.
+- **Movement, pp. 19-21.** The counter moved into contact has the phase.
+  With no observed placement use the faster vehicle still due to move, with
+  the commanding vehicle first on a tie. Compare departure DMs strictly.
+  The rear rammer needs the greater DM, as does a T-boned vehicle moving
+  when struck. In a sideswipe the lighter mover may slide parallel to the
+  other flank. A fishtail from that check swings the rear away from contact.
+  A stopped vehicle cannot continue. End a disallowed move using the phase
+  allowance at the new speed, without counting waived inches as travel.
+- **Conforming, Figures 9-10.** During a continuing straight push the struck
+  counter moves with the rammer. For a T-bone pivot the nearer end away,
+  taking the front on a central hit, around the opposite end's corner.
+  Turn only as far as the advancing counter requires. A hit with no further
+  rammer movement gives no free displacement. Block a push through another
+  vehicle or a fixed obstacle. The GM positions the pair at an intervening
+  contact. Choosing a different pivot, pushes during a maneuver, and road
+  effects on the displaced vehicle remain outside this implementation.
+- **Fresh impacts, p. 20.** Save the two shapes after resolution and after
+  a push. A turn or inward translation that increases overlap by more than
+  half a pixel diagonal (the Token rounding limit) is a new blow.
+  Sliding, changing armor halves, or a repeated command alone adds nothing.
+  During a run-over the larger counter can keep moving across the smaller
+  one in later phases. Increasing overlap remains part of that same hit
+  until the pair separates (Compendium 1990 p. 19, L12 below).
+  Observed separation ends an applied contact. Phase end also checks for
+  separation, including older records without measurements. An interrupted
+  pair stays protected against replay.
+- **Q73.** Resolve one pair at a time. The active GM records ground
+  placements in order and uses the fraction along each sweep to order
+  contacts within a placement. The earliest unresolved pair in a connected
+  pile-up goes first. Only a tie lets the GM choose the first pair.
+  Recompute each collision at the speeds and damage then saved. This uses
+  saved token updates, not animation frames. Pre-existing contact without
+  a recorded approach has no recoverable chronology. The GM still places
+  vehicles at contact and initiates each collision.
+- **Damage, pp. 29-30.** Repeatedly divide remaining collision points among
+  surviving exposed components of the current face. Assign indivisible
+  points in the existing component order on each pass. Only a cleared face
+  passes damage onward. A part receives a single combined loss in the result.
 
+Tests in `tests/vehicle-impact.test.mjs` cover the boundaries, motion,
+contact order and new blows. Live Foundry verification is tracked by #186.
 
 ### Sheet collision preview (issue #22)
 
@@ -1437,8 +1471,6 @@ A player's own move resolves it; no GM is needed. The GM's control stays for cor
 - A maneuver's own control roll is made first, at the maneuver's speed. A vehicle that loses control in it, or on
   the way to the object, still has its crash resolved by the game (Sacha, 2026-12-25: prefer what the game can
   work out over leaving it to the GM); it is only not turned along the face, and its crash result moves it next.
-- What the rules already refuse is still left to the GM, with the reason: damage that would pass a part outside
-  the armor, for one.
 - A slide that the obstacle's own outline or another vehicle would block stops short of it, by the same instruction
   of Sacha's: the counter is turned along the face and goes as far as is clear, measured in steps of a fiftieth
   of an inch, and the report says what stopped it. With no room even to turn, the counter stays where it met the
@@ -1535,10 +1567,7 @@ No bus is offered yet: `BUSES_OFFERED` stays off until Sacha says so.
   over the small vehicle is not a second collision.
 
 **Limits.**
-- Each share is checked before anything is written: one that would pass a part outside the armor stops the whole
-  collision for the GM, as an ordinary collision's damage does. The check reads the vehicle as it stands before
-  the collision; once the shares are being applied it is not made again, so a collision is never stopped half
-  applied by what an earlier share did inside.
+- Each share is checked before anything is written and read again as applied. Exterior excess follows #580.
 - Against a fixed obstacle the GM cannot name the half; the nearer one is always used (L4).
 - A vehicle run over takes its shares one after another. If one fails to save, the collision is reported as
   interrupted with its numbers, as any collision is, and is not repeated.
