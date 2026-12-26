@@ -6,7 +6,7 @@ import {choice,die,finite,nonnegative} from "./validation.mjs";
 import {counterPoint,normalizeAngle} from "./geometry.mjs";
 import {performance} from "./construction.mjs";
 import {gasPerformance} from "./gasoline.mjs";
-import {controlCheck} from "./handling.mjs";
+import {controlTarget} from "./handling.mjs";
 
 // Car trailer tongue triangle: 1/2" base and 1/2" height (Compendium 1990 p. 16).
 export const CAR_TRAILER_TONGUE_LENGTH=0.5;
@@ -92,16 +92,28 @@ export function followTrailerReverse({trailerPose,towEndPose,towLength=1,trailer
 }
 
 // Compendium 1990 p. 11 (Crash Table 3): trailer fishtail swings the trailer's rear laterally by `shift` inches
-// (direction -1 left / +1 right) while keeping its tongue tip (or kingpin) anchored on the towing vehicle's hitch.
+// (direction -1 left / +1 right) on the hitch-centered circle so the tongue tip (or kingpin) stays anchored on the
+// towing vehicle's hitch while preserving the requested lateral displacement up to the circle's geometric limit.
 export function fishtailTrailerPose({trailerPose,towPose,towLength=1,trailerLength=1,shift=0.25,direction=1,tongueLength=CAR_TRAILER_TONGUE_LENGTH,hitchOffset=null}) {
   nonnegative(shift,"Fishtail shift");
   const hitch=hitchPoint(towPose,towLength,{offset:hitchOffset});
+  const radius=trailerLength+tongueLength;
+  if(radius<=1e-9)return coupledTrailerPose(towPose,towLength,trailerLength,{rotation:trailerPose.rotation,tongueLength,hitchOffset});
   const rear=counterPoint(trailerPose,-trailerLength/2,0);
   const rad=radians(trailerPose.rotation);
+  const fwdX=Math.sin(rad),fwdY=-Math.cos(rad);
+  const latX=Math.cos(rad),latY=Math.sin(rad);
+  const relX=rear.x-hitch.x,relY=rear.y-hitch.y;
+  const currentLat=relX*latX+relY*latY;
+  const currentBack=-(relX*fwdX+relY*fwdY);
   const sign=direction<0?-1:1;
-  // Lateral unit vector to the right of trailer heading: (cos(rot), sin(rot)).
-  const shiftedRear={x:rear.x+Math.cos(rad)*shift*sign,y:rear.y+Math.sin(rad)*shift*sign};
-  const dx=hitch.x-shiftedRear.x,dy=hitch.y-shiftedRear.y;
+  const targetLat=currentLat+shift*sign;
+  const clampedLat=Math.max(-radius,Math.min(radius,targetLat));
+  const backComp=Math.sqrt(Math.max(0,radius*radius-clampedLat*clampedLat));
+  const backSign=currentBack>=0?1:-1;
+  const newRearX=hitch.x-backSign*backComp*fwdX+clampedLat*latX;
+  const newRearY=hitch.y-backSign*backComp*fwdY+clampedLat*latY;
+  const dx=hitch.x-newRearX,dy=hitch.y-newRearY;
   const newRotation=Math.hypot(dx,dy)<1e-9?normalizeAngle(trailerPose.rotation):headingOf(dx,dy);
   return coupledTrailerPose(towPose,towLength,trailerLength,{rotation:newRotation,tongueLength,hitchOffset});
 }
@@ -177,9 +189,12 @@ export function looseTrailerImpactFormula(speed) {
 
 // Compendium 1990 p. 17: loose car trailer initial control check at HC -1 (failure -> Crash Table 2) and turn-end step.
 export function looseTrailerControl({speed,roll=null}) {
-  const check=controlCheck({speed:Math.abs(speed),handling:LOOSE_TRAILER_HC,difficulty:1,roll:roll??1});
-  if(roll===null&&check.target>0&&check.target<7)return {target:check.target,needsRoll:true,crashTable:2};
-  return {target:check.target,success:check.success,crashTable:check.success?null:2};
+  const target=controlTarget(Math.abs(speed),LOOSE_TRAILER_HC);
+  if(target===0)return {target:0,success:true,crashTable:null};
+  if(target>=7)return {target,success:false,crashTable:2};
+  if(roll===null)return {target,needsRoll:true,crashTable:2};
+  const success=die(roll)>=target;
+  return {target,success,crashTable:success?null:2};
 }
 
 export function looseTrailerStep(speed) {

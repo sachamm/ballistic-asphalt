@@ -2,6 +2,7 @@
 // A refit keeps each removed tire's specification and damage (Classic pp. 41, 50).
 import {TIRE_FLAGS as FLAGS,tireLayout,tireType,tireSize,splitAxles,wheelSpec,sameType,refitLayout} from "./tire-fit.mjs";
 import {FRONT_SLICK_REFUSAL,isDragRacer,isDragster} from "./drag-racing.mjs";
+import {isMiniTrailer} from "./car-trailers.mjs";
 import {SLICK_SOURCE} from "./racing-slicks.mjs";
 import {SNOW_TIRE_SOURCE} from "./snow-tires.mjs";
 import {requireAllowedSource} from "./publications.mjs";
@@ -34,7 +35,7 @@ export function checkTireBody({design,originalConstruction:record}) {
 
 // The vehicle's current tire specification, as stored tires record it.
 export function currentTireSpec(design,index=null) {
-  return {...tireType(design),cycle:String(design.body??"").startsWith("cycle")||(isDragster(design.body)&&index!==null&&index<2)};
+  return {...tireType(design),cycle:String(design.body??"").startsWith("cycle")||isMiniTrailer(design.body)||(isDragster(design.body)&&index!==null&&index<2)};
 }
 
 // An inventory entry for one tire taken off, with its own damage, in the

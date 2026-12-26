@@ -18,11 +18,13 @@ import {
   CAR_TRAILER_JACKKNIFE_ANGLE,CAR_TRAILER_TONGUE_LENGTH,HITCH_ARMOR_MANEUVER_CAP,
   LOOSE_TRAILER_DECEL,LOOSE_TRAILER_HC,SEMI_JACKKNIFE_ANGLE,TOWING_BRAKE_LIMIT,
   TOWING_OVERBRAKE_TIRE_DAMAGE,TOWING_REVERSE_LIMIT,articulationAngle,
-  coupledTrailerPose,followTrailerPose,followTrailerReverse,hitchDamage,hitchPoint,
-  isJackknifed,jackknifeCheck,looseTrailerControl,looseTrailerImpactFormula,
-  looseTrailerStep,tongueTip,towedPerformance,towingBrakingConsequence,
-  towingCollisionWeight,towingManeuverRefusal,trailerTireLoss,unskilledReverseSwerve
+  coupledTrailerPose,fishtailTrailerPose,followTrailerPose,followTrailerReverse,
+  hitchDamage,hitchPoint,isJackknifed,jackknifeCheck,looseTrailerControl,
+  looseTrailerImpactFormula,looseTrailerStep,tongueTip,towedPerformance,
+  towingBrakingConsequence,towingCollisionWeight,towingManeuverRefusal,
+  trailerTireLoss,unskilledReverseSwerve
 } from "../module/rules/trailer-movement.mjs";
+import {counterPoint} from "../module/rules/geometry.mjs";
 import {crashResult} from "../module/rules/handling.mjs";
 import {bodyFacings,isLongBody,LONG_FACINGS} from "../module/rules/armor-locations.mjs";
 import {counterSize,wheelPositions} from "../module/rules/vehicles.mjs";
@@ -35,7 +37,8 @@ import {planVehicleMove} from "../module/rules/move-plan.mjs";
 import {bedBoxArmorPlan,bedBoxArmorPurchaseQuote,tireUnitProfile} from "../module/rules/purchases.mjs";
 import {facingArmorRepair,repairableArmorTargets} from "../module/rules/armor-repair.mjs";
 import {armorRemovalPlan} from "../module/rules/armor-removal.mjs";
-import {armorTypeChangePlan,plasticUnit} from "../module/rules/armor-type-change.mjs";
+import {armorTypeChangePlan,metalUnit,plasticUnit} from "../module/rules/armor-type-change.mjs";
+import {currentTireSpec,fitStoredTire,removedTireEntry} from "../module/rules/tire-change.mjs";
 import {vehicleUpdateRefusal} from "../module/rules/record-locks.mjs";
 import {crashResolutionBlocker} from "../module/rules/maneuver-readiness.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
@@ -441,6 +444,7 @@ test("pure rules regressions: move-plan caps, skidFishtail readiness, flatbed ar
     bedBoxArmor:{front:{value:6,max:10,metal:0,metalMax:0},rear:{value:6,max:10,metal:0,metalMax:0},left:{value:6,max:10,metal:0,metalMax:0},right:{value:6,max:10,metal:0,metalMax:0},top:{value:6,max:10,metal:0,metalMax:0},underbody:{value:6,max:10,metal:0,metalMax:0}}
   };
   assert.deepEqual(plasticUnit(fbSystem.design,"bedBox","plastic","rear"),{cost:9,weight:5});
+  assert.deepEqual(metalUnit(fbSystem.design,"bedBox","plain","rear"),{cost:22.5,weight:25});
   assert.equal(facingArmorRepair(fbSystem,"bedBox:rear").label,"armored box rear armor");
   assert.ok(repairableArmorTargets(fbSystem).some(t=>t.value==="bedBox:rear"));
   const rem=armorRemovalPlan({system:fbSystem,section:"bedBox",facing:"rear",layer:"plastic",points:3,inventoryId:"inv1"});
@@ -454,4 +458,34 @@ test("pure rules regressions: move-plan caps, skidFishtail readiness, flatbed ar
   assert.equal(towingCollisionWeight({type:"rear-end",towWeight:4000,trailerWeight:2000}),6000);
   assert.equal(towingCollisionWeight({type:"head-on",towWeight:4000,trailerWeight:2000}),6000);
   assert.equal(towingCollisionWeight({type:"t-bone",towWeight:4000,trailerWeight:2000,struck:"trailer"}),2000);
+
+  // Codex P2 #1: looseTrailerControl checks directly at HC -1 without subtracting an extra D1.
+  assert.deepEqual(looseTrailerControl({speed:80,roll:2}),{target:0,success:true,crashTable:null});
+  assert.deepEqual(looseTrailerControl({speed:90}),{target:2,needsRoll:true,crashTable:2});
+  assert.deepEqual(looseTrailerControl({speed:90,roll:2}),{target:2,success:true,crashTable:null});
+  assert.deepEqual(looseTrailerControl({speed:90,roll:1}),{target:2,success:false,crashTable:2});
+
+  // Codex P2 #2: mini-trailer motorcycle tire spec matches stored-tire removal & refitting.
+  const miniDesign=vanTrailerDesign("trailerMini",{crew:0});
+  assert.equal(currentTireSpec(miniDesign,0).cycle,true);
+  const salvagedMini=removedTireEntry({label:"Left",value:4,max:4},miniDesign,"inv-mini","Standard",0);
+  assert.equal(salvagedMini.tireSpec.cycle,true);
+  assert.equal(salvagedMini.tireSpec.size,"cycle");
+  assert.doesNotThrow(()=>fitStoredTire(miniDesign,salvagedMini,0));
+
+  // Codex P2 #3: fishtailTrailerPose preserves exact requested lateral shift on the hitch-centered circle (and clamps cleanly at radius).
+  const towPose={x:0,y:0,rotation:0};
+  const trPose=coupledTrailerPose(towPose,1,1,{tongueLength:CAR_TRAILER_TONGUE_LENGTH});
+  const fish1=fishtailTrailerPose({trailerPose:trPose,towPose,towLength:1,trailerLength:1,shift:1,direction:1});
+  const rear1=counterPoint(fish1,-0.5,0);
+  const tip1=tongueTip(fish1,1,{tongueLength:CAR_TRAILER_TONGUE_LENGTH});
+  const hitch0=hitchPoint(towPose,1);
+  assert.ok(Math.abs(rear1.x-1)<1e-6);
+  assert.ok(Math.hypot(tip1.x-hitch0.x,tip1.y-hitch0.y)<1e-6);
+  const fishMax=fishtailTrailerPose({trailerPose:trPose,towPose,towLength:1,trailerLength:1,shift:3,direction:1});
+  assert.equal(isJackknifed(towPose.rotation,fishMax.rotation,{semi:false}),true);
+
+  // Codex P2 #4: armorTypeChangePlan blocks body plastic armor-type change while hitchArmor > 0.
+  const hitchCarDesign=towingCarDesign({hitch:"standard",hitchArmor:5,armorType:"plastic"});
+  assert.throws(()=>armorTypeChangePlan({design:hitchCarDesign,section:"body",layer:"plastic",armorType:"fireproof",armor:{front:{value:20,max:20,metal:0,metalMax:0}}}),/Hitch armor shares the vehicle's armor type/);
 });

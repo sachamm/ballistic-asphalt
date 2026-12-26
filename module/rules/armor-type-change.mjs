@@ -78,6 +78,7 @@ export function armorTypeChangePlan({design,section="body",layer="plastic",armor
   if(stock.some(entry=>(entry?.section??"body")===section||(!sidecar&&entry?.section==="bedBox")))throw new Error(`Install or resolve the paid armor already in stock for the ${sidecar?"sidecar":"vehicle body"} before changing its ${metal?"metal finish":"armor type"}.`);
   if(metal&&items.some(item=>metalAccessory(item,sidecar)))throw new Error(`Wheel guards and spoilers or air dams with metal armor share the ${whose} metal finish; salvage them before changing it, and fit ones of the new finish afterwards.`);
   if(!metal&&!sidecar&&items.some(item=>item?.system?.kind==="wheelHub"&&!item.system.guardFake&&item.system.location!=="cargo"))throw new Error("Armored hubs share the vehicle's armor type; the GM removes them on the vehicle sheet before the change, and fits hubs of the new type afterwards.");
+  if(!metal&&!sidecar&&(design?.hitchArmor??0)>0)throw new Error("Hitch armor shares the vehicle's armor type; remove hitch armor before changing the vehicle's plastic armor type, and fit hitch armor of the new type afterwards.");
   if(!metal&&items.some(item=>plasticAccessory(item,sidecar)))throw new Error(`Wheel guards and spoilers or air dams with plastic armor share the ${whose} armor type; salvage them before changing it, and fit ones of the new type afterwards.`);
   const [maxKey,valueKey]=metal?["metalMax","metal"]:["max","value"];
   const unitFor=(sec,facing)=>metal?metalUnit(design,sec,from,facing):plasticUnit(design,sec,from,facing);
