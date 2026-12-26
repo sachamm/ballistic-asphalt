@@ -53,7 +53,7 @@ export async function solarCharge(actor,payload) {
   if(charge.units<1)throw new Error(`${hours} ${hours===1?"hour":"hours"} under a ${PANEL_SKIES[sky].label} gives less than one power unit; record a longer stretch.`);
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.log??=[];
-  const label=`${charge.units} power units from ${panels===1?"1 solar panel":`${panels} solar panels`}, ${hours} ${hours===1?"hour":"hours"} of daylight, ${PANEL_SKIES[sky].label}`;
+  const label=`${charge.units} power ${charge.units===1?"unit":"units"} from ${panels===1?"1 solar panel":`${panels} solar panels`}, ${hours} ${hours===1?"hour":"hours"} of daylight, ${PANEL_SKIES[sky].label}`;
   // Waiting in the sun is not a mechanic's time, so only the log line has its minutes, as for a trip.
   service.log.push({operation:"solarCharge",target:label,cost:0,minutes:charge.minutes,success:true});
   await applyFundsTransaction(actor,{delta:0,kind:"service-solarCharge",label},{"system.service":service,"system.power.value":charge.value});

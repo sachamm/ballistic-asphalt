@@ -132,7 +132,7 @@ test("in play a crew member puts every panel out in one turn and takes them in i
   assert.match(await command("deployPanels",b,{person:q.id,out:false}),/Operator starts taking in 2 solar panels; they are behind the top armor again in one turn/);
   assert.deepEqual(panels.map(item=>panelStatus(item,saved)),["retracting","retracting"]);
   await phases(5);assert.deepEqual(panels.map(item=>panelStatus(item,saved)),["stowed","stowed"]);
-  // One panel alone is named.
+  // Stowed again, they can be put out again.
   assert.match(await command("deployPanels",b,{person:q.id,out:true}),/2 solar panels/);
 });
 
@@ -222,6 +222,8 @@ test("between fights hours of daylight add charge for free, and the service reco
   assert.match(await f.charge(2),/Sun car: 40 power units from 1 solar panel, 2 hours of daylight, clear sky; 140 of 200 now\. 20 power units an hour\./);
   assert.equal(f.a.system.power.value,140);assert.equal(fundsBalance(f.a.system.service),50);assert.equal(f.a.system.service.minutes,0,"waiting is not a mechanic's time");
   assert.deepEqual(f.a.system.service.log.at(-1),{operation:"solarCharge",target:"40 power units from 1 solar panel, 2 hours of daylight, clear sky",cost:0,minutes:120,success:true});
+  assert.match(await f.charge(0.1,"partlyCloudy"),/Sun car: 1 power unit from 1 solar panel, 0\.1 hours of daylight, partly cloudy sky; 141 of 200 now/);
+  f.a.system.power.value=140;
   assert.match(await f.charge(1,"partlyCloudy"),/10 power units from 1 solar panel, 1 hour of daylight, partly cloudy sky; 150 of 200 now\. 10 power units an hour\./);
   assert.match(await f.charge(8),/50 power units .* 200 of 200 now \(full\)/);assert.equal(f.a.system.power.value,200);
   await assert.rejects(f.charge(1),/fully charged/);
@@ -268,6 +270,10 @@ test("between fights a combustion-engined vehicle's panels charge its laser batt
 test("the sheet offers the panel as a target, its controls and the charge step",()=>{
   const sheet=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),code=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.equal(sheet.split('<option value="solarPanel">Solar panel (out)</option>').length-1,2,"vehicle and hand weapon target lists");
+  // The charge step sits with the other between-encounters power steps, inside Campaign service, which is itself
+  // hidden while any encounter runs.
+  const service=sheet.indexOf('{{#unless encounterActive}}<details class="ba-panel"><summary data-focus-key="campaign-service">'),charge=sheet.indexOf('data-solar-charge'),closed=sheet.indexOf('</details>',service);
+  assert.ok(service>0&&charge>service&&charge<closed&&charge>sheet.indexOf('data-capacitor-recharge'),"inside Campaign service");
   for(const text of ['data-solar-panels','data-action="deployPanels" data-out="true"','data-action="deployPanels" data-out="false"','data-solar-charge','data-input="solarHours"','data-input="solarSky"','data-action="solarCharge"'])assert.ok(sheet.includes(text),text);
   assert.match(code,/deployPanels: function\(event,target\) \{return this\._command\("deployPanels",\{person:this\._input\("firer"\),out:target\.dataset\.out==="true"\}\);\}/);
   assert.match(code,/solarCharge: function\(\) \{return this\._command\("service",\{operation:"solarCharge",hours:this\._input\("solarHours",true\),sky:this\._input\("solarSky"\)\}\);\}/);
