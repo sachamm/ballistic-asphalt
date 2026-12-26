@@ -7,7 +7,7 @@ const person={health:{value:3},onFoot:true,pedestrian:{pace:"run"},campaign:{ski
 test("pedestrian targeting distinguishes prone, rubble, peeking and complete protection",()=>{
   assert.deepEqual(pedestrianTarget({pedestrian:{prone:true}}),{blocked:false,rubble:false,modifier:-1});
   assert.equal(pedestrianTarget({pedestrian:{prone:true,cover:"rubble"}}).modifier,-5);
-  assert.equal(pedestrianTarget({pedestrian:{cover:"peeking"}}).modifier,-2);
+  assert.equal(pedestrianTarget({pedestrian:{cover:"peeking"}}).modifier,-3);
   assert.equal(pedestrianTarget({pedestrian:{cover:"safe"}}).blocked,true);
 });
 test("pedestrian movement uses the four-times-speed line and quarter-inch steps",()=>{

@@ -14,6 +14,7 @@ import {cycleRiderBlastPlan,foamGrenadeEffect,FOAM_GRENADE} from "../rules/grena
 import {concussionExposure,concussionOutcome} from "../rules/concussion-grenade.mjs";
 import {flashExposure} from "../rules/flash-grenade.mjs";
 import {PERSONAL_EFFECTS} from "../rules/personal-effects.mjs";
+import {gasInside} from "../rules/tear-gas.mjs";
 import {loadGrenadeFeed,consumeGrenadeRound} from "../rules/grenade-launcher.mjs";
 import {cloudSteps,spendShot} from "../rules/combat.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
@@ -26,6 +27,7 @@ import {phaseStamp,hazardTiming,hazardState,zoneDistance,zoneContact,tirePoint} 
 import {firingHeight,cloudLineDistance} from "../rules/cloud-lines.mjs";
 import {groundTargetCloudDistance,sceneCloudVolumes,counterElevation,levelFloor} from "./cloud-lines.mjs";
 import {counterCorners,counterPoint,targetBearing,inArc} from "../rules/geometry.mjs";
+import {hazardInPhase} from "../rules/handling.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {representedOnFoot} from "../rules/pedestrians.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
@@ -170,12 +172,12 @@ async function aimFromVehicle(actor,payload,state,user,deps,check) {
   const target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
   if(scene.width&&target.x*shape.scale>scene.width||scene.height&&target.y*shape.scale>scene.height)throw new Error("Choose a target square within the scene.");
   if(!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")&&!inArc(shape.pose,target,choice(payload.firingSide||"left",["left","right"],"firing side")))throw new Error("Throw through the selected vehicle side arc.");
-  const plan=vehicleGrenadeThrow(origin,target,{rotation:shape.pose.rotation,speed:carrier.system.speed??0,applyVelocity:false});
+  const plan=vehicleGrenadeThrow(origin,target,{speed:carrier.system.speed??0});
   if(!plan.inRange)throw new Error("Thrown grenades reach at most five inches.");
   // Issue #229: thrown from inside the vehicle, from half its height (#37).
   const crossed=groundTargetCloudDistance({scene,scale:shape.scale,roadZones:deps.roadZones,state,token,origin,target,height:firingHeight({vehicle:carrier})});
   const vision=personalVision(actor,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:carrier.uuid,tokenPose:deps.tokenPose});
-  const modifiers={range:plan.modifiers.range,vehicle:plan.modifiers.vehicle,skill:grenadeSkill(actor.system),maneuver:-(local.maneuver??0)||0,visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)};
+  const modifiers={range:plan.modifiers.range,vehicle:plan.modifiers.vehicle,skill:grenadeSkill(actor.system),maneuver:-(local.maneuver??0)||0,...(hazardInPhase(local)?{hazard:-hazardInPhase(local)}:{}),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)};
   // Thrown from a vehicle in flight: -2, as for its own weapons.
   const airborne=airborneFireModifier(local);if(airborne)modifiers.airborne=airborne;
   return {checked,carrier,token,scene,origin,target,plan,modifiers,airborne,lit};
@@ -325,7 +327,7 @@ export function cycleRiders(vehicle,token,state) {
 }
 // The people aboard this token's vehicle: its crew and attached-sidecar
 // passenger, each by aboardThisToken.
-function vehicleOccupants(vehicle,token,state) {
+export function vehicleOccupants(vehicle,token,state) {
   const sidecar=(vehicle.system.design?.sidecar&&vehicle.system.sidecar?.attached&&vehicle.system.sidecar?.passengerId)||"",people=new Map();
   for(const id of [...(vehicle.system.crew??[]).map(member=>member?.actorId),sidecar]) {
     const person=id&&game.actors?.get(id);
@@ -618,8 +620,8 @@ async function detonateInside(grenade,scene,state,deps) {
   if(!carrier)return `${grenade.type} grenade went off inside a vehicle that is no longer on its scene; GM resolves its effects.`;
   const pose=deps.tokenPose(token).pose;grenade.position={x:pose.x,y:pose.y};
   if(STATUS_BURSTS[grenade.type]){const planned=await STATUS_BURSTS[grenade.type](grenade,scene,state,deps,{inside:token});state.pending.push(...planned.hits);return planned.report;}
-  // Tear gas inside a vehicle has no ruling yet: nothing is applied or placed.
-  if(grenade.type==="irritant")return `irritant grenade went off inside ${carrier.name}: tear gas inside a vehicle is not automated (Classic p. 36 describes a cloud in the open); GM resolves its occupants' exposure. No cloud is placed.`;
+  // Tear gas fills the vehicle (Sacha, 2026-12-25): everyone aboard rolls at this phase end and once a turn while it lasts.
+  if(grenade.type==="irritant"){state.insideGas=gasInside(state.insideGas,carrier.uuid,state);return `irritant grenade went off inside ${carrier.name}: tear gas fills it for one minute; while it lasts, everyone aboard without a gas mask rolls once a turn. No cloud is placed outside.`;}
   if(!interiorBlastPayload(grenade.type))return `${grenade.type} grenade went off inside ${carrier.name}; it does no blast damage, so nothing is damaged; GM resolves any other effect inside (no automatic cloud).`;
   const damage=await deps.roll("1d6"),cause="grenade blast inside the vehicle",hits=[],reports=[];
   for(const person of vehicleOccupants(carrier,token,state)) {
@@ -763,6 +765,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
     skill:vehicleGunnery(gunner.system),
     computer,
     maneuver:-(local.maneuver??0),
+    ...(hazardInPhase(local)?{hazard:-hazardInPhase(local)}:{}),
     visibility:sightPenalty(gunner.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),
     // A vehicle weapon: airborne -2.
     other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)+airborneFireModifier(local)+paintPenalty(local,state.turn)

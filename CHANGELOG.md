@@ -8,6 +8,17 @@
   the back, and the lower one cannot fire into the bus's end arc beyond it.
   Buses are still not offered in the designer.
 
+- Three shooting rules from Classic pp. 27-28, as Sacha ruled on 2026-12-25. A
+  hazard met in a phase (debris, a curb, a collision, a hard landing) now takes
+  its difficulty off every shot fired from that vehicle in the same phase, as a
+  maneuver already did. A person the GM marks as peeking from solid cover is
+  shot at at -6 in all, where it was -5. A cycle's rider can be picked as a
+  target from the cycle's side, at -3 besides the cycle's size.
+
+- A sheet with an unsaved change now closes when its record is deleted. It
+  used to stay on screen, and its Close button did nothing until the page
+  was reloaded.
+
 - Power plants and tires show plain names on the vehicle sheet, in reports and
   on new parts: "Large" instead of "car3", with its price and power factors in
   the designer, and "Heavy-duty" instead of "reinforced". The vehicle
@@ -27,6 +38,10 @@
   In Foundry the retry always stopped with "the target changed since this
   hit's plan was saved", so the GM had to apply the rest by hand and discard
   the hit. It now carries on from where it stopped.
+- Tear gas going off inside a vehicle now affects everyone aboard without a
+  gas mask, as Sacha ruled on 2026-12-25: each rolls that phase and once a
+  turn for the minute it lasts, or until they get out. It used to be left to
+  the GM.
 - The landing report of an impact grenade names the vehicle or arena wall it
   struck in flight, where it used to print an internal id. A hidden vehicle is
   reported only as "a vehicle".
@@ -48,9 +63,35 @@
   vaulting vehicle hits or clears others by these heights. A weapon fires from
   half its vehicle's height, or from the roof in a turret, and a shot is aimed
   at the same heights on its target; this matters for smoke between levels.
+- A jump that a hit in the air has shortened now keeps its arc over the shorter
+  distance, so what it then crosses is hit or cleared by height like the rest.
+  Before, each crossing was left to the GM.
+- When a fall's impact is resolved, the vehicle's counter is lowered by the
+  fall's height to the ground it fell to, as Sacha ruled on 2026-12-25. What
+  is under it is read at that elevation, and a wall standing there can be
+  picked in the collision controls. It is not lowered below the lowest floor
+  of the scene, so scenes with no elevations saved behave as before; its
+  scene level is not changed, and the report says when to move it. The GM no
+  longer has to set the counter's elevation by hand after a fall.
+- A vaulting or rolling vehicle's height now depends on which side is up: its
+  body's height on its wheels or roof, its counter's width on its side, and
+  its counter's length when it stands on end.
 - A turret weapon can fire over a vehicle that is shorter than both the firing
   vehicle and the target, at -2 (Catalog from Hell, p. 154). Any other shot is
   still blocked by a vehicle in the line.
+- A crash caused by hard braking now takes effect in the braking phase (Classic
+  p. 8), as Sacha ruled on 2026-12-25. The vehicle no longer drives straight
+  first. Other crashes still start in the next phase the vehicle moves (p. 17).
+  A braking crash already waiting when you update finishes as it would have.
+- Vehicles at the same speed now move in order of their drivers' reflex rolls
+  (Classic p. 8), as Sacha ruled on 2026-12-25. The better driver moves first or
+  presses "Let others go first". Tied drivers roll again as the fight starts,
+  until one wins.
+- A driver who ends a spinout sideways can break off the forced sideways stop by
+  turning into the skid (Classic p. 18), as Sacha ruled on 2026-12-25: a
+  maneuver of D1 for each 15 degrees corrected. The vehicle keeps its speed.
+- Crash movement now waits for faster vehicles to move first, like any other
+  movement.
 - People on foot can climb up and down in an encounter (house rule). The GM sets
   the height beside the climb grade. One check a turn moves the climber 3.75 ft
   and is their whole move and firing action; a miss by 5 or more, or a natural
@@ -105,7 +146,9 @@
   stays where it lies. A dummy plate that harms nothing is sold too. Both
   need the Compendium allowed in the world.
 - Armored coolers and small safes (Compendium, 1990, pp. 85-86): four cargo
-  boxes with their own damage points, which a vehicle fire does not burn.
+  boxes with their own damage points, which a vehicle fire does not burn. An
+  incendiary round or warhead loses against them the points it loses
+  against fireproof armor, as Sacha ruled on 2026-12-25.
 - Remove the unfinished campaign command modules behind the retired "Campaign
   record review" entry. Nothing in play used them. Records a world already
   holds are left untouched and need no migration; see

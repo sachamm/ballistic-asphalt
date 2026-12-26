@@ -20,6 +20,7 @@ import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {SHOOT_OVER_MODIFIER} from "../rules/vehicle-heights.mjs";
 import {targetBearing} from "../rules/geometry.mjs";
+import {hazardInPhase} from "../rules/handling.mjs";
 import {finite} from "../rules/validation.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
 import {areaEffectWeapon,areaSweepDamage,validateSweepCluster,validateCasualtySelection} from "../rules/area-sweeps.mjs";
@@ -224,6 +225,7 @@ export async function areaSweep(actor, payload, state, user, {
       skill: vehicleGunnery(gunner.system),
       computer,
       maneuver: local.maneuver ?? 0,
+      hazard: hazardInPhase(local),
       sustained: 0,
       target: "pedestrian",
       visibility: sightPenalty(gunner.system, lit.blinded) + lit.night + vision.paint - cloudSteps(entry.obscured),

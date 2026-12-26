@@ -16,9 +16,7 @@ import {
   grenadeBounce,
   grenadeClampBehindThrower,
   grenadeFirstImpact,
-  vehicleVelocityVector,
   vehicleGrenadeThrow,
-  vehicleGrenadeLanding,
   grenadeFlightSegment,
   recordGrenadeFlightObstacles,
   resolveGrenadeFlightHistory,
@@ -97,70 +95,18 @@ test("bounces or scatter behind the thrower clamp to the thrower's feet",()=>{
   assert.deepEqual(grenadeClampBehindThrower({x:2,y:2},{x:4,y:2},{x:1,y:2}),{x:2,y:2});
   assert.deepEqual(grenadeClampBehindThrower({x:2,y:2},{x:4,y:2},{x:2,y:3}),{x:2,y:3});
 });
-test("moving-vehicle grenade throws contribute velocity to relative range, modifiers and scatter",()=>{
-  assert.deepEqual(vehicleVelocityVector(0,20),{x:0,y:-2,distance:2});
-  assert.deepEqual(vehicleVelocityVector(90,30),{x:3,y:0,distance:3});
-  assert.deepEqual(vehicleVelocityVector(0,-10),{x:0,y:1,distance:-1});
-  assert.deepEqual(vehicleVelocityVector(0,20,2),{x:0,y:-0.8,distance:0.8});
-  assert.equal(Object.is(vehicleVelocityVector(0,-10,0).distance,0),true);
-
-  const stationary=vehicleGrenadeThrow({x:0,y:0},{x:0.25,y:0},{rotation:0,speed:0});
-  assert.equal(stationary.moving,false);
-  assert.equal(stationary.placementAllowed,false);
-  assert.deepEqual(stationary.modifiers,{range:4,vehicle:0});
-  assert.equal(stationary.inRange,true);
-
-  // Mid-range [1", 4") returns positive 0 (not -0) for range modifier.
-  const midRange=vehicleGrenadeThrow({x:0,y:0},{x:0,y:-4},{rotation:0,speed:20});
-  assert.equal(midRange.relativeRange,2);
-  assert.equal(Object.is(midRange.modifiers.range,0),true);
-  assert.deepEqual(midRange.modifiers,{range:0,vehicle:-2});
-
-  // Floating-point boundary at 1" and 4" relative range brackets consistently with inRange epsilon.
-  const boundary1=vehicleGrenadeThrow({x:1.1,y:0},{x:4.1,y:0},{rotation:90,speed:20});
-  assert.equal(boundary1.modifiers.range,0);
-  const boundary4=vehicleGrenadeThrow({x:1.1,y:0},{x:7.1,y:0},{rotation:90,speed:20});
-  assert.equal(boundary4.modifiers.range,-1);
-
-  const forward=vehicleGrenadeThrow({x:0,y:0},{x:0,y:-6},{rotation:0,speed:20});
-  assert.equal(forward.moving,true);
-  assert.deepEqual(forward.velocity,{x:0,y:-2});
-  assert.deepEqual(forward.carriedOrigin,{x:0,y:-2});
-  assert.equal(forward.groundRange,6);
-  assert.equal(forward.relativeRange,4);
-  assert.equal(forward.inRange,true);
-  assert.deepEqual(forward.modifiers,{range:-1,vehicle:-2});
-  assert.equal(forward.totalModifier,-3);
-
-  const rearward=vehicleGrenadeThrow({x:0,y:0},{x:0,y:4},{rotation:0,speed:20});
-  assert.equal(rearward.relativeRange,6);
-  assert.equal(rearward.inRange,false);
-
-  const noVelocity=vehicleGrenadeThrow({x:0,y:0},{x:0,y:4},{rotation:0,speed:20,applyVelocity:false});
-  assert.equal(noVelocity.effectiveRange,4);
-  assert.equal(noVelocity.inRange,true);
-  assert.equal(noVelocity.modifiers.vehicle,-2);
-
-  const fumble=vehicleGrenadeLanding({x:0,y:0},{x:3,y:-2},{rotation:0,speed:20,dice:3,total:15});
-  assert.equal(fumble.disaster,true);
-  assert.equal(fumble.insideVehicle,true);
-  assert.deepEqual(fumble.position,{x:0,y:-2});
-
-  const exact=vehicleGrenadeLanding({x:0,y:0},{x:3,y:-2},{rotation:0,speed:20,dice:12,total:10});
-  assert.equal(exact.exact,true);
-  assert.deepEqual(exact.position,{x:3,y:-2});
-
-  const scattered=vehicleGrenadeLanding({x:0,y:0},{x:3,y:-2},{rotation:0,speed:20,dice:7,total:7,along:1,alongSquares:2});
-  assert.equal(scattered.disaster,false);
-  assert.deepEqual(scattered.position,{x:3.5,y:-2});
-
-  const shortClamp=vehicleGrenadeLanding({x:0,y:0},{x:3,y:-2},{rotation:0,speed:20,dice:6,total:5,along:-1,alongSquares:20});
-  assert.deepEqual(shortClamp.position,{x:0,y:-2});
-
-  // Dropping onto carriedOrigin keeps scatter origin at carriedOrigin instead of falling back to launch origin.
-  const carriedDrop=vehicleGrenadeLanding({x:0,y:0},{x:3,y:0},{rotation:90,speed:30,dice:6,total:5,along:-1,alongSquares:20});
-  assert.equal(carriedDrop.disaster,false);
-  assert.deepEqual(carriedDrop.position,{x:3,y:0});
+test("a throw from a vehicle: -2 while it moves; its speed changes neither the range nor the range modifier",()=>{
+  const origin={x:1.1,y:0},at=(x,speed)=>vehicleGrenadeThrow(origin,{x:1.1+x,y:0},{speed});
+  for(const speed of [0,20,-10,120]) {
+    const vehicle=speed?-2:0;
+    assert.deepEqual(at(0.25,speed),{moving:speed!==0,range:at(0.25,0).range,inRange:true,placementAllowed:false,modifiers:{range:4,vehicle}});
+    // The brackets change at 1 and 4 inches; between them the modifier is 0, not -0.
+    assert.equal(Object.is(at(1,speed).modifiers.range,0),true);
+    assert.equal(Object.is(at(3.9,speed).modifiers.range,0),true);
+    assert.deepEqual(at(4,speed).modifiers,{range:-1,vehicle});
+    assert.equal(at(5,speed).inRange,true);assert.equal(at(5.25,speed).inRange,false);
+  }
+  assert.throws(()=>at(1,Number.NaN));
 });
 test("in-flight solid-object history tracks obstacles across flight phases and resolves earliest deflection",()=>{
   const origin={x:0,y:0},target={x:5,y:0},schedule={activatedAt:0,landsAt:5};

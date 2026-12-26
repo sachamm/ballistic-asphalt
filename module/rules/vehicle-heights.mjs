@@ -57,3 +57,26 @@ export function canShootOver({turret=false,firer,between,target}) {
   for(const [name,value] of [["Firer's height",firer],["Height of the vehicle in between",between],["Target's height",target]])finite(value,name);
   return turret===true&&firer>between+1e-9&&target>between+1e-9;
 }
+
+// Which side is up (Sacha, 2026-12-25: "a vaulting vehicle changes height depending on which side is up"). On its
+// wheels or roof a vehicle is as high as its body; on its side, as high as its counter is wide; on its nose or tail in
+// an end-over-end vault, as high as its counter is long.
+// Our reading of when: Classic p. 18 turns a vault half over for each inch it flies, so it is on its wheels for the
+// first half inch and makes a quarter turn every half inch after that. A roll counts its own quarter turns.
+export const vaultQuartersFlown=flown=>Math.floor(2*finite(flown,"Vault distance",{min:0})+1e-9);
+/**
+ * The quarter turns a vehicle's saved turn state puts it at, and whether it turns end over end: a vault under way
+ * (by the inches flown), a roll under way, or where a finished roll left it. None for any other vehicle, and for a
+ * vault saved before its inches were kept.
+ */
+export function tumbleOf(turnState) {
+  const crash=turnState?.crash,whole=value=>Number.isSafeInteger(value)&&value>0?value:0;
+  if(crash?.kind==="vault"&&crash.started&&Number.isFinite(crash.inches)&&Number.isFinite(crash.remaining))return {quarters:vaultQuartersFlown(Math.max(0,crash.inches-crash.remaining)),endOverEnd:Boolean(crash.flip)};
+  if(crash?.kind==="roll")return {quarters:whole(turnState.rollSide),endOverEnd:false};
+  return {quarters:/side$/.test(String(turnState?.rolledTo?.side??""))?1:0,endOverEnd:false};
+}
+/** Feet from the ground to the top of a vehicle turned that many quarters; the counter's length and width in feet. */
+export function turnedHeightFeet({body,lengthFeet,widthFeet,quarters=0,endOverEnd=false}) {
+  if(finite(quarters,"Quarter turns",{min:0,integer:true})%2===0)return bodyHeightFeet(body);
+  return finite(endOverEnd?lengthFeet:widthFeet,endOverEnd?"Counter length":"Counter width",{min:0});
+}

@@ -65,14 +65,14 @@ test("a due crash shows no explanation and resolves; the same phase then explain
   assert.equal(f.car.system.turnState.crash.kind,"skid","a controlled skid continues");
   // The continuing skid is recorded for the next phase, so that check comes first.
   const next=crashResolutionBlocker(input(f.car));
-  assert.equal(next.remedy,"Crash movement happens at most once per phase, and not in the phase where the crash was recorded.");
+  assert.equal(next.remedy,"Crash movement happens at most once per phase, and only a crash caused by changing speed starts in the phase where it was recorded.");
   await sameRefusal(next,()=>command("crash",f.car,f.at),"continuing skid");
 });
 
 const crashCases=[
   ["destroyed vehicle",f=>{thisPhase(f.car,{crash:dueSkid()});f.car.system.destroyed=true;},/^$/],
   ["nothing pending",()=>{},/^$/],
-  ["recorded this phase",f=>thisPhase(f.car,{crash:{...dueSkid(),notBefore:phaseStamp(saved)+1}}),/not in the phase where the crash was recorded/],
+  ["recorded this phase",f=>thisPhase(f.car,{crash:{...dueSkid(),notBefore:phaseStamp(saved)+1}}),/only a crash caused by changing speed starts in the phase/],
   ["already skidded this phase",f=>thisPhase(f.car,{crash:dueSkid(),skidPhase:phaseKey(saved)}),/^This vehicle has already skidded this phase\.$/],
   ["phase movement used",f=>thisPhase(f.car,{crash:dueSkid(),spent:1}),/movement chart/],
   ["no movement this phase",f=>{f.car.system.speed=0;thisPhase(f.car,{crash:{kind:"roll",notBefore:0,total:9,direction:1,travelHeading:0,deceleration:20,firePenalty:null}});},/movement chart/],

@@ -33,7 +33,10 @@ saved-data and vault boundaries.
    walls, counters and movement are checked on the GM's view; phase ends still
    resolve on the encounter's scene.
 4. At the start of a phase, set a new speed if desired. A vehicle can change speed
-   once per turn. Resolve faster vehicles' movement first.
+   once per turn. Resolve faster vehicles' movement first. At equal speeds the
+   driver with the better reflex roll moves first, or uses **Let others go
+   first** in the "This phase" panel. If hard braking causes a crash, resolve it
+   as that phase's movement.
 5. Select an owned token. Choose a maneuver and distance, then use **Preview
    movement** and **Commit movement**. Rotation zero faces the top of the map;
    positive turn/drift values go right. Fractional movement remains straight,
@@ -506,6 +509,13 @@ A vehicle in the air hits what its path and height meet:
   proportion to its new speed; one that was stopped lands where it is.
 - A vehicle that lands with part of it still over the edge it fell from stays
   there. That edge is ignored until it has driven clear.
+- **Resolve fall impact** also lowers the counter's elevation by the fall's
+  height, to the ground it fell to, and reads what is under it there. It
+  stops at the lowest floor of the scene, so a scene with no elevations
+  saved is unchanged. If the fall would end below that floor the report says
+  how far; set the elevation yourself if the ground is lower. The counter's
+  scene level is not changed: when the report says it landed below its
+  level's floor, move it to the level it landed on.
 
 Gameplay state is stored in Actor/Item documents and a world encounter setting.
 Commands appear in chat with pending, completed or failed status. Ownership is

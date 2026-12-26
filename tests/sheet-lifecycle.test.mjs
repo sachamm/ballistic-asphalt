@@ -1543,6 +1543,27 @@ test("a fire button sends the missed-shot choice only when its box is ticked",()
   assert.deepEqual(sent.map(payload=>payload.carryMiss),[true,undefined,undefined]);assert.equal("carryMiss" in sent[1],false);
 });
 
+test("an open sheet offers the choice at equal speeds once a better rival's driver is knocked out",async()=>{
+  const previous={Hooks:globalThis.Hooks,settings:game.settings,user:game.user,actors:game.actors,fromUuidSync:foundry.utils.fromUuidSync};
+  let update;globalThis.Hooks={on:(event,callback)=>{if(event==="updateActor")update=callback;return 1;},off:()=>{}};
+  const people=[],cars=[["Top",6],["Middle",4],["Low",2]].map(([name,total])=>{
+    const person={id:name,uuid:`Actor.${name}`,documentName:"Actor",type:"driver",name:`${name} driver`,system:{health:{value:3,max:3}}};people.push(person);
+    return {id:`${name}Car`,uuid:`Actor.${name}Car`,documentName:"Actor",type:"vehicle",name,system:{speed:40,destroyed:false,crew:[{actorId:name,role:"driver"}],turnState:{reflexCheck:{version:1,status:"rolled",encounterId:"e",driverUuid:person.uuid,total}}}};
+  });
+  const bystander={id:"x",uuid:"Actor.x",type:"driver",system:{health:{value:3,max:3}}};
+  const state={active:true,id:"e",turn:1,phase:1,participants:cars.map(car=>car.uuid),pending:[]};
+  game.settings={get:(scope,key)=>key==="encounter"?state:{}};game.user={isGM:true};game.actors={get:id=>people.find(person=>person.id===id)};
+  foundry.utils.fromUuidSync=uuid=>cars.find(car=>car.uuid===uuid);
+  try{
+    const hold={hidden:true},panel={querySelector:selector=>selector==="[data-phase-hold]"?hold:null},sheet=new BallisticActorSheet();
+    sheet.id="sheet";sheet.document=cars[1];sheet.element={querySelector:selector=>selector==="[data-phase-status]"?panel:null};
+    assert.equal(sheet._phaseStatusView().hold,false,"it waits for Top");sheet._bindPhaseStatus();
+    people[0].system.health.value=1;
+    update(bystander);await Promise.resolve();assert.equal(hold.hidden,true,"someone outside the fight changes nothing");
+    update(people[0]);await Promise.resolve();assert.equal(hold.hidden,false);
+  }finally{globalThis.Hooks=previous.Hooks;game.settings=previous.settings;game.user=previous.user;game.actors=previous.actors;foundry.utils.fromUuidSync=previous.fromUuidSync;}
+});
+
 test("the phase summary is replaced in place when another participant updates, and its hook stops with the sheet",async()=>{
   const previous={Hooks:globalThis.Hooks,settings:game.settings,user:game.user,fromUuidSync:foundry.utils.fromUuidSync};
   const hooks=new Map();let hookId=0;
@@ -1629,6 +1650,38 @@ test("clearing a search that matched nothing remembers the preset then shown",as
     assert.equal(search.value,"");assert.ok(select.value);
     assert.deepEqual([sheet._controlValues.get("equipmentSearch"),sheet._controlValues.get("preset")],["",select.value]);
   }finally{game.settings=previous.settings;globalThis.Option=previous.Option;}
+});
+test("a sheet whose record was deleted closes without trying to save its draft",async()=>{
+  for(const Sheet of [BallisticActorSheet,BallisticItemSheet]){
+    const world=new Map([["kept",{}]]);
+    const gone=new Sheet();gone.document={id:"gone",name:"Deleted",system:{},collection:world};
+    // A failing save used to keep the window open with no way to close it.
+    gone.submit=async()=>{gone.events.push("submit");throw new Error("Document creation is not supported.");};
+    await gone.close();assert.deepEqual(gone.events,["closed"]);assert.equal(gone.rendered,false);
+    const kept=new Sheet();kept.document={id:"kept",name:"Kept",system:{},collection:world};
+    await kept.close();assert.deepEqual(kept.events,["submit","saved","closed"]);
+  }
+});
+test("an item whose owner was deleted, and a counter's record whose counter was deleted, close the same way",async()=>{
+  const failing=sheet=>{sheet.submit=async()=>{sheet.events.push("submit");throw new Error("Document creation is not supported.");};return sheet;};
+  // Deleting an actor leaves its items in the actor's own collection.
+  const owner={id:"owner",collection:new Map()},item=failing(new BallisticItemSheet());
+  item.document={id:"item",name:"Orphaned",system:{},collection:new Map([["item",{}]]),parent:owner};
+  await item.close();assert.deepEqual(item.events,["closed"]);
+  // An unlinked counter's record shares its base record's world entry.
+  const scene={id:"scene",collection:new Map([["scene",{}]])},token={id:"token",collection:new Map(),parent:scene},counter=failing(new BallisticActorSheet());
+  counter.document={id:"base",name:"Counter",system:{},collection:new Map([["base",{}]]),parent:token};
+  await counter.close();assert.deepEqual(counter.events,["closed"]);
+  const lostScene={id:"scene",collection:new Map()},orphan=failing(new BallisticActorSheet());
+  orphan.document={id:"base",name:"Counter",system:{},collection:new Map([["base",{}]]),parent:{id:"token",collection:new Map([["token",{}]]),parent:lostScene}};
+  await orphan.close();assert.deepEqual(orphan.events,["closed"]);
+  const live=new BallisticActorSheet();live.document={id:"base",name:"Counter",system:{},collection:new Map([["base",{}]]),parent:{id:"token",collection:new Map([["token",{}]]),parent:scene}};
+  await live.close();assert.deepEqual(live.events,["submit","saved","closed"]);
+});
+test("an invalid draft does not hold a deleted record's sheet open",async()=>{
+  const {sheet,input}=namedFixture();let reports=0;Object.assign(input,{checkValidity:()=>false,reportValidity:()=>reports++});await sheet._onRender({},{});input.value="";input.dispatchEvent(new Event("input"));
+  Object.assign(sheet.document,{id:"gone",collection:new Map()});
+  await sheet.close();assert.equal(sheet.rendered,false);assert.equal(reports,0);assert.equal(sheet.savedPatches,undefined);
 });
 test("a re-render reopens the reader's sections before the scroll position is put back",()=>{
   const {sheet}=renderFixture(),seen=[];
