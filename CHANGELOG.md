@@ -38,6 +38,15 @@
 - A cycle that stops with nobody able to hold it up now falls over. Someone
   beside it can pick it up and restart it in 30 seconds (Classic p. 45),
   unless it rolled or is too damaged to ride.
+- A falling vehicle now hits what it meets on the way down (Sacha's ruling of
+  2026-12-25): people on foot, and vehicles, walls and obstacles the GM then
+  resolves. Its height comes from the fall table, so what it clears is not
+  hit, and the ground does nothing to it until it lands. A vaulting vehicle
+  does the same along a 45 degree arc, and a jumping one along the arc of its
+  ramp's angle. After a hit in the air a fall lands when it would have, and a jump
+  covers less ground in proportion to its new speed. A vehicle that lands
+  across the edge it fell from stays there, and that edge is ignored until it
+  has driven clear. Saved worlds need no migration.
 - Pulse infrared lasers (Compendium, 1990, p. 78): the five lasers with an
   infrared version, the twin laser among them, can be bought with both
   options, at two and a half times the laser's basic price.

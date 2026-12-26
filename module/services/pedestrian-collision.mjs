@@ -3,6 +3,7 @@
 // through the encounter's hit queue, as a mine's does: every die is rolled first, one save then records the contact
 // and queues both hits, and each hit applies as recorded steps, so an interrupted one never applies twice.
 import {firstContact} from "../rules/terrain-scene.mjs";
+import {firstMeeting} from "../rules/fall-contact.mjs";
 import {counterCorners,overlaps} from "../rules/geometry.mjs";
 import {savedPositionTolerance} from "../rules/fixed-obstacle-collision.mjs";
 import {assertContactCapacity,findContact,markContactApplied,recordContact} from "../rules/collision-contact.mjs";
@@ -31,20 +32,21 @@ function personBox(token,tokenPose) {
 /**
  * The people on foot a sampled path hits, in the order given, and notes for those it touches but does not hit
  * automatically: anyone already under the counter as the move begins, and anyone in cover.
- * `arrival`: the counter was put down here (a landing), so whoever is under it is reported.
+ * `arrival`: the counter came down here (a landing), so whoever is under it is hit (Sacha's ruling of 2026-12-25, #37).
+ * `meets(person, fraction)`: whether a falling vehicle is at that person's height there; it replaces the level check.
  */
-export function pedestriansOnPath(actor,token,samples,people,state,{tokenPose,arrival=false}) {
+export function pedestriansOnPath(actor,token,samples,people,state,{tokenPose,arrival=false,meets=null}) {
   const events=[],notes=[],geometry=tokenPose(token),level=levelOf(token);
   if(!samples.length||(samples.length<2&&!arrival))return {events,notes};
   for(const [order,person] of people.entries()) {
-    if(levelOf(person)!==level||person.actor.system.medical?.dead===true)continue;
+    if((!meets&&levelOf(person)!==level)||person.actor.system.medical?.dead===true)continue;
     const box=personBox(person,tokenPose),corners=counterCorners(box.pose,box.length,box.width);
-    const contact=firstContact(samples,pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),corners));
+    const over=pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),corners);
+    const contact=meets?firstMeeting(samples,(pose,fraction)=>over(pose)&&meets(person,fraction)):firstContact(samples,over);
     // Page 20: people a vehicle stays in contact with are not hit again.
     if(!contact||findContact(state.collisionContacts,actor.uuid,person.actor.uuid))continue;
     const who=`${actor.name}, ${nameOf(person)}`;
-    if(arrival)notes.push(`${who}: under the vehicle where it came down; ${RESOLVE}`);
-    else if(contact.index===0)notes.push(`${who}: already touching as the move began, so not a new collision`);
+    if(!arrival&&!meets&&contact.index===0)notes.push(`${who}: already touching as the move began, so not a new collision`);
     else if(COVERED.includes(person.actor.system.pedestrian?.cover))notes.push(`${who}: the path crosses a pedestrian in cover; not applied. If the vehicle reaches them, ${RESOLVE}`);
     else if(climbRecord(person.actor.system.pedestrian,state))notes.push(`${who}: the path crosses someone ${climbText(climbRecord(person.actor.system.pedestrian,state))}; not applied. If the vehicle reaches them, ${RESOLVE}`);
     else events.push({pedestrian:person,index:contact.index,pose:contact.pose,order});
@@ -91,11 +93,11 @@ function savedOutcome(state,encounter,actor,person) {
  * rolling over. deps: roll, rollReport, prepareVehicleDamage, ensureHitStore, headStarted, saveEncounter, encounter,
  * resolveQueueHead, clearHitRecords.
  */
-export async function hitPedestrian(actor,token,person,plan,state,{at=null,heading,surface=null,inherit=true,hazard=true,onLoss=null,before=null},deps) {
+export async function hitPedestrian(actor,token,person,plan,state,{at=null,heading,surface=null,inherit=true,hazard=true,onLoss=null,before=null,aloft=false},deps) {
   const {face,input,spikes,formula,bladeName}=plan,{roll,rollReport}=deps,name=nameOf(person);
   const ram=await roll(formula),spike=spikes?await roll("1d6"):null;
   const result=pedestrianCollision({...input,damageRoll:ram.total,spike:spike?.total??0}),ownDamage=frameDamage(result.vehicleDamage,actor.system.design);
-  const vehicleHit={actorUuid:actor.uuid,side:face,amount:ownDamage,dice:[],collision:true,cause:"ram",...(hazard?{hazard:PEDESTRIAN_HAZARD}:{}),...(surface?{surface}:{}),travelHeading:heading,inherit,...(at?{controlAt:{...at}}:{})};
+  const vehicleHit={actorUuid:actor.uuid,side:face,amount:ownDamage,dice:[],collision:true,cause:"ram",...(hazard?{hazard:PEDESTRIAN_HAZARD}:{}),...(surface?{surface}:{}),travelHeading:heading,inherit,...(aloft?{aloft:true}:{}),...(at?{controlAt:{...at}}:{})};
   let excess="";
   // Damage past an armored part outside the body has no printed order: only that part of the hit is the GM's.
   if(ownDamage)try{await deps.prepareVehicleDamage(actor,vehicleHit,state,{exteriorBarrier:true});}

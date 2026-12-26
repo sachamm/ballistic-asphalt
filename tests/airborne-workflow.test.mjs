@@ -262,17 +262,22 @@ test("a counter saved at an adjusted position keeps the full move and asks the G
 test("a grounded vehicle moves under a counter in flight",async()=>{
   const flyerPilot=driver("Flyer pilot"),flyer=vehicle("Flyer",flyerPilot),groundPilot=driver("Ground driver"),ground=vehicle("Ground car",groundPilot);
   game.actors.push(flyerPilot,flyer,groundPilot,ground);
-  const flyerCounter=token(flyer,0,800,0),groundCounter=token(ground,0,850,0);canvas.scene=scene;
-  await command("start");Object.assign(flyer.system,{speed:40,handling:3});Object.assign(ground.system,{speed:30,handling:3});
+  const flyerCounter=token(flyer,0,800,0),groundCounter=token(ground,0,950,0);canvas.scene=scene;
+  await command("start");Object.assign(flyer.system,{speed:60,handling:3});Object.assign(ground.system,{speed:30,handling:3});
+  // A 4" jump from a 30 degree ramp is 8.7 ft up at its middle: higher than a 3 ft car (#37).
   await command("jumpTakeoff",flyer,{angle:30});
-  await command("move",flyer,straight(flyerCounter));
-  // The ground car's 1" move ends under the flyer's counter.
+  await command("move",flyer,straight(flyerCounter,2));
   assert.match(await command("move",ground,straight(groundCounter)),/moved 1 inches/);
+  // Phases 3 and 5 are the ground car's next phases with movement; the GM waives the flyer's movement so the
+  // ground car may move. Its third 1" move ends under the flyer's counter.
+  for(const phase of [2,3,4,5]) {
+    await command("next");assert.equal(saved.phase,phase);await command("skipMovement",flyer);
+    if(phase%2)assert.match(await command("move",ground,straight(groundCounter)),/moved 1 inches/);
+  }
+  assert.equal(groundCounter.y,650);assert.equal(flyerCounter.y,600);
   // Once the flyer has landed, its counter blocks ground movement again.
   flyer.system.turnState.airborne=null;
-  // Phase 3 is the ground car's next phase with movement; the GM waives the
-  // flyer's movement so the ground car may move.
-  for(const phase of [2,3]){await command("next");assert.equal(saved.phase,phase);await command("skipMovement",flyer);}
+  await command("next");await command("skipMovement",flyer);
   await assert.rejects(command("move",ground,straight(groundCounter)),/Movement contacts/);
 });
 
@@ -577,7 +582,7 @@ test("a cancelled crash-producing landing replays its saved crash dice once",asy
 });
 
 test("a flight is flown and landed by the counter it took off with",async()=>{
-  const {vehicleRecord,counter}=await car({speed:60}),other=token(vehicleRecord,0,700,90);
+  const {vehicleRecord,counter}=await car({speed:60}),other=token(vehicleRecord,1000,700,90);
   await assert.rejects(command("jumpTakeoff",vehicleRecord,{angle:42}),/several counters; choose the one taking off/);
   await command("jumpTakeoff",vehicleRecord,{angle:42,tokenUuid:counter.uuid});
   await assert.rejects(command("move",vehicleRecord,straight(other)),/belongs to another of this vehicle's counters/);

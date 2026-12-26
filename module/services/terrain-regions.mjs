@@ -2,6 +2,9 @@
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {wheelPositions} from "../rules/vehicles.mjs";
+import {readFalling} from "../rules/falls.mjs";
+import {readAirborne} from "../rules/airborne.mjs";
+import {vehicleHeightFeet} from "../rules/cloud-lines.mjs";
 import {oversizedTerrain} from "../rules/oversized.mjs";
 import {arrivalContacts,detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
 import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,COUNTED_KINDS,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterAtPoint,dryCells,waterSubmerges,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
@@ -12,6 +15,7 @@ import {slopeAtPoint,SLOPE_SOURCE} from "../rules/slope.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 import {rubbleContacts,rubbleStop} from "../rules/rubble-vehicles.mjs";
+import {FIXED_OBSTACLE_KINDS} from "../rules/fixed-obstacle-collision.mjs";
 import {pedestrianTarget} from "../rules/pedestrians.mjs";
 import {counterCorners} from "../rules/geometry.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
@@ -78,14 +82,47 @@ export function regionOutline(region) {
 // outline where the client has one (regionOutline). With a token, Regions
 // whose elevation range or scene levels exclude that token's saved elevation
 // and level are left out.
-export function terrainRegionSources(scene,token) {
+export function terrainRegionSources(scene,token,reaches=null) {
   const position=token?.toObject(true);
   return (scene?.regions?.contents??[]).flatMap(region=>{
     const source=region.toObject(true);
-    if(position&&(!regionElevationIncludes(source.elevation,position.elevation??0)||(position.level!=null&&typeof region.includedInLevel==="function"&&!region.includedInLevel(position.level))))return [];
+    if(position&&(!(regionElevationIncludes(source.elevation,position.elevation??0)||reaches?.(source.elevation))||(position.level!=null&&typeof region.includedInLevel==="function"&&!region.includedInLevel(position.level))))return [];
     const terrain=source.flags?.[ID]?.terrain,outline=terrain===undefined||terrain===null?null:regionOutline(region);
     return [{id:region.id,name:source.name??region.name,shapes:source.shapes,terrain:source.flags?.[ID]?.terrain,...(outline?{outline}:{})}];
   });
+}
+
+// The Regions a collision can be resolved against. A falling vehicle's counter keeps the elevation it fell from, so
+// for it these are also the Regions whose range lies anywhere between that height and the ground it falls to (#37):
+// the GM resolves a wall hit on the way down with the same collision controls.
+// A jump or vault rises instead: up to a quarter of its length times the slope of its launch, with the vehicle's
+// own height on top.
+export function collisionRegionSources(scene,token) {
+  const turnState=token?.actor?.system?.turnState??{};
+  let fall=null,flight=null;
+  try{fall=readFalling(turnState.falling);}catch{fall=null;}
+  try{flight=readAirborne(turnState.airborne);}catch{flight=null;}
+  const vault=turnState.crash?.kind==="vault"&&turnState.crash.started?turnState.crash:null;
+  const rise=Math.max(flight?flight.inches/4*Math.tan(flight.angle*Math.PI/180)*15:0,vault?(vault.inches??0)/4*15:0);
+  if(!fall&&!(rise>0))return terrainRegionSources(scene,token);
+  const from=token.toObject(true).elevation??0,high=from+rise+vehicleHeightFeet(token.actor),low=from-(fall?fall.heightInches*15:0);
+  return terrainRegionSources(scene,token,range=>(range?.bottom??-Infinity)<high&&(range?.top??Infinity)>low);
+}
+
+// The solid terrain Regions a vehicle in the air can meet (#37), each with its saved elevation range: fixed
+// obstacles, arena walls, crash barriers and rubble. Every elevation is given; the caller compares heights. A Region
+// off the counter's level counts only when its range says where it is.
+const SOLID_KINDS=[...FIXED_OBSTACLE_KINDS,"rubble"];
+export function solidRegions(token,scale) {
+  const level=token.toObject(true).level,ranges=new Map();
+  const entries=terrainRegionSources(token.parent).filter(source=>{
+    if(!SOLID_KINDS.includes(source.terrain?.kind))return false;
+    const region=token.parent.regions.get(source.id),{bottom=null,top=null}=region.toObject(true).elevation??{};
+    if(bottom===null&&top===null&&level!=null&&typeof region.includedInLevel==="function"&&!region.includedInLevel(level))return false;
+    ranges.set(source.id,{bottom,top});return true;
+  });
+  const {regions,unsupported}=sceneTerrainRegions(entries,scale);
+  return {solids:regions.map(region=>({region,range:ranges.get(region.id)})),unsupported};
 }
 
 // The ramp marker under a counter's centre, on its level and elevation.

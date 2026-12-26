@@ -63,7 +63,10 @@ export function readAirborne(value) {
     if(!(finite(value.speed,"Takeoff speed",{min:20,max:300})>20))throw new RangeError("Takeoff speed");
     if(!(finite(value.feet,"Jump distance",{min:0})>0))throw new RangeError("Jump distance");
     if(!(finite(value.inches,"Jump distance",{min:0})>0))throw new RangeError("Jump distance");
-    finite(value.flownInches,"Distance flown",{min:0,max:value.inches+EPSILON});
+    // After a hit in the air: the distance the jump now ends at, and the speed that was worked out for.
+    if((value.reach===undefined)!==(value.reachSpeed===undefined))throw new TypeError("Flight reach");
+    if(value.reach!==undefined){finite(value.reach,"Flight reach",{min:0});finite(value.reachSpeed,"Flight speed",{min:0,max:300});}
+    finite(value.flownInches,"Distance flown",{min:0,max:flightEnd(value)+EPSILON});
     phaseStamp(value.takeoff??{});
     // A flight's unique id (optional for records saved before ids existed).
     if(value.id!==undefined&&(typeof value.id!=="string"||!value.id))throw new TypeError("Flight id");
@@ -74,7 +77,7 @@ export function readAirborne(value) {
     const launch=jumpLaunch({speed:value.speed,angle:value.angle});
     if(!launch.launches||launch.feet!==value.feet||launch.inches!==value.inches)throw new RangeError("Jump distance");
     // Landing progress exists only once the whole jump distance is flown.
-    if(value.landing!==undefined&&value.inches-value.flownInches>EPSILON)throw new RangeError("Landing before the flight ends");
+    if(value.landing!==undefined&&flightEnd(value)-value.flownInches>EPSILON)throw new RangeError("Landing before the flight ends");
     if(value.landing!==undefined)readLanding(value.landing);
   } catch {
     throw invalid();
@@ -82,7 +85,19 @@ export function readAirborne(value) {
   return value;
 }
 
-export const airborneRemaining=record=>round(Math.max(0,record.inches-record.flownInches));
+// Where the jump ends, in inches from takeoff: its launch distance, or less (or more) after a hit in the air.
+export const flightEnd=record=>record.reach??record.inches;
+// Sacha's ruling of 2026-12-25 (#37): after a hit in the air the vehicle goes on at the speed the collision left it,
+// and the ground it still has to cover changes in proportion; one that was stopped comes down where it is. Nothing
+// else changes a flying vehicle's speed, so a speed other than the one last counted means a hit. Returns the same
+// record when nothing changed.
+export function flightAtSpeed(record,speed) {
+  const now=Math.abs(speed),was=record.reachSpeed??record.speed;
+  if(now===was)return record;
+  const left=Math.max(0,flightEnd(record)-record.flownInches);
+  return {...record,reach:round(record.flownInches+(was>0?left*now/was:left)),reachSpeed:now};
+}
+export const airborneRemaining=record=>round(Math.max(0,flightEnd(record)-record.flownInches));
 export const flightComplete=record=>airborneRemaining(record)<=EPSILON;
 
 // One movement step in flight. Only straight movement is allowed, and the
@@ -100,7 +115,7 @@ export function airborneMove(record,{kind,distance}) {
   return airborneTravel(record,distance);
 }
 // A flight record after the given travel, capped at the jump distance.
-export const airborneTravel=(record,distance)=>({...record,flownInches:round(Math.min(record.inches,record.flownInches+Math.max(0,distance)))});
+export const airborneTravel=(record,distance)=>({...record,flownInches:round(Math.min(flightEnd(record),record.flownInches+Math.max(0,distance)))});
 
 // Off the ground: in a jump flight or falling (Classic p. 16 says "in flight"
 // of both). A present record counts even when it is unreadable.
