@@ -34,7 +34,7 @@ They do not authorize publishing, tagging, creating a draft or opening a channel
 | Rehearse without changing the version | Script | `rehearse-release.mjs` |
 | Source checks and behavioral tests | Script | `check.mjs` and `node --test tests/*.test.mjs`; CI repeats them |
 | Copied-prose check against the reference library | Script, run on Sacha's PC | `check-originality.mjs` with [every owned book](#copied-prose-texts); CI has no reference text |
-| Review of numeric tables and artwork origin | Sacha | [Licensing](licensing.md) |
+| Content review: rulebook text, numeric tables and artwork origin | Review council on [#522](https://github.com/sachamm/ballistic-asphalt/issues/522) | It must have no open findings; see [licensing](licensing.md) |
 
 ### Copied-prose texts
 
@@ -80,7 +80,7 @@ Record each result in the candidate's `verification-required.json`.
 | `multiplayer`: permissions and synchronization with two clients | Foundry |
 | `duel`: movement, combat and one complete two-car duel | Foundry |
 | `upgrade`: upgrade and recovery on disposable copies; may be skipped, with a reason, while there is no earlier supported release | Foundry |
-| `provenance`: licensing and copied-prose review | Script, then Sacha |
+| `provenance`: licensing and copied-prose review | Script, and the finished content review in [#522](https://github.com/sachamm/ballistic-asphalt/issues/522) |
 | `foundryBuild`: the exact build used | Foundry |
 
 `compatibility.verified` must equal the build that was tested. Changing it makes a

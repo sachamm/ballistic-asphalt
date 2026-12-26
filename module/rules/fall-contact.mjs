@@ -10,7 +10,7 @@ import {phaseStamp} from "./hazards.mjs";
 import {traceEdgeSupport} from "./edges.mjs";
 
 const EPSILON=1e-6;
-// A counter's own height, in feet: the one saved with it, or the height every vehicle has today.
+// A counter's own height, in feet: the one given with it, or the lowest class's when none is.
 const heightOf=body=>body?.height??vehicleHeightFeet();
 export const PERSON_HEIGHT_FT=personHeightFeet();
 

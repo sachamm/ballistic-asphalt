@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Issue #225 (Sacha, 2026-12-23): lines of fire are traced in 3D through smoke, paint and burning-oil clouds, with
-// the house heights Sacha confirmed: body mounts 3 ft, turrets and pedestrians 5 ft above the counter, clouds from
-// their level's floor up 10 ft.
+// the heights Sacha ruled (#37): a weapon at half its vehicle's height, a turret weapon at its roof, a person's at
+// 5 ft above the counter; clouds from their level's floor up 10 ft.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {CLOUD_DEPTH_FT,cloudLineDistance,cloudVolumes,firingHeight,targetHeight} from "../module/rules/cloud-lines.mjs";
@@ -17,9 +17,13 @@ const ground=polygon=>({polygon,bottom:0,top:CLOUD_DEPTH_FT});
 const line=(z0,z1,volumes)=>cloudLineDistance({x:0,y:0,z:z0},{x:0,y:10,z:z1},volumes);
 const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-9,`${actual} is not ${expected}`);
 
-test("the house heights: body mounts 3 ft, turrets and pedestrians 5 ft, target points the same for their type",()=>{
-  assert.deepEqual([firingHeight({mount:"front"}),firingHeight({mount:"rear"}),firingHeight({mount:"turret"}),firingHeight({pedestrian:true})],[3,3,5,5]);
-  assert.deepEqual([targetHeight({part:"body"}),targetHeight({part:"tire"}),targetHeight({part:"turret"}),targetHeight({pedestrian:true}),targetHeight({ground:true})],[3,3,5,5,0]);
+const bodied=body=>({system:{design:{body}}});
+test("heights follow the vehicle's body: half its height for a mount, its roof for a turret, 5 ft for a person",()=>{
+  const van=bodied("van"),sedan=bodied("sedan");
+  assert.deepEqual([firingHeight({mount:"front",vehicle:van}),firingHeight({mount:"rear",vehicle:sedan}),firingHeight({mount:"turret",vehicle:van}),firingHeight({mount:"turret",vehicle:sedan}),firingHeight({pedestrian:true,vehicle:van})],[3.75,2.8125,7.5,5.625,5]);
+  assert.deepEqual([targetHeight({part:"body",vehicle:van}),targetHeight({part:"tire",vehicle:sedan}),targetHeight({part:"turret",vehicle:van}),targetHeight({pedestrian:true}),targetHeight({ground:true,vehicle:van})],[3.75,2.8125,7.5,5,0]);
+  // With no vehicle named, the lowest class of body.
+  assert.deepEqual([firingHeight({mount:"front"}),firingHeight({mount:"turret"}),targetHeight({part:"body"}),targetHeight({part:"turret"})],[1.875,3.75,1.875,3.75]);
 });
 
 test("a same-level line measures exactly as the flat check: it stays below the 10 ft top",()=>{
@@ -49,10 +53,10 @@ test("a line passing over a cloud near the firer does not count it",()=>{
 });
 
 test("a turret can fire over a cloud that blocks a body mount at the same counter",()=>{
-  // The firer stands 6 ft up a ramp: its body mount is inside the cloud near it, its turret 1 ft above the top.
-  const clouds=[ground(square(0,3))],target=6+targetHeight({part:"body"});
-  close(line(6+firingHeight({mount:"front"}),target,clouds),3);
-  assert.equal(line(6+firingHeight({mount:"turret"}),target,clouds),0);
+  // A van stands 6 ft up a ramp: its body mount is inside the cloud near it, its turret 3.5 ft above the top.
+  const van=bodied("van"),clouds=[ground(square(0,3))],target=6+targetHeight({part:"body",vehicle:van});
+  close(line(6+firingHeight({mount:"front",vehicle:van}),target,clouds),3);
+  assert.equal(line(6+firingHeight({mount:"turret",vehicle:van}),target,clouds),0);
 });
 
 test("pedestrians fire and are aimed at from 5 ft",()=>{

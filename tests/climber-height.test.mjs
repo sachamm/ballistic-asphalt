@@ -15,7 +15,7 @@ const rolls=total=>{rolled=[];globalThis.Roll=class{constructor(formula){this.fo
 const region=(name,terrain,x,y,width=50,height=50)=>{const made=new RegionDocument();made.id=name;made.name=name;Object.assign(made.source,{_id:name,name,shapes:[{type:"rectangle",x,y,width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain}}});scene.regions.push(made);return made;};
 const field=(kind,extra={})=>roadDrawing({x:350,y:350,rotation:0,shape:{width:100,height:100},flags:{"ballistic-asphalt":{hazard:{kind,created:1,checked:[],...extra}}}});
 const save=change=>{const state=encounter();change(state);return game.settings.set("ballistic-asphalt","encounter",state);};
-const TOP=30;
+const TOP=30,TALL=vehicleHeightFeet(vehicle("Any",driver("Anyone")));
 // The climber stands at (400, 400), beside a tower on their right.
 async function climber({setup=()=>{}}={}) {
   const p=driver("Climber");p.system.pedestrian={pace:"stationary"};p.system.campaign={general:0,funds:0,months:0,skillPoints:[],skills:[{key:"climbing",level:2}],log:[]};
@@ -45,7 +45,7 @@ test("a runner hits a climber whose feet are below the runner's 5 ft, and passes
 });
 
 test("a vehicle hits a climber only if their feet are below its top",async()=>{
-  for(const [height,hit] of [[vehicleHeightFeet()-0.5,true],[vehicleHeightFeet(),false]]) {
+  for(const [height,hit] of [[TALL-0.5,true],[TALL,false]]) {
     resetGameplay();const f=await climber(),q=driver("Pilot"),car=vehicle("Car",q);game.actors.push(q,car);const counter=token(car,385,500,0);
     await save(state=>state.participants.push(car.uuid));car.system.speed=50;f.aloft(height);scene.regions.length=0;rolls(6);
     const report=await command("move",car,{kind:"straight",distance:1,tokenUuid:counter.uuid});

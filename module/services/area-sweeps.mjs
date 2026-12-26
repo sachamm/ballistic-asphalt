@@ -19,6 +19,7 @@ import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
 import {climbRange,lowestPoint} from "./climb-height.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
+import {SHOOT_OVER_MODIFIER} from "../rules/vehicle-heights.mjs";
 import {targetBearing} from "../rules/geometry.mjs";
 import {finite} from "../rules/validation.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
@@ -136,7 +137,7 @@ export async function areaSweep(actor, payload, state, user, {
   }
   // Issue #225: each line of fire is traced in 3D, from the weapon's mount height to the pedestrian's.
   const clouds = sceneCloudVolumes(source.parent, sourceShape.scale, roadZones);
-  const firerHeight = counterElevation(source) + firingHeight({mount: data.mount});
+  const firerHeight = counterElevation(source) + firingHeight({mount: data.mount, vehicle: source.actor});
   const targetRecords = [];
   const sweepIds = new Set();
   for (const uuid of targetUuids) sweepIds.add((await fromUuid(uuid))?.id);
@@ -167,7 +168,8 @@ export async function areaSweep(actor, payload, state, user, {
     }
     const ray = {...first, rotation: Math.atan2(second.x - first.x, first.y - second.y) * 180 / Math.PI};
     // The sweep's own targets stand together and don't shield one another.
-    requireOpenLine({source, target, ray, range, state, poseOf: tokenPose, except: sweepIds});
+    // A turret weapon may fire over a vehicle shorter than itself and its target, at -2 (Catalog From Hell p. 154).
+    const {over} = requireOpenLine({source, target, ray, range, state, poseOf: tokenPose, except: sweepIds, turret: data.mount === "turret"});
     // Classic pp. 37, 58: as for a single target.
     const height = shotHeightModifier(source, target, {range, mount: data.mount, items: actor.items.contents});
     const obscured = cloudLineDistance({...first, z: firerHeight}, {...second, z: lowestPoint(target) + targetHeight({pedestrian: true})}, clouds);
@@ -186,6 +188,7 @@ export async function areaSweep(actor, payload, state, user, {
       range: distance,
       obscured,
       height,
+      over,
       speed: pedestrianSpeed(target.actor.system)
     });
   }
@@ -229,6 +232,7 @@ export async function areaSweep(actor, payload, state, user, {
       other: extraMod + entry.posture.modifier + (local.firePenalty ?? 0) + airborneFireModifier(local) + paintPenalty(local, state.turn) + spikePenalty
     });
     if (entry.height) modifiers.height = entry.height;
+    if (entry.over) modifiers.shootOver = SHOOT_OVER_MODIFIER;
     if (surface) modifiers.surface = surface;
     if (turretSeat) modifiers.gunnerTurret = turretSeat;
     attacks.push(attackResult({dice: (await roll("2d6")).total, toHit: data.toHit, modifiers, range: entry.range, maxRange: data.maxRange}));

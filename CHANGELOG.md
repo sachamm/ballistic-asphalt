@@ -10,6 +10,11 @@
   the next command.
 - At the top of a climb nobody can step along the outside of what they climbed
   or onto a heavy arena wall any more. Part of the way up, pace can't be changed.
+- Beacon mines (Compendium, 1990, p. 80), as Sacha ruled on 2026-12-25: a
+  guided rocket drawn off to the mines now bursts there, on people on foot
+  within its burst. The mine layer with remote control can be bought holding
+  beacon mines; it lays them switched off, and its vehicle switches them on
+  by radio as a firing action. Beacon fields already laid stay working.
 - Fix retrying a phase-end hit after one of its saves was cancelled or failed.
   In Foundry the retry always stopped with "the target changed since this
   hit's plan was saved", so the GM had to apply the rest by hand and discard
@@ -23,14 +28,23 @@
   is being sent. Focus used to drop to the page, where Tab could not bring it
   back while a scene was on view.
 
+- Vehicles now have a height that depends on their body, from the Catalog from
+  Hell (p. 154): 3.75 ft for cycles, trikes, subcompacts and compacts; 5.6 ft
+  for mid-size cars, sedans, luxury cars and station wagons; 7.5 ft for
+  pickups, campers and vans. Every vehicle used to count as 3 ft. A falling or
+  vaulting vehicle hits or clears others by these heights. A weapon fires from
+  half its vehicle's height, or from the roof in a turret, and a shot is aimed
+  at the same heights on its target; this matters for smoke between levels.
+- A turret weapon can fire over a vehicle that is shorter than both the firing
+  vehicle and the target, at -2 (Catalog from Hell, p. 154). Any other shot is
+  still blocked by a vehicle in the line.
 - People on foot can climb up and down in an encounter (house rule). The GM sets
   the height beside the climb grade. One check a turn moves the climber 3.75 ft
   and is their whole move and firing action; a miss by 5 or more, or a natural
   2, is a fall.
 - The vehicle designer now asks whether the driver sits on the left or the
   right (Classic p. 51). It is fixed at the first build and has no effect in
-  play. Vehicles already built count as left-seated, and can name a side until
-  their next rebuild or encounter.
+  play. Vehicles already built are left-seated. Cycles have no seat side.
 - A Climbing check now takes its grade from the map. The GM sets a climb grade
   in a Region's terrain form, on a fixed obstacle or as "Something to climb".
   Where the map has no grade, only the GM can roll, choosing one for that check.

@@ -25,7 +25,9 @@ GM/player clients, a six-turn duel through weapon disablement, simultaneous dama
 ownership restrictions, reconnects, saved records, hazards, crashes and collisions.
 See [the verification record](docs/live-verification.md) for test conditions and
 limits. The installed core also validates the manifest, four models and templates;
-additive schema checks preserve scaffold records. Foundry 14.370 is verified.
+additive schema checks preserve scaffold records. A packaged
+rehearsal of 0.2.0-alpha.1 also passed installation, two-client, saved-record and duel
+checks on Foundry 14.371, which is the verified build.
 The unreleased equipment additions have automated/core checks; their live
 multiplayer verification remains on the [TODO list](docs/todo.md).
 
