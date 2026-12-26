@@ -346,7 +346,7 @@ test("a hazard met in the air is not rolled then: its difficulty is kept and add
   assert.doesNotMatch(await command("hazard",vehicleRecord,{difficulty:1}),/taken in the air/);
 });
 
-test("a Classic jump, and a Classic fall, still roll a hazard met in the air when it happens",async()=>{
+test("a Classic jump still rolls a hazard met in the air when it happens",async()=>{
   const {vehicleRecord}=await car();
   await command("jumpTakeoff",vehicleRecord,{angle:30});
   scriptDice([6,6,6]);

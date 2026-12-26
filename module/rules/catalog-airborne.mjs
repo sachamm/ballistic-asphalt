@@ -62,13 +62,13 @@ export function readCatalogFlight(value) {
   return value;
 }
 export const isCatalogFlight=record=>record?.rules===CATALOG_FLIGHT;
-/** Whether a saved flight is a fall under these rules: one that left an edge or its support, not a ramp. */
 /**
  * The difficulty a flight has taken in the air so far (p. 152): hazards met in the air are not rolled when they
  * happen but kept, as {flight, total}, and added to the landing's single hazard. A total kept for another flight
  * does not count.
  */
-export const airDifficulty=(kept,record)=>kept&&typeof kept==="object"&&typeof record?.id==="string"&&kept.flight===record.id&&Number.isInteger(kept.total)&&kept.total>0?kept.total:0;
+export const airDifficulty=(kept,record)=>kept&&typeof kept==="object"&&typeof record?.id==="string"&&record.id.length>0&&kept.flight===record.id&&Number.isInteger(kept.total)&&kept.total>0?kept.total:0;
+/** Whether a saved flight is a fall under these rules: one that left an edge or its support, not a ramp. */
 export const isCatalogFall=record=>isCatalogFlight(record)&&record.kind==="fall";
 
 /** The phase stamp of the phase the flight comes down in. */
