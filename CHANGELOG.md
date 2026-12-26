@@ -2,6 +2,13 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- After a landing under the optional Catalog from Hell rule the game now does
+  three things the GM had to do by hand. A jump onto higher ground raises the
+  counter's elevation. A vehicle that lands askew and keeps control stops
+  skidding and travels the way its counter points. A vehicle that comes down
+  with an edge under it has its wheel positions counted, and goes straight
+  over when more than half are past the edge.
+
 - Under the optional Catalog from Hell jump and fall rule, a hazard met while
   the vehicle is in the air (a hit, a collision) no longer has its own control
   roll. Its difficulty is kept, shown on the sheet, and added to the landing's

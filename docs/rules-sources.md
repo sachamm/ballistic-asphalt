@@ -2693,9 +2693,9 @@ Readings taken in play (ours, decided under Sacha's standing instruction of 2026
     between phases is met only if it is still there on the next move or at
     the landing.
 
-Not built yet, and said so on the sheet: the landing does not turn the vehicle to its counter's heading; a
-landing with some wheels over an edge does not start a new fall by itself;
-long ramps do not change speed; and the list above under "Not built".
+Not built yet: long ramps do not change speed; the counter's scene level is
+not moved when it lands on another level (#623, waiting for a live
+observation); and the list above under "Not built".
 
 ## Catalog From Hell falls and edge drops in play, December 25, 2026
 
@@ -2771,6 +2771,28 @@ Readings taken in play (ours, decided under Sacha's standing instruction of 2026
     forced crash result) is not a hazard and is resolved at once. Handling
     recovers at the end of each turn as usual, as the page says. Classic
     jumps and falls roll hazards when they happen, as before.
+28. **After the landing, in place of GM steps** (Sacha, 2026-12-25: "prefer
+    automated solutions over gm-fiat"). A landing on higher ground raises the
+    counter's saved elevation by the rise, in the same way a fall lowers it,
+    and puts it back if the landing's own write fails.
+29. A vehicle that lands askew and keeps control goes on along the heading
+    of its counter (p. 152): the skid or spin that carried it is ended with
+    the landing's write. One that loses control, or goes onto its top, keeps
+    its crash.
+30. A landing with an edge under the counter counts the wheel positions over
+    each edge that passes between its wheels. More than half: it goes over at
+    once, a new fall from that edge, starting in the phase the landing is
+    resolved. Fewer: they are recorded, as if it had driven there. No hazard
+    is rolled for positions that are off because it landed there, and there
+    is no chance of stopping on the edge; the page gives neither for a
+    landing. The edges the flight itself left stay under Sacha's ruling of
+    2026-12-25 (ignored until the vehicle is clear). A vehicle that landed on
+    its top, or already has a corner or wheel record, is left to the GM. An edge
+    is as long as it is drawn: a wheel is over it when the way to that wheel
+    from another wheel crosses the edge onto its drop side, so a wheel past
+    the end of an edge or beside the inner corner of a pit stays on the
+    ground, and the far wheel of a vehicle hanging over an outer corner is
+    off.
 
 ## Grenade foam, exposed rider, and destructible-object pure helpers
 

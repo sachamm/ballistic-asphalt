@@ -200,7 +200,7 @@ import {blastPartDamage} from "../rules/grenade-payloads.mjs";
 import {catalogDropFeet,catalogHeightFeet,fallHeightFeet,firstMeeting,heightMeetsRange,heightsMeet,splitTravel,jumpHeightFeet,jumpTravel,vaultTravel,vehicleMet,PERSON_HEIGHT_FT} from "../rules/fall-contact.mjs";
 import {CLOUD_DEPTH_FT} from "../rules/cloud-lines.mjs";
 import {SHOOT_OVER_MODIFIER,vaultQuartersFlown} from "../rules/vehicle-heights.mjs";
-import {edgeSupport,edgesBehind,landingEdges,settleEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
+import {edgeSupport,edgesBehind,landingEdges,settleEdges,settleLandingEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
 import {dropLanding,readEdgeSlide,slideSpeed} from "../rules/edge-drops.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
 import {recordedEncounterScene,encounterScene,encounterSceneId,encounterCounters,sceneById} from "./encounter-scene.mjs";
@@ -1779,6 +1779,8 @@ async function landCatalogFlight(actor,payload,local,state) {
   // The flight's counter, read before the landing; its ground is resolved after.
   const counter=flightOf(actor)?flightCounter(actor):null;
   await settleFlightReach(actor);
+  // A Catalog flight's own edges, read before the landing removes it.
+  let catalog=null;try{catalog=catalogFlightOf(actor);}catch{}
   const report=catalogLanding(actor)?await resolveCatalogLanding(actor,payload,state,catalogLandingDeps(actor,counter,local,state)):await resolveJumpLanding(actor,payload,state,landingRules(state,headingOfTravel(actor,local.heading)));
   if(!counter||flightOf(actor))return report;
   let ground;
@@ -1788,6 +1790,8 @@ async function landCatalogFlight(actor,payload,local,state) {
     ground=[...vehiclesUnder(actor,counter,state),...await processZones(actor,counter,[at,{...at}],state,zoneOutcome,{arrival:true}),...await settleSurfaceRegion(actor,counter,{tokenPose,refresh:refreshHandlingEquipment,from:at,to:zoneOutcome.end??at,halted:zoneOutcome.halted??null})];
     const behind=edgesBehind(actor);
     if(behind.length)ground.push(`${actor.name}: part of it is still over the edge it fell from (Wall ${behind.join(", ")}). It stays where it landed, and that edge is ignored until it has driven clear of it`);
+    // Another edge under it where it came down: under the Catalog rules it may go straight over that one.
+    if(catalog)ground.push(...await settleLandingEdges(actor,counter,{tokenPose,state,ignore:catalog.edges??[]}));
   } catch(failure) {throw new Error(`${report}. The landing is saved, but resolving the ground where it landed failed (${failure?.message??failure}); the GM resolves the road fields and terrain under the counter.`);}
   return ground.length?`${report}; ${ground.join("; ")}`:report;
 }
@@ -1892,7 +1896,7 @@ async function controlOutcome(seen,difficulty,table,state,dice,{crashTable=null,
   // Heavy-duty shock absorbers (Compendium 1990 p. 86) take one off a hazard, before the road adds to it. Hazards are
   // the checks on crash table 2; maneuvers, on table 1, are not eased. A hazard brought to D0 has no control roll.
   const shocks=table===2&&!lost?shockedHazard(difficulty,Boolean(seen.shocks)):{difficulty,eased:false};
-  if(shocks.eased&&shocks.difficulty===0&&!forceCrash)return {update:{"system.handling":seen.handling},summary:`handling ${seen.handling}; heavy-duty shock absorbers bring the D${difficulty} hazard to D0: no control roll`,difficulty:0,crash:null};
+  if(shocks.eased&&shocks.difficulty===0&&!forceCrash)return {update:{"system.handling":seen.handling},summary:`handling ${seen.handling}; heavy-duty shock absorbers bring the D${difficulty} hazard to D0: no control roll`,difficulty:0,crash:null,held:true};
   const shockNote=shocks.eased?`; heavy-duty shock absorbers took D1 off the D${difficulty} hazard`:"";
   difficulty=shocks.difficulty;
   const conditions=surface?{...seen.conditions,surface}:seen.conditions;
@@ -1932,7 +1936,8 @@ async function controlOutcome(seen,difficulty,table,state,dice,{crashTable=null,
     }
     summary += `; next movement: ${!old||crash.total>=old.total?crash.kind:`${old.kind} retained over ${crash.kind}`}`;
   }
-  return {update,summary:summary+shockNote,difficulty,crash:saved};
+  // `held`: control was kept (a lost roll whose crash is milder than one already under way saves no new crash).
+  return {update,summary:summary+shockNote,difficulty,crash:saved,held:check.success&&!forceCrash};
 }
 
 // A long body's back halves face each other too (module/rules/armor-locations.mjs).
