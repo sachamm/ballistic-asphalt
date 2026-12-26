@@ -39,7 +39,7 @@ async function car({build=true,funds=5000}={}) {
 // A vehicle as Foundry holds it while it is being created: its source, and updateSource with operators applied.
 function pending(system) {
   const actor={type:"vehicle",_source:{system:structuredClone(system)},writes:[]};
-  actor.updateSource=changes=>{actor.writes.push(changes);for(const [path,value] of Object.entries(changes)){const keys=path.split(".").slice(1);const last=keys.pop();const target=keys.reduce((node,key)=>node[key],actor._source.system);target[last]=value instanceof foundry.data.operators.ForcedReplacement?structuredClone(value.value):value;}};
+  actor.updateSource=changes=>{actor.writes.push(changes);for(const [path,value] of Object.entries(changes))fixture.mergePath(actor._source,path,value);};
   return actor;
 }
 

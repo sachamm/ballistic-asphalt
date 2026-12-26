@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// How tall each vehicle is, by body (#37; Sacha, 2026-12-25: use the Catalog From Hell's heights everywhere, lines of
+// fire included). Uncle Albert's Catalog From Hell (1992), p. 154, read from the page image, in feet at 15 ft to the
+// inch. Sacha's rulings of the same day set the heights the page does not give, where a weapon fires from, where a
+// shot is aimed, and added the page's rule for firing over a shorter vehicle. Pure: a height is worked out from the
+// body whenever it is needed, and no record stores one.
+import {finite} from "./validation.mjs";
+
+export const VEHICLE_HEIGHT_SOURCE=Object.freeze({publication:"catalog-from-hell-1992",page:154});
+export const LOW_HEIGHT_FT=3.75,MIDDLE_HEIGHT_FT=5.625,TALL_HEIGHT_FT=7.5,TRUCK_HEIGHT_FT=11.25;
+export const PERSON_HEIGHT_FT=5;
+// The page's classes: cycles, trikes, subcompacts and compacts; mid-size cars, sedans, luxury cars and station
+// wagons; pickups, campers and vans; ten-wheelers. Sacha's ruling: the three racing bodies with the lowest class (a
+// sidecar is as tall as its cycle), the minibus with the vans, the 30 ft and 40 ft buses with the ten-wheelers.
+// The page's 15 ft for an 18-wheeler waits for that vehicle.
+const BODY_HEIGHTS=Object.freeze({
+  subcompact:LOW_HEIGHT_FT,compact:LOW_HEIGHT_FT,formulaOne:LOW_HEIGHT_FT,canAm:LOW_HEIGHT_FT,sprint:LOW_HEIGHT_FT,
+  midsize:MIDDLE_HEIGHT_FT,sedan:MIDDLE_HEIGHT_FT,luxury:MIDDLE_HEIGHT_FT,wagon:MIDDLE_HEIGHT_FT,
+  pickup:TALL_HEIGHT_FT,camper:TALL_HEIGHT_FT,van:TALL_HEIGHT_FT,minibus:TALL_HEIGHT_FT,
+  cabOverEngine:TRUCK_HEIGHT_FT,cabLongHood:TRUCK_HEIGHT_FT,bus30:TRUCK_HEIGHT_FT,bus40:TRUCK_HEIGHT_FT
+});
+/** Whether a body has a height of its own here. Every cycle and trike body does. */
+export const bodyHasHeight=body=>typeof body==="string"&&(Object.hasOwn(BODY_HEIGHTS,body)||body.startsWith("cycle")||body.startsWith("trike"));
+/**
+ * Feet from the ground to the roof of a vehicle with this body. A body with no height recorded here (a custom or
+ * newer one, or a record with none) counts as the lowest class, so it still has one.
+ */
+export const bodyHeightFeet=body=>typeof body==="string"&&Object.hasOwn(BODY_HEIGHTS,body)?BODY_HEIGHTS[body]:LOW_HEIGHT_FT;
+
+/**
+ * Feet above its counter that a weapon fires from: the roof for a turret weapon, half the vehicle's height for any
+ * other mount (and for a hand weapon or tripod fired from inside), 5 ft for a person on foot.
+ */
+export function firingHeightFeet({pedestrian=false,mount="",body}={}) {
+  if(pedestrian)return PERSON_HEIGHT_FT;
+  const height=bodyHeightFeet(body);
+  return mount==="turret"?height:height/2;
+}
+/**
+ * Feet above its counter of the point a shot is aimed at: the roof when a vehicle's turret is the target, half the
+ * vehicle's height for any other part, 5 ft on a person, and the ground itself for a ground square.
+ */
+export function aimHeightFeet({pedestrian=false,part="body",ground=false,body}={}) {
+  if(ground)return 0;
+  if(pedestrian)return PERSON_HEIGHT_FT;
+  const height=bodyHeightFeet(body);
+  return part==="turret"?height:height/2;
+}
+
+export const SHOOT_OVER_MODIFIER=-2;
+/**
+ * Firing over a vehicle in the line (p. 154): only a turret weapon may, from a vehicle whose roof is higher than the
+ * one in between, at a target whose top is higher than it too, at -2. `firer`, `between` and `target` are the tops
+ * in feet, each counted from the same zero (the counter's elevation plus its height).
+ */
+export function canShootOver({turret=false,firer,between,target}) {
+  for(const [name,value] of [["Firer's height",firer],["Height of the vehicle in between",between],["Target's height",target]])finite(value,name);
+  return turret===true&&firer>between+1e-9&&target>between+1e-9;
+}

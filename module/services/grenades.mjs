@@ -172,8 +172,8 @@ async function aimFromVehicle(actor,payload,state,user,deps,check) {
   if(!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")&&!inArc(shape.pose,target,choice(payload.firingSide||"left",["left","right"],"firing side")))throw new Error("Throw through the selected vehicle side arc.");
   const plan=vehicleGrenadeThrow(origin,target,{rotation:shape.pose.rotation,speed:carrier.system.speed??0,applyVelocity:false});
   if(!plan.inRange)throw new Error("Thrown grenades reach at most five inches.");
-  // Issue #229: thrown from inside the vehicle, from its body height (3 ft).
-  const crossed=groundTargetCloudDistance({scene,scale:shape.scale,roadZones:deps.roadZones,state,token,origin,target,height:firingHeight({})});
+  // Issue #229: thrown from inside the vehicle, from half its height (#37).
+  const crossed=groundTargetCloudDistance({scene,scale:shape.scale,roadZones:deps.roadZones,state,token,origin,target,height:firingHeight({vehicle:carrier})});
   const vision=personalVision(actor,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:carrier.uuid,tokenPose:deps.tokenPose});
   const modifiers={range:plan.modifiers.range,vehicle:plan.modifiers.vehicle,skill:grenadeSkill(actor.system),maneuver:-(local.maneuver??0)||0,visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)};
   // Thrown from a vehicle in flight: -2, as for its own weapons.
@@ -488,11 +488,11 @@ async function flash(grenade,scene,state,deps,{inside=null}={}) {
     const clouds=deps.roadZones?sceneCloudVolumes(scene,scale,deps.roadZones,{state,kinds:["smoke","paint"]}):[];
     // The line runs from the blast, on the floor of the grenade's own level
     // (every grenade records its thrower's or launcher's level, when the counter
-    // has one), to the eyes: 5 ft above their counter for a person on foot, the body height
-    // for people aboard a vehicle.
+    // has one), to the eyes: 5 ft above their counter for a person on foot, half the vehicle's
+    // height for people aboard one (#37).
     const lineOf=(token,pose,pedestrian)=>{
       if(grenadeFirstImpact(origin,pose,solid.filter(segment=>segment.id!==token.uuid))||pedestrian&&lowWallShields(scene,levels,origin,pose,token.actor.system))return "blocked";
-      return clouds.length&&cloudLineDistance({...point,z:levelFloor(scene,grenade.level)},{x:pose.x,y:pose.y,z:counterElevation(token)+firingHeight({pedestrian})},clouds)>1e-9?"blocked":"clear";
+      return clouds.length&&cloudLineDistance({...point,z:levelFloor(scene,grenade.level)},{x:pose.x,y:pose.y,z:counterElevation(token)+firingHeight({pedestrian,vehicle:token.actor})},clouds)>1e-9?"blocked":"clear";
     };
     for(const token of scene.tokens.contents) {
       const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type)||!fieldReachesLevel(levels,levelOf(token)))continue;
@@ -743,8 +743,8 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   const fuse=consumed.fuse;
   if(payload.fuse!==undefined&&payload.fuse!==fuse)throw new Error(`The next loaded grenade uses a ${fuse} fuse; load impact-fused rounds explicitly.`);
   const delay=finite(payload.delay??1,"Grenade delay",{min:1,max:5,integer:true});
-  // Issue #229: launched from the weapon's mount height (3 ft, or 5 ft from a turret).
-  const crossed=groundTargetCloudDistance({scene,scale:shape.scale,roadZones,state,token:source,origin,target,height:firingHeight({mount:data.mount})});
+  // Issue #229: launched from the weapon's mount height (half the vehicle's height, or its roof from a turret; #37).
+  const crossed=groundTargetCloudDistance({scene,scale:shape.scale,roadZones,state,token:source,origin,target,height:firingHeight({mount:data.mount,vehicle:actor})});
   // The vehicle's infrared sight and radar help its launcher as they do its other weapons (Compendium 1990 pp. 89-90).
   const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)}),vision=personalVision(gunner,{night:state.nightCombat});vision.night=sensedNight(vision.night,sensors);
   const lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:actor.uuid,tokenPose});lit.night=radarSight(lit.night,sensors);

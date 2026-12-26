@@ -223,6 +223,8 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       fieldLoad:text(),
       // A mine layer whose mines carry proximity fuses (module/rules/proximity-fuses.mjs).
       proximityFuse:flag(),
+      // Phases after laying before this layer's fused mines arm; 0 is the usual 2 (set by a mechanic between fights).
+      fuseArming:count(),
       // A heavy-duty dispenser, whose counter is twice as long and wide (module/rules/equipment.mjs).
       heavyField:flag(), cloudBomb:flag(), groundField:text(),thrownField:text(),
       // A one-shot discharger fixed to the outside of its facing (module/rules/dischargers.mjs).

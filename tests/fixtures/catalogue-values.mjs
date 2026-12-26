@@ -174,6 +174,7 @@ export const VEHICLE_ENTRIES=[
     spikesExplosiveSpikes:[100,25,1,4,7,"1d6+1",10,50,5],
     mineDummyMines:[500,150,2,2,7,"0",10,10,5],
     mineBeaconMines:[500,150,2,2,7,"0",10,200,5],
+    remoteMineBeaconMines:[500,150,2,2,7,"0",10,200,5],
     paintGlowPaint:[400,25,1,2,7,"0",25,40,2],
     heavyPaintGlowPaint:[800,50,2,3,7,"0",10,160,8],
     paintGunGlow:[1000,250,3,3,5,"0",10,100,5],

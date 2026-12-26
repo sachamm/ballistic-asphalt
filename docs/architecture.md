@@ -707,3 +707,27 @@ outcomes and their retry behaviour are in docs/rules-sources.md.
 - Limits: no atomicity across documents, no compare-and-swap, a hook that
   strips a step's values but keeps its marker, and an owner deleting a marker
   on their own document.
+
+## Records keyed by data
+
+Foundry starts a nested object at every dot in an object key it saves in a
+document. It does so at any depth, inside a list, when the document is created,
+and under `ForcedReplacement` (checked on 14.371, issue #186). A record keyed
+by a uuid (`Actor.abc`) or an update path (`system.speed`) comes back nested
+and is never found under the key it was saved with.
+
+- In a document's data or flags, keep a record keyed by data as a list of
+  entries that name their key, as a field's contacts do
+  (`withFieldContact` in `module/rules/hazards.mjs`). A list also drops
+  removed entries, which a merged object keeps.
+- Where a record must stay an object, save it through `packKeys` and read it
+  through `unpackKeys` (`module/services/flag-keys.mjs`), as the hit store
+  does.
+- Plain ids (a Foundry document id, `randomID()`, a funds transaction id) hold
+  no dots and are safe as keys.
+- A world setting is saved as JSON text and keeps its keys, so the encounter,
+  the carried-obstacle store and the phase debris record may be keyed by uuid.
+  Copying part of one into a document needs the rules above.
+- The document doubles in `tests/support/gameplay-fixture.mjs` save as Foundry
+  does. Write a new double's saves with its `saveAsFoundry` or `mergePath`,
+  never by assigning the value to its path.

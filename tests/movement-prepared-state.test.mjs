@@ -11,7 +11,7 @@ async function fixture() {
   return {car,later,source,payload:{tokenUuid:source.uuid,phase:phaseKey(saved),kind:"straight",distance:1}};
 }
 function acknowledge(f) {
-  Object.assign(f.car.system.turnState,{spent:.25,maneuver:2,trace:[{x:1.75,y:5.75,rotation:0}],externalMarker:{"literal.key":["acknowledged",{preserve:true}]}});
+  Object.assign(f.car.system.turnState,{spent:.25,maneuver:2,trace:[{x:1.75,y:5.75,rotation:0}],externalMarker:{literal_key:["acknowledged",{preserve:true}]}});
   return structuredClone(f.car.system.turnState);
 }
 for(const stage of ["before capture","initial gathering","handling refresh","final gathering"])test(`ordinary Move retains the ${stage} turn state used by its final plan`,async()=>{

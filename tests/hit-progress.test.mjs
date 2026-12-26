@@ -8,9 +8,10 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {execute,migrateLegacyHitCutoff,registerGameplay,phaseKey,encounter} from "../module/services/gameplay.mjs";
 import {clearHitRecords,saveStopDetail,stopDetails,saveHitRecord} from "../module/services/hit-store.mjs";
+import {unpackKeys} from "../module/services/flag-keys.mjs";
 import {stepUpdate,itemChange} from "../module/services/component-hits.mjs";
 import {injurePerson} from "../module/services/medical.mjs";
-import {resetGameplay,driver,vehicle,token,command,gun,saved,setSaved,gm,owner,documents,scene,hooks,mergePath,roadDrawing} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,gun,saved,setSaved,gm,owner,documents,scene,hooks,mergePath,roadDrawing,expandKeys} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 const FLAG="ballistic-asphalt";
@@ -93,6 +94,18 @@ test("a step's saved plan keeps its dotted paths out of the stored keys, so a re
   assert.equal(plan.system,undefined,"and none was expanded");
   await next();
   assert.equal(b.system.armor.front.value,17,"the retry applies the damage once");assert.equal(saved.pending.length,0);
+});
+test("a plan saved split by an older build stops the retry, stays as it was, and can be discarded",async()=>{
+  const {b}=await setup();queue(frontHit(b,3));
+  const restore=fault(b,update=>"system.armor.front.value" in update,"cancel");
+  await stops(/was cancelled before it saved/);restore();
+  const hits=store().flags[FLAG].hits,key=Object.keys(hits)[0];
+  hits[key]=expandKeys(unpackKeys(hits[key]));
+  const old=structuredClone(hits[key]);assert.ok(old.results["plan:damage"].system.armor.front.value,"split as the older build left it");
+  await stops(/the target changed since this hit's plan was saved/);
+  assert.deepEqual(records()[key],old,"nothing of the old record is lost or rewritten");
+  assert.equal(b.system.armor.front.value,20,"no damage is applied");assert.equal(saved.pending.length,1);
+  await discard(key);assert.equal(saved.pending.length,0);
 });
 for(const step of ["damage","injury"])test(`a cancelled ${step} update keeps the hit pending with a GM note, and the retry applies it once`,async()=>{
   const {p,b}=await setup();queue(frontHit(b,25));const key=`${saved.id}:0`;

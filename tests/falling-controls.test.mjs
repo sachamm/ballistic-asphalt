@@ -12,7 +12,7 @@ import {maneuverRecord,evenOutRefusal} from "../module/services/evening-out.mjs"
 import {airborneFireModifier,airborneDropWasted} from "../module/rules/airborne.mjs";
 import {firingSurface} from "../module/services/shot-conditions.mjs";
 import {fallingSummary} from "../module/sheets/airborne-status.mjs";
-import {resetGameplay,driver,vehicle,token,command,gun,scene,saved,hooks,owner,Collection,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,gun,scene,saved,hooks,owner,Collection,RegionDocument,saveAsFoundry,expandKeys} from "./support/gameplay-fixture.mjs";
 
 class BaseSheet {
   constructor(){this.rendered=true;this.isEditable=true;this.form={};}
@@ -55,9 +55,9 @@ async function press(car,button,values={},{target=null,event=null,element=null}=
   sheet._permittedRecordNames=()=>new Set();
   let done;const settled=new Promise(resolve=>{done=resolve;});
   globalThis.ChatMessage={create:async data=>{
-    const card={id:`card${cards.length+1}`,flags:structuredClone(data.flags),content:data.content,
+    const card={id:`card${cards.length+1}`,flags:structuredClone(expandKeys(data.flags)),content:data.content,
       getFlag(scope,key){return this.flags[scope]?.[key];},
-      async update(patch){for(const [path,value] of Object.entries(patch)){if(path==="content")this.content=value;else this.flags["ballistic-asphalt"][path.split(".").at(-1)]=value;}if(["complete","failed","blocked"].includes(this.getFlag("ballistic-asphalt","status")))done();return this;}};
+      async update(patch){saveAsFoundry(this,patch);if(["complete","failed","blocked"].includes(this.getFlag("ballistic-asphalt","status")))done();return this;}};
     cards.push(card);
     // The card is created on the owner's client and resolved on the GM's.
     game.user=gm;hooks.createChatMessage(card,{},owner.id);return card;

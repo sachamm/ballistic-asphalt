@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The GM-only hit store: a flag on a hidden journal entry (default ownership none). That hides it from view; it is not a security boundary, since Foundry v14 sends every world document to every user. The encounter keeps only its id (hitStore); it holds the queue head's record alone, {hitId, actor, steps, inputs?, rolls?}, and writes go through a FIFO semaphore local to the resolving GM's client.
+import {packKeys,unpackKeys} from "./flag-keys.mjs";
 import {readEncounter,mutateEncounter} from "./encounter-store.mjs";
 import {isText,plain,pendingHitKey,RECONCILE,sameFacts} from "./component-hits.mjs";
 const ID="ballistic-asphalt",NONE=0;
@@ -22,16 +23,12 @@ function store() {
   if(!entry)throw missing();
   return entry;
 }
-// Foundry expands a dotted key inside a saved flag into nested objects, even under ForcedReplacement (14.371, checked
-// live for #186), and a step's plan is keyed by the paths it writes ("system.armor.front.value"). So record keys are
-// escaped on the way in and restored on the way out; a retry then reads the plan it saved, not a nested copy of it.
-const rekeyed=(value,rename)=>Array.isArray(value)?value.map(entry=>rekeyed(entry,rename)):plain(value)?Object.fromEntries(Object.entries(value).map(([key,entry])=>[rename(key),rekeyed(entry,rename)])):value;
-const packed=hits=>rekeyed(hits,key=>key.replace(/[%.]/g,char=>char==="."?"%2E":"%25"));
-const unpacked=hits=>rekeyed(hits,key=>key.replace(/%(2E|25)/g,(match,code)=>code==="2E"?".":"%"));
+// A step's plan is keyed by the paths it writes ("system.armor.front.value"), so record keys are escaped on the way in and
+// restored on the way out (flag-keys.mjs); a retry then reads the plan it saved, not a nested copy of it.
 // The saved records as the rest of this module reads them.
-const hitsOf=entry=>unpacked(entry.getFlag(ID,"hits"));
+const hitsOf=entry=>unpackKeys(entry.getFlag(ID,"hits"));
 async function write(entry,hits) {
-  const result=await entry.update({[`flags.${ID}.hits`]:new foundry.data.operators.ForcedReplacement(packed(hits))});
+  const result=await entry.update({[`flags.${ID}.hits`]:new foundry.data.operators.ForcedReplacement(packKeys(hits))});
   if(result===undefined)throw new Error("The hit store's update was cancelled (a hook or the server refused it); nothing was applied. The hit stays pending: advance again to retry, or discard the hit.");
 }
 const malformed=()=>new Error("The hit store's record for this hit is malformed; nothing was applied. The hit stays pending for GM review (discard the hit).");

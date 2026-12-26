@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,token,gun,command,scene,documents,hooks,gm,mergePath} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,gun,command,scene,documents,hooks,gm,mergePath,saveAsFoundry} from "./support/gameplay-fixture.mjs";
 import {worldSnapshot} from "./support/architecture-capture.mjs";
 import {registerGameplay,encounter,phaseKey} from "../module/services/gameplay.mjs";
 beforeEach(resetGameplay);
@@ -41,7 +41,7 @@ test("collision facing admission rejects the second invalid facing before dice o
 });
 test("blocked collision chat preserves actual impact dice and decision details without changing participants",async()=>{
   const {a,payload}=await collisionFixture({barrier:"b"}),before=worldSnapshot(),formulas=instrument(),writes=rejectWrites();registerGameplay();
-  const message={id:"decision-message",flags:{"ballistic-asphalt":{status:"pending",command:{version:1,action:"collision",actorUuid:a.uuid,payload:{...payload,phase:phaseKey(encounter())}}}},getFlag(scope,key){return this.flags[scope]?.[key];},async setFlag(scope,key,value){this.flags[scope][key]=value;},async update(changes){for(const [path,value]of Object.entries(changes))mergePath(this,path,value);}};
+  const message={id:"decision-message",flags:{"ballistic-asphalt":{status:"pending",command:{version:1,action:"collision",actorUuid:a.uuid,payload:{...payload,phase:phaseKey(encounter())}}}},getFlag(scope,key){return this.flags[scope]?.[key];},async setFlag(scope,key,value){mergePath(this,`flags.${scope}.${key}`,value);},async update(changes){saveAsFoundry(this,changes);}};
   hooks.createChatMessage(message,{},gm.id);
   for(let i=0;i<100&&["pending","running"].includes(message.getFlag("ballistic-asphalt","status"));i++)await new Promise(resolve=>setImmediate(resolve));
   assert.equal(message.getFlag("ballistic-asphalt","status"),"blocked");

@@ -5,7 +5,7 @@ import {PRESETS} from "../module/data/equipment.mjs";
 import {PORTABLE_EXTINGUISHER_CASES} from "./fixtures/classic-2014-portable-extinguisher.mjs";
 
 import {phaseStamp} from "../module/rules/hazards.mjs";
-import {documents,saved,scene,hooks,gm,owner,observer,Collection,Document,driver,vehicle,token,gun,command,retractableGuards,boardingFixture,phases,roadDrawing,resetGameplay,setSaved} from "./support/gameplay-fixture.mjs";
+import {documents,saved,scene,hooks,gm,owner,observer,Collection,Document,driver,vehicle,token,gun,command,retractableGuards,boardingFixture,phases,roadDrawing,resetGameplay,setSaved,mergePath} from "./support/gameplay-fixture.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 
 test("backpack storage persists timed access and prevents firing or removing packed weapons",async()=>{
@@ -2099,7 +2099,7 @@ test("a depleted front facing destroys its ram face",async()=>{
 test("authenticated command initiator is checked instead of trusting a claimed chat author",async()=>{
   const person=driver("Pilot"),car=vehicle("Car",person);game.actors.push(person,car);registerGameplay();
   const flags={status:"pending",command:{action:"build",actorUuid:car.uuid,payload:{}}};
-  const message={author:gm,getFlag:(scope,key)=>flags[key],setFlag:async(scope,key,value)=>{flags[key]=value;},update:async update=>{message.content=update.content;flags.status=update["flags.ballistic-asphalt.status"]??flags.status;}};
+  const message={author:gm,getFlag:(scope,key)=>flags[key],setFlag:async(scope,key,value)=>{mergePath(flags,key,value);},update:async update=>{message.content=update.content;flags.status=update["flags.ballistic-asphalt.status"]??flags.status;}};
   hooks.createChatMessage(message,{},observer.id);
   for(let i=0;i<10&&!["failed","complete"].includes(flags.status);i++)await new Promise(resolve=>setImmediate(resolve));
   assert.equal(flags.status,"failed");assert.equal(car.items.length,0);assert.match(message.content,/own/);
@@ -2113,7 +2113,7 @@ test("two registered GM clients with stale pending messages do not duplicate equ
   Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)}});
   try {
     const person=driver("Single setup");game.actors.push(person);registerGameplay();const first=hooks.createChatMessage;registerGameplay();const second=hooks.createChatMessage;
-    const messages=Array.from({length:2},()=>{const flags={status:"pending",command:{action:"setupPersonal",actorUuid:person.uuid,payload:{preset:"heavyPistol"}}};return {id:"shared-message",getFlag:(scope,key)=>flags[key],setFlag:async(scope,key,value)=>{flags[key]=value;},update:async update=>{flags.status=update["flags.ballistic-asphalt.status"]??flags.status;}};});
+    const messages=Array.from({length:2},()=>{const flags={status:"pending",command:{action:"setupPersonal",actorUuid:person.uuid,payload:{preset:"heavyPistol"}}};return {id:"shared-message",getFlag:(scope,key)=>flags[key],setFlag:async(scope,key,value)=>{mergePath(flags,key,value);},update:async update=>{flags.status=update["flags.ballistic-asphalt.status"]??flags.status;}};});
     first(messages[0],{},gm.id);second(messages[1],{},gm.id);for(let i=0;i<12;i++)await new Promise(resolve=>setImmediate(resolve));assert.equal(person.items.length,1);assert.equal(person.items[0].system.ammunition.value,8);
   }finally {
     if(oldNavigator)Object.defineProperty(globalThis,"navigator",oldNavigator);else delete globalThis.navigator;

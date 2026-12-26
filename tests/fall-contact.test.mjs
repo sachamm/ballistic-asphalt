@@ -27,14 +27,17 @@ test("a vehicle's height after each phase is the fall table's",()=>{
 });
 
 test("heights meet between the ground a counter stands on and its top",()=>{
-  const faller=feet=>({elevation:0,dropFeet:15,feet});
+  // Each mover is given a 3 ft height, so these check the geometry and not a body's height.
+  const faller=feet=>({elevation:0,dropFeet:15,feet,height:3});
   // Same saved elevation: the other counter is on the ground below.
   assert.equal(heightsMeet(faller(3),{elevation:0},3),false);assert.equal(heightsMeet(faller(2.9),{elevation:0},3),true);assert.equal(heightsMeet(faller(4),{elevation:0},5),true);
   // Saved elevations: the vehicle fell from 30 ft to ground at 15 ft.
-  const high={elevation:30,dropFeet:15,feet:6};
+  const high={elevation:30,dropFeet:15,feet:6,height:3};
   assert.equal(heightsMeet(high,{elevation:15},3),false);assert.equal(heightsMeet(high,{elevation:20},3),true);assert.equal(heightsMeet(high,{elevation:24},3),false);
   // Both falling, and one on the ground passing under one that falls.
-  assert.equal(heightsMeet(faller(9),{elevation:0,dropFeet:15,feet:10},3),true);assert.equal(heightsMeet({elevation:0},{elevation:0,dropFeet:15,feet:3},3),false);
+  assert.equal(heightsMeet(faller(9),{elevation:0,dropFeet:15,feet:10},3),true);assert.equal(heightsMeet({elevation:0,height:3},{elevation:0,dropFeet:15,feet:3},3),false);
+  // With no height given, a mover is as tall as the lowest class of vehicle, 3.75 ft.
+  assert.equal(heightsMeet({elevation:0},{elevation:0,dropFeet:15,feet:3},3),true);assert.equal(heightsMeet({elevation:0},{elevation:0,dropFeet:15,feet:3.75},3),false);
   // A Region's range; no saved top is unknown until the vehicle is down to its foot.
   assert.equal(heightMeetsRange(faller(9),{bottom:0,top:10}),true);assert.equal(heightMeetsRange(faller(10),{bottom:0,top:10}),false);
   assert.equal(heightMeetsRange(faller(2),{bottom:null,top:null}),null);
@@ -169,8 +172,9 @@ test("someone in cover on the way down is left to the GM",async()=>{
 });
 
 test("a jump follows the arc of its ramp: it clears what is under its middle and hits what it comes down on",async()=>{
-  // 50 mph from a 30 degree ramp: 3 inches, 5.8 ft up after one inch and after two.
-  const {car,counter}=await rig();parked(7,"Crossed");const person=walker(5.6,"Walker");
+  // 50 mph from a 30 degree ramp: 3 inches, 5.8 ft up after one inch and after two. A cycle (3.75 ft tall, half an
+  // inch long) under the middle is cleared: the car is at least 4.9 ft up while over it.
+  const {car,counter}=await rig();const crossed=parked(7,"Crossed");crossed.car.system.design.body="cycleMedium";Object.assign(crossed.counter,{height:0.5,y:675});const person=walker(5.6,"Walker");
   await command("start");await command("jumpTakeoff",car,{angle:30,tokenUuid:counter.uuid,type:"auto",sideA:"auto",sideB:"auto",opposite:"auto"});
   const first=await press(car,"move",straight());assert.equal(first.status,"complete",first.text);
   await next(car);const second=await press(car,"move",straight());assert.equal(second.status,"complete",second.text);
@@ -354,9 +358,9 @@ test("coming straight down past someone on a ledge hits them, though they are ab
 });
 
 test("the landing checks only the descent since the last move: someone it was already below is not hit",async()=>{
-  // Saved 30 ft up, falling 15 ft and moving every phase: it reaches its last spot 3.75 ft above the ground, below
-  // someone standing at 25 ft.
-  const {car,counter}=await rig();counter.elevation=30;const high=walker(4.5,"High");high.counter.elevation=25;
+  // Saved 30 ft up, falling 15 ft and moving every phase: it reaches its last spot 3.75 ft above the ground, its
+  // roof (5.6 ft more) always below someone standing at 28 ft.
+  const {car,counter}=await rig();counter.elevation=30;const high=walker(4.5,"High");high.counter.elevation=28;
   await fall(car,5);assert.equal(counter.y,300);assert.equal(high.hurt(),0);
   while(phaseStamp(saved)<phaseStamp(car.system.turnState.falling.impactAt))await next(car);
   assert.doesNotMatch(await command("fallImpact",car),/hits High/);assert.equal(high.hurt(),0);
