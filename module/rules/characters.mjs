@@ -122,6 +122,8 @@ export const CLIMBING_TASKS=Object.freeze({
   building4:Object.freeze({label:"Building, GM grade",modifier:-4}),
   building5:Object.freeze({label:"Building, GM grade",modifier:-5})
 });
+// The grade as text: "Tree, -1".
+export const climbGradeText=task=>CLIMBING_TASKS[task]?`${CLIMBING_TASKS[task].label}, ${CLIMBING_TASKS[task].modifier}`:String(task);
 export function climbingTask(task) {
   return CLIMBING_TASKS[choice(task,Object.keys(CLIMBING_TASKS),"climbing task")];
 }
