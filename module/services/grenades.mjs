@@ -41,6 +41,7 @@ import {applyFundsTransaction} from "./funds.mjs";
 import {GRENADE_FLIGHT_PHASES,grenadeFlightImpacts,recordGrenadeFlightCounters,resolveGrenadeFlightHistory} from "../rules/grenades.mjs";
 import {reasonedError,amendError} from "./gm-notice.mjs";
 import {savePerson,tryPerson,itemPatch} from "./person-update.mjs";
+import {beforeOperation,holdOperation} from "./personal-operations.mjs";
 import {recordCrewAction} from "./linked-deployments.mjs";
 import {blastFixedObstacles,recordedBlastRoll,recordedBlastPosition} from "./grenade-obstacles.mjs";
 import {grenadeItemRefusal,occupiedVehicleRefusal,vehicleThrowRefusal,vehicleTimerRefusal} from "../rules/grenade-readiness.mjs";
@@ -115,7 +116,7 @@ async function aimOnFoot(actor,payload,state,user,deps,check) {
   if(placed&&grenadeFirstImpact(origin,target,obstacles(scene,deps.tokenPose,null,blastLevels(levelOf(token)))))throw new Error("A solid object blocks placement into that adjacent square.");
   // Issue #229: the throw line is traced in 3D from a pedestrian's 5 ft.
   const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state,token,origin,target,climbed,height:firingHeight({pedestrian:true})});
-  const vision=personalVision(actor,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,tokenPose:deps.tokenPose}),modifiers={range:rangeModifier,skill:grenadeSkill(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})};
+  const vision=personalVision(actor,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,tokenPose:deps.tokenPose,firer:actor}),modifiers={range:rangeModifier,skill:grenadeSkill(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})};
   return {checked,token,scene,origin,target,placed,modifiers,lit};
 }
 export async function throwGrenade(actor,payload,state,user,deps) {
@@ -185,7 +186,7 @@ async function aimFromVehicle(actor,payload,state,user,deps,check) {
   if(!plan.inRange)throw new Error("Thrown grenades reach at most five inches.");
   // Issue #229: thrown from inside the vehicle, from half its height (#37).
   const crossed=groundTargetCloudDistance({scene,scale:shape.scale,roadZones:deps.roadZones,state,token,origin,target,height:firingHeight({vehicle:carrier})});
-  const vision=personalVision(actor,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:carrier.uuid,tokenPose:deps.tokenPose});
+  const vision=personalVision(actor,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:carrier.uuid,tokenPose:deps.tokenPose,firer:actor});
   const modifiers={range:plan.modifiers.range,vehicle:plan.modifiers.vehicle,skill:grenadeSkill(actor.system),maneuver:-(local.maneuver??0)||0,...(hazardInPhase(local)?{hazard:-hazardInPhase(local)}:{}),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)};
   // Thrown from a vehicle in flight: -2, as for its own weapons.
   const airborne=airborneFireModifier(local);if(airborne)modifiers.airborne=airborne;
@@ -235,9 +236,11 @@ const timerPlan=(item,payload,state)=>grenadeTimerSetting(state,{fuse:item.syste
 // One actor write records the operation and spends the firing action together.
 // Re-read it so a hook-cancelled update is reported rather than claimed.
 async function startTimerSetting(actor,item,plan,state,extra={}) {
-  await actor.update({"system.personalOperation":replace({kind:"grenadeSetting",owner:actor.uuid,encounter:state.id,item:item.id,delay:plan.delay,previous:plan.previous,at:plan.completesAt}),"system.lastFired":`${state.id}:${state.turn}`,...extra});
+  const operation={kind:"grenadeSetting",owner:actor.uuid,encounter:state.id,item:item.id,delay:plan.delay,previous:plan.previous,at:plan.completesAt},before=beforeOperation([actor]);
+  await actor.update({"system.personalOperation":replace(operation),"system.lastFired":`${state.id}:${state.turn}`,...extra});
   const recorded=actor.system.personalOperation??{};
   if(recorded.kind!=="grenadeSetting"||recorded.encounter!==state.id||recorded.item!==item.id||recorded.at!==plan.completesAt||recorded.delay!==plan.delay)throw new Error("The timer-setting action was not recorded; nothing changed.");
+  await holdOperation(before,operation,state);
 }
 export async function setGrenadeTimer(actor,payload,state,user,deps) {
   if(state.active&&actor?.type==="driver"&&!representedOnFoot(actor.system,state.participants.includes(actor.uuid)))return setTimerInVehicle(actor,payload,state,user,deps);
@@ -261,19 +264,17 @@ async function setTimerInVehicle(actor,payload,state,user,deps) {
   await startTimerSetting(actor,item,plan,state);
   return `${actor.name}: setting grenade timer in ${carrier.name}; completes in five phases without activating it.`;
 }
-export async function finishGrenadeSetting(actor,state,{reset=false}={}) {
-  const operation=actor.system.personalOperation??{};if(operation.kind!=="grenadeSetting")return;
-  if(!reset&&operation.encounter===state.id&&operation.at>phaseStamp(state))return;
+export async function finishGrenadeSetting(actor,operation) {
   let report,set=null;
   try {
-    if(reset||operation.encounter!==state.id||!controlsAvailable(actor.system))throw new Error("unfinished timer setting interrupted");
+    if(!controlsAvailable(actor.system))throw new Error("unfinished timer setting interrupted");
     const item=ready(actor,operation.item);if(item.system.grenadeFuse==="impact"||item.system.grenadeDelay!==operation.previous)throw new Error("the grenade fuse changed");
     set=item;report=`${actor.name}: timer now ${operation.delay} seconds; grenade remains inactive.`;
   }catch(error){report=`${actor.name}: timer setting cancelled; ${error.message}.`;}
   // The new timer and the finished operation in one update of the character, read back (#35). Unsaved, the setting is still recorded
   // and the next phase end tries it again.
-  const unsaved=await tryPerson(actor,{"system.personalOperation":replace({}),...(set?{items:[itemPatch(set,{"system.grenadeDelay":operation.delay})]}:{})},()=>!actor.system.personalOperation?.kind&&(!set||set.system.grenadeDelay===operation.delay));
-  return unsaved?`${actor.name}: the end of the timer setting ${unsaved}; ${reset?"it is still recorded on the character":"it stays pending and is tried again at the next phase end"}.`:report;
+  const unsaved=await tryPerson(actor,{"system.personalOperation":replace({}),...(set?{items:[itemPatch(set,{"system.grenadeDelay":operation.delay})]}:{})},()=>!actor.system.personalOperation?.encounter&&(!set||set.system.grenadeDelay===operation.delay));
+  return unsaved?{pending:`${actor.name}: the end of the timer setting ${unsaved}; it stays pending and is tried again at the next phase end.`}:report;
 }
 // What a grenade struck in flight, for the public landing report: never an internal id, and no name for a counter the
 // GM keeps hidden or one that has left the scene. Only arena walls have a name of their own.
@@ -779,7 +780,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   const crossed=groundTargetCloudDistance({scene,scale:shape.scale,roadZones,state,token:source,origin,target,height:firingHeight({mount:data.mount,vehicle:actor})});
   // The vehicle's infrared sight and radar help its launcher as they do its other weapons (Compendium 1990 pp. 89-90).
   const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)}),vision=personalVision(gunner,{night:state.nightCombat});vision.night=sensedNight(vision.night,sensors);
-  const lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:actor.uuid,tokenPose});lit.night=radarSight(lit.night,sensors);
+  const lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:actor.uuid,tokenPose,firer:gunner});lit.night=radarSight(lit.night,sensors);
   const computer=aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner.id,weapon,legacy:gunner.system.computer??0});
   const modifiers={
     range:range<1?4:-Math.floor(range/4),

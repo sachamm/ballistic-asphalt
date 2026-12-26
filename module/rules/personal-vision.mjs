@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // "infrared": infrared goggles (Compendium 1990 p. 46), which see by night as an infrared sight does.
-export const visionFeatures=profile=>({mask:["mask","combined"].includes(profile),goggles:["goggles","combined"].includes(profile),infrared:profile==="infrared"});
-// Goggles of either kind go over the eyes: one pair at a time.
-const slots=features=>({mask:features.mask,eyes:features.goggles||features.infrared});
+// "tinted": tinted goggles (Compendium 1990 p. 47), which darken under a searchlight as tinted windows do
+// (module/rules/searchlights.mjs). They give no night sight of their own.
+export const visionFeatures=profile=>({mask:["mask","combined"].includes(profile),goggles:["goggles","combined"].includes(profile),infrared:profile==="infrared",tinted:profile==="tinted"});
+// Goggles of any kind go over the eyes: one pair at a time.
+const slots=features=>({mask:features.mask,eyes:features.goggles||features.infrared||features.tinted});
 export const wornVision=person=>person.items.filter(item=>item.system.personal&&item.system.personalVision&&item.system.wearMode==="worn"&&item.system.durability.value>0);
+// Whether the person has working tinted goggles on.
+export const wearsTintedGoggles=person=>Boolean(person?.items)&&wornVision(person).some(item=>visionFeatures(item.system.personalVision).tinted);
 export const builtinMask=person=>person.system.bodyArmorType==="improved"&&person.system.bodyArmor.value>0;
 export function personalVision(person,{night=false,automatic=false}={}) {
   const gear=person&&!automatic?wornVision(person):[],built=person&&!automatic&&builtinMask(person),armor=built?person.items.find(item=>item.id===person.system.wornArmor):null;

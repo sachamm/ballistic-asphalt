@@ -17,6 +17,12 @@
   over an edge recorded before the setting changed finishes under the rules
   it began with. Worlds with the setting off play as before.
 
+- New personal equipment from the Compendium (p. 47): tinted goggles, $20.
+  Against a searchlight they protect their wearer as tinted windows protect
+  a car: the first turn of light has its full effect, and from the next turn
+  the wearer ignores it. While they are dark the wearer fires at 1 worse at
+  night. They cannot be worn with other goggles.
+
 - The mine thrower is no longer sold loaded with improved mines, plain or
   napalm: its page (Compendium 1990 p. 77) does not allow them. A thrower
   already carrying them keeps working as before.
@@ -50,6 +56,11 @@
 - Optional rule, off by default: people on foot can look for cover in open
   ground (AADA Atlas 4 p. 54). One die gives up to -4 to fire at them until they
   leave that square, and looking carefully slows them for the turn.
+
+- Unfinished reloads, grenade timers, medical kit changes, backpack access and
+  grenades taken from cargo are now kept in the GM's records, so editing a
+  character can't finish, change or cancel one. Their times are unchanged, and
+  an encounter already under way carries on.
 
 - Equipment has clearer names, such as "Machine gun", "Mine dropper" and "Roll
   cage", and every buy list shows the book and page after the name. A search
@@ -97,6 +108,12 @@
 - A climber's height now counts, as Sacha ruled on 2026-12-25. A vehicle or a
   runner hits a climber only if the climber's feet are below its top, and passes
   under otherwise. The height also counts for range, blasts, fire, smoke and gas.
+- The grenade launcher can go on a tripod. It is sold empty with its tripod
+  for $1,100, is loaded in firing order like the other launchers, and has its
+  own extra magazines. It fires from its character's sheet with the grenade
+  target fields. A tripod weapon fired from a vehicle now counts as a gunner's
+  shot for what a fight earns.
+
 - A tripod weapon, its battery or magazine, or a backpack laid down on the
   ground can no longer be used by someone up a climb, and one laid down at the
   top stays out of reach from below. A climber can't pick up a live grenade
@@ -1001,6 +1018,9 @@
   and in campaign retrofits, as the decoy already was. While an encounter runs,
   a weapon on automatic keeps its programmed magazine order, and its feed can
   be chosen by hand again once it is taken off automatic.
+- A climber can always come down. Someone below no longer stops them from
+  climbing or jumping down; they share the space and can step clear.
+
 - Searchlights now affect area sweeps, tripods and melee. A tracked target takes
   no darkness penalty from them, and an area sweep checks each pedestrian
   separately. A gunner in a blinded vehicle takes −10 on area sweeps and tripod

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {tripodItem,tripodMagazineItem,tripodBatteryItem,eligibleTripodPresets,tripodWeapon,tripodMagazine,TRIPOD_EXTRA_MAGAZINE_GE,TRIPOD_GUNSHIELD_MAX_POINTS,TRIPOD_GUNSHIELD_COST_PER_POINT,TRIPOD_GUNSHIELD_WEIGHT_PER_POINT,TRIPOD_GUNSHIELD_GE} from "../rules/personal-tripods.mjs";
+import {tripodItem,tripodMagazineItem,tripodBatteryItem,tripodLauncherItem,eligibleTripodPresets,tripodWeapon,tripodMagazine,TRIPOD_EXTRA_MAGAZINE_GE,TRIPOD_GUNSHIELD_MAX_POINTS,TRIPOD_GUNSHIELD_COST_PER_POINT,TRIPOD_GUNSHIELD_WEIGHT_PER_POINT,TRIPOD_GUNSHIELD_GE} from "../rules/personal-tripods.mjs";
 import {personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {buyListOrder} from "../rules/buy-list.mjs";
@@ -27,6 +27,7 @@ export function tripodRowContext({sheetId,person,item,items=[],state,actors=[],l
   const wearMode=battery?(item.system.wearMode==="worn"?"carried":"worn"):"",wearVerb=wearMode==="worn"?"Wear":"Take off";
   const wear=battery?tripodChangeBlocker({person,item,mode:wearMode,items,state}):null;
   const context={
+    tripodLauncher:weapon&&tripodLauncherItem(item),
     tripodWearMode:wearMode,tripodWearText:battery?`${wearVerb} tripod battery`:"",tripodWearLabel:battery?`${wearVerb} tripod battery: ${name}`:"",
     tripodWearUnavailable:wear?sentence(wear):"",tripodWearHelpId:wear?`${sheetId}-tripod-wear-unavailable-${id}`:"",tripodBurning:battery&&item.system.packBurning===true,
     tripod:weapon,tripodMagazine:magazine,tripodBattery:battery,tripodLabel:name,tripodPosition:position(item),
@@ -35,7 +36,8 @@ export function tripodRowContext({sheetId,person,item,items=[],state,actors=[],l
     tripodFireUnavailable:"",tripodFireHelpId:"",tripodReloads:false,tripodMagazines:[],tripodReloadUnavailable:"",tripodReloadHelpId:""
   };
   if(!weapon)return context;
-  if(state?.active) {
+  // A launcher has its own firing button and explanation (grenadeRowHelp).
+  if(state?.active&&!context.tripodLauncher) {
     const fire=tripodFireBlocker({person,weapon:item,items,state,actors});
     if(fire)Object.assign(context,{tripodFireUnavailable:sentence(fire),tripodFireHelpId:`${sheetId}-tripod-fire-unavailable-${id}`});
   }
@@ -43,7 +45,7 @@ export function tripodRowContext({sheetId,person,item,items=[],state,actors=[],l
     const reload=tripodReloadBlocker({person,weapon:item,items,state});
     // What a new magazine costs and weighs on the character, shown before the purchase buttons.
     let tripodMagazineNote="";
-    try{const magazine=tripodMagazine(item.system.personalProfile);tripodMagazineNote=`A loaded magazine holds ${magazine.system.ammunition.max} rounds, costs $${magazine.system.cost} to buy and is ${TRIPOD_EXTRA_MAGAZINE_GE} GE while carried.`;}catch{/* A profile with no magazine: the service refuses when sent. */}
+    try{const magazine=tripodMagazine(item.system.personalProfile);tripodMagazineNote=context.tripodLauncher?`A magazine holds ${magazine.system.ammunition.max} grenades, costs $${magazine.system.cost} empty and is ${TRIPOD_EXTRA_MAGAZINE_GE} GE while carried. Load it from its own row.`:`A loaded magazine holds ${magazine.system.ammunition.max} rounds, costs $${magazine.system.cost} to buy and is ${TRIPOD_EXTRA_MAGAZINE_GE} GE while carried.`;}catch{/* A profile with no magazine: the service refuses when sent. */}
     Object.assign(context,{
       tripodReloads:true,tripodMagazineNote,
       tripodMagazines:tripodReloadMagazines(item,items).map(entry=>({value:idOf(entry),label:`${nameOf(entry)} · ${entry.system.ammunition.value} rounds · ${position(entry)}`})),
@@ -61,7 +63,7 @@ export function tripodPurchaseContext({allowed=()=>true,labelOf=preset=>preset.n
   const offered=eligibleTripodPresets().filter(key=>allowed(PRESETS[key])).map(key=>[key,PRESETS[key]]);
   const tripodPresets=buyListOrder(offered,(_,key)=>personalLoadedPrice(tripodWeapon(key))).map(([key])=>{
     const item=tripodWeapon(key);
-    return {value:key,label:`${labelOf(PRESETS[key])} · ${item.system.ge} GE · $${personalLoadedPrice(item)}${(PRESETS[key].system.energyCost??0)>0?" · needs a tripod battery on foot":""}`};
+    return {value:key,label:`${labelOf(PRESETS[key])} · ${item.system.ge} GE · $${personalLoadedPrice(item)}${(PRESETS[key].system.energyCost??0)>0?" · needs a tripod battery on foot":""}${key==="grenadeLauncher"?" · grenades bought separately":""}`};
   });
   const tripodShields=Array.from({length:TRIPOD_GUNSHIELD_MAX_POINTS+1},(_,points)=>({value:points,label:points?`${points} point${points===1?"":"s"} · +$${points*TRIPOD_GUNSHIELD_COST_PER_POINT} · +${points*TRIPOD_GUNSHIELD_WEIGHT_PER_POINT} lb · +${TRIPOD_GUNSHIELD_GE} GE`:"No gunshield"}));
   return {tripodPresets,tripodShields};

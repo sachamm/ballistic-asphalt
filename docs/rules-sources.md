@@ -6047,6 +6047,25 @@ the GM, as for the hand-weapon power pack.
   - A hit outside an encounter makes no fire check. A battery destroyed while
     alight still burns its wearer until it is taken off.
 
+**The grenade launcher on a tripod (Issue #15, December 25, 2026).** Page 46
+lets a tripod hold up to two spaces of any vehicular weapon and leaves out only
+dropped weapons, so the two-space grenade launcher qualifies. It costs $1,100 on
+its tripod and is added empty. It is loaded, and fired, with the same commands as
+the hand-held launcher, but as a vehicle weapon on a tripod: ten grenades, the
+vehicle launcher's range and Gunner skill. On foot it must be deployed and beside
+the shooter; in a vehicle its tripod gunner fires it through one side. An extra
+magazine is $50, 15 lb and 2 GE plus the grenades put in it, and a reload moves
+grenades to the launcher in firing order. `tests/tripod-grenade-launcher.test.mjs`
+covers it. Details the page leaves open are ours.
+*Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
+- The launcher and its magazines are sold empty, and each grenade is paid for by
+  type, as for the vehicle's launcher.
+- From a vehicle it takes the vehicle's maneuver, hazard and crash penalties but
+  not the hand weapon's penalty for a moving vehicle, nor the one for a vehicle
+  in the air. Other tripod weapons are treated the same way.
+- Hand-held launcher clips do not fit it.
+
 `tests/tripod-battery.test.mjs` covers the battery. `tests/personal-tripods.test.mjs` covers
 pure rules, construction accounting and saved encounter workflows; sheet UI and
 live Foundry verification remain separate.
@@ -6325,9 +6344,9 @@ Commands and records:
   `operation:<carrier UUID>`. The carrier's `carriedObstacle` and
   `personalOperation` only mirror them for display: editing, forging or
   clearing a mirror can't create, speed up, complete or cancel anything, and a
-  mirror with no GM record is cleared. Other personal operations keep the
-  owner-trusted model pending a project decision. The store is written only
-  by the primary GM's serialised command queue.
+  mirror with no GM record is cleared. Other timed personal actions have
+  their own GM records; see "Timed personal actions" below. The store is
+  written only by the primary GM's serialised command queue.
 - Each write is read back; a write that throws after saving counts as saved,
   and a failed later write undoes earlier ones as far as they persisted. An
   operation is saved uncommitted and committed once the mirror saves, and its
@@ -6497,7 +6516,7 @@ Other falls use the same damage; see "Falling damage to people" below.
   them, as on the ground. Water, ditches and rubble below don't affect those steps. Leaving it means climbing down. This
   is how a fence is crossed: up, a step across, and down.
 - *Off the ground at all*, part of the way up or at the top, they can't board a vehicle, handle an obstacle or walk a cycle.
-- *The GM's* **Put on the ground** takes any climber down without a roll or damage.
+- *The GM's* **Put on the ground** is a correction: it takes any climber down without a roll or damage.
 - *Between encounters* no height is kept.
 - *No height on the map* refuses the climb before any roll. A Region saved with only a grade keeps working for the plain
   check.
@@ -6549,9 +6568,11 @@ as it was.
   of a climb but not part of the way up. A live grenade on the ground is out of a climber's reach. As with a climber, no
   height is kept after the encounter.
 - *Hit but awake*, a climber holds on.
-- *In the way.* A climb is refused, before any roll, if it would bring the climber into someone's space. After a fall
-  onto a person or a vehicle, anyone in the same space may step clear, or head away from its middle if one step
-  isn't enough.
+- *In the way.* A climb up is refused, before any roll, if it would bring the climber into someone's space. Nobody can
+  bar the way down: climbing or jumping down goes ahead, hurts nobody below, and leaves the two in the same space. As
+  after a fall onto a person or a vehicle, anyone there may then step clear, or head away from its middle if one step
+  isn't enough. If what they climbed is gone from the map, they jump down. So no climber waits for the GM (Sacha,
+  December 25, 2026: prefer automatic outcomes).
 
 **Not changed.** Vehicles, people and walls between two others still block a shot or shield from a blast at any height,
 except that a turret fires over shorter vehicles (#37), and a climber counts as tall as they stand there.
@@ -6584,10 +6605,11 @@ damage. The older numbers are not used.
   vehicle's does. Someone up a climb is above the ground's edges.
 - *Jumping down from a climb*, from any height reached. There is no check. The damage is that of a fall, but they land
   standing, as someone jumping from a vehicle may move the next turn (p. 45). It is the whole turn's movement and firing
-  action, and it is refused if someone is in the way below.
+  action.
 - *The GM's* **Fall from a height**, for anything the map doesn't show. The GM gives the feet. In an encounter the person
   lands prone and comes off any climb; between encounters only the injury is applied.
-- *Left to the GM:* walking a cycle over an edge, climbing up an edge from below, and dropping onto a vehicle.
+- *Not automatic yet (issue #621, with the reasons):* climbing up an edge from below, dropping onto a vehicle, and taking a
+  cycle over an edge, which is refused.
 
 **How it is saved.** The dice are rolled first and the facts are read again. The person's record is then written once, and
 the injury is queued in one save of the encounter, so it can't apply twice. If that save fails, the report tells the GM
@@ -6621,13 +6643,33 @@ The page says no more than the above.
   squares: two squares and one for an ordinary runner. Squares already moved this turn count, and a look that allows
   fewer is refused. Standing still allows the most careful look.
 - *It takes no firing action*, and they needn't lie down.
-- *The GM decides where there is anything to hide behind.* Recording any scene cover for a person, open ground included,
-  ends the cover they found.
+- *The die alone decides whether there is anything to hide behind.* The GM isn't asked. The GM's scene cover is a
+  correction afterwards: recording any for a person, open ground included, ends the cover they found.
 
 The die is rolled first, the facts are read again, and one confirmed write saves the result with its square. A new
 encounter starts without it.
 
 Pure rules: `module/rules/open-cover.mjs`. Service: `module/services/open-cover.mjs`. Tests: `tests/open-cover.test.mjs`.
+
+### Timed personal actions are held by the GM (issue #15)
+
+A reload, a grenade's timer, moving a medical kit or radio, backpack access and taking a grenade from cargo each take some
+phases. How long they take and what they do is unchanged. The record of an unfinished one used to be only on the
+character, where its owner could edit it. Now the world setting `personalOperations`, which only GMs can write, holds it,
+as `carriedObstacles` does for moving an obstacle.
+
+- The character's `personalOperation` is a copy, for display and for the checks that they are busy. Editing, forging or
+  clearing it can't start, speed up, change, finish or cancel anything. A changed copy is put back before the next command,
+  whoever gives it, and at the phase end. A copy with no GM record is cleared at the phase end, and the report says so.
+- An action starts once the GM's record is saved. If that fails, the character's copy, firing action and pace are put back.
+- At its phase end the record is taken out first, so an action never runs twice. If the character's update is then refused,
+  the record goes back and the next phase end tries again.
+- All of this runs on the active GM's client in its one command queue.
+- *Existing worlds.* An encounter already under way takes over the actions its characters show, once. Nothing else is
+  migrated, and a new encounter starts with none, as before.
+- As with all world data, players' clients receive the record. It is protected from their edits, not secret.
+
+Code: `module/services/personal-operations.mjs`. Tests: `tests/personal-operations.test.mjs`.
 
 ## Contests of skill
 
@@ -12704,6 +12746,41 @@ as the component `solarPanel`: $1,000, 100 lb, 2 spaces, 1 DP. Each number was r
 
 Saved worlds are unchanged: `panelDeploy` is a new field, empty on every existing item. Tests:
 `tests/solar-panel.test.mjs`.
+
+## Tinted goggles (#27)
+
+Source: Compendium, second edition (1990), p. 47. Hidden in a world until its GM allows the publication. Entered
+as the personal item `tintedGoggles`: $20, no grenade-equivalents. Each number was read from the page image. The
+page says they protect the wearer against searchlights as tinted windows do (p. 92; see "Light-reactive tinted
+windows"), and that they cannot be worn with light-intensifier goggles.
+
+**The rule.** `wearsTintedGoggles` in `module/rules/personal-vision.mjs`, `gogglesPolarized` in
+`module/rules/searchlights.mjs`, and `tintedGogglesDark` in `module/services/searchlights.mjs`.
+
+- The goggles use the runs of light that tinted windows use. For a wearer in a vehicle the light that counts is
+  the light on that vehicle; for a wearer on foot it is a light on the wearer.
+- In the turn the light first falls it has its full effect. From the next turn the wearer ignores the blinding:
+  the wearer's own fire, thrown grenades and searchlight work take no -10, and a wearer who is driving is not a
+  blinded driver. Everyone else in the vehicle is blinded as before.
+- The goggles stay dark until five turns after the last light. While they are dark, the wearer's own night
+  penalty is 1 worse, where there is one.
+- The searchlight's report names the wearers whose goggles darken or are dark.
+
+**Decisions.** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+
+- They go over the eyes, so they cannot be worn with infrared goggles either, nor with the mask that has
+  light-intensifier goggles built in. A plain gas mask can be worn with them.
+- They give no night sight of their own.
+- Goggles put on while a run of light is already counting are dark at once if the light began in an earlier turn.
+  The system does not record when a pair was put on.
+- Dark windows and dark goggles together cost 1 at night, not 2.
+- A searchlight cannot blind a person on foot in this system, so on foot the goggles only darken: a tracking
+  light on the wearer makes the wearer's night penalty 1 worse from the next turn. The page says "exactly like" the
+  windows, and the windows darken under any light.
+- Automatic fire is not the wearer's, so the goggles change nothing for it.
+- Paint on the goggles is handled as paint on any face equipment; it does not stop them darkening.
+
+Saved worlds are unchanged: `tinted` is a new value of an existing field. Tests: `tests/tinted-goggles.test.mjs`.
 
 ## Hand flare launcher (#27)
 

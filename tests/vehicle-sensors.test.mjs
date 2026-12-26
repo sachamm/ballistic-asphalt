@@ -59,7 +59,7 @@ test("a sensor left on for a trip draws power by the hour, rounded up",()=>{
 test("infrared goggles take away the wearer's night entry and go over the eyes like any goggles",()=>{
   const preset=PERSONAL_PRESETS.irGoggles;
   assert.deepEqual([preset.system.cost,preset.system.ge,preset.system.personalVision,preset.flags["ballistic-asphalt"].source],[750,1,"infrared",{publication:BOOK,page:46}]);
-  assert.deepEqual(visionFeatures("infrared"),{mask:false,goggles:false,infrared:true});
+  assert.deepEqual(visionFeatures("infrared"),{mask:false,goggles:false,infrared:true,tinted:false});
   const worn=(id,profile,extra={})=>({id,system:{personal:true,personalVision:profile,wearMode:"worn",durability:{value:1,max:1},...extra}});
   const person=items=>({items,system:{bodyArmor:{value:0}}});
   assert.equal(personalVision(person([worn("a","infrared")]),{night:true}).night,0);

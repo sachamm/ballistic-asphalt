@@ -8,7 +8,7 @@
 // authoritative; this never permits or blocks a command.
 import {conscious,controlsAvailable} from "./personal-effects.mjs";
 import {spendShot,rocketPodSize} from "./combat.mjs";
-import {tripodItem,tripodMagazineItem,tripodGearItem,chargedTripodBatteries} from "./personal-tripods.mjs";
+import {tripodItem,tripodMagazineItem,tripodGearItem,tripodLauncherItem,chargedTripodBatteries,TRIPOD_LAUNCHER_FIRE} from "./personal-tripods.mjs";
 import {takingOffBattery,batteryBackSwap} from "./personal-gear.mjs";
 import {beamPowerWorking} from "./equipment.mjs";
 import {personalLoad,personalClip} from "./personal-equipment.mjs";
@@ -170,6 +170,7 @@ export function tripodFireBlocker({person,weapon,items=[],state,actors=[]}) {
   }
   const data=weapon.system;
   if(!tripodItem(weapon))return blocker("Choose a tripod-mounted vehicular weapon.");
+  if(tripodLauncherItem(weapon))return blocker(TRIPOD_LAUNCHER_FIRE);
   if((data.quantity??1)!==1)return blocker("Use individual tripod weapon records.","Split grouped weapons into one record each.");
   if(foot&&data.wearMode!=="laidDown")return blocker("Deploy the tripod weapon before firing.","Use Deploy tripod; it takes this turn's firing action.");
   if(!foot&&(data.wearMode!=="carried"||data.storagePose?.scene))return blocker("Pick up this ground-deployed tripod before operating it from a vehicle.","Pick it up on foot, then board.");
