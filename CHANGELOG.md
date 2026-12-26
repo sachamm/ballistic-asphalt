@@ -30,6 +30,12 @@
 - A cycle that stops with nobody able to hold it up now falls over. Someone
   beside it can pick it up and restart it in 30 seconds (Classic p. 45),
   unless it rolled or is too damaged to ride.
+- Pulse infrared lasers (Compendium, 1990, p. 78): the five lasers with an
+  infrared version, the twin laser among them, can be bought with both
+  options, at two and a half times the laser's basic price.
+- The twin laser (Compendium, 1990, p. 78): two dice and six, dropping to one
+  die and two on its last point of durability. It is also sold as an infrared
+  and as a pulse laser. It needs the Compendium allowed in the world.
 - Armored coolers and small safes (Compendium, 1990, pp. 85-86): four cargo
   boxes with their own damage points, which a vehicle fire does not burn.
 - Remove the unfinished campaign command modules behind the retired "Campaign

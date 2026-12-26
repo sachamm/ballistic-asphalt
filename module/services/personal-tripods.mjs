@@ -2,6 +2,7 @@
 import {takingOffBattery,batteryBackSwap} from "../rules/personal-gear.mjs";
 import {tireWaterTargeting,pedestrianPosture,pedestrianInRubble} from "./terrain-regions.mjs";
 import {controlsAvailable,conscious,sightPenalty} from "../rules/personal-effects.mjs";
+import {damageFormula,cloudBonusLoss} from "../rules/twin-laser.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud,cloudSteps,headingsApproaching,onFootDamage,sustainedLimit,nextSustained,trainingRound} from "../rules/combat.mjs";
 import {softOnly,softReach,SOFT_NOTHING} from "../rules/soft-targets.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
@@ -394,15 +395,17 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     for (const attack of attacks) {
       // A training round's hit rolls and queues nothing.
       if (!attack.hit || training) continue;
-      const damage = await roll(data.damage);
-      const rolledAmount = energy ? beamThroughCloud({distance: crossedCloud, infrared: data.infrared, damage: damage.total, dice: damage.dice.length}).damage : damage.total;
+      // A twin laser on its last point of durability fires one tube (Compendium 1990 p. 78).
+      const formula = damageFormula(data);
+      const damage = await roll(formula);
+      const rolledAmount = energy ? beamThroughCloud({distance: crossedCloud, infrared: data.infrared, damage: damage.total, dice: damage.dice.length, bonusLoss: cloudBonusLoss(data)}).damage : damage.total;
       const amount = person ? onFootDamage(Math.max(1, rolledAmount), data) : rolledAmount;
       // A weapon that harms only people and tires does nothing to armor or any other part (Compendium 1990 p. 76).
       const hitSidecar = amount > 0 && sidecarSplit && wholeCycleSidecarSplit((await roll("1d6")).total) === "sidecar";
       const reach = softOnly(data) ? softReach({pedestrian: Boolean(person), tire: tire !== undefined, cycle: !person && isCycleBody(target.actor.system.design?.body ?? ""), sidecar: hitSidecar, part: part === "turret"}) : "all";
-      if (reach === "none") {damageRolls.push(`${data.damage} [${damage.dice.join(", ")}] = ${damage.total}: ${SOFT_NOTHING}`); continue;}
+      if (reach === "none") {damageRolls.push(`${formula} [${damage.dice.join(", ")}] = ${damage.total}: ${SOFT_NOTHING}`); continue;}
       totalDamage += amount;
-      damageRolls.push(`${data.damage} [${damage.dice.join(", ")}] = ${damage.total}`);
+      damageRolls.push(`${formula} [${damage.dice.join(", ")}] = ${damage.total}`);
       if (amount > 0) {
         hits.push({
           actorUuid: target.actor.uuid,

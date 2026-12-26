@@ -175,6 +175,9 @@ Object.assign(PRESETS, {
   // fire modifier. They have no infrared version (p. 78).
   xrayLaser: compendiumWeapon(78,"Four-die X-ray beam",7,"4d6",15000,750,3,3,0,0,0,{kind: "laser",energyCost: 4,areaEffect: true}),
   heavyXrayLaser: compendiumWeapon(78,"Five-die X-ray beam",7,"5d6",20000,1500,5,3,0,0,0,{kind: "laser",energyCost: 5,areaEffect: true}),
+  // The twin laser (p. 78): two tubes in one mount. At its last point of durability one tube is gone and it does
+  // one die and two (twin-laser.mjs). Its fire modifier is from the table on p. 31.
+  twinLaser: compendiumWeapon(78,"Twin beam",6,"2d6+6",10000,750,2,3,0,0,0,{kind: "laser",energyCost: 3,fireModifier: 1,areaEffect: true,twin: true}),
   // Flame clouds (p. 79; fire table p. 31): the cloud lights a phase after it is laid and burns two turns.
   // Chaff dispensers (pp. 79-80): a cloud of foil that spoils radar-directed fire for one second (rules/chaff.mjs).
   chaff: compendiumWeapon(79,"Chaff dispenser",7,"0",300,25,1,2,10,10,2,{kind: "chaff",mount: "rear"}),
@@ -288,17 +291,32 @@ PRESETS.radarDetector = {name:"Radar detector",type:"component",flags:{"ballisti
 // (rules/automatic-targeting.mjs). The unit's price grows by $1,000 for each weapon or linked set connected to it.
 // Compendium p. 78: the pulse option for a laser. Half as much again on the laser's price, the same weight, one more
 // point of damage for each die, no area effect, and it cannot guide rockets (laser-guidance.mjs).
-export const PULSE_LASERS = Object.freeze(["lightLaser","mediumLaser","laser","heavyLaser","xrayLaser","heavyXrayLaser"]);
+// The twin laser keeps its six and gains a point for each of its two dice: the page's own 2d+8.
+export const PULSE_LASERS = Object.freeze(["lightLaser","mediumLaser","laser","heavyLaser","xrayLaser","heavyXrayLaser","twinLaser"]);
 for (const key of PULSE_LASERS) {
-  const preset = structuredClone(PRESETS[key]),dice = Number(/^(\d+)d6$/.exec(preset.system.damage)[1]);
+  const preset = structuredClone(PRESETS[key]),[,dice,bonus = 0] = /^(\d+)d6(?:\+(\d+))?$/.exec(preset.system.damage).map(value => Number(value ?? 0));
   preset.name = `Pulse ${preset.name.toLowerCase().replace("x-ray","X-ray")}`;
   preset.flags = {"ballistic-asphalt":{source:{publication:COMPENDIUM,page:78}}};
   preset.system.cost *= 1.5;
-  preset.system.damage = `${dice}d6+${dice}`;
+  preset.system.damage = `${dice}d6+${dice + bonus}`;
   preset.system.areaEffect = false;
   preset.system.pulse = true;
   PRESETS[`pulse${key[0].toUpperCase()}${key.slice(1)}`] = preset;
 }
+// Pulse and infrared together (p. 78). Sacha's ruling, December 25, 2026: the two options add, so the laser costs
+// two and a half times its basic price. Only the lasers that have an infrared version.
+export const PULSE_INFRARED_LASERS = Object.freeze(["lightLaser","mediumLaser","laser","heavyLaser","twinLaser"]);
+for (const key of PULSE_INFRARED_LASERS) {
+  const name = `${key[0].toUpperCase()}${key.slice(1)}`,preset = structuredClone(PRESETS[`pulse${name}`]);
+  preset.name = `Pulse infrared ${PRESETS[key].name.toLowerCase()}`;
+  preset.system.cost = PRESETS[key].system.cost * 2.5;
+  preset.system.infrared = true;
+  PRESETS[`pulseInfrared${name}`] = preset;
+}
+// The infrared twin laser (p. 78): twice the price, as for the other infrared lasers.
+PRESETS.infraredTwinLaser = structuredClone(PRESETS.twinLaser);
+PRESETS.infraredTwinLaser.name = "Infrared twin beam";
+Object.assign(PRESETS.infraredTwinLaser.system,{cost:PRESETS.twinLaser.system.cost * 2,infrared:true});
 PRESETS.atadLaser = {name:"Automatic targeting unit, laser sensors",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:87}}},system:{kind:"atad",sensor:"laser",cost:4000,weight:0,spaces:0,repairClass:"computer",durability:{value:1,max:1}}};
 PRESETS.atadRadar = {name:"Automatic targeting unit, radar sensors",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:87}}},system:{kind:"atad",sensor:"radar",cost:4000,weight:0,spaces:0,repairClass:"computer",durability:{value:1,max:1}}};
 PRESETS.iff = {name:"Friend-or-foe identifier",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"iff",cost:200,weight:0,spaces:0,repairClass:"computer",durability:{value:1,max:1}}};

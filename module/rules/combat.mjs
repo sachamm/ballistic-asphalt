@@ -9,12 +9,14 @@ export function cloudSteps(distance = 0) {
   return Math.ceil(Math.max(0, distance - 1e-9) / 0.5);
 }
 
-export function beamThroughCloud({distance = 0, infrared = false, damage = 0, dice = 0}) {
+// `bonusLoss`: further points an infrared beam loses for each step (the twin laser, Compendium 1990 p. 78).
+export function beamThroughCloud({distance = 0, infrared = false, damage = 0, dice = 0, bonusLoss = 0}) {
   nonnegative(distance, "Cloud distance");
   finite(damage, "Beam damage", {min: 0, integer: true});
   finite(dice, "Damage dice", {min: 0, integer: true});
   const segments = cloudSteps(distance);
-  const reduction = infrared ? segments * dice : 0;
+  finite(bonusLoss, "Bonus loss", {min: 0, integer: true});
+  const reduction = infrared ? segments * (dice + bonusLoss) : 0;
   return {blocked: !infrared && distance > 1e-9, reduction, damage: Math.max(0, damage - reduction)};
 }
 
