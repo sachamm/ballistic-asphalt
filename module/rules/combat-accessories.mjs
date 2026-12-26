@@ -44,8 +44,8 @@ export const ejectorLoaded=item=>item.type==="weapon"&&item.system.ammoEjector&&
   magazineFeeds(item.system).some(feed=>feed.ammunition.value>0);
 export const ejectable=item=>ejectorLoaded(item)&&item.system.durability.value>0;
 export function emptyFeeds(data) {
-  return {"system.ammunition.value":0,"system.rounds":[],
-    "system.magazines":(data.magazines??[]).map(feed=>({...feed,ammunition:{...feed.ammunition,value:0},rounds:[]}))};
+  return {"system.ammunition.value":0,"system.rounds":[],"system.burstRanges":[],
+    "system.magazines":(data.magazines??[]).map(feed=>({...feed,ammunition:{...feed.ammunition,value:0},rounds:[],burstRanges:[]}))};
 }
 
 const active=(item,kind)=>item.system.kind===kind&&item.system.location!=="cargo"&&item.system.durability.value>0;

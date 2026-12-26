@@ -429,7 +429,7 @@ PRESETS.hazardDetector={name:"Environmental detector",type:"component",flags:{"b
   system:{kind:"hazardDetector",weight:0,spaces:0,cost:500,durability:{value:1,max:1}}};
 const laserSource=()=>({"ballistic-asphalt":{source:{publication:HELL,page:76}}});
 PRESETS.laserCodec={name:"Laser communications computer",type:"component",flags:laserSource(),
-  system:{kind:"laserCodec",requiresPlant:true,weight:0,spaces:0,cost:3000,durability:{value:1,max:1}}};
+  system:{kind:"laserCodec",repairClass:"computer",requiresPlant:true,weight:0,spaces:0,cost:3000,durability:{value:1,max:1}}};
 PRESETS.laserReceiver={name:"Laser communications receiver",type:"component",flags:laserSource(),
   system:{kind:"laserReceiver",mount:"front",weight:0,spaces:0,cost:200,durability:{value:1,max:1}}};
 PRESETS.commLaser={name:"Communications laser",type:"weapon",flags:laserSource(),

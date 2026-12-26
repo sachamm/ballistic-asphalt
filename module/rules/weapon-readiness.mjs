@@ -5,6 +5,7 @@ import {electronicsPower} from "./laser-reserve.mjs";
 // the vehicle, the weapon and the current turn. Target, gunner, arc, range,
 // line of fire and unfinished movement are checked when the command is sent.
 // The service stays authoritative; this never permits or blocks a command.
+import {navalLauncher,NAVAL_LAUNCH_ONLY} from "./naval-ordnance.mjs";
 import {coverClosed,COVER_BLOCK,requireOpenCover} from "./weapon-covers.mjs";
 import {spendShot,rocketPodSize} from "./combat.mjs";
 import {ammunitionSupply} from "./ammunition.mjs";
@@ -27,6 +28,7 @@ export function vehicleWeaponFireBlocker({weapon,items=[],vehicle,state}) {
   if(data.personal)return blocker("Fire hand weapons from their character's personal loadout.","Use Fire personal weapon on the carrying character's sheet.");
   if(data.location==="cargo")return blocker("Install this weapon before firing it.","Install it in a weapon mount between encounters.");
   if((data.quantity??1)!==1)return blocker("Split grouped weapons into individual records before firing them.","Each installed weapon needs its own record.");
+  if(navalLauncher(data))return blocker(NAVAL_LAUNCH_ONLY);
   if(data.kind==="grenadeLauncher")return blocker("Use the grenade launcher firing action to launch mixed grenade rounds.");
   if(data.onSidecar&&(!vehicle.design?.sidecar||!vehicle.sidecar?.attached))return blocker("A detached sidecar's weapons cannot fire.","Only weapons on an attached sidecar can fire.");
   if(coverClosed(data))return blocker(COVER_BLOCK);
@@ -61,6 +63,7 @@ function shotRemedy(message,data,energy) {
 export function vehicleWeaponAutomaticBlocker({weapon,state}) {
   const data=weapon.system;
   if(!data.automatic)try{requireOpenCover(data,state);}catch(error){return blocker(error.message);}
+  if(navalLauncher(data)&&!data.automatic)return blocker(NAVAL_LAUNCH_ONLY);
   if(data.pintle&&!data.automatic)return blocker("Fire the standing mount by hand.");
   if(isTurretMount(data.mount)&&!data.automatic)return blocker("A turret cannot use automatic fire.","Fire this weapon by hand instead.");
   return null;

@@ -126,10 +126,10 @@ export const WEIGHTED_KEEL_DRAFT_ADD = 0.5;
 
 // Effective draft in tabletop inches (pp. 24, 68).
 // Raised hydrofoils lift the hull clear of the water (draft 0); lowered hydrofoils add 1/4".
-export function boatDraft(body, {hydrofoils = false, foilsRaised = false, weightedKeel = false} = {}) {
+export function boatDraft(body, {hydrofoils = false, foilsRaised = false, externalKeel = false, weightedKeel = false} = {}) {
   choice(body, Object.keys(BOAT_BASE_DRAFT), "watercraft body");
   if (hydrofoils && foilsRaised) return 0;
-  return BOAT_BASE_DRAFT[body] + (hydrofoils ? HYDROFOIL_DRAFT_ADD : 0) + (weightedKeel ? WEIGHTED_KEEL_DRAFT_ADD : 0);
+  return BOAT_BASE_DRAFT[body] + (externalKeel ? (body === "yacht" ? 0.75 : 0.5) : 0) + (hydrofoils ? HYDROFOIL_DRAFT_ADD : 0) + (weightedKeel ? WEIGHTED_KEEL_DRAFT_ADD : 0);
 }
 
 // Land-body equivalence for turrets, rocket platforms, and weapon pods (p. 67).
@@ -367,6 +367,7 @@ export function boatDesign({
   hydrofoilArmor = 0,
   hydrofoilMetal = 0,
   twinHull = false,
+  externalKeel = false,
   weightedKeel = false,
   oars = 0,
   rowers = null,
@@ -445,6 +446,7 @@ export function boatDesign({
 
   // Hydrofoils, twin-hull, weighted keel, oars, spoiler (pp. 67-68).
   if (hydrofoils && twinHull) errors.push("Twin-hull cannot be combined with hydrofoils.");
+  if (externalKeel && ["rowboat","dinghy"].includes(body)) errors.push("An external keel requires at least a speedboat.");
   if (weightedKeel && (body === "rowboat" || body === "dinghy")) errors.push("A weighted keel cannot be fitted to a rowboat or dinghy.");
   if (oars > 0 && !canUseOars) errors.push("Oars can only be carried on rowboats and dinghies.");
   if (spoiler && (body === "cruiser" || body === "yacht")) errors.push("A spoiler can only be mounted on speedboats and smaller boats.");
@@ -538,8 +540,8 @@ export function boatDesign({
   if (foilArmorWeight > HYDROFOIL_SPEC.maxArmorWeight) errors.push("Hydrofoil armor cannot exceed 40 lbs.");
 
   const twinCost = twinHull ? baseCost * TWIN_HULL_SPEC.costFactor : 0;
-  const keelCost = weightedKeel ? baseCost * WEIGHTED_KEEL_SPEC.costFactor : 0;
-  const keelWeight = weightedKeel ? maxLoad * WEIGHTED_KEEL_SPEC.maxLoadWeightFactor : 0;
+  const keelCost = (weightedKeel ? baseCost * WEIGHTED_KEEL_SPEC.costFactor : 0) + (externalKeel ? baseCost / 10 : 0);
+  const keelWeight = (weightedKeel ? maxLoad * WEIGHTED_KEEL_SPEC.maxLoadWeightFactor : 0) + (externalKeel ? baseWeight / 10 : 0);
 
   const accessoryCost =
     bilgePumps * BOAT_EQUIPMENT.bilgePump.cost +
@@ -584,7 +586,7 @@ export function boatDesign({
   if (weight > maxLoad) errors.push("Maximum boat load exceeded.");
   if (usedSpaces > spaces) errors.push("Boat interior space exceeded.");
 
-  // Handling class (pp. 65-68): only twin-hull, 2 propellers, jet drive, or raised hydrofoils change HC.
+  // Compendium pp. 65–68 and Catalog from Hell p. 126. A foil-borne hull loses the external keel modifiers.
   const baseHandlingClass = baseHC + (twinHull ? TWIN_HULL_SPEC.handlingBonus : 0) + (jetDrive ? JET_DRIVE.handlingBonus : propCount === 2 ? 1 : 0);
   const foilHandlingClass = hydrofoils ? baseHandlingClass + HYDROFOIL_SPEC.handlingBonus : baseHandlingClass;
 
@@ -602,9 +604,10 @@ export function boatDesign({
   }
   if (perf.acceleration === 0) errors.push("Insufficient power to move this boat.");
 
-  const topSpeedFoils = hydrofoils && !unpowered && perf.topSpeed >= HYDROFOIL_LIFT_SPEED
+  const hullSpeed = Math.max(0,perf.topSpeed - (externalKeel ? 10 : 0));
+  const topSpeedFoils = hydrofoils && !unpowered && hullSpeed >= HYDROFOIL_LIFT_SPEED
     ? boatTopSpeed(power, weight, {gas, jetDrive, hydrofoilsRaised: true, streamlined, underwaterTurretDrag: drag})
-    : perf.topSpeed;
+    : hullSpeed;
 
   return {
     body,
@@ -615,17 +618,17 @@ export function boatDesign({
     usedSpaces,
     cargoSpaces,
     cargoUsed: Math.min(cargoSpaces, cargoUsed + passengers),
-    handlingClass: baseHandlingClass,
-    foilHandlingClass,
+    handlingClass: baseHandlingClass - Number(externalKeel),
+    foilHandlingClass: foilHandlingClass - Number(!hydrofoils && externalKeel),
     plantDP,
     propellers: propCount,
     propellerDP: propDP,
     jetDrive,
     hydrofoilDP: hydrofoils ? (metalHydrofoils ? HYDROFOIL_SPEC.metalDp : HYDROFOIL_SPEC.dp) : 0,
-    draft: boatDraft(body, {hydrofoils, foilsRaised: false, weightedKeel}),
-    draftRaised: boatDraft(body, {hydrofoils, foilsRaised: true, weightedKeel}),
+    draft: boatDraft(body, {hydrofoils, foilsRaised: false, externalKeel, weightedKeel}),
+    draftRaised: boatDraft(body, {hydrofoils, foilsRaised: true, externalKeel, weightedKeel}),
     acceleration: perf.acceleration,
-    topSpeed: perf.topSpeed,
+    topSpeed: hullSpeed,
     topSpeedFoils,
     ...(engine ? {mpg: engine.mpg} : electric ? {powerUnits: BOAT_BATTERY_UNITS} : heli ? {powerUnits: HELI_BATTERY_UNITS} : {powerUnits: 0}),
     validPlaces,
@@ -836,11 +839,11 @@ export const BOAT_HAZARDS = Object.freeze({
 
 // ---- Running Aground & Scraping Bottom (pp. 24-25) ----
 
-export function boatGroundingCheck({body, waterDepth, speed, bottom = "soft", hydrofoils = false, foilsRaised = false, weightedKeel = false, hardScrapeDie = null, propDamageDie = null, jetDrive = false} = {}) {
+export function boatGroundingCheck({body, waterDepth, speed, bottom = "soft", hydrofoils = false, foilsRaised = false, externalKeel = false, weightedKeel = false, hardScrapeDie = null, propDamageDie = null, jetDrive = false} = {}) {
   choice(bottom, ["soft", "hard"], "bottom type");
   nonnegative(waterDepth, "Water depth");
   nonnegative(speed, "Speed");
-  const draft = boatDraft(body, {hydrofoils, foilsRaised, weightedKeel});
+  const draft = boatDraft(body, {hydrofoils, foilsRaised, externalKeel, weightedKeel});
   if (waterDepth > draft + 1e-9) return {status: "clear", draft, hazard: 0, speedAfter: speed, takesSideswipe: false, propDamaged: false};
   if (Math.abs(waterDepth - draft) <= 1e-9) {
     const hazard = bottom === "hard" ? BOAT_HAZARDS.hardBottom : BOAT_HAZARDS.softBottom;
@@ -1063,11 +1066,13 @@ export const TORPEDO_RULES = Object.freeze({
   wireCost: 200
 });
 
-export function torpedoSpec(type, {highVelocity = false, homing = false, wireGuided = false, armorPiercing = false} = {}) {
+export function torpedoSpec(type, {highVelocity = false, homing = false, wireGuided = false, laserGuided = false, armorPiercing = false} = {}) {
   const [baseCost, baseWeight, spaces, dp, baseDamage, baseSpeed] = TORPEDO_TYPES[choice(type, Object.keys(TORPEDO_TYPES), "torpedo type")];
   // High-velocity doubles base cost BEFORE homing, wire guidance, or proximity fuses (p. 78).
   // Armor-piercing warhead costs 1.5x and adds +1 per die of damage with no burst (p. 80).
   let cost = baseCost * (highVelocity ? 2 : 1) * (armorPiercing ? 1.5 : 1);
+  if (laserGuided && homing) throw new Error("A homing torpedo cannot follow a laser.");
+  if (laserGuided) cost += 200;
   if (homing) cost += TORPEDO_RULES.homingCost;
   if (wireGuided) cost += TORPEDO_RULES.wireCost;
   const weight = Math.round(baseWeight * (homing ? TORPEDO_RULES.homingWeightFactor : 1));
@@ -1085,6 +1090,7 @@ export function torpedoSpec(type, {highVelocity = false, homing = false, wireGui
     highVelocity,
     homing,
     wireGuided,
+    ...(laserGuided ? {laserGuided:true} : {}),
     armorPiercing,
     canDropFromAircraft: !wireGuided
   };
@@ -1167,6 +1173,7 @@ export const builtBoat = design => isWaterBody(design?.body) ? {
   hydrofoils: Boolean(design.hydrofoils),
   metalHydrofoils: Boolean(design.metalHydrofoils),
   twinHull: Boolean(design.twinHull),
+  ...(design.externalKeel ? {externalKeel:true} : {}),
   weightedKeel: Boolean(design.weightedKeel)
 } : {boatTop: "none", boatDeck: false, jetDrive: false, hydrofoils: false, metalHydrofoils: false, twinHull: false, weightedKeel: false};
 
