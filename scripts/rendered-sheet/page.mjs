@@ -38,6 +38,8 @@ export function sheetPages(handlebarsDir) {
   .window-content{flex:1 1 auto;}
   ${hostSized?".application{max-width:calc(100vw - 1rem);max-height:calc(100dvh - 1rem);}.window-content{min-height:0;overflow-y:auto;}":""}
   .application :is(input,select,textarea){font:inherit;color:${host.text};background:${host.field};border:1px solid ${host.border};}
+  .application .form-group{display:flex;flex-wrap:nowrap;align-items:center;gap:0.5rem;}
+  .application .form-group[hidden]{display:none;}
   .application button{font:inherit;}
   </style><style>${css}</style></head>
   <body class="theme-${theme}" data-host data-host-colors="${Object.values(host).join("|")}"><div class="application ${classes} theme-${theme}" data-host>
