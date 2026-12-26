@@ -89,6 +89,7 @@ test("in play a shell needs no target, rolls nothing, and removes the night entr
   for(const target of [near,far])assert.equal(searchlightConditions(saved,{night:-3,targetActorUuid:target.actor.uuid,targetToken:target}).night,0);
   assert.equal(searchlightConditions(saved,{night:-3,scene}).night,0,"a ground square");
   assert.equal(searchlightConditions(saved,{night:-3}).night,-3,"no scene, no light");
+  assert.equal(searchlightConditions({...saved,firingWeather:"rain"},{night:-3,scene}).night,-2,"the rain's entry stays, as by day");
   const thrown=grenadeSearchlight(saved,{scene,point:{x:10,y:1},night:-3});
   assert.equal(thrown.night,0);assert.match(grenadeLightNote(thrown),/illumination shell: no night penalty/);
   await assert.rejects(command("attack",a,{itemId:launcher.id,person:p.id}),/./,"one shot a turn");

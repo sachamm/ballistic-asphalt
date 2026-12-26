@@ -1736,13 +1736,13 @@ function recordSheet(Base) {
       if(["meleeAttack","personalAttack","fireTripod","usePortableExtinguisher","collision","cycleBladePass","door","board","disembark","changeDriver","jumpFromVehicle","startVehicle","stopVehicle"].includes(action))return true;
       if(action!=="attack"||payload.targetType==="ground")return false;
       const selected=this.document.items?.get(payload.itemId);
-      // An illumination shell has no target (Compendium 1990 p. 77).
-      if(selected?.type==="weapon"&&selected.system.areaLight===true&&(!selected.system.link||payload.single))return false;
+      // A dropped weapon has no target, and neither has an illumination shell (Compendium 1990 p. 77).
+      const aimedAt=item=>!DROPPED_KINDS.includes(item?.system.kind)&&item?.system.areaLight!==true;
       // A mixed link (Classic p. 57) is read with its mechanisms, as the service reads it;
       // only its weapons decide whether a map target is needed.
-      if(LINK_KINDS.includes(selected?.system.kind))return linkedWeapons(this.document.items.contents,selected.id,{trike:vehicleFamily(this.document.system.design.body)==="trike",operational:true,aimedWeaponId:payload.aimedWeaponId,withMechanisms:isMixedLink(this.document.items.contents,selected.id)}).weapons.some(item=>!DROPPED_KINDS.includes(item.system.kind));
-      if(selected?.type==="weapon"&&selected.system.link&&!payload.single)return this.document.items.filter(item=>item.type==="weapon"&&item.system.link===selected.system.link).some(item=>!DROPPED_KINDS.includes(item.system.kind));
-      return !DROPPED_KINDS.includes(selected?.system.kind);
+      if(LINK_KINDS.includes(selected?.system.kind))return linkedWeapons(this.document.items.contents,selected.id,{trike:vehicleFamily(this.document.system.design.body)==="trike",operational:true,aimedWeaponId:payload.aimedWeaponId,withMechanisms:isMixedLink(this.document.items.contents,selected.id)}).weapons.some(aimedAt);
+      if(selected?.type==="weapon"&&selected.system.link&&!payload.single)return this.document.items.filter(item=>item.type==="weapon"&&item.system.link===selected.system.link).some(aimedAt);
+      return aimedAt(selected);
     }
     // Why a pick-up has no obstacle: with none offered, the availability
     // explanation shown on the sheet; otherwise a neutral prompt, naming a
