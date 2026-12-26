@@ -50,6 +50,7 @@ import {loadRounds} from "./mixed-loads.mjs";
 import {ammunitionSupply,consumeAmmunition,firingRound} from "../rules/ammunition.mjs";
 import {firedData,firedRecord} from "../rules/mixed-loads.mjs";
 import {damageFormula,cloudBonusLoss,shotPower} from "../rules/twin-laser.mjs";
+import {weaponPower,powerShort,powerDrainUpdate,drawRefusal} from "../rules/shot-draw.mjs";
 import {characterAction} from "./characters.mjs";
 import {tireLossEvents,tireCondition} from "../rules/tires.mjs";
 import {readTripMass,createTripMass,collisionMass} from "../rules/trip-mass.mjs";
@@ -241,6 +242,9 @@ const turnKey = fireTurnKey;
 const ammoUpdate = (data,round="") => Object.fromEntries(Object.entries(consumeAmmunition(data,{round})).map(([key,value])=>[`system.${key}`,value]));
 function requireWeaponPower(actor,data) {
   if(data.kind==="laser"&&!beamPowerWorking(actor.items.contents))throw new Error(beamPowerRefusal(actor.items.contents)[0]);
+  // A weapon that draws power with every round (Compendium 1990 p. 76) needs a working supply with enough left.
+  const refusal=drawRefusal(actor.items.contents,actor.system,data);
+  if(refusal)throw new Error(refusal[0]);
 }
 const tireOptions=actor=>({family:vehicleFamily(actor.system.design.body),activeSuspension:installedWorking(actor.items.contents,"activeSuspension"),plasticCore:actor.system.design.tire===PLASTIC_CORE});
 const driverAbility=(actor,person)=>drivingAbility(actor.system.design,person.system);
@@ -3837,8 +3841,8 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
     requireWeaponMount(actor.items.contents,data);
     spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,shotPower(data))):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:stamped?undefined:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
   }
-  const energy=linked.filter(weapon=>weapon.system.kind==="laser").reduce((sum,weapon)=>sum+shotPower(weapon.system),0);
-  if(energy>actor.system.power.value)throw new Error("Insufficient power for the linked volley.");
+  const energy=linked.reduce((sum,weapon)=>sum+weaponPower(weapon.system),0);
+  if(powerShort(actor.system,energy))throw new Error("Insufficient power for the linked volley.");
   const computers=volleyAimingBonuses({weapons:linked.filter(weapon=>!unaimedIds.has(weapon.id)),aimed,items:operationalItems(actor),crew:actor.system.crew,personId:gunner.id,legacy:gunner.system.computer??0});
   // Each shot's aim, with a supported target record. The loop is synchronous, so the
   // volley's shared reads (settled movement, gunner, clouds) are taken once for all its shots.
@@ -4714,7 +4718,7 @@ function resolveShot(actor,shot,rolled,state) {
   const weapon=shot.weapon,data=firedData(weapon.system,shot.round,()=>weapon.system);
   if(shot.type==="drop")return resolveDrop(actor,shot,rolled,state);
   // A missile in flight left its launcher when it was fired: nothing is taken from the weapon when it arrives.
-  const energy=data.kind==="laser",spent=shot.missile?{}:{...(energy?{}:ammoUpdate(weapon.system,shot.round)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state)},cost=energy?shotPower(data):0;
+  const energy=data.kind==="laser",spent=shot.missile?{}:{...(energy?{}:ammoUpdate(weapon.system,shot.round)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state)},cost=shot.missile?0:weaponPower(data);
   if(shot.launch) {
     const {target,launch}=shot,name=target.name??target.actor.name,blocked=rolled.jam!==null&&jammerBlocks(rolled.jam);
     const jam=rolled.jam===null?"":` ${name}'s radar jammer: 1d6 ${rolled.jam}, ${blocked?"the missile's radar finds nothing":"the radar holds"}.`;
@@ -5046,9 +5050,9 @@ async function commitShots(actor,entries,state,{deployment=null,note=""}={}) {
   const merge=(id,patch)=>{const item=items.get(id)??{_id:id};for(const [path,value] of Object.entries(patch))setPatch(item,path,value);items.set(id,item);};
   for(const result of results)merge(result.weapon.id,result.patch);
   for(const {_id,...patch} of deployment?.updates??[])merge(_id,Object.fromEntries(Object.entries(patch).map(([path,value])=>[path,new foundry.data.operators.ForcedReplacement(value)])));
-  const cost=results.reduce((sum,result)=>sum+result.cost,0),update={...(cost?{"system.power.value":actor.system.power.value-cost}:{}),items:[...items.values()]};
+  const cost=results.reduce((sum,result)=>sum+result.cost,0),update={...powerDrainUpdate(actor.system,cost),items:[...items.values()]};
   // A weapon fired once its expenditure landed: only then is its damage or field given to the GM.
-  const units=[...results.map(result=>({id:result.weapon.id,rows:[...(result.cost?[[null,"system.power.value",update["system.power.value"]]]:[]),...Object.entries(result.patch).map(([path,value])=>[result.weapon.id,path,value])],key:([id,path])=>id===null||/^system\.(ammunition|magazines|rockets)(\.|$)/.test(path),done:"fired",undone:"did not fire; do not deduct its ammunition",notes:[...(result.hits.length?[`apply its damage by hand: ${result.hits.map(damageNote).join(", ")}`]:[]),...result.fields.map(placeNote)]})),...mechanismUnits(actor,deployment?.updates??[])];
+  const units=[...results.map(result=>({id:result.weapon.id,rows:[...(result.cost?[[null,"system.power.value",update["system.power.value"]],[null,"system.powerCredit",update["system.powerCredit"]]]:[]),...Object.entries(result.patch).map(([path,value])=>[result.weapon.id,path,value])],key:([id,path])=>id===null||/^system\.(ammunition|magazines|rockets)(\.|$)/.test(path),done:"fired",undone:"did not fire; do not deduct its ammunition",notes:[...(result.hits.length?[`apply its damage by hand: ${result.hits.map(damageNote).join(", ")}`]:[]),...result.fields.map(placeNote)]})),...mechanismUnits(actor,deployment?.updates??[])];
   await saveVehicle(actor,update,units);
   // From here the vehicle update has landed: every failure keeps that status.
   // What this vehicle's shots were aimed at and hit is its own work, or its gunner's (issue #590).
@@ -5394,7 +5398,7 @@ async function automaticFire(state) {
     // Scheduling eligibility, also read again in each shot's commit check.
     const eligible=weapon=>!actor.system.destroyed&&actor.items.get(weapon.id)===weapon&&weapon.system.automatic&&weapon.system.durability.value>0&&!isTurretMount(weapon.system.mount)&&weapon.system.kind!=="grenadeLauncher"&&!(weapon.system.onSidecar&&!actor.system.sidecar?.attached);
     // Its ammunition, power or rockets, read again at the commit as well.
-    const ready=weapon=>weapon.system.kind==="laser"?beamPowerWorking(actor.items.contents)&&actor.system.power.value>=shotPower(weapon.system):ammunitionSupply(weapon.system).ammunition.value>0&&(!weapon.system.rocketPod||rocketPodSize(weapon.system.durability.value,weapon.system.rockets)>0);
+    const ready=weapon=>weapon.system.kind==="laser"?beamPowerWorking(actor.items.contents)&&actor.system.power.value>=shotPower(weapon.system):ammunitionSupply(weapon.system).ammunition.value>0&&!drawRefusal(actor.items.contents,actor.system,weapon.system)&&(!weapon.system.rocketPod||rocketPodSize(weapon.system.durability.value,weapon.system.rockets)>0);
     const dropped=weapon=>DROPPED_KINDS.includes(weapon.system.kind);
     // The phase (drop) or turn stamp, also read again at the commit.
     const current=weapon=>{if(!eligible(weapon)||!ready(weapon))throw new Error("it or its vehicle can no longer fire automatically");if(weapon.system.lastFired===(dropped(weapon)?phaseKey(state):turnKey(state)))throw new Error("it has already fired");if(foundry.utils.fromUuidSync(token.uuid)!==token||!token.parent?.tokens?.contents?.includes(token))throw new Error("its firing Token is no longer on the scene");return token;};

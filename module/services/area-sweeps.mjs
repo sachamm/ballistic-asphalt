@@ -11,6 +11,7 @@ import {explosiveRound} from "../rules/explosive-rounds.mjs";
 const sweepBurstNote=data=>explosiveRound(data)?" Explosive rounds: the single burst over the swept area is not worked out here; the GM applies it.":"";
 import {ammunitionSupply,firingRound} from "../rules/ammunition.mjs";
 import {damageFormula,cloudBonusLoss,shotPower} from "../rules/twin-laser.mjs";
+import {weaponPower,powerDrainUpdate} from "../rules/shot-draw.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {pedestrianSpeed} from "../rules/pedestrians.mjs";
@@ -46,10 +47,10 @@ async function spendSweep(actor, weapon, patch, cost) {
     for (const key of keys.slice(0, -1)) target = target[key] ??= {};
     target[keys.at(-1)] = value;
   }
-  const power = cost ? actor.system.power.value - cost : null;
-  await saveVehicle(actor, {...(cost ? {"system.power.value": power} : {}), items: [item]}, [{
+  const drain = powerDrainUpdate(actor.system, cost), power = cost ? drain["system.power.value"] : null;
+  await saveVehicle(actor, {...drain, items: [item]}, [{
     id: weapon.id,
-    rows: [...(cost ? [[null, "system.power.value", power]] : []), ...Object.entries(patch).map(([path, value]) => [weapon.id, path, value])],
+    rows: [...(cost ? [[null, "system.power.value", power], [null, "system.powerCredit", drain["system.powerCredit"]]] : []), ...Object.entries(patch).map(([path, value]) => [weapon.id, path, value])],
     key: ([id, path]) => id === null || /^system\.(ammunition|magazines)(\.|$)/.test(path),
     done: "fired",
     undone: "did not fire; do not deduct its ammunition"
@@ -264,7 +265,7 @@ export async function areaSweep(actor, payload, state, user, {
     throw amendError(error, text => `${text.replace(/\.$/, "")}; nothing was fired.`);
   }
   try {
-    await spendSweep(actor, weapon, {...(energy ? {} : ammoUpdate(data)), "system.lastFired": key, "system.lastTarget": "", "system.sustained": 0}, energy ? shotPower(data) : 0);
+    await spendSweep(actor, weapon, {...(energy ? {} : ammoUpdate(data)), "system.lastFired": key, "system.lastTarget": "", "system.sustained": 0}, weaponPower(data));
   } catch (error) {
     if (error?.committed) throw error;
     throw amendError(error, text => `${text.replace(/\.$/, "")}. Nothing was fired; this firing action is used.`);

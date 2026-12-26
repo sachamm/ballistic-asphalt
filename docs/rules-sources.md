@@ -12969,6 +12969,39 @@ as the component `solarPanel`: $1,000, 100 lb, 2 spaces, 1 DP. Each number was r
 Saved worlds are unchanged: `panelDeploy` is a new field, empty on every existing item. Tests:
 `tests/solar-panel.test.mjs`.
 
+## Magnetic needle gun (#27)
+
+Source: Compendium, second edition (1990), p. 76. Hidden in a world until its GM allows the publication. Entered
+as the weapon `needleGun`: to hit 6, 3 dice, 3 DP, $10,000, 300 lb, 2 spaces, 10 rounds at $50 and 10 lb each,
+area effect. Each number was read from the page image. It is declared as a small-bore projectile weapon. The
+book's own name for it is a search term only.
+
+**The rule.** Every shot spends a round and also draws half a power unit from the vehicle's power plant or laser
+battery. Helpers are in `module/rules/shot-draw.mjs`; the weapon field is `shotDraw`.
+
+- It fires only while the vehicle's power supply works, by the same test as a laser: a working power plant, and
+  on a gasoline-engined vehicle a working laser battery as well.
+- It fires only while the vehicle has at least half a unit left. Refused, it spends neither round nor power.
+- The draw is taken for an aimed shot, an automatic shot, a linked volley and an area sweep alike. A linked
+  volley needs enough power for all its lasers and needle guns together.
+- Stored power stays in whole units. When a half unit is needed and none is in hand, a whole unit leaves the
+  store and the other half is kept on the vehicle for the next draw. One unit is therefore two shots, and a half
+  unit in hand is one more shot even with an empty store.
+- A recharge between encounters fills the store and leaves no half unit in hand.
+
+**Decided** under Sacha's standing instruction of December 25, 2026 (build the recommendation for edge cases):
+
+- The half unit is kept beside the store, not by storing power in halves. Every other power rule (trips,
+  recharge prices, laser shots) keeps working in whole units, and the store never shows more than the vehicle has.
+- A laser cannot use the half unit in hand: it needs its whole units from the store. A volley of lasers and needle
+  guns together uses the half in hand for the needle guns first.
+- A player cannot edit the half unit in hand on a built vehicle, as with stored power.
+- The weapon takes only its own round: the book lists no other ammunition for it.
+- The power draw applies whatever fires the weapon, including a computer gunner or an automatic setting.
+
+Saved worlds are unchanged: `shotDraw` on weapons and `powerCredit` on vehicles are new fields that start at
+nothing. Tests: `tests/needle-gun.test.mjs` and the needle gun cases in `tests/link-readiness.test.mjs`.
+
 ## Bulk ammunition box (#27)
 
 Source: Compendium, second edition (1990), p. 88. Hidden in a world until its GM allows the publication. Entered

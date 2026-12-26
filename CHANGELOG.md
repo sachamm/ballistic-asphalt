@@ -14,6 +14,10 @@
   roll. Its difficulty is kept, shown on the sheet, and added to the landing's
   single hazard, as the book has it. Classic jumps and falls are unchanged.
 
+- New from the Compendium (p. 76): the magnetic needle gun, a three-dice
+  area-effect gun that spends half a power unit as well as a round on every
+  shot. It cannot fire without a working power supply and power to draw.
+
 - New from the Compendium (p. 88): the bulk ammunition box. It carries up to
   two full loads of rounds for one weapon in a fireproof 5-point box. Between
   encounters, buy rounds into it from Campaign service, and have a mechanic

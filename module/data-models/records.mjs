@@ -57,6 +57,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       acceleration: number({min: 0}),
       topSpeed: number({min: 0}),
       power: resource(),
+      // Half a power unit already taken from the store and not yet used (module/rules/shot-draw.mjs).
+      powerCredit: number({min: 0, max: 0.5, step: 0.5, initial: 0}),
       burning: flag(),
       destroyed: flag(),
       initialized: flag(),
@@ -204,7 +206,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       toHit: number({min: 2,integer: true,initial: 7}),
       ammoCost: number({min: 0}), ammoWeight: number({min: 0}),
       maxRange: number({min: 0,initial: 1000}),
-      energyCost: count(), fireModifier: number({min: 0, step: 0.5}), burnDuration: count(), fireproofLess: count(), metalLossFrom: number({min: 0, max: 6, integer: true}), rockets: count(),
+      energyCost: count(), shotDraw: number({min: 0, step: 0.5}), fireModifier: number({min: 0, step: 0.5}), burnDuration: count(), fireproofLess: count(), metalLossFrom: number({min: 0, max: 6, integer: true}), rockets: count(),
       rocketMagazine: flag(), podSide: text(),
       automatic: flag(), pulse: flag(), twin: flag(), explosive: flag(), burst: flag(), antipersonnel: flag(), softOnly: flag(), tracer: flag(), training: flag(), areaEffect: new BooleanField({required: false, nullable: true, initial: null}), infrared: flag(), rocketPod: flag(),
       automaticGroundRange:number({min:0}),

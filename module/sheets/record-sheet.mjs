@@ -237,6 +237,7 @@ const groupsByType = {
       ["ammoCost","Cost per round","number",0,"any"],
       ["ammoWeight","Weight per round (lb)","number",0,"any"],
       ["energyCost","Power units per shot","number",0,1],
+      ["shotDraw","Power units drawn with each round","number",0,0.5],
       ["burstRadius","Override burst radius (inches; 0 = matching profile)","number",0,"any"],
       ["rockets","Live rockets in disposable pod","number",0,1],
       ["fireModifier","Ignition modifier","number",0,0.5],
