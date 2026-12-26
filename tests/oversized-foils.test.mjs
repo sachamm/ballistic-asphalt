@@ -42,6 +42,16 @@ test("post-build order checks funds and charges for the whole set",async()=>{
   await fit();assert.equal(a.system.service.log.at(-1).cost,3366);
   assert.ok(workingFoils("bus40",a.items.contents));
 });
+test("a personal weapon aims at one numbered foil",async()=>{
+  const {a,counter,fit}=coach();await fit();
+  const walker=driver("Walker");walker.system.pedestrian={pace:"stationary"};
+  game.actors.push(walker);token(walker,500,1200,0);
+  await command("setupPersonal",walker,{preset:"antiVehicleRifle"});
+  await command("build",a);await command("start");
+  const report=await command("personalAttack",walker,{itemId:walker.items.at(-1).id,targetUuid:counter.uuid,targetType:"foil1",modifier:10});
+  assert.match(report,/"location":-2/);assert.equal(saved.pending[0].foil,a.items[0].id);
+  await phases(1);assert.ok(a.items[0].system.durability.value<4);
+});
 test("a numbered foil takes its own aimed damage before the handling benefit is lost",async()=>{
   const {a,counter,fit}=coach();await fit();
   const q=driver("Gunner"),b=vehicle("Car",q);game.actors.push(q,b);

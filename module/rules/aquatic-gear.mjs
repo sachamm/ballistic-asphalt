@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // 2039 Update pp. 30–31. Count fifths of a second so an encounter does
 // not accumulate floating point error over the tank's four-hour supply.
+// Retain any fractional final phase when a leak shortens that supply.
 import {die,finite} from "./validation.mjs";
 
 export const TANK_PHASES=4*3600*5;
@@ -34,14 +35,14 @@ export function jacketInterval(trained,weather) {
 }
 export function waterTime(system,items,phases,{trained,weather}) {
   finite(phases,"Time in phases",{min:1,max:TANK_PHASES,integer:true});
-  const state=system.waterExposure??{},mode=state.mode??"dry",diving=mode==="diving",spent=[];
+  const state=system.waterExposure??{},mode=system.onFoot===false?"dry":state.mode??"dry",diving=mode==="diving",spent=[];
   const using=diving?wornTank(items,system):null;
   for(const unit of items.filter(divingGear)) {
     const {leaking,airPhases}=unit.system;
     if(!airPhases||!leaking&&unit!==using)continue;
     spent.push({id:unit.id,left:Math.max(0,airPhases-phases)});
   }
-  const active=mode==="surface"&&wornJacket(items,system);
+  const active=!state.drowning&&mode==="surface"&&wornJacket(items,system);
   const interval=active?jacketInterval(trained,weather):0;
   const elapsed=interval&&state.interval===interval?(state.elapsed??0)+phases:phases;
   const due=interval?Math.floor(elapsed/interval):0;

@@ -40,11 +40,12 @@ export async function waterGear(actor,payload,state,user,{roll,requireEncounter,
     return actor.name+": "+unit.name+" "+mode+".";
   }
   if(payload.job==="immersion") {
+    if(system.waterExposure?.drowning&&!user.isGM)throw new Error("The GM must resolve drowning before changing position.");
     const mode=choice(payload.mode,["dry","surface","diving"],"water position");
     if(mode!=="dry"&&system.onFoot===false)throw new Error("Leave the vehicle before swimming.");
     if(mode==="diving"&&!wornTank(items,system)?.system.airPhases)throw new Error("Wear a diving set with air remaining.");
     if(mode==="surface"&&!wornJacket(items,system)&&!wornTank(items,system))throw new Error("Wear the water gear first.");
-    if(mode===(system.waterExposure?.mode??"dry"))throw new Error("Already in that position.");
+    if(!system.waterExposure?.drowning&&mode===(system.waterExposure?.mode??"dry"))throw new Error("Already in that position.");
     const next={mode,elapsed:0,interval:0,airEmpty:false,drowning:false};
     await savePerson(actor,{"system.waterExposure":next},()=>actor.system.waterExposure?.mode===mode,"water position");
     return actor.name+": "+mode+".";
@@ -81,7 +82,7 @@ export async function advanceWaterGear(actor,state,roll,phases=1) {
     }
     reports.push(actor.name+": life jacket rolls "+rolls.join(", ")+(failed?". Drowning. The GM resolves the outcome.":". Safe."));
   }
-  const next={...exposure,weather:conditions,interval:plan.interval,elapsed:plan.elapsed,lastPhase:key,
+  const next={...exposure,...(system.onFoot===false?{mode:"dry",airEmpty:false}:{}),weather:conditions,interval:plan.interval,elapsed:plan.elapsed,lastPhase:key,
     ...(plan.out?{airEmpty:true}:{}),...(failed?{drowning:true}:{})};
   await savePerson(actor,{"system.waterExposure":next,...(changes.length?{items:changes}:{})},
     ()=>actor.system.waterExposure?.lastPhase===key&&actor.system.waterExposure?.elapsed===plan.elapsed&&

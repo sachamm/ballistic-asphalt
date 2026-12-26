@@ -114,7 +114,7 @@
         <h3>Water gear</h3>
         <p>Position {{aquatic.mode}}. Conditions {{aquatic.conditions}}. {{aquatic.protection}}</p>
         {{#if aquatic.empty}}<p>No air remains. Resolve breath holding or surfacing.</p>{{/if}}
-        {{#if aquatic.drowning}}<p>Drowning. Check the outcome with the GM.</p>{{/if}}
+        {{#if aquatic.drowning}}<p>Drowning. The GM records the resulting position to clear this warning.</p>{{/if}}
         {{#each aquatic.rows}}
         <div class="ba-buttons">
           <span>{{name}} {{#if worn}}(worn){{/if}}{{#if tank}} · fins included · {{seconds}} s of air {{#if leaking}}(leak){{/if}}{{/if}}</span>

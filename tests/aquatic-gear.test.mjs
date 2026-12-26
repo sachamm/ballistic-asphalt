@@ -41,8 +41,23 @@ test("the jacket carries its bulk, prompts hourly for nonswimmers, and uses Swim
   assert.deepEqual(rolls,["2d6"]);
   assert.match(report[0],/Drowning/);
   assert.equal(person.system.waterExposure.drowning,true);
+  await assert.rejects(waterGear(person,{job:"immersion",mode:"dry"},{},owner,{}),/resolve drowning/);
+  await position("surface");assert.equal(person.system.waterExposure.drowning,false);
 });
 
+test("an encounter storm checks at 300 phases and boarding ends a dive without spending air",async()=>{
+  await fit("lifeJacket");const tank=await fit("divingGear");
+  person.system.campaign={skills:[{key:"swimming",level:0}]};
+  await position("surface");
+  const state={active:true,id:"storm",turn:1,phase:1,seaState:"majorStorm"};
+  assert.deepEqual(await advanceWaterGear(person,state,null,299),[]);
+  assert.match((await advanceWaterGear(person,{...state,phase:2},()=>({total:4})))[0],/Safe/);
+  await position("diving");
+  person.system.onFoot=false;
+  await advanceWaterGear(person,{...state,phase:3});
+  assert.equal(tank.system.airPhases,TANK_PHASES);
+  assert.equal(person.system.waterExposure.mode,"dry");
+});
 test("four-hour tank clock pauses at the surface and exhaustion leaves a diver submerged",async()=>{
   const tank=await fit("divingGear");
   assert.equal(personalLoad(person.items.contents),3);

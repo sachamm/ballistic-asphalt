@@ -43,6 +43,10 @@ test("a launch spends one crew action and round and places a half-inch counter a
   await boat.createEmbeddedDocuments("Item",[structuredClone(item)]);
   const weapon=boat.items[0];token(boat,400,300,0);canvas.scene=scene;
   await command("build",boat);await command("start");
+  weapon.system.mount="front";
+  await assert.rejects(command("attack",boat,{itemId:weapon.id,person:pilot.id}),/stern/);
+  assert.equal(weapon.system.ammunition.value,1);
+  weapon.system.mount="rear";
   await command("attack",boat,{itemId:weapon.id,person:pilot.id});
   const [d]=scene.drawings;
   assert.deepEqual([d.shape.width,d.shape.height,d.x,d.y],[50,50,400,400]);
