@@ -128,7 +128,9 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   }
   // The bay is hired for the job's time whatever the roll (p. 52: $50 an hour); its parts are paid only on a success.
   const fee=bay?bayFee(maintenanceRequirements({skill:characterSkill(person.system,"mechanic"),difficulty,tools:"garage",wounded:person.system.health.value===2}).minutes):0;
-  if(fee>0&&funds()<cost+fee)throw new Error(`The bay hire ($${fee}) and the job's parts ($${cost}) require $${Math.round((cost+fee)*100)/100} from the vehicle's service funds.`);
+  // The sum is rounded to the cent, as the readiness check rounds it, so an exact balance is enough.
+  const due=Math.round((cost+fee)*100)/100;
+  if(fee>0&&funds()<due)throw new Error(`The bay hire ($${fee}) and the job's parts ($${cost}) require $${due} from the vehicle's service funds.`);
   const {tools,portableShop}=shop?{tools:null,portableShop:null}:await resolvePortableShop(actor,person,payload.tools,roll);
   // A shop's repair has no roll of the owner's and records none of the owner's time.
   const attempt=shop?{success:true,threshold:null,total:null,minutes:0}:maintenanceAttempt({skill:characterSkill(person.system,"mechanic"),difficulty,tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
