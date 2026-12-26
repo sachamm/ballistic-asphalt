@@ -2,6 +2,12 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Power plants and tires show plain names on the vehicle sheet, in reports and
+  on new parts: "Large" instead of "car3", with its price and power factors in
+  the designer, and "Heavy-duty" instead of "reinforced". The vehicle
+  equipment, personal equipment and tripod weapon lists are sorted by kind and
+  price. Saved designs, items and every number are unchanged.
+
 - A sheet no longer creeps down the page when its record changes. With a
   section opened above the reader's place, every update from another player
   or the GM moved the page down by that section's height.
