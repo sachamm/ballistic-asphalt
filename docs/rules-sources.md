@@ -12936,3 +12936,40 @@ Rules: `module/rules/grenades.mjs`. Tests: `tests/ground-scatter.test.mjs`.
 
 Page 52 likens a sidecar to a small car without a top, and its next sentence gives it armor in all six of the normal
 places. **Sacha's ruling, December 25, 2026:** six places, top included, as built. No code change.
+
+## Light-reactive tinted windows (Compendium, second edition, 1990, p. 92; issue #27)
+
+Read from the page image. Hidden in a world until its GM allows the publication. Name ours.
+
+| Key | Our name | Price | Weight | Space | Page |
+| --- | --- | --- | --- | --- | --- |
+| `tintedWindows` | Light-reactive tinted windows | $500 | none | none | 92 |
+
+**The rule.** A searchlight has its full effect on the vehicle in the first turn its light falls there. From the
+next turn the windows are dark and the occupants ignore the light: they are not blinded, so their fire does not
+take the blinded penalty and the driver's maneuvers are not harder. The windows stay dark until five turns after
+the last light. While they are dark, the occupants' own penalty for firing at night is 1 worse
+(`windowsPolarized`, `searchlightVisibility` in `module/rules/searchlights.mjs`; `tintPolarized`,
+`searchlightConditions`, `crewBlinded` in `module/services/searchlights.mjs`).
+
+**How it is stored.** Nothing new is written to the vehicle with the windows. A light already saves one record
+each turn it is used. That record now also lists the runs of light that still count, one for each target: the turn
+the run began and the last turn a light reached the target (`runs`; `runsToRecord`). A light that misses, or turns
+to another target, carries the earlier runs on in its new record, so none is lost. The windows' state is read from
+the lights' last records (`lightRuns`, `lightExposure`). The list joins the record's digest only when present, so
+records saved before it stay valid; such a record tells of its own target only.
+
+**Readings, for Sacha to confirm.**
+1. Any light that reaches the vehicle darkens the windows, a tracking light as much as a blinding one. The page
+   says "exposure" without naming the blinding use.
+2. A vehicle lit by a searchlight is still lit for those shooting at it: the windows help only the occupants.
+3. The extra 1 at night applies only where the occupants' shot has a night penalty left. A target that is itself
+   lit by a searchlight or an illumination shell draws none, so there is nothing to make worse. Automatic fire is
+   not the crew's and is exempt, as it is from blinding.
+4. The five turns are counted from the last turn a light reached the vehicle, so the windows are dark through the
+   fifth turn after it and clear in the sixth. Light within those turns continues the run and never blinds.
+5. Any vehicle may have them, cycles included; the page names no body. They have 1 DP, as other gear with none
+   printed, and do nothing packed as cargo or fitted to a sidecar.
+6. They protect the occupants from searchlights only. Flash grenades and other blinding are unchanged.
+
+Tests: `tests/tinted-windows.test.mjs`.
