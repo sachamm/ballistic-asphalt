@@ -74,6 +74,18 @@ test("building a bus with luxury seating is gated on Truck Stop (1983)",async()=
   // Locked against non-GM hand edits after build.
   assert.ok(vehicleUpdateRefusal(bus,{"system.design.luxuryPassengers":0},owner));
   assert.equal(vehicleUpdateRefusal(bus,{"system.design.luxuryPassengers":0},gm),null);
+
+  // Assigned passenger actors fill installed luxury seats without double-counting space or weight.
+  const baseWeight=stats.weight,baseSpaces=stats.usedSpaces;
+  const p1=driver("VIP 1"),p2=driver("VIP 2"),p3=driver("VIP 3"),p4=driver("Coach 4");
+  game.actors.push(p1,p2,p3,p4);
+  bus.system.crew.push({actorId:p1.id,role:"passenger"},{actorId:p2.id,role:"passenger"},{actorId:p3.id,role:"passenger"});
+  assert.equal(designFor(bus).weight,baseWeight);
+  assert.equal(designFor(bus).usedSpaces,baseSpaces);
+  // A 4th passenger beyond the 3 luxury seats uses one ordinary bus seat (+2 spaces, +200 lb).
+  bus.system.crew.push({actorId:p4.id,role:"passenger"});
+  assert.equal(designFor(bus).weight,baseWeight+200);
+  assert.equal(designFor(bus).usedSpaces,baseSpaces+2);
 });
 
 // --- Sec. 10: Recharging prices by vehicle size ---
@@ -118,6 +130,15 @@ test("powerService supports Truck Stop flat-rate recharge when enabled while pre
   assert.match(bikeText,/for \$20 in 10 minutes \(Truck Stop cycle flat rate\)/);
   assert.match(carText,/for \$50 in 10 minutes \(Truck Stop car flat rate\)/);
   assert.match(busText,/for \$100 in 10 minutes \(Truck Stop oversized flat rate\)/);
+
+  // Extra power cells and high-output cells retain their recharge-time multipliers under Truck Stop flat pricing.
+  assert.deepEqual(truckStopRechargeCost("cycleHeavy",{cells:true,highOutput:false}),{vehicleClass:"cycle",cost:20,minutes:20});
+  assert.deepEqual(truckStopRechargeCost("cycleHeavy",{cells:true,highOutput:true}),{vehicleClass:"cycle",cost:20,minutes:40});
+  bike.system.design.extraCells=true;
+  bike.system.design.highOutputCells=true;
+  bike.system.power.value=0;
+  const boostedText=await command("service",bike,{operation:"recharge",pricing:"truckStop"});
+  assert.match(boostedText,/for \$20 in 40 minutes \(Truck Stop cycle flat rate\)/);
 });
 
 // --- Sec. 7: >5x mass collision placement, speeds and hazards ---

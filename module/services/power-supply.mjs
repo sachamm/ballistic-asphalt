@@ -32,12 +32,12 @@ export async function powerService(actor,payload,roll) {
   const {value,max}=actor.system.power,service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.log??=[];
   // Extra power cells (Compendium 1990 p. 51): a dearer, longer recharge, and trips worked from the plant's own units.
-  const cells=builtCells(actor.system.design).extraCells,RECHARGE_MINUTES=rechargeMinutes(cells,builtHighOutput(actor.system.design).highOutputCells),own=ownCapacity(max,actor.system.design);
+  const cells=builtCells(actor.system.design).extraCells,highOutput=builtHighOutput(actor.system.design).highOutputCells,RECHARGE_MINUTES=rechargeMinutes(cells,highOutput),own=ownCapacity(max,actor.system.design);
   if(payload.operation==="recharge") {
     if(value>=max)throw new Error("The power unit is fully charged.");
     const truckStopPricing=payload.pricing==="truckStop";
     if(truckStopPricing)requireAllowedSource("Truck Stop recharging rates",TRUCK_STOP_SOURCE,worldPublications());
-    const flat=truckStopPricing?truckStopRechargeCost(actor.system.design.body):null;
+    const flat=truckStopPricing?truckStopRechargeCost(actor.system.design.body,{cells,highOutput}):null;
     const cost=flat?flat.cost:rechargeCost({value,max,cells}),minutes=flat?flat.minutes:RECHARGE_MINUTES,units=max-value;
     service.minutes=(service.minutes??0)+minutes;
     service.log.push({operation:"recharge",target:`${units} power units${flat?` (${flat.vehicleClass} flat rate)`:""}`,cost,minutes,success:true});

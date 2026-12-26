@@ -127,7 +127,7 @@ import {settleDrowning,settleDrowningOutside,clearDrowned,dryOutPlants} from "./
 import {plantDrowned} from "../rules/drowning.mjs";
 import {gasEngineOf,fuelTankItem,motiveSupply,engineAccelerationRefusal,fuelTankPart,beamBatteryPart,isGasEngine,GAS_SOURCE,ENGINE_MOD_NAMES,engineModSource} from "../rules/gasoline.mjs";
 import {gasEndTurn,gasHitPaths,settleGasoline,faultedPerformance} from "./gasoline.mjs";
-import {isOversizedBody,TRUCK_BRAKING_CRASH_TABLE,SPILL_DIFFICULTY,spillChance,bedSpill} from "../rules/oversized.mjs";
+import {isBusBody,isOversizedBody,TRUCK_BRAKING_CRASH_TABLE,SPILL_DIFFICULTY,spillChance,bedSpill} from "../rules/oversized.mjs";
 import {stealthFitted,stealthOn,driveNoise,tireNoise} from "../rules/stealth.mjs";
 import {speedLimits,turboUpdate,boostEndTurn,openBoostBottle,surgeEndTurn} from "./engine-boost.mjs";
 import {triggerCapacitors} from "./capacitor.mjs";
@@ -382,7 +382,9 @@ export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidec
   return construction({ ...actor.system.design,lowTech:lowTechCampaignOn(),camperShell:actor.system.originalConstruction?.camperShell,...designOverride,...(plant?{plant}:{}),...(coupledStats?{towedWeight:coupledStats.weight,towedTireMismatch:Boolean(coupledStats.trailerTireMismatch||coupledStats.tireMismatch)}:{}),coupledRig:isTractorBody(effectiveDesign.body)&&Boolean(coupled),conditions:actor.system.conditions,speed:actor.system.speed, crew: trailerBody ? crew.filter(member => member.role !== "passenger").length : (crew.filter(member => member.role !== "passenger").length || 1),
     gunners: crew.filter(member => ["gunner", "tripodGunner"].includes(member.role)).length,
     tripodOperators: crew.filter(member => member.role === "tripodGunner").length,
-    passengers: crew.filter(member => member.role === "passenger").length,
+    passengers: isBusBody(effectiveDesign.body)
+      ? Math.max(0, crew.filter(member => member.role === "passenger").length - Number(effectiveDesign.luxuryPassengers ?? 0))
+      : crew.filter(member => member.role === "passenger").length,
     armor: Object.fromEntries(bodyFacings((designOverride?.body)??actor.system.design.body).map(face => [face,(armorOverride??actor.system.armor)[face]?.max??0])),
     metal: Object.fromEntries(bodyFacings((designOverride?.body)??actor.system.design.body).map(face => [face,(armorOverride??actor.system.armor)[face]?.metalMax??0])),
     sidecarArmor: hasSidecar ? Object.fromEntries(FACINGS.map(face => [face, scArmor[face]?.max ?? 0])) : {},

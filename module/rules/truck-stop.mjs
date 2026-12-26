@@ -8,6 +8,7 @@
 // Pure helpers only: no Foundry globals.
 import {choice,finite,nonnegative} from "./validation.mjs";
 import {isOversizedBody,LUXURY_BUS_PASSENGER_SPACES,LUXURY_BUS_PASSENGER_WEIGHT,LUXURY_BUS_PASSENGER_COST} from "./oversized.mjs";
+import {rechargeMinutes} from "./power-supply.mjs";
 import {vehicleFamily} from "./vehicles.mjs";
 
 export const TRUCK_STOP_PUBLICATION="truck-stop-1983";
@@ -27,9 +28,9 @@ export function truckStopRechargeClass(body) {
   return "car";
 }
 
-export function truckStopRechargeCost(body) {
+export function truckStopRechargeCost(body,{cells=false,highOutput=false}={}) {
   const vehicleClass=truckStopRechargeClass(body);
-  return {vehicleClass,cost:TRUCK_STOP_RECHARGE_PRICES[vehicleClass],minutes:TRUCK_STOP_RECHARGE_MINUTES};
+  return {vehicleClass,cost:TRUCK_STOP_RECHARGE_PRICES[vehicleClass],minutes:rechargeMinutes(cells,highOutput)};
 }
 
 // --- Sec. 7: >5x mass collision placement, speeds and hazards ---
