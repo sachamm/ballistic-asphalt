@@ -33,6 +33,16 @@ export function freeGuardSlot(design,items,corner,exceptId) {
   for(let slot=0;slot<guardsAtPosition(design,corner);slot++)if(!taken.has(slot))return slot;
   return -1;
 }
+// The pair a wheelguard takes when it is fitted or set at a corner: its own when the corner has that pair and no
+// other guard holds it, otherwise the first pair there with no guard (the first pair when all are taken, which the
+// designer then lists as a problem).
+export function seatedGuardSlot(design,items,guard,corner=record(guard).guardCorner) {
+  const id=guard.id??guard._id,own=guardPair(guard),others=fittedAt(items,corner).filter(item=>item!==guard&&(id==null||(item.id??item._id)!==id));
+  if(own<guardsAtPosition(design,corner)&&!others.some(item=>guardPair(item)===own))return own;
+  return Math.max(0,freeGuardSlot(design,others,corner));
+}
+// A wheelguard record as it will sit once fitted; any other record unchanged.
+export const seatedGuard=(design,items,data)=>record(data)?.kind==="wheelguard"&&data.system?{...data,system:{...data.system,guardSlot:seatedGuardSlot(design,items,data)}}:data;
 // Why one more wheelguard cannot go at a position, or "" when it can.
 export const guardPositionRefusal=(design,items,corner,exceptId)=>freeGuardSlot(design,items,corner,exceptId)>=0?"":guardsAtPosition(design,corner)>1?GUARD_PAIRS_FULL:GUARD_POSITION_FULL;
 // Which pair at its corner a tire belongs to: 0 unless the corner holds more than one pair, as a bus's back corners do.
@@ -51,7 +61,8 @@ export function guardPlacementErrors(design,items) {
   for(const corner of new Set(fitted.map(item=>record(item).guardCorner))) {
     const here=fitted.filter(item=>record(item).guardCorner===corner),most=guardsAtPosition(design,corner);
     if(here.length>most)errors.push(most>1?"A bus takes one wheelguard at each front wheel and two at each back corner, one for each pair.":"Install only one wheelguard at each wheel position.");
-    else if(new Set(here.map(guardPair)).size!==here.length||here.some(item=>guardPair(item)>=most))errors.push(`Two wheelguards at ${corner} cover the same pair of wheels; set one to the other pair.`);
+    else if(here.some(item=>guardPair(item)>=most))errors.push(`A wheelguard at ${corner} is set to a pair of wheels this vehicle does not have; set its wheel position again.`);
+    else if(new Set(here.map(guardPair)).size!==here.length)errors.push(`Two wheelguards at ${corner} cover the same pair of wheels; set one's wheel position again.`);
   }
   return [...new Set(errors)];
 }

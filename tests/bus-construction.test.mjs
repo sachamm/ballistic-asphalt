@@ -5,7 +5,7 @@ import test,{after} from "node:test";
 import assert from "node:assert/strict";
 import {BODIES,construction} from "../module/rules/construction.mjs";
 import {BUS_BODIES,BUS_REFUSED_KINDS,busBodyRow} from "../module/rules/oversized.mjs";
-import {freeGuardSlot,guardForTire,guardPair,guardPositionRefusal,tirePair,wheelguardPair} from "../module/rules/wheelguards.mjs";
+import {seatedGuard,seatedGuardSlot,freeGuardSlot,guardForTire,guardPair,guardPositionRefusal,tirePair,wheelguardPair} from "../module/rules/wheelguards.mjs";
 import {hubFaces} from "../module/rules/armored-hubs.mjs";
 import {tireChainsCost,tireChainsWeight} from "../module/rules/tire-chains.mjs";
 import {LONG_FACINGS} from "../module/rules/armor-locations.mjs";
@@ -134,7 +134,7 @@ test("a bus takes three wheelguards a side, and they never change its handling",
   assert.match(bus({items:[guard("a","front-left"),guard("b","front-left")]}).errors.join(" "),/only one wheelguard at each wheel position/);
   // Two guards recorded on the same pair, or a guard on a pair its position does not have.
   assert.match(bus({items:[guard("c","rear-left"),guard("d","rear-left")]}).errors.join(" "),/cover the same pair of wheels/);
-  assert.match(bus({items:[guard("a","front-left",1)]}).errors.join(" "),/cover the same pair of wheels/);
+  assert.match(bus({items:[guard("a","front-left",1)]}).errors.join(" "),/a pair of wheels this vehicle does not have/);
   // A car is as it was: one at each wheel position, and front guards cost a handling class.
   const car=items=>construction({body:"midsize",items});
   assert.match(car([guard("a","rear-left"),guard("b","rear-left")]).errors.join(" "),/only one wheelguard at each wheel position/);
@@ -159,6 +159,19 @@ test("on a bus each back wheelguard covers one pair of wheels",()=>{
   // The replacement goes on the pair that has none.
   assert.equal(freeGuardSlot({body:"bus40"},without,"rear-left"),0);assert.equal(freeGuardSlot({body:"bus40"},items,"rear-left"),-1);
   assert.equal(freeGuardSlot({body:"bus40"},items,"rear-right"),1);assert.equal(freeGuardSlot({body:"bus40"},items,"rear-left","c"),0);
+  // A stored guard goes back on its own pair when that is free, or on the pair that is; one from a bus's back pair
+  // fits a car's only pair; setting a guard's position again puts right a pair the body no longer has.
+  const stored=slot=>wrap(guard("s","rear-left",slot));
+  assert.equal(seatedGuardSlot({body:"bus40"},without,stored(1)),0);assert.equal(seatedGuardSlot({body:"bus40"},without,stored(0)),0);
+  assert.equal(seatedGuardSlot({body:"bus40"},items.filter(item=>item.id!=="d"),stored(0)),1);
+  assert.equal(seatedGuardSlot({body:"midsize"},[],stored(1)),0);
+  const lone=[wrap(guard("d","rear-left",1))];
+  assert.equal(seatedGuardSlot({body:"midsize"},lone,lone[0]),0);assert.equal(seatedGuardSlot({body:"bus40"},lone,lone[0]),1);
+  assert.equal(seatedGuardSlot({body:"bus40"},lone,lone[0],"rear-right"),1);
+  const clash=[wrap(guard("c","rear-left",0)),wrap(guard("d","rear-left",0))];
+  assert.equal(seatedGuardSlot({body:"bus40"},clash,clash[1]),1);
+  assert.equal(seatedGuard({body:"bus40"},without,stored(1)).system.guardSlot,0);
+  const other={system:{kind:"spoiler"}};assert.equal(seatedGuard({body:"bus40"},[],other),other);
   // Records with no id are still counted.
   const bare=[guard(undefined,"rear-left"),guard(undefined,"rear-left",1)];
   assert.equal(guardPositionRefusal({body:"bus40"},bare,"rear-left"),"Both pairs of wheels at this corner already have a shroud.");

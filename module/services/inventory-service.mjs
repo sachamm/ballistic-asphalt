@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {finite} from "../rules/validation.mjs";
-import {guardPositionRefusal,freeGuardSlot} from "../rules/wheelguards.mjs";
-// A stored wheelguard goes back on the first pair of wheels at its corner that has none (issue #28).
-const guardSeated=(actor,data)=>data.system?.kind==="wheelguard"?{...data,system:{...data.system,guardSlot:Math.max(0,freeGuardSlot(actor.system.design,actor.items.contents,data.system.guardCorner))}}:data;
+import {guardPositionRefusal,seatedGuard} from "../rules/wheelguards.mjs";
+// A stored wheelguard goes back on its own pair of wheels, or the first at its corner that has none (issue #28).
+const guardSeated=(actor,data)=>seatedGuard(actor.system.design,actor.items.contents,data);
 import {maintenanceAttempt} from "../rules/maintenance.mjs";
 import {MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,hardwareOfKind,installationProcedure,installedPlantCharge,originalEnginePlan,sidecarFrameDesign,suspensionKitDesign,suspensionUpgradeQuote} from "../rules/purchases.mjs";
 import {SIDECAR_FRAMES} from "../rules/cycles-trikes.mjs";
@@ -115,7 +115,7 @@ export function proposedInstallDesign(actor,stock,designFor) {
     return designFor([...actor.items.contents.map(item=>item.toObject()),...parts],{design:sidecarFrameDesign(stock),sidecarAttached:true,sidecarArmor:storedSidecarArmor(stock)});
   }
   if(isSuspensionKit(stock))return designFor(undefined,{design:suspensionKitDesign(stock)});
-  return designFor([...actor.items.contents.map(item=>item.toObject()),stock],plantOptions(stock));
+  return designFor([...actor.items.contents.map(item=>item.toObject()),guardSeated(actor,stock)],plantOptions(stock));
 }
 
 // The item an inventory entry becomes, without its inventory bookkeeping.
