@@ -12571,10 +12571,11 @@ The others are decided December 25, 2026, under Sacha's standing instruction to 
 - The firer's own vehicle is not exempt from the counter it throws, unlike a mine layer's own drop: the counter lands
   ahead of it, not behind.
 - Other ground-shot modifiers apply as they do to the spike launcher's ground shot.
-- Only ordinary and reinforced mines are entered. The page bars proximity fuses, and two mine types that are not
-  in the system. The weapon list on p. 34 allows it "regular or napalm loads", so each is also sold with napalm
-  mines (p. 81), at the napalm mine's own price and weight: `mineThrowerNapalmMines` and
-  `mineThrowerImprovedNapalmMines`. Like the napalm mine layers, they are volatile.
+- Only ordinary mines are sold for it. The page bars proximity fuses and two mine types. One of the two is not in
+  the system. The other is the improved mine layer's mine, which the first entry of this weapon offered by
+  mistake; see "Corrected" below. The weapon list on p. 34 allows it "regular or napalm loads", so it is also sold
+  with napalm mines (p. 81), at the napalm mine's own price and weight: `mineThrowerNapalmMines`. Like the napalm
+  mine layers, it is volatile.
   Beacon, dummy and the other mine loads are not sold for it: neither page offers them.
 - It is declared with the large-bore projectile weapons, as the bag launchers on the same page are.
 
@@ -12585,6 +12586,15 @@ The others are decided December 25, 2026, under Sacha's standing instruction to 
 
 Saved worlds are unchanged: `thrownField` is a new field, empty on every existing item. Tests:
 `tests/mine-thrower.test.mjs`.
+
+**Corrected, December 25, 2026.** The page says plainly that the thrower cannot use the mines made for the improved
+mine layer. The system had sold it loaded with them, plain and napalm (`mineThrowerImproved`,
+`mineThrowerImprovedNapalmMines`). Both entries are now withdrawn: they are in no buy list, and a purchase or
+install of either is refused with the reason. `withdrawalOf` in `module/rules/publications.mjs` reads the mark.
+Decided under Sacha's standing instruction of December 25, 2026:
+- A thrower already on a vehicle with improved mines keeps them and works as before. Nothing saved is changed, and
+  the two entries stay in the catalogue data so that it does. The GM can swap such a weapon for the ordinary one.
+- The improved mine layer itself and its mines are untouched.
 
 ## Illumination launcher (Compendium, second edition, 1990, p. 77; issue #27)
 
@@ -13581,6 +13591,85 @@ records saved before it stay valid; such a record tells of its own target only.
 6. They protect the occupants from searchlights only. Flash grenades and other blinding are unchanged.
 
 Tests: `tests/tinted-windows.test.mjs`.
+
+## Awards after a fight: kills, skill points and prestige (Classic 2014 pp. 38-39, 41-43; issue #590)
+
+Read from the page images. `module/rules/fight-awards.mjs` works out the awards from the facts of a finished fight.
+Recording those facts in play, and the GM's one-step entry of the awards, are separate steps of the same issue. Until
+they are in, the GM still enters awards by hand.
+
+**When a vehicle is beaten.** It can neither move nor fire, it gives up, or its crew abandons it. One that can still do
+either is not beaten, and neither is one that gets away. The people in it need not be hurt. Putting down someone on
+foot is not a kill.
+
+**Skill points.** Driving in combat and living through it: 1 toward that vehicle's skill, and 1 more for each vehicle
+beaten. Being in control of a weapon: 1 toward Gunnery, and 1 for each kill with it, so a driver who fires gets both. On
+foot: 1 general point for going into combat, 1 in the skill used for each pedestrian downed, 5 for a vehicle. Hand
+weapons fired from a vehicle earn none.
+
+**General points.** Arena event: 3 for its winner, 1 for surviving it. Road fight won: 1, or 2 against more opponents
+than your own side had. A vehicle knocked out so that it can be salvaged: 1. Bravery, a rescue, an unusual tactic,
+escaping an ambush and a finished mission are the table's to judge, so the GM adds them.
+
+**Prestige.** An arena fight always counts. A road fight counts on 2 chances in 6, which the GM may change for the
+place; otherwise nobody in it gains or loses any.
+
+| What happened | Prestige |
+| --- | --- |
+| Entered combat | +1 |
+| Won | +2 |
+| Each vehicle beaten | +2 |
+| It carried someone with prestige 15 to 20, or over 20 | +1, or +2 |
+| Attacked with hand weapons outside a vehicle | +1 |
+| Own vehicle beaten: unhurt, or injured | -1, or -2 |
+| Left a vehicle that could still move and fire | -1 |
+| Left the arena in one that could do both | -1 |
+| Died: heroic, ordinary, mundane, cowardly | -1, -2, -3, -5 |
+| Fifth confirmed kill, tenth confirmed kill | +5, +10 |
+| The table's vote | up to +3 |
+
+**Decided under Sacha's standing instruction of 2026-12-25** (take the recommendation on edge cases):
+1. A kill goes to the last foe whose attack struck the vehicle before it was beaten. A crash or a surrender with no
+   such attack is a loss for its crew and a kill for nobody.
+2. A foe is anyone on another side. A fighter with no side is a side of its own. Attacks on your own side are neither
+   combat nor kills.
+3. Combat takes an attack, whether it hits or not. Attacking a foe or being attacked by one is enough.
+4. A side wins when it is the only one that still has someone in the fight. Its living members who did not leave all
+   win, a member whose own vehicle was beaten included.
+5. The arena's 3 for winning takes the place of its 1 for surviving. They are not added together. The same holds for
+   the road fight's 2 and 1.
+6. Everyone in a vehicle shares its prestige, gains and losses alike, and its kills count toward each one's ace. The
+   crew is the one aboard when the credited attack was made.
+7. Beating a vehicle on foot earns the same prestige as beating it from a vehicle.
+8. The bonus for a famous foe goes by the highest prestige aboard when the credited attack struck, once for each vehicle.
+9. Someone who dies earns no skill points. Their prestige still counts, with the loss for the death; the loss for the
+   vehicle is not added to it. A death is an ordinary one unless the GM says otherwise.
+   Someone who was in two vehicles that were beaten bears the loss of each.
+10. Getting out of a vehicle and fighting on is not going into combat on foot. The +1 for hand weapons still applies.
+    Someone who got out is still in the fight; someone who got back in stands or falls with the vehicle. With no side of
+    their own, people keep the side of the vehicle they came in, also when another one picks them up.
+
+Tests: `tests/fight-awards.test.mjs`.
+
+**How the facts are kept during a fight** (`module/rules/fight-record.mjs`, `module/services/fight-record.mjs`). The
+encounter carries a record, `fight`, that is worked out again inside each save of the encounter; no command edits it.
+Its `now` part lists the vehicles and people, who has attacked whom, who made each queued hit, the last foe to strike
+each one, and who was put out and by whom. When the encounter ends, the facts of a fight with at least one attack
+between foes go into `fight.reports`, and the next encounter keeps them. The encounter is a world setting without a
+schema, so nothing is migrated; one already running when this version loads is recorded from then on. A dropped field
+carries `by`, who laid it.
+
+11. Sides are the counters' dispositions, once both friendly and hostile counters take part. When they are all alike,
+    everyone is on their own, as in an arena. Sides count from when a counter of the other side joins.
+12. A vehicle can move with a working, supplied power unit, wheels to stand on, and someone aboard awake. It can fire
+    with a loaded, working weapon and someone awake to use it, or a weapon that fires itself. For one that cannot
+    move, weapons that only drop things behind it do not count.
+13. Mines, oil and other fields strike for whoever laid them. A collision is a strike by each on the other. Fire and
+    crashes go to the last foe that struck. A hit on someone aboard is also a strike on their vehicle, since a vehicle
+    whose crew is out can neither move nor fire. A hit the GM drops from the queue strikes nobody.
+14. Someone who gets back into the vehicle has not left it, and one that is working again is no longer beaten.
+
+Tests: `tests/fight-record.test.mjs`.
 
 ## A vehicle and the field it has just laid (Compendium, second edition, 1990, pp. 79 and 85; issue #27)
 
