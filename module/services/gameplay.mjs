@@ -393,6 +393,7 @@ function vehicleDriver(actor,state) {
   const person=game.actors.get(controllerId(actor.system));
   return person&&controlsAvailable(person.system)&&!outsideCrew(person,state)&&!operationBlocksDriving(person.system)&&!resting(person.system.pedestrian??{})&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid)?person:undefined;
 }
+const hasController=(actor,state)=>drivingByComputer(actor)||vehicleDriver(actor,state)?.system.health.value>=2;
 // Drivers with a pending personal operation, once each by UUID.
 const withOperations=actors=>[...new Map(actors.filter(actor=>actor?.type==="driver"&&actor.system.personalOperation?.encounter).map(actor=>[actor.uuid,actor])).values()];
 // Obstacle mirrors are cleaned up even when their encounter field is missing or
@@ -2491,7 +2492,7 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     return `${shell.report} ${await damagePastShell(actor,excess,state,prepared,progress)}`;
   }
   const hazard = hit.softOnly ? 0 : damageHazard(hit.controlAmount??hit.amount);
-  const control = await hazardOnce(actor,progress,hazard && (drivingByComputer(actor)||vehicleDriver(actor,state)?.system.health.value>=2),
+  const control = await hazardOnce(actor,progress,hazard && hasController(actor,state),
     ()=>applyControl(actor,hazard,2,state,hit.travelHeading,{progress,driven:true,at:hit.controlAt??null,
       onLoss:hit.onLoss??null,inherit:hit.inherit!==false,surface:hit.surface??null,...(hit.aloft?{aloft:true}:{})}),Boolean(hazard));
   return `${actor.name}: ${shell.report}${control ? " "+control : ""}`;
@@ -2505,8 +2506,8 @@ async function damagePastShell(actor, hit, state, prepared, progress=null) {
     const report = await damageDirectWeapon(actor, hit, progress);
     await settleDependents(actor);
     await refreshHandlingEquipment(actor);
-    const hazard = damageHazard(hit.controlAmount ?? hit.amount, {oversized: isOversizedBody(actor.system.design.body)}), driver = vehicleDriver(actor, state);
-    const control = await hazardOnce(actor, progress, hazard && (drivingByComputer(actor)||driver?.system.health.value >= 2), () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress, driven: true}), Boolean(hazard));
+    const hazard = damageHazard(hit.controlAmount ?? hit.amount, {oversized: isOversizedBody(actor.system.design.body)});
+    const control = await hazardOnce(actor, progress, hazard && hasController(actor,state), () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress, driven: true}), Boolean(hazard));
     return control ? `${report} ${control}` : report;
   }
   if (hit.searchlight || hit.rack || hit.station || hit.carrier) {
@@ -2515,11 +2516,11 @@ async function damagePastShell(actor, hit, state, prepared, progress=null) {
     // A cargo rack (Catalog from Hell p. 79) and a car-top carrier (Compendium 1990 p. 88) are targets of their own in the same way.
     const report = hit.carrier ? await damageCarrier(actor, hit, progress) : hit.rack ? await damageRack(actor, hit, progress, state, tokenPose) : hit.station ? await damageStation(actor, hit, progress) : await damageSearchlight(actor, hit, progress);
     await settleExternalWebs(actor);
-    const hazard = damageHazard(hit.controlAmount ?? hit.amount,{oversized:isOversizedBody(actor.system.design.body)}), driver = vehicleDriver(actor, state);
-    const control = await hazardOnce(actor, progress, hazard && (drivingByComputer(actor)||driver?.system.health.value >= 2), () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress, driven: true}), Boolean(hazard));
+    const hazard = damageHazard(hit.controlAmount ?? hit.amount,{oversized:isOversizedBody(actor.system.design.body)});
+    const control = await hazardOnce(actor, progress, hazard && hasController(actor,state), () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress, driven: true}), Boolean(hazard));
     return control ? `${report} ${control}` : report;
   }
-  if (hit.sidecar === true) return damageSidecar(actor, hit, state, {roll: pickRoll, randomIndex, injuryProtection, protectionGear, occupants, vehicleDriver, injurePerson: injureQueued, damageHazard, applyControl, hazardOnce, settleDependents, refreshHandlingEquipment, progress});
+  if (hit.sidecar === true) return damageSidecar(actor, hit, state, {roll: pickRoll, randomIndex, injuryProtection, protectionGear, occupants, hasController, injurePerson: injureQueued, damageHazard, applyControl, hazardOnce, settleDependents, refreshHandlingEquipment, progress});
   if (hit.weapon && !hit.collision && !hit.turret && !prepared) {
     const hitSide = hit.side ?? "front";
     const cycleRoute = isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide);
@@ -2543,7 +2544,7 @@ async function damagePastShell(actor, hit, state, prepared, progress=null) {
         if (!(isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide))) throw new Error(`${actor.name}: the vehicle's design changed since this hit began; nothing more was applied. Check what it applied. ${RECONCILE}`);
       }
       const cycleReport = await damageCycleWeaponHit(actor, hit, state, {roll, randomIndex, damageTireDetailed,
-        onDirectWheel:contact=>{if(progress)progress.directWheel=contact;}, occupants, vehicleDriver, injurePerson, damageHazard, applyControl: (target, difficulty, table, at, heading, options) => applyControl(target, difficulty, table, at, heading, {...options, queued: Boolean(progress)}), settleDependents, settleAerodynamics, refreshHandlingEquipment});
+        onDirectWheel:contact=>{if(progress)progress.directWheel=contact;}, occupants, hasController, injurePerson, damageHazard, applyControl: (target, difficulty, table, at, heading, options) => applyControl(target, difficulty, table, at, heading, {...options, queued: Boolean(progress)}), settleDependents, settleAerodynamics, refreshHandlingEquipment});
       // Dischargers on the cycle's facing struck (Compendium 1990 p. 85); a shot at the rider strikes no facing.
       const cycleLost = hit.rider ? null : await dischargerLoss(actor, hit, hitSide, progress);
       return cycleLost ? `${cycleReport}; ${cycleLost}` : cycleReport;
@@ -2701,8 +2702,8 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   }
   await refreshHandlingEquipment(actor);
   // A hit that carries its own hazard (a pedestrian struck, p. 15) is checked like any road hazard, whoever is at the wheel.
-  const own=hit.hazard!==undefined,hazard=own?hit.hazard:hit.collision?0:damageHazard(hit.controlAmount??record.amount,{oversized:isOversizedBody(actor.system.design.body)}),driver=vehicleDriver(actor,state);
-  const control=await hazardOnce(actor,progress,hazard&&(own||drivingByComputer(actor)||driver?.system.health.value>=2),()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,surface:hit.surface??null,progress,driven:!own,...(hit.aloft?{aloft:true}:{})}),Boolean(hazard));
+  const own=hit.hazard!==undefined,hazard=own?hit.hazard:hit.collision?0:damageHazard(hit.controlAmount??record.amount,{oversized:isOversizedBody(actor.system.design.body)});
+  const control=await hazardOnce(actor,progress,hazard&&(own||hasController(actor,state)),()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,surface:hit.surface??null,progress,driven:!own,...(hit.aloft?{aloft:true}:{})}),Boolean(hazard));
   return {control,injuryReports,shorted};
 }
 
@@ -2784,7 +2785,7 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
       if(!hit.coat&&!hit.foam&&!hit.gas&&!hit.personalEffects&&(hit.amount??0)>0) {
         const dealt=target.type==="driver"?Math.max(0,beforeHealth-target.system.health.value):hit.amount;
         if(dealt>0) {
-          if(target.type==="vehicle"&&target.system.autopilot?.engaged)summaries.push(target.name+(drivingByComputer(target)?": autopilot reports damage.":": autopilot offline after damage. Disengage for manual control."));
+          if(target.type==="vehicle"&&target.system.autopilot?.engaged)summaries.push(target.name+(drivingByComputer(target)?": autopilot reports damage":": autopilot offline after damage. Disengage for manual control"));
           const tagNote=await tagOnHitApplied(state,{attackerUuid:hit.attackerUuid??tagOrigin?.vehicle??tagOrigin?.person??null,targetUuid:target.uuid,damage:dealt,resolveName:async uuid=>(await fromUuid(uuid))?.name??uuid});
           if(tagNote)summaries.push(tagNote);
         }
@@ -3332,7 +3333,7 @@ async function advancePhase(user,payload) {
     if(fireChance)summaries.push(`${actor.name}: fire check for a damaged power plant or flame weapon, 1d6 = ${fireDie}, fire on ${fireChance} or less: ${componentIgnited?fire.extinguished?"it catches fire, and the extinguisher puts it out":"it catches fire":"no fire"}.`);
     // Compendium 1990 p. 88: the power plant was hit this turn, so each working package has its 1 chance in 6.
     // With a surge protector working when the plant was hit there is no mark, and so no roll (p. 88).
-    if(softwareSurgeDue(actor.system.turnState.plantHit,turnKey(state)))for(const pack of softwarePackages(operationalItems(actor)).filter(item=>item.system.scrambled!==true)) {
+    if(softwareSurgeDue(actor.system.turnState.plantHit,turnKey(state)))for(const pack of softwarePackages(actor.items.contents).filter(item=>item.system.scrambled!==true&&(item.system.kind!==PILOT_SOFTWARE||operationalItems(actor).includes(item)))) {
       const die=(await roll("1d6")).total,gone=softwareScrambles(die);
       const saved=gone?await confirmedWrite(()=>pack.update({"system.scrambled":true}),()=>pack.system.scrambled===true):{saved:true};
       summaries.push(`${actor.name}: the power plant was hit this turn; ${pack.name}, 1d6 = ${die}: ${gone?saved.saved?pack.system.kind===PILOT_SOFTWARE?"scrambled, and its +1 to handling is now -2":"scrambled, and its +1 to hit is now -2":"scrambled, but that could not be saved; the GM marks it":"it holds"}.`);

@@ -49,7 +49,7 @@ const isSidecarDone=(value,inputs)=>plain(value)&&plain(inputs)&&isCount(value.a
 // Whether the vehicle still has its sidecar (attached, or a detached frame), and whether it is attached: the shared predicates for every sidecar hit step's checks and inputs (the hazard's too).
 const sidecarPresent = vehicle => Boolean(vehicle.system.design.sidecar && (vehicle.system.sidecar?.attached || vehicle.system.sidecar?.frame));
 export const sidecarAttached = vehicle => Boolean(vehicle.system.design?.sidecar && vehicle.system.sidecar?.attached);
-export async function damageSidecar(actor, hit, state, {roll, randomIndex, injuryProtection, protectionGear, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, hazardOnce = null, settleDependents, refreshHandlingEquipment, suppressHazard = false, suppressFire = false, progress = null}) {
+export async function damageSidecar(actor, hit, state, {roll, randomIndex, injuryProtection, protectionGear, occupants, hasController, injurePerson, damageHazard, applyControl, hazardOnce = null, settleDependents, refreshHandlingEquipment, suppressHazard = false, suppressFire = false, progress = null}) {
   if (!sidecarPresent(actor)) {
     // A queued hit that had begun on a sidecar now gone stops for the GM, so
     // its recorded effects (the passenger's injury, the hazard) are not dropped.
@@ -93,11 +93,10 @@ export async function damageSidecar(actor, hit, state, {roll, randomIndex, injur
   if (progress && !sidecarPresent(actor) && stepDone(actor, progress, "hazard") === undefined) throw new Error(`${actor.name}: the sidecar this hit struck was removed before its damage hazard; nothing more was applied. ${RECONCILE}`);
   if (progress && outcome.attached !== sidecarAttached(actor) && stepDone(actor, progress, "hazard") === undefined) throw new Error(`${actor.name}: the sidecar was ${outcome.attached ? "detached" : "attached"} after this hit struck it, so whether its damage hazard applies can no longer be told; nothing more was applied. ${RECONCILE}`);
   const hazard = suppressHazard || !sidecarAttached(actor) || hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
-  const driver = vehicleDriver ? vehicleDriver(actor, state) : null;
   // A queued hit's hazard goes through the shared rule (hazardOnce): one whose
   // dice saved but never applied, now not due (driver, a detached sidecar),
   // stops for the GM, and its inputs (controlFacts) include the attachment.
-  const due = Boolean(hazard && (!vehicleDriver || driver?.system.health.value >= 2));
+  const due = Boolean(hazard && hasController(actor, state));
   const control = progress && hazardOnce ? await hazardOnce(actor, progress, due, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress, driven: true}), Boolean(hazard)) : !due ? "" : await applyControl(actor, hazard, 2, state, hit.travelHeading);
   return `${actor.name} sidecar: ${done ? "damage was already recorded; " : ""}${amount} damage to ${side}; armor absorbed ${outcome.absorbed}; ${outcome.penetrated} penetrated${reports.length ? `; ${reports.join("; ")}` : ""}${control ? `; ${control}` : ""}`;
 }
@@ -222,7 +221,7 @@ export async function rollCycleSide(actor,roll,rider=false) {
 }
 
 export async function damageCycleWeaponHit(actor, hit, state, {
-  roll, randomIndex, damageTireDetailed, onDirectWheel, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment
+  roll, randomIndex, damageTireDetailed, onDirectWheel, occupants, hasController, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment
 }) {
   const side = hit.side ?? "front";
   const amount = finite(hit.amount, "Cycle damage", {min: 0, integer: true});
@@ -270,8 +269,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
       await settleAerodynamics(actor, side, amount);
       await refreshHandlingEquipment(actor);
       const hazard = damageHazard(hit.controlAmount ?? amount);
-      const driver = vehicleDriver ? vehicleDriver(actor, state) : null;
-      const control = hazard && (!vehicleDriver || driver?.system.health.value >= 2) ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
+      const control = hazard && hasController(actor, state) ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
       return `${actor.name} cycle: ${parts.join("; ")}${control ? `; ${control}` : ""}`;
     }
   }
@@ -354,7 +352,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     const passRoll = await roll("1d6");
     const scSpaces = sc.spaces ?? SIDECAR_FRAMES[sc.frame ?? data.design.sidecar]?.spaces ?? 2;
     if (sidecarPassThrough(passRoll.total, scSpaces)) {
-      parts.push(`pass-through 1d6=${passRoll.total} <= ${scSpaces} struck sidecar: ${await damageSidecar(actor, {...hit, amount: excess, side: sc.side === "right" ? "left" : "right"}, state, {randomIndex, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, suppressHazard: true, suppressFire: true})}`);
+      parts.push(`pass-through 1d6=${passRoll.total} <= ${scSpaces} struck sidecar: ${await damageSidecar(actor, {...hit, amount: excess, side: sc.side === "right" ? "left" : "right"}, state, {randomIndex, occupants, hasController, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, suppressHazard: true, suppressFire: true})}`);
     } else {
       parts.push(`pass-through 1d6=${passRoll.total} missed sidecar (${excess} damage lost)`);
     }
@@ -363,8 +361,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
   }
 
   const hazard = damageHazard(hit.controlAmount ?? amount);
-  const driver = vehicleDriver ? vehicleDriver(actor, state) : null;
-  const control = hazard && (!vehicleDriver || driver?.system.health.value >= 2) ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
+  const control = hazard && hasController(actor, state) ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
   return `${actor.name} cycle: ${parts.join("; ")}${control ? `; ${control}` : ""}`;
 }
 

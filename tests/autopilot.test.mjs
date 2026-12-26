@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {scene,driver,vehicle,token,command,phases,resetGameplay,owner} from "./support/gameplay-fixture.mjs";
+import {scene,saved,driver,vehicle,token,command,phases,resetGameplay,owner} from "./support/gameplay-fixture.mjs";
 import {execute,encounter} from "../module/services/gameplay.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {autopilotRefusal,pilotPenalty,routeProgram} from "../module/rules/autopilot.mjs";
@@ -15,10 +15,16 @@ beforeEach(resetGameplay);
 const route={route:"Mill Road, left at the tower to the docks",cruise:40,turning:15,passing:55,positionFix:true};
 const configure=car=>command("programAutopilot",car,route);
 const release=car=>command("programAutopilot",car,{engaged:false});
-async function build({software=true,sensor="radar",extra=[]}={}) {
+async function build({software=true,sensor="radar",extra=[],cycle=false}={}) {
   const get=game.settings.get;
   game.settings.get=(scope,key)=>key===publicationSettingKey("compendium-2e-1990")?true:get(scope,key);
   const person=driver("Driver"),car=vehicle("Road car",person);
+  if(cycle) {
+    Object.assign(car.system.design,{body:"cycleHeavy",plant:"cycle3",tire:"standard",wheels:2,sidecar:"heavySidecar",sidecarSide:"right",sidecarSuspension:"improved",sidecarArmorType:"plastic",sidecarMetalFinish:"plain"});
+    car.system.tires=["front","rear"].map(corner=>({label:corner,corner,value:4,max:4}));
+    for(const [side,face] of Object.entries(car.system.armor))face.value=face.max=["front","rear"].includes(side)?10:0;
+    car.system.sidecarArmor=structuredClone(car.system.armor);
+  }
   game.actors.push(person,car);
   token(car,500,900,0);canvas.scene=scene;
   for(const preset of ["navigationUnit","mapCard","autopilot",sensor,...(software?["autopilotSoftware"]:[]),...extra])
@@ -135,4 +141,45 @@ test("a refused route write neither hands over control nor changes handling",asy
   await assert.rejects(configure(car),/not confirmed/);
   assert.equal(car.system.handlingClass,base);
   assert.ok(!car.system.autopilot?.engaged);
+});
+
+test("a hit on the sidecar causes a driving hazard while the computer steers",async()=>{
+  const {car}=await build({cycle:true});
+  await configure(car);
+  await command("start");
+  const before=car.system.handling;
+  saved.pending.push({actorUuid:car.uuid,weapon:true,sidecar:true,side:"front",amount:3,travelHeading:0});
+  const report=String(await command("next"));
+  assert.equal(car.system.sidecarArmor.front.value,7);
+  assert.equal(car.system.handling,before-1,report);
+});
+
+test("a driverless vehicle holds its speed until offline, then coasts",async()=>{
+  const {car,find}=await build();
+  car.system.crew=[];
+  car.system.speed=50;
+  await configure(car);
+  await command("start");
+  async function turn(){
+    for(let phase=1;phase<=5;phase++){
+      await command("skipMovement",car);
+      await command("next");
+    }
+  }
+  await turn();
+  assert.equal(car.system.speed,50);
+  find("mapCard").system.durability.value=0;
+  await turn();
+  assert.equal(car.system.speed,45);
+});
+
+test("taking over restores a seated novice's penalty without a new reflex roll",async()=>{
+  const {car,person,base}=await build();
+  person.system.driving=-1;
+  await configure(car);
+  await command("start");
+  assert.equal(car.system.handlingClass,base-1);
+  await release(car);
+  assert.equal(car.system.handlingClass,base-2);
+  assert.equal(car.system.turnState.reflexCheck.status,"not-rolled");
 });

@@ -338,7 +338,7 @@
     <section class="ba-panel" data-autopilot><h2>Autopilot</h2>
       {{#if refusal}}<p>{{refusal}}{{#if program.engaged}} Control suspended. Disengage to let a driver take over.{{/if}}</p>
       {{else}}<p>Computer driving reduces handling class by {{penalty}}. Recovery uses the vehicle's usual rate.</p>{{/if}}
-      {{#each software}}<p>{{name}} {{#if spare}}(spare){{/if}} • {{status}}
+      {{#each software}}<p>{{name}} {{#if spare}}(inactive spare){{/if}} • {{status}}
         {{#if restore}}<button type="button" data-action="restoreSoftware" data-item-id="{{id}}">Restore software</button>{{/if}}</p>{{/each}}
       {{#if program.engaged}}
         <p><strong>{{program.route}}</strong> • Cruise {{program.cruise}}, turns {{program.turning}}, passing {{program.passing}} mph.</p>

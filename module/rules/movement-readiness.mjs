@@ -96,7 +96,7 @@ export function vehicleSpeedBlocker({vehicle,items=[],driver=null,vehicleUuid,st
   } else {
     const crew=driverCommandBlocker({vehicle,driver,vehicleUuid,state});if(crew)return crew;
   }
-  const substitute=substituteSpeedRefusal(vehicle,driver?.system,state);if(substitute)return blocker(substitute);
+  const substitute=!vehicle.autopilot?.engaged&&substituteSpeedRefusal(vehicle,driver?.system,state);if(substitute)return blocker(substitute);
   try{
     // Holding the current speed needs no acceleration and cannot reverse, so
     // only the once-per-turn limit can refuse it.
@@ -138,7 +138,7 @@ export function vehicleManeuverBlocker({vehicle,items=[],driver=null,vehicleUuid
   const controls=pilotDriving(vehicle,items)?{available:true,busy:false}:driverAtControls({vehicle,driver,vehicleUuid,state});
   if(!controls.available)return blocker("A driverless vehicle continues straight.","Without an able driver at the controls, only straight movement is legal.");
   if(controls.busy)return blocker("The driver is busy with a door or seat action.",STRAIGHT_REMEDY);
-  const substitute=substituteManeuverRefusal(vehicle,driver?.system,state);if(substitute)return blocker(substitute,STRAIGHT_REMEDY);
+  const substitute=!vehicle.autopilot?.engaged&&substituteManeuverRefusal(vehicle,driver?.system,state);if(substitute)return blocker(substitute,STRAIGHT_REMEDY);
   const allowance=movementSchedule(vehicle.speed)[state.phase-1],phase={allowance,spent:local.spent,maneuvered:local.maneuvered};
   // Ordinary maneuvers take a one-inch move; a pivot takes the complete half-move at 5 mph.
   const attempt=(distance,kind)=>{try{consumeMovement(phase,{distance,kind,speed:vehicle.speed});return null;}catch(error){return error.message;}};
