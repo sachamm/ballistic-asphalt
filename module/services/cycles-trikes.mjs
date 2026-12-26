@@ -188,10 +188,12 @@ function cycleRider(actor, aboard) {
   return astride.find(person => person.id === entry?.actorId) ?? astride[0] ?? null;
 }
 // Classic p. 27: a cycle's rider can be aimed at, from the cycle's side only (Sacha, 2026-12-25). Throws when this
-// shot can't. `side` is the facing aimed at and `aboard` the people on the vehicle.
-export function targetRider(actor, side, aboard) {
+// shot can't. `side` is the facing aimed at, `aboard` the people on the vehicle and `fromSide` whether the firer is in
+// that side's arc: from dead ahead a side is still named, but the shot is not from the side.
+export function targetRider(actor, side, aboard, fromSide) {
   if (!isCycleBody(actor.system.design.body)) throw new Error("Only a cycle's rider can be aimed at.");
   if (!["left", "right"].includes(side)) throw new Error("A cycle's rider can be aimed at only from the side: choose the left or right facing.");
+  if (!fromSide) throw new Error("A cycle's rider can be aimed at only from the side: the firer is not in that side's arc.");
   const rider = cycleRider(actor, aboard);
   if (!rider) throw new Error("Nobody is riding this cycle.");
   return rider;
