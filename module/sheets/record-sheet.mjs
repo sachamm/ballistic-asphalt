@@ -121,6 +121,7 @@ import {turretElevationText} from "./turret-elevation.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {sourceLabel,presetAllowed,presetListLabel} from "../rules/publications.mjs";
 import {OVERSPEED_SOURCE} from "../rules/plant-overspeed.mjs";
+import {alarmCharge,antiTheft,motorRunning} from "../rules/anti-theft.mjs";
 import {laserWeb,webChoice,webMechanism,webCovered,externalWebLocations} from "../rules/laser-web.mjs";
 import {worldPublications} from "../services/publications.mjs";
 import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
@@ -654,6 +655,19 @@ function recordSheet(Base) {
         setIffCode: function(event,target) {return this._command("setIffCode",{itemId:target.dataset.itemId,code:target.closest("li").querySelector("[data-iff-code]")?.value??""});},
         douseBattery: function(event,target) {return this._command("douseBattery",{itemId:target.dataset.itemId});},
         restoreSoftware: function(event,target) {return this._command("restoreSoftware",{itemId:target.dataset.itemId});},
+        configureAntiTheft: function(event,target) {
+          const row=target.closest("[data-anti-theft]");
+          return this._command("configureAntiTheft",{itemId:target.dataset.itemId,
+            members:[...row.querySelectorAll("[data-alarm-charge]:checked")].map(input=>input.value)});
+        },
+        disarmAntiTheft: function(event,target) {
+          return this._command("service",{operation:"disarmAntiTheft",target:target.dataset.itemId,
+            person:this._input("mechanic"),tools:this._input("serviceTools")});
+        },
+        switchAntiTheft: function(event,target) {
+          return this._command("switchAntiTheft",{itemId:target.dataset.itemId,armed:target.dataset.arm==="true"});
+        },
+        intrusion: function(event,target) {return this._command("intrusion",{event:target.dataset.event});},
         configureLaserWeb: function(event,target) {
           const row=target.closest("[data-web]");
           return this._command("configureLaserWeb",{itemId:target.dataset.itemId,side:row.querySelector("[data-web-side]").value,
@@ -2377,6 +2391,15 @@ function recordSheet(Base) {
         ]:[],
         raceAwards:worldPublications().has(PIT_SOURCE.publication),
         legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
+        alarms:vehicle&&inspector?document.items.contents.filter(antiTheft).map(unit=>{
+          const armed=unit.system.antiTheftArmed,members=unit.system.linkMembers??[];
+          return {id:unit.id,name:unit.name,armed,disabled:unit.system.durability.value<=0,
+            running:armed&&motorRunning(document.system,document.items.contents),
+            edit:!state.active&&!armed,canSwitch:!state.active||active,canDisarm:armed&&!state.active&&document.system.initialized,
+            charges:document.items.contents.filter(alarmCharge).map(item=>({id:item.id,name:item.name,
+              mount:item.system.mount,selected:members.includes(item.id),live:item.system.durability.value>0&&item.system.ammunition.value>0})),
+            connected:members.map(id=>document.items.get(id)?.name??"missing discharger").join(", ")};
+        }):[],
         laserWebs:vehicle&&inspector?document.items.contents.filter(laserWeb).map(web=>{
           const members=web.system.linkMembers??[],mount=web.system.mount,orders=web.system.webDeployments??[];
           const mechanisms=document.items.contents.filter(item=>webMechanism(item,document.system,document.items.contents)).map(item=>{

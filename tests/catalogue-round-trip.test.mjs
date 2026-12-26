@@ -165,7 +165,14 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     // An actuator needs its pair of guards; the next test takes it through the same steps.
     if(key==="guardActuator")continue;
     world();
-    const {pilot,gunner,car,cycle}=host(key),bare=totals(car),item=await install(car,key),designed=totals(car);
+    const {pilot,gunner,car,cycle}=host(key);
+    const charge=key==="antiTheft"?await install(car,"smokeDischarger"):null;
+    const bare=totals(car),item=await install(car,key);
+    if(charge) {
+      await command("configureAntiTheft",car,{itemId:item.id,members:[charge.id]});
+      await command("switchAntiTheft",car,{itemId:item.id,armed:true});
+    }
+    const designed=totals(car);
     near([designed.cost-bare.cost,designed.weight-bare.weight,designed.usedSpaces-bare.usedSpaces],loaded(key,values),key);
     // The gunner adds 150 lb and two spaces, and nothing to the price; a cycle takes a rider behind its driver.
     await command("crew",car,{person:gunner.id,role:cycle?"passenger":"gunner"});
@@ -179,6 +186,11 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     await reopen(car);
     assert.deepEqual(totals(car),crewed,`${key} reopened`);
     assert.deepEqual(numbers(item.system),installed,`${key} Item reopened`);
+    if(charge) {
+      assert.deepEqual(item.system.linkMembers,[charge.id]);
+      assert.equal(item.system.antiTheftArmed,true);
+      await command("switchAntiTheft",car,{itemId:item.id,armed:false});
+    }
     const dp=values[3];
     if(dp>1&&!NO_REPAIR.includes(key)) {
       item.system.durability.value=dp-1;await serve(car,pilot,"repair",item.id);repaired++;
@@ -191,10 +203,16 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     await serve(car,pilot,"salvage",item.id);
     await serve(car,pilot,"installPart",`stock:${car.system.service.salvaged.at(-1).inventoryId}`);refitted++;
     await reopen(car);
+    if(charge) {
+      const unit=car.items.at(-1);
+      assert.equal(unit.system.antiTheftArmed,false);
+      assert.deepEqual(unit.system.linkMembers,[]);
+      await command("configureAntiTheft",car,{itemId:unit.id,members:[charge.id]});
+    }
     assert.deepEqual(totals(car),crewed,`${key} taken off and refitted`);
     assert.deepEqual(numbers(car.items.at(-1).system),installed,`${key} Item refitted`);
   }
-  assert.deepEqual([repaired,refitted],[173,310]);
+  assert.deepEqual([repaired,refitted],[173,311]);
 });
 
 test("a retractable guard pair keeps its numbers through the same steps",async()=>{

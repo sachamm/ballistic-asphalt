@@ -272,6 +272,7 @@ export const VEHICLE_ENTRIES=[
     heavyShocks:[0,0,0,1]
   }},
   {publication:"compendium-2e-1990",page:87,rows:{
+    antiTheft:[1000,0,0,1],
     atadLaser:[4000,0,0,1],
     atadRadar:[4000,0,0,1]
   }},

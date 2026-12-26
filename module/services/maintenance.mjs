@@ -14,6 +14,7 @@ import {inventoryService,transferInventory} from "./inventory-service.mjs";
 import {POWER_OPERATIONS,powerService} from "./power-supply.mjs";
 import {capacitorDamage,capacitorRepair} from "../rules/capacitor.mjs";
 import {removeSidecar} from "./sidecar-removal.mjs";
+import {antiTheft,alarmResponses} from "../rules/anti-theft.mjs";
 import {setFuseArming} from "./fuse-arming.mjs";
 import {removeArmor} from "./armor-removal.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
@@ -44,7 +45,10 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   // Rounds and hand-weapon magazines are bought into a bulk ammunition box without a mechanic (Compendium 1990 p. 88).
   if(payload.operation==="fillAmmoBox")return fillAmmoBox(actor,payload,{designFor,recalculate});
   if(payload.operation==="fillAmmoBoxMagazines")return fillAmmoBoxMagazines(actor,payload,{designFor,recalculate});
-  const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock","removeSidecar","removeArmor","repairFault","setFuseArming","reloadFromBox","replaceAllArmor"],"service operation");
+  const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock","removeSidecar","removeArmor","repairFault","disarmAntiTheft","setFuseArming","reloadFromBox","replaceAllArmor"],"service operation");
+  // A workshop has no scene on which to resolve a forced dismantling.
+  if(["salvage","salvageTire","removeArmor","removeSidecar"].includes(action)&&alarmResponses(actor.system,actor.items.contents)?.length)
+    throw new Error("Switch off or disarm the anti-theft system before dismantling equipment. Resolve a forced attempt in an encounter.");
   if(action==="transferStock")return transferInventory(actor,payload,user);
   // A shop replaces the whole armor for its first price and a tenth (Classic p. 52): no mechanic, no roll.
   if(action==="replaceAllArmor"){assertSupportedRecord(actor);return replaceAllArmor(actor);}
@@ -62,6 +66,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   }
   if(["installPart","salvageTire","replaceTire"].includes(action))return inventoryService(actor,payload,person,roll,designFor,recalculate);
   if(action==="removeSidecar")return removeSidecar(actor,payload,person,roll,recalculate);
+  if(action==="disarmAntiTheft")return disarmAntiTheft(actor,payload,person,roll);
   if(action==="setFuseArming")return setFuseArming(actor,payload,person,roll);
   if(action==="reloadFromBox")return reloadFromBox(actor,payload,person,roll,recalculate);
   if(action==="repairFault")return repairEngineFault(actor,payload,person,roll,recalculate);
@@ -217,4 +222,28 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   const saved=notes.length?` The service is saved, but ${[...new Set(notes)].join("; ")}.`:"";
   if(shop)return `${entry.target}: repaired in full by a shop at its price, with no roll${entry.cost?`; $${entry.cost} paid`:""}.${saved}`;
   return `${entry.target}: ${entry.stage??action} ${attempt.success?"succeeded":"failed"}; ${attempt.total} against ${attempt.threshold}; ${attempt.minutes} minutes recorded${bay?` in a hired bay with its garage tools; $${fee} bay hire`:""}${entry.cost?`; $${entry.cost} ${bay?"for parts":"paid"}`:""}${portableShopReport(portableShop)}.${saved}`;
+}
+
+// Compendium p. 87. Without the key, use the existing Very Hard job
+// procedure. Save the time and any change of setting on the same vehicle.
+async function disarmAntiTheft(actor,payload,person,roll) {
+  const item=actor.items.get(payload.target);
+  const eligible=()=>actor.items.get(payload.target)===item&&antiTheft(item)&&item.system.antiTheftArmed===true;
+  if(!eligible())throw new Error("Choose an armed anti-theft system.");
+  const job={skill:characterSkill(person.system,"mechanic"),wounded:person.system.health.value===2,difficulty:"veryHard"};
+  maintenanceRequirements({...job,tools:payload.tools});
+  const {tools,portableShop}=await resolvePortableShop(actor,person,payload.tools,roll);
+  const attempt=maintenanceAttempt({...job,tools,dice:(await roll("2d6")).total});
+  if(!eligible())throw new Error("The anti-theft system changed during the attempt.");
+  const service=foundry.utils.deepClone(actor.system.service??{});
+  service.minutes=(service.minutes??0)+attempt.minutes;
+  (service.log??=[]).push({operation:"disarmAntiTheft",target:item.name,itemId:item.id,mechanicId:person.id,
+    tools,...(portableShop?{portableShop}:{}),cost:0,...attempt});
+  const update={"system.service":service};
+  if(attempt.success)update.items=[itemPatch(item,{"system.antiTheftArmed":false})];
+  const saved=await applyFundsTransaction(actor,{delta:0,kind:"service-disarmAntiTheft",label:item.name},update);
+  if(!saved||saved.cancelled||item.system.antiTheftArmed===attempt.success||actor.system.service.minutes!==service.minutes)
+    throw new Error("The disarming attempt was not confirmed. Check the service log and the anti-theft setting.");
+  return item.name+(attempt.success?" disarmed":" still armed")+" ("+attempt.total+" against "+attempt.threshold+
+    "). Recorded "+attempt.minutes+" minutes"+portableShopReport(portableShop)+".";
 }

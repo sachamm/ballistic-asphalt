@@ -39,6 +39,7 @@ import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight,tireChainsFitted,chaine
 import {CAPACITOR,CAPACITOR_KIND,capacitorsFitted} from "./capacitor.mjs";
 import {stealthRefusal} from "./stealth.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal,transmissionAcceleration} from "./overdrive.mjs";
+import {alarmDesignErrors} from "./anti-theft.mjs";
 import {dischargerErrors} from "./dischargers.mjs";
 import {ATAD_KIND,atadSensorCost} from "./automatic-targeting.mjs";
 import {componentArmorBuild,componentArmorErrors,componentArmorFitted,componentArmorShared} from "./component-armor.mjs";
@@ -698,7 +699,7 @@ export function construction({ bed = "", cabDoors = false, bedBox = false, bedBo
   // built with both before this ruling keeps them.
   if(!mountedCutterRamplate&&cutterWithRamplate(items))errors.push(CUTTER_RAMPLATE_REFUSAL);
   // Compendium 1990 p. 85: one discharger for each 7.5 feet of the facing it is fixed to.
-  errors.push(...dischargerErrors(items,body));
+  errors.push(...dischargerErrors(items,body),...alarmDesignErrors(items));
   errors.push(...hubErrors(items,{body}));
   errors.push(...podErrors(items,body));
   errors.push(...rackErrors(items,body));

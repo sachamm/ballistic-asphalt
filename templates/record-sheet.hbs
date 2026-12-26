@@ -199,6 +199,34 @@
     {{/unless}}
     {{#if active}}{{#if pit.inPlay}}<section class="ba-panel" data-pit-stop><h2>Pit stop</h2>{{#if pit.error}}<p>{{pit.error}}</p>{{else}}<p>Pit crew: {{pit.crewText}}.{{#if pit.left}} The crew is working: {{pit.left}} more turn(s) before this vehicle can move.{{/if}} A stopped vehicle takes on fuel (a second for each 3 gallons, at least 6) and new tires (8 seconds for one or two, 12 for more). Each task rolls a die: a 5 saves a second, 6 or more saves two. Fuel and tires are paid from the service funds.</p><div class="ba-controls">{{#if pit.gas}}<label><input type="checkbox" data-input="pitFill"> Fill the tanks</label><label>or gallons<input type="number" min="0.01" step="0.01" value="" data-input="pitFuel"></label>{{/if}}{{#each pit.tires}}<label><input type="checkbox" data-input="pitTire" value="{{index}}"{{#if disabled}} disabled{{/if}}> {{label}}</label>{{/each}}<button type="button" data-action="takePitStop"{{#unless pit.canStop}} disabled{{/unless}}>Take pit stop</button></div>{{/if}}</section>{{/if}}{{/if}}
     {{#if active}}{{#if capacitors.inPlay}}<section class="ba-panel" data-capacitors><h2>Acceleration capacitors</h2><p>{{capacitors.charged}} of {{capacitors.total}} charged.{{#if capacitors.running}} A surge is running: {{capacitors.runningText}}, this one included.{{/if}} Triggering uses the chosen firer's firing action. For three turns each capacitor adds 5 mph of acceleration and 20 mph of top speed, and does {{capacitors.plantDamage}} damage to the power plant ({{capacitors.plantLeft}} of {{capacitors.plantFull}} left), with no fire and no hazard. Afterwards the vehicle slows 10 mph a turn to its top speed.</p><div class="ba-controls"><label>Capacitors to trigger<input type="number" min="1" max="{{capacitors.charged}}" step="1" value="1" data-input="capacitorCount"{{#unless capacitors.canTrigger}} disabled{{/unless}}></label><button type="button" data-action="triggerCapacitors"{{#unless capacitors.canTrigger}} disabled{{/unless}}>Trigger</button></div></section>{{/if}}{{/if}}
+    {{#if alarms.length}}
+    <section class="ba-panel">
+      <h2>Anti-theft protection</h2>
+      <p>Switch off with the key or combination before opening a door from outside or boarding. A running motor suspends the system.</p>
+      {{#each alarms}}
+      <fieldset data-anti-theft><legend>{{name}} ({{#if disabled}}disabled{{else}}{{#if armed}}{{#if running}}armed, motor running{{else}}armed{{/if}}{{else}}off{{/if}}{{/if}})</legend>
+        {{#if edit}}
+        {{#each charges}}
+        <label><input type="checkbox" data-alarm-charge data-input="alarm_{{../id}}_{{id}}" value="{{id}}" {{#if selected}}checked{{/if}}> {{name}} ({{mount}}{{#unless live}}, unavailable{{/unless}})</label>
+        {{else}}<p>Install a discharger before connecting this system.</p>{{/each}}
+        {{#if charges.length}}<button type="button" data-action="configureAntiTheft" data-item-id="{{id}}">Save connections</button>{{/if}}
+        {{else}}<p>{{#if connected}}{{connected}}{{else}}No dischargers connected{{/if}}</p>{{/if}}
+        {{#if canDisarm}}<button type="button" data-action="disarmAntiTheft" data-item-id="{{id}}">Disarm without key (Very Hard)</button>
+        <p>Uses the selected service mechanic and tools. A failed attempt takes time and leaves the system armed.</p>{{/if}}
+        {{#if canSwitch}}
+        {{#if armed}}<button type="button" data-action="switchAntiTheft" data-item-id="{{id}}" data-arm="false">Switch off</button>
+        {{else}}{{#unless disabled}}<button type="button" data-action="switchAntiTheft" data-item-id="{{id}}" data-arm="true">Arm system</button>{{/unless}}{{/if}}
+        {{/if}}
+      </fieldset>
+      {{/each}}
+      {{#if gm}}{{#if active}}
+      <p>Record an attempt outside the normal boarding controls.</p>
+      <button type="button" data-action="intrusion" data-event="entry">Attempt entry</button>
+      <button type="button" data-action="intrusion" data-event="pry">Pry door</button>
+      <button type="button" data-action="intrusion" data-event="dismantle">Dismantle equipment</button>
+      {{/if}}{{/if}}
+    </section>
+    {{/if}}
     {{#if laserWebs.length}}
     <section class="ba-panel" data-laser-webs>
       <h2>Laser response sensors</h2>

@@ -362,7 +362,11 @@ export async function boardingAction(person,action,payload,state,user,helpers) {
   if(!state.participants.includes(person.uuid))state.participants.push(person.uuid);
   await person.update({...(outside?{}:{"system.onFoot":false,"system.seatedVehicle":vehicle.uuid}),"system.pedestrian.pace":"stationary","system.pedestrian.encounter":state.id,"system.pedestrian.phase":pedestrianPhase(state),"system.pedestrian.stamp":phaseStamp(state),"system.lastFired":`${state.id}:${state.turn}`});
   await helpers.saveEncounter(state);
-  return `${person.name}: ${action==="door"?(funnyCar?(payload.open?"raising":"lowering")+" body shell (front and side armor exposed)":(payload.open?"opening":"closing")+" door"):action==="board"?"entering seat":action==="changeDriver"?"taking the driver's seat":action==="pickUpCycle"?`picking up ${vehicle.name}`:"leaving seat"}; ${person.system.boarding.at-phaseStamp(state)} phases.`;
+  // Only an accepted attempt from outside can set off the system. Record
+  // the attempt first so its encounter write cannot erase a queued burst.
+  const alarm=outside&&(action==="board"||action==="door"&&payload.open)
+    ?await helpers.answerIntrusion(vehicle,token,state):"";
+  return `${person.name}: ${action==="door"?(funnyCar?(payload.open?"raising":"lowering")+" body shell (front and side armor exposed)":(payload.open?"opening":"closing")+" door"):action==="board"?"entering seat":action==="changeDriver"?"taking the driver's seat":action==="pickUpCycle"?`picking up ${vehicle.name}`:"leaving seat"}; ${person.system.boarding.at-phaseStamp(state)} phases.${alarm?" "+alarm:""}`;
 }
 
 // Classic p. 45: any occupant may jump from a moving vehicle at once. The jumper

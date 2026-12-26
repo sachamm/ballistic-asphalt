@@ -169,7 +169,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Active suspension, anti-lock brakes, portable shop, spoiler, airdam, both searchlights | Same | – | Yes | 87, 90–92 |
 | One-hit radar-hiding coat | New | Radar rules; one extra DP over a side | No | 87 |
 | Amphibious conversion | New | Boats (#28) | No | 87 |
-| Anti-theft system | New | Dischargers | No | 87 |
+| Anti-theft system | New | Dischargers | Yes. Outside entry triggers automatically. GM records other intrusions. Very Hard disarming between encounters | 87 |
 | Automatic targeting sensor | New | Reaction fire at a set range; laser, radar or sonar types | Part: laser and radar; no sonar | 87 |
 | Autopilot and its software | New | Computer-driven movement with its own handling | No | 87–88 |
 | Computer gunner and its software | New | Non-character gunner with orders and a skill of 0 | Part: the gunner and its to-hit software; no roll for confused orders, no autopilot bonus | 88 |
