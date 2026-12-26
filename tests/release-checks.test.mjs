@@ -13,7 +13,8 @@ const text=value=>Buffer.from(value);
 const manifestFor=(version,channel,stage)=>{const plan=releaseLinks({repository:"example/project",version,channel,stage});return {id:"ballistic-asphalt",version,url:plan.url,manifest:plan.manifest,download:plan.download};};
 
 test("packaging takes listed files only and stops on an unlisted type in a runtime directory",()=>{
-  const names=[...packagedFiles,"module/rules/a.mjs","module/rules/README.md","docs/todo.md","tests/a.test.mjs","package.json"];
+  assert(packagedFiles.includes("assets/SOURCES.md"),"the asset provenance record ships in the install ZIP");
+  const names=[...packagedFiles,"module/rules/a.mjs","module/rules/README.md","assets/extra.md","docs/todo.md","tests/a.test.mjs","package.json"];
   assert.deepEqual(selectPackagedFiles(names),[...packagedFiles,"module/rules/a.mjs"].sort());
   for(const stray of ["module/notes.txt","assets/map.pdf","lang/en.csv","templates/noextension"])assert.throws(()=>selectPackagedFiles([...names,stray]),new RegExp(stray.replace(".","\\.")));
   assert.throws(()=>selectPackagedFiles(names.filter(name=>name!=="LICENSE")),/Missing packaged files: LICENSE/);

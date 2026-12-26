@@ -14,7 +14,7 @@ import {weaponDeclarationClass} from "../module/rules/weapon-declaration.mjs";
 import {eligibleTripodPresets,tripodWeapon} from "../module/rules/personal-tripods.mjs";
 import {personalClip,personalLoadedPrice,NO_SPARE_LOAD} from "../module/rules/personal-equipment.mjs";
 import {allowedPublications,publicationSettingKey,sourceLabel,sourceOf,withdrawalOf} from "../module/rules/publications.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,phases} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,saved,driver,vehicle,token,command,scene,phases} from "./support/gameplay-fixture.mjs";
 
 const BOOK="compendium-2e-1990";
 const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?true:get(scope,key);};
@@ -35,6 +35,7 @@ const VEHICLE={
   mineThrower:[77,5,"2d6",3,2250,275,3,5,50,5,2500,300],
   mineThrowerImproved:[77,5,"2d6+3",3,2250,275,3,5,100,10,2750,325],
   heavyCannon:[76,7,"4d6",5,4500,500,4,10,100,10,5500,600],
+  variablePod:[77,9,"1d6",5,2000,200,3,30,35,7.5,3050,425],
   needleGun:[76,6,"3d6",3,10000,300,2,10,50,10,10500,400],
   xrayLaser:[78,7,"4d6",3,15000,750,3,0,0,0,15000,750],
   heavyXrayLaser:[78,7,"5d6",3,20000,1500,5,0,0,0,20000,1500],
@@ -83,7 +84,7 @@ test("effects, power, fire values and ranges follow pp. 31, 34-35 and 78",()=>{
 });
 
 test("each is declared under its heading, fires as a direct weapon and is priced by construction",()=>{
-  const classes={scatterGun:"smallBore",dartGun:"smallBore",needleGun:"smallBore",mineThrower:"largeBore",mineThrowerImproved:"largeBore",oilGun:"largeBore",paintGun:"largeBore",paintGunGlow:"largeBore",oilGunFlaming:"largeBore",oilGunIce:"largeBore",heavyCannon:"largeBore",xrayLaser:"laser",heavyXrayLaser:"laser",twinLaser:"laser",infraredTwinLaser:"laser",heavyFlame:"flamethrower",lightFlame:"flamethrower",radarMissile:"rocket",wireMissile:"rocket",plantShortRocket:"rocket"};
+  const classes={scatterGun:"smallBore",dartGun:"smallBore",needleGun:"smallBore",mineThrower:"largeBore",mineThrowerImproved:"largeBore",oilGun:"largeBore",paintGun:"largeBore",paintGunGlow:"largeBore",oilGunFlaming:"largeBore",oilGunIce:"largeBore",heavyCannon:"largeBore",xrayLaser:"laser",heavyXrayLaser:"laser",twinLaser:"laser",infraredTwinLaser:"laser",heavyFlame:"flamethrower",lightFlame:"flamethrower",radarMissile:"rocket",wireMissile:"rocket",plantShortRocket:"rocket",variablePod:"rocket"};
   const empty=construction({body:"luxury"});
   for(const [key,[,,,,cost,weight,spaces,shots,perShot,shotWeight]] of Object.entries(VEHICLE)) {
     assert.equal(weaponDeclarationClass(PRESETS[key].system),classes[key],key);
@@ -194,6 +195,48 @@ test("the scatter gun does a flat 2 points and an X-ray beam draws 4 power units
   const power=a.system.power.value;
   assert.match(await shot(beam),/: hit;/);
   assert.equal(a.system.power.value,power-4);
+});
+
+async function podCar() {
+  const p=driver("Gunner"),q=driver("Target driver"),a=vehicle("Rocket car",p),b=vehicle("Target car",q);
+  game.actors.push(p,q,a,b);token(a,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;
+  allow();
+  await command("preset",a,{preset:"variablePod"});const pod=a.items.at(-1);
+  await command("build",a);
+  await command("start");
+  const fire=(extra={})=>command("attack",a,{itemId:pod.id,person:p.id,targetUuid:target.uuid,side:"front",single:true,...extra});
+  return {pod,p,fire};
+}
+
+test("a six-rocket salvo spends six rounds and one action, including its misses",async()=>{
+  const {pod,p,fire}=await podCar();
+  const report=await fire({salvo:6,modifier:3});
+  assert.deepEqual([...report.matchAll(/total (-?\d+) vs 9/g)].map(match=>Number(match[1])),[10,9,8,7,6,5]);
+  assert.match(report,/salvo -5, total 5 vs 9: miss/);
+  assert.deepEqual(saved.pending.map(hit=>hit.amount),[3,3]);
+  assert.equal(pod.system.ammunition.value,24);
+  assert.equal(p.system.lastFired,`${saved.id}:1`);
+  await assert.rejects(fire(),/already fired/);
+  await phases(5);
+  await fire();
+  assert.equal(pod.system.ammunition.value,23,"defaults to one and can fire again");
+});
+
+test("a variable pod validates the whole declaration in one feed before rolling",async()=>{
+  const {pod,p,fire}=await podCar();
+  pod.system.magazines=[{id:"spare",ammunition:{value:2,max:30}}];
+  pod.system.selectedMagazine="spare";
+  const Base=Roll;
+  globalThis.Roll=class extends Base {async evaluate(){assert.fail("rolled before admission");}};
+  try {
+    for(const salvo of [0,-1,1.5,7,"2",null])await assert.rejects(fire({salvo}),/Rockets must be/);
+    await assert.rejects(fire({salvo:3}),/Too few rounds/);
+    assert.equal(p.system.lastFired,"");
+    assert.equal(pod.system.magazines[0].ammunition.value,2);
+  } finally {globalThis.Roll=Base;}
+  await fire({salvo:2});
+  assert.equal(pod.system.magazines[0].ammunition.value,0);
+  assert.equal(pod.system.ammunition.value,30);
 });
 
 test("the two one-shot beam tubes carry the p. 48 row",()=>{

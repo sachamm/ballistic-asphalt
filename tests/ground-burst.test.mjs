@@ -96,6 +96,15 @@ test("in play a square past the weapon's range is missed and the shot reaches no
   assert.deepEqual(bursts(),[]);assert.equal(f.weapon.system.ammunition.value,rounds-1);
 });
 
+test("a variable pod bursts once per declared rocket on a ground square",async()=>{
+  const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey("compendium-2e-1990")?true:get(scope,key);
+  const f=await rocketCar({preset:"variablePod"});
+  const report=await f.fire({salvo:3,modifier:10});
+  assert.match(report,/salvo -2, total 20 vs 9: hit/);
+  assert.equal(bursts().length,3);
+  assert.equal(f.weapon.system.ammunition.value,27);
+});
+
 test("in play each rocket of a pod aimed at the ground bursts by itself",async()=>{
   const f=await rocketCar({preset:"rocketPod"}),report=String(await f.fire({modifier:10}));
   const shots=(report.match(/2d6 \d+, total \d+ vs \d+: hit/g)??[]).length;

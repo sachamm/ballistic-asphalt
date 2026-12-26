@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Scene edges after a move (issue #209): the move is already committed, so
 // anything unexpected becomes a GM note rather than a refusal.
-import {edgeFromWall,edgeCrossing,traceEdgeSupport,traceWheelPositions,positionsOverEdges,readEdgeCorner,readEdgeWheels,supportPoints,EDGE_FLAG} from "../rules/edges.mjs";
+import {stuckEdgeDrop,edgeFromWall,edgeCrossing,traceEdgeSupport,traceWheelPositions,positionsOverEdges,readEdgeCorner,readEdgeWheels,supportPoints,EDGE_FLAG} from "../rules/edges.mjs";
 import {edgeDeparture,edgeFallsAt,wheelPositions} from "../rules/catalog-flight.mjs";
-import {catalogFall} from "../rules/catalog-airborne.mjs";
+import {catalogFall,isCatalogFall} from "../rules/catalog-airborne.mjs";
 import {catalogJumpsOn,saveCatalogFall} from "./catalog-jumps.mjs";
 import {cycleDown} from "../rules/fallen-cycle.mjs";
 import {edgeDropOutcome} from "../rules/jumping.mjs";
@@ -88,6 +88,9 @@ export async function settleEdges(actor,token,options) {
 }
 
 async function settle(actor,token,{path,tokenPose,to=null,halted=null,state,roll,hazard,tumbling=false,dropSpeed=actor.system.speed}) {
+  // No wheel contacts while falling. An obstacle hit may have started the fall
+  // on this very move, after the maneuver and impact hazards were applied.
+  if(isCatalogFall(actor.system.turnState?.airborne))return [];
   const geometry=tokenPose(token),{edges:all,unusable}=levelEdges(token,geometry.scale),behind=edgesBehind(actor),edges=all.filter(edge=>!behind.includes(edge.id));
   const reports=unusable.map(entry=>{gmNotice(`${actor.name}: edge Wall ${entry.id} is not used: ${entry.reason}`);return `${actor.name}: edge Wall ${entry.id} is not usable (the GM has the reason); GM checks it`;});
   const record=readEdgeCorner(actor.system.turnState?.edgeCorner),byWheels=wheelRule(actor),wheels=byWheels?readEdgeWheels(actor.system.turnState?.edgeWheels):null;
@@ -187,11 +190,32 @@ async function settleWheels(actor,token,wheels,edges,{path,geometry,family,rever
     if(result.error)gmNotice(`${name}: the record of its wheels over the edge was not saved (${failureText(result.error)}).`);
     return [`${name}: ${[...lines,`that was not saved (${result.error?"the GM has the reason":"it did not read back as written"}); GM records it`].join("; ")}`];
   }
-  if(stuck)lines.push("its speed is 0. A collision knocks it over: the GM then records its fall with the edge's height. If it drives on with more than half its wheel positions still off, it goes over");
+  if(stuck)lines.push("its speed is 0. A collision with a vehicle or fixed object knocks it over. Driving on with more than half its wheel positions still off can also send it over");
   else await hazards();
   if(next&&!stuck)lines.push(`${off.length} of ${wheelPositions(family)} wheel positions off the edge; it goes over once more than half are`);
   return [`${name}: ${lines.join("; ")}`];
 }
+// The collision has already been admitted. A missing or ambiguous Wall must not
+// cancel it or erase the wheel record the GM can still use to record the fall.
+export function collisionDrop(actor,token,scale,state,speed) {
+  const turn=actor.system.turnState;
+  if(!turn?.edgeWheels?.stuck)return null;
+  try {
+    if(!state.active||!state.participants.includes(actor.uuid))throw new Error("the vehicle is outside the encounter");
+    if(turn.airborne!=null||turn.falling!=null)throw new Error("a fall or flight is already recorded");
+    const drop=stuckEdgeDrop(turn.edgeWheels,token.parent.id,levelEdges(token,scale).edges);
+    return {record:catalogFall({...drop,speed,at:{turn:state.turn,phase:state.phase}})};
+  } catch(error) {
+    return {report:" "+actor.name+" was stuck on the edge, but "+error.message+". The GM checks the fall."};
+  }
+}
+
+// Include speed, stopping or waived movement in the same confirmed update.
+export async function saveCollisionDrop(actor,token,record,also) {
+  const text=await saveCatalogFall(actor,record,token.uuid,{...also,"system.turnState.edgeWheels":null,"system.turnState.edgeSlide":null});
+  return " The collision knocks "+actor.name+" off the edge. It "+text+".";
+}
+
 // It goes over: a fall from the edge's height, starting in this phase, saved as a flight with no climb. The fall
 // record and the removal of the wheel record are one write.
 async function startWheelDrop(actor,token,fall,edges,{state,speed}) {
