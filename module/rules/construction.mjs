@@ -497,6 +497,7 @@ function vehicleConstruction({ bed = "", cabDoors = false, bedBox = false, bedBo
     cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + decoyCost + spikeCost + bladeCost + cageCost + brakeCost + shockCost + aeroCost + guard.cost + primaryAmmoCost) * count;
     const cover = item.type==="weapon" ? installedCover(data) : {cost:0,weight:0,space:0};
     cost += cover.cost * count;
+    fittedGearCost += cover.cost * count;
     weight += cover.weight * count;
     const space = (cover.space + (data.kind==="convertibleTop"&&data.location!=="cargo"?convertibleSpaces(body,spaces):nonnegative(data.spaces ?? 0, "Equipment space"))) * count;
     // Cargo hung on a cargo rack is outside the body: the rack has its own eight spaces.
