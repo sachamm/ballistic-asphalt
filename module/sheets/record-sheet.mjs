@@ -2072,7 +2072,7 @@ function recordSheet(Base) {
         phaseLabel:active?`Turn ${state.turn} · Phase ${state.phase} · ${document.type==="driver"?pedestrianAllowance(document.system,state):movementSchedule(document.system.speed)[state.phase-1]}″ allowance`:"Between encounters",
         spent:active?(document.type==="driver"?pedestrianSpent(document.system,state):document.system.turnState.phase===phaseKey(state)?document.system.turnState.spent??0:0):0,
         pending:state.pending?.length??0, crash:vehicle?document.system.turnState.crash?.kind:null,spinning:vehicle&&document.system.turnState.crash?.kind==="spin"&&document.system.turnState.crash.started===true,
-        airborne:vehicle?airborneSummary(document.system.turnState.airborne,document.system.speed):null,
+        airborne:vehicle?airborneSummary(document.system.turnState.airborne,document.system.speed,document.system.turnState.airDifficulty):null,
         falling:vehicle?fallingSummary(document.system.turnState.falling):null,
         spinStop:vehicle&&document.system.turnState.special?.kind==="tStop"&&document.system.turnState.special.fromSpin===true,
         specialManeuver:vehicle?(document.system.turnState.special?.kind==="bootlegger"?"Bootlegger reversal":document.system.turnState.special?.kind==="tStop"?"Sideways stop":null):null,

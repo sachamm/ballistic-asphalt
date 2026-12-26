@@ -10,7 +10,7 @@
 // with the encounter, then one vehicle write applies the control roll's outcome and removes the record. Resolving
 // again finds the id and only finishes that write.
 import {CATALOG_FLIGHT,flightRuleSet} from "../rules/catalog-flight.mjs";
-import {CATALOG_LANDING_SLOPES,MAX_JUMP_DROP,catalogFall,catalogLanding,catalogLandingDue,catalogTakeoff,isCatalogFall,isCatalogFlight} from "../rules/catalog-airborne.mjs";
+import {CATALOG_LANDING_SLOPES,MAX_JUMP_DROP,airDifficulty,catalogFall,catalogLanding,catalogLandingDue,catalogTakeoff,isCatalogFall,isCatalogFlight} from "../rules/catalog-airborne.mjs";
 import {readAirborne} from "../rules/airborne.mjs";
 import {readFalling} from "../rules/falls.mjs";
 import {readEdgeWheels} from "../rules/edges.mjs";
@@ -166,8 +166,10 @@ export async function resolveCatalogLanding(actor,payload,state,deps) {
   let lines=[],after={};
   if(!queued) {
     await deps.refresh(actor);
-    const design=actor.system.design,reverse=actor.system.speed<0,askew=deps.askew();
-    const plan=catalogLanding(record,{slope,cycle:vehicleFamily(design.body)==="cycle",heavyShocks:heavyShocksFitted(actor.items.contents),water:deps.water(),askew});
+    const design=actor.system.design,reverse=actor.system.speed<0,askew=deps.askew(),inAir=airDifficulty(actor.system.turnState?.airDifficulty,record);
+    const plan=catalogLanding(record,{slope,cycle:vehicleFamily(design.body)==="cycle",heavyShocks:heavyShocksFitted(actor.items.contents),water:deps.water(),askew,airborne:inAir});
+    // The difficulty kept from the air is used up by this landing.
+    if(actor.system.turnState?.airDifficulty!=null)after["system.turnState.airDifficulty"]=null;
     const modifier=damageModifier(deps.weight()),leading=reverse?"rear":"front";
     const pitched=plan.pitch===0?"level":`${Math.abs(plan.pitch)} degrees ${plan.pitch>0?"up":"down"}`,ground=slope===0?"level ground":`ground sloping ${Math.abs(slope)} degrees ${slope>0?"up":"down"}`;
     lines.push(`${actor.name}: ${isCatalogFall(record)?`lands its ${inches(record.drop)} fall under the ${BOOK} rules`:`lands its ${BOOK} jump from a ${record.angle} degree ramp`}, falling ${inches(record.downward)} a phase, pitched ${pitched} onto ${ground} (${plan.difference} degrees apart): ${plan.on==="wheels"?"on its wheels":plan.on==="top"?`on its ${leading}, then over onto its top`:`on its ${leading}, then down onto its wheels`}`);
@@ -194,7 +196,8 @@ export async function resolveCatalogLanding(actor,payload,state,deps) {
     }
     const control=await deps.control(deps.facts(actor),plan.difficulty,deps.roll,plan.on==="top"?{table:1,lost:true}:{table:2});
     Object.assign(after,control.update,control.update["system.turnState.crash"]!==undefined?{"system.turnState.crash":control.crash}:{});
-    lines.push(`landing hazard D${plan.difficulty}${askew?" (D3 of it for landing askew)":""}: ${control.summary}`,hits.length?"damage queued for phase end":"no damage to apply");
+    const parts=[askew?"D3 of it for landing askew":"",inAir?`D${inAir} of it taken in the air`:""].filter(Boolean);
+    lines.push(`landing hazard D${plan.difficulty}${parts.length?` (${parts.join(", ")})`:""}: ${control.summary}`,hits.length?"damage queued for phase end":"no damage to apply");
     if(plan.on==="top")lines.push("the crash goes on from its top; the GM clears the upside-down mark if the crash rights it");
     // The hits, the flight's id and what the landing changes are saved together; the id read back confirms them.
     const falls=[...(state.falls??[]),record.id].slice(-KEPT);

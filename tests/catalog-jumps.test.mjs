@@ -322,3 +322,49 @@ test("the sheet offers the Catalog controls, and its payloads carry the drop and
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/\{drop:input\.value\}/);assert.match(sheet,/\{landingSlope:input\.value\}/);
 });
+
+test("a hazard met in the air is not rolled then: its difficulty is kept and added to the landing's single hazard",async()=>{
+  rules();
+  const {vehicleRecord,counter}=await car();
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  const usual=globalThis.Roll,dice=scriptDice([]);
+  // Two hazards in the air: no die, handling untouched, the total kept with the flight.
+  assert.match(await command("hazard",vehicleRecord,{difficulty:2}),/D2 hazard taken in the air: no control roll now; it is added to the landing's hazard \(D2 from the air so far\)/);
+  assert.match(await command("hazard",vehicleRecord,{difficulty:3}),/D3 hazard taken in the air.*\(D5 from the air so far\)/);
+  assert.deepEqual([vehicleRecord.system.handling,vehicleRecord.system.turnState.airDifficulty,dice.formulas],[3,{flight:"duel",total:5},[]]);
+  assert.match(airborneSummary(vehicleRecord.system.turnState.airborne,50,vehicleRecord.system.turnState.airDifficulty),/Hazards taken in the air so far: D5, added to the landing's hazard\.$/);
+  // A total kept for another flight does not count.
+  assert.doesNotMatch(airborneSummary(vehicleRecord.system.turnState.airborne,50,{flight:"other",total:5}),/so far/);
+  globalThis.Roll=usual;await fly(vehicleRecord,counter,15);
+  // The landing's own D4 (falling half an inch, pitched 30 degrees off) and the D5 from the air: one D9 hazard.
+  scriptDice([5,2,3,3,6,7]);
+  const landing=await command("jumpLanding",vehicleRecord,{landingSlope:"0"});
+  assert.match(landing,/landing hazard D9 \(D5 of it taken in the air\): handling -6; /);
+  assert.deepEqual([vehicleRecord.system.turnState.airborne,vehicleRecord.system.turnState.airDifficulty??null],[null,null]);
+  // On the ground again a hazard is rolled as always.
+  scriptDice([6,6,6]);
+  assert.doesNotMatch(await command("hazard",vehicleRecord,{difficulty:1}),/taken in the air/);
+});
+
+test("a Classic jump still rolls a hazard met in the air when it happens",async()=>{
+  const {vehicleRecord}=await car();
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  scriptDice([6,6,6]);
+  assert.match(await command("hazard",vehicleRecord,{difficulty:2}),/handling 1/);
+  assert.equal(vehicleRecord.system.turnState.airDifficulty??null,null);
+});
+
+test("a queued hit's hazard in the air is kept once, also when its write fails the first time",async()=>{
+  rules();
+  const {vehicleRecord,counter}=await car();
+  await command("jumpTakeoff",vehicleRecord,{angle:30});await command("move",vehicleRecord,straight(counter));
+  saved.pending.push({actorUuid:vehicleRecord.uuid,weapon:true,side:"front",amount:3,travelHeading:0});
+  const original=vehicleRecord.update.bind(vehicleRecord);let armed=true;
+  vehicleRecord.update=async update=>{if(armed&&"system.turnState.airDifficulty" in update){armed=false;throw new Error("socket lost");}return original(update);};
+  const armor=vehicleRecord.system.armor.front.value;
+  await assert.rejects(command("next"),/socket lost/);
+  assert.deepEqual([vehicleRecord.system.armor.front.value,vehicleRecord.system.turnState.airDifficulty??null,saved.pending.length],[armor-3,null,1]);
+  const report=await command("next");
+  assert.match(report,/D1 hazard taken in the air: no control roll now/);
+  assert.deepEqual([vehicleRecord.system.armor.front.value,vehicleRecord.system.turnState.airDifficulty,vehicleRecord.system.handling,saved.pending.length],[armor-3,{flight:"duel",total:1},3,0]);
+});
