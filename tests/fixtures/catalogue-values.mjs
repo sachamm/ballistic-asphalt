@@ -267,6 +267,7 @@ export const VEHICLE_ENTRIES=[
     flameCloudDischarger:[150,5,0,1,7,"0",1,0,0]
   }},
   {publication:"compendium-2e-1990",page:86,rows:{
+    laserWeb:[100,0,0,1],
     decoyWheelguard:[0,0,0,1],
     heavyShocks:[0,0,0,1]
   }},

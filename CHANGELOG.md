@@ -25,6 +25,9 @@
   -1 GE and -1 to hit folded on long arms; folding or unfolding uses a firing
   action during an encounter).
 
+- Laser response sensors on armor can fire fixed weapons or drop a screen
+  after a beam hit. Smoke across the guiding beam can spoil a rocket attack.
+
 - Drivers can choose to push past forward top speed with the Compendium
   enabled. Holding that speed risks damage to an electric plant or a
   combustion engine fault. Slowing down avoids that turn's roll.

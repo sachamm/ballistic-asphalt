@@ -30,6 +30,7 @@ NOT_WEAPON_USE.add("addGrenadeBox");NOT_WEAPON_USE.add("takeGrenadeFromBox");
 for(const action of ["connectAtad","setAtadRange","setIffCode","restoreSoftware","douseBattery"])NOT_WEAPON_USE.add(action);
 NOT_WEAPON_USE.add("ejectPods");
 // A computer gunner fires for itself: no person uses a weapon (#27).
+NOT_WEAPON_USE.add("configureLaserWeb");
 NOT_WEAPON_USE.add("linkComputerGunner");NOT_WEAPON_USE.add("orderComputerGunner");NOT_WEAPON_USE.add("computerGunnerFire");
 // Pit crews and pit stops (#28).
 NOT_WEAPON_USE.add("pitCrew");NOT_WEAPON_USE.add("pitStop");NOT_WEAPON_USE.add("raceAward");
