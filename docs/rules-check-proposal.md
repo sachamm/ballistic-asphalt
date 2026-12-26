@@ -140,8 +140,8 @@ issue. If they and the checker still disagree, Sacha decides, and the decision i
 recorded as a ruling. An entry keeps its result until a fix is merged and
 rechecked, or a ruling is recorded.
 
-**Record.** Results go in one file keyed by entry ID. It names the commit that was
-checked and the worksheet revision. A later code change to a checked rule makes
+**Record.** Results go in [one file](rules-check-results.json) keyed by entry ID. It names the commit that was
+checked for each group, or for a single item checked ahead of its group. A later code change to a checked rule makes
 that entry's result stale until it is rechecked.
 
 **Totals.** The counted total was frozen at 336 on 2026-12-25. It changes only
@@ -164,6 +164,9 @@ A person checks a sample to test the checker, not the code.
   and marks agree or disagree.
 - **If the person disagrees:** the checker rechecks that whole group, and the
   person checks a second item from it.
+
+The sample was picked on 2026-12-25 from merge commit `c57f8006`. Its 10 items
+and the checker's results are in the results file under `sample`.
 
 The finished work is described as "checked by an independent agent, with a sample
 checked by a person". It is not a guarantee, and it is not signed approval of the

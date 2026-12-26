@@ -25,6 +25,8 @@ test("a checked group names its commit and has a result for every one of its ent
     assert.match(meta.commit, /^[0-9a-f]{40}$/);
     for (const [id, entry] of placed) if (entry.group === group) assert(id in record.entries, `${id} in checked group ${group} has no result`);
   }
+  // An item checked ahead of its group names its own commit.
+  for (const [id, entry] of Object.entries(record.entries)) if (!(placed.get(id).group in record.groups)) assert.match(entry.commit ?? "", /^[0-9a-f]{40}$/, `${id} names no commit`);
 });
 
 test("no share is given while counted items remain unchecked", () => {
@@ -32,4 +34,10 @@ test("no share is given while counted items remain unchecked", () => {
   const done = counted.filter(entry => entry.id in record.entries).length;
   assert(done <= grouping.totals.counted);
   if (done < grouping.totals.counted) assert.doesNotMatch(JSON.stringify(record), /\d\s?%|percent/i);
+});
+
+test("the sample is the picker's for its seed, and every item in it has a result", async () => {
+  const {pickSample} = await import("../scripts/pick-rules-check-sample.mjs");
+  assert.deepEqual(pickSample(grouping, record.sample.seed, record.sample.size).map(item => item.id), record.sample.items);
+  for (const id of record.sample.items) assert(id in record.entries, `${id} in the sample has no result`);
 });
