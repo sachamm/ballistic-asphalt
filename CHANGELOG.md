@@ -2,10 +2,16 @@
 
 ## Unreleased
 
+- Someone carrying an obstacle who falls unconscious or dies now drops it at
+  once in their own square. Before, they kept it until the GM set it down.
 - Fix the service record of a paid mixed load, which listed a load that had
   worked as failed, with no weapon and no minutes. Loads already recorded that
   way (magazines and grenade launchers) are now listed correctly too; saved
   records are not changed.
+- Someone on foot beside a stopped cycle that nobody is on can walk it forward
+  or push it back, one square a turn (2.5 mph). It takes their whole move and
+  their firing action. A rider can still push their own cycle back as before.
+
 - A paid grenade load for a vehicle launcher is now listed in the service
   record with its weapon and as succeeded. It was shown as "failed", with no
   weapon name.
@@ -16,6 +22,8 @@
 - The twin laser (Compendium, 1990, p. 78): two dice and six, dropping to one
   die and two on its last point of durability. It is also sold as an infrared
   and as a pulse laser. It needs the Compendium allowed in the world.
+- Armored coolers and small safes (Compendium, 1990, pp. 85-86): four cargo
+  boxes with their own damage points, which a vehicle fire does not burn.
 - Remove the unfinished campaign command modules behind the retired "Campaign
   record review" entry. Nothing in play used them. Records a world already
   holds are left untouched and need no migration; see

@@ -160,12 +160,12 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Fake wheelguards and hubs | New | Look real but stop no damage; lost to the first hit | Yes | 86 |
 | Wheelguards | Same | – | Yes | 87 |
 | Retractable wheelguards, roll cage, safety seat | Same | – | Yes | 86 |
-| Fire extinguisher, improved extinguisher | Same, plus a lower chance against gasoline fires | Gasoline engines | Part | 86 |
+| Fire extinguisher, improved extinguisher | Same, plus a lower chance against gasoline fires | Gasoline engines | Yes (the gasoline chance came with #28) | 86 |
 | One-shot dischargers: flame, burning oil, fragments, ice, oil, paint, point defense, smoke, tear gas | New | One per 1/2" of a side; lost on a roll when that side is hit | Part | 85 |
 | Ejection seat; hang glider; parachute option | New | Airborne people | No | 85–86 |
 | Heavy-duty shock absorbers | New | One less difficulty for road hazards when on every tire | Yes | 86 |
 | Laser-triggered web | New | Reaction fire before guided rockets arrive | No | 86 |
-| Cargo safe, two small safes, two armored coolers | New | Armored container for cargo | No | 85–86 |
+| Cargo safe, two small safes, two armored coolers | New | Armored container for cargo | Part: the two coolers and the two small safes, as fireproof boxes; contents are not recorded; the cargo safe waits for large vehicles (#28) | 85–86 |
 | Active suspension, anti-lock brakes, portable shop, spoiler, airdam, both searchlights | Same | – | Yes | 87, 90–92 |
 | One-hit radar-hiding coat | New | Radar rules; one extra DP over a side | No | 87 |
 | Amphibious conversion | New | Boats (#28) | No | 87 |

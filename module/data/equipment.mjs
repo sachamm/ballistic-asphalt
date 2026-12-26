@@ -249,6 +249,12 @@ Object.assign(PRESETS, {
   longRangeRadio: carriedGear(90, "Long-range vehicle radio", 600, 0, 0, 1, {repairClass: "radio"}),
   soundSystem: carriedGear(91, "Loudspeaker system", 1000, 100, 1, 2),
   towBar: carriedGear(92, "Tow bar", 500, 25, 1, 2),
+  // Armored coolers (p. 85) and small safes (p. 86): cargo boxes with damage points of their own that a vehicle
+  // fire does not burn. What is kept in one is the players' and the GM's to track.
+  armoredCooler: carriedGear(85, "Armored drinks cooler", 250, 50, 2, 20, {fireproofCase: true}),
+  armoredSmallCooler: carriedGear(85, "Armored small cooler", 100, 30, 1, 10, {fireproofCase: true}),
+  smallSafe: carriedGear(86, "Small strongbox", 150, 20, 1, 30, {fireproofCase: true}),
+  largeSafe: carriedGear(86, "Large strongbox", 700, 150, 4, 30, {fireproofCase: true}),
   vehicleCamera: carriedGear(92, "Vehicle video camera", 1500, 25, 0.5),
   largeVehicleCamera: carriedGear(92, "Ten-cube vehicle video camera", 1700, 25, 1)
 });
