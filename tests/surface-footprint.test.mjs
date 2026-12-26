@@ -27,10 +27,16 @@ test("a counter partly on a field is off-road, and its wheels straddle road and 
   assert.equal(middle.surface,"offroad");assert.equal(middle.straddling,false);
 });
 
-test("the worst surface wins: off-road over gravel over paved, wherever Regions overlap",()=>{
-  assert.equal(worstSurface(["paved","offroad","gravel"]),"offroad");assert.equal(worstSurface(["paved","gravel"]),"gravel");
-  const result=footprintSurface([box("lot","gravel",-5,-5,10,10),box("road","paved",-5,-5,10,10)],AT,CAR);
+test("the worst surface wins: off-road over gravel over shoulder over paved, wherever Regions overlap",()=>{
+  assert.equal(worstSurface(["paved","offroad","gravel","shoulder"]),"offroad");
+  assert.equal(worstSurface(["paved","gravel","shoulder"]),"gravel");
+  assert.equal(worstSurface(["paved","shoulder"]),"shoulder");
+  const result=footprintSurface([box("lot","gravel",-5,-5,10,10),box("strip","shoulder",-5,-5,10,10),box("road","paved",-5,-5,10,10)],AT,CAR);
   assert.equal(result.surface,"gravel");assert.equal(result.straddling,false);
+  const verge=footprintSurface([box("strip","shoulder",-5,-5,10,10),box("road","paved",-5,-5,10,10)],AT,CAR);
+  assert.equal(verge.surface,"shoulder");assert.equal(verge.straddling,false);
+  const straddle=footprintSurface([box("strip","shoulder",0.1,-5,10,10)],AT,CAR);
+  assert.equal(straddle.surface,"shoulder");assert.equal(straddle.straddling,true);
 });
 
 test("straddling adds exactly +D1 to maneuvers however many surfaces, and nothing to straight moves or hazards",()=>{
@@ -250,4 +256,25 @@ test("a hazard on a road strip between two fields never leaves handling below -6
   // -4 on the road, less the off-road difference, floored at -6 once back on the field.
   assert.equal(car.system.conditions.surface,"offroad");assert.equal(car.system.handling,-6);assert.equal(car.system.handlingClass,0);
   assert.ok(seen.every(value=>value>=-6),JSON.stringify(seen));
+});
+
+test("a road shoulder Region adds D1 to maneuvers and rapid braking, but not to hazards or firing (#583)",async()=>{
+  const {car,move}=await moving({speed:40,handlingClass:5});
+  terrainRegion("Shoulder",{kind:"shoulder"},[rect(0,0,600,800)]);
+  // Bend (D1) on shoulder (+D1) = D2 -> handling 5 - 2 = 3; no handling-class drop.
+  assert.match(await move({kind:"bend",angle:15}),/handling 3; .*road surface Paved to Road shoulder; handling class 5/);
+  assert.equal(car.system.conditions.surface,"shoulder");assert.equal(car.system.handlingClass,5);assert.equal(car.system.handling,3);
+  // A hazard on shoulder adds nothing: D1 debris lowers handling from 3 to 2 (not 1 as gravel would).
+  await command("next");
+  terrainRegion("Scrap",{kind:"debris"},[rect(160,340,30,10)]);
+  const debrisReport=await move({kind:"straight"});
+  assert.match(debrisReport,/Car, Scrap \(debris\): D1 hazard; handling 2; /);
+  // Rapid braking is a maneuver (Classic p. 8): 15 mph braking (D1) on shoulder (+D1) = D2, even with ABS fitted.
+  resetGameplay();
+  const absCar=await moving({speed:40,handlingClass:5});
+  await command("end");await command("preset",absCar.car,{preset:"brakeControl"});await command("build",absCar.car);
+  absCar.car.system.conditions={surface:"shoulder",weather:"dry",bank:"flat"};absCar.car.system.speed=40;
+  await command("start");absCar.car.system.handling=5;
+  await command("speed",absCar.car,{speed:25});
+  assert.equal(absCar.car.system.handling,3);
 });

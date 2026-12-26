@@ -7,6 +7,8 @@ const EPSILON = 1e-9;
 
 export const TERRAIN_REGION_KINDS = [
   "paved",
+  // #583 (Classic p. 6): road shoulder surface that adds D1 to maneuvers only, not hazards.
+  "shoulder",
   "gravel",
   "offroad",
   "water",
@@ -782,7 +784,7 @@ export function evaluateTerrainContacts(contacts, { speed = 0, suspension = "sta
     contact => ["fixedObstacle", "crashBarrier"].includes(contact.kind) && (contact.entered || contact.contactAfterStart)
   );
   const endingSurfaces = contacts.filter(
-    contact => ["paved", "gravel", "offroad"].includes(contact.kind) && contact.endedInside
+    contact => ["paved", "shoulder", "gravel", "offroad"].includes(contact.kind) && contact.endedInside
   );
 
   return {

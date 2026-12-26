@@ -44,6 +44,9 @@
       <label for="{{ids.angle}}">Ramp angle (degrees)</label>
       <input id="{{ids.angle}}" type="number" name="angle" min="15" max="45" step="any" value="{{view.values.angle}}" aria-describedby="{{ids.problem}}"{{#unless view.show.ramp}} disabled{{/unless}}>
     </div>
+    <div class="form-group" data-terrain-field="shoulder"{{#unless view.show.shoulder}} hidden{{/unless}}>
+      <p class="hint">A road shoulder adds D1 to maneuvers only, not to hazards (Classic p. 6). Tag a paved shoulder as Paved or an off-road shoulder as Open country instead.</p>
+    </div>
     <div class="form-group" data-terrain-field="curb"{{#unless view.show.curb}} hidden{{/unless}}>
       <p class="hint">Draw the curb as a narrow strip along its line. Crossing it in either direction is a D3 hazard, once per phase, with no tire damage.</p>
     </div>

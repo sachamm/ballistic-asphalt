@@ -67,12 +67,10 @@ export function terrainRegionData(raw) {
 }
 
 // Surface Regions name the road surface that the conditions rules read
-// (Classic p. 15: gravel adds D1 to hazards and maneuvers; p. 23: off-road
-// adds D1 to maneuvers and changes handling). Interpretation: a vehicle is on
-// the surface under its counter's centre. If the centre lies in Regions of
-// different surfaces, that is a conflict, and the caller leaves the surface to
-// the GM.
-export const SURFACE_KINDS=["paved","gravel","offroad"];
+// (Classic p. 6: optional road shoulder adds D1 to maneuvers only; p. 15:
+// gravel adds D1 to hazards and maneuvers; p. 23: off-road adds D1 to
+// maneuvers and changes handling). Ranked from best to worst for worstSurface.
+export const SURFACE_KINDS=["paved","shoulder","gravel","offroad"];
 export function surfaceAtPoint(regions,point) {
   if(!Array.isArray(regions))throw new RangeError("Regions must be an array.");
   const matches=regions.filter(region=>SURFACE_KINDS.includes(region.kind)&&pointInPolygon(point,region.points));

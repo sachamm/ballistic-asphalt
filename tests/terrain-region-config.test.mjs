@@ -112,13 +112,16 @@ test("the form's explanation is exactly the service's refusal for the same draft
 test("the view shows the saved tag, flags one movement ignores, and shows only the chosen kind's inputs",()=>{
   const view=terrainRegionFormView({source:region("Ford",{kind:"water",depthFeet:1}).toObject(true),isGM:true});
   assert.equal(view.saved,"Saved: Water, 1 ft deep.");assert.equal(view.ignored,"");
-  assert.deepEqual(view.show,{water:true,ditch:false,obstacle:false,fixedObstacle:false,ramp:false,curb:false,crashBarrier:false,banked:false,slope:false,climb:false});
+  assert.deepEqual(view.show,{water:true,ditch:false,obstacle:false,fixedObstacle:false,ramp:false,shoulder:false,curb:false,crashBarrier:false,banked:false,slope:false,climb:false});
   assert.equal(view.options.find(option=>option.selected).value,"water");assert.equal(view.values.depthFeet,1);
   const stale=terrainRegionFormView({source:region("Pond",{kind:"water",depthFeet:1},[ellipse]).toObject(true),isGM:true});
   assert.match(stale.ignored,/^Movement ignores the saved tag: .*ellipse/);
   assert.equal(terrainRegionFormView({source:region("Lot").toObject(true),isGM:true}).saved,"No terrain tag is saved on this Region.");
   assert.equal(describeTerrain({kind:"obstacle",immovable:true}),"Obstacle, cannot be carried");
   assert.equal(describeTerrain({kind:"ditch",widthFeet:3,hasRamp:true}),"Ditch, 3 ft wide, with a ramp");
+  assert.equal(describeTerrain({kind:"shoulder"}),"Road shoulder surface");
+  const shoulderView=terrainRegionFormView({source:region("Verge",{kind:"shoulder"}).toObject(true),isGM:true});
+  assert.equal(shoulderView.saved,"Saved: Road shoulder surface.");assert.equal(shoulderView.show.shoulder,true);assert.equal(shoulderView.problem,"");
   const root=formRoot({kind:"ditch"});
   applyTerrainFormView(root,terrainRegionFormView({source:region("Cut").toObject(true),isGM:true,values:readTerrainForm(root)}));
   assert.deepEqual(root.groups.map(group=>group.hidden),[true,false,true,true]);

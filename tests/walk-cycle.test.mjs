@@ -70,8 +70,17 @@ const REFUSED={
   "one in front of it":[f=>{f.foot.x=412;f.foot.y=374;},/beside the cycle/],
   "a car in the way":[f=>{const q=driver("Q"),b=vehicle("Van",q);token(b,400,310,0);},/Van is in the way/],
   "a person in the helper's way":[f=>{const q=driver("Bystander"),t=token(q,375,375,0);t.width=t.height=0.25;},/Bystander is in the way/],
-  "rubble ahead":[()=>region("rubble",400,340),/Patch is in the way/],
-  "water beside it":[()=>region("water",330,350,50,{depthFeet:1}),/Patch is in the way/]
+  "rubble ahead of the cycle":[()=>region("rubble",400,340),/vehicles cannot enter rubble/],
+  "a fixed obstacle ahead of the cycle":[()=>region("fixedObstacle",400,340,50,{dp:30}),/can't be walked through a fixed obstacle/],
+  "a low arena wall ahead of the cycle":[()=>region("fixedObstacle",400,340,50,{dp:80,wall:"low"}),/can't be walked through a fixed obstacle/],
+  "a crash barrier ahead of the cycle":[()=>region("crashBarrier",400,340),/can't be walked through a crash barrier/],
+  "a bunker ahead of the cycle":[()=>region("bunker",400,340),/pedestrian bunker/],
+  "a wide ditch ahead of the cycle":[()=>region("ditch",400,340,50,{widthFeet:2}),/ditch 2 ft wide/],
+  "deep water ahead of the cycle":[()=>region("water",400,340,50,{depthFeet:4}),/water over 3 ft deep/],
+  "deep water beside the cycle":[()=>region("water",330,350,50,{depthFeet:4}),/can't enter water over 3 ft deep/],
+  "a heavy arena wall in the walker's path":[()=>region("fixedObstacle",350,350,50,{dp:80,wall:"heavy"}),/heavy wall/],
+  "a solid obstacle in the walker's path":[()=>region("fixedObstacle",350,350,50,{dp:30}),/Patch is in the way/],
+  "a bunker in the walker's path":[()=>region("bunker",350,350,50),/pedestrian bunker/]
 };
 for(const [name,[change,reason]] of Object.entries(REFUSED))
   test(`it is refused with ${name}, and nothing moves`,async()=>{
@@ -79,8 +88,82 @@ for(const [name,[change,reason]] of Object.entries(REFUSED))
     await assert.rejects(f.walk(),reason);assert.deepEqual([...at(f.bike),...at(f.foot)],before);assert.equal(f.q.system.pedestrian.walkedCycle,undefined);
   });
 
-test("paved ground doesn't stop it",async()=>{
-  const f=await beside();region("paved",300,300,200);await f.walk();assert.deepEqual(at(f.bike),[400,375]);
+test("paved, shoulder, ramp and climb terrain don't stop walking a cycle (#583, #598)",async()=>{
+  for(const [kind,extra] of [["paved",{}],["shoulder",{}],["ramp",{angle:30}],["climb",{climb:"tree"}]]) {
+    resetGameplay();
+    const f=await beside();region(kind,300,300,200,extra);
+    await f.walk();assert.deepEqual(at(f.bike),[400,375],kind);
+    if(kind==="shoulder")assert.equal(f.a.system.conditions.surface,"shoulder");
+  }
+});
+
+test("walking a cycle resolves debris, loose obstacles, curbs, narrow ditches and shallow water (#598)",async()=>{
+  // Debris on the cycle's path triggers tire rolls and D1 hazard; walker is unaffected.
+  const d=await beside();region("debris",400,350,50);
+  const debrisReport=await d.walk();
+  assert.deepEqual(at(d.bike),[400,375]);assert.match(debrisReport,/Bike, Patch \(debris\):/);
+  // Loose obstacle on the cycle's path triggers tire rolls and D3 hazard.
+  resetGameplay();
+  const o=await beside();region("obstacle",400,350,50);
+  const obstacleReport=await o.walk();
+  assert.deepEqual(at(o.bike),[400,375]);assert.match(obstacleReport,/Bike, Patch \(obstacle\):/);
+  // Curb on the cycle's path resolves D3 hazard.
+  resetGameplay();
+  const c=await beside();region("curb",400,350,50);
+  const curbReport=await c.walk();
+  assert.deepEqual(at(c.bike),[400,375]);assert.match(curbReport,/Bike, Patch \(curb\): D3 hazard/);
+  // Narrow ditch (< 2 ft) resolves crossing hazard for the cycle.
+  resetGameplay();
+  const n=await beside();region("ditch",400,350,50,{widthFeet:1.5});
+  const ditchReport=await n.walk();
+  assert.deepEqual(at(n.bike),[400,375]);assert.match(ditchReport,/Bike, Patch \(ditch\): D3 hazard/);
+  // Shallow water (1 ft) ahead of both counters resolves cleanly.
+  resetGameplay();
+  const w=await beside();region("water",330,250,150,{depthFeet:1});
+  const waterReport=await w.walk();
+  assert.deepEqual(at(w.bike),[400,375]);assert.deepEqual(at(w.foot),[375,375]);
+  assert.match(waterReport,/Bike, Patch \(water\): D2 hazard/);
+});
+
+test("walking a cycle into 2 ft water drowns a standard power plant, while off-road suspension stays dry (#598)",async()=>{
+  const std=await beside();
+  const [plant]=await std.a.createEmbeddedDocuments("Item",[{name:"Cycle engine",type:"component",system:{kind:"plant",location:"equipment",durability:{value:4,max:4}}}]);
+  region("water",330,250,150,{depthFeet:2});
+  const stdReport=await std.walk();
+  assert.deepEqual(at(std.bike),[400,375]);
+  assert.match(stdReport,/Helper waded through water \(Patch \(2 ft\)\)/);
+  assert.match(stdReport,/drowns out/);
+  assert.equal(plant.system.drowned?.wet,true);
+  resetGameplay();
+  const off=await beside();off.a.system.design.suspension="offroad";
+  const [offPlant]=await off.a.createEmbeddedDocuments("Item",[{name:"Cycle engine",type:"component",system:{kind:"plant",location:"equipment",durability:{value:4,max:4}}}]);
+  region("water",330,250,150,{depthFeet:2});
+  const offReport=await off.walk();
+  assert.deepEqual(at(off.bike),[400,375]);
+  assert.doesNotMatch(offReport,/drowns out/);
+  assert.notEqual(offPlant.system.drowned?.wet,true);
+});
+
+test("the walker can step through rubble or across a low arena wall beside the cycle, and must climb out of a wide ditch (#598)",async()=>{
+  // Walker steps into rubble beside the cycle on the road.
+  const r=await beside();region("rubble",350,350,50);
+  const rubbleReport=await r.walk();
+  assert.deepEqual(at(r.bike),[400,375]);assert.deepEqual(at(r.foot),[375,375]);
+  assert.match(rubbleReport,/Helper walked through rubble \(Patch\)/);
+  assert.equal(r.q.system.pedestrian.rubbleTurn,`${saved.id}:${saved.turn}`);
+  // Walker crosses a low arena wall beside the cycle while the cycle stays clear of it.
+  resetGameplay();
+  const lw=await beside();region("fixedObstacle",350,350,50,{dp:80,wall:"low"});
+  await lw.walk();assert.deepEqual(at(lw.bike),[400,375]);assert.deepEqual(at(lw.foot),[375,375]);
+  // Walker starting in a 2 ft ditch beside the cycle cannot step out without climbing first, and can after climbing.
+  resetGameplay();
+  const dt=await beside();region("ditch",350,400,50,{widthFeet:2});
+  await assert.rejects(dt.walk(),/Climbing out of a ditch 2 ft wide or more takes a full turn/);
+  await command("climbDitch",dt.q,{tokenUuid:dt.foot.uuid});
+  await phases(5);
+  const climbedReport=await dt.walk();
+  assert.deepEqual(at(dt.bike),[400,375]);assert.deepEqual(at(dt.foot),[375,375]);
+  assert.match(climbedReport,/Helper climbed out of Patch/);
 });
 
 test("a faster mover goes first",async()=>{

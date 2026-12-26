@@ -36,8 +36,8 @@ const terrain=({pending=false}={})=>({
   ids:Object.fromEntries(["heading","saved","ignored","kind","problem","depthFeet","widthFeet","hasRamp","immovable","dp","wall","dm","climb","climbFeet","angle","direction","steep","bankHint","downhill","slopeMph","slopeHint","climbGrade","climbHeight","status","error"].map(key=>[key,id(`terrain-${key}`)])),
   regionName:"Synthetic region with a long name",pending,status:"Saved.",error:"The terrain tag could not be saved. Try again.",
   view:{saved:"Saved terrain: a ditch 10 feet wide with a ramp.",ignored:`One saved value was ignored. ${LONG}`,problem:"Enter a width of 0 feet or more.",
-    options:options("No terrain","Water","Ditch","Loose obstacle","Fixed obstacle","Ramp","Curb","Crash barrier","Banked turn","Slope","Something to climb"),
-    show:{water:true,ditch:true,obstacle:true,fixedObstacle:true,ramp:true,curb:true,crashBarrier:true,banked:true,slope:true,climb:true},
+    options:options("No terrain","Road shoulder surface","Water","Ditch","Loose obstacle","Fixed obstacle","Ramp","Curb","Crash barrier","Banked turn","Slope","Something to climb"),
+    show:{water:true,ditch:true,obstacle:true,fixedObstacle:true,ramp:true,shoulder:true,curb:true,crashBarrier:true,banked:true,slope:true,climb:true},
     values:{depthFeet:2,widthFeet:10,hasRamp:true,immovable:false,dp:80,wallOptions:options("Not a wall","Low wall","Heavy wall"),dmOptions:options("1 (default)","2","1/2"),climbOptions:options("Not climbable","Tree","Hard building"),climbFeet:15,angle:30,direction:90,steep:true,downhill:180,slopeMph:5,climbGradeOptions:options("Choose a grade","Tree","Hard building"),climbHeight:30}}
 });
 
