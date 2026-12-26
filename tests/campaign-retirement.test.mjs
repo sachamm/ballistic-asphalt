@@ -20,7 +20,11 @@ const RETIRED_MODULES=[
   "module/services/campaign-command-bridge.mjs","module/services/campaign-command-coordinator.mjs",
   "module/services/campaign-command-review.mjs","module/services/campaign-review.mjs",
   "module/services/campaign-command-writer.mjs","module/services/campaign-request-admission.mjs",
-  "module/services/campaign-user-writer.mjs"
+  "module/services/campaign-user-writer.mjs",
+  "module/services/campaign-command-selection.mjs","module/services/campaign-user-selection.mjs",
+  "module/services/paused-store-capture.mjs","module/services/campaign-command-store.mjs",
+  "module/services/campaign-request-digest.mjs","module/data-models/campaign-command-store.mjs",
+  "module/data-models/campaign-request.mjs"
 ];
 
 test("retired campaign command modules are gone and nothing that ships imports them",async()=>{
