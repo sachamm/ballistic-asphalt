@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Weapons on a bus (issue #28; Compendium 1990 pp. 59, 64 and 82). The designer does not offer a bus yet, so these
-// tests put the bodies in the body table for this process only.
-import test,{after} from "node:test";
+// Weapons on a bus (issue #28; Compendium 1990 pp. 59, 64 and 82).
+import test from "node:test";
 import assert from "node:assert/strict";
-import {BODIES,construction} from "../module/rules/construction.mjs";
-import {BUS_BODIES,busBodyRow} from "../module/rules/oversized.mjs";
+import {construction} from "../module/rules/construction.mjs";
+import {BUS_BODIES} from "../module/rules/oversized.mjs";
 import {vehicleArc} from "../module/rules/vehicles.mjs";
 import {bodyPlatformCapacity} from "../module/rules/turrets.mjs";
 
-for(const body of Object.keys(BUS_BODIES))BODIES[body]=busBodyRow(body);
-after(()=>{for(const body of Object.keys(BUS_BODIES))delete BODIES[body];});
 const gun=(mount,spaces=1,extra={})=>({type:"weapon",system:{kind:"projectile",mount,location:"equipment",spaces,weight:0,cost:0,quantity:1,...extra}});
 const build=(body,items,extra={})=>construction({body,plant:"truckRegular",tire:"standard",crew:1,items,...extra});
 const problems=(body,items,extra)=>build(body,items,extra).errors.join(" ");

@@ -1,17 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Buses on the move (issue #28; Compendium 1990 pp. 8, 9 and 61). The designer does not offer a bus yet, so these
-// tests put one body in the body table for this process only.
-import test,{after} from "node:test";
+// Buses on the move (issue #28; Compendium 1990 pp. 8, 9 and 61).
+import test from "node:test";
 import assert from "node:assert/strict";
-import {BODIES} from "../module/rules/construction.mjs";
-import {busBodyRow} from "../module/rules/oversized.mjs";
 import {damageHazard} from "../module/rules/handling.mjs";
 import {specialManeuver} from "../module/rules/special-movement.mjs";
 import {zoneEffect} from "../module/rules/hazards.mjs";
 import {ownLimits} from "../module/services/engine-boost.mjs";
-
-BODIES.bus40=busBodyRow("bus40");
-after(()=>{delete BODIES.bus40;});
 
 test("fire on a bus is a hazard only from 13 points",()=>{
   for(const [damage,hazard] of [[0,0],[5,0],[12,0],[13,2],[21,2],[22,3],[60,3]])assert.equal(damageHazard(damage,{oversized:true}),hazard,`${damage} points`);

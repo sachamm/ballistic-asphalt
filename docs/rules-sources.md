@@ -1538,7 +1538,7 @@ uses the person's place along the side. The canvas preview draws the half. The r
 `module/rules/run-over.mjs`; the GM collision command rolls its die with the damage, and the sheet preview says
 when a die will decide. Tests: `tests/long-counter-collisions.test.mjs`.
 
-No bus is offered yet: `BUSES_OFFERED` stays off until Sacha says so.
+Buses are now offered together (`BUSES_OFFERED = true`, December 26, 2026; Q175, after live Foundry v14 checks passed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186) comment 8087688347).
 
 **Our readings** (L1 to L12). Decided as written under Sacha's standing instruction of 2026-12-25 (build the recommendation for open details; raise only what is major).
 - L1. *The half of a long side that is struck is the one the point of contact lies on.* The pages give the ten
@@ -10498,8 +10498,9 @@ Saved worlds are unchanged: no field is added. Tests: `tests/engine-mod-change.t
 Source: Compendium (1990) pp. 50–51, 54, 60–61, 63–64 and 85–91. The numbers were read from the page images.
 
 **The designer and the sheet.**
-- One switch, `BUSES_OFFERED` in `module/rules/oversized.mjs`, puts the three bus bodies in the body table. It is
-  off. With it on, the designer lists the buses where the GM allows the Compendium.
+- One switch, `BUSES_OFFERED` in `module/rules/oversized.mjs`, puts the three bus bodies in the body table. It was
+  kept off until live Foundry checks passed, and is now on (December 26, 2026; Q175, see "Offering buses" below).
+  With it on, the designer lists the buses where the GM allows the Compendium.
 - For a bus the designer lists a standard, heavy or extra-heavy chassis, the one suspension its price includes, the
   five truck plants, the truck tire types, and ten wheels. Of the tire options it shows steel belts and
   fireproofing only.
@@ -10612,8 +10613,13 @@ Sacha answered through the coordinating thread on December 25, 2026 (Vancouver).
 A second set of answers came the same day ("all open questions ... use your recommendations"), so these stand as
 Sacha's rulings of December 25, 2026:
 
-- **Offering buses:** all three buses are offered together; the minibus is not offered ahead of the larger two.
-  Buses stay off until then.
+- **Offering buses (Q175):** all three buses are offered together; the minibus is not offered ahead of the larger
+  two. Enabled on December 26, 2026 (`BUSES_OFFERED = true` in `module/rules/oversized.mjs`) after live Foundry
+  v14 checks passed for buses, long counters and the `#543` run-over follow-through fix (PR `#647`, `e6d6db60`,
+  verified in [#186](https://github.com/sachamm/ballistic-asphalt/issues/186) comment 8087688347). The three buses
+  joined `BODIES`, `TARGET_SIZES`, `BUNK_BODIES` and the original stock designs (`module/data/stock-designs.mjs`).
+  Weapon pods on a bus remain refused until `#28` builds them, and ten-wheel trucks stay off (`TRUCKS_OFFERED =
+  false`).
 - **The lower turret's blind area:** the lower of a bus's two turrets cannot fire into the bus's own end arc that
   lies beyond the higher turret (the front arc when the higher turret is the front one, the back arc otherwise).
 - **Which turret is higher:** the builder picks; the front one unless they say otherwise.

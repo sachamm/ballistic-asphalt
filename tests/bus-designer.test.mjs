@@ -7,10 +7,9 @@ import {BODIES} from "../module/rules/construction.mjs";
 import {BUSES_OFFERED,BUS_BODIES,BUS_BODY_NAMES,TRUCK_PLANTS,TRUCK_ENGINES,TRUCK_PLANT_NAMES,busDesignerChoices,isTruckPlant} from "../module/rules/oversized.mjs";
 import {purchaseMounts} from "../module/rules/armor-locations.mjs";
 
-test("buses stay out of the body table while they are not offered",()=>{
-  // Collisions with a long counter and running over small vehicles are issue #22's. Until then no record names a bus.
-  assert.equal(BUSES_OFFERED,false);
-  for(const body of Object.keys(BUS_BODIES))assert.equal(offered.includes(body),false);
+test("all three bus bodies are offered in the body table together",()=>{
+  assert.equal(BUSES_OFFERED,true);
+  for(const body of Object.keys(BUS_BODIES))assert.equal(Object.hasOwn(BODIES,body),true,body);
 });
 
 test("every bus body and truck plant has a name of ours",()=>{
@@ -59,12 +58,7 @@ test("the sheet takes its mounts and its wheel limit from the record",async()=>{
 });
 
 // The paid services price a bus's tires and plant from the truck tables.
-import {after} from "node:test";
-import {busBodyRow} from "../module/rules/oversized.mjs";
 import {tireUnitProfile,partPurchaseQuote,purchasedPlantPart} from "../module/rules/purchases.mjs";
-const offered=Object.keys(BODIES);
-BODIES.bus40=busBodyRow("bus40");
-after(()=>{delete BODIES.bus40;});
 const coach={body:"bus40",chassis:"standard",suspension:"heavy",plant:"truckRegular",tire:"standard",wheels:10,armorType:"plastic"};
 
 test("a replacement bus tire is a truck tire",()=>{

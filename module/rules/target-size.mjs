@@ -3,6 +3,7 @@
 // Every attack that rolls to hit a vehicle reads this one table. A new body needs only a row here: what is added
 // at its front, at its rear or at a side, and `top` for the extra on a shot at its top.
 import {facingSurface} from "./armor-locations.mjs";
+import {BUSES_OFFERED} from "./oversized.mjs";
 
 const row=(front,rear,side,top=0,bedFront=0)=>Object.freeze({front,rear,side,top,bedFront});
 
@@ -10,17 +11,18 @@ const row=(front,rear,side,top=0,bedFront=0)=>Object.freeze({front,rear,side,top
 // vans are cars. The racing bodies are cars too (Compendium 1990 p. 75).
 const CAR=row(-1,-1,0),SMALL_CAR=row(-2,-2,-1),CYCLE=row(-3,-3,-2);
 
+// Buses (Compendium 1990 p. 29): a minibus is +1 from the side, a longer bus +2. The page gives them nothing from
+// the front or rear. They join TARGET_SIZES when offered (BUSES_OFFERED).
+export const BUS_TARGET_SIZES=Object.freeze({minibus:row(0,0,1),bus30:row(0,0,2),bus40:row(0,0,2)});
 export const TARGET_SIZES=Object.freeze({
   subcompact:SMALL_CAR,compact:SMALL_CAR,
   midsize:CAR,sedan:CAR,luxury:CAR,wagon:CAR,pickup:CAR,camper:CAR,van:CAR,
   formulaOne:CAR,canAm:CAR,sprint:CAR,
   cycleLight:CYCLE,cycleMedium:CYCLE,cycleHeavy:CYCLE,
-  trikeLight:row(-3,-3,-2,-2),trikeMedium:row(-2,-2,-1,-2),trikeHeavy:row(-1,-1,-1,-2),trikeXL:row(-1,-1,0,-2)
+  trikeLight:row(-3,-3,-2,-2),trikeMedium:row(-2,-2,-1,-2),trikeHeavy:row(-1,-1,-1,-2),trikeXL:row(-1,-1,0,-2),
+  ...(BUSES_OFFERED?BUS_TARGET_SIZES:{})
 });
 export const SIDECAR_SIZE=CYCLE;
-// Buses (Compendium 1990 p. 29): a minibus is +1 from the side, a longer bus +2. The page gives them nothing from
-// the front or rear. Kept apart from the table above, which lists the bodies the designer offers.
-export const BUS_TARGET_SIZES=Object.freeze({minibus:row(0,0,1),bus30:row(0,0,2),bus40:row(0,0,2)});
 // Ten-wheel trucks (the same page): the cab or the bed is +1 from the side, and the bed is -2 from the front, where
 // only the part that stands above the cab can be seen. Nothing is given for the cab's front or the bed's back.
 const TRUCK=row(0,0,1,0,-2);
