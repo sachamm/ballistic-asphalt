@@ -12555,20 +12555,27 @@ Read from the page images. Four cargo boxes with damage points of their own, ent
 **Sacha's ruling, December 25, 2026.** The safes' "30 points of armor" are entered as 30 DP of the box, like the
 coolers' printed DP: confirmed.
 
-**Reading, with Sacha.**
-- Flame weapons damage the boxes as they do any other part. Fireproof here means the vehicle's own fire does not
-  burn them, which is what fireproof armor means elsewhere in the rules. Asked on December 25, 2026, Sacha said
-  the boxes should take flame-weapon damage as fireproof armor does. Page 50 gives fireproof armor no reduction:
-  it takes full damage from every weapon, flamethrowers named among them, and only stops the fire roll until it is
-  breached. The game does the same, so nothing is changed here; the one lower number, an incendiary round's point
-  less against fireproof armor (p. 81), is not applied to the boxes. Passed back to Sacha.
+**Sacha's ruling, December 25, 2026: the boxes take flame weapons as fireproof armor does.** Page 50 gives
+fireproof armor no reduction against flame weapons: it takes full damage from every weapon, flamethrowers named
+among them, and only stops the fire roll until it is breached. The one lower number is on p. 81: an incendiary round
+does a point less to fireproof armor, and an incendiary warhead loses its extra point a die. So:
+- A flamethrower, a laser and every other weapon do full damage to a cooler or safe, as before.
+- An incendiary round or warhead loses those same points on reaching a cooler or safe (`fireproofLess` in
+  `damageLayers`, `module/rules/combat.mjs`; `boxLess` in `module/services/gameplay.mjs`). The lost points are not
+  passed on to what lies behind the box.
+- The points are lost once for a hit, however many boxes it reaches; a box with no damage points left takes none
+  off. If fireproof armor on the struck side already took them, the box takes the
+  rest in full. Our reading.
+- A box is struck by a shot when it is carried as cargo, as other carried gear is. Cargo on a cycle is not reached
+  by shots in this system, so this does not arise there.
+- The vehicle's own fire still does not burn the boxes.
 
 **Not entered.** The cargo safe (p. 85) weighs 12,000 lb and takes 15 spaces, so it fits only the large vehicles of
 #28; its refrigeration, air supply and self-destruct options wait with it. A cooler as a float for people in the
 water is not modelled.
 
-Saved worlds are unchanged: four new catalogue entries and one new optional flag. Tests:
-`tests/compendium-carried-gear.test.mjs`.
+Saved worlds are unchanged: four new catalogue entries and one new optional flag; the ruling on incendiary
+rounds reads that same flag. Tests: `tests/compendium-carried-gear.test.mjs`, `tests/fireproof-boxes.test.mjs`.
 
 ## Three movement rulings: braking crashes, 7.5 mph and equal speeds (Classic 2014 pp. 7-9 and 17; issue #34)
 
