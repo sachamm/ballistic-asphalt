@@ -6,6 +6,9 @@ import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mj
 import {jammerOn} from "./radar-jammer.mjs";
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,beamThroughCloud,cloudSteps,headingsApproaching,trainingRound} from "../rules/combat.mjs";
+import {explosiveRound} from "../rules/explosive-rounds.mjs";
+// A sweep with explosive rounds has one burst over the whole swept area (Compendium 1990 p. 80). That burst is not built.
+const sweepBurstNote=data=>explosiveRound(data)?" Explosive rounds: the single burst over the swept area is not worked out here; the GM applies it.":"";
 import {ammunitionSupply} from "../rules/ammunition.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
@@ -25,6 +28,7 @@ import {wallBlocksSight,wallsAt,arenaWallFireRefusal} from "./scene-walls.mjs";
 import {wallStance} from "../rules/arena-walls.mjs";
 import {recordCrewAction,saveVehicle} from "./linked-deployments.mjs";
 import {amendError,failureText} from "./gm-notice.mjs";
+import {makesFlameSmoke} from "../rules/flame-smoke.mjs";
 
 // The sweep's expenditure as ordinary fire saves it (#35): the weapon's ammunition and stamp and the vehicle's power in one vehicle update,
 // read back. A refused update fires nothing; one saved in part is reported for the GM and marked `committed`.
@@ -73,7 +77,7 @@ function ownerKey(actor) {
 export async function areaSweep(actor, payload, state, user, {
   tokenFor, tokenPose, assertMovementComplete, roadZones, localState,
   crewActor, vehicleArc, requireWeaponMount, requireWeaponPower,
-  aimingBonus, ammoUpdate, validateRollFormula, roll, saveEncounter
+  aimingBonus, ammoUpdate, validateRollFormula, roll, saveEncounter, layFlameSmoke
 }) {
   if (actor?.type !== "vehicle" || !actor.testUserPermission(user, "OWNER")) {
     throw new Error("Own this vehicle to perform an area-effect sweep.");
@@ -246,11 +250,15 @@ export async function areaSweep(actor, payload, state, user, {
     throw amendError(error, text => `${text.replace(/\.$/, "")}. Nothing was fired; this firing action is used.`);
   }
 
+  // One shot, one cloud (Classic p. 56), toward the middle of the group it sweeps.
+  const middle = axis => targetRecords.reduce((sum, entry) => sum + entry[axis], 0) / targetRecords.length;
+  const smoke = makesFlameSmoke(data) ? await layFlameSmoke(source, {x: middle("x"), y: middle("y")}, state) : "";
+
   if (!hits) {
-    return `${actor.name}, ${weapon.name} area sweep (${cluster.length} targets): 0 hits.`;
+    return `${actor.name}, ${weapon.name} area sweep (${cluster.length} targets): 0 hits.${smoke}`;
   }
   if (training) {
-    return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; training rounds: the hits are marked and do nothing.`;
+    return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; training rounds: the hits are marked and do nothing.${smoke}`;
   }
 
   const damageFor = entry => {
@@ -280,7 +288,7 @@ export async function areaSweep(actor, payload, state, user, {
     }
     if (queued) await queueSweep(actor, state, saveEncounter, targetRecords.filter(entry => victimDamage[entry.id] > 0).map(entry => `${victimDamage[entry.id]} to ${entry.name}`).join(", "));
     const damageSummary = uniformDamage !== null ? `${uniformDamage} damage queued to all ${cluster.length} targets` : `per-target damage [${amounts.join(", ")}] queued to ${cluster.length} targets`;
-    return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${data.damage} [${damage.dice.join(", ")}] = ${damage.total}; ${damageSummary} for phase end.`;
+    return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${data.damage} [${damage.dice.join(", ")}] = ${damage.total}; ${damageSummary} for phase end.${smoke}${sweepBurstNote(data)}`;
   }
 
   const sweepId = foundry.utils.randomID();
@@ -304,7 +312,7 @@ export async function areaSweep(actor, payload, state, user, {
   state.pendingSweeps = [...(state.pendingSweeps ?? []), pendingSweep];
   await queueSweep(actor, state, saveEncounter, `${hits} adjacent ${hits === 1 ? "victim" : "victims"} of the defender's choice among ${targetRecords.map(entry => `${entry.name} (${victimDamage[entry.id]})`).join(", ")}`);
   const pendingSummary = uniformDamage !== null ? `${uniformDamage} damage each` : `per-target damage [${amounts.join(", ")}]`;
-  return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${data.damage} [${damage.dice.join(", ")}] = ${damage.total} (${pendingSummary}); awaiting defender casualty selection (sweep ${sweepId}).`;
+  return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; ${data.damage} [${damage.dice.join(", ")}] = ${damage.total} (${pendingSummary}); awaiting defender casualty selection (sweep ${sweepId}).${smoke}${sweepBurstNote(data)}`;
 }
 
 export async function selectSweepCasualties(actor, payload, state, user, {saveEncounter}) {

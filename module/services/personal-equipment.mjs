@@ -24,7 +24,7 @@ export async function personalEquipment(actor,action,payload,state,user) {
   }
   if(["setupPersonalClip","buyPersonalClip"].includes(action)) {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon"||!weapon.system.personal)throw new Error("Select a personal weapon for the spare clip.");
-    // A launcher clip is priced with a full load (Classic p. 45), so all five grenades are named in firing order.
+    // A launcher clip is priced with a full load (Classic p. 45), so every grenade is named in firing order.
     const launcher=personalLauncherItem(weapon),clip=personalClip(weapon.system.personalProfile,payload.clipType??"standard",{rounds:payload.rounds??[]});
     if(launcher&&clip.system.ammunition.value!==clip.system.ammunition.max)throw new Error(`List the clip's ${clip.system.ammunition.max} grenades in load order.`);
     if(personalLoad([...actor.items.contents,clip],personalCarryLimit(actor.system))>personalCarryLimit(actor.system))throw new Error(`The spare exceeds the ${personalCarryLimit(actor.system)}-GE carrying limit.`);

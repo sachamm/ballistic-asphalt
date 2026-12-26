@@ -12,8 +12,8 @@ async function duel({speed=0}={}) {
   canvas.scene=scene;await command("start");return {p,q,a,b,ga,gb,ta,tb};
 }
 async function declareBoth(f) {
-  await command("attack",f.a,{tokenUuid:f.ta.uuid,targetUuid:f.tb.uuid,itemId:f.ga.id,side:"front",person:f.p.id});
-  await command("attack",f.b,{tokenUuid:f.tb.uuid,targetUuid:f.ta.uuid,itemId:f.gb.id,side:"front",person:f.q.id});
+  await command("attack",f.a,{tokenUuid:f.ta.uuid,targetUuid:f.tb.uuid,itemId:f.ga.id,side:"front",person:f.p.id,modifier:1});
+  await command("attack",f.b,{tokenUuid:f.tb.uuid,targetUuid:f.ta.uuid,itemId:f.gb.id,side:"front",person:f.q.id,modifier:1});
 }
 // These are characterized alpha outcomes, not independently refereed rule oracles.
 for(const kind of ["move","mutualFire","miss"])test(`P0 ${kind}: legacy execution and extracted-effect replay agree`,async()=>{

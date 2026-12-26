@@ -951,7 +951,7 @@ and the service `module/services/debris-production.mjs`:
   reports (a counter placed by hand then would have no source record, and the
   retry would place another); the GM advances again, and the retry runs the
   debris step again as below. At the end of phase 5, the end-of-turn
-  effects (handling recovery, fire, speed losses, deceleration and the rest)
+  effects (fire, speed losses, deceleration and the rest)
   are marked begun in the same record before any is applied, and saved as
   done (with their reports) before the debris step, so a retry repeats their
   reports instead of applying them again. An attempt that stopped after
@@ -1279,8 +1279,9 @@ Sourced outcomes:
 
 Interpretations for confirmation:
 - **Obstacle DM.** The TST is cross-indexed with the opposing vehicle's or
-  obstacle's DM, but p. 22 gives no DM for fixed objects. The GM enters a printed DM for
-  every Head-On, before any dice; it is used only if the obstacle is destroyed.
+  obstacle's DM, but p. 22 gives no DM for fixed objects. Settled by Sacha's
+  ruling of December 25, 2026, below: DM 1 unless the GM sets another on the
+  Region. (Before the ruling the GM entered a DM for every Head-On.)
 - **Collision speed.** A Head-On uses the vehicle's own speed, which matches the
   p. 22 examples. A Sideswipe uses a net speed equal to the vehicle's speed
   (the object is stationary), divided by 4 and rounded up to 5 mph.
@@ -1291,10 +1292,72 @@ Interpretations for confirmation:
   when reversing) unless the GM names front or rear. A Sideswipe needs the GM
   to name left or right.
 - **Not automated.** A stationary vehicle is refused, since there is no
-  collision speed. A front ramplate impact is refused, because p. 57 defines
-  ramplate damage only against another vehicle. Building and wall double breaches
-  (p. 22 note, p. 36), the optional concussion rule and the fishtail direction
+  collision speed. (A front ramplate impact was refused until the ruling of
+  December 25, 2026, below.) Building and wall double breaches
+  (p. 22 note, p. 36) and the fishtail direction
   stay with the GM, as they do for vehicle collisions.
+
+### Object DM and ramplates: Sacha's ruling, December 25, 2026 (Issue #22)
+
+Classic pp. 22, 57. Sacha's ruling of December 25, 2026 (question 71):
+- A fixed object has damage modifier 1 by default. The GM can set a different
+  one for each object.
+- Ramplates work on objects: the object takes double damage and the car takes
+  half.
+
+The coordinator's readings (not Sacha's words):
+- The DM is saved on the obstacle's Region, and a crash uses it without
+  asking.
+- As on p. 57, normal damage is worked out first. The object then takes twice
+  the ram damage, up to its remaining DP. The car takes half of what it would
+  normally have taken, rounded as in vehicle collisions.
+- This also applies to arena walls, where the 80-point breach check uses the
+  doubled damage, and to crash barriers, where the car's damage is halved
+  again.
+- Only a working front ramplate in a front Head-On counts. A fake one does
+  nothing.
+
+Implementation choices:
+- The Region's terrain tag takes an optional `dm`, a printed TST value (1/3,
+  2/3 or 1 to 20), chosen on the Region's terrain form. DM 1 is saved as no
+  value, so a Region tagged before the ruling reads as DM 1 and is not
+  changed. A surviving obstacle keeps its DM when a crash lowers its DP.
+- The collision command and the record sheet no longer take a DM, and the
+  refusal for a missing one is gone. A command that still sends a DM
+  different from the Region's is refused with the reason; sending the same
+  one is accepted.
+- "What it would normally have taken" is the smaller of the normal ram damage
+  and the object's remaining DP, since an object gives back only what it
+  takes. That figure is halved and rounded down: a car giving 9 to a 6 DP
+  object destroys it and takes 3.
+- The doubling is applied before the one rounding down, as `collisionResult`
+  does for vehicles: the object is given the roll times the vehicle's DM times
+  2, rounded down. For a vehicle with DM 1/3 or 2/3 that can be one more than
+  twice the rounded normal damage (a roll of 10 at DM 2/3 gives 6 normally
+  and 13 with a ramplate). The report shows both figures.
+- The doubled damage decides whether the object is destroyed, and so whether
+  the car stops or continues at its Temporary Speed. Damage equal to the
+  remaining DP destroys it, as without a ramplate.
+- A bumper-spike die, where a vehicle has one at the contact face, joins the
+  roll before the doubling, as in `collisionResult`. (A vehicle cannot be
+  built with both spikes and a ramplate.)
+- For an arena wall, a break-through (twice its DP in one crash) is also read
+  from the doubled damage, like the breach. The car's normal share stops at
+  the wall's DP before it is halved.
+- For a crash barrier, the car takes a quarter of its crash damage, rounded
+  down once. The barrier takes none, so the doubling changes nothing.
+- "Working" and "front" are what vehicle collisions use (`ramplateAtContact`):
+  an installed, undestroyed ramplate at the front, with a contact face of
+  front. A reversing or rear Head-On and every Sideswipe have no ramplate
+  effect.
+- Not covered by the ruling, so still refused and left to the GM: a ramplate
+  impact with a ditch's far wall or with rubble.
+
+Code: `fixedObstacleCollision`, `crashBarrierCollision` and
+`selectFixedObstacleCollision` in `module/rules/fixed-obstacle-collision.mjs`;
+`terrainRegionData` in `module/rules/terrain-scene.mjs`; the
+`obstacleCollision` command. Tests: `tests/fixed-obstacle-collision.test.mjs`,
+`tests/obstacle-preview.test.mjs`.
 
 ### Ditch falls, December 21, 2026 (Issue #13, slice b)
 
@@ -1558,10 +1621,12 @@ The readings as put to Sacha:
   where the maneuver left it (not after it has moved, turned or changed scene
   level, or been resized). Its landing snapshot (saved position, size,
   rotation, scene level and elevation) is read as it lands, before road
-  effects, along with the token's last modification time. Every pose
+  effects, along with a stamp counting the changes the GM's client has seen to
+  the token (Foundry keeps no modification time on tokens). Every pose
   confirmation compares that whole snapshot. Any later
-  change to the token, even a move away and back, changes that time and ends
-  eligibility. A token without a modification time cannot even out, so the
+  change to the token, even a move away and back, changes that stamp and ends
+  eligibility. The count is lost if the GM's page reloads or another GM takes
+  over; evening-out is then refused with that reason, so the
   check fails closed, including after unrelated edits to the token. Braking and special-maneuver continuations don't qualify. It
   is refused while a crash or special maneuver is pending.
 - **Grid.** Grid lines are every quarter inch from the canvas's upper-left
@@ -1598,7 +1663,7 @@ The readings as put to Sacha:
   the call threw. A spend that is saved but reports an error is refunded
   (nothing has moved); if that refund cannot be confirmed, the outcome is
   reported as uncertain for the GM. A counter update that is saved but reports
-  an error counts as done. A landing whose token has no modification time
+  an error counts as done. A landing whose token's changes are not tracked
   records no eligibility, and the move result says evening-out is unavailable.
   Once the counter update has been attempted, the use
   stays spent: a refused update leaves it spent, and an update that puts the
@@ -1813,7 +1878,7 @@ Implementation policies (not settled source contracts):
 - A corner whose tires are already gone goes over with the HC penalty only: no
   handling loss and no hazard. This is `edgeDropOutcome`'s
   `previouslySupported`.
-- At the end of the turn, handling recovers as usual but no higher than -6
+- As each turn begins, handling recovers as usual but no higher than -6
   while a corner is over.
 - The hazard uses Crash Table 2, like a tire-loss hazard, at the vehicle's
   direction of travel.
@@ -2395,7 +2460,7 @@ publisher explanations, crash narratives, worked examples, or equipment prose.
 | Phase timing, distances, speed changes | 7-8, 14 | module/rules/movement.mjs | tests/movement.test.mjs |
 | Printed braking amounts and rapid-braking phase bookkeeping | 8-9, 14-15, 27, 59 | module/rules/movement.mjs, module/services/gameplay.mjs | tests/classic-braking-oracle.test.mjs, tests/braking-workflow.test.mjs |
 | Bends, drifts, swerves, pivot geometry | 11-14 | module/rules/geometry.mjs | tests/movement.test.mjs |
-| Handling, reflexes, recovery, control | 9-10, 15 | module/rules/handling.mjs | tests/movement.test.mjs |
+| Handling, reflexes, recovery, control | 9-10, 15, 40 | module/rules/handling.mjs, module/services/gameplay.mjs | tests/movement.test.mjs, tests/handling-recovery.test.mjs |
 | Printed control thresholds and conditional control die | 10 | module/rules/handling.mjs, module/services/gameplay.mjs | tests/classic-control-oracle.test.mjs, tests/control-workflow.test.mjs |
 | Crash effects | 17-18 | module/rules/handling.mjs | tests/movement.test.mjs |
 | Selected crash classification and named follow-ups | 17-18 | module/rules/handling.mjs, module/services/gameplay.mjs | tests/classic-crash-oracle.test.mjs, tests/crash-workflow.test.mjs |
@@ -2836,9 +2901,10 @@ use the largest value and do not stack. Automatic fire gets no aiming-aid bonus.
 Plant-dependent aiming hardware and suppressants are destroyed with their plant;
 repairing/replacing the plant does not restore that equipment. The utility
 processor's p. 58 comparison to an ordinary targeting computer is interpreted to
-include the same plant dependency. Neural-interface plant destruction is not
-invented. Ram faces are destroyed when front armor is depleted (p. 58). Cargo
-spares neither operate nor follow installed-equipment destruction. Aiming-aid
+include the same plant dependency. The neural interface survives the plant's
+destruction, because the page does not say otherwise. Sacha confirmed both
+readings on 2026-12-25 (#11). Ram faces are destroyed when front armor is
+depleted (p. 58). Cargo spares neither operate nor follow installed-equipment destruction. Aiming-aid
 durability is an installed/disabled status marker, not a fabricated independent
 damage-point specification. Their sheets omit a numeric durability control.
 Saved manual crew aiming modifiers remain available only on vehicles with no
@@ -2864,9 +2930,11 @@ shared power rejects the whole declaration. Each valid shot still rolls/spends
 separately with one crew action. Per p. 33's shared modifier instruction, the best
 applicable aiming-aid bonus among the aimed members applies to that aimed volley
 without stacking; the configured weapon must be part of it. A computer assigned
-only to a dropped effect cannot transfer a nonexistent hit bonus. This includes
-the neural interface when its particular weapon is in the linked volley; firing
-another member alone still receives no bonus from that interface.
+only to a dropped effect cannot transfer a nonexistent hit bonus. The neural
+interface is the exception: its +3 applies only to the weapon it is assigned to
+(p. 58), and the other linked weapons use the best targeting computer among them
+or nothing. Sacha ruled this on 2026-12-25 (#11). Before that, the whole volley
+shared the +3.
 
 Immediate unaimed shots use p. 31–32's fixed firing line and the movement traces
 already accumulated before the trigger is pressed; future movement is not used.
@@ -3031,9 +3099,9 @@ records one assigned occupant and whether its harness is engaged. The protected
 occupant's own collision/roll share is halved before health/body-armor loss and
 overflow; absorbed damage does not pass to another component. Other occupants
 take their full shares. Ordinary weapon damage receives no reduction. Odd shares
-round upward as an explicit interpretation because the page supplies an even
-example without an odd-damage rule. Roll-frame and seat reductions apply in
-sequence to their respective internal and individual shares. Seat durability is
+round upward because the page supplies an even example without an odd-damage
+rule; Sacha confirmed this reading on 2026-12-25 (#11). Roll-frame and seat
+reductions apply in sequence to their respective internal and individual shares. Seat durability is
 an installed/disabled marker. Timed boarding/exit (five/three turns harnessed,
 one turn without a harness) remains part of the pedestrian workflow; the current
 assignment control sets crew already seated before encounter start.
@@ -3048,7 +3116,7 @@ command is refused and no recorded light has any effect.
 
 During an encounter a crew member other than a passenger operates the light
 against a vehicle or on-foot participant token. It is a to-hit roll: 2d6 plus
-range, stationary, speed, target-size (cycle/trike and pedestrian), the
+range, stationary, speed, target-size (every vehicle body, and pedestrian), the
 operator's gunnery skill, maneuver and crash penalties, smoke/paint distance,
 a paint coating on the operator's vehicle, the operator's own impairment and
 paint, any searchlight blinding the operator's own vehicle, posture and an
@@ -3416,6 +3484,15 @@ updates that end's aid using the damage reaching it. Cargo aids do not operate
 or follow these installed dependencies. Armor repair does not restore lost aids.
 Classic p. 54 permits only a rear spoiler on an ordinary trike; its front aid
 is rejected. Reversed trikes may use either end or both.
+
+Sacha ruled on 2026-12-25 (#11):
+- **Cycles.** A cycle cannot use either aid. The equipment list, the first build,
+  campaign purchases and installation from parts inventory all refuse them. A
+  cycle that was already built with one keeps it, with its effects, and needs no
+  migration. Once it is taken off, it cannot be refitted to a cycle. An item the
+  GM adds directly to a built cycle through Foundry counts as already fitted.
+- **Both ends.** A vehicle with both aids gets both benefits: the HC point above
+  60 mph and the easier maneuvers at 60 mph or more.
 
 Fixed wheel armor shrouds implement wheelguards on rendered Classic pp. 53–54
 and 59. Car-style guards cost $10 and weigh 4 lb per plastic point, capped at
@@ -3842,8 +3919,10 @@ Implementation readings, not yet confirmed by Sacha:
   since construction allows it only with an attached sidecar. A saved
   installation of one also blocks the removal.
 - **Links.** A link that stays on the cycle drops the sidecar's weapons, and
-  stops aiming at one of them. A link mounted on the sidecar is stored empty. The GM sets links up again after a
-  refit, because the parts' ids change.
+  stops aiming at one of them. Sacha confirmed on 2026-12-25 (#11) that removing
+  the sidecar in the workshop keeps the link, while a jettison breaks it (p. 53).
+  A link mounted on the sidecar is stored empty. The GM sets links up again
+  after a refit, because the parts' ids change.
 - **List price.** The entry is listed at the frame's price with its suspension
   and wheel, as the frame purchase prices it.
 - **Sale.** An empty stored frame sells as a bought one does.
@@ -4074,10 +4153,20 @@ and the GM see every weapon as before. This is presentation only: Foundry still
 sends the full Item data to any client that may view the Actor, so it doesn't
 hide weapons from someone reading document data directly. Chat reports of
 attacks, construction totals and validation messages in the vehicle designer
-aren't changed. Not implemented: revealing a weapon once it has fired. Page 55
-says the exact weapon stays unknown until it fires, but not how long it stays
-known after that, for example whether to the end of the encounter or for good,
-so no reveal is recorded.
+aren't changed.
+
+A weapon that has fired is known. Page 55 says the exact weapon stays unknown
+until it fires, but not how long it stays known after that. Sacha ruled on
+December 25, 2026 (#9, question 2, "all recommended"): for the rest of the
+encounter. The vehicle sheet lists those weapons by name and location, for every
+viewer, under "Weapons seen firing" (`knownWeapons` in
+`module/rules/weapon-declaration.mjs`). It reads the encounter id each shot already
+stamps on its weapon, so nothing more is saved, and the list empties when the
+encounter ends. A weapon in a turret lowered since stays listed. Only the name is
+given: its record and its equipment row, with its damage points and ammunition, stay
+closed to other players. A radar-guided missile that a jammer keeps on its launcher
+is listed as well, since the attempt used the weapon's shot for the turn and the chat
+report names it. Tests: `tests/known-weapons.test.mjs`.
 
 ## Bootlegger reversals and T-stops
 
@@ -5055,9 +5144,8 @@ tests. Twenty-five base rows, sixteen printed loaded/magazine pairs and four IR
 variants now pass the [bounded comparisons](vehicle-weapon-values-verification.md)
 and installed component replay; no numeric correction was found.
 
-Independent source review also confirms that flamethrower smoke emission/alignment
-is absent from current firing code, while its origin/current-shot timing remain
-contract questions. Nonweapon links, mixed launcher ammunition, portable-shop
+That review found flamethrower smoke missing from the firing code; it was added on
+December 25, 2026 (see Flamethrower smoke, below). Nonweapon links, mixed launcher ammunition, portable-shop
 cases, searchlights and universal-turret elevation retain separate implementation
 obligations. These numeric checks certify none of those workflows or a complete
 catalogue/profile. Source inventory status and denominator remain unchanged.
@@ -5212,11 +5300,12 @@ units, one light-laser shot each. It can be carried or set on the ground beside
 the tripod (no bulk while there). Recharging ($10, five minutes) is recorded by
 the GM, as for the hand-weapon power pack.
 
-- **Our reading, for Sacha to confirm or change.** The page has only the light
-  laser. A larger beam draws its own power units a shot from the same twelve.
-- **Open.** A world with Classic alone still has no battery. The nearest
-  Classic entry is the hand-weapon power pack, which has the same price and
-  bulk but is written for three hand weapons, so it is not accepted here.
+- **Our reading, confirmed by Sacha (December 25, 2026).** The page has only the
+  light laser. A larger beam draws its own power units a shot from the same twelve.
+- **Decided by Sacha (December 25, 2026).** A world with Classic alone has no
+  battery. The nearest Classic entry is the hand-weapon power pack, which has the
+  same price and bulk but is written for three hand weapons, so it does not run
+  tripods. A world that wants powered tripods allows the 2035 Catalog.
 - **Worn on the back (Issue #27, December 25, 2026).** The battery can be worn
   as a backpack. A hit on its wearer strikes it first on a 1 or 2 on one die.
   It has 2 DP. A struck battery catches fire on a 1 on one die, and alight it
@@ -5279,7 +5368,8 @@ applies the ordinary vehicular-weapon modifiers with Handgunner skill.
 `grenadeLauncher` in `module/data/personal-equipment.mjs` is sold empty for
 $300. `module/rules/personal-grenade-launcher.mjs` reuses the vehicle launcher's
 payload list, per-type costs and `:impact` surcharge, and keeps one ordered
-five-round load whose count must match the saved rounds. Setup loading may
+load, five rounds or ten with an extended clip, whose count must match the saved
+rounds. Setup loading may
 replace or append; a setup replacement can also unload the launcher or repair a
 mismatched record. A purchase always appends and debits campaign funds for the
 added rounds only. This loading happens between encounters, and the refill and
@@ -5288,15 +5378,17 @@ ordinary firearm actions reject the launcher.
 Spare clips follow the rendered p. 45, which names grenade launchers directly
 (an earlier version of this section said Classic had no such clip; that was
 wrong). A clip costs $50 plus a full load, so all five grenades are listed in
-firing order when it is added, and it takes 1 GE. The same page gives every hand
+firing order when it is added, and it takes 1 GE. An extended clip costs $80 plus
+ten grenades and takes 2 GE; while fitted, the launcher is 1 GE heavier. The page
+gives that bulk but lists only pistols, submachine guns and rifles as having
+extended clips. Sacha ruled on 2026-12-25 that launchers have them too (#16, 1A).
+The same page gives every hand
 weapon a one-turn reload that replaces one magazine and allows nothing else, so
 the launcher uses the ordinary five-phase reload: on foot or seated, the clip
 and the launcher's own magazine change places, each with its grenades in order.
 Both records are saved in one write. Between encounters a spare clip can be
 loaded or topped up like the launcher itself, and it fits a vest's magazine
-slot. Not offered, pending Sacha's answer on #16: an extended launcher clip. The
-page gives one a bulk of 2 GE, but its list of weapons that have extended clips
-is pistols, submachine guns and rifles.
+slot.
 
 `module/services/personal-grenade-launcher.mjs` fires the next round for a
 pedestrian or a vehicle's occupant (below). On foot it uses the throw's on-foot
@@ -5347,7 +5439,7 @@ or right arc of a car, truck or sidecar and gives a cycle's driver every
 direction. These are the rules the other hand weapons already use here, with
 the same maneuver, crash and airborne penalties.
 
-*Reading, for Sacha to confirm (#16):* the p. 35 rules for a vehicle, a flat
+*Ruled by Sacha on 2026-12-25 (#16, 2A):* the p. 35 rules for a vehicle, a flat
 minus 2 and a natural 2 or 3 that leaves the grenade inside, are worded for a
 grenade that is thrown or dropped. They are not applied to a launched one, so a
 natural 2 or 3 is an ordinary bad miss. The flight record keeps the vehicle, so
@@ -5411,9 +5503,9 @@ in `module/rules/cycles-trikes.mjs`, `module/services/cycles-trikes.mjs`,
 `module/rules/construction.mjs`, `module/rules/vehicles.mjs`,
 `module/rules/equipment.mjs` and `module/services/gameplay.mjs`:
 
-- **Targeting modifiers and trike top/wheel hits:** `cycleTrikeSizeModifier`
-  applies Classic p. 27 size modifiers for cycles, sidecars and trikes (including
-  the additional `-2` slope penalty for trike top shots). Trike top shots are
+- **Targeting modifiers and trike top/wheel hits:** `targetSizeModifier`
+  (`module/rules/target-size.mjs`, see Target size below) applies the Classic p. 27
+  size modifiers, with the additional `-2` slope penalty for trike top shots. Trike top shots are
   permitted from the front or either side (never from behind) and automatically
   strike an exposed turret with no extra turret penalty. Weapon hits on a
   regular trike's front or a reversed trike's rear roll 2d6; 11–12 strikes the
@@ -5646,6 +5738,40 @@ opponent is a world character, as for first-aid helpers; an unlinked counter's
 own copy isn't offered. Whether an inconclusive contest continues is left to
 the GM, who rolls it again.
 `tests/skill-contests.test.mjs` drives the command path.
+
+## Cargo box of twelve grenades
+
+Source: Classic (2014) p. 34, checked on the rendered page. A box of 12 grenades
+carried as cargo is 50 lb and one space, and getting a grenade out of cargo takes
+one turn. The page says nothing else about the box. Sacha ruled on 2026-12-25
+(#16, 3B) on the rest:
+
+- The box keeps its full weight and space until it is empty, then has neither.
+- Anyone aboard can take one grenade out per turn. In an encounter this is a
+  five-phase operation that uses the character's firing action, like a reload, so
+  a driver doing it is away from the controls. Between encounters it is immediate.
+- When the box's cargo space is hit, or the vehicle burns, the report tells the GM
+  to decide what happens. Nothing is applied to the box automatically.
+
+`module/rules/grenade-box.mjs` holds the helpers and
+`module/services/grenade-box.mjs` the two actions. The box is a cargo Item listing
+its grenades (`grenadeRounds`), with the vehicle launcher's payload names, prices
+and `:impact` surcharge. The grenade taken out is the ordinary hand grenade, its
+timer at one second until it is set.
+
+*Choices made here, not from the page:*
+
+- No price is given for the box, so it costs what its grenades cost, bought from
+  the vehicle's service funds.
+- It is packed full, between encounters, with any mix of supported grenades.
+- No damage points are given, so it has none: damage that reaches the cargo space
+  and picks the box passes on, as through an empty cargo space. The GM is told
+  after a hit that reaches it, a blast inside the vehicle, damage past the armor of
+  a car-top carrier holding it, and each end of turn at which the vehicle takes
+  fire damage. The chat report is public, so which box it was and what is left in
+  it go to the GM's own notice. A destroyed cargo rack already asks the GM to place what fell off.
+- A box on a cargo rack or in a car-top carrier is outside the body. It has to be
+  brought inside, between encounters, before anyone can take a grenade from it.
 
 ## Moving-vehicle grenade throws, in-flight obstacle history and retrieval helpers
 
@@ -7609,7 +7735,7 @@ weapon in `flags["ballistic-asphalt"].ammunition`. The Classic weapon's own entr
   built, so the book's notes on which variants may be mixed do not apply yet.
 - Changing a weapon's kind of round means selling it and buying the other entry. There is no reload into another kind.
 
-**Not entered: each needs a rule first.** Antipersonnel (entered later for the vehicle guns, see "Antipersonnel rounds" below), explosive (a half-die burst),
+**Not entered: each needs a rule first.** Antipersonnel (entered later for the vehicle guns, see "Antipersonnel rounds" below), explosive (entered later, see "Explosive rounds" below),
 incendiary rounds and rockets (entered later, see "Incendiary rounds and warheads" below), tracer (entered later, see "Tracer rounds" below), squash-head
 (entered later, see "Squash-head shells" below), high-temperature fuel for burning oil, explosive spikes and three mine loads (entered later, see "Loads for the spike, mine and
 igniting-oil layers" below), glowing paint (entered later, see "Glow paint" below), flare rounds (entered later, see "Flare rounds" below), smoke and tear gas rockets (entered later, see "Smoke and tear gas rockets" below), and the other mine loads and fuses.
@@ -7824,6 +7950,52 @@ character sheet with the doors and seats.
 
 Tests: `tests/change-driver.test.mjs`.
 
+## Concussion from rams (optional, Classic pp. 21-22)
+
+*Sacha's ruling, 2026-12-25:* a world setting, "Concussion from rams (optional
+rule)", off by default.
+
+When it is on, everyone in a vehicle that collides rolls two dice against a tenth
+of its speed change, rounded up. A lower roll stuns them for as many phases as they
+missed by, and at least to the end of the turn. A harnessed safety seat, impact
+armor and a roll cage each add 1. If the driver is stunned, the collision's
+control hazard is D2 harder.
+- *T-bone:* both vehicles use the ramming vehicle's speed change.
+- *Sideswipe:* speeds don't change, so nobody rolls.
+- *Fixed objects, ditch falls, rubble and crash barriers* count too (p. 22).
+
+*Our readings:* the phase of the collision counts as the first one stunned. A
+harness must be fastened, as for the seat's damage protection. A cycle's roll cage
+doesn't cover the sidecar. The D2 applies only if the driver could act before the
+collision, and it covers whoever is at the controls. A target of 2 or less can't be
+missed, so it isn't rolled.
+
+*Not covered:* hitting a pedestrian, falls and vaults, and collisions the GM
+resolves by hand. The collision preview shows the hazard before any D2.
+
+The dice are rolled with the collision's damage, before anything is saved. The stuns
+are part of the recorded collision, so a repeat can't apply them twice.
+
+Pure rules: `module/rules/ram-concussion.mjs`. Service:
+`module/services/ram-concussion.mjs`. Tests: `tests/ram-concussion.test.mjs`.
+
+## Rulings on #37's Classic questions, 2026-12-25
+
+Sacha accepted every recommendation, so these stay as built:
+- *Missed shots (p. 37):* a second miss goes no further, and automatic fire
+  doesn't carry on.
+- *Weather at night (p. 27):* only the worse penalty counts.
+- *"Bad road" (p. 28):* only oil and gravel give the -1 to hit.
+- *Component fires (p. 30):* one fire roll a turn; mines and grenades don't count
+  as enemy fire.
+- *Explosions (p. 31):* one die for each victim; walls protect, other vehicles don't.
+- *Lost drivers (p. 30):* no extra difficulty on the crash, no roll to take over, and
+  no +D2 for a sidecar passenger who steers.
+- *Spin recovery (p. 18):* one try in each phase the vehicle moves. Breaking off the
+  T-stop that can follow is left to the GM.
+- *Power drain above top speed (p. 50):* not built until something can take a vehicle
+  past its top speed.
+
 ## Charge for trips and recharges (Classic p. 50)
 
 - *Trips.* Each mile uses full charge x speed / (top speed x 100). A full charge
@@ -7859,13 +8031,48 @@ landed on its roof, and all its tires took the vaulting damage.
 wheels, each tire takes the landing damage, as p. 16 says for a roll over an edge;
 with no tires left the underbody takes it.
 
-*Open, for Sacha:* the page has a vehicle flip end over end, from its front tires,
-after "a tight bend or a hard swerve", without saying how tight or hard. The
-landing side is the same either way; only the tires damaged differ. Every vault
-goes over its side for now. The vehicle's own weight still sets the damage
-modifier, as before (see "Vault audit boundary").
+**End over end.** After "a tight bend or a hard swerve" the vehicle flips end over
+end from its front tires, so those take the 3d6. The page doesn't say how tight or
+hard. *Sacha's ruling, 2026-12-25:* D4 or more. *Our readings:* that is the
+maneuver's own difficulty from its angle, so a bend of 60 degrees or more, or a
+swerve of 45 or more. A controlled skid counts by its bend or swerve. The road, reversing and who drives
+don't count. In reverse the back tires lead, so they take the damage. The landing side
+is the same either way.
+
+The vehicle's own weight still sets the damage modifier, as before (see "Vault
+audit boundary").
 
 Pure rules: `module/rules/crash-endings.mjs`. Tests: `tests/vault-landing.test.mjs`.
+
+## When handling recovers: Sacha's ruling, December 26, 2026 (Issue #34)
+
+Classic 2014 disagrees with itself: p. 9 restores handling at the end of each
+turn, p. 40 at the beginning. Sacha ruled for p. 40. The amount and its limit
+are unchanged.
+
+- **Order.** When the GM advances from phase 5, everything that ends the turn
+  comes first: the phase's hits, fire and what it burns, engine faults, speed
+  losses (a spin or roll included), nearby explosions, and an edge drop's slide.
+  Handling recovers next. Off-road wear, road hazards and contacts of the new
+  turn follow.
+- **What changes in play.** Handling lost as a turn ends is recovered from at
+  once. A tire that burns away at the end of the turn leaves -6, then the next
+  turn's recovery is added. Before, that recovery had already been used.
+- **Whose skill counts.** The driver as the turn begins: one put out of action
+  by the turn's fire gives nothing, and one who has just taken the controls
+  gives their own skill.
+- **Spinouts.** A spinning or rolling vehicle recovers like any other. A try to
+  end a spinout is still rolled at -6 (p. 18), whatever the handling.
+- **Encounter start.** Vehicles start at full handling, so the first recovery
+  comes with turn 2. A vehicle cannot join an encounter under way. A person who
+  gets out of one can, and has no handling.
+- **Encounters under way at the update.** The next recovery comes with the next
+  turn, once. If an earlier version had applied the end of a turn but not
+  finished the advance, its saved record shows the recovery was made, so it is
+  not made again. The vehicle's `turnState.recovered` names the turn it last
+  recovered in, so an advance tried again does not repeat it either.
+
+Tests: `tests/handling-recovery.test.mjs`. Not run in live Foundry.
 
 ## How spinouts and rolls end (Classic p. 18)
 
@@ -8396,7 +8603,7 @@ Each has the printed price, weight, load, spaces and armor figures.
 own first: acceleration of 20 mph, limits on the maneuvers they may attempt, a
 longer and narrower counter for one of them, a lift-off body shell, different
 tires front and rear, a limit on front weapons, turret arcs that depend on
-where the engine sits, and a to-hit change by facing that belongs with #293.
+where the engine sits, and a to-hit change by facing (a row for the table under Target size).
 Race starts, laps, pit stops and crews (Dueltrack pp. 28–30) and slopes that
 change speed (#29 audit) are not built either.
 
@@ -8657,7 +8864,7 @@ optional fields; existing worlds need no migration.
     seizes the engine on a 5 or 6.
 
 **Limits.**
-- The dragster version of the combined unit is not offered (#293).
+- The dragster version of the combined unit is not offered: that body is not built.
 - The rule that a vehicle may be driven past its top speed at the risk of
   engine damage (p. 53) is not built; only a bottle lifts the limit.
 - Fitting a modification to an installed engine one part at a time is still
@@ -8840,6 +9047,69 @@ Rules: `module/rules/slope.mjs`, the `slope` tag in
 `module/rules/terrain-scene.mjs`. Service: `slopeEndTurn` in
 `module/services/gameplay.mjs`, `vehicleSlope` in
 `module/services/terrain-regions.mjs`. Tests: `tests/slope.test.mjs`.
+
+## Sacha's answers for the large vehicles, December 25, 2026 (Issue #28)
+
+Sacha answered the four open questions on #28 with "all recommended":
+
+1. **Armor places.** Large vehicles add four armor places to the existing vehicle record, as new optional fields
+   that stay empty on every other vehicle. Nothing is migrated.
+2. **Long counters and collisions.** Anything that changes collision geometry for long counters waits for
+   [#22](https://github.com/sachamm/ballistic-asphalt/issues/22). The design rules can go ahead.
+3. **Races.** Race starts, laps and the finishing order stay with the GM.
+4. **Salvaged engines.** They follow the quarter-price ruling of December 23, 2026, not Dueltrack's 50% and 80%.
+
+Not settled: target sizes ([#293](https://github.com/sachamm/ballistic-asphalt/issues/293)), and readings 1 to 96
+above, which stay in use but unconfirmed.
+
+## Ten armor places for long vehicles, December 25, 2026 (Issue #28)
+
+Source: Compendium (1990) pp. 59 and 63–64, read from the page images. The arcs come from the diagram on p. 64.
+
+- A long vehicle is armored in ten places: front, back, and the left side, right side, top and underbody each as a
+  front half and a back half (p. 63). The page names the 30-foot and 40-foot buses, the big trailers and car trailers
+  of 20 feet or more.
+- Whoever attacks a side, the top or the underbody names the half (p. 59).
+- The counter has dots on its long edges. Each half of a side has its own arc, and the two overlap beyond the
+  middle, so an attacker there may choose either half (pp. 59, 64).
+- A half the attacker can see from outside its arc is aimed at with -2 (p. 59).
+
+**In the system.** `module/rules/armor-locations.mjs` holds the places and the arcs. The record's armor gains four
+fields, `leftBack`, `rightBack`, `topBack` and `underbodyBack`. On a long body the six older fields are the front,
+the back and the four front halves. On every other body the new fields stay at zero and nothing reads them. Damage,
+fire, the GM damage tool, repair, paid armor, armor removal, the armor type change, the armor record, the debris
+tally, the designer's armor total and the record sheet read ten places when the body is long. The sheet names them
+"front left", "back left" and so on. A shot at a long vehicle names its place in the sheet's target list, which
+shows the four back halves when the world holds a long vehicle.
+
+No long body is offered yet, so no vehicle in play uses any of this: the buses come with their own design rules in
+the next step. Cars, cycles and trikes are unchanged. Tests: `tests/armor-locations.test.mjs`, which uses a stand-in
+body.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+97. *The dots are at the middle of each long edge and at the middle of each half.* The diagram shows them; the text
+    only says the counter has dots.
+98. *A half's arc is bounded by the straight lines from the dot at the middle of the opposite half through the two
+    ends of the near half.* The front and back arcs are bounded by the same lines through the corners, so the arcs
+    leave no gap. This is our reading of the diagram's dotted lines.
+99. *The -2 is used for the front and the back too*, when they are seen from outside their arc. The page states it
+    for a section of the vehicle in general. Other vehicles already have this rule.
+100. *A place is in view from anywhere beyond the line of its own edge.*
+101. *Damage that crosses the vehicle leaves by the same half on the other side*: back left to back right, back top
+     to back underbody.
+102. *Inside, both halves reach the same parts.* The page says a long vehicle takes damage as a large car trailer
+     does and gives no separate list for each half. Weapons count for the half they are mounted on.
+103. *Engulfing fire and a burning vehicle wear all ten places*, as they wear all six on a car.
+104. *A shot with no place named strikes the first place whose arc holds the firer*, front and back first, then the
+     front half of a side.
+
+**Limits.**
+- Collisions with a long counter are not changed: they wait for #22, and the collision controls keep six facings.
+- Hand weapons and tripod weapons still aim at front, back, left and right only, by bearing from the centre. On a
+  long vehicle that reaches the front halves alone. This belongs with the buses.
+- The top and underbody halves are reached only through the GM damage tool, as the top and underbody are on a car.
+- Target sizes for long vehicles are #293's.
+- Live Foundry checks are listed on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
 
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
@@ -10385,6 +10655,13 @@ more there, and a weapon over the limit that is taken off cannot go back on that
 built vehicle counts as already mounted. A compact
 television already on a vehicle keeps its saved values and is not lost with the engine; one added from now on is.
 
+**Ruled by Sacha, December 25, 2026.** All three confirm what the game already does.
+- A reversed heavy trike that was already over the limit keeps its weapons. It cannot add more on that side, or refit
+  one it takes off.
+- A sidecar's rider takes two spaces when a weapon is mounted on the sidecar.
+- The portable shop case, armored searchlight, sound system and tow bar can be salvaged and refitted, not repaired. The
+  repair list (Classic p. 41) names no job for them.
+
 ## Cargo rack for a pickup, December 25, 2026 (Issue #27)
 
 Source: Catalog from Hell (1992), p. 79. Hidden in a world until its GM allows the publication. Entered as the
@@ -10660,14 +10937,16 @@ type", so those come from Classic's two mines: $50 and 5 lb for an ordinary mine
   ahead of it, not behind.
 - Other ground-shot modifiers apply as they do to the spike launcher's ground shot.
 - Only ordinary and reinforced mines are entered. The page bars proximity fuses, and two mine types that are not
-  in the system. The weapon list on p. 34 allows it "regular or napalm loads"; the napalm load is not sold for it yet.
+  in the system. The weapon list on p. 34 allows it "regular or napalm loads", so each is also sold with napalm
+  mines (p. 81), at the napalm mine's own price and weight: `mineThrowerNapalmMines` and
+  `mineThrowerImprovedNapalmMines`. Like the napalm mine layers, they are volatile.
   Beacon, dummy and the other mine loads are not sold for it: neither page offers them.
 - It is declared with the large-bore projectile weapons, as the bag launchers on the same page are.
 
 **Not built.**
 - Mines thrown at a vehicle (to hit 9, the mines going off on a 1 or 2 on one die). The page does not say which part
   of the vehicle they damage. The attack refuses a vehicle target and says so.
-- The other mine loads, and a mixed magazine.
+- A magazine that mixes ordinary and napalm mines.
 
 Saved worlds are unchanged: `thrownField` is a new field, empty on every existing item. Tests:
 `tests/mine-thrower.test.mjs`.
@@ -10757,3 +11036,133 @@ same write.
 
 Saved worlds are unchanged: `plantShort` is a new field, empty on every existing item. Tests:
 `tests/plant-shorting-rocket.test.mjs`.
+
+## Target size (Issue #293)
+
+**Source.** Classic (2014) p. 27, the list of vehicle targets and the worked example, with p. 26 for the trike's top;
+read from the page image. The racing bodies are cars (Compendium, second edition, 1990, p. 75).
+
+**The rule.** One table, `TARGET_SIZES` in `module/rules/target-size.mjs`, says what each body adds to a roll to hit
+it, by the arc the firer is in:
+
+| Target | Front | Side | Rear |
+| --- | --- | --- | --- |
+| Compact, subcompact | −2 | −1 | −2 |
+| Every other car, with pickups, campers, vans and the racing bodies | −1 | 0 | −1 |
+| Cycle, sidecar | −3 | −2 | −3 |
+| Light trike | −3 | −2 | −3 |
+| Medium trike | −2 | −1 | −2 |
+| Heavy trike | −1 | −1 | −1 |
+| Extra-heavy trike | −1 | 0 | −1 |
+
+A trike's top armor is −2 more. The size is its own entry, `size`, in the roll's modifiers. The attack's modifier field
+is added on top, as before; a modifier typed in to make up for the missing size is no longer needed.
+
+**Sacha's rulings, December 26, 2026** ("yes" to all three as proposed):
+1. The compact line and the front-or-rear line add up, so a compact from the front is −2.
+2. Pickups, campers and vans count as cars.
+3. Size also counts when a turret or searchlight is aimed at, as the page's example does for a tire.
+
+**Where it applies.** Vehicle weapons (with linked, automatic and carried-on shots, and guided missiles when they
+arrive), hand weapons, tripods and searchlights. A guided rocket still rolls with no modifiers at all. An area sweep is
+aimed at people only, so it has none.
+
+**Our readings, for Sacha to confirm or change.**
+- *The parts later books add are treated as the searchlight is.* A weapon pod (−2), a cargo rack (−4), a satellite
+  station (−2) and a car-top carrier (no modifier of its own) take the vehicle's size as well. Their pages word the
+  penalty as the searchlight's page does, and none includes the vehicle's size.
+- *A blade that rolls to hit a vehicle counts its size too.* That roll already used the page's −3 for a tire. An
+  improvised strike has no roll, so nothing changes there.
+- *The arc the firer is in decides front, side or rear*, not the facing chosen as the target. The −2 for a side seen at
+  an angle is separate, as before.
+
+**For a new body.** Add one row to the table: front, rear, side, and the extra for its top. A test fails when a body
+that can be built has no row. Large vehicles and the dragster are not in the table; they come with #28.
+
+Saved worlds are unchanged: nothing about size is stored. Tests: `tests/target-size.test.mjs`.
+
+## Flamethrower smoke (Classic 2014 pp. 32 and 56; issue #9)
+
+Page 56: any flamethrower that is fired makes a standard 1 by 1/2 inch smoke cloud, aligned along the line of
+fire. Page 32 repeats the alignment. Neither page says where on the line it lies.
+
+**Sacha's ruling, December 25, 2026** (#9, question 1, "all recommended"): the cloud starts at the firing car's
+edge and runs 1 inch toward the target.
+
+- `flameSmoke` in `module/rules/flame-smoke.mjs` places it, using the smoke rocket's edge rule: it touches the
+  firing counter and never overlaps it.
+- Hit or miss, a shot that is spent leaves its cloud. A refused shot leaves none.
+- The cloud is an ordinary smoke field: one minute, on the firer's level, and it counts for fire as any smoke does.
+  It is laid once the shot is resolved, so it does not hamper that shot, or others fired in the same volley.
+- An automatic flamethrower with nothing on its fixed line still fires, so it smokes along that line.
+- It covers every weapon of the `flame` kind, the Compendium's heavy and light flamethrowers included. A flame
+  cloud streamer is not one.
+
+**Readings, for Sacha to confirm.**
+- A flamethrower fired from a tripod smokes from the edge of the counter that fires it: the person's on foot, or the
+  vehicle's when fired from inside one.
+- An area sweep is one shot, so it leaves one cloud, toward the middle of the group it sweeps.
+
+Tests: `tests/flame-smoke.test.mjs`.
+
+## Rulings by Sacha, 2026-12-25 (issue #27)
+
+Sacha answered the questions passed on from this issue's first four parts with "all recommended". These readings
+are therefore ruled, not open.
+
+**To build.**
+- Explosive rounds: the half-die burst rounds up, and the rounds leave the loss of metal armor unchanged. Built;
+  see "Explosive rounds" below.
+- Flame clouds: people on foot burn, if the page's wording allows it. If it does not, they stay unharmed and the
+  notes say so.
+- Incendiary and squash-head rounds, where Catalog from Hell and the Compendium differ: the Compendium governs.
+- Mixed loads and the choice of round come last, after the other ammunition variants, as one step with one
+  migration. Sacha accepts that this changes how existing worlds store ammunition. The migration must be safe to
+  run twice, keep every saved round, be tested on data saved before the change, and never delete what it cannot
+  convert.
+
+**Kept as built.**
+- Publications: other books are off by default; a hidden book also stops the GM installing or buying from it; a
+  hidden skill can be used but not improved.
+- Ammunition: antipersonnel rounds do normal damage in a sweep, and only the plain rifle takes them; tracers make
+  the third turn +3; X-ray lasers have no fire modifier; portable launchers have no blast and no spares.
+- Gear: 1 DP where none is printed; one back unit at a time; the knife hits on 5; Science is one skill.
+- Counters: heavy-duty counters lie 2 inches along the path; a hot slick lasts two turns and its fire effect on a
+  vehicle one; glow paint lasts the encounter.
+- Design options with no refit price stay limited to new vehicles, and part 3's other listed readings stand.
+
+**Still open: no recommendation was given.** How the point-defense charge rounds and treats other armor; what
+happens to a rocket drawn to beacon mines, and whether they switch on by radio; adjustable proximity fuses; target
+sizes (#293).
+
+## Explosive rounds (Compendium, second edition, 1990, pp. 34 and 80; issue #27)
+
+Entered as `gunExplosiveRounds` and `rotaryExplosiveRounds`: the two machine guns loaded with explosive rounds at
+twice the plain shot's price and weight ($50 and 5 lb; $70 and 10 lb). Each number was read from the page images.
+
+**The rule.** Helpers are in `module/rules/explosive-rounds.mjs`.
+
+- The gun's own hit is unchanged: the same to-hit number and the same damage.
+- Each hit also bursts on every exposed person within half an inch of the point struck. One die is rolled for each
+  and halved.
+- A person hit directly takes the shot and the burst, as with any burst weapon.
+- The rounds work the same from a tripod.
+
+**Ruled by Sacha, 2026-12-25.**
+- The half die rounds up: 1 or 2 is 1 point, 3 or 4 is 2, 5 or 6 is 3.
+- The gun does not become a burst weapon for metal armor: a hit takes from metal armor what a plain round would.
+
+**Decisions, for Sacha to confirm.**
+- The burst reaches half an inch, as the text on p. 80 says. The list on p. 34 prints a quarter inch.
+- Following the ruling on metal armor, the hit is not a burst weapon's hit in any other respect either: it is
+  split through an open door as a plain round is.
+- A weapon loaded with them is no more likely to explode when hit than the plain gun.
+- Catalog from Hell's two machine guns are not given these rounds here; the Compendium names only its own two.
+
+**Not built.**
+- The single burst over the whole area of a sweep. A sweep with these rounds does its ordinary damage, and its
+  report says the burst is left to the GM.
+- Mixing them with other rounds in one magazine: see the ruling on mixed loads above.
+
+Saved worlds are unchanged: `halfBurst` is a new field, empty on every existing item. Tests:
+`tests/explosive-rounds.test.mjs`.

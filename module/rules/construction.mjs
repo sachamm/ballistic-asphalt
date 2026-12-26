@@ -1,6 +1,6 @@
 import {metalFactors} from "./metal-finish.mjs";
 import { finite, choice, nonnegative } from "./validation.mjs";
-import {equipmentHandling,AERO_KINDS,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "./equipment.mjs";
+import {equipmentHandling,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "./equipment.mjs";
 import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
 import {HUB_KIND,hubConstruction,hubErrors} from "./armored-hubs.mjs";
 import {rocketPlatform,bodyPlatformCapacity,platformRocket,GUNNER_TURRET} from "./turrets.mjs";
@@ -14,6 +14,7 @@ import {CARRIER_KIND,carrierConstruction,carrierErrors,carrierTopSpeed,fittedCar
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
+import {BASE_FACINGS,bodyFacings} from "./armor-locations.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
 import {SNOW_NOT_SLICK,snowTireCost} from "./snow-tires.mjs";
@@ -61,7 +62,7 @@ export const PLASTIC_CORE_PLAIN="A plastic-core tire cannot be steelbelted, radi
 // together, so construction() below repeats these three checks one by one: change both.
 export const tireOptionRefusal=({tire,steelbelt=false,radial=false,offroad=false,slick=false,snowTire=false})=>
   slick&&snowTire?SNOW_NOT_SLICK:radial&&offroad?"Radial and off-road tire options cannot be combined.":slick&&(radial||offroad)?SLICK_ALONE:tire===PLASTIC_CORE&&(steelbelt||radial||offroad)?PLASTIC_CORE_PLAIN:"";
-export const FACINGS = ["front", "rear", "left", "right", "top", "underbody"];
+export const FACINGS = BASE_FACINGS;
 // Compendium 1990 p. 90: passenger bunks go only in a van or a larger vehicle. The van is the largest body here.
 export const BUNK_BODIES = Object.freeze(["van"]);
 export const ARMOR = { plastic: [1,1], fireproof: [2,1], reflective: [1.1,1.1], reflectiveFireproof: [2.5,1.1] };
@@ -157,7 +158,7 @@ export function weaponSpacesByFacing(items) {
 // Classic p. 51: a single passenger can ride behind a cycle's driver, adding weight but taking no space.
 export const CYCLE_PILLION = 1;
 
-export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body"); if(!isPlantKey(plant))choice(plant, Object.keys(PLANTS), "plant"); choice(tire, Object.keys(TIRES), "tire");
   choice(chassis, ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type");
   [crew, gunners, passengers, tripodOperators].forEach(value => finite(value, "Crew count", { min: 0, integer: true }));
@@ -197,8 +198,9 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const [costFactor, weightFactor] = ARMOR[armorType];
   // Metal's cost factor carries its finish (p. 49: a laser-reflective finish adds 10%, no weight).
   const [metalCost] = metalFactors(metalFinish);
-  const armorPoints = FACINGS.reduce((sum, face) => sum + finite(armor[face] ?? 0, "Armor", { min: 0, integer: true }), 0);
-  const metalPoints = FACINGS.reduce((sum, face) => sum + finite(metal[face] ?? 0, "Metal armor", { min: 0, integer: true }), 0);
+  // A long body's ten places all count (module/rules/armor-locations.mjs).
+  const armorPoints = bodyFacings(body).reduce((sum, face) => sum + finite(armor[face] ?? 0, "Armor", { min: 0, integer: true }), 0);
+  const metalPoints = bodyFacings(body).reduce((sum, face) => sum + finite(metal[face] ?? 0, "Metal armor", { min: 0, integer: true }), 0);
   let [tireCost, tireWeight, tireDP] = TIRES[tire];
   if (small) tireWeight /= 2;
   if (steelbelt) { tireCost *= 1.5; tireWeight *= 1.5; tireDP = Math.floor(tireDP * 1.25); }
@@ -391,7 +393,11 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if(new Set(actuatedGuards).size!==actuatedGuards.length)errors.push("A wheelguard cannot belong to two actuator pairs.");
   if(new Set(guardCorners).size!==guardCorners.length)errors.push("Install only one wheelguard at each wheel position.");
   if(trike&&!reversed&&items.some(item=>(item.system??item).kind==="airdam"&&(item.system??item).location!=="cargo"))errors.push("Only reversed trikes can carry a front aerodynamic stabilizer.");
-  for(const kind of AERO_KINDS)if(items.filter(item=>(item.system??item).kind===kind&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0)>1)errors.push("Install only one stabilizer at each end.");
+  const aeroFitted=aeroCounts(items);
+  for(const kind of AERO_KINDS)if(aeroFitted[kind]>1)errors.push("Install only one stabilizer at each end.");
+  // Sacha, 2026-12-25: no stabilizers on cycles. `mountedAero` is what a built vehicle already carries: a cycle built
+  // before this ruling keeps those, and gets no more.
+  if(cycle&&AERO_KINDS.some(kind=>aeroFitted[kind]>(mountedAero[kind]??0)))errors.push(CYCLE_AERO_REFUSAL);
   if(cycle&&items.some(item=>(item.system??item).kind==="safetySeat"&&(item.system??item).location!=="cargo"))errors.push("Cycles cannot carry restrained impact seats.");
   if(capacitors&&gas)errors.push("A surge capacitor works only with an electric power plant.");
   if(items.some(item=>(item.system??item).kind===CAPACITOR_KIND&&((item.system??item).quantity??1)!==1))errors.push("Record each surge capacitor as a separate item.");

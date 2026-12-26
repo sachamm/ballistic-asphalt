@@ -4,7 +4,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {parallelToGrid,gridOffsets,evenOutPose} from "../module/rules/evening-out.mjs";
-import {evenOutRefusal,poseSnapshot} from "../module/services/evening-out.mjs";
+import {evenOutRefusal,poseSnapshot,tokenStamp,watchCounterEdits} from "../module/services/evening-out.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,roadDrawing,owner,RegionDocument,gmNotices} from "./support/gameplay-fixture.mjs";
 import {execute,phaseKey} from "../module/services/gameplay.mjs";
 import {conditionsChange} from "../module/rules/conditions.mjs";
@@ -104,8 +104,8 @@ test("only the counter that made the maneuver can even out",async()=>{
   await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});assert.equal(t.x,425);
 });
 
-// The counter's saved snapshot and modification time, as a maneuver records them.
-const poseOf=t=>({...poseSnapshot(t),stamp:t._stats.modifiedTime});
+// The counter's saved snapshot and change stamp, as a maneuver records them.
+const poseOf=t=>({...poseSnapshot(t),stamp:tokenStamp(t)});
 
 // 99 px per inch: quarter-inch lines fall on half pixels, and saved token
 // positions are whole pixels.
@@ -515,10 +515,21 @@ test("moving the counter away and back after the maneuver does not restore eveni
   assert.equal(t.x,435);
 });
 
-test("a counter without a modification time cannot even out (fails closed)",async()=>{
+// Found live (#186): Foundry's Token documents have no _stats, so the stamp can't come from the document.
+test("the fixture's counters carry no modification time, as in Foundry, and can still even out",async()=>{
   const {a,t}=await drifted();
-  delete t._stats.modifiedTime;
-  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/been edited since/);
+  assert.equal(t._stats,undefined);
+  await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});assert.equal(t.x,425);
+});
+
+test("after the GM's page reloads, evening-out is refused with that reason (fails closed)",async()=>{
+  const {a,t}=await drifted();
+  const randomID=foundry.utils.randomID;foundry.utils.randomID=()=>"reloadedpage";watchCounterEdits();foundry.utils.randomID=randomID;
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/page was reloaded or another GM took over/);
+  assert.equal(t.x,435);
+  // A record saved before stamps named a session.
+  a.system.turnState.maneuverPose.stamp=5;
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/page was reloaded or another GM took over/);
 });
 
 test("a counter update that throws leaves the use spent and asks the GM to check",async()=>{
@@ -557,14 +568,14 @@ test("a counter update that is saved and then throws counts as evened out",async
   assert.equal(t.x,425);
 });
 
-test("a landing without a modification time says evening-out is unavailable",async()=>{
+test("a landing whose counter can't be tracked says evening-out is unavailable",async()=>{
   const p=driver("Pilot"),a=vehicle("Drifter",p);game.actors.push(p,a);const t=token(a,410,400,0);canvas.scene=scene;
   await command("start");a.system.speed=50;
   const update=t.update.bind(t);
-  t.update=async(...args)=>{const result=await update(...args);delete t._stats.modifiedTime;return result;};
+  t.update=async(...args)=>{const result=await update(...args);t.uuid="";return result;};
   const report=await command("move",a,{tokenUuid:t.uuid,kind:"drift",drift:0.25,distance:1});
   t.update=update;
-  assert.match(report,/evening-out is not available after this maneuver \(the counter has no modification time\)/);
+  assert.match(report,/evening-out is not available after this maneuver \(changes to the counter are not being tracked\)/);
   assert.equal(a.system.turnState.maneuverPhase,undefined);
 });
 

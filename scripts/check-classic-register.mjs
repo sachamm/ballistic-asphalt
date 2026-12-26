@@ -164,7 +164,7 @@ export function compareFooters(pages, observations) {
 export function reconcile({register, files}, ledgerBytes, footerBytes) {
   fields(register, "schemaVersion revision status profile externalLedgerSha256 pins counts procedures facets entries");
   assert.equal(register.schemaVersion, 2);
-  assert.equal(register.revision, 3);
+  assert.equal(register.revision, 4);
   assert.equal(register.status, "discovery");
   const pins = inputPins(files);
   const drift = pinDrift(register, files);
@@ -192,9 +192,9 @@ export function reconcile({register, files}, ledgerBytes, footerBytes) {
   const pilotFacets = index(pilot.groups.flatMap(group => group.facets));
   checkGraph(register, candidates, pilotFacets);
 
-  // Revision 3 is closed. Even structurally valid edits require a new reviewed
+  // Revision 4 is closed. Even structurally valid edits require a new reviewed
   // snapshot (including variant removals, additional status fields or repins).
-  assert.equal(hash(JSON.stringify(register)), "6ca706ff051292f35403427b18ddfc6e1f110e294c6d703e9b2cee2bec247dc4", "Discovery revision changed");
+  assert.equal(hash(JSON.stringify(register)), "aa44adc3ab65034bb65483b1f6b2df2712fee79122fb56a12a3e7502593e9851", "Discovery revision changed");
 
   const consumers = id => register.facets.filter(f => f.candidates.includes(id)).map(f => f.owner);
   const conflicts = inventory.sourceConflicts.map(conflict => {
@@ -240,7 +240,7 @@ export function reconcile({register, files}, ledgerBytes, footerBytes) {
   };
 }
 
-const targetDigest = "6fa1ace9e42dc3f641fabfcef9db105af5480dcd7463246fe7764e4e7ea637db";
+const targetDigest = "6b918d55a3644b696dc5c23db63e633c9ced3c7bd902cfd2d9c4614d80960725";
 
 export function checkTarget(data) {
   const {target, register, files} = data;

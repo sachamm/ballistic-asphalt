@@ -4,7 +4,9 @@
 // the campaign services (buy, install from inventory, sell, take off), and the vehicle's structure does not change.
 // Pure helpers only; the hooks in module/services/record-locks.mjs apply them to document saves.
 import {FUNDS_LEDGER_VERSION} from "./funds-ledger.mjs";
-const FACINGS=["front","rear","left","right","top","underbody"];
+import {BASE_FACINGS as FACINGS,bodyFacings} from "./armor-locations.mjs";
+// A section's places: a long body's ten for the body, six otherwise (the system's design names the body).
+const placesOf=(system,section)=>section==="body"?bodyFacings(system?.design?.body):FACINGS;
 const SECTIONS={body:"armor",sidecar:"sidecarArmor"};
 
 // --- Armor points: a record of the points built and paid for ----------------------------------------------------
@@ -16,19 +18,19 @@ const SECTIONS={body:"armor",sidecar:"sidecarArmor"};
 export const ARMOR_EXCEEDS_RECORD="After the first build, armor points are added only through a paid armor purchase and installation; set the armor back to the points built and paid for.";
 const points=value=>{const number=Number(value);return Number.isFinite(number)&&number>0?Math.floor(number):0;};
 export function armorRecord(system) {
-  return {recorded:true,...Object.fromEntries(Object.entries(SECTIONS).map(([section,field])=>[section,Object.fromEntries(FACINGS.map(face=>[face,{plastic:points(system?.[field]?.[face]?.max),metal:points(system?.[field]?.[face]?.metalMax)}]))]))};
+  return {recorded:true,...Object.fromEntries(Object.entries(SECTIONS).map(([section,field])=>[section,Object.fromEntries(placesOf(system,section).map(face=>[face,{plastic:points(system?.[field]?.[face]?.max),metal:points(system?.[field]?.[face]?.metalMax)}]))]))};
 }
 // The vehicle's armor checked against its record; returns the record to save (the current installed points, so a
 // GM's correction downward lowers it too). An unrecorded vehicle adopts its current armor.
 export function builtArmor(system,recorded) {
   const now=armorRecord(system);
   if(!recorded?.recorded)return now;
-  for(const section of Object.keys(SECTIONS))for(const face of FACINGS)for(const layer of ["plastic","metal"])
+  for(const section of Object.keys(SECTIONS))for(const face of placesOf(system,section))for(const layer of ["plastic","metal"])
     if(now[section][face][layer]>points(recorded[section]?.[face]?.[layer]))throw new Error(ARMOR_EXCEEDS_RECORD);
   return now;
 }
 // The armor a vehicle has installed: a cycle without a sidecar has no sidecar armor, whatever stale values it keeps.
-export const installedArmorView=system=>({armor:system?.armor,sidecarArmor:system?.design?.sidecar?system?.sidecarArmor:{}});
+export const installedArmorView=system=>({armor:system?.armor,sidecarArmor:system?.design?.sidecar?system?.sidecarArmor:{},design:{body:system?.design?.body}});
 // Refuse to work from armor over its record: a service that moves or adds armor points must not turn typed-in points
 // into recorded or stored ones. An unbuilt or unrecorded vehicle has nothing to check.
 export function assertArmorWithinRecord(system) {
@@ -40,7 +42,7 @@ export function assertArmorWithinRecord(system) {
 // and a removal lowers it to them (so a GM's correction downward, already below the record, is kept too).
 export function armorRecordWith(system,cells) {
   const record=system?.installedArmor?.recorded?structuredClone(system.installedArmor):armorRecord(installedArmorView(system));
-  for(const [section,facing,layer,points] of cells)record[section][facing][layer==="metal"?"metal":"plastic"]=points;
+  for(const [section,facing,layer,points] of cells)(record[section][facing]??={plastic:0,metal:0})[layer==="metal"?"metal":"plastic"]=points;
   return record;
 }
 // A whole section's record as {facing:{plastic,metal}} from a facing map of {max,metalMax}.
@@ -61,7 +63,7 @@ export const VEHICLE_RECORD_FIELDS=["initialized","originalConstruction","instal
 export const ITEM_STAT_FIELDS=["weight","cost","spaces","quantity","mount","location","kind","repairClass","capacity","durability.value","durability.max",
   "damage","toHit","maxRange","ammoCost","ammoWeight","energyCost","burstRadius","rockets","fireModifier","burnDuration","link","ammunition.value","ammunition.max",
   "automatic","explosive","burst","disposable","infrared","rocketPod","rocketMagazine","podSide","rocketOnly","ejector","gasLoad","fieldLoad","proximityFuse","guardFake","heavyField","armorType","aeroMetal",
-  "training","smokeLine","lineKind","flare","plantShort","areaLight","thrownField","discharger","burstCharge","componentArmor.value","componentArmor.max","fireInsulated","targetingLaser","guidanceLink","laserGuided","guidanceCost","rocketPlatform",
+  "training","smokeLine","lineKind","flare","halfBurst","plantShort","areaLight","thrownField","discharger","burstCharge","componentArmor.value","componentArmor.max","fireInsulated","targetingLaser","guidanceLink","laserGuided","guidanceCost","rocketPlatform",
   // A combustion engine's or fuel tank's own state, fuel included (issue #28).
   "gas"];
 

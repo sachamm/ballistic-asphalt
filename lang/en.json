@@ -31,6 +31,11 @@
       "front": "Front armor", "rear": "Rear armor", "left": "Left armor",
       "right": "Right armor", "top": "Top armor", "underbody": "Underbody armor"
     },
+    "ArmorLong": {
+      "front": "Front armor", "rear": "Back armor", "left": "Front left armor", "right": "Front right armor",
+      "top": "Front top armor", "underbody": "Front underbody armor", "leftBack": "Back left armor",
+      "rightBack": "Back right armor", "topBack": "Back top armor", "underbodyBack": "Back underbody armor"
+    },
     "Skills": "Skills",
     "Driving": "Driving",
     "Gunnery": "Gunnery",

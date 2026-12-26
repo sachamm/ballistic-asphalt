@@ -24,8 +24,35 @@ test("a launcher clip is $50 plus its grenades, one GE, and takes a vest's magaz
   assert.equal(clip.system.cost,50+20+(20+50)+100+5+25);assert.equal(clip.system.ge,1);assert.equal(personalLoad([clip]),1);
   assert.deepEqual(clip.system.ammunition,{value:5,max:5});assert.deepEqual(clip.system.grenadeRounds,FIVE);
   assert.equal(vestSlot(clip),"magazine");assert.equal(clip.flags["ballistic-asphalt"].source.page,45);
-  assert.throws(()=>personalClip("grenadeLauncher","extended",{rounds:FIVE}),/no extended clip/);
   assert.throws(()=>personalClip("grenadeLauncher","standard",{rounds:[...FIVE,"smoke"]}),/at most 5/);
+});
+
+test("an extended launcher clip is $80 plus ten grenades and two GE (Sacha, #16 1A)",async()=>{
+  const TEN=[...FIVE,...FIVE],clip=personalClip("grenadeLauncher","extended",{rounds:TEN});
+  assert.equal(clip.system.cost,80+2*220);assert.equal(clip.system.ge,2);assert.equal(personalLoad([clip]),2);assert.deepEqual(clip.system.ammunition,{value:10,max:10});assert.match(clip.name,/^Extended clip/);
+  assert.throws(()=>personalClip("grenadeLauncher","extended",{rounds:[...TEN,"smoke"]}),/at most 10/);
+  const {p,item}=await grenadier({funds:1000});
+  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["inert"]});
+  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:Array(6).fill("smoke")}),/at most 5/);
+  await assert.rejects(command("buyPersonalClip",p,{itemId:item.id,clipType:"extended",rounds:FIVE}),/List the clip's 10 grenades/);assert.equal(actorFunds(p),1000);
+  assert.match(await command("buyPersonalClip",p,{itemId:item.id,clipType:"extended",rounds:TEN}),/added for \$520/);assert.equal(actorFunds(p),480);const spare=p.items.at(-1);
+  const load=()=>personalLoad(p.items.contents),before=load();
+  await command("start");await command("reloadPersonal",p,{itemId:item.id,clipId:spare.id});await phases(5);
+  assert.deepEqual(item.system.grenadeRounds,TEN);assert.deepEqual(item.system.ammunition,{value:10,max:10});assert.equal(item.system.clipType,"extended");assert.equal(item.system.ge,3);
+  assert.deepEqual(spare.system.grenadeRounds,["inert"]);assert.deepEqual(spare.system.ammunition,{value:1,max:5});assert.equal(spare.system.ge,1);assert.equal(spare.system.cost,55);assert.equal(load(),before);
+  await command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5});assert.deepEqual(item.system.grenadeRounds,TEN.slice(1));assert.deepEqual(item.system.ammunition,{value:9,max:10});
+  await command("next");await phases(4);await command("reloadPersonal",p,{itemId:item.id,clipId:spare.id});await phases(5);
+  assert.equal(item.system.ge,2);assert.equal(item.system.ammunition.max,5);assert.deepEqual(item.system.grenadeRounds,["inert"]);assert.equal(spare.system.ge,2);assert.equal(spare.system.cost,80+440-20);
+  await command("end");await command("loadPersonalGrenadeLauncher",p,{itemId:spare.id,rounds:["smoke"],paid:true});
+  assert.equal(spare.system.ammunition.value,10);assert.equal(spare.system.cost,520);
+  item.system.ammunition.max=10;assert.match(personalLauncherSummary(item.system),/Invalid launcher record/);
+});
+
+test("the clip buttons send the chosen clip size, with a launcher's grenades",async()=>{
+  const {readFileSync}=await import("node:fs"),sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8"),body=sheet.match(/_clipInput\(target\) \{(.*)\}\n/)[1];
+  const send=new Function("target",body),context={_input:()=>"extended",_launcherRounds:()=>["smoke"]};
+  assert.deepEqual(send.call(context,{dataset:{itemId:"a",launcher:"true"}}),{itemId:"a",clipType:"extended",rounds:["smoke"]});
+  assert.deepEqual(send.call(context,{dataset:{itemId:"b"}}),{itemId:"b",clipType:"extended"});
 });
 
 test("a component record keeps a launcher clip's grenades in Foundry's schema",async()=>{

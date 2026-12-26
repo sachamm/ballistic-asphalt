@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {metalFactors,metalFinish,sectionMetalFinish} from "./metal-finish.mjs";
-import {AERO_KINDS,weaponType} from "./equipment.mjs";
+import {AERO_KINDS,CYCLE_AERO_REFUSAL,weaponType} from "./equipment.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
 import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight} from "./tire-chains.mjs";
 import {snowTireCost} from "./snow-tires.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal} from "./overdrive.mjs";
 import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,SLICK,tireOptionRefusal,originalConstruction} from "./construction.mjs";
+import {bodyFacings} from "./armor-locations.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {wheelguardConstruction} from "./wheelguards.mjs";
 import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS,sidecarAllowedForBody} from "./cycles-trikes.mjs";
@@ -54,8 +55,8 @@ function armorFacingPoints(armor,metal,facing,layer) {
   return finite(entry??0,"Plastic armor points",{min:0,integer:true});
 }
 
-function vehicleMetalTotal(armor,metal) {
-  return FACINGS.reduce((sum,facing)=>sum+armorFacingPoints(armor,metal,facing,"metal"),0);
+function vehicleMetalTotal(armor,metal,body) {
+  return bodyFacings(body).reduce((sum,facing)=>sum+armorFacingPoints(armor,metal,facing,"metal"),0);
 }
 
 function bodyTurretCapacity(body) {
@@ -266,7 +267,7 @@ export function armorPlan(design,armor={},{metal=null,legacy=false}={}) {
   const armorType=choice(design.armorType??"plastic",Object.keys(ARMOR),"armor type");
   const cycle=body.startsWith("cycle");
   const facings={};
-  for(const facing of FACINGS) {
+  for(const facing of bodyFacings(body)) {
     const plastic=armorFacingPoints(armor,metal,facing,"plastic");
     const metalPoints=armorFacingPoints(armor,metal,facing,"metal");
     if(cycle&&!["front","rear"].includes(facing)&&(plastic>0||metalPoints>0))throw new Error("Cycles use front and rear armor facings only.");
@@ -335,7 +336,7 @@ export function armorPurchaseQuote({design,facing,layer="plastic",points,current
   const body=choice(design?.body,Object.keys(BODIES),"body");
   const profile=activePlan(originalProfile);
   if(profile)assertOriginalProfile(design,profile);
-  choice(facing,FACINGS,"armor facing");
+  choice(facing,bodyFacings(body),"armor facing");
   choice(layer,["plastic","metal"],"armor layer");
   const resolvedArmorType=layer==="metal"
     ?(armorType===undefined?"metal":choice(armorType,["metal"],"armor type"))
@@ -519,7 +520,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     base=roundCurrency(3*armorCost*ARMOR.plastic[0]);
     weight=roundCurrency(3*armorWeight*ARMOR.plastic[1]);
   } else if(AERO_KINDS.includes(kind)) {
-    if(cycle)throw new Error("Cycles cannot carry aerodynamic stabilizers.");
+    if(cycle)throw new Error(CYCLE_AERO_REFUSAL);
     if(kind==="airdam"&&trike&&!design.reversed)throw new Error("Only reversed trikes can carry a front aerodynamic stabilizer.");
     const aeroFactors=data.aeroMetal?metalFactors(design.metalFinish):ARMOR[choice(data.armorType||"plastic",Object.keys(ARMOR),"Aerodynamic material")];
     base=roundCurrency(25*armorCost*aeroFactors[0]);
@@ -529,7 +530,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     const rawGuardType=metalOnly&&data.armorType==="metal"?(design.armorType||"plastic"):(data.armorType||design.armorType||"plastic");
     const guardArmorType=choice(rawGuardType,Object.keys(ARMOR),"armor type");
     const guard=wheelguardConstruction(design,{...data,armorType:guardArmorType},ARMOR[guardArmorType]);
-    if((data.guardMetal?.max??0)>0&&vehicleMetalTotal(armor,metal)===0)throw new Error("Metal wheelguards require metal armor on the vehicle.");
+    if((data.guardMetal?.max??0)>0&&vehicleMetalTotal(armor,metal,design.body)===0)throw new Error("Metal wheelguards require metal armor on the vehicle.");
     base=roundCurrency(guard.cost);
     weight=roundCurrency(guard.weight);
   } else if(kind==="plant") {
@@ -654,8 +655,8 @@ export function createPaidModificationStock(quote,item=null) {
   if(!quote||typeof quote!=="object")throw new Error("Provide a valid modification quote.");
   if(quote.category==="armor") {
     const stockBody=quote.body===undefined?undefined:choice(quote.body,Object.keys(BODIES),"body");
-    choice(quote.facing,FACINGS,"armor facing");
     const sidecar=choice(quote.section??"body",["body","sidecar"],"armor section")==="sidecar";
+    choice(quote.facing,sidecar?FACINGS:bodyFacings(stockBody),"armor facing");
     const stockFrame=sidecar?choice(quote.frame,Object.keys(SIDECAR_FRAMES),"sidecar frame"):null;
     if(!sidecar&&stockBody?.startsWith("cycle")&&!["front","rear"].includes(quote.facing))throw new Error("Cycles use front and rear armor facings only.");
     choice(quote.layer,["plastic","metal"],"armor layer");
@@ -705,7 +706,7 @@ export function resolvePaidModificationInstall({stock,skill=-1,tools="basic",wou
   if(!stock?.paid)throw new Error("Provide a paid modification stock entry.");
   if(stock.category==="armor") {
     if(stock.body!==undefined)choice(stock.body,Object.keys(BODIES),"body");
-    choice(stock.facing,FACINGS,"armor facing");
+    choice(stock.facing,(stock.section??"body")==="sidecar"?FACINGS:bodyFacings(stock.body),"armor facing");
     choice(stock.layer,["plastic","metal"],"armor layer");
     const stockArmorType=stock.layer==="metal"
       ?(stock.armorType===undefined?"metal":choice(stock.armorType,["metal"],"armor type"))

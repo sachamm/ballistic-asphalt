@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { counterCorners, normalizeAngle, sweptPoses } from "./geometry.mjs";
 import { choice, die, finite, nonnegative } from "./validation.mjs";
+import { LONG_FACINGS, facingSurface } from "./armor-locations.mjs";
 
 const EPSILON = 1e-9;
 
@@ -518,8 +519,9 @@ export function phaseDamageTaken(before, after) {
   const bySide = Object.fromEntries(DAMAGE_PLACEMENTS.map(side => [side, 0]));
   let phaseDamage = 0, metalArmorLost = 0, wholeWheelLost = false;
   for (const key of ["armor", "sidecarArmor"]) {
-    for (const side of HIT_LOCATIONS) {
-      const was = before[key]?.[side], now = after[key]?.[side];
+    // A long body's back halves are part of the same sides (module/rules/armor-locations.mjs).
+    for (const place of LONG_FACINGS) {
+      const side = facingSurface(place), was = before[key]?.[place], now = after[key]?.[place];
       if (!was || !now) continue;
       const plastic = loss(was.plastic, now.plastic), metal = loss(was.metal, now.metal);
       phaseDamage += plastic + metal; metalArmorLost += metal;
@@ -601,6 +603,17 @@ export function debrisOrObstacleGenerated({ phaseDamage = 0, wholeWheelLost = fa
     return { kind: "debris", placement, triggers: ["damage-10+"] };
   }
   return { kind: null, placement: null, triggers: [] };
+}
+
+// Printed Temporary Speed Table damage modifiers (Classic p. 21), as labels.
+export const OBSTACLE_DMS = Object.freeze(["1/3", "2/3", ...Array.from({ length: 20 }, (_, index) => String(index + 1))]);
+// A fixed object's DM when its Region sets none (Sacha's ruling, 2026-12-25).
+export const DEFAULT_OBSTACLE_DM = "1";
+/** The printed label for a DM given as a label or the matching number. */
+export function obstacleDmLabel(value) {
+  const label = typeof value === "number" ? (value === 1 / 3 ? "1/3" : value === 2 / 3 ? "2/3" : String(value)) : value;
+  if (!OBSTACLE_DMS.includes(label)) throw new RangeError("Obstacle damage modifier must be a printed value: 1/3, 2/3 or 1–20.");
+  return label;
 }
 
 // Classic p. 22: fixed objects inflict damage equal to damage taken, capped at remaining DP.

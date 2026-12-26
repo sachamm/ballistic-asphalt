@@ -76,8 +76,8 @@ test("each kind of service content counts: funds, ledger, time, history, stock, 
 
 // --- Import Data into an existing vehicle ---------------------------------------------------------------------------
 // Foundry's importFromJSON saves with {diff:false,recursive:false,noHook:true}: no preUpdateActor hook runs, only the
-// data model's _preUpdate.
-const IMPORT={diff:false,recursive:false,noHook:true};
+// data model's _preUpdate. The core removes noHook from the options it passes there (found live, #186).
+const IMPORT={diff:false,recursive:false};
 test("a player's Import Data into a vehicle that isn't built keeps the vehicle's own service and the rest imports",async()=>{
   const {a}=await car({build:false,funds:100});
   const before=structuredClone(a.system.service);
@@ -99,28 +99,30 @@ test("a player's Import Data into a built vehicle is refused as a record change,
   assert.deepEqual(notices,[["info",SERVICE_KEPT_ON_IMPORT],["warn",LOCKED_VEHICLE_RECORD]]);
 });
 
-test("the GM's Import Data, and ordinary saves left to the preUpdateActor hook, are not changed by the data model",async()=>{
+test("the GM's Import Data is not changed by the data model, and a player's ordinary save is checked there too",async()=>{
   const {a}=await car({build:false});
   const imported={system:{...structuredClone(a.system),service:stocked()}};
   assert.equal(await VehicleData.prototype._preUpdate.call({parent:a},imported,IMPORT,gm),true);
   assert.deepEqual(imported.system.service,stocked());
   const ordinary={"system.service.fundsBase":9000};
-  assert.equal(checkVehicleSave(a,ordinary,{},owner),true);
+  assert.equal(checkVehicleSave(a,ordinary,{},owner),false);
   assert.deepEqual(ordinary,{"system.service.fundsBase":9000});
-  // The hook refuses that one.
-  assert.equal(checkVehicleUpdate(a,ordinary,{},owner.id),false);
   assert.deepEqual(notices,[["warn",LOCKED_SERVICE]]);
+  assert.equal(checkVehicleSave(a,{"system.notes":"mine"},{},owner),true);
+  assert.equal(checkVehicleSave(a,ordinary,{},gm),true);
+  // The hook would refuse it as well.
+  assert.equal(checkVehicleUpdate(a,ordinary,{},owner.id),false);
 });
 
 test("replacing system by any other form is still the service lock",async()=>{
   const {a}=await car({build:false});
   const replaced={system:new foundry.data.operators.ForcedReplacement({...structuredClone(a.system),service:stocked()})};
   assert.equal(vehicleUpdateRefusal(a,replaced,owner,{}),LOCKED_SERVICE);
-  assert.equal(await VehicleData.prototype._preUpdate.call({parent:a},replaced,{noHook:true},owner),false);
+  assert.equal(await VehicleData.prototype._preUpdate.call({parent:a},replaced,{},owner),false);
   // A non-recursive save carrying only part of the service replaces system too: the service is set back to the
   // vehicle's current one rather than taking the partial change, and the unbuilt vehicle takes the rest.
   const partial={system:{service:{fundsBase:9000}}};
-  assert.equal(await VehicleData.prototype._preUpdate.call({parent:a},partial,{recursive:false,noHook:true},owner),true);
+  assert.equal(await VehicleData.prototype._preUpdate.call({parent:a},partial,{recursive:false},owner),true);
   assert.deepEqual(partial.system.service,a.system.service);
 });
 
@@ -233,4 +235,30 @@ test("the client re-renders the notice on userConnected and on a role change",as
   const main=readFileSync(new URL("../ballistic-asphalt.mjs",import.meta.url),"utf8");
   assert.match(main,/Hooks\.on\("userConnected",\(\)=>refreshRefitNotice\(\)\);/);
   assert.match(main,/if\(changes&&"role" in changes\)refreshRefitNotice\(\);/);
+});
+
+// Issue #28: a long vehicle's sheet lists its ten armor places. The stand-in body exists only in this file's process.
+test("a long vehicle's sheet lists ten armor places; a car's lists six, and the back halves as targets once a long vehicle exists",async()=>{
+  const {BODIES}=await import("../module/rules/construction.mjs"),{LONG_FACINGS}=await import("../module/rules/armor-locations.mjs");
+  const {a}=await car({build:false});renderable(a);
+  const armorGroups=context=>context.groups.map(group=>group.label).filter(label=>label.startsWith("BA.Armor"));
+  let context=await sheetFor(a)._prepareContext({});
+  assert.deepEqual(armorGroups(context),["front","rear","left","right","top","underbody"].map(side=>`BA.Armor.${side}`));
+  assert.equal(context.facings.length,6);assert.equal(context.targetFacings.length,6);assert.equal(context.collisionFacings.length,6);
+  assert.equal(context.serviceTargets.filter(target=>target.value.startsWith("armor:")).length,6);
+  BODIES.bus40=[7000,5500,21000,60,0,40,18];
+  try {
+    const p=driver("Coach driver"),bus=vehicle("Coach",p);bus.system.design.body="bus40";
+    bus.system.armor=Object.fromEntries(LONG_FACINGS.map(side=>[side,{value:5,max:5,metal:0,metalMax:0}]));game.actors.push(p,bus);renderable(bus);
+    const long=await sheetFor(bus)._prepareContext({});
+    assert.deepEqual(armorGroups(long),LONG_FACINGS.map(side=>`BA.ArmorLong.${side}`));
+    assert.deepEqual(long.groups.find(group=>group.label==="BA.ArmorLong.leftBack").fields.map(field=>field.name),["system.armor.leftBack.value","system.armor.leftBack.max","system.armor.leftBack.metal","system.armor.leftBack.metalMax"]);
+    assert.deepEqual(long.facings.map(entry=>entry.label),["front","back","front left","front right","front top","front underbody","back left","back right","back top","back underbody"]);
+    assert.deepEqual(long.targetFacings,long.facings);assert.equal(long.collisionFacings.length,6);
+    assert.deepEqual(long.serviceTargets.filter(target=>target.value.startsWith("armor:")).map(target=>target.label).slice(6),["back left armor","back right armor","back top armor","back underbody armor"]);
+    // The car's sheet now offers the back halves as places to aim at, and nothing else of its own changes.
+    context=await sheetFor(a)._prepareContext({});
+    assert.equal(context.facings.length,6);assert.equal(armorGroups(context).length,6);
+    assert.deepEqual(context.targetFacings.slice(6).map(entry=>[entry.value,entry.label]),[["leftBack","back left (long vehicle)"],["rightBack","back right (long vehicle)"],["topBack","back top (long vehicle)"],["underbodyBack","back underbody (long vehicle)"]]);
+  } finally {delete BODIES.bus40;}
 });

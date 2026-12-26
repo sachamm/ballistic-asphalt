@@ -24,6 +24,9 @@ beforeEach(resetGameplay);
 const LISTED={
   gunHighDensity:[80,"1d6+1",50,5,2000,250],
   rotaryHighDensity:[80,"2d6+2",70,10,3400,550],
+  // Explosive rounds (p. 80; the list on p. 34 prints these loaded totals); their burst is in tests/explosive-rounds.test.mjs.
+  gunExplosiveRounds:[80,"1d6",50,5,2000,250],
+  rotaryExplosiveRounds:[80,"2d6",70,10,3400,550],
   cannonHighDensity:[80,"3d6+3",150,20,8000,700],
   recoillessShapedCharge:[80,"2d6+2",52.5,5,2025,350],
   antiArmorShapedCharge:[80,"3d6+3",75,10,2750,700],
@@ -122,7 +125,7 @@ test("armor-piercing rockets cost half again, weigh the same and add one point a
 
 test("exactly these weapon and variant pairs exist, and nothing else about the weapon changes",()=>{
   assert.deepEqual(variants.map(([key])=>key).sort(),[...Object.keys(LISTED),...Object.keys(ARMOR_PIERCING),...Object.keys(INCENDIARY),...Object.keys(SQUASH_HEAD),...Object.keys(ANTIPERSONNEL),...Object.keys(TRACER)].sort());
-  const changed=["damage","cost","weight","ammoCost","ammoWeight","burst","burstRadius","fireModifier","burnDuration","fireproofLess","metalLossFrom","antipersonnel","tracer"];
+  const changed=["damage","cost","weight","ammoCost","ammoWeight","burst","burstRadius","fireModifier","burnDuration","fireproofLess","metalLossFrom","antipersonnel","tracer","halfBurst"];
   for(const [key,preset] of variants) {
     const {variant,weapon}=preset.flags["ballistic-asphalt"].ammunition,base=PRESETS[weapon],spec=AMMUNITION_VARIANTS[variant];
     assert.equal(key,ammunitionVariantKey(weapon,variant));

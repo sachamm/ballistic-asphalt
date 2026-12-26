@@ -343,6 +343,8 @@ export const AMMUNITION_VARIANTS = {
   incendiary: {label: "incendiary rounds", page: 81, weapons: ["gun", "rotary", "cannon"], perDie: 0, costFactor: 1.5, weightFactor: 1, fireModifier: 2, burnDuration: 1, fireproofLess: 1},
   // Double damage to people on foot, normal to everything else; five times the price, same weight (p. 80).
   antipersonnel: {label: "antipersonnel rounds", page: 80, weapons: ["gun", "rotary"], perDie: 0, costFactor: 5, weightFactor: 1, antipersonnel: true},
+  // Twice the price and weight of a shot, the same damage, and a half-die burst (module/rules/explosive-rounds.mjs).
+  explosiveRounds: {label: "explosive rounds", page: 80, weapons: ["gun", "rotary"], perDie: 0, costFactor: 2, weightFactor: 2, halfBurst: true},
   // Sustained fire can reach +3 on the third turn; every die does 1 less. Same price and weight (p. 81).
   tracer: {label: "tracer rounds", page: 81, weapons: ["gun", "rotary", "cannon"], perDie: -1, costFactor: 1, weightFactor: 1, tracer: true},
   // Same damage; metal armor loses a point on each die of 4 or more, not only 5 or more (p. 81).
@@ -377,8 +379,10 @@ Object.assign(AMMUNITION_VARIANTS, {
   beaconMines: {label: "beacon mines", page: 80, weapons: ["mine"], perDie: 0, ammoCost: 200, ammoWeight: 5, damage: "0", fieldLoad: "beacon"},
   // 1d to tires; 1d to the underbody from the plain layer and 2d from the reinforced one; fire modifier 4 for three
   // turns; volatile like a flame weapon (p. 81).
-  napalmMines: {label: "napalm mines", page: 81, weapons: ["mine", "improvedMine"], perDie: 0, fieldLoad: "napalm", explosive: true,
-    byWeapon: {mine: {ammoCost: 60, ammoWeight: 5, damage: "1d6"}, improvedMine: {ammoCost: 150, ammoWeight: 10, damage: "2d6"}}},
+  // The mine thrower takes ordinary or napalm loads (p. 34), at the mine's own price and weight (p. 77).
+  napalmMines: {label: "napalm mines", page: 81, weapons: ["mine", "improvedMine", "mineThrower", "mineThrowerImproved"], perDie: 0, fieldLoad: "napalm", explosive: true,
+    byWeapon: {mine: {ammoCost: 60, ammoWeight: 5, damage: "1d6"}, improvedMine: {ammoCost: 150, ammoWeight: 10, damage: "2d6"},
+      mineThrower: {ammoCost: 60, ammoWeight: 5, damage: "1d6"}, mineThrowerImproved: {ammoCost: 150, ammoWeight: 10, damage: "2d6"}}},
   // Four times the price of a shot, same weight; a vehicle coated by it is easier to see at night.
   glowPaint: {label: "glow paint", page: 80, weapons: ["paint", "heavyPaint"], perDie: 0, costFactor: 4, weightFactor: 1, fieldLoad: "glow"}
 });
@@ -442,6 +446,7 @@ for (const [variant, general] of Object.entries(AMMUNITION_VARIANTS)) for (const
   if (spec.smokeLine) data.smokeLine = smokeLineCounters(base.system.damage);
   if (spec.gasLoad) data.gasLoad = true;
   if (spec.flare) data.flare = true;
+  if (spec.halfBurst) data.halfBurst = true;
   if (spec.toHit) data.toHit = spec.toHit;
   if (spec.fireproofLess) data.fireproofLess = spec.fireproofLess === "bonus" ? diceIn(base.system.damage) * spec.perDie : spec.fireproofLess;
   if (spec.noBurst) { data.burst = false; delete data.burstRadius; }

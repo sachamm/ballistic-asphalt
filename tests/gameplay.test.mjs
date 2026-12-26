@@ -1362,8 +1362,8 @@ test("both vehicles may declare fire before phase-end damage is applied",async()
   const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
   const ga=await gun(a),gb=await gun(b),ta=token(a,0,400,0),tb=token(b,0,0,180);
   await command("start");
-  await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:ga.id,side:"front",person:p.id});
-  await command("attack",b,{tokenUuid:tb.uuid,targetUuid:ta.uuid,itemId:gb.id,side:"front",person:q.id});
+  await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:ga.id,side:"front",person:p.id,modifier:1});
+  await command("attack",b,{tokenUuid:tb.uuid,targetUuid:ta.uuid,itemId:gb.id,side:"front",person:q.id,modifier:1});
   assert.equal(saved.pending.length,2);assert.equal(a.system.armor.front.value,20);assert.equal(b.system.armor.front.value,20);
   assert.equal(ga.system.ammunition.value,19);
   await assert.rejects(command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:ga.id,side:"front",person:p.id}),/already fired/);
@@ -1504,12 +1504,13 @@ test("end-turn fire also destroys two live rockets per lost pod DP",async()=>{
   await command("next");assert.equal(weapon.system.durability.value,2);assert.equal(weapon.system.rockets,4);
 });
 
-test("end-turn tire burnouts apply handling loss once and survive phase recovery",async()=>{
+test("end-turn tire burnouts apply handling loss once, before the next turn's recovery",async()=>{
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);
   await command("build",a);a.system.tires[0].value=1;
   await command("start");saved.phase=5;a.system.burning=true;
   await command("next");assert.equal(a.system.tires[0].value,0);
-  assert.equal(a.system.handlingClass,1);assert.equal(a.system.handling,-6);
+  // -6 for the lost tire as the turn ends, then 1 back as the next begins (p. 40).
+  assert.equal(a.system.handlingClass,1);assert.equal(a.system.handling,-5);
   saved.phase=5;await command("next");assert.equal(a.system.handlingClass,1);
 });
 
@@ -1921,8 +1922,8 @@ test("projected spikes reject armor targets and apply the additional direct-fire
   const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("preset",a,{preset:"spikeProjector"});const weapon=a.items[0];
   await command("start");const payload={tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,person:p.id,side:"front"};
   await assert.rejects(command("attack",a,payload),/tire, pedestrian or ground/);assert.equal(weapon.system.ammunition.value,10);
-  // 6 roll + two stationary bonuses -1 range -3 tire -4 projector = 0.
-  const result=await command("attack",a,{...payload,targetType:"tire",tire:0});assert.match(result,/total 0 vs 7: miss/);
+  // 6 roll + two stationary bonuses -1 range -3 tire -1 car from the front -4 projector = -1.
+  const result=await command("attack",a,{...payload,targetType:"tire",tire:0});assert.match(result,/total -1 vs 7: miss/);
   assert.equal(saved.pending.length,0);assert.equal(weapon.system.ammunition.value,9);
 });
 
@@ -2082,7 +2083,7 @@ test("linked weapons consume one crew action but individual ammunition and hit r
   const p=driver("A pilot"),q=driver("B pilot"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
   const ga=await gun(a);await gun(a);for(const weapon of a.items)weapon.system.link="pair";
   const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("start");
-  await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:ga.id,side:"front",person:p.id});
+  await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:ga.id,side:"front",person:p.id,modifier:1});
   assert.equal(saved.pending.length,2);assert.equal(a.items[0].system.ammunition.value,19);assert.equal(a.items[1].system.ammunition.value,19);
   assert.equal(p.system.lastFired,"duel:1");
 });
@@ -2152,14 +2153,14 @@ test("linked unlike dropped effects require no target and consume one crew actio
   assert.equal(mine.system.ammunition.value,9);assert.equal(smoke.system.ammunition.value,9);assert.equal(scene.drawings.length,2);assert.equal(p.system.lastFired,"duel:1");
 });
 
-test("an aimed linked volley shares its applicable computer bonus",async()=>{
+test("an aimed linked volley keeps the neural bonus on its own weapon",async()=>{
   const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
   const first=await gun(a);await gun(a);const second=a.items[1];first.system.link="pair";second.system.link="pair";
   await command("preset",a,{preset:"neuralAim"});const aid=a.items.at(-1);
   await command("assignAiming",a,{itemId:aid.id,person:p.id,weaponId:first.id});
   const ta=token(a,0,400,0),tb=token(b,0,0,180);await command("start");
   const result=await command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:first.id,person:p.id,side:"front",modifier:10});
-  assert.equal([...result.matchAll(/"computer":3/g)].length,2);assert.equal(saved.pending.length,2);
+  assert.deepEqual([...result.matchAll(/"computer":(\d)/g)].map(match=>match[1]),["3","0"]);assert.equal(saved.pending.length,2);
 });
 
 test("mixed links aim the chosen type and fire the other type down its fixed line immediately",async()=>{

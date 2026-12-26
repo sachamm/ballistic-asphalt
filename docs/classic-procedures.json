@@ -3369,7 +3369,7 @@
           10
         ]
       },
-      "summary": "Reduce current handling for events and recover it at turn end.",
+      "summary": "Reduce current handling for events and recover it once a turn.",
       "applicability": {
         "profileId": "classic-2014",
         "familyTargets": [
@@ -3380,11 +3380,16 @@
         "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
         "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
       },
-      "knownDecisions": [],
+      "knownDecisions": [
+        {
+          "owner": "Sacha (ruling, 2026-12-26)",
+          "choice": "Handling recovers at the beginning of each turn, following page 40 over page 9."
+        }
+      ],
       "knownRandomness": [],
       "knownEffects": [
         "Start at the appropriate modified handling class; each maneuver or hazard reduces current status by its difficulty.",
-        "At turn end recover modified handling class plus appropriate driver skill, with at least one point restored and the source’s starting-status cap."
+        "Once a turn recover modified handling class plus appropriate driver skill, with at least one point restored and the source’s starting-status cap. Page 9 places this at the end of the turn and page 40 at the beginning; the project uses the beginning by ruling."
       ],
       "unresolved": [
         "Whether reflex contributes to the recovery increment versus its cap, skill/penalty caps, loss timing and every modifier need reconciliation.",
@@ -12353,7 +12358,12 @@
           "pedestrian"
         ]
       },
-      "knownDecisions": [],
+      "knownDecisions": [
+        {
+          "owner": "Sacha (ruling, 2026-12-26)",
+          "choice": "Handling recovers at the beginning of each turn, following page 40 over page 9."
+        }
+      ],
       "knownRandomness": [
         "The encounter-start reflex die where applicable."
       ],
@@ -12362,8 +12372,7 @@
         "Each Driver level adds to the encounter reflex die, adds to HC for per-turn recovery and subtracts from crash-table rolls. Reflex five grants one HC and six grants two for the encounter."
       ],
       "unresolved": [
-        "Raw versus adjusted reflex wording, trike overlap, skill-specific versus generic untrained rules and HC/recovery limits need complete contracts.",
-        "Page forty puts handling recovery at the beginning of each turn, while page nine puts it at the end."
+        "Raw versus adjusted reflex wording, trike overlap, skill-specific versus generic untrained rules and HC/recovery limits need complete contracts."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",

@@ -11,9 +11,9 @@ import {counterCorners} from "../rules/geometry.mjs";
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 import {placeScatter,SCATTER_COUNT,SCATTER_MAX_DROPS} from "../rules/debris-scatter.mjs";
 import {terrainRegionSources} from "./terrain-regions.mjs";
+import {BASE_FACINGS as SIDES,bodyFacings} from "../rules/armor-locations.mjs";
 
 const ID="ballistic-asphalt";
-const SIDES=["front","rear","left","right","top","underbody"];
 const PLACEMENT_NAMES={front:"in front of",rear:"behind",left:"on the left of",right:"on the right of"};
 
 // A vehicle's damage points: armor per side (plastic and metal), sidecar
@@ -22,11 +22,11 @@ const PLACEMENT_NAMES={front:"in front of",rear:"behind",left:"on the left of",r
 // only a marker that stays 1 while its armor lasts, so its plastic and metal
 // are recorded instead.
 export function vehicleDamageRecord(actor) {
-  const armor=source=>Object.fromEntries(SIDES.filter(side=>source?.[side]).map(side=>[side,{plastic:source[side].value??0,metal:source[side].metal??0}]));
+  const armor=(source,places=SIDES)=>Object.fromEntries(places.filter(side=>source?.[side]).map(side=>[side,{plastic:source[side].value??0,metal:source[side].metal??0}]));
   const guards=actor.items.contents.filter(item=>item.system?.kind==="wheelguard");
   const components=actor.items.contents.filter(item=>Number.isFinite(item.system?.durability?.value)&&item.system.kind!=="wheelguard"&&item.system.personal!==true&&!String(item.system.kind??"").startsWith("personal"));
   return {
-    armor:armor(actor.system.armor),
+    armor:armor(actor.system.armor,bodyFacings(actor.system.design?.body)),
     sidecarArmor:armor(actor.system.sidecarArmor),
     components:Object.fromEntries(components.map(item=>[item.id,item.system.durability.value])),
     wheelguards:Object.fromEntries(guards.map(item=>[item.id,{corner:item.system.guardCorner??"",plastic:item.system.guardFake?0:item.system.guardArmor?.value??0,metal:item.system.guardMetal?.value??0}])),
@@ -102,16 +102,22 @@ const isPlain=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(val
 // some other phase's record.
 // A begun debris step may also hold an explosion's scatter, drawn before
 // its Regions are made; a record without one keeps its earlier digest.
-const recordDigest=({stamp,step,fire,baseline,summaries,placements,vehicles,scatter})=>producedRegionId(`ledger:${json([stamp,step,fire,baseline,summaries,placements,vehicles,...(scatter===undefined?[]:[scatter])])}`);
+// So does a begun end of turn without `turnStart` (below).
+const recordDigest=({stamp,step,fire,baseline,summaries,placements,vehicles,scatter,turnStart})=>producedRegionId(`ledger:${json([stamp,step,fire,baseline,summaries,placements,vehicles,...(scatter===undefined?[]:[scatter]),...(turnStart===undefined?[]:[{turnStart}])])}`);
 const discardDigest=stamp=>producedRegionId(`discarded:${stamp}`);
 const texts=list=>Array.isArray(list)&&list.every(text=>typeof text==="string");
 // A record holds this phase end's end-of-turn effects (phase 5), its debris,
 // or both; each part present must be whole. `step` marks a step begun but
 // not finished: "fire" (the end-of-turn effects) or "debris".
+// `turnStart: true`, on a begun end of turn and in the saved `fire`, says
+// handling recovers as the next turn begins (Sacha, 2026-12-26). A record
+// without it is an earlier version's, whose end-of-turn effects included the
+// recovery.
 const wholeRecord=record=>{try{
   const fireOk=record.fire===undefined||(isPlain(record.fire)&&texts(record.fire.summaries));
   const debris=["baseline","summaries","placements"].filter(key=>key in record);
   // A discard never carries an explosion's scatter.
+  if(record.turnStart!==undefined&&(record.step!=="fire"||record.turnStart!==true))return false;
   if(record.step==="discard")return typeof record.stamp==="string"&&texts(record.vehicles)&&record.fire===undefined&&!("scatter" in record)&&debris.length===0&&record.digest===recordDigest(record);
   if(record.scatter!==undefined&&(record.step!=="debris"||!isPlain(record.scatter)||!Object.values(record.scatter).every(isPlain)))return false;
   if(record.step!==undefined)return typeof record.stamp==="string"&&fireOk&&debris.length===0&&record.vehicles===undefined&&(record.step==="debris"||(record.step==="fire"&&record.fire===undefined))&&record.digest===recordDigest(record);
@@ -152,15 +158,15 @@ export function phaseDebrisStatus(state) {
 }
 
 const damagedNote=problem=>`The debris record saved for this phase end is damaged or unreadable (${problem}), so the phase was not advanced: working the debris out again could count damage dealt after the debris step (a next-phase grenade, for example) toward this phase. Check the vehicles and the debris and obstacle Regions, then use "Discard and re-run" and advance again; the debris step is then worked out again from the phase start, and any Region already placed is found. ${RERUN_WARNING}`;
-const RERUN_WARNING="At the end of phase 5, the end-of-turn effects (handling recovery, fire, speed losses, deceleration and the rest) are then applied again too: undo by hand any that were already applied";
-const startedNote="An earlier attempt at this phase end began the end-of-turn effects (handling recovery, fire, speed losses, deceleration and the rest) but did not confirm them, so the phase was not advanced. Check the vehicles: if the effects were applied, use \"Confirm phase end applied\" and advance; if not, use \"Discard and re-run\" and advance (undo by hand any effect that was applied)";
+const RERUN_WARNING="At the end of phase 5, the end-of-turn effects (fire, speed losses, deceleration and the rest, and handling recovery if an earlier system version began them) are then applied again too: undo by hand any that were already applied";
+const startedNote=ledger=>`An earlier attempt at this phase end began the end-of-turn effects (${ledger.turnStart?"":"handling recovery, "}fire, speed losses, deceleration and the rest) but did not confirm them, so the phase was not advanced. Check the vehicles: if the effects were applied, use "Confirm phase end applied" and advance; if not, use "Discard and re-run" and advance (undo by hand any effect that was applied)`;
 
 /** Throws the GM note when the record is damaged; otherwise returns the status. */
 export function assertPhaseDebrisUsable(state) {
   const status=phaseDebrisStatus(state);
   // A read failure's own text stays in the GM's error notice (issue #190).
   if(status.status==="damaged")throw Object.assign(new Error(damagedNote(status.cause?`${status.problem}: ${failureText(status.cause)}`:status.problem)),{code:"phase-debris-damaged",publicMessage:damagedNote(status.problem)});
-  if(status.status==="fireStarted")throw Object.assign(new Error(startedNote),{code:"phase-end-started"});
+  if(status.status==="fireStarted")throw Object.assign(new Error(startedNote(status.ledger)),{code:"phase-end-started"});
   if(status.status==="discarding")throw Object.assign(new Error("A discard of this phase end was interrupted; use \"Discard and re-run\" again to finish it, then advance."),{code:"phase-end-discarding"});
   return status;
 }
@@ -210,9 +216,15 @@ export function endTurnFireDone(state) {
   return ledger?.fire?[...ledger.fire.summaries]:null;
 }
 
+/** True when this phase end's saved end-of-turn effects included the handling recovery (an earlier version's record). */
+export function endTurnRecovered(state) {
+  const {ledger}=assertPhaseDebrisUsable(state);
+  return Boolean(ledger?.fire)&&ledger.fire.turnStart!==true;
+}
+
 /** Marks the end-of-turn effects begun, before any is applied. */
 export async function beginEndTurnFire(state) {
-  const record={stamp:phaseStamp(state),step:"fire"};
+  const record={stamp:phaseStamp(state),step:"fire",turnStart:true};
   record.digest=recordDigest(record);
   const problem=await saveLedger(record);
   if(problem)throw new Error(`The phase end could not be marked as begun (${problem}), so nothing at the end of the turn was applied; advance again.`);
@@ -220,8 +232,9 @@ export async function beginEndTurnFire(state) {
 
 /** GM only: the end-of-turn effects begun by an earlier attempt were applied. */
 export async function confirmPhaseEnd(state) {
-  if(phaseDebrisStatus(state).status!=="fireStarted")throw new Error("No unconfirmed phase end to confirm.");
-  const record={stamp:phaseStamp(state),fire:{summaries:["End-of-turn effects confirmed applied by the GM"]}};
+  const {status,ledger}=phaseDebrisStatus(state);
+  if(status!=="fireStarted")throw new Error("No unconfirmed phase end to confirm.");
+  const record={stamp:phaseStamp(state),fire:{summaries:["End-of-turn effects confirmed applied by the GM"],...(ledger.turnStart?{turnStart:true}:{})}};
   record.digest=recordDigest(record);
   const problem=await saveLedger(record);
   if(problem)throw new Error(`The confirmation could not be saved (${problem}); try again.`);
@@ -234,7 +247,7 @@ export async function confirmPhaseEnd(state) {
  * fails the phase end stops here, and the begun mark makes the GM decide.
  */
 export async function recordEndTurnFire(state,summaries) {
-  const record={stamp:phaseStamp(state),fire:{summaries:[...summaries]}};
+  const record={stamp:phaseStamp(state),fire:{summaries:[...summaries],turnStart:true}};
   record.digest=recordDigest(record);
   const problem=await saveLedger(record);
   if(problem)throw new Error(`End-of-turn fire was applied, but its record could not be saved (${problem}), so the phase was not advanced. Check the vehicles, then confirm the phase end applied (or discard and re-run it) and advance again.`);
