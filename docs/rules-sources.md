@@ -1931,6 +1931,25 @@ replaces the earlier rule that a vehicle in the air passes over everything.
 - *Where the ground is.* A counter saved at the same elevation as the falling
   one stands on the ground below the drop, because many scenes save no
   elevations. Counters saved at different elevations are compared by those.
+- *Where the counter is after it lands.* **Ruled by Sacha, December 25,
+  2026:** at landing the counter's saved elevation is lowered by the fall's
+  height, to the ground it fell to. The road, terrain, walls and counters
+  under it are then read at that elevation, and a wall standing on that
+  ground is offered by the collision controls. The counter and the vehicle
+  are separate documents, so the landing first lowers the counter in one
+  Token update that also marks the fall on it (`flags.ballistic-asphalt.landedFall`,
+  the fall's id and the feet lowered), read back before the fall record is
+  removed. A repeat that finds the mark lowers nothing; if the record's
+  removal fails the counter is put back (`lowerCounter` in
+  `module/services/falls.mjs`). *Our reading, for Sacha to confirm:* the
+  counter is not lowered below the lowest floor of the scene's levels. A
+  scene with no elevations saved therefore keeps the counter where it is,
+  which is where the reading above already puts the ground. When the fall
+  would end below that floor the GM is told how far and sets the elevation
+  if the ground really is lower. The landing does not change the counter's
+  scene level; when it ends below that level's floor the GM is told to move
+  the counter to the level it landed on. A wall the vehicle came down onto that stands wholly above the
+  landing elevation is still reported to the GM.
 - *A vault.* Page 18 gives only the 1 to 6 inches it flies. **Sacha's ruling,
   December 25, 2026:** it follows the arc of a 45 degree launch, so its height
   in inches is the distance flown times (1 − distance flown ÷ whole distance).
@@ -6281,19 +6300,13 @@ pure deterministic helpers in `module/rules/grenades.mjs`; implementation
 conventions where Classic leaves operational detail open are explicitly
 distinguished below:
 
-- **Moving-vehicle grenade throws (`vehicleVelocityVector`, `vehicleGrenadeThrow`,
-  `vehicleGrenadeLanding`):** Classic p. 35 establishes the `-2` moving-vehicle
+- **Moving-vehicle grenade throws (`vehicleGrenadeThrow`):** Classic p. 35 establishes the `-2` moving-vehicle
   throw penalty, point-blank (`< 1"`) `+4` and ordinary `-Math.floor(range / 4)`
   range modifiers, five-inch thrown range, no automatic adjacent-square
-  placement from a vehicle, and natural 2–3 inside-vehicle mishaps. Classic
-  pp. 7–8 and 34 establish the 10 mph = 1 inch per turn (5-phase / 1-second)
-  scale. Adding the vehicle's flight-window velocity carry
-  (`(speed / 10) * (phases / 5)` along vehicle heading, enabled by default via
-  `applyVelocity: true`), computing relative throw range and scatter around
-  `carriedOrigin` (with short-scatter clamped at `carriedOrigin`, including
-  zero-relative-range drops onto `carriedOrigin`), and placing natural 2–3
-  mishaps at `carriedOrigin` are explicit implementation choices for this
-  profile rather than verbatim Classic formulas.
+  placement from a vehicle, and natural 2–3 inside-vehicle mishaps. Sacha's
+  ruling, December 25, 2026 (#17): grenades target a square or object, and the
+  speed of the thrower's vehicle is irrelevant to where they go. Only the
+  printed `-2` depends on it.
 - **In-flight solid-object history (`grenadeFlightSegment`,
   `recordGrenadeFlightObstacles`, `resolveGrenadeFlightHistory`):** Classic
   pp. 34–35 establish five-phase flight, reflected timer-fuse bounces
@@ -6341,16 +6354,15 @@ attached-sidecar passenger) in an active encounter. Sources and choices:
   current maneuver and crash fire penalties apply, as they do for the vehicle
   grenade launcher.
 - Range, deviation axes and the never-behind-the-thrower clamp use the counter
-  centre at the moment of the throw (`vehicleGrenadeThrow` with
-  `applyVelocity: false`). The optional velocity-carry convention in that helper
-  is an implementation choice that Classic does not state, so it stays unused.
-  The thrower's own counter is not treated as a solid object along the flight.
+  centre at the moment of the throw. The vehicle's speed never carries the
+  grenade along (Sacha's ruling, December 25, 2026, #17). The rules helper once
+  had an option for that; no throw in play ever used it, and it is removed, so
+  a grenade saved in flight needs no change. The thrower's own counter is not treated as a solid object along the flight.
 - Classic gives no mechanical outcome for the inside-vehicle mishap. A natural
   2 or 3 records the grenade as inside the vehicle at the counter's current
   position. Sacha decided its effects on 2026-12-23; see "Grenades dropped
   inside the vehicle" below.
-- Not yet covered: velocity carry (live in-flight obstacle history is described
-  below) and status payloads gated on #19. Picking up a grenade from the ground
+- Live in-flight obstacle history is described below. Picking up a grenade from the ground
   is described under "Picking up a live grenade" below. `tests/grenade-vehicle-throws.test.mjs`
   covers the saved workflow in the gameplay fixture. It has not been verified
   live in Foundry v14.
@@ -12742,7 +12754,7 @@ sweeps, grenades thrown or launched from aboard, and searchlights. The report sh
   all the modifiers cumulative. As for maneuvers, it counts for everyone firing from the vehicle, not only the driver.
 
 **A cycle's rider as a target (p. 27): -3, from the side only.** The attack forms for vehicle, hand and tripod weapons
-have a "Cycle rider" target part. It needs the cycle's left or right facing, and the cycle's size (-2 from the side)
+have a "Cycle rider" target part. It needs the cycle's left or right facing with the firer in that side's arc. The cycle's size (-2 from the side)
 counts too, as in the page's own example of a cycle's tire.
 - A hit strikes the rider with no roll on the side table (p. 26). What is left over can still reach a sidecar on the
   far side, and the hit is a hazard for the cycle by its damage, as when the table picks the driver.

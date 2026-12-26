@@ -85,6 +85,10 @@ test("a cycle's rider is aimed at from the side at -3 and takes the hit, with no
 test("a rider can't be aimed at from the front, on a car, or when nobody rides",async()=>{
   let f=await duel("cycleHeavy",180);
   await assert.rejects(f.fire({targetType:"rider",side:"front"}),/only from the side/);
+  // Dead ahead or dead astern, naming a side doesn't make it a shot from the side.
+  for(const heading of [0,180])for(const side of ["left","right"]) {
+    f.target.rotation=heading;await assert.rejects(f.fire({targetType:"rider",side}),/not in that side's arc/);
+  }
   resetGameplay();f=await duel("midsize",90);
   await assert.rejects(f.fire({targetType:"rider",side:"right"}),/Only a cycle's rider/);
   resetGameplay();f=await duel("cycleHeavy",90);f.b.system.crew=[];

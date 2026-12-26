@@ -29,7 +29,7 @@ export function firstBlocking({ray,range,counters,source=null,target=null}) {
     if(counter.pedestrian) {
       const distance=edge(counter);
       if(!beside(counter)&&distance>=(Number.isFinite(leaves)?leaves-1e-9:0)&&distance<reaches-1e-9)return counter;
-    } else if(rayIntersection(ahead,corners(counter))+HAIR<range-1e-9)return counter;
+    } else if(pointInPolygon(ahead,corners(counter))?range>HAIR+1e-9:rayIntersection(ahead,corners(counter))+HAIR<range-1e-9)return counter;
   }
   return null;
 }

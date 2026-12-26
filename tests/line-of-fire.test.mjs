@@ -3,7 +3,7 @@
 // (Sacha's ruling of 2026-12-25, issue #34).
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {firingPoint,counterParts,chooseLine,outOfArc} from "../module/rules/line-of-fire.mjs";
+import {firingPoint,counterParts,chooseLine,outOfArc,reachesCounter} from "../module/rules/line-of-fire.mjs";
 import {firstBlocking} from "../module/rules/shot-conditions.mjs";
 import {flameSmoke} from "../module/rules/flame-smoke.mjs";
 import {counterCorners} from "../module/rules/geometry.mjs";
@@ -34,6 +34,7 @@ test("the parts of a counter start with its middle, reach its corners and all li
 test("the first free line is taken, a line that costs something only when none is free, and otherwise the best reason is given",()=>{
   const line=(...answers)=>chooseLine(answers.map((_,index)=>index),index=>{const answer=answers[index];if(answer instanceof Error)throw answer;return answer;});
   const free={at:"free",worse:false},costly={at:"costly",worse:true},blocked=new Error("blocked"),arc=outOfArc("arc");
+  assert.equal(line({at:"dear",worse:2},{at:"cheap",worse:1},blocked).at,"cheap");
   assert.equal(line(blocked,costly,free),free);assert.equal(line(costly,blocked),costly);
   assert.throws(()=>line(arc,blocked,arc),/blocked/);assert.throws(()=>line(arc,arc),/arc/);
   const unread=Object.assign(new Error("walls"),{wallsUnreadable:true});assert.throws(()=>line(unread,free),/walls/);
@@ -42,12 +43,24 @@ test("the first free line is taken, a line that costs something only when none i
 test("a vehicle touching the firing side blocks, and one that touches it elsewhere or ends at the line's end does not",()=>{
   const ray={x:0,y:9.5,rotation:0},car=(x,y)=>({pose:{x,y,rotation:0},length:1,width:0.5}),blocks=counter=>Boolean(firstBlocking({ray,range:5,counters:[counter],source:car(0,10),target:car(0,4.5)}));
   assert.equal(blocks(car(0,9)),true);assert.equal(blocks(car(0.5,10)),false);assert.equal(blocks(car(0,4)),false);
+  // It blocks even when the line would end within its own counter.
+  assert.equal(Boolean(firstBlocking({ray,range:0.6,counters:[car(0,9)],source:car(0,10)})),true);
+});
+
+test("a line meets a counter that touches its start at no distance, on the near side",()=>{
+  const car=(x,y,rotation=0)=>({pose:{x,y,rotation},length:1,width:0.5});
+  assert.equal(reachesCounter({x:0,y:9.5,rotation:0},car(0,9)),0);
+  assert.equal(reachesCounter({x:0,y:9.5,rotation:0},car(0,9.2)),0,"already over the start");
+  assert.equal(Number(reachesCounter({x:0,y:9.5,rotation:0},car(0,7)).toFixed(6)),2);
+  assert.equal(reachesCounter({x:0,y:9.5,rotation:0},car(3,7)),Infinity);
 });
 
 test("a flamethrower's cloud starts at the weapon's side and runs along the line of fire",()=>{
   const counter={pose:{x:5,y:5,rotation:0},length:1,width:0.5},smoke=flameSmoke(counter,{x:8,y:1.5},{x:5,y:4.5});
   assert.equal(Number(smoke.bearing.toFixed(6)),45);
   assert.deepEqual(round(smoke.center),[5.3536,4.1464]);
+  // At a target touching a rear weapon's side the point gives no direction: the line's own heading does.
+  assert.deepEqual(round(flameSmoke(counter,{x:5,y:5.5},{x:5,y:5.5},180).center),[5,6]);
 });
 
 // The gunner's car at (4.25, 12.5) inches faces up the scene; the target's middle is 4 inches ahead, or `x` to the right.
@@ -102,6 +115,13 @@ test("a hand weapon fired from aboard starts at the side fired through",async()=
   const source=token(a,810,400,0),target=token(b,400,400,0);canvas.scene=scene;await command("start");
   const report=await command("personalAttack",r,{itemId:rifle.id,carrierTokenUuid:source.uuid,targetUuid:target.uuid,firingSide:"left"});
   assert.equal(modifiersOf(report).range,0);
+});
+
+test("a vehicle's grenade launcher fires from its own side",async()=>{
+  const p=driver("Launcher crew"),a=vehicle("Launch car",p);game.actors.push(p,a);const source=token(a,400,1200,0);canvas.scene=scene;
+  await command("preset",a,{preset:"grenadeLauncher"});const launcher=a.items.at(-1);launcher.system.mount="front";await command("loadGrenadeLauncher",a,{itemId:launcher.id,rounds:["fragmentation"]});await command("start");
+  await command("fireGrenadeLauncher",a,{itemId:launcher.id,tokenUuid:source.uuid,person:p.id,x:4.25,y:8.1});
+  assert.deepEqual(round(saved.grenades[0].origin),[4.25,12]);assert.equal(Math.abs(saved.grenades[0].modifiers.range),0,"3.9 inches");
 });
 
 test("a shot at a target beyond the weapon's range still goes off, and misses",async()=>{

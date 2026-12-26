@@ -2,7 +2,8 @@
 // Classic p. 25: where a line of fire starts and what it may be drawn to (Sacha's ruling of 2026-12-25, issue #34).
 // A turret weapon fires from the middle of its counter and any other weapon from the middle of the side it is mounted
 // on. The line may end at any part of the target's counter.
-import {counterPoint} from "./geometry.mjs";
+import {counterCorners,counterPoint,movementPreview,rayIntersection} from "./geometry.mjs";
+import {pointInPolygon} from "./terrain.mjs";
 
 const SIDES=Object.freeze({front:[0.5,0],rear:[-0.5,0],left:[0,-0.5],right:[0,0.5]});
 // A long vehicle's side has two places, so each fires from the middle of its own half (Compendium 1990 pp. 59, 64).
@@ -29,8 +30,8 @@ export function counterParts({pose,length,width}) {
 
 export function outOfArc(message) {const error=new Error(message);error.outOfArc=true;return error;}
 
-// The first part `attempt(point)` can be fired at. It throws when a line is refused, and returns {worse:true} for one
-// that works at a cost: that is used only when no other part is free of it. When every part is refused the first
+// The first part `attempt(point)` can be fired at. It throws when a line is refused, and returns {worse} for one
+// that works at a cost, the greater the worse: the cheapest is used, and only when no other part is free. When every part is refused the first
 // refusal is given, but one about something in the way comes before one about the arc.
 export function chooseLine(points,attempt) {
   let costly=null,refusal=null;
@@ -38,7 +39,7 @@ export function chooseLine(points,attempt) {
     try {
       const line=attempt(point);
       if(!line.worse)return line;
-      costly??=line;
+      if(!costly||line.worse<costly.worse)costly=line;
     } catch(error) {
       if(error?.wallsUnreadable)throw error;
       if(!refusal||(refusal.outOfArc&&!error?.outOfArc))refusal=error;
@@ -46,6 +47,13 @@ export function chooseLine(points,attempt) {
   }
   if(costly)return costly;
   throw refusal??new Error("There is nothing to aim at.");
+}
+// How far along a line it meets a counter, or Infinity: none at all for a counter that touches or covers the line's
+// start. It is measured from a hair behind the start, where rounding can't hide an edge that lies exactly on it.
+const HAIR=1e-6;
+export function reachesCounter(ray,{pose,length,width}) {
+  const corners=counterCorners(pose,length,width),behind=movementPreview(ray,{distance:HAIR,reverse:true});
+  return pointInPolygon(behind,corners)?0:Math.max(0,rayIntersection(behind,corners)-HAIR);
 }
 // The heading from one point to another, north at zero and clockwise.
 export const lineHeading=(from,to)=>Math.atan2(to.x-from.x,from.y-to.y)*180/Math.PI;

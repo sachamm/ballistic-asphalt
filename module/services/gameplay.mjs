@@ -127,7 +127,7 @@ import {startCrewOperation} from "./crew-operation.mjs";
 import {componentFireDue,componentFireMark,componentIgnites} from "../rules/component-fire.mjs";
 import {EXPLOSION_DAMAGE,inExplosion,sideToward} from "../rules/explosion-blast.mjs";
 import {FIRING_WEATHER,firingWeather} from "../rules/shot-conditions.mjs";
-import {firingPoint,counterParts,chooseLine,lineHeading,outOfArc} from "../rules/line-of-fire.mjs";
+import {firingPoint,counterParts,chooseLine,lineHeading,outOfArc,reachesCounter} from "../rules/line-of-fire.mjs";
 import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
 import {pendingHitKey,isCount,isText,plain,stepDone,stepResult,keepResult,stepDice,stepUpdate,itemChange,settleHitNotes,reconciliationNotes,legacyHitCutoff,legacyStepCutoff,holdLegacyHit,noteForGM,legacyHeld,holdAcknowledged,stepBase,sameFacts,RECONCILE} from "./component-hits.mjs";
@@ -202,7 +202,7 @@ import {wornArmoredVest,wornFlakJacket,personalInterception} from "../rules/pers
 import {wornPortableKit,packBatteryItem,wornPackBattery,backUnitStrikeOn,batteryIgnites,batteryFireChecks,PACK_BATTERY} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {angleEntered,moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding,settleFlightReach} from "./jumping.mjs";
-import {planFallImpact,planFallStart,recordFallStart,resolveFallImpact} from "./falls.mjs";
+import {landedFeet,planFallImpact,planFallStart,recordFallStart,resolveFallImpact} from "./falls.mjs";
 import {readFalling,requireStillFalling} from "../rules/falls.mjs";
 import {airborneDropWasted,airborneFireModifier,airborneRemaining,airborneTravel,flightAtSpeed,flightComplete,flightEnd,offGround,readAirborne} from "../rules/airborne.mjs";
 import {climbablesAt,vehicleSlope,climbGradeAt} from "./terrain-regions.mjs";
@@ -1255,18 +1255,21 @@ async function fallLanding(actor,token,fall,state,speed) {
   // Only the descent since its last move in the air, which swept its path down to the height it ended at
   // (`fallSwept`, saved by that move). With none saved for this fall, the whole drop.
   const swept=actor.system.turnState?.fallSwept,top=swept&&Number.isFinite(swept.feet)&&swept.stamp>=phaseStamp(fall.departure)?Math.max(0,Math.min(body.dropFeet,swept.feet)):body.dropFeet;
-  const descent=[...Array.from({length:Math.ceil(top)},(_,index)=>top-index),0],above=feet=>({...fallBody(token,body,1),feet});
+  // The landing lowered the counter toward the ground it fell to (its mark names this fall and how far): the drop is
+  // measured from where it was.
+  const from=counterElevation(token)+landedFeet(token,fall);
+  const descent=[...Array.from({length:Math.ceil(top)},(_,index)=>top-index),0],above=feet=>({...fallBody(token,body,1),elevation:from,feet});
   const reports=[...new Set(descent.flatMap(feet=>vehiclesUnder(actor,token,state,above(feet))))],meets=person=>descent.some(feet=>heightsMeet(above(feet),{elevation:counterElevation(person)},PERSON_HEIGHT_FT));
-  // A wall or obstacle is left to the GM like any other. One at the counter's own saved elevation is met as ground
-  // contact below.
+  // A wall or obstacle is left to the GM like any other. One at the elevation the counter landed at is met as
+  // ground contact below, and the collision controls offer it.
   try {
     const shape=tokenPose(token),corners=counterCorners(shape.pose,shape.length,shape.width),{solids}=solidRegions(token,shape.scale),level=new Set(terrainRegionSources(token.parent,token).map(source=>source.id));
     for(const {region,range} of solids) {
       if(level.has(region.id)||findContact(state.collisionContacts,actor.uuid,regionReference(token.parent.id,region.id))||!polygonsOverlapInterior(corners,region.points))continue;
       let known=false,unknown=false;
       for(const feet of descent){const meet=heightMeetsRange(above(feet),range);if(meet===true)known=true;else if(meet===null)unknown=true;}
-      // The collision controls offer Regions at the counter's saved elevation, and this one is not.
-      if(known)reports.push(`${actor.name}, ${region.name||region.id}: the vehicle came down onto it. It is not at the counter's saved elevation, so the collision controls do not offer it: the GM applies the collision, or sets the counter's elevation within the Region's range and uses the controls`);
+      // The collision controls offer Regions at the elevation the counter landed at, and this one is not.
+      if(known)reports.push(`${actor.name}, ${region.name||region.id}: the vehicle came down onto it. It is not at the elevation the counter landed at, so the collision controls do not offer it: the GM applies the collision, or sets the counter's elevation within the Region's range and uses the controls`);
       else if(unknown)reports.push(`${actor.name}, ${region.name||region.id}: the vehicle came down over it, and it has no height saved; the GM decides whether it is hit`);
     }
   } catch(error){reports.push(`${actor.name}: what it came down onto was not checked (${rejectionText(error)}); the GM checks it`);}
@@ -1279,9 +1282,6 @@ async function fallLanding(actor,token,fall,state,speed) {
     if(fields.length||terrain.length)reports.push(`${actor.name} did not land on its wheels; the GM resolves what is under it: ${[...new Set([...fields,...terrain])].join(", ")}`);
   }
   reports.push(...await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:at,to:outcome.end??at,halted:outcome.halted??null}));
-  // A fall does not change the counter's saved elevation, and the ground is read at that elevation.
-  const elevation=counterElevation(token);
-  if(elevation)reports.push(`${actor.name}: its counter is still saved at ${feetText(elevation)} elevation, and the ground under it was read there. If it landed on lower ground the GM sets the counter's elevation and resolves what is under it`);
   return reports;
 }
 // Resolves one road-field contact at its entry pose. Marks the field consumed
@@ -3343,7 +3343,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="fallImpact"){
     let fall=null;try{fall=readFalling(actor.system.turnState?.falling);}catch{}
     const {speed}=actor.system,counter=encounterCounters(actor,state)[0];
-    const report=await resolveFallImpact(actor,payload,state,{roll,pick:randomIndex,saveEncounter,encounter,travelHeading:headingOfTravel(actor,local.heading),landed:record=>counter?landingEdges(actor,counter,record,{tokenPose}):{}});await refreshHandlingEquipment(actor);
+    const report=await resolveFallImpact(actor,payload,state,{roll,pick:randomIndex,saveEncounter,encounter,counter,travelHeading:headingOfTravel(actor,local.heading),landed:record=>counter?landingEdges(actor,counter,record,{tokenPose}):{}});await refreshHandlingEquipment(actor);
     if(!fall||!counter||actor.system.turnState?.falling!=null)return report;
     let ground;
     try {
@@ -4148,10 +4148,12 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
     // A turret weapon may fire over a shorter vehicle at a taller target, at -2 (Catalog From Hell p. 154). A miss that
     // carries on does not, and neither does a guided missile already in flight.
     const {over}=requireOpenLine({source,target:ground?null:target,ray,range,state,poseOf,except:new Set(passed===null?[]:[passed]),only:passed===null?undefined:levelWith(source),turret:!missile&&passed===null&&data.mount==="turret"});
-    return {impact:{...second,...impact},obscured,range,ray,over,worse:over||range>(data.maxRange??Infinity)};
+    // Firing over a vehicle costs 2; a part beyond the weapon's range can't be hit at all.
+    return {impact:{...second,...impact},obscured,range,ray,over,worse:range>(data.maxRange??Infinity)?2:over?1:0};
   });
   const {impact,obscured,range,ray:firingRay,over:shotOver}=line;
   // Classic pp. 37, 58: a higher target is harder to hit, and a steep one is out of reach without a universal turret.
+  // Judged once, on the line chosen: another corner a little farther off doesn't make a steep shot a level one.
   // A missile in flight is not held to its launcher's mount: no height entry and no steep-shot refusal.
   const height=ground||missile?0:shotHeightModifier(source,target,{range,mount:data.mount,items:actor.items.contents});
   const targetIsTrike=!ground&&!pedestrian&&isTrikeBody(target.actor.system.design.body);
@@ -4192,7 +4194,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const carrierTarget=payload.targetType==="carrier"?targetCarrier(target.actor,side):null;
   // A cycle's rider is aimed at from the cycle's side (Classic p. 27).
   if(payload.targetType==="rider"&&(ground||pedestrian))throw new Error("Select a cycle to aim at its rider.");
-  const rider=payload.targetType==="rider"?targetRider(target.actor,side,occupants(target.actor,state)):null;
+  const rider=payload.targetType==="rider"?targetRider(target.actor,side,occupants(target.actor,state),inArc(second,first,side)):null;
   const tire=payload.targetType==="tire"?finite(payload.tire??0,"Target tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
   const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose},tire).modifier;
   // A pod on top is aimed at as a turret is (Compendium 1990 p. 83).
@@ -4234,7 +4236,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   let burstPoint=impact,bystanders=[];
   if(radius&&!ground) {
     // A miss that carries on bursts where its line meets the counter, which needn't be toward its center.
-    if(!pedestrian&&passed===null){const distance=rayIntersection(firingRay,counterCorners(second,tokenPose(target).length,tokenPose(target).width));if(Number.isFinite(distance))burstPoint=movementPreview(firingRay,{distance});}
+    if(!pedestrian&&passed===null){const distance=reachesCounter(firingRay,{...tokenPose(target),pose:second});if(Number.isFinite(distance))burstPoint=movementPreview(firingRay,{distance});}
     bystanders=burstVictims(source.parent,burstPoint,radius,state,pedestrian?{primary:targetActor?.uuid,pose:second}:{});
   }
   // A guided missile (Compendium 1990 p. 77). In flight, its roll is the one worked out here from where it is. At
@@ -4248,7 +4250,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   }
   const launch=guidance?{kind:guidance,penalty:closePenalty(range),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:muzzle.x,y:muzzle.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorFitted(target.actor.items.contents)&&!jammerOn(target.actor,state)}:null;
   const carry=payload.carryMiss&&!automatic&&!guidance&&passed===null?planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}):null;
-  return keyed({round,...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind}:null,carry,burstPoint,bystanders,type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),lightTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range,arc:true,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
+  return keyed({round,...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind}:null,carry,burstPoint,bystanders,type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),lightTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range,arc:true,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
 
 // Where a miss goes next (Classic p. 37), planned with the shot so its key holds it: a second shot, {none: why not},
@@ -4428,7 +4430,7 @@ function carriedText({carry},{attacks,carried},queued) {
 }
 
 // An unaimed shot with nothing on its fixed line still spends its shot.
-const fixedShot=(weapon,payload,reason,source,ray)=>keyed({type:"fixed",weapon,payload,reason,...(makesFlameSmoke(weapon.system)?{source,smoke:flameSmoke(tokenPose(source),movementPreview(ray,{distance:1}),{x:ray.x,y:ray.y})}:{})});
+const fixedShot=(weapon,payload,reason,source,ray)=>keyed({type:"fixed",weapon,payload,reason,...(makesFlameSmoke(weapon.system)?{source,smoke:flameSmoke(tokenPose(source),movementPreview(ray,{distance:1}),{x:ray.x,y:ray.y},ray.rotation)}:{})});
 // A shot's key: everything its dice, routing and writes read, documents by uuid.
 // UUIDs before serialisation: JSON.stringify calls toJSON before any replacer.
 export function keyData(value) {
@@ -4497,14 +4499,12 @@ function planAutomaticShot(actor,weapon,state,user,token) {
     try{return aimShot(actor,payload,state,user,{automatic:true},{source:token});}
     catch(error){if(!/Ground [XY]|wall blocks|blocks the firing line/.test(error.message))throw error;return fixedShot(weapon,payload,error.message,token,ray);}
   }
-  const behind=movementPreview(ray,{distance:1e-6,reverse:true});
   for(const other of token.parent.tokens.contents) {
     if(other.id===token.id||!(other.actor?.type==="vehicle"||(other.actor?.type==="driver"&&other.actor.system.onFoot!==false&&state.participants.includes(other.actor.uuid))))continue;
     const shape=tokenPose(other);
     for(const pose of [shape.pose,...(other.actor.type==="driver"?other.actor.system.pedestrian.trace??[]:other.actor.system.turnState.trace??[])]) {
-      // Measured from a hair behind the line's start, so a counter touching the firer's is met at no distance.
-      const met=rayIntersection(behind,counterCorners(pose,shape.length,shape.width));
-      if(Number.isFinite(met))candidates.push({target:other,pose,range:Math.max(0,met-1e-6)});
+      const range=reachesCounter(ray,{...shape,pose});
+      if(Number.isFinite(range))candidates.push({target:other,pose,range});
     }
   }
   candidates.sort((a,b)=>a.range-b.range);
@@ -4746,8 +4746,8 @@ function flameSmokeField(source,{bearing,center},state) {
 }
 const flameSmokeText=placed=>placed?" Its smoke cloud lies along the line of fire.":" Its smoke cloud could not be placed.";
 // The cloud of a flamethrower fired in an area sweep or from a tripod, laid once the shot is spent. Returns the report's text.
-async function layFlameSmoke(source,toward,state,muzzle=null) {
-  const {placed,missed}=await placeField(flameSmokeField(source,flameSmoke(tokenPose(source),toward,muzzle),state),state);
+async function layFlameSmoke(source,toward,state,muzzle=null,heading=undefined) {
+  const {placed,missed}=await placeField(flameSmokeField(source,flameSmoke(tokenPose(source),toward,muzzle,heading),state),state);
   return `${flameSmokeText(placed)}${missed.length?` The GM: ${missed.join("; ")}.`:""}`;
 }
 const fieldAt=field=>`the ${field.name} at (${Number(field.at.x.toFixed(3))}, ${Number(field.at.y.toFixed(3))})${field.data.rotation?`, rotated ${Number(field.data.rotation.toFixed(3))}°`:""}${field.data.hidden?", hidden":""}`,placeNote=field=>`place ${fieldAt(field)} by hand`;
