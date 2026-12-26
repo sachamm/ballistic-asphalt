@@ -131,7 +131,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     assert.deepEqual(totals(car),crewed,`${key} taken off and refitted`);
     assert.deepEqual(numbers(car.items.at(-1).system),installed,`${key} Item refitted`);
   }
-  assert.deepEqual([repaired,refitted],[170,293]);
+  assert.deepEqual([repaired,refitted],[171,295]);
 });
 
 test("a retractable guard pair keeps its numbers through the same steps",async()=>{

@@ -98,6 +98,11 @@
   and as a pulse laser. It needs the Compendium allowed in the world. With one
   tube left a shot draws 2 power units instead of 3, in every version, as
   Sacha ruled on 2026-12-25.
+- Spike plates (Compendium, 1990, p. 80): a one-use plate dropped straight
+  down from the underbody. Every tire of another vehicle that touches it
+  takes two dice, or one die for solid and plastic-core tires, and the plate
+  stays where it lies. A dummy plate that harms nothing is sold too. Both
+  need the Compendium allowed in the world.
 - Armored coolers and small safes (Compendium, 1990, pp. 85-86): four cargo
   boxes with their own damage points, which a vehicle fire does not burn.
 - Remove the unfinished campaign command modules behind the retired "Campaign
@@ -752,8 +757,8 @@
   those on foot or on a cycle within 1 inch. Occupants behind intact armor
   are safe, a wall between helps, and cases the rules leave open are reported
   for the GM. Flash, tear gas and foam grenades are still unavailable.
-- Height counts in attacks: firing at a target on a higher level is at -1 for
-  every ten feet (saved token elevations), and vehicle and tripod weapons
+- Height counts in attacks: shooting upward costs -1 for every
+  ten feet (saved token elevations), and vehicle and tripod weapons
   cannot reach a target 30 ft or more up unless it is farther away than it is
   high. Universal turrets and hand weapons have no such limit.
 - An exploding car now scatters its five debris counters automatically at the

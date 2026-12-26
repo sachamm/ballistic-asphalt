@@ -92,7 +92,7 @@ export async function areaSweep(actor, payload, state, user, {
   // A sweep fires the magazine's top round (mixed loads, Compendium 1990 p. 84).
   const data = weapon?.type === "weapon" ? firingRound(weapon.system, "", () => weapon.system).data : weapon?.system;
   if (weapon?.type !== "weapon" || data.location === "cargo") throw new Error("Choose an installed vehicle weapon.");
-  if (data.onSidecar && !actor.system.sidecar?.attached) throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
+  if (data.onSidecar && !actor.system.sidecar?.attached) throw new Error("A detached sidecar's weapons cannot fire.");
   if (!areaEffectWeapon(data)) throw new Error("Only area-effect weapons can sweep multiple pedestrians.");
   if ((data.quantity ?? 1) !== 1) throw new Error("Split grouped weapons into individual records before firing.");
   if (data.automatic) throw new Error("Automatic weapons cannot perform manual area-effect sweeps.");

@@ -52,7 +52,7 @@ function volleyMemberBlocker({weapon,items,vehicle,state}) {
 function unaimedMemberBlocker({weapon,items,vehicle,state}) {
   const data=weapon.system,id=identity(weapon);
   if(data.kind==="grenadeLauncher")return blocker("Use the grenade launcher firing action to launch mixed grenade rounds.","",id);
-  if(data.onSidecar&&(!vehicle.design?.sidecar||!vehicle.sidecar?.attached))return blocker("Vehicular weapons on a detached sidecar cannot be fired.","Only weapons on an attached sidecar can fire.",id);
+  if(data.onSidecar&&(!vehicle.design?.sidecar||!vehicle.sidecar?.attached))return blocker("A detached sidecar's weapons cannot fire.","Only weapons on an attached sidecar can fire.",id);
   if({front:0,right:90,rear:180,left:270}[data.mount]===undefined)return blocker("A rotating mount cannot fire an unaimed fixed-line shot.","Choose this weapon's type as the aimed weapon, or link it separately between encounters.",id);
   if(data.kind==="laser"&&!beamPowerWorking(items))return blocker(...beamPowerRefusal(items),id);
   if(data.location==="cargo")return blocker("Install this weapon before firing it.","Install it in a weapon mount between encounters.",id);

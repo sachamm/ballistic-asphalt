@@ -32,6 +32,7 @@ async function checkReference(reference,record,{kinds,summary=false}={}) {
 }
 assert.equal(inventory.schemaVersion,1);
 assert.equal(inventory.license,"GPL-3.0-only");
+assert.match(inventory.licenseScope,/docs\/licensing\.md/);
 assert.equal(inventory.profileId,manifest.source.id);
 assert.equal(inventory.sourceManifestId,manifest.id);
 assert.equal(inventory.sourceSha256,manifest.source.sha256);

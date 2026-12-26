@@ -195,6 +195,10 @@ Object.assign(PRESETS, {
   // p. 79: one shot; a heavy smoke cloud that bursts two phases later if its roll succeeds (rules/cloud-bombs.mjs).
   cloudBomb: compendiumWeapon(79,"Bursting smoke bomb",6,"0",1000,100,1,1,1,0,0,{kind: "smoke",mount: "rear",heavyField: true,cloudBomb: true}),
   heavyChaff: compendiumWeapon(80,"Heavy-duty chaff dispenser",7,"0",600,50,2,2,10,40,8,{kind: "chaff",mount: "rear",heavyField: true}),
+  // Spike plates (p. 80): one plate, dropped straight down, that harms every tire of a vehicle touching it; and its
+  // harmless look-alike. The large plate is for buses and semitrailers and is not entered.
+  spikePlate: compendiumWeapon(80,"Underbody spike plate",7,"2d6",200,50,1,4,1,0,0,{kind: "spikes",mount: "underbody",fieldLoad: "plate",disposable: true}),
+  fakeSpikePlate: compendiumWeapon(80,"Dummy underbody spike plate",7,"0",50,10,1,1,1,0,0,{kind: "spikes",mount: "underbody",fieldLoad: "fakePlate",disposable: true}),
   flameCloud: compendiumWeapon(79,"Flame cloud dispenser",7,"0",500,50,2,2,10,60,5,{kind: "flameCloud",mount: "rear"}),
   heavyFlameCloud: compendiumWeapon(79,"Heavy-duty flame cloud dispenser",7,"0",1000,100,3,2,10,240,20,{kind: "flameCloud",mount: "rear",heavyField: true}),
   flameStreamer: compendiumWeapon(79,"Cloud streamer, flame",7,"0",200,100,2,1,2,300,25,{smokeLine: STREAMER_COUNTERS,lineKind: "flameCloud"}),

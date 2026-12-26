@@ -36,7 +36,7 @@ export function vehicleArc(source,target,mount,body,{onSidecar=false,sidecarSide
 export function wheelPositions(design,wheels) {
   if(wheels===2)return ["front","rear"];
   if(wheels===3)return design.reversed?["front-left","front-right","rear"]:["front","rear-left","rear-right"];
-  // Ten truck tires (Compendium 1990 p. 64): two in front, and two pairs of two on each side at the back.
+  // Ten truck tires (Compendium 1990 p. 64): a single at each front corner, and four at each back corner.
   if(wheels===OVERSIZED_WHEELS)return ["front-left","front-right",...Array.from({length:4},()=>["rear-left","rear-right"]).flat()];
   return ["front-left","front-right","rear-left","rear-right",...(wheels===6?["rear-left","rear-right"]:[])];
 }

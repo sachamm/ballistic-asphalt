@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {metalFactors} from "./metal-finish.mjs";
+import {spikePlate} from "./hazards.mjs";
 import {roundsPrice,ROUND_SELECTOR} from "./mixed-loads.mjs";
 import { finite, choice, nonnegative } from "./validation.mjs";
 import {DROPPED_KINDS,equipmentHandling,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts,CUTTER_RAMPLATE_REFUSAL,cutterWithRamplate,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "./equipment.mjs";
@@ -84,6 +85,8 @@ export const builtSidecarSide=design=>design.sidecar?(design.sidecarSide||"right
 // p. 52 fixes the chassis and suspension; p. 49 prices six wheels and p. 54 prices a reversed trike as chassis
 // options, so they are chassis choices; and changing the body means building a different vehicle. The wheel count is
 // the design's, or its body family's default. A record from before this (no bodyRecorded) adopts the current values.
+export const SPIKE_PLATE_BODY_REFUSAL="A spike plate cannot be fitted under a cycle, a light trike, a reversed trike or a subcompact.";
+export const SPIKE_PLATE_MOUNT_REFUSAL="A spike plate is mounted on the underbody.";
 export const BODY_LOCKED="After the first build, the body, the wheel count and the reversed-trike layout cannot be changed on this vehicle; like the chassis, they are part of the original design.";
 export const builtBody=design=>{const body=String(design.body??"");return {body,wheels:Number(design.wheels)||(body.startsWith("cycle")?2:body.startsWith("trike")?3:4),reversed:Boolean(design.reversed)};};
 // Classic p. 51: the driver sits on the left or the right, said when the vehicle is built (Sacha, 2026-12-25, #34). No
@@ -172,7 +175,7 @@ export function weaponSpacesByFacing(items) {
   return result;
 }
 
-// Classic p. 51: a single passenger can ride behind a cycle's driver, adding weight but taking no space.
+// Classic p. 51: a cycle seats one passenger behind its driver, who adds weight but takes no space.
 export const CYCLE_PILLION = 1;
 
 export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
@@ -389,13 +392,19 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // Only a long vehicle has a back half to mount a weapon on.
   const fitted = items.map(item => item.system ?? item).filter(data => data.location !== "cargo" && !data.onSidecar);
   if(!isLongBody(body) && fitted.some(data => isBackHalf(data.mount)))errors.push("Only a long vehicle has a back half to mount a weapon on.");
+  // A spike plate goes on the underside, and not under a cycle, a light trike, a reversed trike or a subcompact
+  // (Compendium 1990 p. 80).
+  // One on a sidecar is counted too: a sidecar's cycle is refused like any other.
+  const plates=items.map(item=>item.system??item).filter(data=>data.location!=="cargo"&&spikePlate(data.kind,data.fieldLoad));
+  if(plates.length&&(cycle||body==="trikeLight"||(trike&&reversed)||body==="subcompact"))errors.push(SPIKE_PLATE_BODY_REFUSAL);
+  if(plates.some(data=>data.mount!=="underbody"))errors.push(SPIKE_PLATE_MOUNT_REFUSAL);
   if(bus&&!truckPlant)errors.push(BUS_NEEDS_TRUCK_PLANT);
   if(!bus&&truckPlant)errors.push(TRUCK_PLANT_NEEDS_BUS);
   if(bus) {
-    // A dropped weapon cannot go on the front half of a bus (p. 64): on a long bus it goes at the rear or on a back
+    // Dropped weapons stay off the front half of a bus (p. 64): on a long bus they go at the rear or on a back
     // half, and on a minibus anywhere but the front.
     const frontHalf = isLongBody(body) ? ["front","left","right","top","underbody"] : ["front"];
-    if(fitted.some(data => DROPPED_KINDS.includes(data.kind) && frontHalf.includes(data.mount ?? "front")))errors.push("A dropped weapon cannot be mounted on the front half of a bus.");
+    if(fitted.some(data => DROPPED_KINDS.includes(data.kind) && frontHalf.includes(data.mount ?? "front")))errors.push("Mount a dropped weapon behind the front half of a bus.");
     // What a bus cannot have (pp. 60-61), and what is not built for one yet.
     if(radial||offroad||slick||snowTire)errors.push("Truck tires are not made as radial, off-road, racing or snow tires.");
     if(tire===PLASTIC_CORE&&tireFireproof)errors.push("A plastic-core truck tire cannot be fireproofed.");
