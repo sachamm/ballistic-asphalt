@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
 import {paintPenalty} from "../rules/field-guns.mjs";
-import {turretGunnerBonus,turretGunnerRefusal,isTurretMount} from "../rules/turrets.mjs";
+import {turretGunnerBonus,turretGunnerRefusal,isTurretMount,turretBlockedEnd} from "../rules/turrets.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {jammerOn} from "./radar-jammer.mjs";
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
@@ -155,7 +155,7 @@ export async function areaSweep(actor, payload, state, user, {
     const second = tokenPose(target).pose;
     const range = Math.hypot(second.x - first.x, second.y - first.y);
     if (range > (data.maxRange ?? 1000)) throw new Error(`${target.name ?? target.actor.name} is beyond maximum range.`);
-    if (!vehicleArc(first, second, data.mount, actor.system.design.body, {onSidecar: Boolean(data.onSidecar), sidecarSide: actor.system.sidecar?.side ?? actor.system.design.sidecarSide ?? "right"})) throw new Error(`${target.name ?? target.actor.name} is outside the weapon's firing arc.`);
+    if (!vehicleArc(first, second, data.mount, actor.system.design.body, {onSidecar: Boolean(data.onSidecar), sidecarSide: actor.system.sidecar?.side ?? actor.system.design.sidecarSide ?? "right", blockedEnd: turretBlockedEnd(actor.items.contents, actor.system.design, data.mount)})) throw new Error(`${target.name ?? target.actor.name} is outside the weapon's firing arc.`);
     const origin = {x: first.x * sourceShape.scale, y: first.y * sourceShape.scale};
     const destination = {x: second.x * sourceShape.scale, y: second.y * sourceShape.scale};
     // Arena walls (#12): a heavy wall blocks the line, and someone lying down behind a low wall can't be hit.

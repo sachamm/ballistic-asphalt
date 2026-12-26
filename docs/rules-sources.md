@@ -12557,7 +12557,7 @@ places. **Sacha's ruling, December 25, 2026:** six places, top included, as buil
 
 **Source.** Page 64 lets a bus carry two turrets with one set higher than the other; page 82 gives the turret
 sizes a bus takes. Sacha asked on December 25, 2026 for the second turret and a restricted arc for each. This
-section covers the second mount. The arcs and the choice of the higher turret follow in their own change.
+section covers the second mount; the arcs are under "The two turrets' firing arcs" below.
 
 **Built.**
 - Every bus, the minibus included, takes up to two turrets: one toward the front of its top and one toward the
@@ -12587,5 +12587,31 @@ section covers the second mount. The arcs and the choice of the higher turret fo
 **How to set it up.** On the turret's item, the "Weapon facing / turret" field takes `turretBack`. Weapons bought
 for the bus can be bought for "Back turret".
 
-**Not built here.** The restricted arcs and the higher turret (next change). Buses are still not offered in the
-designer.
+**Not built here.** Buses are still not offered in the designer.
+
+## The two turrets' firing arcs on a bus, December 25, 2026 (Compendium, second edition, 1990, p. 64; issue #28)
+
+**Source.** Page 64 sets one of a bus's two turrets higher than the other and gives no arcs. Sacha's ruling of
+December 25, 2026 supplies them: the lower turret cannot fire into the bus's own end arc that lies beyond the
+higher turret, and the builder picks the higher one, the front unless they say otherwise.
+
+**Built.**
+- The design has a "Higher turret (of two)" choice on a bus: front (the default) or back.
+- With the front turret higher, a weapon in the back turret cannot fire at anything in the bus's front arc. With
+  the back turret higher, a weapon in the front turret cannot fire at anything in the bus's back arc. The arc is
+  the same one a front or back weapon fires through.
+- The higher turret fires all round. So does a turret that is the only one on the bus.
+- The limit holds for aimed fire, area sweeps, fire at a chosen direction and fire by an automatic targeting unit.
+
+**Readings (unconfirmed).**
+169. The higher turret is in the way while it is installed, working or destroyed. A concealed turret that is
+     lowered is not in the way; raised, it is.
+170. On a 30-foot or 40-foot bus a target close in can lie in the end arc and a side arc at once. It counts as in
+     the end arc, and the lower turret cannot fire at it.
+171. Which turret is higher is a fact of the design that can be changed after the bus is built, since a second
+     turret can be added later. It costs nothing.
+172. The lower turret's own weapons are no easier or harder to hit for being lower, and height figures do not
+     change. Heights are issue #37's.
+
+**Saved worlds.** Nothing is migrated. A design with no choice recorded reads as front higher. A vehicle with one
+turret is unchanged.

@@ -8,6 +8,20 @@ export const BACK_TURRET="turretBack";
 export const TURRET_MOUNTS=Object.freeze(["turret",BACK_TURRET]);
 export const isTurretMount=mount=>TURRET_MOUNTS.includes(mount);
 export const turretPlace=item=>(item?.system??item)?.mount===BACK_TURRET?BACK_TURRET:"turret";
+// Two turrets on a bus (Compendium 1990 p. 64; Sacha's ruling, 2026-12-25): one is set higher than the other, the
+// front one unless the design says the back. The lower one cannot fire into the bus's own end arc that lies beyond
+// the higher: the front arc when the front turret is the higher, the back arc otherwise. A lowered concealed
+// turret is out of the way. Returns "front", "rear" or "" for a weapon on `mount`.
+export const higherTurret=design=>design?.higherTurret===BACK_TURRET?BACK_TURRET:"turret";
+export const TURRET_BLOCKED="The bus's higher turret stands in the way: the lower turret cannot fire into that end's arc.";
+export function turretBlockedEnd(items,design,mount) {
+  if(!isTurretMount(mount)||!isBusBody(design?.body))return "";
+  const high=higherTurret(design);
+  if(mount===high)return "";
+  const other=installedTurrets([...items]).find(item=>turretPlace(item)===high);
+  if(!other||(other.system.popUp&&!other.system.turretRaised))return "";
+  return high==="turret"?"front":"rear";
+}
 // Where a bought weapon may go: the body's own mounts, and the back turret on a bus.
 export const vehiclePurchaseMounts=body=>[...purchaseMounts(body),...(isBusBody(body)?[BACK_TURRET]:[])];
 // The armor a shot aimed at a turret must pass: the top, and on a long body the half of the top the turret sits on.
