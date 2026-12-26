@@ -11208,6 +11208,11 @@ spends the shot. `loadRounds` (`module/services/mixed-loads.mjs`) loads a magazi
   what the magazine holds. The ordinary reload still fills a magazine with the weapon's own kind, at the bottom.
 - A design is priced and weighed round by round, and extra magazines are priced full, as before.
 - A built vehicle's list and selector are GM-only fields, like its count of rounds.
+- Loading a mixed load and fitting a round selector need the Compendium allowed in the world, and each round needs
+  its own book allowed. A load already aboard still fires in a world that later hides the book.
+- The ordinary reload refuses to put plain rounds into a magazine that still holds rounds that must stay alone;
+  matching rounds are bought and loaded by name. An empty magazine reloads as usual.
+- A round selector is refused on a weapon with no choice of rounds (the grenade launcher among them).
 
 **Not built.**
 - Buying a round selector for a built vehicle (the price is printed; the purchase and installation are not built).

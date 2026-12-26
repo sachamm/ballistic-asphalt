@@ -124,8 +124,8 @@ function weaponFeedsProfile(data) {
   finite(data.ammoCost??0,"Ammunition price",{min:0});nonnegative(data.ammoWeight??0,"Ammunition weight");
   const primaryLoad=launcher?null:roundsPrice(data,data.rounds,ammo);
   ammunitionCost+=launcher?grenadeRoundsCost(primaryRounds,ammo):primaryLoad.cost;
-  weight+=(launcher?grenadeRoundsWeight(primaryRounds,ammo):primaryLoad.weight)+(data.roundSelector?ROUND_SELECTOR.weight:0);
-  if(data.roundSelector)hardwareCost+=ROUND_SELECTOR.cost;
+  weight+=(launcher?grenadeRoundsWeight(primaryRounds,ammo):primaryLoad.weight)+(data.roundSelector&&!launcher?ROUND_SELECTOR.weight:0);
+  if(data.roundSelector&&!launcher)hardwareCost+=ROUND_SELECTOR.cost;
   return {hardwareCost:roundCurrency(hardwareCost),ammunitionCost:roundCurrency(ammunitionCost),weight:roundCurrency(weight)};
 }
 

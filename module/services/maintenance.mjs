@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {reloadRefusal} from "../rules/mixed-loads.mjs";
 import {surgeHeld} from "../rules/surge-protector.mjs";
 import {metalRepairMultiplier,sectionMetalFinish} from "../rules/metal-finish.mjs";
 import {conscious} from "../rules/personal-effects.mjs";
@@ -80,6 +81,8 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
     if(!feed)throw new Error("The selected magazine is missing.");
     const missing=feed.ammunition.max-feed.ammunition.value;
     if(!missing)throw new Error("The selected magazine is full.");
+    // Plain rounds are not put in with rounds that must stay alone (Compendium 1990 pp. 80-81).
+    const alone=reloadRefusal(item.system,feed);if(alone)throw new Error(alone);
     cost=missing*finite(item.system.ammoCost,"Ammunition unit cost",{min:Number.EPSILON});
     if(cost>0&&funds()<cost)throw new Error(`Reloading requires $${cost} from the vehicle's service funds.`);
   }

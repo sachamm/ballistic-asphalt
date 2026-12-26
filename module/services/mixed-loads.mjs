@@ -3,8 +3,8 @@
 // A new vehicle sets the top of a full magazine as part of its design. A built vehicle buys rounds into a
 // magazine's empty places, paid from its service funds; they go under what the magazine already holds.
 import {PRESETS} from "../data/equipment.mjs";
-import {loadRoundFeed,parseRounds,listedRounds} from "../rules/mixed-loads.mjs";
-import {requireAllowedPreset} from "../rules/publications.mjs";
+import {MIXED_LOAD_SOURCE,loadRoundFeed,parseRounds,listedRounds,loadableRounds} from "../rules/mixed-loads.mjs";
+import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
 import {tryPerson,itemPatch} from "./person-update.mjs";
@@ -20,10 +20,13 @@ export async function loadRounds(actor,payload,state,user,{designFor,recalculate
   const paid=payload.paid===true;
   if(!paid&&actor.system.initialized)throw new Error("Buy rounds to load a built vehicle's magazine.");
   if(paid&&!actor.system.initialized)throw new Error("A vehicle still being designed sets its load as part of the design.");
-  const rounds=Array.isArray(payload.rounds)?payload.rounds:parseRounds(weapon.system,payload.rounds);
-  // A round from a book this world has not allowed is not sold.
+  // Mixed loads are the Compendium's rule, and a round from a book this world has not allowed is not sold.
   const allowed=worldPublications();
-  for(const key of new Set(rounds))if(PRESETS[key])requireAllowedPreset(PRESETS[key],allowed);
+  requireAllowedSource("A mixed load",MIXED_LOAD_SOURCE,allowed);
+  const rounds=Array.isArray(payload.rounds)?payload.rounds:parseRounds(weapon.system,payload.rounds);
+  const takes=new Set(loadableRounds(weapon.system));
+  if(rounds.some(key=>typeof key!=="string"||!takes.has(key)))throw new Error("Choose rounds this weapon takes.");
+  for(const key of new Set(rounds))requireAllowedPreset(PRESETS[key],allowed);
   const plan=loadRoundFeed(weapon.system,{magazineId:payload.magazineId??"",rounds,mode:paid?"append":"replace"});
   if(paid&&!plan.addedRounds.length)throw new Error("Name at least one round to buy and load.");
   if(designFor) {

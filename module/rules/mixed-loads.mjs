@@ -45,9 +45,14 @@ function roundFamilies() {
   for(const [weapon,keys] of families)if(keys.length<2)families.delete(weapon);
   return families;
 }
+// A fired view (below) answers this with the weapon's own record.
+const RAW=Symbol("weapon record");
+// The weapon's own record, whether given the record or a view of it firing a round.
+export const weaponRecord=data=>data?.[RAW]??data;
 let byType=null;
 // The catalogue key of a weapon record, found by what it is; null for a custom or altered weapon.
-export function catalogueKey(data) {
+export function catalogueKey(view) {
+  const data=weaponRecord(view);
   if(!byType){byType=new Map();for(const [key,preset] of Object.entries(PRESETS))if(preset.type==="weapon")byType.set(weaponType(preset.system),key);}
   return byType.get(weaponType(data))??null;
 }
@@ -72,8 +77,8 @@ export function mixRefusal(keys) {
 
 // The feed's rounds from the top down, one key for each round loaded. Entries past the count are ignored, and
 // rounds below the list, or entries that are no longer in the catalogue, are the weapon's own kind.
-export function feedRounds(data,feed) {
-  const own=catalogueKey(data),count=feed.ammunition?.value??0,listed=(feed.rounds??[]).slice(0,count);
+export function feedRounds(view,feed) {
+  const data=weaponRecord(view),own=catalogueKey(data),count=feed.ammunition?.value??0,listed=(feed.rounds??[]).slice(0,count);
   if(!listed.length||!own)return null;
   const allowed=new Set(loadableRounds(data));
   return [...listed.map(key=>allowed.has(key)?key:own),...Array(count-listed.length).fill(own)];
@@ -92,15 +97,22 @@ export function nextRound(data,feed,wanted="") {
 // The weapon as it fires this round: a read-only view of the record with the round's own fields laid over it.
 // `live` returns the record as it is now, so the view keeps showing the weapon's current state (its count of
 // rounds, its damage) after the record is replaced by an update.
-export function firedData(data,key,live=()=>data) {
-  const own=catalogueKey(data);
+export function firedData(view,key,live) {
+  const data=weaponRecord(view),own=catalogueKey(data),record=live??(()=>data);
   if(!key||!own||key===own||!loadableRounds(data).includes(key))return data;
-  const round=PRESETS[key].system,fields=new Set(ROUND_FIELDS);
-  return new Proxy({},{get:(_,field)=>fields.has(field)?round[field]:live()[field],has:(_,field)=>fields.has(field)?field in round:field in live()});
+  const round=PRESETS[key].system,fields=new Set(ROUND_FIELDS),has=field=>fields.has(field)?field in round:field in record();
+  const keys=()=>[...new Set([...Object.keys(record()).filter(field=>!fields.has(field)),...ROUND_FIELDS.filter(field=>field in round)])];
+  return new Proxy({},{
+    get:(_,field)=>field===RAW?record():fields.has(field)?round[field]:record()[field],
+    has:(_,field)=>has(field),
+    // Copying or listing the view gives the weapon as it fires this round.
+    ownKeys:keys,
+    getOwnPropertyDescriptor:(_,field)=>typeof field==="string"&&has(field)?{value:fields.has(field)?round[field]:record()[field],enumerable:true,configurable:true,writable:false}:undefined
+  });
 }
 // The same for a plain copy of the record (a saved snapshot): a new object with the round's fields laid over it.
-export function firedRecord(system,key) {
-  const own=catalogueKey(system);
+export function firedRecord(view,key) {
+  const system=weaponRecord(view),own=catalogueKey(system);
   if(!key||!own||key===own||!loadableRounds(system).includes(key))return system;
   const round=PRESETS[key].system,fired={...system};
   for(const field of ROUND_FIELDS){if(field in round)fired[field]=structuredClone(round[field]);else delete fired[field];}
@@ -118,11 +130,22 @@ export function withoutRound(data,feed,index) {
   return rounds?keptRounds(data,rounds.filter((_,at)=>at!==index)):[];
 }
 // Price and weight of `count` rounds in a feed: the listed ones at their own, the rest at the weapon's.
-export function roundsPrice(data,rounds,count) {
-  const listed=(rounds??[]).slice(0,count),known=new Set(loadableRounds(data)),of=key=>known.has(key)?PRESETS[key].system:data;
+export function roundsPrice(view,rounds,count) {
+  const data=weaponRecord(view),listed=(rounds??[]).slice(0,count);
+  if(!listed.length)return {cost:count*(data.ammoCost??0),weight:count*(data.ammoWeight??0)};
+  const known=new Set(loadableRounds(data)),of=key=>known.has(key)?PRESETS[key].system:data;
   let cost=(count-listed.length)*(data.ammoCost??0),weight=(count-listed.length)*(data.ammoWeight??0);
   for(const key of listed){cost+=of(key).ammoCost??0;weight+=of(key).ammoWeight??0;}
   return {cost,weight};
+}
+
+// Why an ordinary reload, which fills a feed with the weapon's own kind, may not top this feed up; "" when it may.
+// A feed still holding rounds that must stay alone takes more of the same, bought and loaded by name.
+export function reloadRefusal(view,feed) {
+  const data=weaponRecord(view),held=feedRounds(data,feed),own=catalogueKey(data);
+  if(!held||feed.ammunition.value>=feed.ammunition.max)return "";
+  const refusal=mixRefusal([...held,own]);
+  return refusal?`${refusal} Buy and load matching rounds, or empty the magazine first.`:"";
 }
 
 // "plain x10, incendiary x10" -> keys in firing order. Each entry is a round's short name or catalogue key, with an
@@ -142,8 +165,9 @@ export function parseRounds(data,text) {
 }
 // Loading a feed. `replace` (setting up a new vehicle, sold loaded) sets the top of a full magazine; `append` (a
 // purchase) puts the rounds under what the magazine holds. Returns the changed fields and what was added.
-export function loadRoundFeed(data,{magazineId="",rounds,mode="replace"}={}) {
+export function loadRoundFeed(view,{magazineId="",rounds,mode="replace"}={}) {
   choice(mode,["replace","append"],"round loading mode");
+  const data=weaponRecord(view);
   const feeds=[{id:"",ammunition:data.ammunition,rounds:data.rounds,roundSelector:data.roundSelector},...(data.magazines??[])],target=feeds.find(feed=>feed.id===magazineId);
   if(!target)throw new Error("Choose an installed magazine.");
   const own=catalogueKey(data),allowed=new Set(loadableRounds(data));

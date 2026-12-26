@@ -8,7 +8,8 @@ import {consumeAmmunition,firingRound,roundInUse,magazineFeeds} from "../module/
 import {construction} from "../module/rules/construction.mjs";
 import {ITEM_STAT_FIELDS} from "../module/rules/record-locks.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
-import {publicationSettingKey} from "../module/rules/publications.mjs";
+import {publicationSettingKey,allowedPublications} from "../module/rules/publications.mjs";
+import {weaponRecord,reloadRefusal,firedRecord} from "../module/rules/mixed-loads.mjs";
 import {readFileSync} from "node:fs";
 import {resetGameplay,scene,driver,vehicle,token,command,phases} from "./support/gameplay-fixture.mjs";
 
@@ -134,6 +135,15 @@ test("the weapon as it fires a round: the round's own numbers over the weapon's 
   assert.equal(firedData(record,"gun"),record,"its own kind is the record itself");
   assert.equal(firedData(record,"antiArmorSabot"),record,"a round for another weapon is ignored");
   assert.equal(record.fireModifier,undefined,"the record is not changed");
+  // The view still knows which weapon it is, so the magazine's bookkeeping is the same through it.
+  assert.equal(weaponRecord(data),record);assert.equal(weaponRecord(record),record);
+  assert.equal(catalogueKey(data),"gun");
+  assert.deepEqual(feedRounds(data,{ammunition:{value:1,max:20},rounds:[]}),null);
+  const twoHot=gun({ammunition:{value:20,max:20},rounds:["gunIncendiary","gunIncendiary"]}),view=firingRound(twoHot,"",()=>twoHot).data;
+  assert.deepEqual(consumeAmmunition(view).rounds,["gunIncendiary"],"spending through the view keeps the second incendiary round");
+  // Copying or listing the view gives the weapon as it fires this round.
+  assert.deepEqual([{...view}.damage,{...view}.fireModifier,{...view}.toHit,Object.keys(view).includes("fireModifier"),Object.keys(view).includes("kind")],["1d6",2,7,true,true]);
+  assert.deepEqual(firedRecord(twoHot,"gunIncendiary").fireModifier,2);assert.equal(twoHot.fireModifier,undefined);
 });
 
 test("a mixed magazine is priced and weighed round by round",()=>{
@@ -267,11 +277,13 @@ test("a built vehicle buys rounds into its empty places and pays from its servic
   assert.deepEqual([f.weapon.system.ammunition.value,fundsBalance(f.a.system.service)],[0,poor]);
 });
 
-test("a round from a book the world has not allowed is not loaded, and loading waits for the encounter to end",async()=>{
+test("a world that has not allowed the book has no mixed loads or selectors, and loading waits for the encounter to end",async()=>{
   const p=driver("Gunner"),a=vehicle("Gun car",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
   await command("preset",a,{preset:"gun"});const weapon=a.items.at(-1);
-  await assert.rejects(command("loadRounds",a,{itemId:weapon.id,rounds:"incendiary"}),/./);
-  assert.deepEqual(weapon.system.rounds??[],[]);
+  await assert.rejects(command("loadRounds",a,{itemId:weapon.id,rounds:"incendiary"}),/A mixed load comes from .*which this world does not allow/);
+  await assert.rejects(command("loadRounds",a,{itemId:weapon.id,rounds:"plain"}),/which this world does not allow/);
+  await assert.rejects(command("magazine",a,{itemId:weapon.id,operation:"roundSelector",magazineId:""}),/The round selector comes from .*which this world does not allow/);
+  assert.deepEqual([weapon.system.rounds??[],weapon.system.roundSelector??false],[[],false]);
   allow();
   await command("start");
   await assert.rejects(command("loadRounds",a,{itemId:weapon.id,rounds:"incendiary"}),/Load magazines between encounters/);
@@ -296,16 +308,66 @@ test("the sheet shows the load and offers native controls for it",async()=>{
   const {mixedLoadContext}=await import("../module/sheets/mixed-load-view.mjs");
   const item=system=>({id:"w1",type:"weapon",system});
   const data=gun({rounds:["gunIncendiary","gunTracer"],roundSelector:true,magazines:[{id:"m1",ammunition:{value:0,max:20}}]}),feeds=magazineFeeds(data);
-  const setup=mixedLoadContext(item(data),feeds,{sheetId:"s",active:false,initialized:false,vehicle:true});
-  assert.deepEqual([setup.setup,setup.several,setup.choices,setup.next,setup.helpId],[true,true,null,"","s-rounds-help-w1"]);
+  const allowed=allowedPublications({[BOOK]:true}),base=allowedPublications({});
+  const setup=mixedLoadContext(item(data),feeds,{sheetId:"s",active:false,initialized:false,vehicle:true,allowed});
+  assert.deepEqual([setup.setup,setup.several,setup.choices,setup.next,setup.helpId,setup.loadable],[true,true,null,"","s-rounds-help-w1",true]);
+  // Without the book: a load already aboard is still shown, but nothing is offered; a plain weapon shows nothing.
+  assert.equal(mixedLoadContext(item(data),feeds,{sheetId:"s",active:false,initialized:false,vehicle:true,allowed:base}).loadable,false);
+  assert.equal(mixedLoadContext(item(gun()),magazineFeeds(gun()),{sheetId:"s",active:false,initialized:false,vehicle:true,allowed:base}),null);
   assert.equal(setup.names,"plain, highDensity, incendiary, antipersonnel, explosiveRounds, tracer, training");
   assert.deepEqual(setup.feeds,[{label:"Built-in",selector:true,rounds:"1 incendiary rounds, then 1 tracer rounds, then 18 plain rounds"},{label:"Extra 1",selector:false,rounds:"empty"}]);
-  const fight=mixedLoadContext(item(data),feeds,{sheetId:"s",active:true,initialized:true,vehicle:true});
+  const fight=mixedLoadContext(item(data),feeds,{sheetId:"s",active:true,initialized:true,vehicle:true,allowed});
   assert.deepEqual([fight.setup,fight.next],[false,"incendiary rounds"]);
   assert.deepEqual(fight.choices,[{value:"",label:"incendiary rounds (top)"},{value:"gunTracer",label:"tracer rounds"},{value:"gun",label:"plain rounds"}]);
   // Without a selector there is nothing to choose; a weapon with one kind of round has no panel at all.
-  assert.equal(mixedLoadContext(item({...data,roundSelector:false}),magazineFeeds({...data,roundSelector:false}),{sheetId:"s",active:true,initialized:true,vehicle:true}).choices,null);
-  assert.equal(mixedLoadContext(item(structuredClone(PRESETS.rocket.system)),[{id:"",ammunition:{value:1,max:1}}],{sheetId:"s",active:false,initialized:false,vehicle:true}),null);
+  assert.equal(mixedLoadContext(item({...data,roundSelector:false}),magazineFeeds({...data,roundSelector:false}),{sheetId:"s",active:true,initialized:true,vehicle:true,allowed}).choices,null);
+  assert.equal(mixedLoadContext(item(structuredClone(PRESETS.rocket.system)),[{id:"",ammunition:{value:1,max:1}}],{sheetId:"s",active:false,initialized:false,vehicle:true,allowed}),null);
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   for(const control of [`data-action="loadRounds" data-item-id="{{../id}}"`,`data-action="loadRounds" data-paid="true"`,`data-operation="roundSelector"`,`<select data-input="round-{{../id}}"`,`<input type="text" data-input="rounds-{{../id}}"`])assert.ok(template.includes(control),control);
+});
+
+test("a round selector is for a weapon with a choice of rounds, and a grenade launcher is not priced for one",async()=>{
+  allow();
+  const p=driver("Gunner"),a=vehicle("Car",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
+  await command("preset",a,{preset:"grenadeLauncher"});const launcher=a.items.at(-1);
+  await assert.rejects(command("magazine",a,{itemId:launcher.id,operation:"roundSelector",magazineId:""}),/would have nothing to choose/);
+  await assert.rejects(command("loadRounds",a,{itemId:launcher.id,rounds:["toString"]}),/Choose rounds this weapon takes/);
+  const design=items=>construction({body:"luxury",items}),data=structuredClone(PRESETS.grenadeLauncher.system);
+  assert.equal(design([{type:"weapon",system:{...data,roundSelector:true}}]).cost,design([{type:"weapon",system:data}]).cost,"a stray flag on a launcher costs nothing");
+});
+
+test("an ordinary reload does not put plain rounds in with rounds that must stay alone",async()=>{
+  const sabot=structuredClone(PRESETS.antiArmor.system),full=sabot.ammunition.max;
+  const feed=(value,rounds)=>({ammunition:{value,max:full},rounds});
+  assert.match(reloadRefusal({...sabot,rounds:Array(full).fill("antiArmorSabot")},feed(full-1,Array(full).fill("antiArmorSabot"))),/cannot share a magazine with other rounds\. Buy and load matching rounds, or empty the magazine first\./);
+  assert.equal(reloadRefusal(sabot,feed(0,Array(full).fill("antiArmorSabot"))),"","an empty magazine takes plain rounds");
+  assert.equal(reloadRefusal(sabot,feed(full-1,[])),"");
+  assert.equal(reloadRefusal(sabot,feed(full-1,["antiArmorShapedCharge"])),"","rounds that may be mixed are topped up as usual");
+  // Through the service command.
+  allow();
+  const person=driver("Mechanic"),car=vehicle("Car",person);person.system.mechanic=3;game.actors.push(person,car);
+  await command("preset",car,{preset:"antiArmor"});const weapon=car.items.at(-1);
+  await command("loadRounds",car,{itemId:weapon.id,rounds:`sabot x${full}`});
+  weapon.system.ammunition.value=full-2;
+  car.system.service={fundsBase:5000,ledger:{},ledgerVersion:1,minutes:0,log:[],salvaged:[]};
+  await assert.rejects(command("service",car,{operation:"reload",target:weapon.id,person:person.id,tools:"basic"}),/cannot share a magazine with other rounds/);
+  assert.equal(weapon.system.ammunition.value,full-2);
+  car.system.initialized=true;
+  await command("loadRounds",car,{itemId:weapon.id,rounds:"sabot x2",paid:true});
+  assert.deepEqual([weapon.system.ammunition.value,new Set(weapon.system.rounds).size],[full,1]);
+});
+
+test("in play a sweep fires the round on top and takes that round from the magazine",async()=>{
+  allow();
+  const p=driver("Gunner"),w1=driver("Walker A"),w2=driver("Walker B"),a=vehicle("Gun car",p);
+  for(const walker of [w1,w2]){walker.system.pedestrian={pace:"stationary"};walker.system.bodyArmor={value:40,max:40};}
+  game.actors.push(p,w1,w2,a);
+  token(a,0,500,0);const t1=token(w1,0,200,0),t2=token(w2,40,200,0);canvas.scene=scene;
+  await command("preset",a,{preset:"gun"});const weapon=a.items.at(-1);
+  await command("loadRounds",a,{itemId:weapon.id,rounds:"antipersonnel x2, incendiary"});
+  await command("build",a);await command("start");
+  const armor=()=>[w1.system.bodyArmor.value,w2.system.bodyArmor.value],before=armor();
+  await command("areaSweep",a,{itemId:weapon.id,person:p.id,targetUuids:[t1.uuid,t2.uuid],modifier:20});await phases(5);
+  assert.deepEqual(armor().map((value,index)=>before[index]-value),[3,3],"an antipersonnel sweep does full damage to each");
+  assert.deepEqual([weapon.system.ammunition.value,weapon.system.rounds],[19,["gunAntipersonnel","gunIncendiary"]],"one round spent, the rest in order");
 });
