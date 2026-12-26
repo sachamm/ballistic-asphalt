@@ -104,7 +104,7 @@
 /* Empty live regions stay in the accessibility tree so later text is announced. */
 .ballistic-asphalt .ba-practice-setup :is([data-practice-status],[data-practice-error]):empty { margin: 0; }
 /* Field and request errors sit on an opaque surface, so text and edge contrast is known in both themes. */
-.ballistic-asphalt .record-body :is([data-practice-error],[data-review-field-error]):not(:empty) { color: var(--ba-error-text); background: var(--ba-error-bg); border-inline-start: 3px solid var(--ba-error-edge); padding: 0.4rem 0.5rem; white-space: pre-wrap; }
+.ballistic-asphalt .record-body [data-practice-error]:not(:empty) { color: var(--ba-error-text); background: var(--ba-error-bg); border-inline-start: 3px solid var(--ba-error-edge); padding: 0.4rem 0.5rem; white-space: pre-wrap; }
 /* Forced colors (Windows High Contrast). Keep this block last so it overrides the palette above.
    Browsers replace author colors and drop box-shadow in this mode, so each state keeps a
    system-color edge, outline or border style that does not depend on hue. */
@@ -114,11 +114,11 @@
   .ballistic-asphalt .record-body :is(input,select,textarea):disabled { color: GrayText; border-color: GrayText; border-style: dashed; }
   .ballistic-asphalt .record-body button:focus,
   .ballistic-asphalt .record-body :is(button,input,select,textarea,summary,[data-focus-key]):focus-visible,
-  .ballistic-asphalt .record-body .ba-banner:focus,
+  .ballistic-asphalt .record-body .ba-banner:focus { outline: 3px solid Highlight; outline-offset: 3px; box-shadow: none; }
   .ballistic-asphalt:where(.application,.record-sheet,#ba-practice-setup):not(.minimized) > .window-content:focus-visible { outline: 3px solid Highlight; outline-offset: -3px; box-shadow: none; }
   .ballistic-asphalt > p.ba-error { color: CanvasText; background: Canvas; border-inline-start: 3px solid CanvasText; }
   .ballistic-asphalt .record-body :is(input,select,textarea)[aria-invalid="true"] { border: 3px double CanvasText; }
-  .ballistic-asphalt .record-body :is([data-practice-error],[data-review-field-error]):not(:empty),
+  .ballistic-asphalt .record-body [data-practice-error]:not(:empty),
   .ballistic-asphalt .record-body :is(p,div):is(.ba-danger,.ba-error):not(:empty),
   .ballistic-asphalt .record-body .ba-save-errors:not(:empty) { color: CanvasText; background: Canvas; border-inline-start: 3px solid CanvasText; padding-inline-start: 0.5rem; }
   .ballistic-asphalt .ba-banner { color: CanvasText; background: Canvas; border: 1px solid CanvasText; border-inline-start-width: 5px; }

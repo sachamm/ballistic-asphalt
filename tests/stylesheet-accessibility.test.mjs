@@ -57,8 +57,8 @@ for(const [theme,selector] of [["dark",DARK],["light",LIGHT]]) test(`${theme} pa
   assert.ok(ratio(t["error-edge"],t["error-bg"])>=3,"error border from the practice and review alerts");
 });
 
-test("practice and review error alerts use the opaque error tokens rather than inherited colors",()=>{
-  const selector=".ballistic-asphalt .record-body :is([data-practice-error],[data-review-field-error]):not(:empty)";
+test("practice error alerts use the opaque error tokens rather than inherited colors",()=>{
+  const selector=".ballistic-asphalt .record-body [data-practice-error]:not(:empty)";
   assert.equal(decl(selector,"color"),"var(--ba-error-text)");
   assert.equal(decl(selector,"background"),"var(--ba-error-bg)");
   assert.equal(decl(selector,"border-inline-start"),"3px solid var(--ba-error-edge)");
@@ -98,9 +98,10 @@ test("forced-colors mode covers borders, focus rings, disabled and error states"
   }
   for(const selector of [".ballistic-asphalt .record-body button:focus",".ballistic-asphalt .record-body :is(button,input,select,textarea,summary,[data-focus-key]):focus-visible",".ballistic-asphalt .record-body .ba-banner:focus"]){
     assert.equal(value(selector,"outline"),"3px solid Highlight",selector);assert.equal(value(selector,"box-shadow"),"none");
+    assert.equal(value(selector,"outline-offset"),"3px",`${selector}: the ring sits outside the control`);
     assert.ok(find(selector).length>0,`${selector} also has a normal-mode focus rule`);
   }
-  for(const selector of [".ballistic-asphalt .record-body :is([data-practice-error],[data-review-field-error]):not(:empty)",".ballistic-asphalt .record-body :is(p,div):is(.ba-danger,.ba-error):not(:empty)",".ballistic-asphalt .record-body .ba-save-errors:not(:empty)"])
+  for(const selector of [".ballistic-asphalt .record-body [data-practice-error]:not(:empty)",".ballistic-asphalt .record-body :is(p,div):is(.ba-danger,.ba-error):not(:empty)",".ballistic-asphalt .record-body .ba-save-errors:not(:empty)"])
     assert.equal(value(selector,"border-inline-start"),"3px solid CanvasText",`${selector} keeps an edge once its hue is gone`);
   assert.equal(value(".ballistic-asphalt .record-body :is(input,select,textarea)[aria-invalid=\"true\"]","border"),"3px double CanvasText");
   assert.equal(value(".ballistic-asphalt .ba-banner","border"),"1px solid CanvasText");

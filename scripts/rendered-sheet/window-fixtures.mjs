@@ -20,23 +20,6 @@ const item=({editable=true,...extra}={})=>({
   ...extra
 });
 
-const review=()=>({
-  recordLabel:"Synthetic campaign record",worldId:"synthetic-world",storageUserUuid:`User.${LONG_ID}`,namespaceId:"synthetic-namespace",supported:true,revision:7,commandHistory:true,hasText:true,truncated:true,jsonDownload:true,
-  rawPreview:`{"synthetic":true,"text":"${LONG}"}`,
-  requests:[
-    {number:1,pending:true,requesterName:"Synthetic requester",digest:"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",binding:{requesterId:"User.synthetic",request:{id:"request-1",action:"settleWork",version:1,worldId:"synthetic-world",namespaceId:"synthetic-namespace",storageUserUuid:`User.${LONG_ID}`,actorUuid:`Actor.${LONG_ID}`,calendarId:"calendar-1",expectedStoreRevision:6,payload:{expectedStateRevision:3,expectedWorkRevision:2,periodId:"period-1"}}}},
-    {number:2,pending:false,digest:"fedcba9876543210",binding:{requesterId:"User.synthetic",request:{id:"request-2",action:"settleWork",version:1,worldId:"synthetic-world",namespaceId:"synthetic-namespace",storageUserUuid:"User.synthetic",actorUuid:"Actor.synthetic",calendarId:"calendar-1",expectedStoreRevision:5,payload:{expectedStateRevision:2,expectedWorkRevision:1,periodId:"period-0"}}}}
-  ],
-  entries:[{
-    name:"Synthetic character",actorUuid:`Actor.${LONG_ID}`,relationshipText:LONG,calendarId:"calendar-1",
-    state:{resources:{fundsDollars:12500,general:3,availableMonths:2,prestige:1,clock:{turn:4,phase:2}}},
-    pending:{intent:{id:"action-1",periodId:"period-1"}},
-    skills:[{label:"Driver",level:1,points:2},{label:"Mechanic",untrained:true,points:0}],
-    work:{periods:[{id:"period-1",years:1,site:"Synthetic garage",work:"Mechanic",status:"declared",income:6000,levelAward:1,expenses:1500,interval:{start:"2040-01",end:"2040-12"}}]},
-    receipts:[{intent:{id:"action-0",periodId:"period-0"},plan:{before:{fundsDollars:6500,level:0},after:{fundsDollars:12500,level:1}}}]
-  }]
-});
-
 const terrain=({pending=false}={})=>({
   ids:Object.fromEntries(["heading","saved","ignored","kind","problem","depthFeet","widthFeet","hasRamp","immovable","dp","wall","angle","direction","steep","bankHint","status","error"].map(key=>[key,id(`terrain-${key}`)])),
   regionName:"Synthetic region with a long name",pending,status:"Saved.",error:"The terrain tag could not be saved. Try again.",
