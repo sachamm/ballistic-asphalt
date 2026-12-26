@@ -463,7 +463,9 @@ test("codex review regressions: movement bounds, heading validation, GM updraft 
   canvas.scene = scene;
   await command("start");
   await outPilot.update({"system.onFoot": true, "system.seatedVehicle": ""});
-  await assert.rejects(command("fireEjectionSeat", outCar, {itemId: outSeat.id, person: outPilot.id}), /must be seated in OutCar/i);
+  await assert.rejects(command("fireEjectionSeat", outCar, {itemId: outSeat.id, person: outPilot.id}), /on foot/i);
+  const {fireEjectionSeat} = await import("../module/services/escape-gear.mjs");
+  await assert.rejects(fireEjectionSeat(outCar, {itemId: outSeat.id}, encounter(), outPilot, {turnKey: s => `${s.id}:${s.turn}`}), /must be seated in OutCar/i);
 
   resetGameplay();
   allowCompendium();
