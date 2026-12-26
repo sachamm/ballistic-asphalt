@@ -3,6 +3,7 @@ import {wingFitErrors,wingPair,rotorCamera} from "./air-marine-fittings.mjs";
 import {accessoryPrice} from "./combat-accessories.mjs";
 import {retainedFittings,PROTECTED_STORAGE,storageWeight,rotatingGun,SIDE_POSITIONS} from "./vehicle-mounts.mjs";
 import {suppressorPrice} from "./catalog-refits.mjs";
+import {foilErrors} from "./oversized-foils.mjs";
 import {chuteErrors} from "./drag-chute.mjs";
 import {sharedHardware} from "./shared-magazine.mjs";
 import {wheelSpecs,mismatchedAxle,splitAxles} from "./tire-fit.mjs";
@@ -344,7 +345,9 @@ export function construction(options) {
   fittings.push(...mount.fittings);
   errors.push(...mount.errors);
   const body=options.body??"midsize";
-  errors.push(...chuteErrors(options));
+  if((options.items??[]).some(item=>(item.system??item).kind==="torpedoDecoy"&&(item.system??item).location!=="cargo"&&
+    (vehicleFamily(body)!=="boat"||(item.system??item).mount!=="rear")))errors.push("Fit a floating decoy at a boat's stern.");
+  errors.push(...chuteErrors(options),...foilErrors(body,options.items??[]));
   errors.push(...crewSealErrors(options.items??[],body));
   errors.push(...validateLowTechMounts({body,armor:options.armor,metal:options.metal,items:options.items??[]}));
   if(options.lowTech===true)errors.push(...lowTechVehicleErrors(options,options.items??[]));

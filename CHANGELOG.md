@@ -2,6 +2,14 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- New sand rounds and hot smoke from Catalog from Hell (pp. 19, 35, 38; `#27`
+  Pack V2): sand bags for oil and paint guns ($10 / 5 lb, 1/2" × 1/2" ground
+  counter with no direct vehicle effect, negating covered oil and ice and
+  extinguishing covered burning oil); and hot smoke at 1.5× shot cost across
+  smokescreens, heavy-duty smokescreens, smoke gas streamers, smoke rockets,
+  and hot smoke chemical mines ($55 / 5 lb) blocking infrared lasers, sights,
+  and goggles.
+
 - Dueltrack residuals (1986, p. 12, pp. 14–17, back cover; `#27` Pack V4):
   explicit HC 8–9 control table columns (safe across all speeds up to 300 mph);
   metal armor wreck salvage (Easy, 1 point lost), same-body/facing reuse (Easy),
@@ -91,6 +99,10 @@
   end-of-turn drug DP progression and 2d6 action checks, and stun gun ($750,
   2 GE, to-hit 7, unlimited ammo, 5" max range, −2 vs riot shields, blocked
   by vehicular armor, and armor-modified 1d6 stun/unconsciousness table).
+
+- Fit and armor bus airfoils, aim at individual foils, and track life jackets,
+  diving gear and leaking tanks on characters (2039 Update pp. 28, 30–31).
+  The floating decoy (p. 9) stays behind the existing boat gate.
 
 - Set each smoke or chaff rocket's distance before a fight, deploy or cut
   loose a rear drag chute, and connect automatic weapons to damage sensors

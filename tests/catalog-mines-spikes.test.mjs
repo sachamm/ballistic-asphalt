@@ -59,7 +59,7 @@ test("pure zoneEffect matches CfH numbers for heavy mines, spider heavy mines, a
   assert.deepEqual([apm.underbodyDamage,apm.tireDamage,apm.burst,apm.burstDamage,apm.burstRiders,apm.consumed],["0","1d6",true,"2d6",true,true]);
 
   // Chemical mines (p. 35)
-  assert.deepEqual([...CHEMICAL_MINE_LOADS],["smoke","paint","irritant"]);
+  assert.deepEqual([...CHEMICAL_MINE_LOADS],["smoke","paint","irritant","hotSmoke"]);
   for(const load of ["smoke","paint","irritant"]) {
     const chem=zoneEffect("mine",{roll:1,load});
     assert.deepEqual([chem.underbodyDamage,chem.tireDamage,chem.burst,chem.consumed,chem.painted],["0","0",false,true,load==="paint"],load);

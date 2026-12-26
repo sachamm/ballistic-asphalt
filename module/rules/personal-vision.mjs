@@ -9,10 +9,10 @@ export const wornVision=person=>person.items.filter(item=>item.system.personal&&
 // Whether the person has working tinted goggles on.
 export const wearsTintedGoggles=person=>Boolean(person?.items)&&wornVision(person).some(item=>visionFeatures(item.system.personalVision).tinted);
 export const builtinMask=person=>person.system.bodyArmorType==="improved"&&person.system.bodyArmor.value>0;
-export function personalVision(person,{night=false,automatic=false}={}) {
+export function personalVision(person,{night=false,automatic=false,irBlocked=false}={}) {
   const gear=person&&!automatic?wornVision(person):[],built=person&&!automatic&&builtinMask(person),armor=built?person.items.find(item=>item.id===person.system.wornArmor):null;
   const goggles=gear.some(item=>visionFeatures(item.system.personalVision).goggles&&!item.system.painted);
-  const infrared=gear.some(item=>visionFeatures(item.system.personalVision).infrared&&!item.system.painted);
+  const infrared=!irBlocked&&gear.some(item=>visionFeatures(item.system.personalVision).infrared&&!item.system.painted);
   return {night:night?(infrared?0:goggles?-1:-3):0,paint:gear.some(item=>item.system.painted)||armor?.system.painted?-2:0,gasProtected:Boolean(built||gear.some(item=>visionFeatures(item.system.personalVision).mask))};
 }
 export function visionConflict(person,item) {

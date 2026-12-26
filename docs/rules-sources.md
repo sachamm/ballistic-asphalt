@@ -4,14 +4,16 @@ Equipment names follow [the naming rule](licensing.md#names-shown-to-players). S
 use the names of their time, such as "mine layer" for today's "mine dropper". The preset key in
 `module/data/equipment.mjs` or `module/data/personal-equipment.mjs` identifies an entry and does not change.
 
-## Catalog from Hell vehicle mines and incendiary spikes (#27)
+## Catalog from Hell vehicle mines, spikes, sand rounds and hot smoke (#27)
 
-Catalog from Hell (1992), printed pp. 15, 34–35 and 38.
+Catalog from Hell (1992), printed pp. 15, 19, 34–35 and 38.
 
 - **Heavy mine dropper (p. 15, military):** Uses the p. 15 text rather than the column-shifted p. 204 table row: $1,500, 250 lb, 4 spaces, 3 DP, 10 mines at $200 and 20 lb each (loaded $3,500, 450 lb). Detonation deals 3d6 to underbody armor, 2d6 to tires within 1", and 2d6 to pedestrians within 1". Wide-trigger (spider) mines ($300, 20 lb) trigger within 1/2" and deal 2d6+1 underbody and 1d6+1 to tires and pedestrians within 1". Remote ($200/mine), dual ($400/mine) and proximity-fuse ($300/mine, p. 38) versions carry the military flag.
 - **Antipersonnel mines (p. 34):** Loaded in a standard mine dropper at $25 and 3 lb per mine. Triggered on standard mine rolls by vehicles or by pedestrians on foot (50 lb threshold). Detonation deals 2d6 to pedestrians and exposed cycle riders within 1", 1d6 to tires within 1", and 0 to underbody or other vehicle parts.
-- **Chemical mines (p. 35):** Loaded in a standard mine dropper at $25 plus twice the cost of one chemical shot, 5 lb per mine (smoke $45, paint $45, tear gas $125). Detonation does no blast damage, removes the mine counter, and places a 1" × 1" cloud of that chemical centered on the mine counter (a paint mine also coats the triggering vehicle unless fitted with a paint-proof windshield).
+- **Chemical mines (p. 35):** Loaded in a standard mine dropper at $25 plus twice the cost of one chemical shot, 5 lb per mine (smoke $45, paint $45, tear gas $125, hot smoke $55). Detonation does no blast damage, removes the mine counter, and places a 1" × 1" cloud of that chemical centered on the mine counter (a paint mine also coats the triggering vehicle unless fitted with a paint-proof windshield).
 - **Incendiary tire spikes (p. 35):** Loaded in a standard spike dropper at $50 and 5 lb each (cannot be used in spike guns). Detonates on a standard mine trigger roll, removes the counter, deals 1d6−1 to all tires (unhalved for solid car tires; solid truck tires remain immune per Compendium p. 61), and records a fire modifier of +2 for 2 turns when any non-fireproof tire takes damage.
+- **Sand rounds (p. 38):** Loaded in an oil gun or paint gun at $10 and 5 lb per shot (`oilGunSand`, `paintGunSand`). A ground hit places a 1/2" × 1/2" sand counter; a direct hit on a vehicle has no effect. Sand negates overlapping oil or ice on the covered portion of each patch and extinguishes burning oil on the covered portion (wholly extinguished patches expire without leaving smoke).
+- **Hot smoke (pp. 19, 38):** Sold at 1.5× shot cost and the same weight for smokescreen dispensers, heavy-duty smokescreens, smoke gas streamers, smoke rockets and chemical mines. Stored as a smoke cloud with `load: "hotSmoke"`. Behaves as normal smoke and completely blocks infrared lasers, vehicle infrared sights and personal infrared goggles along any line crossing the cloud.
 
 ## Catalog from Hell vehicle fittings (#27)
 
@@ -183,6 +185,30 @@ plant-dependent equipment damage rules. Both vehicles participate on the encount
 The sending and receiving sets draw five and two power units an hour respectively. Accumulate
 fractions over the five phases of each second and carry them between encounters. Time spent
 outside play and switching operators at a shared console during a fight remain table decisions.
+
+## Airfoils and water gear (#27)
+
+The 2039 Catalog Update (1989) supplies these four entries. Vehicle availability still follows #28.
+
+- **p. 9.** A boat spends its $500 stern decoy (50 lb, half a space, 2 DP) to place a half-inch
+  square astern. A homing torpedo entering 20 inches switches targets on 1–4 on a d6.
+  Destroying that target forces straight travel for five phases. The drop uses the existing
+  firing action. Guidance and damage are rules for the gated naval system. No live torpedo
+  movement or automatic interaction with the scene marker is offered yet.
+- **p. 28.** Airfoils come in $1,500, 150 lb pairs with no interior space cost. A tractor takes
+  one pair, a bus, truck or trailer two. A coupled rig needs all six intact. Each foil has 4 DP
+  and may carry up to ten plastic points at $5 and 2 lb each. Aim at one at −2. A complete
+  set lowers maneuver difficulty by one at 60 mph and above. D0 skips the control roll.
+- **p. 30.** A life jacket costs $75 and takes 2 GE. A character with Swimming at base level
+  or higher (Compendium, second edition, 1990, p. 42) needs a check only in a major storm
+  or hurricane. Roll 2d6 each minute and report drowning on 2. For an untrained wearer the
+  sheet prompts the GM hourly. The available Boat Wars preview omits the cited p. 20 table.
+- **p. 31.** Either 3 GE diving set includes fins. The $400 set supplies four hours of air.
+  The $1,000 version also serves as standard body armor. Record surface and dive transitions
+  explicitly. A hit on an immersed wearer checks for a tank leak on 1 on a d6. Use the damage
+  reaching the suit after interception and before body armor. Divide 20 seconds by that amount
+  to cap remaining air. A leaking tank continues to drain ashore. The GM advances time outside
+  encounters and records servicing. Exhaustion leaves surfacing and breath holding to the table.
 
 ## Launcher settings, drag chutes and loss triggers (#27)
 
@@ -9561,7 +9587,7 @@ bought, improved and rolled like any other. Labels are ours.
 - The bonus Animal handling gives when fighting an animal is not applied: animals are not in the system.
 
 **Not entered.** The skills with numbers of their own (acrobatics, archery, blades, bodybuilding, explosives,
-stealth, swimming) and the four vehicle skills need rules first and stay on the work list.
+stealth) and the four vehicle skills need rules first and stay on the work list.
 
 Rules: `module/rules/characters.mjs`. Tests: `tests/referee-skills.test.mjs`.
 

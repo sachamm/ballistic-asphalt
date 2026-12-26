@@ -2,6 +2,7 @@
 import {choosePace,halvedPedestrianSpeed,pedestrianActionRefusal,stepExhausted,NO_STEP_LEFT,pedestrianAllowance,pedestrianCanMove,pedestrianSpent,pedestrianPhase,pedestrianSpeed,pedestrianStep,tickPedestrian} from "../rules/pedestrians.mjs";
 import {rubbleUnder,rubbleStepRefusal} from "../rules/pedestrian-rubble.mjs";
 import {pedestrianTerrainAt,waterStepEffect,ditchesLeft,ditchStepRefusal,climbStartRefusal,NO_HALF_STEP_LEFT,NO_SWIM_STEP_LEFT,HALF_SPEED_NOTE,SWIM_FINS_NOTE,DITCH_CLIMB_PHASES} from "../rules/pedestrian-water.mjs";
+import {wornTank} from "../rules/aquatic-gear.mjs";
 import {wearsSwimFins,SWIM_FINS_SPEED} from "../rules/swim-fins.mjs";
 import {carriesPortableFlamethrower,PFT_HALF_SPEED_NOTE} from "../rules/anti-aircraft-pft.mjs";
 import {pedestrianWoodsAt,WOODS_HALF_SPEED_NOTE} from "../rules/atlas-terrain.mjs";
@@ -117,7 +118,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   const notes=unsupported.filter(entry=>rubbleIds.has(entry.id)).map(entry=>`${entry.name}: rubble ignored; ${entry.reason}`);
   // Sacha's house rule for water and ditches (2026-12-24, #278), by the squares the step leaves and enters.
   const from=pedestrianTerrainAt(regions,geometry.pose),to=pedestrianTerrainAt(regions,preview);
-  const water=waterStepEffect(from,to,{swimFins:wearsSwimFins(actor.items.contents)});
+  const water=waterStepEffect(from,to,{swimFins:wearsSwimFins(actor.items.contents)||Boolean(wornTank(actor.items.contents,actor.system))});
   if(water.refusal)throw new Error(water.refusal);
   const ditchRefusal=ditchStepRefusal(ditchesLeft(from,to),data.ditchClimb,{encounter:state.id,now:phaseStamp(state),pose:geometry.pose});
   if(ditchRefusal)throw new Error(ditchRefusal);
@@ -177,7 +178,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
     const crawling=actor.system.pedestrian?.pace==="crawl",runnerBase=pedestrianSpeed(actor.system);
     const speed=swimming&&!crawling?swum(runnerBase):slowed(halved)(runnerBase);
     const otherActor=other.actor??other,otherCrawling=otherActor?.system?.pedestrian?.pace==="crawl";
-    const otherWater=waterStepEffect(there,there,{swimFins:wearsSwimFins(otherActor?.items?.contents??[])});
+    const otherWater=waterStepEffect(there,there,{swimFins:wearsSwimFins(otherActor?.items?.contents??[])||Boolean(wornTank(otherActor?.items?.contents??[],otherActor?.system))});
     const otherPft=carriesPortableFlamethrower(otherActor?.items?.contents??[]);
     const otherSpeed=otherWater.swimming&&!otherCrawling?swum:slowed(otherWater.halved||otherPft);
     const saveRunner=record=>actor.update({"system.pedestrian":replace(foundry.utils.deepClone(record))});

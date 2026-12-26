@@ -229,7 +229,8 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | --- | --- | --- | --- | --- |
 | Skill costs, awards, contests, repair chart, prestige, wealth | Same | – | Yes | 39–43 |
 | Skills in both books: Area Knowledge, Climbing, Computer Tech, Cyclist, Driver, Fast-Talk, Gunner, Handgunner, Luck, Martial Arts, Mechanic, Paramedic, Running, Security, Streetwise | Same | – | Yes | 40–42 |
-| Skills that change play: Acrobatics, Archery, Blade, Bodybuilding, Explosives, Stealth, Swimming | New | Each has its own numbers: to-hit, damage, extra DP, water speed | No | 40–42 |
+| Skills that change play: Acrobatics, Archery, Blade, Bodybuilding, Explosives, Stealth | New | Each has its own numbers: to-hit, damage, extra DP | No | 40–42 |
+| Swimming | New | Trained status for life jacket checks. General swimming and breath holding remain manual | Part | 42 |
 | Vehicle skills: boat, helicopter, hovercraft, oversized | New | Go with the matching family in #28 | No | 40–42 |
 | Referee skills: Animal Husbandry, Communications, Engineering, Espionage, Hobbies, Journalism, Law, Leadership, Navigation, Politics, Science, Survival, Teaching, Theft | New | A named skill and the ordinary skill roll | Data | 40–42 |
 | Clone and memory-storage service | New | Fees, monthly updates, skill rollback | No | 43–44 |
