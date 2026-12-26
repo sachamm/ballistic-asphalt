@@ -95,8 +95,8 @@
   Sacha ruled on 2026-12-25.
 - Armored coolers and small safes (Compendium, 1990, pp. 85-86): four cargo
   boxes with their own damage points, which a vehicle fire does not burn. An
-  incendiary round or warhead does them the same point less it does
-  fireproof armor, as Sacha ruled on 2026-12-25.
+  incendiary round or warhead loses against them the points it loses
+  against fireproof armor, as Sacha ruled on 2026-12-25.
 - Remove the unfinished campaign command modules behind the retired "Campaign
   record review" entry. Nothing in play used them. Records a world already
   holds are left untouched and need no migration; see
