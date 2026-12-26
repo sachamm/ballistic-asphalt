@@ -149,6 +149,25 @@ function applySkirtDamage(hover, body, positions, amount) {
   return {newlyDestroyed, status, hcDelta};
 }
 
+function adjacentSkirts(body, trailing) {
+  if (isOversizedHover(body)) {
+    return {
+      rear: ["rear", "leftBack", "rightBack"],
+      front: ["front", "left", "right"],
+      left: ["left", "front", "leftBack"],
+      leftBack: ["leftBack", "left", "rear"],
+      right: ["right", "front", "rightBack"],
+      rightBack: ["rightBack", "right", "rear"]
+    }[trailing];
+  }
+  return {
+    rear: ["rear", "left", "right"],
+    front: ["front", "left", "right"],
+    left: ["left", "front", "rear"],
+    right: ["right", "front", "rear"]
+  }[trailing];
+}
+
 function applyUnderbodyDamage(actor, amount) {
   const ub = actor.system.armor?.underbody;
   if (!ub || amount <= 0) return {patch: {}, expected: null};
@@ -190,14 +209,15 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
     const controller = deps.crewActor(actor, payload.person, "driver");
     if (!conscious(controller.system) || !controlsAvailable(controller.system)) throw new Error("This pilot cannot control the hovercraft.");
     const accel = nonnegative(payload.acceleration ?? actor.system.acceleration ?? 0, "Acceleration");
-    if (accel > 0) {
-      const motiveErr = deps.motiveCheck ? deps.motiveCheck(actor) : (
-        actor.system.ignition?.running === false || !installedWorking(actor.items?.contents ?? [], "plant")
-          ? "Acceleration requires a running operational power unit with fuel remaining."
-          : ""
-      );
-      if (motiveErr) throw new Error(motiveErr);
+    if (accel <= 0) {
+      throw new Error("Choose a positive acceleration value for hovercraft thrust (skip thrust to coast at -5 mph at turn end).");
     }
+    const motiveErr = deps.motiveCheck ? deps.motiveCheck(actor) : (
+      actor.system.ignition?.running === false || !installedWorking(actor.items?.contents ?? [], "plant")
+        ? "Acceleration requires a running operational power unit with fuel remaining."
+        : ""
+    );
+    if (motiveErr) throw new Error(motiveErr);
     const maxAccel = actor.system.acceleration ?? 0;
     if (accel > maxAccel) throw new Error(`Acceleration (${accel} mph) exceeds this hovercraft's acceleration of ${maxAccel} mph.`);
 
@@ -274,9 +294,12 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
     const currentFacing = gm && payload.facing !== undefined
       ? normalizeAngle(finite(payload.facing, "Facing"))
       : normalizeAngle(hover.facing ?? hover.vectorHeading ?? 0);
+    const preservedVector = hover.vectorHeading !== undefined
+      ? normalizeAngle(hover.vectorHeading)
+      : normalizeAngle((actor.system.speed ?? 0) < 0 ? currentFacing + 180 : currentFacing);
     const nextFacing = normalizeAngle(currentFacing + angle);
     const nextHandling = Math.max(-6, (actor.system.handling ?? 0) - limit.difficulty);
-    const next = {...hover, facing: nextFacing};
+    const next = {...hover, facing: nextFacing, vectorHeading: preservedVector};
     const saved = await confirmedWrite(
       () => actor.update({"system.turnState.hover": replace(next), "system.handling": nextHandling}),
       () => sameFacts(actor.system.turnState?.hover ?? null, next) && (actor.system.handling ?? 0) === nextHandling
@@ -296,21 +319,33 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
       const pos = payload.trailingSkirt ? choice(payload.trailingSkirt, allPositions, "trailing skirt") : "rear";
       affected = [pos];
     } else if (mode === "trailingAndAdjacent") {
-      const custom = Array.isArray(payload.skirts) && payload.skirts.length ? payload.skirts : (isOversizedHover(body) ? ["rear", "leftBack", "rightBack"] : ["rear", "left", "right"]);
-      for (const pos of custom) choice(pos, allPositions, "affected skirt");
-      affected = [...new Set(custom)];
+      const trailing = payload.trailingSkirt ? choice(payload.trailingSkirt, allPositions, "trailing skirt") : "rear";
+      affected = adjacentSkirts(body, trailing);
     }
+    const wasCollapsed = Boolean(hover.plenumCollapsed);
     const skirtRoll = (await deps.roll(spec.skirtDamage)).total;
-    const underbodyRoll = spec.underbodyDamage !== "0" ? (await deps.roll(spec.underbodyDamage)).total : 0;
-    const {hcDelta} = applySkirtDamage(hover, body, affected, skirtRoll);
-    if (spec.dropsToGround) hover.plenumCollapsed = true;
+    let underbodyRoll = spec.underbodyDamage !== "0" ? (await deps.roll(spec.underbodyDamage)).total : 0;
+    let {hcDelta} = applySkirtDamage(hover, body, affected, skirtRoll);
+    let collapseImpactNote = "";
+    if (spec.dropsToGround) {
+      hover.plenumCollapsed = true;
+    } else if (!wasCollapsed && hover.plenumCollapsed) {
+      // Skirt dragging stripped a second side: apply drop-to-ground impact (2d6 remaining skirts, 1d6 underbody, D5 hazard; p. 70).
+      const dropSkirtRoll = (await deps.roll("2d6")).total;
+      const dropUbRoll = (await deps.roll("1d6")).total;
+      const extra = applySkirtDamage(hover, body, intactSkirtPositions(hover, body), dropSkirtRoll);
+      hcDelta += extra.hcDelta;
+      underbodyRoll += dropUbRoll;
+      collapseImpactNote = ` (ground drop: ${dropSkirtRoll} dmg to remaining skirts, ${dropUbRoll} dmg to underbody)`;
+    }
     const ubResult = applyUnderbodyDamage(actor, underbodyRoll);
     const rawSpeed = actor.system.speed ?? 0;
     const sign = Math.sign(rawSpeed) || 1;
     const mag = Math.max(0, Math.abs(rawSpeed) - spec.extraDeceleration);
     const signedSpeed = mag === 0 ? 0 : sign * mag;
     const nextHC = (actor.system.handlingClass ?? 0) - hcDelta;
-    const nextHandling = hcDelta > 0 ? -6 : Math.max(-6, (actor.system.handling ?? 0) - spec.hazard);
+    const effectiveHazard = !spec.dropsToGround && !wasCollapsed && hover.plenumCollapsed ? Math.max(spec.hazard, 5) : spec.hazard;
+    const nextHandling = hcDelta > 0 ? -6 : Math.max(-6, (actor.system.handling ?? 0) - effectiveHazard);
     const patch = {
       "system.turnState.hover": replace(hover),
       "system.speed": signedSpeed,
@@ -329,7 +364,7 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
         && (!ubResult.expected || ((actor.system.armor?.underbody?.value ?? 0) === ubResult.expected.value && (actor.system.armor?.underbody?.metal ?? 0) === ubResult.expected.metal))
     );
     if (!saved.saved) throw new Error(`${actor.name}: emergency braking outcome was not saved.`);
-    return `${actor.name}: emergency ${mode} braking (-${spec.extraDeceleration} mph to ${Math.abs(signedSpeed)} mph, D${spec.hazard} hazard, ${skirtRoll} dmg to ${affected.join("/")} skirt${affected.length === 1 ? "" : "s"}${underbodyRoll ? `, ${underbodyRoll} dmg to underbody` : ""}${hover.plenumCollapsed ? "; plenum collapsed!" : ""}).`;
+    return `${actor.name}: emergency ${mode} braking (-${spec.extraDeceleration} mph to ${Math.abs(signedSpeed)} mph, D${effectiveHazard} hazard, ${skirtRoll} dmg to ${affected.join("/")} skirt${affected.length === 1 ? "" : "s"}${underbodyRoll ? `, ${underbodyRoll} dmg to underbody` : ""}${hover.plenumCollapsed ? `; plenum collapsed!${collapseImpactNote}` : ""}).`;
   }
 
   if (action === "hoverDamagePart") {

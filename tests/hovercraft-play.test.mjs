@@ -76,13 +76,36 @@ test("hoverVectorAccelerate updates speed, vector heading, side-thrust hazard an
     await command("next", craft, {});
   }
 
-  // Non-GM owner cannot forge facing or vectorHeading.
+  // Non-GM owner cannot forge facing or vectorHeading, and zero-acceleration thrust is refused.
   const playerUser = {id: "player1", isGM: false};
   craft.testUserPermission = () => true;
+  await assert.rejects(execute({action: "hoverVectorAccelerate", actorUuid: craft.uuid, payload: {phase: phaseKey(encounter()), acceleration: 0}}, playerUser), /positive acceleration/i);
   await assert.rejects(execute({action: "hoverVectorAccelerate", actorUuid: craft.uuid, payload: {phase: phaseKey(encounter()), acceleration: 5, vectorHeading: 180}}, playerUser), /Only the GM may override/i);
   await assert.rejects(execute({action: "hoverRotate", actorUuid: craft.uuid, payload: {phase: phaseKey(encounter()), angle: 30, facing: 180}}, playerUser), /Only the GM may override/i);
 
+  // Reverse vector acceleration fires along facing + 180° (decelerating when aligned with vector).
+  const revMsg = await command("hoverVectorAccelerate", craft, {acceleration: 10, reverse: true});
+  assert.match(revMsg, /backward thrust/i);
+  assert(craft.system.speed < 35);
+
+  // Fresh craft: player rotates 90° with no saved hover state -> initial vector (0°) is preserved, so next thrust is sideForward with D2 hazard!
+  await command("end", craft, {});
+  const {craft: drifter} = await makeHovercraft({name: "Drifter", speed: 30});
+  drifter.testUserPermission = () => true;
+  drifter.system.handling = 4;
+  await execute({action: "hoverRotate", actorUuid: drifter.uuid, payload: {phase: phaseKey(encounter()), angle: 90}}, playerUser);
+  assert.equal(drifter.system.turnState.hover.facing, 90);
+  assert.equal(drifter.system.turnState.hover.vectorHeading, 0);
+  const sideMsg = await execute({action: "hoverVectorAccelerate", actorUuid: drifter.uuid, payload: {phase: phaseKey(encounter()), acceleration: 10}}, playerUser);
+  assert.match(sideMsg, /sideForward thrust.*35 mph.*vector 30°.*D2/i);
+  assert.equal(drifter.system.handling, 0); // 4 - 2 (rotate) - 2 (side-thrust D2)
+
   // Turning ignition off or draining power refuses powered vector thrust.
+  for (let i = 0; i < 5; i++) {
+    await command("skipMovement", craft, {});
+    await command("skipMovement", drifter, {});
+    await command("next", craft, {});
+  }
   craft.system.ignition = {running: false};
   await assert.rejects(command("hoverVectorAccelerate", craft, {acceleration: 5}), /running operational power unit/i);
   craft.system.ignition = {running: true};
@@ -117,6 +140,12 @@ test("hoverRotate enforces vertical stabilizer 60+ mph speed gate and top armor 
   assert.match(fast, /D1/);
   assert.equal(craft.system.handling, 3);
   assert.equal(craft.system.turnState.hover.facing, 0);
+
+  // Depleting top armor deactivates the vertical stabilizer even before targeting it directly.
+  craft.system.armor.top.value = 0;
+  assert.equal(hoverManeuverModifier(craft), 0);
+  craft.system.armor.top.value = 10;
+  assert.equal(hoverManeuverModifier(craft), -1);
 
   // Destroying stabilizer removes bonus.
   await command("hoverDamagePart", craft, {part: "verticalStabilizer"});
@@ -154,13 +183,30 @@ test("hoverEmergencyBrake drags skirts or shuts off power, damaging skirts/under
   craft.system.ignition.running = true;
   await assert.rejects(command("speed", craft, {speed: 25}), /plenum chamber has collapsed/i);
 
-  // Reverse speed sign is preserved on emergency braking, and duplicate skirt positions are deduplicated.
+  // Reverse speed sign is preserved on emergency braking, and trailingAndAdjacent always damages all 3 geometric skirts.
   craft.system.speed = -20;
   const beforeRear = craft.system.turnState.hover.skirts.rear.value;
+  const beforeLeft = craft.system.turnState.hover.skirts.left.value;
+  const beforeRight = craft.system.turnState.hover.skirts.right.value;
   queueRolls(3);
-  await command("hoverEmergencyBrake", craft, {mode: "trailingAndAdjacent", skirts: ["rear", "rear"]});
+  await command("hoverEmergencyBrake", craft, {mode: "trailingAndAdjacent", trailingSkirt: "rear", skirts: ["rear"]});
   assert.equal(craft.system.speed, -10);
   assert.equal(craft.system.turnState.hover.skirts.rear.value, Math.max(0, beforeRear - 3));
+  assert.equal(craft.system.turnState.hover.skirts.left.value, Math.max(0, beforeLeft - 3));
+  assert.equal(craft.system.turnState.hover.skirts.right.value, Math.max(0, beforeRight - 3));
+
+  // Skirt-dragging that strips a second side triggers ground-impact damage (2d6 remaining skirts, 1d6 underbody).
+  await command("end", craft, {});
+  const {craft: fragile} = await makeHovercraft({name: "Fragile", speed: 40, armor: {underbody: 15}});
+  await command("hoverDamagePart", fragile, {part: "skirt", position: "left", damage: 20}); // 1st side gone
+  await command("hoverDamagePart", fragile, {part: "skirt", position: "rear", damage: 18}); // 2 DP left on rear
+  const frontBefore = fragile.system.turnState.hover.skirts.front.value;
+  queueRolls(4, 7, 5); // 1d6=4 strips rear (2nd side -> collapse), 2d6=7 ground drop to front/right, 1d6=5 to underbody
+  const collapseMsg = await command("hoverEmergencyBrake", fragile, {mode: "trailing", trailingSkirt: "rear"});
+  assert.match(collapseMsg, /plenum collapsed!.*ground drop: 7 dmg.*5 dmg to underbody/i);
+  assert.equal(fragile.system.turnState.hover.plenumCollapsed, true);
+  assert.equal(fragile.system.turnState.hover.skirts.front.value, Math.max(0, frontBefore - 7));
+  assert.equal(fragile.system.armor.underbody.value, 10);
 });
 
 test("hoverDamagePart handles thrust fan loss, lift fan plenum collapse and oversized vs small skirt loss", async () => {
@@ -240,7 +286,7 @@ test("hoverCrash, phase-5 turn end deceleration, encounter restart persistence a
   await advanceTurn();
   assert.equal(craft.system.speed, 30);
 
-  // Destroy a thrust fan (-1 HC) and lift fan -> plenum collapses; restart encounter and confirm both HC loss and plenum collapse persist.
+  // Destroy a thrust fan (-1 HC) and lift fan -> plenum collapses; confirm -30 mph/turn skid and restart persistence.
   const hcBefore = craft.system.handlingClass;
   await command("hoverDamagePart", craft, {part: "thrustFan", fanIndex: 0, roll: 6});
   await command("hoverDamagePart", craft, {part: "thrustFan", fanIndex: 0, roll: 6});
@@ -249,12 +295,30 @@ test("hoverCrash, phase-5 turn end deceleration, encounter restart persistence a
   await command("hoverDamagePart", craft, {part: "liftFan", roll: 6});
   await command("hoverDamagePart", craft, {part: "liftFan", roll: 6});
   assert.equal(craft.system.turnState.hover.plenumCollapsed, true);
+  craft.system.speed = 50;
+  await advanceTurn();
+  assert.equal(craft.system.speed, 20); // -30 mph collapsed plenum ground skid
   await command("end", craft, {});
   await command("start", craft, {});
   assert.equal(craft.system.handlingClass, hcBefore - 1);
   assert.equal(craft.system.turnState.hover.plenumCollapsed, true);
   assert.equal(craft.system.turnState.hover.liftFanAlive, false);
   assert.equal(craft.system.turnState.hover.thrustUsedTurn, undefined);
+
+  // All thrust fans lost (plenum intact) decelerates -5 mph/turn while hovering.
+  await command("end", craft, {});
+  const {craft: noFans} = await makeHovercraft({name: "Drifter2", thrustFans: 2, speed: 30});
+  await command("hoverDamagePart", noFans, {part: "thrustFan", fanIndex: 0, roll: 6});
+  await command("hoverDamagePart", noFans, {part: "thrustFan", fanIndex: 0, roll: 6});
+  await command("hoverDamagePart", noFans, {part: "thrustFan", fanIndex: 1, roll: 6});
+  await command("hoverDamagePart", noFans, {part: "thrustFan", fanIndex: 1, roll: 6});
+  assert.equal(noFans.system.turnState.hover.thrustFansAlive, 0);
+  for (let i = 0; i < 5; i++) {
+    await command("skipMovement", craft, {});
+    await command("skipMovement", noFans, {});
+    await command("next", noFans, {});
+  }
+  assert.equal(noFans.system.speed, 25);
 
   // Sheet status summary.
   const status = hoverSheetStatus(craft.system);
