@@ -29,6 +29,8 @@ test("the lower turret is the one the design does not name, and only it is limit
   assert.equal(turretBlockedEnd([mountItem("front",{popUp:true,turretRaised:false}),both[1]],bus,BACK_TURRET),"");
   assert.equal(turretBlockedEnd([mountItem("front",{popUp:true,turretRaised:true}),both[1]],bus,BACK_TURRET),"front");
   assert.equal(turretBlockedEnd([mountItem("front",{location:"cargo"}),both[1]],bus,BACK_TURRET),"");
+  // A destroyed higher turret still stands in the way.
+  assert.equal(turretBlockedEnd([mountItem("front",{durability:{value:0,max:3}}),both[1]],bus,BACK_TURRET),"front");
   // Other mounts and other vehicles are untouched.
   assert.equal(turretBlockedEnd(both,bus,"left"),"");assert.equal(turretBlockedEnd(both,{body:"van"},BACK_TURRET),"");
 });
