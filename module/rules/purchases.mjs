@@ -86,7 +86,7 @@ export function tireUnitProfile(design,spec={},{index=null,axle=null}={}) {
   const snowTire=Boolean(spec.snowTire??(spec.tire===undefined?design.snowTire:false));
   const refusal=tireOptionRefusal({tire,steelbelt,radial,offroad,slick,snowTire});
   if(refusal)throw new Error(refusal);
-  if(isDragRacer(body)&&slick&&(axle==="front"||(index!==null&&index<2)))throw new Error(FRONT_SLICK_REFUSAL);
+  if(isDragRacer(body)&&slick&&(frontDragster||axle==="front"||(index!==null&&index<2)))throw new Error(FRONT_SLICK_REFUSAL);
   const small=axle==="rear"&&isDragster(body)?false:frontDragster?true:isSmallWheel(body,index??(axle==="front"?0:2));
   // Buses and truck cabs use truck tires (Compendium 1990 pp. 60-61): their own prices, with steel belts and fireproofing only.
   const truck=isOversizedBody(body);

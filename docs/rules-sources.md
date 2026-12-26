@@ -14823,6 +14823,66 @@ against the scanned source pages in the external library on 2026-12-26.
   the hole's interior are counted (`holeOverlapSquares`), and 1d6 is rolled: a roll strictly lower than the count drops
   the vehicle in (over 6 squares covered falls in automatically). Falling halts movement at that pose so later hazards
   beyond it do not trigger, and the GM resolves the drop.
+- **Pool or pit edge (`pit`, Road Atlas 4, p. 50).** Exact counter-to-polygon area overlap is sampled continuously along
+  grounded vehicle movement (`pitOverlapFraction`, Sutherland-Hodgman clipping against the counter rectangle) and
+  resolved in path order. An immediate D1 Control Roll fires at the first sample after the start with positive overlap
+  at or below 50% (plunging in and halting on failure), and an automatic fall fires at the first sample exceeding 50%
+  overlap (if the vehicle started overlapping and remains overlapping on the move, it is checked again until clear).
+  When Road Atlases is allowed, both `hole` and `pit` are refused when walking a cycle.
+- **Shootable ceiling (`ceiling`, Road Atlas 3, p. 48).** Overhead Regions are passive to ground movement. The
+  `shootCeiling` command lets a direct-fire vehicle weapon shoot a 1-inch square inside a ceiling Region at +5 to hit,
+  enforcing walls, smoke/paint/gas clouds, vegetation (brush laser block and woods/brush penalties), and night/vision
+  modifiers (overhead shots clear ground counters below). A single attack dealing at least the Region's DP threshold
+  (default 5 DP) collapses debris for 1d6 damage queued onto every non-destroyed vehicle's top armor and every non-safe
+  exposed pedestrian overlapping that 1-inch square; the Region itself stays until the GM edits or removes it.
+- **Steep slope sideways check (`slope.steepSideways`, Road Atlas 4, p. 48).** An optional checkbox (off by default)
+  on the existing `slope` Region. When enabled and both Dueltrack and Road Atlases are allowed, a grounded vehicle that
+  reaches its end pose on that slope (without halting earlier) while turned more than 15 degrees away from straight up
+  or down makes an immediate Crash Table 1 roll.
+- **Declined from the road-atlas terrain list (`docs/guide-atlas-audit.md`).** Atlas 4 p. 48's arena-specific downhill
+  rolling damage table is declined because it replaces Classic roll damage for a single arena.
+
+Pure rules: `module/rules/atlas-terrain.mjs`, `module/rules/slope.mjs`. Service: `module/services/atlas-terrain.mjs`.
+Tests: `tests/atlas-terrain.test.mjs`.
+
+## Optional road-atlas scenario tools (issue #311)
+
+All four GM scenario tools below sit behind the same optional `Road Atlases (1987–1989)` publication setting
+(`publication-road-atlases`, off by default), are GM-only, and are completely inactive during encounters unless
+started explicitly by the GM. Every numeric table was verified against the scanned source pages in the external
+library on 2026-12-26; all names, civilian vehicle presets, and SVG road tiles are original to this project.
+
+- **Endless road and oncoming traffic generator (`atlasRoadSection`, Road Atlas 2, p. 27).** Rolls 2d6 for the next
+  road section (`2–3` sharp right, `4–5` right, `6–8` straight, `9–10` left, `11–12` sharp left), referencing five
+  original geometric SVG road-section tiles (`assets/road-straight.svg`, `assets/road-right.svg`,
+  `assets/road-sharp-right.svg`, `assets/road-left.svg`, `assets/road-sharp-left.svg`, recorded in `assets/SOURCES.md`).
+  Unless `withTraffic: false`, also rolls 2d6 for oncoming traffic (`2–9` none, `10` = 1 vehicle, `11` = 2 vehicles,
+  `12` = 3 vehicles) and 1d6 per oncoming vehicle (`1` compact, `2` midsize, `3` luxury, `4` van, `5` pickup,
+  `6` tractor-trailer rig) using original unarmed civilian presets (`CIVILIAN_TRAFFIC_PRESETS`).
+- **Reinforcement clock (`reinforcementClock`, Road Atlas 6, p. 46).** Defaults to the printed cadence: starting 30
+  turns (30 seconds) after the alarm, rolls 2d6 every 10 turns, adding `+1` per 10 turns elapsed since the alarm, and
+  arrives on `15+` (e.g., 30s -> `+3`, 40s -> `+4`, 120s -> `+12`). Configurable `delayTurns`, `intervalTurns`,
+  `bonusStepTurns`, and `target` parameters also cover the faster Atlas 6 p. 47 variant (every turn, `+1` per 5 turns,
+  arrives on `10+`). When active, checks run automatically and idempotently at due turn starts during `advancePhase`,
+  with manual `check`, `status`, and `stop` commands for the GM.
+- **Uncontrolled / bystander drivers (`bystanderDriver`, Road Atlas 4, p. 53).** *Edge-case reading (decided
+  2026-12-26 under Sacha's standing instruction):* the printed text misprints "one die" for a 2–12 table, so 2d6 is
+  rolled: `2–4` accelerate `+2.5 mph` (same direction, capped by the vehicle's top speed), `5–6` swerve right (same
+  speed), `7` brake `-10 mph` (same direction, floored at 0 mph), `8–9` swerve left (same speed), `10–11` continue
+  unchanged, `12` crew abandons vehicle (`turnState.bystanderAbandoned = true`, vehicle coasts uncontrolled).
+- **Optional event scoreboard (`eventScoreboard`, Road Atlas 1, p. 21; Road Atlas 3, p. 46).** Supports `joust`,
+  `tag`, and `custom` modes (absent/off by default).
+  - **Jousting (`mode: "joust"`, Atlas 1, p. 21):** `+50` kill, `+30` accepted surrender, `-2` leaving map/lane
+    boundaries, `-10` divider breach.
+  - **Tag (`mode: "tag"`, Atlas 3, p. 46):** Tracks the `"it"` participant. Damaging `"it"` with a weapon or hazard hit
+    from another participant transfers the `"it"` mark automatically when the hit resolves in `resolveQueueHead` (self-
+    damage and 0-damage armor-absorbed pedestrian hits do not transfer the mark). Calling `operation: "exit"` for the
+    participant currently marked `"it"` records them as the winner and ends the scoreboard.
+- **Declined from the road-atlas scenario list (`docs/guide-atlas-audit.md`).** Atlas 4 pp. 49–50's two-team batting
+  match is explicitly declined as too specialized.
+
+Pure rules: `module/rules/atlas-scenarios.mjs`. Service: `module/services/atlas-scenarios.mjs`.
+Tests: `tests/atlas-scenarios.test.mjs`.
 
 ## Lift-body drag racer and rail dragster (Issue #28, Track B slice 1)
 
@@ -14893,63 +14953,3 @@ Services & UI: `module/services/boarding.mjs`, `module/services/gameplay.mjs`,
 `module/data-models/records.mjs`, `module/sheets/record-sheet.mjs`,
 `templates/record-sheet.hbs`.
 Tests: `tests/drag-racing.test.mjs`, `tests/racing-bodies.test.mjs`.
-- **Pool or pit edge (`pit`, Road Atlas 4, p. 50).** Exact counter-to-polygon area overlap is sampled continuously along
-  grounded vehicle movement (`pitOverlapFraction`, Sutherland-Hodgman clipping against the counter rectangle) and
-  resolved in path order. An immediate D1 Control Roll fires at the first sample after the start with positive overlap
-  at or below 50% (plunging in and halting on failure), and an automatic fall fires at the first sample exceeding 50%
-  overlap (if the vehicle started overlapping and remains overlapping on the move, it is checked again until clear).
-  When Road Atlases is allowed, both `hole` and `pit` are refused when walking a cycle.
-- **Shootable ceiling (`ceiling`, Road Atlas 3, p. 48).** Overhead Regions are passive to ground movement. The
-  `shootCeiling` command lets a direct-fire vehicle weapon shoot a 1-inch square inside a ceiling Region at +5 to hit,
-  enforcing walls, smoke/paint/gas clouds, vegetation (brush laser block and woods/brush penalties), and night/vision
-  modifiers (overhead shots clear ground counters below). A single attack dealing at least the Region's DP threshold
-  (default 5 DP) collapses debris for 1d6 damage queued onto every non-destroyed vehicle's top armor and every non-safe
-  exposed pedestrian overlapping that 1-inch square; the Region itself stays until the GM edits or removes it.
-- **Steep slope sideways check (`slope.steepSideways`, Road Atlas 4, p. 48).** An optional checkbox (off by default)
-  on the existing `slope` Region. When enabled and both Dueltrack and Road Atlases are allowed, a grounded vehicle that
-  reaches its end pose on that slope (without halting earlier) while turned more than 15 degrees away from straight up
-  or down makes an immediate Crash Table 1 roll.
-- **Declined from the road-atlas terrain list (`docs/guide-atlas-audit.md`).** Atlas 4 p. 48's arena-specific downhill
-  rolling damage table is declined because it replaces Classic roll damage for a single arena.
-
-Pure rules: `module/rules/atlas-terrain.mjs`, `module/rules/slope.mjs`. Service: `module/services/atlas-terrain.mjs`.
-Tests: `tests/atlas-terrain.test.mjs`.
-
-## Optional road-atlas scenario tools (issue #311)
-
-All four GM scenario tools below sit behind the same optional `Road Atlases (1987–1989)` publication setting
-(`publication-road-atlases`, off by default), are GM-only, and are completely inactive during encounters unless
-started explicitly by the GM. Every numeric table was verified against the scanned source pages in the external
-library on 2026-12-26; all names, civilian vehicle presets, and SVG road tiles are original to this project.
-
-- **Endless road and oncoming traffic generator (`atlasRoadSection`, Road Atlas 2, p. 27).** Rolls 2d6 for the next
-  road section (`2–3` sharp right, `4–5` right, `6–8` straight, `9–10` left, `11–12` sharp left), referencing five
-  original geometric SVG road-section tiles (`assets/road-straight.svg`, `assets/road-right.svg`,
-  `assets/road-sharp-right.svg`, `assets/road-left.svg`, `assets/road-sharp-left.svg`, recorded in `assets/SOURCES.md`).
-  Unless `withTraffic: false`, also rolls 2d6 for oncoming traffic (`2–9` none, `10` = 1 vehicle, `11` = 2 vehicles,
-  `12` = 3 vehicles) and 1d6 per oncoming vehicle (`1` compact, `2` midsize, `3` luxury, `4` van, `5` pickup,
-  `6` tractor-trailer rig) using original unarmed civilian presets (`CIVILIAN_TRAFFIC_PRESETS`).
-- **Reinforcement clock (`reinforcementClock`, Road Atlas 6, p. 46).** Defaults to the printed cadence: starting 30
-  turns (30 seconds) after the alarm, rolls 2d6 every 10 turns, adding `+1` per 10 turns elapsed since the alarm, and
-  arrives on `15+` (e.g., 30s -> `+3`, 40s -> `+4`, 120s -> `+12`). Configurable `delayTurns`, `intervalTurns`,
-  `bonusStepTurns`, and `target` parameters also cover the faster Atlas 6 p. 47 variant (every turn, `+1` per 5 turns,
-  arrives on `10+`). When active, checks run automatically and idempotently at due turn starts during `advancePhase`,
-  with manual `check`, `status`, and `stop` commands for the GM.
-- **Uncontrolled / bystander drivers (`bystanderDriver`, Road Atlas 4, p. 53).** *Edge-case reading (decided
-  2026-12-26 under Sacha's standing instruction):* the printed text misprints "one die" for a 2–12 table, so 2d6 is
-  rolled: `2–4` accelerate `+2.5 mph` (same direction, capped by the vehicle's top speed), `5–6` swerve right (same
-  speed), `7` brake `-10 mph` (same direction, floored at 0 mph), `8–9` swerve left (same speed), `10–11` continue
-  unchanged, `12` crew abandons vehicle (`turnState.bystanderAbandoned = true`, vehicle coasts uncontrolled).
-- **Optional event scoreboard (`eventScoreboard`, Road Atlas 1, p. 21; Road Atlas 3, p. 46).** Supports `joust`,
-  `tag`, and `custom` modes (absent/off by default).
-  - **Jousting (`mode: "joust"`, Atlas 1, p. 21):** `+50` kill, `+30` accepted surrender, `-2` leaving map/lane
-    boundaries, `-10` divider breach.
-  - **Tag (`mode: "tag"`, Atlas 3, p. 46):** Tracks the `"it"` participant. Damaging `"it"` with a weapon or hazard hit
-    from another participant transfers the `"it"` mark automatically when the hit resolves in `resolveQueueHead` (self-
-    damage and 0-damage armor-absorbed pedestrian hits do not transfer the mark). Calling `operation: "exit"` for the
-    participant currently marked `"it"` records them as the winner and ends the scoreboard.
-- **Declined from the road-atlas scenario list (`docs/guide-atlas-audit.md`).** Atlas 4 pp. 49–50's two-team batting
-  match is explicitly declined as too specialized.
-
-Pure rules: `module/rules/atlas-scenarios.mjs`. Service: `module/services/atlas-scenarios.mjs`.
-Tests: `tests/atlas-scenarios.test.mjs`.
