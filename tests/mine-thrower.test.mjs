@@ -121,6 +121,37 @@ test("in play napalm mines that go off against a vehicle carry their fire",async
   assert.deepEqual([hit.napalm,hit.fireModifier,hit.burnDuration],[true,4,3]);
 });
 
+test("in play napalm mines that go off at a tire set the vehicle alight once, unless its armor and tires are fireproof",async()=>{
+  for(const [design,alight] of [[{},true],[{armorType:"fireproof"},true],[{armorType:"fireproof",tireFireproof:true},false]]) {
+    resetGameplay();
+    const f=await range("mineThrowerNapalmMines",950);Object.assign(f.b.system.design,design);dice([1]);
+    const before=f.b.system.tires[0].value;
+    await f.car(9,{targetType:"tire",tire:0});
+    // The fire's write saves, then its answer is lost: the retry adds nothing.
+    const update=f.b.update;let armed=alight;
+    f.b.update=async function(patch,...rest) {
+      const result=await update.call(this,patch,...rest);
+      if(armed&&patch["system.turnState.fireEffects"]){armed=false;throw new Error("answer lost");}
+      return result;
+    };
+    if(alight)await assert.rejects(command("next"),/answer lost/);
+    await command("next");
+    assert.ok(f.b.system.tires[0].value<before);
+    assert.equal(encounter().pending.length,0);
+    assert.deepEqual(f.b.system.turnState.fireEffects??[],alight?[{modifier:4,expires:4}]:[]);
+  }
+});
+
+test("in play thrown mines that miss a vehicle are spent and roll for nothing more",async()=>{
+  const f=await range("mineThrower",950);dice([1]);
+  const weapon=f.a.items.contents.find(item=>item.system.thrownField),rounds=weapon.system.ammunition.value,report=String(await f.car(0));
+  assert.match(report,/miss/i);
+  assert.doesNotMatch(report,/go off/);
+  assert.equal(weapon.system.ammunition.value,rounds-1);
+  assert.equal(encounter().pending.length,0);
+  assert.deepEqual(f.countersOf(),[]);
+});
+
 test("in play a car that drives over the thrown counter sets the mines off like any other mines",async()=>{
   for(const [preset,underbody] of [["mineThrower",/underbody 2d6 /],["mineThrowerImproved",/underbody 2d6\+3 /]]) {
     resetGameplay();

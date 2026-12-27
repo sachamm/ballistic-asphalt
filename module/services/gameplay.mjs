@@ -2802,11 +2802,23 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
       onLoss:hit.onLoss??null,inherit:hit.inherit!==false,surface:hit.surface??null,...(hit.aloft?{aloft:true}:{})}),Boolean(hazard));
   return `${actor.name}: ${shell.report}${control ? " "+control : ""}`;
 }
+// Napalm mines thrown at a tire (Compendium 1990 pp. 77, 81) set the vehicle alight as they do anywhere else on it. The
+// fire is a step of its own after the tire's, so a retry never adds it twice.
+async function napalmTireFire(actor,hit,state,progress) {
+  const design=actor.system.design,step="tireFire";
+  if(!hit.napalm||!fireTakes(hit,{armorType:design.armorType,tireFireproof:allTires(design,"tireFireproof")}))return "";
+  const expires=state.turn+(hit.burnDuration??0),read=a=>a.system.turnState?.fireEffects??[];
+  if(stepDone(actor,progress,step)===undefined)await stepUpdate(actor,progress,step,{"system.turnState.fireEffects":[...read(actor),{modifier:hit.fireModifier,expires}]},`${actor.name}: the napalm's fire`,{},progress?stepBase(actor,read):null);
+  return `napalm fire modifier +${hit.fireModifier} through turn ${expires}`;
+}
 async function damagePastShell(actor, hit, state, prepared, progress=null) {
   if (hit.interior === true) return damageInterior(actor, hit, progress);
   // A hit that harms only people and tires (Compendium 1990 p. 76) does nothing to anything but a tire or a cycle's own body.
   if (hit.softOnly && hit.tire === undefined && (hit.sidecar === true || hit.bedBox === true || hit.turret || hit.searchlight || hit.rack || hit.station || hit.carrier || hit.pod || !isCycleBody(actor.system.design.body) || !["front", "rear", "left", "right"].includes(hit.side ?? "front"))) return `${actor.name}: ${SOFT_NOTHING}; nothing is damaged.`;
-  if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state, progress);
+  if (hit.tire !== undefined) {
+    const report=await damageTireIndex(actor,hit.tire,hit,state,progress),fire=await napalmTireFire(actor,hit,state,progress);
+    return fire?`${report}; ${fire}`:report;
+  }
   if (hit.directItemId) {
     const report = await damageDirectWeapon(actor, hit, progress, state);
     await settleDependents(actor);

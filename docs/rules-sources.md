@@ -14379,7 +14379,8 @@ The others are decided December 25, 2026, under Sacha's standing instruction to 
 an aimed shot. If it hits, the mines go off on a 1 or 2 on one die; otherwise they do nothing. The shot is spent
 either way. Decided under the same standing instruction:
 - The page does not say what the mines damage. They do a mine's own damage to the part aimed at: its underbody damage
-  to the side struck, or its tire damage to a tire that was aimed at. They also have a mine's burst and fire.
+  to the side struck, or its tire damage to a tire that was aimed at. They also have a mine's burst and fire; napalm
+  that goes off at a tire sets the vehicle alight unless its armor and its tires are both fireproof.
 - The 2-inch reach holds for a vehicle as for a square.
 - A miss, or mines that do not go off, lay no counter.
 
