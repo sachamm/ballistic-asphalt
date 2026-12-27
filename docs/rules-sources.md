@@ -12384,9 +12384,17 @@ Source: Compendium, second edition (1990), p. 85. Each number was read from the 
   build error. The two hubs of a wheel may carry different points. A cloud that surrounds the wheel meets the
   first hub that still has armor.
 
+**Metal hubs, added December 26, 2026.** The page has hubs match the vehicle's armor as wheel shrouds do, and shrouds may
+be metal (p. 87).
+- *Decided under the same standing instruction.* A hub is all plastic or all metal. A metal one needs metal armor
+  somewhere on the vehicle, and takes its finish's price factor and metal's weight factor. The 40 lb limit then
+  allows two points.
+- Its metal stops damage and wears away as a vehicle's metal armor does. It is repaired at metal's price. Changing the
+  metal finish needs it taken off first; changing the plastic type does not.
+- Changing a hub between plastic and metal is a new hub at full price.
+
 **Not built.**
 - Hubs on a trike's single wheel and on sidecars.
-- Metal hub armor.
 - Dummy hubs and dummy wheel shrouds (p. 86) were added later: see "Decoy wheel shrouds and hubs" below.
 
 Saved worlds are unchanged: a hub is a new item kind, and a tire hit on a vehicle without one is worked out and

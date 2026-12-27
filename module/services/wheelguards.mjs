@@ -7,7 +7,7 @@ import {reasonedError,gmNotice,failureText} from "./gm-notice.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {itemChange} from "./component-hits.mjs";
 import {SOFT_NOTHING} from "../rules/soft-targets.mjs";
-import {hubForTire,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
+import {hubForTire,hubFaces,hubIntercept,isMetalHub} from "../rules/armored-hubs.mjs";
 import {startCrewOperation,mechanismWrite} from "./crew-operation.mjs";
 
 const clearOperation=()=>new foundry.data.operators.ForcedReplacement({});
@@ -126,9 +126,11 @@ export async function interceptHub(actor,index,hit,roll) {
   const dice=(await roll("1d6")).total;
   if(!hubIntercept(dice))return {amount:hit.amount,summary:`hub bypassed (${dice})`};
   if(hub.system.guardFake)return {amount:hit.amount,summary:`decoy hub destroyed (${dice}), nothing stopped`,hub:itemChange(hub.id,{"system.guardArmor.value":0,"system.durability.value":0})};
-  if(hit.softOnly)return {amount:0,summary:`hub intercepted (${dice}); ${SOFT_NOTHING}`,hub:itemChange(hub.id,{"system.guardArmor.value":hub.system.guardArmor.value,"system.durability.value":hub.system.durability.value})};
-  const data=hub.system,result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:0,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),burst:hit.burst,fireproofLess:fireproofLessFor(hit,data.armorType)});
-  return {amount:result.remaining,summary:`hub intercepted (${dice}), absorbed ${result.absorbed}`,hub:itemChange(hub.id,{"system.guardArmor.value":result.plastic,"system.durability.value":result.plastic>0?1:0})};
+  const data=hub.system,metal=isMetalHub(hub);
+  if(hit.softOnly)return {amount:0,summary:`hub intercepted (${dice}); ${SOFT_NOTHING}`,hub:itemChange(hub.id,{"system.guardArmor.value":data.guardArmor.value,"system.durability.value":data.durability.value})};
+  // A metal hub (p. 85, as p. 87's metal wheelguards) stops damage as the vehicle's metal armor does and wears by its dice.
+  const result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:metal?data.guardMetal.value:0,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),burst:hit.burst,fireproofLess:fireproofLessFor(hit,data.armorType),...(metal?{metalReflective:reflectiveMetal(sectionMetalFinish(actor.system.design,"body")),dice:hit.dice??[],metalLossFrom:hit.metalLossFrom??0}:{})});
+  return {amount:result.remaining,summary:`hub intercepted (${dice}), absorbed ${result.absorbed}`,hub:itemChange(hub.id,{"system.guardArmor.value":result.plastic,...(metal?{"system.guardMetal.value":result.metal}:{}),"system.durability.value":result.plastic+result.metal>0?1:0})};
 }
 
 export async function burnWheelguards(actor) {

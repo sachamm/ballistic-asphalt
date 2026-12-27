@@ -63,6 +63,10 @@
   fittings to design and campaign purchases. Diver sleds use the personal
   equipment list (#27, #28).
 
+- Mounts and fittings from the 1990 Compendium (`#27`):
+  - Metal hubs (p. 85): on a vehicle with metal armor, up to two points of
+    metal on a wheel's outside.
+
 - Radar-seeking rockets from the 1990 Compendium (p. 83; `#27`): any rocket
   weapon, joined to a radar detector and switched on, fires by itself at a
   radar source in its arc, incoming radar-guided missiles included.

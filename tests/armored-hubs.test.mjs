@@ -4,7 +4,8 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {construction} from "../module/rules/construction.mjs";
 import {ARMOR} from "../module/rules/armor-types.mjs";
-import {HUB_SOURCE,HUB_KIND,HUB_COST,HUB_WEIGHT,HUB_WEIGHT_LIMIT,HUB_INTERCEPTION,hubSide,hubPositions,hubMaxPoints,hubConstruction,hubForTire,hubTireIndex,hubFaces,hubIntercept,hubErrors,hubRows,workingHubs} from "../module/rules/armored-hubs.mjs";
+import {HUB_SOURCE,HUB_KIND,HUB_COST,HUB_WEIGHT,HUB_WEIGHT_LIMIT,HUB_INTERCEPTION,hubSide,hubPositions,hubMaxPoints,hubConstruction,hubForTire,hubTireIndex,hubFaces,hubIntercept,hubErrors,hubRows,metalHubMax,workingHubs} from "../module/rules/armored-hubs.mjs";
+import {metalFactors} from "../module/rules/metal-finish.mjs";
 import {armorTypeChangePlan} from "../module/rules/armor-type-change.mjs";
 import {STATUS_KINDS} from "../module/rules/equipment.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
@@ -240,4 +241,60 @@ test("a cycle is built with hubs in pairs, and priced for each",()=>{
   assert.deepEqual([paired.cost-plain.cost,paired.weight-plain.weight],[60,24]);
   assert.ok(!paired.errors.some(error=>/hub/.test(error)),paired.errors.join("; "));
   assert.ok(single.errors.some(error=>/needs an armored hub on each side/.test(error)));
+});
+
+// Metal hubs (p. 85: hubs match the car's armor as wheelguards do; p. 87: metal at metal armor's cost and weight).
+const steel=(corner,points,extra={})=>hub(corner,0,{guardArmor:{value:0,max:0},guardMetal:{value:points,max:points},...extra});
+test("a metal hub takes metal armor's price and weight, so two points at most, and needs metal armor on the vehicle",()=>{
+  assert.deepEqual(hubConstruction(car,steel("front-left",2)),{weight:40,cost:20*metalFactors("plain")[0]});
+  assert.deepEqual(hubConstruction({...car,metalFinish:"reflective"},steel("front-left",1)),{weight:20,cost:10*metalFactors("reflective")[0]});
+  assert.throws(()=>hubConstruction(car,steel("front-left",3)),/exceeds its 40 lb limit/);
+  assert.throws(()=>hubConstruction(car,steel("front-left",1,{guardArmor:{value:1,max:1}})),/plastic or metal, not both/);
+  assert.deepEqual(hubConstruction({...car,armorType:"fireproof"},steel("front-left",1)).weight,20,"the plastic type does not matter to it");
+  assert.equal(metalHubMax(car),2);
+  assert.deepEqual(hubRows(car,[steel("front-left",2,{guardMetal:{value:1,max:2}})])[0],{corner:"front-left",decoy:false,fitted:2,left:1,max:10,metal:true});
+  assert.deepEqual(workingHubs([steel("front-left",2),steel("front-right",2,{guardMetal:{value:0,max:2}})]).map(item=>item.id),["hub-front-left"]);
+  const design={body:"midsize",armor:{front:5,rear:5,left:5,right:5,top:5,underbody:5}};
+  assert.match(construction({...design,items:[steel("front-left",1)]}).errors.join(),/Metal hubs require metal armor/);
+  const clad={...design,metal:{front:1,rear:0,left:0,right:0,top:0,underbody:0}},bare=construction(clad),fitted=construction({...clad,items:[steel("front-left",2)]});
+  assert.deepEqual([fitted.weight-bare.weight,fitted.cost-bare.cost],[40,20*metalFactors("plain")[0]]);
+  assert.doesNotMatch(fitted.errors.join(),/hub/i);
+});
+
+test("in play a metal hub stops damage and loses a point only for each 6 on the damage dice",async()=>{
+  const f=await range(4);allow();
+  await command("end");
+  assert.match(String(await command("configureWheelHub",f.b,{corner:"front-left",points:2,metal:true})),/metal hub on front-left, 2 points\./);
+  const fitted=f.hub();
+  assert.deepEqual([fitted.system.guardArmor,fitted.system.guardMetal],[{value:0,max:0},{value:2,max:2}]);
+  await command("start");dice(4);
+  assert.match(await f.fire(),/hub intercepted \(4\), absorbed 2/);
+  assert.deepEqual([fitted.system.guardMetal.value,fitted.system.durability.value,f.b.system.tires[0].value],[2,1,8],"no 6 was rolled");
+  assert.equal(fitted.system.guardArmor.value,0);
+  // A worn metal hub changed to plastic is a new, whole one; the metal is gone.
+  await command("end");
+  fitted.system.guardMetal.value=1;
+  await command("configureWheelHub",f.b,{corner:"front-left",points:3});
+  assert.deepEqual([fitted.system.guardArmor,fitted.system.guardMetal],[{value:3,max:3},{value:0,max:0}]);
+});
+
+test("in play a metal hub loses a point to a 6 and stops nothing once gone",async()=>{
+  const f=await range(4);allow();
+  await command("end");
+  await command("configureWheelHub",f.b,{corner:"front-left",points:1,metal:true});
+  await command("start");
+  const gunItem=game.actors.find(actor=>actor.name==="Shooter").items.contents[0];gunItem.system.damage="2d6";
+  // 2d6 hits on 12 and does 12: two sixes.
+  globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){this.dice=/d/.test(this.formula)?[{results:(this.formula==="2d6"?[6,6]:[1]).map(result=>({result,active:true}))}]:[];this.total=this.dice.length?this.dice[0].results.reduce((sum,die)=>sum+die.result,0):Number(this.formula);return this;}};
+  assert.match(await f.fire(),/hub intercepted \(1\), absorbed 1/);
+  assert.deepEqual([f.hub().system.guardMetal.value,f.hub().system.durability.value],[0,0]);
+});
+
+test("a metal hub shares the metal finish, not the plastic type, when the vehicle's armor is changed",()=>{
+  const armor=Object.fromEntries(["front","rear","left","right","top","underbody"].map(face=>[face,{value:5,max:5,metal:1,metalMax:1}])),design={body:"midsize",wheels:4,armorType:"plastic",metalFinish:"plain"};
+  const plan=(layer,armorType,items)=>armorTypeChangePlan({design,layer,armorType,armor,items});
+  assert.throws(()=>plan("metal","reflective",[steel("front-left",1)]),/hubs.*with metal armor share/);
+  assert.ok(plan("metal","reflective",[hub("front-left",1)]));
+  assert.throws(()=>plan("plastic","fireproof",[hub("front-left",1)]),/Armored hubs share/);
+  assert.ok(plan("plastic","fireproof",[steel("front-left",1)]));
 });

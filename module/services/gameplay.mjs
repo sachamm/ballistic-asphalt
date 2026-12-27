@@ -100,7 +100,7 @@ import {SLICK_SOURCE,slickDamage,slickFieldHazard,slickSlip} from "../rules/raci
 import {aimingBonus,volleyAimingBonuses,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts,CUTTER_RAMPLATE_REFUSAL,cutterWithRamplate,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,droppedFieldKind,droppedFieldSize,linkedWeapons,installedWorking,beamPowerWorking,beamPowerRefusal,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignTurretGunner,assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,configureComponentArmor,configureFireInsulation,configureWheelHub,configureLaserGuidance,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
 import {componentArmorShield,componentArmorSplit} from "../rules/component-armor.mjs";
-import {workingHubs,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
+import {workingHubs,hubFaces,hubIntercept,isMetalHub} from "../rules/armored-hubs.mjs";
 import {attachedWebIds,beamContacts,cycleSideBeam,exposedWheel,laserWeb,lightChecks,struckLocation,webWeapons,wiredContact,screenedHits,hasWebResponse} from "../rules/laser-web.mjs";
 import {antiTheft,checkAlarm} from "../rules/anti-theft.mjs";
 import {bumperShots,bumperTrigger,checkBumper} from "../rules/bumper-trigger.mjs";
@@ -1673,7 +1673,7 @@ async function engulfVehicle(actor,effect,state,{control,heading,inherit,at,onLo
     reports.push(`${actor.name}, tire ${index+1}: ${effect.label??"flame"} ${rollReport(effect.engulf,result)}${amount-through.tire?`, ${amount-through.tire} stopped by its ${stopped.join(" and ")}`:""}${lost.length?`, its decoy ${lost.map(item=>item.system.kind==="wheelguard"?"shroud":"hub").join(" and ")} destroyed`:""}; ${before-tire.value} damage`);
   }
   const scorched=tireFireChanges(actor.system,tires.flatMap((tire,index)=>tire.value<actor.system.tires[index].value?[index]:[]),{modifier:effect.fireModifier,expires:state.turn+(effect.burnDuration??0)},{bodyFire:false});
-  const items=[...changed].map(id=>{const item=actor.items.get(id),left=armorLeft.get(id);return itemChange(id,{"system.guardArmor.value":left.plastic,...(item.system.kind==="wheelguard"?{"system.guardMetal.value":left.metal}:{}),"system.durability.value":left.plastic+left.metal>0?1:0});});
+  const items=[...changed].map(id=>{const item=actor.items.get(id),left=armorLeft.get(id);return itemChange(id,{"system.guardArmor.value":left.plastic,...(item.system.kind==="wheelguard"||isMetalHub(item)?{"system.guardMetal.value":left.metal}:{}),"system.durability.value":left.plastic+left.metal>0?1:0});});
   reports.push(...await updateTires(actor,tires,state,heading,{control,onLoss,inherit,hit:{progress:null,items,value:{},effects:scorched}}));
   if(changed.size)await settleExternalWebs(actor);
   // Every facing is rolled first: the fire modifier goes on the weakest facing that takes damage.
@@ -2728,7 +2728,7 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
   } else {
     const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
     // Field audit, inputs read before the interception roll: tires, handling, HC, refresh fields, design, active suspension and working shrouds.
-    const found=progress?stepBase(actor,a=>({tires:a.system.tires,hc:[a.system.handling,a.system.handlingClass],refresh:handlingEquipmentFields(a,operationalItems(a)),design:a.system.design,suspension:tireOptions(a).activeSuspension,guards:workingWheelguards(a.items.contents).map(item=>[item.id,item.system.guardCorner,item.system.guardArmor,item.system.guardMetal,item.system.armorType,guardPair(item)]),...(hubs=>hubs.length?{hubs}:{})(workingHubs(a.items.contents).filter(item=>!item.system.onSidecar).map(item=>[item.id,item.system.guardCorner,item.system.guardArmor,hubTireIndex(a.system.tires,item.system.guardCorner),item.system.armorType]))})):null;
+    const found=progress?stepBase(actor,a=>({tires:a.system.tires,hc:[a.system.handling,a.system.handlingClass],refresh:handlingEquipmentFields(a,operationalItems(a)),design:a.system.design,suspension:tireOptions(a).activeSuspension,guards:workingWheelguards(a.items.contents).map(item=>[item.id,item.system.guardCorner,item.system.guardArmor,item.system.guardMetal,item.system.armorType,guardPair(item)]),...(hubs=>hubs.length?{hubs}:{})(workingHubs(a.items.contents).filter(item=>!item.system.onSidecar).map(item=>[item.id,item.system.guardCorner,item.system.guardArmor,hubTireIndex(a.system.tires,item.system.guardCorner),item.system.armorType,...(isMetalHub(item)?[item.system.guardMetal]:[])]))})):null;
     const dice=stepDice(progress,"tire",roll);
     // A mine's tire damage is never intercepted by a wheelguard, as for contact mines (damageTires).
     intercepted=hit.mine?{amount,summary:""}:await interceptWheelguard(actor,tireIndex,{...hit,amount},dice);
@@ -2745,7 +2745,7 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
     // The plan names the tire and shroud it changes, before and after, so a retry finding either changed stops.
     const shroud=intercepted.guard?actor.items.get(intercepted.guard._id):null,armorOf=system=>({plastic:system.guardArmor.value,metal:system.guardMetal.value});
     const hubItem=intercepted.hub?actor.items.get(intercepted.hub._id):null;
-    const plan={tire:{index:tireIndex,corner:tires[tireIndex].corner,before,after:tires[tireIndex].value},guard:shroud?{id:shroud.id,before:armorOf(shroud.system),after:armorOf(intercepted.guard.system)}:null,...(hubItem?{hub:{id:hubItem.id,before:{plastic:hubItem.system.guardArmor.value},after:{plastic:intercepted.hub.system.guardArmor.value}}}:{})};
+    const plan={tire:{index:tireIndex,corner:tires[tireIndex].corner,before,after:tires[tireIndex].value},guard:shroud?{id:shroud.id,before:armorOf(shroud.system),after:armorOf(intercepted.guard.system)}:null,...(hubItem?{hub:{id:hubItem.id,before:isMetalHub(hubItem)?armorOf(hubItem.system):{plastic:hubItem.system.guardArmor.value},after:isMetalHub(hubItem)?{plastic:intercepted.hub.system.guardArmor.value,metal:intercepted.hub.system.guardMetal?.value??hubItem.system.guardMetal.value}:{plastic:intercepted.hub.system.guardArmor.value}}}:{})};
     tireReports=await updateTires(actor,tires,state,hit.travelHeading,{onLoss:hit.onLoss,at:hit.controlAt??null,inherit:hit.inherit!==false,hit:{progress,found,effects,items:[intercepted.guard,intercepted.hub].filter(Boolean),value:{amount:intercepted.amount,summary:intercepted.summary,...plan}}});
   }
   if(intercepted.guard||intercepted.hub)await settleExternalWebs(actor);

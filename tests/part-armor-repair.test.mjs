@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,gun,command,gm} from "./support/gameplay-fixture.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {partArmorRepair,repairablePartArmorTargets} from "../module/rules/part-armor-repair.mjs";
+import {metalRepairMultiplier} from "../module/rules/metal-finish.mjs";
 import {serviceBlocker} from "../module/rules/service-readiness.mjs";
 beforeEach(()=>{resetGameplay();ui.notifications.warn=()=>{};const get=game.settings.get;game.settings.get=(scope,key)=>key==="publication-compendium-2e-1990"?true:get(scope,key);});
 
@@ -107,4 +108,15 @@ test("a pending launcher replacement cannot consume funds for armor it would ove
   await assert.rejects(command("service",a,order),/pending launcher/);
   assert.equal(fundsBalance(a.system.service),2000);
   assert.equal(weapon.system.componentArmor.value,1);
+});
+
+test("a metal hub is mended at the metal finish's price",async()=>{
+  const {a,hub,mech}=await outfitted();
+  await hub.update({"system.guardArmor":{value:0,max:0},"system.guardMetal":{value:0,max:2},"system.durability.value":0});
+  assert.ok(repairablePartArmorTargets(a.items.contents).some(target=>target.value===`part:${hub.id}:hub`));
+  const plan=partArmorRepair(a.items.contents,a.system.design,`part:${hub.id}:hub`);
+  assert.deepEqual([plan.resource,plan.multiplier],[{value:0,max:2},metalRepairMultiplier("plain")]);
+  assert.equal(partArmorRepair(a.items.contents,{...a.system.design,metalFinish:"reflective"},`part:${hub.id}:hub`).multiplier,metalRepairMultiplier("reflective"));
+  await command("service",a,{...mech,operation:"repair",target:`part:${hub.id}:hub`});
+  assert.deepEqual([hub.system.guardMetal.value,hub.system.guardArmor.value,hub.system.durability.value],[2,0,1]);
 });

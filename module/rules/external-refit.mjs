@@ -3,7 +3,7 @@
 // particular part are billable. Removing a part cannot pay for new armor.
 import {FOIL_KIND,foilJob,fittedFoils} from "./oversized-foils.mjs";
 import {ARMOR} from "./armor-types.mjs";
-import {HUB_KIND,HUB_SOURCE,hubConstruction,hubPositions,installedHubs} from "./armored-hubs.mjs";
+import {HUB_KIND,HUB_SOURCE,hubArmor,hubConstruction,hubPositions,installedHubs,isMetalHub} from "./armored-hubs.mjs";
 import {DECOY_GUARD} from "./wheelguards.mjs";
 import {POD_KIND,POD_SOURCE,POD_SIDES,POD_TOP,POD_MOUNTS,POD_ARMOR_MAX,POD_ARMOR_COST,POD_EJECTOR_COST,
   podConstruction,podWorking,podOn,podWeapons,installedPods,workingPodOn} from "./weapon-pods.mjs";
@@ -21,7 +21,7 @@ const layer=(max,old)=>({max,value:Math.min(max,(old?.value??0)+increase(max,old
 const hubs=items=>installedHubs(items).filter(item=>!item.system.onSidecar);
 const slot=data=>{
   if(data.kind===FOIL_KIND)return [data.kind,data.foilNumber,data.foilArmor.max];
-  if(data.kind===HUB_KIND)return [data.kind,data.guardCorner,Boolean(data.guardFake),data.armorType,data.guardArmor.max];
+  if(data.kind===HUB_KIND)return [data.kind,data.guardCorner,Boolean(data.guardFake),...(isMetalHub(data)?["metal",data.guardMetal.max]:[data.armorType,data.guardArmor.max])];
   if(data.kind===POD_KIND)return [data.kind,data.mount,data.capacity,Boolean(data.rocketOnly),Boolean(data.ejector),data.guardArmor?.max??0];
   return [data.kind,data.capacity,...CARRIER_FACES.map(face=>carrierArmorMax(data,face))];
 };
@@ -37,7 +37,7 @@ function fitting(old,name,system,source) {
 }
 
 function hubJob(items,design,order,job) {
-  const corner=choice(order.corner,hubPositions(design),"wheel position"),decoy=order.decoy===true;
+  const corner=choice(order.corner,hubPositions(design),"wheel position"),decoy=order.decoy===true,metal=!decoy&&order.metal===true;
   const points=decoy?1:finite(order.points,"Hub armor points",{min:0,integer:true});
   const find=position=>hubs(items).find(hub=>hub.system.guardCorner===position);
   // A cycle needs both sides. Buy a matching pair initially, then adjust each independently.
@@ -48,14 +48,15 @@ function hubJob(items,design,order,job) {
   for(const position of positions) {
     const old=find(position),prior=old?.system;
     if(!points){if(old)job.remove(old);continue;}
-    const kept=prior&&Boolean(prior.guardFake)===decoy&&(!decoy||prior.guardArmor.value>0);
-    if(kept&&prior.guardArmor.max===points)continue;
+    // Plastic changed for metal, or the reverse, is a new hub and whole.
+    const kept=prior&&Boolean(prior.guardFake)===decoy&&isMetalHub(prior)===metal&&(!decoy||prior.guardArmor.value>0);
+    if(kept&&hubArmor(prior).max===points)continue;
     const source=decoy?DECOY_GUARD.source:HUB_SOURCE;
-    const guardArmor=layer(points,kept?prior.guardArmor:null);
+    const fresh=layer(points,kept?hubArmor(prior):null),none={value:0,max:0};
     const data={kind:HUB_KIND,guardCorner:position,armorType:design.armorType,guardConfigured:true,guardFake:decoy,
-      guardArmor,durability:{value:guardArmor.value?1:0,max:1}};
+      guardArmor:metal?none:fresh,...(metal||prior&&isMetalHub(prior)?{guardMetal:metal?fresh:none}:{}),durability:{value:fresh.value?1:0,max:1}};
     const price=value=>hubConstruction(design,value,ARMOR[design.armorType]).cost;
-    const name=`${decoy?"Decoy":"Armored"} hub (${position})`;
+    const name=`${decoy?"Decoy":metal?"Metal":"Armored"} hub (${position})`;
     job.fit(fitting(old,name,data,source),increase(price(data),kept?price(prior):0),source);
   }
 }

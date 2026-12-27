@@ -6,7 +6,8 @@
 // armor's repair multiplier, a third off for the owner's own mechanic.
 //
 // Readings (2026-12-25, under Sacha's standing instruction to follow our recommendation on edge cases):
-// - An armored hub carries the vehicle's armor type (p. 85), so it takes that type's repair multiplier. Component armor,
+// - An armored hub carries the vehicle's armor type (p. 85), so it takes that type's repair multiplier, or for a metal
+//   hub the multiplier of the vehicle's metal finish. Component armor,
 //   pod armor and carrier armor are priced on their pages as plain armor of their own, so their multiplier is 1.
 // - Linked weapons share space, but each weapon takes damage and receives repairs independently.
 // - A decoy hub carries no armor and a pod torn off the vehicle is not on it, so neither is repaired.
@@ -14,7 +15,8 @@
 // Pure helpers only.
 import {ARMOR_REPAIR_MULTIPLIERS} from "./maintenance.mjs";
 import {componentArmorFitted,componentArmorLeft,componentArmorFits} from "./component-armor.mjs";
-import {HUB_KIND} from "./armored-hubs.mjs";
+import {HUB_KIND,hubArmor,hubArmorPath,isMetalHub} from "./armored-hubs.mjs";
+import {metalRepairMultiplier,sectionMetalFinish} from "./metal-finish.mjs";
 import {POD_KIND,podWorking} from "./weapon-pods.mjs";
 import {CARRIER_FACES,CARRIER_KIND,carrierArmor,carrierArmorMax} from "./car-top-carrier.mjs";
 
@@ -43,12 +45,12 @@ export function partArmorRepair(items,design,target) {
   if(kind==="hub") {
     if(record.kind!==HUB_KIND)throw new Error("Choose an armored hub.");
     if(record.guardFake===true)throw new Error("A decoy hub has no armor to repair; take it off and fit a new one.");
-    const max=Number(record.guardArmor?.max)||0;
+    const armor=hubArmor(record),max=Number(armor.max)||0;
     if(max<=0)throw new Error(`${name} has no armor.`);
-    const multiplier=ARMOR_REPAIR_MULTIPLIERS[record.armorType??design?.armorType??"plastic"];
+    const multiplier=isMetalHub(record)?metalRepairMultiplier(sectionMetalFinish(design,"body")):ARMOR_REPAIR_MULTIPLIERS[record.armorType??design?.armorType??"plastic"];
     if(!multiplier)throw new Error("This armor type has no repair price.");
-    return {item,kind,resource:{value:Math.min(max,Number(record.guardArmor?.value)||0),max},multiplier,label:`${name}: armor`,
-      patches:value=>[{_id:idOf(item),"system.guardArmor.value":value,"system.durability.value":value>0?1:0}]};
+    return {item,kind,resource:{value:Math.min(max,Number(armor.value)||0),max},multiplier,label:`${name}: armor`,
+      patches:value=>[{_id:idOf(item),[`${hubArmorPath(record)}.value`]:value,"system.durability.value":value>0?1:0}]};
   }
   if(kind==="pod") {
     if(record.kind!==POD_KIND)throw new Error("Choose a weapon pod.");
@@ -75,7 +77,7 @@ export function repairablePartArmorTargets(items) {
     if(componentArmorFits(item)&&componentArmorFitted(record)) {
       targets.push({value:`part:${idOf(item)}:component`,label:`${name} · component armor (${componentArmorLeft(record)}/${componentArmorFitted(record)})`});
     }
-    if(record.kind===HUB_KIND&&record.guardFake!==true&&(record.guardArmor?.max??0)>0)targets.push({value:`part:${idOf(item)}:hub`,label:`${name} · hub armor`});
+    if(record.kind===HUB_KIND&&record.guardFake!==true&&(hubArmor(record).max??0)>0)targets.push({value:`part:${idOf(item)}:hub`,label:`${name} · hub armor`});
     if(record.kind===POD_KIND&&podWorking(item)&&(record.guardArmor?.max??0)>0)targets.push({value:`part:${idOf(item)}:pod`,label:`${name} · pod armor`});
     if(record.kind===CARRIER_KIND&&!record.onSidecar)for(const face of CARRIER_FACES)if(carrierArmorMax(item,face)>0)targets.push({value:`part:${idOf(item)}:carrier:${face}`,label:`${name} · ${face} armor`});
   }

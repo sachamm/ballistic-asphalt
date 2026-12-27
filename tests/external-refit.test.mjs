@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,gun,command,owner,observer,ForcedReplacement} from "./support/gameplay-fixture.mjs";
 import {execute} from "../module/services/gameplay.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
+import {metalFactors} from "../module/rules/metal-finish.mjs";
 import {itemUpdateRefusal} from "../module/rules/record-locks.mjs";
 
 beforeEach(()=>{
@@ -16,9 +17,10 @@ const hub={job:"configureWheelHub",corner:"front-left",points:3};
 const pods={job:"configureWeaponPods",size:1,armor:2};
 const carrier={job:"configureCarrier",size:2,armor:{front:4,top:2}};
 
-async function setup({cycle=false,initial=null,material="plastic"}={}) {
+async function setup({cycle=false,initial=null,material="plastic",steel=false}={}) {
   const p=driver("Mechanic"),a=vehicle("Test vehicle",p);game.actors.push(p,a);
   p.system.mechanic=3;a.system.design.armorType=material;
+  if(steel)Object.assign(a.system.armor.front,{metal:1,metalMax:1});
   if(cycle) {
     Object.assign(a.system.design,{body:"cycleHeavy",plant:"cycle3",tire:"standard",wheels:2});
     for(const face of ["left","right","top","underbody"])a.system.armor[face]={value:0,max:0,metal:0,metalMax:0};
@@ -205,4 +207,22 @@ test("the owner's fitting controls quote the order before sending it to the GM",
   assert.deepEqual(requests.map(({action,order})=>[action,order.job,order.quoted]),[
     ["refitGear",hub.job,33],["refitGear",pods.job,1144],["refitGear",carrier.job,110]]);
   assert.match(quotes[1],/Parts \$1040 plus retrofit charge \$104.*Pay \$1144/);
+});
+
+test("a metal hub is ordered at metal's price, and a change between plastic and metal buys a whole new one",async()=>{
+  await assert.rejects((await setup()).order({...hub,points:1,metal:true}),/Metal hubs require metal armor/);
+  const {order,find,last}=await setup({steel:true});
+  await order({...hub,points:1,metal:true});
+  const part=find("wheelHub")[0],price=last().cost;
+  assert.equal(price,11*metalFactors("plain")[0]);
+  assert.deepEqual([part.system.guardArmor,part.system.guardMetal],[{value:0,max:0},{value:1,max:1}]);
+  await part.update({"system.guardMetal.value":0,"system.durability.value":0});
+  await order({...hub,points:2,metal:true});
+  assert.equal(last().cost,price,"only the added point is bought");
+  assert.deepEqual(part.system.guardMetal,{value:1,max:2});
+  await assert.rejects(order({...hub,points:2,metal:true}),/already set/);
+  await assert.rejects(order({...hub,points:3,metal:true}),/40 lb limit/);
+  await order(hub);
+  assert.equal(last().cost,33);
+  assert.deepEqual([part.system.guardArmor,part.system.guardMetal,part.system.durability.value],[{value:3,max:3},{value:0,max:0},1]);
 });
