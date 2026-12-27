@@ -42,9 +42,9 @@ const ZONE_KEY=Symbol("cloudZone");
 export function cloudVolumes(zones,floors=new Map()) {
   return zones.flatMap((zone,index)=>{
     const {polygon,levels,id}=zone;
-    const token=id??Symbol(`zone-${index}`);
+    const token=id!=null?id:Symbol(`zone-${index}`);
     return fieldFloors(levels,floors).map(bottom=>{
-      const volume={polygon,bottom,top:bottom+CLOUD_DEPTH_FT,...(id!==undefined?{id}:{})};
+      const volume={polygon,bottom,top:bottom+CLOUD_DEPTH_FT,...(id!=null?{id}:{})};
       Object.defineProperty(volume,ZONE_KEY,{value:token,enumerable:false});
       return volume;
     });
@@ -88,7 +88,7 @@ export function cloudLineCount(start,end,volumes) {
   let count=0;
   for(const volume of volumes) {
     const {polygon,bottom,top,id}=volume;
-    const key=id!==undefined?id:volume[ZONE_KEY];
+    const key=id!=null?id:volume[ZONE_KEY];
     if(key!==undefined&&seenKeys.has(key))continue;
     const band=heightInterval(z0,z1,bottom,top);
     if(!band)continue;

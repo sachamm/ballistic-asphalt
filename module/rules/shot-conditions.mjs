@@ -14,7 +14,7 @@ export const firingWeather=(value,{ruleset=CLASSIC_RULESET}={})=>choice(value??"
 // Classic gives heavy rain, fog and night one entry, so bad sight counts once: the worse of the two applies.
 // In Original (Deluxe 1985), night and weather penalties stack.
 export const sightInWeather=(night,weather,{ruleset=CLASSIC_RULESET}={})=>isDeluxeRuleset(ruleset)
-  ?deluxeSightInWeather(night,weather)
+  ?deluxeSightInWeather(night,firingWeather(weather,{ruleset}))
   :Math.min(finite(night,"Night modifier"),WEATHER_MODIFIER[firingWeather(weather)]);
 
 export const FIRING_SURFACE_MODIFIER=-1;

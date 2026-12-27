@@ -173,21 +173,21 @@ export const trainingRound = data => data?.training === true;
 
 // Whether a hit's fire modifier takes hold. Fireproof armor stops it until the hit gets through (`breached`). A
 // napalm mine's fire is stopped only by fireproof armor and fireproof tires together (Compendium 1990, p. 81).
+function normalizeDeluxeArmorType(armorType, { reflective = false } = {}) {
+  const raw = armorType || (reflective ? "reflective" : "plastic");
+  if (DELUXE_ARMOR_TYPES.includes(raw)) return raw;
+  const lower = String(raw).toLowerCase();
+  const hasReflective = reflective || lower.includes("reflective");
+  const hasFireproof = lower.includes("fireproof");
+  if (hasReflective && hasFireproof) return "reflectiveFireproof";
+  if (hasReflective) return "reflective";
+  if (hasFireproof) return "fireproof";
+  return "plastic";
+}
+
 export function fireTakes(hit, {armorType = "", tireFireproof = false, breached = false, plasticBefore = 1, ruleset = CLASSIC_RULESET} = {}) {
   if (isDeluxeRuleset(ruleset)) {
-    const type = armorType || "plastic";
-    if (DELUXE_ARMOR_TYPES.includes(type)) {
-      return deluxeFireTakes(hit, { armorType: type, breached, plasticBefore });
-    }
-    const lower = String(type).toLowerCase();
-    const mapped = lower.includes("reflective") && lower.includes("fireproof")
-      ? "reflectiveFireproof"
-      : lower.includes("reflective")
-        ? "reflective"
-        : lower.includes("fireproof")
-          ? "fireproof"
-          : "plastic";
-    return deluxeFireTakes(hit, { armorType: mapped, breached, plasticBefore });
+    return deluxeFireTakes(hit, { armorType: normalizeDeluxeArmorType(armorType), breached, plasticBefore });
   }
   const fireproof = String(armorType ?? "").toLowerCase().includes("fireproof");
   if (!hit?.fireModifier) return false;
@@ -204,8 +204,8 @@ export function penetrateArmor({ amount, plastic = 0, metal = 0, laser = false, 
   finite(metalLossFrom, "Metal armor loss threshold", { min: 0, max: 6, integer: true });
   if (dice.some(value => !Number.isInteger(value) || value < 1 || value > 6)) throw new Error("Damage dice must be d6 results.");
   if (isDeluxeRuleset(ruleset)) {
-    const resolvedArmorType = armorType || (reflective ? "reflective" : "plastic");
-    if (metal === 0 && !collision && fireproofLess === 0 && DELUXE_ARMOR_TYPES.includes(resolvedArmorType)) {
+    const resolvedArmorType = normalizeDeluxeArmorType(armorType, { reflective });
+    if (metal === 0 && !collision && fireproofLess === 0) {
       const result = deluxeReflectiveDamage({ amount, plastic, laser, armorType: resolvedArmorType });
       return {
         plastic: result.plastic,
@@ -219,7 +219,7 @@ export function penetrateArmor({ amount, plastic = 0, metal = 0, laser = false, 
         absorbedByFireproof: result.absorbedByFireproof
       };
     }
-    if (armorType && isReflectiveArmor(armorType)) reflective = true;
+    if (isReflectiveArmor(resolvedArmorType)) reflective = true;
   }
   const initial = amount;
   // Sacha, 2026-12-23 (#23, p. 49): a laser-reflective finish on metal halves a laser (rounded down) before it
@@ -288,34 +288,40 @@ export function damageLayers(amount, layers, { collision = false, selections = [
 
 // `ignited`: a fire started by another cause this turn (a combustion engine's or breached tank's own chance).
 // `explosionChance`: the explosion die's highest exploding face (2 for a combustion engine with volatile weapons).
-export function fireEndTurn({ burning, ignition = 0, ignitionRoll = 12, extinguisher = 0, extinguisherRoll = 6, explosive = false, explosionRoll = 6, fireproof = false, componentIgnited = false, ignited = false, explosionChance = 1, ruleset = CLASSIC_RULESET, deluxeFireTable = false, thermalDamage = 0, exposedComponentHit = false, exposedComponentThermal = false, flatFireRoll = null, deluxeHits = null }) {
+export function fireEndTurn({ burning, ignition = 0, ignitionRoll, extinguisher = 0, extinguisherRoll = 6, explosive = false, explosionRoll = 6, fireproof = false, componentIgnited = false, ignited = false, explosionChance = 1, ruleset = CLASSIC_RULESET, deluxeFireTable = false, thermalDamage = 0, exposedComponentHit = false, exposedComponentThermal = false, flatFireRoll = null, deluxeHits = null }) {
   for (const value of [extinguisherRoll, explosionRoll]) finite(value, "Fire die", { min: 1, max: 6, integer: true });
   finite(explosionChance, "Explosion chance", { min: 1, max: 6, integer: true });
   if (isDeluxeRuleset(ruleset)) {
     if (!deluxeFireTable) {
-      const roll = flatFireRoll !== null ? flatFireRoll : (ignitionRoll === 12 ? 6 : ignitionRoll);
+      const roll = flatFireRoll !== null && flatFireRoll !== undefined
+        ? flatFireRoll
+        : (thermalDamage === 0 && !exposedComponentHit)
+          ? 6
+          : (ignitionRoll !== undefined ? ignitionRoll : 6);
       const flat = deluxeFlatFireCheck({ thermalDamage, exposedComponentHit, exposedComponentThermal, roll });
       burning ||= ignited === true || componentIgnited || flat.ignited;
       const extinguished = burning && extinguisher > 0 && extinguisherRoll <= extinguisher;
       burning &&= !extinguished;
       return { burning, extinguished, damage: burning ? 1 : 0, exploded: burning && explosive && explosionRoll <= explosionChance, fireChance: flat.chance };
     }
-    finite(ignitionRoll, "Ignition roll", { min: 2, max: 12, integer: true });
+    const roll2d6 = ignitionRoll ?? 12;
+    finite(roll2d6, "Ignition roll", { min: 2, max: 12, integer: true });
     if (Array.isArray(deluxeHits)) {
-      const cumulative = deluxeCumulativeFireCheck({ hits: deluxeHits, ongoingModifier: fireproof ? 0 : ignition, roll: ignitionRoll });
+      const cumulative = deluxeCumulativeFireCheck({ hits: deluxeHits, ongoingModifier: fireproof ? 0 : ignition, roll: roll2d6 });
       burning ||= ignited === true || componentIgnited || cumulative.ignited;
       const extinguished = burning && extinguisher > 0 && extinguisherRoll <= extinguisher;
       burning &&= !extinguished;
       return { burning, extinguished, damage: burning ? 1 : 0, exploded: burning && explosive && explosionRoll <= explosionChance, totalModifier: cumulative.totalModifier };
     }
-    burning ||= ignited === true || componentIgnited || (!fireproof && ignition > 0 && ignitionRoll <= ignition);
+    burning ||= ignited === true || componentIgnited || (!fireproof && ignition > 0 && roll2d6 <= ignition);
     const extinguished = burning && extinguisher > 0 && extinguisherRoll <= extinguisher;
     burning &&= !extinguished;
     return { burning, extinguished, damage: burning ? 1 : 0, exploded: burning && explosive && explosionRoll <= explosionChance };
   }
-  finite(ignitionRoll, "Ignition roll", { min: 2, max: 12, integer: true });
+  const roll2d6 = ignitionRoll ?? 12;
+  finite(roll2d6, "Ignition roll", { min: 2, max: 12, integer: true });
   // Damage to a fire-prone component (Classic p. 30) got past any fireproof armor already (p. 31).
-  burning ||= ignited === true || componentIgnited || !fireproof && ignition > 0 && ignitionRoll <= ignition;
+  burning ||= ignited === true || componentIgnited || !fireproof && ignition > 0 && roll2d6 <= ignition;
   const extinguished = burning && extinguisher > 0 && extinguisherRoll <= extinguisher;
   burning &&= !extinguished;
   return { burning, extinguished, damage: burning ? 1 : 0, exploded: burning && explosive && explosionRoll <= explosionChance };
