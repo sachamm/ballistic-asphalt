@@ -6169,7 +6169,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   if(roofPerson(payload.targetType)&&(ground||pedestrian))throw new Error("Choose a vehicle with exposed crew.");
   if(payload.targetType==="pintle"&&(ground||pedestrian))throw new Error("Select a vehicle with a standing mount.");
   const roofTarget=roofPerson(payload.targetType)?targetRoofPerson(payload.targetType,target.actor,occupants(target.actor,state),state,payload.crewPosition):null;
-  const rider=payload.targetType==="rider"?targetRider(target.actor,side,occupants(target.actor,state),inArc(second,first,side)):null;
+  const rider=payload.targetType==="rider"?targetRider(target.actor,side,occupants(target.actor,state),inArc(second,first,side,targetDims)):null;
   if(payload.targetType==="tire"){const gearRefusal=heliRetractedWheelRefusal(target.actor);if(gearRefusal)throw new Error(gearRefusal);}
   const tire=payload.targetType==="tire"?finite(payload.tire??0,"Target tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
   const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose},tire).modifier;
@@ -7751,7 +7751,7 @@ async function advancePersonalMissile(missile,state,{actor,weapon,source,target,
   const from3={x:from.x,y:from.y,z:lowestPoint(source)+firingHeight({pedestrian:!missile.carrier})},to3={x:second.x,y:second.y,z:lowestPoint(target)+targetHeight({pedestrian:false,part:"body",vehicle:target.actor})};
   const crossed=cloudLineDistance(from3,to3,sceneCloudVolumes(source.parent,scale,roadZones));
   const hotCrossed=cloudLineDistance(from3,to3,sceneHotSmokeVolumes(source.parent,scale,roadZones));
-  const arc=facing(second,from,counterDimensions(target.actor.system.design.body)),moveArc=facing(second,from),tSpd=Math.abs(target.actor.system.speed),vis=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=searchlightConditions(state,{night:vis.night,targetActorUuid:target.actor.uuid,firerVehicleUuid:missile.carrier??"",targetToken:target,firer:actor});
+  const arc=facing(second,from,counterDimensions(target.actor.system.design.body)),moveAngle=targetBearing(second,from),moveArc=moveAngle<45||moveAngle>315?"front":moveAngle<135?"right":moveAngle<225?"rear":"left",tSpd=Math.abs(target.actor.system.speed),vis=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=searchlightConditions(state,{night:vis.night,targetActorUuid:target.actor.uuid,firerVehicleUuid:missile.carrier??"",targetToken:target,firer:actor});
   const mods=missileModifiers(attackModifiers({range:step.distance,firerSpeed:0,targetSpeed:tSpd,effectiveSpeed:effectiveTargetSpeed({firerSpeed:0,targetSpeed:tSpd,firerInTargetArc:["left","right"].includes(moveArc)?"side":moveArc,targetInFirerArc:"front",approaching:false}),skill:0,target:"body",size:targetSizeModifier({body:target.actor.system.design.body,firerArc:arc,side:arc,targetType:"body"}),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vis.paint-cloudSteps(crossed)}),{kind:WIRE_GUIDED,penalty:missile.penalty,bonus:missile.bonus});
   const attack=attackResult({dice:(await roll("2d6")).total,toHit:missile.toHit??weapon.system.toHit,modifiers:mods,inArc:true,range:step.distance,maxRange:weapon.system.maxRange??1000});
   drop();

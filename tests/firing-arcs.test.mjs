@@ -273,3 +273,30 @@ test("personal wire-guided missile at 35° off a moving car's nose keeps 45° mo
   assert.ok(targetCar.system.armor.right.value<targetCar.system.armor.right.max,"damaged right diagonal armor");
   assert.equal(targetCar.system.armor.front.value,targetCar.system.armor.front.max,"front armor untouched");
 });
+
+test("personal wire-guided missile at exact 45° off a moving car's nose keeps side movement speed modifier",async()=>{
+  resetGameplay();
+  const get=game.settings.get;
+  game.settings.get=(scope,key)=>Object.keys(PUBLICATIONS).some(id=>key===publicationSettingKey(id))||get(scope,key);
+  const op=driver("Op"),foePilot=driver("Foe"),targetCar=vehicle("Moving",foePilot);
+  op.system.gunnery=2;
+  targetCar.system.speed=60;
+  game.actors.push(op,foePilot,targetCar);
+  await command("setupPersonal",op,{preset:"tripodWireMissile"});
+  const twgm=op.items.find(item=>item.system.personalProfile==="tripodWireMissile");
+  // Target center at (5.25, 8.5); operator center at (7.25, 6.5) -> dx=+2, dy=-2 -> exact 45° clockwise from target's nose.
+  token(targetCar,500,800,0);
+  const opTok=token(op,712.5,637.5,225);
+  opTok.width=0.25;opTok.height=0.25;
+  canvas.scene=scene;
+  await command("changeTripod",op,{itemId:twgm.id,mode:"laidDown"});
+  await command("start");
+  await command("pedestrianPace",op,{pace:"stationary"});
+  await command("skipMovement",targetCar);
+  const targetTok=scene.tokens.contents.find(tok=>tok.actor===targetCar);
+  await command("fireTripod",op,{itemId:twgm.id,targetUuid:targetTok.uuid});
+  const report=String(await phases(1));
+  // Exact 45° keeps the pre-existing side movement-table arc: 60 mph side -> speed modifier -4 (not -1 front).
+  assert.match(report,/"speed":-4\b/);
+  assert.match(report,/"size":0\b/);
+});

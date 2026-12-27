@@ -175,7 +175,7 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
       const side=object||person?"front":long?long.side:carried?facing(second,first,targetDims):choice(payload.side??facing(second,first,targetDims),["front","rear","left","right"],"target facing"),sideBearing={front:0,right:90,rear:180,left:270}[side];
       if(!object&&!person&&!component&&(long?!long.visible:Math.abs(((targetBearing(second,first)-sideBearing+540)%360)-180)>90))throw new Error("The requested armor facing is hidden.");
       const roofTarget=roofPerson(part)?targetRoofPerson(part,target.actor,occupants(target.actor,state),state,payload.crewPosition):null;
-      const rider=part==="rider"?targetRider(target.actor,side,occupants(target.actor,state),inArc(second,first,side)):null;
+      const rider=part==="rider"?targetRider(target.actor,side,occupants(target.actor,state),inArc(second,first,side,targetDims)):null;
       if(part==="tire"){const gearRefusal=heliRetractedWheelRefusal(target.actor);if(gearRefusal)throw new Error(gearRefusal);}
       const tire=part==="tire"?finite(payload.tire??0,"Tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
       const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose},tire).modifier;

@@ -468,7 +468,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
         throw new Error("The requested armor facing is hidden.");
       }
       const roofTarget = roofPerson(part) ? targetRoofPerson(part, target.actor, occupants(target.actor, state), state, payload.crewPosition) : null;
-      const rider = part === "rider" ? targetRider(target.actor, side, occupants(target.actor, state), inArc(second, first, side)) : null;
+      const rider = part === "rider" ? targetRider(target.actor, side, occupants(target.actor, state), inArc(second, first, side, targetDims)) : null;
       if (part === "tire") {
         const gearRefusal = heliRetractedWheelRefusal(target.actor);
         if (gearRefusal) throw new Error(gearRefusal);
