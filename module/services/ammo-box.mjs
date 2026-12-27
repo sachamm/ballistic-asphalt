@@ -101,7 +101,7 @@ export async function reloadFromBox(actor,payload,person,roll,recalculate) {
   try{plan=planOf({box,weapon});}catch(error){throw new Error(`The box or the weapon changed while the job was being rolled; nothing was moved. ${error.message}`);}
   const service=serviceOf(actor);
   service.minutes=(service.minutes??0)+attempt.minutes;
-  service.log.push({operation:"reloadFromBox",target:weapon.name,itemId:weapon.id,mechanicId:person.id,tools,...(portableShop?{portableShop}:{}),rounds:plan.label,cost:0,...attempt});
+  service.log.push({operation:"reloadFromBox",target:weapon.name,itemId:weapon.id,mechanicId:person.id,...payload.work,tools,...(portableShop?{portableShop}:{}),rounds:plan.label,cost:0,...attempt});
   const saved=await applyFundsTransaction(actor,{delta:0,kind:"service-reloadFromBox",label:weapon.name},{"system.service":service,...(attempt.success?{items:[boxPatch(box,plan.fields),itemPatch(weapon,plan.weaponPatch)]}:{})});
   if(!saved||saved.cancelled||(attempt.success&&!boxSaved(actor,box,plan.fields)))throw new Error(`${weapon.name}: the reload from the box was not confirmed saved; check the box and the weapon before trying again.`);
   if(attempt.success&&actor.system.initialized&&recalculate)await recalculate();

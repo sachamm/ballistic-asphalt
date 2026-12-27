@@ -7,7 +7,7 @@ import {metalRepairMultiplier,sectionMetalFinish} from "../rules/metal-finish.mj
 import {conscious} from "../rules/personal-effects.mjs";
 import {assertOwnedMechanic,assertRefitRequester} from "../rules/refit-access.mjs";
 import {choice,finite} from "../rules/validation.mjs";
-import {maintenanceAttempt,maintenanceRequirements,serviceDifficulty,serviceVenue,restoreDurability,repairPartsCost,shopRepairCost,bayFee,ARMOR_REPAIR_MULTIPLIERS} from "../rules/maintenance.mjs";
+import {jobMinutes,maintenanceAttempt,maintenanceRequirements,serviceDifficulty,serviceVenue,restoreDurability,linkReplacement,repairPartsCost,shopRepairCost,bayFee,ARMOR_REPAIR_MULTIPLIERS} from "../rules/maintenance.mjs";
 import {replaceAllArmor} from "./armor-replacement.mjs";
 import {plantPrice} from "../rules/construction.mjs";
 import {LASER_BATTERY,fuelTankItem,fuelTankPrice,isGasEngine} from "../rules/gasoline.mjs";
@@ -20,7 +20,9 @@ import {antiTheft,alarmServiceRefusal} from "../rules/anti-theft.mjs";
 import {setFuseArming} from "./fuse-arming.mjs";
 import {removeArmor} from "./armor-removal.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
-import {brokenLink,BROKEN_LINK_MESSAGE} from "../rules/equipment.mjs";
+import {brokenLink,isLinkKind,BROKEN_LINK_MESSAGE} from "../rules/equipment.mjs";
+import {mechanicWork} from "../rules/work-crew.mjs";
+import {burnedWreckRefusal} from "../rules/burned-wreck.mjs";
 import {removeEquipment} from "./wheelguards.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
 import {assertPortableShop,resolvePortableShop} from "./portable-shop.mjs";
@@ -43,6 +45,14 @@ import {installMetalPlate,patchMetalArmor,salvageMetalPlate} from "./dueltrack-m
 import {lowTechCampaignOn} from "./low-tech-campaign.mjs";
 import {lowTechWeaponCostMultiplier} from "../rules/low-tech-campaign.mjs";
 
+// What a service job is work on: a part, tire or armor facing. Armor jobs name their facing instead of a target, and an
+// engine fault is work on its engine.
+function serviceWorkTarget(action,payload) {
+  if(["removeArmor","salvageMetalPlate","installMetalPlate","patchMetalArmor"].includes(action))
+    return `${payload.section==="sidecar"||payload.section==="bedBox"?payload.section:"armor"}:${payload.facing}`;
+  return payload.target;
+}
+
 export async function performService(actor,payload,state,user,roll,designFor,recalculate) {
   // Players run refit on their own cars (Sacha, 2026-12-24); the active GM's client checks, rolls and writes.
   assertRefitRequester(actor,user);
@@ -56,6 +66,8 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock","removeSidecar","removeArmor","repairFault","disarmAntiTheft","setFuseArming","reloadFromBox","replaceAllArmor","salvageMetalPlate","installMetalPlate","patchMetalArmor"],"service operation");
   const alarm=alarmServiceRefusal(actor.system,actor.items.contents,action,payload.target);
   if(alarm)throw new Error(alarm);
+  const wreck=burnedWreckRefusal(actor.system,action);
+  if(wreck)throw new Error(wreck);
   if(action==="transferStock")return transferInventory(actor,payload,user);
   // A shop replaces the whole armor for its first price and a tenth (Classic p. 52): no mechanic, no roll.
   if(action==="replaceAllArmor"){assertSupportedRecord(actor);return replaceAllArmor(actor);}
@@ -71,7 +83,12 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
     payload={...payload,tools:bay?"garage":mechanicToolChoice(person.items.contents,payload.tools)};
     assertPortableShop(actor,payload.tools);
   }
-  if(["installPart","salvageTire","replaceTire"].includes(action))return inventoryService(actor,payload,person,roll,designFor,recalculate);
+  // Inventory work names its own item; a removal already rolled only finishes its saves, so removeSidecar checks its crew.
+  const inventoryJob=["installPart","salvageTire","replaceTire"].includes(action);
+  // No more than three mechanics on one item at once (Classic p. 41), refused before anything is rolled.
+  const crew=target=>mechanicWork(actor.system.service?.log,{target,mechanicId:person.id,minutes:jobMinutes(characterSkill(person.system,"mechanic")),newHour:payload.newHour===true});
+  if(!shop&&!inventoryJob&&action!=="removeSidecar")payload={...payload,work:crew(serviceWorkTarget(action,payload))};
+  if(inventoryJob)return inventoryService(actor,payload,person,roll,designFor,recalculate);
   if(action==="removeSidecar")return removeSidecar(actor,payload,person,roll,recalculate);
   if(action==="disarmAntiTheft")return disarmAntiTheft(actor,payload,person,roll);
   if(action==="setFuseArming")return setFuseArming(actor,payload,person,roll);
@@ -133,12 +150,18 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
     if(cost>0&&funds()<cost)throw new Error(`Replacement requires $${cost} from service funds.`);
   }
   const job=action==="replaceDisposable"?(pending?"repair":"salvage"):action;
-  if(!["salvage","reload","replaceDisposable"].includes(action)&&brokenLink(item))throw new Error(BROKEN_LINK_MESSAGE);
+  // A link is mended by replacing it, broken or not (Classic p. 41); a broken one still cannot be jury-rigged.
+  const newLink=action==="repair"&&!armor&&isLinkKind(item.system.kind);
+  if(!newLink&&!["salvage","reload","replaceDisposable"].includes(action)&&brokenLink(item))throw new Error(BROKEN_LINK_MESSAGE);
   const tank=!armor&&fuelTankItem(item);
   const difficulty=serviceDifficulty({action:job,type:item?.type,kind:armor?"armor":item.system.kind,repairClass:item?.system.repairClass,tankRepair:worldPublications().has(DUELTRACK)});
   const restoration={...resource,juryRigged:item?.system.juryRigged??false,action,armor};
-  if(!["salvage","reload","replaceDisposable"].includes(action))restoreDurability({...restoration,success:false});
-  if(action==="repair") {
+  if(!newLink&&!["salvage","reload","replaceDisposable"].includes(action))restoreDurability({...restoration,success:false});
+  if(newLink) {
+    if((item.system.quantity??1)!==1)throw new Error("Split grouped components into individual records before repairing them.");
+    cost=linkReplacement({...resource,cost:item.system.cost,broken:brokenLink(item)}).cost;
+    if(funds()<cost)throw new Error(`Repair parts require $${cost} from the vehicle's service funds.`);
+  } else if(action==="repair") {
     if(item&&(item.system.quantity??1)!==1)throw new Error("Split grouped components into individual records before repairing them.");
     const originalCost=armor?0:item.system.kind==="plant"?plantPrice(actor.system.design.plant,actor.system.design.engineMods??[]):fuelTankItem(item)?fuelTankPrice(item):item.system.cost+(item.type==="weapon"?retainedFittings(item.system).cost:0)+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0)+roundSelectors(item.system)*ROUND_SELECTOR.cost;
     const armorType=guardTarget?item.system.armorType:actor.system.design.armorType;
@@ -162,7 +185,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   const repairBonus=action==="repair"?funnyCarRepairBonus(actor.system.design.body):0;
   const attempt=shop?{success:true,threshold:null,total:null,minutes:0}:maintenanceAttempt({skill:characterSkill(person.system,"mechanic"),difficulty,tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2,bonus:repairBonus});
   service.minutes+=attempt.minutes;
-  const entry={operation:action,stage:action==="replaceDisposable"?(pending?"install":"remove"):null,target:guardTarget?`${item.name}: ${guardLayer} armor`:facingArmor?facing.label:item.name,mechanicId:person?.id??null,tools,...(portableShop?{portableShop}:{}),...(venue!=="own"?{venue}:{}),...(bay?{bayFee:fee}:{}),cost:attempt.success?cost:0,...attempt};
+  const entry={operation:action,stage:action==="replaceDisposable"?(pending?"install":"remove"):null,target:guardTarget?`${item.name}: ${guardLayer} armor`:facingArmor?facing.label:item.name,mechanicId:person?.id??null,...payload.work,tools,...(portableShop?{portableShop}:{}),...(venue!=="own"?{venue}:{}),...(bay?{bayFee:fee}:{}),cost:attempt.success?cost:0,...attempt};
   service.log.push(entry);
   // The service record, the payment (its keyed ledger entry) and the part's own change are one update of the vehicle, which
   // owns the part (#35): saved together or not at all. Only a salvaged part's deletion is a separate step, taken first.
@@ -197,6 +220,9 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
         const max=Math.max(0,(actor.system.power?.max??0)-LASER_BATTERY.powerUnits*(item.system.quantity??1));
         actorEffects["system.power.max"]=max;actorEffects["system.power.value"]=Math.min(actor.system.power?.value??0,max);
       }
+    } else if(newLink) {
+      // The new link works at once; one torn off with a sidecar has lost its settings and is set up again.
+      patches.push(itemPatch(item,{"system.durability.value":resource.max,"system.linkBroken":false,"system.juryRigged":false}));
     } else {
       const result=restoreDurability({...restoration,success:true,shop});
       if(guardTarget)patches.push(itemPatch(item,{[`system.${guardResource}.value`]:result.value,"system.durability.value":result.value+item.system[guardLayer==="metal"?"guardArmor":"guardMetal"].value>0?1:0}));
@@ -254,7 +280,7 @@ async function disarmAntiTheft(actor,payload,person,roll) {
   if(!eligible())throw new Error("The anti-theft system changed during the attempt.");
   const service=foundry.utils.deepClone(actor.system.service??{});
   service.minutes=(service.minutes??0)+attempt.minutes;
-  (service.log??=[]).push({operation:"disarmAntiTheft",target:item.name,itemId:item.id,mechanicId:person.id,
+  (service.log??=[]).push({operation:"disarmAntiTheft",target:item.name,itemId:item.id,mechanicId:person.id,...payload.work,
     tools,...(portableShop?{portableShop}:{}),cost:0,...attempt});
   const update={"system.service":service};
   if(attempt.success)update.items=[itemPatch(item,{"system.antiTheftArmed":false})];

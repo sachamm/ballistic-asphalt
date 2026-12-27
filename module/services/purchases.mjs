@@ -20,7 +20,9 @@ import {ENGINE_MODS,ENGINE_MOD_NAMES,GAS_SOURCE,beamBatteryPart,engineModSource,
 import {engineModChange} from "../rules/engine-mod-change.mjs";
 import {boostBottlePart} from "../rules/engine-boost.mjs";
 import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,bedBoxArmorPlan,bedBoxArmorPurchaseQuote,createPaidModificationStock,installationProcedure,originalEnginePlan,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,sidecarFramePart,sidecarFrameQuote,suspensionKitPart,suspensionUpgradeQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
-import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
+import {jobMinutes,maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
+import {mechanicWork} from "../rules/work-crew.mjs";
+import {burnedWreckRefusal} from "../rules/burned-wreck.mjs";
 import {plantLabel,tireLabel} from "./design-labels.mjs";
 import {wheelSpec} from "../rules/tire-fit.mjs";
 import {builtTires,checkTireSources,removedTireEntry,tireTypeChange} from "../rules/tire-change.mjs";
@@ -30,6 +32,8 @@ const armorRecordWith=(actor,cells)=>armorRecordWithCells(actor.system,cells);
 import {inventoryService,proposedInstallDesign} from "./inventory-service.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
 import {assertPortableShop,resolvePortableShop} from "./portable-shop.mjs";
+import {damagedPurchase} from "../rules/inventory-sale.mjs";
+import {DUELTRACK} from "../rules/engine-repair.mjs";
 import {portableShopReport} from "../rules/portable-shop.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import {characterSkill} from "../rules/characters.mjs";
@@ -48,6 +52,8 @@ export function purchaseContext(actor,payload,state,user) {
   assertRefitRequester(actor,user);
   if(state.active)throw new Error("Purchase and install campaign equipment between encounters.");
   if(!actor.system.initialized)throw new Error("Complete the original design before purchasing campaign modifications.");
+  const wreck=burnedWreckRefusal(actor.system,"refit");
+  if(wreck)throw new Error(wreck);
   originalConstruction(actor.system.design,actor.system.originalConstruction,true);
   installedPlantType(actor.system.design,actor.system.installedPlant);
   builtArmorTypes(actor.system.design,actor.system.armorTypes);
@@ -107,6 +113,9 @@ export function accessoryPurchaseQuote(actor,part) {
   return partPurchaseQuote(part,{design:actor.system.design,armor:actor.system.armor,originalAccessories:originalAccessoryPlan(actor),installed:actor.items.contents,originalPlant:originalPlantType(actor)});
 }
 
+// The work record of a job on what is already fitted: refused for a fourth mechanic in the same hour (Classic p. 41).
+const workOn=(actor,person,target,payload)=>mechanicWork(actor.system.service?.log,{target,mechanicId:person.id,minutes:jobMinutes(characterSkill(person.system,"mechanic")),newHour:payload.newHour===true});
+
 async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,designFor,recalculate) {
   // A power unit of another type, or a sidecar frame, is checked against the design it makes, before anything is charged.
   const proposed=proposedInstallDesign(actor,part,designFor);
@@ -119,12 +128,12 @@ async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,
   // The part carries its payment's ledger id as its receipt.
   const txId=nextTransactionId();
   part.inventoryId=`purchase-${foundry.utils.randomID()}-${service.log.length}`;part.purchaseCost=quote.total;part.txId=txId;
-  service.salvaged.push(part);service.log.push({operation:"purchase",target:part.name,inventoryId:part.inventoryId,txId,mechanicId:person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,ammunitionCost:quote.ammunition,originalMatch:quote.originalMatch,success:true,minutes:0});
+  service.salvaged.push(part);service.log.push({operation:"purchase",target:part.name,inventoryId:part.inventoryId,txId,mechanicId:person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,ammunitionCost:quote.ammunition,originalMatch:quote.originalMatch,...(quote.dpLost?{dpLost:quote.dpLost,listPrice:quote.listPrice}:{}),success:true,minutes:0});
   // Save the purchased part before installation. A failed attempt leaves paid
   // stock that can be installed later through the normal inventory service.
   // The payment's ledger entry is written in the same update as the stock.
   await privately(`The purchase of ${part.name} was not saved, so nothing was charged`,()=>applyFundsTransaction(actor,{txId,delta:-quote.total,kind:"purchase",label:part.name,insufficient},{"system.service":service,...extraUpdate}));
-  const head=`Purchased ${part.name}: $${quote.total}, including $${quote.surcharge} retrofit surcharge.`;
+  const head=`Purchased ${part.name}${quote.dpLost?` damaged (${quote.dpLost} DP lost), at its salvage value`:""}: $${quote.total}, including $${quote.surcharge} retrofit surcharge.`;
   // Paid: an installation that stops is reported with the purchase, not thrown.
   try{return `${head} ${await inventoryService(actor,{operation:"installPart",target:`stock:${part.inventoryId}`,tools},person,roll,designFor,recalculate)}`;}
   catch(error) {
@@ -133,6 +142,9 @@ async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,
   }
 }
 
+// A part bought damaged, at its salvage value (Classic p. 52), when the buyer names the DP it has lost.
+export const usedPart=(part,quote,payload)=>damagedPurchase(part,quote,payload.dpLost,{tankRepair:worldPublications().has(DUELTRACK)});
+
 export async function purchaseWeapon(actor,payload,state,user,roll,designFor,recalculate) {
   const context=purchaseContext(actor,payload,state,user);
   const part=foundry.utils.deepClone(requireAllowedPreset(PRESETS[choice(payload.preset,Object.keys(PRESETS),"weapon preset")],worldPublications()));
@@ -140,8 +152,8 @@ export async function purchaseWeapon(actor,payload,state,user,roll,designFor,rec
   part.system.mount=choice(payload.mount,vehiclePurchaseMounts(actor.system.design.body,actor.system.design.bed),"weapon mount");part.system.location="equipment";
   mountOnSidecar(actor,part,payload);
   const original=actor.system.originalWeapons?.recorded?foundry.utils.deepClone(actor.system.originalWeapons):weaponPlan(actor.items.contents,{legacy:true});
-  const quote=weaponPurchaseQuote(part,original,actor.items.contents);
-  return stockAndInstall(actor,part,quote,context,{"system.originalWeapons":original},roll,designFor,recalculate);
+  const bought=usedPart(part,weaponPurchaseQuote(part,original,actor.items.contents),payload);
+  return stockAndInstall(actor,bought.part,bought.quote,context,{"system.originalWeapons":original},roll,designFor,recalculate);
 }
 
 export async function purchaseAccessory(actor,payload,state,user,roll,designFor,recalculate) {
@@ -149,7 +161,8 @@ export async function purchaseAccessory(actor,payload,state,user,roll,designFor,
   const part=accessoryPurchasePart(actor,payload);
   const quote=accessoryPurchaseQuote(actor,part);
   if(!quote.installSupported)throw new Error("This accessory has no verified installation difficulty; GM adjudication is required.");
-  return stockAndInstall(actor,part,quote,context,{"system.originalAccessories":originalAccessoryPlan(actor)},roll,designFor,recalculate);
+  const bought=usedPart(part,quote,payload);
+  return stockAndInstall(actor,bought.part,bought.quote,context,{"system.originalAccessories":originalAccessoryPlan(actor)},roll,designFor,recalculate);
 }
 
 // A sidecar frame for a cycle (issue #23; Sacha, 2026-12-23): the p. 52 price with the retrofit charge unless it
@@ -267,7 +280,7 @@ export async function purchaseEnginePart(actor,payload,state,user,roll,designFor
 
 export async function purchasePlant(actor,payload,state,user,roll,designFor,recalculate) {
   const context=purchaseContext(actor,payload,state,user);
-  const {part,quote}=plantPurchaseRequest(actor,payload);
+  const request=plantPurchaseRequest(actor,payload),{part,quote}=usedPart(request.part,request.quote,payload);
   return stockAndInstall(actor,part,quote,context,{"system.originalAccessories":originalAccessoryPlan(actor)},roll,designFor,recalculate);
 }
 
@@ -420,9 +433,10 @@ function installPlan(actor,stockId,designForArmor) {
 
 export async function installArmor(actor,payload,state,user,roll,designForArmor,recalculate) {
   const {person,tools}=purchaseContext(actor,payload,state,user);
-  installPlan(actor,payload.stock,designForArmor);
+  const planned=installPlan(actor,payload.stock,designForArmor).entry;
   // Refuse a job the mechanic can't do before rolling or spending time.
   assertCanInstall(person,tools);
+  const plannedSection=sectionOf(planned),work=workOn(actor,person,`${plannedSection==="body"?"armor":plannedSection}:${planned.facing}`,payload);
   // A partial portable shop searches for the part first (1d100).
   const {tools:used,portableShop}=await resolvePortableShop(actor,person,tools,roll);
   const dice=(await roll("2d6")).total;
@@ -431,7 +445,7 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   assertArmorWithinRecord(actor.system);
   const result=resolvePaidModificationInstall({stock:entry,skill:characterSkill(person.system,"mechanic"),tools:used,wounded:person.system.health.value===2,dice,design:actor.system.design});
   const entrySection=sectionOf(entry);
-  const log=[...foundry.utils.deepClone(actor.system.service?.log??[]),{operation:"installArmor",stockId:entry.stockId,txId:entry.txId,target:`${sectionPrefix(entrySection)}${entry.facing} ${entry.layer} armor`,mechanicId:person.id,tools:used,...(portableShop?{portableShop}:{}),cost:0,appliedPoints:result.appliedPoints,success:result.success,threshold:result.threshold,total:result.total,minutes:result.minutes}];
+  const log=[...foundry.utils.deepClone(actor.system.service?.log??[]),{operation:"installArmor",stockId:entry.stockId,txId:entry.txId,target:`${sectionPrefix(entrySection)}${entry.facing} ${entry.layer} armor`,mechanicId:person.id,...work,tools:used,...(portableShop?{portableShop}:{}),cost:0,appliedPoints:result.appliedPoints,success:result.success,threshold:result.threshold,total:result.total,minutes:result.minutes}];
   const update={"system.service.minutes":(actor.system.service?.minutes??0)+result.minutes,"system.service.log":log};
   if(result.success) {
     const [valueField,maxField]=ARMOR_LAYER_FIELDS[entry.layer],field=ARMOR_SECTIONS[entrySection],facing=actor.system[field][entry.facing];
@@ -534,6 +548,7 @@ export async function changeEngineMod(actor,payload,state,user,roll,designFor,re
   maintenanceRequirements({skill,difficulty:plan.difficulty,tools,wounded});
   const insufficient=`To ${plan.label} costs $${plan.total} from the vehicle's service funds.`;
   if(fundsBalance(actor.system.service)<plan.total)throw new Error(insufficient);
+  const work=workOn(actor,person,engineModChangeRequest(actor,payload).engine.id,payload);
   const {tools:used,portableShop}=await resolvePortableShop(actor,person,tools,roll);
   const attempt=maintenanceAttempt({skill,difficulty:plan.difficulty,tools:used,dice:(await roll("2d6")).total,wounded});
   // Read again after the rolls; the update is built from this read with no wait before it is saved.
@@ -544,7 +559,7 @@ export async function changeEngineMod(actor,payload,state,user,roll,designFor,re
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.log??=[];service.minutes=(service.minutes??0)+attempt.minutes;
   const txId=nextTransactionId(),label=`Engine: ${again.label}`;
-  const entry={operation:"changeEngineMod",target:label,mechanicId:person.id,tools:used,...(portableShop?{portableShop}:{}),success:attempt.success,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes};
+  const entry={operation:"changeEngineMod",target:label,mechanicId:person.id,...work,tools:used,...(portableShop?{portableShop}:{}),success:attempt.success,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes};
   service.log.push(attempt.success?{...entry,txId,cost:again.total,unitCost:again.base,retrofitCost:again.surcharge}:{...entry,cost:0});
   // The original engine is written into the plan before its modifications change.
   const effects=attempt.success?{"system.design.engineMods":again.mods,"system.originalAccessories":originalAccessoryPlan(actor),items:[{_id:engine.id,system:{gas:{mods:again.mods}}}]}:{};
@@ -567,6 +582,7 @@ export async function changeTireType(actor,payload,state,user,roll,designFor,rec
   maintenanceRequirements({skill:characterSkill(person.system,"mechanic"),difficulty:"trivial",tools,wounded:person.system.health.value===2});
   const insufficient=`The new set of ${plan.count} tires costs $${plan.total} from the vehicle's service funds.`;
   if(fundsBalance(actor.system.service)<plan.total)throw new Error(insufficient);
+  const work=workOn(actor,person,"tires",payload);
   const {tools:used,portableShop}=await resolvePortableShop(actor,person,tools,roll);
   const attempt=maintenanceAttempt({skill:characterSkill(person.system,"mechanic"),difficulty:"trivial",tools:used,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
   // Read again after the rolls; the update is built from this read with no wait before it is saved.
@@ -586,8 +602,8 @@ export async function changeTireType(actor,payload,state,user,roll,designFor,rec
     // The new set is the installed one (the tire lock, issue #23).
     effects["system.installedTires"]=again.layout;
     effects["system.tires"]=actor.system.tires.map((tire,index)=>!again.positions.includes(index)?(tire.toObject?.()??tire):({...(tire.toObject?.()??tire),value:again.unit.dp,max:again.unit.dp,missing:false,wheelLost:false}));
-    service.log.push({operation:"changeTires",target:label,txId,mechanicId:person.id,tools:used,...(portableShop?{portableShop}:{}),cost:again.total,unitCost:again.unit.cost,retrofitCost:0,stored:stored.map(entry=>entry.inventoryId),success:true,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes});
-  } else service.log.push({operation:"changeTires",target:label,mechanicId:person.id,tools:used,...(portableShop?{portableShop}:{}),cost:0,success:false,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes});
+    service.log.push({operation:"changeTires",target:label,txId,mechanicId:person.id,...work,tools:used,...(portableShop?{portableShop}:{}),cost:again.total,unitCost:again.unit.cost,retrofitCost:0,stored:stored.map(entry=>entry.inventoryId),success:true,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes});
+  } else service.log.push({operation:"changeTires",target:label,mechanicId:person.id,...work,tools:used,...(portableShop?{portableShop}:{}),cost:0,success:false,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes});
   const saved=await privately(`The tire change was not saved, so nothing was charged`,()=>applyFundsTransaction(actor,{txId,delta:attempt.success?-again.total:0,kind:"purchase",label,insufficient},{"system.service":service,...effects}));
   if(!saved||saved.cancelled)throw new Error("The tire change was cancelled before it was saved, so nothing was charged.");
   const shop=portableShopReport(portableShop);

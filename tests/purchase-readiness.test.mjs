@@ -157,7 +157,7 @@ test("the sheet adapter explains only the button matching the preset, and select
   assert.match(view({tools:"portable"}).accessory,/no working portable shop case/);
   f.car.system.rules={...f.car.system.rules,profileVersion:99};
   assert.deepEqual(view({tools:"portable"}),{weapon:"",accessory:""});
-  assert.deepEqual(Object.keys(PURCHASE_INPUTS),["preset","mount","corner","mechanic","tools"]);
+  assert.deepEqual(Object.keys(PURCHASE_INPUTS),["preset","mount","corner","dpLost","mechanic","tools"]);
 });
 
 test("during an encounter an unsupported participant leaves the explanation to the service",async()=>{
@@ -188,7 +188,7 @@ test("the sheet connects each explanation to its Buy button",()=>{
   for(const [kind,action] of Object.entries(PURCHASE_ACTIONS)) {
     const handler=sheet.match(new RegExp(`${action}: function\\(\\) \\{return this\\._command\\("${action}",\\{(.*?)\\}\\);\\},`))?.[1];
     assert.ok(handler,action);
-    const sent=["preset",kind==="weapon"?"mount":"corner","mechanic","tools"].map(key=>PURCHASE_INPUTS[key]);
+    const sent=["preset",kind==="weapon"?"mount":"corner","dpLost","mechanic","tools"].map(key=>PURCHASE_INPUTS[key]);
     for(const input of sent)assert.ok(handler.includes(`this._input("${input}")`),`${action} sends ${input}`);
   }
 });

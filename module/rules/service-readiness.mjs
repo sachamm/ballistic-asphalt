@@ -15,12 +15,14 @@ import {reloadRefusal,roundSelectors,ROUND_SELECTOR} from "./mixed-loads.mjs";
 import {metalRepairMultiplier,sectionMetalFinish} from "./metal-finish.mjs";
 import {capacitorsCounted,capacitorDamage,capacitorRepair} from "./capacitor.mjs";
 import {conscious} from "./personal-effects.mjs";
-import {brokenLink,BROKEN_LINK_MESSAGE} from "./equipment.mjs";
+import {brokenLink,isLinkKind,BROKEN_LINK_MESSAGE} from "./equipment.mjs";
+import {mechanicWork} from "./work-crew.mjs";
+import {burnedWreckRefusal} from "./burned-wreck.mjs";
 import {mechanicRefusal,refitRefusal} from "./refit-access.mjs";
 import {facingArmorRepair,isFacingArmorTarget} from "./armor-repair.mjs";
 import {isPartArmorTarget,partArmorRepair} from "./part-armor-repair.mjs";
 import {choice,finite} from "./validation.mjs";
-import {maintenanceRequirements,serviceDifficulty,serviceVenue,restoreDurability,repairPartsCost,shopRepairCost,bayFee,ARMOR_REPAIR_MULTIPLIERS} from "./maintenance.mjs";
+import {jobMinutes,maintenanceRequirements,serviceDifficulty,serviceVenue,restoreDurability,linkReplacement,repairPartsCost,shopRepairCost,bayFee,ARMOR_REPAIR_MULTIPLIERS} from "./maintenance.mjs";
 import {FACINGS,plantPrice} from "./construction.mjs";
 import {fuelTankItem,fuelTankPrice} from "./gasoline.mjs";
 import {DUELTRACK,tankRepairCost} from "./engine-repair.mjs";
@@ -175,11 +177,16 @@ function componentChecks({action,target,items,system,mechanic,tools,venue="own",
     partsCost=cost;
   }
   const job=action==="replaceDisposable"?(pending?"repair":"salvage"):action;
-  if(!["salvage","reload","replaceDisposable"].includes(action)&&brokenLink(item))refuse(BROKEN_LINK_MESSAGE);
+  const newLink=action==="repair"&&!armor&&isLinkKind(item.system.kind);
+  if(!newLink&&!["salvage","reload","replaceDisposable"].includes(action)&&brokenLink(item))refuse(BROKEN_LINK_MESSAGE);
   const difficulty=serviceDifficulty({action:job,type:item?.type,kind:armor?"armor":item.system.kind,repairClass:item?.system.repairClass,tankRepair:Boolean(publications?.has?.(DUELTRACK))});
   const restoration={...resource,juryRigged:item?.system.juryRigged??false,action,armor};
-  if(!["salvage","reload","replaceDisposable"].includes(action))restoreDurability({...restoration,success:false});
-  if(action==="repair") {
+  if(!newLink&&!["salvage","reload","replaceDisposable"].includes(action))restoreDurability({...restoration,success:false});
+  if(newLink) {
+    if((item.system.quantity??1)!==1)refuse("Split grouped components into individual records before repairing them.");
+    partsCost=linkReplacement({...resource,cost:item.system.cost,broken:brokenLink(item)}).cost;
+    requireFunds(fundsRecord,partsCost,`Repair parts require $${partsCost} from the vehicle's service funds.`);
+  } else if(action==="repair") {
     if(item&&(item.system.quantity??1)!==1)refuse("Split grouped components into individual records before repairing them.");
     const originalCost=armor?0:item.system.kind==="plant"?plantPrice(system.design.plant,system.design.engineMods??[]):fuelTankItem(item)?fuelTankPrice(item):item.system.cost+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0)+roundSelectors(item.system)*ROUND_SELECTOR.cost;
     const armorType=guardTarget?item.system.armorType:system.design.armorType;
@@ -203,12 +210,19 @@ function componentChecks({action,target,items,system,mechanic,tools,venue="own",
   }
 }
 
+// No more than three mechanics on one item at once (Classic p. 41). A saved installation only finishes, with no job.
+function crewChecks({system,target,mechanic,newHour}) {
+  const saved=(system.service?.salvaged??[]).find((part,index)=>`stock:${part.inventoryId??`legacy-${index}`}`===target);
+  if(saved?.installing)return;
+  mechanicWork(system.service?.log,{target,mechanicId:mechanic.id??mechanic._id,minutes:jobMinutes(characterSkill(mechanic.system,"mechanic")),newHour});
+}
+
 // Returns null when nothing these checks cover would refuse the selection, or
 // {reason, remedy}. `vehicle` is the vehicle actor, `items` its embedded items and `system` its
 // system data. `mechanic` is the selected person (actor-like: type, system,
 // items), `destination` the selected transfer vehicle and `designFor(items?)`
 // the service's design callback. `tire` is the zero-based destination tire.
-export function serviceBlocker({vehicle,user,active,operation,target,tire,tools,venue="own",items=[],system,mechanic,destination,vehicleUuid,designFor,publications}) {
+export function serviceBlocker({vehicle,user,active,operation,target,tire,tools,newHour=false,venue="own",items=[],system,mechanic,destination,vehicleUuid,designFor,publications}) {
   try{
     // The vehicle's owner or the GM asks (Sacha, 2026-12-24): the service's own check, so the two can't drift.
     const notOwner=refitRefusal(vehicle,user);if(notOwner)refuse(notOwner);
@@ -216,6 +230,8 @@ export function serviceBlocker({vehicle,user,active,operation,target,tire,tools,
     const action=choice(operation,SERVICE_OPERATIONS,"service operation");
     const alarm=alarmServiceRefusal(system,items,action,target);
     if(alarm)refuse(alarm);
+    const wreck=burnedWreckRefusal(system,action);
+    if(wreck)refuse(wreck);
     if(action==="transferStock"){transferChecks({system,target,destination,vehicleUuid,user});return null;}
     venue=serviceVenue(venue,action);
     if(venue!=="shop") {
@@ -225,6 +241,7 @@ export function serviceBlocker({vehicle,user,active,operation,target,tire,tools,
       // A hired bay comes with the shop's garage tools.
       tools=venue==="bay"?"garage":mechanicToolChoice(mechanicItems,tools);
       portableShop(items,tools);
+      crewChecks({system,target,mechanic,newHour});
     }
     if(["installPart","salvageTire","replaceTire"].includes(action))inventoryChecks({operation:action,target,tire,items,system,mechanic,tools,designFor,publications});
     else componentChecks({action,target,items,system,mechanic,tools,venue,publications});

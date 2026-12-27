@@ -6,7 +6,8 @@ import {MOUNT_BOOK,mountChange} from "../rules/vehicle-mounts.mjs";
 import {suppressorChange} from "../rules/catalog-refits.mjs";
 import {fittedItems} from "../rules/external-refit.mjs";
 import {gearRefitPlan} from "../rules/gear-refit.mjs";
-import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
+import {jobMinutes,maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
+import {mechanicWork} from "../rules/work-crew.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
 import {portableShopReport} from "../rules/portable-shop.mjs";
@@ -82,9 +83,10 @@ export async function refitGear(actor,order,state,user,roll,designFor,recalculat
     if(order.quoted!==undefined&&order.quoted!==plan.total)throw new Error("The price changed. Check the fitting and try again.");
     const job={skill:characterSkill(person.system,"mechanic"),difficulty:plan.difficulty,tools,wounded:person.system.health.value===2};
     maintenanceRequirements(job);
+    const work=mechanicWork(actor.system.service?.log,{target:order.itemId||order.job,mechanicId:person.id,minutes:plan.minutes||jobMinutes(job.skill),newHour:order.newHour===true});
     const insufficient=`This fitting requires $${plan.total} from the vehicle's service funds.`;
     if(fundsBalance(actor.system.service)<plan.total)throw new Error(insufficient);
-    return {plan,job,mechanicId:person.id,insufficient};
+    return {plan,job,work,mechanicId:person.id,insufficient};
   };
   const request=read(),{plan,job,mechanicId,insufficient}=request;
   const {tools,portableShop}=await resolvePortableShop(actor,game.actors.get(mechanicId),job.tools,roll);
@@ -95,7 +97,7 @@ export async function refitGear(actor,order,state,user,roll,designFor,recalculat
   const cost=attempt.success?plan.total:0;
   service.minutes=(service.minutes??0)+attempt.minutes;
   service.log??=[];
-  service.log.push({operation:"refitGear",target:plan.label,mechanicId,tools,...(portableShop?{portableShop}:{}),
+  service.log.push({operation:"refitGear",target:plan.label,mechanicId,...request.work,tools,...(portableShop?{portableShop}:{}),
     ...attempt,cost,txId,baseCost:attempt.success?plan.base:0,retrofitCost:attempt.success?plan.surcharge:0});
   const effects=attempt.success?{...(plan.effects??{items:fittingEffects(actor,plan)}),"system.originalGear":plan.original}:{};
   const saved=await applyFundsTransaction(actor,{txId,delta:-cost,kind:"purchase",label:plan.label,insufficient},{"system.service":service,...effects});
