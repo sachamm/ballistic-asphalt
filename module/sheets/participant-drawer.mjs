@@ -158,22 +158,41 @@ export function buildParticipantDrawerContext({
     :null;
 
   const hiddenUuids=new Set(list.filter(actor=>Boolean(actor?.hidden)).map(actor=>actor.uuid));
+  const rawMovers=Array.isArray(projected?.movers)?projected.movers.filter(Boolean):[];
+  const hiddenMoverUuids=new Set([...hiddenUuids,...rawMovers.filter(m=>Boolean(m.hidden)).map(m=>m.uuid)]);
+  const hiddenMoverNames=new Set([
+    ...list.filter(actor=>Boolean(actor?.hidden)&&actor?.name).map(actor=>String(actor.name)),
+    ...rawMovers.filter(m=>Boolean(m.hidden)&&m?.name).map(m=>String(m.name))
+  ]);
+  const visibleNames=new Set([
+    ...list.filter(actor=>!actor?.hidden&&actor?.name).map(actor=>String(actor.name)),
+    ...rawMovers.filter(m=>!m?.hidden&&!hiddenMoverUuids.has(m.uuid)&&m?.name).map(m=>String(m.name))
+  ]);
+  const firstHiddenMoverIndex=rawMovers.findIndex(m=>Boolean(m.hidden)||hiddenMoverUuids.has(m.uuid));
   const moverOrder=new Map();
   const visibleMovers=[];
-  if(projected?.movers) {
-    for(const mover of projected.movers) {
-      if(!mover)continue;
-      if(!gm&&(mover.hidden||hiddenUuids.has(mover.uuid)))continue;
-      moverOrder.set(mover.uuid,mover);
-      visibleMovers.push(mover);
-    }
+  for(const mover of rawMovers) {
+    if(!gm&&(mover.hidden||hiddenMoverUuids.has(mover.uuid)))continue;
+    moverOrder.set(mover.uuid,mover);
+    visibleMovers.push(mover);
   }
 
   const hiddenBlocking=!gm&&Boolean(
     projected?.hiddenBlocking
+    ||rawMovers.some(m=>(Boolean(m.hidden)||hiddenMoverUuids.has(m.uuid))&&Number(m.remaining??0)>EPS)
     ||list.some(actor=>Boolean(actor?.hidden)&&!actor?.system?.destroyed&&projectParticipantMovement(actor,state).remaining>EPS)
   );
   const hiddenNotice=hiddenBlocking?HIDDEN_MOVER_NOTICE:"";
+  const redactNames=names=>Array.isArray(names)
+    ?(gm?[...names]:names.filter(name=>!hiddenMoverNames.has(name)||visibleNames.has(name)))
+    :[];
+  const moverWaitsForHidden=mover=>{
+    if(gm||!mover)return false;
+    if(mover.waitsForHidden)return true;
+    const rawIdx=rawMovers.indexOf(mover);
+    if(firstHiddenMoverIndex>=0&&rawIdx>firstHiddenMoverIndex)return true;
+    return Array.isArray(mover.waitsFor)&&mover.waitsFor.some(name=>hiddenMoverNames.has(name)&&!visibleNames.has(name));
+  };
 
   const visibleEntries=[];
   const seenUuids=new Set();
@@ -194,12 +213,8 @@ export function buildParticipantDrawerContext({
     const tokenUuid=String(actor.tokenUuid??actor.token?.uuid??"");
     const isActive=Boolean((activeTokenUuid&&tokenUuid===activeTokenUuid)||(activeActorUuid&&actor.uuid===activeActorUuid));
     const isTargeted=Boolean((targetedTokenUuid&&tokenUuid===targetedTokenUuid)||(targetedActorUuid&&actor.uuid===targetedActorUuid));
-    const waitsFor=Array.isArray(mover?.waitsFor)
-      ?(gm
-        ?[...mover.waitsFor]
-        :mover.waitsFor.filter(name=>!list.some(entry=>entry.hidden&&entry.name===name)||list.some(entry=>!entry.hidden&&entry.name===name)))
-      :[];
-    const waitsForHidden=!gm&&Boolean(mover?.waitsForHidden);
+    const waitsFor=redactNames(mover?.waitsFor);
+    const waitsForHidden=moverWaitsForHidden(mover);
     let statusLabel="No movement";
     if(destroyed)statusLabel="Destroyed";
     else if(owesMovement)statusLabel=`Owed ${formatInches(remaining)}`;
@@ -253,8 +268,8 @@ export function buildParticipantDrawerContext({
         owesMovement:Number(mover.remaining??0)>EPS,
         isActive:Boolean((activeTokenUuid&&tokenUuid===activeTokenUuid)||(activeActorUuid&&mover.uuid===activeActorUuid)),
         isTargeted:Boolean((targetedTokenUuid&&tokenUuid===targetedTokenUuid)||(targetedActorUuid&&mover.uuid===targetedActorUuid)),
-        waitsFor:Array.isArray(mover.waitsFor)?[...mover.waitsFor]:[],
-        waitsForHidden:!gm&&Boolean(mover.waitsForHidden),
+        waitsFor:redactNames(mover.waitsFor),
+        waitsForHidden:moverWaitsForHidden(mover),
         metaLabel:formatSpeed(mover.speed,mover.onFoot),
         statusLabel:gm&&mover.hidden?`Hidden · Owed ${formatInches(mover.remaining)}`:`Owed ${formatInches(mover.remaining)}`,
         _moverRank:index,
@@ -278,17 +293,15 @@ export function buildParticipantDrawerContext({
   const nextOwedMover=rows.find(row=>row.owesMovement&&(gm||!row.waitsForHidden))??null;
 
   // Build persistent actionable blocker summary bar (strictly redacted for non-GM viewers).
+  // When showHiddenNotice is true, suppress duplicate HIDDEN_MOVER_NOTICE text from the blocker bar
+  // so the fixed notice outside the list renders the exact sentence once.
   const normalizedBlockers=[];
   for(const entry of Array.isArray(blockers)?blockers:[]) {
     if(!entry)continue;
-    if(!gm&&entry.hidden) {
-      if(!normalizedBlockers.some(item=>item.summary===HIDDEN_MOVER_NOTICE)) {
-        normalizedBlockers.push({id:"hidden-blocker",summary:HIDDEN_MOVER_NOTICE,actionable:false,action:"",actionLabel:""});
-      }
-      continue;
-    }
+    if(!gm&&entry.hidden)continue;
     const summary=String(entry.summary??entry.reason??"").trim();
     if(!summary)continue;
+    if(!gm&&hiddenBlocking&&summary===HIDDEN_MOVER_NOTICE)continue;
     normalizedBlockers.push({
       id:String(entry.id??`blocker-${normalizedBlockers.length+1}`),
       summary,
@@ -307,8 +320,13 @@ export function buildParticipantDrawerContext({
     });
   }
   if(projected?.nextPhaseBlocker?.reason) {
-    const reason=String(projected.nextPhaseBlocker.reason);
-    if(!normalizedBlockers.some(item=>item.summary===reason)) {
+    const rawReason=String(projected.nextPhaseBlocker.reason);
+    const mentionsHidden=!gm&&(
+      firstHiddenMoverIndex===0
+      ||[...hiddenMoverNames].some(name=>!visibleNames.has(name)&&rawReason.includes(name))
+    );
+    const reason=mentionsHidden?HIDDEN_MOVER_NOTICE:rawReason;
+    if(!(hiddenBlocking&&reason===HIDDEN_MOVER_NOTICE)&&!normalizedBlockers.some(item=>item.summary===reason)) {
       normalizedBlockers.push({
         id:"next-phase-blocker",
         summary:reason,
@@ -320,8 +338,10 @@ export function buildParticipantDrawerContext({
   }
 
   const primaryBlocker=normalizedBlockers[0]??{
-    id:"clear",
-    summary:active?"All movement resolved for this phase.":"No active encounter.",
+    id:hiddenBlocking?"hidden-action-pending":"clear",
+    summary:hiddenBlocking
+      ?"Turn order paused while an action resolves."
+      :(active?"All movement resolved for this phase.":"No active encounter."),
     actionable:false,
     action:"",
     actionLabel:""
@@ -351,9 +371,15 @@ export function buildParticipantDrawerContext({
   };
 }
 
-function defaultFocusParticipant({uuid,tokenUuid}) {
+function resolveCanvasToken({uuid,tokenUuid}) {
   const tokens=globalThis.canvas?.tokens?.placeables??[];
-  const token=tokens.find(entry=>(tokenUuid&&entry?.document?.uuid===tokenUuid)||(uuid&&entry?.actor?.uuid===uuid))??null;
+  if(tokenUuid)return tokens.find(entry=>entry?.document?.uuid===tokenUuid)??null;
+  if(uuid)return tokens.find(entry=>entry?.actor?.uuid===uuid)??null;
+  return null;
+}
+
+function defaultFocusParticipant({uuid,tokenUuid}) {
+  const token=resolveCanvasToken({uuid,tokenUuid});
   if(!token)return false;
   if(token.isOwner&&typeof token.control==="function")token.control({releaseOthers:true});
   if(token.center&&typeof globalThis.canvas?.animatePan==="function")globalThis.canvas.animatePan({x:token.center.x,y:token.center.y});
@@ -361,8 +387,7 @@ function defaultFocusParticipant({uuid,tokenUuid}) {
 }
 
 function defaultTargetParticipant({uuid,tokenUuid}) {
-  const tokens=globalThis.canvas?.tokens?.placeables??[];
-  const token=tokens.find(entry=>(tokenUuid&&entry?.document?.uuid===tokenUuid)||(uuid&&entry?.actor?.uuid===uuid))??null;
+  const token=resolveCanvasToken({uuid,tokenUuid});
   const id=token?.document?.id??token?.id??"";
   if(!id||typeof globalThis.canvas?.tokens?.setTargets!=="function")return false;
   globalThis.canvas.tokens.setTargets([id],{mode:"replace"});
@@ -826,7 +851,12 @@ export function createParticipantDrawerClass(Base=HeadlessApplicationBase) {
 
       const details=this.element.querySelector?.("[data-drawer-blocker-details]");
       if(details) {
-        this.domScope.on(details,"toggle",()=>{this._blockerExpanded=Boolean(details.open);});
+        this.domScope.on(details,"toggle",event=>{
+          const expanded=Boolean(details.open);
+          if(expanded===this._blockerExpanded)return;
+          this._blockerExpanded=expanded;
+          this._onToggleBlocker?.({expanded,event,target:details});
+        });
       }
 
       syncDrawerOpener(this.openerButton,this);

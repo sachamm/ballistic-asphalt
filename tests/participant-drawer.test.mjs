@@ -16,7 +16,7 @@ import {
   placeDrawerElement,
   syncDrawerOpener
 } from "../module/sheets/participant-drawer.mjs";
-import {HIDDEN_MOVER_NOTICE} from "../module/sheets/view-models/encounter-actions.mjs";
+import {HIDDEN_MOVER_NOTICE,projectPhaseObligations} from "../module/sheets/view-models/encounter-actions.mjs";
 
 // Minimal DOM double with event bubbling, selector matching, focus tracking and simulated Foundry KeyboardManager.
 function splitSelectorParts(selector) {
@@ -418,11 +418,27 @@ test("buildParticipantDrawerContext strictly redacts hidden participants (name, 
   assert.equal(playerCtx.showHiddenNotice,true);
   assert.equal(playerCtx.hiddenNotice,HIDDEN_MOVER_NOTICE);
   assert.equal(playerCtx.nextOwedMover,null,"non-GM cannot jump ahead when hidden mover acts first");
-  assert.equal(playerCtx.blocker.summary,HIDDEN_MOVER_NOTICE);
+  assert.notEqual(playerCtx.blocker.summary,HIDDEN_MOVER_NOTICE,"blocker bar avoids duplicating the dedicated hidden-mover notice");
   for(const forbidden of ["Secret Ambush Car","Actor.h1","Stealth Tail","Actor.h2","60"]) {
     assert.equal(serialized.includes(forbidden),false,`must not leak ${forbidden}`);
   }
   assert.equal(playerCtx.rows.every(r=>r.hidden===false),true);
+
+  // Non-GM fallback when precomputed GM obligations are passed without participant records:
+  // must still redact hidden rows, waitsFor names, and nextPhaseBlocker reason!
+  const gmProjected=projectPhaseObligations({state,participants,viewerIsGM:true});
+  const redactedFallback=buildParticipantDrawerContext({state,obligations:gmProjected,viewerIsGM:false});
+  const fallbackJson=JSON.stringify(redactedFallback);
+  assert.equal(redactedFallback.visibleCount,2);
+  assert.deepEqual(redactedFallback.rows.map(r=>[r.position,r.name]),[[1,"Sedan Alpha"],[2,"Runner"]]);
+  assert.equal(redactedFallback.showHiddenNotice,true);
+  assert.equal(redactedFallback.hiddenNotice,HIDDEN_MOVER_NOTICE);
+  assert.equal(redactedFallback.nextOwedMover,null);
+  assert.equal(redactedFallback.rows[0].waitsForHidden,true);
+  assert.equal(redactedFallback.rows[0].waitsFor.includes("Secret Ambush Car"),false);
+  assert.equal(fallbackJson.includes("Secret Ambush Car"),false);
+  assert.equal(fallbackJson.includes("Actor.h1"),false);
+  assert.notEqual(redactedFallback.blocker.summary,HIDDEN_MOVER_NOTICE);
 
   // Non-GM view when visible mover is faster than hidden mover: visible mover is nextOwedMover, still zero leaks.
   const visibleFirst=[
@@ -472,7 +488,7 @@ test("lifecycle across 3 re-renders and 2 desktop<->narrow breakpoint crossings 
     makeVehicle("Actor.v1","Sedan Alpha",50),
     makeVehicle("Actor.v2","Runner",30)
   ];
-  const focusCalls=[],targetCalls=[],blockerCalls=[],closeReasons=[];
+  const focusCalls=[],targetCalls=[],blockerCalls=[],toggleCalls=[],closeReasons=[];
   const drawer=new ParticipantDrawerApp({
     document:env.doc,
     openerButton:env.openerBtn,
@@ -489,6 +505,7 @@ test("lifecycle across 3 re-renders and 2 desktop<->narrow breakpoint crossings 
     onFocusParticipant:d=>focusCalls.push(d),
     onTargetParticipant:d=>targetCalls.push(d),
     onResolveBlocker:d=>blockerCalls.push(d),
+    onToggleBlocker:d=>toggleCalls.push(d.expanded),
     onClose:d=>closeReasons.push(d.reason)
   });
 
@@ -569,7 +586,11 @@ test("lifecycle across 3 re-renders and 2 desktop<->narrow breakpoint crossings 
   assert.equal(summaryEl.getAttribute("data-keyboard-focus"),"true");
   detailsEl.open=true;
   detailsEl.dispatchEvent(new MiniEvent("toggle",{bubbles:false}));
-  assert.equal(drawer._blockerExpanded,true);
+  detailsEl.dispatchEvent(new MiniEvent("toggle",{bubbles:false})); // duplicate same-state toggle ignored
+  detailsEl.open=false;
+  detailsEl.dispatchEvent(new MiniEvent("toggle",{bubbles:false}));
+  assert.equal(drawer._blockerExpanded,false);
+  assert.deepEqual(toggleCalls,[true,false],"native toggle invokes onToggleBlocker once per state change");
   assert.equal(drawer.announce("Turn order updated"),true);
   assert.equal(drawer.element.querySelector("[data-sheet-announcer]").textContent,"Turn order updated");
 
@@ -807,6 +828,18 @@ test("static contracts on module/sheets/participant-drawer.mjs and templates/par
   assert.match(js,/_renderFrame\([\s\S]*?setAttribute\?\.\(DRAWER_APP_ROOT_ATTR,""\)/);
   assert.match(js,/event\?\.target\?\.closest\?\.\("\[data-ba-app-root\]"\)\s*!==\s*this\.element/);
 
+  // Template root count: HandlebarsApplicationMixin requires exactly 1 root element per part.
+  const stripped=hbs.replace(/\{\{!--[\s\S]*?--\}\}/g,"").replace(/\{\{[^{}]*\}\}/g,"").trim();
+  let depth=0,topElements=0;
+  for(const match of stripped.matchAll(/<(\/?)([a-z][a-z0-9-]*)\b[^>]*?(\/?)>/gi)) {
+    const [,closing,tag,selfClosing]=match;
+    const isVoid=["input","br","hr","img","meta","link"].includes(tag.toLowerCase());
+    if(closing){depth--;}
+    else {if(depth===0)topElements++;if(!selfClosing&&!isVoid)depth++;}
+  }
+  assert.equal(topElements,1,"templates/participant-drawer.hbs must have exactly 1 root element for Foundry HandlebarsApplicationMixin");
+  assert.equal(depth,0,"templates/participant-drawer.hbs tags must be balanced");
+
   // Template hygiene: zero <output>, single polite [data-sheet-announcer], data-keyboard-focus="true" on all interactive elements.
   assert.doesNotMatch(hbs,/<output\b/i);
   assert.equal((hbs.match(/data-sheet-announcer/g)??[]).length,1);
@@ -834,6 +867,56 @@ test("static contracts on module/sheets/participant-drawer.mjs and templates/par
   assert.match(hbs,/aria-label="Close turn order"[^>]*>\s*Close\s*<\/button>/);
   assert.match(hbs,/aria-label="Focus\/Control \{\{name\}\}"[^>]*>\s*Focus\/Control\s*<\/button>/);
   assert.match(hbs,/aria-label="Target \{\{name\}\}"[^>]*>\s*Target\s*<\/button>/);
+});
+
+test("defaultFocusParticipant and defaultTargetParticipant resolve explicit tokenUuid first when two linked tokens share an actor UUID, and hidden notice renders exactly once",async()=>{
+  const env=buildWorkbenchDom();
+  const state={active:true,id:"enc1",turn:1,phase:1,participants:["Actor.h1","Actor.shared"]};
+  const participants=[
+    makeVehicle("Actor.h1","Hidden Lead",60,{hidden:true}),
+    makeVehicle("Actor.shared","Linked Car",40,{hidden:false,tokenUuid:"Scene.s.Token.second"})
+  ];
+  const controlled=[],panned=[],targeted=[];
+  const firstToken={id:"first",isOwner:true,center:{x:10,y:20},actor:{uuid:"Actor.shared"},document:{id:"first",uuid:"Scene.s.Token.first"},control:opts=>controlled.push(["first",opts])};
+  const secondToken={id:"second",isOwner:true,center:{x:300,y:400},actor:{uuid:"Actor.shared"},document:{id:"second",uuid:"Scene.s.Token.second"},control:opts=>controlled.push(["second",opts])};
+  const prevCanvas=globalThis.canvas;
+  globalThis.canvas={
+    tokens:{placeables:[firstToken,secondToken],setTargets:(ids,opts)=>targeted.push([ids,opts])},
+    animatePan:pos=>panned.push(pos)
+  };
+  try {
+    const drawer=new ParticipantDrawerApp({
+      document:env.doc,
+      openerButton:env.openerBtn,
+      getData:()=>({state,participants,viewerIsGM:false})
+    });
+    await drawer.render({force:true});
+
+    // Rendered hidden notice must appear exactly once across the entire drawer (never duplicated in blocker bar).
+    const fullText=drawer.element.textContent;
+    const noticeHits=fullText.split(HIDDEN_MOVER_NOTICE).length-1;
+    assert.equal(noticeHits,1,"HIDDEN_MOVER_NOTICE must render exactly once");
+
+    // Clicking Focus/Control and Target selects the second linked token by explicit tokenUuid, not the first!
+    drawer.element.querySelector('[data-action="drawerFocus"]').dispatchEvent(new MiniEvent("click",{bubbles:true,button:0}));
+    drawer.element.querySelector('[data-action="drawerTarget"]').dispatchEvent(new MiniEvent("click",{bubbles:true,button:0}));
+    assert.deepEqual(controlled,[["second",{releaseOthers:true}]]);
+    assert.deepEqual(panned,[{x:300,y:400}]);
+    assert.deepEqual(targeted,[[["second"],{mode:"replace"}]]);
+
+    // Missing explicit tokenUuid must NOT fall back to the wrong linked token.
+    participants[1]=makeVehicle("Actor.shared","Linked Car",40,{hidden:false,tokenUuid:"Scene.s.Token.missing"});
+    await drawer.render({force:true});
+    drawer.element.querySelector('[data-action="drawerFocus"]').dispatchEvent(new MiniEvent("click",{bubbles:true,button:0}));
+    drawer.element.querySelector('[data-action="drawerTarget"]').dispatchEvent(new MiniEvent("click",{bubbles:true,button:0}));
+    assert.equal(controlled.length,1);
+    assert.equal(targeted.length,1);
+
+    await drawer.close({animate:false});
+  } finally {
+    if(prevCanvas===undefined)delete globalThis.canvas;
+    else globalThis.canvas=prevCanvas;
+  }
 });
 
 test("placeDrawerElement handles missing desktop/narrow containers gracefully",()=>{
