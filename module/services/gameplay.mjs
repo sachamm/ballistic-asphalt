@@ -2714,8 +2714,14 @@ function armorBypassText(inputs,side) {
   if(facingSurface(side)==="top")return "; top armor lost to ejection";
   return `; lifted body shell (no ${side} armor)`;
 }
-// What the pod die did, for the report.
 const coatText=record=>record.coated?"the radar coat takes 1 and is gone; ":"";
+// Read the original damage plan on retries too. The current load can no longer tell us what the hit destroyed.
+function magazineLossText(inputs,plan) {
+  const count=plan.items.filter(({id,from,to})=>inputs.items[id]?.empty&&from.durability>0&&to.durability===0).length;
+  if(!count)return "";
+  return count===1?"; an empty rocket magazine is lost":`; ${count} empty rocket magazines are lost`;
+}
+// What the pod die did, for the report.
 const podText=record=>{if(!record.pod)return coatText(record);const podSide=facingSurface(record.side);return `${record.pod.die===null||record.pod.die===undefined?"":`pod die ${record.pod.die}: `}${record.pod.struck?`the ${podSide} pod is struck, its armor takes ${record.pod.armor}, ${record.pod.onward} goes on to the ${podSide===POD_TOP?"top":"side"}`:"the pod is missed"}; ${coatText(record)}`;};
 async function prepareVehicleDamage(actor, hit, state) {
   finite(hit.amount,"Damage",{min:0,integer:true});
@@ -3015,13 +3021,13 @@ async function damagePastShell(actor, hit, state, prepared, progress=null) {
     // A retry works the damage out again from the stored inputs and rolls, never the vehicle as it is now.
     const {inputs}=keyed.record,plan=storedPlan(actor,hit,keyed.record),record=plan.record,recorded=stepDone(actor,keyed,"damage")!==undefined;
     const {control,injuryReports,shorted}=await runHitSteps(state,actor,hit,keyed,plan,inputs);
-    return `${actor.name}: ${record.amount} damage to ${inputs.bedBox?`armored box ${record.side}`:record.side}${recorded?" was already recorded":" (from this hit's record)"}; ${podText(record)}armor absorbed ${record.absorbed}; ${record.remaining} penetrated${armorBypassText(inputs,record.side)}${shorted?`; ${shorted}`:""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
+    return `${actor.name}: ${record.amount} damage to ${inputs.bedBox?`armored box ${record.side}`:record.side}${recorded?" was already recorded":" (from this hit's record)"}; ${podText(record)}armor absorbed ${record.absorbed}; ${record.remaining} penetrated${magazineLossText(inputs,plan)}${armorBypassText(inputs,record.side)}${shorted?`; ${shorted}`:""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
   }
   const prep=prepared??await prepareVehicleDamage(actor,hit,state),{side,amount,open,doorRoll,exposure,armor,inputs,rolls,plan}=prep;
   // Saved before the first effect, so every retry applies the same damage.
   if(keyed){const record={...keyed.record,inputs,rolls};await saveHitRecord(keyed.key,record);keyed.record=record;}
   const {control,injuryReports,shorted}=await runHitSteps(state,actor,hit,keyed,plan,inputs);
-  return `${actor.name}: ${amount} damage to ${inputs.bedBox?`armored box ${side}`:side}; ${podText(plan.record)}armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${plan.passedThrough?` (pass-through 1d6=${rolls.passThrough}: shot passed straight through)`:""}${armorBypassText(inputs,side)}${open?`; open ${inputs.sunroof?"sunroof":"door"}: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${shorted?`; ${shorted}`:""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
+  return `${actor.name}: ${amount} damage to ${inputs.bedBox?`armored box ${side}`:side}; ${podText(plan.record)}armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${plan.passedThrough?` (pass-through 1d6=${rolls.passThrough}: shot passed straight through)`:""}${magazineLossText(inputs,plan)}${armorBypassText(inputs,side)}${open?`; open ${inputs.sunroof?"sunroof":"door"}: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${shorted?`; ${shorted}`:""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
 }
 // Whether stored rolls hold every die the inputs call for: door die, one pick per layer, location, and interception dice for exactly the struck crew wearing a kit or vest.
 function rollsComplete(inputs,hit,rolls) {
@@ -7126,7 +7132,11 @@ async function followUps(actor,results,state,note,hits) {
   for(const field of results.flatMap(result=>result.fields)) {
     const result=await placeField(field,state);if(!result.placed)unplaced.add(field);missed.push(...result.missed);if(result.notes?.length)extra.push(...result.notes);
   }
-  const reports=[...results.map(result=>result.report({queued:hit=>!unqueued.has(hit),placed:!result.fields.some(field=>unplaced.has(field))})+suppressedShot(result.weapon)),...extra,...(note?[note]:[])];
+  const reports=[...results.map(result=>{
+    const text=result.report({queued:hit=>!unqueued.has(hit),placed:!result.fields.some(field=>unplaced.has(field))});
+    const cover=result.patch?.["system.portPatch"]==="blown"?" The firing-port cover was blown away.":"";
+    return text+cover+suppressedShot(result.weapon);
+  }),...extra,...(note?[note]:[])];
   if(missed.length){const error=new Error(`${reports.join(" ")} Saved, but not completed: ${missed.join("; ")}.`);error.committed=true;throw error;}
   return reports;
 }

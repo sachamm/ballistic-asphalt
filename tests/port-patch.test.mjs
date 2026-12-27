@@ -61,10 +61,14 @@ test("fitting one needs the book, and the first shot blows it away and shows the
   const state=await command("start");
   await assert.rejects(f.fit("removePortPatch"),/between encounters/);
   assert.equal(declaredWeaponPorts(f.a.items.contents)[f.a.items.contents.indexOf(f.fired)],null);
-  assert.match(String(await f.shoot()),/Mark/);
+  const report=String(await f.shoot());
+  assert.match(report,/Mark/);
+  assert.match(report,/firing-port cover was blown away/);
   assert.equal(f.fired.system.portPatch,"blown");
   assert.ok(state);
   assert.equal(knownWeapons(f.a.items.contents,{active:true,id:f.fired.system.lastFired.split(":")[0]}).length,1);
+  for(let i=0;i<5;i++)await command("next");
+  assert.doesNotMatch(String(await f.shoot()),/firing-port cover/);
 });
 
 test("a shot that is refused leaves the cover on, and a dropped load blows it away",async()=>{
@@ -76,7 +80,7 @@ test("a shot that is refused leaves the cover on, and a dropped load blows it aw
   f.fired.system.ammunition.value=0;
   await assert.rejects(f.shoot());
   assert.equal(f.fired.system.portPatch,"whole");
-  await command("attack",f.a,{itemId:dropper.id,tokenUuid:f.source.uuid,person:f.p.id});
+  assert.match(String(await command("attack",f.a,{itemId:dropper.id,tokenUuid:f.source.uuid,person:f.p.id})),/firing-port cover was blown away/);
   assert.equal(dropper.system.portPatch,"blown");
 });
 
