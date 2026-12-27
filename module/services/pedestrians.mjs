@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {choosePace,halvedPedestrianSpeed,pedestrianActionRefusal,stepExhausted,NO_STEP_LEFT,pedestrianAllowance,pedestrianCanMove,pedestrianSpent,pedestrianPhase,pedestrianSpeed,pedestrianStep,tickPedestrian} from "../rules/pedestrians.mjs";
 import {rubbleUnder,rubbleStepRefusal} from "../rules/pedestrian-rubble.mjs";
+import {sledItem} from "../rules/personal-storage.mjs";
 import {deployedSled} from "../rules/aquatic-gear.mjs";
 
 function towSpeed({system,items}) {
@@ -133,6 +134,8 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   const from=pedestrianTerrainAt(regions,geometry.pose),to=pedestrianTerrainAt(regions,preview);
   const sled=deployedSled(actor.items.contents)&&["surface","diving"].includes(actor.system.waterExposure?.mode);
   const towing=sled&&actor.system.waterExposure.sledSpeed>0;
+  if(!to.water.length&&actor.items.some(i=>sledItem(i)&&i.system.wearMode==="worn"&&i.system.ge===2))
+    throw new Error("Stop and unload the sled, then choose the dry position before going ashore.");
   if(towing&&(!to.water.length||!from.water.length))throw new Error("Stop the sled before leaving the water.");
   const water=waterStepEffect(from,to,{swimFins:towing||wearsSwimFins(actor.items.contents)||Boolean(wornTank(actor.items.contents,actor.system))});
   if(water.refusal)throw new Error(water.refusal);
