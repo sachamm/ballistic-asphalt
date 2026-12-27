@@ -19,7 +19,7 @@ import {HUB_KIND,hubConstruction,hubErrors,isMetalHub} from "./armored-hubs.mjs"
 import {secondDriverErrors} from "./second-driver.mjs";
 import {frozenBodyWeight} from "./body-freezer.mjs";
 import {PLANTS} from "./power-plants.mjs";
-import {CARGO_PLANT,plantUnits,secondPlantErrors} from "./second-plant.mjs";
+import {CARGO_PLANT,plantUnits,secondPlant,secondPlantErrors} from "./second-plant.mjs";
 import {turretFrame} from "./sidecar-turrets.mjs";
 import {rocketPlatform,bodyPlatformCapacity,platformRocket,GUNNER_TURRET,BACK_TURRET,TURRET_MOUNTS,isTurretMount,laserTurretErrors,turretPlace} from "./turrets.mjs";
 import {boostedPlantCost,boostedPower,builtBoosters,BOOSTERS_LOCKED,builtCells,cellsPlant,cellsCapacity,CELLS_LOCKED,builtHighOutput,highOutputPlant,HIGH_OUTPUT_FAMILY,HIGH_OUTPUT_LOCKED} from "./plant-boosters.mjs";
@@ -924,7 +924,8 @@ function vehicleConstruction({ lowTech = false, secondPlantRunning = "", cabExte
   const stealthError=stealthRefusal(items,body);
   if(stealthError)errors.push(stealthError);
   const geared=items.map(item=>item.system??item).some(data=>data.kind===TRANSMISSION_KIND&&data.location!=="cargo"&&!data.onSidecar);
-  if(geared){const refusal=transmissionRefusal({family:vehicleFamily(body),chassis,plant});if(refusal)errors.push(refusal);}
+  // It would turn a second plant too once that one runs (Deluxe 1985 p. 30), so both must take it.
+  if(geared){const spare=secondPlant(items),refusal=[plant,...(spare?[(spare.system??spare).plantType]:[])].map(type=>transmissionRefusal({family:vehicleFamily(body),chassis,plant:type})).find(Boolean);if(refusal)errors.push(refusal);}
   const brakeSets=items.map(item=>item.system??item).filter(data=>data.kind===HEAVY_BRAKES_KIND);
   if(brakeSets.some(data=>data.location==="cargo"||data.onSidecar))errors.push("Heavy-duty brakes are fitted to the vehicle's own wheels; they cannot be packed as cargo or put on a sidecar.");
   if(brakeSets.reduce((count,data)=>count+(data.quantity??1),0)>1)errors.push("Install only one set of heavy-duty brakes.");

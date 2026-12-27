@@ -317,7 +317,7 @@ import {rollEnding,rolledReason,spinRecovery,spinFacing,spinTurn,reverseLimit,ro
 import {controllerId,seatedControllerId,substituteOf,barredPassenger,barredSidecarRider,substituteManeuverRefusal,substituteSpeedRefusal,substituteWeaponRefusal,substituteDifficulty,substituteCoasts,controlsUsedMark,substituteSeat} from "../rules/substitute-driver.mjs";
 import {driverSwitch} from "../rules/second-driver.mjs";
 import {freezeBody,requireNotFrozen,thawBody} from "./body-freezer.mjs";
-import {IDLE_PLANT,plantGroups,runningPlantType} from "../rules/second-plant.mjs";
+import {IDLE_PLANT,idlePlant,plantGroups,runningPlantType} from "../rules/second-plant.mjs";
 import {feedElectronics,switchPlant} from "./second-plant.mjs";
 import {grenadeFlightCounters,grenadePhaseStatus,grenadeLanding,groundShotDeviation} from "../rules/grenades.mjs";
 import {interiorComponents,interiorComponentDamage} from "../rules/grenade-interior.mjs";
@@ -3015,13 +3015,13 @@ async function damagePastShell(actor, hit, state, prepared, progress=null) {
     // A retry works the damage out again from the stored inputs and rolls, never the vehicle as it is now.
     const {inputs}=keyed.record,plan=storedPlan(actor,hit,keyed.record),record=plan.record,recorded=stepDone(actor,keyed,"damage")!==undefined;
     const {control,injuryReports,shorted}=await runHitSteps(state,actor,hit,keyed,plan,inputs);
-    return `${actor.name}: ${record.amount} damage to ${inputs.bedBox?`armored box ${record.side}`:record.side}${recorded?" was already recorded":" (from this hit's record)"}; ${podText(record)}armor absorbed ${record.absorbed}; ${record.remaining} penetrated${armorBypassText(inputs,record.side)}${shorted?"; the power plant is shorted and loses all its power":""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
+    return `${actor.name}: ${record.amount} damage to ${inputs.bedBox?`armored box ${record.side}`:record.side}${recorded?" was already recorded":" (from this hit's record)"}; ${podText(record)}armor absorbed ${record.absorbed}; ${record.remaining} penetrated${armorBypassText(inputs,record.side)}${shorted?`; ${shorted}`:""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
   }
   const prep=prepared??await prepareVehicleDamage(actor,hit,state),{side,amount,open,doorRoll,exposure,armor,inputs,rolls,plan}=prep;
   // Saved before the first effect, so every retry applies the same damage.
   if(keyed){const record={...keyed.record,inputs,rolls};await saveHitRecord(keyed.key,record);keyed.record=record;}
   const {control,injuryReports,shorted}=await runHitSteps(state,actor,hit,keyed,plan,inputs);
-  return `${actor.name}: ${amount} damage to ${inputs.bedBox?`armored box ${side}`:side}; ${podText(plan.record)}armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${plan.passedThrough?` (pass-through 1d6=${rolls.passThrough}: shot passed straight through)`:""}${armorBypassText(inputs,side)}${open?`; open ${inputs.sunroof?"sunroof":"door"}: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${shorted?"; the power plant is shorted and loses all its power":""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
+  return `${actor.name}: ${amount} damage to ${inputs.bedBox?`armored box ${side}`:side}; ${podText(plan.record)}armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${plan.passedThrough?` (pass-through 1d6=${rolls.passThrough}: shot passed straight through)`:""}${armorBypassText(inputs,side)}${open?`; open ${inputs.sunroof?"sunroof":"door"}: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${shorted?`; ${shorted}`:""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
 }
 // Whether stored rolls hold every die the inputs call for: door die, one pick per layer, location, and interception dice for exactly the struck crew wearing a kit or vest.
 function rollsComplete(inputs,hit,rolls) {
@@ -3064,6 +3064,8 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   const record=plan.record,armorBlock=inputs.bedBox?actor.system.bedBoxArmor:actor.system.armor,armorPath=inputs.bedBox?"system.bedBoxArmor":"system.armor";
   // A plant-shorting rocket that damages an electric plant empties it (Compendium 1990 p. 77). Read from the hit's own plan, so a retry says the same.
   const electric=gasEngineOf(actor.items.contents)?null:actor.items.find(item=>item.system.kind==="plant"&&item.system.location!=="cargo"),shorted=plantShorted(hit,plan.items,electric?.id);
+  // An idle second plant holds its own charge, and loses it in the same way.
+  const idle=idlePlant(actor.items.contents),idleShorted=plantShorted(hit,plan.items,idle?.id),shortedCharge=id=>idleShorted&&id===idle.id?{"system.power.value":0}:{};
   if(stepDone(actor,progress,"damage")===undefined) {
     // Its absolute values apply only over the armor the hit found (bypassed facings are left untouched).
     if(progress)for(const entry of [record,record.far].filter(Boolean)){if(inputs.bypassed?.includes(entry.side))continue;const now=armorBlock?.[entry.side]??{value:0,metal:0};if(now.value!==entry.from.plastic||now.metal!==entry.from.metal)throw new Error(`${actor.name}: the ${inputs.bedBox?`armored box ${entry.side}`:entry.side} armor changed since this hit struck; nothing was applied. Restore it to retry. ${RECONCILE}`);}
@@ -3089,13 +3091,13 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     if(shorted)update["system.power.value"]=0;
     // A combustion engine or fuel tank records the hit in the same write (#28).
     const gasPaths=gasHitPaths(actor,plan.items.map(entry=>({id:entry.id,loss:entry.from.durability-entry.to.durability})),hit,state);
-    const items=plan.items.map(entry=>itemChange(entry.id,{...Object.fromEntries(Object.entries(entry.to).map(([field,value])=>[ITEM_PATHS[field],value])),...gasPaths.get(entry.id)}));
+    const items=plan.items.map(entry=>itemChange(entry.id,{...Object.fromEntries(Object.entries(entry.to).map(([field,value])=>[ITEM_PATHS[field],value])),...shortedCharge(entry.id),...gasPaths.get(entry.id)}));
     // An unkeyed hit writes its items after, as before (a collision watches each write).
     if(receivers.length)update.items=receivers.map(item=>itemChange(item.id,{"system.durability.value":0}));
     if(progress&&items.length)update.items=[...(update.items??[]),...items];
     // Its inputs: every fact the plan read (hitFacts), crew and gear included.
     await stepUpdate(actor,progress,"damage",update,`${actor.name}: this hit's damage`,undefined,progress?stepBase(actor,target=>hitFacts(hitInputs(target,hit,state))):null);
-    if(!progress&&items.length)await actor.updateEmbeddedDocuments("Item",plan.items.map(entry=>({_id:entry.id,...Object.fromEntries(Object.entries(entry.to).map(([field,value])=>[ITEM_PATHS[field],value])),...gasPaths.get(entry.id)})));
+    if(!progress&&items.length)await actor.updateEmbeddedDocuments("Item",plan.items.map(entry=>({_id:entry.id,...Object.fromEntries(Object.entries(entry.to).map(([field,value])=>[ITEM_PATHS[field],value])),...shortedCharge(entry.id),...gasPaths.get(entry.id)})));
   }
   const injuryReports=[],boxes=struckBoxes(actor,plan.result.events);
   if(boxes.length)injuryReports.push(tellGm(actor,boxes,struckBoxText(boxes)));
@@ -3132,7 +3134,8 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   // A hit that carries its own hazard (a pedestrian struck, p. 15) is checked like any road hazard, whoever is at the wheel.
   const own=hit.hazard!==undefined,hazard=own?hit.hazard:hit.collision?0:damageHazard(hit.controlAmount??record.amount,{oversized:isOversizedBody(actor.system.design.body)});
   const control=await hazardOnce(actor,progress,hazard&&(own||hasController(actor,state)),()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,surface:hit.surface??null,progress,driven:!own,...(hit.aloft?{aloft:true}:{})}),Boolean(hazard));
-  return {control,injuryReports,shorted};
+  const lost=[shorted&&"the power plant",idleShorted&&"the idle power plant"].filter(Boolean).map(name=>`${name} is shorted and loses all its power`).join("; ");
+  return {control,injuryReports,shorted:lost};
 }
 
 // Compendium 1990 p. 85: a hit on a facing that carries dischargers knocks one off on a 1 on one die; a collision or
