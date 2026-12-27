@@ -39,9 +39,10 @@ export function planSecondDriver(items,crew,{itemId,person}={}) {
 // The driver's own seat always wins, even with the switch at the gunner's station shot away.
 export function driverSwitch(items,vehicle,person) {
   const held=substituteOf(vehicle),driver=(vehicle.crew??[]).find(member=>member?.role==="driver")?.actorId;
-  if(person&&person===driver)return held?.seat==="backup"?{substitute:null}:{refusal:"The driver's own seat already has the controls."};
   const unit=secondDriver(items);
+  if(person&&person===driver&&held?.seat==="backup")return {substitute:null};
   if(!unit)return {refusal:"This vehicle has no second driver position."};
+  if(person&&person===driver)return {refusal:held?"A substitute driver has the controls.":"The driver's own seat already has the controls."};
   if(!person||person!==secondDriverId(items,vehicle.crew))return {refusal:"Choose the driver, or the gunner at the second driver position."};
   if(held?.seat==="backup"&&held.person===person)return {refusal:"The second driver position already has the controls."};
   if(!(data(unit).durability?.value>0))return {refusal:"The switch at the gunner's station is destroyed."};

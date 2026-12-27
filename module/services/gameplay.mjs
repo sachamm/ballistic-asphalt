@@ -5516,7 +5516,7 @@ async function switchDriver(actor,payload,state) {
   if(person.system.lastFired===turn)throw new Error("This crew member has already acted this turn.");
   const read=path=>path.split(".").reduce((value,field)=>value?.[field],actor);
   const after={...controlsUpdate(actor,person),"system.turnState.substitute":substitute};
-  const before=Object.fromEntries(Object.keys(after).map(path=>[path,read(path)??(path.endsWith("driverPenalty")?0:null)]));
+  const before=Object.fromEntries(Object.keys(after).map(path=>{const value=read(path)??(path.endsWith("driverPenalty")?0:null);return [path,value&&typeof value==="object"?{...value}:value];}));
   const write=fields=>()=>actor.update({...fields,"system.turnState.substitute":fields["system.turnState.substitute"]?replace({...fields["system.turnState.substitute"]}):null});
   const holds=fields=>()=>Object.entries(fields).every(([path,value])=>path.endsWith("substitute")?(read(path)?.person??"")===(value?.person??"")&&(read(path)?.seat??"")===(value?.seat??""):(read(path)??0)===value);
   await startCrewOperation({name:"Driver switch",start:write(after),started:holds(after),cancel:write(before),idle:holds(before),
