@@ -132,6 +132,9 @@ for(const [key,name,cost,ge,page,kind,dp] of [
   system:{personal:true,kind,cost,ge,wearMode:"carried",durability:{value:dp,max:dp},
     ...(page===31?{divingSet:true,airPhases:TANK_PHASES,leaking:false}:{}),
     ...(kind==="personalArmor"?{armorProtection:"standard"}:{})}};
+PERSONAL_PRESETS.diverSled={name:"Diver towing sled",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",
+  flags:{"ballistic-asphalt":{source:{publication:"catalog-from-hell-1992",page:142}}},
+  system:{personal:true,kind:"diverSled",cost:500,ge:6,wearMode:"carried",durability:{value:1,max:1}}};
 PERSONAL_PRESETS.swimFins={name:"Swim fins",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:47}}},system:{personal:true,kind:"personalSwimFins",cost:50,ge:1,wearMode:"carried",durability:{value:1,max:1}}};
 // Compendium pp. 47-48: gyrosluggers (1 and 2 barrels) and under-rifle launchers (URGL/URGS).
 // Sold unloaded because shells/grenades are bought by type (just like grenadeLauncher).

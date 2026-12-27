@@ -15928,6 +15928,32 @@ Pure rules: `module/rules/laser-scope.mjs`, `module/rules/riot-shield.mjs`, `mod
 Services: `module/services/laser-scope.mjs`, `module/services/searchlights.mjs`, `module/services/medical.mjs`.
 Tests: `tests/scope-shield-searchlight.test.mjs`.
 
+## Naval guidance and diver transport (#28, #27)
+
+Compendium second edition pp. 24, 65–68, 78 and 81, 2039 Update p. 9,
+Catalog from Hell pp. 25–26, 129 and 142. Checked the rendered pages.
+Compendium torpedoes run ¼ inch down. They prefer the nearest eligible
+boat, then the largest. Catalog rounds run ½ inch down and prefer size.
+Use counter area for size and roll for tied contacts. Check sonar at phase
+start and the 20-inch decoy radius at both ends. Quiet propulsion at or
+below a quarter of maximum speed prevents a sonar lock. Sweep a ¼ by ½
+inch counter, expanding its contact envelope by ¼ inch with a proximity
+fuse. Halve the rolled result, rounding up. Wire orders persist until
+changed. Check intervening hulls against the wire at phase boundaries.
+The GM handles crossings completed entirely between those samples.
+
+Tuning a normal facing laser adds a quarter of its price. Treat a shot
+against a diving character as submerged over the measured range. Apply
+the infrared smoke reduction to an untuned beam, with the targeting limit
+at one inch. Tuning removes the water penalty alone.
+
+The diver sled uses the personal loadout and water position controls.
+A readied sled deploys in water (2 GE) and must be emptied before returning ashore (6 GE).
+The storage controls accept up to 3 GE of portable weapons and ammunition.
+A sled operator uses pistol-size weapons or the stun gun. Change speed
+once per turn, up 5 or down 10 mph, up to 15 on the surface or 30 diving.
+Use quarter-inch pedestrian steps in marked water.
+
 ## Boats and personal watercraft pure rules (Compendium, second edition, 1990, pp. 12, 23–26, 29, 40, 65–68, 78, 80, 87; issue #28, Track C)
 
 Pure rules in `module/rules/boats.mjs`, tested in `tests/boats.test.mjs`. Boat Wars-exclusive material stays blocked on `#24`.

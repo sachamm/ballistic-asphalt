@@ -368,7 +368,7 @@ export function construction(options) {
     return {...stats,valid:false,errors:[...stats.errors,...errors,"Booster controls require a powered land vehicle."]};
   if(errors.length)return {...stats,valid:false,errors:[...stats.errors,...errors]};
   const installed=(options.items??[]).map(item=>item.system??item).filter(data=>data.location!=="cargo");
-  if((!isBoatHull(options.body)&&(options.externalKeel||installed.some(data=>["propSilencer","depthCharge"].includes(data.kind)||data.naval?.type||data.naval?.blueGreen)))||
+  if((!isBoatHull(options.body)&&(options.externalKeel||installed.some(data=>["propSilencer","depthCharge"].includes(data.kind)||data.naval?.type&&(!isHelicopterBody(options.body)||data.naval.wireGuided)||data.naval?.blueGreen)))||
      (!isHelicopterBody(options.body)&&(options.weaponWingSize||options.wingArmor||installed.some(data=>data.wingSide||data.kind==="rotorCamera"))))
     return {...stats,valid:false,errors:[...stats.errors,"Fit the accessory on its own boat or helicopter body."]};
   if (!coverFamily(vehicleFamily(options.body??"midsize")) && options.items?.some(item=>(item.system??item).weaponCover&&(item.system??item).location!=="cargo"))
