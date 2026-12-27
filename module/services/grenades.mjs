@@ -158,14 +158,14 @@ export async function pickUpGrenade(actor,payload,state,user,deps) {
   const aimed=await aimOnFoot(actor,payload,state,user,deps,(pose,token)=>{
     if(climbedFeet(token))throw new Error("The grenade is on the ground, out of reach from up a climb.");
     grenade=(state.grenades??[]).find(entry=>entry.id===payload.grenadeId)??null;
-    const refusal=grenadePickupRefusal(grenade,{scene:token.parent.id,level:levelOf(token)??null,center:pose});if(refusal)throw new Error(refusal);
+    const refusal=grenadePickupRefusal(grenade,{scene:token.parent.id,level:levelOf(token)??null,elevation:counterElevation(token),center:pose});if(refusal)throw new Error(refusal);
     return timerEndsWhileHeld(grenade,now)?{settled:true,pose}:null;
   });
   const {token,scene}=aimed;
   // The action is spent first, so a refused update leaves the grenade as it was;
   // a hook-cancelled update resolves to undefined (docs/architecture.md, Trust boundary).
   if(await actor.update({"system.lastFired":`${state.id}:${state.turn}`,"system.pedestrian.pace":"stationary"})===undefined)throw new Error("The pick-up was cancelled before the action saved; nothing changed.");
-  for(const key of ["modifiers","position","coverOrigin","landingDice","landingTotal","landingReport","flightCounters","required","heldBy","vehicle","fromVehicle","thrownOut","level","elevation"])delete grenade[key];
+  for(const key of ["modifiers","position","coverOrigin","landingDice","landingTotal","landingReport","flightCounters","required","heldBy","vehicle","fromVehicle","thrownOut","level","elevation","landingElevation"])delete grenade[key];
   Object.assign(grenade,{actor:actor.uuid,scene:scene.id,...levelRecord(token),pickedUp:true});
   if(aimed.checked?.settled) {
     const at={x:aimed.origin.x,y:aimed.origin.y};

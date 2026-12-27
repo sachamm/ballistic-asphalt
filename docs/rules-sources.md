@@ -16598,5 +16598,6 @@ On p. 37 the penalty for a hand throw counts each complete ten feet in either di
 accepts the destination's height relative to the base of the thrower's counter on the current scene
 level. A climber's ascent is already part of the starting height. Range includes the vertical distance.
 A change of elevation requires a roll even in an adjacent square. Pickups and throws out of vehicles
-use the new throw's heights. A launcher is still a gun. See tests/grenade-vehicle-throws.test.mjs
+use the new throw's heights. Pickup requires the same elevation. Scatter keeps the entered target
+height, so the GM adjudicates a stray landing across a roof edge. A launcher is still a gun. See tests/grenade-vehicle-throws.test.mjs
 and tests/climber-height.test.mjs.

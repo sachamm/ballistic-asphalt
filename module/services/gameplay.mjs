@@ -603,7 +603,7 @@ const facing = (source,target) => {
 
 // Live timed grenades on the ground within a character's reach, for the sheet (grenadePickupRefusal).
 export function liveGrenadeChoices(token,state=encounter()) {
-  try{const pose=tokenPose(token).pose,level=levelOf(token)??null;return (state.grenades??[]).filter(grenade=>!grenadePickupRefusal(grenade,{scene:token.parent.id,level,center:pose}));}catch{return [];}
+  try{const pose=tokenPose(token).pose,level=levelOf(token)??null;return (state.grenades??[]).filter(grenade=>!grenadePickupRefusal(grenade,{scene:token.parent.id,level,elevation:counterElevation(token),center:pose}));}catch{return [];}
 }
 // Looking for cover, for the sheet (#15); null while the optional rule is off.
 export const openCoverHere=token=>openCoverContext(token,{tokenPose,posture:pedestrianPosture});
@@ -5739,6 +5739,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const pointEffect=data.kind==="projectedSpikes"||groundFieldOf(data)||thrownMine(data)||lineCounters||lightShot||isFoamRocket(data);
   const directObject=object&&!pointEffect;
   const groundBurst=ground&&!object&&!pointEffect&&Boolean(data.burst)&&!explosiveRound(data)&&!guidedRocket(data);
+  if(ground&&payload.burstReference&&!groundBurst)throw new Error("Use a vehicle speed reference only for a ground burst.");
   const reference=groundBurst&&payload.burstReference?docs.target:null;
   if(groundBurst&&payload.burstReference) {
     if(reference?.documentName!=="Token"||reference.parent!==source.parent||reference.actor?.type!=="vehicle"||
