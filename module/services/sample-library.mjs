@@ -2,13 +2,16 @@
 // GM-facing Foundry v14 sample-asset lookup and import service (#837).
 // Pure payload builders are testable without Foundry globals; import helpers
 // require an active GM user and Foundry Actor/Scene/JournalEntry constructors.
-import {bodyFacings} from "../rules/armor-locations.mjs";
+import {bodyFacings, isTruckBody} from "../rules/armor-locations.mjs";
 import {FACINGS} from "../rules/construction.mjs";
 import {counterSize} from "../rules/vehicles.mjs";
 import {pedestrianSize} from "../rules/pedestrians.mjs";
 import {FUNDS_LEDGER_VERSION} from "../rules/funds-ledger.mjs";
-import {isCarTrailer} from "../rules/car-trailers.mjs";
-import {isSemiTrailer} from "../rules/big-rigs.mjs";
+import {isBusBody, OVERSIZED_WHEELS} from "../rules/oversized.mjs";
+import {isCarTrailer, trailerWheels} from "../rules/car-trailers.mjs";
+import {isTractorBody, isSemiTrailer, semiTrailerWheels} from "../rules/big-rigs.mjs";
+import {isCycleBody, isTrikeBody} from "../rules/cycles-trikes.mjs";
+import {isHelicopterBody} from "../rules/helicopters.mjs";
 import {artwork} from "./counters.mjs";
 
 const clone = value => structuredClone(value);
@@ -31,7 +34,29 @@ const BODY_ARMOR_DEFAULT_DP = Object.freeze({
   "": 0
 });
 
+const TOP_LEVEL_DRIVER_SKILLS = new Set(["driving", "gunnery", "mechanic"]);
 const VALID_FOUNDRY_ID = /^[A-Za-z0-9]{16}$/;
+
+function normalizeTireSpec(target) {
+  if (!target || typeof target !== "object") return;
+  if (target.tire === "radial") {
+    target.tire = "resistant";
+    target.radial = true;
+  } else if (target.tire === "offroadSolid") {
+    target.tire = "solid";
+    target.offroad = true;
+  }
+}
+
+function defaultWheelsForBody(body, design) {
+  if (isCycleBody(body)) return 2;
+  if (isTrikeBody(body)) return 3;
+  if (isTruckBody(body) || isBusBody(body) || isTractorBody(body)) return OVERSIZED_WHEELS;
+  if (isCarTrailer(body)) return trailerWheels(body);
+  if (isSemiTrailer(body)) return semiTrailerWheels(design.trailerFrontWheels ?? 0);
+  if (isHelicopterBody(body)) return 0;
+  return 4;
+}
 
 function sanitizeEmbeddedDoc(doc) {
   const copy = clone(doc);
@@ -54,8 +79,21 @@ async function restoreActorArtwork(actor, actorData) {
   if (Object.keys(patch).length) await actor.update(patch);
 }
 
+async function cleanupCreated(docs) {
+  for (let i = docs.length - 1; i >= 0; i -= 1) {
+    const doc = docs[i];
+    if (typeof doc?.delete === "function") {
+      try { await doc.delete(); } catch { /* best-effort rollback */ }
+    }
+  }
+}
+
 function requireGM(user) {
-  if (!user?.isGM) throw new Error("Only the GM can import sample assets.");
+  const live = globalThis.game?.user;
+  const effective = live ?? user;
+  if (!effective?.isGM || (user && !user.isGM)) {
+    throw new Error("Only the GM can import sample assets.");
+  }
 }
 
 // --- Pure Query & Filter Helpers ---
@@ -107,11 +145,26 @@ export function filterSampleMaps(maps, { category = "", ruleset = "", query = ""
 
 export function buildDriverActorData(sample, { folder = null } = {}) {
   if (!sample || !sample.key || !sample.name) throw new RangeError("Sample driver requires key and name.");
+  const campaignSkills = clone(sample.campaign?.skills ?? []);
+  const seenSkills = new Set();
+  for (const row of campaignSkills) {
+    if (!row || typeof row.key !== "string" || !row.key) {
+      throw new RangeError("Driver campaign.skills entries require a non-empty string key.");
+    }
+    if (TOP_LEVEL_DRIVER_SKILLS.has(row.key)) {
+      throw new RangeError(`Skill "${row.key}" must be set on the top-level driver record, not in campaign.skills.`);
+    }
+    if (seenSkills.has(row.key)) {
+      throw new RangeError(`Duplicate skill "${row.key}" in campaign.skills.`);
+    }
+    seenSkills.add(row.key);
+  }
   const portrait = sample.portrait || "systems/ballistic-asphalt/assets/pedestrian.svg";
   const tokenArt = "systems/ballistic-asphalt/assets/pedestrian.svg";
   const fundsRaw = Number(sample.campaign?.funds ?? sample.campaign?.fundsBase ?? 0);
-  const bodyArmorType = sample.bodyArmorType ?? "legacy";
-  const defaultArmorDp = BODY_ARMOR_DEFAULT_DP[bodyArmorType] ?? 0;
+  const rawArmorType = sample.bodyArmorType ?? "legacy";
+  const bodyArmorType = rawArmorType === "" || rawArmorType === "none" ? "legacy" : rawArmorType;
+  const defaultArmorDp = BODY_ARMOR_DEFAULT_DP[rawArmorType] ?? 0;
   const campaign = {
     general: Number(sample.campaign?.general ?? 0),
     fundsBase: Number.isFinite(fundsRaw) && fundsRaw >= 0 ? fundsRaw : 0,
@@ -120,7 +173,7 @@ export function buildDriverActorData(sample, { folder = null } = {}) {
     prestige: Number(sample.campaign?.prestige ?? 0),
     months: Number(sample.campaign?.months ?? 0),
     skillPoints: clone(sample.campaign?.skillPoints ?? []),
-    skills: clone(sample.campaign?.skills ?? []),
+    skills: campaignSkills,
     log: clone(sample.campaign?.log ?? [])
   };
   const inventoryLines = (sample.carInventory ?? []).map(item =>
@@ -175,7 +228,16 @@ export function buildVehicleActorData(sample, { items = [], stats = null, crew =
   }
   const design = clone(sample.design);
   const body = design.body;
-  if (body.startsWith("cycle")) design.driverSide = "";
+  if (isCycleBody(body)) design.driverSide = "";
+  normalizeTireSpec(design);
+  if (design.rearTires?.tire) normalizeTireSpec(design.rearTires);
+  if (design.grasshopper && design.grasshopperPlant && !design.plant) {
+    design.plant = design.grasshopperPlant;
+  }
+  delete design.grasshopperPlant;
+  if (design.wheels === undefined) {
+    design.wheels = defaultWheelsForBody(body, design);
+  }
   const img = sample.image || artwork(body);
   const tokenArt = sample.tokenImage || artwork(body);
   const armorFaces = bodyFacings(body);
@@ -253,10 +315,10 @@ export function buildVehicleActorData(sample, { items = [], stats = null, crew =
 export function buildBrochureJournalData(sample, { stats = null, manufacturerName = "" } = {}) {
   if (!sample || !sample.key || !sample.name) throw new RangeError("Sample vehicle requires key and name.");
   const m = sample.marketing ?? {};
-  const formatNum = value => Number.isFinite(value) ? escapeHtml(Number(value).toLocaleString("en-US")) : "—";
-  const formatStat = value => value !== null && value !== undefined && Number.isFinite(Number(value)) ? escapeHtml(Number(value)) : "—";
+  const formatNum = value => typeof value === "number" && Number.isFinite(value) ? escapeHtml(value.toLocaleString("en-US")) : "—";
+  const formatStat = value => typeof value === "number" && Number.isFinite(value) ? escapeHtml(value) : "—";
   const specs = stats
-    ? `<ul><li><strong>Price:</strong> ${Number.isFinite(stats.cost) ? `$${formatNum(stats.cost)}` : "—"}</li>` +
+    ? `<ul><li><strong>Price:</strong> ${typeof stats.cost === "number" && Number.isFinite(stats.cost) ? `$${formatNum(stats.cost)}` : "—"}</li>` +
       `<li><strong>Weight:</strong> ${formatNum(stats.weight)} / ${formatNum(stats.maxLoad)} lb</li>` +
       `<li><strong>Top speed / Acceleration:</strong> ${formatStat(stats.topSpeed)} mph / ${formatStat(stats.acceleration)} mph per turn</li>` +
       `<li><strong>Handling class:</strong> ${formatStat(stats.handlingClass)}</li></ul>`
@@ -352,76 +414,100 @@ export async function importSampleVehicle(sample, { user, items = [], stats = nu
   requireGM(user);
   const payload = buildVehicleActorData(sample, { items, stats, crew, folder });
   const { items: embeddedItems, ...actorData } = payload;
+  const created = [];
   const actor = await Actor.create(actorData);
   if (!actor) throw new Error(`Failed to create sample vehicle actor "${sample.name}".`);
-  await restoreActorArtwork(actor, actorData);
-  if (embeddedItems.length && typeof actor?.createEmbeddedDocuments === "function") {
-    await actor.createEmbeddedDocuments("Item", embeddedItems);
+  created.push(actor);
+  try {
+    await restoreActorArtwork(actor, actorData);
+    if (embeddedItems.length && typeof actor?.createEmbeddedDocuments === "function") {
+      await actor.createEmbeddedDocuments("Item", embeddedItems);
+    }
+    let journal = null;
+    if (createBrochure && typeof JournalEntry?.create === "function") {
+      journal = await JournalEntry.create(buildBrochureJournalData(sample, { stats, manufacturerName }));
+      if (journal) created.push(journal);
+    }
+    return { actor, journal };
+  } catch (err) {
+    await cleanupCreated(created);
+    throw err;
   }
-  let journal = null;
-  if (createBrochure && typeof JournalEntry?.create === "function") {
-    journal = await JournalEntry.create(buildBrochureJournalData(sample, { stats, manufacturerName }));
-  }
-  return { actor, journal };
 }
 
 export async function importSampleDriver(sample, { user, personalItems = [], resolvePersonalItem = null, vehicleCatalog = null, resolveVehicle = null, includeVehicles = false, folder = null } = {}) {
   requireGM(user);
   const actorData = buildDriverActorData(sample, { folder });
+  const created = [];
   const actor = await Actor.create(actorData);
   if (!actor) throw new Error(`Failed to create sample driver actor "${sample.name}".`);
-  await restoreActorArtwork(actor, actorData);
-  const itemsToCreate = personalItems.length
-    ? clone(personalItems)
-    : typeof resolvePersonalItem === "function" && Array.isArray(sample.personalGear)
-      ? sample.personalGear.map(gear => resolvePersonalItem(gear)).filter(Boolean).map(clone)
-      : [];
-  if (itemsToCreate.length && typeof actor?.createEmbeddedDocuments === "function") {
-    await actor.createEmbeddedDocuments("Item", itemsToCreate);
-  }
-  const vehicles = [];
-  if (includeVehicles && (vehicleCatalog || resolveVehicle)) {
-    for (const inv of sample.carInventory ?? []) {
-      const spec = resolveVehicle
-        ? resolveVehicle(inv.vehicleKey)
-        : vehicleCatalog && Object.hasOwn(vehicleCatalog, inv.vehicleKey)
-          ? vehicleCatalog[inv.vehicleKey]
-          : null;
-      if (!spec) continue;
-      const vSample = spec.sample ?? spec;
-      const vBody = vSample.design?.body ?? "";
-      const crew = isCarTrailer(vBody) || isSemiTrailer(vBody)
-        ? []
-        : [{ actorId: actor.id, role: inv.role ?? "driver" }];
-      const created = await importSampleVehicle(vSample, {
-        user,
-        items: spec.items ?? [],
-        stats: spec.stats ?? null,
-        crew,
-        folder
-      });
-      vehicles.push(created.actor);
+  created.push(actor);
+  try {
+    await restoreActorArtwork(actor, actorData);
+    const itemsToCreate = personalItems.length
+      ? clone(personalItems)
+      : typeof resolvePersonalItem === "function" && Array.isArray(sample.personalGear)
+        ? sample.personalGear.map(gear => resolvePersonalItem(gear)).filter(Boolean).map(clone)
+        : [];
+    if (itemsToCreate.length && typeof actor?.createEmbeddedDocuments === "function") {
+      await actor.createEmbeddedDocuments("Item", itemsToCreate);
     }
+    const vehicles = [];
+    if (includeVehicles && (vehicleCatalog || resolveVehicle)) {
+      for (const inv of sample.carInventory ?? []) {
+        const spec = resolveVehicle
+          ? resolveVehicle(inv.vehicleKey)
+          : vehicleCatalog && Object.hasOwn(vehicleCatalog, inv.vehicleKey)
+            ? vehicleCatalog[inv.vehicleKey]
+            : null;
+        if (!spec) continue;
+        const vSample = spec.sample ?? spec;
+        const vBody = vSample.design?.body ?? "";
+        const crew = isCarTrailer(vBody) || isSemiTrailer(vBody)
+          ? []
+          : [{ actorId: actor.id, role: inv.role ?? "driver" }];
+        const res = await importSampleVehicle(vSample, {
+          user,
+          items: spec.items ?? [],
+          stats: spec.stats ?? null,
+          crew,
+          folder
+        });
+        vehicles.push(res.actor);
+        created.push(res.actor);
+      }
+    }
+    return { actor, vehicles };
+  } catch (err) {
+    await cleanupCreated(created);
+    throw err;
   }
-  return { actor, vehicles };
 }
 
 export async function importSampleMap(sample, { user, folder = null, createScenarioJournal = false, activate = false } = {}) {
   requireGM(user);
   const data = buildSceneData(sample, { folder });
   const { regions, walls, ...sceneData } = data;
+  const created = [];
   const scene = await Scene.create(sceneData);
   if (!scene) throw new Error(`Failed to create sample map scene "${sample.name}".`);
-  if (regions.length && typeof scene?.createEmbeddedDocuments === "function") {
-    await scene.createEmbeddedDocuments("Region", regions);
+  created.push(scene);
+  try {
+    if (regions.length && typeof scene?.createEmbeddedDocuments === "function") {
+      await scene.createEmbeddedDocuments("Region", regions);
+    }
+    if (walls.length && typeof scene?.createEmbeddedDocuments === "function") {
+      await scene.createEmbeddedDocuments("Wall", walls);
+    }
+    if (activate && typeof scene?.activate === "function") await scene.activate();
+    let journal = null;
+    if (createScenarioJournal && typeof JournalEntry?.create === "function") {
+      journal = await JournalEntry.create(buildScenarioJournalData(sample));
+      if (journal) created.push(journal);
+    }
+    return { scene, journal };
+  } catch (err) {
+    await cleanupCreated(created);
+    throw err;
   }
-  if (walls.length && typeof scene?.createEmbeddedDocuments === "function") {
-    await scene.createEmbeddedDocuments("Wall", walls);
-  }
-  if (activate && typeof scene?.activate === "function") await scene.activate();
-  let journal = null;
-  if (createScenarioJournal && typeof JournalEntry?.create === "function") {
-    journal = await JournalEntry.create(buildScenarioJournalData(sample));
-  }
-  return { scene, journal };
 }

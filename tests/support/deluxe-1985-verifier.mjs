@@ -8,7 +8,7 @@
 // Cross-checked against #827 once module/rules/deluxe/* merges to main.
 import {bodyFacings, isTruckBody, CAB_FACINGS, BED_FACINGS} from "../../module/rules/armor-locations.mjs";
 import {isBusBody, bedArmorPlaces, TRUCK_BEDS, TRUCK_CABS, BUS_BODIES, TRUCK_PLANTS, BED_ARMOR, OPEN_BED_BOX_SPACES, TIPPER_WEAPON_SPACES} from "../../module/rules/oversized.mjs";
-import {isCarTrailer, isFlatbedTrailer, isLongCarTrailer, isVanTrailer, CAR_TRAILERS, TRAILER_HITCHES, HITCH_RELEASES, FLATBED_BOX_SPACES} from "../../module/rules/car-trailers.mjs";
+import {isCarTrailer, isFlatbedTrailer, isLongCarTrailer, isVanTrailer, trailerWheels, CAR_TRAILERS, TRAILER_HITCHES, HITCH_RELEASES, FLATBED_BOX_SPACES} from "../../module/rules/car-trailers.mjs";
 import {isTractorBody, isSleeperTractor, isSemiTrailer, isSemiFlatbed, TRACTOR_BODIES, SEMI_TRAILERS, KINGPINS, SEMI_FLATBED_BOX_SPACES, SEMI_DUMPER_WEAPON_SPACES, FULL_TRAILER_FRONT_OPTIONS} from "../../module/rules/big-rigs.mjs";
 import {isHelicopterBody, HELICOPTER_BODIES, HELICOPTER_PLANTS, HELICOPTER_ACCESSORIES, GRASSHOPPER_SPEC} from "../../module/rules/helicopters.mjs";
 import {isCycleBody, isTrikeBody, DROPPED_WEAPON_KINDS} from "../../module/rules/cycles-trikes.mjs";
@@ -25,6 +25,7 @@ export const DELUXE_SKILLS = Object.freeze([
   "driving", "cyclist", "trucker", "helicopterPilot",
   "gunnery", "handgunner", "running", "martialArts", "paramedic", "mechanic"
 ]);
+const TOP_LEVEL_SKILLS = new Set(["driving", "gunnery", "mechanic"]);
 
 // Deluxe 1985 p. 29: 7 car bodies [cost, weight, maxLoad, spaces, cargoSpaces, armorCost, armorWt].
 export const DELUXE_CAR_BODIES = Object.freeze({
@@ -133,6 +134,7 @@ export const DELUXE_DISALLOWED_BODIES = new Set([
 ]);
 
 // Explicit allowlist of verified Deluxe 1985 vehicle presets (pp. 15-16, 20, 30-33, 48-49, 57-58).
+// Note: jettisonJoining (Classic p. 53) is intentionally excluded.
 export const DELUXE_ALLOWED_PRESETS = Object.freeze(new Set([
   // Weapons (incl. remote/dual mines & tear gas smoke per p. 20)
   "gun", "rotary", "cannon", "recoilless", "antiArmor", "tankGun",
@@ -151,7 +153,7 @@ export const DELUXE_ALLOWED_PRESETS = Object.freeze(new Set([
   "gunnerTurret3", "gunnerPopup3", "rocketPlatform3",
   // Accessories & Hardware (pp. 30-33, 48-49)
   "spoiler", "airdam", "wheelguard", "guardActuator", "ramplate", "bodyBlades",
-  "brushcutter", "cycleBlades", "jettisonJoining",
+  "brushcutter", "cycleBlades",
   "extinguisher", "improvedExtinguisher",
   "aimComputer", "precisionAimComputer", "neuralAim", "weaponLink",
   "searchlight", "portableShopCase", "radar", "irSight", "soundSystem",
@@ -163,9 +165,8 @@ export const DELUXE_ALLOWED_PRESETS = Object.freeze(new Set([
   "secondPlantCycle1", "secondPlantCycle2", "secondPlantCycle3", "secondPlantCycle4", "secondPlantCycle5"
 ]));
 
-const DELUXE_ROCKET_KEYS = new Set([
-  "rocket", "lightRocket", "mediumRocket", "miniRocket", "rocketPod", "microLauncher", "launcher"
-]);
+// Deluxe 1985 p. 31: rocket platforms carry single rockets only (not launchers or pods).
+const DELUXE_ROCKET_KEYS = new Set(["rocket", "mediumRocket", "lightRocket", "miniRocket"]);
 
 // Deluxe 1985 pp. 25, 32: grenade prices per round loaded into a vehicle/hand grenade launcher.
 const DELUXE_GRENADE_COSTS = Object.freeze({
@@ -185,7 +186,14 @@ export const DELUXE_PERSONAL_KEYS = Object.freeze(new Set([
   "tools"
 ]));
 
-const DELUXE_BODY_ARMOR_TYPES = new Set(["", "none", "legacy", "standard", "improved"]);
+// Matches Foundry v14 DriverData.bodyArmorType choices for Deluxe 1985.
+const DELUXE_BODY_ARMOR_TYPES = new Set(["legacy", "standard", "improved"]);
+
+const VALID_ITEM_LOCATIONS = new Set(["", "equipment", "cargo", "bedBox", "cargoPlant"]);
+const CARRIER_MOUNTS = new Set(["rear", "leftBack", "rightBack", "topBack", "underbodyBack"]);
+const FRONT_HALF_MOUNTS = new Set(["front", "left", "right", "top", "underbody"]);
+const HELI_GRASS_PLANTS = new Set(["heliMini", "heliSmall"]);
+const DISPOSABLE_NO_EXTRAMAG = new Set(["rocket", "lightRocket", "mediumRocket", "miniRocket", "rocketPod", "bomb", "clusterBomb"]);
 
 // Deluxe 1985 p. 36: allowed side-mounted offensive weapons on trikes.
 const TRIKE_SIDE_WEAPON_KEYS = new Set([
@@ -201,9 +209,8 @@ export const DELUXE_TERRAIN_KINDS = new Set([
   "crashBarrier"
 ]);
 
-const FRONT_HALF_MOUNTS = new Set(["front", "left", "right", "top", "underbody"]);
-const SIDE_FACES = new Set(["front", "rear", "left", "right"]);
 const isDeluxeCarBody = body => Object.hasOwn(DELUXE_CAR_BODIES, body);
+const isTrailerBody = body => isCarTrailer(body) || isSemiTrailer(body);
 
 function requireNonNegInt(value, label, errors) {
   if (typeof value !== "number" || !Number.isFinite(value) || !Number.isInteger(value) || value < 0) {
@@ -224,6 +231,26 @@ function validateArmorMap(map, label, errors) {
   }
 }
 
+function validateGrenadeRounds(rounds, label, errors) {
+  let cost = 0;
+  let weight = 0;
+  if (rounds === undefined) return { cost, weight };
+  if (!Array.isArray(rounds)) {
+    errors.push(`${label} must be an array.`);
+    return { cost, weight };
+  }
+  if (rounds.length > 10) errors.push(`${label} holds at most 10 grenades; got ${rounds.length}.`);
+  for (const round of rounds) {
+    if (typeof round !== "string" || !Object.hasOwn(DELUXE_GRENADE_COSTS, round)) {
+      errors.push(`Unsupported Deluxe grenade round "${String(round)}".`);
+    } else {
+      cost += DELUXE_GRENADE_COSTS[round];
+      weight += 4;
+    }
+  }
+  return { cost, weight };
+}
+
 const sumObj = (obj, faces) => faces.reduce((sum, face) => {
   const val = obj?.[face];
   return typeof val === "number" && Number.isFinite(val) && val >= 0 ? sum + val : sum;
@@ -231,7 +258,9 @@ const sumObj = (obj, faces) => faces.reduce((sum, face) => {
 
 function checkDisallowedDesignFlags(design, errors) {
   for (const key of ["streamlined", "sloped", "lightFrame", "windShell", "extraCells", "highOutputCells",
-    "emergencyPlate", "windjammer", "steelbelt", "tireFireproof", "slick", "snowTire",
+    "emergencyPlate", "windjammer", "windjammerRetract", "camperShell",
+    "platinumCatalysts", "superconductors", "radial", "offroad",
+    "steelbelt", "tireFireproof", "slick", "snowTire",
     "retractableLandingGear", "cacr", "improvedTail", "weaponWingSize"]) {
     if (design[key]) errors.push(`Option "${key}" is not allowed in Deluxe 1985.`);
   }
@@ -242,22 +271,41 @@ function checkDisallowedDesignFlags(design, errors) {
       if (!Number.isFinite(val) || val !== 0) errors.push(`Option "${key}" is not allowed in Deluxe 1985.`);
     }
   }
+  if (Array.isArray(design.engineMods) && design.engineMods.length > 0) {
+    errors.push('Option "engineMods" is not allowed in Deluxe 1985.');
+  }
+  if (Array.isArray(design.wheelTires) && design.wheelTires.length > 0) {
+    errors.push('Option "wheelTires" is not allowed in Deluxe 1985.');
+  }
+  if (design.metalFinish && design.metalFinish !== "plain") {
+    errors.push(`Metal finish "${design.metalFinish}" is not allowed in Deluxe 1985.`);
+  }
+  if (design.sidecarMetalFinish && design.sidecarMetalFinish !== "plain") {
+    errors.push(`Sidecar metal finish "${design.sidecarMetalFinish}" is not allowed in Deluxe 1985.`);
+  }
   if (design.trailerConversion && design.trailerConversion !== "reefer") {
     errors.push(`Trailer conversion "${design.trailerConversion}" is not allowed in Deluxe 1985.`);
   }
   if (design.rearTires?.tire) {
-    for (const key of ["steelbelt", "tireFireproof", "slick", "snowTire"]) {
+    for (const key of ["steelbelt", "tireFireproof", "slick", "snowTire", "radial", "offroad"]) {
       if (design.rearTires[key]) errors.push(`Rear tire option "${key}" is not allowed in Deluxe 1985.`);
     }
     if (design.rearTires.tire === "plasticCore") errors.push("Plastic-core tires are not allowed in Deluxe 1985.");
   }
 }
 
-function itemPresetInfo(spec) {
+function itemPresetInfo(spec, errors) {
   const key = spec?.preset;
   if (typeof key !== "string" || !Object.hasOwn(INSTALLABLE_PRESETS, key)) return null;
+  if (spec.overrides !== undefined && spec.overrides !== null) {
+    if (typeof spec.overrides !== "object" || Array.isArray(spec.overrides)) {
+      errors.push(`Equipment "${key}" overrides must be an object.`);
+    } else if (Object.keys(spec.overrides).length > 0) {
+      errors.push(`Equipment "${key}" cannot override authoritative preset stats.`);
+    }
+  }
   const preset = INSTALLABLE_PRESETS[key];
-  return { key, preset, system: { ...preset.system, ...(spec.overrides ?? {}) } };
+  return { key, preset, system: preset.system };
 }
 
 function deluxeWeaponStats(key, preset, spec, errors) {
@@ -271,25 +319,8 @@ function deluxeWeaponStats(key, preset, spec, errors) {
   if (key === "heavyBurningOil") return { cost: 1950, weight: 140, spaces: 3, dp: 4 };
   if (key === "illuminationLauncher") return { cost: 750, weight: 125, spaces: 1, dp: 2 };
   if (key === "grenadeLauncher") {
-    let cost = 1000;
-    let weight = 200;
-    const rounds = spec?.grenadeRounds;
-    if (rounds !== undefined) {
-      if (!Array.isArray(rounds)) {
-        errors.push("grenadeLauncher grenadeRounds must be an array.");
-      } else {
-        if (rounds.length > 10) errors.push(`grenadeLauncher holds at most 10 grenades; got ${rounds.length}.`);
-        for (const round of rounds) {
-          if (typeof round !== "string" || !Object.hasOwn(DELUXE_GRENADE_COSTS, round)) {
-            errors.push(`Unsupported Deluxe grenade round "${String(round)}".`);
-          } else {
-            cost += DELUXE_GRENADE_COSTS[round];
-            weight += 4;
-          }
-        }
-      }
-    }
-    return { cost, weight, spaces: 2, dp: 2 };
+    const gr = validateGrenadeRounds(spec?.grenadeRounds, "grenadeLauncher.grenadeRounds", errors);
+    return { cost: 1000 + gr.cost, weight: 200 + gr.weight, spaces: 2, dp: 2 };
   }
   const maxAmmo = Number(s.ammunition?.max ?? 0);
   const loadedCost = Number(s.cost ?? 0) + maxAmmo * Number(s.ammoCost ?? 0);
@@ -313,6 +344,10 @@ export function deluxeConstruction(entry) {
     errors.push(`Unknown division "${String(entry.division)}".`);
   }
   const isGrasshopper = Boolean(d.grasshopper);
+  const validGrasshopperBody = isGrasshopper && ["midsize", "luxury"].includes(body);
+  if (isGrasshopper && !validGrasshopperBody) {
+    errors.push("Deluxe 1985 Grasshopper fits midsize or luxury cars only.");
+  }
   if (!isGrasshopper && (d.plant === "car5" || isGasEngine(d.plant ?? ""))) {
     errors.push(`Power plant "${d.plant}" is not available in Deluxe 1985.`);
   }
@@ -325,7 +360,11 @@ export function deluxeConstruction(entry) {
   checkDisallowedDesignFlags(d, errors);
 
   // Strict numeric validation on all counts and armor maps.
-  const crew = entry.crew === undefined ? 1 : requireNonNegInt(entry.crew, "crew", errors);
+  const defaultCrew = isTrailerBody(body) ? 0 : 1;
+  const crew = entry.crew === undefined ? defaultCrew : requireNonNegInt(entry.crew, "crew", errors);
+  if (isTrailerBody(body) && crew > 0) {
+    errors.push("Trailers cannot carry a driver in crew.");
+  }
   const gunners = entry.gunners === undefined ? 0 : requireNonNegInt(entry.gunners, "gunners", errors);
   const passengers = entry.passengers === undefined ? 0 : requireNonNegInt(entry.passengers, "passengers", errors);
   const luxuryPassengers = d.luxuryPassengers === undefined ? 0 : requireNonNegInt(d.luxuryPassengers, "design.luxuryPassengers", errors);
@@ -346,13 +385,16 @@ export function deluxeConstruction(entry) {
   const items = Array.isArray(entry.items) ? entry.items : [];
   if (entry.items !== undefined && !Array.isArray(entry.items)) errors.push("items must be an array.");
 
+  const supportsBedBox = (isTruckBody(body) && d.bed === "open") || isFlatbedTrailer(body) || isSemiFlatbed(body);
+
   let baseCost = 0, baseWeight = 0, maxLoad = 0, spaces = 0, cargoSpaces = 0;
   let armorCostRate = 0, armorWeightRate = 0;
   let cost = 0, weight = 0, usedSpaces = 0, cargoUsed = 0;
   let hc = 0, acceleration = 0, airAcceleration = 0, topSpeed = 0, plantPF = 0, plantTop = 0;
   let oversized = false, allowTurret = true, maxTurretCap = 2, maxTurrets = 1;
-  let turretCount = 0, rocketPlatformCount = 0, mannedTurretCount = 0;
-  let regularTurretCap = 0, rocketPlatformCap = 0, regularTurretUsed = 0, rocketPlatformUsed = 0;
+  let frontTurretCount = 0, frontTurretCap = 0, frontTurretUsed = 0, frontMannedCount = 0;
+  let backTurretCount = 0, backTurretCap = 0, backTurretUsed = 0, backMannedCount = 0;
+  let rocketPlatformCount = 0, rocketPlatformCap = 0, rocketPlatformUsed = 0;
   let legalFaces = bodyFacings(body);
   let tireCostEach = 0, tireWeightEach = 0, tireCount = 0;
   let hasSidecar = false, sidecarSpec = null, sidecarMaxLoad = 0, sidecarWeight = 0, sidecarSpaces = 0, sidecarUsed = 0, sidecarHC = 0;
@@ -360,6 +402,8 @@ export function deluxeConstruction(entry) {
   let hasFrontWheelguard = false;
   let bedBoxWeaponSpaces = 0, carrierWeaponSpaces = 0;
   let secondPlantCount = 0;
+  let skidStretcherCount = 0;
+  let freeRightCargoDoorUsed = false;
 
   if (isDeluxeCarBody(body)) {
     const [bc, bw, bl, bs, bcs, ac, aw] = DELUXE_CAR_BODIES[body];
@@ -400,11 +444,16 @@ export function deluxeConstruction(entry) {
     else { maxTurretCap = 2; maxTurrets = 1; }
 
     if (isGrasshopper) {
-      if (!["midsize", "luxury"].includes(body)) errors.push("Deluxe 1985 Grasshopper fits midsize or luxury cars only.");
+      if (d.plant && !HELI_GRASS_PLANTS.has(d.plant)) {
+        errors.push(`Grasshopper cannot use power plant "${d.plant}"; choose heliMini or heliSmall only.`);
+      }
+      if (d.grasshopperPlant && d.plant && d.grasshopperPlant !== d.plant) {
+        errors.push(`Conflicting Grasshopper plants: plant="${d.plant}" vs grasshopperPlant="${d.grasshopperPlant}".`);
+      }
       const gPlantKey = d.grasshopperPlant || d.plant || "";
       const hPlant = HELICOPTER_PLANTS[gPlantKey];
-      if (!hPlant || !["heliMini", "heliSmall"].includes(gPlantKey)) {
-        errors.push("Grasshopper requires a mini or small helicopter power plant (and no car plant).");
+      if (!hPlant || !HELI_GRASS_PLANTS.has(gPlantKey)) {
+        errors.push("Grasshopper requires a mini or small helicopter power plant.");
       } else {
         cost += GRASSHOPPER_SPEC.cost + hPlant[0];
         weight += hPlant[1];
@@ -420,7 +469,8 @@ export function deluxeConstruction(entry) {
         cost += plant[0]; weight += plant[1]; usedSpaces += plant[2]; plantPF = plant[4]; plantTop = plant[5];
       }
     }
-    usedSpaces += (crew + gunners) * 2 + passengers;
+    // Passenger spaces deferred until after item pass so cargo-space passengers are credited.
+    usedSpaces += (crew + gunners) * 2;
     weight += (crew + gunners + passengers) * 150;
   } else if (isCycleBody(body)) {
     const [bc, bw, bl, bs, , ac, aw] = DELUXE_CYCLE_BODIES[body];
@@ -500,9 +550,10 @@ export function deluxeConstruction(entry) {
       else { cost += bed[0]; weight += bed[1]; cargoSpaces = bed[2]; }
     }
     if (d.bedBox && bedKey !== "open") errors.push("An armored weapon box fits open-bed ten-wheel trucks only.");
-    if (bedKey === "open" || bedKey === "tipper") { allowTurret = false; maxTurretCap = 0; maxTurrets = 0; }
-    else if (!bedKey) { maxTurretCap = 2; maxTurrets = 1; }
-    else { maxTurretCap = 4; maxTurrets = 2; }
+    // Deluxe pp. 31, 37-38: bare cab allows 1 turret up to 4 sp; open/tipper allows 1 cab turret up to 4 sp; enclosed beds allow 2 turrets (cab + carrier).
+    allowTurret = true;
+    maxTurretCap = 4;
+    maxTurrets = (bedKey === "box" || bedKey === "chilled" || bedKey === "tank") ? 2 : 1;
     legalFaces = [...CAB_FACINGS, ...bedArmorPlaces(bedKey)];
     const tire = DELUXE_TRUCK_TIRES[d.tire || "standard"];
     if (!tire) errors.push(`Truck tire "${d.tire}" is not allowed in Deluxe 1985.`);
@@ -549,17 +600,20 @@ export function deluxeConstruction(entry) {
     armorCostRate = ac; armorWeightRate = aw;
     cost += bc + bc * chassis[0] + (reefer ? bc * 0.8 : 0);
     weight += reefer ? Math.round(bw * 1.15) : bw;
-    const defaultWheels = body === "trailerMini" || body.includes("6") || body.includes("10") ? 2 : body.includes("15") || body.includes("20") ? 4 : 8;
-    const wheels = d.wheels === undefined ? defaultWheels : requireNonNegInt(d.wheels, "design.wheels", errors);
+    const requiredWheels = trailerWheels(body);
+    const wheels = d.wheels === undefined ? requiredWheels : requireNonNegInt(d.wheels, "design.wheels", errors);
+    if (d.wheels !== undefined && wheels !== requiredWheels) {
+      errors.push(`Car trailer "${body}" requires ${requiredWheels} wheels; received ${wheels}.`);
+    }
     if (body === "trailerMini" && d.tire === "solid") {
       errors.push("Mini car trailers use motorcycle tires and cannot mount regular solid tires.");
     }
     const tire = DELUXE_CAR_TIRES[d.tire || "standard"];
     if (!tire) errors.push(`Trailer tire "${d.tire}" is not allowed in Deluxe 1985.`);
     else {
-      tireCount = wheels;
+      tireCount = requiredWheels;
       const tw = body === "trailerMini" ? tire[1] / 2 : tire[1];
-      cost += tire[0] * wheels; weight += tw * wheels;
+      cost += tire[0] * requiredWheels; weight += tw * requiredWheels;
     }
     if (isFlatbedTrailer(body)) {
       legalFaces = isLongCarTrailer(body) ? ["underbody", "underbodyBack"] : ["underbody"];
@@ -592,6 +646,7 @@ export function deluxeConstruction(entry) {
     usedSpaces += (crew + gunners + passengers) * 2 + sleeperAreas * 3;
     weight += (crew + gunners + passengers) * 150;
   } else if (isSemiTrailer(body)) {
+    oversized = true;
     if (chassisKey !== "standard") errors.push("40-foot trailers have no chassis upgrade; chassis must be standard.");
     const [bc, bw, bs, ac, aw] = SEMI_TRAILERS[body];
     baseCost = bc; baseWeight = bw; maxLoad = Infinity; spaces = bs; armorCostRate = ac; armorWeightRate = aw;
@@ -639,18 +694,21 @@ export function deluxeConstruction(entry) {
     if (d.pontoons) { cost += HELICOPTER_ACCESSORIES.pontoons.cost; weight += HELICOPTER_ACCESSORIES.pontoons.weight; }
     maxTurretCap = body === "heliOneMan" ? 1 : body === "heliSmall" ? 2 : body === "heliStandard" ? 3 : 4;
     maxTurrets = 1;
-    usedSpaces += (crew + gunners) * 2 + passengers;
+    // Passenger spaces deferred until after item pass so skid stretchers & cargo space are credited.
+    usedSpaces += (crew + gunners) * 2;
     weight += (crew + gunners + passengers) * 150;
   } else {
     errors.push(`Unsupported Deluxe 1985 body "${body}".`);
   }
 
-  // Trailer hitches on towing vehicles (Deluxe 1985 p. 40).
+  // Trailer hitches on towing vehicles (Deluxe 1985 pp. 40-43; cycles limited to light hitch).
   if (d.hitch || d.hitchRelease) {
-    if (isCarTrailer(body) || isSemiTrailer(body) || isCycleBody(body) || isHelicopterBody(body)) {
+    if (isTrailerBody(body) || isHelicopterBody(body)) {
       errors.push(`Body "${body}" cannot mount a trailer hitch.`);
     } else if (!d.hitch && d.hitchRelease) {
       errors.push("hitchRelease requires design.hitch.");
+    } else if (isCycleBody(body) && d.hitch !== "light") {
+      errors.push("Cycles may mount a light trailer hitch only.");
     } else {
       const hSpec = TRAILER_HITCHES[d.hitch];
       if (!hSpec) errors.push(`Invalid trailer hitch "${String(d.hitch)}".`);
@@ -711,7 +769,7 @@ export function deluxeConstruction(entry) {
   const facingSpaces = {};
   let hasSpoiler = false, hasAirdam = false, hasRamplate = false, hasTireChains = false;
   for (const spec of items) {
-    const info = itemPresetInfo(spec);
+    const info = itemPresetInfo(spec, errors);
     if (!info) { errors.push(`Unknown preset "${String(spec?.preset)}".`); continue; }
     const { key, preset, system } = info;
     if (!DELUXE_ALLOWED_PRESETS.has(key)) {
@@ -722,14 +780,38 @@ export function deluxeConstruction(entry) {
     const qty = spec.quantity === undefined ? 1 : requireNonNegInt(spec.quantity, `item("${key}").quantity`, errors);
     if (qty === 0) { errors.push(`item("${key}").quantity must be at least 1.`); continue; }
     const mount = spec.mount ?? system.mount ?? "front";
+    const loc = spec.location ?? "";
+    if (typeof loc !== "string" || !VALID_ITEM_LOCATIONS.has(loc)) {
+      errors.push(`Equipment "${key}" uses invalid location "${String(spec.location)}".`);
+      continue;
+    }
     const onSidecar = Boolean(spec.onSidecar);
-    const inCargo = spec.location === "cargo";
-    const inBedBox = spec.location === "bedBox";
-    const inCargoPlant = spec.location === "cargoPlant" || key.startsWith("cargoPlant");
+    const inCargo = loc === "cargo";
+    const inBedBox = loc === "bedBox";
+    const inCargoPlant = loc === "cargoPlant" || key.startsWith("cargoPlant");
     if (onSidecar && !hasSidecar) {
       errors.push(`Equipment "${key}" sets onSidecar: true, but no valid sidecar is attached.`);
       continue;
     }
+    if (inBedBox) {
+      if (!supportsBedBox || !d.bedBox) {
+        errors.push(`Equipment "${key}" sets location "bedBox", but this vehicle has no eligible armored box.`);
+        continue;
+      }
+      if (preset.type !== "weapon") {
+        errors.push(`Only weapons may be installed inside an armored box ("${key}").`);
+        continue;
+      }
+    }
+    if (isDeluxeCarBody(body) && inCargo) {
+      errors.push(`Car cargo space cannot house "${key}" (only passengers or a cargoPlant* second power plant).`);
+      continue;
+    }
+    if (key.startsWith("secondPlant") && (inCargo || loc === "cargoPlant")) {
+      errors.push('Use a "cargoPlant*" preset for a cargo-area second power plant (+$500, +200 lb, +4 spaces).');
+      continue;
+    }
+
     const wgtAdd = item => { if (onSidecar) sidecarWeight += item; else weight += item; };
     const spcAdd = item => {
       if (onSidecar) sidecarUsed += item;
@@ -752,7 +834,7 @@ export function deluxeConstruction(entry) {
       hasAirdam = true;
       cost += Math.round(500 * qty * armorCF); weight += Math.round(100 * qty * armorWF);
     } else if (key === "ramplate") {
-      if (isCycleBody(body) || (isTrikeBody(body) && !d.reversed) || isHelicopterBody(body) || isCarTrailer(body) || isSemiTrailer(body)) {
+      if (isCycleBody(body) || (isTrikeBody(body) && !d.reversed) || isHelicopterBody(body) || isTrailerBody(body)) {
         errors.push("Ram plates fit cars, powered oversized vehicles, and reversed trikes only.");
       }
       if (hasRamplate || qty > 1) errors.push("At most one ram plate may be fitted.");
@@ -761,18 +843,32 @@ export function deluxeConstruction(entry) {
       cost += Math.round(fPts * armorCostRate * armorCF * 1.5);
       weight += Math.round(fPts * armorWeightRate * armorWF * 0.5);
     } else if (key === "bodyBlades") {
-      if (isHelicopterBody(body)) errors.push("Body blades cannot be fitted to helicopters.");
+      if (isCycleBody(body) || isHelicopterBody(body)) {
+        errors.push("Body blades cannot be fitted to cycles (use cycleBlades) or helicopters.");
+      }
       cost += Math.round(3 * armorCostRate * armorCF * qty);
       weight += Math.round(3 * armorWeightRate * armorWF * qty);
     } else if (key === "cycleBlades") {
       if (!isCycleBody(body)) errors.push("Cycle blades fit cycles only.");
       cost += 50 * qty; weight += 20 * qty;
-    } else if (key === "jettisonJoining") {
-      if (!isCycleBody(body) || !hasSidecar) errors.push("Sidecar jettison joining requires a cycle with a sidecar.");
-      cost += 300 * qty;
+    } else if (key === "guardActuator") {
+      if (isCycleBody(body) || isTrikeBody(body) || isHelicopterBody(body)) {
+        errors.push("Retractable wheelguard actuators are not allowed on cycles, trikes, or helicopters.");
+      }
+      cost += 250 * qty; wgtAdd(50 * qty); spcAdd(qty);
     } else if (key === "cargoDoorLeft" || key === "cargoDoorRight") {
-      if (!(body === "van" || oversized || isHelicopterBody(body))) errors.push("Side cargo doors fit vans, oversized vehicles, and helicopters only.");
-      cost += 1000 * qty; weight += 500 * qty;
+      if (!(body === "van" || oversized || isHelicopterBody(body))) {
+        errors.push("Side cargo doors fit vans, oversized vehicles, and helicopters only.");
+      }
+      // Deluxe p. 33: standard and transport helicopters include one free right side cargo door.
+      const freeRight = key === "cargoDoorRight" && (body === "heliStandard" || body === "heliTransport") && !freeRightCargoDoorUsed;
+      if (freeRight) {
+        freeRightCargoDoorUsed = true;
+        const paidQty = Math.max(0, qty - 1);
+        cost += 1000 * paidQty; weight += 500 * paidQty;
+      } else {
+        cost += 1000 * qty; weight += 500 * qty;
+      }
     } else if (key === "lightTireChains") {
       if (isHelicopterBody(body) || tireCount <= 0) errors.push("Tire chains require a wheeled non-helicopter vehicle.");
       if (hasTireChains || qty > 1) errors.push("A vehicle takes at most one set of tire chains.");
@@ -780,17 +876,28 @@ export function deluxeConstruction(entry) {
       cost += 20 * tireCount * qty;
     } else if (key === "bombBay" || key === "skidStretcher" || key === "winch" || key === "vehicularParachute") {
       if (!isHelicopterBody(body)) errors.push(`"${key}" fits helicopters only.`);
+      if (key === "skidStretcher") {
+        skidStretcherCount += qty;
+        if (skidStretcherCount > 2) errors.push("A helicopter can carry at most 2 skid stretchers.");
+      }
       cost += Number(system.cost ?? 0) * qty;
       weight += Number(system.weight ?? 0) * qty;
       spcAdd(Number(system.spaces ?? 0) * qty);
     } else if (key === "brushcutter") {
+      if (isHelicopterBody(body) || isTrailerBody(body)) {
+        errors.push("Brushcutters cannot be fitted to helicopters or trailers.");
+      }
       cost += 100 * qty; weight += 20 * qty;
     } else if (key === "wheelguard") {
       if (isHelicopterBody(body)) errors.push("Wheelguards cannot be fitted to helicopters.");
       const ptsRaw = spec.guardArmor?.max ?? spec.guardArmor?.value ?? 5;
       const pts = requireNonNegInt(ptsRaw, "wheelguard.guardArmor", errors);
       if (pts > 10) errors.push("Wheelguard armor max is 10 points.");
-      const [gCF, gWF] = DELUXE_ARMOR_TYPES[spec.armorType || "plastic"] ?? [1, 1];
+      const gType = spec.armorType || "plastic";
+      if (!Object.hasOwn(DELUXE_ARMOR_TYPES, gType)) {
+        errors.push(`Wheelguard armor type "${String(gType)}" is not allowed in Deluxe 1985.`);
+      }
+      const [gCF, gWF] = DELUXE_ARMOR_TYPES[gType] ?? [1, 1];
       const isCycleGuard = isCycleBody(body) || (isTrikeBody(body) && (d.reversed ? spec.guardCorner === "rear" : spec.guardCorner === "front"));
       const wtPt = isCycleGuard ? 2 : 4;
       cost += Math.round(pts * 10 * gCF * qty);
@@ -818,11 +925,12 @@ export function deluxeConstruction(entry) {
       secondPlantCount += qty;
       cost += Number(system.cost ?? 0) * qty;
       weight += Number(system.weight ?? 0) * qty;
-      spcAdd(Number(system.spaces ?? 0) * qty);
+      if (key.startsWith("cargoPlant")) cargoUsed += Number(system.spaces ?? 0) * qty;
+      else spcAdd(Number(system.spaces ?? 0) * qty);
     } else if (kind === "turret") {
       if (!allowTurret) errors.push(`Body "${body}" cannot mount a turret or rocket platform.`);
       if (key === "rocketPlatform3") {
-        if (!(body === "van" || oversized || isSemiTrailer(body) || isCarTrailer(body))) {
+        if (!(body === "van" || oversized)) {
           errors.push("Deluxe rocket platform fits vans or oversized vehicles only.");
         }
         rocketPlatformCount += qty;
@@ -830,11 +938,40 @@ export function deluxeConstruction(entry) {
       } else {
         const cap = Number(system.capacity ?? 1);
         if (cap > maxTurretCap) errors.push(`Turret capacity ${cap} exceeds body limit ${maxTurretCap}.`);
-        turretCount += qty;
-        regularTurretCap += cap * qty;
-        if (system.manned) {
-          mannedTurretCount += qty;
-          regularTurretUsed += 2 * qty;
+        const slot = spec.mount === "turretBack" ? "back" : "front";
+        if (slot === "back") {
+          if (maxTurrets < 2 || isHelicopterBody(body)) {
+            errors.push(`Body "${body}" cannot mount a rear turret (turretBack).`);
+          }
+          backTurretCount += qty;
+          backTurretCap += cap * qty;
+          if (system.manned) {
+            backMannedCount += qty;
+            backTurretUsed += 2 * qty;
+          }
+        } else if (qty === 2 && !spec.mount && maxTurrets >= 2 && frontTurretCount === 0 && backTurretCount === 0) {
+          frontTurretCount += 1;
+          frontTurretCap += cap;
+          backTurretCount += 1;
+          backTurretCap += cap;
+          if (system.manned) {
+            frontMannedCount += 1; frontTurretUsed += 2;
+            backMannedCount += 1; backTurretUsed += 2;
+          }
+        } else if (!spec.mount && frontTurretCount >= 1 && backTurretCount === 0 && maxTurrets >= 2) {
+          backTurretCount += qty;
+          backTurretCap += cap * qty;
+          if (system.manned) {
+            backMannedCount += qty;
+            backTurretUsed += 2 * qty;
+          }
+        } else {
+          frontTurretCount += qty;
+          frontTurretCap += cap * qty;
+          if (system.manned) {
+            frontMannedCount += qty;
+            frontTurretUsed += 2 * qty;
+          }
         }
       }
       cost += Number(system.cost ?? 0) * qty;
@@ -842,15 +979,19 @@ export function deluxeConstruction(entry) {
       spcAdd(Number(system.spaces ?? 0) * qty);
     } else if (preset.type === "weapon") {
       const ws = deluxeWeaponStats(key, preset, spec, errors);
-      const isTurretMount = mount === "turret" || mount === "turretBack";
+      const isFrontTurretMount = mount === "turret";
+      const isBackTurretMount = mount === "turretBack";
+      const isTurretMount = isFrontTurretMount || isBackTurretMount;
       const isRocketMount = mount === "rocketPlatform";
       const isDropped = DROPPED_WEAPON_KINDS.includes(kind);
+      let goesInCarrier = false;
+      let goesInBedBox = inBedBox;
 
       if (key === "antiArmor" && !oversized && !["front", "rear"].includes(mount)) {
         errors.push("antiArmor must mount front or rear on non-oversized vehicles.");
       }
       if (key === "tankGun") {
-        if (!oversized && !isSemiTrailer(body)) errors.push("tankGun fits oversized vehicles only.");
+        if (!oversized) errors.push("tankGun fits oversized vehicles only.");
         if (!["front", "rear"].includes(mount)) errors.push("tankGun must mount front or rear (never in a turret).");
       }
       if ((key === "bomb" || key === "clusterBomb") && !isHelicopterBody(body)) {
@@ -862,7 +1003,10 @@ export function deluxeConstruction(entry) {
       if (isCycleBody(body)) {
         if (onSidecar) {
           hasSidecarWeapon = true;
-          if (!SIDE_FACES.has(mount)) errors.push(`Sidecar weapon "${key}" must mount front, rear, left, or right.`);
+          const allowedSidecarMounts = ["front", "rear", d.sidecarSide || "right"];
+          if (!allowedSidecarMounts.includes(mount)) {
+            errors.push(`Sidecar weapon "${key}" must mount front, rear, or outer side (${d.sidecarSide || "right"}).`);
+          }
         } else if (!["front", "rear"].includes(mount)) {
           errors.push(`Cycle weapon "${key}" must mount front or rear.`);
         }
@@ -877,20 +1021,26 @@ export function deluxeConstruction(entry) {
       }
       if (isTruckBody(body)) {
         const bedKey = d.bed || "";
+        if (!bedKey && CARRIER_MOUNTS.has(mount)) {
+          errors.push(`Bare ten-wheel cab cannot mount weapon "${key}" on carrier facing "${mount}".`);
+        }
         if (mount === "cabBack" && bedKey && bedKey !== "open") errors.push("Cannot mount cabBack weapon behind a tall truck bed.");
         if (mount === "bedFront") errors.push("Ten-wheel trucks cannot mount weapons on bedFront.");
-        if (bedKey === "open" && !inBedBox && !inCargo) {
-          if (["rear", "leftBack", "rightBack", "topBack", "underbodyBack"].includes(mount)) {
-            errors.push("Carrier weapons on an open-bed truck require location: \"bedBox\".");
-          }
+        if (bedKey === "tipper" && mount === "topBack") errors.push("Tipper bed has no top for mounting weapons.");
+        if (bedKey === "open" && !inBedBox && !inCargo && CARRIER_MOUNTS.has(mount)) {
+          errors.push('Carrier weapons on an open-bed truck require location: "bedBox".');
         }
-        if (inBedBox || (bedKey === "open" && inCargo)) bedBoxWeaponSpaces += ws.spaces * qty;
-        else if (bedKey === "tipper" && (inCargo || ["rear", "leftBack", "rightBack", "underbodyBack"].includes(mount))) {
-          carrierWeaponSpaces += ws.spaces * qty;
+        if (inBedBox || (bedKey === "open" && inCargo)) {
+          goesInBedBox = true;
+          bedBoxWeaponSpaces += ws.spaces * qty;
+        } else if (bedKey && !isTurretMount && !isRocketMount && (inCargo || CARRIER_MOUNTS.has(mount))) {
+          goesInCarrier = true;
+          if (bedKey === "tipper") carrierWeaponSpaces += ws.spaces * qty;
         }
       }
       if ((isFlatbedTrailer(body) || isSemiFlatbed(body)) && !inCargo) {
         if (!d.bedBox) errors.push("Weapons on a flatbed trailer require design.bedBox = true.");
+        goesInBedBox = true;
         bedBoxWeaponSpaces += ws.spaces * qty;
       }
       if (body === "semiDumper" && !inCargo) {
@@ -911,30 +1061,58 @@ export function deluxeConstruction(entry) {
         errors.push(`Long buses and 40-foot trailers prohibit dropped weapon "${key}" ahead of the rear section.`);
       }
       if (isRocketMount && !DELUXE_ROCKET_KEYS.has(key)) {
-        errors.push(`Rocket platform can mount single rockets or launchers only, not "${key}".`);
+        errors.push(`Rocket platform carries single rockets only, not "${key}".`);
       }
 
       cost += ws.cost * qty;
       wgtAdd(ws.weight * qty);
-      if (isTurretMount) regularTurretUsed += ws.spaces * qty;
+      if (isFrontTurretMount) frontTurretUsed += ws.spaces * qty;
+      else if (isBackTurretMount) backTurretUsed += ws.spaces * qty;
       else if (isRocketMount) rocketPlatformUsed += ws.spaces * qty;
       else if (isHelicopterBody(body) && cargoSpaces > 0 && mount === "rear" && !inCargo) {
-        // Already charged to cargoUsed above.
-      } else {
+        // Charged to cargoUsed above.
+      } else if (goesInCarrier && !inCargo) {
+        cargoUsed += ws.spaces * qty;
+      } else if (!goesInBedBox) {
         spcAdd(ws.spaces * qty);
       }
 
       if (spec.extraMag) {
-        if (kind === "laser" || preset.system.disposable) {
-          errors.push(`extraMag is not allowed on "${key}" (lasers and disposable rockets cannot use extra magazines).`);
+        if (kind === "laser" || DISPOSABLE_NO_EXTRAMAG.has(key)) {
+          errors.push(`extraMag is not allowed on "${key}" (lasers and disposable weapons cannot take extra magazines).`);
+        } else if (key === "radarMissile") {
+          cost += 2050 * qty;
+          wgtAdd(215 * qty);
+          if (goesInBedBox) bedBoxWeaponSpaces += qty;
+          else if (goesInCarrier && isTruckBody(body) && d.bed === "tipper") carrierWeaponSpaces += qty;
+          else if (body === "semiDumper" && !inCargo) carrierWeaponSpaces += qty;
+          else spcAdd(qty);
+        } else if (key === "wireMissile") {
+          cost += 850 * qty;
+          wgtAdd(45 * qty);
+          if (goesInBedBox) bedBoxWeaponSpaces += qty;
+          else if (goesInCarrier && isTruckBody(body) && d.bed === "tipper") carrierWeaponSpaces += qty;
+          else if (body === "semiDumper" && !inCargo) carrierWeaponSpaces += qty;
+          else spcAdd(qty);
+        } else if (key === "grenadeLauncher") {
+          const mgr = validateGrenadeRounds(spec.extraMagGrenadeRounds, "grenadeLauncher.extraMagGrenadeRounds", errors);
+          cost += (50 + mgr.cost) * qty;
+          wgtAdd((15 + mgr.weight) * qty);
+          if (goesInBedBox) bedBoxWeaponSpaces += qty;
+          else if (goesInCarrier && isTruckBody(body) && d.bed === "tipper") carrierWeaponSpaces += qty;
+          else if (body === "semiDumper" && !inCargo) carrierWeaponSpaces += qty;
+          else spcAdd(qty);
         } else {
           const magAmmo = Number(preset.system.ammunition?.max ?? 0);
           cost += (50 + magAmmo * Number(preset.system.ammoCost ?? 0)) * qty;
           wgtAdd((15 + magAmmo * Number(preset.system.ammoWeight ?? 0)) * qty);
-          spcAdd(qty);
+          if (goesInBedBox) bedBoxWeaponSpaces += qty;
+          else if (goesInCarrier && isTruckBody(body) && d.bed === "tipper") carrierWeaponSpaces += qty;
+          else if (body === "semiDumper" && !inCargo) carrierWeaponSpaces += qty;
+          else spcAdd(qty);
         }
       }
-      if (!inCargo && !inBedBox && !isCycleBody(body) && !onSidecar && !isTurretMount && !isRocketMount) {
+      if (!inCargo && !goesInBedBox && !isCycleBody(body) && !onSidecar && !isTurretMount && !isRocketMount) {
         facingSpaces[mount] = (facingSpaces[mount] ?? 0) + ws.spaces * qty;
       }
     } else {
@@ -944,18 +1122,36 @@ export function deluxeConstruction(entry) {
     }
   }
 
+  // Deferred passenger space allocation (skid stretchers + cargo space on cars & helicopters).
+  if (isHelicopterBody(body)) {
+    const remaining = Math.max(0, passengers - skidStretcherCount);
+    const inCargo = Math.min(remaining, Math.max(0, cargoSpaces - cargoUsed));
+    cargoUsed += inCargo;
+    usedSpaces += remaining - inCargo;
+  } else if (isDeluxeCarBody(body)) {
+    const inCargo = Math.min(passengers, Math.max(0, cargoSpaces - cargoUsed));
+    cargoUsed += inCargo;
+    usedSpaces += passengers - inCargo;
+  }
+
+  const mannedTurretCount = frontMannedCount + backMannedCount;
   if (secondPlantCount > 1) errors.push("A vehicle can mount at most one second power plant.");
   if (mannedTurretCount > gunners) errors.push("Manned cupola requires a dedicated gunner in the crew count.");
   if (mannedTurretCount > 0) usedSpaces = Math.max(0, usedSpaces - mannedTurretCount * 2);
-  if (turretCount + rocketPlatformCount > maxTurrets) {
-    errors.push(`Total turrets and rocket platforms (${turretCount + rocketPlatformCount}) exceed body limit (${maxTurrets}).`);
+
+  if (frontTurretCount > 1) errors.push(`At most one front turret may be installed (${frontTurretCount} found).`);
+  if (backTurretCount > (maxTurrets >= 2 ? 1 : 0)) errors.push(`At most ${maxTurrets >= 2 ? 1 : 0} rear turret(s) may be installed (${backTurretCount} found).`);
+  const totalTurretSlots = frontTurretCount + backTurretCount + rocketPlatformCount;
+  if (totalTurretSlots > maxTurrets) {
+    errors.push(`Total turrets and rocket platforms (${totalTurretSlots}) exceed body limit (${maxTurrets}).`);
   }
-  if (regularTurretUsed > regularTurretCap + 1e-9) {
-    errors.push(`Turret weapons/gunners (${regularTurretUsed} sp) exceed turret capacity (${regularTurretCap} sp).`);
-  }
-  if (rocketPlatformUsed > rocketPlatformCap + 1e-9) {
-    errors.push(`Rocket platform weapons (${rocketPlatformUsed} sp) exceed platform capacity (${rocketPlatformCap} sp).`);
-  }
+  if (frontTurretUsed > 0 && frontTurretCount === 0) errors.push("Weapons assigned to mount \"turret\" require an installed front turret.");
+  if (frontTurretUsed > frontTurretCap + 1e-9) errors.push(`Front turret weapons/gunners (${frontTurretUsed} sp) exceed front turret capacity (${frontTurretCap} sp).`);
+  if (backTurretUsed > 0 && backTurretCount === 0) errors.push("Weapons assigned to mount \"turretBack\" require an installed rear turret.");
+  if (backTurretUsed > backTurretCap + 1e-9) errors.push(`Rear turret weapons/gunners (${backTurretUsed} sp) exceed rear turret capacity (${backTurretCap} sp).`);
+  if (rocketPlatformUsed > 0 && rocketPlatformCount === 0) errors.push("Weapons assigned to mount \"rocketPlatform\" require an installed rocket platform.");
+  if (rocketPlatformUsed > rocketPlatformCap + 1e-9) errors.push(`Rocket platform weapons (${rocketPlatformUsed} sp) exceed platform capacity (${rocketPlatformCap} sp).`);
+
   if (isTruckBody(body) && d.bed === "open" && bedBoxWeaponSpaces > OPEN_BED_BOX_SPACES + 1e-9) {
     errors.push(`Open-bed armored box holds at most ${OPEN_BED_BOX_SPACES} spaces of weapons.`);
   }
@@ -1000,15 +1196,15 @@ export function deluxeConstruction(entry) {
   if (body === "pickup" && totalWeight > 5500) hc -= 1;
   if (hasFrontWheelguard) hc -= 1;
   if (!isHelicopterBody(body)) hc = Math.min(3, hc);
-  if (isGrasshopper) hc = GRASSHOPPER_SPEC.airHC;
+  if (validGrasshopperBody) hc = GRASSHOPPER_SPEC.airHC;
 
   // Acceleration & top speed — unpowered trailers checked BEFORE powered oversized vehicles.
-  if (isCarTrailer(body) || isSemiTrailer(body)) {
+  if (isTrailerBody(body)) {
     acceleration = 0; topSpeed = 0;
   } else if (isHelicopterBody(body)) {
     if (plantPF < totalWeight) { acceleration = 0; airAcceleration = 0; topSpeed = 0; errors.push("Helicopter is underpowered."); }
     else { acceleration = plantPF >= 1.5 * totalWeight ? 10 : 5; airAcceleration = acceleration; topSpeed = plantTop; }
-  } else if (isGrasshopper) {
+  } else if (validGrasshopperBody) {
     if (plantPF < totalWeight) { acceleration = 0; airAcceleration = 0; topSpeed = 0; errors.push("Grasshopper is underpowered for lift-off."); }
     else { acceleration = 5; airAcceleration = plantPF >= 1.5 * totalWeight ? 10 : 5; topSpeed = plantTop; }
   } else if (oversized || isTruckBody(body) || isBusBody(body) || isTractorBody(body)) {
@@ -1043,7 +1239,7 @@ export function deluxeConstruction(entry) {
     cargoSpaces,
     cargoUsed: Math.round(cargoUsed * 100) / 100,
     acceleration,
-    ...(isGrasshopper ? { airAcceleration } : {}),
+    ...(validGrasshopperBody ? { airAcceleration } : {}),
     topSpeed,
     handlingClass: hc,
     powerUnits: DELUXE_POWER_UNITS
@@ -1082,11 +1278,21 @@ export function verifyDeluxeDriver(driver, { knownVehicleKeys = null } = {}) {
     mechanic: parseSkill(driver.mechanic, "mechanic", -1),
     running: 0
   };
+  const seenSkills = new Set();
   for (const row of driver.campaign?.skills ?? []) {
     if (!DELUXE_SKILLS.includes(row.key)) {
       errors.push(`Skill "${row.key}" is not allowed in Deluxe 1985.`);
       continue;
     }
+    if (TOP_LEVEL_SKILLS.has(row.key)) {
+      errors.push(`Skill "${row.key}" must be set on the top-level driver record, not in campaign.skills.`);
+      continue;
+    }
+    if (seenSkills.has(row.key)) {
+      errors.push(`Duplicate skill "${row.key}" in campaign.skills.`);
+      continue;
+    }
+    seenSkills.add(row.key);
     levels[row.key] = parseSkill(row.level, `skill.${row.key}`, -1);
   }
   if (levels.running < 0) errors.push("Running must be at least base level (0).");
@@ -1186,6 +1392,10 @@ export function verifyDeluxeMap(map) {
     if (!terrain) continue;
     if (!DELUXE_TERRAIN_KINDS.has(terrain.kind)) {
       errors.push(`Region "${r.name}" uses non-Deluxe terrain kind "${terrain.kind}".`);
+      continue;
+    }
+    if (terrain.climb !== undefined || terrain.climbFeet !== undefined) {
+      errors.push(`Region "${r.name}" uses non-Deluxe climb fields.`);
       continue;
     }
     const admission = terrainTagAdmission({ shapes: r.shapes, elevation: r.elevation }, terrain);

@@ -188,7 +188,7 @@ creation costs 10 points, `$1,000`, and 3 downtime months.
 39. `v-trc-long-d60` — Crossroads Linehaul 60 (sleeper longnose tractor, Div 60, long-haul convoy)
 40. `v-trc-mil-d80` — Sentinel Garrison Tractor (sleeper cabover tractor, Div 80, military)
 
-*40-Foot Semi & Full Trailers (4 — covering flatbed, van, reefer, tanker, dumper options):*
+*40-Foot Semi & Full Trailers (4 — flatbed, box/van, tanker, and dumper):*
 41. `v-semi-flat-d30` — Crossroads Deck-40 (40-foot flatbed semi, Div 30, freight/ramps)
 42. `v-semi-van-d60` — Crossroads Citadel-40 (40-foot box full trailer, Div 60, armored freight)
 43. `v-semi-tank-d80` — Crossroads Refinery-40 (40-foot tank semi, Div 80, fuel convoy)
