@@ -2,7 +2,8 @@
 // Compendium, second edition (1990), p. 51: platinum catalysts and superconductors (#27 step 9). Numbers were read from the page image.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {construction,originalConstruction,performance,PLANTS} from "../module/rules/construction.mjs";
+import {construction,originalConstruction,performance} from "../module/rules/construction.mjs";
+import {PLANTS} from "../module/rules/power-plants.mjs";
 import {PLANT_BOOSTER_SOURCE,PLATINUM_CATALYSTS,SUPERCONDUCTORS,BOTH_BOOSTERS,BOOSTERS_LOCKED,plantBoost,boostedPlantCost,boostedPower} from "../module/rules/plant-boosters.mjs";
 import {partPurchaseQuote,originalVehicleProfile} from "../module/rules/purchases.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";

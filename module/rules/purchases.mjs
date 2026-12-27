@@ -9,7 +9,8 @@ import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
 import {TIRE_CHAINS_KINDS,tireChainsCost,tireChainsWeight} from "./tire-chains.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal} from "./overdrive.mjs";
-import {BODIES,designBody,FACINGS,PLANTS,TIRES,wheelProfile,PLASTIC_CORE,tireOptionRefusal,originalConstruction} from "./construction.mjs";
+import {BODIES,designBody,FACINGS,TIRES,wheelProfile,PLASTIC_CORE,tireOptionRefusal,originalConstruction} from "./construction.mjs";
+import {PLANTS} from "./power-plants.mjs";
 import {ARMOR} from "./armor-types.mjs";
 import {COAT_KIND,coatBuild} from "./radar-hiding.mjs";
 import {FRONT_SLICK_REFUSAL,dragsterEnginePosition,isDragRacer,isDragster,isSmallWheel} from "./drag-racing.mjs";
@@ -35,7 +36,7 @@ const activePlan=plan=>plan&&plan.recorded!==false?plan:null;
 const LEGACY_SPIKE_KEY=JSON.stringify(["bumperSpikes",0,0,0,0]);
 const ARMOR_ACCESSORY_KINDS=["wheelguard","ramplate","spoiler","airdam"];
 const TRIVIAL_INSTALL_KINDS=["tire","magazine","ammunition"];
-const HARD_INSTALL_KINDS=["plant","radio"];
+const HARD_INSTALL_KINDS=["plant","reservePlant","radio"];
 // Classic p. 41 lists replacing a weapon link as an Easy job; installation uses
 // the same roll. Sacha, 2026-12-23: that job covers coordinated (smart) links
 // (p. 58) too, since they are allowed wherever an ordinary link is.

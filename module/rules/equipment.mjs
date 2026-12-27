@@ -7,6 +7,7 @@ import {cycleSidecarLinkAllowed} from "./cycles-trikes.mjs";
 import {vehicleFamily} from "./vehicles.mjs";
 import {plantDrowned} from "./drowning.mjs";
 import {gasEngineOf} from "./gasoline.mjs";
+import {feedingPlant} from "./second-plant.mjs";
 const itemId=item=>item?.id??item?._id;
 export const AIMING_KINDS=["aimingComputer","singleComputer","neuralAim","vehicleComputer"];
 export const LINK_KINDS=["weaponLink","smartLink"];
@@ -53,9 +54,12 @@ export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personal
 // A drowned power unit (Classic p. 24) is undamaged but gives no power, so it
 // does not count as working.
 export const installedWorking=(items,kind)=>items.some(item=>item.system.kind===kind&&item.system.location!=="cargo"&&item.system.durability.value>0&&!plantDrowned(item));
+// Whether the parts that need a working power unit have one: the running plant, or an idle one set to feed them
+// (Deluxe 1985 p. 30, second-plant.mjs).
+export const electricWorking=items=>installedWorking(items,"plant")||feedingPlant(items)!==null;
 // What powers beam weapons: the power unit, or on a combustion-engined vehicle a working beam battery (Compendium
 // 1990 p. 83; issue #28). The battery is lost with the engine (dependentDestructions).
-export const beamPowerWorking=items=>installedWorking(items,"plant")&&(!gasEngineOf(items)||installedWorking(items,"laserBattery"));
+export const beamPowerWorking=items=>electricWorking(items)&&(!gasEngineOf(items)||installedWorking(items,"laserBattery"));
 export const beamPowerRefusal=items=>gasEngineOf(items)&&installedWorking(items,"plant")?["Laser fire on a combustion-engined vehicle requires a working laser battery.","Repair or install a laser battery between encounters."]:["Laser fire requires an operational installed power unit.","Repair or install a power unit between encounters."];
 // The supplied side is the adjudicated physical body facing, not a collision role.
 export const ramplateAtContact=(items,side)=>side==="front"&&installedWorking(items.filter(item=>item.system.mount==="front"),"ramplate");
@@ -116,7 +120,7 @@ export function aimingBonus({items,crew,personId,weapon,legacy=0,automatic=false
   if(!aids.length)return legacy;
   const position=crewPosition(crew.find(member=>member.actorId===personId));
   if(!position)return 0;
-  const powered=installedWorking(items,"plant");
+  const powered=electricWorking(items);
   return Math.max(0,...aids.filter(item=>{
     const data=item.system;
     if(data.durability.value<=0||data.aimingPosition!==position||(data.requiresPlant&&!powered))return false;
@@ -157,9 +161,11 @@ export function planSeatAssignment(items,crew,design,{itemId:seatId,person,harne
   return {seat,update:{"system.assignedCrew":person,"system.seatHarness":harness}};
 }
 
+// A power plant, running or idle (second-plant.mjs).
+const PLANT_KINDS=["plant","reservePlant"];
 // The working parts lost because every fitted power plant is destroyed (a surge protector saves them: surge-protector.mjs).
 export function plantDependentLosses(items) {
-  const installed=items.filter(item=>item.system.location!=="cargo"),plants=installed.filter(item=>item.system.kind==="plant");
+  const installed=items.filter(item=>item.system.location!=="cargo"),plants=installed.filter(item=>PLANT_KINDS.includes(item.system.kind));
   if(!plants.length||!plants.every(item=>item.system.durability.value<=0))return [];
   return installed.filter(item=>item.system.durability.value>0&&(item.system.requiresPlant||item.system.kind==="extinguisher"||item.system.kind==="laserBattery")).map(item=>itemId(item));
 }
@@ -171,7 +177,7 @@ export function facingDependentLosses(items,{frontArmorLost=false,rearArmorLost=
   return items.filter(item=>item.system.location!=="cargo"&&(item.system.durability.value>0||(item.system.surgeHeld??0)>0)&&((frontArmorLost&&(RAM_FACE_KINDS.includes(item.system.kind)||item.system.kind==="brushcutter"))||spikesLost(item))).map(item=>itemId(item));
 }
 export function dependentDestructions(items,{frontArmorLost=false,rearArmorLost=false}={}) {
-  const installed=items.filter(item=>item.system.location!=="cargo"),plants=installed.filter(item=>item.system.kind==="plant");
+  const installed=items.filter(item=>item.system.location!=="cargo"),plants=installed.filter(item=>PLANT_KINDS.includes(item.system.kind));
   const plantLost=plants.length>0&&plants.every(item=>item.system.durability.value<=0);
   const spikesLost=item=>item.system.kind==="bumperSpikes"&&((frontArmorLost&&item.system.mount==="front")||(rearArmorLost&&item.system.mount==="rear"));
   return installed.filter(item=>item.system.durability.value>0&&((plantLost&&(item.system.requiresPlant||item.system.kind==="extinguisher"||item.system.kind==="laserBattery"))||(frontArmorLost&&(RAM_FACE_KINDS.includes(item.system.kind)||item.system.kind==="brushcutter"))||spikesLost(item))).map(item=>itemId(item));

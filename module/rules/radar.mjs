@@ -5,7 +5,7 @@ import {SENSORS,workingSensors} from "./vehicle-sensors.mjs";
 import {radarBearing,detectorFitted} from "./guided-missiles.mjs";
 import {lineCrossesPolygon} from "./arena-walls.mjs";
 import {pointInPolygon} from "./terrain.mjs";
-import {installedWorking} from "./equipment.mjs";
+import {electricWorking} from "./equipment.mjs";
 import {responseWeapon} from "./laser-web.mjs";
 import {FEET_PER_INCH} from "./jumping.mjs";
 
@@ -51,7 +51,7 @@ export function radarReport(miles,blips) {
 
 // Both electric plants and gas engines are plant items. Unlike the
 // transmitter, the detector has no continuous power-unit load (p. 90).
-export const detectorOnline=items=>detectorFitted(items)&&installedWorking(items,"plant");
+export const detectorOnline=items=>detectorFitted(items)&&electricWorking(items);
 export const radarLink=item=>item?.type==="component"&&item.system.kind==="radarLink"&&
   item.system.location!=="cargo"&&!item.system.onSidecar&&(item.system.quantity??1)===1;
 // A weapon whose rockets home on radar aims itself, so any mount will do; it answers no lock with a blind shot.

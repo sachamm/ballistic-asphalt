@@ -8,6 +8,7 @@ import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.m
 import {turretFrame,SIDECAR_TURRET_SOURCE} from "../rules/sidecar-turrets.mjs";
 import {worldPublications} from "./publications.mjs";
 import {choice,finite} from "../rules/validation.mjs";
+import {plantServiceRefusal} from "../rules/second-plant.mjs";
 import {FACINGS,originalConstruction,installedPlantType,BOTTLE_NOT_FOR_TRUCK_ENGINE} from "../rules/construction.mjs";
 import {isTruckCab} from "../rules/oversized.mjs";
 import {isFlatbedTrailer} from "../rules/car-trailers.mjs";
@@ -240,6 +241,7 @@ export async function purchaseMagazine(actor,payload,state,user,roll,designFor,r
 // leaves with it (set when its installation finishes, with the new type). The design must pass with the new type.
 // The active GM resolves it on the one queue (GM_QUERY_ACTIONS in gameplay.mjs).
 export function plantPurchaseRequest(actor,payload={}) {
+  const switched=plantServiceRefusal(actor.items.contents);if(switched)throw new Error(switched);
   if(actor.items.some(item=>item.system.kind==="plant"))throw new Error("Salvage the installed power unit before buying a replacement.");
   if((actor.system.service?.salvaged??[]).some(entry=>entry?.system?.kind==="plant"&&entry.arrivesCharged===true))throw new Error("A bought power unit is already waiting in the parts inventory; install it instead.");
   const design=actor.system.design,plant=payload.plant||design.plant;

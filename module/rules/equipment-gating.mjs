@@ -46,6 +46,8 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   configureLaserWeb: "Set a laser sensor location, weapons and mechanism positions",
   configureLink: "Explicit ordinary or smart weapon link configuration",
   configureSeat: "Safety seat occupant and harness configuration",
+  switchPlant: "Changing over to the other power plant, a firing action during an encounter",
+  feedElectronics: "Idle power plant set to feed lasers and other electronics",
   freezeBody: "Body put in a body-freezing unit",
   thawBody: "Body taken out of a body-freezing unit",
   configureEjectionSeat: "Ejection seat occupant assignment",
@@ -225,6 +227,8 @@ function classifyPreset(presetId, preset) {
       readyActions = ["computerGunner"];
     } else if (kind === "atad") {
       readyActions = ["automaticTargeting"];
+    } else if (kind === "reservePlant") {
+      readyActions = ["switchPlant", "feedElectronics"];
     } else if (kind === "bodyFreezer") {
       readyActions = ["freezeBody", "thawBody"];
     } else if (kind === "secondDriver") {

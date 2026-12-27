@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {electronicsDrain,drainPatch,reserveSaved,reservePower,workingReserves,reserveCharge} from "../rules/laser-reserve.mjs";
+import {electronicsDrain,drainPatch,reserveSaved,reservePower,workingReserves,reserveCharge,reserveItem} from "../rules/laser-reserve.mjs";
 // Between encounters: charge used on a trip, and paid recharges (Classic p. 50). performService has checked the
 // requester. The charge, the service record and the payment are one actor update.
 import {finite} from "../rules/validation.mjs";
@@ -20,7 +20,7 @@ export const POWER_OPERATIONS=Object.freeze(["recharge","trip","refuel","upkeep"
 export async function powerService(actor,payload,roll) {
   assertSupportedRecord(actor);
   if(payload.operation==="rechargeReserve") {
-    const item=workingReserves(actor.system,actor.items.contents).find(item=>item.id===payload.target);
+    const item=workingReserves(actor.system,actor.items.contents).find(item=>item.id===payload.target&&reserveItem(item));
     if(!actor.system.initialized||!item)throw new Error("Choose a working installed electric laser battery.");
     const {powerUnits,rechargeCost:cost,rechargeSeconds}=LASER_BATTERY,minutes=rechargeSeconds/60;
     if(reserveCharge(item)>=powerUnits)throw new Error("This laser battery is fully charged.");

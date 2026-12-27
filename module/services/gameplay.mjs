@@ -317,6 +317,8 @@ import {rollEnding,rolledReason,spinRecovery,spinFacing,spinTurn,reverseLimit,ro
 import {controllerId,seatedControllerId,substituteOf,barredPassenger,barredSidecarRider,substituteManeuverRefusal,substituteSpeedRefusal,substituteWeaponRefusal,substituteDifficulty,substituteCoasts,controlsUsedMark,substituteSeat} from "../rules/substitute-driver.mjs";
 import {driverSwitch} from "../rules/second-driver.mjs";
 import {freezeBody,requireNotFrozen,thawBody} from "./body-freezer.mjs";
+import {IDLE_PLANT,plantGroups,runningPlantType} from "../rules/second-plant.mjs";
+import {feedElectronics,switchPlant} from "./second-plant.mjs";
 import {grenadeFlightCounters,grenadePhaseStatus,grenadeLanding,groundShotDeviation} from "../rules/grenades.mjs";
 import {interiorComponents,interiorComponentDamage} from "../rules/grenade-interior.mjs";
 import {grenadePickupRefusal} from "../rules/grenade-pickup.mjs";
@@ -418,7 +420,7 @@ export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidec
   const coupled = !trailerBody ? coupledTrailerActor(actor) : null;
   const coupledStats = coupled ? designFor(coupled) : null;
   const carriedCargo = (actor.system.tow?.carriedVehicles ?? []).map((entry, idx) => ({ id: `carried-${idx}`, type: "component", system: { kind: "cargo", location: "cargo", weight: Number(entry.weight ?? 0), spaces: Number(entry.spaces ?? 0), cost: 0 } }));
-  return construction({ ...actor.system.design,lowTech:lowTechCampaignOn(),camperShell:actor.system.originalConstruction?.camperShell,...designOverride,...(plant?{plant}:{}),...(coupledStats?{towedWeight:coupledStats.weight,towedTireMismatch:Boolean(coupledStats.trailerTireMismatch||coupledStats.tireMismatch)}:{}),coupledRig:isTractorBody(effectiveDesign.body)&&Boolean(coupled),conditions:actor.system.conditions,speed:actor.system.speed, crew: trailerBody ? crew.filter(member => member.role !== "passenger").length : (crew.filter(member => member.role !== "passenger").length || 1),
+  return construction({ ...actor.system.design,lowTech:lowTechCampaignOn(),camperShell:actor.system.originalConstruction?.camperShell,...designOverride,...(plant?{plant}:{}),secondPlantRunning:runningPlantType(items??actor.items.contents),...(coupledStats?{towedWeight:coupledStats.weight,towedTireMismatch:Boolean(coupledStats.trailerTireMismatch||coupledStats.tireMismatch)}:{}),coupledRig:isTractorBody(effectiveDesign.body)&&Boolean(coupled),conditions:actor.system.conditions,speed:actor.system.speed, crew: trailerBody ? crew.filter(member => member.role !== "passenger").length : (crew.filter(member => member.role !== "passenger").length || 1),
     gunners: crew.filter(member => ["gunner", "tripodGunner"].includes(member.role)).length,
     tripodOperators: crew.filter(member => member.role === "tripodGunner").length,
     passengers: isBusBody(effectiveDesign.body)
@@ -440,7 +442,9 @@ export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidec
     // Construction already counts the plant. Include only its protective fittings here.
     items: [...(items??actor.items.contents.map(item=>item.toObject())).flatMap(item=>{
       const data=item.system;
-      if(data.kind!=="plant")return [item];
+      // The second plant is a part with its own price, weight and space, whether it runs or not; the vehicle's own, running or idle, is the design's.
+      if(data.plantType)return [{...item,id:item.id??item._id,type:item.type,name:item.name,system:{...data,kind:IDLE_PLANT}}];
+      if(!["plant",IDLE_PLANT].includes(data.kind))return [item];
       if(!data.componentArmor?.max&&!data.fireInsulated)return [];
       return [{id:item.id??item._id,type:item.type,system:{kind:"plant",location:data.location,gas:data.gas,componentArmor:data.componentArmor,fireInsulated:data.fireInsulated}}];
     }),...carriedTires(stock),...carriedCargo]
@@ -2528,7 +2532,7 @@ function hitInputs(actor,hit,state) {
   // Component armor counts as more DP of the part it is around (Compendium 1990 p. 85); a part without any reads as it always did.
   // Against a flame weapon an insulated part takes half damage (p. 86): the hit works through twice its DP.
   const flame=flameHit(hit);
-  const component=item=>{const insulated=flame&&fireInsulated(item.system),armor=insulated?0:componentArmorShield(item.system),engineOrTank=["plant","fuelTank"].includes(item.system.kind);items[item.id]={pod:Boolean(item.system.rocketPod),rockets:item.system.rockets??0,...(armor?{armor}:{}),...(insulated?{insulated:true}:{}),...(engineOrTank?{engineOrTank:true}:{}),...(emptyMagazine(item.system)?{empty:true}:{})};return {id:`item:${item.id}`,value:insulated?insulatedValue(item.system.durability.value):item.system.durability.value+armor,...(fireproofCase(item.system)?{fireproofBox:true}:{})};};
+  const component=item=>{const insulated=flame&&fireInsulated(item.system),armor=insulated?0:componentArmorShield(item.system),engineOrTank=["plant",IDLE_PLANT,"fuelTank"].includes(item.system.kind);items[item.id]={pod:Boolean(item.system.rocketPod),rockets:item.system.rockets??0,...(armor?{armor}:{}),...(insulated?{insulated:true}:{}),...(engineOrTank?{engineOrTank:true}:{}),...(emptyMagazine(item.system)?{empty:true}:{})};return {id:`item:${item.id}`,value:insulated?insulatedValue(item.system.durability.value):item.system.durability.value+armor,...(fireproofCase(item.system)?{fireproofBox:true}:{})};};
   // An open bed's armored weapon box (Compendium 1990 p. 62) or a flatbed trailer's armored weapon box (p. 58)
   // has its own six armor locations and protects only its weapons.
   if(hit.bedBox===true) {
@@ -2562,12 +2566,12 @@ function hitInputs(actor,hit,state) {
   const pod=sidePod?{id:sidePod.id,capacity:sidePod.system.capacity,armor:hit.ignoresArmor===true?0:sidePod.system.guardArmor?.value??0,weapons:podWeapons(installed,surface).map(component),...(podCertain?{certain:true}:{}),...(hit.ignoresArmor===true?{passed:true}:{})}:null;
   const people=occupants(actor,state).filter(person=>person.id!==sidecarRiderId(actor)),gear={};
   const crew=people.map(person=>{gear[person.id]=personGear(person);return {id:`crew:${person.id}`,value:Math.max(0,person.system.health.value)+(!hit.collision||impactArmorActive(person.system)?person.system.bodyArmor.value:0),mortal:true,impactProtection:protectedCrew(installed,person.id),impactArmor:impactArmorActive(person.system),flameProtection:Boolean((hit.flamethrower||hit.flameCloud)&&wornFireSuit(person))};});
-  const plants=installed.filter(item=>item.system.kind==="plant"&&item.system.location!=="rearPlant").map(component);
-  const rearPlants=installed.filter(item=>item.system.kind==="plant"&&item.system.location==="rearPlant").map(component);
+  const placed=plantGroups(installed),plants=placed.front.map(component),rearPlants=placed.rear.map(component);
   // An installed fuel tank is hit with the cargo: it is neither crew nor power unit (Compendium 1990 p. 30; #28).
   // Cargo hung on a cargo rack, or fallen off with it, is not inside the body (Catalog from Hell p. 79).
   // On a truck the cargo rides in the bed and the fuel tank sits in the cab, where it is hit as a car's cargo is.
   const cargo=actor.items.contents.filter(item=>truck?(bedHit?insideCargo(item):fuelTankItem(item)):insideCargo(item)||(fuelTankItem(item)&&!item.system.onSidecar)).map(component);
+  cargo.push(...placed.cargo.map(component));
   // The seal is an interior fitting in the crew section, never in a truck bed.
   const seal=!bedHit&&installed.find(sealFitted);
   if(seal)cargo.push(component(seal));
@@ -2820,7 +2824,7 @@ async function damageInterior(actor,hit,progress) {
   const paths=entry=>({"system.durability.value":entry.to.durability,...(entry.to.rockets!==undefined?{"system.rockets":entry.to.rockets}:{}),...(entry.to.armor!==undefined?{"system.componentArmor.value":entry.to.armor}:{}),...gasPaths.get(entry.id)});
   // Its inputs are the components it reaches and their DP and rockets, read again before the write.
   const reached=target=>interiorComponents(target.items.contents).map(item=>[item.id,item.system.durability.value,item.system.rockets??0,...(componentArmorShield(item.system)?[componentArmorShield(item.system)]:[])]);
-  const engineTankDamaged=hit.engineTankFireModifier>0&&plan.some(entry=>entry.to.durability<entry.from.durability&&["plant","fuelTank"].includes(actor.items.get(entry.id)?.system.kind));
+  const engineTankDamaged=hit.engineTankFireModifier>0&&plan.some(entry=>entry.to.durability<entry.from.durability&&["plant",IDLE_PLANT,"fuelTank"].includes(actor.items.get(entry.id)?.system.kind));
   const interiorUpdate={...(plan.length?{items:plan.map(entry=>itemChange(entry.id,paths(entry)))}:{}),...(engineTankDamaged?{"system.turnState.fireEffects":[...(actor.system.turnState?.fireEffects??[]),{modifier:hit.engineTankFireModifier,expires:current.turn}]}:{})};
   await stepUpdate(actor,progress,"interior",interiorUpdate,`${actor.name}: the interior blast damage`,{items:plan.map(({id,from,to})=>({id,from,to}))},progress?stepBase(actor,reached):null);
   await refreshHandlingEquipment(actor);
@@ -4429,6 +4433,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="build") return buildVehicle(actor,state);
   if(action==="assignAiming")return assignAiming(actor,payload,state);
   if(action==="configureSeat")return configureSeat(actor,payload,state);
+  if(action==="feedElectronics")return feedElectronics(actor,payload,state);
+  if(action==="switchPlant"&&!state.active)return switchPlant(actor,state,null,{refresh:refreshInstalledPerformance});
   if(action==="freezeBody")return freezeBody(actor,payload,state,user,{designFor});
   if(action==="thawBody")return thawBody(actor,payload,state);
   if(action==="configureEjectionSeat")return configureEjectionSeat(actor,payload,state);
@@ -4689,7 +4695,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","moveWeaponCover","deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor","sunroof","moveConvertible","fireEjectionSeat","takeControl","switchDriver","recoverSpin","openBoostBottle","switchStealth","detonateBomb","fireRockets","switchOverdrive","ejectAmmunition","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","moveWeaponCover","deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor","sunroof","moveConvertible","switchPlant","fireEjectionSeat","takeControl","switchDriver","recoverSpin","openBoostBottle","switchStealth","detonateBomb","fireRockets","switchOverdrive","ejectAmmunition","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -4701,6 +4707,11 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="recoverSpin") return recoverSpin(actor,payload,state,user);
   if(action==="moveConvertible"&&!payload.down&&pintleOf(actor.items.contents)&&occupants(actor,state).some(person=>standingAtGun(actor,person,state)))
     throw new Error("Sit down before raising the top.");
+  if(action==="switchPlant") {
+    const person=crewActor(actor,payload.person,"driver");
+    if(barredPassenger(actor.system,person.id)||barredSidecarRider(actor.system,person.id))throw new Error("The driver or a gunner switches the power plants.");
+    return switchPlant(actor,state,person,{refresh:refreshInstalledPerformance});
+  }
   if(action==="moveConvertible")return moveConvertible(actor,payload,state,crewActor(actor,payload.person,"driver"));
   if(action==="sunroof")return operateSunroof(actor,payload,state,crewActor(actor,payload.person,"driver"),occupants(actor,state));
   if(action==="fireEjectionSeat") {

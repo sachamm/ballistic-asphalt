@@ -6,6 +6,7 @@ import {vehicleFamily} from "./vehicles.mjs";
 import {isCarTrailer} from "./car-trailers.mjs";
 import {vehicleSensors,ownRadarJammed} from "./vehicle-sensors.mjs";
 import {plantDrowned} from "./drowning.mjs";
+import {feedingPlant} from "./second-plant.mjs";
 import {GUNNER_SOFTWARE} from "./computer-gunner.mjs";
 
 export const PILOT_SOFTWARE="autopilotSoftware";
@@ -26,7 +27,7 @@ export function autopilotRefusal(system,items,{encounterId,jamming=ownRadarJamme
   if(family==="cycle"&&(!system.design.sidecar||system.sidecar?.attached===false))return "A motorcycle needs an attached sidecar.";
   const parts=items.filter(item=>working(item)&&(!item.system.onSidecar||system.design.sidecar&&system.sidecar?.attached!==false)),has=kind=>parts.some(item=>item.system.kind===kind);
   if(!has("autopilot"))return "Fit a working autopilot.";
-  if(!parts.some(item=>item.system.kind==="plant"&&!plantDrowned(item)))return "The autopilot needs a working power unit.";
+  if(!parts.some(item=>item.system.kind==="plant"&&!plantDrowned(item))&&!feedingPlant(items))return "The autopilot needs a working power unit.";
   if(!parts.some(navigator)||!has("mapCard"))return "Connect a working navigation computer with a local or regional map card.";
   const sensors=vehicleSensors(parts,{jamming});
   if(!sensors.infrared&&!sensors.radar)return jamming

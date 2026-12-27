@@ -31,13 +31,16 @@ const PICKUP_HOST=["cargoRack","convertibleTop"];
 const ON_THE_BUS=["radarCoatLeftBack","radarCoatRightBack","radarCoatTopBack","radarCoatUnderbodyBack"];
 const plain=points=>({value:points,max:points,metal:0,metalMax:0});
 // The vehicle the entries go on: an extra-heavy six-wheeled van with 5 points of plastic armor a side, or a heavy
-// cycle with a heavy sidecar for what only a cycle carries. A heavy-duty transmission refuses the largest plant.
+// cycle with a heavy sidecar for what only a cycle carries. A heavy-duty transmission refuses the largest plant,
+// and two of the largest are too heavy for the chassis.
 function host(key) {
   const pilot=driver("Pilot"),gunner=driver("Gunner"),cycle=CYCLE_ONLY.includes(key),car=vehicle("Host",pilot);
   pilot.system.mechanic=3;game.actors.push(pilot,gunner,car);
   car.system.design=cycle
     ?{body:"cycleHeavy",chassis:"standard",suspension:"heavy",plant:"cycle4",tire:"standard",armorType:"plastic",wheels:2,budget:0,sidecar:"heavySidecar",sidecarSide:"right",sidecarSuspension:"light",sidecarArmorType:"plastic"}
-    :{body:PICKUP_HOST.includes(key)?"pickup":"van",chassis:"extraHeavy",suspension:"heavy",plant:["heavyTransmission","convertibleTop"].includes(key)?"car5":"car6",tire:"resistant",armorType:"plastic",wheels:6,budget:0};
+    :{body:PICKUP_HOST.includes(key)?"pickup":"van",chassis:"extraHeavy",suspension:"heavy",plant:["heavyTransmission","convertibleTop","secondPlantCar6","cargoPlantCar6"].includes(key)?"car5":"car6",tire:"resistant",armorType:"plastic",wheels:6,budget:0};
+  // A cycle plant is the second one of a trike.
+  if(key.startsWith("secondPlantCycle"))Object.assign(car.system.design,{body:"trikeXL",plant:"cycle3",wheels:3,tire:"standard"});
   const boat=["torpedoDecoy","bilgePump","depthFinder","lifeRaft","oars","seaAnchor","sonar","miniTorpedo","standardTorpedo","heavyTorpedo","underwaterLaser"].includes(key);
   if(boat)Object.assign(car.system.design,{body:key==="oars"?"dinghy":"speedboat",plant:key==="oars"?"boatSmall":"boatMedium",wheels:0,propellers:1});
   if(["bomb","clusterBomb","bombRack","bombBay","skidStretcher","winch","vehicularParachute"].includes(key))
@@ -71,7 +74,9 @@ const ON_THE_VAN={
   lightTireChains:[120,0]       // $20 a tire
 };
 // A launcher is sold empty: its grenades are chosen and paid for one by one.
-const loaded=(key,[cost,weight,spaces,,,,shots=0,shotCost=0,shotWeight=0])=>ON_THE_VAN[key]?[...ON_THE_VAN[key],spaces]
+// A power plant in the cargo area takes none of the body's own spaces.
+const loaded=(key,[cost,weight,spaces,,,,shots=0,shotCost=0,shotWeight=0])=>key.startsWith("cargoPlant")?[cost,weight,0]
+  :ON_THE_VAN[key]?[...ON_THE_VAN[key],spaces]
   :key==="grenadeLauncher"||key==="autoGrenadeLauncher"?[cost,weight,spaces]:[cost+shots*shotCost,weight+shots*shotWeight,spaces];
 const totals=car=>{const stats=designFor(car);return {cost:stats.cost,weight:stats.weight,usedSpaces:stats.usedSpaces,errors:stats.errors};};
 // Construction rounds price and weight to whole numbers, but not spaces.
@@ -233,7 +238,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     assert.deepEqual(totals(car),crewed,`${key} taken off and refitted`);
     assert.deepEqual(numbers(car.items.at(-1).system),installed,`${key} Item refitted`);
   }
-  assert.deepEqual([repaired,refitted],[261,510]);
+  assert.deepEqual([repaired,refitted],[278,527]);
 });
 
 test("a retractable guard pair keeps its numbers through the same steps",async()=>{

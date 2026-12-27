@@ -10,6 +10,8 @@ import {BOAT_PRESETS} from "../rules/boats.mjs";
 import {HELICOPTER_PRESETS} from "../rules/helicopters.mjs";
 import {PERSONAL_PRESETS} from "./personal-equipment.mjs";
 import {craftRefusal} from "../rules/craft-equipment.mjs";
+import {PLANTS} from "../rules/power-plants.mjs";
+import {SECOND_PLANT_SOURCE,secondPlantSystem} from "../rules/second-plant.mjs";
 import {ROCKET_MAGAZINE_SOURCE,ROCKET_MAGAZINE_SIZES,rocketMagazineSystem} from "../rules/rocket-magazine.mjs";
 const reference = page => ({"ballistic-asphalt": {source: {publication: "classic-2014", page}}});
 const weapon = (page, name, toHit, damage, cost, weight, spaces, dp, shots, ammoCost, ammoWeight, extras = {}) => ({
@@ -452,6 +454,11 @@ PRESETS.commLaser={name:"Communications laser",type:"weapon",flags:laserSource()
   system:{...PRESETS.targetingLaser.system,cost:1750,weight:125,commLaser:true,requiresPlant:true}};
 // Tire chains (Catalog from Hell p. 89): $25 and 5 lb a tire, priced by construction.
 PRESETS.tireChains = {name:"Tire chains",type:"component",flags:{"ballistic-asphalt":{source:{publication:HELL,page:89}}},system:{kind:"tireChains",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
+// A second power plant (Deluxe 1985 p. 30) of any type: beside the first, or a car's in the cargo area for $500,
+// 200 lb and 4 spaces more.
+const PLANT_WORDS={car1:"small",car2:"medium",car3:"large",car4:"super",car5:"sport",car6:"top-output",cycle1:"small cycle",cycle2:"medium cycle",cycle3:"large cycle",cycle4:"super cycle",cycle5:"super trike"};
+for(const [type,words] of Object.entries(PLANT_WORDS))for(const cargo of type.startsWith("car")?[false,true]:[false])
+  PRESETS[(cargo?"cargoPlant":"secondPlant")+type[0].toUpperCase()+type.slice(1)]={name:"Second power plant, "+words+(cargo?", in the cargo area":""),type:"component",flags:{"ballistic-asphalt":{source:{...SECOND_PLANT_SOURCE}}},system:secondPlantSystem(type,PLANTS[type],{cargo})};
 // Light tire chains (Deluxe 1985 p. 32): $20 a tire, no weight, priced by construction.
 PRESETS.lightTireChains = {name:"Light tire chains",type:"component",flags:{"ballistic-asphalt":{source:{publication:"deluxe-1985",page:32}}},system:{kind:"lightTireChains",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
 // Body-freezing unit (Vehicle Guide 2, 1987, p. 56): carries one dead person.
