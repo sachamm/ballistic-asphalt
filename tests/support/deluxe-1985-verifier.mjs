@@ -190,6 +190,7 @@ export const DELUXE_PERSONAL_KEYS = Object.freeze(new Set([
 const DELUXE_BODY_ARMOR_TYPES = new Set(["legacy", "standard", "improved"]);
 
 const VALID_ITEM_LOCATIONS = new Set(["", "equipment", "cargo", "bedBox", "cargoPlant"]);
+const BOX_FACINGS = new Set(["front", "rear", "left", "right", "top", "underbody"]);
 const CARRIER_MOUNTS = new Set(["rear", "leftBack", "rightBack", "topBack", "underbodyBack"]);
 const FRONT_HALF_MOUNTS = new Set(["front", "left", "right", "top", "underbody"]);
 const HELI_GRASS_PLANTS = new Set(["heliMini", "heliSmall"]);
@@ -282,6 +283,9 @@ function checkDisallowedDesignFlags(design, errors) {
   }
   if (design.sidecarMetalFinish && design.sidecarMetalFinish !== "plain") {
     errors.push(`Sidecar metal finish "${design.sidecarMetalFinish}" is not allowed in Deluxe 1985.`);
+  }
+  if (!isDeluxeCarBody(design.body ?? "") && design.rearTires?.tire) {
+    errors.push("Rear tire overrides are only allowed on cars.");
   }
   if (design.trailerConversion && design.trailerConversion !== "reefer") {
     errors.push(`Trailer conversion "${design.trailerConversion}" is not allowed in Deluxe 1985.`);
@@ -400,6 +404,7 @@ export function deluxeConstruction(entry) {
   let hasSidecar = false, sidecarSpec = null, sidecarMaxLoad = 0, sidecarWeight = 0, sidecarSpaces = 0, sidecarUsed = 0, sidecarHC = 0;
   let hasSidecarWeapon = false;
   let hasFrontWheelguard = false;
+  let hasBodyBlades = false;
   let bedBoxWeaponSpaces = 0, carrierWeaponSpaces = 0;
   let secondPlantCount = 0;
   let skidStretcherCount = 0;
@@ -480,6 +485,10 @@ export function deluxeConstruction(entry) {
     if (gunners > 0) errors.push("Cycles cannot carry dedicated gunners.");
     if (passengers > 1) errors.push("Cycles can carry at most 1 passenger behind the driver.");
     baseCost = bc; baseWeight = bw; maxLoad = bl; spaces = bs; armorCostRate = ac; armorWeightRate = aw;
+    if (d.wheels !== undefined) {
+      const explicitWheels = requireNonNegInt(d.wheels, "design.wheels", errors);
+      if (explicitWheels !== 2) errors.push(`Cycles require 2 wheels; received ${explicitWheels}.`);
+    }
     cost += bc + bc * (susp?.[0] ?? 0); weight += bw; hc = susp?.[1] ?? 0;
     if (d.tire === "solid") errors.push("Cycles cannot use regular solid tires (use offroadSolid for Deluxe solid cycle tires).");
     const tire = DELUXE_CAR_TIRES[d.tire || "standard"];
@@ -500,6 +509,10 @@ export function deluxeConstruction(entry) {
       if (!sidecarSpec) errors.push(`Invalid Deluxe sidecar "${d.sidecar}".`);
       else if (body === "cycleLight") errors.push("Only medium and heavy cycles may pull a sidecar.");
       else {
+        const scSide = d.sidecarSide ?? "right";
+        if (scSide !== "left" && scSide !== "right") {
+          errors.push(`sidecarSide must be "left" or "right"; received "${String(scSide)}".`);
+        }
         const scSusp = DELUXE_SIDECAR_SUSPENSION[d.sidecarSuspension || "light"];
         if (!scSusp) errors.push(`Invalid sidecar suspension "${d.sidecarSuspension}".`);
         const [scCF, scWF] = DELUXE_ARMOR_TYPES[d.sidecarArmorType || "plastic"] ?? [1, 1];
@@ -521,6 +534,10 @@ export function deluxeConstruction(entry) {
     if (!susp) errors.push(`Invalid trike suspension "${d.suspension}".`);
     const reversed = Boolean(d.reversed);
     baseCost = bc; baseWeight = bw; maxLoad = bl; spaces = bs - (reversed ? 1 : 0); armorCostRate = ac; armorWeightRate = aw;
+    if (d.wheels !== undefined) {
+      const explicitWheels = requireNonNegInt(d.wheels, "design.wheels", errors);
+      if (explicitWheels !== 3) errors.push(`Trikes require 3 wheels; received ${explicitWheels}.`);
+    }
     cost += bc + bc * (susp?.[0] ?? 0) + (reversed ? bc * 0.5 : 0);
     weight += bw; hc = (susp?.[1] ?? 0) + (reversed ? 1 : 0);
     const tire = DELUXE_CAR_TIRES[d.tire || "standard"];
@@ -558,6 +575,10 @@ export function deluxeConstruction(entry) {
     const tire = DELUXE_TRUCK_TIRES[d.tire || "standard"];
     if (!tire) errors.push(`Truck tire "${d.tire}" is not allowed in Deluxe 1985.`);
     else { tireCount = 10; cost += tire[0] * 10; weight += tire[1] * 10; }
+    if (d.wheels !== undefined) {
+      const explicitWheels = requireNonNegInt(d.wheels, "design.wheels", errors);
+      if (explicitWheels !== 10) errors.push(`Ten-wheel trucks require 10 wheels; received ${explicitWheels}.`);
+    }
     const plant = TRUCK_PLANTS[d.plant];
     if (!plant) errors.push(`Truck power plant "${d.plant}" is not allowed in Deluxe 1985.`);
     else { cost += plant[0]; weight += plant[1]; usedSpaces += plant[2]; plantPF = plant[4]; plantTop = DELUXE_TRUCK_TOP_SPEED; }
@@ -576,6 +597,10 @@ export function deluxeConstruction(entry) {
     const tire = DELUXE_TRUCK_TIRES[d.tire || "standard"];
     if (!tire) errors.push(`Bus tire "${d.tire}" is not allowed in Deluxe 1985.`);
     else { tireCount = 10; cost += tire[0] * 10; weight += tire[1] * 10; }
+    if (d.wheels !== undefined) {
+      const explicitWheels = requireNonNegInt(d.wheels, "design.wheels", errors);
+      if (explicitWheels !== 10) errors.push(`Buses require 10 wheels; received ${explicitWheels}.`);
+    }
     const plant = TRUCK_PLANTS[d.plant];
     if (!plant || ((body === "bus30" || body === "bus40") && ["truckSmall", "truckMedium"].includes(d.plant))) {
       errors.push(body === "minibus"
@@ -637,6 +662,10 @@ export function deluxeConstruction(entry) {
     const tire = DELUXE_TRUCK_TIRES[d.tire || "standard"];
     if (!tire) errors.push(`Tractor tire "${d.tire}" is not allowed in Deluxe 1985.`);
     else { tireCount = 10; cost += tire[0] * 10; weight += tire[1] * 10; }
+    if (d.wheels !== undefined) {
+      const explicitWheels = requireNonNegInt(d.wheels, "design.wheels", errors);
+      if (explicitWheels !== 10) errors.push(`Tractors require 10 wheels; received ${explicitWheels}.`);
+    }
     const plant = TRUCK_PLANTS[d.plant];
     if (!plant || ["truckSmall", "truckMedium"].includes(d.plant)) errors.push("Tractor requires Regular, Large or Super truck plant.");
     else { cost += plant[0]; weight += plant[1]; usedSpaces += plant[2]; plantPF = plant[4]; plantTop = DELUXE_TRUCK_TOP_SPEED; }
@@ -659,6 +688,10 @@ export function deluxeConstruction(entry) {
       errors.push(`trailerFrontWheels must be 0, 2, or 4; received ${frontWheels}.`);
     }
     const wheels = 8 + frontWheels;
+    if (d.wheels !== undefined) {
+      const explicitWheels = requireNonNegInt(d.wheels, "design.wheels", errors);
+      if (explicitWheels !== wheels) errors.push(`40-foot trailer requires ${wheels} wheels; received ${explicitWheels}.`);
+    }
     const tire = DELUXE_TRUCK_TIRES[d.tire || "standard"];
     if (!tire) errors.push(`Semi-trailer tire "${d.tire}" is not allowed in Deluxe 1985.`);
     else { tireCount = wheels; cost += tire[0] * wheels; weight += tire[1] * wheels; }
@@ -679,6 +712,13 @@ export function deluxeConstruction(entry) {
     weight += (gunners + passengers) * 150;
   } else if (isHelicopterBody(body)) {
     const [bc, bw, bs, bcs, bhc, , , ac, aw] = HELICOPTER_BODIES[body];
+    if (chassisKey !== "standard") errors.push("Helicopters cannot alter chassis strength.");
+    if (d.suspension) errors.push("Helicopters do not have a vehicle suspension option.");
+    if (d.tire) errors.push("Helicopters do not use road tires.");
+    if (d.wheels !== undefined) {
+      const explicitWheels = requireNonNegInt(d.wheels, "design.wheels", errors);
+      if (explicitWheels !== 0) errors.push(`Deluxe helicopters require 0 wheels; received ${explicitWheels}.`);
+    }
     baseCost = bc; baseWeight = bw; spaces = bs; cargoSpaces = bcs; armorCostRate = ac; armorWeightRate = aw; hc = bhc;
     cost += bc; weight += bw;
     if (d.stowaway) {
@@ -788,7 +828,11 @@ export function deluxeConstruction(entry) {
     const onSidecar = Boolean(spec.onSidecar);
     const inCargo = loc === "cargo";
     const inBedBox = loc === "bedBox";
-    const inCargoPlant = loc === "cargoPlant" || key.startsWith("cargoPlant");
+    if (loc === "cargoPlant" && !key.startsWith("cargoPlant")) {
+      errors.push(`Equipment "${key}" cannot use location "cargoPlant" (reserved for cargoPlant* second power plants).`);
+      continue;
+    }
+    const inCargoPlant = key.startsWith("cargoPlant");
     if (onSidecar && !hasSidecar) {
       errors.push(`Equipment "${key}" sets onSidecar: true, but no valid sidecar is attached.`);
       continue;
@@ -805,6 +849,10 @@ export function deluxeConstruction(entry) {
     }
     if (isDeluxeCarBody(body) && inCargo) {
       errors.push(`Car cargo space cannot house "${key}" (only passengers or a cargoPlant* second power plant).`);
+      continue;
+    }
+    if (isHelicopterBody(body) && inCargo && preset.type !== "weapon") {
+      errors.push(`Helicopter cargo space cannot house non-weapon item "${key}".`);
       continue;
     }
     if (key.startsWith("secondPlant") && (inCargo || loc === "cargoPlant")) {
@@ -846,6 +894,9 @@ export function deluxeConstruction(entry) {
       if (isCycleBody(body) || isHelicopterBody(body)) {
         errors.push("Body blades cannot be fitted to cycles (use cycleBlades) or helicopters.");
       }
+      if (onSidecar) errors.push("Body blades fit the main vehicle only, not a sidecar.");
+      if (hasBodyBlades || qty > 1) errors.push("At most one set of body blades may be fitted.");
+      hasBodyBlades = true;
       cost += Math.round(3 * armorCostRate * armorCF * qty);
       weight += Math.round(3 * armorWeightRate * armorWF * qty);
     } else if (key === "cycleBlades") {
@@ -929,9 +980,13 @@ export function deluxeConstruction(entry) {
       else spcAdd(Number(system.spaces ?? 0) * qty);
     } else if (kind === "turret") {
       if (!allowTurret) errors.push(`Body "${body}" cannot mount a turret or rocket platform.`);
+      let placedOnCarrier = false;
       if (key === "rocketPlatform3") {
         if (!(body === "van" || oversized)) {
           errors.push("Deluxe rocket platform fits vans or oversized vehicles only.");
+        }
+        if (isTruckBody(body) && (spec.mount === "turretBack" || (!spec.mount && maxTurrets >= 2 && frontTurretCount >= 1))) {
+          placedOnCarrier = true;
         }
         rocketPlatformCount += qty;
         rocketPlatformCap += Number(system.capacity ?? 3) * qty;
@@ -943,6 +998,7 @@ export function deluxeConstruction(entry) {
           if (maxTurrets < 2 || isHelicopterBody(body)) {
             errors.push(`Body "${body}" cannot mount a rear turret (turretBack).`);
           }
+          placedOnCarrier = isTruckBody(body);
           backTurretCount += qty;
           backTurretCap += cap * qty;
           if (system.manned) {
@@ -958,7 +1014,13 @@ export function deluxeConstruction(entry) {
             frontMannedCount += 1; frontTurretUsed += 2;
             backMannedCount += 1; backTurretUsed += 2;
           }
+          cost += Number(system.cost ?? 0) * qty;
+          weight += Number(system.weight ?? 0) * qty;
+          if (isTruckBody(body)) { usedSpaces += Number(system.spaces ?? 0); cargoUsed += Number(system.spaces ?? 0); }
+          else spcAdd(Number(system.spaces ?? 0) * qty);
+          continue;
         } else if (!spec.mount && frontTurretCount >= 1 && backTurretCount === 0 && maxTurrets >= 2) {
+          placedOnCarrier = isTruckBody(body);
           backTurretCount += qty;
           backTurretCap += cap * qty;
           if (system.manned) {
@@ -976,7 +1038,8 @@ export function deluxeConstruction(entry) {
       }
       cost += Number(system.cost ?? 0) * qty;
       weight += Number(system.weight ?? 0) * qty;
-      spcAdd(Number(system.spaces ?? 0) * qty);
+      if (placedOnCarrier) cargoUsed += Number(system.spaces ?? 0) * qty;
+      else spcAdd(Number(system.spaces ?? 0) * qty);
     } else if (preset.type === "weapon") {
       const ws = deluxeWeaponStats(key, preset, spec, errors);
       const isFrontTurretMount = mount === "turret";
@@ -986,6 +1049,19 @@ export function deluxeConstruction(entry) {
       const isDropped = DROPPED_WEAPON_KINDS.includes(kind);
       let goesInCarrier = false;
       let goesInBedBox = inBedBox;
+      let mountValid = true;
+
+      if (!isCycleBody(body)) {
+        if (goesInBedBox) {
+          if (!BOX_FACINGS.has(mount)) {
+            errors.push(`Armored box weapon "${key}" uses invalid mount "${mount}".`);
+            mountValid = false;
+          }
+        } else if (!isTurretMount && !isRocketMount && !legalFaces.includes(mount)) {
+          errors.push(`Weapon "${key}" uses invalid mount "${mount}" for body "${body}".`);
+          mountValid = false;
+        }
+      }
 
       if (key === "antiArmor" && !oversized && !["front", "rear"].includes(mount)) {
         errors.push("antiArmor must mount front or rear on non-oversized vehicles.");
@@ -1003,9 +1079,10 @@ export function deluxeConstruction(entry) {
       if (isCycleBody(body)) {
         if (onSidecar) {
           hasSidecarWeapon = true;
-          const allowedSidecarMounts = ["front", "rear", d.sidecarSide || "right"];
+          const scSide = d.sidecarSide ?? "right";
+          const allowedSidecarMounts = ["front", "rear", scSide];
           if (!allowedSidecarMounts.includes(mount)) {
-            errors.push(`Sidecar weapon "${key}" must mount front, rear, or outer side (${d.sidecarSide || "right"}).`);
+            errors.push(`Sidecar weapon "${key}" must mount front, rear, or outer side (${scSide}).`);
           }
         } else if (!["front", "rear"].includes(mount)) {
           errors.push(`Cycle weapon "${key}" must mount front or rear.`);
@@ -1027,13 +1104,13 @@ export function deluxeConstruction(entry) {
         if (mount === "cabBack" && bedKey && bedKey !== "open") errors.push("Cannot mount cabBack weapon behind a tall truck bed.");
         if (mount === "bedFront") errors.push("Ten-wheel trucks cannot mount weapons on bedFront.");
         if (bedKey === "tipper" && mount === "topBack") errors.push("Tipper bed has no top for mounting weapons.");
-        if (bedKey === "open" && !inBedBox && !inCargo && CARRIER_MOUNTS.has(mount)) {
-          errors.push('Carrier weapons on an open-bed truck require location: "bedBox".');
+        if (bedKey === "open" && !inBedBox && (inCargo || CARRIER_MOUNTS.has(mount))) {
+          errors.push('Carrier weapons on an open-bed truck require location: "bedBox" with design.bedBox = true.');
         }
-        if (inBedBox || (bedKey === "open" && inCargo)) {
+        if (inBedBox) {
           goesInBedBox = true;
           bedBoxWeaponSpaces += ws.spaces * qty;
-        } else if (bedKey && !isTurretMount && !isRocketMount && (inCargo || CARRIER_MOUNTS.has(mount))) {
+        } else if (bedKey && bedKey !== "open" && !isTurretMount && !isRocketMount && (inCargo || CARRIER_MOUNTS.has(mount))) {
           goesInCarrier = true;
           if (bedKey === "tipper") carrierWeaponSpaces += ws.spaces * qty;
         }
@@ -1049,16 +1126,18 @@ export function deluxeConstruction(entry) {
       }
       if (isHelicopterBody(body)) {
         if (mount === "top" || mount === "turretBack") errors.push("Helicopters cannot mount weapons on top; turrets are underbody-mounted.");
+        if (inCargo && (mount === "front" || isTurretMount || isRocketMount)) {
+          errors.push(`Helicopter cargo space cannot house "${key}" on mount "${mount}".`);
+        }
         if (cargoSpaces > 0) {
-          if (mount === "front" && inCargo) errors.push("Front-mounted helicopter weapons cannot use cargo space.");
           if (mount === "rear" && !inCargo) cargoUsed += ws.spaces * qty;
         }
       }
-      if (isSemiTrailer(body) && mount === "front" && !inCargo) {
-        errors.push("Semi-trailers cannot mount fixed front-firing weapons.");
+      if (isTrailerBody(body) && mount === "front" && !inCargo) {
+        errors.push("Trailers cannot mount fixed front-firing weapons.");
       }
-      if ((isSemiTrailer(body) || body === "bus30" || body === "bus40") && !inCargo && isDropped && FRONT_HALF_MOUNTS.has(mount)) {
-        errors.push(`Long buses and 40-foot trailers prohibit dropped weapon "${key}" ahead of the rear section.`);
+      if ((isSemiTrailer(body) || isLongCarTrailer(body) || body === "bus30" || body === "bus40") && !inCargo && isDropped && FRONT_HALF_MOUNTS.has(mount)) {
+        errors.push(`Long buses and long trailers prohibit dropped weapon "${key}" ahead of the rear section.`);
       }
       if (isRocketMount && !DELUXE_ROCKET_KEYS.has(key)) {
         errors.push(`Rocket platform carries single rockets only, not "${key}".`);
@@ -1077,42 +1156,45 @@ export function deluxeConstruction(entry) {
         spcAdd(ws.spaces * qty);
       }
 
+      const chargeExtraMagSpace = n => {
+        if (goesInBedBox) bedBoxWeaponSpaces += n;
+        else if (isTruckBody(body) && goesInCarrier) {
+          cargoUsed += n;
+          if (d.bed === "tipper") carrierWeaponSpaces += n;
+        } else if (body === "semiDumper" && !inCargo) {
+          carrierWeaponSpaces += n;
+          usedSpaces += n;
+        } else if (isHelicopterBody(body) && cargoSpaces > 0 && (mount === "rear" || inCargo)) {
+          cargoUsed += n;
+        } else {
+          spcAdd(n);
+        }
+      };
+
       if (spec.extraMag) {
         if (kind === "laser" || DISPOSABLE_NO_EXTRAMAG.has(key)) {
           errors.push(`extraMag is not allowed on "${key}" (lasers and disposable weapons cannot take extra magazines).`);
         } else if (key === "radarMissile") {
           cost += 2050 * qty;
           wgtAdd(215 * qty);
-          if (goesInBedBox) bedBoxWeaponSpaces += qty;
-          else if (goesInCarrier && isTruckBody(body) && d.bed === "tipper") carrierWeaponSpaces += qty;
-          else if (body === "semiDumper" && !inCargo) carrierWeaponSpaces += qty;
-          else spcAdd(qty);
+          chargeExtraMagSpace(qty);
         } else if (key === "wireMissile") {
           cost += 850 * qty;
           wgtAdd(45 * qty);
-          if (goesInBedBox) bedBoxWeaponSpaces += qty;
-          else if (goesInCarrier && isTruckBody(body) && d.bed === "tipper") carrierWeaponSpaces += qty;
-          else if (body === "semiDumper" && !inCargo) carrierWeaponSpaces += qty;
-          else spcAdd(qty);
+          chargeExtraMagSpace(qty);
         } else if (key === "grenadeLauncher") {
           const mgr = validateGrenadeRounds(spec.extraMagGrenadeRounds, "grenadeLauncher.extraMagGrenadeRounds", errors);
           cost += (50 + mgr.cost) * qty;
           wgtAdd((15 + mgr.weight) * qty);
-          if (goesInBedBox) bedBoxWeaponSpaces += qty;
-          else if (goesInCarrier && isTruckBody(body) && d.bed === "tipper") carrierWeaponSpaces += qty;
-          else if (body === "semiDumper" && !inCargo) carrierWeaponSpaces += qty;
-          else spcAdd(qty);
+          chargeExtraMagSpace(qty);
         } else {
           const magAmmo = Number(preset.system.ammunition?.max ?? 0);
           cost += (50 + magAmmo * Number(preset.system.ammoCost ?? 0)) * qty;
           wgtAdd((15 + magAmmo * Number(preset.system.ammoWeight ?? 0)) * qty);
-          if (goesInBedBox) bedBoxWeaponSpaces += qty;
-          else if (goesInCarrier && isTruckBody(body) && d.bed === "tipper") carrierWeaponSpaces += qty;
-          else if (body === "semiDumper" && !inCargo) carrierWeaponSpaces += qty;
-          else spcAdd(qty);
+          chargeExtraMagSpace(qty);
         }
       }
-      if (!inCargo && !goesInBedBox && !isCycleBody(body) && !onSidecar && !isTurretMount && !isRocketMount) {
+      if (mountValid && !inCargo && !goesInBedBox && !isCycleBody(body) && !onSidecar && !isTurretMount && !isRocketMount) {
         facingSpaces[mount] = (facingSpaces[mount] ?? 0) + ws.spaces * qty;
       }
     } else {
@@ -1174,12 +1256,12 @@ export function deluxeConstruction(entry) {
     sidecarUsed += (hasSidecarWeapon || entry.sidecarGunner) ? 2 : 1;
   }
 
-  // One-third facing limit on cars/trikes/trucks/buses (Deluxe p. 34: exact spaces / 3).
-  if (!isCycleBody(body) && !isHelicopterBody(body)) {
-    const thirdCap = spaces / 3 + 1e-9;
+  // One-third facing limit on all non-cycle vehicles (Deluxe p. 34; ten-wheel carrier uses cargoSpaces).
+  if (!isCycleBody(body)) {
     for (const [face, sp] of Object.entries(facingSpaces)) {
-      if (sp > thirdCap && spaces >= 3) {
-        errors.push(`Facing "${face}" uses ${sp} weapon spaces, exceeding 1/3 limit (${(spaces / 3).toFixed(2)}).`);
+      const capSpaces = isTruckBody(body) && CARRIER_MOUNTS.has(face) ? cargoSpaces : spaces;
+      if (capSpaces >= 3 && sp > capSpaces / 3 + 1e-9) {
+        errors.push(`Facing "${face}" uses ${sp} weapon spaces, exceeding 1/3 limit (${(capSpaces / 3).toFixed(2)}).`);
       }
     }
   }
@@ -1279,7 +1361,15 @@ export function verifyDeluxeDriver(driver, { knownVehicleKeys = null } = {}) {
     running: 0
   };
   const seenSkills = new Set();
-  for (const row of driver.campaign?.skills ?? []) {
+  const rawSkills = driver.campaign?.skills;
+  if (rawSkills !== undefined && !Array.isArray(rawSkills)) {
+    errors.push("campaign.skills must be an array.");
+  }
+  for (const row of Array.isArray(rawSkills) ? rawSkills : []) {
+    if (!row || typeof row !== "object" || typeof row.key !== "string") {
+      errors.push("campaign.skills entries must be objects with a string key.");
+      continue;
+    }
     if (!DELUXE_SKILLS.includes(row.key)) {
       errors.push(`Skill "${row.key}" is not allowed in Deluxe 1985.`);
       continue;
@@ -1307,7 +1397,15 @@ export function verifyDeluxeDriver(driver, { knownVehicleKeys = null } = {}) {
     else if (lvl >= 0) totalPoints += (lvl + 1) * 10;
   }
   totalPoints += requireNonNegInt(driver.campaign?.general ?? 0, "campaign.general", errors);
-  for (const sp of driver.campaign?.skillPoints ?? []) {
+  const rawSkillPoints = driver.campaign?.skillPoints;
+  if (rawSkillPoints !== undefined && !Array.isArray(rawSkillPoints)) {
+    errors.push("campaign.skillPoints must be an array.");
+  }
+  for (const sp of Array.isArray(rawSkillPoints) ? rawSkillPoints : []) {
+    if (!sp || typeof sp !== "object" || typeof sp.key !== "string") {
+      errors.push("campaign.skillPoints entries must be objects with a string key.");
+      continue;
+    }
     if (!DELUXE_SKILLS.includes(sp.key)) errors.push(`Skill point key "${sp.key}" is not a Deluxe 1985 skill.`);
     else if (sp.key === "running" || sp.key === "mechanic") {
       errors.push(`Specific skill points cannot target "${sp.key}" in Deluxe 1985.`);
@@ -1335,10 +1433,17 @@ export function verifyDeluxeDriver(driver, { knownVehicleKeys = null } = {}) {
 
   // Personal gear & GE encumbrance check (Deluxe 1985 p. 25/32).
   let totalGE = 0;
+  if (driver.personalGear !== undefined && !Array.isArray(driver.personalGear)) {
+    errors.push("personalGear must be an array.");
+  }
   const gearList = Array.isArray(driver.personalGear) ? driver.personalGear : [];
-  const hasImprovedArmorGear = gearList.some(item => item?.preset === "improvedArmor");
+  const hasImprovedArmorGear = gearList.some(item => item && typeof item === "object" && item.preset === "improvedArmor");
   const maxGE = bodyArmorType === "improved" || hasImprovedArmorGear ? 5 : 6;
   for (const item of gearList) {
+    if (!item || typeof item !== "object" || typeof item.preset !== "string") {
+      errors.push("personalGear entries must be objects with a string preset.");
+      continue;
+    }
     if (!DELUXE_PERSONAL_KEYS.has(item.preset)) {
       errors.push(`Personal gear "${item.preset}" is not in Deluxe 1985.`);
       continue;
@@ -1355,13 +1460,17 @@ export function verifyDeluxeDriver(driver, { knownVehicleKeys = null } = {}) {
   }
 
   // Backstory & car inventory links
-  if (!driver.backstory || driver.backstory.trim().length < 120) {
+  if (typeof driver.backstory !== "string" || driver.backstory.trim().length < 120) {
     errors.push("Driver backstory must be substantive (>= 120 characters).");
   }
   if (!Array.isArray(driver.carInventory) || driver.carInventory.length < 1) {
     errors.push("Driver must have at least one vehicle in carInventory.");
   } else if (knownVehicleKeys) {
     for (const inv of driver.carInventory) {
+      if (!inv || typeof inv !== "object" || typeof inv.vehicleKey !== "string") {
+        errors.push("carInventory entries must be objects with a string vehicleKey.");
+        continue;
+      }
       if (!knownVehicleKeys.has(inv.vehicleKey)) {
         errors.push(`carInventory references unknown vehicleKey "${inv.vehicleKey}".`);
       }
@@ -1373,6 +1482,9 @@ export function verifyDeluxeDriver(driver, { knownVehicleKeys = null } = {}) {
 
 export function verifyDeluxeMap(map) {
   const errors = [];
+  if (!map || typeof map !== "object") {
+    return { valid: false, errors: ["Map entry must be an object."], regionCount: 0, wallCount: 0 };
+  }
   const scale = Number(map.grid?.size ?? 100);
   const width = Number(map.width ?? 0);
   const height = Number(map.height ?? 0);
@@ -1387,7 +1499,9 @@ export function verifyDeluxeMap(map) {
   }
 
   const regionInputs = [];
-  for (const r of map.regions ?? []) {
+  if (map.regions !== undefined && !Array.isArray(map.regions)) errors.push("Map regions must be an array.");
+  for (const r of Array.isArray(map.regions) ? map.regions : []) {
+    if (!r || typeof r !== "object") { errors.push("Map region entry must be an object."); continue; }
     const terrain = r.flags?.["ballistic-asphalt"]?.terrain;
     if (!terrain) continue;
     if (!DELUXE_TERRAIN_KINDS.has(terrain.kind)) {
@@ -1425,15 +1539,18 @@ export function verifyDeluxeMap(map) {
     errors.push(`Unsupported Region "${bad.name}": ${bad.reason}`);
   }
 
-  for (const w of map.walls ?? []) {
+  if (map.walls !== undefined && !Array.isArray(map.walls)) errors.push("Map walls must be an array.");
+  for (const w of Array.isArray(map.walls) ? map.walls : []) {
+    if (!w || typeof w !== "object") { errors.push("Map wall entry must be an object."); continue; }
     const flag = w.flags?.["ballistic-asphalt"]?.edge;
     if (flag !== undefined && flag !== null) {
-      if (!Array.isArray(w.c) || w.c.length !== 4 || !w.c.every(v => typeof v === "number" && Number.isFinite(v))) {
-        errors.push("Edge wall must define 4 finite numeric coordinates in c.");
+      if (!Array.isArray(w.c) || w.c.length !== 4 || !w.c.every(v => typeof v === "number" && Number.isInteger(v))) {
+        errors.push("Edge wall must define 4 integer coordinates in c.");
       } else if (Math.hypot(w.c[2] - w.c[0], w.c[3] - w.c[1]) <= 0) {
         errors.push("Edge wall must have non-zero length.");
       }
-      const refusal = edgeWallRefusal({ flag, dir: w.dir ?? 0, move: w.move ?? 0, sight: w.sight ?? 0, light: w.light ?? 0, sound: w.sound ?? 0 });
+      // Match Foundry v14 BaseWall default (20 = NORMAL) so edge walls must explicitly specify 0.
+      const refusal = edgeWallRefusal({ flag, dir: w.dir ?? 0, move: w.move ?? 20, sight: w.sight ?? 20, light: w.light ?? 20, sound: w.sound ?? 20 });
       if (refusal) errors.push(`Edge wall: ${refusal}`);
     }
   }
@@ -1442,7 +1559,7 @@ export function verifyDeluxeMap(map) {
     errors.push("Map must define at least 2 spawn positions.");
   } else {
     for (const s of map.spawns) {
-      if (typeof s?.x !== "number" || !Number.isFinite(s.x) || typeof s?.y !== "number" || !Number.isFinite(s.y)) {
+      if (!s || typeof s !== "object" || typeof s.x !== "number" || !Number.isFinite(s.x) || typeof s.y !== "number" || !Number.isFinite(s.y)) {
         errors.push(`Spawn "${s?.label ?? s?.id}" must define finite numeric x and y coordinates.`);
         continue;
       }
@@ -1452,5 +1569,5 @@ export function verifyDeluxeMap(map) {
     }
   }
 
-  return { valid: errors.length === 0, errors, regionCount: parsed.regions.length, wallCount: (map.walls ?? []).length };
+  return { valid: errors.length === 0, errors, regionCount: parsed.regions.length, wallCount: (Array.isArray(map.walls) ? map.walls : []).length };
 }

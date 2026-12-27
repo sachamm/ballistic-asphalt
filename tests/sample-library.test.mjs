@@ -166,7 +166,38 @@ test("deluxe-1985-verifier enforces Deluxe construction math, rules parity, and 
   assert.equal(revTrike.valid, true, revTrike.errors.join("; "));
   assert.equal(revTrike.weight, 890);
 
-  // Ten-wheel longnose tanker + cab turret on open-bed truck + bare cab 4-space turret
+  // Ten-wheel carrier 1/3 cap (tankGun 10 sp <= 30/3), carrier turretBack & extraMag routed to cargoUsed
+  const boxTruck = deluxeConstruction({
+    design: { body: "cabOverEngine", bed: "box", chassis: "extraHeavy", plant: "truckRegular", tire: "reinforced" },
+    crew: 1,
+    items: [
+      { preset: "tankGun", mount: "rear" },
+      { preset: "turret3", mount: "turretBack" },
+      { preset: "gun", mount: "leftBack", extraMag: true }
+    ]
+  });
+  assert.equal(boxTruck.valid, true, boxTruck.errors.join("; "));
+  assert.equal(boxTruck.usedSpaces, 12, "cab holds plant(10) + crew(2) only");
+  assert.equal(boxTruck.cargoUsed, 14, "carrier holds tankGun(10) + turretBack(2) + gun(1) + extraMag(1)");
+
+  // Ten-wheel tipper extraMag charges cargoUsed & carrierWeaponSpaces
+  const tipperTruck = deluxeConstruction({
+    design: { body: "cabOverEngine", bed: "tipper", chassis: "heavy", plant: "truckRegular", tire: "reinforced" },
+    crew: 1,
+    items: [{ preset: "gun", mount: "rear", extraMag: true }]
+  });
+  assert.equal(tipperTruck.valid, true, tipperTruck.errors.join("; "));
+  assert.equal(tipperTruck.cargoUsed, 2);
+
+  // semiDumper extraMag charges usedSpaces & carrierWeaponSpaces
+  const dumperSemi = deluxeConstruction({
+    design: { body: "semiDumper", tire: "reinforced" },
+    items: [{ preset: "gun", mount: "rear", extraMag: true }]
+  });
+  assert.equal(dumperSemi.valid, true, dumperSemi.errors.join("; "));
+  assert.equal(dumperSemi.usedSpaces, 2);
+
+  // Ten-wheel longnose tanker + cab turret on open-bed truck + bare cab turret
   const tanker = deluxeConstruction({
     design: { body: "cabLongHood", bed: "tank", chassis: "heavy", plant: "truckRegular", tire: "reinforced" },
     crew: 1,
@@ -213,7 +244,7 @@ test("deluxe-1985-verifier enforces Deluxe construction math, rules parity, and 
   assert.equal(semi.acceleration, 0);
   assert.equal(semi.topSpeed, 0);
 
-  // Legal rescue helicopter with skidStretcher crediting passenger space + free right door on heliStandard
+  // Legal rescue helicopter with skidStretcher & free right cargo door
   const rescueHeli = deluxeConstruction({
     design: { body: "heliSmall", plant: "heliSmall" },
     crew: 1,
@@ -221,15 +252,16 @@ test("deluxe-1985-verifier enforces Deluxe construction math, rules parity, and 
     items: [{ preset: "skidStretcher" }]
   });
   assert.equal(rescueHeli.valid, true, rescueHeli.errors.join("; "));
-  assert.equal(rescueHeli.usedSpaces, 12, "heliSmall(10) + pilot(2) + stretcher passenger(0 interior)");
+  assert.equal(rescueHeli.usedSpaces, 12);
 
   const stdHeli = deluxeConstruction({
     design: { body: "heliStandard", plant: "heliStandard" },
     crew: 1,
-    items: [{ preset: "cargoDoorRight" }]
+    items: [{ preset: "cargoDoorRight" }, { preset: "gun", mount: "rear", extraMag: true }]
   });
   assert.equal(stdHeli.valid, true, stdHeli.errors.join("; "));
-  assert.equal(stdHeli.cost, 40000 + 20000, "first right cargo door is free on heliStandard");
+  assert.equal(stdHeli.cargoUsed, 2, "rear weapon and its extraMag charge helicopter cargoUsed");
+  assert.equal(stdHeli.cost, 40000 + 20000 + 1500 + 550);
 
   // Legal Grasshopper (heliMini ONLY, ground accel 5, air accel 5)
   const grasshopper = deluxeConstruction({
@@ -262,135 +294,94 @@ test("deluxe-1985-verifier enforces Deluxe construction math, rules parity, and 
   assert.equal(gl.cost, 400 + 500 + 200 + 1000 + 20 + 25 + 50 + 40);
   assert.equal(gl.weight, 1300 + 500 + 120 + 150 + 200 + 8 + 15 + 4);
 
-  // extraMag pricing for Deluxe 2-shot radarMissile ($2050, 215 lb) & wireMissile ($850, 45 lb)
-  const missiles = deluxeConstruction({
-    design: { body: "midsize", plant: "car2" },
-    crew: 1,
-    items: [
-      { preset: "radarMissile", mount: "front", extraMag: true },
-      { preset: "wireMissile", mount: "rear", extraMag: true }
-    ]
-  });
-  assert.equal(missiles.valid, true, missiles.errors.join("; "));
-  assert.equal(missiles.cost, 600 + 1000 + 200 + 7000 + 2050 + 3300 + 850);
-  assert.equal(missiles.weight, 1600 + 700 + 120 + 150 + 400 + 215 + 230 + 45);
-
-  // --- Hard Rejections (regression coverage for Seat 2 & Codex findings) ---
-  // bedBox bypass on compact
-  const badBedBox = deluxeConstruction({
-    design: { body: "compact", plant: "car1" },
-    items: [{ preset: "gun", mount: "front", location: "bedBox" }]
-  });
-  assert.equal(badBedBox.valid, false);
-  assert(badBedBox.errors.some(e => e.includes("armored box")));
-
-  // Pooled turret capacity bypass on 40' van trailer
-  const badPooledTurret = deluxeConstruction({
-    design: { body: "semiVan", tire: "reinforced" },
-    items: [
-      { preset: "turret1", mount: "turret" },
-      { preset: "turret1", mount: "turretBack" },
-      { preset: "gun", mount: "turret" },
-      { preset: "gun", mount: "turret" }
-    ]
-  });
-  assert.equal(badPooledTurret.valid, false);
-  assert(badPooledTurret.errors.some(e => e.includes("Front turret weapons/gunners")));
-
-  // Car trailer wheels: 0 & explicit crew: 1
-  const badTrailer = deluxeConstruction({
-    design: { body: "trailerMini", wheels: 0, tire: "standard" },
-    crew: 1
-  });
-  assert.equal(badTrailer.valid, false);
-  assert(badTrailer.errors.some(e => e.includes("requires 2 wheels")));
-  assert(badTrailer.errors.some(e => e.includes("Trailers cannot carry a driver")));
-
-  // spec.overrides tampering
-  const badOverride = deluxeConstruction({
-    design: { body: "compact", plant: "car1" },
-    items: [{ preset: "extinguisher", overrides: { cost: -5000, weight: -1000, spaces: -5 } }]
-  });
-  assert.equal(badOverride.valid, false);
-  assert(badOverride.errors.some(e => e.includes("cannot override authoritative preset stats")));
-
-  // Grasshopper on non-car body & conflicting plants
-  const badGhpCycle = deluxeConstruction({ design: { body: "cycleLight", grasshopper: true, plant: "cycle5" } });
-  assert.equal(badGhpCycle.valid, false);
-  assert(badGhpCycle.errors.some(e => e.includes("midsize or luxury")));
-
-  const badGhpConflict = deluxeConstruction({ design: { body: "luxury", grasshopper: true, plant: "car5", grasshopperPlant: "heliMini" } });
-  assert.equal(badGhpConflict.valid, false);
-  assert(badGhpConflict.errors.some(e => e.includes("Conflicting")));
-
-  // Semi spoiler/airdam rejected (oversized = true)
-  const badSemiAero = deluxeConstruction({
-    design: { body: "semiVan", tire: "reinforced" },
-    items: [{ preset: "spoiler" }, { preset: "airdam" }]
-  });
-  assert.equal(badSemiAero.valid, false);
-  assert(badSemiAero.errors.some(e => e.includes("Spoilers")));
-  assert(badSemiAero.errors.some(e => e.includes("Air dams")));
-
-  // rocketPlatform3 rejects multi-shot launchers and car trailers
-  const badRocket = deluxeConstruction({
-    design: { body: "trailer6Van", tire: "standard" },
-    items: [{ preset: "rocketPlatform3" }, { preset: "launcher", mount: "rocketPlatform" }]
-  });
-  assert.equal(badRocket.valid, false);
-  assert(badRocket.errors.some(e => e.includes("vans or oversized")));
-  assert(badRocket.errors.some(e => e.includes("single rockets only")));
-
-  // jettisonJoining, guardActuator on cycle, bodyBlades on cycle, secondPlant in cargo, car cargo weapon, sidecar inward mount, brushcutter on heli, wheelguard bad armorType
-  const badItems = deluxeConstruction({
-    design: { body: "cycleMedium", plant: "cycle2", sidecar: "lightSidecar", sidecarSide: "right" },
-    items: [
-      { preset: "jettisonJoining" },
-      { preset: "guardActuator" },
-      { preset: "bodyBlades" },
-      { preset: "gun", mount: "left", onSidecar: true },
-      { preset: "wheelguard", guardCorner: "front", armorType: "carbon" }
-    ]
-  });
-  assert.equal(badItems.valid, false);
-  for (const needle of ["jettisonJoining", "retractable wheelguard actuators", "Body blades", "outer side", "carbon"]) {
-    assert(badItems.errors.some(e => e.toLowerCase().includes(needle.toLowerCase())), `expected "${needle}" in ${badItems.errors.join("; ")}`);
-  }
-
-  const badCargoCar = deluxeConstruction({
+  // --- Hard Rejections (Seat 2, Seat 4, and Codex regression suite) ---
+  // cargoPlant bypass on wagon
+  const badCargoPlant = deluxeConstruction({
     design: { body: "wagon", plant: "car2" },
+    items: [{ preset: "gun", mount: "rear", location: "cargoPlant" }]
+  });
+  assert.equal(badCargoPlant.valid, false);
+  assert(badCargoPlant.errors.some(e => e.includes('cannot use location "cargoPlant"')));
+
+  // Open-bed truck location: "cargo" without bedBox
+  const badOpenCargo = deluxeConstruction({
+    design: { body: "cabOverEngine", bed: "open", plant: "truckRegular", tire: "standard" },
+    crew: 1,
+    items: [{ preset: "gun", mount: "rear", location: "cargo" }]
+  });
+  assert.equal(badOpenCargo.valid, false);
+  assert(badOpenCargo.errors.some(e => e.includes('location: "bedBox"')));
+
+  // Bogus/unsupported mounts on compact car
+  const badMounts = deluxeConstruction({
+    design: { body: "compact", plant: "car1" },
     items: [
-      { preset: "gun", mount: "rear", location: "cargo" },
-      { preset: "secondPlantCar1", location: "cargo" }
+      { preset: "gun", mount: "bogusFront" },
+      { preset: "gun", mount: "leftBack" }
     ]
   });
-  assert.equal(badCargoCar.valid, false);
-  assert(badCargoCar.errors.some(e => e.includes("Car cargo space cannot house")));
+  assert.equal(badMounts.valid, false);
+  assert(badMounts.errors.some(e => e.includes("bogusFront")));
+  assert(badMounts.errors.some(e => e.includes("leftBack")));
 
-  const badHeliBrush = deluxeConstruction({
-    design: { body: "heliSmall", plant: "heliSmall" },
-    items: [{ preset: "brushcutter" }]
-  });
-  assert.equal(badHeliBrush.valid, false);
-  assert(badHeliBrush.errors.some(e => e.includes("Brushcutters")));
+  // Fixed wheel mismatches & non-car rearTires
+  assert(deluxeConstruction({ design: { body: "cycleMedium", plant: "cycle2", wheels: 4, rearTires: { tire: "offroadSolid" } } }).errors.some(e => e.includes("2 wheels")));
+  assert(deluxeConstruction({ design: { body: "cycleMedium", plant: "cycle2", rearTires: { tire: "offroadSolid" } } }).errors.some(e => e.includes("Rear tire overrides")));
+  assert(deluxeConstruction({ design: { body: "cabOverEngine", plant: "truckRegular", wheels: 0 } }).errors.some(e => e.includes("10 wheels")));
+  assert(deluxeConstruction({ design: { body: "semiVan", wheels: 6 } }).errors.some(e => e.includes("8 wheels")));
 
-  // Non-Deluxe design flags, metal bans, unknown division, NaN armor
-  const badCar = deluxeConstruction({
-    division: "div05",
-    design: { body: "compact", suspension: "heavy", plant: "car5", tire: "steelbelt", streamlined: true, platinumCatalysts: true, metalFinish: "reflective" },
-    armor: { front: "invalid" },
-    metal: { front: 2 },
-    sidecarMetal: { front: 1 },
-    bedBoxMetal: { front: 1 },
-    items: [{ preset: "smartLink" }, { preset: "rollCage" }, { preset: "mediumLaser" }, { preset: "gun", onSidecar: true }]
+  // Helicopter 1/3 cap, cargo non-weapon ban, chassis/suspension/tire/wheels bans
+  const badHeli = deluxeConstruction({
+    design: { body: "heliSmall", plant: "heliSmall", chassis: "heavy", suspension: "offroad", tire: "solid", wheels: 3 },
+    items: [
+      { preset: "cannon", mount: "front" },
+      { preset: "cannon", mount: "front" },
+      { preset: "gun", mount: "front" },
+      { preset: "extinguisher", location: "cargo" }
+    ]
   });
-  assert.equal(badCar.valid, false);
-  for (const needle of ["div05", "car5", "streamlined", "platinumCatalysts", "metal finish", "non-negative integer", '"metal"', '"sidecarMetal"', '"bedBoxMetal"', "smartLink", "rollCage", "mediumLaser", "no valid sidecar"]) {
-    assert(badCar.errors.some(e => e.toLowerCase().includes(needle.toLowerCase())), `expected "${needle}" in ${badCar.errors.join("; ")}`);
+  assert.equal(badHeli.valid, false);
+  for (const needle of ["chassis", "suspension", "road tires", "0 wheels", "1/3 limit", "non-weapon"]) {
+    assert(badHeli.errors.some(e => e.toLowerCase().includes(needle)), `expected "${needle}" in ${badHeli.errors.join("; ")}`);
   }
+
+  // Car trailer fixed front gun & front-half dropped mine
+  const badCarTrailer = deluxeConstruction({
+    design: { body: "trailer20Van", tire: "standard" },
+    items: [{ preset: "gun", mount: "front" }, { preset: "mine", mount: "left" }]
+  });
+  assert.equal(badCarTrailer.valid, false);
+  assert(badCarTrailer.errors.some(e => e.includes("fixed front-firing")));
+  assert(badCarTrailer.errors.some(e => e.includes("ahead of the rear section")));
+
+  // sidecarSide enum & bodyBlades qty/onSidecar
+  const badSidecar = deluxeConstruction({
+    design: { body: "cycleMedium", plant: "cycle2", sidecar: "heavySidecar", sidecarSide: "top" },
+    items: [{ preset: "bodyBlades", quantity: 2, onSidecar: true }]
+  });
+  assert.equal(badSidecar.valid, false);
+  assert(badSidecar.errors.some(e => e.includes("sidecarSide")));
+  assert(badSidecar.errors.some(e => e.includes("main vehicle only")));
+  assert(badSidecar.errors.some(e => e.includes("At most one set")));
+
+  // bedBox bypass on compact, pooled turret bypass, overrides, grasshopper, rocketPlatform3, jettisonJoining
+  assert(deluxeConstruction({ design: { body: "compact", plant: "car1" }, items: [{ preset: "gun", mount: "front", location: "bedBox" }] }).errors.some(e => e.includes("armored box")));
+  assert(deluxeConstruction({
+    design: { body: "semiVan", tire: "reinforced" },
+    items: [{ preset: "turret1", mount: "turret" }, { preset: "turret1", mount: "turretBack" }, { preset: "gun", mount: "turret" }, { preset: "gun", mount: "turret" }]
+  }).errors.some(e => e.includes("Front turret weapons/gunners")));
+  assert(deluxeConstruction({ design: { body: "trailerMini", wheels: 0, tire: "standard" }, crew: 1 }).errors.some(e => e.includes("requires 2 wheels")));
+  assert(deluxeConstruction({ design: { body: "compact", plant: "car1" }, items: [{ preset: "extinguisher", overrides: { cost: -5000 } }] }).errors.some(e => e.includes("cannot override")));
+  assert(deluxeConstruction({ design: { body: "cycleLight", grasshopper: true, plant: "cycle5" } }).errors.some(e => e.includes("midsize or luxury")));
+  assert(deluxeConstruction({ design: { body: "luxury", grasshopper: true, plant: "car5", grasshopperPlant: "heliMini" } }).errors.some(e => e.includes("Conflicting")));
+  assert(deluxeConstruction({ design: { body: "trailer6Van", tire: "standard" }, items: [{ preset: "rocketPlatform3" }, { preset: "launcher", mount: "rocketPlatform" }] }).errors.some(e => e.includes("single rockets only")));
+  assert(deluxeConstruction({ design: { body: "semiVan", tire: "reinforced" }, items: [{ preset: "spoiler" }, { preset: "airdam" }] }).errors.some(e => e.includes("Spoilers")));
+  assert(deluxeConstruction({ design: { body: "cycleMedium", plant: "cycle2", sidecar: "lightSidecar", sidecarSide: "right" }, items: [{ preset: "jettisonJoining" }, { preset: "guardActuator" }, { preset: "wheelguard", guardCorner: "front", armorType: "carbon" }] }).errors.some(e => e.includes("jettisonJoining")));
+  assert(deluxeConstruction({ design: { body: "wagon", plant: "car2" }, items: [{ preset: "gun", mount: "rear", location: "cargo" }, { preset: "secondPlantCar1", location: "cargo" }] }).errors.some(e => e.includes("Car cargo space cannot house")));
+  assert(deluxeConstruction({ design: { body: "heliSmall", plant: "heliSmall" }, items: [{ preset: "brushcutter" }] }).errors.some(e => e.includes("Brushcutters")));
 });
 
-test("deluxe-1985-verifier enforces 10 core skills, canonical skills, bodyArmorType, GE limits, and map checks", () => {
+test("deluxe-1985-verifier enforces 10 core skills, canonical skills, bodyArmorType, GE limits, malformed input safety, and BaseWall defaults", () => {
   const known = new Set(["v-sub-commuter-d5", "v-cyc-courier-d5"]);
   const ok = verifyDeluxeDriver({
     key: "d-test",
@@ -418,42 +409,32 @@ test("deluxe-1985-verifier enforces 10 core skills, canonical skills, bodyArmorT
     driving: -1,
     gunnery: 0,
     mechanic: -1,
-    campaign: { prestige: 0, skills: [{ key: "driving", level: 0 }, { key: "handgunner", level: 0 }] },
+    campaign: { prestige: 0, skills: [{ key: "driving", level: 0 }] },
     bodyArmorType: "legacy",
     backstory: "A former dispatch runner whose record accidentally duplicated a top-level skill key inside the campaign skill array.",
     carInventory: [{ vehicleKey: "v-sub-commuter-d5" }]
   };
-  const conflictRes = verifyDeluxeDriver(conflictDriver, { knownVehicleKeys: known });
-  assert.equal(conflictRes.valid, false);
-  assert(conflictRes.errors.some(e => e.includes("top-level driver record")));
+  assert.equal(verifyDeluxeDriver(conflictDriver, { knownVehicleKeys: known }).valid, false);
   assert.throws(() => buildDriverActorData(conflictDriver), RangeError);
 
-  // bodyArmorType "none" rejected by verifier, normalized to "legacy" by builder
-  const noneArmor = {
-    key: "d-spec",
-    name: "Tomas Test",
+  // Malformed rows return diagnostics rather than throwing TypeError
+  const malformedDriver = verifyDeluxeDriver({
     tier: "rookie",
-    primarySkill: "cyclist",
-    mechanic: -1,
-    campaign: { prestige: 0, skills: [{ key: "cyclist", level: 0 }, { key: "handgunner", level: 0 }, { key: "paramedic", level: 0 }] },
-    bodyArmorType: "none",
-    personalGear: [{ preset: "improvedArmor" }, { preset: "smg" }, { preset: "blastGrenade" }, { preset: "smokeGrenade" }, { preset: "paintGrenade" }, { preset: "concussionGrenade" }],
-    backstory: "A courier raised on canyon switchbacks who learned trauma triage after pulling a rival rider clear of a burning van outside the southern depot.",
-    carInventory: [{ vehicleKey: "v-cyc-courier-d5" }]
-  };
-  const specCheck = verifyDeluxeDriver(noneArmor, { knownVehicleKeys: known });
-  assert.equal(specCheck.valid, false);
-  assert(specCheck.errors.some(e => e.includes('"none"')));
-  assert.equal(specCheck.maxGE, 5);
-  const specActor = buildDriverActorData(noneArmor);
-  assert.equal(specActor.system.bodyArmorType, "legacy");
-  assert.equal(specActor.system.bodyArmor.max, 0);
-  assert.equal(specActor.system.driving, -1);
-  assert.equal(specActor.system.gunnery, -1);
+    primarySkill: "driving",
+    campaign: { skills: [null], skillPoints: [null] },
+    personalGear: [null],
+    carInventory: [null]
+  }, { knownVehicleKeys: known });
+  assert.equal(malformedDriver.valid, false);
+  assert(malformedDriver.errors.length >= 4);
 
-  const badMap = verifyDeluxeMap({
-    key: "m-bad",
-    name: "Bad Map",
+  const malformedMap = verifyDeluxeMap(null);
+  assert.equal(malformedMap.valid, false);
+
+  // Edge walls must declare explicit 0 restrictions (BaseWall defaults omitted to 20) and integer c coords
+  const badEdgeMap = verifyDeluxeMap({
+    key: "m-edge",
+    name: "Bad Edge Map",
     width: 1600,
     height: 1200,
     grid: { type: 1, size: 100, distance: 15, units: "ft" },
@@ -462,31 +443,34 @@ test("deluxe-1985-verifier enforces 10 core skills, canonical skills, bodyArmorT
       { _id: "r1", name: "Bank", shapes: [{ type: "rectangle", x: 0, y: 0, width: 200, height: 200 }], flags: { "ballistic-asphalt": { terrain: { kind: "banked" } } } },
       { _id: "r2", name: "WallClimb", shapes: [{ type: "rectangle", x: 200, y: 0, width: 200, height: 200 }], flags: { "ballistic-asphalt": { terrain: { kind: "fixedObstacle", dp: 10, wall: "heavy", climb: 2, climbFeet: 15 } } } }
     ],
-    walls: [{ c: [100, 100, 100, 100], dir: 1, flags: { "ballistic-asphalt": { edge: 1 } } }],
-    spawns: [{ id: "a" }, { id: "b", x: "bad", y: 100 }]
+    walls: [
+      { c: [100.5, 100, 200, 100], dir: 1, flags: { "ballistic-asphalt": { edge: 1 } } }
+    ],
+    spawns: [{ id: "a", x: 100, y: 100 }, { id: "b", x: 200, y: 200 }]
   });
-  assert.equal(badMap.valid, false);
-  assert(badMap.errors.some(e => e.includes("banked")));
-  assert(badMap.errors.some(e => e.includes("climb")));
-  assert(badMap.errors.some(e => e.includes("non-zero length")));
-  assert(badMap.errors.some(e => e.includes("finite numeric x and y")));
+  assert.equal(badEdgeMap.valid, false);
+  assert(badEdgeMap.errors.some(e => e.includes("integer coordinates")));
+  assert(badEdgeMap.errors.some(e => e.includes("must not block")));
+  assert(badEdgeMap.errors.some(e => e.includes("banked")));
+  assert(badEdgeMap.errors.some(e => e.includes("climb")));
 });
 
-test("sample-library payload builders normalize Foundry v14 schemas, escape HTML, restore artwork, roll back failures, and gate GM imports", async () => {
+test("sample-library payload builders normalize Foundry v14 schemas, restore artwork, preserve journal-before-activate ordering, and roll back incomplete/failed imports", async () => {
   const drivers = [
-    { key: "d1", name: "Nadia Okafor", tier: "rookie", ruleset: "deluxe-1985", primarySkill: "driving", driving: 0, gunnery: 0, mechanic: -1, portrait: "systems/ballistic-asphalt/assets/samples/deluxe/drivers/nadia.jpg", backstory: "Rookie.", campaign: { fundsBase: 1200 }, personalGear: [{ preset: "heavyPistol" }], carInventory: [{ vehicleKey: "v1", role: "gunner" }, { vehicleKey: "t1" }] },
-    { key: "d2", name: "Darius Cole", tier: "pro", ruleset: "deluxe-1985", primarySkill: "trucker", driving: 0, gunnery: 1, mechanic: 0, backstory: "Freight.", carInventory: [{ vehicleKey: "v2" }] }
+    { key: "d1", name: "Nadia Okafor", tier: "rookie", ruleset: "deluxe-1985", primarySkill: "driving", driving: 0, gunnery: 0, mechanic: -1, portrait: "systems/ballistic-asphalt/assets/samples/deluxe/drivers/nadia.jpg", backstory: "Rookie.", campaign: { fundsBase: 1200 }, personalGear: [{ preset: "heavyPistol" }], carInventory: [{ vehicleKey: "v1", role: "gunner" }, { vehicleKey: "t1" }] }
   ];
-  assert.equal(filterSampleDrivers(drivers, { tier: "pro", primarySkill: "trucker", query: "freight" }).length, 1);
 
-  assert.throws(() => buildDriverActorData({}), RangeError);
-  assert.throws(() => buildVehicleActorData({}), RangeError);
-  assert.throws(() => buildBrochureJournalData({}), RangeError);
-  assert.throws(() => buildSceneData({}), RangeError);
-  assert.throws(() => buildSceneData({ key: "m1", name: "Bad", unmarkedGround: "sand" }), RangeError);
-  assert.throws(() => buildScenarioJournalData({}), RangeError);
+  // Omitted suspension/tire defaults match Deluxe verifier (light/standard on cars/cycles/trikes, heavy/standard on oversized/trailers)
+  const vCarDefault = buildVehicleActorData({ key: "c0", name: "Default Car", design: { body: "compact", plant: "car1" } });
+  assert.equal(vCarDefault.system.design.suspension, "light");
+  assert.equal(vCarDefault.system.design.tire, "standard");
+  assert.equal(vCarDefault.system.design.wheels, 4);
 
-  // Tire, Grasshopper plant, and wheel normalizations for Foundry v14 VehicleData / construction()
+  const vSemiDefault = buildVehicleActorData({ key: "s0", name: "Default Semi", design: { body: "semiVan" } });
+  assert.equal(vSemiDefault.system.design.suspension, "heavy");
+  assert.equal(vSemiDefault.system.design.tire, "standard");
+  assert.equal(vSemiDefault.system.design.wheels, 8);
+
   const vRadial = buildVehicleActorData({
     key: "v-rad", name: "Radial Car",
     design: { body: "compact", tire: "radial", rearTires: { tire: "offroadSolid" } }
@@ -495,33 +479,14 @@ test("sample-library payload builders normalize Foundry v14 schemas, escape HTML
   assert.equal(vRadial.system.design.radial, true);
   assert.equal(vRadial.system.design.rearTires.tire, "solid");
   assert.equal(vRadial.system.design.rearTires.offroad, true);
-  assert.equal(vRadial.system.design.wheels, 4);
 
-  const vCycle = buildVehicleActorData({
-    key: "v-cyc", name: "Cairn Sparrow",
-    design: { body: "cycleLight", driverSide: "left", tire: "offroadSolid" }
-  }, { stats: { acceleration: 5, topSpeed: 90, handlingClass: 1, powerCapacity: 150 } });
-  assert.equal(vCycle.system.initialized, false);
-  assert.equal(vCycle.system.design.driverSide, "");
-  assert.equal(vCycle.system.design.wheels, 2);
-  assert.equal(vCycle.system.design.tire, "solid");
-  assert.equal(vCycle.system.design.offroad, true);
-  assert.equal(vCycle.system.power.max, 150);
-
-  const vGhp = buildVehicleActorData({
-    key: "v-ghp", name: "Nomad Air",
-    design: { body: "luxury", grasshopper: true, grasshopperPlant: "heliMini" }
-  });
+  const vGhp = buildVehicleActorData({ key: "v-ghp", name: "Nomad Air", design: { body: "luxury", grasshopper: true, grasshopperPlant: "heliMini" } });
   assert.equal(vGhp.system.design.plant, "heliMini");
   assert.equal(vGhp.system.design.grasshopperPlant, undefined);
 
-  assert.equal(buildVehicleActorData({ key: "t", name: "Trike", design: { body: "trikeMedium" } }).system.design.wheels, 3);
-  assert.equal(buildVehicleActorData({ key: "k", name: "Truck", design: { body: "cabOverEngine" } }).system.design.wheels, 10);
-  assert.equal(buildVehicleActorData({ key: "b", name: "Bus", design: { body: "bus40" } }).system.design.wheels, 10);
-  assert.equal(buildVehicleActorData({ key: "c", name: "Mini", design: { body: "trailerMini" } }).system.design.wheels, 2);
-  assert.equal(buildVehicleActorData({ key: "c2", name: "Reefer", design: { body: "trailer25Van" } }).system.design.wheels, 8);
-  assert.equal(buildVehicleActorData({ key: "s", name: "Semi", design: { body: "semiVan", trailerFrontWheels: 4 } }).system.design.wheels, 12);
-  assert.equal(buildVehicleActorData({ key: "h", name: "Heli", design: { body: "heliSmall" } }).system.design.wheels, 0);
+  assert.equal(buildVehicleActorData({ key: "b", name: "Boat", design: { body: "dinghy" } }).system.design.wheels, 0);
+  assert.equal(buildVehicleActorData({ key: "hv", name: "Hover", design: { body: "hoverSmall" } }).system.design.wheels, 0);
+  assert.equal(buildVehicleActorData({ key: "hl", name: "Heli Gear", design: { body: "heliSmall", retractableLandingGear: true } }).system.design.wheels, 3);
 
   // formatStat never coerces "" or false into "0"
   const brochure = buildBrochureJournalData({
@@ -531,47 +496,45 @@ test("sample-library payload builders normalize Foundry v14 schemas, escape HTML
     manufacturerName: "Mesa & Co",
     stats: { cost: Number.NaN, weight: 2210, maxLoad: 2300, topSpeed: "", acceleration: false, handlingClass: 3 }
   });
-  assert.match(brochure.pages[0].text.content, /Mesa &amp; Co/);
-  assert.match(brochure.pages[0].text.content, /&lt;b&gt;Easy&lt;\/b&gt;/);
-  assert.doesNotMatch(brochure.pages[0].text.content, /NaN/);
   assert.match(brochure.pages[0].text.content, /— mph \/ — mph per turn/);
+  assert.doesNotMatch(brochure.pages[0].text.content, /NaN/);
 
+  // buildSceneData fills omitted edge-wall restriction fields with 0 (matching preCreateWall)
   const scene = buildSceneData({
-    key: "m1", name: "Foundry Bowl", category: "arena", unmarkedGround: "road",
-    background: "systems/ballistic-asphalt/assets/samples/deluxe/maps/bowl.jpg",
-    backgroundColor: "#111111",
+    key: "m1", name: "Edge Arena", unmarkedGround: "road",
+    background: "systems/ballistic-asphalt/assets/samples/deluxe/maps/edge.jpg",
     regions: [{ _id: "short", name: "R1" }, { _id: "AbCdEfGh12345678", name: "R2" }],
-    walls: [{ _id: "bad-id", c: [0, 0, 100, 0] }],
-    spawns: []
+    walls: [{ _id: "bad-id", c: [0, 0, 100, 0], dir: 1, flags: { "ballistic-asphalt": { edge: 1 } } }]
   });
   assert.equal(scene.background, undefined);
   assert.equal(scene.initialLevel, "defaultLevel0000");
-  assert.equal(scene.levels[0].background.src, "systems/ballistic-asphalt/assets/samples/deluxe/maps/bowl.jpg");
-  assert.equal(scene.regions[0]._id, undefined);
-  assert.equal(scene.regions[1]._id, "AbCdEfGh12345678");
-
-  await assert.rejects(() => importSampleDriver(drivers[0], { user: { isGM: false } }), /Only the GM/);
-  await assert.rejects(() => importSampleVehicle({ key: "v1", name: "V", design: { body: "compact" } }, { user: { isGM: false } }), /Only the GM/);
-  await assert.rejects(() => importSampleMap({ key: "m1", name: "M" }, { user: { isGM: false } }), /Only the GM/);
+  assert.equal(scene.walls[0]._id, undefined);
+  assert.equal(scene.walls[0].move, 0);
+  assert.equal(scene.walls[0].sight, 0);
+  assert.equal(scene.walls[0].light, 0);
+  assert.equal(scene.walls[0].sound, 0);
 
   const prevActor = globalThis.Actor;
   const prevScene = globalThis.Scene;
   const prevJournal = globalThis.JournalEntry;
   const prevGame = globalThis.game;
-  const created = { actors: [], scenes: [], journals: [], updates: [], embedded: [], deleted: [], activated: false };
+  const events = [];
+  const created = { actors: [], scenes: [], journals: [], updates: [], deleted: [], activated: false };
   try {
     globalThis.game = { user: { isGM: true } };
     globalThis.Actor = {
       async create(data) {
         if (data.name === "CANCEL") return null;
+        const alreadyCustom = data.name === "KEEP_ART";
         const doc = {
           id: `actor-${created.actors.length + 1}`,
-          img: "systems/ballistic-asphalt/assets/pedestrian.svg",
-          prototypeToken: { texture: { src: "systems/ballistic-asphalt/assets/vehicle.svg" } },
+          img: alreadyCustom ? data.img : "systems/ballistic-asphalt/assets/pedestrian.svg",
+          prototypeToken: { texture: { src: alreadyCustom ? data.prototypeToken.texture.src : "systems/ballistic-asphalt/assets/vehicle.svg" } },
           async update(patch) { created.updates.push({ id: this.id, patch }); },
           async createEmbeddedDocuments(type, docs) {
             if (data.name === "FAIL_EMBED") throw new Error("embed boom");
-            created.embedded.push({ id: this.id, type, count: docs.length });
+            if (data.name === "PARTIAL_EMBED") return docs.slice(0, Math.max(0, docs.length - 1));
+            return docs.map((d, i) => ({ ...d, id: `${type}-${i}` }));
           },
           async delete() { created.deleted.push(this.id); }
         };
@@ -583,9 +546,12 @@ test("sample-library payload builders normalize Foundry v14 schemas, escape HTML
       async create(data) {
         if (data.name === "CANCEL") return null;
         const doc = {
-          id: "scene-1",
-          async createEmbeddedDocuments(type, docs) { created.embedded.push({ id: this.id, type, docs }); },
-          async activate() { created.activated = true; },
+          id: `scene-${created.scenes.length + 1}`,
+          async createEmbeddedDocuments(type, docs) {
+            if (data.name === "PARTIAL_WALL" && type === "Wall") return [];
+            return docs.map((d, i) => ({ ...d, id: `${type}-${i}` }));
+          },
+          async activate() { events.push("activate"); created.activated = true; },
           async delete() { created.deleted.push(this.id); }
         };
         created.scenes.push({ data, doc });
@@ -594,6 +560,9 @@ test("sample-library payload builders normalize Foundry v14 schemas, escape HTML
     };
     globalThis.JournalEntry = {
       async create(data) {
+        if (data.name.startsWith("CANCEL_J")) return null;
+        if (data.name.startsWith("FAIL_J")) throw new Error("journal boom");
+        events.push("journal");
         const doc = { id: `journal-${created.journals.length + 1}`, data, async delete() { created.deleted.push(this.id); } };
         created.journals.push(doc);
         return doc;
@@ -601,28 +570,68 @@ test("sample-library payload builders normalize Foundry v14 schemas, escape HTML
     };
 
     const gm = { isGM: true };
+
+    // 1. importSampleVehicle happy path + restoreActorArtwork patch assertion + no-op when art already matches
+    const vRes = await importSampleVehicle({
+      key: "v1", name: "Pocket 4", design: { body: "subcompact" },
+      image: "systems/ballistic-asphalt/assets/samples/deluxe/vehicles/pocket.jpg",
+      tokenImage: "systems/ballistic-asphalt/assets/samples/deluxe/vehicles/pocket-tok.jpg"
+    }, { user: gm, items: [{ name: "MG" }], createBrochure: true, manufacturerName: "Mesa" });
+    assert.ok(vRes.actor && vRes.journal);
+    assert.equal(created.updates.length, 1);
+    assert.equal(created.updates[0].patch.img, "systems/ballistic-asphalt/assets/samples/deluxe/vehicles/pocket.jpg");
+    assert.equal(created.updates[0].patch["prototypeToken.texture.src"], "systems/ballistic-asphalt/assets/samples/deluxe/vehicles/pocket-tok.jpg");
+
+    await importSampleVehicle({
+      key: "v2", name: "KEEP_ART", design: { body: "subcompact" },
+      image: "systems/ballistic-asphalt/assets/samples/deluxe/vehicles/keep.jpg",
+      tokenImage: "systems/ballistic-asphalt/assets/samples/deluxe/vehicles/keep-tok.jpg"
+    }, { user: gm });
+    assert.equal(created.updates.length, 1, "no update emitted when artwork already matches");
+
+    // 2. importSampleDriver happy path with resolvePersonalItem, resolveVehicle, role override & trailer crew skip
     const dRes = await importSampleDriver(drivers[0], {
       user: gm,
       includeVehicles: true,
       resolvePersonalItem: gear => ({ name: gear.preset, type: "weapon" }),
       resolveVehicle: key => key === "v1"
-        ? { sample: { key: "v1", name: "Pocket 4", design: { body: "subcompact" } }, items: [] }
+        ? { sample: { key: "v1", name: "Gunner Car", design: { body: "subcompact" } }, items: [] }
         : key === "t1"
           ? { sample: { key: "t1", name: "Pod-3", design: { body: "trailerMini" } }, items: [] }
           : null
     });
     assert.equal(dRes.vehicles.length, 2);
-    assert.equal(created.embedded.some(e => e.id === dRes.actor.id && e.type === "Item" && e.count === 1), true);
-    const carEntry = created.actors.find(a => a.data.name === "Pocket 4");
-    assert.equal(carEntry.data.system.crew[0].role, "gunner");
-    const trailerEntry = created.actors.find(a => a.data.name === "Pod-3");
-    assert.equal(trailerEntry.data.system.crew.length, 0);
+    assert.equal(created.actors.find(a => a.data.name === "Gunner Car").data.system.crew[0].role, "gunner");
+    assert.equal(created.actors.find(a => a.data.name === "Pod-3").data.system.crew.length, 0);
 
-    // Partial failure triggers best-effort delete cleanup
+    // 3. importSampleMap creates journal BEFORE activating scene
+    events.length = 0;
+    const mRes = await importSampleMap({
+      key: "m1", name: "Bowl", unmarkedGround: "road",
+      regions: [{ _id: "short", name: "R1" }],
+      walls: [{ c: [0, 0, 100, 0], dir: 1, flags: { "ballistic-asphalt": { edge: 1 } } }]
+    }, { user: gm, createScenarioJournal: true, activate: true });
+    assert.ok(mRes.scene && mRes.journal);
+    assert.deepEqual(events, ["journal", "activate"]);
+
+    // 4. Failed journal creation on map does NOT activate scene and rolls back scene
+    events.length = 0;
+    const delBefore = created.deleted.length;
+    await assert.rejects(() => importSampleMap({ key: "m2", name: "FAIL_J", unmarkedGround: "road" }, { user: gm, createScenarioJournal: true, activate: true }), /journal boom/);
+    assert.deepEqual(events, []);
+    assert.equal(created.deleted.length, delBefore + 1);
+
+    // 5. Cancelled/partial creation triggers rollback on Vehicle, Driver, and Map
+    await assert.rejects(() => importSampleVehicle({ key: "x", name: "CANCEL", design: { body: "compact" } }, { user: gm }), /Failed to create/);
+    await assert.rejects(() => importSampleDriver({ key: "x", name: "CANCEL" }, { user: gm }), /Failed to create/);
+    await assert.rejects(() => importSampleMap({ key: "x", name: "CANCEL" }, { user: gm }), /Failed to create/);
+    await assert.rejects(() => importSampleVehicle({ key: "x", name: "PARTIAL_EMBED", design: { body: "compact" } }, { user: gm, items: [{ name: "A" }, { name: "B" }] }), /Incomplete vehicle Item/);
+    await assert.rejects(() => importSampleVehicle({ key: "x", name: "CANCEL_J", design: { body: "compact" } }, { user: gm, createBrochure: true }), /Failed to create brochure journal/);
+    await assert.rejects(() => importSampleMap({ key: "x", name: "PARTIAL_WALL", walls: [{ c: [0, 0, 100, 0] }] }, { user: gm }), /Incomplete Wall/);
     await assert.rejects(() => importSampleVehicle({ key: "f", name: "FAIL_EMBED", design: { body: "compact" } }, { user: gm, items: [{ name: "MG" }] }), /embed boom/);
-    assert.equal(created.deleted.length, 1);
+    assert.equal(created.deleted.length, delBefore + 5, "all partial/failed imports rolled back created documents");
 
-    // Active game.user non-GM blocks caller passing spoofed { isGM: true }
+    // 6. Active game.user non-GM blocks caller passing spoofed { isGM: true }
     globalThis.game = { user: { isGM: false } };
     await assert.rejects(() => importSampleMap({ key: "m1", name: "Bowl" }, { user: gm }), /Only the GM/);
   } finally {

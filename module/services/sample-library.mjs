@@ -12,6 +12,8 @@ import {isCarTrailer, trailerWheels} from "../rules/car-trailers.mjs";
 import {isTractorBody, isSemiTrailer, semiTrailerWheels} from "../rules/big-rigs.mjs";
 import {isCycleBody, isTrikeBody} from "../rules/cycles-trikes.mjs";
 import {isHelicopterBody} from "../rules/helicopters.mjs";
+import {isWaterBody} from "../rules/boats.mjs";
+import {isHoverBody} from "../rules/hovercraft.mjs";
 import {artwork} from "./counters.mjs";
 
 const clone = value => structuredClone(value);
@@ -54,7 +56,8 @@ function defaultWheelsForBody(body, design) {
   if (isTruckBody(body) || isBusBody(body) || isTractorBody(body)) return OVERSIZED_WHEELS;
   if (isCarTrailer(body)) return trailerWheels(body);
   if (isSemiTrailer(body)) return semiTrailerWheels(design.trailerFrontWheels ?? 0);
-  if (isHelicopterBody(body)) return 0;
+  if (isWaterBody(body) || isHoverBody(body)) return 0;
+  if (isHelicopterBody(body)) return design.retractableLandingGear ? 3 : 0;
   return 4;
 }
 
@@ -66,6 +69,23 @@ function sanitizeEmbeddedDoc(doc) {
     }
   }
   return copy;
+}
+
+function sanitizeWall(doc) {
+  const copy = sanitizeEmbeddedDoc(doc);
+  const edge = copy?.flags?.["ballistic-asphalt"]?.edge;
+  if (edge !== undefined && edge !== null) {
+    for (const field of ["move", "sight", "light", "sound"]) {
+      if (copy[field] === undefined) copy[field] = 0;
+    }
+  }
+  return copy;
+}
+
+function assertEmbeddedCreated(result, expected, label) {
+  if (Array.isArray(result) ? result.length < expected : !result) {
+    throw new Error(`Incomplete ${label} creation: expected ${expected} document(s).`);
+  }
 }
 
 async function restoreActorArtwork(actor, actorData) {
@@ -228,7 +248,15 @@ export function buildVehicleActorData(sample, { items = [], stats = null, crew =
   }
   const design = clone(sample.design);
   const body = design.body;
+  const isWaterOrAir = isHelicopterBody(body) || isWaterBody(body) || isHoverBody(body);
+  const isOversizedOrTrailer = isTruckBody(body) || isBusBody(body) || isTractorBody(body) || isSemiTrailer(body) || isCarTrailer(body);
   if (isCycleBody(body)) design.driverSide = "";
+  if (!isWaterOrAir && design.suspension === undefined) {
+    design.suspension = isOversizedOrTrailer ? "heavy" : "light";
+  }
+  if (!isWaterOrAir && design.tire === undefined) {
+    design.tire = "standard";
+  }
   normalizeTireSpec(design);
   if (design.rearTires?.tire) normalizeTireSpec(design.rearTires);
   if (design.grasshopper && design.grasshopperPlant && !design.plant) {
@@ -381,7 +409,7 @@ export function buildSceneData(sample, { folder = null } = {}) {
       }
     },
     regions: (sample.regions ?? []).map(sanitizeEmbeddedDoc),
-    walls: (sample.walls ?? []).map(sanitizeEmbeddedDoc)
+    walls: (sample.walls ?? []).map(sanitizeWall)
   };
 }
 
@@ -421,12 +449,14 @@ export async function importSampleVehicle(sample, { user, items = [], stats = nu
   try {
     await restoreActorArtwork(actor, actorData);
     if (embeddedItems.length && typeof actor?.createEmbeddedDocuments === "function") {
-      await actor.createEmbeddedDocuments("Item", embeddedItems);
+      const createdItems = await actor.createEmbeddedDocuments("Item", embeddedItems);
+      assertEmbeddedCreated(createdItems, embeddedItems.length, "vehicle Item");
     }
     let journal = null;
     if (createBrochure && typeof JournalEntry?.create === "function") {
       journal = await JournalEntry.create(buildBrochureJournalData(sample, { stats, manufacturerName }));
-      if (journal) created.push(journal);
+      if (!journal) throw new Error(`Failed to create brochure journal for "${sample.name}".`);
+      created.push(journal);
     }
     return { actor, journal };
   } catch (err) {
@@ -450,7 +480,8 @@ export async function importSampleDriver(sample, { user, personalItems = [], res
         ? sample.personalGear.map(gear => resolvePersonalItem(gear)).filter(Boolean).map(clone)
         : [];
     if (itemsToCreate.length && typeof actor?.createEmbeddedDocuments === "function") {
-      await actor.createEmbeddedDocuments("Item", itemsToCreate);
+      const createdItems = await actor.createEmbeddedDocuments("Item", itemsToCreate);
+      assertEmbeddedCreated(createdItems, itemsToCreate.length, "driver Item");
     }
     const vehicles = [];
     if (includeVehicles && (vehicleCatalog || resolveVehicle)) {
@@ -494,17 +525,20 @@ export async function importSampleMap(sample, { user, folder = null, createScena
   created.push(scene);
   try {
     if (regions.length && typeof scene?.createEmbeddedDocuments === "function") {
-      await scene.createEmbeddedDocuments("Region", regions);
+      const createdRegions = await scene.createEmbeddedDocuments("Region", regions);
+      assertEmbeddedCreated(createdRegions, regions.length, "Region");
     }
     if (walls.length && typeof scene?.createEmbeddedDocuments === "function") {
-      await scene.createEmbeddedDocuments("Wall", walls);
+      const createdWalls = await scene.createEmbeddedDocuments("Wall", walls);
+      assertEmbeddedCreated(createdWalls, walls.length, "Wall");
     }
-    if (activate && typeof scene?.activate === "function") await scene.activate();
     let journal = null;
     if (createScenarioJournal && typeof JournalEntry?.create === "function") {
       journal = await JournalEntry.create(buildScenarioJournalData(sample));
-      if (journal) created.push(journal);
+      if (!journal) throw new Error(`Failed to create scenario journal for "${sample.name}".`);
+      created.push(journal);
     }
+    if (activate && typeof scene?.activate === "function") await scene.activate();
     return { scene, journal };
   } catch (err) {
     await cleanupCreated(created);
