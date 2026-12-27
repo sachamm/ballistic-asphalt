@@ -8,9 +8,7 @@
 // authoritative: this never permits or blocks a command.
 // Record admission (rules profiles and supported records) is checked by the
 // caller before these; a refusal there is left to the service.
-import {phaseAllowancePlan} from "./movement.mjs";
-import {pedestrianAllowance,pedestrianSpent} from "./pedestrians.mjs";
-import {phaseTurnState} from "./movement-readiness.mjs";
+import {projectParticipantMovement} from "./movement-obligations.mjs";
 import {CLASSIC_RULESET} from "./ruleset.mjs";
 
 const blocker=(reason,remedy="")=>({reason,remedy});
@@ -19,11 +17,13 @@ const GM_ONLY="Only the GM can perform this action.";
 export const GENERIC_ENCOUNTER_REMEDY="Resolve that first, then try again.";
 
 // Movement this participant still owes in the current phase, as the phase
-// advance counts it. `participant` is {type,system}.
-export function participantMovementLeft({type,system},state,{ruleset=state?.rules?.ruleset??CLASSIC_RULESET}={}) {
-  if(type==="driver")return pedestrianAllowance(system,state,{ruleset})-pedestrianSpent(system,state);
-  const local=phaseTurnState(system.turnState,state);
-  return phaseAllowancePlan(system.speed,state,local,{ruleset}).allowance-local.spent;
+// advance counts it. `participant` is {type,system} with optional pre-resolved
+// fields (`towed`, `carried`, `footSpeed`, `footAllowance`,
+// `pedestrianAllowanceOptions`).
+export function participantMovementLeft(participant,state,{ruleset=state?.rules?.ruleset??CLASSIC_RULESET}={}) {
+  if(!participant?.system)throw new TypeError("Participant record is missing system data.");
+  const effectiveState=state&&state.active===undefined?{...state,active:true}:state;
+  return projectParticipantMovement(participant,effectiveState,{ruleset}).remaining;
 }
 
 // `candidates` are the records startEncounter would consider: the viewed
@@ -46,6 +46,7 @@ export function nextPhaseBlocker({user,state,participants,ruleset=state?.rules?.
   if(!state.active)return blocker("The phase has changed; refresh before advancing.");
   if(state.pendingSweeps?.length)return blocker("Resolve pending area-sweep casualty selection before advancing the phase.",GENERIC_ENCOUNTER_REMEDY);
   for(const actor of participants) {
+    if(!actor?.system)throw new TypeError("Participant record is missing system data.");
     if(actor.system.destroyed)continue;
     // The service's refusal already names its own remedy (decline or waive).
     if(participantMovementLeft(actor,state,{ruleset})>0)return blocker(`${actor.name} still has movement to resolve. ${actor.type==="driver"?"Finish or decline its remaining steps.":"The GM may explicitly waive it."}`);

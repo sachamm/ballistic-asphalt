@@ -3,15 +3,20 @@
 // movement-obligation projection (spec §§2.1-2.4, 7.1).
 import {braking,consumeMovement,movementSchedule} from "../../rules/movement.mjs";
 import {phaseTurnState,vehicleAccelerationBlocker,vehicleHazardBlocker,vehicleManeuverBlocker,vehicleMoveBlocker,vehicleSpeedBlocker} from "../../rules/movement-readiness.mjs";
-import {choiceRank,choosesBefore,driverReflexes,holdKey,movementHeld,movesBefore} from "../../rules/movement-order.mjs";
-import {halvedPedestrianSpeed,pedestrianAllowance,pedestrianSpeed,pedestrianSpent,resting} from "../../rules/pedestrians.mjs";
+import {holdKey} from "../../rules/movement-order.mjs";
+import {resting} from "../../rules/pedestrians.mjs";
+import {
+  HIDDEN_MOVER_NOTICE as SHARED_HIDDEN_MOVER_NOTICE,
+  pedestrianMovedOn as sharedPedestrianMovedOn,
+  projectParticipantMovement as sharedProjectParticipantMovement,
+  projectPhaseObligations as sharedProjectPhaseObligations
+} from "../../rules/movement-obligations.mjs";
 import {helicopterClimbDeduction,isHelicopterBody} from "../../rules/helicopters.mjs";
 import {isOversizedBody} from "../../rules/oversized.mjs";
 import {isHoverBody} from "../../rules/hovercraft.mjs";
 import {boatMaxDeceleration,isWaterBody,isWatercraftFrame} from "../../rules/boats.mjs";
 import {afloat} from "../../rules/amphibious.mjs";
 import {CYCLE_PUSH_SPEED} from "../../rules/cycles-trikes.mjs";
-import {phaseStamp} from "../../rules/hazards.mjs";
 import {barredPassenger,controllerId,substituteWeaponRefusal,takeControlView} from "../../rules/substitute-driver.mjs";
 import {driverSwitch} from "../../rules/second-driver.mjs";
 import {controlsAvailable} from "../../rules/personal-effects.mjs";
@@ -19,7 +24,7 @@ import {operationBlocksDriving} from "../../rules/grenade-readiness.mjs";
 import {validateEncounterRules,validateRulesContext} from "../../rules/profiles.mjs";
 
 const EPS=1e-8;
-export const HIDDEN_MOVER_NOTICE="GM is resolving an action first.";
+export const HIDDEN_MOVER_NOTICE=SHARED_HIDDEN_MOVER_NOTICE;
 export const REMOTE_GUIDANCE_CONTROL_REFUSAL="Disconnect remote guidance before changing controls.";
 
 const act=(action,timing,spendsFiringAction,label)=>Object.freeze({action,timing,spendsFiringAction,label});
@@ -105,140 +110,18 @@ export const CONTROLLED_SKID_COSTS=Object.freeze({
   1:Object.freeze({skid:1,difficulty:4,aimPenalty:null,aimBarred:true,speedLostNextPhase:10,tireDamage:2,note:"Aimed fire barred for the rest of the turn; forced 1\" skid in the next phase with movement; -10 mph next phase; 2 tire damage when skid completes."})
 });
 
-export function pedestrianMovedOn(participant,state) {
-  if(participant?.type!=="driver"||!state?.id)return false;
-  const ped=participant.system?.pedestrian;
-  return ped?.encounter===state.id&&(ped?.stamp??0)>phaseStamp(state);
+export function pedestrianMovedOn(participant,state,options) {
+  return sharedPedestrianMovedOn(participant,state,options);
 }
 
-// Pure service-equivalent movement-obligation projection (§§2.3, 7.1).
-// Accepts plain pre-resolved fields: towed, carried, footSpeed, footAllowance,
-// pedestrianAllowanceOptions, driver, hidden.
-export function projectParticipantMovement(participant,state) {
-  if(!participant||!state?.active||participant.system?.destroyed) {
-    return {speed:0,allowance:0,spent:0,remaining:0,advancedOn:false,exempt:true};
-  }
-  if(participant.type==="driver") {
-    const opts=participant.pedestrianAllowanceOptions??{};
-    const advancedOn=pedestrianMovedOn(participant,state);
-    let speed;
-    if(Number.isFinite(participant.footSpeed)) {
-      speed=Math.max(0,participant.footSpeed);
-    } else {
-      const base=pedestrianSpeed(participant.system,state,{weightPenaltyMph:opts.weightPenaltyMph??0});
-      if(base>0&&participant.system?.pedestrian?.pace!=="crawl"&&opts.towing&&Number.isFinite(opts.swimSpeed)&&opts.swimSpeed>0) {
-        speed=opts.swimSpeed;
-      } else {
-        speed=opts.halved?halvedPedestrianSpeed(base):base;
-      }
-    }
-    const allowance=Number.isFinite(participant.footAllowance)
-      ?Math.max(0,participant.footAllowance)
-      :pedestrianAllowance(participant.system,state,opts);
-    const spent=pedestrianSpent(participant.system,state);
-    const remaining=advancedOn?0:Math.max(0,allowance-spent);
-    return {speed,allowance,spent,remaining,advancedOn,exempt:advancedOn};
-  }
-
-  const speed=Math.abs(Number(participant.system?.speed??0));
-  if(participant.towed||participant.carried) {
-    return {speed,allowance:0,spent:0,remaining:0,advancedOn:false,exempt:true};
-  }
-  const baseAllowance=movementSchedule(participant.system?.speed??0)[state.phase-1]??0;
-  const climbDeduct=helicopterClimbDeduction(participant.system?.turnState?.heli,state.phase,`${state.id}:${state.turn}`);
-  const allowance=Math.max(0,baseAllowance-climbDeduct);
-  const spent=Number(phaseTurnState(participant.system?.turnState,state).spent??0);
-  const remaining=Math.max(0,allowance-spent);
-  return {speed,allowance,spent,remaining,advancedOn:false,exempt:false,climbDeduction:climbDeduct};
+// Pure service-equivalent movement-obligation projection (§§2.3, 7.1),
+// delegated to the canonical shared rule module.
+export function projectParticipantMovement(participant,state,options) {
+  return sharedProjectParticipantMovement(participant,state,options);
 }
 
-export function projectPhaseObligations({state,participants=[],viewerIsGM=false}={}) {
-  if(!state?.active)return null;
-  const allMovers=[];
-  for(let index=0;index<participants.length;index++) {
-    const actor=participants[index];
-    if(!actor||actor.system?.destroyed)continue;
-    const projected=projectParticipantMovement(actor,state);
-    if(projected.remaining<=EPS)continue;
-    const onFoot=actor.type==="driver";
-    allMovers.push({
-      uuid:actor.uuid,
-      name:String(actor.name??""),
-      type:actor.type,
-      onFoot,
-      hidden:Boolean(actor.hidden),
-      speed:projected.speed,
-      allowance:projected.allowance,
-      spent:projected.spent,
-      remaining:projected.remaining,
-      ...(onFoot?{}:{reflexes:driverReflexes(actor,actor.driver,state),held:movementHeld(actor.system,state)}),
-      index
-    });
-  }
-  allMovers.sort((a,b)=>b.speed-a.speed||Number(b.onFoot)-Number(a.onFoot)||choiceRank(b)-choiceRank(a)||a.index-b.index);
-
-  for(const mover of allMovers) {
-    const before=allMovers.filter(other=>other.uuid!==mover.uuid&&movesBefore(other,mover));
-    mover.waitsForHidden=!viewerIsGM&&before.some(other=>other.hidden);
-    mover.waitsFor=before.filter(other=>viewerIsGM||!other.hidden).map(other=>other.name);
-    mover.choosesOver=allMovers.filter(other=>other.uuid!==mover.uuid&&choosesBefore(mover,other)&&(viewerIsGM||!other.hidden)).map(other=>other.name);
-  }
-
-  const visibleMovers=viewerIsGM?allMovers:allMovers.filter(m=>!m.hidden);
-  const hiddenBlocking=!viewerIsGM&&allMovers.some(m=>m.hidden);
-  const movementComplete=allMovers.length===0;
-
-  let nextPhaseBlocker=null;
-  if(state.pendingSweeps?.length) {
-    nextPhaseBlocker={reason:"Resolve pending area-sweep casualty selection before advancing the phase."};
-  } else if(!movementComplete) {
-    const first=allMovers[0];
-    if(!viewerIsGM&&first.hidden) {
-      nextPhaseBlocker={reason:HIDDEN_MOVER_NOTICE};
-    } else {
-      nextPhaseBlocker={reason:`${first.name} still has movement to resolve. ${first.onFoot?"Finish or decline its remaining steps.":"The GM may explicitly waive it."}`};
-    }
-  }
-
-  function orderRefusalFor(actorUuid,{speedOverride=null,onFootOverride=null}={}) {
-    const target=participants.find(p=>p?.uuid===actorUuid);
-    if(!target)return null;
-    const onFoot=typeof onFootOverride==="boolean"?onFootOverride:target.type==="driver";
-    const projected=projectParticipantMovement(target,state);
-    const speed=Number.isFinite(speedOverride)?speedOverride:projected.speed;
-    const mover={
-      onFoot,
-      speed,
-      ...(onFoot?{}:{reflexes:driverReflexes(target,target.driver,state),held:movementHeld(target.system,state)})
-    };
-    const [first]=allMovers.filter(other=>other.uuid!==actorUuid&&movesBefore(other,mover));
-    if(!first)return null;
-    if(!viewerIsGM&&first.hidden)return {code:"hidden-mover",message:HIDDEN_MOVER_NOTICE};
-    if(choosesBefore(first,mover)) {
-      return {code:"movement-choice",message:`${first.name} is at the same speed and its driver has the better reflexes, so it chooses first: it moves, or lets the others go first.`};
-    }
-    return {code:"movement-order",message:`${first.name} has movement to resolve first.`};
-  }
-
-  function mayHold(actorUuid) {
-    const mover=allMovers.find(entry=>entry.uuid===actorUuid);
-    if(!mover||mover.onFoot||mover.held)return false;
-    const blocked=allMovers.some(other=>other.uuid!==actorUuid&&movesBefore(other,mover));
-    if(blocked)return false;
-    return allMovers.some(other=>other.uuid!==actorUuid&&choosesBefore(mover,other));
-  }
-
-  return {
-    turn:state.turn,
-    phase:state.phase,
-    movementComplete,
-    hiddenBlocking,
-    hiddenNotice:hiddenBlocking?HIDDEN_MOVER_NOTICE:"",
-    movers:visibleMovers.map(({index,...m})=>m),
-    nextPhaseBlocker,
-    orderRefusalFor,
-    mayHold
-  };
+export function projectPhaseObligations(options) {
+  return sharedProjectPhaseObligations(options);
 }
 
 export function movementWarnings({vehicle={},state,kind="straight",distance=0,skid=0}={}) {

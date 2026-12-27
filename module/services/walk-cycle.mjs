@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Walking a cycle forward, or pushing it back, from beside it (Sacha's house rule, 2026-12-25; issue #15, #598).
 // Nothing is held between turns: each command is one square, and letting go needs no action.
-import {pedestrianActionRefusal,pedestrianAllowance,pedestrianPhase,pedestrianSpeed,pedestrianSpent} from "../rules/pedestrians.mjs";
+import {pedestrianActionRefusal,pedestrianPhase} from "../rules/pedestrians.mjs";
 import {walkerRefusal,walkedCycleRefusal,walkShift,walkedCycleTerrainRefusal,walkerTerrainCheck,WALK_STEP} from "../rules/walk-cycle.mjs";
 import {CYCLE_PUSH_SPEED} from "../rules/cycles-trikes.mjs";
 import {besideDoor} from "../rules/boarding.mjs";
 import {wheelsDisabled} from "../rules/movement-readiness.mjs";
-import {movementSchedule} from "../rules/movement.mjs";
+import {HIDDEN_MOVER_NOTICE,projectPhaseObligations} from "../rules/movement-obligations.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {counterCorners,overlaps,sweptPoses} from "../rules/geometry.mjs";
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
@@ -24,6 +24,9 @@ import {moveOnGround,nearPose,poseText} from "./ground-move.mjs";
 import {verifyNativeTokenMovement} from "./native-token-movement.mjs";
 import {pitRefusal} from "./racing.mjs";
 import {amendError} from "./gm-notice.mjs";
+import {footAllowance,footSpeed,participantHidden} from "./pedestrians.mjs";
+import {towingActorOf} from "./trailers.mjs";
+import {carriedByActor} from "./rigs.mjs";
 
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const clone=value=>foundry.utils.deepClone(value??{});
@@ -73,17 +76,23 @@ export async function walkCycle(person,payload,state,user,{tokenFor,tokenPose,oc
   const shape=tokenPose(token),own=tokenPose(foot);
   if(levelOf(foot)!==levelOf(token)||!["left","right"].some(side=>besideDoor(own.pose,shape.pose,side,shape.length,shape.width)))throw new Error("Stand in a square beside the cycle, on either side of it.");
   const turn=`${state.id}:${state.turn}`;
+  const viewerIsGM=Boolean(user?.isGM);
+  const participants=[];
   for(const uuid of state.participants) {
-    const other=foundry.utils.fromUuidSync(uuid);if(!other||other===person||other.system.destroyed)continue;
-    if(other.type==="driver") {
+    const other=uuid===person.uuid?person:foundry.utils.fromUuidSync(uuid);
+    if(!other||(other!==person&&other.system?.destroyed))continue;
+    const hidden=other!==person&&participantHidden(other,state,scene,user);
+    if(other!==person&&other.type==="driver") {
       const walked=other.system.pedestrian?.walkedCycle;
-      if(walked?.turn===turn&&walked.vehicle===cycle.uuid)throw new Error(`${other.name} has already walked this cycle this turn.`);
-      if(other.system.boarding?.encounter&&other.system.boarding.vehicle===cycle.uuid)throw new Error(`${other.name} is busy with this cycle.`);
+      if(walked?.turn===turn&&walked.vehicle===cycle.uuid)throw new Error(!viewerIsGM&&hidden?HIDDEN_MOVER_NOTICE:`${other.name} has already walked this cycle this turn.`);
+      if(other.system.boarding?.encounter&&other.system.boarding.vehicle===cycle.uuid)throw new Error(!viewerIsGM&&hidden?HIDDEN_MOVER_NOTICE:`${other.name} is busy with this cycle.`);
     }
-    const speed=other.type==="driver"?pedestrianSpeed(other.system):Math.abs(other.system.speed);
-    const left=other.type==="driver"?pedestrianAllowance(other.system,state)-pedestrianSpent(other.system,state):movementSchedule(speed)[state.phase-1]-localState(other,state).spent;
-    if(speed>CYCLE_PUSH_SPEED&&left>0)throw new Error(`${other.name} has faster movement to resolve first.`);
+    participants.push(other.type==="driver"
+      ?{uuid:other.uuid,name:other.name,type:other.type,system:other.system,footSpeed:footSpeed(other),footAllowance:footAllowance(other,state),hidden}
+      :{uuid:other.uuid,name:other.name,type:other.type,system:other.system,towed:Boolean(towingActorOf(other)),carried:Boolean(carriedByActor(other)),hidden});
   }
+  const orderRefusal=projectPhaseObligations({state,participants,viewerIsGM})?.orderRefusalFor(person.uuid,{speedOverride:CYCLE_PUSH_SPEED,onFootOverride:true});
+  if(orderRefusal)throw new Error(orderRefusal.message);
   const shift=walkShift(shape.pose.rotation,direction,shape.scale);
   const moved=({pose,scale})=>({...pose,x:pose.x+shift.x/scale,y:pose.y+shift.y/scale});
   const counters=[{token,shape},{token:foot,shape:own}].map(entry=>({...entry,tokenPose,to:moved(entry.shape),path:sweptPoses(entry.shape.pose,moved(entry.shape))}));
