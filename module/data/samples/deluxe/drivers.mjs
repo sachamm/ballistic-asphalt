@@ -48,9 +48,18 @@ export const DELUXE_DRIVERS = deepFreeze([
         }
       ],
       "log": [
-        "Month 1: Purchased a salvaged Foundry Rivet S at Steel Valley auction and passed basic arena licensing.",
-        "Month 3: Survived a four-car Division 5 opener at Foundry Bowl, finishing second on clean cornering (+2 prestige).",
-        "Month 4: Repaired front plastic armor and banked $1,150 toward upgraded tires."
+        {
+          "month": 1,
+          "note": "Purchased a salvaged Foundry Rivet S at Steel Valley auction and passed basic arena licensing."
+        },
+        {
+          "month": 3,
+          "note": "Survived a four-car Division 5 opener at Foundry Bowl, finishing second on clean cornering (+2 prestige)."
+        },
+        {
+          "month": 4,
+          "note": "Repaired front plastic armor and banked $1,150 toward upgraded tires."
+        }
       ]
     },
     "personalGear": [
@@ -81,7 +90,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Daily Mesa Pocket 4 used to haul spare parts and groceries between her apartment and the Foundry Bowl paddock."
       }
     ],
-    "backstory": "Raised beside the Steel Valley freight yards, Nadia Okafor worked four years of overnight dispatch shifts to buy a dented Foundry Rivet S and enter Division 5 amateur heats. Four months into her circuit license, a surprise second-place finish at Foundry Bowl earned her modest purse money and a reputation for squeezing past bigger frames along the inside wall.\n\nIn the arena she drives conservatively, hugging tight apexes and popping smoke rather than trading head-on volleys she cannot afford to repair. Now a paddock bookie who lost heavily on her debut heat has cornered her in the staging tunnel, demanding she throw Friday's qualifier—or watch her commuter Mesa Pocket 4 burn."
+    "backstory": "Raised beside the Steel Valley freight yards, Nadia Okafor worked four years of overnight dispatch shifts to buy a dented Foundry Rivet S and earn a Division 5 circuit license. A surprise second-place finish at Foundry Bowl brought modest purse money and a growing reputation for squeezing past bigger frames along the inside wall.\n\nIn the arena she drives conservatively, hugging tight apexes and popping smoke rather than trading head-on volleys she cannot afford to repair. Now a paddock bookie who lost heavily on her debut heat has cornered her in the staging tunnel, demanding she throw Friday's qualifier—or watch her commuter Mesa Pocket 4 burn."
   },
   {
     "key": "d-rookie-tomas-herrera",
@@ -131,9 +140,18 @@ export const DELUXE_DRIVERS = deepFreeze([
         }
       ],
       "log": [
-        "Month 1: Signed a lease-to-own dispatch contract out of Iron Ridge with a Cairn Dispatch 1 and Crossroads Pod-3.",
-        "Month 2: Outran two road scavengers near Suburban Strip Crossroads by cutting through a drainage alley (+1 prestige).",
-        "Month 3: Cleared third monthly lease installment with $780 remaining in operating cash."
+        {
+          "month": 1,
+          "note": "Signed a lease-to-own dispatch contract out of Iron Ridge with a Cairn Dispatch 1 and Crossroads Pod-3."
+        },
+        {
+          "month": 2,
+          "note": "Outran two road scavengers near Suburban Strip Crossroads by cutting through a drainage alley (+1 prestige)."
+        },
+        {
+          "month": 3,
+          "note": "Cleared third monthly lease installment with $780 remaining in operating cash."
+        }
       ]
     },
     "personalGear": [
@@ -154,7 +172,7 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "vehicleKey": "v-cyc-courier-d5",
         "role": "driver",
-        "nickname": "Redline Wasp",
+        "nickname": "Zip Line",
         "condition": "maintained",
         "notes": "Leased Cairn Dispatch 1 light cycle rigged with a light rear hitch for priority suburban parcel runs."
       },
@@ -166,7 +184,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Towed Crossroads Pod-3 mini parcel trailer carrying sealed medical vials and municipal court filings."
       }
     ],
-    "backstory": "Three months ago Tomas Herrera traded a warehouse stockroom badge in Iron Ridge for a leased Cairn Dispatch 1 and a towed Crossroads Pod-3. Running urgent clinic samples and legal filings across Suburban Strip Crossroads keeps his pockets thin, though dodging a pair of highway scavengers on wet pavement earned him quiet respect at the dispatch window.\n\nTomas knows a light cycle loses every slugging match, so he relies on alley shortcuts, quick braking, and tossed paint or smoke to blind pursuers. This morning a dispatcher handed him an unmanifested sealed canister for Lockbox 7, and two unmarked compacts have shadowed every relay stop since sunrise."
+    "backstory": "Tomas Herrera traded a warehouse stockroom badge in Iron Ridge for a leased Cairn Dispatch 1 and a towed Crossroads Pod-3. Running clinic samples and legal filings across Suburban Strip Crossroads keeps his pockets thin, though dodging a pair of highway scavengers on wet pavement earned quiet respect at the dispatch window.\n\nA light cycle loses every slugging match, so Tomas relies on alley shortcuts, quick braking, and tossed paint or smoke to blind pursuers. This morning a municipal judge handed him an urgent court injunction due before five o'clock, and a rival dispatch firm's cycle riders are already crowding the shoulders to run him wide."
   },
   {
     "key": "d-rookie-devon-bates",
@@ -207,9 +225,18 @@ export const DELUXE_DRIVERS = deepFreeze([
         }
       ],
       "log": [
-        "Month 1: Rebuilt a retired Redstone Basin Mesa City Post compact using salvage parts at the neighborhood co-op.",
-        "Month 4: Repaired three stranded commuter sedans under roadside harassment near Suburban Strip Crossroads (+1 prestige).",
-        "Month 5: Stocked spare shop supplies and maintained $1,420 in household savings."
+        {
+          "month": 1,
+          "note": "Rebuilt a retired Redstone Basin Mesa City Post compact using salvage parts at the neighborhood co-op."
+        },
+        {
+          "month": 4,
+          "note": "Repaired three stranded commuter sedans under roadside harassment near Suburban Strip Crossroads (+1 prestige)."
+        },
+        {
+          "month": 5,
+          "note": "Stocked spare shop supplies and maintained $1,420 in household savings."
+        }
       ]
     },
     "personalGear": [
@@ -278,9 +305,18 @@ export const DELUXE_DRIVERS = deepFreeze([
         }
       ],
       "log": [
-        "Month 1: Completed Highline Transit Corp. apprentice certification at Central Terminal and drew Route 14 minibus duty.",
-        "Month 4: Steered a packed Highline Hopper clear of an overpass ambush and treated two grazed riders (+2 prestige).",
-        "Month 6: Qualified for supervised relief shifts on Highline Express 30 coaches; $1,650 saved."
+        {
+          "month": 1,
+          "note": "Completed Highline Transit Corp. apprentice certification at Central Terminal and drew Route 14 minibus duty."
+        },
+        {
+          "month": 4,
+          "note": "Steered a packed Highline Hopper clear of an overpass ambush and treated two grazed riders (+2 prestige)."
+        },
+        {
+          "month": 6,
+          "note": "Qualified for supervised relief shifts on Highline Express 30 coaches; $1,650 saved."
+        }
       ]
     },
     "personalGear": [
@@ -310,7 +346,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Depot Highline Express 30 coach she covers on apprentice relief runs along the Central Terminal trunk line."
       }
     ],
-    "backstory": "Six months into her Highline Transit Corp. apprenticeship at Central Terminal, Mei-Lin Zhou has earned two depot commendations for steering a crowded Highline Hopper through an overpass skirmish and bandaging grazed commuters on the shoulder. Steady paychecks and relief shifts on Highline Express 30 coaches have built a $1,650 cushion toward her full senior license.\n\nOn the road she puts passenger safety above ego, holding wide defensive lanes and relying on smoke or tear gas to deter boarders. Tonight's relief run carries an unlisted steel case escorted by a nervous Central Terminal auditor who insists she skip every scheduled security checkpoint."
+    "backstory": "After graduating from the Highline Transit Corp. driving yard at Central Terminal, Mei-Lin Zhou drew the outer township loops in a Highline Hopper and earned two depot commendations for steering passengers clear of an overpass skirmish. Regular paychecks and relief shifts on Highline Express 30 coaches are slowly funding her senior commercial ticket.\n\nOn the highway she puts rider safety above ego, holding wide defensive lanes and relying on smoke or tear gas to deter boarders. Tonight a factory-shift strike blockade has trapped a loaded Highline Hopper at an outer turnaround, and depot dispatch refuses to send armed escort to bring her riders home."
   },
   {
     "key": "d-rookie-caleb-foster",
@@ -351,8 +387,14 @@ export const DELUXE_DRIVERS = deepFreeze([
         }
       ],
       "log": [
-        "Month 1: Finished rebuilding a wrecked Cairn Tripod trike in the family machine shed outside Redstone Basin.",
-        "Month 2: Completed his first two solo grain runs to Milepost Junction in the Mesa Workhand 6, netting $640."
+        {
+          "month": 1,
+          "note": "Finished rebuilding a wrecked Cairn Tripod trike in the family machine shed outside Redstone Basin."
+        },
+        {
+          "month": 2,
+          "note": "Completed his first two solo grain runs to Milepost Junction in the Mesa Workhand 6, netting $640."
+        }
       ]
     },
     "personalGear": [
@@ -485,7 +527,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Foundry Ridgeway-4 road car used for inter-city travel between sanctioned heats; carries her full tool kit."
       }
     ],
-    "backstory": "Priya Nair spent fourteen months grinding through Steel Valley's Division 10 bracket, earning a reputation for patient corner discipline and ice-cold target tracking. Unlike flashier arena regulars, she wrenches on her own Foundry Quarryman between heats and keeps a dependable Foundry Ridgeway-4 for highway transfers.\n\nIn combat she favors controlled drifts that keep her freshest armor facing the heaviest gun, saving smoke and footwork for sudden ejections. A Foundry Motor Works paddock sponsor just offered to bankroll her jump to Division 15—provided she enters an unsanctioned exhibition at Crossfire Pit against a rival factory driver who already sabotaged her last alignment."
+    "backstory": "Priya Nair spent two winters welding scrap braces in Steel Valley before talking her way into a Division 10 Foundry Quarryman seat. Methodical and unflustered behind the wheel, she keeps a Foundry Ridgeway-4 for road errands and prefers clean corner entries over flashy ramming.\n\nOn the circuit she trims armor repairs with disciplined throttle control, carrying a shotgun and smoke grenades when pit-lane disputes spill onto foot. Next weekend's Crossfire Pit exhibition features a live sponsor trial where scouts want her to test an experimental chassis and tire setup head-to-head against a veteran circuit rival."
   },
   {
     "key": "d-regular-hector-salazar",
@@ -582,7 +624,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Cairn Ridgeback medium scout cycle kept stripped and tuned for Dry Wash Badlands and Quarry Rim Ridge Trail shortcuts."
       }
     ],
-    "backstory": "Hector Salazar has worked the Iron Ridge and Redstone Basin highway corridors for sixteen months, hauling high-priority circuit boards and signed manifests no freight convoy can deliver fast enough. He pairs a workhorse Cairn Tandem Lt sidecar rig for heavy lockboxes with a nimble Cairn Ridgeback when roadblocks force him onto dirt.\n\nHector hates trading shots with sedans; he threads narrow shoulders, blinds pursuers with paint or tear gas, and settles dismounted standoffs with his submachine gun. His regular dispatcher at Iron Mesa Fuel & Rig Plaza just vanished mid-shift, leaving a coded satchel in Hector's sidecar and two armed collectors asking for him by name."
+    "backstory": "Hector Salazar runs express ridge routes out of Iron Ridge on a Cairn Tandem Lt, keeping his Cairn Ridgeback stripped light for steep dirt trails. Sun-baked and laconic, he prefers two wheels and clean lines to armored sedans, backing up his sidecar with steady pistol work when ambushers close in.\n\nHe relies on elevation, blind switchbacks, and smoke to break contact before heavier rigs can bring turrets to bear. A rockslide just sealed Canyon Switchback Pass, forcing Hector to carry a protected witness in his sidecar over Quarry Rim Ridge Trail before dusk while toll-gang outriders patrol the upper rim."
   },
   {
     "key": "d-regular-claire-bennett",
@@ -683,7 +725,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Crossroads Deck-10 ten-foot flatbed trailer hitched behind the Homestead for bulky industrial crates and salvage."
       }
     ],
-    "backstory": "Before going independent eighteen months ago, Claire Bennett kept fleet hitches and brakes alive in the Milepost Junction yards. Now she hauls bonded regional parcels in her Foundry Homestead wagon, towing a Crossroads Deck-10 flatbed whenever a client pays extra for oversized crates. Her mechanical knack keeps repair bills low and her cash reserve healthy.\n\nOn the road Claire drives conservatively, using her trailer's mass to block passing lanes and reserving a compact anti-tank tube for anyone who corners her at a stop. A Harbor Point broker just hired her to haul an unlabeled crate past Fort Redoubt Checkpoint—and doubled her fee on the condition she never breaks the customs wire."
+    "backstory": "Before going independent, Claire Bennett kept fleet hitches and brakes alive in the Milepost Junction yards. Now she hauls bonded regional freight in her Foundry Homestead wagon, towing a Crossroads Deck-10 flatbed whenever a client pays extra for oversized loads. Her wrench work keeps repair bills low and her rig dependable.\n\nOn the road Claire drives conservatively, using her trailer's mass to block passing lanes and reserving a compact anti-tank tube for anyone who corners her at a stop. A power co-op just hired her to recover a dead industrial transformer onto the Deck-10 near Milepost Junction before scrappers strip its copper windings."
   },
   {
     "key": "d-regular-kenji-watanabe",
@@ -777,7 +819,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Cairn Sparrow light street cycle (ridden with Cyclist skill) used for urban scouting and midnight side-bets."
       }
     ],
-    "backstory": "Kenji Watanabe broke out of midnight street circuits a year ago and has been riding a hot streak ever since. Splitting seat time between his Cairn Wedge R reversed trike and the beaten Cairn Sparrow that started his career, he built seven points of prestige by humiliating heavier sedans in tight corners.\n\nKenji skips bulky body armor to stay light and fast, trusting sharp steering, rapid gunnery bursts, and a spare limpet mine if a duel turns into a foot chase. His brash streak finally caught up with him: a syndicate bookmaker at Crossroads Oasis Compound holds a $2,000 marker on his Wedge R's title and wants him to throw Friday's Division 15 main event—or clear the debt by sundown."
+    "backstory": "Kenji Watanabe built his street reputation slipping a reversed Cairn Wedge R through the back alleys around Suburban Strip Crossroads. Light on his feet and bold in the corners, he skips body armor entirely so nothing slows him down when he bails out of a disabled Cairn Sparrow.\n\nHe fights with agility and timing, baiting heavier compacts into wide drifts before punishing exposed rear plates or popping smoke into side streets. A rival crew from Split-Deck Oval just challenged him to a midnight pink-slip sprint through Suburban Strip Crossroads, and Kenji needs a running mate to screen their chase car off his rear wheel."
   },
   {
     "key": "d-regular-marcus-reed",
@@ -865,13 +907,13 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Sentinel Mercy Van armored medical response vehicle outfitted for hot-zone arena and highway extractions."
       }
     ],
-    "backstory": "Marcus Reed spent fifteen months answering trauma calls that other medics write off as dead-on-arrival. Operating his Sentinel Mercy Van on contract across Capital Depot's arenas and outer highways, he earns respect by parking his armored hull directly between pinned survivors and incoming fire, then sprinting through smoke in improved body armor to haul them aboard.\n\nHe shoots only to suppress, relying on smoke and tear gas to buy thirty seconds for a clean extraction. Last night a critically wounded passenger he pulled from Scrapyard Gauntlet pressed a sealed data canister into his palm before losing consciousness—and now an unmarked escort crew is shadowing Lifeline Four's depot."
+    "backstory": "Marcus Reed left a crowded emergency room to drive trauma runs out of Capital Depot in a Sentinel Mercy Van. Calm under fire and fiercely protective of his patients, he spends his spare hours drilling sprints so his heavy improved body armor never slows him down when wreckage starts burning.\n\nHe drives to survive rather than duel, angling his van as mobile cover while tossing smoke or tear gas to shield wounded crews during extraction. Two arena teams just pulled toxic-smoke casualties out of Scrapyard Gauntlet and need an emergency antidote relay from Capital Depot before the arena gates lock down."
   },
   {
     "key": "d-pro-elena-morales",
     "name": "Elena Morales",
     "handle": "Camber",
-    "role": "Division 20 Arena Specialist",
+    "role": "Division 15 Arena & Desert-Trial Specialist",
     "ruleset": "deluxe-1985",
     "tier": "pro",
     "primarySkill": "driving",
@@ -968,7 +1010,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Mesa Dusthound XR rigged for off-season desert trials and sponsor dispatch contracts."
       }
     ],
-    "backstory": "Elena treats every arena heat like an accounting problem measured in armor points and tire tread. Over twenty-eight months on the Steel Valley circuit she climbed to twelve prestige and $6,400 in reserve purse money by letting flashier rivals burn through ammo while she holds the inside line.\n\nIn her Foundry Anvil GT she favors late-braking drifts and clean flank volleys, switching to a Mesa Dusthound XR for off-season desert contracts. Last week a rival pit mechanic offered to buy her qualifying lane telemetry before the Steel Valley invitational; when she threw him out of the garage, he swore her brake lines would not survive the first corner."
+    "backstory": "Elena Morales treats every arena heat like an accounting problem measured in armor points and tire tread. Across the Steel Valley circuit she climbed steadily by letting flashier rivals burn through ammunition while she holds the inside line and preserves her salvage margin.\n\nIn her Foundry Anvil GT she favors late-braking drifts and clean flank volleys, switching to a Mesa Dusthound XR for off-season desert trials. Last week a rival pit mechanic offered to buy her qualifying lane telemetry before the Steel Valley invitational; when she threw him out of the garage, he swore her brake lines would not survive the first corner."
   },
   {
     "key": "d-pro-darius-cole",
@@ -1081,7 +1123,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Crossroads Draught Cab leased for forty-foot semi runs out of Iron Mesa Fuel & Rig Plaza."
       }
     ],
-    "backstory": "Darius has spent forty-two months keeping Crossroads Heavy Industries freight rolling on time, building eleven prestige and $9,800 in repair reserves without losing a single manifest. Calm under fire and handy with a wrench, he patches blown wheel hubs on the shoulder before raiders can regroup.\n\nBehind the wheel of his Crossroads Haulbox or Draught Cab, he uses ten-wheel mass to block ambush lanes while letting escort crews clear the flanks. At Iron Mesa Fuel & Rig Plaza he just discovered his latest sealed crate is mislabeled—and two rival escort crews are already asking about his departure time."
+    "backstory": "Darius Cole has spent three and a half hard years moving industrial parts and bulk timber between Milepost Junction and Crossroads Oasis Compound. Calm, methodical, and reluctant to burn fuel chasing bounties, he keeps every Crossroads rig tuned tight in the cab and backed by heavy firepower on the carrier.\n\nHe prefers rolling blockades and measured highway speed, carrying a light anti-tank tube for raiders who push past his outer armor. A bridge washout just forced his loaded ten-wheeler off the interstate onto a toll-gang detour outside Crossroads Oasis Compound, and a steep late-delivery penalty will erase his crew's pay if they miss sunrise."
   },
   {
     "key": "d-pro-hannah-lindholm",
@@ -1188,7 +1230,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Sentinel Warder C compact patrol cruiser kept for tight response around Suburban Strip Crossroads."
       }
     ],
-    "backstory": "Three full years on the county highway patrol gave Hannah thirteen prestige, a modest $4,200 savings account, and an instinct for reading hostile drivers before they swerve. She hates reckless shootouts near civilians and prefers herding fugitives into clean tire-shot kill zones.\n\nHer Sentinel Pursuer M is tuned for high-speed lane changes, while her older Sentinel Warder C handles tight turns around Suburban Strip Crossroads. Tonight a stolen freight runner vanished toward the Interstate Overpass with a corrupt county dispatcher feeding them her patrol frequencies—she needs off-the-books allies to cut them off."
+    "backstory": "Hannah Lindholm has walked the thin line on county highway patrol long enough to read a hostile driver before the tires even break traction. She hates reckless shootouts near civilian traffic and prefers herding fugitives into clean tire-shot kill zones with textbook pursuit positioning.\n\nHer Sentinel Pursuer M is tuned for high-speed lane changes, while her older Sentinel Warder C handles tight turns around Suburban Strip Crossroads. Last night a hit-and-run armored van rammed a commuter shuttle at the crossroads and vanished toward Dry Wash Badlands—and county brass ordered her squad to stand down before dawn."
   },
   {
     "key": "d-pro-rajiv-desai",
@@ -1289,12 +1331,12 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "vehicleKey": "v-hel-small-d60",
         "role": "driver",
-        "nickname": "Redline Lift",
+        "nickname": "Canyon Hook",
         "condition": "refitted",
         "notes": "Kestrel Goshawk utility and medevac charter ship contracted through Heliport Supply Depot."
       }
     ],
-    "backstory": "Rajiv flies anything Kestrel Rotorcraft builds, as long as the client pays fuel upfront and never touches his preflight checklist. Thirty-two months of charter medevac and ridge-line dispatch work earned him ten prestige and $11,500 earmarked for rotor overhauls.\n\nIn his nimble Kestrel Pipit he hugs canyon walls below ground-gunner sightlines, while his Kestrel Goshawk hauls wounded crews out of hot landing zones. A distress beacon just triggered near Quarry Rim Ridge Trail on a private frequency belonging to his biggest depot client—Rajiv can provide air cover, but he needs a ground team to clear the landing pad."
+    "backstory": "Rajiv Desai flies anything Kestrel Rotorcraft builds, as long as the client pays fuel upfront and never touches his preflight checklist. Years of ridge-line charter work and tight mesa landings earned him a loyal roster of mining surveyors and funds earmarked for his next rotor overhaul.\n\nIn his nimble Kestrel Pipit he hugs canyon walls below ground-gunner sightlines, while his Kestrel Goshawk hauls crews and freight out of rough clearings. A fuel embargo at Heliport Supply Depot just grounded competing charters, and a surveyor is paying triple rates to airlift core samples from Timberline Creek Crossing ahead of a syndicate gun-truck crew."
   },
   {
     "key": "d-pro-samira-haddad",
@@ -1404,7 +1446,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Crossroads Vault-20 armored freight trailer where Samira mans the roof turret during high-value hauls."
       }
     ],
-    "backstory": "Samira speaks little on the convoy net, preferring clean two-second bursts that shred incoming wheels before raiders close range. Thirty months guarding badlands freight built her fourteen prestige and $7,600 in escort pay, earned equally from trike handlebars and armored trailer turrets.\n\nShe rides a Sentinel Three-Point for fast outrider sweeps, switches to a reversed Foundry Rampart Trike for heavy firefights, and takes turret watches aboard a Crossroads Vault-20. A freight broker just hired her to escort a mystery trailer across Alkali Flats & Sinkholes—she suspects a trap and is recruiting drivers who can hold formation."
+    "backstory": "Samira Haddad rides outriders for Sentinel Fleet Systems supply columns and takes private arena bookings whenever the highways turn quiet. Disciplined and observant, she prefers settling ambushes from the turret ring before raiders close to ramming distance.\n\nShe switches easily between her heavy Cairn Breakwall trike, the reversed Foundry Rampart Trike, and a towed Crossroads Vault-20 when escorting high-value cargo. A Sentinel Fleet Systems parts convoy crossing Alkali Flats & Sinkholes lost two outriders to sinkhole mines last week, and Samira is recruiting flankers to flush the ridge spotters before the next column rolls."
   },
   {
     "key": "d-vet-victor-kowalski",
@@ -1412,7 +1454,7 @@ export const DELUXE_DRIVERS = deepFreeze([
     "ruleset": "deluxe-1985",
     "tier": "veteran",
     "primarySkill": "trucker",
-    "handle": "Iron-Axle",
+    "handle": "Kingpin",
     "role": "Armored semi-rig freight boss",
     "portrait": "systems/ballistic-asphalt/assets/samples/deluxe/drivers/d-vet-victor-kowalski.jpg",
     "driving": 0,
@@ -1468,18 +1510,15 @@ export const DELUXE_DRIVERS = deepFreeze([
       "log": [
         {
           "month": 14,
-          "event": "Canyon Switchback convoy defense",
-          "note": "Held a damaged ten-wheeler on the grade and broke a three-cycle ambush without losing chilled cargo."
+          "note": "Canyon Switchback convoy defense: Held a damaged ten-wheeler on the grade and broke a three-cycle ambush without losing chilled cargo."
         },
         {
           "month": 39,
-          "event": "Owner-operator charter",
-          "note": "Paid off his Crossroads Linehaul 60 sleeper tractor and founded a two-rig cold-chain syndicate out of Milepost Junction."
+          "note": "Owner-operator charter: Paid off his Crossroads Linehaul 60 sleeper tractor and founded a two-rig cold-chain syndicate out of Milepost Junction."
         },
         {
           "month": 63,
-          "event": "Iron Mesa Plaza standoff",
-          "note": "Anchored the fuel-plaza perimeter in his Citadel-40 van until escort relief arrived; earned 19th prestige point."
+          "note": "Iron Mesa Plaza standoff: Anchored the fuel-plaza perimeter in his Citadel-40 van until escort relief arrived; earned 19th prestige point."
         }
       ]
     },
@@ -1517,7 +1556,7 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "vehicleKey": "v-semi-van-d60",
         "role": "driver",
-        "nickname": "Vaultbox Four",
+        "nickname": "Freightbox Four",
         "condition": "Combat-ready",
         "notes": "Towed 40-foot Crossroads Citadel-40 armored semi-van paired with Old Sledge for high-value interstate manifests."
       },
@@ -1536,7 +1575,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Towed Crossroads Frost-25 reefer trailer hitched behind Cold Snap on double-manifest cold-chain contracts."
       }
     ],
-    "backstory": "Victor Kowalski has spent nearly six years hauling armored freight out of Milepost Junction, turning one Crossroads Heavy Industries lease into a two-rig outfit with $18,400 in reserve and 19 prestige from Iron Mesa Fuel & Rig Plaza to Crossroads Oasis Compound.\n\nBlunt, methodical, and stubborn as a seized kingpin, Victor treats road fights like load balancing: hold the center lane, use forty tons of steel to deny flanking arcs, and let steady gunnery punish raiders who close in. He wrenches his own rigs between runs.\n\nA vaccine manifest vanished on Canyon Switchback Pass last week, and Victor is hiring escorts to run a decoy Frost-25 reefer while he hauls the real load tonight."
+    "backstory": "Victor Kowalski has hauled armored freight between Capital Depot and Iron Mesa Fuel & Rig Plaza long enough to memorize every ambush dip on the interstate. Gruff, superstitious about tire pressure, and generous with younger teamsters, he treats a convoy like family and keeps his rigs spotless.\n\nHe prefers steady cruising discipline, overlapping tractor and trailer arcs, and heavy smoke to break line-of-sight when raiders hit the escort line. A regional syndicate just flagged his decoy Crossroads Frost-25 reefer run out of Milepost Junction, and Victor is hiring wingmen to spring the trap first."
   },
   {
     "key": "d-vet-simone-laurent",
@@ -1596,18 +1635,15 @@ export const DELUXE_DRIVERS = deepFreeze([
       "log": [
         {
           "month": 18,
-          "event": "Suburban Strip extraction",
-          "note": "Executed a reverse J-turn through crossfire in a Meridian Sovereign without a scratch on her principal."
+          "note": "Suburban Strip extraction: Executed a reverse J-turn through crossfire in a Meridian Sovereign without a scratch on her principal."
         },
         {
           "month": 41,
-          "event": "Harbor Point retainer",
-          "note": "Signed an exclusive close-protection contract with Meridian Coachbuilders executives, expanding her fleet to a Consulate and Parlor Mini."
+          "note": "Harbor Point retainer: Signed an exclusive close-protection contract with Meridian Coachbuilders executives, expanding her fleet to a Consulate and Parlor Mini."
         },
         {
           "month": 59,
-          "event": "Overpass ambush break",
-          "note": "Screened a disabled convoy with smoke and drove a punctured Parlor Mini clear of an Interstate Overpass Ambush."
+          "note": "Overpass ambush break: Screened a disabled convoy with smoke and drove a punctured Parlor Mini clear of an Interstate Overpass Ambush."
         }
       ]
     },
@@ -1713,18 +1749,15 @@ export const DELUXE_DRIVERS = deepFreeze([
       "log": [
         {
           "month": 16,
-          "event": "Trike interdiction cert",
-          "note": "Qualified on the Sentinel Three-Point heavy trike for tight urban and strip-mall roadblock sweeps."
+          "note": "Trike interdiction cert: Qualified on the Sentinel Three-Point heavy trike for tight urban and strip-mall roadblock sweeps."
         },
         {
           "month": 37,
-          "event": "Alkali Flats pursuit",
-          "note": "Ran down a four-car salvage gang across Alkali Flats & Sinkholes, pinning the lead car without flipping his Pursuer M."
+          "note": "Alkali Flats pursuit: Ran down a four-car salvage gang across Alkali Flats & Sinkholes, pinning the lead car without flipping his Pursuer M."
         },
         {
           "month": 54,
-          "event": "Tactical lead promotion",
-          "note": "Named regional pursuit lead out of Capital Depot after twelve consecutive bounty recoveries."
+          "note": "Tactical lead promotion: Named regional pursuit lead out of Capital Depot after twelve consecutive bounty recoveries."
         }
       ]
     },
@@ -1763,7 +1796,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Sentinel Three-Point heavy patrol trike used for shoulder-lane flanking and Suburban Strip Crossroads chokepoints."
       }
     ],
-    "backstory": "Nearly five years on interstate pursuit detail out of Capital Depot have left Garrett Shaw with 18 prestige, $11,200 in saved hazard pay, and zero patience for road gangs. He speaks softly on the radio and never raises his voice until the sirens cut out.\n\nGarrett favors textbook box-in tactics: shadow the quarry in his Sentinel Pursuer M, strip rear armor with steady gunnery, and force surrender before collateral damage mounts. When a chase goes to foot or wreckage, his improved armor and grenade launcher end it fast.\n\nA stolen Sentinel Fleet Systems weapons manifest surfaced near Interstate Overpass Ambush, and Garrett needs deputized drivers before his own precinct leaks the sting."
+    "backstory": "Years on interstate pursuit detail out of Capital Depot left Garrett Shaw with deep scar tissue, steady nerves, and zero patience for road gangs. He speaks softly on the radio and never raises his voice until the sirens cut out and the pit lights drop.\n\nGarrett favors textbook box-in tactics: shadow the quarry in his Sentinel Pursuer M, strip rear armor with steady gunnery, and force surrender before collateral damage mounts. An escaped arena felon just hijacked a spare Pursuer M from Capital Depot and is running hard for Fort Redoubt Checkpoint—Garrett needs roadblock drivers to box him in before the county line."
   },
   {
     "key": "d-vet-amara-mensah",
@@ -1771,7 +1804,7 @@ export const DELUXE_DRIVERS = deepFreeze([
     "ruleset": "deluxe-1985",
     "tier": "veteran",
     "primarySkill": "helicopterPilot",
-    "handle": "Downdraft",
+    "handle": "Hoist",
     "role": "Search-and-rescue rotorcraft commander",
     "portrait": "systems/ballistic-asphalt/assets/samples/deluxe/drivers/d-vet-amara-mensah.jpg",
     "driving": 0,
@@ -1823,18 +1856,15 @@ export const DELUXE_DRIVERS = deepFreeze([
       "log": [
         {
           "month": 19,
-          "event": "Dry Wash hot extraction",
-          "note": "Set a Kestrel Goshawk down under crossfire in Dry Wash Badlands and stabilized two wounded scouts before liftoff."
+          "note": "Dry Wash hot extraction: Set a Kestrel Goshawk down under crossfire in Dry Wash Badlands and stabilized two wounded scouts before liftoff."
         },
         {
           "month": 44,
-          "event": "Petrel command rating",
-          "note": "Certified on the Kestrel Petrel heavy utility airframe out of High Mesa Field for multi-casualty corridor rescues."
+          "note": "Petrel command rating: Certified on the Kestrel Petrel heavy utility airframe out of High Mesa Field for multi-casualty corridor rescues."
         },
         {
           "month": 61,
-          "event": "Timberline night hoist",
-          "note": "Flew through canyon crosswinds at Timberline Creek Crossing to pull a stranded survey crew off a flooded embankment."
+          "note": "Timberline night hoist: Flew through canyon crosswinds at Timberline Creek Crossing to pull a stranded survey crew off a flooded embankment."
         }
       ]
     },
@@ -1861,7 +1891,7 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "vehicleKey": "v-hel-small-d60",
         "role": "driver",
-        "nickname": "Lifeline Two",
+        "nickname": "Dust-Off Two",
         "condition": "Flight-ready",
         "notes": "Kestrel Goshawk medical rotorcraft outfitted for rapid dust-off landings and hot-zone casualty evacuation."
       },
@@ -1873,7 +1903,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Kestrel Petrel standard helicopter flown on armed search-and-rescue escorts and Heliport Supply Depot patrols."
       }
     ],
-    "backstory": "Flying out of High Mesa Field for over five years, Amara Mensah has earned 21 prestige and $16,800 in rescue retainers by pulling crews from wrecks nobody else will approach. Calm under rotor buffet and ground fire alike, she doubles as a field paramedic once the skids touch dirt.\n\nAmara uses ridgelines and twin smoke grenades to mask her approach, dropping her Kestrel Goshawk into tight clearings for thirty-second pickups with an SMG beside the collective. When heavier deterrence is needed, she brings the Kestrel Petrel.\n\nA distress beacon just lit up near Quarry Rim Ridge Trail inside a raider no-fly zone, and Amara needs a ground convoy to suppress anti-air fire while she dives in."
+    "backstory": "Amara Mensah commands high-mesa search-and-rescue flights for Kestrel Rotorcraft out of Heliport Supply Depot, where she has pulled dozens of downed drivers from burning wrecks. Steady-handed in crosswinds and blunt during pre-flight briefings, she trusts checklists more than bravado.\n\nShe pairs aggressive low-altitude approaches with cool triage once her skids touch dirt, keeping her pistol and smoke kit close whenever scavengers try to claim a fresh hull. A flash flood just stranded a Highline coach mid-ford at Timberline Creek Crossing while looters moved rocket teams onto the bluff, and Amara needs ground escorts to draw fire during the hoist."
   },
   {
     "key": "d-vet-owen-callahan",
@@ -1929,18 +1959,15 @@ export const DELUXE_DRIVERS = deepFreeze([
       "log": [
         {
           "month": 22,
-          "event": "Foundry Bowl Div 15 crown",
-          "note": "Swept three weekend heats in his Foundry Anvil GT, earning his first major Steel Valley sponsor purse."
+          "note": "Foundry Bowl Div 15 crown: Swept three weekend heats in his Foundry Anvil GT, earning his first major Steel Valley sponsor purse."
         },
         {
           "month": 47,
-          "event": "Split-Deck Oval comeback",
-          "note": "Survived a blown rear tire on the upper ramp and won on points after a last-turn side-slip."
+          "note": "Split-Deck Oval comeback: Survived a blown rear tire on the upper ramp and won on points after a last-turn side-slip."
         },
         {
           "month": 69,
-          "event": "Crossfire Pit main event",
-          "note": "Took first place in a brutal Division 30/40 feature with his Meridian Consulate, hitting 22 prestige."
+          "note": "Crossfire Pit main event: Took first place in a brutal Division 30/40 feature with his Meridian Consulate, hitting 22 prestige."
         }
       ]
     },
@@ -1978,7 +2005,7 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "vehicleKey": "v-mid-arena-d15",
         "role": "driver",
-        "nickname": "Breaker Nine",
+        "nickname": "Anvil Nine",
         "condition": "Battle-scarred",
         "notes": "Foundry Anvil GT kept in fighting trim for Division 15 exhibition heats and warm-up grudge matches."
       },
@@ -1990,7 +2017,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Crossroads Vault-20 towed workshop trailer carrying spare tires, armor sheets, and Owen's full tool kit between arenas."
       }
     ],
-    "backstory": "Six years on the sanctioned circuit from Foundry Bowl to Crossfire Pit have made Owen Callahan a household name in Steel Valley, banking 22 prestige and $21,500 in purse money. Dry-humored in the paddock and relentless once the green light drops, he builds and tunes his own iron.\n\nOwen fights by attrition and angle discipline: bait impatient rivals onto the outer apron of Split-Deck Oval, preserve front armor until the final turns, and finish crippled opponents with surgical gunnery. If forced to bail out, his improved body armor keeps him standing.\n\nA syndicate promoter just offered triple purse for an unsanctioned team bout at Scrapyard Gauntlet—and Owen suspects the other side rigged the arena barriers."
+    "backstory": "Six seasons on the sanctioned circuit from Foundry Bowl to Crossfire Pit made Owen Callahan a fixture in Steel Valley paddocks. Dry-humored beside the weld bench and relentless once the green light drops, he tunes every bolt of his own iron before rolling onto the apron.\n\nOwen fights by attrition and angle discipline: bait impatient rivals onto the outer lanes of Split-Deck Oval, preserve front armor until the final turns, and finish crippled opponents with surgical gunnery. A retired rival's crew just challenged him to a winner-take-all team grudge match inside Scrapyard Gauntlet beneath live magnetic scrap cranes."
   },
   {
     "key": "d-ace-rafael-ortega",
@@ -2054,19 +2081,19 @@ export const DELUXE_DRIVERS = deepFreeze([
       "log": [
         {
           "month": 14,
-          "summary": "Won Steel Valley regional qualifier in a custom-tuned chassis."
+          "note": "Won Steel Valley regional qualifier in a custom-tuned chassis."
         },
         {
           "month": 36,
-          "summary": "Claimed Foundry Bowl championship title and opened private fabrication bay."
+          "note": "Claimed Foundry Bowl championship title and opened private fabrication bay."
         },
         {
           "month": 54,
-          "summary": "Completed Harbor Point executive escort contract for Meridian Coachbuilders."
+          "note": "Completed Harbor Point executive escort contract for Meridian Coachbuilders."
         },
         {
           "month": 66,
-          "summary": "Earned basic rotorcraft checkride at High Mesa Field for Grasshopper transit."
+          "note": "Earned basic rotorcraft checkride at High Mesa Field for Grasshopper transit."
         }
       ]
     },
@@ -2095,14 +2122,14 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "vehicleKey": "v-mid-recon-d25",
         "role": "driver",
-        "nickname": "Redline Hound",
+        "nickname": "Arroyo Hound",
         "condition": "Track-tuned",
         "notes": "Mesa Dusthound XR rebuilt in Rafael's Steel Valley shop for desert endurance trials and high-speed recon."
       },
       {
         "vehicleKey": "v-lux-escort-d30",
         "role": "driver",
-        "nickname": "Silver Docket",
+        "nickname": "Silver Envoy",
         "condition": "Showroom-armored",
         "notes": "Meridian Consulate retained for high-stakes Harbor Point diplomatic and corporate escort work."
       },
@@ -2119,7 +2146,7 @@ export const DELUXE_DRIVERS = deepFreeze([
   {
     "key": "d-ace-linnea-bergstrom",
     "name": "Linnea Bergstrom",
-    "handle": "Iron-Haul",
+    "handle": "Fifth-Wheel",
     "tier": "ace",
     "ruleset": "deluxe-1985",
     "primarySkill": "trucker",
@@ -2139,14 +2166,14 @@ export const DELUXE_DRIVERS = deepFreeze([
       "max": 6
     },
     "campaign": {
-      "general": 10,
+      "general": 15,
       "funds": 58000,
       "prestige": 34,
       "months": 74,
       "skillPoints": [
         {
           "key": "trucker",
-          "points": 10
+          "points": 5
         }
       ],
       "skills": [
@@ -2174,19 +2201,19 @@ export const DELUXE_DRIVERS = deepFreeze([
       "log": [
         {
           "month": 18,
-          "summary": "Earned Milepost Junction heavy-haul license with Crossroads Heavy Industries."
+          "note": "Earned Milepost Junction heavy-haul license with Crossroads Heavy Industries."
         },
         {
           "month": 41,
-          "summary": "Brought an intact tanker convoy through a coordinated Canyon Switchback Pass ambush."
+          "note": "Brought an intact tanker convoy through a coordinated Canyon Switchback Pass ambush."
         },
         {
           "month": 60,
-          "summary": "Took delivery of a Sentinel Garrison Tractor for priority hazardous-freight contracts."
+          "note": "Took delivery of a Sentinel Garrison Tractor for priority hazardous-freight contracts."
         },
         {
           "month": 72,
-          "summary": "Established permanent maintenance bay at Iron Mesa Fuel & Rig Plaza."
+          "note": "Established permanent maintenance bay at Iron Mesa Fuel & Rig Plaza."
         }
       ]
     },
@@ -2222,7 +2249,7 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "vehicleKey": "v-semi-tank-d80",
         "role": "driver",
-        "nickname": "Fuel Vault",
+        "nickname": "Red Cask",
         "condition": "Reinforced",
         "notes": "Crossroads Refinery-40 armored tanker semi-trailer used for priority fuel contracts."
       },
@@ -2266,14 +2293,14 @@ export const DELUXE_DRIVERS = deepFreeze([
       "max": 6
     },
     "campaign": {
-      "general": 10,
+      "general": 15,
       "funds": 64000,
       "prestige": 40,
       "months": 82,
       "skillPoints": [
         {
           "key": "helicopterPilot",
-          "points": 10
+          "points": 5
         }
       ],
       "skills": [
@@ -2301,19 +2328,19 @@ export const DELUXE_DRIVERS = deepFreeze([
       "log": [
         {
           "month": 20,
-          "summary": "Completed Kestrel Rotorcraft heavy-lift qualification at High Mesa Field."
+          "note": "Completed Kestrel Rotorcraft heavy-lift qualification at High Mesa Field."
         },
         {
           "month": 47,
-          "summary": "Flew three consecutive dust-off sorties out of Heliport Supply Depot under heavy fire."
+          "note": "Flew three consecutive dust-off sorties out of Heliport Supply Depot under heavy fire."
         },
         {
           "month": 65,
-          "summary": "Executed zero-visibility night extraction near Fort Redoubt Checkpoint."
+          "note": "Executed zero-visibility night extraction near Fort Redoubt Checkpoint."
         },
         {
           "month": 80,
-          "summary": "Acquired personal Kestrel Nomad Air for low-signature ground-to-air insertion."
+          "note": "Acquired personal Kestrel Nomad Air for low-signature ground-to-air insertion."
         }
       ]
     },
@@ -2357,7 +2384,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Kestrel Nomad Air used when a mission calls for a quiet highway approach and a vertical exit."
       }
     ],
-    "backstory": "Malcolm Tate logged nearly seven years flying medical dust-offs and special-operations airlifts out of High Mesa Field before going independent. His steady nerve during sandstorm landings at Heliport Supply Depot built a reputation worth forty prestige and a reserve fund few ground aces ever match.\n\nIn the air he hugs ridge lines and power corridors to deny long-range locks, dropping into tight landing zones just long enough to load casualties or deploy strike teams. Trained as a field paramedic, he insists on bringing every passenger back alive.\n\nA distress beacon just pinged inside Alkali Flats & Sinkholes, and Malcolm needs gunners willing to ride Heavy Lift Six into an active ambush."
+    "backstory": "Malcolm Tate flew extraction runs for Sentinel Fleet Systems long enough to earn his own callsign across every tower from Heliport Supply Depot to Proving Grounds Motor Pool. Quiet, exacting, and lethal with a heavy transport rotor, he holds an air-to-ground calm few pilots ever match.\n\nIn the air he hugs ridge lines and power corridors to deny long-range locks, dropping into tight landing zones just long enough to load casualties or deploy strike teams. A Fort Redoubt Checkpoint defector just offered double fee for a single-pass night exfiltration out of an active proving-ground motor pool, and Malcolm needs door gunners aboard Heavy Lift Six."
   },
   {
     "key": "d-ace-yvette-delgado",
@@ -2413,19 +2440,19 @@ export const DELUXE_DRIVERS = deepFreeze([
       "log": [
         {
           "month": 12,
-          "summary": "Topped Iron Ridge proving-course leaderboard on a Cairn heavy chassis."
+          "note": "Topped Iron Ridge proving-course leaderboard on a Cairn heavy chassis."
         },
         {
           "month": 29,
-          "summary": "Led a three-cycle mercenary picket that broke a highway blockade in Dry Wash Badlands."
+          "note": "Led a three-cycle mercenary picket that broke a highway blockade in Dry Wash Badlands."
         },
         {
           "month": 44,
-          "summary": "Won back-to-back Division 10 contracts inside Split-Deck Oval."
+          "note": "Won back-to-back Division 10 contracts inside Split-Deck Oval."
         },
         {
           "month": 56,
-          "summary": "Signed independent fast-response retainer covering Crossroads Oasis Compound."
+          "note": "Signed independent fast-response retainer covering Crossroads Oasis Compound."
         }
       ]
     },
@@ -2451,9 +2478,9 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "vehicleKey": "v-cyc-heavy-d15",
         "role": "driver",
-        "nickname": "Iron Wasp",
+        "nickname": "Black Spur",
         "condition": "Combat-tuned",
-        "notes": "Cairn Breakwall heavy escort cycle tuned for razor-tight flanking maneuvers and high-speed pursuit."
+        "notes": "Cairn Breakwall heavy cycle fitted with an armored heavy sidecar rig, tuned for razor-tight flanking maneuvers and high-speed pursuit."
       },
       {
         "vehicleKey": "v-trk-med-d10",
@@ -2495,14 +2522,14 @@ export const DELUXE_DRIVERS = deepFreeze([
       "max": 6
     },
     "campaign": {
-      "general": 15,
+      "general": 20,
       "funds": 71000,
       "prestige": 41,
       "months": 88,
       "skillPoints": [
         {
           "key": "gunnery",
-          "points": 10
+          "points": 5
         }
       ],
       "skills": [
@@ -2530,19 +2557,19 @@ export const DELUXE_DRIVERS = deepFreeze([
       "log": [
         {
           "month": 22,
-          "summary": "Certified as lead live-fire test gunner at Proving Grounds Motor Pool."
+          "note": "Certified as lead live-fire test gunner at Proving Grounds Motor Pool."
         },
         {
           "month": 49,
-          "summary": "Completed Capital Depot acceptance trials for the Sentinel Bulwark-40 platform."
+          "note": "Completed Capital Depot acceptance trials for the Sentinel Bulwark-40 platform."
         },
         {
           "month": 71,
-          "summary": "Repelled an Interstate Overpass Ambush from the turret of a Highline Flagship 40."
+          "note": "Repelled an Interstate Overpass Ambush from the turret of a Highline Flagship 40."
         },
         {
           "month": 86,
-          "summary": "Retired from salaried test roster to consult on unlimited-class defense contracts."
+          "note": "Retired from salaried test roster to consult on unlimited-class defense contracts."
         }
       ]
     },
@@ -2575,7 +2602,7 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "vehicleKey": "v-10w-tipper-d60",
         "role": "gunner",
-        "nickname": "Gravel Sledge",
+        "nickname": "Quarry Bin",
         "condition": "Live-fire calibrated",
         "notes": "Crossroads Quarry Tipper ten-wheeler assigned to perimeter defense and range ballistics trials."
       },

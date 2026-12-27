@@ -56,7 +56,26 @@ test("DELUXE_DRIVERS matches canonical 25-driver roster with unique handles and 
     handles.add(hKey);
     assert(!("portraitPrompt" in driver), `${driver.key} must not ship scratch portraitPrompt`);
     assert(driver.campaign.skills.some(s => s.key === "running"), `${driver.key} should list explicit running skill`);
+    assert.equal(driver.health.value, 3, `${driver.key} health.value`);
+    assert.equal(driver.health.max, 3, `${driver.key} health.max`);
+    assert(Array.isArray(driver.campaign.log) && driver.campaign.log.length > 0, `${driver.key} missing campaign.log`);
+    for (const logEntry of driver.campaign.log) {
+      assert(logEntry && typeof logEntry === "object" && !Array.isArray(logEntry), `${driver.key} campaign.log entry must be a plain object`);
+      assert(Number.isInteger(logEntry.month) && logEntry.month >= 1 && logEntry.month <= driver.campaign.months, `${driver.key} invalid log month ${logEntry.month}`);
+      assert(typeof logEntry.note === "string" && logEntry.note.trim().length > 0, `${driver.key} campaign.log entry missing non-empty note`);
+      assert(!("summary" in logEntry), `${driver.key} campaign.log must use note, not summary`);
+    }
+    for (const gear of driver.personalGear) {
+      if (gear.quantity !== undefined) {
+        assert(Number.isInteger(gear.quantity) && gear.quantity >= 1, `${driver.key} invalid quantity for ${gear.preset}`);
+      }
+    }
+    if (driver.personalGear.some(g => g.preset === "grenadeLauncher")) {
+      const legalGrenades = new Set(["blastGrenade", "irritantGrenade", "smokeGrenade", "concussionGrenade", "paintGrenade"]);
+      assert(driver.personalGear.some(g => legalGrenades.has(g.preset)), `${driver.key} grenadeLauncher requires paired legal grenade`);
+    }
     for (const inv of driver.carInventory) {
+      assert(["driver", "gunner"].includes(inv.role), `${driver.key}/${inv.vehicleKey} invalid role "${inv.role}"`);
       assert(typeof inv.nickname === "string" && inv.nickname.trim().length > 0, `${driver.key}/${inv.vehicleKey} missing nickname`);
       const nKey = inv.nickname.toLowerCase();
       assert(!nicknames.has(nKey), `duplicate vehicle nickname "${inv.nickname}" on ${driver.key}/${inv.vehicleKey}`);
