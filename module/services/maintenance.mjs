@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {frozenBody} from "../rules/body-freezer.mjs";
+import {plantItem,plantItemPrice,plantServiceRefusal} from "../rules/second-plant.mjs";
 import {fittedFeed,sharedReload} from "../rules/shared-magazine.mjs";
 import {retainedFittings} from "../rules/vehicle-mounts.mjs";
 import {reloadRefusal,reloadedRounds,roundSelectors,ROUND_SELECTOR} from "../rules/mixed-loads.mjs";
@@ -121,6 +122,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(item?.system.guardFake&&["repair","juryRig"].some(mend=>mend===action))throw new Error("A decoy has nothing to repair; take it off and fit a new one.");
   // A fired ejection seat's blown roof panel must be replaced ($300) before salvaging the seat (Compendium p. 85).
   if(item?.system.kind==="ejectionSeat"&&item.system.ejectionState?.spent===true&&action==="salvage")throw new Error("Replace the spent ejection seat rocket and breakaway roof panel ($300) before salvaging.");
+  if(item&&plantItem(item)&&action==="salvage"){const refusal=plantServiceRefusal(actor.items.contents);if(refusal)throw new Error(refusal);}
   if(item&&frozenBody(item)&&action==="salvage")throw new Error(`Take the body out of ${item.name} first.`);
   if(armor&&action!=="repair")throw new Error("Armor supports repair only.");
   const guardResource=guardLayer==="metal"?"guardMetal":"guardArmor";
@@ -167,7 +169,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
     if(funds()<cost)throw new Error(`Repair parts require $${cost} from the vehicle's service funds.`);
   } else if(action==="repair") {
     if(item&&(item.system.quantity??1)!==1)throw new Error("Split grouped components into individual records before repairing them.");
-    const originalCost=armor?0:item.system.kind==="plant"?plantPrice(actor.system.design.plant,actor.system.design.engineMods??[]):fuelTankItem(item)?fuelTankPrice(item):item.system.cost+(item.type==="weapon"?retainedFittings(item.system).cost:0)+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0)+roundSelectors(item.system)*ROUND_SELECTOR.cost;
+    const originalCost=armor?0:plantItem(item)?plantItemPrice(item,plantPrice(actor.system.design.plant,actor.system.design.engineMods??[])):fuelTankItem(item)?fuelTankPrice(item):item.system.cost+(item.type==="weapon"?retainedFittings(item.system).cost:0)+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0)+roundSelectors(item.system)*ROUND_SELECTOR.cost;
     const armorType=guardTarget?item.system.armorType:actor.system.design.armorType;
     const armorMultiplier=facing?facing.multiplier:guardLayer==="metal"?metalRepairMultiplier(sectionMetalFinish(actor.system.design,"body")):ARMOR_REPAIR_MULTIPLIERS[armorType];
     // A fuel tank's point costs a tenth of the empty tank's price (Dueltrack p. 9), not the general repair price; a shop

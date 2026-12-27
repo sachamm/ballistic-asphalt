@@ -40,6 +40,7 @@ import {movementAvailabilityContext} from "./movement-availability.mjs";
 import {controllerId,substituteOf,takeControlView} from "../rules/substitute-driver.mjs";
 import {driverSwitch,secondDriver,secondDriverId} from "../rules/second-driver.mjs";
 import {bodyFreezerPanel} from "../services/body-freezer.mjs";
+import {secondPlantPanel} from "../services/second-plant.mjs";
 import {maneuverCommandContext} from "./maneuver-availability.mjs";
 import {actionReportView,actionFeedbackText} from "./action-feedback.mjs";
 import {ATTACK_NUMBERS,attackNumberGroup,attackNumberKeys,attackNumberError,grenadeActionLabels,PERSONAL_INJURY_DEFAULT,PERSONAL_INJURY_KINDS,personalInjuryKindView} from "./attack-inputs.mjs";
@@ -87,7 +88,8 @@ import {phaseEndRecoveryControls,phaseEndInProgress} from "../services/debris-pr
 import {phaseStatusContext,phaseStatusSignature} from "./phase-status.mjs";
 import {rubbleChoices,CHOOSE_RUBBLE,RUBBLE_SIDESWIPE_SIDE,STATIONARY_RUBBLE} from "../rules/rubble-vehicles.mjs";
 import {fixedObstacleChoices,ditchFallChoices,STATIONARY_DITCH,CHOOSE_DITCH,CHOOSE_OBSTACLE,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
-import { BODIES, PLANTS, FACINGS,installedPlantType,PLASTIC_CORE_SOURCE,builtDriverSide,fixedDriverSide } from "../rules/construction.mjs";
+import { BODIES, FACINGS,installedPlantType,PLASTIC_CORE_SOURCE,builtDriverSide,fixedDriverSide } from "../rules/construction.mjs";
+import {PLANTS} from "../rules/power-plants.mjs";
 import {ARMOR,RADAR_PROOF_SOURCE,offeredArmorTypes} from "../rules/armor-types.mjs";
 import {LONG_FACINGS,TRUCK_FACINGS,bodyFacings,facingLabel,isLongBody,isTruckBody,placeLabel} from "../rules/armor-locations.mjs";
 import {isCorner,cornerLabel} from "../rules/corner-mounts.mjs";
@@ -720,6 +722,8 @@ function recordSheet(Base) {
         jettisonSidecar: function() {return this._command("jettisonSidecar",{person:this._input("firer")});},
         cycleBladePass: function() {return this._command("cycleBladePass",{targetUuid:game.user.targets.first()?.document.uuid});},
         switchDriver: function(event,target) {return this._command("switchDriver",{person:target.dataset.person});},
+        switchPlant: function() {return this._command("switchPlant",{person:this._input("firer")});},
+        feedElectronics: function(event,target) {return this._command("feedElectronics",{on:target.dataset.on==="true"});},
         freezeBody: function(event,target) {return this._command("freezeBody",{itemId:target.dataset.itemId,person:target.closest("li").querySelector("[data-body]")?.value??""});},
         thawBody: function(event,target) {return this._command("thawBody",{itemId:target.dataset.itemId});},
         assignSecondDriver: function(event,target) {return this._command("assignSecondDriver",{itemId:target.dataset.itemId,person:target.closest("section").querySelector("[data-second-driver]")?.value??""});},
@@ -2600,6 +2604,7 @@ function recordSheet(Base) {
         targeting:vehicle&&inspector?targetingView(document):null,softwareRows:vehicle&&inspector?softwareRows(document,state):[],surgeRows:vehicle&&inspector?document.items.contents.filter(surgeHeld).map(item=>({name:item.name,points:item.system.surgeHeld})):[],computerGunnerRows:vehicle&&inspector?computerGunnerRows(document,state):[],
         secondDriver:vehicle&&inspector?secondDriverPanel(document):null,
         bodyFreezer:vehicle&&inspector?bodyFreezerPanel(document):null,
+        secondPlant:vehicle&&inspector?secondPlantPanel(document):null,
         gunnerTurrets:vehicle&&inspector?document.items?.filter(item=>item.system.kind==="turret"&&item.system.manned===true&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,gunner:game.actors.get((document.system.crew??[]).find(member=>member.role==="gunner"&&member.actorId===item.system.assignedCrew)?.actorId)?.name??"No gunner",people:[{value:"",label:"No gunner",selected:!item.system.assignedCrew},...(document.system.crew??[]).filter(member=>member.role==="gunner").map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))]}))??[]:[],
         safetySeats:document.items?.filter(item=>item.system.kind==="safetySeat"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,harness:item.system.seatHarness,occupant:game.actors.get(item.system.assignedCrew)?.name??"Unassigned",people:(document.system.crew??[]).map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))}))??[],
         ejectionSeats:vehicle&&inspector?document.items?.filter(ejectionSeatItem).map(item=>{

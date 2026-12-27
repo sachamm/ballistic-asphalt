@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import {GAS_ENGINES,FUEL_TANKS,ENGINE_MODS,ENGINE_FAULTS,NITROUS,LASER_BATTERY,isGasEngine,gasEngineSize,tankSpaces,fuelTank,gasEngine,gasPerformance,mileage,range,
   tankDamage,tankBreaches,engineFireChance,tankFireChance,gasExtinguisherChance,gasExplosionChance,engineFaultModifier,engineFault,seizeCheck,transmissionLoss,
   ENGINE_HIT_FIRE_MODIFIER,TANK_BREACH_FIRE_MODIFIER,FUEL_FAULT_FIRE_CHANCE} from "../module/rules/gasoline.mjs";
-import {PLANTS,performance} from "../module/rules/construction.mjs";
+import {performance} from "../module/rules/construction.mjs";
+import {PLANTS} from "../module/rules/power-plants.mjs";
 
 test("the engine table has the thirteen printed rows",()=>{
   assert.deepEqual(GAS_ENGINES,{

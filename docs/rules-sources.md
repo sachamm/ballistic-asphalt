@@ -17211,3 +17211,29 @@ $15,000, 150 lb, 4 spaces, 8 DP. It needs that book allowed in the world, and ho
 - When a unit with a body in it is destroyed, the vehicle's sheet says that the body is no longer kept frozen.
 
 **Not built.** Bringing the person back. The page names a clinic's service for that but gives no rule, price or roll.
+
+## Second power plant (Deluxe, 1985, p. 30; issue #27)
+
+A car, pickup, van, camper or trike can carry a second electric power plant of any type its family takes, at that
+type's table price, weight, spaces and DP. It needs that book allowed in the world. In a cargo area it costs $500 more,
+weighs 200 lb more and takes 4 more spaces, all of them cargo spaces. The rules are in
+`module/rules/second-plant.mjs`; changing over is in `module/services/second-plant.mjs`.
+
+- One plant runs at a time and power factors are never added together. Acceleration and top speed follow from the
+  plant that is running.
+- Each plant has its own charge and DP. Changing over keeps what the other had left.
+- The idle plant can instead be set to feed the lasers and other electronics. They draw on it first, then on the
+  running one.
+
+**Our readings.**
+- The page names no action for changing over. During an encounter it is a firing action for the driver or a gunner,
+  and it is free between encounters. What the idle plant feeds is set between encounters.
+- Both plants share the power plant compartment and are hit there. One in the cargo area is hit with the cargo.
+- A part that needs a working power plant keeps working while either plant does.
+- Only the running plant is recharged and gives the vehicle its range. Change over to charge the other.
+- While the running plant is drowned out, the vehicle cannot change over.
+- A mechanic takes either plant out only while the vehicle's own is running, because the design names that one.
+- One second plant is the limit. It does not go with a gas engine, extra or high-output power cells, or acceleration
+  capacitors, whose prices and effects are all set for one plant.
+
+**Not built.** A second plant in a cycle, an oversized vehicle, a trailer, a boat, a hovercraft or a helicopter.

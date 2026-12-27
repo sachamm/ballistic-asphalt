@@ -11,7 +11,8 @@ globalThis.foundry={applications:{api:{HandlebarsApplicationMixin:Base=>Base},sh
   abstract:{TypeDataModel:class {}},data:{fields:Object.fromEntries(["NumberField","StringField","SchemaField","ArrayField","BooleanField","ObjectField","AnyField"].map(name=>[name,Field]))},utils:{}};
 const {BallisticActorSheet}=await import("../module/sheets/record-sheet.mjs");
 const {resetGameplay,driver,vehicle,command}=await import("./support/gameplay-fixture.mjs");
-const {PLANTS,TIRES}=await import("../module/rules/construction.mjs");
+const {TIRES}=await import("../module/rules/construction.mjs");
+const {PLANTS}=await import("../module/rules/power-plants.mjs");
 const {INSTALLABLE_PRESETS,PRESETS,searchEquipment}=await import("../module/data/equipment.mjs");
 const {PERSONAL_PRESETS}=await import("../module/data/personal-equipment.mjs");
 const {buyListOrder}=await import("../module/rules/buy-list.mjs");

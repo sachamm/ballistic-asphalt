@@ -3,7 +3,8 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,command,owner} from "./support/gameplay-fixture.mjs";
-import {construction,isPlantKey,plantPrice,PLANTS} from "../module/rules/construction.mjs";
+import {construction,isPlantKey,plantPrice} from "../module/rules/construction.mjs";
+import {PLANTS} from "../module/rules/power-plants.mjs";
 import {beamBatteryPart,fuelTankPart,gasEngineOf,gasPerformance,tankState} from "../module/rules/gasoline.mjs";
 import {validSource} from "../module/rules/publications.mjs";
 beforeEach(resetGameplay);

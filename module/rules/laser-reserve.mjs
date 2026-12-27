@@ -3,19 +3,23 @@
 // Each optional battery carries its own charge through service and refits.
 import {gasEngineOf,isGasEngine,LASER_BATTERY} from "./gasoline.mjs";
 import {installedWorking} from "./equipment.mjs";
+import {IDLE_PLANT,feedingPlant} from "./second-plant.mjs";
 
 export const RESERVE_KIND="electricLaserBattery";
 export const reserveItem=item=>(item.system??item).kind===RESERVE_KIND;
 const installed=item=>item?.system&&reserveItem(item)&&item.system.location!=="cargo"&&!item.system.onSidecar&&
   (item.system.quantity??1)===1;
-export const reserveCharge=item=>Math.max(0,Math.min(LASER_BATTERY.powerUnits,Math.floor(item.system.power?.value??0)));
+// An idle second power plant can feed the same uses from its own charge (Deluxe 1985 p. 30).
+const idle=item=>(item.system??item).kind===IDLE_PLANT;
+export const reserveCharge=item=>Math.max(0,Math.min(idle(item)?Math.max(0,item.system.power?.max??0):LASER_BATTERY.powerUnits,Math.floor(item.system.power?.value??0)));
 // A stable draw and display order on every client, even after an inventory sort.
 const id=item=>item.id??item._id;
 export const reserveOrder=(a,b)=>id(a)<id(b)?-1:id(a)>id(b)?1:0;
 export const workingReserves=(vehicle,items)=>{
-  const fitted=items.filter(item=>installed(item)&&item.system.durability?.value>0);
+  const feeding=feedingPlant(items),fitted=items.filter(item=>item===feeding||installed(item)&&item.system.durability?.value>0);
   if(!fitted.length||isGasEngine(vehicle.design?.plant)||gasEngineOf(items)||!installedWorking(items,"plant"))return [];
-  return fitted.sort(reserveOrder);
+  // Batteries first; the idle plant gives what they cannot.
+  return fitted.sort((a,b)=>idle(a)-idle(b)||reserveOrder(a,b));
 };
 export const reservePower=(vehicle,items)=>workingReserves(vehicle,items).reduce((sum,item)=>sum+reserveCharge(item),0);
 export const electronicsPower=(vehicle,items)=>(vehicle?.power?.value??0)+reservePower(vehicle,items);

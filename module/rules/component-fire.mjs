@@ -4,7 +4,7 @@ import {die} from "./validation.mjs";
 import {gasEngineItem} from "./gasoline.mjs";
 import {fireInsulated} from "./fire-insulation.mjs";
 
-export const FIRE_PRONE_KINDS=["plant","flame","burningOil"];
+export const FIRE_PRONE_KINDS=["plant","reservePlant","flame","burningOil"];
 export const COMPONENT_FIRE_CHANCE=2;
 export const HOT_COMPONENT_FIRE_CHANCE=4;
 

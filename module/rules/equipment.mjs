@@ -157,9 +157,11 @@ export function planSeatAssignment(items,crew,design,{itemId:seatId,person,harne
   return {seat,update:{"system.assignedCrew":person,"system.seatHarness":harness}};
 }
 
+// A power plant, running or idle (second-plant.mjs).
+const PLANT_KINDS=["plant","reservePlant"];
 // The working parts lost because every fitted power plant is destroyed (a surge protector saves them: surge-protector.mjs).
 export function plantDependentLosses(items) {
-  const installed=items.filter(item=>item.system.location!=="cargo"),plants=installed.filter(item=>item.system.kind==="plant");
+  const installed=items.filter(item=>item.system.location!=="cargo"),plants=installed.filter(item=>PLANT_KINDS.includes(item.system.kind));
   if(!plants.length||!plants.every(item=>item.system.durability.value<=0))return [];
   return installed.filter(item=>item.system.durability.value>0&&(item.system.requiresPlant||item.system.kind==="extinguisher"||item.system.kind==="laserBattery")).map(item=>itemId(item));
 }
@@ -171,7 +173,7 @@ export function facingDependentLosses(items,{frontArmorLost=false,rearArmorLost=
   return items.filter(item=>item.system.location!=="cargo"&&(item.system.durability.value>0||(item.system.surgeHeld??0)>0)&&((frontArmorLost&&(RAM_FACE_KINDS.includes(item.system.kind)||item.system.kind==="brushcutter"))||spikesLost(item))).map(item=>itemId(item));
 }
 export function dependentDestructions(items,{frontArmorLost=false,rearArmorLost=false}={}) {
-  const installed=items.filter(item=>item.system.location!=="cargo"),plants=installed.filter(item=>item.system.kind==="plant");
+  const installed=items.filter(item=>item.system.location!=="cargo"),plants=installed.filter(item=>PLANT_KINDS.includes(item.system.kind));
   const plantLost=plants.length>0&&plants.every(item=>item.system.durability.value<=0);
   const spikesLost=item=>item.system.kind==="bumperSpikes"&&((frontArmorLost&&item.system.mount==="front")||(rearArmorLost&&item.system.mount==="rear"));
   return installed.filter(item=>item.system.durability.value>0&&((plantLost&&(item.system.requiresPlant||item.system.kind==="extinguisher"||item.system.kind==="laserBattery"))||(frontArmorLost&&(RAM_FACE_KINDS.includes(item.system.kind)||item.system.kind==="brushcutter"))||spikesLost(item))).map(item=>itemId(item));

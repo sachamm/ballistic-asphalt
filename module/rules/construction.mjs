@@ -18,6 +18,8 @@ import {wheelguardConstruction,wheelguardPair,guardPlacementErrors} from "./whee
 import {HUB_KIND,hubConstruction,hubErrors,isMetalHub} from "./armored-hubs.mjs";
 import {secondDriverErrors} from "./second-driver.mjs";
 import {frozenBodyWeight} from "./body-freezer.mjs";
+import {PLANTS} from "./power-plants.mjs";
+import {CARGO_PLANT,plantUnits,secondPlantErrors} from "./second-plant.mjs";
 import {turretFrame} from "./sidecar-turrets.mjs";
 import {rocketPlatform,bodyPlatformCapacity,platformRocket,GUNNER_TURRET,BACK_TURRET,TURRET_MOUNTS,isTurretMount,laserTurretErrors,turretPlace} from "./turrets.mjs";
 import {boostedPlantCost,boostedPower,builtBoosters,BOOSTERS_LOCKED,builtCells,cellsPlant,cellsCapacity,CELLS_LOCKED,builtHighOutput,highOutputPlant,HIGH_OUTPUT_FAMILY,HIGH_OUTPUT_LOCKED} from "./plant-boosters.mjs";
@@ -120,11 +122,6 @@ if(BOATS_OFFERED) {
 if(HOVERCRAFT_OFFERED)for(const body of Object.keys(HOVER_BODIES))BODIES[body]=hoverBodyRow(body);
 // Helicopters (Compendium 1990 pp. 72-74); see HELICOPTERS_OFFERED.
 if(HELICOPTERS_OFFERED)for(const body of Object.keys(HELICOPTER_BODIES))BODIES[body]=helicopterBodyRow(body);
-export const PLANTS = {
-  car1: [500,500,3,5,800], car2: [1000,700,4,8,1400], car3: [2000,900,5,10,2000],
-  car4: [3000,1100,6,12,2600], car5: [6000,1000,6,12,3000], car6: [12000,2000,8,15,6700],
-  cycle1: [500,100,1,2,400], cycle2: [1000,150,1,3,600], cycle3: [1500,175,2,4,800], cycle4: [2000,200,2,5,1000], cycle5: [3000,250,3,6,1200]
-};
 // Racing slicks (Compendium 1990 p. 54): the factors on price and weight, the added DP and the handling bonus.
 export const SLICK=Object.freeze({cost:4,weight:2,dp:1,handling:2});
 export const SLICK_ALONE="A racing slick cannot also be a radial or an off-road tire.";
@@ -374,6 +371,7 @@ export function construction(options) {
     (vehicleFamily(body)!=="boat"||(item.system??item).mount!=="rear")))errors.push("Fit a floating decoy at a boat's stern.");
   errors.push(...laserTurretErrors(options.items??[],body,{turretSidecar:Boolean(turretFrame(options.sidecar))}));
   errors.push(...secondDriverErrors(options.items??[],options));
+  errors.push(...secondPlantErrors(options.items??[],{...options,body,cargoSpaces:BODIES[body]?.[4]??0,capacitors:capacitorsFitted(options.items??[])}));
   errors.push(...bombLoad(body,options.items??[]).errors);
   errors.push(...chuteErrors(options),...foilErrors(body,options.items??[]));
   errors.push(...crewSealErrors(options.items??[],body));
@@ -398,7 +396,7 @@ export function construction(options) {
   return stats;
 }
 
-function vehicleConstruction({ lowTech = false, cabExtension = 0, camperShell = false, bed = "", cabDoors = false, bedBox = false, bedBoxArmor = {}, bedBoxMetal = {}, trailerConversion = "", hitch = "", hitchRelease = "", hitchArmor = 0, towedWeight = 0, towedTireMismatch = false, trailerFrontWheels = 0, kingpin = "standard", fifthWheelGuard = 0, sleeperAreas = 0, wheelRamps = false, assaultRamp = false, emergencyPlate = false, windjammer = false, windjammerArmor = 0, windjammerRetract = false, coupledRig = false, boatTop = "none", boatDeck = false, propellers = null, jetDrive = false, hydrofoils = false, metalHydrofoils = false, twinHull = false, externalKeel = false, weightedKeel = false, oars = 0, thrustFans = 3, turbofans = false, skirtType = "standard", skirts = null, skirtFireproof = false, skirtGuards = [], fanArmor = [], fanArmorType = "plastic", verticalStabilizer = false, stowaway = false, cacr = false, extraMainBlades = 0, extraTailBlades = 0, improvedTail = false, weaponWingSize = 0, wingArmor = 0, maneuverFoils = 0, pontoons = false, retractableLandingGear = false, mainRotorArmor = 0, tailRotorArmor = 0, grasshopper = false, body = "midsize", chassis = "standard", suspension = "heavy", plant, enginePosition = "rear", tire = "resistant", rearTires, wheelTires=[], wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, luxuryPassengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, windShell = false, windShellArmor = 0, windShellState = {}, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+function vehicleConstruction({ lowTech = false, secondPlantRunning = "", cabExtension = 0, camperShell = false, bed = "", cabDoors = false, bedBox = false, bedBoxArmor = {}, bedBoxMetal = {}, trailerConversion = "", hitch = "", hitchRelease = "", hitchArmor = 0, towedWeight = 0, towedTireMismatch = false, trailerFrontWheels = 0, kingpin = "standard", fifthWheelGuard = 0, sleeperAreas = 0, wheelRamps = false, assaultRamp = false, emergencyPlate = false, windjammer = false, windjammerArmor = 0, windjammerRetract = false, coupledRig = false, boatTop = "none", boatDeck = false, propellers = null, jetDrive = false, hydrofoils = false, metalHydrofoils = false, twinHull = false, externalKeel = false, weightedKeel = false, oars = 0, thrustFans = 3, turbofans = false, skirtType = "standard", skirts = null, skirtFireproof = false, skirtGuards = [], fanArmor = [], fanArmorType = "plastic", verticalStabilizer = false, stowaway = false, cacr = false, extraMainBlades = 0, extraTailBlades = 0, improvedTail = false, weaponWingSize = 0, wingArmor = 0, maneuverFoils = 0, pontoons = false, retractableLandingGear = false, mainRotorArmor = 0, tailRotorArmor = 0, grasshopper = false, body = "midsize", chassis = "standard", suspension = "heavy", plant, enginePosition = "rear", tire = "resistant", rearTires, wheelTires=[], wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, luxuryPassengers = 0, tripodOperators = 0, mountedSpaces = {}, mountedAero = {}, mountedCutterRamplate = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, windShell = false, windShellArmor = 0, windShellState = {}, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body");
   if (isHelicopterBody(body)) {
     const heliPlant = plant === undefined ? helicopterDefaultPlant(body) : plant;
@@ -490,7 +488,9 @@ function vehicleConstruction({ lowTech = false, cabExtension = 0, camperShell = 
   const plantWeight = celled.weight + highOutput.weight, plantSpaces = celled.spaces, plantOwnDP = celled.dp + highOutput.dp;
   // Each surge capacitor in an electric vehicle adds a damage point to its plant (p. 51).
   const capacitors = carTrailer ? 0 : capacitorsFitted(items), plantDP = plantOwnDP + (gas ? 0 : capacitors * CAPACITOR.plantDp);
-  const plantCost = boostedPlantCost(barePlantCost, boosters) + highOutput.cost, power = boostedPower(barePower, boosters);
+  const plantCost = boostedPlantCost(barePlantCost, boosters) + highOutput.cost;
+  // While the second plant runs (Deluxe 1985 p. 30), the vehicle has that plant's power factors, charge and damage points. What each of the two weighs and costs does not change.
+  const second = secondPlantRunning ? PLANTS[secondPlantRunning] : null, power = second ? second[4] : boostedPower(barePower, boosters);
   const [loadMultiplier, chassisCost] = semiTrailer ? [1, 0] : {light:[0.9,-0.2],standard:[1,0],heavy:[1.1,0.5],extraHeavy:[1.2,1]}[chassis];
   const suspensionIndex = ["light", "improved", "heavy", "offroad"].indexOf(suspension);
   // A racing body's own suspension sets its handling class and is in its price. The design's suspension stays at
@@ -678,6 +678,7 @@ function vehicleConstruction({ lowTech = false, cabExtension = 0, camperShell = 
     const space = (cover.space + baseItemSpace) * count;
     // Cargo hung on a cargo rack is outside the body: the rack has its own eight spaces.
     if (data.location === "cargo") { if (!onRack(item) && !inCarrier(item)) cargoUsed += space; }
+    else if (data.location === CARGO_PLANT) cargoUsed += space;
     // A weapon in a pod is outside the body: it takes no interior space and none of a facing's share.
     // A turret's own item takes body space like any part; only a weapon inside a turret rides outside the body.
     else if(item.type==="weapon"&&data.sponson) {
@@ -1089,7 +1090,7 @@ function vehicleConstruction({ lowTech = false, cabExtension = 0, camperShell = 
   // A heavy-duty transmission (p. 89) lets the plant move twice the load, at a truck's fixed acceleration. The top
   // speed is still worked out from the plant's own power factors.
   if (!carTrailer && geared) stats.acceleration = transmissionAcceleration(power, perfWeight);
-  if (!carTrailer && !stats.acceleration) errors.push("Insufficient power to move the loaded vehicle.");
+  if (!carTrailer && !second && !stats.acceleration) errors.push("Insufficient power to move the loaded vehicle.");
   else if (engine) { if (!geared) stats.acceleration += engine.acceleration; stats.topSpeed += engine.topSpeed; }
   // High-output cells add 50 mph to the plant's top speed, before streamlining or pods change it.
   if (stats.acceleration) stats.topSpeed += highOutput.topSpeed;
@@ -1107,7 +1108,7 @@ function vehicleConstruction({ lowTech = false, cabExtension = 0, camperShell = 
   if (!carTrailer && slowTireChainsFitted(items)) stats.topSpeed = chainedTopSpeed(stats.topSpeed);
   const batteries=mainItems.filter(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0);
   const fullTrailer = semiTrailer && Number(trailerFrontWheels ?? 0) > 0;
-  return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, ...(converted?{camperShellCost}:{}), cost: Math.round(cost), fittedGearCost, maxLoad: semiTrailer ? 0 : Math.floor(load * loadMultiplier), spaces: usableSpaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, wheelProfiles, tireMismatch, tireDP, tireCost, tireWeight, wheels, plantDP, plantOwnDP, capacitors, power, ...(smallTrailer?{tongueDP:trailerTongueDP(body,chassis),trailerTireMismatch:tireMismatch}:{}), ...(!carTrailer&&!tractor&&hitch?{hitch:hitchSums}:{}), ...(oversized?{plantLoad}:{}), ...(tractor?{fifthWheelDP:FIFTH_WHEEL_DP,fifthWheelGuard:guardSums.points,windjammer:Boolean(windjammer),windjammerArmor:windjammer?windjammerArmor:0}:{}), ...(semiTrailer?{kingpin:kingpinSums.kingpin,fullTrailer,trailerFrontWheels:Number(trailerFrontWheels??0),landingLegDP:fullTrailer?0:LANDING_LEG_DP,emergencyPlate:Boolean(emergencyPlate),...(isSemiFlatbed(body)?{flatbedOverload:Math.max(0,usedSpaces+cargoUsed-usableSpaces)}:{})}:{}), ...(truck?{bedSpaces:cargoSpaces,bedFixed,bedOverload:bed==="open"?Math.max(0,cargoUsed-cargoSpaces):0}:{}), ...(grasshopperResult?{grasshopper:grasshopperResult}:{}), powerCapacity: carTrailer || gas ? batteries * LASER_BATTERY.powerUnits : grasshopper && heliPlant ? HELI_BATTERY_UNITS : cellsCapacity(small ? ownPlantDP * 25 : ownPlantSpaces * 50, boosters), ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };
+  return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, ...(converted?{camperShellCost}:{}), cost: Math.round(cost), fittedGearCost, maxLoad: semiTrailer ? 0 : Math.floor(load * loadMultiplier), spaces: usableSpaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, wheelProfiles, tireMismatch, tireDP, tireCost, tireWeight, wheels, plantDP: second ? second[3] : plantDP, plantOwnDP, capacitors, power, ...(smallTrailer?{tongueDP:trailerTongueDP(body,chassis),trailerTireMismatch:tireMismatch}:{}), ...(!carTrailer&&!tractor&&hitch?{hitch:hitchSums}:{}), ...(oversized?{plantLoad}:{}), ...(tractor?{fifthWheelDP:FIFTH_WHEEL_DP,fifthWheelGuard:guardSums.points,windjammer:Boolean(windjammer),windjammerArmor:windjammer?windjammerArmor:0}:{}), ...(semiTrailer?{kingpin:kingpinSums.kingpin,fullTrailer,trailerFrontWheels:Number(trailerFrontWheels??0),landingLegDP:fullTrailer?0:LANDING_LEG_DP,emergencyPlate:Boolean(emergencyPlate),...(isSemiFlatbed(body)?{flatbedOverload:Math.max(0,usedSpaces+cargoUsed-usableSpaces)}:{})}:{}), ...(truck?{bedSpaces:cargoSpaces,bedFixed,bedOverload:bed==="open"?Math.max(0,cargoUsed-cargoSpaces):0}:{}), ...(grasshopperResult?{grasshopper:grasshopperResult}:{}), powerCapacity: carTrailer || gas ? batteries * LASER_BATTERY.powerUnits : grasshopper && heliPlant ? HELI_BATTERY_UNITS : second ? plantUnits(secondPlantRunning, second) : cellsCapacity(small ? ownPlantDP * 25 : ownPlantSpaces * 50, boosters), ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };
 }
 
 // Boats and personal watercraft construction integration (Compendium 1990 pp. 65-68; gated behind BOATS_OFFERED).

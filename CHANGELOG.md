@@ -113,6 +113,8 @@
     speed or handling.
   - Luxury seats in a minibus (Deluxe p. 38), with or without Truck Stop.
   - A body-freezing unit (Vehicle Guide 2 p. 56) carries one dead person.
+  - A second electric power plant (Deluxe p. 30), beside the first or in the
+    cargo area. Change over when one runs down, or let it feed the lasers.
 
 - Mounts and fittings from the 1990 Compendium (`#27`):
   - Metal hubs (p. 85): on a vehicle with metal armor, up to two points of

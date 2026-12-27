@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The names a player reads for a design's power plant and tire type, from the language file. The keys are what a
 // record saves; one with no name in the language file is shown as it is.
-import {PLANTS} from "../rules/construction.mjs";
+import {PLANTS} from "../rules/power-plants.mjs";
 
 function label(group,key) {
   const path=`BA.${group}.${key}`,text=globalThis.game?.i18n?.localize?.(path);

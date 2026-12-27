@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {plantItem,plantItemPrice} from "./second-plant.mjs";
 import {fittedFeed,sharedReload} from "./shared-magazine.mjs";
 // Read-side explanation for the vehicle sheet's Campaign service command.
 // serviceBlocker runs the checks performService, inventoryService and
@@ -188,7 +189,7 @@ function componentChecks({action,target,items,system,mechanic,tools,venue="own",
     requireFunds(fundsRecord,partsCost,`Repair parts require $${partsCost} from the vehicle's service funds.`);
   } else if(action==="repair") {
     if(item&&(item.system.quantity??1)!==1)refuse("Split grouped components into individual records before repairing them.");
-    const originalCost=armor?0:item.system.kind==="plant"?plantPrice(system.design.plant,system.design.engineMods??[]):fuelTankItem(item)?fuelTankPrice(item):item.system.cost+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0)+roundSelectors(item.system)*ROUND_SELECTOR.cost;
+    const originalCost=armor?0:plantItem(item)?plantItemPrice(item,plantPrice(system.design.plant,system.design.engineMods??[])):fuelTankItem(item)?fuelTankPrice(item):item.system.cost+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0)+roundSelectors(item.system)*ROUND_SELECTOR.cost;
     const armorType=guardTarget?item.system.armorType:system.design.armorType;
     const armorMultiplier=facing?facing.multiplier:guardLayer==="metal"?metalRepairMultiplier(sectionMetalFinish(system.design,"body")):ARMOR_REPAIR_MULTIPLIERS[armorType];
     // The damage a surge capacitor did to its plant is repaired at half price (Compendium 1990 p. 51).

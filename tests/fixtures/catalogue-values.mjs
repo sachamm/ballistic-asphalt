@@ -473,6 +473,25 @@ export const VEHICLE_ENTRIES=[
     stealthCar:[6000,150,1,1],stealthCycle:[3000,75,1,1],
     tintedWindows:[500,0,0,1]
   }},
+  {publication:"deluxe-1985",page:30,rows:{
+    secondPlantCar1:[500,500,3,5],
+    cargoPlantCar1:[1000,700,7,5],
+    secondPlantCar2:[1000,700,4,8],
+    cargoPlantCar2:[1500,900,8,8],
+    secondPlantCar3:[2000,900,5,10],
+    cargoPlantCar3:[2500,1100,9,10],
+    secondPlantCar4:[3000,1100,6,12],
+    cargoPlantCar4:[3500,1300,10,12],
+    secondPlantCar5:[6000,1000,6,12],
+    cargoPlantCar5:[6500,1200,10,12],
+    secondPlantCar6:[12000,2000,8,15],
+    cargoPlantCar6:[12500,2200,12,15],
+    secondPlantCycle1:[500,100,1,2],
+    secondPlantCycle2:[1000,150,1,3],
+    secondPlantCycle3:[1500,175,2,4],
+    secondPlantCycle4:[2000,200,2,5],
+    secondPlantCycle5:[3000,250,3,6]
+  }},
   {publication:"deluxe-1985",page:32,rows:{
     lightTireChains:[0,0,0,1]
   }},
