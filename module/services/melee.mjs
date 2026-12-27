@@ -124,6 +124,7 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   const useBladeSkill=compendiumOn&&mode==="blade"&&isEdgedWeapon(held);
   const parryRequested=payload.parry===true;
   if(parryRequested) {
+    if(!user.isGM)throw new Error("Only the defender (via Blade parry) or the GM may trigger a parry.");
     requireAllowedSource("Blade parry",compendiumSkillSource("blade"),worldPublications());
     if(!person||mode!=="blade"||!isEdgedWeapon(held))throw new Error("Blade parry applies only to edged blade attacks against a person on foot.");
     if(!conscious(target.actor.system)||!controlsAvailable(target.actor.system))throw new Error("An incapacitated defender cannot parry.");
@@ -171,7 +172,8 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   }
   if(failure)console.warn("ballistic-asphalt | melee attack saved with an error",failure);
   if(amount>0) {
-    state.pending.push({actorUuid:target.actor.uuid,side,...(person&&hitFromFront(second,first)?{fromFront:true,vehicleEffect:mode==="blade"&&bladeTargetAllowed("vehicle",held)?"full":"none"}:{}),...(riderTarget?{weapon:true,rider:true}:{}),...(tire!==undefined?{tire,wheelDamage:true}:{}),amount,dice:result.dice,travelHeading:travelHeadingOf(target,target.actor.system.speed)});
+    const parryable=compendiumOn&&person&&mode==="blade"&&isEdgedWeapon(held)&&!parryResult;
+    state.pending.push({actorUuid:target.actor.uuid,side,...(person&&hitFromFront(second,first)?{fromFront:true,vehicleEffect:mode==="blade"&&bladeTargetAllowed("vehicle",held)?"full":"none"}:{}),...(parryable?{bladeParry:{attackerUuid:actor.uuid,attackerName:actor.name,margin:Math.max(0,(attack.total??required)-required),attempted:false}}:{}),...(riderTarget?{weapon:true,rider:true}:{}),...(tire!==undefined?{tire,wheelDamage:true}:{}),amount,dice:result.dice,travelHeading:travelHeadingOf(target,target.actor.system.speed)});
     try{await saveEncounter(state);}
     catch(error){const text=reason=>`${actor.name}: the melee attack is used, but its damage was not queued (${reason}). Do not attack again for it; the GM applies ${amount} damage to ${riderTarget?riderTarget.name:target.name??target.actor.name}${person||riderTarget?"":tire!==undefined?` (tire ${tire+1})`:` (${side})`} by hand.`;throw Object.assign(reasonedError(error,text),{committed:true});}
   }

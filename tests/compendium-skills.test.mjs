@@ -19,7 +19,8 @@ import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
 import {aquaticPanel} from "../module/services/aquatic-gear.mjs";
 import {fightAwards} from "../module/rules/fight-awards.mjs";
-import {resetGameplay,scene,driver,vehicle,token,command,phases,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
+import {execute,encounter,phaseKey} from "../module/services/gameplay.mjs";
+import {resetGameplay,scene,driver,vehicle,token,command,phases,owner,saved,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
 
 const BOOK=COMPENDIUM_PUBLICATION;
 const allow=(...books)=>{
@@ -187,14 +188,30 @@ test("Blade rules: to-hit bonus, Compendium sword, and parrying another blade at
   await command("finishPedestrianMove",defender);
 
   // Attack: 2d6 = 9, modifiers: +1 stationary firer, +1 stationary target, -3 pedestrian, +2 blade = +1 => total 10 vs 7 (margin 3)
-  // Defender parry: 2d6 = 8 + 3 blade - 3 margin = 8 >= 7 => parried! 0 damage queued.
-  sequenceRoll([[5,4],[4,4]]);
-  const melee=await command("meleeAttack",fencer,{targetUuid:defTok.uuid,mode:"blade",itemId:swordA.id,parry:true});
-  assert.match(melee,/"skill":2/);
-  assert.match(melee,/Parry 2d6 8 \(margin -3\), total 8: parried!/);
-  assert.match(melee,/0 damage queued/);
+  // Non-GM attacker cannot trigger defender's parry on meleeAttack
+  const asOwner=(action,actor,payload={})=>execute({action,actorUuid:actor.uuid,payload:{phase:phaseKey(encounter()),...payload}},owner);
+  fencer.testUserPermission=(user)=>user===owner||user.isGM;
+  await assert.rejects(asOwner("meleeAttack",fencer,{targetUuid:defTok.uuid,mode:"blade",itemId:swordA.id,parry:true}),/Only the defender/);
 
-  // Standalone bladeParry command
+  // Attack hits and queues a parryable blade hit; defender (not attacker!) parries and cancels the queued damage
+  sequenceRoll([[5,4],6]); // 2d6 = 9 (+1 mods = 10 vs 7, margin 3), damage die 6 (1d6-3 = 3 damage queued)
+  const melee=await command("meleeAttack",fencer,{targetUuid:defTok.uuid,mode:"blade",itemId:swordA.id});
+  assert.match(melee,/"skill":2/);
+  assert.equal(saved.pending.length,1);
+  assert.equal(saved.pending[0].bladeParry.margin,3);
+
+  // Attacker's owner cannot roll defender's bladeParry; defender's owner parries and cancels queued hit!
+  defender.testUserPermission=(user)=>user.isGM;
+  await assert.rejects(asOwner("bladeParry",defender),/Own the character record/);
+  defender.testUserPermission=(user)=>user===owner||user.isGM;
+  sequenceRoll([[4,4]]); // 8 + 3 blade - 3 margin = 8 >= 7 -> parried!
+  const parry=await asOwner("bladeParry",defender);
+  assert.match(parry,/parried — queued damage cancelled/);
+  assert.equal(saved.pending.length,0);
+  await phases(1);
+  assert.equal(defender.system.health.value,3,"parried blade attack dealt no damage at phase end");
+
+  // Standalone bladeParry command when no queued hit is pending
   sequenceRoll([[5,4]]);
   const standalone=await command("bladeParry",defender,{attackMargin:2});
   assert.match(standalone,/Blade parry \(attack margin -2\): 2d6 9, total 10; parried/);
@@ -224,7 +241,7 @@ test("Bodybuilding rules: repeating carry/DP/weight cycle matches printed +4 and
   await command("improveSkill",lifter,{skill:"bodybuilding"}); // +2
   await command("improveSkill",lifter,{skill:"bodybuilding"}); // +3
   const to4=await command("improveSkill",lifter,{skill:"bodybuilding"}); // +4
-  assert.match(to4,/max DP 5, body weight 175 lb, \+50 lb carry/);
+  assert.match(to4,/max DP 5, body weight 175 lb, \+50 lb alternate carry/);
   assert.equal(lifter.system.health.max,5);
   assert.equal(lifter.system.health.value,5);
 });
@@ -335,14 +352,98 @@ test("Full Swimming rules: speed tiers, water clothing GE, encumbrance sinking, 
   assert.equal(swimmer.system.waterExposure.drowning,true);
   await command("waterGear",swimmer,{job:"immersion",mode:"dry"});
 
-  // Deep-water movement without fins at 5 mph (phases 1 and 3/4 -> let's check step 1 in phase 1)
+  // Deep-water movement without fins at 5 mph, plus 90-degree turn enforcement and sinking refusal
   token(swimmer,150,200,0);
   waterRegion("River",8,200,0,400,600);
   canvas.scene=scene;
   await command("start");
   const swStep=await command("movePedestrian",swimmer,{dx:1,dy:0});
   assert.match(swStep,/swimming at 5 mph \(Compendium p\. 42\)/);
+  await command("finishPedestrianMove",swimmer);
+  await phases(1); // phase 2
+  await command("finishPedestrianMove",swimmer);
+  await phases(1); // phase 3: next 5 mph step; 180-deg turn West is refused, 90-deg turn South succeeds
+  await assert.rejects(command("movePedestrian",swimmer,{dx:-1,dy:0}),/up to 90 degrees/);
+  const swTurn=await command("movePedestrian",swimmer,{dx:0,dy:1});
+  assert.match(swTurn,/swimming at 5 mph/);
+  await command("finishPedestrianMove",swimmer);
+
+  // Sinking swimmer (too much GE) is refused entry into deep water, and triggers drowning at surface
+  await command("end");
+  const heavy=driver("Heavy");
+  heavy.system.campaign=campaignOf([{key:"swimming",level:0}]); // 2.5 mph base
+  game.actors.push(heavy);
+  await command("setupPersonal",heavy,{preset:"bodyArmor"});
+  await command("wearPersonalArmor",heavy,{itemId:heavy.items.at(-1).id}); // +2 water GE
+  await command("setupPersonal",heavy,{preset:"tools"}); // +6 GE -> total 8 water GE (-5 mph -> sinking!)
+  assert.equal(waterEncumbranceGE(heavy.system,heavy.items.contents),8);
+  assert.equal(waterClothingGE({bodyArmorType:"standard",bodyArmor:{value:3},wornArmor:"adg"},[{id:"adg",system:{divingSet:true}}]),0,"armored diving gear is not double-counted");
+  token(heavy,150,250,0);
+  await command("start");
+  await assert.rejects(command("movePedestrian",heavy,{dx:1,dy:0}),/Too encumbered to swim/);
+  await command("end");
+  await command("waterGear",heavy,{job:"immersion",mode:"surface"});
+  const sinkRep=await command("waterGear",heavy,{job:"time",seconds:5,weather:"calm"});
+  assert.match(sinkRep,/sinking/);
+  assert.equal(heavy.system.waterExposure.drowning,true);
+});
+
+test("tripod Archery + Acrobatics defense and premature/half/double Explosives mishaps",async()=>{
+  allow(BOOK,"dueltrack-1986");
+  const gunner=driver("Arbalist"),acrobat=driver("Tumbler");
+  gunner.system.campaign=campaignOf([{key:"archery",level:2}]);
+  acrobat.system.campaign=campaignOf([{key:"acrobatics",level:4}]);
+  game.actors.push(gunner,acrobat);
+  await command("setupPersonal",gunner,{preset:"avCrossbow"});
+  const avx=gunner.items.at(-1);
+  token(gunner,200,200,0);
+  const acroTok=token(acrobat,500,200,0);
+  canvas.scene=scene;
+  await command("start");
+  await command("pedestrianPace",acrobat,{pace:"stationary"});
+  await command("finishPedestrianMove",gunner);
+  await command("finishPedestrianMove",acrobat);
+  await command("changeTripod",gunner,{itemId:avx.id,mode:"laidDown"});
+  await phases(5);
+  await command("finishPedestrianMove",gunner);
+  await command("finishPedestrianMove",acrobat);
+  sequenceRoll([[5,5],[3,3]]);
+  const tripodShot=await command("fireTripod",gunner,{itemId:avx.id,targetUuid:acroTok.uuid});
+  assert.match(tripodShot,/"skill":2/);
+  assert.match(tripodShot,/"acrobatics":-2/);
+
+  // Premature detonation (mishap 2) and double-damage mishap (12) on emplaceExplosive
   await phases(1);
+  await command("end");
+  const sapper=driver("Blaster"),victim=driver("TargetPed");
+  sapper.system.campaign=campaignOf([{key:"explosives",level:0}]);
+  game.actors.push(sapper,victim);
+  await command("setupPersonal",sapper,{preset:"limpetMine"});
+  const mine1=sapper.items.at(-1);
+  await command("setupPersonal",sapper,{preset:"limpetMine"});
+  const mine2=sapper.items.at(-1);
+  token(sapper,200,300,0);
+  token(victim,225,300,0);
+  await command("start");
+  await command("pedestrianPace",victim,{pace:"stationary"});
+  await command("finishPedestrianMove",sapper);
+  await command("finishPedestrianMove",victim);
+
+  // Mishap 12 = double damage: 1d6=3 -> doubled to 6 damage!
+  sequenceRoll([[2,2],[6,6],3]); // fail check (4), mishap 12, later burst 3
+  const doublePlaced=await command("emplaceExplosive",sapper,{itemId:mine1.id,delay:1,explosivesCheck:true});
+  assert.match(doublePlaced,/double normal damage/);
+  await phases(5);
+  assert.equal(victim.system.health.value,3-6,"double damage mishap doubled 3 to 6");
+
+  // Mishap 2 = premature detonation immediately while setting it!
+  sapper.system.health.value=3;
+  await command("finishPedestrianMove",sapper);
+  sequenceRoll([[2,2],[1,1],4]); // fail check (4), mishap 2, immediate burst 4
+  const prem=await command("emplaceExplosive",sapper,{itemId:mine2.id,delay:5,explosivesCheck:true});
+  assert.match(prem,/Premature detonation/);
+  await phases(1);
+  assert.equal(sapper.system.health.value,3-4,"premature detonation injured sapper immediately");
 });
 
 test("Classic-only mode leaves skills hidden and Classic behavior unchanged",async()=>{

@@ -4232,7 +4232,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="maneuverHangGlider")return maneuverHangGlider(actor,payload,encounter(),user,{roll,scene:encounterScene(encounter())});
   if(action==="gliderTurbulence")return gliderTurbulence(actor,payload,encounter(),user,{roll});
   if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll,{onPftExplode:layDirectPftExplosionSmoke});
-  if(["startingSkills","recordCampaign","improveSkill","skillCheck","skillContest","bladeParry","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose})});
+  if(["startingSkills","recordCampaign","improveSkill","skillCheck","skillContest","bladeParry","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose}),saveEncounter});
   if(action==="dropCarriedHazard")return dropCarriedHazard(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,rollReport});
   if(action==="resolveStreetScenery")return resolveStreetScenery(actor,payload,encounter(),user,{roll,rollReport,saveEncounter,applyHazard:async(target,hazard)=>{const st=encounter(),tok=encounterCounters(target,st)[0]??null;const heading=tok?travelHeadingOf(tokenPose(tok).pose,target.system.speed):0;await applyControl(target,hazard,2,st,heading,{token:tok});}});
   owned(actor,user);

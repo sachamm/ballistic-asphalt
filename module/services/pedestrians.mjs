@@ -4,7 +4,7 @@ import {rubbleUnder,rubbleStepRefusal} from "../rules/pedestrian-rubble.mjs";
 import {pedestrianTerrainAt,waterStepEffect,ditchesLeft,ditchStepRefusal,climbStartRefusal,NO_HALF_STEP_LEFT,NO_SWIM_STEP_LEFT,NO_SKILL_SWIM_STEP_LEFT,HALF_SPEED_NOTE,SWIM_FINS_NOTE,SWIM_SKILL_NOTE,DITCH_CLIMB_PHASES} from "../rules/pedestrian-water.mjs";
 import {wornTank} from "../rules/aquatic-gear.mjs";
 import {wearsSwimFins,SWIM_FINS_SPEED} from "../rules/swim-fins.mjs";
-import {COMPENDIUM_PUBLICATION} from "../rules/compendium-skills.mjs";
+import {COMPENDIUM_PUBLICATION,swimTurnAllowed} from "../rules/compendium-skills.mjs";
 import {characterSwimProfile} from "./aquatic-gear.mjs";
 import {worldPublications} from "./publications.mjs";
 import {carriesPortableFlamethrower,PFT_HALF_SPEED_NOTE} from "../rules/anti-aircraft-pft.mjs";
@@ -145,6 +145,11 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   // Half speed doesn't apply to rubble's one square a turn, which is its own rate.
   const pft=carriesPortableFlamethrower(actor.items.contents);
   const swimming=Boolean(water.swimming)&&!rubble.length,swimSpeed=swimming?(water.swimSpeed??SWIM_FINS_SPEED):null;
+  if(swimming&&worldPublications().has(COMPENDIUM_PUBLICATION)&&data.lastStep?.swimming&&data.lastStep.encounter===state.id) {
+    const prevHeading=Math.atan2(data.lastStep.dx,-data.lastStep.dy)*180/Math.PI;
+    const nextHeading=Math.atan2(payload.dx,-payload.dy)*180/Math.PI;
+    if(!swimTurnAllowed(prevHeading,nextHeading))throw new Error("Swimmers can change direction up to 90 degrees per move (Compendium p. 42).");
+  }
   const halved=(water.halved||woods.length>0||pft)&&!rubble.length&&!swimming;
   const allowance=pedestrianAllowance(actor.system,state,{halved,swimSpeed});
   if(rubble.length) {
@@ -204,7 +209,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   const turnMoved=(sameTurn?data.turnMoved??0:0)+0.25;
   // The record and the counter are two documents. Each write is confirmed by reading it back, as for a vehicle's ordinary move (#98, #35): a counter
   // that does not move puts the record back, so nothing is spent and nothing below runs. The counter is compared within the Token's pixel rounding.
-  const priorRecord=foundry.utils.deepClone(data),nextRecord={...data,...(up?{climb:{...up,region:stood.id,name:stood.name}}:{}),...(rubble.length?{rubbleTurn:movementTurn}:{}),ditchClimb:null,...(bunker.length?{cover:"safe",bunker:bunker.join(", ")}:{}),movedPhase:pedestrianPhase(state),lastStep:{encounter:state.id,turn:state.turn,at:phaseStamp(state),dx:payload.dx,dy:payload.dy,...(rubble.length?{rubble:true}:{})},phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved,turnBudget:rubble.length?turnMoved:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system)/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path],...(fall?{prone:true,pace:"stationary",standingUntil:null,stoppedTurn:movementTurn}:{})};
+  const priorRecord=foundry.utils.deepClone(data),nextRecord={...data,...(up?{climb:{...up,region:stood.id,name:stood.name}}:{}),...(rubble.length?{rubbleTurn:movementTurn}:{}),ditchClimb:null,...(bunker.length?{cover:"safe",bunker:bunker.join(", ")}:{}),movedPhase:pedestrianPhase(state),lastStep:{encounter:state.id,turn:state.turn,at:phaseStamp(state),dx:payload.dx,dy:payload.dy,...(rubble.length?{rubble:true}:{}),...(swimming?{swimming:true}:{})},phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved,turnBudget:rubble.length?turnMoved:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system)/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path],...(fall?{prone:true,pace:"stationary",standingUntil:null,stoppedTurn:movementTurn}:{})};
   if(fall)Object.assign(nextRecord,fallRecord(state,fall.damage,"a fall"));
   if(drop?.climb)nextRecord.climb=drop.climb;
   if(ledge)nextRecord.climb=null;

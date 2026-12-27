@@ -56,7 +56,7 @@ export function climbTask(actor,given,user,gradeAt) {
   if(!task)throw new Error(`${reason} ${user.isGM?"Set one in the Region's terrain form, or choose a grade for this roll.":"The GM sets one on the map, or makes this roll with a grade."}`);
   return {...climbingTask(task),text:`${climbGradeText(task)}, ${name}`};
 }
-export async function characterAction(actor,action,payload,state,user,roll,{gradeAt=()=>({reason:"There is nothing with a climb grade here."})}={}) {
+export async function characterAction(actor,action,payload,state,user,roll,{gradeAt=()=>({reason:"There is nothing with a climb grade here."}),saveEncounter=null}={}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own the character record to perform this action.");
   // Funds live in the keyed ledger (issue #141): read the derived balance and
   // change it only through applyFundsTransaction, never via this copy.
@@ -94,9 +94,17 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
     const level=characterSkill(actor.system,"blade");
     if(level<0)throw new Error("Blade skill at base level or better is required to parry.");
     if(!hasParryBlade(actor.items.contents))throw new Error("Hold an available edged weapon to parry a blade attack.");
-    const attackMargin=finite(payload.attackMargin??0,"Attacker to-hit margin",{min:0,integer:true});
+    const pendingIndex=state.active&&Array.isArray(state.pending)?state.pending.findIndex(hit=>hit.actorUuid===actor.uuid&&hit.bladeParry&&!hit.bladeParry.attempted):-1;
+    const pendingHit=pendingIndex>=0?state.pending[pendingIndex]:null;
+    const attackMargin=pendingHit?pendingHit.bladeParry.margin:finite(payload.attackMargin??0,"Attacker to-hit margin",{min:0,integer:true});
     const modifier=finite(payload.modifier??0,"Parry modifier",{integer:true});
     const result=bladeParry({dice:(await roll("2d6")).total,level,attackMargin,wounded:actor.system.health.value===2,modifier});
+    if(pendingHit&&saveEncounter) {
+      if(result.parried)state.pending.splice(pendingIndex,1);
+      else pendingHit.bladeParry.attempted=true;
+      await saveEncounter(state);
+      return `${actor.name}, Blade parry vs ${pendingHit.bladeParry.attackerName??"attacker"} (attack margin -${attackMargin}): 2d6 ${result.dice}, total ${result.total}; ${result.parried?"parried — queued damage cancelled":"failed to parry; queued hit remains"}.`;
+    }
     return `${actor.name}, Blade parry (attack margin -${attackMargin}): 2d6 ${result.dice}, total ${result.total}; ${result.parried?"parried":"failed to parry"}.`;
   }
   if(action==="skillContest") {
@@ -129,10 +137,9 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
     campaign.skills=Object.entries(plan.levels).filter(([key])=>!["driving","gunnery","mechanic"].includes(key)).map(([key,level])=>({key,level}));
     const bbLevel=plan.levels.bodybuilding??-1;
     if(bbLevel>=0) {
-      const bb=bodybuildingBenefits(bbLevel);
-      if(bb.maxDP>actor.system.health.max) {
-        const gain=bb.maxDP-actor.system.health.max;
-        update["system.health.max"]=bb.maxDP;
+      const gain=bodybuildingBenefits(bbLevel).extraDP-bodybuildingBenefits(-1).extraDP;
+      if(gain>0) {
+        update["system.health.max"]=actor.system.health.max+gain;
         if(actor.system.health.value>0)update["system.health.value"]=actor.system.health.value+gain;
       }
     }
@@ -188,7 +195,8 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
   }
   if(action!=="improveSkill")throw new Error("Unknown character action.");
   const key=choice(payload.skill,Object.keys(SKILLS),"skill"),specific=campaign.skillPoints.find(entry=>entry.key===key);
-  const balance=funds(),plan=advancementPlan({skill:key,level:characterSkill(actor.system,key),general:campaign.general,specific:specific?.points??0,funds:balance,months:campaign.months,allowed:worldPublications(),levelOf:other=>characterSkill(actor.system,other)});
+  const prevLevel=characterSkill(actor.system,key);
+  const balance=funds(),plan=advancementPlan({skill:key,level:prevLevel,general:campaign.general,specific:specific?.points??0,funds:balance,months:campaign.months,allowed:worldPublications(),levelOf:other=>characterSkill(actor.system,other)});
   Object.assign(campaign,{general:plan.general,months:plan.months});
   if(specific)specific.points=plan.specific;
   const update={"system.campaign":campaign};
@@ -196,13 +204,12 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
   else {const existing=campaign.skills.find(entry=>entry.key===key);if(existing)existing.level=plan.level;else campaign.skills.push({key,level:plan.level});}
   let bbNote="";
   if(key==="bodybuilding") {
-    const bb=bodybuildingBenefits(plan.level);
-    if(bb.maxDP>actor.system.health.max) {
-      const gain=bb.maxDP-actor.system.health.max;
-      update["system.health.max"]=bb.maxDP;
+    const prevBB=bodybuildingBenefits(prevLevel),bb=bodybuildingBenefits(plan.level),gain=bb.extraDP-prevBB.extraDP;
+    if(gain>0) {
+      update["system.health.max"]=actor.system.health.max+gain;
       if(actor.system.health.value>0)update["system.health.value"]=actor.system.health.value+gain;
     }
-    bbNote=`; max DP ${bb.maxDP}, body weight ${bb.bodyWeightLbs} lb, +${bb.extraCarryLbs} lb carry`;
+    bbNote=`; max DP ${actor.system.health.max+Math.max(0,gain)}, body weight ${bb.bodyWeightLbs} lb, +${bb.extraCarryLbs} lb alternate carry`;
   }
   campaign.log.push({action,skill:key,...plan});
   await applyFundsTransaction(actor,{delta:settle(plan.funds-balance),kind:"skillAdvancement",label:key,insufficient:`Learning this skill requires $${plan.cost}.`},update);

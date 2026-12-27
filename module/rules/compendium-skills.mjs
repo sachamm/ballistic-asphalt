@@ -132,10 +132,10 @@ export function explosivesMishap(dice) {
 // Stealth (Compendium p. 42):
 // Usable only on foot and never while under direct observation.
 export const STEALTH_LIGHTING=Object.freeze({
-  good:Object.freeze({label:"Good lighting",modifier:-5}),
-  average:Object.freeze({label:"Average lighting",modifier:-3}),
+  poor:Object.freeze({label:"Poor lighting",modifier:0}),
   fair:Object.freeze({label:"Fair lighting",modifier:-1}),
-  poor:Object.freeze({label:"Poor lighting",modifier:0})
+  average:Object.freeze({label:"Average lighting",modifier:-3}),
+  good:Object.freeze({label:"Good lighting",modifier:-5})
 });
 export const STEALTH_TERRAIN=Object.freeze({
   standard:Object.freeze({label:"Ordinary terrain",modifier:0}),
@@ -164,7 +164,8 @@ export const SWIM_MAX_TURN_DEGREES=90;
 export function waterClothingGE(system,items=[]) {
   let ge=0;
   const armorType=system?.bodyArmorType??"legacy";
-  const hasArmor=Boolean(system?.wornArmor||(system?.bodyArmor?.value??0)>0);
+  const wornArmorItem=system?.wornArmor&&Array.isArray(items)?items.find(item=>item.id===system.wornArmor):null;
+  const hasArmor=Boolean((system?.wornArmor||(system?.bodyArmor?.value??0)>0)&&!wornArmorItem?.system?.divingSet);
   if(hasArmor)ge+=["improved","blendedImproved"].includes(armorType)?3:2;
   const hasFireSuit=Boolean(system?.wornFireSuit&&(!items.length||items.some(item=>item.id===system.wornFireSuit&&!item.system?.storedIn)));
   if(hasFireSuit)ge+=2;

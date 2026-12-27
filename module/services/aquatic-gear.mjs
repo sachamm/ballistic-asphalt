@@ -108,7 +108,7 @@ export async function advanceWaterGear(actor,state,roll,phases=1) {
   const trained=swimmer(actor),conditions=weather(state,system),compendium=compendiumSwimming();
   const plan=waterTime(system,items,phases,{trained,weather:conditions});
   const reports=[],changes=plan.spent.map(({id,left})=>itemPatch(actor.items.get(id),{"system.airPhases":left}));
-  let failed=false,breathElapsed=exposure.breathElapsed??0,breathEmpty=Boolean(exposure.breathEmpty);
+  let failed=false,jacketFailed=false,breathElapsed=exposure.breathElapsed??0,breathEmpty=Boolean(exposure.breathEmpty);
   if(plan.out)reports.push(actor.name+": no tank air remains. Resolve surfacing or breath holding.");
   if(compendium&&system.onFoot!==false&&exposure.mode==="underwater") {
     breathElapsed+=phases;
@@ -130,11 +130,12 @@ export async function advanceWaterGear(actor,state,roll,phases=1) {
   if(plan.due&&!trained)reports.push(actor.name+": GM resolves "+plan.due+" hourly nonswimmer drowning check(s) using Boat Wars p. 20.");
   if(trained&&plan.due) {
     const rolls=[];
-    for(let n=0;n<plan.due&&!failed;n++) {
+    for(let n=0;n<plan.due&&!jacketFailed;n++) {
       const total=(await roll("2d6")).total;
-      rolls.push(total);failed=total===2;
+      rolls.push(total);jacketFailed=total===2;
     }
-    reports.push(actor.name+": life jacket rolls "+rolls.join(", ")+(failed?". Drowning. The GM resolves the outcome.":". Safe."));
+    if(jacketFailed)failed=true;
+    reports.push(actor.name+": life jacket rolls "+rolls.join(", ")+(jacketFailed?". Drowning. The GM resolves the outcome.":". Safe."));
   }
   const next={...exposure,...(system.onFoot===false?{mode:"dry",airEmpty:false,breathElapsed:0,breathEmpty:false}:{}),weather:conditions,interval:plan.interval,elapsed:plan.elapsed,lastPhase:key,
     breathElapsed:system.onFoot===false?0:breathElapsed,

@@ -62,8 +62,7 @@ function commandSource(action,actor,payload,state) {
   const item=payload?.itemId?actor.items?.get(payload.itemId):null;
   const compendiumOn=worldPublications().has(COMPENDIUM_PUBLICATION);
   if(action==="fireTripod"||action==="firePersonalGrenadeLauncher"&&tripodItem(item)) {
-    const skill=compendiumOn&&isArcheryWeapon(item)?"archery":"gunnery";
-    return {vehicle:carrier?.uuid??null,person:actor.uuid,skill,hand:!carrier};
+    return {...tripodSource(actor.uuid,carrier?.uuid),...(compendiumOn&&isArcheryWeapon(item)?{skill:"archery"}:{})};
   }
   const skill=compendiumOn&&action==="personalAttack"&&isArcheryWeapon(item)?"archery":compendiumOn&&action==="meleeAttack"&&payload?.mode==="blade"&&isEdgedWeapon(item)?"blade":HAND_SKILLS[action]??null;
   return {vehicle:carrier?.uuid??null,person:actor.uuid,skill,hand:Object.hasOwn(HAND_SKILLS,action)};
