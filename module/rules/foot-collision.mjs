@@ -20,7 +20,7 @@ export const runningStep=system=>["run","sprint"].includes(system.pedestrian?.pa
  */
 export function movingPerson(system,state,{ruleset=state?.rules?.ruleset??CLASSIC_RULESET}={}) {
   const data=system.pedestrian??{},step=data.lastStep,now=phaseStamp(state,ruleset),perTurn=phasesPerTurn(ruleset);
-  if(!step||step.encounter!==state.id||now-step.at>=perTurn||movementStopped(system,state))return null;
+  if(!step||step.encounter!==state.id||now-step.at>=perTurn||movementStopped(system,state,{ruleset}))return null;
   // A stop in the turn of the step or in this one ends it.
   const turns=[step.turn,state.turn].map(turn=>`${state.id}:${turn}`);
   if([system.lastFired,data.stoppedTurn,data.declinedTurn].some(stop=>turns.includes(stop)))return null;

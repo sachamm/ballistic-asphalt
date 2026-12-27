@@ -69,7 +69,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   const air=isDeluxeRuleset(ruleset)
     ?-deluxeAeroDifficultyReduction({speed,spoiler:installedWorking(items,"spoiler"),airdam:installedWorking(items,"airdam")})
     :Math.min(aerodynamicDifficulty(items,speed),foilDifficulty(body,items,speed,{towing,trailerReady}));
-  const maneuverBase=(special?.difficulty??skid?.difficulty??maneuverDifficulty({...payload,reverse:speed<0,ruleset}))+(payload.kind==="straight"?0:air);
+  const maneuverBase=(special?.difficulty??skid?.difficulty??maneuverDifficulty({...payload,speed,reverse:speed<0,ruleset}))+(payload.kind==="straight"?0:air);
   // Classic p. 59: a driver blinded by a searchlight makes every maneuver at +D3.
   const blinded=blindedManeuverDifficulty({blinded:driverBlinded,maneuver:payload.kind!=="straight"});
   const phaseParts=typeof local.phase==="string"?local.phase.split(":"):[];
@@ -113,11 +113,11 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // maneuvers a bank changes read it (conditionDifficulty: bends, swerves, their controlled forms and drifts).
   const bank=flight||poweredFlight||!BANKED_MANEUVERS.includes(payload.kind)||!sceneRegions.length?null:bankAtPoint(sceneRegions,geometry.pose);
   const moveConditions={...conditions,...(ground?{surface:ground.surface}:{}),...(bank?.bank?{bank:bank.bank}:{})};
-  let difficulty=Math.max(0,maneuverBase+conditionDifficulty(moveConditions,payload)+straddleDifficulty(payload.kind,ground?.straddling))+blinded+(payload.kind==="straight"?0:substituteDifficulty);
+  let difficulty=Math.max(0,maneuverBase+conditionDifficulty(moveConditions,previewPayload)+straddleDifficulty(payload.kind,ground?.straddling))+blinded+(payload.kind==="straight"?0:substituteDifficulty);
   // Classic p. 24: a maneuver whose original, unmodified difficulty is over D3
   // is refused if any part of its path is in water. Reversing (+D1) and road
   // modifiers are modifications, so they are left out of that difficulty.
-  const base=special?.difficulty??skid?.difficulty??maneuverDifficulty({...payload,reverse:false,road:0,ruleset});
+  const base=special?.difficulty??skid?.difficulty??maneuverDifficulty({...payload,speed,reverse:false,road:0,ruleset});
   // Compendium 1990 p. 26: airborne helicopters and grasshoppers may only perform flight maneuvers up to D3 unmodified.
   if(poweredFlight) {
     const heliCheck=helicopterManeuverLimit(helicopterMoveKind(payload),base,{speed,reverse:speed<0});

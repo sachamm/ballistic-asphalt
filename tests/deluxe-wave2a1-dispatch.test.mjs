@@ -199,6 +199,24 @@ test("planVehicleMove validates 10 phases, routes phaseAllowancePlan, aero, and 
   }, { kind: "straight", distance: 0.5, halfMove: true });
   assert.equal(oddPlan.halfMovePhase, "enc-d:1:3");
   assert.equal(oddPlan.phaseAllowance, 0.5);
+
+  // Deluxe pivot checks speed in maneuverDifficulty (only permitted at 5 mph)
+  assert.throws(() => planVehicleMove({
+    ...baseInput,
+    speed: 10,
+    phase: 5,
+    stamp: 4,
+    local: { phase: "enc-d:1:5", spent: 0, maneuvered: false, turnStartSpeed: 10 },
+    items: []
+  }, { kind: "pivot", distance: 0.25 }), /only permitted at 5 mph/);
+
+  // Banked turn with omitted angle on Deluxe tightBend uses resolved +90 deg
+  const bankedRight = planVehicleMove({
+    ...baseInput,
+    items: [],
+    conditions: { surface: "paved", weather: "dry", bank: "right" }
+  }, { kind: "tightBend", distance: 1 });
+  assert.equal(bankedRight.difficulty, 5); // D6 - 1 inside right bank
 });
 
 test("readiness and obligation helpers route phaseAllowancePlan and Deluxe speed gates", () => {
@@ -394,6 +412,9 @@ test("pedestrians.mjs dispatches 10-phase schedule, crawl, rooftop, sprint 100 p
   assert.equal(pedestrianAllowance(roofPed, deluxeState(1, 10), { rooftop: true }), 0.25);
   assert.equal(pedestrianAllowance(roofPed, deluxeState(1, 4), { rooftop: true }), 0);
 
+  // Explicit { ruleset: DELUXE_RULESET } override on a state without state.rules works on phases 6-10
+  assert.equal(pedestrianAllowance(ped, { id: "enc-x", active: true, turn: 1, phase: 9 }, { ruleset: DELUXE_RULESET }), 0.25);
+
   // Sprint 100 phases in Deluxe vs 50 in Classic
   const after50Deluxe = tickPedestrian({ pace: "sprint", sprintPhases: 0 }, 50, { ruleset: DELUXE_RULESET });
   assert.equal(after50Deluxe.pace, "sprint");
@@ -466,9 +487,11 @@ test("jumping.mjs, falls.mjs, and phase-scaled modules scale cleanly to 10 phase
 
   // atlas-scenarios.mjs
   assert.equal(nextBystanderSpeed(-17.5, 2.5, { topSpeed: 60, ruleset: DELUXE_RULESET }), -20);
+  assert.equal(nextBystanderSpeed(-20, 2.5, { ruleset: DELUXE_RULESET }), -20);
+  assert.equal(nextBystanderSpeed(-12.5, 2.5, { topSpeed: 15, ruleset: DELUXE_RULESET }), -15);
   assert.equal(nextBystanderSpeed(-10, 2.5, { topSpeed: 60 }), -12);
 
-  // foot-collision.mjs (10-phase window in Deluxe vs 5 in Classic)
+  // foot-collision.mjs (10-phase window in Deluxe vs 5 in Classic, including explicit override on phase 7)
   const runner = {
     health: { value: 3 },
     onFoot: true,
@@ -477,6 +500,7 @@ test("jumping.mjs, falls.mjs, and phase-scaled modules scale cleanly to 10 phase
     pedestrian: { pace: "run", speed: 12.5, lastStep: { encounter: "enc-d", at: 0, turn: 1, dx: 1, dy: 0 } }
   };
   assert.ok(movingPerson(runner, deluxeState(1, 7)));
+  assert.ok(movingPerson(runner, { id: "enc-d", active: true, turn: 1, phase: 7 }, { ruleset: DELUXE_RULESET }));
   assert.equal(movingPerson(runner, deluxeState(2, 1)), null);
 
   // pedestrian-stairs.mjs, pedestrian-water.mjs, obstacle-carrying.mjs

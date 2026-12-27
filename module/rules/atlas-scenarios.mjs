@@ -173,7 +173,7 @@ export function nextBystanderSpeed(currentSpeed,speedDelta,{topSpeed=Infinity,ru
     const mag=Math.max(0,currentMag+speedDelta);
     return mag===0?0:dir*mag;
   }
-  const limit=dir<0&&Number.isFinite(topSpeed)?(isDeluxeRuleset(ruleset)?DELUXE_REVERSE_LIMIT:topSpeed/5):topSpeed;
+  const limit=dir<0?(isDeluxeRuleset(ruleset)?Math.min(topSpeed,DELUXE_REVERSE_LIMIT):(Number.isFinite(topSpeed)?topSpeed/5:topSpeed)):topSpeed;
   const mag=Math.max(currentMag,Math.min(limit,currentMag+speedDelta));
   return mag===0?0:dir*mag;
 }

@@ -75,16 +75,16 @@ export function pedestrianAllowance(system,state,{halved=false,swimSpeed=null,to
   return carriedAllowance(allowance,data.movementTurn===key?data.turnMoved??0:0,pedestrianSpent(system,state));
 }
 // Conditions that stop all pedestrian movement this phase, whatever the pace.
-export function movementStopped(system,state) {
-  const data=system.pedestrian??{};
+export function movementStopped(system,state,{ruleset=state?.rules?.ruleset??CLASSIC_RULESET}={}) {
+  const data=system.pedestrian??{},now=phaseStamp(state,ruleset);
   // A pedestrian in a bunker is out of the event (#12), so no movement waits on them.
   // Someone who ran into another person moves no more that turn (#15).
-  return !conscious(system)||Boolean(activeEscapeFlight(system,state))||inBunker(system)||system.onFoot===false||data.stoppedTurn===`${state.id}:${state.turn}`||partWayUp(data,state)||Boolean(system.personalOperation?.encounter)||Boolean(system.boarding?.encounter)||Boolean(stairsBlockingFloor(data,state))||resting(data)||data.standingUntil>phaseStamp(state)||system.lastFired===`${state.id}:${state.turn}`||climbing(data.ditchClimb,{encounter:state.id,now:phaseStamp(state)});
+  return !conscious(system)||Boolean(activeEscapeFlight(system,state))||inBunker(system)||system.onFoot===false||data.stoppedTurn===`${state.id}:${state.turn}`||partWayUp(data,state)||Boolean(system.personalOperation?.encounter)||Boolean(system.boarding?.encounter)||Boolean(stairsBlockingFloor(data,state))||resting(data)||data.standingUntil>now||system.lastFired===`${state.id}:${state.turn}`||climbing(data.ditchClimb,{encounter:state.id,now});
 }
 // Whether the pedestrian may take a step at its own pace this turn, ignoring
 // the phase schedule (used for the fixed one-square rubble rate, p. 37).
 export function pedestrianCanMove(system,state,{ruleset=state?.rules?.ruleset??CLASSIC_RULESET}={}) {
-  if(movementStopped(system,state)||lookAllows(system.pedestrian,`${state.id}:${state.turn}`)<=0)return false;
+  if(movementStopped(system,state,{ruleset})||lookAllows(system.pedestrian,`${state.id}:${state.turn}`)<=0)return false;
   if(system.pedestrian?.pace==="crawl"&&!system.pedestrian?.prone)return false;
   return pedestrianSpeed(system,state,{ruleset})>0;
 }
@@ -92,7 +92,7 @@ export function pedestrianCanMove(system,state,{ruleset=state?.rules?.ruleset??C
 // Swimming with swim fins (Compendium p. 47): up to 7.5 mph, capped at the character's declared land pace.
 function uncappedAllowance(system,state,halved=false,swimSpeed=null,towing=false,weightPenaltyMph=0,{rooftop=false,ruleset=state?.rules?.ruleset??CLASSIC_RULESET}={}) {
   const data=system.pedestrian??{};
-  if(movementStopped(system,state))return 0;
+  if(movementStopped(system,state,{ruleset}))return 0;
   const speed=mph=>halved?halvedPedestrianSpeed(mph):mph;
   const own=pedestrianSpeed(system,null,{weightPenaltyMph,ruleset});
   if(isDeluxeRuleset(ruleset)) {
