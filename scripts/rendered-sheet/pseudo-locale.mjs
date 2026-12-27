@@ -34,7 +34,7 @@ export function pseudoStrings(tree) {
 // between tags grows. A tag may be split by expressions (`<option value="{{value}}"{{#if selected}} selected{{/if}}>`),
 // so being inside a tag is tracked across them.
 export function pseudoTemplate(source) {
-  let out="",text="",tag=false,index=0;
+  let out="",text="",tag=false,quote="",index=0;
   const flush=()=>{out+=pseudoText(text);text="";};
   while(index<source.length) {
     if(source.startsWith("{{",index)) {
@@ -43,7 +43,8 @@ export function pseudoTemplate(source) {
       flush();out+=source.slice(index,stop);index=stop;continue;
     }
     const character=source[index++];
-    if(tag){out+=character;if(character===">")tag=false;continue;}
+    // A `>` inside a quoted attribute value does not end the tag.
+    if(tag){out+=character;if(quote){if(character===quote)quote="";}else if(character==='"'||character==="'")quote=character;else if(character===">")tag=false;continue;}
     // A `<` that opens no tag (a bare less-than sign in prose) stays text.
     if(character==="<"&&/^[a-zA-Z/!]/.test(source[index]??"")){flush();out+=character;tag=true;continue;}
     text+=character;

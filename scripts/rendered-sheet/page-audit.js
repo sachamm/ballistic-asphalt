@@ -16,7 +16,9 @@
   // accessibility tree. A `.ba-sr-only` element that is not really hidden this way is measured like any other.
   const hiddenBox=element=>{const style=getComputedStyle(element),box=element.getBoundingClientRect();return style.clipPath.replace(/\s+/g,"")==="inset(50%)"&&box.width<=1&&box.height<=1;};
   const srOnly=element=>{for(let node=element.closest(".ba-sr-only");node;node=node.parentElement?.closest(".ba-sr-only")??null)if(hiddenBox(node))return true;return false;};
-  window.baScreenReaderOnly=()=>[...document.querySelectorAll(".ba-sr-only")].map(element=>({element:name(element),hidden:hiddenBox(element),text:element.textContent.trim().length>0,exposed:!element.closest('[aria-hidden="true"],[hidden],[inert]')&&getComputedStyle(element).display!=="none"&&getComputedStyle(element).visibility==="visible"}));
+  // One inside a section nobody is shown (a `hidden` or `inert` ancestor, or one that is not displayed) is left out:
+  // that text is not lost, the whole section is put away.
+  window.baScreenReaderOnly=()=>[...document.querySelectorAll(".ba-sr-only")].filter(element=>!element.parentElement?.closest("[hidden],[inert]")&&(element.getClientRects().length>0||getComputedStyle(element).display==="none")).map(element=>({element:name(element),hidden:hiddenBox(element),text:element.textContent.trim().length>0,exposed:!element.closest('[aria-hidden="true"],[hidden],[inert]')&&getComputedStyle(element).display!=="none"&&getComputedStyle(element).visibility==="visible"}));
   const HOST=()=>new Set((document.body.dataset.hostColors??"").split("|").filter(Boolean));
   const isHostColor=color=>HOST().has(hex(color));
   // The opaque color behind an element's text, and whether its base layer is the host stand-in.
@@ -128,14 +130,15 @@
     // A stand-in for one of Foundry's own elements, outside any window the system styles: its focus ring is the host's.
     const hostOwned=element.hasAttribute("data-host")&&!element.closest(".application.ballistic-asphalt");
     // Focus not obscured (WCAG 2.2, 2.4.11): anything that stays put while the content scrolls (`sticky` or `fixed`)
-    // must leave the focused control and its ring uncovered. A bar that holds the focused control does not cover it.
+    // must leave the focused control and its ring uncovered. A bar that holds the focused control does not cover it,
+    // and neither does one inside it (a pinned row in a scroll area that is itself the Tab stop).
     const rem=parseFloat(getComputedStyle(document.documentElement).fontSize)||16,ringBox={left:rect.left-reach,top:rect.top-reach,right:rect.right+reach,bottom:rect.bottom+reach};
     const pinned=[...document.querySelectorAll(".application *")].filter(node=>["sticky","fixed"].includes(getComputedStyle(node).position)&&shown(node));
     const sticky={rem,height:0,tallest:null,overlaps:[]};
     for(const node of pinned) {
       const box=node.getBoundingClientRect();
       if(box.height>sticky.height){sticky.height=Math.round(box.height*10)/10;sticky.tallest=name(node);}
-      if(node.contains(element))continue;
+      if(node.contains(element)||element.contains(node))continue;
       const across=Math.min(box.right,ringBox.right)-Math.max(box.left,ringBox.left),down=Math.min(box.bottom,ringBox.bottom)-Math.max(box.top,ringBox.top);
       if(across>0.5&&down>0.5)sticky.overlaps.push({element:name(node),across:Math.round(across*10)/10,down:Math.round(down*10)/10});
     }

@@ -65,7 +65,8 @@ export function sheetPages(handlebarsDir,{pseudoLocale=false}={}) {
   // On a sheet of several parts the window's content is the system's own wrapper and the audited root. It and each
   // part root take the system's surface tokens once the stylesheets define them, so text on a part is measured against
   // the system's surface and not the stand-in host's. Until then they stay clear and such pairs are reported as mixed.
-  const PART_SURFACES=".window-content[data-audit-root]{background-color:var(--ba-surface-canvas,transparent);}.window-content[data-audit-root] [data-application-part]:not([data-host]){background-color:var(--ba-surface-base,transparent);}";
+  // `:where` gives these no specificity, so any background the real stylesheets set on the same element wins.
+  const PART_SURFACES=":where(.window-content[data-audit-root]){background-color:var(--ba-surface-canvas,transparent);}:where(.window-content[data-audit-root] [data-application-part]:not([data-host])){background-color:var(--ba-surface-base,transparent);}";
   function page(body,{theme,rootFont="",textSpacing=false},{classes="sheet ballistic-asphalt record-sheet",form=true,hostSized=false,width=720,title="Synthetic record",parts=null}={}) {
     const host=HOSTS[theme];
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Synthetic record sheet</title><style>

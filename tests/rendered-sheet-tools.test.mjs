@@ -342,6 +342,9 @@ test("the page builder localizes as Foundry does, assembles parts and sets a rea
   assert.throws(()=>assembleParts([{id:"a"}],()=>"text first<p></p>"),/does not start with one root element/);
   assert.throws(()=>assembleParts([{id:"a"}],()=>'<p data-application-part="b"></p>'),/already names a part/);
   assert.throws(()=>assembleParts([{id:""}],()=>"<p></p>"),/needs an id/);
+  // The surfaces the page lends a part have no specificity, so a background the real stylesheets set is what is judged.
+  const surfaces=/const PART_SURFACES="([^"]+)"/.exec(readFileSync(new URL("../scripts/rendered-sheet/page.mjs",import.meta.url),"utf8"))[1];
+  assert.deepEqual(surfaces.match(/[^{}]+(?=\{)/g).map(selector=>/^:where\(.*\)$/.test(selector)),[true,true]);
   for(const rule of ["line-height:1.5!important","letter-spacing:0.12em!important","word-spacing:0.16em!important","p{margin-block-end:2em!important;}"])assert.ok(TEXT_SPACING_CSS.includes(rule),rule);
 });
 
@@ -363,6 +366,8 @@ test("the pseudo-locale lengthens every word by at least 40% and leaves everythi
   // A template: prose between tags grows; tags, attributes, expressions and comments do not.
   const source='{{! SPDX }}<label class="ba-x" data-input="speed">Speed{{#if gm}} (GM){{/if}}<select name="{{name}}"{{#if locked}} disabled{{/if}}>{{#each rows}}<option value="{{value}}">{{label}}</option>{{/each}}</select></label>{{!-- a note --}}<p>Less than 5 < 6 mph: {{{raw}}}</p>';
   assert.equal(pseudoTemplate(source),'{{! SPDX }}<label class="ba-x" data-input="speed">Speedun{{#if gm}} (GMU){{/if}}<select name="{{name}}"{{#if locked}} disabled{{/if}}>{{#each rows}}<option value="{{value}}">{{label}}</option>{{/each}}</select></label>{{!-- a note --}}<p>Lessun thanun 5 < 6 mphun: {{{raw}}}</p>');
+  // A quoted `>` does not end its tag, so the rest of the attribute is not taken for prose.
+  assert.equal(pseudoTemplate('<p title="a > b speed" data-x=\'c > d\'>Speed</p>'),'<p title="a > b speed" data-x=\'c > d\'>Speedun</p>');
   for(const name of templateFiles()) {
     const template=readFileSync(new URL(`../templates/${name}`,import.meta.url),"utf8"),grown=pseudoTemplate(template),shape=text=>text.match(/\{\{[\s\S]*?\}\}|<[a-zA-Z/!][^<>]*?(?:\{\{[\s\S]*?\}\}[^<>]*?)*>/g);
     assert.deepEqual(shape(grown),shape(template),`${name}: every tag and expression is unchanged`);assert.ok(grown.length>template.length);
