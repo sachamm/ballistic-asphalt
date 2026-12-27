@@ -10240,7 +10240,7 @@ unchanged, and the loss never exceeds the metal there.
   wheel-shroud armor, the far facing, and these weapons on a tripod.
 - Custom weapons can set it on the item sheet. The field is new and starts at 0, so saved weapons are unchanged.
 
-**Limit.** The book also lists a tank gun for this shell; that weapon is not in the catalogue.
+The tank gun takes this shell too (see "Tank gun" below).
 
 Tests: `tests/ammunition-variants.test.mjs`.
 
@@ -14375,9 +14375,16 @@ The others are decided December 25, 2026, under Sacha's standing instruction to 
   Beacon, dummy and the other mine loads are not sold for it: neither page offers them.
 - It is declared with the large-bore projectile weapons, as the bag launchers on the same page are.
 
+**Thrown at a vehicle** (added December 26, 2026). It needs 9 to hit, with point-blank range and the other modifiers of
+an aimed shot. If it hits, the mines go off on a 1 or 2 on one die; otherwise they do nothing. The shot is spent
+either way. Decided under the same standing instruction:
+- The page does not say what the mines damage. They do a mine's own damage to the part aimed at: its underbody damage
+  to the side struck, or its tire damage to a tire that was aimed at. They also have a mine's burst and fire; napalm
+  that goes off at a tire sets the vehicle alight unless its armor and its tires are both fireproof.
+- The 2-inch reach holds for a vehicle as for a square.
+- A miss, or mines that do not go off, lay no counter.
+
 **Not built.**
-- Mines thrown at a vehicle (to hit 9, detonating on a 1d6 result of 1 or 2). The page does not say which part
-  of the vehicle they damage. The attack refuses a vehicle target and says so.
 - A magazine that mixes ordinary and napalm mines.
 
 Saved worlds are unchanged: `thrownField` is a new field, empty on every existing item. Tests:
@@ -16734,6 +16741,20 @@ A change of elevation requires a roll even in an adjacent square. Pickups and th
 use the new throw's heights. Pickup requires the same elevation. Scatter keeps the entered target
 height, so the GM adjudicates a stray landing across a roof edge. A launcher is still a gun. See tests/grenade-vehicle-throws.test.mjs
 and tests/climber-height.test.mjs.
+
+## Tank gun (Compendium, second edition, 1990, p. 77; issue #27)
+
+Preset `tankGun`: to hit 7, 8 dice, $10,000, 1,200 lb, 10 spaces, 10 DP, 10 shots at $100 and 20 lb, 2-inch burst.
+Each number was read from the page images (pp. 34 and 77). It fits only an oversized vehicle, fixed to face the front
+or the back. The refusal is in `module/rules/restricted-mounts.mjs` and holds at construction, purchase and refit.
+Its sabot, shaped-charge and squash-head shells (pp. 80-81) are sold for it. It can explode in a burning vehicle
+(p. 32).
+
+*Decided December 26, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.* A tank gun
+carried as cargo is held to no mount. A pod, a pintle and a sidecar are refused with the turret.
+
+Tests: `tests/tank-gun.test.mjs`,
+`tests/mine-thrower.test.mjs`.
 
 ### Compendium (1990) pp. 40–42 — Combat and physical skills (issue #27)
 

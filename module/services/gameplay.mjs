@@ -150,7 +150,7 @@ import {softOnly,softReach,SOFT_NOTHING} from "../rules/soft-targets.mjs";
 import {plantShorting,plantShorted} from "../rules/plant-short.mjs";
 import {explosiveRound,halfBurstDamage,metalLossThreshold,EXPLOSIVE_ROUND_RADIUS} from "../rules/explosive-rounds.mjs";
 import {paintWindshieldFitted} from "../rules/paint-proofing.mjs";
-import {thrownMine,mineThrowRefusal,mineThrowRangeModifier,THROWN_MINE_SIZE} from "../rules/mine-thrower.mjs";
+import {thrownMine,mineThrowRefusal,mineThrowRangeModifier,mineGoesOff,thrownAtVehicle,THROWN_MINE_SIZE} from "../rules/mine-thrower.mjs";
 import {groundFieldOf,groundFieldSize,glowBag,FIELD_GUN_VEHICLE_PENALTY,GROUND_FIELD_SIZE,UNDER_FIELD,coatFor,underFieldKind,paintPenalty} from "../rules/field-guns.mjs";
 import {CLOUD_BOMB_TO_HIT,CLOUD_BOMB_FUSE,CLOUD_BOMB_DAMAGE,CLOUD_BOMB_BURST_RADIUS,isCloudBomb,cloudBombMixes,cloudBombRecord,cloudBombDue} from "../rules/cloud-bombs.mjs";
 import {heavyShocksFitted,shockedHazard} from "../rules/heavy-shocks.mjs";
@@ -2814,11 +2814,23 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
       onLoss:hit.onLoss??null,inherit:hit.inherit!==false,surface:hit.surface??null,...(hit.aloft?{aloft:true}:{})}),Boolean(hazard));
   return `${actor.name}: ${shell.report}${control ? " "+control : ""}`;
 }
+// Napalm mines thrown at a tire (Compendium 1990 pp. 77, 81) set the vehicle alight as they do anywhere else on it. The
+// fire is a step of its own after the tire's, so a retry never adds it twice.
+async function napalmTireFire(actor,hit,state,progress) {
+  const design=actor.system.design,step="tireFire";
+  if(!hit.napalm||!fireTakes(hit,{armorType:design.armorType,tireFireproof:allTires(design,"tireFireproof")}))return "";
+  const expires=state.turn+(hit.burnDuration??0),read=a=>a.system.turnState?.fireEffects??[];
+  if(stepDone(actor,progress,step)===undefined)await stepUpdate(actor,progress,step,{"system.turnState.fireEffects":[...read(actor),{modifier:hit.fireModifier,expires}]},`${actor.name}: the napalm's fire`,{},progress?stepBase(actor,read):null);
+  return `napalm fire modifier +${hit.fireModifier} through turn ${expires}`;
+}
 async function damagePastShell(actor, hit, state, prepared, progress=null) {
   if (hit.interior === true) return damageInterior(actor, hit, progress);
   // A hit that harms only people and tires (Compendium 1990 p. 76) does nothing to anything but a tire or a cycle's own body.
   if (hit.softOnly && hit.tire === undefined && (hit.sidecar === true || hit.bedBox === true || hit.turret || hit.searchlight || hit.rack || hit.station || hit.carrier || hit.pod || !isCycleBody(actor.system.design.body) || !["front", "rear", "left", "right"].includes(hit.side ?? "front"))) return `${actor.name}: ${SOFT_NOTHING}; nothing is damaged.`;
-  if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state, progress);
+  if (hit.tire !== undefined) {
+    const report=await damageTireIndex(actor,hit.tire,hit,state,progress),fire=await napalmTireFire(actor,hit,state,progress);
+    return fire?`${report}; ${fire}`:report;
+  }
   if (hit.directItemId) {
     const report = await damageDirectWeapon(actor, hit, progress, state);
     await settleDependents(actor);
@@ -5769,7 +5781,9 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   // A flare round fired at a ground point lights the area around it (Compendium 1990, p. 81).
   // An automatic shot at a solid counter uses its point for aiming, but fires the flare at the object.
   const lightShot=ground&&!object&&data.flare===true;
-  if(thrownMine(data)&&!ground)throw new Error("Aim the mine thrower at a ground square. Mines thrown at a vehicle are not supported yet.");
+  // Mines thrown at a vehicle strike its body or a tire (Compendium 1990 p. 77).
+  const flungMine=Boolean(thrownMine(data))&&!ground;
+  if(flungMine&&(docs.target?.actor?.type==="driver"||!["body","tire"].includes(payload.targetType??"body")))throw new Error("Aim the mine thrower at a ground square, or at a vehicle's body or tire.");
   // A burst weapon may be aimed at a ground square, to reach the people near it with its burst (Classic p. 27; #574).
   const pointEffect=data.kind==="projectedSpikes"||groundFieldOf(data)||thrownMine(data)||lineCounters||lightShot||isFoamRocket(data);
   const directObject=object&&!pointEffect;
@@ -5810,7 +5824,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   if(pedestrian&&!["body","pedestrian"].includes(payload.targetType??"body"))throw new Error("Select the pedestrian rather than a vehicle part.");
   if(!pedestrian&&payload.targetType==="pedestrian")throw new Error("Select an on-foot pedestrian target.");
   // Explosive rounds burst half an inch around the point struck (Compendium 1990 p. 80); the gun itself is no burst weapon.
-  const radius=explosiveRound(data)?EXPLOSIVE_ROUND_RADIUS:burstSpecification(data).radius;
+  const radius=flungMine?MINE_BURST_RADIUS:explosiveRound(data)?EXPLOSIVE_ROUND_RADIUS:burstSpecification(data).radius;
   if(data.burst&&!radius&&exposedPedestrians(source.parent,state).length)throw new Error("Set this custom weapon's verified burst radius before firing around pedestrians.");
   if(groundFieldOf(data)&&!ground&&(pedestrian||(payload.targetType??"body")!=="body"))throw new Error("Aim this weapon at a ground square or at a vehicle's body.");
   if(data.kind==="projectedSpikes"&&!ground&&!pedestrian&&payload.targetType!=="tire")throw new Error("Aim projected spikes at a tire, pedestrian or ground square.");
@@ -5836,7 +5850,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
     if(!missile&&passed===null&&!vehicleArc(first,part,data.mount,actor.system.design.body,{...weaponArcOptions(actor,data),salvoArc}))
       throw outOfArc(salvoArc?"Choose targets in one firing arc for the entire salvo.":!data.onSidecar&&isTurretMount(data.mount)?turretBlockedMessage(actor.system.design):"The target is outside the weapon's firing arc.");
     // A mine thrower reaches 2 inches (Compendium 1990 p. 77): a farther square is refused before any roll.
-    if(thrownMine(data)){const refusal=mineThrowRefusal(range);if(refusal)throw new Error(refusal);}
+    if(thrownMine(data)){const refusal=mineThrowRefusal(range,ground?"square":"vehicle");if(refusal)throw new Error(refusal);}
     if(data.sponson&&!missile&&passed===null&&Math.abs(aimedHeight-firerHeight)>15*range+1e-8)throw outOfArc("A side or rear turret can aim up or down by at most 45 degrees.");
     const obscured=cloudLineDistance({...first,...muzzle,z:firerHeight},{...second,...impact,z:aimedHeight},clouds);
     const hotObscured=cloudLineDistance({...first,...muzzle,z:firerHeight},{...second,...impact,z:aimedHeight},hotClouds);
@@ -5953,8 +5967,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const modifiers=attackModifiers({range:distance,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:firingManeuver(data,local.maneuver),hazard:hazardInPhase(local),sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":turretSidecar?"turret":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+guidanceModifier(actor.system)+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope+seaStateFireModifier(actor,state)});
   if(turretSidecar)modifiers.location=-3;
   if(vegetation?.rangeModifier!==null&&vegetation?.rangeModifier!==undefined)modifiers.range=vegetation.rangeModifier;
-  // Point-blank range gives a mine thrower no bonus (Compendium 1990 p. 77).
-  if(thrownMine(data))modifiers.range=mineThrowRangeModifier(modifiers.range);
+  // Point-blank range gives a mine thrower no bonus at a ground square (Compendium 1990 p. 77).
+  if(thrownMine(data)&&ground)modifiers.range=mineThrowRangeModifier(modifiers.range);
   if(vegetation?.brushModifier)modifiers.brush=vegetation.brushModifier;
   if(waterTire)modifiers.water=waterTire;
   // The gunner inside a gunner's turret aims its weapons at +1 (Compendium 1990 p. 82).
@@ -6037,7 +6051,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
 function planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}) {
   requireBuildingScenario(state);
   // A bag that misses has burst on the way: it goes no further.
-  if(ground||data.kind==="projectedSpikes"||groundFieldOf(data))return null;
+  if(ground||data.kind==="projectedSpikes"||groundFieldOf(data)||thrownMine(data))return null;
   const {carryMiss,tire,searchlight,searchlightId,...rest}=payload;
   return planNextTarget({source,target,ray:firingRay,range,maxRange:data.maxRange??Infinity,state,own:[actor.uuid],poseOf:token=>obstructionPose(token,shared)},({token,pose,range,point,ray})=>
     aimShot(actor,{...rest,targetUuid:token.uuid,targetType:"body",side:token.actor.type==="driver"?"front":facing(pose,first)},state,user,{sharedCrew:true,computerOverride,automaticSolution:{pose,range,point,ray},shared,passed:target.id},{source,target:token}));
@@ -6114,7 +6128,8 @@ async function rollShot(shot,state,{beam=false,offset=0,foamCounts=new Map()}={}
 // `count` attacks on one target, with their damage.
 async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false,foamCounts=new Map()}={}) {
   // The weapon as planned: its key's record, not the live item.
-  const {key:{weapon:{system:data}},payload,energy,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,topPod,turretPlace:aimedPlace,aimedFace,lightTarget,rackTarget,stationTarget,carrierTarget,rider,tire,side,range,arc,radius,obscured,hotObscured=0,modifiers,travelHeading,burstPoint,bystanders,cycleTarget=false}=shot;
+  const {key:{weapon:{system:fitted}},payload,energy,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,topPod,turretPlace:aimedPlace,aimedFace,lightTarget,rackTarget,stationTarget,carrierTarget,rider,tire,side,range,arc,radius,obscured,hotObscured=0,modifiers,travelHeading,burstPoint,bystanders,cycleTarget=false}=shot;
+  const flungMine=Boolean(thrownMine(fitted))&&!ground,data=flungMine?thrownAtVehicle(fitted,{tire:tire!==undefined}):fitted;
   const attacks=[];let damage=0,harmless=0;const hits=[],burstReports=[],soft=softOnly(data);
   // A guided rocket rolls two dice with no modifiers when the beam is on the target, and cannot hit without it.
   const guided=guidedRocket(data);
@@ -6124,6 +6139,8 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false,
     const adjusted=(sweep||data.variablePod)&&index?{...modifiers,salvo:-index}:modifiers;
     attacks.push(guided?guidedAttack({beam,dice:beam?(await roll("2d6")).total:null,inArc:arc,range,maxRange:data.maxRange,bonus:targetLimpetBonus}):attackResult({dice:(await roll("2d6")).total,toHit:shot.samToHit??data.toHit,modifiers:adjusted,inArc:arc,range,maxRange:data.maxRange}));
   }
+  // Mines that hit a vehicle go off on a 1 or 2; otherwise the shot counts as a miss (Compendium 1990 p. 77).
+  if(flungMine)for(const attack of attacks)if(attack.hit){attack.mineDie=(await roll("1d6")).total;attack.hit=mineGoesOff(attack.mineDie);}
   // Beacon mines a guided rocket passes may draw it off (Compendium 1990 p. 80): one die for each field it passes, in
   // order; on a 1 or 2 it hits those mines, not its target. Rockets of one volley fly together: each is rolled against
   // every field that was live when the volley was aimed.
@@ -6269,7 +6286,7 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false,
     // A weapon that harms only people and tires does nothing to armor or any other part (Compendium 1990 p. 76).
     if(soft&&softReach({pedestrian,tire:tire!==undefined,cycle:cycleTarget&&["front","rear","left","right"].includes(side),sidecar:hitSidecar,part:Boolean(shot.mountHit?.pintle)||Boolean(lightTarget)||Boolean(rackTarget)||Boolean(stationTarget)||Boolean(carrierTarget)||Boolean(topPod)||trikeTopAutoTurret||payload.targetType==="turret"||payload.targetType==="bedBox"||attack.pod==="pod"})==="none"){harmless++;continue;}
     damage+=amount;
-    if(!shot.object)hits.push({actorUuid:targetActor,weapon:true,...(data.personal?{handWeapon:true,antiVehicle:data.vehicleEffect==="full"||data.vehicleEffect==="half"}:{}),...(soft?{softOnly:true}:{}),...(pedestrian&&!roofPerson(payload.targetType)&&hitFromFront(tokenPose(shot.target).pose,tokenPose(source).pose)?{fromFront:true}:{}),...contact(attack.pod==="pod"),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
+    if(!shot.object)hits.push({actorUuid:targetActor,weapon:true,...(data.personal?{handWeapon:true,antiVehicle:data.vehicleEffect==="full"||data.vehicleEffect==="half"}:{}),...(soft?{softOnly:true}:{}),...(pedestrian&&!roofPerson(payload.targetType)&&hitFromFront(tokenPose(shot.target).pose,tokenPose(source).pose)?{fromFront:true}:{}),...contact(attack.pod==="pod"),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),...(data.napalm?{napalm:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
     if(radius){const burst=await burstHits(source.parent,burstPoint,radius,state,{victims:bystanders,half:explosiveRound(data)});hits.push(...burst.hits);burstReports.push(...burst.reports);}
   }
   // Keep the burst with its rocket, including when a pod splits its targets.
@@ -6422,7 +6439,7 @@ function strayStop({source,muzzle},to,state) {
   }
   return nearest?{point:at(Math.max(0,nearest.distance-STRAY_STOP_GAP)),what:nearest.what}:null;
 }
-const attackText=attacks=>attacks.map(attack=>attack.guided?(attack.beam?`${attack.limpetDiverted?`${attack.limpetDiverted.note}, `:""}guided, 2d6 ${attack.dice}${attack.modifiers?.limpetBeacon?` +${attack.modifiers.limpetBeacon} beacon`:""} vs ${attack.required}${attack.modifiers?.limpetBeacon?"":" with no modifiers"}: ${attack.diverted?"drawn off":attack.hit?"hit":"miss"}`:"guided, no guiding beam on the target: miss"):`2d6 ${attack.dice}, ${attack.modifiers?.salvo?`salvo ${attack.modifiers.salvo}, `:""}total ${attack.total} vs ${attack.required}: ${attack.pod==="pod"?"the pod is hit":attack.pod==="side"?"the pod is missed and the side is struck":attack.hit?"hit":"miss"}`).join("; ");
+const attackText=attacks=>attacks.map(attack=>attack.guided?(attack.beam?`${attack.limpetDiverted?`${attack.limpetDiverted.note}, `:""}guided, 2d6 ${attack.dice}${attack.modifiers?.limpetBeacon?` +${attack.modifiers.limpetBeacon} beacon`:""} vs ${attack.required}${attack.modifiers?.limpetBeacon?"":" with no modifiers"}: ${attack.diverted?"drawn off":attack.hit?"hit":"miss"}`:"guided, no guiding beam on the target: miss"):`2d6 ${attack.dice}, ${attack.modifiers?.salvo?`salvo ${attack.modifiers.salvo}, `:""}total ${attack.total} vs ${attack.required}: ${attack.pod==="pod"?"the pod is hit":attack.pod==="side"?"the pod is missed and the side is struck":attack.mineDie?`hit, mines 1d6 ${attack.mineDie}: ${attack.hit?"they go off":"they do not go off, a miss"}`:attack.hit?"hit":"miss"}`).join("; ");
 function damageText({damage,hits,burstReports,training,harmless=0},queued) {
   if(training)return "training round: the hit is marked and does nothing.";
   if(harmless&&!hits.length)return `no damage: ${SOFT_NOTHING}.`;
