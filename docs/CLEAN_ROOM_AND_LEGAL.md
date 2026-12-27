@@ -1,19 +1,19 @@
 # Clean-Room Policy & Legal Notes
 
-> **Disclaimer:** This document records project engineering policy and general IP principles for contributors. It is not formal legal advice or a legal clearance opinion.
+> **Disclaimer:** This document records project engineering policy and general IP principles for contributors. It is not formal legal advice or a legal clearance opinion. Where this summary overlaps with [licensing.md](licensing.md) or [releasing.md](releasing.md), those documents are authoritative.
 
 ## 1. Why Clean-Room Separation Matters
 
 Classic tabletop vehicular combat games combine two distinct layers:
 
-1. **Game mechanics, systems, and necessary numbers** (e.g., 17 U.S.C. § 102(b)): abstract rules, five-phase turn timing, movement geometry, handling and control resolution, collision and damage math, armor and component relationships, vehicle construction constraints, and the bare numeric values needed to run them.
+1. **Game mechanics, systems, and necessary numbers** (not protected by copyright as such; see, e.g., 17 U.S.C. § 102(b)): abstract rules, five-phase turn timing, movement geometry, handling and control resolution, collision and damage math, armor and component relationships, vehicle construction constraints, and the bare numeric values needed to run them.
 2. **Copyrighted expression and trademarks:** rulebook prose, tables as printed, worked examples as written, artwork, maps, counter illustrations, logos, setting fiction, named stock vehicle designs (their designers' own choices of parts), and publisher trademarks and titles.
 
 *Ballistic Asphalt* (`ballistic-asphalt`) is an independent, unofficial Foundry VTT v14 system compatible with the classic *Car Wars* rules. It is not affiliated with or endorsed by Steve Jackson Games Incorporated. The project has no license or permission from Steve Jackson Games and claims none; as recorded in [licensing.md](licensing.md#what-the-project-relies-on), Steve Jackson Games' online policy does not permit releasing game aids or computer games based on its games, so nothing here is released under that policy and no notice in this project may say that it is.
 
 Instead, the project relies on clean-room separation:
 
-- **This repository (`ballistic-asphalt`)** contains **only** original code (`module/`, `scripts/`, `ballistic-asphalt.mjs`), original prose and documentation (`docs/`, `lang/`, `README.md`), original practice vehicles and arena layouts, and original geometric SVG artwork (`assets/`, tracked in [assets/SOURCES.md](../assets/SOURCES.md)).
+- **This repository (`ballistic-asphalt`)** contains original code (`module/`, `scripts/`, `ballistic-asphalt.mjs`), original prose and documentation (`docs/`, `lang/`, `README.md`), original practice vehicles and arena layouts, and original geometric SVG artwork (`assets/`, tracked in [assets/SOURCES.md](../assets/SOURCES.md)), plus any explicitly approved, separately recorded `GPL-3.0-only`-compatible third-party components (see [licensing.md](licensing.md)).
 - **The local external reference library** ([reference-ingestion.md](reference-ingestion.md)) holds research copies (PDFs, scans, OCR, text extracts, pinned fact lists, and reference-only scripts) completely outside Git, task worktrees, Foundry runtimes, and release archives.
 - **Players bring their own rulebooks.** This repository and its releases do not contain, embed, bundle, or link to unauthorized copies of rulebooks, scans, publisher artwork, logos, setting fiction, or stock vehicle designs.
 
