@@ -16750,6 +16750,7 @@ than 6 inches to it is dropped again.
 - *Ours:* the page does not name exactly 90 degrees; it takes the straighter road.
 - *Ours:* the counters fall around a point ahead of the car, 9 inches from its front unless the GM changes it, with the
   spread Sacha chose for an exploding car (December 24, 2026). The 6 inches run from counter edge to counter edge.
+  One that lands behind the car's front is dropped again as well.
   Drops off the scene or on another counter are made again, up to 25 times each.
 
 **Not built here.** The stock scenarios of p. 62 are the publisher's own text and are not copied.
@@ -16795,7 +16796,8 @@ end, which its driver may choose, and only as far as the rammer needs.
   owner or the GM may set one before the push. Otherwise the end nearer the blow gives way, the front on a central hit.
 - This corrects the usual result as well: the vehicle used to turn about a corner of its far side, and now turns about
   the struck side's corner, as the figure shows.
-- *Ours:* a push on the front or rear goes straight back unless the driver picks a corner of that end.
+- *Ours:* a push on the front or rear goes straight back unless the driver picks a corner of that end. A truck struck
+  on the back of its cab or the front of its bed uses the rear or front corners of its whole counter.
 - *Ours:* a corner in the rammer's own path, or within 0.02 inch of it, gives no turn: the vehicle is carried along.
 - *Ours:* the rammer may push on through an ordinary maneuver as well as a straight move. The struck counter follows
   the rammer's path in steps of at most 0.05 inch. A bootlegger, a sideways stop or a steer into a skid still stops at

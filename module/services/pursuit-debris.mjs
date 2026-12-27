@@ -19,8 +19,8 @@ export async function roadForkCommand(lead,payload,{roll}) {
 
 export async function dropPursuitDebris(lead,payload,state,{counter,tokenPose,uniform=uniformDraw}) {
   if(lead?.type!=="vehicle")throw new Error("Drop pursuit debris from the lead vehicle's sheet.");
-  const token=counter(lead);
-  if(!token)throw new Error(`${lead.name} needs one counter on a scene before debris can be dropped ahead of it.`);
+  // The lead car's counter on the encounter's scene, as for its other actions.
+  const token=await counter(lead);
   const {scene,shape,blockers,level,elevation,unread}=tableCounters(token,tokenPose);
   // Ahead is the way it is going: a car in reverse leads with its rear.
   const pose=lead.system.speed<0?{...shape.pose,rotation:shape.pose.rotation+180}:shape.pose;

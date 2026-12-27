@@ -32,6 +32,8 @@ export function forkResult(roll) {
  */
 export function pursuitScatter({lead,ahead=PURSUIT_AHEAD,bounds=null,blockers=[],uniform}) {
   finite(ahead,"Distance ahead",{min:PURSUIT_CLEARANCE,max:PURSUIT_AHEAD_MAX});
+  // The scatter has no farthest distance, so one that comes back past the car's front is dropped again too.
+  const angle=lead.pose.rotation*Math.PI/180,inFront=pose=>(pose.x-lead.pose.x)*Math.sin(angle)-(pose.y-lead.pose.y)*Math.cos(angle)>lead.length/2;
   const {long:length,short:width}=PRODUCED_COUNTER.debris,center=counterPoint(lead.pose,lead.length/2+ahead,0);
-  return {center,...placeScatter({center,bounds,blockers,uniform,count:PURSUIT_COUNT,allowed:pose=>counterGap(lead,{pose,length,width})>=PURSUIT_CLEARANCE-1e-9})};
+  return {center,...placeScatter({center,bounds,blockers,uniform,count:PURSUIT_COUNT,allowed:pose=>inFront(pose)&&counterGap(lead,{pose,length,width})>=PURSUIT_CLEARANCE-1e-9})};
 }

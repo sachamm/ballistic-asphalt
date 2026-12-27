@@ -66,7 +66,7 @@ export function defaultPivot(rammer,struck,type,side) {
 export function pushesAgainst(contacts,uuid,{turn,phase}) {
   return (contacts??[]).flatMap(row=>{
     const impact=row.impact,struck=impact?.mover==="A"?1:0;
-    if(!impact?.push||impact.over||impact.shapes?.length!==2||row.status!=="applied"||row.turn!==turn||row.phase!==phase||row.actors[struck]!==uuid)return [];
+    if(!impact?.push||impact.over||impact.shapes?.length!==2||row.actors?.length!==2||row.status!=="applied"||row.turn!==turn||row.phase!==phase||row.actors[struck]!==uuid)return [];
     const side=struck?impact.sideB:impact.sideA,shapes=impact.shapes;
     return [{key:row.key,rammer:row.actors[1-struck],choices:pivotChoices(side,impact.type),pivot:impact.pivot??defaultPivot(shapes[1-struck],shapes[struck],impact.type,side)}];
   });
@@ -85,7 +85,9 @@ function inPath({pose,length,width},point) {
   return Math.abs(dx*Math.cos(a)+dy*Math.sin(a))<width/2+PATH_EDGE&&Math.abs(dx*Math.sin(a)-dy*Math.cos(a))<length/2-1e-7;
 }
 // Follow the pusher along its path in short steps, so a long move or a turn cannot come out on the far side of the
-// struck counter without moving it. Returns the struck counter's last pose and those it passed through.
+// struck counter without moving it. Returns the struck counter's last pose and those it passed through. A short step can
+// turn it a long way when the pusher is near its corner, so that turn is given every ARC_STEP degrees.
+const ARC_STEP=2;
 export function conformToAdvance(rammer,struck,path,side,pivot) {
   const corner=CORNERS[pivot],sign=corner?corner[0]*corner[1]*(awayFrom(side)?1:-1):0,poses=[];
   let from=rammer.pose,pose=struck.pose;
@@ -99,7 +101,9 @@ export function conformToAdvance(rammer,struck,path,side,pivot) {
       while(high<90&&meets(turned(high)))low=high++;
       if(!meets(turned(high))) {
         for(let i=0;i<32;i++){const mid=(low+high)/2;if(meets(turned(mid)))low=mid;else high=mid;}
-        pose=turned(low);return;
+        const last=turned(low);
+        for(let degrees=ARC_STEP;degrees<low;degrees+=ARC_STEP)poses.push(turned(degrees));
+        pose=last;return;
       }
     }
     const point=obbContact({...rammer,pose:from},{...struck,pose}).contactPoint??from,to=carriedPoint(point,from,next);

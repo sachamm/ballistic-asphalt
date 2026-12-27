@@ -2,7 +2,7 @@
 // The corner a pushed vehicle turns about, and pushes during a maneuver (Classic pp. 19-20, Figure 10; #37).
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,owner,observer} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,owner,observer,RegionDocument} from "./support/gameplay-fixture.mjs";
 import {execute,phaseKey,encounter} from "../module/services/gameplay.mjs";
 import {createTripMass} from "../module/rules/trip-mass.mjs";
 import {conformToAdvance,defaultPivot,pivotChoices,pushesAgainst,PIVOT_LABELS,PUSH_PIVOTS} from "../module/rules/vehicle-impact.mjs";
@@ -52,6 +52,14 @@ for(const [side,rotation,front,rear] of [["right",90,1,-1],["left",270,1,-1]])fo
 test("a corner in the rammer's path is carried along without a turn",()=>{
   const rammer=rammerAt(3.6),{end}=conformToAdvance(rammer,struck,north(rammer,0.5),"right","rearRight");
   assert.equal(end.rotation,90);near(end,{x:4,y:3.5});
+});
+
+test("a sharp turn in one short step is given pose by pose along its arc",()=>{
+  // The rammer reaches just past the front corner, so a twentieth of an inch swings the car most of the way round.
+  const rammer=rammerAt(4.22),{end,path}=conformToAdvance(rammer,struck,north(rammer,0.05),"right","frontRight");
+  assert.ok(end.rotation-90>45,`turned ${end.rotation-90} degrees`);
+  let from=struck.pose;
+  for(const pose of path){assert.ok(pose.rotation-from.rotation<=2+1e-9);near(corner(struck,pose,"frontRight"),corner(struck,struck.pose,"frontRight"));from=pose;}
 });
 
 test("an end goes straight back unless its driver picks a corner",()=>{
@@ -104,6 +112,17 @@ test("left alone, the same push takes the front away",async()=>{
 test("a record saved before the choice existed is still pushed the usual way",async()=>{
   const {a,b}=await crash();delete saved.collisionContacts[0].impact.pivot;
   await move(a,0.25);assert.ok(b.rotation<90);
+});
+
+test("a post that only the turn sweeps over stops the push",async()=>{
+  // The post is clear of the struck car both before the push and after its first, sharp turn.
+  const post=new RegionDocument();
+  Object.assign(post.source,{name:"Post",shapes:[{type:"rectangle",x:398,y:326,width:5,height:5,rotation:0,anchorX:0,anchorY:0,hole:false,gridBased:false}],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:80}}}});
+  scene.regions.push(post);
+  const {a,b,key}=await crash({x:422});
+  await command("conformPivot",b.actor,{contact:key,pivot:"frontRight"});
+  await assert.rejects(move(a,0.25),/The push reaches Post/);
+  assert.deepEqual([a.y,b.rotation],[400,90]);
 });
 
 test("the rammer may push on through a maneuver, but not a special one",async()=>{

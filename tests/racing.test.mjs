@@ -105,6 +105,9 @@ test("a pit stop fills the tank, fits new tires, charges for them and holds the 
   await assert.rejects(command("pitStop",car,{fuel:"fill",tires:[0,1]}),/Stop in the pit before the crew can work/);
   car.system.speed=0;
   // Two tires at +1 (dice 4 and 5: 1 and 2 seconds saved), then the fuel (18 gallons, 6 seconds; die 6: 2 saved).
+  // Flames that scorched the old tires leave with them; the ones on another tire stay.
+  const chance=tire=>({tire,modifier:12,expires:9});car.system.tires[0].burning=true;
+  car.system.turnState.tireFireEffects=[chance(0),chance(2),chance(1)];
   dice({"1d6":[4,5,6]});
   const funds=fundsBalance(car.system.service);
   const report=await command("pitStop",car,{fuel:"fill",tires:[0,1]});
@@ -112,6 +115,8 @@ test("a pit stop fills the tank, fits new tires, charges for them and holds the 
   assert.match(report,/The stop takes 7 seconds/);
   assert.equal(tank.system.gas.fuel,20);
   assert.deepEqual([car.system.tires[0].value,car.system.tires[1].value],[full,full]);
+  assert.equal(car.system.tires[0].burning,false);assert.deepEqual(car.system.turnState.tireFireEffects,[chance(2)]);
+  car.system.turnState.tireFireEffects=[];
   // 18 gallons at $40, and two tires at the design's own price.
   const paid=funds-fundsBalance(car.system.service);
   assert.equal(paid>720,true);assert.equal((paid-720)%2,0);

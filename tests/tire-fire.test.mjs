@@ -2,7 +2,7 @@
 // Tires that burn while the vehicle does not (Classic pp. 31, 48-49; #37).
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,setSaved,gm,owner} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,setSaved,roadDrawing,gm,owner} from "./support/gameplay-fixture.mjs";
 import {execute,phaseKey,encounter} from "../module/services/gameplay.mjs";
 import {burningTires,vehicleAlight,tireFireChanges,tiresToCheck,tireFireTurn,tiresAfterFire,firesOut} from "../module/rules/tire-fire.mjs";
 
@@ -99,6 +99,16 @@ test("foam reaches burning tires, a portable extinguisher does not",async()=>{
   setSaved({...saved,pending:[{id:"foam",actorUuid:a.uuid,amount:0,foam:{extinguish:true},cause:"foam"}]});
   assert.match(await command("next"),/fire put out/);
   assert.deepEqual(alight(),[]);
+});
+
+for(const kind of ["burningOil","flameCloud"])test(`a ${kind} field lights the tires it scorches under fireproof armor`,async()=>{
+  const {a}=await play();
+  roadDrawing({x:300,y:300,rotation:0,shape:{width:200,height:200},flags:{"ballistic-asphalt":{hazard:{kind,checked:[]}}}});
+  await command("next");
+  const hurt=a.system.tires.flatMap((tire,index)=>tire.value<tire.max?[index]:[]);
+  assert.ok(hurt.length>0);
+  assert.deepEqual((a.system.turnState.tireFireEffects??[]).map(effect=>effect.tire),hurt);
+  assert.deepEqual(a.system.turnState.fireEffects??[],[],"the armor keeps the fire off the vehicle");
 });
 
 test("a burning tire's replacement is unlit",async()=>{

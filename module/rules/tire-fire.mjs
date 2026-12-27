@@ -26,6 +26,9 @@ export function tireFireChanges(system,hurt,{modifier,expires},{bodyFire=true}={
   return bodyFire?{"system.turnState.fireEffects":[...(system.turnState?.fireEffects??[]),{modifier,expires}]}:{};
 }
 
+// The pending chances left when the tires at these positions are replaced: a new tire takes none of the old one's.
+export const chancesWithout=(system,positions)=>system.turnState?.tireFireEffects?.length?{"system.turnState.tireFireEffects":system.turnState.tireFireEffects.filter(effect=>!positions.includes(effect.tire))}:{};
+
 // The tires that must be checked at the end of this turn: [{index, modifier}], one entry a tire, modifiers added up.
 export function tiresToCheck(system,turn) {
   const totals=new Map();

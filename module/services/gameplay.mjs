@@ -1663,7 +1663,7 @@ async function engulfVehicle(actor,effect,state,{control,heading,inherit,at,onLo
     const before=tire.value;tire.value=Math.max(0,before-through.tire);
     reports.push(`${actor.name}, tire ${index+1}: ${effect.label??"flame"} ${rollReport(effect.engulf,result)}${amount-through.tire?`, ${amount-through.tire} stopped by its ${stopped.join(" and ")}`:""}${lost.length?`, its decoy ${lost.map(item=>item.system.kind==="wheelguard"?"shroud":"hub").join(" and ")} destroyed`:""}; ${before-tire.value} damage`);
   }
-  const scorched=tireFireChanges(actor.system,tires.flatMap((tire,index)=>tire.value<actor.system.tires[index].value?[index]:[]),{modifier:effect.fireModifier,expires:state.turn+effect.burnDuration},{bodyFire:false});
+  const scorched=tireFireChanges(actor.system,tires.flatMap((tire,index)=>tire.value<actor.system.tires[index].value?[index]:[]),{modifier:effect.fireModifier,expires:state.turn+(effect.burnDuration??0)},{bodyFire:false});
   const items=[...changed].map(id=>{const item=actor.items.get(id),left=armorLeft.get(id);return itemChange(id,{"system.guardArmor.value":left.plastic,...(item.system.kind==="wheelguard"?{"system.guardMetal.value":left.metal}:{}),"system.durability.value":left.plastic+left.metal>0?1:0});});
   reports.push(...await updateTires(actor,tires,state,heading,{control,onLoss,inherit,hit:{progress:null,items,value:{},effects:scorched}}));
   if(changed.size)await settleExternalWebs(actor);
@@ -1758,9 +1758,9 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
     const prevTires=actor.system.tires.map(t=>t.value);
     summaries.push(...await damageTires(actor,effect.tireDamage,{wheelEffects,spikes:zone.data.kind==="spikes",control:fieldControl,heading:headingOf(at),inherit:inheritAt(at),onLoss}));
     // Burning oil can light the tires it scorched even where fireproof armor keeps its fire off the vehicle (Classic p. 31).
-    if(!effect.tireFire&&effect.fireModifier){const lit=tireFireChanges(actor.system,actor.system.tires.flatMap((tire,index)=>tire.value<prevTires[index]?[index]:[]),{modifier:effect.fireModifier,expires:state.turn+effect.burnDuration},{bodyFire:false});if(Object.keys(lit).length)await actor.update(lit);}
+    if(!effect.tireFire&&effect.fireModifier){const lit=tireFireChanges(actor.system,actor.system.tires.flatMap((tire,index)=>tire.value<prevTires[index]?[index]:[]),{modifier:effect.fireModifier,expires:state.turn+(effect.burnDuration??0)},{bodyFire:false});if(Object.keys(lit).length)await actor.update(lit);}
     if(effect.tireFire) {
-      const lit=tireFireChanges(actor.system,actor.system.tires.flatMap((tire,index)=>tire.value<prevTires[index]?[index]:[]),{modifier:effect.fireModifier,expires:state.turn+effect.burnDuration});
+      const lit=tireFireChanges(actor.system,actor.system.tires.flatMap((tire,index)=>tire.value<prevTires[index]?[index]:[]),{modifier:effect.fireModifier,expires:state.turn+(effect.burnDuration??0)});
       if(Object.keys(lit).length) {
         await actor.update(lit);
         summaries.push(`${actor.name}: incendiary tire spikes fire modifier +${effect.fireModifier}${"system.turnState.tireFireEffects" in lit?" on the damaged tires":""} through turn ${state.turn+effect.burnDuration}`);
@@ -1957,7 +1957,8 @@ function planPushes(token,pushes,state) {
     const {patch,preview}=projectTokenPosition(end,projection);
     verifyTokenPosition(other,end,projection,patch);
     verifyNativeTokenMovement(other,patch);
-    const ground=[...path,...sweptPoses(path.at(-1)??shape.pose,preview)];
+    // Every stretch between two of its poses is swept as well, so nothing small is passed over.
+    const ground=[...path,preview].flatMap((pose,index)=>sweptPoses(path[index-1]??shape.pose,pose));
     const met=vehicleMet({ground},shape,vehiclesNear(other,state).filter(candidate=>candidate.document.uuid!==token.uuid));
     if(met)throw new Error("The push reaches "+met.name+". Position the counters there and resolve that pair first.");
     // A push starts clear of the obstacle. Sweep every surviving section
@@ -4180,7 +4181,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");
     const lead=await fromUuid(actorUuid);
     if(action==="roadFork")return roadForkCommand(lead,payload,{roll});
-    return dropPursuitDebris(lead,payload,state,{counter:encounterCounter,tokenPose});
+    return dropPursuitDebris(lead,payload,state,{counter:record=>tokenFor(record,payload.tokenUuid,user),tokenPose});
   }
   if(action==="start") return startEncounter(user);
   if(action==="practice")return createPractice(user,payload);
@@ -4580,7 +4581,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     return `${actor.name}, if pushed: ${PIVOT_LABELS[pivot].toLowerCase()}.`;
   }
   if(action==="tireFire") {
-    requireGM(user);
+    requireGM(user);if(actor?.type!=="vehicle")throw new Error("Mark a tire fire on a vehicle.");
     const index=finite(payload.tire,"Tire index",{min:0,max:actor.system.tires.length-1,integer:true}),burning=payload.burning===true,tire=actor.system.tires[index];
     if(burning&&(tire.missing||tire.wheelLost||!(tire.value>0)))throw new Error("There is no tire left there to burn.");
     if((tire.burning===true)===burning)throw new Error("This tire already has that recorded state.");
