@@ -464,93 +464,7 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
   }
 
   if (action === "hoverDamagePart") {
-    const part = choice(payload.part, ["thrustFan", "liftFan", "skirt", "verticalStabilizer"], "hovercraft part");
-    let hcDelta = 0;
-    let hazard = 0;
-    let dropHandlingToFloor = false;
-    let ubResult = {patch: {}, expected: null};
-    let detail = "";
-
-    if (part === "thrustFan") {
-      const idx = finite(payload.fanIndex ?? 0, "Thrust fan index", {min: 0, max: hover.thrustFanDPs.length - 1, integer: true});
-      const dieRoll = payload.roll !== undefined ? finite(payload.roll, "Fan damage roll", {min: 1, max: 6, integer: true}) : (await deps.roll("1d6")).total;
-      const dmg = hoverFanDamage(dieRoll);
-      const before = hover.thrustFanDPs[idx];
-      const after = Math.max(0, before - dmg);
-      hover.thrustFanDPs[idx] = after;
-      if (before > 0 && after === 0) {
-        hover.thrustFansAlive = hover.thrustFanDPs.filter(dp => dp > 0).length;
-        hover.fanHcPenalty = (hover.fanHcPenalty ?? 0) + 1;
-        hcDelta = 1;
-      }
-      detail = `thrust fan #${idx + 1} hit (1d6=${dieRoll} -> ${dmg} dmg; ${after} DP left${before > 0 && after === 0 ? `; fan destroyed, -1 HC, ${hover.thrustFansAlive} alive` : ""})`;
-    } else if (part === "liftFan") {
-      const dieRoll = payload.roll !== undefined ? finite(payload.roll, "Fan damage roll", {min: 1, max: 6, integer: true}) : (await deps.roll("1d6")).total;
-      const dmg = hoverFanDamage(dieRoll);
-      const before = hover.liftFanDP;
-      const after = Math.max(0, before - dmg);
-      hover.liftFanDP = after;
-      if (before > 0 && after === 0) {
-        hover.liftFanAlive = false;
-        hover.plenumCollapsed = true;
-        const skirtDmg = (await deps.roll("2d6")).total;
-        const ubDmg = (await deps.roll("1d6")).total;
-        const intact = intactSkirtPositions(hover, body);
-        const res = applySkirtDamage(hover, body, intact, skirtDmg);
-        hcDelta = res.hcDelta;
-        ubResult = applyUnderbodyDamage(actor, ubDmg);
-        hazard = 5;
-        detail = `lift fan destroyed (1d6=${dieRoll} -> ${dmg} dmg)! Plenum collapses: drops to ground (D5 hazard, ${skirtDmg} dmg to remaining skirts, ${ubDmg} dmg to underbody, -30 mph/turn skid)`;
-      } else {
-        detail = `lift fan hit (1d6=${dieRoll} -> ${dmg} dmg; ${after} DP left)`;
-      }
-    } else if (part === "skirt") {
-      const pos = choice(payload.position, hoverSkirtPositions(body), "skirt position");
-      const dmg = finite(payload.damage, "Skirt damage", {min: 1, integer: true});
-      const wasCollapsed = Boolean(hover.plenumCollapsed);
-      const res = applySkirtDamage(hover, body, [pos], dmg);
-      hcDelta = res.hcDelta;
-      if (hcDelta > 0) dropHandlingToFloor = true;
-      if (!wasCollapsed && hover.plenumCollapsed) {
-        const skirtDmg = (await deps.roll("2d6")).total;
-        const ubDmg = (await deps.roll("1d6")).total;
-        const extra = applySkirtDamage(hover, body, intactSkirtPositions(hover, body), skirtDmg);
-        hcDelta += extra.hcDelta;
-        ubResult = applyUnderbodyDamage(actor, ubDmg);
-        hazard = 5;
-        detail = `${pos} skirt takes ${dmg} dmg (${hover.skirts[pos].value} DP left) -> second side stripped, plenum collapses (D5 hazard, ${skirtDmg} dmg to remaining skirts, ${ubDmg} dmg to underbody)`;
-      } else {
-        detail = `${pos} skirt takes ${dmg} dmg (${hover.skirts[pos].value} DP left${hcDelta > 0 ? "; side lost: handling drops to -6, -2 HC" : ""})`;
-      }
-    } else {
-      if (!actor.system.design.verticalStabilizer) throw new Error("This hovercraft has no vertical stabilizer.");
-      hover.stabilizerDestroyed = true;
-      detail = "vertical tail stabilizer destroyed";
-    }
-
-    const nextHC = (actor.system.handlingClass ?? 0) - hcDelta;
-    const startHandling = dropHandlingToFloor ? -6 : (actor.system.handling ?? 0);
-    let damageSkill = 0;
-    if (hazard > 0 && deps.pilotSkill) {
-      try {
-        const pilot = deps.crewActor(actor, payload.person, "driver");
-        damageSkill = deps.pilotSkill(actor, pilot);
-      } catch { /* driverless craft defaults to skill 0 */ }
-    }
-    const ctrl = hazard > 0
-      ? await resolveHoverControl({speed: Math.abs(actor.system.speed ?? 0), handling: startHandling, difficulty: hazard, skill: damageSkill, roll: deps.roll, hover})
-      : {handling: startHandling, crash: null, note: ""};
-    const nextHandling = dropHandlingToFloor ? -6 : ctrl.handling;
-    const patch = {
-      "system.turnState.hover": replace(hover),
-      ...(hcDelta > 0 ? {"system.handlingClass": nextHC} : {}),
-      ...(dropHandlingToFloor || hazard > 0 || ctrl.crash ? {"system.handling": nextHandling} : {}),
-      ...(ctrl.crash ? {
-        "system.turnState.firePenalty": ctrl.crash.firePenalty,
-        "system.turnState.specialAimBlocked": ctrl.crash.firePenalty === null
-      } : {}),
-      ...ubResult.patch
-    };
+    const {patch,hcDelta,nextHC,nextHandling,ctrl,ubResult,detail}=await hoverPartDamage(actor,payload,deps,hover);
     const saved = await confirmedWrite(
       () => actor.update(patch),
       () => sameFacts(actor.system.turnState?.hover ?? null, hover)
@@ -650,4 +564,97 @@ export function hoverEndTurn(actor, state, update, {turnKey, engineOut = false, 
     update["system.turnState.hover"] = replace(hover);
   }
   return reports;
+}
+
+// The command and queued hits commit this same damage plan through their respective save paths.
+export async function hoverPartDamage(actor,payload,deps,hover=hoverStateOf(actor)) {
+  const body=actor.system.design.body;
+  const part = choice(payload.part, ["thrustFan", "liftFan", "skirt", "verticalStabilizer"], "hovercraft part");
+  let hcDelta = 0;
+  let hazard = 0;
+  let dropHandlingToFloor = false;
+  let ubResult = {patch: {}, expected: null};
+  let detail = "";
+
+  if (part === "thrustFan") {
+    const idx = finite(payload.fanIndex ?? 0, "Thrust fan index", {min: 0, max: hover.thrustFanDPs.length - 1, integer: true});
+    const dieRoll = payload.roll !== undefined ? finite(payload.roll, "Fan damage roll", {min: 1, max: 6, integer: true}) : (await deps.roll("1d6")).total;
+    const dmg = hoverFanDamage(dieRoll);
+    const before = hover.thrustFanDPs[idx];
+    const after = Math.max(0, before - dmg);
+    hover.thrustFanDPs[idx] = after;
+    if (before > 0 && after === 0) {
+      hover.thrustFansAlive = hover.thrustFanDPs.filter(dp => dp > 0).length;
+      hover.fanHcPenalty = (hover.fanHcPenalty ?? 0) + 1;
+      hcDelta = 1;
+    }
+    detail = `thrust fan #${idx + 1} hit (1d6=${dieRoll} -> ${dmg} dmg; ${after} DP left${before > 0 && after === 0 ? `; fan destroyed, -1 HC, ${hover.thrustFansAlive} alive` : ""})`;
+  } else if (part === "liftFan") {
+    const dieRoll = payload.roll !== undefined ? finite(payload.roll, "Fan damage roll", {min: 1, max: 6, integer: true}) : (await deps.roll("1d6")).total;
+    const dmg = hoverFanDamage(dieRoll);
+    const before = hover.liftFanDP;
+    const after = Math.max(0, before - dmg);
+    hover.liftFanDP = after;
+    if (before > 0 && after === 0) {
+      hover.liftFanAlive = false;
+      hover.plenumCollapsed = true;
+      const skirtDmg = (await deps.roll("2d6")).total;
+      const ubDmg = (await deps.roll("1d6")).total;
+      const intact = intactSkirtPositions(hover, body);
+      const res = applySkirtDamage(hover, body, intact, skirtDmg);
+      hcDelta = res.hcDelta;
+      ubResult = applyUnderbodyDamage(actor, ubDmg);
+      hazard = 5;
+      detail = `lift fan destroyed (1d6=${dieRoll} -> ${dmg} dmg)! Plenum collapses: drops to ground (D5 hazard, ${skirtDmg} dmg to remaining skirts, ${ubDmg} dmg to underbody, -30 mph/turn skid)`;
+    } else {
+      detail = `lift fan hit (1d6=${dieRoll} -> ${dmg} dmg; ${after} DP left)`;
+    }
+  } else if (part === "skirt") {
+    const pos = choice(payload.position, hoverSkirtPositions(body), "skirt position");
+    const dmg = finite(payload.damage, "Skirt damage", {min: 1, integer: true});
+    const wasCollapsed = Boolean(hover.plenumCollapsed);
+    const res = applySkirtDamage(hover, body, [pos], dmg);
+    hcDelta = res.hcDelta;
+    if (hcDelta > 0) dropHandlingToFloor = true;
+    if (!wasCollapsed && hover.plenumCollapsed) {
+      const skirtDmg = (await deps.roll("2d6")).total;
+      const ubDmg = (await deps.roll("1d6")).total;
+      const extra = applySkirtDamage(hover, body, intactSkirtPositions(hover, body), skirtDmg);
+      hcDelta += extra.hcDelta;
+      ubResult = applyUnderbodyDamage(actor, ubDmg);
+      hazard = 5;
+      detail = `${pos} skirt takes ${dmg} dmg (${hover.skirts[pos].value} DP left) -> second side stripped, plenum collapses (D5 hazard, ${skirtDmg} dmg to remaining skirts, ${ubDmg} dmg to underbody)`;
+    } else {
+      detail = `${pos} skirt takes ${dmg} dmg (${hover.skirts[pos].value} DP left${hcDelta > 0 ? "; side lost: handling drops to -6, -2 HC" : ""})`;
+    }
+  } else {
+    if (!actor.system.design.verticalStabilizer) throw new Error("This hovercraft has no vertical stabilizer.");
+    hover.stabilizerDestroyed = true;
+    detail = "vertical tail stabilizer destroyed";
+  }
+
+  const nextHC = (actor.system.handlingClass ?? 0) - hcDelta;
+  const startHandling = dropHandlingToFloor ? -6 : (actor.system.handling ?? 0);
+  let damageSkill = 0;
+  if (hazard > 0 && deps.pilotSkill) {
+    try {
+      const pilot = deps.crewActor(actor, payload.person, "driver");
+      damageSkill = deps.pilotSkill(actor, pilot);
+    } catch { /* driverless craft defaults to skill 0 */ }
+  }
+  const ctrl = hazard > 0
+    ? await resolveHoverControl({speed: Math.abs(actor.system.speed ?? 0), handling: startHandling, difficulty: hazard, skill: damageSkill, roll: deps.roll, hover})
+    : {handling: startHandling, crash: null, note: ""};
+  const nextHandling = dropHandlingToFloor ? -6 : ctrl.handling;
+  const patch = {
+    "system.turnState.hover": replace(hover),
+    ...(hcDelta > 0 ? {"system.handlingClass": nextHC} : {}),
+    ...(dropHandlingToFloor || hazard > 0 || ctrl.crash ? {"system.handling": nextHandling} : {}),
+    ...(ctrl.crash ? {
+      "system.turnState.firePenalty": ctrl.crash.firePenalty,
+      "system.turnState.specialAimBlocked": ctrl.crash.firePenalty === null
+    } : {}),
+    ...ubResult.patch
+  };
+  return {patch,hcDelta,nextHC,nextHandling,ctrl,ubResult,detail};
 }

@@ -52,6 +52,10 @@ test("wire and proximity use the whole path",()=>{
   assert.equal(torpedoDamage({proximity:true},7),4);
   assert.equal(wireTurn({bearing:355},45),10);
   const deep={...target("deep",1,0),draft:0.5};
+  const shoal={...deep,draft:0.25};
+  assert.equal(firstContact({...a,depth:0.5},b,[shoal]),null);
+  assert.equal(firstContact({...a,depth:0.5,proximity:true},b,[shoal]),shoal);
+  assert.equal(firstContact({...a,depth:0.25},b,[{...shoal,draft:0}]),null);
   assert.deepEqual(wireCrossings(a,b,[deep,{...deep,draft:0.25}]),[deep]);
 });
 test("a live counter homes, then hits a boat's underbody through the phase queue",async()=>{
@@ -65,6 +69,23 @@ test("a live counter homes, then hits a boat's underbody through the phase queue
   assert.equal(saved.navalRounds.length,0);
   assert.equal(a.system.armor.underbody.value,13);
 });
+test("queued skirt hits reduce HC, then collapse the plenum and damage the underside",async()=>{
+  const {a}=boat("Skimmer",400,400);
+  Object.assign(a.system.design,{body:"hoverStandard",plant:"boatSuper"});
+  await command("start");
+  const initial=a.system.handlingClass,armor=a.system.armor.underbody.value;
+  const hit=async skirt=>{
+    saved.pending.push({actorUuid:a.uuid,weapon:true,side:"underbody",skirt,amount:30,travelHeading:0,cause:"torpedo"});
+    await command("next");
+  };
+  await hit("front");
+  assert.equal(a.system.handlingClass,initial-2);
+  assert.equal(a.system.handling,-6);
+  await hit("left");
+  assert.equal(a.system.turnState.hover.plenumCollapsed,true);
+  assert.ok(a.system.armor.underbody.value<armor);
+});
+
 test("an active drawing diverts a live round and removing it forces five straight phases",async()=>{
   const {marker}=boat("Two",1500,200);
   await launch({homing:true});

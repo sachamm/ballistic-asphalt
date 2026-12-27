@@ -129,6 +129,25 @@ test("included fins give the same deep-water step without buying separate fins",
   assert.match(await command("movePedestrian",person,{dx:1,dy:0}),/swimming at 7\.5 mph/);
 });
 
+test("phase completion waits for the sled movement to be spent or declined",async()=>{
+  const get=game.settings.get;
+  game.settings.get=(s,k)=>k===publicationSettingKey("catalog-from-hell-1992")||get(s,k);
+  await fit("diverSled");await position("surface");
+  for(const speed of [5,10,15])await gear("throttle",{speed});
+  token(person,250,200,0);canvas.scene=scene;
+  const region=new RegionDocument();
+  region.name="Pool";region.documentName="Region";region.uuid="Scene.scene.Region."+region.id;
+  Object.assign(region.source,{name:"Pool",shapes:[{type:"rectangle",x:200,y:0,width:400,height:600,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"water",depthFeet:6}}}});
+  scene.regions.push(region);
+  await command("start");
+  assert.match(await command("movePedestrian",person,{dx:1,dy:0}),/Towed/);
+  await assert.rejects(command("next"),/movement|move/i);
+  await command("finishPedestrianMove",person);
+  assert.equal(person.system.pedestrian.spent,0.5);
+  await command("next");
+  assert.equal(saved.phase,2);
+});
+
 test("diver sled is Catalog-only, carries gear and limits the throttle by depth",async()=>{
   await assert.rejects(command("setupPersonal",person,{preset:"diverSled"}),/does not allow/);
   const get=game.settings.get;
@@ -168,4 +187,12 @@ test("diver sled is Catalog-only, carries gear and limits the throttle by depth"
   const cargo=ge=>({system:{kind:"personalClip",personal:true,ge,storedIn:deployed.id}});
   assert.equal(personalLoad([...person.items.contents,cargo(3)]),5);
   assert.throws(()=>personalLoad([...person.items.contents,cargo(4)]),/3 GE/);
+  person.system.waterExposure.sledSpeed=20;
+  deployed.system.durability.value=0;
+  await position("surface");
+  assert.equal(person.system.waterExposure.sledSpeed,0);
+  assert.equal(person.system.waterExposure.sledTurn,"");
+  await person.deleteEmbeddedDocuments("Item",[deployed.id]);
+  await position("dry");
+  assert.equal(person.system.waterExposure.mode,"dry");
 });

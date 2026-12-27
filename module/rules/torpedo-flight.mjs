@@ -69,6 +69,7 @@ export function firstContact(start,end,targets) {
   let time=Infinity,hit=null;
   for(const b of targets) {
     if(b.actorUuid===start.source||b.hover&&!start.proximity||b.foils&&!start.proximity)continue;
+    if(!b.drawing&&Number.isFinite(b.draft)&&start.depth>b.draft+(start.proximity?0.25:0))continue;
     const t=contactTime(start,end,b);
     if(t<time){time=t;hit=b;}
   }

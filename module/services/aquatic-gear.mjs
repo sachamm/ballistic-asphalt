@@ -65,9 +65,9 @@ export async function waterGear(actor,payload,state,user,{roll,requireEncounter,
     if(mode==="diving"&&!wornTank(items,system)?.system.airPhases)throw new Error("Wear a diving set with air remaining.");
     if(mode==="surface"&&!deployedSled(items)&&!wornJacket(items,system)&&!wornTank(items,system))throw new Error("Wear the water gear first.");
     if(!system.waterExposure?.drowning&&mode===(system.waterExposure?.mode??"dry"))throw new Error("Already in that position.");
-    const speed=system.waterExposure?.sledSpeed??0;
+    const powered=Boolean(deployedSled(items)),speed=powered?(system.waterExposure?.sledSpeed??0):0;
     if(speed>(mode==="dry"?0:mode==="surface"?15:30))throw new Error("Slow the sled first.");
-    const next={mode,sledSpeed:speed,sledTurn:system.waterExposure?.sledTurn??"",elapsed:0,interval:0,airEmpty:false,drowning:false};
+    const next={mode,sledSpeed:speed,sledTurn:powered?(system.waterExposure?.sledTurn??""):"",elapsed:0,interval:0,airEmpty:false,drowning:false};
     const sled=items.find(i=>sledItem(i)&&i.system.wearMode==="worn"),ge=mode==="dry"?6:2;
     if(sled&&mode==="dry") {
       if(items.some(i=>i.system.storedIn===sled.id))throw new Error("Empty the sled before going ashore.");

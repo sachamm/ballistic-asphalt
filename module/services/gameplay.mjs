@@ -25,7 +25,7 @@ import { smokeLine, smokeLineLength, smokeLineKind, cloudStreamer, SMOKE_COUNTER
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, fireproofLessFor, fireTakes, onFootDamage, trainingRound, sustainedLimit, nextSustained, damageLayers,interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, counterTargetSpeed } from "../rules/combat.mjs";
 import {RECORD_FACINGS,TRUCK_CAB_SHARE,counterFace,counterLayout,contactPlace,isBedFacing,isEndFacing,isTruckBody,mountLayout,placeLabel,sectionOpposite,bodyFacings,facingHalf,facingLabel,isLongBody,isBackHalf,oppositeFacing,facingSurface,longAimModifier,longDefaultPlace,longPlaceVisible,longCounterOffset} from "../rules/armor-locations.mjs";
 import {navalLauncher,NAVAL_LAUNCH_ONLY} from "../rules/naval-ordnance.mjs";
-import {hoverStateOf,applySkirtDamage} from "./hovercraft.mjs";
+import {hoverStateOf,hoverPartDamage} from "./hovercraft.mjs";
 import {advanceNaval,fireNaval,navalContact,steerWire} from "./naval-ordnance.mjs";
 import {craftFitting,craftFitted,tuningLaser} from "./air-marine-fittings.mjs";
 import {keelActive,keelHazard,keelPerformance} from "../rules/air-marine-fittings.mjs";
@@ -225,8 +225,8 @@ import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
 import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
 import {driverInjuryHazards} from "./driver-injury.mjs";
-import {startPedestrian,advancePedestrian,pedestrianAction} from "./pedestrians.mjs";
-import {pedestrianSpeed,halvedPedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot,resting} from "../rules/pedestrians.mjs";
+import {startPedestrian,advancePedestrian,pedestrianAction,footAllowance} from "./pedestrians.mjs";
+import {pedestrianSpeed,halvedPedestrianSpeed,pedestrianSpent,representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {activePortableFlamethrower,carriesPortableFlamethrower,PFT_STRIKE_MAX,pftExplosionHeading} from "../rules/anti-aircraft-pft.mjs";
 import {cycleBalance,cycleDown,fallenRecord,markFallenRefusal,FALLEN_REASON} from "../rules/fallen-cycle.mjs";
 import {walkCycle} from "./walk-cycle.mjs";
@@ -571,7 +571,7 @@ function prepareSpeedChange(actor,payload,state) {
   return {local,speed,limits,strain,climbDeductions};
 }
 const movementSpeed=actor=>actor.type==="driver"?(carriesPortableFlamethrower(actor.items.contents)?halvedPedestrianSpeed(pedestrianSpeed(actor.system)):pedestrianSpeed(actor.system)):Math.abs(actor.system.speed);
-const movementLeft=(actor,state)=>actor.type==="driver"?pedestrianAllowance(actor.system,state,{halved:carriesPortableFlamethrower(actor.items.contents)})-pedestrianSpent(actor.system,state):(towingActorOf(actor)||carriedByActor(actor))?0:Math.max(0,movementSchedule(actor.system.speed)[state.phase-1]-helicopterClimbDeduction(actor.system.turnState?.heli,state.phase,turnKey(state)))-localState(actor,state).spent;
+const movementLeft=(actor,state)=>actor.type==="driver"?footAllowance(actor,state)-pedestrianSpent(actor.system,state):(towingActorOf(actor)||carriedByActor(actor))?0:Math.max(0,movementSchedule(actor.system.speed)[state.phase-1]-helicopterClimbDeduction(actor.system.turnState?.heli,state.phase,turnKey(state)))-localState(actor,state).spent;
 // Car Wars dice are d6s. The one exception is the plain percentile roll for
 // a rule stated as a percentage chance (the portable-shop part search, p. 59).
 function validateRollFormula(formula) {
@@ -2776,9 +2776,10 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     const hover=hoverStateOf(actor);
     if(stepDone(actor,progress,"damage")!==undefined)return actor.name+": skirt hit already applied.";
     if(hover.skirts[hit.skirt]?.value>0) {
-      applySkirtDamage(hover,actor.system.design.body,[hit.skirt],hit.amount);
-      await stepUpdate(actor,progress,"damage",{"system.turnState.hover":hover},actor.name+" skirt damage");
-      return actor.name+": "+hit.skirt+" skirt took "+hit.amount+".";
+      const plan=await hoverPartDamage(actor,{part:"skirt",position:hit.skirt,damage:hit.amount},
+        {roll,crewActor:()=>vehicleDriver(actor,state),pilotSkill:(veh,person)=>driverAbility(veh,person).skill},hover);
+      await stepUpdate(actor,progress,"damage",plan.patch,actor.name+" skirt damage");
+      return actor.name+": "+plan.detail+plan.ctrl.note+".";
     }
   }
   if(hit.foil) {

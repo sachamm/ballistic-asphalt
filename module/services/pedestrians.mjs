@@ -2,6 +2,12 @@
 import {choosePace,halvedPedestrianSpeed,pedestrianActionRefusal,stepExhausted,NO_STEP_LEFT,pedestrianAllowance,pedestrianCanMove,pedestrianSpent,pedestrianPhase,pedestrianSpeed,pedestrianStep,tickPedestrian} from "../rules/pedestrians.mjs";
 import {rubbleUnder,rubbleStepRefusal} from "../rules/pedestrian-rubble.mjs";
 import {deployedSled} from "../rules/aquatic-gear.mjs";
+
+export function footAllowance(actor,state) {
+  const {system,items}=actor,water=system.waterExposure;
+  const towing=Boolean(water?.sledSpeed>0&&["surface","diving"].includes(water.mode)&&deployedSled(items.contents));
+  return pedestrianAllowance(system,state,towing?{towing,swimSpeed:water.sledSpeed}:{halved:carriesPortableFlamethrower(items.contents)});
+}
 import {pedestrianTerrainAt,waterStepEffect,ditchesLeft,ditchStepRefusal,climbStartRefusal,NO_HALF_STEP_LEFT,NO_SWIM_STEP_LEFT,HALF_SPEED_NOTE,SWIM_FINS_NOTE,DITCH_CLIMB_PHASES} from "../rules/pedestrian-water.mjs";
 import {wornTank} from "../rules/aquatic-gear.mjs";
 import {wearsSwimFins,SWIM_FINS_SPEED} from "../rules/swim-fins.mjs";
@@ -65,8 +71,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
     return `${actor.name}: ${payload.pace}, ${effective} mph${pft&&effective>0?" (halved by portable flamethrower)":""}.`;
   }
   if(action==="finishPedestrianMove") {
-    const pft=carriesPortableFlamethrower(actor.items.contents);
-    await actor.update({"system.pedestrian.phase":pedestrianPhase(state),"system.pedestrian.spent":pedestrianAllowance(actor.system,state,{halved:pft}),"system.pedestrian.declinedTurn":`${state.id}:${state.turn}`});return `${actor.name}: remaining movement declined.`;
+    await actor.update({"system.pedestrian.phase":pedestrianPhase(state),"system.pedestrian.spent":footAllowance(actor,state),"system.pedestrian.declinedTurn":`${state.id}:${state.turn}`});return `${actor.name}: remaining movement declined.`;
   }
   if(action==="dropProne") {
     await actor.update({"system.pedestrian":replace({...data,prone:true,pace:"stationary",standingUntil:null})});return `${actor.name}: prone.`;
@@ -154,7 +159,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
     const other=await fromUuid(uuid);if(!other||other.uuid===actor.uuid||other.system.destroyed)continue;
     const otherPft=other.type==="driver"&&carriesPortableFlamethrower(other.items.contents);
     const speed=other.type==="driver"?(otherPft?halvedPedestrianSpeed(pedestrianSpeed(other.system)):pedestrianSpeed(other.system)):Math.abs(other.system.speed);
-    const remaining=other.type==="driver"?pedestrianAllowance(other.system,state,{halved:otherPft})-pedestrianSpent(other.system,state):movementSchedule(speed)[state.phase-1]-(other.system.turnState.phase===payload.phase?other.system.turnState.spent??0:0);
+    const remaining=other.type==="driver"?footAllowance(other,state)-pedestrianSpent(other.system,state):movementSchedule(speed)[state.phase-1]-(other.system.turnState.phase===payload.phase?other.system.turnState.spent??0:0);
     if(speed>ownSpeed&&remaining>0)throw new Error(`${other.name} has faster movement to resolve first.`);
   }
   const left=preview.x-0.125,top=preview.y-0.125;
