@@ -131,3 +131,9 @@ Task #31 stays open. Public predecessor-release coverage, planned mid-write fail
 boundaries, timed pending mechanisms, cross-device recovery, full source conformance,
 human/AT acceptance and publication remain separate gates. No supported public
 release identity, certified profile or complete P2/P8 acceptance is supplied here.
+
+The [December 27 internal-alpha rerun](saved-data-upgrade-verification-2026-12-27.md)
+covers a later target and its persisted encounter changes. Supported upgrade
+testing awaits the first public predecessor. Human UX rounds remain open on
+[#41](https://github.com/sachamm/ballistic-asphalt/issues/41) and
+[#454](https://github.com/sachamm/ballistic-asphalt/issues/454).
