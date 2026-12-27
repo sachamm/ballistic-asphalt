@@ -1,15 +1,15 @@
 {{! SPDX-License-Identifier: GPL-3.0-only }}
 {{!-- record-body supplies the audited button palette, disabled styling and dual focus ring. --}}
-<section class="record-body ba-practice-setup" data-practice-setup aria-labelledby="ba-practice-setup-heading">
-  <h2 id="ba-practice-setup-heading">Create a practice duel</h2>
+<section class="record-body ba-practice-setup" data-practice-setup aria-labelledby="{{sheetId}}-heading">
+  <h2 id="{{sheetId}}-heading">Create a practice duel</h2>
   {{!-- Live regions stay outside the aria-busy wrapper so pending text is announced. --}}
   <div data-practice-busy{{#if practice.pending}} aria-busy="true"{{/if}}>
     <p>Add two original stock vehicles, their crew, and a simple empty arena to this world. Existing records remain available.</p>
     <p><label>Amber vehicle<select data-input="practiceFirst"{{#if practice.locked}} disabled{{/if}}>{{#each designs}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label></p>
     <p><label>Slate vehicle<select data-input="practiceSecond"{{#if practice.locked}} disabled{{/if}}>{{#each designs}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label></p>
     <p>Use the vehicle sheets to start the encounter, change speeds before moving, preview a move, target the opposing counter, and fire. Advance the phase to apply queued damage.</p>
-    <button type="button" data-action="create" aria-describedby="ba-practice-setup-error"{{#if practice.locked}} disabled{{/if}}>Create practice scene and records</button>
+    <button type="button" data-action="create" aria-describedby="{{sheetId}}-error"{{#if practice.locked}} disabled{{/if}}>Create practice scene and records</button>
   </div>
-  <p id="ba-practice-setup-status" data-practice-status role="status" aria-live="polite" aria-atomic="true">{{practice.status}}</p>
-  <p id="ba-practice-setup-error" class="ba-error" data-practice-error role="alert" aria-atomic="true">{{practice.error}}</p>
+  <p id="{{sheetId}}-status" data-practice-status role="status" aria-live="polite" aria-atomic="true">{{practice.status}}</p>
+  <p id="{{sheetId}}-error" class="ba-error" data-practice-error role="alert" aria-atomic="true">{{practice.error}}</p>
 </section>

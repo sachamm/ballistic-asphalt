@@ -195,7 +195,8 @@ import {jumpAngleValue} from "./jump-angle.mjs";
 import {catalogJumpsOn} from "../services/catalog-jumps.mjs";
 import {isCatalogFlight} from "../rules/catalog-airborne.mjs";
 import {weaponDeclaration,knownWeapons,PORT_CLASSES,DECLARATION_CLASSES} from "../rules/weapon-declaration.mjs";
-import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weaponsConcealed,seesDecoys} from "./weapon-concealment.mjs";
+import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,concealWheelguardRows,neutralizeDecoyName,weaponsConcealed,seesDecoys} from "./weapon-concealment.mjs";
+import {announceLiveText} from "./sheet-lifecycle.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
 import {repairableArmorTargets} from "../rules/armor-repair.mjs";
 import {bindDesignTotals,bindEquipmentKeys,designStatus,goToDesignCause} from "./design-totals.mjs";
@@ -255,6 +256,8 @@ const fundsDisplay=record=>{try{return `$${fundsBalance(record)}`;}catch(error){
 const offersObstacle=select=>[...(select?.options??[])].some(option=>option.value);
 
 const RAM_FACE_INSPECTION_NOTICE="Only a close inspection shows how this ram plate is built.";
+// Stable non-localized disclosure key for <details> open-state persistence.
+const detailsStateKey=details=>{const summary=details?.querySelector?.("summary");return summary?.dataset?.focusKey||summary?.getAttribute?.("data-focus-key")||summary?.textContent||"";};
 // Records hidden from this viewer: a ram face (p. 58) or a vehicle weapon (p. 55).
 const concealmentNotice=(item,user)=>itemConcealedFrom(item,user)?RAM_FACE_INSPECTION_NOTICE:weaponConcealedFrom(item,user)?WEAPON_CONCEALMENT_NOTICE:"";
 const resourceRows = path => [
@@ -1094,7 +1097,7 @@ function recordSheet(Base) {
         if(!this._jumpAngleEdited)values.delete("jumpAngle");
         this._controlValues=values;
       }
-      this._detailsState=new Map([...this.element.querySelectorAll("details")].map(details=>[details.querySelector("summary")?.textContent,details.open]));
+      this._detailsState=new Map([...this.element.querySelectorAll("details")].map(details=>[detailsStateKey(details),details.open]).filter(([key])=>Boolean(key)));
     }
     _forgetObstacleChoice(values=this._controlValues) {values?.delete("obstacleRegion");this._obstacleChosen=this._obstacleLost=false;}
     _actionControlsWritable() {
@@ -1139,7 +1142,7 @@ function recordSheet(Base) {
         const remember=()=>{this._recordSelection=null;if(input.dataset.input==="jumpAngle")this._jumpAngleEdited=true;if(input.dataset.input==="obstacleRegion"){this._obstacleLost=false;this._obstacleChosen=true;}this._rememberControls();if(input.dataset.input==="personalInjuryKind")this._refreshPersonalInjuryKind();};
         input.addEventListener("input",remember,options);if(input.dataset.input==="personalInjuryKind")input.addEventListener("change",remember,options);
       }
-      for(const details of this.element.querySelectorAll("details")){const key=details.querySelector("summary")?.textContent;details.addEventListener("toggle",()=>this._detailsState.set(key,details.open),options);}
+      for(const details of this.element.querySelectorAll("details")){const key=detailsStateKey(details);if(key)details.addEventListener("toggle",()=>this._detailsState.set(key,details.open),options);}
     }
 
     _reloadInputPair(itemId) {
@@ -1316,7 +1319,7 @@ function recordSheet(Base) {
 
     _restoreDetails(root) {
       this._detailsState??=new Map();
-      for(const details of root.querySelectorAll("details")){const key=details.querySelector("summary")?.textContent;if(this._detailsState.has(key))details.open=this._detailsState.get(key);}
+      for(const details of root.querySelectorAll("details")){const key=detailsStateKey(details);if(key&&this._detailsState.has(key))details.open=this._detailsState.get(key);}
     }
 
     _syncPartState(partId,newElement,priorElement,state) {
@@ -2079,7 +2082,7 @@ function recordSheet(Base) {
       this._bindServiceAvailability(listenerOptions);
       this._bindFirstAidAvailability(listenerOptions);
       this._bindGmEncounterHelp(listenerOptions);
-      bindBuyListSearches(this.element,{...listenerOptions,remember:()=>this._rememberControls()});
+      bindBuyListSearches(this.element,{...listenerOptions,remember:()=>this._rememberControls(),announce:text=>announceLiveText(this.element,text)});
       this._recordDrafts??=new RecordDrafts();this._recordBaselines=new Map();this._renderedRecordValues=new Map();this._recordRenderedControls=new WeakSet();
       const conflicts=[];
       for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {
@@ -2106,19 +2109,22 @@ function recordSheet(Base) {
       const tireQuote=this.element.querySelector("[data-tire-change-quote]");
       if(tireQuote) {
         const requote=()=>{tireQuote.textContent=tireChangeQuote(this.document.system.design,this.document.system.tires??[],this._tireChangeRequest());};
-        for(const input of this.element.querySelectorAll('[data-input^="tireChange"]'))input.addEventListener("change",requote);
+        const announce=()=>{requote();announceLiveText(this.element,tireQuote.textContent);};
+        for(const input of this.element.querySelectorAll('[data-input^="tireChange"]'))input.addEventListener("change",announce,listenerOptions);
         requote();
       }
       const suspensionQuote=this.element.querySelector("[data-suspension-quote]");
       if(suspensionQuote) {
         const requote=()=>{suspensionQuote.textContent=suspensionQuoteText(this.document,this._suspensionRequest());};
-        for(const input of this.element.querySelectorAll('[data-input^="suspension"]'))input.addEventListener("change",requote);
+        const announce=()=>{requote();announceLiveText(this.element,suspensionQuote.textContent);};
+        for(const input of this.element.querySelectorAll('[data-input^="suspension"]'))input.addEventListener("change",announce,listenerOptions);
         requote();
       }
       const sidecarQuote=this.element.querySelector("[data-sidecar-frame-quote]");
       if(sidecarQuote) {
         const requote=()=>{sidecarQuote.textContent=sidecarFrameQuoteText(this.document,this._sidecarFrameRequest());};
-        for(const input of this.element.querySelectorAll('[data-input^="sidecarFrame"]'))input.addEventListener("change",requote);
+        const announce=()=>{requote();announceLiveText(this.element,sidecarQuote.textContent);};
+        for(const input of this.element.querySelectorAll('[data-input^="sidecarFrame"]'))input.addEventListener("change",announce,listenerOptions);
         requote();
       }
       const search=this.element.querySelector('[data-input="equipmentSearch"]');
@@ -2182,9 +2188,11 @@ function recordSheet(Base) {
         const install=this.element.querySelector('[data-action="install"]');if(install)install.disabled=!choices.length||!this.isEditable;
         quote();
       };
-      select.addEventListener("change",quote,listenerOptions);purchaseMount?.addEventListener("change",quote,listenerOptions);this.element.querySelector('[data-input="purchaseSidecar"]')?.addEventListener("change",quote,listenerOptions);purchaseCorner?.addEventListener("change",quote,listenerOptions);dpLost?.addEventListener("input",quote,listenerOptions);
-      bindEquipmentKeys({search,select,clear:()=>{filter();this._rememberControls();}},listenerOptions);
-      search.addEventListener("input",filter,listenerOptions);type.addEventListener("change",filter,listenerOptions);filter();
+      const quoteLive=()=>{quote();announceLiveText(this.element,quoteOutput?.textContent);};
+      const filterLive=()=>{const before=select.value;filter();const countText=this.element.querySelector('[data-equipment-count]')?.textContent??"";const quoteText=select.value!==before&&quoteOutput?.textContent?` ${quoteOutput.textContent}`:"";announceLiveText(this.element,`${countText}${quoteText}`);};
+      select.addEventListener("change",quoteLive,listenerOptions);purchaseMount?.addEventListener("change",quoteLive,listenerOptions);this.element.querySelector('[data-input="purchaseSidecar"]')?.addEventListener("change",quoteLive,listenerOptions);purchaseCorner?.addEventListener("change",quoteLive,listenerOptions);dpLost?.addEventListener("input",quoteLive,listenerOptions);
+      bindEquipmentKeys({search,select,clear:()=>{filterLive();this._rememberControls();}},listenerOptions);
+      search.addEventListener("input",filterLive,listenerOptions);type.addEventListener("change",filterLive,listenerOptions);filter();
       this._bindPurchaseAvailability(listenerOptions);
       this._restoreRecordFocus();this._restoreRecordSelection();
     }
@@ -2221,8 +2229,9 @@ function recordSheet(Base) {
           output.textContent=`$${price.total}: ${where}armor $${price.base}, retrofit $${price.surcharge} (${price.retrofitPoints} of ${price.points} points beyond the original facing); ${price.weight} lb; ${price.difficulty} installation, ${price.batchSize} points per successful roll. Failed installation keeps the paid armor in stock.`;
         } catch(error) {output.textContent=error.message;}
       };
-      this.element.querySelector('[data-input="armorSection"]')?.addEventListener("change",()=>{this._syncArmorFacings();quote();},listenerOptions);
-      for(const key of ["armorFacing","armorLayer","armorPoints"])this.element.querySelector(`[data-input="${key}"]`)?.addEventListener(key==="armorPoints"?"input":"change",quote,listenerOptions);
+      const quoteLive=()=>{quote();announceLiveText(this.element,output.textContent);};
+      this.element.querySelector('[data-input="armorSection"]')?.addEventListener("change",()=>{this._syncArmorFacings();quoteLive();},listenerOptions);
+      for(const key of ["armorFacing","armorLayer","armorPoints"])this.element.querySelector(`[data-input="${key}"]`)?.addEventListener(key==="armorPoints"?"input":"change",quoteLive,listenerOptions);
       this._syncArmorFacings();
       quote();
     }
@@ -2569,7 +2578,7 @@ function recordSheet(Base) {
         catalogFittings:vehicle&&inspector?catalogFittings(document.system,document.items.contents,worldPublications()):[],
         // Fire insulation (Compendium 1990 p. 86), on the same terms as component armor.
         fireInsulation:vehicle&&inspector?(rows=>vehicleFamily(document.system.design.body)==="cycle"?rows.filter(row=>row.insulated):rows.some(row=>row.insulated)||worldPublications().has(FIRE_INSULATION_SOURCE.publication)?rows:[])(document.items.filter(item=>item.system.location!=="cargo"&&!item.system.onSidecar&&(fireInsulationFits(item)||item.system.pintle&&fireInsulated(item.system))).map(item=>({id:item.id,name:item.name,insulated:fireInsulated(item.system)}))):[],
-        wheelguards:vehicle?document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,decoy:item.system.guardFake===true,corner:item.system.guardCorner?`${item.system.guardCorner}${guardsAtPosition(document.system.design,item.system.guardCorner)>1?(guardPair(item)?", back pair":", front pair"):""}`:"Unassigned",plastic:item.system.guardArmor?.max??0,metal:item.system.guardMetal?.max??0,remaining:item.system.guardFake?(item.system.guardArmor?.value?"decoy, whole":"decoy, destroyed"):`${item.system.guardArmor?.value??0} armor + ${item.system.guardMetal?.value??0} metal remaining`,positions:[...new Set(wheelPositions(document.system.design,document.system.design.wheels))].map(value=>({value,label:value,selected:value===item.system.guardCorner}))})):[],
+        wheelguards:vehicle?concealWheelguardRows(document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,decoy:item.system.guardFake===true,corner:item.system.guardCorner?`${item.system.guardCorner}${guardsAtPosition(document.system.design,item.system.guardCorner)>1?(guardPair(item)?", back pair":", front pair"):""}`:"Unassigned",plastic:item.system.guardArmor?.max??0,metal:item.system.guardMetal?.max??0,remaining:item.system.guardFake?(item.system.guardArmor?.value?"decoy, whole":"decoy, destroyed"):`${item.system.guardArmor?.value??0} armor + ${item.system.guardMetal?.value??0} metal remaining`,positions:[...new Set(wheelPositions(document.system.design,document.system.design.wheels))].map(value=>({value,label:value,selected:value===item.system.guardCorner}))})),document.items.contents,{inspector}):[],
         remoteMineFields:vehicle&&state.active?remoteMineFields(document,state):[],
         searchlights:vehicle?installedLights(document).map((item,index)=>({id:item.id,number:index+1,name:item.name,condition:`${item.system.durability.value} / ${item.system.durability.max} DP`,last:searchlightStatus(item.system.searchlightState,{active:state.active,turn:`${state.id}:${state.turn}`})})):[],
         knownWeapons:vehicle?knownWeapons(document.items.contents,state):[],
@@ -2578,7 +2587,7 @@ function recordSheet(Base) {
         fakePorts:document.type==="component"&&document.system.kind==="fakeWeapon"?PORT_CLASSES.map(value=>({value,label:DECLARATION_CLASSES[value],selected:value===document.system.portClass})):[],
         brushBlades:vehicle?document.items.filter(item=>item.system.kind==="brushcutter"&&item.system.retractableBlade&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,raised:item.system.turretRaised,pending:Boolean(item.system.turretOperation?.encounter)})):[],
         popupTurrets:vehicle?document.items.filter(item=>item.system.kind==="turret"&&item.system.popUp&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,raised:item.system.turretRaised,pending:Boolean(item.system.turretOperation?.encounter)})):[],
-        guardActuators:vehicle?document.items.filter(item=>item.system.kind==="guardActuator"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,configured:item.system.guardMembers?.length===2,pending:Boolean(item.system.guardOperation?.encounter),raised:item.system.guardMembers?.length===2&&item.system.guardMembers.every(id=>document.items.get(id)?.system.guardRaised===true),members:document.items.filter(guard=>guard.system.kind==="wheelguard"&&guard.system.location!=="cargo").map(guard=>({value:guard.id,label:`${guard.name} · ${guard.system.guardCorner||"unassigned"}`,checked:(item.system.guardMembers??[]).includes(guard.id)}))})):[],
+        guardActuators:vehicle?document.items.filter(item=>item.system.kind==="guardActuator"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,configured:item.system.guardMembers?.length===2,pending:Boolean(item.system.guardOperation?.encounter),raised:item.system.guardMembers?.length===2&&item.system.guardMembers.every(id=>document.items.get(id)?.system.guardRaised===true),members:document.items.filter(guard=>guard.system.kind==="wheelguard"&&guard.system.location!=="cargo").map(guard=>({value:guard.id,label:`${neutralizeDecoyName(guard,{inspector})} · ${guard.system.guardCorner||"unassigned"}`,checked:(item.system.guardMembers??[]).includes(guard.id)}))})):[],
         crewMechanismHelp:vehicle?crewMechanismHelp({sheetId:this.id,items:document.items.contents,vehicle:document.system,vehicleUuid:document.uuid,state}):{},
         utilityCommandHelp:this._utilityHelpView(state,inspector),
         ...(vehicle&&this._rulesSupported&&inspector?cycleControlsContext({sheetId:this.id,vehicle:document,items:document.items.contents,state,crew:document.system.crew.map(member=>game.actors.get(member.actorId)).filter(person=>person?.type==="driver")}):{}),

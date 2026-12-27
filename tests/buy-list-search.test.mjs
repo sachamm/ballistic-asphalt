@@ -19,11 +19,13 @@ function lists(personal=["heavyPistol","smg","rifle"]) {
 }
 
 test("the personal, tripod and skill lists narrow as the reader types and come back when the search is cleared",()=>{
-  const {parts,root}=lists();let remembered=0;bindBuyListSearches(root,{remember:()=>remembered++});
+  const {parts,root}=lists();let remembered=0;const announced=[];bindBuyListSearches(root,{remember:()=>remembered++,announce:text=>announced.push(text)});
   const search=parts['[data-input="personalSearch"]'],select=parts['[data-input="personalPreset"]'],count=parts['[data-buy-list-count="personalPreset"]'],buy=parts['[data-action="buyPersonal"]'];
   const type=value=>{search.value=value;search.dispatchEvent(new Event("input"));return select.options.map(option=>option.value);};
   assert.equal(count.textContent,"3 equipment choices");
+  assert.deepEqual(announced,[],"initial render does not spam the live announcer");
   assert.deepEqual(type("smg"),["smg"]);assert.equal(select.value,"smg");assert.equal(count.textContent,"1 equipment choice");
+  assert.deepEqual(announced,["1 equipment choice"]);
   assert.deepEqual(type("no such thing"),[]);assert.equal(buy.disabled,true);assert.equal(count.textContent,"0 equipment choices");
   const escape=new Event("keydown",{cancelable:true});escape.key="Escape";search.dispatchEvent(escape);
   assert.deepEqual([search.value,select.options.length,buy.disabled,remembered],["",3,false,1]);
@@ -53,6 +55,6 @@ test("each search box is labelled, described and next to the list it narrows",()
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   for(const {search,list} of BUY_LIST_SEARCHES) {
     assert.match(template,new RegExp(`<label>Search [^<]+<input type="search" data-input="${search}"[^>]*aria-describedby="\\{\\{attackErrorPrefix\\}\\}-${search}-help"></label><label>[^<]+<select data-input="${list}">`));
-    assert.ok(template.includes(`<output data-buy-list-count="${list}" aria-live="polite"></output><p id="{{attackErrorPrefix}}-${search}-help">`));
+    assert.ok(template.includes(`<p data-buy-list-count="${list}"></p><p id="{{attackErrorPrefix}}-${search}-help">`));
   }
 });

@@ -4,7 +4,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync} from "node:fs";
-import {unreadableProblems,designDraft,designErrorControl,designStatus,bindEquipmentKeys} from "../module/sheets/design-totals.mjs";
+import {unreadableProblems,designDraft,designErrorControl,designStatus,bindDesignTotals,bindEquipmentKeys} from "../module/sheets/design-totals.mjs";
 import {designFor} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
@@ -30,10 +30,29 @@ test("a draft reads the editable design and armor fields, and leaves out fixed o
 
 test("each unreadable armor field has its own problem, named by its side",()=>{
   const side=(name,legend)=>field(name,"",{label:"Maximum",closest:selector=>selector==="fieldset[disabled]"?null:({childNodes:[{nodeType:3,textContent:"Maximum"}],querySelector:()=>({childNodes:[{nodeType:3,textContent:legend}]})})});
-  const fields=[side("system.armor.front.max","Front"),side("system.armor.rear.max","Rear"),side("system.sidecarArmor.front.max","Front")];
+  const fields=[side("system.armor.front.max","Front"),side("system.armor.rear.max","Rear"),side("system.sidecarArmor.front.max","Front"),side("system.bedBoxArmor.front.max","Front")];
   const problems=unreadableProblems(designDraft(form(fields)).unreadable);
-  assert.deepEqual([...problems.values()].map(cause=>cause.label),["Front: Maximum","Rear: Maximum","Sidecar Front: Maximum"]);
+  assert.deepEqual([...problems.values()].map(cause=>cause.label),["Front: Maximum","Rear: Maximum","Sidecar Front: Maximum","Armored box Front: Maximum"]);
   assert.deepEqual([...problems.values()].map(cause=>cause.control),fields);
+});
+
+test("bindDesignTotals watches bedBoxArmor inputs alongside design, armor, and sidecarArmor",()=>{
+  const listeners=new Map();
+  const boxInput=field("system.bedBoxArmor.front.max","5",{addEventListener:(type,cb)=>{listeners.set(type,cb);}});
+  const status={textContent:""},list={hidden:false,contains:()=>false,replaceChildren(){},querySelectorAll:()=>[]};
+  const root={
+    ownerDocument:{activeElement:null,createElement:()=>({append(){},setAttribute(){},dataset:{}})},
+    querySelector:selector=>selector==="[data-design-errors]"?list:selector==="[data-design-status]"?status:null,
+    querySelectorAll:selector=>selector==="[name]"?[boxInput]:[]
+  };
+  const drafts=[];
+  bindDesignTotals(root,"sheet",draft=>{drafts.push(draft.bedBoxArmor.front.max);return {weight:0,maxLoad:100,cost:0,usedSpaces:0,spaces:10,acceleration:5,topSpeed:60,handlingClass:3,errors:[]};});
+  assert.deepEqual(drafts,[5]);
+  assert.equal(listeners.has("input"),true);
+  assert.equal(listeners.has("change"),true);
+  boxInput.value="12";
+  listeners.get("input")();
+  assert.deepEqual(drafts,[5,12]);
 });
 
 test("the totals of a draft are worked out without changing the vehicle",()=>{

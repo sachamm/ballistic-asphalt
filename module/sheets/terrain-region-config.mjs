@@ -5,6 +5,7 @@
 // #197), which is GM-only and admits a tag only if the movement engine reads it.
 import {regionOutline,terrainTagRecord,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,TERRAIN_CHANGED,TERRAIN_OVERLAPPED,TERRAIN_UNCONFIRMED} from "../services/terrain-regions.mjs";
 import {terrainRegionFormView,readTerrainForm,writeTerrainForm,applyTerrainFormView,applyTerrainPending,terrainFormData,runTerrainSave} from "./terrain-region-form.mjs";
+import {DomBindingScope,announceLiveText} from "./sheet-lifecycle.mjs";
 import {terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {requestTerrainWrite} from "../services/gameplay.mjs";
 const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
@@ -42,7 +43,7 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
     // and a revision counter; renders never re-base it, except after a refused
     // stale save has shown the GM the Region as it now is.
     this.terrainDraftBase=null;this.terrainDraftRevision=0;
-    this.terrainHooks=[];
+    this.terrainHooks=[];this.terrainDomScope=null;
   }
 
   get title(){return `${TERRAIN_CONTROL_LABEL}: ${this.region?.name??"Region"}`;}
@@ -94,10 +95,17 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
       // newer render is still being prepared.
       if(this.terrainDraft===null)this.terrainDraftBase=this.terrainSnapshot;
       this.terrainDraft=readTerrainForm(this.element);this.terrainDraftRevision++;
-      applyTerrainFormView(this.element,this.terrainView());
+      const prevProblem=this.element.querySelector("[data-terrain-problem]")?.textContent??"";
+      const view=this.terrainView();
+      applyTerrainFormView(this.element,view);
       if(this.terrainError.startsWith(terrainTagRefusal(""))){this.terrainError="";applyTerrainPending(this.element,this);}
+      if(view.problem&&view.problem!==prevProblem){if(!announceLiveText(this.element,view.problem))announceLiveText(this.element,view.problem,{selector:"[data-terrain-status]"});}
+      else if(!view.problem&&prevProblem){const live=this.element.querySelector("[data-sheet-announcer]")??this.element.querySelector("[data-terrain-status]");if(live&&live.textContent!==this.terrainStatus)live.textContent=this.terrainStatus;}
     };
-    this.element.addEventListener("input",refresh);this.element.addEventListener("change",refresh);
+    this.terrainDomScope?.dispose();
+    this.terrainDomScope=new DomBindingScope();
+    this.terrainDomScope.on(this.element,"input",refresh);
+    this.terrainDomScope.on(this.element,"change",refresh);
   }
 
   async _onRender(context,options) {
@@ -114,6 +122,8 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
 
   _onClose(options) {
     super._onClose(options);
+    this.terrainDomScope?.dispose();
+    this.terrainDomScope=null;
     // A save still being written keeps watching for overlapping changes; its
     // outcome is then reported by notification (terrainSave).
     if(!this.terrainPending)this.terrainUnhook();
@@ -157,10 +167,13 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
 
   static async #save(event) {
     event?.preventDefault?.();
-    await this.terrainSave(terrainFormData(readTerrainForm(this.element)),"[data-terrain-save]");
+    const values=readTerrainForm(this.element);
+    // Choosing "No terrain" (kind === "") submits null to remove the saved tag.
+    await this.terrainSave(values.kind===""?null:terrainFormData(values),"[data-terrain-save]");
   }
 
   static async #clear() {
+    // Explicit "Remove terrain tag" always submits null to remove the saved tag.
     await this.terrainSave(null,'[data-action="clear"]');
   }
 }
