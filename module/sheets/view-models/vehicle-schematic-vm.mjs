@@ -8,6 +8,7 @@ import {BODIES,construction,weaponSpacesByFacing} from "../../rules/construction
 import {facingLimits} from "../../rules/facing-limits.mjs";
 import {interiorGroups,interiorOrder,interiorOrderOffered} from "../../rules/interior-layout.mjs";
 import {BASE_FACINGS,CAB_FACINGS,bodyFacings,isBedFacing,isLongBody,isTruckBody,placeLabel,tallBed} from "../../rules/armor-locations.mjs";
+import {rearCorner} from "../../rules/corner-mounts.mjs";
 import {isRacingBody,vehicleFamily,wheelPositions} from "../../rules/vehicles.mjs";
 import {OVERSIZED_WHEELS,OPEN_BED_BOX_SPACES,TIPPER_WEAPON_SPACES,bedArmorPlaces,isBusBody,isTruckCab} from "../../rules/oversized.mjs";
 import {FLATBED_BOX_SPACES,isCarTrailer,isFlatbedTrailer,trailerArmorPlaces} from "../../rules/car-trailers.mjs";
@@ -180,8 +181,9 @@ function evaluateDrop(pool,candidate,mode,{body,design={},interiorPool=null,carg
   if(data.personal===true)reasons.push("Assign carried personal equipment to character loadouts, rather than vehicle mounts.");
   if(pool.rocketOnly&&!platformRocket(projected))reasons.push("A rocket platform or rocket pod holds only rockets that are fired once.");
   if(["facing","turret","pod","sidecarTurret"].includes(pool.kind)) {
-    const isWeapon=projected.type==="weapon";
-    if(!isWeapon&&!(booster(projected)&&!["turret","sidecarTurret"].includes(pool.kind)))reasons.push("Only weapons can mount in this weapon bay.");
+    const isWeapon=projected.type==="weapon",isSponson=data.kind==="sponson"&&pool.kind==="facing";
+    if(!isWeapon&&!isSponson&&!(booster(projected)&&!["turret","sidecarTurret"].includes(pool.kind)))reasons.push("Only weapons can mount in this weapon bay.");
+    else if(isSponson&&!["left","right","rear"].includes(pool.mount))reasons.push("A side turret goes on the left, right or rear, with ordinary elevation.");
     else if(isWeapon) {
       const restricted=restrictedMountRefusal(data,pool.kind==="sidecarTurret"?"cycleHeavy":body);
       if(restricted)reasons.push(restricted);
@@ -204,7 +206,7 @@ function evaluateDrop(pool,candidate,mode,{body,design={},interiorPool=null,carg
     else if(isHelicopterBody(body)&&pool.mount==="rear"&&(cargoPool?.limit??0)>0){cargoDelta=parts.baseAndCover+parts.magSpaces+parts.protectedSpace;interiorDelta=parts.shieldSpace;}
     else {interiorDelta=totalBody;sharedCapDelta=totalBody;}
   } else if(pool.kind==="turret") {
-    if(isTruckCab(body)&&pool.mount===BACK_TURRET)cargoDelta=parts.magSpaces+parts.protectedSpace;
+    if(isTruckCab(body)&&pool.mount===BACK_TURRET){cargoDelta=parts.magSpaces+parts.protectedSpace;sharedCapDelta=cargoDelta;}
     else interiorDelta=parts.magSpaces+parts.protectedSpace;
   } else if(pool.kind==="pod")interiorDelta=parts.magSpaces+parts.protectedSpace+parts.shieldSpace;
   else if(pool.kind==="wing")interiorDelta=parts.shieldSpace;
@@ -261,13 +263,15 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
   }
 
   const activeFacings=activeFacingsFor(design);
-  const facingUsed={...weaponSpacesByFacing(list.filter(item=>!(item.system??item).wingSide))};
+  const hullFacings=bodyFacings(body);
+  const facingUsed={...weaponSpacesByFacing(list.filter(item=>{const d=item.system??item;return !d.wingSide&&!(item.type==="weapon"&&d.sponson);}))};
   for(const item of list) {
     const d=item.system??item;
-    if(item.type==="weapon"&&d.protectedAmmo&&d.location!=="cargo"&&!d.onSidecar&&!podded(item)&&!d.wingSide) {
-      const face=d.mount??"front";
-      if(bodyFacings(body).includes(face))facingUsed[face]=(facingUsed[face]??0)+1;
-    }
+    if(d.location==="cargo"||d.onSidecar||podded(item)||d.wingSide)continue;
+    const face=d.mount??"front";
+    if(d.kind==="sponson")facingUsed[face]=(facingUsed[face]??0)+itemSpaceUsage(item);
+    else if(item.type==="weapon"&&d.sponson&&Array.isArray(d.magazines)&&d.magazines.length)facingUsed[face]=(facingUsed[face]??0)+d.magazines.length;
+    if(item.type==="weapon"&&d.protectedAmmo&&hullFacings.includes(face))facingUsed[face]=(facingUsed[face]??0)+1;
   }
   const weaponFacings=[...activeFacings];
   for(const face of Object.keys(limits.facings)) {
@@ -297,10 +301,22 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
     ?Math.max(0,(stats.cargoUsed??0)-Math.max(cargoLimit,stats.bedFixed??0))
     :0;
   const interiorUsed=constructionUnavailable?null:(stats.usedSpaces??0)+cargoOverflow;
-  const interiorItems=list.filter(item=>{
+  const interiorItems=[],cargoItems=[];
+  for(const item of list) {
     const d=item.system??item;
-    return d.location!=="cargo"&&d.location!==CARGO_PLANT&&!d.onSidecar&&!podded(item)&&!(item.type==="weapon"&&isTurretMount(d.mount))&&!d.wingSide;
-  }).map(item=>itemSummary(item,{kind:"interior",allItems:list}));
+    if(d.location==="cargo"||d.location===CARGO_PLANT){cargoItems.push(itemSummary(item,{kind:"cargo",allItems:list}));continue;}
+    if(d.onSidecar||podded(item)||d.wingSide)continue;
+    const isBed=isTruckCab(body)&&((item.type==="weapon"||d.kind==="sharedMagazine")?!(item.type==="weapon"&&(isTurretMount(d.mount)||d.sponson))&&(isBedFacing(d.mount)||rearCorner(d.mount)):d.kind==="turret"&&d.mount===BACK_TURRET);
+    if(isBed){cargoItems.push(itemSummary(item,{kind:"interior",allItems:list}));continue;}
+    if(isHelicopterBody(body)&&cargoLimit>0&&item.type==="weapon"&&d.mount==="rear") {
+      const p=itemSpaceParts(item,{allItems:list});
+      cargoItems.push({...itemSummary(item,{kind:"cargo",allItems:list}),spaces:p.baseAndCover+p.magSpaces+p.protectedSpace});
+      if(p.shieldSpace>0)interiorItems.push({...itemSummary(item,{kind:"interior",allItems:list}),spaces:p.shieldSpace});
+      continue;
+    }
+    if(item.type==="weapon"&&(isTurretMount(d.mount)||d.sponson))continue;
+    interiorItems.push(itemSummary(item,{kind:"interior",allItems:list}));
+  }
   const interiorPool=makePool({
     poolId:"interior",
     label:"Interior",
@@ -314,10 +330,6 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
   });
   pools.push(interiorPool);
 
-  const cargoItems=list.filter(item=>{
-    const loc=(item.system??item).location;
-    return loc==="cargo"||loc===CARGO_PLANT;
-  }).map(item=>itemSummary(item,{kind:"cargo",allItems:list}));
   const cargoPool=makePool({
     poolId:"cargo",
     label:isTruckCab(body)?"Load bed":"Cargo",
@@ -333,10 +345,17 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
   // 2. Per-facing pools (independent from active armor facings so open-bed boxes & flatbeds expose valid weapon destinations).
   for(const face of weaponFacings) {
     const lim=limits.facings[face]??{limit:0,applicable:false,exempt:false,reason:""};
-    const faceItems=list.filter(item=>{
+    const faceItems=[];
+    for(const item of list) {
       const d=item.system??item;
-      return (item.type==="weapon"||booster(item))&&d.location!=="cargo"&&!d.onSidecar&&!podded(item)&&!d.wingSide&&(d.mount??"front")===face;
-    }).map(item=>itemSummary(item,{kind:"facing",allItems:list}));
+      if(d.location==="cargo"||d.onSidecar||podded(item)||d.wingSide||(d.mount??"front")!==face)continue;
+      if((item.type==="weapon"&&!d.sponson)||booster(item)||d.kind==="sponson") {
+        faceItems.push(itemSummary(item,{kind:"facing",allItems:list}));
+      } else if(item.type==="weapon"&&d.sponson) {
+        const extra=(Array.isArray(d.magazines)?d.magazines.length:0)+(d.protectedAmmo&&hullFacings.includes(face)?1:0);
+        if(extra>0)faceItems.push({...itemSummary(item,{kind:"facing",allItems:list}),spaces:extra});
+      }
+    }
     const usesBoxCap=hasBedBox&&(isTruckCab(body)?isBedFacing(face):true);
     pools.push(makePool({
       poolId:`facing:${face}`,
@@ -379,7 +398,7 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
     if(isHelicopterBody(body))constraints.push("Underbody mount only");
     const refusals=[];
     if(platform&&tItems.some(e=>!platformRocket(list.find(i=>itemId(i)===e.id))))refusals.push("A rocket platform holds only rockets that are fired once.");
-    const turretUsesBoxCap=hasBedBox&&!isTruckCab(body);
+    const turretUsesBoxCap=hasBedBox&&(!isTruckCab(body)||place===BACK_TURRET);
     pools.push(makePool({
       poolId:place,
       label:place===BACK_TURRET?"Back turret":"Turret",

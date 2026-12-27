@@ -105,4 +105,22 @@ test("driver-index filters vehiclesOf and teamOf strictly by OBSERVER permission
   assert.deepEqual(idx.vehiclesOf("boss",gm).map(a=>a.id),["v1","v2"]);
   assert.deepEqual(idx.vehiclesOf("boss",alice).map(a=>a.id),["v1"]);
   assert.deepEqual(idx.vehiclesOf("boss",bob).map(a=>a.id),["v2"]);
+
+  // Hidden intermediate manager cannot leak an observable subordinate via teamOf.
+  actors.push(
+    makeActor("mgr","driver",{employerId:"boss"},{perms:{alice:"NONE"}}),
+    makeActor("sub","driver",{employerId:"mgr"},{perms:{alice:"OBSERVER"}})
+  );
+  idx.invalidate();
+  assert.deepEqual(idx.teamOf("boss",alice).map(a=>a.id),["g1","g2"]);
+  assert.deepEqual(idx.teamOf("boss",gm).map(a=>a.id),["g1","g2","mgr","sub"]);
+
+  // Null/undefined actor source does not poison cache.
+  let source=null;
+  const late=createDriverIndex({getActors:()=>source,hooks:makeHooks()});
+  assert.deepEqual(late.vehiclesOf("boss",gm),[]);
+  assert.equal(late.isBuilt(),false);
+  source=[makeActor("v9","vehicle",{ownerDriverId:"boss"})];
+  assert.deepEqual(late.vehiclesOf("boss",gm).map(a=>a.id),["v9"]);
+  assert.equal(late.isBuilt(),true);
 });

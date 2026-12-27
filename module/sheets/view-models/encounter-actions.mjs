@@ -4,7 +4,7 @@
 import {braking,consumeMovement,movementSchedule} from "../../rules/movement.mjs";
 import {phaseTurnState,vehicleAccelerationBlocker,vehicleHazardBlocker,vehicleManeuverBlocker,vehicleMoveBlocker,vehicleSpeedBlocker} from "../../rules/movement-readiness.mjs";
 import {choiceRank,choosesBefore,driverReflexes,holdKey,movementHeld,movesBefore} from "../../rules/movement-order.mjs";
-import {halvedPedestrianSpeed,pedestrianAllowance,pedestrianSpeed,pedestrianSpent} from "../../rules/pedestrians.mjs";
+import {halvedPedestrianSpeed,pedestrianAllowance,pedestrianSpeed,pedestrianSpent,resting} from "../../rules/pedestrians.mjs";
 import {helicopterClimbDeduction,isHelicopterBody} from "../../rules/helicopters.mjs";
 import {isOversizedBody} from "../../rules/oversized.mjs";
 import {isHoverBody} from "../../rules/hovercraft.mjs";
@@ -12,7 +12,10 @@ import {boatMaxDeceleration,isWaterBody,isWatercraftFrame} from "../../rules/boa
 import {afloat} from "../../rules/amphibious.mjs";
 import {CYCLE_PUSH_SPEED} from "../../rules/cycles-trikes.mjs";
 import {phaseStamp} from "../../rules/hazards.mjs";
-import {controllerId} from "../../rules/substitute-driver.mjs";
+import {barredPassenger,controllerId,substituteWeaponRefusal,takeControlView} from "../../rules/substitute-driver.mjs";
+import {driverSwitch} from "../../rules/second-driver.mjs";
+import {controlsAvailable} from "../../rules/personal-effects.mjs";
+import {operationBlocksDriving} from "../../rules/grenade-readiness.mjs";
 import {validateEncounterRules,validateRulesContext} from "../../rules/profiles.mjs";
 
 const EPS=1e-8;
@@ -64,7 +67,7 @@ export const ENCOUNTER_ACTION_CATALOG=Object.freeze({
   fireEjectionSeat:act("fireEjectionSeat","any",true,"Fire ejection seat"),
   switchSeeker:act("switchSeeker","any",true,"Switch radar seeker"),
   switchDriver:act("switchDriver","any",true,"Switch driver controls"),
-  takeControl:act("takeControl","any",true,"Take substitute control"),
+  takeControl:act("takeControl","any",false,"Take substitute control"),
   changeDriver:act("changeDriver","any",true,"Change driver seat"),
   scanRadar:act("scanRadar","any",false,"Scan radar"),
 
@@ -262,7 +265,7 @@ export function movementWarnings({vehicle={},state,kind="straight",distance=0,sk
   if(kind==="pivot"&&Math.abs(speed)===2.5&&!isOversizedBody(body)) {
     warnings.push({code:"oversized-only-pivot",message:"A 2.5 mph pivot is legal only for oversized bodies."});
   }
-  if(skid>0&&["bend","swerve"].includes(kind)) {
+  if(skid>0&&["controlledSkid","controlledSwerve"].includes(kind)) {
     const row=CONTROLLED_SKID_COSTS[skid];
     if(row)warnings.push({code:"controlled-skid",message:row.note,skidCost:row});
   }
@@ -320,6 +323,7 @@ export function encounterActionDescriptors({
   actor=null,
   items=[],
   crewActors=[],
+  actingCrewId=null,
   filteredSceneSnapshot=null,
   targetSnapshot=null,
   waterNames=[],
@@ -353,8 +357,8 @@ export function encounterActionDescriptors({
 
   const system=actor.system??{};
   const isVehicle=actor.type==="vehicle";
-  const actingCrew=crewActors[0]??(isVehicle?null:actor);
-  const firedThisTurn=Boolean(actingCrew&&actingCrew.system?.lastFired===turnKey);
+  const actingPerson=isVehicle?null:actor;
+  const firedThisTurn=Boolean(actingPerson&&actingPerson.system?.lastFired===turnKey);
   const remoteLinked=isVehicle&&Boolean(system.guidance?.senderId);
 
   const checkGate=(def,extraBlocker=null)=>{
@@ -379,8 +383,17 @@ export function encounterActionDescriptors({
   let slot=1;
 
   if(isVehicle) {
+    const crewId=person=>person?.id??person?._id??"";
+    const crewById=id=>id?(crewActors.find(c=>crewId(c)===id)??null):null;
+    const crewCanAct=(person,{driving=false}={})=>{
+      const s=person?.system;
+      if(!s||!controlsAvailable({health:{value:3},...s}))return false;
+      if(s.onFoot===true||(s.seatedVehicle&&s.seatedVehicle!==actor.uuid))return false;
+      if(s.boarding?.encounter||resting(s.pedestrian??{}))return false;
+      return driving?!operationBlocksDriving(s):!s.personalOperation?.encounter;
+    };
     const activeControllerId=controllerId(system);
-    const driver=activeControllerId?(crewActors.find(c=>(c?.id??c?._id)===activeControllerId)??null):null;
+    const driver=crewById(activeControllerId);
     const speedBlock=vehicleSpeedBlocker({vehicle:system,items,driver,vehicleUuid:actor.uuid,state});
     const accelBlock=speedBlock?null:vehicleAccelerationBlocker({vehicle:system,items});
     const moveBlock=vehicleMoveBlocker({vehicle:system,state});
@@ -450,18 +463,47 @@ export function encounterActionDescriptors({
       payload:{phase:phaseKey}
     }));
 
-    const attackGate=checkGate(ENCOUNTER_ACTION_CATALOG.attack,system.destroyed?{reason:"This vehicle is destroyed."}:null);
+    const firedMsg="This crew member has already used this turn's firing action.";
+    const ctrlBase=remoteLinked?{reason:REMOTE_GUIDANCE_CONTROL_REFUSAL}:system.destroyed?{reason:"This vehicle is destroyed."}:system.autopilot?.engaged?{reason:"Disengage the autopilot first."}:null;
+    const attackBlocker=(()=>{
+      if(system.destroyed)return {reason:"This vehicle is destroyed."};
+      if(actingCrewId) {
+        const p=crewById(actingCrewId);
+        if(!crewCanAct(p))return {reason:"This crew member cannot act."};
+        if(barredPassenger(system,crewId(p)))return {reason:"Passengers cannot use vehicle weapon controls."};
+        const sub=substituteWeaponRefusal(system,crewId(p),state);
+        return sub?{reason:sub}:p.system?.lastFired===turnKey?{reason:firedMsg}:null;
+      }
+      if(!crewActors.length)return null;
+      const able=crewActors.filter(c=>crewCanAct(c)&&!barredPassenger(system,crewId(c)));
+      const ok=able.filter(c=>!substituteWeaponRefusal(system,crewId(c),state));
+      if(!ok.length)return {reason:(able.length&&substituteWeaponRefusal(system,crewId(able[0]),state))||"No eligible crew member can operate weapon controls."};
+      return ok.some(c=>c.system?.lastFired!==turnKey)?null:{reason:firedMsg};
+    })();
     actions.push(makeDescriptor({
-      id:"attack",slot:slot++,def:ENCOUNTER_ACTION_CATALOG.attack,...attackGate,
+      id:"attack",slot:slot++,def:ENCOUNTER_ACTION_CATALOG.attack,...checkGate(ENCOUNTER_ACTION_CATALOG.attack,attackBlocker),
       payload:{phase:phaseKey,targetUuid:targetSnapshot?.uuid??""},
       previewSpec:{kind:"attack",target:targetSnapshot,scene:filteredSceneSnapshot}
     }));
 
-    for(const ctrlId of ["takeControl","switchDriver"]) {
-      const def=ENCOUNTER_ACTION_CATALOG[ctrlId];
-      const gate=checkGate(def,remoteLinked?{reason:REMOTE_GUIDANCE_CONTROL_REFUSAL}:null);
-      actions.push(makeDescriptor({id:ctrlId,slot:slot++,def,...gate,payload:{phase:phaseKey}}));
-    }
+    const takeBlocker=ctrlBase??(()=>{
+      const view=takeControlView(system,crewById,{gm:Boolean(gm),uuid:actor.uuid});
+      const ok=entry=>crewCanAct(crewById(entry.id),{driving:true});
+      const can=actingCrewId?view?.people?.some(e=>e.id===actingCrewId&&ok(e)):view?.people?.some(ok);
+      return can?null:{reason:"No eligible crew member can take substitute control."};
+    })();
+    actions.push(makeDescriptor({id:"takeControl",slot:slot++,def:ENCOUNTER_ACTION_CATALOG.takeControl,...checkGate(ENCOUNTER_ACTION_CATALOG.takeControl,takeBlocker),payload:{phase:phaseKey}}));
+
+    const switchBlocker=ctrlBase??(()=>{
+      if(actingCrewId) {
+        const res=driverSwitch(items,system,actingCrewId),p=crewById(actingCrewId);
+        return res.refusal?{reason:res.refusal}:!crewCanAct(p,{driving:true})?{reason:"This crew member cannot drive."}:p.system?.lastFired===turnKey?{reason:firedMsg}:null;
+      }
+      const ok=crewActors.filter(c=>!driverSwitch(items,system,crewId(c)).refusal&&crewCanAct(c,{driving:true}));
+      if(!ok.length)return {reason:driverSwitch(items,system,"").refusal||"No eligible crew member can switch driver controls."};
+      return ok.some(c=>c.system?.lastFired!==turnKey)?null:{reason:firedMsg};
+    })();
+    actions.push(makeDescriptor({id:"switchDriver",slot:slot++,def:ENCOUNTER_ACTION_CATALOG.switchDriver,...checkGate(ENCOUNTER_ACTION_CATALOG.switchDriver,switchBlocker),payload:{phase:phaseKey}}));
 
     if(gm) {
       const skipGate=checkGate(ENCOUNTER_ACTION_CATALOG.skipMovement,projectParticipantMovement(actor,state).remaining>EPS?null:{reason:"No remaining movement to waive."});

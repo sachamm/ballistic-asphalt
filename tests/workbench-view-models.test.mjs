@@ -391,3 +391,50 @@ test("availableTo export from obstacle-carrying enforces GM, hidden, visibility 
   assert.equal(availableTo(makeRegion({visibility:3,testObs:{u1:true}}),player,false),true);
   assert.equal(availableTo(makeRegion({visibility:4}),player,false),true);
 });
+
+test("PR #843 round-3 regressions: crew eligibility, bed/heli cargo pools, sponsons, controlled skids & box back turret",()=>{
+  const st={active:true,id:"encR3",turn:1,phase:1,movementStarted:true},tk="encR3:1";
+  const crew=(id,hp=3,lastFired="")=>({id,uuid:`Actor.${id}`,type:"driver",system:{health:{value:hp},onFoot:false,lastFired}});
+  const gunItem=(id,extra)=>({id,name:id,type:"weapon",system:{...structuredClone(PRESETS.gun.system),...extra}});
+  const dF=crew("d1",3,tk),g1=crew("g1"),gF=crew("g1",3,tk),dOut=crew("d1",0),sd={id:"sd1",name:"2nd",type:"component",system:{kind:"secondDriver",durability:{value:2,max:2}}};
+  // 1. On-foot driver ignores crewActors[0]; multi-crew & non-index-0 substitute check eligible crew.
+  const ped={id:"p1",uuid:"Actor.p1",type:"driver",footSpeed:12.5,footAllowance:0.25,system:{onFoot:true,health:{value:3},lastFired:"",pedestrian:{encounter:"encR3",stamp:1,phase:"encR3:1:1",spent:0,pace:"run",speed:12.5}}};
+  assert.equal(actOf(encounterActionDescriptors({state:st,actor:ped,crewActors:[dF],participants:[ped]}),"personalAttack").available,true);
+  assert.equal(actOf(encounterActionDescriptors({state:st,actor:{...ped,system:{...ped.system,lastFired:tk}},crewActors:[g1],participants:[ped]}),"personalAttack").available,false);
+  const mc=carOf("Actor.mc",{crew:[{actorId:"d1",role:"driver"},{actorId:"g1",role:"gunner"}],turnState:{phase:"encR3:1:1",spent:1}});
+  const md=encounterActionDescriptors({state:st,actor:mc,items:[sd],crewActors:[dF,g1],participants:[mc]});
+  assert.deepEqual([actOf(md,"attack").available,actOf(md,"switchDriver").available],[true,true]);
+  assert.equal(actOf(encounterActionDescriptors({state:st,actor:mc,items:[sd],crewActors:[dF,g1],actingCrewId:"d1",participants:[mc]}),"attack").available,false);
+  assert.equal(actOf(encounterActionDescriptors({state:st,actor:mc,items:[sd],crewActors:[dF,g1],actingCrewId:"g1",participants:[mc]}),"attack").available,true);
+  const af=encounterActionDescriptors({state:st,actor:mc,items:[sd],crewActors:[dF,gF],participants:[mc]});
+  assert.deepEqual([actOf(af,"attack").available,actOf(af,"switchDriver").available],[false,false]);
+  const so=encounterActionDescriptors({state:st,actor:mc,crewActors:[crew("d1",0,tk),g1],participants:[mc]});
+  assert.deepEqual([actOf(so,"takeControl").available,actOf(so,"attack").available],[true,true]);
+  const sc=carOf("Actor.sc",{crew:mc.system.crew,turnState:{phase:"encR3:1:1",spent:1,substitute:{person:"g1",seat:"front"}}});
+  assert.equal(actOf(encounterActionDescriptors({state:st,actor:sc,crewActors:[dOut,gF],participants:[sc]}),"attack").available,false);
+  // 2. Truck bed & helicopter rear weapons route to cargoItems, not interiorItems.
+  const mag=[{id:"m1",ammunition:{value:10,max:10}}];
+  const tVm=vmOf({body:"cabOverEngine",plant:"truckRegular",bed:"box"},[gunItem("bg1",{mount:"rear",spaces:2,magazines:mag,componentArmor:{max:5,value:5,type:"plastic"}})]);
+  assert.equal(poolOf(tVm,"interior").contributingItems.some(e=>e.id==="bg1"),false);
+  assert.deepEqual([poolOf(tVm,"cargo").used,poolOf(tVm,"cargo").bar.segments.reduce((s,e)=>s+e.spaces,0)],[4,4]);
+  const hVm=vmOf({body:"heliStandard",plant:"heliStandard"},[gunItem("hr1",{mount:"rear",spaces:2,magazines:mag,fireInsulated:true}),gunItem("hr2",{mount:"rear",spaces:1})]);
+  assert.deepEqual([poolOf(hVm,"cargo").used,poolOf(hVm,"cargo").bar.segments.reduce((s,e)=>s+e.spaces,0)],[4,4]);
+  assert.deepEqual([poolOf(hVm,"interior").contributingItems.some(e=>e.id==="hr2"),poolOf(hVm,"interior").contributingItems.find(e=>e.id==="hr1")?.spaces],[false,1]);
+  // 3. Sponson hardware counts on hull facing; sponson-mounted weapon stays inside sponson.
+  const sp={id:"sp1",name:"Sponson",type:"component",system:{...structuredClone(PRESETS.sponson2.system),mount:"left"}};
+  const spL=poolOf(vmOf({body:"midsize",plant:"car3"},[sp,gunItem("smg",{mount:"left",sponson:true,spaces:1})],{mode:"edit",hoveredPreset:PRESETS.cannon}),"facing:left");
+  assert.deepEqual([spL.used,spL.statusLabel,spL.contributingItems.map(e=>e.id),spL.dropCompatibility.valid,spL.dropCompatibility.projectedUsed],[2,"2 / 4",["sp1"],false,5]);
+  // 4. Controlled-skid warnings trigger for controlledSkid/controlledSwerve, not ordinary bend/swerve.
+  for(const kind of ["controlledSkid","controlledSwerve"]) {
+    const w=movementWarnings({vehicle:{speed:40,design:{body:"midsize"},turnState:{}},state:st,kind,skid:1}).find(x=>x.code==="controlled-skid");
+    assert.deepEqual([w?.skidCost.aimBarred,w?.skidCost.speedLostNextPhase,w?.skidCost.tireDamage],[true,10,2],kind);
+  }
+  for(const kind of ["bend","swerve"])assert.equal(movementWarnings({vehicle:{speed:40,design:{body:"midsize"},turnState:{}},state:st,kind,skid:1}).some(x=>x.code==="controlled-skid"),false);
+  // 5. Truck open-bed armored box attaches sharedCap to turretBack and charges magSpaces + protectedSpace.
+  const bt={id:"bt1",name:"Back turret",type:"component",system:{kind:"turret",mount:"turretBack",capacity:2,spaces:2,weight:200,durability:{value:4,max:4}}};
+  const bf=gunItem("bf1",{mount:"rear",spaces:6});
+  const okDrop=poolOf(vmOf({body:"cabOverEngine",plant:"truckRegular",bed:"open",bedBox:true},[bt,bf],{mode:"edit",hoveredPreset:PRESETS.gun}),"turretBack");
+  const badDrop=poolOf(vmOf({body:"cabOverEngine",plant:"truckRegular",bed:"open",bedBox:true},[bt,bf],{mode:"edit",hoveredPreset:gunItem("mgM",{spaces:1,magazines:mag})}),"turretBack");
+  assert.deepEqual([okDrop.sharedCap.label,okDrop.dropCompatibility.valid,badDrop.dropCompatibility.valid],["armored box",true,false]);
+  assert(badDrop.dropCompatibility.reasons.some(r=>/armored box/i.test(r)));
+});

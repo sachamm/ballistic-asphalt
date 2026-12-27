@@ -12,8 +12,8 @@ import {HUB_KIND} from "../../rules/armored-hubs.mjs";
 import {vehicleFamily} from "../../rules/vehicles.mjs";
 import {bodyFacings,isTruckBody,placeLabel,tallBed} from "../../rules/armor-locations.mjs";
 import {bedArmorPlaces,isTruckCab} from "../../rules/oversized.mjs";
-import {isCarTrailer,trailerArmorPlaces} from "../../rules/car-trailers.mjs";
-import {isSemiTrailer,semiArmorPlaces} from "../../rules/big-rigs.mjs";
+import {isCarTrailer,isFlatbedTrailer,trailerArmorPlaces} from "../../rules/car-trailers.mjs";
+import {isSemiFlatbed,isSemiTrailer,semiArmorPlaces} from "../../rules/big-rigs.mjs";
 import {isBoatHull} from "../../rules/boats.mjs";
 import {BACK_TURRET,turretPlace} from "../../rules/turrets.mjs";
 
@@ -226,6 +226,6 @@ export function buildPublicVehicleVM({vehicle={},items=[],state=null,sceneContex
     knownWeapons:fired,
     fittings,
     hasSidecar:Boolean(design.sidecar)&&system.sidecar?.attached!==false,
-    hasBedBox:Boolean(design.bedBox)
+    hasBedBox:Boolean(design.bedBox)&&((isTruckCab(body)&&design.bed==="open")||isFlatbedTrailer(body)||isSemiFlatbed(body))
   };
 }

@@ -117,4 +117,10 @@ test("8 PORT_CLASSES plus 9th Unclassified weapon spaced (i+1)/(N+1) and knownWe
   });
   assert.equal(hiddenVm.ports.length,0);
   assert.equal(hiddenVm.fittings.length,0);
+
+  // hasBedBox aligns with open-bed trucks and flatbed trailers only.
+  assert.equal(buildPublicVehicleVM({vehicle:{name:"Car",system:{design:{body:"midsize",bedBox:true}}},seesDecoysOverride:false}).hasBedBox,false);
+  assert.equal(buildPublicVehicleVM({vehicle:{name:"Box",system:{design:{body:"cabOverEngine",bed:"box",bedBox:true}}},seesDecoysOverride:false}).hasBedBox,false);
+  assert.equal(buildPublicVehicleVM({vehicle:{name:"Open",system:{design:{body:"cabOverEngine",bed:"open",bedBox:true}}},seesDecoysOverride:false}).hasBedBox,true);
+  assert.equal(buildPublicVehicleVM({vehicle:{name:"Flat",system:{design:{body:"semiFlatbed",bedBox:true}}},seesDecoysOverride:false}).hasBedBox,true);
 });

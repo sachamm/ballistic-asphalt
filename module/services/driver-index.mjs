@@ -29,7 +29,9 @@ export function createDriverIndex({getActors=()=>globalThis.game?.actors,hooks=g
   function build() {
     const vehiclesByDriver=new Map();
     const crewByEmployer=new Map();
-    for(const actor of iterateActors(getActors())) {
+    const source=getActors();
+    if(source==null)return {vehiclesByDriver,crewByEmployer};
+    for(const actor of iterateActors(source)) {
       if(!isWorldActor(actor))continue;
       if(actor.type==="vehicle") {
         const ownerId=actor.system?.ownerDriverId;
@@ -76,7 +78,8 @@ export function createDriverIndex({getActors=()=>globalThis.game?.actors,hooks=g
       for(const member of crewByEmployer.get(current)??[]) {
         if(visited.has(member.id))continue;
         visited.add(member.id);
-        if(canObserve(member,user))team.push(member);
+        if(!canObserve(member,user))continue;
+        team.push(member);
         queue.push(member.id);
       }
     }
