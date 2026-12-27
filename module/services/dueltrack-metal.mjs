@@ -39,6 +39,7 @@ export async function salvageMetalPlate(actor, payload, person, roll, recalculat
     operation: "salvageMetalPlate",
     target: `${plan.facing} metal armor`,
     mechanicId: person.id,
+    ...payload.work,
     tools: payload.tools,
     cost: 0,
     ...attempt
@@ -114,6 +115,7 @@ export async function installMetalPlate(actor, payload, person, roll, designFor,
     operation: "installMetalPlate",
     target: `${plan.facing} metal armor (${plan.mode})`,
     mechanicId: person.id,
+    ...payload.work,
     tools: payload.tools,
     cost: 0,
     ...attempt
@@ -185,6 +187,7 @@ export async function patchMetalArmor(actor, payload, person, roll, recalculate)
     operation: "patchMetalArmor",
     target: `${plan.facing} metal armor`,
     mechanicId: person.id,
+    ...payload.work,
     tools: payload.tools,
     cost: attempt.success ? plan.cost : 0,
     scrapRequired: plan.scrapRequired,

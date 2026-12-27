@@ -6,6 +6,15 @@
   resolve missed shots by story. Shared walls open on both sides. Collapse
   reaches upper floors and loose objects. Blast reach counts elevation (#37).
 
+- Classic (2014) gaps found by the rules check (#37):
+  - Repair damage now replaces a broken or destroyed weapon link or smart link,
+    an Easy job at the link's full price (p. 41).
+  - No more than three mechanics may work on one item in the same hour (p. 41).
+  - Weapons, accessories and power units can be bought damaged at their salvage
+    value (p. 52). Resale prices are unchanged.
+  - A vehicle destroyed by an exploding fire is a burned-out wreck, with nothing
+    to salvage (p. 52).
+
 - Hand throws count height up and down. A ground burst can use a selected
   vehicle's speed. If a counter crosses an arc boundary, the defender gets
   the better movement modifier (#37).

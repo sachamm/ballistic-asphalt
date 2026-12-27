@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {choice, finite} from "./validation.mjs";
+import {isLinkKind} from "./equipment.mjs";
 
 // Dedicated repair procedure, Classic (2014), p. 41. Rows run from untrained to +3.
 const TARGETS = [[2,11,null,null,null],[1,9,11,12,null],[1,7,9,11,14],[1,5,7,9,11],[1,3,5,7,11]];
@@ -51,13 +52,16 @@ export function shopRepairCost({value,max,originalCost,discounted=0,share=1}) {
   return Math.round(total*100)/100;
 }
 
+// The time of one try, which depends only on the mechanic's level (p. 41).
+export const jobMinutes=skill=>skill===3?30:60;
+
 export function maintenanceRequirements({skill=-1,difficulty,tools="basic",wounded=false,bonus=0}) {
   finite(skill,"Mechanic level",{min:-1,max:3,integer:true});
   finite(bonus,"Repair roll bonus",{integer:true});
   choice(difficulty,DIFFICULTIES,"service difficulty");choice(tools,Object.keys(TOOLS),"tools");
   const target=TARGETS[skill+1][DIFFICULTIES.indexOf(difficulty)];
   if(target===null)throw new Error("This job cannot be attempted at this mechanic level.");
-  return {threshold:target,modifier:TOOLS[tools]-(wounded?2:0)+bonus,minutes:skill===3?30:60};
+  return {threshold:target,modifier:TOOLS[tools]-(wounded?2:0)+bonus,minutes:jobMinutes(skill)};
 }
 
 export function maintenanceAttempt({dice,...options}) {
@@ -80,7 +84,18 @@ export function serviceDifficulty({action,type="component",kind="accessory",repa
   if(action==="juryRig")return ["rocket","laser"].includes(category)?"veryHard":"hard";
   if(["rocket","laser","radio","plant"].includes(category))return "hard";
   if(kind==="armor"||type==="weapon")return "medium";
+  // A weapon link or smart link is mended by putting in a new one: an Easy job (Classic p. 41).
+  if(action==="repair"&&isLinkKind(kind))return "easy";
   throw new Error("This component has no supported repair procedure.");
+}
+
+// A weapon link or smart link has a single DP, so its repair is always a replacement (Classic p. 41): the whole price of
+// a new link, with no saving for the owner's own labor (p. 52 gives that for repairs) and no retrofit charge, since the
+// design does not change. `broken`: a link torn off with a jettisoned sidecar is as broken as one at 0 DP.
+export function linkReplacement({value,max,cost,broken=false}) {
+  finite(value,"Current durability",{min:0,integer:true});finite(max,"Installed durability",{min:1,integer:true});
+  if(value>0&&!broken)throw new Error("This link is undamaged.");
+  return {value:max,cost:Math.round(finite(cost,"Link price",{min:Number.EPSILON})*100)/100};
 }
 
 // `shop`: a shop's repair, which restores every missing point.

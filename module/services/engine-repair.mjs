@@ -44,7 +44,7 @@ export async function repairEngineFault(actor,payload,person,roll,recalculate) {
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.log??=[];service.minutes=(service.minutes??0)+attempt.minutes;
   const target=`${engine.name}: ${name.toLowerCase()}`;
-  service.log.push({operation:"repairFault",target,fault:key,mechanicId:person.id,tools,...(portableShop?{portableShop}:{}),...(costDie===null?{}:{costDie}),cost:paid,...attempt});
+  service.log.push({operation:"repairFault",target,fault:key,mechanicId:person.id,...payload.work,tools,...(portableShop?{portableShop}:{}),...(costDie===null?{}:{costDie}),cost:paid,...attempt});
   const left=faults.filter(fault=>fault.key!==key);
   // A repaired fuel fault lets a stopped engine start again.
   const patches=attempt.success?[itemPatch(engine,{"system.gas.faults":left,...(!left.length?{"system.gas.tripFraction":0}:{}),...(key==="fuel"?{"system.gas.stalled":false}:{})})]:[];

@@ -61,7 +61,7 @@ import {vehicleLauncherContext} from "./vehicle-launcher.mjs";
 import {areaSweepContext,sweepCandidates,sweepTargets} from "./area-sweep-controls.mjs";
 import {grenadeRowHelp,insideGrenadeRows,liveGrenadeRows} from "./grenade-availability.mjs";
 import {gearRowHelp} from "./gear-availability.mjs";
-import {serviceAvailabilityText,SERVICE_INPUTS} from "./service-availability.mjs";
+import {serviceAvailabilityText,SERVICE_INPUTS,SERVICE_NEW_HOUR} from "./service-availability.mjs";
 import {sidecarRemovalRefusal} from "../rules/sidecar-removal.mjs";
 import {holdsFusedMines,fuseArmingPhases,FUSE_ARMING_LIMITS} from "../rules/proximity-fuses.mjs";
 import {fusedRound} from "../services/fuse-arming.mjs";
@@ -107,7 +107,7 @@ import {inventoryRows,serviceLogRows} from "./inventory-rows.mjs";
 import {armorReplacementPlan} from "../rules/armor-replacement.mjs";
 import {repairablePartArmorTargets} from "../rules/part-armor-repair.mjs";
 import {mechanicRefusal,refitRefusal} from "../rules/refit-access.mjs";
-import {engineModChangeRequest,armorTypeChangeRequest,accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,magazinePurchaseRequest,plantPurchaseRequest,sidecarFrameRequest,suspensionUpgradeRequest} from "../services/purchases.mjs";
+import {usedPart,engineModChangeRequest,armorTypeChangeRequest,accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,magazinePurchaseRequest,plantPurchaseRequest,sidecarFrameRequest,suspensionUpgradeRequest} from "../services/purchases.mjs";
 import {turretFrame,sidecarName,SIDECAR_TURRET_SOURCE} from "../rules/sidecar-turrets.mjs";
 import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS,sidecarAllowedForBody} from "../rules/cycles-trikes.mjs";
 import {fittedFeed,newSharedMagazine,SHARED_SOURCE,sharedQuote,magazinePair} from "../rules/shared-magazine.mjs";
@@ -139,6 +139,7 @@ import {remoteMineFields} from "./remote-mine-fields.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {turretElevationText} from "./turret-elevation.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
+import {BURNED_WRECK} from "../rules/burned-wreck.mjs";
 import {sourceLabel,presetAllowed,presetListLabel} from "../rules/publications.mjs";
 import {OVERSPEED_SOURCE} from "../rules/plant-overspeed.mjs";
 import {alarmCharge,antiTheft,motorRunning} from "../rules/anti-theft.mjs";
@@ -743,13 +744,13 @@ function recordSheet(Base) {
         tipBed: function(event,target) {return this.document.type==="driver"?this._command("tipBed",{targetUuid:game.user.targets.first()?.document.uuid,mode:target.dataset.mode}):this._command("tipBed",{control:"cab",person:this._input("firer"),mode:target.dataset.mode});},
         refillBoostBottles: function() {return this._command("service",{operation:"refillBoost"});},
         addFuelTank: function() {return this._command("fuelTank",{tank:this._input("fuelTankType"),gallons:this._input("fuelTankGallons",true)});},
-        purchaseWeapon: function() {return this._command("purchaseWeapon",{preset:this._input("preset"),mount:this._input("purchaseMount"),sidecar:this._checked("purchaseSidecar"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
-        purchaseAccessory: function() {return this._command("purchaseAccessory",{preset:this._input("preset"),corner:this._input("purchaseCorner"),sidecar:this._checked("purchaseSidecar"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        purchaseWeapon: function() {return this._command("purchaseWeapon",{preset:this._input("preset"),mount:this._input("purchaseMount"),sidecar:this._checked("purchaseSidecar"),dpLost:this._input("purchaseDpLost"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        purchaseAccessory: function() {return this._command("purchaseAccessory",{preset:this._input("preset"),corner:this._input("purchaseCorner"),sidecar:this._checked("purchaseSidecar"),dpLost:this._input("purchaseDpLost"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchaseMagazine: function(event,target) {return this._command("purchaseMagazine",{itemId:target.dataset.itemId,hardware:target.dataset.hardware,person:this._input("mechanic"),tools:this._input("serviceTools")});},
         clearDrowned: function() {return this._command("clearDrowned");},
         changeArmorType: function() {return this._command("changeArmorType",{section:this._input("armorChangeSection")||"body",armorType:this._input("armorChangeType"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         changeMetalFinish: function() {return this._command("changeArmorType",{section:this._input("metalChangeSection")||"body",layer:"metal",armorType:this._input("metalChangeFinish"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
-        purchasePlant: function() {const mods=this.element.querySelector('[data-input="purchasePlantMods"]');return this._command("purchasePlant",{person:this._input("mechanic"),tools:this._input("serviceTools"),plant:this._input("purchasePlantType"),...(mods?{mods:[...mods.selectedOptions].map(option=>option.value)}:{})});},
+        purchasePlant: function() {const mods=this.element.querySelector('[data-input="purchasePlantMods"]');return this._command("purchasePlant",{dpLost:this._input("purchaseDpLost"),person:this._input("mechanic"),tools:this._input("serviceTools"),plant:this._input("purchasePlantType"),...(mods?{mods:[...mods.selectedOptions].map(option=>option.value)}:{})});},
         purchaseFuelTank: function() {return this._command("purchaseEnginePart",{person:this._input("mechanic"),tools:this._input("serviceTools"),part:"fuelTank",tank:this._input("purchaseTankType"),gallons:this._input("purchaseTankGallons",true)});},
         purchaseBeamBattery: function() {return this._command("purchaseEnginePart",{person:this._input("mechanic"),tools:this._input("serviceTools"),part:"beamBattery"});},
         changeEngineMod: function() {const [fit,mod]=String(this._input("engineModChange")).split(":");return this._command("changeEngineMod",{person:this._input("mechanic"),tools:this._input("serviceTools"),mod,fit:fit==="fit"});},
@@ -1117,6 +1118,7 @@ function recordSheet(Base) {
       const help=this.element?.querySelector("[data-service-unavailable]"),button=this.element?.querySelector('[data-action="service"]');
       if(!help||!button)return;
       const document=this.document,selection=Object.fromEntries(Object.entries(SERVICE_INPUTS).map(([key,input])=>[key,this._input(input)]));
+      selection.newHour=this._checked(SERVICE_NEW_HOUR);
       const state=encounter(),text=serviceAvailabilityText({vehicle:document,user:game.user,active:state.active,encounterRules:state.rules,selection,actors:game.actors,resolveUuid:uuid=>foundry.utils.fromUuidSync(uuid),designFor:(items,options)=>designFor(document,items,options),publications:worldPublications()});
       if(help.textContent!==text)help.textContent=text;
       help.hidden=!text;
@@ -1157,7 +1159,7 @@ function recordSheet(Base) {
       if(!this.element?.querySelector("[data-service-unavailable]"))return;
       this._refreshServiceAvailability();
       const refresh=()=>this._refreshServiceAvailability();
-      for(const key of Object.values(SERVICE_INPUTS))for(const input of this.element.querySelectorAll(`[data-input="${key}"]`)){input.addEventListener("input",refresh,options);input.addEventListener("change",refresh,options);}
+      for(const key of [...Object.values(SERVICE_INPUTS),SERVICE_NEW_HOUR])for(const input of this.element.querySelectorAll(`[data-input="${key}"]`)){input.addEventListener("input",refresh,options);input.addEventListener("change",refresh,options);}
       // Records outside this sheet (the mechanic) can change without a render.
       this.element.querySelector('[data-action="service"]')?.addEventListener("focus",refresh,options);
     }
@@ -2082,6 +2084,23 @@ function recordSheet(Base) {
       if(!this._controlValues?.has("equipmentType"))type.value=this._equipmentType??"";
       const purchase=this.element.querySelector('[data-action="purchaseWeapon"]'),purchaseMount=this.element.querySelector('[data-input="purchaseMount"]'),quoteOutput=this.element.querySelector('[data-purchase-quote]');
       const purchaseAccessory=this.element.querySelector('[data-action="purchaseAccessory"]'),purchaseCorner=this.element.querySelector('[data-input="purchaseCorner"]');
+      const dpLost=this.element.querySelector('[data-input="purchaseDpLost"]');
+      // A damaged part's price, worked out from its list price (Classic p. 52).
+      const usedText=price=>price.dpLost?`Salvage value with ${price.dpLost} DP lost: $${price.listPrice} list less $${price.repairCost} to repair. `:"";
+      // The power unit's own price line covers new units; this one follows the damage entered.
+      const usedPlant=this.element.querySelector('[data-used-plant]'),plantInputs=["purchasePlantType","purchasePlantMods"].map(key=>this.element.querySelector(`[data-input="${key}"]`)).filter(Boolean);
+      const quotePlant=()=>{
+        if(!usedPlant)return;
+        let text="";
+        if(Number(dpLost?.value)>0&&plantInputs.length)try {
+          const [type,mods]=plantInputs,asked=plantPurchaseRequest(this.document,{plant:type.value,...(mods?{mods:[...mods.selectedOptions].map(option=>option.value)}:{})});
+          const {quote:price}=usedPart(asked.part,asked.quote,{dpLost:dpLost.value});
+          text=`Power unit: ${usedText(price)}$${price.total} with $${price.surcharge} retrofit.`;
+        } catch(error) {text=`Power unit: ${error.message}`;}
+        usedPlant.textContent=text;usedPlant.hidden=!text;
+      };
+      for(const input of plantInputs)input.addEventListener("change",quotePlant,listenerOptions);
+      dpLost?.addEventListener("input",quotePlant,listenerOptions);quotePlant();
       const quote=()=>{
         if(!purchase)return;
         const preset=PRESETS[select.value];purchase.disabled=preset?.type!=="weapon"||!this.isEditable;
@@ -2090,9 +2109,10 @@ function recordSheet(Base) {
           // Quote accessories with the same rules the GM purchase uses; only
           // parts with a verified installation roll can be bought here.
           try {
-            const price=accessoryPurchaseQuote(this.document,accessoryPurchasePart(this.document,{preset:select.value,corner:purchaseCorner?.value,sidecar:this._checked("purchaseSidecar")}));
+            const asked=accessoryPurchasePart(this.document,{preset:select.value,corner:purchaseCorner?.value,sidecar:this._checked("purchaseSidecar")});
+            const {quote:price}=usedPart(asked,accessoryPurchaseQuote(this.document,asked),{dpLost:dpLost?.value});
             purchaseAccessory.disabled=!price.installSupported||!this.isEditable;
-            quoteOutput.textContent=price.installSupported?`$${price.total}: part $${price.base}, retrofit $${price.surcharge}; ${price.installDifficulty} installation. Failed installation leaves the purchased part in inventory.`:`$${price.total} quoted, but this accessory has no verified installation roll; the GM must adjudicate it.`;
+            quoteOutput.textContent=price.installSupported?`${usedText(price)}$${price.total}: part $${price.base}, retrofit $${price.surcharge}; ${price.installDifficulty} installation. Failed installation leaves the purchased part in inventory.`:`$${price.total} quoted, but this accessory has no verified installation roll; the GM must adjudicate it.`;
           } catch(error) {quoteOutput.textContent=error.message;}
           return;
         }
@@ -2103,8 +2123,10 @@ function recordSheet(Base) {
           part.system.onSidecar=true;
         }
         const plan=this.document.system.originalWeapons?.recorded?this.document.system.originalWeapons:weaponPlan(this.document.items.contents,{legacy:true});
-        const price=weaponPurchaseQuote(part,plan,this.document.items.contents);
-        quoteOutput.textContent=`$${price.total}: weapon $${price.base}, ammunition $${price.ammunition}, retrofit $${price.surcharge}. Failed installation leaves the purchased part in inventory.`;
+        let price;
+        try{price=usedPart(part,weaponPurchaseQuote(part,plan,this.document.items.contents),{dpLost:dpLost?.value}).quote;}
+        catch(error){quoteOutput.textContent=error.message;return;}
+        quoteOutput.textContent=`${usedText(price)}$${price.total}: weapon $${price.base}, ammunition $${price.ammunition}, retrofit $${price.surcharge}. Failed installation leaves the purchased part in inventory.`;
       };
       const filter=()=>{
         this._equipmentQuery=search.value;this._equipmentType=type.value;
@@ -2115,7 +2137,7 @@ function recordSheet(Base) {
         const install=this.element.querySelector('[data-action="install"]');if(install)install.disabled=!choices.length||!this.isEditable;
         quote();
       };
-      select.addEventListener("change",quote,listenerOptions);purchaseMount?.addEventListener("change",quote,listenerOptions);this.element.querySelector('[data-input="purchaseSidecar"]')?.addEventListener("change",quote,listenerOptions);purchaseCorner?.addEventListener("change",quote,listenerOptions);
+      select.addEventListener("change",quote,listenerOptions);purchaseMount?.addEventListener("change",quote,listenerOptions);this.element.querySelector('[data-input="purchaseSidecar"]')?.addEventListener("change",quote,listenerOptions);purchaseCorner?.addEventListener("change",quote,listenerOptions);dpLost?.addEventListener("input",quote,listenerOptions);
       bindEquipmentKeys({search,select,clear:()=>{filter();this._rememberControls();}},listenerOptions);
       search.addEventListener("input",filter,listenerOptions);type.addEventListener("change",filter,listenerOptions);filter();
       this._bindPurchaseAvailability(listenerOptions);
@@ -2277,6 +2299,8 @@ function recordSheet(Base) {
         const needsTarget=this._usesSceneTarget(action,payload),target=needsTarget?requireSceneTarget(this._sceneTargetState()):undefined;
         if(payload.salvoTargets)checkSalvoTargets(payload,this._sceneTargetState());
         if(needsTarget)payload={...payload,targetUuid:target};else if(action==="attack")payload={...payload,targetUuid:undefined};
+        // A mechanic's job (they all name the tools) may open the item's next working hour (Classic p. 41).
+        const newHour=Boolean(payload.person)&&"tools" in payload&&this._checked(SERVICE_NEW_HOUR);if(newHour)payload={...payload,newHour:true};
         this._rememberControls();this._rememberRecordDrafts();const permitted=this._permittedRecordNames();
         if(this._recordDrafts?.changes(path=>foundry.utils.getProperty(this.document,path),name=>permitted.has(name)).conflicts.length)throw new Error(game.i18n.localize("BA.Drafts.Resolve"));
         // The acting and carrier counters are chosen before the save, so a
@@ -2294,6 +2318,9 @@ function recordSheet(Base) {
         if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();
         const message=await (usesGmQuery(action)?requestGmQueryReport:requestAction)(action,this.document.uuid,commandPayload);
         request.messageId=message?.id;request.stage="unconfirmed";
+        // The tick is used once, by a job that was sent; a job stopped before that keeps it.
+        const hourBox=newHour?this.element?.querySelector(`[data-input="${SERVICE_NEW_HOUR}"]`):null;
+        if(hourBox){hourBox.checked=false;this._rememberControls();this._refreshServiceAvailability();}
         if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();
       }
       catch(error){request.stage=creating?"unconfirmed":"not-sent";request.error=creating?undefined:error.message;if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();if(creating||!this._presentActionError(request,action,error))ui.notifications.error(error.message);}
@@ -2647,7 +2674,7 @@ function recordSheet(Base) {
         spinStop:vehicle&&document.system.turnState.special?.kind==="tStop"&&document.system.turnState.special.fromSpin===true,
         specialManeuver:vehicle?(document.system.turnState.special?.kind==="bootlegger"?"Bootlegger reversal":document.system.turnState.special?.kind==="tStop"?"Sideways stop":null):null,
         maneuverCommandHelp:vehicle&&this._rulesSupported!==false?maneuverCommandContext({sheetId:this.id,vehicle:document.system,vehicleUuid:document.uuid,state,gm:game.user.isGM}):null,
-        burning:document.system.burning, destroyed:document.system.destroyed,
+        burning:document.system.burning, destroyed:document.system.destroyed, burnedOut:document.system.burnedOut, burnedWreck:BURNED_WRECK, burnedMark:document.system.destroyed===true||document.system.burnedOut===true,
         edgeCorner:vehicle?edgeCornerSummary(document.system.turnState.edgeCorner)??edgeWheelsSummary(document.system.turnState.edgeWheels):null,
         edgeLanding:vehicle?edgeLandingSummary(document.system.turnState):null,
         cycleFallMark:vehicle&&game.user.isGM&&cycleFallMarkOffered(vehicleFamily(document.system.design.body),document.system),

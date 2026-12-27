@@ -59,7 +59,7 @@ export async function removeArmor(actor,payload,person,roll,recalculate,designFo
   assertDesignWithout(actor,plan,designFor);
   const service=serviceCopy(actor),effects={},shop=portableShopReport(portableShop),target=`${where(plan.section,plan.facing)} ${plan.layer} armor`;
   service.minutes+=attempt.minutes;
-  const record={operation:"removeArmor",target,mechanicId:person.id,tools,...(portableShop?{portableShop}:{}),success:attempt.success,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes};
+  const record={operation:"removeArmor",target,mechanicId:person.id,...payload.work,tools,...(portableShop?{portableShop}:{}),success:attempt.success,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes};
   if(attempt.success) {
     service.salvaged.push(plan.entry);
     service.log.push({...record,txId,inventoryId:plan.entry.inventoryId,points:plan.taken,intactPoints:plan.intact});
@@ -102,7 +102,7 @@ export async function installStoredArmor(actor,payload,person,roll,designFor,rec
   const {entry,fit,step,cell}=find(),txId=nextTransactionId();
   const service=serviceCopy(actor),effects={},shop=portableShopReport(portableShop);
   service.minutes+=attempt.minutes;
-  const record={operation:"installStoredArmor",target:entry.name,mechanicId:person.id,tools,...(portableShop?{portableShop}:{}),success:attempt.success,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes};
+  const record={operation:"installStoredArmor",target:entry.name,mechanicId:person.id,...payload.work,tools,...(portableShop?{portableShop}:{}),success:attempt.success,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes};
   if(attempt.success) {
     const index=service.salvaged.findIndex(part=>part.inventoryId===inventoryId);
     if(step.remaining)service.salvaged[index]={...step.remaining,inventoryId};else service.salvaged.splice(index,1);
