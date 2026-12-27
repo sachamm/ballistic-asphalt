@@ -7,8 +7,9 @@ import {scene,driver,vehicle,token,command,phases,resetGameplay} from "./support
 import {PRESETS} from "../module/data/equipment.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {sidecarConstruction} from "../module/rules/cycles-trikes.mjs";
+import {TURRET_FRAMES} from "../module/rules/sidecar-turrets.mjs";
 import {exposedTurret,installedTurrets,laserTurretErrors,requireWeaponMount} from "../module/rules/turrets.mjs";
-import {accessoryDesignKey} from "../module/rules/purchases.mjs";
+import {accessoryDesignKey,partPurchaseQuote} from "../module/rules/purchases.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 
 beforeEach(resetGameplay);
@@ -75,4 +76,31 @@ test("in play the laser turns all round on a subcompact, and a pop-up one is rai
   assert.equal(turret.system.turretRaised,true);
   assert.match(String(await fire()),/Targeting laser → Mark/);
   assert.equal(exposedTurret(a.items.contents),true,"raised, it can be aimed at");
+});
+
+test("one bought later goes only where a design could have it",()=>{
+  const quote=(design,extra={})=>partPurchaseQuote({name:"Turret",...part("laserTurret",extra)},{design}).total;
+  assert.ok(quote({body:"subcompact"})>=750);
+  assert.ok(quote({body:"cycleHeavy",sidecar:"lightSidecar"},{onSidecar:true})>=750);
+  for(const body of ["trikeMedium","cycleHeavy","bus30"])assert.throws(()=>quote({body}),/fits only a car or a sidecar/,body);
+  assert.throws(()=>quote({body:"cycleHeavy"},{onSidecar:true}),/Attach a sidecar/);
+  const [turreted]=Object.keys(TURRET_FRAMES);
+  assert.throws(()=>quote({body:"cycleHeavy",sidecar:turreted},{onSidecar:true}),/one turret/);
+  assert.match(laserTurretErrors([part("laserTurret",{onSidecar:true}),part("fakeTurret",{onSidecar:true})],"cycleHeavy").join(),/one turret/);
+});
+
+test("in play a pop-up one on a sidecar is raised, then the laser turns all round",async()=>{
+  allow();
+  const p=driver("Rider"),q=driver("Other"),a=vehicle("Rig",p),b=vehicle("Mark",q);game.actors.push(p,q,a,b);
+  Object.assign(a.system.design,{body:"cycleHeavy",plant:"cycle3",wheels:2,sidecar:"lightSidecar",sidecarSide:"right",sidecarSuspension:"light"});
+  a.system.sidecar={...a.system.sidecar,attached:true,frame:"lightSidecar"};
+  await command("preset",a,{preset:"laserPopup"});const turret=a.items.at(-1);turret.system.onSidecar=true;
+  await command("preset",a,{preset:"targetingLaser"});const beam=a.items.at(-1);Object.assign(beam.system,{onSidecar:true,mount:"turret"});
+  await a.createEmbeddedDocuments("Item",[{name:"Plant",type:"component",system:{kind:"plant",location:"frontPlant",durability:{value:4,max:4}}}]);
+  const source=token(a,400,400,0),mark=token(b,400,900,0);canvas.scene=scene;await command("start");
+  const fire=()=>command("attack",a,{itemId:beam.id,tokenUuid:source.uuid,targetUuid:mark.uuid,person:p.id,side:"front"});
+  await assert.rejects(fire(),/Raise the pop-up/);
+  await command("deployTurret",a,{itemId:turret.id,raised:true,person:p.id});
+  await phases(5);
+  assert.match(String(await fire()),/Targeting laser → Mark/);
 });

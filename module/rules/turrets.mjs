@@ -158,12 +158,18 @@ export function aimHeight({firerFeet=0,targetFeet=0,rangeInches,mount="",univers
 
 // A turret for one targeting laser (Compendium 1990 p. 85; issue #27): it goes on any car, a subcompact included, or on
 // a sidecar, where no other turret is, and has no room for a weapon that takes space.
+// Why this vehicle, or its sidecar, takes no such turret, or "".
+export function laserTurretPlaceRefusal(body,{sidecar=false,turretSidecar=false}={}) {
+  if(sidecar)return turretSidecar?"A sidecar takes one turret.":"";
+  return vehicleFamily(body)!=="car"||isOversizedBody(body)||isCarTrailer(body)?"A targeting-laser turret fits only a car or a sidecar.":"";
+}
 export function laserTurretErrors(items,body,{turretSidecar=false}={}) {
   const errors=[],data=item=>item.system??item,fitted=items.filter(item=>data(item).location!=="cargo"&&!data(item).personal);
   for(const turret of fitted.filter(isLaserTurret)) {
     const sidecar=Boolean(data(turret).onSidecar),guns=fitted.filter(item=>item.type==="weapon"&&Boolean(data(item).onSidecar)===sidecar&&isTurretMount(data(item).mount));
-    if(!sidecar&&(vehicleFamily(body)!=="car"||isOversizedBody(body)||isCarTrailer(body)))errors.push("A targeting-laser turret fits only a car or a sidecar.");
-    if(sidecar&&(turretSidecar||fitted.some(other=>other!==turret&&isLaserTurret(other)&&data(other).onSidecar)||(data(turret).quantity??1)!==1))errors.push("A sidecar takes one turret.");
+    const refusal=laserTurretPlaceRefusal(body,{sidecar,turretSidecar});
+    if(refusal)errors.push(refusal);
+    else if(sidecar&&(fitted.some(other=>other!==turret&&occupiesTurretPosition(other)&&data(other).onSidecar)||(data(turret).quantity??1)!==1))errors.push("A sidecar takes one turret.");
     if(data(turret).manned||turretPlace(turret)===BACK_TURRET)errors.push("A targeting-laser turret goes on top and carries no gunner.");
     if(guns.some(item=>data(item).targetingLaser!==true)||guns.reduce((count,item)=>count+(data(item).quantity??1),0)>1)errors.push("A targeting-laser turret holds one targeting laser and nothing else.");
   }

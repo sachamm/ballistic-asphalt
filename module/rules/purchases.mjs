@@ -19,13 +19,13 @@ import {BUS_NEEDS_TRUCK_PLANT,TRUCK_NEEDS_TRUCK_PLANT,TRUCK_ENGINE_NEEDS_BUS,OVE
 import {bodyFacings} from "./armor-locations.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight,isAutoGrenadeLauncher} from "./grenade-launcher.mjs";
 import {wheelguardConstruction} from "./wheelguards.mjs";
-import {sidecarName,elevationCost,isLaserTurret,SIDECAR_PLATES} from "./sidecar-turrets.mjs";
+import {sidecarName,elevationCost,isLaserTurret,turretFrame,SIDECAR_PLATES} from "./sidecar-turrets.mjs";
 import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS,sidecarAllowedForBody} from "./cycles-trikes.mjs";
 import {maintenanceAttempt,serviceDifficulty} from "./maintenance.mjs";
 import {choice,finite,nonnegative} from "./validation.mjs";
 import {ejectionSeatBodyRefusal} from "./escape-gear.mjs";
 import {extraMagazine} from "./ammunition.mjs";
-import {bodyPlatformCapacity,rocketPlatform} from "./turrets.mjs";
+import {bodyPlatformCapacity,laserTurretPlaceRefusal,rocketPlatform} from "./turrets.mjs";
 import {SLOPE_ARMOR_COST,LIGHT_FRAME_COST} from "./body-options.mjs";
 import {boostedPlantCost,cellsPlant,highOutputPlant} from "./plant-boosters.mjs";
 import {fuelTank,gasEngine,gasEngineSize,gasEngineSource,isGasEngine,isTruckEngine,TRUCK_ENGINE_NAMES} from "./gasoline.mjs";
@@ -685,7 +685,11 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     if(kind==="cycleBlades"&&!cycle)throw new Error("Cycle blades can only be installed on cycles.");
     if(kind==="jettisonJoining"&&(!cycle||!design.sidecar))throw new Error("A sidecar jettison joining requires a cycle with an attached sidecar.");
     if(rocketPlatform(data)){if(data.popUp)throw new Error("A rocket platform cannot be a pop-up turret.");if(finite(data.capacity,"Rocket platform capacity",{min:1,integer:true})>bodyPlatformCapacity(body))throw new Error("Rocket platform capacity exceeds this body profile.");}
-    else if(kind==="turret"&&!isLaserTurret(data)&&finite(data.capacity,"Turret capacity",{min:1,integer:true})>bodyTurretCapacity(body,design?.trailerConversion))throw new Error("Turret capacity exceeds this body profile.");
+    else if(isLaserTurret(data)) {
+      const sidecar=Boolean(data.onSidecar),refusal=sidecar&&!design?.sidecar?"Attach a sidecar before buying a turret for it.":laserTurretPlaceRefusal(body,{sidecar,turretSidecar:Boolean(turretFrame(design?.sidecar))});
+      if(refusal)throw new Error(refusal);
+    }
+    else if(kind==="turret"&&finite(data.capacity,"Turret capacity",{min:1,integer:true})>bodyTurretCapacity(body,design?.trailerConversion))throw new Error("Turret capacity exceeds this body profile.");
     base=roundCurrency(finite(data.cost,"Accessory purchase price",{min:Number.EPSILON}));
   }
   if(kind!=="tire") {

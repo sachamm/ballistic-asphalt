@@ -129,7 +129,7 @@ export async function interceptHub(actor,index,hit,roll) {
   const data=hub.system,metal=isMetalHub(hub);
   if(hit.softOnly)return {amount:0,summary:`hub intercepted (${dice}); ${SOFT_NOTHING}`,hub:itemChange(hub.id,{"system.guardArmor.value":data.guardArmor.value,"system.durability.value":data.durability.value})};
   // A metal hub (p. 85, as p. 87's metal wheelguards) stops damage as the vehicle's metal armor does and wears by its dice.
-  const result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:metal?data.guardMetal.value:0,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),burst:hit.burst,fireproofLess:fireproofLessFor(hit,data.armorType),...(metal?{metalReflective:reflectiveMetal(sectionMetalFinish(actor.system.design,"body")),dice:hit.dice??[],metalLossFrom:hit.metalLossFrom??0}:{})});
+  const result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:metal?data.guardMetal.value:0,laser:hit.laser,reflective:!metal&&data.armorType.startsWith("reflective"),burst:hit.burst,fireproofLess:metal?0:fireproofLessFor(hit,data.armorType),...(metal?{metalReflective:reflectiveMetal(sectionMetalFinish(actor.system.design,"body")),dice:hit.dice??[],metalLossFrom:hit.metalLossFrom??0}:{})});
   return {amount:result.remaining,summary:`hub intercepted (${dice}), absorbed ${result.absorbed}`,hub:itemChange(hub.id,{"system.guardArmor.value":result.plastic,...(metal?{"system.guardMetal.value":result.metal}:{}),"system.durability.value":result.plastic+result.metal>0?1:0})};
 }
 
