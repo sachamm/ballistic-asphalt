@@ -10,6 +10,11 @@
     value (p. 52). Resale prices are unchanged.
   - A vehicle destroyed by an exploding fire is a burned-out wreck, with nothing
     to salvage (p. 52).
+  - New open roll, two dice plus Luck, for what no skill covers (pp. 38, 41).
+  - Races can have checkpoints and can separate vehicles that finish in the same
+    phase. The race controls no longer need Dueltrack (p. 5).
+  - New highway chase controls: a road-fork roll and six debris counters dropped
+    ahead of the lead car (pp. 5-6).
 
 - Hand throws count height up and down. A ground burst can use a selected
   vehicle's speed. If a counter crosses an arc boundary, the defender gets

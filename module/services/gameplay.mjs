@@ -203,6 +203,7 @@ import {connectAtad,setAtadRange,setIffCode,targetingObjects,hitTargetingObstacl
 import {slopeSpeed,SLOPE_SOURCE} from "../rules/slope.mjs";
 import {boostBottlePart,directionLimit} from "../rules/engine-boost.mjs";
 import {pitCrewAction,pitStop,pitRefusal} from "./racing.mjs";
+import {roadForkCommand,dropPursuitDebris} from "./pursuit-debris.mjs";
 import {startRace,endRace,correctRace,raceAtPhaseEnd} from "./race-laps.mjs";
 import {accessoryPlan,armorPlan,bedBoxArmorPlan,magazinePlan,sidecarArmorPlan,weaponPlan} from "../rules/purchases.mjs";
 import {BACK_TURRET,TURRET_MOUNTS,turretFace,turretBlockedEnd,turretBlockedMessage,decoyContact,aimedTurretPlace,exposedTurret,gunnerTurret,installedTurret,isTurretMount,turretPlace,requireWeaponMount,turretGunnerBonus,turretGunnerId,turretGunnerRefusal} from "../rules/turrets.mjs";
@@ -4107,6 +4108,15 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     const vehicle=await fromUuid(actorUuid);
     return bystanderDriverCommand(vehicle,payload,state,{roll,rollReport,topSpeedOf:v=>speedLimits(v,state).topSpeed});
   }
+  // A highway chase (Classic pp. 5-6): the die for a road fork, and the debris a pursuer drops ahead of the lead car.
+  if(action==="roadFork"||action==="pursuitDebris") {
+    requireGM(user);const state=encounter();
+    if(!state.active)throw new Error("Run a highway chase during an encounter.");
+    if(payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");
+    const lead=await fromUuid(actorUuid);
+    if(action==="roadFork")return roadForkCommand(lead,payload,{roll});
+    return dropPursuitDebris(lead,payload,state,{counter:encounterCounter,tokenPose});
+  }
   if(action==="start") return startEncounter(user);
   if(action==="practice")return createPractice(user,payload);
   if(action==="next") return phaseEnds(()=>advancePhase(user,payload));
@@ -4231,7 +4241,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="maneuverHangGlider")return maneuverHangGlider(actor,payload,encounter(),user,{roll,scene:encounterScene(encounter())});
   if(action==="gliderTurbulence")return gliderTurbulence(actor,payload,encounter(),user,{roll});
   if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll,{onPftExplode:layDirectPftExplosionSmoke});
-  if(["startingSkills","recordCampaign","improveSkill","skillCheck","skillContest","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose})});
+  if(["startingSkills","recordCampaign","improveSkill","skillCheck","luckRoll","skillContest","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose})});
   if(action==="dropCarriedHazard")return dropCarriedHazard(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,rollReport});
   if(action==="resolveStreetScenery")return resolveStreetScenery(actor,payload,encounter(),user,{roll,rollReport,saveEncounter,applyHazard:async(target,hazard)=>{const st=encounter(),tok=encounterCounters(target,st)[0]??null;const heading=tok?travelHeadingOf(tokenPose(tok).pose,target.system.speed):0;await applyControl(target,hazard,2,st,heading,{token:tok});}});
   owned(actor,user);

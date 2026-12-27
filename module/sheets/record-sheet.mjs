@@ -153,6 +153,8 @@ import {dragsterEnginePosition,isDragster,isFunnyCar,shellState} from "../rules/
 import {GAS_ENGINES,TRUCK_GAS_ENGINES,ENGINE_MODS,ENGINE_MOD_NAMES,FUEL_TANKS,FUEL_TANK_NAMES,GAS_SOURCE,engineModSource,engineTakesMod,gasEngineName,isGasEngine,isTruckEngine} from "../rules/gasoline.mjs";
 import {RACING_SOURCE as PIT_SOURCE,pitView} from "../rules/racing.mjs";
 import {raceView,raceLineChoices} from "../services/race-laps.mjs";
+import {MAX_CHECKPOINTS} from "../rules/race-laps.mjs";
+import {PURSUIT_AHEAD,PURSUIT_AHEAD_MAX,PURSUIT_CLEARANCE} from "../rules/pursuit.mjs";
 import {encounterSceneId} from "../services/encounter-scene.mjs";
 import {overdriveEngaged,overdriveFitted,overdriveSlowing,overdriveSlowingDue} from "../rules/overdrive.mjs";
 import {BOOST_REFILL,boostBottleItem,bottleSpent,boostPhase,boostTurnsLeft,directionLimit,fullBottles} from "../rules/engine-boost.mjs";
@@ -498,6 +500,7 @@ function recordSheet(Base) {
         improveSkill: function() {return this._command("improveSkill",{skill:this._input("characterSkill")});},
         startingSkills: function() {return this._command("startingSkills",{allocations:Object.fromEntries([...this.element.querySelectorAll('[data-starting-skill]')].map(input=>[input.dataset.startingSkill,Number(input.value)]))});},
         skillCheck: function() {const skill=this._input("characterSkill"),task=skill==="climbing"&&game.user.isGM?this._input("climbingTask"):"",vehicle=this._skillVehicle(skill);return this._command("skillCheck",{skill,...(vehicle?{skillVehicle:vehicle}:{}),modifier:this._input("skillModifier",true),...(task?{climbingTask:task}:{})});},
+        luckRoll: function() {return this._command("luckRoll",{modifier:this._input("skillModifier",true)});},
         skillContest: function() {const vehicle=this._skillVehicle(this._input("characterSkill")),other=this._skillVehicle(this._input("contestOpponentSkill"),"contestOpponentVehicle");return this._command("skillContest",{kind:this._input("contestKind"),skill:this._input("characterSkill"),modifier:this._input("skillModifier",true),opponent:this._input("contestOpponent"),opponentSkill:this._input("contestOpponentSkill"),opponentModifier:this._input("contestOpponentModifier",true),...(vehicle?{skillVehicle:vehicle}:{}),...(other?{opponentVehicle:other}:{})});},
         injurePerson: function() {return this._command("injurePerson",{bypassArmor:this.element.querySelector('[data-input="bypassBodyArmor"]').checked,kind:this._input("personalInjuryKind")});},
         firstAid: function() {return this._command("firstAid",{person:this._input("medicalHelper"),inContact:this.element.querySelector('[data-input="medicalContact"]').checked});},
@@ -609,7 +612,9 @@ function recordSheet(Base) {
         cleanPersonalVision: function(event,target) {return this._command("cleanPersonalVision",{itemId:target.dataset.itemId,note:this._input("personalFaceCleanReason")});},
         setBuildingScenario: function() {return this._command("setBuildingScenario",{enabled:this._checked("buildingScenario")});},
         setFiringWeather: function() {return this._command("setFiringWeather",{weather:this._input("firingWeather")});},
-        startRace: function() {return this._command("startRace",{regionId:this._input("raceLine"),laps:this._input("raceLaps",true),heading:this._input("raceHeading",true)});},
+        startRace: function() {return this._command("startRace",{regionId:this._input("raceLine"),laps:this._input("raceLaps",true),heading:this._input("raceHeading",true),tieBreak:this._checked("raceTieBreak"),checkpoints:[...this.element.querySelectorAll("[data-race-checkpoint]")].map(input=>input.value).filter(Boolean)});},
+        roadFork: function() {return this._command("roadFork",{angle:this._input("forkAngle",true)});},
+        pursuitDebris: function() {return this._command("pursuitDebris",{ahead:this._input("pursuitAhead",true)});},
         endRace: function() {return this._command("endRace",{});},
         correctRace: function() {return this._command("correctRace",{vehicle:this._input("raceVehicle"),standing:this._input("raceStanding")});},
         setNightCombat: function() {return this._command("setNightCombat",{enabled:this.element.querySelector('[data-input="nightCombat"]').checked});},
@@ -2590,7 +2595,9 @@ function recordSheet(Base) {
         }) ?? [],document.items?.contents??[],{inspector}),
         weaponsConcealed:vehicle&&weaponsConcealed(document.items?.contents,{inspector}),
         // A race's line and lap count (issue #28): the GM starts one where the world allows Dueltrack.
-        race:raceView(state,document.uuid),raceSetup:game.user.isGM&&state.active&&!state.race&&worldPublications().has(PIT_SOURCE.publication)?{lines:raceLineChoices(game.scenes?.get?.(encounterSceneId(state))??canvas.scene)}:null,
+        pursuit:vehicle&&game.user.isGM&&state.active?{ahead:PURSUIT_AHEAD,min:PURSUIT_CLEARANCE,max:PURSUIT_AHEAD_MAX}:null,
+        luckRollHelpId:`${this.id}-luck-roll-help`,
+        race:raceView(state,document.uuid),raceSetup:game.user.isGM&&state.active&&!state.race?{checkpoints:Array.from({length:MAX_CHECKPOINTS},(_,index)=>({index,label:index+1})),lines:raceLineChoices(game.scenes?.get?.(encounterSceneId(state))??canvas.scene)}:null,
         combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,buildingScenario:state.buildingScenario===true,firingWeatherChoices:Object.entries(FIRING_WEATHER).map(([value,label])=>({value,label,selected:value===(state.firingWeather??"clear")})),personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
         // A stopped hit's reason is read from the GM-only hit store (shown on the GM's sheet only).
         reconcileNotes:game.user.isGM&&Array.isArray(state.reconcile)?state.reconcile.filter(note=>typeof note?.id==="string"&&typeof note.text==="string").map(note=>{const detail=game.user?.isGM&&typeof note.hit==="string"&&note.stored!==false?stopDetails()[note.hit]:undefined;return typeof detail==="string"?{...note,text:`${note.text} ${detail}`}:note;}):[],
