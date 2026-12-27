@@ -186,7 +186,7 @@ export function mutateEncounter(change,{options={}}={}) {
 }
 
 // The encounter and point in it a snapshot belongs to.
-const epoch=state=>json([state.id??"",state.active===true,state.turn??null,state.phase??null]);
+const epoch=state=>json([state.id??"",state.active===true,state.turn??null,state.phase??null,state.rules?.ruleset??null]);
 const strip=({revision:_r,writeId:_w,fight:_f,...rest})=>rest;
 // A snapshot whose last save may or may not have landed, or whose edits could
 // not be carried onto what was saved, is no longer a safe base: its next save
