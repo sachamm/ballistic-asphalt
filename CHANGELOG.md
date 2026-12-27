@@ -2,6 +2,12 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Reconciliation documentation sync (`#39`): updated `docs/reconciliation/`
+  (`compendium-1990.md`, `deluxe-1985.md`, `sunday-drivers.md`,
+  `catalog-from-hell.md`, `catalog-2039.md`, and `README.md`) to reflect
+  currently implemented Track A/B/C rules, `#27` equipment/character systems,
+  and enabled `#28` vehicle families on `main`, while preserving unbuilt and
+  `#24`-blocked items accurately.
 - Compendium moving-vehicle boarding and Sunday Drivers GM tools (`#27`):
   - **Moving-vehicle climbing, dropping, notice & rooftop riding (Compendium
     pp. 45–46):** gated behind `compendium-2e-1990`; `boardMovingVehicle`
