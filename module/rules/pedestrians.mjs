@@ -88,9 +88,11 @@ function uncappedAllowance(system,state,halved=false,swimSpeed=null,towing=false
   const own=pedestrianSpeed(system,null,{weightPenaltyMph});
   if(data.pace==="crawl") {
     if(!own||!data.prone)return 0;
-    if(swimSpeed>0) {
+    // A sled's throttle does not change crawl priority or the crawl schedule.
+    // A swimmer moving under their own power still has a swimming speed cap.
+    if(swimSpeed>0&&!towing) {
       const crawlSpeed=personalImpairment(system).crawlOnly?speed(7.5):(halved?2.5:5);
-      const effective=towing?swimSpeed:Math.min(swimSpeed,crawlSpeed);
+      const effective=Math.min(swimSpeed,crawlSpeed);
       return effective>0?movementSchedule(effective*4)[state.phase-1]/4:0;
     }
     return personalImpairment(system).crawlOnly?movementSchedule(speed(7.5)*4)[state.phase-1]/4:(halved?[2]:[2,4]).includes(state.phase)?0.25:0;
