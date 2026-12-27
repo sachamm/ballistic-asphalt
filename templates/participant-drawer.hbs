@@ -1,0 +1,101 @@
+{{!-- SPDX-License-Identifier: GPL-3.0-only --}}
+{{!-- Frameless Participant Drawer body (UI/UX Workbench Spec v10.1 §§3.1, 7.4). --}}
+<div class="ba-drawer-header">
+  <div class="ba-drawer-title-group">
+    <h2 id="{{sheetId}}-heading" class="ba-drawer-heading">{{heading}}</h2>
+    {{#if phaseLabel}}<span class="ba-drawer-phase">{{phaseLabel}}</span>{{/if}}
+  </div>
+  <div class="ba-drawer-header-actions">
+    <button type="button"
+      class="ba-drawer-next"
+      data-action="drawerNextMover"
+      data-drawer-focus-key="drawerNextMover"
+      data-keyboard-focus="true"
+      {{#if nextOwedMover}}data-participant-uuid="{{nextOwedMover.uuid}}" data-token-uuid="{{nextOwedMover.tokenUuid}}"{{else}}disabled{{/if}}>
+      Next owed mover
+    </button>
+    <button type="button"
+      class="ba-drawer-close"
+      data-action="drawerClose"
+      data-drawer-focus-key="drawerClose"
+      data-keyboard-focus="true"
+      aria-label="Close turn order">
+      Close
+    </button>
+  </div>
+</div>
+
+{{!-- Persistent actionable blocker summary bar outside the scrollable participant list. --}}
+<div class="ba-drawer-blocker" data-drawer-blocker>
+  <p class="ba-drawer-blocker-summary">{{blocker.summary}}</p>
+  {{#if blocker.actionable}}
+    <button type="button"
+      class="ba-drawer-blocker-action"
+      data-action="drawerResolveBlocker"
+      data-blocker-id="{{blocker.id}}"
+      data-blocker-action="{{blocker.action}}"
+      data-drawer-focus-key="drawerResolveBlocker"
+      data-keyboard-focus="true">
+      {{blocker.actionLabel}}
+    </button>
+  {{/if}}
+  {{#if blocker.hasDetails}}
+    <details class="ba-drawer-blocker-details" data-drawer-blocker-details{{#if blocker.expanded}} open{{/if}}>
+      <summary data-drawer-focus-key="drawerToggleBlocker" data-keyboard-focus="true">Blocker details</summary>
+      <ul class="ba-drawer-blocker-list">
+        {{#each blocker.items}}
+          <li>{{summary}}</li>
+        {{/each}}
+      </ul>
+    </details>
+  {{/if}}
+</div>
+
+{{!-- Single fixed generic notice outside the list when hidden movers block a non-GM viewer. --}}
+{{#if showHiddenNotice}}
+  <p class="ba-drawer-hidden-notice" data-drawer-hidden-notice>{{hiddenNotice}}</p>
+{{/if}}
+
+{{!-- Scrollable participant list (strictly visible participants for non-GM viewers). --}}
+{{#if rows.length}}
+  <ul class="ba-drawer-list" aria-labelledby="{{sheetId}}-heading">
+    {{#each rows}}
+      <li class="ba-drawer-row{{#if isActive}} is-active{{/if}}{{#if isTargeted}} is-targeted{{/if}}{{#if owesMovement}} is-owed{{/if}}"
+        data-drawer-row
+        data-participant-uuid="{{uuid}}"
+        data-token-uuid="{{tokenUuid}}">
+        <span class="ba-drawer-pos">{{position}}.</span>
+        <span class="ba-drawer-name">{{name}}</span>
+        <span class="ba-drawer-meta">{{metaLabel}}</span>
+        <span class="ba-drawer-status">{{statusLabel}}</span>
+        <div class="ba-drawer-row-actions">
+          <button type="button"
+            class="ba-drawer-action-focus"
+            data-action="drawerFocus"
+            data-participant-uuid="{{uuid}}"
+            data-token-uuid="{{tokenUuid}}"
+            data-drawer-focus-key="row:{{uuid}}:drawerFocus"
+            data-keyboard-focus="true"
+            aria-label="Focus/Control {{name}}">
+            Focus/Control
+          </button>
+          <button type="button"
+            class="ba-drawer-action-target"
+            data-action="drawerTarget"
+            data-participant-uuid="{{uuid}}"
+            data-token-uuid="{{tokenUuid}}"
+            data-drawer-focus-key="row:{{uuid}}:drawerTarget"
+            data-keyboard-focus="true"
+            aria-label="Target {{name}}">
+            Target
+          </button>
+        </div>
+      </li>
+    {{/each}}
+  </ul>
+{{else}}
+  <p class="ba-drawer-empty" data-drawer-empty>{{emptyMessage}}</p>
+{{/if}}
+
+{{!-- Single polite live region for status updates. --}}
+<p class="ba-sr-only" data-sheet-announcer role="status" aria-live="polite" aria-atomic="true"></p>
