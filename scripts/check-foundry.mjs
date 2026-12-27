@@ -106,9 +106,17 @@ for(const Model of [VehicleData,DriverData,WeaponData,ComponentData]) {
 const legacy=new VehicleData({speed:30,handling:-2,armor:{front:{value:12,max:20}},notes:"Original local test record"});
 assert.equal(legacy.speed,30);assert.equal(legacy.handling,-2);assert.equal(legacy.armor.front.value,12);assert.equal(legacy.armor.front.metal,0);
 assert.deepEqual(legacy.toObject().conditions,{surface:"paved",weather:"dry",bank:"flat"});
-// Unrecorded construction is all blank, whatever fields it has grown.
-assert.ok(Object.keys(legacy.toObject().originalConstruction).length>0);
-assert.deepEqual(Object.entries(legacy.toObject().originalConstruction).filter(([,value])=>value),[],"Unrecorded construction must have no recorded field");
+// Object fields such as skirts default to {} even on an unrecorded build.
+const emptyPlainObject=value=>value!==null&&typeof value==="object"
+  &&Object.getPrototypeOf(value)===Object.prototype&&Reflect.ownKeys(value).length===0;
+const recordedFields=construction=>Object.entries(construction).filter(([,value])=>value&&!emptyPlainObject(value));
+const legacyConstruction=legacy.toObject().originalConstruction;
+assert.ok(Object.keys(legacyConstruction).length>0);
+assert.deepEqual(recordedFields(legacyConstruction),[],"Unrecorded construction must have no recorded field");
+const recordedSkirts=new VehicleData({originalConstruction:{skirts:{front:"extraHeavy"}}});
+assert.deepEqual(recordedFields(recordedSkirts.toObject().originalConstruction),[["skirts",{front:"extraHeavy"}]]);
+for(const value of [{front:false},[],["heavy"],"heavy",1,true])
+  assert.deepEqual(recordedFields({field:value}),[["field",value]]);
 const originalFrame=new VehicleData({originalConstruction:{chassis:"heavy",suspension:"offroad",origin:"first-build"}});
 assert.deepEqual(new VehicleData({}).toObject().tripMass,{});
 const tripRecord={version:1,id:"departure-one",mass:4001,rules:legacyRules()};
