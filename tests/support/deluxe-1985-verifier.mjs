@@ -347,7 +347,7 @@ export function deluxeConstruction(entry) {
   }
   const d = entry.design ?? {};
   if (typeof d.body !== "string") {
-    errors.push(`Unsupported Deluxe 1985 body "${String(d.body ?? "")}".`);
+    errors.push("Unsupported Deluxe 1985 body (expected a string).");
     return { valid: false, errors, cost: 0, weight: 0, maxLoad: 0, spaces: 0, usedSpaces: 0, cargoSpaces: 0, cargoUsed: 0, acceleration: 0, topSpeed: 0, handlingClass: 0, powerUnits: DELUXE_POWER_UNITS };
   }
   const body = d.body;

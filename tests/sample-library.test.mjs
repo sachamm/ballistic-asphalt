@@ -539,8 +539,8 @@ test("deluxe-1985-verifier enforces Deluxe construction math, rules parity, and 
   assert.equal(splitTwoPlatforms.cost, bareBoxTruck.cost + 300);
   assert.equal(splitTwoPlatforms.weight, bareBoxTruck.weight + 400);
 
-  // Seat 2 P2-1: array-coerced design.body rejected cleanly without throwing RangeError
-  for (const coerced of [["bus40"], ["semiTanker"], ["cycleLight"], ["heliOneMan"], ["trailer10Van"]]) {
+  // Seat 2 P2-1: array-coerced & non-coercible design.body rejected cleanly without throwing RangeError/TypeError
+  for (const coerced of [["bus40"], ["semiTanker"], ["cycleLight"], ["heliOneMan"], ["trailer10Van"], { toString: null }, [{ toString: "compact" }]]) {
     const res = deluxeConstruction({ design: { body: coerced } });
     assert.equal(res.valid, false);
     assert(res.errors.some(e => e.includes("Unsupported Deluxe 1985 body")), `expected body guard for ${JSON.stringify(coerced)}: ${res.errors.join("; ")}`);
