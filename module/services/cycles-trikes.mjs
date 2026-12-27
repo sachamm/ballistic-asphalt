@@ -120,10 +120,12 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
   const sidecarArmor = structuredClone(actor.system.sidecarArmor ?? {});
   const face = sidecarArmor[side] ?? {value: 0, max: 0, metal: 0, metalMax: 0};
   const armorType = actor.system.design.sidecarArmorType ?? "plastic";
+  // A critical hit goes past the armor and leaves it as it is (Deluxe 1985 p. 18).
+  const ignoring = hit.ignoresArmor === true;
   const armor = penetrateArmor({
     amount,
-    plastic: face.value ?? 0,
-    metal: face.metal ?? 0,
+    plastic: ignoring ? 0 : face.value ?? 0,
+    metal: ignoring ? 0 : face.metal ?? 0,
     collision: Boolean(hit.collision),
     laser: Boolean(hit.laser),
     reflective: armorType.startsWith("reflective"),
@@ -133,7 +135,8 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
     burst: Boolean(hit.burst),
     metalLossFrom: hit.metalLossFrom ?? 0
   });
-  sidecarArmor[side] = {...face, value: armor.plastic, metal: armor.metal};
+  const armorLeft = ignoring ? {plastic: face.value ?? 0, metal: face.metal ?? 0} : {plastic: armor.plastic, metal: armor.metal};
+  sidecarArmor[side] = {...face, value: armorLeft.plastic, metal: armorLeft.metal};
   let remaining = armor.remaining,injury = null;
   const itemUpdates = [], planned = [];
   const reports = [];
@@ -171,7 +174,7 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
     }
   }
   // An empty rocket magazine is lost once the armor over it is breached (Compendium 1990 p. 84).
-  if (armor.remaining > 0) for (const item of actor.items.contents.filter(i => reachable(actor, i) && emptyMagazine(i.system) && i.system.mount === side)) {
+  if (armor.remaining > 0 && !ignoring) for (const item of actor.items.contents.filter(i => reachable(actor, i) && emptyMagazine(i.system) && i.system.mount === side)) {
     const at = planned.findIndex(entry => entry.id === item.id), rockets = item.system.rockets ?? 0;
     if (at >= 0 && planned[at].after.durability === 0) continue;
     // `emptied`: points lost with the armor, not to this hit's damage.
@@ -190,7 +193,7 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
   // The plan names the face and each item it changes, with their values
   // before and after, so a retry that finds any changed stops (first plan wins).
   // attached: whether the hit found the sidecar attached, so a retry after a detach cannot drop its damage hazard unseen.
-  const outcome = {attached: sidecarAttached(actor), absorbed: armor.absorbed, penetrated: armor.remaining, reports, injury, armor: {side, before: {plastic: face.value ?? 0, metal: face.metal ?? 0}, after: {plastic: armor.plastic, metal: armor.metal}}, items: planned};
+  const outcome = {attached: sidecarAttached(actor), absorbed: armor.absorbed, penetrated: armor.remaining, reports, injury, armor: {side, before: {plastic: face.value ?? 0, metal: face.metal ?? 0}, after: armorLeft}, items: planned};
   if (progress) {
     if (itemUpdates.length) update.items = itemUpdates.map(({_id, ...paths}) => itemChange(_id, paths));
     await dice.save();
@@ -243,7 +246,7 @@ async function strikeCyclePod(actor, side, amount, hit, roll) {
   const die = hit.pod === true ? null : (await roll("1d6")).total, shown = die === null ? "" : `pod die ${die}: `;
   if (die !== null && !podIntercept(die, pod.system.capacity)) return {remaining: amount, text: `${shown}the ${side} pod is missed`, updates: []};
   if (hit.softOnly) return {remaining: 0, text: `${shown}the ${side} pod is struck; ${SOFT_NOTHING}`, updates: []};
-  const armor = pod.system.guardArmor?.value ?? 0;
+  const armor = hit.ignoresArmor === true ? 0 : pod.system.guardArmor?.value ?? 0;
   const outcome = podDamage(amount, {armor, weapons: podWeapons(actor.items.contents, side).map(item => ({id: item.id, value: Math.max(0, item.system.durability.value)}))});
   const updates = outcome.changes.map(({id, value}) => {
     const item = actor.items.get(id), lost = Math.max(0, item.system.durability.value) - value;
@@ -274,6 +277,8 @@ export async function damageCycleWeaponHit(actor, hit, state, {
   const update = {};
   const itemUpdates = [];
   let breached = false;
+  // A critical hit goes past the armor; the exposed wheel has none, so there it does double (Deluxe 1985 p. 18).
+  const ignoring = hit.ignoresArmor === true;
   // Nothing reached the cycle itself: the armor or a pod took it all.
   const stopped = async () => {
     if (!hit.softOnly && fireTakes(hit, {armorType: data.design.armorType, tireFireproof: data.design.tireFireproof})) {
@@ -302,7 +307,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     const loc = cycleFrontRearLocation(locRoll.total, side);
     const tireIdx = data.tires.findIndex(t => t.corner === side);
     if (loc.kind === "tire" && tireIdx >= 0) {
-      const {report, contact} = await damageTireDetailed(actor, tireIdx, {...hit, amount, wheelDamage: true}, state);
+      const {report, contact} = await damageTireDetailed(actor, tireIdx, {...hit, amount: ignoring ? amount * 2 : amount, wheelDamage: true}, state);
       onDirectWheel?.(contact);
       await refreshHandlingEquipment(actor);
       return `${actor.name} cycle (${side} 2d6=${locRoll.total}): exposed ${side} wheel hit; ${report}`;
@@ -311,8 +316,8 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     if (hit.softOnly && data.armor[side].value + (data.armor[side].metal ?? 0) > 0) return `${actor.name} cycle (${side} 2d6=${locRoll.total}): ${side} armor struck; ${SOFT_NOTHING}.`;
     const armor = penetrateArmor({
       amount,
-      plastic: data.armor[side].value,
-      metal: data.armor[side].metal,
+      plastic: ignoring ? 0 : data.armor[side].value,
+      metal: ignoring ? 0 : data.armor[side].metal,
       collision: false,
       laser: Boolean(hit.laser),
       reflective: data.design.armorType.startsWith("reflective"),
@@ -322,12 +327,14 @@ export async function damageCycleWeaponHit(actor, hit, state, {
       burst: Boolean(hit.burst),
       metalLossFrom: hit.metalLossFrom ?? 0
     });
-    update[`system.armor.${side}.value`] = armor.plastic;
-    update[`system.armor.${side}.metal`] = armor.metal;
+    if (!ignoring) {
+      update[`system.armor.${side}.value`] = armor.plastic;
+      update[`system.armor.${side}.metal`] = armor.metal;
+    }
     remaining = armor.remaining;
-    parts.push(`${side} armor absorbed ${armor.absorbed} (2d6=${locRoll.total})`);
+    parts.push(ignoring ? `critical hit, ${side} armor ignored (2d6=${locRoll.total})` : `${side} armor absorbed ${armor.absorbed} (2d6=${locRoll.total})`);
     if (remaining === 0) return stopped();
-    breached = !hit.softOnly;
+    breached = !hit.softOnly && !ignoring;
   }
 
   // Side hit or front/rear penetration -> Classic p. 26 cycle side table (only ONE component hit).
@@ -345,7 +352,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
       const armorBefore = person.system.bodyArmor?.value ?? 0;
       const healthBefore = Math.max(0, person.system.health?.value ?? 0);
       const gearDpBefore = nonArmorGearDp(person);
-      parts.push(`${struck} hit driver: ${await injurePerson(person, remaining, state, {weaponHit: true, flamethrower: hit.flamethrower === true, cause: hit.cause ?? "cycle exposure"})}`);
+      parts.push(`${struck} hit driver: ${await injurePerson(person, remaining, state, {weaponHit: true, ...(ignoring && hit.rider ? {bypassArmor: true} : {}), flamethrower: hit.flamethrower === true, cause: hit.cause ?? "cycle exposure"})}`);
       const armorAfter = person.system.bodyArmor?.value ?? 0;
       const healthAfter = Math.max(0, person.system.health?.value ?? 0);
       const gearDpAfter = nonArmorGearDp(person);

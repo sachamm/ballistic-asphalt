@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {frozenBody} from "../rules/body-freezer.mjs";
 import {fittedFeed,sharedReload} from "../rules/shared-magazine.mjs";
 import {retainedFittings} from "../rules/vehicle-mounts.mjs";
 import {reloadRefusal,reloadedRounds,roundSelectors,ROUND_SELECTOR} from "../rules/mixed-loads.mjs";
@@ -120,6 +121,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(item?.system.guardFake&&["repair","juryRig"].some(mend=>mend===action))throw new Error("A decoy has nothing to repair; take it off and fit a new one.");
   // A fired ejection seat's blown roof panel must be replaced ($300) before salvaging the seat (Compendium p. 85).
   if(item?.system.kind==="ejectionSeat"&&item.system.ejectionState?.spent===true&&action==="salvage")throw new Error("Replace the spent ejection seat rocket and breakaway roof panel ($300) before salvaging.");
+  if(item&&frozenBody(item)&&action==="salvage")throw new Error(`Take the body out of ${item.name} first.`);
   if(armor&&action!=="repair")throw new Error("Armor supports repair only.");
   const guardResource=guardLayer==="metal"?"guardMetal":"guardArmor";
   const resource=guardTarget?item.system[guardResource]:facingArmor?facing.resource:item.system.durability;

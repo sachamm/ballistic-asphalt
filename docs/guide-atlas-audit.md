@@ -88,7 +88,7 @@ only used here to spot duplicates.
 
 | Item | Source | Needs | Worth building |
 | --- | --- | --- | --- |
-| **Cryogenic casualty unit.** $15,000, 150 lb, 4 spaces, 8 DP, holds one body for later revival. | Guide 2 p. 56 | Medical transport and a revival rule | Low |
+| **Cryogenic casualty unit.** $15,000, 150 lb, 4 spaces, 8 DP, holds one body for later revival. | Guide 2 p. 56 | Built (#27), except a revival rule, which the page does not give | Low |
 | **Portable bridge.** 15 spaces, 2,000 lb, three quarters of an inch long. No price is given. | Atlas 6 p. 45 | A price decision and gap crossing | Low |
 | **Cargo barge.** 4 by 2 inches, 12 armor locations, two 25 DP engines, four turrets, 30 mph. Usable as an example of a very large boat, not as a design to copy. | Atlas 6 p. 45 | Boats, through Boat Wars | After boats |
 

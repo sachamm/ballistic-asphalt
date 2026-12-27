@@ -12,7 +12,7 @@ const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",throwOutGrenade:"grenade-input",pickUpGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
 import {surgeHeld} from "../rules/surge-protector.mjs";
 import {powerSupplyRefusal,rechargeCost,rechargeMinutes} from "../rules/power-supply.mjs";
-import {TRUCK_STOP_SOURCE,truckStopRechargeCost} from "../rules/truck-stop.mjs";
+import {TRUCK_STOP_SOURCE,luxurySeatSources,truckStopRechargeCost} from "../rules/truck-stop.mjs";
 import {fuelSupplyView} from "../rules/fuel-supply.mjs";
 import {DUELTRACK,engineCareView} from "../rules/engine-repair.mjs";
 import {gasEngineOf,LASER_BATTERY} from "../rules/gasoline.mjs";
@@ -39,6 +39,7 @@ import {movementPreviewText} from "./movement-preview.mjs";
 import {movementAvailabilityContext} from "./movement-availability.mjs";
 import {controllerId,substituteOf,takeControlView} from "../rules/substitute-driver.mjs";
 import {driverSwitch,secondDriver,secondDriverId} from "../rules/second-driver.mjs";
+import {bodyFreezerPanel} from "../services/body-freezer.mjs";
 import {maneuverCommandContext} from "./maneuver-availability.mjs";
 import {actionReportView,actionFeedbackText} from "./action-feedback.mjs";
 import {ATTACK_NUMBERS,attackNumberGroup,attackNumberKeys,attackNumberError,grenadeActionLabels,PERSONAL_INJURY_DEFAULT,PERSONAL_INJURY_KINDS,personalInjuryKindView} from "./attack-inputs.mjs";
@@ -719,6 +720,8 @@ function recordSheet(Base) {
         jettisonSidecar: function() {return this._command("jettisonSidecar",{person:this._input("firer")});},
         cycleBladePass: function() {return this._command("cycleBladePass",{targetUuid:game.user.targets.first()?.document.uuid});},
         switchDriver: function(event,target) {return this._command("switchDriver",{person:target.dataset.person});},
+        freezeBody: function(event,target) {return this._command("freezeBody",{itemId:target.dataset.itemId,person:target.closest("li").querySelector("[data-body]")?.value??""});},
+        thawBody: function(event,target) {return this._command("thawBody",{itemId:target.dataset.itemId});},
         assignSecondDriver: function(event,target) {return this._command("assignSecondDriver",{itemId:target.dataset.itemId,person:target.closest("section").querySelector("[data-second-driver]")?.value??""});},
         takeControl: function() {return this._command("takeControl",{person:this._input("substitute")});},
         hazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true)});},
@@ -2380,7 +2383,7 @@ function recordSheet(Base) {
       const personalArmorItem=personalItem&&document.system.kind==="personalArmor",wornArmorItem=personalArmorItem&&document.parent?.system.wornArmor===document.id;
       const configurationRecord=document.documentName==="Item"&&STATUS_KINDS.includes(document.system.kind);
       const burst=document.type==="weapon"?burstSpecification(document.system):null;
-      const bodyPriced=document.documentName==="Item"&&[...AERO_KINDS,"rollCage","heavyBrakes","heavyShocks","tireChains","overdrive","heavyTransmission","ramplate","decoyRamplate","bumperSpikes","bodyBlades","wheelguard","radarCoat"].includes(document.system.kind);
+      const bodyPriced=document.documentName==="Item"&&[...AERO_KINDS,"rollCage","heavyBrakes","heavyShocks","tireChains","lightTireChains","overdrive","heavyTransmission","ramplate","decoyRamplate","bumperSpikes","bodyBlades","wheelguard","radarCoat"].includes(document.system.kind);
       const pricedParent=bodyPriced&&document.parent?.type==="vehicle"?document.parent:null;
       const fullPrice=pricedParent?designFor(pricedParent):null;
       const withoutPrice=pricedParent?designFor(pricedParent,pricedParent.items.contents.filter(item=>item.id!==document.id).map(item=>item.toObject())):null;
@@ -2596,6 +2599,7 @@ function recordSheet(Base) {
         autopilot:vehicle&&inspector?autopilotView(document,state):null,
         targeting:vehicle&&inspector?targetingView(document):null,softwareRows:vehicle&&inspector?softwareRows(document,state):[],surgeRows:vehicle&&inspector?document.items.contents.filter(surgeHeld).map(item=>({name:item.name,points:item.system.surgeHeld})):[],computerGunnerRows:vehicle&&inspector?computerGunnerRows(document,state):[],
         secondDriver:vehicle&&inspector?secondDriverPanel(document):null,
+        bodyFreezer:vehicle&&inspector?bodyFreezerPanel(document):null,
         gunnerTurrets:vehicle&&inspector?document.items?.filter(item=>item.system.kind==="turret"&&item.system.manned===true&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,gunner:game.actors.get((document.system.crew??[]).find(member=>member.role==="gunner"&&member.actorId===item.system.assignedCrew)?.actorId)?.name??"No gunner",people:[{value:"",label:"No gunner",selected:!item.system.assignedCrew},...(document.system.crew??[]).filter(member=>member.role==="gunner").map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))]}))??[]:[],
         safetySeats:document.items?.filter(item=>item.system.kind==="safetySeat"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,harness:item.system.seatHarness,occupant:game.actors.get(item.system.assignedCrew)?.name??"Unassigned",people:(document.system.crew??[]).map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))}))??[],
         ejectionSeats:vehicle&&inspector?document.items?.filter(ejectionSeatItem).map(item=>{
@@ -2759,7 +2763,7 @@ function recordSheet(Base) {
         service:vehicle?{...document.system.service,log:serviceLogRows(document),salvaged:inventoryRows(document,{sell:refitRefusal(document,game.user)===null&&document.system.initialized&&!state.active})}:null,serviceFunds:vehicle?fundsDisplay(document.system.service):null,
         laserReserves:vehicle&&inspector&&this._rulesSupported?reserveRows(document):[],
         powerSupply:vehicle&&document.system.initialized&&!powerSupplyRefusal(document.system,document.items.contents)?{full:document.system.power.value>=document.system.power.max,cost:rechargeCost({...document.system.power,cells:Boolean(document.system.design.extraCells)}),minutes:rechargeMinutes(Boolean(document.system.design.extraCells),Boolean(document.system.design.highOutputCells)),speed:document.system.topSpeed,sensors:workingSensors(document.items.contents).map(kind=>({kind,label:SENSORS[kind].label,drain:SENSORS[kind].drain})),truckStop:worldPublications().has(TRUCK_STOP_SOURCE.publication)?truckStopRechargeCost(document.system.design.body,{cells:Boolean(document.system.design.extraCells),highOutput:Boolean(document.system.design.highOutputCells)}):null}:null,
-        luxuryBusSeating:vehicle&&((isBusBody(document.system.design.body)&&worldPublications().has(TRUCK_STOP_SOURCE.publication))||Number(document.system.design.luxuryPassengers??0)>0)?{locked:Boolean(document.system.initialized||document.system.originalConstruction?.chassis)}:null,
+        luxuryBusSeating:vehicle&&(luxurySeatSources(document.system.design.body).some(source=>worldPublications().has(source.publication))||Number(document.system.design.luxuryPassengers??0)>0)?{locked:Boolean(document.system.initialized||document.system.originalConstruction?.chassis)}:null,
         fuelSupply:vehicle&&document.system.initialized?fuelSupplyView(document.system,document.items.contents):null,
         engineCare:vehicle&&document.system.initialized?engineCare(document):null,
         serviceHelpId:`${this.id}-service-unavailable`,

@@ -17,6 +17,7 @@ import {DROPPED_KINDS,equipmentHandling,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts
 import {wheelguardConstruction,wheelguardPair,guardPlacementErrors} from "./wheelguards.mjs";
 import {HUB_KIND,hubConstruction,hubErrors,isMetalHub} from "./armored-hubs.mjs";
 import {secondDriverErrors} from "./second-driver.mjs";
+import {frozenBodyWeight} from "./body-freezer.mjs";
 import {turretFrame} from "./sidecar-turrets.mjs";
 import {rocketPlatform,bodyPlatformCapacity,platformRocket,GUNNER_TURRET,BACK_TURRET,TURRET_MOUNTS,isTurretMount,laserTurretErrors,turretPlace} from "./turrets.mjs";
 import {boostedPlantCost,boostedPower,builtBoosters,BOOSTERS_LOCKED,builtCells,cellsPlant,cellsCapacity,CELLS_LOCKED,builtHighOutput,highOutputPlant,HIGH_OUTPUT_FAMILY,HIGH_OUTPUT_LOCKED} from "./plant-boosters.mjs";
@@ -56,7 +57,7 @@ import {HELICOPTERS_OFFERED,HELICOPTER_BODIES,HELICOPTER_PLANTS,HELI_BATTERY_UNI
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
 import {SNOW_NOT_SLICK,snowTireCost} from "./snow-tires.mjs";
-import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight,tireChainsFitted,chainedTopSpeed} from "./tire-chains.mjs";
+import {tireChainsItem,tireChainsCost,tireChainsWeight,slowTireChainsFitted,chainedTopSpeed} from "./tire-chains.mjs";
 import {CAPACITOR,CAPACITOR_KIND,capacitorsFitted} from "./capacitor.mjs";
 import {stealthRefusal} from "./stealth.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal,transmissionAcceleration} from "./overdrive.mjs";
@@ -627,7 +628,7 @@ function vehicleConstruction({ lowTech = false, cabExtension = 0, camperShell = 
     // Overdrive (p. 90) is bought the same way. A heavy-duty transmission (p. 89) costs what the body does with its chassis.
     const brakeCost=data.location==="cargo"||data.onSidecar?0:data.kind===HEAVY_BRAKES_KIND?heavyBrakesCost(wheels):data.kind===OVERDRIVE_KIND?overdriveCost(wheels):data.kind===TRANSMISSION_KIND?transmissionCost(frameCost,chassisCost):0;
     // Heavy-duty shock absorbers (p. 86) are bought for every tire: $400 and 5 lb each.
-    const shocked=data.kind===HEAVY_SHOCKS_KIND&&data.location!=="cargo"&&!data.onSidecar,chained=data.kind===TIRE_CHAINS_KIND&&data.location!=="cargo"&&!data.onSidecar,shockCost=(shocked?heavyShocksCost(wheels):0)+(chained?tireChainsCost(wheels):0),shockWeight=(shocked?heavyShocksWeight(wheels):0)+(chained?tireChainsWeight(wheels):0);
+    const shocked=data.kind===HEAVY_SHOCKS_KIND&&data.location!=="cargo"&&!data.onSidecar,chained=tireChainsItem(data)&&data.location!=="cargo"&&!data.onSidecar,shockCost=(shocked?heavyShocksCost(wheels):0)+(chained?tireChainsCost(wheels,data.kind):0),shockWeight=(shocked?heavyShocksWeight(wheels):0)+(chained?tireChainsWeight(wheels,data.kind):0);
     const cageFacings=cycle?2:hullFacings.length,cageWeight=data.kind==="rollCage"?armorWeight*5*cageFacings:0,cageCost=data.kind==="rollCage"?150*cageFacings:0;
     let guard={weight:0,cost:0};
     if(data.kind==="wheelguard") {
@@ -662,7 +663,7 @@ function vehicleConstruction({ lowTech = false, cabExtension = 0, camperShell = 
       if (!avail.available) guardErrors.push(`${item.name ?? data.kind} is not available in a low-tech campaign.`);
       else if (avail.costMultiplier > 1) rarityExtraCost = (nonnegative(data.cost ?? 0, "Equipment cost") + primaryAmmoCost) * (avail.costMultiplier - 1);
     }
-    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + decoyWeight + spikeWeight + coat.weight + bladeWeight + cageWeight + shockWeight + aeroWeight + guard.weight + primaryAmmoWeight) * count;
+    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + decoyWeight + spikeWeight + coat.weight + bladeWeight + cageWeight + shockWeight + aeroWeight + guard.weight + primaryAmmoWeight + frozenBodyWeight(data)) * count;
     cost += (nonnegative(data.cost ?? 0, "Equipment cost") + rarityExtraCost + ramCost + decoyCost + spikeCost + coat.cost + bladeCost + cageCost + brakeCost + shockCost + aeroCost + guard.cost + primaryAmmoCost) * count;
     const cover = item.type==="weapon" ? installedCover(data) : {cost:0,weight:0,space:0};
     cost += cover.cost * count;
@@ -929,7 +930,7 @@ function vehicleConstruction({ lowTech = false, cabExtension = 0, camperShell = 
   const shockSets=items.map(item=>item.system??item).filter(data=>data.kind===HEAVY_SHOCKS_KIND);
   if(shockSets.some(data=>data.location==="cargo"||data.onSidecar))errors.push("Heavy-duty shock absorbers are fitted at the vehicle's own tires; they cannot be packed as cargo or put on a sidecar.");
   if(shockSets.reduce((count,data)=>count+(data.quantity??1),0)>1)errors.push("Install only one set of heavy-duty shock absorbers.");
-  const chainSets=items.map(item=>item.system??item).filter(data=>data.kind===TIRE_CHAINS_KIND);
+  const chainSets=items.map(item=>item.system??item).filter(tireChainsItem);
   if(chainSets.some(data=>data.location==="cargo"||data.onSidecar))errors.push("Tire chains are fitted on the vehicle's own tires; they cannot be packed as cargo or put on a sidecar.");
   if(chainSets.reduce((count,data)=>count+(data.quantity??1),0)>1)errors.push("Install only one set of tire chains.");
   if(items.filter(item=>(item.system??item).kind==="rollCage"&&(item.system??item).location!=="cargo").reduce((count,item)=>count+((item.system??item).quantity??1),0)>1)errors.push("Install only one roll cage.");
@@ -1103,7 +1104,7 @@ function vehicleConstruction({ lowTech = false, cabExtension = 0, camperShell = 
   // A car-top carrier takes a tenth off as well (Compendium 1990 p. 88).
   if (!carTrailer && fittedCarrier(items)) stats.topSpeed = carrierTopSpeed(stats.topSpeed);
   // Tire chains take 10 mph off the top speed (Catalog from Hell p. 89).
-  if (!carTrailer && tireChainsFitted(items)) stats.topSpeed = chainedTopSpeed(stats.topSpeed);
+  if (!carTrailer && slowTireChainsFitted(items)) stats.topSpeed = chainedTopSpeed(stats.topSpeed);
   const batteries=mainItems.filter(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0);
   const fullTrailer = semiTrailer && Number(trailerFrontWheels ?? 0) > 0;
   return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, ...(converted?{camperShellCost}:{}), cost: Math.round(cost), fittedGearCost, maxLoad: semiTrailer ? 0 : Math.floor(load * loadMultiplier), spaces: usableSpaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, wheelProfiles, tireMismatch, tireDP, tireCost, tireWeight, wheels, plantDP, plantOwnDP, capacitors, power, ...(smallTrailer?{tongueDP:trailerTongueDP(body,chassis),trailerTireMismatch:tireMismatch}:{}), ...(!carTrailer&&!tractor&&hitch?{hitch:hitchSums}:{}), ...(oversized?{plantLoad}:{}), ...(tractor?{fifthWheelDP:FIFTH_WHEEL_DP,fifthWheelGuard:guardSums.points,windjammer:Boolean(windjammer),windjammerArmor:windjammer?windjammerArmor:0}:{}), ...(semiTrailer?{kingpin:kingpinSums.kingpin,fullTrailer,trailerFrontWheels:Number(trailerFrontWheels??0),landingLegDP:fullTrailer?0:LANDING_LEG_DP,emergencyPlate:Boolean(emergencyPlate),...(isSemiFlatbed(body)?{flatbedOverload:Math.max(0,usedSpaces+cargoUsed-usableSpaces)}:{})}:{}), ...(truck?{bedSpaces:cargoSpaces,bedFixed,bedOverload:bed==="open"?Math.max(0,cargoUsed-cargoSpaces):0}:{}), ...(grasshopperResult?{grasshopper:grasshopperResult}:{}), powerCapacity: carTrailer || gas ? batteries * LASER_BATTERY.powerUnits : grasshopper && heliPlant ? HELI_BATTERY_UNITS : cellsCapacity(small ? ownPlantDP * 25 : ownPlantSpaces * 50, boosters), ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };

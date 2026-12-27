@@ -17,7 +17,9 @@ export const PUBLICATIONS=Object.freeze({
   "catalog-2038-1988":Object.freeze({label:"2038 Catalog Update (1988)",short:"2038 Catalog"}),
   "road-atlases":Object.freeze({label:"Road Atlases (1987–1989)",short:"Road Atlases"}),
   "truck-stop-1983":Object.freeze({label:"Truck Stop (1983)",short:"Truck Stop"}),
-  "sunday-drivers-1982":Object.freeze({label:"Sunday Drivers, second edition (1982)",short:"Sunday Drivers"})
+  "sunday-drivers-1982":Object.freeze({label:"Sunday Drivers, second edition (1982)",short:"Sunday Drivers"}),
+  "deluxe-1985":Object.freeze({label:"Deluxe (1985)",short:"Deluxe"}),
+  "vehicle-guide-2-1987":Object.freeze({label:"Vehicle Guide, volume 2 (1987)",short:"Vehicle Guide 2"})
 });
 export const OPTIONAL_PUBLICATIONS=Object.freeze(Object.keys(PUBLICATIONS).filter(id=>id!==BASE_PUBLICATION));
 // The world-setting key that allows one optional publication.

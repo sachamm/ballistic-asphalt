@@ -19,6 +19,8 @@ export function windShellBuild(design,[costFactor,weightFactor]) {
 }
 
 export function windShellHit(design,hit) {
+  // A critical hit goes past the shell and its lining (Deluxe 1985 p. 18).
+  if (hit.ignoresArmor === true) return null;
   if (!windShellClosed(design) || !(hit.weapon || (hit.mine && hit.side==="underbody")) || hit.collision || hit.interior || hit.tire !== undefined ||
       hit.sidecar || hit.directItemId || hit.turret || hit.searchlight || hit.rack || hit.station || hit.carrier ||
       !["left","right","top","underbody"].includes(hit.side)) return null;

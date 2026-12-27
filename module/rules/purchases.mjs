@@ -7,7 +7,7 @@ import {metalFactors,metalFinish,sectionMetalFinish} from "./metal-finish.mjs";
 import {AERO_KINDS,CYCLE_AERO_REFUSAL,weaponType} from "./equipment.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
-import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight} from "./tire-chains.mjs";
+import {TIRE_CHAINS_KINDS,tireChainsCost,tireChainsWeight} from "./tire-chains.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal} from "./overdrive.mjs";
 import {BODIES,designBody,FACINGS,PLANTS,TIRES,wheelProfile,PLASTIC_CORE,tireOptionRefusal,originalConstruction} from "./construction.mjs";
 import {ARMOR} from "./armor-types.mjs";
@@ -596,10 +596,10 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     // $400 and 5 lb for each tire the vehicle was built with (Compendium 1990 p. 86).
     const tires=Number(design.wheels)||(cycle?2:trike?3:4);
     base=heavyShocksCost(tires);weight=heavyShocksWeight(tires);
-  } else if(kind===TIRE_CHAINS_KIND) {
-    // $25 and 5 lb for each tire the vehicle was built with (Catalog from Hell p. 89).
+  } else if(TIRE_CHAINS_KINDS.includes(kind)) {
+    // For each tire the vehicle was built with: $25 and 5 lb (Catalog from Hell p. 89), or $20 (Deluxe 1985 p. 32).
     const tires=Number(design.wheels)||(cycle?2:trike?3:4);
-    base=tireChainsCost(tires);weight=tireChainsWeight(tires);
+    base=tireChainsCost(tires,kind);weight=tireChainsWeight(tires,kind);
   } else if(kind===TRANSMISSION_KIND) {
     // The body's price with its chassis's addition (p. 89), as the design prices it.
     const refusal=transmissionRefusal({family:small?(cycle?"cycle":"trike"):"car",chassis:design.chassis||"standard",plant:design.plant});

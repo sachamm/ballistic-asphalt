@@ -13855,8 +13855,7 @@ catalogue part "Tire chain set": $25 and 5 lb for each tire, no space.
 - Radial tires and racing slicks give no handling bonus while the set is fitted.
 
 **Decisions.**
-- Deluxe (1985, p. 32) has an earlier form: $20 a tire, no weight, ice at D1 and no snow penalty, with no cost in
-  speed or handling. The later book's form is the one entered; Deluxe is not a publication a world can allow.
+- Deluxe (1985, p. 32) has an earlier form, entered as a part of its own: see "Light tire chains and minibus seats".
 - "Ice and snow" is read as the weather set for the road. A patch laid by an ice dropper keeps its own D4: the
   same book's snow tires name that patch separately, and the chains' entry does not.
 - Rain is not eased.
@@ -16628,7 +16627,7 @@ Optional publication setting `truck-stop-1983` (`module/rules/publications.mjs`,
 off by default) gates the Truck Stop-only rules from `docs/reconciliation/truck-stop.md`:
 
 - **Luxury bus seating (sec. 3; `module/rules/oversized.mjs`, `module/rules/construction.mjs`, `module/data-models/records.mjs`):**
-  Additive `design.luxuryPassengers` field (bus-only; refused on non-buses and locked after build). Each luxury passenger seat takes 3 spaces, 200 lb (including passenger and luggage), and $500.
+  Additive `design.luxuryPassengers` field (bus-only; refused on non-buses and locked after build). Deluxe (1985, p. 38) opens the same seats on a minibus. Each luxury passenger seat takes 3 spaces, 200 lb (including passenger and luggage), and $500.
 - **Recharging prices by vehicle size (sec. 10; `module/rules/truck-stop.mjs`, `module/services/power-supply.mjs`):**
   Optional `pricing: "truckStop"` mode on the `recharge` service charges flat full-recharge rates ($20 cycle/trike, $50 car, $100 oversized; 10 minutes; station capacity constant `TRUCK_STOP_RECHARGE_MAX_VEHICLES = 2` exported for GM campaign tracking) while keeping Classic's $1 per 5 units rate as the default.
 - **Over-5× mass collision rules (sec. 7; `module/rules/truck-stop.mjs`, `module/services/gameplay.mjs`):**
@@ -17154,3 +17153,58 @@ Gated behind `sunday-drivers-1982` (`module/rules/sunday-drivers-gm.mjs`, `modul
   walls/obstacles and scene bounds) until the first phase where hostile line of
   sight is established, resuming on the next phase so contact movement is not
   repeated.
+
+## Critical hits (Deluxe, 1985, p. 18; issue #27)
+
+A variant rule with a world setting of its own, "Critical hits (Deluxe, optional)". It is off by default, and is shown
+and works only while the world allows Deluxe (1985). The rules are in `module/rules/critical-hits.mjs`.
+
+**The rule.**
+- What counts is the number the two dice had to show, with every modifier worked in. If that is 12 or more there is
+  no critical hit. From 3 to 11, a 12 on the dice is one. At 2 or less, an 11 or a 12 is.
+- The hit ignores the armor it strikes, and all its damage goes inside. The armor is left as it was.
+- Where there is no armor, the damage is doubled. A tire has none.
+- A hand weapon that cannot hurt a vehicle, or does it half damage, does half its roll past the armor. To a part
+  without armor it does its full roll.
+- Weapons that drop something, grenades and mines have no critical hits.
+
+**Our readings.**
+- Only one layer is ignored. A shot at a vehicle that goes on to the people in it still meets their body armor. A
+  shot aimed at a person, a cyclist too, ignores what that person wears.
+- The effect is settled when the shot is rolled, from the armor there at that moment.
+- A closed wind shell on a cycle, and a weapon pod's own armor, are the armor for a hit on that part.
+- Component armor is inside the vehicle and still counts. Decoys, shrouds and hubs are not armor of the tire.
+- A radar coat and a wind shell are passed by. They are not harmed.
+- "Half damage" is rounded down, as elsewhere.
+- Buildings, walls and other objects are struck as usual. A shot at someone behind a window can be critical if any of
+  its damage gets through to them.
+
+**Left as before.** These have no critical hits: area sweeps, bombs, gyroslugger rounds, a personal guided missile once
+it is in flight, melee, and shots at the ground. A part with armor of its own that has its own damage rules (a cargo
+rack, a car-top carrier, an airfoil), and the shield of a standing mount, are struck as usual.
+
+## Light tire chains and minibus seats (Deluxe, 1985, pp. 32 and 38; issue #27)
+
+Both need Deluxe (1985) allowed in the world.
+
+- **Light tire chains**, p. 32: $20 for each tire, with no space or weight. The effect on ice falls from D4 to D1, and
+  snow has none. The page gives no loss of speed or handling, so there is none. The heavier chains from Catalog from
+  Hell (p. 89) are a different part and are unchanged. A vehicle takes one set, of either kind.
+- **Luxury seats in a minibus**, p. 38: 3 spaces, 200 lb and $500 more for each passenger. Truck Stop (1983) has the same
+  numbers for every bus, so a minibus can have them when either book is allowed. Longer buses still need Truck Stop.
+
+## Body-freezing unit (Vehicle Guide, volume 2, 1987, p. 56; issue #27)
+
+$15,000, 150 lb, 4 spaces, 8 DP. It needs that book allowed in the world, and holds one body. The rules are in
+`module/rules/body-freezer.mjs`.
+
+**Our readings.**
+- Only the dead go in. A body goes in or comes out between encounters, and a destroyed unit takes none.
+- The page's 150 lb is the unit's own. A body in it weighs 150 lb more, as a person aboard does. One who was already
+  aboard gives up the seat, and the total does not change.
+- A body can be in one place only: not in a unit and a seat, nor in two vehicles.
+- A mechanic cannot take the unit out while it holds a body. No row of the repair table covers the unit, so damage to
+  it cannot be repaired.
+- When a unit with a body in it is destroyed, the vehicle's sheet says that the body is no longer kept frozen.
+
+**Not built.** Bringing the person back. The page names a clinic's service for that but gives no rule, price or roll.
