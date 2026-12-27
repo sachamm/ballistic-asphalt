@@ -67,6 +67,15 @@ test("a laid-down backpack uses pounds at both ends of timed storage, and GE in 
   await phases(30);
   assert.ok(!seventh.system.storedIn);
   assert.ok(!p.system.personalOperation.encounter);
+  await command("end");
+  await command("changeBackpack",p,{itemId:pack.id,mode:"worn"});
+  await command("setEncumbranceMode",p,{mode:"ge"});
+  assert.equal(characterSwimProfile(p).weightMode,false);
+  await command("changeBackpack",p,{itemId:pack.id,mode:"laidDown"});
+  await assert.rejects(store(seventh),/five GE/);
+  await command("movePersonalStorage",p,{itemId:sixth.id,packId:""});
+  assert.ok(!sixth.system.storedIn);
+  await command("changeBackpack",p,{itemId:pack.id,mode:"worn"});
 });
 
 test("a heavy load reduces the armored sprint before clamping speed",()=>{

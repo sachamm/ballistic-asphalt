@@ -107,6 +107,7 @@ async function elevatedDrop(dice) {
 test("a missed drop lands prone behind the vehicle on its road surface",async()=>{
   const {rider,foot,host,report}=await elevatedDrop([1,1]);
   assert.match(report,/failed drop/);
+  assert.doesNotMatch(report,/GM places/);
   assert.equal(rider.system.pedestrian.prone,true);
   assert.equal(rider.system.pedestrian.climb,null);
   assert.equal(foot.y,400);

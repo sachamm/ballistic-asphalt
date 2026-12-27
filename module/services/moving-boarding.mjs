@@ -30,6 +30,7 @@ import {injurePerson} from "./medical.mjs";
 import {savePerson} from "./person-update.mjs";
 
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
+const landingSurface=token=>({elevation:counterElevation(token),level:levelOf(token)});
 
 async function applyFallDamage(actor,impact,state,roll,cause) {
   if(!impact?.formula)return {damage:0,text:"no fall damage"};
@@ -92,7 +93,7 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
     if(check.success)return `${actor.name}: rooftop stay-on roll 2d6 ${check.dice} vs ${check.target} (${speed} mph): stays aboard ${vehTok.actor.name}.`;
     const nextPed={...ped,climb:null,standingUntil:null,prone:true,pace:"stationary",stoppedTurn:turnKey};
     await savePerson(actor,{"system.pedestrian":replace(nextPed)},()=>!actor.system.pedestrian?.climb?.roof,"thrown from vehicle roof");
-    await placeBehind(foot,tokenPose(vehTok),{tokenPose,updatePose});
+    await placeBehind(foot,tokenPose(vehTok),{tokenPose,updatePose},landingSurface(vehTok));
     const fall=await applyFallDamage(actor,check.failureImpact,state,roll,"thrown off moving vehicle");
     return `${actor.name}: rooftop stay-on roll 2d6 ${check.dice} vs ${check.target} failed — thrown off ${vehTok.actor.name} (${fall.text}).`;
   }
@@ -137,7 +138,7 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
     if(!check.success) {
       const nextPed={...ped,climb:null,prone:true,pace:"stationary",stoppedTurn:turnKey,lastBoardPhase:phaseKeyNow};
       await savePerson(actor,{"system.pedestrian":replace(nextPed)},()=>!actor.system.pedestrian?.climb?.roof,"falling off vehicle roof");
-      await placeBehind(foot,tokenPose(vehTok),{tokenPose,updatePose});
+      await placeBehind(foot,tokenPose(vehTok),{tokenPose,updatePose},landingSurface(vehTok));
       const fall=await applyFallDamage(actor,check.failureImpact,state,roll,"fell moving atop vehicle");
       return `${actor.name}: moving atop ${vehTok.actor.name} (${rate} sq/turn) rolled 2d6 ${check.dice} vs ${check.target} — failed, automatically noticed, and fell off (${fall.text}).`;
     }
@@ -205,7 +206,7 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
 
     const nextPed={...ped,climb:null,prone:!check.success,pace:"stationary",stoppedTurn:turnKey,lastBoardPhase:phaseKeyNow};
     await savePerson(actor,{"system.pedestrian":replace(nextPed)},()=>!actor.system.pedestrian?.climb?.roof,"swinging down from vehicle");
-    await placeBehind(foot,tokenPose(vehTok),{tokenPose,updatePose});
+    await placeBehind(foot,tokenPose(vehTok),{tokenPose,updatePose},landingSurface(vehTok));
     const noticeText=notice.noticed?"noticed":"unnoticed";
     if(check.success) {
       return `${actor.name}: swung down from ${vehTok.actor.name} (${speed} mph) without injury (${check.automatic?"automatic":`2d6 ${check.dice} + ${check.modifier} = ${check.total} vs ${check.target}`}; ${noticeText}).`;
@@ -289,7 +290,7 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
     check=dropOntoMovingCheck({body,bed,speed:effectiveSpeed,fallSpeed,weather:state.firingWeather??"clear",acrobaticsLevel:acroLevel,dice,modifier:mod,vehicleToVehicle:v2v});
   }
 
-  const surface={elevation:counterElevation(targetTok),level:levelOf(targetTok)};
+  const surface=landingSurface(targetTok);
   if(!check.success) {
     const nextPed={...ped,climb:null,prone:true,pace:"stationary",stoppedTurn:turnKey,lastBoardPhase:phaseKeyNow};
     await savePerson(actor,{"system.pedestrian":replace(nextPed)},()=>!actor.system.pedestrian?.climb?.roof,"failed moving boarding");

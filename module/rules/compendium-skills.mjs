@@ -5,7 +5,7 @@
 import {choice,die,finite} from "./validation.mjs";
 import {characterSkill,skillCheck} from "./characters.mjs";
 import {bladeAvailable} from "./personal-blades.mjs";
-import {personalLoad} from "./personal-equipment.mjs";
+import {carriedGE} from "./personal-equipment.mjs";
 import {personalCarryLimit} from "./personal-armor.mjs";
 
 export const COMPENDIUM_PUBLICATION="compendium-2e-1990";
@@ -172,8 +172,8 @@ export function waterClothingGE(system,items=[]) {
   if(hasFireSuit)ge+=2;
   return ge;
 }
-export function waterEncumbranceGE(system,items=[],options) {
-  const carry=Array.isArray(items)&&items.length?personalLoad(items,personalCarryLimit(system),options):0;
+export function waterEncumbranceGE(system,items=[]) {
+  const carry=Array.isArray(items)&&items.length?carriedGE(items,personalCarryLimit(system)):0;
   return Math.round((carry+waterClothingGE(system,items))*1e9)/1e9;
 }
 export function baseSwimSpeed(level=-1,{fins=false}={}) {
