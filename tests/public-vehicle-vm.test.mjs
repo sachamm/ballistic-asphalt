@@ -58,8 +58,11 @@ test("seesDecoys is strictly <= 1 inch 3D gap and reveals fake weapon ports ONLY
   assert.equal(computeSeesDecoys({targetToken,observerTokens:[observerAt(1.55,0)],sceneContext:{ready:true,sceneId:"s1"}}),false);
   // Elevation 15 ft = 1" vertical; combined with 0.5" horizontal gap => hypot(0.5, 1) > 1".
   assert.equal(computeSeesDecoys({targetToken,observerTokens:[observerAt(1.0,15)],sceneContext:{ready:true,sceneId:"s1"}}),false);
-  // Different level or non-owner or secret => false.
+  // Different level, missing/mismatched sceneId, non-owner, or secret => false.
   assert.equal(computeSeesDecoys({targetToken,observerTokens:[observerAt(1.0,0,{level:"roof"})],sceneContext:{ready:true,sceneId:"s1"}}),false);
+  assert.equal(computeSeesDecoys({targetToken,observerTokens:[observerAt(1.0,0,{sceneId:undefined})],sceneContext:{ready:true,sceneId:"s1"}}),false);
+  assert.equal(computeSeesDecoys({targetToken,observerTokens:[observerAt(1.0,0,{sceneId:"s2"})],sceneContext:{ready:true,sceneId:"s1"}}),false);
+  assert.equal(computeSeesDecoys({targetToken:{...targetToken,sceneId:undefined},observerTokens:[observerAt(1.0,0)],sceneContext:{ready:true,sceneId:"s1"}}),false);
   assert.equal(computeSeesDecoys({targetToken,observerTokens:[observerAt(1.0,0,{isOwner:false})],sceneContext:{ready:true,sceneId:"s1"}}),false);
   assert.equal(computeSeesDecoys({targetToken,observerTokens:[observerAt(1.0,0,{isSecret:true})],sceneContext:{ready:true,sceneId:"s1"}}),false);
 

@@ -329,14 +329,16 @@ export function encounterActionDescriptors({
   localOverrides=null,
   gm=false,
   user=null,
-  participants=[]
+  participants=null
 }={}) {
   const active=Boolean(state?.active);
   const phaseKey=active?`${state.id}:${state.turn}:${state.phase}`:"";
   const turnKey=active?`${state.id}:${state.turn}`:"";
   const supported=rulesSupported(state,actor,items);
-  const obligations=active?projectPhaseObligations({state,participants,viewerIsGM:Boolean(gm)}):null;
-  const movementComplete=obligations?obligations.movementComplete:true;
+  const hasSnapshot=Array.isArray(participants);
+  const effectiveParticipants=hasSnapshot?participants:(actor?[actor]:[]);
+  const obligations=active?projectPhaseObligations({state,participants:effectiveParticipants,viewerIsGM:Boolean(gm)}):null;
+  const movementComplete=Boolean(hasSnapshot&&obligations&&obligations.movementComplete);
   const movementStarted=Boolean(state?.movementStarted);
 
   if(!active||!actor) {
@@ -395,11 +397,13 @@ export function encounterActionDescriptors({
       previewSpec:{kind:"move",maneuverAllowed:!maneuverBlock,overrides:localOverrides}
     }));
 
-    const pivotEligible=Math.abs(system.speed??0)===5||(Math.abs(system.speed??0)===2.5&&isOversizedBody(system.design?.body))||(isHelicopterBody(system.design?.body)&&Math.abs(system.speed??0)<=20&&projectParticipantMovement(actor,state).allowance>0&&phaseTurnState(system.turnState,state).spent===0);
+    const localSpent=Number(phaseTurnState(system.turnState,state).spent??0);
+    const pivotEligible=localSpent===0&&(Math.abs(system.speed??0)===5||(Math.abs(system.speed??0)===2.5&&isOversizedBody(system.design?.body))||(isHelicopterBody(system.design?.body)&&Math.abs(system.speed??0)<=20&&projectParticipantMovement(actor,state).allowance>0));
     const pivotReason=Math.abs(system.speed??0)===2.5&&!isOversizedBody(system.design?.body)
       ?"A 2.5 mph pivot is legal only for oversized bodies."
-      :!pivotEligible?"Pivot requires 5 mph (or 2.5 mph on an oversized body, or helicopter rotation).":"";
-    const pivotGate=checkGate(ENCOUNTER_ACTION_CATALOG.move,moveBlock??(pivotReason?{reason:pivotReason}:null)??(orderBlock?{reason:orderBlock.message}:null));
+      :localSpent>0?"A pivot requires unspent movement in this phase."
+        :!pivotEligible?"Pivot requires 5 mph (or 2.5 mph on an oversized body, or helicopter rotation).":"";
+    const pivotGate=checkGate(ENCOUNTER_ACTION_CATALOG.move,moveBlock??maneuverBlock??(pivotReason?{reason:pivotReason}:null)??(orderBlock?{reason:orderBlock.message}:null));
     actions.push(makeDescriptor({
       id:"pivot",slot:slot++,def:{...ENCOUNTER_ACTION_CATALOG.move,label:"Pivot"},...pivotGate,
       payload:{phase:phaseKey,kind:"pivot",distance:Math.abs(system.speed??0)===5?0.25:0,angle:0},

@@ -68,7 +68,7 @@ export function computeSeesDecoys({targetToken=null,observerTokens=[],sceneConte
   if(sceneContext&&sceneContext.ready===false)return false;
   if(!targetToken||targetToken.isPreview||targetToken.isVisible!==true||targetToken.hidden||targetToken.isSecret)return false;
   const sceneId=sceneContext?.sceneId??targetToken.sceneId;
-  if(!sceneId||(targetToken.sceneId&&targetToken.sceneId!==sceneId))return false;
+  if(!sceneId||targetToken.sceneId!==sceneId)return false;
   const targetUuid=targetToken.actorUuid;
   if(!targetUuid||!targetToken.pose)return false;
   const targetLevel=targetToken.level??null;
@@ -78,7 +78,7 @@ export function computeSeesDecoys({targetToken=null,observerTokens=[],sceneConte
     if(!viewer.isOwner)continue;
     if(!["driver","vehicle"].includes(viewer.actorType))continue;
     if(!viewer.actorUuid||viewer.actorUuid===targetUuid)continue;
-    if(viewer.sceneId&&viewer.sceneId!==sceneId)continue;
+    if(viewer.sceneId!==sceneId)continue;
     if((viewer.level??null)!==targetLevel)continue;
     if(!viewer.pose)continue;
     try {

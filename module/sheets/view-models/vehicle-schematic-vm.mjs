@@ -24,6 +24,7 @@ import {SIDECAR_FRAMES} from "../../rules/cycles-trikes.mjs";
 import {installedCover} from "../../rules/weapon-covers.mjs";
 import {componentArmorFitted} from "../../rules/component-armor.mjs";
 import {fireInsulated} from "../../rules/fire-insulation.mjs";
+import {CARGO_PLANT} from "../../rules/second-plant.mjs";
 
 const EPS=1e-6;
 const itemId=item=>item?.id??item?._id??"";
@@ -121,7 +122,7 @@ function buildBar({limit,used,contributingItems}) {
   };
 }
 
-function makePool({poolId,label,kind,limit,used,applicable=true,exempt=false,rocketOnly=false,mount=null,contributingItems=[],nonSpaceConstraints=[],refusalReasons=[]}) {
+function makePool({poolId,label,kind,limit,used,applicable=true,exempt=false,rocketOnly=false,mount=null,sharedCap=null,contributingItems=[],nonSpaceConstraints=[],refusalReasons=[]}) {
   const rawUsed=used===null?null:Number(used);
   const rawOver=rawUsed===null||exempt||limit===null?0:rawUsed-limit;
   const overage=rawOver>EPS?rawOver:0;
@@ -148,6 +149,7 @@ function makePool({poolId,label,kind,limit,used,applicable=true,exempt=false,roc
     exempt,
     rocketOnly,
     mount,
+    sharedCap,
     statusLabel,
     contributingItems,
     nonSpaceConstraints,
@@ -214,6 +216,9 @@ function evaluateDrop(pool,candidate,mode,{body,constructionUnavailable=false}={
   const rawOver=pool.exempt||pool.limit===null?0:projectedUsed-pool.limit;
   const projectedOverage=rawOver>EPS?rawOver:0;
   if(projectedOverage>0)reasons.push("Exceeds available space in this pool.");
+  if(pool.sharedCap&&pool.sharedCap.used+addSpace>pool.sharedCap.limit+EPS) {
+    reasons.push(`Exceeds shared ${pool.sharedCap.label} capacity (${formatSpaceFraction(pool.sharedCap.limit)} spaces).`);
+  }
   return {valid:reasons.length===0,reasons,projectedUsed,projectedOverage};
 }
 
@@ -246,9 +251,14 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
   let constructionFailure="";
   if(!stats) {
     try {
-      const armorMap=Object.fromEntries(BASE_FACINGS.map(f=>[f,Number(system.armor?.[f]?.max??0)]));
-      const metalMap=Object.fromEntries(BASE_FACINGS.map(f=>[f,Number(system.armor?.[f]?.metalMax??0)]));
-      stats=construction({...design,armor:armorMap,metal:metalMap,items:list});
+      const fullFacings=bodyFacings(body);
+      const armorMap=Object.fromEntries(fullFacings.map(f=>[f,Number(system.armor?.[f]?.max??0)]));
+      const metalMap=Object.fromEntries(fullFacings.map(f=>[f,Number(system.armor?.[f]?.metalMax??0)]));
+      const sidecarArmorMap=Object.fromEntries(BASE_FACINGS.map(f=>[f,Number(system.sidecarArmor?.[f]?.max??0)]));
+      const sidecarMetalMap=Object.fromEntries(BASE_FACINGS.map(f=>[f,Number(system.sidecarArmor?.[f]?.metalMax??0)]));
+      const bedBoxArmorMap=Object.fromEntries(BASE_FACINGS.map(f=>[f,Number(system.bedBoxArmor?.[f]?.max??0)]));
+      const bedBoxMetalMap=Object.fromEntries(BASE_FACINGS.map(f=>[f,Number(system.bedBoxArmor?.[f]?.metalMax??0)]));
+      stats=construction({...design,armor:armorMap,metal:metalMap,sidecarArmor:sidecarArmorMap,sidecarMetal:sidecarMetalMap,bedBoxArmor:bedBoxArmorMap,bedBoxMetal:bedBoxMetalMap,items:list});
     } catch(error) {
       constructionUnavailable=true;
       constructionFailure=error?.message||"Construction totals could not be calculated.";
@@ -258,12 +268,20 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
 
   const activeFacings=activeFacingsFor(design);
   const facingUsed=weaponSpacesByFacing(list);
+  const hasBedBox=Boolean(design.bedBox)&&((isTruckCab(body)&&design.bed==="open")||isFlatbedTrailer(body)||isSemiFlatbed(body));
+  const bedBoxLimit=isTruckCab(body)?OPEN_BED_BOX_SPACES:isSemiFlatbed(body)?SEMI_FLATBED_BOX_SPACES:FLATBED_BOX_SPACES;
+  const bedBoxUsed=hasBedBox
+    ?list.filter(item=>{
+      const d=item.system??item;
+      return item.type==="weapon"&&d.location!=="cargo"&&!d.onSidecar&&!podded(item)&&(isTruckCab(body)?isBedFacing(d.mount):true);
+    }).reduce((sum,entry)=>sum+itemSpaceUsage(entry),0)
+    :0;
   const pools=[];
 
   // 1. Interior & Cargo pools.
   const interiorItems=list.filter(item=>{
     const d=item.system??item;
-    return d.location!=="cargo"&&!d.onSidecar&&!podded(item)&&!(item.type==="weapon"&&isTurretMount(d.mount))&&!d.wingSide;
+    return d.location!=="cargo"&&d.location!==CARGO_PLANT&&!d.onSidecar&&!podded(item)&&!(item.type==="weapon"&&isTurretMount(d.mount))&&!d.wingSide;
   }).map(itemSummary);
   pools.push(makePool({
     poolId:"interior",
@@ -276,7 +294,10 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
     refusalReasons:constructionUnavailable?[constructionFailure]:[]
   }));
 
-  const cargoItems=list.filter(item=>(item.system??item).location==="cargo").map(itemSummary);
+  const cargoItems=list.filter(item=>{
+    const loc=(item.system??item).location;
+    return loc==="cargo"||loc===CARGO_PLANT;
+  }).map(itemSummary);
   const cargoLimit=stats.cargoSpaces??limits.cargoSpaces??0;
   pools.push(makePool({
     poolId:"cargo",
@@ -296,6 +317,7 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
       const d=item.system??item;
       return item.type==="weapon"&&d.location!=="cargo"&&!d.onSidecar&&!podded(item)&&!d.wingSide&&(d.mount??"front")===face;
     }).map(itemSummary);
+    const usesBoxCap=hasBedBox&&(isTruckCab(body)?isBedFacing(face):true);
     pools.push(makePool({
       poolId:`facing:${face}`,
       label:placeLabel(face,body),
@@ -305,7 +327,9 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
       used:facingUsed[face]??0,
       applicable:lim.applicable,
       exempt:lim.exempt,
+      sharedCap:usesBoxCap?{label:"armored box",used:bedBoxUsed,limit:bedBoxLimit}:null,
       contributingItems:faceItems,
+      nonSpaceConstraints:usesBoxCap?[`Shares ${bedBoxLimit}-space armored box capacity (${formatSpaceFraction(bedBoxUsed)}/${bedBoxLimit} used)`]:[],
       refusalReasons:lim.reason?[lim.reason]:[]
     }));
   }
@@ -420,9 +444,9 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
   }
 
   // 7. Armored weapon box secondary 6-facing sub-board (open-bed truck / flatbed trailer).
-  const hasBedBox=Boolean(design.bedBox)&&((isTruckCab(body)&&design.bed==="open")||isFlatbedTrailer(body)||isSemiFlatbed(body));
   const bedBoxBoard=hasBedBox?{
-    weaponLimit:isTruckCab(body)?OPEN_BED_BOX_SPACES:isSemiFlatbed(body)?SEMI_FLATBED_BOX_SPACES:FLATBED_BOX_SPACES,
+    weaponLimit:bedBoxLimit,
+    weaponUsed:bedBoxUsed,
     facings:armorBoard(BASE_FACINGS,system.bedBoxArmor)
   }:null;
 

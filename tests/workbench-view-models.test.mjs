@@ -144,6 +144,9 @@ test("vehicle-schematic-vm proportional bars, 1/6 ticks, 0-space rails (01-99 / 
   assert.equal(spaceFractionSpeech(0.5),"half space");
   assert.equal(vm.interiorCrates.at(-1).location,"rearPlant");
   assert.equal(vm.interiorCrates.at(-1).lockedLast,true);
+  // Reserve plant in cargoPlant belongs in cargo pool, NOT interior pool.
+  assert(!vm.pools.find(p=>p.poolId==="interior").contributingItems.some(e=>e.id==="rp1"));
+  assert(vm.pools.find(p=>p.poolId==="cargo").contributingItems.some(e=>e.id==="rp1"));
   const hostEntry=frontPool.contributingItems.find(e=>e.id==="w2");
   assert(hostEntry.hostAttachments.some(a=>a.kind==="weaponCover"));
   assert(hostEntry.hostAttachments.some(a=>a.kind==="magazines"));
@@ -335,6 +338,35 @@ test("pre-review regressions: completed pedestrians, incompatible drops, covered
   assert(badVm.totals.errors.length>0);
   assert.equal(badVm.pools.find(p=>p.poolId==="interior").dropCompatibility.valid,false);
   assert.equal(badVm.pools.find(p=>p.poolId==="facing:front").dropCompatibility.valid,false);
+
+  // 6. Extended armor on long bodies (leftBack/rightBack) is included in schematic construction totals.
+  const busDesign={body:"bus30",plant:"truckRegular",chassis:"standard",suspension:"heavy",tire:"resistant",wheels:10};
+  const busArmor={front:{max:20},rear:{max:20},left:{max:15},right:{max:15},top:{max:10},underbody:{max:10},leftBack:{max:25},rightBack:{max:25},topBack:{max:10},underbodyBack:{max:10}};
+  const expectedBus=construction({...busDesign,armor:Object.fromEntries(Object.entries(busArmor).map(([k,v])=>[k,v.max]))});
+  const busVm=buildVehicleSchematicVM({vehicle:{system:{design:busDesign,armor:busArmor}},items:[]});
+  assert.equal(busVm.totals.weight,expectedBus.weight);
+  assert.equal(busVm.totals.cost,expectedBus.cost);
+
+  // 7. Armored weapon box enforces shared capacity across facings.
+  const fullBoxItems=[{id:"bw1",name:"Heavy rear weapon",type:"weapon",system:{...structuredClone(PRESETS.gun.system),mount:"rear",spaces:6}}];
+  const boxVm=buildVehicleSchematicVM({
+    vehicle:{system:{design:{body:"cabOverEngine",plant:"truckRegular",bed:"open",bedBox:true}}},
+    items:fullBoxItems,
+    mode:"edit",
+    hoveredPreset:PRESETS.gun
+  });
+  assert.equal(boxVm.bedBoxBoard.weaponUsed,6);
+  const boxUnder=boxVm.pools.find(p=>p.poolId==="facing:underbodyBack");
+  assert.equal(boxUnder.dropCompatibility.valid,false);
+  assert(boxUnder.dropCompatibility.reasons.some(r=>/armored box/i.test(r)));
+
+  // 8. Omitted participants fails closed for after-movement actions & fire mode; partially moved 5 mph vehicle cannot pivot.
+  const omitted=encounterActionDescriptors({state,actor:car,crewActors:[drv]});
+  assert.equal(omitted.movementComplete,false);
+  assert.equal(omitted.mode,"move");
+  assert.equal(omitted.actions.find(a=>a.id==="attack").available,false);
+  const slowMoved={uuid:"Actor.s5",name:"SlowCar",type:"vehicle",system:{speed:5,acceleration:10,topSpeed:90,design:{body:"midsize"},crew:[{actorId:"d1",role:"driver"}],turnState:{phase:"enc9:1:1",spent:0.25}}};
+  assert.equal(encounterActionDescriptors({state,actor:slowMoved,crewActors:[drv],participants:[slowMoved]}).actions.find(a=>a.id==="pivot").available,false);
 });
 
 test("availableTo export from obstacle-carrying enforces GM, hidden, visibility and ownership",()=>{
