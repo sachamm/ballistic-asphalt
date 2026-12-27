@@ -2,6 +2,11 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Boarding checks sled cargo and carrying capacity, then clears the throttle.
+  Hand and vehicle fire use towing speed. Land equipment changes leave water
+  handling intact. Bombs account for darkness and blindness, strike the roof
+  section below the impact and apply one cluster burst per actor. Direct
+  cluster hits also use burst damage rules for metal armor.
 - Compendium combat and physical skills (Compendium 2e 1990, pp. 40–42; `#27`):
   gated behind `compendium-2e-1990`, adding `Acrobatics` (enemy to-hit penalty
   `−⌊level/2⌋` against conscious on-foot targets, `1d6−4` stunt injury when

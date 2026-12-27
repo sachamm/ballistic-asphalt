@@ -132,3 +132,17 @@ test("Catalog alone cannot fit a boat launch, and a helicopter cannot take a wir
   const {construction}=await import("../module/rules/construction.mjs");
   assert.equal(construction({body:"heliSmall",items:[catalogTorpedo("miniTorpedo",{wireGuided:true})]}).valid,false);
 });
+
+test("a torpedo passes beneath a flying boat but hits the same hull on the water",async()=>{
+  const {a}=boat("Grasshopper",100,0);
+  a.system.design.grasshopper=true;
+  a.system.turnState.heli={airborne:true,altitude:2};
+  const state={participants:[a.uuid],phase:1,turn:1,id:"sea",pending:[]};
+  const fly=()=>flyTorpedo({x:0,y:0,bearing:90,speed:80,depth:0.25,damage:"4d6"},null,null,state,
+    {scene,tokenPose:t=>({pose:{x:t.x/100,y:0,rotation:0},length:1,width:0.5}),roll:async()=>({total:12})},[]);
+  assert.ok(await fly());
+  assert.equal(state.pending.length,0);
+  a.system.turnState.heli.airborne=false;
+  assert.equal(await fly(),null);
+  assert.equal(state.pending[0].actorUuid,a.uuid);
+});

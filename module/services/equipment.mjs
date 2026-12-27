@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {afloat} from "../rules/amphibious.mjs";
 import {readEncounter} from "./encounter-store.mjs";
 import {pilotDriving,pilotPenalty} from "../rules/autopilot.mjs";
 import {fittedFeed,sharedLosses} from "../rules/shared-magazine.mjs";
@@ -47,7 +48,9 @@ export function handlingEquipmentFields(actor,items,options) {
     options={encounterId:state.active?state.id:null};
   }
   const penalty=actor.system.autopilot?.engaged?(pilotDriving(actor.system,items,options)?pilotPenalty(items):0):prior;
-  const change=prior-penalty+bonus-(actor.system.equipmentHandling??0)+tireCondition(tires,{family,activeSuspension:actor.system.activeSuspension??false}).penalty-tireCondition(tires,{family,activeSuspension:active}).penalty;
+  const landChange=bonus-(actor.system.equipmentHandling??0)+tireCondition(tires,{family,activeSuspension:actor.system.activeSuspension??false}).penalty-tireCondition(tires,{family,activeSuspension:active}).penalty;
+  // Keep equipment records current in water. Retraction recomputes the land class.
+  const change=prior-penalty+(afloat(actor.system)?0:landChange);
   const bentDrift=actor.system.rocketFrameBent&&(actor.system.handlingClass!==-6||actor.system.handling!==-6);
   return bentDrift||change||prior!==penalty||active!==Boolean(actor.system.activeSuspension)||bonus!==(actor.system.equipmentHandling??0)?{...(prior!==penalty?{"system.turnState.driverPenalty":penalty}:{}),"system.equipmentHandling":bonus,"system.activeSuspension":active,"system.handlingClass":actor.system.rocketFrameBent?-6:actor.system.handlingClass+change,"system.handling":actor.system.rocketFrameBent?-6:Math.max(-6,actor.system.handling+change)}:null;
 }

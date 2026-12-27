@@ -170,3 +170,16 @@ test("dinghy propulsion, reverse, braking, maneuver restriction and stern pivot"
   const bend={kind:"bend",angle:15,distance:1};
   assert.deepEqual(planVehicleMove(snapshot,bend).preview,boatBendPose(geometry.pose,bend));
 });
+
+test("losing active suspension leaves deployed hull handling unchanged",async()=>{
+  await fit("amphibiousConversion");await fit("activeSuspension");
+  const suspension=car.items.at(-1);
+  await command("build",car);await command("start",car);
+  await command("changeHull",car);await phases(5);
+  assert.equal(car.system.handlingClass,1);
+  const handling=car.system.handling;
+  suspension.system.durability.value=0;
+  await command("speed",car,{speed:0});
+  assert.deepEqual([car.system.handlingClass,car.system.handling],[1,handling]);
+  assert.equal(car.system.activeSuspension,false);
+});
