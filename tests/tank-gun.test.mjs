@@ -55,14 +55,17 @@ test("a van cannot be built with one",async()=>{
   await assert.rejects(command("build",van),/only an oversized vehicle/);
 });
 
-test("in play a bus fires one",async()=>{
+for(const preset of ["tankGun","tankGunSabot"])test("in play a bus fires one "+preset,async()=>{
   allow();
   const p=driver("Bus driver"),q=driver("Other"),bus=vehicle("Bus",p),mark=vehicle("Target",q);
   Object.assign(bus.system.design,{body:"bus30",chassis:"standard",plant:"truckRegular",tire:"standard"});
   game.actors.push(p,q,bus,mark);
   token(bus,400,1200,0);const target=token(mark,400,600,0);canvas.scene=scene;
-  await command("preset",bus,{preset:"tankGun",mount:"front"});const weapon=bus.items.at(-1);
+  await command("preset",bus,{preset,mount:"front"});const weapon=bus.items.at(-1);
   await command("start");
-  assert.match(String(await command("attack",bus,{itemId:weapon.id,person:p.id,targetUuid:target.uuid,side:"rear",modifier:5})),/vs 7: hit/);
+  const report=String(await command("attack",bus,{itemId:weapon.id,person:p.id,targetUuid:target.uuid,side:"rear",modifier:5}));
+  assert.match(report,/vs 7: hit/);
+  if(preset==="tankGun")assert.match(report,/2-inch burst radius/);
+  else assert.doesNotMatch(report,/burst radius/);
   assert.equal(weapon.system.ammunition.value,9);
 });
