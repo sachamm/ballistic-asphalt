@@ -37,8 +37,8 @@ export function retainedFittings(data) {
 export function ventRoof(body,mount) {
   return bodyFacings(body).includes("topBack")&&(mount==="rear"||mount==="turretBack"||isBackHalf(mount))?"topBack":"top";
 }
-export function ventDamage(roof,count) {
-  const plastic=Math.max(0,roof.value-1),loss=10*count;
+export function ventDamage(roof,count,fire=1) {
+  const plastic=Math.max(0,roof.value-fire),loss=10*count;
   return {value:Math.max(0,plastic-loss),metal:Math.max(0,(roof.metal??0)-Math.max(0,loss-plastic))};
 }
 export const ventsOn=(fire,gas,exposed,die)=>Boolean(fire.damage&&!fire.exploded&&!exposed&&die===(gas.explosive?gas.explosionChance+1:1));

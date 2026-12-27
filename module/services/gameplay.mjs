@@ -3822,14 +3822,14 @@ async function advancePhase(user,payload) {
     }
     if (["spin","roll"].includes(actor.system.turnState.crash?.kind)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-20);
     if(fire.damage) {
-      // The fire's point on every side is each radar coat's first hit.
-      const coats=workingCoats(actor.items.contents);
+      // The fire's point on every side is each radar coat's first hit, and goes no further there.
+      const coats=workingCoats(actor.items.contents),coated=new Set(coats.map(item=>item.system.mount)),burnt=face=>coated.has(face)?0:1;
       if(coats.length)update.items=[...(update.items??[]),...coats.map(item=>itemChange(item.id,{"system.durability.value":0}))];
-      for(const face of bodyFacings(actor.system.design.body)) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-1);
+      for(const face of bodyFacings(actor.system.design.body)) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-burnt(face));
       if(vents.length) {
         for(const face of new Set(vents.map(vent=>vent.face))) {
           const roof=actor.system.armor[face];
-          const after=ventDamage(roof,vents.filter(vent=>vent.face===face).length);
+          const after=ventDamage(roof,vents.filter(vent=>vent.face===face).length,burnt(face));
           update["system.armor."+face+".value"]=after.value;
           if(roof.metal)update["system.armor."+face+".metal"]=after.metal;
         }
@@ -5040,13 +5040,13 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // Every die is rolled before anything is written; each shot must match the plan before its dice.
     // A laser tuned to guide is rolled first: a guided rocket in the volley hits only if that beam is on the target
     // (Compendium 1990 p. 83). The entries keep the link's own order.
-    const entries=[];let beam=false;const foamCounts=new Map();
+    const entries=[];let beam=false;const foamCounts=new Map(),searches=new Map();
     for(const weapon of [...plan.linked].sort((a,b)=>Number(guidingLaser(b.system))-Number(guidingLaser(a.system)))) {
       const planned=plan.shots.get(weapon.id);
       // Split lines must be chosen together. check() rebuilds the whole set synchronously.
       const shot=planned.salvoShots?planned:plan.unaimedIds.has(weapon.id)?await prepareAutomaticShot(actor,weapon,state,user,payload.tokenUuid):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,feed:plan.feed,computerOverride:plan.computers.get(weapon.id)},await resolveDocs(actor,payload));
       check();if(!sameValue(shot.key,plan.shots.get(weapon.id).key))throw new Error(VOLLEY_CHANGED);
-      const rolled=await rollShot(shot,state,{beam,foamCounts});
+      const rolled=await rollShot(shot,state,{beam,foamCounts,searches});
       if(guidingLaser(weapon.system)&&!plan.unaimedIds.has(weapon.id)&&!shot.ground&&rolled.attacks?.some(attack=>attack.hit))beam=true;
       entries.push({shot,rolled});
     }
@@ -6207,7 +6207,7 @@ function obstructionPose(token,shared) {
 }
 
 // Every die a shot needs, rolled before anything is written.
-async function rollShot(shot,state,{beam=false,offset=0,foamCounts=new Map()}={}) {
+async function rollShot(shot,state,{beam=false,offset=0,foamCounts=new Map(),searches=new Map()}={}) {
   if(shot.salvoShots) {
     const groups=[];
     for(const {shot:part,guide,offset:start} of shot.salvoShots) {
@@ -6227,10 +6227,13 @@ async function rollShot(shot,state,{beam=false,offset=0,foamCounts=new Map()}={}
   if(shot.type==="bomb")return rollBomb(shot,roll,rollDeviation);
   if(["fixed","line","flare"].includes(shot.type))return {};
   // A guided missile is not rolled for at firing. A jammer on its target has its die now (Compendium 1990 p. 90).
-  // Radar-proof armor has its die too, unless the jammer already hides the target (p. 50).
+  // Radar-proof armor has its die too, unless the jammer already hides the target (p. 50). It is one search a vehicle:
+  // missiles linked to fire together at one target share it (`searches`: target to die).
   if(shot.launch) {
     const jam=shot.launch.jammed?(await roll("1d6")).total:null;
-    return {jam,search:shot.launch.search&&!(jam!==null&&jammerBlocks(jam))?(await roll("1d6")).total:null};
+    if(!shot.launch.search||jam!==null&&jammerBlocks(jam))return {jam,search:null};
+    const sought=shot.target.actor.uuid;if(!searches.has(sought))searches.set(sought,(await roll("1d6")).total);
+    return {jam,search:searches.get(sought)};
   }
   if(shot.type==="drop") {
     // A bursting smoke bomb's roll decides whether its charge mixes (Compendium 1990 p. 79). Nothing is rolled for one that lays no cloud.
@@ -6949,7 +6952,7 @@ async function followUps(actor,results,state,note,hits) {
     if(lost.length)missed.push(`the damage could not be confirmed queued (${failure}); check the queue for ${lost.map(damageNote).join(", ")} before applying it by hand`);
   }
   // What a radar's search for a radar-proof vehicle found is kept for ten turns (Compendium 1990 p. 50).
-  const searched=results.map(result=>result.contact).filter(Boolean);
+  const searched=[...new Map(results.map(result=>result.contact).filter(Boolean).map(contact=>[contact.target,contact])).values()];
   if(searched.length) {
     const prior=state.radarContacts,recorded=encounterHolds(state)?await confirmedWrite(()=>{for(const {target,found} of searched)state.radarContacts=recordRadarContact(state.radarContacts,actor.uuid,target,state.turn,found);return saveEncounter(state);},()=>{try{const now=encounter().radarContacts??{};return searched.every(({target,found})=>{const kept=now[radarContactKey(actor.uuid,target)];return kept?.turn===state.turn&&kept.found===found;});}catch{return false;}}):null;
     if(!recorded?.saved){state.radarContacts=prior;missed.push("the radar search could not be recorded, so its result is not kept for later turns");}

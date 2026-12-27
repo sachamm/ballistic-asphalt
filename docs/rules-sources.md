@@ -16893,7 +16893,8 @@ Both act on radar sweeps, on the lock of a radar-guided missile, and on automati
   or they are more than 3 miles apart. This is checked as each phase ends. Each vehicle keeps its own contacts.
 - Between encounters nothing is remembered, so every sweep has its die.
 - A coat takes one point of any hit on its location: fire, a collision, or a weapon. A burning vehicle loses them all
-  with the fire's first point. Accessories on a coated side are covered.
+  with the fire's first point, which goes no further on a coated location. Accessories on a coated side are covered.
+- Radar missiles linked to fire together at one radar-proof vehicle share one search.
 - A coat that has been shot away weighs nothing. It cannot be repaired or patched; it is bought again.
 - On a cycle the coat lies over the wind shell, which it needs, and is struck first.
 - Helicopters are refused, as printed. Boats and hovercraft are refused too: the page prices the coat from a land

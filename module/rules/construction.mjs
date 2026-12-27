@@ -385,7 +385,7 @@ export function construction(options) {
   if((!isBoatHull(options.body)&&(options.externalKeel||installed.some(data=>["propSilencer","depthCharge"].includes(data.kind)||data.naval?.type&&(!isHelicopterBody(options.body)||data.naval.wireGuided)||data.naval?.blueGreen)))||
      (!isHelicopterBody(options.body)&&(options.weaponWingSize||options.wingArmor||installed.some(data=>data.wingSide||data.kind==="rotorCamera"))))
     return {...stats,valid:false,errors:[...stats.errors,"Fit the accessory on its own boat or helicopter body."]};
-  if((isHelicopterBody(options.body)||isWaterBody(options.body)||isHoverBody(options.body))&&items.some(isCoat))
+  if((isHelicopterBody(options.body)||isWaterBody(options.body)||isHoverBody(options.body))&&installed.some(isCoat))
     return {...stats,valid:false,errors:[...stats.errors,...coatErrors(options,items)]};
   if (!coverFamily(vehicleFamily(options.body??"midsize")) && options.items?.some(item=>(item.system??item).weaponCover&&(item.system??item).location!=="cargo"))
     return {...stats,valid:false,errors:[...stats.errors,"Weapon concealment requires a land vehicle."]};
@@ -617,7 +617,7 @@ function vehicleConstruction({ lowTech = false, cabExtension = 0, camperShell = 
     const bladeWeight=data.kind==="bodyBlades"?3*armorWeight*ARMOR.plastic[1]:0,bladeCost=data.kind==="bodyBlades"?3*armorCost*ARMOR.plastic[0]:0;
     // A radar coat (Compendium 1990 p. 87) is priced and weighed from one point of its location's plastic armor; one
     // shot away weighs nothing.
-    const coat=data.kind===COAT_KIND&&data.location!=="cargo"?coatBuild(body,data.mount??"front",{cost:armorCost,weight:(data.durability?.value??1)>0?armorWeight:0}):{cost:0,weight:0};
+    const coat=data.kind===COAT_KIND&&data.location!=="cargo"?coatBuild(body,data.mount??"front",{cost:armorCost,weight:armorWeight},(data.durability?.value??1)>0):{cost:0,weight:0};
     // Heavy-duty brakes (Compendium 1990 p. 89) are bought for every wheel.
     // Overdrive (p. 90) is bought the same way. A heavy-duty transmission (p. 89) costs what the body does with its chassis.
     const brakeCost=data.location==="cargo"||data.onSidecar?0:data.kind===HEAVY_BRAKES_KIND?heavyBrakesCost(wheels):data.kind===OVERDRIVE_KIND?overdriveCost(wheels):data.kind===TRANSMISSION_KIND?transmissionCost(frameCost,chassisCost):0;

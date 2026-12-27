@@ -77,9 +77,10 @@ export const isCoat=item=>data(item).kind===COAT_KIND;
 export const workingCoats=items=>items.filter(item=>isCoat(item)&&outside(item)&&working(item));
 export const coatOn=(items,face)=>workingCoats(items).find(item=>data(item).mount===face)??null;
 // One coat's price and weight: from a point of plastic armor of that location (a truck's bed has its own rate).
-export function coatBuild(body,face,{cost,weight}) {
+// One shot away weighs nothing.
+export function coatBuild(body,face,{cost,weight},whole=true) {
   const rate=truckArmorRate(body,face)??{cost,weight};
-  return {cost:COAT_COST_POINTS*rate.cost,weight:rate.weight};
+  return {cost:COAT_COST_POINTS*rate.cost,weight:whole?rate.weight:0};
 }
 // The problems with a design's coats, in words.
 export function coatErrors(design,items) {
@@ -89,7 +90,7 @@ export function coatErrors(design,items) {
   else if(isWaterBody(body)||isHoverBody(body))errors.push("Radar coats are not supported on boats and hovercraft.");
   else if(vehicleFamily(body)==="cycle"&&!design.windShell)errors.push("A cycle needs a wind shell to have a radar coat.");
   if(design.bed==="open"||isFlatbedTrailer(body)||isSemiFlatbed(body))errors.push("A truck or trailer that carries its cargo in the open cannot have a radar coat.");
-  const faces=bodyFacings(body),live=coats.filter(working).map(data);
+  const faces=locations(design),live=coats.filter(working).map(data);
   if(live.some(coat=>!faces.includes(coat.mount)||coat.onSidecar||(coat.quantity??1)!==1)||new Set(live.map(coat=>coat.mount)).size!==live.length)
     errors.push("Fit one radar coat to each of the vehicle's own armor locations.");
   return errors;

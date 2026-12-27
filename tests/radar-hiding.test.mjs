@@ -110,6 +110,13 @@ test("a coat costs ten points of plastic armor and weighs one, whatever the vehi
   assert.match(coatErrors({body:"cycleHeavy"},[coat("front")])[0],/wind shell/);
   assert.deepEqual(coatErrors({body:"cycleHeavy",windShell:true},[coat("front")]),[]);
   assert.match(coatErrors({body:"heliOneMan"},[coat("front")]).join(),/helicopter/i);
+  assert.doesNotMatch(construction({body:"heliOneMan",items:[coat("front",{location:"cargo"})]}).errors.join(),/coat/,"one carried as cargo is not fitted");
+  // A truck has its own armor rates, and with no bed no bed locations.
+  const body="cabLongHood",heavy=extra=>construction({body,bed:"box",items:[coat("topBack",extra)]}).weight,empty=construction({body,bed:"box"}).weight;
+  assert.ok(heavy({})>empty);
+  assert.equal(heavy({durability:{value:0,max:1}}),empty);
+  assert.match(coatErrors({body},[coat("topBack")])[0],/armor locations/);
+  assert.deepEqual(coatErrors({body,bed:"box"},[coat("topBack")]),[]);
 });
 
 test("in play a radar sweep searches once for a radar-proof car, keeps hold of it, and loses it behind its own jammer",async()=>{
@@ -178,7 +185,9 @@ test("in play a one-point hit takes only the coat, and a vehicle fire takes ever
   await command("damage",f.b,{side:"left",weapon:true,amount:1});
   assert.equal(f.b.system.armor.left.value,before);
   f.b.system.burning=true;
+  const [left,front]=["left","front"].map(face=>f.b.system.armor[face].value);
   await phases(5);
+  assert.deepEqual(["left","front"].map(face=>f.b.system.armor[face].value),[left-1,front],"the fire's point went no further than the coat");
   assert.equal(f.b.items.contents.filter(item=>item.system.kind==="radarCoat"&&item.system.durability.value>0).length,0);
 });
 
@@ -191,7 +200,8 @@ test("a cycle's coat is over its wind shell",async()=>{
   await command("preset",cycle,{preset:"radarCoatLeft"});const fitted=cycle.items.at(-1);
   await command("build",cycle);await command("start");
   assert.equal(await interceptCoat(cycle,{side:"right",amount:2,weapon:true},null),null);
-  const report=String(await command("damage",cycle,{side:"left",weapon:true,amount:1}));
+  assert.equal(await interceptCoat(cycle,{side:"left",amount:2,weapon:true,tire:0},null),null,"a tire is not under it");
+  const report=String(await command("damage",cycle,{side:"left",weapon:true,amount:1,tire:null}));
   assert.match(report,/left radar coat took 1 and is gone/);
   assert.equal(fitted.system.durability.value,0);
   assert.equal(cycle.system.design.windShellState?.damage??0,0,"the shell was not reached");
@@ -266,4 +276,43 @@ test("a cycle's queued hit goes on to the shell once after a lost answer",async(
   await command("next");
   assert.equal(cycle.system.design.windShellState.damage,2,"three less the coat's one");
   assert.equal(saved.pending.length,0);
+});
+
+test("radar missiles linked at one radar-proof car share one search",async()=>{
+  for(const [face,found] of [[6,true],[3,false]]) {
+    resetGameplay();
+    const f=await pair({target:{armorType:"radarproof"},preset:"radarMissile",inches:25});
+    await command("preset",f.a,{preset:"radarMissile"});const second=f.a.items.at(-1);second.system.mount="front";
+    await command("preset",f.a,{preset:"weaponLink"});const link=f.a.items.at(-1);
+    await command("configureLink",f.a,{itemId:link.id,members:[f.weapon.id,second.id]});
+    await f.build();await command("start");
+    // The search shows `face` the first time and its opposite after that.
+    const Base=globalThis.Roll;let dice=0;
+    globalThis.Roll=class extends Base {async evaluate(){await super.evaluate();if(this.formula==="1d6")this.total=dice++?7-face:face;return this;}};
+    let report;
+    try{report=String(await command("attack",f.a,{itemId:link.id,tokenUuid:f.source.uuid,targetUuid:f.mark.uuid,person:f.p.id,side:"rear"}));}finally{globalThis.Roll=Base;}
+    assert.equal(dice,1);
+    assert.equal((encounter().missiles??[]).length,found?2:0,report);
+    assert.equal(encounter().radarContacts[contactKey(f.a.uuid,f.b.uuid)].found,found);
+    assert.doesNotMatch(report,/could not be recorded/);
+  }
+});
+
+test("automatic targeting that finds a radar-proof car aims with the vehicle's radar as at any other",async()=>{
+  const shots=[];
+  for(const armorType of ["plastic","radarproof"]) {
+    resetGameplay();
+    const f=await pair({preset:"atadRadar",inches:20,target:{armorType}});
+    await command("preset",f.a,{preset:"radar"});
+    await gun(f.a);const weapon=f.a.items.at(-1);
+    await command("connectAtad",f.a,{itemId:weapon.id,connected:true,range:6});
+    await f.build();await command("setNightCombat",null,{enabled:true});await command("start");
+    await phases(1);
+    f.mark.y=2500;
+    const report=String(await die(6,()=>phases(1)));
+    assert.equal(/radar-proof armor is found/.test(report),armorType==="radarproof",report);
+    shots.push(report.match(/Automatic targeting: [^]*/)?.[0]);
+  }
+  assert.ok(shots[0]);
+  assert.equal(shots[1],shots[0]);
 });
