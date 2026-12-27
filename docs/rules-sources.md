@@ -16931,7 +16931,7 @@ hand, it has the ordinary range modifiers, and 2 off against anything that sends
 - It fires as the phase ends, once a turn, at the nearest source it can fire on. It takes no crew action.
 - Automatic fire leaves out range, skill, computer and sight, as a radar-guided missile's roll does. Speed, size and
   facing count.
-- A hit on a missile in flight destroys it.
+- A hit that does any damage destroys a missile in flight. A training round, or one that does none, leaves it flying.
 - It does nothing while its own vehicle's radar is jammed or blocked, since its detector is then deaf.
 - A rocket cannot home on radar and follow a laser. Radar-guided and wire-guided missiles cannot be fitted.
 - The automatic fire is switched by a crew member's firing action in an encounter, and freely between them.
