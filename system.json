@@ -16,7 +16,17 @@
     "ballistic-asphalt.mjs"
   ],
   "styles": [
-    "styles/ballistic-asphalt.css"
+    "styles/tokens.css",
+    "styles/layout.css",
+    "styles/controls.css",
+    "styles/tabs.css",
+    "styles/components.css",
+    "styles/tactical-bar.css",
+    "styles/driver-hub.css",
+    "styles/blueprint.css",
+    "styles/catalogue.css",
+    "styles/chat.css",
+    "styles/forced-colors.css"
   ],
   "languages": [
     {

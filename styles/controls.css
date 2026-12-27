@@ -1,0 +1,53 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Interactive controls, accessible targets, custom checkboxes, dual-band focus rings and reduced motion. */
+/* Every disclosure is a full-size target, like the buttons beside it. */
+.ballistic-asphalt .record-body summary { cursor: pointer; min-height: 2.75rem; padding-block: 0.5rem; }
+/* A long option or value never makes a field wider than the sheet. */
+.ballistic-asphalt .record-body :is(select,input:not([type="checkbox"]),textarea) { max-width: 100%; min-width: 0; }
+.ballistic-asphalt .record-body label:has(> :is(input:not([type="checkbox"]),select,textarea)) { display: grid; gap: max(8px, 0.3rem); }
+.ballistic-asphalt .ba-attack-field { min-width: 0; }
+.ballistic-asphalt .record-body .ba-attack-field [data-attack-error] { color: inherit; }
+.ballistic-asphalt .record-body [data-attack-error="injuryAmount"] { scroll-margin-block: 8px; }
+.ballistic-asphalt .record-body :is([data-input="injuryAmount"],[data-input="personalInjuryKind"]) { min-width: 0; color: var(--ba-button-text); background: var(--ba-button-bg); border: 1px solid var(--ba-button-edge); }
+.ballistic-asphalt .record-body [data-reload-error] { color: inherit; }
+.ballistic-asphalt :is([data-attack-error],[data-reload-error]):empty { display: none; }
+.ballistic-asphalt .ba-controls input:not([type="checkbox"]),.ballistic-asphalt .ba-controls select { width: 100%; }
+.ballistic-asphalt .record-body label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: max(8px, 0.5rem); min-width: 2.75rem; min-height: 2.75rem; }
+.ballistic-asphalt .record-body label > input[type="checkbox"] { flex: 0 0 auto; }
+/* Keep these native checkbox states visible without font-based graphics. */
+.ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member]) { appearance: none; box-sizing: border-box; width: max(20px,1.25rem,1em); height: max(20px,1.25rem,1em); padding: 0; margin: 0; display: grid; place-content: center; border: 2px solid var(--ba-button-edge); border-radius: 3px; background: var(--ba-button-bg); opacity: 1; }
+.ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member])::before,
+.ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member])::after { font: inherit; line-height: normal; transition: none; animation: none; }
+.ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member])::before { display: none; }
+.ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member])::after { content: ""; display: none; }
+.ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member]):checked::after { display: block; box-sizing: border-box; width: 0.35em; height: 0.65em; border: solid var(--ba-button-text); border-width: 0 max(2px,0.12em) max(2px,0.12em) 0; transform: rotate(45deg); }
+.ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member]):disabled { background: var(--ba-button-disabled-bg); border-color: var(--ba-button-disabled-edge); border-style: dashed; cursor: not-allowed; }
+.ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member]):checked:disabled::after { border-color: var(--ba-button-disabled-text); }
+.ballistic-asphalt .record-body :is(button,select,input:not([type="checkbox"])) { min-height: 2.75rem; height: auto; }
+.ballistic-asphalt .record-body button { white-space: normal; line-height: 1.3; padding: 0.45rem 0.65rem; background: var(--ba-button-bg); color: var(--ba-button-text); border: 1px solid var(--ba-button-edge); scroll-margin-block: 4px; transition: none; }
+.ballistic-asphalt .record-body button:enabled:hover { background: var(--ba-button-hover); }
+.ballistic-asphalt .record-body button:enabled:active { background: var(--ba-button-active); }
+.ballistic-asphalt .record-body button:focus { outline: 2px solid var(--ba-button-edge); outline-offset: 2px; box-shadow: none; }
+.ballistic-asphalt .record-body button:disabled { background: var(--ba-button-disabled-bg); color: var(--ba-button-disabled-text); border-color: var(--ba-button-disabled-edge); border-style: dashed; opacity: 1; box-shadow: none; cursor: not-allowed; }
+/* Workbench button and field classes for the four primary surfaces. */
+.ballistic-asphalt .ba-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; min-height: 2.75rem; min-width: 2.75rem; height: auto; white-space: normal; line-height: 1.3; padding: 0.45rem 0.65rem; background: var(--ba-button-bg); color: var(--ba-button-text); border: 1px solid var(--ba-button-edge); border-radius: 4px; cursor: pointer; scroll-margin-block: 8px; transition: none; }
+.ballistic-asphalt .ba-btn:enabled:hover { background: var(--ba-button-hover); }
+.ballistic-asphalt .ba-btn:enabled:active { background: var(--ba-button-active); }
+.ballistic-asphalt .ba-btn:disabled { background: var(--ba-button-disabled-bg); color: var(--ba-button-disabled-text); border-color: var(--ba-button-disabled-edge); border-style: dashed; opacity: 1; box-shadow: none; cursor: not-allowed; }
+.ballistic-asphalt.ba-density-compact .ba-btn--compact { min-height: 2rem; min-width: 2rem; padding: 0.25rem 0.5rem; }
+.ballistic-asphalt .ba-field { max-width: 100%; min-width: 0; min-height: 2.75rem; height: auto; background: var(--ba-input-bg); color: var(--ba-input-text); border: 1px solid var(--ba-input-edge); border-radius: 4px; padding: 0.35rem 0.5rem; scroll-margin-block: 8px; transition: none; }
+/* Keep keyboard focus immediate; core inputs otherwise fade from transparent. */
+.ballistic-asphalt .record-body :is(button,input,select,textarea,summary,[data-focus-key],.ba-banner) { scroll-margin-block: 8px; transition: none; }
+/* Two adjoining opaque bands remain distinct on light and dark surfaces. */
+.ballistic-asphalt .record-body :is(button,input,select,textarea,summary,[data-focus-key]):focus-visible,
+.ballistic-asphalt .record-body [data-practice-status]:focus,
+.ballistic-asphalt .record-body .ba-banner:focus,
+.ballistic-asphalt :is(.ba-btn,.ba-field):focus-visible { outline: 3px solid #faf2de; outline-offset: 3px; box-shadow: 0 0 0 3px #202936; }
+/* A window whose content scrolls but holds nothing focusable (a busy practice window at high zoom) is itself a Tab stop. */
+.ballistic-asphalt:where(.application,.record-sheet,#ba-practice-setup):not(.minimized) > .window-content:focus-visible { outline: 3px solid #faf2de; outline-offset: -3px; box-shadow: inset 0 0 0 6px #202936; }
+/* Empty live regions stay in the accessibility tree so later text is announced. */
+.ballistic-asphalt .ba-practice-setup :is([data-practice-status],[data-practice-error]):empty { margin: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .ballistic-asphalt,
+  .ballistic-asphalt * { transition: none; animation: none; scroll-behavior: auto; }
+}

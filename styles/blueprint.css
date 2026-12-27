@@ -1,0 +1,39 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Vehicle Blueprint sheet: 11-family orthographic wireframe, proportional space bars,
+   0-space rails, interior crates, arc inset and drag-and-drop drop targets. */
+.ballistic-asphalt .ba-blueprint { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 21.25rem) minmax(0, 1fr); gap: 0.85rem; min-width: 0; background: var(--ba-surface-canvas); color: var(--ba-text-primary); padding: 0.75rem; }
+.ballistic-asphalt .ba-blueprint__visual { min-width: 0; background: var(--ba-surface-base); border: 1px solid var(--ba-border-subtle); border-radius: 6px; padding: 0.65rem; }
+.ballistic-asphalt .ba-blueprint__bays { display: grid; gap: 0.65rem; min-width: 0; }
+@container (max-width: 54.99rem) {
+  .ballistic-asphalt .ba-blueprint { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 24rem) {
+  .ballistic-asphalt .ba-blueprint__svg { display: none; }
+}
+/* Inline orthographic wireframe SVG classes (styled via opaque CSS tokens). */
+.ballistic-asphalt .ba-wireframe__hull { fill: var(--ba-svg-hull-fill); stroke: var(--ba-svg-hull-stroke); stroke-width: 1.5; }
+.ballistic-asphalt .ba-wireframe__hull--selected { stroke: var(--ba-svg-hull-selected); stroke-width: 2.5; }
+.ballistic-asphalt .ba-wireframe__label { fill: var(--ba-svg-hull-text); font-variant-numeric: tabular-nums; }
+.ballistic-asphalt .ba-wireframe__armor--ok { fill: none; stroke: var(--ba-svg-armor-ok); stroke-width: 3; }
+.ballistic-asphalt .ba-wireframe__armor--warn { fill: none; stroke: var(--ba-svg-armor-warn); stroke-width: 3; stroke-dasharray: 6 3; }
+.ballistic-asphalt .ba-wireframe__armor--danger { fill: none; stroke: var(--ba-svg-armor-danger); stroke-width: 3; stroke-dasharray: 3 2; }
+.ballistic-asphalt .ba-wireframe__armor--zero { fill: none; stroke: var(--ba-svg-armor-zero); stroke-width: 2; stroke-dasharray: 2 3; }
+.ballistic-asphalt .ba-wireframe__armor--metal { fill: none; stroke: var(--ba-metal-edge); stroke-width: 2; stroke-dasharray: 5 3; }
+/* 7.5rem firing-arc inset (viewBox 0 0 120 120). */
+.ballistic-asphalt .ba-arc-inset { display: block; width: 7.5rem; height: 7.5rem; background: var(--ba-surface-inset); border: 1px solid var(--ba-border-subtle); border-radius: 4px; }
+.ballistic-asphalt .ba-arc__wedge--active { fill: var(--ba-arc-active-fill); stroke: var(--ba-arc-active-stroke); stroke-width: 1.5; }
+.ballistic-asphalt .ba-arc__wedge--blocked { fill: none; stroke: var(--ba-arc-blocked-stroke); stroke-width: 2; stroke-dasharray: 4 3; }
+/* Proportional space bars: 1.5px --ba-slot-edge inside 1px --ba-border-subtle track. */
+.ballistic-asphalt .ba-slot-track { display: flex; align-items: stretch; gap: 0.15rem; min-height: 2.75rem; padding: 0.2rem; background: var(--ba-slot-track); border: 1px solid var(--ba-border-subtle); border-radius: 4px; }
+.ballistic-asphalt .ba-slot-fill { display: inline-flex; align-items: center; justify-content: center; min-width: 0; padding: 0.2rem 0.35rem; background: var(--ba-slot-fill); color: var(--ba-slot-fill-text); border: 1.5px solid var(--ba-slot-edge); border-radius: 3px; font-variant-numeric: tabular-nums; }
+.ballistic-asphalt .ba-slot-tick { border-inline-start: 1px dotted var(--ba-slot-fraction-tick); }
+.ballistic-asphalt .ba-slot-over { background: var(--ba-slot-over-bg); color: var(--ba-slot-over-text); border: 2px dashed var(--ba-slot-over-edge); }
+/* 0-space fitting rails and interiorGroups() crates. */
+.ballistic-asphalt .ba-rail { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; padding: 0.4rem 0.5rem; background: var(--ba-rail-bg); border: 1px solid var(--ba-rail-edge); border-radius: 4px; }
+.ballistic-asphalt .ba-rail__pill { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.45rem; background: var(--ba-rail-badge-bg); color: var(--ba-rail-text); border: 1.5px solid var(--ba-rail-edge); border-radius: 999px; font-variant-numeric: tabular-nums; }
+.ballistic-asphalt .ba-crate { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding: 0.45rem 0.6rem; background: var(--ba-crate-bg); color: var(--ba-crate-text); border: 1px solid var(--ba-border-subtle); border-radius: 4px; }
+.ballistic-asphalt .ba-crate__arrow { color: var(--ba-crate-arrow); font-weight: bold; }
+/* Bay hover and drag-and-drop target states. */
+.ballistic-asphalt .ba-bay--hover { background: var(--ba-bay-hover-bg); border: 2px solid var(--ba-bay-hover-edge); }
+.ballistic-asphalt .ba-bay--drag-valid { background: var(--ba-drag-valid-bg); color: var(--ba-drag-valid-text); border: 2px solid var(--ba-drag-valid-edge); }
+.ballistic-asphalt .ba-bay--drag-invalid { background: var(--ba-drag-invalid-bg); color: var(--ba-drag-invalid-text); border: 2px dashed var(--ba-drag-invalid-edge); }

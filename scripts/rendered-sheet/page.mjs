@@ -17,7 +17,9 @@ export function sheetPages(handlebarsDir) {
   Handlebars.registerHelper("localize",key=>key.split(".").reduce((value,part)=>value?.[part],strings)??strings[key]??key);
   const compiled=new Map();
   const template=file=>{if(!compiled.has(file))compiled.set(file,Handlebars.compile(readFileSync(join(root,"templates",file),"utf8")));return compiled.get(file);};
-  const css=readFileSync(join(root,"styles/ballistic-asphalt.css"),"utf8");
+  const manifest=JSON.parse(readFileSync(join(root,"system.json"),"utf8"));
+  const stylesheets=[...manifest.styles];
+  const css=stylesheets.map(file=>readFileSync(join(root,file),"utf8")).join("\n");
   const pageScript=`${readFileSync(join(root,"scripts/rendered-sheet/color.mjs"),"utf8").replace(/^export /gm,"")}\n${readFileSync(join(root,"scripts/rendered-sheet/page-audit.js"),"utf8")}`;
   
   // Stand-in host colors. They are not Foundry's; a pair that depends on one is
@@ -56,5 +58,5 @@ export function sheetPages(handlebarsDir) {
   };
   // The designer's own live-totals code, run in the page by the designer check.
   const designerScript=readFileSync(join(root,"module/sheets/design-totals.mjs"),"utf8").replace(/^export /gm,"");
-  return {pageScript,designerScript,render};
+  return {pageScript,designerScript,render,stylesheets};
 }

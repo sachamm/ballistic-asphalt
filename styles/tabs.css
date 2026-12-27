@@ -1,0 +1,13 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* WAI-ARIA APG manual-activation tablist and tabpanel styling across all workbench surfaces. */
+.ballistic-asphalt .ba-tablist { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 1px solid var(--ba-tab-border); margin-bottom: 0.75rem; padding: 0; }
+.ballistic-asphalt .ba-tablist[aria-orientation="vertical"] { flex-direction: column; border-bottom: 0; border-inline-end: 1px solid var(--ba-tab-border); padding-inline-end: 0.5rem; }
+.ballistic-asphalt .ba-tablist [role="tab"] { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.75rem; min-width: 2.75rem; height: auto; padding: 0.45rem 0.75rem; background: var(--ba-tab-bg); color: var(--ba-tab-text); border: 1px solid var(--ba-tab-border); border-radius: 4px 4px 0 0; cursor: pointer; scroll-margin-block: 8px; transition: none; }
+.ballistic-asphalt .ba-tablist [role="tab"]:hover { background: var(--ba-tab-hover); }
+.ballistic-asphalt .ba-tablist [role="tab"][aria-selected="true"] { background: var(--ba-tab-active-bg); color: var(--ba-tab-active-text); border-color: var(--ba-tab-active-indicator); border-bottom-width: 3px; font-weight: bold; }
+.ballistic-asphalt .ba-tablist[aria-orientation="vertical"] [role="tab"] { border-radius: 4px; justify-content: flex-start; width: 100%; }
+.ballistic-asphalt .ba-tablist[aria-orientation="vertical"] [role="tab"][aria-selected="true"] { border-bottom-width: 1px; border-inline-start-width: 3px; }
+.ballistic-asphalt [role="tabpanel"] { min-width: 0; scroll-margin-block: 8px; }
+.ballistic-asphalt [role="tabpanel"][hidden] { display: none; }
+.ballistic-asphalt .ba-tablist [role="tab"]:focus-visible,
+.ballistic-asphalt [role="tabpanel"]:focus-visible { outline: 3px solid #faf2de; outline-offset: 3px; box-shadow: 0 0 0 3px #202936; }

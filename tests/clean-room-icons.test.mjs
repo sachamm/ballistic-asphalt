@@ -77,28 +77,31 @@ test("the repository's own asset rule accepts the record and rejects a changed p
   assert.deepEqual(assetRecordProblems(all),[`${files[0]}: differs from the file recorded in assets/SOURCES.md`]);
 });
 
-test("the icon module is licensed, static and exports directly",()=>{
+test("the icon module is licensed, static, avoids currentColor and exports directly",()=>{
   const source=bytes("module/sheets/icons.mjs").toString("utf8");
   assert(source.startsWith(`// ${SPDX}\n`));
   assert.deepEqual(banned(source),[]);
+  assert.doesNotMatch(source,/\bcurrentColor\b/i,"icons style through semantic CSS classes rather than currentColor");
   assert(!/^\s*import\b/m.test(source),"the module stands alone");
   assert(!/export\s*\{|export\s*\*|export\s+default|export\s+(?:const|let|var)\s*[{[]/.test(source),"direct named exports only");
 });
 
-test("every glyph is hidden decoration built from plain shapes on the 24-unit grid",()=>{
+test("every glyph is hidden decoration built from plain shapes on the 24-unit grid using semantic CSS classes",()=>{
   assert(ICON_NAMES.length>0&&Object.isFrozen(ICON_SHAPES)&&Object.isFrozen(ICON_NAMES));
   assert.deepEqual(ICON_NAMES,Object.keys(ICON_SHAPES));
   for(const name of ICON_NAMES) {
     assert.match(name,/^[a-z][A-Za-z]*$/);
     const markup=icon(name);
-    assert.match(markup,/^<svg class="ba-icon ba-icon-[A-Za-z]+" viewBox="0 0 24 24" width="16" height="16" [^>]*aria-hidden="true" focusable="false">/,name);
+    assert.match(markup,/^<svg class="ba-icon ba-icon-[A-Za-z]+" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">/,name);
     assert(markup.endsWith("</svg>")&&markup.match(/<svg\b/g).length===1,name);
     assert.deepEqual(banned(markup),[],name);
     assert.deepEqual(elements(markup).filter(tag=>!SHAPES.has(tag)),[],name);
-    assert(!/#[0-9a-f]{3,8}\b|rgb\(/i.test(markup),`${name} must take its color from the text around it`);
+    assert(!/#[0-9a-f]{3,8}\b|rgb\(|currentColor/i.test(markup),`${name} must use CSS classes rather than inline color literals or currentColor`);
+    assert(!/\s(?:fill|stroke)=/i.test(markup),`${name} must style fill and stroke through .ba-icon and .ba-icon__dot classes`);
     // Every coordinate stays inside the grid.
     for(const [,value]of ICON_SHAPES[name].matchAll(/\s(?:x|y|cx|cy)="([\d.]+)"/g))assert(Number(value)>=0&&Number(value)<=24,name);
   }
+  for(const dotIcon of ["warning","info","dice"])assert.match(icon(dotIcon),/<circle class="ba-icon__dot" /,`${dotIcon} marks its dots with .ba-icon__dot`);
   assert.equal(new Set(Object.values(ICON_SHAPES)).size,ICON_NAMES.length,"no two names share a drawing");
 });
 

@@ -28,10 +28,48 @@ async function checkFile(path) {
 await collect(root);
 const contents = new Map();
 for (const path of files) contents.set(relative(root, path).split(sep).join("/"), await readFile(path));
+const INLINE_SVG_BANNED = [
+  [/<\s*script\b/i, "inline <script> element"],
+  [/\son[a-z]+\s*=/i, "inline event handler attribute"],
+  [/<\s*use\b[^>]*\b(?:xlink:)?href\s*=\s*["']?(?!#)/i, "external <use href> reference"],
+  [/\bdata:/i, "data: URI"]
+];
+
+function staticSvgAndColorIssues(name, text) {
+  const problems = [];
+  const isCss = name.startsWith("styles/") && name.endsWith(".css");
+  const isInlineSvgModule = name === "module/sheets/icons.mjs"
+    || ((name.startsWith("module/") && name.endsWith(".mjs") || name.startsWith("templates/") && name.endsWith(".hbs")) && /<\s*svg\b/i.test(text));
+  if ((isCss || isInlineSvgModule) && /\bcurrentColor\b/i.test(text)) {
+    problems.push(`${name}: must not use currentColor (use opaque CSS tokens or semantic classes)`);
+  }
+  if (isInlineSvgModule) {
+    const matched = [...text.matchAll(/<\s*svg\b[\s\S]*?<\/\s*svg\s*>/gi)].map(match => match[0]);
+    const snippets = name === "module/sheets/icons.mjs" ? [text] : matched;
+    if (snippets.length) {
+      for (const snippet of snippets) {
+        for (const [pattern, label] of INLINE_SVG_BANNED) {
+          if (pattern.test(snippet)) problems.push(`${name}: inline SVG contains forbidden ${label}`);
+        }
+      }
+    } else {
+      for (const [pattern, label] of [
+        [/<\s*script\b/i, "inline <script> element"],
+        [/<[a-z][^>]*\son[a-z]+\s*=/i, "inline event handler attribute"],
+        [/<\s*use\b[^>]*\b(?:xlink:)?href\s*=\s*["']?(?!#)/i, "external <use href> reference"],
+        [/\bdata:/i, "data: URI"]
+      ]) {
+        if (pattern.test(text)) problems.push(`${name}: inline SVG contains forbidden ${label}`);
+      }
+    }
+  }
+  return problems;
+}
+
 const contentIssues = assetRecordProblems(contents);
 for (const [name, data] of contents) {
   const text = data.toString("utf8");
-  contentIssues.push(...bookLinkProblems(name, text), ...licenseLineProblems(name, text));
+  contentIssues.push(...bookLinkProblems(name, text), ...licenseLineProblems(name, text), ...staticSvgAndColorIssues(name, text));
 }
 assert.equal(contentIssues.length, 0, contentIssues.join("\n"));
 

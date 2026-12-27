@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Renders templates/record-sheet.hbs with styles/ballistic-asphalt.css in a
+// Renders templates/record-sheet.hbs with ordered manifest stylesheets in a
 // local headless Chromium-family browser and measures what a source check
 // cannot: computed contrast, forced-colors rendering, reflow at 320 CSS px and
 // at 200% zoom, and the real Tab order with its focus indicator.
@@ -29,7 +29,7 @@ const handlebarsDir=argument("handlebars"),reportPath=argument("report"),shots=a
 if(!handlebarsDir){console.error("Pass --handlebars <dir with node_modules/handlebars>. See docs/rendered-sheet-verification.md.");process.exit(2);}
 const [,part,parts]=(/^(\d+)\/(\d+)$/.exec(process.argv.includes("--part")?argument("part")??"":"1/1")??[]).map(Number);
 if(!(part>=1&&part<=parts)){console.error("--part is <i>/<n>, such as 2/4.");process.exit(2);}
-const {pageScript,designerScript,render}=sheetPages(handlebarsDir);
+const {pageScript,designerScript,render,stylesheets}=sheetPages(handlebarsDir);
 const VIEWS={
   "1280 × 720 at 100%":{width:1280,height:720,scale:1},
   "1280 × 720 at 200% zoom (640 × 360 CSS px)":{width:640,height:360,scale:2},
@@ -68,7 +68,7 @@ try{
     await browser.evaluate("document.activeElement?.blur?.();window.scrollTo(0,0);true");
     forward.push(...await walkStops(async()=>{await browser.key("Tab");return focused();},limit));
     await browser.evaluate("document.activeElement?.blur?.();true");
-    const backward=(await walkStops(async()=>{await browser.key("Tab",{shift:true});return focused();},limit)).map(stop=>stop.index);
+    const backward=await walkStops(async()=>{await browser.key("Tab",{shift:true});return focused();},limit);
     return {expected,forward,backward};
   };
   for(const fixture of [...Object.keys(FIXTURES),...Object.keys(WINDOWS)].filter((_,index)=>index%parts===part-1)) {
@@ -135,7 +135,7 @@ try{
 
 const results=runs.map(run=>({...evaluateRun(run),run}));
 const summary=summarize(results);
-const report={generated:new Date().toISOString(),browser:browser.product,stylesheet:"styles/ballistic-asphalt.css",templates:"templates/*.hbs and the chat markup in module/services/gameplay.mjs",standIn:"Host chrome, fonts and core variables are stand-ins, not Foundry's. Contexts are synthetic.",summary,
+const report={generated:new Date().toISOString(),browser:browser.product,stylesheets,templates:"templates/*.hbs and the chat markup in module/services/gameplay.mjs",standIn:"Host chrome, fonts and core variables are stand-ins, not Foundry's. Contexts are synthetic.",summary,
   failures:results.flatMap(result=>result.failures.map(text=>({check:result.run.check,fixture:result.run.fixture,view:result.run.view,theme:result.run.theme,text}))),
   notes:summary.notes,hostDependent:summary.hostDependent};
 if(reportPath){mkdirSync(dirname(resolve(reportPath)),{recursive:true});writeFileSync(reportPath,`${JSON.stringify(report,null,2)}\n`);}
