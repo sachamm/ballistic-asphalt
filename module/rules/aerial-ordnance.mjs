@@ -23,6 +23,7 @@ export function bombLoad(body,items) {
   if(capacity&&fitted.some(d=>d.kind==="turret"||d.mount==="turret"))errors.push("Remove the bottom turret before fitting a bomb rack.");
   if(capacity&&bombs.reduce((n,d)=>n+(d.quantity??1),0)>capacity)errors.push("The external rack has too few spaces for these bombs.");
   if(fitted.some(d=>d.kind==="bombBay")&&!isHelicopterBody(body))errors.push("A bomb bay requires a helicopter.");
+  if(bombs.some(d=>d.automatic))errors.push("Release bombs by hand over a target.");
   if(bombs.some(d=>d.mount!=="underbody"||d.wingSide||d.onSidecar))errors.push("Fit bombs underneath the aircraft.");
   return {capacity,errors};
 }
@@ -34,9 +35,11 @@ export function bombRelease(system,items) {
   if(errors.length)throw new Error(errors[0]);
   const fittings=active(items);
   if(capacity) {
-    if(fittings.some(d=>d.kind==="bombRack"&&d.durability.value<=0))throw new Error("Repair the external bomb rack.");
+    const working=fittings.filter(d=>d.kind==="bombRack"&&d.durability?.value>0).reduce((n,d)=>n+(d.quantity??1),0);
+    const loaded=fittings.filter(d=>isBomb(d)&&d.ammunition?.value>0).reduce((n,d)=>n+(d.quantity??1),0);
+    if(working<loaded)throw new Error("Repair the external bomb rack.");
   } else if(fittings.some(d=>d.kind==="bombBay")&&
-    (h.bombBayState!=="open"||!fittings.some(d=>d.kind==="bombBay"&&d.durability.value>0)))
+    (h.bombBayState!=="open"||!fittings.some(d=>d.kind==="bombBay"&&d.durability?.value>0)))
     throw new Error("Open the working bomb bay before dropping an internal bomb.");
   return finite(h.altitude,"Release altitude",{min:0});
 }

@@ -152,7 +152,7 @@ test("a grenade from up a climb is thrown, not set down, and one held up there b
   const setup=async()=>{const p=game.actors.find(actor=>actor.name==="Climber");await command("setupPersonal",p,{preset:"blastGrenade",impactFuse:true});};
   const f=await climber({setup}),item=f.p.items.find(entry=>entry.system.kind==="personalGrenade");f.aloft(15);
   assert.match(await command("throwGrenade",f.p,{itemId:item.id,x:4.125,y:4.375}),/thrown/);
-  const thrown=(encounter().grenades??[]).at(-1);assert.deepEqual([thrown.placed,thrown.modifiers.range],[false,0],"an inch down is not point-blank");
+  const thrown=(encounter().grenades??[]).at(-1);assert.equal(thrown.modifiers.height,-1);assert.deepEqual([thrown.placed,thrown.modifiers.range],[false,0],"an inch down is not point-blank");
   for(const [height,hurt] of [[15,true],[45,false]]) {
     resetGameplay();const g=await climber(),r=await other("Below",400,475,"stationary");g.aloft(height,60);rolls(6);const at={x:4.125,y:4.125};
     await save(state=>{state.grenades=[{id:"held",actor:g.p.uuid,scene:"scene",type:"fragmentation",required:7,fuse:"timer",origin:at,target:at,position:at,placed:true,heldBy:g.p.uuid,modifiers:{},activatedAt:0,landsAt:0,detonatesAt:0,status:"landed"}];});

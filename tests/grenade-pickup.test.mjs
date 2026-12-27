@@ -19,13 +19,13 @@ function landingDice(first,second) {
 }
 // Thrower A at (0.375, 4.625) throws a 3-second fragmentation grenade that lands
 // exactly at `at`; picker B stands at (0.375, 1.625). Both are on foot.
-async function liveGrenade(at={x:0.375,y:1.5}) {
+async function liveGrenade(at={x:0.375,y:1.5},targetOffset=0) {
   const a=driver("Thrower"),b=driver("Picker");for(const p of [a,b])p.system.pedestrian={pace:"stationary"};
   game.actors.push(a,b);token(a,0,400,0);const bToken=token(b,0,100,0);canvas.scene=scene;
   await command("setupPersonal",a,{preset:"blastGrenade"});const item=a.items.at(-1);
   await command("setGrenadeTimer",a,{itemId:item.id,delay:3});
   await command("start");landingDice(6,6);
-  await command("throwGrenade",a,{itemId:item.id,...at});await phases(5);
+  await command("throwGrenade",a,{itemId:item.id,targetOffset,...at});await phases(5);
   const grenade=saved.grenades[0];assert.equal(grenade.status,"landed");assert.deepEqual(grenade.position,at);
   return {a,b,bToken,grenade};
 }
@@ -151,4 +151,17 @@ test("the pick-up reach is the obstacle reach: strictly inside the 0.75-inch squ
   assert.match(grenadePickupRefusal({...base,level:"upper"},where),/scene and level/);
   assert.match(grenadePickupRefusal(base,{...where,scene:"t"}),/scene and level/);
   assert.deepEqual([timerEndsWhileHeld(base,8),timerEndsWhileHeld(base,9)],[false,true]);
+});
+
+test("pickup checks the landing elevation and the next throw sets its own destination",async()=>{
+  const {b,bToken,grenade}=await liveGrenade(undefined,20);
+  const toss=()=>command("pickUpGrenade",b,{grenadeId:grenade.id,x:0.375,y:4.5,targetOffset:-20});
+  assert.equal(liveGrenadeChoices(bToken).length,0);
+  await assert.rejects(toss(),/different elevation/);
+  bToken.elevation=20;
+  assert.equal(liveGrenadeChoices(bToken).length,1);
+  await toss();
+  assert.equal(saved.grenades[0].modifiers.height,-2);
+  await phases(5);
+  assert.equal(saved.grenades[0].elevation,0);
 });

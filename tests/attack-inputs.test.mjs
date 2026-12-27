@@ -80,11 +80,11 @@ test("replacement-sanitized incomplete modifiers cannot become intentional blank
   assert.equal(attackNumberError(input(""),"modifier",{incomplete:false}),null);
 });
 
-for(const [action,expected]of [["throwGrenade",["grenadeX","grenadeY","grenadeModifier"]],["setGrenadeTimer",["grenadeDelay"]]])test(`${action} consumes only its own grenade input group`,()=>{
+for(const [action,expected]of [["throwGrenade",["grenadeX","grenadeY","throwOffset","grenadeModifier"]],["setGrenadeTimer",["grenadeDelay"]]])test(`${action} consumes only its own grenade input group`,()=>{
   assert.deepEqual(attackNumberKeys(action,{hasAim:false,targetType:"tire"}),expected);assert.deepEqual(attackNumberGroup(action),expected);
 });
 test("vehicle, personal and grenade error groups stay separate and callers cannot change the registry",()=>{
-  assert.deepEqual(attackNumberGroup("attack"),["modifier","tire","searchlightNumber","groundX","groundY"]);assert.deepEqual(attackNumberGroup("personalAttack"),["personalModifier","personalTire","personalSearchlight"]);assert.deepEqual(attackNumberGroup("setupPersonal"),[]);assert.deepEqual(attackNumberGroup("buyPersonal"),[]);const group=attackNumberGroup("throwGrenade");group.length=0;assert.equal(attackNumberGroup("throwGrenade").length,3);
+  assert.deepEqual(attackNumberGroup("attack"),["modifier","tire","searchlightNumber","groundX","groundY"]);assert.deepEqual(attackNumberGroup("personalAttack"),["personalModifier","personalTire","personalSearchlight"]);assert.deepEqual(attackNumberGroup("setupPersonal"),[]);assert.deepEqual(attackNumberGroup("buyPersonal"),[]);const group=attackNumberGroup("throwGrenade");group.length=0;assert.equal(attackNumberGroup("throwGrenade").length,4);
 });
 for(const key of ["grenadeX","grenadeY","grenadeDelay"])test(`${key} requires a value and rejects incomplete/native-invalid entries`,()=>{
   assert.match(attackNumberError(input(""),key),/enter a value/);assert.match(attackNumberError(input("",{valid:false,badInput:true}),key),/enter a number/);assert.match(attackNumberError(input(""),key,{incomplete:true}),/previous entry was incomplete/);assert.match(attackNumberError(input("0",{valid:false,badInput:false}),key),/Value is outside/);

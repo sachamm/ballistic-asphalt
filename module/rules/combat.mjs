@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {counterCorners, inArc, rayIntersection} from "./geometry.mjs";
 import {FOIL_TARGETS} from "./oversized-foils.mjs";
 import { finite, nonnegative, choice } from "./validation.mjs";
 import { protectedInterior } from "./equipment.mjs";
@@ -45,6 +46,34 @@ export function effectiveTargetSpeed({ firerSpeed, targetSpeed, firerInTargetArc
   if (firerInTargetArc === "side") return targetInFirerArc === "side" && !approaching ? Math.max(0, targetSpeed - firerSpeed) : targetSpeed;
   const following = (firerInTargetArc === "front" && targetInFirerArc === "rear") || (firerInTargetArc === "rear" && targetInFirerArc === "front");
   return Math.max(0, targetSpeed - (following ? firerSpeed : 0)) / 2;
+}
+
+// Classic p. 27. A rectangle can cross an entire arc without a corner in it.
+// In that case the ray through the middle of the arc crosses it too. A counter
+// touching the dividing line can use either adjacent entry.
+function movementArcs(observer, counter) {
+  const {pose, length, width} = counter;
+  const corners = counterCorners(pose, length, width);
+  const reaches = (arc, angle) => corners.some(point => inArc(observer, point, arc))
+    || Number.isFinite(rayIntersection({...observer, rotation: observer.rotation + angle}, corners));
+  const arcs = [];
+  if (reaches("front", 0)) arcs.push("front");
+  if (reaches("rear", 180)) arcs.push("rear");
+  if (reaches("left", -90) || reaches("right", 90)) arcs.push("side");
+  return arcs;
+}
+
+// Higher effective speeds never improve accuracy. Keep the largest across
+// both sets of arcs, independently of the aim point or armor facing chosen.
+export function counterTargetSpeed(firer, target, firerSpeed, targetSpeed) {
+  if (targetSpeed === 0) return 0;
+  const approaching = headingsApproaching(firer.pose.rotation, target.pose.rotation);
+  const rows = movementArcs(target.pose, firer), columns = movementArcs(firer.pose, target);
+  let speed = 0;
+  for (const firerInTargetArc of rows) for (const targetInFirerArc of columns) {
+    speed = Math.max(speed, effectiveTargetSpeed({firerSpeed, targetSpeed, firerInTargetArc, targetInFirerArc, approaching}));
+  }
+  return speed;
 }
 
 // The most a weapon gains from sustained fire: +2 (Classic), or +3 with tracer rounds (Compendium 1990, p. 81).

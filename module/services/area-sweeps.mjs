@@ -10,7 +10,7 @@ import {turretGunnerBonus,turretGunnerRefusal,isTurretMount,turretBlockedEnd,tur
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {jammerOn} from "./radar-jammer.mjs";
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
-import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,beamThroughCloud,cloudSteps,headingsApproaching,trainingRound} from "../rules/combat.mjs";
+import {attackModifiers,attackResult,spendShot,counterTargetSpeed,beamThroughCloud,cloudSteps,trainingRound} from "../rules/combat.mjs";
 import {explosiveRound} from "../rules/explosive-rounds.mjs";
 // A sweep with explosive rounds has one burst over the whole swept area (Compendium 1990 p. 80). That burst is not built.
 const sweepBurstNote=data=>explosiveRound(data)?" Explosive rounds: the single burst over the swept area is not worked out here; the GM applies it.":"";
@@ -27,7 +27,6 @@ import {hotSmokeBlocksIr} from "../rules/sand-and-hot-smoke.mjs";
 import {climbRange,lowestPoint} from "./climb-height.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {SHOOT_OVER_MODIFIER} from "../rules/vehicle-heights.mjs";
-import {targetBearing} from "../rules/geometry.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
 import {finite} from "../rules/validation.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
@@ -73,10 +72,6 @@ async function queueSweep(actor, state, saveEncounter, byHand) {
   }
 }
 
-const facing = (source, target) => {
-  const angle = targetBearing(source, target);
-  return angle < 45 || angle > 315 ? "front" : angle < 135 ? "right" : angle < 225 ? "rear" : "left";
-};
 
 function ownerKey(actor) {
   const users = Array.isArray(game.users?.contents) ? game.users.contents : typeof game.users?.[Symbol.iterator] === "function" ? [...game.users] : [];
@@ -206,7 +201,7 @@ export async function areaSweep(actor, payload, state, user, {
       y: second.y,
       ownerId: ownerKey(target.actor),
       posture,
-      second,
+      second, counter: tokenPose(target),
       range: distance,
       obscured,
       hotObscured,
@@ -229,15 +224,7 @@ export async function areaSweep(actor, payload, state, user, {
     const irBlocked = hotSmokeBlocksIr(entry.hotObscured);
     const vision = personalVision(gunner, {night: state.nightCombat, irBlocked});
     vision.night = sensedNight(vision.night, sensors, {irBlocked});
-    const firerArc = facing(entry.second, first);
-    const targetArc = facing(first, entry.second);
-    const relative = effectiveTargetSpeed({
-      firerSpeed: Math.abs(actor.system.speed),
-      targetSpeed: entry.speed,
-      firerInTargetArc: ["left", "right"].includes(firerArc) ? "side" : firerArc,
-      targetInFirerArc: ["left", "right"].includes(targetArc) ? "side" : targetArc,
-      approaching: headingsApproaching(first.rotation,entry.second.rotation)
-    });
+    const relative = counterTargetSpeed(sourceShape, entry.counter, Math.abs(actor.system.speed), entry.speed);
     // Classic p. 59: a tracked target takes no darkness penalty, and a gunner
     // whose vehicle's occupants are blinded fires at -10 (sweeps are never automatic).
     const lit = searchlightConditions(state, {night: vision.night, targetActorUuid: entry.actorUuid, firerVehicleUuid: actor.uuid, targetToken: foundry.utils.fromUuidSync(entry.id), firer: gunner});

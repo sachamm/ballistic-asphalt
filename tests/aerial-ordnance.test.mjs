@@ -60,6 +60,18 @@ test("a parked or off-target drop is rejected before spending ammunition",async(
   await assert.rejects(fire(),/below/);
   assert.equal(weapon.system.ammunition.value,1);
 });
+test("ground release uses the current position and refuses a wrecked rack",async()=>{
+  const {craft,weapon,pilot}=await setup("bomb",[BOMB_RACK]);
+  const rack=craft.items.at(-1);
+  const drop=()=>command("attack",craft,{itemId:weapon.id,person:pilot.id,targetType:"ground",groundX:30,groundY:30,modifier:10});
+  rack.system.durability.value=0;
+  await assert.rejects(drop(),/Repair/);
+  assert.equal(weapon.system.ammunition.value,1);
+  rack.system.durability.value=1;
+  assert.match(await drop(),/Impact/);
+  assert.equal(weapon.system.ammunition.value,0);
+});
+
 test("a high miss scatters on the release heading, away from the car",async()=>{
   const {craft,fire}=await setup("bomb");
   craft.system.turnState.heli.altitude=12;

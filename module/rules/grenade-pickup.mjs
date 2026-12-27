@@ -12,7 +12,7 @@ export const grenadeInReach=(center,point)=>obstacleInReach(center,[point,point,
 
 // The refusal for picking up this grenade, or null. `level` is the
 // pedestrian's scene level (null without levels); `center` their position.
-export function grenadePickupRefusal(grenade,{scene,level=null,center}) {
+export function grenadePickupRefusal(grenade,{scene,level=null,elevation=0,center}) {
   if(!grenade)return "Choose a live grenade lying on the ground.";
   if(grenade.charge)return "A discharger's charge cannot be picked up.";
   if(grenade.insideVehicle)return "That grenade lies inside a vehicle; only its occupants can throw it out.";
@@ -20,6 +20,7 @@ export function grenadePickupRefusal(grenade,{scene,level=null,center}) {
   if(grenade.heldBy)return "That grenade is already in someone's hands.";
   if(grenade.fuse!=="timer")return "Only a timed grenade can be picked up.";
   if(grenade.scene!==scene||(grenade.level??null)!==(level??null))return "That grenade is not on this character's scene and level.";
+  if((grenade.elevation??0)!==elevation)return "That grenade is out of reach at a different elevation.";
   if(!grenadeInReach(center,grenade.position))return "That grenade is out of reach: it must lie in this character's quarter-inch square or an adjacent one.";
   return null;
 }

@@ -4,7 +4,7 @@ import {LASER_SCOPE_SOURCE,LASER_SCOPE_COST,LASER_SCOPE_GUIDE_TO_HIT,hasLaserSco
 import {GUIDANCE_LASER_COST} from "../rules/laser-guidance.mjs";
 import {requireAllowedPreset} from "../rules/publications.mjs";
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
-import {attackModifiers,attackResult,effectiveTargetSpeed,headingsApproaching} from "../rules/combat.mjs";
+import {attackModifiers,attackResult,counterTargetSpeed} from "../rules/combat.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
 import {personalLoad,personalGunnery} from "../rules/personal-equipment.mjs";
@@ -191,8 +191,8 @@ export async function aimLaserScope(actor,payload,state,user,{tokenFor,tokenPose
   }
   // Laser guidance: to-hit 6, NO extra +1 scope bonus (Compendium p. 46).
   const speed=loose?loose.speed:carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system),targetSpeed=person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
-  const firerArc=facing(second,first),targetArc=facing(first,second);
-  const relative=effectiveTargetSpeed({firerSpeed:speed,targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:headingsApproaching(first.rotation,second.rotation)});
+  const firerArc=facing(second,first);
+  const relative=counterTargetSpeed(tokenPose(source),tokenPose(target),speed,targetSpeed);
   const vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)});
   const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:target.actor.uuid,firerVehicleUuid:carrier?.uuid??"",targetToken:target,firer:actor});
   const sizeMod=person?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side:firerArc,targetType:"body"});

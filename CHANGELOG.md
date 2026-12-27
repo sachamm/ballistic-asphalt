@@ -4,6 +4,11 @@
 
 - Added helicopter bomb drops, cluster bursts and external rack capacity.
   Vehicle anti-aircraft missiles now distinguish flying and grounded targets (#28).
+
+- Hand throws count height up and down. A ground burst can use a selected
+  vehicle's speed. If a counter crosses an arc boundary, the defender gets
+  the better movement modifier (#37).
+
 - Enabled ten-wheel trucks, drag racers, car trailers, tractors and semitrailers,
   boats and personal watercraft, hovercraft, and helicopters (#28, #186).
   Buses and trucks now use Trucker. Driving reduces the untrained penalty.

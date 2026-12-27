@@ -7,7 +7,7 @@ import {
   gyroShellSpec,gyroLoadedRounds,planGyroLoad,gyroSpareShell,planGyroReload,
   attachedUnderRifle,allowsPairedGyroUrgs,gyroFlareDamage
 } from "../rules/gyrosluggers.mjs";
-import {attackModifiers,attackResult,cloudSteps,effectiveTargetSpeed,headingsApproaching} from "../rules/combat.mjs";
+import {attackModifiers,attackResult,cloudSteps,counterTargetSpeed} from "../rules/combat.mjs";
 import {personalLoad,personalGunnery,personalDamage} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {controlsAvailable,conscious,sightPenalty} from "../rules/personal-effects.mjs";
@@ -299,13 +299,7 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
   const arcName=bearing=>bearing<45||bearing>315?"front":bearing<135?"right":bearing<225?"rear":"left";
   const firerArc=arcName(targetBearing(impact,origin));
   const autoSide=person?"front":firerArc;
-  const targetArc=arcName(targetBearing(origin,impact));
-  const relative=effectiveTargetSpeed({
-    firerSpeed:speed,targetSpeed,
-    firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,
-    targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,
-    approaching:headingsApproaching(origin.rotation,impact.rotation)
-  });
+  const relative = counterTargetSpeed(sourceShape, targetShape, speed, targetSpeed);
   const part=person?"pedestrian":choice(payload.targetType||"body",["body","tire"],"target part");
   const long=!person&&isLongBody(target.actor.system.design.body)?longAim(impact,origin,counterLayout(target.actor.system.design.body,targetShape.length,targetShape.width,target.actor.system.design.bed),payload.side||undefined):null;
   const side=person?"front":long?long.side:choice(payload.side||autoSide,["front","rear","left","right"],"target facing");

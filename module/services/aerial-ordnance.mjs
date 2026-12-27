@@ -20,8 +20,7 @@ export function planBomb(actor,source,target,payload,state,{tokenPose,skill,comp
   const aimed=ground?null:targets.find(t=>t.id===target?.uuid);
   if(!ground&&(!aimed||bombDistance(origin,aimed)>1e-8||!["body","pedestrian"].includes(payload.targetType??"body")))
     throw new Error("Choose a body or pedestrian directly below the aircraft.");
-  if(ground&&Math.hypot(finite(payload.groundX,"Ground X")-origin.x,finite(payload.groundY,"Ground Y")-origin.y)>1e-8)
-    throw new Error("Aim at the ground directly below the aircraft.");
+  // Ground release uses the point below the aircraft, never the generic map aim fields.
   const modifiers=attackModifiers({range:altitude,firerSpeed:Math.abs(actor.system.speed),targetSpeed:aimed?.speed??0,
     target:ground?"ground":aimed.pedestrian?"pedestrian":"body",skill,computer,maneuver,hazard,
     other:penalty+finite(payload.modifier??0,"Other modifier",{min:-30,max:30})});

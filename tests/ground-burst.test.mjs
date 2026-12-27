@@ -5,6 +5,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,saved,driver,vehicle,token,command,scene,gun} from "./support/gameplay-fixture.mjs";
+import {counterTargetSpeed} from "../module/rules/combat.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 beforeEach(resetGameplay);
 
@@ -110,4 +111,37 @@ test("in play each rocket of a pod aimed at the ground bursts by itself",async()
   const shots=(report.match(/2d6 \d+, total \d+ vs \d+: hit/g)??[]).length;
   assert.ok(shots>1,report);
   assert.equal(bursts().length,shots,"one burst on the walker for each rocket");
+});
+
+test("defender uses the best movement cell across either counter, including the boundary",()=>{
+  const car=(x,y,rotation=0,length=1,width=0.5)=>({pose:{x,y,rotation},length,width});
+  const firer=car(0,0);
+  assert.equal(counterTargetSpeed(firer,car(0,-5),40,60),10);
+  // The firer straddles the target's rear and side. Its center alone gives 10.
+  assert.equal(counterTargetSpeed(firer,car(4.5,-5),40,60),60);
+  assert.equal(counterTargetSpeed(firer,car(4.25,-5),40,60),60);
+  assert.equal(counterTargetSpeed(firer,car(4.24,-5),40,60),10);
+  // Only the target spans arcs. Seen from the front of the firer, its side gives half speed.
+  assert.equal(counterTargetSpeed(car(0,0,0,0.1,0.1),car(4.5,-5),40,60),30);
+  assert.equal(counterTargetSpeed(car(0,0,45),car(5,0,45),40,60),60);
+});
+
+test("a ground burst uses a named moving vehicle's speed but still bursts at the square",async()=>{
+  let car;
+  const f=await rocketCar({setup:()=>{
+    const owner=driver("Reference driver"),b=vehicle("Crossing",owner);
+    game.actors.push(owner,b);car=token(b,200,650,90);b.system.speed=60;
+  }});
+  await command("move",car.actor,{kind:"straight",distance:1});
+  await command("move",car.actor,{kind:"straight",distance:1});
+  const rounds=f.weapon.system.ammunition.value;
+  await assert.rejects(f.fire({burstReference:true,targetUuid:f.near.uuid}),/visible vehicle/);
+  await assert.rejects(f.fire({burstReference:true}),/visible vehicle/);
+  assert.equal(f.weapon.system.ammunition.value,rounds);
+  const report=String(await f.fire({targetUuid:car.uuid,burstReference:true,modifier:10}));
+  assert.match(report,/"speed":-4/);
+  assert.match(report,/"stationaryTarget":0/);
+  assert.match(report,/"location":4/);
+  assert.match(report,/bursts on the square: Walker/);
+  assert.deepEqual(bursts(),[[f.walker.uuid,3]]);
 });
