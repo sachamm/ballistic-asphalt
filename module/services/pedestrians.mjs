@@ -41,7 +41,10 @@ import {fallRecord,lowerFallen,queueFall,rollFall,steppedEdge} from "./personal-
 import {lookForCover} from "./open-cover.mjs";
 import {counterCorners,overlaps,sweptPoses} from "../rules/geometry.mjs";
 import {resizePedestrianCounters} from "./counters.mjs";
-import {movementSchedule} from "../rules/movement.mjs";
+import {projectPhaseObligations} from "../rules/movement-obligations.mjs";
+import {towingActorOf} from "./trailers.mjs";
+import {carriedByActor} from "./rigs.mjs";
+import {encounterCounters} from "./encounter-scene.mjs";
 import {choice} from "../rules/validation.mjs";
 import {levelOf} from "./evening-out.mjs";
 import {edgeCrossing} from "../rules/edges.mjs";
@@ -51,6 +54,14 @@ import {moveOnGround} from "./ground-move.mjs";
 import {savedPositionTolerance} from "../rules/fixed-obstacle-collision.mjs";
 import {amendError} from "./gm-notice.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
+
+function participantHidden(entry,state,scene,user) {
+  if(entry.hidden)return true;
+  const onEncounter=typeof entry.getDependentTokens==="function"||typeof entry.getActiveTokens==="function"?encounterCounters(entry,state):[];
+  const tokens=onEncounter.length?onEncounter:(scene?.tokens?.contents??[]).filter(t=>t.actor?.uuid===entry.uuid);
+  if(tokens.length)return tokens.every(t=>Boolean(t.hidden||t.isSecret));
+  return Boolean(user&&!user.isGM&&typeof entry.testUserPermission==="function"&&!entry.testUserPermission(user,"OBSERVER"));
+}
 
 export async function startPedestrian(actor,state) {
   const prior=foundry.utils.deepClone(actor.system.pedestrian??{});
@@ -191,13 +202,16 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
     }
     throw new Error(halved?(water.halved?`${NO_HALF_STEP_LEFT} Water: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}.`:woods.length?`In dense wet woods a pedestrian moves at half speed (Road Atlas 3, p. 46), and no half-speed step remains this phase. Woods: ${woods.map(region=>region.name).join(", ")}.`:"Carrying a portable flamethrower halves pedestrian speed, and no half-speed step remains this phase."):NO_STEP_LEFT);
   }
-  const ownSpeed=footSpeed(actor);
+  const participants=[];
   for(const uuid of state.participants) {
-    const other=await fromUuid(uuid);if(!other||other.uuid===actor.uuid||other.system.destroyed)continue;
-    const speed=other.type==="driver"?footSpeed(other):Math.abs(other.system.speed);
-    const remaining=other.type==="driver"?footAllowance(other,state)-pedestrianSpent(other.system,state):movementSchedule(speed)[state.phase-1]-(other.system.turnState.phase===payload.phase?other.system.turnState.spent??0:0);
-    if(speed>ownSpeed&&remaining>0)throw new Error(`${other.name} has faster movement to resolve first.`);
+    const entry=uuid===actor.uuid?actor:await fromUuid(uuid);
+    if(!entry||(entry.uuid!==actor.uuid&&entry.system?.destroyed))continue;
+    participants.push(entry.type==="driver"
+      ?{uuid:entry.uuid,name:entry.name,type:entry.type,system:entry.system,footSpeed:footSpeed(entry),footAllowance:footAllowance(entry,state),hidden:entry.uuid!==actor.uuid&&participantHidden(entry,state,token.parent,user)}
+      :{uuid:entry.uuid,name:entry.name,type:entry.type,system:entry.system,towed:Boolean(towingActorOf(entry)),carried:Boolean(carriedByActor(entry)),hidden:participantHidden(entry,state,token.parent,user)});
   }
+  const orderRefusal=projectPhaseObligations({state,participants,viewerIsGM:Boolean(user?.isGM)})?.orderRefusalFor(actor.uuid);
+  if(orderRefusal)throw new Error(orderRefusal.message);
   const left=preview.x-0.125,top=preview.y-0.125;
   if(left<0||top<0||(token.parent.width&&left+0.25>token.parent.width/geometry.scale)||(token.parent.height&&top+0.25>token.parent.height/geometry.scale))throw new Error("The step leaves the scene.");
   const edge=climb?null:steppedEdge(token,geometry.pose,preview,geometry.scale);
