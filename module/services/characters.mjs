@@ -115,8 +115,9 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
     // Classic pp. 38 and 41: the open roll for something no skill covers. Nothing is saved; the GM judges the total.
     checkReady(actor,"luck",state);
     const modifier=finite(payload.modifier??0,"Roll modifier"),{level,adjustment}=checkTerms(actor,"luck");
-    const result=catchAllRoll({dice:(await roll("2d6")).total,luck:level,modifier:modifier+adjustment});
-    return `${actor.name}, no skill applies: 2d6 ${result.dice}, Luck +${result.bonus}, additional modifier ${modifier}${adjustment?`, wounded ${adjustment}`:""}, total ${result.total}. Higher is better; the GM judges the result.`;
+    const rolled=await roll("2d6");
+    const result=catchAllRoll({dice:rolled.total,luck:level,modifier:modifier+adjustment});
+    return `${actor.name}, no skill applies: 2d6 ${result.dice} [${rolled.dice.join(", ")}], Luck +${result.bonus}, additional modifier ${modifier}${adjustment?`, wounded ${adjustment}`:""}, total ${result.total}. Higher is better; the GM judges the result.`;
   }
   if(action==="skillContest") {
     // Classic p. 39: the referee calls a contest between two characters and
