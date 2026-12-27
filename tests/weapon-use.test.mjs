@@ -109,7 +109,7 @@ for(const name of ["atlasRoadSection","reinforcementClock","bystanderDriver","ev
 // Operating a ten-wheel truck's tipping bed controls (#28).
 NOT_WEAPON_USE.add("tipBed");
 // Naval controls and adjudication for boats and personal watercraft (#28 Track C).
-for(const name of ["boatBilgePump","boatAnchor","boatSeaAnchor","boatSeaState","boatGrounding","boatCrash"])NOT_WEAPON_USE.add(name);
+for(const name of ["changeHull","boatBilgePump","boatAnchor","boatSeaAnchor","boatSeaState","boatGrounding","boatCrash"])NOT_WEAPON_USE.add(name);
 // Hovercraft controls and adjudication (#28 Track C).
 for(const name of ["hoverVectorAccelerate","hoverRotate","hoverEmergencyBrake","hoverDamagePart","hoverCrash"])NOT_WEAPON_USE.add(name);
 // Escape gear: ejection seats, parachute, and hang glider (#27 Track B).
@@ -120,7 +120,7 @@ for(const name of ["setupPedestrianDischarger","buyPedestrianDischarger","change
 for(const name of ["heliTakeoff","heliAltitude","heliSystemToggle","heliDamagePart","heliCrash"])NOT_WEAPON_USE.add(name);
 
 // The open Luck roll and the GM's highway chase controls (#37).
-for(const name of ["luckRoll","pursuitDebris","roadFork"])NOT_WEAPON_USE.add(name);
+for(const name of ["conformPivot","luckRoll","pursuitDebris","roadFork","tireFire"])NOT_WEAPON_USE.add(name);
 
 test("every dispatcher action is classified as weapon use or not",()=>{
   const services=new URL("../module/services/",import.meta.url);

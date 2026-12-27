@@ -57,7 +57,7 @@ export const sectionRecord=armor=>Object.fromEntries(FACINGS.map(face=>[face,{pl
 // read-only for everyone. Live state the game tracks (current speed, handling status, power left, current armor) and
 // the installed armor points are corrected by hand only by the GM after the first build.
 export const CALCULATED_VEHICLE_FIELDS=["handlingClass","acceleration","topSpeed","power.max"];
-export const LIVE_VEHICLE_FIELDS=["burnedOut","rocketFrameBent","turnState.boost","speed","handling","power.value","powerCredit"];
+export const LIVE_VEHICLE_FIELDS=["burnedOut","rocketFrameBent","amphibious","turnState.boost","speed","handling","power.value","powerCredit"];
 // The build, construction and service records the system keeps, and the flag that says the first build happened:
 // written only by the system's own commands (on the GM), never typed in by a player after the first build.
 export const VEHICLE_RECORD_FIELDS=["design.externalKeel","design.weaponWingSize","design.wingArmor","design.cabExtension","design.wheelTires","initialized","originalConstruction","installedPlant","originalPlant","armorTypes","installedArmor","installedTires","originalWeapons","originalGear","originalArmor","originalSidecarArmor","originalBedBoxArmor","service","tow"];
@@ -147,7 +147,7 @@ export function vehicleUpdateRefusal(actor,changes,user,options={}) {
   if(!actor.system?.initialized)return null;
   if(touches(paths,BUILT_FITTINGS))return LOCKED_VEHICLE_RECORD;
   // Structural/towing design choices and GM-commanded windjammer state are locked against non-GM hand edits after the build.
-  if(touches(paths,["design.rearTires","design.enginePosition","design.luxuryPassengers","design.trailerConversion","design.hitch","design.hitchRelease","design.hitchArmor","design.trailerFrontWheels","design.kingpin","design.fifthWheelGuard","design.sleeperAreas","design.wheelRamps","design.assaultRamp","design.emergencyPlate","design.windjammer","design.windjammerArmor","design.windjammerRetract","design.windjammerState"]))return LOCKED_VEHICLE_RECORD;
+  if(touches(paths,["design.rearTires","design.enginePosition","design.interiorOrder","design.luxuryPassengers","design.trailerConversion","design.hitch","design.hitchRelease","design.hitchArmor","design.trailerFrontWheels","design.kingpin","design.fifthWheelGuard","design.sleeperAreas","design.wheelRamps","design.assaultRamp","design.emergencyPlate","design.windjammer","design.windjammerArmor","design.windjammerRetract","design.windjammerState"]))return LOCKED_VEHICLE_RECORD;
   if(embeddedChange(changes)||touches(paths,VEHICLE_RECORD_FIELDS))return LOCKED_VEHICLE_RECORD;
   if(paths.some(path=>/^(armor|sidecarArmor|bedBoxArmor)(\.|$)/.test(path))||touches(paths,[...CALCULATED_VEHICLE_FIELDS,...LIVE_VEHICLE_FIELDS]))return LOCKED_VEHICLE_FIELD;
   return null;

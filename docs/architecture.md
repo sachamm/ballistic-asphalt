@@ -77,8 +77,8 @@ if an earlier queued hit disables the attacker. Construction, crew changes and
 refilling are restricted to time between encounters. A GM can explicitly waive
 movement or apply adjudicated damage. Collision type, facings and sideswipe direction can come from the touching
 counters, and the encounter records contact shapes and the order of observed vehicle meetings.
-The GM positions vehicles at contact. Ordinary movement plans include straight
-pushes and sliding, with the second counter saved after the moving one. A
+The GM positions vehicles at contact. Ordinary movement plans include pushes
+and sliding, with the second counter saved after the moving one. A
 failed second write requires GM recovery and does not replay the first move.
 
 Pocket Box and Deluxe variations require explicit profiles rather than silently

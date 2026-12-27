@@ -34,10 +34,22 @@
     phase. The race controls no longer need Dueltrack (p. 5).
   - New highway chase controls: a road-fork roll and six debris counters dropped
     ahead of the lead car (pp. 5-6).
+  - A design can put its power plant, crew and cargo in any order from front to
+    back (p. 29). Existing designs keep the order they had.
+  - Tires can burn while a vehicle with fireproof armor stays unlit. Its fire
+    extinguisher and foam put them out (pp. 31, 48-49). A fire weapon aimed at a
+    tire now carries its fire modifier.
+  - The driver of a struck vehicle may choose the corner it turns about when it
+    is pushed, and a push can go on through a maneuver. By default it now turns
+    about a corner of the struck side (pp. 19-20).
 
 - Hand throws count height up and down. A ground burst can use a selected
   vehicle's speed. If a counter crosses an arc boundary, the defender gets
   the better movement modifier (#37).
+
+- Added amphibious hull controls and publication-aware boat and helicopter
+  fittings to design and campaign purchases. Diver sleds use the personal
+  equipment list (#27, #28).
 
 - The 1990 Compendium's tank gun for oversized vehicles, with its three special
   shells, and mines thrown straight at a vehicle by the mine thrower (p. 77;

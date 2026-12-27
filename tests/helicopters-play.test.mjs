@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {publicationSettingKey} from "../module/rules/publications.mjs";
 // Gameplay service tests for Compendium helicopters and grasshoppers in play (#28 Track C).
 import test, {beforeEach, after} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay, vehicle, driver, token, gun, command} from "./support/gameplay-fixture.mjs";
-import {execute, encounter, phaseKey} from "../module/services/gameplay.mjs";
+import {execute, encounter, phaseKey, designFor} from "../module/services/gameplay.mjs";
 import {BODIES} from "../module/rules/construction.mjs";
-import {boatBodyRow} from "../module/rules/boats.mjs";
+import {boatBodyRow, BOAT_PRESETS} from "../module/rules/boats.mjs";
 import {HELICOPTER_BODIES, HELICOPTER_PRESETS, helicopterBodyRow} from "../module/rules/helicopters.mjs";
 import {
   heliHandlingBonus, heliManeuverModifier, heliHazardReduction,
@@ -35,6 +36,7 @@ function installDeterministicRoll() {
 }
 
 beforeEach(() => { queuedRolls = []; resetGameplay(); installDeterministicRoll(); });
+beforeEach(()=>{const get=game.settings.get;game.settings.get=(s,k)=>k===publicationSettingKey("compendium-2e-1990")||get(s,k);});
 
 async function advanceTurn(...actors) {
   for (let i = 0; i < 5; i++) {
@@ -85,6 +87,46 @@ async function makeHopper(name, {body = "midsize", chassis = "heavy", plant = "h
   await command("build", hopper, {});
   return {hopper, pilot};
 }
+
+async function flyingAmphibian() {
+  const {hopper} = await makeHopper("River");
+  await hopper.createEmbeddedDocuments("Item", [structuredClone(BOAT_PRESETS.amphibiousConversion)]);
+  const hull = hopper.items.at(-1);
+  await command("start", hopper);
+  await hopper.update({"system.turnState.heli": heliState({altitude:0.25}), "system.speed":0,
+    "system.amphibious":{water:true,pending:null,due:null}});
+  return {hopper,hull};
+}
+
+test("water landing checks the working conversion even before the next phase",async()=>{
+  const {hopper,hull}=await flyingAmphibian();
+  const land=()=>command("heliAltitude",hopper,{mode:"land",onWater:true});
+  hull.system.location="cargo";
+  await assert.rejects(land(),/requires pontoons/);
+  hull.system.location="equipment";
+  await land();
+  assert.equal(hopper.system.turnState.heli.onWater,true);
+  assert.equal(hopper.system.amphibious.water,true);
+});
+
+test("a grasshopper with a destroyed hull regains land performance at touchdown",async()=>{
+  const {hopper,hull}=await flyingAmphibian();
+  hull.system.durability.value=0;
+  await assert.rejects(command("heliAltitude",hopper,{mode:"land",onWater:true}),/requires pontoons/);
+  await command("heliAltitude",hopper,{mode:"land"});
+  assert.equal(hopper.system.amphibious.water,false);
+  assert.equal(hopper.system.topSpeed,designFor(hopper).topSpeed);
+});
+
+test("a lost hull clears in the air without changing flight performance",async()=>{
+  const {hopper,hull}=await flyingAmphibian();
+  hull.system.durability.value=0;
+  const speed=hopper.system.topSpeed;
+  await command("next",hopper);
+  assert.equal(hopper.system.amphibious.water,false);
+  assert.equal(hopper.system.turnState.heli.airborne,true);
+  assert.equal(hopper.system.topSpeed,speed);
+});
 
 test("untrained pilot is refused from helicopter takeoff and flight speed changes (pp. 27, 41)", async () => {
   const {craft} = await makeHelicopter({pilotSkill: -1});

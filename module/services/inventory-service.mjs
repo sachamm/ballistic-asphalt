@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {requireCraftFit} from "../rules/craft-equipment.mjs";
 import {finite} from "../rules/validation.mjs";
 import {guardPositionRefusal,seatedGuard} from "../rules/wheelguards.mjs";
 // A stored wheelguard goes back on its own pair of wheels, or the first at its corner that has none (issue #28).
@@ -188,6 +189,7 @@ async function completeInstallation(actor,inventoryId,recalculate,stats) {
 
 // Whether a stored part can be installed on the vehicle as it is now.
 async function assertInstallable(actor,stock,stats,designFor) {
+  requireCraftFit(stock,actor.system.design,worldPublications());
   validateRulesContext(stock.system.rules);
   if(isSidecarFrame(stock)) {
     if(!String(actor.system.design.body??"").startsWith("cycle"))throw new Error(`${stock.name} fits only a cycle.`);
@@ -310,10 +312,10 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   if(attempt.success) {
     if(operation==="salvageTire") {
       service.salvaged.push(removedTireEntry(tire,fittedDesign,foundry.utils.randomID()+"-"+service.log.length,tireLabel(wheelSpec(fittedDesign,index).tire),index));
-      tire.value=0;tire.missing=true;
-    } else if(operation==="replaceTire") {tire.value=tire.max=stats.wheelProfiles[index].dp;tire.missing=false;}
+      tire.value=0;tire.missing=true;tire.burning=false;
+    } else if(operation==="replaceTire") {tire.value=tire.max=stats.wheelProfiles[index].dp;tire.missing=false;tire.burning=false;}
     else {
-      if(stock.system.kind==="tire") {tire.value=stock.system.durability.value;tire.max=stock.system.durability.max;tire.missing=false;service.salvaged.splice(index,1);
+      if(stock.system.kind==="tire") {tire.value=stock.system.durability.value;tire.max=stock.system.durability.max;tire.missing=false;tire.burning=false;service.salvaged.splice(index,1);
         actorEffects["system.design.wheelTires"]=fittedDesign.wheelTires;
         actorEffects["system.installedTires"]={...tireRecord(fittedDesign),wheelTires:fittedDesign.wheelTires};
       }

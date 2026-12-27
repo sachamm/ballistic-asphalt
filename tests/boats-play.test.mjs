@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {publicationSettingKey} from "../module/rules/publications.mjs";
 // Service, turn-end and record-sheet tests for Compendium boats and personal watercraft (#28 Track C).
 import test, {after, beforeEach} from "node:test";
 import assert from "node:assert/strict";
@@ -17,6 +18,7 @@ after(() => {
 });
 
 beforeEach(resetGameplay);
+beforeEach(()=>{const get=game.settings.get;game.settings.get=(s,k)=>k===publicationSettingKey("compendium-2e-1990")||get(s,k);});
 
 async function makeBoat(name = "Harbor Runner", {body = "speedboat", plant = "boatMedium", speed = 20, extraDesign = {}, items = []} = {}) {
   const pilot = driver(`${name} Pilot`);

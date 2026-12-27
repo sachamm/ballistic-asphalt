@@ -23,7 +23,7 @@ import {readFalling,requireFallMovement} from "./falls.mjs";
 import {jumpTravel,splitTravel,vehicleMet} from "./fall-contact.mjs";
 import {blindedManeuverDifficulty} from "./searchlights.mjs";
 import {sceneTerrainRegions,waterUnder,waterManeuverRefusal,WATER_MANEUVER_CAP} from "./terrain-scene.mjs";
-import {isWaterBody} from "./boats.mjs";
+import {boatManeuverLimit,boatBendPose,isWaterBody} from "./boats.mjs";
 import {rubbleEntered,vehicleRubbleRefusal} from "./rubble-vehicles.mjs";
 import {woodsUnder,woodsSpeedRefusal,WOODS_MAX_SPEED} from "./atlas-terrain.mjs";
 import {surfaceAlong,straddleDifficulty} from "./surface-footprint.mjs";
@@ -52,6 +52,11 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   if(substituteRefusal&&payload.kind!=="straight")throw new Error(substituteRefusal);
   const early=movementOrderRefusal(participants,{speed:Math.abs(speed),onFoot:false,reflexes});if(early)throw new MovePlanRejection(early.code,early.message);
   const poweredFlight=Boolean(local.heli?.airborne);
+  const sailing=body==="dinghy"&&!poweredFlight;
+  if(sailing) {
+    const limit=boatManeuverLimit(body,payload.kind,0);
+    if(!limit.allowed)throw new MovePlanRejection("boat-maneuver",limit.reason);
+  }
   if(poweredFlight&&SPECIAL_MANEUVERS.includes(payload.kind)) {
     const heliSpecial=helicopterManeuverLimit(payload.kind,0,{speed,reverse:speed<0});
     if(!heliSpecial.allowed)throw new MovePlanRejection("helicopter-maneuver",heliSpecial.reason);
@@ -70,7 +75,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   const sliding=continuing.find(other=>other.episode.type==="sideswipe");
   if(sliding&&payload.kind!=="straight")throw new Error("Finish this sideswipe by sliding straight along the other vehicle.");
   const hoverStraight=isHoverBody(body)&&payload.kind==="straight"&&Number.isFinite(local.hover?.vectorHeading);
-  let continuousPreview=special?specialPreview(geometry.pose,{...special,length:geometry.length,width:geometry.width}):skid?turnIntoSkidPreview(geometry.pose,{...skid,length:geometry.length,width:geometry.width}):hoverStraight?{...movementPreview({...geometry.pose,rotation:local.hover.vectorHeading},{...payload,length:geometry.length,width:geometry.width,reverse:speed<0}),rotation:geometry.pose.rotation}:movementPreview(geometry.pose,{...payload,length:geometry.length,width:geometry.width,reverse:speed<0});
+  let continuousPreview=sailing&&payload.kind==="bend"?boatBendPose(geometry.pose,{...payload,length:geometry.length,width:geometry.width,reverse:speed<0}):special?specialPreview(geometry.pose,{...special,length:geometry.length,width:geometry.width}):skid?turnIntoSkidPreview(geometry.pose,{...skid,length:geometry.length,width:geometry.width}):hoverStraight?{...movementPreview({...geometry.pose,rotation:local.hover.vectorHeading},{...payload,length:geometry.length,width:geometry.width,reverse:speed<0}),rotation:geometry.pose.rotation}:movementPreview(geometry.pose,{...payload,length:geometry.length,width:geometry.width,reverse:speed<0});
   if(sliding)continuousPreview=slideEndpoint(geometry.pose,continuousPreview,sliding);
   const projected=positionProjection?projectTokenPosition(continuousPreview,positionProjection):null;
   const preview=projected?.preview??continuousPreview;
@@ -153,9 +158,10 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
     // A slide or withdrawal starts in contact but never presses farther in.
     const closes=groundPath.some(pose=>renewedImpact([geometry,other],[{...geometry,pose},other]));
     if(!closes)return false;
-    if(!other.episode.push||payload.kind!=="straight")return true;
-    const end=conformToAdvance(geometry,other,preview,other.episode.type,other.episode.side);
-    pushes.push({token:other.episode.token,end:contactPixel({...geometry,pose:preview},other,end)});
+    // A push may go on through an ordinary maneuver, not through a special one or a steer into a skid.
+    if(!other.episode.push||special||skid)return true;
+    const {side,pivot}=other.episode,pushed=conformToAdvance(geometry,other,groundPath,side,pivot);
+    pushes.push({token:other.episode.token,end:contactPixel({...geometry,pose:preview},other,pushed.end),path:pushed.path});
     return false;
   });
   const met=travel?vehicleMet(travel,{length:geometry.length,width:geometry.width,elevation,height},blocking):null;

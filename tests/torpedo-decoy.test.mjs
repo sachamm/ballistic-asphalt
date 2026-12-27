@@ -11,7 +11,7 @@ const item=BOAT_PRESETS.torpedoDecoy;
 const decoy=launchDecoy({pose:{x:0,y:0,rotation:0},length:1},item,"d1");
 const torpedo={...torpedoSpec("miniTorpedo",{homing:true}),pose:{x:20,y:0.75},target:"ship"};
 test("a naval dropped weapon only, and cannot be fitted on a land vehicle",()=>{
-  assert.equal(BOATS_OFFERED,true);assert.equal(INSTALLABLE_PRESETS.torpedoDecoy,undefined);
+  assert.equal(BOATS_OFFERED,true);assert.equal(INSTALLABLE_PRESETS.torpedoDecoy,item);
   const {weight,spaces,cost,durability}=item.system;
   assert.deepEqual([weight,spaces,cost,durability.value],[50,0.5,500,2]);
   assert.equal(construction({body:"luxury",items:[item]}).valid,false);
@@ -36,6 +36,8 @@ test("destroying the decoy releases every lock for five phases",()=>{
 });
 test("a launch spends one crew action and round and places a half-inch counter astern",async t=>{
   resetGameplay();
+  const get=game.settings.get;
+  game.settings.get=(s,k)=>["publication-compendium-2e-1990","publication-catalog-2039-1989"].includes(k)||get(s,k);
   BODIES.speedboat=boatBodyRow("speedboat");t.after(()=>delete BODIES.speedboat);
   const pilot=driver("Pilot"),boat=vehicle("Boat",pilot);game.actors.push(boat,pilot);
   Object.assign(boat.system.design,{body:"speedboat",plant:"boatMedium",wheels:0,propellers:2,boatTop:"full"});

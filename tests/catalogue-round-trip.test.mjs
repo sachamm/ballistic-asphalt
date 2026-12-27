@@ -36,7 +36,12 @@ function host(key) {
   car.system.design=cycle
     ?{body:"cycleHeavy",chassis:"standard",suspension:"heavy",plant:"cycle4",tire:"standard",armorType:"plastic",wheels:2,budget:0,sidecar:"heavySidecar",sidecarSide:"right",sidecarSuspension:"light",sidecarArmorType:"plastic"}
     :{body:PICKUP_HOST.includes(key)?"pickup":"van",chassis:"extraHeavy",suspension:"heavy",plant:["heavyTransmission","convertibleTop"].includes(key)?"car5":"car6",tire:"resistant",armorType:"plastic",wheels:6,budget:0};
+  const boat=["torpedoDecoy","bilgePump","depthFinder","lifeRaft","oars","seaAnchor","sonar","miniTorpedo","standardTorpedo","heavyTorpedo","underwaterLaser"].includes(key);
+  if(boat)Object.assign(car.system.design,{body:key==="oars"?"dinghy":"speedboat",plant:key==="oars"?"boatSmall":"boatMedium",wheels:0,propellers:1});
+  if(["bomb","clusterBomb","bombRack","bombBay","skidStretcher","winch","vehicularParachute"].includes(key))
+    Object.assign(car.system.design,{body:"heliStandard",plant:"heliStandard",wheels:0});
   for(const face of Object.keys(car.system.armor))car.system.armor[face]=plain(cycle&&!["front","rear"].includes(face)?0:key==="ringMount"&&face==="top"?0:5);
+  if(boat)car.system.armor.top=plain(0);
   if(key==="sponson4"||key.startsWith("tankGun")) {
     Object.assign(car.system.design,{body:"bus40",chassis:"standard",plant:"truckRegular",wheels:10,tire:"standard"});
     for(const face of ["leftBack","rightBack","topBack","underbodyBack"])car.system.armor[face]=plain(5);
@@ -82,13 +87,13 @@ async function reopen(car) {
 }
 const serve=(car,pilot,operation,target)=>command("service",car,{operation,target,person:pilot.id,tools:"garage",tire:0});
 // The parts with more than one damage point that no repair chart row covers.
-const NO_REPAIR=["radioBomb","rammingBomb","crewSeal","portableShopCase","armoredSearchlight","soundSystem","towBar","cargoRack","armoredCooler","armoredSmallCooler","smallSafe","largeSafe","ammoBox"];
+const NO_REPAIR=["bilgePump","lifeRaft","sonar","skidStretcher","vehicularParachute","amphibiousConversion","radioBomb","rammingBomb","crewSeal","portableShopCase","armoredSearchlight","soundSystem","towBar","cargoRack","armoredCooler","armoredSmallCooler","smallSafe","largeSafe","ammoBox"];
 // A field the catalogue leaves out is saved as nothing: zero, or an empty magazine.
 const numbers=system=>({cost:system.cost??0,weight:system.weight??0,spaces:system.spaces??0,durability:{...system.durability},toHit:system.toHit??0,damage:system.damage??"",ammunition:{...system.ammunition??{value:0,max:0}},ammoCost:system.ammoCost??0,ammoWeight:system.ammoWeight??0});
 
 test("the catalogue holds exactly the checked entries, with the checked numbers and pages",()=>{
   for(const [entries,presets,read] of [
-    [VEHICLE_ENTRIES,INSTALLABLE_PRESETS,data=>[data.cost??0,data.weight??0,data.spaces??0,data.durability.max]],
+    [VEHICLE_ENTRIES,Object.fromEntries(Object.entries(INSTALLABLE_PRESETS).filter(([,p])=>!p.system.personal)),data=>[data.cost??0,data.weight??0,data.spaces??0,data.durability.max]],
     [PERSONAL_ENTRIES,PERSONAL_PRESETS,data=>[data.cost??0,data.ge??0,data.durability.max]]
   ]) {
     const checked=rows(entries);
@@ -222,7 +227,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     assert.deepEqual(totals(car),crewed,`${key} taken off and refitted`);
     assert.deepEqual(numbers(car.items.at(-1).system),installed,`${key} Item refitted`);
   }
-  assert.deepEqual([repaired,refitted],[217,402]);
+  assert.deepEqual([repaired,refitted],[225,422]);
 });
 
 test("a retractable guard pair keeps its numbers through the same steps",async()=>{

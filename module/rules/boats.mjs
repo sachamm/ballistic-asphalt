@@ -1202,8 +1202,8 @@ export function watercraftDesignerChoices(design = {}) {
   };
 }
 
-// Neutral equipment & torpedo presets for boats and personal watercraft (Compendium pp. 67-68, 78, 87).
-// Kept outside INSTALLABLE_PRESETS while BOATS_OFFERED is false so unverified naval gear does not enter land vehicle lists.
+// Boat-hull equipment, torpedoes and amphibious conversions (Compendium pp. 67-68, 78, 87).
+// The catalogue filters marine fittings by host and publication.
 const boatComponent = (page, name, kind, cost, weight, spaces, dp, extras = {}) => Object.freeze({
   name,
   type: "component",
@@ -1220,7 +1220,7 @@ const boatWeapon = (type, name) => {
     img: "systems/ballistic-asphalt/assets/weapon.svg",
     flags: Object.freeze({"ballistic-asphalt": Object.freeze({source: Object.freeze({publication: "compendium-2e-1990", page:78})})}),
     system: Object.freeze({
-      kind: "torpedo", naval:Object.freeze({type,speed,compendium:true}), damage, cost, weight, spaces,
+      kind: "torpedo", mount:"front", toHit:7, naval:Object.freeze({type,speed,compendium:true}), damage, cost, weight, spaces,
       durability: Object.freeze({value: dp, max: dp}),
       ammunition: Object.freeze({value: 1, max: 1}),
       ammoCost: 0, ammoWeight: 0, disposable: true, burst: true, explosive: true, repairClass: "rocket",

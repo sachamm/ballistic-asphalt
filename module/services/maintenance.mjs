@@ -114,6 +114,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   // A part saved by a surge protector is only without power (Compendium 1990 p. 92): there is nothing to repair or replace.
   if(item&&surgeHeld(item))throw new Error(`${item.name} is only without power; the surge protector saved it, and it works again when a power plant does.`);
   const guardLayer=guardTarget?choice(guardTarget[2],["plastic","metal"],"wheel guard armor layer"):null;
+  if(item?.system.kind==="amphibiousMod"&&actor.system.amphibious?.water&&action==="salvage")throw new Error("Retract the amphibious hull before removal.");
   if(guardTarget&&(!item||item.system.kind!=="wheelguard"||item.system.location==="cargo"))throw new Error("Choose installed wheel guard armor.");
   // A decoy shroud or hub (Compendium 1990 p. 86) is not mended, by its layer or as a part.
   if(item?.system.guardFake&&["repair","juryRig"].some(mend=>mend===action))throw new Error("A decoy has nothing to repair; take it off and fit a new one.");

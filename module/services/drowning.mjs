@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {sailingBody} from "../rules/amphibious.mjs";
 // Drowning out (Classic p. 24; Sacha, 2026-12-23): the power unit's drowned
 // state is written by the active GM only: on entering deep water (a move's
 // water stop, or the end of a turn in it), on leaving it (the 1d6-hour drying
@@ -22,7 +23,7 @@ const worldTime=()=>{const time=globalThis.game?.time?.worldTime;return typeof t
 
 // Whether the deepest of these water Regions is past the vehicle's depth limit.
 export function pastDepthLimit(actor,water) {
-  if(!water?.length||isWaterBody(actor.system.design?.body))return false;
+  if(!water?.length||isWaterBody(sailingBody(actor?.system)))return false;
   const depthFeet=Math.max(...water.map(region=>region.depthFeet));
   return waterTravelResult({depthFeet,suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard"}).stalled;
 }
