@@ -94,8 +94,7 @@ export function phaseObligationLines(obligations,{gm=false,phaseEndWaiting=false
   if(gm)for(const text of obligations.unresolved)lines.push(`Unresolved, waiting for the GM to reconcile: ${text}`);
   if(!phaseEndWaiting) {
     if(blocks.length)lines.push(`The phase cannot end until this is resolved: ${blocks.join("; ")}.`);
-    else if(obligations.hiddenBlocking)lines.push(obligations.hiddenNotice||HIDDEN_MOVER_NOTICE);
-    else lines.push(gm?"Nothing listed here blocks the phase. Use Resolve damage & next phase when the table is ready.":"Nothing listed here blocks the phase. The GM resolves damage and advances it.");
+    else if(!obligations.hiddenBlocking)lines.push(gm?"Nothing listed here blocks the phase. Use Resolve damage & next phase when the table is ready.":"Nothing listed here blocks the phase. The GM resolves damage and advances it.");
   }
   return lines;
 }

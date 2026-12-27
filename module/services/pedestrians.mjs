@@ -55,7 +55,7 @@ import {savedPositionTolerance} from "../rules/fixed-obstacle-collision.mjs";
 import {amendError} from "./gm-notice.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 
-function participantHidden(entry,state,scene,user) {
+export function participantHidden(entry,state,scene,user) {
   if(entry.hidden)return true;
   const onEncounter=typeof entry.getDependentTokens==="function"||typeof entry.getActiveTokens==="function"?encounterCounters(entry,state):[];
   const tokens=onEncounter.length?onEncounter:(scene?.tokens?.contents??[]).filter(t=>t.actor?.uuid===entry.uuid);

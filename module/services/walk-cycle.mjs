@@ -24,22 +24,13 @@ import {moveOnGround,nearPose,poseText} from "./ground-move.mjs";
 import {verifyNativeTokenMovement} from "./native-token-movement.mjs";
 import {pitRefusal} from "./racing.mjs";
 import {amendError} from "./gm-notice.mjs";
-import {footAllowance,footSpeed} from "./pedestrians.mjs";
+import {footAllowance,footSpeed,participantHidden} from "./pedestrians.mjs";
 import {towingActorOf} from "./trailers.mjs";
 import {carriedByActor} from "./rigs.mjs";
-import {encounterCounters} from "./encounter-scene.mjs";
 
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const clone=value=>foundry.utils.deepClone(value??{});
 const EDGE=1e-8;
-
-function participantHidden(entry,state,scene,user) {
-  if(entry.hidden)return true;
-  const onEncounter=typeof entry.getDependentTokens==="function"||typeof entry.getActiveTokens==="function"?encounterCounters(entry,state):[];
-  const tokens=onEncounter.length?onEncounter:(scene?.tokens?.contents??[]).filter(t=>t.actor?.uuid===entry.uuid);
-  if(tokens.length)return tokens.every(t=>Boolean(t.hidden||t.isSecret));
-  return Boolean(user&&!user.isGM&&typeof entry.testUserPermission==="function"&&!entry.testUserPermission(user,"OBSERVER"));
-}
 
 // Everything the square's path would run into: scene border, other counters, scene edges, and terrain that
 // either the cycle or the person walking beside it cannot cross (#598). Returns the walker's terrain notes.

@@ -128,9 +128,14 @@ test("encounter-readiness, phase-obligations and encounter-actions share the sam
   assert.equal(playerOb.movers[0].waitsForHidden,true);
   assert.match(ownObligationText(playerOb,{uuid:"Actor.w1",type:"driver",destroyed:false,participant:true}),new RegExp(HIDDEN_MOVER_NOTICE.replace(".","\\.")));
   const lines=phaseObligationLines(playerOb,{gm:false});
-  assert(lines.includes(HIDDEN_MOVER_NOTICE));
+  assert.equal(lines.filter(line=>line===HIDDEN_MOVER_NOTICE).length,1);
   assert(!lines.join(" ").includes("StealthChopper"));
   assert.equal(mayHoldMovement(playerOb,"Actor.w1"),false);
+
+  // When only hidden movers remain, the generic notice is emitted exactly once (no duplicate readiness line).
+  const hiddenOnlyOb=phaseObligations({state,participants:[heliPartial],viewerIsGM:false});
+  const hiddenOnlyLines=phaseObligationLines(hiddenOnlyOb,{gm:false});
+  assert.deepEqual(hiddenOnlyLines,[HIDDEN_MOVER_NOTICE]);
 
   // GM view sees the hidden mover normally.
   const gmOb=phaseObligations({state,participants:[heliPartial,walker],viewerIsGM:true});
