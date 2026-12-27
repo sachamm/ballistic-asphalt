@@ -340,6 +340,46 @@ test("PR #843 review regressions: full interior, crew totals, host fittings, pod
   assert.equal(actOf(encounterActionDescriptors({state:{...validState,phase:3},actor:airHeli,crewActors:[drv],participants:[airHeli]}),"pivot").available,true);
 });
 
+test("PR #843 round-2 regressions: substitute controller, heli climb readiness, wing weapons, cargo overflow & turret sidecars",()=>{
+  const state={active:true,id:"encR2",turn:1,phase:1,movementStarted:false};
+  const outDrv={id:"d1",uuid:"Actor.d1",type:"driver",system:{health:{value:0},onFoot:false,lastFired:""}};
+  const subCrew={id:"g1",uuid:"Actor.g1",type:"driver",system:{health:{value:3},onFoot:false,lastFired:""}};
+
+  // 1. Conscious substitute taking over from an incapacitated driver keeps speed, maneuvers, and pivots enabled.
+  const subCar=carOf("Actor.sub",{speed:5,crew:[{actorId:"d1",role:"driver"},{actorId:"g1",role:"gunner"}],turnState:{phase:"encR2:1:1",spent:0,maneuvered:false,substitute:{person:"g1",seat:"front"}}});
+  const subDesc=encounterActionDescriptors({state,actor:subCar,crewActors:[outDrv,subCrew],participants:[subCar]});
+  assert.deepEqual([actOf(subDesc,"speed").available,actOf(subDesc,"move").previewSpec.maneuverAllowed,actOf(subDesc,"pivot").available],[true,true,true]);
+
+  // 2. Helicopter climb deductions subtract from move and maneuver readiness (full & partial).
+  const climbFull=carOf("Actor.hf",{speed:20,design:{body:"heliSmall"},turnState:{phase:"encR2:1:1",spent:0,maneuvered:false,heli:{airborne:true,altitude:2,climbTurn:"encR2:1",climbDeductions:[1,0,0,0,0]}}});
+  const climbFullDesc=encounterActionDescriptors({state,actor:climbFull,crewActors:[subCrew],participants:[climbFull]});
+  assert.deepEqual([actOf(climbFullDesc,"move").available,actOf(climbFullDesc,"pivot").available],[false,false]);
+  const climbHalf=carOf("Actor.hh",{speed:20,design:{body:"heliSmall"},crew:[{actorId:"g1",role:"driver"}],turnState:{phase:"encR2:1:1",spent:0,maneuvered:false,heli:{airborne:true,altitude:2,climbTurn:"encR2:1",climbDeductions:[0.5,0,0,0,0]}}});
+  const climbHalfDesc=encounterActionDescriptors({state,actor:climbHalf,crewActors:[subCrew],participants:[climbHalf]});
+  assert.deepEqual([actOf(climbHalfDesc,"move").available,actOf(climbHalfDesc,"move").previewSpec.maneuverAllowed,actOf(climbHalfDesc,"pivot").available],[true,false,true]);
+
+  // 3. Wing-mounted weapons do not consume hull-facing pools on helicopters.
+  const wingGun={id:"wg1",name:"Wing MG",type:"weapon",system:{...structuredClone(PRESETS.gun.system),mount:"front",wingSide:"left",spaces:1}};
+  const heliVm=vmOf({body:"heliSmall",plant:"heliSmall",weaponWingSize:2},[wingGun],{mode:"edit",hoveredPreset:{name:"Hull gun",type:"weapon",system:{...structuredClone(PRESETS.gun.system),spaces:6}}});
+  assert.deepEqual([poolOf(heliVm,"wing:left").used,poolOf(heliVm,"facing:front").used,poolOf(heliVm,"facing:front").dropCompatibility.valid],[1,0,true]);
+
+  // 4. Ground-vehicle cargo overflow counts toward occupied interior space (car3=5 + driver=2 + cargo=6 = 13/13).
+  const cargoFill={id:"cg1",name:"Cargo crate",type:"component",system:{kind:"computer",location:"cargo",spaces:6,weight:100}};
+  const overflowVm=vmOf({body:"midsize",plant:"car3"},[cargoFill],{mode:"edit",hoveredPreset:{name:"Part",type:"component",system:{kind:"computer",spaces:1,weight:50}}});
+  assert.deepEqual([poolOf(overflowVm,"interior").used,poolOf(overflowVm,"interior").statusLabel,overflowVm.totals.usedSpaces,poolOf(overflowVm,"interior").dropCompatibility.valid],[13,"13 / 13",13,false]);
+
+  // 5. Turreted sidecar frames enforce 1 body space and turret weapon capacity separately.
+  const scDesign={body:"cycleHeavy",plant:"cycleHeavy",sidecar:"turretSidecar2",sidecarSide:"right"};
+  const scArmor={front:{max:5},rear:{max:5},left:{max:5},right:{max:5},underbody:{max:5}};
+  const scBodyDrop=vmOf(scDesign,[],{sys:{sidecarArmor:scArmor},mode:"edit",hoveredPreset:{name:"Bulk part",type:"component",system:{kind:"computer",spaces:2,weight:50}}});
+  assert.deepEqual([poolOf(scBodyDrop,"sidecar").limit,poolOf(scBodyDrop,"sidecarTurret").limit,poolOf(scBodyDrop,"sidecar").dropCompatibility.valid,poolOf(scBodyDrop,"sidecarTurret").dropCompatibility.valid],[1,2,false,false]);
+  const scTurretWeapon={id:"stw1",name:"Sidecar MG",type:"weapon",system:{...structuredClone(PRESETS.gun.system),onSidecar:true,mount:"turret",spaces:1}};
+  const scTurretDrop=vmOf(scDesign,[scTurretWeapon],{sys:{sidecarArmor:scArmor},mode:"edit",hoveredPreset:{name:"Heavy gun",type:"weapon",system:{...structuredClone(PRESETS.gun.system),spaces:2}}});
+  assert.deepEqual([poolOf(scTurretDrop,"sidecar").used,poolOf(scTurretDrop,"sidecarTurret").used,poolOf(scTurretDrop,"sidecarTurret").dropCompatibility.valid],[0,1,false]);
+  const scMagDrop=vmOf(scDesign,[{id:"sb1",name:"Gear",type:"component",system:{kind:"computer",onSidecar:true,spaces:1,weight:20}}],{sys:{sidecarArmor:scArmor},mode:"edit",hoveredPreset:{name:"MG+mag",type:"weapon",system:{...structuredClone(PRESETS.gun.system),spaces:1,magazines:[{id:"m1",ammunition:{value:10,max:10}}]}}});
+  assert.equal(poolOf(scMagDrop,"sidecarTurret").dropCompatibility.valid,false);
+});
+
 test("availableTo export from obstacle-carrying enforces GM, hidden, visibility and ownership",()=>{
   const makeRegion=source=>({hidden:Boolean(source.hidden),toObject:()=>source,testUserPermission:(user,lvl)=>Boolean(source.testObs?.[user?.id]&&lvl==="OBSERVER")});
   const player={id:"u1",isGM:false},gm={id:"gm",isGM:true};

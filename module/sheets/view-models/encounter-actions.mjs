@@ -12,6 +12,7 @@ import {boatMaxDeceleration,isWaterBody,isWatercraftFrame} from "../../rules/boa
 import {afloat} from "../../rules/amphibious.mjs";
 import {CYCLE_PUSH_SPEED} from "../../rules/cycles-trikes.mjs";
 import {phaseStamp} from "../../rules/hazards.mjs";
+import {controllerId} from "../../rules/substitute-driver.mjs";
 import {validateEncounterRules,validateRulesContext} from "../../rules/profiles.mjs";
 
 const EPS=1e-8;
@@ -378,7 +379,8 @@ export function encounterActionDescriptors({
   let slot=1;
 
   if(isVehicle) {
-    const driver=crewActors.find(c=>c?.id===system.crew?.find(m=>m.role==="driver")?.actorId)??actingCrew;
+    const activeControllerId=controllerId(system);
+    const driver=activeControllerId?(crewActors.find(c=>(c?.id??c?._id)===activeControllerId)??null):null;
     const speedBlock=vehicleSpeedBlocker({vehicle:system,items,driver,vehicleUuid:actor.uuid,state});
     const accelBlock=speedBlock?null:vehicleAccelerationBlocker({vehicle:system,items});
     const moveBlock=vehicleMoveBlocker({vehicle:system,state});
@@ -409,7 +411,7 @@ export function encounterActionDescriptors({
     const ultraSlow=isOversizedBody(body)&&Math.abs(speed)===2.5;
     const pivotAllowance=projectParticipantMovement(actor,state).allowance;
     const steeringBlock=vehicleManeuverBlocker({
-      vehicle:{...system,speed:50,turnState:{...localState,spent:0,maneuvered:false}},
+      vehicle:{...system,speed:50,turnState:{...localState,spent:0,maneuvered:false,heli:null}},
       items,driver,vehicleUuid:actor.uuid,state
     });
     let pivotBudgetBlock=null;
