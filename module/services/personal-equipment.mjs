@@ -4,6 +4,9 @@ import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {isAvCrossbow,isFireBomb} from "../rules/dueltrack-weapons.mjs";
 import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
+import {characterUsesWeightEncumbrance} from "./weight-encumbrance.mjs";
+import {evaluateWeightLoadout} from "../rules/weight-encumbrance.mjs";
+import {characterSkill} from "../rules/characters.mjs";
 import {personalLoad,personalClip,personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {grenadeFuseConfig,GRENADE_RADIO_TRIGGER_SOURCE} from "../rules/grenades.mjs";
 import {RADIO_SOURCE} from "../rules/radio-control.mjs";
@@ -85,7 +88,12 @@ export async function personalEquipment(actor,action,payload,state,user) {
     if(preset.system.vestArmored&&!armoredVestCompatible(actor.system))throw new Error("An armored vest cannot be worn over heavy or impact body armor.");
     preset.system.wearMode="worn";preset.system.ge=preset.system.kind==="diverSled"?(["surface","diving"].includes(actor.system.waterExposure?.mode)?2:6):["personalBackpack","personalSwimFins"].includes(preset.system.kind)?0:3;
   }
-  if(personalLoad([...actor.items.contents,preset],personalCarryLimit(actor.system))>personalCarryLimit(actor.system))throw new Error(`This loadout exceeds the ${personalCarryLimit(actor.system)===6?"six":5}-GE carrying limit.`);
+  if(characterUsesWeightEncumbrance(actor.system)) {
+    const check=evaluateWeightLoadout([...actor.items.contents,preset],{bodybuildingLevel:characterSkill(actor.system,"bodybuilding")});
+    if(!check.valid)throw new Error(check.issues[0]);
+  } else if(personalLoad([...actor.items.contents,preset],personalCarryLimit(actor.system))>personalCarryLimit(actor.system)) {
+    throw new Error(`This loadout exceeds the ${personalCarryLimit(actor.system)===6?"six":5}-GE carrying limit.`);
+  }
   const price=personalLoadedPrice(preset);
   if(action==="buyPersonal")await chargeCampaign(actor,{cost:price,kind:"personalPurchase",name:preset.name,insufficient:`Insufficient campaign funds; loaded cost is $${price}.`});
   await addPersonItem(actor,preset,action==="buyPersonal"?price:0);return `${actor.name}: ${preset.name} added${action==="buyPersonal"?` for $${price}`:" during loadout setup"}.`;

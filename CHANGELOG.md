@@ -2,6 +2,23 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Compendium clones and optional weight-based encumbrance (`#27`):
+  - **Clone bank & memory storage (Compendium pp. 43–44):** gated behind
+    `compendium-2e-1990`; `cloneService` tracks growing clones ($10,000,
+    1 month, monotonic unique IDs), first programming ($1,000), monthly
+    reprogramming ($3,000), unprogrammed upkeep ($1,000/month with memory
+    blanking after >1 month), permanent memory storage units ($25,000; 800 lb /
+    6 spaces cargo), dead-body readability checks (unburned, ≤10 hits, ≤24h or
+    ≤168h if frozen within 24h), body transport fees (≥$5,000), and GM-confirmed
+    clone activation with skill rollback or full-memory dead-body transfer.
+  - **Optional weight-based encumbrance (Compendium p. 49):** gated behind
+    `compendium-2e-1990` plus explicit opt-in (`alternateEncumbrance` world
+    choice setting `"ge"`/`"weight"`, default `"ge"`, or per-character
+    `setEncumbranceMode`), with printed item weights, hand/holster/sling/
+    backpack/vest limits enforced in `personalEquipment`, Bodybuilding lifting
+    shifts, speed penalties (−1 to −4 squares, 121–200 lb every-other-turn rest),
+    and body-weight percentage swimming encumbrance.
+
 - Compendium combat and physical skills (Compendium 2e 1990, pp. 40–42; `#27`):
   gated behind `compendium-2e-1990`, adding `Acrobatics` (enemy to-hit penalty
   `−⌊level/2⌋` against conscious on-foot targets, `1d6−4` stunt injury when

@@ -229,6 +229,46 @@
       {{#if gm}}<div class="ba-controls" data-glider-turbulence><label>Overhead helicopter<select data-input="turbulenceHeliBody"><option value="heliSmall">Small helicopter</option><option value="heliStandard">Standard helicopter</option><option value="heliTransport">Transport helicopter</option><option value="heliOneMan">One-seat helicopter</option></select></label><label>Helicopter altitude (inches)<input type="number" min="0" step="0.25" value="11" data-input="turbulenceHeliAltitude"></label><button type="button" data-action="gliderTurbulence">Apply helicopter turbulence (D6)</button></div>{{/if}}{{/if}}
     </section>{{/if}}
     {{#if canLaunchHangGlider}}<section class="ba-panel" data-launch-glider><h2>Launch hang glider</h2><p>Launch from a cliff or building edge at least 50 feet (about 3.5 inches) high. Gliders fly at 20 mph average (HC 2), stall at 15 mph, and perform Veer and Drift maneuvers only.</p><div class="ba-controls">{{#if gm}}<label>Launch height override (feet, blank uses token elevation)<input type="number" min="0" step="5" value="" data-input="gliderLaunchFeet"></label>{{/if}}<label>Heading (°)<input type="number" step="15" value="0" data-input="gliderLaunchHeading"></label><button type="button" data-action="launchHangGlider">Launch hang glider</button></div></section>{{/if}}
+    {{#if weightEncumbrance}}
+    <section class="ba-panel" data-weight-encumbrance>
+      <h2>Weight-based encumbrance (optional)</h2>
+      <p>Mode: {{#if weightEncumbrance.active}}Weight-based · Total carried: {{weightEncumbrance.totalWeightLbs}} lb (effective {{weightEncumbrance.effectiveWeightLbs}} lb after +{{weightEncumbrance.extraCarryLbs}} lb Bodybuilding) · Speed penalty: −{{weightEncumbrance.penaltyMph}} mph{{#if weightEncumbrance.restEveryOtherTurn}} · Rest every other turn{{/if}}{{else}}Standard GE (Classic){{/if}}.</p>
+      {{#if weightEncumbrance.issues.length}}<ul data-weight-issues>{{#each weightEncumbrance.issues}}<li>{{this}}</li>{{/each}}</ul>{{/if}}
+      {{#unless encounterActive}}
+      <div class="ba-buttons">
+        <button type="button" data-action="setEncumbranceMode" data-mode="ge">Use standard GE</button>
+        <button type="button" data-action="setEncumbranceMode" data-mode="weight">Use weight-based encumbrance</button>
+      </div>
+      {{/unless}}
+    </section>
+    {{/if}}
+    {{#if cloneServicePanel}}
+    <section class="ba-panel" data-clone-service>
+      <h2>Clone bank &amp; memory storage</h2>
+      <p>Stored clones: {{cloneServicePanel.clones.length}} · Permanent memory unit: {{#if cloneServicePanel.hasMemoryUnit}}recorded (#{{cloneServicePanel.memoryUpdates}}){{else}}none{{/if}} · Prior revivals: {{cloneServicePanel.revivals}}.</p>
+      {{#if cloneServicePanel.clones.length}}
+      <ul class="ba-list">{{#each cloneServicePanel.clones}}<li><span>{{label}}</span>{{#unless ../encounterActive}}<button type="button" data-action="cloneService" data-job="monthly" data-clone-id="{{id}}" data-monthly-action="growTick">Finish month growth</button><button type="button" data-action="cloneService" data-job="monthly" data-clone-id="{{id}}" data-monthly-action="firstProgram">First program ($1,000)</button><button type="button" data-action="cloneService" data-job="monthly" data-clone-id="{{id}}" data-monthly-action="reprogram">Monthly reprogram ($3,000)</button><button type="button" data-action="cloneService" data-job="monthly" data-clone-id="{{id}}" data-monthly-action="upkeep">Upkeep ($1,000)</button><button type="button" data-action="cloneService" data-job="monthly" data-clone-id="{{id}}" data-monthly-action="forfeit">Forfeit</button>{{/unless}}</li>{{/each}}</ul>
+      {{/if}}
+      {{#unless encounterActive}}
+      <div class="ba-controls">
+        <button type="button" data-action="cloneService" data-job="grow">Grow new clone ($10,000)</button>
+        <button type="button" data-action="cloneService" data-job="programMemoryUnit">Program memory unit ($25,000)</button>
+      </div>
+      {{#if gm}}{{#if cloneServicePanel.canRevive}}
+      <div class="ba-controls" data-clone-revive>
+        <label>Clone ID<select data-input="cloneId">{{#each cloneServicePanel.clones}}<option value="{{id}}">{{id}}</option>{{/each}}</select></label>
+        <label>Memory source<select data-input="cloneReviveSource"><option value="programmedClone">Programmed clone ($0, rollback)</option><option value="memoryUnit">Memory unit ($5,000, rollback)</option><option value="body">Dead body ($5,000+, full memory)</option></select></label>
+        <label>Hours since death<input type="number" min="0" step="1" value="1" data-input="cloneBodyHours"></label>
+        <label>Body damage<input type="number" min="0" step="1" value="3" data-input="cloneBodyDamage"></label>
+        <label><input type="checkbox" data-input="cloneBodyFrozen"> Frozen within 24h</label>
+        <label><input type="checkbox" data-input="cloneBodyBurned"> Burned</label>
+        <label>Transport fee ($)<input type="number" min="0" step="500" value="0" data-input="cloneTransportFee"></label>
+        <button type="button" data-action="cloneService" data-job="revive">Activate clone &amp; revive</button>
+      </div>
+      {{/if}}{{/if}}
+      {{/unless}}
+    </section>
+    {{/if}}
     {{/if}}
     {{#if vehicle}}
     <section class="ba-panel"><h2>Encounter</h2>

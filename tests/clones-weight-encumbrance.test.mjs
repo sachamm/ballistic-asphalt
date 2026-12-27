@@ -1,0 +1,206 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Compendium, second edition (1990), pp. 43-44 & 49: clones & memory storage,
+// and optional weight-based encumbrance (#27).
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {
+  CLONE_GROW_COST,CLONE_FIRST_PROGRAM_COST,CLONE_REPROGRAM_COST,CLONE_UPKEEP_COST,
+  MEMORY_UNIT_PROGRAM_COST,CLONE_READ_COST,
+  bodyReadable,planGrowClone,planCloneMonthlyAction,planProgramMemoryUnit,planCloneRevival
+} from "../module/rules/clones.mjs";
+import {
+  itemWeightLbs,itemCarryClass,weightSpeedPenalty,evaluateWeightLoadout
+} from "../module/rules/weight-encumbrance.mjs";
+import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
+import {publicationSettingKey} from "../module/rules/publications.mjs";
+import {fundsBalance} from "../module/rules/funds-ledger.mjs";
+import {characterSwimProfile} from "../module/services/aquatic-gear.mjs";
+import {WEIGHT_ENCUMBRANCE_SETTING} from "../module/services/weight-encumbrance.mjs";
+import {reopened} from "./support/data-model.mjs";
+import {resetGameplay,scene,driver,token,command} from "./support/gameplay-fixture.mjs";
+
+const COMP="compendium-2e-1990";
+const allow=(...books)=>{
+  const set=new Set(books.length?books:[COMP]);
+  const get=game.settings.get;
+  game.settings.get=(scope,key)=>[...set].some(id=>key===publicationSettingKey(id))?true:get(scope,key);
+};
+const funded=(dollars,skills=[])=>({general:10,fundsBase:dollars,ledger:{},ledgerVersion:1,prestige:0,months:12,skillPoints:[],skills,log:[]});
+
+beforeEach(resetGameplay);
+
+test("Clone bank & memory storage: fees, monthly updates, body readability, rollback and body revival (pp. 43-44)",async()=>{
+  assert.deepEqual([CLONE_GROW_COST,CLONE_FIRST_PROGRAM_COST,CLONE_REPROGRAM_COST,CLONE_UPKEEP_COST,MEMORY_UNIT_PROGRAM_COST,CLONE_READ_COST],[10000,1000,3000,1000,25000,5000]);
+  assert.equal(bodyReadable({burned:true,damageTaken:3,hoursSinceDeath:1}).readable,false);
+  assert.equal(bodyReadable({burned:false,damageTaken:11,hoursSinceDeath:1}).readable,false);
+  assert.equal(bodyReadable({burned:false,damageTaken:10,hoursSinceDeath:24}).readable,true);
+  assert.equal(bodyReadable({burned:false,damageTaken:10,hoursSinceDeath:25,frozenWithin24h:false}).readable,false);
+  assert.equal(bodyReadable({burned:false,damageTaken:10,hoursSinceDeath:168,frozenWithin24h:true}).readable,true);
+  assert.equal(bodyReadable({burned:false,damageTaken:10,hoursSinceDeath:169,frozenWithin24h:true}).readable,false);
+
+  // Pure lifecycle: grow -> mature -> first program -> upkeep wipes after 2 months -> memory unit -> revival
+  const g=planGrowClone({},{id:"c1"});
+  const m=planCloneMonthlyAction(g.record,{cloneId:"c1",action:"growTick"});
+  assert.equal(m.matured,true);
+  const snap={driving:1,gunnery:0,mechanic:-1,general:5,skills:[],skillPoints:[],healthMax:3};
+  const p=planCloneMonthlyAction(m.record,{cloneId:"c1",action:"firstProgram",snapshot:snap});
+  assert.equal(p.cost,1000);
+  const u1=planCloneMonthlyAction(p.record,{cloneId:"c1",action:"upkeep"});
+  assert.equal(u1.wiped,false);
+  const u2=planCloneMonthlyAction(u1.record,{cloneId:"c1",action:"upkeep"});
+  assert.equal(u2.wiped,true,"memory goes blank after >1 month without reprogramming");
+  const mu=planProgramMemoryUnit(u2.record,{snapshot:snap});
+  assert.equal(mu.cost,25000);
+  const rev=planCloneRevival(mu.record,{cloneId:"c1",source:"memoryUnit"});
+  assert.equal(rev.cost,5000);
+  assert.equal(rev.rollback,true);
+
+  // Service workflow gated behind Compendium
+  const citizen=driver("Citizen");
+  citizen.system.driving=1;
+  citizen.system.campaign=funded(60000,[{key:"handgunner",level:1}]);
+  game.actors.push(citizen);
+  await assert.rejects(command("cloneService",citizen,{job:"grow"}),/which this world does not allow/);
+
+  allow();
+  assert.match(await command("cloneService",citizen,{job:"grow",cloneId:"alpha"}),/\$10000/);
+  assert.equal(fundsBalance(citizen.system.campaign),50000);
+  await command("cloneService",citizen,{job:"monthly",cloneId:"alpha",monthlyAction:"growTick"});
+  await command("cloneService",citizen,{job:"monthly",cloneId:"alpha",monthlyAction:"firstProgram"});
+  assert.equal(fundsBalance(citizen.system.campaign),49000);
+
+  // Advance skill AFTER programming, then die and revive from programmed clone -> skills roll back!
+  citizen.system.driving=2;
+  citizen.system.health.value=-1;
+  citizen.system.medical={dead:true};
+  const revived=await command("cloneService",citizen,{job:"revive",cloneId:"alpha",source:"programmedClone"});
+  assert.match(revived,/rolled back to last backup/);
+  assert.equal(citizen.system.driving,1,"driving skill rolled back to backup snapshot");
+  assert.equal(citizen.system.health.value,3,"revived at full DP");
+  assert.equal(citizen.system.medical.dead,false);
+  assert.equal(citizen.system.clone.clones.length,0);
+
+  // Second clone: revive from fresh dead body with $5,000 read + $5,000 transport -> keeps current skills
+  citizen.system.driving=3;
+  await command("cloneService",citizen,{job:"grow",cloneId:"beta"});
+  await command("cloneService",citizen,{job:"monthly",cloneId:"beta",monthlyAction:"growTick"});
+  citizen.system.health.value=-2;
+  citizen.system.medical={dead:true};
+  await assert.rejects(command("cloneService",citizen,{job:"revive",cloneId:"beta",source:"body",burned:true}),/burned/);
+  const bodyRev=await command("cloneService",citizen,{job:"revive",cloneId:"beta",source:"body",damageTaken:6,hoursSinceDeath:12,transportFee:5000});
+  assert.match(bodyRev,/all memories and skills retained/);
+  assert.equal(citizen.system.driving,3,"body transfer retained skill gains");
+  assert.equal(fundsBalance(citizen.system.campaign),29000); // 49k - 10k grow - 10k (5k read + 5k transport)
+
+  // Monotonic auto-IDs after forfeit & duplicate ID refusal, plus memory-unit revival through service
+  await command("recordCampaign",citizen,{kind:"funds",amount:50000,note:"Backup funds"});
+  await command("cloneService",citizen,{job:"grow"});
+  await command("cloneService",citizen,{job:"grow"});
+  const [firstAuto,secondAuto]=citizen.system.clone.clones.map(c=>c.id);
+  await command("cloneService",citizen,{job:"monthly",cloneId:firstAuto,monthlyAction:"forfeit"});
+  await command("cloneService",citizen,{job:"grow"}); // monotonic next ID, never duplicates secondAuto!
+  const thirdAuto=citizen.system.clone.clones.find(c=>c.id!==secondAuto)?.id;
+  assert.ok(thirdAuto&&thirdAuto!==firstAuto&&thirdAuto!==secondAuto);
+  await assert.rejects(command("cloneService",citizen,{job:"grow",cloneId:secondAuto}),/already exists/);
+  await command("cloneService",citizen,{job:"programMemoryUnit"});
+  await command("cloneService",citizen,{job:"monthly",cloneId:thirdAuto,monthlyAction:"growTick"});
+  citizen.system.health.value=-2;
+  citizen.system.medical={dead:true,log:[]};
+  const memRevive=await command("cloneService",citizen,{job:"revive",cloneId:thirdAuto,source:"memoryUnit"});
+  assert.match(memRevive,/permanent memory storage unit.*\$5000/);
+  assert.equal(citizen.system.health.value,3);
+
+  // Schema round-trip preserves clone record and encumbranceMode
+  const savedSystem=await reopened("driver",citizen.system);
+  assert.equal(savedSystem.clone.revivals,3);
+  assert.equal(savedSystem.encumbranceMode,"ge");
+});
+
+test("Optional weight-based encumbrance: printed weights, Bodybuilding shift, speed penalties, rest every other turn, and swimming % (p. 49)",async()=>{
+  assert.equal(itemWeightLbs(PERSONAL_PRESETS.bodyArmor),10);
+  assert.equal(itemWeightLbs(PERSONAL_PRESETS.improvedArmor),25);
+  assert.equal(itemWeightLbs(PERSONAL_PRESETS.rifle),10);
+  assert.equal(itemWeightLbs(PERSONAL_PRESETS.heavyPistol),3);
+  assert.equal(itemWeightLbs(PERSONAL_PRESETS.medikit),50);
+  assert.equal(itemWeightLbs(PERSONAL_PRESETS.tools),40);
+  assert.equal(itemWeightLbs(PERSONAL_PRESETS.plastique),5);
+  assert.equal(itemWeightLbs(PERSONAL_PRESETS.backpack),5);
+  assert.equal(itemCarryClass(PERSONAL_PRESETS.rifle),"twoHanded");
+  assert.equal(itemCarryClass(PERSONAL_PRESETS.heavyPistol),"oneHanded");
+  assert.equal(itemCarryClass(PERSONAL_PRESETS.bodyArmor),"noHanded");
+  assert.equal(itemCarryClass(PERSONAL_PRESETS.backpack),"backpack");
+
+  // Speed penalty tiers (standard and Bodybuilding +4 -> +50 lb)
+  assert.equal(weightSpeedPenalty(20).penaltySquares,0);
+  assert.equal(weightSpeedPenalty(21).penaltySquares,1);
+  assert.equal(weightSpeedPenalty(41).penaltySquares,2);
+  assert.equal(weightSpeedPenalty(61).penaltySquares,3);
+  assert.deepEqual([weightSpeedPenalty(121).penaltySquares,weightSpeedPenalty(121).restEveryOtherTurn],[4,true]);
+  assert.equal(weightSpeedPenalty(201).overLimit,true);
+  assert.equal(weightSpeedPenalty(70,{bodybuildingLevel:4}).penaltySquares,0,"Bodybuilder +4 carries 70 lb unpenalized");
+  assert.equal(weightSpeedPenalty(95,{bodybuildingLevel:7}).penaltySquares,0,"Bodybuilder +7 carries 95 lb unpenalized");
+
+  // Hand & backpack validation
+  const twoRifles=evaluateWeightLoadout([PERSONAL_PRESETS.rifle,PERSONAL_PRESETS.shotgun]);
+  assert.equal(twoRifles.valid,false,"cannot hold two two-handed weapons without a sling");
+  const slung=evaluateWeightLoadout([PERSONAL_PRESETS.rifle,PERSONAL_PRESETS.shotgun],{slings:1});
+  assert.equal(slung.valid,true);
+  const drivingPack=evaluateWeightLoadout([structuredClone({...PERSONAL_PRESETS.backpack,system:{...PERSONAL_PRESETS.backpack.system,wearMode:"worn"}})],{driving:true,onCycle:false});
+  assert.equal(drivingPack.valid,false,"cannot wear backpack while driving a car");
+
+  // Classic-only refuses setEncumbranceMode
+  const porter=driver("Porter");
+  game.actors.push(porter);
+  await assert.rejects(command("setEncumbranceMode",porter,{mode:"weight"}),/which this world does not allow/);
+
+  // Enable Compendium and opt into weight mode: 40 lb Tools (-1 sq = -2.5 mph -> 10 mph)
+  allow();
+  await command("setupPersonal",porter,{preset:"tools"}); // 40 lb
+  assert.match(await command("setEncumbranceMode",porter,{mode:"weight"}),/40 lb, -2\.5 mph penalty/);
+  token(porter,200,200,0);
+  canvas.scene=scene;
+  await command("start");
+  const paceMsg=await command("pedestrianPace",porter,{pace:"run",speed:10});
+  assert.match(paceMsg,/10 mph \(-2\.5 mph weight encumbrance\)/);
+  await assert.rejects(command("pedestrianPace",porter,{pace:"run",speed:12.5}),/Running speed/);
+
+  // Swimming profile uses weight % when in weight mode (40 lb / 150 lb = 26.7% -> <=30% -> -5 mph!)
+  porter.system.campaign=funded(0,[{key:"swimming",level:2}]); // 5 mph base
+  const swim=characterSwimProfile(porter);
+  assert.equal(swim.weightMode,true);
+  assert.equal(swim.weightLbs,40);
+  assert.equal(swim.penalty,5);
+  assert.equal(swim.speed,0);
+
+  // Weight mode enforces hand/backpack/weight limits during personalEquipment setup!
+  await command("end");
+  await command("setEncumbranceMode",porter,{mode:"weight"});
+  // Porter already holds 1 two-handed item (tools, 40 lb) -> adding a second two-handed rifle is refused!
+  await assert.rejects(command("setupPersonal",porter,{preset:"rifle"}),/Ready hands can hold at most one two-handed item/);
+  // Legal 125 lb heavy loadout: tools (40, 2H) + portableMedikit worn (25, backpack) + improvedArmor (25, noHanded) + fireSuit (10, noHanded) + 25 lb grenades = 125 lb
+  await command("setupPersonal",porter,{preset:"portableMedikit",initialMode:"worn"}); // +25 -> 65 lb
+  await command("setupPersonal",porter,{preset:"improvedArmor"}); // +25 -> 90 lb
+  await command("setupPersonal",porter,{preset:"fireSuit"}); // +10 -> 100 lb
+  await command("setupPersonal",porter,{preset:"blastGrenade"});
+  porter.items.at(-1).system.quantity=30; // +30 -> 123 lb (121-200 lb: 2.5 mph, rest every other turn!)
+  await command("start");
+  await command("movePedestrian",porter,{dx:1,dy:0}); // Turn 1 phase 1 move succeeds
+  for(let i=0;i<5;i++)await command("next"); // advance to Turn 2
+  await assert.rejects(command("movePedestrian",porter,{dx:1,dy:0}),/resting every other turn/);
+  await command("end");
+  // Exceeding 200 lb solo limit is refused on setupPersonal AND on live movement if pushed past 200 lb
+  porter.items.push({id:"ballast",type:"equipment",name:"Ballast",system:{personal:true,kind:"personalArmor",weight:60,quantity:1,ge:0}}); // 183 lb total
+  await assert.rejects(command("setupPersonal",porter,{preset:"improvedArmor"}),/exceeds the solo 200-lb maximum/); // 183 + 25 = 208 lb
+  porter.items.push({id:"heavy1",type:"equipment",name:"Lead Block",system:{personal:true,kind:"personalArmor",weight:30,quantity:1,ge:0}}); // 213 lb > 200 lb
+  await command("start");
+  await assert.rejects(command("movePedestrian",porter,{dx:1,dy:0}),/exceeds the solo carrying limit/);
+  await command("end");
+
+  // World setting alternateEncumbrance="weight" also activates weight mode (and boolean true from wildcard mocks does NOT)
+  await command("setEncumbranceMode",porter,{mode:"ge"});
+  const prevGet=game.settings.get;
+  game.settings.get=(s,k)=>k===WEIGHT_ENCUMBRANCE_SETTING?true:prevGet(s,k);
+  assert.equal(characterSwimProfile(porter).weightMode,false);
+  game.settings.get=(s,k)=>k===WEIGHT_ENCUMBRANCE_SETTING?"weight":prevGet(s,k);
+  assert.equal(characterSwimProfile(porter).weightMode,true);
+});
