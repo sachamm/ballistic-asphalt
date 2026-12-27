@@ -162,7 +162,7 @@ import {tipBed,tipperEndTurn,placeTipperObstacle} from "./tipping-bed.mjs";
 import {BOAT_ACTIONS,boatAction,boatEndTurn,recordBoatMove,preserveBoatState,boatAccelerationRefusal,seaStateFireModifier,seaStateManeuverModifier} from "./boats.mjs";
 import {afloat,sailingBody,waterPerformance,waterSpeed} from "../rules/amphibious.mjs";
 import {startHullChange,finishHullChange} from "./amphibious.mjs";
-import {isWaterBody,isBoatHull} from "../rules/boats.mjs";
+import {isWaterBody,isBoatHull,isWatercraftFrame} from "../rules/boats.mjs";
 import {DECOY_KIND,launchDecoy} from "../rules/torpedo-decoy.mjs";
 import {HOVER_ACTIONS,hoverAction,hoverEndTurn,preserveHoverState,hoverAccelerationRefusal,hoverManeuverModifier,hoverHandlingPenalty} from "./hovercraft.mjs";
 import {isHoverBody} from "../rules/hovercraft.mjs";
@@ -408,6 +408,8 @@ export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidec
     bedBoxMetal: hasBox ? Object.fromEntries(FACINGS.map(face => [face, boxArmor[face]?.metalMax ?? 0])) : {},
     sidecarPassenger: hasSidecar && Boolean(sc.passengerId),
     mountedSpaces: built ? weaponSpacesByFacing(actor.items.contents) : {},
+    mountedWatercraftGear: built && isWatercraftFrame(actor.system.design.body)
+      ? actor.items.contents.filter(item=>item.system.location!=="cargo").map(item=>({id:item.id,kind:item.system.kind,quantity:item.system.quantity??1})) : [],
     mountedAero: built ? aeroCounts(actor.items.contents) : {},
     mountedCutterRamplate: built && cutterWithRamplate(actor.items.contents),
     sidecarAttached: sidecarAttached ?? (hasSidecar && sc.attached !== false),

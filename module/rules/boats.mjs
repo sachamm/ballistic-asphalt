@@ -1202,7 +1202,7 @@ export function watercraftDesignerChoices(design = {}) {
   };
 }
 
-// Neutral equipment & torpedo presets for boats and personal watercraft (Compendium pp. 67-68, 78, 87).
+// Boat-hull equipment, torpedoes and amphibious conversions (Compendium pp. 67-68, 78, 87).
 // The catalogue filters marine fittings by host and publication.
 const boatComponent = (page, name, kind, cost, weight, spaces, dp, extras = {}) => Object.freeze({
   name,

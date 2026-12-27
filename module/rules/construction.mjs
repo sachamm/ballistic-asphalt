@@ -335,7 +335,13 @@ export function construction(options) {
   const {fittings,errors}=sharedHardware(options.items??[]);
   const fittedCraft=(options.items??[]).map(i=>i.system??i).filter(d=>d.location!=="cargo");
   if(fittedCraft.filter(d=>d.kind==="amphibiousMod").reduce((n,d)=>n+(d.quantity??1),0)>1)errors.push("Only one amphibious hull fits.");
-  for(const data of fittedCraft) {
+  for(const item of options.items??[]) {
+    const data=item.system??item;
+    if(data.location==="cargo")continue;
+    // Existing personal watercraft could carry these items before the catalogue
+    // had host filters. Keep counting the original load, never a new fitting.
+    if(isWatercraftFrame(options.body)&&["bilgePump","depthFinder","lifeRaft","seaAnchor","sonar"].includes(data.kind)&&
+      options.mountedWatercraftGear?.some(part=>part.id&&part.id===(item._id??item.id)&&part.kind===data.kind&&part.quantity>=(data.quantity??1)))continue;
     const reason=craftRefusal(data,{...options,body:options.body??"midsize"});
     if(reason)errors.push(reason);
   }

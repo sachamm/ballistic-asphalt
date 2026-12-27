@@ -135,6 +135,9 @@ test("the sheet offers published fittings only to matching hosts",async()=>{
   const boat=await choices();
   assert.ok(boat.has("torpedoDecoy")&&boat.has("standardTorpedo")&&boat.has("underwaterLaser"));
   assert.ok(!boat.has("oars")&&!boat.has("bomb"));
+  Object.assign(a.system.design,{body:"watercraftHeavy",plant:"boatMini"});
+  const personalCraft=await choices();
+  assert.ok(!personalCraft.has("sonar")&&!personalCraft.has("miniTorpedo")&&!personalCraft.has("bilgePump"));
   Object.assign(a.system.design,{body:"heliStandard",plant:"heliStandard"});
   const heli=await choices();
   assert.ok(heli.has("bombRack")&&heli.has("bombBay")&&heli.has("clusterBomb"));

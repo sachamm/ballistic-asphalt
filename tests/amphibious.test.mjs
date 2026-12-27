@@ -48,6 +48,21 @@ test("catalogue gates the full list at search and command time",async()=>{
   assert.equal(car.items.length,0);
 });
 
+test("old personal watercraft fittings retain mass and spaces without authorizing another install",async()=>{
+  Object.assign(car.system.design,{body:"watercraftHeavy",plant:"boatMini",wheels:0});
+  await command("build",car);
+  const before=designFor(car);
+  await car.createEmbeddedDocuments("Item",[structuredClone(BOAT_PRESETS.sonar)]);
+  const after=designFor(car);
+  assert.equal(after.valid,true,after.errors.join(" "));
+  assert.equal(after.weight,before.weight+BOAT_PRESETS.sonar.system.weight);
+  assert.equal(after.usedSpaces,before.usedSpaces+BOAT_PRESETS.sonar.system.spaces);
+  const proposal=designFor(car,[...car.items.map(item=>item.toObject()),BOAT_PRESETS.sonar]);
+  assert.ok(proposal.errors.includes("Fit marine equipment on a boat."));
+  await command("start",car);
+  await assert.rejects(command("boatBilgePump",car),/watercraft/i);
+});
+
 test("one full turn changes performance, preserves the chassis and returns to road handling",async()=>{
   assert.ok(amphibiousHost("trikeHeavy")&&!amphibiousHost("cycleHeavy")&&!amphibiousHost("yacht"));
   await fit("amphibiousConversion");

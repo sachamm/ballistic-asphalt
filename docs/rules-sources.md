@@ -16705,6 +16705,11 @@ speed. Losing the hull restores land handling at the phase boundary.
 Allow immediate retraction for shore service between encounters. Removing the conversion requires retracting it.
 
 Vehicle design and campaign purchases use the same catalogue filters.
+Following the hull-only accessories on pp. 67–68 and the separate
+personal watercraft rules on p. 68, keep the existing boat-hull limits
+on naval launches and tuning. Preserve previously installed accessories
+on built personal watercraft in the mass, space and cost totals without
+authorizing a new installation or opening boat-only controls.
 A decoy requires Compendium boats and the 2039 Update. The fixed
 positions are aft for decoys and underneath for bombs. The underwater
 laser entry includes the tuning cost. The personal list owns sled purchases.
