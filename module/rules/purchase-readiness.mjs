@@ -19,6 +19,9 @@ import {Refusal,refuse,requireFunds,portableShop,mechanicCanAttempt} from "./ser
 import {PRESETS} from "../data/equipment.mjs";
 import {requireAllowedPreset} from "./publications.mjs";
 import {vehiclePurchaseMounts} from "./turrets.mjs";
+import {burnedWreckRefusal} from "./burned-wreck.mjs";
+import {damagedPurchase} from "./inventory-sale.mjs";
+import {DUELTRACK} from "./engine-repair.mjs";
 
 export const PURCHASE_KINDS=Object.freeze(["weapon","accessory"]);
 const plain=item=>item?.toObject?.()??item;
@@ -29,6 +32,7 @@ function contextChecks({vehicle,user,active,system,items,mechanic,tools}) {
   const notOwner=refitRefusal(vehicle,user);if(notOwner)refuse(notOwner);
   if(active)refuse("Purchase and install campaign equipment between encounters.","Purchases resume once the encounter ends.");
   if(!system.initialized)refuse("Complete the original design before purchasing campaign modifications.");
+  const wreck=burnedWreckRefusal(system,"refit");if(wreck)refuse(wreck);
   originalConstruction(system.design,system.originalConstruction,true);
   if(mechanic?.type!=="driver"||!conscious(mechanic.system))refuse("Choose a conscious mechanic.");
   const unowned=mechanicRefusal(mechanic,user);if(unowned)refuse(unowned);
@@ -73,12 +77,13 @@ function accessoryChecks({preset,corner,accessoryPart,accessoryQuote,allowed}) {
 // service's own `accessoryPart(payload)` and `accessoryQuote(part)`, so the
 // wheelguard position and accessory plan are prepared exactly as on purchase.
 // `allowed` is the world's set of publications; without one only the base publication is allowed.
-export function purchaseBlocker({kind,vehicle,user,active,preset,mount,sidecar,corner,tools,items=[],system,mechanic,designFor,accessoryPart,accessoryQuote,allowed}) {
+export function purchaseBlocker({kind,vehicle,user,active,preset,mount,sidecar,corner,dpLost,tools,items=[],system,mechanic,designFor,accessoryPart,accessoryQuote,allowed}) {
   // An unknown kind is a caller bug, not a refusal.
   choice(kind,PURCHASE_KINDS,"purchase kind");
   try{
     tools=contextChecks({vehicle,user,active,system,items,mechanic,tools});
-    const {part,quote}=kind==="weapon"?weaponChecks({preset,mount,sidecar,items,system,allowed}):accessoryChecks({preset,corner,accessoryPart,accessoryQuote,allowed});
+    const asked=kind==="weapon"?weaponChecks({preset,mount,sidecar,items,system,allowed}):accessoryChecks({preset,corner,accessoryPart,accessoryQuote,allowed});
+    const {part,quote}=damagedPurchase(asked.part,asked.quote,dpLost,{tankRepair:Boolean(allowed?.has?.(DUELTRACK))});
     stockChecks({part,quote,items,system,mechanic,tools,designFor});
     return null;
   }catch(error){
