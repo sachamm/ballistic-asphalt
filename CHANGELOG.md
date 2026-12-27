@@ -99,6 +99,15 @@
   fittings to design and campaign purchases. Diver sleds use the personal
   equipment list (#27, #28).
 
+- From Deluxe (1985) and Vehicle Guide 2 (1987), two books a GM can now allow
+  (`#27`):
+  - Optional critical hits (Deluxe p. 18): a 12 to hit goes past the armor, or
+    does double damage where there is none. Off by default.
+  - Light tire chains (Deluxe p. 32): $20 a tire, no weight, and no loss of
+    speed or handling.
+  - Luxury seats in a minibus (Deluxe p. 38), with or without Truck Stop.
+  - A body-freezing unit (Vehicle Guide 2 p. 56) carries one dead person.
+
 - Mounts and fittings from the 1990 Compendium (`#27`):
   - Metal hubs (p. 85): on a vehicle with metal armor, up to two points of
     metal on a wheel's outside.

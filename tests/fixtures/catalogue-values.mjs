@@ -473,6 +473,12 @@ export const VEHICLE_ENTRIES=[
     stealthCar:[6000,150,1,1],stealthCycle:[3000,75,1,1],
     tintedWindows:[500,0,0,1]
   }},
+  {publication:"deluxe-1985",page:32,rows:{
+    lightTireChains:[0,0,0,1]
+  }},
+  {publication:"vehicle-guide-2-1987",page:56,rows:{
+    bodyFreezer:[15000,150,4,8]
+  }},
   {publication:"catalog-from-hell-1992",page:15,rows:{
     heavyMine:[1500,250,4,3,7,"3d6",10,200,20],
     remoteHeavyMine:[1500,250,4,3,7,"3d6",10,200,20],

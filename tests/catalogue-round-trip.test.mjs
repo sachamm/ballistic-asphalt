@@ -67,7 +67,8 @@ const ON_THE_VAN={
   heavyShocks:[2400,30],        // $400 and 5 lb a tire
   heavyBrakes:[600,0],overdrive:[600,0], // $100 a wheel
   heavyTransmission:[2000,300], // body and chassis price
-  tireChains:[150,30]           // $25 and 5 lb a tire
+  tireChains:[150,30],          // $25 and 5 lb a tire
+  lightTireChains:[120,0]       // $20 a tire
 };
 // A launcher is sold empty: its grenades are chosen and paid for one by one.
 const loaded=(key,[cost,weight,spaces,,,,shots=0,shotCost=0,shotWeight=0])=>ON_THE_VAN[key]?[...ON_THE_VAN[key],spaces]
@@ -92,7 +93,7 @@ async function reopen(car) {
 }
 const serve=(car,pilot,operation,target)=>command("service",car,{operation,target,person:pilot.id,tools:"garage",tire:0});
 // The parts with more than one damage point that no repair chart row covers.
-const NO_REPAIR=["bilgePump","lifeRaft","sonar","skidStretcher","vehicularParachute","amphibiousConversion","radioBomb","rammingBomb","crewSeal","portableShopCase","armoredSearchlight","soundSystem","towBar","cargoRack","armoredCooler","armoredSmallCooler","smallSafe","largeSafe","ammoBox"];
+const NO_REPAIR=["bodyFreezer","bilgePump","lifeRaft","sonar","skidStretcher","vehicularParachute","amphibiousConversion","radioBomb","rammingBomb","crewSeal","portableShopCase","armoredSearchlight","soundSystem","towBar","cargoRack","armoredCooler","armoredSmallCooler","smallSafe","largeSafe","ammoBox"];
 // A field the catalogue leaves out is saved as nothing: zero, or an empty magazine.
 const numbers=system=>({cost:system.cost??0,weight:system.weight??0,spaces:system.spaces??0,durability:{...system.durability},toHit:system.toHit??0,damage:system.damage??"",ammunition:{...system.ammunition??{value:0,max:0}},ammoCost:system.ammoCost??0,ammoWeight:system.ammoWeight??0});
 
@@ -232,7 +233,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     assert.deepEqual(totals(car),crewed,`${key} taken off and refitted`);
     assert.deepEqual(numbers(car.items.at(-1).system),installed,`${key} Item refitted`);
   }
-  assert.deepEqual([repaired,refitted],[261,508]);
+  assert.deepEqual([repaired,refitted],[261,510]);
 });
 
 test("a retractable guard pair keeps its numbers through the same steps",async()=>{

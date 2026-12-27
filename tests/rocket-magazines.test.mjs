@@ -174,6 +174,18 @@ test("in play a cycle and a sidecar lose an empty magazine the same way",async()
     assert.equal(magazine.system.durability.value,left,report);
   }
 });
+test("in play an empty magazine in a sidecar's turret is lost when the armor over the turret is breached",async()=>{
+  for(const [aim,rounds,amount,left] of [[true,0,3,0],[false,0,3,0],[true,1,3,1],[true,0,2,2]]) {
+    resetGameplay();dice(7);
+    const p=driver("Rider"),b=vehicle("Cycle",p);game.actors.push(p,b);allow();
+    const magazine=await added(b,"mediumRocketMagazine1");
+    Object.assign(magazine.system,{mount:"turret",onSidecar:true});magazine.system.ammunition.value=rounds;
+    Object.assign(b.system,{design:{...b.system.design,body:"cycleHeavy",sidecar:"turretSidecar2"},sidecar:{attached:true,passengerId:"",side:"right"},sidecarArmor:{top:{value:2,max:2,metal:0,metalMax:0}}});
+    canvas.scene=scene;token(b,400,800,180);await command("start");
+    const report=String(await command("damage",b,{amount,side:"top",weapon:true,sidecar:true,turret:aim}));
+    assert.equal(magazine.system.durability.value,left,report);
+  }
+});
 test("in play a guided missile is launched from a magazine, one a turn",async()=>{
   const p=driver("Gunner"),q=driver("Target pilot"),a=vehicle("Shooter",p),b=vehicle("Target",q);game.actors.push(p,q,a,b);allow();
   const magazine=await added(a,"wireMissileMagazine2");

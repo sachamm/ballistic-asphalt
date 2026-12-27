@@ -13,6 +13,8 @@ import {blastLevels} from "../rules/field-levels.mjs";
 import {antiAircraftMissileItem,antiAircraftTargetToHit,ANTI_AIRCRAFT_BURST_RADIUS,portableFlamethrowerItem} from "../rules/anti-aircraft-pft.mjs";
 import {activeEscapeFlight,escapeTargetModifier} from "../rules/escape-gear.mjs";
 import {levelOf} from "./evening-out.mjs";
+import {criticalHit,criticalText,handCriticalDamage} from "../rules/critical-hits.mjs";
+import {criticalOn,isCritical} from "./critical-hits.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
 import {windShellClosed} from "../rules/wind-shell.mjs";
 import {isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
@@ -272,7 +274,7 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
       result=automaticHit?{hit:true}:attackResult({dice:(await roll("2d6")).total,toHit:toHit??data.toHit,modifiers,range:distance,maxRange:Math.min(20,data.maxRange??20)});
     }
     const structures=[];
-    let amount=0,damage,hit=null,extraHits=[],burstNote="",specialNote="";
+    let amount=0,damage,hit=null,extraHits=[],burstNote="",specialNote="",criticalNote="";
     if(!result.hit&&missPlan){
       const reports=[],half=explosiveRound(data);
       const radius=antiAircraftMissileItem(weapon)?ANTI_AIRCRAFT_BURST_RADIUS:half?EXPLOSIVE_ROUND_RADIUS:burstSpecification(data).radius;
@@ -316,9 +318,18 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
         raw=split.person;
       }
       amount=object?raw:opening&&raw<=0?0:personalDamage(raw,{target:diverted?"vehicle":person||roofTarget||rider?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect:data.vehicleEffect??"none",pointBlankStationary:automaticHit,antipersonnel:Boolean(data.antipersonnel)&&!rider&&!diverted,hollowPoint:Boolean(data.hollowPoint)&&!rider&&!diverted});
-      if(!object&&(amount>0||!opening&&(data.fireModifier??0)>0)&&!diverted){
+      // A critical hit can harm a vehicle that the weapon otherwise does nothing to (Deluxe 1985 p. 18).
+      const critical=!object&&!automaticHit&&!diverted&&(!opening||amount>0)&&isCritical(result,data);
+      if(!object&&(amount>0||critical||!opening&&(data.fireModifier??0)>0)&&!diverted){
         const hitSidecar = turretAimed===SIDECAR_TURRET||sidecarSplit&&wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
         hit={actorUuid:roofTarget??target.actor.uuid,...mountHit,weapon:true,handWeapon:true,antiVehicle:data.vehicleEffect==="full"||data.vehicleEffect==="half",side:part==="turret"?turretFace(target.actor.system.design.body,turretAimed):side,...(fromFront?{fromFront:true}:{}),tire,wheelDamage:tire!==undefined,turret:part==="turret",...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(aimedFoil?{foil:aimedFoil.id}:{}),...(chuteTarget?{chute:chuteTarget.id,chuteArea:areaEffectWeapon(data)}:{}),...(rackTarget?{rack:rackTarget.id,rackToken:target.uuid}:{}),...(stationTarget?{station:stationTarget.id,...(part==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(portableFlamethrowerItem(weapon)?{flamethrower:true}:{}),...(data.burst?{burst:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading};
+        if(critical) {
+          const effect=await criticalOn(hit,state,rider?game.actors.get(rider)??null:null),vehiclePart=!person&&!roofTarget&&!rider&&part!=="tire";
+          hit=criticalHit(hit,effect);
+          if(effect&&vehiclePart)hit.amount=handCriticalDamage({rolled:damage.total,effect,vehicleEffect:data.vehicleEffect??"none"});
+          amount=hit.amount;if(effect)criticalNote=`${criticalText(effect)}; `;
+          if(!amount&&!((data.fireModifier??0)>0))hit=null;
+        }
       }
     }
     if(result.hit&&diverted&&(amount>0||(data.fireModifier??0)>0)){
@@ -333,7 +344,7 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
       if(burst.reports.length)burstNote=` Burst: ${burst.reports.join("; ")}.`;
     }
     const rollText=result.guided?(result.beam?`guided 2d6 ${result.dice}${result.modifiers?.limpetBeacon?` +${result.modifiers.limpetBeacon} beacon`:""} vs ${result.required}: ${result.hit?"hit":"miss"}`:"no guidance beam: miss"):automaticHit?"automatic point-blank hit":`2d6 ${result.dice}, total ${result.total} vs ${result.required}: ${result.hit?"hit":"miss"}`;
-    return {structures,hit,extraHits,report:`${guideNote}${rollText}; modifiers ${JSON.stringify(modifiers)}; ${stunWeapon||needleWeapon?specialNote.trim():`${damage?`${data.doubleBarrel?2*barrels:data.damage} [${damage.dice.join(", ")}] = ${damage.total}; `:""}${amount} damage${object?" to the structure":" queued for phase end"}.${burstNote}`}`,missed:!result.hit};
+    return {structures,hit,extraHits,report:`${guideNote}${rollText}; modifiers ${JSON.stringify(modifiers)}; ${stunWeapon||needleWeapon?specialNote.trim():`${damage?`${data.doubleBarrel?2*barrels:data.damage} [${damage.dice.join(", ")}] = ${damage.total}; `:""}${criticalNote}${amount} damage${object?" to the structure":" queued for phase end"}.${burstNote}`}`,missed:!result.hit};
   };
   const {shot,carry}=planned,rolled=await strike(shot),carriedOn=rolled.missed&&carry&&!carry.none?await strike(carry):null;
   const latest=encounter();

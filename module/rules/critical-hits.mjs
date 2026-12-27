@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Critical hits, a variant rule (Deluxe, 1985, p. 18; issue #27), off unless the world turns it on. Pure helpers only;
+// our readings are in docs/rules-sources.md.
+import {workingPodOn} from "./weapon-pods.mjs";
+import {windShellClosed,windShellDP} from "./wind-shell.mjs";
+import {isCycleBody} from "./cycles-trikes.mjs";
+import {counterFace,facingSurface} from "./armor-locations.mjs";
+
+export const CRITICAL_HITS_SOURCE=Object.freeze({publication:"deluxe-1985",page:18});
+export const CRITICAL_HITS_SETTING="criticalHits";
+
+// The number the dice themselves had to show, all modifiers counted: 12 or more allows no critical hit, 2 or less
+// makes 11 and 12 critical, and anything between only a 12.
+export function criticalRoll({hit,dice,total,required}={}) {
+  if(hit!==true||!Number.isInteger(dice)||!Number.isFinite(required))return false;
+  const needed=required-((total??dice)-dice);
+  return needed<12&&dice>=(needed<=2?11:12);
+}
+// Weapons that lay or throw something that goes off by itself have no critical hits.
+export const criticalWeapon=data=>data?.kind!=="grenadeLauncher"&&data?.kind!=="projectedSpikes"&&!data?.training&&data?.targetingLaser!==true;
+
+const points=face=>Math.max(0,face?.value??0)+Math.max(0,face?.metal??0);
+// The armor at the place this hit strikes. Null for a part with armor of its own that has its own damage rules.
+// `open(side)`: whether that side's armor protects nothing now (an open shell, cargo opening or hatch).
+export function armorStruck(system,items,hit,open=()=>false) {
+  if(hit.tire!==undefined)return 0;
+  const part=[hit.searchlight,hit.rack,hit.station,hit.carrier,hit.foil,hit.chute,hit.directItemId].find(Boolean);
+  if(part) {
+    const armor=items.find(item=>item.id===part)?.system,own=(armor?.guardArmor?.value??0)+(armor?.guardMetal?.value??0);
+    return own>0?null:0;
+  }
+  if(hit.pintle)return null;
+  const side=hit.side??"front";
+  if(hit.sidecar)return points(system.sidecarArmor?.[side]);
+  if(hit.bedBox)return points(system.bedBoxArmor?.[counterFace(side)]);
+  if(hit.pod===true)return workingPodOn(items,facingSurface(side))?.system.guardArmor?.value??0;
+  if(isCycleBody(system.design.body)&&!hit.turret&&["left","right","top","underbody"].includes(side))return windShellClosed(system.design)?windShellDP(system.design):0;
+  return open(side)?0:points(system.armor?.[side]);
+}
+// What a critical hit does to a target with this much armor: "ignore" its armor, "double" the damage, or "" nothing.
+export const criticalEffect=armor=>armor===null?"":armor>0?"ignore":"double";
+// The hit with that effect on it. `ignoresArmor` is read where the damage is applied.
+export function criticalHit(hit,effect) {
+  if(!effect)return hit;
+  return effect==="double"?{...hit,amount:hit.amount*2,critical:effect}:{...hit,ignoresArmor:true,critical:effect};
+}
+// A hand weapon's damage to a vehicle's body on a critical hit. One that does full damage to vehicles follows the
+// ordinary rule. Any other does half its roll past armor and its full roll to a part without armor.
+export function handCriticalDamage({rolled,effect,vehicleEffect}) {
+  if(vehicleEffect==="full")return effect==="double"?rolled*2:rolled;
+  return effect==="double"?rolled:Math.floor(rolled/2);
+}
+export const criticalText=effect=>effect==="ignore"?"critical hit, armor ignored":effect==="double"?"critical hit, damage doubled":"";

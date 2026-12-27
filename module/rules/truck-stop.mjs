@@ -7,12 +7,15 @@
 //   base to-hit 13, spotter +1 per consecutive shot down to 6 stationary or 9 moving at 30 mph or less).
 // Pure helpers only: no Foundry globals.
 import {choice,finite,nonnegative} from "./validation.mjs";
-import {isOversizedBody,LUXURY_BUS_PASSENGER_SPACES,LUXURY_BUS_PASSENGER_WEIGHT,LUXURY_BUS_PASSENGER_COST} from "./oversized.mjs";
+import {isBusBody,isOversizedBody,LUXURY_BUS_PASSENGER_SPACES,LUXURY_BUS_PASSENGER_WEIGHT,LUXURY_BUS_PASSENGER_COST} from "./oversized.mjs";
 import {rechargeMinutes} from "./power-supply.mjs";
 import {vehicleFamily} from "./vehicles.mjs";
 
 export const TRUCK_STOP_PUBLICATION="truck-stop-1983";
 export const TRUCK_STOP_SOURCE=Object.freeze({publication:TRUCK_STOP_PUBLICATION});
+// Deluxe (1985) p. 38 gives a minibus the same seats at the same numbers, so either book opens them there.
+export const MINIBUS_LUXURY_SOURCE=Object.freeze({publication:"deluxe-1985",page:38});
+export const luxurySeatSources=body=>!isBusBody(body)?[]:body==="minibus"?[TRUCK_STOP_SOURCE,MINIBUS_LUXURY_SOURCE]:[TRUCK_STOP_SOURCE];
 export {LUXURY_BUS_PASSENGER_SPACES,LUXURY_BUS_PASSENGER_WEIGHT,LUXURY_BUS_PASSENGER_COST};
 
 // --- Sec. 10: Recharging prices by vehicle size ---

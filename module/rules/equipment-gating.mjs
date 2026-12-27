@@ -46,6 +46,8 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   configureLaserWeb: "Set a laser sensor location, weapons and mechanism positions",
   configureLink: "Explicit ordinary or smart weapon link configuration",
   configureSeat: "Safety seat occupant and harness configuration",
+  freezeBody: "Body put in a body-freezing unit",
+  thawBody: "Body taken out of a body-freezing unit",
   configureEjectionSeat: "Ejection seat occupant assignment",
   fireEjectionSeat: "Trigger ejection seat (unabortable 3-phase delay)",
   assignTurretGunner: "Gunner's turret occupant assignment",
@@ -102,6 +104,7 @@ const PASSIVE_COMPONENT_KINDS = new Set([
   "heavyBrakes",
   "heavyShocks",
   "tireChains",
+  "lightTireChains",
   "cargoRack",
   "heavyTransmission",
   "irSight",
@@ -222,6 +225,8 @@ function classifyPreset(presetId, preset) {
       readyActions = ["computerGunner"];
     } else if (kind === "atad") {
       readyActions = ["automaticTargeting"];
+    } else if (kind === "bodyFreezer") {
+      readyActions = ["freezeBody", "thawBody"];
     } else if (kind === "secondDriver") {
       readyActions = ["assignSecondDriver", "switchDriver"];
     } else if (kind === "iff") {

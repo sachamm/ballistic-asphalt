@@ -24,7 +24,7 @@ const VEHICLE={
   ...Object.fromEntries([1,2,3,4].map(n=>["sponson"+n,["Sponson turret mounts"]])),
   ramplate:["Ramplate"],decoyRamplate:["Fake ramplate"],precisionAimComputer:["Hi-res targeting computer"],singleComputer:["SWC"],precisionSingleComputer:["Hi-res","SWC"],
   neuralAim:["Cyberlink"],vehicleComputer:["Vehicular computer"],atadLaser:["Automatic target acquisition device","ATAD"],atadRadar:["Automatic target acquisition device","ATAD"],
-  secondDriver:["Extra driver controls"],iff:["Identification friend or foe","IFF"],irSight:["Infrared sighting system","IRSS"],gunnerTurret3:["Cupola"],gunnerPopup3:["Pop-up cupola"],laserTurret:["Zero-space turret"],laserPopup:["Zero-space pop-up turret"],
+  secondDriver:["Extra driver controls"],bodyFreezer:["Cryo unit"],iff:["Identification friend or foe","IFF"],irSight:["Infrared sighting system","IRSS"],gunnerTurret3:["Cupola"],gunnerPopup3:["Pop-up cupola"],laserTurret:["Zero-space turret"],laserPopup:["Zero-space pop-up turret"],
   rocketPlatform1:["Mini rocket platform"],rocketPlatform2:["Small rocket platform"],rocketPlatform3:["Large rocket platform"],
   capacitor:["Improved supercharger capacitor","ISC"],heavyShocks:["HD shocks"],heavyBrakes:["HD brakes"],paintWindshield:["No-paint windshield"],
   earthStation:["PES"],navigationUnit:["Computer navigator"],longRangeRadio:["LD radio"],vehicleCamera:["Vehicular camera"],largeVehicleCamera:["Vehicular camera"],

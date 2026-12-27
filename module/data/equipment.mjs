@@ -452,6 +452,10 @@ PRESETS.commLaser={name:"Communications laser",type:"weapon",flags:laserSource()
   system:{...PRESETS.targetingLaser.system,cost:1750,weight:125,commLaser:true,requiresPlant:true}};
 // Tire chains (Catalog from Hell p. 89): $25 and 5 lb a tire, priced by construction.
 PRESETS.tireChains = {name:"Tire chains",type:"component",flags:{"ballistic-asphalt":{source:{publication:HELL,page:89}}},system:{kind:"tireChains",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
+// Light tire chains (Deluxe 1985 p. 32): $20 a tire, no weight, priced by construction.
+PRESETS.lightTireChains = {name:"Light tire chains",type:"component",flags:{"ballistic-asphalt":{source:{publication:"deluxe-1985",page:32}}},system:{kind:"lightTireChains",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
+// Body-freezing unit (Vehicle Guide 2, 1987, p. 56): carries one dead person.
+PRESETS.bodyFreezer = {name:"Body-freezing unit",type:"component",flags:{"ballistic-asphalt":{source:{publication:"vehicle-guide-2-1987",page:56}}},system:{kind:"bodyFreezer",cost:15000,weight:150,spaces:4,durability:{value:8,max:8}}};
 // Cargo rack for a pickup (Catalog from Hell p. 79): eight cargo spaces outside the body, a target of its own.
 PRESETS.cargoRack = {name:"Pickup cargo rack",type:"component",flags:{"ballistic-asphalt":{source:{publication:HELL,page:79}}},system:{kind:"cargoRack",cost:150,weight:25,spaces:0,durability:{value:3,max:3}}};
 const hellSource = preset => { preset.flags["ballistic-asphalt"].source.publication = HELL; return preset; };

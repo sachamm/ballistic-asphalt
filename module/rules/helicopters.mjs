@@ -131,6 +131,7 @@ export const HELICOPTER_REFUSED_KINDS = Object.freeze({
   airdam: "Air dams cannot be fitted to a helicopter.",
   carTopCarrier: "A car-top carrier fits only a car.",
   tireChains: "Tire chains cannot be fitted to a helicopter.",
+  lightTireChains: "Tire chains cannot be fitted to a helicopter.",
   bilgePump: "Bilge pumps cannot be fitted to a helicopter.",
   depthFinder: "Depth finders cannot be fitted to a helicopter.",
   seaAnchor: "Sea anchors cannot be fitted to a helicopter."

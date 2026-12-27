@@ -11,7 +11,7 @@ import {itemChange,stepBase,stepDone,stepResult,stepUpdate} from "./component-hi
 export async function interceptCoat(actor,hit,state,progress) {
   const key="radarCoat";
   if(progress&&stepDone(actor,progress,key)!==undefined)return stepResult(progress,key)??null;
-  if(vehicleFamily(actor.system.design.body)!=="cycle"||!windShellClosed(actor.system.design)||!(hit.amount>0)||hit.softOnly||hit.rider||hit.tire!=null||hit.turret||hit.directItemId||
+  if(vehicleFamily(actor.system.design.body)!=="cycle"||!windShellClosed(actor.system.design)||!(hit.amount>0)||hit.ignoresArmor===true||hit.softOnly||hit.rider||hit.tire!=null||hit.turret||hit.directItemId||
     hit.sidecar||hit.rack||hit.station||hit.searchlight||hit.carrier||hit.interior||hit.pintle||hit.chute)return null;
   const read=a=>[coatOn(a.items.contents,hit.side)?.id??"",a.system.turnState?.fireEffects??[]],[id,effects]=read(actor);
   if(!id)return null;

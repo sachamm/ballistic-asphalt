@@ -112,6 +112,7 @@ export const HOVER_REFUSED_KINDS = Object.freeze({
   airdam: "Air dams cannot be fitted to a hovercraft.",
   carTopCarrier: "A car-top carrier fits only a car.",
   tireChains: "Tire chains cannot be fitted to a hovercraft.",
+  lightTireChains: "Tire chains cannot be fitted to a hovercraft.",
   wheelguard: "Wheel guards cannot be fitted to a hovercraft.",
   wheelHub: "Armored wheel hubs cannot be fitted to a hovercraft.",
   bilgePump: "Bilge pumps cannot be fitted to a hovercraft.",
