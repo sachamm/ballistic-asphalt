@@ -15,7 +15,7 @@ const write=(actor,plan)=>()=>actor.update({"system.power.value":plan.power.valu
 // `person`: whose firing action it is during an encounter; null between encounters.
 export async function switchPlant(actor,state,person,{refresh}) {
   if(actor.type!=="vehicle"||actor.system.destroyed||!actor.system.initialized)throw new Error("Choose a finished vehicle with two power plants.");
-  const {to,after,before}=planPlantSwitch(actor.system,actor.items.contents),turn=person?fireTurnKey(state):"";
+  const {to,after,before}=planPlantSwitch(actor.system,actor.items.contents,{service:!person}),turn=person?fireTurnKey(state):"";
   if(person&&person.system.lastFired===turn)throw new Error("This crew member has already acted this turn.");
   if(person)await startCrewOperation({name:"Power plant switch",start:write(actor,after),started:holds(actor,after),cancel:write(actor,before),idle:holds(actor,before),
     spend:()=>person.update({"system.lastFired":turn}),spent:()=>person.system.lastFired===turn});
@@ -37,12 +37,12 @@ export async function feedElectronics(actor,{on},state) {
   return `${actor.name}: lasers and other electronics draw on ${on?"the idle power plant first":"the running power plant"}.`;
 }
 
-export function secondPlantPanel(actor) {
+export function secondPlantPanel(actor,{active=false}={}) {
   const items=actor.items.contents,unit=secondPlant(items);
   if(!unit||!actor.system.initialized)return null;
   const running=runningPlant(items),idle=idlePlant(items);
   let refusal="";
-  try{planPlantSwitch(actor.system,items);}catch(error){refusal=error.message;}
+  try{planPlantSwitch(actor.system,items,{service:!active});}catch(error){refusal=error.message;}
   const row=(item,power)=>item?{label:labelOf(actor,item),charge:power.value,capacity:power.max,working:item.system.durability.value>0}:null;
   return {id:unit.id,running:row(running,actor.system.power),idle:row(idle,idle?.system.power),refusal,
     feeds:unit.system.feedsElectronics===true,feeding:Boolean(feedingPlant(items))};

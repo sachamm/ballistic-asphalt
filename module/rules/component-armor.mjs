@@ -3,6 +3,7 @@
 // from every direction before the part itself is harmed, so it works as extra DP for that part.
 // Pure helpers only.
 import {LINK_KINDS,weaponType} from "./equipment.mjs";
+import {plantItem} from "./second-plant.mjs";
 export const COMPONENT_ARMOR_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:85});
 // For each point of armor, for each space of the part it protects.
 export const COMPONENT_ARMOR_COST=5;
@@ -20,7 +21,7 @@ export const componentArmorLeft=data=>Math.min(points(data?.componentArmor?.valu
 // What its armor adds to a working part's DP. A destroyed part's armor protects nothing.
 export const componentArmorShield=data=>(data?.durability?.value??0)>0?componentArmorLeft(data):0;
 // The parts that can be armored here: an installed weapon or the power plant.
-export const componentArmorFits=item=>{const data=item.system??item;return (item.type==="weapon"||data.kind==="plant"&&!data.plantType)&&!data.pintle&&data.discharger!==true&&data.personal!==true;};
+export const componentArmorFits=item=>{const data=item.system??item;return (item.type==="weapon"||plantItem(item)&&!data.plantType)&&!data.pintle&&data.discharger!==true&&data.personal!==true;};
 
 const identity=item=>item.id??item._id;
 const record=item=>item.system??item;

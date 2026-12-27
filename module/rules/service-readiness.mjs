@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {plantItem,plantItemPrice} from "./second-plant.mjs";
+import {plantItem,plantItemPrice,plantServiceRefusal} from "./second-plant.mjs";
 import {fittedFeed,sharedReload} from "./shared-magazine.mjs";
 // Read-side explanation for the vehicle sheet's Campaign service command.
 // serviceBlocker runs the checks performService, inventoryService and
@@ -113,6 +113,7 @@ function inventoryChecks({operation,target,tire:tireIndex,items,system,mechanic,
     } else {
       difficulty=installationProcedure(stock).difficulty;
       {const full=stock.system.kind==="wheelguard"?guardPositionRefusal(system.design,items,stock.system.guardCorner):"";if(full)refuse(full);}
+      if(stock.system.kind==="plant"&&plantServiceRefusal(items))refuse(plantServiceRefusal(items));
       if(stock.system.kind==="plant"&&items.some(item=>item.system.kind==="plant"))refuse("Salvage the installed power unit first.");
       if(stock.system.kind==="plant"&&stock.system.durability.max-capacitorsCounted(stock)!==stats.plantOwnDP)refuse("The salvaged power unit does not match the design.");
       const proposed=designFor([...items.map(plain),seatedGuard(system.design,items,stock)]);
@@ -147,6 +148,7 @@ function componentChecks({action,target,items,system,mechanic,tools,venue="own",
   const guardLayer=guardTarget?choice(guardTarget[2],["plastic","metal"],"wheel guard armor layer"):null;
   if(guardTarget&&(!item||item.system.kind!=="wheelguard"||item.system.location==="cargo"))refuse("Choose installed wheel guard armor.");
   if(item?.system.guardFake&&["repair","juryRig"].includes(action))refuse("A decoy has nothing to repair; take it off and fit a new one.");
+  if(item&&plantItem(item)&&action==="salvage"&&plantServiceRefusal(items))refuse(plantServiceRefusal(items));
   if(armor&&action!=="repair")refuse("Armor supports repair only.");
   const guardResource=guardLayer==="metal"?"guardMetal":"guardArmor";
   const resource=guardTarget?item.system[guardResource]:facingArmor?facing.resource:item.system.durability;

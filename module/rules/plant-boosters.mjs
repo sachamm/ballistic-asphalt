@@ -46,6 +46,7 @@ export function cellsRefusal(system,items) {
   const {body,plant}=system.design;
   if(builtCells(system.design).extraCells||system.originalConstruction?.extraCells)return "The power plant already has extra power cells.";
   if(!["car","cycle","trike"].includes(vehicleFamily(body))||isOversizedBody(body)||isGasEngine(plant)||isHelicopterPlant(plant)||!electricPlant(items))return "Extra power cells fit only a car's, cycle's or trike's electric power plant.";
+  if(items.some(({system:data})=>data.plantType&&data.location!=="cargo"))return "A vehicle with a second power plant takes no extra power cells.";
   return electricPlant(items).system.durability.value>0?"":"Repair or replace the power plant first.";
 }
 export const boostedPower=(power,design)=>scaled(power,plantBoost(design).power);

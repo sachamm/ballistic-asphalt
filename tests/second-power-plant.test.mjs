@@ -9,7 +9,10 @@ import {PLANTS} from "../module/rules/power-plants.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {plantDependentLosses} from "../module/rules/equipment.mjs";
 import {electronicsDrain,electronicsPower} from "../module/rules/laser-reserve.mjs";
-import {plantGroups} from "../module/rules/second-plant.mjs";
+import {cellsRefusal} from "../module/rules/plant-boosters.mjs";
+import {serviceBlocker} from "../module/rules/service-readiness.mjs";
+import {plantPurchaseRequest} from "../module/services/purchases.mjs";
+import {planPlantSwitch,plantGroups,plantServiceRefusal} from "../module/rules/second-plant.mjs";
 import {secondPlantPanel} from "../module/services/second-plant.mjs";
 import {designFor} from "../module/services/gameplay.mjs";
 beforeEach(resetGameplay);
@@ -77,8 +80,13 @@ test("the backup runs when the vehicle's plant is destroyed, and a destroyed one
   assert.deepEqual(plantDependentLosses([...car.items.contents,{id:"x",type:"component",system:{requiresPlant:true,location:"equipment",durability:{value:1}}}]),[],"what needs a plant still has one");
   await command("switchPlant",car,{});
   assert.equal(other().system.kind,"plant");
-  await assert.rejects(command("switchPlant",car,{}),/destroyed/);
-  assert.match(secondPlantPanel(car).refusal,/destroyed/);
+  // It does not go back to a destroyed one in an encounter. In the garage it can, so that the wreck can be replaced.
+  assert.match(secondPlantPanel(car,{active:true}).refusal,/destroyed/);
+  assert.equal(secondPlantPanel(car).refusal,"");
+  await command("switchPlant",car,{});
+  assert.deepEqual([own().system.kind,plantServiceRefusal(car.items.contents)],["plant",""]);
+  other().system.durability.value=0;
+  assert.throws(()=>planPlantSwitch(car.system,car.items.contents,{service:true}),/destroyed/,"the second one never");
 });
 test("during an encounter the change is a firing action",async()=>{
   const {d,car,other}=await twin();
@@ -90,7 +98,7 @@ test("during an encounter the change is a firing action",async()=>{
   await assert.rejects(command("feedElectronics",car,{on:true}),/between encounters/);
 });
 test("the idle plant can feed the electronics, and never the wheels",async()=>{
-  const {car,other}=await twin();
+  const {car,own,other}=await twin();
   assert.equal(electronicsPower(car.system,car.items.contents),250);
   await command("feedElectronics",car,{on:true});
   assert.equal(electronicsPower(car.system,car.items.contents),400);
@@ -100,9 +108,22 @@ test("the idle plant can feed the electronics, and never the wheels",async()=>{
   await assert.rejects(command("service",car,{operation:"rechargeReserve",target:other().id}),/./,"it is not charged as a battery");
   other().system.durability.value=0;
   assert.equal(electronicsPower(car.system,car.items.contents),250,"a destroyed one feeds nothing");
+  other().system.durability.value=1;own().system.durability.value=0;car.system.power.value=0;
+  assert.equal(electronicsPower(car.system,car.items.contents),150,"it goes on when the running one is destroyed");
+  // After changing over the vehicle's own plant is the one that feeds.
+  own().system.durability.value=10;car.system.power.value=60;
+  await command("switchPlant",car,{});
+  assert.equal(electronicsPower(car.system,car.items.contents),150+60);
 });
 test("either plant is taken out only while the vehicle's own is running",async()=>{
   const {d,car,own,other}=await twin();
   await command("switchPlant",car,{});
   for(const item of [own(),other()])await assert.rejects(command("service",car,{operation:"salvage",target:item.id,person:d.id,tools:"garage",tire:0}),/Switch back/);
+  assert.throws(()=>plantPurchaseRequest(car,{}),/Switch back/);
+  d.system.mechanic=3;
+  const blocked=()=>serviceBlocker({vehicle:car,user:game.user,active:false,operation:"salvage",target:own().id,tire:0,tools:"garage",items:car.items.contents,system:car.system,mechanic:d,designFor:()=>designFor(car),publications:new Set()});
+  assert.match(blocked().reason,/Switch back/);
+  await command("switchPlant",car,{});
+  assert.doesNotMatch(blocked()?.reason??"",/Switch back/);
+  assert.match(cellsRefusal(car.system,car.items.contents),/second power plant/);
 });

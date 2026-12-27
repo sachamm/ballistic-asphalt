@@ -17,7 +17,7 @@ const id=item=>item.id??item._id;
 export const reserveOrder=(a,b)=>id(a)<id(b)?-1:id(a)>id(b)?1:0;
 export const workingReserves=(vehicle,items)=>{
   const feeding=feedingPlant(items),fitted=items.filter(item=>item===feeding||installed(item)&&item.system.durability?.value>0);
-  if(!fitted.length||isGasEngine(vehicle.design?.plant)||gasEngineOf(items)||!installedWorking(items,"plant"))return [];
+  if(!fitted.length||isGasEngine(vehicle.design?.plant)||gasEngineOf(items)||!installedWorking(items,"plant")&&!installedWorking(items,IDLE_PLANT))return [];
   // Batteries first; the idle plant gives what they cannot.
   return fitted.sort((a,b)=>idle(a)-idle(b)||reserveOrder(a,b));
 };

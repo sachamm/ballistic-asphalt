@@ -17232,7 +17232,8 @@ weighs 200 lb more and takes 4 more spaces, all of them cargo spaces. The rules 
 - A part that needs a working power plant keeps working while either plant does.
 - Only the running plant is recharged and gives the vehicle its range. Change over to charge the other.
 - While the running plant is drowned out, the vehicle cannot change over.
-- A mechanic takes either plant out only while the vehicle's own is running, because the design names that one.
+- A mechanic takes either plant out only while the vehicle's own is running, because the design names that one. Between
+  encounters the vehicle can change back to its own plant even when that is destroyed, so that it can be replaced.
 - One second plant is the limit. It does not go with a gas engine, extra or high-output power cells, or acceleration
   capacitors, whose prices and effects are all set for one plant.
 

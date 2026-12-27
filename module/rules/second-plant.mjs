@@ -63,11 +63,12 @@ export function feedingPlant(items) {
   return second&&idle&&data(second).feedsElectronics===true&&data(idle).durability?.value>0?idle:null;
 }
 
-// Changing over: the idle plant runs on its own charge and the other keeps what it had left.
-export function planPlantSwitch(system,items) {
+// Changing over: the idle plant runs on its own charge and the other keeps what it had left. `service`: between
+// encounters, when the vehicle's own plant can be put back even destroyed, so that it can be replaced.
+export function planPlantSwitch(system,items,{service=false}={}) {
   const from=runningPlant(items),to=idlePlant(items),second=secondPlant(items);
   if(!second||!from||!to)throw new Error("This vehicle does not have two power plants.");
-  if(data(to).durability.value<1)throw new Error("The other power plant is destroyed.");
+  if(data(to).durability.value<1&&!(service&&!secondPlantItem(to)))throw new Error("The other power plant is destroyed.");
   if(plantDrowned(from))throw new Error("Both power plants are drowned out until the vehicle's plant dries.");
   const charge=({value=0,max=0}={})=>({value:Math.max(0,value),max:Math.max(0,max)}),old=charge(system.power),next=charge(data(to).power);
   const side=(running,idle,power,held)=>({power,items:[{_id:idOf(running),"system.kind":"plant"},{_id:idOf(idle),"system.kind":IDLE_PLANT,"system.power.value":held.value,"system.power.max":held.max}]});

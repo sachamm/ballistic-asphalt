@@ -2571,8 +2571,8 @@ function hitInputs(actor,hit,state) {
   // Cargo hung on a cargo rack, or fallen off with it, is not inside the body (Catalog from Hell p. 79).
   // On a truck the cargo rides in the bed and the fuel tank sits in the cab, where it is hit as a car's cargo is.
   const cargo=actor.items.contents.filter(item=>truck?(bedHit?insideCargo(item):fuelTankItem(item)):insideCargo(item)||(fuelTankItem(item)&&!item.system.onSidecar)).map(component);
-  // The seal is an interior fitting in the crew section, never in a truck bed.
   cargo.push(...placed.cargo.map(component));
+  // The seal is an interior fitting in the crew section, never in a truck bed.
   const seal=!bedHit&&installed.find(sealFitted);
   if(seal)cargo.push(component(seal));
   if(!cargo.length&&(bedHit||designFor(actor).usedSpaces<designFor(actor).spaces))cargo.push({id:"empty:cargo",value:0});
