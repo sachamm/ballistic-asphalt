@@ -103,11 +103,15 @@ export function raceStep(race,positions,{turn,phase}) {
       // passed every checkpoint.
       if((entry.missed??0)>0)entry.missed-=1;
       else {entry.crossings-=1;if(course.length)entry.passed=entry.crossings>=1?course.length:0;}
+      // It is on the same lap again, and may reach the next checkpoint before the phase ends.
+      passCheckpoints(next,entry,from,at,part,1);
       reports.push(`${entry.name} crosses the line the wrong way`);continue;
     }
     if(entry.crossings>=1&&(entry.passed??0)<course.length) {
+      const {name}=course[entry.passed??0];
       entry.missed=(entry.missed??0)+1;
-      reports.push(`${entry.name} crosses the line without passing ${course[entry.passed??0].name}, so the lap does not count yet`);continue;
+      passCheckpoints(next,entry,from,at,part,1);
+      reports.push(`${entry.name} crosses the line without passing ${name}, so the lap does not count yet`);continue;
     }
     entry.crossings+=1;
     if(course.length){entry.passed=0;entry.missed=0;passCheckpoints(next,entry,from,at,part,1);}

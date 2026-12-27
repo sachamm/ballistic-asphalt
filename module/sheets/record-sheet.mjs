@@ -2594,10 +2594,10 @@ function recordSheet(Base) {
             feeds:feeds.map((feed,index)=>({value:feed.id,label:`${index?`Extra ${index}`:"Built-in"} (${feed.ammunition.value}/${feed.ammunition.max})`,selected:feed.id===(item.system.selectedMagazine??"")}))};
         }) ?? [],document.items?.contents??[],{inspector}),
         weaponsConcealed:vehicle&&weaponsConcealed(document.items?.contents,{inspector}),
-        // A race's line and lap count (issue #28): the GM starts one where the world allows Dueltrack.
+        // A race's line and lap count (issue #28): the GM starts one from a vehicle's or character's sheet (Classic p. 5).
         pursuit:vehicle&&game.user.isGM&&state.active?{ahead:PURSUIT_AHEAD,min:PURSUIT_CLEARANCE,max:PURSUIT_AHEAD_MAX}:null,
         luckRollHelpId:`${this.id}-luck-roll-help`,
-        race:raceView(state,document.uuid),raceSetup:game.user.isGM&&state.active&&!state.race?{checkpoints:Array.from({length:MAX_CHECKPOINTS},(_,index)=>({index,label:index+1})),lines:raceLineChoices(game.scenes?.get?.(encounterSceneId(state))??canvas.scene)}:null,
+        race:raceView(state,document.uuid),raceSetup:game.user.isGM&&state.active&&!state.race&&(vehicle||document.type==="driver")?{checkpoints:Array.from({length:MAX_CHECKPOINTS},(_,index)=>({index,label:index+1})),lines:raceLineChoices(game.scenes?.get?.(encounterSceneId(state))??canvas.scene)}:null,
         combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,buildingScenario:state.buildingScenario===true,firingWeatherChoices:Object.entries(FIRING_WEATHER).map(([value,label])=>({value,label,selected:value===(state.firingWeather??"clear")})),personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
         // A stopped hit's reason is read from the GM-only hit store (shown on the GM's sheet only).
         reconcileNotes:game.user.isGM&&Array.isArray(state.reconcile)?state.reconcile.filter(note=>typeof note?.id==="string"&&typeof note.text==="string").map(note=>{const detail=game.user?.isGM&&typeof note.hit==="string"&&note.stored!==false?stopDetails()[note.hit]:undefined;return typeof detail==="string"?{...note,text:`${note.text} ${detail}`}:note;}):[],

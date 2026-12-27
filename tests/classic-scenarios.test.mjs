@@ -62,6 +62,22 @@ test("a counted lap backed out of is counted again without another trip round",(
   assert.equal(correctLaps(one,"a","1",{turn:1,phase:1}).race.entries[0].passed,0);
 });
 
+test("a checkpoint reached later in the phase of an uncounted or undone crossing still counts",()=>{
+  // One checkpoint just past the line, passed right through within the phase.
+  const near={region:"near",name:"Near",points:[{x:0,y:3},{x:10,y:3},{x:10,y:3.2},{x:0,y:3.2}]};
+  const started=run(race({checkpoints:[near]}),[[at(5,6)],[at(5,4.5)],[at(12,4.5)],[at(12,6)],[at(5,6)]]).race;
+  assert.equal(started.entries[0].crossings,1);assert.equal(started.entries[0].passed??0,0);
+  const uncounted=run(started,[[at(5,2)]]);
+  assert.match(uncounted.said.at(-1),/without passing Near/);
+  assert.deepEqual([uncounted.race.entries[0].crossings,uncounted.race.entries[0].missed,uncounted.race.entries[0].passed],[1,1,1]);
+  // Backed over the line again, on the far side of a checkpoint behind it.
+  const behind={region:"behind",name:"Behind",points:[{x:0,y:7},{x:10,y:7},{x:10,y:7.2},{x:0,y:7.2}]};
+  const missed=run(race({checkpoints:[behind]}),[[at(5,6)],[at(5,4.5)],[at(12,4.5)],[at(12,6)],[at(5,6)],[at(5,4.5)]]).race;
+  assert.equal(missed.entries[0].missed,1);
+  const undone=run(missed,[[at(5,8)]]).race.entries[0];
+  assert.deepEqual([undone.crossings,undone.missed,undone.passed],[1,0,1]);
+});
+
 test("a race refuses a bad course and an older saved race runs without one",()=>{
   assert.throws(()=>race({checkpoints:[{region:"line",points:LINE}]}),/cannot also be a checkpoint/);
   assert.throws(()=>race({checkpoints:[course[0],course[0]]}),/different Regions/);
@@ -170,4 +186,8 @@ test("in play a character rolls with Luck, less 2 while wounded, and nothing is 
   assert.equal(total(wounded),dice(wounded));
   p.system.health.value=0;
   await assert.rejects(command("luckRoll",p),/unconscious/);
+  // A character who never learned Luck may still roll.
+  p.system.health.value=3;p.system.campaign={skills:[],log:[]};
+  const untrained=await command("luckRoll",p);
+  assert.match(untrained,/Luck \+0/);assert.equal(total(untrained),dice(untrained));
 });
