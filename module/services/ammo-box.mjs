@@ -13,6 +13,7 @@ import {vehiclesAboard} from "../rules/grenade-box.mjs";
 import {conscious} from "../rules/personal-effects.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {assertCarriedLoadLegal} from "./weight-encumbrance.mjs";
 import {resting} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {worldPublications} from "./publications.mjs";
@@ -120,8 +121,7 @@ function magazineAccess(person,{vehicleUuid,itemId,profile,clipType},state) {
   if(vehicle.system.destroyed)throw new Error("The vehicle is destroyed.");
   const box=vehicle.items.get(itemId);
   const plan=planBoxMagazineTake(box,{profile,clipType:clipType||"standard"});
-  const limit=personalCarryLimit(person.system);
-  if(personalLoad([...person.items.contents,plan.clip],limit)>limit)throw new Error(`Make room in the carried load for the magazine; the limit is ${limit} GE.`);
+  assertCarriedLoadLegal(person,[...person.items.contents,plan.clip],{mode:"addition",geError:limit=>`Make room in the carried load for the magazine; the limit is ${limit} GE.`});
   return {vehicle,box,plan};
 }
 

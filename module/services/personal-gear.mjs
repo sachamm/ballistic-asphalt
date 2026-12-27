@@ -15,18 +15,19 @@ import {PEDESTRIAN_DISCHARGER_SETUP_OP} from "../rules/pedestrian-dischargers.mj
 import {finishPedestrianDischargerSetup} from "./pedestrian-dischargers.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {assertCarriedLoadLegal} from "./weight-encumbrance.mjs";
 import {resting,representedOnFoot} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {savePerson,tryPerson,itemPatch} from "./person-update.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 function kitChange(actor,itemId,mode) {
-  const plan=portableKitChange(actor.items.contents,itemId,mode),capacity=personalCarryLimit(actor.system);
-  if(personalLoad(plan.proposed,capacity)>capacity)throw new Error("Make room in the carried load before changing this kit's mode.");
+  const plan=portableKitChange(actor.items.contents,itemId,mode);
+  assertCarriedLoadLegal(actor,plan.proposed,{mode:"addition",geError:"Make room in the carried load before changing this kit's mode."});
   return plan;
 }
 function finsChange(actor,itemId,mode) {
-  const plan=swimFinsChange(actor.items.contents,itemId,mode),capacity=personalCarryLimit(actor.system);
-  if(personalLoad(plan.proposed,capacity)>capacity)throw new Error("Make room in the carried load before removing swim fins.");
+  const plan=swimFinsChange(actor.items.contents,itemId,mode);
+  assertCarriedLoadLegal(actor,plan.proposed,{mode:"addition",geError:"Make room in the carried load before removing swim fins."});
   return plan;
 }
 export async function changeSwimFins(actor,payload,state,user,{assertMovementComplete}) {

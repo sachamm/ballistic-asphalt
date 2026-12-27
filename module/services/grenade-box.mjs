@@ -6,6 +6,7 @@ import {boxGrenade,boxContents,boxDetails,boxesAboard,expandBoxRounds,grenadeBox
 import {conscious} from "../rules/personal-effects.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {assertCarriedLoadLegal} from "./weight-encumbrance.mjs";
 import {resting} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
@@ -40,8 +41,8 @@ function boxAccess(person,{vehicleUuid,itemId,round},state) {
   if(vehicle.system.destroyed)throw new Error("The vehicle is destroyed.");
   const box=reachableBoxes(vehicle.items.contents).find(item=>item.id===itemId);
   if(!box)throw new Error("Choose a box of grenades packed inside the vehicle.");
-  const rounds=roundsWithout(box,round),grenade=boxGrenade(round),limit=personalCarryLimit(person.system);
-  if(personalLoad([...person.items.contents,grenade],limit)>limit)throw new Error(`Make room in the carried load for the grenade; the limit is ${limit} GE.`);
+  const rounds=roundsWithout(box,round),grenade=boxGrenade(round);
+  assertCarriedLoadLegal(person,[...person.items.contents,grenade],{mode:"addition",geError:limit=>`Make room in the carried load for the grenade; the limit is ${limit} GE.`});
   return {vehicle,box,rounds,grenade,label:roundLabel(round)};
 }
 const holds=(box,contents)=>JSON.stringify(box.system.grenadeRounds??[])===JSON.stringify(contents.grenadeRounds)&&["weight","spaces","cost"].every(key=>box.system[key]===contents[key]);

@@ -445,10 +445,28 @@ test("a double breach by ram counts toward collapse, stopping at new rubble",asy
 });
 
 test("an angled ram opens both sides of a shared wall",async()=>{
-  const {move}=await moving({rotation:30});
+  const {move,counter,car}=await moving({rotation:30});
   const room=()=>({kind:"fixedObstacle",wall:"heavy",dp:3,collapseAt:5,breaches:[],heightFeet:10});
   const store=region("Store",room(),0,240,600,220),garage=region("Garage",room(),0,460,600,400);
   await move();
   const [a,b]=[store,garage].map(r=>terrainOf(r).breaches[0]);
   assert.ok(a.double&&b.double);near(a.x,b.x);near(a.angle,b.angle);
+  assert.equal(a.width,50);
+  assert.deepEqual([counter.x,counter.y],[200,413]);
+  for(let i=0;i<2;i++){await command("skipMovement",car);await command("next");}
+  assert.doesNotMatch(await move(),/impact|still touches/);
+  assert.deepEqual([counter.x,counter.y,car.system.speed],[250,326,20]);
+});
+
+test("an angled ram still catches the lip two pixels off centre",async()=>{
+  const {counter,move}=await moving({rotation:30});
+  const wall=region("Outer wall",{kind:"fixedObstacle",wall:"heavy",dp:3},0,440,600,20);
+  await move();
+  assert.deepEqual([counter.x,counter.y],[200,413]);
+  const retained=structuredClone(terrainOf(wall));
+  resetGameplay();
+  const next=await moving({rotation:30});
+  next.counter.x+=2;
+  region("Outer wall",retained,0,440,600,20);
+  assert.match(await next.move(),/40 mph impact/);
 });

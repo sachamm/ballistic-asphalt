@@ -56,6 +56,8 @@ import {articulatedMountModifier,lowTechBodySkin,lowTechPassThrough,lowTechInter
 import {TRUCK_STOP_SOURCE,massiveCollisionOutcome,massiveCollisionNote} from "../rules/truck-stop.mjs";
 import {fireArtillery} from "./truck-stop.mjs";
 import {dropCarriedHazard,resolveStreetScenery} from "./sunday-drivers.mjs";
+import {cloneService} from "./clones.mjs";
+import {registerWeightEncumbrance,setEncumbranceMode} from "./weight-encumbrance.mjs";
 import {boardMovingVehicle} from "./moving-boarding.mjs";
 import {hiddenFootMovement,fastForwardOutOfContact} from "./sunday-drivers-gm.mjs";
 import {registerPublicationSettings,worldPublications} from "./publications.mjs";
@@ -840,9 +842,9 @@ export function registerGameplay() {
   game.settings.register(ID,"encounter",{scope: "world",config: false,type: Object,default: {active: false,id: "",turn: 1,phase: 1,participants: [],pending: []},onChange: refreshSheets});
   // Open sheets list only the publications the world allows (#27).
   // The Catalog jump rules' switch is listed only while its book is allowed, so it is registered again on a change.
-  registerPublicationSettings(()=>{try{registerCatalogJumps(refreshSheets);}catch(error){console.warn("ballistic-asphalt | the jump rules setting was not registered again",error);}try{registerLowTechCampaign(refreshSheets);}catch(error){console.warn("ballistic-asphalt | the low-tech campaign setting was not registered again",error);}refreshSheets();});
+  registerPublicationSettings(()=>{try{registerCatalogJumps(refreshSheets);}catch(error){console.warn("ballistic-asphalt | the jump rules setting was not registered again",error);}try{registerLowTechCampaign(refreshSheets);}catch(error){console.warn("ballistic-asphalt | the low-tech campaign setting was not registered again",error);}try{registerWeightEncumbrance(refreshSheets);}catch(error){console.warn("ballistic-asphalt | the weight encumbrance setting was not registered again",error);}refreshSheets();});
   registerRamConcussion();registerOpenGroundCover(refreshSheets);
-  registerCatalogJumps(refreshSheets);registerLowTechCampaign(refreshSheets);
+  registerCatalogJumps(refreshSheets);registerLowTechCampaign(refreshSheets);registerWeightEncumbrance(refreshSheets);
   // Copies of carried obstacle Regions: GM-writable, player-readable.
   // Open character sheets show obstacle choices, carried state and the GM's
   // corrections. Every trigger goes through refreshObstacleSheets, which
@@ -4359,6 +4361,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(["startingSkills","recordCampaign","improveSkill","skillCheck","luckRoll","skillContest","bladeParry","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose}),saveEncounter,headStarted:(state,keyOf)=>Boolean(state.hitStarted||(state.pending.length&&hasHitRecord(keyOf(state))))});
   if(action==="dropCarriedHazard")return dropCarriedHazard(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,rollReport});
   if(action==="resolveStreetScenery")return resolveStreetScenery(actor,payload,encounter(),user,{roll,rollReport,saveEncounter,applyHazard:async(target,hazard)=>{const st=encounter(),tok=encounterCounters(target,st)[0]??null;const heading=tok?travelHeadingOf(tokenPose(tok).pose,target.system.speed):0;await applyControl(target,hazard,2,st,heading,{token:tok});}});
+  if(action==="cloneService")return cloneService(actor,payload,encounter(),user);
+  if(action==="setEncumbranceMode")return setEncumbranceMode(actor,payload,encounter(),user);
   if(action==="boardMovingVehicle")return boardMovingVehicle(actor,payload,encounter(),user,{tokenFor,tokenPose,updatePose,roll,saveEncounter,occupants});
   if(action==="hiddenFootMovement")return hiddenFootMovement(actor,payload,encounter(),user,{tokenFor,tokenPose,saveEncounter});
   if(action==="fastForwardOutOfContact")return fastForwardOutOfContact(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter});

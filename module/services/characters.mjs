@@ -12,6 +12,7 @@ import {vehicleSkillChoice} from "./vehicle-skill.mjs";
 import {fundsBalance,withoutFunds} from "../rules/funds-ledger.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
 import {confirmedKills} from "../rules/fight-record.mjs";
+import {CLONE_SOURCE,normalizeCloneRecord} from "../rules/clones.mjs";
 import {worldPublications} from "./publications.mjs";
 import {injurePerson} from "./medical.mjs";
 import {pendingHitKey} from "./component-hits.mjs";
@@ -202,7 +203,13 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
     } else if(kind!=="funds") {if(kind!=="prestige"&&campaign[kind]+amount<0)throw new Error("The campaign balance cannot be negative.");campaign[kind]+=amount;}
     // A funds entry is a ledger change; applyFundsTransaction refuses a negative balance.
     campaign.log.push({action,kind,amount,skill:payload.skill??null,note,...(kind==="kills"?{confirmedKills:amount}:{})});
-    await applyFundsTransaction(actor,{delta:kind==="funds"?amount:0,kind:"campaign-entry",label:note,insufficient:"The campaign balance cannot be negative."},{"system.campaign":campaign});
+    const extraEffects={};
+    if(kind==="months"&&amount>0&&(worldPublications().has(CLONE_SOURCE.publication)||actor.system.clone?.clones?.length||actor.system.clone?.elapsedMonths)) {
+      const nextClone=normalizeCloneRecord(actor.system.clone);
+      nextClone.elapsedMonths+=amount;
+      extraEffects["system.clone"]=new foundry.data.operators.ForcedReplacement(nextClone);
+    }
+    await applyFundsTransaction(actor,{delta:kind==="funds"?amount:0,kind:"campaign-entry",label:note,insufficient:"The campaign balance cannot be negative."},{"system.campaign":campaign,...extraEffects});
     return `${actor.name}: campaign entry recorded.`;
   }
   if(action!=="improveSkill")throw new Error("Unknown character action.");

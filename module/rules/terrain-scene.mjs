@@ -318,6 +318,22 @@ export function sceneTerrainRegions(sources,scale) {
   return {regions,unsupported};
 }
 
+// A straight move's saved whole-pixel endpoints can put the travel axis
+// fractionally out of line with the counter. Ignore only a grazed lip of
+// a matching opening. With fixed rotation each corner travels on a line
+// between poses, so checking the endpoints bounds the whole sweep.
+export function clearsBreachLip(region,path,{length,width,scale},tolerance) {
+  if(!region.breaches?.length||Math.abs(width-0.5)>1e-7||!path.every(p=>p.rotation===path[0].rotation))return false;
+  return region.breaches.some(cut=>{
+    if(cut.run!==region.run||Math.abs(cut.width/scale-width)>1e-7)return false;
+    const dx=Math.cos(cut.angle),dy=Math.sin(cut.angle),half=cut.width/(2*scale);
+    const across=p=>(p.x-cut.x/scale)*dx+(p.y-cut.y/scale)*dy;
+    const offsets=region.points.map(across);
+    if(Math.abs(Math.min(...offsets)-half)>1e-7&&Math.abs(Math.max(...offsets)+half)>1e-7)return false;
+    return path.every(pose=>counterCorners(pose,length,width).every(p=>Math.abs(across(p))<=half+tolerance));
+  });
+}
+
 // Samples a movement path exactly as detectTerrainRegions and
 // hazards.zoneContact do, so their fractional sample indices line up.
 export function sampleMovementPath(path,step=0.05) {

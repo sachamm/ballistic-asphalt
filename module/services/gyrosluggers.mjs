@@ -10,6 +10,7 @@ import {
 import {attackModifiers,attackResult,cloudSteps,counterTargetSpeed} from "../rules/combat.mjs";
 import {personalLoad,personalGunnery,personalDamage} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {assertCarriedLoadLegal} from "./weight-encumbrance.mjs";
 import {controlsAvailable,conscious,sightPenalty} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {representedOnFoot,resting,pedestrianSpeed,pedestrianTarget,rubbleBraced} from "../rules/pedestrians.mjs";
@@ -75,8 +76,7 @@ export async function gyroShellEquipment(actor,action,payload,state,user) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to manage gyroslugger shells.");
   if(state.active)throw new Error("Change gyroslugger spares between encounters.");
   const shell=requireAllowedPreset(gyroSpareShell(payload.shellType),worldPublications());
-  const limit=personalCarryLimit(actor.system);
-  if(personalLoad([...actor.items.contents,shell],limit)>limit)throw new Error(`This spare shell exceeds the ${limit}-GE carrying limit.`);
+  assertCarriedLoadLegal(actor,[...actor.items.contents,shell],{mode:"addition",geError:limit=>`This spare shell exceeds the ${limit}-GE carrying limit.`});
   if(action==="buyGyroShell")await chargeCampaign(actor,{cost:shell.system.cost,kind:"personalPurchase",name:shell.name,insufficient:`Insufficient campaign funds; ${shell.name} costs $${shell.system.cost}.`});
   await addPersonItem(actor,shell,action==="buyGyroShell"?shell.system.cost:0);
   return `${actor.name}: ${shell.name} added${action==="buyGyroShell"?` for $${shell.system.cost}`:" during setup"}.`;
@@ -191,8 +191,7 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
   if(actor.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action before firing.");
   const ped=actor.system.pedestrian??{};
   if(actor.system.boarding?.encounter||ped.standingUntil>phaseStamp(state)||resting(ped))throw new Error("Finish boarding, standing or resting before firing.");
-  const limit=personalCarryLimit(actor.system);
-  if(personalLoad(actor.items.contents,limit)>limit)throw new Error(`Reduce this loadout to ${limit} GE before firing.`);
+  assertCarriedLoadLegal(actor,actor.items.contents,{geError:limit=>`Reduce this loadout to ${limit} GE before firing.`});
 
   const weapon=actor.items.get(payload.itemId),data=weapon?.system;
   if(!gyrosluggerItem(weapon)||data.storedIn||(data.durability?.value??0)<=0||(data.quantity??1)!==1) {

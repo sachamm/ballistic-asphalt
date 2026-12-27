@@ -4,6 +4,7 @@ import {armoredVestCompatible,flakJacketCompatible,flakJacketItem,flakJacketRefu
 import {confirmedWrite} from "./evening-out.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit,PERSONAL_ARMOR_TYPES} from "../rules/personal-armor.mjs";
+import {assertCarriedLoadLegal} from "./weight-encumbrance.mjs";
 import {choice} from "../rules/validation.mjs";
 import {savePerson,itemPatch} from "./person-update.mjs";
 import {reasonedError,amendError} from "./gm-notice.mjs";
@@ -15,8 +16,7 @@ export async function wearPersonalArmor(actor,payload,state,user) {
   const type=choice(armor?.system.armorProtection??"legacy",PERSONAL_ARMOR_TYPES,"body armor profile");
   if(!armoredVestCompatible({bodyArmorType:type})&&actor.items.some(item=>item.system.kind==="personalVest"&&item.system.vestArmored&&item.system.wearMode==="worn"))throw new Error("Take off the armored vest before wearing heavy or impact body armor.");
   if(!flakJacketCompatible({bodyArmorType:type})&&actor.items.some(item=>flakJacketItem(item)&&item.system.wearMode==="worn"))throw new Error("Take off the flak jacket before wearing improved body armor.");
-  const capacity=personalCarryLimit({...actor.system,bodyArmorType:type});
-  if(personalLoad(actor.items.contents,capacity)>capacity)throw new Error("Reduce the carried load before wearing this bulky armor (five-GE limit).");
+  assertCarriedLoadLegal(actor,actor.items.contents,{mode:"addition",system:{...actor.system,bodyArmorType:type},geError:"Reduce the carried load before wearing this bulky armor (five-GE limit)."});
   const prior=actor.items.get(actor.system.wornArmor);
   if((divingGear(prior)||divingGear(armor))&&actor.system.waterExposure?.mode&&actor.system.waterExposure.mode!=="dry")
     throw new Error("Change diving gear ashore.");
