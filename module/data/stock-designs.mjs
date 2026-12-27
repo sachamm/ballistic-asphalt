@@ -12,7 +12,7 @@ import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
 import {BODY_OPTIONS_SOURCE,LIGHT_FRAME_SOURCE} from "../rules/body-options.mjs";
 import {HIGH_OUTPUT_SOURCE,PLANT_BOOSTER_SOURCE} from "../rules/plant-boosters.mjs";
 import {GAS_SOURCE,engineModSource,isGasEngine} from "../rules/gasoline.mjs";
-import {allSourcesOf,presetAllowed,requireAllowedSource,requireAnySource,sourceOf} from "../rules/publications.mjs";
+import {allSourcesOf,allowedPublications,presetAllowed,requireAllowedSource,requireAnySource,sourceOf} from "../rules/publications.mjs";
 import {CLASSIC_RULESET,DELUXE_RULESET,isDeluxeRuleset,resolveRuleset} from "../rules/ruleset.mjs";
 
 const clone=value=>structuredClone(value);
@@ -407,14 +407,15 @@ export function stockDesignSources(entry) {
 }
 
 export function stockDesignAllowed(entry,allowed,{ruleset=CLASSIC_RULESET}={}) {
+  const pubs=allowed??allowedPublications({},{ruleset});
   for(const spec of entry.items??[]) {
     const preset=INSTALLABLE_PRESETS[spec.preset];
-    if(!preset||!presetAllowed(preset,allowed))return false;
+    if(!preset||!presetAllowed(preset,pubs))return false;
   }
   const pubOk=stockDesignSources(entry).every(({source,sources})=>
     sources
-      ? sources.some(s=>presetAllowed({flags:{"ballistic-asphalt":{source:s}}},allowed))
-      : presetAllowed({flags:{"ballistic-asphalt":{source}}},allowed)
+      ? sources.some(s=>presetAllowed({flags:{"ballistic-asphalt":{source:s}}},pubs))
+      : presetAllowed({flags:{"ballistic-asphalt":{source}}},pubs)
   );
   if(!pubOk)return false;
   if(isDeluxeRuleset(ruleset))return cachedStockDesignStats(entry,DELUXE_RULESET).valid;
@@ -422,9 +423,10 @@ export function stockDesignAllowed(entry,allowed,{ruleset=CLASSIC_RULESET}={}) {
 }
 
 export function requireAllowedStockDesign(entry,allowed,{ruleset=CLASSIC_RULESET}={}) {
+  const pubs=allowed??allowedPublications({},{ruleset});
   for(const {name,source,sources} of stockDesignSources(entry)) {
-    if(sources&&sources.length>1)requireAnySource(name,sources,source,allowed);
-    else requireAllowedSource(name,source,allowed);
+    if(sources&&sources.length>1)requireAnySource(name,sources,source,pubs);
+    else requireAllowedSource(name,source,pubs);
   }
   if(isDeluxeRuleset(ruleset)) {
     const stats=cachedStockDesignStats(entry,DELUXE_RULESET);
@@ -449,8 +451,9 @@ export function stockDesignLabel(entry,stats=cachedStockDesignStats(entry)) {
 
 // List allowed stock designs sorted by price, then name.
 export function stockDesignChoices({allowed,ruleset=CLASSIC_RULESET}={}) {
+  const pubs=allowed??allowedPublications({},{ruleset});
   return Object.entries(STOCK_DESIGNS)
-    .filter(([,entry])=>stockDesignAllowed(entry,allowed,{ruleset}))
+    .filter(([,entry])=>stockDesignAllowed(entry,pubs,{ruleset}))
     .map(([value,entry])=>{
       const stats=cachedStockDesignStats(entry,ruleset);
       return {value,name:entry.name,body:entry.design.body,cost:stats.cost,label:stockDesignLabel(entry,stats),role:entry.role};

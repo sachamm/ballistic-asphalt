@@ -710,7 +710,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     if(kind==="ejectionSeat"){const refusal=ejectionSeatBodyRefusal(body,Boolean(data.onSidecar));if(refusal)throw new Error(refusal);}
     if(kind==="cycleBlades"&&!cycle)throw new Error("Cycle blades can only be installed on cycles.");
     if(kind==="jettisonJoining"&&(!cycle||!design.sidecar))throw new Error("A sidecar jettison joining requires a cycle with an attached sidecar.");
-    if(rocketPlatform(data)){if(data.popUp)throw new Error("A rocket platform cannot be a pop-up turret.");if(finite(data.capacity,"Rocket platform capacity",{min:1,integer:true})>bodyPlatformCapacity(body))throw new Error("Rocket platform capacity exceeds this body profile.");}
+    if(rocketPlatform(data)){if(data.popUp)throw new Error("A rocket platform cannot be a pop-up turret.");if(finite(data.capacity,"Rocket platform capacity",{min:1,integer:true})>bodyPlatformCapacity(body,{ruleset}))throw new Error("Rocket platform capacity exceeds this body profile.");}
     else if(isLaserTurret(data)) {
       const sidecar=Boolean(data.onSidecar),refusal=sidecar&&!design?.sidecar?"Attach a sidecar before buying a turret for it.":laserTurretPlaceRefusal(body,{sidecar,turretSidecar:Boolean(turretFrame(design?.sidecar))});
       if(refusal)throw new Error(refusal);

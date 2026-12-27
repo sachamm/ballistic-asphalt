@@ -79,7 +79,7 @@ export function wheelguardConstruction(design,data,factors=[1,1],{ruleset=CLASSI
     if(metal>0)throw new Error("Metal wheel guards are not available in Original (Deluxe 1985).");
     if(plastic<1)throw new Error("Install at least one wheel guard armor point.");
     if(plastic>DELUXE_WHEELGUARD_MAX_POINTS)throw new Error(`Wheel guard armor cannot exceed ${DELUXE_WHEELGUARD_MAX_POINTS} points in Original (Deluxe 1985).`);
-    const armorType=data.armorType??"plastic";
+    const armorType=data.armorType||design?.armorType||"plastic";
     if(!DELUXE_ARMOR_TYPES.includes(armorType))throw new Error(`Armor type "${armorType}" is not available in Original (Deluxe 1985).`);
     const built=deluxeWheelguardConstruction({body:design.body,corner:data.guardCorner,points:plastic,armorType,reversed:Boolean(design.reversed)});
     return {...wheelguardProfile(design,data.guardCorner),weight:built.weight,cost:built.cost};

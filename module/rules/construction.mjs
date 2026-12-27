@@ -480,7 +480,7 @@ function vehicleConstruction({ ruleset = CLASSIC_RULESET, lowTech = false, secon
   const converted=camperShell&&body==="camper";
   const baseCost = converted ? BODIES.pickup[0] : trailerConv ? trailerConv.cost : rawCost;
   const baseWeight = converted ? BODIES.pickup[1] : trailerConv ? trailerConv.weight : rawWeight;
-  const effectiveLoad = trailerConv ? trailerConv.load : load;
+  const effectiveLoad = trailerConv?.load ?? load;
   const bodySpaces = trailerConv ? trailerConv.spaces : rawSpaces;
   // Streamlining and sloped armor take interior space, the cargo area's worked out separately (Compendium 1990 p. 51).
   // A truck's cargo area is its bed, which the cab's shape does not change.
@@ -804,8 +804,12 @@ function vehicleConstruction({ ruleset = CLASSIC_RULESET, lowTech = false, secon
       }
     }
     if(truckTires) {
-      if(!isDeluxeTruckTire(tire))errors.push(`Truck tire "${tire}" is not available in Original (Deluxe 1985).`);
-      else errors.push(...deluxeTruckTire(tire,{steelbelt,fireproof:tireFireproof,radial,offroad,slick,snowTire}).errors);
+      const truckTireErrors=new Set();
+      for(const spec of specs) {
+        if(!isDeluxeTruckTire(spec.tire))truckTireErrors.add(`Truck tire "${spec.tire}" is not available in Original (Deluxe 1985).`);
+        else for(const msg of deluxeTruckTire(spec.tire,{steelbelt:spec.steelbelt,fireproof:spec.tireFireproof,radial:spec.radial,offroad:spec.offroad,slick:spec.slick,snowTire:spec.snowTire}).errors)truckTireErrors.add(msg);
+      }
+      errors.push(...truckTireErrors);
     } else if(specs.some(spec=>!deluxeCarTireAllowed(spec))) {
       errors.push("Tire specification is not available in Original (Deluxe 1985).");
     }
