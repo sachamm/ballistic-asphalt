@@ -125,16 +125,19 @@ for(const tripod of [false,true])for(const aim of ["building","lamppost","openin
 
 test("a missed window throw falls at the base below the opening",async()=>{
   const r=box(300,800,250,200,4,6,30);
-  const p=driver("Thrower");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,400,1200,0);
+  const p=driver("Thrower");p.system.pedestrian={pace:"stationary"};game.actors.push(p);
+  scene.levels.clear();scene.levels.set("street",{elevation:{bottom:0,top:20}});
+  scene.levels.set("upstairs",{elevation:{bottom:20,top:30}});
+  Object.assign(token(p,400,1200,0),{elevation:20,level:"upstairs"});
   await command("setupPersonal",p,{preset:"smokeGrenade"});
   const item=p.items.at(-1);
   await command("setGrenadeTimer",p,{itemId:item.id,delay:3});
   await command("start");
-  const toss=()=>command("throwGrenade",p,{itemId:item.id,x:4.25,y:9.9,targetOffset:20,windowThrow:true});
+  const toss=()=>command("throwGrenade",p,{itemId:item.id,x:4.25,y:9.9,targetOffset:0,windowThrow:true,modifier:-10});
   await assert.rejects(toss(),/opening/);
   terrain(r).breaches.push({run:2,x:425,y:1000,width:25,angle:0});
   await toss();await phases(5);
-  const g=saved.grenades[0];assert.equal(g.elevation,0);assert.match(g.landingReport,/base of the wall/);
+  const g=saved.grenades[0];assert.equal(g.level,"street");assert.equal(g.elevation,0);assert.match(g.landingReport,/base of the wall/);
   assert.ok(Math.abs(g.position.y-10)<0.001);
 });
 
@@ -187,4 +190,36 @@ for(const infrared of [false,true])test("smoke beyond the target "+(infrared?"at
   const report=await fire({targetType:"body",targetUuid:target.uuid,carryMiss:true,modifier:-20});
   assert.match(report,infrared?/wall damage 2/:/cloud blocks the beam/);
   assert.equal(terrain(r).breaches.length,0,report);
+});
+
+test("a carried burst hits pedestrians at the wall",async()=>{
+  box(300,400,250,200);
+  const p=driver("Other"),a=vehicle("Car",p),walker=driver("Walker");
+  walker.system.pedestrian={pace:"stationary"};game.actors.push(p,a,walker);
+  const target=token(a,400,800,0);token(walker,480,615,0);
+  const fire=await setup((s,w)=>Object.assign(w.system,{burst:true,burstRadius:1}));
+  const report=await fire({targetType:"body",targetUuid:target.uuid,carryMiss:true,modifier:-20});
+  assert.ok(saved.pending.some(h=>h.actorUuid===walker.uuid&&h.personalBurst),report);
+});
+
+test("a shared wall above the firing floor opens on both sides",async()=>{
+  const {sharedImpacts}=await import("../module/services/structural-fire.mjs");
+  const a=box(300,800,250,200),b=box(300,1000,250,200);
+  for(const room of [a,b])room.source.elevation={bottom:10,top:40};
+  const source=token(driver("Firer"),400,1200,0);
+  const shared=z=>sharedImpacts(scene,source,100,a.id,2,{x:4,y:10},z);
+  assert.equal(shared(20)[0].id,b.id);assert.deepEqual(shared(0),[]);
+});
+
+test("collapse takes gear DP after direct blast damage",async()=>{
+  const {blastFixedObstacles}=await import("../module/services/grenade-obstacles.mjs");
+  const {scatterCollapse}=await import("../module/services/building-collapse.mjs");
+  box(300,800,250,200,1,1);
+  const gear=box(390,910,30,30,10,null),collapses=[];
+  const grenade={id:"collapse",type:"fragmentation",position:{x:4,y:9.5}};
+  const reports=await blastFixedObstacles(grenade,scene,3,{scale:100,collapses,collapseDeps:{roll:async()=>({dice:[3]})}});
+  assert.equal(terrain(gear).dp,7,reports.join(" "));
+  const [{target,collapse}]=collapses;
+  await scatterCollapse(scene,target,collapse,grenade.id);
+  assert.equal(terrain(gear).dp,4);
 });

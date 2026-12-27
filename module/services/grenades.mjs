@@ -339,6 +339,7 @@ async function land(grenade,scene,deps,salvoRolls=null) {
     if(grenade.target.windowBase&&!profile.exact&&total<required) {
       position=grenade.target.windowBase.point;
       grenade.elevation=grenade.target.windowBase.elevation;
+      grenade.level=grenade.target.windowBase.level;
       report="window miss, total "+total+" vs "+required+", at the base of the wall";
     }else if(!profile.exact) {
       const strayed=await rollDeviation(deps.roll,profile);

@@ -6134,7 +6134,8 @@ async function rollShot(shot,state,{beam=false,offset=0,foamCounts=new Map()}={}
   // Keep a rocket's place in the salvo if it passes the first target. A side hit stops it.
   const missed=rolled.attacks.flatMap((attack,index)=>!attack.hit&&attack.pod!=="side"?[offset+index]:[]);
   if(shot.missPlan)for(const index of missed){
-    const effect=await resolveMiss(shot.missPlan,roll,damageFormula(shot.key.weapon.system));
+    const effect=await resolveMiss(shot.missPlan,roll,damageFormula(shot.key.weapon.system),{
+      scene:shot.source.parent,radius:shot.radius,state,burstHits,half:explosiveRound(shot.key.weapon.system),hits:rolled.hits,reports:rolled.burstReports});
     (rolled.structures??=[]).push(effect);
   }
   // A guided rocket that misses is lost: it is too inaccurate to hit anything else.

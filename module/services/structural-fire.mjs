@@ -15,6 +15,7 @@ import {polygonDistance} from "../rules/grenade-obstacles.mjs";
 import {terrainRegionSources,terrainTagRecord,configureTerrainRegion,sameTerrain} from "./terrain-regions.mjs";
 import {planCollapse,scatterCollapse,collapseHits,collapseSpan} from "./building-collapse.mjs";
 import {levelOf,confirmedWrite} from "./evening-out.mjs";
+import {levelFloor} from "./cloud-lines.mjs";
 import {lowestPoint} from "./climb-height.mjs";
 import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
@@ -55,7 +56,11 @@ export function windowBase(token,origin,target,scale,height) {
     throw new Error("Aim just inside a building opening for a window throw.");
   const region=scene.regions.get(hit.section.id),span=collapseSpan(scene,region,hit.section);
   if(span&&(height<span.low||height>=span.high))throw new Error("The window height must be within the building.");
-  return {point:shotPoint(ray,Math.max(0,hit.distance-1e-5)),elevation:span?.low??0};
+  const elevation=span?.low??0;
+  const floors=region.levels?.size?[...region.levels]:[...(scene.levels?.keys()??[])];
+  const floor=floors.filter(id=>levelFloor(scene,id)<=elevation)
+    .sort((a,b)=>levelFloor(scene,b)-levelFloor(scene,a))[0];
+  return {point:shotPoint(ray,Math.max(0,hit.distance-1e-5)),elevation,level:floor??levelOf(token)??null};
 }
 
 export function structureAim(source,muzzle,at,kind,scale) {
@@ -93,10 +98,10 @@ export function missedStructure(source,target,ray,range,maxRange,scale) {
     if(!hit)return null;
     const end=shotPoint(ray,Math.max(0,hit.distance-1e-5)),px=p=>({x:p.x*scale,y:p.y*scale});
     if(wallBlocksSight(wallsAt(source),px(ray),px(end)))return null;
-    return wallRecord(scene,hit);
+    return {...wallRecord(scene,hit),elevation,point:end};
   };
   if(range>maxRange)return null;
-  if(from===to)return {kind:"level",wall:check(null,range,maxRange)};
+  if(from===to)return {kind:"level",elevation:to,wall:check(null,range,maxRange)};
   const outcomes=[];
   for(let die=1;die<=6;die++) {
     const miss=buildingMiss(from,to,die);
@@ -125,7 +130,7 @@ export function structureBeyond(source,shot,carry,maxRange,scale,beam) {
   return plan;
 }
 
-export async function resolveMiss(plan,roll,formula) {
+export async function resolveMiss(plan,roll,formula,burst=null) {
   const die=plan.kind==="vertical"?(await roll("1d6")).total:null;
   const miss=die?plan.outcomes[die-1]:plan;
   const note=miss.kind==="down"?"overshoot "+miss.inches+' in, at ('+miss.point.x.toFixed(2)+", "+miss.point.y.toFixed(2)+")":
@@ -133,18 +138,24 @@ export async function resolveMiss(plan,roll,formula) {
   if(miss.beam&&beamThroughCloud(miss.beam).blocked)return {note:"Miss "+note+", cloud blocks the beam before the wall"};
   const damage=miss.wall?await roll(formula):null;
   const amount=miss.beam?beamThroughCloud({...miss.beam,damage:damage.total,dice:damage.dice.length}).damage:damage?.total??0;
+  if(miss.wall&&burst?.radius){
+    const {scene,radius,state,burstHits,half,hits,reports}=burst;
+    const result=await burstHits(scene,miss.wall.point,radius,state,{ground:miss.wall.elevation??miss.elevation,half});
+    hits.push(...result.hits);reports.push(...result.reports);
+  }
   return {wall:miss.wall,amount,note:"Miss "+(die?"die "+die+", ":"")+note+(miss.wall?", wall damage "+amount:"")};
 }
 
-export function sharedImpacts(scene,source,scale,id,run,impact) {
-  const sources=terrainRegionSources(scene,source).filter(s=>s.terrain?.collapseAt);
+export function sharedImpacts(scene,source,scale,id,run,impact,elevation=null) {
+  const sources=terrainRegionSources(scene,elevation===null?source:null).filter(s=>s.terrain?.collapseAt);
   const first=sources.find(s=>s.id===id);
   if(!first)return [];
   const face=buildingWalls(regionOutlinePoints(first,scale))[run].outline;
   const shared=[];
+  const walls=sections(scene,scale,source,elevation);
   for(const other of sources) {
     if(other.id===id)continue;
-    for(const section of sceneTerrainRegions([other],scale).regions){
+    for(const section of walls.filter(s=>s.id===other.id)){
       const point=sharedWallPoint(face,section.wallOutline,impact);
       if(point&&polygonDistance(point,section.points).distance<1e-7) {
         shared.push(wallRecord(scene,{section,impact:point}));
@@ -195,7 +206,7 @@ export async function applyStructuralFire(source,effects,hits,deps) {
     }
     if(!shared&&amount<wall.dp){notes.push("Wall holds against "+amount);continue;}
     try {
-      const others=shared?[]:sharedImpacts(scene,source,scale,wall.id,wall.run,wall.impact);
+      const others=shared?[]:sharedImpacts(scene,source,scale,wall.id,wall.run,wall.impact,wall.elevation);
       if(await open(wall,through))for(const other of others)await open(other,through);
     } catch(error) {
       gmNotice("Check the wall impact at "+wall.name+": "+failureText(error));

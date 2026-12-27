@@ -635,7 +635,8 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       direct.forEach((hit, index) => {hit.controlAmount = index === direct.length - 1 ? totalDamage : 0;});
     }
     const summary = attacks.map(a => a.guided ? (a.beam ? `guided 2d6 ${a.dice}${a.modifiers?.limpetBeacon ? ` +${a.modifiers.limpetBeacon} beacon` : ""} vs ${a.required}: ${a.hit ? "hit" : "miss"}` : "no guidance beam: miss") : `2d6 ${a.dice}, total ${a.total} vs ${a.required}: ${a.hit ? "hit" : "miss"}`).join("; ");
-    if(missPlan)for(const attack of attacks)if(!attack.hit)structures.push(await resolveMiss(missPlan,roll,damageFormula(data)));
+    if(missPlan)for(const attack of attacks)if(!attack.hit)structures.push(await resolveMiss(missPlan,roll,damageFormula(data),{
+      scene:source.parent,radius,state,burstHits,half:explosiveRound(data),hits,reports:burstReports}));
     return {structures,hits, missed: attacks.filter(attack => !attack.hit).length, report: `${guideNote}${summary}; modifiers ${JSON.stringify(modifiers)}; ${training && attacks.some(a => a.hit) ? "training round: the hit is marked and does nothing" : `${damageRolls.length ? `${damageRolls.join("; ")}; ` : ""}${totalDamage} damage${object?" to the structure":" queued for phase end"}${burstReports.length ? `; ${burstReports.join("; ")}` : ""}`}.`};
   };
   const resolve = async () => {
