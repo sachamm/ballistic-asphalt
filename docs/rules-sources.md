@@ -16754,7 +16754,7 @@ Mark someone leaning out as peeking, in the square inside the wall. We use
 the adjacent wall on the firing line (within 0.375 inches, the existing pickup
 reach). A hit damages the wall. Apply the excess over DP to the person, or the
 whole hit at a margin of two or more, before personal protection. Shots and
-rams use the same shared-wall decision as grenade hits. Check the struck wall?s DP
+rams use the same shared-wall decision as grenade hits. Check the struck wall's DP
 for each impact separately. A shared wall opens on both sides from that
 one test. The two sides check collapse independently.
 
