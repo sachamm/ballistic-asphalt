@@ -2559,7 +2559,7 @@ function hitInputs(actor,hit,state) {
   // to the top armor with no die.
   const podCertain=Boolean(hit.collision)||hit.pod===true;
   const sidePod=!hit.turret&&hit.cause!=="roll"&&POD_MOUNTS.includes(surface)&&(surface!==POD_TOP||podCertain)&&(hit.ignoresArmor!==true||podCertain)?workingPodOn(installed,surface):null;
-  const pod=sidePod?{id:sidePod.id,capacity:sidePod.system.capacity,armor:hit.ignoresArmor===true?0:sidePod.system.guardArmor?.value??0,weapons:podWeapons(installed,surface).map(component),...(podCertain?{certain:true}:{})}:null;
+  const pod=sidePod?{id:sidePod.id,capacity:sidePod.system.capacity,armor:hit.ignoresArmor===true?0:sidePod.system.guardArmor?.value??0,weapons:podWeapons(installed,surface).map(component),...(podCertain?{certain:true}:{}),...(hit.ignoresArmor===true?{passed:true}:{})}:null;
   const people=occupants(actor,state).filter(person=>person.id!==sidecarRiderId(actor)),gear={};
   const crew=people.map(person=>{gear[person.id]=personGear(person);return {id:`crew:${person.id}`,value:Math.max(0,person.system.health.value)+(!hit.collision||impactArmorActive(person.system)?person.system.bodyArmor.value:0),mortal:true,impactProtection:protectedCrew(installed,person.id),impactArmor:impactArmorActive(person.system),flameProtection:Boolean((hit.flamethrower||hit.flameCloud)&&wornFireSuit(person))};});
   const plants=installed.filter(item=>item.system.kind==="plant"&&item.system.location!=="rearPlant").map(component);
@@ -2610,7 +2610,8 @@ function hitInputs(actor,hit,state) {
   const lowTech=lowTechCampaignOn();
   // A radar coat on the place struck takes the first point, whatever armor is under it (Compendium 1990 p. 87).
   // A cycle's lies over its wind shell and is met first (interceptCoat).
-  const coat=isCycleBody(data.design.body)||bypassed.includes(side)?null:coatOn(installed,side);
+  // A critical hit passes the coat by, whether there is armor under it to ignore or not.
+  const coat=isCycleBody(data.design.body)||bypassed.includes(side)||hit.critical&&hit.pod!==true?null:coatOn(installed,side);
   return {side,...(coat?{coat:coat.id}:{}),...(lowTech?{lowTech:true,cycle:isCycleBody(data.design.body)}:{}),...(seal?{crewSeal:seal.id}:{}),...(cargoOpen?{cargoOpen}:{}),...(sunroof?{sunroof}:{}),open:sunroof||!cargoOpen&&hit.amount>0&&!isFunnyCar(data.design.body)&&Boolean(data.doors?.[side])&&!hit.collision,...(bypassed.length?{bypassed}:{}),...(critical?{critical:true}:{}),armorType:data.design.armorType,tireFireproof:hit.tire==null?allTires(data.design,"tireFireproof"):Boolean(wheelSpec(data.design,hit.tire).tireFireproof),metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
     near:sideMount?turret:boxShielded?[]:facingLayer(side),center:side==="rear"||side==="cabBack"?[...internals].reverse():internals,...(truck?{opposite}:{}),far:boxShielded?[]:facingLayer(opposite),turret,
     cage:installedWorking(installed,"rollCage"),barrier:false,items,gear,turn:state.turn,...(pod?{pod}:{}),...(cupola?{cupola}:{})};
@@ -2683,7 +2684,7 @@ function vehicleHitPlan(inputs,hit,rolls) {
   }
   // An empty rocket magazine is lost once the armor over it is breached (Compendium 1990 p. 84). Component armor still
   // on it is armor over it too.
-  const bared=[...(penetrations.includes(side)?hit.turret?inputs.turret:inputs.near:[]),...(far&&penetrations.includes(opposite)?inputs.far:[]),...(podHit?.changes.length?inputs.pod.weapons:[])];
+  const bared=[...(penetrations.includes(side)?hit.turret?inputs.turret:inputs.near:[]),...(far&&penetrations.includes(opposite)?inputs.far:[]),...(podHit?.changes.length&&!inputs.pod.passed?inputs.pod.weapons:[])];
   for(const {id:key,value} of bared) {
     const id=key.startsWith("item:")?key.slice(5):"";
     if(!inputs.items[id]?.empty)continue;
