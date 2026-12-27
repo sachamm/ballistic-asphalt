@@ -244,6 +244,95 @@ test("Deluxe oversized design uses Math.round for weight and cost and rejects no
   assert.equal(badFacing.valid, false);
   assert.ok(badFacing.errors.some(err => err.includes("roofTypo")));
   assert.ok(badFacing.errors.some(err => err.includes("backTypo")));
+
+  // Tank-bed minimum armor (20 pts per face).
+  const tankUnderArmored = deluxeOversizedDesign({
+    body: "cabOverEngine",
+    plant: "truckSmall",
+    tire: "standard",
+    bed: "tank",
+    bedArmor: { front: 20, rear: 20, left: 20, right: 20, top: 20, underbody: 19 },
+    crew: 1
+  });
+  assert.equal(tankUnderArmored.valid, false);
+  assert.ok(tankUnderArmored.errors.some(err => err.includes("tank bed")));
+
+  const tankOk = deluxeOversizedDesign({
+    body: "cabOverEngine",
+    plant: "truckSmall",
+    tire: "standard",
+    bed: "tank",
+    bedArmor: { front: 20, rear: 20, left: 20, right: 20, top: 20, underbody: 20 },
+    crew: 1
+  });
+  assert.equal(tankOk.valid, true, tankOk.errors.join("; "));
+
+  // Open-bed armor restriction (underbody only) and overload capacity allowance.
+  const openBedBadArmor = deluxeOversizedDesign({
+    body: "cabOverEngine",
+    plant: "truckSmall",
+    tire: "standard",
+    bed: "open",
+    bedArmor: { front: 5, underbody: 5 },
+    crew: 1
+  });
+  assert.equal(openBedBadArmor.valid, false);
+  assert.ok(openBedBadArmor.errors.some(err => err.includes("open bed")));
+
+  const openBedOk = deluxeOversizedDesign({
+    body: "cabOverEngine",
+    plant: "truckSmall",
+    tire: "standard",
+    bed: "open",
+    bedArmor: { underbody: 10 },
+    bedUsed: 25,
+    crew: 1
+  });
+  assert.equal(openBedOk.valid, true, openBedOk.errors.join("; "));
+
+  // Tipper-bed armor restriction (no top).
+  const tipperBadArmor = deluxeOversizedDesign({
+    body: "cabOverEngine",
+    plant: "truckSmall",
+    tire: "standard",
+    bed: "tipper",
+    bedArmor: { top: 5 },
+    crew: 1
+  });
+  assert.equal(tipperBadArmor.valid, false);
+  assert.ok(tipperBadArmor.errors.some(err => err.includes("tipping bed")));
+
+  const tipperOk = deluxeOversizedDesign({
+    body: "cabOverEngine",
+    plant: "truckSmall",
+    tire: "standard",
+    bed: "tipper",
+    bedArmor: { front: 5, rear: 5, left: 5, right: 5, underbody: 5 },
+    crew: 1
+  });
+  assert.equal(tipperOk.valid, true, tipperOk.errors.join("; "));
+
+  // Enclosed-bed capacity (box = 30 spaces).
+  const boxAtLimit = deluxeOversizedDesign({
+    body: "cabOverEngine",
+    plant: "truckSmall",
+    tire: "standard",
+    bed: "box",
+    bedUsed: 30,
+    crew: 1
+  });
+  assert.equal(boxAtLimit.valid, true, boxAtLimit.errors.join("; "));
+
+  const boxOverLimit = deluxeOversizedDesign({
+    body: "cabOverEngine",
+    plant: "truckSmall",
+    tire: "standard",
+    bed: "box",
+    bedUsed: 31,
+    crew: 1
+  });
+  assert.equal(boxOverLimit.valid, false);
+  assert.ok(boxOverLimit.errors.some(err => err.includes("Load bed space exceeded")));
 });
 
 test("Deluxe car trailers (13) apply Deluxe reefer math and reject tanker, dumper, and hitch armor", () => {
@@ -377,6 +466,37 @@ test("Deluxe tractors (4) and semis (5) reject semiDualFlatbed, 5th-wheel guard,
   assert.equal(deluxeSemiTrailerValidation({ body: "semiVan", bedBox: true }).valid, false);
   assert.equal(deluxeSemiTrailerValidation({ body: "semiFlatbed", bedBox: true, wheelRamps: true }).valid, true);
   assert.equal(deluxeSemiTrailerValidation({ body: "semiVan", assaultRamp: true, wheelRamps: true }).valid, true);
+
+  // Chassis and suspension validation on tractors and semitrailers.
+  const badTractorChassis = deluxeTractorValidation({
+    body: "tractorLongnose",
+    chassis: "light",
+    suspension: "light",
+    plant: "truckLarge",
+    tire: "solid"
+  });
+  assert.equal(badTractorChassis.valid, false);
+  assert.ok(badTractorChassis.errors.some(err => err.includes("chassis")));
+  assert.ok(badTractorChassis.errors.some(err => err.includes("suspension")));
+
+  const goodTractorHeavyChassis = deluxeTractorValidation({
+    body: "tractorLongnose",
+    chassis: "extraHeavy",
+    suspension: "heavy",
+    plant: "truckLarge",
+    tire: "solid"
+  });
+  assert.equal(goodTractorHeavyChassis.valid, true);
+
+  const badSemiChassisSusp = deluxeSemiTrailerValidation({
+    body: "semiVan",
+    chassis: "heavy",
+    suspension: "light",
+    tire: "solid"
+  });
+  assert.equal(badSemiChassisSusp.valid, false);
+  assert.ok(badSemiChassisSusp.errors.some(err => err.includes("chassis")));
+  assert.ok(badSemiChassisSusp.errors.some(err => err.includes("suspension")));
 });
 
 test("Deluxe helicopters (4 bodies, 4 plants, 7 accessories + skids + hangGlider) reject Compendium extras", () => {
@@ -574,4 +694,24 @@ test("Deluxe car-only convertible helicopter allows only midsize/luxury, no turr
   assert.equal(overloaded.airAcceleration, 0);
   assert.equal(overloaded.airTopSpeed, 0);
   assert.equal(overloaded.groundTopSpeed, 0);
+
+  // Prohibited Compendium helicopter upgrades rejected on Grasshoppers.
+  for (const [label, extra] of [
+    ["improvedTail", { improvedTail: true }],
+    ["maneuverFoils", { maneuverFoils: 1 }],
+    ["mainRotorArmor", { mainRotorArmor: 5 }],
+    ["tailRotorArmor", { tailRotorArmor: 3 }],
+    ["weaponWingSize", { weaponWingSize: "light" }],
+    ["wingArmor", { wingArmor: 4 }],
+    ["bombRack", { equipmentKinds: ["bombRack"] }],
+    ["rotorCamera", { equipmentKinds: ["rotorCamera"] }]
+  ]) {
+    const res = deluxeGrasshopperSpec({
+      body: "midsize",
+      plant: "heliMini",
+      weight: 4200,
+      ...extra
+    });
+    assert.equal(res.valid, false, `Grasshopper should reject ${label}`);
+  }
 });

@@ -528,6 +528,8 @@ export function deluxeSemiTrailerDesignerChoices(design = {}) {
 
 export function deluxeTractorValidation({
   body = "",
+  chassis = "standard",
+  suspension = "heavy",
   plant = "",
   tire = "standard",
   armorType = "plastic",
@@ -550,6 +552,12 @@ export function deluxeTractorValidation({
   const errors = [];
   if (!isDeluxeTractorBody(body)) {
     errors.push(`Tractor body "${body}" is not available in Original (Deluxe 1985).`);
+  }
+  if (!TRACTOR_CHASSIS.includes(chassis)) {
+    errors.push(`Tractor chassis "${chassis}" is not valid (use standard, heavy, or extraHeavy).`);
+  }
+  if (suspension !== "heavy") {
+    errors.push("A tractor comes with its own suspension; leave suspension at heavy.");
   }
   if (!isDeluxeTractorPlant(plant)) {
     errors.push(`Tractor power plant "${plant}" is not available in Original (Deluxe 1985); use Regular, Large, or Super electric truck plant.`);
@@ -581,6 +589,8 @@ export function deluxeTractorValidation({
 
 export function deluxeSemiTrailerValidation({
   body = "",
+  chassis = "standard",
+  suspension = "heavy",
   tire = "standard",
   armorType = "plastic",
   bedBox = false,
@@ -600,6 +610,12 @@ export function deluxeSemiTrailerValidation({
   const errors = [];
   if (!isDeluxeSemiTrailer(body)) {
     errors.push(`40-foot trailer body "${body}" is not available in Original (Deluxe 1985).`);
+  }
+  if (chassis !== "standard") {
+    errors.push("A 40-foot trailer has no chassis upgrade; leave chassis at standard.");
+  }
+  if (suspension !== "heavy") {
+    errors.push("A 40-foot trailer comes with its own suspension; leave suspension at heavy.");
   }
   if (!isDeluxeTruckTire(tire)) {
     errors.push(`Truck tire "${tire}" is not available in Original (Deluxe 1985).`);
@@ -722,6 +738,49 @@ export function deluxeHelicopterDesignerChoices(design = {}) {
   };
 }
 
+function deluxeProhibitedHelicopterUpgradeErrors({
+  cacr = false,
+  extraMainBlades = 0,
+  extraTailBlades = 0,
+  improvedTail = false,
+  maneuverFoils = 0,
+  retractableLandingGear = false,
+  mainRotorArmor = 0,
+  tailRotorArmor = 0,
+  weaponWingSize = "",
+  wingArmor = 0,
+  equipmentKinds = []
+} = {}) {
+  for (const [val, name] of [
+    [extraMainBlades, "Extra main rotor blades"],
+    [extraTailBlades, "Extra tail rotor blades"],
+    [maneuverFoils, "Maneuver foil sets"],
+    [mainRotorArmor, "Main rotor armor"],
+    [tailRotorArmor, "Tail rotor armor"],
+    [wingArmor, "Weapon wing armor"]
+  ]) {
+    finite(val, name, { min: 0, integer: true });
+  }
+  const errors = [];
+  if (cacr) errors.push("Coaxial counter-rotating rotors are not available in Original (Deluxe 1985).");
+  if (extraMainBlades > 0 || extraTailBlades > 0) {
+    errors.push("Extra rotor blades are not available in Original (Deluxe 1985).");
+  }
+  if (improvedTail) errors.push("Improved tail assemblies are not available in Original (Deluxe 1985).");
+  if (maneuverFoils > 0) errors.push("Maneuver foils are not available in Original (Deluxe 1985).");
+  if (retractableLandingGear) errors.push("Retractable landing gear is not available in Original (Deluxe 1985).");
+  if (mainRotorArmor > 0 || tailRotorArmor > 0) {
+    errors.push("Rotor armor is not available in Original (Deluxe 1985).");
+  }
+  if (weaponWingSize || wingArmor > 0) errors.push("Weapon wings are not available in Original (Deluxe 1985).");
+  for (const kind of new Set(equipmentKinds)) {
+    if (DELUXE_HELICOPTER_DISALLOWED_ACCESSORIES.includes(kind)) {
+      errors.push(`Helicopter accessory "${kind}" is not available in Original (Deluxe 1985).`);
+    }
+  }
+  return errors;
+}
+
 // Pure Deluxe 1985 helicopter design totals and validation.
 export function deluxeHelicopterDesign({
   body = "heliSmall",
@@ -737,6 +796,7 @@ export function deluxeHelicopterDesign({
   mainRotorArmor = 0,
   tailRotorArmor = 0,
   weaponWingSize = "",
+  wingArmor = 0,
   armor = {},
   armorType = "plastic",
   crew = 1,
@@ -756,12 +816,7 @@ export function deluxeHelicopterDesign({
 
   for (const [val, name] of [
     [crew, "Crew"],
-    [passengers, "Passengers"],
-    [extraMainBlades, "Extra main rotor blades"],
-    [extraTailBlades, "Extra tail rotor blades"],
-    [maneuverFoils, "Maneuver foil sets"],
-    [mainRotorArmor, "Main rotor armor"],
-    [tailRotorArmor, "Tail rotor armor"]
+    [passengers, "Passengers"]
   ]) {
     finite(val, name, { min: 0, integer: true });
   }
@@ -797,22 +852,24 @@ export function deluxeHelicopterDesign({
   if (hasStowaway && body !== "heliOneMan") {
     errors.push("Only a one-seat helicopter can be built in stowaway format.");
   }
-  if (cacr) errors.push("Coaxial counter-rotating rotors are not available in Original (Deluxe 1985).");
-  if (extraMainBlades > 0 || extraTailBlades > 0) {
-    errors.push("Extra rotor blades are not available in Original (Deluxe 1985).");
-  }
-  if (improvedTail) errors.push("Improved tail assemblies are not available in Original (Deluxe 1985).");
-  if (maneuverFoils > 0) errors.push("Maneuver foils are not available in Original (Deluxe 1985).");
-  if (retractableLandingGear) errors.push("Retractable landing gear is not available in Original (Deluxe 1985).");
-  if (mainRotorArmor > 0 || tailRotorArmor > 0) {
-    errors.push("Rotor armor is not available in Original (Deluxe 1985).");
-  }
-  if (weaponWingSize) errors.push("Weapon wings are not available in Original (Deluxe 1985).");
+  errors.push(
+    ...deluxeProhibitedHelicopterUpgradeErrors({
+      cacr,
+      extraMainBlades,
+      extraTailBlades,
+      improvedTail,
+      maneuverFoils,
+      retractableLandingGear,
+      mainRotorArmor,
+      tailRotorArmor,
+      weaponWingSize,
+      wingArmor,
+      equipmentKinds
+    })
+  );
 
   for (const kind of new Set(equipmentKinds)) {
-    if (DELUXE_HELICOPTER_DISALLOWED_ACCESSORIES.includes(kind)) {
-      errors.push(`Helicopter accessory "${kind}" is not available in Original (Deluxe 1985).`);
-    } else if (Object.hasOwn(HELICOPTER_REFUSED_KINDS, kind)) {
+    if (!DELUXE_HELICOPTER_DISALLOWED_ACCESSORIES.includes(kind) && Object.hasOwn(HELICOPTER_REFUSED_KINDS, kind)) {
       errors.push(HELICOPTER_REFUSED_KINDS[kind]);
     }
   }
@@ -914,12 +971,17 @@ export function deluxeGrasshopperSpec({
   cacr = false,
   extraMainBlades = 0,
   extraTailBlades = 0,
-  retractableLandingGear = false
+  improvedTail = false,
+  maneuverFoils = 0,
+  retractableLandingGear = false,
+  mainRotorArmor = 0,
+  tailRotorArmor = 0,
+  weaponWingSize = "",
+  wingArmor = 0,
+  equipmentKinds = []
 } = {}) {
   nonnegative(weight, "Weight");
   finite(turrets, "Turrets", { min: 0, integer: true });
-  finite(extraMainBlades, "Extra main rotor blades", { min: 0, integer: true });
-  finite(extraTailBlades, "Extra tail rotor blades", { min: 0, integer: true });
 
   const errors = [];
   if (!isDeluxeGrasshopperEligibleBody(body)) {
@@ -932,13 +994,21 @@ export function deluxeGrasshopperSpec({
   if (turrets > 0) {
     errors.push("A Deluxe convertible helicopter car cannot mount turrets.");
   }
-  if (cacr) errors.push("Coaxial counter-rotating rotors are not available in Original (Deluxe 1985).");
-  if (extraMainBlades > 0 || extraTailBlades > 0) {
-    errors.push("Extra rotor blades are not available in Original (Deluxe 1985).");
-  }
-  if (retractableLandingGear) {
-    errors.push("Retractable landing gear is not available in Original (Deluxe 1985).");
-  }
+  errors.push(
+    ...deluxeProhibitedHelicopterUpgradeErrors({
+      cacr,
+      extraMainBlades,
+      extraTailBlades,
+      improvedTail,
+      maneuverFoils,
+      retractableLandingGear,
+      mainRotorArmor,
+      tailRotorArmor,
+      weaponWingSize,
+      wingArmor,
+      equipmentKinds
+    })
+  );
 
   const power = plantValid ? DELUXE_HELICOPTER_PLANTS[plant][4] : 0;
   const airPerf = plantValid && weight > 0
