@@ -3,7 +3,9 @@ import {finite} from "../rules/validation.mjs";
 import {guardPositionRefusal,seatedGuard} from "../rules/wheelguards.mjs";
 // A stored wheelguard goes back on its own pair of wheels, or the first at its corner that has none (issue #28).
 const guardSeated=(actor,data)=>seatedGuard(actor.system.design,actor.items.contents,data);
-import {maintenanceAttempt} from "../rules/maintenance.mjs";
+import {jobMinutes,maintenanceAttempt} from "../rules/maintenance.mjs";
+import {mechanicWork} from "../rules/work-crew.mjs";
+import {burnedWreckRefusal} from "../rules/burned-wreck.mjs";
 import {MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,hardwareOfKind,installationProcedure,installedPlantCharge,originalEnginePlan,sidecarFrameDesign,suspensionKitDesign,suspensionUpgradeQuote} from "../rules/purchases.mjs";
 import {SIDECAR_FRAMES} from "../rules/cycles-trikes.mjs";
 import {builtSidecarSide,PLASTIC_CORE} from "../rules/construction.mjs";
@@ -248,7 +250,10 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   assertSupportedRecord(actor);assertSupportedRecord(person);
   payload={...payload,tools:mechanicToolChoice(person.items.contents,payload.tools)};
   assertPortableShop(actor,payload.tools);
-  const operation=payload.operation;
+  const operation=payload.operation,skill=characterSkill(person.system,"mechanic");
+  // No more than three mechanics on one part or tire at once (Classic p. 41). A saved roll that only finishes has no job.
+  const waiting=(actor.system.service?.salvaged??[]).find((part,position)=>`stock:${part.inventoryId??`legacy-${position}`}`===payload.target);
+  if(!waiting?.installing)payload.work=mechanicWork(actor.system.service?.log,{target:payload.target,mechanicId:person.id,minutes:jobMinutes(skill),newHour:payload.newHour===true});
   // Tire service fits the installed tire type, so an edited design's tires are refused first (the tire lock, #23).
   if(actor.system.initialized)builtTires(actor.system.design,actor.system.installedTires);
   // Nor does any service start from armor typed in over its record (the armor record, #23).
@@ -295,9 +300,9 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     }
   }
   const {tools,portableShop}=await resolvePortableShop(actor,person,payload.tools,roll);
-  const attempt=maintenanceAttempt({skill:characterSkill(person.system,"mechanic"),difficulty,tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
+  const attempt=maintenanceAttempt({skill,difficulty,tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
   service.minutes+=attempt.minutes;
-  service.log.push({operation,target:stock?.name??tire.label,mechanicId:person.id,tools,...(portableShop?{portableShop}:{}),cost:attempt.success?cost:0,...attempt});
+  service.log.push({operation,target:stock?.name??tire.label,mechanicId:person.id,...payload.work,tools,...(portableShop?{portableShop}:{}),cost:attempt.success?cost:0,...attempt});
   // The service record, tire changes and payment are one actor update with the
   // keyed ledger entry. Only a new tire is paid, and it has no item effect. A
   // part's successful roll is saved as its entry's installing marker first.
@@ -415,6 +420,9 @@ export async function carrySpare(actor,payload,state,user,designFor,refresh) {
   if(entry?.system?.kind!=="tire"||entry.installing||entry.transfer||entry.removing)throw new Error("Choose an available stored tire.");
   validateRulesContext(entry.system.rules);
   if(typeof payload.carry!=="boolean"||Boolean(entry.carried)===payload.carry)throw new Error("The spare's location changed. Check the inventory.");
+  // A spare aboard a burned-out wreck burned with it (Classic p. 52), and none is loaded onto one.
+  const wreck=burnedWreckRefusal(actor.system,"refit");
+  if(wreck)throw new Error(wreck);
   checkTireBody(actor.system);
   builtTires(actor.system.design,actor.system.installedTires);
   entry.carried=payload.carry;

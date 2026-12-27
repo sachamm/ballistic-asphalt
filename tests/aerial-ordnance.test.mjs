@@ -27,6 +27,7 @@ async function setup(kind,gear=[]) {
 test("rack units free inside space but still cost money and add weight",()=>{
   const stats=items=>construction({body:"heliSmall",plant:"heliSmall",items});
   const base=stats([kit.bomb]),rack=stats([kit.bomb,BOMB_RACK]);
+  assert.equal(base.valid,true,base.errors.join());
   assert.equal(rack.valid,true,rack.errors.join());
   assert.deepEqual([rack.usedSpaces-base.usedSpaces,rack.cost-base.cost,rack.weight-base.weight],[-1,100,50]);
   assert.match(stats([kit.bomb,kit.clusterBomb,BOMB_RACK]).errors.join(),/too few/);
@@ -70,6 +71,19 @@ test("ground release uses the current position and refuses a wrecked rack",async
   rack.system.durability.value=1;
   assert.match(await drop(),/Impact/);
   assert.equal(weapon.system.ammunition.value,0);
+});
+
+test("a direct pedestrian drop queues personal damage",async()=>{
+  const {craft,car,pilot,mark,weapon}=await setup("bomb");
+  const walker=driver("Walker");game.actors.push(walker);
+  const counter=token(walker,mark.x,mark.y,0);
+  saved.participants.push(walker.uuid);
+  await command("finishPedestrianMove",walker);
+  mark.x+=300;
+  await command("attack",craft,{itemId:weapon.id,person:pilot.id,targetType:"pedestrian",targetUuid:counter.uuid,modifier:10});
+  assert.equal(saved.pending[0].actorUuid,walker.uuid);
+  assert.equal(saved.pending[0].amount,12);
+  assert.ok(!saved.pending.some(h=>h.actorUuid===car.uuid));
 });
 
 test("a high miss scatters on the release heading, away from the car",async()=>{

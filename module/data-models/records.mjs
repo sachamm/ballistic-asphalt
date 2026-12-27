@@ -62,6 +62,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       powerCredit: number({min: 0, max: 0.5, step: 0.5, initial: 0}),
       burning: flag(),
       destroyed: flag(),
+      // Destroyed by an exploding fire: a burned-out wreck has no salvage value (Classic p. 52, module/rules/burned-wreck.mjs).
+      burnedOut: flag(),
       initialized: flag(),
       // The vehicle keeps its breach and spent person-minutes across encounters and refits.
       sealBreached: flag(), reserveAirUsed: count(),

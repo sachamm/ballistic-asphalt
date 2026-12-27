@@ -2,8 +2,14 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
-- Added helicopter bomb drops, cluster bursts and external rack capacity.
-  Vehicle anti-aircraft missiles now distinguish flying and grounded targets (#28).
+- Classic (2014) gaps found by the rules check (#37):
+  - Repair damage now replaces a broken or destroyed weapon link or smart link,
+    an Easy job at the link's full price (p. 41).
+  - No more than three mechanics may work on one item in the same hour (p. 41).
+  - Weapons, accessories and power units can be bought damaged at their salvage
+    value (p. 52). Resale prices are unchanged.
+  - A vehicle destroyed by an exploding fire is a burned-out wreck, with nothing
+    to salvage (p. 52).
 
 - Hand throws count height up and down. A ground burst can use a selected
   vehicle's speed. If a counter crosses an arc boundary, the defender gets
@@ -21,6 +27,9 @@
   grenades wait silently until remotely triggered via `radioSignal` with a
   carried detonator transmitter (using the existing radio roll, range penalty,
   and retry cooldown rules).
+
+- Added helicopter bomb drops, cluster bursts and external rack capacity.
+  Vehicle anti-aircraft missiles now distinguish flying and grounded targets (#28).
 
 - Sunday Drivers residuals (2nd ed. 1982, pp. 3–5, 11, 22; `#27` Pack V4):
   optional `sunday-drivers-1982` world publication setting; pedestrian-carried
