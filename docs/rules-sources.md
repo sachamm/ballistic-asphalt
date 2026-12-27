@@ -16607,6 +16607,8 @@ fire can aim at a point in a Region. Use ground coordinates for a vehicle and
 the grenade coordinates on a character sheet. A building uses the first wall
 on the line, +10 including its stationary bonus. For a lamppost, put the point
 inside a destructible fixed obstacle without a wall. It uses -6 and normal DP.
+Page 36 allows any weapon to breach a wall. The hand weapon reductions on
+pp. 34 and 47 specify vehicles. Apply normal damage to structures.
 
 Mark someone leaning out as peeking, in the square inside the wall. We use
 the adjacent wall on the firing line (within 0.375 inches, the existing pickup

@@ -11,7 +11,7 @@ import {wallOpening} from "../rules/wall-breaches.mjs";
 import {polygonDistance} from "../rules/grenade-obstacles.mjs";
 import {terrainRegionSources,terrainTagRecord,configureTerrainRegion,sameTerrain} from "./terrain-regions.mjs";
 import {planCollapse,scatterCollapse,collapseHits,collapseSpan} from "./building-collapse.mjs";
-import {levelOf,confirmedWrite} from "./evening-out.mjs";
+import {confirmedWrite} from "./evening-out.mjs";
 import {lowestPoint} from "./climb-height.mjs";
 import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
@@ -94,7 +94,7 @@ export function missedStructure(source,target,ray,range,maxRange,scale) {
   const outcomes=[];
   for(let die=1;die<=6;die++) {
     const miss=buildingMiss(from,to,die);
-    if(miss.kind==="up")miss.wall=check(miss.elevation,0,Math.min(maxRange,range+0.375));
+    if(miss.kind==="up")miss.wall=check(miss.elevation,Math.max(0,range-0.375),Math.min(maxRange,range+0.375));
     if(miss.kind==="down"){
       miss.wall=check(to,range,Math.min(maxRange,range+miss.inches));
       miss.point=shotPoint(ray,Math.min(maxRange,range+miss.inches));
@@ -152,7 +152,7 @@ export async function applyStructuralFire(source,effects,hits,deps) {
     const cut=wallOpening(section.points,wall.impact,scale,{outline:section.wallOutline,through});
     const next=breachedBuilding(terrain,{...cut,run:wall.run,...(through?{double:true}:{})});
     const before=terrainTagRecord(region);
-    const collapse=next.kind==="rubble"?await planCollapse(scene,target,{level:levelOf(source),elevation:lowestPoint(source)},{...deps,scale},planned):null;
+    const collapse=next.kind==="rubble"?await planCollapse(scene,target,{},{...deps,scale},planned):null;
     const fallen=collapse?collapseHits(scene,collapse,deps):[];
     const result=await confirmedWrite(()=>configureTerrainRegion(region,next,game.user,{snapshot:before,damage:true}),
       ()=>sameTerrain(region.toObject(true).flags?.["ballistic-asphalt"]?.terrain,next));

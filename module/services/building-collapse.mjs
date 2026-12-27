@@ -47,7 +47,7 @@ function looseContents(scene,footprint,scale,span,levels,level) {
     if(!span&&!levelsMeet(blastLevels(level),region.levels))continue;
     if(span){
       const bottom=data.elevation?.bottom,top=data.elevation?.top;
-      if(bottom>=span.high||top<span.low)continue;
+      if(Number.isFinite(bottom)&&bottom>=span.high||Number.isFinite(top)&&top<span.low)continue;
       if(ids.length&&!ids.some(id=>levelFloor(scene,id)>=span.low&&levelFloor(scene,id)<span.high))continue;
     }
     const shape=sceneTerrainRegions([entry],scale).regions[0];
@@ -59,12 +59,20 @@ function looseContents(scene,footprint,scale,span,levels,level) {
 }
 
 export async function planCollapse(scene,target,source,{roll,tokenPose,scale,uniform=uniformDraw},planned=[]) {
+  const region=scene.regions.get(target.id),span=collapseSpan(scene,region,target.building),buildingLevels=[...(region?.levels??[])];
+  // Debris lands on the lowest floor occupied by the building, even when a
+  // shot came from a roof. A level-less legacy blast still works.
+  const floors=buildingLevels.length?[...buildingLevels]:[...(scene.levels?.keys?.()??[])];
+  const base=floors.filter(id=>!span||levelFloor(scene,id)<=span.low)
+    .sort((a,b)=>levelFloor(scene,b)-levelFloor(scene,a))[0];
+  const level=base??buildingLevels[0]??source.level;
+  const elevation=span?.low??levelFloor(scene,level);
   const footprint=regionOutlinePoints(target,scale),[a,,c]=footprint;
   const center={x:(a.x+c.x)/2,y:(a.y+c.y)/2};
   const {dice}=await roll(`${target.building.dp}d6`);
   if(dice?.length!==target.building.dp||dice.some(d=>!Number.isInteger(d)||d<1||d>6))
     throw new Error("The collapse roll needs one d6 per wall DP.");
-  const levels=blastLevels(source.level);
+  const levels=blastLevels(level);
   const obstacles=terrainRegionSources(scene).filter(entry=>levelsMeet(levels,scene.regions.get(entry.id)?.levels)&&
     (entry.terrain?.collapseAt||["fixedObstacle","crashBarrier","rubble","obstacle","debris","water","ditch"].includes(entry.terrain?.kind)));
   const blockers=[footprint,...planned];
@@ -72,16 +80,15 @@ export async function planCollapse(scene,target,source,{roll,tokenPose,scale,uni
     if(entry.terrain.collapseAt)blockers.push(regionOutlinePoints(entry,scale));
     else blockers.push(...sceneTerrainRegions([entry],scale).regions.map(region=>region.points));
   }
-  for(const token of counters(scene,source.level)) {
+  for(const token of counters(scene,level)) {
     if(token.actor.type==="driver"&&token.actor.system.onFoot===false)continue;
     const {pose,length,width}=tokenPose(token);
     blockers.push(counterCorners(pose,length,width));
   }
   const {corners}=placeScatter({center,bounds:boardInches(scene,scale),blockers,uniform,count:12,maxDrops:100});
   planned.push(...corners.filter(Boolean));
-  const region=scene.regions.get(target.id),span=collapseSpan(scene,region,target.building),buildingLevels=[...(region?.levels??[])];
-  const contents=looseContents(scene,footprint,scale,span,buildingLevels,source.level);
-  return {dice,footprint,span,levels:buildingLevels,contents,level:source.level??null,elevation:source.elevation??0,
+  const contents=looseContents(scene,footprint,scale,span,buildingLevels,level);
+  return {dice,footprint,span,levels:buildingLevels,contents,level:level??null,elevation,
     debris:corners.flatMap(piece=>piece?[piece.flatMap(p=>[p.x*scale,p.y*scale])]:[])};
 }
 

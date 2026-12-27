@@ -129,3 +129,14 @@ test("a missed window throw falls at the base below the opening",async()=>{
   const g=saved.grenades[0];assert.equal(g.elevation,0);assert.match(g.landingReport,/base of the wall/);
   assert.ok(Math.abs(g.position.y-10)<0.001);
 });
+
+test("raised buildings drop debris on their base floor and include gear with null bounds",async()=>{
+  const r=box(300,800,250,200,1,1,20),gear=box(390,820,30,30,7,null);
+  r.source.elevation={bottom:10,top:30};gear.source.elevation={bottom:null,top:null};
+  scene.levels.set("first",{elevation:{bottom:10,top:20}});
+  const fire=await setup(source=>{source.elevation=25;});
+  await fire();
+  assert.equal(terrain(gear).dp,4);
+  const piece=scene.regions.find(s=>terrain(s)?.kind==="debris").source;
+  assert.equal(piece.elevation.bottom,10);assert.deepEqual(piece.levels,["first"]);
+});

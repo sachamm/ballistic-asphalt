@@ -5740,7 +5740,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   // A burst weapon may be aimed at a ground square, to reach the people near it with its burst (Classic p. 27; #574).
   const pointEffect=data.kind==="projectedSpikes"||groundFieldOf(data)||thrownMine(data)||lineCounters||lightShot||isFoamRocket(data);
   if(payload.structure&&payload.targetType==="ground"&&!automatic) {
-    if(pointEffect||guidance||guidedRocket(data)||softOnly(data))throw new Error("Use a direct-fire weapon against a structure.");
+    if(pointEffect||guidance||guidedRocket(data)||softOnly(data)||trainingRound(data)||data.targetingLaser)throw new Error("Use a direct-fire weapon against a structure.");
     const at={x:finite(payload.groundX,"Aim X",{min:0}),y:finite(payload.groundY,"Aim Y",{min:0})};
     object=structureAim(source,weaponPoint(actor,source,data),at,choice(payload.structure,["building","lamppost"],"structure"),tokenPose(source).scale);
     payload={...payload,groundX:object.point.x,groundY:object.point.y};
@@ -5818,7 +5818,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
     // Optional road-atlas vegetation (Atlas 3 p. 46 dense wet woods, Atlas 6 p. 46 light brush; #311).
     const vegetation=vegetationShotEffect(source,muzzle,impact,{laser:energy,radarOrIr:sensors.radar||(!irBlocked&&(sensors.infrared||gunnerIr)),tokenPose});
     if(vegetation.blocked)throw new Error(vegetation.blocked);
-    const opening=pedestrian?openingCover(source,target,muzzle,impact,scale):null;
+    const opening=pedestrian&&!guidedRocket(data)&&!trainingRound(data)&&!data.targetingLaser?openingCover(source,target,muzzle,impact,scale):null;
     const end=opening?.point??impact;
     const origin={x:muzzle.x*scale,y:muzzle.y*scale},destination={x:end.x*scale,y:end.y*scale};
     // Arena walls (#12): a heavy wall blocks the line; across a low wall tires can't be aimed at and someone lying down can't be hit.
