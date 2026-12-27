@@ -11,16 +11,23 @@ export const sailingBody=system=>afloat(system)?"dinghy":system?.design?.body;
 export const waterPerformance=stats=>({...stats,...boatPerformance(stats.power,stats.weight,{gas:Boolean(stats.engine)}),handlingClass:1});
 
 export function hullChange(system,{id,stamp,working}) {
-  if(!amphibiousHost(system.design?.body)||!working)throw new Error("The conversion needs an eligible chassis, Compendium rules and a working amphibious hull.");
+  if(!amphibiousHost(system.design?.body)||!working&&!afloat(system))throw new Error("The conversion needs an eligible chassis, Compendium rules and a working amphibious hull.");
   if(system.turnState?.heli?.airborne||system.turnState?.airborne||system.turnState?.falling)throw new Error("Land before changing the hull.");
   const saved=system.amphibious;
   if(saved?.pending===id)throw new Error("The hull is already changing.");
   return {water:afloat(system),pending:id,due:stamp+PHASES};
 }
 
+export function hullSpeed(speed,topSpeed,water) {
+  if(speed>=0)return Math.min(speed,topSpeed);
+  const limit=water?Math.min(topSpeed,BOAT_REVERSE_TOP_SPEED):Math.floor(topSpeed/5/2.5)*2.5;
+  return -Math.min(-speed,limit);
+}
+
 export function waterSpeed(input) {
   const {speed,target,acceleration}=input;
   if(Math.abs(speed)-Math.abs(target)>boatMaxDeceleration({acceleration}))throw new Error("This exceeds the dinghy’s deceleration limit.");
+  // changeSpeed divides the supplied top speed by five in reverse.
   const reverse=target<0;
   return changeSpeed({...input,...(reverse?{acceleration:Math.min(acceleration,BOAT_REVERSE_ACCELERATION),topSpeed:Math.min(input.topSpeed,BOAT_REVERSE_TOP_SPEED)*5}:{})});
 }

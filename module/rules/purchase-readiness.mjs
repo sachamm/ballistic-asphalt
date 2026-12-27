@@ -17,7 +17,7 @@ import {originalConstruction} from "./construction.mjs";
 import {mechanicToolChoice} from "./personal-tools.mjs";
 import {installationProcedure,weaponPlan,weaponPurchaseQuote} from "./purchases.mjs";
 import {Refusal,refuse,requireFunds,portableShop,mechanicCanAttempt} from "./service-readiness.mjs";
-import {INSTALLABLE_PRESETS as PRESETS} from "../data/equipment.mjs";
+import {campaignPreset,INSTALLABLE_PRESETS} from "../data/equipment.mjs";
 import {requireAllowedPreset} from "./publications.mjs";
 import {vehiclePurchaseMounts} from "./turrets.mjs";
 import {burnedWreckRefusal} from "./burned-wreck.mjs";
@@ -51,7 +51,7 @@ function stockChecks({part,quote,items,system,mechanic,tools,designFor}) {
 }
 
 function weaponChecks({preset,mount,sidecar,items,system,allowed}) {
-  const part=structuredClone(requireAllowedPreset(PRESETS[choice(preset,Object.keys(PRESETS),"weapon preset")],allowed));
+  const part=structuredClone(requireAllowedPreset(INSTALLABLE_PRESETS[choice(preset,Object.keys(INSTALLABLE_PRESETS).filter(campaignPreset),"weapon preset")],allowed));
   requireCraftFit(part,system.design,allowed);
   if(part.type!=="weapon")refuse("Choose a supported weapon preset for campaign installation.");
   part.system.mount=fixedCraftMount(part.system.kind)??choice(mount,vehiclePurchaseMounts(system.design?.body,system.design?.bed),"weapon mount");part.system.location="equipment";

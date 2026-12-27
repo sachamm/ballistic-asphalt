@@ -3908,9 +3908,14 @@ async function advancePhase(user,payload) {
   const previousTurn=state.turn;
   Object.assign(state,nextPhase(state),{movementStarted:false,cycleBladePasses:[],explosionReminders:{},explosionPending:{}});
   for(const craft of closingActors) {
-    if(craft.type!=="vehicle"||!craft.system.amphibious?.pending)continue;
-    const message=await finishHullChange(craft,state,(actor,water)=>installedPerformancePatch(actor,water,vehicleDriver(actor,state)));
-    if(message)summaries.push(message);
+    if(craft.type!=="vehicle"||!(craft.system.amphibious?.pending||craft.system.amphibious?.water))continue;
+    try {
+      const message=await finishHullChange(craft,state,(actor,water)=>installedPerformancePatch(actor,water,vehicleDriver(actor,state)));
+      if(message)summaries.push(message);
+    } catch(error) {
+      gmNotice(craft.name+" ["+craft.uuid+"]: "+failureText(error)+".");
+      summaries.push(craft.name+" needs a GM check of its hull change.");
+    }
   }
   for(const [vehicle,until] of Object.entries(state.collapseTraps??{})){
     if(until<=phaseStamp(state))delete state.collapseTraps[vehicle];
@@ -4258,7 +4263,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="damageHitch"){requireGM(user);return damageHitch(actor,payload,encounter(),user,{requireGM,owned,travelHeading:a=>headingOfTravel(a),roll,damageVehicle,refreshPerformance:refreshInstalledPerformance});}
   if(RIG_ACTIONS.includes(action))return rigAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,crewActor,barredPassenger,turnKey,travelHeading:a=>headingOfTravel(a),roll,damageVehicle,designFor,encounterCounter,tokenPose,updatePose,refreshPerformance:refreshInstalledPerformance});
   if(BOAT_ACTIONS.includes(action))return boatAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,turnKey,crewActor,barredPassenger,roll,saveEncounter,rejectionText,designFor});
-  if(action==="changeHull")return startHullChange(actor,encounter(),user,{owned,requireEncounter,hasController});
+  if(action==="changeHull")return startHullChange(actor,encounter(),user,{owned,requireEncounter,hasController,installedPerformancePatch});
   if(HOVER_ACTIONS.includes(action)&&afloat(actor.system))throw new Error("Retract the amphibious hull first.");
   if(HOVER_ACTIONS.includes(action))return hoverAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,turnKey,crewActor,roll,counter:veh=>encounterCounters(veh,encounter())[0]??encounterCounter(veh),pilotSkill:(veh,person)=>driverAbility(veh,person).skill,motiveCheck:veh=>{if(!installedWorking(veh.items.contents,"plant")||motiveSupply(veh.system,veh.items.contents)<=0||veh.system.ignition?.running===false)return "Acceleration requires a running operational power unit with fuel remaining.";return engineAccelerationRefusal(veh.items.contents)||"";}});
   if(HELICOPTER_ACTIONS.includes(action))return helicopterAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,turnKey,crewActor,controllerId,substituteSpeedRefusal,barredPassenger,spent:(veh,st)=>localState(veh,st).spent,designFor,faultedPerformance,roll,motiveCheck:veh=>{if(!installedWorking(veh.items.contents,"plant")||motiveSupply(veh.system,veh.items.contents)<=0||veh.system.ignition?.running===false)return "This flight action requires a running operational power unit with fuel remaining.";return engineAccelerationRefusal(veh.items.contents)||"";}});

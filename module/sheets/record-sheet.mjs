@@ -103,7 +103,7 @@ import {TIRE_OPTION_LABELS,rearTireOffer,tireChangeOffer,tireChangeQuote,offered
 import {plantLabel,plantChoiceLabel,tireLabel,partLabel} from "../services/design-labels.mjs";
 import {buyListOrder} from "../rules/buy-list.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
-import { searchEquipment,PRESETS,INSTALLABLE_PRESETS } from "../data/equipment.mjs";
+import { searchEquipment,PRESETS,campaignPreset } from "../data/equipment.mjs";
 import { stockDesignChoices } from "../data/stock-designs.mjs";
 import {SUSPENSION_LABELS,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {inventoryRows,serviceLogRows} from "./inventory-rows.mjs";
@@ -2113,7 +2113,7 @@ function recordSheet(Base) {
       dpLost?.addEventListener("input",quotePlant,listenerOptions);quotePlant();
       const quote=()=>{
         if(!purchase)return;
-        const preset=INSTALLABLE_PRESETS[select.value];purchase.disabled=preset?.type!=="weapon"||!this.isEditable;
+        const preset=campaignPreset(select.value);purchase.disabled=preset?.type!=="weapon"||!this.isEditable;
         if(purchaseAccessory)purchaseAccessory.disabled=true;
         if(preset?.type==="component"&&purchaseAccessory) {
           // Quote accessories with the same rules the GM purchase uses; only

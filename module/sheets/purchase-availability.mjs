@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {purchaseBlocker} from "../rules/purchase-readiness.mjs";
 import {validateEncounterRules} from "../rules/profiles.mjs";
-import {INSTALLABLE_PRESETS as PRESETS} from "../data/equipment.mjs";
+import {campaignPreset} from "../data/equipment.mjs";
 import {assertSupportedRecord} from "../services/rule-admission.mjs";
 import {worldPublications} from "../services/publications.mjs";
 
@@ -39,7 +39,7 @@ function mechanicAdmission(mechanic) {
 // would refuse that button's purchase.
 export function purchaseAvailabilityText({vehicle,user,state,selection,actors,resolveUuid,designFor,accessoryPart,accessoryQuote}) {
   try{
-    const kind=Object.keys(PRESET_TYPE).find(key=>PRESETS[selection.preset]?.type===PRESET_TYPE[key]);
+    const kind=Object.keys(PRESET_TYPE).find(key=>campaignPreset(selection.preset)?.type===PRESET_TYPE[key]);
     if(!kind)return {...EMPTY};
     validateEncounterRules(state.rules);
     // During an encounter the dispatcher first validates every participant.

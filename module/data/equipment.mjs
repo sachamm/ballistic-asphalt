@@ -719,6 +719,9 @@ const underwaterLaser={...PRESETS.laser,name:"Underwater laser",
   system:{...PRESETS.laser.system,cost:PRESETS.laser.system.cost*1.25,mount:"front",naval:{blueGreen:true,underwater:true}}};
 export const INSTALLABLE_PRESETS = {...PRESETS, ...CYCLE_ACCESSORIES, ...BOAT_PRESETS, ...HELICOPTER_PRESETS,
   bombRack:BOMB_RACK,underwaterLaser,diverSled:PERSONAL_PRESETS.diverSled};
+// Cycle-only construction options and personal gear use their own services.
+export const campaignPreset=key=>Object.hasOwn(INSTALLABLE_PRESETS,key)&&!Object.hasOwn(CYCLE_ACCESSORIES,key)&&
+  !INSTALLABLE_PRESETS[key].system.personal?INSTALLABLE_PRESETS[key]:undefined;
 
 // `allowed` is the world's set of publications (module/rules/publications.mjs);
 // without one, only the base publication's entries are listed. The matches come

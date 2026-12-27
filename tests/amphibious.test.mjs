@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {afloat,amphibiousHost,sailingBody,waterPerformance,waterSpeed} from "../module/rules/amphibious.mjs";
+import {afloat,hullSpeed,amphibiousHost,sailingBody,waterPerformance,waterSpeed} from "../module/rules/amphibious.mjs";
 import {planVehicleMove} from "../module/rules/move-plan.mjs";
 import {boatBendPose,BOAT_PRESETS} from "../module/rules/boats.mjs";
 import {HELICOPTER_PRESETS} from "../module/rules/helicopters.mjs";
@@ -83,6 +83,32 @@ test("a converted hovercraft uses dinghy controls until it retracts",async()=>{
   await phases(5);
   assert.equal(sailingBody(car.system),"hoverStandard");
   assert.equal(car.system.handlingClass,before);
+});
+
+test("a hull destroyed in the water releases the vehicle for shore service",async()=>{
+  await fit("amphibiousConversion");
+  const item=car.items.at(-1);
+  await command("build",car);
+  await command("start",car);
+  await command("changeHull",car);
+  await phases(5);
+  assert.equal(afloat(car.system),true);
+  item.system.durability.value=0;
+  await phases(1);
+  assert.equal(afloat(car.system),false);
+  assert.equal(car.system.topSpeed,designFor(car).topSpeed);
+  assert.equal(hullSpeed(100,52.5,true),52.5);
+  assert.equal(hullSpeed(-20,80,true),-5);
+  assert.equal(hullSpeed(15,80,false),15);
+});
+
+test("a vehicle left on the water can be recovered outside an encounter",async()=>{
+  await fit("amphibiousConversion");
+  await command("build",car);
+  car.system.amphibious={water:true,pending:"old",due:123};
+  await command("changeHull",car);
+  assert.equal(afloat(car.system),false);
+  assert.equal(car.system.amphibious.pending,null);
 });
 
 test("lost hull cancels conversion and cargo never enables it",async()=>{
