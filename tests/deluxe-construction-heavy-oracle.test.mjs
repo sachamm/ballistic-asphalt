@@ -227,6 +227,8 @@ test("Deluxe oversized design uses Math.round for weight and cost and rejects no
     crew: 1
   });
   assert.equal(invalid.valid, false);
+  assert.equal(invalid.topSpeed, 0);
+  assert.equal(invalid.acceleration, 0);
   assert.ok(invalid.errors.some(err => err.includes("radarproof")));
   assert.ok(invalid.errors.some(err => err.includes("truckGasSmall")));
   assert.ok(invalid.errors.some(err => err.includes("plasticCore")));
@@ -333,6 +335,17 @@ test("Deluxe oversized design uses Math.round for weight and cost and rejects no
   });
   assert.equal(boxOverLimit.valid, false);
   assert.ok(boxOverLimit.errors.some(err => err.includes("Load bed space exceeded")));
+
+  const overloadedTruck = deluxeOversizedDesign({
+    body: "cabOverEngine",
+    plant: "truckSmall",
+    tire: "standard",
+    otherWeight: 10000,
+    crew: 1
+  });
+  assert.equal(overloadedTruck.valid, false);
+  assert.equal(overloadedTruck.topSpeed, 0);
+  assert.equal(overloadedTruck.acceleration, 0);
 });
 
 test("Deluxe car trailers (13) apply Deluxe reefer math and reject tanker, dumper, and hitch armor", () => {
@@ -418,6 +431,8 @@ test("Deluxe tractors (4) and semis (5) reject semiDualFlatbed, 5th-wheel guard,
     windjammer: true
   });
   assert.equal(badTractor.valid, false);
+  assert.equal(badTractor.topSpeed, 0);
+  assert.equal(badTractor.acceleration, 0);
   assert.ok(badTractor.errors.some(err => err.includes("truckGasLarge")));
   assert.ok(badTractor.errors.some(err => err.includes("Fifth-wheel guard")));
   assert.ok(badTractor.errors.some(err => err.includes("Windjammers")));
@@ -653,6 +668,21 @@ test("Deluxe helicopters (4 bodies, 4 plants, 7 accessories + skids + hangGlider
   assert.equal(pontoonsViaEquipment.pontoons, true);
   assert.equal(pontoonsViaEquipment.cost, 20500);
   assert.equal(pontoonsViaEquipment.weight, 3200);
+
+  const nullArmorAndEquipment = deluxeHelicopterDesign({
+    body: "heliOneMan",
+    plant: "heliMini",
+    armor: null,
+    equipmentKinds: null,
+    crew: 1
+  });
+  assert.equal(nullArmorAndEquipment.valid, true);
+  assert.deepEqual(deluxeHelicopterDesignerChoices({ body: "heliOneMan", plant: null }).plant, [
+    "heliMini",
+    "heliSmall",
+    "heliStandard",
+    "heliSuper"
+  ]);
 });
 
 test("Deluxe car-only convertible helicopter allows only midsize/luxury, no turrets, listed top speed, 5 mph ground accel", () => {
@@ -693,7 +723,17 @@ test("Deluxe car-only convertible helicopter allows only midsize/luxury, no turr
   assert.equal(overloaded.valid, false);
   assert.equal(overloaded.airAcceleration, 0);
   assert.equal(overloaded.airTopSpeed, 0);
+  assert.equal(overloaded.groundAcceleration, 0);
   assert.equal(overloaded.groundTopSpeed, 0);
+
+  const invalidPlantGrasshopper = deluxeGrasshopperSpec({
+    body: "midsize",
+    plant: "heliSuper",
+    weight: 4200
+  });
+  assert.equal(invalidPlantGrasshopper.valid, false);
+  assert.equal(invalidPlantGrasshopper.groundAcceleration, 0);
+  assert.equal(invalidPlantGrasshopper.groundTopSpeed, 0);
 
   // Prohibited Compendium helicopter upgrades rejected on Grasshoppers.
   for (const [label, extra] of [

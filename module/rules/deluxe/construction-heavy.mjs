@@ -3,7 +3,7 @@
 // car trailers, tractors, 40-foot semitrailers, helicopters, and car-only convertible
 // helicopters (Deluxe 1985 pp. 37-52). Zero Foundry globals; no barrel re-exports.
 import { choice, finite, nonnegative } from "../validation.mjs";
-import { BASE_FACINGS, LONG_FACINGS, bodyFacings } from "../armor-locations.mjs";
+import { BASE_FACINGS, bodyFacings } from "../armor-locations.mjs";
 import {
   BED_ARMOR,
   BUS_BODIES,
@@ -357,7 +357,7 @@ export function deluxeOversizedDesign({
     powerUnits: DELUXE_TRUCK_POWER_UNITS,
     rechargeCost: DELUXE_TRUCK_RECHARGE_COST,
     topSpeed,
-    acceleration: deluxeTruckAcceleration(0),
+    acceleration: topSpeed > 0 ? deluxeTruckAcceleration(0) : 0,
     maxTurrets: bus ? deluxeBusMaxTurrets(body) : null,
     errors,
     valid: errors.length === 0
@@ -491,7 +491,7 @@ export const DELUXE_TRACTOR_DESIGN_FLAGS = Object.freeze([]);
 export const DELUXE_SEMI_DESIGN_FLAGS = Object.freeze(["bedBox", "wheelRamps", "assaultRamp"]);
 
 const keepOffered = (offered, current) =>
-  current === undefined || current === "" || offered.includes(current) ? [...offered] : [...offered, current];
+  current == null || current === "" || offered.includes(current) ? [...offered] : [...offered, current];
 
 export function deluxeTractorDesignerChoices(design = {}) {
   if (!isDeluxeTractorBody(design.body)) throw new RangeError(`Not a Deluxe tractor body: ${design.body}`);
@@ -577,11 +577,12 @@ export function deluxeTractorValidation({
   if (streamlined || sloped || lightFrame) {
     errors.push("Streamlining, sloped armor, and light frames are not available in Original (Deluxe 1985).");
   }
+  const topSpeed = isDeluxeTractorPlant(plant) ? DELUXE_TRUCK_TOP_SPEED : 0;
   return {
     valid: errors.length === 0,
     errors,
-    topSpeed: isDeluxeTractorPlant(plant) ? DELUXE_TRUCK_TOP_SPEED : 0,
-    acceleration: deluxeTruckAcceleration(0),
+    topSpeed,
+    acceleration: topSpeed > 0 ? deluxeTruckAcceleration(0) : 0,
     powerUnits: DELUXE_TRUCK_POWER_UNITS,
     rechargeCost: DELUXE_TRUCK_RECHARGE_COST
   };
@@ -773,7 +774,7 @@ function deluxeProhibitedHelicopterUpgradeErrors({
     errors.push("Rotor armor is not available in Original (Deluxe 1985).");
   }
   if (weaponWingSize || wingArmor > 0) errors.push("Weapon wings are not available in Original (Deluxe 1985).");
-  for (const kind of new Set(equipmentKinds)) {
+  for (const kind of new Set(equipmentKinds ?? [])) {
     if (DELUXE_HELICOPTER_DISALLOWED_ACCESSORIES.includes(kind)) {
       errors.push(`Helicopter accessory "${kind}" is not available in Original (Deluxe 1985).`);
     }
@@ -847,8 +848,9 @@ export function deluxeHelicopterDesign({
     errors.push(`Armor type "${armorType}" is not available in Original (Deluxe 1985).`);
   }
 
-  const hasStowaway = Boolean(stowaway) || equipmentKinds.includes("stowaway");
-  const hasPontoons = Boolean(pontoons) || equipmentKinds.includes("pontoons");
+  const equipment = equipmentKinds ?? [];
+  const hasStowaway = Boolean(stowaway) || equipment.includes("stowaway");
+  const hasPontoons = Boolean(pontoons) || equipment.includes("pontoons");
   if (hasStowaway && body !== "heliOneMan") {
     errors.push("Only a one-seat helicopter can be built in stowaway format.");
   }
@@ -864,18 +866,18 @@ export function deluxeHelicopterDesign({
       tailRotorArmor,
       weaponWingSize,
       wingArmor,
-      equipmentKinds
+      equipmentKinds: equipment
     })
   );
 
-  for (const kind of new Set(equipmentKinds)) {
+  for (const kind of new Set(equipment)) {
     if (!DELUXE_HELICOPTER_DISALLOWED_ACCESSORIES.includes(kind) && Object.hasOwn(HELICOPTER_REFUSED_KINDS, kind)) {
       errors.push(HELICOPTER_REFUSED_KINDS[kind]);
     }
   }
 
   let plasticPoints = 0;
-  for (const [place, val] of Object.entries(armor)) {
+  for (const [place, val] of Object.entries(armor ?? {})) {
     const pts = finite(val ?? 0, `Armor (${place})`, { min: 0, integer: true });
     if (pts > 0 && !BASE_FACINGS.includes(place)) {
       errors.push(`A helicopter cannot carry armor on ${place}.`);
@@ -1030,7 +1032,7 @@ export function deluxeGrasshopperSpec({
     tailRotorDP: DELUXE_GRASSHOPPER_SPEC.tailRotorDP,
     airAcceleration: airPerf.acceleration,
     airTopSpeed: airPerf.topSpeed,
-    groundAcceleration: DELUXE_GRASSHOPPER_SPEC.groundAcceleration,
+    groundAcceleration: groundTopSpeed > 0 ? DELUXE_GRASSHOPPER_SPEC.groundAcceleration : 0,
     groundTopSpeed,
     errors,
     valid: errors.length === 0
