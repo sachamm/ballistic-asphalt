@@ -17196,8 +17196,42 @@ Both need Deluxe (1985) allowed in the world.
 - **Light tire chains**, p. 32: $20 for each tire, with no space or weight. The effect on ice falls from D4 to D1, and
   snow has none. The page gives no loss of speed or handling, so there is none. The heavier chains from Catalog from
   Hell (p. 89) are a different part and are unchanged. A vehicle takes one set, of either kind.
-- **Luxury seats in a minibus**, p. 38: 3 spaces, 200 lb and $500 more for each passenger. Truck Stop (1983) has the same
-  numbers for every bus, so a minibus can have them when either book is allowed. Longer buses still need Truck Stop.
+- **Luxury seats in buses**, pp. 38 and 46: 3 spaces, 200 lb and $500 more for each passenger. Deluxe (1985) p. 46
+  grants `bus30` and `bus40` the same luxury seating option as `minibus` on p. 38, matching Truck Stop (1983), so all
+  three bus bodies allow luxury seating under either Deluxe (1985) or Truck Stop (1983).
+
+## Original (Deluxe 1985) heavy construction (Deluxe, 1985, pp. 37–52; issue #833)
+
+The pure Deluxe 1985 heavy construction rules live in `module/rules/deluxe/construction-heavy.mjs` (independent of
+Foundry globals), covering oversized road vehicles, car trailers, big rigs, helicopters, and car-only convertible
+helicopters:
+
+- **Ten-wheel cabs and 15-foot load beds** (pp. 37–38): `cabOverEngine` and `cabLongHood` cabs paired with `open`,
+  `box`, `chilled`, `tank`, or `tipper` beds. Truck tires (`DELUXE_TRUCK_TIRES`, p. 37) use four discrete types with
+  `6 / 9 / 14 / 18` DP (`standard`, `reinforced`, `resistant`, `solid`); solid truck tires take no spike or debris
+  damage, and `plasticCore` plus non-Deluxe tire flags are disallowed.
+- **Electric truck power plants** (p. 37): all five electric truck plants carry a listed top speed of `100 mph`
+  (`DELUXE_TRUCK_TOP_SPEED`), `200` power units, `$100` flat recharge (10 minutes), and acceleration of `2.5 mph/turn`
+  below `25 mph` then `5 mph/turn` at `25 mph` and above.
+- **Buses** (pp. 38, 46): `minibus` is capped at `1` turret (p. 38), `bus30` and `bus40` allow up to `2` turrets
+  (p. 46), and luxury seating (`3` spaces, `200 lb`, `+$500`/passenger) is legal on all three bus bodies (pp. 38, 46).
+- **Car trailers** (13 bodies, pp. 40–43): enclosed van trailers may take the Deluxe chilled conversion (`+80%`
+  rounded cost, `-10%` floored spaces and max load reduction, `+15%` rounded weight). Car-trailer tanker and dumper
+  conversions and hitch armor are excluded.
+- **Tractors and 40-foot semitrailers** (pp. 44–45): 4 tractor cabs (`tractorCabover`, `tractorLongnose`,
+  `tractorSleeperCabover`, `tractorSleeperLongnose`) with Regular/Large/Super electric truck plants and 5 semitrailers
+  (`semiFlatbed`, `semiVan`, `semiReefer`, `semiTanker`, `semiDumper`). `semiDualFlatbed`, fifth-wheel guard armor,
+  emergency plates, and windjammers are excluded.
+- **Helicopters** (pp. 48–52): 4 bodies (`heliOneMan`, `heliSmall`, `heliStandard`, `heliTransport`), 4 electric
+  plants (`heliMini` listed at `180 mph`; `heliSmall`, `heliStandard`, `heliSuper` listed at `200 mph`; `200` power
+  units; `$250` recharge), 7 Deluxe accessories (`stowaway`, `winch`, `personalParachute`, `vehicularParachute`,
+  `skidStretcher`, `pontoons`, `bombBay`) plus standard `skids` and `hangGlider`. Compendium-only extras (coaxial
+  rotors, extra rotor blades, improved tails, maneuver foils, retractable landing gear, rotor armor, external bomb
+  racks, weapon wings, and rotor cameras) are excluded.
+- **Car-only convertible helicopter** (p. 52): limited to `midsize` and `luxury` car bodies with `heliMini` or
+  `heliSmall` plants, no turrets, listed plant top speed (`180` / `200 mph`), and `5 mph/turn` ground acceleration.
+- **Rounding** (p. 31): cost and weight totals round to the nearest integer (`Math.round`), and only the four Deluxe
+  plastic armor types (`plastic`, `fireproof`, `reflective`, `reflectiveFireproof`) are allowed.
 
 ## Body-freezing unit (Vehicle Guide, volume 2, 1987, p. 56; issue #27)
 
