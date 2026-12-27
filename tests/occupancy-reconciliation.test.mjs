@@ -184,6 +184,11 @@ test("shared equipment record across two vehicles is refused by admission and co
   assert.equal(admission.ok,false);
   assert.equal(admission.sharedEquipment.length,1);
   await assert.rejects(command("start"),/share equipment record Shared gadget/);
+
+  // Seeded active encounter collision guard also rejects shared equipment records.
+  const [tokA,tokB]=scene.tokens;
+  Object.assign(saved,{active:true,id:"shared-eq-enc",scene:scene.id,turn:1,phase:1,participants:[carA.uuid,carB.uuid],pending:[]});
+  await assert.rejects(command("collision",carA,{tokenUuid:tokA.uuid,targetUuid:tokB.uuid,type:"auto",sideA:"auto",sideB:"auto"}),/share crew or equipment/);
 });
 
 test("active legacy double-occupancy reconciliation preserves ordinary seat locks and unblocks new-contact collision",async()=>{
@@ -253,18 +258,39 @@ test("active legacy double-occupancy reconciliation preserves ordinary seat lock
 });
 
 test("active reconciliation verifies reservation and shared-equipment removals on read-back and throws on cancelled writes",async()=>{
-  // 1. Cancelled crew reservation removal update must throw instead of falsely reporting success.
+  // 1. Cancelled crew reservation removal update must throw, keep driver unmutated, and allow clean retry.
   const p=driver("Legacy Driver"),carA=vehicle("Car A",p),carB=vehicle("Car B",p);
+  await carB.createEmbeddedDocuments("Item",[{name:"Turret",type:"component",system:{kind:"turret",location:"equipment",gunnerId:"",durability:{value:4,max:4}}}]);
   game.actors.push(p,carA,carB);
   token(carA,400,450,0);token(carB,400,380,90);
   canvas.scene=scene;
   Object.assign(saved,{active:true,id:"legacy-cancel-crew",scene:scene.id,turn:1,phase:1,participants:[carA.uuid,carB.uuid],pending:[]});
   const crewPreview=await reconcileOccupancyConflict({confirm:false,choices:{[p.uuid]:carA.uuid},removeConflictingReservation:true},gm);
-  carB.update=async()=>undefined; // simulate cancelled Foundry hook returning undefined without mutating
+
+  // Dependency drift (assigning driver as turret gunner between preview and confirm) invalidates revision before writes.
+  carB.items[0].system.gunnerId=p.id;
   await assert.rejects(
     reconcileOccupancyConflict({confirm:true,expectedRevision:crewPreview.preview.revision,choices:{[p.uuid]:carA.uuid},removeConflictingReservation:true},gm),
+    /changed since the reconciliation preview/
+  );
+  assert.equal(p.system.seatedVehicle,undefined,"dependency drift leaves driver unmutated");
+
+  // Refresh preview after turret gunner change, then simulate cancelled crew-removal update on Car B.
+  const freshPreview=await reconcileOccupancyConflict({confirm:false,choices:{[p.uuid]:carA.uuid},removeConflictingReservation:true},gm);
+  const origUpdate=carB.update.bind(carB);
+  carB.update=async()=>undefined;
+  await assert.rejects(
+    reconcileOccupancyConflict({confirm:true,expectedRevision:freshPreview.preview.revision,choices:{[p.uuid]:carA.uuid},removeConflictingReservation:true},gm),
     /Reservation removal for Legacy Driver on Car B could not be confirmed saved/
   );
+  assert.equal(p.system.seatedVehicle,undefined,"driver remains unmutated so failed removal can be cleanly retried");
+
+  // Restore Car B update and verify retry succeeds cleanly.
+  carB.update=origUpdate;
+  const retried=await reconcileOccupancyConflict({confirm:true,expectedRevision:freshPreview.preview.revision,choices:{[p.uuid]:carA.uuid},removeConflictingReservation:true},gm);
+  assert.equal(retried.applied,true);
+  assert.equal(p.system.seatedVehicle,carA.uuid);
+  assert.equal(carB.system.crew.some(m=>m.actorId===p.id),false);
 
   // 2. Cancelled embedded-item deletion must throw instead of falsely reporting success.
   resetGameplay();

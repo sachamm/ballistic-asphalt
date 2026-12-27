@@ -382,6 +382,33 @@ test("superseded defender decision invalidates obsolete GM payload with zero rol
   assert.match(report,/^sideswipe/);
 });
 
+test("missing or withdrawn saved boundary decision is rejected before dispatch and during rolling with zero mutations",async()=>{
+  const {a,b,source,target}=await boundaryFixture();
+  const preview=boundaryCollisionPreview(a,{tokenUuid:source.uuid,targetUuid:target.uuid});
+  const recorded=await recordBoundaryCollision(a,{tokenUuid:source.uuid,targetUuid:target.uuid,phase:preview.phase,geometryRevision:preview.geometryRevision,selectedType:"t-bone"},owner);
+  const payload=serializeCollisionPayload({boundaryDecision:recorded});
+  const beforeArmor=JSON.stringify([a.system.armor,b.system.armor]);
+
+  // 1. Withdrawn before dispatch.
+  delete saved.boundaryCollisions[preview.contact];
+  await assert.rejects(command("collision",a,payload),/invalidated \(decision-missing\)/);
+  assert.equal(JSON.stringify([a.system.armor,b.system.armor]),beforeArmor);
+  assert.equal(saved.collisionContacts,undefined);
+
+  // 2. Withdrawn mid-roll (after Checkpoint 1 passed, before Checkpoint 2!).
+  saved.boundaryCollisions[preview.contact]={...recorded};
+  const BaseRoll=globalThis.Roll;
+  let cleared=false;
+  globalThis.Roll=class extends BaseRoll {
+    async evaluate(){await super.evaluate();if(!cleared){cleared=true;delete saved.boundaryCollisions[preview.contact];}return this;}
+  };
+  try{await assert.rejects(command("collision",a,payload),/invalidated \(decision-missing\)/);}
+  finally{globalThis.Roll=BaseRoll;}
+  assert.equal(cleared,true);
+  assert.equal(JSON.stringify([a.system.armor,b.system.armor]),beforeArmor);
+  assert.equal(saved.collisionContacts,undefined);
+});
+
 test("boundary geometry reads long-truck target design body and bed layout and updates revision when bed layout changes",async()=>{
   const p=driver("Car Pilot"),q=driver("Truck Pilot");
   const car=vehicle("Rammer",p),truck=vehicle("Long Truck",q);

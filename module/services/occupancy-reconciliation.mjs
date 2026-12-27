@@ -399,7 +399,7 @@ export function computeReconciliationRevision({state,participants=[],actors=null
       destroyed:Boolean(actor.system?.destroyed),
       crew:(actor.system?.crew??[]).map(member=>({actorId:member.actorId??"",role:member.role??""})),
       sidecar:{attached:sidecarAttached(actor),passengerId:sidecarPassengerId(actor)},
-      items:actorItems(actor).map(item=>({uuid:item.uuid??item.id,kind:item.system?.kind??"",assignedCrew:item.system?.assignedCrew??""})).sort((a,b)=>a.uuid.localeCompare(b.uuid))
+      items:actorItems(actor).map(item=>({uuid:item.uuid??item.id,kind:item.system?.kind??"",assignedCrew:item.system?.assignedCrew??"",gunnerId:item.system?.gunnerId??""})).sort((a,b)=>a.uuid.localeCompare(b.uuid))
     });
   }
   const personSnapshots=[...people.values()]
@@ -408,8 +408,8 @@ export function computeReconciliationRevision({state,participants=[],actors=null
       uuid:person.uuid,
       onFoot:person.system?.onFoot??null,
       seatedVehicle:person.system?.seatedVehicle??"",
-      boarding:person.system?.boarding?.encounter??"",
-      personalOperation:person.system?.personalOperation?.encounter??"",
+      boarding:{encounter:person.system?.boarding?.encounter??"",vehicle:person.system?.boarding?.vehicle??"",action:person.system?.boarding?.action??""},
+      personalOperation:{encounter:person.system?.personalOperation?.encounter??"",kind:person.system?.personalOperation?.kind??""},
       items:actorItems(person).map(item=>item.uuid??item.id).sort()
     }));
   const contacts=(()=>{try{return readContacts(state?.collisionContacts);}catch{return "invalid";}})();
@@ -638,21 +638,32 @@ export async function reconcileOccupancyConflict(payload={},state,user,{
       const person=lookupActor(actors,plan.personId)??resolvedParticipants.find(entry=>entry?.uuid===plan.personUuid);
       if(!person)throw new Error(`Driver record ${plan.personName} is no longer available.`);
       const targetUuid=plan.retainedAssignment.vehicleUuid;
+      if(payload.removeConflictingReservation===true) {
+        const removedBackups=[];
+        try {
+          for(const removal of plan.conflictingRemoval) {
+            const other=vehicleByUuid.get(removal.vehicleUuid);
+            if(!other)continue;
+            const prevCrew=(other.system.crew??[]).map(member=>({...member.toObject?.()??member}));
+            const prevSidecar=other.system.sidecar?.passengerId??"";
+            const nextCrew=prevCrew.filter(member=>member.actorId!==person.id);
+            const clearSidecar=prevSidecar===person.id?{"system.sidecar.passengerId":""}:{};
+            await other.update({"system.crew":nextCrew,...clearSidecar});
+            if((other.system.crew??[]).some(member=>member.actorId===person.id)||other.system.sidecar?.passengerId===person.id) {
+              throw new Error(`Reservation removal for ${person.name} on ${other.name} could not be confirmed saved.`);
+            }
+            removedBackups.push({other,prevCrew,prevSidecar});
+          }
+        } catch(error) {
+          for(const {other,prevCrew,prevSidecar} of removedBackups.reverse()) {
+            await other.update({"system.crew":prevCrew,...(prevSidecar?{"system.sidecar.passengerId":prevSidecar}:{})}).catch(()=>{});
+          }
+          throw error;
+        }
+      }
       await person.update({"system.onFoot":false,"system.seatedVehicle":targetUuid});
       if(person.system.onFoot!==false||person.system.seatedVehicle!==targetUuid) {
         throw new Error(`Physical occupancy assignment for ${person.name} could not be confirmed saved.`);
-      }
-      if(payload.removeConflictingReservation===true) {
-        for(const removal of plan.conflictingRemoval) {
-          const other=vehicleByUuid.get(removal.vehicleUuid);
-          if(!other)continue;
-          const nextCrew=(other.system.crew??[]).filter(member=>member.actorId!==person.id).map(member=>({...member.toObject?.()??member}));
-          const clearSidecar=other.system.sidecar?.passengerId===person.id?{"system.sidecar.passengerId":""}:{};
-          await other.update({"system.crew":nextCrew,...clearSidecar});
-          if((other.system.crew??[]).some(member=>member.actorId===person.id)||other.system.sidecar?.passengerId===person.id) {
-            throw new Error(`Reservation removal for ${person.name} on ${other.name} could not be confirmed saved.`);
-          }
-        }
       }
       appliedChanges.push({
         kind:"double-occupancy",

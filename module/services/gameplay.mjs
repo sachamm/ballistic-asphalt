@@ -8293,7 +8293,7 @@ export async function requestBoundaryCollision(actorUuid,payload={}) {
 
 function assertBoundaryDecisionCurrent(decision,state) {
   const savedDecision=state?.boundaryCollisions?.[decision.contact]??null;
-  if(!savedDecision)return;
+  if(!savedDecision)throw new Error("Boundary collision decision invalidated (decision-missing): no authoritative saved boundary decision exists for this contact.");
   let current;
   try{current=readBoundaryDecision(savedDecision);}
   catch{throw new Error("Boundary collision decision invalidated (decision-superseded): the saved boundary decision record is no longer valid.");}
