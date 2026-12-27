@@ -371,6 +371,12 @@ test("Deluxe tractors (4) and semis (5) reject semiDualFlatbed, 5th-wheel guard,
     });
     assert.equal(modSemi.valid, false, `semitrailer should reject ${mod}`);
   }
+
+  assert.equal(deluxeSemiTrailerValidation({ body: "semiTanker", assaultRamp: true }).valid, false);
+  assert.equal(deluxeSemiTrailerValidation({ body: "semiTanker", wheelRamps: true }).valid, false);
+  assert.equal(deluxeSemiTrailerValidation({ body: "semiVan", bedBox: true }).valid, false);
+  assert.equal(deluxeSemiTrailerValidation({ body: "semiFlatbed", bedBox: true, wheelRamps: true }).valid, true);
+  assert.equal(deluxeSemiTrailerValidation({ body: "semiVan", assaultRamp: true, wheelRamps: true }).valid, true);
 });
 
 test("Deluxe helicopters (4 bodies, 4 plants, 7 accessories + skids + hangGlider) reject Compendium extras", () => {
@@ -498,6 +504,35 @@ test("Deluxe helicopters (4 bodies, 4 plants, 7 accessories + skids + hangGlider
   });
   assert.equal(pilotPlusGunner.valid, true, pilotPlusGunner.errors.join("; "));
   assert.equal(pilotPlusGunner.usedSpaces, 12);
+
+  const zeroCargoWeapon = deluxeHelicopterDesign({
+    body: "heliSmall",
+    plant: "heliSmall",
+    crew: 1,
+    sideBottomCargoSpaces: 1
+  });
+  assert.equal(zeroCargoWeapon.valid, false);
+  assert.ok(zeroCargoWeapon.errors.some(err => err.includes("cargo space")));
+
+  const stowawayViaEquipment = deluxeHelicopterDesign({
+    body: "heliStandard",
+    plant: "heliStandard",
+    crew: 1,
+    equipmentKinds: ["stowaway"]
+  });
+  assert.equal(stowawayViaEquipment.valid, false);
+  assert.ok(stowawayViaEquipment.errors.some(err => err.includes("stowaway")));
+
+  const pontoonsViaEquipment = deluxeHelicopterDesign({
+    body: "heliOneMan",
+    plant: "heliMini",
+    crew: 1,
+    equipmentKinds: ["pontoons"]
+  });
+  assert.equal(pontoonsViaEquipment.valid, true);
+  assert.equal(pontoonsViaEquipment.pontoons, true);
+  assert.equal(pontoonsViaEquipment.cost, 20500);
+  assert.equal(pontoonsViaEquipment.weight, 3200);
 });
 
 test("Deluxe car-only convertible helicopter allows only midsize/luxury, no turrets, listed top speed, 5 mph ground accel", () => {

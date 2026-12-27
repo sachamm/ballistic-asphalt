@@ -505,22 +505,23 @@ export function deluxeTractorDesignerChoices(design = {}) {
   };
 }
 
+function semiTrailerFlagAllowed(body, name) {
+  if (name === "bedBox") return body === "semiFlatbed";
+  if (name === "wheelRamps") return body === "semiFlatbed" || body === "semiVan" || body === "semiReefer";
+  if (name === "assaultRamp") return body === "semiVan" || body === "semiReefer";
+  return false;
+}
+
 export function deluxeSemiTrailerDesignerChoices(design = {}) {
   if (!isDeluxeSemiTrailer(design.body)) throw new RangeError(`Not a Deluxe 40-foot trailer body: ${design.body}`);
   const front = Number(design.trailerFrontWheels ?? 0);
-  const flagAllowed = name => {
-    if (name === "bedBox") return design.body === "semiFlatbed";
-    if (name === "wheelRamps") return design.body === "semiFlatbed" || design.body === "semiVan" || design.body === "semiReefer";
-    if (name === "assaultRamp") return design.body === "semiVan" || design.body === "semiReefer";
-    return false;
-  };
   return {
     chassis: keepOffered(["standard"], design.chassis),
     suspension: keepOffered(["heavy"], design.suspension),
     kingpin: keepOffered(Object.keys(KINGPINS), design.kingpin || "standard"),
     frontWheels: keepOffered(FULL_TRAILER_FRONT_OPTIONS, front),
     tire: keepOffered(DELUXE_TRUCK_TIRE_KEYS, design.tire),
-    flag: name => flagAllowed(name) || Boolean(design[name]),
+    flag: name => semiTrailerFlagAllowed(design.body, name) || Boolean(design[name]),
     wheels: semiTrailerWheels(front)
   };
 }
@@ -582,6 +583,9 @@ export function deluxeSemiTrailerValidation({
   body = "",
   tire = "standard",
   armorType = "plastic",
+  bedBox = false,
+  wheelRamps = false,
+  assaultRamp = false,
   emergencyPlate = false,
   steelbelt = false,
   tireFireproof = false,
@@ -604,6 +608,17 @@ export function deluxeSemiTrailerValidation({
   }
   if (!isDeluxeArmorType(armorType)) {
     errors.push(`Armor type "${armorType}" is not available in Original (Deluxe 1985).`);
+  }
+  if (isDeluxeSemiTrailer(body)) {
+    if (bedBox && !semiTrailerFlagAllowed(body, "bedBox")) {
+      errors.push(`A rear armored box cannot be mounted on ${body}.`);
+    }
+    if (wheelRamps && !semiTrailerFlagAllowed(body, "wheelRamps")) {
+      errors.push(`Wheel ramps cannot be installed on ${body}.`);
+    }
+    if (assaultRamp && !semiTrailerFlagAllowed(body, "assaultRamp")) {
+      errors.push(`An assault ramp cannot be installed on ${body}.`);
+    }
   }
   if (emergencyPlate) errors.push("Semi-trailer emergency plates are not available in Original (Deluxe 1985).");
   if (streamlined || sloped || lightFrame) {
@@ -777,7 +792,9 @@ export function deluxeHelicopterDesign({
     errors.push(`Armor type "${armorType}" is not available in Original (Deluxe 1985).`);
   }
 
-  if (stowaway && body !== "heliOneMan") {
+  const hasStowaway = Boolean(stowaway) || equipmentKinds.includes("stowaway");
+  const hasPontoons = Boolean(pontoons) || equipmentKinds.includes("pontoons");
+  if (hasStowaway && body !== "heliOneMan") {
     errors.push("Only a one-seat helicopter can be built in stowaway format.");
   }
   if (cacr) errors.push("Coaxial counter-rotating rotors are not available in Original (Deluxe 1985).");
@@ -815,9 +832,9 @@ export function deluxeHelicopterDesign({
     errors.push("A turret gunner requires at least two crew members (a pilot plus a gunner).");
   }
   const crewWeight = (crew + passengers) * 150;
-  const stowawayCost = stowaway ? HELICOPTER_ACCESSORIES.stowaway.cost : 0;
-  const pontoonCost = pontoons ? HELICOPTER_ACCESSORIES.pontoons.cost : 0;
-  const pontoonWeight = pontoons ? HELICOPTER_ACCESSORIES.pontoons.weight : 0;
+  const stowawayCost = hasStowaway ? HELICOPTER_ACCESSORIES.stowaway.cost : 0;
+  const pontoonCost = hasPontoons ? HELICOPTER_ACCESSORIES.pontoons.cost : 0;
+  const pontoonWeight = hasPontoons ? HELICOPTER_ACCESSORIES.pontoons.weight : 0;
   const hullArmorCost = plasticPoints * armorCost * costFactor;
   const hullArmorWeight = plasticPoints * armorWeight * weightFactor;
 
@@ -825,7 +842,7 @@ export function deluxeHelicopterDesign({
   const mainBack = baseCargo > 0 ? 0 : backWeaponSpaces;
   const totalCargoUsed = cargoUsed + forcedCargoBack + sideBottomCargoSpaces + passengers;
   const cargoOverflow = Math.max(0, totalCargoUsed - baseCargo);
-  if (baseCargo > 0 && forcedCargoBack + sideBottomCargoSpaces > baseCargo) {
+  if (forcedCargoBack + sideBottomCargoSpaces > baseCargo) {
     errors.push("Cargo-mounted helicopter weapons exceed available cargo space.");
   }
   const gunnerSpaceReduction = turretGunner && crew >= 2 ? 2 : 0;
@@ -858,8 +875,8 @@ export function deluxeHelicopterDesign({
     mainRotorDP,
     tailRotorDP,
     skidDP: HELICOPTER_SKID_DP[body],
-    pontoons,
-    stowawayCargoSpaces: stowaway ? HELICOPTER_ACCESSORIES.stowaway.cargoSpaces : 0,
+    pontoons: hasPontoons,
+    stowawayCargoSpaces: hasStowaway ? HELICOPTER_ACCESSORIES.stowaway.cargoSpaces : 0,
     acceleration: perf.acceleration,
     topSpeed: perf.topSpeed,
     powerUnits: DELUXE_HELICOPTER_POWER_UNITS,
