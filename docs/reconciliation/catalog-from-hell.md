@@ -88,7 +88,7 @@ These need no missing book.
 | Drug-needle rifle and pistol; stun gun | A roll against body armor, then sleep, poison or stun | Yes | 136, 137 |
 | Mirrored goggles | As the Compendium's tinted goggles | Yes | 140 |
 | Heavy adhesive mine | As the ordinary one | Yes | 141 |
-| Towing sled for divers | Underwater movement (#28) | No | 142 |
+| Towing sled for divers | Underwater movement (#28) | Yes (personal equipment with deployment, towing speed, cargo and boarding checks) | 142 |
 
 ## Only here: aircraft, boats and large vehicles
 
@@ -101,9 +101,10 @@ These need no missing book.
 | Airships, autogyros, car-planes, hover-planes, balloons, gliders, rocket packs | The same as fixed-wing aircraft | 122–123, 183–188 |
 | Anti-homing torpedo launcher | A separate anti-torpedo system, distinct from the mini-torpedo | 26 |
 
-### Boat and helicopter fittings behind the family gates
+### Boat and helicopter fittings
 
-Support below describes tested rules and sheet paths. Both body families remain off pending #186.
+Support below describes tested rules and sheet paths. Boat and helicopter body families are now enabled in construction
+and play; live Foundry v14 verification remains tracked on #186.
 
 | Entry | Coverage | Support | Page |
 | --- | --- | --- | --- |

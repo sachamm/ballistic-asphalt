@@ -50,32 +50,32 @@ weapons.
 | Every vehicle weapon in Classic (pp. 55–56), including infrared lasers | Same | – | Yes | 34–35, 76–80 |
 | Flechette gun | New | Damage only to people and tires | Yes | 76 |
 | Magnetic needle gun | New | Projectile weapon that also draws plant or battery power | Yes | 76 |
-| Vehicle shotgun | New | – | Data | 76 |
-| Blast cannon | New | – | Data | 76 |
-| Bomb, cluster bomb | New | Aircraft; two burst rings | No | 76 |
-| Mine thrower | New | Mine counter laid on a ground square within 2", ordinary or napalm mines only; thrown at a vehicle: not built | Part | 77 |
+| Vehicle shotgun | New | – | Yes | 76 |
+| Blast cannon | New | – | Yes | 76 |
+| Bomb, cluster bomb | New | Aircraft; two burst rings | Yes (helicopters and grasshoppers, with cluster bursts and external racks) | 76 |
+| Mine thrower | New | Mine counter laid on a ground square within 2", or thrown directly at a vehicle | Yes (ordinary, improved and napalm mines, on squares within 2" or directly at vehicles) | 77 |
 | Oil gun, paint gun | New | Ground target that places a slick; direct hit coats a vehicle | Yes | 77 |
 | Illumination launcher | New | Night penalty removed over the whole map | Yes | 77 |
-| Tank gun | New | Oversized vehicle, front or back only | No | 77 |
+| Tank gun | New | Oversized vehicle, front or back only | Yes (with sabot, shaped-charge and squash-head shells) | 77 |
 | Plant-shorting rocket | New | Electric plant loses all power on any plant damage | Yes | 77 |
-| Radar-guided and wire-guided missiles | New | Missile counter that moves over several phases and needs line of sight | Part: both missiles; no armor-piercing ones, none on platforms or in magazines | 77 |
-| Anti-aircraft missile | New | Separate to-hit number for flying targets | No | 77 |
+| Radar-guided and wire-guided missiles | New | Missile counter that moves over several phases and needs line of sight | Part: both missiles, including in rocket magazines; no armor-piercing ones, none on platforms | 77 |
+| Anti-aircraft missile | New | Separate to-hit number for flying targets | Yes | 77 |
 | Variable rocket pod | New | One to six rockets in one action, split targets, growing penalty | Yes, including guided salvos (#658) | 34, 77, 83 |
-| Torpedoes: three sizes, fast, homing and wire-guided options, proximity fuse | New | Boats (#28); moving underwater counter | No | 78, 81 |
-| Underwater laser tuning | New | Boats (#28) | No | 78 |
-| X-ray laser, two sizes | New | – | Data | 78 |
+| Torpedoes: three sizes, fast, homing and wire-guided options, proximity fuse | New | Boats (#28); moving underwater counter | Yes (three sizes, fast, homing, wire-guided, armor-piercing and proximity-fuse options, phase movement, sonar and wire tracking) | 78, 81 |
+| Underwater laser tuning | New | Boats (#28) | Yes | 78 |
+| X-ray laser, two sizes | New | – | Yes | 78 |
 | Pulse laser option | New | Damage bonus per die; loses area effect and guidance | Yes, for the seven lasers that do damage (the twin laser among them); with the infrared option too, at two and a half times the price (Sacha's ruling) | 78 |
 | Targeting laser | New | Laser guidance link | Yes | 78 |
 | Twin laser | New | Damage falls when one tube is lost | Yes: plain, infrared, pulse and pulse infrared | 78 |
-| Light and heavy-duty flamethrowers | New | Own maximum ranges | Data | 78 |
+| Light and heavy-duty flamethrowers | New | Own maximum ranges | Yes | 78 |
 | Delayed-blast cloud | New | Smoke cloud that explodes two phases later | Yes | 79 |
 | Flame cloud ejector, two sizes | New | Cloud that ignites, damages every exposed part and leaves smoke | Yes | 79 |
 | Gas streamers: flame, smoke, paint, tear gas | New | Long narrow cloud from an aimed dropped weapon | Yes | 79 |
-| Heavy-duty smoke, paint, oil and flaming oil | New | Larger counters | Part | 79 |
-| Ice dropper, two sizes | New | Ice counter that fire melts | Part | 79 |
+| Heavy-duty smoke, paint, oil and flaming oil | New | Larger counters | Yes (all four entered with 2" × 1" counters and variant loads) | 79 |
+| Ice dropper, two sizes | New | Ice counter that fire melts | Yes (both sizes entered with lasting ice patches melted by fire) | 79 |
 | Chaff dispenser, two sizes | New | Radar-guided fire | Yes | 79–80 |
-| Drop-spike plate, two sizes, and dummies | New | Underbody mount, one-use plate counter | Part | 80 |
-| Junk dropper | New | Random debris counters | Part | 80 |
+| Drop-spike plate, two sizes, and dummies | New | Underbody mount, one-use plate counter | Part: standard spike plate and fake spike plate entered; second size not entered | 80 |
+| Junk dropper | New | Random debris counters | Part: debris counters exist; junk dropper preset not entered | 80 |
 
 ## Ammunition
 
@@ -112,12 +112,12 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Nine car bodies | Same | – | Yes | 50 |
 | Chassis, suspension, six electric car plants | Same | – | Yes | 51 |
 | Plastic, fireproof, reflective, combined and metal armor | Same prices and weights | – | Yes | 50 |
-| Radar-proof armor | New | Radar detection | No | 50 |
+| Radar-proof armor | New | Radar detection | Yes (plain and fireproof, with radar detection roll) | 50 |
 | Lightweight frame | New | Body cost and weight factors; double collision and roll damage | Yes | 50 |
 | Streamlined body | New | Space, top-speed and power-use factors | Part: no electric range | 51 |
 | Sloped armor | New | Cost and space factors; a to-hit modifier that ends when that side is breached | Yes | 51 |
 | Two plant power boosters, alone or together | New | Power and cost factors on the plant | Yes | 51 |
-| Extra power cells | New | Plant cost, weight, DP, space and stored power units | Yes; fitting to a built vehicle is not | 51 |
+| Extra power cells | New | Plant cost, weight, DP, space and stored power units | Yes (initial build and Very Hard refit on a built car, cycle or trike) | 51 |
 | One-use acceleration capacitor | New | Timed boost, self-damage to the plant, recharge | Yes | 51–52 |
 | Pushing a plant past its top speed | New: Classic p. 50 has only the power drain | Overspeed damage rolls, plant explosion | Yes, deliberate forward acceleration in encounters | 53–54 |
 | Gasoline engines, fuel, four tank types | New | Second power family, fuel use, tank leaks, gas fire modifiers (p. 32) | Yes (#28) | 52 |
@@ -138,26 +138,26 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | --- | --- | --- | --- | --- |
 | Body blades, imitation blades, brush blade, bumper spikes, ram face and decoy | Same | – | Yes | 82, 84 |
 | Fake weapons, fake turrets | New | Items that show as weapons but cannot fire | Yes, including [fake turrets](../../tests/fake-turret.test.mjs) on land vehicles | 83, 86 |
-| Firing-port cover | New | Blow-through patch over a port | No | 82 |
+| Firing-port cover | New | Blow-through patch over a port | Yes (hides weapon until first shot blows the cover away) | 82 |
 | Weapon concealment | New | Paid refits include cover resizing. Fitting cost, hidden ports, crew operation and weapon interlock | Yes, land vehicle weapons | 85 |
 | Link, smart link, extra magazine, magazine switch, weapon-control helmet | Same | – | Yes | 83–84 |
 | Mixed loads in one magazine; rotary magazine (our "round selector") | New | A magazine lists its rounds from the top down; the selector lets the firer pick | Part: vehicle weapons; the selector is fitted to new vehicles only; hand weapons and tripods hold one kind | 80–81, 84 |
 | Targeting, single-weapon and general vehicle computers | Same | – | Yes | 84–85 |
 | Turrets of one to three spaces, fixed and pop-up; high-angle option | Same | – | Yes | 84 |
-| Four-space turrets; weightless-laser turret | New | Larger bodies (#28); targeting laser | No | 84–85 |
-| Manned turrets, two sizes, fixed and pop-up | New | Crew position inside a turret, exposed after top armor | Part: the three-space size; the four-space waits for large vehicles | 82 |
+| Four-space turrets; weightless-laser turret | New | Larger bodies (#28); targeting laser | Part: fixed and pop-up targeting-laser turrets (cars and sidecars) and large-body four-space turret capacity are built; four-space turret presets are not entered | 84–85 |
+| Manned turrets, two sizes, fixed and pop-up | New | Crew position inside a turret, exposed after top armor | Part: the three-space size; four-space manned turret presets are not entered | 82 |
 | Magazine shared by two weapons | New | One supply for an identical pair on one facing, switch selection, paired spending, loss and paid reload | Standard rounds through a direct link | 83 |
-| Rocket magazines; free-choice magazine | New | Several single-shot rockets feeding one mount; ammunition choice per shot | Part: rocket magazines | 84 |
-| External weapon pods, four sizes, and the rocket version | New | Own armor, a hit roll by pod size, paired mounting, ejection, speed penalty | Part: side pairs and a top pod, with collisions, rolls, aimed shots and ejection; lost pods leave obstacle counters (#593); none on cycles | 82–84 |
+| Rocket magazines; free-choice magazine | New | Several single-shot rockets feeding one mount; ammunition choice per shot | Part: rocket magazines for every single rocket (including special warheads, guided missiles, plant-shorting and super rockets); no free-choice rocket magazine | 84 |
+| External weapon pods, four sizes, and the rocket version | New | Own armor, a hit roll by pod size, paired mounting, ejection, speed penalty | Yes: side pairs (including one-space pairs on cycles without a sidecar) and a top pod, with collisions, rolls, aimed shots, ejection and lost-pod obstacle counters (#593) | 82–84 |
 | Rotating rocket rack, three sizes | New | Turret that uses no internal space | Yes | 82, 84 |
 | Standing weapon mount | New | Exposed gunner, half-circle arc, sunroof or open top | Yes, initial construction and play ([tests](../../tests/pintle.test.mjs)) | 84 |
 | Laser guidance link | New | Laser hit first, then a separate roll per rocket | Yes | 83 |
-| Radar-seeking rockets | New | Radar rules | No | 83 |
+| Radar-seeking rockets | New | Radar rules | Yes (rocket weapons linked to a radar detector fire at radar sources and incoming radar-guided missiles) | 83 |
 | Laser battery | New | Power supply for beams and electronics | Part: combustion vehicles, including recharging. No separate electric vehicle reserve | 83 |
-| Bomb rack | New | Aircraft (#28) | No | 82 |
-| Component armor | New | Armor around one internal component | Part: weapons, linked sets of identical weapons and the plant; not on cycles or sidecars, no repair | 85 |
-| Fire insulation for components | New | Fire and flame damage by component | Part | 86 |
-| Armored wheel hubs | New | A second guard roll after the wheelguard, from the side only | Part | 85 |
+| Bomb rack | New | Aircraft (#28) | Yes | 82 |
+| Component armor | New | Armor around one internal component | Part: weapons, linked sets of identical weapons and the plant, including repair; not on cycles or sidecars | 85 |
+| Fire insulation for components | New | Fire and flame damage by component | Part: installed weapons, electric plants and fuel tanks; not on cycles or sidecars | 86 |
+| Armored wheel hubs | New | A second guard roll after the wheelguard, from the side only | Yes (plastic and metal hubs on side-facing outside wheels and cycle wheel pairs, with refit and repair) | 85 |
 | Fake wheelguards and hubs | New | Look real but stop no damage; lost to the first hit | Yes | 86 |
 | Wheelguards | Same | – | Yes | 87 |
 | Retractable wheelguards, roll cage, safety seat | Same | – | Yes | 86 |
@@ -166,35 +166,35 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Ejection seat; hang glider; parachute option | New | Airborne people | Yes | 85–86 |
 | Heavy-duty shock absorbers | New | One less difficulty for road hazards when on every tire | Yes | 86 |
 | Laser-triggered web | New | Reaction fire before guided rockets arrive | Part: armor and external locations, fixed fire, drops, cloud lines, illumination, split-salvo sweeps, pop-up turrets and retractable guard pairs. Responses needing a direction or target remain | 86 |
-| Cargo safe, two small safes, two armored coolers | New | Armored container for cargo | Part: the two coolers and the two small safes, as fireproof boxes; contents are not recorded; the cargo safe waits for large vehicles (#28) | 85–86 |
+| Cargo safe, two small safes, two armored coolers | New | Armored container for cargo | Part: the two coolers and the two small safes, as fireproof boxes; contents are not recorded; the cargo safe is not entered | 85–86 |
 | Active suspension, anti-lock brakes, portable shop, spoiler, airdam, both searchlights | Same | – | Yes | 87, 90–92 |
-| One-hit radar-hiding coat | New | Radar rules; one extra DP over a side | No | 87 |
-| Amphibious conversion | New | Boats (#28) | No | 87 |
+| One-hit radar-hiding coat | New | Radar rules; one extra DP over a side | Yes (per-facing coat lost on the first hit) | 87 |
+| Amphibious conversion | New | Boats (#28) | Yes (land/water conversion and handling switch) | 87 |
 | Anti-theft system | New | Dischargers | Yes. Outside entry triggers automatically. GM records other intrusions. Workshop removal includes spent launchers. Very Hard disarming between encounters | 87 |
 | Automatic targeting sensor | New | Reaction fire at a set range; laser, radar or sonar types | Part: laser and radar; no sonar | 87 |
 | Autopilot and its software | New | Computer-driven movement with its own handling | Part: mapped road program, onboard jamming, sensor and sidecar checks, movement, HC, recovery and scrambling. Optional gunner response to vehicle shots. Route choices, positioning and other incoming attacks at the table | 87–88 |
 | Computer gunner and its software | New | Non-character gunner with orders and a skill of 0 | Part: the gunner and its to-hit software; autopilot response link for vehicle shots, no roll for confused orders | 88 |
-| Radio blocker | New | Radio and radar rules | No | 87–88 |
+| Radio blocker | New | Radio and radar rules | Yes (silences radio, limpet beacons and radar within 3 miles; disrupts radar missiles and remote-driven vehicles within 1 mile) | 87–88 |
 | Bulk ammunition box | New | Armored cargo container for ammunition | Yes (vehicle weapon rounds and 12 GE of hand-weapon magazines) | 88 |
 | Bumper trigger | New | Weapons fire on contact, before collision damage | Part: vehicle pairs, switching, multiple triggers, facing loss and immediate automatic fire. Pedestrians and fixed obstacles pending | 88 |
-| Camouflage net | New | Carried item; hiding is a referee matter | Data | 88 |
+| Camouflage net | New | Carried item; hiding is a referee matter | Yes | 88 |
 | Roof carrier, three sizes, and a dummy | New | Own armor on five sides, speed penalty, cargo only | Part: the three sizes, their armor, the speed loss and the hit; no dummy carrier and no explosive bolts | 88 |
-| Navigation computer, galley, bunks, long-distance radio, satellite station, vehicle camera, sound systems, tow bar, mannequins | New | Mostly description, cost and weight | Data, with navigation computer and map card used by road autopilot | 88–92 |
+| Navigation computer, galley, bunks, long-distance radio, satellite station, vehicle camera, sound systems, tow bar, mannequins | New | Mostly description, cost and weight | Yes, with navigation computer and map card used by road autopilot, and bunks and satellite station enforcing their own rules | 88–92 |
 | Convertible top | New | Body and armor limits, retrofit price, five-phase operation, firing arcs and numbered crew targets | Yes, supported land bodies. Pintle fitting separate | 89 |
 | Sunroof | New | Replaces a turret over the crew. One phase to operate, stance, hand fire, exposed occupant and top damage | Yes, supported land bodies | 92 |
 | Remote ignition | New | Paired handheld control and vehicle receiver | Yes. Start, stop, open doors and signal within 15 inches. Horn and lights are reported as momentary signals | 89 |
-| Second driver position | New | Control handed between positions | No | 89 |
+| Second driver position | New | Control handed between positions | Yes (gunner and driver hand controls as a firing action) | 89 |
 | Heavy-duty brakes | New | A second braking table | Yes | 89 |
-| Heavy-duty transmission; overdrive | New | Changed power factors, acceleration and top speed | Yes; towing waits for trailers | 89–90 |
+| Heavy-duty transmission; overdrive | New | Changed power factors, acceleration and top speed | Yes (including towed trailer load) | 89–90 |
 | Friend-or-foe identifier | New | Automatic targeting sensor or computer gunner | Part: the vehicle's; no personal or sonar one | 89 |
 | Infrared sight | New | Removes night penalties; draws power | Yes; power is drawn on trips | 89 |
-| Rocket boosters; jump jets | New | One-use acceleration by weight; climb rate in the air | No | 89, 91 |
-| Ramming bomb | New | Explosion sized by spaces, damage by distance | No | 89–90 |
+| Rocket boosters; jump jets | New | One-use acceleration by weight; climb rate in the air | Yes (body and paired pod boosters, frame-risk checks and jump-jet flight climb/descent) | 89, 91 |
+| Ramming bomb | New | Explosion sized by spaces, damage by distance | Yes (ramming and radio-triggered bombs with distance blast bands) | 89–90 |
 | Radar, long-range radar, detector, jammer | New | Radar rules; power drain over time | Part: both sets, jammer power in encounters, detection and jamming of homing and automatic targeting radar. No long-distance spotting or detector-linked fire | 90 |
 | Paint-proof windshield | New | Exemption from paint clouds | Yes | 90 |
 | Sealed crew compartment | New | Air supply and protection until penetration | Yes, [crew seal and reserve air](../../tests/crew-seal.test.mjs) on enclosed land vehicles | 90 |
 | Training paint ammunition | New | Rounds that do no damage | Yes | 90 |
-| Radio detonator; remote control | New | Remote actions on a to-hit roll | No | 90–91 |
+| Radio detonator; remote control | New | Remote actions on a to-hit roll | Yes (handheld sender for explosives, radio bombs and mines, plus remote-controlled vehicle driving and fire) | 90–91 |
 | Side door, solar panel, stealth equipment, tinted windows, weapon timer | New | One small rule each | Land vehicles: side doors, solar panel, stealth, tinted windows and weapon timer | 91–92 |
 | Surge protector | New | Saves the parts lost with the power plant; no software roll | Yes | 88, 92 |
 
@@ -213,15 +213,15 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Portable searchlight | New | Searchlight rules exist; needs a hand-held mount with its own charge | Yes | 47 |
 | Riot shield | New | Shield that takes hits on a roll, front only | Yes | 47 |
 | Tinted goggles | New | Protection after one turn of glare | Yes | 47 |
-| Portable camera; long-range field radio | New | Carried item only | Data | 47 |
+| Portable camera; long-range field radio | New | Carried item only | Yes (field radio struck first on a 1) | 47 |
 | Spear gun and swim fins | New | Underwater movement | Yes | 47 |
 | Rocket pistol-carbines, one and two barrels, with seven shell types | New | Ammunition variants per shot, burst and fire effects | Yes | 47–48 |
 | Under-barrel launcher and under-barrel rocket shell tube | New | A weapon attached to another weapon | Yes | 47–48 |
-| Two one-shot laser tubes | New | Beam weapon with no charge | Data | 48 |
-| Four-shot rocket and eight-shot micromissile launchers | New | – | Data | 48 |
+| Two one-shot laser tubes | New | Beam weapon with no charge | Yes | 48 |
+| Four-shot rocket and eight-shot micromissile launchers | New | – | Yes | 48 |
 | One-shot anti-aircraft missile | New | A different to-hit number for flying targets | Yes | 48 |
 | Backpack flamethrower | New | Short range, halves running speed, may explode when hit | Yes | 48–49 |
-| Weight-based encumbrance | New, optional | A second carrying system | No | 49 |
+| Weight-based encumbrance | New, optional | A second carrying system | Yes (opt-in world or character mode with printed weights, holsters/slings, lifting shifts, speed penalties and swimming load) | 49 |
 
 ## Characters and people on foot
 
@@ -229,35 +229,35 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | --- | --- | --- | --- | --- |
 | Skill costs, awards, contests, repair chart, prestige, wealth | Same | – | Yes | 39–43 |
 | Skills in both books: Area Knowledge, Climbing, Computer Tech, Cyclist, Driver, Fast-Talk, Gunner, Handgunner, Luck, Martial Arts, Mechanic, Paramedic, Running, Security, Streetwise | Same | – | Yes | 40–42 |
-| Skills that change play: Acrobatics, Archery, Blade, Bodybuilding, Explosives, Stealth | New | Each has its own numbers: to-hit, damage, extra DP | No | 40–42 |
-| Swimming | New | Trained status for life jacket checks. General swimming and breath holding remain manual | Part | 42 |
-| Vehicle skills: boat, helicopter, hovercraft, oversized | New | Go with the matching family in #28 | No | 40–42 |
-| Referee skills: Animal Husbandry, Communications, Engineering, Espionage, Hobbies, Journalism, Law, Leadership, Navigation, Politics, Science, Survival, Teaching, Theft | New | A named skill and the ordinary skill roll | Data | 40–42 |
-| Clone and memory-storage service | New | Fees, monthly updates, skill rollback | No | 43–44 |
-| Climbing or dropping onto a moving vehicle, being noticed, moving about on top | New | Rolls by speed and vehicle size, and a person carried by a vehicle | No | 45–46 |
+| Skills that change play: Acrobatics, Archery, Blade, Bodybuilding, Explosives, Stealth | New | Each has its own numbers: to-hit, damage, extra DP | Yes (wired into combat, parry, DP/weight, explosive mishaps, stealth and movement) | 40–42 |
+| Swimming | New | Speed by skill, water clothing and load penalties, deep-water turns and breath-holding | Yes (alongside life-jacket and diving-tank checks) | 42 |
+| Vehicle skills: boat, helicopter, hovercraft, oversized | New | Go with the matching family in #28 | Yes (`boatPilot`, `helicopterPilot`, `hoverPilot`, `trucker`) | 40–42 |
+| Referee skills: Animal Husbandry, Communications, Engineering, Espionage, Hobbies, Journalism, Law, Leadership, Navigation, Politics, Science, Survival, Teaching, Theft | New | A named skill and the ordinary skill roll | Yes | 40–42 |
+| Clone and memory-storage service | New | Fees, monthly updates, skill rollback | Yes (growth, programming, upkeep/arrears/blanking, permanent memory storage, dead-body checks and GM-confirmed activation/rollback) | 43–44 |
+| Climbing or dropping onto a moving vehicle, being noticed, moving about on top | New | Rolls by speed and vehicle size, and a person carried by a vehicle | Yes (climbing, dropping, vehicle-to-vehicle transfers, notice rolls, rooftop movement, weapon attacks, swinging down and stay-on checks) | 45–46 |
 | Movement, sprinting, stairs, prone, crawling, spikes and oil, hand-to-hand, mounting, jumping off | Same | – | Yes | 44–45 |
 | A vehicle hit while a door is open | Different wording: Compendium points to its sunroof rule (pp. 45, 92). Classic states the split itself (p. 45) | – | Yes, as Classic states it | 45 |
 
 ## Vehicle families for #28
 
-None of these has any support in the repository. Construction accepts only car, cycle and trike bodies, and a vehicle
-is one rectangular counter with at most six armor facings.
+All eight vehicle families below are built, tested and enabled in construction and play (`*_OFFERED = true`). Live
+Foundry v14 tabletop verification remains tracked on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
 
-| Entry | Needs | Page |
-| --- | --- | --- |
-| Car trailers: 13 bodies, three conversions, four hitches, two release types, hitch armor | Tow links, tongue and hitch DP, tow-weight limits | 58–59 |
-| Trailer movement, backing up, jackknifing, loose trailers | Two linked counters; a separate crash table | 11, 16–17 |
-| Ten-wheel trucks: two cabs, five carriers | Oversized power plants rated by load; oversized tires; staged acceleration | 60–62 |
-| Tractors: four bodies; six semi-trailers; three kingpins; emergency plate; wind deflector | Ten armor locations, fifth-wheel DP, a rig of two counters | 62–64 |
-| Buses and motor homes: three sizes | Ten armor locations, long counters, passengers with luggage | 64 |
-| Oversized hazards and running over small vehicles | Own hazard bands; steamroller result | 9, 18–19 |
-| Boats: five hulls, six plants, propellers or jet drive | Hull breaches and flooding, turning from the stern, sea states, own crash table and power formula | 12, 23–26, 65–66 |
-| Boat equipment: roofs, deck, foils, second hull, keel, pump, sonar, depth finder, sea anchor, raft, oars, submerged turrets, waterproofing | Draft and depth, submerged targets | 67–68 |
-| Personal watercraft: three frames | Boat movement with cycle hit location | 68 |
-| Hovercraft: six bodies, fans, three skirt grades, stabilizer | Facing separate from travel direction; skirt and fan DP; own crash table | 12, 19–23, 69–71 |
-| Helicopters: four bodies, four plants, rotors, thirteen accessories | Altitude, climb and dive, rotor DP, three-dimensional arcs and range, own crash table | 11–12, 26–27, 38, 72–73 |
-| Convertible helicopter body for cars, boats and hovercraft | Both parents' rules on one vehicle | 74 |
-| Racing: five bodies | Handling class above 3, driver-only bodies, limited maneuvers, 20 mph acceleration | 75 |
+| Entry | Needs | Support | Page |
+| --- | --- | --- | --- |
+| Car trailers: 13 bodies, three conversions, four hitches, two release types, hitch armor | Tow links, tongue and hitch DP, tow-weight limits | Yes | 58–59 |
+| Trailer movement, backing up, jackknifing, loose trailers | Two linked counters; a separate crash table | Yes | 11, 16–17 |
+| Ten-wheel trucks: two cabs, five carriers | Oversized power plants rated by load; oversized tires; staged acceleration | Yes | 60–62 |
+| Tractors: four bodies; six semi-trailers; three kingpins; emergency plate; wind deflector | Ten armor locations, fifth-wheel DP, a rig of two counters | Yes | 62–64 |
+| Buses and motor homes: three sizes | Ten armor locations, long counters, passengers with luggage | Yes | 64 |
+| Oversized hazards and running over small vehicles | Own hazard bands; steamroller result | Yes | 9, 18–19 |
+| Boats: five hulls, six plants, propellers or jet drive | Hull breaches and flooding, turning from the stern, sea states, own crash table and power formula | Yes | 12, 23–26, 65–66 |
+| Boat equipment: roofs, deck, foils, second hull, keel, pump, sonar, depth finder, sea anchor, raft, oars, submerged turrets, waterproofing | Draft and depth, submerged targets | Yes | 67–68 |
+| Personal watercraft: three frames | Boat movement with cycle hit location | Yes | 68 |
+| Hovercraft: six bodies, fans, three skirt grades, stabilizer | Facing separate from travel direction; skirt and fan DP; own crash table | Yes | 12, 19–23, 69–71 |
+| Helicopters: four bodies, four plants, rotors, thirteen accessories | Altitude, climb and dive, rotor DP, three-dimensional arcs and range, own crash table | Yes | 11–12, 26–27, 38, 72–73 |
+| Convertible helicopter body for cars, boats and hovercraft | Both parents' rules on one vehicle | Yes | 74 |
+| Racing: five bodies | Handling class above 3, driver-only bodies, limited maneuvers, 20 mph acceleration | Yes | 75 |
 
 Classic mentions trucks, trailers and boats in passing (pp. 19–20, 27, 57) but has no rules to build or drive them.
 

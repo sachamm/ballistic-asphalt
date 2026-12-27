@@ -44,8 +44,8 @@ Deluxe (p. 56) repeats the street scenery. Classic and the Compendium have neith
 | Overhead walkway: 10 DP, injures those on and under it when it falls, leaves rubble | A raised surface with its own DP | Yes | 4 |
 | Building partitions: 3 points or a grenade opens them | A wall that never counts toward collapse | Yes | 4–5 |
 | Mines or spikes carried and dropped by a person | An on-foot action that places a counter; a chance to scatter | Yes | 11 |
-| Hidden movement on foot | GM-hidden tokens and a detection distance | No | 12 |
-| Faster turns while nobody can shoot | A GM tool that moves everyone to the first contact | No | 11 |
+| Hidden movement on foot | GM-hidden tokens and a detection distance | Yes (GM-hidden tokens, open/building/park zones, firing reveals and park re-hide checks) | 12 |
+| Faster turns while nobody can shoot | A GM tool that moves everyone to the first contact | Yes (GM phase-by-phase fast-forward until first hostile line of sight across walls) | 11 |
 | Recreational vehicle, 30 feet | The long bus body (#28), with a radio that hides its own signal | Yes | 22 |
 
 The falling-injury figures on pp. 4 and 7 are already used; see [rules-sources.md](../rules-sources.md).

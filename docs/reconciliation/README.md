@@ -76,28 +76,39 @@ In this order, because each step unlocks more entries than the next. Page refere
    one-shot dischargers are entered with their per-facing limit and their loss when the facing is hit (p. 85).
    The flame cloud streamer and discharger came with step 7. The flechette charge is entered as a
    burst at its facing, and the point-defense charge as the close-defense discharger.
-5. **Protection of single parts:** component armor (p. 85) and fire insulation (p. 86) are entered for weapons and the
-   power plant, insulation for fuel tanks too, and armored hubs (p. 85) for wheels that face a side and, in pairs,
-   for a cycle's wheels. Decoy shrouds and decoy hubs (p. 86) are entered. Not built: metal hubs.
+5. **Protection of single parts:** component armor (p. 85; including repair) and fire insulation (p. 86) are entered
+   for weapons and the power plant, insulation for fuel tanks too, and armored hubs (p. 85; both plastic and metal) for
+   wheels that face a side and, in pairs, for a cycle's wheels. Decoy shrouds and decoy hubs (p. 86) are entered.
 6. **Laser guidance:** the targeting laser, guidance tuning and guided rockets are entered (pp. 78, 83).
 7. **Flame clouds:** the two dispensers, the streamer and the discharger are entered (pp. 31, 79, 85). Napalm mines under
    a burning cloud go off; other mines are not set off by flame. The cloud bomb (p. 79) is entered with its burst.
-8. **External mounts:** rocket platforms in three sizes, with the universal option, and rocket magazines for the
-   four single rockets are entered (pp. 82, 84), and so are paired side weapon pods and rocket pods with their
-   armor, hit die, speed loss and lone-pod handling loss (pp. 82–84). A pod is struck first in a collision, torn off
-   by a roll onto its side, and can be aimed at from its side (p. 83). One pod can sit on top in place of a turret, and pods can
-   carry an ejection system (p. 83). Lost pods leave obstacle counters (#593). Still to do: pods on cycles,
-   magazines of rockets with other loads. The
-   three-space turret that carries its gunner is entered (p. 82); the four-space one waits for large vehicles.
-9. **Construction options:** the lightweight frame, streamlining, sloped armor, platinum catalysts and
-   superconductors are entered (pp. 50–51), and so are the plastic-core tire (p. 54), heavy-duty brakes, overdrive and the
-   heavy-duty transmission (pp. 89–90), and extra power cells and the acceleration capacitor (pp. 51–52). Heavy-duty
-   shock absorbers (p. 86) are entered. Still to do: fitting the cells to a built vehicle.
+8. **External mounts:** rocket platforms in three sizes, with the universal option, and rocket magazines for every
+   single rocket (including special warheads, guided missiles, plant-shorting rockets and the 1992 catalogue's super
+   rocket) are entered (pp. 82, 84), and so are paired side weapon pods and rocket pods (including one-space pairs on
+   cycles without a sidecar) with their armor, hit die, speed loss and lone-pod handling loss (pp. 82–84). A pod is
+   struck first in a collision, torn off by a roll onto its side, and can be aimed at from its side (p. 83). One pod can
+   sit on top in place of a turret, and pods can carry an ejection system (p. 83). Lost pods leave obstacle counters
+   (#593). The three-space turret that carries its gunner (p. 82) and fixed/pop-up targeting-laser turrets (p. 85) are
+   entered; four-space turret presets are not entered yet.
+9. **Construction options:** the lightweight frame, streamlining, sloped armor, radar-proof armor, platinum catalysts
+   and superconductors are entered (pp. 50–51), and so are the plastic-core tire (p. 54), heavy-duty brakes, overdrive
+   and the heavy-duty transmission (pp. 89–90), extra power cells (initial build and later Very Hard refit) and the
+   acceleration capacitor (pp. 51–52). Heavy-duty shock absorbers (p. 86) are entered.
 10. **Radar and night sight:** the infrared sight, radar and long-range radar are entered (pp. 89–90), and so are
     infrared goggles (p. 46). The computer gunner is entered (p. 88), and so are the radar-guided and wire-guided
-    missiles (p. 77) with the radar jammer and detector (p. 90). Automatic targeting (p. 87) and the friend-or-foe
-    identifier (p. 89) are entered. The computer gunner's software (p. 88) is entered. The chaff dispensers (pp. 79–80)
-    are entered.
+    missiles (p. 77) with the radar jammer and detector (p. 90). Automatic targeting (p. 87), the friend-or-foe
+    identifier (p. 89), radar-proof armor (p. 50), radar-hiding coats (p. 87), radar-seeking rockets (p. 83) and the
+    radio blocker (pp. 87–88) are entered. The computer gunner's software (p. 88) and chaff dispensers (pp. 79–80) are
+    entered.
+11. **Remaining Compendium equipment and character rules:** mine thrower direct vehicle throws and the tank gun with
+    sabot/shaped-charge/squash-head shells (p. 77), bombs, cluster bombs, bomb racks and vehicle anti-aircraft missiles
+    (pp. 76–77, 82), torpedoes and underwater laser tuning (pp. 78, 81), amphibious conversion (p. 87), firing-port
+    covers (p. 82), second driver position (p. 89), rocket boosters and jump jets (pp. 89, 91), ramming and radio bombs
+    (pp. 89–90), radio detonators and remote control (pp. 90–91), the six combat/physical skills plus full swimming and
+    four vehicle skills (pp. 40–42), the clone and memory-storage service (pp. 43–44), moving-vehicle boarding and
+    rooftop riding (pp. 45–46), and optional weight-based encumbrance (p. 49) are entered. Still unbuilt from the
+    Compendium tables: four-space turret presets, cargo safe, second spike-plate size, junk dropper preset, dummy roof
+    carrier/explosive bolts, free-choice rocket magazine and armor-piercing missiles.
 
 ### Found only in the other books
 
@@ -106,54 +117,55 @@ each one with the step it belongs to.
 
 | Entries | Step | Source |
 | --- | --- | --- |
-| Camper shell refit, refit price for a high-angle mount | 2 | 2035, pp. 24, 26 |
+| Camper shell refit, refit price for a high-angle mount: entered | 2 | 2035, pp. 24, 26 |
 | Flak jacket: entered, as a second worn layer with its own die. Hand flare launcher: entered, as a weapon and fired for light | 2 | 2038, pp. 31, 33 |
 | Light and heavy machine guns, heavy recoilless rifle, super rocket, compact television, large galley: entered. The pickup's cargo rack is entered with its rule (a target of its own, cargo lost with it) | 2 | Catalog from Hell, pp. 19, 22, 23, 67, 72, 79 |
 | Axe, hatchet, chainsaw, machete, spear, bayonet use: entered, with the page's knife and sword | 2 | Catalog from Hell, p. 133 |
 | Derringer: entered | 2 | 2039, p. 38 |
 | Chains, bat, bow, crossbow, anti-vehicle crossbow, pike, bricks and fire bomb: entered with turn reloads, shifted tripod range bands, pike reach/charge/break rules and the 3/4" burning square | 2 | Dueltrack, p. 16 |
-| Rocket launcher smoke rounds that burst at a set distance; vehicle-piercing hand-weapon ammunition | 3 | 2036, pp. 14, 17 |
-| Fire version of the adhesive mine | 3, after the adhesive mine itself | 2036, p. 33 |
-| Sand rounds, foam rockets, hot smoke; mines for people and mines that leave a cloud; incendiary spikes | 3 and 4 | Catalog from Hell, pp. 31–38 |
-| Largest minedropper; dischargers for chaff, foam, hot smoke and sand, a dummy one, and a tripod for people | 4 | Catalog from Hell, pp. 15, 54, 141 |
-| Protected ammunition storage | 5 | Catalog from Hell, pp. 52–53 |
-| Five-space weapon pod, turret on a side, retractable brush blade | 8 | Catalog from Hell, pp. 44, 46, 48 |
-| Extended pickup cab. Snow tires are entered | 9 | Catalog from Hell, pp. 71, 85 |
-| Chaff rounds | 10 | 2036, p. 15 |
-| Homing beacon, wire-guided missile on a tripod | 10, with guided missiles | 2036, p. 33; 2038, p. 37 |
-| Wearing the backpack battery for a tripod laser (the battery itself is entered), silencer, drag chute, damage sensor, deadman switch and radio trigger for a grenade | After the list; each needs its own mechanic | 2035, p. 33; 2036, pp. 32, 38; 2038, p. 14; 2039, p. 32 |
-| Heavy rotary machine gun, automatic grenade launcher, ammunition ejector, weapon stabilizer, rifle-launched grenade, drug-needle guns, stun gun, mirrored goggles, heavy adhesive mine, gas detector, laser communication | After the list; most need their own mechanic | Catalog from Hell, pp. 17–20, 29, 61, 73–77, 134–141 |
-| Fixed artillery piece; recharging prices by vehicle size; fortified truck stop as a scenario | After the list | Truck Stop, section 10 |
-| Street scenery: chain across a street, lamp post, tree, overhead walkway, building partitions | After the list, with map scenery ([#311](https://github.com/sachamm/ballistic-asphalt/issues/311)) | Sunday Drivers, pp. 3–5 |
-| Mines and spikes carried by a person; hidden movement on foot; faster turns out of contact | After the list | Sunday Drivers, pp. 11–12 |
-| Critical hits, as a world option; a second power plant | After the list | Deluxe, pp. 18, 30 |
+| Rocket launcher smoke rounds that burst at a set distance; vehicle-piercing hand-weapon ammunition: entered | 3 | 2036, pp. 14, 17 |
+| Fire version of the adhesive mine: entered | 3, after the adhesive mine itself | 2036, p. 33 |
+| Sand rounds, foam rockets, hot smoke; mines for people and mines that leave a cloud; incendiary spikes: entered | 3 and 4 | Catalog from Hell, pp. 31–38 |
+| Largest minedropper; dischargers for chaff, foam, hot smoke and sand, a dummy one, and a tripod for people: entered | 4 | Catalog from Hell, pp. 15, 54, 141 |
+| Protected ammunition storage: entered (Part; GM applies overhead blast) | 5 | Catalog from Hell, pp. 52–53 |
+| Five-space weapon pod (Part), turret on a side (Part), retractable brush blade (entered) | 8 | Catalog from Hell, pp. 44, 46, 48 |
+| Extended pickup cab and snow tires: entered | 9 | Catalog from Hell, pp. 71, 85 |
+| Chaff rounds: entered | 10 | 2036, p. 15 |
+| Homing beacon, wire-guided missile on a tripod: entered | 10, with guided missiles | 2036, p. 33; 2038, p. 37 |
+| Wearing the backpack battery for a tripod laser, silencer, drag chute (Part: trailers gated), damage sensor and deadman switch (Part: items with DP), radio trigger for a grenade: entered | After the list; each needs its own mechanic | 2035, p. 33; 2036, pp. 32, 38; 2038, p. 14; 2039, p. 32 |
+| Heavy rotary machine gun, automatic grenade launcher, ammunition ejector (Part), weapon stabilizer, rifle-launched grenade, drug-needle guns, stun gun, mirrored goggles, heavy adhesive mine, gas detector, laser communication (Part): entered | After the list; most need their own mechanic | Catalog from Hell, pp. 17–20, 29, 61, 73–77, 134–141 |
+| Fixed artillery piece and recharging prices by vehicle size: entered. Fortified truck stop as a scenario: Part (map missing) | After the list | Truck Stop, section 10 |
+| Street scenery: chain across a street, lamp post, tree, overhead walkway, building partitions: entered | After the list, with map scenery ([#311](https://github.com/sachamm/ballistic-asphalt/issues/311)) | Sunday Drivers, pp. 3–5 |
+| Mines and spikes carried by a person; hidden movement on foot; faster turns out of contact: entered | After the list | Sunday Drivers, pp. 11–12 |
+| Critical hits, as a world option; a second power plant (not built) | After the list | Deluxe, pp. 18, 30 |
 | Tire chains: entered in the Catalog from Hell's form (p. 89); Deluxe's cheaper, weightless form is not | 9, with the new tires | Deluxe, p. 32 |
-| Reuse and patching of metal armor; low-tech campaign setting with its two gun mounts | After the list | Dueltrack, pp. 12, 14–17 |
+| Reuse and patching of metal armor; low-tech campaign setting with its two gun mounts: entered | After the list | Dueltrack, pp. 12, 14–17 |
 
 ## Work list for #28
 
-1. **Gasoline engines** (pp. 52–53). They fit the cars we already have, and racing needs them.
-2. **Racing cars** (p. 75): one counter and six armor sides, so the smallest new family.
-3. **Shared base for large vehicles:** ten armor locations, long counters, target-size modifiers (pp. 29, 60–64).
-   The ten armor locations and their arcs are built ([notes](../rules-sources.md)); no long body is offered yet.
-   Long counters in collisions wait for #22, and target sizes for #293.
-4. **Ten-wheel trucks and buses** (pp. 60–62, 64). Their design rules are written and tested as pure functions
-   ([notes](../rules-sources.md)); they are not in the record or the designer yet. Truck combustion engines and
-   the truck turbocharger are built, for buses first.
-5. **Two linked counters:** car trailers (pp. 16–17, 58–59), then tractors with semi-trailers (pp. 62–64).
-6. **Boats** (pp. 23–26, 65–68), then torpedoes and underwater lasers (p. 78).
-7. **Hovercraft** (pp. 19–23, 69–71): facing separate from travel direction.
-8. **Helicopters** (pp. 26–27, 38, 72–74): altitude. Bombs and anti-aircraft missiles follow.
+All eight vehicle families below are implemented, tested and enabled in construction and play (`*_OFFERED = true`). Live
+Foundry v14 tabletop verification remains tracked on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
 
-Found only in the other books: a turbocharger and supercharger in one (2036, p. 37) belongs with step 1, and so do
-engine upkeep and salvage (Dueltrack, p. 9). Control table columns for handling classes 8 and 9 (Dueltrack, back cover)
-and race starts, laps, pit stops, crews and awards (Dueltrack, pp. 28–30) belong with step 2. Foils for large vehicles
-(2039, p. 28), a 30-foot recreational vehicle with a radio that hides its signal (Sunday Drivers, p. 22), luxury bus
-seating (Truck Stop, section 3; Deluxe, p. 38) and the placement of vehicles after a collision with one over five times
-heavier (Truck Stop, section 7) belong with steps 3 and 4. A torpedo decoy, life jacket and diving gear (2039, pp. 9,
-30, 31) belong with step 6, and so do depth charges, two torpedo types, an external keel, a propeller silencer and a
-towing sled (Catalog from Hell, pp. 15, 25–26, 126, 129, 142). Helicopter weapon wings and a mast camera (Catalog from
-Hell, pp. 121–122) belong with step 8.
+1. **Gasoline engines** (pp. 52–53): done.
+2. **Racing cars and dragsters** (p. 75): done.
+3. **Shared base for large vehicles:** ten armor locations, long counters and target-size modifiers (pp. 29, 60–64): done.
+4. **Ten-wheel trucks and buses** (pp. 60–62, 64): done, including truck combustion engines and truck turbochargers.
+5. **Two linked counters:** car trailers (pp. 16–17, 58–59) and tractors with semi-trailers (pp. 62–64): done.
+6. **Boats and personal watercraft** (pp. 23–26, 65–68), with torpedoes and underwater lasers (p. 78): done.
+7. **Hovercraft** (pp. 19–23, 69–71): done, including facing separate from travel direction.
+8. **Helicopters and convertible helicopter bodies** (pp. 26–27, 38, 72–74), with bombs, cluster bombs, bomb racks and
+   anti-aircraft missiles: done.
+
+Found only in the other books: the combined turbocharger and supercharger (2036, p. 37; Part: dragster model not
+built) and engine upkeep/salvage (Dueltrack, p. 9; Part) are entered with step 1. Control table columns for handling
+classes 8 and 9 (Dueltrack, back cover) and race pit stops, crews, laps and awards (Dueltrack, pp. 28–30; Part: race
+start stays with GM) are entered with step 2. Foils for trucks, tractors, buses and trailers (2039, p. 28), the 30-foot
+recreational vehicle with scrambling radio (Sunday Drivers, p. 22), luxury bus seating (Truck Stop, section 3; Deluxe,
+p. 38) and over-five-times collision placement (Truck Stop, section 7) are entered with steps 3 and 4. The floating
+torpedo decoy, diving gear and towing sled (2039, pp. 9, 31; Catalog from Hell, p. 142) and life jacket (2039, p. 30;
+Part: Boat Wars p. 20 nonswimmer rules remain #24-blocked) are entered with step 6, along with depth charges,
+laser-guided mini-torpedo, external keel and propeller silencer (Catalog from Hell, pp. 15, 25–26, 126, 129; mostly
+Part). Helicopter weapon wings and rotor-mast camera (Catalog from Hell, pp. 121–122; Part) are entered with step 8.
 
 Fixed-wing aircraft, airships and tanks are not in this list. Catalog from Hell has their construction rules
 (pp. 175–199), but the rules to move and fight with them are in books we do not own. They are listed on
