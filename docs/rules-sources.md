@@ -16952,7 +16952,7 @@ fittings" on the vehicle's sheet. Rules are in `module/rules/port-patch.mjs`; th
   gun on a pintle, a hand weapon and a bomb have no port to cover.
 - The weapon's own shot is not affected. A shot that is refused, or a missile that finds no target and stays on its
   launcher, leaves the cover on.
-- A blown cover weighs nothing but stays in the vehicle's price. Its replacement costs $100. A first one on a vehicle
+- A blown cover stays in the vehicle's price and weight, as fired ammunition does. Its replacement costs $100. A first one on a vehicle
   already built adds the ten-percent refitting charge (p. 52).
 - Enemy fire does not strip it, and it stops no damage.
 - It hides the weapon on the sheet only. Foundry sends every client the whole vehicle.

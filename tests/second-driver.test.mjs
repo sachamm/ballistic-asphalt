@@ -97,6 +97,16 @@ test("with the driver out, the second driver goes on driving, from a stop as wel
   assert.match(await command("takeControl",f.a,{person:f.r.id}),/\+D2/);
 });
 
+test("someone who is out of the vehicle or cannot use its controls takes none, and keeps their action",async()=>{
+  const f=await ride();
+  f.q.system.seatedVehicle="another";
+  await assert.rejects(f.to(f.q),/cannot drive|another vehicle/);
+  f.q.system.seatedVehicle="";f.q.system.onFoot=true;f.q.system.health.value=3;
+  token(f.q,900,900,0);saved.participants.push(f.q.uuid);
+  await assert.rejects(f.to(f.q),/cannot drive|outside|not aboard|on foot/i);
+  assert.deepEqual([controllerId(f.a.system),f.q.system.lastFired??""],[f.p.id,""]);
+});
+
 test("if the second driver is put out, an able driver has the controls again when the phase ends",async()=>{
   const f=await ride();await f.to(f.q);await f.move();
   f.q.system.health.value=1;

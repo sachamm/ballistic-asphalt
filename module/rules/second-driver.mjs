@@ -22,7 +22,7 @@ export function secondDriverErrors(items,{crew=1,gunners:count=0}={}) {
   if(!units.length)return [];
   const errors=[];
   if(units.reduce((sum,item)=>sum+(data(item).quantity??1),0)>1)errors.push("A vehicle takes one second driver position.");
-  if(crew-count!==1)errors.push("A second driver position needs a vehicle with a driver.");
+  if(crew-count<1)errors.push("A second driver position needs a vehicle with a driver.");
   else if(count<1)errors.push("A second driver position goes at a gunner's station: the vehicle has no gunner.");
   return errors;
 }

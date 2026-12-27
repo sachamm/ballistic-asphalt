@@ -19,10 +19,10 @@ const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key=
 const weapon=(fields={},key="gun")=>({id:"w",type:"weapon",name:"Gun",system:{...structuredClone(PRESETS[key].system),mount:"front",location:"equipment",...fields}});
 const load=fields=>{const {cost,weight,usedSpaces}=construction({body:"luxury",items:[weapon(fields)]});return [cost,weight,usedSpaces];};
 
-test("a cover is $100 and 10 lb and takes no space; a blown one no longer weighs anything",()=>{
+test("a cover is $100 and 10 lb and takes no space; a blown one still counts, as fired ammunition does",()=>{
   const [cost,weight,space]=load({});
   assert.deepEqual(load({portPatch:"whole"}),[cost+100,weight+10,space]);
-  assert.deepEqual(load({portPatch:"blown"}),[cost+100,weight,space]);
+  assert.deepEqual(load({portPatch:"blown"}),[cost+100,weight+10,space]);
   assert.deepEqual(load({portPatch:"whole",location:"cargo"}),load({location:"cargo"}));
   assert.equal(patchCandidate(weapon()),true);
   for(const fields of [{pintle:true},{personal:true},{location:"cargo"},{quantity:2},{kind:"bomb"}])assert.equal(patchCandidate(weapon(fields)),false);

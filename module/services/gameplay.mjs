@@ -5512,7 +5512,7 @@ async function switchDriver(actor,payload,state) {
   const {substitute,refusal}=driverSwitch(actor.items.contents,actor.system,payload.person);
   if(refusal)throw new Error(refusal);
   const person=crewActor(actor,payload.person,"driver",{driving:true}),turn=turnKey(state);
-  if(person.system.health.value<2)throw new Error("This crew member cannot drive.");
+  if(unableToDrive(actor,person.id,state))throw new Error("This crew member cannot drive.");
   if(person.system.lastFired===turn)throw new Error("This crew member has already acted this turn.");
   const read=path=>path.split(".").reduce((value,field)=>value?.[field],actor);
   const after={...controlsUpdate(actor,person),"system.turnState.substitute":substitute};

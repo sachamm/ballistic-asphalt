@@ -3037,8 +3037,8 @@ export function secondDriverPanel(car) {
   const items=car.items.contents,unit=secondDriver(items);
   if(!unit)return null;
   const crew=car.system.crew??[],name=id=>game.actors.get(id)?.name??"Missing crew",station=secondDriverId(items,crew);
-  const held=substituteOf(car.system)?.seat==="backup",driver=crew.find(member=>member.role==="driver")?.actorId??"";
-  return {id:unit.id,name:unit.name,working:unit.system.durability.value>0,gunner:station?name(station):"",held,
+  const substitute=substituteOf(car.system),held=substitute?.seat==="backup",driver=crew.find(member=>member.role==="driver")?.actorId??"";
+  return {id:unit.id,name:unit.name,working:unit.system.durability.value>0,gunner:station?name(station):"",held,other:substitute&&!held?name(substitute.person):"",
     person:held?driver:station,canSwitch:!driverSwitch(items,car.system,held?driver:station).refusal,
     people:crew.filter(member=>member.role==="gunner").map(member=>({value:member.actorId,label:name(member.actorId),selected:member.actorId===station}))};
 }
