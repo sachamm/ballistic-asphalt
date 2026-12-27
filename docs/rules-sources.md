@@ -16920,3 +16920,40 @@ Gated behind `compendium-2e-1990` (`module/rules/compendium-skills.mjs`,
   above 9 GE / 30%; below 0 mph sinks), 90° per-step direction-change limit
   enforced during deep-water swimming, deep-water pedestrian movement, and
   `30 + 10×level` second underwater breath-holding tracked in `waterExposure`.
+
+### Compendium (1990) pp. 45–46 — Moving-vehicle climbing, dropping, notice & rooftop movement (issue #27)
+
+Gated behind `compendium-2e-1990` (`module/rules/moving-boarding.mjs`, `module/services/moving-boarding.mjs`):
+
+- **Moving-vehicle climbing, dropping, notice & rooftop movement (pp. 45–46):**
+  `boardMovingVehicle` implements the 10–40 mph climb table (impossible ≥45 mph,
+  non-cumulative +5 tractor / +15 side shifts, Acrobatics boarding bonus),
+  dropping onto moving vehicles (body targets 4–8, speed/weather penalties,
+  double tractor failure damage, elevation and reach checks), vehicle-to-vehicle
+  transfers (measured from the rider's actual roof offset; ≤1/4" climb or
+  <3/4" + Acrobatics jump reach drop at −2; GM-only `gapInches` override),
+  being-noticed checks (5/6 occupied bus/trailer, 3/6 unoccupied trailer hitched
+  to occupied tractor, automatic on other occupied vehicles), 1-second (5-phase)
+  stand-up delay gating rooftop movement, weapon attacks, transfers, and
+  swinging down, rooftop movement on oversized vehicles and pickup beds
+  (1 sq/turn Phase 5 auto; 2 sq/turn Phases 1 & 5 on 4+; 3 sq/turn Phases 1, 3,
+  5 on 6+ with per-phase/per-turn rate accounting), attacking vehicle weapons
+  from on top (auto 1 damage, 50% bypass to weapon), swinging down, and D2+
+  hazard / D3+ maneuver stay-on rolls (`3 + ⌊speed/10⌋`).
+
+### Sunday Drivers (1982) pp. 11–12 — Hidden movement on foot and faster out-of-contact turns (issue #27)
+
+Gated behind `sunday-drivers-1982` (`module/rules/sunday-drivers-gm.mjs`, `module/services/sunday-drivers-gm.mjs`):
+
+- **Hidden movement on foot (p. 12):** `hiddenFootMovement` tracks on-foot zone
+  (`open`, `building`, `park`) and GM-hidden token state (`token.hidden`),
+  letting the GM mark a firing reveal (`markFired`) and enforcing re-hide rules
+  (buildings: any movement after firing; parks: ≥3" away from firing spot with
+  no visible enemy within 6").
+- **Faster turns out of contact (p. 11):** `fastForwardOutOfContact` refuses if
+  movement has already started in the current phase or if any hostile pair
+  already has clear line of sight (`wallBlocksSight`), and otherwise steps
+  moving vehicles and pedestrians phase-by-phase up to `maxTurns` (respecting
+  walls/obstacles and scene bounds) until the first phase where hostile line of
+  sight is established, resuming on the next phase so contact movement is not
+  repeated.

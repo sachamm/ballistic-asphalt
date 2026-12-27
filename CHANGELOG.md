@@ -2,6 +2,24 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Compendium moving-vehicle boarding and Sunday Drivers GM tools (`#27`):
+  - **Moving-vehicle climbing, dropping, notice & rooftop riding (Compendium
+    pp. 45–46):** gated behind `compendium-2e-1990`; `boardMovingVehicle`
+    resolves 10–40 mph climbing (non-cumulative tractor/side shifts, Acrobatics
+    bonus), dropping from above (body targets, elevation/reach checks, double
+    tractor fall damage), vehicle-to-vehicle transfers (measured from actual
+    roof offset), being-noticed rolls, 1-second stand-up delay, rooftop
+    movement (1–3 sq/turn on oversized vehicles and pickup beds with per-phase
+    and per-turn rate tracking), attacking vehicle weapons from atop (auto 1
+    damage, 50% armor bypass), swinging down, and D2+ hazard / D3+ maneuver
+    stay-on checks.
+  - **Sunday Drivers hidden foot movement & faster out-of-contact turns
+    (Sunday Drivers pp. 11–12):** gated behind `sunday-drivers-1982`; GM-only
+    `hiddenFootMovement` manages `open`/`building`/`park` zones, `token.hidden`
+    visibility, GM firing reveals (`markFired`), and re-hide distance rules
+    (park ≥3" moved and >6" from enemies); GM-only `fastForwardOutOfContact`
+    advances turns phase-by-phase until first hostile line of sight across walls
+    and resumes on the next phase.
 - Boarding checks sled cargo and carrying capacity, then clears the throttle.
   Hand and vehicle fire use towing speed. Land equipment changes leave water
   handling intact. Bombs account for darkness and blindness, strike the roof

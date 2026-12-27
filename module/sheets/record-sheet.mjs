@@ -4,6 +4,7 @@ import {hullControl} from "../services/amphibious.mjs";
 import {sailingBody} from "../rules/amphibious.mjs";
 import {reserveItem,workingReserves,reserveCharge,reserveOrder} from "../rules/laser-reserve.mjs";
 import {aquaticPanel} from "../services/aquatic-gear.mjs";
+import {SUNDAY_DRIVERS_PUBLICATION} from "../rules/sunday-drivers-gm.mjs";
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",throwOutGrenade:"grenade-input",pickUpGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
@@ -508,6 +509,9 @@ function recordSheet(Base) {
         startingSkills: function() {return this._command("startingSkills",{allocations:Object.fromEntries([...this.element.querySelectorAll('[data-starting-skill]')].map(input=>[input.dataset.startingSkill,Number(input.value)]))});},
         skillCheck: function() {const skill=this._input("characterSkill"),task=skill==="climbing"&&game.user.isGM?this._input("climbingTask"):"",vehicle=this._skillVehicle(skill),stealth=skill==="stealth"?{stealthLighting:this._input("stealthLighting")||"poor",stealthTerrain:this._input("stealthTerrain")||"standard",stealthCamouflage:this._checked("stealthCamouflage"),underObservation:this._checked("stealthObserved")}:{};return this._command("skillCheck",{skill,...(vehicle?{skillVehicle:vehicle}:{}),modifier:this._input("skillModifier",true),...(task?{climbingTask:task}:{}),...stealth});},
         bladeParry: function() {return this._command("bladeParry",{attackMargin:this._input("parryMargin",true)||0,modifier:this._input("skillModifier",true)||0});},
+        boardMovingVehicle: function(event,target) {const mode=target.dataset.mode||this._input("movingBoardMode")||"climb";return this._command("boardMovingVehicle",{mode,targetUuid:game.user.targets.first()?.document.uuid,fromSide:this._checked("movingBoardFromSide"),modifier:this._input("movingBoardModifier",true)||0,squaresPerTurn:this._input("rooftopRate",true)||1,dForward:Number(target.dataset.df??0),dRight:Number(target.dataset.dr??0),hazard:this._input("rooftopHazard",true)||0,maneuver:this._input("rooftopManeuver",true)||0,targetItemId:this._input("rooftopWeaponId")||""});},
+        hiddenFootMovement: function(event,target) {const job=target.dataset.job||"check";return this._command("hiddenFootMovement",{job,...(job==="setZone"?{zone:this._input("hiddenFootZone")||"open"}:{})});},
+        fastForwardOutOfContact: function() {return this._command("fastForwardOutOfContact",{maxTurns:this._input("fastForwardTurns",true)||5});},
         luckRoll: function() {return this._command("luckRoll",{modifier:this._input("skillModifier",true)});},
         skillContest: function() {const vehicle=this._skillVehicle(this._input("characterSkill")),other=this._skillVehicle(this._input("contestOpponentSkill"),"contestOpponentVehicle");return this._command("skillContest",{kind:this._input("contestKind"),skill:this._input("characterSkill"),modifier:this._input("skillModifier",true),opponent:this._input("contestOpponent"),opponentSkill:this._input("contestOpponentSkill"),opponentModifier:this._input("contestOpponentModifier",true),...(vehicle?{skillVehicle:vehicle}:{}),...(other?{opponentVehicle:other}:{})});},
         injurePerson: function() {return this._command("injurePerson",{bypassArmor:this.element.querySelector('[data-input="bypassBodyArmor"]').checked,kind:this._input("personalInjuryKind")});},
@@ -2693,6 +2697,11 @@ function recordSheet(Base) {
         skillVehicles:document.type==="driver"?skillVehicleOptions(document,state):[],
         climbingTasks:document.type==="driver"?Object.entries(CLIMBING_TASKS).map(([value,{label,modifier}])=>({value,label,modifier})):[],
         compendiumSkillsAllowed:document.type==="driver"&&worldPublications().has(COMPENDIUM_PUBLICATION),
+        movingBoardingAllowed:document.type==="driver"&&state.active&&worldPublications().has(COMPENDIUM_PUBLICATION)&&document.system.onFoot!==false,
+        onVehicleRoof:document.type==="driver"&&Boolean(document.system.pedestrian?.climb?.roof&&document.system.pedestrian.climb.encounter===state.id),
+        sundayDriversGmTools:document.type==="driver"&&game.user.isGM&&state.active&&worldPublications().has(SUNDAY_DRIVERS_PUBLICATION),
+        hiddenFootRecord:document.type==="driver"&&state.active?(state.hiddenFoot??[]).find(entry=>entry.actorUuid===document.uuid)??null:null,
+        hiddenFootZone:(()=>{const z=document.type==="driver"&&state.active?(state.hiddenFoot??[]).find(entry=>entry.actorUuid===document.uuid)?.zone??"open":"open";return {open:z==="open",building:z==="building",park:z==="park"};})(),
         stealthLightingChoices:Object.entries(STEALTH_LIGHTING).map(([value,{label,modifier}])=>({value,label:`${label} (${modifier})`})),
         stealthTerrainChoices:Object.entries(STEALTH_TERRAIN).map(([value,{label,modifier}])=>({value,label:`${label} (${modifier>=0?"+":""}${modifier})`})),
         canBladeParry:document.type==="driver"&&worldPublications().has(COMPENDIUM_PUBLICATION)&&characterSkill(document.system,"blade")>=0&&hasParryBlade(document.items.contents),
