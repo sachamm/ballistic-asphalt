@@ -46,7 +46,7 @@ Sample assets live exclusively in additive paths so in-flight work on `#817`
 | `foundry` | Foundry Motor Works | Industrial sedans, midsize arena builds, pickups, and armored vans |
 | `mesa` | Mesa Fabrication | Desert subcompacts, compacts, off-road utility builds, and trail trikes |
 | `meridian` | Meridian Coachbuilders | Executive luxury cars, diplomatic wagons, VIP coaches, and road tourers |
-| `granite` | Granite Cycle & Trike | Solo motorcycles, sidecar rigs, courier bikes, and reversed trikes |
+| `cairn` | Cairn Cycle & Trike | Solo motorcycles, sidecar rigs, courier bikes, and reversed trikes |
 | `crossroads` | Crossroads Heavy Industries | Ten-wheel cabs, carriers, car trailers, tractors, and 40-foot freight trailers |
 | `highline` | Highline Transit Corp. | Minibuses, municipal coaches, luxury tour buses, and medical transports |
 | `kestrel` | Kestrel Rotorcraft | Utility, rescue, reconnaissance, and transport helicopters plus road-air hybrids |
@@ -130,7 +130,7 @@ creation costs 10 points, `$1,000`, and 3 downtime months.
 24. `d-ace-yvette-delgado` — Yvette Delgado (Elite sidecar-and-car mercenary lead)
 25. `d-ace-gideon-kessler` — Gideon Kessler (Unlimited-class defense test pilot)
 
-### 49 Sample Vehicles (9 Deluxe 1985 Families, All 11 Divisions)
+### 49 Sample Vehicles (9 Core Deluxe 1985 Families + Grasshopper Hybrids — 10 Distinct Roster `family` Keys, All 11 Divisions)
 
 **Light Vehicles — Wave R1-2A (24 Vehicles)**
 *Cars (14):*
@@ -150,16 +150,16 @@ creation costs 10 points, `$1,000`, and 3 downtime months.
 14. `v-van-med-d20` — Sentinel Mercy Van (van, Div 20, medical/delivery)
 
 *Cycles & Sidecars (5):*
-15. `v-cyc-courier-d5` — Granite Dispatch 1 (light cycle, Div 5, delivery)
-16. `v-cyc-street-d5` — Granite Sparrow (light cycle, Div 5, arena)
-17. `v-cyc-scout-d10` — Granite Ridgeback (medium cycle, Div 10, off-road/scout)
-18. `v-cyc-sidecar-d10` — Granite Tandem Lt (medium cycle + light sidecar, Div 10, delivery/escort)
-19. `v-cyc-heavy-d15` — Granite Breakwall (heavy cycle + heavy sidecar, Div 15, escort/arena)
+15. `v-cyc-courier-d5` — Cairn Dispatch 1 (light cycle, Div 5, delivery)
+16. `v-cyc-street-d5` — Cairn Sparrow (light cycle, Div 5, arena)
+17. `v-cyc-scout-d10` — Cairn Ridgeback (medium cycle, Div 10, off-road/scout)
+18. `v-cyc-sidecar-d10` — Cairn Tandem Lt (medium cycle + light sidecar, Div 10, delivery/escort)
+19. `v-cyc-heavy-d15` — Cairn Breakwall (heavy cycle + heavy sidecar, Div 15, escort/arena)
 
 *Trikes (5):*
-20. `v-trk-lt-d5` — Granite Tripod (light trike, Div 5, commuter/arena)
+20. `v-trk-lt-d5` — Cairn Tripod (light trike, Div 5, commuter/arena)
 21. `v-trk-med-d10` — Mesa Dune Dart (medium trike, Div 10, off-road/scout)
-22. `v-trk-rev-d15` — Granite Wedge R (reversed medium trike, Div 15, arena)
+22. `v-trk-rev-d15` — Cairn Wedge R (reversed medium trike, Div 15, arena)
 23. `v-trk-hvy-d20` — Sentinel Three-Point (heavy trike, Div 20, police/escort)
 24. `v-trk-xl-d25` — Foundry Rampart Trike (extra-heavy reversed trike, Div 25, convoy escort)
 
@@ -185,8 +185,8 @@ creation costs 10 points, `$1,000`, and 3 downtime months.
 
 *Tractors (3 — cabover, longnose, sleepers):*
 38. `v-trc-cab-d40` — Crossroads Draught Cab (cabover tractor, Div 40, freight)
-39. `v-trc-long-d60` — Crossroads Ironhorse (sleeper longnose tractor, Div 60, long-haul convoy)
-40. `v-trc-mil-d80` — Sentinel Aegis Tractor (sleeper cabover tractor, Div 80, military)
+39. `v-trc-long-d60` — Crossroads Linehaul 60 (sleeper longnose tractor, Div 60, long-haul convoy)
+40. `v-trc-mil-d80` — Sentinel Garrison Tractor (sleeper cabover tractor, Div 80, military)
 
 *40-Foot Semi & Full Trailers (4 — covering flatbed, van, reefer, tanker, dumper options):*
 41. `v-semi-flat-d30` — Crossroads Deck-40 (40-foot flatbed semi, Div 30, freight/ramps)
@@ -196,8 +196,8 @@ creation costs 10 points, `$1,000`, and 3 downtime months.
 
 *Helicopters & Grasshopper (5 — all 4 heli bodies + car Grasshopper):*
 45. `v-hel-one-d40` — Kestrel Pipit (one-seat stowaway helicopter, Div 40, scout)
-46. `v-hel-small-d60` — Kestrel Harrier (small helicopter, Div 60, rescue/medical)
-47. `v-hel-std-d100` — Kestrel Osprey (standard helicopter, Div 100, patrol/escort)
+46. `v-hel-small-d60` — Kestrel Goshawk (small helicopter, Div 60, rescue/medical)
+47. `v-hel-std-d100` — Kestrel Petrel (standard helicopter, Div 100, patrol/escort)
 48. `v-hel-trn-unl` — Kestrel Albatross (transport helicopter, Unlimited, military airlift)
 49. `v-ghp-lux-d60` — Kestrel Nomad Air (luxury Grasshopper hybrid, Div 60, executive/tactical)
 
@@ -206,7 +206,7 @@ creation costs 10 points, `$1,000`, and 3 downtime months.
 **Part A — Wave R1-3A (4 Arenas + 3 Road Encounters)**
 1. `m-arena-foundry-bowl` — Foundry Bowl (classic walled oval with corner barriers & center hazard)
 2. `m-arena-crossfire-pit` — Crossfire Pit (compact indoor arena with four destructible pillars & ramps)
-3. `m-arena-split-velodrome` — Split-Deck Velodrome (banked dual-lane circuit with elevated inner bunkers)
+3. `m-arena-split-oval` — Split-Deck Oval (flat high-speed dual-lane oval with elevated inner bunkers, ramps & lane dividers; banked curves deferred to Round 2)
 4. `m-arena-scrapyard-gauntlet` — Scrapyard Gauntlet (tight urban scrap maze with rubble, debris & choke alleys)
 5. `m-road-overpass-ambush` — Interstate Overpass Ambush (divided highway beneath ramp abutments & drop-off edges)
 6. `m-road-canyon-switchback` — Canyon Switchback Pass (winding two-lane cliff road with one-way edge drop-offs)

@@ -7,6 +7,8 @@ import {FACINGS} from "../rules/construction.mjs";
 import {counterSize} from "../rules/vehicles.mjs";
 import {pedestrianSize} from "../rules/pedestrians.mjs";
 import {FUNDS_LEDGER_VERSION} from "../rules/funds-ledger.mjs";
+import {isCarTrailer} from "../rules/car-trailers.mjs";
+import {isSemiTrailer} from "../rules/big-rigs.mjs";
 import {artwork} from "./counters.mjs";
 
 const clone = value => structuredClone(value);
@@ -17,6 +19,40 @@ const escapeHtml = value => String(value ?? "")
   .replaceAll(">", "&gt;")
   .replaceAll('"', "&quot;")
   .replaceAll("'", "&#39;");
+
+const BODY_ARMOR_DEFAULT_DP = Object.freeze({
+  standard: 3,
+  blended: 3,
+  improved: 6,
+  impact: 6,
+  blendedImproved: 6,
+  legacy: 0,
+  none: 0,
+  "": 0
+});
+
+const VALID_FOUNDRY_ID = /^[A-Za-z0-9]{16}$/;
+
+function sanitizeEmbeddedDoc(doc) {
+  const copy = clone(doc);
+  if (copy && typeof copy === "object" && "_id" in copy) {
+    if (typeof copy._id !== "string" || !VALID_FOUNDRY_ID.test(copy._id)) {
+      delete copy._id;
+    }
+  }
+  return copy;
+}
+
+async function restoreActorArtwork(actor, actorData) {
+  if (typeof actor?.update !== "function") return;
+  const patch = {};
+  if (actorData.img && actor.img !== actorData.img) patch.img = actorData.img;
+  const desiredToken = actorData.prototypeToken?.texture?.src;
+  if (desiredToken && actor.prototypeToken?.texture?.src !== desiredToken) {
+    patch["prototypeToken.texture.src"] = desiredToken;
+  }
+  if (Object.keys(patch).length) await actor.update(patch);
+}
 
 function requireGM(user) {
   if (!user?.isGM) throw new Error("Only the GM can import sample assets.");
@@ -47,7 +83,7 @@ export function filterSampleVehicles(vehicles, { family = "", division = "", rol
     if (manufacturer && entry.manufacturer !== manufacturer) return false;
     if (ruleset && entry.ruleset !== ruleset) return false;
     if (q) {
-      const hay = `${entry.name} ${entry.marketing?.tagline ?? ""} ${entry.roleSummary ?? ""} ${entry.design?.body ?? ""}`.toLowerCase();
+      const hay = `${entry.name} ${entry.marketing?.tagline ?? ""} ${entry.roleSummary ?? ""} ${entry.design?.body ?? entry.body ?? ""}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -73,10 +109,12 @@ export function buildDriverActorData(sample, { folder = null } = {}) {
   if (!sample || !sample.key || !sample.name) throw new RangeError("Sample driver requires key and name.");
   const portrait = sample.portrait || "systems/ballistic-asphalt/assets/pedestrian.svg";
   const tokenArt = "systems/ballistic-asphalt/assets/pedestrian.svg";
-  const funds = Number(sample.campaign?.funds ?? 0);
+  const fundsRaw = Number(sample.campaign?.funds ?? sample.campaign?.fundsBase ?? 0);
+  const bodyArmorType = sample.bodyArmorType ?? "legacy";
+  const defaultArmorDp = BODY_ARMOR_DEFAULT_DP[bodyArmorType] ?? 0;
   const campaign = {
     general: Number(sample.campaign?.general ?? 0),
-    fundsBase: Number.isFinite(funds) && funds >= 0 ? funds : 0,
+    fundsBase: Number.isFinite(fundsRaw) && fundsRaw >= 0 ? fundsRaw : 0,
     ledger: {},
     ledgerVersion: FUNDS_LEDGER_VERSION,
     prestige: Number(sample.campaign?.prestige ?? 0),
@@ -115,13 +153,16 @@ export function buildDriverActorData(sample, { folder = null } = {}) {
       texture: { src: tokenArt }
     },
     system: {
-      driving: Number(sample.driving ?? 0),
-      gunnery: Number(sample.gunnery ?? 0),
+      driving: Number(sample.driving ?? -1),
+      gunnery: Number(sample.gunnery ?? -1),
       mechanic: Number(sample.mechanic ?? -1),
       health: { value: Number(sample.health?.value ?? 3), max: Number(sample.health?.max ?? 3) },
       onFoot: sample.onFoot !== false,
-      bodyArmor: { value: Number(sample.bodyArmor?.value ?? 0), max: Number(sample.bodyArmor?.max ?? 0) },
-      bodyArmorType: sample.bodyArmorType ?? "legacy",
+      bodyArmor: {
+        value: Number(sample.bodyArmor?.value ?? defaultArmorDp),
+        max: Number(sample.bodyArmor?.max ?? defaultArmorDp)
+      },
+      bodyArmorType,
       campaign,
       notes: notesParts.join("\n\n")
     }
@@ -134,6 +175,7 @@ export function buildVehicleActorData(sample, { items = [], stats = null, crew =
   }
   const design = clone(sample.design);
   const body = design.body;
+  if (body.startsWith("cycle")) design.driverSide = "";
   const img = sample.image || artwork(body);
   const tokenArt = sample.tokenImage || artwork(body);
   const armorFaces = bodyFacings(body);
@@ -161,6 +203,8 @@ export function buildVehicleActorData(sample, { items = [], stats = null, crew =
     sample.roleSummary ?? "",
     sample.marketing?.brochureCopy ?? ""
   ].filter(Boolean);
+  const powerMax = Number(stats?.powerUnits ?? stats?.powerCapacity ?? 0);
+  const initialized = Boolean(sample.initialized && Array.isArray(sample.tires) && sample.tires.length > 0);
 
   return {
     name: sample.name,
@@ -184,14 +228,15 @@ export function buildVehicleActorData(sample, { items = [], stats = null, crew =
       texture: { src: tokenArt }
     },
     system: {
-      initialized: Boolean(stats),
+      initialized,
+      ...(initialized ? { tires: clone(sample.tires) } : {}),
       acceleration: Number(stats?.acceleration ?? 0),
       topSpeed: Number(stats?.topSpeed ?? 0),
       handlingClass: Number(stats?.handlingClass ?? 0),
       handling: Number(stats?.handlingClass ?? 0),
       power: {
-        value: Number(stats?.powerUnits ?? 0),
-        max: Number(stats?.powerUnits ?? 0)
+        value: Number.isFinite(powerMax) && powerMax >= 0 ? powerMax : 0,
+        max: Number.isFinite(powerMax) && powerMax >= 0 ? powerMax : 0
       },
       design,
       armor,
@@ -206,12 +251,15 @@ export function buildVehicleActorData(sample, { items = [], stats = null, crew =
 }
 
 export function buildBrochureJournalData(sample, { stats = null, manufacturerName = "" } = {}) {
+  if (!sample || !sample.key || !sample.name) throw new RangeError("Sample vehicle requires key and name.");
   const m = sample.marketing ?? {};
+  const formatNum = value => Number.isFinite(value) ? escapeHtml(Number(value).toLocaleString("en-US")) : "—";
+  const formatStat = value => value !== null && value !== undefined && Number.isFinite(Number(value)) ? escapeHtml(Number(value)) : "—";
   const specs = stats
-    ? `<ul><li><strong>Price:</strong> $${Number(stats.cost).toLocaleString("en-US")}</li>` +
-      `<li><strong>Weight:</strong> ${Number(stats.weight).toLocaleString("en-US")} / ${Number(stats.maxLoad).toLocaleString("en-US")} lb</li>` +
-      `<li><strong>Top speed / Acceleration:</strong> ${stats.topSpeed} mph / ${stats.acceleration} mph per turn</li>` +
-      `<li><strong>Handling class:</strong> ${stats.handlingClass}</li></ul>`
+    ? `<ul><li><strong>Price:</strong> ${Number.isFinite(stats.cost) ? `$${formatNum(stats.cost)}` : "—"}</li>` +
+      `<li><strong>Weight:</strong> ${formatNum(stats.weight)} / ${formatNum(stats.maxLoad)} lb</li>` +
+      `<li><strong>Top speed / Acceleration:</strong> ${formatStat(stats.topSpeed)} mph / ${formatStat(stats.acceleration)} mph per turn</li>` +
+      `<li><strong>Handling class:</strong> ${formatStat(stats.handlingClass)}</li></ul>`
     : "";
   const features = Array.isArray(m.highlights) && m.highlights.length
     ? `<ul>${m.highlights.map(line => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`
@@ -234,18 +282,29 @@ export function buildBrochureJournalData(sample, { stats = null, manufacturerNam
 
 export function buildSceneData(sample, { folder = null } = {}) {
   if (!sample || !sample.key || !sample.name) throw new RangeError("Sample map requires key and name.");
+  const unmarkedGround = sample.unmarkedGround ?? "road";
+  if (!["road", "offroad"].includes(unmarkedGround)) {
+    throw new RangeError(`unmarkedGround must be "road" or "offroad"; received "${String(unmarkedGround)}".`);
+  }
   const width = Number(sample.width ?? 2400);
   const height = Number(sample.height ?? 1600);
   const distance = Number(sample.grid?.distance ?? 15);
   const size = Number(sample.grid?.size ?? 100);
-  const background = sample.background ? { src: sample.background } : undefined;
+  const background = {
+    color: sample.backgroundColor ?? "#26313b",
+    ...(sample.background ? { src: sample.background } : {})
+  };
   return {
     name: sample.name,
     width,
     height,
     padding: Number(sample.padding ?? 0.05),
-    backgroundColor: sample.backgroundColor ?? "#26313b",
-    ...(background ? { background } : {}),
+    initialLevel: "defaultLevel0000",
+    levels: [{
+      _id: "defaultLevel0000",
+      name: sample.levelName ?? "Ground",
+      background
+    }],
     grid: { type: Number(sample.grid?.type ?? 1), size, distance, units: sample.grid?.units ?? "ft" },
     tokenVision: Boolean(sample.tokenVision ?? false),
     ...(folder ? { folder } : {}),
@@ -254,17 +313,18 @@ export function buildSceneData(sample, { folder = null } = {}) {
         sampleKey: sample.key,
         sampleRuleset: sample.ruleset ?? "deluxe-1985",
         sampleCategory: sample.category ?? "",
-        unmarkedGround: sample.unmarkedGround ?? "road",
+        unmarkedGround,
         spawns: clone(sample.spawns ?? []),
         requiredPublications: clone(sample.requiredPublications ?? [])
       }
     },
-    regions: clone(sample.regions ?? []),
-    walls: clone(sample.walls ?? [])
+    regions: (sample.regions ?? []).map(sanitizeEmbeddedDoc),
+    walls: (sample.walls ?? []).map(sanitizeEmbeddedDoc)
   };
 }
 
 export function buildScenarioJournalData(sample) {
+  if (!sample || !sample.key || !sample.name) throw new RangeError("Sample map requires key and name.");
   const s = sample.scenario ?? {};
   const objectives = Array.isArray(s.objectives) && s.objectives.length
     ? `<h3>Objectives</h3><ul>${s.objectives.map(line => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`
@@ -293,6 +353,8 @@ export async function importSampleVehicle(sample, { user, items = [], stats = nu
   const payload = buildVehicleActorData(sample, { items, stats, crew, folder });
   const { items: embeddedItems, ...actorData } = payload;
   const actor = await Actor.create(actorData);
+  if (!actor) throw new Error(`Failed to create sample vehicle actor "${sample.name}".`);
+  await restoreActorArtwork(actor, actorData);
   if (embeddedItems.length && typeof actor?.createEmbeddedDocuments === "function") {
     await actor.createEmbeddedDocuments("Item", embeddedItems);
   }
@@ -303,19 +365,35 @@ export async function importSampleVehicle(sample, { user, items = [], stats = nu
   return { actor, journal };
 }
 
-export async function importSampleDriver(sample, { user, personalItems = [], vehicleCatalog = null, resolveVehicle = null, includeVehicles = false, folder = null } = {}) {
+export async function importSampleDriver(sample, { user, personalItems = [], resolvePersonalItem = null, vehicleCatalog = null, resolveVehicle = null, includeVehicles = false, folder = null } = {}) {
   requireGM(user);
-  const actor = await Actor.create(buildDriverActorData(sample, { folder }));
-  if (personalItems.length && typeof actor?.createEmbeddedDocuments === "function") {
-    await actor.createEmbeddedDocuments("Item", clone(personalItems));
+  const actorData = buildDriverActorData(sample, { folder });
+  const actor = await Actor.create(actorData);
+  if (!actor) throw new Error(`Failed to create sample driver actor "${sample.name}".`);
+  await restoreActorArtwork(actor, actorData);
+  const itemsToCreate = personalItems.length
+    ? clone(personalItems)
+    : typeof resolvePersonalItem === "function" && Array.isArray(sample.personalGear)
+      ? sample.personalGear.map(gear => resolvePersonalItem(gear)).filter(Boolean).map(clone)
+      : [];
+  if (itemsToCreate.length && typeof actor?.createEmbeddedDocuments === "function") {
+    await actor.createEmbeddedDocuments("Item", itemsToCreate);
   }
   const vehicles = [];
   if (includeVehicles && (vehicleCatalog || resolveVehicle)) {
     for (const inv of sample.carInventory ?? []) {
-      const spec = resolveVehicle ? resolveVehicle(inv.vehicleKey) : vehicleCatalog?.[inv.vehicleKey];
+      const spec = resolveVehicle
+        ? resolveVehicle(inv.vehicleKey)
+        : vehicleCatalog && Object.hasOwn(vehicleCatalog, inv.vehicleKey)
+          ? vehicleCatalog[inv.vehicleKey]
+          : null;
       if (!spec) continue;
-      const crew = [{ actorId: actor.id, role: "driver" }];
-      const created = await importSampleVehicle(spec.sample ?? spec, {
+      const vSample = spec.sample ?? spec;
+      const vBody = vSample.design?.body ?? "";
+      const crew = isCarTrailer(vBody) || isSemiTrailer(vBody)
+        ? []
+        : [{ actorId: actor.id, role: inv.role ?? "driver" }];
+      const created = await importSampleVehicle(vSample, {
         user,
         items: spec.items ?? [],
         stats: spec.stats ?? null,
@@ -333,6 +411,7 @@ export async function importSampleMap(sample, { user, folder = null, createScena
   const data = buildSceneData(sample, { folder });
   const { regions, walls, ...sceneData } = data;
   const scene = await Scene.create(sceneData);
+  if (!scene) throw new Error(`Failed to create sample map scene "${sample.name}".`);
   if (regions.length && typeof scene?.createEmbeddedDocuments === "function") {
     await scene.createEmbeddedDocuments("Region", regions);
   }
