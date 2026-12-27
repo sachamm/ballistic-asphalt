@@ -122,6 +122,9 @@
       <section data-water-gear>
         <h3>Water gear</h3>
         <p>Position {{aquatic.mode}}. Conditions {{aquatic.conditions}}. {{aquatic.protection}}</p>
+        {{#if aquatic.sled}}<label>Sled speed (mph)<input data-input="sledSpeed" type="number" min="0" max="30" step="2.5" value="{{aquatic.speed}}"></label>
+        <button type="button" data-action="waterGear" data-job="throttle">Set sled speed</button>
+        <p>Up to 15 mph on the surface or 30 submerged. Carry 3 GE on the sled. One-handed fire only.</p>{{/if}}
         {{#if aquatic.empty}}<p>No air remains. Resolve breath holding or surfacing.</p>{{/if}}
         {{#if aquatic.drowning}}<p>Drowning. The GM records the resulting position to clear this warning.</p>{{/if}}
         {{#each aquatic.rows}}
@@ -740,10 +743,17 @@
       <label><input type="checkbox" data-input="chargeProximity"> Sonar fuse</label>
       <label><input type="checkbox" data-input="chargeFloat"> Float at this depth with sonar fuse</label>
       <button type="button" data-action="craftFitting" data-job="charge">Fit depth charge</button>
+      {{/if}}
+      {{#if navalEdit}}
       <label>Facing laser<select data-input="tuningLaser">{{#each tunable}}<option value="{{id}}">{{name}}</option>{{/each}}</select></label>
       <button type="button" data-action="craftFitting" data-job="tune">Mount underwater and tune blue-green</button>
       <label>Torpedo<select data-input="torpedoType"><option value="miniTorpedo">Mini</option><option value="standardTorpedo">Standard</option><option value="heavyTorpedo">Heavy</option></select></label>
-      <label>Guidance<select data-input="torpedoLaser"><option value="">Straight (mini only)</option>{{#each lasers}}<option value="{{id}}">{{name}}</option>{{/each}}</select></label>
+      <label>Guidance<select data-input="torpedoLaser"><option value="">No laser</option>{{#if edit}}{{#each lasers}}<option value="{{id}}">{{name}}</option>{{/each}}{{/if}}</select></label>
+      {{#if edit}}<label><input type="checkbox" data-input="torpedoCompendium"> Compendium depth and targeting (no laser)</label>{{/if}}
+      <label><input type="checkbox" data-input="torpedoFast"> Fast</label>
+      <label><input type="checkbox" data-input="torpedoHoming"> Homing</label>
+      <label><input type="checkbox" data-input="torpedoWire"> Wire guidance</label>
+      <label><input type="checkbox" data-input="torpedoProximity"> Proximity fuse</label>
       <label><input type="checkbox" data-input="torpedoAP"> Armor piercing</label>
       <button type="button" data-action="craftFitting" data-job="torpedo">Fit torpedo</button>
       {{/if}}
@@ -771,7 +781,8 @@
       {{/if}}
       {{#if counters.length}}
       {{#if gm}}<label>Sonar contact distance or obstacle depth in inches<input type="number" min="0" step="any" value="0" data-input="navalContactDistance"></label>{{/if}}
-      {{#each counters}}<p>{{name}} · {{position}} {{#if ../gm}}<button type="button" data-action="navalContact" data-counter-id="{{id}}">Resolve contact</button> <button type="button" data-action="navalContact" data-job="discard" data-counter-id="{{id}}">Remove without damage</button>{{/if}}</p>{{/each}}
+      <label>Wire heading (degrees)<input type="number" min="0" max="360" value="0" data-input="wireOrder"></label>
+      {{#each counters}}<p>{{name}} · {{position}} {{#if wireGuided}}<button type="button" data-action="navalContact" data-job="steer" data-counter-id="{{id}}">Steer by wire</button>{{/if}} {{#if ../gm}}<button type="button" data-action="navalContact" data-counter-id="{{id}}">Resolve contact</button> <button type="button" data-action="navalContact" data-job="discard" data-counter-id="{{id}}">Remove without damage</button>{{/if}}</p>{{/each}}
       {{/if}}
       {{/if}}
     </section>

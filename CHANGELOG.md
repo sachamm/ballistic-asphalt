@@ -30,6 +30,10 @@
   GMs should review existing bus drivers. A driver with Driving alone now
   takes a two-point handling penalty. Bus pods remain available under #680.
 
+- Added standalone torpedo options, wire steering and automatic sonar,
+  decoy and hull contacts. Added Compendium laser tuning and a Catalog
+  towing sled for divers (#27, #28).
+
 - Radio trigger for grenades from 2039 Catalog Update (p. 32; `#27` Pack V4):
   `+$50` radio fuse option on personal grenades (gated on `catalog-2039-1989`
   and `compendium-2e-1990` radio detonators) replacing the timer so landed

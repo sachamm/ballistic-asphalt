@@ -671,6 +671,7 @@ export const PERSONAL_ENTRIES=[
   {publication:"catalog-from-hell-1992",page:140,rows:{
     personalDetector:[250,0,1],mirroredGoggles:[25,0,1]
   }},
+  {publication:"catalog-from-hell-1992",page:142,rows:{diverSled:[500,6,1]}},
   {publication:"catalog-from-hell-1992",page:141,rows:{
     heavyLimpetMine:[250,2,1]
   }},

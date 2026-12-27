@@ -20,6 +20,9 @@ import {rifleNormalFireBlocked,isNeedleWeapon,needleDrugType,needlePenetrates,is
 import {LASER_SCOPE_GUIDE_TO_HIT,hasLaserScope,laserScopeModifier,hasPersonalGuidanceBeam} from "../rules/laser-scope.mjs";
 import {guidedAttack} from "../rules/laser-guidance.mjs";
 import {guidedShotLimpet} from "./limpet-beacon.mjs";
+import {deployedSled} from "../rules/aquatic-gear.mjs";
+import {vestSlot} from "../rules/personal-storage.mjs";
+import {unfoldedPistolStock} from "../rules/folding-stock.mjs";
 import {activeRiotShield,riotShieldFirePenalty,hitFromFront} from "../rules/riot-shield.mjs";
 import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
@@ -88,6 +91,8 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
   if(data?.personalMelee)throw new Error("Use the adjacent melee action with this blade.");
   if(data?.storedIn)throw new Error("Retrieve this weapon from its backpack before firing.");
   if(weapon?.type!=="weapon"||!data.personal||data.kind!=="personalWeapon")throw new Error("Choose a supported personal weapon.");
+  if(foot&&["surface","diving"].includes(actor.system.waterExposure?.mode)&&deployedSled(actor.items.contents)&&
+    (unfoldedPistolStock(weapon)||vestSlot(weapon)!=="pistol"&&!isStunGun(weapon)))throw new Error("Use a one-handed weapon while operating the sled.");
   if(rifleNormalFireBlocked(weapon))throw new Error("Launch or remove the attached rifle grenade before firing this rifle normally.");
   if((data.quantity??1)!==1)throw new Error("Use individual weapon records.");
   const stunWeapon=isStunGun(weapon),needleWeapon=isNeedleWeapon(weapon);

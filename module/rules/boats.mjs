@@ -1064,12 +1064,13 @@ export const TORPEDO_RULES = Object.freeze({
   wireCost: 200
 });
 
-export function torpedoSpec(type, {highVelocity = false, homing = false, wireGuided = false, laserGuided = false, armorPiercing = false} = {}) {
+export function torpedoSpec(type, {highVelocity = false, homing = false, wireGuided = false, proximity = false, laserGuided = false, armorPiercing = false} = {}) {
   const [baseCost, baseWeight, spaces, dp, baseDamage, baseSpeed] = TORPEDO_TYPES[choice(type, Object.keys(TORPEDO_TYPES), "torpedo type")];
   // High-velocity doubles base cost BEFORE homing, wire guidance, or proximity fuses (p. 78).
   // Armor-piercing warhead costs 1.5x and adds +1 per die of damage with no burst (p. 80).
   let cost = baseCost * (highVelocity ? 2 : 1) * (armorPiercing ? 1.5 : 1);
   if (laserGuided && homing) throw new Error("A homing torpedo cannot follow a laser.");
+  if (proximity) cost += 50;
   if (laserGuided) cost += 200;
   if (homing) cost += TORPEDO_RULES.homingCost;
   if (wireGuided) cost += TORPEDO_RULES.wireCost;
@@ -1087,7 +1088,7 @@ export function torpedoSpec(type, {highVelocity = false, homing = false, wireGui
     speed: highVelocity ? 80 : baseSpeed,
     highVelocity,
     homing,
-    wireGuided,
+    wireGuided, proximity,
     ...(laserGuided ? {laserGuided:true} : {}),
     armorPiercing,
     canDropFromAircraft: !wireGuided
@@ -1211,19 +1212,21 @@ const boatComponent = (page, name, kind, cost, weight, spaces, dp, extras = {}) 
   system: Object.freeze({kind, cost, weight, spaces, durability: Object.freeze({value: dp, max: dp}), ...extras})
 });
 
-const boatWeapon = (page, name, damage, cost, weight, spaces, dp, extras = {}) => Object.freeze({
-  name,
-  type: "weapon",
-  img: "systems/ballistic-asphalt/assets/weapon.svg",
-  flags: Object.freeze({"ballistic-asphalt": Object.freeze({source: Object.freeze({publication: "compendium-2e-1990", page})})}),
-  system: Object.freeze({
-    kind: "torpedo", toHit: 7, damage, cost, weight, spaces,
-    durability: Object.freeze({value: dp, max: dp}),
-    ammunition: Object.freeze({value: 1, max: 1}),
-    ammoCost: 0, ammoWeight: 0, disposable: true, burst: true, explosive: true, repairClass: "rocket",
-    ...extras
-  })
-});
+const boatWeapon = (type, name) => {
+  const {damage,cost,weight,spaces,dp,speed}=torpedoSpec(type);
+  return Object.freeze({
+    name,
+    type: "weapon",
+    img: "systems/ballistic-asphalt/assets/weapon.svg",
+    flags: Object.freeze({"ballistic-asphalt": Object.freeze({source: Object.freeze({publication: "compendium-2e-1990", page:78})})}),
+    system: Object.freeze({
+      kind: "torpedo", naval:Object.freeze({type,speed,compendium:true}), damage, cost, weight, spaces,
+      durability: Object.freeze({value: dp, max: dp}),
+      ammunition: Object.freeze({value: 1, max: 1}),
+      ammoCost: 0, ammoWeight: 0, disposable: true, burst: true, explosive: true, repairClass: "rocket",
+    })
+  });
+};
 
 export const BOAT_PRESETS = Object.freeze({
   torpedoDecoy: DECOY_PRESET,
@@ -1234,8 +1237,8 @@ export const BOAT_PRESETS = Object.freeze({
   seaAnchor: boatComponent(68, "Sea anchor", "seaAnchor", 200, 10, 1, 1),
   sonar: boatComponent(68, "Marine sonar", "sonar", 4000, 100, 1, 2, {requiresPlant: true}),
   amphibiousConversion: boatComponent(87, "Amphibious hull conversion", "amphibiousMod", 6000, 200, 2, 4),
-  miniTorpedo: boatWeapon(78, "Mini torpedo", "2d6", 200, 75, 0.5, 2),
-  standardTorpedo: boatWeapon(78, "Standard torpedo", "4d6", 300, 100, 1, 3),
-  heavyTorpedo: boatWeapon(78, "Heavy torpedo", "6d6", 600, 200, 2, 4)
+  miniTorpedo: boatWeapon("miniTorpedo", "Mini torpedo"),
+  standardTorpedo: boatWeapon("standardTorpedo", "Standard torpedo"),
+  heavyTorpedo: boatWeapon("heavyTorpedo", "Heavy torpedo")
 });
 
