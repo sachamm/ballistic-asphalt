@@ -19,9 +19,13 @@ const corner=(shape,pose,name)=>counterCorners(pose,shape.length,shape.width)[["
 const struck=counter(4,4,90),rammerAt=x=>counter(x,4.75),north=(shape,distance)=>sweptPoses(shape.pose,{...shape.pose,y:shape.pose.y-distance});
 
 test("each struck place offers its own two corners, and an end the plain push as well",()=>{
-  assert.deepEqual(["left","leftBack","right","rightBack"].map(pivotChoices),[["frontLeft","rearLeft"],["frontLeft","rearLeft"],["frontRight","rearRight"],["frontRight","rearRight"]]);
-  assert.deepEqual(pivotChoices("rear"),["straight","rearLeft","rearRight"]);
-  assert.deepEqual(pivotChoices("front"),["straight","frontLeft","frontRight"]);
+  assert.deepEqual(["left","leftBack","right","rightBack"].map(side=>pivotChoices(side,"t-bone")),[["frontLeft","rearLeft"],["frontLeft","rearLeft"],["frontRight","rearRight"],["frontRight","rearRight"]]);
+  assert.deepEqual(pivotChoices("rear","rear-end"),["straight","rearLeft","rearRight"]);
+  assert.deepEqual(pivotChoices("front","head-on"),["straight","frontLeft","frontRight"]);
+  assert.deepEqual(pivotChoices("right","rear-end"),["straight","frontRight","rearRight"]);
+  // The usual result is always one of the choices offered.
+  for(const type of ["t-bone","rear-end","head-on"])for(const side of ["front","rear","left","rightBack","cabBack","bedFront"])
+    assert.ok(pivotChoices(side,type).includes(defaultPivot(rammerAt(4),struck,type,side)),`${type} on the ${side}`);
   assert.deepEqual(Object.keys(PIVOT_LABELS),[...PUSH_PIVOTS]);
 });
 

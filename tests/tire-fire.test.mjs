@@ -101,6 +101,21 @@ test("foam reaches burning tires, a portable extinguisher does not",async()=>{
   assert.deepEqual(alight(),[]);
 });
 
+test("a burning tire's replacement is unlit",async()=>{
+  const {a,p}=await play();setSaved({...saved,active:false});
+  Object.assign(a.system.tires[1],{burning:true,missing:true});
+  a.system.service={funds:5000,minutes:0,log:[],salvaged:[]};p.system.mechanic=3;
+  await command("service",a,{operation:"replaceTire",target:"tire:1",person:p.id,tools:"garage"});
+  assert.deepEqual([a.system.tires[1].missing,a.system.tires[1].burning],[false,false]);
+});
+
+test("putting the last fire out by hand forgets the foam that struck it",async()=>{
+  const {a}=await play();await command("tireFire",a,{tire:0,burning:true});
+  setSaved({...saved,foamHits:{[a.uuid]:2}});
+  await command("tireFire",a,{tire:0,burning:false});
+  assert.equal(saved.foamHits[a.uuid],undefined);
+});
+
 test("only the GM marks a tire fire, and not where there is no tire",async()=>{
   const {a}=await play();
   await assert.rejects(execute({action:"tireFire",actorUuid:a.uuid,payload:{phase:phaseKey(encounter()),tire:0,burning:true}},owner),/Only the GM/);

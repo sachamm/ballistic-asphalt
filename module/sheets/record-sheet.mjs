@@ -2697,7 +2697,7 @@ function recordSheet(Base) {
           const spec=wheelSpec(document.system.design,index);
           const options=Object.entries(TIRE_OPTION_LABELS).filter(([key])=>spec[key]).map(([,label])=>label);
           return {index,label:tire.label,type:[tireLabel(spec.tire),...options].join(", "),value:tire.value,max:tire.max,
-            burning:tire.burning===true,burningTitle:tire.burning?"Put out":"Set alight",missing:tire.missing,wheelLost:tire.wheelLost,stripped:spec.tire==="plasticCore"&&!tire.wheelLost&&tireStripped(tire)};
+            burning:tire.burning===true,burningTitle:tire.burning?"Put out":"Set alight",fireButton:tire.burning===true||(!tire.missing&&!tire.wheelLost&&tire.value>0),missing:tire.missing,wheelLost:tire.wheelLost,stripped:spec.tire==="plasticCore"&&!tire.wheelLost&&tireStripped(tire)};
         }):[],
         takeControl:vehicle?takeControlView(document.system,id=>game.actors.get(id),{gm:game.user.isGM,uuid:document.uuid}):null,
         crew:vehicle?document.system.crew.map((member,index)=>({position:index+1,id:member.actorId,name:game.actors.get(member.actorId)?.name??"Missing crew record",role:member.role})):[],

@@ -47,10 +47,11 @@ export const STRAIGHT_PUSH="straight";
 export const PUSH_PIVOTS=Object.freeze([STRAIGHT_PUSH,...Object.keys(CORNERS)]);
 export const PIVOT_LABELS=Object.freeze({straight:"Pushed straight back",frontLeft:"Turn about the front left corner",frontRight:"Turn about the front right corner",rearLeft:"Turn about the rear left corner",rearRight:"Turn about the rear right corner"});
 const struckEnd=side=>["front","bedFront"].includes(side)?1:["rear","cabBack"].includes(side)?-1:0;
-// The choices for a push against this facing. A push square on an end may also go straight back, the usual result.
-export function pivotChoices(side) {
+// The choices for a push against this facing. Only a T-boned side must turn; any other push may also go straight back,
+// the usual result, even on a side the GM named for another kind of collision.
+export function pivotChoices(side,type) {
   const flank=awayFrom(side),end=struckEnd(side);
-  if(flank)return flank>0?["frontRight","rearRight"]:["frontLeft","rearLeft"];
+  if(flank)return [...(type==="t-bone"?[]:[STRAIGHT_PUSH]),...(flank>0?["frontRight","rearRight"]:["frontLeft","rearLeft"])];
   return end?[STRAIGHT_PUSH,...(end>0?["frontLeft","frontRight"]:["rearLeft","rearRight"])]:[STRAIGHT_PUSH];
 }
 // Without a choice: a blow on a side takes the nearer end away, the front on a central hit, so the vehicle turns about
@@ -59,7 +60,7 @@ export function defaultPivot(rammer,struck,type,side) {
   if(type!=="t-bone"||!awayFrom(side))return STRAIGHT_PUSH;
   const point=obbContact(rammer,struck).contactPoint??rammer.pose,angle=struck.pose.rotation*Math.PI/180;
   const front=(point.x-struck.pose.x)*Math.sin(angle)-(point.y-struck.pose.y)*Math.cos(angle)>=-1e-7;
-  return pivotChoices(side)[front?1:0];
+  return pivotChoices(side,type)[front?1:0];
 }
 // Pushes due in this phase against a vehicle: the pairs whose rammer may still finish its move into it.
 export function pushesAgainst(contacts,uuid,{turn,phase}) {
@@ -67,7 +68,7 @@ export function pushesAgainst(contacts,uuid,{turn,phase}) {
     const impact=row.impact,struck=impact?.mover==="A"?1:0;
     if(!impact?.push||impact.over||impact.shapes?.length!==2||row.status!=="applied"||row.turn!==turn||row.phase!==phase||row.actors[struck]!==uuid)return [];
     const side=struck?impact.sideB:impact.sideA,shapes=impact.shapes;
-    return [{key:row.key,rammer:row.actors[1-struck],choices:pivotChoices(side),pivot:impact.pivot??defaultPivot(shapes[1-struck],shapes[struck],impact.type,side)}];
+    return [{key:row.key,rammer:row.actors[1-struck],choices:pivotChoices(side,impact.type),pivot:impact.pivot??defaultPivot(shapes[1-struck],shapes[struck],impact.type,side)}];
   });
 }
 

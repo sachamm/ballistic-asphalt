@@ -3739,7 +3739,7 @@ async function advancePhase(user,payload) {
     const ignitionRoll=(await roll("2d6")).total,extinguisherRoll=(await roll("1d6")).total,explosionRoll=(await roll("1d6")).total;
     const fire=fireEndTurn({componentIgnited,burning:actor.system.burning,ignited:gas.ignited,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll,extinguisher:gas.extinguisher,extinguisherRoll,explosive:gas.explosive,explosionChance:gas.explosionChance,explosionRoll});
     // Tires alight on their own (Classic pp. 31, 48-49). The vehicle's one extinguisher die serves them as well.
-    const tireChecks=[];for(const entry of tiresToCheck(actor.system,state.turn)){const die=await roll("2d6");tireChecks.push({...entry,total:die.total});summaries.push(`${actor.name}, tire ${entry.index+1}: fire check ${rollReport("2d6",die)} against ${entry.modifier}: ${die.total<=entry.modifier?"it catches fire":"no fire"}`);}
+    const tireChecks=[];for(const entry of fire.exploded?[]:tiresToCheck(actor.system,state.turn)){const die=await roll("2d6");tireChecks.push({...entry,total:die.total});summaries.push(`${actor.name}, tire ${entry.index+1}: fire check ${rollReport("2d6",die)} against ${entry.modifier}: ${die.total<=entry.modifier?"it catches fire":"no fire"}`);}
     const tiresAlight=tireFireTurn(actor.system,{rolls:tireChecks,exploded:fire.exploded,extinguisher:extinguisher?.system.capacity??0,extinguisherRoll}),tireFire=tiresAlight.burning.length>0||burningTires(actor.system).length>0;
     const tireNames=list=>`${list.length===1?"tire":"tires"} ${list.map(index=>index+1).join(", ")}`;
     if(tiresAlight.extinguished)summaries.push(`${actor.name}: the fire extinguisher, 1d6 = ${extinguisherRoll}, puts out burning ${tireNames(tiresAlight.out)}`);
@@ -4558,6 +4558,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(burning&&(tire.missing||tire.wheelLost||!(tire.value>0)))throw new Error("There is no tire left there to burn.");
     if((tire.burning===true)===burning)throw new Error("This tire already has that recorded state.");
     if(await actor.update({"system.tires":actor.system.tires.map((entry,at)=>({...entry.toObject?.()??entry,...(at===index?{burning}:{})}))})===undefined)throw new Error("The tire's fire was not saved; nothing changed.");
+    // With the last fire out, foam that struck earlier no longer helps the next roll.
+    const state=encounter();if(state.active&&!vehicleAlight(actor.system)&&clearFoamHits(state,actor.uuid))await saveEncounter(state);
     return `${actor.name}: ${tire.label} ${burning?"set alight":"fire put out"} by the GM.`;
   }
   if(action==="wheel") {
@@ -7796,7 +7798,7 @@ async function collide(actor,payload,state,user) {
   record.impact={shapes:[sourceShape,targetShape],type:selected.type,sideA,sideB,mover,...movement,over};
   const pushed=movement.push&&!over?mover==="A"?{actor:target.actor,shapes:[sourceShape,targetShape],side:sideB}:{actor,shapes:[targetShape,sourceShape],side:sideA}:null;
   if(pushed)record.impact.pivot=defaultPivot(...pushed.shapes,selected.type,pushed.side);
-  const pivotNote=pushed&&pivotChoices(pushed.side).length>1?` If it is pushed, ${pushed.actor.name} does this: ${PIVOT_LABELS[record.impact.pivot].toLowerCase()}. Its driver may choose otherwise on its sheet before the push.`:"";
+  const pivotNote=pushed&&pivotChoices(pushed.side,selected.type).length>1?` If it is pushed, ${pushed.actor.name} does this: ${PIVOT_LABELS[record.impact.pivot].toLowerCase()}. Its driver may choose otherwise on its sheet before the push.`:"";
   if(state.vehicleMeetings)state.vehicleMeetings=state.vehicleMeetings.filter(row=>row.key!==record.key);
   try{await saveEncounter(state);}
   catch(error){throw amendError(error,text=>`${text} The collision was fully applied (final speeds ${finalSpeedA}/${finalSpeedB} mph), but its record still reads as interrupted; do not reapply any of its effects.`,COLLISION_STOPPED);}
