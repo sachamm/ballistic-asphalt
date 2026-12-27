@@ -192,12 +192,20 @@ for(const infrared of [false,true])test("smoke beyond the target "+(infrared?"at
   assert.equal(terrain(r).breaches.length,0,report);
 });
 
-test("a carried burst hits pedestrians at the wall",async()=>{
+for(const hand of [false,true])test((hand?"hand":"vehicle")+" burst hits pedestrians at the wall on a carried miss",async()=>{
   box(300,400,250,200);
   const p=driver("Other"),a=vehicle("Car",p),walker=driver("Walker");
   walker.system.pedestrian={pace:"stationary"};game.actors.push(p,a,walker);
   const target=token(a,400,800,0);token(walker,480,615,0);
-  const fire=await setup((s,w)=>Object.assign(w.system,{burst:true,burstRadius:1}));
+  let fire;
+  if(hand){
+    const shooter=driver("Gunner");shooter.system.pedestrian={pace:"stationary"};game.actors.push(shooter);token(shooter,400,1200,0);
+    await command("setupPersonal",shooter,{preset:"antiVehicleRifle"});
+    const w=shooter.items.at(-1);
+    Object.assign(w.system,{burst:true,burstRadius:1});
+    await command("setBuildingScenario",null,{enabled:true});await command("start");
+    fire=args=>command("personalAttack",shooter,{itemId:w.id,...args});
+  }else fire=await setup((s,w)=>Object.assign(w.system,{burst:true,burstRadius:1}));
   const report=await fire({targetType:"body",targetUuid:target.uuid,carryMiss:true,modifier:-20});
   assert.ok(saved.pending.some(h=>h.actorUuid===walker.uuid&&h.personalBurst),report);
 });

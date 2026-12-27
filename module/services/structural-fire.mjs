@@ -88,7 +88,7 @@ export function openingCover(source,target,muzzle,at,scale) {
   const ray=rayTo(muzzle,at),distance=length(muzzle,at);
   const hit=firstWall(sections(source.parent,scale,target,null,true),ray,0,distance);
   if(!hit||distance-hit.distance>0.375+1e-7)return null;
-  return {...wallRecord(source.parent,hit),point:shotPoint(ray,Math.max(0,hit.distance-1e-5))};
+  return {...wallRecord(source.parent,hit),elevation:lowestPoint(target),point:shotPoint(ray,Math.max(0,hit.distance-1e-5))};
 }
 
 export function missedStructure(source,target,ray,range,maxRange,scale) {

@@ -62,6 +62,8 @@ import {tireWaterTargeting,pedestrianPosture,pedestrianInRubble} from "./terrain
 import {wallBlocksSight,wallsAt,arenaWallFireRefusal} from "./scene-walls.mjs";
 import {wallStance} from "../rules/arena-walls.mjs";
 import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
+import {burstSpecification} from "../rules/weapon-effects.mjs";
+import {explosiveRound,EXPLOSIVE_ROUND_RADIUS} from "../rules/explosive-rounds.mjs";
 import {structureAim,openingCover,structureBeyond,resolveMiss,applyStructuralFire} from "./structural-fire.mjs";
 import {openingHit,structureModifiers} from "../rules/structural-fire.mjs";
 import {levelWith,planNextTarget,requireBuildingScenario} from "./missed-shots.mjs";
@@ -260,8 +262,14 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
       result=automaticHit?{hit:true}:attackResult({dice:(await roll("2d6")).total,toHit:toHit??data.toHit,modifiers,range:distance,maxRange:Math.min(20,data.maxRange??20)});
     }
     const structures=[];
-    if(!result.hit&&missPlan)structures.push(await resolveMiss(missPlan,roll,data.doubleBarrel?String(2*barrels):data.damage));
     let amount=0,damage,hit=null,extraHits=[],burstNote="",specialNote="";
+    if(!result.hit&&missPlan){
+      const reports=[],half=explosiveRound(data);
+      const radius=antiAircraftMissileItem(weapon)?ANTI_AIRCRAFT_BURST_RADIUS:half?EXPLOSIVE_ROUND_RADIUS:burstSpecification(data).radius;
+      structures.push(await resolveMiss(missPlan,roll,data.doubleBarrel?String(2*barrels):data.damage,
+        {scene:source.parent,radius,state,burstHits,half,hits:extraHits,reports}));
+      if(reports.length)burstNote=" "+reports.join("; ");
+    }
     if(result.hit&&stunWeapon) {
       const targetPerson=person?target.actor:roofTarget?await fromUuid(roofTarget):rider?game.actors.get(rider):null;
       if(!targetPerson) {
