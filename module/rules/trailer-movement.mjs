@@ -7,6 +7,8 @@ import {counterPoint,normalizeAngle} from "./geometry.mjs";
 import {performance} from "./construction.mjs";
 import {gasPerformance} from "./gasoline.mjs";
 import {controlTarget} from "./handling.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {DELUXE_JACKKNIFE_ANGLE,deluxeJackknifeCheck,deluxeTrailerTireLoss} from "./deluxe/handling.mjs";
 
 // Car trailer tongue triangle: 1/2" base and 1/2" height (Compendium 1990 p. 16).
 export const CAR_TRAILER_TONGUE_LENGTH=0.5;
@@ -58,9 +60,10 @@ export function articulationAngle(towRotation,trailerRotation) {
   return Math.round(diff*1e6)/1e6;
 }
 
-// Whether the rig is in a jackknife position (Compendium 1990 pp. 17-18).
-export function isJackknifed(towRotation,trailerRotation,{semi=false}={}) {
+// Whether the rig is in a jackknife position (Compendium 1990 pp. 17-18; Deluxe 1985 strictly > 90 deg).
+export function isJackknifed(towRotation,trailerRotation,{semi=false,ruleset=CLASSIC_RULESET}={}) {
   const angle=articulationAngle(towRotation,trailerRotation);
+  if(isDeluxeRuleset(ruleset))return angle>DELUXE_JACKKNIFE_ANGLE;
   const limit=semi?SEMI_JACKKNIFE_ANGLE:CAR_TRAILER_JACKKNIFE_ANGLE;
   return angle>=limit-1e-6;
 }
@@ -122,7 +125,17 @@ export function fishtailTrailerPose({trailerPose,towPose,towLength=1,trailerLeng
 // - Hitch armor is always destroyed immediately when jackknifed.
 // - If caused by a fishtail, roll 1d6 immediately (1-3 breaks tongue or hitch, whichever has fewer DP).
 // - If caused by a maneuver, roll only once jackknifed for 2 consecutive movement phases.
-export function jackknifeCheck({jackknifed,cause="maneuver",priorPhases=0,roll=null,semi=false}={}) {
+export function jackknifeCheck({jackknifed,angle=null,cause="maneuver",priorPhases=0,roll=null,semi=false,ruleset=CLASSIC_RULESET}={}) {
+  if(isDeluxeRuleset(ruleset)) {
+    if(angle!==null) {
+      const res=deluxeJackknifeCheck({angle,roll});
+      return {...res,phases:0,armorDestroyed:false};
+    }
+    if(!jackknifed)return {jackknifed:false,phases:0,armorDestroyed:false,rollDue:false,breaks:false};
+    if(roll===null)return {jackknifed:true,phases:0,armorDestroyed:false,rollDue:true,needsRoll:true,breaks:false};
+    const dieRoll=die(roll);
+    return {jackknifed:true,phases:0,armorDestroyed:false,rollDue:true,roll:dieRoll,breaks:dieRoll<=3};
+  }
   choice(cause,["maneuver","fishtail"],"jackknife cause");
   finite(priorPhases,"Prior jackknife phases",{min:0,integer:true});
   if(!jackknifed)return {jackknifed:false,phases:0,armorDestroyed:false,rollDue:false,breaks:false};
@@ -192,8 +205,8 @@ export function looseTrailerImpactFormula(speed) {
 }
 
 // Compendium 1990 p. 17: loose car trailer initial control check at HC -1 (failure -> Crash Table 2) and turn-end step.
-export function looseTrailerControl({speed,roll=null}) {
-  const target=controlTarget(Math.abs(speed),LOOSE_TRAILER_HC);
+export function looseTrailerControl({speed,roll=null,ruleset=CLASSIC_RULESET}) {
+  const target=controlTarget(Math.abs(speed),LOOSE_TRAILER_HC,{ruleset});
   if(target===0)return {target:0,success:true,crashTable:null};
   if(target>=7)return {target,success:false,crashTable:2};
   if(roll===null)return {target,needsRoll:true,crashTable:2};
@@ -210,7 +223,11 @@ export function looseTrailerStep(speed) {
 
 // Compendium 1990 p. 17: a blown tire on an intact car-trailer axle pair causes a D2 hazard;
 // losing every tire along either side sends the rig to Crash Table 3 and lowers HC to -3.
-export function trailerTireLoss({leftRemaining,rightRemaining,lostFirstOfPair=false}={}) {
+// Deluxe 1985: 1st tire of pair = D1, 2nd = D2, full side = Crash Table 3 + HC -3.
+export function trailerTireLoss({leftRemaining,rightRemaining,lostFirstOfPair=false,lostSecondOfPair=false,pairLostCount=null,ruleset=CLASSIC_RULESET}={}) {
+  if(isDeluxeRuleset(ruleset)) {
+    return deluxeTrailerTireLoss({leftRemaining,rightRemaining,lostFirstOfPair,lostSecondOfPair,pairLostCount});
+  }
   finite(leftRemaining,"Left tires remaining",{min:0,integer:true});
   finite(rightRemaining,"Right tires remaining",{min:0,integer:true});
   if(leftRemaining===0||rightRemaining===0)return {hazard:0,crashTable:3,handlingClass:-3};

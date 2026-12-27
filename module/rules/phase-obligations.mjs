@@ -9,20 +9,21 @@
 import {participantMovementLeft} from "./encounter-readiness.mjs";
 import {pedestrianSpeed} from "./pedestrians.mjs";
 import {choiceRank,choosesBefore,driverReflexes,movementHeld,movesBefore} from "./movement-order.mjs";
+import {CLASSIC_RULESET} from "./ruleset.mjs";
 
 const onFoot=actor=>actor.type==="driver";
 // The speed the movement order compares, as the services read it.
-export const orderSpeed=actor=>onFoot(actor)?pedestrianSpeed(actor.system):Math.abs(actor.system.speed);
+export const orderSpeed=(actor,{ruleset=CLASSIC_RULESET}={})=>onFoot(actor)?pedestrianSpeed(actor.system,null,{ruleset}):Math.abs(actor.system.speed);
 
 
 // `participants` are the encounter's participant records in encounter order,
 // as {uuid,name,type,system}; records that no longer resolve are omitted, as
 // the services skip them. A vehicle's `driver` is the record of whoever has its
 // controls, for the choice at equal speeds. Returns null between encounters.
-export function phaseObligations({state,participants}) {
+export function phaseObligations({state,participants,ruleset=state?.rules?.ruleset??CLASSIC_RULESET}) {
   if(!state?.active)return null;
   const movers=participants.filter(actor=>!actor.system.destroyed)
-    .map((actor,index)=>({uuid:actor.uuid,name:actor.name,onFoot:onFoot(actor),speed:orderSpeed(actor),remaining:participantMovementLeft(actor,state),...(onFoot(actor)?{}:{reflexes:driverReflexes(actor,actor.driver,state),held:movementHeld(actor.system,state)}),index}))
+    .map((actor,index)=>({uuid:actor.uuid,name:actor.name,onFoot:onFoot(actor),speed:orderSpeed(actor,{ruleset}),remaining:participantMovementLeft(actor,state,{ruleset}),...(onFoot(actor)?{}:{reflexes:driverReflexes(actor,actor.driver,state),held:movementHeld(actor.system,state)}),index}))
     .filter(mover=>mover.remaining>0);
   // Sorted first, so each waiting list reads in movement order too.
   movers.sort((a,b)=>b.speed-a.speed||Number(b.onFoot)-Number(a.onFoot)||choiceRank(b)-choiceRank(a)||a.index-b.index);

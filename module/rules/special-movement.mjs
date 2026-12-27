@@ -3,9 +3,17 @@ import {finite,choice} from "./validation.mjs";
 import {movementPreview,normalizeAngle,byFrontInch,isLongCounter,turnAtCorner} from "./geometry.mjs";
 import {isOversizedBody} from "./oversized.mjs";
 import {DRAG_BOOTLEGGER_REFUSAL,isDragRacer} from "./drag-racing.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {deluxeBootlegger} from "./deluxe/movement.mjs";
 
 export const SPECIAL_MANEUVERS=["bootlegger","tStop"];
-export function specialManeuver({kind,speed,turnStartSpeed,body,angle}) {
+export function specialManeuver({kind,speed,turnStartSpeed,body,angle,ruleset=CLASSIC_RULESET}) {
+  if(isDeluxeRuleset(ruleset)) {
+    if(kind==="tStop")throw new RangeError('Maneuver "tStop" is not available in Deluxe 1985.');
+    choice(kind,["bootlegger"],"special maneuver");
+    if(isDragRacer(body))throw new Error(DRAG_BOOTLEGGER_REFUSAL);
+    return {...deluxeBootlegger({speed,turnStartSpeed,body,angle}),crashModifier:0};
+  }
   choice(kind,SPECIAL_MANEUVERS,"special maneuver");
   finite(speed,"Speed");finite(turnStartSpeed,"Turn-start speed");finite(angle,"Turn direction");
   if(speed<20||speed>35||turnStartSpeed<20||turnStartSpeed>35)throw new Error("Begin this maneuver at 20–35 mph after starting the turn at 20–35 mph.");

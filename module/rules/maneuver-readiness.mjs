@@ -8,9 +8,10 @@
 // authoritative; this never permits or blocks a command.
 // Each reason is the service's exact refusal. Remedies state the rule that
 // produced it; they never predict a later phase, distance or speed outcome.
-import {movementSchedule} from "./movement.mjs";
+import {phaseAllowancePlan} from "./movement.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {phaseTurnState,movementPhaseKey} from "./movement-readiness.mjs";
+import {CLASSIC_RULESET} from "./ruleset.mjs";
 
 const blocker=(reason,remedy="")=>({reason,remedy});
 const CHART_REMEDY="Each phase's movement comes from the vehicle's current speed on the movement chart.";
@@ -18,29 +19,29 @@ const CHART_REMEDY="Each phase's movement comes from the vehicle's current speed
 // The encounter checks every one of these commands makes first. Callers show
 // explanations only for participating vehicles, so only destruction remains.
 const destroyed=vehicle=>vehicle.destroyed?blocker("This vehicle is destroyed."):null;
-const remaining=(vehicle,state,local)=>movementSchedule(vehicle.speed)[state.phase-1]-local.spent;
+const remaining=(vehicle,state,local,ruleset)=>phaseAllowancePlan(vehicle.speed,state,local,{ruleset}).allowance-local.spent;
 
 // Returns null when no vehicle- or phase-level rule refuses Continue special
 // maneuver, or {reason, remedy}.
-export function specialContinuationBlocker({vehicle,state}) {
+export function specialContinuationBlocker({vehicle,state,ruleset=state?.rules?.ruleset??CLASSIC_RULESET}) {
   const wrecked=destroyed(vehicle);if(wrecked)return wrecked;
   const local=phaseTurnState(vehicle.turnState,state),operation=local.special;
   if(!operation)return blocker("No special maneuver is pending.");
   if(local.crash)return blocker("Resolve the pending crash instead.","Use Resolve next crash movement; resolving a crash ends the special maneuver.");
-  if(operation.notBefore>phaseStamp(state))return blocker("Continue in the next phase with movement.","A special maneuver continues at most once per phase, and not in the phase where it began.");
-  if(remaining(vehicle,state,local)<=0)return blocker("Continue in the next phase with movement.",CHART_REMEDY);
+  if(operation.notBefore>phaseStamp(state,ruleset))return blocker("Continue in the next phase with movement.","A special maneuver continues at most once per phase, and not in the phase where it began.");
+  if(remaining(vehicle,state,local,ruleset)<=0)return blocker("Continue in the next phase with movement.",CHART_REMEDY);
   return null;
 }
 
 // Returns null when no vehicle- or phase-level rule refuses Resolve next crash
 // movement, or {reason, remedy}.
-export function crashResolutionBlocker({vehicle,state}) {
+export function crashResolutionBlocker({vehicle,state,ruleset=state?.rules?.ruleset??CLASSIC_RULESET}) {
   const wrecked=destroyed(vehicle);if(wrecked)return wrecked;
   const local=phaseTurnState(vehicle.turnState,state),crash=local.crash;
   if(!crash)return blocker("No crash is pending.");
-  if(crash.notBefore>phaseStamp(state))return blocker("This crash takes effect in the next phase with movement; finish any remaining straight movement first.","Crash movement happens at most once per phase, and only a crash caused by changing speed starts in the phase where it was recorded.");
+  if(crash.notBefore>phaseStamp(state,ruleset))return blocker("This crash takes effect in the next phase with movement; finish any remaining straight movement first.","Crash movement happens at most once per phase, and only a crash caused by changing speed starts in the phase where it was recorded.");
   if((crash.kind==="skid"||crash.kind==="skidFishtail")&&local.skidPhase===movementPhaseKey(state))return blocker("A vehicle may skid only once per phase.","This vehicle has already skidded this phase.");
-  if(Math.min(1,remaining(vehicle,state,local))<=0)return blocker("The crash resolves in the next phase with movement.",CHART_REMEDY);
+  if(Math.min(1,remaining(vehicle,state,local,ruleset))<=0)return blocker("The crash resolves in the next phase with movement.",CHART_REMEDY);
   return null;
 }
 

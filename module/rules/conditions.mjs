@@ -6,6 +6,8 @@ import {vehicleFamily} from "./vehicles.mjs";
 import {isOversizedBody} from "./oversized.mjs";
 import {TIRE_CHAINS_EASE} from "./tire-chains.mjs";
 import {SNOW_TIRE_EASE} from "./snow-tires.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {deluxeTerrainCrashModifier,deluxeOffroadWearChecks,deluxeOffroadBailoutSpeed} from "./deluxe/handling.mjs";
 
 export const SURFACES={paved:"Paved",shoulder:"Road shoulder",gravel:"Gravel",offroad:"Open country"};
 export const WEATHER={dry:"Dry",lightRain:"Light rain",heavyRain:"Heavy rain",lightSnow:"Light snow",heavySnow:"Heavy snow",ice:"Ice / packed snow"};
@@ -39,8 +41,8 @@ export function conditionDifficulty(data,{kind="hazard",angle=0,drift=0}={}) {
   if(kind==="straight")return 0;
   if(bank!=="flat") {
     const inside=bank.toLowerCase().endsWith("left")?-1:1,strength=bank.startsWith("steep")?2:1;
-    if(["bend","swerve","controlledSkid","controlledSwerve"].includes(kind))value+=Math.sign(angle)===inside?-strength:strength;
-    if(kind==="drift")value+=Math.sign(drift)===inside?strength:-strength;
+    if(["bend","tightBend","swerve","hardSwerve","controlledSkid","controlledSwerve"].includes(kind))value+=Math.sign(angle)===inside?-strength:strength;
+    if(["drift","steepDrift"].includes(kind))value+=Math.sign(drift)===inside?strength:-strength;
   }
   return value;
 }
@@ -65,12 +67,26 @@ export function conditionsChange(design,{conditions,handlingClass,handling,rocke
   return {conditions:target,handlingClass:handlingClass+difference,handling:Math.max(-6,handling+difference)};
 }
 
-export function terrainCrashModifier(data) {return roadConditions(data).surface==="offroad"?-3:0;}
+export function terrainCrashModifier(data,{ruleset=CLASSIC_RULESET}={}) {
+  if(isDeluxeRuleset(ruleset))return deluxeTerrainCrashModifier();
+  return roadConditions(data).surface==="offroad"?-3:0;
+}
 
-export function offroadWearChecks(design,data,speed) {
+export function offroadWearChecks(design,data,speed,{ruleset=CLASSIC_RULESET}={}) {
+  if(isDeluxeRuleset(ruleset)) {
+    finite(speed,"Speed",{min:-400,max:400});
+    if(roadConditions(data).surface!=="offroad"||vehicleFamily(design.body)!=="car"||allTires(design,"offroad"))return 0;
+    return deluxeOffroadWearChecks(speed);
+  }
   finite(speed,"Speed",{min:-300,max:300});
   if(roadConditions(data).surface!=="offroad"||vehicleFamily(design.body)!=="car"||allTires(design,"offroad"))return 0;
   return Math.max(0,Math.ceil((Math.abs(speed)-10)/20));
+}
+
+export function offroadBailoutSpeed(speed,{ruleset=CLASSIC_RULESET}={}) {
+  if(isDeluxeRuleset(ruleset))return deluxeOffroadBailoutSpeed(speed);
+  finite(speed,"Speed");
+  return Math.max(0,Math.abs(speed)-10);
 }
 
 // Open country wears a racing slick twice as fast (Compendium 1990 p. 15).

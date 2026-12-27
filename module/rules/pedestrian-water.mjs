@@ -15,11 +15,13 @@
 // Pure helpers only; no Foundry globals.
 import {counterCorners} from "./geometry.mjs";
 import {polygonsOverlapInterior} from "./terrain.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
 
 export const WATER_HALF_SPEED_FEET=1.5;
 export const WATER_NO_ENTRY_FEET=3;
 export const DITCH_CLIMB_FEET=2;
 export const DITCH_CLIMB_PHASES=5;
+export const ditchClimbPhases=(ruleset=CLASSIC_RULESET)=>phasesPerTurn(ruleset);
 const SQUARE=0.25;
 
 // Water and ditches whose interior a pedestrian's square at `pose` overlaps: {depthFeet, water, ditches}. depthFeet is
@@ -81,9 +83,10 @@ export const ditchesLeft=(from,to)=>from.ditches.filter(ditch=>!to.ditches.some(
 export const climbedHere=(climb,{encounter,now,pose})=>Boolean(climb)&&climb.encounter===encounter&&climb.until<=now&&Math.abs(climb.x-pose.x)<1e-6&&Math.abs(climb.y-pose.y)<1e-6;
 export const climbing=(climb,{encounter,now})=>Boolean(climb)&&climb.encounter===encounter&&climb.until>now;
 
-export function ditchStepRefusal(left,climb,context) {
+export function ditchStepRefusal(left,climb,context,{ruleset=CLASSIC_RULESET}={}) {
   if(!left.length||climbedHere(climb,context))return null;
-  return `Climbing out of a ditch 2 ft wide or more takes a full turn (house rule): use Climb out of the ditch, spend five phases there without moving, then step out. Ditch: ${listed(left,"widthFeet")}.`;
+  const phases=ditchClimbPhases(ruleset),word=phases===5?"five":phases===10?"ten":String(phases);
+  return `Climbing out of a ditch 2 ft wide or more takes a full turn (house rule): use Climb out of the ditch, spend ${word} phases there without moving, then step out. Ditch: ${listed(left,"widthFeet")}.`;
 }
 export const climbingRefusal=(climb,now)=>`This pedestrian is climbing out of a ditch and can step out in ${climb.until-now} phase${climb.until-now===1?"":"s"}.`;
 

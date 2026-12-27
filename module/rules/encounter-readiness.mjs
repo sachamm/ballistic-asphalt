@@ -8,9 +8,10 @@
 // authoritative: this never permits or blocks a command.
 // Record admission (rules profiles and supported records) is checked by the
 // caller before these; a refusal there is left to the service.
-import {movementSchedule} from "./movement.mjs";
+import {phaseAllowancePlan} from "./movement.mjs";
 import {pedestrianAllowance,pedestrianSpent} from "./pedestrians.mjs";
 import {phaseTurnState} from "./movement-readiness.mjs";
+import {CLASSIC_RULESET} from "./ruleset.mjs";
 
 const blocker=(reason,remedy="")=>({reason,remedy});
 const GM_ONLY="Only the GM can perform this action.";
@@ -19,9 +20,10 @@ export const GENERIC_ENCOUNTER_REMEDY="Resolve that first, then try again.";
 
 // Movement this participant still owes in the current phase, as the phase
 // advance counts it. `participant` is {type,system}.
-export function participantMovementLeft({type,system},state) {
-  if(type==="driver")return pedestrianAllowance(system,state)-pedestrianSpent(system,state);
-  return movementSchedule(system.speed)[state.phase-1]-phaseTurnState(system.turnState,state).spent;
+export function participantMovementLeft({type,system},state,{ruleset=state?.rules?.ruleset??CLASSIC_RULESET}={}) {
+  if(type==="driver")return pedestrianAllowance(system,state,{ruleset})-pedestrianSpent(system,state);
+  const local=phaseTurnState(system.turnState,state);
+  return phaseAllowancePlan(system.speed,state,local,{ruleset}).allowance-local.spent;
 }
 
 // `candidates` are the records startEncounter would consider: the viewed
@@ -39,14 +41,14 @@ export function startEncounterBlocker({user,state,candidates,scene}) {
 // `participants` are the encounter's participant records in encounter order,
 // as {name,type,system}; records that no longer resolve are omitted, as the
 // phase advance skips them.
-export function nextPhaseBlocker({user,state,participants}) {
+export function nextPhaseBlocker({user,state,participants,ruleset=state?.rules?.ruleset??CLASSIC_RULESET}) {
   if(!user?.isGM)return blocker(GM_ONLY);
   if(!state.active)return blocker("The phase has changed; refresh before advancing.");
   if(state.pendingSweeps?.length)return blocker("Resolve pending area-sweep casualty selection before advancing the phase.",GENERIC_ENCOUNTER_REMEDY);
   for(const actor of participants) {
     if(actor.system.destroyed)continue;
     // The service's refusal already names its own remedy (decline or waive).
-    if(participantMovementLeft(actor,state)>0)return blocker(`${actor.name} still has movement to resolve. ${actor.type==="driver"?"Finish or decline its remaining steps.":"The GM may explicitly waive it."}`);
+    if(participantMovementLeft(actor,state,{ruleset})>0)return blocker(`${actor.name} still has movement to resolve. ${actor.type==="driver"?"Finish or decline its remaining steps.":"The GM may explicitly waive it."}`);
   }
   return null;
 }

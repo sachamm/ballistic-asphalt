@@ -7,6 +7,8 @@
 // Pure helpers only: no Foundry globals.
 import {ROAD_ATLAS_PUBLICATION} from "./atlas-terrain.mjs";
 import {choice,finite,nonnegative} from "./validation.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {DELUXE_REVERSE_LIMIT} from "./deluxe/movement.mjs";
 
 export const ENDLESS_ROAD_SOURCE=Object.freeze({publication:ROAD_ATLAS_PUBLICATION,page:27});
 export const REINFORCEMENT_SOURCE=Object.freeze({publication:ROAD_ATLAS_PUBLICATION,page:46});
@@ -160,7 +162,7 @@ export function bystanderDriverAction(dice2d6) {
   return BYSTANDER_ACTIONS.abandon;
 }
 
-export function nextBystanderSpeed(currentSpeed,speedDelta,{topSpeed=Infinity}={}) {
+export function nextBystanderSpeed(currentSpeed,speedDelta,{topSpeed=Infinity,ruleset=CLASSIC_RULESET}={}) {
   finite(currentSpeed,"Current speed");
   finite(speedDelta,"Speed delta");
   if(topSpeed!==Infinity)nonnegative(topSpeed,"Top speed");
@@ -171,7 +173,7 @@ export function nextBystanderSpeed(currentSpeed,speedDelta,{topSpeed=Infinity}={
     const mag=Math.max(0,currentMag+speedDelta);
     return mag===0?0:dir*mag;
   }
-  const limit=dir<0&&Number.isFinite(topSpeed)?topSpeed/5:topSpeed;
+  const limit=dir<0&&Number.isFinite(topSpeed)?(isDeluxeRuleset(ruleset)?DELUXE_REVERSE_LIMIT:topSpeed/5):topSpeed;
   const mag=Math.max(currentMag,Math.min(limit,currentMag+speedDelta));
   return mag===0?0:dir*mag;
 }

@@ -7,6 +7,7 @@
 import {choice,finite} from "./validation.mjs";
 import {movementSchedule} from "./movement.mjs";
 import {counterPoint} from "./geometry.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
 
 export const SUNDAY_DRIVERS_PUBLICATION="sunday-drivers-1982";
 export const OUT_OF_CONTACT_SOURCE=Object.freeze({publication:SUNDAY_DRIVERS_PUBLICATION,page:11});
@@ -89,9 +90,10 @@ export function evaluateHiddenFoot({zone="open",firedAt=null,position={x:0,y:0},
 // an obstacle/boundary check stops movement (`obstacleStop`), or `maxTurns`
 // complete turns elapse. Advances endTurn/endPhase to the NEXT phase after any
 // applied phase so resuming normal play never double-moves the contact phase.
-export function planOutOfContactFastForward({turn=1,phase=1,maxTurns=5,units=[],hasContact=()=>false,obstacleStop=()=>null}={}) {
+export function planOutOfContactFastForward({turn=1,phase=1,maxTurns=5,units=[],hasContact=()=>false,obstacleStop=()=>null,ruleset=CLASSIC_RULESET}={}) {
+  const perTurn=phasesPerTurn(ruleset);
   finite(turn,"Turn",{min:1,integer:true});
-  finite(phase,"Phase",{min:1,max:5,integer:true});
+  finite(phase,"Phase",{min:1,max:perTurn,integer:true});
   finite(maxTurns,"Maximum turns to advance",{min:1,max:MAX_FAST_FORWARD_TURNS,integer:true});
 
   const current=units.map(unit=>({...unit,pose:{...unit.pose}}));
@@ -101,16 +103,16 @@ export function planOutOfContactFastForward({turn=1,phase=1,maxTurns=5,units=[],
   }
 
   let curTurn=turn,curPhase=phase,phasesAdvanced=0,contact=null,stoppedBy=null;
-  const maxPhases=maxTurns*5;
-  const nextPhaseOf=(t,p)=>p===5?{turn:t+1,phase:1}:{turn:t,phase:p+1};
+  const maxPhases=maxTurns*perTurn;
+  const nextPhaseOf=(t,p)=>p===perTurn?{turn:t+1,phase:1}:{turn:t,phase:p+1};
 
   for(let step=0;step<maxPhases;step++) {
     const proposed=current.map(unit=>{
       const speed=Math.abs(unit.speed??0);
       if(!speed)return {unit,nextPose:unit.pose,dist:0};
       const dist=unit.type==="driver"
-        ?movementSchedule(speed*4)[curPhase-1]/4
-        :movementSchedule(speed)[curPhase-1]*(unit.speed<0?-1:1);
+        ?movementSchedule(speed*4,{ruleset})[curPhase-1]/4
+        :movementSchedule(speed,{ruleset})[curPhase-1]*(unit.speed<0?-1:1);
       if(!dist)return {unit,nextPose:unit.pose,dist:0};
       const moved=counterPoint(unit.pose,dist);
       return {unit,nextPose:{...unit.pose,x:moved.x,y:moved.y},dist};
@@ -141,7 +143,7 @@ export function planOutOfContactFastForward({turn=1,phase=1,maxTurns=5,units=[],
     contact,
     stoppedBy,
     phasesAdvanced,
-    turnsAdvanced:Number((phasesAdvanced/5).toFixed(2)),
+    turnsAdvanced:Number((phasesAdvanced/perTurn).toFixed(2)),
     endTurn:curTurn,
     endPhase:curPhase,
     units:current

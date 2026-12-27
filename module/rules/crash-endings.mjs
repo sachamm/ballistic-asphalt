@@ -3,6 +3,9 @@
 import {maneuverDifficulty} from "./movement.mjs";
 import {controlTarget} from "./handling.mjs";
 import {die,finite} from "./validation.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {deluxeReverseLimit} from "./deluxe/movement.mjs";
+import {deluxeFlipsEndOverEnd} from "./deluxe/handling.mjs";
 
 // The side a rolling vehicle lies on after this many quarter-rolls; it rolls toward its right for a positive direction.
 export function rolledSide(quarters,direction) {
@@ -26,14 +29,16 @@ export const flipTire=reverse=>tire=>reverse?!tire.corner.startsWith("front"):ti
 // The bend or swerve that flips a vehicle is D4 or more (Sacha, 2026-12-25). Only the maneuver's own angle counts, not the skid in it,
 // the road, reversing or who drives: a bend of 60 degrees or more, or a swerve of 45 or more.
 export const FLIP_DIFFICULTY=4;
-export function flipsEndOverEnd({kind,angle=0}) {
+export function flipsEndOverEnd({kind,angle=0,ruleset},{ruleset:optionRuleset}={}) {
+  const effectiveRuleset=optionRuleset??ruleset??CLASSIC_RULESET;
+  if(isDeluxeRuleset(effectiveRuleset))return deluxeFlipsEndOverEnd(kind);
   if(!["bend","swerve","controlledSkid","controlledSwerve"].includes(kind))return false;
   return maneuverDifficulty({kind:["swerve","controlledSwerve"].includes(kind)?"swerve":"bend",angle})>=FLIP_DIFFICULTY;
 }
 
 // A driver's attempt to end a spinout: a control roll at handling -6.
-export function spinRecovery({speed,roll}) {
-  const target=controlTarget(speed,-6);
+export function spinRecovery({speed,roll,ruleset=CLASSIC_RULESET}) {
+  const target=controlTarget(speed,-6,{ruleset});
   if(target>0&&target<7)die(roll);
   return {target,success:target===0||target<7&&roll>=target};
 }
@@ -45,4 +50,7 @@ export function spinFacing(rotation,travelHeading) {
 // The signed turn from the direction of travel to where the vehicle faces: 1 right, -1 left.
 export const spinTurn=(rotation,travelHeading)=>Math.sign(((rotation-travelHeading)%360+540)%360-180)||1;
 // The fastest a vehicle may reverse (p. 14); a cycle can't.
-export const reverseLimit=(family,topSpeed)=>family==="cycle"?0:topSpeed/5;
+export function reverseLimit(family,topSpeed,{ruleset=CLASSIC_RULESET,body}={}) {
+  if(isDeluxeRuleset(ruleset))return deluxeReverseLimit(body??(family==="cycle"?"cycle":"midsize"));
+  return family==="cycle"?0:topSpeed/5;
+}
