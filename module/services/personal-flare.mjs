@@ -9,6 +9,7 @@ import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {finite} from "../rules/validation.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {assertCarriedLoadLegal} from "./weight-encumbrance.mjs";
 import {personalFiringVehicles,personalTurnKey} from "../rules/personal-readiness.mjs";
 import {flareRecord,flareCenter,FLARE_RADIUS} from "../rules/flares.mjs";
 import {fieldLevelData} from "../rules/field-levels.mjs";
@@ -25,7 +26,7 @@ export async function personalFlare(actor,payload,state,user,{tokenFor,tokenPose
   if(actor.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action before firing.");
   const ped=actor.system.pedestrian??{};
   if(actor.system.boarding?.encounter||ped.standingUntil>phaseStamp(state)||resting(ped))throw new Error("Finish boarding, standing or resting before firing.");
-  if(personalLoad(actor.items.contents,personalCarryLimit(actor.system))>personalCarryLimit(actor.system))throw new Error(`Reduce this loadout to ${personalCarryLimit(actor.system)} GE before firing.`);
+  assertCarriedLoadLegal(actor,actor.items.contents,{geError:limit=>`Reduce this loadout to ${limit} GE before firing.`});
   const foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));
   let carrier;
   if(foot) {

@@ -9,6 +9,7 @@ import {airborneFireModifier} from "../rules/airborne.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
 import {personalLoad,personalGunnery} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {assertCarriedLoadLegal} from "./weight-encumbrance.mjs";
 import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/pedestrians.mjs";
 import {tripodItem,tripodGunnery} from "../rules/personal-tripods.mjs";
 import {riotShieldFirePenalty} from "../rules/riot-shield.mjs";
@@ -113,8 +114,7 @@ export async function aimLaserScope(actor,payload,state,user,{tokenFor,tokenPose
   if(actor.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action before aiming.");
   const ped=actor.system.pedestrian??{};
   if(actor.system.boarding?.encounter||ped.standingUntil>phaseStamp(state)||resting(ped))throw new Error("Finish boarding, standing or resting before aiming.");
-  const limit=personalCarryLimit(actor.system);
-  if(personalLoad(actor.items.contents,limit)>limit)throw new Error(`Reduce this loadout to ${limit} GE before aiming.`);
+  assertCarriedLoadLegal(actor,actor.items.contents,{geError:limit=>`Reduce this loadout to ${limit} GE before aiming.`});
   const guide=payload.guide===true;
   const weapon=actor.items.get(payload.itemId),data=weapon?.system;
   if(!weapon||(data.quantity??1)!==1||data.storedIn||(data.durability?.value??0)<=0)throw new Error("Choose an available individual weapon.");

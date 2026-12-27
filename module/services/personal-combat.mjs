@@ -59,6 +59,7 @@ import {targetPanel} from "./solar-panel.mjs";
 import {targetCarrier} from "./car-top-carrier.mjs";
 import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {assertCarriedLoadLegal} from "./weight-encumbrance.mjs";
 import {looseSeat} from "../rules/loose-sidecar.mjs";
 import {firingCounter} from "./loose-sidecar.mjs";
 import {personalFiringVehicles,personalTurnKey} from "../rules/personal-readiness.mjs";
@@ -79,7 +80,7 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
   if(actor.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action before firing.");
   const ped=actor.system.pedestrian??{};
   if(actor.system.boarding?.encounter||ped.standingUntil>phaseStamp(state)||resting(ped))throw new Error("Finish boarding, standing or resting before firing.");
-  if(personalLoad(actor.items.contents,personalCarryLimit(actor.system))>personalCarryLimit(actor.system))throw new Error(`Reduce this loadout to ${personalCarryLimit(actor.system)} GE before firing.`);
+  assertCarriedLoadLegal(actor,actor.items.contents,{geError:limit=>`Reduce this loadout to ${limit} GE before firing.`});
   const foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));
   const loose=!foot&&looseSeat(actor,state);
   let carrier,role;

@@ -17032,3 +17032,30 @@ Gated behind `compendium-2e-1990` (`module/rules/compendium-skills.mjs`,
   above 9 GE / 30%; below 0 mph sinks), 90° per-step direction-change limit
   enforced during deep-water swimming, deep-water pedestrian movement, and
   `30 + 10×level` second underwater breath-holding tracked in `waterExposure`.
+
+### Compendium (1990) pp. 43–44 & 49 — Clones and optional weight-based encumbrance (issue #27)
+
+Gated behind `compendium-2e-1990`:
+
+- **Clone bank and memory-storage service (pp. 43–44; `module/rules/clones.mjs`, `module/services/clones.mjs`, `module/data-models/records.mjs`):**
+  Additive `DriverData.clone` state managed between encounters via `cloneService`
+  using the keyed campaign funds ledger: grow a clone ($10,000, 1 month,
+  monotonic unique clone IDs), first programming ($1,000), monthly reprogramming
+  ($3,000), unprogrammed upkeep ($1,000/month; memory blanks if >1 month passes
+  without reprogramming), permanent memory storage unit ($25,000; 800 lb, 6
+  cargo spaces), and GM-confirmed revival via programmed clone ($0, skill
+  rollback), memory unit ($5,000, skill rollback), or readable dead body ($5,000
+  plus optional ≥$5,000 refrigerated transport; unburned, ≤10 damage, ≤24h or
+  ≤168h if frozen within 24h, full memory/skill retention).
+- **Optional weight-based encumbrance (p. 49; `module/rules/weight-encumbrance.mjs`, `module/services/weight-encumbrance.mjs`):**
+  Explicit opt-in via world choice setting `alternateEncumbrance` (`"ge"` |
+  `"weight"`, default `"ge"`) or character `encumbranceMode: "weight"`
+  (`setEncumbranceMode`). Computes printed p. 49 weights (including folding
+  stocks, armor spikes, laser scopes, silencers, loaded grenades, clip
+  percentages, plastique quarters, and tripods/shields), enforces hand/holster
+  (≤6)/sling (≤2)/backpack (≤1, ≤20 lb, not worn while driving cars)/vest
+  (≤10 lb) limits and solo >200 lb cap in `personalEquipment`, shifts weight
+  brackets by Bodybuilding carry bonus (p. 40), applies running-speed penalties
+  (0–20 lb: 0; 21–40: −1 sq; 41–60: −2 sq; 61–120: −3 sq; 121–200: −4 sq and
+  rest every other turn; >200 over limit), and feeds body-weight percentage
+  penalties into Swimming (p. 42).

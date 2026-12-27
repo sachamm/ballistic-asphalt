@@ -3,6 +3,7 @@ import {conscious} from "../rules/personal-effects.mjs";
 import {backpackItem,storageMove} from "../rules/personal-storage.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {assertCarriedLoadLegal,characterUsesWeightEncumbrance} from "./weight-encumbrance.mjs";
 import {choice} from "../rules/validation.mjs";
 import {representedOnFoot} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
@@ -15,8 +16,7 @@ import {climbPose,requireSameHeight} from "./climb-height.mjs";
 import {countersOn,sceneById} from "./encounter-scene.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 function fits(actor,items) {
-  const capacity=personalCarryLimit(actor.system);
-  if(personalLoad(items,capacity)>capacity)throw new Error("Make room in the carried load before moving this equipment.");
+  assertCarriedLoadLegal(actor,items,{mode:"addition",geError:"Make room in the carried load before moving this equipment."});
 }
 export async function personalEquipmentContext(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete},checkAction=true,allowSeated=false) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change backpack equipment.");
@@ -46,7 +46,12 @@ export async function changeBackpack(actor,payload,state,user,deps) {
   const refusal=backpackPositionRefusal(pack,mode);if(refusal)throw new Error(refusal);
   if(mode==="laidDown"&&partWayUp(actor.system.pedestrian,state))throw new Error(LAY_DOWN_REFUSAL);
   if(pack.system.wearMode==="laidDown")reach(pack,pose);
-  const load=backpackLoadRefusal(actor.system,actor.items.contents,pack,mode);if(load)throw new Error(load);
+  const weightMode=characterUsesWeightEncumbrance(actor.system);
+  const load=backpackLoadRefusal(actor.system,actor.items.contents,pack,mode,{skipLoad:weightMode});if(load)throw new Error(load);
+  if(weightMode&&mode!=="laidDown") {
+    const proposed=actor.items.contents.map(entry=>entry.id===pack.id?{id:entry.id,type:entry.type,system:{...entry.system,wearMode:mode}}:entry);
+    fits(actor,proposed);
+  }
   const key=`${state.id}:${state.turn}`,ge=mode==="carried"?5:0;
   await savePerson(actor,{...(state.active?{"system.lastFired":key,"system.pedestrian.pace":"stationary"}:{}),items:[itemPatch(pack,{"system.wearMode":mode,"system.ge":ge,"system.storagePose":replace(mode==="laidDown"?pose:{})})]},
     ()=>pack.system.wearMode===mode&&pack.system.ge===ge&&(!state.active||actor.system.lastFired===key),`${pack.name}'s new position`);
@@ -54,7 +59,12 @@ export async function changeBackpack(actor,payload,state,user,deps) {
 }
 export async function changeVest(actor,payload,state,user,deps) {
   const pose=await personalEquipmentContext(actor,payload,state,user,deps,true,true),vest=actor.items.get(payload.itemId),mode=choice(payload.mode,["carried","worn"],"vest position");
-  const refusal=vestPositionRefusal(actor.system,actor.items.contents,vest,mode);if(refusal)throw new Error(refusal);
+  const weightMode=characterUsesWeightEncumbrance(actor.system);
+  const refusal=vestPositionRefusal(actor.system,actor.items.contents,vest,mode,{skipLoad:weightMode});if(refusal)throw new Error(refusal);
+  if(weightMode) {
+    const proposed=actor.items.contents.map(entry=>entry.id===vest.id?{id:entry.id,type:entry.type,system:{...entry.system,wearMode:mode}}:entry);
+    fits(actor,proposed);
+  }
   const key=`${state.id}:${state.turn}`,ge=mode==="worn"?3:6;
   await savePerson(actor,{...(state.active?{"system.lastFired":key,...(pose.scene?{"system.pedestrian.pace":"stationary"}:{})}:{}),items:[itemPatch(vest,{"system.wearMode":mode,"system.ge":ge})]},
     ()=>vest.system.wearMode===mode&&vest.system.ge===ge&&(!state.active||actor.system.lastFired===key),`${vest.name}'s new position`);

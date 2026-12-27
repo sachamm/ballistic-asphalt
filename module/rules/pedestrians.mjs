@@ -37,31 +37,31 @@ export function pedestrianTarget(system,{inRubble=false,fire=true,found=0}={}) {
 export const rubbleBraced=(system,{inRubble=false}={})=>inRubbleCover(system.pedestrian??{},inRubble)?1:0;
 export const restRequired=data=>Math.ceil((data.sprintPhases??0)/2);
 export const resting=data=>(data.pace==="rest"&&(data.restPhases??0)<restRequired(data));
-export const normalRunningSpeed=system=>Math.max(0,Math.min(25,12.5+2.5*Math.max(0,characterSkill(system,"running"))))-personalSpeedPenalty(system);
+export const normalRunningSpeed=(system,{weightPenaltyMph=0}={})=>{const raw=Math.max(0,Math.min(25,12.5+2.5*Math.max(0,characterSkill(system,"running"))))-personalSpeedPenalty(system);return weightPenaltyMph>0?Math.max(0,raw-weightPenaltyMph):raw;};
 // Classic p. 23: a pedestrian carrying an obstacle moves one square per turn.
-export function pedestrianSpeed(system,state=null) {
+export function pedestrianSpeed(system,state=null,{weightPenaltyMph=0}={}) {
   const flight=activeEscapeFlight(system,state);
   if(flight)return flight.speed??0;
-  const speed=uncappedSpeed(system);
+  const speed=uncappedSpeed(system,{weightPenaltyMph});
   return carryingObstacle(system)?Math.min(speed,OBSTACLE_CARRY_SPEED):speed;
 }
-function uncappedSpeed(system) {
-  const data=system.pedestrian??{},base=normalRunningSpeed(system);
+function uncappedSpeed(system,{weightPenaltyMph=0}={}) {
+  const data=system.pedestrian??{},base=normalRunningSpeed(system,{weightPenaltyMph});
   if(!conscious(system)||system.onFoot===false||system.personalOperation?.encounter||system.boarding?.encounter||stairsBlockingFloor(data)||["stationary","rest"].includes(data.pace))return 0;
   if(data.pace==="crawl")return data.prone?(personalImpairment(system).crawlOnly?7.5:5):0;
   if(personalImpairment(system).crawlOnly)return 0;
   if(data.prone)return 0;
-  return data.pace==="sprint"?Math.min(25-personalSpeedPenalty(system),base+5):Math.min(base,data.speed??base);
+  return data.pace==="sprint"?(weightPenaltyMph>0?Math.max(0,Math.min(25-personalSpeedPenalty(system)-Math.max(0,weightPenaltyMph),base+5)):Math.min(25-personalSpeedPenalty(system),base+5)):Math.min(base,data.speed??base);
 }
 // Half speed in water over 1½ ft (Sacha's house rule, 2026-12-24, #278): the pace's speed is halved and rounded down
 // to the chart's 2.5 mph steps, but never below 2.5 mph, so a slowed pedestrian always has a square in some phase.
 export const halvedPedestrianSpeed=speed=>speed>0?Math.max(2.5,Math.floor(speed/5)*2.5):0;
-export function pedestrianAllowance(system,state,{halved=false,swimSpeed=null,towing=false}={}) {
+export function pedestrianAllowance(system,state,{halved=false,swimSpeed=null,towing=false,weightPenaltyMph=0}={}) {
   // Classic p. 37: a step through rubble is the whole turn's movement.
   if(system.pedestrian?.rubbleTurn===`${state.id}:${state.turn}`)return 0;
   const data=system.pedestrian??{},key=`${state.id}:${state.turn}`;
   // Someone who looked carefully for cover keeps to half or quarter speed for the turn (#15).
-  const allowance=Math.min(uncappedAllowance(system,state,halved,swimSpeed,towing),pedestrianSpent(system,state)+lookAllows(data,key));
+  const allowance=Math.min(uncappedAllowance(system,state,halved,swimSpeed,towing,weightPenaltyMph),pedestrianSpent(system,state)+lookAllows(data,key));
   if(!carryingObstacle(system))return allowance;
   return carriedAllowance(allowance,data.movementTurn===key?data.turnMoved??0:0,pedestrianSpent(system,state));
 }
@@ -81,12 +81,13 @@ export function pedestrianCanMove(system,state) {
 }
 // Halved: a crawler's two squares (phases 2 and 4) become one, in phase 2; an irritant crawl at 7.5 mph becomes 2.5 mph.
 // Swimming with swim fins (Compendium p. 47): up to 7.5 mph, capped at the character's declared land pace.
-function uncappedAllowance(system,state,halved=false,swimSpeed=null,towing=false) {
+function uncappedAllowance(system,state,halved=false,swimSpeed=null,towing=false,weightPenaltyMph=0) {
   const data=system.pedestrian??{};
   if(movementStopped(system,state))return 0;
   const speed=mph=>halved?halvedPedestrianSpeed(mph):mph;
+  const own=pedestrianSpeed(system,null,{weightPenaltyMph});
   if(data.pace==="crawl") {
-    if(!pedestrianSpeed(system)||!data.prone)return 0;
+    if(!own||!data.prone)return 0;
     if(swimSpeed>0) {
       const crawlSpeed=personalImpairment(system).crawlOnly?speed(7.5):(halved?2.5:5);
       const effective=towing?swimSpeed:Math.min(swimSpeed,crawlSpeed);
@@ -94,11 +95,11 @@ function uncappedAllowance(system,state,halved=false,swimSpeed=null,towing=false
     }
     return personalImpairment(system).crawlOnly?movementSchedule(speed(7.5)*4)[state.phase-1]/4:(halved?[2]:[2,4]).includes(state.phase)?0.25:0;
   }
-  if(swimSpeed>0){const effective=towing&&pedestrianSpeed(system)>0?swimSpeed:Math.min(swimSpeed,pedestrianSpeed(system));return effective>0?movementSchedule(effective*4)[state.phase-1]/4:0;}
-  return movementSchedule(speed(pedestrianSpeed(system))*4)[state.phase-1]/4;
+  if(swimSpeed>0){const landPace=pedestrianSpeed(system);const effective=towing&&landPace>0?swimSpeed:Math.min(swimSpeed,landPace);return effective>0?movementSchedule(effective*4)[state.phase-1]/4:0;}
+  return movementSchedule(speed(own)*4)[state.phase-1]/4;
 }
 export const pedestrianSpent=(system,state)=>system.pedestrian?.phase===pedestrianPhase(state)?system.pedestrian.spent??0:0;
-export function choosePace(system,{pace,speed},state) {
+export function choosePace(system,{pace,speed},state,{weightPenaltyMph=0}={}) {
   choice(pace,PEDESTRIAN_PACES,"pace");if(!conscious(system))throw new Error("This character cannot act.");if(personalImpairment(system).crawlOnly&&["run","sprint"].includes(pace))throw new Error("Irritant exposure permits only crawling or remaining still.");const data=system.pedestrian??{};
   if(system.lastFired===`${state.id}:${state.turn}`&&["run","sprint","crawl"].includes(pace))throw new Error("Movement resumes next turn after firing.");
   if(data.standingUntil>phaseStamp(state))throw new Error("Finish standing up before choosing a pace.");
@@ -109,7 +110,7 @@ export function choosePace(system,{pace,speed},state) {
   if(carryingObstacle(system)&&["sprint","crawl"].includes(pace))throw new Error("A pedestrian carrying an obstacle can't sprint or crawl; put it down first.");
   if(pace==="sprint"&&stairsBlockingFloor(data,state))throw new Error("Sprinting cannot be used on stairs.");
   if(pace==="sprint"&&((data.sprintPhases??0)>=50||(data.runAfterSprint??0)>0))throw new Error("Rest before starting another sprint.");
-  const base=normalRunningSpeed(system);
+  const base=normalRunningSpeed(system,{weightPenaltyMph});
   if(pace==="run"){finite(speed,"Running speed",{min:0,max:base});if(!Number.isInteger(speed/2.5))throw new Error("Running speeds use 2.5 mph steps.");}
   return {...data,pace,...(pace==="run"?{speed}:{}),...(pace==="rest"&&data.pace!=="rest"?{restPhases:0}:{})};
 }
@@ -184,4 +185,4 @@ export function wholeTurnRefusal(system,state,doing,Doing) {
 }
 // A quarter-inch step outside rubble needs a quarter inch left of this phase's allowance.
 export const NO_STEP_LEFT="No quarter-inch step remains this phase.";
-export const stepExhausted=(system,state,{halved=false,swimSpeed=null,towing=false}={})=>pedestrianSpent(system,state)+0.25>pedestrianAllowance(system,state,{halved,swimSpeed,towing})+1e-8;
+export const stepExhausted=(system,state,{halved=false,swimSpeed=null,towing=false,weightPenaltyMph=0}={})=>pedestrianSpent(system,state)+0.25>pedestrianAllowance(system,state,{halved,swimSpeed,towing,weightPenaltyMph})+1e-8;

@@ -11,6 +11,7 @@ import {phaseStamp} from "../rules/hazards.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {savePerson,itemPatch} from "./person-update.mjs";
 import {worldPublications} from "./publications.mjs";
+import {characterUsesWeightEncumbrance,characterWeightLoadout} from "./weight-encumbrance.mjs";
 
 const swimmer=actor=>characterSkill(actor.system,"swimming")>=0;
 const compendiumSwimming=()=>worldPublications().has(COMPENDIUM_PUBLICATION);
@@ -33,8 +34,10 @@ export function characterSwimProfile(actor) {
   const fins=wearsSwimFins(items)||Boolean(wornTank(items,system));
   const ge=waterEncumbranceGE(system,items);
   const bodyWeightLbs=characterBodyWeight(system);
-  const status=swimStatus({level,fins,ge,bodyWeightLbs});
-  return {...status,level,fins,ge,bodyWeightLbs};
+  const weightMode=characterUsesWeightEncumbrance(system);
+  const weightLbs=weightMode?characterWeightLoadout(actor).totalWeightLbs:null;
+  const status=swimStatus({level,fins,ge,weightLbs,bodyWeightLbs});
+  return {...status,level,fins,ge,weightLbs,weightMode,bodyWeightLbs};
 }
 
 export function aquaticPanel(actor,state) {

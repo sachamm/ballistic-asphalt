@@ -6,6 +6,7 @@ import {FOLDING_STOCK_SOURCE,FOLDING_STOCK_COST,planFoldingStockFit,planFoldingS
 import {requireAllowedPreset} from "../rules/publications.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {assertCarriedLoadLegal} from "./weight-encumbrance.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {personalFiringVehicles} from "../rules/personal-readiness.mjs";
@@ -24,9 +25,8 @@ export async function addFoldingStock(actor,payload,state,user,{paid=false}={}) 
   const weapon=actor.items.get(payload.itemId);
   if(!weapon)throw new Error("Choose an eligible hand weapon.");
   const plan=planFoldingStockFit(weapon);
-  const limit=personalCarryLimit(actor.system);
   const proposed=actor.items.contents.map(item=>item.id===weapon.id?{id:item.id,type:item.type,system:{...item.system,foldingStock:true,stockFolded:plan.folded,ge:plan.ge}}:item);
-  if(personalLoad(proposed,limit)>limit)throw new Error(`Fitting this folding stock exceeds the ${limit}-GE carrying limit.`);
+  assertCarriedLoadLegal(actor,proposed,{mode:"addition",geError:limit=>`Fitting this folding stock exceeds the ${limit}-GE carrying limit.`});
   if(paid) {
     await chargeCampaign(actor,{cost:FOLDING_STOCK_COST,kind:"foldingStock",name:weapon.name,insufficient:`A folding stock costs $${FOLDING_STOCK_COST}.`});
     const unsaved=await tryPerson(actor,{items:[itemPatch(weapon,{"system.foldingStock":true,"system.stockFolded":plan.folded,"system.ge":plan.ge,"system.cost":plan.cost})]},
@@ -44,9 +44,8 @@ export async function toggleFoldingStock(actor,payload,state,user,{assertMovemen
   const weapon=actor.items.get(payload.itemId);
   if(!weapon)throw new Error("Choose a hand weapon fitted with a folding stock.");
   const plan=planFoldingStockToggle(weapon,payload.folded);
-  const limit=personalCarryLimit(actor.system);
   const proposed=actor.items.contents.map(item=>item.id===weapon.id?{id:item.id,type:item.type,system:{...item.system,stockFolded:plan.folded,ge:plan.ge}}:item);
-  if(personalLoad(proposed,limit)>limit)throw new Error(`Unfolding this stock exceeds the ${limit}-GE carrying limit.`);
+  assertCarriedLoadLegal(actor,proposed,{mode:"addition",geError:limit=>`Unfolding this stock exceeds the ${limit}-GE carrying limit.`});
   if(!state.active) {
     await savePerson(actor,{items:[itemPatch(weapon,{"system.stockFolded":plan.folded,"system.ge":plan.ge})]},
       ()=>weapon.system.stockFolded===plan.folded&&weapon.system.ge===plan.ge,`${weapon.name}'s folding stock`);
