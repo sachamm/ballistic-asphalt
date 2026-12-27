@@ -15608,7 +15608,7 @@ Tests: `tests/own-field.test.mjs`.
 None of the rules below is in Classic (2014). They sit behind a single optional publication setting,
 `Road Atlases (1987–1989)` (`publication-road-atlases`, off by default). While it is off, the terrain form refuses
 saving new road-atlas tags and any already-saved tags have no gameplay effect. Every figure below was rechecked
-against the scanned source pages in the external library on 2026-12-26.
+against the printed pages on 2026-12-26.
 
 - **Dense wet woods (`woods`, Road Atlas 3, p. 46).** Vehicles are held to 20 mph (entering at over 20 mph is refused
   in movement planning, and powered top speed inside woods is capped at 20 mph). Pedestrians stepping into woods move
@@ -15651,8 +15651,8 @@ Tests: `tests/atlas-terrain.test.mjs`.
 
 All four GM scenario tools below sit behind the same optional `Road Atlases (1987–1989)` publication setting
 (`publication-road-atlases`, off by default), are GM-only, and are completely inactive during encounters unless
-started explicitly by the GM. Every numeric table was verified against the scanned source pages in the external
-library on 2026-12-26; all names, civilian vehicle presets, and SVG road tiles are original to this project.
+started explicitly by the GM. Every numeric table was verified against the printed pages on 2026-12-26; all names,
+civilian vehicle presets, and SVG road tiles are original to this project.
 
 - **Endless road and oncoming traffic generator (`atlasRoadSection`, Road Atlas 2, p. 27).** Rolls 2d6 for the next
   road section (`2–3` sharp right, `4–5` right, `6–8` straight, `9–10` left, `11–12` sharp left), referencing five
@@ -15756,8 +15756,8 @@ Tests: `tests/drag-racing.test.mjs`, `tests/racing-bodies.test.mjs`.
 
 ## Hollow-point ammunition and folding stock (Compendium, second edition, 1990, p. 46; issue #27)
 
-Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Numbers read from the scanned page image
-(`047.png`).
+Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Numbers read from the printed page
+(p. 46).
 
 - **Hollow-point ammunition (`hollowPoint`).** Available for the five hand weapons listed on p. 46: light pistol,
   heavy pistol, submachine gun, rifle and assault rifle (`lightPistolHollowPoint`, `heavyPistolHollowPoint`,
@@ -15920,8 +15920,8 @@ A discharger still needs a single facing and a spike plate still goes underneath
 
 ## Laser targeting scope, riot shield and portable searchlight (Compendium, second edition, 1990, pp. 46–47; issue #27)
 
-Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Numbers read from the scanned page images
-(`047.png`, `048.png`, `092.png`).
+Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Numbers read from the printed pages
+(pp. 46–47 and 91).
 
 - **Laser targeting scope (`laserScope`, p. 46).** $500, no weight or space (0 GE). Fits any personal ranged weapon,
   personal grenade launcher, or tripod weapon (`setupLaserScope`, `buyLaserScope`) and gives `+1` to hit. During an
@@ -16031,8 +16031,8 @@ Pure rules in `module/rules/boats.mjs`, tested in `tests/boats.test.mjs`. Boat W
 
 ## Personal explosives: limpet mine, plastique, detonators, plunger and contact wire (Compendium, second edition, 1990, pp. 46–47, 89–90; issue #27)
 
-Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Numbers read from the scanned page images
-(`047.png`, `048.png`, `090.png`, `091.png`).
+Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Numbers read from the printed pages
+(pp. 46–47 and 89–90).
 
 - **Limpet mine (`limpetMine`, pp. 46–47).** $60, 1 GE, 1 DP (`kind: "personalLimpetMine"`). Can be thrown like a
   standard explosive grenade (`throwGrenade` / `setGrenadeTimer`, 1–5 s timer, `fragmentation` payload, does not stick
@@ -16068,8 +16068,8 @@ Tests: `tests/personal-explosives.test.mjs`.
 
 ## Speargun and swim fins (Compendium, second edition, 1990, p. 47; issue #27)
 
-Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Numbers read from the scanned page image
-(`048.png`).
+Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Numbers read from the printed page
+(p. 47).
 
 - **Speargun (`speargun`, p. 47).** $200 unloaded ($215 loaded with one spear), 2 GE, to-hit 8, 2 damage (`vehicleEffect: "none"`),
   1 shot, $15 per standard spare spear (`personalClip("speargun", "standard")`, `1/3` GE) or $20 for a spear with line
@@ -16143,8 +16143,8 @@ behavioral coverage in `tests/hovercraft-play.test.mjs`.
 ## Car trailers, hitches and towing (Compendium, second edition, 1990, pp. 11, 16–17, 29, 58–59; issue #28)
 
 All thirteen car trailer bodies are offered after live Foundry v14.371 verification on #186.
-Numbers verified from the scanned pages (`012.png`, `017.png`–`020.png`,
-`030.png`, `059.png`–`060.png`). Gameplay services (`module/services/trailers.mjs`,
+Numbers verified from the printed pages (pp. 11, 16–19,
+29 and 58–59). Gameplay services (`module/services/trailers.mjs`,
 `gameplay.mjs`, `jumping.mjs`, `catalog-jumps.mjs`, `purchases.mjs`) and sheet
 designer integration (`record-sheet.mjs`) wire the Slice 2a rules into play:
 
@@ -16234,8 +16234,8 @@ Tests: `tests/car-trailers.test.mjs`.
 
 ## Gyrosluggers and under-rifle launchers (Compendium, second edition, 1990, pp. 46–48; issue #27)
 
-Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Numbers read from the scanned page images
-(`048.png`, `049.png`).
+Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Numbers read from the printed pages
+(pp. 47–48).
 
 - **Gyrosluggers (`gyroslugger1`, `gyroslugger2`, p. 47).** Single-barrel ($1,200, 2 GE, 1 shot) and double-barrel
   ($1,500, 3 GE, 2 shots), to-hit 8, full damage to vehicles (`kind: "personalGyroslugger"`). Sold unloaded; shells
@@ -16303,8 +16303,8 @@ Full Aeroduel aircraft (airplanes, airships, autogyros, gliders) stay blocked on
 
 ## Anti-aircraft missile launcher and portable flamethrower (Compendium, second edition, 1990, pp. 31, 48–49; issue #27)
 
-Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Numbers verified from the scanned page
-images (`032.png`, `049.png`, `050.png`).
+Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Numbers verified from the printed
+pages (pp. 31 and 48–49).
 
 - **Anti-aircraft missile launcher (`antiAircraftMissile`, p. 48, notes `f, h`).** One-shot disposable shoulder
   launcher ($1,000, 5 GE, `4d6`, full damage to vehicles, 1 shot, no spare clips/refills). Uses to-hit `7` against
@@ -16393,7 +16393,7 @@ bodies are offered after live verification on #186.
 
 Hidden in a world until its GM allows the Compendium (`compendium-2e-1990`). Classic keeps its `ejectionSeat` gate in
 `module/rules/equipment-gating.mjs`, while the Compendium presets use `configureEjectionSeat` and `fireEjectionSeat`.
-Numbers verified from scanned page images (`086.png`, `087.png`, plus helicopter climb/dive and maneuvers on `027.png`–`028.png` and rotor wash cloud dispersal on `074.png`).
+Numbers verified from the printed pages (pp. 85–86, plus helicopter climb/dive and maneuvers on pp. 26–27 and rotor wash cloud dispersal on p. 73).
 
 - **Ejection seat (`ejectionSeat`, `ejectionSeatNoGlider`, `ejectionSeatParachute`, pp. 85–86).** 100 lb, 0 spaces,
   assigned to one specific crew seat (driver, gunner, or passenger) between encounters; cycles, sidecars, and
@@ -16476,7 +16476,7 @@ Boats, personal watercraft, hovercraft and helicopters are offered after live Fo
 ## Additional sourcebook personal gear pack 1 (2036 Catalog Update, 1986, pp. 17, 32–33; Catalog from Hell, 1992, pp. 140–142; issue #27)
 
 Each preset or attachment is gated behind its source publication (`catalog-2036-1986` or `catalog-from-hell-1992`).
-Numbers verified from scanned page images (`cat2036/018.png`, `033.png`, `034.png`; `hell/142.png`, `143.png`, `144.png`).
+Numbers verified from the printed pages (2036 Catalog pp. 17 and 32–33; Catalog from Hell pp. 140–142).
 
 - **Anti-vehicular hand-weapon ammunition (2036 Catalog p. 17).** Variants for `lightPistol`, `heavyPistol`,
   `machinePistol`, `smg`, and `rifle` (`*AntiVehicular` profiles in `module/rules/personal-rounds.mjs` and
@@ -16505,7 +16505,7 @@ Tests: `tests/extra-personal-pack1.test.mjs`.
 
 ## Catalog from Hell personal weapons pack 2 (Catalog from Hell, 1992, pp. 134, 136–137; issue #27)
 
-Gated behind `catalog-from-hell-1992`. Numbers verified from scanned page images (`hell/136.png`, `138.png`, `139.png`).
+Gated behind `catalog-from-hell-1992`. Numbers verified from the printed pages (pp. 134 and 136–137).
 
 - **Rifle-launched grenade (p. 134).** `+$150` adapter on any standard rifle (`rifle`, `assaultRifle`,
   `antiVehicleRifle`, `heavyAntiVehicleRifle`, `gaussRifle`, `laserRifle`) fitted between encounters via
@@ -16537,7 +16537,7 @@ Tests: `tests/cfh-personal-weapons.test.mjs`.
 
 ## Personal tactical hardware pack 3 (2036 Catalog Update, 1986, p. 33; 2038 Catalog Update, 1988, pp. 5, 37; Catalog from Hell, 1992, pp. 81, 141; issue #27)
 
-Gated behind `catalog-2036-1986`, `catalog-2038-1988`, and `catalog-from-hell-1992` (pedestrian dischargers also require `compendium-2e-1990`). Numbers verified from `cat2036/034.png`, `cat2038/038.png`, `cat2038/006.png`, `hell/143.png`, `hell/083.png`.
+Gated behind `catalog-2036-1986`, `catalog-2038-1988`, and `catalog-from-hell-1992` (pedestrian dischargers also require `compendium-2e-1990`). Numbers verified from the printed pages (2036 Catalog p. 33; 2038 Catalog pp. 5 and 37; Catalog from Hell pp. 81 and 141).
 
 - **Homing beacon (`limpetBeacon`, 2036 p. 33).** $250, 1 GE (counts as one grenade in pack/vest). Hand-attached on foot within 1/2" of an unblocked vehicle exterior facing (`emplaceLimpetBeacon`) and toggled on/off while adjacent (`toggleLimpetBeacon`, firing action). While active: `+2` to hit (`limpetBeacon: 2`, natural 2 still misses) for radar- and laser-guided weapons targeting that vehicle; `2-in-6` (`1–2` on 1d6) diversion for radar-/laser-guided weapons passing within `4"` in flight (self-fire immune, never returns to an earlier target, may divert again to another beacon, rolls to hit new target with `+2`). WGMs unaffected.
 - **Tripod wire-guided missile (`tripodWireMissile`, `tripodWireMissileReload`, 2038 p. 37).** $500 unloaded ($2,500 loaded, 1 shot at $2,000 CPS), 5 GE carried (0 GE deployed), to-hit `7`, `3d6`, 2" burst, `3 GE` ($2,000) reloads (consuming reload zeroes its GE). Launches into `state.missiles` via `fireTripod` and flies/arrives via `missileFlight` like vehicular WGM (stationary firer, conscious operator, LOS to missile/target, close-range penalty `-1` per full `4"` < `24"`, firer gunnery bonus, ground burst on miss/loss). *Readings (2026-12-26):* p. 37's "see p. 4" points to WGM on p. 5; flight speed follows Compendium p. 77 (`4"`/phase, 25 phases) per reconciliation policy; durability uses the 1 DP personal-weapon default.
@@ -16547,7 +16547,7 @@ Rules: `limpet-beacon.mjs`, `laser-guidance.mjs`, `personal-tripods.mjs`, `pedes
 
 ## Dueltrack low-tech personal weapons (Dueltrack, 1986, p. 16; issue #27)
 
-Gated behind `dueltrack-1986` (verified against `dueltrack/017.png`; table `1-2`/`1-3` = `1d6-2`/`1d6-3`).
+Gated behind `dueltrack-1986` (verified against printed p. 16; table `1-2`/`1-3` = `1d6-2`/`1d6-3`).
 
 - **Bow (`bow`):** $50 ($52 loaded), 2 GE, to-hit 7, `1d6-2`, no vehicle armor; $2 arrows (10/GE, `0.1` GE), 1-turn (5-phase) solo reload.
 - **Crossbow (`crossbow`):** $75 ($77 loaded), 3 GE, to-hit 6, `1d6-3`, no vehicle armor; $2 bolts (10/GE, `0.1` GE), 2-turn (10-phase) solo reload.
@@ -16558,7 +16558,7 @@ Gated behind `dueltrack-1986` (verified against `dueltrack/017.png`; table `1-2`
 
 ## Dueltrack residuals (Dueltrack, 1986, p. 12, pp. 14–17, back cover; issue #27)
 
-Gated behind `dueltrack-1986` (verified against rendered pages 13, 15–18, and 42 of `car-wars-1302-dueltrack.pdf`).
+Gated behind `dueltrack-1986` (verified against printed pp. 12 and 14–17 and the back cover).
 
 - **Control table columns for HC 8 and HC 9 (back cover).** `handling.mjs` documents and exports `MAX_CLASSIC_CONTROL_HANDLING` (7), `MAX_CONTROL_HANDLING` (9), and `controlHandlingColumns({dueltrack})`. Handling statuses 8 and 9 resolve as safe (`0`) at every printed speed band up to 300 mph in `controlTarget` (with Classic/Compendium thresholds and speed modifiers retained for HC 6 and below), and `controlRequirement`, `controlCheck`, and `recoverHandling` operate without clamping at 7.
 - **Metal armor salvage, reuse, conversion, and scrap patching (p. 12).** Pure rules in `module/rules/dueltrack-metal.mjs` and service operations in `module/services/dueltrack-metal.mjs` (`salvageMetalPlate`, `installMetalPlate`, `patchMetalArmor`, dispatched through `service`):
@@ -16577,7 +16577,7 @@ Code/tests: `module/rules/dueltrack-weapons.mjs`, `module/data/personal-equipmen
 
 ## Catalog from Hell direct-fire and grenade weapons (#27 Pack V2)
 
-Verified from the scanned pages of *Uncle Albert's Catalog from Hell* (1992),
+Verified from the printed pages of *Uncle Albert's Catalog from Hell* (1992),
 pp. 6, 17–20, 22–23, 29–30, and 200–202 (hidden behind the
 `catalog-from-hell-1992` publication setting until enabled):
 

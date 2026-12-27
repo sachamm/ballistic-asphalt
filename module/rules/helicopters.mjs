@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Pure rules for Compendium helicopters and grasshoppers (issue #28 Track C; Compendium 1990 pp. 11-12, 26-27, 29, 38, 41, 72-74, 76-77).
-// Every numeric value is verified from the scanned page images. No Foundry globals.
+// Every numeric value is verified from the printed pages. No Foundry globals.
 import {choice, die, finite, nonnegative} from "./validation.mjs";
 import {crashModifier} from "./handling.mjs";
 import {metalFactors} from "./metal-finish.mjs";

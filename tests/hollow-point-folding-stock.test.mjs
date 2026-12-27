@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Hollow-point ammunition and folding stock (Compendium, second edition, 1990, p. 46; issue #27).
-// Numbers read from page image 047.png.
+// Numbers read from printed p. 46.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";

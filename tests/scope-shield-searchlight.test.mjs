@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Laser targeting scope, riot shield and portable searchlight (Compendium, second edition, 1990, pp. 46-47; issue #27).
-// Numbers read from page images 047.png, 048.png and 092.png.
+// Numbers read from printed pp. 46-47 and 91.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
