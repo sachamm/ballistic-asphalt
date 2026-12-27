@@ -11,6 +11,7 @@ import {
   POINTER_REQUIRES_OWNER,
   POINTER_RETAINED_ON_IMPORT,
   POINTER_SELF_REFERENCE,
+  POINTER_UNSUPPORTED_REPLACEMENT,
   checkActorPointerSave,
   pointerUpdateRefusal,
   retainPointerOnImport,
@@ -153,6 +154,22 @@ test("_preUpdate with recursive: false (Import Data) or noHook retains stored po
   assert.equal(checkActorPointerSave(crew,noHookNested,{noHook:true},alice),true);
   assert.equal(noHookNested.system.employerId,"d-boss");
   assert.ok(infos.includes(POINTER_RETAINED_ON_IMPORT));
+
+  // ForcedReplacement wrapping a system object retains stored pointer on both recursive: false and noHook: true.
+  class ForcedReplacement {constructor(value){this.value=value;}}
+  const forcedCar={system:new ForcedReplacement({notes:"replaced",ownerDriverId:"foreign-id"})};
+  assert.equal(checkActorPointerSave(car,forcedCar,{recursive:false},alice),true);
+  assert.equal(forcedCar.system.value.ownerDriverId,"d-boss");
+
+  const forcedCrewNoHook={system:new ForcedReplacement({notes:"replaced without pointer"})};
+  assert.equal(checkActorPointerSave(crew,forcedCrewNoHook,{noHook:true},alice),true);
+  assert.equal(forcedCrewNoHook.system.value.employerId,"d-boss");
+
+  // Unsupported non-plain replacement forms that would drop an existing pointer are refused.
+  assert.equal(checkActorPointerSave(car,{system:null},{noHook:true},alice),false);
+  assert.equal(warns.at(-1),POINTER_UNSUPPORTED_REPLACEMENT);
+  assert.equal(checkActorPointerSave(crew,{"-=system":null},{noHook:true},alice),false);
+  assert.equal(warns.at(-1),POINTER_UNSUPPORTED_REPLACEMENT);
 });
 
 test("ordinary _preUpdate enforces ownership on child, current parent and destination parent, and encounter-active locks",()=>{
@@ -196,9 +213,19 @@ test("ordinary _preUpdate enforces ownership on child, current parent and destin
   assert.equal(checkActorPointerSave(crew,{"system.employerId":"d-b"},{},alice),false);
   assert.equal(warns.at(-1),POINTER_LOCKED_IN_ENCOUNTER);
 
-  // Authorized deletion recovery can clear pointer even during an active encounter.
+  // Deletion recovery cannot be abused by a player, with a non-empty destination, or while the parent still exists.
+  assert.equal(checkActorPointerSave(car,{"system.ownerDriverId":""},{"ballistic-asphalt":{deletionRecovery:true}},alice),false);
+  assert.equal(warns.at(-1),POINTER_LOCKED_IN_ENCOUNTER);
+  assert.equal(checkActorPointerSave(car,{"system.ownerDriverId":"d-b"},{"ballistic-asphalt":{deletionRecovery:true}},gm),false);
+  assert.equal(warns.at(-1),POINTER_LOCKED_IN_ENCOUNTER);
+  assert.equal(checkActorPointerSave(car,{"system.ownerDriverId":""},{"ballistic-asphalt":{deletionRecovery:true}},gm),false);
+  assert.equal(warns.at(-1),POINTER_LOCKED_IN_ENCOUNTER);
+
+  // Authorized GM deletion recovery can clear pointer to "" during an active encounter once the parent Driver was deleted.
+  actors.splice(actors.indexOf(bossA),1);
   assert.equal(checkActorPointerSave(car,{"system.ownerDriverId":""},{"ballistic-asphalt":{deletionRecovery:true}},gm),true);
   assert.equal(checkActorPointerSave(crew,{"system.employerId":""},{"ballistic-asphalt":{deletionRecovery:true}},gm),true);
+  actors.push(bossA);
 
   // On-foot driver or non-participating vehicle is not blocked by the active encounter lock.
   crew.system.onFoot=true;

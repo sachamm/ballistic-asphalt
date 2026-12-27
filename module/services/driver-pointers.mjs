@@ -15,8 +15,20 @@ export const POINTER_SELF_REFERENCE="A Driver cannot be their own employer.";
 export const POINTER_CYCLE="Employer assignment cannot form a cycle.";
 export const POINTER_REQUIRES_OWNER="Requires edit access to the record and both linked Drivers.";
 export const POINTER_LOCKED_IN_ENCOUNTER="Cannot change this link while participating in an active encounter.";
+export const POINTER_UNSUPPORTED_REPLACEMENT="Cannot replace system data in a way that drops this record's driver link.";
 
 const plain=value=>value!==null&&typeof value==="object"&&!Array.isArray(value)&&[Object.prototype,null].includes(Object.getPrototypeOf(value));
+const isReplacementOperator=value=>{
+  if(!value||typeof value!=="object"||plain(value))return false;
+  const Ctor=globalThis.foundry?.data?.operators?.ForcedReplacement;
+  return (typeof Ctor==="function"&&value instanceof Ctor)||(Object.hasOwn(value,"value")&&value.constructor?.name==="ForcedReplacement");
+};
+const isDeletionOperator=value=>{
+  if(!value||typeof value!=="object"||plain(value))return false;
+  const Ctor=globalThis.foundry?.data?.operators?.ForcedDeletion;
+  return (typeof Ctor==="function"&&value instanceof Ctor)||value.constructor?.name==="ForcedDeletion";
+};
+const unwrapScalar=value=>isDeletionOperator(value)?"":isReplacementOperator(value)?value.value:value;
 const storedPointer=(actor,field)=>actor?._source?.system?.[field]??actor?.system?.[field]??"";
 const isOwner=(doc,user)=>Boolean(user?.isGM||(user&&doc?.testUserPermission?.(user,"OWNER")));
 const userOf=user=>typeof user==="string"?globalThis.game?.users?.get?.(user)??globalThis.game?.user:user??globalThis.game?.user;
@@ -85,6 +97,19 @@ function retainPointerInSystemObject(target,field,current,{replaceWhole=false}={
   return changed;
 }
 
+function unsupportedImportReplacement(changes,current) {
+  if(current==="")return false;
+  if(Object.hasOwn(changes,"-=system"))return true;
+  for(const sysKey of ["system","==system"]) {
+    if(!Object.hasOwn(changes,sysKey))continue;
+    const value=changes[sysKey];
+    if(plain(value))continue;
+    if(isReplacementOperator(value)&&plain(value.value))continue;
+    return true;
+  }
+  return false;
+}
+
 // Import Data (recursive: false) and noHook updates retain the stored pointer rather than overwriting or breaking it.
 export function retainPointerOnImport(actor,changes,options={}) {
   if(!options||!(options.recursive===false||options.noHook===true))return false;
@@ -92,8 +117,12 @@ export function retainPointerOnImport(actor,changes,options={}) {
   if(!field||!changes||typeof changes!=="object")return false;
   const current=storedPointer(actor,field),replaceWhole=options.recursive===false;
   let changed=false;
-  if(plain(changes.system)&&retainPointerInSystemObject(changes.system,field,current,{replaceWhole}))changed=true;
-  if(plain(changes["==system"])&&retainPointerInSystemObject(changes["==system"],field,current,{replaceWhole:true}))changed=true;
+  for(const sysKey of ["system","==system"]) {
+    if(!Object.hasOwn(changes,sysKey))continue;
+    const value=changes[sysKey],whole=replaceWhole||sysKey==="==system";
+    if(plain(value)&&retainPointerInSystemObject(value,field,current,{replaceWhole:whole}))changed=true;
+    else if(isReplacementOperator(value)&&plain(value.value)&&retainPointerInSystemObject(value.value,field,current,{replaceWhole:true}))changed=true;
+  }
   for(const key of Object.keys(changes)) {
     const parts=key.split(".").map(part=>part.replace(/^(==|-=)/,""));
     if(parts.length===2&&parts[0]==="system"&&parts[1]===field) {
@@ -114,17 +143,23 @@ function readPointerChange(changes,field) {
     if(key==="-=system"){touched=true;next="";continue;}
     if(key==="==system") {
       touched=true;
-      next=plain(value)?(Object.hasOwn(value,field)?value[field]:""):value;
+      const body=isReplacementOperator(value)?value.value:value;
+      next=plain(body)?(Object.hasOwn(body,field)?unwrapScalar(body[field]):""):(isDeletionOperator(value)?"":value);
       continue;
     }
     if(key==="system") {
       if(plain(value)) {
         if(Object.hasOwn(value,`-=${field}`)){touched=true;next="";}
-        if(Object.hasOwn(value,`==${field}`)){touched=true;next=value[`==${field}`];}
-        if(Object.hasOwn(value,field)){touched=true;next=value[field];}
+        if(Object.hasOwn(value,`==${field}`)){touched=true;next=unwrapScalar(value[`==${field}`]);}
+        if(Object.hasOwn(value,field)){touched=true;next=unwrapScalar(value[field]);}
+      } else if(isDeletionOperator(value)) {
+        touched=true;next="";
+      } else if(isReplacementOperator(value)&&plain(value.value)) {
+        touched=true;
+        next=Object.hasOwn(value.value,field)?unwrapScalar(value.value[field]):"";
       } else {
         touched=true;
-        next=plain(value?.value)?(Object.hasOwn(value.value,field)?value.value[field]:""):value;
+        next=value;
       }
       continue;
     }
@@ -132,7 +167,7 @@ function readPointerChange(changes,field) {
     const parts=rawParts.map(part=>part.replace(/^(==|-=)/,""));
     if(parts.length===2&&parts[0]==="system"&&parts[1]===field) {
       touched=true;
-      next=rawParts[1].startsWith("-=")?"" : value;
+      next=rawParts[1].startsWith("-=")?"" : unwrapScalar(value);
     }
   }
   return {touched,next};
@@ -153,7 +188,12 @@ export function pointerUpdateRefusal(actor,changes,user,options={},{actors,encou
   }
   const targetError=validatePointerTarget(actor,next,requester,{actors:worldActors});
   if(targetError)return targetError;
-  if(options?.[SYSTEM_ID]?.deletionRecovery!==true) {
+  // Deletion recovery bypasses the encounter lock only for a GM clearing a link whose referenced Driver was deleted.
+  const authorizedDeletionRecovery=options?.[SYSTEM_ID]?.deletionRecovery===true
+    &&requester?.isGM===true
+    &&next===""
+    &&(!current||!worldActors?.get?.(current));
+  if(!authorizedDeletionRecovery) {
     const state=encounter!==undefined?encounter:readEncounterSafe();
     if(state?.active===true) {
       if(actor.type==="vehicle"&&Array.isArray(state.participants)&&state.participants.includes(actor.uuid))return POINTER_LOCKED_IN_ENCOUNTER;
@@ -177,6 +217,11 @@ export function sanitizeCreatedPointer(actor,user,context={}) {
 
 export function checkActorPointerSave(actor,changes,options,user,context={}) {
   if(options?.recursive===false||options?.noHook===true) {
+    const field=pointerFieldFor(actor);
+    if(field&&changes&&typeof changes==="object"&&unsupportedImportReplacement(changes,storedPointer(actor,field))) {
+      globalThis.ui?.notifications?.warn?.(POINTER_UNSUPPORTED_REPLACEMENT);
+      return false;
+    }
     if(retainPointerOnImport(actor,changes,options))globalThis.ui?.notifications?.info?.(POINTER_RETAINED_ON_IMPORT);
     return true;
   }

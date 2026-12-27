@@ -3,8 +3,7 @@
 // reporting, and FightAwards non-auto-open behavior (#841, spec §§1.2, 3.2, 4.3, 7.5).
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
-import {resetGameplay,driver,vehicle,gm,owner} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,gm,owner,saved} from "./support/gameplay-fixture.mjs";
 import {registerGameplay,requestGmQueryReport} from "../module/services/gameplay.mjs";
 import {
   WORKSHOP_LOCKED_CAMPAIGN,
@@ -129,7 +128,7 @@ test("registerGameplay registers workshopPolicy world setting defaulting to thea
   const setting=registered.get("ballistic-asphalt.workshopPolicy");
   assert.ok(setting,"workshopPolicy setting must be registered");
   assert.equal(setting.scope,"world");
-  assert.equal(setting.config,true);
+  assert.equal(setting.config,false);
   assert.equal(setting.type,String);
   assert.equal(setting.default,"theatre-of-mind");
   assert.deepEqual(Object.keys(setting.choices),["theatre-of-mind","campaign-locked"]);
@@ -179,6 +178,25 @@ test("requestGmQueryReport extracts result.text for both complete and partial st
     assert.equal(partialNoText.flags["ballistic-asphalt"].status,"partial");
     assert.doesNotMatch(partialNoText.content,/\[object Object\]/);
     assert.match(partialNoText.content,/Partial changes were saved/);
+
+    // Structured failure/blocked/unexpected statuses render refusalCard and never mark the report complete.
+    const errors=[];
+    ui.notifications.error=text=>errors.push(text);
+    gm.query=async()=>({status:"failed",text:"Save refused by admission."});
+    const failedMsg=await requestGmQueryReport("workshopSave",car.uuid,{operationId:"op4"});
+    assert.equal(failedMsg.flags["ballistic-asphalt"].status,"failed");
+    assert.match(failedMsg.content,/ba-card--error.*Save refused by admission\./);
+    assert.equal(errors.at(-1),"Save refused by admission.");
+
+    gm.query=async()=>({status:"blocked",text:"Encounter active."});
+    const blockedMsg=await requestGmQueryReport("workshopSave",car.uuid,{operationId:"op5"});
+    assert.equal(blockedMsg.flags["ballistic-asphalt"].status,"blocked");
+    assert.match(blockedMsg.content,/ba-card--error.*Encounter active\./);
+
+    gm.query=async()=>({status:"unexpected",text:"Should fail closed"});
+    const unexpectedMsg=await requestGmQueryReport("workshopSave",car.uuid,{operationId:"op6"});
+    assert.equal(unexpectedMsg.flags["ballistic-asphalt"].status,"failed");
+    assert.match(unexpectedMsg.content,/ba-card--error.*Unsupported query outcome/);
   } finally {
     globalThis.ChatMessage=prevChat;
     delete gm.query;
@@ -186,11 +204,115 @@ test("requestGmQueryReport extracts result.text for both complete and partial st
   }
 });
 
-test("ballistic-asphalt.mjs never auto-opens FightAwards on fightEnded and registers the GM menu entry",()=>{
-  const entry=readFileSync(new URL("../ballistic-asphalt.mjs",import.meta.url),"utf8");
-  const fightEndedMatch=/Hooks\.on\(`\$\{SYSTEM_ID\}\.fightEnded`,[\s\S]*?\n\}\);/.exec(entry);
-  assert.ok(fightEndedMatch,"fightEnded hook must be registered");
-  assert.doesNotMatch(fightEndedMatch[0],/FightAwards\.open\(/,"fightEnded must never auto-open FightAwards");
-  assert.match(fightEndedMatch[0],/fightSummaryCard\(/,"fightEnded must build a non-intrusive Chat summary link via chat-cards.mjs");
-  assert.match(entry,/game\.settings\.registerMenu\(SYSTEM_ID,"fightAwards",\{[^}]*name:"View fight awards \(GM\)"[^}]*restricted:true/);
+test("ballistic-asphalt.mjs never auto-opens FightAwards on fightEnded, posts GM summary link, wires click/non-GM removal, and registers GM menu",async()=>{
+  class Field {constructor(options={}){this.options=options;}}
+  class BaseModel {}
+  class BaseApp {async render(){return this;}}
+  const prevFoundry=globalThis.foundry,prevHooks=globalThis.Hooks,prevChat=globalThis.ChatMessage,prevConfig=globalThis.CONFIG;
+  const hookLists={once:new Map(),on:new Map()};
+  const menus=new Map();
+  globalThis.Hooks={
+    once:(name,fn)=>{const list=hookLists.once.get(name)??[];list.push(fn);hookLists.once.set(name,list);},
+    on:(name,fn)=>{const list=hookLists.on.get(name)??[];list.push(fn);hookLists.on.set(name,list);}
+  };
+  globalThis.foundry={
+    ...prevFoundry,
+    abstract:{TypeDataModel:BaseModel},
+    data:{
+      ...prevFoundry?.data,
+      fields:{
+        ...prevFoundry?.data?.fields,
+        NumberField:Field,StringField:Field,SchemaField:Field,ArrayField:Field,
+        BooleanField:Field,ObjectField:Field,AnyField:Field,DataField:Field
+      }
+    },
+    applications:{
+      api:{ApplicationV2:BaseApp,HandlebarsApplicationMixin:Base=>Base,DialogV2:{confirm:async()=>false}},
+      sheets:{ActorSheetV2:BaseApp,ItemSheetV2:BaseApp}
+    },
+    documents:{
+      ...prevFoundry?.documents,
+      collections:{Actors:{registerSheet:()=>{}},Items:{registerSheet:()=>{}}}
+    },
+    utils:{...prevFoundry?.utils,escapeHTML:value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;")}
+  };
+  globalThis.CONFIG={...prevConfig,Actor:{dataModels:{}},Item:{dataModels:{}}};
+  game.settings.registerMenu=(scope,key,config)=>{menus.set(`${scope}.${key}`,config);};
+  const gmTwo={id:"gm-2",isGM:true};
+  game.users=[gm,owner,gmTwo];
+  game.users.activeGM=gm;
+  game.users.get=id=>[gm,owner,gmTwo].find(user=>user.id===id);
+  const posted=[];
+  globalThis.ChatMessage={create:async data=>{posted.push(data);return data;}};
+  saved.fight={reports:[{id:"fight-42",scene:"Practice Arena",vehicles:[],people:[]}]};
+  try {
+    await import("../ballistic-asphalt.mjs");
+    const {FightAwards}=await import("../module/sheets/fight-awards-window.mjs");
+    const opened=[];
+    const prevOpen=FightAwards.open;
+    FightAwards.open=fightId=>{opened.push(fightId??null);return null;};
+    try {
+      // init registers the GM settings menu and invoking its render() delegates to FightAwards.open().
+      for(const fn of hookLists.once.get("init")??[])fn();
+      const menu=menus.get("ballistic-asphalt.fightAwards");
+      assert.ok(menu,"fightAwards menu must be registered");
+      assert.equal(menu.name,"View fight awards (GM)");
+      assert.equal(menu.restricted,true);
+      await new menu.type().render();
+      assert.deepEqual(opened,[null]);
+      opened.length=0;
+
+      // fightEnded never auto-opens FightAwards under either policy, and whispers summary link only to GMs.
+      const fightEndedHandlers=hookLists.on.get("ballistic-asphalt.fightEnded")??[];
+      assert.equal(fightEndedHandlers.length,1);
+      for(const policy of WORKSHOP_POLICIES) {
+        const prevGet=game.settings.get;
+        game.settings.get=(scope,key)=>key==="workshopPolicy"?policy:prevGet(scope,key);
+        try {
+          game.user=gm;
+          fightEndedHandlers[0]("fight-42");
+        } finally {
+          game.settings.get=prevGet;
+        }
+      }
+      assert.deepEqual(opened,[],"fightEnded must never auto-open FightAwards under either policy");
+      assert.equal(posted.length,2);
+      for(const card of posted) {
+        assert.deepEqual(card.whisper,["gm","gm-2"]);
+        assert.deepEqual(card.flags["ballistic-asphalt"].fightSummary,{fightId:"fight-42"});
+        assert.match(card.content,/Practice Arena/);
+        assert.match(card.content,/data-action="openFightAwards" data-fight-id="fight-42"/);
+      }
+
+      // Non-GM client posts nothing on fightEnded.
+      game.user=owner;
+      fightEndedHandlers[0]("fight-42");
+      assert.equal(posted.length,2);
+      assert.deepEqual(opened,[]);
+
+      // renderChatMessageHTML removes the button for non-GMs and wires click forwarding for GMs.
+      const renderHandlers=hookLists.on.get("renderChatMessageHTML")??[];
+      assert.equal(renderHandlers.length,1);
+      let removed=false;
+      const nonGmBtn={dataset:{fightId:"fight-42"},remove(){removed=true;},addEventListener(){throw new Error("Non-GM must not bind click");}};
+      game.user=owner;
+      renderHandlers[0]({},{querySelector:selector=>selector==='[data-action="openFightAwards"]'?nonGmBtn:null});
+      assert.equal(removed,true);
+
+      let clickHandler=null;
+      const gmBtn={dataset:{fightId:"fight-42"},remove(){throw new Error("GM must keep button");},addEventListener(type,fn){if(type==="click")clickHandler=fn;}};
+      game.user=gm;
+      renderHandlers[0]({},{querySelector:selector=>selector==='[data-action="openFightAwards"]'?gmBtn:null});
+      assert.equal(typeof clickHandler,"function");
+      clickHandler();
+      assert.deepEqual(opened,["fight-42"]);
+    } finally {
+      FightAwards.open=prevOpen;
+    }
+  } finally {
+    globalThis.foundry=prevFoundry;
+    globalThis.Hooks=prevHooks;
+    globalThis.ChatMessage=prevChat;
+    globalThis.CONFIG=prevConfig;
+  }
 });

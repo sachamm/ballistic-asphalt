@@ -771,13 +771,26 @@ export async function configureTerrainFromApi(region,data,...rest) {
 }
 function gmQueryOutcome(result) {
   if(result&&typeof result==="object"&&!Array.isArray(result)) {
-    const status=result.status==="partial"?"partial":"complete";
-    if(typeof result.text==="string")return {status,report:result.text};
-    if(Object.hasOwn(result,"summary"))return {status,report:result};
-    if(status==="partial")return {status,report:"Partial changes were saved. Review the record with the GM before retrying."};
-    if(result.status==="complete")return {status,report:""};
+    if(typeof result.status==="string") {
+      if(result.status==="failed"||result.status==="blocked") {
+        const report=typeof result.text==="string"&&result.text?result.text:"The request stopped. Review the record with the GM before retrying.";
+        return {status:result.status,refusal:true,report};
+      }
+      if(result.status==="partial") {
+        const report=typeof result.text==="string"&&result.text?result.text:"Partial changes were saved. Review the record with the GM before retrying.";
+        return {status:"partial",refusal:false,report};
+      }
+      if(result.status==="complete") {
+        if(typeof result.text==="string")return {status:"complete",refusal:false,report:result.text};
+        if(Object.hasOwn(result,"summary"))return {status:"complete",refusal:false,report:result};
+        return {status:"complete",refusal:false,report:""};
+      }
+      return {status:"failed",refusal:true,report:"Unsupported query outcome. Check current records with the GM before retrying."};
+    }
+    if(typeof result.text==="string")return {status:"complete",refusal:false,report:result.text};
+    if(Object.hasOwn(result,"summary"))return {status:"complete",refusal:false,report:result};
   }
-  return {status:"complete",report:result};
+  return {status:"complete",refusal:false,report:result};
 }
 // The requester's own report card, already resolved, so the GM's command hook leaves it alone.
 export async function requestGmQueryReport(action,actorUuid,payload={}) {
@@ -786,13 +799,14 @@ export async function requestGmQueryReport(action,actorUuid,payload={}) {
   const timing=cardTiming(encounter());
   try{result=await requestGmQuery(action,actorUuid,payload);}catch(error){failure=error;}
   const outcome=failure?null:gmQueryOutcome(result);
+  const refusalMessage=failure?refusalText(failure):outcome?.refusal?outcome.report:null;
   const text=failure?(failure?.message??String(failure)):String(outcome.report);
   const message=await ChatMessage.create({
     ...(action==="scanRadar"?{whisper:[game.user.id]}:{}),
-    content:failure?refusalCard(refusalText(failure),{escape}):resultCard(outcome.report,{action,timing,escape}),
+    content:refusalMessage!==null?refusalCard(refusalMessage,{escape}):resultCard(outcome.report,{action,timing,escape}),
     flags:{[ID]:{command:{version:COMMAND_VERSION,action,actorUuid,payload},status:failure?"failed":outcome.status}}
   });
-  if(failure)ui.notifications.error(text);
+  if(refusalMessage!==null)ui.notifications.error(text);
   return message;
 }
 
@@ -867,7 +881,8 @@ export function registerGameplay() {
     for (const record of records) for (const app of Object.values(record.apps)) if (app.rendered) app.render({force: true});
   };
   game.settings.register(ID,"encounter",{scope: "world",config: false,type: Object,default: {active: false,id: "",turn: 1,phase: 1,participants: [],pending: []},onChange: refreshSheets});
-  game.settings.register(ID,WORKSHOP_POLICY_SETTING,{name:"Workshop editing policy",hint:"Choose whether players can repair and refit owned vehicles between encounters, or whether built vehicles require GM unlock.",scope:"world",config:true,type:String,choices:WORKSHOP_POLICY_CHOICES,default:WORKSHOP_POLICY_DEFAULT,onChange:refreshSheets});
+  // Registered in Slice 0C; exposed in Configure Settings (config: true) once Slice 3 wires Workshop editing commands (#841).
+  game.settings.register(ID,WORKSHOP_POLICY_SETTING,{name:"Workshop editing policy",hint:"Choose whether players can repair and refit owned vehicles between encounters, or whether built vehicles require GM unlock.",scope:"world",config:false,type:String,choices:WORKSHOP_POLICY_CHOICES,default:WORKSHOP_POLICY_DEFAULT,onChange:refreshSheets});
   // Open sheets list only the publications the world allows (#27).
   // The Catalog jump rules' switch is listed only while its book is allowed, so it is registered again on a change.
   registerPublicationSettings(()=>{try{registerCatalogJumps(refreshSheets);}catch(error){console.warn("ballistic-asphalt | the jump rules setting was not registered again",error);}try{registerLowTechCampaign(refreshSheets);}catch(error){console.warn("ballistic-asphalt | the low-tech campaign setting was not registered again",error);}try{registerWeightEncumbrance(refreshSheets);}catch(error){console.warn("ballistic-asphalt | the weight encumbrance setting was not registered again",error);}try{registerCriticalHits(refreshSheets);}catch(error){console.warn("ballistic-asphalt | the critical hits setting was not registered again",error);}refreshSheets();});
