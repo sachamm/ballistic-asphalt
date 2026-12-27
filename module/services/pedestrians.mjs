@@ -144,7 +144,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   const pft=carriesPortableFlamethrower(actor.items.contents);
   const swimming=(towing||Boolean(water.swimming))&&!rubble.length,swimSpeed=swimming?(towing?actor.system.waterExposure.sledSpeed:SWIM_FINS_SPEED):null;
   const halved=(water.halved||woods.length>0||pft)&&!rubble.length&&!swimming;
-  const allowance=pedestrianAllowance(actor.system,state,{halved,swimSpeed});
+  const allowance=pedestrianAllowance(actor.system,state,{halved,swimSpeed,towing});
   if(rubble.length) {
     const refusal=rubbleStepRefusal({phase:state.phase,movedThisTurn:Math.max(sameTurn?data.turnMoved??0:0,spent),declined:data.declinedTurn===movementTurn,canMove:pedestrianCanMove(actor.system,state)});
     if(refusal)throw new Error(`${refusal} Rubble: ${rubble.join(", ")}.`);

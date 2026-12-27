@@ -19,7 +19,7 @@ export function aquaticPanel(actor,state) {
   const jacket=wornJacket(items,system),tank=wornTank(items,system);
   const interval=jacketInterval(trained,conditions);
   return {mode,conditions,trained,sled:mode!=="dry"&&deployedSled(items),speed:system.waterExposure?.sledSpeed??0,drowning:system.waterExposure?.drowning,empty:system.waterExposure?.airEmpty,
-    majorStorm:conditions==="majorStorm",hurricane:conditions==="hurricane",wet:mode!=="dry",canDive:Boolean(tank?.system.airPhases),canFloat:Boolean(jacket||tank),
+    majorStorm:conditions==="majorStorm",hurricane:conditions==="hurricane",wet:mode!=="dry",canDive:Boolean(tank?.system.airPhases),canFloat:Boolean(jacket||tank||deployedSled(items)),
     protection:jacket?(interval?trained?"Roll every minute. Drowning on 2.":"Hourly drowning check for the GM.":"No drowning check in these conditions."):"",
     rows:gear.map(item=>({id:item.id,name:item.name,worn:gearWorn(item,system),armor:item.system.kind==="personalArmor",
       tank:divingGear(item),leaking:item.system.leaking,seconds:Number(((item.system.airPhases??0)/5).toFixed(2))}))};
@@ -48,7 +48,7 @@ export async function waterGear(actor,payload,state,user,{roll,requireEncounter,
     const mode=choice(payload.mode,["carried","worn"],"gear position");
     if(sledItem(unit)) {
       if(mode==="worn"&&deployedSled(items))throw new Error("Only one sled at a time.");
-      const ge=mode==="worn"?2:6;
+      const ge=6; // Readied ashore, deployed on entering water.
       if(mode==="carried"&&items.some(i=>i.system.storedIn===unit.id))throw new Error("Empty the sled first.");
       if(mode==="carried"&&personalLoad(items,personalCarryLimit(system))+ge-unit.system.ge>personalCarryLimit(system))throw new Error("Make room for the carried sled first.");
       await savePerson(actor,{items:[itemPatch(unit,{"system.wearMode":mode,"system.ge":ge})]},()=>unit.system.wearMode===mode&&unit.system.ge===ge,"sled position");
@@ -68,7 +68,13 @@ export async function waterGear(actor,payload,state,user,{roll,requireEncounter,
     const speed=system.waterExposure?.sledSpeed??0;
     if(speed>(mode==="dry"?0:mode==="surface"?15:30))throw new Error("Slow the sled first.");
     const next={mode,sledSpeed:speed,sledTurn:system.waterExposure?.sledTurn??"",elapsed:0,interval:0,airEmpty:false,drowning:false};
-    await savePerson(actor,{"system.waterExposure":next},()=>actor.system.waterExposure?.mode===mode,"water position");
+    const sled=items.find(i=>sledItem(i)&&i.system.wearMode==="worn"),ge=mode==="dry"?6:2;
+    if(sled&&mode==="dry") {
+      if(items.some(i=>i.system.storedIn===sled.id))throw new Error("Empty the sled before going ashore.");
+      if(personalLoad(items,personalCarryLimit(system))+ge-sled.system.ge>personalCarryLimit(system))throw new Error("Make room for the carried sled first.");
+    }
+    await savePerson(actor,{"system.waterExposure":next,...(sled?{items:[itemPatch(sled,{"system.ge":ge})]}:{})},
+      ()=>actor.system.waterExposure?.mode===mode&&(!sled||sled.system.ge===ge),"water position");
     return actor.name+": "+mode+".";
   }
   if(!user.isGM||state.active)throw new Error("The GM advances water time and services tanks between encounters.");

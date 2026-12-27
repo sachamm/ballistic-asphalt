@@ -43,7 +43,7 @@ export function validatePersonalStorage(items) {
   }
 }
 export function backpackBulk(item) {return choice(item.system.wearMode??"carried",["carried","worn","laidDown"],"backpack position")==="carried"?5:0;}
-export const containerBulk=item=>sledItem(item)?item.system.wearMode==="worn"?2:6:vestItem(item)?item.system.wearMode==="worn"?3:6:backpackBulk(item);
+export const containerBulk=item=>sledItem(item)?item.system.wearMode==="worn"&&item.system.ge===2?2:6:vestItem(item)?item.system.wearMode==="worn"?3:6:backpackBulk(item);
 export function storageMove(items,itemId,packId) {
   const item=items.find(item=>item.id===itemId),pack=packId?items.find(item=>item.id===packId):null,old=items.find(pack=>pack.id===item?.system.storedIn);
   if(item?.system.attachedTo)throw new Error(underRifleItem(item)?"Detach this under-rifle weapon before moving it separately from its host weapon.":"Detach the bayonet before moving it separately from its rifle.");
@@ -52,7 +52,7 @@ export function storageMove(items,itemId,packId) {
   if(!item||!(packable(item)||vestSlot(item))||packId&&(!pack||!containerItem(pack)))throw new Error("Choose supported equipment and an owned backpack or vest.");
   if((item.system.storedIn??"")===(packId??""))throw new Error("This item is already in that position.");
   for(const container of [old,pack].filter(Boolean)) {
-    if(sledItem(container)&&container.system.wearMode!=="worn")throw new Error("Deploy the sled before loading cargo.");
+    if(sledItem(container)&&containerBulk(container)!==2)throw new Error("Deploy the sled before loading cargo.");
     if(backpackItem(container)&&container.system.wearMode!=="laidDown")throw new Error("Lay the backpack down before changing its contents.");
     if(vestItem(container)&&container.system.wearMode!=="worn")throw new Error("Wear the vest before changing its contents.");
   }

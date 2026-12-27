@@ -16607,7 +16607,7 @@ the infrared smoke reduction to an untuned beam, with the targeting limit
 at one inch. Tuning removes the water penalty alone.
 
 The diver sled uses the personal loadout and water position controls.
-The worn position represents a deployed sled (2 GE), carried uses 6 GE.
+A readied sled deploys in water (2 GE) and must be emptied before returning ashore (6 GE).
 The storage controls accept up to 3 GE of portable weapons and ammunition.
 A sled operator uses pistol-size weapons or the stun gun. Change speed
 once per turn, up 5 or down 10 mph, up to 15 on the surface or 30 diving.
