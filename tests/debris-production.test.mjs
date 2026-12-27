@@ -899,6 +899,36 @@ test("a running pedestrian moved on by a failed advance does not block the retry
   await command("movePedestrian",p,{dx:1,dy:0});
 });
 
+test("after a failed advance and debris discard, an already-advanced running pedestrian does not block a slower vehicle's movement order",async()=>{
+  const runner=driver("Runner"),pilot=driver("Pilot"),car=vehicle("Slow Car",pilot);
+  runner.system.pedestrian={pace:"run",speed:12.5};
+  pilot.system.onFoot=false;pilot.system.seatedVehicle=car.uuid;
+  game.actors.push(runner,pilot,car);
+  token(runner,0,400,0);
+  const carToken=token(car,400,400,0);
+  canvas.scene=scene;
+  await command("start");
+  car.system.speed=10; // slower than 12.5 mph runner (phase-1 allowance 0.5")
+  await command("movePedestrian",runner,{dx:1,dy:0});
+  await command("skipMovement",car);
+  const restore=failAdvance();
+  await assert.rejects(command("next"),/lost phase save/);
+  restore();
+  assert.equal(saved.phase,1);
+  assert.equal(runner.system.pedestrian.phase,`${saved.id}:1:2`,"runner moved on to phase 2");
+  await game.settings.set(ID,"phaseDebris",{...game.settings.get(ID,"phaseDebris"),digest:"forged"});
+  await command("discardPhaseDebris");
+  // Restore car's phase-1 spent to 0 so it still owes phase-1 movement; the already-advanced runner
+  // must NOT falsely block the slower car in movementOrderEntry / movementLeft.
+  car.system.turnState.spent=0;
+  await assert.rejects(command("movePedestrian",runner,{dx:1,dy:0}),/already moved on to the next phase/);
+  const moved=await command("move",car,{tokenUuid:carToken.uuid,kind:"straight",distance:1});
+  assert.match(moved,/Slow Car/);
+  await command("next");
+  assert.equal(saved.phase,2);
+  await command("movePedestrian",runner,{dx:1,dy:0});
+});
+
 test("stowed tripod gear is not vehicle damage: a cargo tripod losing 3 DP with 9 armor leaves nothing",async()=>{
   const {b}=await duel();
   await command("end");
