@@ -9,7 +9,7 @@ import {inBunker,BUNKER_REFUSAL} from "./arena-walls.mjs";
 // Every command that fires, throws, strikes with or aims a weapon.
 // tests/weapon-use.test.mjs requires every dispatcher action to be
 // classified, so a new attack command can't skip the guard.
-export const WEAPON_ACTIONS=Object.freeze(["fireNaval","attack","automatic","bladeParry","switchBumper","operateChute","moveWeaponCover","areaSweep","assignAiming","detonateMines","dropCarriedHazard","emplaceExplosive","emplaceLimpetBeacon","fireGrenadeLauncher","fireGyroslugger","firePersonalGrenadeLauncher","fireRifleGrenade","attachRifleGrenade","removeRifleGrenade","fireTripod","meleeAttack","personalAttack","personalFlare","setGrenadeTimer","shootCeiling","throwGrenade","throwOutGrenade","pickUpGrenade","toggleFoldingStock","toggleLimpetBeacon","aimLaserScope","triggerPedestrianDischarger","triggerPlunger","radioSignal"]);
+export const WEAPON_ACTIONS=Object.freeze(["fireNaval","attack","automatic","bladeParry","switchBumper","switchSeeker","operateChute","moveWeaponCover","areaSweep","assignAiming","detonateMines","dropCarriedHazard","emplaceExplosive","emplaceLimpetBeacon","fireGrenadeLauncher","fireGyroslugger","firePersonalGrenadeLauncher","fireRifleGrenade","attachRifleGrenade","removeRifleGrenade","fireTripod","meleeAttack","personalAttack","personalFlare","setGrenadeTimer","shootCeiling","throwGrenade","throwOutGrenade","pickUpGrenade","toggleFoldingStock","toggleLimpetBeacon","aimLaserScope","triggerPedestrianDischarger","triggerPlunger","radioSignal"]);
 
 // Conditions that stop a person using any weapon: each takes the person's
 // system data and returns a refusal or null. Rules that add such a condition
@@ -37,7 +37,7 @@ export function weaponUser(actor,payload,actors) {
 // use. Switching automatic fire off is not weapon use.
 export function assertMayUseWeapons(actor,action,payload={},{actors,refusal=weaponUseRefusal}={}) {
   if(!WEAPON_ACTIONS.includes(action)||!actor)return;
-  if(action==="switchBumper"&&payload.armed===false)return;
+  if(["switchBumper","switchSeeker"].includes(action)&&payload.armed===false)return;
   if(action==="automatic"&&actor.items?.get(payload.itemId)?.system?.automatic)return;
   const person=weaponUser(actor,payload,actors);
   const reason=person?.type==="driver"?refusal(person.system):null;

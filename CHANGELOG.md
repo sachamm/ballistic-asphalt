@@ -63,6 +63,10 @@
   fittings to design and campaign purchases. Diver sleds use the personal
   equipment list (#27, #28).
 
+- Radar-seeking rockets from the 1990 Compendium (p. 83; `#27`): any rocket
+  weapon, joined to a radar detector and switched on, fires by itself at a
+  radar source in its arc, incoming radar-guided missiles included.
+
 - The 1990 Compendium's radio blocker (pp. 87–88; `#27`): switched on, it
   silences radio, limpet beacons and radar within 3 miles, and takes
   radar-guided missiles and radio-driven vehicles within 1 mile out of control.
