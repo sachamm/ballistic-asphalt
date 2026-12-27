@@ -137,10 +137,12 @@ const struck=async({body="midsize",preset="mediumRocketMagazine1",mount="front",
 };
 test("in play an empty magazine is lost when the armor over it is breached, and a loaded one is not",async()=>{
   // One point past the armor: less than the magazine's two.
-  const empty=await struck();
+  const empty=await struck({preset:"mediumRocketArmorPiercingMagazine1"});
+  assert.match(empty.report,/empty rocket magazine is lost/);
   assert.equal(empty.magazine.system.durability.value,0,empty.report);
   resetGameplay();
   const loaded=await struck({rounds:1});
+  assert.doesNotMatch(loaded.report,/empty rocket magazine/);
   assert.equal(loaded.magazine.system.durability.value,1,loaded.report);
   resetGameplay();
   assert.equal((await struck({amount:2})).magazine.system.durability.value,2,"armor that holds keeps it safe");
@@ -152,6 +154,7 @@ test("in play an empty magazine is lost when the armor over it is breached, and 
   for(const [amount,left] of [[6,2],[7,0]]) {
     resetGameplay();
     const {magazine,report}=await struck({componentArmor:4,amount});
+    assert.equal(/empty rocket magazine is lost/.test(report),left===0,report);
     assert.deepEqual([magazine.system.componentArmor.value,magazine.system.durability.value],[0,left],report);
   }
 });
