@@ -27,7 +27,7 @@ export async function setFuseArming(actor,payload,person,roll) {
   if(again)throw new Error(`The mine dropper changed while the job was being rolled; nothing was changed. ${again}`);
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]}),before=fuseArmingPhases(item.system);
   service.log??=[];service.minutes=(service.minutes??0)+attempt.minutes;
-  service.log.push({operation:"setFuseArming",target:item.name,itemId:item.id,mechanicId:person.id,tools,...(portableShop?{portableShop}:{}),from:before,to:phases,cost:0,...attempt});
+  service.log.push({operation:"setFuseArming",target:item.name,itemId:item.id,mechanicId:person.id,...payload.work,tools,...(portableShop?{portableShop}:{}),from:before,to:phases,cost:0,...attempt});
   const saved=await applyFundsTransaction(actor,{delta:0,kind:"service-setFuseArming",label:item.name},{"system.service":service,...(attempt.success?{items:[itemPatch(item,{"system.fuseArming":phases})]}:{})});
   if(!saved||saved.cancelled)throw new Error(`${item.name}: the arming time could not be saved (the update was refused); nothing changed.`);
   const result=attempt.success?`its fused mines now arm ${phases} phase${phases===1?"":"s"} after they are laid (it was ${before})`:`the job failed, and its fused mines still arm ${before} phase${before===1?"":"s"} after they are laid`;

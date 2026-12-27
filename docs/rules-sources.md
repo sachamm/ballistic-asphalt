@@ -5384,8 +5384,8 @@ idempotent transaction. Implementation readings.
   still be patched, so it is valued by its patching price. A repair dearer than
   the part leaves it worth nothing; a value never goes below nothing. Amounts
   are rounded to the cent.
-- **Not built.** Buying a damaged part at its salvage value, and a burned wreck
-  being worthless (p. 52), are not built.
+- **Buying damaged parts and burned wrecks.** Built on December 26, 2026; see
+  "Classic refit and salvage gaps" at the end of this file.
 
 How it is written:
 - **Payment.** The money goes to that vehicle's service funds. The ledger
@@ -16586,6 +16586,56 @@ off by default) gates the Sunday Drivers-only items from `docs/reconciliation/su
 
 - **Radio trigger (`module/rules/grenades.mjs`, `module/services/personal-equipment.mjs`, `module/services/grenades.mjs`, `module/services/radio-signal.mjs`, `module/data-models/records.mjs`):**
   Adds `"radio"` to `grenadeFuse` (`GRENADE_RADIO_TRIGGER_COST = 50`, `GRENADE_RADIO_TRIGGER_SOURCE = {publication: "catalog-2039-1989", page: 32}`). Purchasing or setting up a grenade with `radioTrigger: true` requires both `catalog-2039-1989` and `compendium-2e-1990` (radio detonator), costs +$50 over the base grenade price, and replaces the timer (`setGrenadeTimer` is refused). After placement or landing, a radio-triggered grenade remains dormant across phase/turn ends until its owner signals it with a carried detonator transmitter (`radioSignal` with `grenadeId`), reusing the Compendium radio-detonator roll (`4 + floor(distance / 20)`), 1-full-turn retry cooldown, and full grenade blast/cloud/interior detonation pipeline.
+
+## Classic refit and salvage gaps, December 26, 2026 (Issue #37)
+
+Every rule and number here was read from the page images of Classic (2014). The gaps come from the #34 rules check:
+`campaign.repair-job-difficulty`, `campaign.repair-attempt` and `campaign.salvage-prices`. Readings marked *ours* follow Sacha's standing
+instruction to take our recommendation on edge cases.
+
+**Weapon links (p. 41; price p. 33).** The page lists replacing a weapon link as an Easy job. So Repair damage now works
+on a weapon link or smart link that is broken or at 0 DP, and it means fitting a new one.
+
+- *Ours:* a link has one DP, so it can only be whole or gone, and "repair" is always this replacement. An undamaged
+  link is refused.
+- *Ours:* it costs the link's full price ($50, or $500 for a smart link). The third saved on labor (p. 52) is for
+  repairs, and this is a new part. There is no retrofit charge, because the design does not change.
+- A link destroyed in place keeps its weapons. One torn off with a jettisoned sidecar lost its settings, so it is set
+  up again. A broken link still cannot be jury-rigged.
+- A smart link is treated as an ordinary link, as Sacha decided for its installation on December 23, 2026.
+
+**Three mechanics on one item (p. 41).** Any number of mechanics may work on a vehicle, each with their own roll, but no
+more than three on the same item at the same time.
+
+- *Ours:* the system has no campaign clock, so time is read from the vehicle's service log. The first job on an item
+  opens a working hour. Each mechanic can put up to 60 minutes into it, which is one job, or two at Mechanic +3. Three
+  different mechanics may share an hour, and a fourth is refused before anything is rolled.
+- A mechanic of that crew whose next job does not fit in the hour opens the next one, alone at first. "New hour of
+  work" on the sheet opens it for anyone, for example when a fourth mechanic takes over the next day.
+- *Ours:* a wheel guard's or part's armor is work on that part, and the plastic and metal of one facing are one item.
+  All the tires changed as a set are one item. A shop's repair is the shop's own work and is not counted.
+- Log entries made before this change hold no crew. Nothing needs migrating.
+
+**Damaged parts (p. 52).** A damaged part may be bought for its salvage value: its list price less what repairing it
+would cost. A sale pays half of that value, as before (Q166 is unchanged).
+
+- The buyer enters the DP the part has already lost when buying a weapon, an accessory or a power unit. The repair is
+  priced as a sale prices it. Ammunition is paid in full. The part arrives, and is fitted, with that damage.
+- *Ours:* where the normal purchase has the 10% retrofit charge, it is 10% of the lower price. A fixed retrofit price
+  stays as printed.
+- *Ours:* a part at 0 DP, a part with a single DP and a part whose repair costs its whole price are not sold damaged.
+  Whether a damaged part is for sale at all is for the GM.
+
+**Burned-out wrecks (p. 52).** A burned wreck is worth nothing. A vehicle destroyed by an exploding fire (p. 31) is
+marked `system.burnedOut` in the same update. Nothing can then be taken off it, and it cannot be repaired,
+reloaded or refitted, or have a spare tire loaded aboard. The GM can set the mark on a destroyed vehicle and clear it on
+any; a player cannot change it after the first build.
+
+- *Ours:* parts already in its parts inventory were not aboard, so they keep their normal price. A spare tire carried
+  as cargo burned with it.
+
+Rules: `module/rules/work-crew.mjs`, `burned-wreck.mjs`, `maintenance.mjs`, `inventory-sale.mjs`. Tests:
+`tests/classic-refit-gaps.test.mjs`. No live Foundry check was made; the steps are on #186.
 
 ## Counter arcs and hand throws (#37)
 
