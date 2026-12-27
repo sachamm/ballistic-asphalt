@@ -195,8 +195,14 @@ test("phase completion waits for the sled movement to be spent or declined",asyn
   await assert.rejects(command("next"),/movement|move/i);
   await command("finishPedestrianMove",person);
   assert.equal(person.system.pedestrian.spent,0.5);
+  const step=()=>command("movePedestrian",person,{dx:1,dy:0});
+  await assert.rejects(step(),/No quarter-inch step remains this phase\. Water: Pool/);
   await command("next");
   assert.equal(saved.phase,2);
+  person.system.pedestrian={...person.system.pedestrian,pace:"crawl",prone:true};
+  await step();
+  await command("next");
+  await assert.rejects(step(),/No quarter-inch step remains this phase\. Water: Pool/);
 });
 
 test("diver sled is Catalog-only, carries gear and limits the throttle by depth",async()=>{

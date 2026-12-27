@@ -184,7 +184,13 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   if(rubble.length) {
     const refusal=rubbleStepRefusal({phase:state.phase,movedThisTurn:Math.max(sameTurn?data.turnMoved??0:0,spent),declined:data.declinedTurn===movementTurn,canMove:pedestrianCanMove(actor.system,state)});
     if(refusal)throw new Error(`${refusal} Rubble: ${rubble.join(", ")}.`);
-  } else if(stepExhausted(actor.system,state,{halved,swimSpeed,towing,weightPenaltyMph}))throw new Error(swimming?`${(towing||water.withFins||!water.swimSpeed)?NO_SWIM_STEP_LEFT:NO_SKILL_SWIM_STEP_LEFT(water.swimSpeed)} Water: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}.`:halved?(water.halved?`${NO_HALF_STEP_LEFT} Water: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}.`:woods.length?`In dense wet woods a pedestrian moves at half speed (Road Atlas 3, p. 46), and no half-speed step remains this phase. Woods: ${woods.map(region=>region.name).join(", ")}.`:"Carrying a portable flamethrower halves pedestrian speed, and no half-speed step remains this phase."):NO_STEP_LEFT);
+  } else if(stepExhausted(actor.system,state,{halved,swimSpeed,towing,weightPenaltyMph})) {
+    if(swimming) {
+      const reason=towing?NO_STEP_LEFT:(water.withFins||!water.swimSpeed)?NO_SWIM_STEP_LEFT:NO_SKILL_SWIM_STEP_LEFT(water.swimSpeed);
+      throw new Error(`${reason} Water: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}.`);
+    }
+    throw new Error(halved?(water.halved?`${NO_HALF_STEP_LEFT} Water: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}.`:woods.length?`In dense wet woods a pedestrian moves at half speed (Road Atlas 3, p. 46), and no half-speed step remains this phase. Woods: ${woods.map(region=>region.name).join(", ")}.`:"Carrying a portable flamethrower halves pedestrian speed, and no half-speed step remains this phase."):NO_STEP_LEFT);
+  }
   const ownSpeed=footSpeed(actor);
   for(const uuid of state.participants) {
     const other=await fromUuid(uuid);if(!other||other.uuid===actor.uuid||other.system.destroyed)continue;
