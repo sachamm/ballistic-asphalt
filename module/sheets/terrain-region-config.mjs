@@ -5,7 +5,7 @@
 // #197), which is GM-only and admits a tag only if the movement engine reads it.
 import {regionOutline,terrainTagRecord,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,TERRAIN_CHANGED,TERRAIN_OVERLAPPED,TERRAIN_UNCONFIRMED} from "../services/terrain-regions.mjs";
 import {terrainRegionFormView,readTerrainForm,writeTerrainForm,applyTerrainFormView,applyTerrainPending,terrainFormData,runTerrainSave} from "./terrain-region-form.mjs";
-import {DomBindingScope} from "./sheet-lifecycle.mjs";
+import {DomBindingScope,announceLiveText} from "./sheet-lifecycle.mjs";
 import {terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {requestTerrainWrite} from "../services/gameplay.mjs";
 const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
@@ -95,7 +95,10 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
       // newer render is still being prepared.
       if(this.terrainDraft===null)this.terrainDraftBase=this.terrainSnapshot;
       this.terrainDraft=readTerrainForm(this.element);this.terrainDraftRevision++;
-      applyTerrainFormView(this.element,this.terrainView());
+      const prevProblem=this.element.querySelector("[data-terrain-problem]")?.textContent??"";
+      const view=this.terrainView();
+      applyTerrainFormView(this.element,view);
+      if(view.problem&&view.problem!==prevProblem){if(!announceLiveText(this.element,view.problem))announceLiveText(this.element,view.problem,{selector:"[data-terrain-status]"});}
       if(this.terrainError.startsWith(terrainTagRefusal(""))){this.terrainError="";applyTerrainPending(this.element,this);}
     };
     this.terrainDomScope?.dispose();

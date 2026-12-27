@@ -52,7 +52,7 @@ export class DomBindingScope {
 export class HookRegistry {
   constructor({hooks,raf,cancelRaf,doc,win}={}) {
     this._hooksApi=hooks??null;this._rafApi=raf;this._cancelRafApi=cancelRaf;this._doc=doc??null;this._win=win??null;
-    this._suspended=false;this._disposed=false;this._hooks=[];this._cleanups=[];this._rafId=null;this._microtaskQueued=false;this._pendingCallbacks=new Set();
+    this._suspended=false;this._disposed=false;this._hooks=[];this._cleanups=[];this._onCancel=[];this._rafId=null;this._microtaskQueued=false;this._pendingCallbacks=new Set();
   }
   get suspended(){return this._suspended;}
   get disposed(){return this._disposed;}
@@ -84,7 +84,8 @@ export class HookRegistry {
       if(coalesce){latest=event;this.schedule(flush);}else callback(event);
     };
     target.addEventListener(type,handler,options);
-    this._cleanups.push(()=>target.removeEventListener(type,handler,options));
+    this._onCancel.push(()=>{latest=null;});
+    this._cleanups.push(()=>{latest=null;target.removeEventListener(type,handler,options);});
     return true;
   }
   onWindowResize(callback,{win,coalesce=true,...rest}={}){return this.onDom(win??this._resolveWin(),"resize",callback,{coalesce,...rest});}
@@ -95,8 +96,9 @@ export class HookRegistry {
     let latest=null;
     const flush=()=>{const event=latest;latest=null;callback(event,list);};
     const handler=event=>{if(this._suspended||this._disposed)return;if(coalesce){latest=event;this.schedule(flush);}else callback(event,list);};
-    if(typeof list.addEventListener==="function"){list.addEventListener("change",handler);this._cleanups.push(()=>list.removeEventListener("change",handler));}
-    else if(typeof list.addListener==="function"){list.addListener(handler);this._cleanups.push(()=>list.removeListener?.(handler));}
+    if(typeof list.addEventListener==="function"){list.addEventListener("change",handler);this._cleanups.push(()=>{latest=null;list.removeEventListener("change",handler);});}
+    else if(typeof list.addListener==="function"){list.addListener(handler);this._cleanups.push(()=>{latest=null;list.removeListener?.(handler);});}
+    this._onCancel.push(()=>{latest=null;});
     return list;
   }
   observeMutations(target,init,callback,{MutationObserver:Ctor,filter,coalesce=true}={}) {
@@ -109,6 +111,7 @@ export class HookRegistry {
       if(coalesce){if(Array.isArray(records))queued.push(...records);ref=obs;this.schedule(flush);}else callback(records,obs);
     });
     ref=observer;observer.observe(target,init);
+    this._onCancel.push(()=>{queued.length=0;});
     this._cleanups.push(()=>{queued.length=0;observer.disconnect();});
     return observer;
   }
@@ -130,6 +133,7 @@ export class HookRegistry {
       if(coalesce){latest=entries;ref=obs;this.schedule(flush);}else callback(entries,obs);
     });
     ref=observer;observer.observe(target);
+    this._onCancel.push(()=>{latest=[];});
     this._cleanups.push(()=>{latest=[];observer.disconnect();});
     return observer;
   }
@@ -152,12 +156,14 @@ export class HookRegistry {
   _cancelScheduled() {
     if(this._rafId!==null){const cancel=this._resolveCancelRaf();if(typeof cancel==="function")cancel(this._rafId);this._rafId=null;}
     this._pendingCallbacks.clear();
+    for(const clear of this._onCancel)clear();
   }
   suspend(){this._suspended=true;this._cancelScheduled();}
   resume(){if(!this._disposed)this._suspended=false;}
   dispose() {
     if(this._disposed)return;
     this._disposed=true;this._suspended=true;this._cancelScheduled();
+    this._onCancel.length=0;
     for(const {event,id,hooks} of this._hooks.splice(0))hooks?.off?.(event,id);
     for(const cleanup of this._cleanups.splice(0))try{cleanup();}catch{}
   }

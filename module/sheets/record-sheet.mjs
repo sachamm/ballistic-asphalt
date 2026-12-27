@@ -2189,7 +2189,7 @@ function recordSheet(Base) {
         quote();
       };
       const quoteLive=()=>{quote();announceLiveText(this.element,quoteOutput?.textContent);};
-      const filterLive=()=>{filter();announceLiveText(this.element,this.element.querySelector('[data-equipment-count]')?.textContent);};
+      const filterLive=()=>{const before=select.value;filter();const countText=this.element.querySelector('[data-equipment-count]')?.textContent??"";const quoteText=select.value!==before&&quoteOutput?.textContent?` ${quoteOutput.textContent}`:"";announceLiveText(this.element,`${countText}${quoteText}`);};
       select.addEventListener("change",quoteLive,listenerOptions);purchaseMount?.addEventListener("change",quoteLive,listenerOptions);this.element.querySelector('[data-input="purchaseSidecar"]')?.addEventListener("change",quoteLive,listenerOptions);purchaseCorner?.addEventListener("change",quoteLive,listenerOptions);dpLost?.addEventListener("input",quoteLive,listenerOptions);
       bindEquipmentKeys({search,select,clear:()=>{filterLive();this._rememberControls();}},listenerOptions);
       search.addEventListener("input",filterLive,listenerOptions);type.addEventListener("change",filterLive,listenerOptions);filter();

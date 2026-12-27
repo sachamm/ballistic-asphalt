@@ -67,10 +67,13 @@ test("HookRegistry coalesces bursts from mediaQuery, MutationObserver, ResizeObs
   muts[0].trigger([{a:1}]);muts[0].trigger([{b:2},{c:3}]);resizes[0].trigger([{w:1}]);resizes[0].trigger([{w:2}]);
   raf.flush();
   assert.deepEqual([wc,mc,tc,moc,mob,rc],[1,1,1,1,3,1]);assert.equal(lastM,e2);assert.deepEqual(lastR,[{w:2}]);
+  // Suspended observer clears buffered records so resuming does not replay stale mutations.
+  muts[0].trigger([{stale:true}]);reg.suspend();reg.resume();muts[0].trigger([{fresh:true}]);raf.flush();
+  assert.deepEqual([moc,mob],[2,1]);
   muts[1].trigger();assert.equal(sc,0);style.set("--ui-scale","1.25");muts[1].trigger();assert.equal(sc,1);
   reg.dispose();assert.deepEqual([muts[0].disconnected,resizes[0].disconnected],[true,true]);
   win.dispatchEvent(new Event("resize"));mql.dispatchEvent(new Event("change"));sidebar.dispatchEvent(new Event("transitionend"));raf.flush();
-  assert.deepEqual([wc,mc,tc,moc,rc],[1,1,1,1,1]);
+  assert.deepEqual([wc,mc,tc,moc,rc],[1,1,1,2,1]);
 });
 
 test("SheetLifecycleMixin handles overlapping renders, failed close recovery, theme/dock cleanup, and post-dispose guards",async()=>{
@@ -151,18 +154,24 @@ test("static checks: quote listenerOptions, zero <output>, rescued craft control
 test("record-sheet persists _detailsState by data-focus-key and routes dynamic count/quote changes to the shared announcer",async()=>{
   class BaseSheet{constructor(){this.rendered=true;this.isEditable=true;this.form={};}async _onRender(){}async submit(){}async render(){return this;}async close(){this.rendered=false;return this;}}
   const saved={foundry:globalThis.foundry,game:globalThis.game,Option:globalThis.Option};
-  globalThis.foundry={applications:{api:{HandlebarsApplicationMixin:B=>B},sheets:{ActorSheetV2:BaseSheet,ItemSheetV2:BaseSheet}},utils:{getProperty:(o,p)=>p.split(".").reduce((v,k)=>v?.[k],o)}};
+  globalThis.foundry={applications:{api:{HandlebarsApplicationMixin:B=>B},sheets:{ActorSheetV2:BaseSheet,ItemSheetV2:BaseSheet}},utils:{getProperty:(o,p)=>p.split(".").reduce((v,k)=>v?.[k],o),deepClone:structuredClone}};
   globalThis.game={i18n:{localize:k=>k},settings:{get:()=>false}};globalThis.Option=class{constructor(label,value){Object.assign(this,{label,value});}};
   try {
     const {BallisticActorSheet}=await import("../module/sheets/record-sheet.mjs");
     const summary={dataset:{focusKey:"designer"},textContent:"Vehicle designer"},details=Object.assign(new EventTarget(),{open:false,querySelector:sel=>sel==="summary"?summary:null});
-    const announcer={textContent:""},mk=()=>Object.assign(new EventTarget(),{value:"",dataset:{},replaceChildren(...o){this.options=o;}});
+    const announcer={textContent:""},quoteOut={textContent:""},purchase={disabled:false},mount=Object.assign(new EventTarget(),{value:"front"});
+    const mk=()=>Object.assign(new EventTarget(),{value:"",dataset:{},replaceChildren(...o){this.options=o;this.value=o[0]?.value??"";}});
     const search=mk(),type=mk(),select=mk(),eqCount={textContent:""};
-    const parts={"[data-sheet-announcer]":announcer,'[data-input="equipmentSearch"]':search,'[data-input="equipmentType"]':type,'[data-input="preset"]':select,"[data-equipment-count]":eqCount};
-    const sheet=new BallisticActorSheet();sheet.element={querySelectorAll:sel=>sel==="details"?[details]:[],querySelector:sel=>parts[sel]??null};
+    const parts={"[data-sheet-announcer]":announcer,'[data-input="equipmentSearch"]':search,'[data-input="equipmentType"]':type,'[data-input="preset"]':select,"[data-equipment-count]":eqCount,'[data-action="purchaseWeapon"]':purchase,'[data-input="purchaseMount"]':mount,"[data-purchase-quote]":quoteOut};
+    const sheet=new BallisticActorSheet();sheet.document={system:{design:{body:"midsize"},originalWeapons:{}},items:{contents:[]}};
+    sheet.element={querySelectorAll:sel=>sel==="details"?[details]:[],querySelector:sel=>parts[sel]??null};
     await sheet._onRender({},{});
     assert.match(eqCount.textContent,/equipment choices$/);assert.equal(announcer.textContent,"");
-    search.value="gun";search.dispatchEvent(new Event("input"));assert.equal(announcer.textContent,eqCount.textContent);
+    // Two searches with equal 1-item counts selecting different presets announce both count and updated quote.
+    search.value="flamethrower";search.dispatchEvent(new Event("input"));
+    const firstQuote=quoteOut.textContent;assert.ok(announcer.textContent.includes(eqCount.textContent));
+    search.value="vulcan";search.dispatchEvent(new Event("input"));
+    assert.notEqual(quoteOut.textContent,firstQuote);assert.ok(announcer.textContent.includes(quoteOut.textContent));
     assert.ok(announceLiveText(sheet.element,"Quote updated"));assert.equal(announcer.textContent,"Quote updated");
     details.open=true;details.dispatchEvent(new Event("toggle"));summary.textContent="Concepteur de vehicule";details.open=false;
     await sheet._onRender({},{});assert.equal(details.open,true);assert.equal(sheet._detailsState.has("designer"),true);

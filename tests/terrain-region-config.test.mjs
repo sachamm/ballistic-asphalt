@@ -425,8 +425,11 @@ test("tag heights complete a lone bottom or top, with full Region ranges taking 
   assert.equal(obstacleRange({top:2}),null);
 });
 
-test("selecting No terrain and saving removes the tag via null, and template uses the single live-region pattern",async()=>{
+test("selecting No terrain and saving removes the tag via null, validation edits announce via the shared live region, and template uses the single live-region pattern",async()=>{
   const creek=region("Creek",{kind:"debris"}),{app,TerrainRegionConfig}=await openForm(creek);
+  assert.equal(app.element.status.textContent,"","initial render does not spam the live announcer");
+  type(app,{kind:"water"});
+  assert.equal(app.element.status.textContent,"Terrain was not set: Water depth (feet) must be a positive number.","validation change forwards to the shared polite announcer");
   type(app,{kind:""});
   await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
   assert.equal(tag(creek),undefined);
