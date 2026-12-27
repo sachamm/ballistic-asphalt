@@ -13,6 +13,8 @@ import {characterSkill} from "./characters.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {baseProfile} from "./personal-rounds.mjs";
 import {isAvCrossbow,lowTechSpareSpec} from "./dueltrack-weapons.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {DELUXE_PFT_SPEC} from "./deluxe/combat.mjs";
 export const EXTENDED_CLIPS=["smg","rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","heavyPistol","lightPistol","machinePistol","gaussRifle","gaussPistol"];
 // `rounds` is the ordered load of a hand-held launcher's clip (Classic p. 45:
 // $50 plus its grenades, one GE; extended, $80 and two GE); other clips are described full.
@@ -57,15 +59,16 @@ export function personalLoad(items,capacity=6,{checkBackpackGE=pack=>pack.system
   const total=Math.max(0,derringers-1)*DERRINGER_EXTRA_BULK+items.filter(item=>item.system.personal&&!item.system.storedIn&&(!item.system.attachedTo||underRifleItem(item))).reduce((sum,item)=>sum+(containerItem(item)?containerBulk(item):portableKitItem(item)?portableKitBulk(item.system.wearMode??"carried"):swimFinsItem(item)?swimFinsBulk(item.system.wearMode??"carried"):tripodGearItem(item)?tripodCarryBulk(item):pedestrianDischargerItem(item)?pedestrianDischargerBulk(item):item.system.fullLoad?capacity:finite(item.system.ge??0,"Equipment bulk",{min:0}))*finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
   return Math.round(total*1e9)/1e9;
 }
-export function personalGunnery(system) {
-  const level=characterSkill(system,"handgunner");return (level<0?-2:level)-(system.health.value===2?2:0);
+export function personalGunnery(system,{ruleset=CLASSIC_RULESET}={}) {
+  const level=characterSkill(system,"handgunner",{ruleset});return (level<0?-2:level)-(system.health.value===2?2:0);
 }
 // `antipersonnel`: the round doubles what a person on foot takes and is normal against everything else (Compendium 1990, p. 80).
 // `hollowPoint`: adds +1 damage against pedestrians and tires (Compendium 1990, p. 46).
-export function personalDamage(amount,{target="pedestrian",vehicleEffect="none",pointBlankStationary=false,antipersonnel=false,hollowPoint=false}={}) {
+export function personalDamage(amount,{target="pedestrian",vehicleEffect="none",pointBlankStationary=false,antipersonnel=false,hollowPoint=false,profile="",ruleset=CLASSIC_RULESET}={}) {
   finite(amount,"Damage",{min:0,integer:true});choice(target,["pedestrian","tire","vehicle"],"personal weapon target");
-  choice(vehicleEffect,["none","half","full"],"vehicle damage effect");
+  const effectiveVehicle=isDeluxeRuleset(ruleset)&&profile==="portableFlamethrower"?DELUXE_PFT_SPEC.vehicleDamage:vehicleEffect;
+  choice(effectiveVehicle,["none","half","full"],"vehicle damage effect");
   if(target==="pedestrian")return Math.max(1,amount)*(antipersonnel?2:1)+(hollowPoint?1:0);
   if(target==="tire")return amount+(hollowPoint?1:0);
-  return Math.max(pointBlankStationary?1:0,vehicleEffect==="full"?amount:vehicleEffect==="half"?Math.floor(amount/2):0);
+  return Math.max(pointBlankStationary?1:0,effectiveVehicle==="full"?amount:effectiveVehicle==="half"?Math.floor(amount/2):0);
 }

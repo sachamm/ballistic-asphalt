@@ -3,17 +3,24 @@
 import {choice,finite} from "./validation.mjs";
 import {counterCorners,rayIntersection} from "./geometry.mjs";
 import {pointInPolygon} from "./terrain.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {DELUXE_WEATHER_MODIFIERS,deluxeFiringSurfaceModifier,deluxeSightInWeather} from "./deluxe/combat.mjs";
 
 // What the GM sets for the encounter; separate from each vehicle's road conditions, which change its handling.
 export const FIRING_WEATHER={clear:"Clear",rain:"Rain (-2)",heavyRain:"Heavy rain or fog (-3)"};
 const WEATHER_MODIFIER={clear:0,rain:-2,heavyRain:-3};
-export const firingWeather=value=>choice(value??"clear",Object.keys(FIRING_WEATHER),"weather for firing");
+export const firingWeather=(value,{ruleset=CLASSIC_RULESET}={})=>choice(value??"clear",Object.keys(isDeluxeRuleset(ruleset)?DELUXE_WEATHER_MODIFIERS:FIRING_WEATHER),"weather for firing");
 
-// The page gives heavy rain, fog and night one entry, so bad sight counts once: the worse of the two applies.
-export const sightInWeather=(night,weather)=>Math.min(finite(night,"Night modifier"),WEATHER_MODIFIER[firingWeather(weather)]);
+// Classic gives heavy rain, fog and night one entry, so bad sight counts once: the worse of the two applies.
+// In Original (Deluxe 1985), night and weather penalties stack.
+export const sightInWeather=(night,weather,{ruleset=CLASSIC_RULESET}={})=>isDeluxeRuleset(ruleset)
+  ?deluxeSightInWeather(night,firingWeather(weather,{ruleset}))
+  :Math.min(finite(night,"Night modifier"),WEATHER_MODIFIER[firingWeather(weather)]);
 
 export const FIRING_SURFACE_MODIFIER=-1;
-export const firingSurfaceModifier=({gravel=false,oil=false,airborne=false}={})=>!airborne&&(gravel||oil)?FIRING_SURFACE_MODIFIER:0;
+export const firingSurfaceModifier=({gravel=false,oil=false,badRoad=false,offRoad=false,airborne=false,ruleset=CLASSIC_RULESET}={})=>isDeluxeRuleset(ruleset)
+  ?deluxeFiringSurfaceModifier({oil,gravel,badRoad:Boolean(badRoad||offRoad),airborne})
+  :!airborne&&(gravel||oil)?FIRING_SURFACE_MODIFIER:0;
 
 const HAIR=1e-6;
 // The first counter between the firer and the target, or null. `counters` hold {pose,length,width,pedestrian}; `range`
