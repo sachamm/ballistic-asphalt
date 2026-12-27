@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {publicationSettingKey} from "../module/rules/publications.mjs";
 // Gameplay service tests for Compendium helicopters and grasshoppers in play (#28 Track C).
 import test, {beforeEach, after} from "node:test";
 import assert from "node:assert/strict";
@@ -35,6 +36,7 @@ function installDeterministicRoll() {
 }
 
 beforeEach(() => { queuedRolls = []; resetGameplay(); installDeterministicRoll(); });
+beforeEach(()=>{const get=game.settings.get;game.settings.get=(s,k)=>k===publicationSettingKey("compendium-2e-1990")||get(s,k);});
 
 async function advanceTurn(...actors) {
   for (let i = 0; i < 5; i++) {

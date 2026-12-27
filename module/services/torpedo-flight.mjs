@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {sailingBody} from "../rules/amphibious.mjs";
 import {boatDraft,isWaterBody,TORPEDO_RULES} from "../rules/boats.mjs";
 import {isHoverBody} from "../rules/hovercraft.mjs";
 import {marineNoise} from "../rules/air-marine-fittings.mjs";
@@ -13,11 +14,11 @@ function targets(scene,state,round,tokenPose) {
   for(const token of scene.tokens.contents??scene.tokens) {
     const actor=token.actor,system=actor?.system,design=system?.design;
     if(!design||!state.participants.includes(actor.uuid)||round.level&&round.level!==token.level)continue;
-    const hover=isHoverBody(design.body);
-    if(!hover&&!isWaterBody(design.body))continue;
+    const body=sailingBody(system),hover=isHoverBody(body);
+    if(system.turnState?.heli?.airborne||!hover&&!isWaterBody(body))continue;
     const foils=Boolean(system.turnState?.boat?.foilsRaised);
     boats.push({...tokenPose(token),actorUuid:actor.uuid,id:token.uuid,name:actor.name,hover,foils,
-      draft:hover?0:boatDraft(design.body,{...design,foilsRaised:foils}),
+      draft:hover?0:boatDraft(body,{...design,foilsRaised:foils}),
       audible:!hover&&!system.destroyed&&marineNoise(system,actor.items.contents,0).canHome});
   }
   return boats;

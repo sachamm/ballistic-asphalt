@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {sailingBody} from "../rules/amphibious.mjs";
 import {keelActive,effectiveSea} from "../rules/air-marine-fittings.mjs";
 // Boats and personal watercraft in play (issue #28 Track C; Compendium 1990 pp. 12, 23-26, 65-68).
 // Persists naval state under `system.turnState.boat` using read-back confirmed writes.
@@ -26,7 +27,7 @@ export const BOAT_ACTIONS = Object.freeze([
 
 function requireWaterVehicle(actor) {
   if (actor?.type !== "vehicle") throw new Error("This naval action requires a vehicle.");
-  if (!isWaterBody(actor.system.design?.body)) throw new Error("This action applies only to boats and personal watercraft.");
+  if (!isWaterBody(sailingBody(actor?.system))) throw new Error("This action applies only to boats and personal watercraft.");
 }
 
 function boatStateOf(actor) {
@@ -47,20 +48,20 @@ export function preserveBoatState(boat) {
 
 // Sea-state modifiers applied to water-body weapon fire and maneuvers/hazards (Compendium p. 26).
 export function seaStateFireModifier(actor, state) {
-  if (!isWaterBody(actor?.system?.design?.body)) return 0;
+  if (!isWaterBody(sailingBody(actor?.system))) return 0;
   const sea = SEA_STATES[effectiveSea(actor.system,state?.seaState)];
   return (sea?.fireModifier ?? 0)+Number(keelActive(actor.system));
 }
 
 export function seaStateManeuverModifier(actor, state) {
-  if (!isWaterBody(actor?.system?.design?.body)) return 0;
+  if (!isWaterBody(sailingBody(actor?.system))) return 0;
   const sea = SEA_STATES[effectiveSea(actor.system,state?.seaState)];
   return sea?.maneuverModifier ?? 0;
 }
 
 // Refusal reason when naval state blocks powered acceleration (swamping, grounding, capsizing; pp. 12, 25).
 export function boatAccelerationRefusal(system) {
-  if (!isWaterBody(system?.design?.body)) return "";
+  if (!isWaterBody(sailingBody(system))) return "";
   const boat = system?.turnState?.boat;
   if (!boat || typeof boat !== "object") return "";
   if (boat.aground) return "This craft is aground; neither propellers nor jets affect its speed.";
@@ -138,7 +139,7 @@ async function spendFiringActionAndSaveBoat(actor, person, turnKey, nextBoat, ex
 
 export async function boatAction(actor, action, payload, state, user, deps) {
   requireWaterVehicle(actor);
-  const body = actor.system.design.body;
+  const body = sailingBody(actor.system);
 
   if (action === "boatSeaState") {
     deps.requireGM(user);
@@ -358,9 +359,9 @@ export async function boatAction(actor, action, payload, state, user, deps) {
  */
 export async function boatEndTurn(actor, state, update, {roll, designFor}) {
   const design = actor.system.design;
-  if (!isWaterBody(design?.body) || actor.system.destroyed) return [];
+  if (!isWaterBody(sailingBody(actor.system)) || actor.system.destroyed) return [];
   const airborne = Boolean(actor.system.turnState?.heli?.airborne);
-  const body = design.body;
+  const body = sailingBody(actor.system);
   const boat = boatStateOf(actor);
   const reports = [];
   let changed = false;

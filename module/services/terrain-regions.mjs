@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {sailingBody} from "../rules/amphibious.mjs";
 import {sidecarObstacles} from "../rules/loose-sidecar.mjs";
 import {isWaterBody} from "../rules/boats.mjs";
 import {wheelSpec} from "../rules/tire-fit.mjs";
@@ -178,7 +179,7 @@ export function planTerrainRegions(actor,token,path,state,{tokenPose,arrival=fal
   // stopped against its edge is not counted as in it.
   // Hulls and personal watercraft float. Keep water geometry for fields and
   // landing checks, but don't apply road travel or stall events to the craft.
-  const afloat=isWaterBody(actor.system.design?.body);
+  const afloat=isWaterBody(sailingBody(actor?.system));
   const all=detectTerrainRegions(path,{length:geometry.length,width:geometry.width},regions)
     .filter(contact=>contact.kind!=="rubble"&&!(afloat&&contact.kind==="water"));
   const rubble=rubbleContacts(path,geometry,regions);
@@ -496,7 +497,7 @@ export function waterAlong(token,poses,{tokenPose}) {
 // T-stop, whose continuation needs movement the stopped vehicle no longer has.
 export async function settleWaterDeceleration(actor,{tokenPose,counter,state}) {
   if(actor?.type!=="vehicle"||actor.system.destroyed)return [];
-  if(isWaterBody(actor.system.design?.body))return [];
+  if(isWaterBody(sailingBody(actor?.system)))return [];
   try {
     // Everything the loss derives from: speed, suspension, which counter it
     // is, where it is (pose and elevation) and the water it is in.

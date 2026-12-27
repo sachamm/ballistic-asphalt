@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {requireCraftFit,fixedCraftMount} from "../rules/craft-equipment.mjs";
 import {sizeConvertible} from "../rules/construction.mjs";
 import {conscious} from "../rules/personal-effects.mjs";
 import {assertOwnedMechanic,assertRefitRequester} from "../rules/refit-access.mjs";
-import {PRESETS} from "../data/equipment.mjs";
+import {INSTALLABLE_PRESETS as PRESETS} from "../data/equipment.mjs";
 import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
 import {turretFrame,SIDECAR_TURRET_SOURCE} from "../rules/sidecar-turrets.mjs";
 import {worldPublications} from "./publications.mjs";
@@ -93,6 +94,7 @@ function mountOnSidecar(actor,part,payload) {
 // chosen wheel position and the vehicle's armor material, as design setup does.
 export function accessoryPurchasePart(actor,payload) {
   const part=foundry.utils.deepClone(requireAllowedPreset(PRESETS[choice(payload.preset,Object.keys(PRESETS),"equipment preset")],worldPublications()));
+  requireCraftFit(part,actor.system.design,worldPublications());
   if(part.type!=="component")throw new Error("Choose a supported accessory preset for campaign installation.");
   if(SEPARATE_SERVICE_KINDS.includes(part.system.kind))throw new Error("Use the tire, reload or ammunition services for this part.");
   part.system.location="equipment";
@@ -148,8 +150,9 @@ export const usedPart=(part,quote,payload)=>damagedPurchase(part,quote,payload.d
 export async function purchaseWeapon(actor,payload,state,user,roll,designFor,recalculate) {
   const context=purchaseContext(actor,payload,state,user);
   const part=foundry.utils.deepClone(requireAllowedPreset(PRESETS[choice(payload.preset,Object.keys(PRESETS),"weapon preset")],worldPublications()));
+  requireCraftFit(part,actor.system.design,worldPublications());
   if(part.type!=="weapon")throw new Error("Choose a supported weapon preset for campaign installation.");
-  part.system.mount=choice(payload.mount,vehiclePurchaseMounts(actor.system.design.body,actor.system.design.bed),"weapon mount");part.system.location="equipment";
+  part.system.mount=fixedCraftMount(part.system.kind)??choice(payload.mount,vehiclePurchaseMounts(actor.system.design.body,actor.system.design.bed),"weapon mount");part.system.location="equipment";
   mountOnSidecar(actor,part,payload);
   const original=actor.system.originalWeapons?.recorded?foundry.utils.deepClone(actor.system.originalWeapons):weaponPlan(actor.items.contents,{legacy:true});
   const bought=usedPart(part,weaponPurchaseQuote(part,original,actor.items.contents),payload);

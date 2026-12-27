@@ -6,6 +6,11 @@ import {foamSizeForDice} from "../rules/foam-and-dischargers.mjs";
 import {presetAllowed,presetListLabel} from "../rules/publications.mjs";
 import {buyListOrder,buyListSearch} from "../rules/buy-list.mjs";
 import {vehicleTerms} from "./also-called.mjs";
+import {BOAT_PRESETS} from "../rules/boats.mjs";
+import {HELICOPTER_PRESETS} from "../rules/helicopters.mjs";
+import {BOMB_RACK} from "../rules/aerial-ordnance.mjs";
+import {PERSONAL_PRESETS} from "./personal-equipment.mjs";
+import {craftRefusal} from "../rules/craft-equipment.mjs";
 const reference = page => ({"ballistic-asphalt": {source: {publication: "classic-2014", page}}});
 const weapon = (page, name, toHit, damage, cost, weight, spaces, dp, shots, ammoCost, ammoWeight, extras = {}) => ({
   name, type: "weapon", img: "systems/ballistic-asphalt/assets/weapon.svg",
@@ -709,13 +714,17 @@ PRESETS.communicationsCenter = {
   system: {kind: "communicationsCenter", repairClass: "radio", cost: 2000, weight: 0, spaces: 0, durability: {value: 1, max: 1}}
 };
 
-export const INSTALLABLE_PRESETS = {...PRESETS, ...CYCLE_ACCESSORIES};
+const underwaterLaser={...PRESETS.laser,name:"Underwater laser",
+  flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:78}}},
+  system:{...PRESETS.laser.system,cost:PRESETS.laser.system.cost*1.25,mount:"front",naval:{blueGreen:true,underwater:true}}};
+export const INSTALLABLE_PRESETS = {...PRESETS, ...CYCLE_ACCESSORIES, ...BOAT_PRESETS, ...HELICOPTER_PRESETS,
+  bombRack:BOMB_RACK,underwaterLaser,diverSled:PERSONAL_PRESETS.diverSled};
 
 // `allowed` is the world's set of publications (module/rules/publications.mjs);
 // without one, only the base publication's entries are listed. The matches come
 // in buy-list order (module/rules/buy-list.mjs), not catalogue order. A search finds an item by its name or by the
 // books' own term for it (also-called.mjs).
-export function searchEquipment(query = "", type = "", {allowed} = {}) {
-  const offered = Object.entries(INSTALLABLE_PRESETS).filter(([, preset]) => presetAllowed(preset, allowed) && (!type || preset.type === type));
+export function searchEquipment(query = "", type = "", {allowed,design} = {}) {
+  const offered = Object.entries(INSTALLABLE_PRESETS).filter(([, preset]) => presetAllowed(preset, allowed) && (!design || !craftRefusal(preset.system,design,allowed)) && (!type || preset.type === type));
   return buyListOrder(buyListSearch(offered, query, vehicleTerms)).map(([value, preset]) => ({value, label: presetListLabel(preset)}));
 }

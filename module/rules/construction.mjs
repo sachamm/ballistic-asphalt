@@ -326,12 +326,19 @@ export function designBody({body,cabExtension=0}) {
     :[cost+1500,weight+250,load,inside+2,cargo-2,24,12];
 }
 
+import {craftRefusal} from "./craft-equipment.mjs";
 export function construction(options) {
   if ((options.windShell || options.windShellArmor) && !options.body?.startsWith("cycle")) {
     const stats = vehicleConstruction({...options,windShell:false,windShellArmor:0});
     return {...stats,valid:false,errors:[...stats.errors,"Only a cycle can carry a wind shell."]};
   }
   const {fittings,errors}=sharedHardware(options.items??[]);
+  const fittedCraft=(options.items??[]).map(i=>i.system??i).filter(d=>d.location!=="cargo");
+  if(fittedCraft.filter(d=>d.kind==="amphibiousMod").reduce((n,d)=>n+(d.quantity??1),0)>1)errors.push("Only one amphibious hull fits.");
+  for(const data of fittedCraft) {
+    const reason=craftRefusal(data,{...options,body:options.body??"midsize"});
+    if(reason)errors.push(reason);
+  }
   if(options.cabExtension && (options.body!=="pickup"||![1,2].includes(options.cabExtension)))errors.push("Choose a one- or two-space extension on a pickup.");
   // Keep the gun's own price unchanged. It identifies the ammunition
   // family, linked weapons and dedicated aiming aids.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {purchaseBlocker} from "../rules/purchase-readiness.mjs";
 import {validateEncounterRules} from "../rules/profiles.mjs";
-import {PRESETS} from "../data/equipment.mjs";
+import {INSTALLABLE_PRESETS as PRESETS} from "../data/equipment.mjs";
 import {assertSupportedRecord} from "../services/rule-admission.mjs";
 import {worldPublications} from "../services/publications.mjs";
 

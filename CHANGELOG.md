@@ -15,6 +15,9 @@
   vehicle's speed. If a counter crosses an arc boundary, the defender gets
   the better movement modifier (#37).
 
+- Added amphibious hull controls and publication-aware boat and helicopter
+  fittings to design and campaign purchases. Diver sleds use the personal
+  equipment list (#27, #28).
 - Enabled ten-wheel trucks, drag racers, car trailers, tractors and semitrailers,
   boats and personal watercraft, hovercraft, and helicopters (#28, #186).
   Buses and trucks now use Trucker. Driving reduces the untrained penalty.

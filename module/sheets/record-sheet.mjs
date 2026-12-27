@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {fixedCraftMount} from "../rules/craft-equipment.mjs";
+import {hullControl} from "../services/amphibious.mjs";
+import {sailingBody} from "../rules/amphibious.mjs";
 import {reserveItem,workingReserves,reserveCharge,reserveOrder} from "../rules/laser-reserve.mjs";
 import {aquaticPanel} from "../services/aquatic-gear.mjs";
 const { HandlebarsApplicationMixin } = foundry.applications.api;
@@ -100,7 +103,7 @@ import {TIRE_OPTION_LABELS,rearTireOffer,tireChangeOffer,tireChangeQuote,offered
 import {plantLabel,plantChoiceLabel,tireLabel,partLabel} from "../services/design-labels.mjs";
 import {buyListOrder} from "../rules/buy-list.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
-import { searchEquipment,PRESETS } from "../data/equipment.mjs";
+import { searchEquipment,PRESETS,INSTALLABLE_PRESETS } from "../data/equipment.mjs";
 import { stockDesignChoices } from "../data/stock-designs.mjs";
 import {SUSPENSION_LABELS,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {inventoryRows,serviceLogRows} from "./inventory-rows.mjs";
@@ -896,6 +899,7 @@ function recordSheet(Base) {
         fillAmmoBox: function() {return this._command("service",{operation:"fillAmmoBox",target:this._input("ammoBox"),weapon:this._input("ammoBoxWeapon"),round:this._input("ammoBoxRound"),count:this._input("ammoBoxCount",true)});},
         fillAmmoBoxMagazines: function() {return this._command("service",{operation:"fillAmmoBoxMagazines",target:this._input("ammoBoxMagBox"),profile:this._input("ammoBoxMagProfile"),clipType:this._input("ammoBoxMagType"),count:this._input("ammoBoxMagCount",true)});},
         reloadFromBox: function() {return this._command("service",{operation:"reloadFromBox",box:this._input("ammoBox"),target:this._input("ammoBoxWeapon"),round:this._input("ammoBoxRound"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        changeHull: function(){return this._command("changeHull",{});},
         heliSystemToggle: function(event,target) {
           return this._command("heliSystemToggle",{system:"bombBay",action:target.dataset.mode,person:this._input("firer")});
         },
@@ -2104,7 +2108,7 @@ function recordSheet(Base) {
       dpLost?.addEventListener("input",quotePlant,listenerOptions);quotePlant();
       const quote=()=>{
         if(!purchase)return;
-        const preset=PRESETS[select.value];purchase.disabled=preset?.type!=="weapon"||!this.isEditable;
+        const preset=INSTALLABLE_PRESETS[select.value];purchase.disabled=preset?.type!=="weapon"||!this.isEditable;
         if(purchaseAccessory)purchaseAccessory.disabled=true;
         if(preset?.type==="component"&&purchaseAccessory) {
           // Quote accessories with the same rules the GM purchase uses; only
@@ -2118,7 +2122,7 @@ function recordSheet(Base) {
           return;
         }
         if(purchase.disabled){quoteOutput.textContent="Select a weapon or accessory preset for a campaign purchase.";return;}
-        const part=foundry.utils.deepClone(preset);part.system.mount=purchaseMount.value;
+        const part=foundry.utils.deepClone(preset);part.system.mount=fixedCraftMount(part.system.kind)??purchaseMount.value;
         if(this._checked("purchaseSidecar")) {
           if(this.document.system.sidecar?.attached===false){quoteOutput.textContent="The sidecar is detached; buy parts for it once it is attached again.";return;}
           part.system.onSidecar=true;
@@ -2131,7 +2135,7 @@ function recordSheet(Base) {
       };
       const filter=()=>{
         this._equipmentQuery=search.value;this._equipmentType=type.value;
-        const choices=searchEquipment(search.value,type.value,{allowed:worldPublications()}),selected=select.value;
+        const choices=searchEquipment(search.value,type.value,{allowed:worldPublications(),design:this.document?.system?.design}),selected=select.value;
         select.replaceChildren(...choices.map(({value,label})=>new Option(label,value,false,value===selected)));
         this.element.querySelector('[data-equipment-count]').textContent=`${choices.length} equipment choices`;
         // Players get no Add to design button once the vehicle has been built.
@@ -2356,14 +2360,14 @@ function recordSheet(Base) {
       const carTrailer=vehicle&&isCarTrailer(document.system.design.body);
       const waterChoices=vehicle&&isBoatHull(document.system.design.body)?boatDesignerChoices(document.system.design):vehicle&&isWatercraftFrame(document.system.design.body)?watercraftDesignerChoices(document.system.design):null;
       const hoverChoices=vehicle&&isHoverBody(document.system.design.body)?hoverDesignerChoices(document.system.design):null;
-      const hoverStatus=vehicle&&isHoverBody(document.system.design.body)?hoverSheetStatus(document.system):null;
+      const hoverStatus=vehicle&&isHoverBody(sailingBody(document.system))?hoverSheetStatus(document.system):null;
       const helicopterChoices=vehicle&&isHelicopterBody(document.system.design.body)?helicopterDesignerChoices(document.system.design):null;
       const helicopterStatus=vehicle&&isAirCapable(document.system.design)?helicopterSheetStatus(document.system):null;
       const oversizedChoices=busChoices??truckChoices;
-      const boatStatus=vehicle&&isWaterBody(document.system.design.body)?(()=>{
+      const boatStatus=vehicle&&isWaterBody(sailingBody(document.system))?(()=>{
         const b=document.system.turnState?.boat??{};
         const seaKey=state?.seaState??"calm";
-        const draft=boatDraft(document.system.design.body,{hydrofoils:Boolean(document.system.design.hydrofoils),foilsRaised:Boolean(b.foilsRaised),externalKeel:Boolean(document.system.design.externalKeel),weightedKeel:Boolean(document.system.design.weightedKeel)});
+        const draft=boatDraft(sailingBody(document.system),{hydrofoils:Boolean(document.system.design.hydrofoils),foilsRaised:Boolean(b.foilsRaised),externalKeel:Boolean(document.system.design.externalKeel),weightedKeel:Boolean(document.system.design.weightedKeel)});
         return {
           draft,
           foilsRaised:Boolean(b.foilsRaised),
@@ -2441,6 +2445,7 @@ function recordSheet(Base) {
         notes: document.system.notes,
         waterChoices,
         craft:vehicle&&inspector&&Object.hasOwn(BODIES,document.system.design.body)?craftView(document,state,worldPublications(),game.user.isGM):null,
+        hull:vehicle?hullControl(document,state):null,
         boatStatus,
         hoverChoices,
         hoverStatus,
@@ -2691,7 +2696,7 @@ function recordSheet(Base) {
         refitAllowed:vehicle&&refitRefusal(document,game.user)===null,gmConnected:this._gmConnected,
         mechanics:game.actors.filter(actor=>actor.type==="driver"&&mechanicRefusal(actor,game.user)===null).map(actor=>({id:actor.id,name:actor.name})),
         people:game.actors.filter(actor=>actor.type==="driver"&&actor.testUserPermission(game.user,"OBSERVER")).map(actor=>({id:actor.id,name:actor.name})),
-        presets:searchEquipment("","",{allowed:worldPublications()}),
+        presets:searchEquipment("","",{allowed:worldPublications(),design:document.system.design}),
         ...((stockDesignAllowed=>({stockDesignAllowed,stockDesigns:stockDesignAllowed?stockDesignChoices({allowed:worldPublications()}):[]}))(vehicle&&!state.active&&!document.system.initialized&&!document.system.originalConstruction?.chassis&&mayAddEquipment(document,game.user))),
         service:vehicle?{...document.system.service,log:serviceLogRows(document),salvaged:inventoryRows(document,{sell:refitRefusal(document,game.user)===null&&document.system.initialized&&!state.active})}:null,serviceFunds:vehicle?fundsDisplay(document.system.service):null,
         laserReserves:vehicle&&inspector&&this._rulesSupported?reserveRows(document):[],

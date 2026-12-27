@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {requireCraftFit,fixedCraftMount} from "../rules/craft-equipment.mjs";
 // Read-side explanation for the vehicle sheet's campaign weapon and accessory
 // purchase buttons. purchaseBlocker runs the checks purchaseWeapon and
 // purchaseAccessory make before they debit funds or write anything, in the
@@ -16,7 +17,7 @@ import {originalConstruction} from "./construction.mjs";
 import {mechanicToolChoice} from "./personal-tools.mjs";
 import {installationProcedure,weaponPlan,weaponPurchaseQuote} from "./purchases.mjs";
 import {Refusal,refuse,requireFunds,portableShop,mechanicCanAttempt} from "./service-readiness.mjs";
-import {PRESETS} from "../data/equipment.mjs";
+import {INSTALLABLE_PRESETS as PRESETS} from "../data/equipment.mjs";
 import {requireAllowedPreset} from "./publications.mjs";
 import {vehiclePurchaseMounts} from "./turrets.mjs";
 import {burnedWreckRefusal} from "./burned-wreck.mjs";
@@ -51,8 +52,9 @@ function stockChecks({part,quote,items,system,mechanic,tools,designFor}) {
 
 function weaponChecks({preset,mount,sidecar,items,system,allowed}) {
   const part=structuredClone(requireAllowedPreset(PRESETS[choice(preset,Object.keys(PRESETS),"weapon preset")],allowed));
+  requireCraftFit(part,system.design,allowed);
   if(part.type!=="weapon")refuse("Choose a supported weapon preset for campaign installation.");
-  part.system.mount=choice(mount,vehiclePurchaseMounts(system.design?.body,system.design?.bed),"weapon mount");part.system.location="equipment";
+  part.system.mount=fixedCraftMount(part.system.kind)??choice(mount,vehiclePurchaseMounts(system.design?.body,system.design?.bed),"weapon mount");part.system.location="equipment";
   if(sidecar) {
     if(!system.design?.sidecar)refuse("This vehicle has no sidecar.");
     if(system.sidecar?.attached===false)refuse("The sidecar is detached. Reattach it before buying parts.");

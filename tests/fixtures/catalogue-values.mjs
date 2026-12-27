@@ -5,6 +5,15 @@
 
 // [cost, weight, spaces, DP] and for a weapon also [to hit, damage, shots loaded, price of a shot, weight of a shot].
 export const VEHICLE_ENTRIES=[
+  {publication:"catalog-2039-1989",page:9,rows:{torpedoDecoy:[500,50,0.5,2,7,"0",1,0,0]}},
+  {publication:"compendium-2e-1990",page:67,rows:{bilgePump:[500,200,1,2],depthFinder:[500,0,0,1]}},
+  {publication:"compendium-2e-1990",page:68,rows:{lifeRaft:[500,25,0,2],oars:[25,10,1,1],seaAnchor:[200,10,1,1],sonar:[4000,100,1,2]}},
+  {publication:"compendium-2e-1990",page:73,rows:{bombBay:[1000,100,1,1],skidStretcher:[300,25,0,2],winch:[500,100,1,1],vehicularParachute:[1500,150,3,4]}},
+  {publication:"compendium-2e-1990",page:76,rows:{bomb:[100,100,1,2,9,"4d6",1,0,0],clusterBomb:[200,150,1,2,9,"2d6",1,0,0]}},
+  {publication:"compendium-2e-1990",page:77,rows:{sam:[500,150,1,3,6,"4d6",1,0,0]}},
+  {publication:"compendium-2e-1990",page:78,rows:{miniTorpedo:[200,75,0.5,2,7,"2d6",1,0,0],standardTorpedo:[300,100,1,3,7,"4d6",1,0,0],heavyTorpedo:[600,200,2,4,7,"6d6",1,0,0],underwaterLaser:[10000,500,2,2,6,"3d6",0,0,0]}},
+  {publication:"compendium-2e-1990",page:82,rows:{bombRack:[100,50,0,1]}},
+  {publication:"compendium-2e-1990",page:87,rows:{amphibiousConversion:[6000,200,2,4]}},
   {publication:"catalog-2036-1986",page:38,rows:{
     dragChute:[300,20,1,1],
     fireproofChute:[450,20,1,1],

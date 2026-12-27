@@ -12,6 +12,14 @@ import {sourceOf,validSource} from "./publications.mjs";
 export const BLOCKED_STATUS_GRENADES = Object.freeze([]);
 
 export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
+  changeHull: "Extend or retract an amphibious hull",
+  torpedoLaunch: "Launch and track a naval round",
+  torpedoDecoy: "Place a floating decoy",
+  boatBilgePump: "Operate a bilge pump",
+  boatSeaAnchor: "Deploy a sea anchor",
+  heliSystemToggle: "Open or close a bomb bay",
+  bombDrop: "Release an aerial bomb",
+  waterGear: "Set the diver sled position and throttle",
   crewAir: "Check environmental shielding and record reserve air use",
   standardFire: "Direct-fire weapon attack resolution",
   dropHazard: "Dropped road-hazard or cloud deployment",
@@ -129,7 +137,12 @@ function classifyPreset(presetId, preset) {
   let gatedActions = [];
   let supportedPayloads = null;
 
-  if (preset?.type === "weapon") {
+  const craft={torpedo:"torpedoLaunch",torpedoDecoy:"torpedoDecoy",bilgePump:"boatBilgePump",
+    depthFinder:"passive",lifeRaft:"carried",oars:"passive",seaAnchor:"boatSeaAnchor",sonar:"passive",
+    amphibiousMod:"changeHull",bomb:"bombDrop",clusterBomb:"bombDrop",sam:"standardFire",bombBay:"heliSystemToggle",
+    bombRack:"passive",skidStretcher:"passive",winch:"passive",vehicularParachute:"carried",diverSled:"waterGear"};
+  if(Object.hasOwn(craft,kind))readyActions=[craft[kind]];
+  else if (preset?.type === "weapon") {
     if (DIRECT_WEAPON_KINDS.has(kind)) {
       readyActions = ["standardFire"];
     } else if (DROPPED_WEAPON_KINDS.has(kind)) {
