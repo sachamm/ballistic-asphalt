@@ -429,12 +429,15 @@ test("selecting No terrain and saving removes the tag via null, validation edits
   const creek=region("Creek",{kind:"debris"}),{app,TerrainRegionConfig}=await openForm(creek);
   assert.equal(app.element.status.textContent,"","initial render does not spam the live announcer");
   type(app,{kind:"water"});
-  assert.equal(app.element.status.textContent,"Terrain was not set: Water depth (feet) must be a positive number.","validation change forwards to the shared polite announcer");
+  assert.deepEqual([app.element.problem.textContent,app.element.status.textContent],Array(2).fill("Terrain was not set: Water depth (feet) must be a positive number."));
   type(app,{kind:""});
+  assert.deepEqual([app.element.problem.textContent,app.element.status.textContent],["",""]);
   await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
   assert.equal(tag(creek),undefined);
   assert.equal(app.terrainStatus,"Terrain tag removed.");
   assert.equal(app.terrainError,"");
+  type(app,{kind:"water"});type(app,{depthFeet:"1"});
+  assert.deepEqual([app.element.problem.textContent,app.element.status.textContent],["","Terrain tag removed."]);
   assert.equal(app.terrainDomScope?.disposed,false);
   await app.close();
   assert.equal(app.terrainDomScope,null);

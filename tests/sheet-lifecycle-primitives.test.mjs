@@ -50,9 +50,9 @@ test("HookRegistry coalesces hooks via rAF, cancels on suspend/dispose, and migr
   h2.emit("updateScene");r2.suspend();await Promise.resolve();assert.equal(c2,1);r2.dispose();
 });
 
-test("HookRegistry coalesces bursts from mediaQuery, MutationObserver, ResizeObserver, and style diffing, and disposes cleanly",()=>{
+test("HookRegistry coalesces bursts from mediaQuery, MutationObserver, ResizeObserver, and style diffing, and disposes cleanly",async()=>{
   const raf=makeRaf(),win=new EventTarget(),mql=new EventTarget(),sidebar=new EventTarget(),muts=[],resizes=[];
-  class MO{constructor(cb){this.cb=cb;this.disconnected=false;muts.push(this);}observe(t,i){this.t=t;this.i=i;}disconnect(){this.disconnected=true;}trigger(r=[]){this.cb(r,this);}}
+  class MO{constructor(cb){this.cb=cb;this.q=[];this.takes=0;this.disconnected=false;muts.push(this);}observe(t,i){this.t=t;this.i=i;}disconnect(){this.disconnected=true;this.q.length=0;}takeRecords(){this.takes++;return this.q.splice(0);}trigger(r=[]){this.cb(r,this);}defer(r){this.q.push(...r);queueMicrotask(()=>{if(!this.disconnected&&this.q.length)this.cb(this.q.splice(0),this);});}}
   class RO{constructor(cb){this.cb=cb;this.disconnected=false;resizes.push(this);}observe(t){this.t=t;}disconnect(){this.disconnected=true;}trigger(e=[]){this.cb(e,this);}}
   const style=new Map([["--ui-scale","1"]]),body={style:{getPropertyValue:k=>style.get(k)??""}},iface={};
   const reg=new HookRegistry({raf:raf.raf,cancelRaf:raf.cancelRaf,doc:{hidden:false},win});
@@ -67,9 +67,11 @@ test("HookRegistry coalesces bursts from mediaQuery, MutationObserver, ResizeObs
   muts[0].trigger([{a:1}]);muts[0].trigger([{b:2},{c:3}]);resizes[0].trigger([{w:1}]);resizes[0].trigger([{w:2}]);
   raf.flush();
   assert.deepEqual([wc,mc,tc,moc,mob,rc],[1,1,1,1,3,1]);assert.equal(lastM,e2);assert.deepEqual(lastR,[{w:2}]);
-  // Suspended observer clears buffered records so resuming does not replay stale mutations.
-  muts[0].trigger([{stale:true}]);reg.suspend();reg.resume();muts[0].trigger([{fresh:true}]);raf.flush();
-  assert.deepEqual([moc,mob],[2,1]);
+  // Suspended observer drains both JS buffer and native takeRecords() so deferred records do not replay across suspend/resume.
+  muts[0].trigger([{stale:true}]);muts[0].defer([{queued:true}]);reg.suspend();reg.resume();await Promise.resolve();raf.flush();
+  assert.equal(moc,1);assert.ok(muts[0].takes>=1);
+  reg.suspend();muts[0].defer([{during:true}]);reg.resume();await Promise.resolve();raf.flush();assert.equal(moc,1);
+  muts[0].defer([{fresh:true}]);await Promise.resolve();raf.flush();assert.deepEqual([moc,mob],[2,1]);
   muts[1].trigger();assert.equal(sc,0);style.set("--ui-scale","1.25");muts[1].trigger();assert.equal(sc,1);
   reg.dispose();assert.deepEqual([muts[0].disconnected,resizes[0].disconnected],[true,true]);
   win.dispatchEvent(new Event("resize"));mql.dispatchEvent(new Event("change"));sidebar.dispatchEvent(new Event("transitionend"));raf.flush();
@@ -149,6 +151,16 @@ test("static checks: quote listenerOptions, zero <output>, rescued craft control
     const ids=[...readFileSync(new URL(`../templates/${p}`,import.meta.url),"utf8").matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
     assert.ok(ids.length>=3);for(const id of ids)assert.ok(id.startsWith("{{sheetId}}-"),`${p}: ${id}`);
   }
+  // Rendered-template check: craft controls stay in vehicle context and enabled during an encounter.
+  const runHbs=ctx=>{const get=(o,p)=>p.split(".").reduce((v,k)=>v?.[k],o),ok=v=>Array.isArray(v)?v.length>0:Boolean(v),st=[{on:true,hit:true}];let out="";for(const t of hbs.split(/({{[^}]*}})/)){const top=st.at(-1),m=t.startsWith("{{")&&t.match(/^{{#(if|unless|each|with) ([^}]+)}}$/);if(!t.startsWith("{{")){if(top.on)out+=t;}else if(m){const v=ok(get(ctx,m[2])),on=top.on&&(m[1]==="unless"?!v:v);st.push({p:top.on,on,hit:on});}else if(t==="{{else}}"){top.on=top.p&&!top.hit;top.hit=true;}else if(t.startsWith("{{else if ")){const v=ok(get(ctx,t.slice(10,-2)));top.on=top.p&&!top.hit&&v;if(v)top.hit=true;}else if(t.startsWith("{{/"))st.pop();else if(top.on&&!/^{{(!|localize )/.test(t))out+=String(get(ctx,t.slice(2,-2).trim())??"");}assert.equal(st.length,1);return out;};
+  const fsDis=(h,m)=>{const x=h.indexOf(m);if(x<0)return null;const s=[];for(const r of h.slice(0,x).matchAll(/<(\/?)fieldset\b([^>]*)>/gi))if(r[1])s.pop();else s.push(/\bdisabled\b/i.test(r[2]));return s.some(Boolean);};
+  const craft={hull:{timed:true},boatStatus:{seaLabel:"Calm",draft:1},hoverStatus:{thrustFansAlive:2,thrustFansTotal:2,liftFanAlive:true},hasBombs:true,hasBombBay:true,helicopterStatus:{flightPhase:"hover",altitude:2}};
+  const active=runHbs({vehicle:true,editable:true,encounterActive:true,design:{},stats:{errors:[]},...craft}),nonVeh=runHbs({vehicle:false,character:true,editable:true,encounterActive:true,...craft}),ro=runHbs({vehicle:true,editable:false,encounterActive:true,design:{},stats:{errors:[]},...craft});
+  const expect=['data-action="changeHull"','Water: Calm','Thrust fans: 2 / 2','To drop a bomb','data-action="heliSystemToggle" data-mode="open"','data-action="heliSystemToggle" data-mode="close"','Helicopter: hover'];
+  for(const m of expect){assert.equal(fsDis(active,m),false,m);assert.equal(nonVeh.includes(m),false,m);}
+  assert.doesNotMatch(active,/<button[^>]*data-action="(?:changeHull|heliSystemToggle)"[^>]*\bdisabled\b/);
+  assert.equal(fsDis(active,'data-action="build"'),true);
+  for(const b of ['data-action="changeHull"','data-action="heliSystemToggle" data-mode="open"'])assert.equal(fsDis(ro,b),true,b);
 });
 
 test("record-sheet persists _detailsState by data-focus-key and routes dynamic count/quote changes to the shared announcer",async()=>{

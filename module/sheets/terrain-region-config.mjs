@@ -98,8 +98,9 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
       const prevProblem=this.element.querySelector("[data-terrain-problem]")?.textContent??"";
       const view=this.terrainView();
       applyTerrainFormView(this.element,view);
-      if(view.problem&&view.problem!==prevProblem){if(!announceLiveText(this.element,view.problem))announceLiveText(this.element,view.problem,{selector:"[data-terrain-status]"});}
       if(this.terrainError.startsWith(terrainTagRefusal(""))){this.terrainError="";applyTerrainPending(this.element,this);}
+      if(view.problem&&view.problem!==prevProblem){if(!announceLiveText(this.element,view.problem))announceLiveText(this.element,view.problem,{selector:"[data-terrain-status]"});}
+      else if(!view.problem&&prevProblem){const live=this.element.querySelector("[data-sheet-announcer]")??this.element.querySelector("[data-terrain-status]");if(live&&live.textContent!==this.terrainStatus)live.textContent=this.terrainStatus;}
     };
     this.terrainDomScope?.dispose();
     this.terrainDomScope=new DomBindingScope();

@@ -111,8 +111,8 @@ export class HookRegistry {
       if(coalesce){if(Array.isArray(records))queued.push(...records);ref=obs;this.schedule(flush);}else callback(records,obs);
     });
     ref=observer;observer.observe(target,init);
-    this._onCancel.push(()=>{queued.length=0;});
-    this._cleanups.push(()=>{queued.length=0;observer.disconnect();});
+    this._onCancel.push(()=>{queued.length=0;observer.takeRecords?.();});
+    this._cleanups.push(()=>{queued.length=0;observer.takeRecords?.();observer.disconnect();});
     return observer;
   }
   observeStyleProperty(target,propertyName,callback,{MutationObserver:Ctor,coalesce=true}={}) {
@@ -159,7 +159,7 @@ export class HookRegistry {
     for(const clear of this._onCancel)clear();
   }
   suspend(){this._suspended=true;this._cancelScheduled();}
-  resume(){if(!this._disposed)this._suspended=false;}
+  resume(){if(this._disposed||!this._suspended)return;this._cancelScheduled();this._suspended=false;}
   dispose() {
     if(this._disposed)return;
     this._disposed=true;this._suspended=true;this._cancelScheduled();
