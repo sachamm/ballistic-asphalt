@@ -100,7 +100,7 @@ import {WATER_DROPPED_WEAPONS,waterDroppedWeaponEffect,deepWaterDropRefusal,wate
 import {SURFACES,BANKS,roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect,offroadTireWear,weatherDifficulty} from "../rules/conditions.mjs";
 import {SLICK_SOURCE,slickDamage,slickFieldHazard,slickSlip} from "../rules/racing-slicks.mjs";
 import {aimingBonus,volleyAimingBonuses,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts,CUTTER_RAMPLATE_REFUSAL,cutterWithRamplate,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,droppedFieldKind,droppedFieldSize,linkedWeapons,installedWorking,beamPowerWorking,beamPowerRefusal,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
-import {assignTurretGunner,assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,configureComponentArmor,configureFireInsulation,configureWheelHub,configureLaserGuidance,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
+import {assignSecondDriver,assignTurretGunner,assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,configureComponentArmor,configureFireInsulation,configureWheelHub,configureLaserGuidance,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
 import {componentArmorShield,componentArmorSplit} from "../rules/component-armor.mjs";
 import {workingHubs,hubFaces,hubIntercept,isMetalHub} from "../rules/armored-hubs.mjs";
 import {attachedWebIds,beamContacts,cycleSideBeam,exposedWheel,laserWeb,lightChecks,struckLocation,webWeapons,wiredContact,screenedHits,hasWebResponse} from "../rules/laser-web.mjs";
@@ -230,6 +230,7 @@ import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {configureWeaponCover,setWeaponCover,moveWeaponCover} from "./weapon-covers.mjs";
 import {coverClosed,coverMoved,requireOpenCover,COVER_SOURCE} from "../rules/weapon-covers.mjs";
+import {blownPatch,PORT_PATCH_SOURCE} from "../rules/port-patch.mjs";
 import {startCrewOperation} from "./crew-operation.mjs";
 import {componentFireDue,componentFireMark,componentIgnites} from "../rules/component-fire.mjs";
 import {EXPLOSION_DAMAGE,inExplosion,sideToward} from "../rules/explosion-blast.mjs";
@@ -309,6 +310,7 @@ import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./persona
 import {assertMayUseWeapons,weaponUser,WEAPON_ACTIONS} from "../rules/weapon-use.mjs";
 import {rollEnding,rolledReason,spinRecovery,spinFacing,spinTurn,reverseLimit,rolledSide,vaultQuarters,vaultTire,flipTire,flipsEndOverEnd} from "../rules/crash-endings.mjs";
 import {controllerId,seatedControllerId,substituteOf,barredPassenger,barredSidecarRider,substituteManeuverRefusal,substituteSpeedRefusal,substituteWeaponRefusal,substituteDifficulty,substituteCoasts,controlsUsedMark,substituteSeat} from "../rules/substitute-driver.mjs";
+import {driverSwitch} from "../rules/second-driver.mjs";
 import {grenadeFlightCounters,grenadePhaseStatus,grenadeLanding,groundShotDeviation} from "../rules/grenades.mjs";
 import {interiorComponents,interiorComponentDamage} from "../rules/grenade-interior.mjs";
 import {grenadePickupRefusal} from "../rules/grenade-pickup.mjs";
@@ -3255,6 +3257,7 @@ async function buildVehicle(actor,state) {
   if(!actor.system.initialized&&actor.items.some(fittedFeed))requireAllowedSource("A shared magazine",SHARED_SOURCE,worldPublications());
   if(!actor.system.initialized&&pintleOf(actor.items.contents))requireAllowedSource("Standing mount",PINTLE_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.items.some(item=>item.type==="weapon"&&item.system.weaponCover&&item.system.location!=="cargo"))requireAllowedSource("Weapon concealment",COVER_SOURCE,worldPublications());
+  if(!actor.system.initialized&&actor.items.some(item=>item.type==="weapon"&&item.system.portPatch&&item.system.location!=="cargo"))requireAllowedSource("A firing-port cover",PORT_PATCH_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.windShell)requireAllowedSource("Cycle wind shell",WIND_SHELL_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.streamlined)requireAllowedSource("Streamlining",BODY_OPTIONS_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.sloped)requireAllowedSource("Sloped armor",BODY_OPTIONS_SOURCE,worldPublications());
@@ -4253,7 +4256,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(Array.isArray(payload.targetUuids)&&payload.targetUuids.length>32)throw new Error("Too many sweep targets specified.");
   for(const uuid of [payload.destinationUuid,payload.targetUuid,...(Array.isArray(payload.targetUuids)?payload.targetUuids:[])].filter(Boolean)){const target=await fromUuid(uuid);if(target)assertSupportedRecord(target.actor??target);}
   if(actor?.type==="vehicle"&&actor.system.guidance?.senderId) {
-    if(action==="programAutopilot"||action==="takeControl")throw new Error("Disconnect remote guidance before changing controls.");
+    if(["programAutopilot","takeControl","switchDriver"].includes(action))throw new Error("Disconnect remote guidance before changing controls.");
     if(current.active)authorizeGuidance(actor,user);
   }
   // One guard for every weapon command, before any of them runs.
@@ -4403,6 +4406,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="configureSeat")return configureSeat(actor,payload,state);
   if(action==="configureEjectionSeat")return configureEjectionSeat(actor,payload,state);
   if(action==="assignTurretGunner")return assignTurretGunner(actor,payload,state);
+  if(action==="assignSecondDriver")return assignSecondDriver(actor,payload,state);
   if(action==="configureRocket")return configureRocket(actor,payload,state);
   if(action==="operateChute") {
     requireEncounter(actor,state);
@@ -4657,7 +4661,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","moveWeaponCover","deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor","sunroof","moveConvertible","fireEjectionSeat","takeControl","recoverSpin","openBoostBottle","switchStealth","detonateBomb","fireRockets","switchOverdrive","ejectAmmunition","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","moveWeaponCover","deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor","sunroof","moveConvertible","fireEjectionSeat","takeControl","switchDriver","recoverSpin","openBoostBottle","switchStealth","detonateBomb","fireRockets","switchOverdrive","ejectAmmunition","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -4680,6 +4684,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   if(action==="holdMovement") return holdMovement(actor,state);
   if(action==="takeControl") return takeControl(actor,payload,state,user);
+  if(action==="switchDriver") return switchDriver(actor,payload,state);
   if(action==="detonateMines") return detonateMines(actor,payload,state,user);
   // A pit stop: fuel and tires for a stopped vehicle, timed by its crew (Dueltrack p. 29; #28).
   if(action==="pitStop"){await assertMovementComplete(state);return pitStop(actor,payload,state,user,{roll,designFor,refresh:refreshInstalledPerformance});}
@@ -5341,7 +5346,9 @@ export async function lostCycleDrivers(state,summaries) {
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid);
     if(actor?.type!=="vehicle"||actor.system.destroyed||vehicleFamily(actor.system.design.body)!=="cycle")continue;
-    const driver=game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId),mark=actor.system.turnState.driverLost??null;
+    // A second driver who has the controls is the one who counts, while aboard.
+    const held=substituteOf(actor.system),backup=held?.seat==="backup"?game.actors.get(held.person):null;
+    const driver=backup&&occupants(actor,state).includes(backup)?backup:game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId),mark=actor.system.turnState.driverLost??null;
     if(driver?.type!=="driver")continue;
     if(conscious(driver.system)){if(mark)await actor.update({"system.turnState.driverLost":null});continue;}
     // In flight, the check waits for the landing. A rider pushing the cycle (p. 14) isn't riding it: losing them only stops it.
@@ -5443,8 +5450,9 @@ async function recoverSpin(actor,payload,state,user) {
   return `${said}: ${result}.`;
 }
 // Whether the assigned driver is out of it (killed, unconscious, stunned) or gone, not just busy.
-function driverOut(actor,state) {
-  const driver=game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId);
+const driverOut=(actor,state)=>unableToDrive(actor,actor.system.crew.find(member=>member.role==="driver")?.actorId,state);
+function unableToDrive(actor,id,state) {
+  const driver=game.actors.get(id);
   return !driver||driver.system.health.value<2||!controlsAvailable(driver.system)||outsideCrew(driver,state)||Boolean(driver.system.seatedVehicle&&driver.system.seatedVehicle!==actor.uuid);
 }
 // Map access and roads are established at the table. Program before play. The owner can
@@ -5488,6 +5496,8 @@ async function takeControl(actor,payload,state,user) {
   if(actor.type!=="vehicle")throw new Error("Choose a vehicle to take control of.");
   if(actor.system.autopilot?.engaged)throw new Error("Disengage the autopilot first.");
   if(!driverOut(actor,state))throw new Error("The driver can still drive.");
+  const second=substituteOf(actor.system)?.seat==="backup"?substituteOf(actor.system).person:"";
+  if(second&&!unableToDrive(actor,second,state))throw new Error(`${game.actors.get(second).name} is driving from the second position.`);
   if(actor.system.speed===0)throw new Error("The vehicle has stopped: a new driver must take the driver's seat before it can move again.");
   const person=crewActor(actor,payload.person||"none","driver",{driving:true}),held=substituteOf(actor.system);
   if(held?.person===person.id)throw new Error(`${person.name} already has the controls.`);
@@ -5496,6 +5506,25 @@ async function takeControl(actor,payload,state,user) {
   if(refusal)throw new Error(refusal);
   await actor.update({...controlsUpdate(actor,person),"system.turnState.substitute":replace({person:person.id,seat})});
   return `${person.name} takes control of ${actor.name}: ${seat==="sidecar"?"steering only, with no brakes or accelerator; weapons only in a turn without steering":"every maneuver at +D2; vehicle controls or weapons, not both in one turn"}.`;
+}
+// The controls pass between the driver's seat and a second driver position (Compendium 1990 p. 89), whichever of the two
+// asks for them: that person's firing action.
+async function switchDriver(actor,payload,state) {
+  if(actor.type!=="vehicle"||actor.system.destroyed)throw new Error("Choose a vehicle with a second driver position.");
+  if(actor.system.autopilot?.engaged)throw new Error("Disengage the autopilot first.");
+  const {substitute,refusal}=driverSwitch(actor.items.contents,actor.system,payload.person);
+  if(refusal)throw new Error(refusal);
+  const person=crewActor(actor,payload.person,"driver",{driving:true}),turn=turnKey(state);
+  if(unableToDrive(actor,person.id,state))throw new Error("This crew member cannot drive.");
+  if(person.system.lastFired===turn)throw new Error("This crew member has already acted this turn.");
+  const read=path=>path.split(".").reduce((value,field)=>value?.[field],actor);
+  const after={...controlsUpdate(actor,person),"system.turnState.substitute":substitute};
+  const before=Object.fromEntries(Object.keys(after).map(path=>{const value=read(path)??(path.endsWith("driverPenalty")?0:null);return [path,value&&typeof value==="object"?{...value}:value];}));
+  const write=fields=>()=>actor.update({...fields,"system.turnState.substitute":fields["system.turnState.substitute"]?replace({...fields["system.turnState.substitute"]}):null});
+  const holds=fields=>()=>Object.entries(fields).every(([path,value])=>path.endsWith("substitute")?(read(path)?.person??"")===(value?.person??"")&&(read(path)?.seat??"")===(value?.seat??""):(read(path)??0)===value);
+  await startCrewOperation({name:"Driver switch",start:write(after),started:holds(after),cancel:write(before),idle:holds(before),
+    spend:()=>person.update({"system.lastFired":turn}),spent:()=>person.system.lastFired===turn});
+  return `${person.name} has the controls of ${actor.name}${substitute?", from the second driver position":""}. The switch was their firing action.`;
 }
 // The two swap places (Classic p. 30): the old driver keeps a reserved place aboard. Their reflex bonus goes with them.
 async function seatDriver(actor,person) {
@@ -5509,6 +5538,8 @@ async function seatDriver(actor,person) {
 async function returnControl(actor,state) {
   // A record whose sidecar came off is cleared too, with its handling penalty, even while the driver is out.
   if(!actor.system.turnState.substitute)return [];
+  // A second driver position keeps them until the driver takes them back, or the person there cannot drive.
+  const held=substituteOf(actor.system);if(held?.seat==="backup"&&!unableToDrive(actor,held.person,state))return [];
   const out=driverOut(actor,state);if(out&&substituteOf(actor.system))return [];
   const driver=game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId);
   await actor.update({...controlsUpdate(actor,driver),"system.turnState.substitute":null});
@@ -6488,7 +6519,7 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
   const weapon=shot.weapon,data=firedData(weapon.system,shot.round,()=>weapon.system);
   if(shot.type==="drop")return resolveDrop(actor,shot,rolled,state);
   // A missile in flight left its launcher when it was fired: nothing is taken from the weapon when it arrives.
-  const energy=data.kind==="laser",spent=shot.missile?{}:{...(energy||shot.sharedFeed||rounds===0?{}:ammoUpdate(weapon.system,shot.round,data.variablePod?rounds:1)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state)},cost=shot.missile?0:weaponPower(data);
+  const energy=data.kind==="laser",spent=shot.missile?{}:{...(energy||shot.sharedFeed||rounds===0?{}:ammoUpdate(weapon.system,shot.round,data.variablePod?rounds:1)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state),...blownPatch(weapon.system)},cost=shot.missile?0:weaponPower(data);
   if(shot.launch) {
     const {target,launch}=shot,name=target.name??target.actor.name,blocked=rolled.jam!==null&&jammerBlocks(rolled.jam);
     const jam=rolled.jam===null?"":` ${name}'s radar jammer: 1d6 ${rolled.jam}, ${blocked?"the missile's radar finds nothing":"the radar holds"}.`;
@@ -8684,7 +8715,7 @@ function resolveDrop(actor,shot,{port,portDamage,mix=null},state) {
   const live=mix!==null&&cloudBombMixes(mix),mixText=mix===null?"":`; 2d6 ${mix} vs ${CLOUD_BOMB_TO_HIT}: ${live?`the charge mixes and the cloud bursts at the end of the ${CLOUD_BOMB_FUSE===2?"second":`${CLOUD_BOMB_FUSE}th`} phase from now`:"the charge does not mix; the cloud is plain smoke"}`;
   const {weapon,token,scale,pose,center,zoneLength,zoneWidth,kind,effect,inWater,covered,waterNames,dry}=shot,fieldKind=droppedFieldKind(fired),fieldName=spikePlate(fieldKind,fired.fieldLoad)?SPIKE_PLATE_NAME:fieldLoad(fieldKind,fired.fieldLoad)==="hotSmoke"?"hot smoke":roadNames[fieldKind];
   const ammoReport=()=>shot.sharedFeed?"shared feed":`ammunition ${weapon.system.ammunition.value}`;
-  const patch={...(shot.sharedFeed?{}:ammoUpdate(shot.weapon.system,shot.round)),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state),...(portDamage?{"system.durability.value":Math.max(0,weapon.system.durability.value-portDamage)}:{})};
+  const patch={...(shot.sharedFeed?{}:ammoUpdate(shot.weapon.system,shot.round)),...blownPatch(shot.weapon.system),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state),...(portDamage?{"system.durability.value":Math.max(0,weapon.system.durability.value-portDamage)}:{})};
   if(shot.fakeDischarger)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}, ${weapon.name}: fake discharger has no effect.`};
   if(shot.decoy) {
     const size=shot.decoy.width*scale,field={scene:token.parent,name:weapon.name,at:center,data:{

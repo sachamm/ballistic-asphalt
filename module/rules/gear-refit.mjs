@@ -11,6 +11,7 @@ import {externalSlots,externalOrder,externalRefitPlan} from "./external-refit.mj
 import {repackPlan} from "./drag-chute.mjs";
 import {distancePlan} from "./distance-rockets.mjs";
 import {catalogRefit} from "./catalog-refits.mjs";
+import {patchChange,PORT_PATCH} from "./port-patch.mjs";
 import {finite} from "./validation.mjs";
 
 const id=item=>item.id??item._id;
@@ -79,6 +80,9 @@ export function gearRefitPlan(items,system,order,publications,designFor) {
   } else if(order.job==="connectAtad") {
     patches=sensorChange(items,item,order,publications);
     label="automatic targeting sensor";kind="atad";
+  } else if(["fitPortPatch","removePortPatch"].includes(order.job)) {
+    patches=[{_id:id(item),system:patchChange(item,order.job,publications)}];
+    label="firing-port cover";kind="portPatch";
   } else throw new Error("Choose a supported fitting.");
   if(!patches.length)throw new Error("The fitting is already set that way.");
   if(patches.some(patch=>system.service?.replacements?.some(entry=>entry.itemId===patch._id)))throw new Error("Finish the pending launcher installation first.");
@@ -88,15 +92,16 @@ export function gearRefitPlan(items,system,order,publications,designFor) {
   });
   const before=designFor(items),after=designFor(proposed);
   // Permit unloading an already invalid design without introducing another fault.
-  const removing=kind==="atad"?!order.connected:kind==="fireInsulation"?!order.insulated:order.points===0;
+  const removing=kind==="atad"?!order.connected:kind==="fireInsulation"?!order.insulated:kind==="portPatch"?order.job==="removePortPatch":order.points===0;
   const errors=after.errors.filter(error=>!removing||!before.errors.includes(error));
   if(errors.length)throw new Error(errors.join(" "));
-  const base=money(Math.max(0,after.fittedGearCost-before.fittedGearCost));
-  const matches=kind==="atad"?atadSensors(proposed)<=original.sensors:patches.every(patch=>{
+  // A blown cover is replaced whole, and is already in the vehicle's price.
+  const base=kind==="portPatch"?(removing?0:PORT_PATCH.cost):money(Math.max(0,after.fittedGearCost-before.fittedGearCost));
+  const matches=kind==="portPatch"?item.system.portPatch==="blown":kind==="atad"?atadSensors(proposed)<=original.sensors:patches.every(patch=>{
     const slot=original.parts.find(part=>part.id===patch._id);
     return kind==="armor"?patch.system.componentArmor.max<=(slot?.points??0):slot?.insulated===true;
   });
   const surcharge=matches?0:money(base*0.1);
-  const {difficulty}=installationProcedure({type:"component",system:{kind}});
+  const {difficulty}=kind==="portPatch"?{difficulty:"easy"}:installationProcedure({type:"component",system:{kind}});
   return {patches,label:`${item.name} · ${label}`,base,surcharge,total:money(base+surcharge),difficulty,original};
 }

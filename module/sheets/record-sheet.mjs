@@ -36,7 +36,8 @@ const partStatsLocked=(document,user)=>document.documentName==="Item"&&!user?.is
 import {carriedStatus,obstacleCorrections,locatedChoices,locatedCorrections,offEncounterScene,NO_OBSTACLE_IN_REACH} from "../services/obstacle-carrying.mjs";
 import {movementPreviewText} from "./movement-preview.mjs";
 import {movementAvailabilityContext} from "./movement-availability.mjs";
-import {controllerId,takeControlView} from "../rules/substitute-driver.mjs";
+import {controllerId,substituteOf,takeControlView} from "../rules/substitute-driver.mjs";
+import {driverSwitch,secondDriver,secondDriverId} from "../rules/second-driver.mjs";
 import {maneuverCommandContext} from "./maneuver-availability.mjs";
 import {actionReportView,actionFeedbackText} from "./action-feedback.mjs";
 import {ATTACK_NUMBERS,attackNumberGroup,attackNumberKeys,attackNumberError,grenadeActionLabels,PERSONAL_INJURY_DEFAULT,PERSONAL_INJURY_KINDS,personalInjuryKindView} from "./attack-inputs.mjs";
@@ -713,6 +714,8 @@ function recordSheet(Base) {
         speed: function() {return this._command("speed",{speed:this._input("speed",true),...(this._checked("pushPlant")?{pushPlant:true}:{})});},
         jettisonSidecar: function() {return this._command("jettisonSidecar",{person:this._input("firer")});},
         cycleBladePass: function() {return this._command("cycleBladePass",{targetUuid:game.user.targets.first()?.document.uuid});},
+        switchDriver: function(event,target) {return this._command("switchDriver",{person:target.dataset.person});},
+        assignSecondDriver: function(event,target) {return this._command("assignSecondDriver",{itemId:target.dataset.itemId,person:target.closest("section").querySelector("[data-second-driver]")?.value??""});},
         takeControl: function() {return this._command("takeControl",{person:this._input("substitute")});},
         hazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true)});},
         jumpTakeoff: function() {return this._command("jumpTakeoff",{angle:jumpAngleValue(this.element.querySelector(`[data-input="jumpAngle"]`)),...(input=>input?{drop:input.value}:{})(this.element.querySelector(`[data-input="jumpDrop"]`)),tokenUuid:this._tokenUuid()||undefined});},
@@ -2296,7 +2299,7 @@ function recordSheet(Base) {
     async _orderFitting(job,payload) {
       const actor=this.document;
       const rangeOnly=job==="connectAtad"&&payload.connected&&atadConnected(actor.items.get(payload.itemId));
-      const catalog=[...accessoryJobs,"configureAirfoils","repackChute","setRocketRange","mountSide","unmountSide","protectAmmo","unprotectAmmo","cabOne","cabTwo","cabStandard","fitCamper","raiseElevation","fitSuppressor","removeSuppressor"].includes(job);
+      const catalog=[...accessoryJobs,"configureAirfoils","repackChute","setRocketRange","mountSide","unmountSide","protectAmmo","unprotectAmmo","cabOne","cabTwo","cabStandard","fitCamper","raiseElevation","fitSuppressor","removeSuppressor","fitPortPatch","removePortPatch"].includes(job);
       if(catalog&&!actor.system.initialized)return this._command("refitGear",{...payload,job});
       if(!catalog&&(!actor.system.initialized||rangeOnly||(game.user.isGM&&this.element.querySelector("[data-gear-correction]")?.checked)))
         return this._command(job,payload);
@@ -2588,6 +2591,7 @@ function recordSheet(Base) {
         guidance:vehicle&&inspector&&this._rulesSupported?guidanceView(document,state):null,
         autopilot:vehicle&&inspector?autopilotView(document,state):null,
         targeting:vehicle&&inspector?targetingView(document):null,softwareRows:vehicle&&inspector?softwareRows(document,state):[],surgeRows:vehicle&&inspector?document.items.contents.filter(surgeHeld).map(item=>({name:item.name,points:item.system.surgeHeld})):[],computerGunnerRows:vehicle&&inspector?computerGunnerRows(document,state):[],
+        secondDriver:vehicle&&inspector?secondDriverPanel(document):null,
         gunnerTurrets:vehicle&&inspector?document.items?.filter(item=>item.system.kind==="turret"&&item.system.manned===true&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,gunner:game.actors.get((document.system.crew??[]).find(member=>member.role==="gunner"&&member.actorId===item.system.assignedCrew)?.actorId)?.name??"No gunner",people:[{value:"",label:"No gunner",selected:!item.system.assignedCrew},...(document.system.crew??[]).filter(member=>member.role==="gunner").map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))]}))??[]:[],
         safetySeats:document.items?.filter(item=>item.system.kind==="safetySeat"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,harness:item.system.seatHarness,occupant:game.actors.get(item.system.assignedCrew)?.name??"Unassigned",people:(document.system.crew??[]).map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))}))??[],
         ejectionSeats:vehicle&&inspector?document.items?.filter(ejectionSeatItem).map(item=>{
@@ -3028,6 +3032,15 @@ function engineModChangeOffer(actor) {
 function engineModOptions(chosen,engine) {
   const allowed=worldPublications();
   return Object.keys(ENGINE_MODS).filter(value=>chosen.includes(value)||(engineTakesMod(engine,value)&&(!engineModSource(value)||allowed.has(engineModSource(value).publication)))).map(value=>({value,label:ENGINE_MOD_NAMES[value],selected:chosen.includes(value)}));
+}
+export function secondDriverPanel(car) {
+  const items=car.items.contents,unit=secondDriver(items);
+  if(!unit)return null;
+  const crew=car.system.crew??[],name=id=>game.actors.get(id)?.name??"Missing crew",station=secondDriverId(items,crew);
+  const substitute=substituteOf(car.system),held=substitute?.seat==="backup",driver=crew.find(member=>member.role==="driver")?.actorId??"";
+  return {id:unit.id,name:unit.name,working:unit.system.durability.value>0,gunner:station?name(station):"",held,other:substitute&&!held?name(substitute.person):"",
+    person:held?driver:station,canSwitch:!driverSwitch(items,car.system,held?driver:station).refusal,
+    people:crew.filter(member=>member.role==="gunner").map(member=>({value:member.actorId,label:name(member.actorId),selected:member.actorId===station}))};
 }
 export function radarPanel(car) {
   const items=car.items.contents,links=items.filter(radarLink);

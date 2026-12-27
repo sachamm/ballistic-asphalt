@@ -409,6 +409,7 @@ PRESETS.infraredTwinLaser.name = "Infrared twin laser";
 Object.assign(PRESETS.infraredTwinLaser.system,{cost:PRESETS.twinLaser.system.cost * 2,infrared:true});
 PRESETS.atadLaser = {name:"Automatic targeting unit, laser sensors",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:87}}},system:{kind:"atad",sensor:"laser",cost:4000,weight:0,spaces:0,repairClass:"computer",durability:{value:1,max:1}}};
 PRESETS.atadRadar = {name:"Automatic targeting unit, radar sensors",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:87}}},system:{kind:"atad",sensor:"radar",cost:4000,weight:0,spaces:0,repairClass:"computer",durability:{value:1,max:1}}};
+PRESETS.secondDriver = {name:"Second driver position",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"secondDriver",cost:1000,weight:50,spaces:0,durability:{value:1,max:1}}};
 PRESETS.iff = {name:"Friend-or-foe identifier",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"iff",cost:200,weight:0,spaces:0,repairClass:"computer",durability:{value:1,max:1}}};
 // Compendium p. 88: the computer gunner, which fires one weapon or linked set at a target it is given
 // (rules/computer-gunner.mjs). It is lost with the power unit.

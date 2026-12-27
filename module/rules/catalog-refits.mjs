@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // 2035 Catalog pp. 24, 26 and 2036 Update p. 32. The purchased mount's
 // extra labor is not part of its value as installed equipment.
+import {patchCandidate,portPatched,PORT_PATCH,PORT_PATCH_SOURCE} from "./port-patch.mjs";
 import {accessoryRows} from "./combat-accessories.mjs";
 import {MOUNT_BOOK,rotatingGun,storageWeight} from "./vehicle-mounts.mjs";
 import {catalogueKey,roundWeapon} from "./mixed-loads.mjs";
@@ -31,7 +32,7 @@ export function suppressorChange(item,fitted,publications) {
 }
 
 export function catalogFittings(system,items,publications) {
-  const rows=[],built=system.initialized,refits=built&&publications.has(CATALOG);
+  const rows=[],later=[],built=system.initialized,refits=built&&publications.has(CATALOG);
   const cab=system.design.cabExtension??0;
   if(cab)rows.push({name:"Extended pickup cab",note:cab+" cargo spaces converted to interior space."});
   if(!built&&system.design.body==="pickup"&&publications.has("catalog-from-hell-1992")) {
@@ -48,6 +49,8 @@ export function catalogFittings(system,items,publications) {
       rows.push({name,note:"Universal mount · 90° elevation"});
     if(item.type!=="weapon"||data.personal)continue;
     rows.push(...accessoryRows(item,built,publications.has(MOUNT_BOOK)));
+    if(portPatched(data))later.push({id,name,note:"Firing-port cover: other players do not see this port until its first shot.",...(!built?{job:"removePortPatch",action:"Remove firing-port cover"}:{})});
+    else if(publications.has(PORT_PATCH_SOURCE.publication)&&patchCandidate(item))later.push({id,name,job:"fitPortPatch",action:`${data.portPatch?"Replace":"Fit"} firing-port cover ($${PORT_PATCH.cost}, ${PORT_PATCH.weight} lb)`,...(data.portPatch?{note:"Its firing-port cover was blown away."}:{})});
     if(data.sponson)rows.push({id,name,note:"In the "+data.mount+" turret (180°).",...(!built?{job:"unmountSide",action:"Return to fixed mount"}:{})});
     else if(!built&&publications.has(MOUNT_BOOK)&&rotatingGun(data))rows.push({id,name,job:"mountSide",action:"Use "+data.mount+" turret",note:"Fit a side or rear turret on the same facing."});
     if(data.protectedAmmo)rows.push({id,name,note:"Military ammunition protection (+2 DP).",...(!built?{job:"unprotectAmmo",action:"Remove protection"}:{})});
@@ -57,7 +60,7 @@ export function catalogFittings(system,items,publications) {
     else if(publications.has(SILENCER_SOURCE.publication)&&usable(item)&&suppressorPrice(data))
       rows.push({id,name,job:"fitSuppressor",action:`Fit suppressor ($${suppressorPrice(data)} parts)`});
   }
-  return rows;
+  return [...rows,...later];
 }
 
 export function catalogRefit(items,system,order,publications,designFor) {

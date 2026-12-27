@@ -49,6 +49,8 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   configureEjectionSeat: "Ejection seat occupant assignment",
   fireEjectionSeat: "Trigger ejection seat (unabortable 3-phase delay)",
   assignTurretGunner: "Gunner's turret occupant assignment",
+  assignSecondDriver: "Second driver position given to a gunner",
+  switchDriver: "Controls passed between the driver's seat and a second driver position, as a firing action",
   automaticTargeting: "Weapons connected to automatic targeting fire on what comes inside their critical range",
   setIffCode: "Friend-or-foe identifier password",
   switchJammer: "Radar jammer or radio blocker switched on or off as a firing action",
@@ -220,6 +222,8 @@ function classifyPreset(presetId, preset) {
       readyActions = ["computerGunner"];
     } else if (kind === "atad") {
       readyActions = ["automaticTargeting"];
+    } else if (kind === "secondDriver") {
+      readyActions = ["assignSecondDriver", "switchDriver"];
     } else if (kind === "iff") {
       readyActions = ["setIffCode"];
     } else if (kind === "antiTheft") {

@@ -4,6 +4,7 @@ import {assertRefitRequester} from "../rules/refit-access.mjs";
 import {accessoryJobs,accessoryRows} from "../rules/combat-accessories.mjs";
 import {MOUNT_BOOK,mountChange} from "../rules/vehicle-mounts.mjs";
 import {suppressorChange} from "../rules/catalog-refits.mjs";
+import {patchChange} from "../rules/port-patch.mjs";
 import {fittedItems} from "../rules/external-refit.mjs";
 import {gearRefitPlan} from "../rules/gear-refit.mjs";
 import {jobMinutes,maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
@@ -42,6 +43,14 @@ export async function refitGear(actor,order,state,user,roll,designFor,recalculat
     const weapon=actor.items.get(order.itemId),plan=distancePlan(weapon,order,worldPublications());
     await weapon.update({system:plan.patches[0].system});
     return plan.label;
+  }
+  if(!actor.system.initialized&&["fitPortPatch","removePortPatch"].includes(order.job)) {
+    assertRefitRequester(actor,user);
+    if(state.active)throw new Error("Change weapon fittings between encounters.");
+    const weapon=actor.items.get(order.itemId),{portPatch}=patchChange(weapon,order.job,worldPublications());
+    await weapon.update({"system.portPatch":portPatch});
+    if(weapon.system.portPatch!==portPatch)throw new Error("The firing-port cover did not save.");
+    return `${weapon.name}: firing-port cover ${portPatch?"fitted":"removed"}.`;
   }
   if(!actor.system.initialized&&accessoryJobs.includes(order.job)) {
     assertRefitRequester(actor,user);
