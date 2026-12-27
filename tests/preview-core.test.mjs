@@ -507,3 +507,123 @@ test("computeBoundaryGeometryRevision is deterministic and sensitive to token or
     assert.notEqual(computeBoundaryGeometryRevision(variant),revBase,`expected different revision for: ${label}`);
   }
 });
+
+test("pre-review regressions: default snapshot token index strips hidden UUID refs, mixed-visibility participant tokens are cloned/filtered, hidden-only participants are exploratory, microtask cancel+reschedule runs B, and gather errors stay neutral",async()=>{
+  // Finding 1: Default runViewerSafePreview without injected tokenByUuid strips hidden UUID references across obstacles, pushes, participants, and hazards.
+  const visibleToken={id:"vt1",uuid:"Scene.s1.Token.vt1",name:"Coupe",hidden:false,x:60,y:60};
+  const hiddenToken={id:"ht1",uuid:"Scene.s1.Token.ht1",name:"Ghost Truck",hidden:true,x:310,y:410};
+  const hiddenDrawing={id:"hd1",uuid:"Scene.s1.Drawing.hd1",name:"Hidden Mine",hidden:true};
+  const defaultPreview=runViewerSafePreview({
+    snapshot:minimalMoveSnapshot({
+      tokens:[visibleToken,hiddenToken],
+      drawings:[hiddenDrawing],
+      participants:[
+        {uuid:"Actor.coupe",name:"Coupe",speed:15,onFoot:false,remaining:1,tokenUuid:visibleToken.uuid},
+        {uuid:"Actor.ghost",name:"Ghost Truck",speed:60,onFoot:false,remaining:2,tokenUuid:hiddenToken.uuid}
+      ],
+      obstacles:[
+        {tokenUuid:visibleToken.uuid,name:"Coupe",pose:{x:1,y:1,rotation:0},length:1,width:0.5},
+        {tokenUuid:hiddenToken.uuid,name:"Ghost Truck",pose:{x:5,y:5.5,rotation:0},length:1,width:0.5}
+      ],
+      pushes:[
+        {token:hiddenToken.uuid,end:{x:6,y:5.5,rotation:0},path:[]}
+      ],
+      zones:[
+        {drawingId:hiddenDrawing.id,kind:"mine",pose:{x:5,y:5.5,rotation:0},length:1,width:1}
+      ],
+      hazards:[
+        {kind:"pedestrian",name:"Ghost Driver",token:hiddenToken.uuid,x:5,y:5.5},
+        {kind:"field",name:"Hidden Mine",drawingId:hiddenDrawing.id,x:5,y:5.5}
+      ]
+    }),
+    payload:{kind:"straight",distance:1},
+    viewer:PLAYER
+  });
+  assert.equal(defaultPreview.ok,true);
+  const serializedDefault=JSON.stringify(defaultPreview);
+  for(const leaked of ["Ghost Truck","Ghost Driver","Hidden Mine","Scene.s1.Token.ht1","310","410"]) {
+    assert.equal(serializedDefault.includes(leaked),false,`default preview must not leak ${leaked}`);
+  }
+  assert.equal(defaultPreview.snapshot.obstacles.length,1);
+  assert.equal(defaultPreview.snapshot.pushes.length,0);
+  assert.equal(defaultPreview.snapshot.zones.length,0);
+  assert.equal(defaultPreview.snapshot.hazards.length,0);
+  assert.equal(defaultPreview.snapshot.participants.length,1);
+
+  // Finding 2: Mixed-visibility participant retains visible entry while cloning and stripping hidden tokens.
+  const mixedParticipant={uuid:"Actor.team",name:"Mixed Team",speed:15,onFoot:false,remaining:1,tokens:[visibleToken,hiddenToken]};
+  const filteredMixed=filterVisibleParticipants([mixedParticipant],PLAYER);
+  assert.equal(filteredMixed.length,1);
+  assert.equal(filteredMixed[0].name,"Mixed Team");
+  assert.deepEqual(filteredMixed[0].tokens,[visibleToken]);
+  assert.equal(mixedParticipant.tokens.length,2,"original participant object is not mutated");
+  assert.equal(JSON.stringify(filteredMixed).includes("Ghost Truck"),false);
+
+  // Finding 3: Hidden-only participant list behaves identically to participants: [] (exploratory, non-committable) for non-GMs.
+  const emptyListResult=runViewerSafePreview({
+    snapshot:minimalMoveSnapshot({participants:[]}),
+    payload:{kind:"straight",distance:1},
+    viewer:PLAYER
+  });
+  const hiddenOnlyResult=runViewerSafePreview({
+    snapshot:minimalMoveSnapshot({
+      tokens:[hiddenToken],
+      participants:[{uuid:"Actor.ghost",name:"Ghost Truck",speed:60,onFoot:false,remaining:2,tokenUuid:hiddenToken.uuid}]
+    }),
+    payload:{kind:"straight",distance:1},
+    viewer:PLAYER
+  });
+  assert.equal(emptyListResult.exploratory,true);
+  assert.equal(emptyListResult.committable,false);
+  assert.equal(emptyListResult.badge,EXPLORATORY_PREVIEW_BADGE);
+  assert.equal(hiddenOnlyResult.exploratory,true);
+  assert.equal(hiddenOnlyResult.committable,false);
+  assert.equal(hiddenOnlyResult.badge,EXPLORATORY_PREVIEW_BADGE);
+  assert.equal(hiddenOnlyResult.label,emptyListResult.label);
+
+  // Finding 4: Canceling and immediately rescheduling under microtask fallback runs ONLY B.
+  const ran=[];
+  const microScheduler=createPreviewScheduler({
+    onReplan:inputs=>ran.push(inputs.actionInputsKey),
+    raf:null,
+    doc:{hidden:true}
+  });
+  const baseInputs={
+    pointerX:10,
+    pointerY:20,
+    snapshotRevision:1,
+    actionInputsKey:"A",
+    actingTokenUuid:"Scene.s1.Token.a",
+    phaseKey:"1:1",
+    viewerEligibility:"turn"
+  };
+  assert.equal(microScheduler.schedule(baseInputs),true);
+  microScheduler.cancel();
+  assert.equal(microScheduler.schedule({...baseInputs,actionInputsKey:"B"}),true);
+  await new Promise(resolve=>queueMicrotask(()=>queueMicrotask(resolve)));
+  assert.deepEqual(ran,["B"]);
+  assert.equal(microScheduler.pending,false);
+  microScheduler.dispose();
+
+  // Finding 5: Gather-time exception from injected resolver or Region check returns neutral rejection without unfiltered snapshot.
+  const throwingRegion={
+    id:"r-bad",
+    toObject(){throw new Error("Hidden Trap GM-only read error");}
+  };
+  const gatherRejected=runViewerSafePreview({
+    snapshot:minimalMoveSnapshot({
+      tokens:[hiddenToken],
+      terrainRegions:[throwingRegion]
+    }),
+    payload:{kind:"straight",distance:1},
+    viewer:PLAYER
+  });
+  assert.equal(gatherRejected.ok,false);
+  assert.equal(gatherRejected.status,"rejected");
+  assert.equal(gatherRejected.committable,false);
+  assert.equal(gatherRejected.publicMessage,PREVIEW_UNAVAILABLE_PUBLIC_MESSAGE);
+  assert.equal(gatherRejected.snapshot,null);
+  assert.equal("gmDiagnostic" in gatherRejected,false);
+  assert.equal(JSON.stringify(gatherRejected).includes("Hidden Trap"),false);
+  assert.equal(JSON.stringify(gatherRejected).includes("Ghost Truck"),false);
+});

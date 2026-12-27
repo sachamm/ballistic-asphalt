@@ -87,29 +87,53 @@ export function filterVisibleRegions(regions,viewer,options={}) {
   return regions.filter(region=>isRegionVisibleToViewer(region,viewer,options));
 }
 
-export function filterVisibleRoadZones(zones,viewer) {
+export function filterVisibleRoadZones(zones,viewer,{drawingById}={}) {
   if(!Array.isArray(zones))return [];
   if(isViewerGm(viewer))return [...zones];
   return zones.filter(zone=>{
     if(!zone||typeof zone!=="object")return false;
     if(zone.hidden===true||zone.drawingHidden===true||zone.visible===false||zone.viewerVisible===false)return false;
-    if(zone.drawing&&!isDrawingVisibleToViewer(zone.drawing,viewer))return false;
+    if(zone.drawing&&typeof zone.drawing==="object"&&!isDrawingVisibleToViewer(zone.drawing,viewer))return false;
+    if(typeof drawingById==="function") {
+      const id=zone.drawingId??(typeof zone.drawing==="string"?zone.drawing:null);
+      if(id) {
+        const resolved=drawingById(id);
+        if(resolved&&!isDrawingVisibleToViewer(resolved,viewer))return false;
+      }
+    }
     return true;
   });
 }
 
-export function isObstacleVisibleToViewer(obstacle,viewer,{tokenByUuid,availableTo:checkAvailable=availableTo}={}) {
+function isReferencedTokenHidden(ids,viewer,tokenByUuid) {
+  if(typeof tokenByUuid!=="function")return false;
+  for(const id of ids) {
+    if(typeof id!=="string"||!id)continue;
+    const resolved=tokenByUuid(id);
+    if(resolved&&!isTokenVisibleToViewer(resolved,viewer))return true;
+  }
+  return false;
+}
+
+export function isObstacleVisibleToViewer(obstacle,viewer,{tokenByUuid,regionById,availableTo:checkAvailable=availableTo}={}) {
   if(!obstacle||typeof obstacle!=="object")return false;
   if(isViewerGm(viewer))return true;
   if(obstacle.hidden===true||obstacle.visible===false||obstacle.viewerVisible===false)return false;
   if(obstacle.document&&!isTokenVisibleToViewer(obstacle.document,viewer))return false;
   if(obstacle.token&&typeof obstacle.token==="object"&&!isTokenVisibleToViewer(obstacle.token,viewer))return false;
-  if(obstacle.region&&!isRegionVisibleToViewer(obstacle.region,viewer,{availableTo:checkAvailable}))return false;
-  if(typeof tokenByUuid==="function") {
-    const id=obstacle.tokenUuid??obstacle.episode?.token??(typeof obstacle.token==="string"?obstacle.token:null)??obstacle.uuid??null;
-    if(id) {
-      const resolved=tokenByUuid(id);
-      if(resolved&&!isTokenVisibleToViewer(resolved,viewer))return false;
+  if(obstacle.region&&typeof obstacle.region==="object"&&!isRegionVisibleToViewer(obstacle.region,viewer,{availableTo:checkAvailable}))return false;
+  if(isReferencedTokenHidden([
+    obstacle.tokenUuid,
+    obstacle.episode?.token,
+    typeof obstacle.token==="string"?obstacle.token:null,
+    obstacle.uuid,
+    obstacle.tokenId
+  ],viewer,tokenByUuid))return false;
+  if(typeof regionById==="function") {
+    const rid=obstacle.regionId??(typeof obstacle.region==="string"?obstacle.region:null);
+    if(rid) {
+      const resolved=regionById(rid);
+      if(resolved&&!isRegionVisibleToViewer(resolved,viewer,{availableTo:checkAvailable}))return false;
     }
   }
   return true;
@@ -128,20 +152,25 @@ export function filterVisiblePushes(pushes,viewer,{tokenByUuid}={}) {
     if(push.hidden===true||push.viewerVisible===false)return false;
     if(push.other&&!isTokenVisibleToViewer(push.other,viewer))return false;
     if(push.token&&typeof push.token==="object"&&!isTokenVisibleToViewer(push.token,viewer))return false;
-    if(typeof push.token==="string"&&typeof tokenByUuid==="function") {
-      const resolved=tokenByUuid(push.token);
-      if(resolved&&!isTokenVisibleToViewer(resolved,viewer))return false;
-    }
+    if(isReferencedTokenHidden([
+      typeof push.token==="string"?push.token:null,
+      push.tokenUuid,
+      push.uuid
+    ],viewer,tokenByUuid))return false;
     return true;
   });
 }
 
-export function isParticipantVisibleToViewer(participant,viewer,{tokenForParticipant,isHidden}={}) {
+export function isParticipantVisibleToViewer(participant,viewer,{tokenForParticipant,tokenByUuid,isHidden}={}) {
   if(!participant||typeof participant!=="object")return false;
   if(isViewerGm(viewer))return true;
   if(participant.hidden===true||participant.visible===false||participant.viewerVisible===false)return false;
   if(typeof isHidden==="function"&&isHidden(participant))return false;
   if(participant.token&&typeof participant.token==="object"&&!isTokenVisibleToViewer(participant.token,viewer))return false;
+  if(isReferencedTokenHidden([
+    participant.tokenUuid,
+    typeof participant.token==="string"?participant.token:null
+  ],viewer,tokenByUuid))return false;
   if(Array.isArray(participant.tokens)&&participant.tokens.length>0) {
     if(!participant.tokens.some(token=>isTokenVisibleToViewer(token,viewer)))return false;
   }
@@ -156,39 +185,148 @@ export function isParticipantVisibleToViewer(participant,viewer,{tokenForPartici
 
 export function filterVisibleParticipants(participants,viewer,options={}) {
   if(!Array.isArray(participants))return [];
-  return participants.filter(participant=>isParticipantVisibleToViewer(participant,viewer,options));
+  const gm=isViewerGm(viewer);
+  const kept=[];
+  for(const participant of participants) {
+    if(!isParticipantVisibleToViewer(participant,viewer,options))continue;
+    if(!gm&&Array.isArray(participant.tokens)) {
+      kept.push({...participant,tokens:filterVisibleTokens(participant.tokens,viewer)});
+    } else {
+      kept.push(participant);
+    }
+  }
+  return kept;
 }
 
 function isHazardVisibleToViewer(hazard,viewer,options={}) {
   if(!hazard||typeof hazard!=="object")return false;
   if(isViewerGm(viewer))return true;
   if(hazard.hidden===true||hazard.visible===false||hazard.viewerVisible===false)return false;
-  if(hazard.drawing&&!isDrawingVisibleToViewer(hazard.drawing,viewer))return false;
+  if(hazard.drawing&&typeof hazard.drawing==="object"&&!isDrawingVisibleToViewer(hazard.drawing,viewer))return false;
   if(hazard.token&&typeof hazard.token==="object"&&!isTokenVisibleToViewer(hazard.token,viewer))return false;
   if(hazard.pedestrian&&typeof hazard.pedestrian==="object"&&!isTokenVisibleToViewer(hazard.pedestrian,viewer))return false;
-  if(hazard.region&&!isRegionVisibleToViewer(hazard.region,viewer,options))return false;
+  if(hazard.region&&typeof hazard.region==="object"&&!isRegionVisibleToViewer(hazard.region,viewer,options))return false;
+  if(isReferencedTokenHidden([
+    hazard.tokenUuid,
+    typeof hazard.token==="string"?hazard.token:null,
+    typeof hazard.pedestrian==="string"?hazard.pedestrian:null,
+    hazard.uuid
+  ],viewer,options.tokenByUuid))return false;
+  if(typeof options.drawingById==="function") {
+    const did=hazard.drawingId??(typeof hazard.drawing==="string"?hazard.drawing:null);
+    if(did) {
+      const resolved=options.drawingById(did);
+      if(resolved&&!isDrawingVisibleToViewer(resolved,viewer))return false;
+    }
+  }
+  if(typeof options.regionById==="function") {
+    const rid=hazard.regionId??(typeof hazard.region==="string"?hazard.region:null);
+    if(rid) {
+      const resolved=options.regionById(rid);
+      if(resolved&&!isRegionVisibleToViewer(resolved,viewer,options))return false;
+    }
+  }
   return true;
 }
 
-// Gather-time snapshot filter: returns a shallow clone where every token,
-// drawing, road zone, region, obstacle, participant, push, and hazard list
-// contains only entries visible to the viewer.
+function indexSnapshotEntities(snapshot) {
+  const tokenMap=new Map(),drawingMap=new Map(),regionMap=new Map();
+  const addToken=token=>{
+    if(!token||typeof token!=="object")return;
+    if(typeof token.uuid==="string"&&token.uuid)tokenMap.set(token.uuid,token);
+    if(typeof token.id==="string"&&token.id)tokenMap.set(token.id,token);
+  };
+  const addDrawing=drawing=>{
+    if(!drawing||typeof drawing!=="object")return;
+    if(typeof drawing.uuid==="string"&&drawing.uuid)drawingMap.set(drawing.uuid,drawing);
+    if(typeof drawing.id==="string"&&drawing.id)drawingMap.set(drawing.id,drawing);
+  };
+  const addRegion=region=>{
+    if(!region||typeof region!=="object")return;
+    const target=region.region&&typeof region.region==="object"?region.region:region;
+    if(typeof target.uuid==="string"&&target.uuid)regionMap.set(target.uuid,target);
+    if(typeof target.id==="string"&&target.id)regionMap.set(target.id,target);
+  };
+  if(Array.isArray(snapshot.tokens))for(const token of snapshot.tokens)addToken(token);
+  if(Array.isArray(snapshot.participants)) {
+    for(const participant of snapshot.participants) {
+      if(participant?.token&&typeof participant.token==="object")addToken(participant.token);
+      if(Array.isArray(participant?.tokens))for(const token of participant.tokens)addToken(token);
+    }
+  }
+  for(const list of [snapshot.obstacles,snapshot.movementObstacles]) {
+    if(!Array.isArray(list))continue;
+    for(const obstacle of list) {
+      if(obstacle?.document)addToken(obstacle.document);
+      if(obstacle?.token&&typeof obstacle.token==="object")addToken(obstacle.token);
+      if(obstacle?.region&&typeof obstacle.region==="object")addRegion(obstacle.region);
+    }
+  }
+  if(Array.isArray(snapshot.drawings))for(const drawing of snapshot.drawings)addDrawing(drawing);
+  for(const list of [snapshot.zones,snapshot.roadZones]) {
+    if(!Array.isArray(list))continue;
+    for(const zone of list)if(zone?.drawing&&typeof zone.drawing==="object")addDrawing(zone.drawing);
+  }
+  for(const list of [snapshot.regions,snapshot.terrainRegions]) {
+    if(!Array.isArray(list))continue;
+    for(const region of list)addRegion(region);
+  }
+  return {tokenMap,drawingMap,regionMap};
+}
+
+// Gather-time snapshot filter: builds a visibility index from the original
+// snapshot before filtering, supplements it with any injected resolvers, and
+// returns a shallow clone where every token, drawing, road zone, region,
+// obstacle, participant, push, and hazard list contains only viewer-visible data.
 export function filterPreviewSnapshot(snapshot,viewer,options={}) {
   if(!snapshot||typeof snapshot!=="object")return {};
+  const {tokenMap,drawingMap,regionMap}=indexSnapshotEntities(snapshot);
+  const injectedTokenByUuid=typeof options.tokenByUuid==="function"?options.tokenByUuid:null;
+  const tokenByUuid=id=>{
+    const fromSnapshot=tokenMap.get(id)??null;
+    const fromInjected=injectedTokenByUuid?injectedTokenByUuid(id):null;
+    if(fromSnapshot&&!isTokenVisibleToViewer(fromSnapshot,viewer))return fromSnapshot;
+    if(fromInjected&&!isTokenVisibleToViewer(fromInjected,viewer))return fromInjected;
+    return fromInjected??fromSnapshot;
+  };
+  const injectedDrawingById=typeof options.drawingById==="function"?options.drawingById:null;
+  const drawingById=id=>{
+    const fromSnapshot=drawingMap.get(id)??null;
+    const fromInjected=injectedDrawingById?injectedDrawingById(id):null;
+    if(fromSnapshot&&!isDrawingVisibleToViewer(fromSnapshot,viewer))return fromSnapshot;
+    if(fromInjected&&!isDrawingVisibleToViewer(fromInjected,viewer))return fromInjected;
+    return fromInjected??fromSnapshot;
+  };
+  const injectedRegionById=typeof options.regionById==="function"?options.regionById:null;
+  const regionById=id=>{
+    const fromSnapshot=regionMap.get(id)??null;
+    const fromInjected=injectedRegionById?injectedRegionById(id):null;
+    if(fromSnapshot&&!isRegionVisibleToViewer(fromSnapshot,viewer,options))return fromSnapshot;
+    if(fromInjected&&!isRegionVisibleToViewer(fromInjected,viewer,options))return fromInjected;
+    return fromInjected??fromSnapshot;
+  };
+  const mergedOptions={...options,tokenByUuid,drawingById,regionById};
   const next={...snapshot};
   if(Array.isArray(snapshot.tokens))next.tokens=filterVisibleTokens(snapshot.tokens,viewer);
   if(Array.isArray(snapshot.drawings))next.drawings=filterVisibleDrawings(snapshot.drawings,viewer);
-  if(Array.isArray(snapshot.zones))next.zones=filterVisibleRoadZones(snapshot.zones,viewer);
-  if(Array.isArray(snapshot.roadZones))next.roadZones=filterVisibleRoadZones(snapshot.roadZones,viewer);
-  if(Array.isArray(snapshot.terrainRegions))next.terrainRegions=filterVisibleRegions(snapshot.terrainRegions,viewer,options);
-  if(Array.isArray(snapshot.regions))next.regions=filterVisibleRegions(snapshot.regions,viewer,options);
-  if(Array.isArray(snapshot.obstacles))next.obstacles=filterVisibleMovementObstacles(snapshot.obstacles,viewer,options);
-  if(Array.isArray(snapshot.movementObstacles))next.movementObstacles=filterVisibleMovementObstacles(snapshot.movementObstacles,viewer,options);
-  if(Array.isArray(snapshot.participants))next.participants=filterVisibleParticipants(snapshot.participants,viewer,options);
-  if(Array.isArray(snapshot.pushes))next.pushes=filterVisiblePushes(snapshot.pushes,viewer,options);
-  if(Array.isArray(snapshot.hazards))next.hazards=snapshot.hazards.filter(hazard=>isHazardVisibleToViewer(hazard,viewer,options));
+  if(Array.isArray(snapshot.zones))next.zones=filterVisibleRoadZones(snapshot.zones,viewer,mergedOptions);
+  if(Array.isArray(snapshot.roadZones))next.roadZones=filterVisibleRoadZones(snapshot.roadZones,viewer,mergedOptions);
+  if(Array.isArray(snapshot.terrainRegions))next.terrainRegions=filterVisibleRegions(snapshot.terrainRegions,viewer,mergedOptions);
+  if(Array.isArray(snapshot.regions))next.regions=filterVisibleRegions(snapshot.regions,viewer,mergedOptions);
+  if(Array.isArray(snapshot.obstacles))next.obstacles=filterVisibleMovementObstacles(snapshot.obstacles,viewer,mergedOptions);
+  if(Array.isArray(snapshot.movementObstacles))next.movementObstacles=filterVisibleMovementObstacles(snapshot.movementObstacles,viewer,mergedOptions);
+  if(Array.isArray(snapshot.participants))next.participants=filterVisibleParticipants(snapshot.participants,viewer,mergedOptions);
+  if(Array.isArray(snapshot.pushes))next.pushes=filterVisiblePushes(snapshot.pushes,viewer,mergedOptions);
+  if(Array.isArray(snapshot.hazards))next.hazards=snapshot.hazards.filter(hazard=>isHazardVisibleToViewer(hazard,viewer,mergedOptions));
   if(Array.isArray(snapshot.pedestrians)) {
-    next.pedestrians=snapshot.pedestrians.filter(entry=>typeof entry==="object"&&entry!==null?isTokenVisibleToViewer(entry.token??entry,viewer):true);
+    next.pedestrians=snapshot.pedestrians.filter(entry=>{
+      if(typeof entry==="string")return !isReferencedTokenHidden([entry],viewer,tokenByUuid);
+      if(typeof entry==="object"&&entry!==null) {
+        if(!isTokenVisibleToViewer(entry.token&&typeof entry.token==="object"?entry.token:entry,viewer))return false;
+        return !isReferencedTokenHidden([entry.tokenUuid,typeof entry.token==="string"?entry.token:null,entry.uuid],viewer,tokenByUuid);
+      }
+      return true;
+    });
   }
   return next;
 }
@@ -215,15 +353,18 @@ export function isExploratoryPreview({snapshot,exploratory,viewerEligibility}={}
 
 // Viewer-safe preview entrypoint. Non-GM viewers NEVER call rawPreviewMove;
 // they always run pure/injected planMove over a gather-time filtered snapshot.
-// Exploratory mode (participants: [] or exploratory: true) returns the
-// explicit non-committable badge.
+// Exploratory mode is derived after filtering (preserving explicit overrides)
+// so empty and hidden-only participant lists are indistinguishable and return
+// the explicit non-committable badge.
 export function runViewerSafePreview({snapshot,payload,viewer=null,exploratory,viewerEligibility,planMove=planVehicleMove,rawPreviewMove=null,useRawPreviewMove=false,filterOptions={}}={}) {
-  const exploratoryMode=isExploratoryPreview({snapshot,exploratory,viewerEligibility});
-  const badge=exploratoryMode?EXPLORATORY_PREVIEW_BADGE:"";
-  const filtered=filterPreviewSnapshot(snapshot,viewer,filterOptions);
-  const safeSnapshot=exploratoryMode?{...filtered,participants:[]}:filtered;
   const gm=isViewerGm(viewer);
+  let exploratoryMode=exploratory===true||viewerEligibility==="exploratory";
+  let safeSnapshot=null;
   try {
+    const filtered=filterPreviewSnapshot(snapshot,viewer,filterOptions);
+    exploratoryMode=isExploratoryPreview({snapshot:filtered,exploratory,viewerEligibility});
+    const badge=exploratoryMode?EXPLORATORY_PREVIEW_BADGE:"";
+    safeSnapshot=exploratoryMode?{...filtered,participants:[]}:filtered;
     const plan=gm&&useRawPreviewMove===true&&typeof rawPreviewMove==="function"
       ?rawPreviewMove(safeSnapshot,payload)
       :planMove(safeSnapshot,payload);
@@ -238,6 +379,7 @@ export function runViewerSafePreview({snapshot,payload,viewer=null,exploratory,v
       snapshot:safeSnapshot
     };
   } catch(error) {
+    const badge=exploratoryMode?EXPLORATORY_PREVIEW_BADGE:"";
     const publicMessage=formatPreviewPublicMessage(error);
     return {
       ok:false,
@@ -289,14 +431,14 @@ export class PreviewScheduler {
     this._generation=0;
     this._rafId=null;
     this._timerId=null;
-    this._microtaskQueued=false;
+    this._microtaskGeneration=null;
     this._lastCommittedKey=null;
     this._pendingInputs=null;
     this._pendingKey=null;
     this._forcePending=false;
   }
   get disposed(){return this._disposed;}
-  get pending(){return this._timerId!==null||this._rafId!==null||this._microtaskQueued;}
+  get pending(){return this._timerId!==null||this._rafId!==null||this._microtaskGeneration!==null;}
   get hasTimer(){return this._timerId!==null;}
   get hasRaf(){return this._rafId!==null;}
   get lastKey(){return this._lastCommittedKey;}
@@ -323,7 +465,7 @@ export class PreviewScheduler {
     }
   }
   _enqueueRaf() {
-    if(this._disposed||this._rafId!==null||this._microtaskQueued)return;
+    if(this._disposed||this._rafId!==null||this._microtaskGeneration===this._generation)return;
     const generation=this._generation;
     const raf=this._resolveRaf();
     const useRaf=typeof raf==="function"&&this._resolveDoc()?.hidden!==true;
@@ -333,9 +475,9 @@ export class PreviewScheduler {
         this._flush(generation);
       });
     } else {
-      this._microtaskQueued=true;
+      this._microtaskGeneration=generation;
       queueMicrotask(()=>{
-        this._microtaskQueued=false;
+        if(this._microtaskGeneration===generation)this._microtaskGeneration=null;
         this._flush(generation);
       });
     }
@@ -364,6 +506,7 @@ export class PreviewScheduler {
     if(debounce!==false&&debounce!==null&&debounce!==undefined) {
       const delay=typeof debounce==="number"&&Number.isFinite(debounce)&&debounce>=0?debounce:this._debounceMs;
       this._generation++;
+      this._microtaskGeneration=null;
       const generation=this._generation;
       this._clearTimer();
       this._clearRaf();
@@ -381,6 +524,7 @@ export class PreviewScheduler {
     }
     if(this._timerId!==null) {
       this._generation++;
+      this._microtaskGeneration=null;
       this._clearTimer();
     }
     this._enqueueRaf();
@@ -397,6 +541,7 @@ export class PreviewScheduler {
 
   cancel() {
     this._generation++;
+    this._microtaskGeneration=null;
     this._clearTimer();
     this._clearRaf();
     this._pendingInputs=null;
