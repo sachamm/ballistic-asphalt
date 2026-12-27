@@ -80,7 +80,7 @@ import {
   deluxeSixWheelsAllowed,deluxeTrikeChassisRefusal,deluxeTrikeSideWeaponRefusal,deluxeWeaponMaxDp
 } from "./deluxe/construction-light.mjs";
 import {
-  DELUXE_TRUCK_TIRES,deluxeBusMaxTurrets,deluxeTruckTire,isDeluxeTruckPlant,isDeluxeTruckTire
+  DELUXE_TRUCK_TIRES,deluxeBusMaxTurrets,deluxeTruckTire,isDeluxeHelicopterPlant,isDeluxeTruckPlant,isDeluxeTruckTire
 } from "./deluxe/construction-heavy.mjs";
 
 export function weaponEffectiveMaxDp(itemOrData,{ruleset=CLASSIC_RULESET}={}) {
@@ -794,14 +794,14 @@ function vehicleConstruction({ ruleset = CLASSIC_RULESET, lowTech = false, secon
     }
     if(!deluxeArmorTypeAllowed(armorType))errors.push(`Armor type "${armorType}" is not available in Original (Deluxe 1985).`);
     if(metalPoints>0)errors.push("Metal armor is not available in Original (Deluxe 1985).");
-    const deluxePlantAllowed=p=>!oversized?(!isGasEngine(p)&&deluxeLightPlantAllowed(p,body)):(!isGasEngine(p)&&isDeluxeTruckPlant(p));
+    const deluxePlantAllowed=p=>(grasshopper&&isDeluxeHelicopterPlant(p))||(!oversized?(!isGasEngine(p)&&deluxeLightPlantAllowed(p,body)):(!isGasEngine(p)&&isDeluxeTruckPlant(p)));
     const checkedPlants=new Set();
     const checkDeluxePlant=p=>{
       if(!p||checkedPlants.has(p))return;
       checkedPlants.add(p);
       if(!deluxePlantAllowed(p))errors.push(`Power plant "${p}" is not available in Original (Deluxe 1985).`);
     };
-    if(!carTrailer&&!(grasshopper&&heliPlant))checkDeluxePlant(plant);
+    if(!carTrailer)checkDeluxePlant(plant);
     if(!carTrailer)checkDeluxePlant(secondPlantRunning);
     if(truckTires) {
       const truckTireErrors=new Set();

@@ -199,6 +199,12 @@ test("Deluxe review regressions", () => {
   assert.equal(dc({body: "van", plant: "car3", tire: "solid", items: [resCar5]}).valid, false);
   assert.equal(dc({body: "van", plant: "car3", tire: "solid", secondPlantRunning: "car5"}).valid, false);
   assert.throws(() => partPurchaseQuote(resCar5, {design: {body: "van", plant: "car3", armorType: "plastic"}, ...D}), NOT_DELUXE);
+  const heliQ = partPurchaseQuote({type: "component", system: {kind: "plant", plant: "heliStandard"}}, {design: {body: "heliStandard", plant: "heliStandard", armorType: "plastic"}, ...D});
+  assert.deepEqual([heliQ.base, heliQ.weight], [20000, 3500]);
+  const ghQ = partPurchaseQuote({type: "component", system: {kind: "plant", plant: "heliMini"}}, {design: {body: "midsize", plant: "heliMini", grasshopper: true, armorType: "plastic"}, ...D});
+  assert.deepEqual([ghQ.base, ghQ.weight], [10000, 2500]);
+  assert.throws(() => partPurchaseQuote({type: "component", system: {kind: "plant", plant: "car5"}}, {design: {body: "midsize", plant: "car3", armorType: "plastic"}, ...D}), NOT_DELUXE);
+  assert.throws(() => partPurchaseQuote({type: "component", system: {kind: "plant", plant: "gasSmall"}}, {design: {body: "midsize", plant: "car3", armorType: "plastic"}, ...D}), NOT_DELUXE);
   for (const armorType of [undefined, ""]) {
     const wgItem = {id: "wg", type: "component", system: {kind: "wheelguard", guardCorner: "rear-left", guardConfigured: true, ...(armorType !== undefined ? {armorType} : {}), guardArmor: {value: 5, max: 5}, guardMetal: {value: 0, max: 0}, durability: {value: 1, max: 1}}};
     const b = dc({...MID, armorType: "fireproof"}), w = dc({...MID, armorType: "fireproof", items: [wgItem]});

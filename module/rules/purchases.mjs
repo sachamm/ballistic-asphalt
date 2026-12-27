@@ -32,7 +32,8 @@ import {boostedPlantCost,cellsPlant,highOutputPlant} from "./plant-boosters.mjs"
 import {fuelTank,gasEngine,gasEngineSize,gasEngineSource,isGasEngine,isTruckEngine,TRUCK_ENGINE_NAMES} from "./gasoline.mjs";
 import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
 import {deluxeAccessoryRefusal,deluxeAeroCostWeight,deluxeAeroRefusal,deluxeArmorTypeAllowed,deluxeCarTireAllowed,deluxeLightPlantAllowed,deluxeRetractableWheelguardSpec} from "./deluxe/construction-light.mjs";
-import {deluxeTruckTire,isDeluxeTruckPlant,isDeluxeTruckTire} from "./deluxe/construction-heavy.mjs";
+import {HELICOPTER_PLANTS,isHelicopterBody,isHelicopterPlant} from "./helicopters.mjs";
+import {deluxeTruckTire,isDeluxeHelicopterPlant,isDeluxeTruckPlant,isDeluxeTruckTire} from "./deluxe/construction-heavy.mjs";
 
 const roundCurrency=value=>Math.round(value*100)/100;
 const activePlan=plan=>plan&&plan.recorded!==false?plan:null;
@@ -580,6 +581,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     return {category:kind,base,ammunition:0,surcharge:0,total:base,originalMatch:false,weight:data.weight,installDifficulty:"easy",batchSize:1,installSupported:true};
   }
   const body=choice(design?.body,Object.keys(BODIES),"body");
+  const deluxePlantOk=plantName=>isHelicopterBody(body)?isDeluxeHelicopterPlant(plantName):design?.grasshopper&&isDeluxeHelicopterPlant(plantName)?true:isOversizedBody(body)?(!isGasEngine(plantName)&&isDeluxeTruckPlant(plantName)):(!isGasEngine(plantName)&&deluxeLightPlantAllowed(plantName,body));
   const armorType=choice(design.armorType??"plastic",Object.keys(ARMOR),"armor type");
   const cycle=body.startsWith("cycle"),trike=body.startsWith("trike"),small=cycle||trike;
   const [,,,,,armorCost,armorWeight]=designBody(design);
@@ -662,8 +664,8 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
   } else if(kind==="plant") {
     if(isCarTrailer(body)||isSemiTrailer(body))throw new Error("A trailer has no power plant.");
     const named=data.plant||data.gas?.engine||design.plant;
-    const oversized=isOversizedBody(body);
-    if(deluxe&&(isGasEngine(named)||!(oversized?isDeluxeTruckPlant(named):deluxeLightPlantAllowed(named,body))))throw new Error(`Power plant "${named}" is not available in Original (Deluxe 1985).`);
+    const oversized=isOversizedBody(body),heli=isHelicopterBody(body);
+    if(deluxe&&!deluxePlantOk(named))throw new Error(`Power plant "${named}" is not available in Original (Deluxe 1985).`);
     if(isTractorBody(body)&&!isTractorPlant(named))throw new Error(TRACTOR_NEEDS_BIG_PLANT);
     if(isGasEngine(named)) {
       // A combustion engine fits any vehicle whose design passes with it (Compendium 1990 p. 52; issue #28): a
@@ -673,6 +675,11 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
       if(engine.errors.length)throw new Error(engine.errors.join(" "));
       base=roundCurrency(engine.cost);
       weight=roundCurrency(engine.weight);
+    } else if(heli||(design?.grasshopper&&isHelicopterPlant(named))) {
+      const plantKey=choice(named,Object.keys(HELICOPTER_PLANTS),"helicopter power plant");
+      const [plantCost,plantWeight]=HELICOPTER_PLANTS[plantKey];
+      base=roundCurrency(plantCost);
+      weight=roundCurrency(plantWeight);
     } else {
       // A bus or ten-wheel truck takes a truck plant, which has no plant options (Compendium 1990 p. 61).
       const plantKey=choice(named,Object.keys(oversized?TRUCK_PLANTS:PLANTS),oversized?"truck plant":"power plant");
@@ -713,7 +720,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
       installSupported:true
     };
   } else {
-    if(deluxe&&kind==="reservePlant"&&data.plantType&&(isGasEngine(data.plantType)||!(isOversizedBody(body)?isDeluxeTruckPlant(data.plantType):deluxeLightPlantAllowed(data.plantType,body))))throw new Error(`Power plant "${data.plantType}" is not available in Original (Deluxe 1985).`);
+    if(deluxe&&kind==="reservePlant"&&data.plantType&&!deluxePlantOk(data.plantType))throw new Error(`Power plant "${data.plantType}" is not available in Original (Deluxe 1985).`);
     if(kind==="safetySeat"&&cycle)throw new Error("Cycles cannot carry safety seats.");
     if(kind==="ejectionSeat"){const refusal=ejectionSeatBodyRefusal(body,Boolean(data.onSidecar));if(refusal)throw new Error(refusal);}
     if(kind==="cycleBlades"&&!cycle)throw new Error("Cycle blades can only be installed on cycles.");
