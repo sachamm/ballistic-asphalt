@@ -76,11 +76,11 @@ import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
 import {
   DELUXE_CAR_BODIES,DELUXE_POWER_UNITS,deluxeAccessoryRefusal,deluxeAeroCostWeight,deluxeAeroRefusal,
   deluxeArmorTypeAllowed,deluxeAxleMismatch,deluxeBuiltHandlingClass,deluxeCarTireAllowed,deluxeCarTireProfile,
-  deluxeLightPlantAllowed,deluxePlantTopSpeed,deluxeRocketPlatformAllowed,deluxeSixWheelsAllowed,
-  deluxeTrikeChassisRefusal,deluxeTrikeSideWeaponRefusal,deluxeWeaponMaxDp
+  deluxeLightPlantAllowed,deluxePlantTopSpeed,deluxeRetractableWheelguardSpec,deluxeRocketPlatformAllowed,
+  deluxeSixWheelsAllowed,deluxeTrikeChassisRefusal,deluxeTrikeSideWeaponRefusal,deluxeWeaponMaxDp
 } from "./deluxe/construction-light.mjs";
 import {
-  DELUXE_TRUCK_TIRES,deluxeBusMaxTurrets,deluxeTruckTire,isDeluxeTruckTire
+  DELUXE_TRUCK_TIRES,deluxeBusMaxTurrets,deluxeTruckTire,isDeluxeTruckPlant,isDeluxeTruckTire
 } from "./deluxe/construction-heavy.mjs";
 
 export function weaponEffectiveMaxDp(itemOrData,{ruleset=CLASSIC_RULESET}={}) {
@@ -697,8 +697,13 @@ function vehicleConstruction({ ruleset = CLASSIC_RULESET, lowTech = false, secon
       if (!avail.available) guardErrors.push(`${item.name ?? data.kind} is not available in a low-tech campaign.`);
       else if (avail.costMultiplier > 1) rarityExtraCost = (nonnegative(data.cost ?? 0, "Equipment cost") + primaryAmmoCost) * (avail.costMultiplier - 1);
     }
-    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + decoyWeight + spikeWeight + coat.weight + bladeWeight + cageWeight + shockWeight + aeroWeight + guard.weight + primaryAmmoWeight + frozenBodyWeight(data)) * count;
-    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + rarityExtraCost + ramCost + decoyCost + spikeCost + coat.cost + bladeCost + cageCost + brakeCost + shockCost + aeroCost + guard.cost + primaryAmmoCost) * count;
+    const deluxeActuator = deluxe && data.kind === "guardActuator" && data.location !== "cargo"
+      ? deluxeRetractableWheelguardSpec(body, Array.isArray(data.guardMembers) ? Math.max(1, data.guardMembers.length) : 1)
+      : null;
+    const itemWeightBase = deluxeActuator?.allowed ? deluxeActuator.weight : nonnegative(data.weight ?? 0, "Equipment weight");
+    const itemCostBase = deluxeActuator?.allowed ? deluxeActuator.cost : nonnegative(data.cost ?? 0, "Equipment cost");
+    weight += (itemWeightBase + ramWeight + decoyWeight + spikeWeight + coat.weight + bladeWeight + cageWeight + shockWeight + aeroWeight + guard.weight + primaryAmmoWeight + frozenBodyWeight(data)) * count;
+    cost += (itemCostBase + rarityExtraCost + ramCost + decoyCost + spikeCost + coat.cost + bladeCost + cageCost + brakeCost + shockCost + aeroCost + guard.cost + primaryAmmoCost) * count;
     const cover = item.type==="weapon" ? installedCover(data) : {cost:0,weight:0,space:0};
     cost += cover.cost * count;
     fittedGearCost += cover.cost * count;
@@ -708,7 +713,9 @@ function vehicleConstruction({ ruleset = CLASSIC_RULESET, lowTech = false, secon
       ? 0
       : lowTechMount?.kind === "articulatedMount" && data.personal
         ? mountedHandWeaponSpaces("articulatedMount", data.ge ?? 0)
-        : data.kind==="convertibleTop"&&data.location!=="cargo"?convertibleSpaces(body,spaces):nonnegative(data.spaces ?? 0, "Equipment space");
+        : deluxeActuator?.allowed
+          ? deluxeActuator.spaces
+          : data.kind==="convertibleTop"&&data.location!=="cargo"?convertibleSpaces(body,spaces):nonnegative(data.spaces ?? 0, "Equipment space");
     const space = (cover.space + baseItemSpace) * count;
     // Cargo hung on a cargo rack is outside the body: the rack has its own eight spaces.
     if (data.location === "cargo") { if (!onRack(item) && !inCarrier(item)) cargoUsed += space; }
@@ -789,6 +796,10 @@ function vehicleConstruction({ ruleset = CLASSIC_RULESET, lowTech = false, secon
     if(metalPoints>0)errors.push("Metal armor is not available in Original (Deluxe 1985).");
     if(!carTrailer&&!oversized&&!(grasshopper&&heliPlant)) {
       if(isGasEngine(plant)||!deluxeLightPlantAllowed(plant,body)) {
+        errors.push(`Power plant "${plant}" is not available in Original (Deluxe 1985).`);
+      }
+    } else if(oversized) {
+      if(isGasEngine(plant)||!isDeluxeTruckPlant(plant)) {
         errors.push(`Power plant "${plant}" is not available in Original (Deluxe 1985).`);
       }
     }
@@ -1775,7 +1786,7 @@ function helicopterConstruction({
       continue;
     }
     if (rocketPlatform(data)) {
-      if (cap > bodyPlatformCapacity(body) || usedOnMount > cap) errors.push("Rocket platform capacity exceeded for this helicopter.");
+      if (cap > bodyPlatformCapacity(body, {ruleset}) || usedOnMount > cap) errors.push("Rocket platform capacity exceeded for this helicopter.");
       if (items.some(item => item.type === "weapon" && (item.system ?? item).mount === place && (item.system ?? item).location !== "cargo" && !podded(item) && !platformRocket(item))) {
         errors.push("A rocket platform holds only rockets that are fired once.");
       }

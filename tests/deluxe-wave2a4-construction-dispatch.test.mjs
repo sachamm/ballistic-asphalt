@@ -242,4 +242,26 @@ test("Deluxe purchase and construction reject prohibited tire options, aero armo
   const audit = auditEquipmentPresets({}, {badPersonal});
   assert.equal(audit.ok, false);
   assert.deepEqual(audit.invalidGateEntries, ["personal:badPersonal"]);
+
+  // Deluxe retractable wheelguard actuator charges per guard ($250 / 50 lb / 1 sp each -> $500 / 100 lb / 2 sp for 2 guards).
+  const g1 = {id: "g1", type: "component", system: {...structuredClone(PRESETS.wheelguard.system), guardCorner: "rear-left", guardConfigured: true, guardArmor: {value: 5, max: 5}, guardMetal: {value: 0, max: 0}}};
+  const g2 = {id: "g2", type: "component", system: {...structuredClone(PRESETS.wheelguard.system), guardCorner: "rear-right", guardConfigured: true, guardArmor: {value: 5, max: 5}, guardMetal: {value: 0, max: 0}}};
+  const act = {id: "a1", type: "component", system: {...structuredClone(PRESETS.guardActuator.system), guardMembers: ["g1", "g2"]}};
+  const cBase = construction({body: "midsize", plant: "car3", tire: "resistant", items: [g1, g2]});
+  const cAct = construction({body: "midsize", plant: "car3", tire: "resistant", items: [g1, g2, act]});
+  assert.deepEqual([cAct.cost - cBase.cost, cAct.weight - cBase.weight, cAct.usedSpaces - cBase.usedSpaces], [250, 50, 1]);
+  const dBase = construction({body: "midsize", plant: "car3", tire: "resistant", items: [g1, g2], ruleset: DELUXE_RULESET});
+  const dAct = construction({body: "midsize", plant: "car3", tire: "resistant", items: [g1, g2, act], ruleset: DELUXE_RULESET});
+  assert.equal(dAct.valid, true, dAct.errors.join("; "));
+  assert.deepEqual([dAct.cost - dBase.cost, dAct.weight - dBase.weight, dAct.usedSpaces - dBase.usedSpaces], [500, 100, 2]);
+
+  // Deluxe oversized vehicles reject combustion engines.
+  const tank = {id: "t1", type: "component", system: {kind: "fuelTank", gas: {tank: "economy", gallons: 10}, durability: {value: 1, max: 1}}};
+  const gasBus = construction({body: "minibus", plant: "truckGasSmall", tire: "standard", wheels: 10, items: [tank], ruleset: DELUXE_RULESET});
+  assert.equal(gasBus.valid, false);
+  assert.ok(gasBus.errors.some(e => e.includes("not available in Original (Deluxe 1985)")));
+
+  // Deluxe helicopters reject rocket platforms (vans and oversized land vehicles only).
+  const heliPlat = construction({body: "heliStandard", plant: "heliStandard", ruleset: DELUXE_RULESET, items: [PRESETS.deluxeRocketPlatform]});
+  assert.equal(heliPlat.valid, false);
 });
