@@ -12384,9 +12384,17 @@ Source: Compendium, second edition (1990), p. 85. Each number was read from the 
   build error. The two hubs of a wheel may carry different points. A cloud that surrounds the wheel meets the
   first hub that still has armor.
 
+**Metal hubs, added December 26, 2026.** The page has hubs match the vehicle's armor as wheel shrouds do, and shrouds may
+be metal (p. 87).
+- *Decided under the same standing instruction.* A hub is all plastic or all metal. A metal one needs metal armor
+  somewhere on the vehicle, and takes its finish's price factor and metal's weight factor. The 40 lb limit then
+  allows two points.
+- Its metal stops damage and wears away as a vehicle's metal armor does. It is repaired at metal's price. Changing the
+  metal finish needs it taken off first; changing the plastic type does not.
+- Changing a hub between plastic and metal is a new hub at full price.
+
 **Not built.**
 - Hubs on a trike's single wheel and on sidecars.
-- Metal hub armor.
 - Dummy hubs and dummy wheel shrouds (p. 86) were added later: see "Decoy wheel shrouds and hubs" below.
 
 Saved worlds are unchanged: a hub is a new item kind, and a tire hit on a vehicle without one is worked out and
@@ -16914,6 +16922,66 @@ Both act on radar sweeps, on the lock of a radar-guided missile, and on automati
   thrown grenades aim at the ground and are not affected.
 
 Tests: `tests/radar-hiding.test.mjs`.
+
+## Turret for a targeting laser (Compendium, second edition, 1990, p. 85; issue #27)
+
+Presets `laserTurret` ($750, 75 lb, 1 space) and `laserPopup` ($1,750, 150 lb, 1 space). Each holds one targeting laser
+and nothing that takes space. It fits a car of any size, or a sidecar, that has no other turret. "Targeting-laser
+turret" is our name for the page's smallest turret. Rules are in `module/rules/turrets.mjs` and
+`module/rules/sidecar-turrets.mjs`; the page was read from its image.
+
+**Decisions.** *Decided December 26, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+- "Any car" is every body a driver steers on four or more wheels short of the oversized ones, a subcompact included.
+  Cycles, trikes, trailers, buses, trucks and craft are refused.
+- On a car it turns, is raised and is aimed at as any turret. On a sidecar it covers the half-circle a turret sidecar
+  covers, and only while the sidecar is attached.
+- A pop-up one must be up before its laser is fired.
+
+**Not built.** Aiming at the turret on a sidecar separately from the sidecar.
+
+Tests: `tests/laser-turret.test.mjs`.
+
+## Radar-seeking rockets (Compendium, second edition, 1990, p. 83; issue #27)
+
+Any rocket weapon can have rockets that home on radar, at $100 a rocket: on the weapon for a single rocket, on each
+rocket of a pod, on each round of a launcher or magazine. Joined to a radar detector by a radar link and switched on,
+the weapon fires by itself at a radar source in its arc. It uses the rocket's own to-hit number, with 1 more for each
+full 4 inches of range past the first 4, up to 4. A launcher keeps firing while its source is in its arc. Fired by
+hand, it has the ordinary range modifiers, and 2 off against anything that sends out no radar. Rules are in
+`module/rules/radar-seeking.mjs`; the page was read from its image.
+
+**Decisions.** *Decided December 26, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+- Radar sources are a vehicle whose radar swept this phase, whose jammer is on, or whose automatic targeting watches
+  by radar, and a radar-guided missile flying at the launcher's own vehicle. A radio blocker is not one.
+- A source it has fired at stays its source while that vehicle has a working radar.
+- It fires as the phase ends, once a turn, at the nearest source it can fire on. It takes no crew action.
+- Automatic fire leaves out range, skill, computer and sight, as a radar-guided missile's roll does. Speed, size and
+  facing count.
+- A hit that does any damage destroys a missile in flight. A training round, or one that does none, leaves it flying.
+- It does nothing while its own vehicle's radar is jammed or blocked, since its detector is then deaf.
+- A rocket cannot home on radar and follow a laser. Radar-guided and wire-guided missiles cannot be fitted.
+- The automatic fire is switched by a crew member's firing action in an encounter, and freely between them.
+
+Tests: `tests/radar-seeking.test.mjs`.
+
+## Radio blocker (Compendium, second edition, 1990, pp. 87-88; issue #27)
+
+Preset `radioBlocker`: $5,000, 200 lb, 2 spaces, 1 DP; two power units a minute. While it is on, within 3 miles no
+radio is received, no limpet beacon is heard, and no radar set or radar sensor works. Within 1 mile, radar-guided
+missiles and vehicles driven by radio are out of control. Its own vehicle is not spared. Rules are in
+`module/rules/radio-blocker.mjs`; the pages were read from their images.
+
+**Decisions.** *Decided December 26, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+- It is switched, powered and shut down exactly as the radar jammer is, but needs two power units left.
+- Three miles is 1,056 inches, so in play it reaches the whole scene. Its reach is measured between counters.
+- A radar-guided missile within a mile, or one that flies into it, comes down there, as one that has lost its sight does. None can be
+  launched there.
+- A vehicle driven by radio has no driver while a blocker is within a mile of it. Its operator has it back when the
+  blocker goes off or falls behind.
+- Radio detonators, radio fuses, remotely fired mines and the remote ignition are radio reception.
+- A signal sent by wire, a laser link and a person speaking are not affected.
+
+Tests: `tests/radio-blocker.test.mjs`.
 
 ### Compendium (1990) pp. 40–42 — Combat and physical skills (issue #27)
 

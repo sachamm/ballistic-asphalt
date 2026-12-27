@@ -54,6 +54,8 @@ export function radarReport(miles,blips) {
 export const detectorOnline=items=>detectorFitted(items)&&installedWorking(items,"plant");
 export const radarLink=item=>item?.type==="component"&&item.system.kind==="radarLink"&&
   item.system.location!=="cargo"&&!item.system.onSidecar&&(item.system.quantity??1)===1;
+// A weapon whose rockets home on radar aims itself, so any mount will do; it answers no lock with a blind shot.
+export const radarSeeker=item=>item?.type==="weapon"&&item.system.radarSeeking===true&&item.system.location!=="cargo"&&!item.system.personal;
 export const radarWeaponId=link=>link.system.linkMembers?.length===1?link.system.linkMembers[0]:"";
 
 export function radarConnection(vehicle,items,link,id) {
@@ -61,7 +63,8 @@ export function radarConnection(vehicle,items,link,id) {
   if(id==="")return [];
   if(link.system.durability.value<=0)throw new Error("Repair the radar detector link first.");
   if(!detectorFitted(items))throw new Error("Fit a working radar detector first.");
-  if(!responseWeapon(items.find(item=>item.id===id),vehicle,items))throw new Error("Choose an installed weapon that can fire without aiming.");
+  const weapon=items.find(item=>item.id===id);
+  if(!radarSeeker(weapon)&&!responseWeapon(weapon,vehicle,items))throw new Error("Choose an installed weapon that can fire without aiming.");
   if(items.some(other=>other!==link&&radarLink(other)&&radarWeaponId(other)===id))
     throw new Error("This weapon already has a detector link.");
   return [id];
@@ -70,6 +73,6 @@ export function radarConnection(vehicle,items,link,id) {
 export function radarResponses(vehicle,items) {
   if(vehicle.destroyed||!detectorOnline(items))return [];
   const ids=new Set(items.filter(item=>radarLink(item)&&item.system.durability.value>0).map(radarWeaponId));
-  return items.filter(item=>ids.has(item.id)&&responseWeapon(item,vehicle,items)&&
+  return items.filter(item=>ids.has(item.id)&&!radarSeeker(item)&&responseWeapon(item,vehicle,items)&&
     item.system.durability.value>0&&!item.system.automatic).map(item=>item.id);
 }

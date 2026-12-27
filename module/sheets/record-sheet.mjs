@@ -204,7 +204,7 @@ import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorFits,componentA
 import {COVER_SOURCE,coverFamily,coverCandidate,coverQuote,coverClosed} from "../rules/weapon-covers.mjs";
 import {FIRE_INSULATION_SOURCE,fireInsulated,fireInsulationFits} from "../rules/fire-insulation.mjs";
 import {GUIDANCE_SOURCE,canGuide,canBeGuided,guidingLaser,guidedRocket} from "../rules/laser-guidance.mjs";
-import {HUB_SOURCE,hubRows} from "../rules/armored-hubs.mjs";
+import {HUB_SOURCE,hubRows,metalHubMax} from "../rules/armored-hubs.mjs";
 import {BODY_OPTIONS_SOURCE,LIGHT_FRAME_SOURCE} from "../rules/body-options.mjs";
 import {PLANT_BOOSTER_SOURCE,HIGH_OUTPUT_SOURCE} from "../rules/plant-boosters.mjs";
 import {POD_SOURCE,POD_ARMOR_MAX,bodyPodCapacity,podRows,podded} from "../rules/weapon-pods.mjs";
@@ -227,8 +227,10 @@ import {RIOT_SHIELD_KIND} from "../rules/riot-shield.mjs";
 import {flareCoordinate} from "../rules/flares.mjs";
 import {CARRIER_SOURCE,carrierPanel,fittedCarrier} from "../rules/car-top-carrier.mjs";
 import {SENSORS,workingSensors} from "../rules/vehicle-sensors.mjs";
-import {jammerOn,jammerPowered} from "../services/radar-jammer.mjs";
-import {jammerFitted,MISSILE_PHASES} from "../rules/guided-missiles.mjs";
+import {SWITCHED_DEVICES,jammerPowered,radarDown} from "../services/radar-jammer.mjs";
+import {deviceFitted,jammerFitted,MISSILE_PHASES} from "../rules/guided-missiles.mjs";
+import {BLOCKER_KIND} from "../rules/radio-blocker.mjs";
+import {SEEKER_SOURCE,canSeekRadar,seekingRocket} from "../rules/radar-seeking.mjs";
 import {ATAD,ATAD_KIND,IFF_KIND,atadWeapon,atadConnected,atadCost} from "../rules/automatic-targeting.mjs";
 import {ignitionRows} from "./remote-ignition.mjs";
 import {booster,boosterMounts,remaining} from "../rules/rocket-boosters.mjs";
@@ -238,7 +240,7 @@ import {isChute} from "../rules/drag-chute.mjs";
 import {triggerRows} from "../services/loss-triggers.mjs";
 import {rammingBomb,liveBomb} from "../rules/ramming-bomb.mjs";
 import {bumperTrigger,bumperSides,bumperWeapon} from "../rules/bumper-trigger.mjs";
-import {radarMiles,radarLink,radarWeaponId} from "../rules/radar.mjs";
+import {radarMiles,radarLink,radarSeeker,radarWeaponId} from "../rules/radar.mjs";
 import {responseLink,responseTarget} from "../rules/gunner-response.mjs";
 import {isComputerGunner,gunnerWeapon,joinedWeapon,gunnerWeapons,gunnerOrder,gunnerFireRefusal,sharedSetRefusal,softwareFor,softwareModifier,softwareFitted,softwareGunner} from "../rules/computer-gunner.mjs";
 // The derived ledger balance; a malformed ledger is shown, not hidden.
@@ -758,7 +760,7 @@ function recordSheet(Base) {
         rechargeReserve: function(event,target) {return this._command("service",{operation:"rechargeReserve",target:target.dataset.itemId});},
         rechargeCapacitors: function() {return this._command("service",{operation:"rechargeCapacitor"});},
         ejectPods: function(event,target) {return this._command("ejectPods",{person:this._input("firer"),group:target.dataset.group==="top"?"top":"sides"});},
-        switchJammer: function(event,target) {return this._command("switchJammer",{person:this._input("firer"),on:target.dataset.on==="true"});},
+        switchJammer: function(event,target) {return this._command("switchJammer",{person:this._input("firer"),on:target.dataset.on==="true",...(target.dataset.device?{device:target.dataset.device}:{})});},
         switchStealth: function(event,target) {return this._command("switchStealth",{on:target.dataset.on==="true"});},
         switchOverdrive: function(event,target) {return this._command("switchOverdrive",{person:this._input("firer"),on:target.dataset.on==="true"});},
         tipBed: function(event,target) {return this.document.type==="driver"?this._command("tipBed",{targetUuid:game.user.targets.first()?.document.uuid,mode:target.dataset.mode}):this._command("tipBed",{control:"cab",person:this._input("firer"),mode:target.dataset.mode});},
@@ -861,6 +863,8 @@ function recordSheet(Base) {
         switchBumper: function(event,target) {
           return this._command("switchBumper",{itemId:target.dataset.itemId,person:this._input("firer"),armed:target.dataset.arm==="true"});
         },
+        configureRadarSeeking: function(event,target) {return this._command("configureRadarSeeking",{itemId:target.dataset.itemId,seeking:target.dataset.seeking==="true"});},
+        switchSeeker: function(event,target) {return this._command("switchSeeker",{itemId:target.dataset.itemId,person:this._input("firer"),armed:target.dataset.arm==="true"});},
         scanRadar: function() {return this._command("scanRadar");},
         connectRadar: function(event,target) {
           return this._command("connectRadar",{itemId:target.dataset.itemId,weaponId:this._input("radarWeapon_"+target.dataset.itemId)});
@@ -900,7 +904,7 @@ function recordSheet(Base) {
         takeMagazineFromBox: function(event,target) {return this._command("takeMagazineFromBox",{vehicleUuid:target.dataset.vehicleUuid,itemId:target.dataset.itemId,profile:target.dataset.profile,clipType:target.dataset.clipType});},
         loadRack: function(event,target) {return this._command("loadRack",{itemId:target.dataset.itemId,to:target.dataset.to});},
         configureCarrier: function(event,target) {const panel=target.closest("section");if(target.dataset.remove)return this._orderFitting("configureCarrier",{size:0});return this._orderFitting("configureCarrier",{size:Number(panel.querySelector("[data-carrier-size]").value),armor:Object.fromEntries([...panel.querySelectorAll("[data-carrier-armor]")].map(input=>[input.dataset.carrierArmor,Number(input.value)]))});},
-        configureWheelHub: function(event,target) {return this._orderFitting("configureWheelHub",{corner:target.dataset.corner,points:Number(target.closest("li").querySelector('[data-hub-points]')?.value),decoy:target.closest("li").querySelector('[data-hub-decoy]')?.checked===true});},
+        configureWheelHub: function(event,target) {return this._orderFitting("configureWheelHub",{corner:target.dataset.corner,points:Number(target.closest("li").querySelector('[data-hub-points]')?.value),decoy:target.closest("li").querySelector('[data-hub-decoy]')?.checked===true,metal:target.closest("li").querySelector('[data-hub-metal]')?.checked===true});},
         configureLaserGuidance: function(event,target) {return this._command("configureLaserGuidance",{itemId:target.dataset.itemId,guided:target.dataset.guided==="true"});},
         configureComponentArmor: function(event,target) {return this._orderFitting("configureComponentArmor",{itemId:target.dataset.itemId,points:Number(target.closest("li").querySelector('[data-component-armor]')?.value),...(target.dataset.linked?{linked:true}:{})});},
         configureWheelguard: function(event,target) {const row=target.closest("li");return this._command("configureWheelguard",{itemId:target.dataset.itemId,corner:row.querySelector('[data-guard-corner]')?.value,plastic:Number(row.querySelector('[data-guard-plastic]')?.value),metal:Number(row.querySelector('[data-guard-metal]')?.value)});},
@@ -2530,8 +2534,11 @@ function recordSheet(Base) {
           weapons:pods.length?document.items.filter(item=>item.type==="weapon"&&item.system.location!=="cargo"&&!item.system.onSidecar&&!item.system.personal&&!item.system.pintle&&!isTurretMount(item.system.mount)).map(item=>({id:item.id,name:item.name,side:podded(item)?item.system.podSide:"",sides:pods.filter(pod=>!pod.gone&&pod.side!==item.system.podSide).map(pod=>pod.side)})):[]}:null)(podRows(document.items.contents)):null,
         // Armored hubs (Compendium 1990 p. 85): one row for each outside wheel that faces a side, on the same terms.
         armoredHubs:vehicle&&inspector?(rows=>rows.some(row=>row.fitted)||worldPublications().has(HUB_SOURCE.publication)?rows:[])(hubRows(document.system.design,document.items.contents,ARMOR[document.system.design.armorType]?.[1]??1)):[],
+        metalHubMax:vehicle&&inspector?metalHubMax(document.system.design):0,
         // Laser guidance (Compendium 1990 p. 83): the vehicle's lasers and rocket weapons, on the same terms.
         laserGuidance:vehicle&&inspector?(rows=>rows.some(row=>row.guided)||worldPublications().has(GUIDANCE_SOURCE.publication)?rows:[])(document.items.filter(item=>item.system.location!=="cargo"&&(canGuide(item)||canBeGuided(item))).map(item=>({id:item.id,name:item.name,laser:canGuide(item),guided:canGuide(item)?guidingLaser(item.system):guidedRocket(item.system)}))):[],
+        // Radar-seeking rockets (p. 83): the vehicle's rocket weapons, on the same terms.
+        radarSeekers:vehicle&&inspector?(rows=>rows.some(row=>row.seeking)||worldPublications().has(SEEKER_SOURCE.publication)?rows:[])(document.items.filter(item=>item.system.location!=="cargo"&&(seekingRocket(item)||canSeekRadar(item))).map(item=>({id:item.id,name:item.name,seeking:seekingRocket(item),armed:item.system.seekerArmed===true}))):[],
         // Leave the removal control available when a draft edit invalidates the fitting.
         pintles:vehicle&&inspector?document.items.filter(item=>item.type==="weapon"&&(item.system.pintle||
           !state.active&&!document.system.initialized&&mayAddEquipment(document,game.user)&&worldPublications().has(PINTLE_SOURCE.publication)&&
@@ -3029,7 +3036,7 @@ export function radarPanel(car) {
   const items=car.items.contents,links=items.filter(radarLink);
   const miles=radarMiles(items);
   if(!miles&&!links.length)return null;
-  const weapons=items.filter(item=>responseWeapon(item,car.system,items));
+  const weapons=items.filter(item=>radarSeeker(item)||responseWeapon(item,car.system,items));
   const taken=new Set(links.map(radarWeaponId));
   return {miles,links:links.map(link=>{
     const id=radarWeaponId(link);
@@ -3124,7 +3131,7 @@ function computerGunnerRows(actor,state) {
 function autopilotView(actor,state) {
   const items=operationalItems(actor),program=actor.system.autopilot;
   if(!program?.engaged&&!items.some(item=>["autopilot",PILOT_SOFTWARE].includes(item.system.kind)&&item.system.location!=="cargo"))return null;
-  const active=pilotPackage(items),refusal=autopilotRefusal(actor.system,items,{jamming:Boolean(state?.active&&jammerOn(actor,state))});
+  const active=pilotPackage(items),refusal=autopilotRefusal(actor.system,items,{jamming:Boolean(state?.active&&radarDown(actor,state))});
   return {program,refusal,penalty:pilotPenalty(items),canProgram:actor.system.initialized&&!state?.active&&!refusal,
     software:items.filter(item=>item.system.kind===PILOT_SOFTWARE&&item.system.location!=="cargo").map(item=>({
       name:item.name,id:item.id,spare:item!==active,status:item.system.durability.value<=0?"destroyed":item.system.scrambled?"scrambled, −2 HC":"+1 HC",
@@ -3147,7 +3154,7 @@ function targetingView(actor) {
     weapons:items.filter(atadWeapon).map(weapon=>({id:weapon.id,name:weapon.name,connected:atadConnected(weapon),range:atadConnected(weapon)?weapon.system.atadRange:0}))}:null,
     identifiers:identifiers.map(item=>({id:item.id,name:item.name,working:item.system.durability.value>0,code:item.system.passcode??""}))};
 }
-// A vehicle's radar jammer and its guided missiles in flight, in an encounter (Compendium 1990 pp. 77, 90). Null when
+// A vehicle's radar jammer, its radio blocker and its guided missiles in flight, in an encounter (Compendium 1990 pp. 77, 90). Null when
 // it has neither.
 function guidedView(actor,state) {
   if(!state?.active)return null;
@@ -3155,10 +3162,13 @@ function guidedView(actor,state) {
     const target=foundry.utils.fromUuidSync(missile.target);
     return {name:missile.name,target:target?.name||target?.actor?.name||"a counter that is gone",x:Number(missile.pose.x.toFixed(2)),y:Number(missile.pose.y.toFixed(2)),left:MISSILE_PHASES-missile.flown};
   });
-  if(!fitted&&!missiles.length)return null;
-  const meter=actor.system.turnState?.jammerUse;
-  const phases=meter?.encounter===state.id?(meter.phases??0):0;
-  return {jammer:fitted?{on:jammerOn(actor,state),powered:jammerPowered(actor),seconds:phases/5}:null,missiles};
+  const device=({meter,running,drain})=>{
+    const use=actor.system.turnState?.[meter];
+    return {on:running(actor,state),powered:jammerPowered(actor,{drain}),seconds:(use?.encounter===state.id?use.phases??0:0)/5};
+  };
+  const blocker=deviceFitted(actor.items.contents,BLOCKER_KIND);
+  if(!fitted&&!blocker&&!missiles.length)return null;
+  return {jammer:fitted?device(SWITCHED_DEVICES.radarJammer):null,blocker:blocker?device(SWITCHED_DEVICES.radioBlocker):null,missiles};
 }
 function stealthView(actor,state) {
   const {topSpeed,acceleration}=speedLimits(actor,state,{quiet:true});

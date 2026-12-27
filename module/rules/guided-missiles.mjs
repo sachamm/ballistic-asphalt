@@ -57,6 +57,7 @@ export const missileSpent=flown=>finite(flown,"Phases flown",{min:0,integer:true
 export const firerMoved=(then,now)=>!then||!now||Math.abs(then.x-now.x)>1e-6||Math.abs(then.y-now.y)>1e-6||Math.abs((((then.rotation-now.rotation)%360)+540)%360-180)>1e-6;
 
 const fitted=(items,kind)=>items.some(item=>data(item).kind===kind&&data(item).location!=="cargo"&&(data(item).durability?.value??0)>0);
+export const deviceFitted=fitted;
 export const jammerFitted=items=>fitted(items,JAMMER_KIND);
 export const detectorFitted=items=>fitted(items,DETECTOR_KIND);
 // The jammer's record on the vehicle: on in this encounter.
@@ -79,8 +80,8 @@ export function radarBearing(receiver,source) {
 // Whether the jammer's die stops radar from finding the vehicle.
 export const jammerBlocks=die=>finite(die,"Jammer die",{min:1,max:6,integer:true})<=JAMMER_BLOCKS;
 // Why the jammer cannot be switched this way, or "".
-export function jammerRefusal({fitted:has,on,wanted}) {
-  if(!has)return "This vehicle has no working radar jammer.";
-  if(wanted===on)return `The radar jammer is already ${on?"on":"off"}.`;
+export function jammerRefusal({fitted:has,on,wanted,label="radar jammer"}) {
+  if(!has)return `This vehicle has no working ${label}.`;
+  if(wanted===on)return `The ${label} is already ${on?"on":"off"}.`;
   return "";
 }

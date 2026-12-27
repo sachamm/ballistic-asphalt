@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {disarmed} from "./combat-accessories.mjs";
 import {requireOpenCover} from "./weapon-covers.mjs";
-import {attachedTurret,sidecarGun} from "./sidecar-turrets.mjs";
+import {attachedTurret,isLaserTurret,sidecarGun} from "./sidecar-turrets.mjs";
 import {cornerMounts} from "./corner-mounts.mjs";
-import {isBusBody,isTruckCab,TRUCKS_OFFERED} from "./oversized.mjs";
+import {isBusBody,isOversizedBody,isTruckCab,TRUCKS_OFFERED} from "./oversized.mjs";
 import {isLongBody,purchaseMounts,tallBed} from "./armor-locations.mjs";
 import {isDragster,dragsterTurretBlockedEnd,dragsterTurretBlockedMessage} from "./drag-racing.mjs";
 import {isCarTrailer,isLongCarTrailer,isVanTrailer,trailerTurretCapacity} from "./car-trailers.mjs";
 import {isTractorBody,isSemiTrailer,semiMaxTurrets,semiTurretCapacity,windjammerBlocksFrontTurret} from "./big-rigs.mjs";
 import {HOVER_TURRET_CAPACITY,isHoverBody,isOversizedHover,hoverTurretRearBlocked} from "./hovercraft.mjs";
 import {HELICOPTER_TURRET_CAPACITY,isHelicopterBody} from "./helicopters.mjs";
-import {isRacingBody} from "./vehicles.mjs";
+import {isRacingBody,vehicleFamily} from "./vehicles.mjs";
 export function turretCapacity(body,conversion="") {
   if(isCarTrailer(body))return trailerTurretCapacity(body,conversion);
   if(isSemiTrailer(body))return semiTurretCapacity(body);
@@ -68,7 +68,7 @@ export const occupiesTurretPosition=item=>{
   const part=item.system??item;
   return (part.kind==="turret"||part.kind==="fakeTurret")&&part.location!=="cargo";
 };
-export const installedTurrets=items=>items.filter(item=>item.system.kind==="turret"&&item.system.location!=="cargo");
+export const installedTurrets=items=>items.filter(item=>item.system.kind==="turret"&&item.system.location!=="cargo"&&!item.system.onSidecar);
 // The turret at a place, the front one unless the back is asked for.
 export const installedTurret=(items,place="turret")=>installedTurrets(items).find(item=>turretPlace(item)===place);
 const raised=turret=>!turret.system.popUp||turret.system.turretRaised;
@@ -102,7 +102,11 @@ export function requireWeaponMount(items,data,system,state) {
   if(disarmed(data,state))throw new Error("The ammunition ejector has disarmed this weapon for the turn.");
   if(state)requireOpenCover(data,state);
   if(sidecarGun(data)) {
-    if(!attachedTurret(system))throw new Error("Turret fire requires an attached turret sidecar.");
+    if(attachedTurret(system))return;
+    const small=items.find(item=>item.system.onSidecar&&isLaserTurret(item)&&item.system.location!=="cargo");
+    if(!small||!system.sidecar?.attached)throw new Error("Turret fire requires an attached turret sidecar.");
+    if(small.system.durability.value<=0)throw new Error("Turret fire requires an operational installed mount.");
+    if(!raised(small))throw new Error("Raise the pop-up turret before firing its weapons.");
     return;
   }
   if(data.sponson&&!items.some(item=>item.system.kind==="sponson"&&item.system.mount===data.mount&&item.system.location!=="cargo"&&item.system.durability.value>0))
@@ -150,6 +154,26 @@ export function aimHeight({firerFeet=0,targetFeet=0,rangeInches,mount="",univers
   const difference=targetFeet-firerFeet,modifier=heightModifier(difference);
   const {allowed}=streetLevelElevationCheck({targetHeightFeet:Math.max(0,difference),horizontalDistanceFeet:rangeInches*FEET_PER_INCH,mount,universalTurret,handWeapon});
   return {modifier,refusal:allowed?"":ELEVATION_REFUSAL};
+}
+
+// A turret for one targeting laser (Compendium 1990 p. 85; issue #27): it goes on any car, a subcompact included, or on
+// a sidecar, where no other turret is, and has no room for a weapon that takes space.
+// Why this vehicle, or its sidecar, takes no such turret, or "".
+export function laserTurretPlaceRefusal(body,{sidecar=false,turretSidecar=false}={}) {
+  if(sidecar)return turretSidecar?"A sidecar takes one turret.":"";
+  return vehicleFamily(body)!=="car"||isOversizedBody(body)||isCarTrailer(body)?"A targeting-laser turret fits only a car or a sidecar.":"";
+}
+export function laserTurretErrors(items,body,{turretSidecar=false}={}) {
+  const errors=[],data=item=>item.system??item,fitted=items.filter(item=>data(item).location!=="cargo"&&!data(item).personal);
+  for(const turret of fitted.filter(isLaserTurret)) {
+    const sidecar=Boolean(data(turret).onSidecar),guns=fitted.filter(item=>item.type==="weapon"&&Boolean(data(item).onSidecar)===sidecar&&isTurretMount(data(item).mount));
+    const refusal=laserTurretPlaceRefusal(body,{sidecar,turretSidecar});
+    if(refusal)errors.push(refusal);
+    else if(sidecar&&(fitted.some(other=>other!==turret&&occupiesTurretPosition(other)&&data(other).onSidecar)||(data(turret).quantity??1)!==1))errors.push("A sidecar takes one turret.");
+    if(data(turret).manned||turretPlace(turret)===BACK_TURRET)errors.push("A targeting-laser turret goes on top and carries no gunner.");
+    if(guns.some(item=>data(item).targetingLaser!==true)||guns.reduce((count,item)=>count+(data(item).quantity??1),0)>1)errors.push("A targeting-laser turret holds one targeting laser and nothing else.");
+  }
+  return errors;
 }
 
 // A rocket platform (Compendium 1990, pp. 82 and 84; issue #27): a top mount that takes no space, turns like a

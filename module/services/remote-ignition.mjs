@@ -5,6 +5,7 @@ import {representedOnFoot} from "../rules/pedestrians.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {encounterCounters} from "./encounter-scene.mjs";
 import {counterElevation} from "./cloud-lines.mjs";
+import {RADIO_BLOCKED,counterBlocked} from "./radio-blocker.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {mechanismWrite} from "./crew-operation.mjs";
 
@@ -76,6 +77,7 @@ export async function sendIgnition(person,payload,user,{encounter,phaseKey,owned
     assertMovementSettled(live);
     const point=counter=>({...tokenPose(counter).pose,feet:counterElevation(counter)});
     remoteRange(point(source),point(token));
+    if(counterBlocked(live,token))throw new Error(RADIO_BLOCKED);
     const plan=remoteIgnitionPlan(vehicle.system,vehicle.items.contents,transmitter,payload.command,live);
     return {vehicle,transmitter,source,token,plan};
   };

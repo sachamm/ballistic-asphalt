@@ -4,6 +4,7 @@ import {guidanceSet,GUIDANCE_SOURCE,guidanceTick} from "../rules/radio-control.m
 import {beamPowerWorking} from "../rules/equipment.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
+import {controlBlocked} from "./radio-blocker.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 
@@ -19,6 +20,8 @@ export function guidanceOperator(car,state) {
   const sender=linkedSender(car);
   if(!sender||sender.system.guidance?.senderId||sender===car||!vacant(car)||!endpoint(car,"guidanceReceiver")||!endpoint(sender,"guidanceSender"))return null;
   if(state.active&&(!state.participants.includes(sender.uuid)||!state.participants.includes(car.uuid)))return null;
+  // A radio blocker within a mile of the driven vehicle takes it out of its operator's hands (Compendium 1990 p. 87).
+  if(controlBlocked(car,state))return null;
   const id=car.system.guidance.operatorId;
   const person=member(sender,id)?game.actors.get(id):null;
   return person?.type==="driver"&&(!person.system.seatedVehicle||person.system.seatedVehicle===sender.uuid)?person:null;

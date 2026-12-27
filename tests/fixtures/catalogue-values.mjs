@@ -317,6 +317,7 @@ export const VEHICLE_ENTRIES=[
     antiTheft:[1000,0,0,1],
     radarCoatFront:[0,0,0,1],radarCoatRear:[0,0,0,1],radarCoatLeft:[0,0,0,1],radarCoatRight:[0,0,0,1],radarCoatTop:[0,0,0,1],radarCoatUnderbody:[0,0,0,1],
     radarCoatLeftBack:[0,0,0,1],radarCoatRightBack:[0,0,0,1],radarCoatTopBack:[0,0,0,1],radarCoatUnderbodyBack:[0,0,0,1],
+    radioBlocker:[5000,200,2,1],
     atadLaser:[4000,0,0,1],
     atadRadar:[4000,0,0,1]
   }},
@@ -371,6 +372,8 @@ export const VEHICLE_ENTRIES=[
     rocketPodTraining:[225,150,2,3,9,"0",1,0,0]
   }},
   {publication:"compendium-2e-1990",page:85,rows:{
+    laserTurret:[750,75,1,1],
+    laserPopup:[1750,150,1,1],
     armoredCooler:[250,50,2,20],
     armoredSmallCooler:[100,30,1,10]
   }},

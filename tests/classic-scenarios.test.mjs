@@ -198,6 +198,7 @@ test("in play a character rolls with Luck, less 2 while wounded, and nothing is 
   const before=JSON.stringify(p.system);
   const total=text=>Number(/total (-?\d+)/.exec(text)[1]),dice=text=>Number(/2d6 (\d+)/.exec(text)[1]);
   const healthy=await command("luckRoll",p,{modifier:1});
+  assert.match(healthy,/2d6 6 \[3, 3\], Luck \+2, additional modifier 1, total 9/);
   assert.equal(total(healthy),dice(healthy)+3);assert.match(healthy,/Luck \+2.*Higher is better/);assert.doesNotMatch(healthy,/success|failure/);
   assert.equal(JSON.stringify(p.system),before);
   p.system.health.value=2;
