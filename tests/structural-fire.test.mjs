@@ -140,3 +140,20 @@ test("raised buildings drop debris on their base floor and include gear with nul
   const piece=scene.regions.find(s=>terrain(s)?.kind==="debris").source;
   assert.equal(piece.elevation.bottom,10);assert.deepEqual(piece.levels,["first"]);
 });
+
+test("a second round through the same gap reports it without adding a new breach",async()=>{
+  const {structureAim,applyStructuralFire}=await import("../module/services/structural-fire.mjs");
+  const r=box(300,800,250,200),source=token(driver("Gunner"),400,1200,0);
+  const wall=structureAim(source,{x:4,y:12},{x:4,y:9},"building",100);
+  const hit={wall,amount:4};
+  const notes=await applyStructuralFire(source,[hit,hit],[],{tokenPose:()=>({scale:100})});
+  assert.match(notes[1],/existing gap/);assert.equal(terrain(r).breaches.length,1);
+});
+
+test("legacy buildings without a height use the firing level",async()=>{
+  const r=box(300,800,250,200,1,1);delete terrain(r).heightFeet;
+  for(const bottom of [0,10])scene.levels.set(String(bottom),{elevation:{bottom,top:bottom+10}});
+  const fire=await setup(source=>{source.level="0";});
+  await fire();
+  assert.deepEqual(scene.regions.find(s=>terrain(s)?.kind==="debris").source.levels,["0"]);
+});

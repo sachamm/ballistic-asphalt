@@ -63,9 +63,9 @@ export async function planCollapse(scene,target,source,{roll,tokenPose,scale,uni
   // Debris lands on the lowest floor occupied by the building, even when a
   // shot came from a roof. A level-less legacy blast still works.
   const floors=buildingLevels.length?[...buildingLevels]:[...(scene.levels?.keys?.()??[])];
-  const base=floors.filter(id=>!span||levelFloor(scene,id)<=span.low)
+  const base=floors.filter(id=>span&&levelFloor(scene,id)<=span.low)
     .sort((a,b)=>levelFloor(scene,b)-levelFloor(scene,a))[0];
-  const level=base??buildingLevels[0]??source.level;
+  const level=base??buildingLevels[0]??source.level??null;
   const elevation=span?.low??levelFloor(scene,level);
   const footprint=regionOutlinePoints(target,scale),[a,,c]=footprint;
   const center={x:(a.x+c.x)/2,y:(a.y+c.y)/2};

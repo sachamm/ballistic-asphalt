@@ -11,7 +11,7 @@ import {wallOpening} from "../rules/wall-breaches.mjs";
 import {polygonDistance} from "../rules/grenade-obstacles.mjs";
 import {terrainRegionSources,terrainTagRecord,configureTerrainRegion,sameTerrain} from "./terrain-regions.mjs";
 import {planCollapse,scatterCollapse,collapseHits,collapseSpan} from "./building-collapse.mjs";
-import {confirmedWrite} from "./evening-out.mjs";
+import {levelOf,confirmedWrite} from "./evening-out.mjs";
 import {lowestPoint} from "./climb-height.mjs";
 import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
@@ -145,14 +145,14 @@ export async function applyStructuralFire(source,effects,hits,deps) {
     const region=scene.regions.get(wall.id);
     if(!region||terrainTagRecord(region)!==(saved.get(wall.id)??wall.snapshot))throw new Error("the wall changed");
     const record=region.toObject(true),terrain=record.flags?.["ballistic-asphalt"]?.terrain;
-    if(!terrain?.collapseAt)return false;
+    if(!terrain?.collapseAt){notes.push(wall.name+" already collapsed");return false;}
     const target={id:wall.id,name:wall.name,shapes:record.shapes,terrain,building:terrain};
     const section=sceneTerrainRegions([target],scale).regions.find(s=>s.run===wall.run&&polygonDistance(wall.impact,s.points).distance<1e-6);
-    if(!section)return false;
+    if(!section){notes.push(wall.name+" hit an existing gap, no new breach");return false;}
     const cut=wallOpening(section.points,wall.impact,scale,{outline:section.wallOutline,through});
     const next=breachedBuilding(terrain,{...cut,run:wall.run,...(through?{double:true}:{})});
     const before=terrainTagRecord(region);
-    const collapse=next.kind==="rubble"?await planCollapse(scene,target,{},{...deps,scale},planned):null;
+    const collapse=next.kind==="rubble"?await planCollapse(scene,target,{level:levelOf(source)},{...deps,scale},planned):null;
     const fallen=collapse?collapseHits(scene,collapse,deps):[];
     const result=await confirmedWrite(()=>configureTerrainRegion(region,next,game.user,{snapshot:before,damage:true}),
       ()=>sameTerrain(region.toObject(true).flags?.["ballistic-asphalt"]?.terrain,next));
