@@ -18,6 +18,7 @@ const VEHICLE={
   smokeDischarger:["SkD"],tearGasDischarger:["TGD"],dartDischarger:["FD"],closeDefenseDischarger:["Point-defense grenade","PDG"],flameCloudDischarger:["FCD"],
   chaffDischarger:["ChD"],fakeDischarger:["FkD","Dummy discharger"],foamDischarger:["FmD"],hotSmokeDischarger:["HsD"],sandDischarger:["SaD"],
   brakeControl:["Antilock","ABS"],airdam:["Airdam"],wheelguard:["Wheelguard"],decoyWheelguard:["Fake wheelguard"],guardActuator:["Retractable wheelguards"],
+  ...Object.fromEntries(["Front","Rear","Left","Right","Top","Underbody","LeftBack","RightBack","TopBack","UnderbodyBack"].map(side=>["radarCoat"+side,["StealthKote shield"]])),
   hazardDetector:["Hazard detector"],laserReceiver:["Communications target"],laserCodec:["LCA computer"],
   retractableBlade:["Retractable brushcutter"],
   ...Object.fromEntries([1,2,3,4].map(n=>["sponson"+n,["Sponson turret mounts"]])),

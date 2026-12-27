@@ -149,9 +149,11 @@ test("a moved obstacle competes with vehicles and dropped counters by distance (
   let crate;
   const f=await watchObjects({before:()=>{crate=solid("obstacle",-2);}});
   assert.deepEqual(f.seen(),[]);
+  Object.assign(f.weapon.system,{lastTarget:crate.uuid,sustained:2});
   crate.source.shapes[0].y=2825;f.place(5);dropped("mine",4);
   const report=String(await phases(1));
   assert.match(report,/Automatic targeting: Guard, Test gun → Road obstacle/);
+  assert.deepEqual([f.weapon.system.lastTarget,f.weapon.system.sustained],["",0]);
   assert.equal(f.seen().length,3);
   assert.equal(f.weapon.system.ammunition.value,f.rounds-1);
 });

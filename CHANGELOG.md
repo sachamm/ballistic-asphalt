@@ -20,6 +20,10 @@
     (park ≥3" moved and >6" from enemies); GM-only `fastForwardOutOfContact`
     advances turns phase-by-phase until first hostile line of sight across walls
     and resumes on the next phase.
+- Window throws land on the destination level and recognize openings in
+  older buildings on the thrower's level. Collapse damage accounts for
+  climbing and flight. Aimed vehicle fire can build a sustained bonus
+  against the same building or lamppost.
 - Boarding checks sled cargo and carrying capacity, then clears the throttle.
   Hand and vehicle fire use towing speed. Land equipment changes leave water
   handling intact. Bombs account for darkness and blindness, strike the roof
@@ -76,6 +80,11 @@
 - Added amphibious hull controls and publication-aware boat and helicopter
   fittings to design and campaign purchases. Diver sleds use the personal
   equipment list (#27, #28).
+
+- Two ways to hide from radar from the 1990 Compendium (pp. 50, 87; `#27`):
+  radar-proof armor, plain or fireproof, that a radar finds only on a 6 on one
+  die once in ten turns, and a radar coat for each armor location that is gone
+  with the first hit there. Both need the Compendium setting.
 
 - The 1990 Compendium's tank gun for oversized vehicles, with its three special
   shells, and mines thrown straight at a vehicle by the mine thrower (p. 77;

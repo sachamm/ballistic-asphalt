@@ -7,7 +7,9 @@ const TARGETS = [[2,11,null,null,null],[1,9,11,12,null],[1,7,9,11,14],[1,5,7,9,1
 const DIFFICULTIES = ["trivial","easy","medium","hard","veryHard"];
 const TOOLS = {improvised:-2,mini:-1,basic:0,portable:1,garage:2};
 // Classic p. 48 repair multipliers differ from construction prices.
-export const ARMOR_REPAIR_MULTIPLIERS={plastic:1,fireproof:2,reflective:2,reflectiveFireproof:4};
+// Radar-proof armor (Compendium 1990 p. 50) has no printed repair price: it doubles the armor it is made from, as its
+// construction price does.
+export const ARMOR_REPAIR_MULTIPLIERS={plastic:1,fireproof:2,reflective:2,reflectiveFireproof:4,radarproof:2,fireproofRadarproof:4};
 
 // Classic p. 52, in our words: a repair's printed price covers parts and labor. The vehicle's own mechanic saves a
 // third of it; a shop charges all of it and mends the whole loss at once.
@@ -77,6 +79,7 @@ export function serviceDifficulty({action,type="component",kind="accessory",repa
     if(!tankRepair)throw new Error("The Compendium gives no repair for a fuel tank. Dueltrack (1986) does; the GM can allow it in the system settings.");
     return "easy";
   }
+  if(kind==="radarCoat"&&action!=="salvage")throw new Error("A radar coat is gone once it is struck. Buy another for that side.");
   const category=["laser","plant","radio","computer","tire"].includes(kind)?kind:repairClass;
   if(action==="reload")return "trivial";
   if(action==="salvage")return ["magazine","ammunition","tire"].includes(kind)?"trivial":["radio","plant","computer"].includes(category)?"medium":"easy";

@@ -2,7 +2,8 @@
 // Compendium, second edition (1990), p. 85: armored hubs (#27 step 5). Numbers were read from the page image.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {construction,ARMOR} from "../module/rules/construction.mjs";
+import {construction} from "../module/rules/construction.mjs";
+import {ARMOR} from "../module/rules/armor-types.mjs";
 import {HUB_SOURCE,HUB_KIND,HUB_COST,HUB_WEIGHT,HUB_WEIGHT_LIMIT,HUB_INTERCEPTION,hubSide,hubPositions,hubMaxPoints,hubConstruction,hubForTire,hubTireIndex,hubFaces,hubIntercept,hubErrors,hubRows,workingHubs} from "../module/rules/armored-hubs.mjs";
 import {armorTypeChangePlan} from "../module/rules/armor-type-change.mjs";
 import {STATUS_KINDS} from "../module/rules/equipment.mjs";

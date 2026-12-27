@@ -4,6 +4,7 @@
 import {choice, die, finite, nonnegative} from "./validation.mjs";
 import {crashModifier} from "./handling.mjs";
 import {metalFactors} from "./metal-finish.mjs";
+import {ARMOR as ARMOR_FACTORS} from "./armor-types.mjs";
 
 const rows = table => Object.freeze(Object.fromEntries(Object.entries(table).map(([key, row]) => [key, Object.freeze(row)])));
 const freezeMap = table => Object.freeze(Object.fromEntries(Object.entries(table).map(([key, value]) => [key, Object.freeze(value)])));
@@ -96,14 +97,6 @@ export const HELICOPTER_TURRET_CAPACITY = Object.freeze({
   heliSmall: 2,
   heliStandard: 3,
   heliTransport: 4
-});
-
-// Armor factors (plastic variants; p. 72 forbids mixing armor types).
-const ARMOR_FACTORS = rows({
-  plastic: [1, 1],
-  fireproof: [2, 1],
-  reflective: [1.1, 1.1],
-  reflectiveFireproof: [2.5, 1.1]
 });
 
 // Helicopter accessory specifications (pp. 72-73).

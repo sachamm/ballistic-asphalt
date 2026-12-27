@@ -39,6 +39,7 @@ import {portableShopReport} from "../rules/portable-shop.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
+import {RADAR_PROOF_SOURCE,radarProofType} from "../rules/armor-types.mjs";
 import {armorTypeChangePlan,builtArmorTypes,changeKeys,storedArmorEntry} from "../rules/armor-type-change.mjs";
 import {sectionMetalFinish} from "../rules/metal-finish.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
@@ -173,6 +174,7 @@ export async function purchaseAccessory(actor,payload,state,user,roll,designFor,
 // purchase and resumable Easy installation. One frame waits in the inventory at a time.
 export function sidecarFrameRequest(actor,payload={}) {
   if(turretFrame(payload.frame))requireAllowedSource("A turret sidecar",SIDECAR_TURRET_SOURCE,worldPublications());
+  if(radarProofType(payload.armorType))requireAllowedSource("Radar-proof armor",RADAR_PROOF_SOURCE,worldPublications());
   const quote=sidecarFrameQuote({design:actor.system.design,frame:payload.frame,suspension:payload.suspension||"light",side:payload.side||"right",armorType:payload.armorType||"plastic",originalSidecarArmor:actor.system.originalSidecarArmor});
   return {quote,part:sidecarFramePart(quote)};
 }
@@ -485,6 +487,7 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
 export function armorTypeChangeRequest(actor,payload,stock=validatedStock(actor)) {
   const section=choice(payload.section||"body",["body","sidecar"],"armor section");
   if(section==="sidecar")assertSidecarPresent(actor);
+  if(payload.layer!=="metal"&&radarProofType(payload.armorType)&&payload.armorType!==actor.system.design[section==="sidecar"?"sidecarArmorType":"armorType"])requireAllowedSource("Radar-proof armor",RADAR_PROOF_SOURCE,worldPublications());
   const original=section==="sidecar"?originalSidecarArmorPlan(actor):originalArmorPlan(actor);
   const hasBedBox=section==="body"&&hasArmoredBox(actor.system.design);
   const originalBedBox=hasBedBox?originalBedBoxArmorPlan(actor):null;
