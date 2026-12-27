@@ -4,7 +4,7 @@ import {roundsPrice,ROUND_SELECTOR} from "./mixed-loads.mjs";
 import {tripodAmmoLoad,tripodMembers} from "./personal-tripods.mjs";
 import {metalFactors} from "./metal-finish.mjs";
 import {choice, finite, nonnegative} from "./validation.mjs";
-import {TURRET_FRAMES,SIDECAR_PLATES,elevationCost,outwardArc} from "./sidecar-turrets.mjs";
+import {TURRET_FRAMES,SIDECAR_PLATES,elevationCost,isLaserTurret,outwardArc} from "./sidecar-turrets.mjs";
 import {inArc,targetBearing} from "./geometry.mjs";
 import {grenadeLauncherFeeds, grenadeRoundsCost, grenadeRoundsWeight, isAutoGrenadeLauncher} from "./grenade-launcher.mjs";
 import {restrictedMountRefusal} from "./restricted-mounts.mjs";
@@ -130,6 +130,8 @@ export function sidecarConstruction({
       const mountRefusal = restrictedMountRefusal(data, "cycleHeavy");
       if (mountRefusal) errors.push(mountRefusal);
     }
+    // A targeting laser on its own small turret (Compendium 1990 p. 85); laserTurretErrors checks what it holds.
+    if(!spec.capacity&&data.targetingLaser===true&&data.location!=="cargo"&&data.mount==="turret"&&items.some(other=>isLaserTurret(other)&&(other.system??other).location!=="cargo"))continue;
     if(spec.capacity&&item.type==="weapon"&&data.location!=="cargo"&&data.mount==="turret") {
       turretSpaces+=space;
       continue;

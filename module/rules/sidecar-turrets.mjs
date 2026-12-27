@@ -21,6 +21,8 @@ export function sidecarName(key) {
   return spec?`${spec.capacity}-space ${spec.universal?"universal ":""}turret`:key==="heavySidecar"?"heavy":"light";
 }
 export const sidecarGun=data=>Boolean(data.onSidecar)&&data.mount==="turret";
+// The small turret for one targeting laser (p. 85), on a car or on a sidecar that has no turret of its own.
+export const isLaserTurret=item=>(item.system??item).kind==="turret"&&(item.system??item).laserTurret===true;
 // A draft edit to the design cannot upgrade a sidecar already fitted.
 export const fittedTurret=system=>turretFrame(system?.sidecar?.frame||system?.design?.sidecar);
 export const attachedTurret=system=>system?.sidecar?.attached&&["cycleMedium","cycleHeavy"].includes(system.design?.body)?fittedTurret(system):null;

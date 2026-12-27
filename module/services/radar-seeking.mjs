@@ -8,6 +8,7 @@ import {atadConnected,atadUnit} from "../rules/automatic-targeting.mjs";
 import {RADAR_GUIDED} from "../rules/guided-missiles.mjs";
 import {detectorOnline,radarMiles} from "../rules/radar.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
+import {barredPassenger} from "../rules/substitute-driver.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {worldPublications} from "./publications.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
@@ -47,6 +48,7 @@ export async function switchSeeker(actor,{itemId,armed},state,person) {
   if(!seekingRocket(weapon)||typeof armed!=="boolean")throw new Error("Choose a weapon with radar-seeking rockets and its setting.");
   const previous=weapon.system.seekerArmed===true;
   if(previous===armed)throw new Error("The radar-seeking rockets are already set that way.");
+  if(state.active&&barredPassenger(actor.system,person.id))throw new Error("Passengers cannot use vehicle controls.");
   if(armed&&!linkedSeekers(actor.items.contents).includes(weapon))throw new Error("Join the weapon to a radar detector with a working link first.");
   if(armed&&!detectorOnline(actor.items.contents))throw new Error("The radar detector is not working.");
   const set=value=>()=>weapon.update({"system.seekerArmed":value}),is=value=>()=>weapon.system.seekerArmed===value;
@@ -60,6 +62,9 @@ export async function switchSeeker(actor,{itemId,armed},state,person) {
   }
   return `${actor.name}: ${weapon.name}, radar-seeking fire ${armed?"on: it fires by itself at a radar source in its arc":"off"}.`;
 }
+
+// Whether a switched-on launcher can still fire by itself: its link and the vehicle's detector work, and no blocker is near.
+export const seekerReady=(actor,weapon,state)=>weapon.system.seekerArmed===true&&linkedSeekers(actor.items.contents).includes(weapon)&&detectorOnline(actor.items.contents)&&!radarDown(actor,state);
 
 // Whether a vehicle sends out radar now: its jammer is on, its radar swept this phase, or its automatic targeting
 // watches by radar. `phase` is the encounter's phase key.

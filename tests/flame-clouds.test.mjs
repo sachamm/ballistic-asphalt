@@ -139,6 +139,16 @@ test("in play a wheel's shroud and hub take the flame before the tire, with no r
   assert.deepEqual([shroud.system.guardArmor.value,shroud.system.durability.value,hub.system.guardArmor.value,hub.system.durability.value,a.system.tires[0].value],[0,0,0,0,8]);
 });
 
+test("in play a metal hub takes the flame before the tire, as a metal shroud does",async()=>{
+  const {a}=await car();allow();
+  await a.createEmbeddedDocuments("Item",[{name:"Hub",type:"component",system:{kind:"wheelHub",location:"equipment",guardCorner:"front-left",armorType:"plastic",guardConfigured:true,guardArmor:{value:0,max:0},guardMetal:{value:2,max:2},durability:{value:1,max:1}}}]);
+  const hub=a.items.at(-1);
+  cloud();dice(6);
+  const report=String(await command("move",a,{kind:"straight",distance:1}));
+  assert.match(report,/tire 1: flame 1d6-1[^;]*, 2 stopped by its hub; 3 damage/);
+  assert.deepEqual([hub.system.guardArmor.value,hub.system.guardMetal.value,hub.system.durability.value,a.system.tires[0].value],[0,0,0,6]);
+});
+
 test("in play a breached facing lets the flame inside as one weapon hit, and the cloud burns again after a turn in it",async()=>{
   const {a}=await car();
   await a.createEmbeddedDocuments("Item",[{name:"Front gun",type:"weapon",system:{kind:"projectile",mount:"front",location:"equipment",spaces:1,quantity:1,durability:{value:3,max:3},ammunition:{value:5,max:5},toHit:7,damage:"1d6"}}]);

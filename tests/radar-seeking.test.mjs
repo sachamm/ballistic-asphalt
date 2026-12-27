@@ -112,6 +112,28 @@ test("it holds when switched off, when its detector or link is out, and when the
   }
 });
 
+test("a passenger cannot work the switch in an encounter",async()=>{
+  const f=await field(10,{armed:false}),rider=driver("Passenger");game.actors.push(rider);f.a.system.crew.push({actorId:rider.id,role:"passenger"});
+  await command("start");
+  await assert.rejects(command("switchSeeker",f.a,{itemId:f.tube.id,armed:true,person:rider.id}),/Passengers cannot/);
+  assert.deepEqual([f.tube.system.seekerArmed,rider.system.lastFired],[false,""]);
+});
+test("a link lost while the dice are rolled stops the shot before its round is spent",async()=>{
+  const f=await field(10);await command("start");await f.scan();
+  const before=f.rounds(),pending=()=>encounter().pending.length,Original=globalThis.Roll;
+  globalThis.Roll=class extends Original{async evaluate(){f.link.system.durability.value=0;return super.evaluate();}};
+  try{assert.match(String(await phases(1)),/its detector or link stopped working/);}finally{globalThis.Roll=Original;}
+  assert.deepEqual([f.rounds(),pending()],[before,0]);
+});
+test("a source is fired at when any part of its counter is in the arc",async()=>{
+  // Its middle is 10 inches right and 9.5 ahead, just outside the front arc, and a corner is inside.
+  for(const [right,fires] of [[1000,true],[1300,false]]) {
+    resetGameplay();
+    const f=await field(9.5);f.target.x=f.source.x+right;await command("start");await f.scan();
+    const before=f.rounds();await phases(1);
+    assert.equal(f.rounds(),before-(fires?1:0),String(right));
+  }
+});
 test("a radar jammer that is on is a source, and a radar set back to rest is not one to begin with",async()=>{
   const f=await field(10,{theirs:["radarJammer"]});await command("start");
   await command("switchJammer",f.b,{person:f.q.id,on:true});

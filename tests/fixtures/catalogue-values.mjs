@@ -372,6 +372,8 @@ export const VEHICLE_ENTRIES=[
     rocketPodTraining:[225,150,2,3,9,"0",1,0,0]
   }},
   {publication:"compendium-2e-1990",page:85,rows:{
+    laserTurret:[750,75,1,1],
+    laserPopup:[1750,150,1,1],
     armoredCooler:[250,50,2,20],
     armoredSmallCooler:[100,30,1,10]
   }},
