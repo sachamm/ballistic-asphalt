@@ -439,16 +439,79 @@ test("deluxe-1985-verifier enforces Deluxe construction math, rules parity, and 
     design: { body: "cabOverEngine", bed: "box", suspension: "offroad", plant: "truckRegular" }
   }).errors.some(e => e.includes("does not accept suspension")));
 
-  // Unattached sidecar armor/riders rejected; prototype key armorType rejected cleanly
+  // Unattached sidecar armor/riders rejected; prototype & array-coerced keys rejected cleanly
   const badUnattachedSc = deluxeConstruction({
-    design: { body: "compact", plant: "car1", armorType: "constructor" },
+    design: { body: "compact", plant: "car1", chassis: ["heavy"], armorType: "constructor" },
     sidecarArmor: { front: 10 },
     sidecarPassenger: true
   });
   assert.equal(badUnattachedSc.valid, false);
+  assert(badUnattachedSc.errors.some(e => e.includes("Invalid chassis")));
   assert(badUnattachedSc.errors.some(e => e.includes("sidecarArmor requires")));
   assert(badUnattachedSc.errors.some(e => e.includes("sidecarPassenger/sidecarGunner requires")));
   assert(badUnattachedSc.errors.some(e => e.includes("constructor")));
+
+  // rocketPlatform3 occupies its front/back turret slot (no same-section stacking with turrets or duplicate platforms)
+  assert(deluxeConstruction({
+    design: { body: "cabOverEngine", bed: "box", plant: "truckRegular" },
+    items: [{ preset: "turret2", mount: "turretBack" }, { preset: "rocketPlatform3", mount: "turretBack" }]
+  }).errors.some(e => e.includes("rear turret(s) or rocket platform")));
+  assert(deluxeConstruction({
+    design: { body: "cabOverEngine", bed: "box", plant: "truckRegular" },
+    items: [{ preset: "turret2", mount: "turret" }, { preset: "rocketPlatform3", mount: "turret" }]
+  }).errors.some(e => e.includes("front turret or rocket platform")));
+  assert(deluxeConstruction({
+    design: { body: "cabOverEngine", bed: "box", plant: "truckRegular" },
+    items: [{ preset: "rocketPlatform3", mount: "turret", quantity: 2 }]
+  }).errors.some(e => e.includes("front turret or rocket platform")));
+  assert(deluxeConstruction({
+    design: { body: "bus40", plant: "truckRegular" },
+    items: [{ preset: "turret2", mount: "turretBack" }, { preset: "rocketPlatform3", mount: "turretBack" }]
+  }).errors.some(e => e.includes("rear turret(s) or rocket platform")));
+  const splitPlatformAndTurret = deluxeConstruction({
+    design: { body: "cabOverEngine", bed: "box", chassis: "heavy", plant: "truckRegular", tire: "reinforced" },
+    crew: 1,
+    items: [{ preset: "rocketPlatform3", mount: "turret" }, { preset: "turret2" }]
+  });
+  assert.equal(splitPlatformAndTurret.valid, true, splitPlatformAndTurret.errors.join("; "));
+  assert.equal(splitPlatformAndTurret.cargoUsed, 2);
+
+  // Long flatbed trailers admit side defensive smoke/dropped weapons in rear armored box (while blocking fixed front)
+  const semiFlatSmoke = deluxeConstruction({
+    design: { body: "semiFlatbed", bedBox: true, tire: "reinforced" },
+    items: [{ preset: "smoke", mount: "left" }]
+  });
+  assert.equal(semiFlatSmoke.valid, true, semiFlatSmoke.errors.join("; "));
+  assert(deluxeConstruction({
+    design: { body: "semiFlatbed", bedBox: true, tire: "reinforced" },
+    items: [{ preset: "smoke", mount: "front" }]
+  }).errors.some(e => e.includes("fixed front-firing")));
+  assert(deluxeConstruction({
+    design: { body: "semiFlatbed", bedBox: true, tire: "reinforced" },
+    items: [{ preset: "smoke", mount: "leftBack" }]
+  }).errors.some(e => e.includes("invalid mount")));
+
+  // Cross-body design.* applicability guards reject ineligible body options
+  assert(deluxeConstruction({ design: { body: "trikeMedium", plant: "cycle2", sidecar: "lightSidecar" } }).errors.some(e => e.includes("Sidecars")));
+  const badCrossBody = deluxeConstruction({
+    design: {
+      body: "compact", plant: "car1",
+      sidecar: "lightSidecar", sidecarSide: "right", bedBox: true, bed: "box", cabDoors: true,
+      assaultRamp: true, sleeperAreas: 1, luxuryPassengers: 1, pontoons: true, stowaway: true,
+      reversed: true, wheelRamps: true, kingpin: "heavy", trailerFrontWheels: 2,
+      trailerConversion: "reefer", grasshopperPlant: "heliMini"
+    }
+  });
+  assert.equal(badCrossBody.valid, false);
+  for (const needle of [
+    "Sidecars", "sidecarSide", "Truck beds", "Cab doors", "Armored weapon box",
+    "Assault ramp", "Sleeper areas", "Luxury passenger", "Pontoons", "Stowaway",
+    "Reversed trike", "Wheel ramps", "Kingpin", "trailerFrontWheels",
+    "Trailer conversions", "grasshopperPlant"
+  ]) {
+    assert(badCrossBody.errors.some(e => e.includes(needle)), `expected "${needle}" in ${badCrossBody.errors.join("; ")}`);
+  }
+  assert(deluxeConstruction({ design: { body: "cabOverEngine", cabDoors: true, plant: "truckRegular" } }).errors.some(e => e.includes("Cab doors")));
 });
 
 test("deluxe-1985-verifier enforces 10 core skills, canonical skills, bodyArmorType, GE limits, malformed input safety, and BaseWall defaults", () => {
