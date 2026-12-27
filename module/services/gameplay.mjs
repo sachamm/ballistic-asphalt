@@ -5970,7 +5970,9 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const source=ownedToken(actor,docs.source,user),ground=Boolean(object)||payload.targetType==="ground";
   if(isBomb(data)) {
     if(automatic||feed||object||passed)throw new Error("Release bombs by hand over a target.");
-    const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)});
+    // The aircraft's radar helps as it does any shot: not under a radio blocker, nor at a target hidden from it.
+    const from={...tokenPose(source).pose,z:lowestPoint(source)},hiding=!ground&&state.active?radarHiding(actor,docs.target,state,from,{tokenPose}):"";
+    const sensors=vehicleSensors(actor.items.contents,{jamming:radarDown(actor,state)||Boolean(hiding)});
     const visibility=shotVisibility(actor,gunner,source,ground?null:docs.target,state,sensors);
     const drop=planBomb(actor,source,docs.target,payload,state,{tokenPose,visibility,skill:vehicleGunnery(gunner.system),
       computer:computerOverride??0,maneuver:local.maneuver??0,hazard:hazardInPhase(local),penalty:local.firePenalty??0});

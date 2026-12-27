@@ -141,6 +141,8 @@
 - The 1990 Compendium's radio blocker (pp. 87–88; `#27`): switched on, it
   silences radio, limpet beacons and radar within 3 miles, and takes
   radar-guided missiles and radio-driven vehicles within 1 mile out of control.
+  Bomb releases lose the help of radar under a blocker, and against a target
+  hidden from radar, as other shots do.
 
 - Two ways to hide from radar from the 1990 Compendium (pp. 50, 87; `#27`):
   radar-proof armor, plain or fireproof, that a radar finds only on a 6 on one
