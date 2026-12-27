@@ -5,6 +5,7 @@ import {resetGameplay,scene,driver,vehicle,token,command,saved} from "./support/
 import {bombImpact,bombEffects,bombLoad,BOMB_RACK} from "../module/rules/aerial-ordnance.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {HELICOPTER_PRESETS as kit} from "../module/rules/helicopters.mjs";
+import {PRESETS} from "../module/data/equipment.mjs";
 beforeEach(()=>{
   resetGameplay();canvas.scene=scene;
   const get=game.settings.get;
@@ -112,6 +113,22 @@ for(const [night,blind,penalty] of [[true,false,3],[false,true,10]])test("bomb a
   if(blind)pilot.system.personalEffects={blind:5};
   const report=await fire(10);
   assert.equal(Number(report.match(/(-?\d+) vs /)[1]),18-penalty);
+});
+// At night the penalty is 3, and working radar takes one off.
+const PLANT={name:"Plant",type:"component",system:{kind:"plant",location:"plant",durability:{value:8,max:8}}};
+const fit=(actor,...kinds)=>actor.createEmbeddedDocuments("Item",[PLANT,...kinds.map(kind=>PRESETS[kind])].map(item=>structuredClone(item)));
+for(const [name,relief,prepare] of [
+  ["an open target",1,()=>{}],
+  ["a radio blocker on the target",0,async car=>{await fit(car,"radioBlocker");car.system.turnState.radioBlocker={encounter:saved.id,on:true};}],
+  ["radar-proof armor not yet found",0,car=>{car.system.design.armorType="radarproof";}],
+  ["a radar coat on the roof",0,car=>fit(car,"radarCoatTop")],
+  ["a radar coat on the front only",1,car=>fit(car,"radarCoatFront")]
+])test("a night bomber's radar against "+name,async()=>{
+  const {craft,car,fire}=await setup("bomb");
+  await fit(craft,"radar");
+  saved.nightCombat=true;
+  await prepare(car);
+  assert.equal(Number((await fire(10)).match(/(-?\d+) vs /)[1]),18-3+relief);
 });
 test("a cluster bomb bursts only once per linked actor in addition to direct damage",async()=>{
   const {car,fire}=await setup("clusterBomb");

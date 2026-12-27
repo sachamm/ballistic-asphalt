@@ -16924,6 +16924,8 @@ Both act on radar sweeps, on the lock of a radar-guided missile, and on automati
 - A coat takes one point of any hit on its location: fire, a collision, or a weapon. A burning vehicle loses them all
   with the fire's first point, which goes no further on a coated location. Accessories on a coated side are covered.
 - Radar missiles linked to fire together at one radar-proof vehicle share one search.
+- A bomb release gets the same help from the aircraft's radar as a shot does. A radio blocker, a coat on every side
+  the aircraft sees or radar-proof armor it has not found takes that help away.
 - A coat that has been shot away weighs nothing. It cannot be repaired or patched; it is bought again.
 - On a cycle the coat lies over the wind shell, which it needs, and is struck first. While the shell is open the coat
   covers nothing, and it is lost with the shell.
