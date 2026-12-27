@@ -3,6 +3,9 @@ import {electronicsPower,reserveItem} from "../rules/laser-reserve.mjs";
 import {reflectiveMetal} from "../rules/metal-finish.mjs";
 import {counterChoiceBlocker,encounterCandidates,encounterSceneBlocker,gmViewBlocker} from "../rules/counter-choice.mjs";
 import { movementSchedule, nextPhase, changeSpeed } from "../rules/movement.mjs";
+import {planBomb,rollBomb} from "./aerial-ordnance.mjs";
+import {activeEscapeFlight} from "../rules/escape-gear.mjs";
+import {isBomb,samThreshold} from "../rules/aerial-ordnance.mjs";
 import {planVehicleMove} from "../rules/move-plan.mjs";
 import {captureTokenPosition,verifyTokenPosition,readTokenGeometry,verifyTokenGeometry} from "./token-position.mjs";
 import {verifyNativeTokenMovement} from "./native-token-movement.mjs";
@@ -25,7 +28,8 @@ import { smokeLine, smokeLineLength, smokeLineKind, cloudStreamer, SMOKE_COUNTER
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, fireproofLessFor, fireTakes, onFootDamage, trainingRound, sustainedLimit, nextSustained, damageLayers,interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, counterTargetSpeed } from "../rules/combat.mjs";
 import {RECORD_FACINGS,TRUCK_CAB_SHARE,counterFace,counterLayout,contactPlace,isBedFacing,isEndFacing,isTruckBody,mountLayout,placeLabel,sectionOpposite,bodyFacings,facingHalf,facingLabel,isLongBody,isBackHalf,oppositeFacing,facingSurface,longAimModifier,longDefaultPlace,longPlaceVisible,longCounterOffset} from "../rules/armor-locations.mjs";
 import {navalLauncher,NAVAL_LAUNCH_ONLY} from "../rules/naval-ordnance.mjs";
-import {advanceNaval,fireNaval,navalContact} from "./naval-ordnance.mjs";
+import {hoverStateOf,hoverPartDamage} from "./hovercraft.mjs";
+import {advanceNaval,fireNaval,navalContact,steerWire} from "./naval-ordnance.mjs";
 import {craftFitting,craftFitted,tuningLaser} from "./air-marine-fittings.mjs";
 import {keelActive,keelHazard,keelPerformance} from "../rules/air-marine-fittings.mjs";
 import { BODIES, construction, FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE,CYCLE_PILLION,weaponSpacesByFacing } from "../rules/construction.mjs";
@@ -204,6 +208,7 @@ import {connectAtad,setAtadRange,setIffCode,targetingObjects,hitTargetingObstacl
 import {slopeSpeed,SLOPE_SOURCE} from "../rules/slope.mjs";
 import {boostBottlePart,directionLimit} from "../rules/engine-boost.mjs";
 import {pitCrewAction,pitStop,pitRefusal} from "./racing.mjs";
+import {roadForkCommand,dropPursuitDebris} from "./pursuit-debris.mjs";
 import {startRace,endRace,correctRace,raceAtPhaseEnd} from "./race-laps.mjs";
 import {accessoryPlan,armorPlan,bedBoxArmorPlan,magazinePlan,sidecarArmorPlan,weaponPlan} from "../rules/purchases.mjs";
 import {BACK_TURRET,TURRET_MOUNTS,turretFace,turretBlockedEnd,turretBlockedMessage,decoyContact,aimedTurretPlace,exposedTurret,gunnerTurret,installedTurret,isTurretMount,turretPlace,requireWeaponMount,turretGunnerBonus,turretGunnerId,turretGunnerRefusal} from "../rules/turrets.mjs";
@@ -225,9 +230,9 @@ import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
 import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
 import {driverInjuryHazards} from "./driver-injury.mjs";
-import {startPedestrian,advancePedestrian,pedestrianAction} from "./pedestrians.mjs";
-import {pedestrianSpeed,halvedPedestrianSpeed,pedestrianAllowance,pedestrianSpent,representedOnFoot,resting} from "../rules/pedestrians.mjs";
-import {activePortableFlamethrower,carriesPortableFlamethrower,PFT_STRIKE_MAX,pftExplosionHeading} from "../rules/anti-aircraft-pft.mjs";
+import {startPedestrian,advancePedestrian,pedestrianAction,footAllowance,footSpeed} from "./pedestrians.mjs";
+import {pedestrianSpeed,pedestrianSpent,representedOnFoot,resting} from "../rules/pedestrians.mjs";
+import {activePortableFlamethrower,PFT_STRIKE_MAX,pftExplosionHeading} from "../rules/anti-aircraft-pft.mjs";
 import {cycleBalance,cycleDown,fallenRecord,markFallenRefusal,FALLEN_REASON} from "../rules/fallen-cycle.mjs";
 import {walkCycle} from "./walk-cycle.mjs";
 import {gmFall,retryFall} from "./personal-falls.mjs";
@@ -570,8 +575,8 @@ function prepareSpeedChange(actor,payload,state) {
   }
   return {local,speed,limits,strain,climbDeductions};
 }
-const movementSpeed=actor=>actor.type==="driver"?(carriesPortableFlamethrower(actor.items.contents)?halvedPedestrianSpeed(pedestrianSpeed(actor.system)):pedestrianSpeed(actor.system)):Math.abs(actor.system.speed);
-const movementLeft=(actor,state)=>actor.type==="driver"?pedestrianAllowance(actor.system,state,{halved:carriesPortableFlamethrower(actor.items.contents)})-pedestrianSpent(actor.system,state):(towingActorOf(actor)||carriedByActor(actor))?0:Math.max(0,movementSchedule(actor.system.speed)[state.phase-1]-helicopterClimbDeduction(actor.system.turnState?.heli,state.phase,turnKey(state)))-localState(actor,state).spent;
+const movementSpeed=actor=>actor.type==="driver"?footSpeed(actor):Math.abs(actor.system.speed);
+const movementLeft=(actor,state)=>actor.type==="driver"?footAllowance(actor,state)-pedestrianSpent(actor.system,state):(towingActorOf(actor)||carriedByActor(actor))?0:Math.max(0,movementSchedule(actor.system.speed)[state.phase-1]-helicopterClimbDeduction(actor.system.turnState?.heli,state.phase,turnKey(state)))-localState(actor,state).spent;
 // Car Wars dice are d6s. The one exception is the plain percentile roll for
 // a rule stated as a percentage chance (the portable-shop part search, p. 59).
 function validateRollFormula(formula) {
@@ -2772,6 +2777,16 @@ const windShellDeps = {encounterCounter,tokenPose,applyControl,async refreshPerf
   await refreshCargoWeight(actor);
 }};
 async function damageVehicle(actor, hit, state, prepared, progress=null) {
+  if(hit.skirt) {
+    const hover=hoverStateOf(actor);
+    if(stepDone(actor,progress,"damage")!==undefined)return actor.name+": skirt hit already applied.";
+    if(hover.skirts[hit.skirt]?.value>0) {
+      const plan=await hoverPartDamage(actor,{part:"skirt",position:hit.skirt,damage:hit.amount},
+        {roll,crewActor:()=>vehicleDriver(actor,state),pilotSkill:(veh,person)=>driverAbility(veh,person).skill},hover);
+      await stepUpdate(actor,progress,"damage",plan.patch,actor.name+" skirt damage");
+      return actor.name+": "+plan.detail+plan.ctrl.note+".";
+    }
+  }
   if(hit.foil) {
     const {report,damaged}=await damageFoil(actor,hit,progress);
     const hazard=damaged?damageHazard(hit.controlAmount??hit.amount,{oversized:isOversizedBody(actor.system.design.body)}):0;
@@ -3176,6 +3191,8 @@ async function buildVehicle(actor,state) {
   if(!actor.system.initialized&&actor.system.design.sloped)requireAllowedSource("Sloped armor",BODY_OPTIONS_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.items.some(item=>item.system.ammoEjector||item.system.stabilized||item.system.sponson||item.system.protectedAmmo||item.system.kind==="sponson"||item.system.retractableBlade))
     requireAllowedSource("Vehicle fittings",{publication:"catalog-from-hell-1992",page:48},worldPublications());
+  if(!actor.system.initialized&&actor.items.some(item=>item.system.naval?.type||item.system.naval?.blueGreen))
+    requireAllowedSource("Naval equipment",{publication:"compendium-2e-1990",page:78},worldPublications());
   if(!actor.system.initialized&&craftFitted(actor))
     requireAllowedSource("Craft fittings",{publication:"catalog-from-hell-1992",page:isHelicopterBody(actor.system.design.body)?121:126},worldPublications());
   if(!actor.system.initialized&&actor.system.design.cabExtension)requireAllowedSource("Pickup cab extension",{publication:"catalog-from-hell-1992",page:71},worldPublications());
@@ -3613,7 +3630,7 @@ async function advancePhase(user,payload) {
   // Guided missiles in flight move on, and those that arrive are rolled for (Compendium 1990 p. 77).
   const afterSave=[];
   summaries.push(...await missileFlight(state,afterSave));
-  summaries.push(...advanceNaval(state,{turnKey,phaseKey,resolve:uuid=>foundry.utils.fromUuidSync(uuid),tokenPose}));
+  summaries.push(...await advanceNaval(state,{turnKey,phaseKey,scene:encounterScene(state),roll,randomIndex,facing,afterSave,summaries,resolve:uuid=>foundry.utils.fromUuidSync(uuid),tokenPose}));
   summaries.push(...await resolveGrenades(state,{tokenPose,roll,roadZones},{endPhase:true}));
   summaries.push(...await resolveExplosives(state,{tokenPose,roll,roadZones},{endPhase:true}));
   // Tear gas on the encounter's scene: each exposed person's one roll this turn, saved below with its queued hit.
@@ -4108,6 +4125,15 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     const vehicle=await fromUuid(actorUuid);
     return bystanderDriverCommand(vehicle,payload,state,{roll,rollReport,topSpeedOf:v=>speedLimits(v,state).topSpeed});
   }
+  // A highway chase (Classic pp. 5-6): the die for a road fork, and the debris a pursuer drops ahead of the lead car.
+  if(action==="roadFork"||action==="pursuitDebris") {
+    requireGM(user);const state=encounter();
+    if(!state.active)throw new Error("Run a highway chase during an encounter.");
+    if(payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");
+    const lead=await fromUuid(actorUuid);
+    if(action==="roadFork")return roadForkCommand(lead,payload,{roll});
+    return dropPursuitDebris(lead,payload,state,{counter:encounterCounter,tokenPose});
+  }
   if(action==="start") return startEncounter(user);
   if(action==="practice")return createPractice(user,payload);
   if(action==="next") return phaseEnds(()=>advancePhase(user,payload));
@@ -4232,7 +4258,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="maneuverHangGlider")return maneuverHangGlider(actor,payload,encounter(),user,{roll,scene:encounterScene(encounter())});
   if(action==="gliderTurbulence")return gliderTurbulence(actor,payload,encounter(),user,{roll});
   if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll,{onPftExplode:layDirectPftExplosionSmoke});
-  if(["startingSkills","recordCampaign","improveSkill","skillCheck","skillContest","bladeParry","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose}),saveEncounter});
+  if(["startingSkills","recordCampaign","improveSkill","skillCheck","luckRoll","skillContest","bladeParry","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose}),saveEncounter});
   if(action==="dropCarriedHazard")return dropCarriedHazard(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,rollReport});
   if(action==="resolveStreetScenery")return resolveStreetScenery(actor,payload,encounter(),user,{roll,rollReport,saveEncounter,applyHazard:async(target,hazard)=>{const st=encounter(),tok=encounterCounters(target,st)[0]??null;const heading=tok?travelHeadingOf(tokenPose(tok).pose,target.system.speed):0;await applyControl(target,hazard,2,st,heading,{token:tok});}});
   owned(actor,user);
@@ -4241,6 +4267,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(!Object.hasOwn(BODIES,actor.system.design.body))throw new Error("This craft family is unavailable.");
     if(action==="craftFitting")return craftFitting(actor,payload,state,worldPublications());
     if(!state.active||!state.participants.includes(actor.uuid)||payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");
+    if(action==="navalContact"&&payload.steer===true)return steerWire(actor,payload,state,saveEncounter);
     if(action==="navalContact"){requireGM(user);return navalContact(actor,payload,state,{saveEncounter,roll});}
     requireEncounter(actor,state);
     await assertMovementComplete(state);
@@ -4706,6 +4733,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   if(action==="automatic") {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon")throw new Error("Choose a weapon.");
+    if(isBomb(weapon.system)&&!weapon.system.automatic)throw new Error("Release bombs by hand over a target.");
     if(navalLauncher(weapon.system)&&!weapon.system.automatic)throw new Error(NAVAL_LAUNCH_ONLY);
     if(weapon.system.pintle&&!weapon.system.automatic)throw new Error("Fire the standing mount by hand.");
     if((isTurretMount(weapon.system.mount)||weapon.system.sponson)&&!weapon.system.automatic)throw new Error("A turret cannot use automatic fire.");
@@ -5729,6 +5757,12 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   if(local.firePenalty===null&&!automatic)throw new Error("The crash prevents aimed fire this turn.");
   // A sensor's object uses a ground point for geometry only. The dispatcher supplies it, never the client.
   const source=ownedToken(actor,docs.source,user),ground=Boolean(object)||payload.targetType==="ground";
+  if(isBomb(data)) {
+    if(automatic||feed||object||passed)throw new Error("Release bombs by hand over a target.");
+    const drop=planBomb(actor,source,docs.target,payload,state,{tokenPose,skill:vehicleGunnery(gunner.system),
+      computer:computerOverride??0,maneuver:local.maneuver??0,hazard:hazardInPhase(local),penalty:local.firePenalty??0});
+    return keyed({...drop,weapon,round,payload,gunnerId:gunner.id});
+  }
   // An illumination shell (Compendium 1990, p. 77) has no target and no to-hit roll: it goes up over the firer.
   if(areaLightShell(data)){const counter=tokenPose(source);return keyed({round,type:"flare",whole:true,weapon,payload,automatic,source,scale:counter.scale,point:{x:counter.pose.x,y:counter.pose.y}});}
   const lineCounters=data.burstCloud?1:smokeLineLength(data);
@@ -5807,6 +5841,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
     const obscured=cloudLineDistance({...first,...muzzle,z:firerHeight},{...second,...impact,z:aimedHeight},clouds);
     const hotObscured=cloudLineDistance({...first,...muzzle,z:firerHeight},{...second,...impact,z:aimedHeight},hotClouds);
     if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared,hotSmokeDistance:hotObscured}).blocked)throw new Error(hotSmokeBlocksIr(hotObscured)&&data.infrared?"Hot smoke blocks this infrared laser.":"A smoke, paint or gas cloud blocks this laser.");
+    if(energy&&data.targetingLaser&&worldPublications().has("compendium-2e-1990")&&!data.naval?.blueGreen&&target?.actor?.system.waterExposure?.mode==="diving"&&range>1)
+      throw new Error("The untuned targeting beam cannot reach that far underwater.");
     const irBlocked=hotSmokeBlocksIr(hotObscured);
     // Optional road-atlas vegetation (Atlas 3 p. 46 dense wet woods, Atlas 6 p. 46 light brush; #311).
     const vegetation=vegetationShotEffect(source,muzzle,impact,{laser:energy,radarOrIr:sensors.radar||(!irBlocked&&(sensors.infrared||gunnerIr)),tokenPose});
@@ -5992,7 +6028,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const beamPath=energy&&!ground&&guidingLaser(data)?{
     from:{x:muzzle.x,y:muzzle.y,z:firerHeight},to:{x:impact.x,y:impact.y,z:aimedHeight},infrared:!!data.infrared
   }:null;
-  return keyed({round,gunnerId:automatic?null:gunner?.id??null,...(beamPath?{beamPath}:{}),...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),...(reference?{speedReference:reference.uuid}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,mountHit:turretAimed||trikeTopAutoTurret?decoyContact(target.actor.items.contents,turretAimed||"turret"):pintleContact(target?.actor,payload.targetType,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state),targetActor:roofTarget??targetActor?.uuid??null,pedestrian:pedestrian||Boolean(roofTarget),targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(sideAim?{turretPlace:namedTurret,aimedFace:namedTurret}:turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,aimedFoil,chuteTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,hotObscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
+  const sam=data.kind==="sam"?{samToHit:samThreshold(!ground&&Boolean(target.actor.system.turnState?.heli?.airborne||counterInFlight(target)||activeEscapeFlight(target.actor.system,state)))}:{};
+  return keyed({...sam,round,gunnerId:automatic?null:gunner?.id??null,...(beamPath?{beamPath}:{}),...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),...(reference?{speedReference:reference.uuid}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,mountHit:turretAimed||trikeTopAutoTurret?decoyContact(target.actor.items.contents,turretAimed||"turret"):pintleContact(target?.actor,payload.targetType,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state),targetActor:roofTarget??targetActor?.uuid??null,pedestrian:pedestrian||Boolean(roofTarget),targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(sideAim?{turretPlace:namedTurret,aimedFace:namedTurret}:turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,aimedFoil,chuteTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,hotObscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
 
 // Where a miss goes next (Classic p. 37), planned with the shot so its key holds it: a second shot, {none: why not},
@@ -6053,6 +6090,7 @@ async function rollShot(shot,state,{beam=false,offset=0,foamCounts=new Map()}={}
     }
     return {groups};
   }
+  if(shot.type==="bomb")return rollBomb(shot,roll,rollDeviation);
   if(["fixed","line","flare"].includes(shot.type))return {};
   // A guided missile is not rolled for at firing. A jammer on its target has its die now (Compendium 1990 p. 90).
   if(shot.launch)return {jam:shot.launch.jammed?(await roll("1d6")).total:null};
@@ -6084,7 +6122,7 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false,
   for(let i=0;i<count;i++) {
     const index=indices?.[i]??offset+i;
     const adjusted=(sweep||data.variablePod)&&index?{...modifiers,salvo:-index}:modifiers;
-    attacks.push(guided?guidedAttack({beam,dice:beam?(await roll("2d6")).total:null,inArc:arc,range,maxRange:data.maxRange,bonus:targetLimpetBonus}):attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers:adjusted,inArc:arc,range,maxRange:data.maxRange}));
+    attacks.push(guided?guidedAttack({beam,dice:beam?(await roll("2d6")).total:null,inArc:arc,range,maxRange:data.maxRange,bonus:targetLimpetBonus}):attackResult({dice:(await roll("2d6")).total,toHit:shot.samToHit??data.toHit,modifiers:adjusted,inArc:arc,range,maxRange:data.maxRange}));
   }
   // Beacon mines a guided rocket passes may draw it off (Compendium 1990 p. 80): one die for each field it passes, in
   // order; on a 1 or 2 it hits those mines, not its target. Rockets of one volley fly together: each is rolled against
@@ -6218,8 +6256,11 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false,
       continue;
     }
     const result=await roll(damageFormula(data));
-    const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,hotSmokeDistance:hotObscured,damage:result.total,dice:result.dice.length,bonusLoss:cloudBonusLoss(data)}).damage:result.total;
-    const baseAmount=pedestrian?onFootDamage(Math.max(1,rolledAmount),data):rolledAmount;
+    const beamDamage=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,hotSmokeDistance:hotObscured,damage:result.total,dice:result.dice.length,bonusLoss:cloudBonusLoss(data)}).damage:result.total;
+    const underwater=energy&&worldPublications().has("compendium-2e-1990")&&!data.naval?.blueGreen&&shot.target?.actor?.system.waterExposure?.mode==="diving";
+    const rolledAmount=underwater?beamThroughCloud({distance:range,infrared:true,damage:beamDamage,
+      dice:result.dice.length,bonusLoss:cloudBonusLoss(data)}).damage:beamDamage;
+    const baseAmount=pedestrian?underwater&&!rolledAmount?0:onFootDamage(Math.max(1,rolledAmount),data):rolledAmount;
     const amount=data.personal&&!pedestrian&&tire===undefined&&data.vehicleEffect==="half"?Math.floor(baseAmount/2):baseAmount;
     let hitSidecar=targetingSidecar;
     if(sidecarSplit) {
@@ -6272,6 +6313,7 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
     const heard=launch.detector?" "+radarWarning(name,shot,"a missile's homing radar"):"";
     return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost:0,hits:[],fields:[],flight,report:()=>`${actor.name}, ${weapon.name} → ${name}: the missile is away.${jam} It flies ${MISSILE_SPEED} inches at the end of each phase and is rolled for when it reaches its target${launch.penalty?` (${launch.penalty} for a target this near)`:""}.${heard}`};
   }
+  if(shot.type==="bomb")return {weapon,patch:spent,cost,hits:rolled.hits,fields:[],report:()=>actor.name+", "+weapon.name+" "+rolled.report};
   if(shot.type==="fixed")return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields:shot.smoke?[flameSmokeField(shot.source,shot.smoke,state)]:[],report:({placed})=>`${actor.name}, ${weapon.name}: unaimed shot spent; ${shot.reason}.${shot.smoke?flameSmokeText(placed):""}`};
   if(shot.type==="flare"&&shot.whole) {
     // A small marker over the firer carries the shell's record; it goes when the encounter does.
@@ -6446,6 +6488,7 @@ async function prepareAutomaticShot(actor,weapon,state,user,tokenUuid) {
   return planAutomaticShot(actor,weapon,state,user,await tokenFor(actor,tokenUuid,user));
 }
 function planAutomaticShot(actor,weapon,state,user,token,{contact=false}={}) {
+  if(isBomb(weapon.system))throw new Error("Release bombs by hand over a target.");
   if(navalLauncher(weapon.system))throw new Error(NAVAL_LAUNCH_ONLY);
   // A contact switch can go off before the remaining counters move.
   if(!contact)assertMovementSettled(state);

@@ -471,6 +471,75 @@ test("tripod Archery + Acrobatics defense and premature/half/double Explosives m
   assert.match(halfPlaced,/half normal damage/);
   await phases(5);
   assert.equal(block.source.flags["ballistic-asphalt"].terrain.dp,8,"half-damage mishap halved structural damage from 4 to 2 (10 -> 8 DP)");
+
+  // Mishap 12 = double damage with blast roll 4 (would fail die(8) if pre-scaled!) deals 8 structural damage (10 -> 2 DP)
+  await command("end");
+  sapper.system.health.value=3;sapper.system.medical={};sapper.system.lastFired="";
+  victim.system.health.value=3;victim.system.medical={};victim.system.lastFired="";
+  await command("setupPersonal",sapper,{preset:"limpetMine"});
+  const mine4=sapper.items.at(-1);
+  block.source.flags["ballistic-asphalt"].terrain.dp=10;
+  await command("start");
+  await command("finishPedestrianMove",sapper);
+  await command("finishPedestrianMove",victim);
+  sequenceRoll([[2,2],[6,6],4]); // fail check (4), mishap 12 (double), burst 4 -> 8 structural damage (10 -> 2 DP)
+  await command("emplaceExplosive",sapper,{itemId:mine4.id,delay:1,explosivesCheck:true});
+  await phases(5);
+  assert.equal(block.source.flags["ballistic-asphalt"].terrain.dp,2,"double-damage mishap doubled blast roll 4 to 8 structural damage (10 -> 2 DP)");
+});
+
+test("Regression: untrained fins respect Compendium sinking/speed, swimmer collisions use skill speed, and stored-rifle bayonets cannot parry",async()=>{
+  allow();
+  // 1. Bayonet attached to a rifle stored inside a backpack cannot parry
+  const holder=driver("Holder");
+  holder.system.campaign=campaignOf([{key:"blade",level:2}]);
+  game.actors.push(holder);
+  await command("setupPersonal",holder,{preset:"backpack"});
+  const pack=holder.items.at(-1);
+  await command("changeBackpack",holder,{itemId:pack.id,mode:"laidDown"});
+  await command("setupPersonal",holder,{preset:"rifle"});
+  const rifle=holder.items.at(-1);
+  await command("setupPersonal",holder,{preset:"blade"});
+  const bayonet=holder.items.at(-1);
+  await command("attachBayonet",holder,{itemId:bayonet.id,rifleId:rifle.id});
+  sequenceRoll([2]);
+  await command("movePersonalStorage",holder,{itemId:rifle.id,packId:pack.id});
+  assert.equal(hasParryBlade(holder.items.contents),false);
+  await assert.rejects(command("bladeParry",holder,{attackMargin:0}),/available edged weapon/);
+
+  // 2. Untrained swimmer with fins cannot swim into deep water at 7.5 mph or bypass sinking
+  const novice=driver("Novice");
+  game.actors.push(novice);
+  await command("setupPersonal",novice,{preset:"swimFins",initialMode:"worn"});
+  waterRegion("Lagoon",8,200,0,400,600);
+  token(novice,150,200,0);
+  canvas.scene=scene;
+  await command("start");
+  await assert.rejects(command("movePedestrian",novice,{dx:1,dy:0}),/can't enter water over 3 ft deep/);
+  await command("end");
+  await command("setupPersonal",novice,{preset:"tools"}); // 6 GE -> sinking
+  await command("start");
+  await assert.rejects(command("movePedestrian",novice,{dx:1,dy:0}),/Too encumbered to swim/);
+  await command("end");
+
+  // 3. Two Swimming-0 characters colliding head-on in deep water collide at 5 mph (2.5 + 2.5), not 12.5 mph
+  resetGameplay();
+  allow();
+  const s1=driver("SwimmerA"),s2=driver("SwimmerB");
+  s1.system.campaign=campaignOf([{key:"swimming",level:0}]);
+  s2.system.campaign=campaignOf([{key:"swimming",level:0}]);
+  game.actors.push(s1,s2);
+  waterRegion("Channel",8,0,0,600,600);
+  token(s1,200,200,0);
+  token(s2,250,200,0);
+  canvas.scene=scene;
+  await command("start");
+  // Move s2 one square West (towards s1) on Phase 1 at 2.5 mph (Swimming 0)
+  await command("movePedestrian",s2,{dx:-1,dy:0});
+  // Now s1 moves East into s2's square: head-on at 2.5 + 2.5 = 5 mph (1d6-5 -> die 6 = 1 damage? Wait: 5 mph is 1d6-5 -> 1; 12.5 mph would be 1d6-3!)
+  sequenceRoll([5]);
+  const collide=await command("movePedestrian",s1,{dx:1,dy:0});
+  assert.match(collide,/head-on at 5 mph/);
 });
 
 test("Classic-only mode leaves skills hidden and Classic behavior unchanged",async()=>{

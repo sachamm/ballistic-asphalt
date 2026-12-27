@@ -4,7 +4,7 @@ import {guardPositionRefusal,seatedGuard} from "../rules/wheelguards.mjs";
 // A stored wheelguard goes back on its own pair of wheels, or the first at its corner that has none (issue #28).
 const guardSeated=(actor,data)=>seatedGuard(actor.system.design,actor.items.contents,data);
 import {jobMinutes,maintenanceAttempt} from "../rules/maintenance.mjs";
-import {mechanicWork} from "../rules/work-crew.mjs";
+import {mechanicWork,stockWorkTarget} from "../rules/work-crew.mjs";
 import {burnedWreckRefusal} from "../rules/burned-wreck.mjs";
 import {MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,hardwareOfKind,installationProcedure,installedPlantCharge,originalEnginePlan,sidecarFrameDesign,suspensionKitDesign,suspensionUpgradeQuote} from "../rules/purchases.mjs";
 import {SIDECAR_FRAMES} from "../rules/cycles-trikes.mjs";
@@ -253,7 +253,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   const operation=payload.operation,skill=characterSkill(person.system,"mechanic");
   // No more than three mechanics on one part or tire at once (Classic p. 41). A saved roll that only finishes has no job.
   const waiting=(actor.system.service?.salvaged??[]).find((part,position)=>`stock:${part.inventoryId??`legacy-${position}`}`===payload.target);
-  if(!waiting?.installing)payload.work=mechanicWork(actor.system.service?.log,{target:payload.target,mechanicId:person.id,minutes:jobMinutes(skill),newHour:payload.newHour===true});
+  if(!waiting?.installing)payload.work=mechanicWork(actor.system.service?.log,{target:stockWorkTarget(actor.system.service,payload.target),mechanicId:person.id,minutes:jobMinutes(skill),newHour:payload.newHour===true});
   // Tire service fits the installed tire type, so an edited design's tires are refused first (the tire lock, #23).
   if(actor.system.initialized)builtTires(actor.system.design,actor.system.installedTires);
   // Nor does any service start from armor typed in over its record (the armor record, #23).

@@ -5,7 +5,7 @@ import {grenadeLanding} from "./grenades.mjs";
 import {torpedoSpec,TORPEDO_TYPES} from "./boats.mjs";
 import {CATALOG} from "./air-marine-fittings.mjs";
 
-// Older Compendium torpedoes keep their original attack path.
+// Untyped legacy records retain the old attack path.
 export const navalLauncher=data=>data.kind==="depthCharge"||data.kind==="torpedo"&&Boolean(data.naval?.type);
 export const NAVAL_LAUNCH_ONLY="Use the naval launch controls.";
 
@@ -37,13 +37,15 @@ export function depthCharge(size,{depth,proximity=false,floating=false}) {
   item.system.toHit=5;
   return item;
 }
-export function catalogTorpedo(type,{laserId="",armorPiercing=false}={}) {
+export function catalogTorpedo(type,{laserId="",armorPiercing=false,highVelocity=false,homing=false,wireGuided=false,proximity=false,compendium=false}={}) {
   choice(type,Object.keys(TORPEDO_TYPES),"torpedo");
   if(typeof laserId!=="string")throw new Error("Choose a tuning laser.");
-  if(!laserId&&type!=="miniTorpedo")throw new Error("Choose the laser for this guided torpedo.");
-  const spec=torpedoSpec(type,{laserGuided:Boolean(laserId),armorPiercing});
+  if(compendium&&laserId)throw new Error("Laser guidance requires the Catalog.");
+  const options={armorPiercing,highVelocity,homing,wireGuided,proximity,compendium};
+  const spec=torpedoSpec(type,{...options,laserGuided:Boolean(laserId)});
   const name={miniTorpedo:"Mini torpedo",standardTorpedo:"Standard torpedo",heavyTorpedo:"Heavy torpedo"}[type];
-  const item=round(name+(laserId?" (laser guided)":""),laserId?26:25,"torpedo",spec,{type,laserId,speed:spec.speed});
+  const item=round(name+(laserId?" (laser guided)":""),laserId||homing||wireGuided||highVelocity||type==="heavyTorpedo"?26:25,"torpedo",spec,{type,laserId,speed:spec.speed,...options});
+  if(compendium)item.flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:78};
   Object.assign(item.system,{burst:spec.burst,repairClass:"rocket"});
   return item;
 }
@@ -62,7 +64,7 @@ export function launchRound(data,origin,{bearing,range},offset) {
   }
   choice(data.kind,["torpedo"],"naval weapon");
   finite(bearing,"Compass heading",{min:0,max:360});
-  return {...naval,kind:data.kind,x:origin.x,y:origin.y,depth:0.5,bearing,damage:data.damage,burst:data.burst};
+  return {...naval,kind:data.kind,x:origin.x,y:origin.y,depth:naval.compendium?0.25:0.5,bearing,damage:data.damage,burst:data.burst};
 }
 // Coordinates use inches, with zero degrees pointing up the scene. Speed in mph / 50 is inches per phase.
 export function navalStep(counter,{beam=null,nearby=null}={}) {
@@ -72,7 +74,7 @@ export function navalStep(counter,{beam=null,nearby=null}={}) {
     return {...counter,depth,detonated:triggered||(!counter.floating&&depth>=counter.limit)};
   }
   let bearing=counter.bearing;
-  if(counter.laserId&&beam) {
+  if(beam) {
     const dx=beam.x-counter.x,dy=beam.y-counter.y;
     if(dx||dy) {
       const turn=(Math.atan2(dx,-dy)*180/Math.PI-bearing+540)%360-180;

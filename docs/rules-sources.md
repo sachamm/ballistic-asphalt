@@ -11634,7 +11634,8 @@ the GM only where automation is not yet feasible, with the reason stated.
 
 **Source.** Sacha's ruling of December 25, 2026: find a simple way to automate race starts and laps. Dueltrack
 (1986) pp. 28-30 describes the rolling and standing starts and leaves the counting to the referee, so the
-bookkeeping here is our own. The controls show where the world's GM allows Dueltrack.
+bookkeeping here is our own. The controls showed only where the world's GM allows Dueltrack until December 26, 2026;
+racing laps is also in Classic (p. 5), so they no longer do.
 
 **What the GM does.** Draws a Region across the track. In an encounter, on a sheet, picks that Region, the number
 of laps and the racing direction over the line (degrees: 0 up the scene, 90 right), and presses Start race. End race
@@ -15927,6 +15928,32 @@ Pure rules: `module/rules/laser-scope.mjs`, `module/rules/riot-shield.mjs`, `mod
 Services: `module/services/laser-scope.mjs`, `module/services/searchlights.mjs`, `module/services/medical.mjs`.
 Tests: `tests/scope-shield-searchlight.test.mjs`.
 
+## Naval guidance and diver transport (#28, #27)
+
+Compendium second edition pp. 24, 65–68, 78 and 81, 2039 Update p. 9,
+Catalog from Hell pp. 25–26, 129 and 142. Checked the rendered pages.
+Compendium torpedoes run ¼ inch down. They prefer the nearest eligible
+boat, then the largest. Catalog rounds run ½ inch down and prefer size.
+Use counter area for size and roll for tied contacts. Check sonar at phase
+start and the 20-inch decoy radius at both ends. Quiet propulsion at or
+below a quarter of maximum speed prevents a sonar lock. Sweep a ¼ by ½
+inch counter, expanding its contact envelope by ¼ inch with a proximity
+fuse. Halve the rolled result, rounding up. Wire orders persist until
+changed. Check intervening hulls against the wire at phase boundaries.
+The GM handles crossings completed entirely between those samples.
+
+Tuning a normal facing laser adds a quarter of its price. Treat a shot
+against a diving character as submerged over the measured range. Apply
+the infrared smoke reduction to an untuned beam, with the targeting limit
+at one inch. Tuning removes the water penalty alone.
+
+The diver sled uses the personal loadout and water position controls.
+A readied sled deploys in water (2 GE) and must be emptied before returning ashore (6 GE).
+The storage controls accept up to 3 GE of portable weapons and ammunition.
+A sled operator uses pistol-size weapons or the stun gun. Change speed
+once per turn, up 5 or down 10 mph, up to 15 on the surface or 30 diving.
+Use quarter-inch pedestrian steps in marked water.
+
 ## Boats and personal watercraft pure rules (Compendium, second edition, 1990, pp. 12, 23–26, 29, 40, 65–68, 78, 80, 87; issue #28, Track C)
 
 Pure rules in `module/rules/boats.mjs`, tested in `tests/boats.test.mjs`. Boat Wars-exclusive material stays blocked on `#24`.
@@ -16387,6 +16414,20 @@ Boats, personal watercraft, hovercraft and helicopters are offered after live Fo
   `0.5"`/turn without speed change), `dive` (`+5 mph` per `0.5"` drop, max `+10 mph`/turn, D1 control check at
   `>= 20 mph`, backward dive refused), `pullout` (`-5 mph`/turn), and `land` (`<= 0.5"` altitude, `<= 10 mph`, pontoons
   or amphibious hull required on water, D3 belly-landing check if retractable gear is not extended).
+- **Aerial ordnance (#28, #27).** Compendium second edition pp. 36, 38,
+  72–73, 76–77 and 82, checked in the page images. Drop under the aircraft
+  center. Use altitude as vertical range and use grenade scatter only on
+  a miss. For a vertical shot take the aircraft heading as forward. The
+  counter covering the impact takes the direct hit on top. A cluster adds
+  a two-die burst through three inches, then one die on people only out
+  to five. Measure to the near edge of each participating counter on that
+  level. Resolve the drop immediately and queue damage for phase end.
+  A fitted bay must be open for an internal release. With no bay, assume
+  an individual door. If a rack is fitted all bombs ride outside instead.
+  Price and weigh each slot separately. Follow the p. 82 capacity table
+  for one-seat helicopters (one slot), where the prose starts at small.
+  A bottom turret excludes the rack. Use 6 for a vehicle SAM against
+  airborne counters and 11 against grounded ones.
 - **Retractable landing gear & bomb bay (p. 73).** `heliSystemToggle` consumes a crew firing action (`lastFired`, with
   rollback on failed save) to start a 1-turn transition: retracted landing gear adds `+10 mph` top speed (capped at
   `250 mph` with CACR, preserved by `heliEffectiveTopSpeed` across performance refreshes) and shields wheels from
@@ -16613,7 +16654,8 @@ more than three on the same item at the same time.
 - A mechanic of that crew whose next job does not fit in the hour opens the next one, alone at first. "New hour of
   work" on the sheet opens it for anyone, for example when a fourth mechanic takes over the next day.
 - *Ours:* a wheel guard's or part's armor is work on that part, and the plastic and metal of one facing are one item.
-  All the tires changed as a set are one item. A shop's repair is the shop's own work and is not counted.
+  Stored armor going back on is work on its facing. All the tires changed as a set are one item. A shop's repair is the
+  shop's own work and is not counted.
 - Log entries made before this change hold no crew. Nothing needs migrating.
 
 **Damaged parts (p. 52).** A damaged part may be bought for its salvage value: its list price less what repairing it
@@ -16636,6 +16678,47 @@ any; a player cannot change it after the first build.
 
 Rules: `module/rules/work-crew.mjs`, `burned-wreck.mjs`, `maintenance.mjs`, `inventory-sale.mjs`. Tests:
 `tests/classic-refit-gaps.test.mjs`. No live Foundry check was made; the steps are on #186.
+
+## Classic race, chase and Luck gaps, December 26, 2026 (Issue #37)
+
+Read from the page images of Classic (2014), closing `character.catchall-luck`, `scenario.race-course-completion` and
+`scenario.pursuit-debris-scatter` from the #34 rules check. *Ours* marks a reading that follows Sacha's standing
+instruction to take our recommendation on edge cases.
+
+**The open roll with Luck (pp. 38, 41).** When no skill covers what a character tries, the player rolls two dice, and
+the higher the better. Luck adds to that roll and to nothing else. The sheet's "Roll with no skill" button reports the
+dice, Luck, the modifier and the total. The page gives no number to beat, so no success or failure is stated.
+
+- *Ours, and open:* base-level Luck adds nothing, +1 adds 1, and so on, because p. 38 says a base-level skill gives
+  neither a penalty nor a bonus. Page 41 says each level of Luck adds one, which could also be read as +1 at base
+  level. Untrained Luck takes nothing off, since anyone may make this roll.
+- *Ours:* the usual -2 while wounded to 2 DP applies.
+
+**Races over a set course (p. 5).** The first to complete the course wins, whatever condition its vehicle is in.
+
+- *Checkpoints (ours, optional).* The GM may name up to eight Regions that each lap must pass in order. A crossing of
+  the line without them does not count, and the report names the one missed. The vehicle can go back for it. Backing
+  over the line undoes the last crossing, counted or not.
+- *Same-phase finishers.* Reading 154 stands: they share a place unless the GM ticks the box when starting the race.
+  Then the one that had covered the smaller part of its phase's path when it reached the line is placed first. Two at
+  the line together are still level.
+- The race controls no longer need Dueltrack, since racing laps is in Classic. The race award still does.
+- A race saved before this change has no checkpoints and no tie-break.
+
+**Highway chases (pp. 5-6).** On the lead car's sheet the GM rolls for a road fork: under 90 degrees a 1-2 takes the
+right road, 3-4 the left and 5-6 leaves the choice to the leader. At a wider angle there is no roll and it takes the
+straighter road. On a 6 the pursuer may drop six debris counters in front of the lead car, and any that lands closer
+than 6 inches to it is dropped again.
+
+- *Ours:* the page does not name exactly 90 degrees; it takes the straighter road.
+- *Ours:* the counters fall around a point ahead of the car, 9 inches from its front unless the GM changes it, with the
+  spread Sacha chose for an exploding car (December 24, 2026). The 6 inches run from counter edge to counter edge.
+  Drops off the scene or on another counter are made again, up to 25 times each.
+
+**Not built here.** The stock scenarios of p. 62 are the publisher's own text and are not copied.
+
+Rules: `module/rules/characters.mjs`, `race-laps.mjs`, `pursuit.mjs`, `debris-scatter.mjs`. Tests:
+`tests/classic-scenarios.test.mjs`. No live Foundry check was made; the steps are on #186.
 
 ## Counter arcs and hand throws (#37)
 
@@ -16663,7 +16746,7 @@ Gated behind `compendium-2e-1990` (`module/rules/compendium-skills.mjs`,
   on foot, and deals `1d6−4` (minimum 0) physical impact injury when an
   Acrobatics skill check misses by 5 or more. Exports `acrobaticsJumpBonus`
   (`⌊level/2⌋ × 1/4"`, displayed as a GM-adjudicated pedestrian jump helper)
-  and `acrobaticsBoardingBonus` (`+level`, consumed by moving-vehicle boarding).
+  and `acrobaticsBoardingBonus` (`+level`, exported helper for moving-vehicle boarding checks).
 - **Archery (p. 40):** applies to bows and crossbows (`bow`, `crossbow`,
   `avCrossbow`), granting `+level` to hit (`−2` untrained when Compendium is
   enabled) and 1 Archery skill point per fight in which the character attacks

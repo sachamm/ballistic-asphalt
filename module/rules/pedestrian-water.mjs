@@ -42,25 +42,34 @@ export const NO_SWIM_STEP_LEFT="Swimming at 7.5 mph with swim fins leaves no ste
 export const NO_SKILL_SWIM_STEP_LEFT=speed=>`Swimming at ${speed} mph leaves no step in this phase.`;
 
 // A step's water effect from the squares it leaves and enters: {refusal, halved, swimming, swimSpeed, water}. `water` names the Regions
-// that decided it, for reports. Wearing swim fins (Compendium p. 47) allows entering and swimming in water over 3 ft deep at 7.5 mph.
-// When `swim` (Compendium p. 42 swimming status) is provided for a trained swimmer without fins, allows entering and swimming
-// in deep water at `swim.speed` mph (or refuses if sinking / unable to advance).
+// that decided it, for reports. Wearing swim fins (Compendium p. 47) allows entering and swimming in water over 3 ft deep at 7.5 mph
+// when Compendium Swimming rules are not active. When `swim` (Compendium p. 42 swimming status) is provided, it governs both trained
+// and untrained swimmers uniformly (enforcing encumbrance/sinking and skill speed).
 export function waterStepEffect(from,to,{swimFins=false,swim=null}={}) {
   if(to.depthFeet>WATER_NO_ENTRY_FEET) {
-    if(swimFins)return {refusal:null,halved:false,swimming:true,water:to.water.filter(region=>region.depthFeet>WATER_NO_ENTRY_FEET)};
-    if(swim?.trained) {
-      const deep=to.water.filter(region=>region.depthFeet>WATER_NO_ENTRY_FEET);
+    const deep=to.water.filter(region=>region.depthFeet>WATER_NO_ENTRY_FEET);
+    if(swim) {
       if(swim.sinking)return {refusal:`Too encumbered to swim in water over 3 ft deep (sinking; drop equipment first). Water: ${listed(deep,"depthFeet")}.`,halved:false,water:deep};
-      if(swim.speed<=0)return {refusal:`Encumbrance slows swimming to 0 mph (treading water only; drop equipment to swim forward). Water: ${listed(deep,"depthFeet")}.`,halved:false,water:deep};
-      return {refusal:null,halved:false,swimming:true,swimSpeed:swim.speed,water:deep};
+      if(swim.trained) {
+        if(swim.speed<=0)return {refusal:`Encumbrance slows swimming to 0 mph (treading water only; drop equipment to swim forward). Water: ${listed(deep,"depthFeet")}.`,halved:false,water:deep};
+        return {refusal:null,halved:false,swimming:true,swimSpeed:swim.speed,water:deep};
+      }
+      if(from.depthFeet<=WATER_NO_ENTRY_FEET)
+        return {refusal:`A pedestrian can't enter water over 3 ft deep (house rule). Water: ${listed(deep,"depthFeet")}.`,halved:false,water:to.water};
+    } else if(swimFins) {
+      return {refusal:null,halved:false,swimming:true,water:deep};
+    } else if(from.depthFeet<=WATER_NO_ENTRY_FEET) {
+      return {refusal:`A pedestrian can't enter water over 3 ft deep (house rule). Water: ${listed(deep,"depthFeet")}.`,halved:false,water:to.water};
     }
-    if(from.depthFeet<=WATER_NO_ENTRY_FEET)
-      return {refusal:`A pedestrian can't enter water over 3 ft deep (house rule). Water: ${listed(to.water.filter(region=>region.depthFeet>WATER_NO_ENTRY_FEET),"depthFeet")}.`,halved:false,water:to.water};
   }
   if(from.depthFeet>WATER_NO_ENTRY_FEET) {
-    if(swimFins)return {refusal:null,halved:false,swimming:true,water:from.water.filter(region=>region.depthFeet>WATER_NO_ENTRY_FEET)};
-    if(swim?.trained&&!swim.sinking&&swim.speed>0)return {refusal:null,halved:false,swimming:true,swimSpeed:swim.speed,water:from.water.filter(region=>region.depthFeet>WATER_NO_ENTRY_FEET)};
-    return {refusal:null,halved:true,water:from.water.filter(region=>region.depthFeet>WATER_NO_ENTRY_FEET)};
+    const deep=from.water.filter(region=>region.depthFeet>WATER_NO_ENTRY_FEET);
+    if(swim) {
+      if(swim.trained&&!swim.sinking&&swim.speed>0)return {refusal:null,halved:false,swimming:true,swimSpeed:swim.speed,water:deep};
+      return {refusal:null,halved:true,water:deep};
+    }
+    if(swimFins)return {refusal:null,halved:false,swimming:true,water:deep};
+    return {refusal:null,halved:true,water:deep};
   }
   if(to.depthFeet>WATER_HALF_SPEED_FEET)return {refusal:null,halved:true,water:to.water.filter(region=>region.depthFeet>WATER_HALF_SPEED_FEET)};
   return {refusal:null,halved:false,water:[]};

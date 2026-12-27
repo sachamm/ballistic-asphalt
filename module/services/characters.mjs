@@ -3,7 +3,7 @@ import {requireAllowedSource} from "../rules/publications.mjs";
 import {RACING_SOURCE,raceAward} from "../rules/racing.mjs";
 import {conscious,controlsAvailable} from "../rules/personal-effects.mjs";
 import {choice,finite} from "../rules/validation.mjs";
-import {SKILLS,characterSkill,requireUsableSkill,startingSkills,advancementPlan,skillCheck,skillContest,VEHICLE_SKILLS,CONTEST_KINDS,climbingTask,climbGradeText,campaignTransaction} from "../rules/characters.mjs";
+import {SKILLS,characterSkill,requireUsableSkill,startingSkills,advancementPlan,skillCheck,catchAllRoll,skillContest,VEHICLE_SKILLS,CONTEST_KINDS,climbingTask,climbGradeText,campaignTransaction} from "../rules/characters.mjs";
 import {COMPENDIUM_PUBLICATION,compendiumSkillSource,acrobaticsStuntFailure,bladeParry,hasParryBlade,bodybuildingBenefits,explosivesMishap,stealthCheckTerms} from "../rules/compendium-skills.mjs";
 import {resting} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
@@ -98,7 +98,7 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
     const pendingIndex=state.active&&Array.isArray(state.pending)?state.pending.findIndex(hit=>hit.actorUuid===actor.uuid&&hit.bladeParry&&!hit.bladeParry.attempted):-1;
     const pendingHit=pendingIndex>=0?state.pending[pendingIndex]:null;
     const attackMargin=pendingHit?pendingHit.bladeParry.margin:finite(payload.attackMargin??0,"Attacker to-hit margin",{min:0,integer:true});
-    const modifier=finite(payload.modifier??0,"Parry modifier",{integer:true});
+    const modifier=finite(payload.modifier??0,"Parry modifier",{min:-30,max:30,integer:true});
     const result=bladeParry({dice:(await roll("2d6")).total,level,attackMargin,wounded:actor.system.health.value===2,modifier});
     if(pendingHit&&saveEncounter) {
       if(result.parried)state.pending.splice(pendingIndex,1);
@@ -107,6 +107,13 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
       return `${actor.name}, Blade parry vs ${pendingHit.bladeParry.attackerName??"attacker"} (attack margin -${attackMargin}): 2d6 ${result.dice}, total ${result.total}; ${result.parried?"parried — queued damage cancelled":"failed to parry; queued hit remains"}.`;
     }
     return `${actor.name}, Blade parry (attack margin -${attackMargin}): 2d6 ${result.dice}, total ${result.total}; ${result.parried?"parried":"failed to parry"}.`;
+  }
+  if(action==="luckRoll") {
+    // Classic pp. 38 and 41: the open roll for something no skill covers. Nothing is saved; the GM judges the total.
+    checkReady(actor,"luck",state);
+    const modifier=finite(payload.modifier??0,"Roll modifier"),{level,adjustment}=checkTerms(actor,"luck");
+    const result=catchAllRoll({dice:(await roll("2d6")).total,luck:level,modifier:modifier+adjustment});
+    return `${actor.name}, no skill applies: 2d6 ${result.dice}, Luck +${result.bonus}, additional modifier ${modifier}${adjustment?`, wounded ${adjustment}`:""}, total ${result.total}. Higher is better; the GM judges the result.`;
   }
   if(action==="skillContest") {
     // Classic p. 39: the referee calls a contest between two characters and

@@ -15,16 +15,18 @@ const facingLaser=item=>item?.type==="weapon"&&item.system.kind==="laser"&&!item
   !item.system.naval?.blueGreen&&["front","rear","left","right"].includes(item.system.mount);
 const xrayLaser=data=>/xray/i.test(catalogueKey(data)??"");
 const component=(name,page,system)=>({type:"component",name,flags:marineFlags(page),system});
+const COMPENDIUM="compendium-2e-1990";
 const marineKinds=["propSilencer","depthCharge","rotorCamera"];
 export const craftFitted=actor=>actor.system.design.externalKeel||actor.system.design.weaponWingSize||
-  actor.items.some(item=>marineKinds.includes(item.system.kind)||item.system.naval?.type||item.system.naval?.blueGreen);
+  actor.items.some(item=>marineKinds.includes(item.system.kind)||item.system.naval?.type&&!item.system.naval.compendium);
 
 export function craftView(actor,state,allowed,gm) {
   const design=actor.system.design,boat=isBoatHull(design.body),heli=isHelicopterBody(design.body);
   if(!boat&&!heli)return null;
   const edit=!actor.system.initialized&&!state.active&&allowed.has(CATALOG);
   const items=actor.items.filter(installed);
-  const view={boat,heli,edit,design,gm,items,lasers:items.filter(tuningLaser),
+  const navalEdit=boat&&!actor.system.initialized&&!state.active&&allowed.has(COMPENDIUM);
+  const view={boat,heli,edit,navalEdit,design,gm,items,lasers:items.filter(tuningLaser),
     tunable:items.filter(item=>facingLaser(item)&&!item.system.infrared&&!xrayLaser(item.system)),
     wingDP:wingDP(design.weaponWingSize),
     camera:items.find(item=>item.system.kind==="rotorCamera"&&working(item)),
@@ -32,7 +34,7 @@ export function craftView(actor,state,allowed,gm) {
     ready:state.active?items.filter(item=>item.type==="weapon"&&working(item)&&item.system.ammunition.value&&
       (item.system.naval?.size||item.system.kind==="torpedo"&&item.system.naval?.type)):[],
     counters:state.active?(state.navalRounds??[]).filter(round=>round.source===actor.uuid).map(round=>({...round,position:roundPosition(round)})):[]};
-  return edit||craftFitted(actor)||view.counters.length?view:null;
+  return edit||navalEdit||view.ready.length||craftFitted(actor)||view.counters.length?view:null;
 }
 
 export async function craftFitting(actor,p,state,allowed) {
@@ -51,7 +53,9 @@ export async function craftFitting(actor,p,state,allowed) {
     return mastSight(p)?"The mast camera sees past cover.":"Cover blocks the camera.";
   }
   if(actor.system.initialized||state.active)throw new Error("Choose fittings before building and between encounters.");
-  requireAllowedSource("Craft fittings",{publication:CATALOG,page:heli?121:126},allowed);
+  const compendium=boat&&(p.job==="tune"||p.job==="torpedo"&&(!allowed.has(CATALOG)||p.compendium===true));
+  if(compendium)requireAllowedSource("Naval equipment",{publication:COMPENDIUM,page:78},allowed);
+  else requireAllowedSource("Craft fittings",{publication:CATALOG,page:heli?121:126},allowed);
   const item=actor.items.get(p.itemId);
   const save=async(document,fields)=>{
     const patch=Object.fromEntries(Object.entries(fields).map(([key,value])=>["system."+key,value]));
@@ -96,9 +100,12 @@ export async function craftFitting(actor,p,state,allowed) {
       return save(item,{cost:blueGreenLaserCost(d.cost,{infrared:d.infrared,xray}),"naval.blueGreen":true,"naval.underwater":true});
     }
     if(p.job==="torpedo") {
+      requireAllowedSource("Boat launch equipment",{publication:COMPENDIUM,page:65},allowed);
       if(p.laserId&&!tuningLaser(actor.items.get(p.laserId)))throw new Error("Choose an underwater blue-green laser.");
       if(p.armorPiercing)requireAllowedSource("Armor piercing",{publication:"compendium-2e-1990",page:80},allowed);
-      return add(catalogTorpedo(p.type,{laserId:p.laserId,armorPiercing:p.armorPiercing===true}));
+      if(p.proximity)requireAllowedSource("Proximity fuse",{publication:COMPENDIUM,page:81},allowed);
+      return add(catalogTorpedo(p.type,{compendium,laserId:p.laserId,armorPiercing:p.armorPiercing===true,
+        highVelocity:p.highVelocity===true,homing:p.homing===true,wireGuided:p.wireGuided===true,proximity:p.proximity===true}));
     }
   }
   throw new Error("Choose an available craft fitting.");

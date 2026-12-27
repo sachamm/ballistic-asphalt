@@ -80,10 +80,10 @@ export async function personalEquipment(actor,action,payload,state,user) {
     const config=grenadeFuseConfig({fuse:wantRadio?"radio":wantImpact?"impact":"timer",delay:payload.grenadeDelay??1,baseCost:preset.system.cost});
     preset.system.grenadeDelay=config.delay;preset.system.grenadeFuse=config.fuse;preset.system.cost=config.totalCost;
   }
-  if(["personalBackpack","personalVest","personalPortableMedikit","personalFieldRadio","personalSwimFins"].includes(preset.system.kind)&&payload.initialMode==="worn") {
+  if(["personalBackpack","personalVest","personalPortableMedikit","personalFieldRadio","personalSwimFins","diverSled"].includes(preset.system.kind)&&payload.initialMode==="worn") {
     if(actor.items.some(item=>item.system.kind===preset.system.kind&&item.system.wearMode==="worn"))throw new Error("This profile permits one worn item of this kind.");
     if(preset.system.vestArmored&&!armoredVestCompatible(actor.system))throw new Error("An armored vest cannot be worn over heavy or impact body armor.");
-    preset.system.wearMode="worn";preset.system.ge=["personalBackpack","personalSwimFins"].includes(preset.system.kind)?0:3;
+    preset.system.wearMode="worn";preset.system.ge=preset.system.kind==="diverSled"?(["surface","diving"].includes(actor.system.waterExposure?.mode)?2:6):["personalBackpack","personalSwimFins"].includes(preset.system.kind)?0:3;
   }
   if(personalLoad([...actor.items.contents,preset],personalCarryLimit(actor.system))>personalCarryLimit(actor.system))throw new Error(`This loadout exceeds the ${personalCarryLimit(actor.system)===6?"six":5}-GE carrying limit.`);
   const price=personalLoadedPrice(preset);

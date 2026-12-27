@@ -29,6 +29,11 @@
     value (p. 52). Resale prices are unchanged.
   - A vehicle destroyed by an exploding fire is a burned-out wreck, with nothing
     to salvage (p. 52).
+  - New open roll, two dice plus Luck, for what no skill covers (pp. 38, 41).
+  - Races can have checkpoints and can separate vehicles that finish in the same
+    phase. The race controls no longer need Dueltrack (p. 5).
+  - New highway chase controls: a road-fork roll and six debris counters dropped
+    ahead of the lead car (pp. 5-6).
 
 - Hand throws count height up and down. A ground burst can use a selected
   vehicle's speed. If a counter crosses an arc boundary, the defender gets
@@ -40,12 +45,19 @@
   GMs should review existing bus drivers. A driver with Driving alone now
   takes a two-point handling penalty. Bus pods remain available under #680.
 
+- Added standalone torpedo options, wire steering and automatic sonar,
+  decoy and hull contacts. Added Compendium laser tuning and a Catalog
+  towing sled for divers (#27, #28).
+
 - Radio trigger for grenades from 2039 Catalog Update (p. 32; `#27` Pack V4):
   `+$50` radio fuse option on personal grenades (gated on `catalog-2039-1989`
   and `compendium-2e-1990` radio detonators) replacing the timer so landed
   grenades wait silently until remotely triggered via `radioSignal` with a
   carried detonator transmitter (using the existing radio roll, range penalty,
   and retry cooldown rules).
+
+- Added helicopter bomb drops, cluster bursts and external rack capacity.
+  Vehicle anti-aircraft missiles now distinguish flying and grounded targets (#28).
 
 - Sunday Drivers residuals (2nd ed. 1982, pp. 3–5, 11, 22; `#27` Pack V4):
   optional `sunday-drivers-1982` world publication setting; pedestrian-carried

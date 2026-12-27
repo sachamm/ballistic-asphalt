@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {flyTorpedo} from "./torpedo-flight.mjs";
+import {torpedoDamage} from "../rules/torpedo-flight.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
 import {paintPenalty} from "../rules/field-guns.mjs";
@@ -42,7 +44,9 @@ export async function fireNaval(actor,p,state,deps) {
     // Page 25 gives a torpedo its own heading on release. A charge uses the launcher's arc.
     if(charge&&!vehicleArc(origin,advancePoint(origin,p.bearing,1),data.mount??"front",actor.system.design.body))
       throw new Error("Aim the charge inside the launcher firing arc.");
+    if(data.naval.wireGuided&&Math.abs(actor.system.speed)>50)throw new Error("Slow to 50 mph or less to launch on wire.");
     round=launchRound(data,origin,p);
+    if(!charge)Object.assign(round,{level:token.level??null,launchToken:token.uuid});
     let landing="";
     if(charge) {
       const modifier=finite(p.modifier??0,"Other fire modifiers",{min:-30,max:30})+seaStateFireModifier(actor,state)
@@ -101,14 +105,23 @@ export async function navalContact(actor,p,state,{saveEncounter,roll}) {
   } else {
     if(finite(p.depth,"Top of obstacle below surface",{min:0})>round.depth)throw new Error("The torpedo passes above it.");
     const damage=await roll(round.damage);
-    report=round.name+" hits for "+damage.total+" ("+round.damage+(round.burst?", burst":"")+", underbody on boats).";
+    report=round.name+" hits for "+torpedoDamage(round,damage.total)+" ("+round.damage+(round.burst?", burst":"")+", underbody on boats).";
   }
   state.navalRounds=state.navalRounds.filter(r=>r.id!==round.id);
   await saveEncounter(state);
   return report;
 }
 
-export function advanceNaval(state,{turnKey,phaseKey,resolve,tokenPose}) {
+export async function steerWire(actor,p,state,saveEncounter) {
+  const round=state.navalRounds?.find(r=>r.source===actor.uuid&&r.id===p.id&&r.wireGuided);
+  if(!round||Math.abs(actor.system.speed)>50)throw new Error("Choose a connected wire at 50 mph or less.");
+  round.order=finite(p.bearing,"Compass heading",{min:0,max:360});
+  await saveEncounter(state);
+  return round.name+" ordered to "+round.order+" degrees.";
+}
+
+export async function advanceNaval(state,deps) {
+  const {turnKey,phaseKey,resolve,tokenPose,scene}=deps;
   if(!state.navalRounds?.length)return [];
   const reports=[],remaining=[];
   for(const round of state.navalRounds) {
@@ -124,7 +137,8 @@ export function advanceNaval(state,{turnKey,phaseKey,resolve,tokenPose}) {
         if(token&&token.parent?.id===state.scene)beam=tokenPose(token).pose;
       }
     }
-    const next=navalStep(round,{beam});
+    const next=round.kind==="torpedo"&&scene?await flyTorpedo(round,launcher,beam,state,deps,reports):navalStep(round,{beam});
+    if(!next)continue;
     next.moved=phaseKey(state);
     const b=round.bounds;
     if(b&&(next.x<b.left||next.x>b.right||next.y<b.top||next.y>b.bottom))reports.push(round.name+" left the scene.");

@@ -4,6 +4,7 @@
 // Pure deterministic rules only; no Foundry globals.
 import {choice,die,finite} from "./validation.mjs";
 import {characterSkill,skillCheck} from "./characters.mjs";
+import {bladeAvailable} from "./personal-blades.mjs";
 import {personalLoad} from "./personal-equipment.mjs";
 import {personalCarryLimit} from "./personal-armor.mjs";
 
@@ -67,7 +68,7 @@ export function isEdgedWeapon(item) {
   return !profile||EDGED_BLADE_PROFILES.includes(profile);
 }
 export function hasParryBlade(items) {
-  return Array.isArray(items)&&items.some(item=>isEdgedWeapon(item)&&!item.system.storedIn&&(item.system.durability?.value??0)>0);
+  return Array.isArray(items)&&items.some(item=>isEdgedWeapon(item)&&bladeAvailable(item,items));
 }
 export function bladeParry({dice,level=-1,attackMargin=0,wounded=false,modifier=0}) {
   finite(level,"Blade skill level",{min:-1,integer:true});

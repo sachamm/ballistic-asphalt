@@ -346,8 +346,13 @@ async function detonateLimpet(charge,scene,state,deps,point,coverOrigin,attached
 
   const collapses=[];
   const mishapScale=Number.isFinite(charge.damageMultiplier)&&charge.damageMultiplier!==1?charge.damageMultiplier:1;
-  const structuralRoll=Math.floor(blastRoll.total*mishapScale);
-  const obstacleReports=await blastFixedObstacles({id:charge.id,position:point,coverOrigin,level:charge.level,type:"fragmentation"},scene,structuralRoll,{collapses,collapseDeps:deps,dice:blastRoll.dice,segments,scale:scene.grid.size*15/scene.grid.distance,live:new Set((state.explosives??[]).map(e=>e.id))});
+  if(mishapScale!==1) {
+    for(const hit of hits) {
+      if(Number.isFinite(hit.amount))hit.amount=Math.floor(hit.amount*mishapScale);
+      if(Number.isFinite(hit.controlAmount))hit.controlAmount=Math.floor(hit.controlAmount*mishapScale);
+    }
+  }
+  const obstacleReports=await blastFixedObstacles({id:charge.id,position:point,coverOrigin,level:charge.level,type:"fragmentation"},scene,blastRoll.total,{collapses,collapseDeps:deps,dice:blastRoll.dice,segments,scale:scene.grid.size*15/scene.grid.distance,live:new Set((state.explosives??[]).map(e=>e.id)),damageMultiplier:mishapScale});
   reports.push(...obstacleReports);
   for(const {target,collapse} of collapses) {
     const fallen=collapseHits(scene,collapse,{tokenPose:deps.tokenPose,aboard,riders:(actor,token)=>cycleRiders(actor,token,state)});
@@ -358,7 +363,7 @@ async function detonateLimpet(charge,scene,state,deps,point,coverOrigin,attached
   const directExpr=directBonus?`${directFormula}+${directBonus}`:directFormula;
   const directText=directRoll?`, direct ${directExpr} [${directRoll.dice.join(", ")}] = ${directRoll.total+directBonus}`:"";
   const fireText=(charge.fireModifier??0)>0?` (fire modifier ${charge.fireModifier}, burn duration ${charge.burnDuration??0})`:"";
-  return {hits,report:`${charge.name}: burst 1d6 [${blastRoll.dice.join(", ")}] = ${blastRoll.total}${directText}${fireText}; ${reports.length?reports.join("; "):"no exposed targets in blast reach"}.`};
+  return {hits,scaled:mishapScale!==1,report:`${charge.name}: burst 1d6 [${blastRoll.dice.join(", ")}] = ${blastRoll.total}${directText}${fireText}; ${reports.length?reports.join("; "):"no exposed targets in blast reach"}.`};
 }
 
 async function detonatePlastique(charge,scene,state,deps,point,coverOrigin,attachedToken,isEdge) {
@@ -448,7 +453,7 @@ export async function detonateCharge(charge,scene,state,deps) {
     ?await detonateLimpet(charge,scene,state,deps,point,coverOrigin,attachedToken,isEdge)
     :await detonatePlastique(charge,scene,state,deps,point,coverOrigin,attachedToken,isEdge);
   const scale=Number.isFinite(charge.damageMultiplier)&&charge.damageMultiplier!==1?charge.damageMultiplier:1;
-  if(scale!==1) {
+  if(scale!==1&&!planned.scaled) {
     for(const hit of planned.hits) {
       if(Number.isFinite(hit.amount))hit.amount=Math.floor(hit.amount*scale);
       if(Number.isFinite(hit.controlAmount))hit.controlAmount=Math.floor(hit.controlAmount*scale);
