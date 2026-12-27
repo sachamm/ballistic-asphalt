@@ -17,9 +17,9 @@ import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {characterSwimProfile} from "../module/services/aquatic-gear.mjs";
 import {clonePanel} from "../module/services/clones.mjs";
 import {WEIGHT_ENCUMBRANCE_SETTING,characterWeightLoadout} from "../module/services/weight-encumbrance.mjs";
-import {pedestrianAllowance} from "../module/rules/pedestrians.mjs";
+import {pedestrianAllowance,pedestrianSpeed} from "../module/rules/pedestrians.mjs";
 import {reopened} from "./support/data-model.mjs";
-import {resetGameplay,scene,driver,vehicle,token,command} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,scene,driver,vehicle,token,command,phases} from "./support/gameplay-fixture.mjs";
 
 const COMP="compendium-2e-1990";
 const allow=(...books)=>{
@@ -30,6 +30,64 @@ const allow=(...books)=>{
 const funded=(dollars,skills=[])=>({general:10,fundsBase:dollars,ledger:{},ledgerVersion:1,prestige:0,months:12,skillPoints:[],skills,log:[]});
 
 beforeEach(resetGameplay);
+
+test("a laid-down backpack uses pounds at both ends of timed storage, and GE in Classic",async()=>{
+  allow();
+  const p=driver("Porter");
+  p.system.pedestrian={pace:"stationary"};
+  game.actors.push(p);
+  token(p,200,200,0);
+  canvas.scene=scene;
+  await command("setupPersonal",p,{preset:"backpack"});
+  const pack=p.items.at(-1);
+  await command("changeBackpack",p,{itemId:pack.id,mode:"laidDown"});
+  const store=item=>command("movePersonalStorage",p,{itemId:item.id,packId:pack.id});
+  for(let i=0;i<5;i++){
+    await command("setupPersonal",p,{preset:"heavyPistol"});
+    await store(p.items.at(-1));
+  }
+  await command("setupPersonal",p,{preset:"heavyPistol"});
+  const sixth=p.items.at(-1);
+  await assert.rejects(store(sixth),/five GE/);
+  await command("setEncumbranceMode",p,{mode:"weight"});
+  await command("setupPersonal",p,{preset:"heavyPistol"});
+  const seventh=p.items.at(-1);
+  await command("start");
+  await store(sixth);
+  assert.ok(!sixth.system.storedIn);
+  await phases(30);
+  assert.equal(sixth.system.storedIn,pack.id);
+  assert.equal(characterSwimProfile(p).weightLbs,3);
+  await assert.rejects(store(seventh),/20-lb/);
+  assert.ok(!seventh.system.storedIn);
+  // The GM changes a stored weapon while access is pending. Recheck its weight before saving.
+  sixth.system.storedIn="";
+  await store(seventh);
+  sixth.system.storedIn=pack.id;
+  await phases(30);
+  assert.ok(!seventh.system.storedIn);
+  assert.ok(!p.system.personalOperation.encounter);
+  await command("end");
+  await command("changeBackpack",p,{itemId:pack.id,mode:"worn"});
+  await command("setEncumbranceMode",p,{mode:"ge"});
+  assert.equal(characterSwimProfile(p).weightMode,false);
+  await command("changeBackpack",p,{itemId:pack.id,mode:"laidDown"});
+  await assert.rejects(store(seventh),/five GE/);
+  await command("movePersonalStorage",p,{itemId:sixth.id,packId:""});
+  assert.ok(!sixth.system.storedIn);
+  await command("changeBackpack",p,{itemId:pack.id,mode:"worn"});
+});
+
+test("a heavy load reduces the armored sprint before clamping speed",()=>{
+  const system=driver("Runner").system;
+  system.bodyArmorType="improved";
+  system.pedestrian={pace:"sprint"};
+  const penalty={weightPenaltyMph:weightSpeedPenalty(121).penaltyMph};
+  assert.equal(pedestrianSpeed(system),12.5);
+  assert.equal(pedestrianSpeed(system,null,penalty),2.5);
+  system.pedestrian.pace="run";
+  assert.equal(pedestrianSpeed(system,null,penalty),0);
+});
 
 test("Clone bank & memory storage: fees, monthly updates, body readability, rollback and body revival (pp. 43-44)",async()=>{
   assert.deepEqual([CLONE_GROW_COST,CLONE_FIRST_PROGRAM_COST,CLONE_REPROGRAM_COST,CLONE_UPKEEP_COST,MEMORY_UNIT_PROGRAM_COST,CLONE_READ_COST],[10000,1000,3000,1000,25000,5000]);

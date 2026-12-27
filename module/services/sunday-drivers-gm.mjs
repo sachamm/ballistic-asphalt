@@ -11,7 +11,8 @@ import {
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {footSpeed} from "./pedestrians.mjs";
-import {counterCorners,counterPoint,overlaps,sweptPoses} from "../rules/geometry.mjs";
+import {counterCorners,counterPoint,sweptPoses} from "../rules/geometry.mjs";
+import {detectSweptContact} from "../rules/collision-geometry.mjs";
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
 import {terrainRegionSources} from "./terrain-regions.mjs";
@@ -97,6 +98,7 @@ export async function fastForwardOutOfContact(actor,payload={},state,user,{token
   if(!state?.active)throw new Error("Start an encounter before fast-forwarding out-of-contact turns.");
   if((state.pending?.length??0)>0)throw new Error("Resolve pending damage before fast-forwarding.");
   if(state.movementStarted)throw new Error("Finish the current phase before fast-forwarding out-of-contact turns.");
+  if(state.missiles?.length)throw new Error("Play out turns normally while guided missiles are in flight.");
   if((state.explosives?.length??0)>0||(state.grenades?.length??0)>0||(state.fields?.length??0)>0) {
     throw new Error("Play out turns normally while active explosives, grenades, or hazard fields are on the scene.");
   }
@@ -191,7 +193,12 @@ export async function fastForwardOutOfContact(actor,payload={},state,user,{token
       }
       for(const other of proposed) {
         if(other.unit.id===u.id||other.unit.level!==u.level)continue;
-        if(overlaps(counterCorners(item.nextPose,u.length-1e-6,u.width-1e-6),counterCorners(other.nextPose,other.unit.length-1e-6,other.unit.width-1e-6))) {
+        // Compare positions at the same instant, still allowing counters to touch at their edges.
+        const v=other.unit;
+        if(detectSweptContact({
+          startA:u.pose,endA:item.nextPose,lengthA:u.length-1e-6,widthA:u.width-1e-6,
+          startB:v.pose,endB:other.nextPose,lengthB:v.length-1e-6,widthB:v.width-1e-6
+        }).hit) {
           return `${u.name} reaches ${other.unit.name}`;
         }
       }

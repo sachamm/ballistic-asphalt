@@ -45,12 +45,13 @@ export async function dropOnRoof(target,state,{roll,rollReport}) {
 }
 
 // A miss and a jump off a roof both put the person on the road behind the vehicle.
-export async function placeBehind(foot,shape,{tokenPose,updatePose}) {
+export async function placeBehind(foot,shape,{tokenPose,updatePose},surface) {
   const own=tokenPose(foot),point=behindRoof(shape);
   try {
-    await updatePose(foot,{...own.pose,...point},own.scale);
+    await updatePose(foot,{...own.pose,...point},own.scale,surface);
     const now=tokenPose(foot).pose;
-    if(Math.hypot(now.x-point.x,now.y-point.y)*own.scale<=1)return "";
+    if(Math.hypot(now.x-point.x,now.y-point.y)*own.scale<=1&&
+      (!surface||counterElevation(foot)===surface.elevation&&levelOf(foot)===surface.level))return "";
   } catch(error){gmNotice(`Landing square: ${failureText(error)}.`);}
   return "The GM places the counter behind the vehicle.";
 }

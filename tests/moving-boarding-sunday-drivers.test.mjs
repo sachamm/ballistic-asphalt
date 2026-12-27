@@ -48,6 +48,102 @@ const funded=(dollars,skills=[])=>({general:10,fundsBase:dollars,ledger:{},ledge
 
 beforeEach(resetGameplay);
 
+async function friendlyTraffic(speed=200) {
+  allow(SD);
+  const a=driver("A"),b=driver("B"),first=vehicle("First",a),second=vehicle("Second",b);
+  first.system.speed=speed;
+  second.system.speed=0;
+  game.actors.push(a,b,first,second);
+  const moving=token(first,600,800,0),other=token(second,600,600,0);
+  moving.disposition=other.disposition=1;
+  canvas.scene=scene;
+  await command("start");
+  return {moving,other,advance:()=>command("fastForwardOutOfContact",first,{maxTurns:1})};
+}
+
+test("fast-forward stops before sweeping through a parked or approaching friendly car",async()=>{
+  const {moving,other,advance}=await friendlyTraffic();
+  await assert.rejects(advance(),/First reaches Second/);
+  other.y=200;
+  other.rotation=180;
+  other.actor.system.speed=200;
+  await assert.rejects(advance(),/First reaches Second/);
+  assert.deepEqual([moving.y,other.y,saved.turn,saved.phase],[800,200,1,1]);
+  // Same lane and speed, two inches apart. Their paths overlap at different times.
+  moving.y=2800;
+  other.y=2600;
+  other.rotation=0;
+  await advance();
+  assert.equal(moving.y,800);
+  assert.equal(other.y,600);
+});
+
+test("fast-forward leaves a guided missile, its target and the clock untouched",async()=>{
+  const {moving,advance}=await friendlyTraffic(10);
+  saved.missiles=[{id:"in-flight",target:moving.uuid}];
+  await assert.rejects(advance(),/missile/i);
+  assert.deepEqual([moving.y,saved.turn,saved.phase,saved.missiles[0].id],[800,1,1,"in-flight"]);
+});
+
+async function elevatedDrop(dice) {
+  allow();
+  const rider=driver("Rider"),pilot=driver("Pilot"),bus=vehicle("Bus",pilot);
+  bus.system.design.body="bus30";
+  bus.system.speed=10;
+  game.actors.push(rider,pilot,bus);
+  const host=token(bus,200,200,0),foot=token(rider,225,375,0);
+  host.height=2;
+  host.elevation=3;
+  foot.width=foot.height=0.25;
+  foot.elevation=20;
+  foot.level="upperLevel000001";
+  canvas.scene=scene;
+  await command("start");
+  sequenceRoll([dice,1]);
+  const report=await command("boardMovingVehicle",rider,{mode:"drop",targetUuid:host.uuid});
+  return {foot,host,rider,report};
+}
+
+test("a missed drop lands prone behind the vehicle on its road surface",async()=>{
+  const {rider,foot,host,report}=await elevatedDrop([1,1]);
+  assert.match(report,/failed drop/);
+  assert.doesNotMatch(report,/GM places/);
+  assert.equal(rider.system.pedestrian.prone,true);
+  assert.equal(rider.system.pedestrian.climb,null);
+  assert.equal(foot.y,400);
+  assert.equal(foot.elevation,host.elevation);
+  assert.equal(foot.level,host.level);
+});
+
+test("a drop near the rear corner of a bus preserves the actual roof square",async()=>{
+  const {rider,foot,host,report}=await elevatedDrop([6,6]);
+  assert.match(report,/boarded top/);
+  const {forward,right}=rider.system.pedestrian.climb.roof;
+  assert.deepEqual([forward,right],[-0.875,0.125]);
+  assert.deepEqual([foot.x,foot.y,foot.elevation,foot.level],[225,375,host.elevation,host.level]);
+});
+
+test("ordinary personal fire waits the full five phases after boarding",async()=>{
+  allow();
+  const rider=driver("Rider"),pilot=driver("Pilot"),truck=vehicle("Truck",pilot);
+  game.actors.push(rider,pilot,truck);
+  await command("setupPersonal",rider,{preset:"heavyPistol"});
+  const pistol=rider.items.at(-1);
+  token(rider,200,200,0);
+  const host=token(truck,250,200,0);
+  canvas.scene=scene;
+  await command("start");
+  sequenceRoll([[3,3],2]);
+  await command("boardMovingVehicle",rider,{mode:"climb",targetUuid:host.uuid});
+  const fire=()=>command("personalAttack",rider,{itemId:pistol.id,targetUuid:host.uuid,modifier:0});
+  await assert.rejects(fire(),/Finish boarding/);
+  await assert.rejects(command("dropProne",rider),/Finish reaching the top/);
+  for(let i=0;i<4;i++)await command("next");
+  await assert.rejects(fire(),/Finish boarding/);
+  await command("next");
+  await fire();
+});
+
 test("Moving-vehicle climbing, dropping, being noticed, moving atop, attacking weapons, swinging down, and hazard stay-on (pp. 45-46)",async()=>{
   // Climb table + non-cumulative shifts + Acrobatics bonus
   assert.equal(climbMovingTarget(10).automatic,true);
@@ -248,6 +344,7 @@ test("Moving-vehicle climbing, dropping, being noticed, moving atop, attacking w
   sequenceRoll([[4,4]]);
   const v2v=await execute({action:"boardMovingVehicle",actorUuid:jumper.uuid,payload:{phase:`${saved.id}:${saved.turn}:${saved.phase}`,mode:"vehicleToVehicle",targetUuid:sedanTok.uuid}},nonGm);
   assert.match(v2v,/boarded top of Follower \(vehicleToVehicle/);
+  assert.equal(jumper.system.pedestrian.climb.roof.forward,0.5);
 });
 
 test("Sunday Drivers GM tools: hidden movement on foot (p. 12) and fast-forward out-of-contact turns (p. 11)",async()=>{

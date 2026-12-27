@@ -21,7 +21,7 @@ export function vestSlot(item) {
 export const VEST_SLOTS={pistol:1,grenade:2,magazine:2,knife:1};
 // Bulk inside a container. A packed derringer is 1/4 GE: only one carried on the person is free (2039 Catalog p. 38).
 export const itemBulk=item=>(item.system.personalProfile==="derringer"?0.25:finite(item.system.ge??0,"Equipment bulk",{min:0}))*finite(item.system.quantity??1,"Quantity",{min:1,integer:true});
-export function validatePersonalStorage(items) {
+export function validatePersonalStorage(items,{checkBackpackGE=()=>true}={}) {
   for(const item of items.filter(item=>item.system.storedIn)) {
     const pack=items.find(pack=>pack.id===item.system.storedIn);
     if(!pack||!containerItem(pack)||(vestItem(pack)?!vestSlot(item):!packable(item))||item.system.attachedTo||pack.system.storedIn)throw new Error("Repair the invalid backpack or vest contents before using this loadout.");
@@ -39,12 +39,12 @@ export function validatePersonalStorage(items) {
   for(const pack of items.filter(backpackItem)) {
     choice(pack.system.wearMode??"carried",["carried","worn","laidDown"],"backpack position");
     if((pack.system.quantity??1)!==1)throw new Error("Track backpacks as individual equipment records.");
-    if(items.filter(item=>pack.id&&item.system.storedIn===pack.id).reduce((sum,item)=>sum+itemBulk(item),0)>5)throw new Error("A backpack holds at most five GE of hand weapons and ammunition.");
+    if(checkBackpackGE(pack)&&items.filter(item=>pack.id&&item.system.storedIn===pack.id).reduce((sum,item)=>sum+itemBulk(item),0)>5)throw new Error("A backpack holds at most five GE of hand weapons and ammunition.");
   }
 }
 export function backpackBulk(item) {return choice(item.system.wearMode??"carried",["carried","worn","laidDown"],"backpack position")==="carried"?5:0;}
 export const containerBulk=item=>sledItem(item)?item.system.wearMode==="worn"&&item.system.ge===2?2:6:vestItem(item)?item.system.wearMode==="worn"?3:6:backpackBulk(item);
-export function storageMove(items,itemId,packId) {
+export function storageMove(items,itemId,packId,{weightMode=false}={}) {
   const item=items.find(item=>item.id===itemId),pack=packId?items.find(item=>item.id===packId):null,old=items.find(pack=>pack.id===item?.system.storedIn);
   if(item?.system.attachedTo)throw new Error(underRifleItem(item)?"Detach this under-rifle weapon before moving it separately from its host weapon.":"Detach the bayonet before moving it separately from its rifle.");
   if(item&&items.some(entry=>underRifleItem(entry)&&entry.system?.attachedTo===item.id))throw new Error("Detach the under-rifle weapon before packing this weapon.");
@@ -57,5 +57,8 @@ export function storageMove(items,itemId,packId) {
     if(vestItem(container)&&container.system.wearMode!=="worn")throw new Error("Wear the vest before changing its contents.");
   }
   const proposed=items.map(entry=>entry.id===itemId?{id:entry.id,type:entry.type,system:{...entry.system,storedIn:packId??""}}:entry);
-  validatePersonalStorage(proposed);return {item,pack,old,proposed};
+  // Only the destination gains contents. A mode change can leave the source
+  // over capacity, in which case the owner still needs to unpack it.
+  validatePersonalStorage(proposed,{checkBackpackGE:container=>!weightMode&&container.id===packId});
+  return {item,pack,old,proposed};
 }

@@ -5,9 +5,11 @@ import {isTractorBody,isSemiTrailer} from "./big-rigs.mjs";
 import {counterPoint} from "./geometry.mjs";
 import {finite} from "./validation.mjs";
 
-export function roofPosition({pose,length,width},point) {
+export function roofPosition({pose,length,width},point,{nearest=false}={}) {
   const dx=point.x-pose.x,dy=point.y-pose.y,angle=pose.rotation*Math.PI/180;
   const forward=dx*Math.sin(angle)-dy*Math.cos(angle),right=dx*Math.cos(angle)+dy*Math.sin(angle);
+  // A jump or climb can start outside the footprint. Land on the nearest edge in that case.
+  if(nearest)return {forward:Math.max(-length/2,Math.min(length/2,forward)),right:Math.max(-width/2,Math.min(width/2,right))};
   return Math.abs(forward)<=length/2+1e-8&&Math.abs(right)<=width/2+1e-8?{forward,right}:null;
 }
 

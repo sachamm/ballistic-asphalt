@@ -37,7 +37,12 @@ export function pedestrianTarget(system,{inRubble=false,fire=true,found=0}={}) {
 export const rubbleBraced=(system,{inRubble=false}={})=>inRubbleCover(system.pedestrian??{},inRubble)?1:0;
 export const restRequired=data=>Math.ceil((data.sprintPhases??0)/2);
 export const resting=data=>(data.pace==="rest"&&(data.restPhases??0)<restRequired(data));
-export const normalRunningSpeed=(system,{weightPenaltyMph=0}={})=>{const raw=Math.max(0,Math.min(25,12.5+2.5*Math.max(0,characterSkill(system,"running"))))-personalSpeedPenalty(system);return weightPenaltyMph>0?Math.max(0,raw-weightPenaltyMph):raw;};
+function runningSpeed(system,weightPenaltyMph,sprint) {
+  const skill=Math.max(0,characterSkill(system,"running"));
+  const speed=Math.min(25,12.5+2.5*skill+(sprint?5:0));
+  return Math.max(0,speed-personalSpeedPenalty(system)-Math.max(0,weightPenaltyMph));
+}
+export const normalRunningSpeed=(system,{weightPenaltyMph=0}={})=>runningSpeed(system,weightPenaltyMph,false);
 // Classic p. 23: a pedestrian carrying an obstacle moves one square per turn.
 export function pedestrianSpeed(system,state=null,{weightPenaltyMph=0}={}) {
   const flight=activeEscapeFlight(system,state);
@@ -46,12 +51,13 @@ export function pedestrianSpeed(system,state=null,{weightPenaltyMph=0}={}) {
   return carryingObstacle(system)?Math.min(speed,OBSTACLE_CARRY_SPEED):speed;
 }
 function uncappedSpeed(system,{weightPenaltyMph=0}={}) {
-  const data=system.pedestrian??{},base=normalRunningSpeed(system,{weightPenaltyMph});
+  const data=system.pedestrian??{};
   if(!conscious(system)||system.onFoot===false||system.personalOperation?.encounter||system.boarding?.encounter||stairsBlockingFloor(data)||["stationary","rest"].includes(data.pace))return 0;
   if(data.pace==="crawl")return data.prone?(personalImpairment(system).crawlOnly?7.5:5):0;
   if(personalImpairment(system).crawlOnly)return 0;
   if(data.prone)return 0;
-  return data.pace==="sprint"?(weightPenaltyMph>0?Math.max(0,Math.min(25-personalSpeedPenalty(system)-Math.max(0,weightPenaltyMph),base+5)):Math.min(25-personalSpeedPenalty(system),base+5)):Math.min(base,data.speed??base);
+  const speed=runningSpeed(system,weightPenaltyMph,data.pace==="sprint");
+  return data.pace==="sprint"?speed:Math.min(speed,data.speed??speed);
 }
 // Half speed in water over 1½ ft (Sacha's house rule, 2026-12-24, #278): the pace's speed is halved and rounded down
 // to the chart's 2.5 mph steps, but never below 2.5 mph, so a slowed pedestrian always has a square in some phase.
@@ -148,6 +154,7 @@ export function pedestrianActionRefusal(system,action,state,{participant}) {
   const data=system.pedestrian??{};
   // Part of the way up something, only climbing moves this character, so there is no pace to set; at the top they may move about on it (#15).
   const up=climbRecord(data,state);
+  if(action==="dropProne"&&up?.roof?.readyAt>phaseStamp(state))return "Finish reaching the top or standing up first.";
   if(up?.roof&&["movePedestrian","pedestrianPace"].includes(action))return "You are on a vehicle. Stand up and use Jump down to leave it.";
   if(up&&(["walkCycle","climbDitch"].includes(action)||partWayUp(data,state)&&["movePedestrian","dropProne","standUp","pedestrianPace"].includes(action)))return offGroundRefusal(up);
   if(action==="dropProne"&&resting(data))return "Finish resting before another action.";
