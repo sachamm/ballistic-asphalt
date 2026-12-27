@@ -331,6 +331,15 @@ test("in play a shot aimed at a pod is at -2 and, when it hits, strikes the pod 
   assert.deepEqual([f.left().system.guardArmor.value,f.outside.system.durability.value,f.b.system.armor.left.value],[0,0,20]);
 });
 
+test("in play a critical hit aimed at a pod passes its armor, so an empty magazine in it loses only the hit's damage",async()=>{
+  for(const [amount,critical,armor,left] of [[1,{ignoresArmor:true,critical:"ignore"},3,1],[4,{},0,0]]) {
+    resetGameplay();
+    const f=await target();Object.assign(f.outside.system,{rocketMagazine:true,ammunition:{value:0,max:1},durability:{value:2,max:2}});
+    f.hit("left",amount);Object.assign(saved.pending.at(-1),{pod:true,...critical});const report=String(await command("next"));
+    assert.deepEqual([f.left().system.guardArmor.value,f.outside.system.durability.value],[armor,left],report);
+  }
+});
+
 test("in play a shot aimed at a pod that misses by one or two strikes that side as an ordinary hit",async()=>{
   for(const two of [7,6]) {
     resetGameplay();const f=await duel(-450,0,90);twoDice(two,6);

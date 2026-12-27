@@ -1174,7 +1174,7 @@ function waterConstruction({
       extraMagSpaces += count;
     }
     if (data.magazineSwitch) extraMagCost += 250 * count;
-    itemWeight += (nonnegative(data.weight ?? 0, "Equipment weight") + primaryLoad.weight) * count + extraMagWeight;
+    itemWeight += (nonnegative(data.weight ?? 0, "Equipment weight") + primaryLoad.weight + frozenBodyWeight(item)) * count + extraMagWeight;
     itemCost += (nonnegative(data.cost ?? 0, "Equipment cost") + primaryLoad.cost) * count + extraMagCost;
     const patch = item.type === "weapon" ? installedPatch(data) : {cost: 0, weight: 0};
     itemWeight += patch.weight * count; itemCost += patch.cost * count; fittedGearCost += patch.cost * count;
@@ -1364,7 +1364,7 @@ function hoverConstruction({
       extraMagSpaces += count;
     }
     if (data.magazineSwitch) extraMagCost += 250 * count;
-    itemWeight += (nonnegative(data.weight ?? 0, "Equipment weight") + podExtra.weight + primaryLoad.weight) * count + extraMagWeight;
+    itemWeight += (nonnegative(data.weight ?? 0, "Equipment weight") + podExtra.weight + primaryLoad.weight + frozenBodyWeight(item)) * count + extraMagWeight;
     itemCost += (nonnegative(data.cost ?? 0, "Equipment cost") + podExtra.cost + primaryLoad.cost) * count + extraMagCost;
     const patch = item.type === "weapon" ? installedPatch(data) : {cost: 0, weight: 0};
     itemWeight += patch.weight * count; itemCost += patch.cost * count; fittedGearCost += patch.cost * count;
@@ -1580,7 +1580,7 @@ function helicopterConstruction({
     }
     if (data.magazineSwitch) extraMagCost += 250 * count;
     const weightBefore = itemWeight;
-    itemWeight += (nonnegative(data.weight ?? 0, "Equipment weight") + podExtra.weight + primaryLoad.weight) * count + extraMagWeight;
+    itemWeight += (nonnegative(data.weight ?? 0, "Equipment weight") + podExtra.weight + primaryLoad.weight + frozenBodyWeight(item)) * count + extraMagWeight;
     itemCost += (nonnegative(data.cost ?? 0, "Equipment cost") + podExtra.cost + primaryLoad.cost) * count + extraMagCost;
     const patch = item.type === "weapon" ? installedPatch(data) : {cost: 0, weight: 0};
     itemWeight += patch.weight * count; itemCost += patch.cost * count; fittedGearCost += patch.cost * count;

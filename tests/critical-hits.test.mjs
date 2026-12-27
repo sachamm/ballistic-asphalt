@@ -28,6 +28,8 @@ test("armor where the hit lands is ignored; with none the damage is doubled",()=
   const shelled={design:{body:"cycleHeavy",windShell:true,windShellArmor:1},armor:{}};
   assert.deepEqual(["left","top","underbody"].map(side=>armorStruck(shelled,[],{side})),[3,3,3],"a closed wind shell covers these faces");
   assert.equal(armorStruck(shelled,[],{side:"left",pod:true}),3,"and a pod there");
+  const parts=[{id:"c",system:{carrierArmor:{front:{value:5},rear:{value:0}}}},{id:"f",system:{foilArmor:{value:2}}},{id:"g",system:{foilArmor:{value:0}}}];
+  assert.deepEqual([{carrier:"c",side:"front"},{carrier:"c",side:"rear"},{foil:"f"},{foil:"g"}].map(hit=>criticalEffect(armorStruck(system,parts,hit))),["","double","","double"],"a part with armor of its own is struck as usual");
   assert.equal(criticalEffect(armorStruck(system,[],{side:"front"},side=>side==="front")),"double","armor that protects nothing now is not armor");
   assert.deepEqual(criticalHit({amount:4},"double"),{amount:8,critical:"double"});
   assert.deepEqual(criticalHit({amount:4},"ignore"),{amount:4,ignoresArmor:true,critical:"ignore"});
@@ -67,6 +69,16 @@ test("in play a critical hit where there is no armor does double damage",async()
   const f=await duel({armor:0});
   assert.match(String(await f.fire()),/critical hit, damage doubled/);
   assert.equal(pending()[0].amount,6);
+});
+test("in play a critical hit passes a radar coat by, with armor under it or without",async()=>{
+  for(const armor of [5,0]) {
+    resetGameplay();
+    const f=await duel({armor}),coat={name:"Coat",type:"component",system:{...structuredClone(PRESETS.radarCoatFront.system),location:"equipment",mount:"front"}};
+    await f.b.createEmbeddedDocuments("Item",[coat]);
+    await f.fire();const report=String(await command("next"));
+    assert.equal(f.b.items.contents.find(item=>item.system.kind==="radarCoat").system.durability.value,1,report);
+    assert.doesNotMatch(report,/radar coat/);
+  }
 });
 test("in play the option is off by default, needs its book, and other rolls are ordinary",async()=>{
   for(const options of [{on:false},{book:false},{two:11}]) {

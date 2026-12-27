@@ -26,7 +26,7 @@ export function armorStruck(system,items,hit,open=()=>false) {
   if(hit.tire!==undefined)return 0;
   const part=[hit.searchlight,hit.rack,hit.station,hit.carrier,hit.foil,hit.chute,hit.directItemId].find(Boolean);
   if(part) {
-    const armor=items.find(item=>item.id===part)?.system,own=(armor?.guardArmor?.value??0)+(armor?.guardMetal?.value??0);
+    const armor=items.find(item=>item.id===part)?.system,own=[armor?.guardArmor,armor?.guardMetal,armor?.foilArmor,armor?.carrierArmor?.[hit.side]].reduce((sum,layer)=>sum+(layer?.value??0),0);
     return own>0?null:0;
   }
   if(hit.pintle)return null;

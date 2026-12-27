@@ -79,6 +79,10 @@ test("a body leaves its seat for the unit, keeps its 150 lb, and comes out again
   await command("thawBody",car,{itemId:unit.id});
   assert.deepEqual([unit.system.assignedCrew,designFor(car).weight],["",before-150]);
 });
+test("a body in the unit weighs 150 lb in every kind of craft",()=>{
+  const weight=(body,assignedCrew,location="equipment")=>construction({body,items:[{id:"u",type:"component",name:"Unit",system:{...structuredClone(PRESETS.bodyFreezer.system),location,assignedCrew}}]}).weight;
+  for(const body of ["midsize","speedboat","hoverLarge","heliStandard"])assert.equal(weight(body,"dead")-weight(body,""),150,body);
+});
 test("a trailer with no maximum load of its own still takes a body",async()=>{
   const {dead,car,unit}=await hearse();car.system.crew.pop();
   const limits={weight:5000,maxLoad:0},put=()=>freezeBody(car,{itemId:unit.id,person:dead.id},{active:false},game.user,{designFor:()=>limits});

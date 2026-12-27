@@ -248,7 +248,7 @@ async function strikeCyclePod(actor, side, amount, hit, roll) {
   const die = hit.pod === true ? null : (await roll("1d6")).total, shown = die === null ? "" : `pod die ${die}: `;
   if (die !== null && !podIntercept(die, pod.system.capacity)) return {remaining: amount, text: `${shown}the ${side} pod is missed`, updates: []};
   if (hit.softOnly) return {remaining: 0, text: `${shown}the ${side} pod is struck; ${SOFT_NOTHING}`, updates: []};
-  const armor = hit.ignoresArmor === true && !windShellClosed(actor.system.design) ? 0 : pod.system.guardArmor?.value ?? 0;
+  const ignoring = hit.ignoresArmor === true && !windShellClosed(actor.system.design), armor = ignoring ? 0 : pod.system.guardArmor?.value ?? 0;
   const outcome = podDamage(amount, {armor, weapons: podWeapons(actor.items.contents, side).map(item => ({id: item.id, value: Math.max(0, item.system.durability.value)}))});
   const updates = outcome.changes.map(({id, value}) => {
     const item = actor.items.get(id), lost = Math.max(0, item.system.durability.value) - value;
@@ -256,7 +256,7 @@ async function strikeCyclePod(actor, side, amount, hit, roll) {
   });
   const hurt = outcome.changes.map(({id, value}) => `${actor.items.get(id).name} (${actor.items.get(id).system.durability.value - value} damage)`);
   // An empty rocket magazine is lost once the pod's armor is breached (Compendium 1990 p. 84).
-  if (outcome.changes.length || outcome.remaining > 0) for (const item of podWeapons(actor.items.contents, side).filter(i => emptyMagazine(i.system))) {
+  if (!ignoring && (outcome.changes.length || outcome.remaining > 0)) for (const item of podWeapons(actor.items.contents, side).filter(i => emptyMagazine(i.system))) {
     const prior = updates.find(change => change._id === item.id);
     if (prior?.["system.durability.value"] === 0) continue;
     if (prior) prior["system.durability.value"] = 0;

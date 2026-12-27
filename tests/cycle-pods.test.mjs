@@ -85,6 +85,11 @@ test("a critical hit on the side goes past the cycle's own armor and not the pod
   assert.deepEqual([f.left.system.guardArmor.value,f.outside.system.durability.value],[3,3]);
   await f.hit(2,{ignoresArmor:true,pod:true});
   assert.deepEqual([f.left.system.guardArmor.value,f.outside.system.durability.value],[3,1]);
+  // Its armor was passed and not breached, so an empty magazine in it loses only what the hit does.
+  Object.assign(f.outside.system,{rocketMagazine:true,ammunition:{value:0,max:1},durability:{value:3,max:3}});
+  assert.doesNotMatch(await f.hit(1,{ignoresArmor:true,pod:true}),/is lost/);
+  assert.equal(f.outside.system.durability.value,2);
+  Object.assign(f.outside.system,{rocketMagazine:false,ammunition:{value:1,max:1},durability:{value:1,max:3}});
   // Under a closed wind shell the shell is the layer passed, and the pod's armor holds.
   Object.assign(f.a.system.design,{windShell:true,windShellArmor:1});
   await f.hit(2,{ignoresArmor:true,pod:true});
