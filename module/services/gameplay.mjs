@@ -2592,7 +2592,8 @@ function hitInputs(actor,hit,state) {
   const boxShielded=bedHit&&data.design.bed==="open"&&Boolean(data.design.bedBox);
   const lowTech=lowTechCampaignOn();
   // A radar coat on the place struck takes the first point, whatever armor is under it (Compendium 1990 p. 87).
-  const coat=bypassed.includes(side)?null:coatOn(installed,side);
+  // A cycle's lies over its wind shell and is met first (interceptCoat).
+  const coat=isCycleBody(data.design.body)||bypassed.includes(side)?null:coatOn(installed,side);
   return {side,...(coat?{coat:coat.id}:{}),...(lowTech?{lowTech:true,cycle:isCycleBody(data.design.body)}:{}),...(seal?{crewSeal:seal.id}:{}),...(cargoOpen?{cargoOpen}:{}),...(sunroof?{sunroof}:{}),open:sunroof||!cargoOpen&&hit.amount>0&&!isFunnyCar(data.design.body)&&Boolean(data.doors?.[side])&&!hit.collision,...(bypassed.length?{bypassed}:{}),armorType:data.design.armorType,tireFireproof:hit.tire==null?allTires(data.design,"tireFireproof"):Boolean(wheelSpec(data.design,hit.tire).tireFireproof),metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
     near:sideMount?turret:boxShielded?[]:facingLayer(side),center:side==="rear"||side==="cabBack"?[...internals].reverse():internals,...(truck?{opposite}:{}),far:boxShielded?[]:facingLayer(opposite),turret,
     cage:installedWorking(installed,"rollCage"),barrier:false,items,gear,turn:state.turn,...(pod?{pod}:{}),...(cupola?{cupola}:{})};
@@ -2826,8 +2827,9 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     return report+" "+await damagePastShell(actor,excess,state,prepared,progress);
   }
   // A cycle's radar coat lies over its wind shell (Compendium 1990 p. 87).
-  const coat = !prepared && await interceptCoat(actor,hit,progress);
+  const coat = !prepared && await interceptCoat(actor,hit,state,progress);
   if (coat) {
+    await windShellDeps.refreshPerformance(actor);
     const onward = {...hit,amount:hit.amount-coat.loss,controlAmount:hit.controlAmount??hit.amount};
     if (onward.amount > 0) return `${coat.report} ${await damageShelled(actor,onward,state,prepared,progress)}`;
     return `${actor.name}: ${coat.report} ${await stoppedHitHazard(actor,hit,state,progress)}`.trimEnd();
@@ -3089,6 +3091,8 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     if(!hit.turret){const lost=await dischargerLoss(actor,hit,record.side,progress);if(lost)injuryReports.push(lost);}
   }
   await refreshHandlingEquipment(actor);
+  // A radar coat that is gone weighs nothing.
+  if(record.coated)await refreshCargoWeight(actor);
   // A hit that carries its own hazard (a pedestrian struck, p. 15) is checked like any road hazard, whoever is at the wheel.
   const own=hit.hazard!==undefined,hazard=own?hit.hazard:hit.collision?0:damageHazard(hit.controlAmount??record.amount,{oversized:isOversizedBody(actor.system.design.body)});
   const control=await hazardOnce(actor,progress,hazard&&(own||hasController(actor,state)),()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,surface:hit.surface??null,progress,driven:!own,...(hit.aloft?{aloft:true}:{})}),Boolean(hazard));
@@ -3821,9 +3825,11 @@ async function advancePhase(user,payload) {
       update.items=pendingEjectors.map(item=>itemChange(item.id,due.includes(item)?emptyFeeds(item.system):{"system.ejectorTurn":state.id+":"+(state.turn+1)}));
     }
     if (["spin","roll"].includes(actor.system.turnState.crash?.kind)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-20);
+    let burntCoats=false;
     if(fire.damage) {
       // The fire's point on every side is each radar coat's first hit, and goes no further there.
       const coats=workingCoats(actor.items.contents),coated=new Set(coats.map(item=>item.system.mount)),burnt=face=>coated.has(face)?0:1;
+      burntCoats=coats.length>0;
       if(coats.length)update.items=[...(update.items??[]),...coats.map(item=>itemChange(item.id,{"system.durability.value":0}))];
       for(const face of bodyFacings(actor.system.design.body)) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-burnt(face));
       if(vents.length) {
@@ -3921,6 +3927,7 @@ async function advancePhase(user,payload) {
     if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);
     if(fire.damage&&!fire.exploded){await burnWheelguards(actor);await settleExternalWebs(actor);}
     await refreshHandlingEquipment(actor);
+    if(burntCoats)await refreshCargoWeight(actor);
     if(fire.damage||tireFire)summaries.push(...await updateTires(actor,tiresAfterFire(actor.system.tires,{burning:tiresAlight.burning,vehicleFire:Boolean(fire.damage)}),state));
   }
   if(state.phase===5&&!fireDone)await recordEndTurnFire(state,summaries.slice(fireFrom));

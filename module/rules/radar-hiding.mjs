@@ -13,6 +13,7 @@ import {isHelicopterBody} from "./helicopters.mjs";
 import {isWaterBody} from "./boats.mjs";
 import {isHoverBody} from "./hovercraft.mjs";
 import {vehicleFamily} from "./vehicles.mjs";
+import {windShellClosed} from "./wind-shell.mjs";
 import {isFlatbedTrailer} from "./car-trailers.mjs";
 import {isSemiFlatbed} from "./big-rigs.mjs";
 import {insideCargo,onRack} from "./cargo-racks.mjs";
@@ -126,6 +127,8 @@ export function surfacesSeen({ahead,across,length,width,above=false,turret=false
 }
 // Whether coats keep radar from getting hold of the vehicle from there.
 export function coatHides(system,items,view,state) {
+  // On a cycle they lie over the wind shell, and cover nothing while it is open or gone.
+  if(vehicleFamily(system.design?.body??"")==="cycle"&&!windShellClosed(system.design))return false;
   const coats=new Set(workingCoats(items).map(item=>data(item).mount));
   if(!coats.size||exposedToRadar(system,items,state))return false;
   const seen=surfacesSeen({...view,turret:items.some(item=>data(item).kind==="turret"&&outside(item)&&!data(item).onSidecar)});

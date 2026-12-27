@@ -4,7 +4,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {scene,driver,vehicle,token,gun,command,phases,resetGameplay,saved} from "./support/gameplay-fixture.mjs";
-import {encounter} from "../module/services/gameplay.mjs";
+import {designFor,encounter} from "../module/services/gameplay.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {ARMOR,offeredArmorTypes} from "../module/rules/armor-types.mjs";
 import {construction} from "../module/rules/construction.mjs";
@@ -148,9 +148,11 @@ test("in play a contact is lost when the searcher's only radar is destroyed",asy
   const f=await pair({target:{armorType:"radarproof"}});
   await f.build();await command("start");
   await die(6,f.scan);await phases(1);
-  const key=contactKey(f.a.uuid,f.b.uuid),set=f.a.items.contents.find(item=>item.system.kind==="radar");
+  const key=contactKey(f.a.uuid,f.b.uuid);
   assert.equal(encounter().radarContacts[key].lost,undefined);
-  set.system.durability.value=0;await phases(1);
+  // Without a power plant the set is dead too.
+  const plant=f.a.items.contents.find(item=>item.system.kind==="plant");
+  assert.ok(plant);plant.system.durability.value=0;await phases(1);
   assert.equal(encounter().radarContacts[key].lost,true);
 });
 
@@ -226,13 +228,13 @@ test("a cycle's coat is over its wind shell",async()=>{
   token(cycle,600,600,0);canvas.scene=scene;
   await command("preset",cycle,{preset:"radarCoatLeft"});const fitted=cycle.items.at(-1);
   await command("build",cycle);await command("start");
-  assert.equal(await interceptCoat(cycle,{side:"right",amount:2,weapon:true},null),null);
-  assert.equal(await interceptCoat(cycle,{side:"left",amount:2,weapon:true,tire:0},null),null,"a tire is not under it");
+  assert.equal(await interceptCoat(cycle,{side:"right",amount:2,weapon:true},encounter(),null),null);
+  assert.equal(await interceptCoat(cycle,{side:"left",amount:2,weapon:true,tire:0},encounter(),null),null,"a tire is not under it");
   const report=String(await command("damage",cycle,{side:"left",weapon:true,amount:1,tire:null}));
   assert.match(report,/left radar coat took 1 and is gone/);
   assert.equal(fitted.system.durability.value,0);
   assert.equal(cycle.system.design.windShellState?.damage??0,0,"the shell was not reached");
-  assert.equal(await interceptCoat(cycle,{side:"left",amount:2,weapon:true},null),null);
+  assert.equal(await interceptCoat(cycle,{side:"left",amount:2,weapon:true},encounter(),null),null);
 });
 
 test("a coat cannot be repaired",async()=>{
@@ -303,6 +305,47 @@ test("a cycle's queued hit goes on to the shell once after a lost answer",async(
   await command("next");
   assert.equal(cycle.system.design.windShellState.damage,2,"three less the coat's one");
   assert.equal(saved.pending.length,0);
+});
+
+// A coated cycle in play: its rider, its left coat and what its next hit reports.
+async function coatedCycle() {
+  allow();
+  const p=driver("Rider"),cycle=vehicle("Cycle",p);game.actors.push(p,cycle);
+  cycle.system.design={body:"cycleHeavy",chassis:"standard",suspension:"heavy",plant:"cycle3",tire:"standard",wheels:2,armorType:"plastic",windShell:true,windShellArmor:4};
+  for(const face of Object.values(cycle.system.armor))face.value=face.max=0;
+  const counter=token(cycle,600,600,0);canvas.scene=scene;
+  await command("preset",cycle,{preset:"radarCoatLeft"});const fitted=cycle.items.at(-1);
+  await command("build",cycle);await command("start");
+  return {p,cycle,counter,fitted};
+}
+test("a fire weapon's hit that a cycle's coat stops still counts toward a fire",async()=>{
+  const {cycle}=await coatedCycle();
+  await command("damage",cycle,{side:"left",weapon:true,amount:1,fireModifier:2,burnDuration:3});
+  assert.deepEqual(cycle.system.turnState.fireEffects.map(effect=>[effect.modifier,effect.expires]),[[2,encounter().turn+3]]);
+  assert.equal(cycle.system.design.windShellState?.damage??0,0);
+});
+test("a cycle's coats cover nothing while its wind shell is open, and go with it",async()=>{
+  const {cycle,fitted}=await coatedCycle(),view={ahead:0,across:-10,length:1,width:.5};
+  const hides=()=>coatHides(cycle.system,cycle.items.contents,view,encounter());
+  assert.equal(hides(),true);
+  cycle.system.design.windShellState={open:true};
+  assert.equal(hides(),false);
+  assert.equal(await interceptCoat(cycle,{side:"left",amount:2,weapon:true},encounter(),null),null);
+  cycle.system.design.windShellState={open:false};
+  // Enough on the right to destroy the shell: two points and its four of lining.
+  await command("damage",cycle,{side:"right",weapon:true,amount:6});
+  assert.equal(cycle.system.design.windShellState.lost,true);
+  assert.deepEqual([fitted.system.durability.value,hides()],[0,false]);
+});
+test("a car that has lost its coats has the performance of its lighter design",async()=>{
+  const f=await pair();
+  Object.assign(f.b.system.design,{body:"midsize",plant:"car3"});
+  for(const face of SIX)Object.assign(f.b.system.armor[face],{value:2,max:2});
+  await f.fit(coats);await f.build();await command("start");
+  const before=f.b.system.topSpeed;
+  for(const side of SIX)await command("damage",f.b,{side,weapon:true,amount:1});
+  assert.equal(f.b.system.topSpeed,designFor(f.b).topSpeed);
+  assert.ok(f.b.system.topSpeed>before);
 });
 
 test("radar missiles linked at one radar-proof car share one search",async()=>{

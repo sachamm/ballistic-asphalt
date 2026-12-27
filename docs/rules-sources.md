@@ -16899,7 +16899,9 @@ Both act on radar sweeps, on the lock of a radar-guided missile, and on automati
   with the fire's first point, which goes no further on a coated location. Accessories on a coated side are covered.
 - Radar missiles linked to fire together at one radar-proof vehicle share one search.
 - A coat that has been shot away weighs nothing. It cannot be repaired or patched; it is bought again.
-- On a cycle the coat lies over the wind shell, which it needs, and is struck first.
+- On a cycle the coat lies over the wind shell, which it needs, and is struck first. While the shell is open the coat
+  covers nothing, and it is lost with the shell.
+- The coat takes the damage point of a fire weapon's hit, not its effect on a fire.
 - Helicopters are refused, as printed. Boats and hovercraft are refused too: the page prices the coat from a land
   body's armor locations. An open load bed or a flatbed is exposed cargo and is refused.
 - Radar never sees the back of a truck's cab or the front of its load bed while the truck has a bed. A cab with no bed
