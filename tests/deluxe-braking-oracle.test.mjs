@@ -184,6 +184,20 @@ test("Deluxe maneuvers are strictly discrete and reject Classic-only maneuvers a
   assert.throws(() => deluxeManeuverDifficulty({ kind: "steepDrift", drift: 0.25 }), /exact ±0\.5"/);
   assert.throws(() => deluxeManeuverDifficulty({ kind: "pivot", speed: 10 }), /5 mph/);
 
+  // Contradictory cross-axis geometry is rejected across all maneuver kinds.
+  assert.throws(() => deluxeManeuverDifficulty({ kind: "swerve", angle: 15, drift: 0.75 }), /nonzero lateral shift/);
+  assert.throws(() => deluxeManeuverDifficulty({ kind: "hardSwerve", angle: 30, drift: 0.25 }), /nonzero lateral shift/);
+  assert.throws(() => deluxeManeuverDifficulty({ kind: "bend", angle: 45, drift: 0.25 }), /nonzero lateral shift/);
+  assert.throws(() => deluxeManeuverDifficulty({ kind: "tightBend", angle: 90, drift: 0.25 }), /nonzero lateral shift/);
+  assert.throws(() => deluxeManeuverDifficulty({ kind: "pivot", speed: 5, drift: 0.25 }), /nonzero lateral shift/);
+  assert.throws(() => deluxeManeuverDifficulty({ kind: "bootlegger", speed: 25, drift: 0.25 }), /nonzero lateral shift/);
+  assert.throws(() => deluxeManeuverDifficulty({ kind: "drift", drift: 0.25, angle: 31 }), /nonzero angle/);
+  assert.throws(() => deluxeManeuverDifficulty({ kind: "steepDrift", drift: 0.5, angle: 15 }), /nonzero angle/);
+  assert.throws(() => deluxeManeuverDifficulty({ kind: "eveningOut", angle: 15 }), /nonzero angle/);
+  assert.throws(() => deluxeManeuverDifficulty({ kind: "eveningOut", drift: 0.25 }), /nonzero lateral shift/);
+  assert.equal(deluxeManeuverDifficulty({ kind: "swerve", angle: 15, drift: 0 }), 1);
+  assert.equal(deluxeManeuverDifficulty({ kind: "drift", drift: 0.25, angle: 0 }), 1);
+
   // Bootlegger helper checks speed range and eligible bodies.
   const boot = deluxeBootlegger({ speed: 25, turnStartSpeed: 30, body: "midsize", angle: -1 });
   assert.deepEqual(boot, {

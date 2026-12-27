@@ -180,9 +180,13 @@ test("phaseAllowancePlan supports flexible half-move election, forced oddPhase, 
   assert.equal(nextTurnP9.forcedFractional, true);
   assert.equal(nextTurnP9.halfMovePhase, "enc1:2:9");
 
-  // Cannot elect half-move mid-phase after already spending more than fractional allowance.
+  // Cannot elect half-move mid-phase after already spending more than fractional allowance;
+  // canElectHalfMove reports false whenever electing half-move would throw.
+  const overspentState = { phase: phaseKey(enc(1, 3)), spent: 0.75 };
+  assert.equal(phaseAllowancePlan(25, enc(1, 3), overspentState).canElectHalfMove, false);
+  assert.equal(phaseAllowancePlan(25, enc(1, 3), { phase: phaseKey(enc(1, 3)), spent: 0.5 }).canElectHalfMove, true);
   assert.throws(
-    () => phaseAllowancePlan(25, enc(1, 3), { phase: phaseKey(enc(1, 3)), spent: 0.75 }, { halfMove: true }),
+    () => phaseAllowancePlan(25, enc(1, 3), overspentState, { halfMove: true }),
     /fractional allowance/
   );
 });

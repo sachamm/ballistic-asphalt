@@ -233,16 +233,20 @@ export function phaseAllowancePlan(speed, state, turnState = {}, { halfMove = fa
     forcedFractional = true;
     nextHalfMovePhase = key;
   } else {
-    canElectHalfMove = true;
+    const fractionalAllowance = Math.max(0, fullAllowance - profile.fractionalDelta - climbDeduct);
+    const spentExceedsFractional = turnState?.phase === key
+      && Number.isFinite(turnState.spent)
+      && turnState.spent > fractionalAllowance + 1e-8;
     if (halfMove) {
-      const fractionalAllowance = Math.max(0, fullAllowance - profile.fractionalDelta - climbDeduct);
-      if (turnState?.phase === key && Number.isFinite(turnState.spent) && turnState.spent > fractionalAllowance + 1e-8) {
+      if (spentExceedsFractional) {
         throw new Error("Cannot elect a fractional move after spending more than the fractional allowance this phase.");
       }
+      canElectHalfMove = true;
       baseAllowance = fullAllowance - profile.fractionalDelta;
       halfMoveThisPhase = true;
       nextHalfMovePhase = key;
     } else {
+      canElectHalfMove = !spentExceedsFractional;
       baseAllowance = fullAllowance;
       nextHalfMovePhase = null;
     }
@@ -364,11 +368,23 @@ export function deluxeManeuverDifficulty({ kind, angle, drift, speed, reverse = 
     if (Math.abs(resolvedAngle) !== spec.angle) {
       throw new RangeError(`Deluxe "${kind}" requires an exact ±${spec.angle}° angle.`);
     }
+  } else if (angle !== undefined) {
+    finite(angle, "Angle", { min: -360, max: 360 });
+    if (angle !== 0) {
+      throw new RangeError(`Deluxe "${kind}" does not accept a nonzero angle.`);
+    }
   }
-  if (spec.drift !== undefined && drift !== undefined) {
+  if (spec.drift !== undefined) {
+    if (drift !== undefined) {
+      finite(drift, "Drift", { min: -1, max: 1 });
+      if (Math.abs(drift) !== spec.drift) {
+        throw new RangeError(`Deluxe "${kind}" requires an exact ±${spec.drift}" lateral shift.`);
+      }
+    }
+  } else if (drift !== undefined) {
     finite(drift, "Drift", { min: -1, max: 1 });
-    if (Math.abs(drift) !== spec.drift) {
-      throw new RangeError(`Deluxe "${kind}" requires an exact ±${spec.drift}" lateral shift.`);
+    if (drift !== 0) {
+      throw new RangeError(`Deluxe "${kind}" does not accept a nonzero lateral shift.`);
     }
   }
   if (kind === "straight") return 0;
