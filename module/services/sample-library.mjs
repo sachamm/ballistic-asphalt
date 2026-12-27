@@ -4,7 +4,7 @@
 // require an active GM user and Foundry Actor/Scene/JournalEntry constructors.
 import {bodyFacings, isTruckBody} from "../rules/armor-locations.mjs";
 import {FACINGS} from "../rules/construction.mjs";
-import {counterSize} from "../rules/vehicles.mjs";
+import {counterSize, isRacingBody} from "../rules/vehicles.mjs";
 import {pedestrianSize} from "../rules/pedestrians.mjs";
 import {FUNDS_LEDGER_VERSION} from "../rules/funds-ledger.mjs";
 import {isBusBody, OVERSIZED_WHEELS} from "../rules/oversized.mjs";
@@ -252,7 +252,7 @@ export function buildVehicleActorData(sample, { items = [], stats = null, crew =
   const isOversizedOrTrailer = isTruckBody(body) || isBusBody(body) || isTractorBody(body) || isSemiTrailer(body) || isCarTrailer(body);
   if (isCycleBody(body)) design.driverSide = "";
   if (!isWaterOrAir && design.suspension === undefined) {
-    design.suspension = isOversizedOrTrailer ? "heavy" : "light";
+    design.suspension = isOversizedOrTrailer || isRacingBody(body) ? "heavy" : "light";
   }
   if (!isWaterOrAir && design.tire === undefined) {
     design.tire = "standard";
@@ -474,11 +474,18 @@ export async function importSampleDriver(sample, { user, personalItems = [], res
   created.push(actor);
   try {
     await restoreActorArtwork(actor, actorData);
-    const itemsToCreate = personalItems.length
-      ? clone(personalItems)
-      : typeof resolvePersonalItem === "function" && Array.isArray(sample.personalGear)
-        ? sample.personalGear.map(gear => resolvePersonalItem(gear)).filter(Boolean).map(clone)
-        : [];
+    let itemsToCreate = [];
+    if (personalItems.length) {
+      itemsToCreate = clone(personalItems);
+    } else if (typeof resolvePersonalItem === "function" && Array.isArray(sample.personalGear)) {
+      for (const gear of sample.personalGear) {
+        const resolved = resolvePersonalItem(gear);
+        if (!resolved) {
+          throw new Error(`Unresolved personal gear "${gear?.preset ?? "unknown"}" for driver "${sample.name}".`);
+        }
+        itemsToCreate.push(clone(resolved));
+      }
+    }
     if (itemsToCreate.length && typeof actor?.createEmbeddedDocuments === "function") {
       const createdItems = await actor.createEmbeddedDocuments("Item", itemsToCreate);
       assertEmbeddedCreated(createdItems, itemsToCreate.length, "driver Item");
@@ -491,7 +498,9 @@ export async function importSampleDriver(sample, { user, personalItems = [], res
           : vehicleCatalog && Object.hasOwn(vehicleCatalog, inv.vehicleKey)
             ? vehicleCatalog[inv.vehicleKey]
             : null;
-        if (!spec) continue;
+        if (!spec) {
+          throw new Error(`Unresolved vehicleKey "${inv?.vehicleKey ?? "unknown"}" in carInventory for driver "${sample.name}".`);
+        }
         const vSample = spec.sample ?? spec;
         const vBody = vSample.design?.body ?? "";
         const crew = isCarTrailer(vBody) || isSemiTrailer(vBody)

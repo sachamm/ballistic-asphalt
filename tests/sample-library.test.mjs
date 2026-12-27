@@ -379,6 +379,76 @@ test("deluxe-1985-verifier enforces Deluxe construction math, rules parity, and 
   assert(deluxeConstruction({ design: { body: "cycleMedium", plant: "cycle2", sidecar: "lightSidecar", sidecarSide: "right" }, items: [{ preset: "jettisonJoining" }, { preset: "guardActuator" }, { preset: "wheelguard", guardCorner: "front", armorType: "carbon" }] }).errors.some(e => e.includes("jettisonJoining")));
   assert(deluxeConstruction({ design: { body: "wagon", plant: "car2" }, items: [{ preset: "gun", mount: "rear", location: "cargo" }, { preset: "secondPlantCar1", location: "cargo" }] }).errors.some(e => e.includes("Car cargo space cannot house")));
   assert(deluxeConstruction({ design: { body: "heliSmall", plant: "heliSmall" }, items: [{ preset: "brushcutter" }] }).errors.some(e => e.includes("Brushcutters")));
+
+  // Cargo weapons still count toward 1/3 facing cap; ten-wheel cab weapons cannot use location "cargo"
+  assert(deluxeConstruction({
+    design: { body: "heliTransport", plant: "heliSuper" },
+    items: [{ preset: "cannon", mount: "left", location: "cargo", quantity: 5 }]
+  }).errors.some(e => e.includes("1/3 limit")));
+  assert(deluxeConstruction({
+    design: { body: "cabOverEngine", bed: "box", chassis: "extraHeavy", plant: "truckRegular" },
+    items: [{ preset: "cannon", mount: "rear", location: "cargo", quantity: 4 }]
+  }).errors.some(e => e.includes("1/3 limit")));
+  assert(deluxeConstruction({
+    design: { body: "cabOverEngine", bed: "box", chassis: "extraHeavy", plant: "truckRegular" },
+    items: [{ preset: "cannon", mount: "front", location: "cargo" }]
+  }).errors.some(e => e.includes('cab weapon "cannon" cannot use location "cargo"')));
+
+  // Flatbed goesInBedBox checked before mount allowlist; semiFlatbed rejects underbodyBack; open-bed box rejects front
+  const flatBox = deluxeConstruction({
+    design: { body: "trailer10Flatbed", bedBox: true, tire: "standard" },
+    items: [{ preset: "gun", mount: "rear" }]
+  });
+  assert.equal(flatBox.valid, true, flatBox.errors.join("; "));
+  assert(deluxeConstruction({
+    design: { body: "semiFlatbed", bedBox: true, tire: "standard" },
+    items: [{ preset: "gun", mount: "underbodyBack" }]
+  }).errors.some(e => e.includes("invalid mount")));
+  assert(deluxeConstruction({
+    design: { body: "cabOverEngine", bed: "open", bedBox: true, plant: "truckRegular" },
+    items: [{ preset: "gun", mount: "front", location: "bedBox" }]
+  }).errors.some(e => e.includes("forward-firing")));
+
+  // Ten-wheel carrier turretBack extraMag charges cargoUsed, not cab usedSpaces
+  const rearTurretMag = deluxeConstruction({
+    design: { body: "cabOverEngine", bed: "box", chassis: "heavy", plant: "truckRegular", tire: "reinforced" },
+    crew: 1,
+    items: [
+      { preset: "turret2", mount: "turretBack" },
+      { preset: "gun", mount: "turretBack", extraMag: true }
+    ]
+  });
+  assert.equal(rearTurretMag.valid, true, rearTurretMag.errors.join("; "));
+  assert.equal(rearTurretMag.usedSpaces, 12);
+  assert.equal(rearTurretMag.cargoUsed, 3);
+
+  // rocketPlatform3 rejects turretBack when maxTurrets < 2; oversized rejects suspension "offroad"
+  assert(deluxeConstruction({
+    design: { body: "cabOverEngine", bed: "open", plant: "truckRegular" },
+    items: [{ preset: "rocketPlatform3", mount: "turretBack" }]
+  }).errors.some(e => e.includes("rear rocket platform")));
+  assert(deluxeConstruction({
+    design: { body: "cabOverEngine", bed: "tipper", plant: "truckRegular" },
+    items: [{ preset: "rocketPlatform3", mount: "turretBack" }]
+  }).errors.some(e => e.includes("rear rocket platform")));
+  assert(deluxeConstruction({
+    design: { body: "van", plant: "car3" },
+    items: [{ preset: "rocketPlatform3", mount: "turretBack" }]
+  }).errors.some(e => e.includes("rear rocket platform")));
+  assert(deluxeConstruction({
+    design: { body: "cabOverEngine", bed: "box", suspension: "offroad", plant: "truckRegular" }
+  }).errors.some(e => e.includes("does not accept suspension")));
+
+  // Unattached sidecar armor/riders rejected; prototype key armorType rejected cleanly
+  const badUnattachedSc = deluxeConstruction({
+    design: { body: "compact", plant: "car1", armorType: "constructor" },
+    sidecarArmor: { front: 10 },
+    sidecarPassenger: true
+  });
+  assert.equal(badUnattachedSc.valid, false);
+  assert(badUnattachedSc.errors.some(e => e.includes("sidecarArmor requires")));
+  assert(badUnattachedSc.errors.some(e => e.includes("sidecarPassenger/sidecarGunner requires")));
+  assert(badUnattachedSc.errors.some(e => e.includes("constructor")));
 });
 
 test("deluxe-1985-verifier enforces 10 core skills, canonical skills, bodyArmorType, GE limits, malformed input safety, and BaseWall defaults", () => {
@@ -428,10 +498,44 @@ test("deluxe-1985-verifier enforces 10 core skills, canonical skills, bodyArmorT
   assert.equal(malformedDriver.valid, false);
   assert(malformedDriver.errors.length >= 4);
 
+  // carInventory malformed rows caught even when knownVehicleKeys is omitted; missing key/name caught
+  const badInvDefault = verifyDeluxeDriver({
+    tier: "rookie",
+    primarySkill: "driving",
+    driving: 0,
+    backstory: "A dispatch driver with a long enough backstory to satisfy the narrative floor while having a null vehicle inventory row.",
+    carInventory: [null]
+  });
+  assert.equal(badInvDefault.valid, false);
+  assert(badInvDefault.errors.some(e => e.includes("non-empty string key")));
+  assert(badInvDefault.errors.some(e => e.includes("non-empty string name")));
+  assert(badInvDefault.errors.some(e => e.includes("non-empty string vehicleKey")));
+
   const malformedMap = verifyDeluxeMap(null);
   assert.equal(malformedMap.valid, false);
 
-  // Edge walls must declare explicit 0 restrictions (BaseWall defaults omitted to 20) and integer c coords
+  // Positive valid map with collapsible building & explicit 0 edge-wall restrictions
+  const okMap = verifyDeluxeMap({
+    key: "m-ok",
+    name: "Valid Bowl",
+    width: 1600,
+    height: 1200,
+    grid: { type: 1, size: 100, distance: 15, units: "ft" },
+    unmarkedGround: "road",
+    regions: [
+      { _id: "r1", name: "Block", shapes: [{ type: "rectangle", x: 100, y: 100, width: 200, height: 100 }], flags: { "ballistic-asphalt": { terrain: { kind: "fixedObstacle", dp: 15, wall: "heavy", collapseAt: 2, heightFeet: 15 } } } }
+    ],
+    walls: [
+      { c: [0, 600, 1600, 600], dir: 1, move: 0, sight: 0, light: 0, sound: 0, flags: { "ballistic-asphalt": { edge: 1 } } },
+      { c: [200, 200, 400, 200] }
+    ],
+    spawns: [{ id: "a", x: 400, y: 600 }, { id: "b", x: 1200, y: 600 }]
+  });
+  assert.equal(okMap.valid, true, okMap.errors.join("; "));
+  assert.equal(okMap.regionCount, 4);
+  assert.equal(okMap.wallCount, 2);
+
+  // Edge walls must declare explicit 0 restrictions (BaseWall defaults omitted to 20); ALL walls need integer c coords
   const badEdgeMap = verifyDeluxeMap({
     key: "m-edge",
     name: "Bad Edge Map",
@@ -444,12 +548,13 @@ test("deluxe-1985-verifier enforces 10 core skills, canonical skills, bodyArmorT
       { _id: "r2", name: "WallClimb", shapes: [{ type: "rectangle", x: 200, y: 0, width: 200, height: 200 }], flags: { "ballistic-asphalt": { terrain: { kind: "fixedObstacle", dp: 10, wall: "heavy", climb: 2, climbFeet: 15 } } } }
     ],
     walls: [
-      { c: [100.5, 100, 200, 100], dir: 1, flags: { "ballistic-asphalt": { edge: 1 } } }
+      { c: [100.5, 100, 200, 100], dir: 1, flags: { "ballistic-asphalt": { edge: 1 } } },
+      { c: [10, 20.5, 30, 40] }
     ],
     spawns: [{ id: "a", x: 100, y: 100 }, { id: "b", x: 200, y: 200 }]
   });
   assert.equal(badEdgeMap.valid, false);
-  assert(badEdgeMap.errors.some(e => e.includes("integer coordinates")));
+  assert(badEdgeMap.errors.filter(e => e.includes("integer coordinates")).length === 2);
   assert(badEdgeMap.errors.some(e => e.includes("must not block")));
   assert(badEdgeMap.errors.some(e => e.includes("banked")));
   assert(badEdgeMap.errors.some(e => e.includes("climb")));
@@ -487,6 +592,7 @@ test("sample-library payload builders normalize Foundry v14 schemas, restore art
   assert.equal(buildVehicleActorData({ key: "b", name: "Boat", design: { body: "dinghy" } }).system.design.wheels, 0);
   assert.equal(buildVehicleActorData({ key: "hv", name: "Hover", design: { body: "hoverSmall" } }).system.design.wheels, 0);
   assert.equal(buildVehicleActorData({ key: "hl", name: "Heli Gear", design: { body: "heliSmall", retractableLandingGear: true } }).system.design.wheels, 3);
+  assert.equal(buildVehicleActorData({ key: "f1", name: "Formula", design: { body: "formulaOne" } }).system.design.suspension, "heavy");
 
   // formatStat never coerces "" or false into "0"
   const brochure = buildBrochureJournalData({
@@ -630,6 +736,23 @@ test("sample-library payload builders normalize Foundry v14 schemas, restore art
     await assert.rejects(() => importSampleMap({ key: "x", name: "PARTIAL_WALL", walls: [{ c: [0, 0, 100, 0] }] }, { user: gm }), /Incomplete Wall/);
     await assert.rejects(() => importSampleVehicle({ key: "f", name: "FAIL_EMBED", design: { body: "compact" } }, { user: gm, items: [{ name: "MG" }] }), /embed boom/);
     assert.equal(created.deleted.length, delBefore + 5, "all partial/failed imports rolled back created documents");
+
+    // 5b. Unresolved personal gear & unresolved 2nd vehicle trigger full rollback (driver + 1st vehicle deleted)
+    const delBeforeMulti = created.deleted.length;
+    await assert.rejects(() => importSampleDriver(drivers[0], {
+      user: gm,
+      resolvePersonalItem: () => null
+    }), /Unresolved personal gear/);
+    assert.equal(created.deleted.length, delBeforeMulti + 1);
+
+    await assert.rejects(() => importSampleDriver(drivers[0], {
+      user: gm,
+      includeVehicles: true,
+      vehicleCatalog: {
+        v1: { sample: { key: "v1", name: "First Car", design: { body: "subcompact" } }, items: [] }
+      }
+    }), /Unresolved vehicleKey "t1"/);
+    assert.equal(created.deleted.length, delBeforeMulti + 3, "driver and first created vehicle both rolled back");
 
     // 6. Active game.user non-GM blocks caller passing spoofed { isGM: true }
     globalThis.game = { user: { isGM: false } };
