@@ -106,3 +106,15 @@ for(const [name,dice] of [["an exact landing",[6,6]],["a miss",[2,2]]])test(`${n
   assert.deepEqual(landings[1],landings[0]);
   if(dice[0]===6)assert.deepEqual(landings[1],{x:2.25,y:10.5});else assert.notDeepEqual(landings[1],{x:2.25,y:10.5});
 });
+
+for(const [targetOffset,penalty] of [[-20,-2],[-9.99,0],[10,-1],[19.99,-1]])test("a hand throw from a car counts height in either direction: "+targetOffset,async()=>{
+  const {p,item}=await seatedGrenadier();await command("start");
+  const aim={itemId:item.id,x:2.25,y:4.5,firingSide:"left"};
+  await assert.rejects(command("throwGrenade",p,{...aim,targetOffset:75}),/five inches/);
+  landingDice(6,6);
+  await command("throwGrenade",p,{...aim,targetOffset});
+  assert.equal(saved.grenades[0].modifiers.height??0,penalty);
+  await phases(5);
+  assert.equal(saved.grenades[0].landingTotal,12+penalty);
+  assert.equal(saved.grenades[0].elevation,targetOffset);
+});

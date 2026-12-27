@@ -3,7 +3,7 @@ import {guidanceModifier} from "../rules/radio-control.mjs";
 // Searchlight operation (Classic p. 59): one roll, one write to the light.
 import {paintPenalty} from "../rules/field-guns.mjs";
 import {barredPassenger} from "../rules/substitute-driver.mjs";
-import {attackModifiers,cloudSteps,effectiveTargetSpeed,headingsApproaching} from "../rules/combat.mjs";
+import {attackModifiers,cloudSteps,counterTargetSpeed} from "../rules/combat.mjs";
 import {SEARCHLIGHT_KIND,PERSONAL_SEARCHLIGHT_KIND,PORTABLE_SEARCHLIGHT_RECHARGE_COST,SEARCHLIGHT_RECORD_FIELDS,validSearchlightRecord,searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight,runsToRecord,windowsPolarized,tintedWindowsFitted,gogglesPolarized} from "../rules/searchlights.mjs";
 import {personalLoad,personalGunnery} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
@@ -237,8 +237,8 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   // Reject before rolling; searchlightAttempt repeats the check.
   if(mode==="blind"&&smoke>1e-9)throw new Error("A searchlight cannot blind through smoke.");
   const targetSpeed=pedestrian?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed),firerSpeed=Math.abs(actor.system.speed);
-  const firerArc=facing(second,first),targetArc=facing(first,second);
-  const relative=effectiveTargetSpeed({firerSpeed,targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:headingsApproaching(first.rotation,second.rotation)});
+  const firerArc=facing(second,first);
+  const relative=counterTargetSpeed(tokenPose(source),tokenPose(target),firerSpeed,targetSpeed);
   const size=pedestrian?0:targetSizeModifier({body:target.actor.system.design.body,firerArc});
   // All normal modifiers except darkness: the operator's own impairment, paint
   // and any searchlight blinding them still count; the night entry does not.
@@ -337,8 +337,8 @@ export async function operatePortableSearchlight(actor,payload,state,user,{asser
   if(mode==="blind"&&smoke>1e-9)throw new Error("A searchlight cannot blind through smoke.");
   const targetSpeed=pedestrian?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
   const firerSpeed=loose?loose.speed:carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system);
-  const firerArc=facing(second,first),targetArc=facing(first,second);
-  const relative=effectiveTargetSpeed({firerSpeed,targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:headingsApproaching(first.rotation,second.rotation)});
+  const firerArc=facing(second,first);
+  const relative=counterTargetSpeed(tokenPose(source),tokenPose(target),firerSpeed,targetSpeed);
   const size=pedestrian?0:targetSizeModifier({body:target.actor.system.design.body,firerArc});
   const ownBlinding=searchlightConditions(state,{firerVehicleUuid:carrier?.uuid??"",firer:actor}).blinded;
   const visibility=sightPenalty(actor.system,ownBlinding)+personalVision(actor,{night:false}).paint-cloudSteps(obscured);

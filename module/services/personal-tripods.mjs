@@ -8,7 +8,7 @@ import {hitFromFront} from "../rules/riot-shield.mjs";
 import {tireWaterTargeting,pedestrianPosture,pedestrianInRubble} from "./terrain-regions.mjs";
 import {controlsAvailable,conscious,sightPenalty} from "../rules/personal-effects.mjs";
 import {damageFormula,cloudBonusLoss} from "../rules/twin-laser.mjs";
-import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud,cloudSteps,headingsApproaching,onFootDamage,sustainedLimit,nextSustained,trainingRound} from "../rules/combat.mjs";
+import {attackModifiers,attackResult,spendShot,counterTargetSpeed,rocketPodSize,beamThroughCloud,cloudSteps,onFootDamage,sustainedLimit,nextSustained,trainingRound} from "../rules/combat.mjs";
 import {softOnly,softReach,SOFT_NOTHING} from "../rules/soft-targets.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
 import {isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
@@ -473,14 +473,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       const speed = carrier ? Math.abs(carrier.system.speed) : pedestrianSpeed(actor.system);
       const targetSpeed = person ? pedestrianSpeed(target.actor.system) : Math.abs(target.actor.system.speed);
       const firerArc = facing(second, first);
-      const targetArc = facing(first, second);
-      const relative = effectiveTargetSpeed({
-        firerSpeed: speed,
-        targetSpeed,
-        firerInTargetArc: ["left", "right"].includes(firerArc) ? "side" : firerArc,
-        targetInFirerArc: ["left", "right"].includes(targetArc) ? "side" : targetArc,
-        approaching: headingsApproaching(first.rotation,second.rotation)
-      });
+      const relative = counterTargetSpeed(sourceShape, tokenPose(target), speed, targetSpeed);
       if ((local.specialAimBlocked && speed) || local.firePenalty === null) throw new Error("The vehicle's current movement prevents aimed fire.");
       const cloudMeasures = cloudSteps(crossedCloud);
       const sustained = aimed && !carried && data.lastFired === `${state.id}:${state.turn - 1}` && data.lastTarget === target.uuid ? data.sustained ?? 0 : 0;

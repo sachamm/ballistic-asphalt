@@ -5,7 +5,7 @@ import {COMPENDIUM_PUBLICATION,acrobaticsDefenseModifier,archerySkillModifier,is
 import {worldPublications} from "./publications.mjs";
 import {LOW_TECH_OCCUPANT_TO_HIT} from "../rules/low-tech-campaign.mjs";
 import {lowTechCampaignOn} from "./low-tech-campaign.mjs";
-import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,cloudSteps,headingsApproaching} from "../rules/combat.mjs";
+import {attackModifiers,attackResult,spendShot,counterTargetSpeed,cloudSteps} from "../rules/combat.mjs";
 import {airborneFireModifier,readAirborne} from "../rules/airborne.mjs";
 import {isHelicopterBody} from "../rules/helicopters.mjs";
 import {heliRetractedWheelRefusal} from "./helicopters.mjs";
@@ -177,7 +177,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
       // A car-top carrier is struck on the side aimed at, which must be in view like the body's (Compendium 1990 p. 88).
       const carrierTarget=part==="carrier"?targetCarrier(target.actor,side):null;
       const speed=loose?loose.speed:carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system),targetSpeed=person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
-      const firerArc=facing(second,first),targetArc=facing(first,second),relative=effectiveTargetSpeed({firerSpeed:speed,targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:headingsApproaching(first.rotation,second.rotation)});
+      const firerArc=facing(second,first),relative=counterTargetSpeed(tokenPose(source),tokenPose(target),speed,targetSpeed);
       if(local.specialAimBlocked&&speed||local.firePenalty===null)throw new Error("The vehicle's current movement prevents aimed fire.");
       const sustained=!carried&&data.lastFired===`${state.id}:${state.turn-1}`&&data.lastTarget===target.uuid?data.sustained??0:0;
       const vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)});

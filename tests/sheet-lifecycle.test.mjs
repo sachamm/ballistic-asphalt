@@ -1712,3 +1712,20 @@ test("a re-render reopens the reader's sections before the scroll position is pu
   // Foundry's own step restores scrollTop; by then the page has its final height.
   assert.deepEqual(seen,[[true,false,false]]);
 });
+
+test("the vehicle ground-square control sends the selected speed reference only when enabled",()=>{
+  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  assert.match(template,/data-input="targetType"[^\n]*data-input="burstReference"[^\n]*data-input="groundX"/);
+  const sent=[],prior=game.user;
+  game.user={...prior,targets:{first:()=>({document:{uuid:"Scene.s.Token.car"}})}};
+  try {
+    for(const enabled of [true,false]){
+      const sheet=Object.assign(Object.create(BallisticActorSheet.prototype),{
+        _input:key=>key==="targetType"?"ground":undefined,_checked:key=>key==="burstReference"&&enabled,
+        _command:(action,payload)=>sent.push([action,payload.burstReference,payload.targetUuid])
+      });
+      BallisticActorSheet.DEFAULT_OPTIONS.actions.fire.call(sheet,{},{dataset:{itemId:"w"},closest:()=>({querySelector:()=>null})});
+    }
+  }finally{game.user=prior;}
+  assert.deepEqual(sent,[["attack",true,"Scene.s.Token.car"],["attack",undefined,"Scene.s.Token.car"]]);
+});
