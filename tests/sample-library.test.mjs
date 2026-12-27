@@ -575,6 +575,49 @@ test("deluxe-1985-verifier enforces 10 core skills, canonical skills, bodyArmorT
   assert.equal(ok.valid, true, ok.errors.join("; "));
   assert.equal(ok.totalPoints, 30);
 
+  // Reject storedIn, grouped grenades/armor, and invalid vehicleGear; accept valid vehicleGear
+  const okWithVehicleGear = verifyDeluxeDriver({
+    key: "d-vg",
+    name: "Tool Runner",
+    tier: "rookie",
+    primarySkill: "driving",
+    driving: 0,
+    gunnery: 0,
+    mechanic: 0,
+    campaign: { prestige: 0, skills: [{ key: "handgunner", level: 0 }] },
+    bodyArmorType: "standard",
+    personalGear: [{ preset: "bodyArmor" }, { preset: "heavyPistol" }, { preset: "smokeGrenade" }, { preset: "smokeGrenade" }],
+    vehicleGear: [{ preset: "tools", quantity: 1, notes: "Stowed in trunk" }],
+    backstory: "She keeps a full tool roll bolted inside her compact trunk rather than strapped to her belt during long pit-lane turnaround runs.",
+    carInventory: [{ vehicleKey: "v-sub-commuter-d5", nickname: "Wrench" }]
+  }, { knownVehicleKeys: known });
+  assert.equal(okWithVehicleGear.valid, true, okWithVehicleGear.errors.join("; "));
+
+  const badGearRules = verifyDeluxeDriver({
+    key: "d-bad-gear",
+    name: "Bad Gear",
+    tier: "rookie",
+    primarySkill: "driving",
+    driving: 0,
+    gunnery: 0,
+    mechanic: -1,
+    bodyArmorType: "standard",
+    personalGear: [
+      { preset: "tools", storedIn: "vehicle" },
+      { preset: "smokeGrenade", quantity: 2 },
+      { preset: "bodyArmor", quantity: 2 }
+    ],
+    vehicleGear: [{ preset: "laserRifle" }, { preset: "tools", quantity: 0 }],
+    backstory: "Tests verifier rejections for invalid personal storage, grouped grenades, grouped armor, and invalid vehicleGear rows.",
+    carInventory: [{ vehicleKey: "v-sub-commuter-d5" }]
+  }, { knownVehicleKeys: known });
+  assert.equal(badGearRules.valid, false);
+  assert(badGearRules.errors.some(e => e.includes("storedIn")));
+  assert(badGearRules.errors.some(e => e.includes("individual entries (quantity 1)")));
+  assert(badGearRules.errors.some(e => e.includes("Personal armor")));
+  assert(badGearRules.errors.some(e => e.includes("Vehicle-stowed gear \"laserRifle\"")));
+  assert(badGearRules.errors.some(e => e.includes("vehicleGear(\"tools\").quantity must be >= 1")));
+
   // Conflicting top-level skill in campaign.skills rejected in BOTH verifier and builder
   const conflictDriver = {
     key: "d-conflict",
@@ -726,6 +769,18 @@ test("sample-library payload builders normalize Foundry v14 schemas, restore art
   assert.equal(carWithTires.system.initialized, true);
   assert.deepEqual(carWithTires.system.tires, carTires);
 
+  // buildDriverActorData exposes wornArmor default, vehicleGear flag, and Vehicle-Stowed Equipment notes
+  const driverPayload = buildDriverActorData({
+    key: "d-vg-build",
+    name: "Trunk Mechanic",
+    bodyArmorType: "standard",
+    vehicleGear: [{ preset: "tools", quantity: 1, notes: "Stowed in primary vehicle" }]
+  });
+  assert.equal(driverPayload.system.wornArmor, "");
+  assert.deepEqual(driverPayload.flags["ballistic-asphalt"].vehicleGear, [{ preset: "tools", quantity: 1, notes: "Stowed in primary vehicle" }]);
+  assert.match(driverPayload.system.notes, /Vehicle-Stowed Equipment:/);
+  assert.match(driverPayload.system.notes, /- tools: Stowed in primary vehicle/);
+
   // formatStat never coerces "" or false into "0"
   const brochure = buildBrochureJournalData({
     key: "v1", name: "Mesa <Pocket>",
@@ -841,6 +896,40 @@ test("sample-library payload builders normalize Foundry v14 schemas, restore art
     assert.equal(dRes.vehicles.length, 2);
     assert.equal(created.actors.find(a => a.data.name === "Gunner Car").data.system.crew[0].role, "gunner");
     assert.equal(created.actors.find(a => a.data.name === "Pod-3").data.system.crew.length, 0);
+
+    // 2b. importSampleDriver links system.wornArmor for armored drivers and skips it for legacy/unarmored drivers
+    const updatesBeforeArmor = created.updates.length;
+    const armoredRes = await importSampleDriver({
+      key: "d-armored",
+      name: "Armored Driver",
+      bodyArmorType: "standard",
+      bodyArmor: { value: 3, max: 3 },
+      personalGear: [{ preset: "heavyPistol" }, { preset: "bodyArmor" }]
+    }, {
+      user: gm,
+      resolvePersonalItem: gear => gear.preset === "bodyArmor"
+        ? { name: "Body armor", type: "component", system: { personal: true, kind: "personalArmor", armorProtection: "standard", quantity: 1, durability: { value: 3, max: 3 } } }
+        : { name: "Heavy pistol", type: "weapon", system: { personal: true, kind: "personalWeapon", quantity: 1 } }
+    });
+    const wornUpdates = created.updates.slice(updatesBeforeArmor).filter(u => u.id === armoredRes.actor.id && "system.wornArmor" in u.patch);
+    assert.deepEqual(wornUpdates.map(u => u.patch["system.wornArmor"]), ["Item-1"]);
+
+    const updatesBeforeLegacy = created.updates.length;
+    const legacyRes = await importSampleDriver({
+      key: "d-legacy",
+      name: "Unarmored Driver",
+      bodyArmorType: "legacy",
+      bodyArmor: { value: 0, max: 0 },
+      personalGear: [{ preset: "heavyPistol" }]
+    }, {
+      user: gm,
+      resolvePersonalItem: () => ({ name: "Heavy pistol", type: "weapon", system: { personal: true, kind: "personalWeapon", quantity: 1 } })
+    });
+    assert.equal(
+      created.updates.slice(updatesBeforeLegacy).some(u => u.id === legacyRes.actor.id && "system.wornArmor" in u.patch),
+      false,
+      "unarmored drivers must not emit system.wornArmor updates"
+    );
 
     // 3. importSampleMap creates journal BEFORE activating scene
     events.length = 0;

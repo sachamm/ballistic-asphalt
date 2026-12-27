@@ -1591,12 +1591,41 @@ export function verifyDeluxeDriver(driver, { knownVehicleKeys = null } = {}) {
     const preset = PERSONAL_PRESETS[item.preset];
     if (!preset) { errors.push(`Missing PERSONAL_PRESETS entry "${item.preset}".`); continue; }
     const qty = item.quantity === undefined ? 1 : requireNonNegInt(item.quantity, `personalGear("${item.preset}").quantity`, errors);
-    const ge = item.storedIn ? 0 : Number(preset.system.ge ?? 0);
-    totalGE += ge * qty;
+    if (qty < 1) errors.push(`personalGear("${item.preset}").quantity must be >= 1.`);
+    if (item.storedIn) {
+      errors.push(`Personal gear "${item.preset}" cannot set storedIn ("${String(item.storedIn)}") in Deluxe 1985; use vehicleGear for vehicle-stowed equipment.`);
+    }
+    if (["personalGrenade", "personalLimpetMine"].includes(preset.system?.kind) && qty !== 1) {
+      errors.push(`Personal gear "${item.preset}" must be represented as individual entries (quantity 1), found quantity ${qty}.`);
+    }
+    if (preset.system?.kind === "personalArmor" && qty !== 1) {
+      errors.push(`Personal armor "${item.preset}" must be represented as an individual entry (quantity 1), found quantity ${qty}.`);
+    }
+    totalGE += Number(preset.system.ge ?? 0) * qty;
   }
   totalGE = Math.round(totalGE * 100) / 100;
   if (totalGE > maxGE + 1e-9) {
     errors.push(`Carried personal gear (${totalGE} GE) exceeds unpenalized capacity (${maxGE} GE).`);
+  }
+
+  if (driver.vehicleGear !== undefined && !Array.isArray(driver.vehicleGear)) {
+    errors.push("vehicleGear must be an array.");
+  }
+  for (const item of Array.isArray(driver.vehicleGear) ? driver.vehicleGear : []) {
+    if (!item || typeof item !== "object" || typeof item.preset !== "string") {
+      errors.push("vehicleGear entries must be objects with a string preset.");
+      continue;
+    }
+    if (!DELUXE_PERSONAL_KEYS.has(item.preset)) {
+      errors.push(`Vehicle-stowed gear "${item.preset}" is not in Deluxe 1985.`);
+      continue;
+    }
+    if (!PERSONAL_PRESETS[item.preset]) {
+      errors.push(`Missing PERSONAL_PRESETS entry "${item.preset}".`);
+      continue;
+    }
+    const qty = item.quantity === undefined ? 1 : requireNonNegInt(item.quantity, `vehicleGear("${item.preset}").quantity`, errors);
+    if (qty < 1) errors.push(`vehicleGear("${item.preset}").quantity must be >= 1.`);
   }
 
   // Backstory & car inventory links

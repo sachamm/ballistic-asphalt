@@ -199,11 +199,15 @@ export function buildDriverActorData(sample, { folder = null } = {}) {
   const inventoryLines = (sample.carInventory ?? []).map(item =>
     `- ${item.nickname ? `${item.nickname} (${item.vehicleKey})` : item.vehicleKey}${item.condition ? ` [${item.condition}]` : ""}${item.notes ? `: ${item.notes}` : ""}`
   );
+  const vehicleGearLines = (sample.vehicleGear ?? []).map(item =>
+    `- ${item.preset}${item.quantity && item.quantity !== 1 ? ` x${item.quantity}` : ""}${item.notes ? `: ${item.notes}` : ""}`
+  );
   const notesParts = [
     sample.handle ? `Handle: ${sample.handle}` : "",
     sample.role ? `Role: ${sample.role}` : "",
     sample.backstory ?? "",
-    inventoryLines.length ? `Vehicle Inventory:\n${inventoryLines.join("\n")}` : ""
+    inventoryLines.length ? `Vehicle Inventory:\n${inventoryLines.join("\n")}` : "",
+    vehicleGearLines.length ? `Vehicle-Stowed Equipment:\n${vehicleGearLines.join("\n")}` : ""
   ].filter(Boolean);
 
   return {
@@ -216,7 +220,8 @@ export function buildDriverActorData(sample, { folder = null } = {}) {
         sampleKey: sample.key,
         sampleRuleset: sample.ruleset ?? "deluxe-1985",
         sampleTier: sample.tier ?? "",
-        carInventory: clone(sample.carInventory ?? [])
+        carInventory: clone(sample.carInventory ?? []),
+        vehicleGear: clone(sample.vehicleGear ?? [])
       }
     },
     prototypeToken: {
@@ -236,6 +241,7 @@ export function buildDriverActorData(sample, { folder = null } = {}) {
         max: Number(sample.bodyArmor?.max ?? defaultArmorDp)
       },
       bodyArmorType,
+      wornArmor: "",
       campaign,
       notes: notesParts.join("\n\n")
     }
@@ -490,6 +496,18 @@ export async function importSampleDriver(sample, { user, personalItems = [], res
     if (itemsToCreate.length && typeof actor?.createEmbeddedDocuments === "function") {
       const createdItems = await actor.createEmbeddedDocuments("Item", itemsToCreate);
       assertEmbeddedCreated(createdItems, itemsToCreate.length, "driver Item");
+      const armorType = actorData.system.bodyArmorType;
+      const armorMax = actorData.system.bodyArmor?.max ?? 0;
+      if (armorMax > 0 && armorType && armorType !== "legacy") {
+        const matchesArmor = item => item?.system?.personal && item.system?.kind === "personalArmor"
+          && item.system?.armorProtection === armorType && (item.system?.quantity ?? 1) === 1;
+        const createdMatch = createdItems.find(item => item?.id && matchesArmor(item));
+        const fallbackIdx = !createdMatch ? itemsToCreate.findIndex(matchesArmor) : -1;
+        const wornArmorId = createdMatch?.id ?? (fallbackIdx >= 0 ? createdItems[fallbackIdx]?.id : null);
+        if (wornArmorId && typeof actor?.update === "function") {
+          await actor.update({ "system.wornArmor": wornArmorId });
+        }
+      }
     }
     const vehicles = [];
     if (includeVehicles && (vehicleCatalog || resolveVehicle)) {

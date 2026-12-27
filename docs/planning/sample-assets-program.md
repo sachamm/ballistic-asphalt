@@ -104,7 +104,7 @@ creation costs 10 points, `$1,000`, and 3 downtime months.
 
 **Tier 2 — Regular (`+1`)**
 6. `d-regular-priya-nair` — Priya Nair (Division 10 compact arena circuit regular)
-7. `d-regular-hector-salazar` — Hector Salazar (Heavy cycle & sidecar highway courier)
+7. `d-regular-hector-salazar` — Hector Salazar (Medium cycle & sidecar highway courier)
 8. `d-regular-claire-bennett` — Claire Bennett (Regional armored van parcel runner)
 9. `d-regular-kenji-watanabe` — Kenji Watanabe (Reversed trike street racer)
 10. `d-regular-marcus-reed` — Marcus Reed (Field paramedic & ambulance van operator)
