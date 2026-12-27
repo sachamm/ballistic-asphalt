@@ -498,7 +498,7 @@ export function deluxeWgmLaunchAllowed({ firerSpeed = 0 } = {}) {
 
 export function deluxeWgmArmed(distanceFlown) {
   nonnegative(distanceFlown, "Distance flown");
-  return distanceFlown >= DELUXE_WGM_SPEC.armingDistance;
+  return distanceFlown >= DELUXE_WGM_SPEC.armingDistance - 1e-8;
 }
 
 export function deluxeWgmModifiers(modifiers = {}) {
@@ -531,7 +531,7 @@ export function deluxeGuidedMissileStep({
     const dx = to.x - from.x;
     const dy = to.y - from.y;
     const distance = Math.hypot(dx, dy);
-    if (distance <= DELUXE_GUIDED_MISSILE_SPEED) {
+    if (distance <= DELUXE_GUIDED_MISSILE_SPEED + 1e-8) {
       return {
         arrived: true,
         controlled: true,
@@ -719,8 +719,12 @@ export function deluxeConcussionExposure({ kind, distance, bonus = 0, shielded =
   if (kind === "inside") return { status: "exposed", injury: 1, bonus: 0 };
   if (kind === "occupant") {
     if (armor === "unknown") return { status: "gm", reason: "unknown armor" };
-    // In Deluxe 1985, intact armor grants +3 to the concussion roll rather than immunity.
-    return { status: "exposed", injury: 0, bonus: Math.max(DELUXE_CONCUSSION_INTACT_ARMOR_BONUS, bonus) };
+    // In Deluxe 1985, intact armor grants +3 to the concussion roll rather than immunity;
+    // breached armor grants no armor bonus beyond any supplied cover bonus.
+    const effectiveBonus = armor === "intact"
+      ? Math.max(DELUXE_CONCUSSION_INTACT_ARMOR_BONUS, bonus)
+      : bonus;
+    return { status: "exposed", injury: 0, bonus: effectiveBonus };
   }
   return { status: "exposed", injury: !shielded && distance <= 1 + 1e-8 ? 1 : 0, bonus };
 }

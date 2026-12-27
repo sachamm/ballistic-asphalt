@@ -306,6 +306,41 @@ test("Deluxe 1985 guided missiles (RGM/WGM) and Tank Gun specifications", () => 
   assert.equal(uncontrolled.distanceFlown, 72);
   assert.equal(uncontrolled.spent, true);
 
+  // Multi-step diagonal flight: floating-point accumulation must not prevent arrival or arming.
+  let pos = { x: 0, y: 0 };
+  let stepResult;
+  for (let i = 0; i < 10; i++) {
+    stepResult = deluxeGuidedMissileStep({
+      from: pos,
+      to: { x: 12, y: 16 },
+      controlled: true,
+      phasesFlown: i,
+      distanceFlown: i * 2
+    });
+    pos = { x: stepResult.x, y: stepResult.y };
+  }
+  assert.equal(stepResult.arrived, true, "20-inch diagonal target arrives on phase 10");
+  assert.equal(stepResult.phasesFlown, 10);
+
+  // Diagonal target at exact 72-inch maximum range arrives on phase 36.
+  pos = { x: 0, y: 0 };
+  for (let i = 0; i < 36; i++) {
+    stepResult = deluxeGuidedMissileStep({
+      from: pos,
+      to: { x: 43.2, y: 57.6 },
+      controlled: true,
+      phasesFlown: i,
+      distanceFlown: i * 2
+    });
+    pos = { x: stepResult.x, y: stepResult.y };
+  }
+  assert.equal(stepResult.arrived, true, "72-inch diagonal target arrives on phase 36");
+  assert.equal(stepResult.spent, true);
+
+  // Diagonal 12-inch arming distance with floating-point rounding (11.999999999999998) arms cleanly.
+  const armingDist = Math.hypot(8.2 - 1, 21.6 - 12);
+  assert.equal(deluxeWgmArmed(armingDist), true);
+
   assert.deepEqual(DELUXE_TANK_GUN_SPEC, {
     code: "TG",
     damage: "6d6",
@@ -343,11 +378,21 @@ test("Deluxe 1985 blades, LAW/VLAW, PFT, tripods, concussion, and grenade delay"
   assert.equal(deluxeTripodCover(3), true);
   assert.equal(deluxeTripodCover(4), false);
 
-  // Concussion: intact armor gives +3 (not immunity); stunned penalties are -3 hit / -2 sq / 0 reflex.
+  // Concussion: intact armor gives +3 (not immunity); breached armor gives no armor bonus; stunned penalties are -3 hit / -2 sq / 0 reflex.
   assert.deepEqual(deluxeConcussionExposure({ kind: "occupant", distance: 1.5, armor: "intact" }), {
     status: "exposed",
     injury: 0,
     bonus: 3
+  });
+  assert.deepEqual(deluxeConcussionExposure({ kind: "occupant", distance: 1.5, armor: "breached", bonus: 0 }), {
+    status: "exposed",
+    injury: 0,
+    bonus: 0
+  });
+  assert.deepEqual(deluxeConcussionExposure({ kind: "occupant", distance: 1.5, armor: "breached", bonus: 5 }), {
+    status: "exposed",
+    injury: 0,
+    bonus: 5
   });
   assert.deepEqual(deluxeConcussionExposure({ kind: "occupant", distance: 2.5, armor: "intact" }), {
     status: "clear",
@@ -405,6 +450,19 @@ test("Deluxe 1985 campaign: 10 core skills, flat 10-pt advancement, 1 DP/wk heal
   assert.equal(learned.cost, 1000);
   assert.equal(learned.funds, 500);
   assert.equal(learned.monthsUsed, 3);
+
+  // Mechanic full-time training: 1/2/3/5 years up to +3, paying income and enforcing cap/downtime.
+  const mechBase = deluxeAdvancementPlan({ skill: "mechanic", level: -1, funds: 1000, months: 12 });
+  assert.equal(mechBase.level, 0);
+  assert.equal(mechBase.funds, 7000);
+  assert.equal(mechBase.monthsUsed, 12);
+  assert.equal(mechBase.months, 0);
+  const mechMax = deluxeAdvancementPlan({ skill: "mechanic", level: 2, funds: 0, months: 60 });
+  assert.equal(mechMax.level, 3);
+  assert.equal(mechMax.funds, 75000);
+  assert.equal(mechMax.monthsUsed, 60);
+  assert.throws(() => deluxeAdvancementPlan({ skill: "mechanic", level: 0, months: 12 }), /24 available downtime months/);
+  assert.throws(() => deluxeAdvancementPlan({ skill: "mechanic", level: 3, months: 60 }), /ends at level \+3/);
 
   // 200-phase first-aid deadline.
   assert.equal(deluxeFirstAidWithinDeadline({ injuryAt: 10, at: 210 }), true);
