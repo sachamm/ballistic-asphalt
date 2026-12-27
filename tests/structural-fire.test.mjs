@@ -53,6 +53,19 @@ test("linked vehicle guns both damage a lamppost at -6",async()=>{
   assert.match(report,/"location":-6/);assert.equal(terrain(r).dp,9);
 });
 
+test("consecutive vehicle shots at one lamppost track its Region across aim points",async()=>{
+  const post=box(400,880,50,40,15,null);
+  let weapon;
+  const fire=await setup((source,w)=>{weapon=w;});
+  const uuid="Scene."+scene.id+".Region."+post.id;
+  assert.match(await fire({structure:"lamppost",modifier:10}),/"sustained":0/);
+  assert.deepEqual([weapon.system.lastTarget,weapon.system.sustained],[uuid,1]);
+  await phases(5);
+  assert.match(await fire({structure:"lamppost",groundX:4.3,modifier:10}),/"sustained":1/);
+  assert.deepEqual([weapon.system.lastTarget,weapon.system.sustained],[uuid,2]);
+  assert.equal(terrain(post).dp,9);
+});
+
 test("a horizontal miss hits an intervening building",async()=>{
   const r=box(300,400,250,200);
   const walker=driver("Walker");walker.system.pedestrian={pace:"stationary"};game.actors.push(walker);
@@ -71,6 +84,25 @@ test("a collapse reaches loose DP-rated equipment and a second story, but spares
   assert.match(report,/collapsed/);assert.equal(terrain(r).kind,"rubble");
   assert.equal(terrain(gear).dp,4);
   assert.deepEqual(saved.pending.map(hit=>hit.actorUuid),[upper.uuid]);
+});
+
+test("collapse checks climb and flight heights, with the scene floor as a minimum",async()=>{
+  const {collapseHits}=await import("../module/services/building-collapse.mjs");
+  const {tokenPose}=await import("../module/services/gameplay.mjs");
+  const climber=driver("Climber"),pilot=driver("Pilot"),craft=vehicle("Aircraft",pilot),upper=driver("Upper floor");
+  await setup();
+  climber.system.pedestrian={climb:{encounter:saved.id,height:15,top:30}};
+  craft.system.turnState.heli={airborne:true,altitude:1};
+  token(climber,400,800,0);token(craft,400,800,0);
+  scene.levels.set("upper",{elevation:{bottom:10,top:20}});
+  token(upper,400,800,0).level="upper";
+  const collapse={dice:[3],span:{low:10,high:30},level:"defaultLevel0000",
+    footprint:[{x:3,y:8},{x:6,y:8},{x:6,y:10},{x:3,y:10}]};
+  const victims=()=>collapseHits(scene,collapse,{tokenPose,aboard:new Set(),riders:()=>[]}).map(hit=>hit.actorUuid);
+  assert.deepEqual(victims(),[climber.uuid,craft.uuid,upper.uuid]);
+  craft.system.turnState.heli.altitude=2;
+  climber.system.pedestrian.climb.height=30;
+  assert.deepEqual(victims(),[upper.uuid]);
 });
 
 async function inOpening({dp=2,elevation=0,softOnly=false}={}){
@@ -133,24 +165,47 @@ test("a throw from street level can enter a raised window",async()=>{
   const source=token(driver("Thrower"),400,1200,0);
   const base=z=>windowBase(source,{x:4.25,y:12},{x:4.25,y:9.9},100,z);
   assert.throws(()=>base(0),/opening/);assert.equal(base(20).elevation,10);
+  scene.levels.set("upper",{elevation:{bottom:20,top:40}});
+  scene.levels.set("parallel",{elevation:{bottom:20,top:40}});
+  source.level="parallel";
+  assert.equal(base(20).destinationLevel,"parallel");
 });
 
-test("a missed window throw falls at the base below the opening",async()=>{
+test("an unbounded legacy breach is available only on the source level",async()=>{
+  const {windowBase}=await import("../module/services/structural-fire.mjs");
+  const r=box(300,800,250,200);
+  delete terrain(r).heightFeet;
+  terrain(r).breaches.push({run:2,x:425,y:1000,width:25,angle:0});
+  r.includedInLevel=id=>id==="street";
+  const source=token(driver("Thrower"),400,1200,0);
+  source.level="street";
+  const aim=()=>windowBase(source,{x:4.25,y:12},{x:4.25,y:9.9},100,0);
+  assert.equal(aim().level,"street");
+  source.level="upper";
+  assert.throws(aim,/opening/);
+});
+
+for(const hit of [true,false])test(hit?"a successful window throw lands on the destination level":"a missed window throw falls at the base below the opening",async()=>{
   const r=box(300,800,250,200,4,6,30);
   const p=driver("Thrower");p.system.pedestrian={pace:"stationary"};game.actors.push(p);
   scene.levels.clear();scene.levels.set("street",{elevation:{bottom:0,top:20}});
   scene.levels.set("upstairs",{elevation:{bottom:20,top:30}});
-  Object.assign(token(p,400,1200,0),{elevation:20,level:"upstairs"});
+  Object.assign(token(p,400,1200,0),hit?{elevation:0,level:"street"}:{elevation:20,level:"upstairs"});
   await command("setupPersonal",p,{preset:"smokeGrenade"});
   const item=p.items.at(-1);
   await command("setGrenadeTimer",p,{itemId:item.id,delay:3});
   await command("start");
-  const toss=()=>command("throwGrenade",p,{itemId:item.id,x:4.25,y:9.9,targetOffset:0,windowThrow:true,modifier:-10});
+  const toss=()=>command("throwGrenade",p,{itemId:item.id,x:4.25,y:9.9,targetOffset:hit?20:0,windowThrow:true,modifier:hit?10:-10});
   await assert.rejects(toss(),/opening/);
   terrain(r).breaches.push({run:2,x:425,y:1000,width:25,angle:0});
   await toss();await phases(5);
-  const g=saved.grenades[0];assert.equal(g.level,"street");assert.equal(g.elevation,0);assert.match(g.landingReport,/base of the wall/);
-  assert.ok(Math.abs(g.position.y-10)<0.001);
+  const g=saved.grenades[0];
+  assert.equal(g.elevation,hit?20:0);
+  assert.equal(g.level,hit?"upstairs":"street");
+  if(!hit){
+    assert.match(g.landingReport,/base of the wall/);
+    assert.ok(Math.abs(g.position.y-10)<0.001);
+  }
 });
 
 test("raised buildings drop debris on their base floor and include gear with null bounds",async()=>{

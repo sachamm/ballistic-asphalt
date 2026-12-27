@@ -5,12 +5,13 @@
 - Compendium clones and optional weight-based encumbrance (`#27`):
   - **Clone bank & memory storage (Compendium pp. 43–44):** gated behind
     `compendium-2e-1990`; `cloneService` tracks growing clones ($10,000,
-    1 month, monotonic unique IDs), first programming ($1,000), monthly
-    reprogramming ($3,000), unprogrammed upkeep ($1,000/month with memory
-    blanking after >1 month), permanent memory storage units ($25,000; 800 lb /
-    6 spaces cargo), dead-body readability checks (unburned, ≤10 hits, ≤24h or
-    ≤168h if frozen within 24h), body transport fees (≥$5,000), and GM-confirmed
-    clone activation with skill rollback or full-memory dead-body transfer.
+    1 month, monotonic unique IDs, tied to `campaign.months`), first programming
+    ($1,000), monthly reprogramming ($3,000), unprogrammed upkeep ($1,000/month
+    with memory blanking after >1 month and arrears checks derived from campaign
+    time), permanent memory storage units ($25,000; 800 lb / 6 spaces cargo),
+    dead-body readability checks (unburned, ≤10 hits, ≤24h or ≤168h if frozen
+    within 24h), body transport fees (≥$5,000), and GM-confirmed clone
+    activation with skill rollback or full-memory dead-body transfer.
   - **Optional weight-based encumbrance (Compendium p. 49):** gated behind
     `compendium-2e-1990` plus explicit opt-in (`alternateEncumbrance` world
     choice setting `"ge"`/`"weight"`, default `"ge"`, or per-character
@@ -19,6 +20,10 @@
     `personalEquipment`, Bodybuilding lifting shifts, speed penalties (−1 to −4
     squares, 121–200 lb every-other-turn rest), and body-weight percentage
     swimming encumbrance.
+- Window throws land on the destination level and recognize openings in
+  older buildings on the thrower's level. Collapse damage accounts for
+  climbing and flight. Aimed vehicle fire can build a sustained bonus
+  against the same building or lamppost.
 - Boarding checks sled cargo and carrying capacity, then clears the throttle.
   Hand and vehicle fire use towing speed. Land equipment changes leave water
   handling intact. Bombs account for darkness and blindness, strike the roof

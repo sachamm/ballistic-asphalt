@@ -17,6 +17,7 @@ import {explosiveRound,metalLossThreshold,EXPLOSIVE_ROUND_RADIUS} from "../rules
 import {beamPowerWorking} from "../rules/equipment.mjs";
 import {personalLoad,personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {assertCarriedLoadLegal} from "./weight-encumbrance.mjs";
 import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision.mjs";
 import {vegetationShotEffect} from "./atlas-terrain.mjs";
 import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/pedestrians.mjs";
@@ -86,10 +87,7 @@ export function checkReach(item, pose, label = "tripod") {
 }
 
 function checkCarryLimit(actor, items) {
-  const capacity = personalCarryLimit(actor.system);
-  if (personalLoad(items, capacity) > capacity) {
-    throw new Error(`This loadout exceeds the ${capacity}-GE carrying limit.`);
-  }
+  assertCarriedLoadLegal(actor, items, {mode: "addition", geError: capacity => `This loadout exceeds the ${capacity}-GE carrying limit.`});
 }
 
 function selectedMember(weapon, payload) {

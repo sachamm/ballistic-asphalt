@@ -3,6 +3,7 @@ import {conscious} from "../rules/personal-effects.mjs";
 import {backpackItem,storageMove} from "../rules/personal-storage.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {assertCarriedLoadLegal} from "./weight-encumbrance.mjs";
 import {choice} from "../rules/validation.mjs";
 import {representedOnFoot} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
@@ -15,8 +16,7 @@ import {climbPose,requireSameHeight} from "./climb-height.mjs";
 import {countersOn,sceneById} from "./encounter-scene.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 function fits(actor,items) {
-  const capacity=personalCarryLimit(actor.system);
-  if(personalLoad(items,capacity)>capacity)throw new Error("Make room in the carried load before moving this equipment.");
+  assertCarriedLoadLegal(actor,items,{mode:"addition",geError:"Make room in the carried load before moving this equipment."});
 }
 export async function personalEquipmentContext(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete},checkAction=true,allowSeated=false) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change backpack equipment.");

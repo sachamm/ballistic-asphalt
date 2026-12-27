@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Compendium, second edition (1990), pp. 43-44: clone bank & memory storage service.
 import {
-  CLONE_SOURCE,normalizeCloneRecord,captureCharacterSnapshot,
+  CLONE_SOURCE,normalizeCloneRecord,captureCharacterSnapshot,cloneEffectiveState,
   planGrowClone,planCloneMonthlyAction,planProgramMemoryUnit,planCloneRevival
 } from "../rules/clones.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
@@ -12,22 +12,40 @@ import {worldPublications} from "./publications.mjs";
 import {savePerson} from "./person-update.mjs";
 
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
+const campaignMonth=actor=>Number.isSafeInteger(actor?.system?.campaign?.months)?actor.system.campaign.months:0;
 
 export function clonePanel(actor) {
   const allowed=worldPublications().has(CLONE_SOURCE.publication);
   if(!allowed||actor?.type!=="driver")return null;
   const record=normalizeCloneRecord(actor.system.clone);
+  const currentMonth=campaignMonth(actor);
   const dead=Boolean(actor.system.medical?.dead)||(actor.system.health?.value??3)<0;
-  return {
-    clones:record.clones.map(c=>({
+  const clones=record.clones.map(c=>{
+    const eff=cloneEffectiveState(c,currentMonth);
+    const statusText=!eff.matured
+      ?`growing (${eff.monthsLeft} mo left; ready month ${c.readyMonth??currentMonth+1})`
+      :eff.inArrears
+        ?`overdue (${eff.unpaidMonths} mo unpaid${eff.staleBlank?"; memory blank":""})`
+        :eff.effectiveProgrammed
+          ?`programmed (${eff.monthsSinceProgram} mo old)`
+          :eff.staleBlank
+            ?`blank (memory expired after ${eff.monthsSinceProgram} mo)`
+            :"ready (unprogrammed)";
+    return {
       ...c,
-      label:`${c.id} · ${c.status==="growing"?`growing (${c.monthsLeft} mo left)`:c.programmed?`programmed (${c.monthsSinceProgram} mo old)`:"ready (unprogrammed)"}`
-    })),
+      isGrowing:c.status==="growing",
+      matured:eff.matured,
+      inArrears:eff.inArrears,
+      label:`${c.id} · ${statusText}`
+    };
+  });
+  return {
+    clones,
     hasMemoryUnit:Boolean(record.memoryUnit?.snapshot),
     memoryUpdates:record.memoryUnit?.updates??0,
     revivals:record.revivals,
     dead,
-    canRevive:dead&&record.clones.some(c=>c.status==="ready")
+    canRevive:dead&&clones.some(c=>c.matured&&!c.inArrears)
   };
 }
 
@@ -37,20 +55,21 @@ export async function cloneService(actor,payload={},state,user) {
   if(state?.active)throw new Error("Manage clone bank and memory storage between encounters.");
   const job=choice(payload.job,["grow","monthly","programMemoryUnit","revive"],"clone service action");
   const current=normalizeCloneRecord(actor.system.clone);
+  const currentMonth=campaignMonth(actor);
 
   if(job==="grow") {
     const id=typeof payload.cloneId==="string"&&payload.cloneId.trim()?payload.cloneId.trim():undefined;
-    const plan=planGrowClone(current,{id});
-    plan.record.log.push({job,cloneId:plan.clone.id,cost:plan.cost});
+    const plan=planGrowClone(current,{id,currentMonth});
+    plan.record.log.push({job,cloneId:plan.clone.id,cost:plan.cost,month:currentMonth});
     await applyFundsTransaction(actor,{delta:-plan.cost,kind:"clone-grow",label:`Grow clone ${plan.clone.id}`,insufficient:`Growing a clone body costs $${plan.cost}.`},{"system.clone":replace(plan.record)});
-    return `${actor.name}: started growing clone ${plan.clone.id} for $${plan.cost} (ready in 1 month).`;
+    return `${actor.name}: started growing clone ${plan.clone.id} for $${plan.cost} (ready at campaign month ${plan.clone.readyMonth}).`;
   }
 
   if(job==="monthly") {
     const monthlyOp=choice(payload.monthlyAction,["growTick","firstProgram","reprogram","upkeep","forfeit"],"monthly clone action");
     const snapshot=["firstProgram","reprogram"].includes(monthlyOp)?captureCharacterSnapshot(actor.system):null;
-    const plan=planCloneMonthlyAction(current,{cloneId:payload.cloneId,action:monthlyOp,snapshot});
-    plan.record.log.push({job,action:monthlyOp,cloneId:payload.cloneId,cost:plan.cost});
+    const plan=planCloneMonthlyAction(current,{cloneId:payload.cloneId,action:monthlyOp,snapshot,currentMonth});
+    plan.record.log.push({job,action:monthlyOp,cloneId:payload.cloneId,cost:plan.cost,month:currentMonth});
     if(plan.cost>0) {
       await applyFundsTransaction(actor,{delta:-plan.cost,kind:`clone-${monthlyOp}`,label:`Clone ${monthlyOp} (${payload.cloneId})`,insufficient:`This clone service costs $${plan.cost}.`},{"system.clone":replace(plan.record)});
     } else {
@@ -66,7 +85,7 @@ export async function cloneService(actor,payload={},state,user) {
   if(job==="programMemoryUnit") {
     const snapshot=captureCharacterSnapshot(actor.system);
     const plan=planProgramMemoryUnit(current,{snapshot});
-    plan.record.log.push({job,cost:plan.cost,updates:plan.memoryUnit.updates});
+    plan.record.log.push({job,cost:plan.cost,updates:plan.memoryUnit.updates,month:currentMonth});
     await applyFundsTransaction(actor,{delta:-plan.cost,kind:"clone-memoryUnit",label:"Program memory storage unit",insufficient:`Programming a permanent memory storage unit costs $${plan.cost}.`},{"system.clone":replace(plan.record)});
     return `${actor.name}: programmed permanent memory storage unit for $${plan.cost} (update #${plan.memoryUnit.updates}; 800 lb, 6 spaces as cargo).`;
   }
@@ -82,9 +101,10 @@ export async function cloneService(actor,payload={},state,user) {
     damageTaken:Number(payload.damageTaken??0),
     hoursSinceDeath:Number(payload.hoursSinceDeath??0),
     frozenWithin24h:payload.frozenWithin24h===true,
-    transportFee:Number(payload.transportFee??0)
+    transportFee:Number(payload.transportFee??0),
+    currentMonth
   });
-  plan.record.log.push({job,cloneId:plan.cloneId,source:plan.source,cost:plan.cost,rollback:plan.rollback});
+  plan.record.log.push({job,cloneId:plan.cloneId,source:plan.source,cost:plan.cost,rollback:plan.rollback,month:currentMonth});
 
   const nextMedical={...(foundry.utils.deepClone(actor.system.medical??{})),dead:false,stable:false,attempted:false,responsive:false,carriedDays:0,injury:null};
   nextMedical.log=[...(nextMedical.log??[]),{action:"cloneRevival",source:plan.source,cloneId:plan.cloneId,rollback:plan.rollback}];

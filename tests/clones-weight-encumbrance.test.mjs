@@ -15,6 +15,7 @@ import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {characterSwimProfile} from "../module/services/aquatic-gear.mjs";
+import {clonePanel} from "../module/services/clones.mjs";
 import {WEIGHT_ENCUMBRANCE_SETTING,characterWeightLoadout} from "../module/services/weight-encumbrance.mjs";
 import {pedestrianAllowance} from "../module/rules/pedestrians.mjs";
 import {reopened} from "./support/data-model.mjs";
@@ -64,8 +65,12 @@ test("Clone bank & memory storage: fees, monthly updates, body readability, roll
   await assert.rejects(command("cloneService",citizen,{job:"grow"}),/which this world does not allow/);
 
   allow();
-  assert.match(await command("cloneService",citizen,{job:"grow",cloneId:"alpha"}),/\$10000/);
+  assert.match(await command("cloneService",citizen,{job:"grow",cloneId:"alpha"}),/\$10000.*month 13/);
   assert.equal(fundsBalance(citizen.system.campaign),50000);
+  // Instant growTick before 1 campaign month passes is refused!
+  await assert.rejects(command("cloneService",citizen,{job:"monthly",cloneId:"alpha",monthlyAction:"growTick"}),/still growing/);
+  // Advance 1 campaign month -> clone matures!
+  await command("recordCampaign",citizen,{kind:"months",amount:1,note:"One month passes"});
   await command("cloneService",citizen,{job:"monthly",cloneId:"alpha",monthlyAction:"growTick"});
   await command("cloneService",citizen,{job:"monthly",cloneId:"alpha",monthlyAction:"firstProgram"});
   assert.equal(fundsBalance(citizen.system.campaign),49000);
@@ -84,6 +89,7 @@ test("Clone bank & memory storage: fees, monthly updates, body readability, roll
   // Second clone: revive from fresh dead body with $5,000 read + $5,000 transport -> keeps current skills
   citizen.system.driving=3;
   await command("cloneService",citizen,{job:"grow",cloneId:"beta"});
+  await command("recordCampaign",citizen,{kind:"months",amount:1,note:"Beta grows"});
   await command("cloneService",citizen,{job:"monthly",cloneId:"beta",monthlyAction:"growTick"});
   citizen.system.health.value=-2;
   citizen.system.medical={dead:true};
@@ -93,8 +99,26 @@ test("Clone bank & memory storage: fees, monthly updates, body readability, roll
   assert.equal(citizen.system.driving,3,"body transfer retained skill gains");
   assert.equal(fundsBalance(citizen.system.campaign),29000); // 49k - 10k grow - 10k (5k read + 5k transport)
 
-  // Monotonic auto-IDs after forfeit & duplicate ID refusal, plus memory-unit revival through service
+  // Campaign time advancing >1 month without upkeep/reprogramming flags arrears, blanks memory, and refuses programmedClone revival!
   await command("recordCampaign",citizen,{kind:"funds",amount:50000,note:"Backup funds"});
+  await command("cloneService",citizen,{job:"grow",cloneId:"stale"});
+  await command("recordCampaign",citizen,{kind:"months",amount:1,note:"Stale grows"});
+  await command("cloneService",citizen,{job:"monthly",cloneId:"stale",monthlyAction:"firstProgram"});
+  await command("recordCampaign",citizen,{kind:"months",amount:2,note:"Two months pass with no upkeep"});
+  const staleView=clonePanel(citizen).clones.find(c=>c.id==="stale");
+  assert.match(staleView.label,/overdue \(2 mo unpaid; memory blank\)/);
+  citizen.system.health.value=-2;
+  citizen.system.medical={dead:true,log:[]};
+  await assert.rejects(command("cloneService",citizen,{job:"revive",cloneId:"stale",source:"programmedClone"}),/unpaid storage/);
+  // Paying 2 months overdue upkeep ($2,000) settles arrears, blanks memory, and still refuses programmedClone revival!
+  assert.match(await command("cloneService",citizen,{job:"monthly",cloneId:"stale",monthlyAction:"upkeep"}),/paid \$2000.*memory went blank/);
+  await assert.rejects(command("cloneService",citizen,{job:"revive",cloneId:"stale",source:"programmedClone"}),/memory goes blank/);
+  await command("cloneService",citizen,{job:"monthly",cloneId:"stale",monthlyAction:"forfeit"});
+  citizen.system.health.value=3;
+  citizen.system.medical={dead:false,log:[]};
+
+  // Monotonic auto-IDs after forfeit & duplicate ID refusal, plus memory-unit revival through service
+  await command("recordCampaign",citizen,{kind:"funds",amount:20000,note:"More backup funds"});
   await command("cloneService",citizen,{job:"grow"});
   await command("cloneService",citizen,{job:"grow"});
   const [firstAuto,secondAuto]=citizen.system.clone.clones.map(c=>c.id);
@@ -104,13 +128,14 @@ test("Clone bank & memory storage: fees, monthly updates, body readability, roll
   assert.ok(thirdAuto&&thirdAuto!==firstAuto&&thirdAuto!==secondAuto);
   await assert.rejects(command("cloneService",citizen,{job:"grow",cloneId:secondAuto}),/already exists/);
   await command("cloneService",citizen,{job:"programMemoryUnit"});
+  await command("recordCampaign",citizen,{kind:"months",amount:1,note:"Auto clones mature"});
   await command("cloneService",citizen,{job:"monthly",cloneId:thirdAuto,monthlyAction:"growTick"});
   citizen.system.health.value=-2;
   citizen.system.medical={dead:true,log:[]};
   const memRevive=await command("cloneService",citizen,{job:"revive",cloneId:thirdAuto,source:"memoryUnit"});
   assert.match(memRevive,/permanent memory storage unit.*\$5000/);
   assert.equal(citizen.system.health.value,3);
-  assert.equal(fundsBalance(citizen.system.campaign),19000,"ledger debit preserved alongside campaign rollback");
+  assert.equal(fundsBalance(citizen.system.campaign),26000,"ledger debit preserved alongside campaign rollback");
 
   // Schema round-trip preserves clone record and encumbranceMode
   const savedSystem=await reopened("driver",citizen.system);
@@ -241,4 +266,45 @@ test("Optional weight-based encumbrance: printed weights, Bodybuilding shift, sp
   const swimmer=driver("Swimmer");
   swimmer.system.pedestrian={pace:"run",speed:12.5};
   assert.equal(pedestrianAllowance(swimmer.system,{id:"e",turn:1,phase:3},{swimSpeed:5,weightPenaltyMph:10}),0.25,"swimSpeed 5 mph moves 0.25 in on phase 3 even when land weightPenaltyMph is 10");
+
+  // Codex P2 regressions:
+  // 1) Laid-down container excludes stored contents from carried weight
+  const laidPack={id:"pack1",type:"equipment",name:"Backpack",system:{personal:true,kind:"personalBackpack",personalProfile:"backpack",wearMode:"laidDown",quantity:1}};
+  const storedGun={id:"pistol1",type:"weapon",name:"Heavy Pistol",system:{personal:true,kind:"personalWeapon",personalProfile:"heavyPistol",storedIn:"pack1",quantity:1}};
+  assert.equal(evaluateWeightLoadout([laidPack,storedGun]).totalWeightLbs,0,"laid-down backpack contents excluded from weight");
+
+  // 2) Grouped item quantities count toward carrying slots
+  const twoPistols={id:"p2",type:"weapon",name:"Heavy Pistol",system:{personal:true,kind:"personalWeapon",personalProfile:"heavyPistol",quantity:2}};
+  const thirdPistol={id:"p3",type:"weapon",name:"Heavy Pistol",system:{personal:true,kind:"personalWeapon",personalProfile:"heavyPistol",quantity:1}};
+  const grouped=evaluateWeightLoadout([twoPistols,thirdPistol],{holsters:0});
+  assert.equal(grouped.readyOneHanded,3);
+  assert.equal(grouped.valid,false,"3 one-handed pistols across 2 records refused with 0 holsters");
+
+  // 3) personalGyroShell weighs 1 lb and does not consume ready weapon hands
+  const gs1=structuredClone(PERSONAL_PRESETS.gyroslugger1);
+  const gyroSpare={id:"gsShell",type:"equipment",name:"Gyroslugger HE Shell",system:{personal:true,kind:"personalGyroShell",personalProfile:"gyroslugger1",quantity:2}};
+  const gsLoad=evaluateWeightLoadout([gs1,gyroSpare]);
+  assert.equal(gsLoad.valid,true);
+  assert.equal(gsLoad.totalWeightLbs,16,"14 lb GS1 + 2 x 1 lb gyroslugger spares");
+  assert.equal(gsLoad.readyTwoHanded,1);
+
+  // 4) Weight-mode firing admission allows >6 GE loadouts that are legal by weight/slings/holsters
+  resetGameplay();
+  allow();
+  const shooter=driver("Shooter"),target=driver("Target");
+  game.actors.push(shooter,target);
+  await command("setEncumbranceMode",shooter,{mode:"weight",holsters:1,slings:2});
+  await command("setupPersonal",shooter,{preset:"rifle"}); // 2 GE, 10 lb
+  await command("setupPersonal",shooter,{preset:"shotgun"}); // 2 GE, 8 lb
+  await command("setupPersonal",shooter,{preset:"smg"}); // 2 GE, 9 lb
+  await command("setupPersonal",shooter,{preset:"heavyPistol"}); // 1 GE, 3 lb -> 7 GE total, 30.75 lb!
+  const pistol=shooter.items.contents.find(i=>i.system.personalProfile==="heavyPistol");
+  token(shooter,200,200,0);
+  const targetTok=token(target,400,200,0);
+  canvas.scene=scene;
+  await command("start");
+  await command("pedestrianPace",shooter,{pace:"stationary"});
+  await command("pedestrianPace",target,{pace:"stationary"});
+  const fireMsg=await command("personalAttack",shooter,{itemId:pistol.id,targetUuid:targetTok.uuid});
+  assert.match(fireMsg,/Shooter/);
 });

@@ -7,6 +7,7 @@ import {attackModifiers,cloudSteps,counterTargetSpeed} from "../rules/combat.mjs
 import {SEARCHLIGHT_KIND,PERSONAL_SEARCHLIGHT_KIND,PORTABLE_SEARCHLIGHT_RECHARGE_COST,SEARCHLIGHT_RECORD_FIELDS,validSearchlightRecord,searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight,runsToRecord,windowsPolarized,tintedWindowsFitted,gogglesPolarized} from "../rules/searchlights.mjs";
 import {personalLoad,personalGunnery} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {assertCarriedLoadLegal} from "./weight-encumbrance.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {personalFiringVehicles,personalTurnKey} from "../rules/personal-readiness.mjs";
 import {looseSeat} from "../rules/loose-sidecar.mjs";
@@ -287,8 +288,7 @@ export async function operatePortableSearchlight(actor,payload,state,user,{asser
   if(actor.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action first.");
   const ped=actor.system.pedestrian??{};
   if(actor.system.boarding?.encounter||ped.standingUntil>phaseStamp(state)||resting(ped))throw new Error("Finish boarding, standing or resting first.");
-  const limit=personalCarryLimit(actor.system);
-  if(personalLoad(actor.items.contents,limit)>limit)throw new Error(`Reduce this loadout to ${limit} GE before using the portable searchlight.`);
+  assertCarriedLoadLegal(actor,actor.items.contents,{geError:limit=>`Reduce this loadout to ${limit} GE before using the portable searchlight.`});
   const light=actor.items.get(payload.itemId);
   if(!light||light.system.kind!==PERSONAL_SEARCHLIGHT_KIND||!light.system.personal||(light.system.quantity??1)!==1)throw new Error("Choose an individual portable searchlight.");
   if(light.system.storedIn)throw new Error("Retrieve this portable searchlight before using it.");

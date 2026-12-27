@@ -3,6 +3,7 @@ import {BAYONET_RIFLES,bayonetBlade} from "../rules/personal-blades.mjs";
 import {baseProfile} from "../rules/personal-rounds.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {assertCarriedLoadLegal} from "./weight-encumbrance.mjs";
 import {chargeCampaign} from "./funds.mjs";
 export async function attachBayonet(actor,payload,state,user) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change a bayonet.");
@@ -12,8 +13,8 @@ export async function attachBayonet(actor,payload,state,user) {
   if(rifle&&!bayonetBlade(blade))throw new Error("Only a bayonet knife fits a rifle.");
   if(payload.rifleId&&(!rifle?.system.personal||!BAYONET_RIFLES.includes(baseProfile(rifle.system.personalProfile))||rifle.system.storedIn||(rifle.system.quantity??1)!==1))throw new Error("Choose an individual retrieved rifle.");
   if(rifle&&actor.items.some(item=>item.id!==blade.id&&item.system.personalMelee&&item.system.attachedTo===rifle.id))throw new Error("This rifle already has a bayonet.");
-  const proposed=actor.items.map(item=>item.id===blade.id?{id:item.id,system:{...item.system,attachedTo:rifle?.id??""}}:item),capacity=personalCarryLimit(actor.system);
-  if(personalLoad(proposed,capacity)>capacity)throw new Error("Make room for the detached blade's one GE.");
+  const proposed=actor.items.map(item=>item.id===blade.id?{id:item.id,system:{...item.system,attachedTo:rifle?.id??""}}:item);
+  assertCarriedLoadLegal(actor,proposed,{mode:"addition",geError:"Make room for the detached blade's one GE."});
   await blade.update({"system.attachedTo":rifle?.id??""});return `${actor.name}: ${blade.name} ${rifle?`attached to ${rifle.name}, adding no GE`:"detached, one GE"}; condition unchanged.`;
 }
 export async function addArmorSpikes(actor,payload,state,user,{paid=false}={}) {

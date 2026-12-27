@@ -6,6 +6,8 @@ import {
 } from "../rules/weight-encumbrance.mjs";
 import {isCycleBody} from "../rules/cycles-trikes.mjs";
 import {characterSkill} from "../rules/characters.mjs";
+import {personalLoad} from "../rules/personal-equipment.mjs";
+import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {finite} from "../rules/validation.mjs";
 import {worldPublications} from "./publications.mjs";
@@ -66,6 +68,24 @@ export function weightAdditionRefusal(actor,addedItem,overrides={}) {
   if(!actor||actor.type!=="driver")return null;
   const items=actor.items?.contents??[];
   return weightLoadoutAdditionRefusal(items,[...items,addedItem],characterWeightOptions(actor,overrides));
+}
+
+export function assertCarriedLoadLegal(actor,items=actor?.items?.contents??[],{geError,system=actor?.system,mode="full"}={}) {
+  if(characterUsesWeightEncumbrance(system)) {
+    const opts=characterWeightOptions(actor);
+    if(mode==="addition") {
+      const refusal=weightLoadoutAdditionRefusal(actor.items?.contents??[],items,opts);
+      if(refusal)throw new Error(refusal);
+      return;
+    }
+    const check=evaluateWeightLoadout(items,opts);
+    if(!check.valid)throw new Error(check.issues[0]);
+    return;
+  }
+  const limit=personalCarryLimit(system);
+  if(personalLoad(items,limit)>limit) {
+    throw new Error(typeof geError==="function"?geError(limit):(geError??`This loadout exceeds the ${limit}-GE carrying limit.`));
+  }
 }
 
 export function weightSpeedPenaltyMph(actor) {

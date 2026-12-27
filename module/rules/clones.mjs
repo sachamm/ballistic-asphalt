@@ -3,7 +3,6 @@
 // memory-storage service (fees, monthly updates, body readability, rollback/revival).
 // Pure deterministic rules only; no Foundry globals.
 import {choice,finite} from "./validation.mjs";
-import {characterSkill} from "./characters.mjs";
 
 export const CLONE_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:43});
 export const CLONE_GROW_COST=10000;
@@ -38,17 +37,42 @@ export function normalizeCloneRecord(record) {
   };
 }
 
-// Captures the character's current skills and skill-point balances for a memory backup.
+// Captures the character's raw persisted skill fields and skill-point balances for a memory backup.
 export function captureCharacterSnapshot(system) {
   const campaign=system?.campaign??{};
   return {
-    driving:characterSkill(system,"driving"),
-    gunnery:characterSkill(system,"gunnery"),
-    mechanic:characterSkill(system,"mechanic"),
+    driving:Number.isSafeInteger(system?.driving)?system.driving:0,
+    gunnery:Number.isSafeInteger(system?.gunnery)?system.gunnery:0,
+    mechanic:Number.isSafeInteger(system?.mechanic)?system.mechanic:-1,
     general:finite(campaign.general??0,"General points",{min:0,integer:true}),
     skills:(campaign.skills??[]).map(entry=>({key:entry.key,level:entry.level})),
     skillPoints:(campaign.skillPoints??[]).map(entry=>({key:entry.key,points:entry.points})),
     healthMax:finite(system?.health?.max??3,"Max DP",{min:1,integer:true})
+  };
+}
+
+// Derives live maturity, memory age, blanking (>1 month without reprogramming),
+// and unpaid storage months against the character's campaign clock (`campaign.months`).
+export function cloneEffectiveState(clone,currentMonth=null) {
+  const hasMonth=Number.isSafeInteger(currentMonth)&&currentMonth>=0;
+  const readyMonth=Number.isSafeInteger(clone?.readyMonth)?clone.readyMonth:null;
+  const lastPaidMonth=Number.isSafeInteger(clone?.lastPaidMonth)?clone.lastPaidMonth:null;
+  const lastProgramMonth=Number.isSafeInteger(clone?.lastProgramMonth)?clone.lastProgramMonth:null;
+  const matured=clone?.status==="ready"||(hasMonth&&readyMonth!==null&&currentMonth>=readyMonth);
+  const monthsLeft=matured?0:(hasMonth&&readyMonth!==null?Math.max(1,readyMonth-currentMonth):(clone?.monthsLeft??1));
+  const unpaidMonths=matured&&hasMonth&&lastPaidMonth!==null?Math.max(0,currentMonth-lastPaidMonth):0;
+  const elapsedProgram=clone?.programmed&&hasMonth&&lastProgramMonth!==null?Math.max(0,currentMonth-lastProgramMonth):0;
+  const monthsSinceProgram=Math.max(clone?.monthsSinceProgram??0,elapsedProgram);
+  const staleBlank=Boolean(clone?.programmed)&&monthsSinceProgram>1;
+  const effectiveProgrammed=Boolean(clone?.programmed)&&!staleBlank;
+  return {
+    matured,
+    monthsLeft,
+    unpaidMonths,
+    inArrears:unpaidMonths>0,
+    monthsSinceProgram,
+    staleBlank,
+    effectiveProgrammed
   };
 }
 
@@ -72,7 +96,7 @@ export function bodyReadable({burned=false,damageTaken=0,hoursSinceDeath=0,froze
   return {readable:true,reason:"",limitHours:limit};
 }
 
-export function planGrowClone(record,{id}={}) {
+export function planGrowClone(record,{id,currentMonth=null}={}) {
   const next=normalizeCloneRecord(record);
   const used=new Set(next.clones.map(c=>c.id));
   let chosen;
@@ -85,10 +109,15 @@ export function planGrowClone(record,{id}={}) {
     chosen=`clone-${seq}`;
     next.nextId=seq+1;
   }
+  const hasMonth=Number.isSafeInteger(currentMonth)&&currentMonth>=0;
   const clone={
     id:chosen,
     status:"growing",
     monthsLeft:CLONE_GROW_MONTHS,
+    grownMonth:hasMonth?currentMonth:null,
+    readyMonth:hasMonth?currentMonth+CLONE_GROW_MONTHS:null,
+    lastPaidMonth:hasMonth?currentMonth+CLONE_GROW_MONTHS:null,
+    lastProgramMonth:null,
     everProgrammed:false,
     programmed:false,
     monthsSinceProgram:0,
@@ -99,12 +128,14 @@ export function planGrowClone(record,{id}={}) {
 }
 
 // Advances a single clone by one month (or applies a monthly programming/upkeep decision).
-export function planCloneMonthlyAction(record,{cloneId,action,snapshot=null}) {
+export function planCloneMonthlyAction(record,{cloneId,action,snapshot=null,currentMonth=null}) {
   choice(action,["growTick","firstProgram","reprogram","upkeep","forfeit"],"clone monthly action");
   const next=normalizeCloneRecord(record);
   const index=next.clones.findIndex(entry=>entry.id===cloneId);
   if(index<0)throw new Error("Choose an existing clone in storage.");
   const clone={...next.clones[index]};
+  const hasMonth=Number.isSafeInteger(currentMonth)&&currentMonth>=0;
+  const eff=cloneEffectiveState(clone,hasMonth?currentMonth:null);
 
   if(action==="forfeit") {
     next.clones.splice(index,1);
@@ -112,34 +143,64 @@ export function planCloneMonthlyAction(record,{cloneId,action,snapshot=null}) {
   }
   if(action==="growTick") {
     if(clone.status!=="growing")throw new Error("This clone has already finished growing.");
-    const left=Math.max(0,(clone.monthsLeft??1)-1);
+    if(hasMonth&&Number.isSafeInteger(clone.readyMonth)&&currentMonth<clone.readyMonth) {
+      throw new Error(`This clone is still growing (${clone.readyMonth-currentMonth} campaign month(s) remaining; ready at campaign month ${clone.readyMonth}).`);
+    }
+    const left=hasMonth&&Number.isSafeInteger(clone.readyMonth)?Math.max(0,clone.readyMonth-currentMonth):Math.max(0,(clone.monthsLeft??1)-1);
     clone.monthsLeft=left;
-    if(left===0)clone.status="ready";
+    if(left===0) {
+      clone.status="ready";
+      if(hasMonth&&!Number.isSafeInteger(clone.lastPaidMonth))clone.lastPaidMonth=currentMonth;
+    }
     next.clones[index]=clone;
     return {cost:0,clone,matured:clone.status==="ready",record:next};
   }
-  if(clone.status!=="ready")throw new Error("Wait until this clone finishes its one-month growth before programming or upkeep.");
+  if(!eff.matured)throw new Error("Wait until this clone finishes its one-month growth before programming or upkeep.");
+  clone.status="ready";
+  clone.monthsLeft=0;
+
   if(action==="firstProgram") {
     if(clone.everProgrammed)throw new Error("First programming applies only once after the clone finishes growing; use monthly reprogramming.");
+    if(hasMonth&&eff.unpaidMonths>1)throw new Error(`Clone ${clone.id} has ${eff.unpaidMonths} month(s) of unpaid storage; settle monthly upkeep or forfeit it first.`);
     if(!snapshot)throw new Error("A memory snapshot is required to program the clone.");
-    Object.assign(clone,{everProgrammed:true,programmed:true,monthsSinceProgram:0,snapshot:structuredClone(snapshot)});
+    Object.assign(clone,{
+      everProgrammed:true,
+      programmed:true,
+      monthsSinceProgram:0,
+      ...(hasMonth?{lastProgramMonth:currentMonth,lastPaidMonth:currentMonth}:{}),
+      snapshot:structuredClone(snapshot)
+    });
     next.clones[index]=clone;
     return {cost:CLONE_FIRST_PROGRAM_COST,clone,record:next};
   }
   if(action==="reprogram") {
     if(!clone.everProgrammed)throw new Error("Use first programming ($1,000) for a newly grown clone.");
+    if(hasMonth&&eff.unpaidMonths>1)throw new Error(`Clone ${clone.id} has ${eff.unpaidMonths} month(s) of unpaid storage; settle monthly upkeep or forfeit it first.`);
     if(!snapshot)throw new Error("A memory snapshot is required to reprogram the clone.");
-    Object.assign(clone,{programmed:true,monthsSinceProgram:0,snapshot:structuredClone(snapshot)});
+    Object.assign(clone,{
+      programmed:true,
+      monthsSinceProgram:0,
+      ...(hasMonth?{lastProgramMonth:currentMonth,lastPaidMonth:currentMonth}:{}),
+      snapshot:structuredClone(snapshot)
+    });
     next.clones[index]=clone;
     return {cost:CLONE_REPROGRAM_COST,clone,record:next};
   }
   // upkeep ($1,000/month): keeps clone alive without reprogramming; if >1 month without
   // reprogramming, the clone's mind goes blank (Compendium p. 43).
-  const monthsSince=(clone.monthsSinceProgram??0)+1;
+  const monthsPaid=hasMonth&&eff.unpaidMonths>0?eff.unpaidMonths:1;
+  const monthsSince=hasMonth&&Number.isSafeInteger(clone.lastProgramMonth)
+    ?Math.max((clone.monthsSinceProgram??0)+1,currentMonth-clone.lastProgramMonth)
+    :(clone.monthsSinceProgram??0)+1;
   const wiped=Boolean(clone.programmed)&&monthsSince>1;
-  Object.assign(clone,{monthsSinceProgram:monthsSince,programmed:wiped?false:clone.programmed,snapshot:wiped?null:clone.snapshot});
+  Object.assign(clone,{
+    monthsSinceProgram:monthsSince,
+    ...(hasMonth?{lastPaidMonth:currentMonth}:{}),
+    programmed:wiped?false:clone.programmed,
+    snapshot:wiped?null:clone.snapshot
+  });
   next.clones[index]=clone;
-  return {cost:CLONE_UPKEEP_COST,clone,wiped,record:next};
+  return {cost:CLONE_UPKEEP_COST*monthsPaid,monthsPaid,clone,wiped,record:next};
 }
 
 export function planProgramMemoryUnit(record,{snapshot}) {
@@ -150,18 +211,23 @@ export function planProgramMemoryUnit(record,{snapshot}) {
   return {cost:MEMORY_UNIT_PROGRAM_COST,memoryUnit:next.memoryUnit,record:next};
 }
 
-export function planCloneRevival(record,{cloneId,source="programmedClone",burned=false,damageTaken=0,hoursSinceDeath=0,frozenWithin24h=false,transportFee=0}={}) {
+export function planCloneRevival(record,{cloneId,source="programmedClone",burned=false,damageTaken=0,hoursSinceDeath=0,frozenWithin24h=false,transportFee=0,currentMonth=null}={}) {
   choice(source,["programmedClone","memoryUnit","body"],"revival memory source");
   const next=normalizeCloneRecord(record);
   const index=next.clones.findIndex(entry=>entry.id===cloneId);
   if(index<0)throw new Error("Choose a clone body in storage to activate.");
   const clone=next.clones[index];
-  if(clone.status!=="ready")throw new Error("This clone is still growing and cannot be activated yet.");
+  const hasMonth=Number.isSafeInteger(currentMonth)&&currentMonth>=0;
+  const eff=cloneEffectiveState(clone,hasMonth?currentMonth:null);
+  if(!eff.matured)throw new Error("This clone is still growing and cannot be activated yet.");
+  if(eff.inArrears) {
+    throw new Error(`Clone ${clone.id} has ${eff.unpaidMonths} month(s) of unpaid storage; settle monthly upkeep or forfeit it before revival.`);
+  }
 
   let cost=0,snapshot=null,rollback=false;
   if(source==="programmedClone") {
-    if(!clone.programmed||!clone.snapshot||(clone.monthsSinceProgram??0)>1) {
-      throw new Error("This clone has no current monthly memory backup; use a memory storage unit or a readable body instead.");
+    if(!eff.effectiveProgrammed||!clone.snapshot) {
+      throw new Error("This clone has no current monthly memory backup (memory goes blank after more than one month without reprogramming); use a memory storage unit or a readable body instead.");
     }
     snapshot=structuredClone(clone.snapshot);
     rollback=true;

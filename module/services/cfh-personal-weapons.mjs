@@ -17,6 +17,7 @@ import {requireAllowedPreset} from "../rules/publications.mjs";
 import {controlsAvailable, conscious, effectDurations, sightPenalty} from "../rules/personal-effects.mjs";
 import {personalLoad, personalGunnery} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {assertCarriedLoadLegal} from "./weight-encumbrance.mjs";
 import {representedOnFoot, resting} from "../rules/pedestrians.mjs";
 import {occupiedVehicleRefusal, vehicleLauncherRefusal} from "../rules/grenade-readiness.mjs";
 import {grenadeSchedule} from "../rules/grenades.mjs";
@@ -340,10 +341,7 @@ export async function fireRifleGrenade(actor, payload, state, user, deps) {
   if (resting(ped) || ped.standingUntil > phaseStamp(state)) {
     throw new Error("Finish standing or resting before launching a rifle grenade.");
   }
-  const limit = personalCarryLimit(actor.system);
-  if (personalLoad(actor.items.contents, limit) > limit) {
-    throw new Error(`Reduce this loadout to ${limit} GE before firing.`);
-  }
+  assertCarriedLoadLegal(actor, actor.items.contents, {geError: limit => `Reduce this loadout to ${limit} GE before firing.`});
   const weapon = actor.items.get(payload.itemId);
   if (!weapon || !attachedRifleGrenade(weapon)) throw new Error("Choose a rifle with an attached rifle grenade.");
   if ((weapon.system.durability?.value ?? 0) <= 0 || weapon.system.storedIn) {

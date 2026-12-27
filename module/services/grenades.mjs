@@ -337,10 +337,13 @@ async function land(grenade,scene,deps,salvoRolls=null) {
       return `${grenade.type} grenade: ${grenade.landingReport}; ${grenade.fuse==="impact"?"its impact fuse sets it off at once":grenade.fuse==="radio"?"an occupant may throw it out before it is triggered by radio":"an occupant may throw it out before its timer runs out"}.`;
     }
     if(grenade.landingElevation!=null){grenade.elevation=grenade.landingElevation;delete grenade.landingElevation;}
-    if(grenade.target.windowBase&&!profile.exact&&total<required) {
-      position=grenade.target.windowBase.point;
-      grenade.elevation=grenade.target.windowBase.elevation;
-      grenade.level=grenade.target.windowBase.level;
+    const opening=grenade.target.windowBase;
+    const missedWindow=opening&&!profile.exact&&total<required;
+    if(opening?.destinationLevel!=null&&!missedWindow)grenade.level=opening.destinationLevel;
+    if(missedWindow) {
+      position=opening.point;
+      grenade.elevation=opening.elevation;
+      grenade.level=opening.level;
       report="window miss, total "+total+" vs "+required+", at the base of the wall";
     }else if(!profile.exact) {
       const strayed=await rollDeviation(deps.roll,profile);

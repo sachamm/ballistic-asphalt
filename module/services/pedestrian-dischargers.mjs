@@ -10,6 +10,7 @@ import {WATER_DROPPED_WEAPONS,waterDroppedWeaponEffect} from "../rules/terrain.m
 import {availableDetonator,availablePlunger,spendWirePlan} from "../rules/personal-explosives.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {assertCarriedLoadLegal} from "./weight-encumbrance.mjs";
 import {conscious,controlsAvailable} from "../rules/personal-effects.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {LAY_DOWN_REFUSAL,partWayUp} from "../rules/climbing.mjs";
@@ -30,7 +31,7 @@ import {reasonedError,gmNotice,failureText} from "./gm-notice.mjs";
 const ID="ballistic-asphalt",replace=v=>new foundry.data.operators.ForcedReplacement(v);
 const COLORS={smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",chaff:"#dfe3e8",sand:"#d6c598",foam:"#e6eef2",flameCloud:"#c9a34b"};
 const NAMES={smoke:"smoke",irritant:"tear gas",paint:"paint",oil:"oil",burningOil:"burning oil",chaff:"chaff",sand:"sand",foam:"foam",flameCloud:"flame cloud"};
-const checkCarry=(a,items)=>{const c=personalCarryLimit(a.system);if(personalLoad(items,c)>c)throw new Error(`Exceeds ${c}-GE carry limit.`);};
+const checkCarry=(a,items)=>assertCarriedLoadLegal(a,items,{mode:"addition",geError:c=>`Exceeds ${c}-GE carry limit.`});
 const ownDriver=(a,u)=>{if(a?.type!=="driver"||!a.testUserPermission(u,"OWNER"))throw new Error("Own this character first.");};
 const scenePose=(a,tp,h)=>{const t=tp&&canvas.scene?a.getActiveTokens(false,true).find(x=>x.parent.id===canvas.scene?.id):null;if(!t)return null;const s=tp(t);return {scene:t.parent.id,level:wallsAt(t).level,x:s.pose.x,y:s.pose.y,scale:s.scale,heading:finite(h??s.pose.rotation??0,"Heading")};};
 const requireTurn=(a,p,s,foot,needFoot=false)=>{

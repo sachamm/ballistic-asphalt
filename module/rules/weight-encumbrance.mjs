@@ -112,11 +112,17 @@ export const PRINTED_WEIGHT_TABLE=Object.freeze({
 });
 
 const PISTOL_PROFILES=new Set(["lightPistol","heavyPistol","machinePistol","gaussPistol"]);
+const AMMO_KINDS=new Set(["personalGrenade","personalClip","personalShell","personalGyroShell"]);
+
+function itemQuantity(item) {
+  const raw=Number(item?.system?.quantity??1);
+  return Number.isFinite(raw)&&raw>0?Math.trunc(raw):0;
+}
 
 export function itemCarryClass(item) {
   const data=item?.system??{};
   if(data.kind==="personalBackpack"||data.kind==="personalPortableMedikit"||data.kind==="personalFieldRadio"||data.kind==="personalPowerPack")return "backpack";
-  if(data.kind==="personalGrenade"||data.kind==="personalClip"||data.kind==="personalShell")return "oneHanded";
+  if(AMMO_KINDS.has(data.kind))return "oneHanded";
   if(data.kind==="tripodWeapon"||data.kind==="tripodMagazine"||data.kind==="tripodBattery")return data.kind==="tripodBattery"&&data.wearMode==="worn"?"backpack":"twoHanded";
   const profile=baseProfile(data.personalProfile??"");
   if(Object.hasOwn(PRINTED_WEIGHT_TABLE,data.personalProfile))return PRINTED_WEIGHT_TABLE[data.personalProfile].hands;
@@ -127,8 +133,7 @@ export function itemCarryClass(item) {
 
 export function itemWeightLbs(item) {
   const data=item?.system??{};
-  const rawQty=Number(data.quantity??1);
-  const qty=Number.isFinite(rawQty)&&rawQty>0?Math.trunc(rawQty):0;
+  const qty=itemQuantity(item);
   if(qty===0)return 0;
   const profile=data.personalProfile??"",base=baseProfile(profile);
   let unit=0;
@@ -138,8 +143,8 @@ export function itemWeightLbs(item) {
   } else if(data.kind==="personalClip") {
     const weaponWeight=PRINTED_WEIGHT_TABLE[base]?.weight??5;
     unit=weaponWeight*(data.clipType==="extended"?0.3:0.2);
-  } else if(data.kind==="personalShell") {
-    unit=base==="bazooka"?2:base==="gyroslugger1"||base==="gyroslugger2"?1:0.5;
+  } else if(data.kind==="personalShell"||data.kind==="personalGyroShell") {
+    unit=base==="bazooka"?2:data.kind==="personalGyroShell"||base==="gyroslugger1"||base==="gyroslugger2"?1:0.5;
   } else if(data.kind==="personalPlastique") {
     const quarters=data.plastiqueState?.quarters??4;
     unit=5*(quarters/4);
@@ -198,12 +203,21 @@ export function weightSpeedPenalty(totalWeightLbs,{bodybuildingLevel=-1}={}) {
 export function evaluateWeightLoadout(items=[],{bodybuildingLevel=-1,holsters=0,slings=0,driving=false,onCycle=false}={}) {
   finite(holsters,"Holsters",{min:0,max:HOLSTER_MAX,integer:true});
   finite(slings,"Slings",{min:0,max:SLING_MAX,integer:true});
-  const personal=items.filter(item=>item?.system?.personal&&!item.system.dropped&&item.system.wearMode!=="laidDown");
+  const uncarriedContainers=new Set(
+    items.filter(item=>item?.system?.personal&&(item.system.dropped||item.system.wearMode==="laidDown")).map(item=>item.id)
+  );
+  const personal=items.filter(item=>{
+    if(!item?.system?.personal||item.system.dropped||item.system.wearMode==="laidDown")return false;
+    if(item.system.storedIn&&uncarriedContainers.has(item.system.storedIn))return false;
+    return true;
+  });
   let totalWeight=holsters*HOLSTER_WEIGHT_LBS+slings*SLING_WEIGHT_LBS;
   let wornBackpacks=0,readyOneHanded=0,readyTwoHanded=0;
   const containerWeights=new Map();
 
   for(const item of personal) {
+    const qty=itemQuantity(item);
+    if(qty===0)continue;
     const lbs=itemWeightLbs(item);
     totalWeight+=lbs;
     if(item.system.storedIn) {
@@ -211,15 +225,15 @@ export function evaluateWeightLoadout(items=[],{bodybuildingLevel=-1,holsters=0,
       continue;
     }
     if(item.system.attachedTo)continue;
-    if(["personalGrenade","personalClip","personalShell"].includes(item.system.kind))continue;
+    if(AMMO_KINDS.has(item.system.kind))continue;
     const carry=itemCarryClass(item);
     if(carry==="backpack") {
-      if(item.system.wearMode==="worn"||item.system.kind==="personalPowerPack")wornBackpacks+=1;
-      else readyTwoHanded+=1;
+      if(item.system.wearMode==="worn"||item.system.kind==="personalPowerPack")wornBackpacks+=qty;
+      else readyTwoHanded+=qty;
     } else if(carry==="twoHanded") {
-      readyTwoHanded+=1;
+      readyTwoHanded+=qty;
     } else if(carry==="oneHanded") {
-      readyOneHanded+=1;
+      readyOneHanded+=qty;
     }
   }
   totalWeight=Math.round(totalWeight*1000)/1000;
