@@ -3,6 +3,7 @@
 // (Acrobatics, Archery, Blade, Bodybuilding, Explosives, Stealth, Swimming).
 // Pure deterministic rules only; no Foundry globals.
 import {choice,die,finite} from "./validation.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
 import {characterSkill,skillCheck} from "./characters.mjs";
 import {bladeAvailable} from "./personal-blades.mjs";
 import {carriedGE} from "./personal-equipment.mjs";
@@ -203,13 +204,14 @@ export function breathHoldMaxSeconds(level=-1) {
   finite(level,"Swimming level",{min:-1,integer:true});
   return level>=0?30+level*10:0;
 }
-export function swimStatus({level=-1,fins=false,ge=0,weightLbs=null,bodyWeightLbs=BASE_BODY_WEIGHT_LBS}={}) {
+export function swimStatus({level=-1,fins=false,ge=0,weightLbs=null,bodyWeightLbs=BASE_BODY_WEIGHT_LBS,ruleset=CLASSIC_RULESET}={}) {
   const base=baseSwimSpeed(level,{fins});
   const penalty=swimEncumbrancePenalty({ge,weightLbs,bodyWeightLbs});
   const raw=base-penalty;
   const sinking=raw<0;
   const speed=Math.max(0,raw);
   const breathSeconds=breathHoldMaxSeconds(level);
+  const perTurn=phasesPerTurn(ruleset);
   return {
     trained:level>=0,
     fins:Boolean(fins),
@@ -220,7 +222,7 @@ export function swimStatus({level=-1,fins=false,ge=0,weightLbs=null,bodyWeightLb
     treading:!sinking&&speed===0,
     canSwimUnderwater:level>=0&&!sinking,
     breathMaxSeconds:breathSeconds,
-    breathMaxPhases:breathSeconds*5,
+    breathMaxPhases:breathSeconds*perTurn,
     maxTurnDegrees:SWIM_MAX_TURN_DEGREES
   };
 }
@@ -230,16 +232,17 @@ export function swimTurnAllowed(fromHeading,toHeading) {
   const diff=(((toHeading-fromHeading)%360)+360)%360;
   return Math.min(diff,360-diff)<=SWIM_MAX_TURN_DEGREES+1e-8;
 }
-export function breathHoldStatus({level=-1,elapsedPhases=0}={}) {
+export function breathHoldStatus({level=-1,elapsedPhases=0,ruleset=CLASSIC_RULESET}={}) {
   finite(elapsedPhases,"Elapsed underwater phases",{min:0,integer:true});
-  const maxSeconds=breathHoldMaxSeconds(level),maxPhases=maxSeconds*5;
+  const perTurn=phasesPerTurn(ruleset);
+  const maxSeconds=breathHoldMaxSeconds(level),maxPhases=maxSeconds*perTurn;
   const remainingPhases=Math.max(0,maxPhases-elapsedPhases);
   return {
     maxSeconds,
     maxPhases,
     elapsedPhases,
     remainingPhases,
-    remainingSeconds:Number((remainingPhases/5).toFixed(2)),
+    remainingSeconds:Number((remainingPhases/perTurn).toFixed(2)),
     exhausted:maxPhases<=0||elapsedPhases>=maxPhases
   };
 }

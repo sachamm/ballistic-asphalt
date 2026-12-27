@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {finite,choice,die} from "./validation.mjs";
-import {phaseStamp} from "./hazards.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset,phasesPerTurn} from "./ruleset.mjs";
 import {characterSkill} from "./characters.mjs";
 import {heightModifier} from "./turrets.mjs";
 import {FEET_PER_INCH} from "./jumping.mjs";
 import {counterCorners} from "./geometry.mjs";
 const point=value=>{finite(value.x,"Point X");finite(value.y,"Point Y");return value;};
+function stampFor(state,ruleset=CLASSIC_RULESET) {
+  const perTurn=phasesPerTurn(ruleset);
+  finite(state.turn,"Turn",{min:1,integer:true});
+  finite(state.phase,"Phase",{min:1,max:perTurn,integer:true});
+  return (state.turn-1)*perTurn+state.phase-1;
+}
+const delayBounds=ruleset=>isDeluxeRuleset(ruleset)?{min:0,max:5}:{min:1,max:5};
 export const GRENADE_MAX_THROW_RANGE=5;
 export const GRENADE_FLIGHT_PHASES=5;
 export const GRENADE_TIMER_SETTING_PHASES=5;
@@ -29,34 +36,39 @@ export function grenadeRangeModifier(range,{maxRange=GRENADE_MAX_THROW_RANGE}={}
   const penalty=Math.floor(range/4);
   return penalty?-penalty:0;
 }
-export function grenadeFuseConfig({fuse="timer",delay=1,baseCost=0}={}) {
+export function grenadeFuseConfig({fuse="timer",delay=1,baseCost=0,ruleset=CLASSIC_RULESET}={}) {
   choice(fuse,GRENADE_FUSES,"grenade fuse");
-  finite(delay,"Grenade delay",{min:1,max:5,integer:true});
+  const bounds=delayBounds(ruleset);
+  finite(delay,"Grenade delay",{...bounds,integer:true});
   finite(baseCost,"Grenade base cost",{min:0});
   const impactFuseCost=fuse==="impact"?GRENADE_IMPACT_FUSE_COST:0;
   const radioTriggerCost=fuse==="radio"?GRENADE_RADIO_TRIGGER_COST:0;
   return {fuse,delay,impactFuseCost,...(fuse==="radio"?{radioTriggerCost}:{}),totalCost:baseCost+impactFuseCost+radioTriggerCost};
 }
-export function grenadeTimerSetting(state,{fuse="timer",delay=1,currentDelay=1}={}) {
+export function grenadeTimerSetting(state,{fuse="timer",delay=1,currentDelay=1,ruleset=CLASSIC_RULESET}={}) {
   choice(fuse,GRENADE_FUSES,"grenade fuse");
-  finite(delay,"Grenade delay",{min:1,max:5,integer:true});
-  finite(currentDelay,"Current grenade delay",{min:1,max:5,integer:true});
+  const bounds=delayBounds(ruleset),perTurn=phasesPerTurn(ruleset);
+  finite(delay,"Grenade delay",{...bounds,integer:true});
+  finite(currentDelay,"Current grenade delay",{...bounds,integer:true});
   if(fuse==="impact")throw new Error("An impact fuse replaces the timer.");
   if(fuse==="radio")throw new Error("A radio trigger replaces the timer.");
-  const startedAt=phaseStamp(state);
-  return {startedAt,completesAt:startedAt+GRENADE_TIMER_SETTING_PHASES,delay,previous:currentDelay,unchanged:delay===currentDelay};
+  const startedAt=stampFor(state,ruleset);
+  return {startedAt,completesAt:startedAt+perTurn,delay,previous:currentDelay,unchanged:delay===currentDelay};
 }
-export function grenadeSchedule(state,{delay=1,fuse="timer",placed=false,flightPhases=GRENADE_FLIGHT_PHASES}={}) {
-  choice(fuse,GRENADE_FUSES,"grenade fuse");finite(delay,"Grenade delay",{min:1,max:5,integer:true});
-  finite(flightPhases,"Grenade flight phases",{min:0,integer:true});
-  const activatedAt=phaseStamp(state),landsAt=activatedAt+(placed?0:flightPhases),stopsAt=activatedAt+delay*5;
-  return {activatedAt,landsAt,detonatesAt:fuse==="radio"?null:fuse==="impact"?landsAt:Math.floor(stopsAt/5)*5+4};
+export function grenadeSchedule(state,{delay=1,fuse="timer",placed=false,flightPhases,ruleset=CLASSIC_RULESET}={}) {
+  choice(fuse,GRENADE_FUSES,"grenade fuse");
+  const bounds=delayBounds(ruleset),perTurn=phasesPerTurn(ruleset);
+  finite(delay,"Grenade delay",{...bounds,integer:true});
+  const flight=flightPhases??perTurn;
+  finite(flight,"Grenade flight phases",{min:0,integer:true});
+  const activatedAt=stampFor(state,ruleset),landsAt=activatedAt+(placed?0:flight),stopsAt=activatedAt+delay*perTurn;
+  return {activatedAt,landsAt,detonatesAt:fuse==="radio"?null:fuse==="impact"?landsAt:Math.floor(stopsAt/perTurn)*perTurn+(perTurn-1)};
 }
-export function grenadePhaseStatus(grenade,state,{endPhase=false}={}) {
+export function grenadePhaseStatus(grenade,state,{endPhase=false,ruleset=CLASSIC_RULESET}={}) {
   choice(grenade.status,["flying","landed","detonated"],"grenade status");
   choice(grenade.fuse,GRENADE_FUSES,"grenade fuse");
   finite(grenade.landsAt,"Grenade landing phase",{min:0,integer:true});
-  const now=phaseStamp(state);
+  const now=stampFor(state,ruleset);
   if(grenade.fuse==="radio") {
     const shouldLand=grenade.status==="flying"&&grenade.landsAt<=now;
     return {now,shouldLand,shouldDetonate:false,phasesUntilLanding:Math.max(0,grenade.landsAt-now),phasesUntilDetonation:null};
@@ -281,7 +293,7 @@ export function grenadeFlightImpacts(origin,position,schedule,{snapshots,current
   ({history}=recordGrenadeFlightObstacles(history,{stamp:landsAt,origin,target:position,segments:walls,fullPath:true}));
   return {history,missingSteps};
 }
-export function evaluateGrenadeRetrieval(actorPosition,grenade,state,{onFoot=true,controlsReady=true,firingActionUsed=false,segments=[],reach=0.25,actionPhases=1,carryRemaining=Infinity,requiredGe=1,allowUnsafe=false}={}) {
+export function evaluateGrenadeRetrieval(actorPosition,grenade,state,{onFoot=true,controlsReady=true,firingActionUsed=false,segments=[],reach=0.25,actionPhases=1,carryRemaining=Infinity,requiredGe=1,allowUnsafe=false,ruleset=CLASSIC_RULESET}={}) {
   point(actorPosition);
   const hasPosition=grenade.position!=null;
   if(hasPosition||grenade.status==="landed")point(grenade.position);
@@ -292,7 +304,8 @@ export function evaluateGrenadeRetrieval(actorPosition,grenade,state,{onFoot=tru
   finite(actionPhases,"Retrieval action phases",{min:1,integer:true});
   finite(requiredGe,"Grenade bulk",{min:0});
   if(carryRemaining!==Infinity)finite(carryRemaining,"Remaining carry capacity");
-  const currentStamp=phaseStamp(state);
+  const perTurn=phasesPerTurn(ruleset);
+  const currentStamp=stampFor(state,ruleset);
   const remainingPhases=fuse==="radio"?Infinity:detonatesAt-currentStamp;
   const reachDistance=hasPosition?Math.max(Math.abs(actorPosition.x-grenade.position.x),Math.abs(actorPosition.y-grenade.position.y)):null;
   const withinReach=hasPosition&&reachDistance<=reach+1e-8;
@@ -300,7 +313,7 @@ export function evaluateGrenadeRetrieval(actorPosition,grenade,state,{onFoot=tru
   const blocker=hasPosition&&segments.length?grenadeFirstImpact(actorPosition,reachTarget,segments):null;
   const inert=grenade.type==="inert";
   const detonatesBeforeCompletion=fuse!=="radio"&&!inert&&remainingPhases<=actionPhases;
-  const detonatesThisTurn=fuse!=="radio"&&!inert&&Math.floor(detonatesAt/5)<=Math.floor(currentStamp/5);
+  const detonatesThisTurn=fuse!=="radio"&&!inert&&Math.floor(detonatesAt/perTurn)<=Math.floor(currentStamp/perTurn);
   const safe=fuse!=="impact"&&(inert||(!detonatesBeforeCompletion&&!detonatesThisTurn));
   const risk=fuse==="impact"?"impact-fuse":inert?"inert":remainingPhases<=0?"detonated":detonatesBeforeCompletion?"detonates-during-retrieval":detonatesThisTurn?"detonates-before-rethrow":"safe";
   const reasons=[];

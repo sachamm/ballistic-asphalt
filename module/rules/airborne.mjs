@@ -3,10 +3,38 @@
 // A vehicle in flight keeps its takeoff speed and heading: it cannot change
 // speed, maneuver or start another jump, and its weapon fire takes -2.
 import {AIRBORNE_RESTRICTIONS,LANDING_SLOPES,jumpLaunch} from "./jumping.mjs";
-import {phaseStamp} from "./hazards.mjs";
-import {movementSchedule,PHASES} from "./movement.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset,phasesPerTurn} from "./ruleset.mjs";
+import {movementSchedule} from "./movement.mjs";
 import {choice,finite} from "./validation.mjs";
 import {catalogFlightOver,catalogMove,isCatalogFlight,readCatalogFlight} from "./catalog-airborne.mjs";
+
+const DELUXE_ACTIVE_PHASES={
+  0:[],5:[5],10:[5],15:[4,7],20:[4,7],25:[3,7,9],30:[3,6,9],35:[2,4,6,8],40:[2,4,6,8],
+  45:[1,3,5,7,9],50:[1,3,5,7,9],55:[1,2,4,6,8,10],60:[1,2,4,6,8,10],65:[1,2,4,5,7,8,9],
+  70:[1,2,4,5,7,8,9],75:[1,2,3,5,6,7,9,10],80:[1,2,3,5,6,7,9,10],85:[1,2,3,4,5,7,8,9,10],
+  90:[1,2,3,4,5,7,8,9,10],95:[1,2,3,4,5,6,7,8,9,10],100:[1,2,3,4,5,6,7,8,9,10]
+};
+export function deluxeSchedule(speed) {
+  const mag=Math.abs(finite(speed,"Speed",{min:-400,max:400}));
+  if(!Number.isInteger(mag/2.5))throw new RangeError("Speed must use 2.5 mph steps.");
+  const out=Array(10).fill(0);
+  if(mag===0)return out;
+  const upper=Math.ceil(mag/5)*5,rem=mag%10,delta=rem===5?0.5:rem===2.5?0.75:rem===7.5?0.25:0;
+  const base=upper<=100?0:1+Math.floor((upper-101)/100);
+  const key=upper<=100?upper:((upper-101)%100)+1;
+  const active=upper>100&&key===25?[3,6,9]:DELUXE_ACTIVE_PHASES[key];
+  out.fill(base);
+  for(const p of active)out[p-1]+=1;
+  if(delta>0&&active.length)out[active[active.length-1]-1]-=delta;
+  return out;
+}
+
+function stampFor(state,ruleset=CLASSIC_RULESET) {
+  const perTurn=phasesPerTurn(ruleset);
+  finite(state.turn,"Turn",{min:1,integer:true});
+  finite(state.phase,"Phase",{min:1,max:perTurn,integer:true});
+  return (state.turn-1)*perTurn+state.phase-1;
+}
 
 const EPSILON=1e-6;
 // consumeMovement admits no move shorter than a quarter inch.
@@ -25,19 +53,20 @@ export function requireLaunch({speed,angle}) {
 // The jump distance is covered by ordinary movement at the takeoff speed,
 // starting with whatever movement is left in the takeoff phase. Returns the
 // turn and phase in which that distance is completed.
-export function flightLanding({speed,at,spent=0,remainingInches}) {
-  const schedule=movementSchedule(speed);
+export function flightLanding({speed,at,spent=0,remainingInches,ruleset=CLASSIC_RULESET}) {
+  const perTurn=phasesPerTurn(ruleset);
+  const schedule=isDeluxeRuleset(ruleset)?deluxeSchedule(speed):movementSchedule(speed);
   finite(spent,"Movement spent",{min:0});
   finite(remainingInches,"Remaining flight",{min:0});
   if(schedule.every(step=>step<=0))throw new RangeError("A stationary vehicle cannot complete a flight.");
-  let stamp=phaseStamp(at),left=remainingInches,available=Math.max(0,schedule[stamp%PHASES]-spent);
+  let stamp=stampFor(at,ruleset),left=remainingInches,available=Math.max(0,schedule[stamp%perTurn]-spent);
   while(left>available+EPSILON) {
-    left-=available;stamp++;available=schedule[stamp%PHASES];
+    left-=available;stamp++;available=schedule[stamp%perTurn];
   }
-  return {turn:Math.floor(stamp/PHASES)+1,phase:stamp%PHASES+1};
+  return {turn:Math.floor(stamp/perTurn)+1,phase:stamp%perTurn+1};
 }
 
-export function jumpTakeoff({speed,angle,at,spent=0}) {
+export function jumpTakeoff({speed,angle,at,spent=0,ruleset=CLASSIC_RULESET}) {
   finite(angle,"Takeoff ramp angle",{min:0,max:90});
   const launch=requireLaunch({speed,angle});
   return {
@@ -48,19 +77,19 @@ export function jumpTakeoff({speed,angle,at,spent=0}) {
     inches:launch.inches,
     flownInches:0,
     takeoff:{turn:at.turn,phase:at.phase},
-    expectedLanding:flightLanding({speed,at,spent,remainingInches:launch.inches})
+    expectedLanding:flightLanding({speed,at,spent,remainingInches:launch.inches,ruleset})
   };
 }
 
 // Admits a saved flight record. Absence means grounded; anything else that is
 // not a complete jump record is rejected rather than guessed at.
-export function readAirborne(value) {
+export function readAirborne(value,{ruleset=CLASSIC_RULESET}={}) {
   if(value===undefined||value===null)return null;
   const invalid=()=>new Error("The saved flight record is unsupported; review this vehicle's turn state before continuing.");
   // A jump or a fall begun under the Catalog From Hell rule set (#37) is timed by phases and keeps other numbers.
   // Only that rule set saves a fall here; Classic's is the separate fall record (falls.mjs).
   if(typeof value!=="object"||Array.isArray(value)||(value.kind!=="jump"&&!(value.kind==="fall"&&value.rules!==undefined)))throw invalid();
-  if(value.rules!==undefined)return readCatalogFlight(value);
+  if(value.rules!==undefined)return readCatalogFlight(value,{ruleset});
   try {
     finite(value.angle,"Takeoff ramp angle",{min:15,max:45});
     // A launch needs more than 20 mph (Classic p. 15).
@@ -75,12 +104,12 @@ export function readAirborne(value) {
     if((value.reachFrom===undefined)!==(value.reachArc===undefined)||(value.reachFrom!==undefined&&value.reach===undefined))throw new TypeError("Flight arc");
     if(value.reachFrom!==undefined){finite(value.reachFrom,"Flight arc",{min:0,max:value.reach+EPSILON});finite(value.reachArc,"Flight arc",{min:0,max:value.inches+EPSILON});}
     finite(value.flownInches,"Distance flown",{min:0,max:flightEnd(value)+EPSILON});
-    phaseStamp(value.takeoff??{});
+    stampFor(value.takeoff??{},ruleset);
     // A flight's unique id (optional for records saved before ids existed).
     if(value.id!==undefined&&(typeof value.id!=="string"||!value.id))throw new TypeError("Flight id");
     // The counter the flight belongs to (optional for records saved before counters were bound).
     if(value.counter!==undefined&&(typeof value.counter!=="string"||!value.counter))throw new TypeError("Flight counter");
-    if(value.expectedLanding!==undefined)phaseStamp(value.expectedLanding??{});
+    if(value.expectedLanding!==undefined)stampFor(value.expectedLanding??{},ruleset);
     // The distance must be the one this speed and ramp launch.
     const launch=jumpLaunch({speed:value.speed,angle:value.angle});
     if(!launch.launches||launch.feet!==value.feet||launch.inches!==value.inches)throw new RangeError("Jump distance");

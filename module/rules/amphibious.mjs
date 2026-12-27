@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {boatPerformance,boatMaxDeceleration,BOAT_REVERSE_ACCELERATION,BOAT_REVERSE_TOP_SPEED} from "./boats.mjs";
 import {isHoverBody} from "./hovercraft.mjs";
-import {changeSpeed,PHASES} from "./movement.mjs";
+import {changeSpeed} from "./movement.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
 
 // Compendium 1990 pp. 23–24, 65, 87. The physical chassis remains unchanged.
 const cars=["subcompact","compact","midsize","sedan","luxury","wagon","pickup","camper","van","formulaOne","canAm","sprint"];
@@ -10,12 +11,12 @@ export const afloat=system=>system?.amphibious?.water===true&&amphibiousHost(sys
 export const sailingBody=system=>afloat(system)?"dinghy":system?.design?.body;
 export const waterPerformance=stats=>({...stats,...boatPerformance(stats.power,stats.weight,{gas:Boolean(stats.engine)}),handlingClass:1});
 
-export function hullChange(system,{id,stamp,working}) {
+export function hullChange(system,{id,stamp,working,ruleset=CLASSIC_RULESET}) {
   if(!amphibiousHost(system.design?.body)||!working&&!afloat(system))throw new Error("The conversion needs an eligible chassis, Compendium rules and a working amphibious hull.");
   if(system.turnState?.heli?.airborne||system.turnState?.airborne||system.turnState?.falling)throw new Error("Land before changing the hull.");
   const saved=system.amphibious;
   if(saved?.pending===id)throw new Error("The hull is already changing.");
-  return {water:afloat(system),pending:id,due:stamp+PHASES};
+  return {water:afloat(system),pending:id,due:stamp+phasesPerTurn(ruleset)};
 }
 
 export function hullSpeed(speed,topSpeed,water) {

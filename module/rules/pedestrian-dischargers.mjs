@@ -3,6 +3,7 @@
 import {PRESETS} from "../data/equipment.mjs";
 import {isDischarger,burstChargeOf} from "./dischargers.mjs";
 import {isFakeDischarger} from "./foam-and-dischargers.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
 import {choice,finite} from "./validation.mjs";
 
 export const PEDESTRIAN_DISCHARGER_SOURCE=Object.freeze({publication:"catalog-from-hell-1992",page:141});
@@ -11,6 +12,7 @@ export const PEDESTRIAN_DISCHARGER_SETUP_OP="pedestrianDischargerSetup";
 export const PEDESTRIAN_DISCHARGER_MOUNT_COST=25;
 export const PEDESTRIAN_DISCHARGER_GE=2;
 export const PEDESTRIAN_DISCHARGER_SETUP_PHASES=10;
+export const pedestrianDischargerSetupPhases=({ruleset=CLASSIC_RULESET}={})=>2*phasesPerTurn(ruleset);
 export const PEDESTRIAN_DISCHARGER_TRIGGERS=Object.freeze(["wired","remote"]);
 export const REMOTE_DETONATOR_BASE_TO_HIT=4;
 export const REMOTE_DETONATOR_RANGE_STEP=20;

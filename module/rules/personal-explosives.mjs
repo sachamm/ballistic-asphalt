@@ -3,7 +3,14 @@
 // plastique, shaped plastique, detonators, plunger and contact wire.
 // Pure rules only; no Foundry globals.
 import {choice,finite} from "./validation.mjs";
-import {phaseStamp} from "./hazards.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
+
+function stampFor(state,ruleset=CLASSIC_RULESET) {
+  const perTurn=phasesPerTurn(ruleset);
+  finite(state.turn,"Turn",{min:1,integer:true});
+  finite(state.phase,"Phase",{min:1,max:perTurn,integer:true});
+  return (state.turn-1)*perTurn+state.phase-1;
+}
 
 export const LIMPET_MINE_KIND="personalLimpetMine";
 export const PLASTIQUE_KIND="personalPlastique";
@@ -179,8 +186,8 @@ export function spendWirePlan(items,needed) {
   return {length,updates};
 }
 
-export function explosivePhaseStatus(charge,state,{endPhase=false}={}) {
+export function explosivePhaseStatus(charge,state,{endPhase=false,ruleset=CLASSIC_RULESET}={}) {
   if(!charge||charge.trigger!=="timer")return {shouldDetonate:false};
-  const now=phaseStamp(state);
+  const now=stampFor(state,ruleset);
   return {shouldDetonate:Boolean(endPhase&&now>=charge.detonatesAt)};
 }

@@ -3,6 +3,7 @@
 // 78 and 87, written in our own words with every numeric value verified against the page images).
 import {DECOY_PRESET} from "./torpedo-decoy.mjs";
 import {choice, clamp, die, finite, nonnegative} from "./validation.mjs";
+import {CLASSIC_RULESET, phasesPerTurn} from "./ruleset.mjs";
 import {normalizeAngle} from "./geometry.mjs";
 import {crashModifier} from "./handling.mjs";
 import {metalFactors} from "./metal-finish.mjs";
@@ -799,13 +800,14 @@ export function boatMaxDeceleration({acceleration = 0, jetDrive = false, anchorB
   return BOAT_NATURAL_DECELERATION + reverseProp + (anchorBottomed ? ANCHOR_DECELERATION : 0) + (seaAnchorDeployed ? BOAT_EQUIPMENT.seaAnchor.deceleration : 0);
 }
 
-// Anchor descent & chain-break check (p. 24): descends 1/4" per phase up to 10"; breaks on 2 or 12 on 2d6 while moving.
-export function anchorStep({depth, descended = 0, speed = 0, breakRoll = null} = {}) {
+// Anchor descent & chain-break check (p. 24): descends 1/4" per 5-phase tick (1.25"/s) up to 10"; breaks on 2 or 12 on 2d6 while moving.
+export function anchorStep({depth, descended = 0, speed = 0, breakRoll = null, ruleset = CLASSIC_RULESET} = {}) {
   nonnegative(depth, "Water depth");
   nonnegative(descended, "Descended depth");
   nonnegative(speed, "Speed");
-  if (depth > ANCHOR_CHAIN_LENGTH) return {bottomed: false, descended: Math.min(ANCHOR_CHAIN_LENGTH, descended + ANCHOR_DESCENT_PER_PHASE), chainBroken: false, tooDeep: true};
-  const nextDescended = Math.min(depth, descended + ANCHOR_DESCENT_PER_PHASE);
+  const step = ANCHOR_DESCENT_PER_PHASE * (5 / phasesPerTurn(ruleset));
+  if (depth > ANCHOR_CHAIN_LENGTH) return {bottomed: false, descended: Math.min(ANCHOR_CHAIN_LENGTH, descended + step), chainBroken: false, tooDeep: true};
+  const nextDescended = Math.min(depth, descended + step);
   const bottomed = nextDescended >= depth - 1e-9;
   let chainBroken = false;
   if (bottomed && speed > 0 && breakRoll !== null) {

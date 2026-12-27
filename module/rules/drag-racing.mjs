@@ -2,6 +2,7 @@
 // Lift-body drag racer (funny car) and rail dragster rules (issue #28; Compendium, second edition, 1990, pp. 54, 75;
 // Dueltrack 1986 p. 23). Pure deterministic rules with no Foundry globals.
 import {choice,finite,nonnegative} from "./validation.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
 import {isMiniTrailer} from "./car-trailers.mjs";
 
 // Whether the designer offers the lift-body drag racer and rail dragster bodies.
@@ -33,8 +34,9 @@ export const DRAGSTER_FRONT_WEAPON_SPACES=2;
 export const DRAG_ACCELERATION=20;
 // Repair roll bonus from the lift-off hinged body shell (Compendium 1990 p. 75).
 export const FUNNY_CAR_REPAIR_BONUS=1;
-// Time to raise or lower the hinged body shell: 5 full seconds = 25 phases (Compendium 1990 p. 75).
+// Time to raise or lower the hinged body shell: 5 full seconds (25 phases in Classic, 50 in Deluxe; Compendium 1990 p. 75).
 export const SHELL_PHASES=25;
+export const shellPhases=({ruleset=CLASSIC_RULESET}={})=>5*phasesPerTurn(ruleset);
 export const SHELL_STATES=Object.freeze(["closed","raising","open","lowering"]);
 // Facings that have no armor while the hinged body shell is raised or in motion (Compendium 1990 p. 75).
 export const SHELL_EXPOSED_FACINGS=Object.freeze(["front","left","right"]);

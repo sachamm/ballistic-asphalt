@@ -3,6 +3,7 @@
 // rifle-launched grenade, needle gun & needle pistol, and stun gun.
 // Pure rules only; no Foundry globals.
 import {choice, die, finite} from "./validation.mjs";
+import {CLASSIC_RULESET, isDeluxeRuleset, phasesPerTurn} from "./ruleset.mjs";
 import {baseProfile} from "./personal-rounds.mjs";
 import {GRENADE_PAYLOADS} from "./grenade-readiness.mjs";
 import {effectDurations} from "./personal-effects.mjs";
@@ -59,7 +60,7 @@ export function planRifleGrenadeAdapterFit(weapon) {
   };
 }
 
-export function planRifleGrenadeAttach(weapon, grenade) {
+export function planRifleGrenadeAttach(weapon, grenade, {ruleset = CLASSIC_RULESET} = {}) {
   if (!hasRifleGrenadeAdapter(weapon)) throw new Error("Fit a rifle-grenade adapter to this rifle first.");
   if ((weapon.system.quantity ?? 1) !== 1 || weapon.system.storedIn || (weapon.system.durability?.value ?? 0) <= 0) {
     throw new Error("Choose an intact retrieved individual rifle.");
@@ -73,7 +74,7 @@ export function planRifleGrenadeAttach(weapon, grenade) {
     throw new Error("Choose an intact retrieved individual grenade with an unused charge.");
   }
   return {
-    phases: RIFLE_GRENADE_ATTACH_PHASES,
+    phases: 3 * phasesPerTurn(ruleset),
     surcharge: RIFLE_GRENADE_SURCHARGE,
     grenadeData: {
       grenadeId: grenade.id ?? grenade._id ?? "",
@@ -88,16 +89,16 @@ export function planRifleGrenadeAttach(weapon, grenade) {
   };
 }
 
-export function planRifleGrenadeRemove(weapon) {
+export function planRifleGrenadeRemove(weapon, {ruleset = CLASSIC_RULESET} = {}) {
   const attached = attachedRifleGrenade(weapon);
   if (!attached) throw new Error("No rifle grenade is attached to this rifle.");
   if ((weapon.system.quantity ?? 1) !== 1 || weapon.system.storedIn || (weapon.system.durability?.value ?? 0) <= 0) {
     throw new Error("Choose an intact retrieved individual rifle.");
   }
-  return {phases: RIFLE_GRENADE_REMOVE_PHASES, grenadeData: attached};
+  return {phases: phasesPerTurn(ruleset), grenadeData: attached};
 }
 
-export function planRifleGrenadeShot(weapon, {origin, target, climbed = 0, skill = 0, visibility = 0, other = 0, delay, fuse, aboard = {}} = {}) {
+export function planRifleGrenadeShot(weapon, {origin, target, climbed = 0, skill = 0, visibility = 0, other = 0, delay, fuse, aboard = {}, ruleset = CLASSIC_RULESET} = {}) {
   const attached = attachedRifleGrenade(weapon);
   if (!attached) throw new Error("Attach a rifle grenade to this rifle before launching.");
   const range = Math.hypot(
@@ -111,7 +112,8 @@ export function planRifleGrenadeShot(weapon, {origin, target, climbed = 0, skill
   const required = finite(weapon.system.toHit, "Rifle to-hit number", {min: 2, max: 12, integer: true});
   const activeFuse = fuse ?? attached.fuse ?? "timer";
   choice(activeFuse, ["timer", "impact"], "grenade fuse");
-  const timer = activeFuse === "impact" ? 1 : finite(delay ?? attached.delay ?? 1, "Grenade delay", {min: 1, max: 5, integer: true});
+  const minDelay = isDeluxeRuleset(ruleset) ? 0 : 1;
+  const timer = activeFuse === "impact" ? 1 : finite(delay ?? attached.delay ?? 1, "Grenade delay", {min: minDelay, max: 5, integer: true});
   [skill, visibility, other].forEach(v => finite(v, "Modifier"));
   return {
     round: attached.type,
@@ -160,9 +162,10 @@ export function needleActCheck({dice, drug = "soporific"}) {
 // Target passes out at 1 DP; at 0 DP the target sleeps 1d6 x 10 min (soporific) or
 // dies (neurotoxin). Soporific tracks remaining consciousness DP separately from lethal
 // wound DP so non-lethal sleep never triggers fatal bleeding.
-export function advanceNeedleDrug(affliction, {health = 3, sleepDie = 3} = {}) {
+export function advanceNeedleDrug(affliction, {health = 3, sleepDie = 3, ruleset = CLASSIC_RULESET} = {}) {
   if (!affliction?.active) return {affliction: affliction ?? {}, outcome: "inactive"};
   const drug = choice(affliction.drug ?? "soporific", NEEDLE_DRUGS, "needle drug");
+  const perTurn = phasesPerTurn(ruleset);
   finite(health, "Current health", {integer: true});
   die(sleepDie);
   if (drug === "neurotoxin") {
@@ -182,7 +185,7 @@ export function advanceNeedleDrug(affliction, {health = 3, sleepDie = 3} = {}) {
       outcome: passedOut ? "unconscious" : "ongoing",
       nextHealth,
       dead: false,
-      effects: passedOut ? effectDurations({unconscious: 5}) : effectDurations()
+      effects: passedOut ? effectDurations({unconscious: perTurn}) : effectDurations()
     };
   }
   const currentRemaining = Number.isSafeInteger(affliction.remaining) ? affliction.remaining : Math.max(1, health);
@@ -195,7 +198,7 @@ export function advanceNeedleDrug(affliction, {health = 3, sleepDie = 3} = {}) {
       nextHealth: health,
       dead: false,
       sleepMinutes: minutes,
-      effects: effectDurations({unconscious: minutes * 60 * 5})
+      effects: effectDurations({unconscious: minutes * 60 * perTurn})
     };
   }
   const passedOut = nextRemaining <= 1;
@@ -204,7 +207,7 @@ export function advanceNeedleDrug(affliction, {health = 3, sleepDie = 3} = {}) {
     outcome: passedOut ? "unconscious" : "ongoing",
     nextHealth: health,
     dead: false,
-    effects: passedOut ? effectDurations({unconscious: 5}) : effectDurations()
+    effects: passedOut ? effectDurations({unconscious: perTurn}) : effectDurations()
   };
 }
 
@@ -218,13 +221,14 @@ export function isStunGun(weapon) {
 // CfH p. 137: roll 1d6, subtracting 1 per DP of remaining body armor.
 // <=0: no effect; 1-2: stunned 1 min; 3-4: unconscious 1 min + stunned 1 min after;
 // 5: unconscious 5 min; 6: unconscious 10 min.
-export function stunGunEffects({die: roll, armorDP = 0}) {
+export function stunGunEffects({die: roll, armorDP = 0, ruleset = CLASSIC_RULESET}) {
   die(roll);
   finite(armorDP, "Remaining body armor DP", {min: 0, integer: true});
+  const perTurn = phasesPerTurn(ruleset);
   const net = roll - armorDP;
   if (net <= 0) return {net, effects: effectDurations(), label: "no effect (stopped by body armor)"};
-  if (net <= 2) return {net, effects: effectDurations({stunned: 300}), label: "stunned for 1 minute"};
-  if (net <= 4) return {net, effects: effectDurations({unconscious: 300, stunned: 600}), label: "unconscious for 1 minute and stunned for 1 additional minute"};
-  if (net === 5) return {net, effects: effectDurations({unconscious: 1500}), label: "unconscious for 5 minutes"};
-  return {net, effects: effectDurations({unconscious: 3000}), label: "unconscious for 10 minutes"};
+  if (net <= 2) return {net, effects: effectDurations({stunned: 60 * perTurn}), label: "stunned for 1 minute"};
+  if (net <= 4) return {net, effects: effectDurations({unconscious: 60 * perTurn, stunned: 120 * perTurn}), label: "unconscious for 1 minute and stunned for 1 additional minute"};
+  if (net === 5) return {net, effects: effectDurations({unconscious: 300 * perTurn}), label: "unconscious for 5 minutes"};
+  return {net, effects: effectDurations({unconscious: 600 * perTurn}), label: "unconscious for 10 minutes"};
 }

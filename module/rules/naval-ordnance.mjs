@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Catalog from Hell (1992) pp. 15, 25–26. The charge row on p. 204 is misaligned.
 import {choice,finite} from "./validation.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
 import {grenadeLanding} from "./grenades.mjs";
 import {torpedoSpec,TORPEDO_TYPES} from "./boats.mjs";
 import {CATALOG} from "./air-marine-fittings.mjs";
@@ -66,10 +67,11 @@ export function launchRound(data,origin,{bearing,range},offset) {
   finite(bearing,"Compass heading",{min:0,max:360});
   return {...naval,kind:data.kind,x:origin.x,y:origin.y,depth:naval.compendium?0.25:0.5,bearing,damage:data.damage,burst:data.burst};
 }
-// Coordinates use inches, with zero degrees pointing up the scene. Speed in mph / 50 is inches per phase.
-export function navalStep(counter,{beam=null,nearby=null}={}) {
+// Coordinates use inches, with zero degrees pointing up the scene. Speed in mph / (10 * P) is inches per phase.
+export function navalStep(counter,{beam=null,nearby=null,ruleset=CLASSIC_RULESET}={}) {
+  const perTurn=phasesPerTurn(ruleset);
   if(counter.kind==="depthCharge") {
-    const depth=Math.min(counter.depth+0.25,counter.limit);
+    const depth=Math.min(counter.depth+0.25*(5/perTurn),counter.limit);
     const triggered=counter.proximity&&nearby!=null&&finite(nearby,"Sonar distance",{min:0})<=5;
     return {...counter,depth,detonated:triggered||(!counter.floating&&depth>=counter.limit)};
   }
@@ -81,7 +83,7 @@ export function navalStep(counter,{beam=null,nearby=null}={}) {
       bearing=(bearing+Math.max(-15,Math.min(15,turn))+360)%360;
     }
   }
-  return {...counter,...advancePoint(counter,bearing,counter.speed/50),bearing};
+  return {...counter,...advancePoint(counter,bearing,counter.speed/(10*perTurn)),bearing};
 }
 
 export const chargeBands=size=>bands[size].map(([limit,result])=>"through "+limit+"″ "+result).join(", ");

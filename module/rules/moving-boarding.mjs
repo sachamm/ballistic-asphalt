@@ -4,6 +4,8 @@
 // top, attacking weapons from on top, swinging down, and hazard/maneuver stay-on rolls.
 // Pure deterministic rules only; no Foundry globals.
 import {choice,die,finite} from "./validation.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset,phasesPerTurn} from "./ruleset.mjs";
+import {DELUXE_ROOFTOP_PHASES} from "./deluxe/movement.mjs";
 import {isBusBody,isTruckCab} from "./oversized.mjs";
 import {isTractorBody,isSemiTrailer} from "./big-rigs.mjs";
 import {isCarTrailer} from "./car-trailers.mjs";
@@ -12,6 +14,7 @@ import {acrobaticsBoardingBonus,acrobaticsJumpBonus} from "./compendium-skills.m
 
 export const MOVING_BOARDING_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:45});
 export const ROOFTOP_STAND_PHASES=5; // 1 second to reach top or stand up after dropping on (p. 45)
+export const rooftopStandPhases=({ruleset=CLASSIC_RULESET}={})=>phasesPerTurn(ruleset);
 export const V2V_CLIMB_MAX_INCHES=0.25;
 export const V2V_DROP_MAX_INCHES=0.75;
 
@@ -157,11 +160,19 @@ export const ROOFTOP_PACE_PHASES=Object.freeze({
   3:Object.freeze([1,3,5])
 });
 
-export function rooftopMoveCheck({squaresPerTurn=1,phase=5,dice=null,speed=0}={}) {
+export function rooftopPacePhases(rate,{ruleset=CLASSIC_RULESET}={}) {
+  const valid=finite(rate,"Rooftop squares per turn",{min:1,max:3,integer:true});
+  return isDeluxeRuleset(ruleset)?DELUXE_ROOFTOP_PHASES[valid]:ROOFTOP_PACE_PHASES[valid];
+}
+
+export function rooftopMoveCheck({squaresPerTurn=1,phase,dice=null,speed=0,ruleset=CLASSIC_RULESET}={}) {
   const rate=finite(squaresPerTurn,"Rooftop squares per turn",{min:1,max:3,integer:true});
-  finite(phase,"Phase",{min:1,max:5,integer:true});
-  if(!ROOFTOP_PACE_PHASES[rate].includes(phase)) {
-    throw new Error(`Moving ${rate} square${rate===1?"":"s"} per turn on top of a vehicle uses phase${ROOFTOP_PACE_PHASES[rate].length>1?"s":""} ${ROOFTOP_PACE_PHASES[rate].join(", ")}.`);
+  const perTurn=phasesPerTurn(ruleset);
+  const actualPhase=phase===undefined?perTurn:phase;
+  finite(actualPhase,"Phase",{min:1,max:perTurn,integer:true});
+  const allowed=rooftopPacePhases(rate,{ruleset});
+  if(!allowed.includes(actualPhase)) {
+    throw new Error(`Moving ${rate} square${rate===1?"":"s"} per turn on top of a vehicle uses phase${allowed.length>1?"s":""} ${allowed.join(", ")}.`);
   }
   if(rate===1)return {rate,target:0,automatic:true,dice:null,success:true,noticed:false,failureImpact:null};
   const target=rate===2?4:6;

@@ -4,7 +4,7 @@
 // counter and runs 1 inch toward the target.
 import {smokeLine} from "./smoke-rockets.mjs";
 
-export const makesFlameSmoke=data=>data?.kind==="flame";
+export const makesFlameSmoke=data=>data?.kind==="flame"||data?.personalProfile==="portableFlamethrower";
 
 // Where the cloud lies. `counter`: the firer's {pose:{x,y,rotation},length,width} in inches; `toward`: the point fired
 // at; `muzzle`: the point on the counter's edge the weapon fires from, or its center for a turret. A target exactly on
