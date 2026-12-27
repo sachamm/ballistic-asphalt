@@ -196,6 +196,7 @@ import {catalogJumpsOn} from "../services/catalog-jumps.mjs";
 import {isCatalogFlight} from "../rules/catalog-airborne.mjs";
 import {weaponDeclaration,knownWeapons,PORT_CLASSES,DECLARATION_CLASSES} from "../rules/weapon-declaration.mjs";
 import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,concealWheelguardRows,neutralizeDecoyName,weaponsConcealed,seesDecoys} from "./weapon-concealment.mjs";
+import {announceLiveText} from "./sheet-lifecycle.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
 import {repairableArmorTargets} from "../rules/armor-repair.mjs";
 import {bindDesignTotals,bindEquipmentKeys,designStatus,goToDesignCause} from "./design-totals.mjs";
@@ -2081,7 +2082,7 @@ function recordSheet(Base) {
       this._bindServiceAvailability(listenerOptions);
       this._bindFirstAidAvailability(listenerOptions);
       this._bindGmEncounterHelp(listenerOptions);
-      bindBuyListSearches(this.element,{...listenerOptions,remember:()=>this._rememberControls()});
+      bindBuyListSearches(this.element,{...listenerOptions,remember:()=>this._rememberControls(),announce:text=>announceLiveText(this.element,text)});
       this._recordDrafts??=new RecordDrafts();this._recordBaselines=new Map();this._renderedRecordValues=new Map();this._recordRenderedControls=new WeakSet();
       const conflicts=[];
       for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {
@@ -2108,19 +2109,22 @@ function recordSheet(Base) {
       const tireQuote=this.element.querySelector("[data-tire-change-quote]");
       if(tireQuote) {
         const requote=()=>{tireQuote.textContent=tireChangeQuote(this.document.system.design,this.document.system.tires??[],this._tireChangeRequest());};
-        for(const input of this.element.querySelectorAll('[data-input^="tireChange"]'))input.addEventListener("change",requote,listenerOptions);
+        const announce=()=>{requote();announceLiveText(this.element,tireQuote.textContent);};
+        for(const input of this.element.querySelectorAll('[data-input^="tireChange"]'))input.addEventListener("change",announce,listenerOptions);
         requote();
       }
       const suspensionQuote=this.element.querySelector("[data-suspension-quote]");
       if(suspensionQuote) {
         const requote=()=>{suspensionQuote.textContent=suspensionQuoteText(this.document,this._suspensionRequest());};
-        for(const input of this.element.querySelectorAll('[data-input^="suspension"]'))input.addEventListener("change",requote,listenerOptions);
+        const announce=()=>{requote();announceLiveText(this.element,suspensionQuote.textContent);};
+        for(const input of this.element.querySelectorAll('[data-input^="suspension"]'))input.addEventListener("change",announce,listenerOptions);
         requote();
       }
       const sidecarQuote=this.element.querySelector("[data-sidecar-frame-quote]");
       if(sidecarQuote) {
         const requote=()=>{sidecarQuote.textContent=sidecarFrameQuoteText(this.document,this._sidecarFrameRequest());};
-        for(const input of this.element.querySelectorAll('[data-input^="sidecarFrame"]'))input.addEventListener("change",requote,listenerOptions);
+        const announce=()=>{requote();announceLiveText(this.element,sidecarQuote.textContent);};
+        for(const input of this.element.querySelectorAll('[data-input^="sidecarFrame"]'))input.addEventListener("change",announce,listenerOptions);
         requote();
       }
       const search=this.element.querySelector('[data-input="equipmentSearch"]');
@@ -2184,9 +2188,11 @@ function recordSheet(Base) {
         const install=this.element.querySelector('[data-action="install"]');if(install)install.disabled=!choices.length||!this.isEditable;
         quote();
       };
-      select.addEventListener("change",quote,listenerOptions);purchaseMount?.addEventListener("change",quote,listenerOptions);this.element.querySelector('[data-input="purchaseSidecar"]')?.addEventListener("change",quote,listenerOptions);purchaseCorner?.addEventListener("change",quote,listenerOptions);dpLost?.addEventListener("input",quote,listenerOptions);
-      bindEquipmentKeys({search,select,clear:()=>{filter();this._rememberControls();}},listenerOptions);
-      search.addEventListener("input",filter,listenerOptions);type.addEventListener("change",filter,listenerOptions);filter();
+      const quoteLive=()=>{quote();announceLiveText(this.element,quoteOutput?.textContent);};
+      const filterLive=()=>{filter();announceLiveText(this.element,this.element.querySelector('[data-equipment-count]')?.textContent);};
+      select.addEventListener("change",quoteLive,listenerOptions);purchaseMount?.addEventListener("change",quoteLive,listenerOptions);this.element.querySelector('[data-input="purchaseSidecar"]')?.addEventListener("change",quoteLive,listenerOptions);purchaseCorner?.addEventListener("change",quoteLive,listenerOptions);dpLost?.addEventListener("input",quoteLive,listenerOptions);
+      bindEquipmentKeys({search,select,clear:()=>{filterLive();this._rememberControls();}},listenerOptions);
+      search.addEventListener("input",filterLive,listenerOptions);type.addEventListener("change",filterLive,listenerOptions);filter();
       this._bindPurchaseAvailability(listenerOptions);
       this._restoreRecordFocus();this._restoreRecordSelection();
     }
@@ -2223,8 +2229,9 @@ function recordSheet(Base) {
           output.textContent=`$${price.total}: ${where}armor $${price.base}, retrofit $${price.surcharge} (${price.retrofitPoints} of ${price.points} points beyond the original facing); ${price.weight} lb; ${price.difficulty} installation, ${price.batchSize} points per successful roll. Failed installation keeps the paid armor in stock.`;
         } catch(error) {output.textContent=error.message;}
       };
-      this.element.querySelector('[data-input="armorSection"]')?.addEventListener("change",()=>{this._syncArmorFacings();quote();},listenerOptions);
-      for(const key of ["armorFacing","armorLayer","armorPoints"])this.element.querySelector(`[data-input="${key}"]`)?.addEventListener(key==="armorPoints"?"input":"change",quote,listenerOptions);
+      const quoteLive=()=>{quote();announceLiveText(this.element,output.textContent);};
+      this.element.querySelector('[data-input="armorSection"]')?.addEventListener("change",()=>{this._syncArmorFacings();quoteLive();},listenerOptions);
+      for(const key of ["armorFacing","armorLayer","armorPoints"])this.element.querySelector(`[data-input="${key}"]`)?.addEventListener(key==="armorPoints"?"input":"change",quoteLive,listenerOptions);
       this._syncArmorFacings();
       quote();
     }

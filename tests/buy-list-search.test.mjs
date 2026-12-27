@@ -19,11 +19,13 @@ function lists(personal=["heavyPistol","smg","rifle"]) {
 }
 
 test("the personal, tripod and skill lists narrow as the reader types and come back when the search is cleared",()=>{
-  const {parts,root}=lists();let remembered=0;bindBuyListSearches(root,{remember:()=>remembered++});
+  const {parts,root}=lists();let remembered=0;const announced=[];bindBuyListSearches(root,{remember:()=>remembered++,announce:text=>announced.push(text)});
   const search=parts['[data-input="personalSearch"]'],select=parts['[data-input="personalPreset"]'],count=parts['[data-buy-list-count="personalPreset"]'],buy=parts['[data-action="buyPersonal"]'];
   const type=value=>{search.value=value;search.dispatchEvent(new Event("input"));return select.options.map(option=>option.value);};
   assert.equal(count.textContent,"3 equipment choices");
+  assert.deepEqual(announced,[],"initial render does not spam the live announcer");
   assert.deepEqual(type("smg"),["smg"]);assert.equal(select.value,"smg");assert.equal(count.textContent,"1 equipment choice");
+  assert.deepEqual(announced,["1 equipment choice"]);
   assert.deepEqual(type("no such thing"),[]);assert.equal(buy.disabled,true);assert.equal(count.textContent,"0 equipment choices");
   const escape=new Event("keydown",{cancelable:true});escape.key="Escape";search.dispatchEvent(escape);
   assert.deepEqual([search.value,select.options.length,buy.disabled,remembered],["",3,false,1]);

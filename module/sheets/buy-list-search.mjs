@@ -17,21 +17,23 @@ export const BUY_LIST_SEARCHES=Object.freeze([
 ]);
 
 // `remember` keeps the typed search and the choice shown for the next render.
-export function bindBuyListSearches(root,{signal,remember=()=>{}}={}) {
+export function bindBuyListSearches(root,{signal,remember=()=>{},announce=()=>{}}={}) {
   for(const {search:name,list,actions,catalogue,termsOf,noun="equipment choice"} of BUY_LIST_SEARCHES) {
     const search=root.querySelector(`[data-input="${name}"]`),select=root.querySelector(`[data-input="${list}"]`);
     if(!search||!select)continue;
     const count=root.querySelector(`[data-buy-list-count="${list}"]`),drawn=[...select.options].map(option=>[option.value,catalogue[option.value],option]);
     const buttons=actions.map(action=>root.querySelector(`[data-action="${action}"]`)).filter(button=>button&&!button.disabled);
-    const filter=()=>{
+    const filter=(live=false)=>{
       const chosen=select.value,found=buyListSearch(drawn.filter(([,preset])=>preset),search.value,termsOf).map(([,,option])=>option);
       select.replaceChildren(...found);
       if(found.length)select.value=found.some(option=>option.value===chosen)?chosen:found[0].value;
       for(const button of buttons)button.disabled=!found.length;
-      if(count)count.textContent=`${found.length} ${noun}${found.length===1?"":"s"}`;
+      const summary=`${found.length} ${noun}${found.length===1?"":"s"}`;
+      if(count)count.textContent=summary;
+      if(live)announce(summary);
     };
-    bindEquipmentKeys({search,select,clear:()=>{filter();remember();}},{signal});
-    search.addEventListener("input",filter,{signal});
-    filter();
+    bindEquipmentKeys({search,select,clear:()=>{filter(true);remember();}},{signal});
+    search.addEventListener("input",()=>filter(true),{signal});
+    filter(false);
   }
 }
