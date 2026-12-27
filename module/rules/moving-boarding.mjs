@@ -168,9 +168,9 @@ export function rooftopPacePhases(rate,{ruleset=CLASSIC_RULESET}={}) {
 export function rooftopMoveCheck({squaresPerTurn=1,phase,dice=null,speed=0,ruleset=CLASSIC_RULESET}={}) {
   const rate=finite(squaresPerTurn,"Rooftop squares per turn",{min:1,max:3,integer:true});
   const perTurn=phasesPerTurn(ruleset);
-  const actualPhase=phase===undefined?perTurn:phase;
-  finite(actualPhase,"Phase",{min:1,max:perTurn,integer:true});
   const allowed=rooftopPacePhases(rate,{ruleset});
+  const actualPhase=phase===undefined?allowed[allowed.length-1]:phase;
+  finite(actualPhase,"Phase",{min:1,max:perTurn,integer:true});
   if(!allowed.includes(actualPhase)) {
     throw new Error(`Moving ${rate} square${rate===1?"":"s"} per turn on top of a vehicle uses phase${allowed.length>1?"s":""} ${allowed.join(", ")}.`);
   }

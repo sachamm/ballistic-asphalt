@@ -13169,6 +13169,15 @@ Source: Compendium, second edition (1990), pp. 77 and 90. Each number was read f
 - Armor-piercing missiles, and missiles on rocket platforms, in rocket weapon pods and in rocket magazines.
 - The surface-to-air missile (p. 77). Radar-proof armor and the radar coat are under "Hiding from radar" below.
 
+### Original (Deluxe 1985) guided missiles (issue #852)
+
+**Source:** Deluxe Car Wars (1985), Guidebook 1, pp. 29–30 and 32 (weapon tables and guided-missile rules).
+
+- **Radar-guided missile (RGM):** Reloadable 2-shot launcher (`$5,000`, `200 lb`, `2 spaces`, `1 DP`), with reload rounds at `$1,000` and `100 lb` per shot. On arrival, the attack ignores visibility penalties and takes no firer gunnery or computer bonuses.
+- **Wire-guided missile (WGM):** Reloadable 2-shot launcher (`$2,500`, `200 lb`, `2 spaces`, `2 DP`), with reload rounds at `$400` and `15 lb` per shot. The firing vehicle must remain stationary (`0 mph`) at launch and throughout guided flight. The warhead requires `12"` of flight distance to arm (shorter impacts are duds), and the attack takes `0` range and close-range penalties while retaining visibility modifiers and the firer's guidance bonus.
+- **10-phase flight mechanics:** Both missiles move `2"` per phase under the 10-phase turn clock up to a maximum fuel endurance of `36` phases (`72"` total travel). If guidance or line of fire is lost, the missile continues flying straight ahead on its last heading rather than crashing immediately. A missile in flight can be fired upon at `-6` by its target or `-10` by any other firer.
+- **Edition choice:** The Classic 2014 / Compendium 1990 rules (`4"`/phase, `25` phases, `< 24"` close-range penalty, ground burst on lost guidance) remain unchanged under `classic-2014` (`module/rules/guided-missiles.mjs` default). When `deluxe-1985` is active, `module/rules/guided-missiles.mjs` dispatches to the 1985 specifications above.
+
 ### Radar power and warnings, December 26, 2026 (issue #27)
 
 Rechecked the 1990 Compendium images on pp. 83 and 90. A minute of jammer use costs one

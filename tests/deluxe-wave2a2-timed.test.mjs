@@ -168,6 +168,16 @@ test("guided-missiles: Deluxe 2-shot RGM/WGM mechanics and 10-phase jammer clock
   assert.equal(guided.y, -2);
   assert.equal(guided.distanceFlown, 2);
 
+  const guidedOverride = missileStep({x: 0, y: 0}, {x: 0, y: -10}, 3, {
+    ruleset: DELUXE_RULESET,
+    controlled: true,
+    phasesFlown: 0,
+    distanceFlown: 0
+  });
+  assert.equal(guidedOverride.arrived, false);
+  assert.equal(guidedOverride.y, -3);
+  assert.equal(guidedOverride.distanceFlown, 3);
+
   // Arrival preserves `from` coordinates for final-stretch LOF/cover and provides `impact` and `distance`.
   const arrived = missileStep({x: 0, y: -8.5}, {x: 0, y: -10}, undefined, {
     ruleset: DELUXE_RULESET,
@@ -416,6 +426,9 @@ test("remaining timed modules preserve exact real-time seconds under P = 10", ()
   assert.equal(rooftopStandPhases({ruleset: DELUXE_RULESET}), 10);
   assert.deepEqual(rooftopPacePhases(3, {ruleset: DELUXE_RULESET}), [3, 6, 9]);
   assert.equal(rooftopMoveCheck({squaresPerTurn: 1, phase: 10, ruleset: DELUXE_RULESET}).success, true);
+  assert.equal(rooftopMoveCheck({squaresPerTurn: 1, ruleset: DELUXE_RULESET}).success, true);
+  assert.equal(rooftopMoveCheck({squaresPerTurn: 2, dice: 6, ruleset: DELUXE_RULESET}).success, true);
+  assert.equal(rooftopMoveCheck({squaresPerTurn: 3, dice: 7, ruleset: DELUXE_RULESET}).success, true);
 
   // Naval ordnance, pedestrian dischargers, personal explosives, personal gear, radio control
   const torp = navalStep({kind: "torpedo", x: 0, y: 0, bearing: 0, speed: 50, depth: 0.5}, {ruleset: DELUXE_RULESET});

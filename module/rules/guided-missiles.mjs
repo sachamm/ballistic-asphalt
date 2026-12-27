@@ -112,7 +112,8 @@ export function missileModifiers(modifiers,{kind,penalty=0,bonus=0,ruleset=CLASS
 }
 // One phase of flight from `from` toward `to` (points in inches). Arrived when the target is within one phase's
 // flight; otherwise the new position.
-export function missileStep(from,to,speed=MISSILE_SPEED,{ruleset=CLASSIC_RULESET,heading=0,controlled=true,phasesFlown=0,distanceFlown=0}={}) {
+export function missileStep(from,to,speed,{ruleset=CLASSIC_RULESET,heading=0,controlled=true,phasesFlown=0,distanceFlown=0}={}) {
+  const stepSpeed=speed===undefined?missileSpeed({ruleset}):finite(speed,"Missile speed",{min:0});
   if(isDeluxeRuleset(ruleset)) {
     finite(from?.x,"Missile X");
     finite(from?.y,"Missile Y");
@@ -124,17 +125,17 @@ export function missileStep(from,to,speed=MISSILE_SPEED,{ruleset=CLASSIC_RULESET
       finite(to.x,"Target X");
       finite(to.y,"Target Y");
       const dx=to.x-from.x,dy=to.y-from.y,distance=Math.hypot(dx,dy);
-      if(distance<=DELUXE_MISSILE_SPEED+1e-8) {
+      if(distance<=stepSpeed+1e-8) {
         return {arrived:true,controlled:true,distance,x:from.x,y:from.y,impact:{x:to.x,y:to.y},phasesFlown:nextPhases,distanceFlown:distanceFlown+distance,spent};
       }
-      return {arrived:false,controlled:true,distance,x:from.x+(dx/distance)*DELUXE_MISSILE_SPEED,y:from.y+(dy/distance)*DELUXE_MISSILE_SPEED,phasesFlown:nextPhases,distanceFlown:distanceFlown+DELUXE_MISSILE_SPEED,spent};
+      return {arrived:false,controlled:true,distance,x:from.x+(dx/distance)*stepSpeed,y:from.y+(dy/distance)*stepSpeed,phasesFlown:nextPhases,distanceFlown:distanceFlown+stepSpeed,spent};
     }
     const rad=(heading*Math.PI)/180;
-    return {arrived:false,controlled:false,distance:DELUXE_MISSILE_SPEED,x:from.x+Math.sin(rad)*DELUXE_MISSILE_SPEED,y:from.y-Math.cos(rad)*DELUXE_MISSILE_SPEED,phasesFlown:nextPhases,distanceFlown:distanceFlown+DELUXE_MISSILE_SPEED,spent};
+    return {arrived:false,controlled:false,distance:stepSpeed,x:from.x+Math.sin(rad)*stepSpeed,y:from.y-Math.cos(rad)*stepSpeed,phasesFlown:nextPhases,distanceFlown:distanceFlown+stepSpeed,spent};
   }
   const dx=to.x-from.x,dy=to.y-from.y,distance=Math.hypot(dx,dy);
-  if(distance<=speed)return {arrived:true,distance,x:from.x,y:from.y};
-  return {arrived:false,distance,x:from.x+dx/distance*speed,y:from.y+dy/distance*speed};
+  if(distance<=stepSpeed)return {arrived:true,distance,x:from.x,y:from.y};
+  return {arrived:false,distance,x:from.x+dx/distance*stepSpeed,y:from.y+dy/distance*stepSpeed};
 }
 // Whether a missile that has flown this many phases is out of fuel.
 export const missileSpent=(flown,{ruleset=CLASSIC_RULESET}={})=>finite(flown,"Phases flown",{min:0,integer:true})>=missileMaxPhases({ruleset});
