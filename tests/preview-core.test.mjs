@@ -1,0 +1,509 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Focused behavioral tests for the viewer-safe preview core (issue #870, spec §3.5).
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {
+  EXPLORATORY_PREVIEW_BADGE,
+  HIDDEN_PARTICIPANT_ORDER_MESSAGE,
+  PREVIEW_MISMATCH_PUBLIC_MESSAGE,
+  PREVIEW_UNAVAILABLE_PUBLIC_MESSAGE,
+  NON_GM_DRAG_GUARD_MESSAGE,
+  PREVIEW_DEBOUNCE_MS,
+  PREVIEW_DIRTY_KEY_FIELDS,
+  isTokenVisibleToViewer,
+  filterVisibleTokens,
+  isDrawingVisibleToViewer,
+  filterVisibleDrawings,
+  isRegionVisibleToViewer,
+  filterVisibleRegions,
+  filterVisibleRoadZones,
+  filterVisibleMovementObstacles,
+  filterVisiblePushes,
+  filterVisibleParticipants,
+  filterPreviewSnapshot,
+  formatPreviewPublicMessage,
+  isExploratoryPreview,
+  runViewerSafePreview,
+  previewDirtyKey,
+  PreviewScheduler,
+  createPreviewScheduler,
+  shouldGuardNonGmTokenDrag,
+  guardPreMoveToken,
+  guardPreUpdateTokenRotation,
+  registerNonGmTokenDragGuard,
+  computeBoundaryGeometryRevision
+} from "../module/sheets/preview-core.mjs";
+import {MovePlanRejection} from "../module/rules/move-plan.mjs";
+import {reasonedError} from "../module/services/gm-notice.mjs";
+
+const GM={id:"gm1",isGM:true};
+const PLAYER={id:"p1",isGM:false};
+
+function makeRegionDoc({id,name,hidden=false,visibility=0,ownership={},observer=false}={}) {
+  const source={id,name,hidden,visibility,ownership};
+  return {
+    id,
+    name,
+    hidden,
+    toObject:()=>({...source,ownership:{...ownership}}),
+    testUserPermission:(_user,level)=>level==="OBSERVER"&&observer
+  };
+}
+
+function minimalMoveSnapshot(overrides={}) {
+  return {
+    speed:30,
+    body:"compact",
+    phase:1,
+    stamp:1,
+    local:{phase:"1:1",spent:0,maneuvered:false,maneuver:0},
+    geometry:{scale:60,length:1,width:0.5,pose:{x:5,y:5,rotation:0}},
+    conditions:{},
+    items:[],
+    participants:[],
+    obstacles:[],
+    zones:[],
+    terrainRegions:[],
+    ...overrides
+  };
+}
+
+test("gather-time filtering removes hidden Tokens, Drawings, road zones, Regions (honoring availableTo), movement obstacles, pushes, and participants for non-GMs",()=>{
+  const visibleToken={id:"t1",uuid:"Scene.s1.Token.t1",name:"Roadster",hidden:false,x:100,y:200};
+  const hiddenToken={id:"t2",uuid:"Scene.s1.Token.t2",name:"Ambush Van",hidden:true,x:350,y:420};
+  assert.equal(isTokenVisibleToViewer(visibleToken,PLAYER),true);
+  assert.equal(isTokenVisibleToViewer(hiddenToken,PLAYER),false);
+  assert.equal(isTokenVisibleToViewer(hiddenToken,GM),true);
+  assert.deepEqual(filterVisibleTokens([visibleToken,hiddenToken],PLAYER),[visibleToken]);
+  assert.equal(filterVisibleTokens([visibleToken,hiddenToken],GM).length,2);
+
+  const visibleDrawing={id:"d1",name:"Oil Slick",hidden:false,x:120,y:180};
+  const hiddenDrawing={id:"d2",name:"Secret Minefield",hidden:true,x:360,y:440};
+  assert.equal(isDrawingVisibleToViewer(visibleDrawing,PLAYER),true);
+  assert.equal(isDrawingVisibleToViewer(hiddenDrawing,PLAYER),false);
+  assert.deepEqual(filterVisibleDrawings([visibleDrawing,hiddenDrawing],PLAYER),[visibleDrawing]);
+
+  const zones=[
+    {drawing:visibleDrawing,data:{kind:"oil"},pose:{x:2,y:3,rotation:0},length:1,width:1},
+    {drawing:hiddenDrawing,data:{kind:"mine"},pose:{x:6,y:7,rotation:0},length:1,width:1},
+    {kind:"spikes",hidden:true,pose:{x:9,y:9,rotation:0},length:0.5,width:0.5}
+  ];
+  const playerZones=filterVisibleRoadZones(zones,PLAYER);
+  assert.equal(playerZones.length,1);
+  assert.equal(playerZones[0].data.kind,"oil");
+  assert.equal(filterVisibleRoadZones(zones,GM).length,3);
+
+  // Region visibility honors module/services/obstacle-carrying.mjs availableTo().
+  const publicRegion=makeRegionDoc({id:"r1",name:"Crate",visibility:0});
+  const hiddenRegion=makeRegionDoc({id:"r2",name:"Hidden Trap",hidden:true});
+  const gmOnlyRegion=makeRegionDoc({id:"r3",name:"GM Only Wall",visibility:1});
+  const restrictedRegion=makeRegionDoc({id:"r4",name:"Denied Crate",ownership:{p1:0}});
+  const observerOnlyHidden=makeRegionDoc({id:"r5",name:"Observer Only",visibility:3,observer:false});
+  const observerOnlyAllowed=makeRegionDoc({id:"r6",name:"Observed Crate",visibility:3,observer:true});
+  const regions=[publicRegion,hiddenRegion,gmOnlyRegion,restrictedRegion,observerOnlyHidden,observerOnlyAllowed];
+  assert.deepEqual(filterVisibleRegions(regions,PLAYER).map(r=>r.id),["r1","r6"]);
+  assert.equal(filterVisibleRegions(regions,GM).length,6);
+  // Plain region snapshot (without toObject) applies identical rules.
+  assert.equal(isRegionVisibleToViewer({id:"rp1",hidden:false,visibility:3,ownership:{p1:2}},PLAYER),true);
+  assert.equal(isRegionVisibleToViewer({id:"rp2",hidden:false,visibility:3,ownership:{p1:1}},PLAYER),false);
+
+  const tokenIndex=new Map([[visibleToken.uuid,visibleToken],[hiddenToken.uuid,hiddenToken]]);
+  const obstacles=[
+    {document:visibleToken,name:"Roadster",pose:{x:2,y:2,rotation:0},length:1,width:0.5},
+    {document:hiddenToken,name:"Ambush Van",pose:{x:6,y:7,rotation:0},length:1,width:0.5},
+    {tokenUuid:hiddenToken.uuid,name:"Ambush Proxy",pose:{x:8,y:8,rotation:0},length:1,width:0.5},
+    {region:gmOnlyRegion,name:"GM Only Wall",pose:{x:4,y:4,rotation:0},length:1,width:1}
+  ];
+  const playerObstacles=filterVisibleMovementObstacles(obstacles,PLAYER,{tokenByUuid:id=>tokenIndex.get(id)});
+  assert.equal(playerObstacles.length,1);
+  assert.equal(playerObstacles[0].name,"Roadster");
+  assert.equal(filterVisibleMovementObstacles(obstacles,GM,{tokenByUuid:id=>tokenIndex.get(id)}).length,4);
+
+  const pushes=[
+    {token:visibleToken.uuid,end:{x:2.5,y:2,rotation:0},path:[]},
+    {token:hiddenToken.uuid,end:{x:6.5,y:7,rotation:0},path:[]}
+  ];
+  assert.deepEqual(filterVisiblePushes(pushes,PLAYER,{tokenByUuid:id=>tokenIndex.get(id)}).map(p=>p.token),[visibleToken.uuid]);
+
+  const participants=[
+    {uuid:"Actor.a",name:"Roadster",speed:30,onFoot:false,remaining:1,token:visibleToken},
+    {uuid:"Actor.b",name:"Ambush Van",speed:60,onFoot:false,remaining:2,token:hiddenToken},
+    {uuid:"Actor.c",name:"Hidden Sniper",speed:5,onFoot:true,remaining:0.25,hidden:true}
+  ];
+  const playerParticipants=filterVisibleParticipants(participants,PLAYER);
+  assert.equal(playerParticipants.length,1);
+  assert.equal(playerParticipants[0].name,"Roadster");
+  assert.equal(filterVisibleParticipants(participants,GM).length,3);
+
+  // Combined snapshot filter leaks zero hidden names, counts, or coordinates for non-GMs.
+  const filtered=filterPreviewSnapshot({
+    tokens:[visibleToken,hiddenToken],
+    drawings:[visibleDrawing,hiddenDrawing],
+    zones,
+    terrainRegions:regions,
+    obstacles,
+    participants,
+    pushes,
+    hazards:[
+      {kind:"field",name:"Oil Slick",x:2,y:3,drawing:visibleDrawing},
+      {kind:"field",name:"Secret Minefield",x:6,y:7,drawing:hiddenDrawing},
+      {kind:"pedestrian",name:"Hidden Sniper",x:9.5,y:10.5,pedestrian:{hidden:true}}
+    ]
+  },PLAYER,{tokenByUuid:id=>tokenIndex.get(id)});
+  const serialized=JSON.stringify(filtered);
+  for(const leaked of ["Ambush Van","Ambush Proxy","Secret Minefield","Hidden Trap","GM Only Wall","Hidden Sniper","350","420","360","440","9.5","10.5"]) {
+    assert.equal(serialized.includes(leaked),false,`non-GM snapshot must not leak ${leaked}`);
+  }
+  assert.equal(filtered.tokens.length,1);
+  assert.equal(filtered.drawings.length,1);
+  assert.equal(filtered.zones.length,1);
+  assert.equal(filtered.terrainRegions.length,2);
+  assert.equal(filtered.obstacles.length,1);
+  assert.equal(filtered.participants.length,1);
+  assert.equal(filtered.pushes.length,1);
+  assert.equal(filtered.hazards.length,1);
+});
+
+test("exploratory preview mode returns the exact non-committable badge when participants: [] and never calls raw previewMove for non-GMs",()=>{
+  assert.equal(EXPLORATORY_PREVIEW_BADGE,"Exploratory preview — not your turn (cannot commit)");
+  assert.equal(isExploratoryPreview({snapshot:{participants:[]}}),true);
+  assert.equal(isExploratoryPreview({snapshot:{participants:[{name:"Rival"}]},exploratory:true}),true);
+  assert.equal(isExploratoryPreview({snapshot:{participants:[]},exploratory:false}),false);
+
+  let rawCalls=0;
+  const rawPreviewMove=()=>{rawCalls++;return {raw:true};};
+
+  const exploratoryResult=runViewerSafePreview({
+    snapshot:minimalMoveSnapshot({participants:[]}),
+    payload:{kind:"straight",distance:1},
+    viewer:PLAYER,
+    rawPreviewMove,
+    useRawPreviewMove:true
+  });
+  assert.equal(rawCalls,0,"non-GM viewer must never invoke rawPreviewMove");
+  assert.equal(exploratoryResult.ok,true);
+  assert.equal(exploratoryResult.status,"ready");
+  assert.equal(exploratoryResult.exploratory,true);
+  assert.equal(exploratoryResult.committable,false);
+  assert.equal(exploratoryResult.badge,EXPLORATORY_PREVIEW_BADGE);
+  assert.equal(exploratoryResult.label,EXPLORATORY_PREVIEW_BADGE);
+  assert.equal(exploratoryResult.plan.spent.spent,1);
+
+  // Explicit exploratory: true overrides a faster visible mover so the player can preview without committing.
+  const outOfTurnExploratory=runViewerSafePreview({
+    snapshot:minimalMoveSnapshot({
+      participants:[{name:"Faster Rival",speed:60,onFoot:false,remaining:2}]
+    }),
+    payload:{kind:"straight",distance:1},
+    viewer:PLAYER,
+    exploratory:true
+  });
+  assert.equal(outOfTurnExploratory.ok,true);
+  assert.equal(outOfTurnExploratory.exploratory,true);
+  assert.equal(outOfTurnExploratory.committable,false);
+  assert.equal(outOfTurnExploratory.badge,EXPLORATORY_PREVIEW_BADGE);
+  assert.deepEqual(outOfTurnExploratory.snapshot.participants,[]);
+
+  // Normal committable turn preview (non-empty slower participant list).
+  const committableResult=runViewerSafePreview({
+    snapshot:minimalMoveSnapshot({
+      participants:[{name:"Slower Rival",speed:15,onFoot:false,remaining:1}]
+    }),
+    payload:{kind:"straight",distance:1},
+    viewer:PLAYER
+  });
+  assert.equal(committableResult.ok,true);
+  assert.equal(committableResult.exploratory,false);
+  assert.equal(committableResult.committable,true);
+  assert.equal(committableResult.badge,"");
+
+  // GM may opt into injected rawPreviewMove when explicitly requested.
+  const gmRaw=runViewerSafePreview({
+    snapshot:minimalMoveSnapshot({participants:[]}),
+    payload:{kind:"straight",distance:1},
+    viewer:GM,
+    rawPreviewMove,
+    useRawPreviewMove:true
+  });
+  assert.equal(rawCalls,1);
+  assert.equal(gmRaw.ok,true);
+});
+
+test("neutral publicMessage helper never leaks private GM diagnostics, hidden names, or mismatch details to players",()=>{
+  const secret="Token.hiddenSniper (Hidden Sniper) at x=420 failed permission check";
+  assert.equal(
+    formatPreviewPublicMessage(Object.assign(new Error(secret),{code:"gm-mismatch"})),
+    PREVIEW_MISMATCH_PUBLIC_MESSAGE
+  );
+  assert.equal(
+    formatPreviewPublicMessage(new Error(secret),{kind:"gm-mismatch"}),
+    PREVIEW_MISMATCH_PUBLIC_MESSAGE
+  );
+  assert.equal(
+    formatPreviewPublicMessage(new Error(secret)),
+    PREVIEW_UNAVAILABLE_PUBLIC_MESSAGE
+  );
+  assert.equal(
+    formatPreviewPublicMessage(new MovePlanRejection("movement-order","Hidden Sniper must move first.")),
+    HIDDEN_PARTICIPANT_ORDER_MESSAGE
+  );
+  assert.equal(
+    formatPreviewPublicMessage(new MovePlanRejection("movement-contact","Movement contacts Secret Van; resolve the collision instead.")),
+    "Movement contacts another counter. Resolve the collision first."
+  );
+  // Explicit reasonedError publicMessage is preserved without exposing its private cause.
+  const reasoned=reasonedError(new Error(secret),reason=>`Preview stopped (${reason}).`);
+  assert.equal(formatPreviewPublicMessage(reasoned),"Preview stopped (the GM has the reason).");
+  // Safe pure rule rejection from viewer-filtered snapshot is preserved.
+  assert.equal(
+    formatPreviewPublicMessage(new MovePlanRejection("water-maneuver","Water caps maneuvers at D3.")),
+    "Water caps maneuvers at D3."
+  );
+
+  // End-to-end rejection through runViewerSafePreview strips gmDiagnostic for non-GMs.
+  const rejected=runViewerSafePreview({
+    snapshot:minimalMoveSnapshot({participants:[{name:"Rival",speed:15,onFoot:false,remaining:1}]}),
+    payload:{kind:"straight",distance:1},
+    viewer:PLAYER,
+    planMove:()=>{throw Object.assign(new Error(secret),{code:"gm-mismatch"});}
+  });
+  assert.equal(rejected.ok,false);
+  assert.equal(rejected.status,"rejected");
+  assert.equal(rejected.committable,false);
+  assert.equal(rejected.publicMessage,PREVIEW_MISMATCH_PUBLIC_MESSAGE);
+  assert.equal("gmDiagnostic" in rejected,false);
+  assert.equal(JSON.stringify(rejected).includes("Hidden Sniper"),false);
+
+  const gmRejected=runViewerSafePreview({
+    snapshot:minimalMoveSnapshot({participants:[{name:"Rival",speed:15,onFoot:false,remaining:1}]}),
+    payload:{kind:"straight",distance:1},
+    viewer:GM,
+    planMove:()=>{throw Object.assign(new Error(secret),{code:"gm-mismatch"});}
+  });
+  assert.equal(gmRejected.publicMessage,PREVIEW_MISMATCH_PUBLIC_MESSAGE);
+  assert.match(gmRejected.gmDiagnostic,/Hidden Sniper/);
+});
+
+test("dirty-key rAF coalescing scheduler replans on stationary pointer changes, coalesces rapid updates, supports 150 ms debounce, and cleans up on cancel/dispose",()=>{
+  assert.deepEqual(PREVIEW_DIRTY_KEY_FIELDS,[
+    "pointerX",
+    "pointerY",
+    "snapshotRevision",
+    "actionInputsKey",
+    "actingTokenUuid",
+    "phaseKey",
+    "viewerEligibility"
+  ]);
+  assert.equal(PREVIEW_DEBOUNCE_MS,150);
+
+  let nextRafId=1,nextTimerId=1;
+  const rafQueue=new Map(),timerQueue=new Map();
+  const canceledRafs=[],clearedTimers=[],replans=[];
+  const scheduler=createPreviewScheduler({
+    onReplan:(inputs,key)=>replans.push({inputs,key}),
+    raf:cb=>{const id=nextRafId++;rafQueue.set(id,cb);return id;},
+    cancelRaf:id=>{canceledRafs.push(id);rafQueue.delete(id);},
+    setTimer:(cb,delay)=>{const id=nextTimerId++;timerQueue.set(id,{cb,delay});return id;},
+    clearTimer:id=>{clearedTimers.push(id);timerQueue.delete(id);},
+    doc:{hidden:false}
+  });
+  assert.ok(scheduler instanceof PreviewScheduler);
+
+  const base={
+    pointerX:120,
+    pointerY:240,
+    snapshotRevision:1,
+    actionInputsKey:"straight:1",
+    actingTokenUuid:"Scene.s1.Token.a",
+    phaseKey:"1:1",
+    viewerEligibility:"turn"
+  };
+
+  // Coalesce multiple updates within one frame into a single rAF replan with latest inputs.
+  assert.equal(scheduler.schedule(base),true);
+  assert.equal(scheduler.schedule({...base,pointerX:135}),true);
+  assert.equal(rafQueue.size,1);
+  for(const [id,cb] of [...rafQueue]){rafQueue.delete(id);cb();}
+  assert.equal(replans.length,1);
+  assert.equal(replans[0].inputs.pointerX,135);
+
+  // Identical dirty key does not schedule a redundant rAF.
+  assert.equal(scheduler.schedule({...base,pointerX:135}),false);
+  assert.equal(rafQueue.size,0);
+
+  // Stationary pointer (same pointerX/pointerY) still replans on next rAF when any non-pointer key changes.
+  for(const patch of [
+    {snapshotRevision:2},
+    {actionInputsKey:"bend:30:1"},
+    {actingTokenUuid:"Scene.s1.Token.b"},
+    {phaseKey:"1:2"},
+    {viewerEligibility:"exploratory"}
+  ]) {
+    const before=replans.length;
+    const current={...replans.at(-1).inputs,...patch};
+    assert.notEqual(previewDirtyKey(current),scheduler.lastKey);
+    assert.equal(scheduler.schedule(current),true);
+    assert.equal(rafQueue.size,1);
+    for(const [id,cb] of [...rafQueue]){rafQueue.delete(id);cb();}
+    assert.equal(replans.length,before+1);
+    assert.equal(replans.at(-1).inputs.pointerX,135);
+    assert.equal(replans.at(-1).inputs.pointerY,240);
+  }
+
+  // 150 ms debounce coalesces rapid calls and triggers rAF when the timer fires.
+  const debouncedA={...replans.at(-1).inputs,actionInputsKey:"bend:45:1"};
+  const debouncedB={...replans.at(-1).inputs,actionInputsKey:"bend:60:1"};
+  assert.equal(scheduler.scheduleDebounced(debouncedA),true);
+  assert.equal(timerQueue.size,1);
+  const firstTimerId=[...timerQueue.keys()][0];
+  assert.equal(timerQueue.get(firstTimerId).delay,150);
+  assert.equal(scheduler.scheduleDebounced(debouncedB),true);
+  assert.deepEqual(clearedTimers,[firstTimerId]);
+  assert.equal(timerQueue.size,1);
+  const secondTimerId=[...timerQueue.keys()][0];
+  const {cb:fireTimer}=timerQueue.get(secondTimerId);
+  timerQueue.delete(secondTimerId);
+  fireTimer();
+  assert.equal(rafQueue.size,1);
+  for(const [id,cb] of [...rafQueue]){rafQueue.delete(id);cb();}
+  assert.equal(replans.at(-1).inputs.actionInputsKey,"bend:60:1");
+
+  // cancel() cleanly cancels pending timer AND pending rAF without firing onReplan.
+  const countBeforeCancel=replans.length;
+  scheduler.scheduleDebounced({...debouncedB,actionInputsKey:"swerve:1"});
+  assert.equal(scheduler.hasTimer,true);
+  const timerToCancel=[...timerQueue.keys()][0];
+  scheduler.cancel();
+  assert.equal(scheduler.pending,false);
+  assert.ok(clearedTimers.includes(timerToCancel));
+  assert.equal(timerQueue.size,0);
+
+  scheduler.schedule({...debouncedB,actionInputsKey:"drift:1"});
+  assert.equal(scheduler.hasRaf,true);
+  const rafToCancel=[...rafQueue.keys()][0];
+  scheduler.cancel();
+  assert.equal(scheduler.pending,false);
+  assert.ok(canceledRafs.includes(rafToCancel));
+  assert.equal(rafQueue.size,0);
+  assert.equal(replans.length,countBeforeCancel);
+
+  // dispose() cancels pending work and permanently prevents future scheduling.
+  scheduler.scheduleDebounced({...debouncedB,actionInputsKey:"pivot:15"});
+  scheduler.dispose();
+  assert.equal(scheduler.disposed,true);
+  assert.equal(scheduler.pending,false);
+  assert.equal(timerQueue.size,0);
+  assert.equal(rafQueue.size,0);
+  assert.equal(scheduler.schedule({...debouncedB,actionInputsKey:"straight:2"}),false);
+  assert.equal(replans.length,countBeforeCancel);
+});
+
+test("client-side non-GM preMoveToken and preUpdateToken rotation accident guard blocks non-GM drags/rotations and respects GM, inactive encounter, noHook, and dispose",()=>{
+  const activeState={active:true,scene:"scene-1",participants:["Actor.car1"]};
+  const inactiveState={active:false,scene:"scene-1",participants:["Actor.car1"]};
+  const participantToken={id:"tok1",rotation:0,parent:{id:"scene-1"},actor:{uuid:"Actor.car1"}};
+  const bystanderToken={id:"tok2",rotation:0,parent:{id:"scene-1"},actor:{uuid:"Actor.other"}};
+  const otherSceneToken={id:"tok3",rotation:0,parent:{id:"scene-2"},actor:{uuid:"Actor.car1"}};
+
+  const notices=[];
+  const notify=(message,meta)=>notices.push({message,meta});
+
+  assert.equal(shouldGuardNonGmTokenDrag({token:participantToken,state:activeState,user:PLAYER}),true);
+  assert.equal(shouldGuardNonGmTokenDrag({token:participantToken,state:activeState,user:GM}),false);
+  assert.equal(shouldGuardNonGmTokenDrag({token:participantToken,state:inactiveState,user:PLAYER}),false);
+  assert.equal(shouldGuardNonGmTokenDrag({token:participantToken,state:activeState,user:PLAYER,options:{noHook:true}}),false);
+  assert.equal(shouldGuardNonGmTokenDrag({token:bystanderToken,state:activeState,user:PLAYER}),false);
+  assert.equal(shouldGuardNonGmTokenDrag({token:otherSceneToken,state:activeState,user:PLAYER}),false);
+
+  // preMoveToken returns false for non-GM participant during active encounter.
+  assert.equal(guardPreMoveToken(participantToken,{},{},PLAYER,{state:activeState,notify}),false);
+  assert.equal(notices.at(-1).message,NON_GM_DRAG_GUARD_MESSAGE);
+  assert.equal(notices.at(-1).meta.hook,"preMoveToken");
+  // Allowed for GM, inactive encounter, and noHook bypass.
+  assert.equal(guardPreMoveToken(participantToken,{},{},GM,{state:activeState,notify}),undefined);
+  assert.equal(guardPreMoveToken(participantToken,{},{},PLAYER,{state:inactiveState,notify}),undefined);
+  assert.equal(guardPreMoveToken(participantToken,{},{noHook:true},PLAYER,{state:activeState,notify}),undefined);
+
+  // preUpdateToken rejects rotation changes for non-GM, allows non-rotation updates and unchanged rotation.
+  assert.equal(guardPreUpdateTokenRotation(participantToken,{rotation:45},{},PLAYER.id,{state:activeState,user:PLAYER,notify}),false);
+  assert.equal(notices.at(-1).meta.hook,"preUpdateToken");
+  assert.equal(guardPreUpdateTokenRotation(participantToken,{rotation:0},{},PLAYER.id,{state:activeState,user:PLAYER,notify}),undefined);
+  assert.equal(guardPreUpdateTokenRotation(participantToken,{name:"Renamed"},{},PLAYER.id,{state:activeState,user:PLAYER,notify}),undefined);
+  assert.equal(guardPreUpdateTokenRotation(participantToken,{rotation:45},{},GM.id,{state:activeState,user:GM,notify}),undefined);
+  assert.equal(guardPreUpdateTokenRotation(participantToken,{rotation:45},{noHook:true},PLAYER.id,{state:activeState,user:PLAYER,notify}),undefined);
+
+  // Hook registration and clean disposal.
+  const registered=new Map();
+  let seq=1;
+  const hooks={
+    on(event,fn){const id=seq++;registered.set(id,{event,fn});return id;},
+    off(event,id){if(registered.get(id)?.event===event)registered.delete(id);}
+  };
+  const guard=registerNonGmTokenDragGuard({hooks,getEncounter:()=>activeState,getUser:()=>PLAYER,notify});
+  assert.equal(guard.active,true);
+  assert.equal(registered.size,2);
+  const moveEntry=[...registered.values()].find(entry=>entry.event==="preMoveToken");
+  const updateEntry=[...registered.values()].find(entry=>entry.event==="preUpdateToken");
+  assert.equal(moveEntry.fn(participantToken,{},{},PLAYER),false);
+  assert.equal(updateEntry.fn(participantToken,{rotation:90},{},PLAYER.id),false);
+  guard.dispose();
+  guard.dispose();
+  assert.equal(guard.active,false);
+  assert.equal(registered.size,0);
+});
+
+test("computeBoundaryGeometryRevision is deterministic and sensitive to token order, poses, dimensions, elevations, levels, phase, encounterId, and sceneId",()=>{
+  const tokenA={
+    uuid:"Scene.s1.Token.a",
+    pose:{x:4.5,y:8.25,rotation:0},
+    length:1,
+    width:0.5,
+    elevation:0,
+    level:"ground",
+    levels:new Set(["l2","l1"])
+  };
+  const tokenB={
+    uuid:"Scene.s1.Token.b",
+    pose:{x:5.25,y:8.25,rotation:90},
+    length:1,
+    width:0.5,
+    elevation:0,
+    level:"ground",
+    levels:["l1","l2"]
+  };
+  const base={encounterId:"enc-1",sceneId:"scene-1",phase:"2:3",tokenA,tokenB};
+  const revBase=computeBoundaryGeometryRevision(base);
+  assert.match(revBase,/^bgv1:/);
+
+  // Identical semantics (different key order, tokens array, 360 vs 0, Set vs Array levels, {turn, phase}) match exactly.
+  const revEquivalent=computeBoundaryGeometryRevision({
+    phase:{turn:2,phase:3},
+    sceneId:"scene-1",
+    encounterId:"enc-1",
+    tokens:[
+      {levels:["l1","l2"],level:"ground",elevation:-0,width:0.5,length:1,pose:{rotation:360,y:8.25,x:4.5},uuid:"Scene.s1.Token.a"},
+      {uuid:"Scene.s1.Token.b",x:5.25,y:8.25,rotation:-270,length:1,width:0.5,level:"ground",levels:new Set(["l2","l1"])}
+    ]
+  });
+  assert.equal(revEquivalent,revBase);
+
+  // Sensitivity checks: every single geometry or identity change alters the revision.
+  const mutations=[
+    ["token order swapped",{...base,tokenA:tokenB,tokenB:tokenA}],
+    ["tokenA x changed",{...base,tokenA:{...tokenA,pose:{...tokenA.pose,x:4.51}}}],
+    ["tokenA y changed",{...base,tokenA:{...tokenA,pose:{...tokenA.pose,y:8.26}}}],
+    ["tokenA rotation changed",{...base,tokenA:{...tokenA,pose:{...tokenA.pose,rotation:15}}}],
+    ["tokenB length changed",{...base,tokenB:{...tokenB,length:2}}],
+    ["tokenB width changed",{...base,tokenB:{...tokenB,width:0.75}}],
+    ["tokenB height changed",{...base,tokenB:{...tokenB,height:1.5}}],
+    ["tokenA elevation changed",{...base,tokenA:{...tokenA,elevation:15}}],
+    ["tokenA level changed",{...base,tokenA:{...tokenA,level:"upper"}}],
+    ["tokenA levels set changed",{...base,tokenA:{...tokenA,levels:["l1"]}}],
+    ["phase changed",{...base,phase:"2:4"}],
+    ["encounterId changed",{...base,encounterId:"enc-2"}],
+    ["sceneId changed",{...base,sceneId:"scene-2"}]
+  ];
+  for(const [label,variant] of mutations) {
+    assert.notEqual(computeBoundaryGeometryRevision(variant),revBase,`expected different revision for: ${label}`);
+  }
+});

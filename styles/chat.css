@@ -17,8 +17,8 @@
 .ballistic-asphalt .ba-card__timing { margin-top: 0.35rem; font-size: 0.85rem; color: var(--ba-text-muted); font-variant-numeric: tabular-nums; }
 .ballistic-asphalt.ba-card summary { cursor: pointer; min-height: 2.75rem; padding-block: 0.5rem; color: var(--ba-chat-text); scroll-margin-block: 8px; transition: none; }
 .ballistic-asphalt.ba-card summary:focus-visible { outline: 3px solid #faf2de; outline-offset: 3px; box-shadow: 0 0 0 3px #202936; }
-.ballistic-asphalt .ba-card__provenance { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 0.5rem; margin: 0.5rem 0 0; padding: 0.4rem 0.5rem; background: var(--ba-surface-inset); color: var(--ba-text-primary); border: 1px solid var(--ba-border-subtle); border-radius: 4px; overflow-wrap: anywhere; }
+.ballistic-asphalt .ba-card__provenance { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 0.5rem; margin: 0.5rem 0 0; padding-block: 0.45rem; padding-inline: 0.55rem; background: var(--ba-surface-inset); color: var(--ba-text-primary); border: 1px solid var(--ba-chat-border); border-radius: 4px; overflow-wrap: anywhere; }
 .ballistic-asphalt .ba-card__provenance dt { color: var(--ba-text-muted); font-weight: bold; }
-.ballistic-asphalt .ba-card__provenance dd { margin: 0; color: var(--ba-text-primary); }
+.ballistic-asphalt .ba-card__provenance dd { margin: 0; min-width: 0; color: var(--ba-text-primary); overflow-wrap: anywhere; }
 /* A refusal carries its own opaque surface and edge so it stays readable on any chat theme; long identifiers wrap. */
 .ballistic-asphalt > p.ba-error { color: var(--ba-error-text); background: var(--ba-error-bg); border-inline-start: 3px solid var(--ba-error-edge); padding: 0.4rem 0.5rem; margin: 0; overflow-wrap: anywhere; }

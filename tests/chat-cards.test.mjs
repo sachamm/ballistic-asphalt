@@ -3,7 +3,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {CARD_CATEGORIES,CARD_VARIANTS,WORKSHOP_CARD_ACTIONS,cardVariant,cardTiming,refusalText,escapeCardText,pendingCard,resultCard,refusalCard,workshopChangesCard,fightSummaryCard} from "../module/services/chat-cards.mjs";
+import {CARD_CATEGORIES,CARD_VARIANTS,WORKSHOP_CARD_ACTIONS,cardVariant,cardTiming,refusalText,escapeCardText,pendingCard,resultCard,refusalCard,provenanceMarkup,workshopChangesCard,fightSummaryCard} from "../module/services/chat-cards.mjs";
 import {reasonedError,amendError} from "../module/services/gm-notice.mjs";
 import {closeInterruptedCommands,INTERRUPTED_TEXT} from "../module/services/stranded-commands.mjs";
 
@@ -157,4 +157,85 @@ test("fightSummaryCard builds a non-intrusive escaped GM summary link without le
   assert.doesNotMatch(escaped,/<img|onclick="/);
   assert.ok(escaped.includes("&quot;"));
   assert.match(fightSummaryCard("duel-2"),/Fight ended\. Awards are ready for GM review\./);
+});
+
+test("resultCard renders HTML-escaped override provenance lists when present and omits them when empty or absent",()=>{
+  // Absent, null, empty array, or entries without mapValue/usedValue omit the provenance list completely.
+  for(const empty of [undefined,null,[],{},{reason:"no override"},{gmNotice:"secret"}]) {
+    assert.equal(provenanceMarkup(empty),"");
+    assert.doesNotMatch(resultCard("Done.",{action:"collision",provenance:empty}),/ba-card__provenance|<dl/);
+    assert.doesNotMatch(resultCard({summary:"Done.",provenance:empty},{action:"collision"}),/ba-card__provenance|<dl/);
+  }
+
+  // Structured report provenance field renders the exact <dl class="ba-card__provenance"> shape before the attack timing footer.
+  const structuredCard=resultCard({
+    summary:"Roadster fires at Coupe: hit.",
+    details:["Base to-hit 7."],
+    timing:"Turn 2, phase 3",
+    provenance:[{mapValue:"0",usedValue:"-2",reason:"Smoke cleared between counters",gmNotice:"GM-only note",cause:new Error("secret stack"),reconcileNotes:["Hidden Walker"]}]
+  },{action:"attack"});
+  assert.equal(
+    structuredCard,
+    article(
+      "attack",
+      "Attack",
+      '<p class="ba-card__summary">Roadster fires at Coupe: hit.</p>'
+      +'<details><summary data-keyboard-focus="true">Details</summary><p>Base to-hit 7.</p></details>'
+      +'<dl class="ba-card__provenance"><dt>Map said</dt><dd>0</dd><dt>Used</dt><dd>-2</dd><dt>Reason</dt><dd>Smoke cleared between counters</dd></dl>'
+      +'<footer class="ba-card__timing">Turn 2, phase 3</footer>'
+    )
+  );
+  assert.doesNotMatch(structuredCard,/GM-only note|secret stack|Hidden Walker/);
+
+  // Option provenance works on plain reports too, supports multiple entries, and falls back to "Not stated" when reason is omitted.
+  const optionCard=resultCard("Collision resolved.",{
+    action:"collision",
+    provenance:[
+      {mapValue:"T-bone",usedValue:"Sideswipe",reason:"Defender chose sideswipe on arc border"},
+      {mapValue:"front",usedValue:"left"}
+    ]
+  });
+  assert.equal(
+    optionCard,
+    article(
+      "collision",
+      "Collision",
+      '<p class="ba-card__summary">Collision resolved.</p>'
+      +'<dl class="ba-card__provenance"><dt>Map said</dt><dd>T-bone</dd><dt>Used</dt><dd>Sideswipe</dd><dt>Reason</dt><dd>Defender chose sideswipe on arc border</dd></dl>'
+      +'<dl class="ba-card__provenance"><dt>Map said</dt><dd>front</dd><dt>Used</dt><dd>left</dd><dt>Reason</dt><dd>Not stated</dd></dl>'
+    )
+  );
+
+  // Hostile markup in provenance fields is escaped by both default and custom escapers; non-primitive objects are dropped.
+  const hostile=`<img src=x onerror="alert('x')">&`;
+  const escapedCard=resultCard("Adjusted.",{
+    action:"move",
+    provenance:{mapValue:hostile,usedValue:hostile,reason:hostile}
+  });
+  assert.doesNotMatch(escapedCard,/<img|onerror="|'x'/);
+  assert.ok(escapedCard.includes("&lt;img src=x onerror=&quot;alert(&#39;x&#39;)&quot;&gt;&amp;"));
+  const customEscaped=resultCard("Adjusted.",{
+    action:"move",
+    provenance:{mapValue:"0",usedValue:"+1",reason:"Banked"},
+    escape:text=>`[${text}]`
+  });
+  assert.equal(
+    customEscaped,
+    article(
+      "move",
+      "Movement",
+      '<p class="ba-card__summary">[Adjusted.]</p>'
+      +'<dl class="ba-card__provenance"><dt>Map said</dt><dd>[0]</dd><dt>Used</dt><dd>[+1]</dd><dt>Reason</dt><dd>[Banked]</dd></dl>'
+    )
+  );
+  // Nested Error object in provenance reason must never leak its message.
+  const objectReason=resultCard("Adjusted.",{
+    action:"move",
+    provenance:{mapValue:"0",usedValue:"+1",reason:new Error("private GM failure")}
+  });
+  assert.doesNotMatch(objectReason,/private GM failure/);
+  assert.match(objectReason,/<dt>Reason<\/dt><dd>Not stated<\/dd>/);
+
+  // Refusal cards keep .ballistic-asphalt > p.ba-error unchanged.
+  assert.match(refusalCard("Override refused."),/^<div class="ballistic-asphalt ba-card ba-card--error"><p class="ba-error">Override refused\.<\/p><\/div>$/);
 });

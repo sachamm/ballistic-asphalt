@@ -41,13 +41,44 @@ export const refusalText=failure=>String(failure?.publicMessage??failure?.messag
 const lines=value=>(Array.isArray(value)?value:value===undefined||value===null?[]:[value]).map(line=>String(line)).filter(line=>line!=="");
 const paragraphs=(texts,escape,attributes="")=>texts.map(text=>`<p${attributes}>${escape(text)}</p>`).join("");
 const structured=value=>value!==null&&typeof value==="object"&&!Array.isArray(value)&&Object.hasOwn(value,"summary");
+const provenanceField=value=>value===undefined||value===null||typeof value==="object"?"":String(value).trim();
+
+function normalizeProvenance(value) {
+  const list=Array.isArray(value)?value:(value&&typeof value==="object"?[value]:[]);
+  return list.flatMap(entry=>{
+    if(!entry||typeof entry!=="object"||Array.isArray(entry))return [];
+    const mapValue=provenanceField(entry.mapValue??entry.mapSaid??entry.map);
+    const usedValue=provenanceField(entry.usedValue??entry.used);
+    if(!mapValue&&!usedValue)return [];
+    const reason=provenanceField(entry.reason)||"Not stated";
+    return [{mapValue:mapValue||"None",usedValue:usedValue||"None",reason}];
+  });
+}
+
+// Public override provenance list (<dl class="ba-card__provenance">) rendered
+// on completed encounter cards when a situational override was applied.
+// Allowlists only mapValue, usedValue, and reason so private GM diagnostics
+// are never rendered, and omits markup completely when empty.
+export function provenanceMarkup(provenance,{escape=escapeCardText}={}) {
+  const entries=normalizeProvenance(provenance);
+  if(!entries.length)return "";
+  return entries.map(({mapValue,usedValue,reason})=>
+    `<dl class="ba-card__provenance"><dt>Map said</dt><dd>${escape(mapValue)}</dd><dt>Used</dt><dd>${escape(usedValue)}</dd><dt>Reason</dt><dd>${escape(reason)}</dd></dl>`
+  ).join("");
+}
 
 // A report as its parts. A command's report is a plain string, or a list of lines; either is shown whole as the
-// summary. A caller that has the parts may give {summary, details, timing, variant} instead. Nothing is read out
+// summary. A caller that has the parts may give {summary, details, timing, variant, provenance} instead. Nothing is read out
 // of a report's wording.
 function reportParts(result) {
-  if(!structured(result))return {summary:Array.isArray(result)?lines(result):[String(result)],details:[],timing:"",variant:""};
-  return {summary:lines(result.summary),details:lines(result.details),timing:typeof result.timing==="string"?result.timing:"",variant:typeof result.variant==="string"?result.variant:""};
+  if(!structured(result))return {summary:Array.isArray(result)?lines(result):[String(result)],details:[],timing:"",variant:"",provenance:[]};
+  return {
+    summary:lines(result.summary),
+    details:lines(result.details),
+    timing:typeof result.timing==="string"?result.timing:"",
+    variant:typeof result.variant==="string"?result.variant:"",
+    provenance:normalizeProvenance(result.provenance)
+  };
 }
 
 // A request waiting for the GM's client to resolve it.
@@ -55,13 +86,15 @@ export const pendingCard=(action,{escape=escapeCardText}={})=>`<div class="balli
 
 // A finished report. `action` names the command it answers and sorts the card when the report names no variant;
 // `variant` sorts a report that answers no command. `timing` is shown on attack cards only.
-export function resultCard(result,{action="",variant="",timing="",escape=escapeCardText}={}) {
+export function resultCard(result,{action="",variant="",timing="",provenance=null,escape=escapeCardText}={}) {
   const report=reportParts(result);
   const kind=[report.variant,variant].find(name=>CARD_VARIANTS.includes(name))??cardVariant(action);
   const summary=report.summary.length?report.summary:[""],footer=kind==="attack"?report.timing||String(timing??""):"";
+  const provenanceEntries=report.provenance.length?report.provenance:normalizeProvenance(provenance);
   return `<article class="ballistic-asphalt ba-result ba-card ba-card--${kind}"><h3><span class="ba-card__kicker">Ballistic Asphalt</span> · ${CARD_CATEGORIES[kind]}</h3>`
     +paragraphs(summary,escape,' class="ba-card__summary"')
     +(report.details.length?`<details><summary data-keyboard-focus="true">Details</summary>${paragraphs(report.details,escape)}</details>`:"")
+    +provenanceMarkup(provenanceEntries,{escape})
     +(footer?`<footer class="ba-card__timing">${escape(footer)}</footer>`:"")
     +"</article>";
 }
