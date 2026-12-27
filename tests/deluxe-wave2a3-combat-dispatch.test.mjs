@@ -107,10 +107,17 @@ test("combat.mjs: reflective armor floor halving, fireTakes, Deluxe flat/cumulat
   const emptyTypeHit = penetrateArmor({ amount: 5, plastic: 4, laser: true, reflective: true, armorType: "", ...D });
   assert.equal(emptyTypeHit.plasticLoss, 2);
   assert.equal(emptyTypeHit.absorbedByReflective, true);
-  // Non-canonical case armorType normalizes consistently with fireTakes.
+  // Non-canonical case armorType normalizes consistently with fireTakes; reflective: true is never discarded on plastic/fireproof.
   const upperTypeHit = penetrateArmor({ amount: 5, plastic: 4, laser: true, armorType: "REFLECTIVE", ...D });
   assert.equal(upperTypeHit.plasticLoss, 2);
   assert.equal(upperTypeHit.absorbedByReflective, true);
+  const plasticReflectiveHit = penetrateArmor({ amount: 5, plastic: 4, laser: true, reflective: true, armorType: "plastic", ...D });
+  assert.equal(plasticReflectiveHit.plasticLoss, 2);
+  assert.equal(plasticReflectiveHit.absorbedByReflective, true);
+  const fireproofReflectiveHit = penetrateArmor({ amount: 5, plastic: 4, laser: true, reflective: true, armorType: "fireproof", ...D });
+  assert.equal(fireproofReflectiveHit.plasticLoss, 2);
+  assert.equal(fireproofReflectiveHit.absorbedByReflective, true);
+  assert.equal(fireproofReflectiveHit.absorbedByFireproof, true);
 
   // fireTakes returns false for laser hits absorbed by intact reflective armor in Deluxe.
   assert.equal(fireTakes({ laser: true, fireModifier: 1 }, { armorType: "reflective", breached: false, plasticBefore: 4, ...D }), false);
@@ -125,9 +132,10 @@ test("combat.mjs: reflective armor floor halving, fireTakes, Deluxe flat/cumulat
   const flatYes = fireEndTurn({ burning: false, thermalDamage: 25, flatFireRoll: 3, ...D });
   assert.equal(flatYes.fireChance, 3);
   assert.equal(flatYes.burning, true);
-  // Omitted ignitionRoll defaults safely, explicit 12 is rejected when a 1d6 check is active,
+  // Omitted/null ignitionRoll defaults safely, explicit 12 is rejected when a 1d6 check is active,
   // and unused 2d6 ignitionRoll is accepted when no thermal/component fire check is active.
   assert.equal(fireEndTurn({ burning: false, thermalDamage: 12, ...D }).burning, false);
+  assert.equal(fireEndTurn({ burning: false, thermalDamage: 12, ignitionRoll: null, ...D }).burning, false);
   assert.throws(() => fireEndTurn({ burning: false, thermalDamage: 12, ignitionRoll: 12, ...D }));
   assert.equal(fireEndTurn({ burning: false, thermalDamage: 0, ignitionRoll: 9, ...D }).burning, false);
 

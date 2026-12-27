@@ -175,7 +175,7 @@ export const trainingRound = data => data?.training === true;
 // napalm mine's fire is stopped only by fireproof armor and fireproof tires together (Compendium 1990, p. 81).
 function normalizeDeluxeArmorType(armorType, { reflective = false } = {}) {
   const raw = armorType || (reflective ? "reflective" : "plastic");
-  if (DELUXE_ARMOR_TYPES.includes(raw)) return raw;
+  if ((!reflective || raw === "reflective" || raw === "reflectiveFireproof") && DELUXE_ARMOR_TYPES.includes(raw)) return raw;
   const lower = String(raw).toLowerCase();
   const hasReflective = reflective || lower.includes("reflective");
   const hasFireproof = lower.includes("fireproof");
@@ -297,7 +297,7 @@ export function fireEndTurn({ burning, ignition = 0, ignitionRoll, extinguisher 
         ? flatFireRoll
         : (thermalDamage === 0 && !exposedComponentHit)
           ? 6
-          : (ignitionRoll !== undefined ? ignitionRoll : 6);
+          : (ignitionRoll ?? 6);
       const flat = deluxeFlatFireCheck({ thermalDamage, exposedComponentHit, exposedComponentThermal, roll });
       burning ||= ignited === true || componentIgnited || flat.ignited;
       const extinguished = burning && extinguisher > 0 && extinguisherRoll <= extinguisher;
