@@ -28,7 +28,7 @@ const CYCLE_ONLY=["jettisonJoining","cycleBlades","stealthCycle"];
 // The rack needs a pickup. The convertible cannot use a van and needs a smaller plant to leave room for the gunner.
 const PICKUP_HOST=["cargoRack","convertibleTop"];
 const plain=points=>({value:points,max:points,metal:0,metalMax:0});
-// The vehicle the entries go on: an extra-heavy six-wheeled van with 5 points of plastic armor a side, or a heavy
+// The tank gun needs an oversized vehicle. The vehicle the entries go on: an extra-heavy six-wheeled van with 5 points of plastic armor a side, or a heavy
 // cycle with a heavy sidecar for what only a cycle carries. A heavy-duty transmission refuses the largest plant.
 function host(key) {
   const pilot=driver("Pilot"),gunner=driver("Gunner"),cycle=CYCLE_ONLY.includes(key),car=vehicle("Host",pilot);
@@ -37,7 +37,7 @@ function host(key) {
     ?{body:"cycleHeavy",chassis:"standard",suspension:"heavy",plant:"cycle4",tire:"standard",armorType:"plastic",wheels:2,budget:0,sidecar:"heavySidecar",sidecarSide:"right",sidecarSuspension:"light",sidecarArmorType:"plastic"}
     :{body:PICKUP_HOST.includes(key)?"pickup":"van",chassis:"extraHeavy",suspension:"heavy",plant:["heavyTransmission","convertibleTop"].includes(key)?"car5":"car6",tire:"resistant",armorType:"plastic",wheels:6,budget:0};
   for(const face of Object.keys(car.system.armor))car.system.armor[face]=plain(cycle&&!["front","rear"].includes(face)?0:key==="ringMount"&&face==="top"?0:5);
-  if(key==="sponson4") {
+  if(key==="sponson4"||key.startsWith("tankGun")) {
     Object.assign(car.system.design,{body:"bus40",chassis:"standard",plant:"truckRegular",wheels:10,tire:"standard"});
     for(const face of ["leftBack","rightBack","topBack","underbodyBack"])car.system.armor[face]=plain(5);
   }
@@ -222,7 +222,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     assert.deepEqual(totals(car),crewed,`${key} taken off and refitted`);
     assert.deepEqual(numbers(car.items.at(-1).system),installed,`${key} Item refitted`);
   }
-  assert.deepEqual([repaired,refitted],[213,398]);
+  assert.deepEqual([repaired,refitted],[217,402]);
 });
 
 test("a retractable guard pair keeps its numbers through the same steps",async()=>{

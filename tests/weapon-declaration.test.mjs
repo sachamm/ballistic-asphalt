@@ -12,7 +12,7 @@ const texts=items=>weaponDeclaration(items).map(entry=>entry.text);
 test("every catalogue vehicle weapon falls under its heading (Classic pp. 55-56, Compendium pp. 76 and 78, 1992 catalogue pp. 200-202)",()=>{
   const expected={
     smallBore:["gun","rotary","heavyRotary","cannon","recoilless","scatterGun","dartGun","lightGun","heavyGun","needleGun"],
-    largeBore:["antiArmor","grenadeLauncher","autoGrenadeLauncher","spikeProjector","heavyCannon","heavyRecoilless","illuminationLauncher","mineThrower","mineThrowerImproved","oilGun","oilGunSand","paintGun","paintGunGlow","paintGunSand","oilGunFlaming","oilGunIce"],
+    largeBore:["antiArmor","grenadeLauncher","autoGrenadeLauncher","spikeProjector","heavyCannon","tankGun","heavyRecoilless","illuminationLauncher","mineThrower","mineThrowerImproved","oilGun","oilGunSand","paintGun","paintGunGlow","paintGunSand","oilGunFlaming","oilGunIce"],
     rocket:["rocket","lightRocket","mediumRocket","miniRocket","rocketPod","variablePod","microLauncher","launcher","superRocket","radarMissile","wireMissile","plantShortRocket",
       ...["rocket","mediumRocket","lightRocket","miniRocket"].flatMap(key=>[1,2,3].map(size=>`${key}Magazine${size}`))],
     laser:["lightLaser","mediumLaser","laser","heavyLaser","infraredLightLaser","infraredMediumLaser","infraredLaser","infraredHeavyLaser","xrayLaser","heavyXrayLaser","targetingLaser","commLaser","pulseLightLaser","pulseMediumLaser","pulseLaser","pulseHeavyLaser","pulseXrayLaser","pulseHeavyXrayLaser","twinLaser","infraredTwinLaser","pulseTwinLaser","pulseInfraredLightLaser","pulseInfraredMediumLaser","pulseInfraredLaser","pulseInfraredHeavyLaser","pulseInfraredTwinLaser"],

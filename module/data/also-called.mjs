@@ -4,7 +4,7 @@
 // them, and none is saved on an Item. Each was read on the printed page the entry cites.
 const VEHICLE={
   gun:["MG"],rotary:["Vulcan machine gun","VMG"],heavyRotary:["Heavy Vulcan machine gun","HVMG"],cannon:["AC"],recoilless:["RR"],antiArmor:["ATG"],lightGun:["LMG"],heavyGun:["HMG"],heavyRecoilless:["HRR"],
-  dartGun:["FG"],scatterGun:["Vehicular shotgun","VS"],heavyCannon:["Blast cannon","BC"],needleGun:["Gauss gun","GG"],spikeProjector:["SG"],grenadeLauncher:["GL"],autoGrenadeLauncher:["Auto-grenade launcher","AGL"],
+  dartGun:["FG"],scatterGun:["Vehicular shotgun","VS"],heavyCannon:["Blast cannon","BC"],tankGun:["TG"],needleGun:["Gauss gun","GG"],spikeProjector:["SG"],grenadeLauncher:["GL"],autoGrenadeLauncher:["Auto-grenade launcher","AGL"],
   illuminationLauncher:["Starshell launcher","SL"],oilGun:["OG"],paintGun:["PG"],mineThrower:["Mine-flinger","MF"],mineThrowerImproved:["Mine-flinger","MF"],
   rocket:["HR"],lightRocket:["LtR"],mediumRocket:["MR"],miniRocket:["MNR"],superRocket:["SR"],rocketPod:["Six-Shooter","MFR"],variablePod:["Variable fire rocket pod","VFRP"],microLauncher:["Micromissile launcher","MML"],launcher:["RL"],
   radarMissile:["RGM"],wireMissile:["WGM"],plantShortRocket:["Anti-power-plant rocket","APPR"],
