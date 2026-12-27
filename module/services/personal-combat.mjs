@@ -27,7 +27,8 @@ import {deployedSled} from "../rules/aquatic-gear.mjs";
 import {vestSlot} from "../rules/personal-storage.mjs";
 import {unfoldedPistolStock} from "../rules/folding-stock.mjs";
 import {activeRiotShield,riotShieldFirePenalty,hitFromFront} from "../rules/riot-shield.mjs";
-import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/pedestrians.mjs";
+import {footSpeed} from "./pedestrians.mjs";
+import {representedOnFoot,resting,rubbleBraced} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {sceneCloudVolumes,sceneHotSmokeVolumes} from "./cloud-lines.mjs";
@@ -190,7 +191,7 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
       const stationTarget=part==="station"?targetStation(target.actor,state):part==="solarPanel"?targetPanel(target.actor,state):null;
       // A car-top carrier is struck on the side aimed at, which must be in view like the body's (Compendium 1990 p. 88).
       const carrierTarget=part==="carrier"?targetCarrier(target.actor,side):null;
-      const speed=loose?loose.speed:carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system),targetSpeed=object?0:person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
+      const speed=loose?loose.speed:carrier?Math.abs(carrier.system.speed):footSpeed(actor),targetSpeed=object?0:person?footSpeed(target.actor):Math.abs(target.actor.system.speed);
       const firerArc=facing(second,first),relative=object?0:counterTargetSpeed(tokenPose(source),tokenPose(target),speed,targetSpeed);
       if(local.specialAimBlocked&&speed||local.firePenalty===null)throw new Error("The vehicle's current movement prevents aimed fire.");
       const sustained=!carried&&data.lastFired===`${state.id}:${state.turn-1}`&&data.lastTarget===(object??target).uuid?data.sustained??0:0;

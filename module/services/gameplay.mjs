@@ -238,7 +238,7 @@ import {specialPreview,specialStep} from "../rules/special-movement.mjs";
 import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
 import {driverInjuryHazards} from "./driver-injury.mjs";
 import {startPedestrian,advancePedestrian,pedestrianAction,footAllowance,footSpeed} from "./pedestrians.mjs";
-import {pedestrianSpeed,pedestrianSpent,representedOnFoot,resting} from "../rules/pedestrians.mjs";
+import {pedestrianSpent,representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {activePortableFlamethrower,PFT_STRIKE_MAX,pftExplosionHeading} from "../rules/anti-aircraft-pft.mjs";
 import {cycleBalance,cycleDown,fallenRecord,markFallenRefusal,FALLEN_REASON} from "../rules/fallen-cycle.mjs";
 import {walkCycle} from "./walk-cycle.mjs";
@@ -5793,6 +5793,15 @@ function requireLegalCorner(actor,data) {
   const [error]=cornerErrors(actor.items.contents.filter(item=>item.system.mount===data.mount),body,bed);
   if(error)throw new Error(error);
 }
+function shotVisibility(actor,gunner,source,target,state,sensors,automatic=false,irBlocked=false) {
+  const vision=personalVision(gunner,{night:state.nightCombat,automatic,irBlocked});
+  // The vehicle's infrared sight takes away the night entry unless hot smoke blocks infrared; its radar takes one off bad sight (Compendium 1990 pp. 89-90; Catalog from Hell p. 38).
+  vision.night=sensedNight(vision.night,sensors,{irBlocked});
+  // Classic p. 59: a searchlight-tracked target draws no darkness penalty; a blinded crew fires at -10.
+  const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:target?.actor.uuid??"",firerVehicleUuid:actor.uuid,automatic,targetToken:target,scene:source.parent,firer:automatic?null:gunner});
+  lit.night=radarSight(lit.night,sensors);
+  return (automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint;
+}
 function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed=null,computerOverride,automaticSolution,shared,passed=null,missile=null,radarDirected=false,object=null,salvoArc=null}={},docs=sceneDocs(actor,payload)) {
   // `radarDirected`: the shot is aimed by radar (a radar sensor's automatic targeting), so chaff on its line counts.
   // `missile`: a guided missile in flight, planned from where it is now; its launcher's own state no longer counts.
@@ -5836,7 +5845,9 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const source=ownedToken(actor,docs.source,user),ground=Boolean(object)||payload.targetType==="ground";
   if(isBomb(data)) {
     if(automatic||feed||object||passed)throw new Error("Release bombs by hand over a target.");
-    const drop=planBomb(actor,source,docs.target,payload,state,{tokenPose,skill:vehicleGunnery(gunner.system),
+    const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)});
+    const visibility=shotVisibility(actor,gunner,source,ground?null:docs.target,state,sensors);
+    const drop=planBomb(actor,source,docs.target,payload,state,{tokenPose,visibility,skill:vehicleGunnery(gunner.system),
       computer:computerOverride??0,maneuver:local.maneuver??0,hazard:hazardInPhase(local),penalty:local.firePenalty??0});
     return keyed({...drop,weapon,round,payload,gunnerId:gunner.id});
   }
@@ -6020,24 +6031,19 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   // A miss that carries on wasn't aimed at this target, so it earns no sustained fire.
   const sustained=passed===null&&data.lastTarget===target.uuid&&data.lastFired===previousTurn?data.sustained:0;
   const offFacing=!ground&&!pedestrian&&!trikeTopShot&&!partTarget?(longTarget?longAimModifier(side,longTarget.point,longTarget.size):inArc(second,first,side)?0:-2):0;
-  const targetSpeed=pedestrian?pedestrianSpeed(target.actor.system):Math.abs((reference??target).actor.system.speed);
+  const targetSpeed=pedestrian?footSpeed(target.actor):Math.abs((reference??target).actor.system.speed);
   const relative=ground&&!reference?0:counterTargetSpeed(
     missile?{pose:first,length:0,width:0}:tokenPose(source),
     {...tokenPose(reference??target),pose:reference?tokenPose(reference).pose:second},
     Math.abs(actor.system.speed),targetSpeed);
   const computer=computerOverride??aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner?.id,weapon,legacy:gunner?.system.computer??0,automatic});
-  const vision=personalVision(gunner,{night:state.nightCombat,automatic,irBlocked});
-  // The vehicle's infrared sight takes away the night entry unless hot smoke blocks infrared; its radar takes one off bad sight (Compendium 1990 pp. 89-90; Catalog from Hell p. 38).
-  vision.night=sensedNight(vision.night,sensors,{irBlocked});
-  // Classic p. 59: a searchlight-tracked target draws no darkness penalty; a blinded crew fires at -10.
-  const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:ground?"":target.actor.uuid,firerVehicleUuid:actor.uuid,automatic,targetToken:ground?null:target,scene:source.parent,firer:automatic?null:gunner});
-  lit.night=radarSight(lit.night,sensors);
+  const visibility=shotVisibility(actor,gunner,source,ground?null:target,state,sensors,automatic,irBlocked);
   // Sloped armor (Compendium 1990 p. 51): -1 to hit the body or a turret, unless the facing aimed at has no armor left.
   const slopeSide=sideAim?namedTurret:payload.targetType==="turret"&&!ground&&!pedestrian&&!targetingSidecar&&!targetingBedBox?turretFace(target.actor.system.design.body,turretAimed):side;
   const slopeFace=ground||pedestrian||targetingSidecar||targetingBedBox||cargoSideOpen(target.actor.items.contents,target.actor.system.design.body,slopeSide,state)?null:target.actor.system.armor?.[slopeSide];
   const slope=slopeFace?slopeModifier({sloped:Boolean(target.actor.system.design.sloped),targetType:payload.targetType??"body",facingArmor:(slopeFace.value??0)+(slopeFace.metal??0)}):0;
   const sizeMod=ground||pedestrian||roofTarget||targetingBedBox?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body"});
-  const modifiers=attackModifiers({range:distance,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:firingManeuver(data,local.maneuver),hazard:hazardInPhase(local),sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":turretSidecar?"turret":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+guidanceModifier(actor.system)+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope+seaStateFireModifier(actor,state)});
+  const modifiers=attackModifiers({range:distance,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:firingManeuver(data,local.maneuver),hazard:hazardInPhase(local),sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":turretSidecar?"turret":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:visibility-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+guidanceModifier(actor.system)+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope+seaStateFireModifier(actor,state)});
   structureModifiers(modifiers,object?.aim);
   if(turretSidecar)modifiers.location=-3;
   if(vegetation?.rangeModifier!==null&&vegetation?.rangeModifier!==undefined)modifiers.range=vegetation.rangeModifier;
