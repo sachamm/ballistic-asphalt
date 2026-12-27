@@ -53,11 +53,11 @@ export function climbRange(source,target,inches) {
 }
 /**
  * How far something `feet` above the ground (and `height` tall) is from what a counter shows, `inches` away on the map.
- * Only a climber's height is counted, on either side. `ground` is the saved elevation of the ground it is above; where
+ * Count separation even when neither counter is climbing. `ground` is the saved elevation of the ground it is above; where
  * none is known, it is the ground under this counter.
  */
 export function reachTo(token,inches,{feet=0,height=0,ground=counterElevation(token)}={}) {
-  return feet||climbedFeet(token)||flightFeet(token)?Math.hypot(inches,bodyGap(ground+feet,height,lowestPoint(token),bodyHeight(token))/FEET_PER_INCH):inches;
+  return ground!==counterElevation(token)||feet||climbedFeet(token)||flightFeet(token)?Math.hypot(inches,bodyGap(ground+feet,height,lowestPoint(token),bodyHeight(token))/FEET_PER_INCH):inches;
 }
 
 // Whether two counters' heights overlap, saved elevations included, with the first one `climbed` feet up a climb or aloft.

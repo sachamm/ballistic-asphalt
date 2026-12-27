@@ -46,10 +46,11 @@ export function attackNumberKeys(action,{targetType,hasAim=true,kind,pace,exitAu
   if(action==="disembark"||action==="jumpFromVehicle")return exitAutomatic?[]:attackNumberGroup(action);
   if(action==="move")return movementNumberKeys(kind);
   if(["throwGrenade","throwOutGrenade","pickUpGrenade","firePersonalGrenadeLauncher","setGrenadeTimer","speed","hazard","injurePerson","operateSearchlight","areaSweep","fireGrenadeLauncher"].includes(action))return attackNumberGroup(action);
+  if(["personalAttack","fireTripod"].includes(action)&&["ground","building","lamppost"].includes(targetType))return ["personalModifier","grenadeX","grenadeY"];
   if(action==="fireTripod")return ["personalModifier",...(targetType==="tire"?["personalTire"]:[])];
   if(action==="personalAttack")return ["personalModifier",...(targetType==="tire"?["personalTire"]:targetType==="searchlight"?["personalSearchlight"]:[])];
   if(action!=="attack"||!hasAim)return [];
-  return ["modifier",...(targetType==="ground"?["groundX","groundY"]:targetType==="tire"?["tire"]:targetType==="searchlight"?["searchlightNumber"]:[])];
+  return ["modifier",...(["ground","building","lamppost"].includes(targetType)?["groundX","groundY"]:targetType==="tire"?["tire"]:targetType==="searchlight"?["searchlightNumber"]:[])];
 }
 
 export function grenadeActionLabels(items) {

@@ -6257,10 +6257,8 @@ standing instruction of 2026-12-25 to implement the recommended resolution.
   If collapse planning fails, a grenade leaves the last breach unapplied
   and continues to other targets. A ram still stops against the rubble.
   The collision report flags unresolved effects for reconciliation.
-- Limits: the building tag covers a single rectangular footprint. A ram
-  applies to the struck Region only. Ordinary aimed and missed shots do not
-  damage building walls. Separate damage to untagged scenery, loose gear
-  and additional floors is outside the grenade workflow. Test live on #186.
+- One rectangle still describes a building. See the following #37 decisions for
+  additional stories, loose contents and shared wall rams. Test live on #186.
 
 Tests: `tests/grenade-buildings.test.mjs`, `tests/obstacle-crash.test.mjs`
 and `tests/grenade-rider-blasts.test.mjs`.
@@ -16821,6 +16819,41 @@ A change of elevation requires a roll even in an adjacent square. Pickups and th
 use the new throw's heights. Pickup requires the same elevation. Scatter keeps the entered target
 height, so the GM adjudicates a stray landing across a roof edge. A launcher is still a gun. See tests/grenade-vehicle-throws.test.mjs
 and tests/climber-height.test.mjs.
+
+## Shooting at structures, openings and stories (#37)
+
+Checked rendered Classic (2014) pp. 22, 27 and 36-37. Vehicle, hand and tripod
+fire can aim at a point in a Region. Use ground coordinates for a vehicle and
+the grenade coordinates on a character sheet. A building uses the first wall
+on the line, +10 including its stationary bonus. For a lamppost, put the point
+inside a destructible fixed obstacle without a wall. It uses -6 and normal DP.
+Page 36 allows any weapon to breach a wall. The hand weapon reductions on
+pp. 34 and 47 specify vehicles. Apply normal damage to structures.
+
+Mark someone leaning out as peeking, in the square inside the wall. We use
+the adjacent wall on the firing line (within 0.375 inches, the existing pickup
+reach). A hit damages the wall. Apply the excess over DP to the person, or the
+whole hit at a margin of two or more, before personal protection. Shots and
+rams use the same shared-wall decision as grenade hits. Check the struck wall's DP
+for each impact separately. A shared wall opens on both sides from that
+one test. The two sides check collapse independently.
+
+Opt into carrying misses in a building scenario. A wall before the next
+counter catches horizontal fire. For upward fire, 1-2 places the impact one
+story above the target, 3-4 two stories above, and 5-6 clears the building.
+Each story is ten feet. A downward miss travels another die in inches, subject
+to weapon range. Test the resulting line against building walls. A single
+Region shares its openings across its height. For separate walls at different
+heights, use separate Regions. For a window throw choose the gap and aim just
+inside. Falling short of the landing number puts it at the foot of the opening.
+Blast reach includes the elevation gap even for stationary counters (#777).
+
+The building's elevation range or height determines the affected floors.
+Count a counter inside below roof height, on a level the building occupies.
+Represent loose gear by destructible non-wall fixed obstacles inside the
+footprint. Each takes the collapse roll against its own DP. This convention
+also includes other such props. Untagged scenery and carried inventory have
+no separate map counter. See tests/structural-fire.test.mjs.
 
 ## Tank gun (Compendium, second edition, 1990, p. 77; issue #27)
 

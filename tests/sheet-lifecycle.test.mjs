@@ -1717,6 +1717,10 @@ test("the vehicle ground-square control sends the selected speed reference only 
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   assert.match(template,/data-input="targetType"[^\n]*data-input="burstReference"[^\n]*data-input="groundX"/);
   const sent=[],prior=game.user;
+  const uses=BallisticActorSheet.prototype._usesSceneTarget;
+  assert.equal(uses.call({},"attack",{targetType:"ground",burstReference:true}),true);
+  assert.equal(uses.call({},"attack",{targetType:"ground"}),false);
+  for(const action of ["personalAttack","fireTripod"])assert.equal(uses.call({},action,{structure:"building"}),false);
   game.user={...prior,targets:{first:()=>({document:{uuid:"Scene.s.Token.car"}})}};
   try {
     for(const enabled of [true,false]){

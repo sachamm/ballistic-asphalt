@@ -291,7 +291,7 @@ const vehicleGroups = document => {
   return [...groups.slice(0, first), ...LONG_FACINGS.map(side => ({label: `BA.ArmorLong.${side}`, rows: armorRows(side)})), ...flatbedBox, ...groups.slice(first + FACINGS.length)];
 };
 // The aim list names a bus's back turret as its own choice; the command carries it as a turret and its place.
-const aimPart = (value,sheet) => value==="convertible"
+const aimPart = (value,sheet) => ["building","lamppost"].includes(value)?{targetType:"ground",structure:value,...(sheet._input("personalTarget")===value&&sheet.document?.type==="driver"?{groundX:sheet._input("grenadeX",true),groundY:sheet._input("grenadeY",true)}:{})}:value==="convertible"
   ? {targetType:value,crewPosition:sheet._input("targetCrewPosition",true)}
   : value?.startsWith("sponson-") ? {targetType:"turret",turretPlace:value.slice(8)}
   : value === BACK_TURRET ? {targetType: "turret", turretPlace: BACK_TURRET} : {targetType: value};
@@ -2001,6 +2001,10 @@ function recordSheet(Base) {
       // Both aiming menus share the same external targets. Populate them before
       // replaying a saved aim so a rerender can preserve the selection.
       for(const menu of this.element.querySelectorAll('select[data-input="targetType"],select[data-input="personalTarget"]')) {
+        const point=menu.dataset?.input==="personalTarget"?"grenade X/Y":"ground X/Y";
+        if(menu.options)for(const [value,label] of [["building","Building wall"],["lamppost","Lamppost"]]){
+          if(![...menu.options].some(option=>option.value===value))menu.add(new Option(label+" (use "+point+" inside)",value));
+        }
         if(menu.options)for(const [index,value] of FOIL_TARGETS.entries()) {
           if(![...menu.options].some(option=>option.value===value))menu.add(new Option("Airfoil "+(index+1)+" (-2)",value));
         }
@@ -2253,10 +2257,12 @@ function recordSheet(Base) {
     _moveInput() {const kind=this._input("maneuver");return movementInputPayload(kind,Object.fromEntries(movementNumberKeys(kind).map(key=>[key,this._input(key,true)])));}
     _boardingInput() {return {targetUuid:game.user.targets.first()?.document.uuid,side:this._input("boardingSide"),harness:this.element.querySelector('[data-input="boardingHarness"]').checked};}
     _usesSceneTarget(action,payload) {
+      if(action==="attack"&&payload.targetType==="ground")return Boolean(payload.burstReference);
+      if(["personalAttack","fireTripod"].includes(action)&&payload.structure)return false;
       if(action==="sendIgnition")return true;
       if(action==="tipBed")return this.document?.type==="driver";
       if(["meleeAttack","personalAttack","fireTripod","usePortableExtinguisher","collision","cycleBladePass","door","jettisonWindShell","board","disembark","changeDriver","pickUpCycle","walkCycle","jumpFromVehicle","startVehicle","stopVehicle"].includes(action))return true;
-      if(action!=="attack"||payload.targetType==="ground")return false;
+      if(action!=="attack")return false;
       const selected=this.document.items?.get(payload.itemId);
       // A dropped weapon has no target, and neither has an illumination shell (Compendium 1990 p. 77).
       const aimedAt=item=>!DROPPED_KINDS.includes(item?.system.kind)&&item?.system.areaLight!==true;
@@ -2306,6 +2312,7 @@ function recordSheet(Base) {
         // incomplete-entry intent have passed local admission, before any await.
         if(action==="pedestrianPace"){const {speed,...rest}=payload;payload={...rest,...(numericKeys.length?{speed:this._input("pedestrianSpeed",true)}:{})};}
         if(action==="disembark"||action==="jumpFromVehicle"){const {exitX,exitY,...rest}=payload;payload={...rest,...(numericKeys.length?{exitX:this._input("exitSquareX",true),exitY:this._input("exitSquareY",true)}:{})};}
+        if(["throwGrenade","pickUpGrenade","throwOutGrenade"].includes(action)&&this._checked("windowThrow"))payload={...payload,windowThrow:true};
         if(action==="injurePerson"){const {amount,...rest}=payload;payload={...rest,amount:this._input("injuryAmount",true)};}
         const needsSource=this._usesSceneSource(action),source=needsSource?this._requireSourceCounter(undefined,{request}):undefined;
         const needsTarget=this._usesSceneTarget(action,payload),target=needsTarget?requireSceneTarget(this._sceneTargetState()):undefined;
