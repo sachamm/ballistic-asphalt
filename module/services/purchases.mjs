@@ -487,7 +487,7 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
 export function armorTypeChangeRequest(actor,payload,stock=validatedStock(actor)) {
   const section=choice(payload.section||"body",["body","sidecar"],"armor section");
   if(section==="sidecar")assertSidecarPresent(actor);
-  if(payload.layer!=="metal"&&radarProofType(payload.armorType)&&!radarProofType(actor.system.design[section==="sidecar"?"sidecarArmorType":"armorType"]))requireAllowedSource("Radar-proof armor",RADAR_PROOF_SOURCE,worldPublications());
+  if(payload.layer!=="metal"&&radarProofType(payload.armorType)&&payload.armorType!==actor.system.design[section==="sidecar"?"sidecarArmorType":"armorType"])requireAllowedSource("Radar-proof armor",RADAR_PROOF_SOURCE,worldPublications());
   const original=section==="sidecar"?originalSidecarArmorPlan(actor):originalArmorPlan(actor);
   const hasBedBox=section==="body"&&hasArmoredBox(actor.system.design);
   const originalBedBox=hasBedBox?originalBedBoxArmorPlan(actor):null;

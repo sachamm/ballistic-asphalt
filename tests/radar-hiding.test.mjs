@@ -307,10 +307,10 @@ test("radar missiles linked at one radar-proof car share one search",async()=>{
 
 test("automatic targeting that finds a radar-proof car aims with the vehicle's radar as at any other",async()=>{
   const shots=[];
-  for(const armorType of ["plastic","radarproof"]) {
+  for(const [armorType,radar] of [["plastic",true],["radarproof",true],["plastic",false]]) {
     resetGameplay();
     const f=await pair({preset:"atadRadar",inches:20,target:{armorType}});
-    await command("preset",f.a,{preset:"radar"});
+    if(radar)await command("preset",f.a,{preset:"radar"});
     await gun(f.a);const weapon=f.a.items.at(-1);
     await command("connectAtad",f.a,{itemId:weapon.id,connected:true,range:6});
     await f.build();await command("setNightCombat",null,{enabled:true});await command("start");
@@ -322,4 +322,5 @@ test("automatic targeting that finds a radar-proof car aims with the vehicle's r
   }
   assert.ok(shots[0]);
   assert.equal(shots[1],shots[0]);
+  assert.notEqual(shots[2],shots[0],"in the dark the radar makes a difference");
 });
