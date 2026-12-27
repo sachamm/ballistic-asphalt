@@ -264,7 +264,8 @@ export function buildRepairRosterPreview({
   occupantsOf=defaultOccupantsOf,
   equipmentIdsOf=null,
   actors=null,
-  choices={}
+  choices={},
+  sceneId=null
 }={}) {
   const diagnostic=analyzeParticipantConflicts({participants,state,occupantsOf,equipmentIdsOf,actors});
   const remedies=[];
@@ -302,8 +303,19 @@ export function buildRepairRosterPreview({
       vehicleNames:conflict.vehicleNames
     });
   }
+  const revision=computeReconciliationRevision({
+    state:effectiveStateFor(participants,state),
+    participants,
+    actors,
+    sceneId,
+    plan:remedies.map(entry=>entry.kind==="double-occupancy"
+      ?{kind:entry.kind,personUuid:entry.personUuid,chosenVehicleUuid:entry.chosenVehicleUuid}
+      :{kind:entry.kind,documentUuid:entry.documentUuid})
+  });
   return {
     ok:diagnostic.ok,
+    sceneId:sceneId??null,
+    revision,
     conflicts:diagnostic.conflicts,
     remedies,
     reservationNotes:diagnostic.reservationNotes,
@@ -315,6 +327,8 @@ export function buildRepairRosterPreview({
 
 /**
  * Apply inactive `Repair Roster` starting-vehicle assignments (GM-only, between encounters).
+ * Requires `expectedRevision` from the GM's preview so scene, roster, or assignment drift
+ * cannot silently modify unrelated records.
  */
 export async function applyRepairRoster({
   participants=[],
@@ -323,11 +337,19 @@ export async function applyRepairRoster({
   equipmentIdsOf=null,
   actors=null,
   choices={},
+  sceneId=null,
+  expectedRevision="",
   user=null
 }={}) {
   if(!user?.isGM)throw new Error("Only the GM can apply roster repairs.");
   if(state?.active)throw new Error("Repair Roster applies before an encounter starts; use active occupancy reconciliation during an encounter.");
-  const preview=buildRepairRosterPreview({participants,state,occupantsOf,equipmentIdsOf,actors,choices});
+  const preview=buildRepairRosterPreview({participants,state,occupantsOf,equipmentIdsOf,actors,choices,sceneId});
+  if(typeof expectedRevision!=="string"||!expectedRevision) {
+    throw new Error("Explicit GM confirmation requires the previewed Repair Roster revision.");
+  }
+  if(expectedRevision!==preview.revision) {
+    throw new Error("Scene, roster, or chosen assignments changed since the Repair Roster preview; refresh and confirm again.");
+  }
   const changes=[];
   for(const remedy of preview.remedies) {
     if(remedy.kind!=="double-occupancy")continue;
@@ -346,7 +368,7 @@ export async function applyRepairRoster({
     });
   }
   const after=analyzeParticipantConflicts({participants,state,occupantsOf,equipmentIdsOf,actors});
-  return {applied:true,preview,changes,after};
+  return {applied:true,revisionBefore:preview.revision,preview,changes,after};
 }
 
 // Deterministic digest of live encounter & affected document state for active reconciliation.
@@ -360,7 +382,7 @@ function digestState(text) {
   return `or1:${h1.toString(16).padStart(8,"0")}${h2.toString(16).padStart(8,"0")}`;
 }
 
-export function computeReconciliationRevision({state,participants=[],actors=null}={}) {
+export function computeReconciliationRevision({state,participants=[],actors=null,sceneId=undefined,plan=null}={}) {
   const unique=[...new Map((participants??[]).filter(Boolean).map(actor=>[actor.uuid,actor])).values()]
     .sort((a,b)=>a.uuid.localeCompare(b.uuid));
   const people=new Map();
@@ -392,7 +414,8 @@ export function computeReconciliationRevision({state,participants=[],actors=null
     }));
   const contacts=(()=>{try{return readContacts(state?.collisionContacts);}catch{return "invalid";}})();
   return digestState(JSON.stringify({
-    v:1,
+    v:2,
+    ...(sceneId!==undefined?{sceneId:sceneId??null}:{}),
     encounter:{
       active:Boolean(state?.active),
       id:state?.id??"",
@@ -402,7 +425,8 @@ export function computeReconciliationRevision({state,participants=[],actors=null
       contacts
     },
     vehicles:vehicleSnapshots,
-    people:personSnapshots
+    people:personSnapshots,
+    ...(plan!==null?{plan}:{})
   }));
 }
 
@@ -446,7 +470,6 @@ export function buildActiveReconciliationPreview({
 }={}) {
   if(!state?.active)throw new Error("Active occupancy reconciliation applies only during an active encounter.");
   const diagnostic=analyzeParticipantConflicts({participants,state,occupantsOf,equipmentIdsOf,actors});
-  const revision=computeReconciliationRevision({state,participants,actors});
   const vehicleByUuid=new Map((participants??[]).filter(actor=>actor?.type==="vehicle").map(actor=>[actor.uuid,actor]));
   const plans=[];
   const adjudicationEffects=[];
@@ -527,6 +550,11 @@ export function buildActiveReconciliationPreview({
       dependentRecords:conflict.collisionStatus.filter(entry=>entry.status).map(entry=>({kind:"collision-contact",...entry}))
     });
   }
+
+  const normalizedPlan=plans.map(plan=>plan.kind==="double-occupancy"
+    ?{kind:plan.kind,personUuid:plan.personUuid,retainedVehicleUuid:plan.retainedAssignment.vehicleUuid,conflictingRemoval:plan.conflictingRemoval.map(entry=>({vehicleUuid:entry.vehicleUuid,mode:entry.mode}))}
+    :{kind:plan.kind,documentUuid:plan.documentUuid,removeFromVehicleUuid:plan.removeFromVehicleUuid});
+  const revision=computeReconciliationRevision({state,participants,actors,plan:normalizedPlan});
 
   return {
     active:true,
@@ -621,6 +649,9 @@ export async function reconcileOccupancyConflict(payload={},state,user,{
           const nextCrew=(other.system.crew??[]).filter(member=>member.actorId!==person.id).map(member=>({...member.toObject?.()??member}));
           const clearSidecar=other.system.sidecar?.passengerId===person.id?{"system.sidecar.passengerId":""}:{};
           await other.update({"system.crew":nextCrew,...clearSidecar});
+          if((other.system.crew??[]).some(member=>member.actorId===person.id)||other.system.sidecar?.passengerId===person.id) {
+            throw new Error(`Reservation removal for ${person.name} on ${other.name} could not be confirmed saved.`);
+          }
         }
       }
       appliedChanges.push({
@@ -638,6 +669,9 @@ export async function reconcileOccupancyConflict(payload={},state,user,{
         const match=actorItems(other).find(item=>(item.uuid??item.id)===plan.documentUuid);
         if(match&&typeof other.deleteEmbeddedDocuments==="function") {
           await other.deleteEmbeddedDocuments("Item",[match.id]);
+          if(actorItems(other).some(item=>(item.uuid??item.id)===plan.documentUuid||item.id===match.id)) {
+            throw new Error(`Shared equipment removal for ${plan.itemName} on ${other.name} could not be confirmed saved.`);
+          }
           appliedChanges.push({
             kind:"shared-equipment",
             documentUuid:plan.documentUuid,

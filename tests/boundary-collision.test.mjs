@@ -344,3 +344,66 @@ test("non-boundary collision serialized with all auto fields resolves normally",
   assert.match(report,/^t-bone:/);
   assert.equal(saved.collisionContacts.length,1);
 });
+
+test("superseded defender decision invalidates obsolete GM payload with zero rolls, zero mutations, and preserves newer choice",async()=>{
+  const {a,b,source,target}=await boundaryFixture();
+  const preview=boundaryCollisionPreview(a,{tokenUuid:source.uuid,targetUuid:target.uuid});
+
+  // Defender first records t-bone, and GM prepares payload from that decision.
+  const first=await recordBoundaryCollision(a,{
+    tokenUuid:source.uuid,targetUuid:target.uuid,phase:preview.phase,
+    geometryRevision:preview.geometryRevision,selectedType:"t-bone"
+  },owner);
+  const obsoletePayload=serializeCollisionPayload({boundaryDecision:first});
+
+  // Defender supersedes the choice on the same unchanged geometry with sideswipe.
+  const newer=await recordBoundaryCollision(a,{
+    tokenUuid:source.uuid,targetUuid:target.uuid,phase:preview.phase,
+    geometryRevision:preview.geometryRevision,selectedType:"sideswipe"
+  },owner);
+  assert.equal(newer.selectedType,"sideswipe");
+
+  const beforeArmor=JSON.stringify([a.system.armor,b.system.armor]);
+  let rollCalls=0;
+  const BaseRoll=globalThis.Roll;
+  globalThis.Roll=class extends BaseRoll{constructor(f){super(f);rollCalls++;}};
+  try {
+    await assert.rejects(command("collision",a,obsoletePayload),/invalidated \(decision-superseded\)/);
+  } finally {globalThis.Roll=BaseRoll;}
+
+  assert.equal(rollCalls,0,"zero rolls for superseded decision");
+  assert.equal(JSON.stringify([a.system.armor,b.system.armor]),beforeArmor,"zero damage applied");
+  assert.equal(saved.collisionContacts,undefined,"zero contact mutation");
+  assert.equal(saved.boundaryCollisions[preview.contact].selectedType,"sideswipe","newer saved decision is preserved");
+
+  // Dispatching the current (newer) decision resolves cleanly.
+  const currentPayload=serializeCollisionPayload({boundaryDecision:newer});
+  const report=await command("collision",a,currentPayload);
+  assert.match(report,/^sideswipe/);
+});
+
+test("boundary geometry reads long-truck target design body and bed layout and updates revision when bed layout changes",async()=>{
+  const p=driver("Car Pilot"),q=driver("Truck Pilot");
+  const car=vehicle("Rammer",p),truck=vehicle("Long Truck",q);
+  Object.assign(truck.system.design,{body:"cabLongHood",plant:"truckRegular",tire:"standard",wheels:10,bed:"flatbed"});
+  for(const face of ["front","rear","left","right","top","underbody","leftBack","rightBack","topBack","underbodyBack","cabBack","bedFront"]) {
+    truck.system.armor[face]={value:15,max:15,metal:0,metalMax:0};
+  }
+  game.actors.push(p,q,car,truck);
+  const carTok=token(car,400,450,0);
+  const truckTok=token(truck,425,350,45);
+  truckTok.height=1.5;
+  canvas.scene=scene;
+  await command("start");
+  car.system.speed=40;truck.system.speed=10;
+
+  const flatPreview=boundaryCollisionPreview(car,{tokenUuid:carTok.uuid,targetUuid:truckTok.uuid});
+  assert.equal(flatPreview.border,true);
+  assert.ok(["right","rightBack","left","leftBack","front","rear"].includes(flatPreview.geometry.faceB));
+
+  // Changing the target truck's bed layout (design.bed) changes the boundary geometry revision.
+  truck.system.design.bed="van";
+  const vanPreview=boundaryCollisionPreview(car,{tokenUuid:carTok.uuid,targetUuid:truckTok.uuid});
+  assert.equal(vanPreview.border,true);
+  assert.notEqual(vanPreview.geometryRevision,flatPreview.geometryRevision,"long-truck target bed layout is reflected in boundary geometryRevision");
+});

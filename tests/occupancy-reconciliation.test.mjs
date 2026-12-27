@@ -90,10 +90,17 @@ test("inactive double-occupancy blocks strict admission, proposes choose-startin
   assert.equal(preview.remedies[0].preservedReservations[0].note,"Alex also has a reserved place in Car A");
 
   // Non-GM refused.
-  await assert.rejects(repairEncounterRoster({confirm:true,choices:{[p.uuid]:carB.uuid}},owner),/Only the GM/);
+  await assert.rejects(repairEncounterRoster({confirm:true,expectedRevision:preview.revision,choices:{[p.uuid]:carB.uuid}},owner),/Only the GM/);
 
-  // Confirmed GM repair writes onFoot:false & seatedVehicle:carB.uuid, leaves all reservations intact.
-  const repaired=await repairEncounterRoster({confirm:true,choices:{[p.uuid]:carB.uuid}},gm);
+  // Changing choices or missing/stale revision rejects with zero mutations.
+  const stalePreview=await repairEncounterRoster({confirm:false,choices:{[p.uuid]:carA.uuid}},gm);
+  await assert.rejects(repairEncounterRoster({confirm:true,choices:{[p.uuid]:carB.uuid}},gm),/previewed Repair Roster revision/);
+  await assert.rejects(repairEncounterRoster({confirm:true,expectedRevision:stalePreview.preview.revision,choices:{[p.uuid]:carB.uuid}},gm),/changed since the Repair Roster preview/);
+  assert.equal(p.system.seatedVehicle,undefined,"rejected confirmation leaves actor untouched");
+
+  // Confirmed GM repair with matching preview revision writes onFoot:false & seatedVehicle:carB.uuid, leaves all reservations intact.
+  const currentPreview=await repairEncounterRoster({confirm:false,choices:{[p.uuid]:carB.uuid}},gm);
+  const repaired=await repairEncounterRoster({confirm:true,expectedRevision:currentPreview.preview.revision,choices:{[p.uuid]:carB.uuid}},gm);
   assert.equal(repaired.applied,true);
   assert.equal(repaired.after.ok,true);
   assert.equal(p.system.onFoot,false);
@@ -120,21 +127,27 @@ test("start -> exit A -> board B succeeds and A-B collision resolves occupant ef
   const tokB=token(carB,400,380,90);
   canvas.scene=scene;
 
+  // Enable optional ram concussion so occupant effects are deterministically observable per vehicle.
+  const baseGet=game.settings.get;
+  game.settings.get=(scope,key)=>key==="ramConcussion"?true:baseGet(scope,key);
+
   const startReport=await command("start",null,{enforceOccupancy:true});
   assert.match(startReport,/Alex also has a reserved place in Car B/);
 
-  // Collision while Alex is seated in Car A (reserved in Car B) is ALLOWED (not blocked by reserved crew!).
-  carA.system.speed=40;carB.system.speed=20;carA.system.handling=6;carB.system.handling=6;
+  // Collision at 60 mph (30 mph speed change -> ram concussion check) while Alex is seated in Car A
+  // and Other is seated in Car B: Alex is checked ONLY inside Car A, NOT inside Car B.
+  carA.system.speed=60;carB.system.speed=20;carA.system.handling=6;carB.system.handling=6;
   const col1=await command("collision",carA,{tokenUuid:tokA.uuid,targetUuid:tokB.uuid,type:"auto",sideA:"auto",sideB:"auto"});
   assert.match(col1,/^t-bone:/);
+  assert.equal((col1.match(/Alex/g)??[]).length,1,"Alex's collision concussion check runs exactly once (only in occupied Car A)");
+  assert.match(col1,/Concussion: Alex [^.]+\. Concussion: Other /,"Alex is rolled in Car A's concussion block and Other in Car B's");
 
-  // Separate and end phase so contact clears, stop both cars, and move Alex from Car A -> on foot -> Car B.
+  // Separate, clear any stun from col1, end phase so contact clears, stop both cars, and move Alex from Car A -> on foot -> Car B.
+  p.system.personalEffects={};q.system.personalEffects={};
   carA.system.speed=0;carB.system.speed=0;
   tokB.x=300;tokB.y=450;tokB.rotation=0;
   await command("next"); // clears contact
   // Position Car B right beside the left landing square (375, 450) so Alex can exit A and board B.
-  // tokA center is (4.25, 5.0), width 0.5 -> left edge at x=4.0, adjacent left square center x=3.875 (px 375).
-  // Place tokB so its right edge is at x=3.75 -> center x=3.5 -> top-left x=325, y=450.
   tokB.x=325;tokB.y=450;tokB.rotation=0;
   await command("disembark",p,{targetUuid:tokA.uuid,side:"left"});
   await phases(5);
@@ -147,11 +160,14 @@ test("start -> exit A -> board B succeeds and A-B collision resolves occupant ef
   assert.equal(p.system.onFoot,false,"Alex boarded Car B");
   assert.equal(p.system.seatedVehicle,carB.uuid);
 
-  // Move counters back into contact and collide again: Alex is physically in Car B only.
+  // Move counters back into contact and collide again: Alex is now physically in Car B only (Car A has 0 occupants).
   tokB.x=400;tokB.y=380;tokB.rotation=90;
-  carA.system.speed=40;carB.system.speed=20;
+  carA.system.speed=60;carB.system.speed=20;
   const col2=await command("collision",carA,{tokenUuid:tokA.uuid,targetUuid:tokB.uuid,type:"auto",sideA:"auto",sideB:"auto"});
   assert.match(col2,/^t-bone:/);
+  assert.equal((col2.match(/Concussion:/g)??[]).length,1,"only occupied Car B rolls concussion (vacant Car A rolls none)");
+  assert.equal((col2.match(/Alex/g)??[]).length,1,"Alex's collision concussion check runs exactly once (only in newly occupied Car B)");
+  assert.match(col2,/Concussion: Other [^;]+; Alex /,"both Other and Alex are rolled together in Car B's concussion block");
 });
 
 test("shared equipment record across two vehicles is refused by admission and collision guard",async()=>{
@@ -176,8 +192,8 @@ test("active legacy double-occupancy reconciliation preserves ordinary seat lock
   const tokA=token(carA,400,450,0),tokB=token(carB,400,380,90);
   canvas.scene=scene;
 
-  // Legacy active encounter (started without enforceOccupancy).
-  await command("start");
+  // Seed a legacy active encounter directly (as saved prior to Slice 1 admission checks).
+  Object.assign(saved,{active:true,id:"legacy-enc",scene:scene.id,turn:1,phase:1,participants:[carA.uuid,carB.uuid],pending:[]});
   carA.system.speed=40;carB.system.speed=20;
 
   // Ordinary seat lock stays strictly enforced during active encounters.
@@ -198,12 +214,21 @@ test("active legacy double-occupancy reconciliation preserves ordinary seat lock
   assert.equal(previewResult.preview.plans[0].retainedAssignment.vehicleUuid,carA.uuid);
   assert.equal(p.system.seatedVehicle,undefined,"preview does not mutate actor");
 
-  // Stale revision is rejected with zero mutation.
+  // Stale revision OR changed remediation options under the old revision are rejected with zero mutation.
   await assert.rejects(
     reconcileOccupancyConflict({confirm:true,expectedRevision:"or1:0000000000000000",choices:{[p.uuid]:carA.uuid}},gm),
     /changed since the reconciliation preview/
   );
-  assert.equal(p.system.seatedVehicle,undefined);
+  await assert.rejects(
+    reconcileOccupancyConflict({confirm:true,expectedRevision:previewResult.preview.revision,choices:{[p.uuid]:carA.uuid},removeConflictingReservation:true},gm),
+    /changed since the reconciliation preview/
+  );
+  await assert.rejects(
+    reconcileOccupancyConflict({confirm:true,expectedRevision:previewResult.preview.revision,choices:{[p.uuid]:carB.uuid}},gm),
+    /changed since the reconciliation preview/
+  );
+  assert.equal(p.system.seatedVehicle,undefined,"rejected plan-drift confirmation leaves actor untouched");
+  assert.equal(carB.system.crew.some(m=>m.actorId===p.id),true,"rejected plan-drift confirmation preserves crew reservation");
 
   // Confirmed reconciliation under serialGM writes physical assignment, preserves reservation, and reads back clean graph.
   const applied=await reconcileOccupancyConflict({
@@ -227,6 +252,39 @@ test("active legacy double-occupancy reconciliation preserves ordinary seat lock
   assert.match(report,/^t-bone:/);
 });
 
+test("active reconciliation verifies reservation and shared-equipment removals on read-back and throws on cancelled writes",async()=>{
+  // 1. Cancelled crew reservation removal update must throw instead of falsely reporting success.
+  const p=driver("Legacy Driver"),carA=vehicle("Car A",p),carB=vehicle("Car B",p);
+  game.actors.push(p,carA,carB);
+  token(carA,400,450,0);token(carB,400,380,90);
+  canvas.scene=scene;
+  Object.assign(saved,{active:true,id:"legacy-cancel-crew",scene:scene.id,turn:1,phase:1,participants:[carA.uuid,carB.uuid],pending:[]});
+  const crewPreview=await reconcileOccupancyConflict({confirm:false,choices:{[p.uuid]:carA.uuid},removeConflictingReservation:true},gm);
+  carB.update=async()=>undefined; // simulate cancelled Foundry hook returning undefined without mutating
+  await assert.rejects(
+    reconcileOccupancyConflict({confirm:true,expectedRevision:crewPreview.preview.revision,choices:{[p.uuid]:carA.uuid},removeConflictingReservation:true},gm),
+    /Reservation removal for Legacy Driver on Car B could not be confirmed saved/
+  );
+
+  // 2. Cancelled embedded-item deletion must throw instead of falsely reporting success.
+  resetGameplay();
+  const aPilot=driver("Pilot A"),bPilot=driver("Pilot B"),vA=vehicle("Veh A",aPilot),vB=vehicle("Veh B",bPilot);
+  aPilot.system.onFoot=false;aPilot.system.seatedVehicle=vA.uuid;
+  bPilot.system.onFoot=false;bPilot.system.seatedVehicle=vB.uuid;
+  const shared=new Document("component","Shared gadget",{kind:"cargo",location:"cargo",weight:10,cost:10,spaces:0,durability:{value:1,max:1}});
+  vA.items.push(shared);vB.items.push(shared);
+  game.actors.push(aPilot,bPilot,vA,vB);
+  token(vA,400,450,0);token(vB,400,380,90);
+  canvas.scene=scene;
+  Object.assign(saved,{active:true,id:"legacy-cancel-item",scene:scene.id,turn:1,phase:1,participants:[vA.uuid,vB.uuid],pending:[]});
+  const itemPreview=await reconcileOccupancyConflict({confirm:false,removeSharedEquipmentFrom:{[shared.uuid]:vB.uuid}},gm);
+  vB.deleteEmbeddedDocuments=async()=>[]; // simulate cancelled Foundry delete
+  await assert.rejects(
+    reconcileOccupancyConflict({confirm:true,expectedRevision:itemPreview.preview.revision,removeSharedEquipmentFrom:{[shared.uuid]:vB.uuid}},gm),
+    /Shared equipment removal for Shared gadget on Veh B could not be confirmed saved/
+  );
+});
+
 test("active legacy double-occupancy reconciliation NEVER replays interrupted (applying) or applied collisions",async()=>{
   for(const status of ["applying","applied"]) {
     resetGameplay();
@@ -234,7 +292,7 @@ test("active legacy double-occupancy reconciliation NEVER replays interrupted (a
     game.actors.push(p,carA,carB);
     const tokA=token(carA,400,450,0),tokB=token(carB,400,380,90);
     canvas.scene=scene;
-    await command("start");
+    Object.assign(saved,{active:true,id:`legacy-${status}`,scene:scene.id,turn:1,phase:1,participants:[carA.uuid,carB.uuid],pending:[]});
     carA.system.speed=40;carB.system.speed=20;
 
     // Seed an existing applying (interrupted) or applied (continued) contact record.

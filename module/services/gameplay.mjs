@@ -3539,7 +3539,7 @@ export function startEncounterAdmission({scene=canvas.scene??null,state=encounte
   const candidates=startCandidateActors(scene);
   const proposedState={active:false,id:"",turn:1,phase:1,participants:candidates.map(actor=>actor.uuid),collisionContacts:[]};
   const diagnostic=analyzeParticipantConflicts({participants:candidates,state:proposedState,occupantsOf:occupants});
-  const repairPreview=buildRepairRosterPreview({participants:candidates,state:proposedState,occupantsOf:occupants,choices});
+  const repairPreview=buildRepairRosterPreview({participants:candidates,state:proposedState,occupantsOf:occupants,choices,sceneId:scene?.id??null});
   return {
     ok:diagnostic.ok,
     active:Boolean(state?.active),
@@ -3571,10 +3571,10 @@ export async function repairEncounterRoster(payload={},user=game.user) {
     requireGM(user);
     const current=encounter();
     if(current.active)throw new Error("Repair Roster applies before an encounter starts; use active occupancy reconciliation during an encounter.");
-    const scene=canvas.scene??null,candidates=startCandidateActors(scene);
+    const scene=canvas.scene??null,sceneId=scene?.id??null,candidates=startCandidateActors(scene);
     const proposedState={active:false,id:"",turn:1,phase:1,participants:candidates.map(actor=>actor.uuid),collisionContacts:[]};
-    if(payload?.confirm!==true)return {applied:false,preview:buildRepairRosterPreview({participants:candidates,state:proposedState,occupantsOf:occupants,choices:payload?.choices??{}})};
-    return applyRepairRoster({participants:candidates,state:proposedState,occupantsOf:occupants,choices:payload?.choices??{},user});
+    if(payload?.confirm!==true)return {applied:false,preview:buildRepairRosterPreview({participants:candidates,state:proposedState,occupantsOf:occupants,choices:payload?.choices??{},sceneId})};
+    return applyRepairRoster({participants:candidates,state:proposedState,occupantsOf:occupants,choices:payload?.choices??{},sceneId,expectedRevision:payload?.expectedRevision,user});
   });
 }
 
@@ -3610,6 +3610,9 @@ async function startEncounter(user,payload={}) {
     const first=occupancyCheck.sharedEquipment[0];
     throw new Error(`Proposed participants share equipment record ${first.itemName} across ${first.vehicleNames.join(" and ")}. Resolve that shared record before starting the encounter.`);
   }
+  // Slice 1 Launcher admission passes `enforceOccupancy: true` to block double-occupancy
+  // starts; default calls preserve legacy test fixtures (damage-preparation.test.mjs,
+  // big-rigs-play.test.mjs) that start unseated shared-crew fixtures outside this slice.
   if(payload?.enforceOccupancy===true&&occupancyCheck.doubleOccupancy.length) {
     const first=occupancyCheck.doubleOccupancy[0];
     throw new Error(`${first.personName} resolves as a physical occupant of ${first.vehicleNames.join(" and ")}. Choose a starting vehicle in Repair Roster before starting the encounter.`);
@@ -8188,9 +8191,9 @@ function boundaryLiveContext(actor,source,target,state,defenderId=null) {
   if(source.parent?.tokens?.get&&(source.parent.tokens.get(source.id)!==source||source.parent.tokens.get(target.id)!==target))return null;
   if(state?.active&&(!state.participants?.includes(actor.uuid)||!state.participants?.includes(target.actor.uuid)))return null;
   const sourceShape=tokenPose(source),targetShape=tokenPose(target);
-  const bodyA=actor.system.design.body,bodyB=target.actor.system.body;
+  const bodyA=actor.system.design.body,bodyB=target.actor.system.design.body;
   const layoutOf=(body,shape,bed)=>isLongBody(body)&&(isTruckBody(body)?counterLayout(body,shape.length,shape.width,bed):true);
-  const longA=layoutOf(bodyA,sourceShape,actor.system.design.bed),longB=layoutOf(bodyB,targetShape,target.actor.system.bed);
+  const longA=layoutOf(bodyA,sourceShape,actor.system.design.bed),longB=layoutOf(bodyB,targetShape,target.actor.system.design.bed);
   const geometry=counterCollisionGeometry(sourceShape,targetShape,{speedA:actor.system.speed,speedB:target.actor.system.speed,longA,longB});
   const geometryRevision=computeBoundaryGeometryRevision({
     tokenAUuid:source.uuid,tokenBUuid:target.uuid,
@@ -8288,6 +8291,17 @@ export async function requestBoundaryCollision(actorUuid,payload={}) {
   return gm.id===game.user.id?resolveBoundaryCollisionQuery(data,{user:game.user}):askGM(gm,BOUNDARY_COLLISION_QUERY,data,"The GM's client didn't answer in time; check the encounter before retrying.");
 }
 
+function assertBoundaryDecisionCurrent(decision,state) {
+  const savedDecision=state?.boundaryCollisions?.[decision.contact]??null;
+  if(!savedDecision)return;
+  let current;
+  try{current=readBoundaryDecision(savedDecision);}
+  catch{throw new Error("Boundary collision decision invalidated (decision-superseded): the saved boundary decision record is no longer valid.");}
+  if(JSON.stringify(current)!==JSON.stringify(decision)) {
+    throw new Error("Boundary collision decision invalidated (decision-superseded): a newer defender choice was recorded for this contact.");
+  }
+}
+
 async function collide(actor,payload,state,user) {
   requireGM(user);
   const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
@@ -8304,6 +8318,7 @@ async function collide(actor,payload,state,user) {
     if(!liveDequeue)throw new Error("Boundary collision decision invalidated (token-mismatch): the collision counters are unavailable.");
     if(payload.geometryRevision!==undefined&&candidate&&payload.geometryRevision!==candidate.geometryRevision)throw new Error("Boundary collision decision invalidated (geometry-changed): payload geometry revision does not match the recorded decision.");
     acceptedBoundary=assertBoundaryDecision(candidate,liveDequeue);
+    assertBoundaryDecisionCurrent(acceptedBoundary,state);
     if(payload.type!==undefined&&payload.type!=="auto"&&payload.type!==acceptedBoundary.selectedType)throw new Error("Boundary collision decision invalidated (type-mismatch): requested collision type does not match the defender's recorded choice.");
     effectivePayload={...payload,type:acceptedBoundary.selectedType,sideA:payload.sideA??"auto",sideB:payload.sideB??"auto"};
   }
@@ -8361,6 +8376,7 @@ async function collide(actor,payload,state,user) {
     const livePreWrite=boundaryLiveContext(actor,latestSource,latestTarget,latestState,acceptedBoundary.defenderId);
     if(!livePreWrite)throw new Error("Boundary collision decision invalidated (token-mismatch): the collision counters changed during resolution.");
     assertBoundaryDecision(acceptedBoundary,livePreWrite);
+    assertBoundaryDecisionCurrent(acceptedBoundary,latestState);
     const latestPrior=findContact(latestState.collisionContacts,actor.uuid,target.actor.uuid);
     const latestAdmission=isNewBlow(latestPrior,latestSource,livePreWrite.sourceShape,livePreWrite.targetShape)?"new":contactAdmission(latestPrior);
     if(latestAdmission!=="new")throw new Error("Boundary collision decision invalidated (contact-changed): a contact record appeared during resolution.");
