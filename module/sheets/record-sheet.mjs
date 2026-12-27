@@ -2664,7 +2664,7 @@ function recordSheet(Base) {
         meleeWeapons:document.type==="driver"?document.items.filter(item=>item.type==="weapon"&&item.system.personal&&!item.system.storedIn).map(item=>({value:item.id,label:item.name})):[],
         hasPike:document.type==="driver"&&document.items.some(item=>isPike(item)&&!item.system.storedIn&&(item.system.durability?.value??0)>0),
         showMeleePanel:document.type==="driver"&&(document.system.onFoot!==false||document.items.some(item=>isPike(item)&&!item.system.storedIn&&(item.system.durability?.value??0)>0)),
-        personalLoad:document.type==="driver"?personalLoad(document.items.contents,personalCarryLimit(document.system)):0,
+        personalLoad:document.type==="driver"?personalLoad(document.items.contents,personalCarryLimit(document.system),{weightMode:characterUsesWeightEncumbrance(document.system)}):0,
         personalCapacity:document.type==="driver"?personalCarryLimit(document.system):0,
         ...(document.type==="driver"?tripodPurchaseContext({allowed:preset=>presetAllowed(preset,worldPublications()),labelOf:presetListLabel}):{}),
         pedestrianDischargerPresets:document.type==="driver"&&worldPublications().has(PEDESTRIAN_DISCHARGER_SOURCE.publication)?buyListOrder(eligiblePedestrianDischargers().filter(key=>presetAllowed(PRESETS[key],worldPublications())).map(key=>[key,PRESETS[key]]),(_,key)=>pedestrianDischargerSpec(key).totalCost).map(([key,preset])=>{const spec=pedestrianDischargerSpec(key);return {value:key,label:`${presetListLabel(preset)} · ${PEDESTRIAN_DISCHARGER_GE} GE · $${spec.totalCost}`};}):[],

@@ -172,8 +172,8 @@ export function waterClothingGE(system,items=[]) {
   if(hasFireSuit)ge+=2;
   return ge;
 }
-export function waterEncumbranceGE(system,items=[]) {
-  const carry=Array.isArray(items)&&items.length?personalLoad(items,personalCarryLimit(system)):0;
+export function waterEncumbranceGE(system,items=[],options) {
+  const carry=Array.isArray(items)&&items.length?personalLoad(items,personalCarryLimit(system),options):0;
   return Math.round((carry+waterClothingGE(system,items))*1e9)/1e9;
 }
 export function baseSwimSpeed(level=-1,{fins=false}={}) {

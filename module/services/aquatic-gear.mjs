@@ -32,9 +32,9 @@ export function characterSwimProfile(actor) {
   const system=actor.system,items=actor.items.contents;
   const level=characterSkill(system,"swimming");
   const fins=wearsSwimFins(items)||Boolean(wornTank(items,system));
-  const ge=waterEncumbranceGE(system,items);
-  const bodyWeightLbs=characterBodyWeight(system);
   const weightMode=characterUsesWeightEncumbrance(system);
+  const ge=waterEncumbranceGE(system,items,{weightMode});
+  const bodyWeightLbs=characterBodyWeight(system);
   const weightLbs=weightMode?characterWeightLoadout(actor).totalWeightLbs:null;
   const status=swimStatus({level,fins,ge,weightLbs,bodyWeightLbs});
   return {...status,level,fins,ge,weightLbs,weightMode,bodyWeightLbs};

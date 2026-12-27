@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {conscious} from "../rules/personal-effects.mjs";
 import {backpackItem,storageMove} from "../rules/personal-storage.mjs";
-import {personalLoad} from "../rules/personal-equipment.mjs";
-import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {validateBackpackAddition} from "../rules/weight-encumbrance.mjs";
 import {assertCarriedLoadLegal,characterUsesWeightEncumbrance} from "./weight-encumbrance.mjs";
 import {choice} from "../rules/validation.mjs";
 import {representedOnFoot} from "../rules/pedestrians.mjs";
@@ -17,6 +16,12 @@ import {countersOn,sceneById} from "./encounter-scene.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 function fits(actor,items) {
   assertCarriedLoadLegal(actor,items,{mode:"addition",geError:"Make room in the carried load before moving this equipment."});
+}
+export function planPersonalStorage(actor,itemId,packId) {
+  const weightMode=characterUsesWeightEncumbrance(actor.system);
+  const parts=storageMove(actor.items.contents??[...actor.items],itemId,packId,{weightMode});
+  if(weightMode&&parts.pack&&backpackItem(parts.pack))validateBackpackAddition(parts);
+  return parts;
 }
 export async function personalEquipmentContext(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete},checkAction=true,allowSeated=false) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change backpack equipment.");
@@ -72,7 +77,7 @@ export async function changeVest(actor,payload,state,user,deps) {
 }
 export async function movePersonalStorage(actor,payload,state,user,deps) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change stored equipment.");
-  const parts=storageMove(actor.items.contents,payload.itemId,payload.packId),packs=[parts.old,parts.pack].filter(item=>item&&backpackItem(item)),timed=packs.length>0;
+  const parts=planPersonalStorage(actor,payload.itemId,payload.packId),packs=[parts.old,parts.pack].filter(item=>item&&backpackItem(item)),timed=packs.length>0;
   const pose=await personalEquipmentContext(actor,payload,state,user,deps,timed,!timed);
   for(const pack of packs)reach(pack,pose);
   fits(actor,parts.proposed);
@@ -95,7 +100,7 @@ export async function finishPersonalStorage(actor,operation,state,{tokenPose}={}
   try {
 
     if(!conscious(actor.system))throw new Error("the character is incapacitated");
-    const parts=storageMove(actor.items.contents,operation.item,operation.pack);
+    const parts=planPersonalStorage(actor,operation.item,operation.pack);
     if((parts.item.system.storedIn??"")!==operation.previous)throw new Error("the item's storage position changed");
     const token=countersOn(actor,sceneById(operation.pose.scene))[0];
     if(!token||actor.system.onFoot===false)throw new Error("the pedestrian is no longer beside the backpack");

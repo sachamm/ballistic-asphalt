@@ -203,6 +203,21 @@ export function weightSpeedPenalty(totalWeightLbs,{bodybuildingLevel=-1}={}) {
   return {totalWeightLbs,extraCarryLbs,effectiveWeightLbs,penaltySquares:0,penaltyMph:0,restEveryOtherTurn:false,overLimit:false};
 }
 
+function containerWeightRefusal(container,lbs,limit) {
+  return lbs>limit+1e-6?`${container.name} holds ${lbs} lb, exceeding its ${limit}-lb limit.`:null;
+}
+function containerBulkRefusal(container,item) {
+  return ["oneHanded","noHanded"].includes(itemCarryClass(item))?null:`${item.name} is too bulky for ${container.name} (one- or no-handed items only).`;
+}
+
+// The carried load excludes laid-down packs. Check their additions separately
+// so an overweight pack can still be unloaded.
+export function validateBackpackAddition({pack,item,proposed}) {
+  const lbs=proposed.filter(entry=>entry.system.storedIn===pack.id).reduce((sum,entry)=>sum+itemWeightLbs(entry),0);
+  const refusal=containerWeightRefusal(pack,lbs,BACKPACK_WEIGHT_LIMIT_LBS)??containerBulkRefusal(pack,item);
+  if(refusal)throw new Error(refusal);
+}
+
 export function evaluateWeightLoadout(items=[],{bodybuildingLevel=-1,holsters=0,slings=0,driving=false,onCycle=false}={}) {
   finite(holsters,"Holsters",{min:0,max:HOLSTER_MAX,integer:true});
   finite(slings,"Slings",{min:0,max:SLING_MAX,integer:true});
@@ -260,15 +275,14 @@ export function evaluateWeightLoadout(items=[],{bodybuildingLevel=-1,holsters=0,
     const container=personal.find(item=>item.id===containerId);
     if(!container)continue;
     const limit=container.system.kind==="personalBackpack"?BACKPACK_WEIGHT_LIMIT_LBS:container.system.kind==="personalVest"?VEST_WEIGHT_LIMIT_LBS:Infinity;
-    if(lbs>limit+1e-6) {
-      const msg=`${container.name} holds ${lbs} lb, exceeding its ${limit}-lb limit.`;
+    const msg=containerWeightRefusal(container,lbs,limit);
+    if(msg) {
       issues.push(msg);
       containerOverWeights[containerId]={lbs,limit,msg};
     }
     for(const held of personal.filter(item=>item.system.storedIn===containerId)) {
-      const carry=itemCarryClass(held);
-      if(!["oneHanded","noHanded"].includes(carry)) {
-        const msg=`${held.name} is too bulky for ${container.name} (one- or no-handed items only).`;
+      const msg=containerBulkRefusal(container,held);
+      if(msg) {
         issues.push(msg);
         bulkyStored.push({key:`${containerId}:${held.id??held.name}`,msg});
       }

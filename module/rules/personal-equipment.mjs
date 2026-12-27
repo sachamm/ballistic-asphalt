@@ -46,9 +46,9 @@ export const personalPresetAmmoNote=system=>system.ammunition?.value>0?" loaded"
 export const personalLoadedPrice=({system:data})=>data.cost+(data.tripodLinked?.length?tripodAmmoLoad(tripodMembers(data),{full:true}).cost:(data.ammunition?.max??0)*(data.ammoCost??0));
 // 2039 Catalog Update p. 38: one derringer has no bulk; each one after the first is 1/4 GE.
 export const DERRINGER_EXTRA_BULK=0.25;
-export function personalLoad(items,capacity=6) {
+export function personalLoad(items,capacity=6,options) {
   finite(capacity,"Carrying capacity",{min:0});
-  validatePersonalStorage(items);validatePortableKits(items);validateSwimFins(items);for(const item of items){attachedRifle(item,items);attachedUnderRifle(item,items);}
+  validatePersonalStorage(items,options);validatePortableKits(items);validateSwimFins(items);for(const item of items){attachedRifle(item,items);attachedUnderRifle(item,items);}
   const derringers=items.filter(item=>item.system.personal&&!item.system.storedIn&&item.system.personalProfile==="derringer").reduce((sum,item)=>sum+finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
   // A bayonet attached to a rifle adds 0 GE; an under-rifle launcher adds its own GE to the host weapon (Compendium p. 48 note d).
   const total=Math.max(0,derringers-1)*DERRINGER_EXTRA_BULK+items.filter(item=>item.system.personal&&!item.system.storedIn&&(!item.system.attachedTo||underRifleItem(item))).reduce((sum,item)=>sum+(containerItem(item)?containerBulk(item):portableKitItem(item)?portableKitBulk(item.system.wearMode??"carried"):swimFinsItem(item)?swimFinsBulk(item.system.wearMode??"carried"):tripodGearItem(item)?tripodCarryBulk(item):pedestrianDischargerItem(item)?pedestrianDischargerBulk(item):item.system.fullLoad?capacity:finite(item.system.ge??0,"Equipment bulk",{min:0}))*finite(item.system.quantity??1,"Quantity",{min:1,integer:true}),0);
