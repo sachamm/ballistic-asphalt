@@ -15,12 +15,8 @@ import {ARMOR as ARMOR_FACTORS} from "./armor-types.mjs";
 import {BASE_FACINGS,BED_FACINGS,bodyFacings,isBedFacing} from "./armor-locations.mjs";
 import {TRUCK_GAS_ENGINES,TRUCK_STEPS,TRUCK_TURBO_STEPS,gasEngine,isTruckEngine} from "./gasoline.mjs";
 import {isTractorBody,isSemiTrailer} from "./big-rigs.mjs";
-import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
 
 const rows=table=>Object.freeze(Object.fromEntries(Object.entries(table).map(([key,row])=>[key,Object.freeze(row)])));
-const DELUXE_TRUCK_TIRES=rows({standard:[150,60,6],reinforced:[300,80,9],resistant:[600,100,14],solid:[1500,150,18]});
-const DELUXE_ARMOR_KEYS=Object.freeze(["plastic","fireproof","reflective","reflectiveFireproof"]);
-const DELUXE_BUS_MAX_TURRETS=Object.freeze({minibus:1,bus30:2,bus40:2});
 export const OVERSIZED_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:60});
 // Parts a bus cannot be given, by equipment kind, with the reason the designer shows (issue #28).
 // - The pages rule three out: a car-top carrier is for cars (p. 88), active suspension is for cars, cycles and trikes
@@ -180,10 +176,9 @@ export function truckArmorRate(body,facing,section="body") {
   return null;
 }
 
-// Top speed (p. 61), kept to the 2.5 mph steps speeds use. Deluxe 1985 uses flat 100 mph when weight <= plantLoad.
-export function oversizedTopSpeed(plantLoad,weight,{ruleset=CLASSIC_RULESET}={}) {
+// Top speed (p. 61), kept to the 2.5 mph steps speeds use.
+export function oversizedTopSpeed(plantLoad,weight) {
   finite(plantLoad,"Plant load",{min:Number.EPSILON});finite(weight,"Weight",{min:Number.EPSILON});
-  if(isDeluxeRuleset(ruleset))return weight>plantLoad?0:100;
   return Math.floor(200*plantLoad/(plantLoad+weight)/2.5)*2.5;
 }
 // Acceleration at a speed (p. 61): 2.5 mph a turn until 25 mph is reached, 5 mph a turn from there. A truck engine
@@ -193,17 +188,8 @@ export function oversizedAcceleration(speed,{turbo=false}={}) {
   return (turbo?TRUCK_TURBO_STEPS:TRUCK_STEPS).find(([below])=>speed<below)[1];
 }
 // One tire with its options (p. 60): steel belting and fireproofing at the usual prices, never on a plastic-core
-// tire; no radial or off-road truck tire is made. Deluxe 1985 uses 6/9/14/18 DP truck tires with no options.
-export function truckTire(type,{steelbelt=false,fireproof=false,radial=false,offroad=false,slick=false,snowTire=false,ruleset=CLASSIC_RULESET}={}) {
-  if(isDeluxeRuleset(ruleset)) {
-    const [cost,weight,dp]=DELUXE_TRUCK_TIRES[choice(type,Object.keys(DELUXE_TRUCK_TIRES),"Deluxe truck tire")];
-    const errors=[];
-    if(steelbelt)errors.push("Steelbelted truck tires are not available in Original (Deluxe 1985).");
-    if(fireproof)errors.push("Fireproof truck tires are not available in Original (Deluxe 1985).");
-    if(radial||offroad||slick||snowTire)errors.push("Truck tires are not available as radial, off-road, racing, or snow tires.");
-    const solid=type==="solid";
-    return {cost,weight,dp,spikeImmune:solid,debrisImmune:solid,errors};
-  }
+// tire; no radial or off-road truck tire is made.
+export function truckTire(type,{steelbelt=false,fireproof=false}={}) {
   let [cost,weight,dp]=TRUCK_TIRES[choice(type,Object.keys(TRUCK_TIRES),"truck tire")];
   const errors=[];
   if(type==="plasticCore"&&(steelbelt||fireproof))errors.push("A plastic-core truck tire cannot be steelbelted or fireproofed.");
@@ -216,29 +202,20 @@ const points=(armor,places,name)=>places.reduce((sum,place)=>sum+finite(armor?.[
 // A whole design's totals and problems. `body` is a bus body or a truck cab; a cab takes a `bed` ("" for none).
 // `armor` is the body's or cab's points by place and `bedArmor` the bed's. `used` is the space its other parts
 // take in the body or cab, `bedUsed` in the bed, and `otherWeight` and `otherCost` what those parts add.
-export function oversizedDesign(options={}) {
-  const deluxe=isDeluxeRuleset(options.ruleset??CLASSIC_RULESET);
-  const {body,chassis="standard",plant,engineMods=[],tire="standard",steelbelt=false,tireFireproof=false,radial=false,offroad=false,slick=false,snowTire=false,bed="",armor={},bedArmor={},armorType="plastic",crew=1,passengers=0,luxuryPassengers=0,turrets=0,used=0,bedUsed=0,otherWeight=0,otherCost=0}=options;
+export function oversizedDesign({body,chassis="standard",plant,engineMods=[],tire="standard",steelbelt=false,tireFireproof=false,bed="",armor={},bedArmor={},armorType="plastic",crew=1,passengers=0,luxuryPassengers=0,used=0,bedUsed=0,otherWeight=0,otherCost=0}={}) {
   if(!isBusBody(body)&&!isTruckCab(body))throw new RangeError(`Invalid oversized body: ${body}`);
   const bus=isBusBody(body),[bodyCost,bodyWeight,load,spaces,armorCost,armorWeight]=(bus?BUS_BODIES:TRUCK_CABS)[body];
   const [chassisCost,chassisLoad]=OVERSIZED_CHASSIS[choice(chassis,Object.keys(OVERSIZED_CHASSIS),"chassis")];
   const [costFactor,weightFactor]=ARMOR_FACTORS[choice(armorType,Object.keys(ARMOR_FACTORS),"armor type")];
-  for(const [value,name] of [[crew,"Crew"],[passengers,"Passengers"],[luxuryPassengers,"Luxury passengers"],[turrets,"Turrets"]])finite(value,name,{min:0,integer:true});
+  for(const [value,name] of [[crew,"Crew"],[passengers,"Passengers"],[luxuryPassengers,"Luxury passengers"]])finite(value,name,{min:0,integer:true});
   for(const [value,name] of [[used,"Used spaces"],[bedUsed,"Used bed spaces"],[otherWeight,"Other weight"],[otherCost,"Other cost"]])finite(value,name,{min:0});
   const errors=[];
-  if(deluxe&&!DELUXE_ARMOR_KEYS.includes(armorType))errors.push(`Armor type "${armorType}" is not available in Original (Deluxe 1985).`);
-  if(deluxe&&bus&&turrets>DELUXE_BUS_MAX_TURRETS[body])errors.push(`A ${body} can mount at most ${DELUXE_BUS_MAX_TURRETS[body]} turret${DELUXE_BUS_MAX_TURRETS[body]===1?"":"s"}.`);
   // A truck engine carries its modifications in its own price, weight, spaces and rated load. Its fuel tank is one
   // of the other parts: count its price, weight and space there.
-  const engine=!deluxe&&isTruckEngine(plant)?gasEngine(plant,engineMods):null;
+  const engine=isTruckEngine(plant)?gasEngine(plant,engineMods):null;
   if(engine)errors.push(...engine.errors);
-  let plantCost=0,plantWeight=0,plantSpaces=0,plantDP=0,plantLoad=0;
-  if(deluxe&&!isTruckPlant(plant))errors.push(`Truck power plant "${plant}" is not available in Original (Deluxe 1985).`);
-  else [plantCost,plantWeight,plantSpaces,plantDP,plantLoad]=engine?[engine.cost,engine.weight,engine.spaces,engine.dp,engine.load]:TRUCK_PLANTS[choice(plant,Object.keys(TRUCK_PLANTS),"truck plant")];
-  let wheel={cost:0,weight:0,dp:0,errors:[]};
-  if(deluxe&&!Object.hasOwn(DELUXE_TRUCK_TIRES,tire))errors.push(`Truck tire "${tire}" is not available in Original (Deluxe 1985).`);
-  else wheel=truckTire(tire,{steelbelt,fireproof:tireFireproof,radial,offroad,slick,snowTire,ruleset:options.ruleset??CLASSIC_RULESET});
-  errors.push(...wheel.errors);
+  const [plantCost,plantWeight,plantSpaces,plantDP,plantLoad]=engine?[engine.cost,engine.weight,engine.spaces,engine.dp,engine.load]:TRUCK_PLANTS[choice(plant,Object.keys(TRUCK_PLANTS),"truck plant")];
+  const wheel=truckTire(tire,{steelbelt,fireproof:tireFireproof});errors.push(...wheel.errors);
   if(bus&&bed)errors.push("A bus has no load bed.");
   const carried=!bus&&bed?TRUCK_BEDS[choice(bed,Object.keys(TRUCK_BEDS),"load bed")]:null;
   const bodyPoints=points(armor,bus?bodyFacings(body):BASE_FACINGS,"Armor");
@@ -257,17 +234,15 @@ export function oversizedDesign(options={}) {
   const people=crew*CREW_WEIGHT+passengers*BUS_PASSENGER_WEIGHT+luxuryCount*LUXURY_BUS_PASSENGER_WEIGHT,seats=crew*CREW_SPACES+passengers*BUS_PASSENGER_SPACES+luxuryCount*LUXURY_BUS_PASSENGER_SPACES;
   const cost=bodyCost*(1+chassisCost)+plantCost+OVERSIZED_WHEELS*wheel.cost+bodyPoints*armorCost*costFactor+(carried?carried[0]:0)+bedPoints*BED_ARMOR.cost*costFactor+luxuryCount*LUXURY_BUS_PASSENGER_COST+otherCost;
   // One weight, to the next whole pound, for the report, the limits and the top speed alike.
-  const rawWeight=bodyWeight+plantWeight+OVERSIZED_WHEELS*wheel.weight+bodyPoints*armorWeight*weightFactor+(carried?carried[1]:0)+bedPoints*BED_ARMOR.weight*weightFactor+people+otherWeight;
-  const weight=deluxe?Math.round(rawWeight):Math.ceil(-1e-9+rawWeight);
+  const weight=Math.ceil(-1e-9+bodyWeight+plantWeight+OVERSIZED_WHEELS*wheel.weight+bodyPoints*armorWeight*weightFactor+(carried?carried[1]:0)+bedPoints*BED_ARMOR.weight*weightFactor+people+otherWeight);
   // A bed has no load of its own: the cab's chassis carries it all (p. 61).
   const maxLoad=Math.floor(load*(1+chassisLoad)),usedSpaces=plantSpaces+seats+used;
   if(weight>maxLoad)errors.push("Maximum chassis load exceeded.");
-  if(plantLoad>0&&weight>plantLoad)errors.push("The power plant cannot move this weight.");
+  if(weight>plantLoad)errors.push("The power plant cannot move this weight.");
   if(usedSpaces>spaces)errors.push("Interior space exceeded.");
   if(carried&&bed!=="open"&&bedUsed>carried[2])errors.push("Load bed space exceeded.");
-  const topSpeed=plantLoad>0?oversizedTopSpeed(plantLoad,weight,{ruleset:options.ruleset??CLASSIC_RULESET}):0;
-  return {cost:Math.round(cost),weight,maxLoad,plantLoad,spaces,usedSpaces,bedSpaces:carried?carried[2]:0,bedUsed:carried?bedUsed:0,handlingClass:OVERSIZED_HANDLING_CLASS,wheels:OVERSIZED_WHEELS,tireDP:wheel.dp,plantDP,...(deluxe?{powerUnits:200,rechargeCost:100,maxTurrets:bus?DELUXE_BUS_MAX_TURRETS[body]:null}:{}),...(engine?{mpg:engine.mpg}:{}),
-    topSpeed,acceleration:topSpeed>0||!deluxe?oversizedAcceleration(0):0,errors,valid:errors.length===0};
+  return {cost:Math.round(cost),weight,maxLoad,plantLoad,spaces,usedSpaces,bedSpaces:carried?carried[2]:0,bedUsed:carried?bedUsed:0,handlingClass:OVERSIZED_HANDLING_CLASS,wheels:OVERSIZED_WHEELS,tireDP:wheel.dp,plantDP,...(engine?{mpg:engine.mpg}:{}),
+    topSpeed:oversizedTopSpeed(plantLoad,weight),acceleration:oversizedAcceleration(0),errors,valid:errors.length===0};
 }
 // An open bed loaded past its safe spaces may shed its load (p. 61): on each maneuver or hazard of difficulty 3 or
 // more one die is rolled, and the load falls on this number or less. Two dice of spaces stay aboard.
@@ -285,11 +260,7 @@ export function busBodyRow(body) {
 }
 // What the ground rules need to know of a design: whether it is oversized, and whether its truck tires are the solid
 // or plastic-core ones that debris cannot damage (p. 61).
-export function oversizedTerrain(design,{ruleset=CLASSIC_RULESET}={}) {
+export function oversizedTerrain(design) {
   const oversized=isOversizedBody(design?.body??"");
-  if(isDeluxeRuleset(ruleset)) {
-    const solid=oversized&&design?.tire==="solid";
-    return {oversized,debrisProofTires:solid,spikeProofTires:solid};
-  }
   return {oversized,debrisProofTires:oversized&&["solid","plasticCore"].includes(design?.tire)};
 }

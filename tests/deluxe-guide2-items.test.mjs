@@ -39,20 +39,15 @@ test("one set of chains in all, whichever kind",()=>{
   assert.equal(construction({...base,items:[part("lightTireChains",{location:"cargo"})]}).cost,construction(base).cost);
 });
 
-test("all three bus bodies take luxury seats from either Truck Stop or Deluxe 1985",async()=>{
-  assert.deepEqual([luxurySeatSources("minibus").map(entry=>entry.publication),luxurySeatSources("bus30").map(entry=>entry.publication),luxurySeatSources("bus40").map(entry=>entry.publication),luxurySeatSources("midsize").length],[["truck-stop-1983","deluxe-1985"],["truck-stop-1983","deluxe-1985"],["truck-stop-1983","deluxe-1985"],0]);
-  assert.equal(luxurySeatSources("minibus")[1].page,38);
-  assert.equal(luxurySeatSources("bus30")[1].page,46);
-  assert.equal(luxurySeatSources("bus40")[1].page,46);
+test("a minibus takes luxury seats from either book, a longer bus only from Truck Stop",async()=>{
+  assert.deepEqual([luxurySeatSources("minibus").map(entry=>entry.publication),luxurySeatSources("bus30").length,luxurySeatSources("midsize").length],[["truck-stop-1983","deluxe-1985"],1,0]);
   const build=async(body,...books)=>{
     resetGameplay();
     const d=driver("Bus driver"),bus=vehicle("Bus",d);Object.assign(bus.system.design,{body,plant:"truckMedium",tire:"standard",wheels:10,luxuryPassengers:2});
     game.actors.push(d,bus);allow(...books);await command("build",bus);return bus;
   };
   await assert.rejects(build("minibus"),/Truck Stop \(1983\) or .*Deluxe/);
-  await assert.rejects(build("bus30"),/Truck Stop \(1983\) or .*Deluxe/);
-  const coach=await build("bus30","deluxe-1985");
-  assert.equal(coach.system.design.luxuryPassengers,2);
+  await assert.rejects(build("bus30","deluxe-1985"),/Truck Stop \(1983\)/);
   const bus=await build("minibus","deluxe-1985"),seats=designFor(bus);
   bus.system.design.luxuryPassengers=0;const bare=designFor(bus);
   assert.deepEqual([seats.usedSpaces-bare.usedSpaces,seats.weight-bare.weight,seats.cost-bare.cost],[6,400,1000]);

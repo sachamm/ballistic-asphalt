@@ -5,13 +5,6 @@ import {choice, die, finite, nonnegative} from "./validation.mjs";
 import {crashModifier} from "./handling.mjs";
 import {metalFactors} from "./metal-finish.mjs";
 import {ARMOR as ARMOR_FACTORS} from "./armor-types.mjs";
-import {CLASSIC_RULESET, isDeluxeRuleset, phasesPerTurn} from "./ruleset.mjs";
-import {deluxeHelicopterCrashResult} from "./deluxe/handling.mjs";
-
-const DELUXE_HELI_TOP_SPEEDS = Object.freeze({heliMini: 180, heliSmall: 200, heliStandard: 200, heliSuper: 200});
-const DELUXE_HELI_DISALLOWED = Object.freeze(["cacr", "extraMainBlades", "extraTailBlades", "improvedTail", "maneuverFoils", "retractableLandingGear", "rotorArmor", "mainRotorArmor", "tailRotorArmor", "bombRack", "weaponWings", "weaponWingSize", "rotorCamera"]);
-const DELUXE_HELI_ARMOR_TYPES = Object.freeze(["plastic", "fireproof", "reflective", "reflectiveFireproof"]);
-const DELUXE_GRASSHOPPER_BODIES = Object.freeze(["midsize", "luxury"]);
 
 const rows = table => Object.freeze(Object.fromEntries(Object.entries(table).map(([key, row]) => [key, Object.freeze(row)])));
 const freezeMap = table => Object.freeze(Object.fromEntries(Object.entries(table).map(([key, value]) => [key, Object.freeze(value)])));
@@ -182,15 +175,7 @@ export function helicopterAcceleration(power, weight) {
   return power >= 1.5 * weight ? 10 : 5;
 }
 
-export function helicopterTopSpeed(power, weight, {cacr = false, gearRetracted = false, plant = null, ruleset = CLASSIC_RULESET} = {}) {
-  if (isDeluxeRuleset(ruleset) && plant && Object.hasOwn(DELUXE_HELI_TOP_SPEEDS, plant)) {
-    const plantPower = HELICOPTER_PLANTS[plant][4];
-    if (weight !== null && weight !== undefined) {
-      finite(weight, "Weight", {min: Number.EPSILON});
-      if (weight > plantPower) return 0;
-    }
-    return DELUXE_HELI_TOP_SPEEDS[plant];
-  }
+export function helicopterTopSpeed(power, weight, {cacr = false, gearRetracted = false} = {}) {
   nonnegative(power, "Power factors");
   finite(weight, "Weight", {min: Number.EPSILON});
   if (power < weight) return 0;
@@ -241,39 +226,35 @@ export function helicopterWeaponMountError(body, kind, mount) {
   return "";
 }
 
-// Pure construction calculation for a helicopter (pp. 72-73; Deluxe 1985 pp. 48-50).
-export function helicopterDesign(options = {}) {
-  const deluxe = isDeluxeRuleset(options.ruleset ?? CLASSIC_RULESET);
-  const {
-    body = "heliSmall",
-    plant = "heliSmall",
-    stowaway = false,
-    cacr = false,
-    extraMainBlades = 0,
-    extraTailBlades = 0,
-    improvedTail = false,
-    maneuverFoils = 0,
-    pontoons = false,
-    retractableLandingGear = false,
-    mainRotorArmor = 0,
-    tailRotorArmor = 0,
-    weaponWingSize = 0,
-    wingArmor = 0,
-    armor = {},
-    metal = {},
-    armorType = "plastic",
-    metalFinish = "plain",
-    crew = 1,
-    turretGunner = false,
-    passengers = 0,
-    used = 0,
-    cargoUsed = 0,
-    backWeaponSpaces = 0,
-    sideBottomCargoSpaces = 0,
-    otherWeight = 0,
-    otherCost = 0,
-    equipmentKinds = []
-  } = options;
+// Pure construction calculation for a helicopter (pp. 72-73).
+export function helicopterDesign({
+  body = "heliSmall",
+  plant = "heliSmall",
+  stowaway = false,
+  cacr = false,
+  extraMainBlades = 0,
+  extraTailBlades = 0,
+  improvedTail = false,
+  maneuverFoils = 0,
+  pontoons = false,
+  retractableLandingGear = false,
+  mainRotorArmor = 0,
+  tailRotorArmor = 0,
+  armor = {},
+  metal = {},
+  armorType = "plastic",
+  metalFinish = "plain",
+  crew = 1,
+  turretGunner = false,
+  passengers = 0,
+  used = 0,
+  cargoUsed = 0,
+  backWeaponSpaces = 0,
+  sideBottomCargoSpaces = 0,
+  otherWeight = 0,
+  otherCost = 0,
+  equipmentKinds = []
+} = {}) {
   choice(body, Object.keys(HELICOPTER_BODIES), "helicopter body");
   choice(armorType, Object.keys(ARMOR_FACTORS), "armor type");
   const [metalCost, metalWeight] = metalFactors(metalFinish);
@@ -302,19 +283,6 @@ export function helicopterDesign(options = {}) {
   if (tailRotorArmor > HELICOPTER_ACCESSORIES.rotorArmor.maxPoints) errors.push("Stabilizing rotor armor cannot exceed 10 points.");
   if (cacr && tailRotorArmor > 0) errors.push("Apply rotor armor to main rotors on a coaxial counter-rotating blade system.");
 
-  if (deluxe) {
-    if (!DELUXE_HELI_ARMOR_TYPES.includes(armorType)) errors.push(`Armor type "${armorType}" is not available in Original (Deluxe 1985).`);
-    if (cacr) errors.push("Coaxial counter-rotating rotors are not available in Original (Deluxe 1985).");
-    if (extraMainBlades > 0 || extraTailBlades > 0) errors.push("Extra rotor blades are not available in Original (Deluxe 1985).");
-    if (improvedTail) errors.push("Improved tail assemblies are not available in Original (Deluxe 1985).");
-    if (maneuverFoils > 0) errors.push("Maneuver foils are not available in Original (Deluxe 1985).");
-    if (retractableLandingGear) errors.push("Retractable landing gear is not available in Original (Deluxe 1985).");
-    if (mainRotorArmor > 0 || tailRotorArmor > 0) errors.push("Rotor armor is not available in Original (Deluxe 1985).");
-    if (weaponWingSize || wingArmor > 0) errors.push("Weapon wings are not available in Original (Deluxe 1985).");
-    for (const kind of new Set(equipmentKinds)) {
-      if (DELUXE_HELI_DISALLOWED.includes(kind)) errors.push(`Helicopter accessory "${kind}" is not available in Original (Deluxe 1985).`);
-    }
-  }
   for (const kind of new Set(equipmentKinds)) {
     if (Object.hasOwn(HELICOPTER_REFUSED_KINDS, kind)) errors.push(HELICOPTER_REFUSED_KINDS[kind]);
   }
@@ -334,7 +302,6 @@ export function helicopterDesign(options = {}) {
     if (pts > 0 && !validPlaces.includes(place)) errors.push(`A helicopter cannot carry metal armor on ${place}.`);
     else metalPoints += pts;
   }
-  if (deluxe && metalPoints > 0) errors.push("Metal armor is not available in Original (Deluxe 1985).");
   if (plasticPoints > 0 && metalPoints > 0) errors.push("Helicopters cannot mix plastic and metal armor types.");
   const hullArmorCost = plasticPoints * armorCost * costFactor + metalPoints * armorCost * metalCost;
   const hullArmorWeight = plasticPoints * armorWeight * weightFactor + metalPoints * armorWeight * metalWeight;
@@ -390,8 +357,7 @@ export function helicopterDesign(options = {}) {
   }
   const usedSpaces = plantSpaces + cacrSpaces + gearSpaces + crew * 2 - (turretGunner ? 2 : 0) + used + mainBack + cargoOverflow;
 
-  const rawWeight = baseWeight + plantWeight + hullArmorWeight + cacrWeight + bladesWeight + tailWeight + foilsWeight + pontoonWeight + gearWeight + rotorArmorWeight + crewWeight + otherWeight;
-  const weight = deluxe ? Math.round(rawWeight) : Math.ceil(-1e-9 + rawWeight);
+  const weight = Math.ceil(-1e-9 + baseWeight + plantWeight + hullArmorWeight + cacrWeight + bladesWeight + tailWeight + foilsWeight + pontoonWeight + gearWeight + rotorArmorWeight + crewWeight + otherWeight);
   const cost = Math.round(baseCost + stowawayCost + plantCost + hullArmorCost + cacrCost + bladesCost + tailCost + foilsCost + pontoonCost + gearCost + rotorArmorCost + otherCost);
 
   // Max loaded weight is strictly the power plant's power factors (p. 72).
@@ -399,7 +365,7 @@ export function helicopterDesign(options = {}) {
   if (power > 0 && weight > maxLoad) errors.push("Helicopter weight exceeds its power plant's power factors (cannot lift off).");
   if (usedSpaces > baseSpaces) errors.push("Helicopter interior space exceeded.");
 
-  const perf = helicopterPerformance(power, weight, {cacr, gearRetracted: false, plant, ruleset: options.ruleset ?? CLASSIC_RULESET});
+  const perf = helicopterPerformance(power, weight, {cacr, gearRetracted: false});
   const topSpeedRetracted = retractableLandingGear && perf.acceleration > 0
     ? helicopterTopSpeed(power, weight, {cacr, gearRetracted: true})
     : perf.topSpeed;
@@ -436,17 +402,10 @@ export function helicopterDesign(options = {}) {
   };
 }
 
-// Grasshopper conversion validation & performance (p. 74; Deluxe 1985 p. 52).
-export function grasshopperSpec(options = {}) {
-  const deluxe = isDeluxeRuleset(options.ruleset ?? CLASSIC_RULESET);
-  const {body, plant, weight, turrets = 0, cacr = false, extraMainBlades = 0, extraTailBlades = 0, retractableLandingGear = false} = options;
+// Grasshopper conversion validation & performance (p. 74).
+export function grasshopperSpec({body, plant, weight, cacr = false, extraMainBlades = 0, extraTailBlades = 0, retractableLandingGear = false} = {}) {
   const errors = [];
-  if (deluxe) {
-    if (!DELUXE_GRASSHOPPER_BODIES.includes(body)) {
-      errors.push(`Body "${body}" cannot be converted into a Deluxe convertible helicopter car (midsize or luxury only).`);
-    }
-    if (turrets > 0) errors.push("A Deluxe convertible helicopter car cannot mount turrets.");
-  } else if (!isGrasshopperEligibleBody(body)) {
+  if (!isGrasshopperEligibleBody(body)) {
     errors.push(`Body ${body} cannot be converted into a grasshopper.`);
   }
   if (!GRASSHOPPER_SPEC.allowedPlants.includes(plant)) {
@@ -456,15 +415,13 @@ export function grasshopperSpec(options = {}) {
   if (extraMainBlades > 0 || extraTailBlades > 0) errors.push("A grasshopper cannot use extra rotor blades.");
   if (retractableLandingGear) errors.push("A grasshopper cannot use retractable landing gear.");
   const power = isHelicopterPlant(plant) ? HELICOPTER_PLANTS[plant][4] : 0;
-  const airPerf = weight > 0 && power > 0 ? helicopterPerformance(power, weight, {plant, ruleset: options.ruleset ?? CLASSIC_RULESET}) : {acceleration: 0, topSpeed: deluxe && GRASSHOPPER_SPEC.allowedPlants.includes(plant) ? DELUXE_HELI_TOP_SPEEDS[plant] : 0};
+  const airPerf = weight > 0 && power > 0 ? helicopterPerformance(power, weight) : {acceleration: 0, topSpeed: 0};
   if (weight > 0 && power > 0 && airPerf.acceleration === 0) {
     errors.push("Grasshopper weight exceeds its helicopter power plant's power factors (cannot fly).");
   }
-  const groundTopSpeed = deluxe && GRASSHOPPER_SPEC.allowedPlants.includes(plant) && (weight === 0 || weight <= power) ? DELUXE_HELI_TOP_SPEEDS[plant] : 0;
   return {
     cost: GRASSHOPPER_SPEC.cost,
     extraSpaces: GRASSHOPPER_SPEC.extraPlantSpaces,
-    ...(deluxe ? {allowTurrets: false, groundAcceleration: groundTopSpeed > 0 ? 5 : 0, groundTopSpeed} : {}),
     airHC: GRASSHOPPER_SPEC.airHC,
     mainRotorDP: GRASSHOPPER_SPEC.mainRotorDP,
     tailRotorDP: GRASSHOPPER_SPEC.tailRotorDP,
@@ -536,24 +493,23 @@ export function helicopterClimb({altitude, forwardInches, climbInches}) {
 }
 
 // Distributes horizontal movement spent on a climb (2x climbInches) across remaining phases of the turn (p. 26).
-export function helicopterClimbDeductions({schedule, phase, spent = 0, climbInches, ruleset = CLASSIC_RULESET}) {
-  const totalPhases = phasesPerTurn(ruleset);
-  finite(phase, "Phase", {min: 1, max: totalPhases, integer: true});
+export function helicopterClimbDeductions({schedule, phase, spent = 0, climbInches}) {
+  finite(phase, "Phase", {min: 1, max: 5, integer: true});
   nonnegative(spent, "Spent movement");
   nonnegative(climbInches, "Climb distance");
   if (climbInches > HELICOPTER_MAX_CLIMB_PER_TURN + 1e-9) {
     throw new Error("A helicopter cannot climb more than 1/2\" per turn.");
   }
-  const deductions = Array(totalPhases).fill(0);
+  const deductions = [0, 0, 0, 0, 0];
   let available = 0;
-  for (let p = phase; p <= totalPhases; p++) {
+  for (let p = phase; p <= 5; p++) {
     available += Math.max(0, (schedule[p - 1] ?? 0) - (p === phase ? spent : 0));
   }
   let needed = climbInches * 2;
   if (needed > available + 1e-9) {
     throw new Error("Insufficient remaining forward movement this turn to convert into climb (1/2\" forward per 1/4\" climb).");
   }
-  for (let p = phase; p <= totalPhases && needed > 1e-9; p++) {
+  for (let p = phase; p <= 5 && needed > 1e-9; p++) {
     const avail = Math.max(0, (schedule[p - 1] ?? 0) - (p === phase ? spent : 0));
     const take = Math.min(avail, needed);
     deductions[p - 1] = Math.round(take * 4) / 4;
@@ -676,9 +632,8 @@ export function helicopterVerticalArcAllowed({horizontalInches, verticalDeltaInc
   return true;
 }
 
-// Crash Table 4 — Helicopters (pp. 11-12; Deluxe 1985 p. 51 uses 1d6).
-export function helicopterCrashResult({dice, speed, difficulty = 3, skill = 0, modifier = 0, ruleset = CLASSIC_RULESET} = {}) {
-  if (isDeluxeRuleset(ruleset)) return deluxeHelicopterCrashResult({dice, speed, modifier});
+// Crash Table 4 — Helicopters (pp. 11-12).
+export function helicopterCrashResult({dice, speed, difficulty = 3, skill = 0, modifier = 0} = {}) {
   finite(dice, "Crash roll", {min: 2, max: 12, integer: true});
   finite(speed, "Speed", {min: -300, max: 300});
   finite(difficulty, "Difficulty", {min: 0, integer: true});
@@ -742,16 +697,8 @@ export const builtHelicopter = design => isHelicopterBody(design?.body) || Boole
 export const HELICOPTER_DESIGN_FLAGS = Object.freeze(["stowaway", "cacr", "improvedTail", "pontoons", "retractableLandingGear"]);
 const kept = (offered, current) => current === undefined || current === "" || offered.includes(current) ? [...offered] : [...offered, current];
 
-export function helicopterDesignerChoices(design = {}, {ruleset = CLASSIC_RULESET} = {}) {
+export function helicopterDesignerChoices(design = {}) {
   if (!isHelicopterBody(design.body)) throw new RangeError(`Not a helicopter body: ${design.body}`);
-  if (isDeluxeRuleset(ruleset)) {
-    const flagAllowed = name => (name === "stowaway" ? design.body === "heliOneMan" : name === "pontoons");
-    return {
-      plant: kept(Object.keys(HELICOPTER_PLANTS), design.plant),
-      flag: name => flagAllowed(name) || Boolean(design[name]),
-      wheels: 0
-    };
-  }
   return {
     plant: kept(Object.keys(HELICOPTER_PLANTS), design.plant),
     flag: name => HELICOPTER_DESIGN_FLAGS.includes(name) || Boolean(design[name]),
@@ -773,13 +720,6 @@ export const HELICOPTER_PRESETS = Object.freeze({
     flags: Object.freeze({"ballistic-asphalt": Object.freeze({source: Object.freeze({publication: "compendium-2e-1990", page: 76})})}),
     system: Object.freeze({kind: "bomb", repairClass: "rocket", mount: "underbody", damage: "4d6", toHit: 9, cost: 100, weight: 100, spaces: 1, durability: Object.freeze({value: 2, max: 2}), ammunition: Object.freeze({value: 1, max: 1}), ammoCost: 0, ammoWeight: 0, disposable: true})
   }),
-  deluxeBomb: Object.freeze({
-    name: "Aerial bomb (Deluxe)",
-    type: "weapon",
-    img: "systems/ballistic-asphalt/assets/weapon.svg",
-    flags: Object.freeze({"ballistic-asphalt": Object.freeze({source: Object.freeze({publication: "deluxe-1985", page: 52})})}),
-    system: Object.freeze({kind: "bomb", repairClass: "rocket", mount: "underbody", damage: "2d6", toHit: 9, cost: 100, weight: 100, spaces: 1, burst: true, burstRadius: 2, durability: Object.freeze({value: 2, max: 2}), ammunition: Object.freeze({value: 1, max: 1}), ammoCost: 0, ammoWeight: 0, disposable: true})
-  }),
   clusterBomb: Object.freeze({
     name: "Cluster bomb",
     type: "weapon",
@@ -798,28 +738,28 @@ export const HELICOPTER_PRESETS = Object.freeze({
     name: "Bomb bay",
     type: "component",
     img: "systems/ballistic-asphalt/assets/component.svg",
-    flags: Object.freeze({"ballistic-asphalt": Object.freeze({source: Object.freeze({publication: "compendium-2e-1990", page: 73}), alsoIn: Object.freeze([Object.freeze({publication: "deluxe-1985", page: 49})])})}),
+    flags: Object.freeze({"ballistic-asphalt": Object.freeze({source: Object.freeze({publication: "compendium-2e-1990", page: 73})})}),
     system: Object.freeze({kind: "bombBay", cost: 1000, weight: 100, spaces: 1, durability: Object.freeze({value: 1, max: 1})})
   }),
   skidStretcher: Object.freeze({
     name: "Skid stretcher",
     type: "component",
     img: "systems/ballistic-asphalt/assets/component.svg",
-    flags: Object.freeze({"ballistic-asphalt": Object.freeze({source: Object.freeze({publication: "compendium-2e-1990", page: 73}), alsoIn: Object.freeze([Object.freeze({publication: "deluxe-1985", page: 49})])})}),
+    flags: Object.freeze({"ballistic-asphalt": Object.freeze({source: Object.freeze({publication: "compendium-2e-1990", page: 73})})}),
     system: Object.freeze({kind: "skidStretcher", cost: 300, weight: 25, spaces: 0, durability: Object.freeze({value: 2, max: 2})})
   }),
   winch: Object.freeze({
     name: "Rescue winch",
     type: "component",
     img: "systems/ballistic-asphalt/assets/component.svg",
-    flags: Object.freeze({"ballistic-asphalt": Object.freeze({source: Object.freeze({publication: "compendium-2e-1990", page: 73}), alsoIn: Object.freeze([Object.freeze({publication: "deluxe-1985", page: 49})])})}),
+    flags: Object.freeze({"ballistic-asphalt": Object.freeze({source: Object.freeze({publication: "compendium-2e-1990", page: 73})})}),
     system: Object.freeze({kind: "winch", cost: 500, weight: 100, spaces: 1, durability: Object.freeze({value: 1, max: 1})})
   }),
   vehicularParachute: Object.freeze({
     name: "Cargo parachute",
     type: "component",
     img: "systems/ballistic-asphalt/assets/component.svg",
-    flags: Object.freeze({"ballistic-asphalt": Object.freeze({source: Object.freeze({publication: "compendium-2e-1990", page: 73}), alsoIn: Object.freeze([Object.freeze({publication: "deluxe-1985", page: 49})])})}),
+    flags: Object.freeze({"ballistic-asphalt": Object.freeze({source: Object.freeze({publication: "compendium-2e-1990", page: 73})})}),
     system: Object.freeze({kind: "vehicularParachute", cost: 1500, weight: 150, spaces: 3, durability: Object.freeze({value: 4, max: 4})})
   })
 });

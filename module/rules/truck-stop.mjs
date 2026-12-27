@@ -13,10 +13,9 @@ import {vehicleFamily} from "./vehicles.mjs";
 
 export const TRUCK_STOP_PUBLICATION="truck-stop-1983";
 export const TRUCK_STOP_SOURCE=Object.freeze({publication:TRUCK_STOP_PUBLICATION});
-// Deluxe (1985) grants luxury bus seating on all three bus bodies: minibus (p. 38) and 30'/40' buses (p. 46).
+// Deluxe (1985) p. 38 gives a minibus the same seats at the same numbers, so either book opens them there.
 export const MINIBUS_LUXURY_SOURCE=Object.freeze({publication:"deluxe-1985",page:38});
-export const LONG_BUS_LUXURY_SOURCE=Object.freeze({publication:"deluxe-1985",page:46});
-export const luxurySeatSources=body=>!isBusBody(body)?[]:body==="minibus"?[TRUCK_STOP_SOURCE,MINIBUS_LUXURY_SOURCE]:[TRUCK_STOP_SOURCE,LONG_BUS_LUXURY_SOURCE];
+export const luxurySeatSources=body=>!isBusBody(body)?[]:body==="minibus"?[TRUCK_STOP_SOURCE,MINIBUS_LUXURY_SOURCE]:[TRUCK_STOP_SOURCE];
 export {LUXURY_BUS_PASSENGER_SPACES,LUXURY_BUS_PASSENGER_WEIGHT,LUXURY_BUS_PASSENGER_COST};
 
 // --- Sec. 10: Recharging prices by vehicle size ---

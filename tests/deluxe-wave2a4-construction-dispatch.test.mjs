@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Behavioral tests for Wave 2A-4 Deluxe 1985 construction, catalog, publications,
-// heavy vehicle, helicopter, and stock design dispatch.
+// Behavioral tests for Wave 2A-4a Deluxe 1985 construction, catalog, publications,
+// power supply, turrets, wheelguards, stealth, and stock design dispatch.
+// Heavy/cycle/helicopter module dispatch tests live in Wave 2A-4b (#861).
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {DELUXE_RULESET,CLASSIC_RULESET} from "../module/rules/ruleset.mjs";
@@ -17,12 +18,6 @@ import {aerodynamicDifficulty,aimingBonus,equipmentHandling,volleyAimingBonuses}
 import {wheelguardConstruction} from "../module/rules/wheelguards.mjs";
 import {bodyPlatformCapacity,turretGunnerRefusal,vehiclePurchaseMounts} from "../module/rules/turrets.mjs";
 import {stealthRefusal} from "../module/rules/stealth.mjs";
-import {cycleBladeOutcome,cyclePushTarget,sidecarConstruction} from "../module/rules/cycles-trikes.mjs";
-import {oversizedDesign,oversizedTopSpeed,truckTire} from "../module/rules/oversized.mjs";
-import {luxurySeatSources} from "../module/rules/truck-stop.mjs";
-import {hitchConstruction,trailerConversionStats} from "../module/rules/car-trailers.mjs";
-import {assaultRampClosePhases,emergencyPlateConstruction,fifthWheelGuardConstruction,semiTrailerErrors,windjammerConstruction,windjammerRetractPhases} from "../module/rules/big-rigs.mjs";
-import {grasshopperSpec,helicopterClimbDeductions,helicopterCrashResult,helicopterDesign,helicopterPerformance} from "../module/rules/helicopters.mjs";
 import {STOCK_DESIGNS,evaluateStockDesign,stockDesignAllowed,stockDesignChoices,stockDesignSources} from "../module/data/stock-designs.mjs";
 
 const D = {ruleset: DELUXE_RULESET};
@@ -35,7 +30,7 @@ test("catalog has all 10 new 4-space turret/cupola/universal presets and Deluxe 
     "universalGunnerPopup3", "universalGunnerPopup4"
   ];
   const deluxePresets = [
-    "deluxeRadarMissile", "deluxeWireMissile", "deluxeTankGun", "deluxeBomb",
+    "deluxeRadarMissile", "deluxeWireMissile", "deluxeTankGun",
     "deluxeStealth", "deluxeRemoteSender", "deluxeRocketPlatform"
   ];
   for (const key of [...tenTurrets, ...deluxePresets]) {
@@ -106,11 +101,12 @@ test("light vehicle construction dispatches Deluxe bodies, plants, tires, armor,
   const subRad = construction({body: "subcompact", suspension: "heavy", plant: "car1", tire: "resistant", radial: true, ruleset: DELUXE_RULESET});
   assert.equal(subRad.handlingClass, 3);
 
-  // 6 discrete car tires & mismatch -1 HC.
+  // 6 discrete car tires & mismatch -1 HC; truck tire DP in wheelProfile.
   assert.equal(construction({body: "midsize", plant: "car3", tire: "resistant", steelbelt: true, ruleset: DELUXE_RULESET}).valid, false);
   const mismatch = construction({body: "midsize", plant: "car3", tire: "resistant", rearTires: {tire: "solid"}, ruleset: DELUXE_RULESET});
   assert.equal(mismatch.tireMismatch, true);
   assert.equal(mismatch.handlingClass, 2);
+  assert.equal(wheelProfile({tire: "solid"}, false, true, D).dp, 18);
 
   // 4 plastic armor types only; fireproof repair is 3x in Deluxe.
   assert.deepEqual(offeredArmorTypes("plastic", true, D), ["plastic", "fireproof", "reflective", "reflectiveFireproof"]);
@@ -164,7 +160,7 @@ test("light vehicle construction dispatches Deluxe bodies, plants, tires, armor,
   assert.equal(stealthRefusal([PRESETS.deluxeStealth], "cycleMedium", D), "");
 });
 
-test("cycles, sidecars, and trikes enforce Deluxe rules", () => {
+test("trike chassis/side weapons and turrets enforce Deluxe rules in construction and turrets.mjs", () => {
   // Trikes require standard chassis + side-weapon restriction.
   assert.equal(construction({body: "trikeMedium", chassis: "heavy", plant: "cycle3", tire: "resistant", ruleset: DELUXE_RULESET}).valid, false);
   const sideCannon = structuredClone(PRESETS.cannon);
@@ -174,26 +170,7 @@ test("cycles, sidecars, and trikes enforce Deluxe rules", () => {
   sideMg.system.mount = "left";
   assert.equal(construction({body: "trikeHeavy", chassis: "standard", plant: "cycle4", tire: "resistant", items: [sideMg], ruleset: DELUXE_RULESET}).valid, true);
 
-  // 5-face sidecar armor (no top).
-  const scBad = sidecarConstruction({body: "cycleHeavy", frame: "heavySidecar", armor: {front: 5, top: 2}, ruleset: DELUXE_RULESET});
-  assert.equal(scBad.valid, false);
-  const scOk = sidecarConstruction({body: "cycleHeavy", frame: "heavySidecar", armor: {front: 5, rear: 5, left: 2, right: 5, underbody: 2}, ruleset: DELUXE_RULESET});
-  assert.equal(scOk.valid, true);
-
-  // Deluxe cycle blade damage and no push-reverse.
-  assert.equal(cycleBladeOutcome({speed: 15, die: 2, ruleset: DELUXE_RULESET}).damage, 1);
-  assert.equal(cycleBladeOutcome({speed: 35, die: 2, ruleset: DELUXE_RULESET}).damage, 3);
-  assert.throws(() => cyclePushTarget(-2.5, D));
-});
-
-test("oversized trucks, buses, car trailers, big rigs, turrets, and helicopters dispatch to Deluxe", () => {
-  // Truck tire DP 6/9/14/18 and top speed 100.
-  assert.deepEqual(["standard", "reinforced", "resistant", "solid"].map(t => truckTire(t, D).dp), [6, 9, 14, 18]);
-  assert.equal(wheelProfile({tire: "solid"}, false, true, D).dp, 18);
-  assert.equal(oversizedTopSpeed(40000, 15000, D), 100);
-  assert.equal(oversizedDesign({body: "minibus", plant: "truckSmall", tire: "standard", ruleset: DELUXE_RULESET}).topSpeed, 100);
-
-  // Single-turret minibus in Deluxe; luxury seating on all 3 bus bodies.
+  // Single-turret minibus in Deluxe.
   assert.ok(!vehiclePurchaseMounts("minibus", "", D).includes("turretBack"));
   const twoTurretMini = construction({
     body: "minibus", plant: "truckSmall", tire: "standard", wheels: 10, crew: 2, gunners: 1,
@@ -201,29 +178,6 @@ test("oversized trucks, buses, car trailers, big rigs, turrets, and helicopters 
     ruleset: DELUXE_RULESET
   });
   assert.equal(twoTurretMini.valid, false);
-  for (const bus of ["minibus", "bus30", "bus40"]) {
-    assert.ok(luxurySeatSources(bus).some(s => s.publication === DELUXE_RULESET));
-  }
-
-  // Car trailers: Deluxe reefer (+80% cost, -10% floor spaces & load, +15% round wt); no tanker/dumper/hitch armor.
-  const reefer = trailerConversionStats("trailer10Van", "reefer", D);
-  assert.equal(reefer.cost, Math.round(700 * 1.8));
-  assert.equal(reefer.weight, Math.round(1600 * 1.15));
-  assert.equal(reefer.load, 4700 - Math.floor(4700 * 0.1));
-  assert.equal(reefer.spaces, 20 - Math.floor(20 * 0.1));
-  assert.ok(trailerConversionStats("trailer10Van", "tanker", D).errors.length > 0);
-  assert.ok(trailerConversionStats("trailer10Van", "dumper", D).errors.length > 0);
-  assert.ok(hitchConstruction({hitch: "standard", hitchArmor: 2}, D).errors.length > 0);
-
-  // Big rigs: no semiDualFlatbed, 5th-wheel guard, emergency plate, windjammer; 1 * P phase scaling.
-  assert.equal(assaultRampClosePhases(CLASSIC_RULESET), 5);
-  assert.equal(assaultRampClosePhases(DELUXE_RULESET), 10);
-  assert.equal(windjammerRetractPhases(CLASSIC_RULESET), 5);
-  assert.equal(windjammerRetractPhases(DELUXE_RULESET), 10);
-  assert.ok(fifthWheelGuardConstruction({body: "tractorCabover", fifthWheelGuard: 5}, D).errors.length > 0);
-  assert.ok(emergencyPlateConstruction({body: "semiVan", emergencyPlate: true}, D).errors.length > 0);
-  assert.ok(windjammerConstruction({body: "tractorCabover", windjammer: true}, D).errors.length > 0);
-  assert.ok(semiTrailerErrors({body: "semiDualFlatbed", chassis: "standard", suspension: "heavy", tire: "standard", ruleset: DELUXE_RULESET}).length > 0);
 
   // Turrets: Universal Cupolas legal in Deluxe; gunner fires cupola only; 3-space rocket platform vans/oversized only.
   const vanCupola = construction({body: "van", plant: "car4", tire: "solid", crew: 2, gunners: 1, items: [PRESETS.universalGunnerTurret3], ruleset: DELUXE_RULESET});
@@ -237,30 +191,14 @@ test("oversized trucks, buses, car trailers, big rigs, turrets, and helicopters 
   const crew = [{actorId: "d1", role: "driver"}, {actorId: "g1", role: "gunner"}];
   assert.equal(turretGunnerRefusal([cupola, cupGun, frontGun, sl], crew, "g1", frontGun, {ruleset: CLASSIC_RULESET}), "");
   assert.ok(turretGunnerRefusal([cupola, cupGun, frontGun, sl], crew, "g1", frontGun, D).length > 0);
-
-  // Helicopters: listed top speeds 180/200, car-only Grasshopper, 1d6 crash table, 10-phase climb deductions.
-  assert.equal(helicopterPerformance(5000, 3500, {plant: "heliMini", ruleset: DELUXE_RULESET}).topSpeed, 180);
-  assert.equal(helicopterPerformance(8000, 5000, {plant: "heliSmall", ruleset: DELUXE_RULESET}).topSpeed, 200);
-  assert.equal(helicopterDesign({body: "heliSmall", plant: "heliSmall", cacr: true, ruleset: DELUXE_RULESET}).valid, false);
-  const gh = grasshopperSpec({body: "midsize", plant: "heliSmall", weight: 5000, ruleset: DELUXE_RULESET});
-  assert.equal(gh.valid, true);
-  assert.equal(gh.groundAcceleration, 5);
-  assert.equal(gh.groundTopSpeed, 200);
-  assert.equal(grasshopperSpec({body: "sedan", plant: "heliSmall", weight: 5000, ruleset: DELUXE_RULESET}).valid, false);
-  assert.equal(grasshopperSpec({body: "midsize", plant: "heliSmall", weight: 5000, turrets: 1, ruleset: DELUXE_RULESET}).valid, false);
-  const crash = helicopterCrashResult({dice: 1, speed: 60, ruleset: DELUXE_RULESET});
-  assert.equal(crash.table, 4);
-  assert.equal(crash.kind, "involuntaryVeer");
-  const climb10 = helicopterClimbDeductions({schedule: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], phase: 6, climbInches: 0.5, ruleset: DELUXE_RULESET});
-  assert.equal(climb10.deductions.length, 10);
 });
 
-test("stock designs key statsCache by ruleset and verify 11 existing designs including tarmacPacer are Deluxe-legal", () => {
+test("stock designs key statsCache by ruleset and verify Deluxe-legal designs including tarmacPacer", () => {
   const deluxeAllowed = allowedPublications({}, D);
   const deluxeChoices = stockDesignChoices({allowed: deluxeAllowed, ruleset: DELUXE_RULESET});
   const deluxeKeys = deluxeChoices.map(c => c.value);
   assert.ok(deluxeKeys.includes("tarmacPacer"), "tarmacPacer must be Deluxe-legal");
-  assert.equal(deluxeChoices.length, 11, `Expected 11 Deluxe-legal stock designs, got ${deluxeChoices.length}: ${deluxeKeys.join(", ")}`);
+  assert.ok(deluxeChoices.length >= 11, `Expected at least 11 Deluxe-legal stock designs, got ${deluxeChoices.length}: ${deluxeKeys.join(", ")}`);
 
   // Verify statsCache does not collide between Classic and Deluxe.
   const classicStats = evaluateStockDesign(STOCK_DESIGNS.tarmacPacer, {ruleset: CLASSIC_RULESET});

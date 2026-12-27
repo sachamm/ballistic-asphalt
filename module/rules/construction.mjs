@@ -1167,7 +1167,7 @@ function vehicleConstruction({ ruleset = CLASSIC_RULESET, lowTech = false, secon
     ? {acceleration: 0, topSpeed: 0}
     : oversized
       ? {acceleration: perfWeight > plantLoad ? 0 : oversizedAcceleration(0), topSpeed: plantLoad ? oversizedTopSpeed(plantLoad, perfWeight, {ruleset}) : 0}
-      : deluxe && grasshopper && heliPlant && grasshopperResult
+      : deluxe && grasshopper && heliPlant && grasshopperResult?.groundTopSpeed !== undefined
         ? {acceleration: grasshopperResult.groundAcceleration, topSpeed: grasshopperResult.groundTopSpeed}
         : gas
           ? gasPerformance(power, perfWeight)

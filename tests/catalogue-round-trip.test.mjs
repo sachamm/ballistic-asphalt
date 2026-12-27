@@ -44,7 +44,7 @@ function host(key) {
   if(key.startsWith("secondPlantCycle"))Object.assign(car.system.design,{body:"trikeXL",plant:"cycle3",wheels:3,tire:"standard"});
   const boat=["torpedoDecoy","bilgePump","depthFinder","lifeRaft","oars","seaAnchor","sonar","miniTorpedo","standardTorpedo","heavyTorpedo","underwaterLaser"].includes(key);
   if(boat)Object.assign(car.system.design,{body:key==="oars"?"dinghy":"speedboat",plant:key==="oars"?"boatSmall":"boatMedium",wheels:0,propellers:1});
-  if(["bomb","deluxeBomb","clusterBomb","bombRack","bombBay","skidStretcher","winch","vehicularParachute"].includes(key))
+  if(["bomb","clusterBomb","bombRack","bombBay","skidStretcher","winch","vehicularParachute"].includes(key))
     Object.assign(car.system.design,{body:"heliStandard",plant:"heliStandard",wheels:0});
   for(const face of Object.keys(car.system.armor))car.system.armor[face]=plain(cycle&&!["front","rear"].includes(face)?0:key==="ringMount"&&face==="top"?0:5);
   if(boat)car.system.armor.top=plain(0);
@@ -240,7 +240,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     assert.deepEqual(totals(car),crewed,`${key} taken off and refitted`);
     assert.deepEqual(numbers(car.items.at(-1).system),installed,`${key} Item refitted`);
   }
-  assert.deepEqual([repaired,refitted],[281,540]);
+  assert.deepEqual([repaired,refitted],[280,539]);
 });
 
 test("a retractable guard pair keeps its numbers through the same steps",async()=>{
