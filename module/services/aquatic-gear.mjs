@@ -47,7 +47,7 @@ export async function waterGear(actor,payload,state,user,{roll,requireEncounter,
       throw new Error("Choose a carried life jacket or diving set. Armored sets use the body armor controls.");
     const mode=choice(payload.mode,["carried","worn"],"gear position");
     if(sledItem(unit)) {
-      if(mode==="worn"&&deployedSled(items))throw new Error("Only one sled at a time.");
+      if(mode==="worn"&&items.some(i=>sledItem(i)&&i.system.wearMode==="worn"))throw new Error("Only one sled at a time.");
       const ge=6; // Readied ashore, deployed on entering water.
       if(mode==="carried"&&items.some(i=>i.system.storedIn===unit.id))throw new Error("Empty the sled first.");
       if(mode==="carried"&&personalLoad(items,personalCarryLimit(system))+ge-unit.system.ge>personalCarryLimit(system))throw new Error("Make room for the carried sled first.");

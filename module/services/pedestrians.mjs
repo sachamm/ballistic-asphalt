@@ -3,10 +3,17 @@ import {choosePace,halvedPedestrianSpeed,pedestrianActionRefusal,stepExhausted,N
 import {rubbleUnder,rubbleStepRefusal} from "../rules/pedestrian-rubble.mjs";
 import {deployedSled} from "../rules/aquatic-gear.mjs";
 
+function towSpeed({system,items}) {
+  const water=system.waterExposure;
+  return water?.sledSpeed>0&&["surface","diving"].includes(water.mode)&&deployedSled(items.contents)?water.sledSpeed:0;
+}
+export function footSpeed(actor) {
+  const speed=pedestrianSpeed(actor.system);
+  return speed>0&&towSpeed(actor)||(carriesPortableFlamethrower(actor.items.contents)?halvedPedestrianSpeed(speed):speed);
+}
 export function footAllowance(actor,state) {
-  const {system,items}=actor,water=system.waterExposure;
-  const towing=Boolean(water?.sledSpeed>0&&["surface","diving"].includes(water.mode)&&deployedSled(items.contents));
-  return pedestrianAllowance(system,state,towing?{towing,swimSpeed:water.sledSpeed}:{halved:carriesPortableFlamethrower(items.contents)});
+  const swimSpeed=towSpeed(actor);
+  return pedestrianAllowance(actor.system,state,swimSpeed?{towing:true,swimSpeed}:{halved:carriesPortableFlamethrower(actor.items.contents)});
 }
 import {pedestrianTerrainAt,waterStepEffect,ditchesLeft,ditchStepRefusal,climbStartRefusal,NO_HALF_STEP_LEFT,NO_SWIM_STEP_LEFT,HALF_SPEED_NOTE,SWIM_FINS_NOTE,DITCH_CLIMB_PHASES} from "../rules/pedestrian-water.mjs";
 import {wornTank} from "../rules/aquatic-gear.mjs";
@@ -154,11 +161,10 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
     const refusal=rubbleStepRefusal({phase:state.phase,movedThisTurn:Math.max(sameTurn?data.turnMoved??0:0,spent),declined:data.declinedTurn===movementTurn,canMove:pedestrianCanMove(actor.system,state)});
     if(refusal)throw new Error(`${refusal} Rubble: ${rubble.join(", ")}.`);
   } else if(stepExhausted(actor.system,state,{halved,swimSpeed,towing}))throw new Error(swimming?`${NO_SWIM_STEP_LEFT} Water: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}.`:halved?(water.halved?`${NO_HALF_STEP_LEFT} Water: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}.`:woods.length?`In dense wet woods a pedestrian moves at half speed (Road Atlas 3, p. 46), and no half-speed step remains this phase. Woods: ${woods.map(region=>region.name).join(", ")}.`:"Carrying a portable flamethrower halves pedestrian speed, and no half-speed step remains this phase."):NO_STEP_LEFT);
-  const ownSpeed=pft?halvedPedestrianSpeed(pedestrianSpeed(actor.system)):pedestrianSpeed(actor.system);
+  const ownSpeed=footSpeed(actor);
   for(const uuid of state.participants) {
     const other=await fromUuid(uuid);if(!other||other.uuid===actor.uuid||other.system.destroyed)continue;
-    const otherPft=other.type==="driver"&&carriesPortableFlamethrower(other.items.contents);
-    const speed=other.type==="driver"?(otherPft?halvedPedestrianSpeed(pedestrianSpeed(other.system)):pedestrianSpeed(other.system)):Math.abs(other.system.speed);
+    const speed=other.type==="driver"?footSpeed(other):Math.abs(other.system.speed);
     const remaining=other.type==="driver"?footAllowance(other,state)-pedestrianSpent(other.system,state):movementSchedule(speed)[state.phase-1]-(other.system.turnState.phase===payload.phase?other.system.turnState.spent??0:0);
     if(speed>ownSpeed&&remaining>0)throw new Error(`${other.name} has faster movement to resolve first.`);
   }

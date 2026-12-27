@@ -225,9 +225,9 @@ import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
 import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
 import {driverInjuryHazards} from "./driver-injury.mjs";
-import {startPedestrian,advancePedestrian,pedestrianAction,footAllowance} from "./pedestrians.mjs";
-import {pedestrianSpeed,halvedPedestrianSpeed,pedestrianSpent,representedOnFoot,resting} from "../rules/pedestrians.mjs";
-import {activePortableFlamethrower,carriesPortableFlamethrower,PFT_STRIKE_MAX,pftExplosionHeading} from "../rules/anti-aircraft-pft.mjs";
+import {startPedestrian,advancePedestrian,pedestrianAction,footAllowance,footSpeed} from "./pedestrians.mjs";
+import {pedestrianSpeed,pedestrianSpent,representedOnFoot,resting} from "../rules/pedestrians.mjs";
+import {activePortableFlamethrower,PFT_STRIKE_MAX,pftExplosionHeading} from "../rules/anti-aircraft-pft.mjs";
 import {cycleBalance,cycleDown,fallenRecord,markFallenRefusal,FALLEN_REASON} from "../rules/fallen-cycle.mjs";
 import {walkCycle} from "./walk-cycle.mjs";
 import {gmFall,retryFall} from "./personal-falls.mjs";
@@ -570,7 +570,7 @@ function prepareSpeedChange(actor,payload,state) {
   }
   return {local,speed,limits,strain,climbDeductions};
 }
-const movementSpeed=actor=>actor.type==="driver"?(carriesPortableFlamethrower(actor.items.contents)?halvedPedestrianSpeed(pedestrianSpeed(actor.system)):pedestrianSpeed(actor.system)):Math.abs(actor.system.speed);
+const movementSpeed=actor=>actor.type==="driver"?footSpeed(actor):Math.abs(actor.system.speed);
 const movementLeft=(actor,state)=>actor.type==="driver"?footAllowance(actor,state)-pedestrianSpent(actor.system,state):(towingActorOf(actor)||carriedByActor(actor))?0:Math.max(0,movementSchedule(actor.system.speed)[state.phase-1]-helicopterClimbDeduction(actor.system.turnState?.heli,state.phase,turnKey(state)))-localState(actor,state).spent;
 // Car Wars dice are d6s. The one exception is the plain percentile roll for
 // a rule stated as a percentage chance (the portable-shop part search, p. 59).
