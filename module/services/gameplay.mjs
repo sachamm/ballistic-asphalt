@@ -198,7 +198,7 @@ import {takeMagazineFromBox} from "./ammo-box.mjs";
 import {targetCarrier,damageCarrier,configureCarrier} from "./car-top-carrier.mjs";
 import {insideCargo,cargoSpacesOf} from "../rules/cargo-racks.mjs";
 import {incomingFire,respondingGunners} from "../rules/gunner-response.mjs";
-import {configureRadarSeeking,incomingMissiles,radarSource,stillSource,switchSeeker} from "./radar-seeking.mjs";
+import {configureRadarSeeking,incomingMissiles,radarSource,seekerReady,stillSource,switchSeeker} from "./radar-seeking.mjs";
 import {NO_RADAR_PENALTY,linkedSeekers,seekerBonus} from "../rules/radar-seeking.mjs";
 import {connectRadar,scanRadar,radarHiding,radarSearch,settleRadarContacts} from "./radar.mjs";
 import {RADIO_BLOCKED,blockedAt,blockedOn,counterBlocked} from "./radio-blocker.mjs";
@@ -7515,15 +7515,18 @@ async function radarSeekers(state) {
       if(data.lastFired===turnKey(state)||data.automatic||data.onSidecar&&!actor.system.sidecar?.attached||coverClosed(data)||coverMoved(data,state)||(data.rocketPod?!(data.rockets>0):!(ammunitionSupply(data).ammunition.value>0)))continue;
       const vehicles=source.parent.tokens.contents.filter(target=>target.id!==source.id&&target.actor?.uuid!==actor.uuid&&state.participants.includes(target.actor?.uuid)&&
         (radarSource(target.actor,state,phase)||state.seekerTargets?.[held]===target.uuid&&stillSource(target.actor,state)));
-      const sources=[...incomingMissiles(source,state).map(object=>({uuid:object.uuid,object,point:object.point,name:object.name})),
-        ...vehicles.map(target=>({uuid:target.uuid,point:tokenPose(target).pose,name:target.name??target.actor.name}))]
-        .map(entry=>({...entry,range:lineLength(first,entry.point)}))
-        .filter(entry=>entry.range<=(data.maxRange??Infinity)&&vehicleArc(first,entry.point,data.mount,actor.system.design.body,weaponArcOptions(actor,data)))
+      const sources=[...incomingMissiles(source,state).map(object=>({uuid:object.uuid,object,points:[object.point],name:object.name})),
+        ...vehicles.map(target=>({uuid:target.uuid,points:counterParts(tokenPose(target)),name:target.name??target.actor.name}))]
+        // Any part of a counter can be fired at, not only its middle. The nearest is measured to the middle.
+        .map(entry=>({...entry,range:lineLength(first,entry.points[0])}))
+        .filter(entry=>entry.points.some(point=>lineLength(first,point)<=(data.maxRange??Infinity)&&vehicleArc(first,point,data.mount,actor.system.design.body,weaponArcOptions(actor,data))))
         .sort((a,b)=>a.range-b.range||a.uuid.localeCompare(b.uuid));
       for(const {uuid:target,object,name} of sources) {
         const aim=()=>{
           const current=object?incomingMissiles(source,state).find(entry=>entry.uuid===object.uuid):null;
           if(object&&!current)throw new Error("the missile is gone");
+          // Checked again once the dice are rolled, before the round is spent.
+          if(!seekerReady(actor,weapon,state))throw new Error("its detector or link stopped working");
           return aimShot(actor,{itemId:weapon.id,tokenUuid:source.uuid,...(current?{groundX:current.point.x,groundY:current.point.y}:{targetUuid:target}),targetType:"body",modifier:0},state,game.user,
             {automatic:true,computerOverride:0,seeker:true,object:current});
         };
