@@ -2682,7 +2682,8 @@ function vehicleHitPlan(inputs,hit,rolls) {
     if(!inputs.items[id]?.empty)continue;
     let entry=items.find(change=>change.id===id);
     if(!entry){const {insulated:_box,...fresh}=record(id,value);entry=fresh;if(!(entry.to.armor>0))items.push(entry);}
-    if(!(entry.to.armor>0))entry.to.durability=0;
+    // Component armor that stopped all of it, down to its last point, has not been breached.
+    if(!(entry.to.armor>0)&&(!(entry.from.armor>0)||entry.to.durability<entry.from.durability))entry.to.durability=0;
   }
   const baseFire=fireTakes(hit,{armorType:inputs.armorType,tireFireproof:inputs.tireFireproof,breached:armor.remaining>0})?{modifier:hit.fireModifier,expires:inputs.turn+(hit.burnDuration??0)}:null;
   const engineTankDamaged=hit.engineTankFireModifier>0&&items.some(entry=>entry.to.durability<entry.from.durability&&inputs.items[entry.id]?.engineOrTank===true);

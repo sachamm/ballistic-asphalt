@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,command,owner} from "./support/gameplay-fixture.mjs";
 import {execute,designFor} from "../module/services/gameplay.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
+import {cellsRefusal} from "../module/rules/plant-boosters.mjs";
 import {catalogFittings} from "../module/rules/catalog-refits.mjs";
 import {worldPublications} from "../module/services/publications.mjs";
 
@@ -16,6 +17,11 @@ async function setup({body="midsize",plant="car4",skill=3,book=true,design={}}={
   ui.notifications.warn=()=>{};
   const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=skill;game.actors.push(p,a);
   Object.assign(a.system.design,{body,plant,...design});
+  // A cycle has no armor or tires but its two ends'.
+  if(body.startsWith("cycle")) {
+    for(const face of Object.keys(a.system.armor))Object.assign(a.system.armor[face],{value:0,max:0});
+    a.system.tires=["front","rear"].map(corner=>({label:corner,corner,value:4,max:4}));
+  }
   await command("build",a);
   a.system.service={funds:5000,minutes:0,log:[],salvaged:[],replacements:[]};
   return {a,p,plant:a.items.contents.find(item=>item.system.kind==="plant"),order:(extra={})=>execute({action:"refitGear",actorUuid:a.uuid,payload:{person:p.id,tools:"garage",job:"fitExtraCells",...extra}},owner),
@@ -54,6 +60,16 @@ test("clearing the design's choice does not let the cells be bought twice",async
   assert.equal(f.plant.system.durability.max,points);
 });
 
+test("a cycle takes them too, and a truck does not",async()=>{
+  dice(12);
+  const f=await setup({body:"cycleHeavy",plant:"cycle3",design:{wheels:2}}),before=designFor(f.a);
+  assert.match(await f.order(),/completed/);
+  const after=designFor(f.a);
+  assert.equal(f.a.system.design.extraCells,true);
+  assert.ok(after.cost>before.cost&&after.weight>before.weight&&f.a.system.power.max>before.powerCapacity);
+  resetGameplay();
+  assert.match(cellsRefusal({design:{body:"bus30",plant:"truckMedium"}},[]),/fit only a car/);
+});
 test("it is a Very Hard job: a failed roll takes time, costs nothing and changes nothing",async()=>{
   dice(2);
   const f=await setup();

@@ -149,6 +149,11 @@ test("in play an empty magazine is lost when the armor over it is breached, and 
   resetGameplay();
   const cased=await struck({componentArmor:4});
   assert.equal(cased.magazine.system.durability.value,2,"component armor left on it still covers it");
+  for(const [amount,left] of [[6,2],[7,0]]) {
+    resetGameplay();
+    const {magazine,report}=await struck({componentArmor:4,amount});
+    assert.deepEqual([magazine.system.componentArmor.value,magazine.system.durability.value],[0,left],report);
+  }
 });
 test("in play a cycle and a sidecar lose an empty magazine the same way",async()=>{
   dice(7);

@@ -25,7 +25,6 @@ import {gasEngineOf} from "../rules/gasoline.mjs";
 import {plantShorted} from "../rules/plant-short.mjs";
 import {heightsTouch} from "./climb-height.mjs";
 import {emptyMagazine} from "../rules/rocket-magazine.mjs";
-import {componentArmorShield} from "../rules/component-armor.mjs";
 
 const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
 
@@ -172,8 +171,9 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
     }
   }
   // An empty rocket magazine is lost once the armor over it is breached (Compendium 1990 p. 84).
-  if (armor.remaining > 0) for (const item of actor.items.contents.filter(i => reachable(actor, i) && emptyMagazine(i.system) && i.system.mount === side && !componentArmorShield(i.system))) {
+  if (armor.remaining > 0) for (const item of actor.items.contents.filter(i => reachable(actor, i) && emptyMagazine(i.system) && i.system.mount === side)) {
     const at = planned.findIndex(entry => entry.id === item.id), rockets = item.system.rockets ?? 0;
+    if (at >= 0 && planned[at].after.durability === 0) continue;
     // `emptied`: points lost with the armor, not to this hit's damage.
     if (at >= 0) { planned[at].emptied = planned[at].after.durability; planned[at].after.durability = 0; itemUpdates.find(change => change._id === item.id)["system.durability.value"] = 0; }
     else {
@@ -251,7 +251,7 @@ async function strikeCyclePod(actor, side, amount, hit, roll) {
   });
   const hurt = outcome.changes.map(({id, value}) => `${actor.items.get(id).name} (${actor.items.get(id).system.durability.value - value} damage)`);
   // An empty rocket magazine is lost once the pod's armor is breached (Compendium 1990 p. 84).
-  if (outcome.changes.length || outcome.remaining > 0) for (const item of podWeapons(actor.items.contents, side).filter(i => emptyMagazine(i.system) && !componentArmorShield(i.system))) {
+  if (outcome.changes.length || outcome.remaining > 0) for (const item of podWeapons(actor.items.contents, side).filter(i => emptyMagazine(i.system))) {
     const prior = updates.find(change => change._id === item.id);
     if (prior?.["system.durability.value"] === 0) continue;
     if (prior) prior["system.durability.value"] = 0;
@@ -390,7 +390,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
   }
 
   // An empty rocket magazine is lost once the armor over it is breached (Compendium 1990 p. 84).
-  if (breached) for (const item of actor.items.contents.filter(i => emptyMagazine(i.system) && i.system.mount === side && !i.system.onSidecar && i.system.location !== "cargo" && !podded(i) && !componentArmorShield(i.system))) {
+  if (breached) for (const item of actor.items.contents.filter(i => emptyMagazine(i.system) && i.system.mount === side && !i.system.onSidecar && i.system.location !== "cargo" && !podded(i))) {
     const prior = itemUpdates.find(change => change._id === item.id);
     if (prior?.["system.durability.value"] === 0) continue;
     if (prior) prior["system.durability.value"] = 0;
