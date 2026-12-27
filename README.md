@@ -65,7 +65,8 @@ The [release checklist](docs/release-checklist.md) shows who does each step.
 
 ## Sources and licensing
 
-See [source decisions](docs/rules-sources.md), [licensing](docs/licensing.md), and
+See [source decisions](docs/rules-sources.md), [licensing](docs/licensing.md),
+[clean-room policy](docs/CLEAN_ROOM_AND_LEGAL.md), and
 [roadmap status](docs/roadmap.md). The [active TODO list](docs/todo.md) includes
 [classic sourcebook coverage](docs/sourcebooks.md). Publisher references stay
 in the [central external library](docs/reference-ingestion.md), outside Git and

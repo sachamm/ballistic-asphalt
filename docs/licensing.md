@@ -67,6 +67,9 @@ the actual provenance and permissions for each imported component.
 
 ## Publisher material and provenance
 
+See [the clean-room policy](CLEAN_ROOM_AND_LEGAL.md) for the full contributor rules and
+clean-room development boundaries.
+
 Implement mechanics in original code and explain them in original prose. Keep
 publisher text, scans, artwork, logos, and setting fiction out of the repository.
 Assess specific equipment compilations and expressive table descriptions when
