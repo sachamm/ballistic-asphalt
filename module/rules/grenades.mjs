@@ -2,6 +2,8 @@
 import {finite,choice,die} from "./validation.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {characterSkill} from "./characters.mjs";
+import {heightModifier} from "./turrets.mjs";
+import {FEET_PER_INCH} from "./jumping.mjs";
 import {counterCorners} from "./geometry.mjs";
 const point=value=>{finite(value.x,"Point X");finite(value.y,"Point Y");return value;};
 export const GRENADE_MAX_THROW_RANGE=5;
@@ -13,6 +15,12 @@ export const GRENADE_RADIO_TRIGGER_SOURCE=Object.freeze({publication:"catalog-20
 export const GRENADE_FUSES=Object.freeze(["timer","impact","radio"]);
 export function grenadeSkill(system) {
   const level=characterSkill(system,"handgunner");return Math.max(0,level)-(system.health.value===2?2:0);
+}
+// Classic p. 37. Count full ten-foot steps, in either direction.
+export function throwHeight(differenceFeet) {
+  finite(differenceFeet,"Throw height");
+  const height=heightModifier(Math.abs(differenceFeet));
+  return height?{height}:{};
 }
 export function grenadeRangeModifier(range,{maxRange=GRENADE_MAX_THROW_RANGE}={}) {
   finite(range,"Grenade range",{min:0});finite(maxRange,"Maximum grenade range",{min:0});
@@ -124,10 +132,10 @@ const cleanZero=value=>Math.abs(value)<1e-12?0:value;
 // A throw from a vehicle (Classic p. 35): -2 while it moves, no adjacent
 // placement. The grenade goes to its target square or object; the speed of the
 // thrower's vehicle never moves it (Sacha, 2026-12-25, #17).
-export function vehicleGrenadeThrow(origin,target,{speed=0,maxRange=5}={}) {
+export function vehicleGrenadeThrow(origin,target,{speed=0,maxRange=5,differenceFeet=0}={}) {
   point(origin);point(target);finite(speed,"Vehicle speed",{min:-300,max:300});finite(maxRange,"Grenade max range",{min:0});
-  const range=Math.hypot(target.x-origin.x,target.y-origin.y),moving=Math.abs(speed)>0;
-  return {moving,range,inRange:range<=maxRange+1e-8,placementAllowed:false,modifiers:{range:range<1-1e-8?4:cleanZero(-Math.floor((range+1e-8)/4)),vehicle:moving?-2:0}};
+  const range=Math.hypot(target.x-origin.x,target.y-origin.y,finite(differenceFeet,"Throw height")/FEET_PER_INCH),moving=Math.abs(speed)>0;
+  return {moving,range,inRange:range<=maxRange+1e-8,placementAllowed:false,modifiers:{range:range<1-1e-8?4:cleanZero(-Math.floor((range+1e-8)/4)),vehicle:moving?-2:0,...throwHeight(differenceFeet)}};
 }
 export function grenadeFlightSegment(origin,target,{activatedAt,landsAt},stamp) {
   point(origin);point(target);

@@ -22,7 +22,7 @@ import { flameSmoke, makesFlameSmoke } from "../rules/flame-smoke.mjs";
 import {SIDECAR_TURRET_SOURCE,sidecarAim,turretFrame,fittedTurret} from "../rules/sidecar-turrets.mjs";
 import {CORNERS,cornerDrop,cornerErrors,cornerStream,isCorner,rearCorner,weaponOnFace} from "../rules/corner-mounts.mjs";
 import { smokeLine, smokeLineLength, smokeLineKind, cloudStreamer, SMOKE_COUNTER_LENGTH, SMOKE_COUNTER_WIDTH } from "../rules/smoke-rockets.mjs";
-import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, fireproofLessFor, fireTakes, onFootDamage, trainingRound, sustainedLimit, nextSustained, damageLayers,interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
+import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, fireproofLessFor, fireTakes, onFootDamage, trainingRound, sustainedLimit, nextSustained, damageLayers,interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, counterTargetSpeed } from "../rules/combat.mjs";
 import {RECORD_FACINGS,TRUCK_CAB_SHARE,counterFace,counterLayout,contactPlace,isBedFacing,isEndFacing,isTruckBody,mountLayout,placeLabel,sectionOpposite,bodyFacings,facingHalf,facingLabel,isLongBody,isBackHalf,oppositeFacing,facingSurface,longAimModifier,longDefaultPlace,longPlaceVisible,longCounterOffset} from "../rules/armor-locations.mjs";
 import {navalLauncher,NAVAL_LAUNCH_ONLY} from "../rules/naval-ordnance.mjs";
 import {advanceNaval,fireNaval,navalContact} from "./naval-ordnance.mjs";
@@ -1004,11 +1004,11 @@ function assertViewingEncounterScene(bound) {
 // An attack's Token and target, resolved before its synchronous checks (sceneDocs reads them with no await).
 async function resolveDocs(actor,payload) {
   const uuid=payload.tokenUuid||singleCounter(actor);
-  return {source:uuid?await fromUuid(uuid):actor.getActiveTokens(false,true)[0],target:payload.targetType!=="ground"&&payload.targetUuid?await fromUuid(payload.targetUuid):null};
+  return {source:uuid?await fromUuid(uuid):actor.getActiveTokens(false,true)[0],target:(payload.targetType!=="ground"||payload.burstReference)&&payload.targetUuid?await fromUuid(payload.targetUuid):null};
 }
 function sceneDocs(actor,payload) {
   const uuid=payload.tokenUuid||singleCounter(actor),lookup=foundry.utils.fromUuidSync;
-  return {source:uuid?lookup(uuid):actor.getActiveTokens(false,true)[0],target:payload.targetType!=="ground"&&payload.targetUuid?lookup(payload.targetUuid):null};
+  return {source:uuid?lookup(uuid):actor.getActiveTokens(false,true)[0],target:(payload.targetType!=="ground"||payload.burstReference)&&payload.targetUuid?lookup(payload.targetUuid):null};
 }
 export function tokenPose(token,source=readTokenGeometry(token)) {
   // Foundry can interpolate live Token properties during animation. Rules use
@@ -5739,6 +5739,14 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const pointEffect=data.kind==="projectedSpikes"||groundFieldOf(data)||thrownMine(data)||lineCounters||lightShot||isFoamRocket(data);
   const directObject=object&&!pointEffect;
   const groundBurst=ground&&!object&&!pointEffect&&Boolean(data.burst)&&!explosiveRound(data)&&!guidedRocket(data);
+  const reference=groundBurst&&payload.burstReference?docs.target:null;
+  if(groundBurst&&payload.burstReference) {
+    if(reference?.documentName!=="Token"||reference.parent!==source.parent||reference.actor?.type!=="vehicle"||
+       reference.actor.uuid===actor.uuid||reference.hidden&&!user.isGM||reference.uuid!==payload.targetUuid||
+       source.parent.tokens.get(reference.id)!==reference||levelOf(reference)!==levelOf(source)||carriedByActor(reference.actor))
+      throw new Error("Target another visible vehicle on this level to use its speed for a ground burst.");
+    assertSupportedRecord(reference.actor);
+  }
   if(groundBurst&&!burstSpecification(data).radius)throw new Error("Set this custom weapon's verified burst radius before aiming it at the ground.");
   if(ground&&!object&&!pointEffect&&!groundBurst)throw new Error("This weapon has no supported ground effect.");
   if(lineCounters&&!ground)throw new Error(`Choose a ground point: a ${cloudStreamer(data)?"gas streamer":"smoke rocket"} lays its line from the vehicle's side toward that point.`);
@@ -5847,7 +5855,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   // each half's arc comes from the counter's own length and width.
   const longTarget=!ground&&!pedestrian&&!targetingBedBox&&isLongBody(target.actor.system.design.body)?(geometry=>({size:counterLayout(target.actor.system.design.body,geometry.length,geometry.width,target.actor.system.design.bed),point:longCounterOffset(second,first)}))(tokenPose(target)):null;
   const side=ground||pedestrian?"front":targetingBedBox?choice(counterFace(payload.side??facing(second,first)),FACINGS,"target facing"):longTarget?choice(payload.side??longDefaultPlace(longTarget.point,longTarget.size),bodyFacings(target.actor.system.design.body),"target facing"):choice(payload.side??facing(second,first),FACINGS,"target facing");
-  const firerArc=facing(second,first),targetArc=facing(first,second);
+  const firerArc=facing(second,first);
   const trikeTopShot=targetIsTrike&&side==="top"&&!partTarget;
   if(trikeTopShot&&!trikeTopTargetable({firerArc}))throw new Error("A trike's top cannot be targeted from behind.");
   if(["top","underbody"].includes(facingSurface(side))&&!partTarget&&!trikeTopShot)throw new Error("Use the GM damage tool for attacks from above, mines, or overturned targets.");
@@ -5887,8 +5895,11 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   // A miss that carries on wasn't aimed at this target, so it earns no sustained fire.
   const sustained=passed===null&&data.lastTarget===target.uuid&&data.lastFired===previousTurn?data.sustained:0;
   const offFacing=!ground&&!pedestrian&&!trikeTopShot&&!partTarget?(longTarget?longAimModifier(side,longTarget.point,longTarget.size):inArc(second,first,side)?0:-2):0;
-  const targetSpeed=pedestrian?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
-  const relative=effectiveTargetSpeed({firerSpeed:Math.abs(actor.system.speed),targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:headingsApproaching(first.rotation,second.rotation)});
+  const targetSpeed=pedestrian?pedestrianSpeed(target.actor.system):Math.abs((reference??target).actor.system.speed);
+  const relative=ground&&!reference?0:counterTargetSpeed(
+    missile?{pose:first,length:0,width:0}:tokenPose(source),
+    {...tokenPose(reference??target),pose:reference?tokenPose(reference).pose:second},
+    Math.abs(actor.system.speed),targetSpeed);
   const computer=computerOverride??aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner?.id,weapon,legacy:gunner?.system.computer??0,automatic});
   const vision=personalVision(gunner,{night:state.nightCombat,automatic,irBlocked});
   // The vehicle's infrared sight takes away the night entry unless hot smoke blocks infrared; its radar takes one off bad sight (Compendium 1990 pp. 89-90; Catalog from Hell p. 38).
@@ -5976,7 +5987,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const beamPath=energy&&!ground&&guidingLaser(data)?{
     from:{x:muzzle.x,y:muzzle.y,z:firerHeight},to:{x:impact.x,y:impact.y,z:aimedHeight},infrared:!!data.infrared
   }:null;
-  return keyed({round,gunnerId:automatic?null:gunner?.id??null,...(beamPath?{beamPath}:{}),...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,mountHit:turretAimed||trikeTopAutoTurret?decoyContact(target.actor.items.contents,turretAimed||"turret"):pintleContact(target?.actor,payload.targetType,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state),targetActor:roofTarget??targetActor?.uuid??null,pedestrian:pedestrian||Boolean(roofTarget),targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(sideAim?{turretPlace:namedTurret,aimedFace:namedTurret}:turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,aimedFoil,chuteTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,hotObscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
+  return keyed({round,gunnerId:automatic?null:gunner?.id??null,...(beamPath?{beamPath}:{}),...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),...(reference?{speedReference:reference.uuid}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,mountHit:turretAimed||trikeTopAutoTurret?decoyContact(target.actor.items.contents,turretAimed||"turret"):pintleContact(target?.actor,payload.targetType,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state),targetActor:roofTarget??targetActor?.uuid??null,pedestrian:pedestrian||Boolean(roofTarget),targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(sideAim?{turretPlace:namedTurret,aimedFace:namedTurret}:turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,aimedFoil,chuteTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,hotObscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
 
 // Where a miss goes next (Classic p. 37), planned with the shot so its key holds it: a second shot, {none: why not},
