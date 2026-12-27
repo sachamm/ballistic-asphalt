@@ -44,8 +44,9 @@ export function movingFallImpact(speed,{doubleDamage=false}={}) {
   return {...base,impactSpeed:base.collisionSpeed,doubleDamage:Boolean(doubleDamage)};
 }
 
-export function climbMovingCheck({speed,body="",fromSide=false,acrobaticsLevel=-1,dice=null,modifier=0,vehicleToVehicle=false}={}) {
+export function climbMovingCheck({speed,fallSpeed=null,body="",fromSide=false,acrobaticsLevel=-1,dice=null,modifier=0,vehicleToVehicle=false}={}) {
   const mph=Math.abs(finite(speed,"Vehicle speed"));
+  const impactMph=fallSpeed===null?mph:Math.abs(finite(fallSpeed,"Fall speed"));
   const shift=climbSpeedShift({body,fromSide});
   const row=climbMovingTarget(mph+shift);
   const acro=acrobaticsBoardingBonus(acrobaticsLevel);
@@ -54,7 +55,7 @@ export function climbMovingCheck({speed,body="",fromSide=false,acrobaticsLevel=-
   if(row.impossible) {
     return {
       ...row,shift,acro,v2v,modifier:totalMod,dice:null,total:null,
-      success:false,failureImpact:movingFallImpact(mph)
+      success:false,failureImpact:movingFallImpact(impactMph)
     };
   }
   if(row.automatic&&!vehicleToVehicle) {
@@ -69,7 +70,7 @@ export function climbMovingCheck({speed,body="",fromSide=false,acrobaticsLevel=-
   const success=rolled!==2&&total>=needed;
   return {
     ...row,target:needed,shift,acro,v2v,modifier:totalMod,dice:rolled,total,
-    success,failureImpact:success?null:movingFallImpact(mph)
+    success,failureImpact:success?null:movingFallImpact(impactMph)
   };
 }
 
@@ -85,8 +86,9 @@ export function dropOntoMovingTarget({body="",bed=""}={}) {
   return {target:7,doubleFailureDamage:false};
 }
 
-export function dropOntoMovingCheck({body="",bed="",speed=0,weather="clear",acrobaticsLevel=-1,dice,modifier=0,vehicleToVehicle=false}={}) {
+export function dropOntoMovingCheck({body="",bed="",speed=0,fallSpeed=null,weather="clear",acrobaticsLevel=-1,dice,modifier=0,vehicleToVehicle=false}={}) {
   const mph=Math.abs(finite(speed,"Vehicle speed"));
+  const impactMph=fallSpeed===null?mph:Math.abs(finite(fallSpeed,"Fall speed"));
   const rolled=finite(dice,"Two-die drop roll",{min:2,max:12,integer:true});
   const spec=dropOntoMovingTarget({body,bed});
   const speedPenalty=mph<20?0:mph<=30?1:mph<=40?3:3+2*Math.ceil((mph-40)/10);
@@ -107,7 +109,7 @@ export function dropOntoMovingCheck({body="",bed="",speed=0,weather="clear",acro
     total,
     success,
     doubleFailureDamage:spec.doubleFailureDamage,
-    failureImpact:success?null:movingFallImpact(mph,{doubleDamage:spec.doubleFailureDamage})
+    failureImpact:success?null:movingFallImpact(impactMph,{doubleDamage:spec.doubleFailureDamage})
   };
 }
 

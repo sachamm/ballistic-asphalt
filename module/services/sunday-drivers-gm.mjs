@@ -129,7 +129,21 @@ export async function fastForwardOutOfContact(actor,payload={},state,user,{token
         throw new Error(`Play out turns normally while ${a.name} has an active timed pedestrian condition.`);
       }
       if(ped.climb?.roof&&ped.climb.encounter===state.id) {
-        roofRiders.push({tok,vehicleUuid:ped.climb.roof.vehicle,forward:ped.climb.roof.forward??0,right:ped.climb.roof.right??0});
+        const rShape=tokenPose(tok);
+        roofRiders.push({
+          id:tok.uuid,
+          actorUuid:a.uuid,
+          name:a.name,
+          disposition:tok.disposition??0,
+          hidden:Boolean(tok.hidden),
+          level:levelOf(tok),
+          scale:rShape.scale,
+          tok,
+          vehicleUuid:ped.climb.roof.vehicle,
+          forward:ped.climb.roof.forward??0,
+          right:ped.climb.roof.right??0
+        });
+        tokenMap.set(tok.uuid,tok);
         continue;
       }
       if(ped.climb&&ped.climb.encounter===state.id) {
@@ -154,7 +168,7 @@ export async function fastForwardOutOfContact(actor,payload={},state,user,{token
     });
     tokenMap.set(tok.uuid,tok);
   }
-  if(units.length<2)throw new Error("At least two active participants on the scene are required.");
+  if(units.length+roofRiders.length<2)throw new Error("At least two active participants on the scene are required.");
 
   const obstacleStop=(proposed)=>{
     for(const item of proposed) {
@@ -193,9 +207,15 @@ export async function fastForwardOutOfContact(actor,payload={},state,user,{token
   };
 
   const hasContact=currentUnits=>{
-    for(let i=0;i<currentUnits.length;i++) {
-      for(let j=i+1;j<currentUnits.length;j++) {
-        const a=currentUnits[i],b=currentUnits[j];
+    const riderUnits=roofRiders.map(r=>{
+      const host=currentUnits.find(u=>u.id===r.vehicleUuid);
+      const pt=host?counterPoint(host.pose,r.forward,r.right):tokenPose(r.tok).pose;
+      return {id:r.id,actorUuid:r.actorUuid,name:r.name,disposition:r.disposition,hidden:r.hidden,level:r.level,scale:r.scale,pose:pt};
+    });
+    const allUnits=[...currentUnits,...riderUnits];
+    for(let i=0;i<allUnits.length;i++) {
+      for(let j=i+1;j<allUnits.length;j++) {
+        const a=allUnits[i],b=allUnits[j];
         if(!hostilePair(a,b))continue;
         const dist=Math.hypot(a.pose.x-b.pose.x,a.pose.y-b.pose.y);
         if(dist>maxRange+1e-8)continue;

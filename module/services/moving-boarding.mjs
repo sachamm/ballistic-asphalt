@@ -170,8 +170,7 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
       throw new Error("Choose an installed working weapon on this vehicle to attack.");
     }
     const facings=bodyFacings(vehTok.actor.system.design?.body);
-    const defaultSide=facings.includes(weapon.system.mount)?weapon.system.mount:"top";
-    const side=choice(payload.side??defaultSide,facings,"vehicle facing");
+    const side=facings.includes(weapon.system.mount)?weapon.system.mount:"top";
     const check=rooftopWeaponAttackCheck({bypassDie:(await roll("1d6")).total});
     const nextPed={...ped,prone:false};
     await savePerson(actor,{"system.lastFired":turnKey,"system.pedestrian":replace(nextPed)},()=>actor.system.lastFired===turnKey,"attacking vehicle weapon from on top");
@@ -242,7 +241,7 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
   const body=targetVeh.system.design?.body??"",bed=targetVeh.system.design?.bed??"";
   const targetSpeed=Math.abs(targetVeh.system.speed??0);
 
-  let effectiveSpeed=targetSpeed,useMode=mode,v2v=false;
+  let effectiveSpeed=targetSpeed,fallSpeed=targetSpeed,useMode=mode,v2v=false;
   if(mode==="vehicleToVehicle") {
     if(!currentRoof)throw new Error("Start on top of a vehicle before making a vehicle-to-vehicle jump or climb.");
     if(currentRoof.readyAt&&now<currentRoof.readyAt) {
@@ -256,7 +255,14 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
     const gapClean=Math.max(0,user.isGM&&payload.gapInches!==undefined?finite(payload.gapInches,"Gap inches",{min:0}):gap);
     const vMode=vehicleToVehicleMode(gapClean,{acrobaticsLevel:acroLevel});
     if(vMode.mode==="tooFar")throw new Error(`Vehicles are too far apart (${gapClean.toFixed(2)}" gap; max reach ${vMode.maxReach}").`);
-    effectiveSpeed=Math.abs((fromTok.actor.system.speed??0)-(targetVeh.system.speed??0));
+    // Vector relative velocity accounts for travel heading (e.g. opposite-direction 40 mph vs 40 mph = 80 mph closing).
+    const s1=Number(fromTok.actor.system.speed??0),s2=Number(targetVeh.system.speed??0);
+    const h1=travelHeadingOf(fromShape.pose,s1)*Math.PI/180,h2=travelHeadingOf(targetShape.pose,s2)*Math.PI/180;
+    const vx1=Math.abs(s1)*Math.sin(h1),vy1=-Math.abs(s1)*Math.cos(h1);
+    const vx2=Math.abs(s2)*Math.sin(h2),vy2=-Math.abs(s2)*Math.cos(h2);
+    effectiveSpeed=Math.round(Math.hypot(vx1-vx2,vy1-vy2));
+    // Fall damage on a missed vehicle-to-vehicle transfer uses ground speed, not relative speed.
+    fallSpeed=targetSpeed;
     useMode=vMode.mode;
     v2v=true;
   } else if(mode==="climb") {
@@ -284,13 +290,13 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
   let check;
   if(useMode==="climb") {
     const fromSide=payload.fromSide===true;
-    const pre=climbMovingCheck({speed:effectiveSpeed,body,fromSide,acrobaticsLevel:acroLevel,dice:7,modifier:mod,vehicleToVehicle:v2v});
+    const pre=climbMovingCheck({speed:effectiveSpeed,fallSpeed,body,fromSide,acrobaticsLevel:acroLevel,dice:7,modifier:mod,vehicleToVehicle:v2v});
     if(pre.impossible)throw new Error(`At ${pre.effectiveSpeed} mph effective speed, climbing onto a moving vehicle is impossible (45 mph or faster).`);
     const dice=!pre.automatic||v2v?(await roll("2d6")).total:null;
-    check=climbMovingCheck({speed:effectiveSpeed,body,fromSide,acrobaticsLevel:acroLevel,dice,modifier:mod,vehicleToVehicle:v2v});
+    check=climbMovingCheck({speed:effectiveSpeed,fallSpeed,body,fromSide,acrobaticsLevel:acroLevel,dice,modifier:mod,vehicleToVehicle:v2v});
   } else {
     const dice=(await roll("2d6")).total;
-    check=dropOntoMovingCheck({body,bed,speed:effectiveSpeed,weather:state.firingWeather??"clear",acrobaticsLevel:acroLevel,dice,modifier:mod,vehicleToVehicle:v2v});
+    check=dropOntoMovingCheck({body,bed,speed:effectiveSpeed,fallSpeed,weather:state.firingWeather??"clear",acrobaticsLevel:acroLevel,dice,modifier:mod,vehicleToVehicle:v2v});
   }
 
   if(!check.success) {

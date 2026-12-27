@@ -218,7 +218,7 @@ test("Moving-vehicle climbing, dropping, being noticed, moving atop, attacking w
   sedan.system.design.body="midsize";sedan.system.speed=20; // 1" long
   game.actors.push(busDriver,sedanDriver,jumper,bus,sedan,farCar);
   // Bus heading north (rot 0) centered at y=3.00" (covers y=2.00"..4.00"); Sedan right behind at y=4.60" (covers y=4.10"..5.10") -> 0.10" bumper-to-bumper gap!
-  const busTok=token(bus,200,200,0); // center (2.25", 3.00")
+  const busTok=token(bus,200,200,0);busTok.height=2; // 2" (30 ft) bus centered at (2.25", 3.00")
   const sedanTok=token(sedan,200,410,0); // center (2.25", 4.60")
   const farTok=token(farCar,900,900,0);
   const riderTok=token(jumper,200,400,0);
@@ -232,6 +232,18 @@ test("Moving-vehicle climbing, dropping, being noticed, moving atop, attacking w
   const {execute}=await import("../module/services/gameplay.mjs");
   await assert.rejects(execute({action:"boardMovingVehicle",actorUuid:jumper.uuid,payload:{phase:`${saved.id}:${saved.turn}:${saved.phase}`,mode:"vehicleToVehicle",targetUuid:farTok.uuid,gapInches:0}},nonGm),/too far apart/);
   // From rear edge of 30' bus (forward=-1 -> y=4.00") to sedan (y=4.10") is 0.10" <= 0.25" -> climb mode at 0 mph relative speed!
+  // 1) Heading-aware relative speed: if sedan is heading south (180 deg) at 40 mph vs bus heading north (0 deg) at 40 mph, closing speed is 80 mph -> impossible!
+  bus.system.speed=40;sedan.system.speed=40;sedanTok.rotation=180;
+  await assert.rejects(execute({action:"boardMovingVehicle",actorUuid:jumper.uuid,payload:{phase:`${saved.id}:${saved.turn}:${saved.phase}`,mode:"vehicleToVehicle",targetUuid:sedanTok.uuid}},nonGm),/80 mph effective speed.*impossible/);
+  // 2) Same-direction 60 mph transfer that fails on natural 2 inflicts 60 mph road fall damage, NOT 0 mph relative damage!
+  bus.system.speed=60;sedan.system.speed=60;sedanTok.rotation=0;
+  sequenceRoll([[1,1],[3]]); // natural 2 fails transfer -> 60 mph road fall damage!
+  const v2vFail=await execute({action:"boardMovingVehicle",actorUuid:jumper.uuid,payload:{phase:`${saved.id}:${saved.turn}:${saved.phase}`,mode:"vehicleToVehicle",targetUuid:sedanTok.uuid}},nonGm);
+  assert.match(v2vFail,/failed vehicleToVehicle onto Follower.*impact 5d6/);
+  // 3) Same-direction 20 mph transfer succeeds!
+  bus.system.speed=20;sedan.system.speed=20;
+  jumper.system.health.value=3;jumper.system.medical={};
+  jumper.system.pedestrian={pace:"stationary",climb:{encounter:saved.id,region:`roof:${busTok.uuid}`,name:bus.name,height:10,top:10,roof:{vehicle:busTok.uuid,foot:riderTok.uuid,forward:-1,right:0,noticed:true,readyAt:0}}};
   sequenceRoll([[4,4]]);
   const v2v=await execute({action:"boardMovingVehicle",actorUuid:jumper.uuid,payload:{phase:`${saved.id}:${saved.turn}:${saved.phase}`,mode:"vehicleToVehicle",targetUuid:sedanTok.uuid}},nonGm);
   assert.match(v2v,/boarded top of Follower \(vehicleToVehicle/);
@@ -318,4 +330,18 @@ test("Sunday Drivers GM tools: hidden movement on foot (p. 12) and fast-forward 
   assert.ok(saved.phase>1||saved.turn>1,"resumes on the next phase after contact movement");
   // Now already in contact -> calling again is refused!
   await assert.rejects(command("fastForwardOutOfContact",carA,{maxTurns:2}),/already have line of sight/);
+
+  // Rooftop hostile rider atop a vehicle is included in contact checks (cannot fast-forward past an enemy on your roof!)
+  resetGameplay();
+  allow(SD);
+  const hostDriver=driver("HostDriver"),roofFoe=driver("RoofFoe");
+  const pickup=vehicle("HostPickup",hostDriver);
+  pickup.system.speed=30;
+  game.actors.push(hostDriver,roofFoe,pickup);
+  const pTok=token(pickup,200,200,0);pTok.disposition=1;
+  const rTok=token(roofFoe,200,200,0);rTok.disposition=-1;
+  canvas.scene=scene;
+  await command("start");
+  roofFoe.system.pedestrian={pace:"stationary",climb:{encounter:saved.id,region:`roof:${pTok.uuid}`,name:pickup.name,height:10,top:10,roof:{vehicle:pTok.uuid,foot:rTok.uuid,forward:0,right:0,noticed:true,readyAt:0}}};
+  await assert.rejects(command("fastForwardOutOfContact",pickup,{maxTurns:3}),/already have line of sight.*HostPickup.*RoofFoe/);
 });
