@@ -3,7 +3,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {CARD_CATEGORIES,CARD_VARIANTS,cardVariant,cardTiming,refusalText,escapeCardText,pendingCard,resultCard,refusalCard} from "../module/services/chat-cards.mjs";
+import {CARD_CATEGORIES,CARD_VARIANTS,WORKSHOP_CARD_ACTIONS,cardVariant,cardTiming,refusalText,escapeCardText,pendingCard,resultCard,refusalCard,workshopChangesCard,fightSummaryCard} from "../module/services/chat-cards.mjs";
 import {reasonedError,amendError} from "../module/services/gm-notice.mjs";
 import {closeInterruptedCommands,INTERRUPTED_TEXT} from "../module/services/stranded-commands.mjs";
 
@@ -102,11 +102,59 @@ test("all six posting sites build their cards here and write no card markup of t
   assert.equal(count(gameplay,"pendingCard("),1);assert.equal(count(gameplay,"resultCard("),4);assert.equal(count(gameplay,"refusalCard("),2);
   assert.equal(count(stranded,"refusalCard("),1);
   for(const source of [gameplay,stranded])assert.doesNotMatch(source,/class="ba-(?:result|command|error|card)|<article|<details/);
-  assert.match(gameplay,/\.\.\.\(action==="scanRadar"\?\{whisper:\[game\.user\.id\]\}:\{\}\),\s*content:failure\?refusalCard\(refusalText\(failure\),\{escape\}\):resultCard\(result,\{action,timing,escape\}\)/);
+  assert.match(gameplay,/\.\.\.\(action==="scanRadar"\?\{whisper:\[game\.user\.id\]\}:\{\}\),\s*content:failure\?refusalCard\(refusalText\(failure\),\{escape\}\):resultCard\(outcome\.report,\{action,timing,escape\}\)/);
   // The interrupted-request scan writes the interrupted card, through the escaper it is given or the builder's own.
   const flags={status:"running",resolver:"gm",command:{action:"attack"}},updates=[];
   const message={id:"m1",getFlag:(scope,key)=>flags[key],update:async changes=>{updates.push(changes);return message;}};
   assert.deepEqual(await closeInterruptedCommands([message],{me:"gm",finished:new Set()}),{stopped:["m1"],unsaved:[]});
   assert.equal(updates[0].content,refusalCard(INTERRUPTED_TEXT("attack"),{interrupted:true}));
   assert.match(updates[0].content,/^<div class="ballistic-asphalt ba-card ba-card--interrupted"><p class="ba-error">attack: the GM&#39;s client stopped/);
+});
+
+test("workshopChangesCard renders clean-room final changes for all three Workshop actions with escaping and zero private diagnostics",()=>{
+  assert.deepEqual(Object.keys(WORKSHOP_CARD_ACTIONS),["workshopSave","workshopResetBuild","installCataloguePreset"]);
+  const card=workshopChangesCard({
+    action:"workshopSave",
+    actor:"Pat",
+    vehicle:"Roadster",
+    changes:["Front armor 20 → 25","Added laser (front)"],
+    totals:{weight:3200,maxWeight:3600,cost:6500,spaces:12,maxSpaces:13,handlingClass:3,topSpeed:100,acceleration:5},
+    readiness:"Ready for encounter",
+    reason:"GM-only write failure",
+    cause:new Error("secret stack"),
+    reconcileNotes:["Hidden Walker"],
+    gmNotice:"internal diagnostic"
+  });
+  assert.match(card,/^<article class="ballistic-asphalt ba-result ba-card ba-card--service ba-card--workshop" data-workshop-action="workshopSave">/);
+  assert.match(card,/Workshop changes saved for Roadster by Pat\./);
+  assert.match(card,/<li>Front armor 20 → 25<\/li><li>Added laser \(front\)<\/li>/);
+  assert.match(card,/Weight 3200\/3600 lb · Cost \$6500 · Spaces 12\/13 · HC 3 · Top 100 mph · Accel 5 mph/);
+  assert.match(card,/<footer class="ba-card__readiness">Ready for encounter<\/footer><\/article>$/);
+  assert.doesNotMatch(card,/GM-only|secret stack|Hidden Walker|internal diagnostic/);
+
+  for(const [action,heading] of [["workshopResetBuild","Build reset"],["installCataloguePreset","Equipment installed"]]) {
+    const built=workshopChangesCard({action,actor:"Alex",vehicle:"Sedan",changes:"Reset build records.",totals:"3000 lb · $5000"});
+    assert.match(built,new RegExp(`data-workshop-action="${action}"`));
+    assert.match(built,new RegExp(`${heading} for Sedan by Alex\\.`));
+    assert.match(built,/3000 lb · \$5000/);
+  }
+  const hostile=`<script>alert("x")</script>&'`;
+  const escaped=workshopChangesCard({action:"unknown",actor:hostile,vehicle:hostile,changes:[hostile],totals:hostile,readiness:hostile});
+  assert.doesNotMatch(escaped,/<script>|alert\("x"\)/);
+  assert.match(escaped,/data-workshop-action="workshopSave"/);
+  assert.ok(escaped.includes("&lt;script&gt;"));
+});
+
+test("fightSummaryCard builds a non-intrusive escaped GM summary link without leaking diagnostics",()=>{
+  const card=fightSummaryCard({fightId:"duel-1",scene:"Practice Arena",reason:"hidden gm note",reconcileNotes:["secret"]});
+  assert.match(card,/^<article class="ballistic-asphalt ba-result ba-card ba-card--phase ba-card--fight-summary">/);
+  assert.match(card,/Fight ended on Practice Arena\. Awards are ready for GM review\./);
+  assert.match(card,/<button type="button" class="ba-fight-awards-link" data-action="openFightAwards" data-fight-id="duel-1">View fight awards \(GM\)<\/button>/);
+  assert.doesNotMatch(card,/hidden gm note|secret/);
+
+  const hostile=`" onclick="alert(1)"><img src=x>`;
+  const escaped=fightSummaryCard({fightId:hostile,scene:hostile});
+  assert.doesNotMatch(escaped,/<img|onclick="/);
+  assert.ok(escaped.includes("&quot;"));
+  assert.match(fightSummaryCard("duel-2"),/Fight ended\. Awards are ready for GM review\./);
 });

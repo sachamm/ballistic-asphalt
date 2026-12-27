@@ -69,3 +69,58 @@ export function resultCard(result,{action="",variant="",timing="",escape=escapeC
 // A refused or failed request, or one the GM's client stopped resolving partway (services/stranded-commands.mjs).
 // The message stays a direct child paragraph of the card's root.
 export const refusalCard=(text,{interrupted=false,escape=escapeCardText}={})=>`<div class="ballistic-asphalt ba-card ba-card--${interrupted?"interrupted":"error"}"><p class="ba-error">${escape(text)}</p></div>`;
+
+export const WORKSHOP_CARD_ACTIONS=Object.freeze({
+  workshopSave:"Workshop changes saved",
+  workshopResetBuild:"Build reset",
+  installCataloguePreset:"Equipment installed"
+});
+
+function formatWorkshopTotals(totals) {
+  if(totals===undefined||totals===null||totals==="")return [];
+  if(typeof totals==="string")return [totals];
+  if(Array.isArray(totals))return lines(totals);
+  if(typeof totals!=="object")return [];
+  const parts=[],finiteNumber=value=>typeof value==="number"&&Number.isFinite(value);
+  if(finiteNumber(totals.weight))parts.push(finiteNumber(totals.maxWeight)?`Weight ${totals.weight}/${totals.maxWeight} lb`:`Weight ${totals.weight} lb`);
+  if(finiteNumber(totals.cost))parts.push(`Cost $${totals.cost}`);
+  if(finiteNumber(totals.spaces))parts.push(finiteNumber(totals.maxSpaces)?`Spaces ${totals.spaces}/${totals.maxSpaces}`:`Spaces ${totals.spaces}`);
+  if(finiteNumber(totals.handlingClass))parts.push(`HC ${totals.handlingClass}`);
+  if(finiteNumber(totals.topSpeed))parts.push(`Top ${totals.topSpeed} mph`);
+  if(finiteNumber(totals.acceleration))parts.push(`Accel ${totals.acceleration} mph`);
+  return parts.length?[parts.join(" · ")]:[];
+}
+
+// Structured clean-room Workshop final-changes Chat card (spec §4.3, #841). Public visibility, zero private GM diagnostics.
+export function workshopChangesCard(entry,{escape=escapeCardText}={}) {
+  const data=entry&&typeof entry==="object"&&!Array.isArray(entry)?entry:{};
+  const actionKey=typeof data.action==="string"&&Object.hasOwn(WORKSHOP_CARD_ACTIONS,data.action)?data.action:"workshopSave";
+  const actionLabel=WORKSHOP_CARD_ACTIONS[actionKey];
+  const actor=typeof data.actor==="string"&&data.actor.trim()?data.actor.trim():"Player";
+  const vehicle=typeof data.vehicle==="string"&&data.vehicle.trim()?data.vehicle.trim():"Vehicle";
+  const changes=lines(data.changes??data.summary);
+  const changeList=changes.length?changes:["No changes listed."];
+  const totals=formatWorkshopTotals(data.totals);
+  const readiness=typeof data.readiness==="string"&&data.readiness.trim()?data.readiness.trim():"";
+  return `<article class="ballistic-asphalt ba-result ba-card ba-card--service ba-card--workshop" data-workshop-action="${escape(actionKey)}">`
+    +`<h3><span class="ba-card__kicker">Ballistic Asphalt</span> · Workshop</h3>`
+    +`<p class="ba-card__summary">${escape(`${actionLabel} for ${vehicle} by ${actor}.`)}</p>`
+    +`<ul class="ba-card__changes">${changeList.map(item=>`<li>${escape(item)}</li>`).join("")}</ul>`
+    +(totals.length?paragraphs(totals,escape,' class="ba-card__totals"'):"")
+    +(readiness?`<footer class="ba-card__readiness">${escape(readiness)}</footer>`:"")
+    +"</article>";
+}
+
+// Non-intrusive Chat summary link posted when a fight ends (spec §1.2 & §7.5, #841).
+export function fightSummaryCard(summary,{escape=escapeCardText}={}) {
+  const data=typeof summary==="string"?{fightId:summary}:(summary&&typeof summary==="object"&&!Array.isArray(summary)?summary:{});
+  const fightId=typeof data.fightId==="string"?data.fightId.trim():"";
+  const scene=typeof data.scene==="string"&&data.scene.trim()?data.scene.trim():"";
+  const headline=scene?`Fight ended on ${scene}. Awards are ready for GM review.`:"Fight ended. Awards are ready for GM review.";
+  const button=`<button type="button" class="ba-fight-awards-link" data-action="openFightAwards" data-fight-id="${escape(fightId)}">View fight awards (GM)</button>`;
+  return `<article class="ballistic-asphalt ba-result ba-card ba-card--phase ba-card--fight-summary">`
+    +`<h3><span class="ba-card__kicker">Ballistic Asphalt</span> · Fight summary</h3>`
+    +`<p class="ba-card__summary">${escape(headline)}</p>`
+    +`<p class="ba-card__actions">${button}</p>`
+    +"</article>";
+}
