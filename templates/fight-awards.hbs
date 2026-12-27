@@ -1,11 +1,11 @@
 {{! SPDX-License-Identifier: GPL-3.0-only }}
 {{!-- record-body supplies the audited button palette, disabled styling and dual focus ring. --}}
-<section class="record-body ba-fight-awards" aria-labelledby="ba-fight-awards-heading">
-  <h2 id="ba-fight-awards-heading">What the fight earned{{#if fight.scene}}: {{fight.scene}}{{/if}}</h2>
+<section class="record-body ba-fight-awards" aria-labelledby="{{sheetId}}-heading">
+  <h2 id="{{sheetId}}-heading">What the fight earned{{#if fight.scene}}: {{fight.scene}}{{/if}}</h2>
   {{#if reports}}<div class="ba-controls"><label>Finished fight<select name="fight">{{#each reports}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label></div>{{/if}}
   {{#if fight}}
   <p>The game worked this out from what happened. Correct whatever is wrong; the awards follow. Nothing is saved until you record it.</p>
-  <section class="ba-panel" aria-labelledby="ba-fight-awards-event"><h3 id="ba-fight-awards-event">The fight</h3>
+  <section class="ba-panel" aria-labelledby="{{sheetId}}-event"><h3 id="{{sheetId}}-event">The fight</h3>
     <div class="ba-controls">
       <label>Kind<select name="kind">{{#each fight.kinds}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>
       {{#if fight.road}}<label>Seen by a TV crew<select name="seen">{{#each fight.seen}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>
@@ -13,7 +13,7 @@
     </div>
     <p>{{fight.counted}}</p><p>{{fight.winner}}</p>
   </section>
-  {{#if fight.vehicles.length}}<section class="ba-panel" aria-labelledby="ba-fight-awards-vehicles"><h3 id="ba-fight-awards-vehicles">Vehicles</h3>
+  {{#if fight.vehicles.length}}<section class="ba-panel" aria-labelledby="{{sheetId}}-vehicles"><h3 id="{{sheetId}}-vehicles">Vehicles</h3>
     <p>Vehicles with the same side are allies. One with no side is on its own.</p>
     {{#each fight.vehicles}}<fieldset><legend>{{name}}</legend><div class="ba-controls">
       <label>Side<input type="text" name="vehicle.{{index}}.side" value="{{side}}" maxlength="60" placeholder="On its own"></label>
@@ -21,11 +21,11 @@
       <label>If beaten, by<select name="vehicle.{{index}}.by">{{#each credits}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>
     </div></fieldset>{{/each}}
   </section>{{/if}}
-  <section class="ba-panel" aria-labelledby="ba-fight-awards-people"><h3 id="ba-fight-awards-people">Awards</h3>
+  <section class="ba-panel" aria-labelledby="{{sheetId}}-people"><h3 id="{{sheetId}}-people">Awards</h3>
     {{#each fight.people}}<fieldset><legend>{{name}}</legend>
       <p><strong>Gets: {{totals}}</strong></p>
       {{#each lines}}<label class="ba-fight-line"><input type="checkbox" name="keep.{{../index}}.{{ref}}"{{#if kept}} checked{{/if}}> {{text}}</label>{{/each}}
-      <details data-person="{{index}}"{{#if open}} open{{/if}}><summary>Correct or add</summary><div class="ba-controls">
+      <details data-person="{{index}}"{{#if open}} open{{/if}}><summary data-focus-key="fight-award-person-{{index}}" data-keyboard-focus="true">Correct or add</summary><div class="ba-controls">
         <label>Side<input type="text" name="person.{{index}}.side" value="{{side}}" maxlength="60" placeholder="Their vehicle's, or their own"></label>
         <label>Came out<select name="person.{{index}}.fate">{{#each fates}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>
         {{#if foot}}<label>On foot<select name="person.{{index}}.result">{{#each results}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>

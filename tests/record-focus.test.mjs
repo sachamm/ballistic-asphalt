@@ -75,3 +75,15 @@ test("an unavailable action falls back to a focusable visible record banner",()=
   const {root,dom,element}=fixture(),disabled=element({disabled:true}),banner=element({matches:s=>s===".ba-banner"});root.querySelector=s=>s==="#disabled"?disabled:s===".ba-banner"?banner:null;
   restoreRecordFocus(root,{selector:"#disabled",expected:dom.body});assert.equal(dom.activeElement,banner);assert.equal(banner.tabIndex,-1);assert.equal(banner.scrolls,1);
 });
+
+// Issue #821: an open disclosure is remembered under its summary's key, so two with the same words stay apart and
+// reworded text does not forget which was open.
+test("a disclosure is known by its summary's focus key, and by its words only when it has none",async()=>{
+  const {disclosureKey}=await import("../module/sheets/record-focus.mjs");
+  const details=summary=>({querySelector:selector=>selector===":scope > summary"?summary:null});
+  assert.equal(disclosureKey(details({dataset:{focusKey:"salvo-split-abc"},textContent:"Split this salvo"})),"salvo-split-abc");
+  assert.equal(disclosureKey(details({dataset:{focusKey:"salvo-split-def"},textContent:"Split this salvo"})),"salvo-split-def");
+  assert.equal(disclosureKey(details({dataset:{},textContent:"  Movement\n"})),"Movement");
+  assert.equal(disclosureKey(details(null)),undefined);
+  assert.equal(disclosureKey(null),undefined);
+});

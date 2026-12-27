@@ -41,3 +41,10 @@ export function restoreRecordFocus(root,pending) {
   target.focus({preventScroll:true});
   if(fallback||revealed)target.scrollIntoView({block:"nearest"});
 }
+
+// A disclosure is remembered by its own summary's stable key, so a reworded or translated heading, or a nested
+// disclosure's summary, never changes which sections are open. The visible text is the fallback for one with no key.
+export function disclosureKey(details) {
+  const summary=details?.querySelector?.(":scope > summary");
+  return summary?.dataset?.focusKey||summary?.textContent?.trim();
+}

@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Renders templates/record-sheet.hbs with styles/ballistic-asphalt.css in a
+// Renders the system's templates with the stylesheets system.json lists in a
 // local headless Chromium-family browser and measures what a source check
-// cannot: computed contrast, forced-colors rendering, reflow at 320 CSS px and
-// at 200% zoom, and the real Tab order with its focus indicator.
+// cannot: computed contrast, forced-colors rendering, reflow at 320 CSS px, at
+// 200% zoom and with a reader's own text spacing, and the real Tab order with
+// its focus indicator, which nothing pinned in place may cover.
 //
-//   node scripts/check-rendered-sheet.mjs --handlebars <dir> [--report <file>] [--screenshots <dir>] [--part <i>/<n>]
+//   node scripts/check-rendered-sheet.mjs --handlebars <dir> [--report <file>] [--screenshots <dir>] [--part <i>/<n>] [--pseudo-locale]
+//
+// --pseudo-locale runs the same check with every word 40% longer, as a stand-in for a longer language.
 //
 // --part checks every n-th page starting at the i-th, so n copies can share the work at the same time, each with its
 // own report. The keyboard sequences on single pages run in part 1.
@@ -29,13 +32,17 @@ const handlebarsDir=argument("handlebars"),reportPath=argument("report"),shots=a
 if(!handlebarsDir){console.error("Pass --handlebars <dir with node_modules/handlebars>. See docs/rendered-sheet-verification.md.");process.exit(2);}
 const [,part,parts]=(/^(\d+)\/(\d+)$/.exec(process.argv.includes("--part")?argument("part")??"":"1/1")??[]).map(Number);
 if(!(part>=1&&part<=parts)){console.error("--part is <i>/<n>, such as 2/4.");process.exit(2);}
-const {pageScript,designerScript,render}=sheetPages(handlebarsDir);
+const pseudoLocale=process.argv.includes("--pseudo-locale");
+const {pageScript,designerScript,render,styles}=sheetPages(handlebarsDir,{pseudoLocale});
 const VIEWS={
   "1280 × 720 at 100%":{width:1280,height:720,scale:1},
   "1280 × 720 at 200% zoom (640 × 360 CSS px)":{width:640,height:360,scale:2},
   "1280 × 1024 at 400% zoom (320 × 256 CSS px)":{width:320,height:256,scale:4},
   "320 × 480 at 100%":{width:320,height:480,scale:1},
-  "1280 × 720 with text at 200%":{width:1280,height:720,scale:1,rootFont:"200%"}
+  "1280 × 720 with text at 200%":{width:1280,height:720,scale:1,rootFont:"200%"},
+  // WCAG 1.4.12: the reader's line, paragraph, letter and word spacing, at full size and at the narrowest width.
+  "1280 × 720 at 100% with text spacing":{width:1280,height:720,scale:1,textSpacing:true},
+  "1280 × 1024 at 400% zoom (320 × 256 CSS px) with text spacing":{width:320,height:256,scale:4,textSpacing:true}
 };
 
 const browser=await launch();
@@ -45,7 +52,7 @@ try{
   const open=async(fixture,{theme,view,forced=false,details=true})=>{
     await browser.send("Emulation.setDeviceMetricsOverride",{width:view.width,height:view.height,deviceScaleFactor:view.scale,mobile:false});
     await browser.send("Emulation.setEmulatedMedia",{features:[{name:"forced-colors",value:forced?"active":"none"},{name:"prefers-color-scheme",value:theme}]});
-    await browser.load(render(fixture,{theme,rootFont:view.rootFont}));
+    await browser.load(render(fixture,{theme,rootFont:view.rootFont,textSpacing:view.textSpacing}));
     await browser.evaluate(`(()=>{${pageScript}\n})();true`);
     if(details)await browser.evaluate("baOpenDetails()");
   };
@@ -85,7 +92,7 @@ try{
       runs.push({check:"layout",fixture,view:label,layout:await browser.evaluate("baLayout()")});
       await shot(`layout ${fixture} ${label}`);
     }
-    for(const label of ["1280 × 720 at 100%","1280 × 1024 at 400% zoom (320 × 256 CSS px)"]) {
+    for(const label of ["1280 × 720 at 100%","1280 × 1024 at 400% zoom (320 × 256 CSS px)","1280 × 1024 at 400% zoom (320 × 256 CSS px) with text spacing"]) {
       for(const theme of label.startsWith("1280 × 720")?["dark","light"]:["dark"]) {
         await open(fixture,{theme,view:VIEWS[label]});
         runs.push({check:"keyboard",fixture,view:label,theme,...await tabWalk()});
@@ -135,7 +142,7 @@ try{
 
 const results=runs.map(run=>({...evaluateRun(run),run}));
 const summary=summarize(results);
-const report={generated:new Date().toISOString(),browser:browser.product,stylesheet:"styles/ballistic-asphalt.css",templates:"templates/*.hbs and the chat markup in module/services/gameplay.mjs",standIn:"Host chrome, fonts and core variables are stand-ins, not Foundry's. Contexts are synthetic.",summary,
+const report={generated:new Date().toISOString(),browser:browser.product,stylesheets:styles,pseudoLocale,templates:"templates/**/*.hbs and the chat markup in module/services/gameplay.mjs",standIn:"Host chrome, fonts and core variables are stand-ins, not Foundry's. Contexts are synthetic.",summary,
   failures:results.flatMap(result=>result.failures.map(text=>({check:result.run.check,fixture:result.run.fixture,view:result.run.view,theme:result.run.theme,text}))),
   notes:summary.notes,hostDependent:summary.hostDependent};
 if(reportPath){mkdirSync(dirname(resolve(reportPath)),{recursive:true});writeFileSync(reportPath,`${JSON.stringify(report,null,2)}\n`);}

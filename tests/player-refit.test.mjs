@@ -223,5 +223,5 @@ test("the sheet shows refit controls to the owner, keeps GM corrections GM-only 
   assert.match(sheet,/this\._gmConnected=Boolean\(game\.users\?\.activeGM\);/);
   // The owner can choose what to buy: the preset selector is shown to them after the first build too.
   assert.match(sheet,/presetAllowed:mayAddEquipment\(document,game\.user\)\|\|game\.user\.isGM\|\|refitRefusal\(document,game\.user\)===null/);
-  assert.match(sheet,/mechanics:game\.actors\.filter\(actor=>actor\.type==="driver"&&mechanicRefusal\(actor,game\.user\)===null\)/);
+  assert.match(sheet,/mechanics:!refit\?\[\]:game\.actors\.filter\(actor=>actor\.type==="driver"&&mechanicRefusal\(actor,game\.user\)===null\)/);
 });

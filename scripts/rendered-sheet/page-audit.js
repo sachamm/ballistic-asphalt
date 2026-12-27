@@ -11,6 +11,12 @@
     const text=(element.tagName==="INPUT"||element.tagName==="SELECT"||element.tagName==="TEXTAREA"?"":element.textContent).trim().replace(/\s+/g," ").slice(0,40);
     return `${element.tagName.toLowerCase()}${key}${text?` "${text}"`:""}`;
   };
+  // Text kept for assistive technology only: the usual one-pixel clipped box. It takes up no room and shows no ink,
+  // so the layout and contrast measurements skip it and what is inside it. It stays in the page and in the
+  // accessibility tree. A `.ba-sr-only` element that is not really hidden this way is measured like any other.
+  const hiddenBox=element=>{const style=getComputedStyle(element),box=element.getBoundingClientRect();return style.clipPath.replace(/\s+/g,"")==="inset(50%)"&&box.width<=1&&box.height<=1;};
+  const srOnly=element=>{for(let node=element.closest(".ba-sr-only");node;node=node.parentElement?.closest(".ba-sr-only")??null)if(hiddenBox(node))return true;return false;};
+  window.baScreenReaderOnly=()=>[...document.querySelectorAll(".ba-sr-only")].map(element=>({element:name(element),hidden:hiddenBox(element),text:element.textContent.trim().length>0,exposed:!element.closest('[aria-hidden="true"],[hidden],[inert]')&&getComputedStyle(element).display!=="none"&&getComputedStyle(element).visibility==="visible"}));
   const HOST=()=>new Set((document.body.dataset.hostColors??"").split("|").filter(Boolean));
   const isHostColor=color=>HOST().has(hex(color));
   // The opaque color behind an element's text, and whether its base layer is the host stand-in.
@@ -35,7 +41,7 @@
   window.baContrast=({forced=false}={})=>{
     const samples=[];
     for(const element of sheet().querySelectorAll("*")) {
-      if(!(ownText(element)||control(element))||!shown(element)||element.tagName==="OPTION")continue;
+      if(!(ownText(element)||control(element))||!shown(element)||element.tagName==="OPTION"||srOnly(element))continue;
       const style=getComputedStyle(element),text=parseColor(style.color),behind=backdrop(element);
       if(!text)continue;
       const color=text.a<1?composite(text,behind.color):text,size=parseFloat(style.fontSize),bold=Number(style.fontWeight)>=700;
@@ -65,12 +71,12 @@
     const width=document.documentElement.clientWidth,height=window.innerHeight,app=document.querySelector(".application"),content=app.querySelector(".window-content"),box=app.getBoundingClientRect();
     const outside=[],sideways=[],clipped=[],small=[];
     for(const element of [app,...app.querySelectorAll("*")]) {
-      if(!shown(element)||element.tagName==="OPTION")continue;
+      if(!shown(element)||element.tagName==="OPTION"||srOnly(element))continue;
       const rect=element.getBoundingClientRect(),style=getComputedStyle(element);
       if(rect.right>width+1||rect.left<-1)outside.push({element:name(element),left:Math.round(rect.left),right:Math.round(rect.right)});
       if(element.scrollWidth>element.clientWidth+1&&["auto","scroll"].includes(style.overflowX)&&!control(element)) {
         // Name the innermost elements that stick out, so the cause is findable.
-        const edge=rect.left+element.clientLeft+element.clientWidth+1,wide=[...element.querySelectorAll("*")].filter(child=>shown(child)&&child.getBoundingClientRect().right>edge);
+        const edge=rect.left+element.clientLeft+element.clientWidth+1,wide=[...element.querySelectorAll("*")].filter(child=>shown(child)&&!srOnly(child)&&child.getBoundingClientRect().right>edge);
         sideways.push({element:name(element),scroll:element.scrollWidth,client:element.clientWidth,from:wide.filter(child=>!wide.some(other=>other!==child&&child.contains(other))).slice(0,3).map(name)});
       }
       if(element.scrollWidth>element.clientWidth+1&&["hidden","clip"].includes(style.overflowX)&&!control(element))clipped.push({element:name(element),scroll:element.scrollWidth,client:element.clientWidth});
@@ -84,7 +90,7 @@
       window:{left:Math.round(box.left),right:Math.round(box.right),top:Math.round(box.top),bottom:Math.round(box.bottom)},
       contentScrolls:content.scrollHeight>content.clientHeight+1&&["auto","scroll"].includes(getComputedStyle(content).overflowY),contentFits:content.scrollHeight<=content.clientHeight+1,
       titleVisible:(()=>{const title=app.querySelector(".window-header").getBoundingClientRect();return title.top>=-1&&title.bottom<=height+1;})(),
-      outside,sideways,clipped,small};
+      outside,sideways,clipped,small,srOnly:window.baScreenReaderOnly()};
   };
 
   // Keyboard order: number every control a Tab press should reach, in document order.
@@ -121,12 +127,24 @@
     const line=parseFloat(style.lineHeight)||parseFloat(style.fontSize)*1.2,caretOnly=!whole&&element.tagName==="TEXTAREA"&&rect.top>=clip.top-1&&rect.top+line+parseFloat(style.paddingTop)<=clip.bottom+1&&rect.left>=clip.left-1&&rect.right<=clip.right+1;
     // A stand-in for one of Foundry's own elements, outside any window the system styles: its focus ring is the host's.
     const hostOwned=element.hasAttribute("data-host")&&!element.closest(".application.ballistic-asphalt");
+    // Focus not obscured (WCAG 2.2, 2.4.11): anything that stays put while the content scrolls (`sticky` or `fixed`)
+    // must leave the focused control and its ring uncovered. A bar that holds the focused control does not cover it.
+    const rem=parseFloat(getComputedStyle(document.documentElement).fontSize)||16,ringBox={left:rect.left-reach,top:rect.top-reach,right:rect.right+reach,bottom:rect.bottom+reach};
+    const pinned=[...document.querySelectorAll(".application *")].filter(node=>["sticky","fixed"].includes(getComputedStyle(node).position)&&shown(node));
+    const sticky={rem,height:0,tallest:null,overlaps:[]};
+    for(const node of pinned) {
+      const box=node.getBoundingClientRect();
+      if(box.height>sticky.height){sticky.height=Math.round(box.height*10)/10;sticky.tallest=name(node);}
+      if(node.contains(element))continue;
+      const across=Math.min(box.right,ringBox.right)-Math.max(box.left,ringBox.left),down=Math.min(box.bottom,ringBox.bottom)-Math.max(box.top,ringBox.top);
+      if(across>0.5&&down>0.5)sticky.overlaps.push({element:name(node),across:Math.round(across*10)/10,down:Math.round(down*10)/10});
+    }
     return {index:element.dataset.baTab===undefined?null:Number(element.dataset.baTab),hostOwned,element:name(element),
       outline:{style:style.outlineStyle,width,offset,color:outline?hex(outline):null},band:band?hex(band):null,
       bands:outline&&band?Math.round(contrast(outline,band)*100)/100:null,
       behind:hex(backdrop(element.parentElement??element).color),ring:outline?Math.round(contrast(outline,backdrop(element.parentElement??element).color)*100)/100:null,
       inView:whole||caretOnly,caretOnly,
-      oversize:tall||wide,ringClear:{top:Math.round((rect.top-clip.top)*10)/10,bottom:Math.round((clip.bottom-rect.bottom)*10)/10,left:Math.round((rect.left-clip.left)*10)/10,right:Math.round((clip.right-rect.right)*10)/10,reach}};
+      sticky,oversize:tall||wide,ringClear:{top:Math.round((rect.top-clip.top)*10)/10,bottom:Math.round((clip.bottom-rect.bottom)*10)/10,left:Math.round((rect.left-clip.left)*10)/10,right:Math.round((clip.right-rect.right)*10)/10,reach}};
   };
 
   // Forced colors: what each state keeps once author colors are replaced.

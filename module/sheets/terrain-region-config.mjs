@@ -7,6 +7,7 @@ import {regionOutline,terrainTagRecord,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,TERRAI
 import {terrainRegionFormView,readTerrainForm,writeTerrainForm,applyTerrainFormView,applyTerrainPending,terrainFormData,runTerrainSave} from "./terrain-region-form.mjs";
 import {terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {requestTerrainWrite} from "../services/gameplay.mjs";
+import {DomBindingScope} from "./sheet-lifecycle.mjs";
 const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
 
 const ID="ballistic-asphalt";
@@ -97,7 +98,8 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
       applyTerrainFormView(this.element,this.terrainView());
       if(this.terrainError.startsWith(terrainTagRefusal(""))){this.terrainError="";applyTerrainPending(this.element,this);}
     };
-    this.element.addEventListener("input",refresh);this.element.addEventListener("change",refresh);
+    this.terrainBindings?.dispose();this.terrainBindings=new DomBindingScope();
+    for(const type of ["input","change"])this.terrainBindings.on(this.element,type,refresh);
   }
 
   async _onRender(context,options) {
@@ -114,6 +116,7 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
 
   _onClose(options) {
     super._onClose(options);
+    this.terrainBindings?.dispose();
     // A save still being written keeps watching for overlapping changes; its
     // outcome is then reported by notification (terrainSave).
     if(!this.terrainPending)this.terrainUnhook();

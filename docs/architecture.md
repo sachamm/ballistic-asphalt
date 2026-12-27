@@ -10,6 +10,13 @@ runtime dependencies. The first rules profile is Classic (2014).
 - module/services/gameplay.mjs coordinates authenticated commands, dice, document
   updates, scene geometry, phase-end damage and encounter state.
 - module/sheets, templates, styles and lang contain presentation.
+  - styles holds eight stylesheets that system.json loads in this order: tokens, layout,
+    controls, tabs, components, schematic, chat, forced-colors. A rule belongs to the first
+    file whose subject it has; every forced-colors rule is in the last. Each selector starts
+    at `.ballistic-asphalt`, and the palette is set on its `.window-content` and `.record-body`.
+  - module/sheets/sheet-lifecycle.mjs gives a sheet's parts their listeners: a
+    `DomBindingScope` whose DOM listeners all end together, and a `HookRegistry` that holds
+    one Foundry hook per event only while something follows it.
 - module/data/equipment.mjs contains neutral presets with original names and bare mechanics.
 - assets contains original geometric SVG artwork; SOURCES.md there records its origin.
 - scripts contains source checks, installed-core validation, staging and ZIP packaging.

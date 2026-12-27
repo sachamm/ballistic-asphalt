@@ -87,3 +87,27 @@ test("the search keys reach the matching presets and clear the box, and leave ot
   assert.deepEqual([press("Escape"),search.value,cleared],[true,"",1]);
   assert.equal(press("Escape"),false,"an empty box leaves Escape to the window");
 });
+
+// Issue #821: an armored box's fields were read into the draft but never listened to, so the totals went stale.
+test("the live totals follow an armored box's armor like the body's and a sidecar's, and name its fields once",async()=>{
+  const {bindDesignTotals,designFieldLabel}=await import("../module/sheets/design-totals.mjs");
+  const live=(name,value)=>Object.assign(new EventTarget(),field(name,value));
+  const box=live("system.bedBoxArmor.front.max","4"),sidecar=live("system.sidecarArmor.left.max","2"),body=live("system.armor.rear.metalMax","1"),other=live("system.speed","40");
+  const drafts=[],controller=new AbortController();
+  const root={querySelector:selector=>selector==="[data-design-errors]"?{}:null,querySelectorAll:selector=>selector==="[name]"?[box,sidecar,body,other]:[]};
+  bindDesignTotals(root,"sheet",draft=>{drafts.push(draft.bedBoxArmor);return {errors:[]};},{signal:controller.signal});
+  assert.deepEqual(drafts,[{front:{max:4}}]);
+  box.value="9";box.dispatchEvent(new Event("input"));
+  assert.deepEqual(drafts.at(-1),{front:{max:9}});assert.equal(drafts.length,2);
+  for(const input of [sidecar,body])input.dispatchEvent(new Event("change"));
+  assert.equal(drafts.length,4);
+  // A field outside the design is not followed, and nothing is once the part's listeners end.
+  other.dispatchEvent(new Event("input"));assert.equal(drafts.length,4);
+  controller.abort();box.dispatchEvent(new Event("input"));assert.equal(drafts.length,4);
+  // The label says which armor: a legend that already names the box is used as written.
+  const named=(name,legend)=>({name,closest:selector=>selector==="label"?{childNodes:[{nodeType:3,textContent:"Maximum"}]}:{querySelector:()=>({childNodes:[{nodeType:3,textContent:legend}]})}});
+  assert.equal(designFieldLabel(named("system.bedBoxArmor.front.max","Front")),"Armored box Front: Maximum");
+  assert.equal(designFieldLabel(named("system.bedBoxArmor.front.max","Armored box front armor")),"Armored box front armor: Maximum");
+  assert.equal(designFieldLabel(named("system.sidecarArmor.front.max","Front")),"Sidecar Front: Maximum");
+  assert.equal(designFieldLabel(named("system.armor.front.max","Front")),"Front: Maximum");
+});

@@ -95,11 +95,11 @@ test("a second dialog cannot send while another dialog's request is in flight",a
 test("the template exposes the dialog name, live regions and error description to assistive technology",async()=>{
   const {readFile}=await import("node:fs/promises");
   const template=await readFile(new URL("../templates/practice-setup.hbs",import.meta.url),"utf8");
-  assert.match(template,/aria-labelledby="ba-practice-setup-heading"/);assert.match(template,/<h2 id="ba-practice-setup-heading">/);
+  assert.match(template,/aria-labelledby="\{\{sheetId\}\}-heading"/);assert.match(template,/<h2 id="\{\{sheetId\}\}-heading">/);
   assert.match(template,/data-practice-status role="status" aria-live="polite"/);
   const busy=template.slice(template.indexOf("<div data-practice-busy"),template.indexOf("</div>"));
-  assert.match(busy,/data-action="create"/);assert.doesNotMatch(busy,/role="(status|alert)"|aria-live/);assert.match(template,/id="ba-practice-setup-error"[^>]*role="alert"/);
-  assert.match(template,/data-action="create" aria-describedby="ba-practice-setup-error"\{\{#if practice\.locked\}\} disabled\{\{\/if\}\}/);
+  assert.match(busy,/data-action="create"/);assert.doesNotMatch(busy,/role="(status|alert)"|aria-live/);assert.match(template,/id="\{\{sheetId\}\}-error"[^>]*role="alert"/);
+  assert.match(template,/data-action="create" aria-describedby="\{\{sheetId\}\}-error"\{\{#if practice\.locked\}\} disabled\{\{\/if\}\}/);
   assert.doesNotMatch(template,/style=/);
 });
 

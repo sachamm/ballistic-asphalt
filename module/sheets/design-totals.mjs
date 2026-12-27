@@ -36,7 +36,9 @@ export function designFieldLabel(control) {
   const label=textOf(control.closest("label"))||"this field",armored=/^system\.(armor|sidecarArmor|bedBoxArmor)\./.exec(control.name??"");
   if(!armored)return label;
   const side=textOf(control.closest("fieldset")?.querySelector("legend"));
-  return `${armored[1]==="sidecarArmor"?"Sidecar ":""}${side?`${side}: `:""}${label}`;
+  // A legend that already names the armored box is not named twice.
+  const prefix=armored[1]==="sidecarArmor"?"Sidecar ":armored[1]==="bedBoxArmor"&&!/^armored box\b/i.test(side)?"Armored box ":"";
+  return `${prefix}${side?`${side}: `:""}${label}`;
 }
 
 // The control to send someone to for this problem, or null when none can be edited here.
@@ -151,7 +153,7 @@ export function bindDesignTotals(root,id,calculate,{signal,keepInvalid}={}) {
     const causes=unreadableProblems(draft.unreadable);
     showDesignTotals(root,id,{...stats,errors:[...causes.keys(),...stats.errors],causes},{keepInvalid});
   };
-  const watched=/^system\.(design|armor|sidecarArmor)\./;
+  const watched=/^system\.(design|armor|sidecarArmor|bedBoxArmor)\./;
   for(const input of root.querySelectorAll("[name]"))if(watched.test(input.name))for(const type of ["input","change"])input.addEventListener(type,refresh,{signal});
   refresh();
 }

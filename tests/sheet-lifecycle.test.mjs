@@ -1733,3 +1733,25 @@ test("the vehicle ground-square control sends the selected speed reference only 
   }finally{game.user=prior;}
   assert.deepEqual(sent,[["attack",true,"Scene.s.Token.car"],["attack",undefined,"Scene.s.Token.car"]]);
 });
+
+// Issue #821: the three service quotes re-rendered with the part and used to leave one listener behind each time.
+test("the tire, suspension and sidecar quotes follow one listener each across renders and none after closing",async()=>{
+  const names=["tireChange","suspension","sidecarFrame"],outputs={"[data-tire-change-quote]":{textContent:""},"[data-suspension-quote]":{textContent:""},"[data-sidecar-frame-quote]":{textContent:""}};
+  const inputs=Object.fromEntries(names.map(name=>[name,[new EventTarget(),new EventTarget()]]));
+  const sheet=new BallisticActorSheet(),calls={tireChange:0,suspension:0,sidecarFrame:0};
+  sheet.document={system:{design:{body:"midsize",suspension:"standard"},tires:[]},items:[]};
+  sheet.element={querySelectorAll:selector=>inputs[/^\[data-input\^="(\w+)"\]$/.exec(selector)?.[1]]??[],querySelector:selector=>outputs[selector]??null};
+  // The quote text itself is the services' business; here only how often a change asks for it.
+  sheet._tireChangeRequest=()=>{calls.tireChange++;return {};};
+  sheet._suspensionRequest=()=>{calls.suspension++;return {};};
+  sheet._sidecarFrameRequest=()=>{calls.sidecarFrame++;return {};};
+  for(let render=0;render<4;render++)await sheet._onRender({},{});
+  // Each render quotes once for what is already chosen.
+  assert.deepEqual(calls,{tireChange:4,suspension:4,sidecarFrame:4});
+  for(const name of names)for(const input of inputs[name])input.dispatchEvent(new Event("change"));
+  // Two inputs changed once each: two more requests, however many times the part rendered.
+  assert.deepEqual(calls,{tireChange:6,suspension:6,sidecarFrame:6});
+  await sheet.close();
+  for(const name of names)for(const input of inputs[name])input.dispatchEvent(new Event("change"));
+  assert.deepEqual(calls,{tireChange:6,suspension:6,sidecarFrame:6});
+});

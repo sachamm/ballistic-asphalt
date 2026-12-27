@@ -9,6 +9,30 @@ import {parseColor,composite,luminance,contrast,ratioOf,partnerRange,grayAt,hex}
 import {evaluateRun,summarize,walkStops,NEED} from "../scripts/rendered-sheet/verdicts.mjs";
 import {FIXTURES} from "../scripts/rendered-sheet/fixtures.mjs";
 import {WINDOWS} from "../scripts/rendered-sheet/window-fixtures.mjs";
+import {localizeString,assembleParts,TEXT_SPACING_CSS} from "../scripts/rendered-sheet/page.mjs";
+import {pseudoWord,pseudoText,pseudoStrings,pseudoTemplate,pseudoContext} from "../scripts/rendered-sheet/pseudo-locale.mjs";
+
+// Every template the system ships, in any folder under templates/, as a path from there.
+const templateFiles=(directory=new URL("../templates/",import.meta.url),prefix="")=>readdirSync(directory,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?templateFiles(new URL(`${entry.name}/`,directory),`${prefix}${entry.name}/`):entry.name.endsWith(".hbs")?[`${prefix}${entry.name}`]:[]).sort();
+const moduleFiles=directory=>readdirSync(directory,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?moduleFiles(new URL(`${entry.name}/`,directory)):entry.name.endsWith(".mjs")?[new URL(entry.name,directory)]:[]);
+// The arguments of each call of `callee(` in a source text, split at top-level commas.
+function callArguments(source,callee) {
+  const calls=[];
+  for(let at=source.indexOf(callee);at>=0;at=source.indexOf(callee,at+1)) {
+    const args=[];let depth=0,start=at+callee.length,quote="",index=start;
+    for(;index<source.length;index++) {
+      const c=source[index];
+      if(quote){if(c==="\\")index++;else if(c===quote)quote="";continue;}
+      if(c==='"'||c==="'"||c==="`"){quote=c;continue;}
+      if("([{".includes(c))depth++;
+      else if(")]}".includes(c)){if(depth===0)break;depth--;}
+      else if(c===","&&depth===0){args.push(source.slice(start,index).trim());start=index+1;}
+    }
+    args.push(source.slice(start,index).trim());
+    calls.push({args,line:source.slice(0,at).split("\n").length});
+  }
+  return calls;
+}
 
 const rgb=text=>parseColor(text);
 const near=(actual,expected,tolerance=0.005)=>assert.ok(Math.abs(actual-expected)<=tolerance,`${actual} is not within ${tolerance} of ${expected}`);
@@ -167,7 +191,7 @@ test("the synthetic contexts are plain data with unique ids and no saved or real
 // Keyboard and pointer reach the same commands because every command is a
 // native button and the system adds no pointer-only path of its own.
 test("every command control is a native button, and no listener is pointer-only",()=>{
-  const templates=readdirSync(new URL("../templates/",import.meta.url)).filter(name=>name.endsWith(".hbs"));
+  const templates=templateFiles();
   assert.ok(templates.includes("record-sheet.hbs"));
   let actions=0;
   for(const name of templates) {
@@ -178,11 +202,15 @@ test("every command control is a native button, and no listener is pointer-only"
     assert.doesNotMatch(source,/\saccesskey=/,`${name}: no access key that could clash with assistive technology`);
   }
   assert.ok(actions>=160,`${actions} command controls checked`);
-  const walk=directory=>readdirSync(directory,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?walk(new URL(`${entry.name}/`,directory)):entry.name.endsWith(".mjs")?[new URL(entry.name,directory)]:[]);
-  const files=[...walk(new URL("../module/",import.meta.url)),new URL("../ballistic-asphalt.mjs",import.meta.url)];
-  const pointer=/addEventListener\("(?:click|dblclick|contextmenu|wheel|mouse\w+|pointer\w+|drag\w*|drop|touch\w+)"/g;
+  const files=[...moduleFiles(new URL("../module/",import.meta.url)),new URL("../ballistic-asphalt.mjs",import.meta.url)];
+  // A listener is added directly, or through a binding scope's `on(target, type, …)` (sheet-lifecycle.mjs), or
+  // through any other `on(type, …)`. A pointer event named in any of these forms is found.
+  const events="(?:click|dblclick|contextmenu|wheel|mouse\\w+|pointer\\w+|drag\\w*|drop|touch\\w+)",listen=type=>`(?:addEventListener\\(|\\.on\\((?:[^"'\`(),]+,)?)\\s*"${type}"`;
+  const pointer=new RegExp(listen(events),"g"),focusTwin=new RegExp(listen("focus"));
+  for(const [text,hit] of [['x.addEventListener("click",f)',true],['scope.on(button,"pointerenter",f)',true],['scope.on(this.element, "dragstart",f)',true],['$(x).on("mousedown",f)',true],['x.addEventListener("input",f)',false],['scope.on(button,"focus",f)',false],['Hooks.on("dropCanvasData",f)',false],['Hooks.on("controlToken",f)',false]])
+    assert.equal(new RegExp(listen(events)).test(text),hit,text);
   const found=[];
-  for(const file of files)for(const [index,line] of readFileSync(file,"utf8").split("\n").entries())for(const [match] of line.matchAll(pointer))found.push({file:file.pathname.split("/module/").at(-1),line:index+1,match,paired:/addEventListener\("focus"/.test(line)});
+  for(const file of files)for(const [index,line] of readFileSync(file,"utf8").split("\n").entries())for(const [match] of line.matchAll(pointer))found.push({file:file.pathname.split("/module/").at(-1),line:index+1,match,paired:focusTwin.test(line)});
   assert.deepEqual(found.map(entry=>[entry.file,entry.match,entry.paired]),[["sheets/record-sheet.mjs",'addEventListener("pointerenter"',true]],"the one pointer listener refreshes help text and has a focus twin on the same control");
   for(const file of files)assert.doesNotMatch(readFileSync(file,"utf8"),/canvas\.(stage|app\.stage)\.on\(|_onClickLeft|_onDragLeft/,`${file.pathname}: no canvas pointer workflow`);
 });
@@ -200,16 +228,17 @@ test("a Tab walk ends when focus leaves the page or wraps to its first stop",asy
 
 // Item sheets, the tool windows and chat cards (window-fixtures.mjs).
 test("the other windows' fixtures name real templates, hold plain data and copy the chat markup the system posts",()=>{
-  const templates=new Set(readdirSync(new URL("../templates/",import.meta.url)));
+  const templates=new Set(templateFiles());
   assert.ok(Object.keys(WINDOWS).length>=8);
   for(const name of Object.keys(WINDOWS))assert.ok(!Object.hasOwn(FIXTURES,name),`${name} is not also a record-sheet fixture`);
   // Every template the system ships is rendered by at least one fixture.
-  assert.deepEqual([...new Set(["record-sheet.hbs",...Object.values(WINDOWS).map(entry=>entry.template).filter(Boolean)])].sort(),[...templates].sort());
+  assert.deepEqual([...new Set(["record-sheet.hbs",...Object.values(WINDOWS).flatMap(entry=>[entry.template,...(entry.parts??[]).map(part=>part.template)]).filter(Boolean)])].sort(),[...templates].sort());
   for(const [label,entry] of Object.entries(WINDOWS)) {
     assert.equal(typeof entry.classes,"string",label);assert.ok(entry.width>=280,label);
     if(entry.html){assert.equal(entry.template,undefined,label);continue;}
-    assert.ok(templates.has(entry.template),`${label}: ${entry.template}`);
-    const context=entry.context(),text=JSON.stringify(context);
+    // A sheet of several parts names a template for each part, and may give each its own context.
+    for(const file of entry.parts?entry.parts.map(part=>part.template):[entry.template])assert.ok(templates.has(file),`${label}: ${file}`);
+    const context=entry.parts?{shared:entry.context?.()??null,parts:entry.parts.map(part=>part.context?.()??null)}:entry.context(),text=JSON.stringify(context);
     assert.deepEqual(JSON.parse(text),context,`${label} is plain JSON`);
     const ids=[...text.matchAll(/"(fw-[^"]+)"/g)].map(match=>match[1]);
     assert.equal(new Set(ids).size,ids.length,`${label}: ids are unique`);
@@ -245,4 +274,131 @@ test("a Tab stop on the host's own element is counted and reported, and its ring
   assert.match(failuresOf(walk([stop(1),stop(0,{hostOwned:true}),stop(2)]))[0],/Tab order differs/);
   const summary=summarize([{...hosted,run:{check:"keyboard"}}]);
   assert.match(summary.notes.at(-1),/^1 Tab stops were on a stand-in for one of Foundry's own elements \(section\.window-content\)\. Its focus ring is Foundry's and was not judged\.$/);
+});
+
+// Source guards for the sheet lifecycle (issue #821).
+test("every DOM listener a sheet adds carries an abort signal",()=>{
+  // A listener with no signal outlives the render it was bound for, and each later render adds another.
+  const directory=new URL("../module/sheets/",import.meta.url),found=[];
+  // A name passed as the options argument is one of these, and each is given a signal where it is made (checked below).
+  const named={"record-sheet.mjs":["options","listenerOptions"],"sheet-lifecycle.mjs":["own"]};
+  for(const file of moduleFiles(directory)) {
+    const name=file.pathname.split("/sheets/").at(-1),source=readFileSync(file,"utf8");
+    for(const {args,line} of callArguments(source,"addEventListener(")) {
+      const last=args.at(-1);
+      if(args.length<3||!(/^\{[\s\S]*\bsignal\b[\s\S]*\}$/.test(last)||(named[name]??[]).includes(last)))found.push(`${name}:${line} addEventListener(${args[0]}, …${args.length>2?`, ${last}`:""})`);
+    }
+  }
+  assert.deepEqual(found,[],"add the listener through a DomBindingScope, or pass {signal}");
+  const record=readFileSync(new URL("record-sheet.mjs",directory),"utf8");
+  assert.match(record,/const listenerOptions=\{signal:this\._controlListeners\.signal\};/);
+  // `options` is a binder method's parameter; every binder that is given one is given a signal.
+  const binders=[...record.matchAll(/this\._bind\w+\(([^()]*)\)/g)].map(match=>({line:record.slice(0,match.index).split("\n").length,given:match[1].trim()})).filter(call=>call.given);
+  assert.ok(binders.length>=20,`${binders.length} binder calls checked`);
+  for(const {line,given} of binders)assert.match(given,/^(listenerOptions|\{signal:\w+\.signal\})$/,`record-sheet.mjs:${line} binds with ${given}`);
+  assert.match(readFileSync(new URL("sheet-lifecycle.mjs",directory),"utf8"),/own\.signal=own\.signal\?AbortSignal\.any\(\[own\.signal,this\.signal\]\):this\.signal;/,"a scope's listener always carries the scope's signal");
+  // The guard itself reads calls the way they are written.
+  assert.deepEqual(callArguments('a.addEventListener("input",()=>{f(1,2);},{signal});b.addEventListener("change",g)',"addEventListener(").map(call=>call.args.length),[3,2]);
+});
+
+test("every disclosure has a summary with a stable key of its own, and no element id is fixed in a template",()=>{
+  let disclosures=0;
+  for(const name of templateFiles()) {
+    const source=readFileSync(new URL(`../templates/${name}`,import.meta.url),"utf8"),keys=[];
+    const opened=[...source.matchAll(/<details\b(?:[^>{]|\{\{[^}]*\}\})*>(\s*)(<summary\b[^>]*>)?/g)];
+    assert.equal(opened.length,(source.match(/<details\b/g)??[]).length,`${name}: every <details> tag was read`);
+    for(const [tag,,summary] of opened) {
+      disclosures++;
+      // The key is on the direct summary, where the sheet's memory of open sections and focus restoration read it.
+      const key=/\sdata-focus-key="([^"]+)"/.exec(summary??"")?.[1];
+      assert.ok(key,`${name}: ${tag.slice(0,90)} has no <summary data-focus-key> as its first child`);
+      keys.push(key);
+    }
+    assert.doesNotMatch(source,/<details\b[^>]*\sdata-focus-key=/,`${name}: the key belongs on the summary, not the disclosure`);
+    assert.deepEqual(keys.filter((key,index)=>keys.indexOf(key)!==index),[],`${name}: disclosure keys are unique`);
+    assert.equal((source.match(/<summary\b/g)??[]).length,opened.length,`${name}: every summary belongs to a disclosure`);
+    // Two open windows of one kind must not share an id, so each id starts from the window's own.
+    for(const [,attribute,value] of source.matchAll(/\s(id|for|aria-labelledby|aria-describedby|aria-controls)="([^"]*)"/g))
+      for(const token of value.split(/\s+(?![^{]*\}\})/).filter(Boolean))assert.match(token,/\{\{/,`${name}: ${attribute}="${value}" is the same in every window`);
+  }
+  assert.ok(disclosures>=22,`${disclosures} disclosures checked`);
+  for(const name of ["practice-setup.hbs","fight-awards.hbs"])assert.match(readFileSync(new URL(`../templates/${name}`,import.meta.url),"utf8"),/ id="\{\{sheetId\}\}-/,`${name} builds its ids from the window's id`);
+});
+
+test("the page builder localizes as Foundry does, assembles parts and sets a reader's text spacing",()=>{
+  const strings={BA:{Hello:"Hello {name}, {count} left",Plain:"Plain"},"Flat.Key":"Flat"};
+  assert.equal(localizeString(strings,"BA.Plain"),"Plain");assert.equal(localizeString(strings,"BA.Plain",{}),"Plain");
+  assert.equal(localizeString(strings,"BA.Hello",{name:"Ann",count:2}),"Hello Ann, 2 left");
+  assert.equal(localizeString(strings,"BA.Hello"),"Hello {name}, {count} left","with no arguments the text is left as written");
+  assert.equal(localizeString(strings,"BA.Hello",{name:"Ann"}),"Hello Ann, undefined left","a missing argument reads as Foundry shows it");
+  assert.equal(localizeString(strings,"BA.Missing",{name:"Ann"}),"BA.Missing");assert.equal(localizeString(strings,"Flat.Key"),"Flat");
+  assert.equal(localizeString(strings,"BA"),"BA","a branch of the file is not a string");
+  // Parts, in order, each marked on its one root element.
+  const markup={header:'<header class="ba-head"><h2>Name</h2></header>',tabs:"\n<nav>Tabs</nav>\n",feedback:"   ",chrome:"<div>Host</div>"};
+  const html=assembleParts([{id:"header"},{id:"tabs"},{id:"feedback"},{id:"chrome",host:true}],part=>markup[part.id]);
+  assert.equal(html,'<header data-application-part="header" class="ba-head"><h2>Name</h2></header>\n<nav data-application-part="tabs">Tabs</nav>\n\n<div data-application-part="chrome" data-host>Host</div>');
+  assert.doesNotMatch(html.split("\n")[0],/data-host/,"a system part is never marked as the host's");
+  assert.throws(()=>assembleParts([{id:"a"},{id:"a"}],()=>"<p></p>"),/Two parts are named a/);
+  assert.throws(()=>assembleParts([{id:"a"}],()=>"text first<p></p>"),/does not start with one root element/);
+  assert.throws(()=>assembleParts([{id:"a"}],()=>'<p data-application-part="b"></p>'),/already names a part/);
+  assert.throws(()=>assembleParts([{id:""}],()=>"<p></p>"),/needs an id/);
+  for(const rule of ["line-height:1.5!important","letter-spacing:0.12em!important","word-spacing:0.16em!important","p{margin-block-end:2em!important;}"])assert.ok(TEXT_SPACING_CSS.includes(rule),rule);
+});
+
+test("the pseudo-locale lengthens every word by at least 40% and leaves everything that is not prose alone",()=>{
+  for(const word of ["a","Go","Fire","Vehicle","ARMOR","Überprüfung"]) {
+    const grown=pseudoWord(word),length=[...word].length;
+    assert.ok(grown.startsWith(word)&&[...grown].length>=Math.ceil(length*1.4),`${word} → ${grown}`);assert.doesNotMatch(grown,/\s/,"one unbroken word");
+  }
+  assert.equal(pseudoWord("ARMOR"),"ARMORUN","capitals stay capitals");
+  const text=pseudoText("Fire {count} rockets at {target} &amp; move 2.5″ — now");
+  assert.ok(["{count}","{target}","&amp;","2.5″"," — "].every(kept=>text.includes(kept)),text);
+  assert.deepEqual(text.match(/\{[^}]+\}/g),["{count}","{target}"]);
+  assert.ok(text.length>="Fire {count} rockets at {target} &amp; move 2.5″ — now".length+8);
+  assert.deepEqual(pseudoStrings({TYPES:{Actor:{vehicle:"Vehicle"}},BA:{Drafts:{Conflict:"{field}: saved {saved}"},List:["One",2]}}),{TYPES:{Actor:{vehicle:"Vehicleung"}},BA:{Drafts:{Conflict:"{field}: savedun {saved}"},List:["Oneun",2]}});
+  // The real language file keeps every key and placeholder.
+  const lang=JSON.parse(readFileSync(new URL("../lang/en.json",import.meta.url),"utf8")),leaves=tree=>typeof tree==="string"?[tree]:Object.values(tree).flatMap(leaves),paths=(tree,prefix="")=>typeof tree==="string"?[prefix]:Object.entries(tree).flatMap(([key,value])=>paths(value,`${prefix}.${key}`));
+  const longer=pseudoStrings(lang);assert.deepEqual(paths(longer),paths(lang));
+  for(const [index,value] of leaves(lang).entries())assert.deepEqual(leaves(longer)[index].match(/\{[^}]+\}/g),value.match(/\{[^}]+\}/g),value);
+  // A template: prose between tags grows; tags, attributes, expressions and comments do not.
+  const source='{{! SPDX }}<label class="ba-x" data-input="speed">Speed{{#if gm}} (GM){{/if}}<select name="{{name}}"{{#if locked}} disabled{{/if}}>{{#each rows}}<option value="{{value}}">{{label}}</option>{{/each}}</select></label>{{!-- a note --}}<p>Less than 5 < 6 mph: {{{raw}}}</p>';
+  assert.equal(pseudoTemplate(source),'{{! SPDX }}<label class="ba-x" data-input="speed">Speedun{{#if gm}} (GMU){{/if}}<select name="{{name}}"{{#if locked}} disabled{{/if}}>{{#each rows}}<option value="{{value}}">{{label}}</option>{{/each}}</select></label>{{!-- a note --}}<p>Lessun thanun 5 < 6 mphun: {{{raw}}}</p>');
+  for(const name of templateFiles()) {
+    const template=readFileSync(new URL(`../templates/${name}`,import.meta.url),"utf8"),grown=pseudoTemplate(template),shape=text=>text.match(/\{\{[\s\S]*?\}\}|<[a-zA-Z/!][^<>]*?(?:\{\{[\s\S]*?\}\}[^<>]*?)*>/g);
+    assert.deepEqual(shape(grown),shape(template),`${name}: every tag and expression is unchanged`);assert.ok(grown.length>template.length);
+  }
+  // A fixture: display text grows; ids, field names, option values and lists of ids do not.
+  const context={id:"fx-car",name:"Synthetic car",label:"Front",fields:[{name:"system.mount",label:"Mount",value:"front left"},{name:"streamlined",label:"Streamlined"}],describedBy:"fx-a-help fx-b-help",helpId:"fx-help",status:"2 design problems.",mode:"controlledSkid",count:3,open:true,none:null};
+  assert.deepEqual(pseudoContext(context),{...context,name:"Syntheticungs carun",label:"Frontun",fields:[{name:"system.mount",label:"Mountun",value:"front left"},{name:"streamlined",label:"Streamlinedungss"}],status:"2 designung problemsungs."});
+  let grew=0;
+  for(const [label,build] of [...Object.entries(FIXTURES),...Object.entries(WINDOWS).filter(([,entry])=>entry.context).map(([name,entry])=>[name,entry.context])]) {
+    const plain=build(),grown=pseudoContext(plain),ids=value=>JSON.stringify(value).match(/"(?:fx|fw)-[^"]*"|"system\.[^"]*"/g)??[];
+    assert.deepEqual(ids(grown),ids(plain),`${label}: ids and field names are unchanged`);
+    if(JSON.stringify(grown).length>JSON.stringify(plain).length)grew++;
+  }
+  // Every fixture with prose in it grows; one that holds none (an empty window) has nothing to lengthen.
+  assert.ok(grew>=Object.keys(FIXTURES).length+8,`${grew} fixtures grew`);
+});
+
+test("pinned bars and visually hidden text: a covered focus ring, a tall bar and text lost to assistive technology all fail",()=>{
+  const walk=forward=>({check:"keyboard",expected:["a","b","c"],forward,backward:[2,1,0]});
+  const bar=(overrides={})=>({rem:16,height:64,tallest:"nav.ba-tabs",overlaps:[],...overrides});
+  assert.deepEqual(failuresOf(walk([stop(0,{sticky:bar()}),stop(1,{sticky:bar()}),stop(2,{sticky:bar()})])),[],"a 4rem bar that covers nothing passes");
+  assert.deepEqual(failuresOf(walk([stop(0,{sticky:bar({height:88})}),stop(1),stop(2)])),[],"5.5rem is the limit, not past it");
+  const tall=failuresOf(walk([stop(0,{sticky:bar({height:96})}),stop(1,{sticky:bar({height:96})}),stop(2,{sticky:bar({height:96})})]));
+  assert.deepEqual(tall,["nav.ba-tabs: stays in place while the content scrolls and is 6rem tall, above 5.5rem"],"reported once for the walk");
+  // The limit follows the text size: 176px is 5.5rem when the root font is 32px.
+  assert.deepEqual(failuresOf(walk([stop(0,{sticky:bar({rem:32,height:176})}),stop(1),stop(2)])),[]);
+  const covered=failuresOf(walk([stop(0),stop(1,{sticky:bar({overlaps:[{element:"nav.ba-tabs",across:120,down:6}]})}),stop(2)]));
+  assert.deepEqual(covered,["control 1: the focused control or its ring is covered by nav.ba-tabs, which stays in place while the content scrolls (120 × 6px)"]);
+  assert.equal(failuresOf({...walk([stop(0,{sticky:bar({overlaps:[{element:"nav",across:9,down:9}]})}),stop(1),stop(2)]),check:"forced-focus"}).length,1,"in forced colors too");
+  assert.equal(NEED.stickyRem,5.5);
+  const hidden=(overrides={})=>({element:"caption.ba-sr-only",hidden:true,text:true,exposed:true,...overrides});
+  assert.deepEqual(failuresOf({check:"layout",layout:layout({srOnly:[hidden(),hidden({text:false,exposed:false}),hidden({hidden:false,exposed:false})]})}),[]);
+  assert.deepEqual(failuresOf({check:"layout",layout:layout({srOnly:[hidden({exposed:false})]})}),["caption.ba-sr-only: visually hidden text is also hidden from assistive technology"]);
+  // The page script leaves such text out of the layout and contrast measurements only when it is really clipped to a pixel.
+  const audit=readFileSync(new URL("../scripts/rendered-sheet/page-audit.js",import.meta.url),"utf8");
+  assert.match(audit,/style\.clipPath\.replace\(\/\\s\+\/g,""\)==="inset\(50%\)"&&box\.width<=1&&box\.height<=1/);
+  assert.equal((audit.match(/\|\|srOnly\(element\)\)continue;/g)??[]).length,2,"skipped by the contrast and the layout pass");
+  assert.doesNotMatch(audit.slice(audit.indexOf("window.baTabbables"),audit.indexOf("window.baFocused")),/srOnly/,"it is still found by the keyboard walk");
 });

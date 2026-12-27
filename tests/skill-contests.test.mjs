@@ -99,5 +99,6 @@ test("the sheet offers the GM a contest control and sends both sides' choices",(
   assert.match(template,/data-action="skillContest">Roll contest of skills<\/button>/);
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/skillContest: function\(\) \{.*return this\._command\("skillContest",\{kind:this\._input\("contestKind"\),skill:this\._input\("characterSkill"\),modifier:this\._input\("skillModifier",true\),opponent:this\._input\("contestOpponent"\),opponentSkill:this\._input\("contestOpponentSkill"\),opponentModifier:this\._input\("contestOpponentModifier",true\),\.\.\.\(vehicle\?\{skillVehicle:vehicle\}:\{\}\),\.\.\.\(other\?\{opponentVehicle:other\}:\{\}\)\}\);\}/);
-  assert.match(sheet,/document\.type==="driver"&&game\.user\.isGM\?\{contestOpponents:game\.actors\.filter\(actor=>actor\.type==="driver"&&actor\.id!==document\.id&&conscious\(actor\.system\)\)/);
+  assert.match(sheet,/otherConscious=person&&\(state\.active\|\|game\.user\.isGM\)\?game\.actors\.filter\(actor=>actor\.type==="driver"&&actor\.id!==document\.id&&conscious\(actor\.system\)\):\[\]/);
+  assert.match(sheet,/document\.type==="driver"&&game\.user\.isGM\?\{contestOpponents:otherConscious\.map\(/);
 });

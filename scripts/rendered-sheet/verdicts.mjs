@@ -6,8 +6,9 @@
 // disabled controls to that bar. Control edges, check marks and focus rings
 // need 3:1 (WCAG 1.4.11). A control is at least 24 CSS px each way (2.5.8).
 // Reflow means no sideways scrolling and nothing outside a 320 CSS px
-// viewport (1.4.10), and the same at 200% zoom and with text at 200% (1.4.4).
-export const NEED={edge:3,ring:3,bands:3,target:24,checkbox:20,forcedText:4.5,focusWidth:2};
+// viewport (1.4.10), and the same at 200% zoom and with text at 200% (1.4.4), and with the reader's own text spacing (1.4.12). Whatever stays
+// put while the content scrolls is at most 5.5rem tall and never covers the focused control or its ring (2.4.11).
+export const NEED={edge:3,ring:3,bands:3,target:24,checkbox:20,forcedText:4.5,focusWidth:2,stickyRem:5.5};
 
 const range=list=>list.length?`${Math.min(...list)} to ${Math.max(...list)}`:"none";
 
@@ -68,7 +69,9 @@ function layoutRun({layout}) {
   for(const item of layout.sideways)failures.push(`${item.element}: scrolls sideways (${item.scroll}px in ${item.client}px), from ${item.from?.join("; ")||"its own content"}`);
   for(const item of layout.clipped)failures.push(`${item.element}: content is clipped (${item.scroll}px in ${item.client}px)`);
   for(const item of layout.small)failures.push(`${item.element}: target is ${item.width} × ${item.height}px, below ${NEED.target}px`);
-  return {failures,measurements:5+layout.outside.length+layout.sideways.length+layout.clipped.length+layout.small.length};
+  // Text hidden from the eye for assistive technology must still reach it.
+  for(const item of layout.srOnly??[])if(item.hidden&&item.text&&!item.exposed)failures.push(`${item.element}: visually hidden text is also hidden from assistive technology`);
+  return {failures,measurements:5+layout.outside.length+layout.sideways.length+layout.clipped.length+layout.small.length+(layout.srOnly?.length??0)};
 }
 
 function ringFailures(stop,{dual}) {
@@ -78,7 +81,15 @@ function ringFailures(stop,{dual}) {
   else if(dual&&!(stop.bands>=NEED.bands)&&!(stop.ring>=NEED.ring))failures.push(`${stop.element}: focus ring ${outline.color} is ${stop.ring}:1 on ${stop.behind} with no contrasting second band`);
   if(!stop.inView)failures.push(`${stop.element}: is not scrolled into view when focused`);
   else if(!stop.caretOnly&&!stop.oversize)for(const side of ["top","bottom","left","right"])if(stop.ringClear[side]<stop.ringClear.reach-0.5&&stop.ringClear[side]>=-1)failures.push(`${stop.element}: focus ring is clipped at the ${side} (${stop.ringClear[side]}px of ${stop.ringClear.reach}px)`);
+  for(const cover of stop.sticky?.overlaps??[])failures.push(`${stop.element}: the focused control or its ring is covered by ${cover.element}, which stays in place while the content scrolls (${cover.across} × ${cover.down}px)`);
   return failures;
+}
+// The tallest pinned bar seen during a walk, reported once.
+function stickyFailures(stops) {
+  const tallest=stops.filter(stop=>stop.sticky?.height>0).sort((a,b)=>b.sticky.height/b.sticky.rem-a.sticky.height/a.sticky.rem)[0]?.sticky;
+  if(!tallest)return [];
+  const height=Math.round(tallest.height/tallest.rem*100)/100;
+  return height>NEED.stickyRem+0.01?[`${tallest.tallest}: stays in place while the content scrolls and is ${height}rem tall, above ${NEED.stickyRem}rem`]:[];
 }
 function keyboardRun({expected,forward,backward},{dual=true}={}) {
   const failures=[],order=forward.map(stop=>stop.index);
@@ -90,6 +101,7 @@ function keyboardRun({expected,forward,backward},{dual=true}={}) {
   if(JSON.stringify(backward)!==JSON.stringify([...wanted].reverse()))failures.push("Shift+Tab does not walk the same controls in reverse");
   // A stop on one of the host's own elements is counted and reported; its focus ring is Foundry's to draw.
   for(const stop of forward)if(!stop.hostOwned)failures.push(...ringFailures(stop,{dual}));
+  failures.push(...stickyFailures(forward));
   return {failures,measurements:expected.length*2+forward.length*3,caretOnly:forward.filter(stop=>stop.caretOnly).map(stop=>stop.element),hostStops:forward.filter(stop=>stop.hostOwned).map(stop=>stop.element)};
 }
 

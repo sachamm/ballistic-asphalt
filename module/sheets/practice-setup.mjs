@@ -17,7 +17,7 @@ export class PracticeSetup extends HandlebarsApplicationMixin(ApplicationV2) {
   async _prepareContext(options) {
     const state=practiceRequestState(this);
     const designs=stockDesignChoices({allowed:worldPublications()}).map(entry=>({...entry,selected:entry.value===DEFAULT_PRACTICE_DESIGN}));
-    return {...await super._prepareContext(options),designs,practice:{...state,locked:state.pending||state.sent}};
+    return {...await super._prepareContext(options),sheetId:this.id,designs,practice:{...state,locked:state.pending||state.sent}};
   }
   async _onRender(context,options) {
     await super._onRender(context,options);

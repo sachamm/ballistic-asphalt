@@ -282,7 +282,7 @@ test("a built vehicle buys rounds into its empty places and pays from its servic
   assert.equal("success" in old,false);
   assert.deepEqual(serviceLogRows({system:{}}),[]);
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
-  assert.ok(sheet.includes("log:serviceLogRows(document)"));
+  assert.ok(sheet.includes("log:refit?serviceLogRows(document):[]"));
   // Not enough money: nothing is loaded.
   f.weapon.system.ammunition.value=0;f.weapon.system.rounds=[];f.a.system.service.funds=10;
   const poor=fundsBalance(f.a.system.service);
