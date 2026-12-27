@@ -17177,7 +17177,8 @@ and works only while the world allows Deluxe (1985). The rules are in `module/ru
 - Armor that protects nothing at that moment is no armor, so the damage is doubled: a drag racer's raised shell, an open
   cargo side or bomb bay, and a top whose hatch an ejection seat blew out.
 - Component armor is inside the vehicle and still counts. Decoys, shrouds and hubs are not armor of the tire.
-- A radar coat and a wind shell are passed by. They are not harmed.
+- A radar coat and a wind shell are passed by. They are not harmed. A hit aimed at a pod passes only the pod's armor, so a
+  coat on the side behind it still counts.
 - "Half damage" is rounded down, as elsewhere.
 - Buildings, walls and other objects are struck as usual. A shot at someone behind a window can be critical if any of
   its damage gets through to them.
