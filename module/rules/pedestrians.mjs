@@ -79,7 +79,7 @@ export function movementStopped(system,state,{ruleset=state?.rules?.ruleset??CLA
   const data=system.pedestrian??{},now=phaseStamp(state,ruleset);
   // A pedestrian in a bunker is out of the event (#12), so no movement waits on them.
   // Someone who ran into another person moves no more that turn (#15).
-  return !conscious(system)||Boolean(activeEscapeFlight(system,state))||inBunker(system)||system.onFoot===false||data.stoppedTurn===`${state.id}:${state.turn}`||partWayUp(data,state)||Boolean(system.personalOperation?.encounter)||Boolean(system.boarding?.encounter)||Boolean(stairsBlockingFloor(data,state))||resting(data)||data.standingUntil>now||system.lastFired===`${state.id}:${state.turn}`||climbing(data.ditchClimb,{encounter:state.id,now});
+  return !conscious(system)||Boolean(activeEscapeFlight(system,state))||inBunker(system)||system.onFoot===false||data.stoppedTurn===`${state.id}:${state.turn}`||partWayUp(data,state)||Boolean(system.personalOperation?.encounter)||Boolean(system.boarding?.encounter)||Boolean(stairsBlockingFloor(data,state,{ruleset}))||resting(data)||data.standingUntil>now||system.lastFired===`${state.id}:${state.turn}`||climbing(data.ditchClimb,{encounter:state.id,now});
 }
 // Whether the pedestrian may take a step at its own pace this turn, ignoring
 // the phase schedule (used for the fixed one-square rubble rate, p. 37).
@@ -138,7 +138,7 @@ export function choosePace(system,{pace,speed},state,{weightPenaltyMph=0,ruleset
   if(data.prone&&["run","sprint"].includes(pace))throw new Error("Stand up before running.");
   if(pace==="crawl"&&!data.prone)throw new Error("Drop prone before crawling.");
   if(carryingObstacle(system)&&["sprint","crawl"].includes(pace))throw new Error("A pedestrian carrying an obstacle can't sprint or crawl; put it down first.");
-  if(pace==="sprint"&&stairsBlockingFloor(data,state))throw new Error("Sprinting cannot be used on stairs.");
+  if(pace==="sprint"&&stairsBlockingFloor(data,state,{ruleset}))throw new Error("Sprinting cannot be used on stairs.");
   const sprintLimit=isDeluxeRuleset(ruleset)?DELUXE_PEDESTRIAN_SPRINT_PHASES:50;
   if(pace==="sprint"&&((data.sprintPhases??0)>=sprintLimit||(data.runAfterSprint??0)>0))throw new Error("Rest before starting another sprint.");
   const base=normalRunningSpeed(system,{weightPenaltyMph,ruleset});
@@ -203,14 +203,14 @@ export function pedestrianActionRefusal(system,action,state,{participant}) {
  * Why this person can't start something on foot that takes the whole turn's movement and its firing action, or null.
  * The shared refusals above come first. `doing` and `Doing` name it within a sentence and at its start.
  */
-export function wholeTurnRefusal(system,state,doing,Doing) {
-  const data=system.pedestrian??{},now=phaseStamp(state),turn=`${state.id}:${state.turn}`;
+export function wholeTurnRefusal(system,state,doing,Doing,{ruleset=state?.rules?.ruleset??CLASSIC_RULESET}={}) {
+  const data=system.pedestrian??{},now=phaseStamp(state,ruleset),turn=`${state.id}:${state.turn}`;
   if(!controlsAvailable(system)||personalImpairment(system).crawlOnly)return `This character can't manage ${doing} now.`;
   if(data.prone||data.standingUntil>now)return `Stand up before ${doing}.`;
   if(resting(data))return `Finish resting before ${doing}.`;
   if(data.pace==="sprint")return `Choose another pace than a sprint before ${doing}.`;
   if(climbing(data.ditchClimb,{encounter:state.id,now}))return `Finish climbing out of the ditch before ${doing}.`;
-  if(stairsBlockingFloor(data,state))return `Leave the stairs before ${doing}.`;
+  if(stairsBlockingFloor(data,state,{ruleset}))return `Leave the stairs before ${doing}.`;
   if(carryingObstacle(system))return `Put the obstacle down before ${doing}.`;
   if(system.lastFired===turn)return "This character has already used this turn's firing action.";
   if((data.movementTurn===turn&&data.turnMoved>0)||pedestrianSpent(system,state)>0||data.movedPhase===pedestrianPhase(state)||data.declinedTurn===turn||data.stoppedTurn===turn)return `${Doing} is the whole turn's movement, and this character has already moved or finished moving this turn.`;

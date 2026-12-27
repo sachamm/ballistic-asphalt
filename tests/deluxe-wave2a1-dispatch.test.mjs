@@ -17,6 +17,7 @@ import { isJackknifed, jackknifeCheck, looseTrailerControl, trailerTireLoss } fr
 import { normalRunningSpeed, pedestrianSpeed, pedestrianAllowance, choosePace, tickPedestrian } from "../module/rules/pedestrians.mjs";
 import { fallProfile, fallPlan, advancePhaseByDistance } from "../module/rules/jumping.mjs";
 import { fallStartRecord, readFalling, fallImpactDue, requireFallMovement } from "../module/rules/falls.mjs";
+import { fallHeightFeet } from "../module/rules/fall-contact.mjs";
 import { PICK_UP_PHASES, pickUpPhases } from "../module/rules/fallen-cycle.mjs";
 import { boardingDuration, vehicleJumpImpact } from "../module/rules/boarding.mjs";
 import { BANKED_MANEUVERS } from "../module/rules/banking.mjs";
@@ -24,7 +25,7 @@ import { planMechanicStage } from "../module/rules/mechanic-stage.mjs";
 import { planOutOfContactFastForward } from "../module/rules/sunday-drivers-gm.mjs";
 import { nextBystanderSpeed } from "../module/rules/atlas-scenarios.mjs";
 import { movingPerson } from "../module/rules/foot-collision.mjs";
-import { roofHatchExitPhases, exitRoofHatch, stairSchedule } from "../module/rules/pedestrian-stairs.mjs";
+import { roofHatchExitPhases, exitRoofHatch, settleStairs, stairsBlockingFloor, stairSchedule } from "../module/rules/pedestrian-stairs.mjs";
 import { ditchClimbPhases, ditchStepRefusal } from "../module/rules/pedestrian-water.mjs";
 import { obstacleHandlingPhases } from "../module/rules/obstacle-carrying.mjs";
 
@@ -324,6 +325,10 @@ test("jumping.mjs, falls.mjs, and phase-scaled modules scale cleanly to 10 phase
   assert.equal(fallImpactDue(rec, dState(2, 1)), true);
   assert.throws(() => requireFallMovement(rec, { kind: "straight", stamp: 10, ruleset: D }), /fall is over/);
   assert.deepEqual(advancePhaseByDistance({ speed: 50, departure: dState(1, 1), distanceInches: 5 }).end, { turn: 1, phase: 10 });
+  assert.equal(fallHeightFeet(1, 5, dx), 9.375);
+  assert.equal(fallHeightFeet(1, 5, dx), fallHeightFeet(1, 2.5));
+  assert.equal(fallHeightFeet(1, 10, dx), 0);
+  assert.equal(fallHeightFeet(0.5, 6, dx), 0);
 
   assert.equal(PICK_UP_PHASES, 150);
   assert.equal(pickUpPhases(C), 150);
@@ -356,7 +361,11 @@ test("jumping.mjs, falls.mjs, and phase-scaled modules scale cleanly to 10 phase
   assert.equal(roofHatchExitPhases(C), 5);
   assert.equal(roofHatchExitPhases(D), 10);
   const stairPed = { health: { value: 3 }, onFoot: true, skills: { running: 0 }, personalEffects: {}, pedestrian: { stairs: { active: true, status: "roofHatch", destinationKind: "roofHatch" } } };
-  assert.equal(exitRoofHatch(stairPed, dState(1, 2)).stairs.hatchExitUntil, 11);
+  const exiting = exitRoofHatch(stairPed, { id: "enc-x", active: true, turn: 1, phase: 2 }, dx);
+  assert.equal(exiting.stairs.hatchExitUntil, 11);
+  assert.equal(stairsBlockingFloor(exiting, { id: "enc-x", active: true, turn: 1, phase: 7 }, dx), true);
+  assert.equal(pedestrianAllowance({ ...stairPed, pedestrian: exiting }, { id: "enc-x", active: true, turn: 1, phase: 7 }, dx), 0);
+  assert.equal(settleStairs(exiting, { id: "enc-x", active: true, turn: 2, phase: 2 }, dx).stairs.active, false);
   assert.equal(stairSchedule(stairPed, { squares: 2, destinationKind: "roofHatch", ruleset: D }).hatchExitPhases, 10);
 
   assert.equal(ditchClimbPhases(C), 5);

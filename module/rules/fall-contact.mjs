@@ -8,7 +8,7 @@ import {FEET_PER_INCH,fallProfile,MAX_FALL_INCHES} from "./jumping.mjs";
 import {personHeightFeet,vehicleHeightFeet} from "./cloud-lines.mjs";
 import {counterCorners,normalizeAngle,overlaps} from "./geometry.mjs";
 import {phaseStamp} from "./hazards.mjs";
-import {CLASSIC_RULESET,resolveRuleset} from "./ruleset.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
 import {traceEdgeSupport,traceWheelPositions} from "./edges.mjs";
 import {arcPosition,flightEnd} from "./airborne.mjs";
 import {catalogAltitude,catalogBase,isCatalogFlight} from "./catalog-airborne.mjs";
@@ -18,30 +18,22 @@ const EPSILON=1e-6;
 const heightOf=body=>body?.height??vehicleHeightFeet();
 export const PERSON_HEIGHT_FT=personHeightFeet();
 
-// How far a vehicle has fallen after a whole number of phases: the tallest fall the table finishes in that time
-// (0 when there is none), cached per ruleset.
-const FALLEN_BY_RULESET=new Map();
-function fallenTable(ruleset=CLASSIC_RULESET) {
-  const key=resolveRuleset(ruleset);
-  let table=FALLEN_BY_RULESET.get(key);
-  if(!table) {
-    table=[];
-    for(let height=0.25;height<=MAX_FALL_INCHES;height+=0.25)table[fallProfile(height,{ruleset:key}).phases]=height;
-    FALLEN_BY_RULESET.set(key,table);
-  }
-  return table;
-}
-function fallenInches(phases,ruleset=CLASSIC_RULESET) {
-  const table=fallenTable(ruleset);
-  for(let count=Math.min(phases,table.length-1);count>0;count--)if(table[count])return table[count];
+// How far a vehicle has fallen after a whole number of Classic 5-phase table phases:
+// the tallest fall the table finishes in that time (0 when there is none).
+const FALLEN=[];
+function fallenInches(phases) {
+  if(!FALLEN.length)for(let height=0.25;height<=MAX_FALL_INCHES;height+=0.25)FALLEN[fallProfile(height).phases]=height;
+  for(let count=Math.min(phases,FALLEN.length-1);count>0;count--)if(FALLEN[count])return FALLEN[count];
   return 0;
 }
 /** Feet above the landing ground, `elapsed` phases (fractions allowed) into a fall of `heightInches`. */
 export function fallHeightFeet(heightInches,elapsed,{ruleset=CLASSIC_RULESET}={}) {
-  const {phases}=fallProfile(heightInches,{ruleset});
-  if(elapsed>=phases)return 0;
+  const scale=phasesPerTurn(ruleset)/5;
+  const scaledElapsed=elapsed/scale;
+  const {phases}=fallProfile(heightInches);
+  if(scaledElapsed>=phases)return 0;
   // The last phase of the fall brings it down the rest of the way, whatever taller falls cover in that time.
-  const whole=Math.max(0,Math.floor(elapsed)),part=Math.max(0,elapsed-whole),before=Math.min(heightInches,fallenInches(whole,ruleset)),after=whole+1>=phases?heightInches:Math.min(heightInches,fallenInches(whole+1,ruleset));
+  const whole=Math.max(0,Math.floor(scaledElapsed)),part=Math.max(0,scaledElapsed-whole),before=Math.min(heightInches,fallenInches(whole)),after=whole+1>=phases?heightInches:Math.min(heightInches,fallenInches(whole+1));
   return Math.max(0,heightInches-(before+(after-before)*part))*FEET_PER_INCH;
 }
 
