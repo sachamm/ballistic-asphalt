@@ -30,8 +30,9 @@ export function movementOverlayLabel({difficulty,spent,allowance}={}) {
 }
 
 // Points along a line of pixel points, by distance from its start.
-function measured(points) {
-  const at=[0];
+function measured(all) {
+  // A pose that only turns on the spot adds no length: repeated points are passed over.
+  const points=all.filter((point,index)=>index===0||Math.hypot(point.x-all[index-1].x,point.y-all[index-1].y)>1e-9),at=[0];
   for(let index=1;index<points.length;index++)at.push(at[index-1]+Math.hypot(points[index].x-points[index-1].x,points[index].y-points[index-1].y));
   const total=at.at(-1)??0;
   const point=distance=>{

@@ -68,7 +68,8 @@ export function teardownCollisionOverlay() {
 
 /** A canvas that is ready again, or a changed scene: draw the newest request it can show. Returns whether one is shown. */
 export function refreshCollisionOverlay() {
-  return render()!==undefined;
+  render();
+  return Boolean(shown);
 }
 
 // Shows the newest drawable request, keeping an unchanged graphic still on the current layer.

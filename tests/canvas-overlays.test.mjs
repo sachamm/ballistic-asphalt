@@ -65,6 +65,9 @@ test("the movement preview is a dashed path over a halo, the counter's outline, 
 });
 
 test("a move with no travel draws no path, a hazard without a position no pin, and a bad pose is refused",()=>{
+  // A turn on the spot before the travel does not pinch the first dash: it is as wide at its start as anywhere.
+  const turned=movementOverlayShapes(spec({path:[{x:2,y:5,rotation:90},...straight]})).find(shape=>shape.role==="path").points;
+  assert.deepEqual([turned[0],turned[1],turned.at(-2),turned.at(-1)].map(value=>Math.round(value*10)/10),[201.5,500,198.5,500]);
   for(const path of [[],[{x:2,y:4,rotation:0}],[{x:2,y:4,rotation:0},{x:2,y:4,rotation:90}]])assert.deepEqual(movementOverlayShapes(spec({path})).map(shape=>shape.role),["footprint-halo","footprint","nose"]);
   assert.deepEqual(movementOverlayShapes(spec({path:[],hazards:[{x:NaN,y:1},null,{name:"no position"}]})).map(shape=>shape.role),["footprint-halo","footprint","nose"]);
   // A path that bends is followed: every dash stays on it.
@@ -192,6 +195,8 @@ test("the collision overlay keeps its face strokes and contact dot, takes no poi
   assert.equal(refreshCollisionOverlay(),true);assert.equal(drawn.length,2);assert.deepEqual(controls.children,[drawn[1]]);
   canvas.scene={id:"elsewhere"};assert.equal(refreshCollisionOverlay(),false);assert.equal(drawn[1].destroyed,true);canvas.scene=scene;
   assert.equal(clearCollisionOverlay(),true);assert.equal(refreshCollisionOverlay(),false);
+  // A request made without naming a sheet is refreshed like any other.
+  showCollisionOverlay(collision());assert.equal(teardownCollisionOverlay(),true);assert.equal(refreshCollisionOverlay(),true);assert.equal(controls.children.length,1);
 });
 
 test("a sheet's collision preview is on the canvas only on its GM tab, with its section shown and open",()=>{
@@ -313,6 +318,14 @@ test("a corner mount previews its drop zone; other mounts with nothing to show s
   assert.match(armed({body:"midsize"},{mount:"frontRight",kind:"oil",heavyField:true}).plan().text,/its drop zone is 2 by 1 in\./);
   assert.deepEqual(armed({body:"midsize"},{mount:"rear",kind:"mine"}).plan(),{ready:false,text:"A dropped weapon lays its field beside the vehicle and has no firing arc; only a corner mount's drop zone is previewed.",overlay:null});
   assert.equal(armed({body:"midsize"},{mount:"frontLeft"}).plan().ready,false);
+  // A gas streamer on a corner is aimed through the quarter outward from that corner, whatever it is loaded with.
+  for(const kind of ["projectile","smoke"]) {
+    const streamer=armed({body:"midsize"},{mount:"frontRight",kind,lineKind:"smoke",smokeLine:5}).plan();
+    assert.equal(streamer.ready,true);assert.equal(streamer.overlay.zone,null);assert.equal(streamer.overlay.arcs.length,1);
+    assert.match(streamer.text,/Test gun, front right corner: at 12 in\. the arc covers /);
+    // Far from the counter the quarter runs from straight ahead to straight out to the right.
+    const [,from,to]=streamer.text.match(/\((\S+)° to (\S+)° clockwise/).map(Number);assert.ok(from>=0&&from<3&&to>87&&to<=90,`${from} to ${to}`);
+  }
   assert.deepEqual(armed({body:"midsize"},{mount:"front",location:"cargo"}).plan(),{ready:false,text:"A weapon carried as cargo has no firing arc.",overlay:null});
   assert.equal(armed({body:"midsize"},{mount:"top"}).plan().text,"Test gun, top: this mount has no firing arc to preview.");
   // Without a weapon of this vehicle's, or its counter on the viewed scene, there is nothing to draw.
@@ -344,7 +357,7 @@ test("the firing arc overlay is one inert graphic with its preview-only pill, re
   const refresh=()=>{refreshed++;showFiringArcOverlay(f.plan(),{origin:"sheet-a"});};
   refresh();const stop=watchFiringArcOverlay("sheet-a",refresh,{hooks});
   assert.deepEqual([...listeners.values()].map(entry=>entry.event),[...FIRING_ARC_REFRESH_EVENTS,...FIRING_ARC_TEARDOWN_EVENTS]);
-  assert.deepEqual(FIRING_ARC_REFRESH_EVENTS,["updateToken","deleteToken","updateActor","updateItem","deleteItem","updateSetting","canvasReady"]);assert.deepEqual(FIRING_ARC_TEARDOWN_EVENTS,["canvasTearDown"]);
+  assert.deepEqual(FIRING_ARC_REFRESH_EVENTS,["updateToken","deleteToken","updateActor","createItem","updateItem","deleteItem","updateSetting","canvasReady"]);assert.deepEqual(FIRING_ARC_TEARDOWN_EVENTS,["canvasTearDown"]);
   const fire=event=>{for(const entry of [...listeners.values()])if(entry.event===event)entry.fn({},{});};
   // The counter turns: the preview is planned again and redrawn.
   const before=drawn.length;f.counter.pose={x:10,y:10,rotation:90};fire("updateToken");
@@ -355,4 +368,10 @@ test("the firing arc overlay is one inert graphic with its preview-only pill, re
   fire("canvasTearDown");assert.equal(controls.children.length,0);assert.deepEqual(drawn.at(-1).destroyOptions,{children:true});
   fire("canvasReady");assert.equal(controls.children.length,1);
   stop();assert.equal(listeners.size,0);assert.equal(controls.children.length,0);stop();assert.equal(listeners.size,0);
+});
+
+test("a range ring that goes all the way round is closed; one across part of the circle is not",()=>{
+  const rings=overlay=>{showFiringArcOverlay({ready:true,overlay},{origin:"rings"});const calls=drawn.at(-1).calls,starts=calls.flatMap((call,index)=>call[0]==="moveTo"?[index]:[]);clearFiringArcOverlay({origin:"rings"});
+    return overlay.bands.map((band,index)=>{const last=calls[(starts[index+1]??calls.findIndex((call,at)=>at>starts[index]&&call[0]==="lineStyle"))-1];return last[1]===band[0]*100&&last[2]===band[1]*100;});};
+  assert.deepEqual(rings(armed({body:"midsize"},{mount:"turret"}).plan().overlay),[true,true,true]);assert.deepEqual(rings(armed({body:"midsize"},{mount:"front"}).plan().overlay),[false,false,false]);
 });

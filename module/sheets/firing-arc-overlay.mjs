@@ -109,7 +109,8 @@ export function firingArcPlan({actor,weapon,user,counter}={}) {
   if(data.onSidecar&&(!design.sidecar||actor.system.sidecar?.attached===false))return refused("A detached sidecar's weapons cannot fire.");
   const {sceneId,scale,length,width}=counter,pose={x:counter.pose.x,y:counter.pose.y,rotation:counter.pose.rotation},name=String(weapon.name??"Weapon"),mount=mountText(data,body);
   const base={sceneId,scale,pose,length,width,label:FIRING_ARC_PILL,arcs:[],blocked:[],hatches:[],bands:[],zone:null};
-  if(isCorner(data.mount)&&DROPPED_KINDS.includes(data.kind)) {
+  // A streamer on a corner is aimed, whatever it is loaded with; anything else dropped there lays its field.
+  if(isCorner(data.mount)&&DROPPED_KINDS.includes(data.kind)&&!cloudStreamer(data)) {
     const field=droppedFieldSize(data),speed=Number(actor.system.speed)||0,centre=cornerDrop({pose,length,width},data.mount,speed,field,data.automatic===true);
     const zone=counterCorners({x:centre.x,y:centre.y,rotation:pose.rotation},field.length,field.width).flatMap(point=>[point.x,point.y]);
     return {ready:true,overlay:{...base,zone},text:`${FIRING_ARC_NOTE} ${name}, ${mount}: its drop zone is ${number(field.length)} by ${number(field.width)} in., centred at X ${number(centre.x)}, Y ${number(centre.y)} inches, at the current speed of ${number(speed)} mph.`};
@@ -170,7 +171,8 @@ function draw(overlay) {
     if(fill!==null)graphic.endFill();
   }
   graphic.lineStyle(1,ARC,0.8);
-  for(const band of overlay.bands)line(pixels(band),false);
+  // A ring that goes all the way round is closed.
+  for(const band of overlay.bands)line(pixels(band),band.length===BEARINGS*2);
   // The blind spot is outlined and hatched, so it does not rest on colour alone.
   for(const [width,color] of [[5,HALO],[2,BLOCKED]]) {
     graphic.lineStyle(width,color,0.9);
@@ -224,8 +226,8 @@ export function clearFiringArcOverlay({origin}={}) {
   return had;
 }
 
-// What changes a preview: the counter, the vehicle or one of its items, the phase (the encounter setting) and the canvas.
-export const FIRING_ARC_REFRESH_EVENTS=Object.freeze(["updateToken","deleteToken","updateActor","updateItem","deleteItem","updateSetting","canvasReady"]);
+// What changes a preview: the counter, the vehicle or one of its items (a new one may stand in a turret's way), the phase (the encounter setting) and the canvas.
+export const FIRING_ARC_REFRESH_EVENTS=Object.freeze(["updateToken","deleteToken","updateActor","createItem","updateItem","deleteItem","updateSetting","canvasReady"]);
 export const FIRING_ARC_TEARDOWN_EVENTS=Object.freeze(["canvasTearDown"]);
 
 /**

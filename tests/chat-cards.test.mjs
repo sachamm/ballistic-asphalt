@@ -102,7 +102,7 @@ test("all six posting sites build their cards here and write no card markup of t
   assert.equal(count(gameplay,"pendingCard("),1);assert.equal(count(gameplay,"resultCard("),4);assert.equal(count(gameplay,"refusalCard("),2);
   assert.equal(count(stranded,"refusalCard("),1);
   for(const source of [gameplay,stranded])assert.doesNotMatch(source,/class="ba-(?:result|command|error|card)|<article|<details/);
-  assert.match(gameplay,/\.\.\.\(action==="scanRadar"\?\{whisper:\[game\.user\.id\]\}:\{\}\),\s*content:failure\?refusalCard\(text,\{escape\}\):resultCard\(result,\{action,timing,escape\}\)/);
+  assert.match(gameplay,/\.\.\.\(action==="scanRadar"\?\{whisper:\[game\.user\.id\]\}:\{\}\),\s*content:failure\?refusalCard\(refusalText\(failure\),\{escape\}\):resultCard\(result,\{action,timing,escape\}\)/);
   // The interrupted-request scan writes the interrupted card, through the escaper it is given or the builder's own.
   const flags={status:"running",resolver:"gm",command:{action:"attack"}},updates=[];
   const message={id:"m1",getFlag:(scope,key)=>flags[key],update:async changes=>{updates.push(changes);return message;}};

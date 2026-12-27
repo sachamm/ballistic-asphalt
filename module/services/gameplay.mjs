@@ -777,7 +777,7 @@ export async function requestGmQueryReport(action,actorUuid,payload={}) {
   const text=failure?(failure?.message??String(failure)):String(result);
   const message=await ChatMessage.create({
     ...(action==="scanRadar"?{whisper:[game.user.id]}:{}),
-    content:failure?refusalCard(text,{escape}):resultCard(result,{action,timing,escape}),
+    content:failure?refusalCard(refusalText(failure),{escape}):resultCard(result,{action,timing,escape}),
     flags:{[ID]:{command:{version:COMMAND_VERSION,action,actorUuid,payload},status:failure?"failed":"complete"}}
   });
   if(failure)ui.notifications.error(text);
