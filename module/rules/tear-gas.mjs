@@ -8,8 +8,15 @@
 // cars and anyone wearing a gas mask are safe. Sacha (2026-12-25, #17): gas
 // let off inside a vehicle reaches everyone aboard without a gas mask.
 import {choice,die,finite} from "./validation.mjs";
-import {hazardTiming} from "./hazards.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
 import {effectDurations,irritantEffects,tickPersonalEffects} from "./personal-effects.mjs";
+
+function stampFor(state,ruleset=CLASSIC_RULESET) {
+  const perTurn=phasesPerTurn(ruleset);
+  finite(state.turn,"Turn",{min:1,integer:true});
+  finite(state.phase,"Phase",{min:1,max:perTurn,integer:true});
+  return (state.turn-1)*perTurn+state.phase-1;
+}
 
 // The table's order, worst first: 3 for a 1, 2 for 2-4, 1 for 5-6.
 export const TEAR_GAS_CLOCKS=Object.freeze({3:"unconscious",2:"gasSevere",1:"gasMild"});
@@ -36,18 +43,22 @@ export function tearGasExposed({kind,inCloud,inside=false,masked=false}={}) {
 
 // The gassed vehicles once gas goes off inside one: it lasts as long as a
 // cloud, and more gas in the same vehicle starts its minute again.
-export const gasInside=(records,vehicle,at)=>[...(records??[]).filter(entry=>entry.vehicle!==vehicle),{vehicle,...hazardTiming("irritant",at)}];
+export function gasInside(records,vehicle,at,{ruleset=CLASSIC_RULESET}={}) {
+  const perTurn=phasesPerTurn(ruleset);
+  return [...(records??[]).filter(entry=>entry.vehicle!==vehicle),{vehicle,expiresPhase:stampFor(at,ruleset)+60*perTurn}];
+}
 
 // One roll, resolved at the end of `phase` before that phase end's clock
 // tick. `added` is what to add, in phases counted from the next phase (apply
 // it with a phase offset of 1); a milder roll than the effect still running
 // adds nothing. An effect on its last phase ends with this phase end's tick,
 // so it no longer counts as running.
-export function tearGasRoll(current,roll,{phase}={}) {
-  finite(phase,"Exposure phase",{min:1,max:5,integer:true});
+export function tearGasRoll(current,roll,{phase,ruleset=CLASSIC_RULESET}={}) {
+  const perTurn=phasesPerTurn(ruleset);
+  finite(phase,"Exposure phase",{min:1,max:perTurn,integer:true});
   const rank=tearGasRank(roll),running=runningGasRank(tickPersonalEffects(current));
   if(rank<running)return {applies:false,rank,running,added:effectDurations()};
-  const table=irritantEffects(roll,{phase}),key=TEAR_GAS_CLOCKS[rank];
+  const table=irritantEffects(roll,{phase,ruleset}),key=TEAR_GAS_CLOCKS[rank];
   // The table's mild entry counts this phase too; the others run their full time from the next phase.
   return {applies:true,rank,running,restarted:rank===running,added:effectDurations({[key]:rank===1?table.gasMild-1:table[key]})};
 }

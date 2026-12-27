@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // 2039 Update p. 9. Coordinates are counter centers in map inches.
 import {counterPoint} from "./geometry.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
 import {die,finite} from "./validation.mjs";
 
 export const DECOY_KIND="torpedoDecoy";
@@ -23,13 +24,14 @@ export function launchDecoy({pose,length},unit,id) {
 
 // The naval movement caller supplies a die only on entry. Track proximity
 // separately from the lock so a failed attraction does not reroll every phase.
-export function decoyStep(torpedo,decoy,stamp,roll) {
+export function decoyStep(torpedo,decoy,stamp,roll,{ruleset=CLASSIC_RULESET}={}) {
   if(!torpedo.homing)return torpedo;
   finite(stamp,"Phase number",{integer:true,min:0});
+  const perTurn=phasesPerTurn(ruleset);
   const locked=torpedo.decoyId===decoy.id,near=new Set(torpedo.nearDecoys??[]);
   if(decoy.dp<=0) {
     near.delete(decoy.id);
-    return locked?{...torpedo,target:null,decoyId:null,nearDecoys:[...near],straightUntil:stamp+5}:
+    return locked?{...torpedo,target:null,decoyId:null,nearDecoys:[...near],straightUntil:stamp+perTurn}:
       {...torpedo,nearDecoys:[...near]};
   }
   if(stamp<(torpedo.straightUntil??0))return {...torpedo,target:null};
@@ -42,8 +44,8 @@ export function decoyStep(torpedo,decoy,stamp,roll) {
   return {...torpedo,nearDecoys:[...near]};
 }
 
-export function damageDecoy(decoy,amount,torpedoes,stamp) {
+export function damageDecoy(decoy,amount,torpedoes,stamp,options) {
   const dp=Math.max(0,decoy.dp-finite(amount,"Decoy damage",{min:0,integer:true}));
   const next={...decoy,dp};
-  return {decoy:next,torpedoes:dp?torpedoes:torpedoes.map(t=>decoyStep(t,next,stamp))};
+  return {decoy:next,torpedoes:dp?torpedoes:torpedoes.map(t=>decoyStep(t,next,stamp,undefined,options))};
 }

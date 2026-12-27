@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {LINK_KINDS,linkedWeapons,deploymentMechanism as mechanismItem} from "./equipment.mjs";
 import {wheelguardPair} from "./wheelguards.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
 import {finite} from "./validation.mjs";
 
 const identity=item=>item.id??item._id;
@@ -62,16 +63,17 @@ function dependency(item,fields=[]) {
 
 // Returns plain pending updates and only the inputs used by this plan. No writes.
 // `withWeapons`: the mechanisms of a mixed link, started by its firing action.
-export function planLinkedDeployment(items,rootId,{design,encounterId,stamp,raised,withWeapons=false}={}) {
+export function planLinkedDeployment(items,rootId,{design,encounterId,stamp,raised,withWeapons=false,ruleset=CLASSIC_RULESET}={}) {
  if(typeof raised!=="boolean")throw new Error(withWeapons?MIXED_DIRECTION_MESSAGE:"Choose raise or lower for the linked mechanisms.");
  if(typeof encounterId!=="string"||!encounterId)throw new Error("Choose the current encounter before deploying linked mechanisms.");
- finite(stamp,"Deployment phase stamp",{min:0,max:Number.MAX_SAFE_INTEGER-5,integer:true});
+ const perTurn=phasesPerTurn(ruleset);
+ finite(stamp,"Deployment phase stamp",{min:0,max:Number.MAX_SAFE_INTEGER-perTurn,integer:true});
  // The weapons of a mixed link are checked by its volley, with its aimed choice.
  const group=inspectEquipmentLink(items,rootId,{operational:true,validateWeapons:false});
  if(group.mode==="mixed"&&!withWeapons)throw new Error(MIXED_DEPLOY_MESSAGE);
  if(withWeapons&&group.mode!=="mixed")throw new Error("This link no longer joins weapons with mechanisms; refresh and try again.");
  if(group.mode!=="deployment"&&group.mode!=="mixed")throw new Error("Choose an ordinary link containing deployment mechanisms only.");
- const dependencies=group.links.map(item=>dependency(item,["linkMembers"])),guardsById=new Map(),updates=[],at=stamp+5;
+ const dependencies=group.links.map(item=>dependency(item,["linkMembers"])),guardsById=new Map(),updates=[],at=stamp+perTurn;
  for(const item of group.mechanisms){
   const data=item.system,id=identity(item),guard=data.kind==="guardActuator",field=guard?"guardOperation":"turretOperation",operation=data[field];
   if(data.durability.value<=0)throw new Error("A linked deployment mechanism is disabled.");

@@ -3,6 +3,7 @@
 // seven rocket shell types, and under-rifle launchers (URGL/URGS).
 // Pure rules only; no Foundry globals.
 import {choice,finite} from "./validation.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
 import {baseProfile} from "./personal-rounds.mjs";
 
 export const GYROSLUGGER_KIND="personalGyroslugger";
@@ -99,7 +100,7 @@ export function gyroSpareShell(type) {
   };
 }
 
-export function planGyroReload(weapon,spareShells) {
+export function planGyroReload(weapon,spareShells,{ruleset=CLASSIC_RULESET}={}) {
   if(!gyrosluggerItem(weapon)||weapon.system.storedIn||(weapon.system.durability?.value??0)<=0||(weapon.system.quantity??1)!==1) {
     throw new Error("Choose an available unstored individual gyroslugger to reload.");
   }
@@ -121,7 +122,7 @@ export function planGyroReload(weapon,spareShells) {
     shellIds:spareShells.map(s=>s.id),
     inserted,
     nextRounds:[...rounds,...inserted],
-    phases:inserted.length*GYRO_RELOAD_PHASES_PER_SHELL
+    phases:inserted.length*phasesPerTurn(ruleset)
   };
 }
 

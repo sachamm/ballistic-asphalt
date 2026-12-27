@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Compendium (1990), pp. 90-91. Distances are tabletop inches.
 import {representedOnFoot} from "./pedestrians.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
 import {finite} from "./validation.mjs";
 
 export const RADIO_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:90});
@@ -13,10 +14,11 @@ export const guidanceSet=(items,kind)=>items.find(item=>item.system.kind===kind&
 
 export const guidanceModifier=system=>system?.guidance?.senderId?-3:0;
 
-// Five phases per second. Keep fractions in units of 1/18,000.
-export function guidanceTick(prior,rate) {
-  const value=finite(prior,"Remote equipment remainder",{integer:true,min:0,max:17999})+rate;
-  return {units:Math.floor(value/18000),remainder:value%18000};
+// P phases per second. Keep fractions in units of 1 / (3600 * P).
+export function guidanceTick(prior,rate,{ruleset=CLASSIC_RULESET}={}) {
+  const perHour=3600*phasesPerTurn(ruleset);
+  const value=finite(prior,"Remote equipment remainder",{integer:true,min:0,max:perHour-1})+rate;
+  return {units:Math.floor(value/perHour),remainder:value%perHour};
 }
 export function operatorCounter(person,state,actors) {
   if(representedOnFoot(person.system,state.participants.includes(person.uuid)))return person;

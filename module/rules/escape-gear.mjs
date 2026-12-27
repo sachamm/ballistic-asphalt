@@ -3,11 +3,19 @@
 // maneuvers on pp. 26-27 and rotor wash cloud dispersal on p. 73): ejection
 // seat, parachute option, and hang glider. Pure rules only; no Foundry globals.
 import {choice, finite, nonnegative} from "./validation.mjs";
-import {phaseStamp} from "./hazards.mjs";
+import {CLASSIC_RULESET, isDeluxeRuleset, phasesPerTurn, scalePhases} from "./ruleset.mjs";
+import {deluxeSchedule} from "./airborne.mjs";
 import {vehicleFamily} from "./vehicles.mjs";
 import {isHelicopterBody, HELICOPTER_CLOUD_DISPERSAL} from "./helicopters.mjs";
 import {controlRequirement} from "./handling.mjs";
 import {movementSchedule} from "./movement.mjs";
+
+function stampFor(state, ruleset = CLASSIC_RULESET) {
+  const perTurn = phasesPerTurn(ruleset);
+  finite(state.turn, "Turn", {min: 1, integer: true});
+  finite(state.phase, "Phase", {min: 1, max: perTurn, integer: true});
+  return (state.turn - 1) * perTurn + state.phase - 1;
+}
 
 export const ESCAPE_GEAR_SOURCE = Object.freeze({publication: "compendium-2e-1990", page: 85});
 export const HANG_GLIDER_SOURCE = Object.freeze({publication: "compendium-2e-1990", page: 86});
@@ -124,12 +132,12 @@ export function ejectionSeatPending(seat, state) {
   return Boolean(pending && state?.active && pending.encounter === state.id && Number.isSafeInteger(pending.due));
 }
 
-export function ejectionDue(seat, state) {
+export function ejectionDue(seat, state, {ruleset = CLASSIC_RULESET} = {}) {
   if (!ejectionSeatPending(seat, state)) return false;
-  return phaseStamp(state) >= itemData(seat).ejectionState.pending.due;
+  return stampFor(state, ruleset) >= itemData(seat).ejectionState.pending.due;
 }
 
-export function ejectionSeatTriggerPlan(seat, {encounter, now, personId, heading = 0, speed = 0, altitude = 0}) {
+export function ejectionSeatTriggerPlan(seat, {encounter, now, personId, heading = 0, speed = 0, altitude = 0, ruleset = CLASSIC_RULESET}) {
   if (!seat || !ejectionSeatItem(seat)) throw new Error("Choose an installed ejection seat.");
   const data = itemData(seat);
   if ((data.durability?.value ?? 0) <= 0) throw new Error("This ejection seat is destroyed.");
@@ -144,7 +152,7 @@ export function ejectionSeatTriggerPlan(seat, {encounter, now, personId, heading
   return {
     pending: {
       encounter,
-      due: now + EJECTION_DELAY_PHASES,
+      due: now + scalePhases(EJECTION_DELAY_PHASES, ruleset),
       personId,
       heading: ((heading % 360) + 360) % 360,
       speed,
@@ -160,7 +168,7 @@ export function ejectionReplacementCost(seat) {
   return EJECTION_REPLACEMENT_COST;
 }
 
-export function startEscapeClimb({encounter, now, escapeMode = "glider", heading = 0, baseAltitude = 0, vehicleUuid = "", seatId = ""}) {
+export function startEscapeClimb({encounter, now, escapeMode = "glider", heading = 0, baseAltitude = 0, vehicleUuid = "", seatId = "", ruleset = CLASSIC_RULESET}) {
   choice(escapeMode, EJECTION_SEAT_MODES, "ejection seat escape mode");
   finite(now, "Phase stamp", {min: 0, integer: true});
   finite(heading, "Travel heading");
@@ -177,7 +185,7 @@ export function startEscapeClimb({encounter, now, escapeMode = "glider", heading
     diveRate: 0,
     stalled: false,
     controlLost: false,
-    climbPhasesLeft: EJECTION_CLIMB_PHASES,
+    climbPhasesLeft: scalePhases(EJECTION_CLIMB_PHASES, ruleset),
     startedAt: now,
     lastPhase: now,
     maneuverPhase: null,
@@ -243,14 +251,17 @@ export function memoryScanUnreadable(resultingHealth) {
   return resultingHealth < -MEMORY_SCAN_EXTRA_DAMAGE_LIMIT;
 }
 
-export function advanceEscapeFlight(flight, {now, newTurn = false}) {
+export function advanceEscapeFlight(flight, {now, newTurn = false, ruleset = CLASSIC_RULESET}) {
   if (!flight?.active) return {flight: flight ?? {}, event: null};
   finite(now, "Phase stamp", {min: 0, integer: true});
+  const perTurn = phasesPerTurn(ruleset);
+  const climbRatePerPhase = EJECTION_CLIMB_RATE_INCHES * (5 / perTurn);
+  const descentPerPhase = PARACHUTE_DESCENT_PER_TURN / perTurn;
   const elapsed = Math.max(0, now - (flight.lastPhase ?? now));
   const next = {...flight, lastPhase: now};
   if (next.mode === "climb") {
     const steps = Math.min(elapsed, next.climbPhasesLeft ?? 0);
-    next.altitude = roundThousandth((next.altitude ?? 0) + steps * EJECTION_CLIMB_RATE_INCHES);
+    next.altitude = roundThousandth((next.altitude ?? 0) + steps * climbRatePerPhase);
     next.climbPhasesLeft = Math.max(0, (next.climbPhasesLeft ?? 0) - steps);
     if (next.climbPhasesLeft === 0) {
       if (next.escapeMode === "glider") {
@@ -267,7 +278,7 @@ export function advanceEscapeFlight(flight, {now, newTurn = false}) {
     return {flight: next, event: null};
   }
   if (next.mode === "parachute") {
-    next.altitude = roundThousandth(Math.max(0, (next.altitude ?? 0) - elapsed * PARACHUTE_DESCENT_PER_PHASE));
+    next.altitude = roundThousandth(Math.max(0, (next.altitude ?? 0) - elapsed * descentPerPhase));
     if (next.altitude <= 0) {
       Object.assign(next, {active: false, mode: "landed", altitude: 0, speed: 0});
       return {flight: next, event: "parachuteLanding"};
@@ -299,7 +310,8 @@ export function planHangGliderMove(flight, {
   dive = false,
   now = null,
   turnKey = "",
-  phase = null
+  phase = null,
+  ruleset = CLASSIC_RULESET
 } = {}) {
   if (!flight?.active || flight.mode !== "glider") throw new Error("Character is not flying a hang glider.");
   if (now !== null && flight.maneuverPhase === now) {
@@ -309,12 +321,13 @@ export function planHangGliderMove(flight, {
   if (!HANG_GLIDER_MANEUVERS.includes(maneuver)) {
     throw new Error("Hang gliders can perform straight flight, dives, Veer and Drift maneuvers only.");
   }
+  const perTurn = phasesPerTurn(ruleset);
   finite(difficulty, "Maneuver difficulty", {min: 0, max: 3, integer: true});
   finite(altitudeChange, "Altitude change in inches", {min: -10, max: 0.5});
   nonnegative(updraft, "Updraft climb allowance");
   nonnegative(forwardDistance, "Forward distance");
   finite(headingChange, "Heading change");
-  if (phase !== null) finite(phase, "Phase", {min: 1, max: 5, integer: true});
+  if (phase !== null) finite(phase, "Phase", {min: 1, max: perTurn, integer: true});
 
   const sameTurn = Boolean(turnKey) && flight.maneuverTurn === turnKey;
   let climbThisTurn = sameTurn ? (flight.climbThisTurn ?? 0) : 0;
@@ -407,7 +420,7 @@ export function planHangGliderMove(flight, {
   }
 
   const scheduleSpeed = Math.min(300, Math.max(0, Math.round(nextSpeed / 2.5) * 2.5));
-  const schedule = movementSchedule(scheduleSpeed);
+  const schedule = isDeluxeRuleset(ruleset) ? deluxeSchedule(scheduleSpeed) : movementSchedule(scheduleSpeed);
   const phaseAllowance = phase !== null ? schedule[phase - 1] : Math.max(...schedule);
   if (forwardDistance > phaseAllowance + 1e-9) {
     throw new Error(

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Dueltrack (1986), p. 16: bow, crossbow, anti-vehicle crossbow, pike, bricks, fire bomb.
 import {choice,finite,nonnegative} from "./validation.mjs";
+import {CLASSIC_RULESET,phasesPerTurn,scalePhases} from "./ruleset.mjs";
 import {zoneContact} from "./hazards.mjs";
 
 export const DUELTRACK_WEAPONS_SOURCE=Object.freeze({publication:"dueltrack-1986",page:16});
@@ -23,6 +24,7 @@ export const FIRE_BOMB_SQUARE_SIZE=0.75;
 export const FIRE_BOMB_HALF_SIZE=FIRE_BOMB_SQUARE_SIZE/2;
 export const FIRE_BOMB_ENGINE_TANK_FIRE_MODIFIER=4;
 export const FIRE_BOMB_BURN_PHASES=25;
+export const fireBombBurnPhases=({ruleset=CLASSIC_RULESET}={})=>5*phasesPerTurn(ruleset);
 
 const profileOf=item=>typeof item==="string"?item:item?.system?.personalProfile??item?.personalProfile??"";
 export const isBow=item=>profileOf(item)===BOW_PROFILE;
@@ -39,15 +41,15 @@ export const LOW_TECH_SPARE_SPECS=Object.freeze({
 });
 export const lowTechSpareSpec=profile=>LOW_TECH_SPARE_SPECS[profileOf(profile)]??null;
 
-// Single-shot reload phases (5 phases = 1 turn): bow 5, crossbow 10, AV crossbow 20 solo / 10 helper, bazooka 10 / 5, speargun 10.
-export function singleShotReloadSpec(profile,{helper=false}={}) {
-  const key=profileOf(profile);
-  if(key===BOW_PROFILE)return {singleShot:true,helperAllowed:false,phases:5,noun:"bow"};
-  if(key===CROSSBOW_PROFILE)return {singleShot:true,helperAllowed:false,phases:10,noun:"crossbow"};
-  if(key===AV_CROSSBOW_PROFILE)return {singleShot:true,helperAllowed:true,phases:helper?10:20,noun:"anti-vehicle crossbow",requiresDeployed:true};
-  if(key==="bazooka")return {singleShot:true,helperAllowed:true,phases:helper?5:10,noun:"bazooka"};
-  if(key==="speargun")return {singleShot:true,helperAllowed:false,phases:10,noun:"speargun"};
-  return {singleShot:false,helperAllowed:false,phases:5,noun:"weapon"};
+// Single-shot reload phases (1 turn = P phases): bow 1s, crossbow 2s, AV crossbow 4s solo / 2s helper, bazooka 2s / 1s, speargun 2s.
+export function singleShotReloadSpec(profile,{helper=false,ruleset=CLASSIC_RULESET}={}) {
+  const key=profileOf(profile),scale=n=>scalePhases(n,ruleset);
+  if(key===BOW_PROFILE)return {singleShot:true,helperAllowed:false,phases:scale(5),noun:"bow"};
+  if(key===CROSSBOW_PROFILE)return {singleShot:true,helperAllowed:false,phases:scale(10),noun:"crossbow"};
+  if(key===AV_CROSSBOW_PROFILE)return {singleShot:true,helperAllowed:true,phases:scale(helper?10:20),noun:"anti-vehicle crossbow",requiresDeployed:true};
+  if(key==="bazooka")return {singleShot:true,helperAllowed:true,phases:scale(helper?5:10),noun:"bazooka"};
+  if(key==="speargun")return {singleShot:true,helperAllowed:false,phases:scale(10),noun:"speargun"};
+  return {singleShot:false,helperAllowed:false,phases:scale(5),noun:"weapon"};
 }
 
 export function avCrossbowCarryBulk({wearMode="carried",carriers=1}={}) {

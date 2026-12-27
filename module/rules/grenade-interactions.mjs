@@ -3,6 +3,7 @@
 // grenade interactions with buildings and destructible scene objects.
 // Performs no world writes; the scene workflows are in module/services.
 import {choice, die, finite} from "./validation.mjs";
+import {CLASSIC_RULESET, isDeluxeRuleset, phasesPerTurn} from "./ruleset.mjs";
 import {GRENADE_BLASTS, grenadeBlastDamage} from "./grenade-payloads.mjs";
 import {addPersonalEffects, concussionEffects, effectDurations, flashEffects, irritantEffects} from "./personal-effects.mjs";
 
@@ -191,13 +192,15 @@ export function exposedRiderGrenadeEffect({
   gasProtected = false,
   phase = 1,
   phaseOffset = 0,
-  currentEffects = {}
+  currentEffects = {},
+  ruleset = CLASSIC_RULESET
 } = {}) {
   choice(payload, GRENADE_INTERACTION_PAYLOADS, "grenade payload");
   const profile = riderExposureProfile(riderKind, {cover, gasProtected, goggles, lineOfSight, smokeOrPaint});
   finite(distance, "Rider distance", {min: 0});
   validateBoolean(night, "night condition");
-  finite(phase, "Exposure phase", {min: 1, max: 5, integer: true});
+  const perTurn = phasesPerTurn(ruleset);
+  finite(phase, "Exposure phase", {min: 1, max: perTurn, integer: true});
   finite(phaseOffset, "Effect phase offset", {min: 0, max: 1, integer: true});
   const actualRoll = roll == null ? null : die(roll);
   const baselineEffects = effectDurations(currentEffects);
@@ -232,7 +235,7 @@ export function exposedRiderGrenadeEffect({
   }
 
   if (payload === "concussion") {
-    if (distance > 2 || profile.concussionCover === "intactVehicle") {
+    if (distance > 2 || (!isDeluxeRuleset(ruleset) && profile.concussionCover === "intactVehicle")) {
       return {
         status: "resolved",
         payload,
@@ -246,7 +249,7 @@ export function exposedRiderGrenadeEffect({
     if (actualRoll === null) {
       return {status: "needs-roll", payload, riderKind, incomingDamage, formula: "1d6"};
     }
-    const added = concussionEffects(actualRoll, profile.concussionCover);
+    const added = concussionEffects(actualRoll, profile.concussionCover, {ruleset});
     return {
       status: "resolved",
       payload,
@@ -259,7 +262,7 @@ export function exposedRiderGrenadeEffect({
 
   if (payload === "flash") {
     const blinded = distance <= 2 && night && profile.flashExposed;
-    const added = flashEffects({night: blinded, goggles: profile.goggles});
+    const added = flashEffects({night: blinded, goggles: profile.goggles, ruleset});
     return {
       status: "resolved",
       payload,
@@ -284,7 +287,7 @@ export function exposedRiderGrenadeEffect({
     if (actualRoll === null) {
       return {status: "needs-roll", payload, riderKind, formula: "1d6"};
     }
-    const added = irritantEffects(actualRoll, {phase, protectedFromGas: false});
+    const added = irritantEffects(actualRoll, {phase, protectedFromGas: false, ruleset});
     return {
       status: "resolved",
       payload,

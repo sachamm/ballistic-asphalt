@@ -6,15 +6,16 @@
 // choice are listed in docs/rules-sources.md, "Catalog From Hell jumping and falling".
 // Distances are tabletop inches (1 in = 15 ft), speeds mph, angles degrees. A phase is one fifth of a turn.
 import {finite,choice} from "./validation.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset,phasesPerTurn} from "./ruleset.mjs";
 import {ramDice} from "./collision.mjs";
 
 export const CATALOG_FLIGHT_SOURCE=Object.freeze({publication:"catalog-from-hell-1992",page:150});
 export const CLASSIC_FLIGHT="classic";
 export const CATALOG_FLIGHT="catalog-from-hell-1992";
 
-// Which rules a new flight or fall starts under: the Catalog's only when the GM has turned the rule set on and the
-// world allows that publication. `allowed` is the world's allowed publications (a Set).
-export const flightRuleSet=({enabled=false,allowed}={})=>enabled===true&&allowed instanceof Set&&allowed.has(CATALOG_FLIGHT)?CATALOG_FLIGHT:CLASSIC_FLIGHT;
+// Which rules a new flight or fall starts under: the Catalog's only when the GM has turned the rule set on, the
+// world allows that publication, and Deluxe 1985 is not active (Deluxe uses its own jump rules). `allowed` is the world's allowed publications (a Set).
+export const flightRuleSet=({enabled=false,allowed,ruleset=CLASSIC_RULESET}={})=>!isDeluxeRuleset(ruleset)&&enabled===true&&allowed instanceof Set&&allowed.has(CATALOG_FLIGHT)?CATALOG_FLIGHT:CLASSIC_FLIGHT;
 // Which rules a saved flight or fall finishes under: the ones it began with, whatever the setting says now. A record
 // with no mark began under Classic.
 export const recordedFlightRules=record=>record?.rules===CATALOG_FLIGHT?CATALOG_FLIGHT:CLASSIC_FLIGHT;
@@ -182,9 +183,10 @@ export function edgeDeparture({family,off,before=0,speed}) {
  * amount at the start of the 6th phase, again at the 11th, and so on. Uphill slows, downhill speeds up. Null on a
  * 90 degree ramp, where the vehicle falls.
  */
-export function rampSpeedChange({angle,phase,uphill=true}) {
+export function rampSpeedChange({angle,phase,uphill=true,ruleset=CLASSIC_RULESET}) {
   const {accel}=chartRow(angle);finite(phase,"Phase on the ramp",{min:1,integer:true});
-  const times=Math.floor((phase-1)/5);
+  const perTurn=phasesPerTurn(ruleset);
+  const times=Math.floor((phase-1)/perTurn);
   return accel===null?null:times?(uphill?-1:1)*accel*times:0;
 }
 

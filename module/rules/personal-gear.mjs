@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {choice} from "./validation.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
 export const PORTABLE_KIT_CHANGE_PHASES=10;
+export const portableKitChangePhases=({ruleset=CLASSIC_RULESET}={})=>2*phasesPerTurn(ruleset);
 export const portableKitItem=item=>Boolean(item?.system?.personal&&item.system.kind==="personalPortableMedikit");
 export const portableKitBulk=mode=>choice(mode,["carried","worn"],"kit mode")==="worn"?3:5;
 // Compendium 1990 p. 47: a field radio is worn like a backpack, and a hit on its wearer strikes it first on a 1,
@@ -46,7 +48,7 @@ export function validatePortableKits(items) {
   if(wornBatteries>1)throw new Error("Only one tripod battery can be worn on the back.");
   if(wornBatteries&&(wornKits||wornRadios))throw new Error(ONE_BACK);
 }
-export function portableKitChange(items,kitId,mode) {
+export function portableKitChange(items,kitId,mode,{ruleset=CLASSIC_RULESET}={}) {
   const kit=items.find(item=>item.id===kitId);
   if(!backUnitItem(kit)){portableKitBulk(mode);throw new Error("Choose an available individual portable medical kit.");}
   const ge=backUnitBulk(kit,mode);
@@ -60,5 +62,5 @@ export function portableKitChange(items,kitId,mode) {
   }
   const proposed=items.map(item=>item.id===kit.id?{id:item.id,type:item.type,system:{...item.system,wearMode:mode,ge}}:item);
   validatePortableKits(proposed);
-  return {kit,mode,ge,previous,phases:PORTABLE_KIT_CHANGE_PHASES,proposed};
+  return {kit,mode,ge,previous,phases:portableKitChangePhases({ruleset}),proposed};
 }

@@ -3,6 +3,7 @@
 // after it is laid, burns for two turns and leaves ordinary smoke. While it burns it damages every armor facing and
 // every tire of a vehicle in it, and burns a person on foot in it.
 // Pure helpers only.
+import {CLASSIC_RULESET,phasesPerTurn,scalePhases} from "./ruleset.mjs";
 export const FLAME_CLOUD_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:79});
 // The field kinds: the weapon and the burning cloud, and the same cloud before it is alight.
 export const FLAME_CLOUD="flameCloud";
@@ -14,6 +15,7 @@ export const FLAME_CLOUD_HAZARD=2;
 // Phases from laying to ignition, and phases it then burns (two turns).
 export const FLAME_CLOUD_FUSE=1;
 export const FLAME_CLOUD_BURN=10;
+export const flameCloudTiming=({ruleset=CLASSIC_RULESET}={})=>({fuse:scalePhases(FLAME_CLOUD_FUSE,ruleset),burn:2*phasesPerTurn(ruleset)});
 // The fire table's row (p. 31), the same for every flame cloud weapon.
 export const FLAME_CLOUD_FIRE=Object.freeze({modifier:3,duration:1});
 
@@ -33,6 +35,6 @@ export function weakestFacing(armor,facings) {
   const total=face=>(armor?.[face]?.value??0)+(armor?.[face]?.metal??0);
   return facings.reduce((worst,face)=>total(face)<total(worst)?face:worst,facings[0]);
 }
-// A person on foot is burned on entering a burning cloud and again once a turn (five phases) while they stay.
+// A person on foot is burned on entering a burning cloud and again once a turn (P phases) while they stay.
 // `prior`: the burning cloud's record of them, {uuid, stamp}, or nothing.
-export const footBurnDue=(prior,stamp)=>!prior||stamp-prior.stamp>=5;
+export const footBurnDue=(prior,stamp,{ruleset=CLASSIC_RULESET}={})=>!prior||stamp-prior.stamp>=phasesPerTurn(ruleset);

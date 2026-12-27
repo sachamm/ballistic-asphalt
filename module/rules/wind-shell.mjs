@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {penetrateArmor,fireproofLessFor} from "./combat.mjs";
 import {directionLimit} from "./engine-boost.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
 
 // Compendium 1990 pp. 56–57. The shell and its lining share one pool on four faces.
 export const WIND_SHELL_SOURCE = Object.freeze({publication:"compendium-2e-1990",page:56});
@@ -47,10 +48,11 @@ export function windShellSpeed(speed,topSpeed) {
   return Math.sign(speed)*Math.min(Math.abs(speed),limit);
 }
 
-export function windShellOperation(design,action,open) {
+export function windShellOperation(design,action,open,{ruleset=CLASSIC_RULESET}={}) {
   if (!windShellFitted(design)) throw new Error("No wind shell is fitted.");
   if (design.windShellState?.motion) throw new Error("Finish the wind shell operation first.");
-  if (action === "jettisonWindShell") return {motion:"jettisoning",phases:5};
+  const perTurn = phasesPerTurn(ruleset);
+  if (action === "jettisonWindShell") return {motion:"jettisoning",phases:perTurn};
   if (typeof open !== "boolean" || open === Boolean(design.windShellState?.open)) throw new Error("Choose a different wind shell position.");
-  return open ? {motion:"opening",phases:10} : {motion:"closing",phases:15};
+  return open ? {motion:"opening",phases:2*perTurn} : {motion:"closing",phases:3*perTurn};
 }

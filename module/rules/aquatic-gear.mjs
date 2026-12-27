@@ -3,9 +3,11 @@
 // not accumulate floating point error over the tank's four-hour supply.
 // Retain any fractional final phase when a leak shortens that supply.
 import {sledItem} from "./personal-storage.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
 import {die,finite} from "./validation.mjs";
 
 export const TANK_PHASES=4*3600*5;
+export const tankPhases=({ruleset=CLASSIC_RULESET}={})=>4*3600*phasesPerTurn(ruleset);
 export const lifeJacket=item=>item?.system.personal&&item.system.kind==="personalLifeJacket";
 export const divingGear=item=>item?.system.personal&&item.system.divingSet===true;
 export const aquaticItem=item=>sledItem(item)||lifeJacket(item)||divingGear(item);
@@ -35,17 +37,18 @@ export function tankFacts(actor) {
   const tank=swimmerTank(actor);
   return tank?{tank:{id:tank.id,air:tank.system.airPhases,leaking:tank.system.leaking}}:{};
 }
-export function rupture(tank,damage,roll) {
+export function rupture(tank,damage,roll,{ruleset=CLASSIC_RULESET}={}) {
   finite(damage,"Tank hit",{min:0,integer:true});
   if(!damage||!tank.airPhases||die(roll)!==1)return null;
-  return {leaking:true,airPhases:Math.min(tank.airPhases,100/damage)};
+  return {leaking:true,airPhases:Math.min(tank.airPhases,(20*phasesPerTurn(ruleset))/damage)};
 }
-export function jacketInterval(trained,weather) {
-  if(!trained)return 3600*5;
-  return ["majorStorm","hurricane"].includes(weather)?60*5:0;
+export function jacketInterval(trained,weather,{ruleset=CLASSIC_RULESET}={}) {
+  const perTurn=phasesPerTurn(ruleset);
+  if(!trained)return 3600*perTurn;
+  return ["majorStorm","hurricane"].includes(weather)?60*perTurn:0;
 }
-export function waterTime(system,items,phases,{trained,weather}) {
-  finite(phases,"Time in phases",{min:1,max:TANK_PHASES,integer:true});
+export function waterTime(system,items,phases,{trained,weather,ruleset=CLASSIC_RULESET}) {
+  finite(phases,"Time in phases",{min:1,max:tankPhases({ruleset}),integer:true});
   const state=system.waterExposure??{},mode=system.onFoot===false?"dry":state.mode??"dry",diving=mode==="diving",spent=[];
   const using=diving?wornTank(items,system):null;
   for(const unit of items.filter(divingGear)) {
@@ -54,7 +57,7 @@ export function waterTime(system,items,phases,{trained,weather}) {
     spent.push({id:unit.id,left:Math.max(0,airPhases-phases)});
   }
   const active=!state.drowning&&mode==="surface"&&wornJacket(items,system);
-  const interval=active?jacketInterval(trained,weather):0;
+  const interval=active?jacketInterval(trained,weather,{ruleset}):0;
   const elapsed=interval&&state.interval===interval?(state.elapsed??0)+phases:phases;
   const due=interval?Math.floor(elapsed/interval):0;
   return {spent,due,interval,elapsed:interval?elapsed%interval:0,
