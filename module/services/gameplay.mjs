@@ -3078,12 +3078,13 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   else {
     await settleDependents(actor,armorLossFlags(actor.system.armor));
     // Front and rear airfoils take a body hit (never a turret hit), both faces in one update.
+    const past=record.amount-(record.coated?1:0); // what a radar coat let through
     if(!hit.turret&&!progress) {
-      await settleAerodynamics(actor,record.side,record.amount);
+      await settleAerodynamics(actor,record.side,past);
       if(plan.result.remaining)await settleAerodynamics(actor,plan.opposite,plan.result.remaining);
     } else if(!hit.turret&&stepDone(actor,progress,"aero")===undefined) {
       // Its inputs are its changes, worked out again before the write.
-      const aero=target=>{const changes=new Map();for(const [side,amount] of [[record.side,record.amount],...(plan.result.remaining?[[plan.opposite,plan.result.remaining]]:[])])for(const {_id,...paths} of aerodynamicUpdates(target,side,amount))changes.set(_id,{...changes.get(_id),...paths});return [...changes];};
+      const aero=target=>{const changes=new Map();for(const [side,amount] of [[record.side,past],...(plan.result.remaining?[[plan.opposite,plan.result.remaining]]:[])])for(const {_id,...paths} of aerodynamicUpdates(target,side,amount))changes.set(_id,{...changes.get(_id),...paths});return [...changes];};
       const changes=aero(actor);
       await stepUpdate(actor,progress,"aero",changes.length?{items:changes.map(([id,paths])=>itemChange(id,paths))}:{},`${actor.name}: the airfoil damage`,undefined,stepBase(actor,aero));
     }
@@ -3825,11 +3826,11 @@ async function advancePhase(user,payload) {
       update.items=pendingEjectors.map(item=>itemChange(item.id,due.includes(item)?emptyFeeds(item.system):{"system.ejectorTurn":state.id+":"+(state.turn+1)}));
     }
     if (["spin","roll"].includes(actor.system.turnState.crash?.kind)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-20);
-    let burntCoats=false;
+    let burntCoats=new Set();
     if(fire.damage) {
       // The fire's point on every side is each radar coat's first hit, and goes no further there.
       const coats=workingCoats(actor.items.contents),coated=new Set(coats.map(item=>item.system.mount)),burnt=face=>coated.has(face)?0:1;
-      burntCoats=coats.length>0;
+      burntCoats=coated;
       if(coats.length)update.items=[...(update.items??[]),...coats.map(item=>itemChange(item.id,{"system.durability.value":0}))];
       for(const face of bodyFacings(actor.system.design.body)) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-burnt(face));
       if(vents.length) {
@@ -3924,10 +3925,10 @@ async function advancePhase(user,payload) {
     // Drowning out (Classic p. 24): drowned in deep water, or the drying roll on leaving it.
     summaries.push(...await settleDrowning(actor,{water:()=>{if(aloft)return [];const token=encounterCounter(actor);return token?vehicleWater(token,{tokenPose}):null;},stamp:`${state.id}:${state.turn}`,roll}));
     await settleDependents(actor,fire.damage?armorLossFlags(actor.system.armor):{});
-    if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);
+    if(fire.damage)for(const side of ["front","rear"])if(!burntCoats.has(side))await settleAerodynamics(actor,side,1);
     if(fire.damage&&!fire.exploded){await burnWheelguards(actor);await settleExternalWebs(actor);}
     await refreshHandlingEquipment(actor);
-    if(burntCoats)await refreshCargoWeight(actor);
+    if(burntCoats.size)await refreshCargoWeight(actor);
     if(fire.damage||tireFire)summaries.push(...await updateTires(actor,tiresAfterFire(actor.system.tires,{burning:tiresAlight.burning,vehicleFire:Boolean(fire.damage)}),state));
   }
   if(state.phase===5&&!fireDone)await recordEndTurnFire(state,summaries.slice(fireFrom));

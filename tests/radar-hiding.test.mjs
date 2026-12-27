@@ -337,6 +337,16 @@ test("a cycle's coats cover nothing while its wind shell is open, and go with it
   assert.equal(cycle.system.design.windShellState.lost,true);
   assert.deepEqual([fitted.system.durability.value,hides()],[0,false]);
 });
+test("the point a coat takes does not wear an airfoil on that side",async()=>{
+  const f=await pair();
+  await command("preset",f.b,{preset:"spoiler"});const spoiler=f.b.items.at(-1);
+  await f.fit(["radarCoatRear"]);await f.build();await command("start");
+  const hit=amount=>command("damage",f.b,{side:"rear",weapon:true,amount});
+  await hit(1);
+  assert.equal(spoiler.system.impactDamage??0,0);
+  await hit(1);
+  assert.equal(spoiler.system.impactDamage,1,"the coat is gone");
+});
 test("a car that has lost its coats has the performance of its lighter design",async()=>{
   const f=await pair();
   Object.assign(f.b.system.design,{body:"midsize",plant:"car3"});
