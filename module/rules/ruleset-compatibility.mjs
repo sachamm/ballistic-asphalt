@@ -2,6 +2,7 @@
 // Non-destructive ruleset compatibility audit for actors and world records.
 // Independent of Foundry globals.
 import { DELUXE_RULESET, resolveRuleset } from "./ruleset.mjs";
+import { isGasEngine } from "./gasoline.mjs";
 
 const DELUXE_DISALLOWED_BODIES = new Set([
   "sedan", "camper", "semiDualFlatbed",
@@ -10,23 +11,50 @@ const DELUXE_DISALLOWED_BODIES = new Set([
 
 const DELUXE_DISALLOWED_PLANTS = new Set(["car5"]);
 
+const DELUXE_DISALLOWED_ARMOR_TYPES = new Set([
+  "metal", "radarproof", "fireproofRadarproof"
+]);
+
+// Persisted item.system.kind values from module/data/equipment.mjs not available in Deluxe 1985.
 const DELUXE_DISALLOWED_ITEM_KINDS = new Set([
   "smartLink",
-  "singleWeaponComputer",
-  "hiResSingleWeaponComputer",
+  "singleComputer",
   "vehicleComputer",
   "rollCage",
   "safetySeat",
-  "abs",
+  "brakeControl",
   "activeSuspension",
   "decoyRamplate",
-  "bumperSpikes",
-  "armoredSearchlight",
-  "fifthWheelGuard",
-  "emergencyPlate",
-  "windjammer",
-  "hitchArmor"
+  "bumperSpikes"
 ]);
+
+const DELUXE_DISALLOWED_DESIGN_FLAGS = [
+  ["streamlined", "Streamlining"],
+  ["sloped", "Sloped armor"],
+  ["lightFrame", "Light frame"],
+  ["windShell", "Wind shell"],
+  ["highOutputCells", "High-output power cells"],
+  ["extraCells", "Extra power cells"],
+  ["emergencyPlate", "Emergency plate"],
+  ["windjammer", "Windjammer"]
+];
+
+const DELUXE_DISALLOWED_DESIGN_COUNTS = [
+  ["cabExtension", "Cab extension"],
+  ["windShellArmor", "Wind shell armor"],
+  ["fifthWheelGuard", "Fifth-wheel guard"],
+  ["windjammerArmor", "Windjammer armor"],
+  ["hitchArmor", "Hitch armor"]
+];
+
+const DELUXE_DISALLOWED_TIRE_FLAGS = [
+  ["steelbelt", "Steelbelted tires"],
+  ["tireFireproof", "Fireproof tires"],
+  ["slick", "Racing slicks"],
+  ["snowTire", "Snow tires"]
+];
+
+const DELUXE_DISALLOWED_TRAILER_CONVERSIONS = new Set(["tanker", "dumper"]);
 
 function hasMetalArmor(system) {
   if (!system || typeof system !== "object") return false;
@@ -38,6 +66,81 @@ function hasMetalArmor(system) {
     }
   }
   return false;
+}
+
+function isArmoredSearchlight(item) {
+  return item?.system?.kind === "searchlight" && (
+    Number(item.system?.durability?.max) > 1 || Number(item.system?.durability?.value) > 1
+  );
+}
+
+function auditTireOptions(source, prefix, issues) {
+  if (!source || typeof source !== "object") return;
+  if (source.tire === "plasticCore") {
+    issues.push({
+      code: "disallowed-design-option",
+      severity: "error",
+      field: `${prefix}.tire`,
+      value: "plasticCore",
+      message: `Tire type "plasticCore" (${prefix}) is not available in Original (Deluxe 1985).`
+    });
+  }
+  for (const [key, label] of DELUXE_DISALLOWED_TIRE_FLAGS) {
+    if (source[key] === true) {
+      issues.push({
+        code: "disallowed-design-option",
+        severity: "error",
+        field: `${prefix}.${key}`,
+        value: true,
+        message: `${label} (${prefix}.${key}) are not available in Original (Deluxe 1985).`
+      });
+    }
+  }
+}
+
+function auditDeluxeDesignOptions(design, issues) {
+  for (const [key, label] of DELUXE_DISALLOWED_DESIGN_FLAGS) {
+    if (design[key] === true) {
+      issues.push({
+        code: "disallowed-design-option",
+        severity: "error",
+        field: `design.${key}`,
+        value: true,
+        message: `${label} (design.${key}) is not available in Original (Deluxe 1985).`
+      });
+    }
+  }
+
+  for (const [key, label] of DELUXE_DISALLOWED_DESIGN_COUNTS) {
+    const value = Number(design[key]);
+    if (Number.isFinite(value) && value > 0) {
+      issues.push({
+        code: "disallowed-design-option",
+        severity: "error",
+        field: `design.${key}`,
+        value,
+        message: `${label} (design.${key}=${value}) is not available in Original (Deluxe 1985).`
+      });
+    }
+  }
+
+  if (typeof design.trailerConversion === "string" && DELUXE_DISALLOWED_TRAILER_CONVERSIONS.has(design.trailerConversion)) {
+    issues.push({
+      code: "disallowed-design-option",
+      severity: "error",
+      field: "design.trailerConversion",
+      value: design.trailerConversion,
+      message: `Trailer conversion "${design.trailerConversion}" is not available in Original (Deluxe 1985).`
+    });
+  }
+
+  auditTireOptions(design, "design", issues);
+  if (design.rearTires && typeof design.rearTires === "object") {
+    auditTireOptions(design.rearTires, "design.rearTires", issues);
+  }
+  if (Array.isArray(design.wheelTires)) {
+    design.wheelTires.forEach((wheel, index) => auditTireOptions(wheel, `design.wheelTires[${index}]`, issues));
+  }
 }
 
 function auditDeluxeVehicle(system, itemList, issues) {
@@ -52,7 +155,7 @@ function auditDeluxeVehicle(system, itemList, issues) {
         message: `Body "${design.body}" is not available in Original (Deluxe 1985).`
       });
     }
-    if (typeof design.plant === "string" && DELUXE_DISALLOWED_PLANTS.has(design.plant)) {
+    if (typeof design.plant === "string" && (DELUXE_DISALLOWED_PLANTS.has(design.plant) || isGasEngine(design.plant))) {
       issues.push({
         code: "disallowed-plant",
         severity: "error",
@@ -61,6 +164,19 @@ function auditDeluxeVehicle(system, itemList, issues) {
         message: `Power plant "${design.plant}" is not available in Original (Deluxe 1985).`
       });
     }
+    for (const armorField of ["armorType", "sidecarArmorType"]) {
+      const armorType = design[armorField];
+      if (typeof armorType === "string" && armorType !== "metal" && DELUXE_DISALLOWED_ARMOR_TYPES.has(armorType)) {
+        issues.push({
+          code: "disallowed-armor",
+          severity: "error",
+          field: `design.${armorField}`,
+          value: armorType,
+          message: `Armor type "${armorType}" is not available in Original (Deluxe 1985).`
+        });
+      }
+    }
+    auditDeluxeDesignOptions(design, issues);
   }
   if (hasMetalArmor(system)) {
     issues.push({
@@ -82,6 +198,16 @@ function auditDeluxeVehicle(system, itemList, issues) {
         itemName: item?.name ?? "",
         value: kind,
         message: `Equipment kind "${kind}" is not available in Original (Deluxe 1985).`
+      });
+    } else if (isArmoredSearchlight(item)) {
+      issues.push({
+        code: "disallowed-item",
+        severity: "error",
+        field: "items",
+        itemId: item?.id ?? item?._id ?? "",
+        itemName: item?.name ?? "",
+        value: "armoredSearchlight",
+        message: "Armored searchlight is not available in Original (Deluxe 1985)."
       });
     }
   }

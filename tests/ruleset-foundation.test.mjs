@@ -46,6 +46,7 @@ import {
   saveEncounter,
   mutateEncounter
 } from "../module/services/encounter-store.mjs";
+import { PRESETS } from "../module/data/equipment.mjs";
 import {
   resetGameplay,
   saved,
@@ -55,7 +56,7 @@ import {
   setDeluxeFireTable
 } from "./support/gameplay-fixture.mjs";
 
-beforeEach(resetGameplay);
+beforeEach(() => resetGameplay());
 
 test("ruleset constants and frozen metadata match contract", () => {
   assert.equal(DELUXE_RULESET, "deluxe-1985");
@@ -227,6 +228,133 @@ test("rulesetCompatibilityReport and worldRulesetCompatibility detect driver pha
   assert.deepEqual(cleanWorld.affectedActors, []);
 });
 
+test("rulesetCompatibilityReport flags real disallowed PRESETS and allows Deluxe equivalents", () => {
+  const disallowedKeys = [
+    "smartLink",
+    "singleComputer",
+    "precisionSingleComputer",
+    "vehicleComputer",
+    "rollCage",
+    "safetySeat",
+    "brakeControl",
+    "activeSuspension",
+    "decoyRamplate",
+    "bumperSpikesFront",
+    "bumperSpikesRear",
+    "armoredSearchlight"
+  ];
+  for (const key of disallowedKeys) {
+    assert.ok(PRESETS[key], `expected PRESETS.${key} to exist`);
+    const item = { id: `item-${key}`, ...structuredClone(PRESETS[key]) };
+    const car = {
+      id: "v-preset",
+      name: "Preset Probe",
+      type: "vehicle",
+      system: { design: { body: "midsize", plant: "car3", armorType: "plastic" } },
+      items: [item]
+    };
+    const report = rulesetCompatibilityReport(car, car.items, "deluxe-1985");
+    assert.equal(report.compatible, false, `PRESETS.${key} should be flagged under deluxe-1985`);
+    assert.ok(report.issues.some(issue => issue.code === "disallowed-item"), `PRESETS.${key} should emit disallowed-item`);
+  }
+
+  // Allowed Deluxe presets (including ordinary searchlight, targeting computers, weaponLink) pass cleanly.
+  const allowedKeys = ["searchlight", "aimComputer", "precisionAimComputer", "weaponLink"];
+  const allowedItems = allowedKeys.map(key => {
+    assert.ok(PRESETS[key], `expected PRESETS.${key} to exist`);
+    return { id: `ok-${key}`, ...structuredClone(PRESETS[key]) };
+  });
+  const allowedCar = {
+    id: "v-ok",
+    name: "Deluxe Legal Car",
+    type: "vehicle",
+    system: { design: { body: "midsize", plant: "car3", armorType: "plastic" } },
+    items: allowedItems
+  };
+  const allowedReport = rulesetCompatibilityReport(allowedCar, allowedCar.items, "deluxe-1985");
+  assert.equal(allowedReport.compatible, true);
+  assert.deepEqual(allowedReport.issues, []);
+});
+
+test("rulesetCompatibilityReport audits VehicleData system.design options and accepts clean Deluxe builds", () => {
+  const flaggedCases = [
+    ["fifthWheelGuard", { fifthWheelGuard: 5 }, "disallowed-design-option"],
+    ["emergencyPlate", { emergencyPlate: true }, "disallowed-design-option"],
+    ["windjammer", { windjammer: true }, "disallowed-design-option"],
+    ["windjammerArmor", { windjammerArmor: 4 }, "disallowed-design-option"],
+    ["hitchArmor", { hitchArmor: 6 }, "disallowed-design-option"],
+    ["tanker trailer", { trailerConversion: "tanker" }, "disallowed-design-option"],
+    ["dumper trailer", { trailerConversion: "dumper" }, "disallowed-design-option"],
+    ["steelbelt", { steelbelt: true }, "disallowed-design-option"],
+    ["tireFireproof", { tireFireproof: true }, "disallowed-design-option"],
+    ["plasticCore", { tire: "plasticCore" }, "disallowed-design-option"],
+    ["slick", { slick: true }, "disallowed-design-option"],
+    ["snowTire", { snowTire: true }, "disallowed-design-option"],
+    ["rearTires steelbelt", { rearTires: { tire: "resistant", steelbelt: true } }, "disallowed-design-option"],
+    ["wheelTires slick", { wheelTires: [{ tire: "resistant", slick: true }] }, "disallowed-design-option"],
+    ["streamlined", { streamlined: true }, "disallowed-design-option"],
+    ["sloped", { sloped: true }, "disallowed-design-option"],
+    ["lightFrame", { lightFrame: true }, "disallowed-design-option"],
+    ["highOutputCells", { highOutputCells: true }, "disallowed-design-option"],
+    ["extraCells", { extraCells: true }, "disallowed-design-option"],
+    ["windShell", { windShell: true }, "disallowed-design-option"],
+    ["cabExtension", { cabExtension: 2 }, "disallowed-design-option"],
+    ["gas engine", { plant: "gas100" }, "disallowed-plant"],
+    ["radarproof armor", { armorType: "radarproof" }, "disallowed-armor"]
+  ];
+
+  for (const [label, patch, expectedCode] of flaggedCases) {
+    const vehicle = {
+      id: "v-design",
+      name: `Design ${label}`,
+      type: "vehicle",
+      system: {
+        design: {
+          body: "midsize",
+          chassis: "standard",
+          suspension: "heavy",
+          plant: "car3",
+          tire: "resistant",
+          armorType: "plastic",
+          ...patch
+        }
+      },
+      items: []
+    };
+    const report = rulesetCompatibilityReport(vehicle, vehicle.items, "deluxe-1985");
+    assert.equal(report.compatible, false, `${label} should be flagged under deluxe-1985`);
+    assert.ok(report.issues.some(issue => issue.code === expectedCode), `${label} should emit ${expectedCode}`);
+  }
+
+  // Clean Deluxe build with allowed radial, offroad, and reefer conversion options passes.
+  const cleanDeluxe = {
+    id: "v-clean-deluxe",
+    name: "Clean Deluxe Rig",
+    type: "vehicle",
+    system: {
+      design: {
+        body: "van",
+        chassis: "heavy",
+        suspension: "heavy",
+        plant: "car4",
+        tire: "resistant",
+        radial: true,
+        rearTires: { tire: "solid", offroad: true },
+        armorType: "reflectiveFireproof",
+        trailerConversion: "reefer",
+        fifthWheelGuard: 0,
+        emergencyPlate: false,
+        windjammer: false,
+        hitchArmor: 0
+      }
+    },
+    items: []
+  };
+  const cleanReport = rulesetCompatibilityReport(cleanDeluxe, cleanDeluxe.items, "deluxe-1985");
+  assert.equal(cleanReport.compatible, true);
+  assert.deepEqual(cleanReport.issues, []);
+});
+
 test("profiles.mjs preserves legacyRules/validateRulesContext and adds encounter ruleset contract", () => {
   assert.deepEqual(legacyRules(), {
     schemaVersion: 1,
@@ -287,6 +415,25 @@ test("encounter-store epoch tracks ruleset changes and stays null-safe without r
   await saveEncounter(switcher);
   stale.nightCombat = false;
   await assert.rejects(saveEncounter(stale), /moved to another phase, ended or been replaced/);
+
+  // Legacy active encounter whose rules object omits ruleset saves cleanly across repeated reads/saves.
+  await mutateEncounter(state => {
+    state.id = "legacy-active-1";
+    state.active = true;
+    state.turn = 2;
+    state.phase = 3;
+    state.rules = { ...legacyRules(), options: {}, informationMode: "public" };
+  });
+  const legacyOne = readEncounter();
+  legacyOne.nightCombat = true;
+  await saveEncounter(legacyOne);
+  const legacyTwo = readEncounter();
+  legacyTwo.weather = "fog";
+  await saveEncounter(legacyTwo);
+  const persisted = readEncounter();
+  assert.equal(persisted.nightCombat, true);
+  assert.equal(persisted.weather, "fog");
+  assert.equal(persisted.rules.ruleset, undefined);
 });
 
 test("worldRuleset, isRulesetConfigured, deluxeFireTableOn, and activeRuleset handle missing, mock, and corrupt values", () => {
@@ -448,6 +595,19 @@ test("registerRulesetSettings registers all 3 settings, refreshes deluxeFireTabl
   assert.equal(registered.get("ballistic-asphalt.deluxeFireTable").config, false);
   assert.equal(isRulesetConfigured(), true);
   assert.deepEqual(changed, ["classic-2014"]);
+
+  // A corrupt stored ruleset string must not abort registerRulesetSettings or prevent recovery via checkRulesetSettingChange.
+  setRuleset("corrupt-stored-value");
+  assert.doesNotThrow(() => registerRulesetSettings({ encounter: () => ({ active: true }) }));
+  assert.equal(registered.get("ballistic-asphalt.deluxeFireTable").config, true);
+  assert.equal(
+    checkRulesetSettingChange(
+      { key: "ballistic-asphalt.ruleset", value: "corrupt-stored-value" },
+      { value: "deluxe-1985" },
+      { encounter: () => ({ active: true }) }
+    ),
+    true
+  );
 });
 
 test("applyWorldRuleset validates, refuses mid-encounter, and persists ruleset + configured flag", async () => {

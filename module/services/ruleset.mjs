@@ -34,6 +34,11 @@ function refreshDeluxeFireTableConfig(ruleset) {
   }
 }
 
+function safeWorldRuleset() {
+  try { return worldRuleset(); }
+  catch { return DEFAULT_RULESET; }
+}
+
 export function worldRuleset() {
   const get = globalThis.game?.settings?.get;
   if (typeof get !== "function") return DEFAULT_RULESET;
@@ -78,9 +83,9 @@ export function checkRulesetSettingChange(setting, changes, { encounter, creatin
   let current;
   if (hasChangedValue && setting && Object.hasOwn(setting, "value") && setting.value !== undefined) {
     try { current = resolveRuleset(unwrapSettingValue(setting.value)); }
-    catch { current = worldRuleset(); }
+    catch { current = safeWorldRuleset(); }
   } else {
-    current = worldRuleset();
+    current = safeWorldRuleset();
   }
 
   let next;
@@ -135,7 +140,7 @@ export function registerRulesetSettings({ onChange, encounter } = {}) {
       name: "Deluxe Cumulative Fire Table",
       hint: "Use the optional cumulative 2d6 fire table in Original (Deluxe 1985) encounters.",
       scope: "world",
-      config: worldRuleset() === DELUXE_RULESET,
+      config: safeWorldRuleset() === DELUXE_RULESET,
       type: Boolean,
       default: false,
       onChange
