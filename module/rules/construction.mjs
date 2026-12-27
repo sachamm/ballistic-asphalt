@@ -1090,7 +1090,9 @@ function vehicleConstruction({ lowTech = false, secondPlantRunning = "", cabExte
   // A heavy-duty transmission (p. 89) lets the plant move twice the load, at a truck's fixed acceleration. The top
   // speed is still worked out from the plant's own power factors.
   if (!carTrailer && geared) stats.acceleration = transmissionAcceleration(power, perfWeight);
-  if (!carTrailer && !second && !stats.acceleration) errors.push("Insufficient power to move the loaded vehicle.");
+  // With a second plant running, the design is still judged by its own: the vehicle must move when that one runs again.
+  const ownPower = boostedPower(barePower, boosters), moves = second ? geared ? transmissionAcceleration(ownPower, perfWeight) : performance(ownPower, perfWeight).acceleration : stats.acceleration;
+  if (!carTrailer && !moves) errors.push("Insufficient power to move the loaded vehicle.");
   else if (engine) { if (!geared) stats.acceleration += engine.acceleration; stats.topSpeed += engine.topSpeed; }
   // High-output cells add 50 mph to the plant's top speed, before streamlining or pods change it.
   if (stats.acceleration) stats.topSpeed += highOutput.topSpeed;

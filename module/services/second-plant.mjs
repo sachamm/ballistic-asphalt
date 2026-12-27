@@ -41,8 +41,8 @@ export function secondPlantPanel(actor,{active=false}={}) {
   const items=actor.items.contents,unit=secondPlant(items);
   if(!unit||!actor.system.initialized)return null;
   const running=runningPlant(items),idle=idlePlant(items);
-  let refusal="";
-  try{planPlantSwitch(actor.system,items,{service:!active});}catch(error){refusal=error.message;}
+  let refusal=actor.system.destroyed?"The vehicle is destroyed.":"";
+  if(!refusal)try{planPlantSwitch(actor.system,items,{service:!active});}catch(error){refusal=error.message;}
   const row=(item,power)=>item?{label:labelOf(actor,item),charge:power.value,capacity:power.max,working:item.system.durability.value>0}:null;
   return {id:unit.id,running:row(running,actor.system.power),idle:row(idle,idle?.system.power),refusal,
     feeds:unit.system.feedsElectronics===true,feeding:Boolean(feedingPlant(items))};

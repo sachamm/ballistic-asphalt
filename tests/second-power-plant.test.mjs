@@ -44,6 +44,12 @@ test("a design pays for both plants, and one in the cargo area takes cargo space
   assert.deepEqual([change(beside),change(cargo)],[[500,500,3,0],[1000,700,0,7]]);
   assert.equal(beside.power,plain.power,"power factors are never added together");
 });
+test("with the second plant running a design is still judged by its own plant's power",()=>{
+  const errors=(plant,secondPlantRunning)=>construction({body:"van",chassis:"extraHeavy",suspension:"heavy",plant,secondPlantRunning,items:[part("secondPlantCar5"),{type:"component",system:{kind:"accessory",location:"cargo",weight:2400,cost:0,spaces:0,durability:{value:1,max:1}}}]}).errors.join(" ");
+  assert.match(errors("car1",""),/Insufficient power/);
+  assert.match(errors("car1","car5"),/Insufficient power/,"the larger plant does not hide it");
+  assert.doesNotMatch(errors("car5","car1"),/Insufficient power/,"and the smaller one is no fault of the design");
+});
 test("what a second plant does not go with",()=>{
   const errors=(design,...items)=>construction({body:"van",plant:"car3",...design,items}).errors.join(" ");
   assert.match(errors({},part("secondPlantCar1"),part("secondPlantCar2")),/one second power plant/);
