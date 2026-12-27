@@ -188,9 +188,12 @@ export function planCloneMonthlyAction(record,{cloneId,action,snapshot=null,curr
   }
   // upkeep ($1,000/month): keeps clone alive without reprogramming; if >1 month without
   // reprogramming, the clone's mind goes blank (Compendium p. 43).
-  const monthsPaid=hasMonth&&eff.unpaidMonths>0?eff.unpaidMonths:1;
+  if(hasMonth&&eff.unpaidMonths===0) {
+    throw new Error(`Monthly upkeep for clone ${clone.id} is already current through campaign month ${currentMonth}.`);
+  }
+  const monthsPaid=hasMonth?eff.unpaidMonths:1;
   const monthsSince=hasMonth&&Number.isSafeInteger(clone.lastProgramMonth)
-    ?Math.max((clone.monthsSinceProgram??0)+1,currentMonth-clone.lastProgramMonth)
+    ?Math.max(0,currentMonth-clone.lastProgramMonth)
     :(clone.monthsSinceProgram??0)+1;
   const wiped=Boolean(clone.programmed)&&monthsSince>1;
   Object.assign(clone,{

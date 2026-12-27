@@ -74,6 +74,12 @@ test("Clone bank & memory storage: fees, monthly updates, body readability, roll
   await command("cloneService",citizen,{job:"monthly",cloneId:"alpha",monthlyAction:"growTick"});
   await command("cloneService",citizen,{job:"monthly",cloneId:"alpha",monthlyAction:"firstProgram"});
   assert.equal(fundsBalance(citizen.system.campaign),49000);
+  // Upkeep in the same month as programming is refused (no charge, no phantom aging); next month upkeep keeps backup intact!
+  await assert.rejects(command("cloneService",citizen,{job:"monthly",cloneId:"alpha",monthlyAction:"upkeep"}),/already current/);
+  await command("recordCampaign",citizen,{kind:"months",amount:1,note:"One month upkeep"});
+  assert.match(await command("cloneService",citizen,{job:"monthly",cloneId:"alpha",monthlyAction:"upkeep"}),/paid \$1000 monthly upkeep/);
+  assert.equal(citizen.system.clone.clones[0].programmed,true,"backup stays intact after 1 month of upkeep");
+  assert.equal(fundsBalance(citizen.system.campaign),48000);
 
   // Advance skill AFTER programming, then die and revive from programmed clone -> skills roll back!
   citizen.system.driving=2;
@@ -97,7 +103,7 @@ test("Clone bank & memory storage: fees, monthly updates, body readability, roll
   const bodyRev=await command("cloneService",citizen,{job:"revive",cloneId:"beta",source:"body",damageTaken:6,hoursSinceDeath:12,transportFee:5000});
   assert.match(bodyRev,/all memories and skills retained/);
   assert.equal(citizen.system.driving,3,"body transfer retained skill gains");
-  assert.equal(fundsBalance(citizen.system.campaign),29000); // 49k - 10k grow - 10k (5k read + 5k transport)
+  assert.equal(fundsBalance(citizen.system.campaign),28000); // 48k - 10k grow - 10k (5k read + 5k transport)
 
   // Campaign time advancing >1 month without upkeep/reprogramming flags arrears, blanks memory, and refuses programmedClone revival!
   await command("recordCampaign",citizen,{kind:"funds",amount:50000,note:"Backup funds"});
@@ -135,7 +141,7 @@ test("Clone bank & memory storage: fees, monthly updates, body readability, roll
   const memRevive=await command("cloneService",citizen,{job:"revive",cloneId:thirdAuto,source:"memoryUnit"});
   assert.match(memRevive,/permanent memory storage unit.*\$5000/);
   assert.equal(citizen.system.health.value,3);
-  assert.equal(fundsBalance(citizen.system.campaign),26000,"ledger debit preserved alongside campaign rollback");
+  assert.equal(fundsBalance(citizen.system.campaign),25000,"ledger debit preserved alongside campaign rollback");
 
   // Schema round-trip preserves clone record and encumbranceMode
   const savedSystem=await reopened("driver",citizen.system);
