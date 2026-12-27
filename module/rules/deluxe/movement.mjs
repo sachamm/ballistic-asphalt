@@ -289,7 +289,7 @@ export function deluxeBrakingCrashTable({ body = "", vehicleClass = null, towing
 }
 
 export function deluxeBraking(difference, shift = 0, { body = "", vehicleClass = null, towing = false } = {}) {
-  finite(shift, "Brake shift", { min: 0, integer: true });
+  finite(shift, "Brake shift", { min: 0, max: 5, integer: true });
   if (shift % 5) throw new RangeError("Brake shift must use 5 mph steps.");
   finite(difference, "Deceleration", { min: 0, max: DELUXE_HARDEST_BRAKING + shift });
   const amount = Math.max(0, Math.ceil(difference / 5) * 5 - shift);
@@ -357,7 +357,6 @@ export function deluxeManeuverDifficulty({ kind, angle, drift, speed, reverse = 
   finite(road, "Road modifier", { integer: true });
 
   const spec = DELUXE_MANEUVERS[kind];
-  if (kind === "straight") return 0;
 
   if (spec.angle !== undefined) {
     const resolvedAngle = angle === undefined ? spec.angle : angle;
@@ -372,6 +371,7 @@ export function deluxeManeuverDifficulty({ kind, angle, drift, speed, reverse = 
       throw new RangeError(`Deluxe "${kind}" requires an exact ±${spec.drift}" lateral shift.`);
     }
   }
+  if (kind === "straight") return 0;
   if (kind === "pivot" && speed !== undefined) {
     finite(speed, "Speed");
     if (Math.abs(speed) !== spec.speedOnly) {

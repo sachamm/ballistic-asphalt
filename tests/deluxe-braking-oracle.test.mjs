@@ -47,6 +47,7 @@ test("Deluxe braking supports optional +5 mph hybrid shift (ABS/HD brakes)", () 
 
   assert.throws(() => deluxeBraking(55, 5), /Deceleration/);
   assert.throws(() => deluxeBraking(20, 3), /5 mph/);
+  assert.throws(() => deluxeBraking(45, 10), /Brake shift/);
 });
 
 test("Deluxe >30 mph braking routes direct crashes to Table 2 (bus), Table 3 (trailer/rig), or Table 1 (others)", () => {
@@ -114,6 +115,42 @@ test("Deluxe speed changes are Phase-1-only before movementStarted and enforce f
     () => deluxeChangeSpeed({ speed: 0, target: -5, acceleration: 5, topSpeed: 100, body: "cycleMedium", stoppedTurn: true }),
     /Cycles cannot reverse/
   );
+
+  // Direction changes require stopping for a complete turn first.
+  assert.throws(
+    () => deluxeChangeSpeed({ speed: 10, target: -5, acceleration: 5, topSpeed: 100 }),
+    /complete turn/
+  );
+  assert.throws(
+    () => deluxeChangeSpeed({ speed: -10, target: 5, acceleration: 5, topSpeed: 100, previousDirection: -1 }),
+    /complete turn/
+  );
+  assert.throws(
+    () => deluxeChangeSpeed({ speed: 0, target: -5, acceleration: 5, topSpeed: 100, previousDirection: 1, stoppedTurn: false }),
+    /complete turn/
+  );
+  assert.throws(
+    () => deluxeChangeSpeed({ speed: 0, target: 5, acceleration: 5, topSpeed: 100, previousDirection: -1, stoppedTurn: false }),
+    /complete turn/
+  );
+  const reversedAfterStop = deluxeChangeSpeed({
+    speed: 0,
+    target: -5,
+    acceleration: 5,
+    topSpeed: 100,
+    previousDirection: 1,
+    stoppedTurn: true
+  });
+  assert.equal(reversedAfterStop.speed, -5);
+  const forwardAfterStop = deluxeChangeSpeed({
+    speed: 0,
+    target: 5,
+    acceleration: 5,
+    topSpeed: 100,
+    previousDirection: -1,
+    stoppedTurn: true
+  });
+  assert.equal(forwardAfterStop.speed, 5);
 });
 
 test("Deluxe maneuvers are strictly discrete and reject Classic-only maneuvers and non-discrete angles", () => {
@@ -124,9 +161,12 @@ test("Deluxe maneuvers are strictly discrete and reject Classic-only maneuvers a
     assert.equal(deluxeManeuverDifficulty(input), expected, JSON.stringify(input));
   }
 
-  // Reverse and road modifiers apply to non-straight maneuvers.
+  // Reverse and road modifiers apply to non-straight maneuvers; straight rejects nonzero geometry.
   assert.equal(deluxeManeuverDifficulty({ kind: "swerve", angle: 15, reverse: true, road: 1 }), 3);
   assert.equal(deluxeManeuverDifficulty({ kind: "straight", reverse: true, road: 2 }), 0);
+  assert.equal(deluxeManeuverDifficulty({ kind: "straight", angle: 0, drift: 0 }), 0);
+  assert.throws(() => deluxeManeuverDifficulty({ kind: "straight", angle: 45 }), /exact ±0°/);
+  assert.throws(() => deluxeManeuverDifficulty({ kind: "straight", drift: 0.5 }), /exact ±0"/);
 
   // Explicitly rejected Classic-only maneuvers.
   assert.throws(() => deluxeManeuverDifficulty({ kind: "controlledSkid", angle: 30 }), /not available in Deluxe 1985/);
