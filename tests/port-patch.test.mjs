@@ -28,8 +28,17 @@ test("a cover is $100 and 10 lb and takes no space; a blown one still counts, as
   for(const fields of [{pintle:true},{personal:true},{location:"cargo"},{quantity:2},{kind:"bomb"}])assert.equal(patchCandidate(weapon(fields)),false);
 });
 
+for(const body of ["speedboat","hoverStandard","heliSmall"])test(`a cover counts in the price and weight of a ${body} too`,()=>{
+  const sums=fields=>{const {cost,weight,usedSpaces,fittedGearCost}=construction({body,items:[weapon(fields)]});return {cost,weight,usedSpaces,fittedGearCost};},bare=sums({});
+  for(const portPatch of ["whole","blown"])assert.deepEqual(sums({portPatch}),{...bare,cost:bare.cost+100,weight:bare.weight+10,fittedGearCost:bare.fittedGearCost+100});
+  assert.deepEqual(sums({portPatch:"whole",location:"cargo"}),sums({location:"cargo"}));
+});
+
 test("a covered port is not declared to other players until the cover is gone",()=>{
   assert.equal(declaredWeaponPorts([weapon({portPatch:"whole"})])[0],null);
+  // A jammed missile launch stamps the weapon and leaves the cover on: nothing came out of the port.
+  const known=portPatch=>knownWeapons([weapon({portPatch,lastFired:"e:1"})],{active:true,id:"e"}).length;
+  assert.deepEqual([known("whole"),known("blown"),known("")],[0,1,1]);
   assert.ok(declaredWeaponPorts([weapon({portPatch:"blown"})])[0]);
 });
 

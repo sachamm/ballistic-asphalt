@@ -4,6 +4,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {saved,scene,driver,vehicle,token,command,phases,resetGameplay,gun} from "./support/gameplay-fixture.mjs";
+import {lostCycleDrivers} from "../module/services/gameplay.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {driverSwitch,secondDriverErrors,secondDriverId} from "../module/rules/second-driver.mjs";
@@ -112,6 +113,24 @@ test("if the second driver is put out, an able driver has the controls again whe
   f.q.system.health.value=1;
   assert.match(String(await phases(1)),/Driver has the controls of Car again/);
   assert.equal(controllerId(f.a.system),f.p.id);
+});
+
+test("on a cycle, losing whoever has the controls is what crashes it",async()=>{
+  const onCycle=async()=>{const f=await ride();Object.assign(f.a.system.design,{body:"cycleHeavy",wheels:2});f.a.system.tires=["front","rear"].map(corner=>({label:corner,corner,value:9,max:9}));return f;};
+  const checked=async()=>{const list=[];await lostCycleDrivers(saved,list);return list.join();},report=/its driver is out, so it goes to Crash Table 1/;
+  let f=await onCycle();f.p.system.health.value=0;
+  assert.match(await checked(),report,"without the switch, the driver's loss crashes it");
+  resetGameplay();f=await onCycle();await f.to(f.q);f.p.system.health.value=0;
+  assert.equal(await checked(),"");
+  assert.equal(f.a.system.turnState.crash??null,null);
+  f.q.system.health.value=0;
+  assert.match(await checked(),report);
+  assert.equal(f.a.system.turnState.driverLost,f.q.id);
+  assert.equal(await checked(),"","and only once");
+  // One who has left the cycle no longer drives it.
+  resetGameplay();f=await onCycle();await f.to(f.q);f.p.system.health.value=0;f.q.system.seatedVehicle="another";
+  assert.match(await checked(),report);
+  assert.equal(f.a.system.turnState.driverLost,f.p.id);
 });
 
 test("a switch whose firing action cannot be saved leaves the controls where they were",async()=>{

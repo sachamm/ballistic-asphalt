@@ -5345,7 +5345,9 @@ export async function lostCycleDrivers(state,summaries) {
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid);
     if(actor?.type!=="vehicle"||actor.system.destroyed||vehicleFamily(actor.system.design.body)!=="cycle")continue;
-    const driver=game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId),mark=actor.system.turnState.driverLost??null;
+    // A second driver who has the controls is the one who counts, while aboard.
+    const held=substituteOf(actor.system),backup=held?.seat==="backup"?game.actors.get(held.person):null;
+    const driver=backup&&occupants(actor,state).includes(backup)?backup:game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId),mark=actor.system.turnState.driverLost??null;
     if(driver?.type!=="driver")continue;
     if(conscious(driver.system)){if(mark)await actor.update({"system.turnState.driverLost":null});continue;}
     // In flight, the check waits for the landing. A rider pushing the cycle (p. 14) isn't riding it: losing them only stops it.

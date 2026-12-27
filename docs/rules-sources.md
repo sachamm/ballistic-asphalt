@@ -16951,7 +16951,7 @@ fittings" on the vehicle's sheet. Rules are in `module/rules/port-patch.mjs`; th
 - Any one weapon installed in the vehicle takes one: fixed, in a turret, in a pod or on a sidecar, droppers included. A
   gun on a pintle, a hand weapon and a bomb have no port to cover.
 - The weapon's own shot is not affected. A shot that is refused, or a missile that finds no target and stays on its
-  launcher, leaves the cover on.
+  launcher, leaves the cover on, and the weapon stays off the list of those seen firing.
 - A blown cover stays in the vehicle's price and weight, as fired ammunition does. Its replacement costs $100. A first one on a vehicle
   already built adds the ten-percent refitting charge (p. 52).
 - Enemy fire does not strip it, and it stops no damage.
@@ -16974,6 +16974,8 @@ gunner's station destroyed. Rules are in `module/rules/second-driver.mjs`; the p
 - With the switch destroyed the gunner cannot take the controls. One who already has them keeps them.
 - If the second driver is put out and the driver can drive, the driver has the controls again when the phase ends, at no
   cost.
+- A moving cycle crashes when the person who has the controls is put out (Classic p. 30), and not for the loss of a
+  driver who has passed them on.
 - With several gunners aboard, its station is chosen between encounters. With one, it is that gunner's.
 - A vehicle takes one, and needs a gunner.
 

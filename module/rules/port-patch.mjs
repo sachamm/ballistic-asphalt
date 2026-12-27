@@ -17,6 +17,7 @@ export function patchCandidate(item) {
 }
 // What the cover adds to the vehicle. As with ammunition that has been fired, one that is blown away still counts.
 export const patchLoad=weapon=>({cost:weapon?.portPatch?PORT_PATCH.cost:0,weight:weapon?.portPatch?PORT_PATCH.weight:0});
+export const installedPatch=weapon=>weapon?.location==="cargo"?{cost:0,weight:0}:patchLoad(weapon);
 // Added to the one update that spends a shot.
 export const blownPatch=weapon=>portPatched(weapon)?{"system.portPatch":"blown"}:{};
 
