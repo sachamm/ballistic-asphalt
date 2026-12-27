@@ -173,8 +173,8 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
       }
     }
   }
-  // An empty rocket magazine is lost once the armor over it is breached (Compendium 1990 p. 84).
-  if (armor.remaining > 0 && !ignoring) for (const item of actor.items.contents.filter(i => reachable(actor, i) && emptyMagazine(i.system) && i.system.mount === side)) {
+  // An empty rocket magazine is lost once the armor over it is breached (Compendium 1990 p. 84). The top covers the turret.
+  if (armor.remaining > 0 && !ignoring) for (const item of actor.items.contents.filter(i => reachable(actor, i) && emptyMagazine(i.system) && (i.system.mount === side || side === "top" && sidecarGun(i.system)))) {
     const at = planned.findIndex(entry => entry.id === item.id), rockets = item.system.rockets ?? 0;
     if (at >= 0 && planned[at].after.durability === 0) continue;
     // `emptied`: points lost with the armor, not to this hit's damage.
