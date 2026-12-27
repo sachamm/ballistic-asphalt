@@ -260,7 +260,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Decommissioned Mesa City Post compact rebuilt by hand; its trunk carries his full mechanic tool kit."
       }
     ],
-    "backstory": "A steady municipal water-works technician for five months on the road roster, Devon Bates never chased arena purses. He rebuilt a retired Mesa City Post from Redstone Basin surplus parts and spends weekends volunteering at a neighborhood co-op bay, patching bullet-scarred commuters and keeping his $1,420 emergency fund intact.\n\nUnarmored and practical, Devon drives defensively, keeps a pump shotgun beside the shifter, and uses smoke to break contact whenever road crews get hostile. Last night raiders stripped backup generator relays from a clinic van near Suburban Strip Crossroads, and the block council asked Devon to help track the salvage crew before power fails."
+    "backstory": "A steady municipal water-works technician who never chased arena purses, Devon Bates rebuilt a retired Mesa City Post from Redstone Basin surplus parts and spends weekends volunteering at a neighborhood co-op bay, patching bullet-scarred commuters and keeping a modest emergency fund intact.\n\nUnarmored and practical, Devon drives defensively, keeps a pump shotgun beside the shifter, and uses smoke to break contact whenever road crews get hostile. Last night raiders stripped backup generator relays from a clinic van near Suburban Strip Crossroads, and the block council asked Devon to help track the salvage crew before power fails."
   },
   {
     "key": "d-rookie-mei-lin-zhou",
@@ -428,7 +428,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Salvaged Cairn Tripod light trike he rebuilt from scrap parts for scouting fence lines and dry washes."
       }
     ],
-    "backstory": "Barely two months into running solo grain deliveries from Redstone Basin to Milepost Junction, Caleb Foster has no arena prestige and only $640 in a coffee tin. He learned wheel control on rutted irrigation tracks in his family's Mesa Workhand 6 and spent last winter rebuilding a wrecked Cairn Tripod out of barn scrap.\n\nCaleb avoids highway gunfights when he can, cutting onto gravel spurs and using a bolt-action rifle to keep hijackers at arm's length. At dawn he found the south pump-line fence cut near Dry Wash Badlands, with heavy mud-grip tracks leading straight up toward Quarry Rim Ridge Trail."
+    "backstory": "Fresh off his first solo grain deliveries from Redstone Basin to Milepost Junction, Caleb Foster has no circuit name yet and only thin harvest cash tucked into a coffee tin. He learned wheel control on rutted irrigation tracks in his family's Mesa Workhand 6 and spent last winter rebuilding a wrecked Cairn Tripod out of barn scrap.\n\nCaleb avoids highway gunfights when he can, cutting onto gravel spurs and using a bolt-action rifle to keep hijackers at arm's length. At dawn he found the south pump-line fence cut near Dry Wash Badlands, with heavy mud-grip tracks leading straight up toward Quarry Rim Ridge Trail."
   },
   {
     "key": "d-regular-priya-nair",
@@ -527,7 +527,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Foundry Ridgeway-4 road car used for inter-city travel between sanctioned heats; carries her full tool kit."
       }
     ],
-    "backstory": "Priya Nair spent two winters welding scrap braces in Steel Valley before talking her way into a Division 10 Foundry Quarryman seat. Methodical and unflustered behind the wheel, she keeps a Foundry Ridgeway-4 for road errands and prefers clean corner entries over flashy ramming.\n\nOn the circuit she trims armor repairs with disciplined throttle control, carrying a shotgun and smoke grenades when pit-lane disputes spill onto foot. Next weekend's Crossfire Pit exhibition features a live sponsor trial where scouts want her to test an experimental chassis and tire setup head-to-head against a veteran circuit rival."
+    "backstory": "Priya Nair spent two winters welding scrap braces in Steel Valley before talking her way into a Division 10 Foundry Quarryman seat. Methodical and unflustered behind the wheel, she keeps a Foundry Ridgeway-4 for road errands and prefers clean corner entries over flashy ramming.\n\nOn the circuit she trims armor repairs with disciplined throttle control, carrying a heavy pistol, smoke, and explosive grenades when pit-lane disputes spill onto foot. Next weekend's Crossfire Pit exhibition features a live sponsor trial where scouts want her to test an experimental chassis and tire setup head-to-head against a veteran circuit rival."
   },
   {
     "key": "d-regular-hector-salazar",
@@ -624,7 +624,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Cairn Ridgeback medium scout cycle kept stripped and tuned for Dry Wash Badlands and Quarry Rim Ridge Trail shortcuts."
       }
     ],
-    "backstory": "Hector Salazar runs express ridge routes out of Iron Ridge on a Cairn Tandem Lt, keeping his Cairn Ridgeback stripped light for steep dirt trails. Sun-baked and laconic, he prefers two wheels and clean lines to armored sedans, backing up his sidecar with steady pistol work when ambushers close in.\n\nHe relies on elevation, blind switchbacks, and smoke to break contact before heavier rigs can bring turrets to bear. A rockslide just sealed Canyon Switchback Pass, forcing Hector to carry a protected witness in his sidecar over Quarry Rim Ridge Trail before dusk while toll-gang outriders patrol the upper rim."
+    "backstory": "Hector Salazar runs express ridge routes out of Iron Ridge on a Cairn Tandem Lt, keeping his Cairn Ridgeback stripped light for steep dirt trails. Sun-baked and laconic, he prefers two wheels and clean lines to armored sedans, backing up his sidecar with steady pistol work when ambushers close in.\n\nHe relies on elevation, blind switchbacks, and paint or tear gas to break contact before heavier rigs can bring turrets to bear. A rockslide just sealed Canyon Switchback Pass, forcing Hector to carry a protected witness in his sidecar over Quarry Rim Ridge Trail before dusk while toll-gang outriders patrol the upper rim."
   },
   {
     "key": "d-regular-claire-bennett",
@@ -1446,7 +1446,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Crossroads Vault-20 armored freight trailer where Samira mans the roof turret during high-value hauls."
       }
     ],
-    "backstory": "Samira Haddad rides outriders for Sentinel Fleet Systems supply columns and takes private arena bookings whenever the highways turn quiet. Disciplined and observant, she prefers settling ambushes from the turret ring before raiders close to ramming distance.\n\nShe switches easily between her heavy Cairn Breakwall trike, the reversed Foundry Rampart Trike, and a towed Crossroads Vault-20 when escorting high-value cargo. A Sentinel Fleet Systems parts convoy crossing Alkali Flats & Sinkholes lost two outriders to sinkhole mines last week, and Samira is recruiting flankers to flush the ridge spotters before the next column rolls."
+    "backstory": "Samira Haddad rides outriders for Sentinel Fleet Systems supply columns and takes private arena bookings whenever the highways turn quiet. Disciplined and observant, she prefers settling ambushes from the turret ring before raiders close to ramming distance.\n\nShe switches easily between her heavy Sentinel Three-Point trike, the reversed Foundry Rampart Trike, and a towed Crossroads Vault-20 when escorting high-value cargo. A Sentinel Fleet Systems parts convoy crossing Alkali Flats & Sinkholes lost two outriders to sinkhole mines last week, and Samira is recruiting flankers to flush the ridge spotters before the next column rolls."
   },
   {
     "key": "d-vet-victor-kowalski",
@@ -1689,7 +1689,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Meridian Parlor Mini armored executive minibus driven under Simone's trucker license for multi-VIP delegations."
       }
     ],
-    "backstory": "Over five years guarding Harbor Point boardrooms on the move, Simone Laurent has built a $24,500 war chest and 20 prestige without ever losing a paying client. Trained in diplomatic motorcades before turning independent, she pairs icy composure with surgical car control.\n\nSimone refuses showy shootouts. She reads intersections three blocks ahead, times smoke and irritant grenades to blind pursuit teams, and uses smooth bootlegger reversals to keep armor between her passengers and incoming fire. On foot, she is equally dangerous with an SMG.\n\nA Meridian Coachbuilders whistleblower just booked Simone's Parlor Mini for an unscheduled midnight run past Fort Redoubt Checkpoint—and someone inside the client's own staff leaked the route."
+    "backstory": "Over five years guarding Harbor Point boardrooms on the move, Simone Laurent has built a deep retainer reserve and an unmatched reputation without ever losing a paying client. Trained in diplomatic motorcades before turning independent, she pairs icy composure with surgical car control.\n\nSimone refuses showy shootouts. She reads intersections three blocks ahead, times smoke and irritant grenades to blind pursuit teams, and uses smooth bootlegger reversals to keep armor between her passengers and incoming fire. On foot, she is equally dangerous with an SMG.\n\nA Meridian Coachbuilders whistleblower just booked Simone's Parlor Mini for an unscheduled midnight run past Fort Redoubt Checkpoint—and someone inside the client's own staff leaked the route."
   },
   {
     "key": "d-vet-garrett-shaw",
@@ -2141,7 +2141,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Kestrel Nomad Air used to commute between championship circuits and lift clear of roadblocks."
       }
     ],
-    "backstory": "Rafael Ortega rose from a Steel Valley weld shop to become a two-time Foundry Bowl champion who still torques every suspension bolt himself. Over five and a half years on the pro circuit, his calm wheel work and workshop mastery earned thirty-eight prestige and a funded stable of tuned machines.\n\nIn combat Rafael drives clean, economical lines, baiting aggressive rivals into oversteering through corners before punishing exposed flanks with disciplined bursts. He rarely wastes ammo and keeps a full tool kit stowed in whatever chassis he fields.\n\nA rival Harbor Point syndicate recently sabotaged one of his client escorts, and Rafael is hiring steady wingmen to settle the score at Crossfire Pit."
+    "backstory": "Rafael Ortega rose from a Steel Valley weld shop to become a two-time Foundry Bowl champion who still torques every suspension bolt himself. Over five and a half years on the pro circuit, his calm wheel work and workshop mastery earned championship-level renown and a funded stable of tuned machines.\n\nIn combat Rafael drives clean, economical lines, baiting aggressive rivals into oversteering through corners before punishing exposed flanks with disciplined bursts. He rarely wastes ammo and keeps a full tool kit stowed in whatever chassis he fields.\n\nA rival Harbor Point syndicate recently sabotaged one of his client escorts, and Rafael is hiring steady wingmen to settle the score at Crossfire Pit."
   },
   {
     "key": "d-ace-linnea-bergstrom",
@@ -2497,7 +2497,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Foundry Quarryman compact dueling car fielded in enclosed arena heats where cycles are barred."
       }
     ],
-    "backstory": "Yvette Delgado cut her teeth testing frames around Iron Ridge for Cairn Cycle & Trike before turning mercenary squad leader. Nearly five years of fast-attack contracts across Dry Wash Badlands and Split-Deck Oval earned her thirty-two prestige and a reputation for surviving fights that shred heavier cars.\n\nShe favors lighter standard body armor to keep full mobility on two and three wheels, using speed, blind spots, and paint or blast grenades to blind turret gunners before closing for the kill. When a job demands steel walls, she slips seamlessly into her compact Quarryman.\n\nA contractor at Crossroads Oasis Compound just skipped out on her squad's final payout, and Yvette is assembling a fast intercept pack."
+    "backstory": "Yvette Delgado cut her teeth testing frames around Iron Ridge for Cairn Cycle & Trike before turning mercenary squad leader. Nearly five years of fast-attack contracts across Dry Wash Badlands and Split-Deck Oval earned her a feared circuit name and a reputation for surviving fights that shred heavier cars.\n\nShe favors lighter standard body armor to keep full mobility on two and three wheels, using speed, blind spots, and paint or blast grenades to blind turret gunners before closing for the kill. When a job demands steel walls, she slips seamlessly into her compact Quarryman.\n\nA contractor at Crossroads Oasis Compound just skipped out on her squad's final payout, and Yvette is assembling a fast intercept pack."
   },
   {
     "key": "d-ace-gideon-kessler",
@@ -2614,7 +2614,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         "notes": "Highline Flagship 40 luxury coach where Gideon mans the main defensive turret on executive transits."
       }
     ],
-    "backstory": "Gideon Kessler spent more than seven years calibrating heavy ordnance for Sentinel Fleet Systems at Proving Grounds Motor Pool before taking private unlimited-class gunnery contracts. His icy ballistic discipline earned forty-one prestige and a healthy war chest that keeps his test rigs topped with live munitions.\n\nWhether sighting from a Bulwark-40 dumper or an executive Highline coach, Gideon reads range and deflection instinctively, disabling enemy tires and weapon ports before raiders close to ramming distance. On foot he carries an anti-tank tube and limpet mine to crack stalled armor.\n\nAn unauthorized convoy just lifted prototype targeting hardware from Capital Depot, and Gideon is recruiting a tractor crew to intercept it."
+    "backstory": "Gideon Kessler spent more than seven years calibrating heavy ordnance for Sentinel Fleet Systems at Proving Grounds Motor Pool before taking private unlimited-class gunnery contracts. His icy ballistic discipline earned a formidable reputation and a healthy war chest that keeps his test rigs topped with live munitions.\n\nWhether sighting from a Bulwark-40 dumper or an executive Highline coach, Gideon reads range and deflection instinctively, disabling enemy tires and weapon ports before raiders close to ramming distance. On foot he carries an anti-tank tube and limpet mine to crack stalled armor.\n\nAn unauthorized convoy just lifted prototype targeting hardware from Capital Depot, and Gideon is recruiting a tractor crew to intercept it."
   }
 ]);
 
