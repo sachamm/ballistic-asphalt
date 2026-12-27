@@ -81,10 +81,21 @@ function ringFailures(stop,{dual,prefix=""}) {
   else if(!stop.caretOnly&&!stop.oversize)for(const side of ["top","bottom","left","right"])if(stop.ringClear[side]<stop.ringClear.reach-0.5&&stop.ringClear[side]>=-1)failures.push(`${prefix}${stop.element}: focus ring is clipped at the ${side} (${stop.ringClear[side]}px of ${stop.ringClear.reach}px)`);
   return failures;
 }
+function isCompleteStop(stop) {
+  if(!stop||typeof stop!=="object")return false;
+  if(typeof stop.element!=="string"||!stop.element)return false;
+  if(stop.hostOwned)return true;
+  if(!stop.outline||typeof stop.outline!=="object"||typeof stop.outline.style!=="string"||typeof stop.outline.width!=="number")return false;
+  if(typeof stop.inView!=="boolean"||typeof stop.obscured!=="boolean")return false;
+  if(stop.inView&&!stop.obscured&&!stop.caretOnly&&!stop.oversize) {
+    if(!stop.ringClear||typeof stop.ringClear!=="object")return false;
+    for(const key of ["top","bottom","left","right","reach"])if(typeof stop.ringClear[key]!=="number")return false;
+  }
+  return true;
+}
 function keyboardRun({expected,forward,backward},{dual=true}={}) {
-  const failures=[],stopIndex=entry=>typeof entry==="number"?entry:entry?.index;
+  const failures=[],stopIndex=entry=>entry&&typeof entry==="object"?entry.index:entry;
   const forwardOrder=forward.map(stopIndex),backwardOrder=backward.map(stopIndex);
-  const backwardStops=backward.filter(entry=>entry&&typeof entry==="object");
   const wanted=expected.map((_,index)=>index);
   if(JSON.stringify(forwardOrder)!==JSON.stringify(wanted)) {
     const missed=wanted.filter(index=>!forwardOrder.includes(index));
@@ -95,15 +106,26 @@ function keyboardRun({expected,forward,backward},{dual=true}={}) {
     const missed=wantedReverse.filter(index=>!backwardOrder.includes(index));
     failures.push(missed.length?`Shift+Tab skips ${missed.length} of ${wanted.length} controls, first: ${expected[missed[0]]}`:"Shift+Tab does not walk the same controls in reverse");
   }
-  // A stop on one of the host's own elements is counted and reported; its focus ring is Foundry's to draw.
-  for(const stop of forward)if(!stop.hostOwned)failures.push(...ringFailures(stop,{dual}));
-  for(const stop of backwardStops)if(!stop.hostOwned)failures.push(...ringFailures(stop,{dual,prefix:"Shift+Tab "}));
-  const allStops=[...forward,...backwardStops];
+  const validStops=[];
+  const checkStops=(stops,prefix)=>{
+    for(const [position,stop] of stops.entries()) {
+      if(!isCompleteStop(stop)) {
+        const label=stop&&typeof stop==="object"&&stop.element?stop.element:expected[stopIndex(stop)]??`stop ${position}`;
+        failures.push(`${prefix}${label}: missing focus measurements`);
+        continue;
+      }
+      validStops.push(stop);
+      // A stop on one of the host's own elements is counted and reported; its focus ring is Foundry's to draw.
+      if(!stop.hostOwned)failures.push(...ringFailures(stop,{dual,prefix}));
+    }
+  };
+  checkStops(forward,"");
+  checkStops(backward,"Shift+Tab ");
   return {
     failures,
-    measurements:expected.length*2+(forward.length+backwardStops.length)*3,
-    caretOnly:[...new Set(allStops.filter(stop=>stop.caretOnly).map(stop=>stop.element))],
-    hostStops:[...new Set(allStops.filter(stop=>stop.hostOwned).map(stop=>stop.element))]
+    measurements:expected.length*2+validStops.length*3,
+    caretOnly:[...new Set(validStops.filter(stop=>stop.caretOnly).map(stop=>stop.element))],
+    hostStops:[...new Set(validStops.filter(stop=>stop.hostOwned).map(stop=>stop.element))]
   };
 }
 

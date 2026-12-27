@@ -114,7 +114,7 @@ test("icon() refuses anything that is not a known name and a positive size",()=>
 });
 
 test("the repository static SVG and currentColor guard allows quoted local #use refs and rejects external or unsafe markup",()=>{
-  assert.deepEqual(staticSvgAndColorIssues("module/sheets/example.mjs",`<svg><use href="#local-symbol"/><use xlink:href='#other-symbol'/><use data-href="external.svg#ignored" href="#local"/></svg>`),[]);
+  assert.deepEqual(staticSvgAndColorIssues("module/sheets/example.mjs",`<svg><use href="#local-symbol"/><use xlink:href='#other-symbol'/><use data-href="external.svg#ignored" href="#local"/><use aria-label="A > B" href="#local"/><use aria-label="href='external.svg#ignored'" href="#local"/></svg>`),[]);
   assert.deepEqual(staticSvgAndColorIssues("styles/example.css",".ba-x { color: var(--ba-text-primary); }"),[]);
   assert.equal(staticSvgAndColorIssues("styles/example.css",".ba-x { stroke: currentColor; }").length,1);
   assert.equal(staticSvgAndColorIssues("module/sheets/icons.mjs",`<svg stroke="currentColor"></svg>`).length,1);
@@ -122,6 +122,9 @@ test("the repository static SVG and currentColor guard allows quoted local #use 
     `<svg><use href="external.svg#a"/></svg>`,
     `<svg><use xlink:href='https://example.com/a.svg#b'/></svg>`,
     `<svg><use href=external.svg#c/></svg>`,
+    `<svg><use aria-label="A > B" href="external.svg#icon"/></svg>`,
+    `<svg><use aria-label='A > B' xlink:href='external.svg#icon'/></svg>`,
+    `<svg aria-label="A /> B"><use href="external.svg#icon"/></svg>`,
     `<svg><use href="external.svg#a" xlink:href="#local"/></svg>`,
     `<svg><use xlink:href="#local" href="external.svg#a"/></svg>`,
     `<svg><use href="#local" xlink:href="external.svg#a"/></svg>`,

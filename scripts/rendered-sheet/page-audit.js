@@ -121,23 +121,47 @@
     const line=parseFloat(style.lineHeight)||parseFloat(style.fontSize)*1.2,caretOnly=!whole&&element.tagName==="TEXTAREA"&&rect.top>=clip.top-1&&rect.top+line+parseFloat(style.paddingTop)<=clip.bottom+1&&rect.left>=clip.left-1&&rect.right<=clip.right+1;
     // A stand-in for one of Foundry's own elements, outside any window the system styles: its focus ring is the host's.
     const hostOwned=element.hasAttribute("data-host")&&!element.closest(".application.ballistic-asphalt");
-    // Check whether an unrelated painted overlay covers the focused element's visible rectangle (SC 2.4.11).
-    // Walks hit ancestors up to the common ancestor with the focused control and checks effective ancestor opacity.
-    // Note: elementFromPoint() respects pointer-events, so a pointer-events:none visual overlay is outside this heuristic.
+    // Check whether unrelated painted overlays completely obscure the focused element's visible rectangle (SC 2.4.11).
+    // Composites effective layer alpha across hit elements above the control (accounting for ancestor opacity and
+    // background alpha) so translucent washes stay passing while opaque or stacked near-opaque covers fail.
+    // Note: elementsFromPoint() respects pointer-events, so a pointer-events:none visual overlay is outside this heuristic.
     let obscured=false,obscuredBy=null;
     const visLeft=Math.max(rect.left,clip.left),visRight=Math.min(rect.right,clip.right),visTop=Math.max(rect.top,clip.top),visBottom=Math.min(rect.bottom,clip.bottom);
     if((whole||caretOnly)&&visRight-visLeft>=2&&visBottom-visTop>=2) {
       const label=element.closest("label"),same=hit=>!hit||element===hit||element.contains(hit)||hit.contains(element)||(label&&label.contains(hit));
-      const effectiveOpacity=node=>{let op=1;for(let cur=node;cur&&cur.nodeType===1;cur=cur.parentElement){const s=getComputedStyle(cur);if(s.visibility==="hidden")return 0;op*=parseFloat(s.opacity);if(op<=0)return 0;}return op;};
-      const paintedCover=hit=>{
-        for(let node=hit;node&&node.nodeType===1&&!node.contains(element);node=node.parentElement) {
-          const s=getComputedStyle(node),bg=parseColor(s.backgroundColor);
-          if(((bg&&bg.a>0)||s.backgroundImage!=="none"||ownText(node))&&effectiveOpacity(node)>0)return node;
+      const OPAQUE_COVER_ALPHA=0.85;
+      const nodeOpacity=s=>{const value=parseFloat(s.opacity);return Number.isFinite(value)?Math.max(0,Math.min(1,value)):1;};
+      const nodeAlpha=(node,s)=>{
+        if(s.visibility!=="visible")return 0;
+        if(s.backgroundImage!=="none"||ownText(node))return 1;
+        const bg=parseColor(s.backgroundColor);
+        return bg?Math.max(0,Math.min(1,bg.a)):0;
+      };
+      const paintedCover=hits=>{
+        const seen=new Set();
+        let totalAlpha=0,cover=null;
+        for(const hit of hits) {
+          if(same(hit))break;
+          if(seen.has(hit))continue;
+          let layerAlpha=0,layerCover=null;
+          for(let node=hit;node&&node.nodeType===1&&!node.contains(element);node=node.parentElement) {
+            const alreadySeen=seen.has(node);
+            seen.add(node);
+            const s=getComputedStyle(node),own=alreadySeen?0:nodeAlpha(node,s),prev=layerAlpha;
+            layerAlpha=(1-(1-layerAlpha)*(1-own))*nodeOpacity(s);
+            if(own>0&&(prev<OPAQUE_COVER_ALPHA||!layerCover))layerCover=node;
+            if(layerAlpha<=0)layerCover=null;
+          }
+          if(layerAlpha>0) {
+            const prevTotal=totalAlpha;
+            totalAlpha=1-(1-totalAlpha)*(1-layerAlpha);
+            if(layerCover&&(prevTotal<OPAQUE_COVER_ALPHA||!cover))cover=layerCover;
+          }
         }
-        return null;
+        return totalAlpha>=OPAQUE_COVER_ALPHA?cover:null;
       };
       const pts=[[visLeft+1,visTop+1],[(visLeft+visRight)/2,(visTop+visBottom)/2],[visRight-1,visBottom-1]];
-      const covers=pts.map(([x,y])=>{const hit=document.elementFromPoint(x,y);return hit&&!same(hit)?paintedCover(hit):null;});
+      const covers=pts.map(([x,y])=>paintedCover(document.elementsFromPoint(x,y)));
       if(covers.every(Boolean)){obscured=true;obscuredBy=name(covers[1]??covers[0]);}
     }
     return {index:element.dataset.baTab===undefined?null:Number(element.dataset.baTab),hostOwned,element:name(element),

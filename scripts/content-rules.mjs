@@ -47,24 +47,77 @@ export function licenseLineProblems(name,text) {
   return text.split("\n",5).some(line=>line.includes("SPDX-License-Identifier: GPL-3.0-only"))?[]:[`${name}: add an SPDX-License-Identifier line`];
 }
 
-function hasExternalUseHref(text) {
-  for(const [tag] of text.matchAll(/<\s*use\b[^>]*>/gi)) {
-    for(const match of tag.matchAll(/(?<![\w:-])(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))/gi)) {
-      const target=(match[1]??match[2]??match[3]??"").trim();
-      if(!target.startsWith("#"))return true;
+function findTagEnd(text,start) {
+  let quote="";
+  for(let i=start+1;i<text.length;i++) {
+    const ch=text[i];
+    if(quote){if(ch===quote)quote="";}
+    else if(ch==='"'||ch==="'")quote=ch;
+    else if(ch===">")return i;
+  }
+  return text.length;
+}
+
+function parseTagAttributes(body) {
+  const attrs=[];
+  let i=0;
+  while(i<body.length) {
+    while(i<body.length&&/[\s/]/.test(body[i]))i++;
+    if(i>=body.length)break;
+    const nameStart=i;
+    while(i<body.length&&!/[\s=/>"']/.test(body[i]))i++;
+    const name=body.slice(nameStart,i);
+    if(!name){i++;continue;}
+    while(i<body.length&&/\s/.test(body[i]))i++;
+    let value="";
+    if(body[i]==="=") {
+      i++;
+      while(i<body.length&&/\s/.test(body[i]))i++;
+      if(body[i]==='"'||body[i]==="'") {
+        const quote=body[i++];
+        const valStart=i;
+        while(i<body.length&&body[i]!==quote)i++;
+        value=body.slice(valStart,i);
+        if(i<body.length)i++;
+      } else {
+        const valStart=i;
+        while(i<body.length&&!/[\s>]/.test(body[i]))i++;
+        value=body.slice(valStart,i);
+        if(value.endsWith("/")&&i>=body.length)value=value.slice(0,-1);
+      }
     }
+    attrs.push([name.toLowerCase(),value]);
+  }
+  return attrs;
+}
+
+function hasExternalUseHref(text) {
+  const open=/<\s*use(?=[\s/>])/gi;
+  let match;
+  while((match=open.exec(text))!==null) {
+    const end=findTagEnd(text,match.index);
+    const body=text.slice(match.index+match[0].length,end);
+    for(const [name,value] of parseTagAttributes(body)) {
+      if((name==="href"||name==="xlink:href")&&!value.trim().startsWith("#"))return true;
+    }
+    open.lastIndex=Math.min(text.length,end+1);
   }
   return false;
 }
 
 function extractSvgSnippets(text) {
   const snippets=[];
-  let depth=0,start=-1;
-  for(const match of text.matchAll(/<\s*(\/?)\s*svg\b[^>]*>/gi)) {
-    const closing=match[1]==="/",selfClosing=!closing&&/\/\s*>$/.test(match[0]);
-    if(selfClosing){if(depth===0)snippets.push(match[0]);}
+  const tag=/<\s*(\/?)\s*svg(?=[\s/>])/gi;
+  let depth=0,start=-1,match;
+  while((match=tag.exec(text))!==null) {
+    const end=findTagEnd(text,match.index);
+    const rawEnd=end<text.length?end+1:text.length;
+    const raw=text.slice(match.index,rawEnd);
+    const closing=match[1]==="/",selfClosing=!closing&&/\/\s*>$/.test(raw);
+    if(selfClosing){if(depth===0)snippets.push(raw);}
     else if(!closing){if(depth===0)start=match.index;depth++;}
-    else if(depth>0){depth--;if(depth===0){snippets.push(text.slice(start,match.index+match[0].length));start=-1;}}
+    else if(depth>0){depth--;if(depth===0){snippets.push(text.slice(start,rawEnd));start=-1;}}
+    tag.lastIndex=rawEnd;
   }
   if(depth>0&&start>=0)snippets.push(text.slice(start));
   return snippets;
