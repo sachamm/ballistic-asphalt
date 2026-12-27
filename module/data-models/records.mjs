@@ -91,7 +91,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       // ObjectField casts malformed nonobjects to {}, which would imply legacy.
       tripMass:new AnyField({required:true,nullable:true,initial:()=>({})}),
       service: new SchemaField({...fundsFields(),minutes:count(),log:new ArrayField(new ObjectField()),salvaged:new ArrayField(new ObjectField()),replacements:new ArrayField(new ObjectField()),armorStock:new ArrayField(new ObjectField()),pitCrew:new ArrayField(new ObjectField())}),
-      turnState: state(), rocketFrameBent:flag(),
+      turnState: state(), amphibious: state(), rocketFrameBent:flag(),
       // Towing link state (attached trailer UUID, hitch DP/armor, jackknife count, loose trailer state; Compendium pp. 16-18, 58-59).
       tow: state(),
       sidecar: state(),

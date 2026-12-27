@@ -10,7 +10,7 @@ function towSpeed({system,items}) {
 }
 export function footSpeed(actor) {
   const speed=pedestrianSpeed(actor.system);
-  return speed>0&&towSpeed(actor)||(carriesPortableFlamethrower(actor.items.contents)?halvedPedestrianSpeed(speed):speed);
+  return speed>0&&actor.system.pedestrian?.pace!=="crawl"&&towSpeed(actor)||(carriesPortableFlamethrower(actor.items.contents)?halvedPedestrianSpeed(speed):speed);
 }
 export function footAllowance(actor,state) {
   const swimSpeed=towSpeed(actor);

@@ -1,17 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Compendium, second edition, pp. 36, 38, 72-73, 76-77 and 82.
-import {AIRCRAFT_WEAPONS,isHelicopterBody} from "./helicopters.mjs";
+import {AIRCRAFT_WEAPONS,HELICOPTER_PRESETS,isHelicopterBody} from "./helicopters.mjs";
 import {counterPoint} from "./geometry.mjs";
 import {finite} from "./validation.mjs";
 import {grenadeLanding} from "./grenades.mjs";
 
 export const isBomb=data=>["bomb","clusterBomb"].includes(data.kind);
 export const samThreshold=airborne=>airborne?AIRCRAFT_WEAPONS.sam.toHitAir:AIRCRAFT_WEAPONS.sam.toHitGround;
-export const BOMB_RACK=Object.freeze({
-  name:"External bomb rack (one space)",type:"component",img:"systems/ballistic-asphalt/assets/component.svg",
-  flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:82}}},
-  system:{kind:"bombRack",cost:100,weight:50,spaces:0,durability:{value:1,max:1}}
-});
+export const BOMB_RACK=HELICOPTER_PRESETS.bombRack;
 const active=items=>items.map(i=>i.system??i).filter(d=>d.location!=="cargo");
 export function bombLoad(body,items) {
   const fitted=active(items),racks=fitted.filter(d=>d.kind==="bombRack");

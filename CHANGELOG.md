@@ -20,6 +20,10 @@
   vehicle's speed. If a counter crosses an arc boundary, the defender gets
   the better movement modifier (#37).
 
+- Added amphibious hull controls and publication-aware boat and helicopter
+  fittings to design and campaign purchases. Diver sleds use the personal
+  equipment list (#27, #28).
+
 - The 1990 Compendium's tank gun for oversized vehicles, with its three special
   shells, and mines thrown straight at a vehicle by the mine thrower (p. 77;
   `#27`).

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
+import {footSpeed,footAllowance} from "../module/services/pedestrians.mjs";
 import {personalLoad} from "../module/rules/personal-equipment.mjs";
 import {rupture,TANK_PHASES} from "../module/rules/aquatic-gear.mjs";
 import {advanceWaterGear,aquaticPanel,waterGear} from "../module/services/aquatic-gear.mjs";
@@ -143,6 +144,34 @@ test("even a stopped sled needs the dry load check to walk ashore",async()=>{
   await position("dry");
   assert.equal(personalLoad(person.items.contents),6);
   await command("movePedestrian",person,{dx:-1,dy:0});
+});
+
+test("sled storage enforces three GE through the equipment command",async()=>{
+  const get=game.settings.get;
+  game.settings.get=(s,k)=>k===publicationSettingKey("catalog-from-hell-1992")||get(s,k);
+  await fit("diverSled");await position("surface");
+  const sled=person.items.at(-1);
+  const move=(item,packId=sled.id)=>command("movePersonalStorage",person,{itemId:item.id,packId});
+  await command("setupPersonal",person,{preset:"rifle"});
+  const rifle=person.items.at(-1);
+  await move(rifle);
+  await person.createEmbeddedDocuments("Item",["Clip","Spare"].map(name=>({type:"component",name,system:{personal:true,kind:"personalClip",ge:1}})));
+  const [clip,spare]=person.items.slice(-2);
+  await move(clip);
+  await assert.rejects(move(spare),/3 GE/);
+  assert.equal(rifle.system.storedIn,sled.id);
+  assert.match(await move(clip,""),/retrieved from the sled/);
+  await move(spare);
+});
+
+test("a prone crawler keeps crawl priority even with sled throttle",async()=>{
+  const get=game.settings.get;
+  game.settings.get=(s,k)=>k===publicationSettingKey("catalog-from-hell-1992")||get(s,k);
+  await fit("diverSled");await position("surface");
+  for(const speed of [5,10,15])await gear("throttle",{speed});
+  person.system.pedestrian={pace:"crawl",prone:true};
+  assert.equal(footSpeed(person),5);
+  assert.equal(footAllowance(person,{id:"pool",turn:1,phase:2}),0.25);
 });
 
 test("phase completion waits for the sled movement to be spent or declined",async()=>{

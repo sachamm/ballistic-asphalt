@@ -122,6 +122,28 @@ test("the vehicle equipment list holds every item, by kind and price, and leaves
   assert.equal(JSON.stringify(INSTALLABLE_PRESETS),before);
 });
 
+test("the sheet offers published fittings only to matching hosts",async()=>{
+  const p=driver("Mechanic"),a=vehicle("Fleet",p);
+  game.actors.push(p,a);
+  const choices=async()=>new Set((await sheetContext(a)).presets.map(option=>option.value));
+  assert.equal((await choices()).has("amphibiousConversion"),false);
+  allowAll();
+  const land=await choices();
+  assert.ok(land.has("amphibiousConversion")&&land.has("sam"));
+  assert.ok(!land.has("diverSled")&&!land.has("bombRack")&&!land.has("sonar"));
+  Object.assign(a.system.design,{body:"speedboat",plant:"boatMedium",wheels:0});
+  const boat=await choices();
+  assert.ok(boat.has("torpedoDecoy")&&boat.has("standardTorpedo")&&boat.has("underwaterLaser"));
+  assert.ok(!boat.has("oars")&&!boat.has("bomb"));
+  Object.assign(a.system.design,{body:"watercraftHeavy",plant:"boatMini"});
+  const personalCraft=await choices();
+  assert.ok(!personalCraft.has("sonar")&&!personalCraft.has("miniTorpedo")&&!personalCraft.has("bilgePump"));
+  Object.assign(a.system.design,{body:"heliStandard",plant:"heliStandard"});
+  const heli=await choices();
+  assert.ok(heli.has("bombRack")&&heli.has("bombBay")&&heli.has("clusterBomb"));
+  assert.ok(!heli.has("seaAnchor"));
+});
+
 test("the personal equipment and tripod lists hold every item, by kind and loaded price",async()=>{
   const p=driver("Walker");Object.assign(p.system,{pedestrian:{prone:false,speed:null},campaign:{log:[],skills:[],skillPoints:[]},...p.system});game.actors.push(p);allowAll();
   const before=JSON.stringify([PERSONAL_PRESETS,PRESETS]),context=await sheetContext(p);

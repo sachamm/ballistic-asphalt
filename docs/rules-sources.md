@@ -16686,6 +16686,39 @@ any; a player cannot change it after the first build.
 Rules: `module/rules/work-crew.mjs`, `burned-wreck.mjs`, `maintenance.mjs`, `inventory-sale.mjs`. Tests:
 `tests/classic-refit-gaps.test.mjs`. No live Foundry check was made; the steps are on #186.
 
+## Amphibious handling and craft equipment (#28, #27)
+
+Checked the rendered Compendium second edition pp. 23–27, 65–68,
+72–74, 76–78, 81–82 and 87. Additional equipment comes from the
+2039 Update p. 9 and Catalog from Hell pp. 25–26, 129 and 142.
+
+An amphibious conversion keeps the vehicle's chassis, plant and mass.
+Extend the hull over five phases. Use the same interval to retract it,
+a timing choice where p. 87 specifies only extension. The player declares
+the shoreline transition. In the water use dinghy movement, stern-first
+turn geometry, base HC 1 and boat power factors, including the gas-engine
+speed factor. Use normal boat sea-state and flooding checks. A grasshopper
+uses flight performance in the air. Its deployed hull resumes water
+handling when it lands only if the fitted conversion still works. Apply Boat Pilot while afloat and the original
+vehicle skill on retraction. Limit travel to the new mode's maximum
+speed. Losing the hull restores land handling at the phase boundary.
+Allow immediate retraction for shore service between encounters. Removing the conversion requires retracting it.
+
+Vehicle design and campaign purchases use the same catalogue filters.
+Following the hull-only accessories on pp. 67–68 and the separate
+personal watercraft rules on p. 68, keep the existing boat-hull limits
+on naval launches and tuning. Preserve previously installed accessories
+on built personal watercraft in the mass, space and cost totals without
+authorizing a new installation or opening boat-only controls.
+A decoy requires Compendium boats and the 2039 Update. The fixed
+positions are aft for decoys and underneath for bombs. The underwater
+laser entry includes the tuning cost. The personal list owns sled purchases.
+These additions use normal salvage and installation. Where the service
+table has no repair classification, a damaged component still requires
+GM adjudication. Carrying a stretcher, raft, winch or cargo parachute
+records its price, mass and capacity use. Rescue and cargo operations
+remain table decisions.
+
 ## Classic race, chase and Luck gaps, December 26, 2026 (Issue #37)
 
 Read from the page images of Classic (2014), closing `character.catchall-luck`, `scenario.race-course-completion` and

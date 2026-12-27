@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {workingWaterHull} from "./amphibious.mjs";
+import {waterPerformance} from "../rules/amphibious.mjs";
 // Helicopters and grasshoppers in play (issue #28 Track C; Compendium 1990 pp. 11-12, 26-27, 38, 41, 72-74).
 import {
   HELICOPTER_ACCESSORIES, HELICOPTER_BODIES, HELICOPTER_MAX_REVERSE_SPEED, HELICOPTER_SKID_DP, GRASSHOPPER_SPEC,
@@ -235,7 +237,10 @@ function groundedOutcome(actor, handling, {designFor, faultedPerformance} = {}) 
   const patch = {"system.speed": 0};
   let nextHandling = handling;
   if (actor.system.design?.grasshopper && designFor) {
-    const stats = designFor(actor);
+    const water = workingWaterHull(actor);
+    if (actor.system.amphibious?.water && !water)
+      patch["system.amphibious"] = {water:false,pending:null,due:null};
+    const stats = water ? waterPerformance(designFor(actor)) : designFor(actor);
     const basePerf = faultedPerformance ? faultedPerformance(actor, stats) : stats;
     const hc = stats.handlingClass - (actor.system.turnState?.driverPenalty ?? 0);
     patch["system.acceleration"] = basePerf.acceleration;
@@ -470,7 +475,7 @@ export async function helicopterAction(actor, action, payload, state, user, deps
       if (next.altitude > 0.5 + 1e-9) throw new Error("Descend to 1/2\" altitude or lower before landing.");
       if (Math.abs(nextSpeed) > 10) throw new Error("Slow to 10 mph or less before landing.");
       const onWater = Boolean(payload.onWater);
-      if (onWater && !design.pontoons && !isWaterBody(body) && !isHoverBody(body)) throw new Error("Landing on water requires pontoons or an amphibious hull.");
+      if (onWater && !workingWaterHull(actor) && !design.pontoons && !isWaterBody(body) && !isHoverBody(body)) throw new Error("Landing on water requires pontoons or an amphibious hull.");
       let bellyNote = "";
       if (design.retractableLandingGear && next.gearState !== "extended") {
         const ctrl = await resolveHeliControl({actor, speed: Math.abs(nextSpeed), handling: nextHandling, difficulty: 3, skill, roll: deps.roll, heli: next});

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {requireCraftFit} from "../rules/craft-equipment.mjs";
 import {electronicsPower,reserveItem} from "../rules/laser-reserve.mjs";
 import {reflectiveMetal} from "../rules/metal-finish.mjs";
 import {counterChoiceBlocker,encounterCandidates,encounterSceneBlocker,gmViewBlocker} from "../rules/counter-choice.mjs";
@@ -159,7 +160,9 @@ import {isHeavyRotary,heavyRotaryFireHazard} from "../rules/heavy-rotary.mjs";
 import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
 import {tipBed,tipperEndTurn,placeTipperObstacle} from "./tipping-bed.mjs";
 import {BOAT_ACTIONS,boatAction,boatEndTurn,recordBoatMove,preserveBoatState,boatAccelerationRefusal,seaStateFireModifier,seaStateManeuverModifier} from "./boats.mjs";
-import {isWaterBody,isBoatHull} from "../rules/boats.mjs";
+import {afloat,sailingBody,waterPerformance,waterSpeed} from "../rules/amphibious.mjs";
+import {startHullChange,finishHullChange} from "./amphibious.mjs";
+import {isWaterBody,isBoatHull,isWatercraftFrame} from "../rules/boats.mjs";
 import {DECOY_KIND,launchDecoy} from "../rules/torpedo-decoy.mjs";
 import {HOVER_ACTIONS,hoverAction,hoverEndTurn,preserveHoverState,hoverAccelerationRefusal,hoverManeuverModifier,hoverHandlingPenalty} from "./hovercraft.mjs";
 import {isHoverBody} from "../rules/hovercraft.mjs";
@@ -356,8 +359,8 @@ function requireWeaponPower(actor,data) {
   if(refusal)throw new Error(refusal[0]);
 }
 const tireOptions=actor=>({family:vehicleFamily(actor.system.design.body),activeSuspension:installedWorking(actor.items.contents,"activeSuspension"),plasticCore:tireFact(actor.system.design,spec=>spec.tire===PLASTIC_CORE)});
-const driverAbility=(actor,person)=>drivingAbility(actor.system.design,person.system);
-const wheelDisabled=actor=>actor.system.rocketFrameBent||!(isAirCapable(actor.system.design)&&actor.system.turnState?.heli?.airborne)&&tireCondition(actor.system.tires,tireOptions(actor)).immobilized;
+const driverAbility=(actor,person,water=afloat(actor.system))=>drivingAbility(water?{body:"dinghy"}:actor.system.design,person.system);
+const wheelDisabled=actor=>actor.system.rocketFrameBent||!afloat(actor.system)&&!(isAirCapable(actor.system.design)&&actor.system.turnState?.heli?.airborne)&&tireCondition(actor.system.tires,tireOptions(actor)).immobilized;
 const escape = value => foundry.utils.escapeHTML(String(value));
 const primaryGM = () => game.users.activeGM?.id === game.user.id;
 const ruleDocuments=actor=>{const seen=new Set((actor.system.crew??[]).map(member=>member.actorId));const scId=actor.system.design?.sidecar&&actor.system.sidecar?.attached!==false?actor.system.sidecar?.passengerId:"";const ids=[...seen,...(scId&&!seen.has(scId)?[scId]:[])];return [actor,...(actor.items?.contents??[]),...ids.flatMap(id=>{const person=game.actors.get(id);return person?[person,...person.items.contents]:[];})];};
@@ -405,6 +408,8 @@ export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidec
     bedBoxMetal: hasBox ? Object.fromEntries(FACINGS.map(face => [face, boxArmor[face]?.metalMax ?? 0])) : {},
     sidecarPassenger: hasSidecar && Boolean(sc.passengerId),
     mountedSpaces: built ? weaponSpacesByFacing(actor.items.contents) : {},
+    mountedWatercraftGear: built && isWatercraftFrame(actor.system.design.body)
+      ? actor.items.contents.filter(item=>item.system.location!=="cargo").map(item=>({id:item.id,kind:item.system.kind,quantity:item.system.quantity??1})) : [],
     mountedAero: built ? aeroCounts(actor.items.contents) : {},
     mountedCutterRamplate: built && cutterWithRamplate(actor.items.contents),
     sidecarAttached: sidecarAttached ?? (hasSidecar && sc.attached !== false),
@@ -496,7 +501,7 @@ function crewActor(actor, id, role, {driving=false}={}) {
 // movement can turn it without a recorded move); `fallback` is used only
 // when the vehicle has no active counter.
 function headingOfTravel(actor,fallback,token=encounterCounters(actor,encounter())[0]) {
-  if(isHoverBody(actor?.system?.design?.body)&&Number.isFinite(actor.system.turnState?.hover?.vectorHeading))return travelHeadingOf({rotation:actor.system.turnState.hover.vectorHeading},actor.system.speed);
+  if(isHoverBody(sailingBody(actor?.system))&&Number.isFinite(actor.system.turnState?.hover?.vectorHeading))return travelHeadingOf({rotation:actor.system.turnState.hover.vectorHeading},actor.system.speed);
   const rotation=token?.toObject?.(true)?.rotation??token?.rotation??fallback;
   return rotation===undefined?0:travelHeadingOf({rotation},actor.system.speed);
 }
@@ -545,7 +550,7 @@ function prepareSpeedChange(actor,payload,state) {
   if(!pushing&&Math.abs(payload.speed)>Math.abs(actor.system.speed)&&(!installedWorking(actor.items.contents,"plant")||motiveSupply(actor.system,actor.items.contents)<=0||actor.system.ignition?.running===false))throw new Error("Acceleration requires a running operational power unit with fuel remaining.");
   if(!pushing&&Math.abs(payload.speed)>Math.abs(actor.system.speed)&&engineAccelerationRefusal(actor.items.contents))throw new Error(engineAccelerationRefusal(actor.items.contents));
   if(!pushing&&Math.abs(payload.speed)>Math.abs(actor.system.speed)&&boatAccelerationRefusal(actor.system))throw new Error(boatAccelerationRefusal(actor.system));
-  if(!pushing&&Math.abs(payload.speed)>Math.abs(actor.system.speed)&&hoverAccelerationRefusal(actor.system))throw new Error(hoverAccelerationRefusal(actor.system));
+  if(!pushing&&Math.abs(payload.speed)>Math.abs(actor.system.speed)&&!afloat(actor.system)&&hoverAccelerationRefusal(actor.system))throw new Error(hoverAccelerationRefusal(actor.system));
   const heliRefusal=heliSpeedRefusal(actor,controller,payload.speed);
   if(heliRefusal)throw new Error(heliRefusal);
   const climbDeductions=heliRecomputeClimbForSpeed(actor,payload.speed,state,{turnKey,spent:local.spent});
@@ -563,12 +568,12 @@ function prepareSpeedChange(actor,payload,state) {
     throw new Error(`A vehicle towing a trailer cannot reverse faster than ${TOWING_REVERSE_LIMIT} mph.`);
   }
   // Heavy-duty brakes move every step of the braking table 5 mph later (Compendium 1990 p. 89).
-  const speed=changeSpeed({speed:actor.system.speed,target:payload.speed,acceleration:pushing?CYCLE_PUSH_SPEED:limits.acceleration,topSpeed:pushing?CYCLE_PUSH_SPEED*5:strain.push?payload.speed:limits.topSpeed,changed:local.speedChangedTurn===turnKey(state),stoppedTurn:local.stoppedTurn,previousDirection:local.lastDirection??1,brakeShift:heavyBrakesFitted(actor.items.contents)?HEAVY_BRAKES_SHIFT:0});
+  const speed=(afloat(actor.system)?waterSpeed:changeSpeed)({speed:actor.system.speed,target:payload.speed,acceleration:pushing?CYCLE_PUSH_SPEED:limits.acceleration,topSpeed:pushing?CYCLE_PUSH_SPEED*5:strain.push?payload.speed:limits.topSpeed,changed:local.speedChangedTurn===turnKey(state),stoppedTurn:local.stoppedTurn,previousDirection:local.lastDirection??1,brakeShift:heavyBrakesFitted(actor.items.contents)?HEAVY_BRAKES_SHIFT:0});
   if(!pushing&&Number.isFinite(woodsCap)&&Math.abs(payload.speed)>woodsCap&&Math.abs(payload.speed)>Math.abs(actor.system.speed)) {
     throw new Error(`Dense wet woods cap vehicle speed at ${woodsCap} mph.`);
   }
   // Classic pp. 8, 24: braking over D3 is a maneuver over D3, refused in water.
-  if(speed.difficulty>WATER_MANEUVER_CAP&&!isWaterBody(actor.system.design?.body)) {
+  if(speed.difficulty>WATER_MANEUVER_CAP&&!isWaterBody(sailingBody(actor.system))) {
     const token=encounterCounter(actor),water=token?vehicleWater(token,{tokenPose}):[];
     if(water.length)throw new Error(waterManeuverRefusal(water.map(region=>region.name),"braking",speed.difficulty));
   }
@@ -1825,7 +1830,7 @@ function ownMovementInputs(actor,state) {
   if(!savedLocal||typeof savedLocal!=="object"||Array.isArray(savedLocal))throw new MovementDataRejection();
   const local=savedLocal.phase===phaseKey(state)?savedLocal:{...savedLocal,phase:phaseKey(state),spent:0,maneuvered:false,maneuver:0};
   const driver=vehicleDriver(actor,state),towingTrailer=coupledTrailerActor(actor);
-  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,reversed:Boolean(actor.system.design.reversed),slick:wheelSpecs(actor.system.design).some(spec=>spec.slick),towing:Boolean(towingTrailer),trailerReady:Boolean(towingTrailer&&workingFoils(towingTrailer.system.design.body,towingTrailer.items.contents)),hitchArmor:towingTrailer?(actor.system.tow?.hitchArmor??actor.system.design?.hitchArmor??0):0,fifthWheelGuard:towingTrailer?(actor.system.tow?.fifthWheelGuard??actor.system.design?.fifthWheelGuard??0):0,local,conditions:chainedConditions(actor),items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:drivingByComputer(actor,state)||Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:driverBlind(actor,state,driver),substituteRefusal:driver?substituteManeuverRefusal(actor.system,driver.system,state):null,substituteDifficulty:substituteDifficulty(actor.system,true),wheelDisabled:wheelDisabled(actor),reflexes:orderStanding(actor,state).reflexes});
+  return copyMovementData({speed:actor.system.speed,body:sailingBody(actor.system),reversed:Boolean(actor.system.design.reversed),slick:!afloat(actor.system)&&wheelSpecs(actor.system.design).some(spec=>spec.slick),towing:Boolean(towingTrailer),trailerReady:Boolean(towingTrailer&&workingFoils(towingTrailer.system.design.body,towingTrailer.items.contents)),hitchArmor:towingTrailer?(actor.system.tow?.hitchArmor??actor.system.design?.hitchArmor??0):0,fifthWheelGuard:towingTrailer?(actor.system.tow?.fifthWheelGuard??actor.system.design?.fifthWheelGuard??0):0,local,conditions:chainedConditions(actor),items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:drivingByComputer(actor,state)||Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:driverBlind(actor,state,driver),substituteRefusal:driver?substituteManeuverRefusal(actor.system,driver.system,state):null,substituteDifficulty:substituteDifficulty(actor.system,true),wheelDisabled:wheelDisabled(actor),reflexes:orderStanding(actor,state).reflexes});
 }
 function verifyOwnMovement(actor,readSet) {
   for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
@@ -1893,7 +1898,7 @@ function encounterCounter(actor) {
 // Names of the water Regions the token's saved counter is in, for sheet notes;
 // unreadable scenes give none (the services check again on each command).
 export function vehicleWaterNames(token) {
-  if(isWaterBody(token?.actor?.system?.design?.body))return [];
+  if(isWaterBody(sailingBody(token?.actor?.system)))return [];
   try{return token?vehicleWater(token,{tokenPose}).map(region=>region.name):[];}catch{return [];}
 }
 // The takeoff form's default angle: the ramp marker under the counter's
@@ -3183,6 +3188,10 @@ async function resolveQueueHead(state,summaries,context=()=>({}),{contact=false}
 async function buildVehicle(actor,state) {
   if (state.active) throw new Error("Update the design between encounters.");
   // A first build with a combustion engine needs its publication allowed; a built vehicle keeps working (#27, #28).
+  if(!actor.system.initialized) {
+    const allowed=worldPublications();
+    for(const item of actor.items.contents)if(item.system.location!=="cargo")requireCraftFit(item,actor.system.design,allowed);
+  }
   if(!actor.system.initialized&&isGasEngine(actor.system.design.plant)) {
     requireAllowedSource("A combustion engine",GAS_SOURCE,worldPublications());
     for(const mod of actor.system.design.engineMods??[])if(engineModSource(mod))requireAllowedSource(ENGINE_MOD_NAMES[mod],engineModSource(mod),worldPublications());
@@ -3235,8 +3244,8 @@ async function buildVehicle(actor,state) {
   for (const face of bodyFacings(actor.system.design.body)) {armor[face]??={value:0,max:0,metal:0,metalMax:0};armor[face].value=fresh?armor[face].max:Math.min(armor[face].value,armor[face].max);armor[face].metal=fresh?armor[face].metalMax:Math.min(armor[face].metal,armor[face].metalMax);}
   const corners = wheelPositions(actor.system.design,stats.wheels);
   const tires=corners.map((corner,i)=>({label:`Tire ${i+1}`,corner,value:fresh?stats.wheelProfiles[i].dp:Math.min(actor.system.tires[i]?.value??0,stats.wheelProfiles[i].dp),max:stats.wheelProfiles[i].dp,missing:fresh?false:(actor.system.tires[i]?.missing??!actor.system.tires[i]),wheelLost:fresh?false:(actor.system.tires[i]?.wheelLost??false)}));
-  const basePerf=faultedPerformance(actor,stats),heliPerf=fresh?{acceleration:basePerf.acceleration,topSpeed:basePerf.topSpeed,handlingClass:null}:heliEffectivePerformance(actor.system,stats,basePerf);
-  const handlingClass=actor.system.rocketFrameBent?-6:heliPerf.handlingClass!==null?heliPerf.handlingClass:stats.handlingClass-tireCondition(tires,tireOptions(actor)).penalty-(fresh?0:hoverHandlingPenalty(actor.system))+(fresh?0:heliHandlingBonus(actor.system))+terrainHandling(actor.system.design,actor.system.conditions);
+  const basePerf=faultedPerformance(actor,afloat(actor.system)?waterPerformance(stats):stats),heliPerf=fresh?{acceleration:basePerf.acceleration,topSpeed:basePerf.topSpeed,handlingClass:null}:heliEffectivePerformance(actor.system,stats,basePerf);
+  const handlingClass=actor.system.rocketFrameBent?-6:afloat(actor.system)?1:heliPerf.handlingClass!==null?heliPerf.handlingClass:stats.handlingClass-tireCondition(tires,tireOptions(actor)).penalty-(fresh?0:hoverHandlingPenalty(actor.system))+(fresh?0:heliHandlingBonus(actor.system))+terrainHandling(actor.system.design,actor.system.conditions);
   await actor.update({"system.originalGear":originalGear(actor.items.contents,actor.system.originalGear),"system.originalConstruction":original,"system.originalWeapons":actor.system.originalWeapons?.recorded?clone(actor.system.originalWeapons):weaponPlan(actor.items.contents,{legacy:!fresh}),"system.originalMagazines":actor.system.originalMagazines?.recorded?clone(actor.system.originalMagazines):magazinePlan(actor.items.contents,{legacy:!fresh}),"system.originalAccessories":actor.system.originalAccessories?.recorded?clone(actor.system.originalAccessories):accessoryPlan(actor.items.contents,{legacy:!fresh,design:actor.system.design}),"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(actor.items.contents,"activeSuspension")});
   const sidecarFresh = fresh || !actor.system.sidecar?.frame;
   const builtSidecarArmor = Object.fromEntries(FACINGS.map(face => {
@@ -3303,14 +3312,13 @@ async function buildVehicle(actor,state) {
 // Acceleration and top speed after cargo weight changes, during an encounter too.
 async function refreshCargoWeight(actor) {
   if(!actor.system.initialized)return;
-  const {acceleration,topSpeed}=faultedPerformance(actor,keelPerformance(actor.system,designFor(actor)));
+  const {acceleration,topSpeed}=faultedPerformance(actor,afloat(actor.system)?waterPerformance(designFor(actor)):keelPerformance(actor.system,designFor(actor)));
   await actor.update({"system.acceleration":acceleration,"system.topSpeed":topSpeed});
 }
-async function refreshInstalledPerformance(actor) {
-  if(!actor.system.initialized)return;
-  const items=operationalItems(actor),driverPenalty=actor.system.turnState?.driverPenalty??0;
-  const stats=keelPerformance(actor.system,designFor(actor)),basePerf=faultedPerformance(actor,stats),heliPerf=heliEffectivePerformance(actor.system,stats,basePerf);
-  let handlingClass=actor.system.rocketFrameBent?-6:heliPerf.handlingClass!==null?heliPerf.handlingClass-driverPenalty:stats.handlingClass-driverPenalty-tireCondition(actor.system.tires,tireOptions(actor)).penalty-hoverHandlingPenalty(actor.system)+heliHandlingBonus(actor.system)+terrainHandling(actor.system.design,actor.system.conditions);
+function installedPerformancePatch(actor,water=afloat(actor.system),driver=null) {
+  const items=operationalItems(actor),driverPenalty=driver?driverAbility(actor,driver,water).penalty:actor.system.turnState?.driverPenalty??0;
+  const stats=water?waterPerformance(designFor(actor)):keelPerformance(actor.system,designFor(actor)),basePerf=faultedPerformance(actor,stats),heliPerf=heliEffectivePerformance(actor.system,stats,basePerf);
+  let handlingClass=actor.system.rocketFrameBent?-6:water?stats.handlingClass-driverPenalty:heliPerf.handlingClass!==null?heliPerf.handlingClass-driverPenalty:stats.handlingClass-driverPenalty-tireCondition(actor.system.tires,tireOptions(actor)).penalty-hoverHandlingPenalty(actor.system)+heliHandlingBonus(actor.system)+terrainHandling(actor.system.design,actor.system.conditions);
   // Compendium 1990 p. 17: a coupled trailer with all tires lost on one side keeps towing HC at -3 until detached.
   const coupled=coupledTrailerActor(actor);
   if(coupled) {
@@ -3318,7 +3326,11 @@ async function refreshInstalledPerformance(actor) {
     const intact=side=>(coupled.system.tires??[]).filter(t=>sideOf(t)===side&&t.value>0&&!t.missing&&!t.wheelLost).length;
     if(intact("left")===0||intact("right")===0)handlingClass=Math.min(handlingClass,-3);
   }
-  await actor.update({"system.acceleration":heliPerf.acceleration,"system.topSpeed":heliPerf.topSpeed,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.turnState.driverPenalty":driverPenalty,"system.equipmentHandling":equipmentHandling(items,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(items,"activeSuspension")});
+  return {"system.acceleration":heliPerf.acceleration,"system.topSpeed":heliPerf.topSpeed,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.turnState.driverPenalty":driverPenalty,"system.equipmentHandling":equipmentHandling(items,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(items,"activeSuspension")};
+}
+async function refreshInstalledPerformance(actor) {
+  if(!actor.system.initialized)return;
+  await actor.update(installedPerformancePatch(actor));
   // A surge capacitor put in or taken out moves the plant's damage points with it (Compendium 1990 p. 51).
   const plant=actor.items.find(item=>item.system.kind==="plant"&&item.system.location!=="cargo"),fitted=gasEngineOf(actor.items.contents)?0:capacitorsFitted(actor.items.contents);
   if(plant&&fitted!==capacitorsCounted(plant)){const change=plantDpChange(plant,fitted);await plant.update({"system.durability.max":change.max,"system.durability.value":change.value,"system.capacitor.fitted":change.fitted});}
@@ -3798,7 +3810,7 @@ async function advancePhase(user,payload) {
     const airborneCraft=isAirCapable(actor.system.design)&&Boolean(actor.system.turnState?.heli?.airborne);
     if(wheelDisabled(actor)&&!isTrailer&&!airborneCraft)update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
     // A spinning or rolling vehicle loses its 20 mph a turn instead, whoever is at the controls.
-    else if(!isTrailer&&!isHoverBody(actor.system.design?.body)&&!isHelicopterBody(actor.system.design?.body)&&!airborneCraft&&!["spin","roll"].includes(actor.system.turnState.crash?.kind)&&((!drivingByComputer(actor,state)&&(!driver || driver.system.health.value<2 || substituteCoasts(actor.system,driver.system,state))) || (engineOut&&!riderPush) || reverseCoasts(actor))) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
+    else if(!isTrailer&&!isHoverBody(sailingBody(actor?.system))&&!isHelicopterBody(actor.system.design?.body)&&!airborneCraft&&!["spin","roll"].includes(actor.system.turnState.crash?.kind)&&((!drivingByComputer(actor,state)&&(!driver || driver.system.health.value<2 || substituteCoasts(actor.system,driver.system,state))) || (engineOut&&!riderPush) || reverseCoasts(actor))) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     // Classic pp. 15-16: a vehicle in flight cannot decelerate; it keeps its
     // takeoff speed until the GM resolves the landing. A falling one keeps its speed until the impact.
     // An engine fault's forced slowing, and its own item change, go into the same update (#28).
@@ -3820,7 +3832,7 @@ async function advancePhase(user,payload) {
     // Boats and personal watercraft turn-end flooding, bilge pumps, anchors, hydrofoils and weighted keel (#28 Track C).
     summaries.push(...await boatEndTurn(actor,state,update,{roll,designFor}));
     // Hovercraft turn-end plenum skid, fan loss, spinout and natural coasting deceleration (#28 Track C).
-    summaries.push(...hoverEndTurn(actor,state,update,{turnKey,engineOut,driverOut:!driver||driver.system.health.value<2}));
+    if(!afloat(actor.system))summaries.push(...hoverEndTurn(actor,state,update,{turnKey,engineOut,driverOut:!driver||driver.system.health.value<2}));
     // Helicopters and grasshoppers turn-end takeoff, landing gear, bomb bay, autorotation, pontoon sink and rotor checks (#28 Track C).
     summaries.push(...await heliEndTurn(actor,state,update,{roll,engineOut,driverOut:!driver||driver.system.health.value<2,driver,designFor,faultedPerformance}));
     if(offGround(actor.system.turnState))delete update["system.speed"];
@@ -3909,6 +3921,16 @@ async function advancePhase(user,payload) {
   }
   const previousTurn=state.turn;
   Object.assign(state,nextPhase(state),{movementStarted:false,cycleBladePasses:[],explosionReminders:{},explosionPending:{}});
+  for(const craft of closingActors) {
+    if(craft.type!=="vehicle"||!(craft.system.amphibious?.pending||craft.system.amphibious?.water))continue;
+    try {
+      const message=await finishHullChange(craft,state,(actor,water)=>installedPerformancePatch(actor,water,vehicleDriver(actor,state)));
+      if(message)summaries.push(message);
+    } catch(error) {
+      gmNotice(craft.name+" ["+craft.uuid+"]: "+failureText(error)+".");
+      summaries.push(craft.name+" needs a GM check of its hull change.");
+    }
+  }
   for(const [vehicle,until] of Object.entries(state.collapseTraps??{})){
     if(until<=phaseStamp(state))delete state.collapseTraps[vehicle];
   }
@@ -4255,6 +4277,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="damageHitch"){requireGM(user);return damageHitch(actor,payload,encounter(),user,{requireGM,owned,travelHeading:a=>headingOfTravel(a),roll,damageVehicle,refreshPerformance:refreshInstalledPerformance});}
   if(RIG_ACTIONS.includes(action))return rigAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,crewActor,barredPassenger,turnKey,travelHeading:a=>headingOfTravel(a),roll,damageVehicle,designFor,encounterCounter,tokenPose,updatePose,refreshPerformance:refreshInstalledPerformance});
   if(BOAT_ACTIONS.includes(action))return boatAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,turnKey,crewActor,barredPassenger,roll,saveEncounter,rejectionText,designFor});
+  if(action==="changeHull")return startHullChange(actor,encounter(),user,{owned,requireEncounter,hasController,installedPerformancePatch});
+  if(HOVER_ACTIONS.includes(action)&&afloat(actor.system))throw new Error("Retract the amphibious hull first.");
   if(HOVER_ACTIONS.includes(action))return hoverAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,turnKey,crewActor,roll,counter:veh=>encounterCounters(veh,encounter())[0]??encounterCounter(veh),pilotSkill:(veh,person)=>driverAbility(veh,person).skill,motiveCheck:veh=>{if(!installedWorking(veh.items.contents,"plant")||motiveSupply(veh.system,veh.items.contents)<=0||veh.system.ignition?.running===false)return "Acceleration requires a running operational power unit with fuel remaining.";return engineAccelerationRefusal(veh.items.contents)||"";}});
   if(HELICOPTER_ACTIONS.includes(action))return helicopterAction(actor,action,payload,encounter(),user,{owned,requireGM,requireEncounter,turnKey,crewActor,controllerId,substituteSpeedRefusal,barredPassenger,spent:(veh,st)=>localState(veh,st).spent,designFor,faultedPerformance,roll,motiveCheck:veh=>{if(!installedWorking(veh.items.contents,"plant")||motiveSupply(veh.system,veh.items.contents)<=0||veh.system.ignition?.running===false)return "This flight action requires a running operational power unit with fuel remaining.";return engineAccelerationRefusal(veh.items.contents)||"";}});
   if(action==="detectHazard"){requireGM(user);return detectHazard(actor,payload,encounter());}
@@ -4482,6 +4506,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(state.active)throw new Error("Install equipment between encounters.");
     if(!mayAddEquipment(actor,user))throw new Error(ADD_AFTER_BUILD);
     const preset=requireAllowedPreset(INSTALLABLE_PRESETS[choice(payload.preset,Object.keys(INSTALLABLE_PRESETS),"equipment preset")],worldPublications());
+    requireCraftFit(preset,actor.system.design,worldPublications());
     if(reserveItem(preset)){
       const {body,plant}=actor.system.design;
       if(isCarTrailer(body)||isSemiTrailer(body))throw new Error("A trailer cannot fit an electric laser reserve.");
@@ -4797,7 +4822,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="move") {
     const {token,geometry,local:moveLocal,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet,special,skid,difficulty,ground,bank,spent,tokenPatch,path,airborne,travel,pushing=[],sliding}=await prepareVehicleMove(actor,payload,user,state);
     // A vehicle turning into its skid is still travelling along it, not the way it faces.
-    const travelling=skid?skid.travelHeading:isHoverBody(actor.system.design?.body)&&Number.isFinite(moveLocal.hover?.vectorHeading)?travelHeadingOf({rotation:moveLocal.hover.vectorHeading},actor.system.speed):travelHeadingOf(geometry.pose,actor.system.speed);
+    const travelling=skid?skid.travelHeading:isHoverBody(sailingBody(actor?.system))&&Number.isFinite(moveLocal.hover?.vectorHeading)?travelHeadingOf({rotation:moveLocal.hover.vectorHeading},actor.system.speed):travelHeadingOf(geometry.pose,actor.system.speed);
     // A banked-turn Region under the counter's centre as the maneuver began (#12).
     const names=bank?.regions.map(region=>region.name).join(", ");
     const bankNote=!bank?"":bank.conflict?`banked Regions ${names} under the vehicle are marked differently, so the bank set by hand (${BANKS[roadConditions(actor.system.conditions).bank]}) was used; the GM rules on it`:`banked turn ${names}: ${BANKS[bank.bank]}`;
@@ -4810,8 +4835,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // A flight is flown by the counter it took off with.
     requireFlightCounter(actor,token);
     const heliAirborne=isAirCapable(actor.system.design)&&Boolean(moveLocal.heli?.airborne);
-    const seaDifficulty=difficulty>0&&!heliAirborne?seaStateManeuverModifier(actor,state):0,hoverMod=difficulty>0?hoverManeuverModifier(actor):0,heliMod=difficulty>0?heliManeuverModifier(actor):0,effectiveDifficulty=Math.max(0,difficulty+seaDifficulty+hoverMod+heliMod);
-    const nextTurnState={...moveLocal,...spent,heading:skid?skid.travelHeading:geometry.pose.rotation,...(skid?{special:null,specialAimBlocked:false,lastDirection:1}:{}),maneuver:Math.max(moveLocal.maneuver??0,effectiveDifficulty),trace:[...(moveLocal.trace??[]),...path],...(airborne?{airborne}:{}),...(isWaterBody(actor.system.design?.body)&&!heliAirborne?{boat:recordBoatMove(moveLocal.boat,{kind:payload.kind,distance:payload.kind==="pivot"?0:Number(payload.distance??1),reverse:actor.system.speed<0,angle:Number(payload.angle??0),drift:Number(payload.drift??0)})}:{}),...(substituteOf(actor.system)&&payload.kind!=="straight"?{controlsUsed:controlsUsedMark(actor.system,state)}:{})};
+    const seaDifficulty=difficulty>0&&!heliAirborne?seaStateManeuverModifier(actor,state):0,hoverMod=difficulty>0&&!afloat(actor.system)?hoverManeuverModifier(actor):0,heliMod=difficulty>0?heliManeuverModifier(actor):0,effectiveDifficulty=Math.max(0,difficulty+seaDifficulty+hoverMod+heliMod);
+    const nextTurnState={...moveLocal,...spent,heading:skid?skid.travelHeading:geometry.pose.rotation,...(skid?{special:null,specialAimBlocked:false,lastDirection:1}:{}),maneuver:Math.max(moveLocal.maneuver??0,effectiveDifficulty),trace:[...(moveLocal.trace??[]),...path],...(airborne?{airborne}:{}),...(isWaterBody(sailingBody(actor.system))&&!heliAirborne?{boat:recordBoatMove(moveLocal.boat,{kind:payload.kind,distance:payload.kind==="pivot"?0:Number(payload.distance??1),reverse:actor.system.speed<0,angle:Number(payload.angle??0),drift:Number(payload.drift??0)})}:{}),...(substituteOf(actor.system)&&payload.kind!=="straight"?{controlsUsed:controlsUsedMark(actor.system,state)}:{})};
     if(airborne) {
       // Flight progress and the counter must agree: each write is confirmed,
       // and a counter that does not move restores the previous progress.

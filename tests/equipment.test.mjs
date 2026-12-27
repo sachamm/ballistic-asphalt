@@ -51,7 +51,7 @@ test("equipment search combines words and kind while separating components",()=>
   assert.equal(searchEquipment("does not exist").length,0);
   // Without a world's choices only Classic is listed; with every publication allowed, the whole table.
   assert.equal(searchEquipment().length,Object.values(INSTALLABLE_PRESETS).filter(classic).length);
-  assert.equal(searchEquipment("","",{allowed:allowedPublications({"compendium-2e-1990":true,"catalog-from-hell-1992":true,"catalog-2036-1986":true,"catalog-2038-1988":true,"dueltrack-1986":true,"sunday-drivers-1982":true})}).length,Object.values(INSTALLABLE_PRESETS).filter(preset=>!withdrawalOf(preset)).length);
+  assert.equal(searchEquipment("","",{allowed:allowedPublications({"compendium-2e-1990":true,"catalog-from-hell-1992":true,"catalog-2036-1986":true,"catalog-2038-1988":true,"catalog-2039-1989":true,"dueltrack-1986":true,"sunday-drivers-1982":true})}).length,Object.values(INSTALLABLE_PRESETS).filter(preset=>!withdrawalOf(preset)).length);
 });
 
 test("assigned aiming-aid presets charge their distinct prices and physical sizes",()=>{
