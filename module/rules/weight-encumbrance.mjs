@@ -149,9 +149,10 @@ export function itemWeightLbs(item) {
     const quarters=data.plastiqueState?.quarters??4;
     unit=5*(quarters/4);
   } else if(data.kind==="tripodWeapon") {
-    const baseWeaponWeight=Number.isFinite(data.weight)&&data.weight>0?data.weight:0;
+    const totalMountedWeight=Number.isFinite(data.weight)&&data.weight>0?data.weight:0;
     const shieldLbs=(data.tripodShield?.max??0)*4;
-    unit=25+baseWeaponWeight*0.5+shieldLbs;
+    const weaponOnlyWeight=Math.max(0,totalMountedWeight-shieldLbs);
+    unit=25+weaponOnlyWeight*0.5+shieldLbs;
   } else if(Object.hasOwn(PRINTED_WEIGHT_TABLE,profile)) {
     unit=PRINTED_WEIGHT_TABLE[profile].weight;
   } else if(Object.hasOwn(PRINTED_WEIGHT_TABLE,base)) {

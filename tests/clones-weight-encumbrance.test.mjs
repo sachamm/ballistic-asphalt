@@ -81,10 +81,12 @@ test("Clone bank & memory storage: fees, monthly updates, body readability, roll
   assert.equal(citizen.system.clone.clones[0].programmed,true,"backup stays intact after 1 month of upkeep");
   assert.equal(fundsBalance(citizen.system.campaign),48000);
 
-  // Advance skill AFTER programming, then die and revive from programmed clone -> skills roll back!
+  // Advance skill AFTER programming, then die: programming while dead is refused, and revive rolls back!
   citizen.system.driving=2;
   citizen.system.health.value=-1;
   citizen.system.medical={dead:true};
+  await assert.rejects(command("cloneService",citizen,{job:"monthly",cloneId:"alpha",monthlyAction:"reprogram"}),/dead character cannot record/);
+  await assert.rejects(command("cloneService",citizen,{job:"programMemoryUnit"}),/dead character cannot record/);
   const revived=await command("cloneService",citizen,{job:"revive",cloneId:"alpha",source:"programmedClone"});
   assert.match(revived,/rolled back to last backup/);
   assert.equal(citizen.system.driving,1,"driving skill rolled back to backup snapshot");
@@ -294,7 +296,7 @@ test("Optional weight-based encumbrance: printed weights, Bodybuilding shift, sp
   assert.equal(gsLoad.totalWeightLbs,16,"14 lb GS1 + 2 x 1 lb gyroslugger spares");
   assert.equal(gsLoad.readyTwoHanded,1);
 
-  // 4) Weight-mode firing admission allows >6 GE loadouts that are legal by weight/slings/holsters
+  // 4) Weight-mode firing admission AND backpack position changes allow >6 GE loadouts that are legal by weight/slings/holsters
   resetGameplay();
   allow();
   const shooter=driver("Shooter"),target=driver("Target");
@@ -303,14 +305,39 @@ test("Optional weight-based encumbrance: printed weights, Bodybuilding shift, sp
   await command("setupPersonal",shooter,{preset:"rifle"}); // 2 GE, 10 lb
   await command("setupPersonal",shooter,{preset:"shotgun"}); // 2 GE, 8 lb
   await command("setupPersonal",shooter,{preset:"smg"}); // 2 GE, 9 lb
-  await command("setupPersonal",shooter,{preset:"heavyPistol"}); // 1 GE, 3 lb -> 7 GE total, 30.75 lb!
+  await command("setupPersonal",shooter,{preset:"heavyPistol"}); // 1 GE, 3 lb -> 7 GE total
+  await command("setupPersonal",shooter,{preset:"backpack",initialMode:"worn"}); // 5 lb -> 35.75 lb total!
+  const pack=shooter.items.contents.find(i=>i.system.kind==="personalBackpack");
   const pistol=shooter.items.contents.find(i=>i.system.personalProfile==="heavyPistol");
   token(shooter,200,200,0);
   const targetTok=token(target,400,200,0);
   canvas.scene=scene;
+  // Laying down worn backpack succeeds in weight mode even at >6 GE!
+  assert.match(await command("changeBackpack",shooter,{itemId:pack.id,mode:"laidDown"}),/now laidDown/);
+  assert.match(await command("changeBackpack",shooter,{itemId:pack.id,mode:"worn"}),/now worn/);
   await command("start");
   await command("pedestrianPace",shooter,{pace:"stationary"});
   await command("pedestrianPace",target,{pace:"stationary"});
   const fireMsg=await command("personalAttack",shooter,{itemId:pistol.id,targetUuid:targetTok.uuid});
   assert.match(fireMsg,/Shooter/);
+
+  // 5) Shielded tripod weapon weight subtracts shield before halving base weapon weight (150 lb MG + 10-pt 40 lb shield -> 25 + 75 + 40 = 140 lb)
+  const shieldedMg={id:"mgTripod",type:"weapon",name:"Tripod MG",system:{personal:true,kind:"tripodWeapon",weight:190,tripodShield:{value:10,max:10},quantity:1}};
+  assert.equal(itemWeightLbs(shieldedMg),140,"gunshield weight subtracted before halving base weapon weight");
+
+  // 6) Encumbered pedestrian collision uses weight-reduced speed (15 mph -> 1d6-1, not 17.5 mph -> 1d6)
+  resetGameplay();
+  allow();
+  const runner=driver("Runner"),bystander=driver("Bystander");
+  game.actors.push(runner,bystander);
+  await command("setEncumbranceMode",runner,{mode:"weight"});
+  await command("setupPersonal",runner,{preset:"tools"}); // 40 lb -> -2.5 mph -> sprint 15 mph!
+  token(runner,200,200,0);
+  token(bystander,225,200,0);
+  canvas.scene=scene;
+  await command("start");
+  await command("pedestrianPace",runner,{pace:"sprint"});
+  await command("pedestrianPace",bystander,{pace:"stationary"});
+  const colMsg=await command("movePedestrian",runner,{dx:1,dy:0});
+  assert.match(colMsg,/15 mph/);
 });

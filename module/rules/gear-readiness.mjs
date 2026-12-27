@@ -45,17 +45,17 @@ export function backpackPositionRefusal(pack,mode) {
   return null;
 }
 // After a laid-down backpack is reached.
-export function backpackLoadRefusal(system,items,pack,mode) {
+export function backpackLoadRefusal(system,items,pack,mode,{skipLoad=false}={}) {
   if(mode==="worn"&&oneWorn(items,pack,backpackItem))return "This profile permits one worn backpack.";
-  return loadRefusal(system,proposed(items,pack,{wearMode:mode}));
+  return skipLoad?null:loadRefusal(system,proposed(items,pack,{wearMode:mode}));
 }
 
-export function vestPositionRefusal(system,items,vest,mode) {
+export function vestPositionRefusal(system,items,vest,mode,{skipLoad=false}={}) {
   if(!vest||!vestItem(vest)||(vest.system.quantity??1)!==1||!vest.system.vestArmored&&vest.system.durability.value<=0)return "Choose an available individual vest.";
   if(mode==="worn"&&vest.system.vestArmored&&!armoredVestCompatible(system))return "An armored vest cannot be worn over heavy or impact body armor.";
   if(vest.system.wearMode===mode)return "This vest is already in that position.";
   if(mode==="worn"&&oneWorn(items,vest,vestItem))return "This profile permits one worn vest.";
-  return loadRefusal(system,proposed(items,vest,{wearMode:mode}));
+  return skipLoad?null:loadRefusal(system,proposed(items,vest,{wearMode:mode}));
 }
 
 // Face equipment: the item itself is checked before the encounter context.

@@ -56,6 +56,7 @@ export async function cloneService(actor,payload={},state,user) {
   const job=choice(payload.job,["grow","monthly","programMemoryUnit","revive"],"clone service action");
   const current=normalizeCloneRecord(actor.system.clone);
   const currentMonth=campaignMonth(actor);
+  const dead=Boolean(actor.system.medical?.dead)||(actor.system.health?.value??3)<0;
 
   if(job==="grow") {
     const id=typeof payload.cloneId==="string"&&payload.cloneId.trim()?payload.cloneId.trim():undefined;
@@ -67,6 +68,9 @@ export async function cloneService(actor,payload={},state,user) {
 
   if(job==="monthly") {
     const monthlyOp=choice(payload.monthlyAction,["growTick","firstProgram","reprogram","upkeep","forfeit"],"monthly clone action");
+    if(["firstProgram","reprogram"].includes(monthlyOp)&&dead) {
+      throw new Error("A dead character cannot record a fresh memory backup; use dead-body transfer during revival instead.");
+    }
     const snapshot=["firstProgram","reprogram"].includes(monthlyOp)?captureCharacterSnapshot(actor.system):null;
     const plan=planCloneMonthlyAction(current,{cloneId:payload.cloneId,action:monthlyOp,snapshot,currentMonth});
     plan.record.log.push({job,action:monthlyOp,cloneId:payload.cloneId,cost:plan.cost,month:currentMonth});
@@ -83,6 +87,7 @@ export async function cloneService(actor,payload={},state,user) {
   }
 
   if(job==="programMemoryUnit") {
+    if(dead)throw new Error("A dead character cannot record a fresh memory backup; use dead-body transfer during revival instead.");
     const snapshot=captureCharacterSnapshot(actor.system);
     const plan=planProgramMemoryUnit(current,{snapshot});
     plan.record.log.push({job,cost:plan.cost,updates:plan.memoryUnit.updates,month:currentMonth});
@@ -92,7 +97,6 @@ export async function cloneService(actor,payload={},state,user) {
 
   // revive
   if(!user?.isGM)throw new Error("Only the GM confirms clone activation and revival.");
-  const dead=Boolean(actor.system.medical?.dead)||(actor.system.health?.value??3)<0;
   if(!dead)throw new Error("Activate a clone only after the character has died.");
   const plan=planCloneRevival(current,{
     cloneId:payload.cloneId,

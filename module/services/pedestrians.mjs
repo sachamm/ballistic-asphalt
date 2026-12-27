@@ -214,15 +214,17 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   // A runner's step into someone's square is a collision with the first person it reaches (p. 45; Sacha, 2026-12-25).
   if(struck) {
     const {other,shape}=struck,there=pedestrianTerrainAt(regions,shape.pose),slowed=deep=>speed=>deep?halvedPedestrianSpeed(speed):speed,capped=cap=>base=>base>0?Math.min(cap,base):0;
-    const crawling=actor.system.pedestrian?.pace==="crawl",runnerBase=pedestrianSpeed(actor.system);
-    const speed=swimming&&!crawling?(towing?swimSpeed:capped(swimSpeed??SWIM_FINS_SPEED)(runnerBase)):slowed(halved)(runnerBase);
+    const crawling=actor.system.pedestrian?.pace==="crawl",runnerLand=pedestrianSpeed(actor.system,null,{weightPenaltyMph});
+    const speed=swimming&&!crawling?(towing?swimSpeed:capped(swimSpeed??SWIM_FINS_SPEED)(pedestrianSpeed(actor.system))):slowed(halved)(runnerLand);
     const otherActor=other.actor??other,otherCrawling=otherActor?.system?.pedestrian?.pace==="crawl";
     const otherTowing=otherActor?.items?towSpeed(otherActor):0;
     const otherHasFins=wearsSwimFins(otherActor?.items?.contents??[])||Boolean(wornTank(otherActor?.items?.contents??[],otherActor?.system));
     const otherSkillSwim=!otherTowing&&compendium&&there.depthFeet>3&&otherActor?.type==="driver"?characterSwimProfile(otherActor):null;
     const otherWater=waterStepEffect(there,there,{swimFins:Boolean(otherTowing)||(!compendium&&otherHasFins),swim:otherSkillSwim});
     const otherPft=carriesPortableFlamethrower(otherActor?.items?.contents??[]);
-    const otherSpeed=(otherTowing||otherWater.swimming)&&!otherCrawling?(otherTowing?()=>otherTowing:capped(otherWater.swimSpeed??SWIM_FINS_SPEED)):slowed(otherWater.halved||otherPft);
+    const otherWeightPenalty=otherActor?.type==="driver"?weightSpeedPenaltyMph(otherActor):0;
+    const otherLand=otherActor?.type==="driver"?pedestrianSpeed(otherActor.system,null,{weightPenaltyMph:otherWeightPenalty}):null;
+    const otherSpeed=(otherTowing||otherWater.swimming)&&!otherCrawling?(otherTowing?()=>otherTowing:capped(otherWater.swimSpeed??SWIM_FINS_SPEED)):base=>slowed(otherWater.halved||otherPft)(otherLand!==null?Math.min(base,otherLand):base);
     const saveRunner=record=>actor.update({"system.pedestrian":replace(foundry.utils.deepClone(record))});
     return runInto(actor,token,other,{dx:payload.dx,dy:payload.dy,speed,otherSpeed},state,{...collisionDeps(),tokenPose,saveRunner,saveEncounter});
   }
