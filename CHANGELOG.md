@@ -2,6 +2,10 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Window throws land on the destination level and recognize openings in
+  older buildings on the thrower's level. Collapse damage accounts for
+  climbing and flight. Aimed vehicle fire can build a sustained bonus
+  against the same building or lamppost.
 - Boarding checks sled cargo and carrying capacity, then clears the throttle.
   Hand and vehicle fire use towing speed. Land equipment changes leave water
   handling intact. Bombs account for darkness and blindness, strike the roof
