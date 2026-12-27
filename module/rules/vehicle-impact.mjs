@@ -66,7 +66,7 @@ export function defaultPivot(rammer,struck,type,side) {
 export function pushesAgainst(contacts,uuid,{turn,phase}) {
   return (contacts??[]).flatMap(row=>{
     const impact=row.impact,struck=impact?.mover==="A"?1:0;
-    if(!impact?.push||impact.over||impact.shapes?.length!==2||row.status!=="applied"||row.turn!==turn||row.phase!==phase||row.actors[struck]!==uuid)return [];
+    if(!impact?.push||impact.over||impact.shapes?.length!==2||row.actors?.length!==2||row.status!=="applied"||row.turn!==turn||row.phase!==phase||row.actors[struck]!==uuid)return [];
     const side=struck?impact.sideB:impact.sideA,shapes=impact.shapes;
     return [{key:row.key,rammer:row.actors[1-struck],choices:pivotChoices(side,impact.type),pivot:impact.pivot??defaultPivot(shapes[1-struck],shapes[struck],impact.type,side)}];
   });

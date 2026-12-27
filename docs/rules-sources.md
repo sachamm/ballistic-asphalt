@@ -16798,7 +16798,8 @@ end, which its driver may choose, and only as far as the rammer needs.
   owner or the GM may set one before the push. Otherwise the end nearer the blow gives way, the front on a central hit.
 - This corrects the usual result as well: the vehicle used to turn about a corner of its far side, and now turns about
   the struck side's corner, as the figure shows.
-- *Ours:* a push on the front or rear goes straight back unless the driver picks a corner of that end.
+- *Ours:* a push on the front or rear goes straight back unless the driver picks a corner of that end. A truck struck
+  on the back of its cab or the front of its bed uses the rear or front corners of its whole counter.
 - *Ours:* a corner in the rammer's own path, or within 0.02 inch of it, gives no turn: the vehicle is carried along.
 - *Ours:* the rammer may push on through an ordinary maneuver as well as a straight move. The struck counter follows
   the rammer's path in steps of at most 0.05 inch. A bootlegger, a sideways stop or a steer into a skid still stops at

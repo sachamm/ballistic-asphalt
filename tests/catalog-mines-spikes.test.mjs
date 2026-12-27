@@ -230,9 +230,9 @@ test("in play incendiary tire spikes detonate like mines, deal 1d6-1 to all tire
   assert.equal(sp.cost+sp.ammunition.max*sp.ammoCost,600,"loaded dropper $600");
   assert.equal(sp.weight+sp.ammunition.max*sp.ammoWeight,75,"loaded dropper 75 lb");
 
-  const runOver=async(tireFireproof)=>{
+  const runOver=async(tireFireproof,armorType="plastic")=>{
     resetGameplay();allow();
-    const p=driver("Pilot"),a=vehicle("Runner",p);a.system.design.tireFireproof=tireFireproof;
+    const p=driver("Pilot"),a=vehicle("Runner",p);Object.assign(a.system.design,{tireFireproof,armorType});
     game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
     roadDrawing({x:0,y:300,rotation:0,shape:{width:50,height:50},flags:hazard({kind:"spikes",load:"incendiary"})});
     await command("start");
@@ -255,4 +255,10 @@ test("in play incendiary tire spikes detonate like mines, deal 1d6-1 to all tire
   assert.match(proof.report,/fireproof tires stop incendiary spike fire/);
   assert.equal(proof.a.system.tires[0].value,7,"tires still take 1d6-1 physical damage");
   assert.deepEqual(proof.a.system.turnState.fireEffects??[],[],"no fire effect on fireproof tires");
+  // Fireproof armor over ordinary tires: the tires burn and the vehicle does not (Classic pp. 31, 48-49).
+  const armored=await runOver(false,"fireproof");
+  assert.match(armored.report,/fire modifier \+2 on the damaged tires through turn 3/);
+  armored.a.system.speed=0;forceDie(1);await phases(5);
+  assert.equal(armored.a.system.burning,false);
+  assert.ok(armored.a.system.tires.every(tire=>tire.burning&&tire.value===6));
 });
