@@ -85,6 +85,7 @@ export function createDriverIndex({getActors=()=>globalThis.game?.actors,hooks=g
 
   function registerHooks(targetHooks=hooks) {
     if(!targetHooks?.on||registrations.length)return ()=>disposeHooks();
+    invalidate();
     registrations=ACTOR_HOOKS.map(event=>{
       const fn=()=>invalidate();
       const id=targetHooks.on(event,fn);
@@ -98,6 +99,7 @@ export function createDriverIndex({getActors=()=>globalThis.game?.actors,hooks=g
       if(entry.targetHooks?.off)entry.targetHooks.off(entry.event,entry.id??entry.fn);
     }
     registrations=[];
+    invalidate();
   }
 
   return {vehiclesOf,teamOf,invalidate,registerHooks,disposeHooks,isBuilt:()=>cache!==null};

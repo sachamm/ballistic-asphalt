@@ -54,7 +54,14 @@ test("driver-index builds lazily and invalidates on createActor, updateActor and
   hooks.emit("deleteActor");
   assert.deepEqual(idx.vehiclesOf("d1",gm).map(a=>a.id),[]);
 
+  // Disposing invalidates cache; changes while unsubscribed are picked up after re-registering.
   dispose();
+  assert.equal(idx.isBuilt(),false);
+  actors.push(makeActor("v3","vehicle",{ownerDriverId:"d1"}));
+  const dispose2=idx.registerHooks();
+  assert.equal(idx.isBuilt(),false);
+  assert.deepEqual(idx.vehiclesOf("d1",gm).map(a=>a.id),["v3"]);
+  dispose2();
 });
 
 test("driver-index ignores synthetic token Actors and breaks employer cycles safely",()=>{

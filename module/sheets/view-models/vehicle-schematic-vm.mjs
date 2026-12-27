@@ -12,9 +12,11 @@ import {isRacingBody,vehicleFamily,wheelPositions} from "../../rules/vehicles.mj
 import {OVERSIZED_WHEELS,OPEN_BED_BOX_SPACES,TIPPER_WEAPON_SPACES,bedArmorPlaces,isBusBody,isTruckCab} from "../../rules/oversized.mjs";
 import {FLATBED_BOX_SPACES,isCarTrailer,isFlatbedTrailer,trailerArmorPlaces} from "../../rules/car-trailers.mjs";
 import {SEMI_FLATBED_BOX_SPACES,isSemiFlatbed,isSemiTrailer,isTractorBody,semiArmorPlaces} from "../../rules/big-rigs.mjs";
-import {isBoatHull,isWatercraftFrame} from "../../rules/boats.mjs";
-import {hoverSkirtPositions,isHoverBody,isOversizedHover} from "../../rules/hovercraft.mjs";
-import {HELICOPTER_TURRET_CAPACITY,isHelicopterBody} from "../../rules/helicopters.mjs";
+import {isBoatHull,isWatercraftFrame,boatWeaponMountError} from "../../rules/boats.mjs";
+import {hoverSkirtPositions,hoverWeaponMountError,isHoverBody,isOversizedHover} from "../../rules/hovercraft.mjs";
+import {HELICOPTER_TURRET_CAPACITY,helicopterWeaponMountError,isHelicopterBody} from "../../rules/helicopters.mjs";
+import {restrictedMountRefusal} from "../../rules/restricted-mounts.mjs";
+import {booster} from "../../rules/rocket-boosters.mjs";
 import {wingLimits} from "../../rules/air-marine-fittings.mjs";
 import {BACK_TURRET,GUNNER_TURRET,TURRET_MOUNTS,higherTurret,isTurretMount,platformRocket,rocketPlatform,turretPlace} from "../../rules/turrets.mjs";
 import {POD_KIND,POD_MOUNTS,POD_SIDES,installedPods,podWeapons,podded} from "../../rules/weapon-pods.mjs";
@@ -119,62 +121,99 @@ function buildBar({limit,used,contributingItems}) {
   };
 }
 
-function makePool({poolId,label,kind,limit,used,applicable=true,exempt=false,contributingItems=[],nonSpaceConstraints=[],refusalReasons=[]}) {
-  const cleanUsed=Math.round(used*1000)/1000;
-  const overage=exempt||limit===null?0:Math.max(0,Math.round((cleanUsed-limit)*1000)/1000);
-  const remaining=exempt||limit===null?null:Math.round((limit-cleanUsed)*1000)/1000;
+function makePool({poolId,label,kind,limit,used,applicable=true,exempt=false,rocketOnly=false,mount=null,contributingItems=[],nonSpaceConstraints=[],refusalReasons=[]}) {
+  const rawUsed=used===null?null:Number(used);
+  const rawOver=rawUsed===null||exempt||limit===null?0:rawUsed-limit;
+  const overage=rawOver>EPS?rawOver:0;
+  const remaining=rawUsed===null||exempt||limit===null?null:(Math.abs(limit-rawUsed)<=EPS?0:limit-rawUsed);
   const statusLabel=exempt
     ?"No facing limit"
-    :!applicable
-      ?(refusalReasons[0]||"0 spaces — cannot mount here")
-      :limit===0
-        ?"0 spaces — cannot mount here"
-        :`${formatSpaceFraction(cleanUsed)} / ${formatSpaceFraction(limit)}`;
+    :rawUsed===null
+      ?(refusalReasons[0]||"Totals unavailable")
+      :!applicable
+        ?(refusalReasons[0]||"0 spaces — cannot mount here")
+        :limit===0
+          ?"0 spaces — cannot mount here"
+          :`${formatSpaceFraction(rawUsed)} / ${formatSpaceFraction(limit)}`;
   return {
     poolId,
     destinationId:poolId,
     label,
     kind,
     limit,
-    used:cleanUsed,
+    used:rawUsed,
     remaining,
     overage,
     applicable,
     exempt,
+    rocketOnly,
+    mount,
     statusLabel,
     contributingItems,
     nonSpaceConstraints,
     refusalReasons,
-    bar:buildBar({limit,used:cleanUsed,contributingItems})
+    bar:buildBar({limit,used:rawUsed??0,contributingItems})
   };
+}
+
+export function itemSpaceUsage(item) {
+  const data=item?.system??item??{};
+  const qty=Number(data.quantity??1)||1;
+  const rawSpace=Number.isFinite(Number(data.spaces))?Number(data.spaces):0;
+  const coverSpace=item?.type==="weapon"?installedCover(data).space:0;
+  return (rawSpace+coverSpace)*qty;
 }
 
 function itemSummary(item) {
   const data=item?.system??item??{};
   const qty=Number(data.quantity??1)||1;
-  const rawSpace=Number.isFinite(Number(data.spaces))?Number(data.spaces):0;
-  const coverSpace=item?.type==="weapon"?installedCover(data).space:0;
   return {
     id:itemId(item),
     name:String(item?.name??""),
     type:item?.type??"component",
     kind:String(data.kind??""),
     mount:String(data.mount??"front"),
-    spaces:(rawSpace+coverSpace)*qty,
+    spaces:itemSpaceUsage(item),
     weight:(Number(data.weight??0)||0)*qty,
     hostAttachments:hostAttachmentsFor(item)
   };
 }
 
-function evaluateDrop(pool,candidate,mode) {
+function evaluateDrop(pool,candidate,mode,{body,constructionUnavailable=false}={}) {
   if(mode!=="edit"||!candidate)return null;
+  if(constructionUnavailable||pool.used===null) {
+    return {valid:false,reasons:["Construction totals are unavailable; resolve design errors before adding items."],projectedUsed:null,projectedOverage:null};
+  }
   const data=candidate.system??candidate;
-  const addSpace=(Number.isFinite(Number(data.spaces))?Number(data.spaces):0)*(Number(data.quantity??1)||1);
+  const addSpace=itemSpaceUsage(candidate);
   const reasons=[];
   if(!pool.applicable)reasons.push(...(pool.refusalReasons.length?pool.refusalReasons:["Cannot mount here."]));
-  const projectedUsed=Math.round((pool.used+addSpace)*1000)/1000;
-  const projectedOverage=pool.exempt||pool.limit===null?0:Math.max(0,Math.round((projectedUsed-pool.limit)*1000)/1000);
-  if(projectedOverage>EPS)reasons.push("Exceeds available space in this pool.");
+  if(data.personal===true)reasons.push("Assign carried personal equipment to character loadouts, rather than vehicle mounts.");
+  if(pool.rocketOnly&&!platformRocket(candidate)) {
+    reasons.push("A rocket platform or rocket pod holds only rockets that are fired once.");
+  }
+  if(["facing","turret","pod"].includes(pool.kind)) {
+    const isWeapon=candidate.type==="weapon";
+    const isBooster=booster(candidate);
+    if(!isWeapon&&!(isBooster&&pool.kind!=="turret")) {
+      reasons.push("Only weapons can mount in this weapon bay.");
+    } else if(isWeapon) {
+      const mount=pool.mount??(pool.kind==="turret"?pool.poolId:data.mount??"front");
+      const restricted=restrictedMountRefusal({...data,mount},body);
+      if(restricted)reasons.push(restricted);
+      const craftErr=boatWeaponMountError(body,data.kind,mount)||hoverWeaponMountError(body,data.kind,mount)||helicopterWeaponMountError(body,data.kind,mount);
+      if(craftErr)reasons.push(craftErr);
+    }
+  }
+  if(pool.kind==="wing") {
+    if(!addSpace||["plant","turret","rotorCamera"].includes(data.kind)||isTurretMount(data.mount)) {
+      reasons.push("Only space-taking equipment and fixed weapons fit in a wing.");
+    }
+  }
+  const projectedUsed=pool.used+addSpace;
+  const rawOver=pool.exempt||pool.limit===null?0:projectedUsed-pool.limit;
+  const projectedOverage=rawOver>EPS?rawOver:0;
+  if(projectedOverage>0)reasons.push("Exceeds available space in this pool.");
   return {valid:reasons.length===0,reasons,projectedUsed,projectedOverage};
 }
 
@@ -203,13 +242,17 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
   const list=Array.isArray(items)?items.filter(item=>item&&typeof item==="object"):[];
   const limits=facingLimitsResult??facingLimits(design);
   let stats=constructionResult;
+  let constructionUnavailable=false;
+  let constructionFailure="";
   if(!stats) {
     try {
       const armorMap=Object.fromEntries(BASE_FACINGS.map(f=>[f,Number(system.armor?.[f]?.max??0)]));
       const metalMap=Object.fromEntries(BASE_FACINGS.map(f=>[f,Number(system.armor?.[f]?.metalMax??0)]));
       stats=construction({...design,armor:armorMap,metal:metalMap,items:list});
-    } catch {
-      stats={spaces:limits.spaces,usedSpaces:0,cargoSpaces:limits.cargoSpaces,cargoUsed:0,wheels:isBusBody(body)?OVERSIZED_WHEELS:0,errors:[],valid:false};
+    } catch(error) {
+      constructionUnavailable=true;
+      constructionFailure=error?.message||"Construction totals could not be calculated.";
+      stats={spaces:limits.spaces,usedSpaces:null,cargoSpaces:limits.cargoSpaces,cargoUsed:null,weight:null,maxLoad:null,cost:null,wheels:isBusBody(body)?OVERSIZED_WHEELS:0,errors:[constructionFailure],valid:false};
     }
   }
 
@@ -227,8 +270,10 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
     label:"Interior",
     kind:"interior",
     limit:stats.spaces??limits.spaces,
-    used:stats.usedSpaces??0,
-    contributingItems:interiorItems
+    used:constructionUnavailable?null:(stats.usedSpaces??0),
+    applicable:!constructionUnavailable,
+    contributingItems:interiorItems,
+    refusalReasons:constructionUnavailable?[constructionFailure]:[]
   }));
 
   const cargoItems=list.filter(item=>(item.system??item).location==="cargo").map(itemSummary);
@@ -238,10 +283,10 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
     label:isTruckCab(body)?"Load bed":"Cargo",
     kind:"cargo",
     limit:cargoLimit,
-    used:stats.cargoUsed??0,
-    applicable:cargoLimit>0,
+    used:constructionUnavailable?null:(stats.cargoUsed??0),
+    applicable:!constructionUnavailable&&cargoLimit>0,
     contributingItems:cargoItems,
-    refusalReasons:cargoLimit>0?[]:["0 spaces — cannot mount here"]
+    refusalReasons:constructionUnavailable?[constructionFailure]:cargoLimit>0?[]:["0 spaces — cannot mount here"]
   }));
 
   // 2. Per-facing pools (collapsed to active facings).
@@ -255,6 +300,7 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
       poolId:`facing:${face}`,
       label:placeLabel(face,body),
       kind:"facing",
+      mount:face,
       limit:lim.limit,
       used:facingUsed[face]??0,
       applicable:lim.applicable,
@@ -293,9 +339,11 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
       poolId:place,
       label:place===BACK_TURRET?"Back turret":"Turret",
       kind:"turret",
+      mount:place,
       limit:weaponCap,
       used:usedTurret,
       applicable:weaponCap>0,
+      rocketOnly:platform,
       contributingItems:tItems,
       nonSpaceConstraints:constraints,
       refusalReasons:refusals
@@ -344,6 +392,7 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
       kind:"pod",
       limit:Number(pData.capacity??0),
       used:usedPod,
+      rocketOnly:Boolean(pData.rocketOnly),
       contributingItems:inside,
       nonSpaceConstraints:constraints
     }));
@@ -419,7 +468,7 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
   // 11. Optional drag/hover drop compatibility preview.
   const previewCandidate=activeDrag?.preset??hoveredPreset??null;
   const finalPools=previewCandidate
-    ?pools.map(pool=>({...pool,dropCompatibility:evaluateDrop(pool,previewCandidate,mode)}))
+    ?pools.map(pool=>({...pool,dropCompatibility:evaluateDrop(pool,previewCandidate,mode,{body,constructionUnavailable})}))
     :pools;
 
   return {
@@ -448,14 +497,15 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
     interiorCrates:crateEntries,
     sidePodCount:sidePods.length,
     totals:{
-      weight:stats.weight??0,
-      maxLoad:stats.maxLoad??0,
-      cost:stats.cost??0,
+      unavailable:constructionUnavailable,
+      weight:constructionUnavailable?null:(stats.weight??0),
+      maxLoad:constructionUnavailable?null:(stats.maxLoad??0),
+      cost:constructionUnavailable?null:(stats.cost??0),
       spaces:stats.spaces??limits.spaces,
-      usedSpaces:stats.usedSpaces??0,
+      usedSpaces:constructionUnavailable?null:(stats.usedSpaces??0),
       cargoSpaces:stats.cargoSpaces??limits.cargoSpaces,
-      cargoUsed:stats.cargoUsed??0,
-      valid:Boolean(stats.valid),
+      cargoUsed:constructionUnavailable?null:(stats.cargoUsed??0),
+      valid:Boolean(stats.valid)&&!constructionUnavailable,
       errors:Array.isArray(stats.errors)?[...stats.errors]:[]
     }
   };

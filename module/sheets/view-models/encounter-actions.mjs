@@ -437,8 +437,12 @@ export function encounterActionDescriptors({
       actions.push(makeDescriptor({id:"skipMovement",slot:slot++,def:ENCOUNTER_ACTION_CATALOG.skipMovement,...skipGate,payload:{phase:phaseKey}}));
     }
   } else {
-    const orderBlock=obligations?.orderRefusalFor(actor.uuid);
-    const stepGate=checkGate(ENCOUNTER_ACTION_CATALOG.movePedestrian,orderBlock?{reason:orderBlock.message}:null);
+    const pedMove=projectParticipantMovement(actor,state);
+    const noStepBlock=pedMove.remaining<=EPS
+      ?{reason:pedMove.advancedOn?"This pedestrian has already completed movement for this phase.":"No quarter-inch step remains this phase."}
+      :null;
+    const orderBlock=noStepBlock?null:obligations?.orderRefusalFor(actor.uuid);
+    const stepGate=checkGate(ENCOUNTER_ACTION_CATALOG.movePedestrian,noStepBlock??(orderBlock?{reason:orderBlock.message}:null));
     actions.push(makeDescriptor({
       id:"movePedestrian",slot:slot++,def:ENCOUNTER_ACTION_CATALOG.movePedestrian,...stepGate,
       payload:{phase:phaseKey,dx:0,dy:0},

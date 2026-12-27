@@ -263,6 +263,80 @@ test("movementWarnings, brakeLadderFor, remote receiver refusals and fail-closed
   assert(blocked.actions.every(a=>a.available===false));
 });
 
+test("pre-review regressions: completed pedestrians, incompatible drops, covered weapon space, exact fractional fit and construction failure",()=>{
+  // 1. Exhausted and already-advanced pedestrians cannot be offered movePedestrian.
+  const state={active:true,id:"enc9",turn:1,phase:1,movementStarted:false};
+  const exhaustedPed={uuid:"Actor.pEx",name:"Exhausted",type:"driver",footSpeed:12.5,footAllowance:0.25,system:{onFoot:true,health:{value:3},pedestrian:{encounter:"enc9",stamp:0,phase:"enc9:1:1",spent:0.25,pace:"run",speed:12.5}}};
+  const advancedPed={uuid:"Actor.pAdv",name:"Advanced",type:"driver",footSpeed:12.5,footAllowance:0.25,system:{onFoot:true,health:{value:3},pedestrian:{encounter:"enc9",stamp:1,phase:"enc9:1:1",spent:0,pace:"run",speed:12.5}}};
+  assert.equal(encounterActionDescriptors({state,actor:exhaustedPed,participants:[exhaustedPed]}).actions.find(a=>a.id==="movePedestrian").available,false);
+  assert.equal(encounterActionDescriptors({state,actor:advancedPed,participants:[advancedPed]}).actions.find(a=>a.id==="movePedestrian").available,false);
+
+  // Behavioral timing gate checks: before-movement locks once movementStarted, after-movement unlocks once movementComplete, spendsFiringAction locks once fired.
+  const drv={id:"d1",uuid:"Actor.d1",type:"driver",system:{health:{value:3},onFoot:false,lastFired:""}};
+  const car={uuid:"Actor.c1",name:"Car",type:"vehicle",system:{speed:30,acceleration:10,topSpeed:90,design:{body:"midsize"},crew:[{actorId:"d1",role:"driver"}],turnState:{phase:"enc9:1:1",spent:0}}};
+  const beforeMove=encounterActionDescriptors({state:{...state,movementStarted:false},actor:car,crewActors:[drv],participants:[car]});
+  assert.equal(beforeMove.actions.find(a=>a.id==="speed").available,true);
+  assert.equal(beforeMove.actions.find(a=>a.id==="attack").available,false);
+  const duringMove=encounterActionDescriptors({state:{...state,movementStarted:true},actor:car,crewActors:[drv],participants:[car]});
+  assert.equal(duringMove.actions.find(a=>a.id==="speed").available,false);
+  const doneCar={...car,system:{...car.system,turnState:{phase:"enc9:1:1",spent:1}}};
+  const afterMove=encounterActionDescriptors({state:{...state,movementStarted:true},actor:doneCar,crewActors:[drv],participants:[doneCar]});
+  assert.equal(afterMove.actions.find(a=>a.id==="attack").available,true);
+  const firedDrv={...drv,system:{...drv.system,lastFired:"enc9:1"}};
+  assert.equal(encounterActionDescriptors({state:{...state,movementStarted:true},actor:doneCar,crewActors:[firedDrv],participants:[doneCar]}).actions.find(a=>a.id==="attack").available,false);
+
+  // 2. Incompatible weapon on rocket-only platform rejected even when spaces fit.
+  const rocketPlat={id:"rp",name:"Rocket platform",type:"component",system:{kind:"turret",rocketPlatform:true,capacity:2,spaces:0,weight:50,durability:{value:2,max:2}}};
+  const platVm=buildVehicleSchematicVM({
+    vehicle:{system:{design:{body:"midsize"}}},
+    items:[rocketPlat],
+    mode:"edit",
+    hoveredPreset:PRESETS.gun
+  });
+  const platPool=platVm.pools.find(p=>p.poolId==="turret");
+  assert.equal(platPool.dropCompatibility.valid,false);
+  assert(platPool.dropCompatibility.reasons.some(r=>/rockets that are fired once/i.test(r)));
+
+  // 3. Covered weapon at capacity boundary accounts for installedCover(data).space (>2 covered spaces adds +1 space).
+  const coveredGun={name:"Covered cannon",type:"weapon",system:{...structuredClone(PRESETS.gun.system),spaces:3,weaponCover:true}};
+  const covVm=buildVehicleSchematicVM({
+    vehicle:{system:{design:{body:"midsize"}}}, // spaces=13 => facing limit=4
+    items:[{id:"w1",name:"Existing gun",type:"weapon",system:{...structuredClone(PRESETS.gun.system),mount:"front",spaces:1}}],
+    mode:"edit",
+    hoveredPreset:coveredGun
+  });
+  const covFront=covVm.pools.find(p=>p.poolId==="facing:front");
+  assert.equal(covFront.dropCompatibility.valid,false);
+  assert.equal(covFront.dropCompatibility.projectedUsed,5);
+
+  // 4. Exact-fit fractional drop on heliSmall (limit 19/3): 17/3 used + 2/3 added = 19/3 exact fit!
+  const fracItems=Array.from({length:17},(_,i)=>({id:`f${i}`,name:`Mini ${i}`,type:"weapon",system:{kind:"smoke",mount:"front",spaces:1/3,weight:5,quantity:1}}));
+  const twoThirds={name:"Twin dropper",type:"weapon",system:{kind:"smoke",mount:"front",spaces:2/3,weight:10,quantity:1}};
+  const heliVm=buildVehicleSchematicVM({
+    vehicle:{system:{design:{body:"heliSmall",plant:"heliSmall"}}},
+    items:fracItems,
+    mode:"edit",
+    hoveredPreset:twoThirds
+  });
+  const heliFront=heliVm.pools.find(p=>p.poolId==="facing:front");
+  assert.equal(heliFront.dropCompatibility.projectedOverage,0);
+  assert.equal(heliFront.dropCompatibility.valid,true);
+
+  // 5. Construction failure preserves error, marks totals unavailable, and disables drop previews.
+  const badVm=buildVehicleSchematicVM({
+    vehicle:{system:{design:{body:"midsize",chassis:"invalidChassis"}}},
+    items:[],
+    mode:"edit",
+    hoveredPreset:PRESETS.gun
+  });
+  assert.equal(badVm.totals.unavailable,true);
+  assert.equal(badVm.totals.valid,false);
+  assert.equal(badVm.totals.usedSpaces,null);
+  assert(badVm.totals.errors.length>0);
+  assert.equal(badVm.pools.find(p=>p.poolId==="interior").dropCompatibility.valid,false);
+  assert.equal(badVm.pools.find(p=>p.poolId==="facing:front").dropCompatibility.valid,false);
+});
+
 test("availableTo export from obstacle-carrying enforces GM, hidden, visibility and ownership",()=>{
   const makeRegion=source=>({hidden:Boolean(source.hidden),toObject:()=>source,testUserPermission:(user,lvl)=>Boolean(source.testObs?.[user?.id]&&lvl==="OBSERVER")});
   const player={id:"u1",isGM:false},gm={id:"gm",isGM:true};
