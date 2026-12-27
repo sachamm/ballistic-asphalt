@@ -7,7 +7,7 @@ import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs
 import {paintPenalty} from "../rules/field-guns.mjs";
 import {turretGunnerBonus,turretGunnerRefusal,isTurretMount,turretBlockedEnd,turretBlockedMessage} from "../rules/turrets.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
-import {jammerOn} from "./radar-jammer.mjs";
+import {radarDown} from "./radar-jammer.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
 import {grenadeSkill,throwHeight,grenadeRangeModifier,vehicleGrenadeThrow,grenadeTimerSetting,grenadeSchedule,grenadePhaseStatus,grenadeDeviation,grenadeDirection,grenadeSquares,grenadePlacement,grenadeLanding,grenadeBounce,grenadeClampBehindThrower,grenadeFirstImpact} from "../rules/grenades.mjs";
@@ -874,7 +874,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   const hotCrossed=groundTargetHotSmokeDistance({scene,scale:shape.scale,roadZones,state,token:source,origin,target,height:firingHeight({mount:data.mount,vehicle:actor})});
   const irBlocked=hotSmokeBlocksIr(hotCrossed);
   // The vehicle's infrared sight and radar help its launcher as they do its other weapons (Compendium 1990 pp. 89-90; Catalog from Hell p. 38).
-  const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)}),vision=personalVision(gunner,{night:state.nightCombat,irBlocked});vision.night=sensedNight(vision.night,sensors,{irBlocked});
+  const sensors=vehicleSensors(actor.items.contents,{jamming:radarDown(actor,state)}),vision=personalVision(gunner,{night:state.nightCombat,irBlocked});vision.night=sensedNight(vision.night,sensors,{irBlocked});
   const lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:actor.uuid,tokenPose,firer:gunner});lit.night=radarSight(lit.night,sensors);
   const computer=aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner.id,weapon,legacy:gunner.system.computer??0});
   const modifiers={

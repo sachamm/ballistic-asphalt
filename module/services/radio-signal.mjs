@@ -11,6 +11,7 @@ import {worldPublications} from "./publications.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
 import {attachedSurfacePoint,detonateCharge} from "./personal-explosives.mjs";
 import {savePerson} from "./person-update.mjs";
+import {RADIO_BLOCKED,blockedAt} from "./radio-blocker.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {lowestPoint} from "./climb-height.mjs";
 import {FEET_PER_INCH} from "../rules/jumping.mjs";
@@ -32,6 +33,7 @@ export async function radioSignal(person,payload,state,user,deps) {
   ready();
   async function signal(key,point,feet=0) {
     if(!Number.isFinite(point?.x)||!Number.isFinite(point?.y))throw new Error("Check the receiver position first.");
+    if(blockedAt(state,scene,point))throw new Error(RADIO_BLOCKED);
     const attempts=radioAttempts(state,key);
     const distance=Math.hypot(point.x-pose.x,point.y-pose.y,(feet-lowestPoint(source))/FEET_PER_INCH);
     const {total}=await deps.roll("2d6");

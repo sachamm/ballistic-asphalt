@@ -200,7 +200,11 @@ import {takeMagazineFromBox} from "./ammo-box.mjs";
 import {targetCarrier,damageCarrier,configureCarrier} from "./car-top-carrier.mjs";
 import {insideCargo,cargoSpacesOf} from "../rules/cargo-racks.mjs";
 import {incomingFire,respondingGunners} from "../rules/gunner-response.mjs";
+import {configureRadarSeeking,incomingMissiles,radarSource,stillSource,switchSeeker} from "./radar-seeking.mjs";
+import {NO_RADAR_PENALTY,linkedSeekers,seekerBonus} from "../rules/radar-seeking.mjs";
 import {connectRadar,scanRadar,radarHiding,radarSearch,settleRadarContacts} from "./radar.mjs";
+import {RADIO_BLOCKED,blockedAt,blockedOn,counterBlocked} from "./radio-blocker.mjs";
+import {BLOCKER_CONTROL_MILES} from "../rules/radio-blocker.mjs";
 import {contactKey as radarContactKey,recordContact as recordRadarContact} from "../rules/radar-hiding.mjs";
 import {detectorOnline,radarResponses} from "../rules/radar.mjs";
 import {connectGunnerResponse,endGunnerOrder,linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
@@ -209,7 +213,7 @@ import {computerGunners,gunnerOrder,gunnerWeapons,gunnerFireRefusal,orderEnd,sha
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {guidedMissile,closePenalty,missileModifiers,missileStep,missileSpent,firerMoved,radarBearing,jammerBlocks,RADAR_GUIDED,WIRE_GUIDED,MISSILE_SPEED} from "../rules/guided-missiles.mjs";
 import {overworkChange,strainAtTurnEnd,plantBlast} from "./plant-overspeed.mjs";
-import {switchJammer,jammerOn,settleJammer} from "./radar-jammer.mjs";
+import {switchJammer,jammerOn,radarDown,refreshPilots,settleJammer,SWITCHED_DEVICES} from "./radar-jammer.mjs";
 import {burstCloud} from "../rules/distance-rockets.mjs";
 import {chaffModifier} from "../rules/chaff.mjs";
 import {idleTimer,programTimer,timerDue,timerText,timerExpenditure} from "../rules/weapon-timer.mjs";
@@ -296,8 +300,8 @@ import {guidanceModifier} from "../rules/radio-control.mjs";
 import {authorizeGuidance,guidanceOperator,linkedSender,meterGuidance,pairGuidance} from "./remote-guidance.mjs";
 import {radioSignal} from "./radio-signal.mjs";
 import {cutPlastique,emplaceExplosive,triggerPlunger,resolveExplosives,damageDirectWeapon} from "./personal-explosives.mjs";
-import {LIMPET_BEACON_BONUS,limpetBeaconDiverts,limpetBeaconToHitBonus,limpetBeaconsOnPath} from "../rules/limpet-beacon.mjs";
-import {emplaceLimpetBeacon,toggleLimpetBeacon,liveLimpetBeacons,guidedShotLimpet} from "./limpet-beacon.mjs";
+import {LIMPET_BEACON_BONUS,limpetBeaconDiverts,limpetBeaconsOnPath} from "../rules/limpet-beacon.mjs";
+import {emplaceLimpetBeacon,toggleLimpetBeacon,limpetBonus,liveLimpetBeacons,guidedShotLimpet} from "./limpet-beacon.mjs";
 import {pedestrianDischargerEquipment,changePedestrianDischarger,triggerPedestrianDischarger} from "./pedestrian-dischargers.mjs";
 import {attachUnderRifle,gyroShellEquipment,loadGyroslugger,reloadGyroslugger,fireGyroslugger} from "./gyrosluggers.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
@@ -471,7 +475,7 @@ const occupants=(actor,state)=>[...new Set([...actor.system.crew.map(member=>mem
 function driverBlind(actor,state,driver=vehicleDriver(actor,state)) {
   return Boolean(driver)&&(crewBlinded(state,actor.uuid,driver)||personalImpairment(driver.system).blind);
 }
-const drivingByComputer=(actor,state)=>actor.system.autopilot?.engaged===true&&pilotDriving(actor.system,operationalItems(actor),{jamming:jammerOn(actor,state)});
+const drivingByComputer=(actor,state)=>actor.system.autopilot?.engaged===true&&pilotDriving(actor.system,operationalItems(actor),{jamming:radarDown(actor,state)});
 // The person at the controls, if able (Classic p. 30).
 function vehicleDriver(actor,state) {
   if(actor.system.autopilot?.engaged)return undefined;
@@ -550,7 +554,7 @@ function prepareSpeedChange(actor,payload,state) {
   if(state.movementStarted)throw new Error("Change speed before movement starts in this phase.");
   let controller=null;
   if(actor.system.autopilot?.engaged) {
-    const refusal=autopilotRefusal(actor.system,operationalItems(actor),{jamming:jammerOn(actor,state)});
+    const refusal=autopilotRefusal(actor.system,operationalItems(actor),{jamming:radarDown(actor,state)});
     if(refusal)throw new Error(refusal);
     checkProgramSpeed(actor.system.autopilot,actor.system.speed,payload.speed);
   } else {
@@ -2002,7 +2006,7 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
   if(towingActorOf(actor))throw new Error("A coupled trailer moves with its towing vehicle and cannot move independently.");
   if(carriedByActor(actor))throw new Error("A vehicle carried aboard a trailer cannot move until unloaded.");
   if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");
-  const orderState={id:state.id,turn:state.turn,phase:state.phase,participants:[...state.participants],nightCombat:state.nightCombat===true},participantReadSet={state:orderState,records:[]};
+  const orderState={active:true,id:state.id,turn:state.turn,phase:state.phase,participants:[...state.participants],nightCombat:state.nightCombat===true},participantReadSet={state:orderState,records:[]};
   const token=await tokenFor(actor,payload.tokenUuid,user),sourceGeometry=readTokenGeometry(token),geometry=tokenPose(token,sourceGeometry),positionProjection=captureTokenPosition(token,geometry),participants=[];
   for(const uuid of orderState.participants) {
     const other=await fromUuid(uuid),entry=movementOrderEntry(other,actor,orderState);
@@ -3693,6 +3697,7 @@ async function advancePhase(user,payload) {
   // Automatic targeting fires on what has come inside its critical range (Compendium 1990 p. 87).
   settleRadarContacts(state,{tokenPose});
   summaries.push(...await automaticTargeting(state));
+  summaries.push(...await radarSeekers(state));
   // A computer gunner's order ends when its target leaves the map, the weapon's arc or its sight (Compendium 1990 p. 88).
   summaries.push(...await gunnerOrderWatch(state));
   // Guided missiles in flight move on, and those that arrive are rolled for (Compendium 1990 p. 77).
@@ -3954,12 +3959,13 @@ async function advancePhase(user,payload) {
       gmNotice(failureText(error));
       summaries.push(actor.name+": check remote equipment power use with the GM.");
     }
-    try{summaries.push(...await settleJammer(actor,state));}
+    for(const device of Object.values(SWITCHED_DEVICES))try{summaries.push(...await settleJammer(actor,state,device));}
     catch(error){
       gmNotice(actor.name+" ["+actor.uuid+"]: "+failureText(error)+".");
-      summaries.push(actor.name+": check jammer use with the GM before continuing.");
+      summaries.push(actor.name+(device===SWITCHED_DEVICES.radarJammer?": check jammer use with the GM before continuing.":`: check ${device.label} use with the GM before continuing.`));
     }
   }
+  await refreshPilots(state);
   if(watched.length) {
     await answerLosses(watched,state,summaries);
     watched=watchLosses(state);
@@ -4462,6 +4468,11 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     return actor.name+" ("+event+"): "+(report||"no anti-theft response.");
   }
   if(action==="configureLaserWeb")return configureLaserWeb(actor,payload,state,mayAddEquipment(actor,user));
+  if(action==="configureRadarSeeking")return configureRadarSeeking(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
+  if(action==="switchSeeker") {
+    if(state.active){requireEncounter(actor,state);if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase.");}
+    return switchSeeker(actor,payload,state,state.active?crewActor(actor,payload.person,"driver"):null);
+  }
   if(action==="configureLaserGuidance")return configureLaserGuidance(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureWheelHub")return configureWheelHub(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureWeaponPods")return configureWeaponPods(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
@@ -4682,7 +4693,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   // Switching the radar jammer is a firing action (Compendium 1990 p. 90; #27).
   // Changing the distance automatic targeting watches is a firing action (Compendium 1990 p. 87; #27).
   if(action==="setAtadRange"){await assertMovementComplete(state);return setAtadRange(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText,forget:async weapon=>{const key=`${actor.uuid}|${weapon.id}`;if(state.atad?.[key]){delete state.atad[key];await saveEncounter(state);}}});}
-  if(action==="switchJammer"){await assertMovementComplete(state);return switchJammer(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText});}
+  if(action==="switchJammer"){await assertMovementComplete(state);return switchJammer(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText},SWITCHED_DEVICES[choice(payload.device??"radarJammer",Object.keys(SWITCHED_DEVICES),"switched device")]);}
   // Compendium p. 92 assigns no firing action to the driver's stealth switch.
   if(action==="switchStealth") {
     if(actor.type!=="vehicle"||actor.system.destroyed||!vehicleDriver(actor,state))throw new Error("A driver at the controls is needed to switch stealth.");
@@ -5037,7 +5048,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     return `${actor.name}: ${skid?`turned ${Math.abs(skid.angle)} degrees into its skid (D${skid.difficulty}) and ended the sideways stop; `:""}moved ${skid?1:payload.distance} inches; ${spent.spent}/${spent.allowance} this phase.${reports.length?` ${reports.join("; ")}.`:""}`;
   }
   if(action==="crash") return resolveCrash(actor,payload,state,user);
-  if(action==="shootCeiling")return shootCeiling(actor,payload,state,user,{owned,requireEncounter,phaseKey,assertMovementComplete,tokenFor,tokenPose,localState,crewActor,controllerId,requireWeaponPower,requireWeaponMount,operationalItems,exposedPedestrians,travelHeadingOf,roll,rollReport,saveEncounter,turnKey,recordCrewAction,wallsAt,arenaWallFireRefusal,wallBlocksSight,sceneClouds,sceneHotClouds,lowestPoint,counterElevation,jammerOn,searchlightConditions});
+  if(action==="shootCeiling")return shootCeiling(actor,payload,state,user,{owned,requireEncounter,phaseKey,assertMovementComplete,tokenFor,tokenPose,localState,crewActor,controllerId,requireWeaponPower,requireWeaponMount,operationalItems,exposedPedestrians,travelHeadingOf,roll,rollReport,saveEncounter,turnKey,recordCrewAction,wallsAt,arenaWallFireRefusal,wallBlocksSight,sceneClouds,sceneHotClouds,lowestPoint,counterElevation,radarDown,searchlightConditions});
   if(action==="attack") {
     const plan=await prepareAttackVolley(actor,payload,state,user);
     readmit();
@@ -5844,7 +5855,7 @@ function shotVisibility(actor,gunner,source,target,state,sensors,automatic=false
   lit.night=radarSight(lit.night,sensors);
   return (automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint;
 }
-function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed=null,computerOverride,automaticSolution,shared,passed=null,missile=null,radarDirected=false,object=null,salvoArc=null}={},docs=sceneDocs(actor,payload)) {
+function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed=null,computerOverride,automaticSolution,shared,passed=null,missile=null,radarDirected=false,object=null,salvoArc=null,seeker=false}={},docs=sceneDocs(actor,payload)) {
   // `radarDirected`: the shot is aimed by radar (a radar sensor's automatic targeting), so chaff on its line counts.
   // `missile`: a guided missile in flight, planned from where it is now; its launcher's own state no longer counts.
   const weapon=actor.items.get(payload.itemId);if(!weapon||weapon.type!=="weapon")throw new Error("Choose an installed weapon.");
@@ -5876,6 +5887,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const guidance=missile?null:guidedMissile(data);
   if(guidance&&automatic)throw new Error("A guided missile is fired by a crew member, not on automatic.");
   if(guidance===RADAR_GUIDED&&jammerOn(actor,state))throw new Error("A radar-guided missile cannot be fired while this vehicle's radar jammer is on.");
+  if(guidance===RADAR_GUIDED&&counterBlocked(state,docs.source,BLOCKER_CONTROL_MILES))throw new Error("A radio blocker is within a mile: a radar-guided missile would go out of control.");
   const rounds=declaredRounds(data,automatic?1:payload.salvo);
   const shotCount=data.rocketPod?rocketPodSize(data.durability.value,data.rockets):rounds;
   if(!shotCount)throw new Error("This pod has no live rockets; replace it.");
@@ -5967,7 +5979,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const hiding=guidance===RADAR_GUIDED||!ground&&(radarDirected||state.active)?radarHiding(actor,target,state,{...muzzle,z:firerHeight},{tokenPose}):"",radarLock=guidance===RADAR_GUIDED||radarDirected&&!ground?hiding:"";
   if(radarLock==="coat")throw new Error("Radar finds nothing to lock on to: a radar coat covers every side of the target it can see.");
   if(radarLock==="hidden")throw new Error("The target's radar-proof armor hides it: this vehicle's radar may search for it again ten turns after its last search.");
-  const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)||Boolean(!ground&&state.active&&hiding)});
+  const sensors=vehicleSensors(actor.items.contents,{jamming:radarDown(actor,state)||Boolean(!ground&&state.active&&hiding)});
   const gunnerIr=!automatic&&gunner?wornVision(gunner).some(item=>visionFeatures(item.system.personalVision).infrared&&!item.system.painted):false;
   const line=chooseLine(ground||missile||automaticSolution?[automaticSolution?.point??second]:counterParts(tokenPose(target)),part=>{
     // Arc and range go by the part itself; the line ends a hair inside it.
@@ -6147,7 +6159,11 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   }
   // A guided missile (Compendium 1990 p. 77). In flight, its roll is the one worked out here from where it is. At
   // firing, nothing is rolled: what its roll will need is noted for the flight.
-  const rollModifiers=missile?missileModifiers(modifiers,{kind:missile.kind,penalty:missile.penalty,bonus:missile.bonus}):modifiers;
+  const rollModifiers=missile?missileModifiers(modifiers,{kind:missile.kind,penalty:missile.penalty,bonus:missile.bonus}):seeker?missileModifiers(modifiers,{kind:RADAR_GUIDED}):modifiers;
+  // Radar-seeking rockets (Compendium 1990 p. 83): better with range at a radar source they fire at by themselves;
+  // worse when fired by hand at anything that sends out none.
+  if(seeker){delete rollModifiers.closeRange;rollModifiers.radarSource=seekerBonus(distance);}
+  else if(data.radarSeeking&&!missile&&(ground||pedestrian||!radarSource(target.actor,state,phaseKey(state))))rollModifiers.noRadarSource=NO_RADAR_PENALTY;
   // Chaff (Compendium 1990 p. 79): radar-directed fire loses 1 for each half inch of chaff on its line. A radar-guided
   // missile counts the chaff it flew through on the way as well.
   if(radarDirected||missile?.kind===RADAR_GUIDED) {
@@ -6157,14 +6173,14 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   }
   // Homing beacon (2036 Catalog p. 33): +2 to hit for radar-guided missiles targeting a vehicle carrying an active beacon.
   if(missile?.kind===RADAR_GUIDED&&!ground&&!pedestrian&&targetActor?.type==="vehicle") {
-    const beaconBonus=limpetBeaconToHitBonus(state,targetActor.uuid,{scene:source.parent.id,level:levelOf(source)});
+    const beaconBonus=limpetBonus(state,targetActor.uuid,{scene:source.parent.id,level:levelOf(source)});
     if(beaconBonus)rollModifiers.limpetBeacon=beaconBonus;
   }
   // A direct hit on a solid counter has neither an actor damage record nor the ground's +4 and scatter.
   if(directObject)return keyed({round,type:"aimed",sustained,gunnerId:automatic?null:gunner?.id??null,object,target:object,weapon,payload,automatic,energy,shotCount,source,
     first,muzzle,second,impact,range:distance,arc:true,radius,burstPoint,bystanders,obscured,hotObscured,modifiers:rollModifiers,
     ...(makesFlameSmoke(data)?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{})});
-  const launch=guidance?{kind:guidance,penalty:closePenalty(distance),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:muzzle.x,y:muzzle.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorOnline(target.actor.items.contents)&&!jammerOn(target.actor,state),search:radarLock==="search"}:null;
+  const launch=guidance?{kind:guidance,penalty:closePenalty(distance),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:muzzle.x,y:muzzle.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorOnline(target.actor.items.contents)&&!radarDown(target.actor,state),search:radarLock==="search"}:null;
   let carry=payload.carryMiss&&!automatic&&!guidance&&passed===null?planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}):null;
   let missPlan=null;
   if(carry&&!ground&&!guidedRocket(data)&&!softOnly(data)&&!trainingRound(data)&&!data.targetingLaser) {
@@ -6277,7 +6293,7 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false,
   const structures=[],attacks=[];let damage=0,harmless=0;const hits=[],burstReports=[],soft=softOnly(data);
   // A guided rocket rolls two dice with no modifiers when the beam is on the target, and cannot hit without it.
   const guided=guidedRocket(data);
-  const targetLimpetBonus=guided&&!ground&&!pedestrian?limpetBeaconToHitBonus(state,targetActor,{scene:source.parent.id,level:levelOf(source)}):0;
+  const targetLimpetBonus=guided&&!ground&&!pedestrian?limpetBonus(state,targetActor,{scene:source.parent.id,level:levelOf(source)}):0;
   for(let i=0;i<count;i++) {
     const index=indices?.[i]??offset+i;
     const adjusted=(sweep||data.variablePod)&&index?{...modifiers,salvo:-index}:modifiers;
@@ -6512,6 +6528,12 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
   if(shot.object) {
     const object=shot.object,fields=shot.smoke?[flameSmokeField(source,shot.smoke,state)]:[];
     const obstacle=object.kind==="fixedObstacle"&&damage>0?{scene:source.parent,object,damage}:null;
+    // A radar-guided missile damaged in flight is gone.
+    if(object.missile) {
+      const struck=bagHit&&!training&&damage>0?object.missile:null;
+      return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits,fields,struck,
+        report:({queued})=>`${actor.name}, ${weapon.name} → ${object.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${struck?"it is destroyed in flight":bagHit?training?"training round":"no damage":"miss"}${hits.length?`; ${burstReports.join("; ")}; ${queueStatus(hits,queued)}`:""}.`};
+    }
     const beacons=object.beacon&&damage>0?[{...object.beacon,amount:damage}]:[];
     const effect=training?"training round":lit?"target lit":!bagHit?"miss":obstacle||object.aim||beacons.length?`${damage} damage`:"no damage to the counter";
     const aimed=!automatic&&object.aim;
@@ -6825,6 +6847,7 @@ async function detonateMines(actor,payload,state,user,radio=null) {
   const zone=roadZones(scene,scale,state).find(entry=>entry.drawing.id===payload.fieldId);
   if(!zone||!MINE_KINDS.includes(zone.data.kind))throw new Error("Choose a mine field on this scene.");
   if(!["remote","dual"].includes(zone.data.trigger)||zone.data.layer!==actor.uuid)throw new Error("Only the vehicle that laid remote-controlled mines can set them off.");
+  if(blockedAt(state,scene,zone.pose))throw new Error(RADIO_BLOCKED);
   const key=mineFieldKey(scene,zone.drawing);
   // The drawing's flags alone are not trusted: the field must match a deployment recorded in this encounter.
   if(!(state.remoteMines??[]).some(entry=>matchesRemoteDeployment(entry,{key,layer:actor.uuid,kind:zone.data.kind,trigger:zone.data.trigger})))throw new Error("These mines have no remote-control deployment recorded in this encounter for this vehicle.");
@@ -6978,6 +7001,11 @@ async function followUps(actor,results,state,note,hits) {
       if(recorded?.error)gmNotice(`${actor.name}: a missile's flight could not be recorded (${rejectionText(recorded.error)}).`);
       missed.push("the missile's flight could not be recorded (the GM has the reason); the GM moves it and rolls for it by hand");
     }
+  }
+  const downed=results.map(result=>result.struck).filter(Boolean);
+  if(downed.length) {
+    const prior=state.missiles,recorded=encounterHolds(state)?await confirmedWrite(()=>{state.missiles=(prior??[]).filter(entry=>!downed.includes(entry.id));return saveEncounter(state);},()=>{try{return !(encounter().missiles??[]).some(entry=>downed.includes(entry.id));}catch{return false;}}):null;
+    if(!recorded?.saved){state.missiles=prior;missed.push("the missile's destruction could not be recorded; the GM takes it out of play by hand");}
   }
   // What drawn-off rockets did to beacon mine fields is recorded in the encounter, read back, before a dispersed counter is removed.
   const beaconHits=results.flatMap(result=>result.beacons??[]),extra=[];
@@ -7349,7 +7377,7 @@ async function answerLaser(actor,location,hit,state,{contact=false}={}) {
 
 async function answerRadar(token,state) {
   const actor=token.actor,reports=[];
-  const responses=()=>jammerOn(actor,state)?[]:radarResponses(actor.system,actor.items.contents);
+  const responses=()=>radarDown(actor,state)?[]:radarResponses(actor.system,actor.items.contents);
   await fireSensorResponses(actor,token,state,responses(),responses,reports,"Radar",false,true);
   return reports;
 }
@@ -7425,8 +7453,9 @@ async function automaticTargeting(state) {
     const actor=await fromUuid(uuid);if(actor?.type!=="vehicle"||actor.system.destroyed)continue;
     const unit=atadUnit(actor.items.contents),source=unit&&encounterCounters(actor,state)[0];if(!source)continue;
     const sensor=unit.system.sensor==="radar"?"radar":"laser";
-    // Its own jammer stops its radar (p. 90). What it saw is dropped: it looks afresh when the jammer is off.
-    if(sensor==="radar"&&jammerOn(actor,state)){for(const weapon of targetingWeapons(actor))delete memory[`${actor.uuid}|${weapon.id}`];continue;}
+    // Its own jammer stops its radar (p. 90), and so does a radio blocker near it (p. 87). What it saw is dropped:
+    // it looks afresh when the jammer is off.
+    if(sensor==="radar"&&radarDown(actor,state)){for(const weapon of targetingWeapons(actor))delete memory[`${actor.uuid}|${weapon.id}`];continue;}
     for(const weapon of targetingWeapons(actor)) {
       const key=`${actor.uuid}|${weapon.id}`,before=atadSeen(memory[key],weapon.system.atadRange),inside=targetingInside(actor,source,weapon,state);
       memory[key]={range:weapon.system.atadRange,uuids:inside.map(entry=>entry.uuid)};
@@ -7462,7 +7491,7 @@ async function automaticTargeting(state) {
           reports.push(`${actor.name}, ${weapon.name}: ${name}, ${search.text}${search.found?"":"; not fired on"}`);
           if(!search.found){unseen(uuid);continue;}
         }
-        if(sensor==="radar"&&target?.actor.type==="vehicle"&&detectorOnline(target.actor.items.contents)&&!jammerOn(target.actor,state)) {
+        if(sensor==="radar"&&target?.actor.type==="vehicle"&&detectorOnline(target.actor.items.contents)&&!radarDown(target.actor,state)) {
           reports.push(radarWarning(name,lock,"tracking radar"));
           // Re-plan the incoming shot through any newly placed chaff.
           reports.push(...await answerRadar(target,state));
@@ -7473,6 +7502,43 @@ async function automaticTargeting(state) {
     }
   }
   state.atad=memory;
+  return reports;
+}
+// The end of a phase for radar-seeking rockets that are switched on (Compendium 1990 p. 83): each fires at the nearest
+// radar source in its arc, once a turn, while it has a round. A launcher keeps to a vehicle it has fired at.
+async function radarSeekers(state) {
+  const reports=[],phase=phaseKey(state);
+  for(const uuid of state.participants) {
+    const actor=await fromUuid(uuid);
+    if(actor?.type!=="vehicle"||actor.system.destroyed||!detectorOnline(actor.items.contents)||radarDown(actor,state))continue;
+    const armed=linkedSeekers(actor.items.contents).filter(item=>item.system.seekerArmed===true),source=armed.length?encounterCounters(actor,state)[0]:null;
+    if(!source)continue;
+    const {pose:first}=tokenPose(source);
+    for(const weapon of armed) {
+      const data=weapon.system,held=`${actor.uuid}|${weapon.id}`;
+      if(data.lastFired===turnKey(state)||data.automatic||data.onSidecar&&!actor.system.sidecar?.attached||coverClosed(data)||coverMoved(data,state)||(data.rocketPod?!(data.rockets>0):!(ammunitionSupply(data).ammunition.value>0)))continue;
+      const vehicles=source.parent.tokens.contents.filter(target=>target.id!==source.id&&target.actor?.uuid!==actor.uuid&&state.participants.includes(target.actor?.uuid)&&
+        (radarSource(target.actor,state,phase)||state.seekerTargets?.[held]===target.uuid&&stillSource(target.actor,state)));
+      const sources=[...incomingMissiles(source,state).map(object=>({uuid:object.uuid,object,point:object.point,name:object.name})),
+        ...vehicles.map(target=>({uuid:target.uuid,point:tokenPose(target).pose,name:target.name??target.actor.name}))]
+        .map(entry=>({...entry,range:lineLength(first,entry.point)}))
+        .filter(entry=>entry.range<=(data.maxRange??Infinity)&&vehicleArc(first,entry.point,data.mount,actor.system.design.body,weaponArcOptions(actor,data)))
+        .sort((a,b)=>a.range-b.range||a.uuid.localeCompare(b.uuid));
+      for(const {uuid:target,object,name} of sources) {
+        const aim=()=>{
+          const current=object?incomingMissiles(source,state).find(entry=>entry.uuid===object.uuid):null;
+          if(object&&!current)throw new Error("the missile is gone");
+          return aimShot(actor,{itemId:weapon.id,tokenUuid:source.uuid,...(current?{groundX:current.point.x,groundY:current.point.y}:{targetUuid:target}),targetType:"body",modifier:0},state,game.user,
+            {automatic:true,computerOverride:0,seeker:true,object:current});
+        };
+        // A source it cannot fire on is passed over for the next nearest.
+        try{aim();}catch(error){reports.push(`${actor.name}, ${weapon.name}: radar-seeking fire holds on ${name} (${rejectionText(error)})`);continue;}
+        reports.push(...(await fireScheduled(actor,weapon,async()=>aim(),aim,state)).map(text=>`Radar-seeking fire: ${text}`));
+        if(!object)state.seekerTargets={...state.seekerTargets,[held]:target};
+        break;
+      }
+    }
+  }
   return reports;
 }
 // The end of a phase for the guided missiles in flight (Compendium 1990 p. 77): each flies on toward its target, and
@@ -7493,6 +7559,8 @@ async function missileFlight(state,afterSave=[]) {
     };
     const lost=async why=>{drop();reports.push(`${label} ${why}; it comes down at ${at(missile.pose)} and bursts${await burstAt(missile.pose)}`);};
     if(!actor||!weapon||!source||!target?.actor){await lost("has lost its launcher or its target");continue;}
+    // Within a mile of a radio blocker radar guidance goes out of control (Compendium 1990 p. 87).
+    if(missile.kind===RADAR_GUIDED&&blockedAt(state,source.parent,missile.pose,BLOCKER_CONTROL_MILES)){await lost("goes out of control near a radio blocker");continue;}
     // A wire-guided missile's firer must see it: checked where it starts the phase and again where its flight ends.
     const unseen=(point=missile.pose)=>{if(missile.kind!==WIRE_GUIDED)return false;const {pose:now,scale}=tokenPose(source);return wallBlocksSight(wallsAt(source),{x:now.x*scale,y:now.y*scale},{x:point.x*scale,y:point.y*scale});};
     if(missile.kind===WIRE_GUIDED&&firerMoved(missile.firer,tokenPose(source).pose)){await lost("is lost, because its firer moved");continue;}
@@ -7508,6 +7576,9 @@ async function missileFlight(state,afterSave=[]) {
     // field, once a missile; on a 1 or 2 it hits those mines and bursts there.
     if(missile.kind===RADAR_GUIDED) {
       const stretchEnd=step.arrived?shot.second:{x:step.x,y:step.y};
+      // Flying on into a blocker's mile, it goes out of control where it enters.
+      const entered=blockedOn(state,source.parent,missile.pose,stretchEnd,BLOCKER_CONTROL_MILES);
+      if(entered){missile.pose=entered;await lost("goes out of control near a radio blocker");continue;}
       let drawn=null;
       for(const beacon of beaconsOnPath(source.parent,missile.pose,stretchEnd,state,levelOf(source)).filter(entry=>!(missile.beacons??[]).includes(entry.key))) {
         missile.beacons=[...(missile.beacons??[]),beacon.key];

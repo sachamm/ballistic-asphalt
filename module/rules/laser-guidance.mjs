@@ -18,7 +18,7 @@ export const guidedRocket=system=>system?.laserGuided===true;
 // An installed vehicle laser can be tuned; an installed rocket weapon can be built guided.
 // A pulse laser cannot guide (p. 78).
 export const canGuide=item=>item.type==="weapon"&&data(item).kind==="laser"&&data(item).personal!==true&&data(item).pulse!==true;
-export const canBeGuided=item=>item.type==="weapon"&&data(item).repairClass==="rocket"&&data(item).personal!==true&&data(item).kind!=="laser";
+export const canBeGuided=item=>item.type==="weapon"&&data(item).repairClass==="rocket"&&data(item).personal!==true&&data(item).kind!=="laser"&&data(item).radarSeeking!==true;
 
 // What fitting guidance adds to the item's prices: {field, amount}. A laser pays once. A launcher that is reloaded
 // pays on each round; a rocket that is fired once and gone pays on itself, a pod for each rocket it holds.
