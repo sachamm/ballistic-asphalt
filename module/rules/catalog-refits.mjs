@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // 2035 Catalog pp. 24, 26 and 2036 Update p. 32. The purchased mount's
 // extra labor is not part of its value as installed equipment.
+import {cellsRefusal,PLANT_BOOSTER_SOURCE} from "./plant-boosters.mjs";
 import {patchCandidate,portPatched,PORT_PATCH,PORT_PATCH_SOURCE} from "./port-patch.mjs";
 import {accessoryRows} from "./combat-accessories.mjs";
 import {MOUNT_BOOK,rotatingGun,storageWeight} from "./vehicle-mounts.mjs";
@@ -42,6 +43,8 @@ export function catalogFittings(system,items,publications) {
   if(cab&&!built)rows.push({name:"Pickup cab",job:"cabStandard",action:"Restore standard cab"});
   if(refits&&system.design.body==="pickup"&&!cab)rows.push({name:"Pickup",job:"fitCamper",action:"Fit camper shell (17 interior, 7 cargo)",note:"Existing armor keeps its damage and takes camper rates for design value."});
   if(system.originalConstruction?.camperShell)rows.push({name:"Camper shell",note:"Enclosed cargo. Camper armor rates apply."});
+  if(built&&publications.has(PLANT_BOOSTER_SOURCE.publication)&&!cellsRefusal(system,items))
+    later.push({name:"Power plant",job:"fitExtraCells",action:"Add extra power cells (Very Hard)",note:"A quarter of the plant's price and weight, and a tenth of its spaces, for half as many power units again."});
   for(const item of items) {
     const {id,name,system:data}=item;
     if(refits&&highAngle(item)&&usable(item))rows.push({id,name,job:"raiseElevation",action:"Convert to universal mount ($1,500)"});

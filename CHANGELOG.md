@@ -92,6 +92,12 @@
     driver take them back, as a firing action.
   - Weapon pods on cycles (p. 82): a pair of one-space pods on the sides, for
     a cycle without a sidecar.
+  - A mechanic can add extra power cells to a finished car, cycle or trike
+    (p. 51), a Very Hard job in the vehicle fittings list.
+  - Rocket magazines (p. 84) for every single rocket: armor-piercing,
+    incendiary, smoke, tear gas and training loads, guided missiles, the
+    plant-shorting rocket and the 1992 catalogue's large rocket. An empty
+    magazine is lost when the armor over it is breached.
 
 - Radar-seeking rockets from the 1990 Compendium (p. 83; `#27`): any rocket
   weapon, joined to a radar detector and switched on, fires by itself at a

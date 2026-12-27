@@ -72,7 +72,7 @@ test("ineligible, hidden and overloaded conversions never charge",async()=>{
   const car=await setup();
   await assert.rejects(car.order("fitCamper"),/pickup/);
   const {a,order,balance,rows}=await setup(null,{body:"pickup"});
-  allowed=false;assert.deepEqual(rows(),[]);
+  allowed=false;assert.deepEqual(rows().filter(row=>row.job!=="fitExtraCells"),[]);
   await assert.rejects(order("fitCamper"),/2035/);
   allowed=true;
   await a.createEmbeddedDocuments("Item",[{type:"component",name:"Payload",system:{kind:"cargo",location:"cargo",weight:4000,spaces:8,cost:0}}]);

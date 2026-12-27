@@ -60,7 +60,7 @@ const LOADS={
 const SKILLS={driving:["Driver"],gunnery:["Gunner"],handgunner:["Handgunner"]};
 // An entry made from another (a turret made universal, a laser made infrared, a mine dropper with fuses) answers to
 // that entry's terms too.
-const MADE_FROM=[[/^pulse([A-Z].*)$/,[]],[/^infrared([A-Z].*)$/,["IR"]],[/^(?:universal|remote|dual)([A-Z].*)$/,[]],[/^(.+)ProximityFuse$/,[]],[/^(.+)PaintProof$/,["No-paint"]]];
+const MADE_FROM=[[/^pulse([A-Z].*)$/,[]],[/^infrared([A-Z].*)$/,["IR"]],[/^(?:universal|remote|dual)([A-Z].*)$/,[]],[/^(.+)ProximityFuse$/,[]],[/^(.+)Magazine[123]$/,[]],[/^(.+)PaintProof$/,["No-paint"]]];
 function terms(table,key,preset) {
   const load=preset?.flags?.["ballistic-asphalt"]?.ammunition;
   if(load)return [...terms(table,load.weapon),...LOADS[load.variant]??[]];

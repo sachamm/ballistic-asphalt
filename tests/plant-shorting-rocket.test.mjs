@@ -24,7 +24,7 @@ test("the rocket carries its entry's numbers and is a single-shot rocket like th
   assert.deepEqual(burstSpecification(data),{radius:1,reference:{publication:BOOK,page:34,fields:["burstRadius"]}});
   assert.equal(weaponDeclarationClass(data),"rocket");assert.equal(platformRocket({type:"weapon",system:data}),true);
   assert.equal(plantShorting(data),true);
-  assert.deepEqual(Object.keys(PRESETS).filter(key=>plantShorting(PRESETS[key].system)),["plantShortRocket"]);
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>plantShorting(PRESETS[key].system)),["plantShortRocket",...[1,2,3].map(size=>`plantShortRocketMagazine${size}`)]);
   const weapons=Object.values(PRESETS).filter(entry=>entry.type==="weapon");
   assert.equal(new Set(weapons.map(entry=>weaponType(entry.system))).size,weapons.length);
 });

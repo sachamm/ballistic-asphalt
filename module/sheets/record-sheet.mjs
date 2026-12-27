@@ -2299,7 +2299,7 @@ function recordSheet(Base) {
     async _orderFitting(job,payload) {
       const actor=this.document;
       const rangeOnly=job==="connectAtad"&&payload.connected&&atadConnected(actor.items.get(payload.itemId));
-      const catalog=[...accessoryJobs,"configureAirfoils","repackChute","setRocketRange","mountSide","unmountSide","protectAmmo","unprotectAmmo","cabOne","cabTwo","cabStandard","fitCamper","raiseElevation","fitSuppressor","removeSuppressor","fitPortPatch","removePortPatch"].includes(job);
+      const catalog=[...accessoryJobs,"configureAirfoils","repackChute","setRocketRange","mountSide","unmountSide","protectAmmo","unprotectAmmo","cabOne","cabTwo","cabStandard","fitCamper","raiseElevation","fitSuppressor","removeSuppressor","fitPortPatch","removePortPatch","fitExtraCells"].includes(job);
       if(catalog&&!actor.system.initialized)return this._command("refitGear",{...payload,job});
       if(!catalog&&(!actor.system.initialized||rangeOnly||(game.user.isGM&&this.element.querySelector("[data-gear-correction]")?.checked)))
         return this._command(job,payload);

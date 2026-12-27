@@ -38,7 +38,8 @@ test("each weapon carries its entry's numbers and totals to the table's loaded c
   }
   // The same weapons loaded with another round are separate entries (tests/catalogue-rounds.test.mjs);
   // heavyRotary, autoGrenadeLauncher, commLaser, heavyMine, sand and hot smoke have their own behavioral suites.
-  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].type==="weapon"&&sourceOf(PRESETS[key]).publication===BOOK&&!PRESETS[key].flags["ballistic-asphalt"].ammunition).sort(),[...Object.keys(WEAPONS),"autoGrenadeLauncher","chaffDischarger","commLaser","dualHeavyMine","fakeDischarger","foamDischarger","heavyMine","heavyMineProximityFuse","heavyRotary","heavySmokeHotSmoke","hotSmokeDischarger","oilGunSand","paintGunSand","remoteHeavyMine","sandDischarger","smokeHotSmoke","smokeStreamerHotSmoke"].sort());
+  // Magazines of the book's rocket: tests/rocket-magazines.test.mjs.
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].type==="weapon"&&!PRESETS[key].system.rocketMagazine&&sourceOf(PRESETS[key]).publication===BOOK&&!PRESETS[key].flags["ballistic-asphalt"].ammunition).sort(),[...Object.keys(WEAPONS),"autoGrenadeLauncher","chaffDischarger","commLaser","dualHeavyMine","fakeDischarger","foamDischarger","heavyMine","heavyMineProximityFuse","heavyRotary","heavySmokeHotSmoke","hotSmokeDischarger","oilGunSand","paintGunSand","remoteHeavyMine","sandDischarger","smokeHotSmoke","smokeStreamerHotSmoke"].sort());
   assert.equal(militaryOf(PRESETS.lightGun),false);
   assert.equal(militaryOf(PRESETS.heavyGun),false);
   assert.equal(militaryOf(PRESETS.heavyRotary),false);

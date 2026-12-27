@@ -11,6 +11,7 @@ import {canBeGuided} from "../module/rules/laser-guidance.mjs";
 import {ITEM_STAT_FIELDS} from "../module/rules/record-locks.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
+import {auditEquipmentPresets} from "../module/rules/equipment-gating.mjs";
 import {resetGameplay,scene,driver,vehicle,token,command} from "./support/gameplay-fixture.mjs";
 
 const BOOK="compendium-2e-1990";
@@ -102,4 +103,78 @@ test("in play a magazine refuses an extra magazine and a selector",async()=>{
   const magazine=await added(a,"lightRocketMagazine2");
   for(const operation of ["add","selector"])await assert.rejects(command("magazine",a,{itemId:magazine.id,operation}),/does not support magazine hardware/);
   assert.deepEqual(magazine.system.magazines??[],[]);
+});
+
+test("a magazine holds any one single rocket: the special warheads, the guided missiles and the large rocket",()=>{
+  const LOADS=["ArmorPiercing","IncendiaryWarhead","Training","SmokeRocket","TearGasRocket"];
+  const keys=[...ROCKETS.flatMap(key=>LOADS.map(load=>key+load)),"radarMissile","wireMissile","plantShortRocket","superRocket"];
+  for(const key of keys)for(const size of [1,2,3]) {
+    const preset=PRESETS[`${key}Magazine${size}`],single=PRESETS[key],{cost,weight,spaces,ammunition,ammoCost,ammoWeight,rocketMagazine,...own}=preset.system;
+    assert.deepEqual([cost,weight,spaces,rocketMagazine,own.disposable],[50*size,15*size,size,true,undefined],preset.name);
+    assert.deepEqual([ammunition.max,ammoCost,ammoWeight],[Math.round(size/single.system.spaces),single.system.cost,single.system.weight],preset.name);
+    // What the rocket does is the single rocket's.
+    const {cost:_c,weight:_w,spaces:_s,ammunition:_a,ammoCost:_ac,ammoWeight:_aw,disposable:_d,...rocket}=single.system;
+    assert.deepEqual(own,rocket,preset.name);
+    assert.deepEqual(preset.flags["ballistic-asphalt"].source,key==="superRocket"?{publication:"catalog-from-hell-1992",page:23}:{publication:BOOK,page:84});
+  }
+  assert.equal(PRESETS.superRocketMagazine1.flags["ballistic-asphalt"].military,true);
+  assert.equal(new Set(Object.values(PRESETS).map(preset=>preset.name)).size,Object.keys(PRESETS).length);
+  assert.equal(auditEquipmentPresets().ok,true);
+});
+
+// A target whose front magazine is empty or not, with little front armor and other weapons beside it.
+const struck=async({body="midsize",preset="mediumRocketMagazine1",mount="front",rounds=0,armor=2,amount=3,componentArmor=0,...hit}={})=>{
+  const p=driver("Gunner"),q=driver("Target pilot"),a=vehicle("Shooter",p),b=vehicle("Target",q);game.actors.push(p,q,a,b);allow();
+  b.system.design.body=body;
+  const magazine=await added(b,preset);
+  Object.assign(magazine.system,{mount});magazine.system.ammunition.value=rounds;
+  if(componentArmor)magazine.system.componentArmor={value:componentArmor,max:componentArmor};
+  for(const face of ["front","rear","left","right"])Object.assign(b.system.armor[face],{value:armor,max:10});
+  canvas.scene=scene;token(a,400,1200,0);token(b,400,800,180);
+  await command("start");
+  const report=String(await command("damage",b,{amount,side:"front",weapon:true,...hit}));
+  return {magazine,report,b};
+};
+test("in play an empty magazine is lost when the armor over it is breached, and a loaded one is not",async()=>{
+  // One point past the armor: less than the magazine's two.
+  const empty=await struck();
+  assert.equal(empty.magazine.system.durability.value,0,empty.report);
+  resetGameplay();
+  const loaded=await struck({rounds:1});
+  assert.equal(loaded.magazine.system.durability.value,1,loaded.report);
+  resetGameplay();
+  assert.equal((await struck({amount:2})).magazine.system.durability.value,2,"armor that holds keeps it safe");
+  resetGameplay();
+  assert.equal((await struck({mount:"left"})).magazine.system.durability.value,2,"another side's armor was breached");
+  resetGameplay();
+  const cased=await struck({componentArmor:4});
+  assert.equal(cased.magazine.system.durability.value,2,"component armor left on it still covers it");
+});
+test("in play a cycle and a sidecar lose an empty magazine the same way",async()=>{
+  dice(7);
+  const cycle=await struck({body:"cycleHeavy",preset:"lightRocketMagazine1"});
+  assert.equal(cycle.magazine.system.durability.value,0,cycle.report);
+  assert.match(cycle.report,/the empty One-space light rocket magazine is lost/);
+  resetGameplay();dice(7);
+  assert.equal((await struck({body:"cycleHeavy",preset:"lightRocketMagazine1",rounds:2,mount:"rear"})).report.includes("is lost"),false);
+  // A sidecar with two points of front armor, struck for three: one point goes on, less than the magazine's two.
+  for(const [rounds,left] of [[0,0],[1,1]]) {
+    resetGameplay();
+    const p=driver("Rider"),b=vehicle("Cycle",p);game.actors.push(p,b);allow();
+    const magazine=await added(b,"mediumRocketMagazine1");
+    Object.assign(magazine.system,{mount:"front",onSidecar:true});magazine.system.ammunition.value=rounds;
+    Object.assign(b.system,{design:{...b.system.design,body:"cycleHeavy",sidecar:"heavySidecar"},sidecar:{attached:true,passengerId:"",side:"right"},sidecarArmor:{front:{value:2,max:2,metal:0,metalMax:0}}});
+    canvas.scene=scene;token(b,400,800,180);await command("start");
+    const report=String(await command("damage",b,{amount:3,side:"front",weapon:true,sidecar:true}));
+    assert.equal(magazine.system.durability.value,left,report);
+  }
+});
+test("in play a guided missile is launched from a magazine, one a turn",async()=>{
+  const p=driver("Gunner"),q=driver("Target pilot"),a=vehicle("Shooter",p),b=vehicle("Target",q);game.actors.push(p,q,a,b);allow();
+  const magazine=await added(a,"wireMissileMagazine2");
+  const source=token(a,400,1200,0),target=token(b,400,400,180);canvas.scene=scene;await command("start");
+  const fire=()=>command("attack",a,{itemId:magazine.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side:"front",modifier:0});
+  await fire();
+  assert.equal(magazine.system.ammunition.value,1);
+  await assert.rejects(fire(),/already|fired|this turn/i);
 });

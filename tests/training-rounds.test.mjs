@@ -40,7 +40,7 @@ test("training rounds cost $1 at the plain round's weight, and a single rocket i
 
 test("a training entry is the same weapon with no damage, no burst and no fire, and only these entries are marked",()=>{
   const changed=["damage","cost","ammoCost","burst","burstRadius","training"];
-  const marked=Object.entries(PRESETS).filter(([,preset])=>preset.system.training);
+  const marked=Object.entries(PRESETS).filter(([,preset])=>preset.system.training&&!preset.system.rocketMagazine);
   assert.equal(marked.length,AMMUNITION_VARIANTS.training.weapons.length);
   for(const [key,preset] of marked) {
     const {variant,weapon}=preset.flags["ballistic-asphalt"].ammunition,base=PRESETS[weapon],data=preset.system;
@@ -63,7 +63,7 @@ test("a training entry is the same weapon with no damage, no burst and no fire, 
 
 test("the entries are hidden until the Compendium is allowed",()=>{
   assert.equal(searchEquipment("training").length,0);
-  assert.equal(searchEquipment("training","",{allowed:allowedPublications({[BOOK]:true})}).length,14);
+  assert.equal(searchEquipment("training","",{allowed:allowedPublications({[BOOK]:true})}).length,14+4*3,"the weapons, and the four rockets' magazines in three sizes");
 });
 
 test("a training gun's hit spends the round and does nothing to a car, a tire or a person on foot",async()=>{

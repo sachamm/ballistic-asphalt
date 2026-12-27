@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Platinum catalysts and superconductors (Compendium 1990, p. 51; issue #27): two additions to an electric power
 // plant that raise its power factors for a share of the plant's price. Pure helpers only.
+import {isGasEngine} from "./gasoline.mjs";
+import {isHelicopterPlant} from "./helicopters.mjs";
+import {isOversizedBody} from "./oversized.mjs";
+import {vehicleFamily} from "./vehicles.mjs";
+
 export const PLANT_BOOSTER_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:51});
 // [share of the plant's price, share of power factors added]
 export const PLATINUM_CATALYSTS=Object.freeze({cost:0.2,power:0.05});
@@ -33,7 +38,16 @@ export const ownCapacity=(capacity,design)=>builtCells(design).extraCells?Math.c
 export const CELLS_RECHARGE=2;
 // The boosters' share and the cells' share are both of the plant's own price; with the cells the total is rounded up.
 export const boostedPlantCost=(cost,design)=>builtCells(design).extraCells?raised(cost,plantBoost(design).cost+EXTRA_CELLS.cost):scaled(cost,plantBoost(design).cost);
-export const CELLS_LOCKED="After the first build, extra power cells cannot be added to or taken out of this vehicle here; they are part of the original design.";
+export const CELLS_LOCKED="After the first build, a mechanic adds extra power cells (Vehicle fittings); they cannot be taken out.";
+// The vehicle's own electric plant, or null.
+export const electricPlant=items=>items.find(({system:data})=>data.kind==="plant"&&data.location!=="cargo"&&!data.gas?.engine)??null;
+// Why a finished vehicle's plant takes no extra cells, or "".
+export function cellsRefusal(system,items) {
+  const {body,plant}=system.design;
+  if(builtCells(system.design).extraCells)return "The power plant already has extra power cells.";
+  if(!["car","cycle","trike"].includes(vehicleFamily(body))||isOversizedBody(body)||isGasEngine(plant)||isHelicopterPlant(plant)||!electricPlant(items))return "Extra power cells fit only a car's, cycle's or trike's electric power plant.";
+  return electricPlant(items).system.durability.value>0?"":"Repair or replace the power plant first.";
+}
 export const boostedPower=(power,design)=>scaled(power,plantBoost(design).power);
 // High-output cells for a cycle's or a trike's electric plant (2036 Catalog Update, 1986, p. 22; issue #27): twice the
 // plant's price, 25 lb and 1 damage point more, 50 mph on the top speed, and a recharge that takes twice as long.

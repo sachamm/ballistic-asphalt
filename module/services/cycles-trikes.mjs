@@ -24,6 +24,8 @@ import {gasHitPaths} from "./gasoline.mjs";
 import {gasEngineOf} from "../rules/gasoline.mjs";
 import {plantShorted} from "../rules/plant-short.mjs";
 import {heightsTouch} from "./climb-height.mjs";
+import {emptyMagazine} from "../rules/rocket-magazine.mjs";
+import {componentArmorShield} from "../rules/component-armor.mjs";
 
 const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
 
@@ -44,7 +46,8 @@ function markComponentFire(actor, hit, state, itemUpdates, update) {
 // step whose marker saved, and replays the kept dice of any that did not.
 // A queued passenger injury always has its protection recorded.
 // Each item's loss, and the passenger's share: exactly the penetration left after the items.
-const itemLoss=entry=>entry.before?.durability-entry.after?.durability;
+// What an empty rocket magazine loses with the armor (`emptied`) is no part of the penetration.
+const itemLoss=entry=>entry.before?.durability-entry.after?.durability-(entry.emptied??0);
 // With its saved inputs: an injury exactly when a passenger was aboard and penetration remains after the items, and then to that passenger.
 const isSidecarDone=(value,inputs)=>plain(value)&&plain(inputs)&&isCount(value.absorbed)&&plain(value.armor)&&Array.isArray(value.items)&&value.items.every(entry=>plain(entry)&&isText(entry.id)&&isCount(itemLoss(entry)))&&isCount(value.penetrated)&&value.items.reduce((sum,entry)=>sum+itemLoss(entry),0)<=value.penetrated&&Array.isArray(value.reports)&&value.reports.every(isText)&&(value.injury===null)===!(inputs.aboard===true&&value.penetrated-value.items.reduce((sum,entry)=>sum+itemLoss(entry),0)>0)&&(value.injury===null||(plain(value.injury)&&isText(value.injury.id)&&value.injury.id===inputs.passenger&&isCount(value.injury.amount)&&value.injury.amount===value.penetrated-value.items.reduce((sum,entry)=>sum+itemLoss(entry),0)&&plain(value.injury.protection)))&&typeof value.attached==="boolean";
 // Whether the vehicle still has its sidecar (attached, or a detached frame), and whether it is attached: the shared predicates for every sidecar hit step's checks and inputs (the hazard's too).
@@ -168,6 +171,17 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
       }
     }
   }
+  // An empty rocket magazine is lost once the armor over it is breached (Compendium 1990 p. 84).
+  if (armor.remaining > 0) for (const item of actor.items.contents.filter(i => reachable(actor, i) && emptyMagazine(i.system) && i.system.mount === side && !componentArmorShield(i.system))) {
+    const at = planned.findIndex(entry => entry.id === item.id), rockets = item.system.rockets ?? 0;
+    // `emptied`: points lost with the armor, not to this hit's damage.
+    if (at >= 0) { planned[at].emptied = planned[at].after.durability; planned[at].after.durability = 0; itemUpdates.find(change => change._id === item.id)["system.durability.value"] = 0; }
+    else {
+      planned.push({id: item.id, before: {durability: item.system.durability.value, rockets}, after: {durability: 0, rockets}, emptied: item.system.durability.value});
+      itemUpdates.push({_id: item.id, "system.durability.value": 0});
+    }
+    reports.push(`the empty ${item.name} is lost`);
+  }
   const update = {"system.sidecarArmor": sidecarArmor};
   if (!suppressFire && fireTakes(hit, {armorType, tireFireproof: actor.system.design.tireFireproof, breached: armor.remaining > 0})) {
     update["system.turnState.fireEffects"] = [...(actor.system.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
@@ -251,6 +265,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
   const parts = [];
   const update = {};
   const itemUpdates = [];
+  let breached = false;
   // Nothing reached the cycle itself: the armor or a pod took it all.
   const stopped = async () => {
     if (!hit.softOnly && fireTakes(hit, {armorType: data.design.armorType, tireFireproof: data.design.tireFireproof})) {
@@ -304,6 +319,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     remaining = armor.remaining;
     parts.push(`${side} armor absorbed ${armor.absorbed} (2d6=${locRoll.total})`);
     if (remaining === 0) return stopped();
+    breached = !hit.softOnly;
   }
 
   // Side hit or front/rear penetration -> Classic p. 26 cycle side table (only ONE component hit).
@@ -363,6 +379,14 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     if(side==="left"||side==="right")onDirectWheel?.(contact);
     excess = tireExcess;
     parts.push(`side 2d6=${sideRoll.total} hit tire: ${report}`);
+  }
+
+  // An empty rocket magazine is lost once the armor over it is breached (Compendium 1990 p. 84).
+  if (breached) for (const item of actor.items.contents.filter(i => emptyMagazine(i.system) && i.system.mount === side && !i.system.onSidecar && i.system.location !== "cargo" && !podded(i) && !componentArmorShield(i.system))) {
+    const prior = itemUpdates.find(change => change._id === item.id);
+    if (prior) prior["system.durability.value"] = 0;
+    else itemUpdates.push({_id: item.id, "system.durability.value": 0});
+    parts.push(`the empty ${item.name} is lost`);
   }
 
   const engineTankDamaged = hit.engineTankFireModifier > 0 && itemUpdates.some(change => {

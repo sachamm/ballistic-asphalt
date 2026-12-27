@@ -10,6 +10,7 @@ import {BOAT_PRESETS} from "../rules/boats.mjs";
 import {HELICOPTER_PRESETS} from "../rules/helicopters.mjs";
 import {PERSONAL_PRESETS} from "./personal-equipment.mjs";
 import {craftRefusal} from "../rules/craft-equipment.mjs";
+import {ROCKET_MAGAZINE_SOURCE,ROCKET_MAGAZINE_SIZES,rocketMagazineSystem} from "../rules/rocket-magazine.mjs";
 const reference = page => ({"ballistic-asphalt": {source: {publication: "classic-2014", page}}});
 const weapon = (page, name, toHit, damage, cost, weight, spaces, dp, shots, ammoCost, ammoWeight, extras = {}) => ({
   name, type: "weapon", img: "systems/ballistic-asphalt/assets/weapon.svg",
@@ -652,6 +653,24 @@ for (const [variant, general] of Object.entries(AMMUNITION_VARIANTS)) for (const
   if (spec.fireModifier) data.fireModifier = (data.fireModifier ?? 0) + spec.fireModifier;
   if (spec.burnDuration !== undefined) data.burnDuration = spec.burnDuration;
   PRESETS[ammunitionVariantKey(weaponKey, variant)] = preset;
+}
+
+// Rocket magazines of the other single rockets (Compendium 1990 p. 84: any one rocket type): the four rockets with the
+// Compendium's own warheads, its two guided missiles and plant-shorting rocket, and the 1992 catalogue's rocket,
+// which needs that book.
+for (const [key, label] of [
+  ...["armorPiercing", "incendiaryWarhead", "training", "smokeRocket", "tearGasRocket"].flatMap(variant =>
+    [["rocket", "heavy"], ["mediumRocket", "medium"], ["lightRocket", "light"], ["miniRocket", "mini"]].map(([rocket, name]) =>
+      [ammunitionVariantKey(rocket, variant), `${name} rocket magazine, ${AMMUNITION_VARIANTS[variant].label}`])),
+  ["radarMissile", "radar-guided missile magazine"], ["wireMissile", "wire-guided missile magazine"],
+  ["plantShortRocket", "plant-shorting rocket magazine"], ["superRocket", "super rocket magazine"]
+]) for (const [size, word] of ROCKET_MAGAZINE_SIZES) {
+  const base = PRESETS[key], preset = structuredClone(base), flags = preset.flags["ballistic-asphalt"];
+  preset.name = `${word}-space ${label}`;
+  delete flags.ammunition;
+  if (flags.source.publication === COMPENDIUM) flags.source = {...ROCKET_MAGAZINE_SOURCE};
+  preset.system = rocketMagazineSystem(base.system, size);
+  PRESETS[`${key}Magazine${size}`] = preset;
 }
 
 // Proximity fuses (Compendium 1990 p. 81; Catalog from Hell p. 38 for the heavy mine dropper): $100 a mine, no weight or space.
