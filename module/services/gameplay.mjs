@@ -328,6 +328,8 @@ import {advanceWorldEffects,personalEffectAction,afflictionUpdate,tearGasUpdate}
 import {tearGasExposures} from "./tear-gas.mjs";
 import {createCommandGate,withCommandLock,finishedCommands,recordFinished} from "./command-lock.mjs";
 import {closeInterruptedCommands,interruptedNotice} from "./stranded-commands.mjs";
+import {pendingCard,resultCard,refusalCard,refusalText,cardTiming} from "./chat-cards.mjs";
+import {showMovementOverlay,clearMovementOverlay,movementOverlayLabel} from "../sheets/movement-overlay.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {BOOTLEGGER_IMPACT_SPEED,PEDESTRIAN_COLLISION_TYPES} from "../rules/pedestrian-collision.mjs";
 import {pedestriansOnPath,planPedestrianHit,pedestrianPlanText,hitPedestrian} from "./pedestrian-collision.mjs";
@@ -769,11 +771,13 @@ export async function configureTerrainFromApi(region,data,...rest) {
 // The requester's own report card, already resolved, so the GM's command hook leaves it alone.
 export async function requestGmQueryReport(action,actorUuid,payload={}) {
   let result,failure;
+  // The phase the request was sent in, for an attack card's footer.
+  const timing=cardTiming(encounter());
   try{result=await requestGmQuery(action,actorUuid,payload);}catch(error){failure=error;}
   const text=failure?(failure?.message??String(failure)):String(result);
   const message=await ChatMessage.create({
     ...(action==="scanRadar"?{whisper:[game.user.id]}:{}),
-    content:failure?`<div class="ballistic-asphalt"><p class="ba-error">${escape(text)}</p></div>`:`<article class="ba-result"><h3>Ballistic Asphalt</h3><p>${escape(text)}</p></article>`,
+    content:failure?refusalCard(refusalText(failure),{escape}):resultCard(result,{action,timing,escape}),
     flags:{[ID]:{command:{version:COMMAND_VERSION,action,actorUuid,payload},status:failure?"failed":"complete"}}
   });
   if(failure)ui.notifications.error(text);
@@ -783,7 +787,7 @@ export async function requestGmQueryReport(action,actorUuid,payload={}) {
 export async function requestAction(action, actorUuid, payload = {}) {
   if (!game.users.activeGM) throw new Error("An active GM is required to resolve shared gameplay actions.");
   return ChatMessage.create({
-    content: `<p class="ba-command">${escape(action)}: awaiting GM resolution</p>`,
+    content: pendingCard(action,{escape}),
     flags: {[ID]: {command: {version:COMMAND_VERSION,action,actorUuid,payload},status: "pending"}}
   });
 }
@@ -978,7 +982,7 @@ export function registerGameplay() {
   // Drowned power units dry out when the world clock reaches their time (Classic p. 24).
   Hooks.on("updateWorldTime",worldTime=>{
     if(!primaryGM())return;
-    serialGM(async()=>{const lines=await dryOutPlants(game.time?.worldTime??worldTime);if(lines.length)await ChatMessage.create({content:`<article class="ba-result"><h3>Ballistic Asphalt</h3>${lines.map(line=>`<p>${escape(line)}</p>`).join("")}</article>`});})
+    serialGM(async()=>{const lines=await dryOutPlants(game.time?.worldTime??worldTime);if(lines.length)await ChatMessage.create({content:resultCard(lines,{variant:"service",escape})});})
       .catch(error=>{ui.notifications.error(error.message);console.error("Ballistic Asphalt drying out",error);});
   });
   Hooks.on("createChatMessage", (message,options,userId) => {
@@ -993,11 +997,12 @@ export function registerGameplay() {
         if(!requester)throw new Error("The authenticated requesting user is unavailable.");
         if(message.getFlag(ID,"command").action==="scanRadar")throw new Error("Request a private sweep from the vehicle sheet.");
         // Funds transaction ids derive from this message (issue #141).
-        const result = await withFundsScope(message.id,()=>execute(message.getFlag(ID,"command"),requester));
-        await message.update({content: `<article class="ba-result"><h3>Ballistic Asphalt</h3><p>${escape(result)}</p></article>`,[`flags.${ID}.status`]: "complete"});
+        const command=message.getFlag(ID,"command"),timing=cardTiming(encounter());
+        const result = await withFundsScope(message.id,()=>execute(command,requester));
+        await message.update({content: resultCard(result,{action:command.action,timing,escape}),[`flags.${ID}.status`]: "complete"});
       } catch (error) {
         // A stopped queued hit's detail stays with the GM (this client's notice).
-        await message.update({content: `<div class="ballistic-asphalt"><p class="ba-error">${escape(error.publicMessage??error.message)}</p></div>`,[`flags.${ID}.status`]: "failed"});
+        await message.update({content: refusalCard(refusalText(error),{escape}),[`flags.${ID}.status`]: "failed"});
         ui.notifications.error(error.message);
       }
     })).catch(error => {ui.notifications.error(error.message);console.error("Ballistic Asphalt command processing",error);});
@@ -1897,7 +1902,7 @@ function drowningCounterMoved(token,changes) {
     const state=encounter();
     if(state?.active&&state.participants?.includes(actor.uuid))return;
     const lines=await settleDrowningOutside(actor,{counters:()=>vehicleCounters(actor),water:counter=>vehicleWater(counter,{tokenPose}),stamp:`moved:${token.uuid}:${game.time?.worldTime??""}`,roll});
-    if(lines.length)await ChatMessage.create({content:`<article class="ba-result"><h3>Ballistic Asphalt</h3>${lines.map(line=>`<p>${escape(line)}</p>`).join("")}</article>`});
+    if(lines.length)await ChatMessage.create({content:resultCard(lines,{variant:"service",escape})});
   }).catch(error=>{ui.notifications?.error(error.message);console.error("Ballistic Asphalt drowning after a move",error);});
 }
 // The end of the turn on a steep road (#28; Dueltrack 1986 p. 35): the vehicle's speed after every other end-of-turn
@@ -2062,10 +2067,13 @@ export async function previewMove(actor, payload, user = game.user,{origin,isCur
     verifyOwnMovement(actor,prepared.ownInputReadSet);
     verifyMovementScene(prepared.token,prepared.geometry,prepared.sceneInputReadSet);
     verifyNativeTokenMovement(prepared.token,prepared.tokenPatch);
-    const result=drawVehicleMovePreview(prepared);
-    setPreviewFeedback({...identity,sceneId:prepared.token.parent.id,tokenUuid:prepared.token.uuid,status:"ready",pose:Object.freeze({...result}),difficulty:prepared.difficulty,spent:prepared.spent.spent,allowance:prepared.spent.allowance,
-      // Who the move would hit (#15); a hidden counter is named only to the GM.
-      pedestrians:Object.freeze(prepared.airborne&&!prepared.travel?.air?[]:peopleHit(actor,prepared.token,prepared.travel??{ground:prepared.path},state).filter(({pedestrian})=>user.isGM||!pedestrian.hidden).map(({pedestrian})=>pedestrian.name??pedestrian.actor.name))});
+    // Who the move would hit (#15) and the road fields under its path; a hidden counter or field is named, and marked on the canvas, only for the GM.
+    const people=prepared.airborne&&!prepared.travel?.air?[]:peopleHit(actor,prepared.token,prepared.travel??{ground:prepared.path},state).filter(({pedestrian})=>user.isGM||!pedestrian.hidden);
+    const pedestrians=Object.freeze(people.map(({pedestrian})=>pedestrian.name??pedestrian.actor.name));
+    const hazards=Object.freeze([...people.map(({pedestrian},index)=>{const {x,y}=tokenPose(pedestrian).pose;return Object.freeze({kind:"pedestrian",name:pedestrians[index],x,y});}),
+      ...fieldsUnderPath(prepared.token,prepared.airborne&&!prepared.travel?.air?null:prepared.travel?prepared.travel.ground:prepared.path,state,user)]);
+    const result=drawVehicleMovePreview(prepared,{origin,hazards});
+    setPreviewFeedback({...identity,sceneId:prepared.token.parent.id,tokenUuid:prepared.token.uuid,status:"ready",pose:Object.freeze({...result}),difficulty:prepared.difficulty,spent:prepared.spent.spent,allowance:prepared.spent.allowance,pedestrians,hazards});
     return result;
   } catch(error) {
     const message=error.code==="movement-order"?"Another participant must finish moving first.":error.code==="movement-choice"?"A vehicle at this speed whose driver has the better reflexes chooses first: it moves, or lets the others go first.":error.code==="movement-contact"?"Movement contacts another vehicle. Resolve the collision first.":error.message;
@@ -2075,21 +2083,33 @@ export async function previewMove(actor, payload, user = game.user,{origin,isCur
 }
 // Synchronous canvas command submission, separate from snapshot/rule timing.
 // This does not wait for GPU work or the next displayed browser frame.
-export function drawVehicleMovePreview({token,geometry,preview:result}) {
+// The drawing itself is sheets/movement-overlay.mjs, which also publishes the graphic as game.ballisticAsphalt.preview.
+// `hazards` are the pins to mark: only what the previewing user may see.
+export function drawVehicleMovePreview({token,geometry,preview:result,path=[],difficulty,spent},{origin,hazards=[]}={}) {
   const {scale,length,width}=geometry;
   if (canvas.scene?.id !== token.parent.id) throw new Error("View the token's scene to preview movement.");
-  const graphic = new PIXI.Graphics();
-  graphic.lineStyle(3,0xf0ac52,0.95);
-  graphic.beginFill(0xf0ac52,0.15);
-  graphic.drawPolygon(counterCorners(result,length,width).flatMap(point => [point.x*scale,point.y*scale]));
-  graphic.endFill();
-  canvas.controls.addChild(graphic);
-  game.ballisticAsphalt.preview = graphic;
+  showMovementOverlay({sceneId:token.parent.id,scale,length,width,pose:{x:result.x,y:result.y,rotation:result.rotation},path:path.map(({x,y})=>({x,y})),
+    hazards:hazards.map(({x,y})=>({x,y})),label:movementOverlayLabel({difficulty,spent:spent?.spent,allowance:spent?.allowance})},{origin});
   return result;
+}
+// The visible road fields the counter would overlap along `path` (poses in inches), for the preview's pins and
+// readout. This marks what lies under the path; it does not decide what a field does, which the move itself
+// resolves. A field the counter only touches (one it has just laid) is left out.
+function fieldsUnderPath(token,path,state,user) {
+  if(!path?.length)return [];
+  try {
+    const {scale,length,width}=tokenPose(token),samples=sampleMovementPath(path).map(pose=>counterCorners(pose,length-1e-6,width-1e-6));
+    return roadZones(token.parent,scale,state,{token}).filter(zone=>(user.isGM||!zone.drawing.hidden)&&samples.some(corners=>overlaps(corners,counterCorners(zone.pose,zone.length,zone.width))))
+      .map(zone=>Object.freeze({kind:"field",name:roadNames[zone.data.kind]??"road field",x:zone.pose.x,y:zone.pose.y}));
+  } catch(error) {
+    // The pins are advisory: a field that cannot be read is still met by the move itself.
+    console.warn("Ballistic Asphalt movement preview: road fields were not marked",error);
+    return [];
+  }
 }
 export function clearPreview(reason="Scene, phase or record changed. Preview again.",{origin,status="invalidated"}={}) {
   if(origin!==undefined&&previewFeedback?.origin!==origin)return;
-  previewGeneration++;game.ballisticAsphalt?.preview?.destroy();if(game.ballisticAsphalt)game.ballisticAsphalt.preview=null;
+  previewGeneration++;clearMovementOverlay();
   if(previewFeedback)setPreviewFeedback({actorUuid:previewFeedback.actorUuid,tokenUuid:previewFeedback.tokenUuid,sceneId:previewFeedback.sceneId,origin:previewFeedback.origin,status,message:reason});
 }
 
