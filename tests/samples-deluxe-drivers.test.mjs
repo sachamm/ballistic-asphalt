@@ -8,7 +8,13 @@ import {DELUXE_DRIVER_ROSTER, DELUXE_VEHICLE_KEYS, DELUXE_VEHICLE_ROSTER} from "
 import {DELUXE_DRIVERS, DELUXE_DRIVER_BY_KEY, DELUXE_DRIVERS_BY_TIER} from "../module/data/samples/deluxe/drivers.mjs";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {buildDriverActorData, importSampleDriver} from "../module/services/sample-library.mjs";
-import {verifyDeluxeDriver} from "./support/deluxe-1985-verifier.mjs";
+import {carriedGE} from "../module/rules/personal-equipment.mjs";
+import {personalCarryLimit} from "../module/rules/personal-armor.mjs";
+import {grenadeItemRefusal} from "../module/rules/grenade-readiness.mjs";
+import {personalLauncherRounds} from "../module/rules/personal-grenade-launcher.mjs";
+import {characterSkill} from "../module/rules/characters.mjs";
+import {fundsBalance} from "../module/rules/funds-ledger.mjs";
+import {DELUXE_SKILLS, verifyDeluxeDriver} from "./support/deluxe-1985-verifier.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const VEHICLE_META = Object.fromEntries(DELUXE_VEHICLE_ROSTER.map(v => [v.key, v]));
@@ -66,8 +72,14 @@ test("DELUXE_DRIVERS matches canonical 25-driver roster with unique handles and 
       assert(!("summary" in logEntry), `${driver.key} campaign.log must use note, not summary`);
     }
     for (const gear of driver.personalGear) {
+      assert(!gear.storedIn, `${driver.key} personalGear "${gear.preset}" must not use storedIn`);
       if (gear.quantity !== undefined) {
         assert(Number.isInteger(gear.quantity) && gear.quantity >= 1, `${driver.key} invalid quantity for ${gear.preset}`);
+      }
+      const preset = PERSONAL_PRESETS[gear.preset];
+      assert(preset, `${driver.key} missing PERSONAL_PRESETS entry "${gear.preset}"`);
+      if (["personalGrenade", "personalLimpetMine", "personalArmor"].includes(preset.system?.kind)) {
+        assert.equal(gear.quantity ?? 1, 1, `${driver.key} ${gear.preset} must be tracked individually (quantity 1)`);
       }
     }
     if (driver.personalGear.some(g => g.preset === "grenadeLauncher")) {
@@ -148,10 +160,21 @@ test("all 25 driver portrait JPEGs exist on disk and match driver.portrait", () 
   }
 });
 
-test("all 25 drivers round-trip through buildDriverActorData and importSampleDriver with artwork restoration", async () => {
+test("all 25 drivers round-trip through buildDriverActorData and importSampleDriver with runtime rules validation", async () => {
   const prevActor = globalThis.Actor;
   const prevGame = globalThis.game;
   const created = [];
+  const applyPatch = (target, patch) => {
+    for (const [key, value] of Object.entries(patch)) {
+      const parts = key.split(".");
+      let cursor = target;
+      for (let i = 0; i < parts.length - 1; i++) {
+        cursor[parts[i]] ??= {};
+        cursor = cursor[parts[i]];
+      }
+      cursor[parts.at(-1)] = structuredClone(value);
+    }
+  };
   globalThis.game = { user: { isGM: true } };
   globalThis.Actor = {
     async create(data) {
@@ -160,15 +183,25 @@ test("all 25 drivers round-trip through buildDriverActorData and importSampleDri
       const actor = {
         id: `a-${created.length}`,
         name: data.name,
+        type: data.type,
         img: "systems/ballistic-asphalt/assets/pedestrian.svg",
-        prototypeToken: { texture: { src: "systems/ballistic-asphalt/assets/pedestrian.svg" } },
+        prototypeToken: {
+          ...structuredClone(data.prototypeToken),
+          texture: { src: "systems/ballistic-asphalt/assets/pedestrian.svg" }
+        },
+        flags: structuredClone(data.flags),
+        system: structuredClone(data.system),
         updates,
         embedded,
-        async update(patch) { updates.push(patch); Object.assign(this, patch); },
+        async update(patch) {
+          updates.push(structuredClone(patch));
+          applyPatch(this, patch);
+        },
         async createEmbeddedDocuments(type, docs) {
           assert.equal(type, "Item");
-          embedded.push(...docs);
-          return docs.map((d, i) => ({ id: `i-${i}`, ...d }));
+          const createdDocs = docs.map((d, i) => ({ id: `i-${i}`, ...structuredClone(d) }));
+          embedded.push(...createdDocs);
+          return createdDocs;
         },
         async delete() {}
       };
@@ -185,25 +218,79 @@ test("all 25 drivers round-trip through buildDriverActorData and importSampleDri
         ...structuredClone(base),
         system: {
           ...structuredClone(base.system),
-          quantity: gear.quantity ?? 1,
-          ...(gear.storedIn ? { storedIn: gear.storedIn } : {})
+          quantity: gear.quantity ?? 1
         }
       };
     };
 
     for (const driver of DELUXE_DRIVERS) {
+      const verified = verifyDeluxeDriver(driver, { knownVehicleKeys: new Set(DELUXE_VEHICLE_KEYS) });
       const payload = buildDriverActorData(driver);
       assert.equal(payload.img, driver.portrait);
       assert.equal(payload.system.bodyArmorType, driver.bodyArmorType);
+      assert.equal(payload.system.wornArmor, "");
       const result = await importSampleDriver(driver, {
         user: { isGM: true },
         resolvePersonalItem
       });
-      assert.equal(result.actor.embedded.length, driver.personalGear.length, `${driver.key} personal gear count`);
+      const actor = result.actor;
+      assert.equal(actor.embedded.length, driver.personalGear.length, `${driver.key} personal gear count`);
+      assert.equal(actor.img, driver.portrait, `${driver.key} portrait was not restored after preCreateActor`);
       assert(
-        result.actor.updates.some(patch => patch.img === driver.portrait),
-        `${driver.key} portrait was not restored after preCreateActor`
+        actor.updates.some(patch => patch.img === driver.portrait),
+        `${driver.key} portrait update was not recorded after preCreateActor`
       );
+
+      // Campaign data, skills, funds ledger, and flags
+      assert.equal(fundsBalance(actor.system.campaign), driver.campaign.funds, `${driver.key} fundsBalance`);
+      assert.equal(actor.system.campaign.prestige, driver.campaign.prestige, `${driver.key} prestige`);
+      assert.equal(actor.system.campaign.months, driver.campaign.months, `${driver.key} months`);
+      assert.equal(actor.system.campaign.general, driver.campaign.general, `${driver.key} general SP`);
+      assert.deepEqual(actor.system.campaign.log, driver.campaign.log, `${driver.key} campaign.log`);
+      assert.deepEqual(actor.system.campaign.skillPoints, driver.campaign.skillPoints, `${driver.key} skillPoints`);
+      for (const skillKey of DELUXE_SKILLS) {
+        assert.equal(
+          characterSkill(actor.system, skillKey),
+          verified.levels[skillKey] ?? -1,
+          `${driver.key} skill "${skillKey}" mismatch`
+        );
+      }
+      assert.equal(actor.flags["ballistic-asphalt"].sampleKey, driver.key);
+      assert.equal(actor.flags["ballistic-asphalt"].sampleRuleset, driver.ruleset);
+      assert.equal(actor.flags["ballistic-asphalt"].sampleTier, driver.tier);
+      assert.deepEqual(actor.flags["ballistic-asphalt"].carInventory, driver.carInventory);
+      assert.deepEqual(actor.flags["ballistic-asphalt"].vehicleGear, driver.vehicleGear ?? []);
+
+      // Armor wornArmor association
+      const armorItems = actor.embedded.filter(item => item.system?.kind === "personalArmor");
+      if (driver.bodyArmor.max > 0) {
+        assert(actor.system.wornArmor, `${driver.key} armored import must link system.wornArmor`);
+        const worn = actor.embedded.find(item => item.id === actor.system.wornArmor);
+        assert(worn, `${driver.key} wornArmor ID "${actor.system.wornArmor}" not found in embedded items`);
+        assert.equal(worn.system.personal, true, `${driver.key} worn armor must be personal`);
+        assert.equal(worn.system.kind, "personalArmor", `${driver.key} worn armor kind`);
+        assert.equal(worn.system.armorProtection, driver.bodyArmorType, `${driver.key} worn armorProtection`);
+        assert.equal(worn.system.quantity ?? 1, 1, `${driver.key} worn armor quantity`);
+        assert.equal(worn.system.durability.value, driver.bodyArmor.value, `${driver.key} worn armor durability.value`);
+        assert.equal(worn.system.durability.max, driver.bodyArmor.max, `${driver.key} worn armor durability.max`);
+      } else {
+        assert.equal(actor.system.wornArmor, "", `${driver.key} unarmored import must leave wornArmor empty`);
+        assert.equal(armorItems.length, 0, `${driver.key} unarmored import must not embed personalArmor items`);
+      }
+
+      // Real runtime carriedGE, grenade readiness, and grenade launcher load validation
+      const carryLimit = personalCarryLimit(actor.system);
+      const load = carriedGE(actor.embedded, carryLimit);
+      assert.equal(load, verified.totalGE, `${driver.key} runtime carriedGE mismatch`);
+      assert(load <= carryLimit + 1e-9, `${driver.key} carriedGE ${load} exceeds limit ${carryLimit}`);
+      for (const item of actor.embedded) {
+        if (["personalGrenade", "personalLimpetMine"].includes(item.system?.kind)) {
+          assert.equal(grenadeItemRefusal(item), null, `${driver.key} grenade "${item.name}" refused`);
+        }
+        if (item.system?.kind === "personalGrenadeLauncher") {
+          assert.doesNotThrow(() => personalLauncherRounds(item.system), `${driver.key} launcher load invalid`);
+        }
+      }
     }
     assert.equal(created.length, 25);
   } finally {

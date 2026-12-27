@@ -70,8 +70,10 @@ export const DELUXE_DRIVERS = deepFreeze([
         "preset": "heavyPistol"
       },
       {
-        "preset": "smokeGrenade",
-        "quantity": 2
+        "preset": "smokeGrenade"
+      },
+      {
+        "preset": "smokeGrenade"
       }
     ],
     "carInventory": [
@@ -245,10 +247,13 @@ export const DELUXE_DRIVERS = deepFreeze([
       },
       {
         "preset": "smokeGrenade"
-      },
+      }
+    ],
+    "vehicleGear": [
       {
         "preset": "tools",
-        "storedIn": "vehicle"
+        "quantity": 1,
+        "notes": "Stowed in primary vehicle"
       }
     ],
     "carInventory": [
@@ -406,10 +411,13 @@ export const DELUXE_DRIVERS = deepFreeze([
       },
       {
         "preset": "smokeGrenade"
-      },
+      }
+    ],
+    "vehicleGear": [
       {
         "preset": "tools",
-        "storedIn": "vehicle"
+        "quantity": 1,
+        "notes": "Stowed in primary vehicle"
       }
     ],
     "carInventory": [
@@ -500,15 +508,20 @@ export const DELUXE_DRIVERS = deepFreeze([
         "preset": "heavyPistol"
       },
       {
-        "preset": "smokeGrenade",
-        "quantity": 2
+        "preset": "smokeGrenade"
+      },
+      {
+        "preset": "smokeGrenade"
       },
       {
         "preset": "blastGrenade"
-      },
+      }
+    ],
+    "vehicleGear": [
       {
         "preset": "tools",
-        "storedIn": "vehicle"
+        "quantity": 1,
+        "notes": "Stowed in primary vehicle"
       }
     ],
     "carInventory": [
@@ -536,7 +549,7 @@ export const DELUXE_DRIVERS = deepFreeze([
     "tier": "regular",
     "ruleset": "deluxe-1985",
     "primarySkill": "cyclist",
-    "role": "Heavy cycle & sidecar highway messenger",
+    "role": "Medium cycle & sidecar highway messenger",
     "portrait": "systems/ballistic-asphalt/assets/samples/deluxe/drivers/d-regular-hector-salazar.jpg",
     "driving": -1,
     "gunnery": 0,
@@ -703,10 +716,13 @@ export const DELUXE_DRIVERS = deepFreeze([
       },
       {
         "preset": "compactAntiTank"
-      },
+      }
+    ],
+    "vehicleGear": [
       {
         "preset": "tools",
-        "storedIn": "vehicle"
+        "quantity": 1,
+        "notes": "Stowed in primary vehicle"
       }
     ],
     "carInventory": [
@@ -891,8 +907,10 @@ export const DELUXE_DRIVERS = deepFreeze([
         "preset": "heavyPistol"
       },
       {
-        "preset": "smokeGrenade",
-        "quantity": 2
+        "preset": "smokeGrenade"
+      },
+      {
+        "preset": "smokeGrenade"
       },
       {
         "preset": "irritantGrenade"
@@ -988,10 +1006,13 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "preset": "concussionGrenade",
         "quantity": 1
-      },
+      }
+    ],
+    "vehicleGear": [
       {
         "preset": "tools",
-        "storedIn": "vehicle"
+        "quantity": 1,
+        "notes": "Stowed in primary vehicle"
       }
     ],
     "carInventory": [
@@ -1094,10 +1115,13 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "preset": "smokeGrenade",
         "quantity": 1
-      },
+      }
+    ],
+    "vehicleGear": [
       {
         "preset": "tools",
-        "storedIn": "vehicle"
+        "quantity": 1,
+        "notes": "Stowed in primary vehicle"
       }
     ],
     "carInventory": [
@@ -1309,15 +1333,20 @@ export const DELUXE_DRIVERS = deepFreeze([
         "preset": "lightPistol"
       },
       {
-        "preset": "smokeGrenade",
-        "quantity": 2
+        "preset": "smokeGrenade"
+      },
+      {
+        "preset": "smokeGrenade"
       },
       {
         "preset": "compactAntiTank"
-      },
+      }
+    ],
+    "vehicleGear": [
       {
         "preset": "tools",
-        "storedIn": "vehicle"
+        "quantity": 1,
+        "notes": "Stowed in primary vehicle"
       }
     ],
     "carInventory": [
@@ -1539,10 +1568,13 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "preset": "concussionGrenade",
         "quantity": 1
-      },
+      }
+    ],
+    "vehicleGear": [
       {
         "preset": "tools",
-        "storedIn": "vehicle"
+        "quantity": 1,
+        "notes": "Stowed in primary vehicle"
       }
     ],
     "carInventory": [
@@ -1879,12 +1911,17 @@ export const DELUXE_DRIVERS = deepFreeze([
         "preset": "lightPistol"
       },
       {
-        "preset": "smokeGrenade",
-        "quantity": 2
+        "preset": "smokeGrenade"
       },
       {
+        "preset": "smokeGrenade"
+      }
+    ],
+    "vehicleGear": [
+      {
         "preset": "tools",
-        "storedIn": "vehicle"
+        "quantity": 1,
+        "notes": "Stowed in primary vehicle"
       }
     ],
     "carInventory": [
@@ -1988,10 +2025,13 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "preset": "smokeGrenade",
         "quantity": 1
-      },
+      }
+    ],
+    "vehicleGear": [
       {
         "preset": "tools",
-        "storedIn": "vehicle"
+        "quantity": 1,
+        "notes": "Stowed in primary vehicle"
       }
     ],
     "carInventory": [
@@ -2112,10 +2152,13 @@ export const DELUXE_DRIVERS = deepFreeze([
       },
       {
         "preset": "smokeGrenade"
-      },
+      }
+    ],
+    "vehicleGear": [
       {
         "preset": "tools",
-        "storedIn": "vehicle"
+        "quantity": 1,
+        "notes": "Stowed in primary vehicle"
       }
     ],
     "carInventory": [
@@ -2232,10 +2275,13 @@ export const DELUXE_DRIVERS = deepFreeze([
       },
       {
         "preset": "irritantGrenade"
-      },
+      }
+    ],
+    "vehicleGear": [
       {
         "preset": "tools",
-        "storedIn": "vehicle"
+        "quantity": 1,
+        "notes": "Stowed in primary vehicle"
       }
     ],
     "carInventory": [
@@ -2464,8 +2510,10 @@ export const DELUXE_DRIVERS = deepFreeze([
         "preset": "grenadeLauncher"
       },
       {
-        "preset": "blastGrenade",
-        "quantity": 2
+        "preset": "blastGrenade"
+      },
+      {
+        "preset": "blastGrenade"
       },
       {
         "preset": "paintGrenade"
@@ -2585,10 +2633,13 @@ export const DELUXE_DRIVERS = deepFreeze([
       },
       {
         "preset": "limpetMine"
-      },
+      }
+    ],
+    "vehicleGear": [
       {
         "preset": "tools",
-        "storedIn": "vehicle"
+        "quantity": 1,
+        "notes": "Stowed in primary vehicle"
       }
     ],
     "carInventory": [

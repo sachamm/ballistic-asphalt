@@ -16,10 +16,9 @@ Round 1 sample assets library (`deluxe-1985`, 90 total assets).
 
 ## Wave R1-1 — 25 Original Deluxe 1985 Drivers (`#858`)
 
-- **Status:** **PASS** (25 / 25 assets approved, 0 open blockers)
+- **Status:** **PASS — Pending Round 4 delta confirmation** (25 / 25 assets remediated after Codex pre-review, 0 known open blockers)
 - **Audited Content SHA:** `9b45feaaa3b47d9a7ff69e3ae81355d94bd4c274`
-  (rebased byte-for-byte identically onto `#857` tip `43b0dd65fffc0b6087889ed8b833f270b1fdc570`
-  as `539cd29a21fb21957f20d79b74136c101cb2cb36`)
+  (rebased onto `#857` tip `11917f44b57ff077809ee6abd53f3d9314abd4d9` with Round 4 remediation below)
 - **Mean Scores:** Seat 2 **`10.00 / 10.00`** | Seat 3 **`9.93 / 10.00`** (`9.928`) | Seat 4 **`10.00 / 10.00`** | Weighted **`9.98 / 10.00`** (`9.9784`)
 
 ### Audit Iteration History
@@ -28,7 +27,8 @@ Round 1 sample assets library (`deluxe-1985`, 90 total assets).
 | --- | --- | :---: | :---: | :---: | --- |
 | Round 1 | `d0cd4342` | `9.80` BLOCK | `9.67` BLOCK | `9.55` BLOCK | 25/25 portraits `10.00`. Caught Rookie string `campaign.log` entries, Ace `summary` log fields, duplicate handles/nicknames/hooks, and stat recitations. |
 | Round 2 | `9da69fec` | `9.88` BLOCK | `9.87` BLOCK | `9.99` PASS | Unified `{ month, note }` logs across all 25 drivers, shifted 3 Aces' specific SP to 5 specific + 5 general, deduplicated all handles/nicknames/hooks, hardened tests. Caught 3 prose-vs-loadout mismatches (`Priya`, `Hector`, `Samira`) and 3 residual stat-recitation sentences. |
-| Round 3 | `9b45feaa` | **`10.00` PASS** | **`9.93` PASS** | **`10.00` PASS** | Fixed all 3 prose-vs-loadout mismatches (`Priya`, `Hector`, `Samira`) and trimmed 6 stat recitations (`Devon`, `Caleb`, `Simone`, `Rafael`, `Yvette`, `Gideon`). Unanimous 25/25 approval with 0 remaining defects. |
+| Round 3 | `9b45feaa` | **`10.00` PASS** | **`9.93` PASS** | **`10.00` PASS** | Fixed all 3 prose-vs-loadout mismatches (`Priya`, `Hector`, `Samira`) and trimmed 6 stat recitations (`Devon`, `Caleb`, `Simone`, `Rafael`, `Yvette`, `Gideon`). Unanimous 25/25 approval with 0 remaining defects prior to independent Codex pre-review. |
+| Round 4 | *pending delta check* | *pending* | *unchanged* | *pending* | Post-Codex pre-review remediation (foundation `11917f44`): moved 13 vehicle-stowed `tools` from `personalGear` (`storedIn: "vehicle"`) to `vehicleGear`, split 6 grouped grenades into individual entries, linked `system.wornArmor` in `importSampleDriver`, upgraded round-trip tests to verify real `carriedGE`/`grenadeItemRefusal`/`personalLauncherRounds`/`characterSkill`/`fundsBalance`/`wornArmor`, and aligned Hector Salazar's role label to medium cycle & sidecar. |
 
 ### Per-Driver Weighted Scorecard (25 / 25 Approved)
 
