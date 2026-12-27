@@ -5838,7 +5838,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
     // Optional road-atlas vegetation (Atlas 3 p. 46 dense wet woods, Atlas 6 p. 46 light brush; #311).
     const vegetation=vegetationShotEffect(source,muzzle,impact,{laser:energy,radarOrIr:sensors.radar||(!irBlocked&&(sensors.infrared||gunnerIr)),tokenPose});
     if(vegetation.blocked)throw new Error(vegetation.blocked);
-    const opening=pedestrian&&!guidedRocket(data)&&!trainingRound(data)&&!data.targetingLaser?openingCover(source,target,muzzle,impact,scale):null;
+    const opening=pedestrian&&!softOnly(data)&&!guidedRocket(data)&&!trainingRound(data)&&!data.targetingLaser?openingCover(source,target,muzzle,impact,scale):null;
     const end=opening?.point??impact;
     const origin={x:muzzle.x*scale,y:muzzle.y*scale},destination={x:end.x*scale,y:end.y*scale};
     // Arena walls (#12): a heavy wall blocks the line; across a low wall tires can't be aimed at and someone lying down can't be hit.

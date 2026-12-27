@@ -71,11 +71,11 @@ test("a collapse reaches loose DP-rated equipment and a second story, but spares
   assert.deepEqual(saved.pending.map(hit=>hit.actorUuid),[upper.uuid]);
 });
 
-async function inOpening({dp=2,elevation=0}={}){
+async function inOpening({dp=2,elevation=0,softOnly=false}={}){
   const r=box(300,800,250,200,dp,4,40);
   const person=driver("Leaning");person.system.pedestrian={pace:"stationary",cover:"peeking"};game.actors.push(person);
   const target=Object.assign(token(person,412,975,0),{width:0.25,height:0.25,elevation});
-  const fire=await setup();
+  const fire=await setup((source,w)=>{w.system.softOnly=softOnly;});
   return {r,person,shoot:modifier=>fire({targetType:"body",targetUuid:target.uuid,modifier,carryMiss:true})};
 }
 
@@ -86,6 +86,13 @@ test("a pedestrian leaning into an opening gets wall protection until a hit beat
     assert.equal(saved.pending[0]?.amount??0,amount,report);
     assert.equal(terrain(r).breaches.length,breaches,report);
   }
+});
+
+test("a soft-only round can hit the leaning person without breaching the wall",async()=>{
+  const {r,shoot}=await inOpening({softOnly:true});
+  const report=await shoot(10);
+  assert.equal(terrain(r).breaches.length,0,report);
+  assert.ok(saved.pending.length,report);
 });
 
 test("an upward miss hits a wall two stories higher if it extends that high",async()=>{
