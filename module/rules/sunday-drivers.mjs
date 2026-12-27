@@ -6,11 +6,18 @@
 // Pure helpers only: no Foundry globals.
 import {choice,die,finite,nonnegative} from "./validation.mjs";
 import {BUS_BODIES,BUSES_OFFERED} from "./oversized.mjs";
+import {CLASSIC_RULESET,DELUXE_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
 
 export const SUNDAY_DRIVERS_PUBLICATION="sunday-drivers-1982";
 export const SUNDAY_DRIVERS_SOURCE=Object.freeze({publication:SUNDAY_DRIVERS_PUBLICATION,page:3});
+export const SUNDAY_DRIVERS_DELUXE_SOURCE=Object.freeze({publication:DELUXE_RULESET,page:56});
+export const SUNDAY_DRIVERS_SOURCES=Object.freeze([SUNDAY_DRIVERS_SOURCE,SUNDAY_DRIVERS_DELUXE_SOURCE]);
 export const CARRIED_HAZARD_SOURCE=Object.freeze({publication:SUNDAY_DRIVERS_PUBLICATION,page:11});
 export const RV_30_SOURCE=Object.freeze({publication:SUNDAY_DRIVERS_PUBLICATION,page:22});
+
+export function sundayDriversAllowed(allowed,{ruleset=CLASSIC_RULESET}={}) {
+  return isDeluxeRuleset(ruleset)||Boolean(allowed instanceof Set&&SUNDAY_DRIVERS_SOURCES.some(source=>allowed.has(source.publication)));
+}
 
 // --- p. 11: Pedestrian-carried mines and spikes ---
 export const CARRIED_HAZARD_KINDS=Object.freeze(["personalCarriedMines","personalCarriedSpikes"]);

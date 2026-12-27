@@ -2,6 +2,8 @@
 // Compendium, second edition (1990), pp. 31, 48-49: one-shot anti-aircraft
 // shoulder missile launcher and portable flamethrower (PFT). Pure rules only.
 import {finite} from "./validation.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {DELUXE_PFT_SPEC} from "./deluxe/combat.mjs";
 
 export const ANTI_AIRCRAFT_PROFILE="antiAircraftMissile";
 export const ANTI_AIRCRAFT_AERIAL_TO_HIT=7;
@@ -30,10 +32,37 @@ export function activePortableFlamethrower(person) {
   return items.find(item=>portableFlamethrowerItem(item)&&!item.system.storedIn&&(item.system.quantity??1)===1&&(item.system.durability?.value??0)>0)??null;
 }
 
-// Carrying a PFT halves a pedestrian's movement speed (p. 49 note i).
+// Carrying a PFT halves a pedestrian's movement speed in Classic (p. 49 note i),
+// or caps movement at 5 squares/turn (12.5 mph) in Original (Deluxe 1985).
 export function carriesPortableFlamethrower(items) {
   const list=items?.contents??items??[];
   return list.some(item=>portableFlamethrowerItem(item)&&!item.system.storedIn);
+}
+
+export function pftVehicleEffect({ruleset=CLASSIC_RULESET}={}) {
+  return isDeluxeRuleset(ruleset)?DELUXE_PFT_SPEC.vehicleDamage:"none";
+}
+
+export function pftMaxSquaresPerTurn({ruleset=CLASSIC_RULESET}={}) {
+  return isDeluxeRuleset(ruleset)?DELUXE_PFT_SPEC.maxSquaresPerTurn:null;
+}
+
+export function pftMovementSpeed(baseSpeedMph,{ruleset=CLASSIC_RULESET}={}) {
+  finite(baseSpeedMph,"Pedestrian speed",{min:0});
+  return isDeluxeRuleset(ruleset)?Math.min(baseSpeedMph,DELUXE_PFT_SPEC.maxSpeedMph):baseSpeedMph/2;
+}
+
+export function pftRules({ruleset=CLASSIC_RULESET}={}) {
+  if(isDeluxeRuleset(ruleset))return {...DELUXE_PFT_SPEC};
+  return {
+    vehicleDamage:"none",
+    maxSquaresPerTurn:null,
+    maxSpeedMph:null,
+    halfSpeed:true,
+    fireModifier:PFT_FIRE_MODIFIER,
+    burnDuration:PFT_BURN_DURATION,
+    layFlameSmoke:false
+  };
 }
 
 // Anti-aircraft missile to-hit number: 7 against aerial targets, 11 against grounded targets (p. 48 note h).

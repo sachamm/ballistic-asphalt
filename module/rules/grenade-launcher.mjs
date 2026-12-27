@@ -2,6 +2,8 @@
 import {choice,finite} from "./validation.mjs";
 import {magazineFeeds,ammunitionSupply} from "./ammunition.mjs";
 import {GRENADE_FLIGHT_PHASES} from "./grenades.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {DELUXE_GRENADE_FLIGHT_PHASES} from "./deluxe/combat.mjs";
 
 export const GRENADE_LAUNCHER_CAPACITY = 10;
 export const GRENADE_LAUNCHER_ROUND_WEIGHT = 4;
@@ -103,7 +105,7 @@ export function grenadeRoundsWeight(rounds, max = GRENADE_LAUNCHER_CAPACITY, opt
 // Classic grenade launchers keep Classic's 5-phase flight; an automatic grenade
 // launcher uses Catalog from Hell's speed per phase (4"/phase standard/AGL,
 // 8"/phase high-velocity) and enforces each grade's min/max range.
-export function grenadeRoundFlight(grade, range, {auto = false, maxRange = 1000} = {}) {
+export function grenadeRoundFlight(grade, range, {auto = false, maxRange = 1000, ruleset = CLASSIC_RULESET} = {}) {
   choice(grade, GRADES, "grenade grade");
   finite(range, "Grenade range", {min: 0});
   finite(maxRange, "Maximum grenade range", {min: 0});
@@ -111,7 +113,7 @@ export function grenadeRoundFlight(grade, range, {auto = false, maxRange = 1000}
   if (!auto) {
     if (spec.aglOnly) throw new Error("Auto-grenade launcher and high-velocity grenades can only be fired from an automatic grenade launcher.");
     if (range > maxRange + 1e-8) throw new Error(`Target exceeds this grenade launcher's maximum range of ${maxRange} inches.`);
-    return {flightPhases: GRENADE_FLIGHT_PHASES, minRange: 0, maxRange};
+    return {flightPhases: isDeluxeRuleset(ruleset) ? DELUXE_GRENADE_FLIGHT_PHASES : GRENADE_FLIGHT_PHASES, minRange: 0, maxRange};
   }
   if (spec.minRange > 0 && range < spec.minRange - 1e-8) {
     throw new Error(`High-velocity grenades have a minimum range of ${spec.minRange} inches.`);
