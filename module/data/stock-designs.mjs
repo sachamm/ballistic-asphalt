@@ -12,7 +12,8 @@ import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
 import {BODY_OPTIONS_SOURCE,LIGHT_FRAME_SOURCE} from "../rules/body-options.mjs";
 import {HIGH_OUTPUT_SOURCE,PLANT_BOOSTER_SOURCE} from "../rules/plant-boosters.mjs";
 import {GAS_SOURCE,engineModSource,isGasEngine} from "../rules/gasoline.mjs";
-import {presetAllowed,requireAllowedSource,sourceOf} from "../rules/publications.mjs";
+import {allSourcesOf,allowedPublications,presetAllowed,requireAllowedSource,requireAnySource,sourceOf} from "../rules/publications.mjs";
+import {CLASSIC_RULESET,DELUXE_RULESET,isDeluxeRuleset,resolveRuleset} from "../rules/ruleset.mjs";
 
 const clone=value=>structuredClone(value);
 
@@ -360,10 +361,11 @@ export function stockDesignItems(entry) {
 }
 
 // Compute full construction totals for a stock design without mutating it.
-export function evaluateStockDesign(entry) {
+export function evaluateStockDesign(entry,{ruleset=CLASSIC_RULESET}={}) {
   const design={...DEFAULT_DESIGN_FIELDS,...entry.design};
   return construction({
     ...design,
+    ruleset,
     crew:entry.crew??1,
     gunners:entry.gunners??0,
     passengers:entry.passengers??0,
@@ -381,7 +383,7 @@ export function evaluateStockDesign(entry) {
 export function stockDesignSources(entry) {
   const design=entry.design??{},sources=[];
   if(isRacingBody(design.body))sources.push({name:bodyDisplayName(design.body),source:RACING_SOURCE});
-  if(isBusBody(design.body))sources.push({name:bodyDisplayName(design.body),source:OVERSIZED_SOURCE});
+  if(isBusBody(design.body))sources.push({name:bodyDisplayName(design.body),source:OVERSIZED_SOURCE,sources:[OVERSIZED_SOURCE,{publication:DELUXE_RULESET,page:design.body==="minibus"?38:46}]});
   if(design.slick)sources.push({name:"A racing slick tire",source:SLICK_SOURCE});
   if(design.snowTire)sources.push({name:"A snow tire",source:SNOW_TIRE_SOURCE});
   if(design.tire===PLASTIC_CORE)sources.push({name:"A plastic-core tire",source:PLASTIC_CORE_SOURCE});
@@ -398,29 +400,48 @@ export function stockDesignSources(entry) {
     }
   }
   for(const spec of entry.items??[]) {
-    const preset=INSTALLABLE_PRESETS[spec.preset],source=sourceOf(preset);
-    if(source)sources.push({name:preset.name,source});
+    const preset=INSTALLABLE_PRESETS[spec.preset],all=allSourcesOf(preset),source=sourceOf(preset);
+    if(source)sources.push({name:preset.name,source,...(all.length>1?{sources:all}:{})});
   }
   return sources;
 }
 
-export function stockDesignAllowed(entry,allowed) {
+export function stockDesignAllowed(entry,allowed,{ruleset=CLASSIC_RULESET}={}) {
+  const pubs=allowed??allowedPublications({},{ruleset});
   for(const spec of entry.items??[]) {
     const preset=INSTALLABLE_PRESETS[spec.preset];
-    if(!preset||!presetAllowed(preset,allowed))return false;
+    if(!preset||!presetAllowed(preset,pubs))return false;
   }
-  return stockDesignSources(entry).every(({source})=>presetAllowed({flags:{"ballistic-asphalt":{source}}},allowed));
+  const pubOk=stockDesignSources(entry).every(({source,sources})=>
+    sources
+      ? sources.some(s=>presetAllowed({flags:{"ballistic-asphalt":{source:s}}},pubs))
+      : presetAllowed({flags:{"ballistic-asphalt":{source}}},pubs)
+  );
+  if(!pubOk)return false;
+  if(isDeluxeRuleset(ruleset))return cachedStockDesignStats(entry,DELUXE_RULESET).valid;
+  return true;
 }
 
-export function requireAllowedStockDesign(entry,allowed) {
-  for(const {name,source} of stockDesignSources(entry))requireAllowedSource(name,source,allowed);
+export function requireAllowedStockDesign(entry,allowed,{ruleset=CLASSIC_RULESET}={}) {
+  const pubs=allowed??allowedPublications({},{ruleset});
+  for(const {name,source,sources} of stockDesignSources(entry)) {
+    if(sources&&sources.length>1)requireAnySource(name,sources,source,pubs);
+    else requireAllowedSource(name,source,pubs);
+  }
+  if(isDeluxeRuleset(ruleset)) {
+    const stats=cachedStockDesignStats(entry,DELUXE_RULESET);
+    if(!stats.valid)throw new Error(`${entry.name} is not valid under Original (Deluxe 1985): ${stats.errors.join(" ")}`);
+  }
   return entry;
 }
 
 const statsCache=new WeakMap();
-const cachedStockDesignStats=entry=>{
-  let cached=statsCache.get(entry);
-  if(!cached){cached=Object.freeze(evaluateStockDesign(entry));statsCache.set(entry,cached);}
+const cachedStockDesignStats=(entry,ruleset=CLASSIC_RULESET)=>{
+  const key=resolveRuleset(ruleset);
+  let byRuleset=statsCache.get(entry);
+  if(!byRuleset){byRuleset=new Map();statsCache.set(entry,byRuleset);}
+  let cached=byRuleset.get(key);
+  if(!cached){cached=Object.freeze(evaluateStockDesign(entry,{ruleset:key}));byRuleset.set(key,cached);}
   return cached;
 };
 
@@ -429,11 +450,12 @@ export function stockDesignLabel(entry,stats=cachedStockDesignStats(entry)) {
 }
 
 // List allowed stock designs sorted by price, then name.
-export function stockDesignChoices({allowed}={}) {
+export function stockDesignChoices({allowed,ruleset=CLASSIC_RULESET}={}) {
+  const pubs=allowed??allowedPublications({},{ruleset});
   return Object.entries(STOCK_DESIGNS)
-    .filter(([,entry])=>stockDesignAllowed(entry,allowed))
+    .filter(([,entry])=>stockDesignAllowed(entry,pubs,{ruleset}))
     .map(([value,entry])=>{
-      const stats=cachedStockDesignStats(entry);
+      const stats=cachedStockDesignStats(entry,ruleset);
       return {value,name:entry.name,body:entry.design.body,cost:stats.cost,label:stockDesignLabel(entry,stats),role:entry.role};
     })
     .sort((a,b)=>a.cost-b.cost||a.name.localeCompare(b.name));

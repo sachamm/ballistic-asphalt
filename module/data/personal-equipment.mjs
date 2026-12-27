@@ -258,4 +258,24 @@ for(const key of ANTI_VEHICULAR_HAND_WEAPONS) {
 // Sunday Drivers (1982), p. 11: pedestrian-carried boxes of mines and spikes (2 GE, 5 lb, regular prices, one-handed).
 PERSONAL_PRESETS.carriedMines={name:"Carried mines",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"sunday-drivers-1982",page:11}}},system:{personal:true,kind:"personalCarriedMines",cost:50,ge:2,weight:5,charges:{value:1,max:1},durability:{value:1,max:1}}};
 PERSONAL_PRESETS.carriedSpikes={name:"Carried spikes",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"sunday-drivers-1982",page:11}}},system:{personal:true,kind:"personalCarriedSpikes",cost:20,ge:2,weight:5,charges:{value:1,max:1},durability:{value:1,max:1}}};
+// Deluxe (1985), p. 25: armor-piercing flechette grenade ($50, 0 lb, $25 reload).
+PERSONAL_PRESETS.deluxeApFlechetteGrenade={name:"Armor-piercing flechette grenade (Deluxe)",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"deluxe-1985",page:25}}},system:{personal:true,kind:"personalGrenade",grenadeType:"needles",cost:50,ge:1,weight:0,charges:{value:1,max:1},grenadeFuse:"timer",grenadeDelay:1,durability:{value:1,max:1}}};
+
+// Mark core Deluxe (1985) personal weapons and gear via alsoIn (never adding classic-2014 to non-Classic entries).
+const DELUXE_PERSONAL_ALSO_IN={
+  smg:24,rifle:24,antiVehicleRifle:24,heavyAntiVehicleRifle:24,assaultRifle:24,laserRifle:24,gaussRifle:24,gaussPistol:24,
+  shotgun:24,doubleShotgun:24,heavyPistol:24,lightPistol:24,machinePistol:24,lightAntiTank:24,compactAntiTank:24,bazooka:24,
+  portableFlamethrower:24,powerPack:24,fireSuit:25,medikit:25,miniTools:25,tools:25,portableMedikit:25,portableExtinguisher:25,
+  bodyArmor:25,improvedArmor:25,impactArmor:25,blendedArmor:25,blendedImprovedArmor:25,blade:24,
+  gasMask:25,nightGoggles:25,nightMask:25,smokeGrenade:25,paintGrenade:25,oilGrenade:25,inertGrenade:25,
+  blastGrenade:25,needleGrenade:25,thermalGrenade:25,smokeFireGrenade:25,concussionGrenade:25,flashGrenade:25,
+  irritantGrenade:25,foamGrenade:25,vest:25,armoredVest:25,backpack:25,radio:25,grenadeLauncher:24,hangGlider:49
+};
+for(const [key,page] of Object.entries(DELUXE_PERSONAL_ALSO_IN)) {
+  const preset=PERSONAL_PRESETS[key];
+  if(!preset)throw new Error(`Unknown personal preset "${key}" in DELUXE_PERSONAL_ALSO_IN.`);
+  if(preset.flags?.["ballistic-asphalt"]?.source?.publication!=="deluxe-1985") {
+    preset.flags["ballistic-asphalt"].alsoIn=[{publication:"deluxe-1985",page}];
+  }
+}
 for(const [key,preset] of Object.entries(PERSONAL_PRESETS))preset.system.personalProfile=key;

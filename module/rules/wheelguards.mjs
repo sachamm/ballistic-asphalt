@@ -3,6 +3,8 @@ import {finite} from "./validation.mjs";
 import {metalFactors} from "./metal-finish.mjs";
 import {vehicleFamily,wheelPositions} from "./vehicles.mjs";
 import {isOversizedBody} from "./oversized.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {DELUXE_ARMOR_TYPES,DELUXE_WHEELGUARD_MAX_POINTS,deluxeRetractableWheelguardSpec,deluxeWheelguardConstruction} from "./deluxe/construction-light.mjs";
 
 // A decoy shroud or hub (Compendium 1990 p. 86): it looks real, stops no damage, is lost to the first shot that
 // meets it, need not be of the vehicle's armor type and does not change handling. One point of "armor" marks it whole.
@@ -67,9 +69,21 @@ export function guardPlacementErrors(design,items) {
   return [...new Set(errors)];
 }
 
-export function wheelguardConstruction(design,data,factors=[1,1]) {
+export function wheelguardConstruction(design,data,factors=[1,1],{ruleset=CLASSIC_RULESET}={}) {
   const wheels=design.wheels??(vehicleFamily(design.body)==="cycle"?2:vehicleFamily(design.body)==="trike"?3:4);
   if(!wheelPositions(design,wheels).includes(data.guardCorner))throw new Error("Assign the wheel guard to an existing wheel position.");
+  if(isDeluxeRuleset(ruleset)) {
+    if(isDecoyGuard(data))throw new Error("Fake wheel guards are not available in Original (Deluxe 1985).");
+    const plastic=finite(data.guardArmor?.max??0,"Installed wheel guard armor",{min:0,integer:true});
+    const metal=finite(data.guardMetal?.max??0,"Installed wheel guard metal",{min:0,integer:true});
+    if(metal>0)throw new Error("Metal wheel guards are not available in Original (Deluxe 1985).");
+    if(plastic<1)throw new Error("Install at least one wheel guard armor point.");
+    if(plastic>DELUXE_WHEELGUARD_MAX_POINTS)throw new Error(`Wheel guard armor cannot exceed ${DELUXE_WHEELGUARD_MAX_POINTS} points in Original (Deluxe 1985).`);
+    const armorType=data.armorType||design?.armorType||"plastic";
+    if(!DELUXE_ARMOR_TYPES.includes(armorType))throw new Error(`Armor type "${armorType}" is not available in Original (Deluxe 1985).`);
+    const built=deluxeWheelguardConstruction({body:design.body,corner:data.guardCorner,points:plastic,armorType,reversed:Boolean(design.reversed)});
+    return {...wheelguardProfile(design,data.guardCorner),weight:built.weight,cost:built.cost};
+  }
   if(isDecoyGuard(data)) {
     if((data.guardArmor?.max??0)!==1||(data.guardMetal?.max??0)!==0)throw new Error("A fake wheel guard carries no armor.");
     return {...wheelguardProfile(design,data.guardCorner),handlingPenalty:0,weight:DECOY_GUARD.weight,cost:DECOY_GUARD.cost};
@@ -91,7 +105,11 @@ export function wheelguardIntercept(design,corner,dice) {
   return dice<=wheelguardProfile(design,corner).interception;
 }
 
-export function wheelguardPair(items,ids,design) {
+export function wheelguardPair(items,ids,design,{ruleset=CLASSIC_RULESET}={}) {
+  if(isDeluxeRuleset(ruleset)) {
+    const spec=deluxeRetractableWheelguardSpec(design?.body,Array.isArray(ids)?Math.max(1,ids.length):1);
+    if(!spec.allowed)throw new Error(spec.error);
+  }
   if(!Array.isArray(ids)||ids.length!==2||new Set(ids).size!==2)throw new Error("Choose two different wheel guards for the retractable pair.");
   const guards=ids.map(id=>items.find(item=>(item.id??item._id)===id));
   if(guards.some(item=>!item||item.system.kind!=="wheelguard"||item.system.location==="cargo"||!item.system.guardConfigured))throw new Error("Choose installed, configured wheel guards.");

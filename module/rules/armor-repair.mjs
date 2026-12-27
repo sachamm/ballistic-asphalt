@@ -15,6 +15,8 @@ import {choice} from "./validation.mjs";
 import {ARMOR_REPAIR_MULTIPLIERS} from "./maintenance.mjs";
 import {metalRepairMultiplier,sectionMetalFinish} from "./metal-finish.mjs";
 import {ARMOR_EXCEEDS_RECORD} from "./record-locks.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {deluxeArmorRepairMultiplier} from "./deluxe/construction-light.mjs";
 
 import {BASE_FACINGS as FACINGS,bodyFacings,facingLabel,isLongBody,isTruckBody} from "./armor-locations.mjs";
 import {isFlatbedTrailer} from "./car-trailers.mjs";
@@ -29,7 +31,8 @@ export const isFacingArmorTarget=target=>typeof target==="string"&&(target.start
 
 // The facing armor a target names, checked for repair: {section, facing, layer, resource:{value,max}, multiplier,
 // label, path}. Throws a refusal the player can act on.
-export function facingArmorRepair(system,target) {
+export function facingArmorRepair(system,target,{ruleset=CLASSIC_RULESET}={}) {
+  const deluxe=isDeluxeRuleset(ruleset);
   const parts=String(target).split(":");
   if(!isFacingArmorTarget(target)||parts.length<2||parts.length>3)throw new Error("Choose an armor facing.");
   const section=parts[0]==="sidecar"?"sidecar":parts[0]==="bedBox"?"bedBox":"body";
@@ -37,8 +40,10 @@ export function facingArmorRepair(system,target) {
   // A long body's ten places or truck's twelve (Compendium 1990 pp. 61-63); a sidecar, armored box and every other body have six.
   const facing=choice(parts[1],section==="body"?bodyFacings(design.body):FACINGS,"armor facing");
   const layer=parts[2]===undefined?"plastic":choice(parts[2],["metal"],"armor layer");
+  if(deluxe&&layer==="metal")throw new Error("Metal armor is not available in Original (Deluxe 1985).");
   if(section==="sidecar") {
     if(!design.sidecar)throw new Error("This vehicle has no sidecar.");
+    if(deluxe&&facing==="top")throw new Error("Sidecars have five armor facings only and cannot carry top armor.");
     if(system?.sidecar?.attached===false)throw new Error("The sidecar is detached; repair its armor once it is attached again.");
   }
   const hasBox=Boolean(design.bedBox)&&((isTruckBody(design.body)&&design.bed==="open")||isFlatbedTrailer(design.body)||isSemiFlatbed(design.body));
@@ -54,7 +59,8 @@ export function facingArmorRepair(system,target) {
   if(metal&&!record?.recorded)throw withRemedy(METAL_RECORD_MISSING,METAL_RECORD_REMEDY);
   if(record?.recorded&&max>(Number(record[section]?.[facing]?.[layer])||0))throw new Error(ARMOR_EXCEEDS_RECORD);
   const materialSection=section==="sidecar"?"sidecar":"body";
-  const multiplier=metal?metalRepairMultiplier(sectionMetalFinish(design,materialSection)):ARMOR_REPAIR_MULTIPLIERS[materialSection==="sidecar"?(design.sidecarArmorType??"plastic"):(design.armorType??"plastic")];
+  const plasticType=materialSection==="sidecar"?(design.sidecarArmorType??"plastic"):(design.armorType??"plastic");
+  const multiplier=metal?metalRepairMultiplier(sectionMetalFinish(design,materialSection)):deluxe?deluxeArmorRepairMultiplier(plasticType):ARMOR_REPAIR_MULTIPLIERS[plasticType];
   if(!multiplier)throw new Error("This armor type has no repair price.");
   return {section,facing,layer,resource:{value,max},multiplier,label:`${where}${metal?" metal":""} armor`,path:`system.${field}.${facing}.${metal?"metal":"value"}`};
 }

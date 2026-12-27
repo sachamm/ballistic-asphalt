@@ -348,9 +348,20 @@ export function auditEquipmentPresets(presets = INSTALLABLE_PRESETS, personalPre
   const errors = [];
 
   for (const [presetId, preset] of Object.entries(presets)) {
-    if (!validSource(sourceOf(preset))) {
+    const primarySource = sourceOf(preset);
+    if (!validSource(primarySource)) {
       invalidGateEntries.push(presetId);
       errors.push(`Preset "${presetId}" is missing a registered publication and page reference.`);
+    }
+    const rawAlsoIn = preset?.flags?.["ballistic-asphalt"]?.alsoIn;
+    if (rawAlsoIn !== undefined) {
+      if (!Array.isArray(rawAlsoIn) || rawAlsoIn.some(entry => !validSource(entry))) {
+        invalidGateEntries.push(presetId);
+        errors.push(`Preset "${presetId}" has an invalid alsoIn publication reference.`);
+      } else if (primarySource?.publication !== "classic-2014" && rawAlsoIn.some(entry => entry.publication === "classic-2014")) {
+        invalidGateEntries.push(presetId);
+        errors.push(`Preset "${presetId}" must not add classic-2014 to a non-Classic preset.`);
+      }
     }
     const gate = classifyPreset(presetId, preset);
     if (!gate) {
@@ -384,6 +395,17 @@ export function auditEquipmentPresets(presets = INSTALLABLE_PRESETS, personalPre
     }
   }
   for (const [key, preset] of Object.entries(personalPresets)) {
+    const primarySource = sourceOf(preset);
+    const rawAlsoIn = preset?.flags?.["ballistic-asphalt"]?.alsoIn;
+    if (rawAlsoIn !== undefined) {
+      if (!Array.isArray(rawAlsoIn) || rawAlsoIn.some(entry => !validSource(entry))) {
+        invalidGateEntries.push(`personal:${key}`);
+        errors.push(`Personal preset "${key}" has an invalid alsoIn publication reference.`);
+      } else if (primarySource?.publication !== "classic-2014" && rawAlsoIn.some(entry => entry.publication === "classic-2014")) {
+        invalidGateEntries.push(`personal:${key}`);
+        errors.push(`Personal preset "${key}" must not add classic-2014 to a non-Classic preset.`);
+      }
+    }
     // A payload with no automatic effect counts as blocked, listed or not.
     // Fire bombs (Dueltrack p. 16) are hand-thrown personal weapons with full automatic effect, not vehicle launcher shells.
     const type = preset?.system?.grenadeType;

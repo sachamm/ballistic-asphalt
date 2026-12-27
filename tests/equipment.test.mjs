@@ -134,7 +134,7 @@ test("enhanced suppressant extinguishes on four, but not five",()=>{
 test("equipment references survive cloning without sharing installed state",()=>{
   for(const preset of Object.values(PRESETS)) {
     const installed=structuredClone(preset);
-    assert({"catalog-2036-1986":[14,15,38],"catalog-2038-1988":[14],"classic-2014":[32,33,55,56,57,58,59],"compendium-2e-1990":[51,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92],"catalog-from-hell-1992":[15,17,19,20,22,23,27,28,29,30,31,32,34,35,38,46,48,54,67,72,73,76,79,89],"dueltrack-1986":[14],"sunday-drivers-1982":[22],"deluxe-1985":[30,32],"vehicle-guide-2-1987":[56]}[installed.flags["ballistic-asphalt"].source.publication].includes(installed.flags["ballistic-asphalt"].source.page));
+    assert({"catalog-2036-1986":[14,15,38],"catalog-2038-1988":[14],"classic-2014":[32,33,55,56,57,58,59],"compendium-2e-1990":[51,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92],"catalog-from-hell-1992":[15,17,19,20,22,23,27,28,29,30,31,32,34,35,38,46,48,54,67,72,73,76,79,89],"dueltrack-1986":[14],"sunday-drivers-1982":[22],"deluxe-1985":[30,31,32,33,35,44,52],"vehicle-guide-2-1987":[56]}[installed.flags["ballistic-asphalt"].source.publication].includes(installed.flags["ballistic-asphalt"].source.page));
     installed.system.durability.value=0;
     assert(preset.system.durability.value>0);
   }
@@ -148,7 +148,7 @@ test("only the weapons Classic p. 30 names make a burning vehicle explode",()=>{
   // on the list.
   // A weapon loaded with another round is as volatile as the weapon itself.
   const base=preset=>!preset.flags["ballistic-asphalt"].ammunition;
-  assert.deepEqual(Object.entries(PRESETS).filter(([,preset])=>!classic(preset)&&base(preset)&&!preset.system.rocketMagazine&&preset.system.explosive).map(([key])=>key).sort(),["heavyBurningOil","heavyFlame","lightFlame","superRocket","tankGun","radarMissile","wireMissile","plantShortRocket","variablePod"].sort());
+  assert.deepEqual(Object.entries(PRESETS).filter(([,preset])=>!classic(preset)&&base(preset)&&!preset.system.rocketMagazine&&preset.system.explosive).map(([key])=>key).sort(),["deluxeRadarMissile","deluxeTankGun","deluxeWireMissile","heavyBurningOil","heavyFlame","lightFlame","superRocket","tankGun","radarMissile","wireMissile","plantShortRocket","variablePod"].sort());
   // A rocket magazine holds rockets, whatever their load.
   assert.equal(Object.values(PRESETS).filter(preset=>preset.system.rocketMagazine).every(preset=>preset.system.explosive),true);
   // The heavy-duty flaming oil jet is a flaming oil jet. The 1992 catalogue's rocket is a rocket (its p. 23 calls it volatile).
