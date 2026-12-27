@@ -300,7 +300,8 @@ test("rulesetCompatibilityReport audits VehicleData system.design options and ac
     ["windShell", { windShell: true }, "disallowed-design-option"],
     ["cabExtension", { cabExtension: 2 }, "disallowed-design-option"],
     ["gas engine", { plant: "gas100" }, "disallowed-plant"],
-    ["radarproof armor", { armorType: "radarproof" }, "disallowed-armor"]
+    ["radarproof armor", { armorType: "radarproof" }, "disallowed-armor"],
+    ["metal sidecar armor", { sidecarArmorType: "metal" }, "disallowed-armor"]
   ];
 
   for (const [label, patch, expectedCode] of flaggedCases) {

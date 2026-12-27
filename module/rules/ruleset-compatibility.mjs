@@ -58,7 +58,7 @@ const DELUXE_DISALLOWED_TRAILER_CONVERSIONS = new Set(["tanker", "dumper"]);
 
 function hasMetalArmor(system) {
   if (!system || typeof system !== "object") return false;
-  if (system.design?.armorType === "metal" || Number(system.design?.metal) > 0) return true;
+  if (system.design?.armorType === "metal" || system.design?.sidecarArmorType === "metal" || Number(system.design?.metal) > 0) return true;
   for (const group of [system.armor, system.sidecarArmor, system.bedBoxArmor]) {
     if (!group || typeof group !== "object") continue;
     for (const facing of Object.values(group)) {
