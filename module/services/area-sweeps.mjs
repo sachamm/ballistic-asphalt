@@ -8,7 +8,7 @@ import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs
 import {paintPenalty} from "../rules/field-guns.mjs";
 import {turretGunnerBonus,turretGunnerRefusal,isTurretMount,turretBlockedEnd,turretBlockedMessage} from "../rules/turrets.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
-import {jammerOn} from "./radar-jammer.mjs";
+import {radarDown} from "./radar-jammer.mjs";
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
 import {attackModifiers,attackResult,spendShot,counterTargetSpeed,beamThroughCloud,cloudSteps,trainingRound} from "../rules/combat.mjs";
 import {explosiveRound} from "../rules/explosive-rounds.mjs";
@@ -212,7 +212,7 @@ export async function areaSweep(actor, payload, state, user, {
   }
   const cluster = validateSweepCluster(targetRecords);
   // The vehicle's infrared sight takes away the night entry unless hot smoke blocks IR; its radar takes one off bad sight (Compendium 1990 pp. 89-90; Catalog from Hell p. 38).
-  const sensors = vehicleSensors(actor.items.contents, {jamming: jammerOn(actor, state)});
+  const sensors = vehicleSensors(actor.items.contents, {jamming: radarDown(actor, state)});
   const computer = aimingBonus({items: operationalItems(actor), crew: actor.system.crew, personId: gunner.id, weapon, legacy: gunner.system.computer ?? 0});
   const extraMod = finite(payload.modifier ?? 0, "Other modifier", {min: -30, max: 30});
   const spikePenalty = data.kind === "projectedSpikes" ? -4 : 0;

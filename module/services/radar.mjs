@@ -9,7 +9,8 @@ import {lowestPoint,vehicleBodyHeight} from "./climb-height.mjs";
 import {wallsAt,wallBlocksSight} from "./scene-walls.mjs";
 import {solidRegions} from "./terrain-regions.mjs";
 import {mutateEncounter} from "./encounter-store.mjs";
-import {jammerOn} from "./radar-jammer.mjs";
+import {jammerOn,radarDown} from "./radar-jammer.mjs";
+import {radioBlocked} from "./radio-blocker.mjs";
 import {coatHides,keepContacts,openLocations,radarContact,radarProofed,radarSearchHides,recordContact} from "../rules/radar-hiding.mjs";
 import {longCounterOffset} from "../rules/armor-locations.mjs";
 import {encounterCounters} from "./encounter-scene.mjs";
@@ -45,7 +46,7 @@ export function settleRadarContacts(state,{tokenPose}) {
   if(!state.radarContacts)return;
   state.radarContacts=keepContacts(state.radarContacts,(from,to)=>{
     const [searcher,target]=[from,to].map(uuid=>foundry.utils.fromUuidSync(uuid));
-    if(!searcher||!target||searcher.system.destroyed||target.system.destroyed||jammerOn(searcher,state)||!radarWorks(searcher.items.contents))return false;
+    if(!searcher||!target||searcher.system.destroyed||target.system.destroyed||radarDown(searcher,state)||!radarWorks(searcher.items.contents))return false;
     const source=encounterCounters(searcher,state)[0],other=encounterCounters(target,state)[0];
     if(!source||!other||levelOf(source)!==levelOf(other))return false;
     const {scale}=tokenPose(source),a=middleOf(source,tokenPose),b=middleOf(other,tokenPose);
@@ -73,6 +74,7 @@ export async function scanRadar(actor,payload,state,user,{tokenFor,tokenPose,req
     requireEncounter(actor,state);
     if(payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");
     if(jammerOn(actor,state))throw new Error("Switch off the vehicle's own jammer first.");
+    if(radioBlocked(actor,state))throw new Error("A radio blocker drowns out this vehicle's radar.");
   }
   const miles=radarMiles(actor.items.contents);
   if(!miles)throw new Error("The vehicle needs a working radar set and power supply.");

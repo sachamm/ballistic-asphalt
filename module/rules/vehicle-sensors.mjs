@@ -4,7 +4,8 @@ import {electronicsPower} from "./laser-reserve.mjs";
 // vehicle's weapons take no night modifier. Radar takes one off a penalty for bad sight. Both run off the power
 // unit and stop with it. Pure helpers only; our readings are in docs/rules-sources.md.
 import {finite} from "./validation.mjs";
-import {jammerFitted,jammerRecordOn} from "./guided-missiles.mjs";
+import {JAMMER_KIND,deviceFitted,jammerRecordOn} from "./guided-missiles.mjs";
+import {BLOCKER_KIND} from "./radio-blocker.mjs";
 import {beamPowerWorking} from "./equipment.mjs";
 
 export const IR_SIGHT_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:89});
@@ -26,11 +27,13 @@ const data=item=>item.system??item;
 const fitted=(items,kind)=>items.some(item=>data(item).kind===kind&&data(item).location!=="cargo"&&!data(item).onSidecar&&(data(item).durability?.value??0)>0);
 // The kinds of sensor that are fitted and have power: the power unit works, and a combustion engine has its battery.
 export const workingSensors=items=>beamPowerWorking(items)?SENSOR_KINDS.filter(kind=>fitted(items,kind)):[];
-// Only the vehicle's own working, powered jammer blinds its radar.
-export function ownRadarJammed(system,items,encounterId=system.turnState?.reflexCheck?.encounterId) {
-  return Boolean(encounterId&&jammerRecordOn(system.turnState?.jammer,encounterId)&&
-    jammerFitted(items)&&!system.destroyed&&electronicsPower(system,items)>=1&&beamPowerWorking(items));
-}
+// Whether a switched device (the radar jammer or the radio blocker) is on, working and powered. `record` is its
+// switch in the vehicle's turnState.
+export const deviceRunning=(system,items,encounterId,{record,kind})=>Boolean(encounterId&&jammerRecordOn(system.turnState?.[record],encounterId)&&
+  deviceFitted(items,kind)&&!system.destroyed&&electronicsPower(system,items)>=1&&beamPowerWorking(items));
+// A vehicle's own jammer blinds its radar, and so does its own radio blocker (p. 87).
+export const ownRadarJammed=(system,items,encounterId=system.turnState?.reflexCheck?.encounterId)=>
+  deviceRunning(system,items,encounterId,{record:"jammer",kind:JAMMER_KIND})||deviceRunning(system,items,encounterId,{record:"radioBlocker",kind:BLOCKER_KIND});
 // What the vehicle's sensors do for its weapons now.
 // `jamming`: the vehicle's own radar jammer is on, and its radar does not work (p. 90).
 export function vehicleSensors(items,{jamming=false}={}) {

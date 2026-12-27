@@ -51,7 +51,7 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   assignTurretGunner: "Gunner's turret occupant assignment",
   automaticTargeting: "Weapons connected to automatic targeting fire on what comes inside their critical range",
   setIffCode: "Friend-or-foe identifier password",
-  switchJammer: "Radar jammer switched on or off as a firing action",
+  switchJammer: "Radar jammer or radio blocker switched on or off as a firing action",
   computerGunner: "Computer gunner joined to a weapon, given a target by word of mouth, and fired as a gunner of skill 0",
   jettisonSidecar: "Cycle sidecar jettison release",
   operateSearchlight: "Night searchlight tracking or blinding roll by a crew member",
@@ -226,7 +226,7 @@ function classifyPreset(presetId, preset) {
       readyActions = ["antiTheft"];
     } else if (kind === "laserWeb") {
       readyActions = ["configureLaserWeb"];
-    } else if (kind === "radarJammer") {
+    } else if (kind === "radarJammer" || kind === "radioBlocker") {
       readyActions = ["switchJammer"];
     } else if (kind === "weaponTimer") {
       readyActions = ["automatic"];

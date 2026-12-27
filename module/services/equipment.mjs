@@ -43,7 +43,7 @@ export function handlingEquipmentFields(actor,items,options) {
   const prior=actor.system.turnState?.driverPenalty??0;
   // A workshop refresh may still see the last encounter's switch. A projected
   // switch update supplies its own jamming state before the vehicle write.
-  if(!options&&actor.system.autopilot?.engaged&&actor.system.turnState?.jammer?.on) {
+  if(!options&&actor.system.autopilot?.engaged&&(actor.system.turnState?.jammer?.on||actor.system.turnState?.radioBlocker?.on)) {
     const state=readEncounter();
     options={encounterId:state.active?state.id:null};
   }
