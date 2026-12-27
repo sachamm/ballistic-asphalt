@@ -65,7 +65,7 @@ export function radarSource(actor,state,phase) {
   if(jammerOn(actor,state))return true;
   if(state.radarSweeps?.phase===phase&&state.radarSweeps.scanners?.includes(actor.uuid))return true;
   const unit=atadUnit(actor.items.contents);
-  return unit?.system.sensor==="radar"&&actor.items.contents.some(atadConnected)&&!radarDown(actor,state);
+  return unit?.system.sensor==="radar"&&actor.items.contents.some(item=>atadConnected(item)&&item.system.durability.value>0)&&!radarDown(actor,state);
 }
 // One a launcher has already fired at stays its target while it has a radar that works.
 export const stillSource=(actor,state)=>actor?.type==="vehicle"&&!actor.system.destroyed&&radarMiles(actor.items.contents)>0&&!radarDown(actor,state);

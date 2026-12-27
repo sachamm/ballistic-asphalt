@@ -7,6 +7,7 @@ import {scene,driver,vehicle,token,gun,command,phases,resetGameplay,owner} from 
 import {encounter,execute,phaseKey} from "../module/services/gameplay.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {canSeekRadar,seekerBonus,seekerPrice,NO_RADAR_PENALTY} from "../module/rules/radar-seeking.mjs";
+import {radarSource} from "../module/services/radar-seeking.mjs";
 import {canBeGuided} from "../module/rules/laser-guidance.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 
@@ -141,6 +142,32 @@ test("it fires at a radar-guided missile coming in, and a hit destroys the missi
   assert.equal(encounter().missiles.length,0);
   await phases(8);
   assert.equal(f.a.system.armor.front.value,armor,"nothing arrives");
+});
+
+test("a training round, or one that does no damage, leaves the incoming missile flying",async()=>{
+  for(const [change,text] of [[{training:true},/training round/],[{damage:"0"},/no damage/]]) {
+    resetGameplay();
+    const f=await field(25,{theirs:["radarMissile"]});
+    const [missile]=f.parts;missile.system.mount="rear";
+    await command("start");
+    Object.assign(f.tube.system,{toHit:2,...change});
+    await command("attack",f.b,{itemId:missile.id,tokenUuid:f.target.uuid,targetUuid:f.source.uuid,person:f.q.id,side:"front"});
+    const report=String(await phases(1));
+    assert.match(report,/Radar-seeking fire: /);assert.match(report,text);
+    assert.doesNotMatch(report,/destroyed in flight/);
+    assert.equal(encounter().missiles.length,1);
+  }
+});
+
+test("automatic targeting by radar is a source while its unit and a connected weapon work",async()=>{
+  const f=await field(10,{theirs:["radar","atadRadar","gun"]});await command("start");
+  const [,unit,weapon]=f.parts,phase=phaseKey(encounter());
+  weapon.system.atadRange=0;
+  assert.equal(radarSource(f.b,encounter(),phase),true);
+  weapon.system.durability.value=0;
+  assert.equal(radarSource(f.b,encounter(),phase),false,"its only weapon is destroyed");
+  weapon.system.durability.value=1;unit.system.durability.value=0;
+  assert.equal(radarSource(f.b,encounter(),phase),false,"the unit is destroyed");
 });
 
 test("a radio blocker over the launcher silences it",async()=>{

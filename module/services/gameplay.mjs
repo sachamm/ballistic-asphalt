@@ -6524,11 +6524,11 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
   if(shot.object) {
     const object=shot.object,fields=shot.smoke?[flameSmokeField(source,shot.smoke,state)]:[];
     const obstacle=object.kind==="fixedObstacle"&&damage>0?{scene:source.parent,object,damage}:null;
-    // A radar-guided missile struck in flight is gone.
+    // A radar-guided missile damaged in flight is gone.
     if(object.missile) {
-      const struck=bagHit?object.missile:null;
+      const struck=bagHit&&!training&&damage>0?object.missile:null;
       return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits,fields,struck,
-        report:({queued})=>`${actor.name}, ${weapon.name} → ${object.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${struck?"it is destroyed in flight":"miss"}${hits.length?`; ${burstReports.join("; ")}; ${queueStatus(hits,queued)}`:""}.`};
+        report:({queued})=>`${actor.name}, ${weapon.name} → ${object.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${struck?"it is destroyed in flight":bagHit?training?"training round":"no damage":"miss"}${hits.length?`; ${burstReports.join("; ")}; ${queueStatus(hits,queued)}`:""}.`};
     }
     const beacons=object.beacon&&damage>0?[{...object.beacon,amount:damage}]:[];
     const effect=training?"training round":lit?"target lit":!bagHit?"miss":obstacle||object.aim||beacons.length?`${damage} damage`:"no damage to the counter";
