@@ -37,48 +37,70 @@ const MISMATCH_ERROR_CODES=new Set(["gm-mismatch","preview-mismatch","state-mism
 
 export const isViewerGm=viewer=>viewer?.isGM===true;
 
+const isRecordFlagHidden=record=>Boolean(record&&(record.hidden===true||record.visible===false||record.viewerVisible===false));
+
+function isReferencedEntityHidden(ids,viewer,resolver,isVisible,options) {
+  if(typeof resolver!=="function")return false;
+  for(const id of ids) {
+    if(typeof id!=="string"||!id)continue;
+    const resolved=resolver(id);
+    if(resolved&&!isVisible(resolved,viewer,options))return true;
+  }
+  return false;
+}
+
 // Gather-time visibility checks for non-GM viewers. Hidden documents are
 // excluded completely so zero hidden names, counts, or coordinates survive.
-export function isTokenVisibleToViewer(token,viewer) {
+export function isTokenVisibleToViewer(token,viewer,{tokenByUuid}={}) {
   if(!token||typeof token!=="object")return false;
   if(isViewerGm(viewer))return true;
-  if(token.hidden===true||token.document?.hidden===true||token.visible===false||token.viewerVisible===false)return false;
+  if(isRecordFlagHidden(token)||token.document?.hidden===true||token.document?.visible===false||token.document?.viewerVisible===false)return false;
+  if(isReferencedEntityHidden([token.uuid,token.id,token.document?.uuid,token.document?.id],viewer,tokenByUuid,(entry,v)=>isTokenVisibleToViewer(entry,v)))return false;
   return true;
 }
 
-export function filterVisibleTokens(tokens,viewer) {
+export function filterVisibleTokens(tokens,viewer,options={}) {
   if(!Array.isArray(tokens))return [];
-  return tokens.filter(token=>isTokenVisibleToViewer(token,viewer));
+  return tokens.filter(token=>isTokenVisibleToViewer(token,viewer,options));
 }
 
-export function isDrawingVisibleToViewer(drawing,viewer) {
+export function isDrawingVisibleToViewer(drawing,viewer,{drawingById}={}) {
   if(!drawing||typeof drawing!=="object")return false;
   if(isViewerGm(viewer))return true;
-  if(drawing.hidden===true||drawing.document?.hidden===true||drawing.visible===false||drawing.viewerVisible===false)return false;
+  if(isRecordFlagHidden(drawing)||drawing.document?.hidden===true||drawing.document?.visible===false||drawing.document?.viewerVisible===false)return false;
+  if(isReferencedEntityHidden([drawing.uuid,drawing.id,drawing.document?.uuid,drawing.document?.id],viewer,drawingById,(entry,v)=>isDrawingVisibleToViewer(entry,v)))return false;
   return true;
 }
 
-export function filterVisibleDrawings(drawings,viewer) {
+export function filterVisibleDrawings(drawings,viewer,options={}) {
   if(!Array.isArray(drawings))return [];
-  return drawings.filter(drawing=>isDrawingVisibleToViewer(drawing,viewer));
+  return drawings.filter(drawing=>isDrawingVisibleToViewer(drawing,viewer,options));
 }
 
 // Honors module/services/obstacle-carrying.mjs availableTo(region, user, gm)
 // for Foundry RegionDocuments and applies the same hidden/visibility/ownership
-// rules to plain region snapshots.
-export function isRegionVisibleToViewer(region,viewer,{availableTo:checkAvailable=availableTo}={}) {
+// rules to wrapper records and plain region snapshots.
+export function isRegionVisibleToViewer(region,viewer,{availableTo:checkAvailable=availableTo,regionById}={}) {
   if(!region||typeof region!=="object")return false;
   if(isViewerGm(viewer))return true;
-  if(region.viewerVisible===false)return false;
+  if(isRecordFlagHidden(region))return false;
   const target=region.region&&typeof region.region==="object"?region.region:region;
-  if(typeof target.toObject==="function")return Boolean(checkAvailable(target,viewer,false));
-  const access=target.ownership?.[viewer?.id];
-  if(target.hidden===true||region.hidden===true||target.visibility===1||(typeof access==="number"&&access<=0))return false;
-  if(target.visibility===3) {
-    if(typeof target.testUserPermission==="function")return Boolean(target.testUserPermission(viewer,"OBSERVER"));
-    const level=typeof access==="number"?access:(target.ownership?.default??0);
-    return Number.isFinite(level)&&level>=2;
+  if(target!==region&&isRecordFlagHidden(target))return false;
+  if(typeof target.toObject==="function") {
+    if(!checkAvailable(target,viewer,false))return false;
+  } else {
+    const access=target.ownership?.[viewer?.id];
+    if(target.visibility===1||(typeof access==="number"&&access<=0))return false;
+    if(target.visibility===3) {
+      if(typeof target.testUserPermission==="function") {
+        if(!target.testUserPermission(viewer,"OBSERVER"))return false;
+      } else {
+        const level=typeof access==="number"?access:(target.ownership?.default??0);
+        if(!(Number.isFinite(level)&&level>=2))return false;
+      }
+    }
   }
+  if(isReferencedEntityHidden([region.uuid,region.id,target.uuid,target.id],viewer,regionById,(entry,v)=>isRegionVisibleToViewer(entry,v,{availableTo:checkAvailable})))return false;
   return true;
 }
 
@@ -92,50 +114,36 @@ export function filterVisibleRoadZones(zones,viewer,{drawingById}={}) {
   if(isViewerGm(viewer))return [...zones];
   return zones.filter(zone=>{
     if(!zone||typeof zone!=="object")return false;
-    if(zone.hidden===true||zone.drawingHidden===true||zone.visible===false||zone.viewerVisible===false)return false;
-    if(zone.drawing&&typeof zone.drawing==="object"&&!isDrawingVisibleToViewer(zone.drawing,viewer))return false;
-    if(typeof drawingById==="function") {
-      const id=zone.drawingId??(typeof zone.drawing==="string"?zone.drawing:null);
-      if(id) {
-        const resolved=drawingById(id);
-        if(resolved&&!isDrawingVisibleToViewer(resolved,viewer))return false;
-      }
-    }
+    if(isRecordFlagHidden(zone)||zone.drawingHidden===true)return false;
+    if(zone.drawing&&typeof zone.drawing==="object"&&!isDrawingVisibleToViewer(zone.drawing,viewer,{drawingById}))return false;
+    if(isReferencedEntityHidden([
+      zone.drawingId,
+      typeof zone.drawing==="string"?zone.drawing:null,
+      zone.drawing?.uuid,
+      zone.drawing?.id
+    ],viewer,drawingById,(entry,v)=>isDrawingVisibleToViewer(entry,v)))return false;
     return true;
   });
-}
-
-function isReferencedTokenHidden(ids,viewer,tokenByUuid) {
-  if(typeof tokenByUuid!=="function")return false;
-  for(const id of ids) {
-    if(typeof id!=="string"||!id)continue;
-    const resolved=tokenByUuid(id);
-    if(resolved&&!isTokenVisibleToViewer(resolved,viewer))return true;
-  }
-  return false;
 }
 
 export function isObstacleVisibleToViewer(obstacle,viewer,{tokenByUuid,regionById,availableTo:checkAvailable=availableTo}={}) {
   if(!obstacle||typeof obstacle!=="object")return false;
   if(isViewerGm(viewer))return true;
-  if(obstacle.hidden===true||obstacle.visible===false||obstacle.viewerVisible===false)return false;
-  if(obstacle.document&&!isTokenVisibleToViewer(obstacle.document,viewer))return false;
-  if(obstacle.token&&typeof obstacle.token==="object"&&!isTokenVisibleToViewer(obstacle.token,viewer))return false;
-  if(obstacle.region&&typeof obstacle.region==="object"&&!isRegionVisibleToViewer(obstacle.region,viewer,{availableTo:checkAvailable}))return false;
-  if(isReferencedTokenHidden([
+  if(isRecordFlagHidden(obstacle))return false;
+  if(obstacle.document&&!isTokenVisibleToViewer(obstacle.document,viewer,{tokenByUuid}))return false;
+  if(obstacle.token&&typeof obstacle.token==="object"&&!isTokenVisibleToViewer(obstacle.token,viewer,{tokenByUuid}))return false;
+  if(obstacle.region&&typeof obstacle.region==="object"&&!isRegionVisibleToViewer(obstacle.region,viewer,{availableTo:checkAvailable,regionById}))return false;
+  if(isReferencedEntityHidden([
     obstacle.tokenUuid,
     obstacle.episode?.token,
     typeof obstacle.token==="string"?obstacle.token:null,
     obstacle.uuid,
     obstacle.tokenId
-  ],viewer,tokenByUuid))return false;
-  if(typeof regionById==="function") {
-    const rid=obstacle.regionId??(typeof obstacle.region==="string"?obstacle.region:null);
-    if(rid) {
-      const resolved=regionById(rid);
-      if(resolved&&!isRegionVisibleToViewer(resolved,viewer,{availableTo:checkAvailable}))return false;
-    }
-  }
+  ],viewer,tokenByUuid,(entry,v)=>isTokenVisibleToViewer(entry,v)))return false;
+  if(isReferencedEntityHidden([
+    obstacle.regionId,
+    typeof obstacle.region==="string"?obstacle.region:null
+  ],viewer,regionById,(entry,v)=>isRegionVisibleToViewer(entry,v,{availableTo:checkAvailable})))return false;
   return true;
 }
 
@@ -149,14 +157,14 @@ export function filterVisiblePushes(pushes,viewer,{tokenByUuid}={}) {
   if(isViewerGm(viewer))return [...pushes];
   return pushes.filter(push=>{
     if(!push||typeof push!=="object")return false;
-    if(push.hidden===true||push.viewerVisible===false)return false;
-    if(push.other&&!isTokenVisibleToViewer(push.other,viewer))return false;
-    if(push.token&&typeof push.token==="object"&&!isTokenVisibleToViewer(push.token,viewer))return false;
-    if(isReferencedTokenHidden([
+    if(isRecordFlagHidden(push))return false;
+    if(push.other&&!isTokenVisibleToViewer(push.other,viewer,{tokenByUuid}))return false;
+    if(push.token&&typeof push.token==="object"&&!isTokenVisibleToViewer(push.token,viewer,{tokenByUuid}))return false;
+    if(isReferencedEntityHidden([
       typeof push.token==="string"?push.token:null,
       push.tokenUuid,
       push.uuid
-    ],viewer,tokenByUuid))return false;
+    ],viewer,tokenByUuid,(entry,v)=>isTokenVisibleToViewer(entry,v)))return false;
     return true;
   });
 }
@@ -164,21 +172,21 @@ export function filterVisiblePushes(pushes,viewer,{tokenByUuid}={}) {
 export function isParticipantVisibleToViewer(participant,viewer,{tokenForParticipant,tokenByUuid,isHidden}={}) {
   if(!participant||typeof participant!=="object")return false;
   if(isViewerGm(viewer))return true;
-  if(participant.hidden===true||participant.visible===false||participant.viewerVisible===false)return false;
+  if(isRecordFlagHidden(participant))return false;
   if(typeof isHidden==="function"&&isHidden(participant))return false;
-  if(participant.token&&typeof participant.token==="object"&&!isTokenVisibleToViewer(participant.token,viewer))return false;
-  if(isReferencedTokenHidden([
+  if(participant.token&&typeof participant.token==="object"&&!isTokenVisibleToViewer(participant.token,viewer,{tokenByUuid}))return false;
+  if(isReferencedEntityHidden([
     participant.tokenUuid,
     typeof participant.token==="string"?participant.token:null
-  ],viewer,tokenByUuid))return false;
+  ],viewer,tokenByUuid,(entry,v)=>isTokenVisibleToViewer(entry,v)))return false;
   if(Array.isArray(participant.tokens)&&participant.tokens.length>0) {
-    if(!participant.tokens.some(token=>isTokenVisibleToViewer(token,viewer)))return false;
+    if(!participant.tokens.some(token=>isTokenVisibleToViewer(token,viewer,{tokenByUuid})))return false;
   }
   if(typeof tokenForParticipant==="function") {
     const resolved=tokenForParticipant(participant);
     if(Array.isArray(resolved)) {
-      if(resolved.length>0&&!resolved.some(token=>isTokenVisibleToViewer(token,viewer)))return false;
-    } else if(resolved&&!isTokenVisibleToViewer(resolved,viewer))return false;
+      if(resolved.length>0&&!resolved.some(token=>isTokenVisibleToViewer(token,viewer,{tokenByUuid})))return false;
+    } else if(resolved&&!isTokenVisibleToViewer(resolved,viewer,{tokenByUuid}))return false;
   }
   return true;
 }
@@ -190,7 +198,7 @@ export function filterVisibleParticipants(participants,viewer,options={}) {
   for(const participant of participants) {
     if(!isParticipantVisibleToViewer(participant,viewer,options))continue;
     if(!gm&&Array.isArray(participant.tokens)) {
-      kept.push({...participant,tokens:filterVisibleTokens(participant.tokens,viewer)});
+      kept.push({...participant,tokens:filterVisibleTokens(participant.tokens,viewer,options)});
     } else {
       kept.push(participant);
     }
@@ -201,51 +209,65 @@ export function filterVisibleParticipants(participants,viewer,options={}) {
 function isHazardVisibleToViewer(hazard,viewer,options={}) {
   if(!hazard||typeof hazard!=="object")return false;
   if(isViewerGm(viewer))return true;
-  if(hazard.hidden===true||hazard.visible===false||hazard.viewerVisible===false)return false;
-  if(hazard.drawing&&typeof hazard.drawing==="object"&&!isDrawingVisibleToViewer(hazard.drawing,viewer))return false;
-  if(hazard.token&&typeof hazard.token==="object"&&!isTokenVisibleToViewer(hazard.token,viewer))return false;
-  if(hazard.pedestrian&&typeof hazard.pedestrian==="object"&&!isTokenVisibleToViewer(hazard.pedestrian,viewer))return false;
+  if(isRecordFlagHidden(hazard))return false;
+  if(hazard.drawing&&typeof hazard.drawing==="object"&&!isDrawingVisibleToViewer(hazard.drawing,viewer,options))return false;
+  if(hazard.token&&typeof hazard.token==="object"&&!isTokenVisibleToViewer(hazard.token,viewer,options))return false;
+  if(hazard.pedestrian&&typeof hazard.pedestrian==="object"&&!isTokenVisibleToViewer(hazard.pedestrian,viewer,options))return false;
   if(hazard.region&&typeof hazard.region==="object"&&!isRegionVisibleToViewer(hazard.region,viewer,options))return false;
-  if(isReferencedTokenHidden([
+  if(isReferencedEntityHidden([
     hazard.tokenUuid,
     typeof hazard.token==="string"?hazard.token:null,
     typeof hazard.pedestrian==="string"?hazard.pedestrian:null,
     hazard.uuid
-  ],viewer,options.tokenByUuid))return false;
-  if(typeof options.drawingById==="function") {
-    const did=hazard.drawingId??(typeof hazard.drawing==="string"?hazard.drawing:null);
-    if(did) {
-      const resolved=options.drawingById(did);
-      if(resolved&&!isDrawingVisibleToViewer(resolved,viewer))return false;
-    }
-  }
-  if(typeof options.regionById==="function") {
-    const rid=hazard.regionId??(typeof hazard.region==="string"?hazard.region:null);
-    if(rid) {
-      const resolved=options.regionById(rid);
-      if(resolved&&!isRegionVisibleToViewer(resolved,viewer,options))return false;
-    }
-  }
+  ],viewer,options.tokenByUuid,(entry,v)=>isTokenVisibleToViewer(entry,v)))return false;
+  if(isReferencedEntityHidden([
+    hazard.drawingId,
+    typeof hazard.drawing==="string"?hazard.drawing:null
+  ],viewer,options.drawingById,(entry,v)=>isDrawingVisibleToViewer(entry,v)))return false;
+  if(isReferencedEntityHidden([
+    hazard.regionId,
+    typeof hazard.region==="string"?hazard.region:null
+  ],viewer,options.regionById,(entry,v)=>isRegionVisibleToViewer(entry,v,{availableTo:options.availableTo??availableTo})))return false;
   return true;
 }
 
+function appendIndexed(map,key,entry) {
+  if(typeof key!=="string"||!key)return;
+  const list=map.get(key);
+  if(list)list.push(entry);
+  else map.set(key,[entry]);
+}
+
+// Collects every duplicate occurrence under both UUID and ID aliases so a
+// later partial object can never overwrite an earlier hidden canonical record.
 function indexSnapshotEntities(snapshot) {
   const tokenMap=new Map(),drawingMap=new Map(),regionMap=new Map();
   const addToken=token=>{
     if(!token||typeof token!=="object")return;
-    if(typeof token.uuid==="string"&&token.uuid)tokenMap.set(token.uuid,token);
-    if(typeof token.id==="string"&&token.id)tokenMap.set(token.id,token);
+    appendIndexed(tokenMap,token.uuid,token);
+    appendIndexed(tokenMap,token.id,token);
+    if(token.document&&typeof token.document==="object") {
+      appendIndexed(tokenMap,token.document.uuid,token);
+      appendIndexed(tokenMap,token.document.id,token);
+    }
   };
   const addDrawing=drawing=>{
     if(!drawing||typeof drawing!=="object")return;
-    if(typeof drawing.uuid==="string"&&drawing.uuid)drawingMap.set(drawing.uuid,drawing);
-    if(typeof drawing.id==="string"&&drawing.id)drawingMap.set(drawing.id,drawing);
+    appendIndexed(drawingMap,drawing.uuid,drawing);
+    appendIndexed(drawingMap,drawing.id,drawing);
+    if(drawing.document&&typeof drawing.document==="object") {
+      appendIndexed(drawingMap,drawing.document.uuid,drawing);
+      appendIndexed(drawingMap,drawing.document.id,drawing);
+    }
   };
   const addRegion=region=>{
     if(!region||typeof region!=="object")return;
-    const target=region.region&&typeof region.region==="object"?region.region:region;
-    if(typeof target.uuid==="string"&&target.uuid)regionMap.set(target.uuid,target);
-    if(typeof target.id==="string"&&target.id)regionMap.set(target.id,target);
+    appendIndexed(regionMap,region.uuid,region);
+    appendIndexed(regionMap,region.id,region);
+    if(region.region&&typeof region.region==="object") {
+      appendIndexed(regionMap,region.region.uuid,region);
+      appendIndexed(regionMap,region.region.id,region);
+    }
   };
   if(Array.isArray(snapshot.tokens))for(const token of snapshot.tokens)addToken(token);
   if(Array.isArray(snapshot.participants)) {
@@ -262,6 +284,18 @@ function indexSnapshotEntities(snapshot) {
       if(obstacle?.region&&typeof obstacle.region==="object")addRegion(obstacle.region);
     }
   }
+  if(Array.isArray(snapshot.pushes)) {
+    for(const push of snapshot.pushes) {
+      if(push?.other)addToken(push.other);
+      if(push?.token&&typeof push.token==="object")addToken(push.token);
+    }
+  }
+  if(Array.isArray(snapshot.pedestrians)) {
+    for(const entry of snapshot.pedestrians) {
+      if(entry?.token&&typeof entry.token==="object")addToken(entry.token);
+      else if(entry&&typeof entry==="object")addToken(entry);
+    }
+  }
   if(Array.isArray(snapshot.drawings))for(const drawing of snapshot.drawings)addDrawing(drawing);
   for(const list of [snapshot.zones,snapshot.roadZones]) {
     if(!Array.isArray(list))continue;
@@ -274,41 +308,31 @@ function indexSnapshotEntities(snapshot) {
   return {tokenMap,drawingMap,regionMap};
 }
 
-// Gather-time snapshot filter: builds a visibility index from the original
-// snapshot before filtering, supplements it with any injected resolvers, and
-// returns a shallow clone where every token, drawing, road zone, region,
-// obstacle, participant, push, and hazard list contains only viewer-visible data.
+function makeRestrictiveResolver(map,injected,viewer,isVisible) {
+  return id=>{
+    const entries=map.get(id)??[];
+    for(const entry of entries)if(!isVisible(entry,viewer))return entry;
+    const fromInjected=typeof injected==="function"?injected(id):null;
+    if(fromInjected&&!isVisible(fromInjected,viewer))return fromInjected;
+    return fromInjected??entries[0]??null;
+  };
+}
+
+// Gather-time snapshot filter: builds a restrictive visibility index across
+// all original snapshot entities (preserving hidden status across duplicates
+// and wrapper objects), supplements it with any injected resolvers, and
+// returns a shallow clone where every list contains only viewer-visible data.
 export function filterPreviewSnapshot(snapshot,viewer,options={}) {
   if(!snapshot||typeof snapshot!=="object")return {};
   const {tokenMap,drawingMap,regionMap}=indexSnapshotEntities(snapshot);
-  const injectedTokenByUuid=typeof options.tokenByUuid==="function"?options.tokenByUuid:null;
-  const tokenByUuid=id=>{
-    const fromSnapshot=tokenMap.get(id)??null;
-    const fromInjected=injectedTokenByUuid?injectedTokenByUuid(id):null;
-    if(fromSnapshot&&!isTokenVisibleToViewer(fromSnapshot,viewer))return fromSnapshot;
-    if(fromInjected&&!isTokenVisibleToViewer(fromInjected,viewer))return fromInjected;
-    return fromInjected??fromSnapshot;
-  };
-  const injectedDrawingById=typeof options.drawingById==="function"?options.drawingById:null;
-  const drawingById=id=>{
-    const fromSnapshot=drawingMap.get(id)??null;
-    const fromInjected=injectedDrawingById?injectedDrawingById(id):null;
-    if(fromSnapshot&&!isDrawingVisibleToViewer(fromSnapshot,viewer))return fromSnapshot;
-    if(fromInjected&&!isDrawingVisibleToViewer(fromInjected,viewer))return fromInjected;
-    return fromInjected??fromSnapshot;
-  };
-  const injectedRegionById=typeof options.regionById==="function"?options.regionById:null;
-  const regionById=id=>{
-    const fromSnapshot=regionMap.get(id)??null;
-    const fromInjected=injectedRegionById?injectedRegionById(id):null;
-    if(fromSnapshot&&!isRegionVisibleToViewer(fromSnapshot,viewer,options))return fromSnapshot;
-    if(fromInjected&&!isRegionVisibleToViewer(fromInjected,viewer,options))return fromInjected;
-    return fromInjected??fromSnapshot;
-  };
+  const checkAvailable=options.availableTo??availableTo;
+  const tokenByUuid=makeRestrictiveResolver(tokenMap,options.tokenByUuid,viewer,(entry,v)=>isTokenVisibleToViewer(entry,v));
+  const drawingById=makeRestrictiveResolver(drawingMap,options.drawingById,viewer,(entry,v)=>isDrawingVisibleToViewer(entry,v));
+  const regionById=makeRestrictiveResolver(regionMap,options.regionById,viewer,(entry,v)=>isRegionVisibleToViewer(entry,v,{availableTo:checkAvailable}));
   const mergedOptions={...options,tokenByUuid,drawingById,regionById};
   const next={...snapshot};
-  if(Array.isArray(snapshot.tokens))next.tokens=filterVisibleTokens(snapshot.tokens,viewer);
-  if(Array.isArray(snapshot.drawings))next.drawings=filterVisibleDrawings(snapshot.drawings,viewer);
+  if(Array.isArray(snapshot.tokens))next.tokens=filterVisibleTokens(snapshot.tokens,viewer,mergedOptions);
+  if(Array.isArray(snapshot.drawings))next.drawings=filterVisibleDrawings(snapshot.drawings,viewer,mergedOptions);
   if(Array.isArray(snapshot.zones))next.zones=filterVisibleRoadZones(snapshot.zones,viewer,mergedOptions);
   if(Array.isArray(snapshot.roadZones))next.roadZones=filterVisibleRoadZones(snapshot.roadZones,viewer,mergedOptions);
   if(Array.isArray(snapshot.terrainRegions))next.terrainRegions=filterVisibleRegions(snapshot.terrainRegions,viewer,mergedOptions);
@@ -319,11 +343,18 @@ export function filterPreviewSnapshot(snapshot,viewer,options={}) {
   if(Array.isArray(snapshot.pushes))next.pushes=filterVisiblePushes(snapshot.pushes,viewer,mergedOptions);
   if(Array.isArray(snapshot.hazards))next.hazards=snapshot.hazards.filter(hazard=>isHazardVisibleToViewer(hazard,viewer,mergedOptions));
   if(Array.isArray(snapshot.pedestrians)) {
-    next.pedestrians=snapshot.pedestrians.filter(entry=>{
-      if(typeof entry==="string")return !isReferencedTokenHidden([entry],viewer,tokenByUuid);
+    next.pedestrians=isViewerGm(viewer)?[...snapshot.pedestrians]:snapshot.pedestrians.filter(entry=>{
+      if(typeof entry==="string")return !isReferencedEntityHidden([entry],viewer,tokenByUuid,(e,v)=>isTokenVisibleToViewer(e,v));
       if(typeof entry==="object"&&entry!==null) {
-        if(!isTokenVisibleToViewer(entry.token&&typeof entry.token==="object"?entry.token:entry,viewer))return false;
-        return !isReferencedTokenHidden([entry.tokenUuid,typeof entry.token==="string"?entry.token:null,entry.uuid],viewer,tokenByUuid);
+        if(isRecordFlagHidden(entry))return false;
+        if(entry.token&&typeof entry.token==="object"&&!isTokenVisibleToViewer(entry.token,viewer,mergedOptions))return false;
+        if(!isTokenVisibleToViewer(entry,viewer,mergedOptions))return false;
+        return !isReferencedEntityHidden([
+          entry.tokenUuid,
+          typeof entry.token==="string"?entry.token:null,
+          entry.uuid,
+          entry.id
+        ],viewer,tokenByUuid,(e,v)=>isTokenVisibleToViewer(e,v));
       }
       return true;
     });
@@ -334,14 +365,16 @@ export function filterPreviewSnapshot(snapshot,viewer,options={}) {
 // Neutral public error formatter for GM mismatch and preview errors so private
 // GM diagnostics (hidden names, UUIDs, permission failures, stack details)
 // never leak to players.
-export function formatPreviewPublicMessage(error,{kind=""}={}) {
+export function formatPreviewPublicMessage(error,{kind="",allowPlanRejectionCodes=true}={}) {
   const isMismatch=kind==="gm-mismatch"||error?.gmMismatch===true||MISMATCH_ERROR_CODES.has(error?.code);
   if(typeof error?.publicMessage==="string"&&error.publicMessage.trim())return error.publicMessage.trim();
   if(isMismatch)return PREVIEW_MISMATCH_PUBLIC_MESSAGE;
-  if(error?.code==="movement-order")return HIDDEN_PARTICIPANT_ORDER_MESSAGE;
-  if(error?.code==="movement-choice")return "Another vehicle at this speed chooses first.";
-  if(error?.code==="movement-contact")return "Movement contacts another counter. Resolve the collision first.";
-  if(SAFE_PLAN_REJECTION_CODES.has(error?.code)&&typeof error?.message==="string"&&error.message.trim())return error.message.trim();
+  if(allowPlanRejectionCodes) {
+    if(error?.code==="movement-order")return HIDDEN_PARTICIPANT_ORDER_MESSAGE;
+    if(error?.code==="movement-choice")return "Another vehicle at this speed chooses first.";
+    if(error?.code==="movement-contact")return "Movement contacts another counter. Resolve the collision first.";
+    if(SAFE_PLAN_REJECTION_CODES.has(error?.code)&&typeof error?.message==="string"&&error.message.trim())return error.message.trim();
+  }
   return PREVIEW_UNAVAILABLE_PUBLIC_MESSAGE;
 }
 
@@ -360,8 +393,10 @@ export function runViewerSafePreview({snapshot,payload,viewer=null,exploratory,v
   const gm=isViewerGm(viewer);
   let exploratoryMode=exploratory===true||viewerEligibility==="exploratory";
   let safeSnapshot=null;
+  let gathering=true;
   try {
     const filtered=filterPreviewSnapshot(snapshot,viewer,filterOptions);
+    gathering=false;
     exploratoryMode=isExploratoryPreview({snapshot:filtered,exploratory,viewerEligibility});
     const badge=exploratoryMode?EXPLORATORY_PREVIEW_BADGE:"";
     safeSnapshot=exploratoryMode?{...filtered,participants:[]}:filtered;
@@ -380,7 +415,7 @@ export function runViewerSafePreview({snapshot,payload,viewer=null,exploratory,v
     };
   } catch(error) {
     const badge=exploratoryMode?EXPLORATORY_PREVIEW_BADGE:"";
-    const publicMessage=formatPreviewPublicMessage(error);
+    const publicMessage=formatPreviewPublicMessage(error,{allowPlanRejectionCodes:!gathering});
     return {
       ok:false,
       status:"rejected",
@@ -565,6 +600,9 @@ export function createPreviewScheduler(options={}) {
 // native token drags (preMoveToken -> false) and native rotations
 // (preUpdateToken -> false) during active encounters. Bypassed by `noHook: true`
 // and NOT a security boundary; authoritative rules live in GM-serialized services.
+// When `state.participants` is populated and `token.actor.uuid` is present,
+// only participating counters are guarded; otherwise any counter on the active
+// encounter scene is guarded conservatively against accidental drag/rotation.
 export function shouldGuardNonGmTokenDrag({token,state,user,options}={}) {
   if(isViewerGm(user))return false;
   if(state?.active!==true)return false;

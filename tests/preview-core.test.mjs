@@ -627,3 +627,101 @@ test("pre-review regressions: default snapshot token index strips hidden UUID re
   assert.equal(JSON.stringify(gatherRejected).includes("Hidden Trap"),false);
   assert.equal(JSON.stringify(gatherRejected).includes("Ghost Truck"),false);
 });
+
+test("pre-review round-2 regressions: duplicate partial tokens/drawings preserve hidden status, hidden RegionDocument wrappers and push/pedestrian visibility flags are enforced, and gather errors ignore spoofed plan codes",()=>{
+  const visibleToken={id:"vt2",uuid:"Scene.s1.Token.vt2",name:"Sedan",hidden:false,x:10,y:10};
+  const hiddenCanonical={id:"ht2",uuid:"Scene.s1.Token.ht2",name:"Concealed Rig",hidden:true,x:555,y:666};
+  const partialDuplicate={id:"ht2",uuid:"Scene.s1.Token.ht2",name:"Concealed Rig Copy"};
+  const hiddenCanonicalDrawing={id:"hd2",uuid:"Scene.s1.Drawing.hd2",name:"Hidden Patch",hidden:true};
+  const partialDuplicateDrawing={id:"hd2",uuid:"Scene.s1.Drawing.hd2",name:"Hidden Patch Copy"};
+
+  // Duplicate partial token/drawing references must NOT overwrite the hidden canonical record.
+  const dupPreview=runViewerSafePreview({
+    snapshot:minimalMoveSnapshot({
+      tokens:[hiddenCanonical,partialDuplicate,visibleToken],
+      drawings:[hiddenCanonicalDrawing,partialDuplicateDrawing],
+      participants:[
+        {uuid:"Actor.sedan",name:"Sedan",speed:15,onFoot:false,remaining:1,token:visibleToken},
+        {uuid:"Actor.rig",name:"Concealed Rig",speed:60,onFoot:false,remaining:2,token:partialDuplicate}
+      ],
+      obstacles:[
+        {document:partialDuplicate,name:"Concealed Rig",pose:{x:5,y:5.5,rotation:0},length:1,width:0.5},
+        {tokenUuid:hiddenCanonical.uuid,name:"Concealed Rig Ref",pose:{x:5,y:5.5,rotation:0},length:1,width:0.5}
+      ],
+      zones:[
+        {drawing:partialDuplicateDrawing,kind:"oil",pose:{x:5,y:5.5,rotation:0},length:1,width:1},
+        {drawingId:hiddenCanonicalDrawing.id,kind:"oil",pose:{x:5,y:5.5,rotation:0},length:1,width:1}
+      ],
+      pushes:[
+        {token:hiddenCanonical.uuid,end:{x:6,y:5.5,rotation:0},path:[]}
+      ]
+    }),
+    payload:{kind:"straight",distance:1},
+    viewer:PLAYER
+  });
+  assert.equal(dupPreview.ok,true);
+  assert.equal(dupPreview.snapshot.tokens.length,1);
+  assert.equal(dupPreview.snapshot.participants.length,1);
+  assert.equal(dupPreview.snapshot.obstacles.length,0);
+  assert.equal(dupPreview.snapshot.zones.length,0);
+  assert.equal(dupPreview.snapshot.pushes.length,0);
+  const dupJson=JSON.stringify(dupPreview);
+  for(const leaked of ["Concealed Rig","Hidden Patch","Scene.s1.Token.ht2","555","666"]) {
+    assert.equal(dupJson.includes(leaked),false,`duplicate must not leak ${leaked}`);
+  }
+
+  // Hidden wrapper around an otherwise accessible RegionDocument is filtered, along with obstacles referencing its ID.
+  const accessibleRegionDoc=makeRegionDoc({id:"r-pub",name:"Wrapped Hazard",visibility:0,hidden:false});
+  const hiddenWrapper={hidden:true,region:accessibleRegionDoc};
+  assert.equal(isRegionVisibleToViewer(hiddenWrapper,PLAYER),false);
+  assert.equal(isRegionVisibleToViewer(hiddenWrapper,GM),true);
+  const regionFiltered=filterPreviewSnapshot({
+    terrainRegions:[hiddenWrapper],
+    obstacles:[{regionId:"r-pub",name:"Wrapped Hazard Obstacle",pose:{x:2,y:2,rotation:0},length:1,width:1}]
+  },PLAYER);
+  assert.equal(regionFiltered.terrainRegions.length,0);
+  assert.equal(regionFiltered.obstacles.length,0);
+  const gmRegionFiltered=filterPreviewSnapshot({
+    terrainRegions:[hiddenWrapper],
+    obstacles:[{regionId:"r-pub",name:"Wrapped Hazard Obstacle",pose:{x:2,y:2,rotation:0},length:1,width:1}]
+  },GM);
+  assert.equal(gmRegionFiltered.terrainRegions.length,1);
+  assert.equal(gmRegionFiltered.obstacles.length,1);
+
+  // Push visible:false and pedestrian hidden/visible/viewerVisible wrappers with visible tokens are filtered for non-GMs and retained for GMs.
+  const wrapperInput={
+    pushes:[
+      {visible:false,token:visibleToken,end:{x:2,y:2,rotation:0},path:[]},
+      {hidden:true,token:visibleToken,end:{x:3,y:3,rotation:0},path:[]},
+      {viewerVisible:false,token:visibleToken,end:{x:4,y:4,rotation:0},path:[]}
+    ],
+    pedestrians:[
+      {hidden:true,name:"Hidden Ped Wrapper",token:visibleToken},
+      {visible:false,name:"Invisible Ped Wrapper",token:visibleToken},
+      {viewerVisible:false,name:"Restricted Ped Wrapper",token:visibleToken},
+      {name:"Visible Ped",token:visibleToken}
+    ]
+  };
+  const playerWrapperFiltered=filterPreviewSnapshot(wrapperInput,PLAYER);
+  assert.equal(playerWrapperFiltered.pushes.length,0);
+  assert.deepEqual(playerWrapperFiltered.pedestrians.map(p=>p.name),["Visible Ped"]);
+  const gmWrapperFiltered=filterPreviewSnapshot(wrapperInput,GM);
+  assert.equal(gmWrapperFiltered.pushes.length,3);
+  assert.equal(gmWrapperFiltered.pedestrians.length,4);
+
+  // Gather-time error with a spoofed safe plan rejection code must NOT leak error.message to non-GMs.
+  const spoofedGather=runViewerSafePreview({
+    snapshot:minimalMoveSnapshot({
+      terrainRegions:[{id:"r-spoof",toObject(){throw new MovePlanRejection("water-maneuver","Secret GM stack detail");}}]
+    }),
+    payload:{kind:"straight",distance:1},
+    viewer:PLAYER
+  });
+  assert.equal(spoofedGather.ok,false);
+  assert.equal(spoofedGather.publicMessage,PREVIEW_UNAVAILABLE_PUBLIC_MESSAGE);
+  assert.equal(JSON.stringify(spoofedGather).includes("Secret GM stack detail"),false);
+
+  // Conservative drag-guard fallback when participants list is empty or token lacks actor.uuid.
+  assert.equal(shouldGuardNonGmTokenDrag({token:{id:"bare",parent:{id:"scene-1"}},state:{active:true,scene:"scene-1",participants:["Actor.car1"]},user:PLAYER}),true);
+  assert.equal(shouldGuardNonGmTokenDrag({token:{id:"bare",parent:{id:"scene-1"},actor:{uuid:"Actor.any"}},state:{active:true,scene:"scene-1",participants:[]},user:PLAYER}),true);
+});
