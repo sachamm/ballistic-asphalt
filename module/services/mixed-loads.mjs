@@ -2,6 +2,7 @@
 // Loading a magazine with rounds of several kinds (Compendium 1990, pp. 80-81 and 84; issue #27).
 // A new vehicle sets the top of a full magazine as part of its design. A built vehicle buys rounds into a
 // magazine's empty places, paid from its service funds; they go under what the magazine already holds.
+import {burnedWreckRefusal} from "../rules/burned-wreck.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {MIXED_LOAD_SOURCE,loadRoundFeed,parseRounds,listedRounds,loadableRounds} from "../rules/mixed-loads.mjs";
 import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
@@ -13,6 +14,7 @@ const same=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
 export async function loadRounds(actor,payload,state,user,{designFor,recalculate}={}) {
   if(actor?.type!=="vehicle"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this vehicle to load its weapons.");
   if(state.active)throw new Error("Load magazines between encounters.");
+  const wreck=burnedWreckRefusal(actor.system,"reload");if(wreck)throw new Error(wreck);
   const weapon=actor.items.get(payload.itemId);
   if(weapon?.type!=="weapon"||weapon.system.personal||weapon.system.location==="cargo")throw new Error("Choose an installed vehicle weapon.");
   if(weapon.system.durability.value<=0)throw new Error("The weapon is destroyed.");

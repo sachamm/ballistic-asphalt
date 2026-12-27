@@ -16614,7 +16614,8 @@ more than three on the same item at the same time.
 - A mechanic of that crew whose next job does not fit in the hour opens the next one, alone at first. "New hour of
   work" on the sheet opens it for anyone, for example when a fourth mechanic takes over the next day.
 - *Ours:* a wheel guard's or part's armor is work on that part, and the plastic and metal of one facing are one item.
-  All the tires changed as a set are one item. A shop's repair is the shop's own work and is not counted.
+  Stored armor going back on is work on its facing. All the tires changed as a set are one item. A shop's repair is the
+  shop's own work and is not counted.
 - Log entries made before this change hold no crew. Nothing needs migrating.
 
 **Damaged parts (p. 52).** A damaged part may be bought for its salvage value: its list price less what repairing it
