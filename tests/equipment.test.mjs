@@ -144,10 +144,11 @@ test("equipment references survive cloning without sharing installed state",()=>
 // burning vehicle explode. Mines and the vehicle grenade launcher are not on it (issue #25 page audit).
 test("only the weapons Classic p. 30 names make a burning vehicle explode",()=>{
   const explosive=Object.entries(PRESETS).filter(([,preset])=>classic(preset)&&preset.system.explosive).map(([key])=>key).sort();
-  // Compendium p. 32 names any flamethrower, so both of its own count; its other new weapons are not on the list.
+  // Compendium p. 32 names any flamethrower, so both of its own count, and the tank gun; its other new weapons are not
+  // on the list.
   // A weapon loaded with another round is as volatile as the weapon itself.
   const base=preset=>!preset.flags["ballistic-asphalt"].ammunition;
-  assert.deepEqual(Object.entries(PRESETS).filter(([,preset])=>!classic(preset)&&base(preset)&&preset.system.explosive).map(([key])=>key).sort(),["heavyBurningOil","heavyFlame","lightFlame","superRocket","radarMissile","wireMissile","plantShortRocket","variablePod",...["rocket","mediumRocket","lightRocket","miniRocket"].flatMap(key=>[1,2,3].map(size=>`${key}Magazine${size}`))].sort());// A rocket magazine holds rockets.// The heavy-duty flaming oil jet is a flaming oil jet. The 1992 catalogue's rocket is a rocket (its p. 23 calls it volatile).
+  assert.deepEqual(Object.entries(PRESETS).filter(([,preset])=>!classic(preset)&&base(preset)&&preset.system.explosive).map(([key])=>key).sort(),["heavyBurningOil","heavyFlame","lightFlame","superRocket","tankGun","radarMissile","wireMissile","plantShortRocket","variablePod",...["rocket","mediumRocket","lightRocket","miniRocket"].flatMap(key=>[1,2,3].map(size=>`${key}Magazine${size}`))].sort());// A rocket magazine holds rockets.// The heavy-duty flaming oil jet is a flaming oil jet. The 1992 catalogue's rocket is a rocket (its p. 23 calls it volatile).
   // Napalm mines are the one round the page calls volatile in a weapon that is not (Compendium p. 81).
   for(const preset of Object.values(PRESETS).filter(preset=>!base(preset)))assert.equal(Boolean(preset.system.explosive),preset.system.fieldLoad==="napalm"||Boolean(PRESETS[preset.flags["ballistic-asphalt"].ammunition.weapon].system.explosive),preset.name);
   assert.deepEqual(explosive,["antiArmor","burningOil","flame","launcher","lightRocket","mediumRocket","microLauncher","miniRocket","rocket","rocketPod"].sort());

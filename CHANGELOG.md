@@ -23,6 +23,11 @@
 - Added amphibious hull controls and publication-aware boat and helicopter
   fittings to design and campaign purchases. Diver sleds use the personal
   equipment list (#27, #28).
+
+- The 1990 Compendium's tank gun for oversized vehicles, with its three special
+  shells, and mines thrown straight at a vehicle by the mine thrower (p. 77;
+  `#27`).
+
 - Enabled ten-wheel trucks, drag racers, car trailers, tractors and semitrailers,
   boats and personal watercraft, hovercraft, and helicopters (#28, #186).
   Buses and trucks now use Trucker. Driving reduces the untrained penalty.

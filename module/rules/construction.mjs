@@ -36,7 +36,7 @@ import {panelErrors} from "./solar-panel.mjs";
 import {areaLightMountError} from "./flares.mjs";
 import {CARRIER_KIND,carrierConstruction,carrierErrors,carrierTopSpeed,fittedCarrier,inCarrier} from "./car-top-carrier.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight,isAutoGrenadeLauncher} from "./grenade-launcher.mjs";
-import {heavyRotaryMountRefusal} from "./heavy-rotary.mjs";
+import {restrictedMountRefusal} from "./restricted-mounts.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
 import {DRAG_BODIES,DRAG_RACERS_OFFERED,DRAGSTER_FRONT_WEAPON_SPACES,DRAGSTER_FRONT_WEAPON_REFUSAL,ENGINE_POSITIONS,FRONT_SLICK_REFUSAL,dragBodyRow,dragRacerAcceleration,isDragRacer,isDragster,isSmallWheel} from "./drag-racing.mjs";
@@ -736,7 +736,7 @@ function vehicleConstruction({ lowTech = false, cabExtension = 0, camperShell = 
   const fitted = items.map(item => item.system ?? item).filter(data => data.location !== "cargo" && !data.onSidecar);
   if(!isLongBody(body) && fitted.some(data => isBackHalf(data.mount)))errors.push("Only a long vehicle has a back half to mount a weapon on.");
   for (const data of fitted) {
-    const refusal = heavyRotaryMountRefusal(data, body);
+    const refusal = restrictedMountRefusal(data, body);
     if (refusal) errors.push(refusal);
   }
   // A spike plate goes on the underside, and not under a cycle, a light trike, a reversed trike or a subcompact
@@ -1173,8 +1173,8 @@ function waterConstruction({
         if (!grasshopper && (data.kind === "bomb" || data.kind === "clusterBomb")) errors.push("Bombs and cluster bombs can only be carried by aircraft.");
         const mountErr = boatWeaponMountError(body, data.kind, mount);
         if (mountErr) errors.push(mountErr);
-        const rotaryErr = heavyRotaryMountRefusal(data, body);
-        if (rotaryErr) errors.push(rotaryErr);
+        const mountRefusal = restrictedMountRefusal(data, body);
+        if (mountRefusal) errors.push(mountRefusal);
         if (watercraft && !["front", "rear"].includes(mount)) errors.push("Personal watercraft weapons mount only on front or rear.");
       }
     }
@@ -1360,8 +1360,8 @@ function hoverConstruction({
         if (mountErr) errors.push(mountErr);
       }
       if (item.type === "weapon") {
-        const rotaryErr = heavyRotaryMountRefusal(data, body);
-        if (rotaryErr) errors.push(rotaryErr);
+        const mountRefusal = restrictedMountRefusal(data, body);
+        if (mountRefusal) errors.push(mountRefusal);
       }
       if (componentArmorFitted(data)) {
         const set = componentArmorShared(items, item), own = entry => nonnegative((entry.system ?? entry).spaces ?? 0, "Equipment space") + ((entry.system ?? entry).magazines ?? []).length;
@@ -1604,8 +1604,8 @@ function helicopterConstruction({
         itemSpaces += (podded(item)?0:space) + extraMagSpaces;
       }
       if (item.type === "weapon") {
-        const rotaryErr = heavyRotaryMountRefusal(data, body);
-        if (rotaryErr) errors.push(rotaryErr);
+        const mountRefusal = restrictedMountRefusal(data, body);
+        if (mountRefusal) errors.push(mountRefusal);
       }
       if (componentArmorFitted(data)) {
         const set = componentArmorShared(items, item), own = entry => nonnegative((entry.system ?? entry).spaces ?? 0, "Equipment space") + ((entry.system ?? entry).magazines ?? []).length;
