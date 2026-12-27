@@ -9,6 +9,7 @@ import {requireAllowedSource} from "../rules/publications.mjs";
 import {assertRefitRequester} from "../rules/refit-access.mjs";
 import {gasEngineOf} from "../rules/gasoline.mjs";
 import {usableTanks,refuel} from "../rules/fuel-supply.mjs";
+import {chancesWithout} from "../rules/tire-fire.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
 import {itemPatch} from "./person-update.mjs";
@@ -90,7 +91,7 @@ export async function pitStop(actor,payload,state,user,{roll,designFor,refresh})
   const names=now.positions.map(index=>now.tires[index].label),work=[...(now.fuel?[`${now.fuel.gallons} gallons of fuel`]:[]),...(names.length?[`new tires: ${names.join(", ")}`]:[])].join("; ");
   const service=serviceOf(actor);
   service.log.push({operation:"pitStop",target:work,cost:now.cost,seconds:timed.seconds,dice,crew:now.crew.length,minutes:0,success:true});
-  const effects={"system.service":service,"system.turnState.pit":{encounter:state.id,until,seconds:timed.seconds},...(now.positions.length?{"system.tires":now.tires}:{}),...(now.fuel?{items:now.fuel.changes.map(change=>itemPatch(actor.items.get(change.id),{"system.gas.fuel":change.fuel}))}:{})};
+  const effects={"system.service":service,"system.turnState.pit":{encounter:state.id,until,seconds:timed.seconds},...(now.positions.length?{"system.tires":now.tires,...chancesWithout(actor.system,now.positions)}:{}),...(now.fuel?{items:now.fuel.changes.map(change=>itemPatch(actor.items.get(change.id),{"system.gas.fuel":change.fuel}))}:{})};
   const result=await applyFundsTransaction(actor,{delta:-now.cost,kind:"service-pitStop",label:work,insufficient:`This pit stop's fuel and tires require $${now.cost} from the vehicle's service funds.`},effects);
   const pit=actor.system.turnState?.pit;
   if(result?.cancelled||pit?.encounter!==state.id||pit.until!==until||now.positions.some(index=>actor.system.tires[index].value!==now.stats.wheelProfiles[index].dp||actor.system.tires[index].missing)||(now.fuel?.changes??[]).some(change=>actor.items.get(change.id)?.system.gas?.fuel!==change.fuel))

@@ -1955,7 +1955,8 @@ function planPushes(token,pushes,state) {
     const {patch,preview}=projectTokenPosition(end,projection);
     verifyTokenPosition(other,end,projection,patch);
     verifyNativeTokenMovement(other,patch);
-    const ground=[...path,...sweptPoses(path.at(-1)??shape.pose,preview)];
+    // Every stretch between two of its poses is swept as well, so nothing small is passed over.
+    const ground=[...path,preview].flatMap((pose,index)=>sweptPoses(path[index-1]??shape.pose,pose));
     const met=vehicleMet({ground},shape,vehiclesNear(other,state).filter(candidate=>candidate.document.uuid!==token.uuid));
     if(met)throw new Error("The push reaches "+met.name+". Position the counters there and resolve that pair first.");
     // A push starts clear of the obstacle. Sweep every surviving section
