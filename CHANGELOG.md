@@ -14,11 +14,16 @@
   - **Optional weight-based encumbrance (Compendium p. 49):** gated behind
     `compendium-2e-1990` plus explicit opt-in (`alternateEncumbrance` world
     choice setting `"ge"`/`"weight"`, default `"ge"`, or per-character
-    `setEncumbranceMode`), with printed item weights, hand/holster/sling/
-    backpack/vest limits enforced in `personalEquipment`, Bodybuilding lifting
-    shifts, speed penalties (−1 to −4 squares, 121–200 lb every-other-turn rest),
-    and body-weight percentage swimming encumbrance.
-
+    `setEncumbranceMode` with persisted holsters 0–6 and slings 0–2), with
+    printed item weights, hand/holster/sling/backpack/vest limits enforced in
+    `personalEquipment`, Bodybuilding lifting shifts, speed penalties (−1 to −4
+    squares, 121–200 lb every-other-turn rest), and body-weight percentage
+    swimming encumbrance.
+- Boarding checks sled cargo and carrying capacity, then clears the throttle.
+  Hand and vehicle fire use towing speed. Land equipment changes leave water
+  handling intact. Bombs account for darkness and blindness, strike the roof
+  section below the impact and apply one cluster burst per actor. Direct
+  cluster hits also use burst damage rules for metal armor.
 - Compendium combat and physical skills (Compendium 2e 1990, pp. 40–42; `#27`):
   gated behind `compendium-2e-1990`, adding `Acrobatics` (enemy to-hit penalty
   `−⌊level/2⌋` against conscious on-foot targets, `1d6−4` stunt injury when

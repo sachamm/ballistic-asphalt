@@ -18,6 +18,16 @@ const compendiumSwimming=()=>worldPublications().has(COMPENDIUM_PUBLICATION);
 const weather=(state,system)=>state.seaState??system.waterExposure?.weather??"calm";
 const elapsedKey=state=>state.active?state.id+":"+phaseStamp(state):"";
 
+const wornSled=items=>items.find(i=>sledItem(i)&&i.system.wearMode==="worn");
+export function drySled(actor) {
+  const items=actor.items.contents,sled=wornSled(items);
+  if(!sled)return;
+  if(items.some(i=>i.system.storedIn===sled.id))throw new Error("Empty the sled before going ashore.");
+  const limit=personalCarryLimit(actor.system);
+  if(personalLoad(items,limit)+6-sled.system.ge>limit)throw new Error("Make room for the carried sled first.");
+  return sled;
+}
+
 export function characterSwimProfile(actor) {
   const system=actor.system,items=actor.items.contents;
   const level=characterSkill(system,"swimming");
@@ -104,11 +114,7 @@ export async function waterGear(actor,payload,state,user,{roll,requireEncounter,
     if(speed>(mode==="dry"?0:mode==="surface"?15:30))throw new Error("Slow the sled first.");
     const profile=compendium?characterSwimProfile(actor):null;
     const next={mode,sledSpeed:speed,sledTurn:powered?(system.waterExposure?.sledTurn??""):"",elapsed:0,interval:0,airEmpty:false,drowning:false,breathElapsed:0,breathEmpty:false};
-    const sled=items.find(i=>sledItem(i)&&i.system.wearMode==="worn"),ge=mode==="dry"?6:2;
-    if(sled&&mode==="dry") {
-      if(items.some(i=>i.system.storedIn===sled.id))throw new Error("Empty the sled before going ashore.");
-      if(personalLoad(items,personalCarryLimit(system))+ge-sled.system.ge>personalCarryLimit(system))throw new Error("Make room for the carried sled first.");
-    }
+    const sled=mode==="dry"?drySled(actor):wornSled(items),ge=mode==="dry"?6:2;
     await savePerson(actor,{"system.waterExposure":next,...(sled?{items:[itemPatch(sled,{"system.ge":ge})]}:{})},
       ()=>actor.system.waterExposure?.mode===mode&&(!sled||sled.system.ge===ge),"water position");
     if(mode==="underwater")return `${actor.name}: swimming underwater (holding breath up to ${profile.breathMaxSeconds} s, ${profile.speed} mph).`;
@@ -136,8 +142,10 @@ export async function advanceWaterGear(actor,state,roll,phases=1) {
   if(key&&key===exposure.lastPhase)return [];
   if((!exposure.mode||exposure.mode==="dry")&&!items.some(i=>divingGear(i)&&i.system.leaking&&i.system.airPhases))return [];
   const trained=swimmer(actor),conditions=weather(state,system),compendium=compendiumSwimming();
+  const sled=system.onFoot===false?drySled(actor):null;
   const plan=waterTime(system,items,phases,{trained,weather:conditions});
   const reports=[],changes=plan.spent.map(({id,left})=>itemPatch(actor.items.get(id),{"system.airPhases":left}));
+  if(sled)changes.push(itemPatch(sled,{"system.ge":6}));
   let failed=false,jacketFailed=false,breathElapsed=exposure.breathElapsed??0,breathEmpty=Boolean(exposure.breathEmpty);
   if(plan.out)reports.push(actor.name+": no tank air remains. Resolve surfacing or breath holding.");
   if(compendium&&system.onFoot!==false&&exposure.mode==="underwater") {
@@ -167,12 +175,13 @@ export async function advanceWaterGear(actor,state,roll,phases=1) {
     if(jacketFailed)failed=true;
     reports.push(actor.name+": life jacket rolls "+rolls.join(", ")+(jacketFailed?". Drowning. The GM resolves the outcome.":". Safe."));
   }
-  const next={...exposure,...(system.onFoot===false?{mode:"dry",airEmpty:false,breathElapsed:0,breathEmpty:false}:{}),weather:conditions,interval:plan.interval,elapsed:plan.elapsed,lastPhase:key,
+  const next={...exposure,...(system.onFoot===false?{mode:"dry",sledSpeed:0,sledTurn:"",airEmpty:false,breathEmpty:false}:{}),weather:conditions,interval:plan.interval,elapsed:plan.elapsed,lastPhase:key,
     breathElapsed:system.onFoot===false?0:breathElapsed,
     ...(breathEmpty&&system.onFoot!==false?{breathEmpty:true}:{}),
     ...(plan.out?{airEmpty:true}:{}),...(failed?{drowning:true}:{})};
   await savePerson(actor,{"system.waterExposure":next,...(changes.length?{items:changes}:{})},
     ()=>actor.system.waterExposure?.lastPhase===key&&actor.system.waterExposure?.elapsed===plan.elapsed&&
+      (!sled||sled.system.ge===6&&actor.system.waterExposure.mode==="dry"&&actor.system.waterExposure.sledSpeed===0&&actor.system.waterExposure.sledTurn==="")&&
       (!failed||actor.system.waterExposure.drowning)&&(!plan.out||actor.system.waterExposure.airEmpty)&&
       plan.spent.every(({id,left})=>actor.items.get(id)?.system.airPhases===left),"elapsed water time");
   return reports;

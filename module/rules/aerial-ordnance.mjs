@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Compendium, second edition, pp. 36, 38, 72-73, 76-77 and 82.
 import {AIRCRAFT_WEAPONS,HELICOPTER_PRESETS,isHelicopterBody} from "./helicopters.mjs";
+import {backSectionStart,counterLayout,isTruckBody,longCounterOffset,mountLayout} from "./armor-locations.mjs";
 import {counterPoint} from "./geometry.mjs";
 import {finite} from "./validation.mjs";
 import {grenadeLanding} from "./grenades.mjs";
@@ -50,12 +51,22 @@ export function bombDistance(point,{pose,width,length}) {
   return Math.hypot(Math.max(0,Math.abs(dx*Math.cos(r)+dy*Math.sin(r))-width/2),
     Math.max(0,Math.abs(dx*Math.sin(r)-dy*Math.cos(r))-length/2));
 }
+function roofAt(point,{body,bed,length,width,pose}) {
+  if(!mountLayout(body).long||isTruckBody(body)&&!bed)return "top";
+  const join=backSectionStart(counterLayout(body,length,width,bed));
+  return longCounterOffset(pose,point).forward<join-1e-8?"topBack":"top";
+}
 export function bombEffects(kind,point,targets,aimed) {
   const spec=AIRCRAFT_WEAPONS[kind];
   const distances=targets.map(t=>({...t,distance:bombDistance(point,t)}));
   const direct=distances.find(t=>t.id===aimed&&t.distance<1e-8)??distances.find(t=>t.distance<1e-8);
-  const hits=direct?[{...direct,formula:spec.damage,direct:true}]:[];
-  if(kind==="clusterBomb")for(const t of distances) {
+  const hits=direct?[{...direct,side:roofAt(point,direct),formula:spec.damage,direct:true}]:[];
+  if(kind!=="clusterBomb")return hits;
+  // Keep the nearest token for each actor so an outer hit cannot mask an inner one.
+  const seen=new Set();
+  for(const t of distances.sort((a,b)=>a.distance-b.distance)) {
+    if(t.actor&&seen.has(t.actor))continue;
+    seen.add(t.actor);
     if(t.distance<=spec.burstRadius)hits.push({...t,formula:spec.burstDamage});
     else if(t.pedestrian&&t.distance<=spec.outerRadius)hits.push({...t,formula:spec.outerDamage});
   }

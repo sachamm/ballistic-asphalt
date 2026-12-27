@@ -105,3 +105,31 @@ for(const [airborne,threshold] of [[true,6],[false,11]])test("missile threshold 
   craft.system.turnState.heli={airborne,altitude:airborne?2:0};
   assert.match(await fire(0),new RegExp("vs "+threshold+"\\b"));
 });
+
+for(const [night,blind,penalty] of [[true,false,3],[false,true,10]])test("bomb aim accounts for "+(night?"darkness":"blindness"),async()=>{
+  const {pilot,fire}=await setup("bomb");
+  saved.nightCombat=night;
+  if(blind)pilot.system.personalEffects={blind:5};
+  const report=await fire(10);
+  assert.equal(Number(report.match(/(-?\d+) vs /)[1]),18-penalty);
+});
+test("a cluster bomb bursts only once per linked actor in addition to direct damage",async()=>{
+  const {car,fire}=await setup("clusterBomb");
+  token(car,420,500,0);
+  await fire();
+  assert.deepEqual(saved.pending.map(h=>h.actorUuid),[car.uuid,car.uuid]);
+});
+test("direct cluster damage retains burst classification for metal armor",async()=>{
+  const {fire}=await setup("clusterBomb");
+  await fire();
+  assert.equal(saved.pending[0].burst,true);
+  assert.ok(!saved.pending[0].personalBurst);
+});
+for(const [body,dy,side] of [["bus30",25,"topBack"],["bus30",-25,"top"],["cabLongHood",-10,"topBack"],["cabLongHood",-30,"top"]])
+  test(body+" drop at offset "+dy+" hits "+side,async()=>{
+    const {car,mark,fire}=await setup("bomb");
+    Object.assign(car.system.design,{body,bed:"box"});
+    mark.y+=dy;
+    await fire();
+    assert.equal(saved.pending[0].side,side);
+  });

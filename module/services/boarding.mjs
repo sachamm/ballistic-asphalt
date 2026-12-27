@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {conscious as consciousSystem,controlsAvailable} from "../rules/personal-effects.mjs";
+import {drySled} from "./aquatic-gear.mjs";
 import {besideDoor,boardingDuration,vehicleJumpImpact,vehicleJumpInjury} from "../rules/boarding.mjs";
 import {injurePerson} from "./medical.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
@@ -339,6 +340,7 @@ export async function boardingAction(person,action,payload,state,user,helpers) {
     }
   } else if(action==="board") {
     if(!outside)throw new Error("This person is already seated.");
+    drySled(person);
     if(funnyCar?!shellOpen(vehicle.system.doors):!cycle&&!vehicle.system.doors?.[side])throw new Error(funnyCar?"Raise the body shell before entering.":"Open the door before entering.");
     if(typeof payload.harness!=="boolean")throw new Error("Choose whether to engage the seat harness.");
     await person.update({"system.boarding":replace({...base,action,harness:Boolean(seat&&payload.harness),seat:seat?.id??"",at:phaseStamp(state)+boardingDuration("enter",{seat:Boolean(seat),harness:payload.harness}),foot:foot.uuid,hiddenBefore:foot.hidden??false})});
@@ -475,6 +477,7 @@ export async function finishBoarding(person,state,helpers,{reset=false}={}) {
       if(operation.shell)await written("The body shell change could not be confirmed saved",()=>vehicle.update({"system.doors.shell":operation.open?"open":"closed"}));
       else await written("The door change could not be confirmed saved",()=>vehicle.update({[`system.doors.${operation.side}`]:operation.open}));
     } else if(operation.action==="board") {
+      drySled(person);
       checkBeside(person,token,operation.side,helpers,state);
       if(funnyCar?!shellOpen(vehicle.system.doors):vehicleFamily(vehicle.system.design.body)!=="cycle"&&!vehicle.system.doors?.[operation.side])throw new Error(funnyCar?"body shell closed":"door closed");
       const seat=seatFor(vehicle,person);if(operation.seat&&seat?.id!==operation.seat)throw new Error("seat unavailable");

@@ -6,7 +6,7 @@ import {personalLoad} from "../module/rules/personal-equipment.mjs";
 import {rupture,TANK_PHASES} from "../module/rules/aquatic-gear.mjs";
 import {advanceWaterGear,aquaticPanel,waterGear} from "../module/services/aquatic-gear.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
-import {resetGameplay,scene,driver,vehicle,token,command,phases,saved,owner,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,scene,driver,vehicle,gun,token,command,phases,saved,owner,RegionDocument} from "./support/gameplay-fixture.mjs";
 
 let person;
 beforeEach(()=>{
@@ -246,4 +246,44 @@ test("diver sled is Catalog-only, carries gear and limits the throttle by depth"
   await person.deleteEmbeddedDocuments("Item",[deployed.id]);
   await position("dry");
   assert.equal(person.system.waterExposure.mode,"dry");
+});
+
+async function towing() {
+  const get=game.settings.get;
+  game.settings.get=(s,k)=>k===publicationSettingKey("catalog-from-hell-1992")||get(s,k);
+  const sled=await fit("diverSled");
+  await position("surface");await gear("throttle",{speed:5});
+  return sled;
+}
+test("boarding stows a deployed sled and clears the throttle",async()=>{
+  const sled=await towing();
+  person.system.onFoot=false;person.system.waterExposure.sledTurn="prior";
+  await advanceWaterGear(person,{});
+  const {mode,sledSpeed,sledTurn}=person.system.waterExposure;
+  assert.deepEqual([mode,sled.system.ge,sledSpeed,sledTurn],["dry",6,0,""]);
+});
+test("boarding cannot bypass sled cargo or dry load limits",async()=>{
+  const sled=await towing();
+  await person.createEmbeddedDocuments("Item",[{type:"component",name:"Clip",system:{personal:true,kind:"personalClip",ge:1,storedIn:sled.id}}]);
+  person.system.onFoot=false;
+  await assert.rejects(advanceWaterGear(person,{}),/Empty the sled/);
+  person.items.at(-1).system.storedIn="";
+  await assert.rejects(advanceWaterGear(person,{}),/Make room/);
+  assert.deepEqual([person.system.waterExposure.mode,sled.system.ge],["surface",2]);
+});
+for(const mounted of [false,true])test((mounted?"vehicle":"hand")+" fire uses broadside sled speed",async()=>{
+  await towing();
+  const p=driver("Firer"),source=mounted?vehicle("Car",p):p;
+  p.system.pedestrian={pace:"stationary"};
+  game.actors.push(p);if(mounted)game.actors.push(source);
+  token(source,-400,0,90);const target=token(person,0,0,0);canvas.scene=scene;
+  if(mounted)await gun(source);
+  else await command("setupPersonal",p,{preset:"rifle"});
+  await command("start");
+  Object.assign(person.system.waterExposure,{mode:"diving",sledSpeed:30});
+  Object.assign(person.system.pedestrian,{pace:"run",speed:12.5});
+  await command("finishPedestrianMove",person);
+  assert.equal(footSpeed(person),30);
+  const report=await command(mounted?"attack":"personalAttack",source,{person:p.id,itemId:source.items[0].id,targetUuid:target.uuid,modifier:10});
+  assert.match(report,/"speed":-1/);
 });
