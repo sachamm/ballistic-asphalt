@@ -16899,7 +16899,8 @@ Both act on radar sweeps, on the lock of a radar-guided missile, and on automati
 - On a cycle the coat lies over the wind shell, which it needs, and is struck first.
 - Helicopters are refused, as printed. Boats and hovercraft are refused too: the page prices the coat from a land
   body's armor locations. An open load bed or a flatbed is exposed cargo and is refused.
-- Radar never sees the back of a truck's cab or the front of its load bed.
+- Radar never sees the back of a truck's cab or the front of its load bed while the truck has a bed. A cab with no bed
+  shows its own back, which takes no coat, so radar finds it from behind.
 - Exposed items: a rocket platform, a rocket pod, an earth station that is not stowed, a cargo rack and what is on
   it, a roof carrier with no armor, and cargo in a pickup's open back.
 - What the radar sees depends on where it stands: past the counter's front, back or side line. It sees the roof when

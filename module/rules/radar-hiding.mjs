@@ -41,6 +41,8 @@ export function radarProofed(system,items=[]) {
   if(!faces.some(face=>(system.armor?.[face]?.max??0)>0)||steel(system.armor))return false;
   if(design.bedBox&&steel(system.bedBoxArmor))return false;
   if(design.sidecar&&system.sidecar?.attached!==false&&(!radarProofType(design.sidecarArmorType)||steel(system.sidecarArmor)))return false;
+  // Skirt guards are of the hull's own armor type, or of metal.
+  if((design.skirtGuards??[]).some(guard=>(guard?.metal??0)>0))return false;
   if((design.fanArmor??[]).some(value=>value>0)&&!radarProofType(design.fanArmorType))return false;
   return !items.filter(item=>outside(item)&&working(item)).map(data).some(part=>{
     if(["spoiler","airdam"].includes(part.kind))return part.aeroMetal===true||!radarProofType(part.armorType);
@@ -127,6 +129,7 @@ export function coatHides(system,items,view,state) {
   const coats=new Set(workingCoats(items).map(item=>data(item).mount));
   if(!coats.size||exposedToRadar(system,items,state))return false;
   const seen=surfacesSeen({...view,turret:items.some(item=>data(item).kind==="turret"&&outside(item)&&!data(item).onSidecar)});
-  return locations(system.design??{}).filter(face=>seen.includes(face==="cabBack"?"rear":face==="bedFront"?"front":facingSurface(face)))
-    .every(face=>coats.has(face)||["cabBack","bedFront"].includes(face));
+  // Behind a cab that carries a bed only the bed shows. A cab with none shows its own back, which takes no coat.
+  const joined=system.design?.bed?["cabBack","bedFront"]:[],visible=locations(system.design??{}).filter(face=>seen.includes(face==="cabBack"?"rear":face==="bedFront"?"front":facingSurface(face)));
+  return visible.length>0&&visible.every(face=>coats.has(face)||joined.includes(face));
 }

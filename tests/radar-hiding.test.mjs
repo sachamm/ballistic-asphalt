@@ -63,6 +63,8 @@ test("a vehicle is radar-proof only while all its outside armor is, and each bar
   assert.equal(radarProofed({...system,design:{...system.design,armorType:"fireproof"}}),false);
   assert.equal(radarProofed({...system,armor:{...armor(),left:side(5,{metal:2,metalMax:2})}}),false,"metal on one side");
   assert.equal(radarProofed({...system,armor:armor(0)}),false,"no armor at all");
+  const skirts=metal=>radarProofed({design:{body:"hoverLarge",armorType:"radarproof",skirtGuards:[{plastic:0,metal}]},armor:armor()});
+  assert.deepEqual([skirts(0),skirts(2)],[true,false],"a hovercraft's metal skirt guards");
   const guard=armorType=>({type:"component",system:{kind:"wheelguard",location:"equipment",armorType,guardArmor:{value:5,max:5},durability:{value:1,max:1}}});
   assert.equal(radarProofed(system,[guard("radarproof")]),true);
   assert.equal(radarProofed(system,[guard("plastic")]),false);
@@ -92,6 +94,10 @@ test("a coat hides a vehicle from radar that sees only coated sides",()=>{
   assert.equal(coatHides(system,[...front,{type:"component",system:{kind:"turret",location:"equipment",durability:{value:1,max:1}}}],from(10,0)),false,"a turret shows the roof");
   assert.equal(coatHides(system,[coat("front",{durability:{value:0,max:1}})],from(10,0)),false,"one shot away");
   assert.equal(coatHides(system,[],from(10,0)),false);
+  const truck=design=>({design:{body:"cabLongHood",...design},armor:armor()});
+  assert.equal(coatHides(truck({}),front,from(-10,0)),false,"a cab with no bed shows its bare back");
+  assert.equal(coatHides(truck({}),front,from(10,0)),true);
+  assert.equal(coatHides(truck({bed:"box"}),[coat("rear")],from(-10,0)),true,"behind a bed only the bed shows");
   const rack={type:"component",system:{kind:"cargoRack",location:"equipment",durability:{value:1,max:1}}};
   assert.equal(exposedToRadar(system,[rack]),true);
   assert.equal(coatHides(system,[...front,rack],from(10,0)),false,"a rack stands outside the armor");
@@ -110,6 +116,7 @@ test("a coat costs ten points of plastic armor and weighs one, whatever the vehi
   assert.match(coatErrors({body:"cycleHeavy"},[coat("front")])[0],/wind shell/);
   assert.deepEqual(coatErrors({body:"cycleHeavy",windShell:true},[coat("front")]),[]);
   assert.match(coatErrors({body:"heliOneMan"},[coat("front")]).join(),/helicopter/i);
+  assert.match(construction({body:"heliOneMan",items:[coat("front")]}).errors.join(),/helicopter cannot have a radar coat/i);
   assert.doesNotMatch(construction({body:"heliOneMan",items:[coat("front",{location:"cargo"})]}).errors.join(),/coat/,"one carried as cargo is not fitted");
   // A truck has its own armor rates, and with no bed no bed locations.
   const body="cabLongHood",heavy=extra=>construction({body,bed:"box",items:[coat("topBack",extra)]}).weight,empty=construction({body,bed:"box"}).weight;

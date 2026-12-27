@@ -386,7 +386,7 @@ export function construction(options) {
      (!isHelicopterBody(options.body)&&(options.weaponWingSize||options.wingArmor||installed.some(data=>data.wingSide||data.kind==="rotorCamera"))))
     return {...stats,valid:false,errors:[...stats.errors,"Fit the accessory on its own boat or helicopter body."]};
   if((isHelicopterBody(options.body)||isWaterBody(options.body)||isHoverBody(options.body))&&installed.some(isCoat))
-    return {...stats,valid:false,errors:[...stats.errors,...coatErrors(options,items)]};
+    return {...stats,valid:false,errors:[...stats.errors,...coatErrors(options,options.items??[])]};
   if (!coverFamily(vehicleFamily(options.body??"midsize")) && options.items?.some(item=>(item.system??item).weaponCover&&(item.system??item).location!=="cargo"))
     return {...stats,valid:false,errors:[...stats.errors,"Weapon concealment requires a land vehicle."]};
   return stats;
