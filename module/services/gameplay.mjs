@@ -6512,7 +6512,7 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false,
     // A weapon that harms only people and tires does nothing to armor or any other part (Compendium 1990 p. 76).
     if(soft&&softReach({pedestrian,tire:tire!==undefined,cycle:cycleTarget&&["front","rear","left","right"].includes(side),sidecar:hitSidecar,part:Boolean(shot.mountHit?.pintle)||Boolean(lightTarget)||Boolean(rackTarget)||Boolean(stationTarget)||Boolean(carrierTarget)||Boolean(topPod)||trikeTopAutoTurret||payload.targetType==="turret"||payload.targetType==="bedBox"||attack.pod==="pod"})==="none"){harmless++;continue;}
     // Critical hits (Deluxe 1985 p. 18, a world option): decided by the armor the target has there now.
-    const critical=!shot.object&&attack.hit&&!flungMine&&!(soft&&!pedestrian&&tire===undefined)&&isCritical(attack,data);
+    const critical=!shot.object&&attack.hit&&!flungMine&&!(soft&&!pedestrian&&!rider&&tire===undefined)&&isCritical(attack,data);
     if(shot.object||shot.opening&&amount<=0)damage+=amount;
     else {
       const plainHit={actorUuid:targetActor,weapon:true,...(data.personal?{handWeapon:true,antiVehicle:data.vehicleEffect==="full"||data.vehicleEffect==="half"}:{}),...(soft?{softOnly:true}:{}),...(pedestrian&&!roofPerson(payload.targetType)&&hitFromFront(tokenPose(shot.target).pose,tokenPose(source).pose)?{fromFront:true}:{}),...contact(attack.pod==="pod"),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),...(data.napalm?{napalm:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading};

@@ -105,6 +105,16 @@ test("in play a person's body armor is ignored, and one without armor takes doub
     assert.deepEqual([w.system.health.value,w.system.bodyArmor.value],[health,armor]);
   }
 });
+test("in play a weapon that harms only people can score a critical hit on a cycle's rider",async()=>{
+  const get=game.settings.get;game.settings.get=(scope,key)=>["publication-deluxe-1985","publication-compendium-2e-1990","criticalHits"].includes(key)?true:get(scope,key);
+  const p=driver("Gunner"),r=driver("Rider"),a=vehicle("Shooter",p),c=vehicle("Cycle",r);game.actors.push(p,r,a,c);
+  c.system.design.body="cycleHeavy";r.system.bodyArmor={value:3,max:3};
+  await command("preset",a,{preset:"dartGun"});const weapon=a.items.at(-1);
+  const source=token(a,400,1200,0),target=token(c,400,800,90);canvas.scene=scene;await command("start");dice(12);
+  const report=String(await command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side:"right",targetType:"rider",modifier:0}));
+  assert.match(report,/critical hit, armor ignored/);
+  assert.equal(pending()[0].ignoresArmor,true);
+});
 // A person beside the target with a rifle, which normally does nothing to a vehicle, or with a tripod weapon.
 async function onFoot({two=12,armor=5,preset="rifle",part}={}) {
   const get=game.settings.get;game.settings.get=(scope,key)=>key==="publication-deluxe-1985"||key==="criticalHits"?true:get(scope,key);
@@ -123,6 +133,8 @@ test("in play a rifle that cannot hurt a vehicle does so on a critical hit",asyn
     const f=await onFoot({armor}),report=String(await f.fire());
     assert.match(report,/critical hit/);
     assert.deepEqual([pending()[0].amount,pending()[0].ignoresArmor],[amount,ignores],report);
+    const damage=String(await command("next"));
+    if(ignores)assert.equal(f.b.system.armor.front.value,armor,damage);
   }
 });
 test("in play a tripod weapon's critical hit goes past the armor",async()=>{

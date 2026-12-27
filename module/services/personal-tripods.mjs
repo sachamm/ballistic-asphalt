@@ -629,7 +629,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
           vehicleEffect: "full",
           travelHeading
         };
-        const critical = (person || roofTarget || tire !== undefined || !softOnly(data)) && isCritical(attack, data);
+        const critical = (person || roofTarget || rider || tire !== undefined || !softOnly(data)) && isCritical(attack, data);
         const hit = critical ? await withCritical(plainHit, state, rider ? game.actors.get(rider) ?? null : null) : plainHit;
         if (hit.critical) damageRolls.push(criticalText(hit.critical));
         totalDamage += hit.amount;

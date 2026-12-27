@@ -242,7 +242,8 @@ export async function rollCycleSide(actor,roll,rider=false) {
 // one die, or always when the pod was aimed at. Its armor, then its weapons, take the damage. Null: no pod is struck.
 async function strikeCyclePod(actor, side, amount, hit, roll) {
   const pod = ["left", "right"].includes(side) && !hit.rider ? workingPodOn(actor.items.contents, side) : null;
-  if (!pod) return null;
+  // A critical hit goes past one layer only: the pod's armor when the pod was aimed at, otherwise the cycle's own.
+  if (!pod || hit.ignoresArmor === true && hit.pod !== true) return null;
   const die = hit.pod === true ? null : (await roll("1d6")).total, shown = die === null ? "" : `pod die ${die}: `;
   if (die !== null && !podIntercept(die, pod.system.capacity)) return {remaining: amount, text: `${shown}the ${side} pod is missed`, updates: []};
   if (hit.softOnly) return {remaining: 0, text: `${shown}the ${side} pod is struck; ${SOFT_NOTHING}`, updates: []};

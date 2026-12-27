@@ -79,6 +79,13 @@ test("an empty rocket magazine in a pod is lost once the pod's armor is breached
   assert.equal(f.outside.system.durability.value,0);
 });
 
+test("a critical hit on the side goes past the cycle's own armor and not the pod's too; one aimed at the pod goes past the pod's",async()=>{
+  const f=await cycle();dice(1,6);
+  assert.doesNotMatch(await f.hit(2,{ignoresArmor:true}),/pod/);
+  assert.deepEqual([f.left.system.guardArmor.value,f.outside.system.durability.value],[3,3]);
+  await f.hit(2,{ignoresArmor:true,pod:true});
+  assert.deepEqual([f.left.system.guardArmor.value,f.outside.system.durability.value],[3,1]);
+});
 test("a shot aimed at the pod strikes it with no die, and darts do nothing to it",async()=>{
   const f=await cycle();dice(6,6);
   assert.match(await f.hit(2,{pod:true}),/cycle: the left pod is struck, its armor absorbs 2/);

@@ -4,7 +4,7 @@
 import {workingPodOn} from "./weapon-pods.mjs";
 import {windShellClosed,windShellDP} from "./wind-shell.mjs";
 import {isCycleBody} from "./cycles-trikes.mjs";
-import {facingSurface} from "./armor-locations.mjs";
+import {counterFace,facingSurface} from "./armor-locations.mjs";
 
 export const CRITICAL_HITS_SOURCE=Object.freeze({publication:"deluxe-1985",page:18});
 export const CRITICAL_HITS_SETTING="criticalHits";
@@ -25,11 +25,14 @@ const points=face=>Math.max(0,face?.value??0)+Math.max(0,face?.metal??0);
 export function armorStruck(system,items,hit,open=()=>false) {
   if(hit.tire!==undefined)return 0;
   const part=[hit.searchlight,hit.rack,hit.station,hit.carrier,hit.foil,hit.chute,hit.directItemId].find(Boolean);
-  if(part)return items.find(item=>item.id===part)?.system.guardArmor?.value>0?null:0;
+  if(part) {
+    const armor=items.find(item=>item.id===part)?.system,own=(armor?.guardArmor?.value??0)+(armor?.guardMetal?.value??0);
+    return own>0?null:0;
+  }
   if(hit.pintle)return null;
   const side=hit.side??"front";
   if(hit.sidecar)return points(system.sidecarArmor?.[side]);
-  if(hit.bedBox)return points(system.bedBoxArmor?.[side]);
+  if(hit.bedBox)return points(system.bedBoxArmor?.[counterFace(side)]);
   if(hit.pod===true)return workingPodOn(items,facingSurface(side))?.system.guardArmor?.value??0;
   if(isCycleBody(system.design.body)&&!hit.turret&&["left","right","top","underbody"].includes(side))return windShellClosed(system.design)?windShellDP(system.design):0;
   return open(side)?0:points(system.armor?.[side]);

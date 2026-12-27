@@ -23,10 +23,10 @@ export function planFreezeBody(items,person,{itemId,holder=""}={}) {
   if(medicalStatus(person.system.health.value,person.system.medical)!=="Dead")throw new Error(`${person.name} is alive. The unit only takes the dead.`);
   if(items.some(item=>frozenBody(item)===person.id))throw new Error(`${person.name} is already in a unit on this vehicle.`);
   if(holder)throw new Error(`${person.name} is still aboard ${holder}. Take the body out of it first.`);
-  return {unit,update:{_id:idOf(unit),"system.assignedCrew":person.id}};
+  return {unit,update:{_id:idOf(unit),system:{assignedCrew:person.id}}};
 }
 export function planThawBody(items,{itemId}={}) {
   const unit=items.find(item=>bodyFreezer(item)&&idOf(item)===itemId);
   if(!unit||!frozenBody(unit))throw new Error("Choose a body-freezing unit with a body in it.");
-  return {unit,person:frozenBody(unit),update:{_id:idOf(unit),"system.assignedCrew":""}};
+  return {unit,person:frozenBody(unit),update:{_id:idOf(unit),system:{assignedCrew:""}}};
 }
