@@ -28,7 +28,8 @@ const CYCLE_ONLY=["jettisonJoining","cycleBlades","stealthCycle"];
 // The rack needs a pickup. The convertible cannot use a van and needs a smaller plant to leave room for the gunner.
 const PICKUP_HOST=["cargoRack","convertibleTop"];
 // The tank gun needs an oversized vehicle, and these coats a body whose sides have a back half.
-const ON_THE_BUS=["radarCoatLeftBack","radarCoatRightBack","radarCoatTopBack","radarCoatUnderbodyBack"];
+const ON_THE_BUS=["radarCoatLeftBack","radarCoatRightBack","radarCoatTopBack","radarCoatUnderbodyBack","turret4","popup4","universalTurret4","universalPopup4","gunnerTurret4","gunnerPopup4","deluxeTankGun"];
+const DELUXE_UNIVERSAL_CUPOLAS=["universalGunnerTurret3","universalGunnerTurret4","universalGunnerPopup3","universalGunnerPopup4"];
 const plain=points=>({value:points,max:points,metal:0,metalMax:0});
 // The vehicle the entries go on: an extra-heavy six-wheeled van with 5 points of plastic armor a side, or a heavy
 // cycle with a heavy sidecar for what only a cycle carries. A heavy-duty transmission refuses the largest plant,
@@ -43,7 +44,7 @@ function host(key) {
   if(key.startsWith("secondPlantCycle"))Object.assign(car.system.design,{body:"trikeXL",plant:"cycle3",wheels:3,tire:"standard"});
   const boat=["torpedoDecoy","bilgePump","depthFinder","lifeRaft","oars","seaAnchor","sonar","miniTorpedo","standardTorpedo","heavyTorpedo","underwaterLaser"].includes(key);
   if(boat)Object.assign(car.system.design,{body:key==="oars"?"dinghy":"speedboat",plant:key==="oars"?"boatSmall":"boatMedium",wheels:0,propellers:1});
-  if(["bomb","clusterBomb","bombRack","bombBay","skidStretcher","winch","vehicularParachute"].includes(key))
+  if(["bomb","deluxeBomb","clusterBomb","bombRack","bombBay","skidStretcher","winch","vehicularParachute"].includes(key))
     Object.assign(car.system.design,{body:"heliStandard",plant:"heliStandard",wheels:0});
   for(const face of Object.keys(car.system.armor))car.system.armor[face]=plain(cycle&&!["front","rear"].includes(face)?0:key==="ringMount"&&face==="top"?0:5);
   if(boat)car.system.armor.top=plain(0);
@@ -98,7 +99,7 @@ async function reopen(car) {
 }
 const serve=(car,pilot,operation,target)=>command("service",car,{operation,target,person:pilot.id,tools:"garage",tire:0});
 // The parts with more than one damage point that no repair chart row covers.
-const NO_REPAIR=["bodyFreezer","bilgePump","lifeRaft","sonar","skidStretcher","vehicularParachute","amphibiousConversion","radioBomb","rammingBomb","crewSeal","portableShopCase","armoredSearchlight","soundSystem","towBar","cargoRack","armoredCooler","armoredSmallCooler","smallSafe","largeSafe","ammoBox"];
+const NO_REPAIR=["bodyFreezer","bilgePump","lifeRaft","sonar","skidStretcher","vehicularParachute","amphibiousConversion","radioBomb","rammingBomb","crewSeal","portableShopCase","armoredSearchlight","soundSystem","towBar","cargoRack","armoredCooler","armoredSmallCooler","smallSafe","largeSafe","ammoBox","deluxeStealth","deluxeRocketPlatform"];
 // A field the catalogue leaves out is saved as nothing: zero, or an empty magazine.
 const numbers=system=>({cost:system.cost??0,weight:system.weight??0,spaces:system.spaces??0,durability:{...system.durability},toHit:system.toHit??0,damage:system.damage??"",ammunition:{...system.ammunition??{value:0,max:0}},ammoCost:system.ammoCost??0,ammoWeight:system.ammoWeight??0});
 
@@ -183,7 +184,8 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
   let repaired=0,refitted=0;
   for(const {key,values} of rows(VEHICLE_ENTRIES)) {
     // An actuator needs its pair of guards; the next test takes it through the same steps.
-    if(key==="guardActuator")continue;
+    // Universal cupolas are Deluxe-1985-only and tested under the Deluxe ruleset.
+    if(key==="guardActuator"||DELUXE_UNIVERSAL_CUPOLAS.includes(key))continue;
     world();
     const {pilot,gunner,car,cycle}=host(key);
     const bumperGun=key==="bumperTrigger"?await install(car,"gun"):null;
@@ -201,7 +203,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     await command("crew",car,{person:gunner.id,role:cycle?"passenger":"gunner"});
     const crewed=totals(car);
     // A gunner's turret seats its gunner, so two of the spaces are the turret's own.
-    const seats=cycle||["gunnerTurret3","gunnerPopup3"].includes(key)?0:2;
+    const seats=cycle||["gunnerTurret3","gunnerPopup3","gunnerTurret4","gunnerPopup4"].includes(key)?0:2;
     assert.deepEqual([crewed.cost-designed.cost,crewed.weight-designed.weight,crewed.usedSpaces-designed.usedSpaces,crewed.errors],[0,150,seats,[]],key);
     await command("build",car);
     assert.deepEqual(totals(car),crewed,`${key} built`);
@@ -238,7 +240,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     assert.deepEqual(totals(car),crewed,`${key} taken off and refitted`);
     assert.deepEqual(numbers(car.items.at(-1).system),installed,`${key} Item refitted`);
   }
-  assert.deepEqual([repaired,refitted],[278,527]);
+  assert.deepEqual([repaired,refitted],[281,540]);
 });
 
 test("a retractable guard pair keeps its numbers through the same steps",async()=>{

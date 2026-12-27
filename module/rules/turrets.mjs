@@ -11,6 +11,8 @@ import {isTractorBody,isSemiTrailer,semiMaxTurrets,semiTurretCapacity,windjammer
 import {HOVER_TURRET_CAPACITY,isHoverBody,isOversizedHover,hoverTurretRearBlocked} from "./hovercraft.mjs";
 import {HELICOPTER_TURRET_CAPACITY,isHelicopterBody} from "./helicopters.mjs";
 import {isRacingBody,vehicleFamily} from "./vehicles.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {deluxeRocketPlatformAllowed} from "./deluxe/construction-light.mjs";
 export function turretCapacity(body,conversion="") {
   if(isCarTrailer(body))return trailerTurretCapacity(body,conversion);
   if(isSemiTrailer(body))return semiTurretCapacity(body);
@@ -60,7 +62,7 @@ export function turretBlockedEnd(items,design,mount) {
 // Where a bought weapon may go: the body's own mounts, and the back turret on a bus, oversized hovercraft or dual-turret trailer.
 // A truck's cab also takes a weapon on its back when no tall bed stands behind it (`bed` is the design's bed).
 // A 40-foot trailer cannot mount fixed front-firing weapons (Compendium 1990 p. 64).
-export const vehiclePurchaseMounts=(body,bed="")=>[...purchaseMounts(body).filter(mount=>mount!=="turret"&&!(isSemiTrailer(body)&&mount==="front")),...(isTruckCab(body)&&!tallBed(bed)?["cabBack"]:[]),"turret",...(isBusBody(body)||isTruckCab(body)||isOversizedHover(body)||(isLongCarTrailer(body)&&isVanTrailer(body))||semiMaxTurrets(body)>1?[BACK_TURRET]:[]),...(isTruckCab(body)&&!TRUCKS_OFFERED?[]:cornerMounts(body,bed))];
+export const vehiclePurchaseMounts=(body,bed="",{ruleset=CLASSIC_RULESET}={})=>[...purchaseMounts(body).filter(mount=>mount!=="turret"&&!(isSemiTrailer(body)&&mount==="front")),...(isTruckCab(body)&&!tallBed(bed)?["cabBack"]:[]),"turret",...((isBusBody(body)&&!(isDeluxeRuleset(ruleset)&&body==="minibus"))||isTruckCab(body)||isOversizedHover(body)||(isLongCarTrailer(body)&&isVanTrailer(body))||semiMaxTurrets(body)>1?[BACK_TURRET]:[]),...(isTruckCab(body)&&!TRUCKS_OFFERED?[]:cornerMounts(body,bed))];
 // The armor a shot aimed at a turret must pass: the top, and on a long body or oversized hovercraft the half of the top the turret sits on.
 export const turretFace=(body,place)=>isHelicopterBody(body)?"underbody":place===BACK_TURRET&&(isLongBody(body)||isOversizedHover(body))?"topBack":"top";
 // A space on the roof can be occupied without supplying a working mount.
@@ -183,7 +185,10 @@ export const rocketPlatform=data=>data?.kind==="turret"&&data.rocketPlatform===t
 // The largest platform a body carries (p. 82's table): none on a cycle; one space on a subcompact or light trike;
 // three on a van or camper; two on the other cars, the pickup, the station wagon and the larger trikes. The racing
 // bodies are not in the table and carry none.
-export function bodyPlatformCapacity(body) {
+export function bodyPlatformCapacity(body,{ruleset=CLASSIC_RULESET}={}) {
+  if(isDeluxeRuleset(ruleset)) {
+    return deluxeRocketPlatformAllowed(body,{oversized:isOversizedBody(body)||isSemiTrailer(body)}).allowed?3:0;
+  }
   if(typeof body!=="string"||body.startsWith("cycle")||isRacingBody(body))return 0;
   if(["subcompact","trikeLight","hoverOneMan","heliOneMan"].includes(body))return 1;
   // A bus takes a platform of up to three spaces too (Compendium 1990 p. 82).
@@ -211,10 +216,12 @@ export function turretGunnerId(items,crew) {
 const id=item=>item.id??item._id;
 // The gunner inside aims the turret's weapons at +1.
 export const turretGunnerBonus=(items,crew,personId,weapon)=>personId&&turretGunnerId(items,crew)===personId&&(weapon.system??weapon).mount===gunnerPlace(items)?GUNNER_TURRET.toHit:0;
-// The gunner inside fires only the turret's weapons, and a weapon joined to one of them by a smart link.
-export function turretGunnerRefusal(items,crew,personId,weapon) {
+// The gunner inside fires only the turret's weapons, and in Classic a weapon joined to one of them by a smart link.
+// In Original (Deluxe 1985), there is no smart-link bypass: the cupola gunner fires cupola weapons only.
+export function turretGunnerRefusal(items,crew,personId,weapon,{ruleset=CLASSIC_RULESET}={}) {
   const place=gunnerPlace(items);
   if(!personId||turretGunnerId(items,crew)!==personId||(weapon.system??weapon).mount===place)return "";
+  if(isDeluxeRuleset(ruleset))return "The gunner in the turret fires only its weapons.";
   const turretWeapons=new Set(items.filter(item=>item.type==="weapon"&&item.system.mount===place&&item.system.location!=="cargo").map(id));
   const joined=items.some(item=>item.system.kind==="smartLink"&&item.system.location!=="cargo"&&item.system.durability.value>0&&item.system.linkBroken!==true&&(item.system.linkMembers??[]).includes(id(weapon))&&(item.system.linkMembers??[]).some(member=>turretWeapons.has(member)));
   return joined?"":"The gunner in the turret fires only its weapons, or a weapon smart-linked to one of them.";

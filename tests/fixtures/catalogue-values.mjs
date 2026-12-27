@@ -621,6 +621,37 @@ export const VEHICLE_ENTRIES=[
   }},
   {publication:"catalog-from-hell-1992",page:89,rows:{
     tireChains:[0,0,0,1]
+  }},
+  {publication:"compendium-2e-1990",page:82,rows:{
+    turret4:[3500,400,2,1],
+    popup4:[4500,550,6,1],
+    universalTurret4:[4500,400,2,1],
+    universalPopup4:[5500,550,6,1],
+    gunnerTurret4:[4500,500,2,1],
+    gunnerPopup4:[5500,700,6,1]
+  }},
+  {publication:"deluxe-1985",page:31,rows:{
+    universalGunnerTurret3:[4500,400,2,1],
+    universalGunnerTurret4:[5500,500,2,1],
+    universalGunnerPopup3:[5500,600,5,1],
+    universalGunnerPopup4:[6500,700,6,1],
+    deluxeRocketPlatform:[150,200,0,2]
+  }},
+  {publication:"deluxe-1985",page:32,rows:{
+    deluxeStealth:[16000,200,2,2]
+  }},
+  {publication:"deluxe-1985",page:33,rows:{
+    deluxeRemoteSender:[2000,0,0,1]
+  }},
+  {publication:"deluxe-1985",page:35,rows:{
+    deluxeRadarMissile:[5000,200,2,1,7,"3d6",2,1000,100],
+    deluxeWireMissile:[2500,200,2,2,6,"3d6",2,400,15]
+  }},
+  {publication:"deluxe-1985",page:44,rows:{
+    deluxeTankGun:[10000,1200,10,10,7,"6d6",10,100,20]
+  }},
+  {publication:"deluxe-1985",page:52,rows:{
+    deluxeBomb:[100,100,1,2,9,"2d6",1,0,0]
   }}
 ];
 
@@ -806,5 +837,8 @@ export const PERSONAL_ENTRIES=[
   {publication:"sunday-drivers-1982",page:11,rows:{
     carriedMines:[50,2,1],
     carriedSpikes:[20,2,1]
+  }},
+  {publication:"deluxe-1985",page:25,rows:{
+    deluxeApFlechetteGrenade:[50,1,1]
   }}
 ];

@@ -4,8 +4,12 @@
 // always has the base publication; its GM allows or hides each other one.
 // Hiding stops new copies being offered or bought. Items already on a record
 // keep working, and an item with no source label is a custom item, never hidden.
+import {CLASSIC_RULESET,DELUXE_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
 const SCOPE="ballistic-asphalt";
 export const BASE_PUBLICATION="classic-2014";
+export function basePublicationFor(ruleset=CLASSIC_RULESET) {
+  return isDeluxeRuleset(ruleset)?DELUXE_RULESET:BASE_PUBLICATION;
+}
 export const PUBLICATIONS=Object.freeze({
   "classic-2014":Object.freeze({label:"Classic (2014)",short:"Classic"}),
   "compendium-2e-1990":Object.freeze({label:"Compendium, second edition (1990)",short:"Compendium 1990"}),
@@ -30,6 +34,16 @@ export function sourceOf(record) {
   const source=record?.flags?.[SCOPE]?.source;
   return source&&typeof source==="object"&&typeof source.publication==="string"&&source.publication?source:null;
 }
+// Additional publications where the same item is also core (e.g., Deluxe 1985).
+export function alsoInOf(record) {
+  const entries=record?.flags?.[SCOPE]?.alsoIn;
+  if(!Array.isArray(entries))return [];
+  return entries.filter(entry=>entry&&typeof entry==="object"&&typeof entry.publication==="string"&&entry.publication);
+}
+export function allSourcesOf(record) {
+  const primary=sourceOf(record);
+  return [...(primary?[primary]:[]),...alsoInOf(record)];
+}
 export const validSource=source=>Boolean(source)&&Object.hasOwn(PUBLICATIONS,source.publication)&&Number.isSafeInteger(source.page)&&source.page>0;
 // "Classic (2014), p. 55". An unregistered publication shows its saved id, so
 // a label written by a newer version is still readable.
@@ -41,8 +55,23 @@ export function sourceLabel(source) {
 
 // The allowed set from {id: boolean} choices. The base is always in it;
 // unknown ids and values other than true are ignored.
-export function allowedPublications(choices={}) {
-  return new Set([BASE_PUBLICATION,...OPTIONAL_PUBLICATIONS.filter(id=>choices?.[id]===true)]);
+export function allowedPublications(choices={},{ruleset=CLASSIC_RULESET}={}) {
+  const base=basePublicationFor(ruleset);
+  return new Set([base,...Object.keys(PUBLICATIONS).filter(id=>id!==base&&choices?.[id]===true)]);
+}
+// Vehicle families allowed for a given set of publications and active ruleset.
+export function allowedFamilies(publications,ruleset=CLASSIC_RULESET) {
+  const allowed=publications instanceof Set?publications:allowedPublications({},{ruleset});
+  const deluxe=isDeluxeRuleset(ruleset)||allowed.has(DELUXE_RULESET);
+  const compendium=allowed.has("compendium-2e-1990");
+  const families=new Set(["car","cycle","trike"]);
+  if(deluxe||compendium) {
+    for(const family of ["bus","truck","trailer","tractor","semi","helicopter"])families.add(family);
+  }
+  if(compendium) {
+    for(const family of ["racing","dragster","boat","watercraft","hovercraft"])families.add(family);
+  }
+  return families;
 }
 const allowedSet=allowed=>allowed instanceof Set?allowed:allowedPublications();
 // A catalogue entry that is no longer sold carries flags["ballistic-asphalt"].withdrawn, the reason in words. It is
@@ -53,8 +82,8 @@ export function withdrawalOf(preset) {
 }
 export function presetAllowed(preset,allowed) {
   if(withdrawalOf(preset))return false;
-  const source=sourceOf(preset);
-  return !source||allowedSet(allowed).has(source.publication);
+  const sources=allSourcesOf(preset);
+  return !sources.length||sources.some(source=>allowedSet(allowed).has(source.publication));
 }
 // Refuses a named thing whose source publication this world hides.
 export function requireAllowedSource(name,source,allowed) {
@@ -71,7 +100,9 @@ export function requireAnySource(name,sources,usual,allowed) {
 export function requireAllowedPreset(preset,allowed) {
   const withdrawn=withdrawalOf(preset);
   if(withdrawn)throw new Error(`${preset.name} is not sold: ${withdrawn}`);
-  requireAllowedSource(preset.name,sourceOf(preset),allowed);
+  const sources=allSourcesOf(preset);
+  if(sources.length>1)requireAnySource(preset.name,sources,sources[0],allowed);
+  else requireAllowedSource(preset.name,sources[0]??null,allowed);
   return preset;
 }
 // Whether a catalogue entry or Item is marked as restricted military equipment (Catalog from Hell p. 6).

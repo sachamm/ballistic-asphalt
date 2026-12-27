@@ -5,6 +5,7 @@
 import {choice,finite,nonnegative} from "./validation.mjs";
 import {metalFactors} from "./metal-finish.mjs";
 import {BASE_FACINGS,LONG_FACINGS} from "./armor-locations.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
 
 // Whether the designer offers the thirteen car trailer bodies.
 export const TRAILERS_OFFERED=true;
@@ -101,10 +102,17 @@ export const TRAILER_CONVERSION_NAMES=Object.freeze({"":"Standard box",reefer:"C
 export const TANKER_MIN_PLASTIC=20;
 export const TANKER_MIN_METAL=4;
 
-export function trailerConversionStats(body,conversion="") {
+export function trailerConversionStats(body,conversion="",{ruleset=CLASSIC_RULESET}={}) {
   choice(conversion,TRAILER_CONVERSIONS,"trailer conversion");
   const [cost,weight,load,spaces,tongueDP,armorCost,armorWeight]=CAR_TRAILERS[choice(body,Object.keys(CAR_TRAILERS),"car trailer")];
   if(!conversion)return {cost,weight,load,spaces,tongueDP,armorCost,armorWeight,errors:[]};
+  if(isDeluxeRuleset(ruleset)) {
+    if(conversion==="tanker"||conversion==="dumper") {
+      return {cost,weight,load,spaces,tongueDP,armorCost,armorWeight,errors:[`Car trailer conversion "${conversion}" is not available in Original (Deluxe 1985).`]};
+    }
+    if(!isVanTrailer(body))return {cost,weight,load,spaces,tongueDP,armorCost,armorWeight,errors:["Only enclosed box trailers can take a chilled conversion."]};
+    return {cost:Math.round(cost*1.8),weight:Math.round(weight*1.15),load:load-Math.floor(load*0.1),spaces:spaces-Math.floor(spaces*0.1),tongueDP,armorCost,armorWeight,errors:[]};
+  }
   if(!isVanTrailer(body))return {cost,weight,load,spaces,tongueDP,armorCost,armorWeight,errors:["Only enclosed box trailers can take a chilled, tanker or dumper conversion."]};
   if(conversion==="reefer") {
     return {cost:Math.round(cost*1.6),weight:Math.ceil(weight*1.15),load,spaces:spaces-Math.ceil(spaces*0.15),tongueDP,armorCost,armorWeight,errors:[]};
@@ -180,9 +188,19 @@ export const HITCH_ARMOR=Object.freeze({cost:15,weight:4,maxWeight:40});
 // Targeting modifiers (Compendium 1990 pp. 29, 58-59).
 export const HITCH_TARGET_MODIFIERS=Object.freeze({unattached:-5,attached:-7});
 
-export function hitchConstruction({hitch="",hitchRelease="",hitchArmor=0}={},{factors=[1,1]}={}) {
+export function hitchConstruction({hitch="",hitchRelease="",hitchArmor=0}={},{factors=[1,1],ruleset=CLASSIC_RULESET}={}) {
   const errors=[];
   finite(hitchArmor,"Hitch armor",{min:0,integer:true});
+  if(isDeluxeRuleset(ruleset)) {
+    if(hitchArmor>0)errors.push("Hitch armor is not available in Original (Deluxe 1985).");
+    if(!hitch) {
+      if(hitchRelease)errors.push("A trailer release mechanism requires a trailer hitch.");
+      return {cost:0,weight:0,maxLoad:0,dp:0,armorCost:0,armorWeight:0,errors};
+    }
+    const [baseCost,baseWeight,maxLoad,dp]=TRAILER_HITCHES[choice(hitch,Object.keys(TRAILER_HITCHES),"trailer hitch")];
+    const releaseCost=HITCH_RELEASES[choice(hitchRelease??"",Object.keys(HITCH_RELEASES),"hitch release")];
+    return {cost:Math.round(baseCost+releaseCost),weight:Math.round(baseWeight),maxLoad,dp,armorCost:0,armorWeight:0,errors};
+  }
   if(!hitch) {
     if(hitchRelease)errors.push("A trailer release mechanism requires a trailer hitch.");
     if(hitchArmor>0)errors.push("Hitch armor requires a trailer hitch.");

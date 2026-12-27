@@ -8,6 +8,8 @@ import {isGasEngine} from "./gasoline.mjs";
 import {isOversizedBody} from "./oversized.mjs";
 import {isCarTrailer} from "./car-trailers.mjs";
 import {plantDrowned} from "./drowning.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {DELUXE_POWER_UNITS} from "./deluxe/construction-light.mjs";
 
 export const SECOND_PLANT_SOURCE=Object.freeze({publication:"deluxe-1985",page:30});
 export const IDLE_PLANT="reservePlant";
@@ -27,9 +29,10 @@ export const runningPlant=items=>items.find(item=>data(item).kind==="plant"&&ins
 export const runningPlantType=items=>data(runningPlant(items))?.plantType??"";
 
 // What each type stores and gives, from the power plant table: [price, weight, spaces, DP, power factors].
-export const plantUnits=(type,[,,spaces,dp])=>type.startsWith("cycle")?dp*25:spaces*50;
-export function secondPlantSystem(type,row,{cargo=false}={}) {
-  const [cost,weight,spaces,dp]=row,extra=cargo?CARGO_PLANT_EXTRA:{cost:0,weight:0,spaces:0},units=plantUnits(type,row);
+// In Deluxe 1985 all electric plants store 200 PU.
+export const plantUnits=(type,[,,spaces,dp],{ruleset=CLASSIC_RULESET}={})=>isDeluxeRuleset(ruleset)?DELUXE_POWER_UNITS:type.startsWith("cycle")?dp*25:spaces*50;
+export function secondPlantSystem(type,row,{cargo=false,ruleset=CLASSIC_RULESET}={}) {
+  const [cost,weight,spaces,dp]=row,extra=cargo?CARGO_PLANT_EXTRA:{cost:0,weight:0,spaces:0},units=plantUnits(type,row,{ruleset});
   return {kind:IDLE_PLANT,plantType:type,repairClass:"plant",...(cargo?{location:CARGO_PLANT}:{}),cost:cost+extra.cost,weight:weight+extra.weight,spaces:spaces+extra.spaces,power:{value:units,max:units},durability:{value:dp,max:dp}};
 }
 

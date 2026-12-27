@@ -8,14 +8,14 @@ import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {auditEquipmentPresets} from "../module/rules/equipment-gating.mjs";
 import {purchaseBlocker} from "../module/rules/purchase-readiness.mjs";
 import {
-  BASE_PUBLICATION,OPTIONAL_PUBLICATIONS,PUBLICATIONS,allowedPublications,presetAllowed,presetListLabel,
-  publicationSettingKey,requireAllowedPreset,sourceLabel,sourceOf,validSource
+  BASE_PUBLICATION,OPTIONAL_PUBLICATIONS,PUBLICATIONS,allowedFamilies,allowedPublications,allSourcesOf,alsoInOf,
+  basePublicationFor,presetAllowed,presetListLabel,publicationSettingKey,requireAllowedPreset,sourceLabel,sourceOf,validSource
 } from "../module/rules/publications.mjs";
 import {worldPublications} from "../module/services/publications.mjs";
 import {resetGameplay,driver,vehicle,command,gm} from "./support/gameplay-fixture.mjs";
 
 const OTHER="compendium-2e-1990";
-const labelled=(preset,publication,page)=>{const copy=structuredClone(preset);copy.name=`Test ${preset.name}`;copy.flags["ballistic-asphalt"].source={publication,page};return copy;};
+const labelled=(preset,publication,page)=>{const copy=structuredClone(preset);copy.name=`Test ${preset.name}`;copy.flags["ballistic-asphalt"].source={publication,page};delete copy.flags["ballistic-asphalt"].alsoIn;return copy;};
 // A stand-in entry from the optional publication; the real tables hold none yet.
 const KEYS=["testOptionalGun","testOptionalSeat"];
 const allow=on=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(OTHER)?on:get(scope,key);};
@@ -148,4 +148,30 @@ test("allowed entries install and equip with their label, and stay after the pub
   assert.equal(sourceLabel(sourceOf(pistol)),"Compendium, second edition (1990), p. 48");
   await assert.rejects(execute({action:"preset",actorUuid:f.car.uuid,payload:{preset:"testOptionalGun"}},gm),REFUSED);
   assert.equal(f.car.items.contents.includes(gun),true);
+});
+
+test("basePublicationFor, alsoIn and allowedFamilies support Deluxe 1985 without breaking Classic defaults",()=>{
+  assert.equal(basePublicationFor(),"classic-2014");
+  assert.equal(basePublicationFor("classic-2014"),"classic-2014");
+  assert.equal(basePublicationFor("deluxe-1985"),"deluxe-1985");
+  assert.deepEqual([...allowedPublications({},{ruleset:"deluxe-1985"})],["deluxe-1985"]);
+  assert.deepEqual([...allowedPublications({"compendium-2e-1990":true},{ruleset:"deluxe-1985"})],["deluxe-1985","compendium-2e-1990"]);
+
+  const classicFams=allowedFamilies(allowedPublications({},{ruleset:"classic-2014"}),"classic-2014");
+  assert.deepEqual([...classicFams].sort(),["car","cycle","trike"]);
+  const deluxeFams=allowedFamilies(allowedPublications({},{ruleset:"deluxe-1985"}),"deluxe-1985");
+  assert.deepEqual([...deluxeFams].sort(),["bus","car","cycle","helicopter","semi","tractor","trailer","trike","truck"]);
+  const compFams=allowedFamilies(allowedPublications({"compendium-2e-1990":true},{ruleset:"deluxe-1985"}),"deluxe-1985");
+  assert.ok(compFams.has("boat")&&compFams.has("hovercraft")&&compFams.has("racing"));
+
+  assert.ok(alsoInOf(PRESETS.gun).some(entry=>entry.publication==="deluxe-1985"));
+  assert.ok(allSourcesOf(PRESETS.gun).length>=2);
+  assert.equal(presetAllowed(PRESETS.gun,allowedPublications({},{ruleset:"deluxe-1985"})),true);
+  assert.equal(presetAllowed(PRESETS.smartLink,allowedPublications({},{ruleset:"deluxe-1985"})),false);
+
+  const badAlsoIn=labelled(PRESETS.gun,OTHER,76);
+  badAlsoIn.flags["ballistic-asphalt"].alsoIn=[{publication:"classic-2014",page:55}];
+  const audit=auditEquipmentPresets({bad:badAlsoIn},{});
+  assert.equal(audit.ok,false);
+  assert.deepEqual(audit.invalidGateEntries,["bad"]);
 });

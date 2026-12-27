@@ -343,9 +343,45 @@ PRESETS.bunk.system.kind = "bunk";
 // Compendium p. 90: overdrive, one set at $100 a wheel with no weight or space, switched on and off in play. p. 89:
 // the heavy-duty transmission, priced as the body with its chassis, 300 lb and 2 spaces (rules/overdrive.mjs).
 PRESETS.overdrive = {name:"Overdrive",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"overdrive",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
-// Compendium p. 82: a turret that carries its gunner (rules/turrets.mjs). The gunner takes two of its three spaces.
-PRESETS.gunnerTurret3 = {name:"Three-space gunner's turret",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:82}}},system:{kind:"turret",manned:true,cost:3500,weight:400,spaces:2,capacity:3,durability:{value:1,max:1}}};
-PRESETS.gunnerPopup3 = {name:"Three-space pop-up gunner's turret",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:82}}},system:{kind:"turret",manned:true,popUp:true,turretRaised:false,cost:4500,weight:600,spaces:5,capacity:3,durability:{value:1,max:1}}};
+// Compendium p. 82 / Deluxe p. 31: 4-space turrets, pop-up turrets, cupolas (gunner's turrets), and Deluxe universal cupolas.
+const DELUXE = "deluxe-1985";
+const deluxeFlag = page => ({"ballistic-asphalt": {source: {publication: DELUXE, page}}});
+PRESETS.turret4 = {name:"Four-space turret",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:82},alsoIn:[{publication:DELUXE,page:31}]}},system:{kind:"turret",cost:3500,weight:400,spaces:2,capacity:4,durability:{value:1,max:1}}};
+PRESETS.popup4 = {name:"Four-space pop-up turret",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:82},alsoIn:[{publication:DELUXE,page:31}]}},system:{kind:"turret",popUp:true,turretRaised:false,cost:4500,weight:550,spaces:6,capacity:4,durability:{value:1,max:1}}};
+for (const key of ["turret4", "popup4"]) {
+  const preset = structuredClone(PRESETS[key]);
+  preset.name = `Universal ${preset.name[0].toLowerCase()}${preset.name.slice(1)}`;
+  preset.system.cost += 1000;
+  preset.system.universal = true;
+  PRESETS[`universal${key[0].toUpperCase()}${key.slice(1)}`] = preset;
+}
+PRESETS.gunnerTurret3 = {name:"Three-space gunner's turret",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:82},alsoIn:[{publication:DELUXE,page:31}]}},system:{kind:"turret",manned:true,cost:3500,weight:400,spaces:2,capacity:3,durability:{value:1,max:1}}};
+PRESETS.gunnerPopup3 = {name:"Three-space pop-up gunner's turret",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:82},alsoIn:[{publication:DELUXE,page:31}]}},system:{kind:"turret",manned:true,popUp:true,turretRaised:false,cost:4500,weight:600,spaces:5,capacity:3,durability:{value:1,max:1}}};
+PRESETS.gunnerTurret4 = {name:"Four-space gunner's turret",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:82},alsoIn:[{publication:DELUXE,page:31}]}},system:{kind:"turret",manned:true,cost:4500,weight:500,spaces:2,capacity:4,durability:{value:1,max:1}}};
+PRESETS.gunnerPopup4 = {name:"Four-space pop-up gunner's turret",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:82},alsoIn:[{publication:DELUXE,page:31}]}},system:{kind:"turret",manned:true,popUp:true,turretRaised:false,cost:5500,weight:700,spaces:6,capacity:4,durability:{value:1,max:1}}};
+for (const key of ["gunnerTurret3", "gunnerTurret4", "gunnerPopup3", "gunnerPopup4"]) {
+  const preset = structuredClone(PRESETS[key]);
+  preset.name = `Universal ${preset.name[0].toLowerCase()}${preset.name.slice(1)}`;
+  preset.flags = deluxeFlag(31);
+  preset.system.cost += 1000;
+  preset.system.universal = true;
+  PRESETS[`universal${key[0].toUpperCase()}${key.slice(1)}`] = preset;
+}
+
+// Original (Deluxe 1985) distinct weapon and accessory presets (pp. 31-35, 44, 52).
+const deluxeWeapon = (page, ...values) => {
+  const preset = weapon(page, ...values);
+  preset.flags["ballistic-asphalt"].source.publication = DELUXE;
+  return preset;
+};
+Object.assign(PRESETS, {
+  deluxeRadarMissile: deluxeWeapon(35,"Radar-guided missile launcher (Deluxe)",7,"3d6",5000,200,2,1,2,1000,100,{burst:true,burstRadius:2,explosive:true,repairClass:"rocket",missileGuidance:"radar"}),
+  deluxeWireMissile: deluxeWeapon(35,"Wire-guided missile launcher (Deluxe)",6,"3d6",2500,200,2,2,2,400,15,{burst:true,burstRadius:2,explosive:true,repairClass:"rocket",missileGuidance:"wire"}),
+  deluxeTankGun: deluxeWeapon(44,"Tank gun (Deluxe)",7,"6d6",10000,1200,10,10,10,100,20,{burst:true,burstRadius:2,explosive:true,tankGun:true}),
+  deluxeStealth: {name:"Stealth mode kit (Deluxe)",type:"component",flags:deluxeFlag(32),system:{kind:"stealthCar",cost:16000,weight:200,spaces:2,durability:{value:2,max:2}}},
+  deluxeRemoteSender: {name:"Remote driving transmitter (Deluxe)",type:"component",flags:deluxeFlag(33),system:{kind:"guidanceSender",cost:2000,weight:0,spaces:0,requiresPlant:false,durability:{value:1,max:1}}},
+  deluxeRocketPlatform: {name:"Three-space rocket platform (Deluxe)",type:"component",flags:deluxeFlag(31),system:{kind:"turret",rocketPlatform:true,cost:150,weight:200,spaces:0,capacity:3,durability:{value:2,max:2}}}
+});
 // Compendium pp. 89-90: the infrared sight (no night modifier for the vehicle's weapons) and the two radar sets (one
 // off a penalty for bad sight). Each runs off the power unit (rules/vehicle-sensors.mjs).
 PRESETS.irSight = {name:"Infrared sight",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"irSight",cost:4000,weight:100,spaces:1,durability:{value:1,max:1}}};
@@ -752,6 +788,43 @@ PRESETS.communicationsCenter = {
   flags: {"ballistic-asphalt": {source: {publication: "sunday-drivers-1982", page: 22}}},
   system: {kind: "communicationsCenter", repairClass: "radio", cost: 2000, weight: 0, spaces: 0, durability: {value: 1, max: 1}}
 };
+
+// Mark core Original (Deluxe 1985) vehicle weapons and accessories via alsoIn
+// (never adding classic-2014 to non-Classic presets).
+const DELUXE_VEHICLE_ALSO_IN = {
+  // Weapons (pp. 34-35)
+  gun:34, rotary:34, cannon:34, recoilless:34, antiArmor:34,
+  rocket:34, lightRocket:34, mediumRocket:34, miniRocket:34, rocketPod:34, microLauncher:34, launcher:34,
+  laser:34, lightLaser:34, mediumLaser:34, heavyLaser:34,
+  infraredLightLaser:34, infraredMediumLaser:34, infraredLaser:34, infraredHeavyLaser:34,
+  flame:34, heavyFlame:34,
+  mine:35, improvedMine:35, remoteMine:35, dualMine:35, remoteImprovedMine:35, dualImprovedMine:35,
+  spikes:35, spikeProjector:35, grenadeLauncher:34,
+  oil:35, burningOil:35, heavyBurningOil:35, smoke:35, tearGasSmoke:35, paint:35,
+  // Accessories (pp. 31-33, 53, 58)
+  spoiler:32, airdam:32, wheelguard:32, guardActuator:32,
+  extinguisher:32, improvedExtinguisher:32,
+  turret1:31, turret2:31, turret3:31, popup1:31, popup2:31, popup3:31,
+  universalTurret1:31, universalTurret2:31, universalTurret3:31,
+  universalPopup1:31, universalPopup2:31, universalPopup3:31,
+  ramplate:32, bodyBlades:32, fakeBlades:32, portableShopCase:33, brushcutter:58, searchlight:33,
+  aimComputer:31, precisionAimComputer:31, neuralAim:31, weaponLink:31,
+  hangGlider:49, guidanceReceiver:33, radar:33, longRadar:33, radarJammer:33, radarDetector:33,
+  irSight:33, tintedWindows:33, paintWindshield:33,
+  heavyBrakes:32, heavyShocks:32, overdrive:32, heavyTransmission:32, bunk:46
+};
+for (const [key, page] of Object.entries(DELUXE_VEHICLE_ALSO_IN)) {
+  const preset = PRESETS[key];
+  if (preset && preset.flags?.["ballistic-asphalt"]?.source?.publication !== DELUXE) {
+    preset.flags["ballistic-asphalt"].alsoIn = [{publication: DELUXE, page}];
+  }
+}
+for (const [key, page] of Object.entries({jettisonJoining: 36, cycleBlades: 36})) {
+  const preset = CYCLE_ACCESSORIES[key];
+  if (preset && preset.flags?.["ballistic-asphalt"]?.source?.publication !== DELUXE) {
+    preset.flags["ballistic-asphalt"].alsoIn = [{publication: DELUXE, page}];
+  }
+}
 
 const underwaterLaser={...PRESETS.laser,name:"Underwater laser",
   flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:78}}},

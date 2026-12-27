@@ -30,6 +30,8 @@ import {bodyPlatformCapacity,laserTurretPlaceRefusal,rocketPlatform} from "./tur
 import {SLOPE_ARMOR_COST,LIGHT_FRAME_COST} from "./body-options.mjs";
 import {boostedPlantCost,cellsPlant,highOutputPlant} from "./plant-boosters.mjs";
 import {fuelTank,gasEngine,gasEngineSize,gasEngineSource,isGasEngine,isTruckEngine,TRUCK_ENGINE_NAMES} from "./gasoline.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {deluxeAccessoryRefusal,deluxeAeroCostWeight,deluxeAeroRefusal,deluxeArmorTypeAllowed} from "./deluxe/construction-light.mjs";
 
 const roundCurrency=value=>Math.round(value*100)/100;
 const activePlan=plan=>plan&&plan.recorded!==false?plan:null;
@@ -81,7 +83,7 @@ function bodyTurretCapacity(body,conversion="") {
   return 2;
 }
 
-export function tireUnitProfile(design,spec={},{index=null,axle=null}={}) {
+export function tireUnitProfile(design,spec={},{index=null,axle=null,ruleset=CLASSIC_RULESET}={}) {
   const body=choice(design?.body,Object.keys(BODIES),"body");
   const frontDragster=isDragster(body)&&(axle==="front"||(index!==null&&index<2)||(axle!=="rear"&&index===null&&spec.cycle===true));
   const isCycle=body.startsWith("cycle")||frontDragster||isMiniTrailer(body);
@@ -104,7 +106,7 @@ export function tireUnitProfile(design,spec={},{index=null,axle=null}={}) {
   const truck=isOversizedBody(body);
   if(truck&&(radial||offroad||slick||snowTire))throw new Error("Truck tires are not made as radial, off-road, racing or snow tires.");
   if(truck&&tire===PLASTIC_CORE&&tireFireproof)throw new Error("A plastic-core truck tire cannot be fireproofed.");
-  const {cost,weight,dp}=wheelProfile({tire,steelbelt,radial,offroad,slick,snowTire,tireFireproof},small,truck);
+  const {cost,weight,dp}=wheelProfile({tire,steelbelt,radial,offroad,slick,snowTire,tireFireproof},small,truck,{ruleset});
   // The snow mark is recorded only when set, so specifications made before snow tires existed stay the same.
   return {cost:roundCurrency(cost),weight:roundCurrency(weight),dp,spec:{tire,steelbelt,radial,offroad,tireFireproof,slick,...(snowTire?{snowTire:true}:{}),cycle:isCycle}};
 }
@@ -539,7 +541,8 @@ export function bedBoxArmorPurchaseQuote({design,facing,layer="plastic",points,c
 }
 
 // `originalPlant` is the power unit type of the original design (the design's own type when none is recorded).
-export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfile=null,originalWeapons=null,originalAccessories=null,installed=[],originalPlant=""}={}) {
+export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfile=null,originalWeapons=null,originalAccessories=null,installed=[],originalPlant="",ruleset=CLASSIC_RULESET}={}) {
+  const deluxe=isDeluxeRuleset(ruleset);
   const profile=activePlan(originalProfile);
   if(profile&&design)assertOriginalProfile(design,profile);
   if((item.system?.quantity??1)!==1)throw new Error("Buy one separately recorded part at a time.");
@@ -559,6 +562,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
   }
   if(item.type!=="component")throw new Error("Choose a supported weapon or component for campaign modification.");
   const data=item.system??{},kind=data.kind??"accessory";
+  if(deluxe){const accRefusal=deluxeAccessoryRefusal(item);if(accRefusal)throw new Error(accRefusal);}
   if(kind==="rollCage")throw new Error("A roll cage cannot be retrofitted after initial construction.");
   // A stored sidecar frame or suspension kit lists at the base price it was bought at.
   if(kind==="sidecarFrame"||kind==="suspensionKit") {
@@ -615,17 +619,28 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     base=roundCurrency(3*armorCost*ARMOR.plastic[0]);
     weight=roundCurrency(3*armorWeight*ARMOR.plastic[1]);
   } else if(AERO_KINDS.includes(kind)) {
-    if(cycle)throw new Error(CYCLE_AERO_REFUSAL);
-    if(kind==="airdam"&&trike&&!design.reversed)throw new Error("Only reversed trikes can carry an air dam.");
-    const aeroFactors=data.aeroMetal?metalFactors(design.metalFinish):ARMOR[choice(data.armorType||"plastic",Object.keys(ARMOR),"Spoiler or air dam material")];
-    base=roundCurrency(25*armorCost*aeroFactors[0]);
-    weight=roundCurrency(10*armorWeight*aeroFactors[1]);
+    if(deluxe) {
+      const aeroRefusal=deluxeAeroRefusal({kind,body,suspension:design.suspension??"heavy",oversized:isOversizedBody(body)});
+      if(aeroRefusal)throw new Error(aeroRefusal);
+      if(data.aeroMetal)throw new Error("Metal armor is not available in Original (Deluxe 1985).");
+      const aeroMat=data.armorType||"plastic";
+      if(!deluxeArmorTypeAllowed(aeroMat))throw new Error(`Armor type "${aeroMat}" is not available in Original (Deluxe 1985).`);
+      const aeroBuilt=deluxeAeroCostWeight(aeroMat);
+      base=roundCurrency(aeroBuilt.cost);
+      weight=roundCurrency(aeroBuilt.weight);
+    } else {
+      if(cycle)throw new Error(CYCLE_AERO_REFUSAL);
+      if(kind==="airdam"&&trike&&!design.reversed)throw new Error("Only reversed trikes can carry an air dam.");
+      const aeroFactors=data.aeroMetal?metalFactors(design.metalFinish):ARMOR[choice(data.armorType||"plastic",Object.keys(ARMOR),"Spoiler or air dam material")];
+      base=roundCurrency(25*armorCost*aeroFactors[0]);
+      weight=roundCurrency(10*armorWeight*aeroFactors[1]);
+    }
   } else if(kind==="wheelguard") {
     const metalOnly=(data.guardArmor?.max??0)===0&&(data.guardMetal?.max??0)>0;
     const rawGuardType=metalOnly&&data.armorType==="metal"?(design.armorType||"plastic"):(data.armorType||design.armorType||"plastic");
     const guardArmorType=choice(rawGuardType,Object.keys(ARMOR),"armor type");
-    const guard=wheelguardConstruction(design,{...data,armorType:guardArmorType},ARMOR[guardArmorType]);
-    if((data.guardMetal?.max??0)>0&&vehicleMetalTotal(armor,metal,design.body)===0)throw new Error("Metal wheel guards require metal armor on the vehicle.");
+    const guard=wheelguardConstruction(design,{...data,armorType:guardArmorType},ARMOR[guardArmorType],{ruleset});
+    if(!deluxe&&(data.guardMetal?.max??0)>0&&vehicleMetalTotal(armor,metal,design.body)===0)throw new Error("Metal wheel guards require metal armor on the vehicle.");
     base=roundCurrency(guard.cost);
     weight=roundCurrency(guard.weight);
   } else if(kind==="plant") {

@@ -8,6 +8,8 @@ import {vehicleFamily} from "./vehicles.mjs";
 import {plantDrowned} from "./drowning.mjs";
 import {gasEngineOf} from "./gasoline.mjs";
 import {feedingPlant} from "./second-plant.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {deluxeAeroDifficulty,deluxeNeuralAimSharesInLink} from "./deluxe/construction-light.mjs";
 const itemId=item=>item?.id??item?._id;
 export const AIMING_KINDS=["aimingComputer","singleComputer","neuralAim","vehicleComputer"];
 export const LINK_KINDS=["weaponLink","smartLink"];
@@ -69,14 +71,22 @@ export const brushcutterClearsSmallTree=items=>installedWorking(items.filter(ite
 export const bumperSpikesAtContact=(items,side)=>BUMPER_SPIKE_FACINGS.includes(side)&&installedWorking(items.filter(item=>item.system.mount===side),"bumperSpikes");
 // A facing has lost all its armor when neither plastic nor metal points remain.
 export const armorLossFlags=armor=>({frontArmorLost:armor.front.value+armor.front.metal===0,rearArmorLost:armor.rear.value+armor.rear.metal===0});
-export function equipmentHandling(items,conditions={},speed=0,design={body:"midsize"}) {return windShellHandling(design,speed)+(installedWorking(items,"activeSuspension")&&conditions.surface!=="offroad"?1:0)+(Math.abs(speed)>60&&AERO_KINDS.some(kind=>installedWorking(items,kind))?1:0)-(workingWheelguards(items).some(item=>!item.system.guardFake&&item.system.guardCorner&&wheelguardProfile(design,item.system.guardCorner).handlingPenalty)?1:0)-chainsHandling(items,conditions,design);}
+export function equipmentHandling(items,conditions={},speed=0,design={body:"midsize"},{ruleset=CLASSIC_RULESET}={}) {
+  const deluxe=isDeluxeRuleset(ruleset);
+  const aeroBonus=deluxe?0:(Math.abs(speed)>60&&AERO_KINDS.some(kind=>installedWorking(items,kind))?1:0);
+  const activeBonus=deluxe?0:(installedWorking(items,"activeSuspension")&&conditions.surface!=="offroad"?1:0);
+  return windShellHandling(design,speed)+activeBonus+aeroBonus-(workingWheelguards(items).some(item=>!item.system.guardFake&&item.system.guardCorner&&wheelguardProfile(design,item.system.guardCorner).handlingPenalty)?1:0)-chainsHandling(items,conditions,design);
+}
 // Tire chains (Catalog from Hell p. 89): one class lower, and no bonus from radial tires or racing slicks. Open
 // country has already taken that bonus back (terrainHandling), so it is not taken twice.
 export function chainsHandling(items,conditions={},design={body:"midsize"}) {
   if(!slowTireChainsFitted(items))return 0;
   return TIRE_CHAINS_HANDLING_LOSS+(conditions.surface==="offroad"?0:tireHandlingBonus(design));
 }
-export function aerodynamicDifficulty(items,speed) {return Math.abs(speed)>=60&&AERO_KINDS.every(kind=>installedWorking(items,kind))?-1:0;}
+export function aerodynamicDifficulty(items,speed,{ruleset=CLASSIC_RULESET}={}) {
+  if(isDeluxeRuleset(ruleset))return deluxeAeroDifficulty({spoiler:installedWorking(items,"spoiler"),airdam:installedWorking(items,"airdam"),speed});
+  return Math.abs(speed)>=60&&AERO_KINDS.every(kind=>installedWorking(items,kind))?-1:0;
+}
 
 export function aerodynamicDamage(items,{side,amount,armorLost,metalArmor}) {
   if(!["front","rear"].includes(side))return [];
@@ -111,9 +121,11 @@ export function aidPosition(items,data) {
   return chosen&&chosen.system.onSidecar&&!saved.startsWith("sidecar ")?`sidecar ${saved}`:saved;
 }
 
-// `shared`: only what the weapon passes on to a linked volley, which leaves out the neural interface.
-export function aimingBonus({items,crew,personId,weapon,legacy=0,automatic=false,shared=false}) {
+// `shared`: only what the weapon passes on to a linked volley, which leaves out the neural interface in Classic
+// (in Deluxe 1985, a neural weapon link shares its aiming bonus across the linked set).
+export function aimingBonus({items,crew,personId,weapon,legacy=0,automatic=false,shared=false,ruleset=CLASSIC_RULESET}) {
   if(automatic||DROPPED_KINDS.includes(weapon?.system?.kind))return 0;
+  const deluxe=isDeluxeRuleset(ruleset);
   const aids=items.filter(item=>AIMING_KINDS.includes(item.system.kind)&&item.system.location!=="cargo");
   // Retain explicitly saved pre-assignment overrides on older vehicles until
   // installed aiming hardware becomes authoritative for that vehicle.
@@ -125,7 +137,7 @@ export function aimingBonus({items,crew,personId,weapon,legacy=0,automatic=false
     const data=item.system;
     if(data.durability.value<=0||data.aimingPosition!==position||(data.requiresPlant&&!powered))return false;
     if(data.kind==="singleComputer"&&(data.assignedCrew!==personId||data.aimingWeaponType!==weaponType(weapon.system)||aidPosition(items,data)!==weaponPosition(weapon.system)))return false;
-    if(data.kind==="neuralAim"&&(shared||data.assignedCrew!==personId||data.assignedWeapon!==itemId(weapon)))return false;
+    if(data.kind==="neuralAim"&&((shared&&!(deluxe&&deluxeNeuralAimSharesInLink(data.kind)))||data.assignedCrew!==personId||data.assignedWeapon!==itemId(weapon)))return false;
     return true;
   }).map(item=>item.system.capacity));
 }

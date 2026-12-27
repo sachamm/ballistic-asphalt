@@ -93,7 +93,7 @@ export function allowedModule(url){
   if(!url.startsWith(origin))return false;
   const name=url.slice(origin.length);
   return name==="experiments/architecture/public-movement.mjs"||
-    /^module\/(rules|data)\/[a-z0-9-]+\.mjs$/.test(name);
+    /^module\/(rules|data)\/(?:deluxe\/)?[a-z0-9-]+\.mjs$/.test(name);
 }
 
 async function chromiumBenchmark(){
