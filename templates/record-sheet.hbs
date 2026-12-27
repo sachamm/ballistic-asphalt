@@ -274,6 +274,52 @@
       {{/unless}}
     </section>
     {{/if}}
+    {{#if movingBoardingAllowed}}
+    <section class="ba-panel" data-moving-boarding>
+      <h2>Moving-vehicle boarding &amp; rooftop</h2>
+      <div class="ba-controls">
+        <label><input type="checkbox" data-input="movingBoardFromSide"> From vehicle side (+15 mph)</label>
+        <label>Modifier<input type="number" step="1" value="0" data-input="movingBoardModifier"></label>
+        <button type="button" data-action="boardMovingVehicle" data-mode="climb">Climb onto targeted vehicle</button>
+        <button type="button" data-action="boardMovingVehicle" data-mode="drop">Drop onto targeted vehicle</button>
+        {{#if onVehicleRoof}}
+        <button type="button" data-action="boardMovingVehicle" data-mode="vehicleToVehicle">Jump/climb to targeted vehicle</button>
+        <button type="button" data-action="boardMovingVehicle" data-mode="swingDown">Swing down</button>
+        {{/if}}
+      </div>
+      {{#if onVehicleRoof}}
+      <div class="ba-controls" data-rooftop-controls>
+        <label>Rooftop pace<select data-input="rooftopRate"><option value="1">1 sq/turn (Phase 5, safe)</option><option value="2">2 sq/turn (Phases 1 &amp; 5, 4+)</option><option value="3">3 sq/turn (Phases 1, 3, 5, 6+)</option></select></label>
+        <button type="button" data-action="boardMovingVehicle" data-mode="moveOnTop" data-df="1" data-dr="0">Move forward</button>
+        <button type="button" data-action="boardMovingVehicle" data-mode="moveOnTop" data-df="-1" data-dr="0">Move back</button>
+        <button type="button" data-action="boardMovingVehicle" data-mode="moveOnTop" data-df="0" data-dr="-1">Move left</button>
+        <button type="button" data-action="boardMovingVehicle" data-mode="moveOnTop" data-df="0" data-dr="1">Move right</button>
+        <label>Vehicle weapon ID<input type="text" data-input="rooftopWeaponId" placeholder="Weapon item ID"></label>
+        <button type="button" data-action="boardMovingVehicle" data-mode="attackWeapon">Attack weapon from top</button>
+        <label>Hazard D<input type="number" min="0" step="1" value="2" data-input="rooftopHazard"></label>
+        <label>Maneuver D<input type="number" min="0" step="1" value="0" data-input="rooftopManeuver"></label>
+        <button type="button" data-action="boardMovingVehicle" data-mode="hazardCheck">Stay-on check</button>
+      </div>
+      {{/if}}
+    </section>
+    {{/if}}
+    {{#if sundayDriversGmTools}}
+    <section class="ba-panel" data-sunday-drivers-gm>
+      <h2>Sunday Drivers GM tools</h2>
+      {{#if hiddenFootRecord}}<p>Hidden foot state: zone {{hiddenFootRecord.zone}} · {{#if hiddenFootRecord.hidden}}hidden{{else}}visible{{/if}}.</p>{{/if}}
+      <div class="ba-controls">
+        <label>Foot zone<select data-input="hiddenFootZone"><option value="open"{{#if hiddenFootZone.open}} selected{{/if}}>Open (street/sidewalk/roof)</option><option value="building"{{#if hiddenFootZone.building}} selected{{/if}}>Inside building</option><option value="park"{{#if hiddenFootZone.park}} selected{{/if}}>In park</option></select></label>
+        <button type="button" data-action="hiddenFootMovement" data-job="setZone">Set zone</button>
+        <button type="button" data-action="hiddenFootMovement" data-job="hide">Hide token</button>
+        <button type="button" data-action="hiddenFootMovement" data-job="markFired">Mark fired (reveal)</button>
+        <button type="button" data-action="hiddenFootMovement" data-job="check">Check detection</button>
+      </div>
+      <div class="ba-controls">
+        <label>Max out-of-contact turns<input type="number" min="1" max="20" step="1" value="5" data-input="fastForwardTurns"></label>
+        <button type="button" data-action="fastForwardOutOfContact">Fast-forward until first contact</button>
+      </div>
+    </section>
+    {{/if}}
     {{/if}}
     {{#if vehicle}}
     <section class="ba-panel"><h2>Encounter</h2>

@@ -123,6 +123,8 @@ for(const name of ["heliTakeoff","heliAltitude","heliSystemToggle","heliDamagePa
 for(const name of ["conformPivot","luckRoll","pursuitDebris","roadFork","tireFire"])NOT_WEAPON_USE.add(name);
 // Compendium clone bank & weight-based encumbrance controls (#27).
 for(const name of ["cloneService","setEncumbranceMode"])NOT_WEAPON_USE.add(name);
+// Compendium moving-vehicle boarding and Sunday Drivers GM tools (#27).
+for(const name of ["boardMovingVehicle","hiddenFootMovement","fastForwardOutOfContact"])NOT_WEAPON_USE.add(name);
 
 test("every dispatcher action is classified as weapon use or not",()=>{
   const services=new URL("../module/services/",import.meta.url);

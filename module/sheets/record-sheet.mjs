@@ -6,6 +6,7 @@ import {reserveItem,workingReserves,reserveCharge,reserveOrder} from "../rules/l
 import {aquaticPanel} from "../services/aquatic-gear.mjs";
 import {clonePanel} from "../services/clones.mjs";
 import {characterUsesWeightEncumbrance,characterWeightLoadout,weightSpeedPenaltyMph} from "../services/weight-encumbrance.mjs";
+import {SUNDAY_DRIVERS_PUBLICATION} from "../rules/sunday-drivers-gm.mjs";
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",throwOutGrenade:"grenade-input",pickUpGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
@@ -516,6 +517,9 @@ function recordSheet(Base) {
         bladeParry: function() {return this._command("bladeParry",{attackMargin:this._input("parryMargin",true)||0,modifier:this._input("skillModifier",true)||0});},
         cloneService: function(event,target) {const job=target.dataset.job;const cloneId=job==="grow"?"":(target.dataset.cloneId||this._input("cloneId")||"");return this._command("cloneService",{job,...(cloneId?{cloneId}:{}),monthlyAction:target.dataset.monthlyAction||this._input("cloneMonthlyAction")||"",source:this._input("cloneReviveSource")||"programmedClone",burned:this._checked("cloneBodyBurned"),damageTaken:this._input("cloneBodyDamage",true)||0,hoursSinceDeath:this._input("cloneBodyHours",true)||0,frozenWithin24h:this._checked("cloneBodyFrozen"),transportFee:this._input("cloneTransportFee",true)||0});},
         setEncumbranceMode: function(event,target) {return this._command("setEncumbranceMode",{...(target.dataset.mode?{mode:target.dataset.mode}:{}),holsters:this._input("encumbranceHolsters",true)??0,slings:this._input("encumbranceSlings",true)??0});},
+        boardMovingVehicle: function(event,target) {const mode=target.dataset.mode||this._input("movingBoardMode")||"climb";return this._command("boardMovingVehicle",{mode,targetUuid:game.user.targets.first()?.document.uuid,fromSide:this._checked("movingBoardFromSide"),modifier:this._input("movingBoardModifier",true)||0,squaresPerTurn:this._input("rooftopRate",true)||1,dForward:Number(target.dataset.df??0),dRight:Number(target.dataset.dr??0),hazard:this._input("rooftopHazard",true)||0,maneuver:this._input("rooftopManeuver",true)||0,targetItemId:this._input("rooftopWeaponId")||""});},
+        hiddenFootMovement: function(event,target) {const job=target.dataset.job||"check";return this._command("hiddenFootMovement",{job,...(job==="setZone"?{zone:this._input("hiddenFootZone")||"open"}:{})});},
+        fastForwardOutOfContact: function() {return this._command("fastForwardOutOfContact",{maxTurns:this._input("fastForwardTurns",true)||5});},
         luckRoll: function() {return this._command("luckRoll",{modifier:this._input("skillModifier",true)});},
         skillContest: function() {const vehicle=this._skillVehicle(this._input("characterSkill")),other=this._skillVehicle(this._input("contestOpponentSkill"),"contestOpponentVehicle");return this._command("skillContest",{kind:this._input("contestKind"),skill:this._input("characterSkill"),modifier:this._input("skillModifier",true),opponent:this._input("contestOpponent"),opponentSkill:this._input("contestOpponentSkill"),opponentModifier:this._input("contestOpponentModifier",true),...(vehicle?{skillVehicle:vehicle}:{}),...(other?{opponentVehicle:other}:{})});},
         injurePerson: function() {return this._command("injurePerson",{bypassArmor:this.element.querySelector('[data-input="bypassBodyArmor"]').checked,kind:this._input("personalInjuryKind")});},
@@ -2711,6 +2715,11 @@ function recordSheet(Base) {
         compendiumSkillsAllowed:document.type==="driver"&&worldPublications().has(COMPENDIUM_PUBLICATION),
         cloneServicePanel:document.type==="driver"?clonePanel(document):null,
         weightEncumbrance:document.type==="driver"&&worldPublications().has(COMPENDIUM_PUBLICATION)?(()=>{const active=characterUsesWeightEncumbrance(document.system),holsters=document.system.holsters??0,slings=document.system.slings??0;return active?{active,mode:document.system.encumbranceMode??"ge",...characterWeightLoadout(document)}:{active:false,mode:document.system.encumbranceMode??"ge",holsters,slings};})():null,
+        movingBoardingAllowed:document.type==="driver"&&state.active&&worldPublications().has(COMPENDIUM_PUBLICATION)&&document.system.onFoot!==false,
+        onVehicleRoof:document.type==="driver"&&Boolean(document.system.pedestrian?.climb?.roof&&document.system.pedestrian.climb.encounter===state.id),
+        sundayDriversGmTools:document.type==="driver"&&game.user.isGM&&state.active&&worldPublications().has(SUNDAY_DRIVERS_PUBLICATION),
+        hiddenFootRecord:document.type==="driver"&&state.active?(state.hiddenFoot??[]).find(entry=>entry.actorUuid===document.uuid)??null:null,
+        hiddenFootZone:(()=>{const z=document.type==="driver"&&state.active?(state.hiddenFoot??[]).find(entry=>entry.actorUuid===document.uuid)?.zone??"open":"open";return {open:z==="open",building:z==="building",park:z==="park"};})(),
         stealthLightingChoices:Object.entries(STEALTH_LIGHTING).map(([value,{label,modifier}])=>({value,label:`${label} (${modifier})`})),
         stealthTerrainChoices:Object.entries(STEALTH_TERRAIN).map(([value,{label,modifier}])=>({value,label:`${label} (${modifier>=0?"+":""}${modifier})`})),
         canBladeParry:document.type==="driver"&&worldPublications().has(COMPENDIUM_PUBLICATION)&&characterSkill(document.system,"blade")>=0&&hasParryBlade(document.items.contents),

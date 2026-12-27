@@ -58,6 +58,8 @@ import {fireArtillery} from "./truck-stop.mjs";
 import {dropCarriedHazard,resolveStreetScenery} from "./sunday-drivers.mjs";
 import {cloneService} from "./clones.mjs";
 import {registerWeightEncumbrance,setEncumbranceMode} from "./weight-encumbrance.mjs";
+import {boardMovingVehicle} from "./moving-boarding.mjs";
+import {hiddenFootMovement,fastForwardOutOfContact} from "./sunday-drivers-gm.mjs";
 import {registerPublicationSettings,worldPublications} from "./publications.mjs";
 import { MINE_KINDS, zoneContact, zoneEffect, layerSpared, laidClearRecord, LAID_FLUSH_INSET, spikePlate, zoneProximity, fieldLoad, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG, fieldContacts, fieldContact, withFieldContact } from "../rules/hazards.mjs";
 import { SAND_KIND, SAND_NEGATED_KINDS, trimFieldBySand, hotSmokeBlocksIr } from "../rules/sand-and-hot-smoke.mjs";
@@ -4365,6 +4367,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="resolveStreetScenery")return resolveStreetScenery(actor,payload,encounter(),user,{roll,rollReport,saveEncounter,applyHazard:async(target,hazard)=>{const st=encounter(),tok=encounterCounters(target,st)[0]??null;const heading=tok?travelHeadingOf(tokenPose(tok).pose,target.system.speed):0;await applyControl(target,hazard,2,st,heading,{token:tok});}});
   if(action==="cloneService")return cloneService(actor,payload,encounter(),user);
   if(action==="setEncumbranceMode")return setEncumbranceMode(actor,payload,encounter(),user);
+  if(action==="boardMovingVehicle")return boardMovingVehicle(actor,payload,encounter(),user,{tokenFor,tokenPose,updatePose,roll,saveEncounter,occupants});
+  if(action==="hiddenFootMovement")return hiddenFootMovement(actor,payload,encounter(),user,{tokenFor,tokenPose,saveEncounter});
+  if(action==="fastForwardOutOfContact")return fastForwardOutOfContact(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter});
   owned(actor,user);
   const state=encounter();
   if(action==="craftFitting"||action==="fireNaval"||action==="navalContact") {
