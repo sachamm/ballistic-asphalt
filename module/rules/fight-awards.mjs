@@ -124,6 +124,8 @@ export function fightAwards({kind,counts=kind==="arena",vehicles=[],people=[],at
     if(kind==="arena")general(id,row.winner?3:1,row.winner?"arenaWin":"arenaSurvive",row.winner?"Won an arena event":"Survived an arena event");
     else if(row.winner)general(id,outnumbered?2:1,outnumbered?"roadWinOutnumbered":"roadWin",outnumbered?"Won a highway duel while outnumbered":"Won a highway duel");
     if(entry.onFoot)general(id,1,"onFoot","Entered combat on foot");
+    // Compendium p. 40: each combat entered with a bow is good for 1 point toward Archery.
+    if(entry.bowCombat)point(id,"archery",1,"bowCombat","Entered combat with a bow");
   }
   for(const entry of vehicles) {
     if(!inCombat(entry.id))continue;

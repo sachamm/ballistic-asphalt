@@ -24,6 +24,8 @@ import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {fieldReachesLevel,blastLevels,levelsMeet} from "../rules/field-levels.mjs";
 import {FEET_PER_INCH} from "../rules/jumping.mjs";
 import {choice,finite} from "../rules/validation.mjs";
+import {characterSkill,skillCheck} from "../rules/characters.mjs";
+import {compendiumSkillSource,explosivesMishap} from "../rules/compendium-skills.mjs";
 import {carriedRadio,RADIO_SOURCE} from "../rules/radio-control.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
@@ -217,6 +219,19 @@ export async function emplaceExplosive(actor,payload,state,user,deps) {
   }
 
   const now=phaseStamp(state),turnKey=`${state.id}:${state.turn}`;
+  let mishap=null,explosivesNote="";
+  if(payload.explosivesCheck===true) {
+    requireAllowedSource("Explosives skill check",compendiumSkillSource("explosives"),worldPublications());
+    const level=characterSkill(actor.system,"explosives"),wounded=actor.system.health.value===2?-2:0;
+    const mod=finite(payload.explosivesModifier??0,"Explosives modifier",{min:-30,max:30,integer:true});
+    const check=skillCheck({dice:(await deps.roll("2d6")).total,level,modifier:mod+wounded});
+    if(check.success) {
+      explosivesNote=` Explosives check 2d6 ${check.dice}, total ${check.total}: success.`;
+    } else {
+      mishap=explosivesMishap((await deps.roll("2d6")).total);
+      explosivesNote=` Explosives check 2d6 ${check.dice}, total ${check.total}: failed — mishap 2d6 ${mishap.dice}: ${mishap.summary}`;
+    }
+  }
   const itemPatches=[itemPatch(item,{"system.charges.value":0,"system.ge":0})];
   if(detonator)itemPatches.push(itemPatch(detonator,{"system.charges.value":0}));
   if(wirePlan)for(const entry of wirePlan.updates)itemPatches.push(itemPatch(entry.item,{"system.charges.value":entry.left,"system.ge":entry.ge}));
@@ -245,8 +260,19 @@ export async function emplaceExplosive(actor,payload,state,user,deps) {
     position:targetPoint,
     ...(targetVehicleUuid?{targetVehicleUuid,side}:{ }),
     ...(targetItemId?{targetItemId}:{}),
+    ...(mishap&&!mishap.immediate?{mishap:mishap.code,damageMultiplier:mishap.damageMultiplier,dud:mishap.dud}:{}),
     placedAt:now
   };
+  if(mishap?.immediate) {
+    const blastReport=await detonateCharge(charge,scene,state,deps);
+    state.explosiveHistory=[...(state.explosiveHistory??[]),{...charge,mishap:mishap.code,completedAt:now}].slice(-50);
+    try {
+      await deps.saveEncounter(state);
+    } catch(error) {
+      throw Object.assign(reasonedError(error,reason=>`${actor.name}: ${item.name} detonated prematurely while setting it, but the encounter state did not save (${reason}). Do not repeat the action; the GM resolves the detonation by hand.`),{committed:true});
+    }
+    return `${actor.name}: emplacing ${item.name} on ${targetLabel}.${explosivesNote} ${blastReport}`;
+  }
   state.explosives=[...(state.explosives??[]),charge];
   try {
     await deps.saveEncounter(state);
@@ -254,7 +280,7 @@ export async function emplaceExplosive(actor,payload,state,user,deps) {
     throw Object.assign(reasonedError(error,reason=>`${actor.name}: ${item.name} was emplaced, but the encounter state did not save (${reason}). Do not repeat the action; the GM tracks this explosive by hand.`),{committed:true});
   }
   const triggerText=trigger==="radio"?"radio receiver":trigger==="timer"?`${delay}-second timer`:`wired for plunger (${wirePlan.length}" wire)`;
-  return `${actor.name}: emplaced ${item.name} on ${targetLabel}; ${triggerText}.`;
+  return `${actor.name}: emplaced ${item.name} on ${targetLabel}; ${triggerText}.${explosivesNote}`;
 }
 
 async function detonateLimpet(charge,scene,state,deps,point,coverOrigin,attachedToken,isEdge) {
@@ -405,6 +431,7 @@ async function detonatePlastique(charge,scene,state,deps,point,coverOrigin,attac
 }
 
 export async function detonateCharge(charge,scene,state,deps) {
+  if(charge.dud)return `${charge.name}: dud (failed Explosives check); fails to detonate.`;
   let point=charge.position,coverOrigin=point,attachedToken=null,isEdge=false;
   if(charge.targetVehicleUuid) {
     attachedToken=scene.tokens.contents.find(t=>t.actor?.uuid===charge.targetVehicleUuid)??null;
@@ -418,10 +445,17 @@ export async function detonateCharge(charge,scene,state,deps) {
   const planned=charge.kind===LIMPET_MINE_KIND
     ?await detonateLimpet(charge,scene,state,deps,point,coverOrigin,attachedToken,isEdge)
     :await detonatePlastique(charge,scene,state,deps,point,coverOrigin,attachedToken,isEdge);
+  const scale=Number.isFinite(charge.damageMultiplier)&&charge.damageMultiplier!==1?charge.damageMultiplier:1;
+  if(scale!==1) {
+    for(const hit of planned.hits) {
+      if(Number.isFinite(hit.amount))hit.amount=Math.floor(hit.amount*scale);
+      if(Number.isFinite(hit.controlAmount))hit.controlAmount=Math.floor(hit.controlAmount*scale);
+    }
+  }
   const queued=state.pending.length;
   state.pending.push(...planned.hits);
   noteQueued({person:charge.actor,skill:"handgunner",hand:true},state.pending.slice(queued));
-  return planned.report;
+  return scale!==1?`${planned.report} (Explosives mishap: ${scale===0.5?"half":"double"} damage applied.)`:planned.report;
 }
 
 // Trigger an emplaced wired explosive using a carried plunger (Compendium p. 47: always detonates, no roll).

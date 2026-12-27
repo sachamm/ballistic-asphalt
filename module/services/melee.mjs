@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
+import {controlsAvailable,conscious,personalImpairment} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {bladeAvailable,bladeTargetAllowed,bladeSkillModifier,bladeDamage,bladeBreaksOn,bladeReachSquares} from "../rules/personal-blades.mjs";
+import {COMPENDIUM_PUBLICATION,compendiumSkillSource,isEdgedWeapon,hasParryBlade,bladeParry} from "../rules/compendium-skills.mjs";
+import {requireAllowedSource} from "../rules/publications.mjs";
+import {worldPublications} from "./publications.mjs";
 import {martialArts,meleeAdjacent,meleeDamage} from "../rules/melee.mjs";
 import {isPike,pikeAttackProfile,pikeCollisionSpeed} from "../rules/dueltrack-weapons.mjs";
 import {personalFiringVehicles} from "../rules/personal-readiness.mjs";
@@ -117,13 +120,28 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   // Classic p. 59: a tracked target is attacked with no darkness penalty. Melee
   // is on foot only, and a light blinds vehicle occupants, so no -10 applies here.
   const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:target.actor.uuid,firerVehicleUuid:carrier?.uuid??"",targetToken:target,firer:actor});
+  const compendiumOn=worldPublications().has(COMPENDIUM_PUBLICATION);
+  const useBladeSkill=compendiumOn&&mode==="blade"&&isEdgedWeapon(held);
+  const parryRequested=payload.parry===true;
+  if(parryRequested) {
+    requireAllowedSource("Blade parry",compendiumSkillSource("blade"),worldPublications());
+    if(!person||mode!=="blade"||!isEdgedWeapon(held))throw new Error("Blade parry applies only to edged blade attacks against a person on foot.");
+    if(!conscious(target.actor.system)||!controlsAvailable(target.actor.system))throw new Error("An incapacitated defender cannot parry.");
+    if(characterSkill(target.actor.system,"blade")<0)throw new Error("The defender needs Blade skill at base level or better to parry.");
+    if(!hasParryBlade(target.actor.items.contents))throw new Error("The defender needs an available edged weapon to parry.");
+  }
   const targetLocation=riderTarget?"rider":weaponStrike?(tire!==undefined?"tire":"body"):"pedestrian";
-  const modifiers=attackModifiers({visibility:personalImpairment(actor.system).penalty+lit.night+vision.paint,range:0.25,firerSpeed:carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system),targetSpeed:person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed),target:targetLocation,size:weaponStrike&&!riderTarget?targetSizeModifier({body:target.actor.system.design.body,firerArc:side}):0,skill:mode==="blade"?bladeSkillModifier(actor.system,{includeWound:false}).total:arts.toHit,other:finite(payload.modifier??0,"Melee modifier",{min:-30,max:30})+posture.modifier-(actor.system.health.value===2?2:0)});
+  const modifiers=attackModifiers({visibility:personalImpairment(actor.system).penalty+lit.night+vision.paint,range:0.25,firerSpeed:carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system),targetSpeed:person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed),target:targetLocation,size:weaponStrike&&!riderTarget?targetSizeModifier({body:target.actor.system.design.body,firerArc:side}):0,skill:mode==="blade"?bladeSkillModifier(actor.system,{includeWound:false,useBladeSkill}).total:arts.toHit,other:finite(payload.modifier??0,"Melee modifier",{min:-30,max:30})+posture.modifier-(actor.system.health.value===2?2:0)});
   modifiers.range=0;
   const required=pikeProfile?pikeProfile.toHit:mode==="blade"?held.system.toHit:2;
   const attack=person||weaponStrike?attackResult({dice:(await roll("2d6")).total,toHit:required,modifiers}):{hit:true};
+  let parryResult=null;
+  if(attack.hit&&parryRequested) {
+    const margin=Math.max(0,(attack.total??required)-required);
+    parryResult=bladeParry({dice:(await roll("2d6")).total,level:characterSkill(target.actor.system,"blade"),attackMargin:margin,wounded:target.actor.system.health.value===2});
+  }
   let amount=0,result;
-  if(attack.hit) {
+  if(attack.hit&&!parryResult?.parried) {
     const spikes=Boolean((person||riderTarget)&&!mountedCharge&&actor.system.bodyArmor.value>0&&actor.items.get(actor.system.wornArmor)?.system.armorSpikes);
     if(pikeProfile&&pikeProfile.mode!=="standard"&&/^\d+d6$/.test(pikeProfile.damage)) {
       result=await roll(pikeProfile.damage);
@@ -158,5 +176,6 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
     catch(error){const text=reason=>`${actor.name}: the melee attack is used, but its damage was not queued (${reason}). Do not attack again for it; the GM applies ${amount} damage to ${riderTarget?riderTarget.name:target.name??target.actor.name}${person||riderTarget?"":tire!==undefined?` (tire ${tire+1})`:` (${side})`} by hand.`;throw Object.assign(reasonedError(error,text),{committed:true});}
   }
   const pikeNote=pikeProfile?.mode==="setCharge"?" (pike set vs. charge)":pikeProfile?.mode==="charge"?` (mounted pike charge at ${pikeProfile.collisionSpeed} mph)`:"";
-  return `${actor.name} → ${riderTarget?`${riderTarget.name} (rider, ${target.name??target.actor.name})`:target.name??target.actor.name}${pikeNote}: ${person||weaponStrike?`${weaponStrike&&!riderTarget?(tire!==undefined?`tire ${tire+1}, `:`${side} armor, `):""}melee 2d6 ${attack.dice}, total ${attack.total} vs ${required}; ${attack.hit?"hit":"miss"}; modifiers ${JSON.stringify(modifiers)}`:"automatic improvised strike"}; ${result?`damage ${pikeProfile&&/^\d+d6$/.test(pikeProfile.damage)?`${pikeProfile.damage} [${result.dice.join(", ")}] = ${result.total}`:`die ${result.total}`}; `:""}${amount} damage queued for phase end${mountedCharge?"":`; ${previous.count+1}/${arts.attacks} melee attacks used`}.${jammed?` ${held.name} broke on a to-hit roll of ${attack.dice}.`:pikeSnapped?` ${held.name} broke at ${pikeProfile.collisionSpeed} mph collision speed.`:!person&&!weaponStrike&&held?` ${held.name} is now usable only as a club.`:""}`;
+  const parryNote=parryResult?` Parry 2d6 ${parryResult.dice} (margin -${parryResult.attackMargin}), total ${parryResult.total}: ${parryResult.parried?"parried!":"failed"}.`:"";
+  return `${actor.name} → ${riderTarget?`${riderTarget.name} (rider, ${target.name??target.actor.name})`:target.name??target.actor.name}${pikeNote}: ${person||weaponStrike?`${weaponStrike&&!riderTarget?(tire!==undefined?`tire ${tire+1}, `:`${side} armor, `):""}melee 2d6 ${attack.dice}, total ${attack.total} vs ${required}; ${attack.hit?"hit":"miss"}; modifiers ${JSON.stringify(modifiers)}`:"automatic improvised strike"};${parryNote} ${result?`damage ${pikeProfile&&/^\d+d6$/.test(pikeProfile.damage)?`${pikeProfile.damage} [${result.dice.join(", ")}] = ${result.total}`:`die ${result.total}`}; `:""}${amount} damage queued for phase end${mountedCharge?"":`; ${previous.count+1}/${arts.attacks} melee attacks used`}.${jammed?` ${held.name} broke on a to-hit roll of ${attack.dice}.`:pikeSnapped?` ${held.name} broke at ${pikeProfile.collisionSpeed} mph collision speed.`:!person&&!weaponStrike&&held?` ${held.name} is now usable only as a club.`:""}`;
 }

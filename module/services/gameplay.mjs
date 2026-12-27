@@ -84,6 +84,7 @@ import {RIG_ACTIONS,carriedByActor,coupledFlatbedSpillCheck,finishRampOperations
 import {rigTowInit} from "./rig-tow.mjs";
 import {resizeVehicleCounters} from "./counters.mjs";
 import {characterSkill,vehicleGunnery} from "../rules/characters.mjs";
+import {COMPENDIUM_PUBLICATION,acrobaticsDefenseModifier} from "../rules/compendium-skills.mjs";
 import {WATER_DROPPED_WEAPONS,waterDroppedWeaponEffect,deepWaterDropRefusal,waterPortFlooded,WATER_PORT_DAMAGE,offroadRollDamage} from "../rules/terrain.mjs";
 import {SURFACES,BANKS,roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect,offroadTireWear,weatherDifficulty} from "../rules/conditions.mjs";
 import {SLICK_SOURCE,slickDamage,slickFieldHazard,slickSlip} from "../rules/racing-slicks.mjs";
@@ -4231,7 +4232,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="maneuverHangGlider")return maneuverHangGlider(actor,payload,encounter(),user,{roll,scene:encounterScene(encounter())});
   if(action==="gliderTurbulence")return gliderTurbulence(actor,payload,encounter(),user,{roll});
   if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll,{onPftExplode:layDirectPftExplosionSmoke});
-  if(["startingSkills","recordCampaign","improveSkill","skillCheck","skillContest","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose})});
+  if(["startingSkills","recordCampaign","improveSkill","skillCheck","skillContest","bladeParry","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose})});
   if(action==="dropCarriedHazard")return dropCarriedHazard(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,rollReport});
   if(action==="resolveStreetScenery")return resolveStreetScenery(actor,payload,encounter(),user,{roll,rollReport,saveEncounter,applyHazard:async(target,hazard)=>{const st=encounter(),tok=encounterCounters(target,st)[0]??null;const heading=tok?travelHeadingOf(tokenPose(tok).pose,target.system.speed):0;await applyControl(target,hazard,2,st,heading,{token:tok});}});
   owned(actor,user);
@@ -5939,6 +5940,9 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   // Compendium p. 86: -6 to hit climbing ejection seat; -2 to hit descending parachutist.
   const escapeMod=pedestrian?escapeTargetModifier(targetActor?.system,state):0;
   if(escapeMod)modifiers.escapeFlight=escapeMod;
+  // Compendium p. 40: subtract half of target's Acrobatics skill (round down) when fired on.
+  const acroMod=pedestrian&&worldPublications().has(COMPENDIUM_PUBLICATION)&&conscious(targetActor?.system)?acrobaticsDefenseModifier(characterSkill(targetActor.system,"acrobatics")):0;
+  if(acroMod)modifiers.acrobatics=acroMod;
   // Everything the dice and damage routing read is taken here, so the key holds it.
   const sidecarSplit=!targetingSidecar&&!rider&&targetIsCycle&&Boolean(target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached)&&tire===undefined&&!partTarget&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first));
   // A burst's point and the bystanders it reaches, as planned: the key compares them.

@@ -62,6 +62,8 @@ import {makesFlameSmoke} from "../rules/flame-smoke.mjs";
 import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 import {isAvCrossbow,avCrossbowRangeModifier} from "../rules/dueltrack-weapons.mjs";
+import {characterSkill} from "../rules/characters.mjs";
+import {COMPENDIUM_PUBLICATION,acrobaticsDefenseModifier,archerySkillModifier} from "../rules/compendium-skills.mjs";
 
 const replace = value => new foundry.data.operators.ForcedReplacement(value);
 const facing = (source, target) => {
@@ -486,12 +488,13 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       // Classic p. 59: a tracked target takes no darkness penalty; a tripod gunner
       // inside a blinded vehicle fires at -10. Blinding reaches vehicle occupants only.
       const lit = searchlightConditions(state, {night: vision.night, targetActorUuid: target.actor.uuid, firerVehicleUuid: carrier?.uuid ?? "", targetToken: target, firer: actor});
+      const compendiumOn = worldPublications().has(COMPENDIUM_PUBLICATION);
       const modifiers = attackModifiers({
         range: distance,
         firerSpeed: speed,
         targetSpeed,
         effectiveSpeed: relative,
-        skill: aimed ? tripodGunnery(actor.system) : 0,
+        skill: aimed ? (compendiumOn && isAvCrossbow(data) ? archerySkillModifier(actor.system).total : tripodGunnery(actor.system)) : 0,
         maneuver: local.maneuver ?? 0,
         hazard: hazardInPhase(local),
         sustained,
@@ -501,6 +504,9 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
         visibility: sightPenalty(actor.system, lit.blinded) + lit.night + vision.paint - cloudMeasures,
         other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!person && !roofPerson(part) && part !== "pintle" && part !== "turret" ? (long ? long.modifier : inArc(second, first, side) ? 0 : -2) : 0) + (projectedSpikes ? -4 : 0)
       });
+      // Compendium p. 40: subtract half of target's Acrobatics skill (round down) when fired on.
+      const acroMod = compendiumOn && person && conscious(target.actor.system) ? acrobaticsDefenseModifier(characterSkill(target.actor.system, "acrobatics")) : 0;
+      if (acroMod) modifiers.acrobatics = acroMod;
       if(turretAimed===SIDECAR_TURRET)modifiers.location=-3;
       if (isAvCrossbow(data)) modifiers.range = avCrossbowRangeModifier(distance);
       if (vegetation?.rangeModifier !== null && vegetation?.rangeModifier !== undefined) modifiers.range = vegetation.rangeModifier;

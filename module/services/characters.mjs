@@ -4,6 +4,7 @@ import {RACING_SOURCE,raceAward} from "../rules/racing.mjs";
 import {conscious,controlsAvailable} from "../rules/personal-effects.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {SKILLS,characterSkill,requireUsableSkill,startingSkills,advancementPlan,skillCheck,skillContest,VEHICLE_SKILLS,CONTEST_KINDS,climbingTask,climbGradeText,campaignTransaction} from "../rules/characters.mjs";
+import {COMPENDIUM_PUBLICATION,compendiumSkillSource,acrobaticsStuntFailure,bladeParry,hasParryBlade,bodybuildingBenefits,explosivesMishap,stealthCheckTerms} from "../rules/compendium-skills.mjs";
 import {resting} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {medicalEquipmentBonus} from "../rules/personal-tools.mjs";
@@ -12,6 +13,7 @@ import {fundsBalance,withoutFunds} from "../rules/funds-ledger.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
 import {confirmedKills} from "../rules/fight-record.mjs";
 import {worldPublications} from "./publications.mjs";
+import {injurePerson} from "./medical.mjs";
 const settle=value=>Math.round(value*1e6)/1e6;
 
 // The readiness every skill check needs, for one character.
@@ -70,9 +72,32 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
     if(graded&&skill!=="climbing")throw new Error("A climbing task applies only to Climbing checks.");
     const task=skill==="climbing"?climbTask(actor,taskKey,user,gradeAt):null;
     const car=vehicleTerms(actor,skill,payload.skillVehicle,state,user);
+    const stealth=skill==="stealth"?stealthCheckTerms({onFoot:actor.system.onFoot!==false,underObservation:payload.underObservation===true,lighting:payload.stealthLighting??"poor",terrain:payload.stealthTerrain??"standard",camouflage:payload.stealthCamouflage===true}):null;
     const {level,equipmentBonus,adjustment}=checkTerms(actor,skill);
-    const result=skillCheck({dice:(await roll("2d6")).total,level,modifier:modifier+(task?.modifier??0)+car.modifier+adjustment});
-    return `${actor.name}, ${SKILLS[skill]}${task?` (${task.text})`:car.text}: ${checkText(result,modifier,equipmentBonus)}; ${result.success?"success":"failure"}.`;
+    const result=skillCheck({dice:(await roll("2d6")).total,level,modifier:modifier+(task?.modifier??0)+car.modifier+(stealth?.total??0)+adjustment});
+    const context=task?` (${task.text})`:stealth?` (${stealth.lighting.label} ${stealth.lighting.modifier}, ${stealth.terrain.label} ${stealth.terrain.modifier>=0?"+":""}${stealth.terrain.modifier}${stealth.camouflage?`, camouflage +${stealth.camouflage}`:""})`:car.text;
+    let extra="";
+    if(skill==="acrobatics"&&!result.success&&(7-result.total)>=5) {
+      const stunt=acrobaticsStuntFailure({total:result.total,success:false,damageDie:(await roll("1d6")).total});
+      const injuryReport=stunt.damage>0?await injurePerson(actor,stunt.damage,state,{physicalImpact:true,cause:"acrobatics stunt failure"}):"0 injury";
+      extra=` Missed by ${stunt.missedBy}: stunt fall 1d6-4 [${stunt.damageDie}] = ${stunt.damage} damage (${injuryReport}).`;
+    } else if(skill==="explosives"&&!result.success) {
+      const mishap=explosivesMishap((await roll("2d6")).total);
+      extra=` Explosives mishap 2d6 ${mishap.dice}: ${mishap.summary}`;
+    }
+    return `${actor.name}, ${SKILLS[skill]}${context}: ${checkText(result,modifier,equipmentBonus)}; ${result.success?"success":"failure"}.${extra}`;
+  }
+  if(action==="bladeParry") {
+    requireAllowedSource("Blade parry",compendiumSkillSource("blade"),worldPublications());
+    checkReady(actor,"blade",state);
+    if(actor.system.onFoot===false)throw new Error("Parry blade attacks while on foot.");
+    const level=characterSkill(actor.system,"blade");
+    if(level<0)throw new Error("Blade skill at base level or better is required to parry.");
+    if(!hasParryBlade(actor.items.contents))throw new Error("Hold an available edged weapon to parry a blade attack.");
+    const attackMargin=finite(payload.attackMargin??0,"Attacker to-hit margin",{min:0,integer:true});
+    const modifier=finite(payload.modifier??0,"Parry modifier",{integer:true});
+    const result=bladeParry({dice:(await roll("2d6")).total,level,attackMargin,wounded:actor.system.health.value===2,modifier});
+    return `${actor.name}, Blade parry (attack margin -${attackMargin}): 2d6 ${result.dice}, total ${result.total}; ${result.parried?"parried":"failed to parry"}.`;
   }
   if(action==="skillContest") {
     // Classic p. 39: the referee calls a contest between two characters and
@@ -102,6 +127,15 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
     const update={};
     for(const key of ["driving","gunnery","mechanic"])update[`system.${key}`]=plan.levels[key];
     campaign.skills=Object.entries(plan.levels).filter(([key])=>!["driving","gunnery","mechanic"].includes(key)).map(([key,level])=>({key,level}));
+    const bbLevel=plan.levels.bodybuilding??-1;
+    if(bbLevel>=0) {
+      const bb=bodybuildingBenefits(bbLevel);
+      if(bb.maxDP>actor.system.health.max) {
+        const gain=bb.maxDP-actor.system.health.max;
+        update["system.health.max"]=bb.maxDP;
+        if(actor.system.health.value>0)update["system.health.value"]=actor.system.health.value+gain;
+      }
+    }
     campaign.log.push({action,pointsSpent:plan.spent,note:"Starting skill allocation",levels:plan.levels});
     update["system.campaign"]=campaign;
     await actor.update(update);
@@ -160,7 +194,17 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
   const update={"system.campaign":campaign};
   if(["driving","gunnery","mechanic"].includes(key))update[`system.${key}`]=plan.level;
   else {const existing=campaign.skills.find(entry=>entry.key===key);if(existing)existing.level=plan.level;else campaign.skills.push({key,level:plan.level});}
+  let bbNote="";
+  if(key==="bodybuilding") {
+    const bb=bodybuildingBenefits(plan.level);
+    if(bb.maxDP>actor.system.health.max) {
+      const gain=bb.maxDP-actor.system.health.max;
+      update["system.health.max"]=bb.maxDP;
+      if(actor.system.health.value>0)update["system.health.value"]=actor.system.health.value+gain;
+    }
+    bbNote=`; max DP ${bb.maxDP}, body weight ${bb.bodyWeightLbs} lb, +${bb.extraCarryLbs} lb carry`;
+  }
   campaign.log.push({action,skill:key,...plan});
   await applyFundsTransaction(actor,{delta:settle(plan.funds-balance),kind:"skillAdvancement",label:key,insufficient:`Learning this skill requires $${plan.cost}.`},update);
-  return `${actor.name}: ${SKILLS[key]} improved to ${plan.level}; ${plan.pointsSpent} points, ${plan.monthsUsed} training months.`;
+  return `${actor.name}: ${SKILLS[key]} improved to ${plan.level}; ${plan.pointsSpent} points, ${plan.monthsUsed} training months${bbNote}.`;
 }

@@ -119,6 +119,7 @@ import {linkCommandHelp,legacyLinkAvailabilityContext} from "./link-availability
 import {isMixedLink} from "../rules/link-validation.mjs";
 import {skillVehicleOptions} from "../services/vehicle-skill.mjs";
 import {SKILLS,VEHICLE_SKILLS,CLIMBING_TASKS,CONTEST_KINDS,characterSkill,offeredSkills,usableSkills,skillSource} from "../rules/characters.mjs";
+import {COMPENDIUM_PUBLICATION,STEALTH_LIGHTING,STEALTH_TERRAIN,acrobaticsDefenseModifier,acrobaticsJumpBonus,bodybuildingBenefits,hasParryBlade} from "../rules/compendium-skills.mjs";
 import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
 import {FIRING_WEATHER} from "../rules/shot-conditions.mjs";
 import {installedLights} from "../services/searchlights.mjs";
@@ -496,7 +497,8 @@ function recordSheet(Base) {
         adjustServiceFunds: function() {return this._command("adjustServiceFunds",{amount:this._input("serviceFundsAmount",true),note:this._input("serviceFundsNote")});},
         improveSkill: function() {return this._command("improveSkill",{skill:this._input("characterSkill")});},
         startingSkills: function() {return this._command("startingSkills",{allocations:Object.fromEntries([...this.element.querySelectorAll('[data-starting-skill]')].map(input=>[input.dataset.startingSkill,Number(input.value)]))});},
-        skillCheck: function() {const skill=this._input("characterSkill"),task=skill==="climbing"&&game.user.isGM?this._input("climbingTask"):"",vehicle=this._skillVehicle(skill);return this._command("skillCheck",{skill,...(vehicle?{skillVehicle:vehicle}:{}),modifier:this._input("skillModifier",true),...(task?{climbingTask:task}:{})});},
+        skillCheck: function() {const skill=this._input("characterSkill"),task=skill==="climbing"&&game.user.isGM?this._input("climbingTask"):"",vehicle=this._skillVehicle(skill),stealth=skill==="stealth"?{stealthLighting:this._input("stealthLighting")||"poor",stealthTerrain:this._input("stealthTerrain")||"standard",stealthCamouflage:this._checked("stealthCamouflage"),underObservation:this._checked("stealthObserved")}:{};return this._command("skillCheck",{skill,...(vehicle?{skillVehicle:vehicle}:{}),modifier:this._input("skillModifier",true),...(task?{climbingTask:task}:{}),...stealth});},
+        bladeParry: function() {return this._command("bladeParry",{attackMargin:this._input("parryMargin",true)||0,modifier:this._input("skillModifier",true)||0});},
         skillContest: function() {const vehicle=this._skillVehicle(this._input("characterSkill")),other=this._skillVehicle(this._input("contestOpponentSkill"),"contestOpponentVehicle");return this._command("skillContest",{kind:this._input("contestKind"),skill:this._input("characterSkill"),modifier:this._input("skillModifier",true),opponent:this._input("contestOpponent"),opponentSkill:this._input("contestOpponentSkill"),opponentModifier:this._input("contestOpponentModifier",true),...(vehicle?{skillVehicle:vehicle}:{}),...(other?{opponentVehicle:other}:{})});},
         injurePerson: function() {return this._command("injurePerson",{bypassArmor:this.element.querySelector('[data-input="bypassBodyArmor"]').checked,kind:this._input("personalInjuryKind")});},
         firstAid: function() {return this._command("firstAid",{person:this._input("medicalHelper"),inContact:this.element.querySelector('[data-input="medicalContact"]').checked});},
@@ -540,7 +542,7 @@ function recordSheet(Base) {
         personalCover: function() {return this._command("personalCover",{cover:this._input("personalCover")});},
         meleeAttack: function() {
           const targetKind=this._input("meleeTarget"),pikeMode=this._input("meleePikeMode"),speedRaw=String(this._input("meleeCollisionSpeed")??"").trim();
-          return this._command("meleeAttack",{targetUuid:game.user.targets.first()?.document.uuid,mode:this._input("meleeMode"),itemId:this._input("meleeWeapon"),...(targetKind==="tire"?{tire:this._input("meleeTire",true)-1}:targetKind==="rider"?{targetType:"rider"}:{}),...(pikeMode&&pikeMode!=="standard"?{pikeMode}:{}),...(speedRaw!==""?{collisionSpeed:this._input("meleeCollisionSpeed",true)}:{}),modifier:this._input("meleeModifier",true),objectAvailable:this.element.querySelector('[data-input="meleeObjectAvailable"]')?.checked});
+          return this._command("meleeAttack",{targetUuid:game.user.targets.first()?.document.uuid,mode:this._input("meleeMode"),itemId:this._input("meleeWeapon"),...(targetKind==="tire"?{tire:this._input("meleeTire",true)-1}:targetKind==="rider"?{targetType:"rider"}:{}),...(pikeMode&&pikeMode!=="standard"?{pikeMode}:{}),...(speedRaw!==""?{collisionSpeed:this._input("meleeCollisionSpeed",true)}:{}),modifier:this._input("meleeModifier",true),objectAvailable:this.element.querySelector('[data-input="meleeObjectAvailable"]')?.checked,parry:this.element.querySelector('[data-input="meleeBladeParry"]')?.checked});
         },
         setupPersonal: function() {return this._command("setupPersonal",{preset:this._input("personalPreset"),initialMode:this._input("personalInitialMode"),grenadeDelay:this._input("grenadeDelay",true),impactFuse:this.element.querySelector('[data-input="grenadeImpactFuse"]')?.checked,radioTrigger:this.element.querySelector('[data-input="grenadeRadioTrigger"]')?.checked});},
         buyPersonal: function() {return this._command("buyPersonal",{preset:this._input("personalPreset"),initialMode:this._input("personalInitialMode"),grenadeDelay:this._input("grenadeDelay",true),impactFuse:this.element.querySelector('[data-input="grenadeImpactFuse"]')?.checked,radioTrigger:this.element.querySelector('[data-input="grenadeRadioTrigger"]')?.checked});},
@@ -583,6 +585,7 @@ function recordSheet(Base) {
           return this._command("emplaceExplosive",{
             itemId:target.dataset.itemId,
             trigger,
+            ...(this._checked("explosivesSkillCheck")?{explosivesCheck:true}:{}),
             ...(trigger==="timer"?{delay:this._input("explosiveDelay",true)||1}:{wireLength:this._input("explosiveWireLength",true)||20}),
             ...(onVehicle?{targetVehicleUuid:targeted.uuid,side:this._input("explosiveFacing")||"front",...(weaponId?{targetItemId:weaponId}:{})}:{...(Number.isFinite(rawX)?{x:rawX}:{}),...(Number.isFinite(rawY)?{y:rawY}:{})})
           });
@@ -2631,6 +2634,11 @@ function recordSheet(Base) {
         ...(document.type==="driver"&&game.user.isGM?{contestVehicles:game.actors.filter(actor=>actor.type==="driver"&&actor.id!==document.id&&conscious(actor.system)).flatMap(actor=>skillVehicleOptions(actor,state).map(option=>({...option,driver:actor.name})))}:{}),
         skillVehicles:document.type==="driver"?skillVehicleOptions(document,state):[],
         climbingTasks:document.type==="driver"?Object.entries(CLIMBING_TASKS).map(([value,{label,modifier}])=>({value,label,modifier})):[],
+        compendiumSkillsAllowed:document.type==="driver"&&worldPublications().has(COMPENDIUM_PUBLICATION),
+        stealthLightingChoices:Object.entries(STEALTH_LIGHTING).map(([value,{label,modifier}])=>({value,label:`${label} (${modifier})`})),
+        stealthTerrainChoices:Object.entries(STEALTH_TERRAIN).map(([value,{label,modifier}])=>({value,label:`${label} (${modifier>=0?"+":""}${modifier})`})),
+        canBladeParry:document.type==="driver"&&worldPublications().has(COMPENDIUM_PUBLICATION)&&characterSkill(document.system,"blade")>=0&&hasParryBlade(document.items.contents),
+        compendiumSkillSummary:document.type==="driver"&&worldPublications().has(COMPENDIUM_PUBLICATION)?(()=>{const parts=[],acro=characterSkill(document.system,"acrobatics"),bb=characterSkill(document.system,"bodybuilding");if(acro>=0)parts.push(`Acrobatics +${acro}: ${acrobaticsDefenseModifier(acro)} enemy to-hit, +${acrobaticsJumpBonus(acro)}" jump, +${acro} boarding`);if(bb>=0){const b=bodybuildingBenefits(bb);parts.push(`Bodybuilding +${bb}: ${b.maxDP} max DP, ${b.bodyWeightLbs} lb body weight, +${b.extraCarryLbs} lb carry`);}return parts.join(" · ");})():"",
         characterSkills:document.type==="driver"?usableSkills(document.system,worldPublications()).map(value=>[value,skillLabel(value)]).map(([value,label])=>({value,label:`${label}: ${characterSkill(document.system,value)<0?"untrained":characterSkill(document.system,value)}`})):[],
         phaseLabel:active?`Turn ${state.turn} · Phase ${state.phase} · ${document.type==="driver"?pedestrianAllowance(document.system,state):movementSchedule(document.system.speed)[state.phase-1]}″ allowance`:"Between encounters",
         spent:active?(document.type==="driver"?pedestrianSpent(document.system,state):document.system.turnState.phase===phaseKey(state)?document.system.turnState.spent??0:0):0,

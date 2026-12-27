@@ -2,6 +2,21 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Compendium combat and physical skills (Compendium 2e 1990, pp. 40–42; `#27`):
+  gated behind `compendium-2e-1990`, adding `Acrobatics` (extra jump reach,
+  enemy to-hit penalty `−⌊level/2⌋`, moving-vehicle boarding bonus, and `1d6−4`
+  stunt injury when missing by 5+), `Archery` (to-hit bonus on bows/crossbows
+  and +1 Archery point per bow combat), `Blade` (edged-weapon to-hit bonus,
+  Compendium sword preset at $75 / 3 lb / 2 GE / 7+ / `1d6−3`, and blade parry
+  rolls subtracting the attacker's margin), `Bodybuilding` (repeating 3-level
+  cycle for +25 lb carry, +1 max DP, and +25 lb body weight updating character
+  `health.max`), `Explosives` (2d6 mishap table on failed checks and optional
+  emplacement checks), `Stealth` (on-foot, not under direct observation, with
+  lighting/terrain/camouflage modifiers), and full `Swimming` rules (speed by
+  skill, water clothing GE, encumbrance penalties/sinking, 90° turn limit,
+  deep-water swimming movement, and underwater breath-holding timer alongside
+  existing life-jacket and diving-tank checks).
+
 - Enabled ten-wheel trucks, drag racers, car trailers, tractors and semitrailers,
   boats and personal watercraft, hovercraft, and helicopters (#28, #186).
   Buses and trucks now use Trucker. Driving reduces the untrained penalty.

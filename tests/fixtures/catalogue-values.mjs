@@ -510,6 +510,7 @@ export const VEHICLE_ENTRIES=[
 
 // [cost, GE, DP] and for a weapon also [to hit, damage, shots loaded, price of a shot].
 export const PERSONAL_ENTRIES=[
+  {publication:"compendium-2e-1990",page:40,rows:{compendiumSword:[75,2,1,7,"1d6-3",0,0]}},
   {publication:"compendium-2e-1990",page:89,rows:{ignitionTransmitter:[400,0.5,1]}},
   {publication:"catalog-2035-1985",page:33,rows:{
     tripodBattery:[1000,3,2]
