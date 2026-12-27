@@ -6,6 +6,7 @@ import {choice, clamp, die, finite, nonnegative} from "./validation.mjs";
 import {normalizeAngle} from "./geometry.mjs";
 import {crashModifier} from "./handling.mjs";
 import {metalFactors} from "./metal-finish.mjs";
+import {ARMOR as ARMOR_FACTORS} from "./armor-types.mjs";
 import {GAS_ENGINES, gasEngine, isCarEngine} from "./gasoline.mjs";
 import {HELICOPTER_PLANTS, HELI_BATTERY_UNITS, isHelicopterPlant} from "./helicopters.mjs";
 import {SLOPE_ARMOR_COST, STREAMLINE_COST, shapedSpaces, streamlinedTopSpeed} from "./body-options.mjs";
@@ -179,14 +180,6 @@ export function boatArmorPlaces(body, {top = "none", deck = false} = {}) {
   if (deck || body === "cruiser" || yacht) places.push("deck", ...(yacht ? ["deckBack"] : []));
   return places;
 }
-
-// Armor factors (plastic variants).
-const ARMOR_FACTORS = rows({
-  plastic: [1, 1],
-  fireproof: [2, 1],
-  reflective: [1.1, 1.1],
-  reflectiveFireproof: [2.5, 1.1]
-});
 
 // Propeller tiers (p. 66): [cost, weight, dp, minCount, maxCount].
 export const PROPELLER_TIERS = rows({

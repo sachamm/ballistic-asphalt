@@ -9,7 +9,9 @@ import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
 import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight} from "./tire-chains.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal} from "./overdrive.mjs";
-import {ARMOR,BODIES,designBody,FACINGS,PLANTS,TIRES,wheelProfile,PLASTIC_CORE,tireOptionRefusal,originalConstruction} from "./construction.mjs";
+import {BODIES,designBody,FACINGS,PLANTS,TIRES,wheelProfile,PLASTIC_CORE,tireOptionRefusal,originalConstruction} from "./construction.mjs";
+import {ARMOR} from "./armor-types.mjs";
+import {COAT_KIND,coatBuild} from "./radar-hiding.mjs";
 import {FRONT_SLICK_REFUSAL,dragsterEnginePosition,isDragRacer,isDragster,isSmallWheel} from "./drag-racing.mjs";
 import {FLATBED_BOX_ARMOR,isCarTrailer,isFlatbedTrailer,isMiniTrailer,trailerArmorPlaces,trailerTurretCapacity} from "./car-trailers.mjs";
 import {SEMI_FLATBED_BOX_ARMOR,TRACTOR_NEEDS_BIG_PLANT,isSemiFlatbed,isSemiTrailer,isTractorBody,isTractorPlant,semiArmorPlaces,semiTurretCapacity} from "./big-rigs.mjs";
@@ -253,7 +255,7 @@ function baseAccessoryKey(item,design) {
   if(kind==="fakeTurret")return JSON.stringify([kind,data.mount??"turret"]);
   if(kind==="fakeWeapon")return JSON.stringify([kind,data.portClass,data.mount??"front"]);
   // Match spike sets by end and cargo doors by side when checking the original fittings.
-  if(kind==="bumperSpikes"||kind==="cargoDoor")return JSON.stringify([kind,data.mount??"front"]);
+  if(kind==="bumperSpikes"||kind==="cargoDoor"||kind===COAT_KIND)return JSON.stringify([kind,data.mount??"front"]);
   // A universal marker is appended only when set, so recorded ordinary-turret keys stay stable.
   if(rocketPlatform(data))return JSON.stringify([kind,data.capacity??0,"rocketPlatform",...(data.universal?["universal"]:[])]);
   if(kind==="turret")return JSON.stringify(data.universal?[kind,data.capacity??0,Boolean(data.popUp),"universal"]:[kind,data.capacity??0,Boolean(data.popUp)]);
@@ -602,6 +604,10 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     const refusal=transmissionRefusal({family:small?(cycle?"cycle":"trike"):"car",chassis:design.chassis||"standard",plant:design.plant});
     if(refusal)throw new Error(refusal);
     base=roundCurrency(transmissionCost(designBody(design)[0]*(design.lightFrame?LIGHT_FRAME_COST:1),{light:-0.2,standard:0,heavy:0.5,extraHeavy:1}[design.chassis||"standard"]));
+  } else if(kind===COAT_KIND) {
+    const coat=coatBuild(body,data.mount??"front",{cost:armorCost,weight:armorWeight});
+    base=roundCurrency(coat.cost);
+    weight=roundCurrency(coat.weight);
   } else if(kind==="bodyBlades") {
     if(cycle)throw new Error("Cycles use cycle blades rather than body blades.");
     base=roundCurrency(3*armorCost*ARMOR.plastic[0]);

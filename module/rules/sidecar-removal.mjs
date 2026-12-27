@@ -10,7 +10,7 @@ import {LINK_KINDS} from "./equipment.mjs";
 import {tireUnitProfile} from "./purchases.mjs";
 import {choice} from "./validation.mjs";
 import {metalFactors,metalFinish} from "./metal-finish.mjs";
-import {ARMOR} from "./construction.mjs";
+import {ARMOR} from "./armor-types.mjs";
 
 const FACINGS=["front","rear","left","right","top","underbody"];
 // The refusal for anything done to a stored sidecar whose removal is not finished.

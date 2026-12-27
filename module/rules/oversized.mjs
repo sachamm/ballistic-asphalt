@@ -11,6 +11,7 @@
 //   of 30 or 40 feet is armored in ten places (p. 64; module/rules/armor-locations.mjs).
 import {finite,choice} from "./validation.mjs";
 import {metalFactors} from "./metal-finish.mjs";
+import {ARMOR as ARMOR_FACTORS} from "./armor-types.mjs";
 import {BASE_FACINGS,BED_FACINGS,bodyFacings,isBedFacing} from "./armor-locations.mjs";
 import {TRUCK_GAS_ENGINES,TRUCK_STEPS,TRUCK_TURBO_STEPS,gasEngine,isTruckEngine} from "./gasoline.mjs";
 import {isTractorBody,isSemiTrailer} from "./big-rigs.mjs";
@@ -74,8 +75,6 @@ export const TIPPER_WEAPON_SPACES=5;
 export const BUS_BODIES=rows({minibus:[4000,3000,12000,35,32,14],bus30:[5000,4000,16000,45,35,17],bus40:[7000,5500,21000,60,40,18]});
 // Chassis (pp. 60, 62): [share of the body price added, share of the loaded weight added].
 export const OVERSIZED_CHASSIS=rows({standard:[0,0],heavy:[0.5,0.1],extraHeavy:[1,0.2]});
-// Plastic armor types and their price and weight factors, as on any vehicle.
-const ARMOR_FACTORS=rows({plastic:[1,1],fireproof:[2,1],reflective:[1.1,1.1],reflectiveFireproof:[2.5,1.1]});
 // Each person in the crew takes two spaces and 150 lb; each bus passenger, with luggage and aisle, two spaces and
 // 200 lb (pp. 62, 64). Luxury bus seating (Truck Stop sec. 3) takes 3 spaces, 200 lb and $500 per passenger.
 export const CREW_SPACES=2;

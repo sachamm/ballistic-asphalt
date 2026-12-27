@@ -200,7 +200,8 @@ import {takeMagazineFromBox} from "./ammo-box.mjs";
 import {targetCarrier,damageCarrier,configureCarrier} from "./car-top-carrier.mjs";
 import {insideCargo,cargoSpacesOf} from "../rules/cargo-racks.mjs";
 import {incomingFire,respondingGunners} from "../rules/gunner-response.mjs";
-import {connectRadar,scanRadar} from "./radar.mjs";
+import {connectRadar,scanRadar,radarHiding,radarSearch,settleRadarContacts} from "./radar.mjs";
+import {contactKey as radarContactKey,recordContact as recordRadarContact} from "../rules/radar-hiding.mjs";
 import {detectorOnline,radarResponses} from "../rules/radar.mjs";
 import {connectGunnerResponse,endGunnerOrder,linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
 import {autopilotRefusal,checkProgramSpeed,pilotDriving,pilotPenalty,routeProgram,PILOT_SOFTWARE,PILOT_SOURCE} from "../rules/autopilot.mjs";
@@ -260,6 +261,9 @@ import {CYCLE_PUSH_SPEED,cyclePushTarget,SIDECAR_FRAMES,isCycleBody,isTrikeBody,
 import {advanceSidecars,removeSidecars} from "./loose-sidecar.mjs";
 import {WIND_SHELL_SOURCE} from "../rules/wind-shell.mjs";
 import {finishWindShell,interceptWindShell,slowAfterShellLoss} from "./wind-shell.mjs";
+import {interceptCoat} from "./radar-coat.mjs";
+import {coatOn,workingCoats} from "../rules/radar-hiding.mjs";
+import {RADAR_PROOF_SOURCE,radarProofType} from "../rules/armor-types.mjs";
 import {damageSidecar,sidecarAttached,damageCycleWeaponHit,rollCycleSide,targetRider,jettisonSidecarAction,cycleBladePassAction} from "./cycles-trikes.mjs";
 import {personalEquipment} from "./personal-equipment.mjs";
 import {personalAttack} from "./personal-combat.mjs";
@@ -2589,7 +2593,10 @@ function hitInputs(actor,hit,state) {
   // Weapons on an open bed sit inside its armored box: an ordinary open-bed hit reaches exposed cargo, never the box's weapons.
   const boxShielded=bedHit&&data.design.bed==="open"&&Boolean(data.design.bedBox);
   const lowTech=lowTechCampaignOn();
-  return {side,...(lowTech?{lowTech:true,cycle:isCycleBody(data.design.body)}:{}),...(seal?{crewSeal:seal.id}:{}),...(cargoOpen?{cargoOpen}:{}),...(sunroof?{sunroof}:{}),open:sunroof||!cargoOpen&&hit.amount>0&&!isFunnyCar(data.design.body)&&Boolean(data.doors?.[side])&&!hit.collision,...(bypassed.length?{bypassed}:{}),armorType:data.design.armorType,tireFireproof:hit.tire==null?allTires(data.design,"tireFireproof"):Boolean(wheelSpec(data.design,hit.tire).tireFireproof),metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
+  // A radar coat on the place struck takes the first point, whatever armor is under it (Compendium 1990 p. 87).
+  // A cycle's lies over its wind shell and is met first (interceptCoat).
+  const coat=isCycleBody(data.design.body)||bypassed.includes(side)?null:coatOn(installed,side);
+  return {side,...(coat?{coat:coat.id}:{}),...(lowTech?{lowTech:true,cycle:isCycleBody(data.design.body)}:{}),...(seal?{crewSeal:seal.id}:{}),...(cargoOpen?{cargoOpen}:{}),...(sunroof?{sunroof}:{}),open:sunroof||!cargoOpen&&hit.amount>0&&!isFunnyCar(data.design.body)&&Boolean(data.doors?.[side])&&!hit.collision,...(bypassed.length?{bypassed}:{}),armorType:data.design.armorType,tireFireproof:hit.tire==null?allTires(data.design,"tireFireproof"):Boolean(wheelSpec(data.design,hit.tire).tireFireproof),metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
     near:sideMount?turret:boxShielded?[]:facingLayer(side),center:side==="rear"||side==="cabBack"?[...internals].reverse():internals,...(truck?{opposite}:{}),far:boxShielded?[]:facingLayer(opposite),turret,
     cage:installedWorking(installed,"rollCage"),barrier:false,items,gear,turn:state.turn,...(pod?{pod}:{}),...(cupola?{cupola}:{})};
 }
@@ -2602,7 +2609,8 @@ function vehicleHitPlan(inputs,hit,rolls) {
   if(inputs.side!==side||(inputs.open&&(amount===0||hit.collision)))throw new Error("The hit's inputs do not match the hit.");
   const rules={laser:hit.laser,reflective:inputs.armorType.startsWith("reflective"),metalReflective:reflectiveMetal(inputs.metalFinish),collision:hit.collision,dice:hit.dice??[],burst:hit.burst,metalLossFrom:hit.metalLossFrom??0};
   // The pod die (p. 83): on the pod's spaces or less the pod is struck first and only what it leaves goes on.
-  const struck=inputs.pod?inputs.pod.certain===true||podIntercept(rolls.pod,inputs.pod.capacity):false,podHit=struck?podDamage(amount,inputs.pod):null,onward=podHit?podHit.remaining:amount;
+  const struck=inputs.pod?inputs.pod.certain===true||podIntercept(rolls.pod,inputs.pod.capacity):false,podHit=struck?podDamage(amount,inputs.pod):null,reached=podHit?podHit.remaining:amount;
+  const coated=Boolean(inputs.coat)&&reached>0,onward=reached-(coated?1:0);
   const exposure=openDoorDamage(onward,{open:inputs.open,area:hit.burst,dice:rolls.door??6});
   // Dueltrack p. 17: bare 20th-century bodywork skin on non-cycle body facings against weapon fire.
   const skin=inputs.lowTech&&!inputs.cycle&&!hit.collision&&hit.weapon&&!hit.turret&&!hit.sidecar&&!hit.bedBox&&!inputs.bypassed?.includes(side)&&inputs.faces[side].plastic===0&&inputs.faces[side].metal===0&&!inputs.faces[side].metalMax?lowTechBodySkin({handWeapon:hit.handWeapon===true,antiVehicle:hit.antiVehicle===true}):0;
@@ -2651,6 +2659,7 @@ function vehicleHitPlan(inputs,hit,rolls) {
   const items=[],crew=[];
   // `value` is the part's DP with its component armor; the armor is lost first.
   const record=(id,value)=>{const info=inputs.items[id],rockets=info?.pod?{rockets:info.rockets}:{},insulated=info?.insulated===true,armor=!insulated&&Number.isSafeInteger(info?.armor)&&info.armor>0?Math.min(info.armor,value):0,from={durability:insulated?value/2:value-armor,...rockets,...(armor?{armor}:{})};return {id,from,to:{...from},insulated};};
+  if(coated)items.push({id:inputs.coat,from:{durability:1},to:{durability:0}});
   if(podHit?.armorLost){const pod=inputs.pod;items.push({id:pod.id,from:{podArmor:pod.armor},to:{podArmor:pod.armor-podHit.armorLost}});}
   for(const change of [...(podHit?.changes??[]),...result.changes]) {
     const [kind,id]=change.id.split(":"),event=result.events.find(event=>event.id===change.id);
@@ -2662,7 +2671,7 @@ function vehicleHitPlan(inputs,hit,rolls) {
   const fire=engineTankDamaged?{modifier:(baseFire?.modifier??0)+hit.engineTankFireModifier,expires:Math.max(baseFire?.expires??inputs.turn,inputs.turn)}:baseFire;
   const faceRecord=face=>({plastic:inputs.faces[face].plastic,metal:inputs.faces[face].metal}),farRecord=far&&{side:opposite,from:faceRecord(opposite),to:{plastic:far.plastic,metal:far.metal}};
   return {exposure,armor,result,opposite,fire,items,crew,far:farRecord,breached,penetrations,passedThrough,
-    record:{side,amount,absorbed:armor.absorbed,remaining:armor.remaining,from:faceRecord(side),to:{plastic:armor.plastic,metal:armor.metal},fire,far:farRecord,crew,...(passedThrough?{passedThrough:rolls.passThrough}:{}),...(inputs.pod?{pod:{die:rolls.pod??null,struck,armor:podHit?.armorLost??0,onward}}:{})}};
+    record:{side,amount,absorbed:armor.absorbed,remaining:armor.remaining,from:faceRecord(side),to:{plastic:armor.plastic,metal:armor.metal},fire,far:farRecord,crew,...(passedThrough?{passedThrough:rolls.passThrough}:{}),...(coated?{coated}:{}),...(inputs.pod?{pod:{die:rolls.pod??null,struck,armor:podHit?.armorLost??0,onward:reached}}:{})}};
 }
 // Read the recorded hit, including on retries. Cargo doors can open on
 // several facings. The other bypasses each expose a distinct surface.
@@ -2674,7 +2683,8 @@ function armorBypassText(inputs,side) {
   return `; lifted body shell (no ${side} armor)`;
 }
 // What the pod die did, for the report.
-const podText=record=>{if(!record.pod)return "";const podSide=facingSurface(record.side);return `${record.pod.die===null||record.pod.die===undefined?"":`pod die ${record.pod.die}: `}${record.pod.struck?`the ${podSide} pod is struck, its armor takes ${record.pod.armor}, ${record.pod.onward} goes on to the ${podSide===POD_TOP?"top":"side"}`:"the pod is missed"}; `;};
+const coatText=record=>record.coated?"the radar coat takes 1 and is gone; ":"";
+const podText=record=>{if(!record.pod)return coatText(record);const podSide=facingSurface(record.side);return `${record.pod.die===null||record.pod.die===undefined?"":`pod die ${record.pod.die}: `}${record.pod.struck?`the ${podSide} pod is struck, its armor takes ${record.pod.armor}, ${record.pod.onward} goes on to the ${podSide===POD_TOP?"top":"side"}`:"the pod is missed"}; ${coatText(record)}`;};
 async function prepareVehicleDamage(actor, hit, state) {
   finite(hit.amount,"Damage",{min:0,integer:true});
   // Read before any roll, so the rolls and the inputs they apply to match.
@@ -2818,6 +2828,17 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     const excess={...hit,amount:hit.amount-chute.loss,controlAmount:hit.controlAmount??hit.amount};
     return report+" "+await damagePastShell(actor,excess,state,prepared,progress);
   }
+  // A cycle's radar coat lies over its wind shell (Compendium 1990 p. 87).
+  const coat = !prepared && await interceptCoat(actor,hit,state,progress);
+  if (coat) {
+    await windShellDeps.refreshPerformance(actor);
+    const onward = {...hit,amount:hit.amount-coat.loss,controlAmount:hit.controlAmount??hit.amount};
+    if (onward.amount > 0) return `${coat.report} ${await damageShelled(actor,onward,state,prepared,progress)}`;
+    return `${actor.name}: ${coat.report} ${await stoppedHitHazard(actor,hit,state,progress)}`.trimEnd();
+  }
+  return damageShelled(actor,hit,state,prepared,progress);
+}
+async function damageShelled(actor, hit, state, prepared, progress) {
   const shell = !prepared && await interceptWindShell(actor,hit,state,progress,windShellDeps);
   if (!shell) return damagePastShell(actor,hit,state,prepared,progress);
   if (shell.remaining) {
@@ -2825,11 +2846,15 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
       ...(shell.spentFireproof?{fireproofLess:0}:{})};
     return `${shell.report} ${await damagePastShell(actor,excess,state,prepared,progress)}`;
   }
+  const control = await stoppedHitHazard(actor,hit,state,progress);
+  return `${actor.name}: ${shell.report}${control ? " "+control : ""}`;
+}
+// The control check for a hit that a cycle's outer covering stopped whole.
+async function stoppedHitHazard(actor, hit, state, progress) {
   const hazard = hit.softOnly ? 0 : damageHazard(hit.controlAmount??hit.amount);
-  const control = await hazardOnce(actor,progress,hazard && hasController(actor,state),
+  return hazardOnce(actor,progress,hazard && hasController(actor,state),
     ()=>applyControl(actor,hazard,2,state,hit.travelHeading,{progress,driven:true,at:hit.controlAt??null,
       onLoss:hit.onLoss??null,inherit:hit.inherit!==false,surface:hit.surface??null,...(hit.aloft?{aloft:true}:{})}),Boolean(hazard));
-  return `${actor.name}: ${shell.report}${control ? " "+control : ""}`;
 }
 // Napalm mines thrown at a tire (Compendium 1990 pp. 77, 81) set the vehicle alight as they do anywhere else on it. The
 // fire is a step of its own after the tire's, so a retry never adds it twice.
@@ -3055,12 +3080,13 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   else {
     await settleDependents(actor,armorLossFlags(actor.system.armor));
     // Front and rear airfoils take a body hit (never a turret hit), both faces in one update.
+    const past=record.amount-(record.coated?1:0); // what a radar coat let through
     if(!hit.turret&&!progress) {
-      await settleAerodynamics(actor,record.side,record.amount);
+      await settleAerodynamics(actor,record.side,past);
       if(plan.result.remaining)await settleAerodynamics(actor,plan.opposite,plan.result.remaining);
     } else if(!hit.turret&&stepDone(actor,progress,"aero")===undefined) {
       // Its inputs are its changes, worked out again before the write.
-      const aero=target=>{const changes=new Map();for(const [side,amount] of [[record.side,record.amount],...(plan.result.remaining?[[plan.opposite,plan.result.remaining]]:[])])for(const {_id,...paths} of aerodynamicUpdates(target,side,amount))changes.set(_id,{...changes.get(_id),...paths});return [...changes];};
+      const aero=target=>{const changes=new Map();for(const [side,amount] of [[record.side,past],...(plan.result.remaining?[[plan.opposite,plan.result.remaining]]:[])])for(const {_id,...paths} of aerodynamicUpdates(target,side,amount))changes.set(_id,{...changes.get(_id),...paths});return [...changes];};
       const changes=aero(actor);
       await stepUpdate(actor,progress,"aero",changes.length?{items:changes.map(([id,paths])=>itemChange(id,paths))}:{},`${actor.name}: the airfoil damage`,undefined,stepBase(actor,aero));
     }
@@ -3068,6 +3094,8 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     if(!hit.turret){const lost=await dischargerLoss(actor,hit,record.side,progress);if(lost)injuryReports.push(lost);}
   }
   await refreshHandlingEquipment(actor);
+  // A radar coat that is gone weighs nothing.
+  if(record.coated)await refreshCargoWeight(actor);
   // A hit that carries its own hazard (a pedestrian struck, p. 15) is checked like any road hazard, whoever is at the wheel.
   const own=hit.hazard!==undefined,hazard=own?hit.hazard:hit.collision?0:damageHazard(hit.controlAmount??record.amount,{oversized:isOversizedBody(actor.system.design.body)});
   const control=await hazardOnce(actor,progress,hazard&&(own||hasController(actor,state)),()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,surface:hit.surface??null,progress,driven:!own,...(hit.aloft?{aloft:true}:{})}),Boolean(hazard));
@@ -3210,6 +3238,9 @@ async function buildVehicle(actor,state) {
     for(const mod of actor.system.design.engineMods??[])if(engineModSource(mod))requireAllowedSource(ENGINE_MOD_NAMES[mod],engineModSource(mod),worldPublications());
   }
   if(!actor.system.initialized&&turretFrame(actor.system.design.sidecar))requireAllowedSource("A turret sidecar",SIDECAR_TURRET_SOURCE,worldPublications());
+  // Radar-proof armor on any part of a first build (Compendium 1990 p. 50).
+  if(!actor.system.initialized&&[actor.system.design.armorType,...(actor.system.design.sidecar?[actor.system.design.sidecarArmorType]:[]),actor.system.design.fanArmorType,...actor.items.filter(item=>item.system.location!=="cargo").map(item=>item.system.armorType)].some(radarProofType))
+    requireAllowedSource("Radar-proof armor",RADAR_PROOF_SOURCE,worldPublications());
   if(!actor.system.initialized&&isRacingBody(actor.system.design.body))requireAllowedSource("A racing body",RACING_SOURCE,worldPublications());
   if(!actor.system.initialized&&(isCarTrailer(actor.system.design.body)||actor.system.design.hitch))requireAllowedSource("Car trailers and hitches",CAR_TRAILER_SOURCE,worldPublications());
   if(!actor.system.initialized&&isBigRigBody(actor.system.design.body))requireAllowedSource("Tractors and 40-foot trailers",BIG_RIG_SOURCE,worldPublications());
@@ -3660,6 +3691,7 @@ async function advancePhase(user,payload) {
   }
   const summaries=await automaticFire(state);
   // Automatic targeting fires on what has come inside its critical range (Compendium 1990 p. 87).
+  settleRadarContacts(state,{tokenPose});
   summaries.push(...await automaticTargeting(state));
   // A computer gunner's order ends when its target leaves the map, the weapon's arc or its sight (Compendium 1990 p. 88).
   summaries.push(...await gunnerOrderWatch(state));
@@ -3796,12 +3828,17 @@ async function advancePhase(user,payload) {
       update.items=pendingEjectors.map(item=>itemChange(item.id,due.includes(item)?emptyFeeds(item.system):{"system.ejectorTurn":state.id+":"+(state.turn+1)}));
     }
     if (["spin","roll"].includes(actor.system.turnState.crash?.kind)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-20);
+    let burntCoats=new Set();
     if(fire.damage) {
-      for(const face of bodyFacings(actor.system.design.body)) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-1);
+      // The fire's point on every side is each radar coat's first hit, and goes no further there.
+      const coats=workingCoats(actor.items.contents),coated=new Set(coats.map(item=>item.system.mount)),burnt=face=>coated.has(face)?0:1;
+      burntCoats=coated;
+      if(coats.length)update.items=[...(update.items??[]),...coats.map(item=>itemChange(item.id,{"system.durability.value":0}))];
+      for(const face of bodyFacings(actor.system.design.body)) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-burnt(face));
       if(vents.length) {
         for(const face of new Set(vents.map(vent=>vent.face))) {
           const roof=actor.system.armor[face];
-          const after=ventDamage(roof,vents.filter(vent=>vent.face===face).length);
+          const after=ventDamage(roof,vents.filter(vent=>vent.face===face).length,burnt(face));
           update["system.armor."+face+".value"]=after.value;
           if(roof.metal)update["system.armor."+face+".metal"]=after.metal;
         }
@@ -3890,9 +3927,10 @@ async function advancePhase(user,payload) {
     // Drowning out (Classic p. 24): drowned in deep water, or the drying roll on leaving it.
     summaries.push(...await settleDrowning(actor,{water:()=>{if(aloft)return [];const token=encounterCounter(actor);return token?vehicleWater(token,{tokenPose}):null;},stamp:`${state.id}:${state.turn}`,roll}));
     await settleDependents(actor,fire.damage?armorLossFlags(actor.system.armor):{});
-    if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);
+    if(fire.damage)for(const side of ["front","rear"])if(!burntCoats.has(side))await settleAerodynamics(actor,side,1);
     if(fire.damage&&!fire.exploded){await burnWheelguards(actor);await settleExternalWebs(actor);}
     await refreshHandlingEquipment(actor);
+    if(burntCoats.size)await refreshCargoWeight(actor);
     if(fire.damage||tireFire)summaries.push(...await updateTires(actor,tiresAfterFire(actor.system.tires,{burning:tiresAlight.burning,vehicleFire:Boolean(fire.damage)}),state));
   }
   if(state.phase===5&&!fireDone)await recordEndTurnFire(state,summaries.slice(fireFrom));
@@ -5014,13 +5052,13 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // Every die is rolled before anything is written; each shot must match the plan before its dice.
     // A laser tuned to guide is rolled first: a guided rocket in the volley hits only if that beam is on the target
     // (Compendium 1990 p. 83). The entries keep the link's own order.
-    const entries=[];let beam=false;const foamCounts=new Map();
+    const entries=[];let beam=false;const foamCounts=new Map(),searches=new Map();
     for(const weapon of [...plan.linked].sort((a,b)=>Number(guidingLaser(b.system))-Number(guidingLaser(a.system)))) {
       const planned=plan.shots.get(weapon.id);
       // Split lines must be chosen together. check() rebuilds the whole set synchronously.
       const shot=planned.salvoShots?planned:plan.unaimedIds.has(weapon.id)?await prepareAutomaticShot(actor,weapon,state,user,payload.tokenUuid):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,feed:plan.feed,computerOverride:plan.computers.get(weapon.id)},await resolveDocs(actor,payload));
       check();if(!sameValue(shot.key,plan.shots.get(weapon.id).key))throw new Error(VOLLEY_CHANGED);
-      const rolled=await rollShot(shot,state,{beam,foamCounts});
+      const rolled=await rollShot(shot,state,{beam,foamCounts,searches});
       if(guidingLaser(weapon.system)&&!plan.unaimedIds.has(weapon.id)&&!shot.ground&&rolled.attacks?.some(attack=>attack.hit))beam=true;
       entries.push({shot,rolled});
     }
@@ -5925,7 +5963,11 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const firerHeight=lowestPoint(source)+firingHeight({mount:data.pintle?"sunroof":data.mount,vehicle:source.actor});
   const aimedHeight=(ground?counterElevation(source):lowestPoint(target))+targetHeight({pedestrian,part:SIDE_POSITIONS.includes(payload.turretPlace)?"body":payload.targetType??"body",ground,vehicle:ground?null:target.actor});
   const scale=tokenPose(source).scale,poses=new Map(),poseOf=token=>{if(!poses.has(token))poses.set(token,obstructionPose(token,shared));return poses.get(token);};
-  const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)});
+  // What aims by radar needs a hold on the target (Compendium 1990 pp. 50, 87). One in flight has it already.
+  const hiding=guidance===RADAR_GUIDED||!ground&&(radarDirected||state.active)?radarHiding(actor,target,state,{...muzzle,z:firerHeight},{tokenPose}):"",radarLock=guidance===RADAR_GUIDED||radarDirected&&!ground?hiding:"";
+  if(radarLock==="coat")throw new Error("Radar finds nothing to lock on to: a radar coat covers every side of the target it can see.");
+  if(radarLock==="hidden")throw new Error("The target's radar-proof armor hides it: this vehicle's radar may search for it again ten turns after its last search.");
+  const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)||Boolean(!ground&&state.active&&hiding)});
   const gunnerIr=!automatic&&gunner?wornVision(gunner).some(item=>visionFeatures(item.system.personalVision).infrared&&!item.system.painted):false;
   const line=chooseLine(ground||missile||automaticSolution?[automaticSolution?.point??second]:counterParts(tokenPose(target)),part=>{
     // Arc and range go by the part itself; the line ends a hair inside it.
@@ -6122,7 +6164,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   if(directObject)return keyed({round,type:"aimed",sustained,gunnerId:automatic?null:gunner?.id??null,object,target:object,weapon,payload,automatic,energy,shotCount,source,
     first,muzzle,second,impact,range:distance,arc:true,radius,burstPoint,bystanders,obscured,hotObscured,modifiers:rollModifiers,
     ...(makesFlameSmoke(data)?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{})});
-  const launch=guidance?{kind:guidance,penalty:closePenalty(distance),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:muzzle.x,y:muzzle.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorOnline(target.actor.items.contents)&&!jammerOn(target.actor,state)}:null;
+  const launch=guidance?{kind:guidance,penalty:closePenalty(distance),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:muzzle.x,y:muzzle.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorOnline(target.actor.items.contents)&&!jammerOn(target.actor,state),search:radarLock==="search"}:null;
   let carry=payload.carryMiss&&!automatic&&!guidance&&passed===null?planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}):null;
   let missPlan=null;
   if(carry&&!ground&&!guidedRocket(data)&&!softOnly(data)&&!trainingRound(data)&&!data.targetingLaser) {
@@ -6133,7 +6175,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
     from:{x:muzzle.x,y:muzzle.y,z:firerHeight},to:{x:impact.x,y:impact.y,z:aimedHeight},infrared:!!data.infrared
   }:null;
   const sam=data.kind==="sam"?{samToHit:samThreshold(!ground&&Boolean(target.actor.system.turnState?.heli?.airborne||counterInFlight(target)||activeEscapeFlight(target.actor.system,state)))}:{};
-  return keyed({...sam,round,gunnerId:automatic?null:gunner?.id??null,...(beamPath?{beamPath}:{}),...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,...(line.opening?{opening:line.opening}:{}),...(missPlan?{missPlan}:{}),burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),...(reference?{speedReference:reference.uuid}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,mountHit:turretAimed||trikeTopAutoTurret?decoyContact(target.actor.items.contents,turretAimed||"turret"):pintleContact(target?.actor,payload.targetType,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state),targetActor:roofTarget??targetActor?.uuid??null,pedestrian:pedestrian||Boolean(roofTarget),targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(sideAim?{turretPlace:namedTurret,aimedFace:namedTurret}:turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,aimedFoil,chuteTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,hotObscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
+  return keyed({...sam,round,...(radarLock==="search"?{radarSearch:true}:{}),gunnerId:automatic?null:gunner?.id??null,...(beamPath?{beamPath}:{}),...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,...(line.opening?{opening:line.opening}:{}),...(missPlan?{missPlan}:{}),burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),...(reference?{speedReference:reference.uuid}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,mountHit:turretAimed||trikeTopAutoTurret?decoyContact(target.actor.items.contents,turretAimed||"turret"):pintleContact(target?.actor,payload.targetType,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state),targetActor:roofTarget??targetActor?.uuid??null,pedestrian:pedestrian||Boolean(roofTarget),targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(sideAim?{turretPlace:namedTurret,aimedFace:namedTurret}:turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,aimedFoil,chuteTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,hotObscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
 
 // Where a miss goes next (Classic p. 37), planned with the shot so its key holds it: a second shot, {none: why not},
@@ -6177,7 +6219,7 @@ function obstructionPose(token,shared) {
 }
 
 // Every die a shot needs, rolled before anything is written.
-async function rollShot(shot,state,{beam=false,offset=0,foamCounts=new Map()}={}) {
+async function rollShot(shot,state,{beam=false,offset=0,foamCounts=new Map(),searches=new Map()}={}) {
   if(shot.salvoShots) {
     const groups=[];
     for(const {shot:part,guide,offset:start} of shot.salvoShots) {
@@ -6197,7 +6239,14 @@ async function rollShot(shot,state,{beam=false,offset=0,foamCounts=new Map()}={}
   if(shot.type==="bomb")return rollBomb(shot,roll,rollDeviation);
   if(["fixed","line","flare"].includes(shot.type))return {};
   // A guided missile is not rolled for at firing. A jammer on its target has its die now (Compendium 1990 p. 90).
-  if(shot.launch)return {jam:shot.launch.jammed?(await roll("1d6")).total:null};
+  // Radar-proof armor has its die too, unless the jammer already hides the target (p. 50). It is one search a vehicle:
+  // missiles linked to fire together at one target share it (`searches`: target to die).
+  if(shot.launch) {
+    const jam=shot.launch.jammed?(await roll("1d6")).total:null;
+    if(!shot.launch.search||jam!==null&&jammerBlocks(jam))return {jam,search:null};
+    const sought=shot.target.actor.uuid;if(!searches.has(sought))searches.set(sought,(await roll("1d6")).total);
+    return {jam,search:searches.get(sought)};
+  }
   if(shot.type==="drop") {
     // A bursting smoke bomb's roll decides whether its charge mixes (Compendium 1990 p. 79). Nothing is rolled for one that lays no cloud.
     const mix=isCloudBomb(shot.key.weapon.system)&&!shot.airborne&&!(shot.effect&&!shot.effect.effective)?(await roll("2d6")).total:null;
@@ -6428,9 +6477,11 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
     const jam=rolled.jam===null?"":` ${name}'s radar jammer: 1d6 ${rolled.jam}, ${blocked?"the missile's radar finds nothing":"the radar holds"}.`;
     // Blocked, the missile stays on its launcher; the attempt is this turn's shot for the weapon and its firer.
     if(blocked)return {weapon,patch:{"system.lastFired":turnKey(state)},cost:0,hits:[],fields:[],report:()=>`${actor.name}, ${weapon.name} → ${name}:${jam} It is not fired; the firing action is used.`};
+    const search=rolled.search==null?null:radarSearch(rolled.search,actor,target.actor,state),contact=search?{target:target.actor.uuid,found:search.found}:null,sought=search?` ${name}: ${search.text}.`:"";
+    if(search&&!search.found)return {weapon,patch:{"system.lastFired":turnKey(state)},cost:0,hits:[],fields:[],contact,report:()=>`${actor.name}, ${weapon.name} → ${name}:${jam}${sought} The missile is not fired; the firing action is used.`};
     const flight={id:foundry.utils.randomID(),actor:actor.uuid,weapon:weapon.id,name:weapon.name,kind:launch.kind,target:target.uuid,source:shot.source.uuid,pose:launch.pose,firer:launch.firer,penalty:launch.penalty,bonus:launch.bonus,radius:launch.radius,flown:0,launched:{turn:state.turn,phase:state.phase}};
     const heard=launch.detector?" "+radarWarning(name,shot,"a missile's homing radar"):"";
-    return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost:0,hits:[],fields:[],flight,report:()=>`${actor.name}, ${weapon.name} → ${name}: the missile is away.${jam} It flies ${MISSILE_SPEED} inches at the end of each phase and is rolled for when it reaches its target${launch.penalty?` (${launch.penalty} for a target this near)`:""}.${heard}`};
+    return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost:0,hits:[],fields:[],flight,contact,report:()=>`${actor.name}, ${weapon.name} → ${name}: the missile is away.${jam}${sought} It flies ${MISSILE_SPEED} inches at the end of each phase and is rolled for when it reaches its target${launch.penalty?` (${launch.penalty} for a target this near)`:""}.${heard}`};
   }
   if(shot.type==="bomb")return {weapon,patch:spent,cost,hits:rolled.hits,fields:[],report:()=>actor.name+", "+weapon.name+" "+rolled.report};
   if(shot.type==="fixed")return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields:shot.smoke?[flameSmokeField(shot.source,shot.smoke,state)]:[],report:({placed})=>`${actor.name}, ${weapon.name}: unaimed shot spent; ${shot.reason}.${shot.smoke?flameSmokeText(placed):""}`};
@@ -6912,6 +6963,12 @@ async function followUps(actor,results,state,note,hits) {
     if(lost.length&&reason)gmNotice(`${actor.name}: the damage queue save failed (${reason}).`);
     if(lost.length)missed.push(`the damage could not be confirmed queued (${failure}); check the queue for ${lost.map(damageNote).join(", ")} before applying it by hand`);
   }
+  // What a radar's search for a radar-proof vehicle found is kept for ten turns (Compendium 1990 p. 50).
+  const searched=[...new Map(results.map(result=>result.contact).filter(Boolean).map(contact=>[contact.target,contact])).values()];
+  if(searched.length) {
+    const prior=state.radarContacts,recorded=encounterHolds(state)?await confirmedWrite(()=>{for(const {target,found} of searched)state.radarContacts=recordRadarContact(state.radarContacts,actor.uuid,target,state.turn,found);return saveEncounter(state);},()=>{try{const now=encounter().radarContacts??{};return searched.every(({target,found})=>{const kept=now[radarContactKey(actor.uuid,target)];return kept?.turn===state.turn&&kept.found===found;});}catch{return false;}}):null;
+    if(!recorded?.saved){state.radarContacts=prior;missed.push("the radar search could not be recorded, so its result is not kept for later turns");}
+  }
   // A missile that has left is recorded in the encounter, read back; one that is not recorded is the GM's to fly.
   const flights=results.map(result=>result.flight).filter(Boolean);
   if(flights.length) {
@@ -7360,6 +7417,8 @@ function targetingSnapshot(state,actors) {
   }
   return memory;
 }
+// Where a weapon's radar looks from: its own place on the vehicle and its height.
+const radarPlace=(source,weapon)=>({...weaponPoint(source.actor,source,weapon.system),z:lowestPoint(source)+firingHeight({mount:weapon.system.mount,vehicle:source.actor})});
 async function automaticTargeting(state) {
   const reports=[],memory={...(state.atad??{})};
   for(const uuid of state.participants) {
@@ -7372,7 +7431,12 @@ async function automaticTargeting(state) {
       const key=`${actor.uuid}|${weapon.id}`,before=atadSeen(memory[key],weapon.system.atadRange),inside=targetingInside(actor,source,weapon,state);
       memory[key]={range:weapon.system.atadRange,uuids:inside.map(entry=>entry.uuid)};
       if(weapon.system.pintle||coverClosed(weapon.system)||coverMoved(weapon.system,state))continue;
-      const entered=atadEntered(before,inside);if(!entered.length)continue;
+      // One that radar cannot get hold of has not come in yet: it does when radar finds it.
+      const unseen=id=>{memory[key].uuids=memory[key].uuids.filter(entry=>entry!==id);};
+      const hides=({target})=>target&&["coat","hidden"].includes(radarHiding(actor,target,state,radarPlace(source,weapon),{tokenPose}));
+      const hidden=sensor==="radar"?inside.filter(hides):[];
+      for(const {uuid} of hidden)unseen(uuid);
+      const entered=atadEntered(before,inside.filter(entry=>!hidden.includes(entry)));if(!entered.length)continue;
       if(weapon.system.lastFired===turnKey(state)){reports.push(`${actor.name}, ${weapon.name}: automatic targeting holds; the weapon has fired this turn`);continue;}
       for(const {target,object,uuid} of entered) {
         const name=object?.name||target?.name||target?.actor.name;
@@ -7391,6 +7455,13 @@ async function automaticTargeting(state) {
         let lock;
         try{lock=aim();}catch(error){reports.push(`${actor.name}, ${weapon.name}: automatic targeting does not fire on ${name} (${rejectionText(error)})`);continue;}
         if(target&&sensor==="radar"&&jammerOn(target.actor,state)){const die=(await roll("1d6")).total;if(jammerBlocks(die)){reports.push(`${actor.name}, ${weapon.name}: ${name}'s radar jammer (1d6 ${die}) hides it from automatic targeting`);continue;}}
+        // Radar-proof armor has its die once the sensor looks, and hides the vehicle for ten turns (p. 50).
+        if(lock.radarSearch) {
+          const search=radarSearch((await roll("1d6")).total,actor,target.actor,state);
+          state.radarContacts=search.contacts;
+          reports.push(`${actor.name}, ${weapon.name}: ${name}, ${search.text}${search.found?"":"; not fired on"}`);
+          if(!search.found){unseen(uuid);continue;}
+        }
         if(sensor==="radar"&&target?.actor.type==="vehicle"&&detectorOnline(target.actor.items.contents)&&!jammerOn(target.actor,state)) {
           reports.push(radarWarning(name,lock,"tracking radar"));
           // Re-plan the incoming shot through any newly placed chaff.

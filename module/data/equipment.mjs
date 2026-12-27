@@ -274,6 +274,9 @@ PRESETS.solarPanel={name:"Solar panel",type:"component",flags:{"ballistic-asphal
 PRESETS.crewSeal={name:"Sealed crew compartment (NBC shielding)",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"crewSeal",cost:60000,weight:50,spaces:1,durability:{value:2,max:2}}};
 PRESETS.airBottle={name:"Extra air bottle for sealed compartment",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"airBottle",cost:100,weight:50,spaces:1/3,durability:{value:1,max:1}}};
 PRESETS.earthStation={name:"Portable earth station",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"earthStation",cost:700,weight:150,spaces:2,durability:{value:1,max:1}}};
+// The one-hit radar coat (p. 87), one for each armor location; its price and weight come from the body's plastic armor.
+for(const [mount,label] of [["front","front"],["rear","rear"],["left","left side"],["right","right side"],["top","top"],["underbody","underbody"],["leftBack","back of the left side"],["rightBack","back of the right side"],["topBack","back of the top"],["underbodyBack","back of the underbody"]])
+  PRESETS["radarCoat"+mount[0].toUpperCase()+mount.slice(1)]={name:"Radar-hiding coat, "+label,type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:87}}},system:{kind:"radarCoat",mount,weight:0,cost:0,spaces:0,durability:{value:1,max:1}}};
 // Rocket platforms (p. 84; body limits p. 82): a top mount that takes no space and holds one, two or three spaces
 // of single rockets.
 for(const [key,name,cost,weight,capacity] of [["rocketPlatform1","One-space rocket platform",75,50,1],["rocketPlatform2","Two-space rocket platform",100,100,2],["rocketPlatform3","Three-space rocket platform",150,200,3]])

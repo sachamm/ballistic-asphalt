@@ -81,6 +81,11 @@
   fittings to design and campaign purchases. Diver sleds use the personal
   equipment list (#27, #28).
 
+- Two ways to hide from radar from the 1990 Compendium (pp. 50, 87; `#27`):
+  radar-proof armor, plain or fireproof, that a radar finds only on a 6 on one
+  die once in ten turns, and a radar coat for each armor location that is gone
+  with the first hit there. Both need the Compendium setting.
+
 - The 1990 Compendium's tank gun for oversized vehicles, with its three special
   shells, and mines thrown straight at a vehicle by the mine thrower (p. 77;
   `#27`).
