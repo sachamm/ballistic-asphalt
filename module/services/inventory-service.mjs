@@ -420,8 +420,8 @@ export async function carrySpare(actor,payload,state,user,designFor,refresh) {
   if(entry?.system?.kind!=="tire"||entry.installing||entry.transfer||entry.removing)throw new Error("Choose an available stored tire.");
   validateRulesContext(entry.system.rules);
   if(typeof payload.carry!=="boolean"||Boolean(entry.carried)===payload.carry)throw new Error("The spare's location changed. Check the inventory.");
-  // A spare aboard a burned-out wreck burned with it (Classic p. 52).
-  const wreck=payload.carry?"":burnedWreckRefusal(actor.system,"refit");
+  // A spare aboard a burned-out wreck burned with it (Classic p. 52), and none is loaded onto one.
+  const wreck=burnedWreckRefusal(actor.system,"refit");
   if(wreck)throw new Error(wreck);
   checkTireBody(actor.system);
   builtTires(actor.system.design,actor.system.installedTires);

@@ -57,6 +57,9 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   // Players run refit on their own cars (Sacha, 2026-12-24); the active GM's client checks, rolls and writes.
   assertRefitRequester(actor,user);
   if(state.active)throw new Error("Resolve service work between encounters.");
+  // A burned-out wreck takes no service of any kind (Classic p. 52); only its stored parts can be handed over.
+  const wreck=burnedWreckRefusal(actor.system,payload.operation);
+  if(wreck)throw new Error(wreck);
   if(POWER_OPERATIONS.includes(payload.operation))return powerService(actor,payload,roll);
   // Rounds and hand-weapon magazines are bought into a bulk ammunition box without a mechanic (Compendium 1990 p. 88).
   if(payload.operation==="fillAmmoBox")return fillAmmoBox(actor,payload,{designFor,recalculate});
@@ -66,8 +69,6 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock","removeSidecar","removeArmor","repairFault","disarmAntiTheft","setFuseArming","reloadFromBox","replaceAllArmor","salvageMetalPlate","installMetalPlate","patchMetalArmor"],"service operation");
   const alarm=alarmServiceRefusal(actor.system,actor.items.contents,action,payload.target);
   if(alarm)throw new Error(alarm);
-  const wreck=burnedWreckRefusal(actor.system,action);
-  if(wreck)throw new Error(wreck);
   if(action==="transferStock")return transferInventory(actor,payload,user);
   // A shop replaces the whole armor for its first price and a tenth (Classic p. 52): no mechanic, no roll.
   if(action==="replaceAllArmor"){assertSupportedRecord(actor);return replaceAllArmor(actor);}

@@ -16627,8 +16627,9 @@ would cost. A sale pays half of that value, as before (Q166 is unchanged).
   Whether a damaged part is for sale at all is for the GM.
 
 **Burned-out wrecks (p. 52).** A burned wreck is worth nothing. A vehicle destroyed by an exploding fire (p. 31) is
-marked `system.burnedOut` in the same update. Nothing can then be taken off it, and it cannot be refitted. The GM can set
-or clear the mark on a destroyed vehicle; a player cannot change it after the first build.
+marked `system.burnedOut` in the same update. Nothing can then be taken off it, and it cannot be repaired,
+reloaded or refitted, or have a spare tire loaded aboard. The GM can set the mark on a destroyed vehicle and clear it on
+any; a player cannot change it after the first build.
 
 - *Ours:* parts already in its parts inventory were not aboard, so they keep their normal price. A spare tire carried
   as cargo burned with it.

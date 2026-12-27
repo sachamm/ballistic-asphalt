@@ -12,6 +12,7 @@ import {serviceBlocker} from "../module/rules/service-readiness.mjs";
 import {purchaseBlocker} from "../module/rules/purchase-readiness.mjs";
 import {weaponPurchaseQuote} from "../module/rules/purchases.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
+import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {driver,vehicle,gun,token,command,resetGameplay,scene,gm} from "./support/gameplay-fixture.mjs";
 
 beforeEach(()=>resetGameplay());
@@ -161,10 +162,20 @@ test("nothing is taken off or refitted on a burned-out wreck, and its stored par
   const weapon=await gun(car);
   assert.equal(burnedWreckRefusal(car.system,"salvage"),"");
   car.system.burnedOut=true;
-  for(const operation of ["salvage","salvageTire","removeSidecar","removeArmor"])await assert.rejects(service(operation,weapon.id),{message:BURNED_WRECK});
-  assert.equal(blocker("salvage",weapon.id).reason,BURNED_WRECK);
+  const refused=["salvage","salvageTire","removeSidecar","removeArmor","replaceDisposable","salvageMetalPlate","installPart","replaceTire","repair","juryRig","reload","reloadFromBox","replaceAllArmor",
+    "installMetalPlate","patchMetalArmor","repairFault","disarmAntiTheft","setFuseArming","recharge","refuel","fillAmmoBox","replaceEjectionSeat"];
+  for(const operation of refused)await assert.rejects(service(operation,weapon.id),{message:BURNED_WRECK},operation);
+  for(const operation of ["salvage","repair","installPart","replaceTire"])assert.equal(blocker(operation,weapon.id).reason,BURNED_WRECK);
+  assert.equal(burnedWreckRefusal(car.system,"transferStock"),"","a stored part can still be handed over");
   car.system.initialized=true;
   await assert.rejects(command("purchaseWeapon",car,{preset:"gun",mount:"front",person:mechanics[0].id,tools:"basic"}),{message:BURNED_WRECK});
+  // A spare is neither unloaded from the wreck nor loaded onto it.
+  const spare={name:"Tire",type:"component",system:{kind:"tire"},inventoryId:"spare"};
+  for(const carried of [true,false]) {
+    car.system.service.salvaged=[{...structuredClone(spare),carried}];
+    await assert.rejects(command("carrySpare",car,{stock:"spare",carry:!carried}),{message:BURNED_WRECK});
+    assert.equal(car.system.service.salvaged[0].carried,carried);
+  }
   car.system.service.salvaged=[{...structuredClone(PRESETS.gun),inventoryId:"stored"}];
   await command("sellInventory",car,{target:"stock:stored"});
   assert.equal(fundsBalance(car.system.service),5500);
@@ -182,4 +193,15 @@ test("a fire that explodes marks the wreck as burned out",async()=>{
   try{await command("next");}finally{globalThis.Roll=Fixed;}
   assert.equal(b.system.destroyed,true);assert.equal(b.system.burnedOut,true);
   assert.notEqual(a.system.burnedOut,true);
+});
+
+test("in play a damaged accessory is paid for at its salvage value",async()=>{
+  const {mechanics,car}=await garage();
+  // Accessories with more than one DP come from the Compendium.
+  const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey("compendium-2e-1990")?true:get(scope,key);
+  car.system.initialized=true;
+  const report=await rolling(12,()=>command("purchaseAccessory",car,{preset:"towBar",person:mechanics[0].id,tools:"basic",dpLost:1}));
+  // $500 less a tenth for the lost DP, and the retrofit's tenth of that.
+  assert.match(report,/damaged \(1 DP lost\), at its salvage value: \$495, including \$45/);
+  assert.equal(fundsBalance(car.system.service),4505);
 });

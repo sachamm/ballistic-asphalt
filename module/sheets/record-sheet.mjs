@@ -2083,6 +2083,20 @@ function recordSheet(Base) {
       const dpLost=this.element.querySelector('[data-input="purchaseDpLost"]');
       // A damaged part's price, worked out from its list price (Classic p. 52).
       const usedText=price=>price.dpLost?`Salvage value with ${price.dpLost} DP lost: $${price.listPrice} list less $${price.repairCost} to repair. `:"";
+      // The power unit's own price line covers new units; this one follows the damage entered.
+      const usedPlant=this.element.querySelector('[data-used-plant]'),plantInputs=["purchasePlantType","purchasePlantMods"].map(key=>this.element.querySelector(`[data-input="${key}"]`)).filter(Boolean);
+      const quotePlant=()=>{
+        if(!usedPlant)return;
+        let text="";
+        if(Number(dpLost?.value)>0&&plantInputs.length)try {
+          const [type,mods]=plantInputs,asked=plantPurchaseRequest(this.document,{plant:type.value,...(mods?{mods:[...mods.selectedOptions].map(option=>option.value)}:{})});
+          const {quote:price}=usedPart(asked.part,asked.quote,{dpLost:dpLost.value});
+          text=`Power unit: ${usedText(price)}$${price.total} with $${price.surcharge} retrofit.`;
+        } catch(error) {text=`Power unit: ${error.message}`;}
+        usedPlant.textContent=text;usedPlant.hidden=!text;
+      };
+      for(const input of plantInputs)input.addEventListener("change",quotePlant,listenerOptions);
+      dpLost?.addEventListener("input",quotePlant,listenerOptions);quotePlant();
       const quote=()=>{
         if(!purchase)return;
         const preset=PRESETS[select.value];purchase.disabled=preset?.type!=="weapon"||!this.isEditable;
@@ -2278,8 +2292,8 @@ function recordSheet(Base) {
         const needsTarget=this._usesSceneTarget(action,payload),target=needsTarget?requireSceneTarget(this._sceneTargetState()):undefined;
         if(payload.salvoTargets)checkSalvoTargets(payload,this._sceneTargetState());
         if(needsTarget)payload={...payload,targetUuid:target};else if(action==="attack")payload={...payload,targetUuid:undefined};
-        // A mechanic's job may open the item's next working hour (Classic p. 41); the tick is used once.
-        if(payload.person&&this._checked(SERVICE_NEW_HOUR)){payload={...payload,newHour:true};this.element.querySelector(`[data-input="${SERVICE_NEW_HOUR}"]`).checked=false;}
+        // A mechanic's job (they all name the tools) may open the item's next working hour (Classic p. 41).
+        const newHour=Boolean(payload.person)&&"tools" in payload&&this._checked(SERVICE_NEW_HOUR);if(newHour)payload={...payload,newHour:true};
         this._rememberControls();this._rememberRecordDrafts();const permitted=this._permittedRecordNames();
         if(this._recordDrafts?.changes(path=>foundry.utils.getProperty(this.document,path),name=>permitted.has(name)).conflicts.length)throw new Error(game.i18n.localize("BA.Drafts.Resolve"));
         // The acting and carrier counters are chosen before the save, so a
@@ -2297,6 +2311,9 @@ function recordSheet(Base) {
         if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();
         const message=await (usesGmQuery(action)?requestGmQueryReport:requestAction)(action,this.document.uuid,commandPayload);
         request.messageId=message?.id;request.stage="unconfirmed";
+        // The tick is used once, by a job that was sent; a job stopped before that keeps it.
+        const hourBox=newHour?this.element?.querySelector(`[data-input="${SERVICE_NEW_HOUR}"]`):null;
+        if(hourBox){hourBox.checked=false;this._rememberControls();this._refreshServiceAvailability();}
         if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();
       }
       catch(error){request.stage=creating?"unconfirmed":"not-sent";request.error=creating?undefined:error.message;if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();if(creating||!this._presentActionError(request,action,error))ui.notifications.error(error.message);}
@@ -2650,7 +2667,7 @@ function recordSheet(Base) {
         spinStop:vehicle&&document.system.turnState.special?.kind==="tStop"&&document.system.turnState.special.fromSpin===true,
         specialManeuver:vehicle?(document.system.turnState.special?.kind==="bootlegger"?"Bootlegger reversal":document.system.turnState.special?.kind==="tStop"?"Sideways stop":null):null,
         maneuverCommandHelp:vehicle&&this._rulesSupported!==false?maneuverCommandContext({sheetId:this.id,vehicle:document.system,vehicleUuid:document.uuid,state,gm:game.user.isGM}):null,
-        burning:document.system.burning, destroyed:document.system.destroyed, burnedOut:document.system.burnedOut, burnedWreck:BURNED_WRECK,
+        burning:document.system.burning, destroyed:document.system.destroyed, burnedOut:document.system.burnedOut, burnedWreck:BURNED_WRECK, burnedMark:document.system.destroyed===true||document.system.burnedOut===true,
         edgeCorner:vehicle?edgeCornerSummary(document.system.turnState.edgeCorner)??edgeWheelsSummary(document.system.turnState.edgeWheels):null,
         edgeLanding:vehicle?edgeLandingSummary(document.system.turnState):null,
         cycleFallMark:vehicle&&game.user.isGM&&cycleFallMarkOffered(vehicleFamily(document.system.design.body),document.system),
