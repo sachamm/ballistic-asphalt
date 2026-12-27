@@ -371,12 +371,11 @@ test("Full Swimming rules: speed tiers, water clothing GE, encumbrance sinking, 
   assert.match(swTurn,/swimming at 5 mph/);
   await command("finishPedestrianMove",swimmer);
 
-  // Sinking swimmer (too much GE) is refused entry into deep water even when wearing swim fins, and triggers drowning at surface
+  // Sinking swimmer (too much GE without fins) is refused entry into deep water and triggers drowning at surface
   await command("end");
   const heavy=driver("Heavy");
-  heavy.system.campaign=campaignOf([{key:"swimming",level:0}]); // 2.5 mph base
+  heavy.system.campaign=campaignOf([{key:"swimming",level:0}]); // 2.5 mph base without fins
   game.actors.push(heavy);
-  await command("setupPersonal",heavy,{preset:"swimFins",initialMode:"worn"});
   await command("setupPersonal",heavy,{preset:"bodyArmor"});
   await command("wearPersonalArmor",heavy,{itemId:heavy.items.at(-1).id}); // +2 water GE
   await command("setupPersonal",heavy,{preset:"tools"}); // +6 GE -> total 8 water GE (-5 mph -> sinking!)
@@ -507,19 +506,27 @@ test("Regression: untrained fins respect Compendium sinking/speed, swimmer colli
   assert.equal(hasParryBlade(holder.items.contents),false);
   await assert.rejects(command("bladeParry",holder,{attackMargin:0}),/available edged weapon/);
 
-  // 2. Untrained swimmer with fins cannot swim into deep water at 7.5 mph or bypass sinking
-  const novice=driver("Novice");
-  game.actors.push(novice);
+  // 2. Swim fins give uniform 7.5 mph base (no skill inversion) AND enforce Compendium encumbrance penalties
+  const novice=driver("Novice"),trained=driver("Trained");
+  trained.system.campaign=campaignOf([{key:"swimming",level:0}]);
+  game.actors.push(novice,trained);
   await command("setupPersonal",novice,{preset:"swimFins",initialMode:"worn"});
+  await command("setupPersonal",trained,{preset:"swimFins",initialMode:"worn"});
+  assert.equal(baseSwimSpeed(-1,{fins:true}),7.5);
+  assert.equal(baseSwimSpeed(0,{fins:true}),7.5);
+  // Heavy encumbrance (10 water GE -> -7.5 mph penalty) slows fins swimmers to 0 mph uniformly
+  await command("setupPersonal",novice,{preset:"bodyArmor"});
+  await command("wearPersonalArmor",novice,{itemId:novice.items.at(-1).id}); // +2 water GE
+  await command("setupPersonal",novice,{preset:"fireSuit"});
+  await command("wearFireSuit",novice,{itemId:novice.items.at(-1).id}); // +2 water GE
+  await command("setupPersonal",novice,{preset:"tools"}); // +6 GE -> total 10 water GE (-7.5 mph -> 0 mph)
   waterRegion("Lagoon",8,200,0,400,600);
   token(novice,150,200,0);
+  token(trained,150,250,0);
   canvas.scene=scene;
   await command("start");
-  await assert.rejects(command("movePedestrian",novice,{dx:1,dy:0}),/can't enter water over 3 ft deep/);
-  await command("end");
-  await command("setupPersonal",novice,{preset:"tools"}); // 6 GE -> sinking
-  await command("start");
-  await assert.rejects(command("movePedestrian",novice,{dx:1,dy:0}),/Too encumbered to swim/);
+  await assert.rejects(command("movePedestrian",novice,{dx:1,dy:0}),/Encumbrance slows swimming to 0 mph/);
+  assert.match(await command("movePedestrian",trained,{dx:1,dy:0}),/swimming at 7\.5 mph with swim fins/);
   await command("end");
 
   // 3. Two Swimming-0 characters colliding head-on in deep water collide at 5 mph (2.5 + 2.5), not 12.5 mph

@@ -178,10 +178,10 @@ export function waterEncumbranceGE(system,items=[]) {
 }
 export function baseSwimSpeed(level=-1,{fins=false}={}) {
   finite(level,"Swimming level",{min:-1,integer:true});
+  if(fins)return 7.5;
   if(level<0)return 0;
   if(level<=1)return 2.5;
-  if(level<=3)return 5;
-  return fins?7.5:5;
+  return 5;
 }
 export function swimEncumbrancePenalty({ge=0,weightLbs=null,bodyWeightLbs=BASE_BODY_WEIGHT_LBS}={}) {
   if(weightLbs!==null&&weightLbs!==undefined) {
@@ -212,6 +212,7 @@ export function swimStatus({level=-1,fins=false,ge=0,weightLbs=null,bodyWeightLb
   const breathSeconds=breathHoldMaxSeconds(level);
   return {
     trained:level>=0,
+    fins:Boolean(fins),
     baseSpeed:base,
     penalty,
     speed,

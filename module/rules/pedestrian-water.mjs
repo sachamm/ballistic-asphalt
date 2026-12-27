@@ -50,10 +50,8 @@ export function waterStepEffect(from,to,{swimFins=false,swim=null}={}) {
     const deep=to.water.filter(region=>region.depthFeet>WATER_NO_ENTRY_FEET);
     if(swim) {
       if(swim.sinking)return {refusal:`Too encumbered to swim in water over 3 ft deep (sinking; drop equipment first). Water: ${listed(deep,"depthFeet")}.`,halved:false,water:deep};
-      if(swim.trained) {
-        if(swim.speed<=0)return {refusal:`Encumbrance slows swimming to 0 mph (treading water only; drop equipment to swim forward). Water: ${listed(deep,"depthFeet")}.`,halved:false,water:deep};
-        return {refusal:null,halved:false,swimming:true,swimSpeed:swim.speed,water:deep};
-      }
+      if(swim.speed>0)return {refusal:null,halved:false,swimming:true,swimSpeed:swim.speed,withFins:Boolean(swim.fins&&swim.speed===7.5),water:deep};
+      if(swim.trained||swim.fins)return {refusal:`Encumbrance slows swimming to 0 mph (treading water only; drop equipment to swim forward). Water: ${listed(deep,"depthFeet")}.`,halved:false,water:deep};
       if(from.depthFeet<=WATER_NO_ENTRY_FEET)
         return {refusal:`A pedestrian can't enter water over 3 ft deep (house rule). Water: ${listed(deep,"depthFeet")}.`,halved:false,water:to.water};
     } else if(swimFins) {
@@ -65,7 +63,7 @@ export function waterStepEffect(from,to,{swimFins=false,swim=null}={}) {
   if(from.depthFeet>WATER_NO_ENTRY_FEET) {
     const deep=from.water.filter(region=>region.depthFeet>WATER_NO_ENTRY_FEET);
     if(swim) {
-      if(swim.trained&&!swim.sinking&&swim.speed>0)return {refusal:null,halved:false,swimming:true,swimSpeed:swim.speed,water:deep};
+      if(!swim.sinking&&swim.speed>0)return {refusal:null,halved:false,swimming:true,swimSpeed:swim.speed,withFins:Boolean(swim.fins&&swim.speed===7.5),water:deep};
       return {refusal:null,halved:true,water:deep};
     }
     if(swimFins)return {refusal:null,halved:false,swimming:true,water:deep};
