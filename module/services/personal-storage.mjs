@@ -67,7 +67,7 @@ export async function movePersonalStorage(actor,payload,state,user,deps) {
   for(const pack of packs)reach(pack,pose);
   fits(actor,parts.proposed);
   const target=parts.pack?.id??"",store=()=>savePerson(actor,{items:[itemPatch(parts.item,{"system.storedIn":target})]},()=>(parts.item.system.storedIn??"")===target,`${parts.item.name}'s storage position`);
-  if(!timed){await store();return `${actor.name}: ${parts.item.name} ${parts.pack?`stored in ${parts.pack.name}`:"retrieved from the vest"}; no firing action used.`;}
+  if(!timed){await store();return `${actor.name}: ${parts.item.name} ${parts.pack?`stored in ${parts.pack.name}`:parts.old?.system.kind==="diverSled"?"retrieved from the sled":"retrieved from the vest"}; no firing action used.`;}
   const time=await deps.roll("1d6"),seconds=time.total;
   if(!state.active) {
     await store();

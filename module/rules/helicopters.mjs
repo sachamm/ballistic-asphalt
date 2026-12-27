@@ -712,8 +712,13 @@ export function helicopterDesignerChoices(design = {}) {
   };
 }
 
-// Neutral helicopter weapon and accessory presets (pp. 73, 76-77).
+// Neutral helicopter weapon and accessory presets (pp. 73, 76-77, 82).
 export const HELICOPTER_PRESETS = Object.freeze({
+  bombRack: Object.freeze({
+    name:"External bomb rack (one space)",type:"component",img:"systems/ballistic-asphalt/assets/component.svg",
+    flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:82}}},
+    system:{kind:"bombRack",cost:100,weight:50,spaces:0,durability:{value:1,max:1}}
+  }),
   bomb: Object.freeze({
     name: "Aerial bomb",
     type: "weapon",

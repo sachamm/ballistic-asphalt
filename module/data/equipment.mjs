@@ -8,7 +8,6 @@ import {buyListOrder,buyListSearch} from "../rules/buy-list.mjs";
 import {vehicleTerms} from "./also-called.mjs";
 import {BOAT_PRESETS} from "../rules/boats.mjs";
 import {HELICOPTER_PRESETS} from "../rules/helicopters.mjs";
-import {BOMB_RACK} from "../rules/aerial-ordnance.mjs";
 import {PERSONAL_PRESETS} from "./personal-equipment.mjs";
 import {craftRefusal} from "../rules/craft-equipment.mjs";
 const reference = page => ({"ballistic-asphalt": {source: {publication: "classic-2014", page}}});
@@ -718,7 +717,7 @@ const underwaterLaser={...PRESETS.laser,name:"Underwater laser",
   flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:78}}},
   system:{...PRESETS.laser.system,cost:PRESETS.laser.system.cost*1.25,mount:"front",naval:{blueGreen:true,underwater:true}}};
 export const INSTALLABLE_PRESETS = {...PRESETS, ...CYCLE_ACCESSORIES, ...BOAT_PRESETS, ...HELICOPTER_PRESETS,
-  bombRack:BOMB_RACK,underwaterLaser,diverSled:PERSONAL_PRESETS.diverSled};
+  underwaterLaser,diverSled:PERSONAL_PRESETS.diverSled};
 // Cycle-only construction options and personal gear use their own services.
 export const campaignPreset=key=>Object.hasOwn(INSTALLABLE_PRESETS,key)&&!Object.hasOwn(CYCLE_ACCESSORIES,key)&&
   !INSTALLABLE_PRESETS[key].system.personal?INSTALLABLE_PRESETS[key]:undefined;

@@ -29,7 +29,7 @@ const fit=preset=>command("preset",car,{preset});
 test("catalogue gates the full list at search and command time",async()=>{
   const audit=auditEquipmentPresets();
   assert.equal(audit.ok,true,audit.errors.join(" "));
-  const keys=[...Object.keys(BOAT_PRESETS),...Object.keys(HELICOPTER_PRESETS),"bombRack","underwaterLaser","diverSled"];
+  const keys=[...Object.keys(BOAT_PRESETS),...Object.keys(HELICOPTER_PRESETS),"underwaterLaser","diverSled"];
   const offered=(body,...sources)=>searchEquipment("","",{allowed:new Set(sources),design:{body}}).map(row=>row.value);
   for(const key of keys) {
     assert.ok(INSTALLABLE_PRESETS[key]);
