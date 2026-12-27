@@ -397,7 +397,7 @@ test("checkRulesetSettingChange blocks mid-encounter switches and allows inactiv
 
 test("registerRulesetSettings registers all 3 settings, refreshes deluxeFireTable config, and binds hooks once", () => {
   const registered = new Map();
-  const hookCounts = { preCreateSetting: 0, preUpdateSetting: 0 };
+  const hookCounts = { preCreateSetting: 0, preUpdateSetting: 0, preDeleteSetting: 0 };
   game.settings.settings = registered;
   game.settings.register = (scope, key, config) => { registered.set(`${scope}.${key}`, config); };
   globalThis.Hooks = {
@@ -425,6 +425,7 @@ test("registerRulesetSettings registers all 3 settings, refreshes deluxeFireTabl
   assert.equal(registered.get("ballistic-asphalt.deluxeFireTable").config, true, "visible under deluxe-1985");
   assert.equal(hookCounts.preCreateSetting, 1);
   assert.equal(hookCounts.preUpdateSetting, 1);
+  assert.equal(hookCounts.preDeleteSetting, 1);
 
   // Bound hooks use the latest encounter getter.
   assert.equal(
@@ -433,6 +434,11 @@ test("registerRulesetSettings registers all 3 settings, refreshes deluxeFireTabl
   );
   assert.equal(
     hooks.preCreateSetting({ key: "ballistic-asphalt.ruleset", value: "deluxe-1985" }, { value: "deluxe-1985" }),
+    false
+  );
+  // Deleting a classic-2014 setting mid-encounter would revert to deluxe-1985 and must be blocked.
+  assert.equal(
+    hooks.preDeleteSetting({ key: "ballistic-asphalt.ruleset", value: "classic-2014" }),
     false
   );
 
@@ -458,6 +464,26 @@ test("applyWorldRuleset validates, refuses mid-encounter, and persists ruleset +
   assert.equal(applied, "deluxe-1985");
   assert.equal(worldRuleset(), "deluxe-1985");
   assert.equal(isRulesetConfigured(), true);
+
+  // When settings.set invokes the registered onChange callback, rulesetConfigured is written only once.
+  setRulesetConfigured(false);
+  const registered = new Map();
+  game.settings.settings = registered;
+  game.settings.register = (scope, key, config) => { registered.set(`${scope}.${key}`, config); };
+  registerRulesetSettings({ encounter: () => ({ active: false }) });
+  const baseSet = game.settings.set;
+  const writes = [];
+  game.settings.set = async (scope, key, value) => {
+    writes.push([key, value]);
+    await baseSet(scope, key, value);
+    registered.get(`${scope}.${key}`)?.onChange?.(value);
+  };
+  try {
+    await applyWorldRuleset("classic-2014", { encounter: () => ({ active: false }) });
+  } finally {
+    game.settings.set = baseSet;
+  }
+  assert.deepEqual(writes, [[RULESET_SETTING, "classic-2014"], [RULESET_CONFIGURED_SETTING, true]]);
 });
 
 test("gameplay-fixture isolates ruleset settings from saved encounter state", async () => {

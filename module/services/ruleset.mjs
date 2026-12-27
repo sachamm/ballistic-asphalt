@@ -17,6 +17,7 @@ const ACTIVE_ENCOUNTER_ERROR = "Cannot change the world ruleset while an encount
 
 let latestEncounter = null;
 let hooksBoundTo = null;
+let applyingWorldRuleset = false;
 
 function unwrapSettingValue(value) {
   if (typeof value !== "string") return value;
@@ -115,7 +116,7 @@ export function registerRulesetSettings({ onChange, encounter } = {}) {
         const isActiveGM = globalThis.game?.users?.activeGM
           ? globalThis.game.users.activeGM.id === globalThis.game.user?.id
           : globalThis.game?.user?.isGM === true;
-        if (isActiveGM && !isRulesetConfigured() && typeof globalThis.game?.settings?.set === "function") {
+        if (!applyingWorldRuleset && isActiveGM && !isRulesetConfigured() && typeof globalThis.game?.settings?.set === "function") {
           void Promise.resolve(globalThis.game.settings.set(SYSTEM_ID, RULESET_CONFIGURED_SETTING, true)).catch(() => {});
         }
         onChange?.(resolved);
@@ -149,6 +150,9 @@ export function registerRulesetSettings({ onChange, encounter } = {}) {
     globalThis.Hooks.on("preUpdateSetting", (setting, changes) =>
       checkRulesetSettingChange(setting, changes, { encounter: latestEncounter })
     );
+    globalThis.Hooks.on("preDeleteSetting", setting =>
+      checkRulesetSettingChange(setting, { value: DEFAULT_RULESET }, { encounter: latestEncounter })
+    );
   }
 }
 
@@ -158,7 +162,12 @@ export async function applyWorldRuleset(ruleset, { encounter } = {}) {
   if (typeof getter === "function" && getter()?.active === true) {
     throw new Error(ACTIVE_ENCOUNTER_ERROR);
   }
-  await globalThis.game.settings.set(SYSTEM_ID, RULESET_SETTING, resolved);
+  applyingWorldRuleset = true;
+  try {
+    await globalThis.game.settings.set(SYSTEM_ID, RULESET_SETTING, resolved);
+  } finally {
+    applyingWorldRuleset = false;
+  }
   await globalThis.game.settings.set(SYSTEM_ID, RULESET_CONFIGURED_SETTING, true);
   refreshDeluxeFireTableConfig(resolved);
   return resolved;
