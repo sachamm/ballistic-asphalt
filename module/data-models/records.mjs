@@ -5,6 +5,7 @@ import {RawRulesField} from "./rules-field.mjs";
 import {RawLedgerField} from "./ledger-field.mjs";
 import {FUNDS_LEDGER_VERSION,migrateFundsRecord} from "../rules/funds-ledger.mjs";
 import {checkVehicleSave,clearCreatedService} from "../services/record-locks.mjs";
+import {checkActorPointerSave,sanitizeCreatedPointer} from "../services/driver-pointers.mjs";
 import {INTERIOR_ORDERS} from "../rules/interior-layout.mjs";
 import {ARMOR_RECORD_FACINGS} from "../rules/armor-locations.mjs";
 import {ARMOR_TYPES} from "../rules/armor-types.mjs";
@@ -44,14 +45,17 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
   async _preCreate(data,options,user) {
     if((await super._preCreate?.(data,options,user))===false)return false;
     clearCreatedService(this.parent,user);
+    sanitizeCreatedPointer(this.parent,user);
   }
   async _preUpdate(changes,options,user) {
     if((await super._preUpdate?.(changes,options,user))===false)return false;
+    if(checkActorPointerSave(this.parent,changes,options,user)===false)return false;
     return checkVehicleSave(this.parent,changes,options,user);
   }
   static defineSchema() {
     return {
       rules:rules(),
+      ownerDriverId: text(),
       speed: number(),
       handling: number({ integer: true }),
       handlingClass: number({integer: true}),
@@ -215,9 +219,18 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
 
 export class DriverData extends foundry.abstract.TypeDataModel {
   static migrateData(source,options) {return super.migrateData(migrateFunds(source,"campaign",options),options);}
+  async _preCreate(data,options,user) {
+    if((await super._preCreate?.(data,options,user))===false)return false;
+    sanitizeCreatedPointer(this.parent,user);
+  }
+  async _preUpdate(changes,options,user) {
+    if((await super._preUpdate?.(changes,options,user))===false)return false;
+    return checkActorPointerSave(this.parent,changes,options,user);
+  }
   static defineSchema() {
     return {
       rules:rules(),
+      employerId: text(),
       driving: number({ integer: true }),
       gunnery: number({ integer: true }),
       health: new SchemaField({value:number({integer:true,initial:3}),max:number({min:0,integer:true,initial:3})}),

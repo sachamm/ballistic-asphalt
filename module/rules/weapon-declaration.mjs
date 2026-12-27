@@ -132,7 +132,10 @@ export function declaredWeaponPorts(items,{revealDecoys=false}={}) {
 export function knownWeapons(items,state) {
   if(!state?.active||!state.id||!Array.isArray(items))return [];
   return items.filter(item=>record(item)&&item.type==="weapon"&&record(item.system)&&item.system.personal!==true&&item.system.location!=="cargo"&&!portPatched(item.system)&&String(item.system.lastFired??"").startsWith(`${state.id}:`))
-    .map(item=>({name:item.name??"",text:`${item.name??""}, ${portLocation(declaredLocation(item.system))}`}));
+    .map(item=>{
+      const location=declaredLocation(item.system),name=item.name??"";
+      return {name,mount:location.mount,sidecar:location.sidecar,text:`${name}, ${portLocation(location)}`};
+    });
 }
 
 // Lists the public declaration of a vehicle's installed weapons, counting

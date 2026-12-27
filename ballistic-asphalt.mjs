@@ -4,6 +4,8 @@ import { BallisticActorSheet, BallisticItemSheet, closeConcealedRecords, inspect
 import { configureTerrainFromApi, registerGameplay, requestAction, encounter, previewMove, clearPreview, designFor, migrateLegacyHitCutoff } from "./module/services/gameplay.mjs";
 import {PracticeSetup} from "./module/sheets/practice-setup.mjs";
 import {FightAwards} from "./module/sheets/fight-awards-window.mjs";
+import {fightSummaryCard} from "./module/services/chat-cards.mjs";
+import {currentReport} from "./module/services/fight-awards.mjs";
 import {initializeActorCounter,normalizeCounter} from "./module/services/counters.mjs";
 import {TerrainRegionConfig,addTerrainHeaderControl} from "./module/sheets/terrain-region-config.mjs";
 import {drawWallOpenings} from "./module/sheets/wall-openings.mjs";
@@ -16,7 +18,11 @@ export const SYSTEM_ID = "ballistic-asphalt";
 
 Hooks.once("init", () => {
   registerGameplay();
+  class FightAwardsMenu extends foundry.applications.api.ApplicationV2 {
+    async render(){FightAwards.open();return this;}
+  }
   game.settings.registerMenu(SYSTEM_ID,"practice",{name:"Practice duel",label:"Create practice scene",hint:"Create two original vehicles, drivers and an arena in this world.",icon:"fa-solid fa-car-burst",type:PracticeSetup,restricted:true});
+  game.settings.registerMenu(SYSTEM_ID,"fightAwards",{name:"View fight awards (GM)",label:"View fight awards (GM)",hint:"Review and record awards for finished fights on demand.",icon:"fa-solid fa-trophy",type:FightAwardsMenu,restricted:true});
   Object.assign(CONFIG.Actor.dataModels, { vehicle: VehicleData, driver: DriverData });
   Object.assign(CONFIG.Item.dataModels, { weapon: WeaponData, component: ComponentData });
 
@@ -32,8 +38,24 @@ Hooks.once("ready",()=>{
   game.ballisticAsphalt={requestAction,encounter,previewMove,clearPreview,designFor,configureTerrainRegion:configureTerrainFromApi,terrainTagRecord,openTerrainRegion:region=>TerrainRegionConfig.open(region)};
   migrateLegacyHitCutoff().catch(error=>console.error("ballistic-asphalt | legacy hit migration failed",error));
 });
-// A finished fight's awards open for the GM whose client ended it (#590).
-Hooks.on(`${SYSTEM_ID}.fightEnded`,fight=>{if(game.user?.isGM)FightAwards.open(fight);});
+// A finished fight never auto-opens FightAwards under either Workshop policy; instead post a non-intrusive GM Chat summary link (#841).
+Hooks.on(`${SYSTEM_ID}.fightEnded`,fight=>{
+  if(!game.user?.isGM)return;
+  const report=currentReport(fight);
+  const gmIds=game.users?.filter?.(user=>user.isGM).map(user=>user.id)??[];
+  const whisper=gmIds.length?gmIds:[game.user.id];
+  const content=fightSummaryCard({fightId:fight,scene:report?.scene??""},{escape:foundry.utils?.escapeHTML});
+  ChatMessage.create({whisper,content,flags:{[SYSTEM_ID]:{fightSummary:{fightId:fight}}}}).catch(error=>console.error("ballistic-asphalt | fight summary card failed",error));
+});
+Hooks.on("renderChatMessageHTML",(message,html)=>{
+  const form=html?.querySelector?.("[data-fight-awards-form]");
+  if(!form)return;
+  const fightSummary=message?.getFlag?.(SYSTEM_ID,"fightSummary");
+  const fightId=typeof fightSummary?.fightId==="string"?fightSummary.fightId:"";
+  if(!fightId||!message?.author?.isGM)return;
+  if(!game.user?.isGM){form.remove();return;}
+  form.addEventListener("submit",event=>{event?.preventDefault?.();FightAwards.open(fightId);});
+});
 Hooks.on("preCreateActor",initializeActorCounter);
 Hooks.on("drawRegion",drawWallOpenings);
 Hooks.on("updateRegion",region=>drawWallOpenings(region.object));
