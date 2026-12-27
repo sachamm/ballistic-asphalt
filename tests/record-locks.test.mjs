@@ -267,6 +267,7 @@ test("after the first build a player can't type in a part's stats; the GM can, n
   const {a}=await car();
   await command("preset",a,{preset:"gun"});
   const gun=a.items.find(item=>item.type==="weapon");
+  assert.ok(["guardArmor","guardMetal"].every(path=>ITEM_STAT_FIELDS.includes(path)),"a wheel guard or hub is locked in either material");
   for(const path of ITEM_STAT_FIELDS) {
     assert.equal(checkItemUpdate(gun,{[`system.${path}`]:1},{},owner.id),false,path);
     assert.equal(checkItemUpdate(gun,{[`system.${path}`]:1},{},gm.id),true,`${path} (GM)`);
