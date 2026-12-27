@@ -266,7 +266,7 @@ export async function configureWeaponPods(actor,payload,state,{allowed=true}={})
   const named=side=>`${rocketOnly?"Rocket pod":"Weapon pod"} (${side})`;
   // The pair as it would be, with the weapons already in it.
   const proposed=[...actor.items.contents.filter(item=>!pods.includes(item)).map(item=>({type:item.type,system:item.system})),...mounts.map(side=>({type:"component",system:{...system(side),quantity:1}}))];
-  const errors=podErrors(proposed,actor.system.design.body);
+  const errors=podErrors(proposed,actor.system.design.body,{sidecar:actor.system.design.sidecar});
   if(errors.length)throw new Error(errors[0]);
   for(const side of mounts) {
     const old=podOn(actor.items.contents,side),next=system(side);
@@ -290,7 +290,7 @@ export async function podWeapon(actor,payload,state,{allowed=true}={}) {
   if(side&&item.system.pintle)throw new Error("Remove the standing mount before fitting a weapon pod.");
   if(side&&isTurretMount(item.system.mount))throw new Error("A turret weapon cannot go in a pod.");
   const proposed=actor.items.contents.map(other=>({type:other.type,system:other.id===item.id?{...other.system,podSide:side}:other.system}));
-  const errors=podErrors(proposed,actor.system.design.body);
+  const errors=podErrors(proposed,actor.system.design.body,{sidecar:actor.system.design.sidecar});
   if(side&&errors.length)throw new Error(errors[0]);
   await item.update({"system.podSide":side});
   if((item.system.podSide??"")!==side)throw new Error(`${item.name} could not be moved; nothing changed.`);

@@ -90,6 +90,8 @@
     the weapon listed until its first shot blows the cover away.
   - A second driver position (p. 89): a gunner can take the controls, or the
     driver take them back, as a firing action.
+  - Weapon pods on cycles (p. 82): a pair of one-space pods on the sides, for
+    a cycle without a sidecar.
 
 - Radar-seeking rockets from the 1990 Compendium (p. 83; `#27`): any rocket
   weapon, joined to a radar detector and switched on, fires by itself at a

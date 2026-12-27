@@ -12719,9 +12719,17 @@ The points on pods in rolls, collisions, aimed shots, on top and ejected came la
   keeps its wear and costs nothing unless upgraded (#592).
 - A shot aimed at a pod that strikes the side has not missed, so it does not carry on to another target.
 
+**Pods on a cycle, added December 26, 2026.** The table gives a cycle a one-space pod and a sidecar none.
+- *Decided under the same standing instruction.* A cycle takes the pair on its sides. It takes none on top, where the
+  page puts a pod in place of a turret, because a cycle takes no turret.
+- A cycle with a sidecar takes none: the pair needs both sides free.
+- Fire on a cycle's side rolls for the pod first. What the pod does not stop goes on to the cycle's side table. That
+  table's weapon result never picks a weapon in a pod.
+- A shot aimed at the rider or a tire does not meet the pod. Fire from the front or the rear does not either.
+- Its pods stay on when the cycle falls over. Only a roll tears them off.
+
 **Not built.**
 - The four-space pod's bodies (none of the bodies here take one).
-- Pods on a cycle (the table gives a cycle a one-space pod).
 - Aiming a hand weapon or a tripod weapon at a pod: only vehicle weapons can pick it.
 
 ## The gunner's turret, December 25, 2026 (Issue #27, step 8)

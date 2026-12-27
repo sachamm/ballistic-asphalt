@@ -970,7 +970,7 @@ function vehicleConstruction({ lowTech = false, cabExtension = 0, camperShell = 
   // Compendium 1990 p. 85: one discharger for each 7.5 feet of the facing it is fixed to.
   errors.push(...dischargerErrors(items,body),...alarmDesignErrors(items));
   errors.push(...hubErrors(items,{body}));
-  errors.push(...podErrors(items,body),...boosterErrors(items));
+  errors.push(...podErrors(items,body,{sidecar}),...boosterErrors(items));
   errors.push(...rackErrors(items,body));
   errors.push(...carrierErrors(items,{body,spaces:bodySpaces,streamlined}));
   if(streamlined&&racing)errors.push("A racing body cannot be streamlined.");
