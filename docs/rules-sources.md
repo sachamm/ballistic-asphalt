@@ -15379,8 +15379,10 @@ to walls or vehicles.
   hit. Nothing is left burning on the square.
 - Who the burst reaches is judged at the firer's own level and ground height, as for any ground shot. A square on
   another level, such as the road under a bridge, is not told apart.
-- The page also lets a burst be aimed in front of a vehicle with both vehicles' speed modifiers. The target vehicle's
-  speed is not counted for a ground square: the free modifier can carry it, as the rules check (#34) noted.
+- For a burst placed near a vehicle, select its token and opt into using its speed (#37). We read p. 27 as using
+  that vehicle for the target movement entries, including the stationary bonus only if stopped. Range, cover,
+  burst, scatter and the +4 still use the chosen square. No reference keeps the usual stationary point.
+  The referee decides which vehicle is relevant. The book gives no distance cutoff.
 
 Code: `aimShot`, `strike`, `strayStop` and `resolveShot` in `module/services/gameplay.mjs`. Tests:
 `tests/ground-burst.test.mjs`.
@@ -16584,3 +16586,18 @@ off by default) gates the Sunday Drivers-only items from `docs/reconciliation/su
 
 - **Radio trigger (`module/rules/grenades.mjs`, `module/services/personal-equipment.mjs`, `module/services/grenades.mjs`, `module/services/radio-signal.mjs`, `module/data-models/records.mjs`):**
   Adds `"radio"` to `grenadeFuse` (`GRENADE_RADIO_TRIGGER_COST = 50`, `GRENADE_RADIO_TRIGGER_SOURCE = {publication: "catalog-2039-1989", page: 32}`). Purchasing or setting up a grenade with `radioTrigger: true` requires both `catalog-2039-1989` and `compendium-2e-1990` (radio detonator), costs +$50 over the base grenade price, and replaces the timer (`setGrenadeTimer` is refused). After placement or landing, a radio-triggered grenade remains dormant across phase/turn ends until its owner signals it with a carried detonator transmitter (`radioSignal` with `grenadeId`), reusing the Compendium radio-detonator roll (`4 + floor(distance / 20)`), 1-full-turn retry cooldown, and full grenade blast/cloud/interior detonation pipeline.
+
+## Counter arcs and hand throws (#37)
+
+Checked the Classic (2014) page images, pp. 27-28 and 34-37. The movement table uses every arc each
+counter reaches, including a shared boundary. The highest effective speed gives the defender the best
+result. This leaves the firing arc, armor and target size decisions alone. See counterTargetSpeed
+and tests/ground-burst.test.mjs.
+
+On p. 37 the penalty for a hand throw counts each complete ten feet in either direction. The sheet
+accepts the destination's height relative to the base of the thrower's counter on the current scene
+level. A climber's ascent is already part of the starting height. Range includes the vertical distance.
+A change of elevation requires a roll even in an adjacent square. Pickups and throws out of vehicles
+use the new throw's heights. Pickup requires the same elevation. Scatter keeps the entered target
+height, so the GM adjudicates a stray landing across a roof edge. A launcher is still a gun. See tests/grenade-vehicle-throws.test.mjs
+and tests/climber-height.test.mjs.
