@@ -1,0 +1,10 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" width="150" height="300" viewBox="0 0 150 300">
+  <rect x="7" y="7" width="136" height="286" rx="54" fill="#19202a" stroke="#242b38" stroke-width="6"/>
+  <rect x="24" y="26" width="102" height="248" rx="40" fill="#d67c28" stroke="#242b38" stroke-width="6"/>
+  <path d="M48 70h54l8 48H40z" fill="#25374b" stroke="#efb86a" stroke-width="4"/>
+  <path d="M54 44h14M82 44h14" stroke="#fff1bf" stroke-width="7"/>
+  <circle cx="75" cy="160" r="16" fill="#19202a" stroke="#efb86a" stroke-width="3"/>
+  <circle cx="51" cy="226" r="21" fill="#25374b" stroke="#efb86a" stroke-width="4"/><circle cx="99" cy="226" r="21" fill="#25374b" stroke="#efb86a" stroke-width="4"/>
+  <path d="M51 208v36M33 226h36M99 208v36M81 226h36" stroke="#19202a" stroke-width="5"/>
+</svg>
