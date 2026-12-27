@@ -6,6 +6,7 @@ import {finite} from "./validation.mjs";
 import {vehicleFamily,wheelPositions} from "./vehicles.mjs";
 import {DECOY_GUARD,isDecoyGuard} from "./wheelguards.mjs";
 import {facingSurface} from "./armor-locations.mjs";
+import {metalFactors} from "./metal-finish.mjs";
 
 export const HUB_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:85});
 export const HUB_KIND="wheelHub";
@@ -38,6 +39,13 @@ export function hubTireIndex(tires,corner) {
 }
 // The most points one hub can carry in an armor type with weight factor `weightFactor`.
 export const hubMaxPoints=(weightFactor=1)=>Math.floor(HUB_WEIGHT_LIMIT/(HUB_WEIGHT*weightFactor)+1e-8);
+// A hub is made of the vehicle's plastic armor type or of its metal armor, never both. Metal takes the metal finish's
+// price and weight factors, as a wheelguard's metal does (p. 87).
+export const isMetalHub=item=>(data(item).guardMetal?.max??0)>0;
+// The {value, max} of the layer a hub is made of, and the update path of that layer.
+export const hubArmor=item=>(isMetalHub(item)?data(item).guardMetal:data(item).guardArmor)??{value:0,max:0};
+export const hubArmorPath=item=>isMetalHub(item)?"system.guardMetal":"system.guardArmor";
+export const metalHubMax=design=>hubMaxPoints(metalFactors(design?.metalFinish)[1]);
 
 // The price and weight of one hub. `factors`: the armor type's [cost, weight] factors.
 export function hubConstruction(design,item,factors=[1,1]) {
@@ -48,15 +56,18 @@ export function hubConstruction(design,item,factors=[1,1]) {
     if((record.guardArmor?.max??0)!==1)throw new Error("A decoy hub carries no armor.");
     return {weight:DECOY_GUARD.weight,cost:DECOY_GUARD.cost};
   }
-  if((record.armorType??"plastic")!==(design.armorType??"plastic"))throw new Error("Hub armor must match the vehicle armor material.");
-  const points=finite(record.guardArmor?.max??0,"Hub armor",{min:1,integer:true}),weight=HUB_WEIGHT*points*factors[1];
+  const metal=isMetalHub(record);
+  if(metal&&(record.guardArmor?.max??0)>0)throw new Error("An armored hub is plastic or metal, not both.");
+  if(!metal&&(record.armorType??"plastic")!==(design.armorType??"plastic"))throw new Error("Hub armor must match the vehicle armor material.");
+  if(metal)factors=metalFactors(design.metalFinish);
+  const points=finite(hubArmor(record).max??0,"Hub armor",{min:1,integer:true}),weight=HUB_WEIGHT*points*factors[1];
   if(weight>HUB_WEIGHT_LIMIT+1e-8)throw new Error(`Hub armor exceeds its ${HUB_WEIGHT_LIMIT} lb limit.`);
   return {weight,cost:HUB_COST*points*factors[0]};
 }
 
 export const isHub=item=>data(item).kind===HUB_KIND;
 export const installedHubs=items=>items.filter(item=>isHub(item)&&data(item).location!=="cargo");
-export const workingHubs=items=>installedHubs(items).filter(item=>(data(item).guardArmor?.value??0)>0);
+export const workingHubs=items=>installedHubs(items).filter(item=>(hubArmor(item).value??0)>0);
 // The hub that covers tire `index`: at a paired position only the first tire listed there is the outside one.
 // A cycle's centre-line wheel has a hub on each side: the one facing `side` covers it, or with no side given (a
 // cloud all around the wheel) the first that still has armor.
@@ -78,10 +89,11 @@ export function hubIntercept(dice) {
 
 // The sheet's rows: one for each wheel that can carry a hub, and one for any fitted hub the design no longer has a
 // place for (after a change of body or wheel layout), which can only be taken off (`max` 0).
+// A metal hub's row says so; its limit is `metalMax` from metalHubMax.
 export function hubRows(design,items,weightFactor=1) {
   const hubs=installedHubs(items).filter(item=>!data(item).onSidecar),places=hubPositions(design),max=hubMaxPoints(weightFactor);
   const corners=[...places,...new Set(hubs.map(item=>data(item).guardCorner).filter(corner=>!places.includes(corner)))];
-  return corners.map(corner=>{const hub=hubs.find(item=>data(item).guardCorner===corner);return {corner,decoy:Boolean(hub&&isDecoyGuard(hub)),fitted:hub?data(hub).guardArmor?.max??0:0,left:hub?data(hub).guardArmor?.value??0:0,max:places.includes(corner)?max:0};});
+  return corners.map(corner=>{const hub=hubs.find(item=>data(item).guardCorner===corner);return {corner,decoy:Boolean(hub&&isDecoyGuard(hub)),fitted:hub?hubArmor(hub).max??0:0,left:hub?hubArmor(hub).value??0:0,max:places.includes(corner)?max:0,...(hub&&isMetalHub(hub)?{metal:true}:{})};});
 }
 
 // What is wrong with a design's hubs beyond each hub's own construction; an empty list when nothing is.

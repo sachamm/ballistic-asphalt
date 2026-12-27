@@ -15,8 +15,9 @@ import {tripodAmmoLoad,tripodMembers} from "./personal-tripods.mjs";
 import { finite, choice, nonnegative } from "./validation.mjs";
 import {DROPPED_KINDS,equipmentHandling,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts,CUTTER_RAMPLATE_REFUSAL,cutterWithRamplate,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "./equipment.mjs";
 import {wheelguardConstruction,wheelguardPair,guardPlacementErrors} from "./wheelguards.mjs";
-import {HUB_KIND,hubConstruction,hubErrors} from "./armored-hubs.mjs";
-import {rocketPlatform,bodyPlatformCapacity,platformRocket,GUNNER_TURRET,BACK_TURRET,TURRET_MOUNTS,isTurretMount,turretPlace} from "./turrets.mjs";
+import {HUB_KIND,hubConstruction,hubErrors,isMetalHub} from "./armored-hubs.mjs";
+import {turretFrame} from "./sidecar-turrets.mjs";
+import {rocketPlatform,bodyPlatformCapacity,platformRocket,GUNNER_TURRET,BACK_TURRET,TURRET_MOUNTS,isTurretMount,laserTurretErrors,turretPlace} from "./turrets.mjs";
 import {boostedPlantCost,boostedPower,builtBoosters,BOOSTERS_LOCKED,builtCells,cellsPlant,cellsCapacity,CELLS_LOCKED,builtHighOutput,highOutputPlant,HIGH_OUTPUT_FAMILY,HIGH_OUTPUT_LOCKED} from "./plant-boosters.mjs";
 import {windShellBuild,windShellClosed} from "./wind-shell.mjs";
 import {STREAMLINE_COST,SLOPE_ARMOR_COST,shapedSpaces,streamlinedTopSpeed,builtShape,SHAPE_LOCKED,LIGHT_FRAME_COST,LIGHT_FRAME_WEIGHT,builtFrame,FRAME_LOCKED} from "./body-options.mjs";
@@ -368,6 +369,7 @@ export function construction(options) {
     errors.push("Fit each laser reserve separately beside the main power plant.");
   if((options.items??[]).some(item=>(item.system??item).kind==="torpedoDecoy"&&(item.system??item).location!=="cargo"&&
     (vehicleFamily(body)!=="boat"||(item.system??item).mount!=="rear")))errors.push("Fit a floating decoy at a boat's stern.");
+  errors.push(...laserTurretErrors(options.items??[],body,{turretSidecar:Boolean(turretFrame(options.sidecar))}));
   errors.push(...bombLoad(body,options.items??[]).errors);
   errors.push(...chuteErrors(options),...foilErrors(body,options.items??[]));
   errors.push(...crewSealErrors(options.items??[],body));
@@ -632,7 +634,8 @@ function vehicleConstruction({ lowTech = false, cabExtension = 0, camperShell = 
     }
     // An armored hub (Compendium 1990 p. 85) is priced and weighed by its points, in the vehicle's armor type.
     if(data.kind===HUB_KIND&&data.location!=="cargo") {
-      try{const hub=hubConstruction({body,reversed,wheels,armorType},data,ARMOR[armorType]);guard={weight:guard.weight+hub.weight,cost:guard.cost+hub.cost};}catch(error){guardErrors.push(error.message);}
+      try{const hub=hubConstruction({body,reversed,wheels,armorType,metalFinish},data,ARMOR[armorType]);guard={weight:guard.weight+hub.weight,cost:guard.cost+hub.cost};}catch(error){guardErrors.push(error.message);}
+      if(isMetalHub(data)&&metalPoints===0)guardErrors.push("Metal hubs require metal armor on the vehicle.");
     }
     // A car-top carrier (Compendium 1990 p. 88) is priced and weighed by its size and its own armor.
     if(data.kind===CARRIER_KIND&&data.location!=="cargo") {

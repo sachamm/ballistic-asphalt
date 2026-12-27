@@ -12384,9 +12384,17 @@ Source: Compendium, second edition (1990), p. 85. Each number was read from the 
   build error. The two hubs of a wheel may carry different points. A cloud that surrounds the wheel meets the
   first hub that still has armor.
 
+**Metal hubs, added December 26, 2026.** The page has hubs match the vehicle's armor as wheel shrouds do, and shrouds may
+be metal (p. 87).
+- *Decided under the same standing instruction.* A hub is all plastic or all metal. A metal one needs metal armor
+  somewhere on the vehicle, and takes its finish's price factor and metal's weight factor. The 40 lb limit then
+  allows two points.
+- Its metal stops damage and wears away as a vehicle's metal armor does. It is repaired at metal's price. Changing the
+  metal finish needs it taken off first; changing the plastic type does not.
+- Changing a hub between plastic and metal is a new hub at full price.
+
 **Not built.**
 - Hubs on a trike's single wheel and on sidecars.
-- Metal hub armor.
 - Dummy hubs and dummy wheel shrouds (p. 86) were added later: see "Decoy wheel shrouds and hubs" below.
 
 Saved worlds are unchanged: a hub is a new item kind, and a tire hit on a vehicle without one is worked out and
@@ -16914,6 +16922,24 @@ Both act on radar sweeps, on the lock of a radar-guided missile, and on automati
   thrown grenades aim at the ground and are not affected.
 
 Tests: `tests/radar-hiding.test.mjs`.
+
+## Turret for a targeting laser (Compendium, second edition, 1990, p. 85; issue #27)
+
+Presets `laserTurret` ($750, 75 lb, 1 space) and `laserPopup` ($1,750, 150 lb, 1 space). Each holds one targeting laser
+and nothing that takes space. It fits a car of any size, or a sidecar, that has no other turret. "Targeting-laser
+turret" is our name for the page's smallest turret. Rules are in `module/rules/turrets.mjs` and
+`module/rules/sidecar-turrets.mjs`; the page was read from its image.
+
+**Decisions.** *Decided December 26, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+- "Any car" is every body a driver steers on four or more wheels short of the oversized ones, a subcompact included.
+  Cycles, trikes, trailers, buses, trucks and craft are refused.
+- On a car it turns, is raised and is aimed at as any turret. On a sidecar it covers the half-circle a turret sidecar
+  covers, and only while the sidecar is attached.
+- A pop-up one must be up before its laser is fired.
+
+**Not built.** Aiming at the turret on a sidecar separately from the sidecar.
+
+Tests: `tests/laser-turret.test.mjs`.
 
 ## Radar-seeking rockets (Compendium, second edition, 1990, p. 83; issue #27)
 

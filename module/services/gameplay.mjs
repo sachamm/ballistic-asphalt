@@ -102,7 +102,7 @@ import {SLICK_SOURCE,slickDamage,slickFieldHazard,slickSlip} from "../rules/raci
 import {aimingBonus,volleyAimingBonuses,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts,CUTTER_RAMPLATE_REFUSAL,cutterWithRamplate,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,droppedFieldKind,droppedFieldSize,linkedWeapons,installedWorking,beamPowerWorking,beamPowerRefusal,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignTurretGunner,assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,configureComponentArmor,configureFireInsulation,configureWheelHub,configureLaserGuidance,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
 import {componentArmorShield,componentArmorSplit} from "../rules/component-armor.mjs";
-import {workingHubs,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
+import {workingHubs,hubFaces,hubIntercept,isMetalHub} from "../rules/armored-hubs.mjs";
 import {attachedWebIds,beamContacts,cycleSideBeam,exposedWheel,laserWeb,lightChecks,struckLocation,webWeapons,wiredContact,screenedHits,hasWebResponse} from "../rules/laser-web.mjs";
 import {antiTheft,checkAlarm} from "../rules/anti-theft.mjs";
 import {bumperShots,bumperTrigger,checkBumper} from "../rules/bumper-trigger.mjs";
@@ -200,7 +200,7 @@ import {takeMagazineFromBox} from "./ammo-box.mjs";
 import {targetCarrier,damageCarrier,configureCarrier} from "./car-top-carrier.mjs";
 import {insideCargo,cargoSpacesOf} from "../rules/cargo-racks.mjs";
 import {incomingFire,respondingGunners} from "../rules/gunner-response.mjs";
-import {configureRadarSeeking,incomingMissiles,radarSource,stillSource,switchSeeker} from "./radar-seeking.mjs";
+import {configureRadarSeeking,incomingMissiles,radarSource,seekerReady,stillSource,switchSeeker} from "./radar-seeking.mjs";
 import {NO_RADAR_PENALTY,linkedSeekers,seekerBonus} from "../rules/radar-seeking.mjs";
 import {connectRadar,scanRadar,radarHiding,radarSearch,settleRadarContacts} from "./radar.mjs";
 import {RADIO_BLOCKED,blockedAt,blockedOn,counterBlocked} from "./radio-blocker.mjs";
@@ -1675,7 +1675,7 @@ async function engulfVehicle(actor,effect,state,{control,heading,inherit,at,onLo
     reports.push(`${actor.name}, tire ${index+1}: ${effect.label??"flame"} ${rollReport(effect.engulf,result)}${amount-through.tire?`, ${amount-through.tire} stopped by its ${stopped.join(" and ")}`:""}${lost.length?`, its decoy ${lost.map(item=>item.system.kind==="wheelguard"?"shroud":"hub").join(" and ")} destroyed`:""}; ${before-tire.value} damage`);
   }
   const scorched=tireFireChanges(actor.system,tires.flatMap((tire,index)=>tire.value<actor.system.tires[index].value?[index]:[]),{modifier:effect.fireModifier,expires:state.turn+(effect.burnDuration??0)},{bodyFire:false});
-  const items=[...changed].map(id=>{const item=actor.items.get(id),left=armorLeft.get(id);return itemChange(id,{"system.guardArmor.value":left.plastic,...(item.system.kind==="wheelguard"?{"system.guardMetal.value":left.metal}:{}),"system.durability.value":left.plastic+left.metal>0?1:0});});
+  const items=[...changed].map(id=>{const item=actor.items.get(id),left=armorLeft.get(id);return itemChange(id,{"system.guardArmor.value":left.plastic,...(item.system.kind==="wheelguard"||isMetalHub(item)?{"system.guardMetal.value":left.metal}:{}),"system.durability.value":left.plastic+left.metal>0?1:0});});
   reports.push(...await updateTires(actor,tires,state,heading,{control,onLoss,inherit,hit:{progress:null,items,value:{},effects:scorched}}));
   if(changed.size)await settleExternalWebs(actor);
   // Every facing is rolled first: the fire modifier goes on the weakest facing that takes damage.
@@ -2730,7 +2730,7 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
   } else {
     const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
     // Field audit, inputs read before the interception roll: tires, handling, HC, refresh fields, design, active suspension and working shrouds.
-    const found=progress?stepBase(actor,a=>({tires:a.system.tires,hc:[a.system.handling,a.system.handlingClass],refresh:handlingEquipmentFields(a,operationalItems(a)),design:a.system.design,suspension:tireOptions(a).activeSuspension,guards:workingWheelguards(a.items.contents).map(item=>[item.id,item.system.guardCorner,item.system.guardArmor,item.system.guardMetal,item.system.armorType,guardPair(item)]),...(hubs=>hubs.length?{hubs}:{})(workingHubs(a.items.contents).filter(item=>!item.system.onSidecar).map(item=>[item.id,item.system.guardCorner,item.system.guardArmor,hubTireIndex(a.system.tires,item.system.guardCorner),item.system.armorType]))})):null;
+    const found=progress?stepBase(actor,a=>({tires:a.system.tires,hc:[a.system.handling,a.system.handlingClass],refresh:handlingEquipmentFields(a,operationalItems(a)),design:a.system.design,suspension:tireOptions(a).activeSuspension,guards:workingWheelguards(a.items.contents).map(item=>[item.id,item.system.guardCorner,item.system.guardArmor,item.system.guardMetal,item.system.armorType,guardPair(item)]),...(hubs=>hubs.length?{hubs}:{})(workingHubs(a.items.contents).filter(item=>!item.system.onSidecar).map(item=>[item.id,item.system.guardCorner,item.system.guardArmor,hubTireIndex(a.system.tires,item.system.guardCorner),item.system.armorType,...(isMetalHub(item)?[item.system.guardMetal]:[])]))})):null;
     const dice=stepDice(progress,"tire",roll);
     // A mine's tire damage is never intercepted by a wheelguard, as for contact mines (damageTires).
     intercepted=hit.mine?{amount,summary:""}:await interceptWheelguard(actor,tireIndex,{...hit,amount},dice);
@@ -2747,7 +2747,7 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
     // The plan names the tire and shroud it changes, before and after, so a retry finding either changed stops.
     const shroud=intercepted.guard?actor.items.get(intercepted.guard._id):null,armorOf=system=>({plastic:system.guardArmor.value,metal:system.guardMetal.value});
     const hubItem=intercepted.hub?actor.items.get(intercepted.hub._id):null;
-    const plan={tire:{index:tireIndex,corner:tires[tireIndex].corner,before,after:tires[tireIndex].value},guard:shroud?{id:shroud.id,before:armorOf(shroud.system),after:armorOf(intercepted.guard.system)}:null,...(hubItem?{hub:{id:hubItem.id,before:{plastic:hubItem.system.guardArmor.value},after:{plastic:intercepted.hub.system.guardArmor.value}}}:{})};
+    const plan={tire:{index:tireIndex,corner:tires[tireIndex].corner,before,after:tires[tireIndex].value},guard:shroud?{id:shroud.id,before:armorOf(shroud.system),after:armorOf(intercepted.guard.system)}:null,...(hubItem?{hub:{id:hubItem.id,before:isMetalHub(hubItem)?armorOf(hubItem.system):{plastic:hubItem.system.guardArmor.value},after:isMetalHub(hubItem)?{plastic:intercepted.hub.system.guardArmor.value,metal:intercepted.hub.system.guardMetal?.value??hubItem.system.guardMetal.value}:{plastic:intercepted.hub.system.guardArmor.value}}}:{})};
     tireReports=await updateTires(actor,tires,state,hit.travelHeading,{onLoss:hit.onLoss,at:hit.controlAt??null,inherit:hit.inherit!==false,hit:{progress,found,effects,items:[intercepted.guard,intercepted.hub].filter(Boolean),value:{amount:intercepted.amount,summary:intercepted.summary,...plan}}});
   }
   if(intercepted.guard||intercepted.hub)await settleExternalWebs(actor);
@@ -7519,15 +7519,18 @@ async function radarSeekers(state) {
       if(data.lastFired===turnKey(state)||data.automatic||data.onSidecar&&!actor.system.sidecar?.attached||coverClosed(data)||coverMoved(data,state)||(data.rocketPod?!(data.rockets>0):!(ammunitionSupply(data).ammunition.value>0)))continue;
       const vehicles=source.parent.tokens.contents.filter(target=>target.id!==source.id&&target.actor?.uuid!==actor.uuid&&state.participants.includes(target.actor?.uuid)&&
         (radarSource(target.actor,state,phase)||state.seekerTargets?.[held]===target.uuid&&stillSource(target.actor,state)));
-      const sources=[...incomingMissiles(source,state).map(object=>({uuid:object.uuid,object,point:object.point,name:object.name})),
-        ...vehicles.map(target=>({uuid:target.uuid,point:tokenPose(target).pose,name:target.name??target.actor.name}))]
-        .map(entry=>({...entry,range:lineLength(first,entry.point)}))
-        .filter(entry=>entry.range<=(data.maxRange??Infinity)&&vehicleArc(first,entry.point,data.mount,actor.system.design.body,weaponArcOptions(actor,data)))
+      const sources=[...incomingMissiles(source,state).map(object=>({uuid:object.uuid,object,points:[object.point],name:object.name})),
+        ...vehicles.map(target=>({uuid:target.uuid,points:counterParts(tokenPose(target)),name:target.name??target.actor.name}))]
+        // Any part of a counter can be fired at, not only its middle. The nearest is measured to the middle.
+        .map(entry=>({...entry,range:lineLength(first,entry.points[0])}))
+        .filter(entry=>entry.points.some(point=>lineLength(first,point)<=(data.maxRange??Infinity)&&vehicleArc(first,point,data.mount,actor.system.design.body,weaponArcOptions(actor,data))))
         .sort((a,b)=>a.range-b.range||a.uuid.localeCompare(b.uuid));
       for(const {uuid:target,object,name} of sources) {
         const aim=()=>{
           const current=object?incomingMissiles(source,state).find(entry=>entry.uuid===object.uuid):null;
           if(object&&!current)throw new Error("the missile is gone");
+          // Checked again once the dice are rolled, before the round is spent.
+          if(!seekerReady(actor,weapon,state))throw new Error("its detector or link stopped working");
           return aimShot(actor,{itemId:weapon.id,tokenUuid:source.uuid,...(current?{groundX:current.point.x,groundY:current.point.y}:{targetUuid:target}),targetType:"body",modifier:0},state,game.user,
             {automatic:true,computerOverride:0,seeker:true,object:current});
         };

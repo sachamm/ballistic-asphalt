@@ -364,6 +364,9 @@ PRESETS.radarJammer = {name:"Radar jammer",type:"component",flags:{"ballistic-as
 PRESETS.radioBlocker = {name:"Radio and radar blocker",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:87},military:true}},system:{kind:"radioBlocker",cost:5000,weight:200,spaces:2,requiresPlant:true,durability:{value:1,max:1}}};
 // Paint-proof windshield (p. 90): a paint cloud does nothing to the vehicle (module/rules/paint-proofing.mjs).
 // Compendium (1990), p. 86. The visible port belongs to a fitting with no firing mechanism.
+// Compendium p. 85: a turret that takes one targeting laser and nothing else, on a car or a sidecar (rules/turrets.mjs).
+PRESETS.laserTurret = {name:"Targeting-laser turret",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:85}}},system:{kind:"turret",laserTurret:true,cost:750,weight:75,spaces:1,capacity:0,durability:{value:1,max:1}}};
+PRESETS.laserPopup = {name:"Pop-up targeting-laser turret",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:85}}},system:{kind:"turret",laserTurret:true,popUp:true,turretRaised:false,cost:1750,weight:150,spaces:1,capacity:0,durability:{value:1,max:1}}};
 PRESETS.fakeTurret = {name:"Fake turret",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:83}}},system:{kind:"fakeTurret",mount:"turret",cost:250,weight:50,spaces:0,durability:{value:1,max:1}}};
 PRESETS.fakeWeapon = {name:"Fake weapon",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:86}}},system:{kind:"fakeWeapon",portClass:"smallBore",mount:"front",cost:100,weight:20,spaces:0,durability:{value:1,max:1}}};
 PRESETS.paintWindshield = {name:"Paint-proof windshield",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"paintWindshield",cost:1000,weight:0,spaces:0,durability:{value:1,max:1}}};

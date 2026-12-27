@@ -20,7 +20,7 @@ import {ARMOR} from "../rules/armor-types.mjs";
 import {finite} from "../rules/validation.mjs";
 import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorErrors,componentArmorFitted,componentArmorFits,componentArmorLeft,componentArmorSet} from "../rules/component-armor.mjs";
 import {FIRE_INSULATION_SOURCE,fireInsulated,fireInsulationErrors,fireInsulationFits} from "../rules/fire-insulation.mjs";
-import {HUB_KIND,HUB_SOURCE,hubConstruction,installedHubs} from "../rules/armored-hubs.mjs";
+import {HUB_KIND,HUB_SOURCE,hubArmor,hubConstruction,installedHubs,isMetalHub} from "../rules/armored-hubs.mjs";
 import {POD_KIND,POD_SOURCE,POD_SIDES,POD_TOP,POD_MOUNTS,POD_ARMOR_MAX,bodyPodCapacity,installedPods,podWorking,workingPodOn,podOn,podWeapons,podded,podErrors} from "../rules/weapon-pods.mjs";
 import {GUIDANCE_SOURCE,canGuide,canBeGuided,guidancePrice,guidancePriceField,guidingLaser,guidedRocket} from "../rules/laser-guidance.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
@@ -204,7 +204,7 @@ export async function configureWheelHub(actor,payload,state,{allowed=true}={}) {
   if(state.active)throw new Error("Fit armored hubs between encounters.");
   if(!allowed)throw new Error(HUB_AFTER_BUILD);
   // A decoy hub (Compendium 1990 p. 86) carries no armor: one marker point, whatever number was entered.
-  const decoy=payload.decoy===true;
+  const decoy=payload.decoy===true,metal=!decoy&&payload.metal===true;
   const design=actor.system.design,corner=payload.corner,points=decoy?1:finite(payload.points,"Hub armor points",{min:0,integer:true});
   const hub=installedHubs(actor.items.contents).find(item=>item.system.guardCorner===corner&&!item.system.onSidecar);
   if(!points) {
@@ -215,14 +215,15 @@ export async function configureWheelHub(actor,payload,state,{allowed=true}={}) {
   }
   const was=Boolean(hub?.system.guardFake);
   if(!hub||decoy!==was)requireAllowedSource(decoy?"A decoy hub":"An armored hub",decoy?DECOY_GUARD.source:HUB_SOURCE,worldPublications());
-  // A hub changed between real and decoy is a new fitting, and whole.
-  const system={kind:HUB_KIND,location:"equipment",guardCorner:corner,armorType:decoy&&hub?hub.system.armorType:design.armorType,guardConfigured:true,guardFake:decoy,guardArmor:{value:hub&&decoy===was?Math.min(hub.system.guardArmor.value,points):points,max:points}};
+  // A hub changed between real and decoy, or between plastic and metal, is a new fitting, and whole.
+  const same=Boolean(hub)&&decoy===was&&isMetalHub(hub)===metal,fresh={value:same?Math.min(hubArmor(hub).value,points):points,max:points},none={value:0,max:0};
+  const system={kind:HUB_KIND,location:"equipment",guardCorner:corner,armorType:decoy&&hub?hub.system.armorType:design.armorType,guardConfigured:true,guardFake:decoy,guardArmor:metal?none:fresh,guardMetal:metal?fresh:none};
   hubConstruction(design,system,ARMOR[design.armorType]);
-  const label=`${decoy?"Decoy hub":"Armored hub"} (${corner})`;
-  if(hub)await hub.update({name:label,"flags.ballistic-asphalt.source":{...(decoy?DECOY_GUARD.source:HUB_SOURCE)},"system.guardFake":decoy,"system.armorType":system.armorType,"system.guardArmor":system.guardArmor,"system.durability.value":system.guardArmor.value>0?1:0});
+  const label=`${decoy?"Decoy hub":metal?"Metal hub":"Armored hub"} (${corner})`;
+  if(hub)await hub.update({name:label,"flags.ballistic-asphalt.source":{...(decoy?DECOY_GUARD.source:HUB_SOURCE)},"system.guardFake":decoy,"system.armorType":system.armorType,"system.guardArmor":system.guardArmor,...(metal||isMetalHub(hub)?{"system.guardMetal":system.guardMetal}:{}),"system.durability.value":fresh.value>0?1:0});
   else await actor.createEmbeddedDocuments("Item",[{name:label,type:"component",flags:{"ballistic-asphalt":{source:{...(decoy?DECOY_GUARD.source:HUB_SOURCE)}}},system:{...system,weight:0,cost:0,spaces:0,quantity:1,durability:{value:1,max:1}}}]);
   if(decoy)return `${actor.name}: decoy hub on ${corner}; it stops no damage${system.guardArmor.value?"":" (destroyed)"}.`;
-  return `${actor.name}: armored hub on ${corner}, ${points} ${points===1?"point":"points"}${system.guardArmor.value<points?` (${system.guardArmor.value} left)`:""}.`;
+  return `${actor.name}: ${metal?"metal":"armored"} hub on ${corner}, ${points} ${points===1?"point":"points"}${fresh.value<points?` (${fresh.value} left)`:""}.`;
 }
 
 // Fits, changes or removes the pair of weapon pods on the vehicle's sides (Compendium 1990 p. 83), between
