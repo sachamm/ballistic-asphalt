@@ -372,12 +372,27 @@ test("checkRulesetSettingChange blocks mid-encounter switches and allows inactiv
     checkRulesetSettingChange({ key: "ballistic-asphalt.ruleset", value: "deluxe-1985" }, { value: "\"classic-2014\"" }, { encounter }),
     false
   );
-  // Active encounter blocks setting.value fallback when changes omits value.
+  // Active encounter blocks setting.value fallback when changes omits value (compared against worldRuleset).
+  setRuleset("deluxe-1985");
   assert.equal(
     checkRulesetSettingChange({ key: "ballistic-asphalt.ruleset", value: "classic-2014" }, {}, { encounter }),
     false
   );
   assert.equal(errors.length, 3);
+
+  // When world setting (classic-2014) differs from active encounter ruleset (deluxe-1985):
+  // genuine world change (classic -> deluxe) MUST be blocked, while unchanged world setting (classic -> classic) is allowed.
+  setRuleset("classic-2014");
+  state = { active: true, rules: { ruleset: "deluxe-1985" } };
+  assert.equal(
+    checkRulesetSettingChange({ key: "ballistic-asphalt.ruleset", value: "classic-2014" }, { value: "deluxe-1985" }, { encounter }),
+    false
+  );
+  assert.equal(
+    checkRulesetSettingChange({ key: "ballistic-asphalt.ruleset", value: "classic-2014" }, { value: "classic-2014" }, { encounter }),
+    true
+  );
+  assert.equal(errors.length, 4);
 });
 
 test("registerRulesetSettings registers all 3 settings, refreshes deluxeFireTable config, and binds hooks once", () => {
@@ -421,9 +436,11 @@ test("registerRulesetSettings registers all 3 settings, refreshes deluxeFireTabl
     false
   );
 
-  // onChange updates deluxeFireTable config live.
+  // onChange updates deluxeFireTable config live and marks rulesetConfigured for the active GM.
+  setRulesetConfigured(false);
   registered.get("ballistic-asphalt.ruleset").onChange("classic-2014");
   assert.equal(registered.get("ballistic-asphalt.deluxeFireTable").config, false);
+  assert.equal(isRulesetConfigured(), true);
   assert.deepEqual(changed, ["classic-2014"]);
 });
 

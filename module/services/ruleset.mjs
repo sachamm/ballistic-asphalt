@@ -73,7 +73,14 @@ export function checkRulesetSettingChange(setting, changes, { encounter, creatin
   const hasChangedValue = Boolean(changes && typeof changes === "object" && Object.hasOwn(changes, "value"));
   const rawNext = hasChangedValue ? changes.value : setting?.value;
   const unwrapped = unwrapSettingValue(rawNext);
-  const current = activeRuleset(state);
+
+  let current;
+  if (hasChangedValue && setting && Object.hasOwn(setting, "value") && setting.value !== undefined) {
+    try { current = resolveRuleset(unwrapSettingValue(setting.value)); }
+    catch { current = worldRuleset(); }
+  } else {
+    current = worldRuleset();
+  }
 
   let next;
   try { next = resolveRuleset(unwrapped); }
@@ -105,6 +112,12 @@ export function registerRulesetSettings({ onChange, encounter } = {}) {
       onChange: value => {
         const resolved = resolveRuleset(value);
         refreshDeluxeFireTableConfig(resolved);
+        const isActiveGM = globalThis.game?.users?.activeGM
+          ? globalThis.game.users.activeGM.id === globalThis.game.user?.id
+          : globalThis.game?.user?.isGM === true;
+        if (isActiveGM && !isRulesetConfigured() && typeof globalThis.game?.settings?.set === "function") {
+          void Promise.resolve(globalThis.game.settings.set(SYSTEM_ID, RULESET_CONFIGURED_SETTING, true)).catch(() => {});
+        }
         onChange?.(resolved);
       }
     });
