@@ -44,7 +44,7 @@ import {counterCorners,counterPoint,targetBearing,inArc} from "../rules/geometry
 import {hazardInPhase} from "../rules/handling.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {representedOnFoot} from "../rules/pedestrians.mjs";
-import {vehicleFamily} from "../rules/vehicles.mjs";
+import {vehicleFamily,counterDimensions} from "../rules/vehicles.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
 import {GRENADE_FLIGHT_PHASES,grenadeFlightImpacts,recordGrenadeFlightCounters,resolveGrenadeFlightHistory} from "../rules/grenades.mjs";
@@ -204,7 +204,7 @@ async function aimFromVehicle(actor,payload,state,user,deps,check) {
   const token=await deps.tokenFor(carrier,payload.carrierTokenUuid,user),scene=token.parent,shape=deps.tokenPose(token),origin={x:shape.pose.x,y:shape.pose.y};
   const target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
   if(scene.width&&target.x*shape.scale>scene.width||scene.height&&target.y*shape.scale>scene.height)throw new Error("Choose a target square within the scene.");
-  if(!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver"&&!windShellClosed(carrier.system.design))&&!inArc(shape.pose,target,choice(payload.firingSide||"left",["left","right"],"firing side")))throw new Error("Throw through the selected vehicle side arc.");
+  if(!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver"&&!windShellClosed(carrier.system.design))&&!inArc(shape.pose,target,choice(payload.firingSide||"left",["left","right"],"firing side"),counterDimensions(carrier.system.design.body)))throw new Error("Throw through the selected vehicle side arc.");
   const targetOffset=finite(payload.targetOffset??0,"Throw target height");
   if(payload.windowThrow)target.windowBase=windowBase(token,origin,target,shape.scale,counterElevation(token)+targetOffset);
   const plan=vehicleGrenadeThrow(origin,target,{speed:carrier.system.speed??0,differenceFeet:targetOffset});

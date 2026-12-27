@@ -91,9 +91,9 @@ test("a car half behind another can still be fired on; one wholly hidden cannot,
 });
 
 test("a target whose corner is in the arc can be fired on though its middle is not",async()=>{
-  // Middle at 47 degrees off the bow, nearest corner inside 45; a little further round nothing is.
-  let f=await duel({x:829,y:800});assert.match(await f.fire(),/→ Target/);
-  resetGameplay();f=await duel({x:930,y:800});await assert.rejects(f.fire(),/outside the weapon's firing arc/);
+  // Middle at ~30 degrees off the bow (outside the 1"x0.5" ±26.565° front diagonal), nearest corner inside; further round nothing is (issue #839).
+  let f=await duel({x:630,y:800});assert.match(await f.fire(),/→ Target/);
+  resetGameplay();f=await duel({x:670,y:800});await assert.rejects(f.fire(),/outside the weapon's firing arc/);
 });
 
 test("a turret fires past a low vehicle at the part that shows rather than over it at -2",async()=>{
@@ -144,9 +144,9 @@ test("an edge exactly at maximum range, or a corner exactly on the arc's edge, c
   // The near edge is three inches from the front of the car.
   let f=await duel();f.weapon.system.maxRange=3;assert.match(await f.fire({modifier:20}),/: hit/);
   resetGameplay();f=await duel();f.weapon.system.maxRange=2.99;assert.match(await f.fire({modifier:20}),/: miss/);
-  // Its far left corner is 4.5 inches ahead and 4.5 to the right, then a hundredth further round.
-  resetGameplay();f=await duel({x:875});assert.match(await f.fire(),/→ Target/);
-  resetGameplay();f=await duel({x:876});await assert.rejects(f.fire(),/outside the weapon's firing arc/);
+  // Its far left corner is 4.5 inches ahead and 2.25 to the right (exact 1"x0.5" corner diagonal), then a hundredth further round (issue #839).
+  resetGameplay();f=await duel({x:650});assert.match(await f.fire(),/→ Target/);
+  resetGameplay();f=await duel({x:651});await assert.rejects(f.fire(),/outside the weapon's firing arc/);
 });
 
 test("range goes by the edge itself at any heading, and the line ends inside the counter",()=>{

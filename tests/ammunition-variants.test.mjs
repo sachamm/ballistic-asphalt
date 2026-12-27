@@ -328,7 +328,8 @@ test("an antipersonnel gun does double damage to a person on foot, full damage i
   const p=driver("Gunner"),q=driver("Target driver"),w1=driver("Walker A"),w2=driver("Walker B"),a=vehicle("Gun car",p),b=vehicle("Target car",q);
   for(const walker of [w1,w2]){walker.system.pedestrian={pace:"stationary"};walker.system.bodyArmor={value:40,max:40};}
   game.actors.push(p,q,w1,w2,a,b);
-  token(a,0,500,0);const car=token(b,300,200,180),t1=token(w1,0,200,0),t2=token(w2,40,200,0);canvas.scene=scene;
+  // Keep the target car within the 1"x0.5" car's ±26.565° front diagonal arc (issue #839).
+  token(a,0,500,0);const car=token(b,120,200,180),t1=token(w1,0,200,0),t2=token(w2,40,200,0);canvas.scene=scene;
   await command("preset",a,{preset:"gunAntipersonnel"});const hot=a.items.at(-1);
   await command("preset",a,{preset:"gun"});const plain=a.items.at(-1);
   await command("build",a);await command("start");

@@ -18,7 +18,7 @@ import {choice,finite} from "../rules/validation.mjs";
 import {inArc,targetBearing} from "../rules/geometry.mjs";
 import {hitFromFront} from "../rules/riot-shield.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
-import {vehicleFamily} from "../rules/vehicles.mjs";
+import {vehicleFamily,counterDimensions} from "../rules/vehicles.mjs";
 import {windShellClosed} from "../rules/wind-shell.mjs";
 import {handOpening} from "../rules/convertible-top.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
@@ -85,16 +85,17 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   const tire=tireChosen?finite(payload.tire,"Tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
   if(tire!==undefined&&(target.actor.system.tires[tire].missing||target.actor.system.tires[tire].value<=0))throw new Error("That tire is already gone.");
   if(mountedCharge) {
-    if(inArc(first,second,"rear"))throw new Error("A mounted pike charge cannot strike a target behind the vehicle.");
+    const carrierDims=counterDimensions(carrier.system.design.body);
+    if(inArc(first,second,"rear",carrierDims))throw new Error("A mounted pike charge cannot strike a target behind the vehicle.");
     const onCycle=vehicleFamily(carrier.system.design.body)==="cycle";
     const sidecarRider=onCycle&&carrier.system.sidecar?.attached&&carrier.system.sidecar?.passengerId===actor.id;
     const roof=handOpening(carrier,actor,state);
     if(onCycle) {
       if(!sidecarRider&&windShellClosed(carrier.system.design))throw new Error("Open or jettison the cycle's wind shell before making a mounted pike charge.");
     } else if(roof) {
-      if(roof==="driver"&&inArc(first,second,"front"))throw new Error("The driver cannot charge forward through a lowered convertible top.");
+      if(roof==="driver"&&inArc(first,second,"front",carrierDims))throw new Error("The driver cannot charge forward through a lowered convertible top.");
     } else {
-      const sideOpen=(carrier.system.doors?.left&&inArc(first,second,"left"))||(carrier.system.doors?.right&&inArc(first,second,"right"));
+      const sideOpen=(carrier.system.doors?.left&&inArc(first,second,"left",carrierDims))||(carrier.system.doors?.right&&inArc(first,second,"right",carrierDims));
       if(!sideOpen)throw new Error("A mounted pike charge from a closed vehicle requires an open side door, sunroof, or lowered convertible top.");
     }
   }

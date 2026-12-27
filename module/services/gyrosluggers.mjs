@@ -22,9 +22,9 @@ import {flareRecord,flareCenter,FLARE_RADIUS} from "../rules/flares.mjs";
 import {coatFor} from "../rules/field-guns.mjs";
 import {hazardState,hazardTiming,phaseStamp} from "../rules/hazards.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
-import {inArc,targetBearing} from "../rules/geometry.mjs";
+import {inArc,arcFacing,targetBearing} from "../rules/geometry.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
-import {vehicleFamily} from "../rules/vehicles.mjs";
+import {vehicleFamily,counterDimensions} from "../rules/vehicles.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {fieldLevelData,blastLevels} from "../rules/field-levels.mjs";
@@ -238,7 +238,7 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
     const point={x:finite(payload.x,"Flare X",{min:0}),y:finite(payload.y,"Flare Y",{min:0})};
     if(scene.width&&point.x*scale>scene.width||scene.height&&point.y*scale>scene.height)throw new Error("Choose a point within the scene.");
     flareCenter(origin,point);
-    if(carrier&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")&&!inArc(origin,point,firingSide))throw new Error("Fire through the selected vehicle side arc.");
+    if(carrier&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")&&!inArc(origin,point,firingSide,counterDimensions(carrier.system.design.body)))throw new Error("Fire through the selected vehicle side arc.");
     if(wallBlocksSight(wallsAt(source),{x:origin.x*scale,y:origin.y*scale},{x:point.x*scale,y:point.y*scale}))throw new Error("A wall blocks the line of fire.");
     await savePerson(actor,{"system.lastFired":key,...(foot?{"system.pedestrian.pace":"stationary"}:{}),items:[itemPatch(weapon,{"system.ammunition.value":remaining.length,"system.rounds":remaining,"system.lastFired":key,"system.lastTarget":"","system.sustained":0})]},()=>weapon.system.lastFired===key&&weapon.system.ammunition.value===remaining.length,`firing ${weapon.name}`);
     const diameter=FLARE_RADIUS*2*scale;
@@ -253,7 +253,7 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
     if(scene.width&&point.x*scale>scene.width||scene.height&&point.y*scale>scene.height)throw new Error("Choose a point within the scene.");
     const distance=Math.hypot(point.x-origin.x,point.y-origin.y);
     if(distance>GYRO_MAX_RANGE+1e-8)throw new Error(`Hand weapons have a maximum range of ${GYRO_MAX_RANGE} inches.`);
-    if(carrier&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")&&!inArc(origin,point,firingSide))throw new Error("Fire through the selected vehicle side arc.");
+    if(carrier&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")&&!inArc(origin,point,firingSide,counterDimensions(carrier.system.design.body)))throw new Error("Fire through the selected vehicle side arc.");
     if(wallBlocksSight(wallsAt(source),{x:origin.x*scale,y:origin.y*scale},{x:point.x*scale,y:point.y*scale}))throw new Error("A wall blocks the line of fire.");
     const preset=payload.preset===true&&shell.cloud==="smoke";
     let hit=true,rollText="preset distance burst";
@@ -283,7 +283,7 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
   const targetShape=tokenPose(target),impact=targetShape.pose;
   const distance=Math.hypot(impact.x-origin.x,impact.y-origin.y);
   if(distance>GYRO_MAX_RANGE+1e-8)throw new Error(`Hand weapons have a maximum range of ${GYRO_MAX_RANGE} inches.`);
-  if(carrier&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")&&!inArc(origin,impact,firingSide))throw new Error("Fire through the selected vehicle side arc.");
+  if(carrier&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")&&!inArc(origin,impact,firingSide,counterDimensions(carrier.system.design.body)))throw new Error("Fire through the selected vehicle side arc.");
   if(wallBlocksSight(wallsAt(source),{x:origin.x*scale,y:origin.y*scale},{x:impact.x*scale,y:impact.y*scale}))throw new Error("A wall blocks the line of fire.");
 
   const clouds=roadZones?sceneCloudVolumes(scene,scale,roadZones,{state,kinds:["smoke","paint","irritant"]}):[];
@@ -295,8 +295,8 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
   if(posture.blocked)throw new Error("Target pedestrian is behind complete solid cover.");
   const speed=carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system);
   const targetSpeed=person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
-  const arcName=bearing=>bearing<45||bearing>315?"front":bearing<135?"right":bearing<225?"rear":"left";
-  const firerArc=arcName(targetBearing(impact,origin));
+  const targetDims=person?undefined:counterDimensions(target.actor.system.design.body);
+  const firerArc=arcFacing(impact,origin,targetDims);
   const autoSide=person?"front":firerArc;
   const relative = counterTargetSpeed(sourceShape, targetShape, speed, targetSpeed);
   const part=person?"pedestrian":choice(payload.targetType||"body",["body","tire"],"target part");
@@ -312,7 +312,7 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
   const sustained=data.lastFired===`${state.id}:${state.turn-1}`&&data.lastTarget===target.uuid?Math.min(2,data.sustained??0):0;
   const sizeMod=person?0:targetSizeModifier({body:target.actor.system.design.body,firerArc:autoSide,side,targetType:part});
   const height=shotHeightModifier(source,target,{range:distance,handWeapon:true});
-  const oblique=!person?(long?long.modifier:inArc(impact,origin,side)?0:-2):0;
+  const oblique=!person?(long?long.modifier:inArc(impact,origin,side,targetDims)?0:-2):0;
   const fromFront=person&&hitFromFront(impact,origin);
   const modifiers=attackModifiers({
     range:distance,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,

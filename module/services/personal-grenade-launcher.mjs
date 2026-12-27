@@ -21,7 +21,7 @@ import {inArc} from "../rules/geometry.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
 import {representedOnFoot} from "../rules/pedestrians.mjs";
-import {vehicleFamily} from "../rules/vehicles.mjs";
+import {vehicleFamily,counterDimensions} from "../rules/vehicles.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 import {privateFailure,failureText} from "./gm-notice.mjs";
@@ -245,8 +245,9 @@ async function fireLauncher(actor,payload,state,user,deps) {
   const side=seat&&!roof&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&seat.role==="driver")?choice(payload.firingSide||"left",["left","right"],"firing side"):null;
   const origin=side?firingPoint({pose,length:pose.length,width:pose.width},side):{x:pose.x,y:pose.y},target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
   if(scene.width&&target.x*pose.scale>scene.width||scene.height&&target.y*pose.scale>scene.height)throw new Error("Choose a target square within the scene.");
-  if(roof==="driver"&&inArc(pose,target,"front"))throw new Error("The driver cannot fire forward through a lowered convertible top.");
-  if(side&&!inArc(pose,target,side))throw new Error("Fire through the selected vehicle side arc.");
+  const carrierDims=carrier?counterDimensions(carrier.system.design.body):undefined;
+  if(roof==="driver"&&inArc(pose,target,"front",carrierDims))throw new Error("The driver cannot fire forward through a lowered convertible top.");
+  if(side&&!inArc(pose,target,side,carrierDims))throw new Error("Fire through the selected vehicle side arc.");
   // The shot is planned from the launcher as it was before firing; the same plan is made again
   // from the latest encounter, scene and equipment just before the grenade is recorded.
   const planned=JSON.parse(JSON.stringify(data));

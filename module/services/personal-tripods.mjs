@@ -33,7 +33,8 @@ import {pintleContact} from "../rules/pintle.mjs";
 import {roofPerson,targetRoofPerson} from "../rules/convertible-top.mjs";
 import {targetRider} from "./cycles-trikes.mjs";
 import {heliRetractedWheelRefusal} from "./helicopters.mjs";
-import {inArc,targetBearing,movementPreview} from "../rules/geometry.mjs";
+import {inArc,arcFacing,targetBearing,movementPreview} from "../rules/geometry.mjs";
+import {counterDimensions} from "../rules/vehicles.mjs";
 import {counterLayout,isLongBody,longAim} from "../rules/armor-locations.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {SIDECAR_TURRET,sidecarAim} from "../rules/sidecar-turrets.mjs";
@@ -71,10 +72,7 @@ import {criticalText} from "../rules/critical-hits.mjs";
 import {isCritical,withCritical} from "./critical-hits.mjs";
 
 const replace = value => new foundry.data.operators.ForcedReplacement(value);
-const facing = (source, target) => {
-  const angle = targetBearing(source, target);
-  return angle < 45 || angle > 315 ? "front" : angle < 135 ? "right" : angle < 225 ? "rear" : "left";
-};
+const facing = (source, target, dimensions) => arcFacing(source, target, dimensions);
 
 export function checkReach(item, pose, label = "tripod") {
   const where = item.system.storagePose;
@@ -326,7 +324,7 @@ export async function fireTripod(actor, payload, state, user, {structuralDeps, t
     const targetShape = tokenPose(target), second = targetShape.pose, maxRange = data.maxRange ?? 1000, poses = new Map(), poseOf = tok => poses.get(tok) ?? poses.set(tok, tokenPose(tok)).get(tok);
     const {distance} = chooseLine(counterParts(targetShape), spot => {
       const impact = justInside(spot, second), dist = climbRange(source, target, lineLength(muzzle, spot));
-      if (firingSide && !inArc(sourceShape.pose, spot, firingSide)) throw outOfArc("Fire through the selected vehicle side arc.");
+      if (firingSide && !inArc(sourceShape.pose, spot, firingSide, counterDimensions(carrier.system.design.body))) throw outOfArc("Fire through the selected vehicle side arc.");
       if (dist > maxRange) throw new Error(`Target exceeds maximum range of ${maxRange} inches.`);
       const o = {x: muzzle.x * sourceShape.scale, y: muzzle.y * sourceShape.scale}, d = {x: impact.x * sourceShape.scale, y: impact.y * sourceShape.scale}, wRef = arenaWallFireRefusal(wallsAt(source), o, d, {part: "body", target: {}, firer: carrier ? {} : wallStance(actor.system)});
       if (wRef) throw new Error(wRef);
@@ -434,7 +432,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       const {opening, impact, range, distance, ray, crossedCloud, hotCrossed, vegetation} = chooseLine(points, spot => {
         // Arc and range go by the spot itself; the line ends a hair inside the counter.
         const impact = carried ? spot : justInside(spot, second), range = carried?.range ?? lineLength(muzzle, spot), distance = object ? range : climbRange(source, target, range);
-        if (firingSide && !carried && !inArc(first, spot, firingSide)) {
+        if (firingSide && !carried && !inArc(first, spot, firingSide, counterDimensions(carrier.system.design.body))) {
           throw outOfArc("Fire through the selected vehicle side arc.");
         }
         if (distance > maxRange) throw new Error(`Target exceeds this tripod weapon's maximum range of ${maxRange} inches.`);
@@ -462,14 +460,15 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
         return {opening, impact, range, distance, ray, crossedCloud, hotCrossed, vegetation};
       });
       // A long vehicle is aimed at by the half of its side (Compendium 1990 pp. 59, 64; issue #28).
-      const long = !object && !person && isLongBody(target.actor.system.design.body) ? longAim(second, first, counterLayout(target.actor.system.design.body, tokenPose(target).length, tokenPose(target).width, target.actor.system.design.bed), carried ? undefined : payload.side) : null;
-      const side = object || person ? "front" : long ? long.side : carried ? facing(second, first) : choice(payload.side ?? facing(second, first), ["front", "rear", "left", "right"], "target facing");
+      const targetShape = object || person ? null : tokenPose(target), targetDims = object || person ? undefined : counterDimensions(target.actor.system.design.body);
+      const long = !object && !person && isLongBody(target.actor.system.design.body) ? longAim(second, first, counterLayout(target.actor.system.design.body, targetShape.length, targetShape.width, target.actor.system.design.bed), carried ? undefined : payload.side) : null;
+      const side = object || person ? "front" : long ? long.side : carried ? facing(second, first, targetDims) : choice(payload.side ?? facing(second, first, targetDims), ["front", "rear", "left", "right"], "target facing");
       const sideBearing = {front: 0, right: 90, rear: 180, left: 270}[side];
       if (!object && !person && !roofPerson(part) && part !== "pintle" && part !== "turret" && (long ? !long.visible : Math.abs(((targetBearing(second, first) - sideBearing + 540) % 360) - 180) > 90)) {
         throw new Error("The requested armor facing is hidden.");
       }
       const roofTarget = roofPerson(part) ? targetRoofPerson(part, target.actor, occupants(target.actor, state), state, payload.crewPosition) : null;
-      const rider = part === "rider" ? targetRider(target.actor, side, occupants(target.actor, state), inArc(second, first, side)) : null;
+      const rider = part === "rider" ? targetRider(target.actor, side, occupants(target.actor, state), inArc(second, first, side, targetDims)) : null;
       if (part === "tire") {
         const gearRefusal = heliRetractedWheelRefusal(target.actor);
         if (gearRefusal) throw new Error(gearRefusal);
@@ -481,7 +480,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       if (part === "turret" && !turretAimed) throw new Error(payload.turretPlace === BACK_TURRET ? "The target has no exposed turret toward the back of its top." : "The target has no exposed installed turret.");
       const speed = carrier ? Math.abs(carrier.system.speed) : pedestrianSpeed(actor.system);
       const targetSpeed = object ? 0 : person ? pedestrianSpeed(target.actor.system) : Math.abs(target.actor.system.speed);
-      const firerArc = facing(second, first);
+      const firerArc = facing(second, first, targetDims);
       const relative = object ? 0 : counterTargetSpeed(sourceShape, tokenPose(target), speed, targetSpeed);
       if ((local.specialAimBlocked && speed) || local.firePenalty === null) throw new Error("The vehicle's current movement prevents aimed fire.");
       const cloudMeasures = cloudSteps(crossedCloud);
@@ -504,7 +503,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
         target: person ? "pedestrian" : part,
         size: object || person || roofTarget ? 0 : targetSizeModifier({body: target.actor.system.design.body, firerArc, side, targetType: part}),
         visibility: sightPenalty(actor.system, lit.blinded) + lit.night + vision.paint - cloudMeasures,
-        other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!object && !person && !roofPerson(part) && part !== "pintle" && part !== "turret" ? (long ? long.modifier : inArc(second, first, side) ? 0 : -2) : 0) + (projectedSpikes ? -4 : 0)
+        other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!object && !person && !roofPerson(part) && part !== "pintle" && part !== "turret" ? (long ? long.modifier : inArc(second, first, side, targetDims) ? 0 : -2) : 0) + (projectedSpikes ? -4 : 0)
       });
       // Compendium p. 40: subtract half of target's Acrobatics skill (round down) when fired on.
       const acroMod = compendiumOn && !object && person && target?.actor && conscious(target.actor.system) ? acrobaticsDefenseModifier(characterSkill(target.actor.system, "acrobatics")) : 0;
