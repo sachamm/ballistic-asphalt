@@ -134,7 +134,8 @@ test("a light gun's high-density round rolls a full die, and its antipersonnel r
   const p=driver("Gunner"),q=driver("Target driver"),w=driver("Walker"),a=vehicle("Gun car",p),b=vehicle("Target car",q);
   w.system.pedestrian={pace:"stationary"};w.system.bodyArmor={value:40,max:40};
   game.actors.push(p,q,w,a,b);
-  token(a,0,500,0);const car=token(b,300,200,180),walker=token(w,0,200,0);canvas.scene=scene;
+  // Keep the target car within the 1"x0.5" car's ±26.565° front diagonal arc (issue #839).
+  token(a,0,500,0);const car=token(b,120,200,180),walker=token(w,0,200,0);canvas.scene=scene;
   await command("preset",a,{preset:"lightGun"});const plain=a.items.at(-1);
   await command("preset",a,{preset:"lightGunHighDensity"});const dense=a.items.at(-1);
   await command("preset",a,{preset:"lightGunAntipersonnel"});const hot=a.items.at(-1);

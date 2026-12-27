@@ -17245,3 +17245,36 @@ weighs 200 lb more and takes 4 more spaces, all of them cargo spaces. The rules 
 - With a heavy-duty transmission, neither plant can be the largest car plant.
 
 **Not built.** A second plant in a cycle, an oversized vehicle, a trailer, a boat, a hovercraft or a helicopter.
+
+## Corner-to-corner diagonal firing arcs (issue #839)
+
+Verified across all four primary editions in our external reference library:
+- *Deluxe Edition* (1985), printed p. 14 (PDF p. 16), *V. Combat — Line of Fire*
+- *Classic* rules (1990), printed p. 25 (PDF p. 25), *3. Combat — Line of Fire*
+- *Compendium*, second edition (1990), printed p. 28 (PDF p. 29), *3. Combat — Line of Fire*, and printed p. 64
+  (confirming that tractors and standard cars divide their four firing arcs by diagonals through opposite corners)
+- *Classic* (2014), printed p. 25 (PDF p. 25), *3. Combat — Line of Fire*
+
+**Geometry.** For any standard rectangular vehicle counter of length `L` and width `W` centered at `(0, 0)`, the four
+firing arcs are separated by the two diagonal lines connecting opposite corners through the counter center:
+- `front` and `rear` half-width: `atan2(W, L)` (`±26.565°`, or `53.13°` total, for a `1" × 0.5"` car or trike; `±45°`,
+  or `90°` total, for a square `0.5" × 0.5"` cycle; `±18.435°`, or `36.87°` total, for a `1.5" × 0.5"` tractor or
+  dragster).
+- `left` and `right` half-width: `atan2(L, W)` (`±63.435°`, or `126.87°` total, for a `1" × 0.5"` car or trike;
+  `±71.565°`, or `143.13°` total, for a `1.5" × 0.5"` tractor or dragster).
+- Points lying directly on a diagonal belong to both adjacent arcs.
+
+**Implementation scope (`module/rules/geometry.mjs`, `module/rules/vehicles.mjs`, `module/sheets/firing-arc-overlay.mjs`).**
+- `arcHalfWidth(mount, length, width)` and `arcFacing(source, target, dimensions)` compute the exact diagonal bounds,
+  and `inArc(source, target, mount, halfWidth)` accepts either `{ length, width }` or an explicit numeric half-width
+  (defaulting to `45°` for square/point checks).
+- `vehicleArc()` supplies each non-split body's counter dimensions from `counterSize(body)` for fixed mounts,
+  `salvoArc`, and turret `blockedEnd` checks while preserving `±90°` sponsons/pintles, `360°` turrets, square sidecar
+  arcs, and `longCounterArcs` for split-side buses, trucks, long trailers, yachts, and oversized hovercraft.
+- Non-turret line-of-fire origin stays at the firing side's midpoint (`firingPoint` in `module/rules/line-of-fire.mjs`).
+- Service firing-arc checks from inside vehicles (trike front links, hand weapons, grenades, gyrosluggers, tripods, laser
+  scopes, searchlights, and mounted pike charges) and defender target-side `-2` off-facing checks pass the counter's
+  dimensions. Non-car `±45°` checks (pedestrian riot shields, corner outward quadrants, torpedo sonar cones, and
+  `counterTargetSpeed` movement-table arcs) retain `45°`.
+- `firingArcPlan` traces `vehicleArc()` directly and narrows centered polygon edges onto the diagonal rays. See
+  `tests/firing-arcs.test.mjs`.

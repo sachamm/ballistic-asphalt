@@ -15,7 +15,7 @@ import {firingCounter} from "./loose-sidecar.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {inArc} from "../rules/geometry.mjs";
 import {firingPoint} from "../rules/line-of-fire.mjs";
-import {vehicleFamily} from "../rules/vehicles.mjs";
+import {vehicleFamily,counterDimensions} from "../rules/vehicles.mjs";
 import {chargeCampaign} from "./funds.mjs";
 import {savePerson,tryPerson,itemPatch} from "./person-update.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
@@ -324,7 +324,7 @@ export async function operatePortableSearchlight(actor,payload,state,user,{asser
   const sourceShape=tokenPose(source),first=sourceShape.pose,second=tokenPose(target).pose,scale=sourceShape.scale;
   const firingSide=carrier&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")?choice(payload.firingSide??"left",["left","right"],"firing side"):null;
   const muzzle=firingPoint(sourceShape,firingSide??"");
-  if(firingSide&&!inArc(first,second,firingSide))throw new Error("Aim through the selected vehicle side arc.");
+  if(firingSide&&!inArc(first,second,firingSide,counterDimensions(carrier.system.design.body)))throw new Error("Aim through the selected vehicle side arc.");
   const range=Math.hypot(second.x-muzzle.x,second.y-muzzle.y);
   if(wallBlocksSight(wallsAt(source),{x:muzzle.x*scale,y:muzzle.y*scale},{x:second.x*scale,y:second.y*scale}))throw new Error("A wall blocks the light.");
   const ray={...first,...muzzle,rotation:Math.atan2(second.x-muzzle.x,muzzle.y-second.y)*180/Math.PI};

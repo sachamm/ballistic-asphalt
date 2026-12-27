@@ -126,8 +126,8 @@ test("a link lost while the dice are rolled stops the shot before its round is s
   assert.deepEqual([f.rounds(),pending()],[before,0]);
 });
 test("a source is fired at when any part of its counter is in the arc",async()=>{
-  // Its middle is 10 inches right and 9.5 ahead, just outside the front arc, and a corner is inside.
-  for(const [right,fires] of [[1000,true],[1300,false]]) {
+  // Its middle is 5.2 inches right and 9.5 ahead (28.7°, outside the 1"x0.5" ±26.565° front diagonal), and its far-left corner (4.95 right, 10 ahead -> 26.3°) is inside (issue #839).
+  for(const [right,fires] of [[520,true],[600,false]]) {
     resetGameplay();
     const f=await field(9.5);f.target.x=f.source.x+right;await command("start");await f.scan();
     const before=f.rounds();await phases(1);

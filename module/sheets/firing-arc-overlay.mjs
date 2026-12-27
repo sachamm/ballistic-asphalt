@@ -6,8 +6,10 @@
 //
 // The shape is not worked out again here. The plan asks the rules' own arc test (vehicleArc, with the turret's
 // blocked ends) about points around the counter and outlines where it answers yes, so every mount the rules know
-// is drawn as the rules read it: the four faces, a long counter's places, a truck's cab and bed, a trike's side
-// guns, sponsons, pintles, sidecar turrets, and a turret that cannot fire past something standing in its way.
+// is drawn as the rules read it: the four faces (bounded on standard rectangular counters by the two diagonal lines
+// through opposite corners — e.g. ±26.565° front/rear and ±63.435° left/right for a 1"×0.5" car, and ±45° for a
+// square cycle), a long counter's places, a truck's cab and bed, a trike's side guns, sponsons, pintles, sidecar
+// turrets, and a turret that cannot fire past something standing in its way.
 //
 // Only a viewer who may inspect the vehicle's equipment (its owner or the GM) gets a plan. Anyone else gets the
 // same notice as on the sheet, with nothing about the weapon or its mount in it.
@@ -61,23 +63,36 @@ function runs(count,has) {
 }
 const whole=run=>run.length===BEARINGS;
 const pointOn=(pose,index,radius)=>{const angle=(pose.rotation+index)*Math.PI/180;return [pose.x+Math.sin(angle)*radius,pose.y-Math.cos(angle)*radius];};
+// Narrows a boundary bearing between a ray inside `test` and its neighbouring ray outside at `reach`, so diagonal
+// corner boundaries (such as ±26.565° and ±63.435° on a 1"×0.5" car) trace directly through opposite counter corners.
+function edgeAngle(test,pose,reach,inside,outside) {
+  const holds=degrees=>{const angle=(pose.rotation+degrees)*Math.PI/180;return test({x:pose.x+Math.sin(angle)*reach,y:pose.y-Math.cos(angle)*reach});};
+  for(let pass=0;pass<NARROWING;pass++){const middle=(inside+outside)/2;if(holds(middle))inside=middle;else outside=middle;}
+  return inside;
+}
 // The outline of each region: its far edge clockwise, then its near edge back (the centre itself when it starts there).
-function outlines(rays,pose) {
+function outlines(test,rays,pose,reach) {
   return runs(BEARINGS,index=>rays[index]!==null).map(run=>{
     const outer=run.flatMap(index=>pointOn(pose,index,rays[index].far)),centred=run.every(index=>rays[index].near===0);
-    if(centred)return whole(run)?outer:[...outer,pose.x,pose.y];
+    if(centred) {
+      if(whole(run))return outer;
+      const start=rays[run[0]].far>=reach-1e-9?edgeAngle(test,pose,reach,run[0],run[0]-1):run[0];
+      const finish=rays[run.at(-1)].far>=reach-1e-9?edgeAngle(test,pose,reach,run.at(-1),run.at(-1)+1):run.at(-1);
+      const lead=Math.abs(start-run[0])>1e-3?pointOn(pose,start,reach):[];
+      const trail=Math.abs(finish-run.at(-1))>1e-3?pointOn(pose,finish,reach):[];
+      return [...lead,...outer,...trail,pose.x,pose.y];
+    }
     return [...outer,...[...run].reverse().flatMap(index=>pointOn(pose,index,rays[index].near))];
   });
 }
 // What the arc covers at the picture's edge, for the readout: [{from, to, span}] in degrees clockwise from the nose.
 // Each end lies between a ray that reaches the edge and its neighbour that does not, and is narrowed like a radius.
 function spans(test,rays,pose,reach) {
-  const holds=degrees=>{const angle=(pose.rotation+degrees)*Math.PI/180;return test({x:pose.x+Math.sin(angle)*reach,y:pose.y-Math.cos(angle)*reach});};
-  const end=(inside,outside)=>{for(let pass=0;pass<NARROWING;pass++){const middle=(inside+outside)/2;if(holds(middle))inside=middle;else outside=middle;}return Math.round(inside*10)/10;};
   return runs(BEARINGS,index=>rays[index]!==null&&rays[index].far>=reach-1e-9).map(run=>{
     if(whole(run))return {from:0,to:360,span:360};
-    const from=end(run[0],run[0]-1),to=end(run.at(-1),run.at(-1)+1);
-    return {from:(from+360)%360,to:(to+360)%360,span:Math.round((run.length-1+(run[0]-from)+(to-run.at(-1)))*10)/10};
+    const rawFrom=edgeAngle(test,pose,reach,run[0],run[0]-1),rawTo=edgeAngle(test,pose,reach,run.at(-1),run.at(-1)+1);
+    const from=Math.round(rawFrom*10)/10,to=Math.round(rawTo*10)/10;
+    return {from:(from+360)%360,to:(to+360)%360,span:Math.round((run.length-1+(run[0]-rawFrom)+(rawTo-run.at(-1)))*10)/10};
   });
 }
 // The to-hit change for range, as the attack reads it: [{from, to, modifier}] in inches out to `reach`.
@@ -129,10 +144,11 @@ export function firingArcPlan({actor,weapon,user,counter}={}) {
     allowed=point=>vehicleArc(pose,point,data.mount,body,{...options,blockedEnd});
     if(ends.length)open=point=>vehicleArc(pose,point,data.mount,body,options);
   }
-  const rays=sweep(allowed,pose,reach),arcs=outlines(rays,pose);
+  const rays=sweep(allowed,pose,reach),arcs=outlines(allowed,rays,pose,reach);
   if(!arcs.length)return refused(`${name}, ${mount}: this mount has no firing arc to preview.`);
   // What a turret would cover with nothing in its way, less what it does cover, is its blind spot.
-  const shut=open?sweep(point=>open(point)&&!allowed(point),pose,reach):rays.map(()=>null);
+  const blockedTest=open?point=>open(point)&&!allowed(point):null;
+  const shut=blockedTest?sweep(blockedTest,pose,reach):rays.map(()=>null);
   const hatches=runs(BEARINGS,index=>shut[index]!==null).flatMap(run=>run.filter(index=>index%6===0).map(index=>[...pointOn(pose,index,shut[index].near),...pointOn(pose,index,shut[index].far)]));
   const ranges=rangeBands(reach);
   // A ring across the arc where the range modifier changes.
@@ -141,7 +157,7 @@ export function firingArcPlan({actor,weapon,user,counter}={}) {
   const text=[FIRING_ARC_NOTE,`${name}, ${mount}: at ${number(reach)} in. the arc covers ${covered.length?covered.join(" and "):"nothing"}.`,
     ends.length?`Blocked toward the ${ends.map(end=>placeLabel(end,body)).join(" and ")} (hatched): ${turretBlockedMessage(design)}`:"No blocked end.",
     `Range changes to hit: ${bandsText(ranges)}.${maxRange>0&&maxRange<=FIRING_ARC_REACH?` Maximum range ${number(maxRange)} in.`:""}`].join(" ");
-  return {ready:true,text,overlay:{...base,arcs,blocked:outlines(shut,pose),hatches,bands}};
+  return {ready:true,text,overlay:{...base,arcs,blocked:blockedTest?outlines(blockedTest,shut,pose,reach):[],hatches,bands}};
 }
 
 const requests=new Map();

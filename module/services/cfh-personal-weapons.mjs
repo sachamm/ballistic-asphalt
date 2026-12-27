@@ -33,7 +33,7 @@ import {inArc} from "../rules/geometry.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
-import {vehicleFamily} from "../rules/vehicles.mjs";
+import {vehicleFamily,counterDimensions} from "../rules/vehicles.mjs";
 import {choice, finite} from "../rules/validation.mjs";
 import {worldPublications} from "./publications.mjs";
 import {chargeCampaign} from "./funds.mjs";
@@ -398,7 +398,7 @@ export async function fireRifleGrenade(actor, payload, state, user, deps) {
   }
   if (carrier && !handOpening(carrier, actor, state)) {
     const firingSide = choice(payload.firingSide || "left", ["left", "right"], "firing side");
-    if (!inArc(deps.tokenPose(token).pose, target, firingSide)) throw new Error("Fire through the selected vehicle side arc.");
+    if (!inArc(deps.tokenPose(token).pose, target, firingSide, counterDimensions(carrier.system.design.body))) throw new Error("Fire through the selected vehicle side arc.");
   }
 
   const lineArgs = {

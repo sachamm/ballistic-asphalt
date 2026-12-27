@@ -71,7 +71,8 @@ test("a training gun's hit spends the round and does nothing to a car, a tire or
   const p=driver("Gunner"),q=driver("Target driver"),w=driver("Walker"),a=vehicle("Gun car",p),b=vehicle("Target car",q);
   w.system.pedestrian={pace:"stationary"};w.system.bodyArmor={value:4,max:4};
   game.actors.push(p,q,w,a,b);
-  token(a,0,500,0);const car=token(b,300,200,180),walker=token(w,0,200,0);canvas.scene=scene;
+  // Keep the target car within the 1"x0.5" car's ±26.565° front diagonal arc (issue #839).
+  token(a,0,500,0);const car=token(b,120,200,180),walker=token(w,0,200,0);canvas.scene=scene;
   await command("preset",a,{preset:"gunTraining"});const gun=a.items.at(-1);
   await command("build",a);await command("start");
   const state=()=>JSON.stringify([b.system.armor,b.system.tires.map(tire=>tire.value),w.system.bodyArmor,w.system.health,b.system.turnState?.paintedUntil??null]),before=state(),shots=gun.system.ammunition.value;

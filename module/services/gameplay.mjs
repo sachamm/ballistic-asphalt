@@ -18,7 +18,7 @@ import {copyMovementData,copyMovementItemData,sameMovementData,MovementDataRejec
 import {COMMAND_VERSION,validateRulesContext,encounterRules,validateEncounterRules,validateCommandVersion} from "../rules/profiles.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import { controlRequirement,controlCheck, crashResult, LOST_DRIVER_DIFFICULTY,LOST_DRIVER_CRASH_MODIFIER, isPlainSkid, damageHazard, hazardRecord, hazardInPhase, recoverHandling, reflexResult } from "../rules/handling.mjs";
-import { movementPreview, counterCorners, counterPoint, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
+import { movementPreview, counterCorners, counterPoint, overlaps, inArc, arcFacing, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
 import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
 import {openingHit,structureModifiers} from "../rules/structural-fire.mjs";
 import {structureAim,openingCover,structureBeyond,resolveMiss,applyStructuralFire,sharedImpacts} from "./structural-fire.mjs";
@@ -87,7 +87,7 @@ import {readTripMass,createTripMass,collisionMass} from "../rules/trip-mass.mjs"
 import {collisionPlanText,collisionOverlay,ramFormula} from "../rules/collision-preview.mjs";
 import {burningTires,firesOut,settledTires,tireFireChanges,tireFireTurn,tiresAfterFire,tiresToCheck,vehicleAlight} from "../rules/tire-fire.mjs";
 import {interiorGroups} from "../rules/interior-layout.mjs";
-import {vehicleFamily,drivingAbility,vehicleArc,salvoArcs,wheelPositions,isRacingBody,RACING_SOURCE,counterSize} from "../rules/vehicles.mjs";
+import {vehicleFamily,drivingAbility,vehicleArc,salvoArcs,wheelPositions,isRacingBody,RACING_SOURCE,counterSize,counterDimensions} from "../rules/vehicles.mjs";
 import {dragsterEnginePosition,isDragster,isFunnyCar} from "../rules/drag-racing.mjs";
 import {CAR_TRAILER_SOURCE,TRAILER_HITCHES,isCarTrailer,isFlatbedTrailer,trailerTongueDP} from "../rules/car-trailers.mjs";
 import {BIG_RIG_SOURCE,SEMI_FLATBED_SPILL_DIFFICULTY,isBigRigBody,isFullTrailer,isSemiFlatbed,isSemiTrailer,isTractorBody} from "../rules/big-rigs.mjs";
@@ -636,10 +636,7 @@ async function randomIndex(length) {
   const result = await new Roll(`1d${finite(length,"Location count",{min:2,max:100,integer:true})}`).evaluate();
   return result.total-1;
 }
-const facing = (source,target) => {
-  const angle = targetBearing(source,target);
-  return angle < 45 || angle > 315 ? "front" : angle < 135 ? "right" : angle < 225 ? "rear" : "left";
-};
+const facing = (source, target, dimensions) => arcFacing(source, target, dimensions);
 
 // Live timed grenades on the ground within a character's reach, for the sheet (grenadePickupRefusal).
 export function liveGrenadeChoices(token,state=encounter()) {
@@ -5200,9 +5197,9 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
   const gunner=crewActor(actor,payload.person,"driver");
   let frontLinked=false;
   if(group?.trikeFront) {
-    const source=ownedToken(actor,docs.source,user),target=docs.target;
+    const source=ownedToken(actor,docs.source,user),target=docs.target,sourceDims=counterDimensions(actor.system.design.body);
     const points=payload.targetType==="ground"?[{x:finite(payload.groundX,"Ground X"),y:finite(payload.groundY,"Ground Y")}]:target?.documentName==="Token"&&target.parent.id===source.parent.id?counterParts(tokenPose(target)):[];
-    frontLinked=points.some(point=>inArc(tokenPose(source).pose,point,"front"))&&aimed.every(weapon=>["front","left","right"].includes(weapon.system.mount));
+    frontLinked=points.some(point=>inArc(tokenPose(source).pose,point,"front",sourceDims))&&aimed.every(weapon=>["front","left","right"].includes(weapon.system.mount));
   }
   if(group?.trikeFront&&!frontLinked)throw new Error("This ordinary trike link requires a target in the common front arc.");
   if(linked.length>1&&linked.some(weapon=>mountedOnLowTechMount(actor.items.contents,weapon.id)?.kind==="ringMount"))throw new Error("A ring-mounted weapon cannot be fired together with another vehicular weapon.");
@@ -6149,9 +6146,10 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   }
   // A long vehicle is aimed at by its ten places (Compendium 1990 pp. 59, 64): the firer names the half of a side, and
   // each half's arc comes from the counter's own length and width.
-  const longTarget=!ground&&!pedestrian&&!targetingBedBox&&isLongBody(target.actor.system.design.body)?(geometry=>({size:counterLayout(target.actor.system.design.body,geometry.length,geometry.width,target.actor.system.design.bed),point:longCounterOffset(second,first)}))(tokenPose(target)):null;
-  const side=ground||pedestrian?"front":targetingBedBox?choice(counterFace(payload.side??facing(second,first)),FACINGS,"target facing"):longTarget?choice(payload.side??longDefaultPlace(longTarget.point,longTarget.size),bodyFacings(target.actor.system.design.body),"target facing"):choice(payload.side??facing(second,first),FACINGS,"target facing");
-  const firerArc=facing(second,first);
+  const targetShape=ground||pedestrian?null:tokenPose(target),targetDims=ground||pedestrian?undefined:counterDimensions(target.actor.system.design.body);
+  const longTarget=!ground&&!pedestrian&&!targetingBedBox&&isLongBody(target.actor.system.design.body)?{size:counterLayout(target.actor.system.design.body,targetShape.length,targetShape.width,target.actor.system.design.bed),point:longCounterOffset(second,first)}:null;
+  const side=ground||pedestrian?"front":targetingBedBox?choice(counterFace(payload.side??facing(second,first,targetDims)),FACINGS,"target facing"):longTarget?choice(payload.side??longDefaultPlace(longTarget.point,longTarget.size),bodyFacings(target.actor.system.design.body),"target facing"):choice(payload.side??facing(second,first,targetDims),FACINGS,"target facing");
+  const firerArc=facing(second,first,targetDims);
   const trikeTopShot=targetIsTrike&&side==="top"&&!partTarget;
   if(trikeTopShot&&!trikeTopTargetable({firerArc}))throw new Error("A trike's top cannot be targeted from behind.");
   if(["top","underbody"].includes(facingSurface(side))&&!partTarget&&!trikeTopShot)throw new Error("Use the GM damage tool for attacks from above, mines, or overturned targets.");
@@ -6161,7 +6159,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   // A side pod is aimed at from its own side (Compendium 1990 p. 83).
   if(payload.targetType==="pod") {
     if(ground||pedestrian||targetingSidecar)throw new Error("Select a vehicle to aim at its weapon pod.");
-    const refusal=podAimRefusal(target.actor.items.contents,side,facing(second,first));if(refusal)throw new Error(refusal);
+    const refusal=podAimRefusal(target.actor.items.contents,side,firerArc);if(refusal)throw new Error(refusal);
   }
   // A car-top carrier is aimed at on the side the firer sees, as the body is (Compendium 1990 p. 88).
   if(payload.targetType==="carrier"&&(ground||pedestrian||targetingSidecar))throw new Error("Select a vehicle to aim at its car-top carrier.");
@@ -6171,7 +6169,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   if(roofPerson(payload.targetType)&&(ground||pedestrian))throw new Error("Choose a vehicle with exposed crew.");
   if(payload.targetType==="pintle"&&(ground||pedestrian))throw new Error("Select a vehicle with a standing mount.");
   const roofTarget=roofPerson(payload.targetType)?targetRoofPerson(payload.targetType,target.actor,occupants(target.actor,state),state,payload.crewPosition):null;
-  const rider=payload.targetType==="rider"?targetRider(target.actor,side,occupants(target.actor,state),inArc(second,first,side)):null;
+  const rider=payload.targetType==="rider"?targetRider(target.actor,side,occupants(target.actor,state),inArc(second,first,side,targetDims)):null;
   if(payload.targetType==="tire"){const gearRefusal=heliRetractedWheelRefusal(target.actor);if(gearRefusal)throw new Error(gearRefusal);}
   const tire=payload.targetType==="tire"?finite(payload.tire??0,"Target tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
   const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose},tire).modifier;
@@ -6191,7 +6189,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   // A miss that carries on wasn't aimed at this target, so it earns no sustained fire.
   const sustainedTarget=object?.aim?object.uuid:target.uuid;
   const sustained=passed===null&&data.lastTarget===sustainedTarget&&data.lastFired===previousTurn?data.sustained:0;
-  const offFacing=!ground&&!pedestrian&&!trikeTopShot&&!partTarget?(longTarget?longAimModifier(side,longTarget.point,longTarget.size):inArc(second,first,side)?0:-2):0;
+  const offFacing=!ground&&!pedestrian&&!trikeTopShot&&!partTarget?(longTarget?longAimModifier(side,longTarget.point,longTarget.size):inArc(second,first,side,targetDims)?0:-2):0;
   const targetSpeed=pedestrian?footSpeed(target.actor):Math.abs((reference??target).actor.system.speed);
   const relative=ground&&!reference?0:counterTargetSpeed(
     missile?{pose:first,length:0,width:0}:tokenPose(source),
@@ -6304,7 +6302,7 @@ function planCarriedMiss(actor,{payload,state,user,source,target,ground,data,fir
   if(ground||data.kind==="projectedSpikes"||groundFieldOf(data)||thrownMine(data))return null;
   const {carryMiss,tire,searchlight,searchlightId,...rest}=payload;
   return planNextTarget({source,target,ray:firingRay,range,maxRange:data.maxRange??Infinity,state,own:[actor.uuid],poseOf:token=>obstructionPose(token,shared)},({token,pose,range,point,ray})=>
-    aimShot(actor,{...rest,targetUuid:token.uuid,targetType:"body",side:token.actor.type==="driver"?"front":facing(pose,first)},state,user,{sharedCrew:true,computerOverride,automaticSolution:{pose,range,point,ray},shared,passed:target.id},{source,target:token}));
+    aimShot(actor,{...rest,targetUuid:token.uuid,targetType:"body",side:token.actor.type==="driver"?"front":facing(pose,first,counterDimensions(token.actor.system.design.body))},state,user,{sharedCrew:true,computerOverride,automaticSolution:{pose,range,point,ray},shared,passed:target.id},{source,target:token}));
 }
 
 // The smoke, paint and burning-oil clouds on a scene, on every level, as 3D volumes (#225); kept in `shared` for one
@@ -6529,7 +6527,7 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false,
       const divTok=attack.limpetDiverted.token,divVeh=divTok.actor,divPose=tokenPose(divTok).pose;
       const result=await roll(damageFormula(data)),amount=result.total;
       damage+=amount;
-      const divSide=facing(divPose,shot.muzzle);
+      const divSide=facing(divPose,shot.muzzle,counterDimensions(divVeh.system.design.body));
       hits.push({actorUuid:divVeh.uuid,weapon:true,side:divSide,amount,dice:result.dice,burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading:travelHeadingOf(divPose,divVeh.system.speed)});
       if(radius){const burst=await burstHits(source.parent,divPose,radius,state,{half:explosiveRound(data)});hits.push(...burst.hits);burstReports.push(...burst.reports.map(text=>`at ${divVeh.name}, ${text}`));}
       continue;
@@ -6839,7 +6837,7 @@ function planAutomaticShot(actor,weapon,state,user,token,{contact=false}={}) {
   const candidate=candidates[0],payload={itemId:weapon.id,tokenUuid:token.uuid,targetType:"body"};
   if(!candidate)return fixedShot(weapon,payload,"no vehicle or pedestrian crossed the fixed firing line",token,ray);
   const angle=ray.rotation*Math.PI/180,solution={...candidate,ray,point:{x:ray.x+Math.sin(angle)*candidate.range,y:ray.y-Math.cos(angle)*candidate.range}};
-  Object.assign(payload,{targetUuid:candidate.target.uuid,side:facing(candidate.pose,source)});
+  Object.assign(payload,{targetUuid:candidate.target.uuid,side:facing(candidate.pose,source,candidate.target.actor?.type==="driver"?undefined:counterDimensions(candidate.target.actor?.system.design?.body))});
   try {return aimShot(actor,payload,state,user,{automatic:true,automaticSolution:solution,shared},{source:token,target:candidate.target});}
   catch(error) {
     if(!/cloud blocks|wall blocks|blocks the firing line|fully protected by cover|elevation limit/.test(error.message))throw error;
@@ -7753,8 +7751,8 @@ async function advancePersonalMissile(missile,state,{actor,weapon,source,target,
   const from3={x:from.x,y:from.y,z:lowestPoint(source)+firingHeight({pedestrian:!missile.carrier})},to3={x:second.x,y:second.y,z:lowestPoint(target)+targetHeight({pedestrian:false,part:"body",vehicle:target.actor})};
   const crossed=cloudLineDistance(from3,to3,sceneCloudVolumes(source.parent,scale,roadZones));
   const hotCrossed=cloudLineDistance(from3,to3,sceneHotSmokeVolumes(source.parent,scale,roadZones));
-  const arc=facing(second,from),tSpd=Math.abs(target.actor.system.speed),vis=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=searchlightConditions(state,{night:vis.night,targetActorUuid:target.actor.uuid,firerVehicleUuid:missile.carrier??"",targetToken:target,firer:actor});
-  const mods=missileModifiers(attackModifiers({range:step.distance,firerSpeed:0,targetSpeed:tSpd,effectiveSpeed:effectiveTargetSpeed({firerSpeed:0,targetSpeed:tSpd,firerInTargetArc:["left","right"].includes(arc)?"side":arc,targetInFirerArc:"front",approaching:false}),skill:0,target:"body",size:targetSizeModifier({body:target.actor.system.design.body,firerArc:arc,side:arc,targetType:"body"}),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vis.paint-cloudSteps(crossed)}),{kind:WIRE_GUIDED,penalty:missile.penalty,bonus:missile.bonus});
+  const arc=facing(second,from,counterDimensions(target.actor.system.design.body)),moveAngle=targetBearing(second,from),moveArc=moveAngle<45||moveAngle>315?"front":moveAngle<135?"right":moveAngle<225?"rear":"left",tSpd=Math.abs(target.actor.system.speed),vis=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=searchlightConditions(state,{night:vis.night,targetActorUuid:target.actor.uuid,firerVehicleUuid:missile.carrier??"",targetToken:target,firer:actor});
+  const mods=missileModifiers(attackModifiers({range:step.distance,firerSpeed:0,targetSpeed:tSpd,effectiveSpeed:effectiveTargetSpeed({firerSpeed:0,targetSpeed:tSpd,firerInTargetArc:["left","right"].includes(moveArc)?"side":moveArc,targetInFirerArc:"front",approaching:false}),skill:0,target:"body",size:targetSizeModifier({body:target.actor.system.design.body,firerArc:arc,side:arc,targetType:"body"}),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vis.paint-cloudSteps(crossed)}),{kind:WIRE_GUIDED,penalty:missile.penalty,bonus:missile.bonus});
   const attack=attackResult({dice:(await roll("2d6")).total,toHit:missile.toHit??weapon.system.toHit,modifiers:mods,inArc:true,range:step.distance,maxRange:weapon.system.maxRange??1000});
   drop();
   if(!attack.hit)return [`${label} reaches ${name}. 2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}; modifiers ${JSON.stringify(mods)}: miss. It hits the ground and bursts${await burstAt({x:second.x,y:second.y})}`];

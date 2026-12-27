@@ -107,7 +107,8 @@ test("homing beacon diverts RGM within 4 inches (self-fire immune, chains, never
 
 test("homing beacon boosts (+2) and chains laser-guided vehicle and personal rockets", async () => {
   allow();
-  const a = await mkCar("Shooter", 400, 1200, 0), b = await mkCar("Target", 400, 600, 180), c = await mkCar("Decoy1", 650, 900, 0), d = await mkCar("Decoy2", 650, 750, 0);
+  // Place Decoy2 so the shooter's muzzle lies within Decoy2's ±26.565° rear diagonal arc (issue #839).
+  const a = await mkCar("Shooter", 400, 1200, 0), b = await mkCar("Target", 400, 600, 180), c = await mkCar("Decoy1", 650, 900, 0), d = await mkCar("Decoy2", 550, 750, 0);
   await a.c.createEmbeddedDocuments("Item", [{name: "Plant", type: "component", system: {kind: "plant", location: "frontPlant", durability: {value: 10, max: 10}}}]);
   await command("preset", a.c, {preset: "targetingLaser"}); const beam = a.c.items.at(-1);
   await command("preset", a.c, {preset: "mediumRocket"}); const rkt = a.c.items.at(-1);
