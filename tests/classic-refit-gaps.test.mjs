@@ -165,6 +165,7 @@ test("nothing is taken off or refitted on a burned-out wreck, and its stored par
   const refused=["salvage","salvageTire","removeSidecar","removeArmor","replaceDisposable","salvageMetalPlate","installPart","replaceTire","repair","juryRig","reload","reloadFromBox","replaceAllArmor",
     "installMetalPlate","patchMetalArmor","repairFault","disarmAntiTheft","setFuseArming","recharge","refuel","fillAmmoBox","replaceEjectionSeat"];
   for(const operation of refused)await assert.rejects(service(operation,weapon.id),{message:BURNED_WRECK},operation);
+  for(const action of ["loadRounds","loadGrenadeLauncher"])await assert.rejects(command(action,car,{itemId:weapon.id,rounds:["smoke:impact"],paid:true}),{message:BURNED_WRECK},action);
   for(const operation of ["salvage","repair","installPart","replaceTire"])assert.equal(blocker(operation,weapon.id).reason,BURNED_WRECK);
   assert.equal(burnedWreckRefusal(car.system,"transferStock"),"","a stored part can still be handed over");
   car.system.initialized=true;

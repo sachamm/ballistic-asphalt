@@ -59,10 +59,11 @@ const inside=(bounds,corners)=>!bounds||corners.every(({x,y})=>x>=bounds.x-EPSIL
  * counters already on the table. A drop off the board or overlapping a
  * blocker or an earlier counter of this scatter is made again, up to
  * `maxDrops` times per counter; a counter still not placed is null.
- * `uniform()` returns draws in [0, 1). Returns {placed: [pose or null],
+ * `allowed(pose)` may refuse a landing for a rule of its own, which is made
+ * again too. `uniform()` returns draws in [0, 1). Returns {placed: [pose or null],
  * corners: [polygon or null]}.
  */
-export function placeScatter({center,bounds=null,blockers=[],uniform,count=SCATTER_COUNT,maxDrops=SCATTER_MAX_DROPS}) {
+export function placeScatter({center,bounds=null,blockers=[],allowed=()=>true,uniform,count=SCATTER_COUNT,maxDrops=SCATTER_MAX_DROPS}) {
   if(typeof uniform!=="function")throw new TypeError("Scatter needs a source of uniform draws.");
   finite(count,"Counter count",{min:0,integer:true});finite(maxDrops,"Drops per counter",{min:1,integer:true});
   if(bounds)for(const key of ["x","y","width","height"])finite(bounds[key],`Board ${key}`,key==="width"||key==="height"?{min:0}:{});
@@ -72,7 +73,7 @@ export function placeScatter({center,bounds=null,blockers=[],uniform,count=SCATT
     let found=null;
     for(let drop=0;drop<maxDrops&&!found;drop++) {
       const candidate=scatterDrop(center,{u1:uniform(),u2:uniform(),u3:uniform(),u4:uniform()});
-      if(inside(bounds,candidate.corners)&&!taken.some(polygon=>polygonsOverlapInterior(candidate.corners,polygon)))found=candidate;
+      if(inside(bounds,candidate.corners)&&allowed(candidate.pose)&&!taken.some(polygon=>polygonsOverlapInterior(candidate.corners,polygon)))found=candidate;
     }
     placed.push(found?found.pose:null);corners.push(found?found.corners:null);
     if(found)taken.push(found.corners);
