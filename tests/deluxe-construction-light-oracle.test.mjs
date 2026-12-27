@@ -148,7 +148,7 @@ test("Deluxe piecewise Range Table matches all 7 anchors, <40, intermediate, >10
   for (const { speed, expected } of RANGE_TABLE_ORACLE.below40) {
     assert.ok(Math.abs(deluxePowerRatePer10Miles(speed) - expected) < 1e-9, `<40 at ${speed} mph`);
   }
-  // Low-speed floor clamp at 1 PU / 10 mi (helicopter at very low speed shifts well below 40).
+  // Low-speed helicopter extrapolation below 40 mph (guarded by Math.max(1, ...)).
   assert.equal(deluxePowerRatePer10Miles(1, { helicopter: true }), Math.max(1, 9 - (40 - (1 - 45)) / 15));
 
   for (const { speed, expected } of RANGE_TABLE_ORACLE.intermediate) {
@@ -303,6 +303,21 @@ test("Deluxe cycles, sidecars, trikes, and built HC cap enforce exact restrictio
     const frontItem = { ...item, system: { ...item.system, mount: "front" } };
     assert.equal(deluxeTrikeSideWeaponRefusal("trikeHeavy", frontItem), "");
   }
+  // An explicit unsupported weaponCategory must be authoritative over heuristic fallback.
+  const explicitDisallowed = {
+    system: {
+      weaponCategory: "cannon",
+      kind: "projectile",
+      burst: true,
+      explosive: false,
+      damage: "2d6",
+      spaces: 2,
+      mount: "left"
+    }
+  };
+  assert.equal(deluxeTrikeSideWeaponCategory(explicitDisallowed), null);
+  assert.equal(deluxeTrikeSideWeaponAllowed(explicitDisallowed), false);
+  assert.ok(deluxeTrikeSideWeaponRefusal("trikeHeavy", explicitDisallowed).length > 0);
 
   // Built HC cap = 3, no subcompact +1 bonus.
   assert.equal(DELUXE_MAX_BUILT_HC, 3);

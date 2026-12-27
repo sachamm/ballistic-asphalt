@@ -397,8 +397,8 @@ export const DELUXE_TRIKE_SIDE_WEAPON_CATEGORIES = Object.freeze([
 export function deluxeTrikeSideWeaponCategory(itemOrData) {
   if (!itemOrData || typeof itemOrData !== "object") return null;
   const data = itemOrData.system ?? itemOrData;
-  if (typeof data.weaponCategory === "string" && DELUXE_TRIKE_SIDE_WEAPON_CATEGORIES.includes(data.weaponCategory)) {
-    return data.weaponCategory;
+  if (typeof data.weaponCategory === "string" && data.weaponCategory.length > 0) {
+    return DELUXE_TRIKE_SIDE_WEAPON_CATEGORIES.includes(data.weaponCategory) ? data.weaponCategory : null;
   }
   if (data.kind === "flame") return "flamethrower";
   if (data.kind === "laser") return "laser";
