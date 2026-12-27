@@ -7,7 +7,8 @@
   `catalog-from-hell.md`, `catalog-2039.md`, and `README.md`) to reflect
   currently implemented Track A/B/C rules, `#27` equipment/character systems,
   and enabled `#28` vehicle families on `main`, while preserving unbuilt and
-  `#24`-blocked items accurately.
+  `#24`-blocked items accurately. A second pass covers the Deluxe and Vehicle
+  Guide 2 entries below.
 - Compendium moving-vehicle boarding and Sunday Drivers GM tools (`#27`):
   - **Moving-vehicle climbing, dropping, notice & rooftop riding (Compendium
     pp. 45–46):** gated behind `compendium-2e-1990`; `boardMovingVehicle`
@@ -44,6 +45,15 @@
     `personalEquipment`, Bodybuilding lifting shifts, speed penalties (−1 to −4
     squares, 121–200 lb every-other-turn rest), and body-weight percentage
     swimming encumbrance.
+- Fixes to backpacks, sprinting, moving boarding and fast-forward (`#27`):
+  - With weight-based encumbrance, a backpack laid down is limited in pounds.
+    One left too full after a switch back to Classic can still be unpacked.
+  - A sprint takes the full speed loss of a heavy load.
+  - Someone who climbs or drops onto a vehicle lands at the nearest point of its
+    roof, at its height, and cannot fire until they are standing. A miss puts
+    them on the vehicle's own road level.
+  - Fast-forward does not run while a guided missile is in flight, and stops
+    before two vehicles would meet on the way.
 - Window throws land on the destination level and recognize openings in
   older buildings on the thrower's level. Collapse damage accounts for
   climbing and flight. Aimed vehicle fire can build a sustained bonus
@@ -112,9 +122,13 @@
   - Light tire chains (Deluxe p. 32): $20 a tire, no weight, and no loss of
     speed or handling.
   - Luxury seats in a minibus (Deluxe p. 38), with or without Truck Stop.
-  - A body-freezing unit (Vehicle Guide 2 p. 56) carries one dead person.
+  - A body-freezing unit (Vehicle Guide 2 p. 56) carries one dead person, whose
+    150 lb count in every kind of craft.
   - A second electric power plant (Deluxe p. 30), beside the first or in the
-    cargo area. Change over when one runs down, or let it feed the lasers.
+    cargo area. Change over when one runs down, or let it feed the lasers and
+    other electronics. A blast inside the vehicle reaches both plants, a
+    plant-shorting rocket empties each one it damages, and neither can be the
+    largest car plant with a heavy-duty transmission.
 
 - Mounts and fittings from the 1990 Compendium (`#27`):
   - Metal hubs (p. 85): on a vehicle with metal armor, up to two points of

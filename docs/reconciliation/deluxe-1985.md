@@ -77,12 +77,15 @@ This was the whole game in 1985. The Compendium replaced it, so its numbers belo
 
 ## Only here
 
+Critical hits, the second power plant and the light tire chains work only in a world that allows Deluxe (1985). Our
+readings of all three are in [rules-sources.md](../rules-sources.md).
+
 | Entry | Needs | Support | Page |
 | --- | --- | --- | --- |
-| Critical hits, as an option: a natural 12, or 11–12 when any roll hits, goes past armor or doubles damage | A world option and a new step in the attack | No | 18 |
-| Second power plant, also in a cargo area at extra cost | Two plants on one vehicle and a switch between them | No | 30 |
-| Tire chains | A tire accessory that lowers the ice penalty and removes the snow one. Entered in the Catalog from Hell's later form (p. 89), not this one | Part | 32 |
-| Luxury seating in a mini-bus | Passenger space (#28); [Truck Stop](truck-stop.md) has it for long buses | Yes (uses Truck Stop's luxury bus seating on mini-bus and long buses) | 38 |
+| Critical hits, as an option: a natural 12, or 11–12 when any roll hits, goes past armor or doubles damage | A world option and a new step in the attack | Part: a world setting, off by default, for shots at vehicles and people. Buildings, lampposts and other objects are struck as usual, though the page includes them | 18 |
+| Second power plant, also in a cargo area at extra cost | Two plants on one vehicle and a switch between them | Part: electric plants in cars, pickups, vans, campers and trikes, with the switch, the cargo-area version and an idle plant that can feed the electronics. None in a cycle, an oversized vehicle, a trailer, a boat, a hovercraft or a helicopter | 30 |
+| Tire chains | A tire accessory that lowers the ice penalty and removes the snow one | Yes, as light tire chains. The Catalog from Hell's heavier form (p. 89) is a separate part, and a vehicle takes one set of either kind | 32 |
+| Luxury seating in a mini-bus | Passenger space (#28); [Truck Stop](truck-stop.md) has it for long buses | Yes: a mini-bus can have it when either book is allowed. Longer buses still need Truck Stop | 38 |
 | Quick collision rules | An alternative to the collision procedure we already have. Not worth building | No | 13, 47 |
 | Street scenery | Listed with [Sunday Drivers](sunday-drivers.md), which it repeats | Yes | 56 |
 
