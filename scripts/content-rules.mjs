@@ -46,3 +46,43 @@ export function licenseLineProblems(name,text) {
   if(name.startsWith(".github/")||!/\.(?:mjs|cjs|js|hbs|css|html|svg)$/i.test(name))return[];
   return text.split("\n",5).some(line=>line.includes("SPDX-License-Identifier: GPL-3.0-only"))?[]:[`${name}: add an SPDX-License-Identifier line`];
 }
+
+function hasExternalUseHref(text) {
+  for(const match of text.matchAll(/<\s*use\b[^>]*\b(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))/gi)) {
+    const target=(match[1]??match[2]??match[3]??"").trim();
+    if(!target.startsWith("#"))return true;
+  }
+  return false;
+}
+
+const INLINE_SVG_PATTERNS=[
+  [/<\s*script\b/i,"inline <script> element"],
+  [/\son[a-z]+\s*=/i,"inline event handler attribute"],
+  [/\bdata:/i,"data: URI"]
+];
+const FALLBACK_SVG_PATTERNS=[
+  [/<\s*script\b/i,"inline <script> element"],
+  [/<[a-z][^>]*\son[a-z]+\s*=/i,"inline event handler attribute"],
+  [/\bdata:/i,"data: URI"]
+];
+
+/** Static hygiene guards on stylesheets and inline SVG modules: no currentColor and no active/external SVG markup. */
+export function staticSvgAndColorIssues(name,text) {
+  const problems=[];
+  const isCss=name.startsWith("styles/")&&name.endsWith(".css");
+  const isInlineSvgModule=name==="module/sheets/icons.mjs"
+    ||((name.startsWith("module/")&&name.endsWith(".mjs")||name.startsWith("templates/")&&name.endsWith(".hbs"))&&/<\s*svg\b/i.test(text));
+  if((isCss||isInlineSvgModule)&&/\bcurrentColor\b/i.test(text))
+    problems.push(`${name}: must not use currentColor (use opaque CSS tokens or semantic classes)`);
+  if(isInlineSvgModule) {
+    const matched=[...text.matchAll(/<\s*svg\b[\s\S]*?<\/\s*svg\s*>/gi)].map(match=>match[0]);
+    const snippets=name==="module/sheets/icons.mjs"?[text]:matched;
+    const targets=snippets.length?snippets:[text];
+    const patterns=snippets.length?INLINE_SVG_PATTERNS:FALLBACK_SVG_PATTERNS;
+    for(const snippet of targets) {
+      for(const [pattern,label] of patterns)if(pattern.test(snippet))problems.push(`${name}: inline SVG contains forbidden ${label}`);
+      if(hasExternalUseHref(snippet))problems.push(`${name}: inline SVG contains forbidden external <use href> reference`);
+    }
+  }
+  return problems;
+}

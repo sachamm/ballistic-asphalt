@@ -298,11 +298,17 @@ test("docked tactical bar padding-block-end and vertical camera clearance pass t
   assert.match(reflowGuardProblems(badFixedWidth)[0],/width: 120px/);
 });
 
-test("two-column read-only values and record fields stack in narrow containers",()=>{
+test("two-column read-only values, record fields, blueprint layout and catalogue compare stack in narrow containers",()=>{
   const stacked=all.filter(rule=>/^@container\b/.test(rule.media??""));
   assert.ok(stacked.some(rule=>rule.selectors.includes(".ballistic-asphalt .record-body .ba-readonly-values")&&rule.decls.get("display")==="block"));
   assert.ok(stacked.some(rule=>rule.selectors.includes(".ballistic-asphalt .record-field")&&rule.decls.get("grid-template-columns")==="minmax(0, 1fr)"));
+  assert.ok(stacked.some(rule=>rule.selectors.includes(".ballistic-asphalt .ba-blueprint__layout")&&rule.decls.get("grid-template-columns")==="minmax(0, 1fr)"));
   assert.equal(decl(".ballistic-asphalt .record-body","container-type"),"inline-size");
+  assert.equal(decl(".ballistic-asphalt .ba-blueprint","container-type"),"inline-size");
+  // The narrow catalogue compare override must appear after the base declaration so it is not overridden at <= 32rem.
+  const baseCompare=all.findIndex(rule=>rule.media===null&&rule.selectors.includes(".ballistic-asphalt .ba-catalogue-compare")&&rule.decls.has("grid-template-columns"));
+  const narrowCompare=all.findIndex(rule=>rule.media==="@container (max-width: 32rem)"&&rule.selectors.includes(".ballistic-asphalt .ba-catalogue-compare")&&rule.decls.get("grid-template-columns")==="minmax(0, 1fr)");
+  assert.ok(baseCompare>=0&&narrowCompare>baseCompare,"@container (max-width: 32rem) compare rule overrides base compare grid");
 });
 
 // The three rules below were added after the rendered check (scripts/check-rendered-sheet.mjs) measured the failure each one fixes.

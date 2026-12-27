@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Vehicle Blueprint sheet: 11-family orthographic wireframe, proportional space bars,
    0-space rails, interior crates, arc inset and drag-and-drop drop targets. */
-.ballistic-asphalt .ba-blueprint { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 21.25rem) minmax(0, 1fr); gap: 0.85rem; min-width: 0; background: var(--ba-surface-canvas); color: var(--ba-text-primary); padding: 0.75rem; }
+.ballistic-asphalt .ba-blueprint { container-type: inline-size; min-width: 0; background: var(--ba-surface-canvas); color: var(--ba-text-primary); padding: 0.75rem; }
+.ballistic-asphalt .ba-blueprint__layout { display: grid; grid-template-columns: minmax(0, 21.25rem) minmax(0, 1fr); gap: 0.85rem; min-width: 0; }
 .ballistic-asphalt .ba-blueprint__visual { min-width: 0; background: var(--ba-surface-base); border: 1px solid var(--ba-border-subtle); border-radius: 6px; padding: 0.65rem; }
 .ballistic-asphalt .ba-blueprint__bays { display: grid; gap: 0.65rem; min-width: 0; }
 @container (max-width: 54.99rem) {
-  .ballistic-asphalt .ba-blueprint { grid-template-columns: minmax(0, 1fr); }
+  .ballistic-asphalt .ba-blueprint__layout { grid-template-columns: minmax(0, 1fr); }
 }
 @container (max-width: 24rem) {
   .ballistic-asphalt .ba-blueprint__svg { display: none; }

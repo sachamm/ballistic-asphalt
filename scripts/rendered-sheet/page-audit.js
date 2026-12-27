@@ -121,14 +121,16 @@
     const line=parseFloat(style.lineHeight)||parseFloat(style.fontSize)*1.2,caretOnly=!whole&&element.tagName==="TEXTAREA"&&rect.top>=clip.top-1&&rect.top+line+parseFloat(style.paddingTop)<=clip.bottom+1&&rect.left>=clip.left-1&&rect.right<=clip.right+1;
     // A stand-in for one of Foundry's own elements, outside any window the system styles: its focus ring is the host's.
     const hostOwned=element.hasAttribute("data-host")&&!element.closest(".application.ballistic-asphalt");
-    // Check whether an unrelated overlay completely covers the focused element's visible rectangle (SC 2.4.11).
+    // Check whether an unrelated painted overlay covers the focused element's visible rectangle (SC 2.4.11).
+    // Note: elementFromPoint() respects pointer-events, so a pointer-events:none visual overlay is outside this heuristic.
     let obscured=false,obscuredBy=null;
     const visLeft=Math.max(rect.left,clip.left),visRight=Math.min(rect.right,clip.right),visTop=Math.max(rect.top,clip.top),visBottom=Math.min(rect.bottom,clip.bottom);
     if((whole||caretOnly)&&visRight-visLeft>=2&&visBottom-visTop>=2) {
       const label=element.closest("label"),same=hit=>!hit||element===hit||element.contains(hit)||hit.contains(element)||(label&&label.contains(hit));
+      const painted=hit=>{const s=getComputedStyle(hit),bg=parseColor(s.backgroundColor);return Boolean((bg&&bg.a>0)||s.backgroundImage!=="none"||ownText(hit));};
       const pts=[[visLeft+1,visTop+1],[(visLeft+visRight)/2,(visTop+visBottom)/2],[visRight-1,visBottom-1]];
       const hits=pts.map(([x,y])=>document.elementFromPoint(x,y));
-      if(hits.every(hit=>hit&&!same(hit))){obscured=true;obscuredBy=name(hits[1]??hits[0]);}
+      if(hits.every(hit=>hit&&!same(hit)&&painted(hit))){obscured=true;obscuredBy=name(hits[1]??hits[0]);}
     }
     return {index:element.dataset.baTab===undefined?null:Number(element.dataset.baTab),hostOwned,element:name(element),
       outline:{style:style.outlineStyle,width,offset,color:outline?hex(outline):null},band:band?hex(band):null,

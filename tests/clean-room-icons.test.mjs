@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
-import {assetRecordProblems} from "../scripts/content-rules.mjs";
+import {assetRecordProblems,staticSvgAndColorIssues} from "../scripts/content-rules.mjs";
 import {FAMILY_ICONS,ICON_NAMES,ICON_SHAPES,familyIcon,hasIcon,icon} from "../module/sheets/icons.mjs";
 import {vehicleFamily} from "../module/rules/vehicles.mjs";
 import {BODIES} from "../module/rules/construction.mjs";
@@ -111,6 +111,21 @@ test("icon() refuses anything that is not a known name and a positive size",()=>
   for(const name of ["","nope","toString","__proto__","constructor",`x"><script>`,undefined,null,7,{}])assert.throws(()=>icon(name),/Unknown icon/);
   for(const size of [0,-1,NaN,Infinity,"16",`16" onload="x`,null])assert.throws(()=>icon("armor",{size}),/positive number/);
   assert(hasIcon("armor")&&!hasIcon("hasOwnProperty")&&!hasIcon(undefined));
+});
+
+test("the repository static SVG and currentColor guard allows quoted local #use refs and rejects external or unsafe markup",()=>{
+  assert.deepEqual(staticSvgAndColorIssues("module/sheets/example.mjs",`<svg><use href="#local-symbol"/><use xlink:href='#other-symbol'/></svg>`),[]);
+  assert.deepEqual(staticSvgAndColorIssues("styles/example.css",".ba-x { color: var(--ba-text-primary); }"),[]);
+  assert.equal(staticSvgAndColorIssues("styles/example.css",".ba-x { stroke: currentColor; }").length,1);
+  assert.equal(staticSvgAndColorIssues("module/sheets/icons.mjs",`<svg stroke="currentColor"></svg>`).length,1);
+  for(const bad of [
+    `<svg><use href="external.svg#a"/></svg>`,
+    `<svg><use xlink:href='https://example.com/a.svg#b'/></svg>`,
+    `<svg><use href=external.svg#c/></svg>`,
+    `<svg><script>alert(1)</script></svg>`,
+    `<svg onload="x()"></svg>`,
+    `<svg><image href="data:image/png;base64,AA"/></svg>`
+  ])assert.ok(staticSvgAndColorIssues("module/sheets/example.mjs",bad).length>0,bad);
 });
 
 test("every kind of vehicle has a glyph",()=>{
