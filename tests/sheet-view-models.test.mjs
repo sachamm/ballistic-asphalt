@@ -77,6 +77,8 @@ test("the speedometer, the phase stepper and the allowance bar", () => {
   assert.deepEqual(stepper.steps.filter(step=>step.past).map(step=>step.phase),[1,2]);
   assert.equal(stepper.total,5.5);
   assert.equal(phaseStepper({speed:55,phase:3,active:false}).current,null);
+  // Reverse moves the same inches in the same phases.
+  assert.deepEqual(phaseStepper({speed:-12.5}).steps.map(step=>step.inches),movementSchedule(12.5));
   // A speed off the 2.5 mph steps has no schedule to show.
   assert.equal(phaseStepper({speed:11}).valid,false);
   const bar=moveAllowance({allowed:1,spent:0.5,maneuverUsed:true});
@@ -126,6 +128,7 @@ test("a dropped weapon in a turret, alone or linked, asks for a drop direction",
   assert.equal(turretDropInstalled([item("a","weapon",{kind:"laser",mount:"turret"})]),false);
   assert.equal(turretDropInstalled([item("a","weapon",{kind:"mine",mount:"turret",location:"cargo"})]),false);
   assert.equal(turretDropInstalled({contents:[item("a","weapon",{kind:"spikes",mount:"turret"}),item("b","component",{kind:"weaponLink",linkMembers:["a"]})]}),true);
+  assert.equal(turretDropInstalled([item("a","weapon",{kind:"spikes",mount:"rear"}),item("b","component",{kind:"weaponLink",linkMembers:["a"]})]),false);
   assert.equal(turretDropInstalled(null),false);
 });
 
@@ -171,6 +174,7 @@ test("the telemetry strip and the impairment chips", () => {
   assert.deepEqual(impairmentChips({system:{health:{value:1,max:3}}}).map(chip=>chip.key),["unconscious"]);
   assert.deepEqual(impairmentChips({system:{health:{value:3,max:3},personalEffects:{gasSevere:1}}}).map(chip=>chip.key),["gas"]);
   assert.deepEqual(impairmentChips({system:{health:{value:3,max:3}}}),[]);
+  assert.deepEqual(impairmentChips({system:{}}),[]);
 });
 
 test("the step compass is three by three and every name starts with its visible label", () => {
@@ -364,6 +368,9 @@ test("the sheet's own state closes fields: no edit rights, an unsupported profil
   const permissions=recordPermissions(draft,owner,{encounterActive:true});
   assert.equal(permissions.field("system.notes"),true);
   assert.equal(permissions.field("system.speed"),false);
+  // Nor does a player add or remove parts outright mid-encounter, on a draft either; the GM does.
+  assert.deepEqual([permissions.addAllowed,permissions.removeAllowed],[false,false]);
+  assert.equal(recordPermissions(draft,gm,{encounterActive:true}).addAllowed,true);
   // The same question twice has the same answer.
   assert.equal(recordFieldPermitted(draft,"system.speed",owner),recordFieldPermitted(draft,"system.speed",owner));
 });

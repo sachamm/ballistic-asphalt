@@ -4,7 +4,7 @@
 // the GM's direct-damage selector offers. Pure functions over saved data; no Foundry global.
 import {MAX_CLASSIC_CONTROL_HANDLING,MAX_CONTROL_HANDLING,controlTarget} from "../../rules/handling.mjs";
 import {PHASES,movementSchedule} from "../../rules/movement.mjs";
-import {DROPPED_KINDS,LINK_KINDS} from "../../rules/equipment.mjs";
+import {DROPPED_KINDS} from "../../rules/equipment.mjs";
 import {isTurretMount} from "../../rules/turrets.mjs";
 import {placeLabel} from "../../rules/armor-locations.mjs";
 import {CARRIER_FACES,fittedCarrier} from "../../rules/car-top-carrier.mjs";
@@ -105,12 +105,10 @@ export function vehicleAlertChips({system,encounter=null,plantDrowned=false,pend
   return chips;
 }
 
-// Whether a dropped weapon sits in a turret, alone or as a member of a link: its drop direction has to be chosen.
+// Whether a dropped weapon sits in a turret (the vehicle's or a sidecar's): its drop direction has to be chosen.
+// A link that holds such a weapon needs the direction for the same reason, and is covered by the weapon itself.
 export function turretDropInstalled(items) {
-  const parts=listOf(items).filter(item=>item.system.location!=="cargo");
-  const inTurret=new Set(parts.filter(item=>item.type==="weapon"&&DROPPED_KINDS.includes(item.system.kind)&&isTurretMount(item.system.mount)).map(item=>item.id??item._id));
-  if(inTurret.size)return true;
-  return parts.some(item=>LINK_KINDS.includes(item.system.kind)&&Array.isArray(item.system.linkMembers)&&item.system.linkMembers.some(id=>inTurret.has(id)));
+  return listOf(items).some(item=>item.type==="weapon"&&item.system.location!=="cargo"&&DROPPED_KINDS.includes(item.system.kind)&&isTurretMount(item.system.mount));
 }
 
 export const VEHICLE_AIM_ALWAYS=Object.freeze(["firer","facing","targetType","modifier"]);

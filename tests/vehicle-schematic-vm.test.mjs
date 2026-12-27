@@ -93,6 +93,9 @@ test("a minibus has six places and the long buses ten, divided at the middle", (
   assert.deepEqual(front.blockedEnds,["rear"]);
   assert.equal(back.face,"topBack");
   assert.equal(schematic(vehicle({body:"minibus"})).divider,null);
+  // A lone back turret is not "the higher one": there is no other to stand above.
+  const lone=schematic(vehicle({body:"bus40",wheels:10,higherTurret:"turretBack"}),[part("Back turret",{kind:"turret",mount:"turretBack"})]);
+  assert.equal(lone.turrets[0].higher,false);
 });
 
 test("a ten-wheel truck lists cab and bed in twelve places, with the bed's own limits and the armored box", () => {
@@ -303,7 +306,7 @@ test("a viewer who may not inspect the vehicle gets no concealed detail", () => 
   assert.equal(full.turrets[0].gunner,true);
   assert.equal(full.turrets[1].lowered,true);
   // Real and imitation ram plates read alike.
-  assert.deepEqual(seen.ramPlates,[{label:CONCEALED_RAM_PLATE_NAME,mount:"front"},{label:CONCEALED_RAM_PLATE_NAME,mount:"rear"}]);
+  assert.deepEqual(seen.ramPlates,[{label:CONCEALED_RAM_PLATE_NAME,mount:"front",sidecar:false},{label:CONCEALED_RAM_PLATE_NAME,mount:"rear",sidecar:false}]);
   assert.deepEqual(full.ramPlates.map(ram=>ram.decoy),[false,true]);
   // Whole wheel guards read alike, real or not; one shot away is gone.
   assert.deepEqual(seen.wheelGuards,[{corner:"front-left",label:"Wheel guard"},{corner:"front-right",label:"Wheel guard"}]);
@@ -340,6 +343,24 @@ test("an imitation turret looks like any other until it is destroyed, then it is
   assert.deepEqual(schematic(system,[part("Turret",{kind:"turret",mount:"turret",location:"cargo"})]).turrets,[]);
   const owner=schematic(system,[part("Tin turret",{kind:"fakeTurret",mount:"turret",durability:{value:0,max:1}})],{inspector:true}).turrets;
   assert.deepEqual([owner[0].decoy,owner[0].intact,owner[0].label],[true,false,"Tin turret"]);
+});
+
+test("a lowered pop-up turret leaves no trace on the turret that can be seen", () => {
+  const system=vehicle({body:"bus40",wheels:10,higherTurret:"turretBack"});
+  const items=[part("Pop-up",{kind:"turret",mount:"turret",popUp:true,turretRaised:false}),part("Back turret",{kind:"turret",mount:"turretBack"})];
+  const alone=schematic(system,[items[1]]).turrets,seen=schematic(system,items).turrets;
+  assert.deepEqual(seen,alone);
+  assert.equal(seen[0].higher,false);
+  assert.deepEqual(seen[0].blockedEnds,[]);
+  // The owner sees both, and which stands higher.
+  assert.deepEqual(schematic(system,items,{inspector:true}).turrets.map(turret=>[turret.place,turret.higher,turret.lowered]),[["turret",false,true],["turretBack",true,false]]);
+});
+
+test("a ram plate on a sidecar is not on the cycle's own front", () => {
+  const system=vehicle({body:"cycleHeavy",wheels:2,sidecar:"heavy"});
+  const model=schematic(system,[part("Plate",{kind:"ramplate",onSidecar:true}),part("Own plate",{kind:"decoyRamplate"})]);
+  assert.equal(model.ramPlates.length,2);
+  assert.deepEqual(facingInspector(model,"front").ramPlates,[{label:CONCEALED_RAM_PLATE_NAME,mount:"front",sidecar:false}]);
 });
 
 test("an imitation weapon is declared as a port, and marked only from close by", () => {

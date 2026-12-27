@@ -62,8 +62,10 @@ export const itemPresencePermitted=(item,user)=>itemPresenceRefusal(item,user)==
 // The answers a sheet needs in one place.
 export function recordPermissions(document,user,state={}) {
   const canEdit=editable(document,user,state),gm=isGM(user),vehicle=document?.type==="vehicle"&&document?.documentName!=="Item";
+  // While an encounter runs a player changes nothing by hand, parts included; the GM still corrects.
+  const outright=canEdit&&vehicle&&(state?.encounterActive!==true||gm);
   return {editable:canEdit,gm,built:vehicle?builtVehicle(document):builtVehicle(document?.parent),
-    addAllowed:canEdit&&vehicle&&equipmentAddPermitted(document,user),removeAllowed:canEdit&&vehicle&&equipmentRemovePermitted(document,user),
+    addAllowed:outright&&equipmentAddPermitted(document,user),removeAllowed:outright&&equipmentRemovePermitted(document,user),
     // Service funds, ledger and stock: typed in by the GM only; everyone else goes through refit work.
     serviceEditable:canEdit&&vehicle&&gm,
     field:path=>recordFieldPermitted(document,path,user,state)};

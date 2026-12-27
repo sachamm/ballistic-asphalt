@@ -144,7 +144,7 @@ function runningGear(system,design,t) {
   const saved=Array.isArray(system?.tires)?system.tires.filter(record):[];
   // The saved tires are what the game tracks; a record not yet built has none, and shows the design's positions.
   const tires=(saved.length?saved:positions.map(corner=>({corner}))).map((tire,index)=>{
-    const corner=text(tire.corner)||positions[index]||"",label=text(tire.label)||sentenceCase(corner.replace("-"," "))||t("BA.Schematic.Tire","Tire {number}",{number:index+1});
+    const corner=text(tire.corner)||positions[index]||"",label=text(tire.label)||sentenceCase(corner.replaceAll("-"," "))||t("BA.Schematic.Tire","Tire {number}",{number:index+1});
     const value=points(tire.value),max=points(tire.max),gone=tire.missing===true||tire.wheelLost===true;
     return {index,corner,label,value,max,missing:tire.missing===true,wheelLost:tire.wheelLost===true,burning:tire.burning===true,
       text:`${label} · ${gone?t("BA.Schematic.TireGone","gone"):`${value}/${max}`}`};
@@ -170,7 +170,9 @@ function turretRows(items,design,inspector,t) {
     rows.push({id:idOf(item),place,sidecar,label:text(item.name)||CONCEALED_TURRET_NAME,intact:whole(item),decoy,popUp:data.popUp===true,lowered,
       manned:data.manned===true,gunner:data.manned===true&&text(data.assignedCrew)!=="",rocketPlatform:data.rocketPlatform===true,universal:data.universal===true});
   }
-  const dual=rows.some(row=>!row.sidecar&&row.place===BACK_TURRET);
+  // One turret stands higher than the other only where the viewer can see two: a lone turret, or one whose
+  // partner is lowered out of this viewer's sight, carries no marker.
+  const dual=[BACK_TURRET,"turret"].every(place=>rows.some(row=>!row.sidecar&&row.place===place));
   return rows.map(row=>{
     if(row.sidecar)return {...row,face:"top",higher:false,blockedEnds:[]};
     const blocked=attempt(()=>turretBlockedEnd(parts,design,row.place),"");
@@ -210,8 +212,8 @@ function carrierZone(items,inspector) {
 
 function ramRows(items,inspector) {
   return items.filter(item=>installed(item)&&RAM_FACE_KINDS.includes(item.system.kind)).map(item=>inspector
-    ?{id:idOf(item),label:text(item.name)||CONCEALED_RAM_PLATE_NAME,mount:text(item.system.mount)||"front",decoy:item.system.kind==="decoyRamplate"}
-    :{label:CONCEALED_RAM_PLATE_NAME,mount:text(item.system.mount)||"front"});
+    ?{id:idOf(item),label:text(item.name)||CONCEALED_RAM_PLATE_NAME,mount:text(item.system.mount)||"front",sidecar:item.system.onSidecar===true,decoy:item.system.kind==="decoyRamplate"}
+    :{label:CONCEALED_RAM_PLATE_NAME,mount:text(item.system.mount)||"front",sidecar:item.system.onSidecar===true});
 }
 
 // Rotors, landing gear, weapon wings and foils: a helicopter's zones, and a road and air hybrid's extra ones.
@@ -347,12 +349,13 @@ export function vehicleSchematic({system,items,inspector=false,revealDecoys=fals
 
 // What the focused-place inspector shows for one place: its armor, and what is mounted there. A viewer who may not
 // inspect the vehicle gets the public armor points, the declared ports and the weapons seen firing, and no more.
+// The weapons seen firing are the whole vehicle's list: each entry names its own place.
 export function facingInspector(model,place) {
   const facing=model?.facings?.find(entry=>entry.key===place);
   if(!facing)return null;
   const turretFaces=TURRET_MOUNTS.filter(mount=>model.turrets.some(turret=>!turret.sidecar&&turret.place===mount&&turret.face===place));
   const here=mount=>mount===place||turretFaces.includes(mount);
   return {facing,ports:model.declaredPorts.filter(port=>!port.sidecar&&here(port.mount)),seenFiring:[...model.weaponsSeenFiring],
-    turrets:model.turrets.filter(turret=>!turret.sidecar&&turret.face===place),ramPlates:model.ramPlates.filter(ram=>ram.mount===place),
+    turrets:model.turrets.filter(turret=>!turret.sidecar&&turret.face===place),ramPlates:model.ramPlates.filter(ram=>!ram.sidecar&&ram.mount===place),
     ...(model.inspector?{weapons:model.weapons.filter(weapon=>!weapon.cargo&&!weapon.onSidecar&&here(weapon.mount))}:{})};
 }

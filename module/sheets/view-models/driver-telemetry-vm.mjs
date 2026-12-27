@@ -33,7 +33,8 @@ export function driverTelemetry({system,movement=null,load=null,vision="",i18n}=
     cell("vision",t("BA.Driver.Vision","Vision"),typeof vision==="string"&&vision?vision:dash)];
 }
 
-// The critical impairment chips. A person at one health point or less is out, whatever the timed effects say.
+// The critical impairment chips. A person at one health point or less is out, whatever the timed effects say; a
+// record with no health saved says nothing either way.
 export function impairmentChips({system,encounter=null,i18n}={}) {
   const t=fallbackText(i18n),chips=[],add=(key,fallback)=>chips.push({key,label:t(`BA.Impairment.${key}`,fallback)});
   let impaired={unconscious:false,stunned:false,blind:false},gas=false;
@@ -41,7 +42,7 @@ export function impairmentChips({system,encounter=null,i18n}={}) {
     impaired=personalImpairment({personalEffects:system?.personalEffects??{}});
     gas=whole(system?.personalEffects?.gasSevere)>0||whole(system?.personalEffects?.gasMild)>0;
   } catch { /* A malformed effects record shows no timed chip; the rules refuse it where it matters. */ }
-  if(impaired.unconscious||whole(system?.health?.value)<2)add("unconscious","UNCONSCIOUS");
+  if(impaired.unconscious||Number.isFinite(system?.health?.value)&&system.health.value<2)add("unconscious","UNCONSCIOUS");
   if(impaired.stunned)add("stunned","STUNNED");
   if(impaired.blind)add("blind","BLIND");
   if(gas)add("gas","GAS");
