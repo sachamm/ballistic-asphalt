@@ -351,6 +351,9 @@ async function detonateLimpet(charge,scene,state,deps,point,coverOrigin,attached
       if(Number.isFinite(hit.amount))hit.amount=Math.floor(hit.amount*mishapScale);
       if(Number.isFinite(hit.controlAmount))hit.controlAmount=Math.floor(hit.controlAmount*mishapScale);
     }
+    for(let i=hits.length-1;i>=0;i--) {
+      if((hits[i].amount??0)<=0&&(hits[i].controlAmount??0)<=0&&!(hits[i].fireModifier>0))hits.splice(i,1);
+    }
   }
   const obstacleReports=await blastFixedObstacles({id:charge.id,position:point,coverOrigin,level:charge.level,type:"fragmentation"},scene,blastRoll.total,{collapses,collapseDeps:deps,dice:blastRoll.dice,segments,scale:scene.grid.size*15/scene.grid.distance,live:new Set((state.explosives??[]).map(e=>e.id)),damageMultiplier:mishapScale});
   reports.push(...obstacleReports);
@@ -457,6 +460,9 @@ export async function detonateCharge(charge,scene,state,deps) {
     for(const hit of planned.hits) {
       if(Number.isFinite(hit.amount))hit.amount=Math.floor(hit.amount*scale);
       if(Number.isFinite(hit.controlAmount))hit.controlAmount=Math.floor(hit.controlAmount*scale);
+    }
+    for(let i=planned.hits.length-1;i>=0;i--) {
+      if((planned.hits[i].amount??0)<=0&&(planned.hits[i].controlAmount??0)<=0&&!(planned.hits[i].fireModifier>0))planned.hits.splice(i,1);
     }
   }
   const queued=state.pending.length;

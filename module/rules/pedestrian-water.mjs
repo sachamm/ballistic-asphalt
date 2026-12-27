@@ -52,8 +52,8 @@ export function waterStepEffect(from,to,{swimFins=false,swim=null}={}) {
       if(swim.sinking)return {refusal:`Too encumbered to swim in water over 3 ft deep (sinking; drop equipment first). Water: ${listed(deep,"depthFeet")}.`,halved:false,water:deep};
       if(swim.speed>0)return {refusal:null,halved:false,swimming:true,swimSpeed:swim.speed,withFins:Boolean(swim.fins&&swim.speed===7.5),water:deep};
       if(swim.trained||swim.fins)return {refusal:`Encumbrance slows swimming to 0 mph (treading water only; drop equipment to swim forward). Water: ${listed(deep,"depthFeet")}.`,halved:false,water:deep};
-      if(from.depthFeet<=WATER_NO_ENTRY_FEET)
-        return {refusal:`A pedestrian can't enter water over 3 ft deep (house rule). Water: ${listed(deep,"depthFeet")}.`,halved:false,water:to.water};
+      if(from.depthFeet>WATER_NO_ENTRY_FEET)return {refusal:`Without Swimming skill or swim fins a pedestrian in deep water can only tread water (0 mph) or step onto shore. Water: ${listed(deep,"depthFeet")}.`,halved:false,water:deep};
+      return {refusal:`A pedestrian can't enter water over 3 ft deep (house rule). Water: ${listed(deep,"depthFeet")}.`,halved:false,water:to.water};
     } else if(swimFins) {
       return {refusal:null,halved:false,swimming:true,water:deep};
     } else if(from.depthFeet<=WATER_NO_ENTRY_FEET) {

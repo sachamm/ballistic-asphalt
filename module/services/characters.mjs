@@ -14,6 +14,7 @@ import {applyFundsTransaction} from "./funds.mjs";
 import {confirmedKills} from "../rules/fight-record.mjs";
 import {worldPublications} from "./publications.mjs";
 import {injurePerson} from "./medical.mjs";
+import {pendingHitKey} from "./component-hits.mjs";
 const settle=value=>Math.round(value*1e6)/1e6;
 
 // The readiness every skill check needs, for one character.
@@ -56,7 +57,7 @@ export function climbTask(actor,given,user,gradeAt) {
   if(!task)throw new Error(`${reason} ${user.isGM?"Set one in the Region's terrain form, or choose a grade for this roll.":"The GM sets one on the map, or makes this roll with a grade."}`);
   return {...climbingTask(task),text:`${climbGradeText(task)}, ${name}`};
 }
-export async function characterAction(actor,action,payload,state,user,roll,{gradeAt=()=>({reason:"There is nothing with a climb grade here."}),saveEncounter=null}={}) {
+export async function characterAction(actor,action,payload,state,user,roll,{gradeAt=()=>({reason:"There is nothing with a climb grade here."}),saveEncounter=null,headStarted=null}={}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own the character record to perform this action.");
   // Funds live in the keyed ledger (issue #141): read the derived balance and
   // change it only through applyFundsTransaction, never via this copy.
@@ -97,16 +98,18 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
     if(!hasParryBlade(actor.items.contents))throw new Error("Hold an available edged weapon to parry a blade attack.");
     const pendingIndex=state.active&&Array.isArray(state.pending)?state.pending.findIndex(hit=>hit.actorUuid===actor.uuid&&hit.bladeParry&&!hit.bladeParry.attempted):-1;
     const pendingHit=pendingIndex>=0?state.pending[pendingIndex]:null;
+    if(pendingIndex===0&&headStarted?.(state,pendingHitKey))throw new Error("This blade hit has already started resolving and cannot be parried.");
     const attackMargin=pendingHit?pendingHit.bladeParry.margin:finite(payload.attackMargin??0,"Attacker to-hit margin",{min:0,integer:true});
     const modifier=finite(payload.modifier??0,"Parry modifier",{min:-30,max:30,integer:true});
     const result=bladeParry({dice:(await roll("2d6")).total,level,attackMargin,wounded:actor.system.health.value===2,modifier});
+    const modText=modifier?`, modifier ${modifier>0?"+":""}${modifier}`:"";
     if(pendingHit&&saveEncounter) {
       if(result.parried)state.pending.splice(pendingIndex,1);
       else pendingHit.bladeParry.attempted=true;
       await saveEncounter(state);
-      return `${actor.name}, Blade parry vs ${pendingHit.bladeParry.attackerName??"attacker"} (attack margin -${attackMargin}): 2d6 ${result.dice}, total ${result.total}; ${result.parried?"parried — queued damage cancelled":"failed to parry; queued hit remains"}.`;
+      return `${actor.name}, Blade parry vs ${pendingHit.bladeParry.attackerName??"attacker"} (attack margin -${attackMargin}${modText}): 2d6 ${result.dice}, total ${result.total}; ${result.parried?"parried — queued damage cancelled":"failed to parry; queued hit remains"}.`;
     }
-    return `${actor.name}, Blade parry (attack margin -${attackMargin}): 2d6 ${result.dice}, total ${result.total}; ${result.parried?"parried":"failed to parry"}.`;
+    return `${actor.name}, Blade parry (attack margin -${attackMargin}${modText}): 2d6 ${result.dice}, total ${result.total}; ${result.parried?"parried":"failed to parry"}.`;
   }
   if(action==="luckRoll") {
     // Classic pp. 38 and 41: the open roll for something no skill covers. Nothing is saved; the GM judges the total.

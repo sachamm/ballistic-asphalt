@@ -4307,7 +4307,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="maneuverHangGlider")return maneuverHangGlider(actor,payload,encounter(),user,{roll,scene:encounterScene(encounter())});
   if(action==="gliderTurbulence")return gliderTurbulence(actor,payload,encounter(),user,{roll});
   if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll,{onPftExplode:layDirectPftExplosionSmoke});
-  if(["startingSkills","recordCampaign","improveSkill","skillCheck","luckRoll","skillContest","bladeParry","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose}),saveEncounter});
+  if(["startingSkills","recordCampaign","improveSkill","skillCheck","luckRoll","skillContest","bladeParry","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose}),saveEncounter,headStarted:(state,keyOf)=>Boolean(state.hitStarted||(state.pending.length&&hasHitRecord(keyOf(state))))});
   if(action==="dropCarriedHazard")return dropCarriedHazard(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,rollReport});
   if(action==="resolveStreetScenery")return resolveStreetScenery(actor,payload,encounter(),user,{roll,rollReport,saveEncounter,applyHazard:async(target,hazard)=>{const st=encounter(),tok=encounterCounters(target,st)[0]??null;const heading=tok?travelHeadingOf(tokenPose(tok).pose,target.system.speed):0;await applyControl(target,hazard,2,st,heading,{token:tok});}});
   owned(actor,user);
@@ -5917,7 +5917,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
     const obscured=cloudLineDistance({...first,...muzzle,z:firerHeight},{...second,...impact,z:aimedHeight},clouds);
     const hotObscured=cloudLineDistance({...first,...muzzle,z:firerHeight},{...second,...impact,z:aimedHeight},hotClouds);
     if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared,hotSmokeDistance:hotObscured}).blocked)throw new Error(hotSmokeBlocksIr(hotObscured)&&data.infrared?"Hot smoke blocks this infrared laser.":"A smoke, paint or gas cloud blocks this laser.");
-    if(energy&&data.targetingLaser&&worldPublications().has("compendium-2e-1990")&&!data.naval?.blueGreen&&target?.actor?.system.waterExposure?.mode==="diving"&&range>1)
+    if(energy&&data.targetingLaser&&worldPublications().has("compendium-2e-1990")&&!data.naval?.blueGreen&&["diving","underwater"].includes(target?.actor?.system.waterExposure?.mode)&&range>1)
       throw new Error("The untuned targeting beam cannot reach that far underwater.");
     const irBlocked=hotSmokeBlocksIr(hotObscured);
     // Optional road-atlas vegetation (Atlas 3 p. 46 dense wet woods, Atlas 6 p. 46 light brush; #311).
@@ -6336,7 +6336,7 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false,
     }
     const result=await roll(damageFormula(data));
     const beamDamage=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,hotSmokeDistance:hotObscured,damage:result.total,dice:result.dice.length,bonusLoss:cloudBonusLoss(data)}).damage:result.total;
-    const underwater=energy&&worldPublications().has("compendium-2e-1990")&&!data.naval?.blueGreen&&shot.target?.actor?.system.waterExposure?.mode==="diving";
+    const underwater=energy&&worldPublications().has("compendium-2e-1990")&&!data.naval?.blueGreen&&["diving","underwater"].includes(shot.target?.actor?.system.waterExposure?.mode);
     const rolledAmount=underwater?beamThroughCloud({distance:range,infrared:true,damage:beamDamage,
       dice:result.dice.length,bonusLoss:cloudBonusLoss(data)}).damage:beamDamage;
     const baseAmount=pedestrian?underwater&&!rolledAmount?0:onFootDamage(Math.max(1,rolledAmount),data):rolledAmount;

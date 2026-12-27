@@ -547,6 +547,72 @@ test("Regression: untrained fins respect Compendium sinking/speed, swimmer colli
   sequenceRoll([5]);
   const collide=await command("movePedestrian",s1,{dx:1,dy:0});
   assert.match(collide,/head-on at 5 mph/);
+  await command("end");
+
+  // 4. Untrained non-swimmer already in deep water cannot move deep->deep, but can step onto dry shore
+  resetGameplay();
+  allow();
+  const nonSwimmer=driver("NonSwimmer");
+  game.actors.push(nonSwimmer);
+  waterRegion("DeepPool",8,200,0,400,600);
+  token(nonSwimmer,187.5,200,0); // square [2.00", 2.25"] inside DeepPool [2.00", 6.00"]; dx=-1 reaches dry shore [1.75", 2.00"]
+  canvas.scene=scene;
+  await command("start");
+  await assert.rejects(command("movePedestrian",nonSwimmer,{dx:1,dy:0}),/only tread water \(0 mph\) or step onto shore/);
+  assert.match(await command("movePedestrian",nonSwimmer,{dx:-1,dy:0}),/moved one quarter-inch square/);
+  await command("end");
+
+  // 5. Crawling in deep water is still capped by Swimming speed (2.5 mph -> phase 2 has 0 steps, phase 1 has 0.25")
+  resetGameplay();
+  allow();
+  const crawler=driver("Crawler");
+  crawler.system.campaign=campaignOf([{key:"swimming",level:0}]);
+  game.actors.push(crawler);
+  waterRegion("Canal",8,0,0,600,600);
+  token(crawler,200,200,0);
+  canvas.scene=scene;
+  await command("start");
+  await command("dropProne",crawler);
+  await command("pedestrianPace",crawler,{pace:"crawl"});
+  await command("finishPedestrianMove",crawler);
+  await phases(1); // phase 2: crawling normally gets 0.25" on phases 2 & 4, but 2.5 mph swim cap gives 0 on phase 2!
+  await assert.rejects(command("movePedestrian",crawler,{dx:1,dy:0}),/Swimming at 2\.5 mph leaves no step/);
+  await command("end");
+
+  // 6. bladeParry refuses a queued hit that has already started resolving
+  resetGameplay();
+  allow();
+  const duelist=driver("Fencer");
+  duelist.system.campaign=campaignOf([{key:"blade",level:3}]);
+  game.actors.push(duelist);
+  await command("setupPersonal",duelist,{preset:"compendiumSword"});
+  token(duelist,200,200,0);
+  canvas.scene=scene;
+  await command("start");
+  saved.pending.push({actorUuid:duelist.uuid,amount:2,bladeParry:{margin:1,attackerName:"Foe",attempted:false}});
+  saved.hitStarted=true;
+  await assert.rejects(command("bladeParry",duelist),/already started resolving/);
+
+  // 7. Underwater breath-holding mode receives the same underwater laser attenuation as diving mode
+  resetGameplay();
+  allow();
+  const shooter=driver("Gunner"),submerged=driver("Submerged");
+  submerged.system.campaign=campaignOf([{key:"swimming",level:2}]);
+  const car=vehicle("LaserCar",shooter);
+  game.actors.push(shooter,submerged,car);
+  car.system.power={value:20,max:20};
+  await car.createEmbeddedDocuments("Item",[{name:"Plant",type:"component",system:{kind:"plant",durability:{value:10,max:10}}}]);
+  await command("preset",car,{preset:"laser",mount:"front"});
+  const laser=car.items.contents.find(i=>i.type==="weapon");
+  token(car,200,400,0);
+  const subTok=token(submerged,200,100,0); // 3" north
+  canvas.scene=scene;
+  await command("waterGear",submerged,{job:"immersion",mode:"underwater"});
+  await command("start");
+  await command("finishPedestrianMove",submerged);
+  sequenceRoll([[6,6],[6,6,6]]); // hit easily, 3d6 = 18 raw laser damage attenuated by 3" underwater!
+  await command("attack",car,{itemId:laser.id,targetUuid:subTok.uuid});
+  assert.ok(saved.pending.at(-1).amount<18,`underwater mode attenuated laser damage (${saved.pending.at(-1).amount} < 18)`);
 });
 
 test("Classic-only mode leaves skills hidden and Classic behavior unchanged",async()=>{

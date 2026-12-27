@@ -143,7 +143,7 @@ export async function advanceWaterGear(actor,state,roll,phases=1) {
     if(breath.exhausted&&!breathEmpty) {
       breathEmpty=true;failed=true;
       reports.push(`${actor.name}: breath exhausted after ${breath.maxSeconds} s underwater. Drowning; the GM resolves surfacing or drowning.`);
-    } else if(!breath.exhausted) {
+    } else if(!breath.exhausted&&(phases>1||breathElapsed%5===0)) {
       reports.push(`${actor.name}: holding breath underwater (${breath.remainingSeconds} s of ${breath.maxSeconds} s left).`);
     }
   }
