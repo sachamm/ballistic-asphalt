@@ -25,7 +25,8 @@ import { smokeLine, smokeLineLength, smokeLineKind, cloudStreamer, SMOKE_COUNTER
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, fireproofLessFor, fireTakes, onFootDamage, trainingRound, sustainedLimit, nextSustained, damageLayers,interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
 import {RECORD_FACINGS,TRUCK_CAB_SHARE,counterFace,counterLayout,contactPlace,isBedFacing,isEndFacing,isTruckBody,mountLayout,placeLabel,sectionOpposite,bodyFacings,facingHalf,facingLabel,isLongBody,isBackHalf,oppositeFacing,facingSurface,longAimModifier,longDefaultPlace,longPlaceVisible,longCounterOffset} from "../rules/armor-locations.mjs";
 import {navalLauncher,NAVAL_LAUNCH_ONLY} from "../rules/naval-ordnance.mjs";
-import {advanceNaval,fireNaval,navalContact} from "./naval-ordnance.mjs";
+import {hoverStateOf,applySkirtDamage} from "./hovercraft.mjs";
+import {advanceNaval,fireNaval,navalContact,steerWire} from "./naval-ordnance.mjs";
 import {craftFitting,craftFitted,tuningLaser} from "./air-marine-fittings.mjs";
 import {keelActive,keelHazard,keelPerformance} from "../rules/air-marine-fittings.mjs";
 import { BODIES, construction, FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE,CYCLE_PILLION,weaponSpacesByFacing } from "../rules/construction.mjs";
@@ -2771,6 +2772,15 @@ const windShellDeps = {encounterCounter,tokenPose,applyControl,async refreshPerf
   await refreshCargoWeight(actor);
 }};
 async function damageVehicle(actor, hit, state, prepared, progress=null) {
+  if(hit.skirt) {
+    const hover=hoverStateOf(actor);
+    if(stepDone(actor,progress,"damage")!==undefined)return actor.name+": skirt hit already applied.";
+    if(hover.skirts[hit.skirt]?.value>0) {
+      applySkirtDamage(hover,actor.system.design.body,[hit.skirt],hit.amount);
+      await stepUpdate(actor,progress,"damage",{"system.turnState.hover":hover},actor.name+" skirt damage");
+      return actor.name+": "+hit.skirt+" skirt took "+hit.amount+".";
+    }
+  }
   if(hit.foil) {
     const {report,damaged}=await damageFoil(actor,hit,progress);
     const hazard=damaged?damageHazard(hit.controlAmount??hit.amount,{oversized:isOversizedBody(actor.system.design.body)}):0;
@@ -3175,6 +3185,8 @@ async function buildVehicle(actor,state) {
   if(!actor.system.initialized&&actor.system.design.sloped)requireAllowedSource("Sloped armor",BODY_OPTIONS_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.items.some(item=>item.system.ammoEjector||item.system.stabilized||item.system.sponson||item.system.protectedAmmo||item.system.kind==="sponson"||item.system.retractableBlade))
     requireAllowedSource("Vehicle fittings",{publication:"catalog-from-hell-1992",page:48},worldPublications());
+  if(!actor.system.initialized&&actor.items.some(item=>item.system.naval?.compendium||item.system.naval?.blueGreen))
+    requireAllowedSource("Naval equipment",{publication:"compendium-2e-1990",page:78},worldPublications());
   if(!actor.system.initialized&&craftFitted(actor))
     requireAllowedSource("Craft fittings",{publication:"catalog-from-hell-1992",page:isHelicopterBody(actor.system.design.body)?121:126},worldPublications());
   if(!actor.system.initialized&&actor.system.design.cabExtension)requireAllowedSource("Pickup cab extension",{publication:"catalog-from-hell-1992",page:71},worldPublications());
@@ -3612,7 +3624,7 @@ async function advancePhase(user,payload) {
   // Guided missiles in flight move on, and those that arrive are rolled for (Compendium 1990 p. 77).
   const afterSave=[];
   summaries.push(...await missileFlight(state,afterSave));
-  summaries.push(...advanceNaval(state,{turnKey,phaseKey,resolve:uuid=>foundry.utils.fromUuidSync(uuid),tokenPose}));
+  summaries.push(...await advanceNaval(state,{turnKey,phaseKey,scene:encounterScene(state),roll,randomIndex,facing,afterSave,resolve:uuid=>foundry.utils.fromUuidSync(uuid),tokenPose}));
   summaries.push(...await resolveGrenades(state,{tokenPose,roll,roadZones},{endPhase:true}));
   summaries.push(...await resolveExplosives(state,{tokenPose,roll,roadZones},{endPhase:true}));
   // Tear gas on the encounter's scene: each exposed person's one roll this turn, saved below with its queued hit.
@@ -4240,6 +4252,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(!Object.hasOwn(BODIES,actor.system.design.body))throw new Error("This craft family is unavailable.");
     if(action==="craftFitting")return craftFitting(actor,payload,state,worldPublications());
     if(!state.active||!state.participants.includes(actor.uuid)||payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");
+    if(action==="navalContact"&&payload.steer===true)return steerWire(actor,payload,state,saveEncounter);
     if(action==="navalContact"){requireGM(user);return navalContact(actor,payload,state,{saveEncounter,roll});}
     requireEncounter(actor,state);
     await assertMovementComplete(state);
@@ -5797,6 +5810,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
     const obscured=cloudLineDistance({...first,...muzzle,z:firerHeight},{...second,...impact,z:aimedHeight},clouds);
     const hotObscured=cloudLineDistance({...first,...muzzle,z:firerHeight},{...second,...impact,z:aimedHeight},hotClouds);
     if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared,hotSmokeDistance:hotObscured}).blocked)throw new Error(hotSmokeBlocksIr(hotObscured)&&data.infrared?"Hot smoke blocks this infrared laser.":"A smoke, paint or gas cloud blocks this laser.");
+    if(energy&&data.targetingLaser&&worldPublications().has("compendium-2e-1990")&&!data.naval?.blueGreen&&target?.actor?.system.waterExposure?.mode==="diving"&&range>1)
+      throw new Error("The untuned targeting beam cannot reach that far underwater.");
     const irBlocked=hotSmokeBlocksIr(hotObscured);
     // Optional road-atlas vegetation (Atlas 3 p. 46 dense wet woods, Atlas 6 p. 46 light brush; #311).
     const vegetation=vegetationShotEffect(source,muzzle,impact,{laser:energy,radarOrIr:sensors.radar||(!irBlocked&&(sensors.infrared||gunnerIr)),tokenPose});
@@ -6202,8 +6217,11 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false,
       continue;
     }
     const result=await roll(damageFormula(data));
-    const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,hotSmokeDistance:hotObscured,damage:result.total,dice:result.dice.length,bonusLoss:cloudBonusLoss(data)}).damage:result.total;
-    const baseAmount=pedestrian?onFootDamage(Math.max(1,rolledAmount),data):rolledAmount;
+    const beamDamage=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,hotSmokeDistance:hotObscured,damage:result.total,dice:result.dice.length,bonusLoss:cloudBonusLoss(data)}).damage:result.total;
+    const underwater=energy&&worldPublications().has("compendium-2e-1990")&&!data.naval?.blueGreen&&shot.target?.actor?.system.waterExposure?.mode==="diving";
+    const rolledAmount=underwater?beamThroughCloud({distance:range,infrared:true,damage:beamDamage,
+      dice:result.dice.length,bonusLoss:cloudBonusLoss(data)}).damage:beamDamage;
+    const baseAmount=pedestrian?underwater&&!rolledAmount?0:onFootDamage(Math.max(1,rolledAmount),data):rolledAmount;
     const amount=data.personal&&!pedestrian&&tire===undefined&&data.vehicleEffect==="half"?Math.floor(baseAmount/2):baseAmount;
     let hitSidecar=targetingSidecar;
     if(sidecarSplit) {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {choosePace,halvedPedestrianSpeed,pedestrianActionRefusal,stepExhausted,NO_STEP_LEFT,pedestrianAllowance,pedestrianCanMove,pedestrianSpent,pedestrianPhase,pedestrianSpeed,pedestrianStep,tickPedestrian} from "../rules/pedestrians.mjs";
 import {rubbleUnder,rubbleStepRefusal} from "../rules/pedestrian-rubble.mjs";
+import {deployedSled} from "../rules/aquatic-gear.mjs";
 import {pedestrianTerrainAt,waterStepEffect,ditchesLeft,ditchStepRefusal,climbStartRefusal,NO_HALF_STEP_LEFT,NO_SWIM_STEP_LEFT,HALF_SPEED_NOTE,SWIM_FINS_NOTE,DITCH_CLIMB_PHASES} from "../rules/pedestrian-water.mjs";
 import {wornTank} from "../rules/aquatic-gear.mjs";
 import {wearsSwimFins,SWIM_FINS_SPEED} from "../rules/swim-fins.mjs";
@@ -118,7 +119,10 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   const notes=unsupported.filter(entry=>rubbleIds.has(entry.id)).map(entry=>`${entry.name}: rubble ignored; ${entry.reason}`);
   // Sacha's house rule for water and ditches (2026-12-24, #278), by the squares the step leaves and enters.
   const from=pedestrianTerrainAt(regions,geometry.pose),to=pedestrianTerrainAt(regions,preview);
-  const water=waterStepEffect(from,to,{swimFins:wearsSwimFins(actor.items.contents)||Boolean(wornTank(actor.items.contents,actor.system))});
+  const sled=deployedSled(actor.items.contents)&&["surface","diving"].includes(actor.system.waterExposure?.mode);
+  const towing=sled&&actor.system.waterExposure.sledSpeed>0;
+  if(towing&&(!to.water.length||!from.water.length))throw new Error("Stop the sled before leaving the water.");
+  const water=waterStepEffect(from,to,{swimFins:towing||wearsSwimFins(actor.items.contents)||Boolean(wornTank(actor.items.contents,actor.system))});
   if(water.refusal)throw new Error(water.refusal);
   const ditchRefusal=ditchStepRefusal(ditchesLeft(from,to),data.ditchClimb,{encounter:state.id,now:phaseStamp(state),pose:geometry.pose});
   if(ditchRefusal)throw new Error(ditchRefusal);
@@ -138,7 +142,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   const woods=atlasTerrainAllowed()?pedestrianWoodsAt(regions,preview):[];
   // Half speed doesn't apply to rubble's one square a turn, which is its own rate.
   const pft=carriesPortableFlamethrower(actor.items.contents);
-  const swimming=Boolean(water.swimming)&&!rubble.length,swimSpeed=swimming?SWIM_FINS_SPEED:null;
+  const swimming=(towing||Boolean(water.swimming))&&!rubble.length,swimSpeed=swimming?(towing?actor.system.waterExposure.sledSpeed:SWIM_FINS_SPEED):null;
   const halved=(water.halved||woods.length>0||pft)&&!rubble.length&&!swimming;
   const allowance=pedestrianAllowance(actor.system,state,{halved,swimSpeed});
   if(rubble.length) {
@@ -176,7 +180,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   if(struck) {
     const {other,shape}=struck,there=pedestrianTerrainAt(regions,shape.pose),slowed=deep=>speed=>deep?halvedPedestrianSpeed(speed):speed,swum=base=>base>0?Math.min(SWIM_FINS_SPEED,base):0;
     const crawling=actor.system.pedestrian?.pace==="crawl",runnerBase=pedestrianSpeed(actor.system);
-    const speed=swimming&&!crawling?swum(runnerBase):slowed(halved)(runnerBase);
+    const speed=swimming&&!crawling?towing?swimSpeed:swum(runnerBase):slowed(halved)(runnerBase);
     const otherActor=other.actor??other,otherCrawling=otherActor?.system?.pedestrian?.pace==="crawl";
     const otherWater=waterStepEffect(there,there,{swimFins:wearsSwimFins(otherActor?.items?.contents??[])||Boolean(wornTank(otherActor?.items?.contents??[],otherActor?.system))});
     const otherPft=carriesPortableFlamethrower(otherActor?.items?.contents??[]);
@@ -214,7 +218,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
     if(error.adjusted){error=amendError(error,text=>`${text} The pedestrian's cover, rubble and ditch records are those of the intended square: check them as well.`);state.movementStarted=true;try{await saveEncounter(state);}catch{throw amendError(error,text=>`${text} The encounter's record that movement has begun was not saved either.`);}}
     throw error;
   }
-  const terrainNotes=[...(swimming?[`${SWIM_FINS_NOTE}: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}`]:[]),...(water.halved&&!rubble.length?[`${HALF_SPEED_NOTE}: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}`]:[]),...(woods.length&&!rubble.length?[`${WOODS_HALF_SPEED_NOTE}: ${woods.map(region=>region.name).join(", ")}`]:[]),...(pft&&!rubble.length&&!swimming?[PFT_HALF_SPEED_NOTE]:[]),...(ditchesLeft(from,to).length?[`climbed out of ${ditchesLeft(from,to).map(ditch=>ditch.name).join(", ")}`]:[]),...(bunker.length?[`entered the pedestrian bunker ${bunker.join(", ")}: safe, but out of the event until the GM changes their cover`]:[])];
+  const terrainNotes=[...(swimming?[`${towing?"Towed at "+swimSpeed+" mph":SWIM_FINS_NOTE}: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}`]:[]),...(water.halved&&!rubble.length?[`${HALF_SPEED_NOTE}: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}`]:[]),...(woods.length&&!rubble.length?[`${WOODS_HALF_SPEED_NOTE}: ${woods.map(region=>region.name).join(", ")}`]:[]),...(pft&&!rubble.length&&!swimming?[PFT_HALF_SPEED_NOTE]:[]),...(ditchesLeft(from,to).length?[`climbed out of ${ditchesLeft(from,to).map(ditch=>ditch.name).join(", ")}`]:[]),...(bunker.length?[`entered the pedestrian bunker ${bunker.join(", ")}: safe, but out of the event until the GM changes their cover`]:[])];
   const above=ledge?[`stepped onto the ledge at ${toFeet} ft elevation`]:up?[`${climbText(up)}, so nothing on the ground is checked, only fire, smoke and gas that reach that high`]:[];
   // The step and the fall are recorded, so the fall's injury comes first: nothing else that fails can lose it.
   const lowered=fall?await lowerFallen(token,edge.feet):"";let fell="",failed=null;

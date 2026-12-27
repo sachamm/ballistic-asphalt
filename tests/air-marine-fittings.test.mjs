@@ -201,7 +201,7 @@ test("Compendium torpedoes retain their original family and publication paths",a
   const {a}=setup();allowed=false;
   await a.createEmbeddedDocuments("Item",[structuredClone(BOAT_PRESETS.standardTorpedo)]);
   assert.equal(Boolean(craftFitted(a)),false);
-  assert.equal(construction({body:heli,items:[BOAT_PRESETS.miniTorpedo]}).valid,true);
+  assert.equal(construction({body:heli,items:[BOAT_PRESETS.miniTorpedo]}).valid,false);
   await command("build",a);
 });
 
@@ -210,7 +210,7 @@ test("torpedo misses leave the scene or can be cleared by the GM with no damage"
   await command("start");await fire(item);
   const state=structuredClone(saved),round=state.navalRounds[0];
   round.bounds={left:0,right:round.x+0.5,top:0,bottom:100};
-  assert.match(advanceNaval(state,{phaseKey:()=>"phase",resolve:()=>a}).join(),/left the scene/);
+  assert.match((await advanceNaval(state,{phaseKey:()=>"phase",resolve:()=>a})).join(),/left the scene/);
   assert.equal(state.navalRounds.length,0);
   assert.match(await command("navalContact",a,{id:round.id,discard:true}),/without damage/);
   assert.equal(saved.navalRounds.length,0);
@@ -239,7 +239,7 @@ test("normal underwater laser fire steers its own torpedo after a hit",async()=>
   assert.equal(saved.navalRounds[0].bearing,75);
 });
 
-test("beam guidance uses only the tuned hit in the same turn, including phase retries",()=>{
+test("beam guidance uses only the tuned hit in the same turn, including phase retries",async()=>{
   assert.throws(()=>torpedoSpec("heavyTorpedo",{homing:true,laserGuided:true}),/homing/);
   const d=catalogTorpedo("heavyTorpedo",{laserId:"laser"}).system;
   assert.equal(d.cost,800);
@@ -247,10 +247,10 @@ test("beam guidance uses only the tuned hit in the same turn, including phase re
   const state={scene:"sea",turn:1,phase:2,navalRounds:[{...round,source:"boat"}]};
   const source={items:new Map([["laser",{type:"weapon",system:{kind:"laser",mount:"underbody",durability:{value:1},naval:{blueGreen:true,underwater:true,beam:{turn:"1",target:"mark"}}}}]])};
   const deps={turnKey:s=>String(s.turn),phaseKey:s=>s.turn+":"+s.phase,resolve:id=>id==="boat"?source:{parent:{id:"sea"}},tokenPose:()=>({pose:{x:5,y:0}})};
-  advanceNaval(state,deps);assert.equal(state.navalRounds[0].bearing,10);
-  advanceNaval(state,deps);assert.equal(state.navalRounds[0].bearing,10);
-  state.phase++;advanceNaval(state,deps);assert.equal(state.navalRounds[0].bearing,25);
-  state.turn++;advanceNaval(state,deps);assert.equal(state.navalRounds[0].bearing,25);
+  await advanceNaval(state,deps);assert.equal(state.navalRounds[0].bearing,10);
+  await advanceNaval(state,deps);assert.equal(state.navalRounds[0].bearing,10);
+  state.phase++;await advanceNaval(state,deps);assert.equal(state.navalRounds[0].bearing,25);
+  state.turn++;await advanceNaval(state,deps);assert.equal(state.navalRounds[0].bearing,25);
 });
 
 for(const [mode,hits] of [["no keel",0],["keel",2],["raised foils",0]]) {

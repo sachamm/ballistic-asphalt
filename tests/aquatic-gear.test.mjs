@@ -128,3 +128,30 @@ test("included fins give the same deep-water step without buying separate fins",
   await command("start");
   assert.match(await command("movePedestrian",person,{dx:1,dy:0}),/swimming at 7\.5 mph/);
 });
+
+test("diver sled is Catalog-only, carries gear and limits the throttle by depth",async()=>{
+  await assert.rejects(command("setupPersonal",person,{preset:"diverSled"}),/does not allow/);
+  const get=game.settings.get;
+  game.settings.get=(s,k)=>k===publicationSettingKey("catalog-from-hell-1992")||get(s,k);
+  await command("setupPersonal",person,{preset:"diverSled"});
+  assert.equal(personalLoad(person.items.contents),6);
+  const sled=person.items.at(-1);
+  await gear("wear",{itemId:sled.id,mode:"worn"});
+  assert.equal(personalLoad(person.items.contents),2);
+  await fit("divingGear");
+  await position("surface");
+  const throttle=speed=>gear("throttle",{speed});
+  await assert.rejects(throttle(10),/speed/);
+  for(const n of [5,10,15])await throttle(n);
+  await assert.rejects(throttle(20),/speed/);
+  await position("diving");
+  for(const n of [20,25,30])await throttle(n);
+  await assert.rejects(position("surface"),/Slow/);
+  await assert.rejects(throttle(15),/speed/);
+  await throttle(20);await throttle(10);
+  await position("surface");
+  assert.equal(aquaticPanel(person,{}).speed,10);
+  const cargo=ge=>({system:{kind:"personalClip",personal:true,ge,storedIn:sled.id}});
+  assert.equal(personalLoad([...person.items.contents,cargo(3)]),5);
+  assert.throws(()=>personalLoad([...person.items.contents,cargo(4)]),/3 GE/);
+});

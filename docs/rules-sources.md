@@ -115,8 +115,9 @@ options. They do not add aircraft or marine equipment to ordinary car lists.
   Torpedoes may turn to their chosen heading at launch, then keep it
   between corrections. Depth charges use their launcher arc. Counters
   leaving the scene expire. The GM may clear a miss without a damage
-  roll. The GM identifies submerged collisions
-  and applies rolled damage, including any burst. The anti-homing launcher
+  roll. Phase end checks the full path against participating boats and decoys,
+  with hover skirts eligible on proximity hits. The GM identifies other
+  submerged contacts and handles collateral burst damage. The anti-homing launcher
   on p. 26 is a separate weapon.
 - **Page 126.** The external keel uses a tenth of bare hull price and mass.
   Add half an inch of draft, or three quarters on a yacht. Reduce HC by one
@@ -208,8 +209,9 @@ The 2039 Catalog Update (1989) supplies these four entries. Vehicle availability
 - **p. 9.** A boat spends its $500 stern decoy (50 lb, half a space, 2 DP) to place a half-inch
   square astern. A homing torpedo entering 20 inches switches targets on 1–4 on a d6.
   Destroying that target forces straight travel for five phases. The drop uses the existing
-  firing action. Guidance and damage are rules for the gated naval system. No live torpedo
-  movement or automatic interaction with the scene marker is offered yet.
+  firing action. Phase end reads the encounter scene's drawings. A failed roll
+  stays failed until the torpedo leaves and enters again. A spent marker
+  is recorded in the encounter before removing its drawing.
 - **p. 28.** Airfoils come in $1,500, 150 lb pairs with no interior space cost. A tractor takes
   one pair, a bus, truck or trailer two. A coupled rig needs all six intact. Each foil has 4 DP
   and may carry up to ten plastic points at $5 and 2 lb each. Aim at one at −2. A complete
@@ -16584,3 +16586,29 @@ off by default) gates the Sunday Drivers-only items from `docs/reconciliation/su
 
 - **Radio trigger (`module/rules/grenades.mjs`, `module/services/personal-equipment.mjs`, `module/services/grenades.mjs`, `module/services/radio-signal.mjs`, `module/data-models/records.mjs`):**
   Adds `"radio"` to `grenadeFuse` (`GRENADE_RADIO_TRIGGER_COST = 50`, `GRENADE_RADIO_TRIGGER_SOURCE = {publication: "catalog-2039-1989", page: 32}`). Purchasing or setting up a grenade with `radioTrigger: true` requires both `catalog-2039-1989` and `compendium-2e-1990` (radio detonator), costs +$50 over the base grenade price, and replaces the timer (`setGrenadeTimer` is refused). After placement or landing, a radio-triggered grenade remains dormant across phase/turn ends until its owner signals it with a carried detonator transmitter (`radioSignal` with `grenadeId`), reusing the Compendium radio-detonator roll (`4 + floor(distance / 20)`), 1-full-turn retry cooldown, and full grenade blast/cloud/interior detonation pipeline.
+
+## Naval guidance and diver transport (#28, #27)
+
+Compendium second edition pp. 24, 65–68, 78 and 81, 2039 Update p. 9,
+Catalog from Hell pp. 25–26, 129 and 142. Checked the rendered pages.
+Compendium torpedoes run ¼ inch down. They prefer the nearest eligible
+boat, then the largest. Catalog rounds run ½ inch down and prefer size.
+Use counter area for size and roll for tied contacts. Check sonar at phase
+start and the 20-inch decoy radius at both ends. Quiet propulsion at or
+below a quarter of maximum speed prevents a sonar lock. Sweep a ¼ by ½
+inch counter, expanding its contact envelope by ¼ inch with a proximity
+fuse. Halve the rolled result, rounding up. Wire orders persist until
+changed. Check intervening hulls against the wire at phase boundaries.
+The GM handles crossings completed entirely between those samples.
+
+Tuning a normal facing laser adds a quarter of its price. Treat a shot
+against a diving character as submerged over the measured range. Apply
+the infrared smoke reduction to an untuned beam, with the targeting limit
+at one inch. Tuning removes the water penalty alone.
+
+The diver sled uses the personal loadout and water position controls.
+The worn position represents a deployed sled (2 GE), carried uses 6 GE.
+The storage controls accept up to 3 GE of portable weapons and ammunition.
+A sled operator uses pistol-size weapons or the stun gun. Change speed
+once per turn, up 5 or down 10 mph, up to 15 on the surface or 30 diving.
+Use quarter-inch pedestrian steps in marked water.

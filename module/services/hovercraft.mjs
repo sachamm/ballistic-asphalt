@@ -43,7 +43,7 @@ function initialSkirts(design) {
   return out;
 }
 
-function hoverStateOf(actor) {
+export function hoverStateOf(actor) {
   const design = actor.system.design ?? {};
   const saved = actor.system.turnState?.hover;
   const base = saved && typeof saved === "object" ? structuredClone(saved) : {};
@@ -133,7 +133,7 @@ export function hoverSheetStatus(system) {
   };
 }
 
-function applySkirtDamage(hover, body, positions, amount) {
+export function applySkirtDamage(hover, body, positions, amount) {
   let newlyDestroyed = 0;
   for (const pos of positions) {
     if (!hover.skirts[pos]) continue;

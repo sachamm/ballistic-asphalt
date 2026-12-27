@@ -86,7 +86,7 @@ function uncappedAllowance(system,state,halved=false,swimSpeed=null) {
   if(movementStopped(system,state))return 0;
   const speed=mph=>halved?halvedPedestrianSpeed(mph):mph;
   if(data.pace==="crawl"){if(!pedestrianSpeed(system)||!data.prone)return 0;return personalImpairment(system).crawlOnly?movementSchedule(speed(7.5)*4)[state.phase-1]/4:(halved?[2]:[2,4]).includes(state.phase)?0.25:0;}
-  if(swimSpeed>0){const effective=Math.min(swimSpeed,pedestrianSpeed(system));return effective>0?movementSchedule(effective*4)[state.phase-1]/4:0;}
+  if(swimSpeed>0){const effective=system.waterExposure?.sledSpeed===swimSpeed&&pedestrianSpeed(system)>0?swimSpeed:Math.min(swimSpeed,pedestrianSpeed(system));return effective>0?movementSchedule(effective*4)[state.phase-1]/4:0;}
   return movementSchedule(speed(pedestrianSpeed(system))*4)[state.phase-1]/4;
 }
 export const pedestrianSpent=(system,state)=>system.pedestrian?.phase===pedestrianPhase(state)?system.pedestrian.spent??0:0;
