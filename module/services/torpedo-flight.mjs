@@ -47,19 +47,21 @@ export async function flyTorpedo(start,launcher,beam,state,deps,reports) {
   const {scene,tokenPose,roll,randomIndex,afterSave,facing}=deps;
   let round=start;
   const boats=targets(scene,state,round,tokenPose),fields=floating(scene,state,round.level),stamp=phaseStamp(state);
-  if(round.wireGuided) {
-    const source=boats.find(b=>b.id===round.launchToken);
+  // Sample the wire on both sides of the move. Keep an uninterrupted foil crossing
+  // in the history so neither the second sample nor the next phase rerolls it.
+  async function checkWire(current) {
+    const source=boats.find(b=>b.id===current.launchToken);
+    const crossing=source?wireCrossings(source.pose,current,boats):[];
     let cut=!source||Math.abs(launcher.system.speed)>TORPEDO_RULES.wireMaxLaunchSpeed;
-    if(!cut) {
-      const crossing=wireCrossings(source.pose,round,boats);
-      for(const b of crossing) {
-        if(!round.crossing?.includes(b.id)&&(!b.foils||(await roll("1d6")).total<=TORPEDO_RULES.wireCutByHydrofoilChance)){cut=true;break;}
-      }
-      round={...round,crossing:crossing.map(b=>b.id)};
+    for(const b of crossing) {
+      if(cut)break;
+      if(!current.crossing?.includes(b.id))cut=!b.foils||(await roll("1d6")).total<=TORPEDO_RULES.wireCutByHydrofoilChance;
     }
-    if(cut){round={...round,wireGuided:false};reports.push(round.name+" wire disconnected.");}
-    else round={...round,bearing:wireTurn(round,round.order??round.bearing)};
+    if(cut)reports.push(current.name+" wire disconnected.");
+    return {...current,wireGuided:!cut,crossing:crossing.map(b=>b.id)};
   }
+  if(round.wireGuided)round=await checkWire(round);
+  if(round.wireGuided)round={...round,bearing:wireTurn(round,round.order??round.bearing)};
   const seeking=round.homing&&!round.wireGuided;
   if(seeking) {
     if(round.decoyId&&!fields.some(f=>f.id===round.decoyId))
@@ -74,6 +76,7 @@ export async function flyTorpedo(start,launcher,beam,state,deps,reports) {
     }
   }
   let next=navalStep(round,{beam:round.wireGuided?null:beam});
+  if(next.wireGuided)next=await checkWire(next);
   const hit=firstContact(round,next,[...boats,...fields]);
   if(!hit)return seeking?attract(next,fields,stamp,roll,reports):next;
   const damage=await roll(round.damage),amount=torpedoDamage(round,damage.total);

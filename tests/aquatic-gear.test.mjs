@@ -129,6 +129,22 @@ test("included fins give the same deep-water step without buying separate fins",
   assert.match(await command("movePedestrian",person,{dx:1,dy:0}),/swimming at 7\.5 mph/);
 });
 
+test("even a stopped sled needs the dry load check to walk ashore",async()=>{
+  const get=game.settings.get;
+  game.settings.get=(s,k)=>k===publicationSettingKey("catalog-from-hell-1992")||get(s,k);
+  await fit("diverSled");await position("surface");
+  token(person,185,200,0);canvas.scene=scene;
+  const region=new RegionDocument();
+  region.name="Beach";region.documentName="Region";region.uuid="Scene.scene.Region."+region.id;
+  Object.assign(region.source,{name:"Beach",shapes:[{type:"rectangle",x:200,y:0,width:400,height:600,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"water",depthFeet:2}}}});
+  scene.regions.push(region);
+  await command("start");
+  await assert.rejects(command("movePedestrian",person,{dx:-1,dy:0}),/dry position/);
+  await position("dry");
+  assert.equal(personalLoad(person.items.contents),6);
+  await command("movePedestrian",person,{dx:-1,dy:0});
+});
+
 test("phase completion waits for the sled movement to be spent or declined",async()=>{
   const get=game.settings.get;
   game.settings.get=(s,k)=>k===publicationSettingKey("catalog-from-hell-1992")||get(s,k);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
+import {flyTorpedo} from "../module/services/torpedo-flight.mjs";
 import {BOAT_PRESETS} from "../module/rules/boats.mjs";
 import {catalogTorpedo} from "../module/rules/naval-ordnance.mjs";
 import {firstContact,sonarTargets,wireCrossings,wireTurn,torpedoDamage} from "../module/rules/torpedo-flight.mjs";
@@ -58,6 +59,23 @@ test("wire and proximity use the whole path",()=>{
   assert.equal(firstContact({...a,depth:0.25},b,[{...shoal,draft:0}]),null);
   assert.deepEqual(wireCrossings(a,b,[deep,{...deep,draft:0.25}]),[deep]);
 });
+test("the moved wire can hit a hull before the next phase and rolls once across a foil",async()=>{
+  const {a,marker}=boat("Launcher",0,0),other=boat("Crossing",110,-350);
+  other.a.system.design.body="cruiser";
+  const round={source:a.uuid,launchToken:marker.uuid,x:0,y:-5,bearing:90,wireGuided:true,speed:80,depth:0.25};
+  const state={participants:[a.uuid,other.a.uuid],phase:1,turn:1,id:"sea"};
+  let rolls=0;
+  const deps={scene,tokenPose:t=>({pose:{x:t.x/100,y:t.y/100,rotation:0},length:1,width:0.5}),roll:async()=>{rolls++;return {total:6};}};
+  const fly=r=>flyTorpedo(r,a,null,state,deps,[]);
+  assert.equal((await fly(round)).wireGuided,false);
+  other.a.system.turnState.boat={foilsRaised:true};
+  const next=await fly(round);
+  assert.equal(next.wireGuided,true);
+  assert.deepEqual(next.crossing,[other.marker.uuid]);
+  await fly(next);
+  assert.equal(rolls,1);
+});
+
 test("a live counter homes, then hits a boat's underbody through the phase queue",async()=>{
   const {a}=boat("Two",260,500);
   a.system.armor.underbody={value:25,max:25,metal:0};
