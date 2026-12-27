@@ -22,7 +22,7 @@ import {BACK_TURRET,GUNNER_TURRET,TURRET_MOUNTS,higherTurret,isTurretMount,platf
 import {POD_KIND,POD_MOUNTS,POD_SIDES,installedPods,podWeapons,podded} from "../../rules/weapon-pods.mjs";
 import {SIDECAR_FRAMES} from "../../rules/cycles-trikes.mjs";
 import {installedCover} from "../../rules/weapon-covers.mjs";
-import {componentArmorFitted} from "../../rules/component-armor.mjs";
+import {componentArmorFitted,componentArmorShared} from "../../rules/component-armor.mjs";
 import {fireInsulated} from "../../rules/fire-insulation.mjs";
 import {CARGO_PLANT} from "../../rules/second-plant.mjs";
 
@@ -122,103 +122,95 @@ function buildBar({limit,used,contributingItems}) {
   };
 }
 
-function makePool({poolId,label,kind,limit,used,applicable=true,exempt=false,rocketOnly=false,mount=null,sharedCap=null,contributingItems=[],nonSpaceConstraints=[],refusalReasons=[]}) {
-  const rawUsed=used===null?null:Number(used);
-  const rawOver=rawUsed===null||exempt||limit===null?0:rawUsed-limit;
-  const overage=rawOver>EPS?rawOver:0;
+function makePool({poolId,label,kind,limit,used,applicable=true,exempt=false,rocketOnly=false,mount=null,podSide=null,wingSide=null,sharedCap=null,contributingItems=[],nonSpaceConstraints=[],refusalReasons=[]}) {
+  const rawUsed=used===null?null:Number(used),rawOver=rawUsed===null||exempt||limit===null?0:rawUsed-limit,overage=rawOver>EPS?rawOver:0;
   const remaining=rawUsed===null||exempt||limit===null?null:(Math.abs(limit-rawUsed)<=EPS?0:limit-rawUsed);
-  const statusLabel=exempt
-    ?"No facing limit"
-    :rawUsed===null
-      ?(refusalReasons[0]||"Totals unavailable")
-      :!applicable
-        ?(refusalReasons[0]||"0 spaces — cannot mount here")
-        :limit===0
-          ?"0 spaces — cannot mount here"
-          :`${formatSpaceFraction(rawUsed)} / ${formatSpaceFraction(limit)}`;
-  return {
-    poolId,
-    destinationId:poolId,
-    label,
-    kind,
-    limit,
-    used:rawUsed,
-    remaining,
-    overage,
-    applicable,
-    exempt,
-    rocketOnly,
-    mount,
-    sharedCap,
-    statusLabel,
-    contributingItems,
-    nonSpaceConstraints,
-    refusalReasons,
-    bar:buildBar({limit,used:rawUsed??0,contributingItems})
-  };
+  const statusLabel=exempt?"No facing limit":rawUsed===null?(refusalReasons[0]||"Totals unavailable"):!applicable?(refusalReasons[0]||"0 spaces — cannot mount here"):limit===0?"0 spaces — cannot mount here":`${formatSpaceFraction(rawUsed)} / ${formatSpaceFraction(limit)}`;
+  return {poolId,destinationId:poolId,label,kind,limit,used:rawUsed,remaining,overage,applicable,exempt,rocketOnly,mount,podSide,wingSide,sharedCap,statusLabel,contributingItems,nonSpaceConstraints,refusalReasons,bar:buildBar({limit,used:rawUsed??0,contributingItems})};
 }
 
 export function itemSpaceUsage(item) {
-  const data=item?.system??item??{};
-  const qty=Number(data.quantity??1)||1;
-  const rawSpace=Number.isFinite(Number(data.spaces))?Number(data.spaces):0;
-  const coverSpace=item?.type==="weapon"?installedCover(data).space:0;
-  return (rawSpace+coverSpace)*qty;
+  const data=item?.system??item??{},qty=Number(data.quantity??1)||1,raw=Number.isFinite(Number(data.spaces))?Number(data.spaces):0;
+  return (raw+(item?.type==="weapon"?installedCover(data).space:0))*qty;
 }
 
-function itemSummary(item) {
-  const data=item?.system??item??{};
-  const qty=Number(data.quantity??1)||1;
-  return {
-    id:itemId(item),
-    name:String(item?.name??""),
-    type:item?.type??"component",
-    kind:String(data.kind??""),
-    mount:String(data.mount??"front"),
-    spaces:itemSpaceUsage(item),
-    weight:(Number(data.weight??0)||0)*qty,
-    hostAttachments:hostAttachmentsFor(item)
-  };
-}
-
-function evaluateDrop(pool,candidate,mode,{body,constructionUnavailable=false}={}) {
-  if(mode!=="edit"||!candidate)return null;
-  if(constructionUnavailable||pool.used===null) {
-    return {valid:false,reasons:["Construction totals are unavailable; resolve design errors before adding items."],projectedUsed:null,projectedOverage:null};
+function itemSpaceParts(item,{allItems=[]}={}) {
+  const data=item?.system??item??{},qty=Number(data.quantity??1)||1,inCargo=data.location==="cargo";
+  const baseAndCover=itemSpaceUsage(item),magSpaces=(Array.isArray(data.magazines)?data.magazines.length:0)*qty,protectedSpace=!inCargo&&data.protectedAmmo?1:0;
+  let armorSpace=0;
+  if(!inCargo&&componentArmorFitted(data)) {
+    const id=itemId(item),shared=id&&allItems.length?componentArmorShared(allItems,item):null;
+    if(!shared||itemId(shared[0])===id)armorSpace=1;
   }
-  const data=candidate.system??candidate;
-  const addSpace=itemSpaceUsage(candidate);
-  const reasons=[];
+  return {baseAndCover,magSpaces,protectedSpace,shieldSpace:armorSpace+(!inCargo&&fireInsulated(data)?1:0)};
+}
+
+function destinationSpaceUsage(item,kind,{allItems=[]}={}) {
+  const p=itemSpaceParts(item,{allItems});
+  if(kind==="turret")return p.baseAndCover+(item?.type==="weapon"?p.shieldSpace:0);
+  if(kind==="facing")return p.baseAndCover+p.protectedSpace;
+  if(kind==="pod")return p.baseAndCover;
+  if(kind==="wing"||kind==="sidecar"||kind==="cargo")return p.baseAndCover+p.magSpaces;
+  return p.baseAndCover+p.magSpaces+p.protectedSpace+p.shieldSpace;
+}
+
+function itemSummary(item,{kind="interior",allItems=[]}={}) {
+  const data=item?.system??item??{},qty=Number(data.quantity??1)||1;
+  return {id:itemId(item),name:String(item?.name??""),type:item?.type??"component",kind:String(data.kind??""),mount:String(data.mount??"front"),spaces:destinationSpaceUsage(item,kind,{allItems}),weight:(Number(data.weight??0)||0)*qty,hostAttachments:hostAttachmentsFor(item)};
+}
+
+function projectCandidateForPool(pool,candidate) {
+  const raw=candidate?.system??candidate??{},loc=raw.location==="cargo"?"equipment":(raw.location??"equipment");
+  const base={...raw,location:loc,podSide:"",wingSide:"",onSidecar:false};
+  const patch=pool.kind==="cargo"?{location:"cargo"}
+    :pool.kind==="pod"?{mount:["front","rear"].includes(raw.mount)?raw.mount:"front",podSide:pool.podSide??""}
+      :pool.kind==="turret"?{mount:pool.mount??pool.poolId}
+        :pool.kind==="facing"?{mount:pool.mount??raw.mount??"front"}
+          :pool.kind==="wing"?{wingSide:pool.wingSide??""}
+            :pool.kind==="sidecar"?{onSidecar:true}:{};
+  return {...candidate,type:candidate?.type??"component",system:{...base,...patch}};
+}
+
+function evaluateDrop(pool,candidate,mode,{body,design={},interiorPool=null,cargoPool=null,constructionUnavailable=false}={}) {
+  if(mode!=="edit"||!candidate)return null;
+  if(constructionUnavailable||pool.used===null)return {valid:false,reasons:["Construction totals are unavailable; resolve design errors before adding items."],projectedUsed:null,projectedOverage:null};
+  const projected=projectCandidateForPool(pool,candidate),data=projected.system,parts=itemSpaceParts(projected),addSpace=destinationSpaceUsage(projected,pool.kind),reasons=[];
   if(!pool.applicable)reasons.push(...(pool.refusalReasons.length?pool.refusalReasons:["Cannot mount here."]));
   if(data.personal===true)reasons.push("Assign carried personal equipment to character loadouts, rather than vehicle mounts.");
-  if(pool.rocketOnly&&!platformRocket(candidate)) {
-    reasons.push("A rocket platform or rocket pod holds only rockets that are fired once.");
-  }
+  if(pool.rocketOnly&&!platformRocket(projected))reasons.push("A rocket platform or rocket pod holds only rockets that are fired once.");
   if(["facing","turret","pod"].includes(pool.kind)) {
-    const isWeapon=candidate.type==="weapon";
-    const isBooster=booster(candidate);
-    if(!isWeapon&&!(isBooster&&pool.kind!=="turret")) {
-      reasons.push("Only weapons can mount in this weapon bay.");
-    } else if(isWeapon) {
-      const mount=pool.mount??(pool.kind==="turret"?pool.poolId:data.mount??"front");
-      const restricted=restrictedMountRefusal({...data,mount},body);
+    const isWeapon=projected.type==="weapon";
+    if(!isWeapon&&!(booster(projected)&&pool.kind!=="turret"))reasons.push("Only weapons can mount in this weapon bay.");
+    else if(isWeapon) {
+      const restricted=restrictedMountRefusal(data,body);
       if(restricted)reasons.push(restricted);
-      const craftErr=boatWeaponMountError(body,data.kind,mount)||hoverWeaponMountError(body,data.kind,mount)||helicopterWeaponMountError(body,data.kind,mount);
-      if(craftErr)reasons.push(craftErr);
+      if(pool.kind!=="pod") {
+        const craftErr=boatWeaponMountError(body,data.kind,data.mount)||hoverWeaponMountError(body,data.kind,data.mount)||helicopterWeaponMountError(body,data.kind,data.mount);
+        if(craftErr)reasons.push(craftErr);
+      }
     }
+  } else if(pool.kind==="sidecar"&&projected.type==="weapon") {
+    const restricted=restrictedMountRefusal(data,body);
+    if(restricted)reasons.push(restricted);
   }
-  if(pool.kind==="wing") {
-    if(!addSpace||["plant","turret","rotorCamera"].includes(data.kind)||isTurretMount(data.mount)) {
-      reasons.push("Only space-taking equipment and fixed weapons fit in a wing.");
-    }
-  }
-  const projectedUsed=pool.used+addSpace;
-  const rawOver=pool.exempt||pool.limit===null?0:projectedUsed-pool.limit;
-  const projectedOverage=rawOver>EPS?rawOver:0;
+  if(pool.kind==="wing"&&(!addSpace||["plant","turret","rotorCamera"].includes(data.kind)||isTurretMount(data.mount)))reasons.push("Only space-taking equipment and fixed weapons fit in a wing.");
+  const projectedUsed=pool.used+addSpace,rawOver=pool.exempt||pool.limit===null?0:projectedUsed-pool.limit,projectedOverage=rawOver>EPS?rawOver:0;
   if(projectedOverage>0)reasons.push("Exceeds available space in this pool.");
-  if(pool.sharedCap&&pool.sharedCap.used+addSpace>pool.sharedCap.limit+EPS) {
-    reasons.push(`Exceeds shared ${pool.sharedCap.label} capacity (${formatSpaceFraction(pool.sharedCap.limit)} spaces).`);
-  }
+  const totalBody=parts.baseAndCover+parts.magSpaces+parts.protectedSpace+parts.shieldSpace;
+  let interiorDelta=0,cargoDelta=0,sharedCapDelta=addSpace;
+  if(pool.kind==="facing") {
+    if(isTruckCab(body)&&isBedFacing(pool.mount)){cargoDelta=totalBody;sharedCapDelta=totalBody;}
+    else if(isHelicopterBody(body)&&pool.mount==="rear"&&(cargoPool?.limit??0)>0){cargoDelta=parts.baseAndCover+parts.magSpaces+parts.protectedSpace;interiorDelta=parts.shieldSpace;}
+    else {interiorDelta=totalBody;sharedCapDelta=totalBody;}
+  } else if(pool.kind==="turret") {
+    if(isTruckCab(body)&&pool.mount===BACK_TURRET)cargoDelta=parts.magSpaces+parts.protectedSpace;
+    else interiorDelta=parts.magSpaces+parts.protectedSpace;
+  } else if(pool.kind==="pod")interiorDelta=parts.magSpaces+parts.protectedSpace+parts.shieldSpace;
+  else if(pool.kind==="wing")interiorDelta=parts.shieldSpace;
+  if(pool.sharedCap&&sharedCapDelta>0&&pool.sharedCap.used+sharedCapDelta>pool.sharedCap.limit+EPS)reasons.push(`Exceeds shared ${pool.sharedCap.label} capacity (${formatSpaceFraction(pool.sharedCap.limit)} spaces).`);
+  if(pool.kind!=="interior"&&interiorDelta>0&&interiorPool?.limit!==null&&interiorPool?.used!==null&&interiorPool.used+interiorDelta>interiorPool.limit+EPS)reasons.push("Exceeds available interior space.");
+  const softCargo=(isTruckCab(body)&&design.bed==="open")||isSemiFlatbed(body);
+  if(pool.kind!=="cargo"&&cargoDelta>0&&!softCargo&&cargoPool?.limit!==null&&cargoPool?.used!==null&&cargoPool.used+cargoDelta>cargoPool.limit+EPS)reasons.push("Exceeds available cargo space.");
   return {valid:reasons.length===0,reasons,projectedUsed,projectedOverage};
 }
 
@@ -251,14 +243,14 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
   let constructionFailure="";
   if(!stats) {
     try {
-      const fullFacings=bodyFacings(body);
-      const armorMap=Object.fromEntries(fullFacings.map(f=>[f,Number(system.armor?.[f]?.max??0)]));
-      const metalMap=Object.fromEntries(fullFacings.map(f=>[f,Number(system.armor?.[f]?.metalMax??0)]));
-      const sidecarArmorMap=Object.fromEntries(BASE_FACINGS.map(f=>[f,Number(system.sidecarArmor?.[f]?.max??0)]));
-      const sidecarMetalMap=Object.fromEntries(BASE_FACINGS.map(f=>[f,Number(system.sidecarArmor?.[f]?.metalMax??0)]));
-      const bedBoxArmorMap=Object.fromEntries(BASE_FACINGS.map(f=>[f,Number(system.bedBoxArmor?.[f]?.max??0)]));
-      const bedBoxMetalMap=Object.fromEntries(BASE_FACINGS.map(f=>[f,Number(system.bedBoxArmor?.[f]?.metalMax??0)]));
-      stats=construction({...design,armor:armorMap,metal:metalMap,sidecarArmor:sidecarArmorMap,sidecarMetal:sidecarMetalMap,bedBoxArmor:bedBoxArmorMap,bedBoxMetal:bedBoxMetalMap,items:list});
+      const mapPoints=(places,src,key)=>Object.fromEntries(places.map(f=>[f,Number(src?.[f]?.[key]??0)]));
+      const fullFacings=bodyFacings(body),trailerBody=isCarTrailer(body)||isSemiTrailer(body),roster=Array.isArray(system.crew)?system.crew:[];
+      const nonPass=roster.filter(m=>m?.role!=="passenger").length,pass=roster.filter(m=>m?.role==="passenger").length;
+      const crewInputs=roster.length
+        ?{crew:trailerBody?nonPass:(nonPass||1),gunners:roster.filter(m=>["gunner","tripodGunner"].includes(m?.role)).length,tripodOperators:roster.filter(m=>m?.role==="tripodGunner").length,passengers:isBusBody(body)?Math.max(0,pass-Number(design.luxuryPassengers??0)):pass}
+        :(trailerBody&&design.crew===undefined?{crew:0}:{});
+      const sidecarInputs=design.sidecar?{sidecarPassenger:Boolean(system.sidecar?.passengerId),sidecarAttached:system.sidecar?.attached!==false}:{};
+      stats=construction({...design,...crewInputs,...sidecarInputs,armor:mapPoints(fullFacings,system.armor,"max"),metal:mapPoints(fullFacings,system.armor,"metalMax"),sidecarArmor:mapPoints(BASE_FACINGS,system.sidecarArmor,"max"),sidecarMetal:mapPoints(BASE_FACINGS,system.sidecarArmor,"metalMax"),bedBoxArmor:mapPoints(BASE_FACINGS,system.bedBoxArmor,"max"),bedBoxMetal:mapPoints(BASE_FACINGS,system.bedBoxArmor,"metalMax"),items:list});
     } catch(error) {
       constructionUnavailable=true;
       constructionFailure=error?.message||"Construction totals could not be calculated.";
@@ -267,14 +259,31 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
   }
 
   const activeFacings=activeFacingsFor(design);
-  const facingUsed=weaponSpacesByFacing(list);
+  const facingUsed={...weaponSpacesByFacing(list)};
+  for(const item of list) {
+    const d=item.system??item;
+    if(item.type==="weapon"&&d.protectedAmmo&&d.location!=="cargo"&&!d.onSidecar&&!podded(item)&&!d.wingSide) {
+      const face=d.mount??"front";
+      if(bodyFacings(body).includes(face))facingUsed[face]=(facingUsed[face]??0)+1;
+    }
+  }
+  const weaponFacings=[...activeFacings];
+  for(const face of Object.keys(limits.facings)) {
+    if(weaponFacings.includes(face))continue;
+    if(limits.facings[face]?.applicable||(facingUsed[face]??0)>0)weaponFacings.push(face);
+  }
   const hasBedBox=Boolean(design.bedBox)&&((isTruckCab(body)&&design.bed==="open")||isFlatbedTrailer(body)||isSemiFlatbed(body));
   const bedBoxLimit=isTruckCab(body)?OPEN_BED_BOX_SPACES:isSemiFlatbed(body)?SEMI_FLATBED_BOX_SPACES:FLATBED_BOX_SPACES;
   const bedBoxUsed=hasBedBox
     ?list.filter(item=>{
       const d=item.system??item;
-      return item.type==="weapon"&&d.location!=="cargo"&&!d.onSidecar&&!podded(item)&&(isTruckCab(body)?isBedFacing(d.mount):true);
-    }).reduce((sum,entry)=>sum+itemSpaceUsage(entry),0)
+      return item.type==="weapon"&&d.location!=="cargo"&&!d.onSidecar&&!podded(item)&&(isTruckCab(body)?(isBedFacing(d.mount)||d.mount===BACK_TURRET):true);
+    }).reduce((sum,entry)=>{
+      const d=entry.system??entry;
+      const parts=itemSpaceParts(entry,{allItems:list});
+      if(isTurretMount(d.mount))return sum+(isTruckCab(body)?parts.magSpaces+parts.protectedSpace:parts.baseAndCover+parts.shieldSpace);
+      return sum+parts.baseAndCover+parts.magSpaces+parts.protectedSpace+parts.shieldSpace;
+    },0)
     :0;
   const pools=[];
 
@@ -282,8 +291,8 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
   const interiorItems=list.filter(item=>{
     const d=item.system??item;
     return d.location!=="cargo"&&d.location!==CARGO_PLANT&&!d.onSidecar&&!podded(item)&&!(item.type==="weapon"&&isTurretMount(d.mount))&&!d.wingSide;
-  }).map(itemSummary);
-  pools.push(makePool({
+  }).map(item=>itemSummary(item,{kind:"interior",allItems:list}));
+  const interiorPool=makePool({
     poolId:"interior",
     label:"Interior",
     kind:"interior",
@@ -292,14 +301,15 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
     applicable:!constructionUnavailable,
     contributingItems:interiorItems,
     refusalReasons:constructionUnavailable?[constructionFailure]:[]
-  }));
+  });
+  pools.push(interiorPool);
 
   const cargoItems=list.filter(item=>{
     const loc=(item.system??item).location;
     return loc==="cargo"||loc===CARGO_PLANT;
-  }).map(itemSummary);
+  }).map(item=>itemSummary(item,{kind:"cargo",allItems:list}));
   const cargoLimit=stats.cargoSpaces??limits.cargoSpaces??0;
-  pools.push(makePool({
+  const cargoPool=makePool({
     poolId:"cargo",
     label:isTruckCab(body)?"Load bed":"Cargo",
     kind:"cargo",
@@ -308,15 +318,16 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
     applicable:!constructionUnavailable&&cargoLimit>0,
     contributingItems:cargoItems,
     refusalReasons:constructionUnavailable?[constructionFailure]:cargoLimit>0?[]:["0 spaces — cannot mount here"]
-  }));
+  });
+  pools.push(cargoPool);
 
-  // 2. Per-facing pools (collapsed to active facings).
-  for(const face of activeFacings) {
+  // 2. Per-facing pools (independent from active armor facings so open-bed boxes & flatbeds expose valid weapon destinations).
+  for(const face of weaponFacings) {
     const lim=limits.facings[face]??{limit:0,applicable:false,exempt:false,reason:""};
     const faceItems=list.filter(item=>{
       const d=item.system??item;
-      return item.type==="weapon"&&d.location!=="cargo"&&!d.onSidecar&&!podded(item)&&!d.wingSide&&(d.mount??"front")===face;
-    }).map(itemSummary);
+      return (item.type==="weapon"||booster(item))&&d.location!=="cargo"&&!d.onSidecar&&!podded(item)&&!d.wingSide&&(d.mount??"front")===face;
+    }).map(item=>itemSummary(item,{kind:"facing",allItems:list}));
     const usesBoxCap=hasBedBox&&(isTruckCab(body)?isBedFacing(face):true);
     pools.push(makePool({
       poolId:`facing:${face}`,
@@ -351,7 +362,7 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
     const tItems=list.filter(item=>{
       const d=item.system??item;
       return item.type==="weapon"&&d.location!=="cargo"&&!d.onSidecar&&!podded(item)&&d.mount===place;
-    }).map(itemSummary);
+    }).map(item=>itemSummary(item,{kind:"turret",allItems:list}));
     const usedTurret=tItems.reduce((sum,e)=>sum+e.spaces,0);
     const constraints=[];
     if(manned)constraints.push(`Gunner reserves ${GUNNER_TURRET.gunnerSpaces} turret spaces`);
@@ -359,6 +370,7 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
     if(isHelicopterBody(body))constraints.push("Underbody mount only");
     const refusals=[];
     if(platform&&tItems.some(e=>!platformRocket(list.find(i=>itemId(i)===e.id))))refusals.push("A rocket platform holds only rockets that are fired once.");
+    const turretUsesBoxCap=hasBedBox&&!isTruckCab(body);
     pools.push(makePool({
       poolId:place,
       label:place===BACK_TURRET?"Back turret":"Turret",
@@ -368,6 +380,7 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
       used:usedTurret,
       applicable:weaponCap>0,
       rocketOnly:platform,
+      sharedCap:turretUsesBoxCap?{label:"armored box",used:bedBoxUsed,limit:bedBoxLimit}:null,
       contributingItems:tItems,
       nonSpaceConstraints:constraints,
       refusalReasons:refusals
@@ -378,7 +391,7 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
   let sidecarBoard=null;
   if(design.sidecar&&Object.hasOwn(SIDECAR_FRAMES,design.sidecar)) {
     const spec=SIDECAR_FRAMES[design.sidecar];
-    const sidecarItems=list.filter(item=>(item.system??item).onSidecar===true&&(item.system??item).location!=="cargo").map(itemSummary);
+    const sidecarItems=list.filter(item=>(item.system??item).onSidecar===true&&(item.system??item).location!=="cargo").map(item=>itemSummary(item,{kind:"sidecar",allItems:list}));
     const scUsed=stats.sidecar?.usedSpaces??sidecarItems.reduce((sum,e)=>sum+e.spaces,0);
     pools.push(makePool({
       poolId:"sidecar",
@@ -405,7 +418,7 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
     const pod=pods.find(p=>(p.system??p).mount===side);
     if(!pod)continue;
     const pData=pod.system??pod;
-    const inside=podWeapons(list,side).map(itemSummary);
+    const inside=podWeapons(list,side).map(item=>itemSummary(item,{kind:"pod",allItems:list}));
     const usedPod=inside.reduce((sum,e)=>sum+e.spaces,0);
     const constraints=[];
     if(POD_SIDES.includes(side))constraints.push("Matched pod size and weight balance across left and right sides");
@@ -414,6 +427,7 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
       poolId:`pod:${side}`,
       label:`Weapon pod (${side})`,
       kind:"pod",
+      podSide:side,
       limit:Number(pData.capacity??0),
       used:usedPod,
       rocketOnly:Boolean(pData.rocketOnly),
@@ -429,12 +443,13 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
       const wingItems=list.filter(item=>{
         const d=item.system??item;
         return d.location!=="cargo"&&d.wingSide===side&&d.kind!==POD_KIND&&!d.podSide;
-      }).map(itemSummary);
+      }).map(item=>itemSummary(item,{kind:"wing",allItems:list}));
       const wingUsed=wingItems.reduce((sum,e)=>sum+e.spaces,0);
       pools.push(makePool({
         poolId:`wing:${side}`,
         label:`Weapon wing (${side})`,
         kind:"wing",
+        wingSide:side,
         limit:wingCap,
         used:wingUsed,
         contributingItems:wingItems,
@@ -467,13 +482,14 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
   // 9. Interior order & front-to-back interiorGroups() crates (45 of 67 bodies).
   const offersInteriorOrder=interiorOrderOffered(design);
   const order=interiorOrder(design);
-  const plantGroup=list.filter(item=>(item.system??item).kind==="plant"&&(item.system??item).location!=="cargo").map(itemSummary);
-  const rearPlantGroup=list.filter(item=>(item.system??item).kind==="reservePlant"&&(item.system??item).location==="cargoPlant").map(itemSummary);
+  const plantGroup=list.filter(item=>(item.system??item).kind==="plant"&&(item.system??item).location!=="cargo").map(item=>itemSummary(item,{kind:"interior",allItems:list}));
+  const rearPlantGroup=list.filter(item=>(item.system??item).kind==="reservePlant"&&(item.system??item).location===CARGO_PLANT).map(item=>itemSummary(item,{kind:"cargo",allItems:list}));
+  const cargoCrateItems=list.filter(item=>(item.system??item).location==="cargo").map(item=>itemSummary(item,{kind:"cargo",allItems:list}));
   const crewGroup=Array.isArray(system.crew)?system.crew.map((member,i)=>({id:member.actorId??`crew-${i}`,role:member.role??"crew"})):[];
   const groups={
     powerPlant:plantGroup.length?plantGroup:[{id:"powerPlant",name:"Power plant"}],
     crew:crewGroup.length?crewGroup:[{id:"crew",name:"Crew compartment"}],
-    cargo:cargoItems.length?cargoItems:[{id:"cargo",name:"Cargo bay"}],
+    cargo:cargoCrateItems.length?cargoCrateItems:[{id:"cargo",name:"Cargo bay"}],
     rearPlant:rearPlantGroup
   };
   const crateEntries=interiorGroups(design,{
@@ -492,7 +508,7 @@ export function buildVehicleSchematicVM({vehicle={},items=[],constructionResult=
   // 11. Optional drag/hover drop compatibility preview.
   const previewCandidate=activeDrag?.preset??hoveredPreset??null;
   const finalPools=previewCandidate
-    ?pools.map(pool=>({...pool,dropCompatibility:evaluateDrop(pool,previewCandidate,mode,{body,constructionUnavailable})}))
+    ?pools.map(pool=>({...pool,dropCompatibility:evaluateDrop(pool,previewCandidate,mode,{body,design,interiorPool,cargoPool,constructionUnavailable})}))
     :pools;
 
   return {

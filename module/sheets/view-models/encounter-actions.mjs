@@ -1,95 +1,97 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Pure zero-Foundry encounter action descriptors and shared service-equivalent
 // movement-obligation projection (spec §§2.1-2.4, 7.1).
-import {braking,movementSchedule} from "../../rules/movement.mjs";
+import {braking,consumeMovement,movementSchedule} from "../../rules/movement.mjs";
 import {phaseTurnState,vehicleAccelerationBlocker,vehicleHazardBlocker,vehicleManeuverBlocker,vehicleMoveBlocker,vehicleSpeedBlocker} from "../../rules/movement-readiness.mjs";
 import {choiceRank,choosesBefore,driverReflexes,holdKey,movementHeld,movesBefore} from "../../rules/movement-order.mjs";
 import {halvedPedestrianSpeed,pedestrianAllowance,pedestrianSpeed,pedestrianSpent} from "../../rules/pedestrians.mjs";
 import {helicopterClimbDeduction,isHelicopterBody} from "../../rules/helicopters.mjs";
 import {isOversizedBody} from "../../rules/oversized.mjs";
 import {isHoverBody} from "../../rules/hovercraft.mjs";
-import {isWaterBody} from "../../rules/boats.mjs";
+import {boatMaxDeceleration,isWaterBody,isWatercraftFrame} from "../../rules/boats.mjs";
+import {afloat} from "../../rules/amphibious.mjs";
 import {CYCLE_PUSH_SPEED} from "../../rules/cycles-trikes.mjs";
 import {phaseStamp} from "../../rules/hazards.mjs";
-import {validateRulesContext} from "../../rules/profiles.mjs";
+import {validateEncounterRules,validateRulesContext} from "../../rules/profiles.mjs";
 
 const EPS=1e-8;
 export const HIDDEN_MOVER_NOTICE="GM is resolving an action first.";
 export const REMOTE_GUIDANCE_CONTROL_REFUSAL="Disconnect remote guidance before changing controls.";
 
+const act=(action,timing,spendsFiringAction,label)=>Object.freeze({action,timing,spendsFiringAction,label});
 // Exact 3-timing classification verified against both services and gameplay.mjs dispatcher (§2.1).
 export const ENCOUNTER_ACTION_CATALOG=Object.freeze({
   // before-movement: open in phases 1-5 strictly while !state.movementStarted
-  speed:Object.freeze({action:"speed",timing:"before-movement",spendsFiringAction:false,label:"Change speed"}),
-  pushPlant:Object.freeze({action:"speed",timing:"before-movement",spendsFiringAction:false,label:"Push power unit"}),
-  sunroofStance:Object.freeze({action:"sunroof",timing:"before-movement",spendsFiringAction:true,label:"Stand or sit in sunroof"}),
-  moveConvertible:Object.freeze({action:"moveConvertible",timing:"before-movement",spendsFiringAction:true,label:"Operate convertible top"}),
-  fireRockets:Object.freeze({action:"fireRockets",timing:"before-movement",spendsFiringAction:true,label:"Fire rocket boosters"}),
-  hoverVectorAccelerate:Object.freeze({action:"hoverVectorAccelerate",timing:"before-movement",spendsFiringAction:false,label:"Hovercraft vector thrust"}),
-  heliClimb:Object.freeze({action:"heliAltitude",timing:"before-movement",spendsFiringAction:false,label:"Helicopter climb"}),
-  heliDive:Object.freeze({action:"heliAltitude",timing:"before-movement",spendsFiringAction:false,label:"Helicopter dive"}),
-  heliPullOut:Object.freeze({action:"heliAltitude",timing:"before-movement",spendsFiringAction:false,label:"Helicopter pull-out"}),
-  heliLand:Object.freeze({action:"heliAltitude",timing:"before-movement",spendsFiringAction:false,label:"Helicopter land"}),
+  speed:act("speed","before-movement",false,"Change speed"),
+  pushPlant:act("speed","before-movement",false,"Push power unit"),
+  sunroofStance:act("sunroof","before-movement",true,"Stand or sit in sunroof"),
+  moveConvertible:act("moveConvertible","before-movement",true,"Operate convertible top"),
+  fireRockets:act("fireRockets","before-movement",true,"Fire rocket boosters"),
+  hoverVectorAccelerate:act("hoverVectorAccelerate","before-movement",false,"Hovercraft vector thrust"),
+  heliClimb:act("heliAltitude","before-movement",false,"Helicopter climb"),
+  heliDive:act("heliAltitude","before-movement",false,"Helicopter dive"),
+  heliPullOut:act("heliAltitude","before-movement",false,"Helicopter pull-out"),
+  heliLand:act("heliAltitude","before-movement",false,"Helicopter land"),
 
   // any: no movement gate (subject to action-specific preconditions)
-  move:Object.freeze({action:"move",timing:"any",spendsFiringAction:false,label:"Move vehicle"}),
-  evenOut:Object.freeze({action:"evenOut",timing:"any",spendsFiringAction:false,label:"Even out"}),
-  holdMovement:Object.freeze({action:"holdMovement",timing:"any",spendsFiringAction:false,label:"Let others go first"}),
-  continueSpecial:Object.freeze({action:"continueSpecial",timing:"any",spendsFiringAction:false,label:"Continue special maneuver"}),
-  crash:Object.freeze({action:"crash",timing:"any",spendsFiringAction:false,label:"Resolve crash movement"}),
-  recoverSpin:Object.freeze({action:"recoverSpin",timing:"any",spendsFiringAction:false,label:"Recover from spinout"}),
-  skipMovement:Object.freeze({action:"skipMovement",timing:"any",spendsFiringAction:false,label:"Waive remaining movement"}),
-  hazard:Object.freeze({action:"hazard",timing:"any",spendsFiringAction:false,label:"Control hazard roll"}),
-  movePedestrian:Object.freeze({action:"movePedestrian",timing:"any",spendsFiringAction:false,label:"Step on foot"}),
-  finishPedestrianMove:Object.freeze({action:"finishPedestrianMove",timing:"any",spendsFiringAction:false,label:"Decline remaining steps"}),
-  walkCycle:Object.freeze({action:"walkCycle",timing:"any",spendsFiringAction:true,label:"Walk cycle"}),
-  jumpFromVehicle:Object.freeze({action:"jumpFromVehicle",timing:"any",spendsFiringAction:false,label:"Jump from vehicle"}),
-  switchStealth:Object.freeze({action:"switchStealth",timing:"any",spendsFiringAction:false,label:"Switch stealth"}),
-  deployTurret:Object.freeze({action:"deployTurret",timing:"any",spendsFiringAction:true,label:"Raise or conceal turret"}),
-  deployGuardPair:Object.freeze({action:"deployGuardPair",timing:"any",spendsFiringAction:true,label:"Move retractable wheel guards"}),
-  deployPanels:Object.freeze({action:"deployPanels",timing:"any",spendsFiringAction:true,label:"Deploy or stow solar panels"}),
-  moveCargoDoor:Object.freeze({action:"moveCargoDoor",timing:"any",spendsFiringAction:true,label:"Open or close cargo door"}),
-  sunroofHatch:Object.freeze({action:"sunroof",timing:"any",spendsFiringAction:true,label:"Open or close sunroof"}),
-  heliDescend:Object.freeze({action:"heliAltitude",timing:"any",spendsFiringAction:false,label:"Helicopter descend"}),
-  heliTakeoff:Object.freeze({action:"heliTakeoff",timing:"any",spendsFiringAction:false,label:"Helicopter takeoff"}),
-  heliSystemToggle:Object.freeze({action:"heliSystemToggle",timing:"any",spendsFiringAction:true,label:"Toggle helicopter gear or bay"}),
-  hoverRotate:Object.freeze({action:"hoverRotate",timing:"any",spendsFiringAction:false,label:"Rotate hovercraft"}),
-  hoverEmergencyBrake:Object.freeze({action:"hoverEmergencyBrake",timing:"any",spendsFiringAction:false,label:"Hovercraft emergency brake"}),
-  switchPlant:Object.freeze({action:"switchPlant",timing:"any",spendsFiringAction:true,label:"Switch power plant"}),
-  switchBumper:Object.freeze({action:"switchBumper",timing:"any",spendsFiringAction:true,label:"Switch bumper trigger"}),
-  orderComputerGunner:Object.freeze({action:"orderComputerGunner",timing:"any",spendsFiringAction:false,label:"Order computer gunner"}),
-  fireEjectionSeat:Object.freeze({action:"fireEjectionSeat",timing:"any",spendsFiringAction:true,label:"Fire ejection seat"}),
-  switchSeeker:Object.freeze({action:"switchSeeker",timing:"any",spendsFiringAction:true,label:"Switch radar seeker"}),
-  switchDriver:Object.freeze({action:"switchDriver",timing:"any",spendsFiringAction:true,label:"Switch driver controls"}),
-  takeControl:Object.freeze({action:"takeControl",timing:"any",spendsFiringAction:true,label:"Take substitute control"}),
-  changeDriver:Object.freeze({action:"changeDriver",timing:"any",spendsFiringAction:true,label:"Change driver seat"}),
-  scanRadar:Object.freeze({action:"scanRadar",timing:"any",spendsFiringAction:false,label:"Scan radar"}),
+  move:act("move","any",false,"Move vehicle"),
+  evenOut:act("evenOut","any",false,"Even out"),
+  holdMovement:act("holdMovement","any",false,"Let others go first"),
+  continueSpecial:act("continueSpecial","any",false,"Continue special maneuver"),
+  crash:act("crash","any",false,"Resolve crash movement"),
+  recoverSpin:act("recoverSpin","any",false,"Recover from spinout"),
+  skipMovement:act("skipMovement","any",false,"Waive remaining movement"),
+  hazard:act("hazard","any",false,"Control hazard roll"),
+  movePedestrian:act("movePedestrian","any",false,"Step on foot"),
+  finishPedestrianMove:act("finishPedestrianMove","any",false,"Decline remaining steps"),
+  walkCycle:act("walkCycle","any",true,"Walk cycle"),
+  jumpFromVehicle:act("jumpFromVehicle","any",false,"Jump from vehicle"),
+  switchStealth:act("switchStealth","any",false,"Switch stealth"),
+  deployTurret:act("deployTurret","any",true,"Raise or conceal turret"),
+  deployGuardPair:act("deployGuardPair","any",true,"Move retractable wheel guards"),
+  deployPanels:act("deployPanels","any",true,"Deploy or stow solar panels"),
+  moveCargoDoor:act("moveCargoDoor","any",true,"Open or close cargo door"),
+  sunroofHatch:act("sunroof","any",true,"Open or close sunroof"),
+  heliDescend:act("heliAltitude","any",false,"Helicopter descend"),
+  heliTakeoff:act("heliTakeoff","any",false,"Helicopter takeoff"),
+  heliSystemToggle:act("heliSystemToggle","any",true,"Toggle helicopter gear or bay"),
+  hoverRotate:act("hoverRotate","any",false,"Rotate hovercraft"),
+  hoverEmergencyBrake:act("hoverEmergencyBrake","any",false,"Hovercraft emergency brake"),
+  switchPlant:act("switchPlant","any",true,"Switch power plant"),
+  switchBumper:act("switchBumper","any",true,"Switch bumper trigger"),
+  orderComputerGunner:act("orderComputerGunner","any",false,"Order computer gunner"),
+  fireEjectionSeat:act("fireEjectionSeat","any",true,"Fire ejection seat"),
+  switchSeeker:act("switchSeeker","any",true,"Switch radar seeker"),
+  switchDriver:act("switchDriver","any",true,"Switch driver controls"),
+  takeControl:act("takeControl","any",true,"Take substitute control"),
+  changeDriver:act("changeDriver","any",true,"Change driver seat"),
+  scanRadar:act("scanRadar","any",false,"Scan radar"),
 
   // after-movement: strictly locked until assertMovementComplete(state) passes
-  attack:Object.freeze({action:"attack",timing:"after-movement",spendsFiringAction:true,label:"Fire weapon"}),
-  areaSweep:Object.freeze({action:"areaSweep",timing:"after-movement",spendsFiringAction:true,label:"Area sweep"}),
-  fireGrenadeLauncher:Object.freeze({action:"fireGrenadeLauncher",timing:"after-movement",spendsFiringAction:true,label:"Fire grenade launcher"}),
-  throwGrenade:Object.freeze({action:"throwGrenade",timing:"after-movement",spendsFiringAction:true,label:"Throw hand grenade"}),
-  personalAttack:Object.freeze({action:"personalAttack",timing:"after-movement",spendsFiringAction:true,label:"Fire personal weapon"}),
-  meleeAttack:Object.freeze({action:"meleeAttack",timing:"after-movement",spendsFiringAction:true,label:"Melee attack"}),
-  switchOverdrive:Object.freeze({action:"switchOverdrive",timing:"after-movement",spendsFiringAction:true,label:"Switch overdrive"}),
-  openBoostBottle:Object.freeze({action:"openBoostBottle",timing:"after-movement",spendsFiringAction:true,label:"Open boost bottle"}),
-  triggerCapacitors:Object.freeze({action:"triggerCapacitors",timing:"after-movement",spendsFiringAction:true,label:"Trigger acceleration capacitors"}),
-  moveWeaponCover:Object.freeze({action:"moveWeaponCover",timing:"after-movement",spendsFiringAction:true,label:"Open or close weapon cover"}),
-  ejectAmmunition:Object.freeze({action:"ejectAmmunition",timing:"after-movement",spendsFiringAction:true,label:"Eject ammunition"}),
-  switchJammer:Object.freeze({action:"switchJammer",timing:"after-movement",spendsFiringAction:true,label:"Switch jammer"}),
-  operateChute:Object.freeze({action:"operateChute",timing:"after-movement",spendsFiringAction:true,label:"Operate drag chute"}),
-  ejectPods:Object.freeze({action:"ejectPods",timing:"after-movement",spendsFiringAction:true,label:"Eject weapon pods"}),
-  setAtadRange:Object.freeze({action:"setAtadRange",timing:"after-movement",spendsFiringAction:true,label:"Set automatic targeting range"}),
-  computerGunnerFire:Object.freeze({action:"computerGunnerFire",timing:"after-movement",spendsFiringAction:false,label:"Fire computer gunner"}),
-  operateSearchlight:Object.freeze({action:"operateSearchlight",timing:"after-movement",spendsFiringAction:true,label:"Operate searchlight"}),
-  detonateBomb:Object.freeze({action:"detonateBomb",timing:"after-movement",spendsFiringAction:true,label:"Detonate ramming bomb"}),
-  pitStop:Object.freeze({action:"pitStop",timing:"after-movement",spendsFiringAction:false,label:"Pit stop"}),
-  jettisonSidecar:Object.freeze({action:"jettisonSidecar",timing:"after-movement",spendsFiringAction:true,label:"Jettison sidecar"}),
-  cycleBladePass:Object.freeze({action:"cycleBladePass",timing:"after-movement",spendsFiringAction:false,label:"Cycle blade pass"}),
-  fireNaval:Object.freeze({action:"fireNaval",timing:"after-movement",spendsFiringAction:true,label:"Fire naval ordnance"}),
-  tipBed:Object.freeze({action:"tipBed",timing:"after-movement",spendsFiringAction:true,label:"Tip load bed"}),
-  sendIgnition:Object.freeze({action:"sendIgnition",timing:"after-movement",spendsFiringAction:true,label:"Send remote ignition"})
+  attack:act("attack","after-movement",true,"Fire weapon"),
+  areaSweep:act("areaSweep","after-movement",true,"Area sweep"),
+  fireGrenadeLauncher:act("fireGrenadeLauncher","after-movement",true,"Fire grenade launcher"),
+  throwGrenade:act("throwGrenade","after-movement",true,"Throw hand grenade"),
+  personalAttack:act("personalAttack","after-movement",true,"Fire personal weapon"),
+  meleeAttack:act("meleeAttack","after-movement",true,"Melee attack"),
+  switchOverdrive:act("switchOverdrive","after-movement",true,"Switch overdrive"),
+  openBoostBottle:act("openBoostBottle","after-movement",true,"Open boost bottle"),
+  triggerCapacitors:act("triggerCapacitors","after-movement",true,"Trigger acceleration capacitors"),
+  moveWeaponCover:act("moveWeaponCover","after-movement",true,"Open or close weapon cover"),
+  ejectAmmunition:act("ejectAmmunition","after-movement",true,"Eject ammunition"),
+  switchJammer:act("switchJammer","after-movement",true,"Switch jammer"),
+  operateChute:act("operateChute","after-movement",true,"Operate drag chute"),
+  ejectPods:act("ejectPods","after-movement",true,"Eject weapon pods"),
+  setAtadRange:act("setAtadRange","after-movement",true,"Set automatic targeting range"),
+  computerGunnerFire:act("computerGunnerFire","after-movement",false,"Fire computer gunner"),
+  operateSearchlight:act("operateSearchlight","after-movement",true,"Operate searchlight"),
+  detonateBomb:act("detonateBomb","after-movement",true,"Detonate ramming bomb"),
+  pitStop:act("pitStop","after-movement",false,"Pit stop"),
+  jettisonSidecar:act("jettisonSidecar","after-movement",true,"Jettison sidecar"),
+  cycleBladePass:act("cycleBladePass","after-movement",false,"Cycle blade pass"),
+  fireNaval:act("fireNaval","after-movement",true,"Fire naval ordnance"),
+  tipBed:act("tipBed","after-movement",true,"Tip load bed"),
+  sendIgnition:act("sendIgnition","after-movement",true,"Send remote ignition")
 });
 
 export const CONTROLLED_SKID_COSTS=Object.freeze({
@@ -266,29 +268,27 @@ export function movementWarnings({vehicle={},state,kind="straight",distance=0,sk
   return warnings;
 }
 
-export function brakeLadderFor(vehicle={},items=[]) {
+export function brakeLadderFor(vehicle={},items=[],state=null) {
   const body=vehicle.design?.body??"midsize";
-  if(isHelicopterBody(body)) {
-    return {family:"helicopter",maxFree:10,maxCrashRoll:15,maxDecel:15,note:"Free to 10 mph; Crash Table 4 roll above 10 to 15 mph; refused above 15 mph."};
+  if(isHelicopterBody(body)||vehicle.turnState?.heli?.airborne)return {family:"helicopter",maxFree:10,maxCrashRoll:15,maxDecel:15,note:"Free to 10 mph; Crash Table 4 roll above 10 to 15 mph; refused above 15 mph."};
+  const isAmphibAfloat=afloat(vehicle);
+  if(isWaterBody(body)||isAmphibAfloat) {
+    const acceleration=Math.max(0,Number(vehicle.acceleration??0)||0),boat=vehicle.turnState?.boat??{},sa=boat.seaAnchor;
+    const jetDrive=!isAmphibAfloat&&(Boolean(vehicle.design?.jetDrive)||isWatercraftFrame(body));
+    const anchorBottomed=!isAmphibAfloat&&Boolean(boat.anchor?.deployed&&boat.anchor?.bottomed);
+    const seaAnchorDeployed=!isAmphibAfloat&&Boolean(sa?.deployed)&&(!state||sa.deployedTurn===undefined||(sa.deployedEncounter&&sa.deployedEncounter!==state.id)||sa.deployedTurn<state.turn);
+    const maxDecel=boatMaxDeceleration({acceleration,jetDrive,anchorBottomed,seaAnchorDeployed});
+    return {family:"boat",maxDecel,jetDrive,anchorBottomed,seaAnchorDeployed,note:isAmphibAfloat?`Amphibious hull afloat: up to ${maxDecel} mph deceleration per turn.`:`Boat deceleration limit: up to ${maxDecel} mph per turn.`};
   }
-  if(isWaterBody(body)||vehicle.amphibious?.afloat) {
-    return {family:"boat",maxDecel:20,note:"Uses boat deceleration limit while afloat."};
-  }
-  if(isHoverBody(body)) {
-    return {family:"hovercraft",vectorDecel:true,note:"Supports hovercraft vector / reverse thrust deceleration and emergency skirt braking."};
-  }
-  const heavyBrakes=items.some(i=>(i.system??i).kind==="heavyBrakes"&&(i.system??i).location!=="cargo"&&((i.system??i).durability?.value??1)>0);
-  const shift=heavyBrakes?5:0;
-  const rows=[];
-  for(let decel=5;decel<=45+shift;decel+=5) {
-    try {rows.push({decel,...braking(decel,shift)});} catch {break;}
-  }
+  if(isHoverBody(body))return {family:"hovercraft",vectorDecel:true,note:"Supports hovercraft vector / reverse thrust deceleration and emergency skirt braking."};
+  const heavyBrakes=items.some(i=>(i.system??i).kind==="heavyBrakes"&&(i.system??i).location!=="cargo"&&((i.system??i).durability?.value??1)>0),shift=heavyBrakes?5:0,rows=[];
+  for(let decel=5;decel<=45+shift;decel+=5)try{rows.push({decel,...braking(decel,shift)});}catch{break;}
   return {family:"ground",heavyBrakes,shift,rows};
 }
 
 function rulesSupported(state,actor,items) {
   try {
-    if(state?.rules)validateRulesContext(state.rules);
+    if(state?.rules)validateEncounterRules(state.rules);
     if(actor?.system?.rules)validateRulesContext(actor.system.rules);
     for(const item of items??[])if(item?.system?.rules)validateRulesContext(item.system.rules);
     return {ok:true,reason:""};
@@ -335,10 +335,15 @@ export function encounterActionDescriptors({
   const phaseKey=active?`${state.id}:${state.turn}:${state.phase}`:"";
   const turnKey=active?`${state.id}:${state.turn}`:"";
   const supported=rulesSupported(state,actor,items);
-  const hasSnapshot=Array.isArray(participants);
-  const effectiveParticipants=hasSnapshot?participants:(actor?[actor]:[]);
+  const sameActor=(entry,target)=>Boolean(entry&&target&&((target.uuid&&entry.uuid===target.uuid)||entry===target));
+  const actorInSnapshot=Array.isArray(participants)&&Boolean(actor)&&participants.some(p=>sameActor(p,actor));
+  const stateRosterComplete=Array.isArray(participants)&&(!Array.isArray(state?.participants)||state.participants.every(uuid=>participants.some(p=>p?.uuid===uuid)));
+  const hasCompleteSnapshot=Array.isArray(participants)&&(actor?actorInSnapshot:participants.length>0)&&stateRosterComplete;
+  const effectiveParticipants=Array.isArray(participants)
+    ?(actor&&!actorInSnapshot?[...participants,actor]:participants)
+    :(actor?[actor]:[]);
   const obligations=active?projectPhaseObligations({state,participants:effectiveParticipants,viewerIsGM:Boolean(gm)}):null;
-  const movementComplete=Boolean(hasSnapshot&&obligations&&obligations.movementComplete);
+  const movementComplete=Boolean(hasCompleteSnapshot&&obligations&&obligations.movementComplete);
   const movementStarted=Boolean(state?.movementStarted);
 
   if(!active||!actor) {
@@ -386,7 +391,7 @@ export function encounterActionDescriptors({
       id:"speed",slot:slot++,def:ENCOUNTER_ACTION_CATALOG.speed,...speedGate,
       warnings:accelBlock?[{code:"no-accel",message:accelBlock.reason}]:[],
       payload:{phase:phaseKey,speed:system.speed??0},
-      previewSpec:{kind:"speed",brakeLadder:brakeLadderFor(system,items)}
+      previewSpec:{kind:"speed",brakeLadder:brakeLadderFor(system,items,state)}
     }));
 
     const moveGate=checkGate(ENCOUNTER_ACTION_CATALOG.move,moveBlock??(orderBlock?{reason:orderBlock.message}:null));
@@ -397,16 +402,36 @@ export function encounterActionDescriptors({
       previewSpec:{kind:"move",maneuverAllowed:!maneuverBlock,overrides:localOverrides}
     }));
 
-    const localSpent=Number(phaseTurnState(system.turnState,state).spent??0);
-    const pivotEligible=localSpent===0&&(Math.abs(system.speed??0)===5||(Math.abs(system.speed??0)===2.5&&isOversizedBody(system.design?.body))||(isHelicopterBody(system.design?.body)&&Math.abs(system.speed??0)<=20&&projectParticipantMovement(actor,state).allowance>0));
-    const pivotReason=Math.abs(system.speed??0)===2.5&&!isOversizedBody(system.design?.body)
-      ?"A 2.5 mph pivot is legal only for oversized bodies."
-      :localSpent>0?"A pivot requires unspent movement in this phase."
-        :!pivotEligible?"Pivot requires 5 mph (or 2.5 mph on an oversized body, or helicopter rotation).":"";
-    const pivotGate=checkGate(ENCOUNTER_ACTION_CATALOG.move,moveBlock??maneuverBlock??(pivotReason?{reason:pivotReason}:null)??(orderBlock?{reason:orderBlock.message}:null));
+    const localState=phaseTurnState(system.turnState,state);
+    const body=system.design?.body??"midsize";
+    const speed=Number(system.speed??0);
+    const poweredFlight=Boolean(localState.heli?.airborne);
+    const ultraSlow=isOversizedBody(body)&&Math.abs(speed)===2.5;
+    const pivotAllowance=projectParticipantMovement(actor,state).allowance;
+    const steeringBlock=vehicleManeuverBlocker({
+      vehicle:{...system,speed:50,turnState:{...localState,spent:0,maneuvered:false}},
+      items,driver,vehicleUuid:actor.uuid,state
+    });
+    let pivotBudgetBlock=null;
+    if(Math.abs(speed)===2.5&&!isOversizedBody(body)&&!poweredFlight) {
+      pivotBudgetBlock={reason:"A 2.5 mph pivot is legal only for oversized bodies."};
+    } else if(poweredFlight&&Math.abs(speed)>20) {
+      pivotBudgetBlock={reason:"A helicopter can only rotate at 20 mph or less."};
+    } else {
+      const pivotDistance=ultraSlow||poweredFlight?0:0.25;
+      try {
+        consumeMovement(
+          {allowance:pivotAllowance,spent:Number(localState.spent??0),maneuvered:Boolean(localState.maneuvered)},
+          {distance:pivotDistance,kind:"pivot",speed,ultraSlow,heliRotate:poweredFlight}
+        );
+      } catch(error) {
+        pivotBudgetBlock={reason:error.message};
+      }
+    }
+    const pivotGate=checkGate(ENCOUNTER_ACTION_CATALOG.move,moveBlock??steeringBlock??pivotBudgetBlock??(orderBlock?{reason:orderBlock.message}:null));
     actions.push(makeDescriptor({
       id:"pivot",slot:slot++,def:{...ENCOUNTER_ACTION_CATALOG.move,label:"Pivot"},...pivotGate,
-      payload:{phase:phaseKey,kind:"pivot",distance:Math.abs(system.speed??0)===5?0.25:0,angle:0},
+      payload:{phase:phaseKey,kind:"pivot",distance:Math.abs(speed)===5&&!poweredFlight?0.25:0,angle:0},
       previewSpec:{kind:"pivot"}
     }));
 

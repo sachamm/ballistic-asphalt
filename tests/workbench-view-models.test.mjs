@@ -1,21 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {BODIES,construction} from "../module/rules/construction.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {facingLimits} from "../module/rules/facing-limits.mjs";
 import {interiorOrderOffered} from "../module/rules/interior-layout.mjs";
 import {isBusBody} from "../module/rules/oversized.mjs";
 import {CYCLE_PUSH_SPEED} from "../module/rules/cycles-trikes.mjs";
+import {encounterRules} from "../module/rules/profiles.mjs";
 import {availableTo} from "../module/services/obstacle-carrying.mjs";
 import {buildVehicleSchematicVM,formatRailBadge,formatSpaceFraction,spaceFractionSpeech} from "../module/sheets/view-models/vehicle-schematic-vm.mjs";
 import {CONTROLLED_SKID_COSTS,ENCOUNTER_ACTION_CATALOG,HIDDEN_MOVER_NOTICE,REMOTE_GUIDANCE_CONTROL_REFUSAL,brakeLadderFor,encounterActionDescriptors,movementWarnings,projectParticipantMovement,projectPhaseObligations} from "../module/sheets/view-models/encounter-actions.mjs";
+import {resetGameplay,driver,vehicle,token,command,saved,scene} from "./support/gameplay-fixture.mjs";
 
-const item=(id,key,extra={})=>{
-  const p=structuredClone(PRESETS[key]);
-  return {id,name:p.name,type:p.type,system:{...p.system,...extra}};
-};
+const vmOf=(design,items=[],extra={})=>buildVehicleSchematicVM({vehicle:{system:{design,...extra.sys}},items,...extra});
+const poolOf=(vm,id)=>vm.pools.find(p=>p.poolId===id);
+const actOf=(desc,id)=>desc.actions.find(a=>a.id===id);
+const carOf=(uuid,sys={})=>({uuid,name:uuid,type:"vehicle",system:{speed:30,acceleration:10,topSpeed:90,design:{body:"midsize"},crew:[{actorId:"d1",role:"driver"}],turnState:{phase:"enc9:1:1",spent:0},...sys}});
 
 test("facingLimits covers all 67 BODIES and matches family rules",()=>{
   const bodies=Object.keys(BODIES);
@@ -25,54 +26,30 @@ test("facingLimits covers all 67 BODIES and matches family rules",()=>{
     assert.equal(res.body,body);
     assert(Object.keys(res.facings).length>=3,body);
   }
-  // Cycles: front/rear exempt, sides/top/underbody inapplicable.
   const cycle=facingLimits({body:"cycleMedium"});
-  assert.equal(cycle.exempt,true);
-  assert.equal(cycle.facings.front.exempt,true);
-  assert.equal(cycle.facings.front.limit,null);
-  assert.equal(cycle.facings.left.applicable,false);
-  assert.equal(cycle.facings.left.limit,0);
-  // Personal watercraft: front/rear exempt, underbody inapplicable.
+  assert.deepEqual([cycle.exempt,cycle.facings.front.exempt,cycle.facings.front.limit,cycle.facings.left.applicable,cycle.facings.left.limit],[true,true,null,false,0]);
   const wc=facingLimits({body:"watercraftMedium"});
-  assert.equal(wc.exempt,true);
-  assert.equal(wc.facings.front.exempt,true);
-  assert.equal(wc.facings.underbody.applicable,false);
-  // Rail dragster front capped at 2 spaces.
+  assert.deepEqual([wc.exempt,wc.facings.front.exempt,wc.facings.underbody.applicable],[true,true,false]);
   const dragster=facingLimits({body:"dragster"});
-  assert.equal(dragster.facings.front.limit,2);
-  assert.equal(dragster.facings.rear.limit,5);
-  // Ten-wheel truck: bare cab, open bed, open+bedBox, tipper, box bed.
+  assert.deepEqual([dragster.facings.front.limit,dragster.facings.rear.limit],[2,5]);
   const bareCab=facingLimits({body:"cabOverEngine",bed:""});
-  assert.equal(bareCab.facings.cabBack.applicable,true);
-  assert.equal(bareCab.facings.bedFront.applicable,false);
-  assert.equal(bareCab.facings.rear.applicable,false);
+  assert.deepEqual([bareCab.facings.cabBack.applicable,bareCab.facings.bedFront.applicable,bareCab.facings.rear.applicable],[true,false,false]);
   const openBed=facingLimits({body:"cabOverEngine",bed:"open",bedBox:false});
-  assert.equal(openBed.facings.cabBack.applicable,true);
-  assert.equal(openBed.facings.rear.applicable,false);
+  assert.deepEqual([openBed.facings.cabBack.applicable,openBed.facings.rear.applicable],[true,false]);
   const openBox=facingLimits({body:"cabOverEngine",bed:"open",bedBox:true});
-  assert.equal(openBox.facings.rear.applicable,true);
-  assert.equal(openBox.facings.rear.limit,6);
+  assert.deepEqual([openBox.facings.rear.applicable,openBox.facings.rear.limit],[true,6]);
   const tipper=facingLimits({body:"cabOverEngine",bed:"tipper"});
-  assert.equal(tipper.facings.cabBack.applicable,false);
-  assert.equal(tipper.facings.topBack.applicable,false);
-  assert.equal(tipper.facings.rear.limit,5);
-  // 40-foot semi-trailer: no fixed front weapons; flatbed needs bedBox.
+  assert.deepEqual([tipper.facings.cabBack.applicable,tipper.facings.topBack.applicable,tipper.facings.rear.limit],[false,false,5]);
   const semiVan=facingLimits({body:"semiVan"});
   assert.equal(semiVan.facings.front.applicable,false);
   assert(semiVan.facings.left.limit>0);
-  const semiFlat=facingLimits({body:"semiFlatbed",bedBox:false});
-  assert.equal(semiFlat.facings.rear.applicable,false);
-  // Helicopter: top blocked by main rotor, 1/3 unfloored on other facings.
+  assert.equal(facingLimits({body:"semiFlatbed",bedBox:false}).facings.rear.applicable,false);
   const heli=facingLimits({body:"heliSmall"});
   assert.equal(heli.facings.top.applicable,false);
   assert(Math.abs(heli.facings.front.limit-19/3)<1e-9);
-  // Hovercraft: 1/3 unfloored.
-  const hover=facingLimits({body:"hoverSmall"});
-  assert(Math.abs(hover.facings.front.limit-14/3)<1e-9);
-  // Boat twin-hull cuts spaces by 10% rounded up before 1/3 floor.
+  assert(Math.abs(facingLimits({body:"hoverSmall"}).facings.front.limit-14/3)<1e-9);
   const boat=facingLimits({body:"cruiser",twinHull:true,boatTop:"full"});
-  assert.equal(boat.spaces,22);
-  assert.equal(boat.facings.front.limit,7);
+  assert.deepEqual([boat.spaces,boat.facings.front.limit],[22,7]);
 });
 
 test("vehicle-schematic-vm covers all 67 BODIES, 45 interiorOrderOffered, 10-wheel buses, collapse rules and pools",()=>{
@@ -81,292 +58,286 @@ test("vehicle-schematic-vm covers all 67 BODIES, 45 interiorOrderOffered, 10-whe
   let offeredCount=0;
   const families=new Set();
   for(const body of bodies) {
-    const vm=buildVehicleSchematicVM({vehicle:{system:{design:{body}}}});
+    const vm=vmOf({body});
     families.add(vm.family);
     if(vm.interiorOrderOffered)offeredCount++;
     assert.equal(vm.interiorOrderOffered,interiorOrderOffered({body}));
     if(isBusBody(body))assert.equal(vm.wheelCount,10,`${body} must have 10 wheels`);
   }
-  assert.equal(offeredCount,45);
-  assert.equal(families.size,11);
+  assert.deepEqual([offeredCount,families.size],[45,11]);
 
-  // Cycle: 2 body facings + centerlineExposed + sidecarArmor sub-board.
-  const cycleVm=buildVehicleSchematicVM({
-    vehicle:{system:{design:{body:"cycleMedium",sidecar:"lightSidecar",sidecarSide:"right"},sidecar:{attached:false},sidecarArmor:{front:{value:10,max:10}}}},
-    items:[]
-  });
+  const cycleVm=vmOf({body:"cycleMedium",sidecar:"lightSidecar",sidecarSide:"right"},[],{sys:{sidecar:{attached:false},sidecarArmor:{front:{value:10,max:10}}}});
   assert.deepEqual(cycleVm.facings.map(f=>f.facing),["front","rear"]);
-  assert.equal(cycleVm.centerlineExposed,true);
-  assert.equal(cycleVm.sidecarBoard.facings.length,6);
-  assert.equal(cycleVm.sidecarBoard.statusLabel,"Jettisoned");
+  assert.deepEqual([cycleVm.centerlineExposed,cycleVm.sidecarBoard.facings.length,cycleVm.sidecarBoard.statusLabel],[true,6,"Jettisoned"]);
 
-  // Truck bed collapse: bare cab (6), open bed (7 + bedBoxArmor), tipper (11, no topBack), box (12).
-  assert.equal(buildVehicleSchematicVM({vehicle:{system:{design:{body:"cabOverEngine",bed:""}}}}).facings.length,6);
-  const openVm=buildVehicleSchematicVM({vehicle:{system:{design:{body:"cabOverEngine",bed:"open",bedBox:true},bedBoxArmor:{front:{value:12,max:12}}}}});
-  assert.equal(openVm.facings.length,7);
-  assert.equal(openVm.bedBoxBoard.facings.length,6);
-  assert.equal(openVm.bedBoxBoard.weaponLimit,6);
-  const tipperVm=buildVehicleSchematicVM({vehicle:{system:{design:{body:"cabOverEngine",bed:"tipper"}}}});
+  assert.equal(vmOf({body:"cabOverEngine",bed:""}).facings.length,6);
+  const openVm=vmOf({body:"cabOverEngine",bed:"open",bedBox:true},[],{sys:{bedBoxArmor:{front:{value:12,max:12}}}});
+  assert.deepEqual([openVm.facings.length,openVm.bedBoxBoard.facings.length,openVm.bedBoxBoard.weaponLimit],[7,6,6]);
+  const tipperVm=vmOf({body:"cabOverEngine",bed:"tipper"});
   assert.equal(tipperVm.facings.length,11);
   assert(!tipperVm.facings.some(f=>f.facing==="topBack"));
-  assert.equal(buildVehicleSchematicVM({vehicle:{system:{design:{body:"cabOverEngine",bed:"box"}}}}).facings.length,12);
+  assert.equal(vmOf({body:"cabOverEngine",bed:"box"}).facings.length,12);
 });
 
 test("vehicle-schematic-vm proportional bars, 1/6 ticks, 0-space rails (01-99 / 100+), host gear, turret gunner & drag preview",()=>{
-  // Mixed 1/3 + 0.5 triggers 1/6 ticks; pure 0.5 does not.
   const thirdWeapon={id:"w1",name:"Light discharger",type:"weapon",system:{kind:"smoke",mount:"front",spaces:1/3,weight:10,quantity:1}};
   const halfWeapon={id:"w2",name:"Small launcher",type:"weapon",system:{kind:"projectile",mount:"front",spaces:0.5,weight:20,quantity:1,weaponCover:true,ammoEjector:true,magazines:[{id:"m1",ammunition:{value:5,max:5}}]}};
   const gunnerTurret={id:"t1",name:"Gunner turret",type:"component",system:{kind:"turret",capacity:3,manned:true,spaces:2,weight:200,durability:{value:4,max:4}}};
   const zeroItems=Array.from({length:101},(_,i)=>({id:`z${i}`,name:`Fitting ${i+1}`,type:"component",system:{kind:"weaponLink",weight:0}}));
   const rearPlant={id:"rp1",name:"Reserve plant",type:"component",system:{kind:"reservePlant",location:"cargoPlant",spaces:4,weight:300}};
 
-  const vm=buildVehicleSchematicVM({
-    vehicle:{system:{design:{body:"van",interiorOrder:"crew-powerPlant-cargo"}}},
-    items:[thirdWeapon,halfWeapon,gunnerTurret,rearPlant,...zeroItems],
-    mode:"edit",
-    hoveredPreset:{name:"Big gun",type:"weapon",system:{kind:"projectile",spaces:20}}
-  });
-  const frontPool=vm.pools.find(p=>p.poolId==="facing:front");
-  assert.equal(frontPool.bar.showSixthTicks,true);
-  assert.equal(frontPool.bar.tickStep,1/6);
-  assert.equal(frontPool.dropCompatibility.valid,false);
-  const turretPool=vm.pools.find(p=>p.poolId==="turret");
-  assert.equal(turretPool.limit,1); // 3 - 2 gunner reservation
+  const vm=vmOf({body:"van",interiorOrder:"crew-powerPlant-cargo"},[thirdWeapon,halfWeapon,gunnerTurret,rearPlant,...zeroItems],{mode:"edit",hoveredPreset:{name:"Big gun",type:"weapon",system:{kind:"projectile",spaces:20}}});
+  const frontPool=poolOf(vm,"facing:front"),turretPool=poolOf(vm,"turret");
+  assert.deepEqual([frontPool.bar.showSixthTicks,frontPool.bar.tickStep,frontPool.dropCompatibility.valid],[true,1/6,false]);
+  assert.equal(turretPool.limit,1);
   assert(turretPool.nonSpaceConstraints.some(c=>/2 turret spaces/.test(c)));
-  assert.equal(vm.zeroSpaceRail.length,101);
-  assert.equal(vm.zeroSpaceRail[0].badge,"01");
-  assert.equal(vm.zeroSpaceRail[98].badge,"99");
-  assert.equal(vm.zeroSpaceRail[99].badge,"100");
-  assert.equal(vm.zeroSpaceRail[100].badge,"101");
-  assert.equal(formatRailBadge(0),"01");
-  assert.equal(formatRailBadge(99),"100");
-  assert.equal(formatSpaceFraction(1/3),"1/3");
-  assert.equal(spaceFractionSpeech(0.5),"half space");
-  assert.equal(vm.interiorCrates.at(-1).location,"rearPlant");
-  assert.equal(vm.interiorCrates.at(-1).lockedLast,true);
-  // Reserve plant in cargoPlant belongs in cargo pool, NOT interior pool.
-  assert(!vm.pools.find(p=>p.poolId==="interior").contributingItems.some(e=>e.id==="rp1"));
-  assert(vm.pools.find(p=>p.poolId==="cargo").contributingItems.some(e=>e.id==="rp1"));
-  const hostEntry=frontPool.contributingItems.find(e=>e.id==="w2");
-  assert(hostEntry.hostAttachments.some(a=>a.kind==="weaponCover"));
-  assert(hostEntry.hostAttachments.some(a=>a.kind==="magazines"));
-  assert(hostEntry.hostAttachments.some(a=>a.kind==="ammoEjector"));
+  assert.deepEqual([vm.zeroSpaceRail.length,vm.zeroSpaceRail[0].badge,vm.zeroSpaceRail[98].badge,vm.zeroSpaceRail[99].badge,vm.zeroSpaceRail[100].badge],[101,"01","99","100","101"]);
+  assert.deepEqual([formatRailBadge(0),formatRailBadge(99),formatSpaceFraction(1/3),spaceFractionSpeech(0.5)],["01","100","1/3","half space"]);
+  assert.deepEqual([vm.interiorCrates.at(-1).location,vm.interiorCrates.at(-1).lockedLast],[ "rearPlant",true]);
+  assert(vm.interiorCrates.at(-1).items.some(e=>e.id==="rp1"));
+  assert(!poolOf(vm,"interior").contributingItems.some(e=>e.id==="rp1"));
+  assert(poolOf(vm,"cargo").contributingItems.some(e=>e.id==="rp1"));
+  assert(!vm.interiorCrates.find(c=>c.location==="cargo").items.some(e=>e.id==="rp1"));
+  const hostKinds=frontPool.contributingItems.find(e=>e.id==="w2").hostAttachments.map(a=>a.kind);
+  for(const k of ["weaponCover","magazines","ammoEjector"])assert(hostKinds.includes(k));
 });
 
-test("encounter action timings match gameplay.mjs dispatcher and services verbatim (§2.1)",()=>{
-  const gameplaySrc=readFileSync(new URL("../module/services/gameplay.mjs",import.meta.url),"utf8");
-  const heliSrc=readFileSync(new URL("../module/services/helicopters.mjs",import.meta.url),"utf8");
-  const sunroofSrc=readFileSync(new URL("../module/services/sunroof.mjs",import.meta.url),"utf8");
-  const convSrc=readFileSync(new URL("../module/services/convertible-top.mjs",import.meta.url),"utf8");
-  const rocketSrc=readFileSync(new URL("../module/services/rocket-boosters.mjs",import.meta.url),"utf8");
-  const remoteSrc=readFileSync(new URL("../module/services/remote-ignition.mjs",import.meta.url),"utf8");
+test("encounter action timings match gameplay.mjs dispatcher and service gates behaviorally (§2.1)",async()=>{
+  const expected=[
+    ["speed","before-movement"],["sunroofStance","before-movement"],["sunroofHatch","any"],
+    ["moveConvertible","before-movement"],["fireRockets","before-movement"],["heliClimb","before-movement"],
+    ["heliDescend","any"],["switchStealth","any",false],["orderComputerGunner",null,false],
+    ["scanRadar",null,false],["heliSystemToggle",null,true],["switchOverdrive","after-movement"],
+    ["openBoostBottle","after-movement"],["operateChute","after-movement",true],["sendIgnition","after-movement"]
+  ];
+  for(const [k,timing,fire] of expected) {
+    if(timing)assert.equal(ENCOUNTER_ACTION_CATALOG[k].timing,timing,k);
+    if(fire!==undefined)assert.equal(ENCOUNTER_ACTION_CATALOG[k].spendsFiringAction,fire,k);
+  }
 
-  // Verify key before-movement / any / after-movement distinctions directly against source gates.
-  assert.equal(ENCOUNTER_ACTION_CATALOG.speed.timing,"before-movement");
-  assert.equal(ENCOUNTER_ACTION_CATALOG.sunroofStance.timing,"before-movement");
-  assert.equal(ENCOUNTER_ACTION_CATALOG.sunroofHatch.timing,"any");
-  assert.equal(ENCOUNTER_ACTION_CATALOG.moveConvertible.timing,"before-movement");
-  assert.equal(ENCOUNTER_ACTION_CATALOG.fireRockets.timing,"before-movement");
-  assert.equal(ENCOUNTER_ACTION_CATALOG.heliClimb.timing,"before-movement");
-  assert.equal(ENCOUNTER_ACTION_CATALOG.heliDescend.timing,"any");
-  assert.equal(ENCOUNTER_ACTION_CATALOG.switchStealth.timing,"any");
-  assert.equal(ENCOUNTER_ACTION_CATALOG.switchStealth.spendsFiringAction,false);
-  assert.equal(ENCOUNTER_ACTION_CATALOG.orderComputerGunner.spendsFiringAction,false);
-  assert.equal(ENCOUNTER_ACTION_CATALOG.scanRadar.spendsFiringAction,false);
-  assert.equal(ENCOUNTER_ACTION_CATALOG.heliSystemToggle.spendsFiringAction,true);
-  assert.equal(ENCOUNTER_ACTION_CATALOG.switchOverdrive.timing,"after-movement");
-  assert.equal(ENCOUNTER_ACTION_CATALOG.openBoostBottle.timing,"after-movement");
-  assert.equal(ENCOUNTER_ACTION_CATALOG.operateChute.timing,"after-movement");
-  assert.equal(ENCOUNTER_ACTION_CATALOG.operateChute.spendsFiringAction,true);
-  assert.equal(ENCOUNTER_ACTION_CATALOG.sendIgnition.timing,"after-movement");
+  resetGameplay();
+  const baseGet=game.settings.get;
+  game.settings.get=(scope,key)=>key.startsWith("publication-")||baseGet(scope,key);
+  const pilot=driver("Pilot"),rider=driver("Rider"),convPilot=driver("Conv"),rocketPilot=driver("Rocket"),heliPilot=driver("Heli");
+  heliPilot.system.campaign={skills:[{key:"helicopterPilot",level:1}]};
+  const sunroofCar=vehicle("Sunroof",pilot),convCar=vehicle("Conv",convPilot),rocketCar=vehicle("Rocket",rocketPilot),heli=vehicle("Chopper",heliPilot);
+  sunroofCar.system.crew.push({actorId:rider.id,role:"passenger"});
+  Object.assign(heli.system,{speed:20,acceleration:10,topSpeed:100,design:{body:"heliSmall",plant:"heliSmall",chassis:"standard",suspension:"heavy",tire:"resistant",armorType:"plastic",wheels:0,budget:0},turnState:{heli:{airborne:true,altitude:2,flightPhase:"airborne",warmedUp:true,mainRotorDP:10,mainRotorMaxDP:10,tailRotorDP:5,tailRotorMaxDP:5}}});
+  for(const [p,v] of [[pilot,sunroofCar],[rider,sunroofCar],[convPilot,convCar],[rocketPilot,rocketCar],[heliPilot,heli]])Object.assign(p.system,{onFoot:false,seatedVehicle:v.uuid});
+  game.actors.push(pilot,rider,convPilot,rocketPilot,heliPilot,sunroofCar,convCar,rocketCar,heli);
+  canvas.scene=scene;
+  const srTok=token(sunroofCar,100,100,0);
+  token(convCar,200,100,0);token(rocketCar,300,100,0);token(heli,400,100,0);
 
-  assert.match(sunroofSrc,/if\(state\.movementStarted\)/);
-  assert.match(convSrc,/if\(state\.movementStarted\)/);
-  assert.match(rocketSrc,/if\(state\.movementStarted\)/);
-  assert.match(heliSrc,/if \(mode !== "descend" && state\.movementStarted\)/);
-  assert.match(remoteSrc,/assertMovementSettled\(live\)/);
-  assert.match(gameplaySrc,/if\(action==="switchOverdrive"\)\{await assertMovementComplete\(state\)/);
-  assert.match(gameplaySrc,/if\(action==="openBoostBottle"\)\{await assertMovementComplete\(state\)/);
-  assert.match(gameplaySrc,/if\(action==="operateChute"\)[\s\S]{0,160}await assertMovementComplete\(state\)/);
+  for(const preset of ["sunroof","overdrive","dragChute","ignitionReceiver"])await command("preset",sunroofCar,{preset});
+  const receiver=sunroofCar.items.find(i=>i.system.kind==="ignitionReceiver");
+  await command("preset",convCar,{preset:"convertibleTop"});
+  await command("preset",rocketCar,{preset:"rocketBooster"});
+  await command("build",rocketCar);
+  const boosterItem=rocketCar.items.find(i=>i.system.kind==="rocketBooster");
+  await command("setupPersonal",pilot,{preset:"ignitionTransmitter"});
+  const tx=pilot.items.find(i=>i.system.kind==="ignitionTransmitter");
+  await command("pairIgnition",pilot,{itemId:tx.id,receiverUuid:receiver.uuid});
+  await command("start");
+
+  saved.movementStarted=true;
+  await command("sunroof",sunroofCar,{operation:"open",person:rider.id});
+  sunroofCar.items.find(i=>i.system.kind==="sunroof").system.sunroofMove={encounter:saved.id,open:true,due:0};
+  await assert.rejects(command("sunroof",sunroofCar,{operation:"stand",person:rider.id}),/before movement/i);
+  await assert.rejects(command("moveConvertible",convCar,{down:true,person:convPilot.id}),/before movement/i);
+  await assert.rejects(command("fireRockets",rocketCar,{ids:[boosterItem.id],person:rocketPilot.id}),/before movement/i);
+  await assert.rejects(command("heliAltitude",heli,{mode:"climb",amount:0.25}),/before movement/i);
+  await command("heliAltitude",heli,{mode:"descend",amount:0.5});
+
+  saved.movementStarted=false;
+  await assert.rejects(command("switchOverdrive",sunroofCar,{engaged:true,person:pilot.id}),/movement/i);
+  await assert.rejects(command("openBoostBottle",sunroofCar,{person:pilot.id}),/movement/i);
+  await assert.rejects(command("operateChute",sunroofCar,{operation:"deploy",person:pilot.id}),/movement/i);
+  await assert.rejects(command("sendIgnition",pilot,{itemId:tx.id,targetUuid:srTok.uuid,carrierTokenUuid:srTok.uuid,command:"off"}),/movement/i);
 });
 
 test("service-equivalent movement-obligation projection handles towed, carried, helicopter climb, advanced pedestrians, walkCycle and hidden redaction",()=>{
   const state={active:true,id:"enc1",turn:1,phase:1,movementStarted:false};
-  const heliFullClimb={
-    uuid:"Actor.heli1",name:"Chopper A",type:"vehicle",
-    system:{speed:20,turnState:{phase:"enc1:1:1",spent:0,heli:{climbTurn:"enc1:1",climbDeductions:[1,0,0,0,0]}}}
-  };
-  const heliPartialClimb={
-    uuid:"Actor.heli2",name:"Chopper B",type:"vehicle",
-    system:{speed:20,turnState:{phase:"enc1:1:1",spent:0,heli:{climbTurn:"enc1:1",climbDeductions:[0.5,0,0,0,0]}}}
-  };
-  const towedTrailer={uuid:"Actor.tr1",name:"Trailer",type:"vehicle",towed:true,system:{speed:60,turnState:{}}};
-  const carriedBike={uuid:"Actor.bk1",name:"Stowed Bike",type:"vehicle",carried:true,system:{speed:60,turnState:{}}};
-  const advancedPed={uuid:"Actor.ped0",name:"Already Done",type:"driver",footSpeed:12.5,footAllowance:0.25,system:{onFoot:true,health:{value:3},pedestrian:{encounter:"enc1",stamp:1,phase:"enc1:1:1",spent:0,pace:"run",speed:12.5}}};
+  const heliFull={uuid:"Actor.heli1",name:"Chopper A",type:"vehicle",system:{speed:20,turnState:{phase:"enc1:1:1",spent:0,heli:{climbTurn:"enc1:1",climbDeductions:[1,0,0,0,0]}}}};
+  const heliPart={uuid:"Actor.heli2",name:"Chopper B",type:"vehicle",system:{speed:20,turnState:{phase:"enc1:1:1",spent:0,heli:{climbTurn:"enc1:1",climbDeductions:[0.5,0,0,0,0]}}}};
+  const towed={uuid:"Actor.tr1",name:"Trailer",type:"vehicle",towed:true,system:{speed:60,turnState:{}}};
+  const carried={uuid:"Actor.bk1",name:"Stowed Bike",type:"vehicle",carried:true,system:{speed:60,turnState:{}}};
+  const advPed={uuid:"Actor.ped0",name:"Done",type:"driver",footSpeed:12.5,footAllowance:0.25,system:{onFoot:true,health:{value:3},pedestrian:{encounter:"enc1",stamp:1,phase:"enc1:1:1",spent:0,pace:"run",speed:12.5}}};
   const ped={uuid:"Actor.ped1",name:"Runner",type:"driver",footSpeed:12.5,footAllowance:0.25,system:{onFoot:true,health:{value:3},pedestrian:{encounter:"enc1",stamp:0,phase:"enc1:1:1",spent:0,pace:"run",speed:12.5}}};
 
-  // Full climb deduction + towed + carried + already-advanced pedestrian -> only Runner owes movement!
-  const ob1=projectPhaseObligations({state,participants:[heliFullClimb,towedTrailer,carriedBike,advancedPed,ped]});
-  assert.equal(projectParticipantMovement(heliFullClimb,state).remaining,0);
-  assert.equal(projectParticipantMovement(towedTrailer,state).remaining,0);
-  assert.equal(projectParticipantMovement(carriedBike,state).remaining,0);
-  assert.equal(projectParticipantMovement(advancedPed,state).remaining,0);
+  const ob1=projectPhaseObligations({state,participants:[heliFull,towed,carried,advPed,ped]});
+  for(const p of [heliFull,towed,carried,advPed])assert.equal(projectParticipantMovement(p,state).remaining,0);
   assert.deepEqual(ob1.movers.map(m=>m.uuid),["Actor.ped1"]);
   assert.equal(ob1.orderRefusalFor("Actor.ped1"),null);
   assert.equal(ob1.orderRefusalFor("Actor.ped1",{speedOverride:CYCLE_PUSH_SPEED,onFootOverride:true}),null);
 
-  // Helicopter with partial climb deduction (1.0 - 0.5 = 0.5 remaining) still blocks both pedestrian and walkCycle.
-  const ob2=projectPhaseObligations({state,participants:[heliPartialClimb,ped]});
-  assert.equal(projectParticipantMovement(heliPartialClimb,state).remaining,0.5);
+  const ob2=projectPhaseObligations({state,participants:[heliPart,ped]});
+  assert.equal(projectParticipantMovement(heliPart,state).remaining,0.5);
   assert.match(ob2.orderRefusalFor("Actor.ped1").message,/Chopper B/);
   assert.match(ob2.orderRefusalFor("Actor.ped1",{speedOverride:CYCLE_PUSH_SPEED,onFootOverride:true}).message,/Chopper B/);
 
-  // Hidden faster participant is never named or placed in non-GM view; generic message only.
   const hiddenCar={uuid:"Actor.hid",name:"Hidden Car",type:"vehicle",hidden:true,system:{speed:60,turnState:{}}};
   const obHidden=projectPhaseObligations({state,participants:[hiddenCar,ped],viewerIsGM:false});
-  assert.equal(obHidden.hiddenBlocking,true);
-  assert.equal(obHidden.hiddenNotice,HIDDEN_MOVER_NOTICE);
-  assert(!obHidden.movers.some(m=>m.uuid==="Actor.hid"));
-  assert.equal(obHidden.orderRefusalFor("Actor.ped1").message,HIDDEN_MOVER_NOTICE);
-  assert.equal(obHidden.nextPhaseBlocker.reason,HIDDEN_MOVER_NOTICE);
-  assert(!JSON.stringify(obHidden.movers).includes("Hidden Car"));
-  // GM sees the hidden mover normally.
-  const obGM=projectPhaseObligations({state,participants:[hiddenCar,ped],viewerIsGM:true});
-  assert.equal(obGM.movers[0].name,"Hidden Car");
+  assert.deepEqual([obHidden.hiddenBlocking,obHidden.hiddenNotice,obHidden.orderRefusalFor("Actor.ped1").message,obHidden.nextPhaseBlocker.reason],[true,HIDDEN_MOVER_NOTICE,HIDDEN_MOVER_NOTICE,HIDDEN_MOVER_NOTICE]);
+  assert(!obHidden.movers.some(m=>m.uuid==="Actor.hid")&&!JSON.stringify(obHidden.movers).includes("Hidden Car"));
+  assert.equal(projectPhaseObligations({state,participants:[hiddenCar,ped],viewerIsGM:true}).movers[0].name,"Hidden Car");
 });
 
 test("movementWarnings, brakeLadderFor, remote receiver refusals and fail-closed unsupported rules",()=>{
   const state={active:true,id:"e1",turn:1,phase:3,movementStarted:false};
-  // 65 mph P3 allowance is 1.5": 0.5" straight first forfeits maneuver; after maneuvered it does not.
-  const w1=movementWarnings({vehicle:{speed:65,design:{body:"midsize"},turnState:{phase:"e1:1:3",spent:0,maneuvered:false}},state,kind:"straight",distance:0.5});
-  assert(w1.some(w=>w.code==="forfeit-maneuver"));
-  const w2=movementWarnings({vehicle:{speed:65,design:{body:"midsize"},turnState:{phase:"e1:1:3",spent:1,maneuvered:true}},state,kind:"straight",distance:0.5});
-  assert(!w2.some(w=>w.code==="forfeit-maneuver"));
-  // 5 mph straight forfeits pivot; 2.5 mph oversized warns straight; non-oversized 2.5 mph pivot refused.
+  assert(movementWarnings({vehicle:{speed:65,design:{body:"midsize"},turnState:{phase:"e1:1:3",spent:0,maneuvered:false}},state,kind:"straight",distance:0.5}).some(w=>w.code==="forfeit-maneuver"));
+  assert(!movementWarnings({vehicle:{speed:65,design:{body:"midsize"},turnState:{phase:"e1:1:3",spent:1,maneuvered:true}},state,kind:"straight",distance:0.5}).some(w=>w.code==="forfeit-maneuver"));
   assert(movementWarnings({vehicle:{speed:5,design:{body:"midsize"},turnState:{}},state:{...state,phase:1},kind:"straight",distance:0.25}).some(w=>w.code==="forfeit-pivot-5"));
   assert(movementWarnings({vehicle:{speed:2.5,design:{body:"bus30"},turnState:{}},state:{...state,phase:1},kind:"straight",distance:0.25}).some(w=>w.code==="forfeit-pivot-2.5"));
   assert(movementWarnings({vehicle:{speed:2.5,design:{body:"midsize"},turnState:{}},state:{...state,phase:1},kind:"pivot",distance:0}).some(w=>w.code==="oversized-only-pivot"));
-  // Controlled skid 1" bars aimed fire and applies 2 tire damage on completion.
-  assert.equal(CONTROLLED_SKID_COSTS[1].aimBarred,true);
-  assert.equal(CONTROLLED_SKID_COSTS[1].tireDamage,2);
-  assert.equal(brakeLadderFor({design:{body:"heliSmall"}}).family,"helicopter");
+  assert.deepEqual([CONTROLLED_SKID_COSTS[1].aimBarred,CONTROLLED_SKID_COSTS[1].tireDamage,brakeLadderFor({design:{body:"heliSmall"}}).family],[true,2,"helicopter"]);
 
-  // Remote receiver refuses takeControl and switchDriver.
-  const driver={id:"d1",uuid:"Actor.d1",type:"driver",system:{health:{value:3},onFoot:false}};
-  const receiver={uuid:"Actor.rx",name:"Drone",type:"vehicle",system:{speed:30,acceleration:10,topSpeed:90,design:{body:"midsize"},crew:[{actorId:"d1",role:"driver"}],guidance:{senderId:"s1"},turnState:{}}};
-  const desc=encounterActionDescriptors({state,actor:receiver,crewActors:[driver],participants:[receiver]});
-  const takeCtrl=desc.actions.find(a=>a.id==="takeControl");
-  assert.equal(takeCtrl.available,false);
-  assert.equal(takeCtrl.availability.reason,REMOTE_GUIDANCE_CONTROL_REFUSAL);
+  const drv={id:"d1",uuid:"Actor.d1",type:"driver",system:{health:{value:3},onFoot:false}};
+  const receiver=carOf("Actor.rx",{guidance:{senderId:"s1"},turnState:{}});
+  const takeCtrl=actOf(encounterActionDescriptors({state,actor:receiver,crewActors:[drv],participants:[receiver]}),"takeControl");
+  assert.deepEqual([takeCtrl.available,takeCtrl.availability.reason],[false,REMOTE_GUIDANCE_CONTROL_REFUSAL]);
 
-  // Unsupported rules fail closed.
-  const badState={...state,rules:{schemaVersion:99}};
-  const blocked=encounterActionDescriptors({state:badState,actor:receiver,crewActors:[driver],participants:[receiver]});
+  const blocked=encounterActionDescriptors({state:{...state,rules:{schemaVersion:99}},actor:receiver,crewActors:[drv],participants:[receiver]});
   assert.equal(blocked.status,"unsupported");
   assert(blocked.actions.every(a=>a.available===false));
 });
 
-test("pre-review regressions: completed pedestrians, incompatible drops, covered weapon space, exact fractional fit and construction failure",()=>{
-  // 1. Exhausted and already-advanced pedestrians cannot be offered movePedestrian.
+test("pre-review regressions: completed pedestrians, drops, covered space, fractions, construction failure, box rear pool & snapshots",()=>{
   const state={active:true,id:"enc9",turn:1,phase:1,movementStarted:false};
   const exhaustedPed={uuid:"Actor.pEx",name:"Exhausted",type:"driver",footSpeed:12.5,footAllowance:0.25,system:{onFoot:true,health:{value:3},pedestrian:{encounter:"enc9",stamp:0,phase:"enc9:1:1",spent:0.25,pace:"run",speed:12.5}}};
   const advancedPed={uuid:"Actor.pAdv",name:"Advanced",type:"driver",footSpeed:12.5,footAllowance:0.25,system:{onFoot:true,health:{value:3},pedestrian:{encounter:"enc9",stamp:1,phase:"enc9:1:1",spent:0,pace:"run",speed:12.5}}};
-  assert.equal(encounterActionDescriptors({state,actor:exhaustedPed,participants:[exhaustedPed]}).actions.find(a=>a.id==="movePedestrian").available,false);
-  assert.equal(encounterActionDescriptors({state,actor:advancedPed,participants:[advancedPed]}).actions.find(a=>a.id==="movePedestrian").available,false);
+  assert.equal(actOf(encounterActionDescriptors({state,actor:exhaustedPed,participants:[exhaustedPed]}),"movePedestrian").available,false);
+  assert.equal(actOf(encounterActionDescriptors({state,actor:advancedPed,participants:[advancedPed]}),"movePedestrian").available,false);
 
-  // Behavioral timing gate checks: before-movement locks once movementStarted, after-movement unlocks once movementComplete, spendsFiringAction locks once fired.
   const drv={id:"d1",uuid:"Actor.d1",type:"driver",system:{health:{value:3},onFoot:false,lastFired:""}};
-  const car={uuid:"Actor.c1",name:"Car",type:"vehicle",system:{speed:30,acceleration:10,topSpeed:90,design:{body:"midsize"},crew:[{actorId:"d1",role:"driver"}],turnState:{phase:"enc9:1:1",spent:0}}};
+  const car=carOf("Actor.c1");
   const beforeMove=encounterActionDescriptors({state:{...state,movementStarted:false},actor:car,crewActors:[drv],participants:[car]});
-  assert.equal(beforeMove.actions.find(a=>a.id==="speed").available,true);
-  assert.equal(beforeMove.actions.find(a=>a.id==="attack").available,false);
-  const duringMove=encounterActionDescriptors({state:{...state,movementStarted:true},actor:car,crewActors:[drv],participants:[car]});
-  assert.equal(duringMove.actions.find(a=>a.id==="speed").available,false);
-  const doneCar={...car,system:{...car.system,turnState:{phase:"enc9:1:1",spent:1}}};
-  const afterMove=encounterActionDescriptors({state:{...state,movementStarted:true},actor:doneCar,crewActors:[drv],participants:[doneCar]});
-  assert.equal(afterMove.actions.find(a=>a.id==="attack").available,true);
+  assert.equal(actOf(beforeMove,"speed").available,true);
+  assert.equal(actOf(beforeMove,"attack").available,false);
+  assert.equal(actOf(encounterActionDescriptors({state:{...state,movementStarted:true},actor:car,crewActors:[drv],participants:[car]}),"speed").available,false);
+  const doneCar=carOf("Actor.c1",{turnState:{phase:"enc9:1:1",spent:1}});
+  assert.equal(actOf(encounterActionDescriptors({state:{...state,movementStarted:true},actor:doneCar,crewActors:[drv],participants:[doneCar]}),"attack").available,true);
   const firedDrv={...drv,system:{...drv.system,lastFired:"enc9:1"}};
-  assert.equal(encounterActionDescriptors({state:{...state,movementStarted:true},actor:doneCar,crewActors:[firedDrv],participants:[doneCar]}).actions.find(a=>a.id==="attack").available,false);
+  assert.equal(actOf(encounterActionDescriptors({state:{...state,movementStarted:true},actor:doneCar,crewActors:[firedDrv],participants:[doneCar]}),"attack").available,false);
 
-  // 2. Incompatible weapon on rocket-only platform rejected even when spaces fit.
   const rocketPlat={id:"rp",name:"Rocket platform",type:"component",system:{kind:"turret",rocketPlatform:true,capacity:2,spaces:0,weight:50,durability:{value:2,max:2}}};
-  const platVm=buildVehicleSchematicVM({
-    vehicle:{system:{design:{body:"midsize"}}},
-    items:[rocketPlat],
-    mode:"edit",
-    hoveredPreset:PRESETS.gun
-  });
-  const platPool=platVm.pools.find(p=>p.poolId==="turret");
+  const platPool=poolOf(vmOf({body:"midsize"},[rocketPlat],{mode:"edit",hoveredPreset:PRESETS.gun}),"turret");
   assert.equal(platPool.dropCompatibility.valid,false);
   assert(platPool.dropCompatibility.reasons.some(r=>/rockets that are fired once/i.test(r)));
 
-  // 3. Covered weapon at capacity boundary accounts for installedCover(data).space (>2 covered spaces adds +1 space).
   const coveredGun={name:"Covered cannon",type:"weapon",system:{...structuredClone(PRESETS.gun.system),spaces:3,weaponCover:true}};
-  const covVm=buildVehicleSchematicVM({
-    vehicle:{system:{design:{body:"midsize"}}}, // spaces=13 => facing limit=4
-    items:[{id:"w1",name:"Existing gun",type:"weapon",system:{...structuredClone(PRESETS.gun.system),mount:"front",spaces:1}}],
-    mode:"edit",
-    hoveredPreset:coveredGun
-  });
-  const covFront=covVm.pools.find(p=>p.poolId==="facing:front");
+  const covFront=poolOf(vmOf({body:"midsize"},[{id:"w1",name:"Gun",type:"weapon",system:{...structuredClone(PRESETS.gun.system),mount:"front",spaces:1}}],{mode:"edit",hoveredPreset:coveredGun}),"facing:front");
   assert.equal(covFront.dropCompatibility.valid,false);
   assert.equal(covFront.dropCompatibility.projectedUsed,5);
 
-  // 4. Exact-fit fractional drop on heliSmall (limit 19/3): 17/3 used + 2/3 added = 19/3 exact fit!
   const fracItems=Array.from({length:17},(_,i)=>({id:`f${i}`,name:`Mini ${i}`,type:"weapon",system:{kind:"smoke",mount:"front",spaces:1/3,weight:5,quantity:1}}));
-  const twoThirds={name:"Twin dropper",type:"weapon",system:{kind:"smoke",mount:"front",spaces:2/3,weight:10,quantity:1}};
-  const heliVm=buildVehicleSchematicVM({
-    vehicle:{system:{design:{body:"heliSmall",plant:"heliSmall"}}},
-    items:fracItems,
-    mode:"edit",
-    hoveredPreset:twoThirds
-  });
-  const heliFront=heliVm.pools.find(p=>p.poolId==="facing:front");
+  const heliFront=poolOf(vmOf({body:"heliSmall",plant:"heliSmall"},fracItems,{mode:"edit",hoveredPreset:{name:"Twin",type:"weapon",system:{kind:"smoke",mount:"front",spaces:2/3,weight:10,quantity:1}}}),"facing:front");
   assert.equal(heliFront.dropCompatibility.projectedOverage,0);
   assert.equal(heliFront.dropCompatibility.valid,true);
 
-  // 5. Construction failure preserves error, marks totals unavailable, and disables drop previews.
-  const badVm=buildVehicleSchematicVM({
-    vehicle:{system:{design:{body:"midsize",chassis:"invalidChassis"}}},
-    items:[],
-    mode:"edit",
-    hoveredPreset:PRESETS.gun
-  });
+  const badVm=vmOf({body:"midsize",chassis:"invalidChassis"},[],{mode:"edit",hoveredPreset:PRESETS.gun});
   assert.equal(badVm.totals.unavailable,true);
   assert.equal(badVm.totals.valid,false);
   assert.equal(badVm.totals.usedSpaces,null);
   assert(badVm.totals.errors.length>0);
-  assert.equal(badVm.pools.find(p=>p.poolId==="interior").dropCompatibility.valid,false);
-  assert.equal(badVm.pools.find(p=>p.poolId==="facing:front").dropCompatibility.valid,false);
+  assert.equal(poolOf(badVm,"interior").dropCompatibility.valid,false);
+  assert.equal(poolOf(badVm,"facing:front").dropCompatibility.valid,false);
 
-  // 6. Extended armor on long bodies (leftBack/rightBack) is included in schematic construction totals.
   const busDesign={body:"bus30",plant:"truckRegular",chassis:"standard",suspension:"heavy",tire:"resistant",wheels:10};
   const busArmor={front:{max:20},rear:{max:20},left:{max:15},right:{max:15},top:{max:10},underbody:{max:10},leftBack:{max:25},rightBack:{max:25},topBack:{max:10},underbodyBack:{max:10}};
   const expectedBus=construction({...busDesign,armor:Object.fromEntries(Object.entries(busArmor).map(([k,v])=>[k,v.max]))});
-  const busVm=buildVehicleSchematicVM({vehicle:{system:{design:busDesign,armor:busArmor}},items:[]});
+  const busVm=vmOf(busDesign,[],{sys:{armor:busArmor}});
   assert.equal(busVm.totals.weight,expectedBus.weight);
   assert.equal(busVm.totals.cost,expectedBus.cost);
 
-  // 7. Armored weapon box enforces shared capacity across facings.
-  const fullBoxItems=[{id:"bw1",name:"Heavy rear weapon",type:"weapon",system:{...structuredClone(PRESETS.gun.system),mount:"rear",spaces:6}}];
-  const boxVm=buildVehicleSchematicVM({
-    vehicle:{system:{design:{body:"cabOverEngine",plant:"truckRegular",bed:"open",bedBox:true}}},
-    items:fullBoxItems,
-    mode:"edit",
-    hoveredPreset:PRESETS.gun
-  });
+  const boxVm=vmOf({body:"cabOverEngine",plant:"truckRegular",bed:"open",bedBox:true},[{id:"bw1",name:"Heavy rear",type:"weapon",system:{...structuredClone(PRESETS.gun.system),mount:"rear",spaces:6}}],{mode:"edit",hoveredPreset:PRESETS.gun});
+  assert.equal(boxVm.facings.length,7);
   assert.equal(boxVm.bedBoxBoard.weaponUsed,6);
-  const boxUnder=boxVm.pools.find(p=>p.poolId==="facing:underbodyBack");
+  const boxRear=poolOf(boxVm,"facing:rear");
+  assert.ok(boxRear);
+  assert.equal(boxRear.applicable,true);
+  assert.equal(boxRear.limit,6);
+  assert.equal(boxRear.used,6);
+  assert.equal(boxRear.dropCompatibility.valid,false);
+  const boxUnder=poolOf(boxVm,"facing:underbodyBack");
   assert.equal(boxUnder.dropCompatibility.valid,false);
   assert(boxUnder.dropCompatibility.reasons.some(r=>/armored box/i.test(r)));
 
-  // 8. Omitted participants fails closed for after-movement actions & fire mode; partially moved 5 mph vehicle cannot pivot.
-  const omitted=encounterActionDescriptors({state,actor:car,crewActors:[drv]});
-  assert.equal(omitted.movementComplete,false);
-  assert.equal(omitted.mode,"move");
-  assert.equal(omitted.actions.find(a=>a.id==="attack").available,false);
-  const slowMoved={uuid:"Actor.s5",name:"SlowCar",type:"vehicle",system:{speed:5,acceleration:10,topSpeed:90,design:{body:"midsize"},crew:[{actorId:"d1",role:"driver"}],turnState:{phase:"enc9:1:1",spent:0.25}}};
-  assert.equal(encounterActionDescriptors({state,actor:slowMoved,crewActors:[drv],participants:[slowMoved]}).actions.find(a=>a.id==="pivot").available,false);
+  const flatbedVm=vmOf({body:"semiFlatbed",bedBox:true});
+  assert.deepEqual(flatbedVm.facings.map(f=>f.facing),["underbody","underbodyBack"]);
+  assert.equal(poolOf(flatbedVm,"facing:rear")?.applicable,true);
+
+  for(const participants of [undefined,[],[carOf("Actor.otherDone",{turnState:{phase:"enc9:1:1",spent:1}})]]) {
+    const snap=encounterActionDescriptors({state,actor:car,crewActors:[drv],participants});
+    assert.equal(snap.movementComplete,false);
+    assert.equal(snap.mode,"move");
+    assert.equal(actOf(snap,"attack").available,false);
+    assert(snap.obligations.movers.some(m=>m.uuid===car.uuid));
+  }
+  const slowMoved=carOf("Actor.s5",{speed:5,turnState:{phase:"enc9:1:1",spent:0.25}});
+  assert.equal(actOf(encounterActionDescriptors({state,actor:slowMoved,crewActors:[drv],participants:[slowMoved]}),"pivot").available,false);
+});
+
+test("PR #843 review regressions: full interior, crew totals, host fittings, pod identity, encounter rules, afloat braking & ultra-slow pivots",()=>{
+  // 1. Full interior (car3=5 + driver=2 + bulk=6 = 13/13) rejects fixed weapon drop into empty front facing.
+  const fullVm=vmOf({body:"midsize",plant:"car3"},[{id:"g1",name:"Bulk",type:"component",system:{kind:"computer",spaces:6,weight:100,quantity:1}}],{mode:"edit",hoveredPreset:PRESETS.gun});
+  assert.equal(fullVm.totals.usedSpaces,13);
+  const fullFront=poolOf(fullVm,"facing:front");
+  assert.equal(fullFront.used,0);
+  assert.equal(fullFront.dropCompatibility.valid,false);
+  assert(fullFront.dropCompatibility.reasons.some(r=>/interior space/i.test(r)));
+
+  // 2. Fallback construction totals include system.crew (plant 5 + driver 2 + gunner 2 + rack 3 = 12/13).
+  const twoCrewVm=vmOf({body:"midsize",plant:"car3"},[{id:"g2",name:"Rack",type:"component",system:{kind:"computer",spaces:3,weight:100,quantity:1}}],{sys:{crew:[{actorId:"d1",role:"driver"},{actorId:"g1",role:"gunner"}]},mode:"edit",hoveredPreset:{name:"Part",type:"component",system:{kind:"computer",spaces:2,weight:50}}});
+  assert.equal(twoCrewVm.totals.usedSpaces,12);
+  assert.equal(poolOf(twoCrewVm,"interior").dropCompatibility.valid,false);
+
+  // 3. Host fittings: componentArmor + fireInsulation take turret capacity (3/2); magazines take interior space.
+  const turret2={id:"t2",name:"Turret",type:"component",system:{kind:"turret",capacity:2,spaces:1,weight:100,durability:{value:4,max:4}}};
+  const shielded={id:"mg1",name:"Shielded MG",type:"weapon",system:{...structuredClone(PRESETS.gun.system),mount:"turret",spaces:1,componentArmor:{max:5,value:5,type:"plastic"},fireInsulated:true}};
+  const tPool=poolOf(vmOf({body:"midsize",plant:"car3"},[turret2,shielded]),"turret");
+  assert.equal(tPool.used,3);
+  assert.equal(tPool.overage,1);
+  assert.equal(tPool.statusLabel,"3 / 2");
+  const dropTPool=poolOf(vmOf({body:"midsize",plant:"car3"},[turret2],{mode:"edit",hoveredPreset:shielded}),"turret");
+  assert.equal(dropTPool.dropCompatibility.valid,false);
+  assert.equal(dropTPool.dropCompatibility.projectedUsed,3);
+  const magWeapon={name:"MG+mag",type:"weapon",system:{...structuredClone(PRESETS.gun.system),spaces:1,magazines:[{id:"m1",ammunition:{value:10,max:10}}]}};
+  const magTPool=poolOf(vmOf({body:"midsize",plant:"car3"},[turret2,{id:"fill",name:"Filler",type:"component",system:{kind:"computer",spaces:5,weight:100}}],{mode:"edit",hoveredPreset:magWeapon}),"turret");
+  assert.equal(magTPool.dropCompatibility.projectedUsed,1);
+  assert.equal(magTPool.dropCompatibility.valid,false);
+  assert(magTPool.dropCompatibility.reasons.some(r=>/interior space/i.test(r)));
+
+  // 4. Pod drop preview applies destination podSide before checking mount restrictions.
+  const pod3={id:"pL",name:"Left pod",type:"component",system:{kind:"weaponPod",mount:"left",capacity:3,spaces:0,weight:400,durability:{value:4,max:4}}};
+  const leftPod=poolOf(vmOf({body:"midsize",plant:"car3"},[pod3],{mode:"edit",hoveredPreset:PRESETS.heavyRotary}),"pod:left");
+  assert.equal(leftPod.dropCompatibility.valid,false);
+  assert(leftPod.dropCompatibility.reasons.some(r=>/heavy rotary/i.test(r)));
+
+  // 5. Encounter state using encounterRules([]) is validated with validateEncounterRules.
+  const drv={id:"d1",uuid:"Actor.d1",type:"driver",system:{health:{value:3},onFoot:false,lastFired:""}};
+  const car=carOf("Actor.c1",{turnState:{phase:"encR:1:1",spent:0}});
+  const validState={active:true,id:"encR",turn:1,phase:1,movementStarted:false,rules:encounterRules([])};
+  const validDesc=encounterActionDescriptors({state:validState,actor:car,crewActors:[drv],participants:[car]});
+  assert.equal(validDesc.status,"ready");
+  assert.equal(actOf(validDesc,"speed").available,true);
+  const badInfoDesc=encounterActionDescriptors({state:{...validState,rules:{...encounterRules([]),informationMode:"private"}},actor:car,crewActors:[drv],participants:[car]});
+  assert.equal(badInfoDesc.status,"unsupported");
+  assert(badInfoDesc.actions.every(a=>a.available===false));
+
+  // 6. Afloat amphibious & boat brake ladders derive maxDecel from boatMaxDeceleration.
+  assert.equal(brakeLadderFor({design:{body:"midsize"},acceleration:10,amphibious:{water:true}}).maxDecel,10);
+  assert.equal(brakeLadderFor({design:{body:"speedboat",jetDrive:false},acceleration:10}).maxDecel,10);
+  assert.equal(brakeLadderFor({design:{body:"speedboat",jetDrive:true},acceleration:15}).maxDecel,5);
+  assert.equal(brakeLadderFor({design:{body:"speedboat"},acceleration:10,turnState:{boat:{anchor:{deployed:true,bottomed:true},seaAnchor:{deployed:true,deployedTurn:1}}}},[],{id:"e1",turn:2,phase:1}).maxDecel,35);
+
+  // 7. Oversized 2.5 mph ultra-slow pivot (P1) & airborne helicopter rotation (<=20 mph).
+  const bus=carOf("Actor.bus",{speed:2.5,acceleration:5,topSpeed:60,design:{body:"bus30"},turnState:{phase:"encR:1:1",spent:0,maneuvered:false}});
+  assert.equal(actOf(encounterActionDescriptors({state:validState,actor:bus,crewActors:[drv],participants:[bus]}),"pivot").available,true);
+  assert.equal(actOf(encounterActionDescriptors({state:validState,actor:{...bus,system:{...bus.system,crew:[]}},crewActors:[],participants:[bus]}),"pivot").available,false);
+  assert.equal(actOf(encounterActionDescriptors({state:{...validState,phase:2},actor:bus,crewActors:[drv],participants:[bus]}),"pivot").available,false);
+  const airHeli=carOf("Actor.h1",{speed:15,design:{body:"heliSmall"},turnState:{phase:"encR:1:3",spent:0,maneuvered:false,heli:{airborne:true,altitude:2}}});
+  assert.equal(actOf(encounterActionDescriptors({state:{...validState,phase:3},actor:airHeli,crewActors:[drv],participants:[airHeli]}),"pivot").available,true);
 });
 
 test("availableTo export from obstacle-carrying enforces GM, hidden, visibility and ownership",()=>{
