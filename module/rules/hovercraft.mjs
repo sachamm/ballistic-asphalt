@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Pure rules for Compendium hovercraft (issue #28 Track C; Compendium 1990 pp. 12, 19-23, 29, 41, 69-71).
-// Every numeric value is verified from the scanned page images. No Foundry globals.
+// Every numeric value is verified from the printed pages. No Foundry globals.
 import {choice, die, finite, nonnegative} from "./validation.mjs";
 import {normalizeAngle} from "./geometry.mjs";
 import {crashModifier} from "./handling.mjs";
