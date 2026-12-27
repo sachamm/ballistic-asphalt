@@ -2,6 +2,8 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Added helicopter bomb drops, cluster bursts and external rack capacity.
+  Vehicle anti-aircraft missiles now distinguish flying and grounded targets (#28).
 - Enabled ten-wheel trucks, drag racers, car trailers, tractors and semitrailers,
   boats and personal watercraft, hovercraft, and helicopters (#28, #186).
   Buses and trucks now use Trucker. Driving reduces the untrained penalty.

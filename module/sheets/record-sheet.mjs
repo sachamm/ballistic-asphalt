@@ -895,6 +895,9 @@ function recordSheet(Base) {
         fillAmmoBox: function() {return this._command("service",{operation:"fillAmmoBox",target:this._input("ammoBox"),weapon:this._input("ammoBoxWeapon"),round:this._input("ammoBoxRound"),count:this._input("ammoBoxCount",true)});},
         fillAmmoBoxMagazines: function() {return this._command("service",{operation:"fillAmmoBoxMagazines",target:this._input("ammoBoxMagBox"),profile:this._input("ammoBoxMagProfile"),clipType:this._input("ammoBoxMagType"),count:this._input("ammoBoxMagCount",true)});},
         reloadFromBox: function() {return this._command("service",{operation:"reloadFromBox",box:this._input("ammoBox"),target:this._input("ammoBoxWeapon"),round:this._input("ammoBoxRound"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        heliSystemToggle: function(event,target) {
+          return this._command("heliSystemToggle",{system:"bombBay",action:target.dataset.mode,person:this._input("firer")});
+        },
         craftFitting: function(event,target) {
           const job=target.dataset.job,num=key=>this._input(key,true);
           const fields={
@@ -2414,6 +2417,8 @@ function recordSheet(Base) {
         hoverStatus,
         helicopterChoices,
         helicopterStatus,
+        hasBombBay:Boolean(helicopterStatus&&state.active&&document.items.some(i=>i.system.kind==="bombBay"&&i.system.location!=="cargo"&&i.system.durability.value>0)),
+        hasBombs:Boolean(helicopterStatus&&document.items.some(i=>["bomb","clusterBomb"].includes(i.system.kind)&&i.system.location!=="cargo")),
         reflexEvidence:vehicle?reflexEvidence(document.system):null,
         aerodynamicItem:document.documentName==="Item"&&AERO_KINDS.includes(document.system.kind),
         aeroMetal:document.system.aeroMetal,

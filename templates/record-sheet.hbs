@@ -260,6 +260,11 @@
     </div>
     {{#if boatStatus}}<p>Water: {{boatStatus.seaLabel}} · Draft {{boatStatus.draft}}″ · Flooding {{boatStatus.waterSpaces}} spaces ({{boatStatus.floodStage}}){{#if boatStatus.bilgePumpOn}} · Pump running{{/if}}{{#if boatStatus.foilsRaised}} · Foils raised{{/if}}{{#if boatStatus.anchorDeployed}} · Anchor down{{/if}}{{#if boatStatus.seaAnchorDeployed}} · Sea anchor deployed{{/if}}{{#if boatStatus.aground}} · Aground{{/if}}{{#if boatStatus.capsized}} · Capsized{{/if}}</p>{{/if}}
     {{#if hoverStatus}}<p>Thrust fans: {{hoverStatus.thrustFansAlive}} / {{hoverStatus.thrustFansTotal}} · Lift fan {{#if hoverStatus.liftFanAlive}}working{{else}}destroyed{{/if}}{{#if hoverStatus.plenumCollapsed}} · Plenum collapsed{{/if}}{{#if hoverStatus.spinout}} · Spinning out{{/if}}</p>{{/if}}
+    {{#if hasBombs}}<p>To drop a bomb, fly directly over a target and fire at its body or at a pedestrian. External racks carry one bomb per space. Without a rack, open any fitted bay first.</p>{{/if}}
+    {{#if hasBombBay}}<div class="ba-buttons">
+      <button type="button" data-action="heliSystemToggle" data-mode="open">Open bomb bay</button>
+      <button type="button" data-action="heliSystemToggle" data-mode="close">Close bomb bay</button>
+    </div>{{/if}}
     {{#if helicopterStatus}}<p>{{#if helicopterStatus.isGrasshopper}}Grasshopper{{else}}Helicopter{{/if}}: {{helicopterStatus.flightPhase}} · Altitude {{helicopterStatus.altitude}}″ · Main rotor {{helicopterStatus.mainRotorDP}} / {{helicopterStatus.mainRotorMaxDP}} DP · Tail rotor {{helicopterStatus.tailRotorDP}} / {{helicopterStatus.tailRotorMaxDP}} DP · Gear {{helicopterStatus.gearState}} · Bomb bay {{helicopterStatus.bombBayState}}</p>{{/if}}
     {{#if windShell}}
     <fieldset data-wind-shell><legend>Cycle wind shell</legend>

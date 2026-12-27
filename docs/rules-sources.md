@@ -16385,6 +16385,20 @@ Boats, personal watercraft, hovercraft and helicopters are offered after live Fo
   `0.5"`/turn without speed change), `dive` (`+5 mph` per `0.5"` drop, max `+10 mph`/turn, D1 control check at
   `>= 20 mph`, backward dive refused), `pullout` (`-5 mph`/turn), and `land` (`<= 0.5"` altitude, `<= 10 mph`, pontoons
   or amphibious hull required on water, D3 belly-landing check if retractable gear is not extended).
+- **Aerial ordnance (#28, #27).** Compendium second edition pp. 36, 38,
+  72–73, 76–77 and 82, checked in the page images. Drop under the aircraft
+  center. Use altitude as vertical range and use grenade scatter only on
+  a miss. For a vertical shot take the aircraft heading as forward. The
+  counter covering the impact takes the direct hit on top. A cluster adds
+  a two-die burst through three inches, then one die on people only out
+  to five. Measure to the near edge of each participating counter on that
+  level. Resolve the drop immediately and queue damage for phase end.
+  A fitted bay must be open for an internal release. With no bay, assume
+  an individual door. If a rack is fitted all bombs ride outside instead.
+  Price and weigh each slot separately. Follow the p. 82 capacity table
+  for one-seat helicopters (one slot), where the prose starts at small.
+  A bottom turret excludes the rack. Use 6 for a vehicle SAM against
+  airborne counters and 11 against grounded ones.
 - **Retractable landing gear & bomb bay (p. 73).** `heliSystemToggle` consumes a crew firing action (`lastFired`, with
   rollback on failed save) to start a 1-turn transition: retracted landing gear adds `+10 mph` top speed (capped at
   `250 mph` with CACR, preserved by `heliEffectiveTopSpeed` across performance refreshes) and shields wheels from
