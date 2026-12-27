@@ -16867,6 +16867,9 @@ Its sabot, shaped-charge and squash-head shells (pp. 80-81) are sold for it. It 
 *Decided December 26, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.* A tank gun
 carried as cargo is held to no mount. A pod, a pintle and a sidecar are refused with the turret.
 
+Tests: `tests/tank-gun.test.mjs`,
+`tests/mine-thrower.test.mjs`.
+
 ## Hiding from radar (Compendium, second edition, 1990, pp. 50 and 87; issue #27)
 
 Two separate items. Rules are in `module/rules/radar-hiding.mjs`; both were read from the page images.
@@ -16889,7 +16892,7 @@ Both act on radar sweeps, on the lock of a radar-guided missile, and on automati
   protection. The last two have no radar-proof kind here.
 - A search made to launch a missile uses the firing action and the weapon's shot for the turn if it fails, as the
   jammer's die does. The missile stays on its launcher.
-- A contact is broken when the searcher's radar is out, a wall, solid terrain or another level comes between them,
+- A contact is broken when no radar of the searcher works, a wall, solid terrain or another level comes between them,
   or they are more than 3 miles apart. This is checked as each phase ends. Each vehicle keeps its own contacts.
 - Between encounters nothing is remembered, so every sweep has its die.
 - A coat takes one point of any hit on its location: fire, a collision, or a weapon. A burning vehicle loses them all
@@ -16908,8 +16911,7 @@ Both act on radar sweeps, on the lock of a radar-guided missile, and on automati
 - A radar set's help to its own vehicle's aim is lost against a vehicle its radar cannot find. Area sweeps and
   thrown grenades aim at the ground and are not affected.
 
-Tests: `tests/tank-gun.test.mjs`,
-`tests/mine-thrower.test.mjs`.
+Tests: `tests/radar-hiding.test.mjs`.
 
 ### Compendium (1990) pp. 40–42 — Combat and physical skills (issue #27)
 
@@ -16960,6 +16962,3 @@ Gated behind `compendium-2e-1990` (`module/rules/compendium-skills.mjs`,
   above 9 GE / 30%; below 0 mph sinks), 90° per-step direction-change limit
   enforced during deep-water swimming, deep-water pedestrian movement, and
   `30 + 10×level` second underwater breath-holding tracked in `waterExposure`.
-
-`tests/mine-thrower.test.mjs`,
-`tests/radar-hiding.test.mjs`.

@@ -144,6 +144,26 @@ test("in play a radar sweep searches once for a radar-proof car, keeps hold of i
   assert.equal(encounter().radarContacts[key].lost,true);
 });
 
+test("in play a contact is lost when the searcher's only radar is destroyed",async()=>{
+  const f=await pair({target:{armorType:"radarproof"}});
+  await f.build();await command("start");
+  await die(6,f.scan);await phases(1);
+  const key=contactKey(f.a.uuid,f.b.uuid),set=f.a.items.contents.find(item=>item.system.kind==="radar");
+  assert.equal(encounter().radarContacts[key].lost,undefined);
+  set.system.durability.value=0;await phases(1);
+  assert.equal(encounter().radarContacts[key].lost,true);
+});
+
+test("in play a shot at a tire leaves the coat on that side alone",async()=>{
+  const f=await pair();
+  await f.fit(coats);await f.build();await command("start");
+  const whole=()=>f.b.items.contents.filter(item=>item.system.kind==="radarCoat"&&item.system.durability.value>0).length;
+  const worn=()=>[0,1,2,3].map(index=>f.b.system.tires[index]?.value??f.b.system.tires[index]),before=JSON.stringify(worn());
+  await command("damage",f.b,{side:"left",weapon:true,amount:2,tire:0});
+  assert.notEqual(JSON.stringify(worn()),before,"the tire was hit");
+  assert.equal(whole(),6);
+});
+
 test("in play a missile's radar that fails its search leaves the missile on the launcher and uses the action",async()=>{
   const f=await pair({target:{armorType:"radarproof"},preset:"radarMissile",inches:25});
   await f.build();await command("start");

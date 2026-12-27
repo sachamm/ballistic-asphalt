@@ -5952,10 +5952,10 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const aimedHeight=(ground?counterElevation(source):lowestPoint(target))+targetHeight({pedestrian,part:SIDE_POSITIONS.includes(payload.turretPlace)?"body":payload.targetType??"body",ground,vehicle:ground?null:target.actor});
   const scale=tokenPose(source).scale,poses=new Map(),poseOf=token=>{if(!poses.has(token))poses.set(token,obstructionPose(token,shared));return poses.get(token);};
   // What aims by radar needs a hold on the target (Compendium 1990 pp. 50, 87). One in flight has it already.
-  const radarLock=guidance===RADAR_GUIDED||radarDirected&&!ground?radarHiding(actor,target,state,{...muzzle,z:firerHeight},{tokenPose}):"";
+  const hiding=guidance===RADAR_GUIDED||!ground&&(radarDirected||state.active)?radarHiding(actor,target,state,{...muzzle,z:firerHeight},{tokenPose}):"",radarLock=guidance===RADAR_GUIDED||radarDirected&&!ground?hiding:"";
   if(radarLock==="coat")throw new Error("Radar finds nothing to lock on to: a radar coat covers every side of the target it can see.");
   if(radarLock==="hidden")throw new Error("The target's radar-proof armor hides it: this vehicle's radar may search for it again ten turns after its last search.");
-  const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)||Boolean(!ground&&state.active&&radarHiding(actor,target,state,{...muzzle,z:firerHeight},{tokenPose}))});
+  const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)||Boolean(!ground&&state.active&&hiding)});
   const gunnerIr=!automatic&&gunner?wornVision(gunner).some(item=>visionFeatures(item.system.personalVision).infrared&&!item.system.painted):false;
   const line=chooseLine(ground||missile||automaticSolution?[automaticSolution?.point??second]:counterParts(tokenPose(target)),part=>{
     // Arc and range go by the part itself; the line ends a hair inside it.
@@ -6465,7 +6465,7 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
     const jam=rolled.jam===null?"":` ${name}'s radar jammer: 1d6 ${rolled.jam}, ${blocked?"the missile's radar finds nothing":"the radar holds"}.`;
     // Blocked, the missile stays on its launcher; the attempt is this turn's shot for the weapon and its firer.
     if(blocked)return {weapon,patch:{"system.lastFired":turnKey(state)},cost:0,hits:[],fields:[],report:()=>`${actor.name}, ${weapon.name} → ${name}:${jam} It is not fired; the firing action is used.`};
-    const search=rolled.search===null?null:radarSearch(rolled.search,actor,target.actor,state),contact=search?{target:target.actor.uuid,found:search.found}:null,sought=search?` ${name}: ${search.text}.`:"";
+    const search=rolled.search==null?null:radarSearch(rolled.search,actor,target.actor,state),contact=search?{target:target.actor.uuid,found:search.found}:null,sought=search?` ${name}: ${search.text}.`:"";
     if(search&&!search.found)return {weapon,patch:{"system.lastFired":turnKey(state)},cost:0,hits:[],fields:[],contact,report:()=>`${actor.name}, ${weapon.name} → ${name}:${jam}${sought} The missile is not fired; the firing action is used.`};
     const flight={id:foundry.utils.randomID(),actor:actor.uuid,weapon:weapon.id,name:weapon.name,kind:launch.kind,target:target.uuid,source:shot.source.uuid,pose:launch.pose,firer:launch.firer,penalty:launch.penalty,bonus:launch.bonus,radius:launch.radius,flown:0,launched:{turn:state.turn,phase:state.phase}};
     const heard=launch.detector?" "+radarWarning(name,shot,"a missile's homing radar"):"";

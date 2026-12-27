@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {radarBlip,radarConnection,radarMiles,radarReport,recordSweep} from "../rules/radar.mjs";
 import {RADAR_SOURCE} from "../rules/vehicle-sensors.mjs";
-import {jammerBlocks} from "../rules/guided-missiles.mjs";
+import {RADAR_GUIDED,jammerBlocks} from "../rules/guided-missiles.mjs";
+import {atadUnit} from "../rules/automatic-targeting.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 import {lowestPoint,vehicleBodyHeight} from "./climb-height.mjs";
@@ -34,13 +35,17 @@ export const radarSearch=(die,searcher,target,state)=>{
 const middleOf=(token,tokenPose)=>({...tokenPose(token).pose,z:lowestPoint(token)+vehicleBodyHeight(token)/2});
 const inPixels=(point,scale)=>({x:point.x*scale,y:point.y*scale});
 const solidTerrain=(source,scale)=>solidRegions(source,scale,terrain=>terrain.kind==="fixedObstacle"&&terrain.wall!=="low");
+// A vehicle keeps hold of what it found while any radar of its own works: its radar set, its automatic targeting's
+// radar sensor, or a radar-guided missile's weapon.
+const radarWorks=items=>radarMiles(items)>0||atadUnit(items)?.system.sensor==="radar"||
+  items.some(item=>item.type==="weapon"&&item.system.missileGuidance===RADAR_GUIDED&&item.system.location!=="cargo"&&item.system.durability.value>0);
 // The end of a phase for radar contacts: one is lost once the searcher's radar is out, or its line to the vehicle is
 // broken. A missile's or sensor's own radar reaches as far as a radar set does here.
 export function settleRadarContacts(state,{tokenPose}) {
   if(!state.radarContacts)return;
   state.radarContacts=keepContacts(state.radarContacts,(from,to)=>{
     const [searcher,target]=[from,to].map(uuid=>foundry.utils.fromUuidSync(uuid));
-    if(!searcher||!target||searcher.system.destroyed||target.system.destroyed||jammerOn(searcher,state))return false;
+    if(!searcher||!target||searcher.system.destroyed||target.system.destroyed||jammerOn(searcher,state)||!radarWorks(searcher.items.contents))return false;
     const source=encounterCounters(searcher,state)[0],other=encounterCounters(target,state)[0];
     if(!source||!other||levelOf(source)!==levelOf(other))return false;
     const {scale}=tokenPose(source),a=middleOf(source,tokenPose),b=middleOf(other,tokenPose);
