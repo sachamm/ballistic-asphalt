@@ -38,13 +38,13 @@ test("each rocket weapon is sold with smoke at the plain price and with tear gas
   }
   assert.deepEqual([...AMMUNITION_VARIANTS.smokeRocket.weapons].sort(),Object.keys(ROCKETS).sort());
   assert.deepEqual([...AMMUNITION_VARIANTS.tearGasRocket.weapons].sort(),Object.keys(ROCKETS).sort());
-  assert.equal(Object.values(PRESETS).filter(preset=>preset.system.smokeLine&&!preset.system.lineKind).length,21);
+  assert.equal(Object.values(PRESETS).filter(preset=>preset.system.smokeLine&&!preset.system.lineKind&&!preset.system.rocketMagazine).length,21);
   const weapons=Object.values(PRESETS).filter(preset=>preset.type==="weapon");
   assert.equal(new Set(weapons.map(preset=>weaponType(preset.system))).size,weapons.length,"every weapon entry stays distinguishable");
   assert.equal(auditEquipmentPresets().ok,true);
   assert.equal(eligibleTripodPresets().some(key=>PRESETS[key].system.smokeLine),false,"a tripod has no vehicle side to lay the line from");
   assert.equal(searchEquipment("warhead").some(entry=>/smoke|tear gas/.test(entry.label)),false);
-  assert.equal(searchEquipment("smoke warhead","weapon",{allowed:allowedPublications({[BOOK]:true})}).length,7);
+  assert.equal(searchEquipment("smoke warhead","weapon",{allowed:allowedPublications({[BOOK]:true})}).length,7+4*3,"the weapons, and the four rockets' magazines in three sizes");
 });
 
 test("the line starts where its direction leaves the counter and runs on end to end",()=>{

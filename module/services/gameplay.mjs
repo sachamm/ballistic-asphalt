@@ -270,6 +270,7 @@ import {advanceSidecars,removeSidecars} from "./loose-sidecar.mjs";
 import {WIND_SHELL_SOURCE} from "../rules/wind-shell.mjs";
 import {finishWindShell,interceptWindShell,slowAfterShellLoss} from "./wind-shell.mjs";
 import {interceptCoat} from "./radar-coat.mjs";
+import {emptyMagazine} from "../rules/rocket-magazine.mjs";
 import {coatOn,workingCoats} from "../rules/radar-hiding.mjs";
 import {RADAR_PROOF_SOURCE,radarProofType} from "../rules/armor-types.mjs";
 import {damageSidecar,sidecarAttached,damageCycleWeaponHit,rollCycleSide,targetRider,jettisonSidecarAction,cycleBladePassAction} from "./cycles-trikes.mjs";
@@ -2524,7 +2525,7 @@ function hitInputs(actor,hit,state) {
   // Component armor counts as more DP of the part it is around (Compendium 1990 p. 85); a part without any reads as it always did.
   // Against a flame weapon an insulated part takes half damage (p. 86): the hit works through twice its DP.
   const flame=flameHit(hit);
-  const component=item=>{const insulated=flame&&fireInsulated(item.system),armor=insulated?0:componentArmorShield(item.system),engineOrTank=["plant","fuelTank"].includes(item.system.kind);items[item.id]={pod:Boolean(item.system.rocketPod),rockets:item.system.rockets??0,...(armor?{armor}:{}),...(insulated?{insulated:true}:{}),...(engineOrTank?{engineOrTank:true}:{})};return {id:`item:${item.id}`,value:insulated?insulatedValue(item.system.durability.value):item.system.durability.value+armor,...(fireproofCase(item.system)?{fireproofBox:true}:{})};};
+  const component=item=>{const insulated=flame&&fireInsulated(item.system),armor=insulated?0:componentArmorShield(item.system),engineOrTank=["plant","fuelTank"].includes(item.system.kind);items[item.id]={pod:Boolean(item.system.rocketPod),rockets:item.system.rockets??0,...(armor?{armor}:{}),...(insulated?{insulated:true}:{}),...(engineOrTank?{engineOrTank:true}:{}),...(emptyMagazine(item.system)?{empty:true}:{})};return {id:`item:${item.id}`,value:insulated?insulatedValue(item.system.durability.value):item.system.durability.value+armor,...(fireproofCase(item.system)?{fireproofBox:true}:{})};};
   // An open bed's armored weapon box (Compendium 1990 p. 62) or a flatbed trailer's armored weapon box (p. 58)
   // has its own six armor locations and protects only its weapons.
   if(hit.bedBox===true) {
@@ -2674,6 +2675,17 @@ function vehicleHitPlan(inputs,hit,rolls) {
     const [kind,id]=change.id.split(":"),event=result.events.find(event=>event.id===change.id);
     if(kind==="item"){let entry=record(id,[...(inputs.pod?.weapons??[]),...inputs.near,...inputs.center.flat(),...inputs.far,...inputs.turret].find(entry=>entry.id===change.id).value);const {insulated,...rest}=entry,left=insulated?{durability:insulatedDurability(rest.from.durability,change.value),armor:0}:componentArmorSplit(entry.from.durability,entry.from.armor??0,change.value);entry=rest;entry.to.durability=left.durability;if(entry.from.armor!==undefined)entry.to.armor=left.armor;if(entry.from.rockets!==undefined)entry.to.rockets=Math.max(0,entry.from.rockets-2*Math.max(0,entry.from.durability-left.durability));items.push(entry);}
     if(kind==="crew")crew.push({id,received:event?.received??0,kit:personal[id]?.kit??null,vest:personal[id]?.vest??null,...(personal[id]?.jacket!==undefined?{jacket:personal[id].jacket}:{})});
+  }
+  // An empty rocket magazine is lost once the armor over it is breached (Compendium 1990 p. 84). Component armor still
+  // on it is armor over it too.
+  const bared=[...(penetrations.includes(side)?hit.turret?inputs.turret:inputs.near:[]),...(far&&penetrations.includes(opposite)?inputs.far:[]),...(podHit?.changes.length?inputs.pod.weapons:[])];
+  for(const {id:key,value} of bared) {
+    const id=key.startsWith("item:")?key.slice(5):"";
+    if(!inputs.items[id]?.empty)continue;
+    let entry=items.find(change=>change.id===id);
+    if(!entry){const {insulated:_box,...fresh}=record(id,value);entry=fresh;if(!(entry.to.armor>0))items.push(entry);}
+    // Component armor that stopped all of it, down to its last point, has not been breached.
+    if(!(entry.to.armor>0)&&(!(entry.from.armor>0)||entry.to.durability<entry.from.durability))entry.to.durability=0;
   }
   const baseFire=fireTakes(hit,{armorType:inputs.armorType,tireFireproof:inputs.tireFireproof,breached:armor.remaining>0})?{modifier:hit.fireModifier,expires:inputs.turn+(hit.burnDuration??0)}:null;
   const engineTankDamaged=hit.engineTankFireModifier>0&&items.some(entry=>entry.to.durability<entry.from.durability&&inputs.items[entry.id]?.engineOrTank===true);

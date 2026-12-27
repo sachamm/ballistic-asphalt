@@ -12614,7 +12614,7 @@ sizes by body). Each number was read from the page images.
   rockets on it are hit as turret weapons are.
 - A platform cannot be a concealed mount: the page offers no such version.
 
-**Not built.** Rocket magazines, weapon pods, rocket pods and manned turrets (pp. 82-84). The
+Rocket magazines, weapon pods, rocket pods and manned turrets (pp. 82-84) have their own sections. The
 table gives a sidecar no platform; a cycle takes none here, so its sidecar has none either.
 
 ## Rocket magazines, December 25, 2026 (Issue #27, step 8)
@@ -12639,11 +12639,18 @@ Source: Compendium, second edition (1990), p. 84. Each number was read from the 
 - It is reloaded between encounters at the single rocket's price for each missing rocket.
 - A rocket's guidance, bought for a magazine, is charged on each rocket as it is for the reloading launchers.
 
+- Added December 26, 2026: magazines of the other single rockets, in the same three sizes. They are the four rockets
+  with armor-piercing, incendiary, smoke, tear gas and training loads, the two guided missiles, the plant-shorting
+  rocket and the 1992 catalogue's large rocket (which needs that book allowed). Each rocket keeps its own rules.
+- An empty magazine is lost when a hit gets through the armor on its side, whatever that hit goes on to strike. On a
+  turret that is the top armor; in a pod, the pod's armor. Component armor left on the magazine still covers it. A
+  hit through an open door or hatch breaches no armor (`module/rules/rocket-magazine.mjs`).
+- One magazine holds one kind of rocket. Another kind needs another magazine: the page fixes the kind when it is
+  installed.
+
 **Not built.**
-- An empty magazine is lost as soon as the armor in front of it is breached. Here an empty magazine keeps the
-  damage points of one rocket.
-- Magazines of the 1992 catalogue's rocket, and of rockets with other loads (armor-piercing, incendiary,
-  smoke, tear gas, training).
+- Magazines of rockets with the 1992 catalogue's hot smoke and foam loads, and of that catalogue's large rocket with
+  special warheads.
 
 ## Weapon pods, December 25, 2026 (Issue #27, step 8)
 
@@ -12719,9 +12726,17 @@ The points on pods in rolls, collisions, aimed shots, on top and ejected came la
   keeps its wear and costs nothing unless upgraded (#592).
 - A shot aimed at a pod that strikes the side has not missed, so it does not carry on to another target.
 
+**Pods on a cycle, added December 26, 2026.** The table gives a cycle a one-space pod and a sidecar none.
+- *Decided under the same standing instruction.* A cycle takes the pair on its sides. It takes none on top, where the
+  page puts a pod in place of a turret, because a cycle takes no turret.
+- A cycle with a sidecar takes none: the pair needs both sides free.
+- Fire on a cycle's side rolls for the pod first. What the pod does not stop goes on to the cycle's side table. That
+  table's weapon result never picks a weapon in a pod.
+- A shot aimed at the rider or a tire does not meet the pod. Fire from the front or the rear does not either.
+- Its pods stay on when the cycle falls over. Only a roll tears them off.
+
 **Not built.**
 - The four-space pod's bodies (none of the bodies here take one).
-- Pods on a cycle (the table gives a cycle a one-space pod).
 - Aiming a hand weapon or a tripod weapon at a pod: only vehicle weapons can pick it.
 
 ## The gunner's turret, December 25, 2026 (Issue #27, step 8)
@@ -12965,8 +12980,13 @@ from the page images. "Surge capacitor" is our name for the page's one-space acc
 
 **Decisions.** *Decided December 25, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
 
-- The cells are one option, fitted once: the page prices one set. They are chosen on the design and fixed at the
-  first build, as the catalysts are.
+- The cells are one option, fitted once: the page prices one set. They are chosen on the design, or added later by
+  a mechanic (below).
+- Adding them to a finished vehicle is a Very Hard job, as the page says (`module/rules/gear-refit.mjs`, the
+  "Vehicle fittings" list). It costs the difference in the design's price plus the usual 10% for work on a finished
+  vehicle. It is offered for cars, cycles and trikes with a working electric plant and no cells yet. The new cells
+  arrive empty: the plant holds more units but gains no charge. The added weight can lower the top speed, as any
+  other weight does; the plant's own figures do not change.
 - The cells' 25% and the boosters' share are both taken of the plant's own price and added; the total is rounded
   up.
 - "50% more power units" is taken of the plant's own units and rounded down to the whole unit (a cycle plant
@@ -12997,8 +13017,7 @@ from the page images. "Surge capacitor" is our name for the page's one-space acc
 - Several capacitors are recharged one after another: two minutes each.
 
 **Not built.**
-- Fitting the cells to a plant after the first build (a Very Hard job on the page): the design cannot be changed
-  after it, so a vehicle either starts with them or does not have them.
+- Taking the cells out again, and adding them to a finished truck, bus, boat or helicopter.
 - A vehicle's power units are not used up turn by turn in an encounter, so the cells matter for trips and beam
   weapons only.
 

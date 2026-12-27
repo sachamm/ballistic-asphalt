@@ -12,6 +12,7 @@ import {repackPlan} from "./drag-chute.mjs";
 import {distancePlan} from "./distance-rockets.mjs";
 import {catalogRefit} from "./catalog-refits.mjs";
 import {patchChange,PORT_PATCH} from "./port-patch.mjs";
+import {cellsRefusal,electricPlant,EXTRA_CELLS_NAME,PLANT_BOOSTER_SOURCE} from "./plant-boosters.mjs";
 import {finite} from "./validation.mjs";
 
 const id=item=>item.id??item._id;
@@ -54,6 +55,22 @@ function sensorChange(items,item,order,publications) {
   return [{_id:id(item),system:{atadRange:order.connected?atadRange(order.range):ATAD_OFF}}];
 }
 
+// Extra power cells put into a finished vehicle's electric plant (Compendium 1990 p. 51): a Very Hard job. The design, its
+// first-build record, the plant's damage points and the power units change together. The cells arrive empty.
+function cellsPlan(items,system,publications,designFor) {
+  requireAllowedSource(EXTRA_CELLS_NAME,PLANT_BOOSTER_SOURCE,publications);
+  const refusal=cellsRefusal(system,items);
+  if(refusal)throw new Error(refusal);
+  const plant=electricPlant(items);
+  if(system.service?.replacements?.some(entry=>entry.itemId===id(plant)))throw new Error("Finish the pending power plant installation first.");
+  const before=designFor(items),after=designFor(items,{design:{extraCells:true}});
+  if(after.errors.length)throw new Error(after.errors.join(" "));
+  const base=money(after.cost-before.cost),surcharge=money(base*0.1),{value,max}=plant.system.durability,added=after.plantDP-before.plantDP;
+  const patches=[{_id:id(plant),system:{durability:{value:value+added,max:max+added}}}];
+  return {label:EXTRA_CELLS_NAME,patches,base,surcharge,total:money(base+surcharge),difficulty:"veryHard",
+    effects:{"system.design.extraCells":true,"system.originalConstruction.extraCells":true,"system.originalConstruction.cellsRecorded":true,"system.power.max":after.powerCapacity,items:patches}};
+}
+
 export function gearRefitPlan(items,system,order,publications,designFor) {
   items=items.map(other=>other.toObject?.()??other);
   const original=originalGear(items,system.originalGear);
@@ -62,6 +79,7 @@ export function gearRefitPlan(items,system,order,publications,designFor) {
     const {difficulty}=installationProcedure({type:"component",system:{kind:"accessory"}});
     return {...plan,total:money(plan.base+plan.surcharge),difficulty,original};
   }
+  if(order.job==="fitExtraCells")return {...cellsPlan(items,system,publications,designFor),original};
   if(order.job==="repackChute")return {...repackPlan(items.find(item=>id(item)===order.itemId),publications),original};
   if(order.job==="setRocketRange")return {...distancePlan(items.find(item=>id(item)===order.itemId),order,publications),original};
   if(externalOrder(order))return externalRefitPlan(items,system,order,publications,designFor,original);

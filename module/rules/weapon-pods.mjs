@@ -75,13 +75,13 @@ export const podEjectionRefusal=(items,group="sides")=>podEjectors(items,group).
 export const podsEjected=(items,group="sides")=>podEjectors(items,group).flatMap(pod=>[pod,...podWeapons(items,data(pod).mount).filter(item=>(data(item).durability?.value??0)>0)]).map(item=>item.id??item._id);
 export const podded=item=>(item.type==="weapon"||data(item).kind==="rocketBooster")&&POD_MOUNTS.includes(data(item).podSide)&&data(item).location!=="cargo";
 export const podWeapons=(items,side)=>items.filter(item=>podded(item)&&data(item).podSide===side);
-// The largest pod a body carries (p. 82's table): one space on a subcompact, a compact and the light, medium and
-// heavy trikes; two on the other cars, the pickup, the station wagon and the extra-heavy trike; three on a van,
-// camper, minibus or ten-wheel truck cab/carrier; four on a 30-foot or 40-foot bus. The table gives a cycle a
-// one-space pod, which is not supported yet; racing bodies are not in it.
+// The largest pod a body carries (p. 82's table): one space on a cycle, a subcompact, a compact and the light, medium
+// and heavy trikes; two on the other cars, the pickup, the station wagon and the extra-heavy trike; three on a van,
+// camper, minibus or ten-wheel truck cab/carrier; four on a 30-foot or 40-foot bus. Racing bodies are not
+// in it.
 export function bodyPodCapacity(body) {
-  if(typeof body!=="string"||vehicleFamily(body)==="cycle"||isRacingBody(body))return 0;
-  if(["subcompact","compact","trikeLight","trikeMedium","trikeHeavy","hoverOneMan","hoverSmall","heliOneMan"].includes(body))return 1;
+  if(typeof body!=="string"||isRacingBody(body))return 0;
+  if(vehicleFamily(body)==="cycle"||["subcompact","compact","trikeLight","trikeMedium","trikeHeavy","hoverOneMan","hoverSmall","heliOneMan"].includes(body))return 1;
   if(["van","camper","minibus","cabOverEngine","cabLongHood","hoverLarge","heliStandard"].includes(body)||isTractorBody(body))return 3;
   if(["bus30","bus40","hoverSmallCargo","hoverCargo","heliTransport"].includes(body)||(isSemiTrailer(body)&&!isSemiFlatbed(body)))return 4;
   return ["midsize","sedan","luxury","wagon","pickup","trikeXL","hoverStandard","heliSmall"].includes(body)?2:0;
@@ -118,7 +118,9 @@ export const podTopSpeed=speed=>Math.floor(speed*POD_SPEED_FACTOR/2.5+1e-8)*2.5;
 export const podHandlingLoss=items=>workingPods(items).filter(pod=>POD_SIDES.includes(data(pod).mount)).length===1?LONE_POD_HANDLING:0;
 
 // What is wrong with a design's pods; an empty list when nothing is.
-export function podErrors(items,body) {
+export const CYCLE_POD_TOP="A cycle carries weapon pods only as a pair, one on each side.";
+export const CYCLE_POD_SIDECAR="A cycle with a sidecar cannot carry weapon pods.";
+export function podErrors(items,body,{sidecar=""}={}) {
   const pods=installedPods(items),errors=[];
   const loose=items.filter(podded).filter(item=>!podOn(items,data(item).podSide));
   if(loose.length)errors.push("A weapon is recorded in a pod the vehicle does not have.");
@@ -131,6 +133,10 @@ export function podErrors(items,body) {
   if(pods.some(item=>data(item).mount===POD_TOP)&&items.some(occupiesTurretPosition))errors.push("A weapon pod on top takes the place of a turret; the vehicle has one or the other.");
   if(POD_MOUNTS.some(side=>pods.filter(item=>data(item).mount===side).length>1))errors.push("Install only one weapon pod on each side.");
   const limit=bodyPodCapacity(body);
+  if(vehicleFamily(body)==="cycle") {
+    if(pods.some(item=>data(item).mount===POD_TOP))errors.push(CYCLE_POD_TOP);
+    if(sidecar)errors.push(CYCLE_POD_SIDECAR);
+  }
   if(!limit)errors.push("This body cannot carry weapon pods.");
   else if(pods.some(item=>(data(item).capacity??0)>limit))errors.push("Weapon pod size exceeded for this body.");
   const sides=pods.filter(item=>POD_SIDES.includes(data(item).mount));

@@ -44,7 +44,7 @@ test("each body takes the largest pod the table gives it",()=>{
     semiDualFlatbed:0,semiVan:4,semiReefer:4,semiTanker:4,semiDumper:4,rowboat:0,dinghy:0,speedboat:0,cruiser:0,yacht:0,
     watercraftLight:0,watercraftMedium:0,watercraftHeavy:0,hoverOneMan:1,hoverSmall:1,hoverStandard:2,hoverLarge:3,
     hoverSmallCargo:4,hoverCargo:4,heliOneMan:1,heliSmall:2,heliStandard:3,heliTransport:4,
-    cycleLight:0,cycleMedium:0,cycleHeavy:0,formulaOne:0,canAm:0,sprint:0};
+    cycleLight:1,cycleMedium:1,cycleHeavy:1,formulaOne:0,canAm:0,sprint:0};
   assert.deepEqual(Object.keys(BODIES).sort(),Object.keys(expected).sort());
   for(const [body,limit] of Object.entries(expected))assert.equal(bodyPodCapacity(body),limit,body);
   assert.equal(bodyPodCapacity("cabOverEngine"),3);
@@ -92,7 +92,11 @@ test("what a design's pods may not be",()=>{
   assert.deepEqual(errors([]),[]);
   assert.ok(errors(pair(3)).includes("Weapon pod size exceeded for this body."));
   assert.deepEqual(errors(pair(3),"van"),[]);
-  assert.ok(errors(pair(1),"cycleHeavy").includes("This body cannot carry weapon pods."));
+  assert.ok(errors(pair(1),"sprint").includes("This body cannot carry weapon pods."));
+  assert.deepEqual(errors(pair(1),"cycleHeavy"),[]);
+  assert.ok(errors(pair(2),"cycleHeavy").includes("Weapon pod size exceeded for this body."));
+  assert.match(errors([pod("top",1)],"cycleHeavy").join(),/only as a pair/);
+  assert.match(podErrors(pair(1),"cycleHeavy",{sidecar:"heavySidecar"}).join(),/with a sidecar/);
   assert.ok(errors([pod("left",1),pod("right",2)]).includes("The two weapon pods of a pair must be the same size and kind."));
   assert.ok(errors([pod("left",1),pod("right",1,0,{rocketOnly:true})]).includes("The two weapon pods of a pair must be the same size and kind."));
   assert.ok(errors([pod("left",1),pod("left",1)]).includes("Install only one weapon pod on each side."));

@@ -210,7 +210,7 @@ test("incendiary loads carry the p. 81 numbers",()=>{
   const launcher=PRESETS.launcherIncendiaryWarhead.system;
   assert.deepEqual([launcher.ammunition.max*launcher.ammoCost+50,launcher.ammunition.max*launcher.ammoWeight+15],[650,125]);
   assert.equal(PRESETS.rocketPodIncendiaryWarhead.system.rockets,6);
-  assert.equal(Object.values(PRESETS).some(preset=>preset.system.fireproofLess&&!preset.flags["ballistic-asphalt"].ammunition),false);
+  assert.equal(Object.values(PRESETS).some(preset=>preset.system.fireproofLess&&!preset.system.rocketMagazine&&!preset.flags["ballistic-asphalt"].ammunition),false);
   const tripod=tripodWeapon("gunIncendiary").system;
   assert.deepEqual([tripod.fireproofLess,tripod.fireModifier,tripod.burnDuration],[1,2,1],"a tripod keeps the round's numbers");
 });
