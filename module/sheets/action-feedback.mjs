@@ -18,7 +18,7 @@ export const ACTION_STATUS_LABELS=Object.freeze({
   unsupported:"Unsupported report status",
   unavailable:"Report unavailable — check Chat"
 });
-export const actionStatusLabel=status=>ACTION_STATUS_LABELS[status]??ACTION_STATUS_LABELS.unavailable;
+export const actionStatusLabel=status=>typeof status==="string"&&Object.hasOwn(ACTION_STATUS_LABELS,status)?ACTION_STATUS_LABELS[status]:ACTION_STATUS_LABELS.unavailable;
 
 export function actionReportView(message,request) {
   const command=message?.getFlag?.("ballistic-asphalt","command");

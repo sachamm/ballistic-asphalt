@@ -40,6 +40,9 @@ test("local action feedback distinguishes creation uncertainty, partial effects,
   assert.equal(actionStatusLabel("unavailable"),"Report unavailable — check Chat");
   assert.equal(actionStatusLabel("outcome-unknown"),ACTION_STATUS_LABELS.unconfirmed);
   assert.equal(actionStatusLabel("something-else"),"Report unavailable — check Chat");
+  for(const protoKey of ["toString","constructor","__proto__","valueOf",null,undefined]) {
+    assert.equal(actionStatusLabel(protoKey),ACTION_STATUS_LABELS.unavailable);
+  }
 });
 
 test("only supported actual report statuses produce tracked status without reading rich content",()=>{

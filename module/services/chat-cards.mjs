@@ -117,10 +117,10 @@ export function fightSummaryCard(summary,{escape=escapeCardText}={}) {
   const fightId=typeof data.fightId==="string"?data.fightId.trim():"";
   const scene=typeof data.scene==="string"&&data.scene.trim()?data.scene.trim():"";
   const headline=scene?`Fight ended on ${scene}. Awards are ready for GM review.`:"Fight ended. Awards are ready for GM review.";
-  const button=`<button type="button" class="ba-fight-awards-link" data-action="openFightAwards" data-fight-id="${escape(fightId)}">View fight awards (GM)</button>`;
+  const button=`<button type="submit" class="ba-fight-awards-link" data-action="openFightAwards" data-fight-id="${escape(fightId)}">View fight awards (GM)</button>`;
   return `<article class="ballistic-asphalt ba-result ba-card ba-card--phase ba-card--fight-summary">`
     +`<h3><span class="ba-card__kicker">Ballistic Asphalt</span> · Fight summary</h3>`
     +`<p class="ba-card__summary">${escape(headline)}</p>`
-    +`<p class="ba-card__actions">${button}</p>`
+    +`<form class="ba-card__actions" data-fight-awards-form>${button}</form>`
     +"</article>";
 }

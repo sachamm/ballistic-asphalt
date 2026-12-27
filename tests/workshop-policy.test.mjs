@@ -172,14 +172,16 @@ test("requestGmQueryReport extracts result.text for both complete and partial st
     assert.deepEqual(actionReportView(partialMsg,partialReq),{status:"partial",canOpen:true});
     assert.match(actionFeedbackText(partialReq,"partial"),/Recovery required/);
 
-    // Partial payload missing text falls back to a clear recovery message, never [object Object].
-    gm.query=async()=>({status:"partial"});
-    const partialNoText=await requestGmQueryReport("installCataloguePreset",car.uuid,{operationId:"op3"});
-    assert.equal(partialNoText.flags["ballistic-asphalt"].status,"partial");
-    assert.doesNotMatch(partialNoText.content,/\[object Object\]/);
-    assert.match(partialNoText.content,/Partial changes were saved/);
+    // Partial payload missing text or containing only whitespace falls back cleanly, never [object Object].
+    for(const payload of [{status:"partial"},{status:"partial",text:"   \t\n "}]) {
+      gm.query=async()=>payload;
+      const partialNoText=await requestGmQueryReport("installCataloguePreset",car.uuid,{operationId:"op3"});
+      assert.equal(partialNoText.flags["ballistic-asphalt"].status,"partial");
+      assert.doesNotMatch(partialNoText.content,/\[object Object\]/);
+      assert.match(partialNoText.content,/Partial changes were saved/);
+    }
 
-    // Structured failure/blocked/unexpected statuses render refusalCard and never mark the report complete.
+    // Structured failure/blocked/unexpected statuses render refusalCard and fall back cleanly on whitespace-only text.
     const errors=[];
     ui.notifications.error=text=>errors.push(text);
     gm.query=async()=>({status:"failed",text:"Save refused by admission."});
@@ -188,10 +190,25 @@ test("requestGmQueryReport extracts result.text for both complete and partial st
     assert.match(failedMsg.content,/ba-card--error.*Save refused by admission\./);
     assert.equal(errors.at(-1),"Save refused by admission.");
 
+    gm.query=async()=>({status:"failed",text:"   "});
+    const blankFailedMsg=await requestGmQueryReport("workshopSave",car.uuid,{operationId:"op4b"});
+    assert.equal(blankFailedMsg.flags["ballistic-asphalt"].status,"failed");
+    assert.match(blankFailedMsg.content,/ba-card--error.*The request stopped\./);
+
     gm.query=async()=>({status:"blocked",text:"Encounter active."});
     const blockedMsg=await requestGmQueryReport("workshopSave",car.uuid,{operationId:"op5"});
     assert.equal(blockedMsg.flags["ballistic-asphalt"].status,"blocked");
     assert.match(blockedMsg.content,/ba-card--error.*Encounter active\./);
+
+    gm.query=async()=>({status:"blocked",text:"  \n "});
+    const blankBlockedMsg=await requestGmQueryReport("workshopSave",car.uuid,{operationId:"op5b"});
+    assert.equal(blankBlockedMsg.flags["ballistic-asphalt"].status,"blocked");
+    assert.match(blankBlockedMsg.content,/ba-card--error.*The request stopped\./);
+
+    gm.query=async()=>({status:"complete",text:"   ",summary:"Fallback structured summary."});
+    const blankCompleteSummary=await requestGmQueryReport("workshopSave",car.uuid,{operationId:"op5c"});
+    assert.equal(blankCompleteSummary.flags["ballistic-asphalt"].status,"complete");
+    assert.match(blankCompleteSummary.content,/Fallback structured summary\./);
 
     gm.query=async()=>({status:"unexpected",text:"Should fail closed"});
     const unexpectedMsg=await requestGmQueryReport("workshopSave",car.uuid,{operationId:"op6"});
@@ -299,7 +316,7 @@ test("ballistic-asphalt.mjs never auto-opens FightAwards on fightEnded, posts GM
       assert.deepEqual(opened,[]);
 
       // renderChatMessageHTML requires authentic GM-authored fightSummary flag, ignores unrelated/forged messages,
-      // removes the button for non-GMs, and uses the flag's fightId (not arbitrary dataset markup) for GM clicks.
+      // removes the form for non-GMs, and uses the flag's fightId (not arbitrary dataset markup) on form submit.
       const renderHandlers=hookLists.on.get("renderChatMessageHTML")??[];
       assert.equal(renderHandlers.length,1);
       const gmMessage={author:gm,getFlag:(scope,key)=>scope==="ballistic-asphalt"&&key==="fightSummary"?{fightId:"fight-42"}:undefined};
@@ -307,23 +324,25 @@ test("ballistic-asphalt.mjs never auto-opens FightAwards on fightEnded, posts GM
       const forgedPlayerMessage={author:owner,getFlag:(scope,key)=>scope==="ballistic-asphalt"&&key==="fightSummary"?{fightId:"forged"}:undefined};
 
       for(const untrusted of [unrelatedMessage,forgedPlayerMessage]) {
-        const untrustedBtn={dataset:{fightId:"forged"},remove(){throw new Error("Untrusted message button must be ignored");},addEventListener(){throw new Error("Untrusted message must not bind click");}};
+        const untrustedForm={remove(){throw new Error("Untrusted message form must be ignored");},addEventListener(){throw new Error("Untrusted message must not bind submit");}};
         game.user=gm;
-        renderHandlers[0](untrusted,{querySelector:selector=>selector==='[data-action="openFightAwards"]'?untrustedBtn:null});
+        renderHandlers[0](untrusted,{querySelector:selector=>selector==="[data-fight-awards-form]"?untrustedForm:null});
       }
 
       let removed=false;
-      const nonGmBtn={dataset:{fightId:"fight-42"},remove(){removed=true;},addEventListener(){throw new Error("Non-GM must not bind click");}};
+      const nonGmForm={remove(){removed=true;},addEventListener(){throw new Error("Non-GM must not bind submit");}};
       game.user=owner;
-      renderHandlers[0](gmMessage,{querySelector:selector=>selector==='[data-action="openFightAwards"]'?nonGmBtn:null});
+      renderHandlers[0](gmMessage,{querySelector:selector=>selector==="[data-fight-awards-form]"?nonGmForm:null});
       assert.equal(removed,true);
 
-      let clickHandler=null;
-      const gmBtn={dataset:{fightId:"tampered-attr"},remove(){throw new Error("GM must keep button");},addEventListener(type,fn){if(type==="click")clickHandler=fn;}};
+      let submitHandler=null;
+      const gmForm={remove(){throw new Error("GM must keep form");},addEventListener(type,fn){if(type==="submit")submitHandler=fn;}};
       game.user=gm;
-      renderHandlers[0](gmMessage,{querySelector:selector=>selector==='[data-action="openFightAwards"]'?gmBtn:null});
-      assert.equal(typeof clickHandler,"function");
-      clickHandler();
+      renderHandlers[0](gmMessage,{querySelector:selector=>selector==="[data-fight-awards-form]"?gmForm:null});
+      assert.equal(typeof submitHandler,"function");
+      let prevented=false;
+      submitHandler({preventDefault(){prevented=true;}});
+      assert.equal(prevented,true);
       assert.deepEqual(opened,["fight-42"]);
     } finally {
       FightAwards.open=prevOpen;

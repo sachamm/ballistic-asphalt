@@ -771,24 +771,26 @@ export async function configureTerrainFromApi(region,data,...rest) {
 }
 function gmQueryOutcome(result) {
   if(result&&typeof result==="object"&&!Array.isArray(result)) {
+    const text=typeof result.text==="string"&&result.text.trim()?result.text:"";
     if(Object.hasOwn(result,"status")&&result.status!==undefined) {
       if(result.status==="failed"||result.status==="blocked") {
-        const report=typeof result.text==="string"&&result.text?result.text:"The request stopped. Review the record with the GM before retrying.";
+        const report=text||"The request stopped. Review the record with the GM before retrying.";
         return {status:result.status,refusal:true,report};
       }
       if(result.status==="partial") {
-        const report=typeof result.text==="string"&&result.text?result.text:"Partial changes were saved. Review the record with the GM before retrying.";
+        const report=text||"Partial changes were saved. Review the record with the GM before retrying.";
         return {status:"partial",refusal:false,report};
       }
       if(result.status==="complete") {
-        if(typeof result.text==="string")return {status:"complete",refusal:false,report:result.text};
+        if(text)return {status:"complete",refusal:false,report:text};
         if(Object.hasOwn(result,"summary"))return {status:"complete",refusal:false,report:result};
         return {status:"complete",refusal:false,report:""};
       }
       return {status:"failed",refusal:true,report:"Unsupported query outcome. Check current records with the GM before retrying."};
     }
-    if(typeof result.text==="string")return {status:"complete",refusal:false,report:result.text};
+    if(text)return {status:"complete",refusal:false,report:text};
     if(Object.hasOwn(result,"summary"))return {status:"complete",refusal:false,report:result};
+    if(typeof result.text==="string")return {status:"complete",refusal:false,report:""};
   }
   return {status:"complete",refusal:false,report:result};
 }

@@ -170,6 +170,21 @@ test("_preUpdate with recursive: false (Import Data) or noHook retains stored po
   assert.equal(warns.at(-1),POINTER_UNSUPPORTED_REPLACEMENT);
   assert.equal(checkActorPointerSave(crew,{"-=system":null},{noHook:true},alice),false);
   assert.equal(warns.at(-1),POINTER_UNSUPPORTED_REPLACEMENT);
+
+  // When stored pointer is "" and recursive: false import omits the field, no spurious notice is emitted.
+  const unlinkedCar=makeActor({id:"v-unlinked",type:"vehicle",ownerIds:["alice"],system:{ownerDriverId:""}});
+  actors.push(unlinkedCar);
+  infos.length=0;
+  const omittedOnEmpty={system:{notes:"fresh import"}};
+  assert.equal(checkActorPointerSave(unlinkedCar,omittedOnEmpty,{recursive:false},alice),true);
+  assert.equal(infos.length,0,"omitted pointer on unlinked record must not emit POINTER_RETAINED_ON_IMPORT");
+  assert.equal(Object.hasOwn(omittedOnEmpty.system,"ownerDriverId"),false);
+
+  // When stored pointer is "" and import carries a non-empty incoming value, it is overwritten to "" with a notice.
+  const foreignOnEmpty={system:{notes:"foreign import",ownerDriverId:"foreign-id"}};
+  assert.equal(checkActorPointerSave(unlinkedCar,foreignOnEmpty,{recursive:false},alice),true);
+  assert.equal(foreignOnEmpty.system.ownerDriverId,"");
+  assert.deepEqual(infos,[POINTER_RETAINED_ON_IMPORT]);
 });
 
 test("ordinary _preUpdate enforces ownership on child, current parent and destination parent, and encounter-active locks",()=>{
@@ -221,9 +236,43 @@ test("ordinary _preUpdate enforces ownership on child, current parent and destin
   assert.equal(checkActorPointerSave(batchA,acyclicUpdates[0],{updates:acyclicUpdates},alice),true);
   assert.equal(checkActorPointerSave(batchB,acyclicUpdates[1],{updates:acyclicUpdates},alice),true);
 
+  // Partial-failure batch: stored B -> A must not be suppressed by a pending B -> missing or B -> "" edge,
+  // because rejecting B's update while saving A -> B would persist a cycle A -> B -> A.
+  const pfA=makeActor({id:"pf-a",type:"driver",ownerIds:["alice"],system:{employerId:""}});
+  const pfB=makeActor({id:"pf-b",type:"driver",ownerIds:["alice"],system:{employerId:"pf-a"}});
+  actors.push(pfA,pfB);
+  const partialMissingBatch=[{_id:"pf-a","system.employerId":"pf-b"},{_id:"pf-b","system.employerId":"missing-driver"}];
+  assert.equal(checkActorPointerSave(pfA,partialMissingBatch[0],{updates:partialMissingBatch},alice),false);
+  assert.equal(warns.at(-1),POINTER_CYCLE);
+  const partialClearBatch=[{_id:"pf-a","system.employerId":"pf-b"},{_id:"pf-b","system.employerId":""}];
+  assert.equal(checkActorPointerSave(pfA,partialClearBatch[0],{updates:partialClearBatch},alice),false);
+  assert.equal(warns.at(-1),POINTER_CYCLE);
+
+  // Acyclic diamond in union of stored and pending edges (stored B -> C -> D, pending A -> B and B -> D) is valid.
+  const diaD=makeActor({id:"dia-d",type:"driver",ownerIds:["alice"],system:{employerId:""}});
+  const diaC=makeActor({id:"dia-c",type:"driver",ownerIds:["alice"],system:{employerId:"dia-d"}});
+  const diaB=makeActor({id:"dia-b",type:"driver",ownerIds:["alice"],system:{employerId:"dia-c"}});
+  const diaA=makeActor({id:"dia-a",type:"driver",ownerIds:["alice"],system:{employerId:""}});
+  actors.push(diaD,diaC,diaB,diaA);
+  const diamondBatch=[{_id:"dia-a","system.employerId":"dia-b"},{_id:"dia-b","system.employerId":"dia-d"}];
+  assert.equal(checkActorPointerSave(diaA,diamondBatch[0],{updates:diamondBatch},alice),true);
+  assert.equal(checkActorPointerSave(diaB,diamondBatch[1],{updates:diamondBatch},alice),true);
+
+  // Conflicting bare and prefixed keys in changes.system cannot bypass target, ownership or encounter validation.
+  assert.equal(checkActorPointerSave(car,{system:{ownerDriverId:"","==ownerDriverId":"d-bob"}},{},alice),false);
+  assert.equal(warns.at(-1),POINTER_INVALID_TARGET);
+  assert.equal(checkActorPointerSave(car,{system:{"==ownerDriverId":"d-bob",ownerDriverId:""}},{},alice),false);
+  assert.equal(warns.at(-1),POINTER_INVALID_TARGET);
+  assert.equal(pointerUpdateRefusal(bobOwnedLinkCar,{system:{ownerDriverId:"d-bob","-=ownerDriverId":null}},alice),POINTER_REQUIRES_OWNER);
+  assert.equal(pointerUpdateRefusal(bobOwnedLinkCar,{system:{"-=ownerDriverId":null,ownerDriverId:"d-bob"}},alice),POINTER_REQUIRES_OWNER);
+
   // Active encounter locks participating vehicle ownerDriverId and seated active crew employerId.
   encounterState={active:true,participants:["Actor.v-car"]};
   assert.equal(checkActorPointerSave(car,{"system.ownerDriverId":"d-b"},{},alice),false);
+  assert.equal(warns.at(-1),POINTER_LOCKED_IN_ENCOUNTER);
+  assert.equal(checkActorPointerSave(car,{system:{ownerDriverId:"d-a","-=ownerDriverId":null}},{},alice),false);
+  assert.equal(warns.at(-1),POINTER_LOCKED_IN_ENCOUNTER);
+  assert.equal(checkActorPointerSave(car,{system:{"-=ownerDriverId":null,ownerDriverId:"d-a"}},{},alice),false);
   assert.equal(warns.at(-1),POINTER_LOCKED_IN_ENCOUNTER);
   assert.equal(checkActorPointerSave(crew,{"system.employerId":"d-b"},{},alice),false);
   assert.equal(warns.at(-1),POINTER_LOCKED_IN_ENCOUNTER);

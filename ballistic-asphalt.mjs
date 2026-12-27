@@ -48,13 +48,13 @@ Hooks.on(`${SYSTEM_ID}.fightEnded`,fight=>{
   ChatMessage.create({whisper,content,flags:{[SYSTEM_ID]:{fightSummary:{fightId:fight}}}}).catch(error=>console.error("ballistic-asphalt | fight summary card failed",error));
 });
 Hooks.on("renderChatMessageHTML",(message,html)=>{
-  const button=html?.querySelector?.('[data-action="openFightAwards"]');
-  if(!button)return;
+  const form=html?.querySelector?.("[data-fight-awards-form]");
+  if(!form)return;
   const fightSummary=message?.getFlag?.(SYSTEM_ID,"fightSummary");
   const fightId=typeof fightSummary?.fightId==="string"?fightSummary.fightId:"";
   if(!fightId||!message?.author?.isGM)return;
-  if(!game.user?.isGM){button.remove();return;}
-  button.addEventListener("click",()=>FightAwards.open(fightId));
+  if(!game.user?.isGM){form.remove();return;}
+  form.addEventListener("submit",event=>{event?.preventDefault?.();FightAwards.open(fightId);});
 });
 Hooks.on("preCreateActor",initializeActorCounter);
 Hooks.on("drawRegion",drawWallOpenings);

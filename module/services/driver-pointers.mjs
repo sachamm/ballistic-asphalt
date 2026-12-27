@@ -53,17 +53,37 @@ export function validatePointerTarget(actor,targetId,user,{actors,pendingEmploye
   if(!target||target.type!=="driver"||target.isToken)return POINTER_INVALID_TARGET;
   if(!isOwner(target,userOf(user)))return POINTER_INVALID_TARGET;
   if(actor?.type==="driver") {
-    const seen=new Set(actor?.id?[actor.id]:[]);
-    let cursor=target;
-    while(cursor) {
-      if(seen.has(cursor.id))return POINTER_CYCLE;
-      seen.add(cursor.id);
-      const nextId=pendingEmployers?.has(cursor.id)
-        ?pendingEmployers.get(cursor.id)
-        :(cursor._source?.system?.employerId??cursor.system?.employerId??"");
-      if(!nextId||typeof nextId!=="string")break;
-      if(seen.has(nextId))return POINTER_CYCLE;
-      cursor=worldActors?.get?.(nextId)??null;
+    const visiting=new Set(actor?.id?[actor.id]:[]);
+    const visited=new Set();
+    const stack=[[target.id,null]];
+    while(stack.length) {
+      const frame=stack.at(-1);
+      const [nodeId,edges]=frame;
+      if(edges===null) {
+        if(visiting.has(nodeId))return POINTER_CYCLE;
+        if(visited.has(nodeId)){stack.pop();continue;}
+        visiting.add(nodeId);
+        const node=worldActors?.get?.(nodeId);
+        const next=[];
+        const stored=node?(node._source?.system?.employerId??node.system?.employerId??""):"";
+        if(stored&&typeof stored==="string")next.push(stored);
+        if(pendingEmployers?.has(nodeId)) {
+          const pendingValue=pendingEmployers.get(nodeId);
+          const candidates=typeof pendingValue==="string"?[pendingValue]:(pendingValue&&typeof pendingValue[Symbol.iterator]==="function"?[...pendingValue]:[]);
+          for(const candidate of candidates) {
+            if(candidate&&typeof candidate==="string"&&!next.includes(candidate))next.push(candidate);
+          }
+        }
+        frame[1]=next;
+      } else if(edges.length) {
+        const nextId=edges.pop();
+        if(visiting.has(nextId))return POINTER_CYCLE;
+        if(!visited.has(nextId))stack.push([nextId,null]);
+      } else {
+        visiting.delete(nodeId);
+        visited.add(nodeId);
+        stack.pop();
+      }
     }
   }
   return null;
@@ -76,8 +96,11 @@ function pendingBatchEmployers(options,worldActors) {
     if(!entry||typeof entry!=="object"||typeof entry._id!=="string"||!entry._id)continue;
     const doc=worldActors?.get?.(entry._id);
     if(doc?.type!=="driver")continue;
-    const {touched,next}=readPointerChange(entry,"employerId");
-    if(touched)pending.set(doc.id,next);
+    const {touched,candidates}=readPointerChange(entry,"employerId");
+    if(!touched)continue;
+    let set=pending.get(doc.id);
+    if(!set){set=new Set();pending.set(doc.id,set);}
+    for(const value of candidates)if(value&&typeof value==="string")set.add(value);
   }
   return pending.size?pending:null;
 }
@@ -100,14 +123,28 @@ function isSeatedActiveCrew(actor,state,worldActors) {
 }
 
 function retainPointerInSystemObject(target,field,current,{replaceWhole=false}={}) {
-  let changed=false;
   if(!plain(target))return false;
+  let changed=false;
+  const hasBare=Object.hasOwn(target,field);
+  const bareRaw=hasBare?target[field]:undefined;
+  let sawPrefixed=false;
   for(const prefix of ["==","-="]) {
     const prefixed=`${prefix}${field}`;
-    if(Object.hasOwn(target,prefixed)){delete target[prefixed];target[field]=current;changed=true;}
+    if(!Object.hasOwn(target,prefixed))continue;
+    sawPrefixed=true;
+    const incoming=prefix==="-="?"" : unwrapScalar(target[prefixed]);
+    delete target[prefixed];
+    if(incoming!==current&&(current!==""||(incoming!==""&&incoming!==undefined)))changed=true;
   }
-  if(replaceWhole||Object.hasOwn(target,field)) {
-    if(target[field]!==current){target[field]=current;changed=true;}
+  if(hasBare) {
+    const incoming=unwrapScalar(bareRaw);
+    if(bareRaw!==current) {
+      target[field]=current;
+      if(incoming!==current&&(current!==""||(incoming!==""&&incoming!==undefined)))changed=true;
+    }
+  } else if(sawPrefixed||(replaceWhole&&current!=="")) {
+    target[field]=current;
+    if(replaceWhole&&current!=="")changed=true;
   }
   return changed;
 }
@@ -138,43 +175,72 @@ export function retainPointerOnImport(actor,changes,options={}) {
     if(plain(value)&&retainPointerInSystemObject(value,field,current,{replaceWhole:whole}))changed=true;
     else if(isReplacementOperator(value)&&plain(value.value)&&retainPointerInSystemObject(value.value,field,current,{replaceWhole:true}))changed=true;
   }
+  const bareKey=`system.${field}`;
+  const hasBare=Object.hasOwn(changes,bareKey);
+  const bareRaw=hasBare?changes[bareKey]:undefined;
+  let sawPrefixed=false;
   for(const key of Object.keys(changes)) {
-    const parts=key.split(".").map(part=>part.replace(/^(==|-=)/,""));
+    if(key===bareKey)continue;
+    const rawParts=key.split(".");
+    const parts=rawParts.map(part=>part.replace(/^(==|-=)/,""));
     if(parts.length===2&&parts[0]==="system"&&parts[1]===field) {
-      if(key===`system.${field}`) {
-        if(changes[key]!==current){changes[key]=current;changed=true;}
-      } else {
-        delete changes[key];changes[`system.${field}`]=current;changed=true;
-      }
+      sawPrefixed=true;
+      const incoming=rawParts[1].startsWith("-=")?"" : unwrapScalar(changes[key]);
+      delete changes[key];
+      if(incoming!==current&&(current!==""||(incoming!==""&&incoming!==undefined)))changed=true;
     }
+  }
+  if(hasBare) {
+    const incoming=unwrapScalar(bareRaw);
+    if(bareRaw!==current) {
+      changes[bareKey]=current;
+      if(incoming!==current&&(current!==""||(incoming!==""&&incoming!==undefined)))changed=true;
+    }
+  } else if(sawPrefixed) {
+    changes[bareKey]=current;
   }
   return changed;
 }
 
+function readPointerFromSystemObject(body,field,{replaceWhole=false}={}) {
+  let touched=replaceWhole,next="",writes=0;
+  const candidates=[];
+  for(const [k,v] of Object.entries(body)) {
+    if(k===`-=${field}`){touched=true;next="";writes++;candidates.push("");}
+    else if(k===`==${field}`){touched=true;next=unwrapScalar(v);writes++;candidates.push(next);}
+    else if(k===field){touched=true;next=unwrapScalar(v);writes++;candidates.push(next);}
+  }
+  if(replaceWhole&&!writes)candidates.push("");
+  return {touched,next,writes,candidates};
+}
+
 function readPointerChange(changes,field) {
-  let touched=false,next="";
-  if(!changes||typeof changes!=="object")return {touched,next};
+  let touched=false,next="",writes=0;
+  const candidates=[];
+  if(!changes||typeof changes!=="object")return {touched,next,conflict:false,candidates};
   for(const [key,value] of Object.entries(changes)) {
-    if(key==="-=system"){touched=true;next="";continue;}
+    if(key==="-=system"){touched=true;next="";writes++;candidates.push("");continue;}
     if(key==="==system") {
-      touched=true;
       const body=isReplacementOperator(value)?value.value:value;
-      next=plain(body)?(Object.hasOwn(body,field)?unwrapScalar(body[field]):""):(isDeletionOperator(value)?"":value);
+      if(plain(body)) {
+        const res=readPointerFromSystemObject(body,field,{replaceWhole:true});
+        touched=true;next=res.next;writes+=Math.max(1,res.writes);candidates.push(...res.candidates);
+      } else {
+        touched=true;next=isDeletionOperator(value)?"":value;writes++;candidates.push(next);
+      }
       continue;
     }
     if(key==="system") {
       if(plain(value)) {
-        if(Object.hasOwn(value,`-=${field}`)){touched=true;next="";}
-        if(Object.hasOwn(value,`==${field}`)){touched=true;next=unwrapScalar(value[`==${field}`]);}
-        if(Object.hasOwn(value,field)){touched=true;next=unwrapScalar(value[field]);}
+        const res=readPointerFromSystemObject(value,field);
+        if(res.touched){touched=true;next=res.next;writes+=res.writes;candidates.push(...res.candidates);}
       } else if(isDeletionOperator(value)) {
-        touched=true;next="";
+        touched=true;next="";writes++;candidates.push("");
       } else if(isReplacementOperator(value)&&plain(value.value)) {
-        touched=true;
-        next=Object.hasOwn(value.value,field)?unwrapScalar(value.value[field]):"";
+        const res=readPointerFromSystemObject(value.value,field,{replaceWhole:true});
+        touched=true;next=res.next;writes+=Math.max(1,res.writes);candidates.push(...res.candidates);
       } else {
-        touched=true;
-        next=value;
+        touched=true;next=value;writes++;candidates.push(next);
       }
       continue;
     }
@@ -183,17 +249,20 @@ function readPointerChange(changes,field) {
     if(parts.length===2&&parts[0]==="system"&&parts[1]===field) {
       touched=true;
       next=rawParts[1].startsWith("-=")?"" : unwrapScalar(value);
+      writes++;
+      candidates.push(next);
     }
   }
-  return {touched,next};
+  return {touched,next,conflict:writes>1,candidates};
 }
 
 export function pointerUpdateRefusal(actor,changes,user,options={},{actors,encounter}={}) {
   const field=pointerFieldFor(actor);
   if(!field)return null;
   const current=storedPointer(actor,field);
-  const {touched,next}=readPointerChange(changes,field);
-  if(!touched||next===current)return null;
+  const {touched,next,conflict}=readPointerChange(changes,field);
+  if(!touched)return null;
+  if(!conflict&&next===current)return null;
   const requester=userOf(user);
   const worldActors=actors??globalThis.game?.actors;
   if(!isOwner(actor,requester))return POINTER_REQUIRES_OWNER;
@@ -208,6 +277,7 @@ export function pointerUpdateRefusal(actor,changes,user,options={},{actors,encou
   const authorizedDeletionRecovery=options?.[SYSTEM_ID]?.deletionRecovery===true
     &&requester?.isGM===true
     &&next===""
+    &&!conflict
     &&(!current||!worldActors?.get?.(current));
   if(!authorizedDeletionRecovery) {
     const state=encounter!==undefined?encounter:readEncounterSafe();
@@ -216,6 +286,7 @@ export function pointerUpdateRefusal(actor,changes,user,options={},{actors,encou
       if(actor.type==="driver"&&isSeatedActiveCrew(actor,state,worldActors))return POINTER_LOCKED_IN_ENCOUNTER;
     }
   }
+  if(conflict)return POINTER_INVALID_TARGET;
   return null;
 }
 

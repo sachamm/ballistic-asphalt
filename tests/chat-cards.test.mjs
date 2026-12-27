@@ -149,7 +149,7 @@ test("fightSummaryCard builds a non-intrusive escaped GM summary link without le
   const card=fightSummaryCard({fightId:"duel-1",scene:"Practice Arena",reason:"hidden gm note",reconcileNotes:["secret"]});
   assert.match(card,/^<article class="ballistic-asphalt ba-result ba-card ba-card--phase ba-card--fight-summary">/);
   assert.match(card,/Fight ended on Practice Arena\. Awards are ready for GM review\./);
-  assert.match(card,/<button type="button" class="ba-fight-awards-link" data-action="openFightAwards" data-fight-id="duel-1">View fight awards \(GM\)<\/button>/);
+  assert.match(card,/<form class="ba-card__actions" data-fight-awards-form><button type="submit" class="ba-fight-awards-link" data-action="openFightAwards" data-fight-id="duel-1">View fight awards \(GM\)<\/button><\/form>/);
   assert.doesNotMatch(card,/hidden gm note|secret/);
 
   const hostile=`" onclick="alert(1)"><img src=x>`;
