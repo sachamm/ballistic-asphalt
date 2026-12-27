@@ -7,6 +7,21 @@ import {shotPower} from "./twin-laser.mjs";
 import {weaponType} from "./equipment.mjs";
 import {grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {isAvCrossbow,avCrossbowCarryBulk} from "./dueltrack-weapons.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {
+  DELUXE_TRIPOD_COVER_MAX,
+  DELUXE_TRIPOD_DP,
+  DELUXE_TRIPOD_RELOAD_PHASES,
+  DELUXE_TRIPOD_SPECS,
+  deluxeTripodCover
+} from "./deluxe/combat.mjs";
+
+const DELUXE_TRIPOD_PRESET_CODES = Object.freeze({ recoilless: "TRR", gun: "TMG" });
+export const CLASSIC_TRIPOD_RELOAD_PHASES = 10;
+
+export function tripodReloadPhases({ruleset = CLASSIC_RULESET} = {}) {
+  return isDeluxeRuleset(ruleset) ? DELUXE_TRIPOD_RELOAD_PHASES : CLASSIC_TRIPOD_RELOAD_PHASES;
+}
 
 export const TRIPOD_MAX_SPACES = 2;
 export const TRIPOD_CARRY_GE = 5;
@@ -55,16 +70,19 @@ export const chargedTripodBatteries = (items, energyCost) => items
   .filter(item => tripodBatteryItem(item) && (item.system.quantity ?? 1) === 1 && item.system.durability.value > 0 && item.system.power.value >= energyCost)
   .sort((a, b) => Number(a.system.wearMode === "laidDown") - Number(b.system.wearMode === "laidDown"));
 
-export function eligibleTripodPresets() {
+export function eligibleTripodPresets({ruleset = CLASSIC_RULESET} = {}) {
+  if (isDeluxeRuleset(ruleset)) return Object.keys(DELUXE_TRIPOD_PRESET_CODES);
   return Object.entries(PRESETS)
     .filter(([, preset]) => preset.type === "weapon" && !EXCLUDED_KINDS.includes(preset.system.kind) && !preset.system.burstCloud && !preset.system.smokeLine && !preset.system.autoGrenadeLauncher && (preset.system.spaces ?? 0) <= TRIPOD_MAX_SPACES + 1e-9)
     .map(([key]) => key);
 }
 
-export function tripodMountSpec(presetKeys, {gunshieldArmor = 0} = {}) {
+export function tripodMountSpec(presetKeys, {gunshieldArmor = 0, ruleset = CLASSIC_RULESET} = {}) {
   const keys = Array.isArray(presetKeys) ? presetKeys : [presetKeys];
   if (!keys.length) throw new Error("Choose at least one vehicular weapon for the tripod.");
-  const eligible = eligibleTripodPresets();
+  const deluxe = isDeluxeRuleset(ruleset);
+  if (deluxe && keys.length > 1) throw new Error("Original (Deluxe 1985) tripods mount only a single recoilless rifle (TRR) or machine gun (TMG).");
+  const eligible = eligibleTripodPresets({ruleset});
   const presets = keys.map(key => {
     const valid = choice(key, eligible, "tripod weapon preset");
     return PRESETS[valid];
@@ -73,6 +91,7 @@ export function tripodMountSpec(presetKeys, {gunshieldArmor = 0} = {}) {
   if (weaponSpaces > TRIPOD_MAX_SPACES + 1e-9) throw new Error("A tripod mounts at most two spaces of vehicular weapons.");
   if (keys.length > 1 && presets.some(preset => !preset.system.spaces)) throw new Error("A linked tripod needs weapons that take weapon space. A targeting aid cannot fire a shot.");
   const shieldPoints = finite(gunshieldArmor, "Tripod gunshield armor", {min: 0, max: TRIPOD_GUNSHIELD_MAX_POINTS, integer: true});
+  if (deluxe && shieldPoints > 0) throw new Error("Original (Deluxe 1985) tripods include built-in 50% cover rather than an added gunshield.");
   const weaponCost = presets.reduce((sum, preset) => sum + (preset.system.cost ?? 0), 0);
   const tripodSurcharge = Math.round(weaponCost * 0.1);
   const linkCost = keys.length > 1 ? 50 : 0;
@@ -82,6 +101,8 @@ export function tripodMountSpec(presetKeys, {gunshieldArmor = 0} = {}) {
   const ammoWeight = presets.reduce((sum, preset) => sum + (preset.system.ammunition?.max ?? 0) * (preset.system.ammoWeight ?? 0), 0);
   const weaponWeight = presets.reduce((sum, preset) => sum + (preset.system.weight ?? 0), 0);
   const unloadedCost = weaponCost + tripodSurcharge + linkCost + shieldCost;
+  const deluxeCode = deluxe ? DELUXE_TRIPOD_PRESET_CODES[keys[0]] : null;
+  const deluxeSpec = deluxeCode ? DELUXE_TRIPOD_SPECS[deluxeCode] : null;
   return {
     keys,
     weaponSpaces,
@@ -98,13 +119,21 @@ export function tripodMountSpec(presetKeys, {gunshieldArmor = 0} = {}) {
     weight: weaponWeight + shieldWeight + ammoWeight,
     ge: TRIPOD_CARRY_GE + (shieldPoints > 0 ? TRIPOD_GUNSHIELD_GE : 0),
     cargoSpaces: TRIPOD_CARGO_SPACES,
-    requiresBattery: presets.some(preset => (preset.system.energyCost ?? 0) > 0)
+    requiresBattery: presets.some(preset => (preset.system.energyCost ?? 0) > 0),
+    ...(deluxeSpec ? {
+      deluxeCode,
+      dp: DELUXE_TRIPOD_DP,
+      coverChance: DELUXE_TRIPOD_COVER_MAX,
+      reloadPhases: DELUXE_TRIPOD_RELOAD_PHASES,
+      clipCost: deluxeSpec.clipCost
+    } : {})
   };
 }
 
-export function tripodWeapon(presetKey, {gunshieldArmor = 0, wearMode = "carried"} = {}) {
+export function tripodWeapon(presetKey, {gunshieldArmor = 0, wearMode = "carried", ruleset = CLASSIC_RULESET} = {}) {
   choice(wearMode, ["carried", "laidDown"], "tripod position");
-  const spec = tripodMountSpec(presetKey, {gunshieldArmor});
+  const deluxe = isDeluxeRuleset(ruleset);
+  const spec = tripodMountSpec(presetKey, {gunshieldArmor, ruleset});
   const base = PRESETS[spec.keys[0]];
   const linked = spec.keys.slice(1).map(profile => ({
     profile, rounds: PRESETS[profile].system.ammunition?.value ?? 0, lastFired: "", lastTarget: "", sustained: 0
@@ -116,7 +145,9 @@ export function tripodWeapon(presetKey, {gunshieldArmor = 0, wearMode = "carried
   // A tripod is a Classic p. 46 mount. One built around a weapon from another
   // publication carries that weapon's label, so the record shows where it is from.
   const baseSource = base.flags?.["ballistic-asphalt"]?.source;
-  const source = baseSource && baseSource.publication !== "classic-2014" ? structuredClone(baseSource) : {publication: "classic-2014", page: 46};
+  const source = deluxe
+    ? {publication: "deluxe-1985", page: 25}
+    : baseSource && baseSource.publication !== "classic-2014" ? structuredClone(baseSource) : {publication: "classic-2014", page: 46};
   const {kind: _baseKind, mount: _baseMount, ...weaponMechanics} = structuredClone(base.system);
   return {
     name: `Tripod ${spec.keys.map(key => PRESETS[key].name.toLowerCase()).join(" + ")}`,
@@ -136,6 +167,7 @@ export function tripodWeapon(presetKey, {gunshieldArmor = 0, wearMode = "carried
       spaces: TRIPOD_CARGO_SPACES,
       cost: spec.unloadedCost,
       weight: spec.weight - spec.ammoWeight,
+      ...(deluxe ? {durability: {value: DELUXE_TRIPOD_DP, max: DELUXE_TRIPOD_DP}, reloadPhases: DELUXE_TRIPOD_RELOAD_PHASES} : {}),
       ...(linked.length ? {tripodLinked: linked} : {}),
       ge: wearMode === "laidDown" ? 0 : spec.ge,
       wearMode,
@@ -173,28 +205,30 @@ export function tripodAmmoLoad(members, {full = false} = {}) {
 export const tripodAimed = (lead, member) => lead === member ||
   weaponType(PRESETS[lead.personalProfile].system) === weaponType(PRESETS[member.personalProfile].system);
 
-export function tripodMagazine(presetKey, {wearMode = "carried"} = {}) {
+export function tripodMagazine(presetKey, {wearMode = "carried", ruleset = CLASSIC_RULESET} = {}) {
   choice(wearMode, ["carried", "laidDown"], "tripod magazine position");
-  if (presetKey === TWGM_PROFILE) return {name: "Tripod wire-guided missile reload", type: "component", img: "systems/ballistic-asphalt/assets/weapon.svg", flags: {"ballistic-asphalt": {source: structuredClone(TWGM_SOURCE)}}, system: {personal: true, kind: "tripodMagazine", personalProfile: TWGM_PROFILE, ge: wearMode === "laidDown" ? 0 : TWGM_RELOAD_GE, wearMode, cost: TWGM_CPS, weight: 100, spaces: 1, ammunition: {value: 1, max: 1}, durability: {value: 1, max: 1}}};
-  const valid = choice(presetKey, eligibleTripodPresets(), "tripod weapon preset");
+  const deluxe = isDeluxeRuleset(ruleset);
+  if (!deluxe && presetKey === TWGM_PROFILE) return {name: "Tripod wire-guided missile reload", type: "component", img: "systems/ballistic-asphalt/assets/weapon.svg", flags: {"ballistic-asphalt": {source: structuredClone(TWGM_SOURCE)}}, system: {personal: true, kind: "tripodMagazine", personalProfile: TWGM_PROFILE, ge: wearMode === "laidDown" ? 0 : TWGM_RELOAD_GE, wearMode, cost: TWGM_CPS, weight: 100, spaces: 1, ammunition: {value: 1, max: 1}, durability: {value: 1, max: 1}}};
+  const valid = choice(presetKey, eligibleTripodPresets({ruleset}), "tripod weapon preset");
   const base = PRESETS[valid];
   if (base.system.disposable) throw new Error("Disposable weapons cannot use extra tripod magazines.");
   if ((base.system.energyCost ?? 0) > 0 || !(base.system.ammunition?.max > 0)) throw new Error("This tripod weapon does not use ammunition magazines.");
   const shots = base.system.ammunition.max;
   // A launcher's magazine is added empty; its grenades are chosen and bought in firing order.
   const launcher = base.system.kind === "grenadeLauncher";
+  const deluxeClipCost = deluxe ? DELUXE_TRIPOD_SPECS[DELUXE_TRIPOD_PRESET_CODES[valid]].clipCost : null;
   return {
     name: `Tripod magazine: ${base.name}`,
     type: "component",
     img: base.img,
-    flags: {"ballistic-asphalt": {source: {publication: "classic-2014", page: 47}}},
+    flags: {"ballistic-asphalt": {source: deluxe ? {publication: "deluxe-1985", page: 25} : {publication: "classic-2014", page: 47}}},
     system: {
       personal: true,
       kind: "tripodMagazine",
       personalProfile: valid,
       ge: wearMode === "laidDown" ? 0 : TRIPOD_EXTRA_MAGAZINE_GE,
       wearMode,
-      ...(launcher ? {...tripodLauncherMagazineLoad([]), grenadeRounds: []} : {cost: 50 + shots * (base.system.ammoCost ?? 0), weight: 15 + shots * (base.system.ammoWeight ?? 0)}),
+      ...(launcher ? {...tripodLauncherMagazineLoad([]), grenadeRounds: []} : {cost: deluxeClipCost ?? (50 + shots * (base.system.ammoCost ?? 0)), weight: 15 + shots * (base.system.ammoWeight ?? 0)}),
       spaces: 1,
       ammunition: {value: launcher ? 0 : shots, max: shots},
       durability: {value: 1, max: 1}
@@ -225,12 +259,13 @@ export function tripodGunnery(system) {
   return (level < 0 ? -2 : level) - (system.health?.value === 2 ? 2 : 0);
 }
 
-export function tripodShieldInterception({amount, shieldDP = 0, die = 6, vehicleEffect = "full"}) {
+export function tripodShieldInterception({amount, shieldDP = 0, die = 6, vehicleEffect = "full", ruleset = CLASSIC_RULESET}) {
   finite(amount, "Incoming damage", {min: 0, integer: true});
   finite(shieldDP, "Tripod gunshield armor", {min: 0, integer: true});
   finite(die, "Tripod gunshield interception die", {min: 1, max: 6, integer: true});
   choice(vehicleEffect, ["none", "half", "full"], "vehicle damage effect");
-  if (shieldDP <= 0 || amount <= 0 || die > 4) {
+  const covered = isDeluxeRuleset(ruleset) ? deluxeTripodCover(die) : die <= 4;
+  if (shieldDP <= 0 || amount <= 0 || !covered) {
     return {intercepted: false, effective: amount, shieldDamage: 0, remainingShieldDP: shieldDP, overflow: amount};
   }
   const effective = vehicleEffect === "full" ? amount : vehicleEffect === "half" ? Math.floor(amount / 2) : 0;

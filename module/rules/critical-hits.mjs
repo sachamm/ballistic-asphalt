@@ -5,6 +5,8 @@ import {workingPodOn} from "./weapon-pods.mjs";
 import {windShellClosed,windShellDP} from "./wind-shell.mjs";
 import {isCycleBody} from "./cycles-trikes.mjs";
 import {counterFace,facingSurface} from "./armor-locations.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {finite} from "./validation.mjs";
 
 export const CRITICAL_HITS_SOURCE=Object.freeze({publication:"deluxe-1985",page:18});
 export const CRITICAL_HITS_SETTING="criticalHits";
@@ -23,6 +25,7 @@ const points=face=>Math.max(0,face?.value??0)+Math.max(0,face?.metal??0);
 // The armor at the place this hit strikes. Null for a part with armor of its own that has its own damage rules.
 // `open(side)`: whether that side's armor protects nothing now (an open shell, cargo opening or hatch).
 export function armorStruck(system,items,hit,open=()=>false) {
+  if(hit.building||hit.lamppost||hit.kind==="building"||hit.kind==="lamppost")return 0;
   if(hit.tire!==undefined)return 0;
   const part=[hit.searchlight,hit.rack,hit.station,hit.carrier,hit.foil,hit.chute,hit.directItemId].find(Boolean);
   if(part) {
@@ -41,7 +44,16 @@ export function armorStruck(system,items,hit,open=()=>false) {
   return open(side)?0:points(system.armor?.[side]);
 }
 // What a critical hit does to a target with this much armor: "ignore" its armor, "double" the damage, or "" nothing.
-export const criticalEffect=armor=>armor===null?"":armor>0?"ignore":"double";
+// In Original (Deluxe 1985), critical hits against buildings or lampposts double structural damage.
+export const criticalEffect=(armor,{structural=false,kind="",ruleset=CLASSIC_RULESET}={})=>{
+  if((structural||kind==="building"||kind==="lamppost")&&isDeluxeRuleset(ruleset))return "double";
+  return armor===null?"":armor>0?"ignore":"double";
+};
+export function structuralCriticalDamage(amount,{kind="building",critical=false,ruleset=CLASSIC_RULESET}={}) {
+  finite(amount,"Structural damage",{min:0,integer:true});
+  if(!critical||!isDeluxeRuleset(ruleset))return amount;
+  return kind==="building"||kind==="lamppost"?amount*2:amount;
+}
 // The hit with that effect on it. `ignoresArmor` is read where the damage is applied.
 export function criticalHit(hit,effect) {
   if(!effect)return hit;

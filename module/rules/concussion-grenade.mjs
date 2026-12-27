@@ -10,6 +10,8 @@
 import {choice,die,finite} from "./validation.mjs";
 import {concussionEffects,effectDurations} from "./personal-effects.mjs";
 import {withinBlastReach} from "./grenade-interactions.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {deluxeConcussionEffects,deluxeConcussionExposure} from "./deluxe/combat.mjs";
 
 export const CONCUSSION_INJURY_RADIUS=1;
 export const CONCUSSION_EFFECT_RADIUS=2;
@@ -29,10 +31,11 @@ export const CONCUSSION_BONUSES=Object.freeze([0,3,5]);
  * armor on the side the blast hits. Returns {status: "clear"} (out of reach
  * or protected), {status: "gm", reason} or {status: "exposed", injury, bonus}.
  */
-export function concussionExposure({kind,distance,bonus=0,shielded=false,armor="intact"}={}) {
+export function concussionExposure({kind,distance,bonus=0,shielded=false,armor="intact",ruleset=CLASSIC_RULESET}={}) {
   choice(kind,CONCUSSION_TARGETS,"concussion target");finite(distance,"Concussion distance",{min:0});
   choice(bonus,CONCUSSION_BONUSES,"concussion cover bonus");choice(shielded,[false,true],"concussion burst shielding");
   choice(armor,["intact","breached","unknown"],"vehicle armor");
+  if(isDeluxeRuleset(ruleset))return deluxeConcussionExposure({kind,distance,bonus,shielded,armor});
   if(!withinBlastReach(distance,CONCUSSION_EFFECT_RADIUS))return {status:"clear",reason:"out of reach"};
   // Sacha (2026-12-23): a grenade going off inside a vehicle reaches every
   // occupant with its personal damage, with no vehicle armor between.
@@ -44,8 +47,9 @@ export function concussionExposure({kind,distance,bonus=0,shielded=false,armor="
 }
 
 /** The effect clocks, in phases, for an exposed person's d6 roll. */
-export function concussionOutcome(exposure,roll) {
+export function concussionOutcome(exposure,roll,{ruleset=CLASSIC_RULESET}={}) {
   if(exposure?.status!=="exposed")throw new RangeError("Only an exposed person rolls for concussion.");
+  if(isDeluxeRuleset(ruleset))return effectDurations(deluxeConcussionEffects(die(roll),exposure.bonus));
   const cover={0:"open",3:"opening",5:"solid"}[choice(exposure.bonus,CONCUSSION_BONUSES,"concussion cover bonus")];
   return effectDurations(concussionEffects(die(roll),cover));
 }

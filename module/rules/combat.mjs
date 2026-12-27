@@ -3,6 +3,27 @@ import {counterCorners, inArc, rayIntersection} from "./geometry.mjs";
 import {FOIL_TARGETS} from "./oversized-foils.mjs";
 import { finite, nonnegative, choice } from "./validation.mjs";
 import { protectedInterior } from "./equipment.mjs";
+import { CLASSIC_RULESET, isDeluxeRuleset } from "./ruleset.mjs";
+import {
+  DELUXE_ARMOR_TYPES,
+  DELUXE_TARGET_MODIFIERS,
+  deluxeCumulativeFireCheck,
+  deluxeEffectiveTargetSpeed,
+  deluxeFireTakes,
+  deluxeFlatFireCheck,
+  deluxeReflectiveDamage,
+  deluxeTargetSpeedPenalty,
+  isDeluxeExplosiveWeapon,
+  isReflectiveArmor
+} from "./deluxe/combat.mjs";
+
+export const CLASSIC_EXPLOSIVE_WEAPONS = Object.freeze([
+  "FT", "HDFT", "FOJ", "HDFOJ", "HR", "MR", "LR", "MNR", "MFR", "RL", "MML", "RGM", "WGM", "AT"
+]);
+
+export function isExplosiveWeapon(code, { ruleset = CLASSIC_RULESET } = {}) {
+  return isDeluxeRuleset(ruleset) ? isDeluxeExplosiveWeapon(code) : CLASSIC_EXPLOSIVE_WEAPONS.includes(code);
+}
 
 // The half-inch steps of a line inside smoke, paint or burning oil, each worth -1 to hit (and one point per die off
 // an infrared beam). A length a hair over a whole step, from floating-point noise (1.0000000000000002 in, Issue
@@ -40,9 +61,10 @@ export function headingsApproaching(first, second) {
   return Math.min(difference, 360 - difference) > 90;
 }
 
-export function effectiveTargetSpeed({ firerSpeed, targetSpeed, firerInTargetArc = "side", targetInFirerArc = "side", approaching = false }) {
+export function effectiveTargetSpeed({ firerSpeed, targetSpeed, firerInTargetArc = "side", targetInFirerArc = "side", approaching = false, ruleset = CLASSIC_RULESET }) {
   nonnegative(firerSpeed, "Firer speed"); nonnegative(targetSpeed, "Target speed");
   for (const arc of [firerInTargetArc, targetInFirerArc]) choice(arc, ["front", "rear", "side"], "relative arc");
+  if (isDeluxeRuleset(ruleset)) return deluxeEffectiveTargetSpeed(targetSpeed);
   if (firerInTargetArc === "side") return targetInFirerArc === "side" && !approaching ? Math.max(0, targetSpeed - firerSpeed) : targetSpeed;
   const following = (firerInTargetArc === "front" && targetInFirerArc === "rear") || (firerInTargetArc === "rear" && targetInFirerArc === "front");
   return Math.max(0, targetSpeed - (following ? firerSpeed : 0)) / 2;
@@ -65,8 +87,9 @@ function movementArcs(observer, counter) {
 
 // Higher effective speeds never improve accuracy. Keep the largest across
 // both sets of arcs, independently of the aim point or armor facing chosen.
-export function counterTargetSpeed(firer, target, firerSpeed, targetSpeed) {
+export function counterTargetSpeed(firer, target, firerSpeed, targetSpeed, { ruleset = CLASSIC_RULESET } = {}) {
   if (targetSpeed === 0) return 0;
+  if (isDeluxeRuleset(ruleset)) return deluxeEffectiveTargetSpeed(targetSpeed);
   const approaching = headingsApproaching(firer.pose.rotation, target.pose.rotation);
   const rows = movementArcs(target.pose, firer), columns = movementArcs(firer.pose, target);
   let speed = 0;
@@ -82,18 +105,42 @@ export const sustainedLimit = data => data?.tracer ? 3 : 2;
 // (Classic). With tracer rounds the third turn's bonus is +3.
 export const nextSustained = (current, data) => current + 1 >= 2 ? sustainedLimit(data) : 1;
 
-export function attackModifiers({ range, firerSpeed = 0, targetSpeed = 0, effectiveSpeed = targetSpeed, skill = 0, computer = 0, maneuver = 0, hazard = 0, sustained = 0, sustainedMax = 2, target = "body", size = 0, visibility = 0, other = 0 }) {
+const CLASSIC_TARGET_LOCATION_MODIFIERS = Object.freeze({
+  body: 0, tire: -3, turret: -2, ground: 4, pedestrian: -3, searchlight: -3, pod: -2,
+  chute: -2, rack: -4, carrier: 0, station: -2, solarPanel: -2, pintle: -2, sunroof: -5,
+  convertible: -5, rider: -3, bedBox: 0, fifthWheel: -6, landingLegs: -5, emergencyPlate: -5
+});
+const CLASSIC_TARGET_CHOICES = Object.freeze(["body", "tire", "turret", "ground", "pedestrian", "searchlight", "pod", ...FOIL_TARGETS, "chute", "rack", "carrier", "station", "solarPanel", "pintle", "sunroof", "convertible", "rider", "bedBox", "fifthWheel", "landingLegs", "emergencyPlate"]);
+const DELUXE_TARGET_CHOICES = Object.freeze([...new Set([...CLASSIC_TARGET_CHOICES, ...Object.keys(DELUXE_TARGET_MODIFIERS)])]);
+
+export function attackModifiers({ range, firerSpeed = 0, targetSpeed = 0, effectiveSpeed = targetSpeed, skill = 0, computer = 0, maneuver = 0, hazard = 0, sustained = 0, sustainedMax = 2, target = "body", size = 0, visibility = 0, other = 0, ruleset = CLASSIC_RULESET }) {
   [range, firerSpeed, targetSpeed, effectiveSpeed, maneuver, hazard].forEach(value => nonnegative(value, "Attack input"));
   [skill, computer, sustained, size, visibility, other].forEach(value => finite(value, "Modifier"));
   finite(sustainedMax, "Sustained fire limit", { min: 2, max: 3, integer: true });
-  choice(target, ["body", "tire", "turret", "ground", "pedestrian", "searchlight", "pod", ...FOIL_TARGETS, "chute", "rack", "carrier", "station", "solarPanel", "pintle", "sunroof", "convertible", "rider", "bedBox", "fifthWheel", "landingLegs", "emergencyPlate"], "target location");
+  const deluxe = isDeluxeRuleset(ruleset);
+  choice(target, deluxe ? DELUXE_TARGET_CHOICES : CLASSIC_TARGET_CHOICES, "target location");
+  if (deluxe) {
+    const rangeSteps = Math.floor(range / 4);
+    const location = Object.hasOwn(DELUXE_TARGET_MODIFIERS, target)
+      ? DELUXE_TARGET_MODIFIERS[target]
+      : FOIL_TARGETS.includes(target) ? -2 : CLASSIC_TARGET_LOCATION_MODIFIERS[target];
+    return {
+      range: range < 1 ? 4 : rangeSteps === 0 ? 0 : -rangeSteps,
+      stationaryFirer: firerSpeed === 0 ? 1 : 0,
+      stationaryTarget: targetSpeed === 0 ? 1 : 0,
+      speed: deluxeTargetSpeedPenalty(targetSpeed),
+      skill, computer, maneuver: 0, hazard: 0,
+      sustained: Math.min(sustainedMax, Math.max(0, sustained)),
+      location, size, visibility, other
+    };
+  }
   return {
     range: range < 1 ? 4 : -Math.floor(range / 4),
     stationaryFirer: firerSpeed === 0 ? 1 : 0,
     stationaryTarget: targetSpeed === 0 ? 1 : 0,
     speed: effectiveSpeed < 30 ? 0 : -Math.min(6, Math.floor((effectiveSpeed - 20) / 10)),
     skill, computer, maneuver: -maneuver, ...(hazard ? { hazard: -hazard } : {}), sustained: Math.min(sustainedMax, Math.max(0, sustained)),
-    location: FOIL_TARGETS.includes(target)?-2:{body: 0,tire: -3,turret: -2,ground: 4,pedestrian: -3,searchlight: -3,pod: -2,chute: -2,rack: -4,carrier: 0,station: -2,solarPanel: -2,pintle: -2,sunroof: -5,convertible: -5,rider: -3,bedBox: 0,fifthWheel: -6,landingLegs: -5,emergencyPlate: -5}[target],
+    location: FOIL_TARGETS.includes(target) ? -2 : CLASSIC_TARGET_LOCATION_MODIFIERS[target],
     size, visibility, other
   };
 }
@@ -125,7 +172,22 @@ export const trainingRound = data => data?.training === true;
 
 // Whether a hit's fire modifier takes hold. Fireproof armor stops it until the hit gets through (`breached`). A
 // napalm mine's fire is stopped only by fireproof armor and fireproof tires together (Compendium 1990, p. 81).
-export function fireTakes(hit, {armorType = "", tireFireproof = false, breached = false} = {}) {
+export function fireTakes(hit, {armorType = "", tireFireproof = false, breached = false, plasticBefore = 1, ruleset = CLASSIC_RULESET} = {}) {
+  if (isDeluxeRuleset(ruleset)) {
+    const type = armorType || "plastic";
+    if (DELUXE_ARMOR_TYPES.includes(type)) {
+      return deluxeFireTakes(hit, { armorType: type, breached, plasticBefore });
+    }
+    const lower = String(type).toLowerCase();
+    const mapped = lower.includes("reflective") && lower.includes("fireproof")
+      ? "reflectiveFireproof"
+      : lower.includes("reflective")
+        ? "reflective"
+        : lower.includes("fireproof")
+          ? "fireproof"
+          : "plastic";
+    return deluxeFireTakes(hit, { armorType: mapped, breached, plasticBefore });
+  }
   const fireproof = String(armorType ?? "").toLowerCase().includes("fireproof");
   if (!hit?.fireModifier) return false;
   return hit.napalm ? !(fireproof && tireFireproof) : !fireproof || breached;
@@ -136,10 +198,28 @@ export const fireproofLessFor = (hit, armorType) => String(armorType ?? "").toLo
 
 // A die at or above `metalLossFrom` costs metal armor a point; 0 leaves the usual 6, or 5 for a burst weapon
 // (Classic p. 50). Squash-head shells set 4 (Compendium 1990, p. 81).
-export function penetrateArmor({ amount, plastic = 0, metal = 0, laser = false, reflective = false, metalReflective = false, collision = false, dice = [], burst = false, fireproofLess = 0, metalLossFrom = 0 }) {
+export function penetrateArmor({ amount, plastic = 0, metal = 0, laser = false, reflective = false, metalReflective = false, collision = false, dice = [], burst = false, fireproofLess = 0, metalLossFrom = 0, armorType = null, ruleset = CLASSIC_RULESET }) {
   [amount, plastic, metal, fireproofLess].forEach(value => finite(value, "Damage/armor", { min: 0, integer: true }));
   finite(metalLossFrom, "Metal armor loss threshold", { min: 0, max: 6, integer: true });
   if (dice.some(value => !Number.isInteger(value) || value < 1 || value > 6)) throw new Error("Damage dice must be d6 results.");
+  if (isDeluxeRuleset(ruleset)) {
+    const resolvedArmorType = armorType ?? (reflective ? "reflective" : "plastic");
+    if (metal === 0 && !collision && fireproofLess === 0 && DELUXE_ARMOR_TYPES.includes(resolvedArmorType)) {
+      const result = deluxeReflectiveDamage({ amount, plastic, laser, armorType: resolvedArmorType });
+      return {
+        plastic: result.plastic,
+        metal: 0,
+        remaining: result.remaining,
+        absorbed: amount - result.remaining,
+        plasticLoss: result.plasticLoss,
+        metalLoss: 0,
+        reflected: result.reflected,
+        absorbedByReflective: result.absorbedByReflective,
+        absorbedByFireproof: result.absorbedByFireproof
+      };
+    }
+    if (armorType && isReflectiveArmor(armorType)) reflective = true;
+  }
   const initial = amount;
   // Sacha, 2026-12-23 (#23, p. 49): a laser-reflective finish on metal halves a laser (rounded down) before it
   // meets the metal. The dice, and so the metal's loss from 6s, are unchanged. Finished metal over reflective
@@ -207,10 +287,32 @@ export function damageLayers(amount, layers, { collision = false, selections = [
 
 // `ignited`: a fire started by another cause this turn (a combustion engine's or breached tank's own chance).
 // `explosionChance`: the explosion die's highest exploding face (2 for a combustion engine with volatile weapons).
-export function fireEndTurn({ burning, ignition = 0, ignitionRoll = 12, extinguisher = 0, extinguisherRoll = 6, explosive = false, explosionRoll = 6, fireproof = false, componentIgnited = false, ignited = false, explosionChance = 1 }) {
-  finite(ignitionRoll, "Ignition roll", { min: 2, max: 12, integer: true });
+export function fireEndTurn({ burning, ignition = 0, ignitionRoll = 12, extinguisher = 0, extinguisherRoll = 6, explosive = false, explosionRoll = 6, fireproof = false, componentIgnited = false, ignited = false, explosionChance = 1, ruleset = CLASSIC_RULESET, deluxeFireTable = false, thermalDamage = 0, exposedComponentHit = false, exposedComponentThermal = false, flatFireRoll = null, deluxeHits = null }) {
   for (const value of [extinguisherRoll, explosionRoll]) finite(value, "Fire die", { min: 1, max: 6, integer: true });
   finite(explosionChance, "Explosion chance", { min: 1, max: 6, integer: true });
+  if (isDeluxeRuleset(ruleset)) {
+    if (!deluxeFireTable) {
+      const roll = flatFireRoll ?? (Number.isInteger(ignitionRoll) && ignitionRoll >= 1 && ignitionRoll <= 6 ? ignitionRoll : 6);
+      const flat = deluxeFlatFireCheck({ thermalDamage, exposedComponentHit, exposedComponentThermal, roll });
+      burning ||= ignited === true || componentIgnited || flat.ignited;
+      const extinguished = burning && extinguisher > 0 && extinguisherRoll <= extinguisher;
+      burning &&= !extinguished;
+      return { burning, extinguished, damage: burning ? 1 : 0, exploded: burning && explosive && explosionRoll <= explosionChance, fireChance: flat.chance };
+    }
+    finite(ignitionRoll, "Ignition roll", { min: 2, max: 12, integer: true });
+    if (Array.isArray(deluxeHits)) {
+      const cumulative = deluxeCumulativeFireCheck({ hits: deluxeHits, ongoingModifier: ignition, roll: ignitionRoll });
+      burning ||= ignited === true || componentIgnited || (!fireproof && cumulative.ignited);
+      const extinguished = burning && extinguisher > 0 && extinguisherRoll <= extinguisher;
+      burning &&= !extinguished;
+      return { burning, extinguished, damage: burning ? 1 : 0, exploded: burning && explosive && explosionRoll <= explosionChance, totalModifier: cumulative.totalModifier };
+    }
+    burning ||= ignited === true || componentIgnited || (!fireproof && ignition > 0 && ignitionRoll <= ignition);
+    const extinguished = burning && extinguisher > 0 && extinguisherRoll <= extinguisher;
+    burning &&= !extinguished;
+    return { burning, extinguished, damage: burning ? 1 : 0, exploded: burning && explosive && explosionRoll <= explosionChance };
+  }
+  finite(ignitionRoll, "Ignition roll", { min: 2, max: 12, integer: true });
   // Damage to a fire-prone component (Classic p. 30) got past any fireproof armor already (p. 31).
   burning ||= ignited === true || componentIgnited || !fireproof && ignition > 0 && ignitionRoll <= ignition;
   const extinguished = burning && extinguisher > 0 && extinguisherRoll <= extinguisher;

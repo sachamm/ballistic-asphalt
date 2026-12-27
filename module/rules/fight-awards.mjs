@@ -3,6 +3,8 @@
 // whom, the skill points, and the prestige. Everything here works from the facts of a finished fight; nothing is read
 // from or written to a document. Our readings are in docs/rules-sources.md.
 import {choice,finite} from "./validation.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {DELUXE_WIN_PRESTIGE_BONUS,deluxeFamousFoePrestige} from "./deluxe/combat.mjs";
 
 export const FIGHT_KINDS=Object.freeze({arena:"Arena event",road:"Road fight"});
 export const OUT_REASONS=Object.freeze({destroyed:"destroyed",surrendered:"surrendered",abandoned:"abandoned by its crew",helpless:"can neither move nor fire"});
@@ -64,8 +66,9 @@ const occupantPrestige=value=>value>20?2:value>=15?1:0;
  *   attacks   [{from:id,to:id}] between vehicles and people on foot, hits and misses alike
  * An empty `side` is a side of its own.
  */
-export function fightAwards({kind,counts=kind==="arena",vehicles=[],people=[],attacks=[]}) {
+export function fightAwards({kind,counts=kind==="arena",vehicles=[],people=[],attacks=[],ruleset=CLASSIC_RULESET}) {
   choice(kind,Object.keys(FIGHT_KINDS),"kind of fight");
+  const deluxe=isDeluxeRuleset(ruleset);
   const vehicle=new Map(vehicles.map(entry=>[entry.id,entry])),person=new Map(people.map(entry=>[entry.id,entry]));
   const unit=id=>vehicle.get(id)??person.get(id);
   // Someone with no side of their own is on the side of the vehicle they came in, also after getting out.
@@ -112,11 +115,12 @@ export function fightAwards({kind,counts=kind==="arena",vehicles=[],people=[],at
   const winner=units.size>1&&standing.size===1?[...standing][0]:null;
   const outnumbered=winner!==null&&[...units].filter(([side])=>side!==winner).reduce((sum,[,count])=>sum+count,0)>units.get(winner);
 
+  const winPrestige=deluxe?DELUXE_WIN_PRESTIGE_BONUS:2;
   for(const id of taking.keys()) {
     const entry=person.get(id),row=results.get(id);
     row.winner=winner!==null&&!entry.dead&&!gone.has(id)&&sideOf(entry)===winner;
     prestige(id,1,"combat","Entered combat");
-    if(row.winner)prestige(id,2,"win","Won the event");
+    if(row.winner&&winPrestige)prestige(id,winPrestige,"win","Won the event");
     if(entry.footAttack)prestige(id,1,"footAttack","Attacked with hand weapons outside a vehicle");
     if(entry.quit)prestige(id,-1,"quit","Left a vehicle that could still move and fire");
     if(entry.dead){const death=DEATHS[choice(entry.death??"ordinary",Object.keys(DEATHS),"manner of death")];prestige(id,death.prestige,"death",death.label);}
@@ -139,7 +143,8 @@ export function fightAwards({kind,counts=kind==="arena",vehicles=[],people=[],at
   }
   for(const {target,by} of kills) {
     const riders=by.vehicle?[...new Set(by.crew??[])].filter(id=>person.has(id)):[by.person];
-    const highest=Math.max(0,...[...(target.out.aboard??aboard(target))].map(id=>person.get(id)?.prestige??0)),extra=occupantPrestige(highest);
+    const highest=Math.max(0,...[...(target.out.aboard??aboard(target))].map(id=>person.get(id)?.prestige??0));
+    const extra=deluxe?deluxeFamousFoePrestige(highest):occupantPrestige(highest);
     // Hand weapons fired from a vehicle earn no skill points (p. 38); the kill is still the vehicle's.
     if(!by.vehicle)point(by.person,by.skill,VEHICLE_KILL_ON_FOOT,"footKill",`Beat ${target.name} on foot`);
     else if(!by.hand) {
@@ -149,7 +154,7 @@ export function fightAwards({kind,counts=kind==="arena",vehicles=[],people=[],at
     for(const id of riders) {
       results.get(id).kills+=counts?1:0;
       prestige(id,2,"kill",`Beat ${target.name}`);
-      if(extra)prestige(id,extra,"famousFoe",`${target.name} carried someone with prestige ${highest>20?"over 20":"15 to 20"}`);
+      if(extra)prestige(id,extra,"famousFoe",`${target.name} carried someone with prestige ${highest>20?"over 20":deluxe?"over 15":"15 to 20"}`);
       if(target.salvageable)general(id,1,"salvage",`Knocked out ${target.name} so it can be salvaged`);
     }
   }
