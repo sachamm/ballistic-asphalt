@@ -66,6 +66,8 @@
 - Mounts and fittings from the 1990 Compendium (`#27`):
   - Metal hubs (p. 85): on a vehicle with metal armor, up to two points of
     metal on a wheel's outside.
+  - A turret for one targeting laser (p. 85), fixed or pop-up: for a car of
+    any size, or a sidecar, with no other turret.
 
 - Radar-seeking rockets from the 1990 Compendium (p. 83; `#27`): any rocket
   weapon, joined to a radar detector and switched on, fires by itself at a

@@ -16923,6 +16923,24 @@ Both act on radar sweeps, on the lock of a radar-guided missile, and on automati
 
 Tests: `tests/radar-hiding.test.mjs`.
 
+## Turret for a targeting laser (Compendium, second edition, 1990, p. 85; issue #27)
+
+Presets `laserTurret` ($750, 75 lb, 1 space) and `laserPopup` ($1,750, 150 lb, 1 space). Each holds one targeting laser
+and nothing that takes space. It fits a car of any size, or a sidecar, that has no other turret. "Targeting-laser
+turret" is our name for the page's smallest turret. Rules are in `module/rules/turrets.mjs` and
+`module/rules/sidecar-turrets.mjs`; the page was read from its image.
+
+**Decisions.** *Decided December 26, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+- "Any car" is every body a driver steers on four or more wheels short of the oversized ones, a subcompact included.
+  Cycles, trikes, trailers, buses, trucks and craft are refused.
+- On a car it turns, is raised and is aimed at as any turret. On a sidecar it covers the half-circle a turret sidecar
+  covers, and only while the sidecar is attached.
+- A pop-up one must be up before its laser is fired.
+
+**Not built.** Aiming at the turret on a sidecar separately from the sidecar.
+
+Tests: `tests/laser-turret.test.mjs`.
+
 ## Radar-seeking rockets (Compendium, second edition, 1990, p. 83; issue #27)
 
 Any rocket weapon can have rockets that home on radar, at $100 a rocket: on the weapon for a single rocket, on each

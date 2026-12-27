@@ -19,7 +19,7 @@ import {BUS_NEEDS_TRUCK_PLANT,TRUCK_NEEDS_TRUCK_PLANT,TRUCK_ENGINE_NEEDS_BUS,OVE
 import {bodyFacings} from "./armor-locations.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight,isAutoGrenadeLauncher} from "./grenade-launcher.mjs";
 import {wheelguardConstruction} from "./wheelguards.mjs";
-import {sidecarName,elevationCost,SIDECAR_PLATES} from "./sidecar-turrets.mjs";
+import {sidecarName,elevationCost,isLaserTurret,SIDECAR_PLATES} from "./sidecar-turrets.mjs";
 import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS,sidecarAllowedForBody} from "./cycles-trikes.mjs";
 import {maintenanceAttempt,serviceDifficulty} from "./maintenance.mjs";
 import {choice,finite,nonnegative} from "./validation.mjs";
@@ -258,6 +258,7 @@ function baseAccessoryKey(item,design) {
   if(kind==="bumperSpikes"||kind==="cargoDoor"||kind===COAT_KIND)return JSON.stringify([kind,data.mount??"front"]);
   // A universal marker is appended only when set, so recorded ordinary-turret keys stay stable.
   if(rocketPlatform(data))return JSON.stringify([kind,data.capacity??0,"rocketPlatform",...(data.universal?["universal"]:[])]);
+  if(isLaserTurret(data))return JSON.stringify([kind,0,Boolean(data.popUp),"laserTurret",...(data.universal?["universal"]:[])]);
   if(kind==="turret")return JSON.stringify(data.universal?[kind,data.capacity??0,Boolean(data.popUp),"universal"]:[kind,data.capacity??0,Boolean(data.popUp)]);
   if(kind==="plant") {
     const plantKey=data.plant||data.gas?.engine||design?.plant||"";
@@ -684,7 +685,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     if(kind==="cycleBlades"&&!cycle)throw new Error("Cycle blades can only be installed on cycles.");
     if(kind==="jettisonJoining"&&(!cycle||!design.sidecar))throw new Error("A sidecar jettison joining requires a cycle with an attached sidecar.");
     if(rocketPlatform(data)){if(data.popUp)throw new Error("A rocket platform cannot be a pop-up turret.");if(finite(data.capacity,"Rocket platform capacity",{min:1,integer:true})>bodyPlatformCapacity(body))throw new Error("Rocket platform capacity exceeds this body profile.");}
-    else if(kind==="turret"&&finite(data.capacity,"Turret capacity",{min:1,integer:true})>bodyTurretCapacity(body,design?.trailerConversion))throw new Error("Turret capacity exceeds this body profile.");
+    else if(kind==="turret"&&!isLaserTurret(data)&&finite(data.capacity,"Turret capacity",{min:1,integer:true})>bodyTurretCapacity(body,design?.trailerConversion))throw new Error("Turret capacity exceeds this body profile.");
     base=roundCurrency(finite(data.cost,"Accessory purchase price",{min:Number.EPSILON}));
   }
   if(kind!=="tire") {
