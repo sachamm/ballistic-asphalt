@@ -6194,6 +6194,14 @@ module has deterministic source-based expectations and no production importer,
 presets or world writes. Gas history, scene/occupant classification and automatic
 payload adoption remain unimplemented; this does not certify a Classic profile.
 
+### Original (Deluxe 1985) personal effects and 10-phase timing (issue #852)
+
+**Source:** Deluxe Car Wars (1985), Guidebook 1, pp. 25–26 (grenades, concussion, stun, and personal effect timing) and the 10-phase turn clock (`10` phases per second versus Classic's `5` phases per second).
+
+- **Concussion and stun (`module/rules/personal-effects.mjs`, `module/rules/deluxe/combat.mjs`):** Intact vehicle armor grants a `+3` cover bonus on concussion rolls (`DELUXE_CONCUSSION_INTACT_ARMOR_BONUS = 3`) rather than Classic's immunity; breached armor grants no automatic bonus beyond any supplied cover bonus. Stunned characters retain access to controls (`controlsAvailable: true`), taking `-3` to-hit and `-2` pedestrian movement squares / `-5 mph` (`DELUXE_STUNNED_PENALTIES`) rather than Classic's controls-disabled stun. Concussion unconscious and stun intervals (`600 s` unconscious on `<= 2`; `60 s` unconscious and `180 s` stunned on `3`; `10 s` unconscious and `130 s` stunned on `4`; `30 s` stunned on `5`; `10 s` stunned on `6`) and flash, irritant, reload, and deployment clocks scale at `10` phases per second via `phasesPerTurn(ruleset)`.
+- **Grenades and 10-phase timed modules (`module/rules/grenades.mjs`, `module/rules/moving-boarding.mjs`, `module/rules/airborne.mjs`, and timed rule helpers):** Thrown grenade flight and timer setting scale to `10` phases (`1` second), and timer delays accept `0..5` seconds (allowing `0`-second detonation at the end of the current turn, phase `10`). Timed rule helpers replace hardcoded 5-phase constants with `phasesPerTurn(ruleset)` (`5` under `classic-2014`, `10` under `deluxe-1985`) to preserve real-time durations in seconds, and Deluxe rooftop movement maps `1`, `2`, and `3` squares per turn to phases `[10]`, `[5, 10]`, and `[3, 6, 9]`.
+- **Edition choice:** `classic-2014` retains its 5-phase clock, controls-disabled stun, `1..5`-second grenade delay, and intact-armor concussion immunity untouched; `deluxe-1985` dispatches to the 1985 rules documented above.
+
 ## Grenade blast levels
 
 Sacha decided on December 23, 2026 (Issue #206) that a grenade blast affects
