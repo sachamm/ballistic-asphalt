@@ -522,9 +522,11 @@ export async function importSampleDriver(sample, { user, personalItems = [], res
         }
         const vSample = spec.sample ?? spec;
         const vBody = vSample.design?.body ?? "";
-        const crew = isCarTrailer(vBody) || isSemiTrailer(vBody)
+        const isTrailer = isCarTrailer(vBody) || isSemiTrailer(vBody);
+        const role = inv.role ?? "driver";
+        const crew = isTrailer && role === "driver"
           ? []
-          : [{ actorId: actor.id, role: inv.role ?? "driver" }];
+          : [{ actorId: actor.id, role }];
         const res = await importSampleVehicle(vSample, {
           user,
           items: spec.items ?? [],

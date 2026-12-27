@@ -897,6 +897,31 @@ test("sample-library payload builders normalize Foundry v14 schemas, restore art
     assert.equal(created.actors.find(a => a.data.name === "Gunner Car").data.system.crew[0].role, "gunner");
     assert.equal(created.actors.find(a => a.data.name === "Pod-3").data.system.crew.length, 0);
 
+    // 2a. Explicit trailer gunner assignments are preserved on both carTrailer & semiTrailer; trailer driver seats stay suppressed
+    const tCrewRes = await importSampleDriver({
+      key: "d-trailer-crew",
+      name: "Trailer Crew Test",
+      carInventory: [
+        { vehicleKey: "tv-gunner", role: "gunner" },
+        { vehicleKey: "ts-gunner", role: "gunner" },
+        { vehicleKey: "tv-driver", role: "driver" },
+        { vehicleKey: "ts-default" }
+      ]
+    }, {
+      user: gm,
+      includeVehicles: true,
+      resolveVehicle: key => ({
+        "tv-gunner": { sample: { key: "tv-gunner", name: "Vault Gunner", design: { body: "trailer20Van" } }, items: [] },
+        "ts-gunner": { sample: { key: "ts-gunner", name: "Bulwark Gunner", design: { body: "semiDumper" } }, items: [] },
+        "tv-driver": { sample: { key: "tv-driver", name: "Mini Driver", design: { body: "trailerMini" } }, items: [] },
+        "ts-default": { sample: { key: "ts-default", name: "Semi Default", design: { body: "semiVan" } }, items: [] }
+      }[key] ?? null)
+    });
+    assert.deepEqual(created.actors.find(a => a.data.name === "Vault Gunner").data.system.crew, [{ actorId: tCrewRes.actor.id, role: "gunner" }]);
+    assert.deepEqual(created.actors.find(a => a.data.name === "Bulwark Gunner").data.system.crew, [{ actorId: tCrewRes.actor.id, role: "gunner" }]);
+    assert.deepEqual(created.actors.find(a => a.data.name === "Mini Driver").data.system.crew, []);
+    assert.deepEqual(created.actors.find(a => a.data.name === "Semi Default").data.system.crew, []);
+
     // 2b. importSampleDriver links system.wornArmor for armored drivers and skips it for legacy/unarmored drivers
     const updatesBeforeArmor = created.updates.length;
     const armoredRes = await importSampleDriver({

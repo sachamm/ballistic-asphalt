@@ -105,12 +105,12 @@ creation costs 10 points, `$1,000`, and 3 downtime months.
 **Tier 2 — Regular (`+1`)**
 6. `d-regular-priya-nair` — Priya Nair (Division 10 compact arena circuit regular)
 7. `d-regular-hector-salazar` — Hector Salazar (Medium cycle & sidecar highway courier)
-8. `d-regular-claire-bennett` — Claire Bennett (Regional armored van parcel runner)
+8. `d-regular-claire-bennett` — Claire Bennett (Regional armored utility wagon parcel runner)
 9. `d-regular-kenji-watanabe` — Kenji Watanabe (Reversed trike street racer)
 10. `d-regular-marcus-reed` — Marcus Reed (Field paramedic & ambulance van operator)
 
 **Tier 3 — Pro (`+2`)**
-11. `d-pro-elena-morales` — Elena Morales (Division 20 arena specialist)
+11. `d-pro-elena-morales` — Elena Morales (Division 15 arena & desert-trial specialist)
 12. `d-pro-darius-cole` — Darius Cole (Long-haul ten-wheel freight captain)
 13. `d-pro-hannah-lindholm` — Hannah Lindholm (County sheriff pursuit officer)
 14. `d-pro-rajiv-desai` — Rajiv Desai (Utility helicopter charter pilot)
@@ -128,7 +128,7 @@ creation costs 10 points, `$1,000`, and 3 downtime months.
 22. `d-ace-linnea-bergstrom` — Linnea Bergstrom (High-threat convoy tractor commander)
 23. `d-ace-malcolm-tate` — Malcolm Tate (Special-operations transport pilot)
 24. `d-ace-yvette-delgado` — Yvette Delgado (Elite sidecar-and-car mercenary lead)
-25. `d-ace-gideon-kessler` — Gideon Kessler (Unlimited-class defense test pilot)
+25. `d-ace-gideon-kessler` — Gideon Kessler (Unlimited-class defense test pilot & master gunner)
 
 ### 49 Sample Vehicles (9 Core Deluxe 1985 Families + Grasshopper Hybrids — 10 Distinct Roster `family` Keys, All 11 Divisions)
 
