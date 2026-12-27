@@ -7,7 +7,7 @@ import {PRESETS,INSTALLABLE_PRESETS,searchEquipment} from "../module/data/equipm
 import {weaponType} from "../module/rules/equipment.mjs";
 import {weaponDeclarationClass} from "../module/rules/weapon-declaration.mjs";
 import {publicationSettingKey,sourceOf,withdrawalOf,presetAllowed,requireAllowedPreset,allowedPublications,OPTIONAL_PUBLICATIONS} from "../module/rules/publications.mjs";
-import {MINE_THROWER_SOURCE,MINE_THROWER_REACH,THROWN_MINE_SIZE,THROWN_MINES,thrownMine,mineThrowRefusal,mineThrowRangeModifier} from "../module/rules/mine-thrower.mjs";
+import {MINE_AT_VEHICLE_TO_HIT,mineGoesOff,thrownAtVehicle,MINE_THROWER_SOURCE,MINE_THROWER_REACH,THROWN_MINE_SIZE,THROWN_MINES,thrownMine,mineThrowRefusal,mineThrowRangeModifier} from "../module/rules/mine-thrower.mjs";
 import {resetGameplay,scene,driver,vehicle,token,command,phases} from "./support/gameplay-fixture.mjs";
 import {encounter} from "../module/services/gameplay.mjs";
 beforeEach(resetGameplay);
@@ -50,7 +50,7 @@ async function range(preset="mineThrower",targetY=900) {
   const by={vehicle:a.uuid,person:p.uuid,skill:"gunnery",hand:false};
   return {a,b,p,weapon,target,countersOf,by,
     ground:(modifier,y=11,x=4.25)=>command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,person:p.id,targetType:"ground",groundX:x,groundY:y,modifier}),
-    car:()=>command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side:"front",modifier:0})};
+    car:(modifier=0,extra={})=>command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side:"front",modifier,...extra})};
 }
 
 test("in play a hit lays a half-inch mine counter centred on the square; a miss lays nothing and still spends the shot",async()=>{
@@ -75,10 +75,81 @@ test("in play a square more than 2 inches away is refused before any roll, and p
   assert.match(report,/"range":0,/);assert.match(report,/total 12 vs 5: hit/,"the ground square's +4 and the two standing-still +1s, and no +4 for range");
 });
 
-test("in play a throw at a vehicle is refused: that use is not built",async()=>{
-  const f=await range();
-  await assert.rejects(f.car(),/Aim the mine thrower at a ground square/);
-  assert.equal(f.weapon.system.ammunition.value,5);
+test("at a vehicle it needs 9, the mines go off on a 1 or 2, and they do the mine's damage to a body or a tire",()=>{
+  assert.equal(MINE_AT_VEHICLE_TO_HIT,9);
+  assert.deepEqual([1,2,3,4,5,6].map(mineGoesOff),[true,true,false,false,false,false]);
+  const pick=(key,options)=>{const {toHit,damage,burst,fireModifier,burnDuration,napalm}=thrownAtVehicle(PRESETS[key].system,options);return [toHit,damage,burst,fireModifier,burnDuration,napalm];};
+  assert.deepEqual(pick("mineThrower"),[9,"2d6",true,0,0,false]);
+  assert.deepEqual(pick("mineThrower",{tire:true}),[9,"1d6",true,0,0,false]);
+  assert.deepEqual(pick("mineThrowerNapalmMines"),[9,"1d6",true,4,3,true]);
+  assert.equal(PRESETS.mineThrower.system.toHit,5,"the catalogue entry is unchanged");
+});
+
+// The to-hit dice, then the die that says whether the mines go off, then the damage.
+function dice(mine) {const Base=globalThis.Roll;globalThis.Roll=class extends Base {async evaluate(){await super.evaluate();if(this.formula==="1d6"&&mine.length){this.total=mine.shift();this.dice=[{results:[{result:this.total,active:true}]}];}return this;}};}
+test("in play mines thrown at a vehicle that go off damage the facing struck; those that do not are a miss",async()=>{
+  const f=await range("mineThrower",1090),before=f.b.system.armor.front.value;
+  dice([3]);
+  const dud=String(await f.car(5));
+  assert.match(dud,/vs 9: hit, mines 1d6 3: they do not go off, a miss/);
+  assert.equal(f.weapon.system.ammunition.value,4,"the shot is spent");
+  await phases(5);assert.equal(f.b.system.armor.front.value,before);assert.deepEqual(f.countersOf(),[]);
+  dice([2]);
+  const blast=String(await f.car(5));
+  assert.match(blast,/vs 9: hit, mines 1d6 2: they go off/);
+  assert.match(blast,/"range":4/,"point-blank range counts at a vehicle");
+  await phases(5);assert.equal(f.b.system.armor.front.value,before-6);
+});
+
+test("in play a vehicle more than 2 inches away, or a part other than its body or a tire, is refused before any roll",async()=>{
+  const far=await range("mineThrower",700);
+  await assert.rejects(far.car(),/A mine thrower reaches 2 inches; that vehicle is/);
+  resetGameplay();const near=await range("mineThrower",950);
+  await assert.rejects(near.car(0,{targetType:"turret"}),/a vehicle's body or tire/);
+  const walker=driver("Walker");game.actors.push(walker);
+  await assert.rejects(near.car(0,{targetUuid:token(walker,400,950,0).uuid}),/a vehicle's body or tire/,"someone on foot");
+  assert.equal(near.weapon.system.ammunition.value,5);
+  dice([1]);
+  assert.match(String(await near.car(9,{targetType:"tire",tire:0})),/they go off/);
+  assert.equal(encounter().pending.find(hit=>hit.wheelDamage)?.tire,0);
+});
+
+test("in play napalm mines that go off against a vehicle carry their fire",async()=>{
+  const f=await range("mineThrowerNapalmMines",950);dice([1]);
+  await f.car(9);
+  const hit=encounter().pending.find(hit=>hit.actorUuid===f.b.uuid);
+  assert.deepEqual([hit.napalm,hit.fireModifier,hit.burnDuration],[true,4,3]);
+});
+
+test("in play napalm mines that go off at a tire set the vehicle alight once, unless its armor and tires are fireproof",async()=>{
+  for(const [design,alight] of [[{},true],[{armorType:"fireproof"},true],[{armorType:"fireproof",tireFireproof:true},false]]) {
+    resetGameplay();
+    const f=await range("mineThrowerNapalmMines",950);Object.assign(f.b.system.design,design);dice([1]);
+    const before=f.b.system.tires[0].value;
+    await f.car(9,{targetType:"tire",tire:0});
+    // The fire's write saves, then its answer is lost: the retry adds nothing.
+    const update=f.b.update;let armed=alight;
+    f.b.update=async function(patch,...rest) {
+      const result=await update.call(this,patch,...rest);
+      if(armed&&patch["system.turnState.fireEffects"]){armed=false;throw new Error("answer lost");}
+      return result;
+    };
+    if(alight)await assert.rejects(command("next"),/answer lost/);
+    await command("next");
+    assert.ok(f.b.system.tires[0].value<before);
+    assert.equal(encounter().pending.length,0);
+    assert.deepEqual(f.b.system.turnState.fireEffects??[],alight?[{modifier:4,expires:4}]:[]);
+  }
+});
+
+test("in play thrown mines that miss a vehicle are spent and roll for nothing more",async()=>{
+  const f=await range("mineThrower",950);dice([1]);
+  const weapon=f.a.items.contents.find(item=>item.system.thrownField),rounds=weapon.system.ammunition.value,report=String(await f.car(0));
+  assert.match(report,/miss/i);
+  assert.doesNotMatch(report,/go off/);
+  assert.equal(weapon.system.ammunition.value,rounds-1);
+  assert.equal(encounter().pending.length,0);
+  assert.deepEqual(f.countersOf(),[]);
 });
 
 test("in play a car that drives over the thrown counter sets the mines off like any other mines",async()=>{

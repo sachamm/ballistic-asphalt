@@ -31,6 +31,8 @@ const LISTED={
   recoillessShapedCharge:[80,"2d6+2",52.5,5,2025,350],
   antiArmorShapedCharge:[80,"3d6+3",75,10,2750,700],
   antiArmorSabot:[80,"3d6+6",100,15,3000,750],
+  tankGunShapedCharge:[80,"8d6+8",150,20,11500,1400],
+  tankGunSabot:[80,"8d6+16",200,30,12000,1500],
   flameHighTemperature:[81,"1d6+2",100,7.5,1500,525],
   heavyFlameHighTemperature:[81,"2d6+4",200,15,3250,800],
   lightFlameHighTemperature:[81,"1d6",60,4.5,950,295]
@@ -75,7 +77,8 @@ const INCENDIARY={
 const SQUASH_HEAD={
   recoillessSquashHead:["2d6",52.5,5],
   antiArmorSquashHead:["3d6",75,10],
-  heavyCannonSquashHead:["4d6",150,10]
+  heavyCannonSquashHead:["4d6",150,10],
+  tankGunSquashHead:["8d6",150,20]
 };
 
 // Antipersonnel rounds (p. 80): five times the price of a round, same weight and damage.

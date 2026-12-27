@@ -7,7 +7,7 @@ import {choice, finite, nonnegative} from "./validation.mjs";
 import {TURRET_FRAMES,SIDECAR_PLATES,elevationCost,outwardArc} from "./sidecar-turrets.mjs";
 import {inArc,targetBearing} from "./geometry.mjs";
 import {grenadeLauncherFeeds, grenadeRoundsCost, grenadeRoundsWeight, isAutoGrenadeLauncher} from "./grenade-launcher.mjs";
-import {heavyRotaryMountRefusal} from "./heavy-rotary.mjs";
+import {restrictedMountRefusal} from "./restricted-mounts.mjs";
 
 // Classic Car Wars (2014) pp. 26-27, 52-54: cycles, sidecars, and trikes.
 export const SIDECAR_FRAMES = {
@@ -127,8 +127,8 @@ export function sidecarConstruction({
     cost+=cover.cost*count;
     const space=(nonnegative(data.spaces ?? 0, "Sidecar item space")+cover.space)*count;
     if (item.type === "weapon" && data.location !== "cargo") {
-      const rotaryErr = heavyRotaryMountRefusal(data, "cycleHeavy");
-      if (rotaryErr) errors.push(rotaryErr);
+      const mountRefusal = restrictedMountRefusal(data, "cycleHeavy");
+      if (mountRefusal) errors.push(mountRefusal);
     }
     if(spec.capacity&&item.type==="weapon"&&data.location!=="cargo"&&data.mount==="turret") {
       turretSpaces+=space;
