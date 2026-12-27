@@ -191,3 +191,28 @@ test("a plant-shorting rocket empties the plant it damages, running or idle, and
     assert.deepEqual([car.system.power.value,idle.system.power.value],ownRuns?[0,before[1]]:[before[0],0]);
   }
 });
+test("a plant-shorting rocket's queued hit empties the plant it damages in the same way",async()=>{
+  // Every shot hits, the rocket's 1d6-1 comes to 2, and a die of fewer than three sides shows its highest face.
+  const Dice=class{constructor(formula){this.formula=formula;}async evaluate(){
+    const sides=Number(/^1d(\d+)$/.exec(this.formula)?.[1]??3);
+    this.total=this.formula==="2d6"?12:this.formula==="1d6-1"?2:/^\d+$/.test(this.formula)?Number(this.formula):Math.min(3,sides);
+    this.dice=/d/.test(this.formula)?[{results:[{result:this.total,active:true}]}]:[];return this;
+  }};
+  for(const ownRuns of [true,false]) {
+    resetGameplay();
+    const {car,own,other}=await twin(),gunner=driver("Gunner"),shooter=vehicle("Shooter",gunner);
+    if(!ownRuns)await command("switchPlant",car,{});
+    game.actors.push(gunner,shooter);canvas.scene=scene;
+    await shooter.createEmbeddedDocuments("Item",[structuredClone(PRESETS.plantShortRocket)]);
+    const rocket=shooter.items.at(-1),source=token(shooter,400,1200,0),target=token(car,400,800,180);
+    await command("start");
+    const idle=ownRuns?other():own(),before=[car.system.power.value,idle.system.power.value];
+    globalThis.Roll=Dice;
+    await command("attack",shooter,{itemId:rocket.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:gunner.id,side:"front",modifier:5});
+    assert.deepEqual([car.system.power.value,idle.system.power.value],before,"nothing until the damage is resolved");
+    assert.match(String(await phases(1)),ownRuns?/; the power plant is shorted/:/; the idle power plant is shorted/);
+    assert.equal(own().system.durability.value,own().system.durability.max-2);
+    assert.deepEqual([car.system.power.value,idle.system.power.value],ownRuns?[0,before[1]]:[before[0],0]);
+    assert.equal(saved.pending.length,0);
+  }
+});
