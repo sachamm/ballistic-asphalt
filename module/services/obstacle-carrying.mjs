@@ -308,7 +308,7 @@ function transferRefusal(scene,region,actor,resumeId="",gm=false) {
 // Layer display alone does not restrict handling a plain obstacle. Respect
 // hidden, GM-only, observer-only and explicit user restrictions in both
 // the sheet and the command, even when the active GM acts for a player.
-function availableTo(region,user,gm) {
+export function availableTo(region,user,gm) {
   if(gm)return true;
   const source=region.toObject(true),access=source.ownership?.[user?.id];
   if(source.hidden||region.hidden||source.visibility===1||access<=0)return false;

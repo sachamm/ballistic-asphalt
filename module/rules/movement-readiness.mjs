@@ -21,6 +21,7 @@ import {controlsAvailable} from "./personal-effects.mjs";
 import {rolledReason} from "./crash-endings.mjs";
 import {cycleDown,FALLEN_REASON} from "./fallen-cycle.mjs";
 import {controllerId,substituteManeuverRefusal,substituteSpeedRefusal} from "./substitute-driver.mjs";
+import {helicopterClimbDeduction} from "./helicopters.mjs";
 
 // One speed change per vehicle per turn is keyed to the encounter and turn;
 // movement and maneuvers are keyed to the phase.
@@ -119,6 +120,8 @@ export function vehicleAccelerationBlocker({vehicle,items=[]}) {
   return null;
 }
 
+const phaseAllowance=(vehicle,local,state,ruleset)=>phaseAllowancePlan(vehicle.speed,state,local,{ruleset,climbDeduct:helicopterClimbDeduction(local.heli,state.phase,speedTurnKey(state))}).allowance;
+
 // Returns null when this vehicle could commit at least a quarter-inch straight
 // move this phase, or {reason, remedy}. Movement order, the scene counter and
 // contacts with other counters are checked when the command is sent.
@@ -127,7 +130,7 @@ export function vehicleMoveBlocker({vehicle,state,ruleset=state?.rules?.ruleset?
   const local=phaseTurnState(vehicle.turnState,state);
   if(local.special)return blocker("Continue the pending special maneuver instead of choosing another move.",SPECIAL_REMEDY);
   if(local.crash&&!(local.crash.notBefore>phaseStamp(state,ruleset)))return blocker("Resolve the pending crash before choosing a maneuver; any remaining movement this phase must be straight.",CRASH_REMEDY);
-  const {allowance}=phaseAllowancePlan(vehicle.speed,state,local,{ruleset});
+  const allowance=phaseAllowance(vehicle,local,state,ruleset);
   try{consumeMovement({allowance,spent:local.spent,maneuvered:local.maneuvered},{distance:0.25,kind:"straight",speed:vehicle.speed});}
   catch(error){return blocker(error.message,vehicle.speed===0?"A stopped vehicle has no movement until its speed changes.":"Each phase's movement comes from the vehicle's current speed on the movement chart.");}
   return null;
@@ -145,7 +148,7 @@ export function vehicleManeuverBlocker({vehicle,items=[],driver=null,vehicleUuid
   if(!controls.available)return blocker("A driverless vehicle continues straight.","Without an able driver at the controls, only straight movement is legal.");
   if(controls.busy)return blocker("The driver is busy with a door or seat action.",STRAIGHT_REMEDY);
   const substitute=!vehicle.autopilot?.engaged&&substituteManeuverRefusal(vehicle,driver?.system,state);if(substitute)return blocker(substitute,STRAIGHT_REMEDY);
-  const {allowance}=phaseAllowancePlan(vehicle.speed,state,local,{ruleset}),phase={allowance,spent:local.spent,maneuvered:local.maneuvered};
+  const allowance=phaseAllowance(vehicle,local,state,ruleset),phase={allowance,spent:local.spent,maneuvered:local.maneuvered};
   // Ordinary maneuvers take a one-inch move; a pivot takes the complete half-move at 5 mph.
   const attempt=(distance,kind)=>{try{consumeMovement(phase,{distance,kind,speed:vehicle.speed});return null;}catch(error){return error.message;}};
   const ordinary=attempt(1,"bend");

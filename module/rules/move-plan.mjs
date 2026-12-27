@@ -84,10 +84,15 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   const sliding=continuing.find(other=>other.episode.type==="sideswipe");
   if(sliding&&payload.kind!=="straight")throw new Error("Finish this sideswipe by sliding straight along the other vehicle.");
   const hoverStraight=isHoverBody(body)&&payload.kind==="straight"&&Number.isFinite(local.hover?.vectorHeading);
-  const previewPayload=payload.kind==="hardSwerve"?{...payload,kind:"swerve",angle:payload.angle??30}
-    :payload.kind==="tightBend"?{...payload,kind:"bend",angle:payload.angle??90}
-    :payload.kind==="steepDrift"?{...payload,kind:"drift",drift:payload.drift??0.5}
-    :payload.kind==="eveningOut"?{...payload,kind:"straight"}
+  const previewPayload=isDeluxeRuleset(ruleset)
+    ?(payload.kind==="swerve"?{...payload,angle:payload.angle??15}
+      :payload.kind==="hardSwerve"?{...payload,kind:"swerve",angle:payload.angle??30}
+      :payload.kind==="bend"?{...payload,angle:payload.angle??45}
+      :payload.kind==="tightBend"?{...payload,kind:"bend",angle:payload.angle??90}
+      :payload.kind==="drift"?{...payload,drift:payload.drift??0.25}
+      :payload.kind==="steepDrift"?{...payload,kind:"drift",drift:payload.drift??0.5}
+      :payload.kind==="eveningOut"?{...payload,kind:"straight"}
+      :payload)
     :payload;
   let continuousPreview=sailing&&previewPayload.kind==="bend"?boatBendPose(geometry.pose,{...previewPayload,length:geometry.length,width:geometry.width,reverse:speed<0}):special?specialPreview(geometry.pose,{...special,length:geometry.length,width:geometry.width}):skid?turnIntoSkidPreview(geometry.pose,{...skid,length:geometry.length,width:geometry.width}):hoverStraight?{...movementPreview({...geometry.pose,rotation:local.hover.vectorHeading},{...previewPayload,length:geometry.length,width:geometry.width,reverse:speed<0}),rotation:geometry.pose.rotation}:movementPreview(geometry.pose,{...previewPayload,length:geometry.length,width:geometry.width,reverse:speed<0});
   if(sliding)continuousPreview=slideEndpoint(geometry.pose,continuousPreview,sliding);
@@ -99,7 +104,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // touches it and only what its height meets is hit (#37; Sacha's ruling of 2026-12-25).
   // Powered flight (airborne helicopter/grasshopper) stays above ground contacts, terrain, and banked turns.
   const heliAltitudeFeet=poweredFlight?Math.max(0,Number(local.heli?.altitude??0))*FEET_PER_INCH:0;
-  const travel=flight?jumpTravel(path,flightAtSpeed(airborne,speed),payload.distance,stamp):poweredFlight?{ground:null,air:path,fall:{dropFeet:0,feetAt:()=>heliAltitudeFeet}}:splitTravel({path,falling,support,stamp,spent:local.spent??0,allowance:spent.allowance,distance:payload.distance,length:geometry.length,width:geometry.width});
+  const travel=flight?jumpTravel(path,flightAtSpeed(airborne,speed),payload.distance,stamp):poweredFlight?{ground:null,air:path,fall:{dropFeet:0,feetAt:()=>heliAltitudeFeet}}:splitTravel({path,falling,support,stamp,spent:local.spent??0,allowance:spent.allowance,distance:payload.distance,length:geometry.length,width:geometry.width,ruleset});
   const groundPath=poweredFlight?null:(travel?.ground??null);
   // Sacha, 2026-12-23 (#245): the move already uses the surface it crosses onto: the worst surface any part of the
   // counter touches along the path, and +D1 for a maneuver whose wheels are on different surfaces anywhere along
@@ -113,7 +118,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // maneuvers a bank changes read it (conditionDifficulty: bends, swerves, their controlled forms and drifts).
   const bank=flight||poweredFlight||!BANKED_MANEUVERS.includes(payload.kind)||!sceneRegions.length?null:bankAtPoint(sceneRegions,geometry.pose);
   const moveConditions={...conditions,...(ground?{surface:ground.surface}:{}),...(bank?.bank?{bank:bank.bank}:{})};
-  let difficulty=Math.max(0,maneuverBase+conditionDifficulty(moveConditions,previewPayload)+straddleDifficulty(payload.kind,ground?.straddling))+blinded+(payload.kind==="straight"?0:substituteDifficulty);
+  let difficulty=Math.max(0,maneuverBase+conditionDifficulty(moveConditions,{...previewPayload,kind:payload.kind})+straddleDifficulty(payload.kind,ground?.straddling))+blinded+(payload.kind==="straight"?0:substituteDifficulty);
   // Classic p. 24: a maneuver whose original, unmodified difficulty is over D3
   // is refused if any part of its path is in water. Reversing (+D1) and road
   // modifiers are modifications, so they are left out of that difficulty.
@@ -157,13 +162,14 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   const burningOily=payload.kind!=="straight"&&(flight||groundPath)&&zones.some(zone=>zone.kind==="burningOil"&&under(flight?path:groundPath,zone));
   const plainOily=payload.kind!=="straight"&&(flight||groundPath)&&zones.some(zone=>zone.kind==="oil"&&under(flight?path:groundPath,zone));
   const oily=burningOily||plainOily;
-  if(oily)difficulty+=isDeluxeRuleset(ruleset)&&burningOily?3:2;
+  const oilDifficulty=oily?(isDeluxeRuleset(ruleset)&&burningOily?3:2):0;
+  if(oilDifficulty)difficulty+=oilDifficulty;
   // A maneuver on an ice patch is D4 harder (Compendium 1990, p. 79). A counter in flight is on no surface.
   const icy=payload.kind!=="straight"&&!flight&&groundPath&&zones.some(zone=>zone.kind==="ice"&&under(groundPath,zone));
   if(icy)difficulty+=ICE_DIFFICULTY;
   // Racing slicks make a maneuver on oil, rain, snow or ice D4 harder in all (Compendium 1990 p. 54). A counter
   // in flight is on no surface.
-  if(payload.kind!=="straight"&&!flight&&!poweredFlight)difficulty+=slickSlip(slick,(oily?2:0)+(icy?ICE_DIFFICULTY:0)+weatherDifficulty(moveConditions));
+  if(payload.kind!=="straight"&&!flight&&!poweredFlight)difficulty+=slickSlip(slick,oilDifficulty+(icy?ICE_DIFFICULTY:0)+weatherDifficulty(moveConditions));
   // A counter in flight passes over ground counters; the GM adjudicates a
   // landing on another counter with the collision tools. Likewise a grounded
   // counter passes under a counter in flight until that one lands.

@@ -8,6 +8,7 @@ import {FEET_PER_INCH,fallProfile,MAX_FALL_INCHES} from "./jumping.mjs";
 import {personHeightFeet,vehicleHeightFeet} from "./cloud-lines.mjs";
 import {counterCorners,normalizeAngle,overlaps} from "./geometry.mjs";
 import {phaseStamp} from "./hazards.mjs";
+import {CLASSIC_RULESET,resolveRuleset} from "./ruleset.mjs";
 import {traceEdgeSupport,traceWheelPositions} from "./edges.mjs";
 import {arcPosition,flightEnd} from "./airborne.mjs";
 import {catalogAltitude,catalogBase,isCatalogFlight} from "./catalog-airborne.mjs";
@@ -18,19 +19,29 @@ const heightOf=body=>body?.height??vehicleHeightFeet();
 export const PERSON_HEIGHT_FT=personHeightFeet();
 
 // How far a vehicle has fallen after a whole number of phases: the tallest fall the table finishes in that time
-// (0 when there is none).
-const FALLEN=[];
-function fallenInches(phases) {
-  if(!FALLEN.length)for(let height=0.25;height<=MAX_FALL_INCHES;height+=0.25)FALLEN[fallProfile(height).phases]=height;
-  for(let count=Math.min(phases,FALLEN.length-1);count>0;count--)if(FALLEN[count])return FALLEN[count];
+// (0 when there is none), cached per ruleset.
+const FALLEN_BY_RULESET=new Map();
+function fallenTable(ruleset=CLASSIC_RULESET) {
+  const key=resolveRuleset(ruleset);
+  let table=FALLEN_BY_RULESET.get(key);
+  if(!table) {
+    table=[];
+    for(let height=0.25;height<=MAX_FALL_INCHES;height+=0.25)table[fallProfile(height,{ruleset:key}).phases]=height;
+    FALLEN_BY_RULESET.set(key,table);
+  }
+  return table;
+}
+function fallenInches(phases,ruleset=CLASSIC_RULESET) {
+  const table=fallenTable(ruleset);
+  for(let count=Math.min(phases,table.length-1);count>0;count--)if(table[count])return table[count];
   return 0;
 }
 /** Feet above the landing ground, `elapsed` phases (fractions allowed) into a fall of `heightInches`. */
-export function fallHeightFeet(heightInches,elapsed) {
-  const {phases}=fallProfile(heightInches);
+export function fallHeightFeet(heightInches,elapsed,{ruleset=CLASSIC_RULESET}={}) {
+  const {phases}=fallProfile(heightInches,{ruleset});
   if(elapsed>=phases)return 0;
   // The last phase of the fall brings it down the rest of the way, whatever taller falls cover in that time.
-  const whole=Math.max(0,Math.floor(elapsed)),part=Math.max(0,elapsed-whole),before=Math.min(heightInches,fallenInches(whole)),after=whole+1>=phases?heightInches:Math.min(heightInches,fallenInches(whole+1));
+  const whole=Math.max(0,Math.floor(elapsed)),part=Math.max(0,elapsed-whole),before=Math.min(heightInches,fallenInches(whole,ruleset)),after=whole+1>=phases?heightInches:Math.min(heightInches,fallenInches(whole+1,ruleset));
   return Math.max(0,heightInches-(before+(after-before)*part))*FEET_PER_INCH;
 }
 
@@ -66,11 +77,11 @@ export const vaultTravel=(path,{inches,before,distance,heightAt=null})=>({ground
  * (null when it has none), and `fall` says how high it is along `air`: `feetAt(fraction)` above the ground it lands on.
  * `falling` is the saved fall; without one, `support` ({edges, family, reversed, off}) finds a drop on this move.
  */
-export function splitTravel({path,falling=null,support=null,stamp,spent=0,allowance,distance,length,width}) {
+export function splitTravel({path,falling=null,support=null,stamp,spent=0,allowance,distance,length,width,ruleset=CLASSIC_RULESET}) {
   const phasePart=fraction=>allowance>0?Math.min(1,(spent+distance*fraction)/allowance):1;
   if(falling) {
-    const elapsed=stamp-phaseStamp(falling.departure);
-    return {ground:null,air:path,fall:{dropFeet:falling.heightInches*FEET_PER_INCH,feetAt:fraction=>fallHeightFeet(falling.heightInches,elapsed+phasePart(fraction))}};
+    const elapsed=stamp-phaseStamp(falling.departure,ruleset);
+    return {ground:null,air:path,fall:{dropFeet:falling.heightInches*FEET_PER_INCH,feetAt:fraction=>fallHeightFeet(falling.heightInches,elapsed+phasePart(fraction),{ruleset})}};
   }
   const whole={ground:path,air:null,fall:null};
   if(!support?.edges.length||path.length<2)return whole;
@@ -86,7 +97,7 @@ export function splitTravel({path,falling=null,support=null,stamp,spent=0,allowa
   const heights=drop?[...new Set(drop.edges.map(id=>support.edges.find(edge=>edge.id===id)?.height))]:[];
   if(!drop||drop.kind==="unclear"||heights.length!==1||!(heights[0]>0))return whole;
   const from=drop.index/(path.length-1);
-  return {ground:path.slice(0,drop.index+1),air:path.slice(drop.index),fall:{dropFeet:heights[0]*FEET_PER_INCH,feetAt:fraction=>fallHeightFeet(heights[0],phasePart(from+(1-from)*fraction)-phasePart(from))}};
+  return {ground:path.slice(0,drop.index+1),air:path.slice(drop.index),fall:{dropFeet:heights[0]*FEET_PER_INCH,feetAt:fraction=>fallHeightFeet(heights[0],phasePart(from+(1-from)*fraction)-phasePart(from),{ruleset})}};
 }
 
 // Feet between the ground one counter lands or stands on and another's. Counters saved at one elevation share the

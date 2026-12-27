@@ -217,6 +217,54 @@ test("planVehicleMove validates 10 phases, routes phaseAllowancePlan, aero, and 
     conditions: { surface: "paved", weather: "dry", bank: "right" }
   }, { kind: "tightBend", distance: 1 });
   assert.equal(bankedRight.difficulty, 5); // D6 - 1 inside right bank
+
+  // Deluxe eveningOut retains its maneuver kind for surface/weather modifiers without bank modifiers
+  const eveningOutGravelRain = planVehicleMove({
+    ...baseInput,
+    items: [],
+    conditions: { surface: "gravel", weather: "lightRain", bank: "right" }
+  }, { kind: "eveningOut", distance: 1 });
+  assert.equal(eveningOutGravelRain.difficulty, 2); // D0 + 1 gravel + 1 lightRain, no bank
+
+  // Omitted angle defaults on Deluxe bend (45 deg) and swerve (15 deg) rotate preview geometry
+  const defaultBend = planVehicleMove({ ...baseInput, items: [] }, { kind: "bend", distance: 1 });
+  assert.equal(defaultBend.preview.rotation, 45);
+  const defaultSwerve = planVehicleMove({ ...baseInput, items: [] }, { kind: "swerve", distance: 1 });
+  assert.equal(defaultSwerve.preview.rotation, 15);
+
+  // Deluxe burning oil (D3) + racing slicks in dry conditions caps slippery-surface contribution at D4 (D1 swerve -> D5, not D6)
+  const slickBurnPlan = planVehicleMove({
+    ...baseInput,
+    items: [],
+    slick: true,
+    zones: [oilZone]
+  }, { kind: "swerve", angle: 15, distance: 1 });
+  assert.equal(slickBurnPlan.difficulty, 5);
+
+  // Deluxe 1-inch fall created at turn 1 phase 6 plans straight movement in phase 7 without phase-5 validation failure
+  const deluxeFall = fallStartRecord({ heightInches: 1, speed: 70, at: deluxeState(1, 6), id: "fall-d6", ruleset: DELUXE_RULESET });
+  const fallingMove = planVehicleMove({
+    ...baseInput,
+    speed: 70,
+    phase: 7,
+    stamp: 6,
+    local: { phase: "enc-d:1:7", spent: 0, maneuvered: false, turnStartSpeed: 70, falling: deluxeFall },
+    items: []
+  }, { kind: "straight", distance: 1 });
+  assert.ok(fallingMove.travel?.air);
+  assert.ok(fallingMove.travel.fall.feetAt(0.5) > 0);
+
+  // Deluxe bootlegger through planVehicleMove
+  const bootleggerPlan = planVehicleMove({
+    ...baseInput,
+    speed: 30,
+    phase: 3,
+    stamp: 2,
+    local: { phase: "enc-d:1:3", spent: 0, maneuvered: false, turnStartSpeed: 30 },
+    items: []
+  }, { kind: "bootlegger", angle: 90, distance: 1 });
+  assert.equal(bootleggerPlan.special.kind, "bootlegger");
+  assert.equal(bootleggerPlan.difficulty, 7);
 });
 
 test("readiness and obligation helpers route phaseAllowancePlan and Deluxe speed gates", () => {
@@ -377,6 +425,8 @@ test("conditions.mjs, boarding.mjs, and trailer-movement.mjs dispatch Deluxe off
   assert.equal(isJackknifed(0, 90, { ruleset: DELUXE_RULESET }), false);
   assert.equal(isJackknifed(0, 95, { ruleset: DELUXE_RULESET }), true);
   assert.equal(jackknifeCheck({ angle: 95, roll: 3, ruleset: DELUXE_RULESET }).breaks, true);
+  assert.equal(jackknifeCheck({ jackknifed: true, roll: 3, ruleset: DELUXE_RULESET }).breaks, true);
+  assert.equal(jackknifeCheck({ jackknifed: true, roll: 4, ruleset: DELUXE_RULESET }).breaks, false);
   assert.equal(looseTrailerControl({ speed: 60, roll: 2, ruleset: DELUXE_RULESET }).success, true);
 });
 
