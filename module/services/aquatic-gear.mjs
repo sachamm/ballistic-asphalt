@@ -67,7 +67,7 @@ export async function waterGear(actor,payload,state,user,{roll,requireEncounter,
     if(!system.waterExposure?.drowning&&mode===(system.waterExposure?.mode??"dry"))throw new Error("Already in that position.");
     const speed=system.waterExposure?.sledSpeed??0;
     if(speed>(mode==="dry"?0:mode==="surface"?15:30))throw new Error("Slow the sled first.");
-    const next={mode,sledSpeed:speed,elapsed:0,interval:0,airEmpty:false,drowning:false};
+    const next={mode,sledSpeed:speed,sledTurn:system.waterExposure?.sledTurn??"",elapsed:0,interval:0,airEmpty:false,drowning:false};
     await savePerson(actor,{"system.waterExposure":next},()=>actor.system.waterExposure?.mode===mode,"water position");
     return actor.name+": "+mode+".";
   }

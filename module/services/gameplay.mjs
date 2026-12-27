@@ -3185,7 +3185,7 @@ async function buildVehicle(actor,state) {
   if(!actor.system.initialized&&actor.system.design.sloped)requireAllowedSource("Sloped armor",BODY_OPTIONS_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.items.some(item=>item.system.ammoEjector||item.system.stabilized||item.system.sponson||item.system.protectedAmmo||item.system.kind==="sponson"||item.system.retractableBlade))
     requireAllowedSource("Vehicle fittings",{publication:"catalog-from-hell-1992",page:48},worldPublications());
-  if(!actor.system.initialized&&actor.items.some(item=>item.system.naval?.compendium||item.system.naval?.blueGreen))
+  if(!actor.system.initialized&&actor.items.some(item=>item.system.naval?.type||item.system.naval?.blueGreen))
     requireAllowedSource("Naval equipment",{publication:"compendium-2e-1990",page:78},worldPublications());
   if(!actor.system.initialized&&craftFitted(actor))
     requireAllowedSource("Craft fittings",{publication:"catalog-from-hell-1992",page:isHelicopterBody(actor.system.design.body)?121:126},worldPublications());
@@ -3624,7 +3624,7 @@ async function advancePhase(user,payload) {
   // Guided missiles in flight move on, and those that arrive are rolled for (Compendium 1990 p. 77).
   const afterSave=[];
   summaries.push(...await missileFlight(state,afterSave));
-  summaries.push(...await advanceNaval(state,{turnKey,phaseKey,scene:encounterScene(state),roll,randomIndex,facing,afterSave,resolve:uuid=>foundry.utils.fromUuidSync(uuid),tokenPose}));
+  summaries.push(...await advanceNaval(state,{turnKey,phaseKey,scene:encounterScene(state),roll,randomIndex,facing,afterSave,summaries,resolve:uuid=>foundry.utils.fromUuidSync(uuid),tokenPose}));
   summaries.push(...await resolveGrenades(state,{tokenPose,roll,roadZones},{endPhase:true}));
   summaries.push(...await resolveExplosives(state,{tokenPose,roll,roadZones},{endPhase:true}));
   // Tear gas on the encounter's scene: each exposed person's one roll this turn, saved below with its queued hit.

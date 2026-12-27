@@ -82,7 +82,7 @@ export async function flyTorpedo(start,launcher,beam,state,deps,reports) {
     if(amount>=hit.dp) {
       state.spentDecoys=[...(state.spentDecoys??[]),hit.id];
       afterSave.push(async()=>{try{await scene.deleteEmbeddedDocuments("Drawing",[hit.drawing.id]);}
-        catch{reports.push("Remove the spent decoy drawing at "+roundPosition(next)+".");}});
+        catch{deps.summaries.push("Remove the spent decoy drawing at "+roundPosition(next)+".");}});
     } else {
       state.decoyDamage=[...(state.decoyDamage??[]).filter(d=>d.id!==hit.id),{id:hit.id,dp:hit.dp-amount}];
     }

@@ -201,7 +201,7 @@ test("Compendium torpedoes retain their original family and publication paths",a
   const {a}=setup();allowed=false;
   await a.createEmbeddedDocuments("Item",[structuredClone(BOAT_PRESETS.standardTorpedo)]);
   assert.equal(Boolean(craftFitted(a)),false);
-  assert.equal(construction({body:heli,items:[BOAT_PRESETS.miniTorpedo]}).valid,false);
+  assert.equal(construction({body:heli,items:[BOAT_PRESETS.miniTorpedo]}).valid,true);
   await command("build",a);
 });
 

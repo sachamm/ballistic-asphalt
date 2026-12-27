@@ -100,6 +100,7 @@ export async function craftFitting(actor,p,state,allowed) {
       return save(item,{cost:blueGreenLaserCost(d.cost,{infrared:d.infrared,xray}),"naval.blueGreen":true,"naval.underwater":true});
     }
     if(p.job==="torpedo") {
+      requireAllowedSource("Boat launch equipment",{publication:COMPENDIUM,page:65},allowed);
       if(p.laserId&&!tuningLaser(actor.items.get(p.laserId)))throw new Error("Choose an underwater blue-green laser.");
       if(p.armorPiercing)requireAllowedSource("Armor piercing",{publication:"compendium-2e-1990",page:80},allowed);
       if(p.proximity)requireAllowedSource("Proximity fuse",{publication:COMPENDIUM,page:81},allowed);

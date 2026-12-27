@@ -84,3 +84,12 @@ test("an order persists and turns a fast wire-guided round only fifteen degrees"
   assert.equal(saved.navalRounds[0].bearing,75);
   assert.equal(saved.navalRounds[0].speed,80);
 });
+
+test("Catalog alone cannot fit a boat launch, and a helicopter cannot take a wire",async()=>{
+  const {a}=boat("One",0,500);
+  const get=game.settings.get;
+  game.settings.get=(s,k)=>k.startsWith("publication-")?k==="publication-catalog-from-hell-1992":get(s,k);
+  await assert.rejects(command("craftFitting",a,{job:"torpedo",type:"heavyTorpedo",homing:true}),/does not allow/);
+  const {construction}=await import("../module/rules/construction.mjs");
+  assert.equal(construction({body:"heliSmall",items:[catalogTorpedo("miniTorpedo",{wireGuided:true})]}).valid,false);
+});

@@ -151,6 +151,9 @@ test("diver sled is Catalog-only, carries gear and limits the throttle by depth"
   await throttle(20);await throttle(10);
   await position("surface");
   assert.equal(aquaticPanel(person,{}).speed,10);
+  token(person,100,100,0);canvas.scene=scene;
+  await command("start");await throttle(15);await position("diving");
+  await assert.rejects(throttle(20),/already set/);
   const cargo=ge=>({system:{kind:"personalClip",personal:true,ge,storedIn:sled.id}});
   assert.equal(personalLoad([...person.items.contents,cargo(3)]),5);
   assert.throws(()=>personalLoad([...person.items.contents,cargo(4)]),/3 GE/);

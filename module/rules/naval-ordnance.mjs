@@ -44,7 +44,7 @@ export function catalogTorpedo(type,{laserId="",armorPiercing=false,highVelocity
   const options={armorPiercing,highVelocity,homing,wireGuided,proximity,compendium};
   const spec=torpedoSpec(type,{...options,laserGuided:Boolean(laserId)});
   const name={miniTorpedo:"Mini torpedo",standardTorpedo:"Standard torpedo",heavyTorpedo:"Heavy torpedo"}[type];
-  const item=round(name+(laserId?" (laser guided)":""),laserId?26:25,"torpedo",spec,{type,laserId,speed:spec.speed,...options});
+  const item=round(name+(laserId?" (laser guided)":""),laserId||homing||wireGuided||highVelocity||type==="heavyTorpedo"?26:25,"torpedo",spec,{type,laserId,speed:spec.speed,...options});
   if(compendium)item.flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:78};
   Object.assign(item.system,{burst:spec.burst,repairClass:"rocket"});
   return item;

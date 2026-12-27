@@ -56,12 +56,12 @@ function uncappedSpeed(system) {
 // Half speed in water over 1½ ft (Sacha's house rule, 2026-12-24, #278): the pace's speed is halved and rounded down
 // to the chart's 2.5 mph steps, but never below 2.5 mph, so a slowed pedestrian always has a square in some phase.
 export const halvedPedestrianSpeed=speed=>speed>0?Math.max(2.5,Math.floor(speed/5)*2.5):0;
-export function pedestrianAllowance(system,state,{halved=false,swimSpeed=null}={}) {
+export function pedestrianAllowance(system,state,{halved=false,swimSpeed=null,towing=false}={}) {
   // Classic p. 37: a step through rubble is the whole turn's movement.
   if(system.pedestrian?.rubbleTurn===`${state.id}:${state.turn}`)return 0;
   const data=system.pedestrian??{},key=`${state.id}:${state.turn}`;
   // Someone who looked carefully for cover keeps to half or quarter speed for the turn (#15).
-  const allowance=Math.min(uncappedAllowance(system,state,halved,swimSpeed),pedestrianSpent(system,state)+lookAllows(data,key));
+  const allowance=Math.min(uncappedAllowance(system,state,halved,swimSpeed,towing),pedestrianSpent(system,state)+lookAllows(data,key));
   if(!carryingObstacle(system))return allowance;
   return carriedAllowance(allowance,data.movementTurn===key?data.turnMoved??0:0,pedestrianSpent(system,state));
 }
@@ -81,12 +81,12 @@ export function pedestrianCanMove(system,state) {
 }
 // Halved: a crawler's two squares (phases 2 and 4) become one, in phase 2; an irritant crawl at 7.5 mph becomes 2.5 mph.
 // Swimming with swim fins (Compendium p. 47): up to 7.5 mph, capped at the character's declared land pace.
-function uncappedAllowance(system,state,halved=false,swimSpeed=null) {
+function uncappedAllowance(system,state,halved=false,swimSpeed=null,towing=false) {
   const data=system.pedestrian??{};
   if(movementStopped(system,state))return 0;
   const speed=mph=>halved?halvedPedestrianSpeed(mph):mph;
   if(data.pace==="crawl"){if(!pedestrianSpeed(system)||!data.prone)return 0;return personalImpairment(system).crawlOnly?movementSchedule(speed(7.5)*4)[state.phase-1]/4:(halved?[2]:[2,4]).includes(state.phase)?0.25:0;}
-  if(swimSpeed>0){const effective=system.waterExposure?.sledSpeed===swimSpeed&&pedestrianSpeed(system)>0?swimSpeed:Math.min(swimSpeed,pedestrianSpeed(system));return effective>0?movementSchedule(effective*4)[state.phase-1]/4:0;}
+  if(swimSpeed>0){const effective=towing&&pedestrianSpeed(system)>0?swimSpeed:Math.min(swimSpeed,pedestrianSpeed(system));return effective>0?movementSchedule(effective*4)[state.phase-1]/4:0;}
   return movementSchedule(speed(pedestrianSpeed(system))*4)[state.phase-1]/4;
 }
 export const pedestrianSpent=(system,state)=>system.pedestrian?.phase===pedestrianPhase(state)?system.pedestrian.spent??0:0;
@@ -176,4 +176,4 @@ export function wholeTurnRefusal(system,state,doing,Doing) {
 }
 // A quarter-inch step outside rubble needs a quarter inch left of this phase's allowance.
 export const NO_STEP_LEFT="No quarter-inch step remains this phase.";
-export const stepExhausted=(system,state,{halved=false,swimSpeed=null}={})=>pedestrianSpent(system,state)+0.25>pedestrianAllowance(system,state,{halved,swimSpeed})+1e-8;
+export const stepExhausted=(system,state,{halved=false,swimSpeed=null,towing=false}={})=>pedestrianSpent(system,state)+0.25>pedestrianAllowance(system,state,{halved,swimSpeed,towing})+1e-8;
