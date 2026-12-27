@@ -77,7 +77,14 @@ export function recordedBlastPosition(scene,grenade) {
 
 // Work from the intact scene. A shared wall opens for both addresses
 // even when the other side of the partition was shielded from the blast.
-function buildingTargets(reached,sources,scale,grenade,roll) {
+function scaleStructuralOutcome(outcome,dp,multiplier) {
+  if(multiplier===1||outcome.status!=="resolved")return outcome;
+  const damage=Math.floor(outcome.damage*multiplier);
+  const remainingDp=Math.max(0,dp-damage);
+  return {...outcome,damage,remainingDp,destroyed:remainingDp===0};
+}
+
+function buildingTargets(reached,sources,scale,grenade,roll,damageMultiplier=1) {
   const buildings=sources.filter(s=>s.terrain?.collapseAt).flatMap(source=>{
     const {unsupported}=sceneTerrainRegions([source],scale);
     if(unsupported.length)return [];
@@ -90,7 +97,8 @@ function buildingTargets(reached,sources,scale,grenade,roll) {
     const wall=building.walls[target.run];
     const result=buildingGrenadeInteraction({wallDp:target.building.dp,payload:grenade.type,distance:target.distance,
       breaches:breachCount(target.building),collapseAt:target.building.collapseAt,roll});
-    if(!result.breached)continue;
+    const breached=damageMultiplier===1?result.breached:Math.floor((result.damage??0)*damageMultiplier)>=target.building.dp;
+    if(!breached)continue;
     for(const {source,walls} of buildings) {
       if(source.id===target.id)continue;
       for(const other of walls) {
@@ -111,8 +119,9 @@ function buildingTargets(reached,sources,scale,grenade,roll) {
 // vehicle counters that shield targets; `scale` is the scene's pixels per
 // inch; `live` lists the ids of the encounter's unresolved grenades (all
 // records are kept without it). Returns report lines.
-export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segments=[],scale,live=null,user=game.user,collapseDeps=null,collapses=[]}={}) {
+export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segments=[],scale,live=null,user=game.user,collapseDeps=null,collapses=[],damageMultiplier=1}={}) {
   if(!structural(grenade))return [];
+  const scaleFactor=Number.isFinite(damageMultiplier)&&damageMultiplier>=0?damageMultiplier:1;
   const reports=[],applied=new Set(),recorded=recordedBlast(scene,grenade);
   for(const region of scene.regions?.contents??[]) {
     const entry=recordOf(region,grenade.id);if(!entry)continue;
@@ -144,7 +153,7 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
       const source=region.toObject(true);
       return [{id,name,distance,...(run===undefined?{}:{run,building:source.flags[ID].terrain}),...(impact?{impact,openings:source.flags?.[ID]?.terrain?.breaches?.length??0}:{}),shapes:source.shapes??[]}];
     });
-    if(!recorded&&reached.some(target=>target.building))buildingTargets(reached,sources,scale,grenade,roll);
+    if(!recorded&&reached.some(target=>target.building))buildingTargets(reached,sources,scale,grenade,roll,scaleFactor);
     for(const target of reached)snapshots.set(target.id,JSON.stringify({shapes:target.shapes,terrain:null}));
   } catch(error) {
     gmNotice(`The fixed obstacles near a ${grenade.type} grenade blast could not be checked: ${failureText(error)}.`);
@@ -159,9 +168,10 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
     const region=scene.regions?.get?.(target.id),snapshot=snapshots.get(target.id);if(!region||!snapshot||applied.has(target.id))continue;
     let outcome=null,result="",skip="",collapse=null;
     const building=target.building,plannedBefore=planned.length;
-    const opens=building&&(target.shared||buildingGrenadeInteraction({
+    const buildingCheck=building&&!target.shared?buildingGrenadeInteraction({
       wallDp:building.dp,payload:grenade.type,distance:target.distance,roll
-    }).breached);
+    }):null;
+    const opens=building&&(target.shared||(scaleFactor===1?buildingCheck.breached:Math.floor((buildingCheck.damage??0)*scaleFactor)>=building.dp));
     if(opens&&breachCount(building)+1>=building.collapseAt){
       try{collapse=await planCollapse(scene,target,grenade,{...collapseDeps,scale},planned);}
       catch(error){
@@ -175,7 +185,7 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
       if(recordOf(region,grenade.id)){skip="applied";return undefined;}
       if((building||current?.collapseAt)&&!sameTerrain(current,building)){skip="changed";return undefined;}
       if(current?.kind!=="fixedObstacle"||!(current.dp>0)){skip="untagged";return undefined;}
-      outcome=destructibleObjectGrenadeDamage({payload:grenade.type,distance:target.distance,dp:current.dp,roll});
+      outcome=scaleStructuralOutcome(destructibleObjectGrenadeDamage({payload:grenade.type,distance:target.distance,dp:current.dp,roll}),current.dp,scaleFactor);
       if(outcome.status!=="resolved"||!outcome.damage){skip="unharmed";return undefined;}
       // Save the opening and the blast record in the same Region update (#595).
       if(current.wall){

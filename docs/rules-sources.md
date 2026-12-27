@@ -16870,3 +16870,53 @@ carried as cargo is held to no mount. A pod, a pintle and a sidecar are refused 
 
 Tests: `tests/tank-gun.test.mjs`,
 `tests/mine-thrower.test.mjs`.
+
+### Compendium (1990) pp. 40–42 — Combat and physical skills (issue #27)
+
+Gated behind `compendium-2e-1990` (`module/rules/compendium-skills.mjs`,
+`module/rules/characters.mjs`, `module/services/characters.mjs`,
+`module/services/aquatic-gear.mjs`, `module/services/pedestrians.mjs`):
+
+- **Acrobatics (p. 40):** imposes `−⌊level/2⌋` on enemy ranged to-hit rolls
+  (hand weapons, tripods, and vehicle weapons) against a conscious pedestrian
+  on foot, and deals `1d6−4` (minimum 0) physical impact injury when an
+  Acrobatics skill check misses by 5 or more. Exports `acrobaticsJumpBonus`
+  (`⌊level/2⌋ × 1/4"`, displayed as a GM-adjudicated pedestrian jump helper)
+  and `acrobaticsBoardingBonus` (`+level`, exported helper for moving-vehicle boarding checks).
+- **Archery (p. 40):** applies to bows and crossbows (`bow`, `crossbow`,
+  `avCrossbow`), granting `+level` to hit (`−2` untrained when Compendium is
+  enabled) and 1 Archery skill point per fight in which the character attacks
+  with a bow or crossbow.
+- **Blade (p. 40):** applies to edged weapons (`blade`, `knife`, `sword`,
+  `compendiumSword`, `machete`, `axe`, `hatchet`, `spear`, `pike`), granting
+  `+level` to hit (replacing Handgunner when trained) and letting a defender
+  with Blade skill and an available edged weapon parry incoming queued blade
+  hits (or roll standalone via `bladeParry`) penalized by the attacker's to-hit
+  margin; a successful parry cancels the queued blade hit before phase end.
+  Non-GM attackers cannot trigger a defender's parry. Adds the Compendium sword
+  preset (`compendiumSword`: $75, 3 lb, 2 GE, to-hit 7, `1d6−3` to pedestrians
+  and tires).
+- **Bodybuilding (p. 40):** follows the repeating three-level sequence starting
+  at base level 0 (`+25 lb` alternate carry at 0/+3/+6..., `+1 DP` at
+  +1/+4/+7..., `+25 lb` body weight at +2/+5/+8...), updating `health.max`
+  (and live `health.value`) additively on starting allocation or skill
+  advancement. Matches the printed +4 (175 lb, 70 lb carry, 5 DP) and +7
+  (200 lb, 95 lb carry, 6 DP) examples; lifting bonuses apply to the optional
+  alternate weight-based encumbrance system (p. 49), not Classic GE limits.
+- **Explosives (p. 41):** failed Explosives skill checks (standalone or via
+  opt-in `explosivesCheck` on `emplaceExplosive`) immediately roll `2d6` on the
+  mishap table (2 premature detonation, 3–4 early delay adjudicated by GM, 5–6
+  half damage, 7–9 dud, 10–11 late delay adjudicated by GM, 12 double damage).
+- **Stealth (p. 42):** usable only on foot and never while under direct
+  observation; applies lighting (`0` poor default, `−1` fair, `−3` average,
+  `−5` good), terrain (`+2` forest/jungle, `−3` plains/desert), and camouflage
+  (`+2`) modifiers.
+- **Swimming (p. 42):** extends the existing `swimming` skill (already used for
+  life-jacket checks) with skill speeds (`2.5 mph` at 0/+1, `5 mph` at +2/+3,
+  `7.5 mph` at +4+ with swim fins), untrained treading water (`<= 3 GE` or
+  `<= 10%` body weight), water clothing bulk (+2 GE worn body armor or fire
+  suit, +3 GE improved body armor, without double-counting armored diving sets),
+  encumbrance slowdowns (`−2.5` at 4–6 GE / 20%, `−5` at 7–9 GE / 30%, `−7.5`
+  above 9 GE / 30%; below 0 mph sinks), 90° per-step direction-change limit
+  enforced during deep-water swimming, deep-water pedestrian movement, and
+  `30 + 10×level` second underwater breath-holding tracked in `waterExposure`.

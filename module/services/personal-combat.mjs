@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
+import {controlsAvailable,conscious,sightPenalty} from "../rules/personal-effects.mjs";
+import {characterSkill} from "../rules/characters.mjs";
+import {COMPENDIUM_PUBLICATION,acrobaticsDefenseModifier,archerySkillModifier,isArcheryWeapon} from "../rules/compendium-skills.mjs";
+import {worldPublications} from "./publications.mjs";
 import {LOW_TECH_OCCUPANT_TO_HIT} from "../rules/low-tech-campaign.mjs";
 import {lowTechCampaignOn} from "./low-tech-campaign.mjs";
 import {attackModifiers,attackResult,spendShot,counterTargetSpeed,cloudSteps} from "../rules/combat.mjs";
@@ -194,7 +197,9 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
       const vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)});
       const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:target?.actor.uuid??"",firerVehicleUuid:carrier?.uuid??"",targetToken:target,firer:actor});
       const sizeMod=object||person||roofTarget?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:part});
-      const modifiers=attackModifiers({range:distance,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained,target:person?"pedestrian":part,size:sizeMod,visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!object&&!person&&!component?(long?long.modifier:inArc(second,first,side)?0:-2):0)});
+      const compendiumOn=worldPublications().has(COMPENDIUM_PUBLICATION);
+      const skillMod=compendiumOn&&isArcheryWeapon(weapon)?archerySkillModifier(actor.system).total:personalGunnery(actor.system);
+      const modifiers=attackModifiers({range:distance,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:skillMod,maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained,target:person?"pedestrian":part,size:sizeMod,visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!object&&!person&&!component?(long?long.modifier:inArc(second,first,side)?0:-2):0)});
       structureModifiers(modifiers,object?.aim);
       if(chuteTarget?.open)modifiers.location=2;
       if(turretAimed===SIDECAR_TURRET)modifiers.location=-3;
@@ -225,6 +230,9 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
       // Compendium p. 86: -6 to hit climbing ejection seat; -2 to hit descending parachutist.
       const escapeMod=person?escapeTargetModifier(target.actor.system,state):0;
       if(escapeMod)modifiers.escapeFlight=escapeMod;
+      // Compendium p. 40: subtract half of target's Acrobatics skill (round down) when fired on.
+      const acroMod=compendiumOn&&person&&conscious(target.actor.system)?acrobaticsDefenseModifier(characterSkill(target.actor.system,"acrobatics")):0;
+      if(acroMod)modifiers.acrobatics=acroMod;
       // Catalog from Hell p. 137: targets protected by a riot shield from the front take -2 to hit with a stun gun.
       if(stunWeapon&&person&&hitFromFront(second,first)&&activeRiotShield(target.actor))modifiers.riotShieldTarget=STUN_GUN_RIOT_SHIELD_PENALTY;
       if(carried)modifiers.missedShot=MISSED_SHOT_MODIFIER;

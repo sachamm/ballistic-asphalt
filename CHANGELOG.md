@@ -2,6 +2,24 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Compendium combat and physical skills (Compendium 2e 1990, pp. 40–42; `#27`):
+  gated behind `compendium-2e-1990`, adding `Acrobatics` (enemy to-hit penalty
+  `−⌊level/2⌋` against conscious on-foot targets, `1d6−4` stunt injury when
+  missing a skill check by 5+, plus `acrobaticsJumpBonus` GM reference and
+  `acrobaticsBoardingBonus` helper for moving-vehicle boarding), `Archery`
+  (to-hit bonus on bows/crossbows and +1 Archery point per fight in which the
+  character attacks with a bow), `Blade` (edged-weapon to-hit bonus, Compendium
+  sword preset at $75 / 3 lb / 2 GE / 7+ / `1d6−3`, and defender-owned Blade
+  parry cancelling queued blade hits or rolling standalone against an attacker
+  margin), `Bodybuilding` (repeating 3-level cycle updating character max DP
+  additively, body weight, and +25 lb lifting helpers for optional alternate
+  encumbrance), `Explosives` (2d6 mishap table on failed checks and opt-in
+  emplacement checks), `Stealth` (on-foot, not under direct observation, with
+  lighting/terrain/camouflage modifiers), and full `Swimming` rules (speed by
+  skill, water clothing GE without double-counting diving sets, encumbrance
+  penalties/sinking, 90° per-step turn enforcement in deep water, deep-water
+  swimming movement, and underwater breath-holding timer alongside existing
+  life-jacket and diving-tank checks).
 - Aim at building walls or lampposts, shoot at someone leaning out, and
   resolve missed shots by story. Shared walls open on both sides. Collapse
   reaches upper floors and loose objects. Blast reach counts elevation (#37).

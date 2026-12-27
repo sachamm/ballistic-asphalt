@@ -21,6 +21,8 @@ import {cycleDown} from "../rules/fallen-cycle.mjs";
 import {computerGunners} from "../rules/computer-gunner.mjs";
 import {personalFiringVehicles} from "../rules/personal-readiness.mjs";
 import {tripodItem} from "../rules/personal-tripods.mjs";
+import {COMPENDIUM_PUBLICATION,isArcheryWeapon,isEdgedWeapon} from "../rules/compendium-skills.mjs";
+import {worldPublications} from "./publications.mjs";
 import {isArenaWall} from "../rules/arena-walls.mjs";
 import {encounterScene} from "./encounter-scene.mjs";
 import {mutateEncounter,readEncounter,setFightRecorder} from "./encounter-store.mjs";
@@ -57,8 +59,13 @@ function commandSource(action,actor,payload,state) {
   }
   if(actor?.type!=="driver")return null;
   const foot=representedOnFoot(actor.system,state.participants?.includes(actor.uuid)),carrier=foot?null:personalFiringVehicles(actor,state,[...game.actors])[0];
-  if(action==="fireTripod"||action==="firePersonalGrenadeLauncher"&&tripodItem(actor.items?.get(payload.itemId)))return tripodSource(actor.uuid,carrier?.uuid);
-  return {vehicle:carrier?.uuid??null,person:actor.uuid,skill:HAND_SKILLS[action]??null,hand:Object.hasOwn(HAND_SKILLS,action)};
+  const item=payload?.itemId?actor.items?.get(payload.itemId):null;
+  const compendiumOn=worldPublications().has(COMPENDIUM_PUBLICATION);
+  if(action==="fireTripod"||action==="firePersonalGrenadeLauncher"&&tripodItem(item)) {
+    return {...tripodSource(actor.uuid,carrier?.uuid),...(compendiumOn&&isArcheryWeapon(item)?{skill:"archery"}:{})};
+  }
+  const skill=compendiumOn&&action==="personalAttack"&&isArcheryWeapon(item)?"archery":compendiumOn&&action==="meleeAttack"&&payload?.mode==="blade"&&isEdgedWeapon(item)?"blade":HAND_SKILLS[action]??null;
+  return {vehicle:carrier?.uuid??null,person:actor.uuid,skill,hand:Object.hasOwn(HAND_SKILLS,action)};
 }
 
 /** Runs one command, with every hit it queues credited to whoever gave it, and brings the record up to date after it. */

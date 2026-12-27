@@ -178,6 +178,9 @@ for(const [key,name,ge,damage,toHit,cost] of [
   PERSONAL_PRESETS[key]=weapon(name,ge,damage,toHit,cost,0,0,"none",{personalMelee:true});
   PERSONAL_PRESETS[key].flags["ballistic-asphalt"].source={publication:"catalog-from-hell-1992",page:133};
 }
+// Compendium, second edition (1990), p. 40 (Blade skill): sword ($75, 3 lb, 2 GE, to-hit 7, 1d-3 to pedestrians and tires).
+PERSONAL_PRESETS.compendiumSword=weapon("Sword (Compendium)",2,"1d6-3",7,75,0,0,"none",{personalMelee:true,weight:3});
+PERSONAL_PRESETS.compendiumSword.flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:40};
 // Catalog from Hell (1992), pp. 136-137: needle gun, needle pistol (soporific and neurotoxin loads), and stun gun.
 for(const [key,name,ge,toHit,cost,ammoCost,maxRange,page,needleDrug] of [
   ["needleGun","Needle gun (soporific)",2,6,100,1,20,136,"soporific"],

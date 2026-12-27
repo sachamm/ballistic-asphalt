@@ -24,7 +24,7 @@ export const bladeStrikesVehicles=item=>traits(item).vehicle===true;
 export const bladeBreaksOn=item=>traits(item).breaksOn??null;
 // Only the knife sold as a bayonet fits a rifle. A vest's knife slot is decided in personal-storage.mjs.
 // The bat, the two chains and the pike are Dueltrack's (1986, p. 16).
-export const HAND_TO_HAND_ONLY=Object.freeze(["axe","hatchet","chainsaw","knife","machete","spear","sword","bat","heavyChain","cycleChain","pike"]);
+export const HAND_TO_HAND_ONLY=Object.freeze(["axe","hatchet","chainsaw","knife","machete","spear","sword","compendiumSword","bat","heavyChain","cycleChain","pike"]);
 export const bayonetBlade=item=>Boolean(item?.system?.personalMelee)&&!HAND_TO_HAND_ONLY.includes(item.system.personalProfile);
 export const bladeReachSquares=item=>item?.system?.personalProfile==="pike"?2:1;
 // Every blade damages people and tires (Classic p. 47; Catalog from Hell p. 133). Vehicle armor takes damage only
@@ -33,11 +33,15 @@ export function bladeTargetAllowed(targetType,blade=null) {
   const target=choice(targetType,["pedestrian","vehicle","tire"],"blade target");
   return target!=="vehicle"||bladeStrikesVehicles(blade);
 }
-export function bladeSkillModifier(system,{includeWound=true}={}) {
+export function bladeSkillModifier(system,{includeWound=true,useBladeSkill=false}={}) {
   const martialToHit=martialArts(characterSkill(system,"martialArts")).toHit;
+  const woundPenalty=includeWound&&system?.health?.value===2?-2:0;
+  if(useBladeSkill) {
+    const bladeLevel=characterSkill(system,"blade");
+    if(bladeLevel>=0)return {martialToHit,blade:bladeLevel,handgunner:0,woundPenalty,total:martialToHit+bladeLevel+woundPenalty};
+  }
   const handgunnerLevel=characterSkill(system,"handgunner");
   const handgunner=handgunnerLevel<0?-2:handgunnerLevel;
-  const woundPenalty=includeWound&&system?.health?.value===2?-2:0;
   return {martialToHit,handgunner,woundPenalty,total:martialToHit+handgunner+woundPenalty};
 }
 // One die with the weapon's own modifier ("1d6-2" for the bayonet knife). A person hit takes at least 1 (Classic
