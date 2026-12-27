@@ -25,6 +25,7 @@ import {gasEngineOf} from "../rules/gasoline.mjs";
 import {plantShorted} from "../rules/plant-short.mjs";
 import {heightsTouch} from "./climb-height.mjs";
 import {emptyMagazine} from "../rules/rocket-magazine.mjs";
+import {windShellClosed} from "../rules/wind-shell.mjs";
 
 const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
 
@@ -242,12 +243,12 @@ export async function rollCycleSide(actor,roll,rider=false) {
 // one die, or always when the pod was aimed at. Its armor, then its weapons, take the damage. Null: no pod is struck.
 async function strikeCyclePod(actor, side, amount, hit, roll) {
   const pod = ["left", "right"].includes(side) && !hit.rider ? workingPodOn(actor.items.contents, side) : null;
-  // A critical hit goes past one layer only: the pod's armor when the pod was aimed at, otherwise the cycle's own.
+  // A critical hit goes past one layer only: a closed wind shell, or else the pod's armor when the pod was aimed at.
   if (!pod || hit.ignoresArmor === true && hit.pod !== true) return null;
   const die = hit.pod === true ? null : (await roll("1d6")).total, shown = die === null ? "" : `pod die ${die}: `;
   if (die !== null && !podIntercept(die, pod.system.capacity)) return {remaining: amount, text: `${shown}the ${side} pod is missed`, updates: []};
   if (hit.softOnly) return {remaining: 0, text: `${shown}the ${side} pod is struck; ${SOFT_NOTHING}`, updates: []};
-  const armor = hit.ignoresArmor === true ? 0 : pod.system.guardArmor?.value ?? 0;
+  const armor = hit.ignoresArmor === true && !windShellClosed(actor.system.design) ? 0 : pod.system.guardArmor?.value ?? 0;
   const outcome = podDamage(amount, {armor, weapons: podWeapons(actor.items.contents, side).map(item => ({id: item.id, value: Math.max(0, item.system.durability.value)}))});
   const updates = outcome.changes.map(({id, value}) => {
     const item = actor.items.get(id), lost = Math.max(0, item.system.durability.value) - value;

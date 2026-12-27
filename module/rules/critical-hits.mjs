@@ -33,8 +33,11 @@ export function armorStruck(system,items,hit,open=()=>false) {
   const side=hit.side??"front";
   if(hit.sidecar)return points(system.sidecarArmor?.[side]);
   if(hit.bedBox)return points(system.bedBoxArmor?.[counterFace(side)]);
+  const shelled=isCycleBody(system.design.body)&&!hit.turret&&["left","right","top","underbody"].includes(side),shell=shelled&&windShellClosed(system.design)?windShellDP(system.design):0;
+  // A closed shell covers a pod on that side too, so it is the layer struck.
+  if(shell)return shell;
   if(hit.pod===true)return workingPodOn(items,facingSurface(side))?.system.guardArmor?.value??0;
-  if(isCycleBody(system.design.body)&&!hit.turret&&["left","right","top","underbody"].includes(side))return windShellClosed(system.design)?windShellDP(system.design):0;
+  if(shelled)return 0;
   return open(side)?0:points(system.armor?.[side]);
 }
 // What a critical hit does to a target with this much armor: "ignore" its armor, "double" the damage, or "" nothing.

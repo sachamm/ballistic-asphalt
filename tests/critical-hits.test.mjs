@@ -27,6 +27,7 @@ test("armor where the hit lands is ignored; with none the damage is doubled",()=
   assert.equal(armorStruck({design:{body:"cycleHeavy"},armor:{left:{value:9}}},[],{side:"left"}),0,"a cycle has no side armor");
   const shelled={design:{body:"cycleHeavy",windShell:true,windShellArmor:1},armor:{}};
   assert.deepEqual(["left","top","underbody"].map(side=>armorStruck(shelled,[],{side})),[3,3,3],"a closed wind shell covers these faces");
+  assert.equal(armorStruck(shelled,[],{side:"left",pod:true}),3,"and a pod there");
   assert.equal(criticalEffect(armorStruck(system,[],{side:"front"},side=>side==="front")),"double","armor that protects nothing now is not armor");
   assert.deepEqual(criticalHit({amount:4},"double"),{amount:8,critical:"double"});
   assert.deepEqual(criticalHit({amount:4},"ignore"),{amount:4,ignoresArmor:true,critical:"ignore"});
