@@ -16,6 +16,8 @@ import {assertSupportedRecord} from "./rule-admission.mjs";
 import { controlRequirement,controlCheck, crashResult, LOST_DRIVER_DIFFICULTY,LOST_DRIVER_CRASH_MODIFIER, isPlainSkid, damageHazard, hazardRecord, hazardInPhase, recoverHandling, reflexResult } from "../rules/handling.mjs";
 import { movementPreview, counterCorners, counterPoint, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
 import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
+import {openingHit} from "../rules/structural-fire.mjs";
+import {structureAim,openingCover,missedStructure,resolveMiss,applyStructuralFire,sharedImpacts} from "./structural-fire.mjs";
 import {levelWith,planNextTarget,requireBuildingScenario} from "./missed-shots.mjs";
 import { flareRecord, flareBurning, flareCenter, FLARE_RADIUS, areaLightShell, areaLightRecord } from "../rules/flares.mjs";
 import { flameSmoke, makesFlameSmoke } from "../rules/flame-smoke.mjs";
@@ -5737,6 +5739,12 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   if(thrownMine(data)&&!ground)throw new Error("Aim the mine thrower at a ground square. Mines thrown at a vehicle are not supported yet.");
   // A burst weapon may be aimed at a ground square, to reach the people near it with its burst (Classic p. 27; #574).
   const pointEffect=data.kind==="projectedSpikes"||groundFieldOf(data)||thrownMine(data)||lineCounters||lightShot||isFoamRocket(data);
+  if(payload.structure&&payload.targetType==="ground"&&!automatic) {
+    if(pointEffect||guidance||guidedRocket(data)||softOnly(data))throw new Error("Use a direct-fire weapon against a structure.");
+    const at={x:finite(payload.groundX,"Aim X",{min:0}),y:finite(payload.groundY,"Aim Y",{min:0})};
+    object=structureAim(source,weaponPoint(actor,source,data),at,choice(payload.structure,["building","lamppost"],"structure"),tokenPose(source).scale);
+    payload={...payload,groundX:object.point.x,groundY:object.point.y};
+  }
   const directObject=object&&!pointEffect;
   const groundBurst=ground&&!object&&!pointEffect&&Boolean(data.burst)&&!explosiveRound(data)&&!guidedRocket(data);
   if(ground&&payload.burstReference&&!groundBurst)throw new Error("Use a vehicle speed reference only for a ground burst.");
@@ -5810,7 +5818,9 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
     // Optional road-atlas vegetation (Atlas 3 p. 46 dense wet woods, Atlas 6 p. 46 light brush; #311).
     const vegetation=vegetationShotEffect(source,muzzle,impact,{laser:energy,radarOrIr:sensors.radar||(!irBlocked&&(sensors.infrared||gunnerIr)),tokenPose});
     if(vegetation.blocked)throw new Error(vegetation.blocked);
-    const origin={x:muzzle.x*scale,y:muzzle.y*scale},destination={x:impact.x*scale,y:impact.y*scale};
+    const opening=pedestrian?openingCover(source,target,muzzle,impact,scale):null;
+    const end=opening?.point??impact;
+    const origin={x:muzzle.x*scale,y:muzzle.y*scale},destination={x:end.x*scale,y:end.y*scale};
     // Arena walls (#12): a heavy wall blocks the line; across a low wall tires can't be aimed at and someone lying down can't be hit.
     const wallRefusal=arenaWallFireRefusal(wallsAt(source),origin,destination,{part:payload.targetType??"body",target:pedestrian?wallStance(targetActor.system):{}});
     if(wallRefusal)throw new Error(wallRefusal);
@@ -5820,7 +5830,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
     // carries on does not, and neither does a guided missile already in flight.
     const {over}=requireOpenLine({source,target:ground?null:target,ray,range:automaticSolution?.range??lineLength(muzzle,impact),state,poseOf,except:new Set(passed===null?[]:[passed]),only:passed===null?undefined:levelWith(source),turret:!missile&&passed===null&&isTurretMount(data.mount)});
     // Firing over a vehicle costs 2; a part beyond the weapon's range can't be hit at all.
-    return {impact:{...second,...impact},obscured,hotObscured,range,distance,ray,over,vegetation,worse:distance>(data.maxRange??Infinity)?2:over?1:0};
+    return {opening,impact:{...second,...impact},obscured,hotObscured,range,distance,ray,over,vegetation,worse:distance>(data.maxRange??Infinity)?2:over?1:0};
   });
   const {impact,obscured,hotObscured,range,distance,ray:firingRay,over:shotOver,vegetation}=line;
   const irBlocked=hotSmokeBlocksIr(hotObscured);
@@ -5914,6 +5924,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const slope=slopeFace?slopeModifier({sloped:Boolean(target.actor.system.design.sloped),targetType:payload.targetType??"body",facingArmor:(slopeFace.value??0)+(slopeFace.metal??0)}):0;
   const sizeMod=ground||pedestrian||roofTarget||targetingBedBox?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body"});
   const modifiers=attackModifiers({range:distance,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:firingManeuver(data,local.maneuver),hazard:hazardInPhase(local),sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":turretSidecar?"turret":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+guidanceModifier(actor.system)+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope+seaStateFireModifier(actor,state)});
+  if(object?.aim==="building"){modifiers.location=10;modifiers.stationaryTarget=0;}
+  if(object?.aim==="lamppost")modifiers.location=-6;
   if(turretSidecar)modifiers.location=-3;
   if(vegetation?.rangeModifier!==null&&vegetation?.rangeModifier!==undefined)modifiers.range=vegetation.rangeModifier;
   // Point-blank range gives a mine thrower no bonus (Compendium 1990 p. 77).
@@ -5984,11 +5996,18 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
     first,muzzle,second,impact,range:distance,arc:true,radius,burstPoint,bystanders,obscured,hotObscured,modifiers:rollModifiers,
     ...(makesFlameSmoke(data)?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{})});
   const launch=guidance?{kind:guidance,penalty:closePenalty(distance),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:muzzle.x,y:muzzle.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorOnline(target.actor.items.contents)&&!jammerOn(target.actor,state)}:null;
-  const carry=payload.carryMiss&&!automatic&&!guidance&&passed===null?planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}):null;
+  let carry=payload.carryMiss&&!automatic&&!guidance&&passed===null?planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}):null;
+  let missPlan=null;
+  if(carry&&!ground&&!guidedRocket(data)&&!softOnly(data)&&!trainingRound(data)&&!data.targetingLaser) {
+    const plan=missedStructure(source,target,firingRay,range,data.maxRange??Infinity,scale);
+    if(plan&&(plan.kind==="vertical"||plan.wall&&(!carry.target||plan.wall.distance<carry.range))) {
+      missPlan=plan;carry=null;
+    }
+  }
   const beamPath=energy&&!ground&&guidingLaser(data)?{
     from:{x:muzzle.x,y:muzzle.y,z:firerHeight},to:{x:impact.x,y:impact.y,z:aimedHeight},infrared:!!data.infrared
   }:null;
-  return keyed({round,gunnerId:automatic?null:gunner?.id??null,...(beamPath?{beamPath}:{}),...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),...(reference?{speedReference:reference.uuid}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,mountHit:turretAimed||trikeTopAutoTurret?decoyContact(target.actor.items.contents,turretAimed||"turret"):pintleContact(target?.actor,payload.targetType,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state),targetActor:roofTarget??targetActor?.uuid??null,pedestrian:pedestrian||Boolean(roofTarget),targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(sideAim?{turretPlace:namedTurret,aimedFace:namedTurret}:turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,aimedFoil,chuteTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,hotObscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
+  return keyed({round,gunnerId:automatic?null:gunner?.id??null,...(beamPath?{beamPath}:{}),...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,...(line.opening?{opening:line.opening}:{}),...(missPlan?{missPlan}:{}),burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),...(reference?{speedReference:reference.uuid}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,mountHit:turretAimed||trikeTopAutoTurret?decoyContact(target.actor.items.contents,turretAimed||"turret"):pintleContact(target?.actor,payload.targetType,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state),targetActor:roofTarget??targetActor?.uuid??null,pedestrian:pedestrian||Boolean(roofTarget),targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(sideAim?{turretPlace:namedTurret,aimedFace:namedTurret}:turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,aimedFoil,chuteTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,hotObscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
 
 // Where a miss goes next (Classic p. 37), planned with the shot so its key holds it: a second shot, {none: why not},
@@ -6065,6 +6084,10 @@ async function rollShot(shot,state,{beam=false,offset=0,foamCounts=new Map()}={}
   const rolled=await strike(shot,shot.shotCount,state,{beam,offset,foamCounts});
   // Keep a rocket's place in the salvo if it passes the first target. A side hit stops it.
   const missed=rolled.attacks.flatMap((attack,index)=>!attack.hit&&attack.pod!=="side"?[offset+index]:[]);
+  if(shot.missPlan)for(const index of missed){
+    const effect=await resolveMiss(shot.missPlan,roll,damageFormula(shot.key.weapon.system));
+    (rolled.structures??=[]).push(effect);
+  }
   // A guided rocket that misses is lost: it is too inaccurate to hit anything else.
   return missed.length&&shot.carry?.type==="aimed"&&!guidedRocket(shot.key.weapon.system)&&shot.key.weapon.system.targetingLaser!==true?{...rolled,carried:await strike(shot.carry,missed.length,state,{indices:missed,foamCounts})}:rolled;
 }
@@ -6073,7 +6096,7 @@ async function rollShot(shot,state,{beam=false,offset=0,foamCounts=new Map()}={}
 async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false,foamCounts=new Map()}={}) {
   // The weapon as planned: its key's record, not the live item.
   const {key:{weapon:{system:data}},payload,energy,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,topPod,turretPlace:aimedPlace,aimedFace,lightTarget,rackTarget,stationTarget,carrierTarget,rider,tire,side,range,arc,radius,obscured,hotObscured=0,modifiers,travelHeading,burstPoint,bystanders,cycleTarget=false}=shot;
-  const attacks=[];let damage=0,harmless=0;const hits=[],burstReports=[],soft=softOnly(data);
+  const structures=[],attacks=[];let damage=0,harmless=0;const hits=[],burstReports=[],soft=softOnly(data);
   // A guided rocket rolls two dice with no modifiers when the beam is on the target, and cannot hit without it.
   const guided=guidedRocket(data);
   const targetLimpetBonus=guided&&!ground&&!pedestrian?limpetBeaconToHitBonus(state,targetActor,{scene:source.parent.id,level:levelOf(source)}):0;
@@ -6215,7 +6238,14 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false,
     }
     const result=await roll(damageFormula(data));
     const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,hotSmokeDistance:hotObscured,damage:result.total,dice:result.dice.length,bonusLoss:cloudBonusLoss(data)}).damage:result.total;
-    const baseAmount=pedestrian?onFootDamage(Math.max(1,rolledAmount),data):rolledAmount;
+    let penetrating=rolledAmount;
+    if(shot.opening){
+      const split=openingHit(rolledAmount,shot.opening.dp,attack.total-attack.required);
+      structures.push({wall:shot.opening,amount:split.wall,note:"Opening hit, "+split.person+" through to the pedestrian"});
+      penetrating=split.person;
+    }
+    if(shot.object?.aim==="building")structures.push({wall:shot.object,amount:rolledAmount});
+    const baseAmount=pedestrian?(penetrating>0?onFootDamage(Math.max(1,penetrating),data):0):rolledAmount;
     const amount=data.personal&&!pedestrian&&tire===undefined&&data.vehicleEffect==="half"?Math.floor(baseAmount/2):baseAmount;
     let hitSidecar=targetingSidecar;
     if(sidecarSplit) {
@@ -6224,14 +6254,14 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false,
     // A weapon that harms only people and tires does nothing to armor or any other part (Compendium 1990 p. 76).
     if(soft&&softReach({pedestrian,tire:tire!==undefined,cycle:cycleTarget&&["front","rear","left","right"].includes(side),sidecar:hitSidecar,part:Boolean(shot.mountHit?.pintle)||Boolean(lightTarget)||Boolean(rackTarget)||Boolean(stationTarget)||Boolean(carrierTarget)||Boolean(topPod)||trikeTopAutoTurret||payload.targetType==="turret"||payload.targetType==="bedBox"||attack.pod==="pod"})==="none"){harmless++;continue;}
     damage+=amount;
-    if(!shot.object)hits.push({actorUuid:targetActor,weapon:true,...(data.personal?{handWeapon:true,antiVehicle:data.vehicleEffect==="full"||data.vehicleEffect==="half"}:{}),...(soft?{softOnly:true}:{}),...(pedestrian&&!roofPerson(payload.targetType)&&hitFromFront(tokenPose(shot.target).pose,tokenPose(source).pose)?{fromFront:true}:{}),...contact(attack.pod==="pod"),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
+    if(!shot.object&&(!shot.opening||amount>0))hits.push({actorUuid:targetActor,weapon:true,...(data.personal?{handWeapon:true,antiVehicle:data.vehicleEffect==="full"||data.vehicleEffect==="half"}:{}),...(soft?{softOnly:true}:{}),...(pedestrian&&!roofPerson(payload.targetType)&&hitFromFront(tokenPose(shot.target).pose,tokenPose(source).pose)?{fromFront:true}:{}),...contact(attack.pod==="pod"),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading});
     if(radius){const burst=await burstHits(source.parent,burstPoint,radius,state,{victims:bystanders,half:explosiveRound(data)});hits.push(...burst.hits);burstReports.push(...burst.reports);}
   }
   // Keep the burst with its rocket, including when a pod splits its targets.
   if(guided&&beam&&shot.target?.actor?.type==="vehicle"&&shot.target.actor.items.contents.some(laserWeb))
     for(const hit of hits)hit.guidedTarget=targetActor;
   if(data.rocketPod){const direct=hits.filter(hit=>!hit.personalBurst);direct.forEach((hit,index)=>{hit.controlAmount=index===direct.length-1?damage:0;});}
-  return {attacks,hits,damage,burstReports,...(harmless?{harmless}:{}),...(beaconHits.length?{beacons:beaconHits}:{})};
+  return {attacks,hits,damage,burstReports,...(structures.length?{structures}:{}),...(harmless?{harmless}:{}),...(beaconHits.length?{beacons:beaconHits}:{})};
 }
 
 // What a shot writes and reports, from its aim and its dice.
@@ -6297,7 +6327,7 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
     const object=shot.object,fields=shot.smoke?[flameSmokeField(source,shot.smoke,state)]:[];
     const obstacle=object.kind==="fixedObstacle"&&damage>0?{scene:source.parent,object,damage}:null;
     const beacons=object.beacon&&damage>0?[{...object.beacon,amount:damage}]:[];
-    const effect=training?"training round":lit?"target lit":!bagHit?"miss":obstacle||beacons.length?`${damage} damage`:"no damage to the counter";
+    const effect=training?"training round":lit?"target lit":!bagHit?"miss":obstacle||object.aim==="building"||beacons.length?`${damage} damage`:"no damage to the counter";
     return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits,fields,obstacle,beacons,
       report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${object.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${effect}${hits.length?`; ${burstReports.join("; ")}; ${queueStatus(hits,queued)}`:""}.${shot.smoke?flameSmokeText(placed):""}`};
   }
@@ -6690,6 +6720,9 @@ async function saveFiringAction(actor,entries,results,state,{deployment,note,sch
   await saveVehicle(actor,update,units);
   return note;
 }
+function structuralDeps(state,scene) {
+  return {tokenPose,roll,aboard:aboardUuids(scene,state),riders:(vehicle,token)=>cycleRiders(vehicle,token,state)};
+}
 async function commitShots(actor,entries,state,{deployment=null,note="",scheduledAuto=false,response=false,contact=false,feed=null}={}) {
   const contacts=response?[]:incomingFire(entries).map(({defender,attacker})=>({defender,attacker,actor:defender.actor}));
   const results=entries.map(({shot,rolled})=>resolveShot(actor,feed?{...shot,sharedFeed:feed}:shot,rolled,state));
@@ -6709,7 +6742,11 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
     for(const field of results[index].fields)if(field.data.flags?.[ID]?.hazard)field.data.flags[ID].hazard.by=by;
   });
   try{
+    const structures=entries.flatMap(({rolled})=>(rolled.groups??[{rolled}]).flatMap(({rolled:part})=>
+      [...(part.structures??[]),...(part.carried?.structures??[])]));
+    const outcomes=structures.length?await applyStructuralFire(entries[0].shot.source,structures,hits,structuralDeps(state,entries[0].shot.source.parent)):[];
     const reports=await followUps(actor,results,state,note,hits);
+    reports.push(...outcomes);
     // Only a committed launch gives a homing lock. A jammed launch has no flight.
     for(const [index,{shot}] of entries.entries())if(results[index].flight&&shot.launch?.detector)
       reports.push(...await answerRadar(shot.target,state));
@@ -8083,9 +8120,12 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
   // Lowering DP preserves the object's DM, height and climbing data.
   let terrain=result.destroyed||immovable||obstacle.wall?null:terrainRegionData({...document.toObject(true).flags[ID].terrain,dp:result.remainingDp});
   const travelHeading=moving.heading??travelHeadingOf(shape.pose,initialSpeed);
+  let sharedCuts=[];
   if(result.breach) {
     const impact=obstacleImpact(shape,travelHeading,obstacle.points);
     const opening=wallOpening(obstacle.points,impact.point,shape.scale,{outline:obstacle.wallOutline,through:result.breakThrough,heading:travelHeading,centre:moving.crossing?.at??shape.pose,normal:impact.normal});
+    if(wall.collapseAt)sharedCuts=sharedImpacts(scene,source,shape.scale,obstacle.id,obstacle.run,impact.point)
+      .map(wall=>({wall,shared:true,through:result.breakThrough}));
     terrain=wall.collapseAt?breachedBuilding(wall,{...opening,run:obstacle.run,double:result.breakThrough}):{...wall,breaches:[...(wall.breaches??[]),opening]};
   }
   const target=falls?{id:obstacle.id,name:obstacle.name,building:wall,shapes:document.toObject(true).shapes}:null;
@@ -8210,6 +8250,12 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
   catch(error){if(error===unchanged)throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale()}`);if(!unconfirmed(error)){throw amendError(error,text=>`${text} ${stale()}`,COLLISION_STOPPED);}}
   if(savedStatus()!=="applied"||liveEncounter()!==canonical(state))throw new Error(stale());
   if(!encounterKept())throw new Error(`The encounter changed while the collision record was being saved, so another change may have been saved over. ${stale()}`);
+  if(sharedCuts.length){
+    const additional=[];
+    const notes=await applyStructuralFire(source,sharedCuts,additional,structuralDeps(state,scene));
+    if(additional.length){state.pending.push(...additional);await saveEncounter(state);}
+    hazardReport+=" "+notes.join(". ");
+  }
   const dropAtEdge=moving.dropped;
   if(collapse){
     const debris=await scatterCollapse(scene,target,collapse,watch.id);

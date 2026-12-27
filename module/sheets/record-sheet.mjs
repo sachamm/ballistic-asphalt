@@ -282,7 +282,7 @@ const vehicleGroups = document => {
   return [...groups.slice(0, first), ...LONG_FACINGS.map(side => ({label: `BA.ArmorLong.${side}`, rows: armorRows(side)})), ...flatbedBox, ...groups.slice(first + FACINGS.length)];
 };
 // The aim list names a bus's back turret as its own choice; the command carries it as a turret and its place.
-const aimPart = (value,sheet) => value==="convertible"
+const aimPart = (value,sheet) => ["building","lamppost"].includes(value)?{targetType:"ground",structure:value}:value==="convertible"
   ? {targetType:value,crewPosition:sheet._input("targetCrewPosition",true)}
   : value?.startsWith("sponson-") ? {targetType:"turret",turretPlace:value.slice(8)}
   : value === BACK_TURRET ? {targetType: "turret", turretPlace: BACK_TURRET} : {targetType: value};

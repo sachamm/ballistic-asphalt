@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Plan with plain Region data. Only open a wall after the firing action saves.
+import {firstWall,shotPoint,buildingMiss} from "../rules/structural-fire.mjs";
+import {sceneTerrainRegions,regionOutlinePoints,regionElevationIncludes} from "../rules/terrain-scene.mjs";
+import {pointInPolygon} from "../rules/terrain.mjs";
+import {targetBearing} from "../rules/geometry.mjs";
+import {buildingWalls,breachedBuilding,breachCount,sharedWallPoint} from "../rules/buildings.mjs";
+import {wallOpening} from "../rules/wall-breaches.mjs";
+import {polygonDistance} from "../rules/grenade-obstacles.mjs";
+import {terrainRegionSources,terrainTagRecord,configureTerrainRegion,sameTerrain} from "./terrain-regions.mjs";
+import {planCollapse,scatterCollapse,collapseHits,collapseSpan} from "./building-collapse.mjs";
+import {levelOf,confirmedWrite} from "./evening-out.mjs";
+import {lowestPoint} from "./climb-height.mjs";
+import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
+import {gmNotice,failureText} from "./gm-notice.mjs";
+
+function sections(scene,scale,token,elevation=null) {
+  const sources=terrainRegionSources(scene,elevation===null?token:null).filter(s=>{
+    if(!s.terrain?.collapseAt)return false;
+    if(elevation===null)return true;
+    const region=scene.regions.get(s.id),span=collapseSpan(scene,region,s.terrain);
+    if(!span||elevation<span.low||elevation>=span.high)return false;
+    const levels=region.levels;
+    if(!levels?.size)return true;
+    return [...levels].some(id=>regionElevationIncludes(scene.levels?.get(id)?.elevation,elevation));
+  });
+  return sceneTerrainRegions(sources,scale).regions;
+}
+
+function wallRecord(scene,hit) {
+  if(!hit)return null;
+  const {section:{id,name,run,dp},impact,distance}=hit;
+  return {id,name,run,dp,impact,distance,snapshot:terrainTagRecord(scene.regions.get(id))};
+}
+const rayTo=(origin,at)=>({...origin,rotation:targetBearing({...origin,rotation:0},at)});
+const length=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+
+export function structureAim(source,muzzle,at,kind,scale) {
+  const scene=source.parent,ray=rayTo(muzzle,at);
+  if(kind==="lamppost") {
+    const posts=sceneTerrainRegions(terrainRegionSources(scene,source),scale).regions.filter(r=>
+      r.kind==="fixedObstacle"&&!r.wall&&r.dp>0&&!r.immovable&&!scene.regions.get(r.id).hidden&&pointInPolygon(at,r.points));
+    if(posts.length!==1)throw new Error("Place the point inside one visible destructible fixed obstacle for the lamppost.");
+    const {id,name}=posts[0];
+    return {id,name,uuid:"Scene."+scene.id+".Region."+id,kind:"fixedObstacle",aim:kind,point:at,snapshot:terrainTagRecord(scene.regions.get(id))};
+  }
+  const hit=firstWall(sections(scene,scale,source),ray,0,length(muzzle,at)+1e-6);
+  if(!hit||scene.regions.get(hit.section.id).hidden)throw new Error("Choose a point on or inside a visible building wall.");
+  const wall=wallRecord(scene,hit);
+  return {...wall,uuid:"Scene."+scene.id+".Region."+wall.id,kind:"building",aim:kind,
+    point:shotPoint(ray,Math.max(0,hit.distance-1e-5))};
+}
+
+// Peeking is the GM's existing cover mark. A wall can protect a person in
+// the adjacent pedestrian square only. A wall farther away still blocks.
+export function openingCover(source,target,muzzle,at,scale) {
+  if(target?.actor?.type!=="driver"||target.actor.system.pedestrian?.cover!=="peeking")return null;
+  const ray=rayTo(muzzle,at),distance=length(muzzle,at);
+  const hit=firstWall(sections(source.parent,scale,target),ray,0,distance);
+  if(!hit||distance-hit.distance>0.375+1e-7)return null;
+  return {...wallRecord(source.parent,hit),point:shotPoint(ray,Math.max(0,hit.distance-1e-5))};
+}
+
+export function missedStructure(source,target,ray,range,maxRange,scale) {
+  const scene=source.parent,from=lowestPoint(source),to=lowestPoint(target);
+  const check=(elevation,min,max)=>{
+    const hit=firstWall(sections(scene,scale,target,elevation),ray,min,max);
+    if(!hit)return null;
+    const end=shotPoint(ray,Math.max(0,hit.distance-1e-5)),px=p=>({x:p.x*scale,y:p.y*scale});
+    if(wallBlocksSight(wallsAt(source),px(ray),px(end)))return null;
+    return wallRecord(scene,hit);
+  };
+  if(range>maxRange)return null;
+  if(from===to)return {kind:"level",wall:check(null,range,maxRange)};
+  const outcomes=[];
+  for(let die=1;die<=6;die++) {
+    const miss=buildingMiss(from,to,die);
+    if(miss.kind==="up")miss.wall=check(miss.elevation,0,Math.min(maxRange,range+0.375));
+    if(miss.kind==="down"){
+      miss.wall=check(to,range,Math.min(maxRange,range+miss.inches));
+      miss.point=shotPoint(ray,Math.min(maxRange,range+miss.inches));
+    }
+    outcomes.push(miss);
+  }
+  return {kind:"vertical",outcomes};
+}
+
+export async function resolveMiss(plan,roll,formula) {
+  const die=plan.kind==="vertical"?(await roll("1d6")).total:null;
+  const miss=die?plan.outcomes[die-1]:plan;
+  const note=miss.kind==="down"?"overshoot "+miss.inches+' in, at ('+miss.point.x.toFixed(2)+", "+miss.point.y.toFixed(2)+")":
+    miss.kind==="clear"?"clear of the building":miss.kind==="up"?miss.stories+" stories higher ("+miss.elevation+" ft)":"straight on";
+  const amount=miss.wall?(await roll(formula)).total:0;
+  return {wall:miss.wall,amount,note:"Miss "+(die?"die "+die+", ":"")+note+(miss.wall?", wall damage "+amount:"")};
+}
+
+export function sharedImpacts(scene,source,scale,id,run,impact) {
+  const sources=terrainRegionSources(scene,source).filter(s=>s.terrain?.collapseAt);
+  const first=sources.find(s=>s.id===id);
+  if(!first)return [];
+  const face=buildingWalls(regionOutlinePoints(first,scale))[run].outline;
+  const shared=[];
+  for(const other of sources) {
+    if(other.id===id)continue;
+    for(const section of sceneTerrainRegions([other],scale).regions){
+      const point=sharedWallPoint(face,section.wallOutline,impact);
+      if(point&&polygonDistance(point,section.points).distance<1e-7) {
+        shared.push(wallRecord(scene,{section,impact:point}));
+        break;
+      }
+    }
+  }
+  return shared;
+}
+
+// Shared walls are opened only after the near side is confirmed. Each side
+// checks its own threshold. An opening in rubble never propagates further.
+export async function applyStructuralFire(source,effects,hits,deps) {
+  const {scale}=deps.tokenPose(source),scene=source.parent,notes=[],planned=[],saved=new Map();
+  async function open(wall,through=false) {
+    const region=scene.regions.get(wall.id);
+    if(!region||terrainTagRecord(region)!==(saved.get(wall.id)??wall.snapshot))throw new Error("the wall changed");
+    const record=region.toObject(true),terrain=record.flags?.["ballistic-asphalt"]?.terrain;
+    if(!terrain?.collapseAt)return false;
+    const target={id:wall.id,name:wall.name,shapes:record.shapes,terrain,building:terrain};
+    const section=sceneTerrainRegions([target],scale).regions.find(s=>s.run===wall.run&&polygonDistance(wall.impact,s.points).distance<1e-6);
+    if(!section)return false;
+    const cut=wallOpening(section.points,wall.impact,scale,{outline:section.wallOutline,through});
+    const next=breachedBuilding(terrain,{...cut,run:wall.run,...(through?{double:true}:{})});
+    const before=terrainTagRecord(region);
+    const collapse=next.kind==="rubble"?await planCollapse(scene,target,{level:levelOf(source),elevation:lowestPoint(source)},{...deps,scale},planned):null;
+    const fallen=collapse?collapseHits(scene,collapse,deps):[];
+    const result=await confirmedWrite(()=>configureTerrainRegion(region,next,game.user,{snapshot:before,damage:true}),
+      ()=>sameTerrain(region.toObject(true).flags?.["ballistic-asphalt"]?.terrain,next));
+    if(!result.saved)throw result.error??new Error("the breach was not saved");
+    saved.set(wall.id,terrainTagRecord(region));
+    if(collapse){
+      hits.push(...fallen);
+      notes.push(wall.name+" collapsed, "+collapse.dice.join(" + ")+" damage, "+await scatterCollapse(scene,target,collapse,foundry.utils.randomID()));
+    }else notes.push(wall.name+" breached ("+breachCount(next)+" of "+terrain.collapseAt+")");
+    return true;
+  }
+  for(const {wall,amount,note,shared=false,through=false} of effects) {
+    if(note)notes.push(note);
+    if(!wall)continue;
+    if(!shared&&amount<wall.dp){notes.push("Wall holds against "+amount);continue;}
+    try {
+      const others=shared?[]:sharedImpacts(scene,source,scale,wall.id,wall.run,wall.impact);
+      if(await open(wall,through))for(const other of others)await open(other,through);
+    } catch(error) {
+      gmNotice("Check the wall impact at "+wall.name+": "+failureText(error));
+      notes.push("Wall result unconfirmed, GM check required");
+    }
+  }
+  return notes;
+}
