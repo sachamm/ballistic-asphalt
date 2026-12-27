@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { phaseStamp } from "./hazards.mjs";
-import { movementSchedule, PHASES } from "./movement.mjs";
+import { movementSchedule } from "./movement.mjs";
+import { CLASSIC_RULESET, isDeluxeRuleset, phasesPerTurn, scalePhases, stampToTurnPhase as rulesetStampToTurnPhase } from "./ruleset.mjs";
 import { choice, die, finite } from "./validation.mjs";
 import { ramDice } from "./collision.mjs";
 
@@ -42,27 +43,31 @@ export const FALL_TABLE = Object.freeze([
   Object.freeze({ heightInches: 4, phases: 10, damage: "3d6" })
 ]);
 
-function stampToTurnPhase(stamp) {
-  return { turn: Math.floor(stamp / PHASES) + 1, phase: (stamp % PHASES) + 1 };
+function stampToTurnPhase(stamp, ruleset = CLASSIC_RULESET) {
+  return rulesetStampToTurnPhase(stamp, ruleset);
 }
 
-export function countMovementPhases({ speed, departure, elapsedPhases }) {
-  finite(speed, "Speed", { min: 0, max: 300 });
+export function countMovementPhases({ speed, departure, elapsedPhases, ruleset = departure?.rules?.ruleset ?? CLASSIC_RULESET }) {
+  const maxSpeed = isDeluxeRuleset(ruleset) ? 400 : 300;
+  const perTurn = phasesPerTurn(ruleset);
+  finite(speed, "Speed", { min: 0, max: maxSpeed });
   finite(elapsedPhases, "Elapsed phases", { min: 0, integer: true });
-  const schedule = movementSchedule(speed);
-  const startStamp = phaseStamp(departure);
+  const schedule = movementSchedule(speed, { ruleset });
+  const startStamp = phaseStamp(departure, perTurn);
   let count = 0;
   for (let offset = 0; offset < elapsedPhases; offset++) {
-    if (schedule[(startStamp + offset) % PHASES] > 0) count++;
+    if (schedule[(startStamp + offset) % perTurn] > 0) count++;
   }
   return count;
 }
 
-export function advancePhaseByDistance({ speed, departure, distanceInches }) {
-  finite(speed, "Speed", { min: 0, max: 300 });
+export function advancePhaseByDistance({ speed, departure, distanceInches, ruleset = departure?.rules?.ruleset ?? CLASSIC_RULESET }) {
+  const maxSpeed = isDeluxeRuleset(ruleset) ? 400 : 300;
+  const perTurn = phasesPerTurn(ruleset);
+  finite(speed, "Speed", { min: 0, max: maxSpeed });
   finite(distanceInches, "Distance", { min: 0 });
-  const schedule = movementSchedule(speed);
-  const startStamp = phaseStamp(departure);
+  const schedule = movementSchedule(speed, { ruleset });
+  const startStamp = phaseStamp(departure, perTurn);
   if (distanceInches === 0) {
     return {
       elapsedPhases: 0,
@@ -76,15 +81,15 @@ export function advancePhaseByDistance({ speed, departure, distanceInches }) {
   }
   const fullTurns = Math.max(0, Math.floor((distanceInches - 1e-8) / turnDistance));
   let traveled = fullTurns * turnDistance;
-  let elapsedPhases = fullTurns * PHASES;
+  let elapsedPhases = fullTurns * perTurn;
   while (traveled === 0 || traveled + 1e-8 < distanceInches) {
-    traveled += schedule[(startStamp + elapsedPhases) % PHASES];
+    traveled += schedule[(startStamp + elapsedPhases) % perTurn];
     elapsedPhases++;
   }
   return {
     elapsedPhases,
     traveledInches: Math.round(traveled * 1e6) / 1e6,
-    end: stampToTurnPhase(startStamp + elapsedPhases)
+    end: stampToTurnPhase(startStamp + elapsedPhases, ruleset)
   };
 }
 
@@ -183,7 +188,7 @@ const EPSILON = 1e-9;
 // printed times fit round(4.841 x sqrt(height)) phases, apart from 1.25 and
 // 1.75 inches, which print one phase longer.
 export const fallLandingSpeed = heightInches => Math.floor(22 * Math.sqrt(heightInches) / 5 + EPSILON) * 5;
-export const fallPhases = heightInches => Math.round(4.841 * Math.sqrt(heightInches));
+export const fallPhases = (heightInches, { ruleset = CLASSIC_RULESET } = {}) => scalePhases(Math.round(4.841 * Math.sqrt(heightInches)), ruleset);
 export function fallDamage(heightInches) {
   const { count, modifier } = ramDice(fallLandingSpeed(heightInches));
   return `${count}d6${modifier ? modifier : ""}`;
@@ -195,37 +200,43 @@ export function fallDamage(heightInches) {
 // quarter inch uses the quarter-inch row. Over 4 inches the height is rounded
 // up to the next quarter inch and the formulas above apply. `tableHeightInches`
 // is the height the numbers come from; `scaled` says they come from the formulas.
-export function fallProfile(heightInches) {
+export function fallProfile(heightInches, { ruleset = CLASSIC_RULESET } = {}) {
   if (!Number.isFinite(heightInches) || heightInches <= 0 || heightInches > MAX_FALL_INCHES) throw new RangeError(FALL_HEIGHT_REFUSAL);
+  const perTurn = phasesPerTurn(ruleset);
   const entry = heightInches <= 4
-    ? FALL_TABLE.find(row => row.heightInches >= heightInches - EPSILON)
-    : (height => ({ heightInches: height, phases: fallPhases(height), damage: fallDamage(height) }))(Math.ceil(heightInches * 4 - EPSILON) / 4);
+    ? (() => {
+        const row = FALL_TABLE.find(r => r.heightInches >= heightInches - EPSILON);
+        return { heightInches: row.heightInches, phases: scalePhases(row.phases, ruleset), damage: row.damage };
+      })()
+    : (height => ({ heightInches: height, phases: fallPhases(height, { ruleset }), damage: fallDamage(height) }))(Math.ceil(heightInches * 4 - EPSILON) / 4);
   return {
     heightInches,
     tableHeightInches: entry.heightInches,
     scaled: entry.heightInches > 4,
     phases: entry.phases,
     damage: entry.damage,
-    turns: Math.floor(entry.phases / PHASES),
-    remainderPhases: entry.phases % PHASES
+    turns: Math.floor(entry.phases / perTurn),
+    remainderPhases: entry.phases % perTurn
   };
 }
 
 // Classic p. 16: count elapsed phases starting with the phase in which the
 // vehicle completely leaves support; impact damage applies at the start of its
 // first movement phase at or after landing.
-export function fallPlan({ heightInches, speed, departure }) {
-  const profile = fallProfile(heightInches);
-  finite(speed, "Speed", { min: 0, max: 300 });
-  const schedule = movementSchedule(speed);
-  const startStamp = phaseStamp(departure);
+export function fallPlan({ heightInches, speed, departure, ruleset = departure?.rules?.ruleset ?? CLASSIC_RULESET }) {
+  const profile = fallProfile(heightInches, { ruleset });
+  const maxSpeed = isDeluxeRuleset(ruleset) ? 400 : 300;
+  const perTurn = phasesPerTurn(ruleset);
+  finite(speed, "Speed", { min: 0, max: maxSpeed });
+  const schedule = movementSchedule(speed, { ruleset });
+  const startStamp = phaseStamp(departure, perTurn);
   const landingStamp = startStamp + profile.phases;
-  const landing = stampToTurnPhase(landingStamp);
+  const landing = stampToTurnPhase(landingStamp, ruleset);
 
   let forward = 0;
   let movementPhases = 0;
   for (let offset = 0; offset < profile.phases; offset++) {
-    const step = schedule[(startStamp + offset) % PHASES];
+    const step = schedule[(startStamp + offset) % perTurn];
     forward += step;
     if (step > 0) movementPhases++;
   }
@@ -233,9 +244,9 @@ export function fallPlan({ heightInches, speed, departure }) {
 
   let impactStamp = landingStamp;
   if (speed > 0) {
-    for (let offset = 0; offset < PHASES; offset++) {
+    for (let offset = 0; offset < perTurn; offset++) {
       const candidate = landingStamp + offset;
-      if (schedule[candidate % PHASES] > 0) {
+      if (schedule[candidate % perTurn] > 0) {
         impactStamp = candidate;
         break;
       }
@@ -247,7 +258,7 @@ export function fallPlan({ heightInches, speed, departure }) {
     speed,
     departure: { turn: departure.turn, phase: departure.phase },
     landing,
-    impactAssessment: stampToTurnPhase(impactStamp),
+    impactAssessment: stampToTurnPhase(impactStamp, ruleset),
     forwardInches,
     movementPhases,
     airborne: { ...AIRBORNE_RESTRICTIONS }
@@ -353,18 +364,19 @@ export function planAirborneEvent({
   dropHeightInches = 0,
   landingSlope = "level",
   hasGroundAtJumpEnd = true,
-  departure = null
+  departure = null,
+  ruleset = departure?.rules?.ruleset ?? CLASSIC_RULESET
 }) {
   finite(dropHeightInches, "Fall height", { min: 0, max: MAX_FALL_INCHES });
   if (typeof hasGroundAtJumpEnd !== "boolean") {
     throw new TypeError("hasGroundAtJumpEnd must be a boolean.");
   }
-  if (departure !== null) phaseStamp(departure);
+  if (departure !== null) phaseStamp(departure, ruleset);
   const jump = jumpLaunch({ speed, angle: takeoffAngle });
   if (jump.launches) {
     if (hasGroundAtJumpEnd) {
       const jumpDetails = departure
-        ? { ...jump, ...advancePhaseByDistance({ speed, departure, distanceInches: jump.inches }) }
+        ? { ...jump, ...advancePhaseByDistance({ speed, departure, distanceInches: jump.inches, ruleset }) }
         : jump;
       return {
         mode: "jump",
@@ -375,12 +387,12 @@ export function planAirborneEvent({
       };
     }
     if (departure) {
-      const jumpTravel = advancePhaseByDistance({ speed, departure, distanceInches: jump.inches });
+      const jumpTravel = advancePhaseByDistance({ speed, departure, distanceInches: jump.inches, ruleset });
       return {
         mode: "jumpThenFall",
         jump: { ...jump, ...jumpTravel },
         landing: null,
-        fall: fallPlan({ heightInches: dropHeightInches, speed, departure: jumpTravel.end }),
+        fall: fallPlan({ heightInches: dropHeightInches, speed, departure: jumpTravel.end, ruleset }),
         airborne: { ...AIRBORNE_RESTRICTIONS }
       };
     }
@@ -388,14 +400,14 @@ export function planAirborneEvent({
       mode: "jumpThenFall",
       jump,
       landing: null,
-      fall: fallProfile(dropHeightInches),
+      fall: fallProfile(dropHeightInches, { ruleset }),
       airborne: { ...AIRBORNE_RESTRICTIONS }
     };
   }
   if (dropHeightInches > 0) {
     const fall = departure
-      ? fallPlan({ heightInches: dropHeightInches, speed, departure })
-      : fallProfile(dropHeightInches);
+      ? fallPlan({ heightInches: dropHeightInches, speed, departure, ruleset })
+      : fallProfile(dropHeightInches, { ruleset });
     return {
       mode: "fall",
       jump,

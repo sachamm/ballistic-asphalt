@@ -17,6 +17,7 @@ import {gmNotice,amendError,failureText,reasonedError} from "./gm-notice.mjs";
 const COLLISION_STOPPED="The collision stopped (the GM has the reason).";
 import {copyMovementData,copyMovementItemData,sameMovementData,MovementDataRejection} from "./movement-snapshot.mjs";
 import {COMMAND_VERSION,validateRulesContext,encounterRules,validateEncounterRules,validateCommandVersion} from "../rules/profiles.mjs";
+import {worldRuleset} from "./ruleset.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import { controlRequirement,controlCheck, crashResult, LOST_DRIVER_DIFFICULTY,LOST_DRIVER_CRASH_MODIFIER, isPlainSkid, damageHazard, hazardRecord, hazardInPhase, recoverHandling, reflexResult } from "../rules/handling.mjs";
 import { movementPreview, counterCorners, counterPoint, overlaps, inArc, arcFacing, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
@@ -3497,7 +3498,7 @@ async function startEncounter(user) {
   await clearPhaseDebris();
   const resetPeople=game.actors.filter(actor=>actor.type==="driver"&&(actor.system.boarding?.encounter||actor.system.personalOperation?.encounter));
   const records=[...actors,...resetPeople].flatMap(actor=>ruleDocuments(actor));
-  const rules=encounterRules(records.map(record=>record.system));
+  const rules=encounterRules(records.map(record=>record.system),{ruleset:worldRuleset()});
   const originals=new Map(actors.filter(actor=>actor.type==="vehicle"&&(actor.system.initialized||actor.system.originalConstruction?.chassis)).map(actor=>[actor.uuid,originalConstruction(actor.system.design,actor.system.originalConstruction,true)]));
   // A vehicle part-way through an armor type change, or whose armor type was edited, can't take part.
   for(const actor of actors.filter(actor=>actor.type==="vehicle"&&actor.system.initialized)) {

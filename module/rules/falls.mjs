@@ -11,6 +11,7 @@
 // - the collision damage modifier does not apply.
 import {fallPlan,fallProfile,FALL_HEIGHT_REFUSAL} from "./jumping.mjs";
 import {phaseStamp} from "./hazards.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
 import {finite} from "./validation.mjs";
 
 // The floor at the landing height belongs to the arriving counter. On a tie keep its
@@ -36,8 +37,8 @@ export function landingDestination(floors,from,current,drop) {
 const plainObject=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(value);
 // The fall-table row for a height (the next printed row up to 4 inches, the
 // scaled formulas above that), refusing heights of 0 or less or over the limit.
-export function fallRow(heightInches) {
-  try{return fallProfile(heightInches);}
+export function fallRow(heightInches,{ruleset=CLASSIC_RULESET}={}) {
+  try{return fallProfile(heightInches,{ruleset});}
   catch{throw new RangeError(FALL_HEIGHT_REFUSAL);}
 }
 
@@ -87,9 +88,10 @@ export function readDrop(value) {
 // the first movement phase at or after landing). `drop` is the side or end
 // drop over a scene edge that starts it (module/rules/edge-drops.mjs).
 // `edges` are the ids of the edge Walls it went over, if any.
-export function fallStartRecord({heightInches,speed,at,id,drop,edges}) {
-  const row=fallRow(heightInches);
-  const plan=fallPlan({heightInches,speed:Math.abs(finite(speed,"Speed",{min:-300,max:300})),departure:at});
+export function fallStartRecord({heightInches,speed,at,id,drop,edges,ruleset=at?.rules?.ruleset??CLASSIC_RULESET}) {
+  const row=fallRow(heightInches,{ruleset});
+  const maxSpeed=isDeluxeRuleset(ruleset)?400:300;
+  const plan=fallPlan({heightInches,speed:Math.abs(finite(speed,"Speed",{min:-maxSpeed,max:maxSpeed})),departure:at,ruleset});
   if(typeof id!=="string"||!id)throw new TypeError("Fall id");
   if(edges!=null&&(!Array.isArray(edges)||!edges.length||!edges.every(edge=>typeof edge==="string"&&edge)))throw new TypeError("Fall edges");
   return {kind:"fall",id,heightInches,speed:plan.speed,damage:row.damage,departure:{turn:at.turn,phase:at.phase},landing:plan.landing,impactAt:plan.impactAssessment,...(drop!=null?{drop:readDrop(drop)}:{}),...(edges!=null?{edges:[...edges]}:{})};
@@ -97,12 +99,12 @@ export function fallStartRecord({heightInches,speed,at,id,drop,edges}) {
 
 // Admits a saved fall record (null when none). A record whose timing does not
 // match its height and speed is refused rather than guessed at.
-export function readFalling(value) {
+export function readFalling(value,{ruleset=CLASSIC_RULESET}={}) {
   if(value===undefined||value===null)return null;
   const invalid=()=>new Error("The saved fall record is unsupported; the GM reviews this vehicle's turn state before resolving the fall.");
   if(!plainObject(value)||value.kind!=="fall")throw invalid();
   let expected;
-  try{expected=fallStartRecord({heightInches:value.heightInches,speed:value.speed,at:value.departure??{},id:value.id,drop:value.drop,edges:value.edges});}
+  try{expected=fallStartRecord({heightInches:value.heightInches,speed:value.speed,at:value.departure??{},id:value.id,drop:value.drop,edges:value.edges,ruleset});}
   catch{throw invalid();}
   if(JSON.stringify(expected)!==JSON.stringify({kind:value.kind,id:value.id,heightInches:value.heightInches,speed:value.speed,damage:value.damage,departure:value.departure,landing:value.landing,impactAt:value.impactAt,...(expected.drop?{drop:expected.drop}:{}),...(expected.edges?{edges:expected.edges}:{})}))throw invalid();
   return expected;
@@ -111,18 +113,18 @@ export function readFalling(value) {
 // Whether the impact can be assessed at `now` ({turn, phase}). The impact phase was worked out for the speed the fall
 // began at; a vehicle a hit in the air left at another speed may be due to move sooner, and it does not move after
 // its landing phase until the impact is resolved, so its impact can be assessed from the landing phase.
-export const fallImpactDue=(record,now,speed=record.speed)=>phaseStamp(now)>=phaseStamp(Math.abs(speed)===Math.abs(record.speed)?record.impactAt:record.landing);
+export const fallImpactDue=(record,now,speed=record.speed,{ruleset=now?.rules?.ruleset??CLASSIC_RULESET}={})=>phaseStamp(now,ruleset)>=phaseStamp(Math.abs(speed)===Math.abs(record.speed)?record.impactAt:record.landing,ruleset);
 
 // Movement while falling (Classic p. 16): the vehicle goes straight on at its
 // original speed, and lands at the start of its move in the impact phase, so
 // from then on it does not move until the GM has resolved the impact.
 // `stamp` is the current phase stamp.
-export function requireFallMovement(record,{kind,stamp}) {
-  requireStillFalling(record,stamp);
+export function requireFallMovement(record,{kind,stamp,ruleset=CLASSIC_RULESET}) {
+  requireStillFalling(record,stamp,{ruleset});
   if(kind!=="straight")throw new Error("A falling vehicle cannot maneuver; it continues straight until it lands.");
 }
 // It lands in the phase the table gives, whatever speed a hit on the way down left it (Sacha's ruling of 2026-12-25):
 // at its original speed no phase between the landing and the impact phase has movement, so this is the same check.
-export function requireStillFalling(record,stamp) {
-  if(stamp>=phaseStamp(record.landing))throw new Error("The fall is over; the GM must resolve the impact before this vehicle moves again.");
+export function requireStillFalling(record,stamp,{ruleset=CLASSIC_RULESET}={}) {
+  if(stamp>=phaseStamp(record.landing,ruleset))throw new Error("The fall is over; the GM must resolve the impact before this vehicle moves again.");
 }

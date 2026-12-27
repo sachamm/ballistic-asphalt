@@ -12,6 +12,8 @@ import {climbRecord,offGroundRefusal,partWayUp} from "./climbing.mjs";
 import {inBunker,BUNKER_REFUSAL} from "./arena-walls.mjs";
 import {lookAllows} from "./open-cover.mjs";
 import {activeEscapeFlight} from "./escape-gear.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {DELUXE_PEDESTRIAN_SPRINT_PHASES,deluxePedestrianSchedule} from "./deluxe/movement.mjs";
 
 export const PEDESTRIAN_PACES=["run","sprint","stationary","crawl","rest"];
 export const pedestrianPhase=state=>`${state.id}:${state.turn}:${state.phase}`;
@@ -37,61 +39,81 @@ export function pedestrianTarget(system,{inRubble=false,fire=true,found=0}={}) {
 export const rubbleBraced=(system,{inRubble=false}={})=>inRubbleCover(system.pedestrian??{},inRubble)?1:0;
 export const restRequired=data=>Math.ceil((data.sprintPhases??0)/2);
 export const resting=data=>(data.pace==="rest"&&(data.restPhases??0)<restRequired(data));
-function runningSpeed(system,weightPenaltyMph,sprint) {
+function runningSpeed(system,weightPenaltyMph,sprint,ruleset=CLASSIC_RULESET) {
   const skill=Math.max(0,characterSkill(system,"running"));
+  const stunnedPenalty=isDeluxeRuleset(ruleset)&&personalImpairment(system).stunned?5:0;
   const speed=Math.min(25,12.5+2.5*skill+(sprint?5:0));
-  return Math.max(0,speed-personalSpeedPenalty(system)-Math.max(0,weightPenaltyMph));
+  return Math.max(0,speed-personalSpeedPenalty(system)-Math.max(0,weightPenaltyMph)-stunnedPenalty);
 }
-export const normalRunningSpeed=(system,{weightPenaltyMph=0}={})=>runningSpeed(system,weightPenaltyMph,false);
+export const normalRunningSpeed=(system,{weightPenaltyMph=0,ruleset=CLASSIC_RULESET}={})=>runningSpeed(system,weightPenaltyMph,false,ruleset);
 // Classic p. 23: a pedestrian carrying an obstacle moves one square per turn.
-export function pedestrianSpeed(system,state=null,{weightPenaltyMph=0}={}) {
+export function pedestrianSpeed(system,state=null,{weightPenaltyMph=0,ruleset=state?.rules?.ruleset??CLASSIC_RULESET}={}) {
   const flight=activeEscapeFlight(system,state);
   if(flight)return flight.speed??0;
-  const speed=uncappedSpeed(system,{weightPenaltyMph});
+  const speed=uncappedSpeed(system,{weightPenaltyMph,ruleset});
   return carryingObstacle(system)?Math.min(speed,OBSTACLE_CARRY_SPEED):speed;
 }
-function uncappedSpeed(system,{weightPenaltyMph=0}={}) {
+function uncappedSpeed(system,{weightPenaltyMph=0,ruleset=CLASSIC_RULESET}={}) {
   const data=system.pedestrian??{};
   if(!conscious(system)||system.onFoot===false||system.personalOperation?.encounter||system.boarding?.encounter||stairsBlockingFloor(data)||["stationary","rest"].includes(data.pace))return 0;
   if(data.pace==="crawl")return data.prone?(personalImpairment(system).crawlOnly?7.5:5):0;
   if(personalImpairment(system).crawlOnly)return 0;
   if(data.prone)return 0;
-  const speed=runningSpeed(system,weightPenaltyMph,data.pace==="sprint");
+  const speed=runningSpeed(system,weightPenaltyMph,data.pace==="sprint",ruleset);
   return data.pace==="sprint"?speed:Math.min(speed,data.speed??speed);
 }
 // Half speed in water over 1½ ft (Sacha's house rule, 2026-12-24, #278): the pace's speed is halved and rounded down
 // to the chart's 2.5 mph steps, but never below 2.5 mph, so a slowed pedestrian always has a square in some phase.
 export const halvedPedestrianSpeed=speed=>speed>0?Math.max(2.5,Math.floor(speed/5)*2.5):0;
-export function pedestrianAllowance(system,state,{halved=false,swimSpeed=null,towing=false,weightPenaltyMph=0}={}) {
+export function pedestrianAllowance(system,state,{halved=false,swimSpeed=null,towing=false,weightPenaltyMph=0,rooftop=false,ruleset=state?.rules?.ruleset??CLASSIC_RULESET}={}) {
   // Classic p. 37: a step through rubble is the whole turn's movement.
   if(system.pedestrian?.rubbleTurn===`${state.id}:${state.turn}`)return 0;
   const data=system.pedestrian??{},key=`${state.id}:${state.turn}`;
   // Someone who looked carefully for cover keeps to half or quarter speed for the turn (#15).
-  const allowance=Math.min(uncappedAllowance(system,state,halved,swimSpeed,towing,weightPenaltyMph),pedestrianSpent(system,state)+lookAllows(data,key));
+  const allowance=Math.min(uncappedAllowance(system,state,halved,swimSpeed,towing,weightPenaltyMph,{rooftop,ruleset}),pedestrianSpent(system,state)+lookAllows(data,key));
   if(!carryingObstacle(system))return allowance;
   return carriedAllowance(allowance,data.movementTurn===key?data.turnMoved??0:0,pedestrianSpent(system,state));
 }
 // Conditions that stop all pedestrian movement this phase, whatever the pace.
-export function movementStopped(system,state) {
-  const data=system.pedestrian??{};
+export function movementStopped(system,state,{ruleset=state?.rules?.ruleset??CLASSIC_RULESET}={}) {
+  const data=system.pedestrian??{},now=phaseStamp(state,ruleset);
   // A pedestrian in a bunker is out of the event (#12), so no movement waits on them.
   // Someone who ran into another person moves no more that turn (#15).
-  return !conscious(system)||Boolean(activeEscapeFlight(system,state))||inBunker(system)||system.onFoot===false||data.stoppedTurn===`${state.id}:${state.turn}`||partWayUp(data,state)||Boolean(system.personalOperation?.encounter)||Boolean(system.boarding?.encounter)||Boolean(stairsBlockingFloor(data,state))||resting(data)||data.standingUntil>phaseStamp(state)||system.lastFired===`${state.id}:${state.turn}`||climbing(data.ditchClimb,{encounter:state.id,now:phaseStamp(state)});
+  return !conscious(system)||Boolean(activeEscapeFlight(system,state))||inBunker(system)||system.onFoot===false||data.stoppedTurn===`${state.id}:${state.turn}`||partWayUp(data,state)||Boolean(system.personalOperation?.encounter)||Boolean(system.boarding?.encounter)||Boolean(stairsBlockingFloor(data,state,{ruleset}))||resting(data)||data.standingUntil>now||system.lastFired===`${state.id}:${state.turn}`||climbing(data.ditchClimb,{encounter:state.id,now});
 }
 // Whether the pedestrian may take a step at its own pace this turn, ignoring
 // the phase schedule (used for the fixed one-square rubble rate, p. 37).
-export function pedestrianCanMove(system,state) {
-  if(movementStopped(system,state)||lookAllows(system.pedestrian,`${state.id}:${state.turn}`)<=0)return false;
+export function pedestrianCanMove(system,state,{ruleset=state?.rules?.ruleset??CLASSIC_RULESET}={}) {
+  if(movementStopped(system,state,{ruleset})||lookAllows(system.pedestrian,`${state.id}:${state.turn}`)<=0)return false;
   if(system.pedestrian?.pace==="crawl"&&!system.pedestrian?.prone)return false;
-  return pedestrianSpeed(system)>0;
+  return pedestrianSpeed(system,state,{ruleset})>0;
 }
 // Halved: a crawler's two squares (phases 2 and 4) become one, in phase 2; an irritant crawl at 7.5 mph becomes 2.5 mph.
 // Swimming with swim fins (Compendium p. 47): up to 7.5 mph, capped at the character's declared land pace.
-function uncappedAllowance(system,state,halved=false,swimSpeed=null,towing=false,weightPenaltyMph=0) {
+function uncappedAllowance(system,state,halved=false,swimSpeed=null,towing=false,weightPenaltyMph=0,{rooftop=false,ruleset=state?.rules?.ruleset??CLASSIC_RULESET}={}) {
   const data=system.pedestrian??{};
-  if(movementStopped(system,state))return 0;
+  if(movementStopped(system,state,{ruleset}))return 0;
   const speed=mph=>halved?halvedPedestrianSpeed(mph):mph;
-  const own=pedestrianSpeed(system,null,{weightPenaltyMph});
+  const own=pedestrianSpeed(system,null,{weightPenaltyMph,ruleset});
+  if(isDeluxeRuleset(ruleset)) {
+    if(data.pace==="crawl") {
+      if(!own||!data.prone)return 0;
+      if(swimSpeed>0&&!towing) {
+        const crawlSpeed=personalImpairment(system).crawlOnly?speed(7.5):(halved?2.5:5);
+        const effective=Math.min(swimSpeed,crawlSpeed);
+        return effective>0?deluxePedestrianSchedule(effective)[state.phase-1]:0;
+      }
+      if(personalImpairment(system).crawlOnly)return deluxePedestrianSchedule(speed(7.5))[state.phase-1];
+      return deluxePedestrianSchedule(0,{crawl:true,inWater:halved})[state.phase-1];
+    }
+    if(rooftop)return deluxePedestrianSchedule(speed(own),{rooftop:true})[state.phase-1];
+    if(swimSpeed>0) {
+      const landPace=pedestrianSpeed(system,null,{ruleset});
+      const effective=towing&&landPace>0?swimSpeed:Math.min(swimSpeed,landPace);
+      return effective>0?deluxePedestrianSchedule(effective)[state.phase-1]:0;
+    }
+    return deluxePedestrianSchedule(speed(own))[state.phase-1];
+  }
   if(data.pace==="crawl") {
     if(!own||!data.prone)return 0;
     // A sled's throttle does not change crawl priority or the crawl schedule.
@@ -107,27 +129,29 @@ function uncappedAllowance(system,state,halved=false,swimSpeed=null,towing=false
   return movementSchedule(speed(own)*4)[state.phase-1]/4;
 }
 export const pedestrianSpent=(system,state)=>system.pedestrian?.phase===pedestrianPhase(state)?system.pedestrian.spent??0:0;
-export function choosePace(system,{pace,speed},state,{weightPenaltyMph=0}={}) {
+export function choosePace(system,{pace,speed},state,{weightPenaltyMph=0,ruleset=state?.rules?.ruleset??CLASSIC_RULESET}={}) {
   choice(pace,PEDESTRIAN_PACES,"pace");if(!conscious(system))throw new Error("This character cannot act.");if(personalImpairment(system).crawlOnly&&["run","sprint"].includes(pace))throw new Error("Irritant exposure permits only crawling or remaining still.");const data=system.pedestrian??{};
   if(system.lastFired===`${state.id}:${state.turn}`&&["run","sprint","crawl"].includes(pace))throw new Error("Movement resumes next turn after firing.");
-  if(data.standingUntil>phaseStamp(state))throw new Error("Finish standing up before choosing a pace.");
+  if(data.standingUntil>phaseStamp(state,ruleset))throw new Error("Finish standing up before choosing a pace.");
   if(pedestrianSpent(system,state)>0)throw new Error("Choose pace before moving in this phase.");
   if(resting(data)&&pace!=="rest")throw new Error("Finish the required rest before acting again.");
   if(data.prone&&["run","sprint"].includes(pace))throw new Error("Stand up before running.");
   if(pace==="crawl"&&!data.prone)throw new Error("Drop prone before crawling.");
   if(carryingObstacle(system)&&["sprint","crawl"].includes(pace))throw new Error("A pedestrian carrying an obstacle can't sprint or crawl; put it down first.");
-  if(pace==="sprint"&&stairsBlockingFloor(data,state))throw new Error("Sprinting cannot be used on stairs.");
-  if(pace==="sprint"&&((data.sprintPhases??0)>=50||(data.runAfterSprint??0)>0))throw new Error("Rest before starting another sprint.");
-  const base=normalRunningSpeed(system,{weightPenaltyMph});
+  if(pace==="sprint"&&stairsBlockingFloor(data,state,{ruleset}))throw new Error("Sprinting cannot be used on stairs.");
+  const sprintLimit=isDeluxeRuleset(ruleset)?DELUXE_PEDESTRIAN_SPRINT_PHASES:50;
+  if(pace==="sprint"&&((data.sprintPhases??0)>=sprintLimit||(data.runAfterSprint??0)>0))throw new Error("Rest before starting another sprint.");
+  const base=normalRunningSpeed(system,{weightPenaltyMph,ruleset});
   if(pace==="run"){finite(speed,"Running speed",{min:0,max:base});if(!Number.isInteger(speed/2.5))throw new Error("Running speeds use 2.5 mph steps.");}
   return {...data,pace,...(pace==="run"?{speed}:{}),...(pace==="rest"&&data.pace!=="rest"?{restPhases:0}:{})};
 }
-export function tickPedestrian(data,elapsed=1) {
+export function tickPedestrian(data,elapsed=1,{ruleset=CLASSIC_RULESET}={}) {
   finite(elapsed,"Elapsed phases",{min:0,max:50000,integer:true});const next={...data};
+  const sprintLimit=isDeluxeRuleset(ruleset)?DELUXE_PEDESTRIAN_SPRINT_PHASES:50;
   for(let i=0;i<elapsed;i++) {
-    if(next.pace==="sprint"||next.sprintedPhase) {next.sprintPhases=(next.sprintPhases??0)+1;next.sprintedPhase=false;if(next.sprintPhases>=50&&next.pace==="sprint")next.pace="run";}
+    if(next.pace==="sprint"||next.sprintedPhase) {next.sprintPhases=(next.sprintPhases??0)+1;next.sprintedPhase=false;if(next.sprintPhases>=sprintLimit&&next.pace==="sprint")next.pace="run";}
     else if(next.pace==="rest") {next.restPhases=(next.restPhases??0)+1;if(next.restPhases>=restRequired(next))Object.assign(next,{sprintPhases:0,runAfterSprint:0,restPhases:0});}
-    else if(next.sprintPhases>0) {next.runAfterSprint=(next.runAfterSprint??0)+1;if(next.runAfterSprint>=50)Object.assign(next,{pace:"rest",restPhases:0});}
+    else if(next.sprintPhases>0) {next.runAfterSprint=(next.runAfterSprint??0)+1;if(next.runAfterSprint>=sprintLimit)Object.assign(next,{pace:"rest",restPhases:0});}
   }
   return next;
 }
@@ -179,14 +203,14 @@ export function pedestrianActionRefusal(system,action,state,{participant}) {
  * Why this person can't start something on foot that takes the whole turn's movement and its firing action, or null.
  * The shared refusals above come first. `doing` and `Doing` name it within a sentence and at its start.
  */
-export function wholeTurnRefusal(system,state,doing,Doing) {
-  const data=system.pedestrian??{},now=phaseStamp(state),turn=`${state.id}:${state.turn}`;
+export function wholeTurnRefusal(system,state,doing,Doing,{ruleset=state?.rules?.ruleset??CLASSIC_RULESET}={}) {
+  const data=system.pedestrian??{},now=phaseStamp(state,ruleset),turn=`${state.id}:${state.turn}`;
   if(!controlsAvailable(system)||personalImpairment(system).crawlOnly)return `This character can't manage ${doing} now.`;
   if(data.prone||data.standingUntil>now)return `Stand up before ${doing}.`;
   if(resting(data))return `Finish resting before ${doing}.`;
   if(data.pace==="sprint")return `Choose another pace than a sprint before ${doing}.`;
   if(climbing(data.ditchClimb,{encounter:state.id,now}))return `Finish climbing out of the ditch before ${doing}.`;
-  if(stairsBlockingFloor(data,state))return `Leave the stairs before ${doing}.`;
+  if(stairsBlockingFloor(data,state,{ruleset}))return `Leave the stairs before ${doing}.`;
   if(carryingObstacle(system))return `Put the obstacle down before ${doing}.`;
   if(system.lastFired===turn)return "This character has already used this turn's firing action.";
   if((data.movementTurn===turn&&data.turnMoved>0)||pedestrianSpent(system,state)>0||data.movedPhase===pedestrianPhase(state)||data.declinedTurn===turn||data.stoppedTurn===turn)return `${Doing} is the whole turn's movement, and this character has already moved or finished moving this turn.`;
@@ -194,4 +218,4 @@ export function wholeTurnRefusal(system,state,doing,Doing) {
 }
 // A quarter-inch step outside rubble needs a quarter inch left of this phase's allowance.
 export const NO_STEP_LEFT="No quarter-inch step remains this phase.";
-export const stepExhausted=(system,state,{halved=false,swimSpeed=null,towing=false,weightPenaltyMph=0}={})=>pedestrianSpent(system,state)+0.25>pedestrianAllowance(system,state,{halved,swimSpeed,towing,weightPenaltyMph})+1e-8;
+export const stepExhausted=(system,state,{halved=false,swimSpeed=null,towing=false,weightPenaltyMph=0,rooftop=false,ruleset=state?.rules?.ruleset??CLASSIC_RULESET}={})=>pedestrianSpent(system,state)+0.25>pedestrianAllowance(system,state,{halved,swimSpeed,towing,weightPenaltyMph,rooftop,ruleset})+1e-8;

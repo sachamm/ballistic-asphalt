@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Unregistered candidate settlement, not work-history authentication or payroll.
 import {DOLLAR_TEXT_DOMAIN,DollarTextRejection,addDollarText} from "./dollar-text.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
 export const MECHANIC_STAGE_DOMAIN=Object.freeze({version:1,money:DOLLAR_TEXT_DOMAIN});
 export const MECHANIC_STAGE_REQUIREMENTS=Object.freeze([
   {fromLevel:-1,nextLevel:0,years:1,annualNetDollars:"6000",stageNetDollars:"6000"},
@@ -26,9 +27,9 @@ function integer(value,field,min=0) {
 function actorId(value,field) {
   if(typeof value!=="string"||!/^Actor\.[A-Za-z0-9]{16}$/.test(value))fail("mechanic-identity","An explicit world Actor UUID is required.",field);
 }
-function clockCopy(value) {
+function clockCopy(value,maxPhase=5) {
   const clock=fields(value,["turn","phase"],"clock");integer(clock.turn,"clock.turn",1);integer(clock.phase,"clock.phase",1);
-  if(clock.phase>5)fail("mechanic-clock","Unsupported phase in the retained clock context.","clock.phase");
+  if(clock.phase>maxPhase)fail("mechanic-clock","Unsupported phase in the retained clock context.","clock.phase");
   return Object.freeze({turn:clock.turn,phase:clock.phase});
 }
 function periodCopy(value) {
@@ -39,14 +40,14 @@ function periodCopy(value) {
   for(const key of ["site","work","status","income","levelAward","expenses"])if(typeof period[key]!=="string"||!period[key]||period[key].length>64)fail("mechanic-data","Unsupported completed-period state.",`period.${key}`);
   return Object.freeze({id:period.id,actorUuid:period.actorUuid,fromLevel:period.fromLevel,years:period.years,site:period.site,work:period.work,status:period.status,income:period.income,levelAward:period.levelAward,expenses:period.expenses});
 }
-export function planMechanicStage(input) {
+export function planMechanicStage(input,{ruleset=CLASSIC_RULESET}={}) {
   const value=fields(input,["version","actorUuid","level","fundsDollars","general","specific","availableMonths","prestige","clock","period"]);
   if(value.version!==1)fail("mechanic-version","Unsupported Mechanic stage version.");
   actorId(value.actorUuid,"actorUuid");integer(value.level,"level",-1);
   if(value.level>=3)fail("mechanic-maximum-level","Mechanic advancement ends at +3; continuing employment is a separate operation.","level");
   for(const key of ["general","specific","availableMonths"])integer(value[key],key);
   integer(value.prestige,"prestige",-Number.MAX_SAFE_INTEGER);
-  const clock=clockCopy(value.clock),period=periodCopy(value.period),stage=MECHANIC_STAGE_REQUIREMENTS.find(stage=>stage.fromLevel===value.level);
+  const clock=clockCopy(value.clock,phasesPerTurn(ruleset)),period=periodCopy(value.period),stage=MECHANIC_STAGE_REQUIREMENTS.find(stage=>stage.fromLevel===value.level);
   if(!period)fail("mechanic-period-review","Review the completed full-time work period before settlement.","period");
   if(period.actorUuid!==value.actorUuid)fail("mechanic-period-review","The work period belongs to a different character.","period.actorUuid");
   if(period.fromLevel!==value.level)fail("mechanic-period-review","The completed period does not match the current skill stage.","period.fromLevel");

@@ -8,6 +8,7 @@ import {movementStopped,pedestrianSpeed} from "./pedestrians.mjs";
 import {carryingObstacle} from "./obstacle-carrying.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {finite,nonnegative} from "./validation.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
 
 const RUBBLE_SPEED=2.5;
 /** Whether this person's step is a runner's: only a run or a sprint, without an obstacle in both hands, can collide. */
@@ -17,14 +18,14 @@ export const runningStep=system=>["run","sprint"].includes(system.pedestrian?.pa
  * How the person in the way is moving: {speed, dx, dy}, or null when they stand still. They are on the move from a step
  * until five phases have passed without another, unless they have stopped, fired, or can't move now: out cold, resting, getting up, boarding or busy.
  */
-export function movingPerson(system,state) {
-  const data=system.pedestrian??{},step=data.lastStep,now=phaseStamp(state);
-  if(!step||step.encounter!==state.id||now-step.at>=5||movementStopped(system,state))return null;
+export function movingPerson(system,state,{ruleset=state?.rules?.ruleset??CLASSIC_RULESET}={}) {
+  const data=system.pedestrian??{},step=data.lastStep,now=phaseStamp(state,ruleset),perTurn=phasesPerTurn(ruleset);
+  if(!step||step.encounter!==state.id||now-step.at>=perTurn||movementStopped(system,state,{ruleset}))return null;
   // A stop in the turn of the step or in this one ends it.
   const turns=[step.turn,state.turn].map(turn=>`${state.id}:${turn}`);
   if([system.lastFired,data.stoppedTurn,data.declinedTurn].some(stop=>turns.includes(stop)))return null;
   // A step through rubble is one square a turn, whatever the pace (p. 37).
-  const speed=step.rubble?Math.min(RUBBLE_SPEED,pedestrianSpeed(system)):pedestrianSpeed(system);
+  const speed=step.rubble?Math.min(RUBBLE_SPEED,pedestrianSpeed(system,state,{ruleset})):pedestrianSpeed(system,state,{ruleset});
   return speed>0?{speed,dx:step.dx,dy:step.dy}:null;
 }
 

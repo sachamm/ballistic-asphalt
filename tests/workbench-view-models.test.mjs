@@ -317,7 +317,7 @@ test("PR #843 review regressions: full interior, crew totals, host fittings, pod
   // 5. Encounter state using encounterRules([]) is validated with validateEncounterRules.
   const drv={id:"d1",uuid:"Actor.d1",type:"driver",system:{health:{value:3},onFoot:false,lastFired:""}};
   const car=carOf("Actor.c1",{turnState:{phase:"encR:1:1",spent:0}});
-  const validState={active:true,id:"encR",turn:1,phase:1,movementStarted:false,rules:encounterRules([])};
+  const validState={active:true,id:"encR",turn:1,phase:1,movementStarted:false,rules:encounterRules([],{ruleset:"classic-2014"})};
   const validDesc=encounterActionDescriptors({state:validState,actor:car,crewActors:[drv],participants:[car]});
   assert.equal(validDesc.status,"ready");
   assert.equal(actOf(validDesc,"speed").available,true);

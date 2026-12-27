@@ -4,8 +4,10 @@
 import {installedWorking} from "./equipment.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {rolledReason} from "./crash-endings.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
 
 export const PICK_UP_PHASES=150;
+export const pickUpPhases=(ruleset=CLASSIC_RULESET)=>30*phasesPerTurn(ruleset);
 export const FALLEN_REASON="This cycle has fallen over. Someone on foot beside it can pick it up and restart it in about 30 seconds.";
 
 // turnState.fallenCycle: {id, at} for a cycle that is down, {upright:true} for one the GM stood up again (kept until it

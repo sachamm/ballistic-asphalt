@@ -8,7 +8,8 @@
 // Each reason is the service's exact refusal. Remedies are generic rule
 // statements; they never predict a later phase, distance or speed outcome.
 import {autopilotRefusal,pilotDriving} from "./autopilot.mjs";
-import {changeSpeed,consumeMovement,movementSchedule} from "./movement.mjs";
+import {changeSpeed,consumeMovement,phaseAllowancePlan,speedChangeBlocker} from "./movement.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
 import {operationBlocksDriving} from "./grenade-readiness.mjs";
 import {installedWorking} from "./equipment.mjs";
 import {motiveSupply,engineAccelerationRefusal} from "./gasoline.mjs";
@@ -81,7 +82,7 @@ const destroyed=vehicle=>vehicle.destroyed?blocker("This vehicle is destroyed.")
 // Returns null when no vehicle-, driver- or phase-level rule blocks a speed
 // change, or {reason, remedy}. Typed targets that reverse, exceed the powered
 // limit or exceed acceleration are checked when the command is sent.
-export function vehicleSpeedBlocker({vehicle,items=[],driver=null,vehicleUuid,state}) {
+export function vehicleSpeedBlocker({vehicle,items=[],driver=null,vehicleUuid,state,ruleset=state?.rules?.ruleset??CLASSIC_RULESET}) {
   if(vehicle.rocketFrameBent)return blocker("A bent frame prevents driving.");
   const wrecked=destroyed(vehicle);if(wrecked)return wrecked;
   const local=phaseTurnState(vehicle.turnState,state);
@@ -91,7 +92,10 @@ export function vehicleSpeedBlocker({vehicle,items=[],driver=null,vehicleUuid,st
   if(local.rolledTo&&!local.rolledTo.drivable)return blocker(rolledReason(local.rolledTo));
   if(cycleDown(local))return blocker(FALLEN_REASON);
   if(wheelsDisabled(vehicle,items))return blocker("Missing wheels prevent acceleration and braking; this vehicle coasts at 30 mph less each turn.","The GM can record replacement wheels between encounters.");
-  if(state.movementStarted)return blocker("Change speed before movement starts in this phase.","Speed can change only before any counter moves in a phase.");
+  if(isDeluxeRuleset(ruleset)) {
+    const phaseGate=speedChangeBlocker({phase:state.phase,movementStarted:state.movementStarted,changed:local.speedChangedTurn===speedTurnKey(state),ruleset});
+    if(phaseGate)return blocker(phaseGate,/already changed/.test(phaseGate)?"Each vehicle may change speed once per turn.":"Speed changes are only permitted in Phase 1 before movement begins.");
+  } else if(state.movementStarted)return blocker("Change speed before movement starts in this phase.","Speed can change only before any counter moves in a phase.");
   if(vehicle.autopilot?.engaged) {
     const offline=autopilotRefusal(vehicle,items,{encounterId:state.id});
     if(offline)return blocker(offline,"Restore the equipment or disengage the autopilot.");
@@ -102,7 +106,7 @@ export function vehicleSpeedBlocker({vehicle,items=[],driver=null,vehicleUuid,st
   try{
     // Holding the current speed needs no acceleration and cannot reverse, so
     // only the once-per-turn limit can refuse it.
-    changeSpeed({speed:vehicle.speed,target:vehicle.speed,acceleration:vehicle.acceleration,topSpeed:vehicle.topSpeed,changed:local.speedChangedTurn===speedTurnKey(state),stoppedTurn:local.stoppedTurn,previousDirection:local.lastDirection??1});
+    changeSpeed({speed:vehicle.speed,target:vehicle.speed,acceleration:vehicle.acceleration,topSpeed:vehicle.topSpeed,body:vehicle.design?.body??"midsize",phase:state.phase,movementStarted:state.movementStarted,changed:local.speedChangedTurn===speedTurnKey(state),stoppedTurn:local.stoppedTurn,previousDirection:local.lastDirection??1,ruleset});
   }catch(error){return blocker(error.message,/already changed/.test(error.message)?"Each vehicle may change speed once per turn.":"");}
   return null;
 }
@@ -116,17 +120,17 @@ export function vehicleAccelerationBlocker({vehicle,items=[]}) {
   return null;
 }
 
-const phaseAllowance=(vehicle,local,state)=>Math.max(0,(movementSchedule(vehicle.speed)[state.phase-1]??0)-helicopterClimbDeduction(local.heli,state.phase,speedTurnKey(state)));
+const phaseAllowance=(vehicle,local,state,ruleset)=>phaseAllowancePlan(vehicle.speed,state,local,{ruleset,climbDeduct:helicopterClimbDeduction(local.heli,state.phase,speedTurnKey(state))}).allowance;
 
 // Returns null when this vehicle could commit at least a quarter-inch straight
 // move this phase, or {reason, remedy}. Movement order, the scene counter and
 // contacts with other counters are checked when the command is sent.
-export function vehicleMoveBlocker({vehicle,state}) {
+export function vehicleMoveBlocker({vehicle,state,ruleset=state?.rules?.ruleset??CLASSIC_RULESET}) {
   const wrecked=destroyed(vehicle);if(wrecked)return wrecked;
   const local=phaseTurnState(vehicle.turnState,state);
   if(local.special)return blocker("Continue the pending special maneuver instead of choosing another move.",SPECIAL_REMEDY);
-  if(local.crash&&!(local.crash.notBefore>phaseStamp(state)))return blocker("Resolve the pending crash before choosing a maneuver; any remaining movement this phase must be straight.",CRASH_REMEDY);
-  const allowance=phaseAllowance(vehicle,local,state);
+  if(local.crash&&!(local.crash.notBefore>phaseStamp(state,ruleset)))return blocker("Resolve the pending crash before choosing a maneuver; any remaining movement this phase must be straight.",CRASH_REMEDY);
+  const allowance=phaseAllowance(vehicle,local,state,ruleset);
   try{consumeMovement({allowance,spent:local.spent,maneuvered:local.maneuvered},{distance:0.25,kind:"straight",speed:vehicle.speed});}
   catch(error){return blocker(error.message,vehicle.speed===0?"A stopped vehicle has no movement until its speed changes.":"Each phase's movement comes from the vehicle's current speed on the movement chart.");}
   return null;
@@ -135,7 +139,7 @@ export function vehicleMoveBlocker({vehicle,state}) {
 // Returns null when a maneuver other than straight movement could be legal
 // this phase, or {reason, remedy} when only straight movement would be. Use
 // only when straight movement itself is available.
-export function vehicleManeuverBlocker({vehicle,items=[],driver=null,vehicleUuid,state}) {
+export function vehicleManeuverBlocker({vehicle,items=[],driver=null,vehicleUuid,state,ruleset=state?.rules?.ruleset??CLASSIC_RULESET}) {
   if(vehicle.rocketFrameBent)return blocker("A bent frame prevents driving.");
   const local=phaseTurnState(vehicle.turnState,state);
   if(wheelsDisabled(vehicle,items))return blocker("Missing wheels prevent steering.","Only straight movement is legal while wheels are missing.");
@@ -144,7 +148,7 @@ export function vehicleManeuverBlocker({vehicle,items=[],driver=null,vehicleUuid
   if(!controls.available)return blocker("A driverless vehicle continues straight.","Without an able driver at the controls, only straight movement is legal.");
   if(controls.busy)return blocker("The driver is busy with a door or seat action.",STRAIGHT_REMEDY);
   const substitute=!vehicle.autopilot?.engaged&&substituteManeuverRefusal(vehicle,driver?.system,state);if(substitute)return blocker(substitute,STRAIGHT_REMEDY);
-  const allowance=phaseAllowance(vehicle,local,state),phase={allowance,spent:local.spent,maneuvered:local.maneuvered};
+  const allowance=phaseAllowance(vehicle,local,state,ruleset),phase={allowance,spent:local.spent,maneuvered:local.maneuvered};
   // Ordinary maneuvers take a one-inch move; a pivot takes the complete half-move at 5 mph.
   const attempt=(distance,kind)=>{try{consumeMovement(phase,{distance,kind,speed:vehicle.speed});return null;}catch(error){return error.message;}};
   const ordinary=attempt(1,"bend");

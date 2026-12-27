@@ -11,9 +11,11 @@ import {finite} from "./validation.mjs";
 import {sceneTerrainRegions,terrainRegionData} from "./terrain-scene.mjs";
 import {climbing} from "./pedestrian-water.mjs";
 import {climbRecord,offGroundRefusal} from "./climbing.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
 
-// One turn is five phases.
+// One turn is five phases in Classic, ten phases in Deluxe.
 export const OBSTACLE_HANDLING_PHASES=5;
+export const obstacleHandlingPhases=(ruleset=CLASSIC_RULESET)=>phasesPerTurn(ruleset);
 // One quarter-inch square per turn is the 2.5 mph pedestrian pace (p. 44).
 export const OBSTACLE_CARRY_SPEED=2.5;
 export const CARRYING_WEAPON_REFUSAL="Put the carried obstacle down before using a weapon.";

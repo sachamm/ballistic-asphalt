@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {choice,finite,die} from "./validation.mjs";
 import {ramDice} from "./collision.mjs";
-export function boardingDuration(action,{seat=false,harness=false}={}) {
+import {CLASSIC_RULESET,isDeluxeRuleset,scalePhases} from "./ruleset.mjs";
+import {deluxeOffroadBailoutSpeed} from "./deluxe/handling.mjs";
+export function boardingDuration(action,{seat=false,harness=false,ruleset=CLASSIC_RULESET}={}) {
   choice(action,["door","enter","exit","start"],"boarding action");
-  return action==="start"?15:seat&&harness?action==="enter"?25:action==="exit"?15:5:5;
+  const base=action==="start"?15:seat&&harness?action==="enter"?25:action==="exit"?15:5:5;
+  return scalePhases(base,ruleset);
 }
 export function besideDoor(person,vehicle,side,length=1,width=0.5) {
   choice(side,["left","right"],"door side");const radians=vehicle.rotation*Math.PI/180,dx=person.x-vehicle.x,dy=person.y-vehicle.y;
@@ -20,10 +23,14 @@ export function openDoorDamage(amount,{open=false,area=false,dice=6}={}) {
 // by a damage-modifier-1 vehicle travelling 10 mph slower. The ram dice come
 // from the shared collision chart; an off-road landing (p. 24) uses a separate
 // sideswipe procedure that this profile leaves to GM adjudication.
-export function vehicleJumpImpact(speed,{surface="paved"}={}) {
+export function vehicleJumpImpact(speed,{surface="paved",ruleset=CLASSIC_RULESET}={}) {
   finite(speed,"Vehicle speed",{min:-600,max:600});
   if(speed===0)throw new Error("Use the ordinary exit for a stopped vehicle.");
-  if(surface==="offroad")throw new Error("Off-road jumps use a separate sideswipe procedure; the GM records that injury.");
+  if(surface==="offroad") {
+    if(!isDeluxeRuleset(ruleset))throw new Error("Off-road jumps use a separate sideswipe procedure; the GM records that injury.");
+    const collisionSpeed=deluxeOffroadBailoutSpeed(speed),dice=ramDice(collisionSpeed);
+    return {collisionSpeed,dice,modifier:1,formula:dice.count?`${dice.count}d6${dice.modifier<0?dice.modifier:dice.modifier>0?`+${dice.modifier}`:""}`:""};
+  }
   const collisionSpeed=Math.max(0,Math.abs(speed)-10),dice=ramDice(collisionSpeed);
   return {collisionSpeed,dice,modifier:1,formula:dice.count?`${dice.count}d6${dice.modifier<0?dice.modifier:dice.modifier>0?`+${dice.modifier}`:""}`:""};
 }

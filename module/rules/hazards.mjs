@@ -1,11 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { counterCorners, counterPoint, overlaps, sweptPoses } from "./geometry.mjs";
 import { choice, die, finite } from "./validation.mjs";
+import { CLASSIC_RULESET, isDeluxeRuleset, phasesPerTurn, scalePhases } from "./ruleset.mjs";
 import {FLAME_CLOUD,FLAME_MIST,FLAME_CLOUD_DAMAGE,FLAME_CLOUD_HAZARD,FLAME_CLOUD_FUSE,FLAME_CLOUD_BURN,FLAME_CLOUD_FIRE} from "./flame-clouds.mjs";
 
-export function phaseStamp({turn, phase}) {
-  finite(turn,"Turn",{min:1,integer:true});finite(phase,"Phase",{min:1,max:5,integer:true});
-  return (turn-1)*5+phase-1;
+function resolvePerTurn(state, perTurn) {
+  if (typeof perTurn === "number") return finite(perTurn, "Phases per turn", { min: 1, integer: true });
+  if (typeof perTurn === "string") return phasesPerTurn(perTurn);
+  return phasesPerTurn(state?.rules?.ruleset ?? CLASSIC_RULESET);
+}
+
+export function phaseStamp(state, perTurn = null) {
+  const { turn, phase } = state;
+  const P = resolvePerTurn(state, perTurn);
+  finite(turn,"Turn",{min:1,integer:true});finite(phase,"Phase",{min:1,max:P,integer:true});
+  return (turn-1)*P+phase-1;
 }
 // What a dropper can be loaded with in place of its plain round (Compendium 1990, pp. 80-81; Catalog from Hell
 // 1992, pp. 15, 34-35, 38; #27). The load is kept on the weapon (`fieldLoad`) and on the field it lays (`load`);
@@ -29,8 +38,24 @@ export const SPIKE_PLATE_LOADS=Object.freeze(["plate","fakePlate"]);
 export const spikePlate=(kind,load)=>kind==="spikes"&&SPIKE_PLATE_LOADS.includes(load);
 // How near a tire must come to set a field off without touching it: a quarter inch, or half an inch for wide-trigger mines (p. 81; Catalog from Hell p. 15).
 export const zoneProximity=(kind,load)=>spikePlate(kind,load)?0:[...MINE_KINDS,"spikes"].includes(kind)?fieldLoad(kind,load)==="wideTrigger"?0.5:0.25:0;
-export function hazardTiming(kind,state,load="") {
-  const stamp=phaseStamp(state);
+export function hazardTiming(kind,state,load="",{ruleset=state?.rules?.ruleset??CLASSIC_RULESET}={}) {
+  const P=phasesPerTurn(ruleset),stamp=phaseStamp(state,P);
+  if(isDeluxeRuleset(ruleset)) {
+    // Deluxe 1985 p. 20: flaming oil ignites 2 phases after drop and disappears
+    // at the end of turn dropTurn + 5 (no lingering smoke).
+    if(kind==="burningOil") {
+      const expires=(state.turn+5)*P;
+      return {sourceKind:kind,ignites:stamp+2,burnsOut:expires,expiresPhase:expires};
+    }
+    if(kind===FLAME_CLOUD) {
+      const fuse=scalePhases(FLAME_CLOUD_FUSE,ruleset),burn=scalePhases(FLAME_CLOUD_BURN,ruleset);
+      return {sourceKind:kind,ignites:stamp+fuse,burnsOut:stamp+fuse+burn,expiresPhase:stamp+fuse+burn+60*P};
+    }
+    if(kind==="smoke"||kind==="irritant")return {expiresPhase:stamp+60*P};
+    if(kind==="paint")return {expiresPhase:(state.turn+1)*P};
+    if(kind==="chaff")return {expiresPhase:stamp+P};
+    return {};
+  }
   // High-temperature fuel burns for two turns, not five (p. 81).
   if(kind==="burningOil"){const burning=fieldLoad(kind,load)==="highTemperature"?10:25;return {sourceKind:kind,ignites:stamp+1,burnsOut:stamp+1+burning,expiresPhase:stamp+301+burning};}
   // A flame cloud lights a phase after it is laid, burns two turns and leaves a standard smoke cloud (Compendium 1990 p. 79).
@@ -42,8 +67,8 @@ export function hazardTiming(kind,state,load="") {
   if(kind==="chaff")return {expiresPhase:stamp+5};
   return {};
 }
-export function hazardState(data,state) {
-  const stamp=phaseStamp(state);
+export function hazardState(data,state,{ruleset=state?.rules?.ruleset??CLASSIC_RULESET}={}) {
+  const stamp=phaseStamp(state,ruleset);
   if(data.expiresPhase!==undefined&&stamp>=data.expiresPhase)return null;
   if(data.expiresPhase===undefined&&data.expires>0&&data.expires<state.turn)return null;
   if((data.sourceKind??data.kind)==="burningOil"&&data.ignites!==undefined) {
@@ -101,8 +126,9 @@ export function zoneContact(path,length,width,zone,padding=0) {
 // `fused`: mines with an armed proximity fuse (p. 81) go off at any touch, and on 1 to 4 from a quarter inch away.
 // `truck`: the tires are truck tires. Solid and plastic-core truck tires take nothing from spikes (Compendium 1990
 // p. 61), explosive spikes included.
-export function zoneEffect(kind,{roll=6,adjacent=false,solid=false,plasticCore=false,load="",fused=false,truck=false}={}) {
-  if(truck&&kind==="spikes"&&(solid||plasticCore))return {...zoneEffect(kind,{roll,adjacent,solid,plasticCore,load,fused}),tireDamage:"0",tireHalf:false};
+export function zoneEffect(kind,{roll=6,adjacent=false,solid=false,plasticCore=false,load="",fused=false,truck=false,ruleset=CLASSIC_RULESET}={}) {
+  const deluxe=isDeluxeRuleset(ruleset);
+  if((truck||deluxe)&&kind==="spikes"&&(solid||(truck&&plasticCore)))return {...zoneEffect(kind,{roll,adjacent,solid:false,plasticCore:false,load,fused,truck:false,ruleset}),tireDamage:"0",tireHalf:false};
   choice(kind,ZONE_KINDS,"road zone");die(roll);
   const triggered=fused&&MINE_KINDS.includes(kind)?!adjacent||roll<=4:roll<=(adjacent?2:4),loaded=fieldLoad(kind,load);
   // A spike plate needs no die: every tire of a vehicle that touches it takes two dice, or one die if the tires are
@@ -142,10 +168,10 @@ export function zoneEffect(kind,{roll=6,adjacent=false,solid=false,plasticCore=f
   // Before it lights it only blocks sight.
   if(kind===FLAME_CLOUD)return {road:0,hazard:FLAME_CLOUD_HAZARD,tireDamage:"0",tireHalf:false,underbodyDamage:"0",engulf:FLAME_CLOUD_DAMAGE,consumed:false,burst:false,fireModifier:FLAME_CLOUD_FIRE.modifier,burnDuration:FLAME_CLOUD_FIRE.duration,painted:false};
   return {
-    road:["oil","burningOil"].includes(kind)?2:0,
+    road:deluxe&&kind==="burningOil"?3:["oil","burningOil"].includes(kind)?2:0,
     // Driving onto an ice patch is a D2 hazard (Compendium 1990, p. 79).
     // Driving through a chaff cloud is a D1 hazard (Compendium 1990, p. 79).
-    hazard:kind==="burningOil"?1:kind==="ice"?2:["chaff","chute"].includes(kind)?1:0,
+    hazard:deluxe&&kind==="burningOil"?0:kind==="burningOil"?1:kind==="ice"?2:["chaff","chute"].includes(kind)?1:0,
     tireDamage:kind==="improvedMine"&&triggered?"1d6-3":kind==="mine"&&triggered?"1d6":kind==="spikes"&&triggered?"1d6":kind==="burningOil"?"1d6-2":"0",
     // Spikes do half damage to solid tires, and to plastic-core tires too (Compendium 1990 p. 33).
     tireHalf:kind==="spikes"&&(solid||plasticCore),

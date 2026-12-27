@@ -1,5 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { finite, die, clamp, nonnegative } from "./validation.mjs";
+import { CLASSIC_RULESET, isDeluxeRuleset } from "./ruleset.mjs";
+import {
+  DELUXE_CONTROL_HANDLING_COLUMNS,
+  deluxeControlTarget,
+  deluxeCrashModifier,
+  deluxeControlRequirement,
+  deluxeControlCheck,
+  clampedStartingHC,
+  deluxeRecoverHandling,
+  deluxeCrashResult
+} from "./deluxe/handling.mjs";
 
 // Numeric control relationships, Classic p. 10. 7 represents unavoidable failure.
 // Dueltrack (1986), back cover extends the table with handling columns +8 and +9,
@@ -8,7 +19,8 @@ export const MAX_CLASSIC_CONTROL_HANDLING = 7;
 export const MAX_CONTROL_HANDLING = 9;
 export const DUELTRACK_CONTROL_SOURCE = Object.freeze({ publication: "dueltrack-1986", page: 42 });
 
-export function controlHandlingColumns({ dueltrack = false } = {}) {
+export function controlHandlingColumns({ dueltrack = false, ruleset = CLASSIC_RULESET } = {}) {
+  if (isDeluxeRuleset(ruleset)) return [...DELUXE_CONTROL_HANDLING_COLUMNS];
   const top = dueltrack ? MAX_CONTROL_HANDLING : MAX_CLASSIC_CONTROL_HANDLING;
   return Array.from({ length: top + 7 }, (_, index) => top - index);
 }
@@ -24,7 +36,8 @@ const CONTROL = [
   [6,2,3,4,5,6], [6,2,3,4,6], [6,3,4,5,6]
 ];
 
-export function controlTarget(speed, handling) {
+export function controlTarget(speed, handling, { ruleset = CLASSIC_RULESET } = {}) {
+  if (isDeluxeRuleset(ruleset)) return deluxeControlTarget(speed, handling);
   finite(speed, "Speed", { min: -300, max: 300 });
   finite(handling, "Handling", { min: -6, integer: true });
   if (speed === 0) return 0;
@@ -32,36 +45,50 @@ export function controlTarget(speed, handling) {
   return handling > first ? 0 : thresholds[first - handling] ?? 7;
 }
 
-export function crashModifier(speed) {
+export function crashModifier(speed, { ruleset = CLASSIC_RULESET } = {}) {
+  if (isDeluxeRuleset(ruleset)) return deluxeCrashModifier(speed);
   finite(speed, "Speed", { min: -300, max: 300 });
   const value = Math.abs(speed);
   return value <= 40 ? Math.max(-3, Math.ceil(value / 10) - 4) : Math.ceil((value - 30) / 30);
 }
 
-export function controlRequirement({speed,handling,difficulty}) {
+export function controlRequirement({ speed, handling, difficulty, ruleset = CLASSIC_RULESET }) {
+  if (isDeluxeRuleset(ruleset)) return deluxeControlRequirement({ speed, handling, difficulty });
   finite(handling, "Handling", { min: -6, integer: true });
   finite(difficulty, "Difficulty", { min: 0, integer: true });
   const status = Math.max(-6, handling - difficulty);
   const target = difficulty === 0 ? 0 : controlTarget(speed, status);
   return {handling:status,target,crashModifier:crashModifier(speed)};
 }
-export function controlCheck({ speed, handling, difficulty, roll }) {
+export function controlCheck({ speed, handling, difficulty, roll, ruleset = CLASSIC_RULESET }) {
+  if (isDeluxeRuleset(ruleset)) return deluxeControlCheck({ speed, handling, difficulty, roll });
   const requirement=controlRequirement({speed,handling,difficulty}),{target}=requirement;
   if (target > 0 && target < 7) die(roll);
   return {...requirement,success:target===0||target<7&&roll>=target};
 }
 
-export function reflexBonus(roll, skill = 0) {
+export function reflexBonus(roll, skill = 0, { ruleset = CLASSIC_RULESET, stunned = false } = {}) {
   die(roll); finite(skill, "Driving skill", { integer: true });
+  if (isDeluxeRuleset(ruleset) && stunned) return 0;
   return roll + skill >= 6 ? 2 : roll + skill === 5 ? 1 : 0;
 }
 
-export function reflexResult(roll, modifier = 0) {
-  const handlingBonus=reflexBonus(roll,modifier);
+export function reflexResult(roll, modifier = 0, { ruleset = CLASSIC_RULESET, stunned = false } = {}) {
+  const handlingBonus=reflexBonus(roll,modifier,{ruleset,stunned});
   return {die:roll,modifier,total:roll+modifier,handlingBonus};
 }
 
-export function recoverHandling({ handling, handlingClass, skill = 0, reflex = 0 }) {
+export function startingHandlingClass(handlingClass, reflex = 0, { ruleset = CLASSIC_RULESET, stunned = false } = {}) {
+  finite(handlingClass, "Handling class", { integer: true });
+  finite(reflex, "Reflex bonus", { integer: true });
+  if (isDeluxeRuleset(ruleset)) return clampedStartingHC(handlingClass, stunned ? 0 : reflex);
+  return handlingClass + reflex;
+}
+
+export function recoverHandling({ handling, handlingClass, skill = 0, reflex = 0, stunned = false, ruleset = CLASSIC_RULESET }) {
+  if (isDeluxeRuleset(ruleset)) {
+    return deluxeRecoverHandling({ handling, handlingClass, skill, reflex: stunned ? 0 : reflex });
+  }
   [handling, handlingClass, skill, reflex].forEach(value => finite(value, "Handling value", { integer: true }));
   return Math.max(-6,Math.min(handlingClass + reflex, handling + Math.max(1, handlingClass + skill)));
 }
@@ -96,7 +123,10 @@ export function isPlainSkid(crash) {return crash.kind==="skid"&&!crash.fishtail;
 export const LOST_DRIVER_CRASH_MODIFIER=4;
 export const LOST_DRIVER_DIFFICULTY=3;
 
-export function crashResult({ table = 1, dice, speed, difficulty, skill = 0,modifier = 0 }) {
+export function crashResult({ table = 1, dice, speed, difficulty, skill = 0, modifier = 0, maneuver = null, cycle = false, ruleset = CLASSIC_RULESET }) {
+  if (isDeluxeRuleset(ruleset)) {
+    return deluxeCrashResult({ table, dice, speed, modifier, maneuver, cycle });
+  }
   finite(table, "Crash table", { min: 1, max: 3, integer: true });
   finite(dice, "Crash roll", { min: 2, max: 12, integer: true });
   finite(difficulty, "Difficulty", { min: 0, integer: true }); finite(skill, "Skill", { integer: true });

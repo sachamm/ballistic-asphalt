@@ -4,9 +4,11 @@ import {phaseStamp} from "./hazards.mjs";
 import {conscious,personalImpairment} from "./personal-effects.mjs";
 import {choice,finite} from "./validation.mjs";
 import {carryingObstacle} from "./obstacle-carrying.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
 
 export const MAX_STAIR_SQUARES_PER_TURN = 5;
 export const ROOF_HATCH_EXIT_PHASES = 5;
+export const roofHatchExitPhases = (ruleset = CLASSIC_RULESET) => phasesPerTurn(ruleset);
 export const STAIR_DIRECTIONS = ["up", "down"];
 export const STAIR_DESTINATION_KINDS = ["floor", "roofHatch"];
 
@@ -24,19 +26,19 @@ export function stairPhases(system) {
   return Array.from({length: count}, (_, index) => index + 1);
 }
 
-export function stairsBlockingFloor(data, state = null) {
+export function stairsBlockingFloor(data, state = null, {ruleset = state?.rules?.ruleset ?? CLASSIC_RULESET} = {}) {
   const stairs = data?.stairs;
   if (!stairs?.active) return false;
   if (stairs.status === "arrived") {
     return state ? state.turn < stairs.resumeFloorTurn : true;
   }
   if (stairs.status === "exitingHatch") {
-    return state ? phaseStamp(state) < stairs.hatchExitUntil : true;
+    return state ? phaseStamp(state, ruleset) < stairs.hatchExitUntil : true;
   }
   return true;
 }
 
-export function enterStairs(system, {fromFloor, toFloor, squares, direction = "up", destinationKind = "floor"} = {}, state) {
+export function enterStairs(system, {fromFloor, toFloor, squares, direction = "up", destinationKind = "floor"} = {}, state, {ruleset = state?.rules?.ruleset ?? CLASSIC_RULESET} = {}) {
   choice(direction, STAIR_DIRECTIONS, "stair direction");
   choice(destinationKind, STAIR_DESTINATION_KINDS, "stair destination");
   finite(squares, "Stair squares", {min: 1, integer: true});
@@ -52,9 +54,9 @@ export function enterStairs(system, {fromFloor, toFloor, squares, direction = "u
   if (system.personalOperation?.encounter) throw new Error("Finish the pending personal equipment action first.");
   if (personalImpairment(system).crawlOnly) throw new Error("Irritant exposure permits only crawling or remaining still.");
   const data = system.pedestrian ?? {};
-  if (stairsBlockingFloor(data, state)) throw new Error("Finish the current stair traversal before entering another stairway.");
+  if (stairsBlockingFloor(data, state, {ruleset})) throw new Error("Finish the current stair traversal before entering another stairway.");
   if (isResting(data)) throw new Error("Finish the required rest before using stairs.");
-  if (data.standingUntil > phaseStamp(state)) throw new Error("Finish standing up before using stairs.");
+  if (data.standingUntil > phaseStamp(state, ruleset)) throw new Error("Finish standing up before using stairs.");
   if (data.prone) throw new Error("Stand up before using stairs.");
   if (data.pace === "sprint") throw new Error("Sprinting cannot be used on stairs.");
   return {
@@ -80,12 +82,12 @@ export function enterStairs(system, {fromFloor, toFloor, squares, direction = "u
   };
 }
 
-export function stairStepAllowance(system, state) {
+export function stairStepAllowance(system, state, {ruleset = state?.rules?.ruleset ?? CLASSIC_RULESET} = {}) {
   const data = system.pedestrian ?? {};
   const stairs = data.stairs;
   if (!stairs?.active || stairs.status !== "traversing") return 0;
   if (!conscious(system) || system.onFoot === false || system.personalOperation?.encounter || system.boarding?.encounter) return 0;
-  if (personalImpairment(system).crawlOnly || isResting(data) || data.prone || data.standingUntil > phaseStamp(state)) return 0;
+  if (personalImpairment(system).crawlOnly || isResting(data) || data.prone || data.standingUntil > phaseStamp(state, ruleset)) return 0;
   if (data.pace === "sprint") return 0;
   if (system.lastFired === `${state.id}:${state.turn}`) return 0;
   if (state.turn < stairs.startTurn) return 0;
@@ -94,7 +96,7 @@ export function stairStepAllowance(system, state) {
   return stairPhases(system).includes(state.phase) ? 1 : 0;
 }
 
-export function advanceStairStep(system, state) {
+export function advanceStairStep(system, state, {ruleset = state?.rules?.ruleset ?? CLASSIC_RULESET} = {}) {
   if (!conscious(system)) throw new Error("This character cannot act.");
   if (system.onFoot === false) throw new Error("Only on-foot pedestrians can use stairs.");
   if (system.boarding?.encounter) throw new Error("Finish the pending door or boarding action first.");
@@ -104,7 +106,7 @@ export function advanceStairStep(system, state) {
   const stairs = data.stairs;
   if (!stairs?.active || stairs.status !== "traversing") throw new Error("Enter a stairway before advancing stair squares.");
   if (isResting(data)) throw new Error("Finish the required rest before moving on stairs.");
-  if (data.standingUntil > phaseStamp(state)) throw new Error("Finish standing up before moving on stairs.");
+  if (data.standingUntil > phaseStamp(state, ruleset)) throw new Error("Finish standing up before moving on stairs.");
   if (data.prone) throw new Error("Stand up before moving on stairs.");
   if (data.pace === "sprint") throw new Error("Sprinting cannot be used on stairs.");
   if (system.lastFired === `${state.id}:${state.turn}`) throw new Error("Movement resumes next turn after firing.");
@@ -126,7 +128,7 @@ export function advanceStairStep(system, state) {
   return {...data, pace: "stationary", stairs: nextStairs};
 }
 
-export function exitRoofHatch(system, state) {
+export function exitRoofHatch(system, state, {ruleset = state?.rules?.ruleset ?? CLASSIC_RULESET} = {}) {
   if (!conscious(system)) throw new Error("This character cannot act.");
   if (system.onFoot === false) throw new Error("Only on-foot pedestrians can exit a roof hatch.");
   if (system.boarding?.encounter) throw new Error("Finish the pending door or boarding action first.");
@@ -136,7 +138,7 @@ export function exitRoofHatch(system, state) {
   const stairs = data.stairs;
   if (!stairs?.active || stairs.status !== "roofHatch") throw new Error("Reach a roof hatch square before exiting it.");
   if (isResting(data)) throw new Error("Finish the required rest before exiting a roof hatch.");
-  if (data.standingUntil > phaseStamp(state)) throw new Error("Finish standing up before exiting a roof hatch.");
+  if (data.standingUntil > phaseStamp(state, ruleset)) throw new Error("Finish standing up before exiting a roof hatch.");
   if (data.prone) throw new Error("Stand up before exiting a roof hatch.");
   if (system.lastFired === `${state.id}:${state.turn}`) throw new Error("Movement resumes next turn after firing.");
   return {
@@ -145,24 +147,24 @@ export function exitRoofHatch(system, state) {
     stairs: {
       ...stairs,
       status: "exitingHatch",
-      hatchExitUntil: phaseStamp(state) + ROOF_HATCH_EXIT_PHASES
+      hatchExitUntil: phaseStamp(state, ruleset) + roofHatchExitPhases(ruleset)
     }
   };
 }
 
-export function settleStairs(data, state) {
+export function settleStairs(data, state, {ruleset = state?.rules?.ruleset ?? CLASSIC_RULESET} = {}) {
   const stairs = data?.stairs;
   if (!stairs?.active) return data;
   if (stairs.status === "arrived" && state.turn >= stairs.resumeFloorTurn) {
     return {...data, stairs: {...stairs, active: false, status: "complete"}};
   }
-  if (stairs.status === "exitingHatch" && phaseStamp(state) >= stairs.hatchExitUntil) {
+  if (stairs.status === "exitingHatch" && phaseStamp(state, ruleset) >= stairs.hatchExitUntil) {
     return {...data, stairs: {...stairs, active: false, status: "complete"}};
   }
   return data;
 }
 
-export function stairSchedule(system, {squares, enteredTurn = 1, destinationKind = "floor"} = {}) {
+export function stairSchedule(system, {squares, enteredTurn = 1, destinationKind = "floor", ruleset = CLASSIC_RULESET} = {}) {
   finite(squares, "Stair squares", {min: 1, integer: true});
   finite(enteredTurn, "Entered turn", {min: 1, integer: true});
   choice(destinationKind, STAIR_DESTINATION_KINDS, "stair destination");
@@ -185,6 +187,6 @@ export function stairSchedule(system, {squares, enteredTurn = 1, destinationKind
     steps,
     arrivedTurn,
     resumeFloorTurn: destinationKind === "floor" ? arrivedTurn + 1 : null,
-    hatchExitPhases: destinationKind === "roofHatch" ? ROOF_HATCH_EXIT_PHASES : 0
+    hatchExitPhases: destinationKind === "roofHatch" ? roofHatchExitPhases(ruleset) : 0
   };
 }
