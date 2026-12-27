@@ -4178,7 +4178,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");
     const lead=await fromUuid(actorUuid);
     if(action==="roadFork")return roadForkCommand(lead,payload,{roll});
-    return dropPursuitDebris(lead,payload,state,{counter:encounterCounter,tokenPose});
+    return dropPursuitDebris(lead,payload,state,{counter:record=>tokenFor(record,payload.tokenUuid,user),tokenPose});
   }
   if(action==="start") return startEncounter(user);
   if(action==="practice")return createPractice(user,payload);

@@ -16752,6 +16752,7 @@ than 6 inches to it is dropped again.
 - *Ours:* the page does not name exactly 90 degrees; it takes the straighter road.
 - *Ours:* the counters fall around a point ahead of the car, 9 inches from its front unless the GM changes it, with the
   spread Sacha chose for an exploding car (December 24, 2026). The 6 inches run from counter edge to counter edge.
+  One that lands behind the car's front is dropped again as well.
   Drops off the scene or on another counter are made again, up to 25 times each.
 
 **Not built here.** The stock scenarios of p. 62 are the publisher's own text and are not copied.

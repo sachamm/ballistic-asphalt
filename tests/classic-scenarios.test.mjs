@@ -9,7 +9,7 @@ import {counterGap} from "../module/rules/explosion-blast.mjs";
 import {catchAllRoll} from "../module/rules/characters.mjs";
 import {execute,encounter,phaseKey} from "../module/services/gameplay.mjs";
 import {raceView} from "../module/services/race-laps.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,RegionDocument,Collection,documents} from "./support/gameplay-fixture.mjs";
 
 beforeEach(resetGameplay);
 const ID="ballistic-asphalt";
@@ -129,6 +129,11 @@ test("pursuit debris lands ahead of the lead car and never closer than 6 inches"
     assert.equal(placed.length,6);
     for(const pose of placed)if(pose)assert.ok(counterGap(lead,{pose,length:0.5,width:0.25})>=PURSUIT_CLEARANCE-1e-9);
   }
+  // A first drop 18 inches back from the aim point is past the car and clear of it by over 6, but it is behind the
+  // car, so it is made again: the next draw, near the aim point, is the one kept.
+  const back=1-Math.exp(-18),draws=[back,0,0.5,0];let calls=0;const near=seeded(5);
+  const {placed:[first]}=pursuitScatter({lead,uniform:()=>calls<4?draws[calls++]:near()});
+  assert.equal(calls,4);assert.ok(first.y<39.5,`kept at ${first.y}`);
   assert.throws(()=>pursuitScatter({lead,ahead:5,uniform:Math.random}),RangeError);
   // With no room on the board none is placed, and the scatter still ends.
   assert.deepEqual(pursuitScatter({lead,bounds:{x:0,y:39,width:40,height:4},uniform:seeded()}).placed,[null,null,null,null,null,null]);
@@ -153,6 +158,20 @@ test("in play the GM drops six debris Regions ahead of the lead car, the way it 
   await command("pursuitDebris",a,{ahead:PURSUIT_AHEAD});
   assert.equal(debris().length,12);
   assert.ok(Math.min(...debris().slice(6).flatMap(region=>region.toObject().shapes[0].points.filter((_,i)=>i%2===1)))>2100);
+});
+
+test("the debris falls ahead of the counter on the encounter's scene, never on another scene",async()=>{
+  const a=await chase(),here=scene.tokens[0],there=token(a,400,400,0);CONFIG.Dice={randomUniform:seeded(3)};
+  const other={id:"other",name:"Elsewhere",grid:scene.grid,tokens:new Collection(),drawings:new Collection(),regions:new Collection(),levels:scene.levels,createEmbeddedDocuments:async()=>assert.fail("nothing is dropped on another scene")};
+  scene.tokens.splice(scene.tokens.indexOf(there),1);other.tokens.push(there);there.parent=other;
+  game.scenes={contents:[scene,other],get:id=>[scene,other].find(entry=>entry.id===id)};
+  await command("pursuitDebris",a,{ahead:PURSUIT_AHEAD});
+  assert.equal(debris().length,6);
+  // Named, or left as its only counter, the one elsewhere is refused.
+  await assert.rejects(command("pursuitDebris",a,{ahead:PURSUIT_AHEAD,tokenUuid:there.uuid}),/running on another scene/);
+  scene.tokens.splice(scene.tokens.indexOf(here),1);documents.delete(here.uuid);
+  await assert.rejects(command("pursuitDebris",a,{ahead:PURSUIT_AHEAD}),/running on another scene/);
+  assert.equal(debris().length,6);
 });
 
 test("only the GM runs the chase, and a Region that was not saved is reported",async()=>{
