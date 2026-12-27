@@ -443,3 +443,11 @@ test("a double breach by ram counts toward collapse, stopping at new rubble",asy
   assert.deepEqual(terrainOf(store),{kind:"rubble"});
   assert.equal(car.system.speed,0);
 });
+
+test("a ram opens both sides of a shared wall",async()=>{
+  const {move}=await moving();
+  const room=()=>({kind:"fixedObstacle",wall:"heavy",dp:3,collapseAt:5,breaches:[],heightFeet:10});
+  const store=region("Store",room(),0,240,600,220),garage=region("Garage",room(),0,460,600,400);
+  await move();
+  for(const r of [store,garage])assert.equal(terrainOf(r).breaches[0]?.double,true);
+});

@@ -16,8 +16,8 @@ import {assertSupportedRecord} from "./rule-admission.mjs";
 import { controlRequirement,controlCheck, crashResult, LOST_DRIVER_DIFFICULTY,LOST_DRIVER_CRASH_MODIFIER, isPlainSkid, damageHazard, hazardRecord, hazardInPhase, recoverHandling, reflexResult } from "../rules/handling.mjs";
 import { movementPreview, counterCorners, counterPoint, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
 import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
-import {openingHit} from "../rules/structural-fire.mjs";
-import {structureAim,openingCover,missedStructure,resolveMiss,applyStructuralFire,sharedImpacts} from "./structural-fire.mjs";
+import {openingHit,structureModifiers} from "../rules/structural-fire.mjs";
+import {structureAim,openingCover,structureBeyond,resolveMiss,applyStructuralFire,sharedImpacts} from "./structural-fire.mjs";
 import {levelWith,planNextTarget,requireBuildingScenario} from "./missed-shots.mjs";
 import { flareRecord, flareBurning, flareCenter, FLARE_RADIUS, areaLightShell, areaLightRecord } from "../rules/flares.mjs";
 import { flameSmoke, makesFlameSmoke } from "../rules/flame-smoke.mjs";
@@ -4205,9 +4205,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   if(action==="changeTripod")return changeTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="reloadTripod")return reloadTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
-  if(action==="fireTripod")return fireTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,burstHits,encounter,layFlameSmoke,occupants});
+  if(action==="fireTripod")return fireTripod(actor,payload,encounter(),user,{structuralDeps,tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,burstHits,encounter,layFlameSmoke,occupants});
   if(action==="reloadPersonal")return beginPersonalReload(actor,payload,encounter(),user,{assertMovementComplete,tokenPose});
-  if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,encounter,occupants,burstHits,layFlameSmoke});
+  if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{structuralDeps,tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,encounter,occupants,burstHits,layFlameSmoke});
   if(action==="personalFlare")return personalFlare(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,rejectionText});
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter,occupants});
   if(action==="pairIgnition")return pairIgnition(actor,payload,current,user);
@@ -5924,8 +5924,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const slope=slopeFace?slopeModifier({sloped:Boolean(target.actor.system.design.sloped),targetType:payload.targetType??"body",facingArmor:(slopeFace.value??0)+(slopeFace.metal??0)}):0;
   const sizeMod=ground||pedestrian||roofTarget||targetingBedBox?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body"});
   const modifiers=attackModifiers({range:distance,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:firingManeuver(data,local.maneuver),hazard:hazardInPhase(local),sustained:automatic?0:sustained,sustainedMax:sustainedLimit(data),target:pedestrian?"pedestrian":turretSidecar?"turret":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+guidanceModifier(actor.system)+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+paintPenalty(local,state.turn)+(data.kind==="projectedSpikes"&&!ground?-4:0)+(groundFieldOf(data)&&!ground?FIELD_GUN_VEHICLE_PENALTY:0)+slope+seaStateFireModifier(actor,state)});
-  if(object?.aim==="building"){modifiers.location=10;modifiers.stationaryTarget=0;}
-  if(object?.aim==="lamppost")modifiers.location=-6;
+  structureModifiers(modifiers,object?.aim);
   if(turretSidecar)modifiers.location=-3;
   if(vegetation?.rangeModifier!==null&&vegetation?.rangeModifier!==undefined)modifiers.range=vegetation.rangeModifier;
   // Point-blank range gives a mine thrower no bonus (Compendium 1990 p. 77).
@@ -5999,10 +5998,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   let carry=payload.carryMiss&&!automatic&&!guidance&&passed===null?planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}):null;
   let missPlan=null;
   if(carry&&!ground&&!guidedRocket(data)&&!softOnly(data)&&!trainingRound(data)&&!data.targetingLaser) {
-    const plan=missedStructure(source,target,firingRay,range,data.maxRange??Infinity,scale);
-    if(plan&&(plan.kind==="vertical"||plan.wall&&(!carry.target||plan.wall.distance<carry.range))) {
-      missPlan=plan;carry=null;
-    }
+    missPlan=structureBeyond(source,{target,ray:firingRay,range},carry,data.maxRange??Infinity,scale);
+    if(missPlan)carry=null;
   }
   const beamPath=energy&&!ground&&guidingLaser(data)?{
     from:{x:muzzle.x,y:muzzle.y,z:firerHeight},to:{x:impact.x,y:impact.y,z:aimedHeight},infrared:!!data.infrared
@@ -6245,7 +6242,7 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false,
       penetrating=split.person;
     }
     if(shot.object?.aim==="building")structures.push({wall:shot.object,amount:rolledAmount});
-    const baseAmount=pedestrian?(penetrating>0?onFootDamage(Math.max(1,penetrating),data):0):rolledAmount;
+    const baseAmount=pedestrian?(!shot.opening||penetrating>0?onFootDamage(Math.max(1,penetrating),data):0):rolledAmount;
     const amount=data.personal&&!pedestrian&&tire===undefined&&data.vehicleEffect==="half"?Math.floor(baseAmount/2):baseAmount;
     let hitSidecar=targetingSidecar;
     if(sidecarSplit) {

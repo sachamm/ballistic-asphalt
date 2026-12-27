@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Plan with plain Region data. Only open a wall after the firing action saves.
+import {finite,choice} from "../rules/validation.mjs";
+import {hitTargetingObstacle} from "./automatic-targeting.mjs";
 import {firstWall,shotPoint,buildingMiss} from "../rules/structural-fire.mjs";
 import {sceneTerrainRegions,regionOutlinePoints,regionElevationIncludes} from "../rules/terrain-scene.mjs";
 import {pointInPolygon} from "../rules/terrain.mjs";
@@ -14,7 +16,7 @@ import {lowestPoint} from "./climb-height.mjs";
 import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
 
-function sections(scene,scale,token,elevation=null) {
+function sections(scene,scale,token,elevation=null,intact=false) {
   const sources=terrainRegionSources(scene,elevation===null?token:null).filter(s=>{
     if(!s.terrain?.collapseAt)return false;
     if(elevation===null)return true;
@@ -24,6 +26,7 @@ function sections(scene,scale,token,elevation=null) {
     if(!levels?.size)return true;
     return [...levels].some(id=>regionElevationIncludes(scene.levels?.get(id)?.elevation,elevation));
   });
+  if(intact)for(const entry of sources)entry.terrain={...entry.terrain,breaches:[]};
   return sceneTerrainRegions(sources,scale).regions;
 }
 
@@ -35,7 +38,23 @@ function wallRecord(scene,hit) {
 const rayTo=(origin,at)=>({...origin,rotation:targetBearing({...origin,rotation:0},at)});
 const length=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
+// The X/Y for a window throw lies just inside an existing gap. Reconstruct
+// the intact outline only to find the foot of that opening on a miss.
+export function windowBase(token,origin,target,scale,height) {
+  const scene=token.parent,ray=rayTo(origin,target),range=length(origin,target);
+  const buildings=terrainRegionSources(scene,token).filter(s=>s.terrain?.collapseAt&&!scene.regions.get(s.id).hidden);
+  const intact=buildings.map(s=>({...s,terrain:{...s.terrain,breaches:[]}}));
+  const hit=firstWall(sceneTerrainRegions(intact,scale).regions,ray,0,range);
+  if(!hit||range-hit.distance>0.375||firstWall(sceneTerrainRegions(buildings,scale).regions,ray,0,range))
+    throw new Error("Aim just inside a building opening for a window throw.");
+  const region=scene.regions.get(hit.section.id),span=collapseSpan(scene,region,hit.section);
+  if(span&&(height<span.low||height>=span.high))throw new Error("The window height must be within the building.");
+  return {point:shotPoint(ray,Math.max(0,hit.distance-1e-5)),elevation:span?.low??0};
+}
+
 export function structureAim(source,muzzle,at,kind,scale) {
+  finite(at.x,"Aim X",{min:0});finite(at.y,"Aim Y",{min:0});
+  choice(kind,["building","lamppost"],"structure");
   const scene=source.parent,ray=rayTo(muzzle,at);
   if(kind==="lamppost") {
     const posts=sceneTerrainRegions(terrainRegionSources(scene,source),scale).regions.filter(r=>
@@ -56,7 +75,7 @@ export function structureAim(source,muzzle,at,kind,scale) {
 export function openingCover(source,target,muzzle,at,scale) {
   if(target?.actor?.type!=="driver"||target.actor.system.pedestrian?.cover!=="peeking")return null;
   const ray=rayTo(muzzle,at),distance=length(muzzle,at);
-  const hit=firstWall(sections(source.parent,scale,target),ray,0,distance);
+  const hit=firstWall(sections(source.parent,scale,target,null,true),ray,0,distance);
   if(!hit||distance-hit.distance>0.375+1e-7)return null;
   return {...wallRecord(source.parent,hit),point:shotPoint(ray,Math.max(0,hit.distance-1e-5))};
 }
@@ -85,11 +104,16 @@ export function missedStructure(source,target,ray,range,maxRange,scale) {
   return {kind:"vertical",outcomes};
 }
 
+export function structureBeyond(source,shot,carry,maxRange,scale) {
+  const plan=missedStructure(source,shot.target,shot.ray,shot.range,maxRange,scale);
+  return plan&&(plan.kind==="vertical"||plan.wall&&(!carry?.target||plan.wall.distance<carry.range))?plan:null;
+}
+
 export async function resolveMiss(plan,roll,formula) {
   const die=plan.kind==="vertical"?(await roll("1d6")).total:null;
   const miss=die?plan.outcomes[die-1]:plan;
   const note=miss.kind==="down"?"overshoot "+miss.inches+' in, at ('+miss.point.x.toFixed(2)+", "+miss.point.y.toFixed(2)+")":
-    miss.kind==="clear"?"clear of the building":miss.kind==="up"?miss.stories+" stories higher ("+miss.elevation+" ft)":"straight on";
+    miss.kind==="clear"?"clear of the building":miss.kind==="up"?miss.stories+(miss.stories===1?" story":" stories")+" higher ("+miss.elevation+" ft)":"straight on";
   const amount=miss.wall?(await roll(formula)).total:0;
   return {wall:miss.wall,amount,note:"Miss "+(die?"die "+die+", ":"")+note+(miss.wall?", wall damage "+amount:"")};
 }
@@ -143,6 +167,10 @@ export async function applyStructuralFire(source,effects,hits,deps) {
   for(const {wall,amount,note,shared=false,through=false} of effects) {
     if(note)notes.push(note);
     if(!wall)continue;
+    if(wall.aim==="lamppost") {
+      if(amount>0)notes.push(await hitTargetingObstacle({scene,object:wall,damage:amount}));
+      continue;
+    }
     if(!shared&&amount<wall.dp){notes.push("Wall holds against "+amount);continue;}
     try {
       const others=shared?[]:sharedImpacts(scene,source,scale,wall.id,wall.run,wall.impact);

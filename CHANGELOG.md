@@ -2,6 +2,10 @@
 
 ## 0.2.0-alpha.1 — first public alpha
 
+- Aim at building walls or lampposts, shoot at someone leaning out, and
+  resolve missed shots by story. Shared walls open on both sides. Collapse
+  reaches upper floors and loose objects. Blast reach counts elevation (#37).
+
 - Hand throws count height up and down. A ground burst can use a selected
   vehicle's speed. If a counter crosses an arc boundary, the defender gets
   the better movement modifier (#37).

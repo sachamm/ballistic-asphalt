@@ -3,6 +3,11 @@
 import {die,finite} from "./validation.mjs";
 import {rayIntersection} from "./geometry.mjs";
 
+export function structureModifiers(modifiers,kind) {
+  if(kind==="building"){modifiers.location=10;modifiers.stationaryTarget=0;}
+  if(kind==="lamppost")modifiers.location=-6;
+}
+
 export function openingHit(damage,dp,margin) {
   finite(damage,"Damage",{min:0});
   finite(dp,"Wall DP",{min:1});

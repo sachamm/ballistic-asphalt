@@ -165,3 +165,11 @@ test("pickup checks the landing elevation and the next throw sets its own destin
   await phases(5);
   assert.equal(saved.grenades[0].elevation,0);
 });
+
+test("a grenade landing 45 feet up misses a walker directly below",async()=>{
+  const {b,grenade}=await liveGrenade(undefined,45);
+  assert.equal(grenade.elevation,45);
+  await phases(grenade.detonatesAt-now()+1);
+  assert.equal(b.system.health.value,3);
+  assert.equal(saved.pending.some(hit=>hit.actorUuid===b.uuid),false);
+});

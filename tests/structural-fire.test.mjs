@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {resetGameplay,driver,vehicle,token,scene,RegionDocument,mergePath,command,saved,gun,phases} from "./support/gameplay-fixture.mjs";
+import {openingHit,buildingMiss} from "../module/rules/structural-fire.mjs";
+
+beforeEach(()=>{resetGameplay();canvas.scene=scene;});
+const ID="ballistic-asphalt";
+const terrain=r=>r.source.flags[ID].terrain;
+function box(x,y,width,height,dp=3,collapseAt=4,heightFeet=10) {
+  const region=new RegionDocument();
+  Object.assign(region,{documentName:"Region",name:"Shed"});
+  Object.assign(region.source,{name:region.name,shapes:[{type:"rectangle",x,y,width,height}],
+    flags:{[ID]:{terrain:{kind:"fixedObstacle",heightFeet,dp,...(collapseAt?{wall:"heavy",collapseAt,breaches:[]}:{})}}}});
+  region.update=async patch=>{for(const [path,value] of Object.entries(patch))mergePath(region.source,path,value);return region;};
+  scene.regions.push(region);return region;
+}
+
+async function setup(extra=()=>{}){
+  const p=driver("Firer"),a=vehicle("Car",p);
+  game.actors.push(p,a);const source=token(a,400,1200,0),w=await gun(a);
+  await extra(source);
+  await command("setBuildingScenario",null,{enabled:true});
+  await command("start");
+  return (args={})=>command("attack",a,{tokenUuid:source.uuid,person:p.id,itemId:w.id,targetType:"ground",structure:"building",groundX:4.25,groundY:9,...args});
+}
+
+test("wall DP protects the opening until the margin reaches two",()=>{
+  assert.deepEqual(openingHit(10,6,1),{wall:10,person:4});
+  assert.deepEqual(openingHit(10,12,0),{wall:10,person:0});
+  assert.deepEqual(openingHit(10,12,2),{wall:10,person:10});
+  assert.deepEqual([1,2,3,4,5,6].map(d=>buildingMiss(0,10,d).elevation),[20,20,30,30,undefined,undefined]);
+});
+
+test("a building includes the stationary bonus and shares the struck wall with the neighboring Region",async()=>{
+  const near=box(300,800,250,200,8),other=box(300,1000,250,400,3),fire=await setup();
+  const report=await fire();
+  assert.match(report,/"location":10/);assert.match(report,/"stationaryTarget":0/);
+  assert.equal(terrain(other).breaches[0].run,0);
+  assert.equal(terrain(near).breaches[0].run,2);
+});
+
+test("a smaller hit leaves the wall untouched",async()=>{
+  const r=box(300,800,250,200,4),fire=await setup();
+  assert.match(await fire(),/Wall holds/);assert.equal(terrain(r).breaches.length,0);
+});
+
+test("a lamppost uses the fixed obstacle's DP and the small target penalty",async()=>{
+  const r=box(410,880,30,45,8,null),fire=await setup();
+  const report=await fire({structure:"lamppost",modifier:10});
+  assert.match(report,/"location":-6/);assert.equal(terrain(r).dp,5);
+});
+
+test("a horizontal miss hits an intervening building",async()=>{
+  const r=box(300,400,250,200);
+  const walker=driver("Walker");walker.system.pedestrian={pace:"stationary"};game.actors.push(walker);
+  const target=token(walker,400,800,0),fire=await setup();
+  const report=await fire({targetType:"body",targetUuid:target.uuid,carryMiss:true,modifier:-20});
+  assert.match(report,/wall damage 3/);assert.equal(terrain(r).breaches.length,1);
+});
+
+test("a collapse reaches loose DP-rated equipment and a second story, but spares the roof",async()=>{
+  const r=box(300,800,250,200,1,1,20),gear=box(390,820,30,30,7,null);
+  const upper=driver("Upstairs"),roof=driver("Roof");
+  for(const person of [upper,roof])person.system.pedestrian={pace:"stationary"};
+  game.actors.push(upper,roof);
+  token(upper,435,810,0).elevation=10;token(roof,440,820,0).elevation=20;
+  const fire=await setup(),report=await fire();
+  assert.match(report,/collapsed/);assert.equal(terrain(r).kind,"rubble");
+  assert.equal(terrain(gear).dp,4);
+  assert.deepEqual(saved.pending.map(hit=>hit.actorUuid),[upper.uuid]);
+});
+
+async function inOpening({dp=2,elevation=0}={}){
+  const r=box(300,800,250,200,dp,4,40);
+  const person=driver("Leaning");person.system.pedestrian={pace:"stationary",cover:"peeking"};game.actors.push(person);
+  const target=Object.assign(token(person,412,975,0),{width:0.25,height:0.25,elevation});
+  const fire=await setup();
+  return {r,person,shoot:modifier=>fire({targetType:"body",targetUuid:target.uuid,modifier,carryMiss:true})};
+}
+
+test("a pedestrian leaning into an opening gets wall protection until a hit beats the target by two",async()=>{
+  for(const [dp,modifier,amount,breaches] of [[2,5,1,1],[4,5,0,0],[4,7,3,0],[2,7,3,1]]){
+    resetGameplay();canvas.scene=scene;
+    const {shoot,r}=await inOpening({dp}),report=await shoot(modifier);
+    assert.equal(saved.pending[0]?.amount??0,amount,report);
+    assert.equal(terrain(r).breaches.length,breaches,report);
+  }
+});
+
+test("an upward miss hits a wall two stories higher if it extends that high",async()=>{
+  const {r,shoot}=await inOpening({elevation:10});
+  const report=await shoot(-20);
+  assert.match(report,/2 stories higher .*30 ft/);
+  assert.equal(terrain(r).breaches.length,1,report);
+  assert.deepEqual(saved.pending,[]);
+});
+
+for(const tripod of [false,true])for(const aim of ["building","lamppost","opening","miss"])test((tripod?"tripod":"hand weapon")+" against "+aim,async()=>{
+  const r=box(300,800,250,200,aim==="lamppost"?8:2,aim==="lamppost"?null:4);
+  const p=driver("Firer");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,400,1200,0);
+  await command(tripod?"setupTripod":"setupPersonal",p,{preset:tripod?"gun":"antiVehicleRifle"});
+  const weapon=p.items.at(-1);
+  if(tripod)await command("changeTripod",p,{itemId:weapon.id,mode:"laidDown"});
+  let args;
+  if(aim==="opening"||aim==="miss"){
+    const person=driver("Walker");person.system.pedestrian={pace:"stationary",cover:aim==="opening"?"peeking":"open"};game.actors.push(person);
+    const t=Object.assign(token(person,412,aim==="opening"?975:1050,0),{width:0.25,height:0.25});
+    args={targetUuid:t.uuid,targetType:"body",carryMiss:true};
+  }else args={targetType:"ground",structure:aim,groundX:4.25,groundY:9};
+  await command("setBuildingScenario",null,{enabled:true});await command("start");
+  const report=await command(tripod?"fireTripod":"personalAttack",p,{itemId:weapon.id,modifier:aim==="miss"?-20:20,...args});
+  if(aim==="lamppost")assert.ok(terrain(r).dp<8,report);
+  else assert.equal(terrain(r).breaches.length,1,report);
+  if(aim==="opening")assert.ok(saved.pending.length,report);
+});
+
+test("a missed window throw falls at the base below the opening",async()=>{
+  const r=box(300,800,250,200,4,6,30);
+  const p=driver("Thrower");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,400,1200,0);
+  await command("setupPersonal",p,{preset:"smokeGrenade"});
+  const item=p.items.at(-1);
+  await command("setGrenadeTimer",p,{itemId:item.id,delay:3});
+  await command("start");
+  const toss=()=>command("throwGrenade",p,{itemId:item.id,x:4.25,y:9.9,targetOffset:20,windowThrow:true});
+  await assert.rejects(toss(),/opening/);
+  terrain(r).breaches.push({run:2,x:425,y:1000,width:25,angle:0});
+  await toss();await phases(5);
+  const g=saved.grenades[0];assert.equal(g.elevation,0);assert.match(g.landingReport,/base of the wall/);
+  assert.ok(Math.abs(g.position.y-10)<0.001);
+});

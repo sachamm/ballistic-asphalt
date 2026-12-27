@@ -282,7 +282,7 @@ const vehicleGroups = document => {
   return [...groups.slice(0, first), ...LONG_FACINGS.map(side => ({label: `BA.ArmorLong.${side}`, rows: armorRows(side)})), ...flatbedBox, ...groups.slice(first + FACINGS.length)];
 };
 // The aim list names a bus's back turret as its own choice; the command carries it as a turret and its place.
-const aimPart = (value,sheet) => ["building","lamppost"].includes(value)?{targetType:"ground",structure:value}:value==="convertible"
+const aimPart = (value,sheet) => ["building","lamppost"].includes(value)?{targetType:"ground",structure:value,...(sheet._input("personalTarget")===value&&sheet.document?.type==="driver"?{groundX:sheet._input("grenadeX",true),groundY:sheet._input("grenadeY",true)}:{})}:value==="convertible"
   ? {targetType:value,crewPosition:sheet._input("targetCrewPosition",true)}
   : value?.startsWith("sponson-") ? {targetType:"turret",turretPlace:value.slice(8)}
   : value === BACK_TURRET ? {targetType: "turret", turretPlace: BACK_TURRET} : {targetType: value};
@@ -571,7 +571,7 @@ function recordSheet(Base) {
         rechargePortableSearchlight: function(event,target) {return this._command("rechargePortableSearchlight",{itemId:target.dataset.itemId});},
         applyPersonalExposure: function() {return this._command("applyPersonalExposure",{kind:this._input("personalExposure"),cover:this._input("concussionCover")});},
         elapsePersonalEffects: function() {return this._command("elapsePersonalEffects",{seconds:this._input("personalEffectSeconds",true)});},
-        throwGrenade: function(event,target) {return this._command("throwGrenade",{itemId:target.dataset.itemId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),...(this._input("throwOffset",true)?{targetOffset:this._input("throwOffset",true)}:{}),modifier:this._input("grenadeModifier",true),firingSide:this._input("grenadeFiringSide")});},
+        throwGrenade: function(event,target) {return this._command("throwGrenade",{itemId:target.dataset.itemId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),...(this._checked("windowThrow")?{windowThrow:true}:{}),...(this._input("throwOffset",true)?{targetOffset:this._input("throwOffset",true)}:{}),modifier:this._input("grenadeModifier",true),firingSide:this._input("grenadeFiringSide")});},
         cutPlastique: function(event,target) {return this._command("cutPlastique",{itemId:target.dataset.itemId,pieces:Number(target.dataset.pieces)});},
         emplaceExplosive: function(event,target) {
           const targeted=game.user.targets.first()?.document?.actor;
@@ -600,8 +600,8 @@ function recordSheet(Base) {
         triggerPedestrianDischarger(event,target){return this._command("triggerPedestrianDischarger",{itemId:target.dataset.itemId});},
         loadPersonalGrenadeLauncher: function(event,target) {return this._command("loadPersonalGrenadeLauncher",{itemId:target.dataset.itemId,paid:target.dataset.paid==="true",rounds:this._launcherRounds(target.dataset.itemId)});},
         firePersonalGrenadeLauncher: function(event,target) {const fuse=target.dataset.fuse||undefined;return this._command("firePersonalGrenadeLauncher",{itemId:target.dataset.itemId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),modifier:this._input("grenadeModifier",true),firingSide:this._input("grenadeFiringSide"),fuse,...(fuse==="impact"?{}:{delay:this._input("grenadeDelay",true)})});},
-        pickUpGrenade: function(event,target) {return this._command("pickUpGrenade",{grenadeId:target.dataset.grenadeId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),...(this._input("throwOffset",true)?{targetOffset:this._input("throwOffset",true)}:{}),modifier:this._input("grenadeModifier",true)});},
-        throwOutGrenade: function(event,target) {return this._command("throwOutGrenade",{grenadeId:target.dataset.grenadeId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),...(this._input("throwOffset",true)?{targetOffset:this._input("throwOffset",true)}:{}),modifier:this._input("grenadeModifier",true),firingSide:this._input("grenadeFiringSide")});},
+        pickUpGrenade: function(event,target) {return this._command("pickUpGrenade",{grenadeId:target.dataset.grenadeId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),...(this._checked("windowThrow")?{windowThrow:true}:{}),...(this._input("throwOffset",true)?{targetOffset:this._input("throwOffset",true)}:{}),modifier:this._input("grenadeModifier",true)});},
+        throwOutGrenade: function(event,target) {return this._command("throwOutGrenade",{grenadeId:target.dataset.grenadeId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),...(this._checked("windowThrow")?{windowThrow:true}:{}),...(this._input("throwOffset",true)?{targetOffset:this._input("throwOffset",true)}:{}),modifier:this._input("grenadeModifier",true),firingSide:this._input("grenadeFiringSide")});},
         setGrenadeTimer: function(event,target) {return this._command("setGrenadeTimer",{itemId:target.dataset.itemId,delay:this._input("grenadeDelay",true)});},
         wearPersonalVision: function(event,target) {return this._command("wearPersonalVision",{itemId:target.dataset.itemId,mode:target.dataset.mode});},
         recordPersonalPaint: function() {return this._command("recordPersonalPaint");},
@@ -1980,6 +1980,10 @@ function recordSheet(Base) {
       // Both aiming menus share the same external targets. Populate them before
       // replaying a saved aim so a rerender can preserve the selection.
       for(const menu of this.element.querySelectorAll('select[data-input="targetType"],select[data-input="personalTarget"]')) {
+        const point=menu.dataset?.input==="personalTarget"?"grenade X/Y":"ground X/Y";
+        if(menu.options)for(const [value,label] of [["building","Building wall"],["lamppost","Lamppost"]]){
+          if(![...menu.options].some(option=>option.value===value))menu.add(new Option(label+" (use "+point+" inside)",value));
+        }
         if(menu.options)for(const [index,value] of FOIL_TARGETS.entries()) {
           if(![...menu.options].some(option=>option.value===value))menu.add(new Option("Airfoil "+(index+1)+" (-2)",value));
         }
@@ -2212,10 +2216,12 @@ function recordSheet(Base) {
     _moveInput() {const kind=this._input("maneuver");return movementInputPayload(kind,Object.fromEntries(movementNumberKeys(kind).map(key=>[key,this._input(key,true)])));}
     _boardingInput() {return {targetUuid:game.user.targets.first()?.document.uuid,side:this._input("boardingSide"),harness:this.element.querySelector('[data-input="boardingHarness"]').checked};}
     _usesSceneTarget(action,payload) {
+      if(action==="attack"&&payload.targetType==="ground")return Boolean(payload.burstReference);
+      if(["personalAttack","fireTripod"].includes(action)&&payload.structure)return false;
       if(action==="sendIgnition")return true;
       if(action==="tipBed")return this.document?.type==="driver";
       if(["meleeAttack","personalAttack","fireTripod","usePortableExtinguisher","collision","cycleBladePass","door","jettisonWindShell","board","disembark","changeDriver","pickUpCycle","walkCycle","jumpFromVehicle","startVehicle","stopVehicle"].includes(action))return true;
-      if(action!=="attack"||payload.targetType==="ground")return false;
+      if(action!=="attack")return false;
       const selected=this.document.items?.get(payload.itemId);
       // A dropped weapon has no target, and neither has an illumination shell (Compendium 1990 p. 77).
       const aimedAt=item=>!DROPPED_KINDS.includes(item?.system.kind)&&item?.system.areaLight!==true;
