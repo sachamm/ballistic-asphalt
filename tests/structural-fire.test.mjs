@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,token,scene,RegionDocument,mergePath,command,saved,gun,phases,roadDrawing} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,scene,RegionDocument,mergePath,command,saved,gun,phases,roadDrawing,mixedLinkCar} from "./support/gameplay-fixture.mjs";
 import {openingHit,buildingMiss} from "../module/rules/structural-fire.mjs";
 
 beforeEach(()=>{resetGameplay();canvas.scene=scene;});
@@ -45,10 +45,12 @@ test("a smaller hit leaves the wall untouched",async()=>{
   assert.match(await fire(),/Wall holds/);assert.equal(terrain(r).breaches.length,0);
 });
 
-test("a lamppost uses the fixed obstacle's DP and the small target penalty",async()=>{
-  const r=box(410,880,30,45,8,null),fire=await setup();
-  const report=await fire({structure:"lamppost",modifier:10});
-  assert.match(report,/"location":-6/);assert.equal(terrain(r).dp,5);
+test("linked vehicle guns both damage a lamppost at -6",async()=>{
+  const {link,weapons,a,p,source}=await mixedLinkCar("Guns",{guns:2});
+  link.system.linkMembers=weapons.map(w=>w.id);
+  const r=box(10,180,30,40,15,null);
+  const report=await command("attack",a,{itemId:link.id,person:p.id,tokenUuid:source.uuid,targetType:"ground",groundX:0.25,groundY:2,structure:"lamppost",modifier:10});
+  assert.match(report,/"location":-6/);assert.equal(terrain(r).dp,9);
 });
 
 test("a horizontal miss hits an intervening building",async()=>{
@@ -121,6 +123,16 @@ for(const tripod of [false,true])for(const aim of ["building","lamppost","openin
   else if(aim==="lamppost")assert.ok(terrain(r).dp<8,report);
   else assert.equal(terrain(r).breaches.length,1,report);
   if(aim==="opening")assert.ok(saved.pending.length,report);
+});
+
+test("a throw from street level can enter a raised window",async()=>{
+  const {windowBase}=await import("../module/services/structural-fire.mjs");
+  const r=box(300,800,250,200);
+  r.source.elevation={bottom:10,top:40};
+  terrain(r).breaches.push({run:2,x:425,y:1000,width:25,angle:0});
+  const source=token(driver("Thrower"),400,1200,0);
+  const base=z=>windowBase(source,{x:4.25,y:12},{x:4.25,y:9.9},100,z);
+  assert.throws(()=>base(0),/opening/);assert.equal(base(20).elevation,10);
 });
 
 test("a missed window throw falls at the base below the opening",async()=>{

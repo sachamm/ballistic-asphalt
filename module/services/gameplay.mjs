@@ -6300,7 +6300,7 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false,
       structures.push({wall:shot.opening,amount:split.wall,note:"Opening hit, "+split.person+" through to the pedestrian"});
       penetrating=split.person;
     }
-    if(shot.object?.aim==="building")structures.push({wall:shot.object,amount:rolledAmount});
+    if(shot.object?.aim)structures.push({wall:shot.object,amount:rolledAmount});
     const baseAmount=pedestrian?((shot.opening||underwater)&&!penetrating?0:onFootDamage(Math.max(1,penetrating),data)):rolledAmount;
     const amount=data.personal&&!pedestrian&&tire===undefined&&data.vehicleEffect==="half"?Math.floor(baseAmount/2):baseAmount;
     let hitSidecar=targetingSidecar;
@@ -6384,7 +6384,7 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
     const object=shot.object,fields=shot.smoke?[flameSmokeField(source,shot.smoke,state)]:[];
     const obstacle=object.kind==="fixedObstacle"&&damage>0?{scene:source.parent,object,damage}:null;
     const beacons=object.beacon&&damage>0?[{...object.beacon,amount:damage}]:[];
-    const effect=training?"training round":lit?"target lit":!bagHit?"miss":obstacle||object.aim==="building"||beacons.length?`${damage} damage`:"no damage to the counter";
+    const effect=training?"training round":lit?"target lit":!bagHit?"miss":obstacle||object.aim||beacons.length?`${damage} damage`:"no damage to the counter";
     return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits,fields,obstacle,beacons,
       report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${object.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${effect}${hits.length?`; ${burstReports.join("; ")}; ${queueStatus(hits,queued)}`:""}.${shot.smoke?flameSmokeText(placed):""}`};
   }
@@ -8183,7 +8183,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
     const impact=obstacleImpact(shape,travelHeading,obstacle.points);
     const opening=wallOpening(obstacle.points,impact.point,shape.scale,{outline:obstacle.wallOutline,through:result.breakThrough,heading:travelHeading,centre:moving.crossing?.at??shape.pose,normal:impact.normal});
     if(wall.collapseAt)sharedCuts=sharedImpacts(scene,source,shape.scale,obstacle.id,obstacle.run,impact.point)
-      .map(wall=>({wall,shared:true,through:result.breakThrough}));
+      .map(wall=>({wall:{...wall,opening},shared:true,through:result.breakThrough}));
     terrain=wall.collapseAt?breachedBuilding(wall,{...opening,run:obstacle.run,double:result.breakThrough}):{...wall,breaches:[...(wall.breaches??[]),opening]};
   }
   const target=falls?{id:obstacle.id,name:obstacle.name,building:wall,shapes:document.toObject(true).shapes}:null;

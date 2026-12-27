@@ -49,13 +49,11 @@ const length=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 // the intact outline only to find the foot of that opening on a miss.
 export function windowBase(token,origin,target,scale,height) {
   const scene=token.parent,ray=rayTo(origin,target),range=length(origin,target);
-  const buildings=terrainRegionSources(scene,token).filter(s=>s.terrain?.collapseAt&&!scene.regions.get(s.id).hidden);
-  const intact=buildings.map(s=>({...s,terrain:{...s.terrain,breaches:[]}}));
-  const hit=firstWall(sceneTerrainRegions(intact,scale).regions,ray,0,range);
-  if(!hit||range-hit.distance>0.375||firstWall(sceneTerrainRegions(buildings,scale).regions,ray,0,range))
+  const walls=intact=>sections(scene,scale,token,height,intact).filter(s=>!scene.regions.get(s.id).hidden);
+  const hit=firstWall(walls(true),ray,0,range);
+  if(!hit||range-hit.distance>0.375||firstWall(walls(false),ray,0,range))
     throw new Error("Aim just inside a building opening for a window throw.");
   const region=scene.regions.get(hit.section.id),span=collapseSpan(scene,region,hit.section);
-  if(span&&(height<span.low||height>=span.high))throw new Error("The window height must be within the building.");
   const elevation=span?.low??0;
   const floors=region.levels?.size?[...region.levels]:[...(scene.levels?.keys()??[])];
   const floor=floors.filter(id=>levelFloor(scene,id)<=elevation)
@@ -72,7 +70,7 @@ export function structureAim(source,muzzle,at,kind,scale) {
       r.kind==="fixedObstacle"&&!r.wall&&r.dp>0&&!r.immovable&&!scene.regions.get(r.id).hidden&&pointInPolygon(at,r.points));
     if(posts.length!==1)throw new Error("Place the point inside one visible destructible fixed obstacle for the lamppost.");
     const {id,name}=posts[0];
-    return {id,name,uuid:"Scene."+scene.id+".Region."+id,kind:"fixedObstacle",aim:kind,point:at,snapshot:terrainTagRecord(scene.regions.get(id))};
+    return {id,name,uuid:"Scene."+scene.id+".Region."+id,kind,aim:kind,point:at,snapshot:terrainTagRecord(scene.regions.get(id))};
   }
   const hit=firstWall(sections(scene,scale,source),ray,0,length(muzzle,at)+1e-6);
   if(!hit||scene.regions.get(hit.section.id).hidden)throw new Error("Choose a point on or inside a visible building wall.");
@@ -178,7 +176,7 @@ export async function applyStructuralFire(source,effects,hits,deps) {
     const target={id:wall.id,name:wall.name,shapes:record.shapes,terrain,building:terrain};
     const section=sceneTerrainRegions([target],scale).regions.find(s=>s.run===wall.run&&polygonDistance(wall.impact,s.points).distance<1e-6);
     if(!section){notes.push(wall.name+" hit an existing gap, no new breach");return false;}
-    const cut=wallOpening(section.points,wall.impact,scale,{outline:section.wallOutline,through});
+    const cut=wall.opening??wallOpening(section.points,wall.impact,scale,{outline:section.wallOutline,through});
     const next=breachedBuilding(terrain,{...cut,run:wall.run,...(through?{double:true}:{})});
     const before=terrainTagRecord(region);
     const collapse=next.kind==="rubble"?await planCollapse(scene,target,{level:levelOf(source)},{...deps,scale},planned):null;
