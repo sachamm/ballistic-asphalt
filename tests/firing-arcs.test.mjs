@@ -9,7 +9,9 @@ import {firingPoint} from "../module/rules/line-of-fire.mjs";
 import {hitFromFront} from "../module/rules/riot-shield.mjs";
 import {cornerStream} from "../module/rules/corner-mounts.mjs";
 import {firingArcPlan,FIRING_ARC_REACH} from "../module/sheets/firing-arc-overlay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,gun} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,gun,phases} from "./support/gameplay-fixture.mjs";
+import {PUBLICATIONS,publicationSettingKey} from "../module/rules/publications.mjs";
+import {encounter} from "../module/services/gameplay.mjs";
 
 const pointAt=(pose,bearing,distance=5)=>{
   const radians=(pose.rotation+bearing)*Math.PI/180;
@@ -96,6 +98,16 @@ test("arcFacing agrees with rectangular diagonal arcs across all four quadrants"
   // 1.5"x0.5" tractor narrows front/rear to ±18.435°.
   assert.equal(arcFacing(pose,pointAt(pose,18),tractor),"front");
   assert.equal(arcFacing(pose,pointAt(pose,20),tractor),"right");
+  // Exact corner diagonals resolve consistently to front/rear across rotations without floating-point drift.
+  for(const rotation of [0,17,37,90,143,215,311]) {
+    const rotated={x:4.3,y:7.1,rotation};
+    const [frontRight,frontLeft,rearLeft,rearRight]=counterCorners(rotated,1,0.5);
+    const ray=corner=>({x:rotated.x+(corner.x-rotated.x)*10,y:rotated.y+(corner.y-rotated.y)*10});
+    assert.equal(arcFacing(rotated,ray(frontRight),car),"front",`frontRight @ ${rotation}`);
+    assert.equal(arcFacing(rotated,ray(frontLeft),car),"front",`frontLeft @ ${rotation}`);
+    assert.equal(arcFacing(rotated,ray(rearLeft),car),"rear",`rearLeft @ ${rotation}`);
+    assert.equal(arcFacing(rotated,ray(rearRight),car),"rear",`rearRight @ ${rotation}`);
+  }
 });
 
 test("vehicleArc uses corner-to-corner diagonals for standard counters while preserving overrides and long counters",()=>{
@@ -223,4 +235,41 @@ test("in play a car's weapons and defender off-facing -2 checks use corner-to-co
   sidearm.system.lastFired="";pilot.system.lastFired="";
   const handOffFacing=String(await command("personalAttack",pilot,{carrierTokenUuid:source.uuid,targetUuid:target.uuid,itemId:sidearm.id,firingSide:"right",side:"front",modifier:0}));
   assert.match(handOffFacing,/"other":-2\b/);
+});
+
+test("personal wire-guided missile at 35° off a moving car's nose keeps 45° movement speed modifier and diagonal damage facing",async()=>{
+  resetGameplay();
+  const get=game.settings.get;
+  game.settings.get=(scope,key)=>Object.keys(PUBLICATIONS).some(id=>key===publicationSettingKey(id))||get(scope,key);
+  const op=driver("Op"),foePilot=driver("Foe"),targetCar=vehicle("Moving",foePilot);
+  op.system.gunnery=2;
+  targetCar.system.speed=60;
+  game.actors.push(op,foePilot,targetCar);
+  await command("setupPersonal",op,{preset:"tripodWireMissile"});
+  const twgm=op.items.find(item=>item.system.personalProfile==="tripodWireMissile");
+  // Place target car facing north at (5.25, 8.5); operator at 35° clockwise from target's nose (~3 in away: dx=+1.72, dy=-2.46 -> (6.97, 6.04)).
+  token(targetCar,500,800,0);
+  const opTok=token(op,685,592,215);
+  opTok.width=0.25;opTok.height=0.25;
+  canvas.scene=scene;
+  await command("changeTripod",op,{itemId:twgm.id,mode:"laidDown"});
+  await command("start");
+  await command("pedestrianPace",op,{pace:"stationary"});
+  await command("skipMovement",targetCar);
+  const targetTok=scene.tokens.contents.find(tok=>tok.actor===targetCar);
+  await command("fireTripod",op,{itemId:twgm.id,targetUuid:targetTok.uuid});
+  assert.equal(encounter().missiles.length,1);
+  // Force hit roll (2d6=12) when missile arrives in phase 1 (3" <= 5" missile speed).
+  const BaseRoll=Roll;
+  globalThis.Roll=class extends BaseRoll {
+    async evaluate(){await super.evaluate();if(this.formula==="2d6"){this.total=12;this.dice=[{results:[{result:6,active:true},{result:6,active:true}]}];}return this;}
+  };
+  const report=String(await phases(1));
+  // At 60 mph, 45° movement arc classifies 35° as "front" -> effective speed 30 mph -> speed modifier -1 (not -4 for 60 mph side).
+  assert.match(report,/"speed":-1\b/);
+  // Diagonal arc classifies 35° as "right" -> midsize side target size 0 (not -1 for front) and damages right armor.
+  assert.match(report,/"size":0\b/);
+  assert.match(report,/: hit/);
+  assert.ok(targetCar.system.armor.right.value<targetCar.system.armor.right.max,"damaged right diagonal armor");
+  assert.equal(targetCar.system.armor.front.value,targetCar.system.armor.front.max,"front armor untouched");
 });

@@ -73,12 +73,16 @@ export function arcHalfWidth(mount, length, width) {
 }
 
 // Which of a rectangular counter's four diagonal arcs holds `target` (defaults to ±45° when no dimensions are given).
+// Exact diagonal ties within 1e-8° consistently resolve to front/rear rather than flipping under rotation rounding.
 export function arcFacing(source, target, dimensions) {
   const angle = targetBearing(source, target);
   const front = dimensions?.length !== undefined || dimensions?.width !== undefined
     ? arcHalfWidth("front", dimensions.length, dimensions.width)
     : 45;
-  return angle < front || angle > 360 - front ? "front" : angle < 180 - front ? "right" : angle < 180 + front ? "rear" : "left";
+  return angle <= front + 1e-8 || angle >= 360 - front - 1e-8 ? "front"
+    : angle < 180 - front - 1e-8 ? "right"
+    : angle <= 180 + front + 1e-8 ? "rear"
+    : "left";
 }
 
 export function inArc(source, target, mount, halfWidth = 45) {
