@@ -5998,7 +5998,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   let carry=payload.carryMiss&&!automatic&&!guidance&&passed===null?planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}):null;
   let missPlan=null;
   if(carry&&!ground&&!guidedRocket(data)&&!softOnly(data)&&!trainingRound(data)&&!data.targetingLaser) {
-    missPlan=structureBeyond(source,{target,ray:firingRay,range},carry,data.maxRange??Infinity,scale);
+    missPlan=structureBeyond(source,{target,ray:firingRay,range},carry,data.maxRange??Infinity,scale,energy&&{data,z:firerHeight,clouds,hotClouds});
     if(missPlan)carry=null;
   }
   const beamPath=energy&&!ground&&guidingLaser(data)?{

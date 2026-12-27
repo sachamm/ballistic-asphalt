@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,token,scene,RegionDocument,mergePath,command,saved,gun,phases} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,scene,RegionDocument,mergePath,command,saved,gun,phases,roadDrawing} from "./support/gameplay-fixture.mjs";
 import {openingHit,buildingMiss} from "../module/rules/structural-fire.mjs";
 
 beforeEach(()=>{resetGameplay();canvas.scene=scene;});
@@ -19,7 +19,7 @@ function box(x,y,width,height,dp=3,collapseAt=4,heightFeet=10) {
 async function setup(extra=()=>{}){
   const p=driver("Firer"),a=vehicle("Car",p);
   game.actors.push(p,a);const source=token(a,400,1200,0),w=await gun(a);
-  await extra(source);
+  await extra(source,w,a);
   await command("setBuildingScenario",null,{enabled:true});
   await command("start");
   return (args={})=>command("attack",a,{tokenUuid:source.uuid,person:p.id,itemId:w.id,targetType:"ground",structure:"building",groundX:4.25,groundY:9,...args});
@@ -99,7 +99,7 @@ test("an upward miss hits a wall two stories higher if it extends that high",asy
 for(const tripod of [false,true])for(const aim of ["building","lamppost","opening","miss"])test((tripod?"tripod":"hand weapon")+" against "+aim,async()=>{
   const r=box(300,800,250,200,aim==="lamppost"?8:2,aim==="lamppost"?null:4);
   const p=driver("Firer");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,400,1200,0);
-  await command(tripod?"setupTripod":"setupPersonal",p,{preset:tripod?"gun":"antiVehicleRifle"});
+  await command(tripod?"setupTripod":"setupPersonal",p,{preset:tripod?(aim==="lamppost"?["gun","gun"]:"gun"):"antiVehicleRifle"});
   const weapon=p.items.at(-1);
   if(tripod)await command("changeTripod",p,{itemId:weapon.id,mode:"laidDown"});
   let args;
@@ -110,7 +110,8 @@ for(const tripod of [false,true])for(const aim of ["building","lamppost","openin
   }else args={targetType:"ground",structure:aim,groundX:4.25,groundY:9};
   await command("setBuildingScenario",null,{enabled:true});await command("start");
   const report=await command(tripod?"fireTripod":"personalAttack",p,{itemId:weapon.id,modifier:aim==="miss"?-20:20,...args});
-  if(aim==="lamppost")assert.ok(terrain(r).dp<8,report);
+  if(aim==="lamppost"&&tripod)assert.equal(terrain(r).dp,2,report);
+  else if(aim==="lamppost")assert.ok(terrain(r).dp<8,report);
   else assert.equal(terrain(r).breaches.length,1,report);
   if(aim==="opening")assert.ok(saved.pending.length,report);
 });
@@ -156,4 +157,27 @@ test("legacy buildings without a height use the firing level",async()=>{
   const fire=await setup(source=>{source.level="0";});
   await fire();
   assert.deepEqual(scene.regions.find(s=>terrain(s)?.kind==="debris").source.levels,["0"]);
+});
+
+test("a horizontal miss clears a short roof below both counters",async()=>{
+  const shed=box(300,400,250,200);
+  const walker=driver("Walker");walker.system.pedestrian={pace:"stationary"};game.actors.push(walker);
+  const target=token(walker,400,800,0);target.elevation=20;
+  const fire=await setup(source=>{source.elevation=20;});
+  const report=await fire({targetType:"body",targetUuid:target.uuid,carryMiss:true,modifier:-20});
+  assert.equal(terrain(shed).breaches.length,0,report);
+});
+
+for(const infrared of [false,true])test("smoke beyond the target "+(infrared?"attenuates infrared":"blocks a laser")+" before a wall",async()=>{
+  const r=box(300,400,250,200),p=driver("Other"),other=vehicle("Other car",p);
+  game.actors.push(p,other);
+  const target=token(other,400,800,0);
+  const fire=await setup(async(source,w,a)=>{
+    Object.assign(w.system,{kind:"laser",energyCost:1,infrared});
+    await a.createEmbeddedDocuments("Item",[{name:"Plant",type:"component",system:{kind:"plant",durability:{value:10,max:10}}}]);
+    roadDrawing({x:350,y:650,rotation:0,shape:{type:"r",width:150,height:50},flags:{[ID]:{hazard:{kind:"smoke",created:1,checked:[]}}}});
+  });
+  const report=await fire({targetType:"body",targetUuid:target.uuid,carryMiss:true,modifier:-20});
+  assert.match(report,infrared?/wall damage 2/:/cloud blocks the beam/);
+  assert.equal(terrain(r).breaches.length,0,report);
 });

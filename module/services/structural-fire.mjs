@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Plan with plain Region data. Only open a wall after the firing action saves.
+import {beamThroughCloud} from "../rules/combat.mjs";
+import {cloudLineDistance} from "../rules/cloud-lines.mjs";
+import {cloudBonusLoss} from "../rules/twin-laser.mjs";
 import {finite,choice} from "../rules/validation.mjs";
 import {hitTargetingObstacle} from "./automatic-targeting.mjs";
 import {firstWall,shotPoint,buildingMiss} from "../rules/structural-fire.mjs";
@@ -19,7 +22,10 @@ import {gmNotice,failureText} from "./gm-notice.mjs";
 function sections(scene,scale,token,elevation=null,intact=false) {
   const sources=terrainRegionSources(scene,elevation===null?token:null).filter(s=>{
     if(!s.terrain?.collapseAt)return false;
-    if(elevation===null)return true;
+    if(elevation===null){
+      const span=collapseSpan(scene,scene.regions.get(s.id),s.terrain),z=lowestPoint(token);
+      return !span||z>=span.low&&z<span.high;
+    }
     const region=scene.regions.get(s.id),span=collapseSpan(scene,region,s.terrain);
     if(!span||elevation<span.low||elevation>=span.high)return false;
     const levels=region.levels;
@@ -104,9 +110,19 @@ export function missedStructure(source,target,ray,range,maxRange,scale) {
   return {kind:"vertical",outcomes};
 }
 
-export function structureBeyond(source,shot,carry,maxRange,scale) {
+export function structureBeyond(source,shot,carry,maxRange,scale,beam) {
   const plan=missedStructure(source,shot.target,shot.ray,shot.range,maxRange,scale);
-  return plan&&(plan.kind==="vertical"||plan.wall&&(!carry?.target||plan.wall.distance<carry.range))?plan:null;
+  if(!plan||plan.kind==="level"&&(!plan.wall||carry?.target&&plan.wall.distance>=carry.range))return null;
+  if(beam) {
+    const {z,clouds,hotClouds,data}=beam;
+    const start={...shot.ray,z};
+    for(const miss of plan.outcomes??[plan])if(miss.wall){
+      const end={...shotPoint(shot.ray,miss.wall.distance),z:(miss.elevation??lowestPoint(shot.target))+z-lowestPoint(source)};
+      miss.beam={distance:cloudLineDistance(start,end,clouds),hotSmokeDistance:cloudLineDistance(start,end,hotClouds),
+        infrared:data.infrared,bonusLoss:cloudBonusLoss(data)};
+    }
+  }
+  return plan;
 }
 
 export async function resolveMiss(plan,roll,formula) {
@@ -114,7 +130,9 @@ export async function resolveMiss(plan,roll,formula) {
   const miss=die?plan.outcomes[die-1]:plan;
   const note=miss.kind==="down"?"overshoot "+miss.inches+' in, at ('+miss.point.x.toFixed(2)+", "+miss.point.y.toFixed(2)+")":
     miss.kind==="clear"?"clear of the building":miss.kind==="up"?miss.stories+(miss.stories===1?" story":" stories")+" higher ("+miss.elevation+" ft)":"straight on";
-  const amount=miss.wall?(await roll(formula)).total:0;
+  if(miss.beam&&beamThroughCloud(miss.beam).blocked)return {note:"Miss "+note+", cloud blocks the beam before the wall"};
+  const damage=miss.wall?await roll(formula):null;
+  const amount=miss.beam?beamThroughCloud({...miss.beam,damage:damage.total,dice:damage.dice.length}).damage:damage?.total??0;
   return {wall:miss.wall,amount,note:"Miss "+(die?"die "+die+", ":"")+note+(miss.wall?", wall damage "+amount:"")};
 }
 
@@ -164,11 +182,15 @@ export async function applyStructuralFire(source,effects,hits,deps) {
     }else notes.push(wall.name+" breached ("+breachCount(next)+" of "+terrain.collapseAt+")");
     return true;
   }
+  const posts=new Map();
   for(const {wall,amount,note,shared=false,through=false} of effects) {
     if(note)notes.push(note);
     if(!wall)continue;
     if(wall.aim==="lamppost") {
-      if(amount>0)notes.push(await hitTargetingObstacle({scene,object:wall,damage:amount}));
+      if(amount>0){
+        const hit=posts.get(wall.id)??{scene,object:wall,damage:0};
+        hit.damage+=amount;posts.set(wall.id,hit);
+      }
       continue;
     }
     if(!shared&&amount<wall.dp){notes.push("Wall holds against "+amount);continue;}
@@ -180,5 +202,6 @@ export async function applyStructuralFire(source,effects,hits,deps) {
       notes.push("Wall result unconfirmed, GM check required");
     }
   }
+  for(const hit of posts.values())notes.push(await hitTargetingObstacle(hit));
   return notes;
 }

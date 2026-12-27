@@ -229,7 +229,9 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
     const shot=aim(target);
     let carry=target&&payload.carryMiss&&!shot.automaticHit?planNextTarget({source,target,ray:shot.ray,range:shot.range,maxRange:Math.min(20,data.maxRange??20),state,own:[actor.uuid,...(carrier?[carrier.uuid]:[])],poseOf:tokenPose},({token,...carried})=>aim(token,{...carried,passed:target.id})):null;
     if(carry&&!stunWeapon&&!needleWeapon&&!data.laserGuided){
-      shot.missPlan=structureBeyond(source,shot,carry,Math.min(20,data.maxRange??20),tokenPose(source).scale);
+      shot.missPlan=structureBeyond(source,shot,carry,Math.min(20,data.maxRange??20),tokenPose(source).scale, data.personalBeam&&{data,
+        z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier,mount:roof==="sunroof"?"sunroof":""}),
+        clouds:sceneCloudVolumes(source.parent,tokenPose(source).scale,roadZones),hotClouds:sceneHotSmokeVolumes(source.parent,tokenPose(source).scale,roadZones)});
       if(shot.missPlan)carry=null;
     }
     return {shot,carry};

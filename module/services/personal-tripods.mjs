@@ -535,7 +535,9 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
     // Projected spikes don't carry on, as for a vehicle's.
     let carry = target && payload.carryMiss && !projectedSpikes ? planNextTarget({source, target, ray: shot.ray, range: shot.range, maxRange, state, own: [actor.uuid, ...(carrier ? [carrier.uuid] : [])], poseOf: tokenPose}, ({token, ...carried}) => aim(token, {...carried, passed: target.id})) : null;
     if(carry&&!data.laserGuided&&!softOnly(data)&&!trainingRound(data)){
-      shot.missPlan=structureBeyond(source,shot,carry,maxRange,sourceShape.scale);
+      shot.missPlan=structureBeyond(source,shot,carry,maxRange,sourceShape.scale, energy&&{data,
+        z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier}),
+        clouds:sceneCloudVolumes(source.parent,sourceShape.scale,roadZones),hotClouds:sceneHotSmokeVolumes(source.parent,sourceShape.scale,roadZones)});
       if(shot.missPlan)carry=null;
     }
     return {shot, carry};
