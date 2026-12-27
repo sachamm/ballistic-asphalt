@@ -2,7 +2,7 @@
 // A jet adds to the current vertical rate, leaving the already flown phases intact.
 // The level launch has already paid for gravity in the Compendium p. 89 calculation.
 import {CATALOG_FLIGHT,altitudeAfter,fallRate,pitchAfter} from "./catalog-flight.mjs";
-import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset,phasesPerTurn} from "./ruleset.mjs";
 import {finite} from "./validation.mjs";
 
 function stampFor(state,ruleset=CLASSIC_RULESET) {
@@ -23,6 +23,7 @@ export function jetHeight(record,done) {
 }
 
 export function jetFlight(record,{at,speed,change,cycle=false,ruleset=CLASSIC_RULESET}) {
+  if(isDeluxeRuleset(ruleset))throw new Error("Catalog From Hell jump and jet-flight rules are not used under Original (Deluxe 1985).");
   const perTurn=phasesPerTurn(ruleset);
   const start=stampFor(at,ruleset);
   finite(change,"Climb change",{min:-15,max:15});

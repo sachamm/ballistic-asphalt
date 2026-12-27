@@ -7,7 +7,7 @@
 // landing ground, after that phase's movement.
 import {flightPitch,jetHeight,replayJets} from "./jet-flight.mjs";
 import {CATALOG_FLIGHT,RAMP_ANGLES,descentTo,landingAttitude,landingCollisionSpeed,landingHazard,rampTakeoff} from "./catalog-flight.mjs";
-import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset,phasesPerTurn} from "./ruleset.mjs";
 import {ramDice} from "./collision.mjs";
 import {choice,finite} from "./validation.mjs";
 
@@ -31,6 +31,7 @@ const inchText=value=>`${Math.round(value*1000)/1000}"`;
  * The record keeps the speed it flies at, its climb, and the phase it comes down in with its downward speed there.
  */
 export function catalogTakeoff({speed,angle,at,drop=0,ruleset=CLASSIC_RULESET}) {
+  if(isDeluxeRuleset(ruleset))throw new Error("Catalog From Hell jump and jet-flight rules are not used under Original (Deluxe 1985).");
   if(!RAMP_ANGLES.includes(angle))throw new Error(`Under the Catalog From Hell jump rules a ramp is 15, 30 or 45 degrees, or 60, 75 or 90 for one built up from those; ${angle} degrees is none of them. Enter the takeoff angle.`);
   const launchSpeed=Math.abs(finite(speed,"Takeoff speed",{min:-300,max:300}));
   if(!(launchSpeed>0))throw new Error("A stationary vehicle does not leave the ramp.");
@@ -48,6 +49,7 @@ export function catalogTakeoff({speed,angle,at,drop=0,ruleset=CLASSIC_RULESET}) 
  * went over, if any.
  */
 export function catalogFall({speed,at,height,edges,ruleset=CLASSIC_RULESET}) {
+  if(isDeluxeRuleset(ruleset))throw new Error("Catalog From Hell jump and jet-flight rules are not used under Original (Deluxe 1985).");
   const launchSpeed=Math.abs(finite(speed,"Speed",{min:-300,max:300}));
   if(!(finite(height,"Fall height",{min:0,max:MAX_JUMP_DROP})>0))throw new Error(`A fall needs a height of more than 0 inches, up to ${MAX_JUMP_DROP}.`);
   if(edges!=null&&(!Array.isArray(edges)||!edges.length||!edges.every(edge=>typeof edge==="string"&&edge)))throw new TypeError("Fall edges");

@@ -79,8 +79,9 @@ export function navalStep(counter,{beam=null,nearby=null,ruleset=CLASSIC_RULESET
   if(beam) {
     const dx=beam.x-counter.x,dy=beam.y-counter.y;
     if(dx||dy) {
+      const maxTurn=15*(5/perTurn);
       const turn=(Math.atan2(dx,-dy)*180/Math.PI-bearing+540)%360-180;
-      bearing=(bearing+Math.max(-15,Math.min(15,turn))+360)%360;
+      bearing=(bearing+Math.max(-maxTurn,Math.min(maxTurn,turn))+360)%360;
     }
   }
   return {...counter,...advancePoint(counter,bearing,counter.speed/(10*perTurn)),bearing};

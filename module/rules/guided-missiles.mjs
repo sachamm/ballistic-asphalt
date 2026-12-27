@@ -125,12 +125,12 @@ export function missileStep(from,to,speed=MISSILE_SPEED,{ruleset=CLASSIC_RULESET
       finite(to.y,"Target Y");
       const dx=to.x-from.x,dy=to.y-from.y,distance=Math.hypot(dx,dy);
       if(distance<=DELUXE_MISSILE_SPEED+1e-8) {
-        return {arrived:true,controlled:true,x:to.x,y:to.y,phasesFlown:nextPhases,distanceFlown:distanceFlown+distance,spent};
+        return {arrived:true,controlled:true,distance,x:from.x,y:from.y,impact:{x:to.x,y:to.y},phasesFlown:nextPhases,distanceFlown:distanceFlown+distance,spent};
       }
-      return {arrived:false,controlled:true,x:from.x+(dx/distance)*DELUXE_MISSILE_SPEED,y:from.y+(dy/distance)*DELUXE_MISSILE_SPEED,phasesFlown:nextPhases,distanceFlown:distanceFlown+DELUXE_MISSILE_SPEED,spent};
+      return {arrived:false,controlled:true,distance,x:from.x+(dx/distance)*DELUXE_MISSILE_SPEED,y:from.y+(dy/distance)*DELUXE_MISSILE_SPEED,phasesFlown:nextPhases,distanceFlown:distanceFlown+DELUXE_MISSILE_SPEED,spent};
     }
     const rad=(heading*Math.PI)/180;
-    return {arrived:false,controlled:false,x:from.x+Math.sin(rad)*DELUXE_MISSILE_SPEED,y:from.y-Math.cos(rad)*DELUXE_MISSILE_SPEED,phasesFlown:nextPhases,distanceFlown:distanceFlown+DELUXE_MISSILE_SPEED,spent};
+    return {arrived:false,controlled:false,distance:DELUXE_MISSILE_SPEED,x:from.x+Math.sin(rad)*DELUXE_MISSILE_SPEED,y:from.y-Math.cos(rad)*DELUXE_MISSILE_SPEED,phasesFlown:nextPhases,distanceFlown:distanceFlown+DELUXE_MISSILE_SPEED,spent};
   }
   const dx=to.x-from.x,dy=to.y-from.y,distance=Math.hypot(dx,dy);
   if(distance<=speed)return {arrived:true,distance,x:from.x,y:from.y};

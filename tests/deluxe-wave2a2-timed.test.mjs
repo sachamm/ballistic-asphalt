@@ -69,6 +69,8 @@ import {flightLanding, jumpTakeoff, readAirborne} from "../module/rules/airborne
 import {hullChange} from "../module/rules/amphibious.mjs";
 import {jacketInterval, rupture, tankPhases, waterTime} from "../module/rules/aquatic-gear.mjs";
 import {CATALOG_FLIGHT, CLASSIC_FLIGHT, flightRuleSet, rampSpeedChange} from "../module/rules/catalog-flight.mjs";
+import {catalogFall, catalogTakeoff} from "../module/rules/catalog-airborne.mjs";
+import {jetFlight} from "../module/rules/jet-flight.mjs";
 import {chaffPhases} from "../module/rules/chaff.mjs";
 import {cloudBombDue, cloudBombFuse, cloudBombRecord} from "../module/rules/cloud-bombs.mjs";
 import {convertibleStatus} from "../module/rules/convertible-top.mjs";
@@ -161,9 +163,23 @@ test("guided-missiles: Deluxe 2-shot RGM/WGM mechanics and 10-phase jammer clock
     distanceFlown: 0
   });
   assert.equal(guided.arrived, false);
+  assert.equal(guided.distance, 10);
   assert.equal(guided.x, 0);
   assert.equal(guided.y, -2);
   assert.equal(guided.distanceFlown, 2);
+
+  // Arrival preserves `from` coordinates for final-stretch LOF/cover and provides `impact` and `distance`.
+  const arrived = missileStep({x: 0, y: -8.5}, {x: 0, y: -10}, undefined, {
+    ruleset: DELUXE_RULESET,
+    controlled: true,
+    phasesFlown: 4,
+    distanceFlown: 8.5
+  });
+  assert.equal(arrived.arrived, true);
+  assert.equal(arrived.distance, 1.5);
+  assert.equal(arrived.x, 0);
+  assert.equal(arrived.y, -8.5);
+  assert.deepEqual(arrived.impact, {x: 0, y: -10});
 
   const straight = missileStep({x: 0, y: 0}, {x: 10, y: 10}, undefined, {
     ruleset: DELUXE_RULESET,
@@ -173,6 +189,7 @@ test("guided-missiles: Deluxe 2-shot RGM/WGM mechanics and 10-phase jammer clock
     distanceFlown: 70
   });
   assert.equal(straight.controlled, false);
+  assert.equal(straight.distance, 2);
   assert.ok(Math.abs(straight.x - 2) < 1e-6);
   assert.ok(Math.abs(straight.y) < 1e-6);
   assert.equal(straight.spent, true);
@@ -199,6 +216,9 @@ test("grenades: Deluxe delay 0..5s, 10-phase flight/timer, and preserved Classic
   // Deluxe delay 0 at turn 1 phase 4 (stamp 3) -> stopsAt 3 -> detonatesAt end of turn 1 (stamp 9).
   const dZero = grenadeSchedule(deluxeState(1, 4), {delay: 0, ruleset: DELUXE_RULESET});
   assert.deepEqual(dZero, {activatedAt: 3, landsAt: 13, detonatesAt: 9});
+  const dZeroFlying = grenadePhaseStatus({status: "flying", fuse: "timer", landsAt: 13, detonatesAt: 9}, deluxeState(1, 10), {endPhase: true, ruleset: DELUXE_RULESET});
+  assert.equal(dZeroFlying.shouldLand, true);
+  assert.equal(dZeroFlying.shouldDetonate, true);
 
   // Deluxe delay 2 at turn 1 phase 3 (stamp 2) -> landsAt 12, stopsAt 22 -> detonatesAt 29.
   const dTwo = grenadeSchedule(deluxeState(1, 3), {delay: 2, ruleset: DELUXE_RULESET});
@@ -359,6 +379,9 @@ test("remaining timed modules preserve exact real-time seconds under P = 10", ()
   // Airborne & catalog-flight
   assert.equal(flightRuleSet({enabled: true, allowed: new Set([CATALOG_FLIGHT]), ruleset: CLASSIC_RULESET}), CATALOG_FLIGHT);
   assert.equal(flightRuleSet({enabled: true, allowed: new Set([CATALOG_FLIGHT]), ruleset: DELUXE_RULESET}), CLASSIC_FLIGHT);
+  assert.throws(() => catalogTakeoff({speed: 60, angle: 15, at: deluxeState(1, 1), ruleset: DELUXE_RULESET}), /Deluxe 1985/);
+  assert.throws(() => catalogFall({speed: 30, at: deluxeState(1, 1), height: 2, ruleset: DELUXE_RULESET}), /Deluxe 1985/);
+  assert.throws(() => jetFlight(null, {at: deluxeState(1, 1), speed: 30, change: 2, ruleset: DELUXE_RULESET}), /Deluxe 1985/);
   assert.equal(rampSpeedChange({angle: 15, phase: 11, ruleset: DELUXE_RULESET}), -5);
   const dTakeoff = jumpTakeoff({speed: 60, angle: 15, at: deluxeState(1, 1), ruleset: DELUXE_RULESET});
   assert.ok(readAirborne(dTakeoff, {ruleset: DELUXE_RULESET}));
@@ -397,6 +420,10 @@ test("remaining timed modules preserve exact real-time seconds under P = 10", ()
   // Naval ordnance, pedestrian dischargers, personal explosives, personal gear, radio control
   const torp = navalStep({kind: "torpedo", x: 0, y: 0, bearing: 0, speed: 50, depth: 0.5}, {ruleset: DELUXE_RULESET});
   assert.ok(Math.abs(torp.y - (-0.5)) < 1e-6);
+  const homingDeluxe = navalStep({kind: "torpedo", x: 0, y: 0, bearing: 0, speed: 50, depth: 0.5}, {beam: {x: 10, y: 0}, ruleset: DELUXE_RULESET});
+  assert.equal(homingDeluxe.bearing, 7.5);
+  const homingClassic = navalStep({kind: "torpedo", x: 0, y: 0, bearing: 0, speed: 50, depth: 0.5}, {beam: {x: 10, y: 0}, ruleset: CLASSIC_RULESET});
+  assert.equal(homingClassic.bearing, 15);
   const dc = navalStep({kind: "depthCharge", x: 0, y: 0, depth: 0, limit: 1}, {ruleset: DELUXE_RULESET});
   assert.equal(dc.depth, 0.125);
   assert.equal(pedestrianDischargerSetupPhases({ruleset: DELUXE_RULESET}), 20);
