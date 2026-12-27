@@ -82,7 +82,8 @@ import {phaseEndRecoveryControls,phaseEndInProgress} from "../services/debris-pr
 import {phaseStatusContext,phaseStatusSignature} from "./phase-status.mjs";
 import {rubbleChoices,CHOOSE_RUBBLE,RUBBLE_SIDESWIPE_SIDE,STATIONARY_RUBBLE} from "../rules/rubble-vehicles.mjs";
 import {fixedObstacleChoices,ditchFallChoices,STATIONARY_DITCH,CHOOSE_DITCH,CHOOSE_OBSTACLE,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
-import { BODIES, PLANTS, FACINGS,ARMOR,installedPlantType,PLASTIC_CORE_SOURCE,builtDriverSide,fixedDriverSide } from "../rules/construction.mjs";
+import { BODIES, PLANTS, FACINGS,installedPlantType,PLASTIC_CORE_SOURCE,builtDriverSide,fixedDriverSide } from "../rules/construction.mjs";
+import {ARMOR,RADAR_PROOF_SOURCE,offeredArmorTypes} from "../rules/armor-types.mjs";
 import {LONG_FACINGS,TRUCK_FACINGS,bodyFacings,facingLabel,isLongBody,isTruckBody,placeLabel} from "../rules/armor-locations.mjs";
 import {isCorner,cornerLabel} from "../rules/corner-mounts.mjs";
 import {BACK_TURRET,occupiesTurretPosition,higherTurret,isTurretMount,vehiclePurchaseMounts} from "../rules/turrets.mjs";
@@ -2364,7 +2365,7 @@ function recordSheet(Base) {
       const personalArmorItem=personalItem&&document.system.kind==="personalArmor",wornArmorItem=personalArmorItem&&document.parent?.system.wornArmor===document.id;
       const configurationRecord=document.documentName==="Item"&&STATUS_KINDS.includes(document.system.kind);
       const burst=document.type==="weapon"?burstSpecification(document.system):null;
-      const bodyPriced=document.documentName==="Item"&&[...AERO_KINDS,"rollCage","heavyBrakes","heavyShocks","tireChains","overdrive","heavyTransmission","ramplate","decoyRamplate","bumperSpikes","bodyBlades","wheelguard"].includes(document.system.kind);
+      const bodyPriced=document.documentName==="Item"&&[...AERO_KINDS,"rollCage","heavyBrakes","heavyShocks","tireChains","overdrive","heavyTransmission","ramplate","decoyRamplate","bumperSpikes","bodyBlades","wheelguard","radarCoat"].includes(document.system.kind);
       const pricedParent=bodyPriced&&document.parent?.type==="vehicle"?document.parent:null;
       const fullPrice=pricedParent?designFor(pricedParent):null;
       const withoutPrice=pricedParent?designFor(pricedParent,pricedParent.items.contents.filter(item=>item.id!==document.id).map(item=>item.toObject())):null;
@@ -2476,7 +2477,7 @@ function recordSheet(Base) {
         reflexEvidence:vehicle?reflexEvidence(document.system):null,
         aerodynamicItem:document.documentName==="Item"&&AERO_KINDS.includes(document.system.kind),
         aeroMetal:document.system.aeroMetal,
-        aeroMaterials:choiceOptions(Object.keys(ARMOR),document.system.armorType),
+        aeroMaterials:choiceOptions(armorTypeChoices(document.system.armorType),document.system.armorType),
         rulesReference:sourceLabel(source),
         burstReference:burst?.radius?`${burst.radius}″ pedestrian burst radius · ${burst.reference?"Compendium 2e (1990), p. 34":"entered weapon profile"}`:null,
         turretElevation:document.documentName==="Item"?turretElevationText(document.system):null,
@@ -2779,7 +2780,7 @@ function recordSheet(Base) {
           ...(isDragster(document.system.design.body)?[{name:"enginePosition",label:"Engine position",locked:Boolean(document.system.initialized),options:[["rear","Rear (turret ahead of driver, rear arc blocked)"],["front","Front (turret behind driver, front arc blocked)"]].map(([value,label])=>({value,label,selected:value===dragsterEnginePosition(document.system.design)}))}]:[]),
           ...(!carTrailer&&((TRAILERS_OFFERED&&trailersAllowed)||document.system.design.hitch)?[{name:"hitch",label:"Trailer hitch",locked:Boolean(document.system.initialized),options:[{value:"",label:"None",selected:!(document.system.design.hitch??"")},...Object.entries(HITCH_NAMES).map(([value,label])=>({value,label,selected:value===(document.system.design.hitch??"")}))]},...(document.system.design.hitch?[{name:"hitchRelease",label:"Hitch release",locked:Boolean(document.system.initialized),options:Object.entries(HITCH_RELEASE_NAMES).map(([value,label])=>({value,label,selected:value===(document.system.design.hitchRelease??"")}))}]:[])]:[]),
           ...(interiorOrderOffered(document.system.design)?[{name:"interiorOrder",label:"Interior, front to back",locked:Boolean(document.system.initialized),options:INTERIOR_ORDERS.map(value=>({value,label:interiorOrderLabel(value),selected:value===interiorOrder(document.system.design).join("-")}))}]:[]),
-          {name:"armorType",label:"Armor material",locked:Boolean(document.system.initialized),options:choiceOptions(["plastic","fireproof","reflective","reflectiveFireproof"],document.system.design.armorType)},
+          {name:"armorType",label:"Armor material",locked:Boolean(document.system.initialized),options:choiceOptions(armorTypeChoices(document.system.design.armorType),document.system.design.armorType)},
           {name:"metalFinish",label:"Metal armor finish",locked:Boolean(document.system.initialized),options:choiceOptions(["plain","reflective"],document.system.design.metalFinish||"plain")},
           ...(document.system.design.sidecar?[{name:"sidecarMetalFinish",label:"Sidecar metal armor finish",locked:Boolean(document.system.initialized),options:choiceOptions(["plain","reflective"],document.system.design.sidecarMetalFinish||"plain")}]:[])
         ]:[],
@@ -2933,11 +2934,13 @@ function frameOptions(current,body) {
   return Object.keys(SIDECAR_FRAMES).filter(key=>key===current||sidecarAllowedForBody(body)&&(enabled||!turretFrame(key)))
     .map(value=>({value,label:sidecarName(value).replace(/^./,c=>c.toUpperCase()),selected:value===current}));
 }
+// The plastic armor types a list offers in this world.
+const armorTypeChoices=current=>offeredArmorTypes(current,worldPublications().has(RADAR_PROOF_SOURCE.publication));
 function sidecarFrameOffer(actor) {
   return {
     frames:frameOptions("",actor.system.design.body),
     suspensions:Object.keys(SIDECAR_SUSPENSIONS).map(value=>({value,label:value})),
-    armorTypes:Object.keys(ARMOR).map(value=>({value,label:value})),
+    armorTypes:armorTypeChoices().map(value=>({value,label:value})),
     quote:sidecarFrameQuoteText(actor,{frame:Object.keys(SIDECAR_FRAMES)[0]})
   };
 }
@@ -2961,7 +2964,7 @@ function armorReplacementOffer(actor) {
 function armorTypeChangeOffer(actor) {
   const design=actor.system.design,section=type=>{try{return armorTypeChangeRequest(actor,{section:"body",armorType:type}).plan;}catch{return null;}};
   // Every type is listed: the sidecar's type may differ from the body's; the command refuses an unchanged type.
-  const types=Object.keys(ARMOR).map(type=>{const plan=section(type);return {value:type,label:plan?`${type}: $${plan.total} for the body ($${plan.surcharge} retrofit surcharge)`:type};});
+  const types=armorTypeChoices(design.armorType).map(type=>{const plan=section(type);return {value:type,label:plan?`${type}: $${plan.total} for the body ($${plan.surcharge} retrofit surcharge)`:type};});
   const points=bodyFacings(design.body).reduce((sum,facing)=>sum+(actor.system.armor?.[facing]?.max??0),0);
   return {types,text:`Replaces every plastic armor point of the chosen section (the body has ${points} ${design.armorType??"plastic"} points${design.sidecar?`; the sidecar's armor is ${design.sidecarArmorType??"plastic"}`:""}) with the new type at its per-point price, plus the 10% retrofit charge on points beyond the original design's. The old points go to the parts inventory, where they can be sold or transferred. The vehicle can't start an encounter until every new point is installed. After the first build the armor type changes only this way.`};
 }

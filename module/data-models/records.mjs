@@ -7,6 +7,7 @@ import {FUNDS_LEDGER_VERSION,migrateFundsRecord} from "../rules/funds-ledger.mjs
 import {checkVehicleSave,clearCreatedService} from "../services/record-locks.mjs";
 import {INTERIOR_ORDERS} from "../rules/interior-layout.mjs";
 import {ARMOR_RECORD_FACINGS} from "../rules/armor-locations.mjs";
+import {ARMOR_TYPES} from "../rules/armor-types.mjs";
 const { NumberField, StringField, SchemaField, ArrayField, BooleanField, ObjectField, AnyField } = foundry.data.fields;
 
 const number = (options = {}) => new NumberField({
@@ -172,7 +173,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         skirtFireproof: flag(),
         skirtGuards: new ArrayField(new ObjectField()),
         fanArmor: new ArrayField(count()),
-        fanArmorType: new StringField({initial: "plastic", choices: ["plastic", "fireproof", "reflective", "reflectiveFireproof"]}),
+        fanArmorType: new StringField({initial: "plastic", choices: [...ARMOR_TYPES]}),
         verticalStabilizer: flag(),
         // Helicopter and grasshopper options (Compendium 1990 pp. 72-74); unused on other bodies.
         stowaway: flag(),

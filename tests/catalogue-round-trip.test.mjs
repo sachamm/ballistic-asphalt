@@ -27,8 +27,10 @@ beforeEach(world);
 const CYCLE_ONLY=["jettisonJoining","cycleBlades","stealthCycle"];
 // The rack needs a pickup. The convertible cannot use a van and needs a smaller plant to leave room for the gunner.
 const PICKUP_HOST=["cargoRack","convertibleTop"];
+// The tank gun needs an oversized vehicle, and these coats a body whose sides have a back half.
+const ON_THE_BUS=["radarCoatLeftBack","radarCoatRightBack","radarCoatTopBack","radarCoatUnderbodyBack"];
 const plain=points=>({value:points,max:points,metal:0,metalMax:0});
-// The tank gun needs an oversized vehicle. The vehicle the entries go on: an extra-heavy six-wheeled van with 5 points of plastic armor a side, or a heavy
+// The vehicle the entries go on: an extra-heavy six-wheeled van with 5 points of plastic armor a side, or a heavy
 // cycle with a heavy sidecar for what only a cycle carries. A heavy-duty transmission refuses the largest plant.
 function host(key) {
   const pilot=driver("Pilot"),gunner=driver("Gunner"),cycle=CYCLE_ONLY.includes(key),car=vehicle("Host",pilot);
@@ -42,7 +44,7 @@ function host(key) {
     Object.assign(car.system.design,{body:"heliStandard",plant:"heliStandard",wheels:0});
   for(const face of Object.keys(car.system.armor))car.system.armor[face]=plain(cycle&&!["front","rear"].includes(face)?0:key==="ringMount"&&face==="top"?0:5);
   if(boat)car.system.armor.top=plain(0);
-  if(key==="sponson4"||key.startsWith("tankGun")) {
+  if(key==="sponson4"||key.startsWith("tankGun")||ON_THE_BUS.includes(key)) {
     Object.assign(car.system.design,{body:"bus40",chassis:"standard",plant:"truckRegular",wheels:10,tire:"standard"});
     for(const face of ["leftBack","rightBack","topBack","underbodyBack"])car.system.armor[face]=plain(5);
   }
@@ -55,6 +57,9 @@ const ON_THE_VAN={
   ramplate:[225,35],            // Half as much again as 5 points of front armor in price, half their weight (Classic p. 57)
   decoyRamplate:[150,70],bumperSpikesFront:[150,70],bumperSpikesRear:[150,70], // five points
   bodyBlades:[90,42],           // three points
+  // A radar coat is ten points in price and one in weight (Compendium 1990 p. 87).
+  ...Object.fromEntries(["Front","Rear","Left","Right","Top","Underbody"].map(side=>["radarCoat"+side,[300,14]])),
+  ...Object.fromEntries(["LeftBack","RightBack","TopBack","UnderbodyBack"].map(side=>["radarCoat"+side,[400,18]])),
   rollCage:[900,420],           // $150 and 5 points of weight for each of six sides
   spoiler:[750,140],airdam:[750,140], // 25 points in price, 10 in weight
   wheelguard:[50,20],           // 5 points at $10 and 4 lb
@@ -227,7 +232,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     assert.deepEqual(totals(car),crewed,`${key} taken off and refitted`);
     assert.deepEqual(numbers(car.items.at(-1).system),installed,`${key} Item refitted`);
   }
-  assert.deepEqual([repaired,refitted],[225,422]);
+  assert.deepEqual([repaired,refitted],[225,432]);
 });
 
 test("a retractable guard pair keeps its numbers through the same steps",async()=>{

@@ -5,6 +5,7 @@ import {choice, die, finite, nonnegative} from "./validation.mjs";
 import {normalizeAngle} from "./geometry.mjs";
 import {crashModifier} from "./handling.mjs";
 import {metalFactors} from "./metal-finish.mjs";
+import {ARMOR as ARMOR_FACTORS} from "./armor-types.mjs";
 import {GAS_ENGINES, gasEngine, isCarEngine} from "./gasoline.mjs";
 import {BOAT_PLANTS, isBoatPlant} from "./boats.mjs";
 import {HELICOPTER_PLANTS, HELI_BATTERY_UNITS, isHelicopterPlant} from "./helicopters.mjs";
@@ -92,14 +93,6 @@ export const HOVER_SKIRTS = freezeMap({
 export const HOVER_SMALL_SKIRT_POSITIONS = Object.freeze(["front", "left", "right", "rear"]);
 export const HOVER_LARGE_SKIRT_POSITIONS = Object.freeze(["front", "left", "leftBack", "right", "rightBack", "rear"]);
 export const hoverSkirtPositions = body => isOversizedHover(body) ? HOVER_LARGE_SKIRT_POSITIONS : HOVER_SMALL_SKIRT_POSITIONS;
-
-// Armor factors (plastic variants).
-const ARMOR_FACTORS = rows({
-  plastic: [1, 1],
-  fireproof: [2, 1],
-  reflective: [1.1, 1.1],
-  reflectiveFireproof: [2.5, 1.1]
-});
 
 // Fan & skirt guard specifications (pp. 70-71).
 export const HOVER_FAN_ARMOR = Object.freeze({cost: 10, weight: 4, maxPoints: 10});

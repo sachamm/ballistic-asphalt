@@ -2,7 +2,8 @@
 import {fireTakes} from "../rules/combat.mjs";
 import {windShellHit,windShellFitted,windShellBreaks,windShellSpeed} from "../rules/wind-shell.mjs";
 import {droppedObstacle,placeDroppedObstacle} from "./debris-production.mjs";
-import {stepDone,stepResult,stepUpdate} from "./component-hits.mjs";
+import {itemChange,stepDone,stepResult,stepUpdate} from "./component-hits.mjs";
+import {workingCoats} from "../rules/radar-hiding.mjs";
 
 const path = "system.design.windShellState";
 
@@ -18,15 +19,17 @@ async function dropShell(actor,state,{encounterCounter,tokenPose}) {
   return "GM: check for one wind shell debris counter behind the cycle and place it if missing.";
 }
 
-function lossFields(state) {
-  return {[`${path}.lost`]:true,[`${path}.motion`]:"",[`${path}.open`]:false,[`${path}.slowAfter`]:state?.id??""};
+// The radar coats lie over the shell and go with it (Compendium 1990 p. 87).
+function lossFields(actor,state) {
+  const coats = workingCoats(actor.items.contents);
+  return {...(coats.length ? {items:coats.map(item=>itemChange(item.id,{"system.durability.value":0}))} : {}),[`${path}.lost`]:true,[`${path}.motion`]:"",[`${path}.open`]:false,[`${path}.slowAfter`]:state?.id??""};
 }
 
 export async function finishWindShell(actor,operation,state,deps) {
   const design = actor.system.design;
   if (!windShellFitted(design) || design.windShellState?.motion !== operation.motion) return "Wind shell no longer available.";
   const lost = windShellBreaks(operation.motion,actor.system.speed);
-  const fields = lost ? lossFields(state) : {[`${path}.motion`]:"",[`${path}.open`]:operation.open};
+  const fields = lost ? lossFields(actor,state) : {[`${path}.motion`]:"",[`${path}.open`]:operation.open};
   try {
     if (!await actor.update(fields)) return "The wind shell change was cancelled. Check its position.";
   } catch {
@@ -52,7 +55,7 @@ export async function interceptWindShell(actor,hit,state,progress,deps) {
   if (!result) return null;
   if (!done) {
     const damage = (actor.system.design.windShellState?.damage ?? 0) + result.absorbed;
-    const update = {[`${path}.damage`]:damage,...(result.lost ? lossFields(state) : {})};
+    const update = {[`${path}.damage`]:damage,...(result.lost ? lossFields(actor,state) : {})};
     // Penetrating hits get their fire check on the normal damage route. For
     // stopped hits save it with the shell loss so a retry cannot add it twice.
     const {armorType,tireFireproof} = actor.system.design;

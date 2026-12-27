@@ -8,7 +8,8 @@
 // p. 52 retrofit charge on points beyond the original design's (pp. 49, 52), and go on as ordinary paid armor
 // stock, three points per Medium roll (p. 41). The old points go to the parts inventory with their damage
 // (issue #236). Pure helpers only.
-import {ARMOR,BODIES,designBody,FACINGS} from "./construction.mjs";
+import {BODIES,designBody,FACINGS} from "./construction.mjs";
+import {ARMOR} from "./armor-types.mjs";
 import {bodyFacings} from "./armor-locations.mjs";
 import {SIDECAR_FRAMES} from "./cycles-trikes.mjs";
 import {armorPurchaseQuote,bedBoxArmorPurchaseQuote,sidecarArmorPurchaseQuote} from "./purchases.mjs";

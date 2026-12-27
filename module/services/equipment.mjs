@@ -14,7 +14,7 @@ import {brokenAncestorLinks,defaultLinkAim} from "../rules/link-validation.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {tireCondition} from "../rules/tires.mjs";
 import {wheelguardConstruction,DECOY_GUARD,guardPositionRefusal,seatedGuardSlot} from "../rules/wheelguards.mjs";
-import {ARMOR} from "../rules/construction.mjs";
+import {ARMOR} from "../rules/armor-types.mjs";
 import {finite} from "../rules/validation.mjs";
 import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorErrors,componentArmorFitted,componentArmorFits,componentArmorLeft,componentArmorSet} from "../rules/component-armor.mjs";
 import {FIRE_INSULATION_SOURCE,fireInsulated,fireInsulationErrors,fireInsulationFits} from "../rules/fire-insulation.mjs";
