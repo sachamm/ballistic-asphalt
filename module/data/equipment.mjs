@@ -175,6 +175,8 @@ Object.assign(PRESETS, {
   dartGun: compendiumWeapon(76,"Flechette gun",6,"1d6+1",700,100,1,2,20,10,2.5,{areaEffect: true,softOnly: true}),
   scatterGun: compendiumWeapon(76,"Vehicle shotgun",6,"2",950,90,1,2,10,5,1,{areaEffect: true}),
   heavyCannon: compendiumWeapon(76,"Heavy cannon",7,"4d6",4500,500,4,5,10,100,10,{burst: true,burstRadius: 2}),
+  // p. 77: oversized vehicles only, facing front or back (rules/restricted-mounts.mjs).
+  tankGun: compendiumWeapon(77,"Tank gun",7,"8d6",10000,1200,10,10,10,100,20,{burst: true,burstRadius: 2,explosive: true,tankGun: true}),
   // Magnetic needle gun (p. 76): a round and half a power unit for every shot (module/rules/shot-draw.mjs).
   needleGun: compendiumWeapon(76,"Magnetic needle gun",6,"3d6",10000,300,2,3,10,50,10,{areaEffect: true,shotDraw: 0.5}),
   // The fire table on p. 31 has no row for either X-ray beam, so neither has a
@@ -219,7 +221,7 @@ Object.assign(PRESETS, {
   heavyFlame: compendiumWeapon(78,"Heavy-duty flamethrower",6,"2d6",1250,650,3,3,10,50,10,{kind: "flame",fireModifier: 5,burnDuration: 3,maxRange: 15,explosive: true,areaEffect: true}),
   lightFlame: compendiumWeapon(78,"Light flamethrower",6,"1d6-2",350,250,1,1,10,15,3,{kind: "flame",fireModifier: 2,burnDuration: 3,maxRange: 5,explosive: true,areaEffect: true})
 });
-PRESETS.heavyCannon.flags["ballistic-asphalt"].supplementalSources = [{publication: COMPENDIUM,page: 34,fields: ["burstRadius"]}];
+for (const key of ["heavyCannon", "tankGun"]) PRESETS[key].flags["ballistic-asphalt"].supplementalSources = [{publication: COMPENDIUM,page: 34,fields: ["burstRadius"]}];
 
 // Compendium pp. 88-92: gear the book gives a price, weight and size but no
 // game effect (#27 step 2). Each is a part to buy, carry and lose; what it does
@@ -487,8 +489,8 @@ PRESETS.superRocket.flags["ballistic-asphalt"].supplementalSources = [{publicati
 // apply to the rocket itself.
 export const AMMUNITION_VARIANTS = {
   highDensity: {label: "high-density rounds", page: 80, weapons: ["gun", "rotary", "cannon"], perDie: 1, costFactor: 2, weightFactor: 2},
-  shapedCharge: {label: "shaped-charge shells", page: 80, weapons: ["recoilless", "antiArmor"], perDie: 1, costFactor: 1.5, weightFactor: 1, noBurst: true},
-  sabot: {label: "sabot shells", page: 80, weapons: ["antiArmor"], perDie: 2, costFactor: 2, weightFactor: 1.5, noBurst: true},
+  shapedCharge: {label: "shaped-charge shells", page: 80, weapons: ["recoilless", "antiArmor", "tankGun"], perDie: 1, costFactor: 1.5, weightFactor: 1, noBurst: true},
+  sabot: {label: "sabot shells", page: 80, weapons: ["antiArmor", "tankGun"], perDie: 2, costFactor: 2, weightFactor: 1.5, noBurst: true},
   armorPiercing: {label: "armor-piercing warhead", page: 80, weapons: ["rocket", "lightRocket", "mediumRocket", "miniRocket", "rocketPod", "microLauncher", "launcher"], perDie: 1, costFactor: 1.5, weightFactor: 1, noBurst: true},
   // Fire modifier one higher and a burn duration of 1 (pp. 31 and 81).
   // The igniting oil dispenser takes the same fuel; its slick then burns for two turns (the `highTemperature` field load).
@@ -503,7 +505,7 @@ export const AMMUNITION_VARIANTS = {
   // Sustained fire can reach +3 on the third turn; every die does 1 less. Same price and weight (p. 81).
   tracer: {label: "tracer rounds", page: 81, weapons: ["gun", "rotary", "cannon"], perDie: -1, costFactor: 1, weightFactor: 1, tracer: true},
   // Same damage; metal armor loses a point on each die of 4 or more, not only 5 or more (p. 81).
-  squashHead: {label: "squash-head shells", page: 81, weapons: ["recoilless", "antiArmor", "heavyCannon"], perDie: 0, costFactor: 1.5, weightFactor: 1, metalLossFrom: 4},
+  squashHead: {label: "squash-head shells", page: 81, weapons: ["recoilless", "antiArmor", "heavyCannon", "tankGun"], perDie: 0, costFactor: 1.5, weightFactor: 1, metalLossFrom: 4},
   // +1 a die that fireproof armor does not take (p. 81). A single rocket doubles in price and weighs half again, and
   // its fire numbers go by its size; each launcher's round has its own printed price, weight and fire numbers.
   incendiaryWarhead: {label: "incendiary warhead", page: 81, weapons: ["miniRocket", "lightRocket", "mediumRocket", "rocket", "rocketPod", "microLauncher", "launcher"], perDie: 1, costFactor: 2, weightFactor: 1.5, fireproofLess: "bonus",
