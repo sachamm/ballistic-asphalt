@@ -33,7 +33,7 @@ export class FightAwards extends HandlebarsApplicationMixin(ApplicationV2) {
   async _prepareContext(options) {
     const reports=fightReports(),report=currentReport(this.fight)??currentReport(reports.at(-1)?.id);
     this.fight=report?.id??null;
-    return {...await super._prepareContext(options),fight:report?fightAwardsView(report,drafts.get(report.id)??{},{open:this.openPeople}):null,
+    return {...await super._prepareContext(options),sheetId:this.id||ID,fight:report?fightAwardsView(report,drafts.get(report.id)??{},{open:this.openPeople}):null,
       reports:reports.length>1?reports.map((entry,index)=>({value:entry.id,label:`${index+1}. ${entry.scene||"Fight"}: ${entry.vehicles.map(vehicle=>vehicle.name).join(", ")||entry.people.map(person=>person.name).join(", ")}`,selected:entry.id===this.fight})):null};
   }
 

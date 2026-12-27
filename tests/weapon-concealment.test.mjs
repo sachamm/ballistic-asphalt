@@ -5,7 +5,7 @@ import {readFileSync} from "node:fs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {equipmentInspector,LINK_KINDS,AIMING_KINDS} from "../module/rules/equipment.mjs";
 import {declaredWeaponPorts,weaponDeclaration} from "../module/rules/weapon-declaration.mjs";
-import {WEAPON_CONCEALMENT_NOTICE,seesDecoys,weaponConcealedFrom,concealEquipmentRows,weaponsConcealed} from "../module/sheets/weapon-concealment.mjs";
+import {WEAPON_CONCEALMENT_NOTICE,seesDecoys,weaponConcealedFrom,concealEquipmentRows,concealWheelguardRows,concealArmoredHubRows,neutralizeDecoyName,weaponsConcealed} from "../module/sheets/weapon-concealment.mjs";
 
 class BaseSheet {
   constructor(){this.rendered=false;this.isEditable=false;this.events=[];}
@@ -219,4 +219,56 @@ test("an outside viewer sees a deployment-only link's mechanisms, but not a mixe
   assert.deepEqual([deploy.deploymentLink,deploy.mixedLink,deploy.deploymentMembers],[true,false,[{label:"Rear actuators",state:"raised"}]]);
   assert.deepEqual([mixed.mixedLink,mixed.deploymentMembers],[false,[]]);
   assert(!visibleText(concealed).includes("Machine gun"));
+});
+
+test("all four real-vs-decoy pairs neutralize identically for non-inspectors and remain intact for inspectors",()=>{
+  const realRam=component("r1","ramplate","Ram plate");
+  const fakeRam=component("r2","decoyRamplate","Fake ram plate");
+  const realTurret=component("t1","turret1","Turret");
+  const fakeTurret=component("t2","fakeTurret","Fake turret");
+  const realBlades=component("b1","bodyBlades","Body blades");
+  const fakeBlades=component("b2","fakeBlades","Fake body blades");
+  const realGuard=component("g1","wheelguard","Wheel guard",{guardCorner:"front-left",guardArmor:{value:5,max:5},guardMetal:{value:0,max:0},guardFake:false});
+  const fakeGuard=component("g2","decoyWheelguard","Fake wheel guard",{guardCorner:"front-left",guardArmor:{value:1,max:1},guardMetal:{value:0,max:0},guardFake:true});
+  const realHub={id:"h1",name:"Armored hub (front-left)",type:"component",system:{kind:"wheelHub",location:"equipment",guardCorner:"front-left",guardArmor:{value:4,max:4},guardMetal:{value:0,max:0},guardFake:false,durability:{value:1,max:1}}};
+  const fakeHub={id:"h2",name:"Decoy hub (front-left)",type:"component",system:{kind:"wheelHub",location:"equipment",guardCorner:"front-left",guardArmor:{value:1,max:1},guardMetal:{value:0,max:0},guardFake:true,durability:{value:1,max:1}}};
+  const pairs=[[realRam,fakeRam],[realTurret,fakeTurret],[realBlades,fakeBlades],[realGuard,fakeGuard],[realHub,fakeHub]];
+  const all=pairs.flat();
+  vehicle(all);
+
+  for(const [real,decoy] of pairs) {
+    assert.equal(weaponConcealedFrom(real,observer),true,real.id);
+    assert.equal(weaponConcealedFrom(decoy,observer),true,decoy.id);
+    assert.equal(weaponConcealedFrom(real,owner),false,real.id);
+    assert.equal(weaponConcealedFrom(decoy,gm),false,decoy.id);
+    assert.equal(neutralizeDecoyName(real),neutralizeDecoyName(decoy));
+    assert.equal(neutralizeDecoyName(decoy,{inspector:true}),decoy.name);
+    const [realRow]=concealEquipmentRows([row(real)],[real]);
+    const [decoyRow]=concealEquipmentRows([row(decoy)],[decoy]);
+    assert.deepEqual({...realRow,id:"same"},{...decoyRow,id:"same"});
+    assert.equal(realRow.concealed,true);
+    assert.doesNotMatch(JSON.stringify(decoyRow),/fake|decoy/i);
+  }
+
+  // Wheelguard panel rows neutralize `decoy: true`, `"decoy, whole"`, and real armor totals.
+  const panelRows=[
+    {id:"g1",name:"Wheel guard",decoy:false,corner:"front-left",plastic:5,metal:0,remaining:"5 armor + 0 metal remaining",positions:[]},
+    {id:"g2",name:"Fake wheel guard",decoy:true,corner:"front-left",plastic:1,metal:0,remaining:"decoy, whole",positions:[]}
+  ];
+  assert.equal(concealWheelguardRows(panelRows,[realGuard,fakeGuard],{inspector:true}),panelRows);
+  const publicGuards=concealWheelguardRows(panelRows,[realGuard,fakeGuard]);
+  assert.deepEqual({...publicGuards[0],id:"same"},{...publicGuards[1],id:"same"});
+  assert.equal(publicGuards[1].decoy,false);
+  assert.equal(publicGuards[1].remaining,"whole");
+  assert.doesNotMatch(publicGuards.map(entry=>`${entry.name} ${entry.remaining}`).join(" "),/fake|decoy/i);
+
+  // Armored hub panel rows neutralize real vs decoy hubs identically.
+  const hubPanel=[
+    {corner:"front-left",decoy:false,fitted:4,left:4,max:10,metal:true},
+    {corner:"front-left",decoy:true,fitted:1,left:1,max:10}
+  ];
+  assert.equal(concealArmoredHubRows(hubPanel,{inspector:true}),hubPanel);
+  const publicHubs=concealArmoredHubRows(hubPanel);
+  assert.deepEqual(publicHubs[0],publicHubs[1]);
+  assert.equal(publicHubs[1].decoy,false);
 });

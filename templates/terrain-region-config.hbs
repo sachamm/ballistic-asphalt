@@ -104,7 +104,7 @@
     <button type="submit" data-terrain-save aria-describedby="{{ids.problem}} {{ids.error}}"{{#if pending}} disabled{{/if}}>Save terrain</button>
     <button type="button" data-action="clear" aria-describedby="{{ids.error}}"{{#if pending}} disabled{{/if}}>Remove terrain tag</button>
   </div>
-  <p id="{{ids.problem}}" class="ba-error" data-terrain-problem aria-live="polite" aria-atomic="true">{{view.problem}}</p>
-  <p id="{{ids.status}}" data-terrain-status role="status" aria-live="polite" aria-atomic="true">{{status}}</p>
-  <p id="{{ids.error}}" class="ba-error" data-terrain-error role="alert" aria-atomic="true">{{error}}</p>
+  <p id="{{ids.problem}}" class="ba-error" data-terrain-problem>{{view.problem}}</p>
+  <p id="{{ids.status}}" data-terrain-status data-sheet-announcer role="status" aria-live="polite" aria-atomic="true">{{status}}</p>
+  <p id="{{ids.error}}" class="ba-error" data-terrain-error data-sheet-alert role="alert" aria-atomic="true">{{error}}</p>
 </section>

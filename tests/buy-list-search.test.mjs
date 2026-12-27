@@ -53,6 +53,6 @@ test("each search box is labelled, described and next to the list it narrows",()
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   for(const {search,list} of BUY_LIST_SEARCHES) {
     assert.match(template,new RegExp(`<label>Search [^<]+<input type="search" data-input="${search}"[^>]*aria-describedby="\\{\\{attackErrorPrefix\\}\\}-${search}-help"></label><label>[^<]+<select data-input="${list}">`));
-    assert.ok(template.includes(`<output data-buy-list-count="${list}" aria-live="polite"></output><p id="{{attackErrorPrefix}}-${search}-help">`));
+    assert.ok(template.includes(`<p data-buy-list-count="${list}"></p><p id="{{attackErrorPrefix}}-${search}-help">`));
   }
 });

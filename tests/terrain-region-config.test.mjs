@@ -424,3 +424,24 @@ test("tag heights complete a lone bottom or top, with full Region ranges taking 
   assert.deepEqual(obstacleRange({bottom:3,top:3},5),{bottom:3,top:8});
   assert.equal(obstacleRange({top:2}),null);
 });
+
+test("selecting No terrain and saving removes the tag via null, and template uses the single live-region pattern",async()=>{
+  const creek=region("Creek",{kind:"debris"}),{app,TerrainRegionConfig}=await openForm(creek);
+  type(app,{kind:""});
+  await TerrainRegionConfig.DEFAULT_OPTIONS.form.handler.call(app,{preventDefault(){}});
+  assert.equal(tag(creek),undefined);
+  assert.equal(app.terrainStatus,"Terrain tag removed.");
+  assert.equal(app.terrainError,"");
+  assert.equal(app.terrainDomScope?.disposed,false);
+  await app.close();
+  assert.equal(app.terrainDomScope,null);
+
+  const {readFile}=await import("node:fs/promises");
+  const template=await readFile(new URL("../templates/terrain-region-config.hbs",import.meta.url),"utf8");
+  assert.doesNotMatch(template,/<output\b/i);
+  assert.match(template,/data-terrain-problem>\{\{view\.problem\}\}<\/p>/);
+  assert.equal((template.match(/aria-live="polite"/g)??[]).length,1,"exactly one polite live region");
+  assert.equal((template.match(/role="alert"/g)??[]).length,1,"exactly one urgent alert region");
+  assert.match(template,/data-terrain-status data-sheet-announcer role="status" aria-live="polite"/);
+  assert.match(template,/data-terrain-error data-sheet-alert role="alert"/);
+});
