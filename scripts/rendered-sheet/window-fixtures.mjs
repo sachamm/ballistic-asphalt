@@ -3,6 +3,8 @@
 // the three tool windows and the chat cards the system posts. Like
 // fixtures.mjs, everything here is invented for layout and style checks; no
 // rule is evaluated and nothing is evidence of game behavior.
+import {pendingCard,resultCard,refusalCard} from "../../module/services/chat-cards.mjs";
+
 const id=key=>`fw-${String(key).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")}`;
 const LONG="This explanation is deliberately long so that wrapping, clipping and reflow are exercised at narrow widths and at high zoom without any horizontal scrolling.";
 const LONG_ID="Actor.syntheticIdentifier0123456789.Item.anotherSyntheticIdentifier0123456789";
@@ -41,14 +43,19 @@ const terrain=({pending=false}={})=>({
     values:{heightFeet:15,depthFeet:2,widthFeet:10,hasRamp:true,immovable:false,dp:80,collapseAt:15,wallOptions:options("Not a wall","Low wall","Heavy wall","Building footprint"),dmOptions:options("1 (default)","2","1/2"),climbOptions:options("Not climbable","Tree","Hard building"),climbFeet:15,angle:30,direction:90,steep:true,downhill:180,slopeMph:5,steepSideways:true,climbGradeOptions:options("Choose a grade","Tree","Hard building"),climbHeight:30,ceilingDp:5}}
 });
 
-// The three shapes of chat message the system writes (services/gameplay.mjs),
-// inside a stand-in for the chat log. Foundry's own message markup is not reproduced.
+// The chat cards the system writes, built by its own card builder (services/chat-cards.mjs): one finished report
+// of each kind, a refusal, an interrupted request and a waiting one, inside a stand-in for the chat log.
+// Foundry's own message markup is not reproduced.
 const card=(content,author)=>`<li class="chat-message message" data-host><header class="message-header" data-host><h4 class="message-sender" data-host>${author}</h4></header><div class="message-content" data-host>${content}</div></li>`;
 const chat=()=>`<ol class="chat-log" data-audit-root data-host style="list-style:none;margin:0;padding:0.5rem;">${[
-  card(`<article class="ba-result"><h3>Ballistic Asphalt</h3><p>Synthetic car fires at Opponent: 2d6 = 7 against 9 (miss). ${LONG}</p></article>`,"Synthetic GM"),
-  card(`<article class="ba-result"><h3>Ballistic Asphalt</h3><p>First line of a phase report.</p><p>Second line: Actor.${LONG_ID}</p></article>`,"Synthetic GM"),
-  card(`<div class="ballistic-asphalt"><p class="ba-error">The phase has changed; refresh before advancing. ${LONG}</p></div>`,"Synthetic player"),
-  card(`<p class="ba-command">personalAttack: awaiting GM resolution</p>`,"Synthetic player")
+  card(resultCard({summary:`Synthetic car fires at Opponent: 2d6 = 7 against 9 (miss). ${LONG}`,details:["To hit 7, range -1, target speed -1.",`Reference: Actor.${LONG_ID}`]},{action:"attack",timing:"Turn 3, phase 2"}),"Synthetic GM"),
+  card(resultCard(`Synthetic car moves straight 1 inch at 40 mph. ${LONG}`,{action:"move"}),"Synthetic GM"),
+  card(resultCard(["First line of a phase report.",`Second line: Actor.${LONG_ID}`],{action:"next"}),"Synthetic GM"),
+  card(resultCard("Synthetic car hits Opponent: a t-bone on the front at 40 mph.",{action:"collision"}),"Synthetic GM"),
+  card(resultCard(["A synthetic power plant has dried out.","A second synthetic power plant has dried out."],{variant:"service"}),"Synthetic GM"),
+  card(refusalCard(`The phase has changed; refresh before advancing. ${LONG}`),"Synthetic player"),
+  card(refusalCard(`attack: the GM's client stopped while it resolved this request. ${LONG}`,{interrupted:true}),"Synthetic player"),
+  card(pendingCard("personalAttack"),"Synthetic player")
 ].join("")}</ol>`;
 
 export const WINDOWS={

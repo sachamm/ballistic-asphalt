@@ -6,6 +6,8 @@
 // Deliberately narrow. A page closes only its own user's running cards, and only as it loads, when it cannot be resolving anything itself. It
 // concludes nothing about other GM users (one reported as disconnected may still have a live page) and leaves waiting requests alone (another page
 // may still hold them, and one never started has saved nothing).
+import {refusalCard} from "./chat-cards.mjs";
+
 const ID="ballistic-asphalt";
 export const INTERRUPTED_TEXT=action=>`${action}: the GM's client stopped while it resolved this request. Part of it may have been saved, and it is not repeated automatically. Check the current records with the GM before sending it again.`;
 // Whether the loading page closes this card: marked running by this GM user, and not finished meanwhile by another tab of this browser.
@@ -23,7 +25,7 @@ export async function closeInterruptedCommands(messages,{me,finished,escape}) {
     if(!command||!interruptedHere({status:message.getFlag(ID,"status"),resolver:message.getFlag(ID,"resolver"),finishedHere:finished.has(message.id)},me))continue;
     const action=typeof command.action==="string"&&command.action?command.action:"request";
     let saved;
-    try{saved=await message.update({content:`<div class="ballistic-asphalt"><p class="ba-error">${escape(INTERRUPTED_TEXT(action))}</p></div>`,[`flags.${ID}.status`]:"failed",[`flags.${ID}.interrupted`]:true});}
+    try{saved=await message.update({content:refusalCard(INTERRUPTED_TEXT(action),{interrupted:true,escape}),[`flags.${ID}.status`]:"failed",[`flags.${ID}.interrupted`]:true});}
     catch(error){console.error("Ballistic Asphalt interrupted request",error);}
     (saved===undefined?unsaved:stopped).push(message.id);
   }

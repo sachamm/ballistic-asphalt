@@ -215,10 +215,12 @@ test("the other windows' fixtures name real templates, hold plain data and copy 
     assert.equal(new Set(ids).size,ids.length,`${label}: ids are unique`);
     for(const value of ids)assert.match(value,/^fw-[a-z0-9-]+$/,`${label}: ${value}`);
   }
-  // The chat fixture uses the three shapes the services write, so a change there shows up here.
-  const services=readFileSync(new URL("../module/services/gameplay.mjs",import.meta.url),"utf8"),chat=WINDOWS["chat cards"].html();
-  for(const shape of ['<article class="ba-result"><h3>Ballistic Asphalt</h3>','<div class="ballistic-asphalt"><p class="ba-error">','<p class="ba-command">']) {
-    assert.ok(services.includes(shape),`the services still post ${shape}`);assert.ok(chat.includes(shape),`the fixture renders ${shape}`);
+  // The chat fixture is built by the services' own card builder (chat-cards.mjs), so a change to a card's shape shows up here. The services write no card markup of their own.
+  const chat=WINDOWS["chat cards"].html(),article=(variant,category)=>`<article class="ballistic-asphalt ba-result ba-card ba-card--${variant}"><h3><span class="ba-card__kicker">Ballistic Asphalt</span> · ${category}</h3><p class="ba-card__summary">`;
+  for(const shape of [article("move","Movement"),article("attack","Attack"),article("phase","Phase"),article("collision","Collision"),article("service","Service"),'<details><summary data-keyboard-focus="true">Details</summary><p>','<footer class="ba-card__timing">Turn 3, phase 2</footer></article>','<div class="ballistic-asphalt ba-card ba-card--error"><p class="ba-error">','<div class="ballistic-asphalt ba-card ba-card--interrupted"><p class="ba-error">','<div class="ballistic-asphalt ba-card ba-card--pending"><p class="ba-command">personalAttack: awaiting GM resolution</p></div>'])assert.ok(chat.includes(shape),`the fixture renders ${shape}`);
+  for(const [file,calls] of [["gameplay.mjs",["pendingCard(","resultCard(","refusalCard("]],["stranded-commands.mjs",["refusalCard("]]]) {
+    const source=readFileSync(new URL(`../module/services/${file}`,import.meta.url),"utf8");
+    for(const call of calls)assert.ok(source.includes(call),`${file} builds its cards with ${call}`);assert.doesNotMatch(source,/class="ba-(?:result|command|error|card)/,`${file} writes no card markup of its own`);
   }
   assert.match(chat,/^<ol class="chat-log" data-audit-root data-host/);
 });

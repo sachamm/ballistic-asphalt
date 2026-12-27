@@ -36,7 +36,7 @@ test("interrupted requests are closed with one update each; every other card is 
   const other={id:"m8",getFlag:()=>undefined,update:async()=>{throw new Error("not a command card");}};
   const report=await scan([interrupted,theirs,waiting,done,failed,blocked,unnamed,other,null]);
   assert.deepEqual(report,{stopped:["m1"],unsaved:[]});
-  assert.deepEqual(interrupted.updates,[{content:`<div class="ballistic-asphalt"><p class="ba-error">${escape(INTERRUPTED_TEXT("attack"))}</p></div>`,[`flags.${ID}.status`]:"failed",[`flags.${ID}.interrupted`]:true}]);
+  assert.deepEqual(interrupted.updates,[{content:`<div class="ballistic-asphalt ba-card ba-card--interrupted"><p class="ba-error">${escape(INTERRUPTED_TEXT("attack"))}</p></div>`,[`flags.${ID}.status`]:"failed",[`flags.${ID}.interrupted`]:true}]);
   assert.match(interrupted.content,/may have been saved/);assert.match(interrupted.content,/not repeated automatically/);
   for(const message of [theirs,waiting,done,failed,blocked,unnamed])assert.deepEqual(message.updates,[]);
   // A second scan finds nothing left to close.
