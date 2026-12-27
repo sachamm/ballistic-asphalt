@@ -16,6 +16,7 @@ import { finite, choice, nonnegative } from "./validation.mjs";
 import {DROPPED_KINDS,equipmentHandling,AERO_KINDS,CYCLE_AERO_REFUSAL,aeroCounts,CUTTER_RAMPLATE_REFUSAL,cutterWithRamplate,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "./equipment.mjs";
 import {wheelguardConstruction,wheelguardPair,guardPlacementErrors} from "./wheelguards.mjs";
 import {HUB_KIND,hubConstruction,hubErrors,isMetalHub} from "./armored-hubs.mjs";
+import {secondDriverErrors} from "./second-driver.mjs";
 import {turretFrame} from "./sidecar-turrets.mjs";
 import {rocketPlatform,bodyPlatformCapacity,platformRocket,GUNNER_TURRET,BACK_TURRET,TURRET_MOUNTS,isTurretMount,laserTurretErrors,turretPlace} from "./turrets.mjs";
 import {boostedPlantCost,boostedPower,builtBoosters,BOOSTERS_LOCKED,builtCells,cellsPlant,cellsCapacity,CELLS_LOCKED,builtHighOutput,highOutputPlant,HIGH_OUTPUT_FAMILY,HIGH_OUTPUT_LOCKED} from "./plant-boosters.mjs";
@@ -63,6 +64,7 @@ import {alarmDesignErrors} from "./anti-theft.mjs";
 import {dischargerErrors} from "./dischargers.mjs";
 import {ATAD_KIND,atadSensorCost} from "./automatic-targeting.mjs";
 import {coverFamily,coverCandidate,installedCover} from "./weapon-covers.mjs";
+import {installedPatch} from "./port-patch.mjs";
 import {componentArmorBuild,componentArmorErrors,componentArmorFitted,componentArmorShared} from "./component-armor.mjs";
 import {fireInsulated,fireInsulationBuild,fireInsulationCovered,fireInsulationErrors} from "./fire-insulation.mjs";
 import {reserveItem} from "./laser-reserve.mjs";
@@ -370,6 +372,7 @@ export function construction(options) {
   if((options.items??[]).some(item=>(item.system??item).kind==="torpedoDecoy"&&(item.system??item).location!=="cargo"&&
     (vehicleFamily(body)!=="boat"||(item.system??item).mount!=="rear")))errors.push("Fit a floating decoy at a boat's stern.");
   errors.push(...laserTurretErrors(options.items??[],body,{turretSidecar:Boolean(turretFrame(options.sidecar))}));
+  errors.push(...secondDriverErrors(options.items??[],options));
   errors.push(...bombLoad(body,options.items??[]).errors);
   errors.push(...chuteErrors(options),...foilErrors(body,options.items??[]));
   errors.push(...crewSealErrors(options.items??[],body));
@@ -1172,6 +1175,8 @@ function waterConstruction({
     if (data.magazineSwitch) extraMagCost += 250 * count;
     itemWeight += (nonnegative(data.weight ?? 0, "Equipment weight") + primaryLoad.weight) * count + extraMagWeight;
     itemCost += (nonnegative(data.cost ?? 0, "Equipment cost") + primaryLoad.cost) * count + extraMagCost;
+    const patch = item.type === "weapon" ? installedPatch(data) : {cost: 0, weight: 0};
+    itemWeight += patch.weight * count; itemCost += patch.cost * count; fittedGearCost += patch.cost * count;
     const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
     if (data.location === "cargo") {
       if(data.ammoEjector||data.stabilized||data.protectedAmmo) {
@@ -1360,6 +1365,8 @@ function hoverConstruction({
     if (data.magazineSwitch) extraMagCost += 250 * count;
     itemWeight += (nonnegative(data.weight ?? 0, "Equipment weight") + podExtra.weight + primaryLoad.weight) * count + extraMagWeight;
     itemCost += (nonnegative(data.cost ?? 0, "Equipment cost") + podExtra.cost + primaryLoad.cost) * count + extraMagCost;
+    const patch = item.type === "weapon" ? installedPatch(data) : {cost: 0, weight: 0};
+    itemWeight += patch.weight * count; itemCost += patch.cost * count; fittedGearCost += patch.cost * count;
     const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
     if (data.location === "cargo") {
       cargoUsed += space + extraMagSpaces;
@@ -1574,6 +1581,8 @@ function helicopterConstruction({
     const weightBefore = itemWeight;
     itemWeight += (nonnegative(data.weight ?? 0, "Equipment weight") + podExtra.weight + primaryLoad.weight) * count + extraMagWeight;
     itemCost += (nonnegative(data.cost ?? 0, "Equipment cost") + podExtra.cost + primaryLoad.cost) * count + extraMagCost;
+    const patch = item.type === "weapon" ? installedPatch(data) : {cost: 0, weight: 0};
+    itemWeight += patch.weight * count; itemCost += patch.cost * count; fittedGearCost += patch.cost * count;
     const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
     if (data.location === "cargo") {
       if(data.ammoEjector||data.stabilized||data.protectedAmmo) {

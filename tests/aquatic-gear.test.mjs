@@ -171,7 +171,7 @@ test("a prone crawler keeps crawl priority even with sled throttle",async()=>{
   for(const speed of [5,10,15])await gear("throttle",{speed});
   person.system.pedestrian={pace:"crawl",prone:true};
   assert.equal(footSpeed(person),5);
-  assert.equal(footAllowance(person,{id:"pool",turn:1,phase:2}),0.25);
+  assert.deepEqual([1,2,3,4,5].map(phase=>footAllowance(person,{id:"pool",turn:1,phase})),[0,0.25,0,0.25,0]);
 });
 
 test("phase completion waits for the sled movement to be spent or declined",async()=>{

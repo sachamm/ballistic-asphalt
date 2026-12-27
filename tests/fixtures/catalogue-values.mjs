@@ -332,6 +332,7 @@ export const VEHICLE_ENTRIES=[
     gunnerSoftware:[2500,0,0,1]
   }},
   {publication:"compendium-2e-1990",page:89,rows:{
+    secondDriver:[1000,50,0,1],
     ignitionReceiver:[100,0,0,1],
     rammingBomb:[100,100,1,2],
     convertibleTop:[1500,50,2,1],

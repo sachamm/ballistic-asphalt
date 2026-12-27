@@ -8,6 +8,7 @@ import {checkVehicleSave,clearCreatedService} from "../services/record-locks.mjs
 import {INTERIOR_ORDERS} from "../rules/interior-layout.mjs";
 import {ARMOR_RECORD_FACINGS} from "../rules/armor-locations.mjs";
 import {ARMOR_TYPES} from "../rules/armor-types.mjs";
+import {PORT_PATCH_STATES} from "../rules/port-patch.mjs";
 const { NumberField, StringField, SchemaField, ArrayField, BooleanField, ObjectField, AnyField } = foundry.data.fields;
 
 const number = (options = {}) => new NumberField({
@@ -343,7 +344,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       burstRadius:number({min:0}),
       tripodShield:resource(),
       tripodLinked:new ArrayField(new SchemaField({profile:text(),rounds:count(),lastFired:text(),lastTarget:text(),sustained:count()})),
-      pintle: flag(), weaponCover: flag(), coverClosed: flag(), coverTurn: text(), link: text(), lastFired: text(), lastTarget: text(), sustained: count()
+      pintle: flag(), weaponCover: flag(), coverClosed: flag(), coverTurn: text(), portPatch: new StringField({required:true,nullable:false,initial:"",blank:true,choices:PORT_PATCH_STATES}), link: text(), lastFired: text(), lastTarget: text(), sustained: count()
     };
   }
 }

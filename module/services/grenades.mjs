@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {blownPatch} from "../rules/port-patch.mjs";
 import {burnedWreckRefusal} from "../rules/burned-wreck.mjs";
 import {guidanceModifier} from "../rules/radio-control.mjs";
 import {requirePintleGunner} from "../rules/pintle.mjs";
@@ -914,7 +915,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   // As for ordinary fire (#35): the crew member's action first, then the launcher's round and stamp in one update of the vehicle, read back.
   const key=`${state.id}:${state.turn}`;
   try{await recordCrewAction(gunner,state);}catch(error){throw amendError(error,text=>`${text.replace(/\.$/,"")}; nothing was launched.`);}
-  const unspent=await tryPerson(actor,{items:[itemPatch(weapon,{"system.ammunition":consumed.ammunition,"system.grenadeRounds":consumed.grenadeRounds,"system.magazines":consumed.magazines,"system.selectedMagazine":consumed.selectedMagazine,"system.lastFired":key})]},
+  const unspent=await tryPerson(actor,{items:[itemPatch(weapon,{"system.ammunition":consumed.ammunition,"system.grenadeRounds":consumed.grenadeRounds,"system.magazines":consumed.magazines,"system.selectedMagazine":consumed.selectedMagazine,"system.lastFired":key,...blownPatch(weapon.system)})]},
     ()=>weapon.system.lastFired===key&&JSON.stringify(weapon.system.ammunition??null)===JSON.stringify(consumed.ammunition??null));
   if(unspent)throw Object.assign(new Error(`${actor.name}, ${weapon.name}: the launch ${unspent}. Nothing was launched; this firing action is used.`),{committed:true});
   if(actor.system.initialized&&recalculate)await recalculate();

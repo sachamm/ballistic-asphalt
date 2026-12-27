@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {blownPatch} from "../rules/port-patch.mjs";
 import {electronicsPower,electronicsDrain,reserveSaved} from "../rules/laser-reserve.mjs";
 import {guidanceModifier} from "../rules/radio-control.mjs";
 import {firingManeuver} from "../rules/combat-accessories.mjs";
@@ -274,7 +275,7 @@ export async function shootCeiling(actor,payload,state,user,{
   await recordCrewAction(gunner,state);
   const drain=electronicsDrain(actor.system,actor.items.contents,energy?shotPower(data):0);
   const ammoUpdate=energy?{}:consumeAmmunition(data);
-  const itemFields={"system.lastFired":turnKey(state),...Object.fromEntries(Object.entries(ammoUpdate).map(([k,v])=>[`system.${k}`,v]))};
+  const itemFields={"system.lastFired":turnKey(state),...blownPatch(data),...Object.fromEntries(Object.entries(ammoUpdate).map(([k,v])=>[`system.${k}`,v]))};
   await savePerson(actor,{...drain.fields,items:[itemPatch(weapon,itemFields),...drain.updates]},()=>reserveSaved(actor.system,actor.items.contents,drain)&&actor.items.get(weapon.id)?.system.lastFired===turnKey(state),"the ceiling shot");
   if(hits.length) {
     state.pending.push(...hits);

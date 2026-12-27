@@ -4,6 +4,7 @@
 // unknown until it fires. A multi-fire rocket pod counts as a single rocket.
 // The classes are the pp. 55-56 weapon headings.
 import {coverClosed} from "./weapon-covers.mjs";
+import {portPatched} from "./port-patch.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {weaponType} from "./equipment.mjs";
 import {burstChargeOf} from "./dischargers.mjs";
@@ -111,7 +112,7 @@ export function declaredWeaponPorts(items,{revealDecoys=false}={}) {
     const {type,data}=entry;
     const decoy=type==="component"&&data.kind==="fakeWeapon";
     if((type!=="weapon"&&!decoy)||data.location==="cargo"||data.personal===true)return null;
-    if(!decoy&&coverClosed(data))return null;
+    if(!decoy&&(coverClosed(data)||portPatched(data)))return null;
     if(decoy&&data.durability?.value<=0)return null;
     // An explicit zero (or negative) quantity records no weapon.
     if(Number.isInteger(data.quantity)&&data.quantity<=0)return null;
@@ -126,10 +127,11 @@ export function declaredWeaponPorts(items,{revealDecoys=false}={}) {
 
 // Weapons everyone knows exactly: those fired in this encounter (Classic p. 55), for the rest of it (Sacha,
 // 2026-12-25). Read from the encounter id that every shot stamps on its weapon, so nothing more is saved and a new
-// encounter forgets it. A weapon in a turret lowered since stays known. `items` need `name`, `type` and `system`.
+// encounter forgets it. A weapon in a turret lowered since stays known. One whose firing-port cover
+// is whole has launched nothing: a jammed launch stamps the weapon without firing it. `items` need `name`, `type` and `system`.
 export function knownWeapons(items,state) {
   if(!state?.active||!state.id||!Array.isArray(items))return [];
-  return items.filter(item=>record(item)&&item.type==="weapon"&&record(item.system)&&item.system.personal!==true&&item.system.location!=="cargo"&&String(item.system.lastFired??"").startsWith(`${state.id}:`))
+  return items.filter(item=>record(item)&&item.type==="weapon"&&record(item.system)&&item.system.personal!==true&&item.system.location!=="cargo"&&!portPatched(item.system)&&String(item.system.lastFired??"").startsWith(`${state.id}:`))
     .map(item=>({name:item.name??"",text:`${item.name??""}, ${portLocation(declaredLocation(item.system))}`}));
 }
 

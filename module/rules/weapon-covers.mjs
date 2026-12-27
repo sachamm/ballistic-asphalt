@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Compendium 1990 p. 85. A weapon cover is independent of a pop-up turret.
+import {patchLoad} from "./port-patch.mjs";
 export const COVER_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:85});
 export const coverFamily=family=>["car","cycle","trike"].includes(family);
 export const coverClosed=data=>data?.weaponCover===true&&data.coverClosed===true;
@@ -22,8 +23,11 @@ export function coverQuote(data) {
   return {covered,cost:250*covered,weight:50*covered,space:covered>2?1:0};
 }
 
+// What concealment and a cover over the firing port (module/rules/port-patch.mjs) add to the vehicle.
 export function installedCover(data) {
-  return data?.weaponCover&&data.location!=="cargo"?coverQuote(data):{cost:0,weight:0,space:0};
+  if(data?.location==="cargo")return {cost:0,weight:0,space:0};
+  const cover=data?.weaponCover?coverQuote(data):{cost:0,weight:0,space:0},patch=patchLoad(data);
+  return {...cover,cost:cover.cost+patch.cost,weight:cover.weight+patch.weight};
 }
 export const coveredWeaponSpace=data=>(data.spaces??0)+installedCover(data).space;
 

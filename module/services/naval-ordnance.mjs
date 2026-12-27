@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {blownPatch} from "../rules/port-patch.mjs";
 import {flyTorpedo} from "./torpedo-flight.mjs";
 import {torpedoDamage} from "../rules/torpedo-flight.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
@@ -67,7 +68,7 @@ export async function fireNaval(actor,p,state,deps) {
       right:((rect.x??0)+rect.width)/scale,bottom:((rect.y??0)+rect.height)/scale};
     Object.assign(round,{id:foundry.utils.randomID(16),source:actor.uuid,name:item.name});
     report=item.name+" launched at "+roundPosition(round)+"."+landing;
-    patch={"system.ammunition.value":0,"system.lastFired":key};
+    patch={"system.ammunition.value":0,"system.lastFired":key,...blownPatch(data)};
   }
   const prior=person.system.lastFired??"";
   const spent=await confirmedWrite(()=>person.update({"system.lastFired":key}),()=>person.system.lastFired===key);

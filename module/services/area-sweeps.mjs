@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {blownPatch} from "../rules/port-patch.mjs";
 import {electronicsPower} from "../rules/laser-reserve.mjs";
 import {guidanceModifier} from "../rules/radio-control.mjs";
 import {seaStateFireModifier} from "./boats.mjs";
@@ -265,7 +266,7 @@ export async function areaSweep(actor, payload, state, user, {
     throw amendError(error, text => `${text.replace(/\.$/, "")}; nothing was fired.`);
   }
   try {
-    await spendSweep(actor, weapon, {...(energy ? {} : ammoUpdate(data)), "system.lastFired": key, "system.lastTarget": "", "system.sustained": 0}, weaponPower(data));
+    await spendSweep(actor, weapon, {...(energy ? {} : ammoUpdate(data)), "system.lastFired": key, "system.lastTarget": "", "system.sustained": 0, ...blownPatch(data)}, weaponPower(data));
   } catch (error) {
     if (error?.committed) throw error;
     throw amendError(error, text => `${text.replace(/\.$/, "")}. Nothing was fired; this firing action is used.`);

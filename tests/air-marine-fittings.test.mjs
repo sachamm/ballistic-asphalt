@@ -152,7 +152,9 @@ test("sinking charges check range before debit and explode only on reaching dept
   await assert.rejects(fire(item,{bearing:90}),/firing arc/);
   await assert.rejects(fire(item,{range:6.1}),/range/);
   assert.equal(p.system.lastFired,"");assert.equal(item.system.ammunition.value,1);
+  item.system.portPatch="whole";
   await fire(item);assert.equal(item.system.ammunition.value,0);
+  assert.equal(item.system.portPatch,"blown");
   assert.equal(saved.navalRounds[0].depth,0);
   await command("next");assert.equal(saved.navalRounds[0].depth,0.25);
   assert.match(await command("next"),/explodes.*10d6/);
@@ -161,7 +163,9 @@ test("sinking charges check range before debit and explode only on reaching dept
 test("resetting a sinking charge spends an action but leaves the round",async()=>{
   const {a,p,fit,fire}=setup();await fit("charge",{size:"small",depth:1});
   const item=a.items.at(-1);await command("start");
+  item.system.portPatch="whole";
   await fire(item,{resetDepth:true,depth:2});
+  assert.equal(item.system.portPatch,"whole","no shot, so a cover over its port stays on");
   assert.equal(item.system.naval.depth,2);assert.equal(item.system.ammunition.value,1);
   assert.equal(p.system.lastFired,saved.id+":1");
   await assert.rejects(fire(item),/already/);
