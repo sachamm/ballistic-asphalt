@@ -198,6 +198,8 @@ import {takeMagazineFromBox} from "./ammo-box.mjs";
 import {targetCarrier,damageCarrier,configureCarrier} from "./car-top-carrier.mjs";
 import {insideCargo,cargoSpacesOf} from "../rules/cargo-racks.mjs";
 import {incomingFire,respondingGunners} from "../rules/gunner-response.mjs";
+import {configureRadarSeeking,incomingMissiles,radarSource,stillSource,switchSeeker} from "./radar-seeking.mjs";
+import {NO_RADAR_PENALTY,linkedSeekers,seekerBonus} from "../rules/radar-seeking.mjs";
 import {connectRadar,scanRadar,radarHiding,radarSearch,settleRadarContacts} from "./radar.mjs";
 import {RADIO_BLOCKED,blockedAt,blockedOn,counterBlocked} from "./radio-blocker.mjs";
 import {BLOCKER_CONTROL_MILES} from "../rules/radio-blocker.mjs";
@@ -3693,6 +3695,7 @@ async function advancePhase(user,payload) {
   // Automatic targeting fires on what has come inside its critical range (Compendium 1990 p. 87).
   settleRadarContacts(state,{tokenPose});
   summaries.push(...await automaticTargeting(state));
+  summaries.push(...await radarSeekers(state));
   // A computer gunner's order ends when its target leaves the map, the weapon's arc or its sight (Compendium 1990 p. 88).
   summaries.push(...await gunnerOrderWatch(state));
   // Guided missiles in flight move on, and those that arrive are rolled for (Compendium 1990 p. 77).
@@ -4461,6 +4464,11 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     return actor.name+" ("+event+"): "+(report||"no anti-theft response.");
   }
   if(action==="configureLaserWeb")return configureLaserWeb(actor,payload,state,mayAddEquipment(actor,user));
+  if(action==="configureRadarSeeking")return configureRadarSeeking(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
+  if(action==="switchSeeker") {
+    if(state.active){requireEncounter(actor,state);if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase.");}
+    return switchSeeker(actor,payload,state,state.active?crewActor(actor,payload.person,"driver"):null);
+  }
   if(action==="configureLaserGuidance")return configureLaserGuidance(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureWheelHub")return configureWheelHub(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureWeaponPods")return configureWeaponPods(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
@@ -5843,7 +5851,7 @@ function shotVisibility(actor,gunner,source,target,state,sensors,automatic=false
   lit.night=radarSight(lit.night,sensors);
   return (automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint;
 }
-function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed=null,computerOverride,automaticSolution,shared,passed=null,missile=null,radarDirected=false,object=null,salvoArc=null}={},docs=sceneDocs(actor,payload)) {
+function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed=null,computerOverride,automaticSolution,shared,passed=null,missile=null,radarDirected=false,object=null,salvoArc=null,seeker=false}={},docs=sceneDocs(actor,payload)) {
   // `radarDirected`: the shot is aimed by radar (a radar sensor's automatic targeting), so chaff on its line counts.
   // `missile`: a guided missile in flight, planned from where it is now; its launcher's own state no longer counts.
   const weapon=actor.items.get(payload.itemId);if(!weapon||weapon.type!=="weapon")throw new Error("Choose an installed weapon.");
@@ -6147,7 +6155,11 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   }
   // A guided missile (Compendium 1990 p. 77). In flight, its roll is the one worked out here from where it is. At
   // firing, nothing is rolled: what its roll will need is noted for the flight.
-  const rollModifiers=missile?missileModifiers(modifiers,{kind:missile.kind,penalty:missile.penalty,bonus:missile.bonus}):modifiers;
+  const rollModifiers=missile?missileModifiers(modifiers,{kind:missile.kind,penalty:missile.penalty,bonus:missile.bonus}):seeker?missileModifiers(modifiers,{kind:RADAR_GUIDED}):modifiers;
+  // Radar-seeking rockets (Compendium 1990 p. 83): better with range at a radar source they fire at by themselves;
+  // worse when fired by hand at anything that sends out none.
+  if(seeker){delete rollModifiers.closeRange;rollModifiers.radarSource=seekerBonus(distance);}
+  else if(data.radarSeeking&&!missile&&(ground||pedestrian||!radarSource(target.actor,state,phaseKey(state))))rollModifiers.noRadarSource=NO_RADAR_PENALTY;
   // Chaff (Compendium 1990 p. 79): radar-directed fire loses 1 for each half inch of chaff on its line. A radar-guided
   // missile counts the chaff it flew through on the way as well.
   if(radarDirected||missile?.kind===RADAR_GUIDED) {
@@ -6512,6 +6524,12 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
   if(shot.object) {
     const object=shot.object,fields=shot.smoke?[flameSmokeField(source,shot.smoke,state)]:[];
     const obstacle=object.kind==="fixedObstacle"&&damage>0?{scene:source.parent,object,damage}:null;
+    // A radar-guided missile struck in flight is gone.
+    if(object.missile) {
+      const struck=bagHit?object.missile:null;
+      return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits,fields,struck,
+        report:({queued})=>`${actor.name}, ${weapon.name} → ${object.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${struck?"it is destroyed in flight":"miss"}${hits.length?`; ${burstReports.join("; ")}; ${queueStatus(hits,queued)}`:""}.`};
+    }
     const beacons=object.beacon&&damage>0?[{...object.beacon,amount:damage}]:[];
     const effect=training?"training round":lit?"target lit":!bagHit?"miss":obstacle||object.aim||beacons.length?`${damage} damage`:"no damage to the counter";
     const aimed=!automatic&&object.aim;
@@ -6979,6 +6997,11 @@ async function followUps(actor,results,state,note,hits) {
       if(recorded?.error)gmNotice(`${actor.name}: a missile's flight could not be recorded (${rejectionText(recorded.error)}).`);
       missed.push("the missile's flight could not be recorded (the GM has the reason); the GM moves it and rolls for it by hand");
     }
+  }
+  const downed=results.map(result=>result.struck).filter(Boolean);
+  if(downed.length) {
+    const prior=state.missiles,recorded=encounterHolds(state)?await confirmedWrite(()=>{state.missiles=(prior??[]).filter(entry=>!downed.includes(entry.id));return saveEncounter(state);},()=>{try{return !(encounter().missiles??[]).some(entry=>downed.includes(entry.id));}catch{return false;}}):null;
+    if(!recorded?.saved){state.missiles=prior;missed.push("the missile's destruction could not be recorded; the GM takes it out of play by hand");}
   }
   // What drawn-off rockets did to beacon mine fields is recorded in the encounter, read back, before a dispersed counter is removed.
   const beaconHits=results.flatMap(result=>result.beacons??[]),extra=[];
@@ -7475,6 +7498,43 @@ async function automaticTargeting(state) {
     }
   }
   state.atad=memory;
+  return reports;
+}
+// The end of a phase for radar-seeking rockets that are switched on (Compendium 1990 p. 83): each fires at the nearest
+// radar source in its arc, once a turn, while it has a round. A launcher keeps to a vehicle it has fired at.
+async function radarSeekers(state) {
+  const reports=[],phase=phaseKey(state);
+  for(const uuid of state.participants) {
+    const actor=await fromUuid(uuid);
+    if(actor?.type!=="vehicle"||actor.system.destroyed||!detectorOnline(actor.items.contents)||radarDown(actor,state))continue;
+    const armed=linkedSeekers(actor.items.contents).filter(item=>item.system.seekerArmed===true),source=armed.length?encounterCounters(actor,state)[0]:null;
+    if(!source)continue;
+    const {pose:first}=tokenPose(source);
+    for(const weapon of armed) {
+      const data=weapon.system,held=`${actor.uuid}|${weapon.id}`;
+      if(data.lastFired===turnKey(state)||data.automatic||data.onSidecar&&!actor.system.sidecar?.attached||coverClosed(data)||coverMoved(data,state)||(data.rocketPod?!(data.rockets>0):!(ammunitionSupply(data).ammunition.value>0)))continue;
+      const vehicles=source.parent.tokens.contents.filter(target=>target.id!==source.id&&target.actor?.uuid!==actor.uuid&&state.participants.includes(target.actor?.uuid)&&
+        (radarSource(target.actor,state,phase)||state.seekerTargets?.[held]===target.uuid&&stillSource(target.actor,state)));
+      const sources=[...incomingMissiles(source,state).map(object=>({uuid:object.uuid,object,point:object.point,name:object.name})),
+        ...vehicles.map(target=>({uuid:target.uuid,point:tokenPose(target).pose,name:target.name??target.actor.name}))]
+        .map(entry=>({...entry,range:lineLength(first,entry.point)}))
+        .filter(entry=>entry.range<=(data.maxRange??Infinity)&&vehicleArc(first,entry.point,data.mount,actor.system.design.body,weaponArcOptions(actor,data)))
+        .sort((a,b)=>a.range-b.range||a.uuid.localeCompare(b.uuid));
+      for(const {uuid:target,object,name} of sources) {
+        const aim=()=>{
+          const current=object?incomingMissiles(source,state).find(entry=>entry.uuid===object.uuid):null;
+          if(object&&!current)throw new Error("the missile is gone");
+          return aimShot(actor,{itemId:weapon.id,tokenUuid:source.uuid,...(current?{groundX:current.point.x,groundY:current.point.y}:{targetUuid:target}),targetType:"body",modifier:0},state,game.user,
+            {automatic:true,computerOverride:0,seeker:true,object:current});
+        };
+        // A source it cannot fire on is passed over for the next nearest.
+        try{aim();}catch(error){reports.push(`${actor.name}, ${weapon.name}: radar-seeking fire holds on ${name} (${rejectionText(error)})`);continue;}
+        reports.push(...(await fireScheduled(actor,weapon,async()=>aim(),aim,state)).map(text=>`Radar-seeking fire: ${text}`));
+        if(!object)state.seekerTargets={...state.seekerTargets,[held]:target};
+        break;
+      }
+    }
+  }
   return reports;
 }
 // The end of a phase for the guided missiles in flight (Compendium 1990 p. 77): each flies on toward its target, and

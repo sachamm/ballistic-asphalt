@@ -229,6 +229,7 @@ import {SENSORS,workingSensors} from "../rules/vehicle-sensors.mjs";
 import {SWITCHED_DEVICES,jammerPowered,radarDown} from "../services/radar-jammer.mjs";
 import {deviceFitted,jammerFitted,MISSILE_PHASES} from "../rules/guided-missiles.mjs";
 import {BLOCKER_KIND} from "../rules/radio-blocker.mjs";
+import {SEEKER_SOURCE,canSeekRadar,seekingRocket} from "../rules/radar-seeking.mjs";
 import {ATAD,ATAD_KIND,IFF_KIND,atadWeapon,atadConnected,atadCost} from "../rules/automatic-targeting.mjs";
 import {ignitionRows} from "./remote-ignition.mjs";
 import {booster,boosterMounts,remaining} from "../rules/rocket-boosters.mjs";
@@ -238,7 +239,7 @@ import {isChute} from "../rules/drag-chute.mjs";
 import {triggerRows} from "../services/loss-triggers.mjs";
 import {rammingBomb,liveBomb} from "../rules/ramming-bomb.mjs";
 import {bumperTrigger,bumperSides,bumperWeapon} from "../rules/bumper-trigger.mjs";
-import {radarMiles,radarLink,radarWeaponId} from "../rules/radar.mjs";
+import {radarMiles,radarLink,radarSeeker,radarWeaponId} from "../rules/radar.mjs";
 import {responseLink,responseTarget} from "../rules/gunner-response.mjs";
 import {isComputerGunner,gunnerWeapon,joinedWeapon,gunnerWeapons,gunnerOrder,gunnerFireRefusal,sharedSetRefusal,softwareFor,softwareModifier,softwareFitted,softwareGunner} from "../rules/computer-gunner.mjs";
 // The derived ledger balance; a malformed ledger is shown, not hidden.
@@ -858,6 +859,8 @@ function recordSheet(Base) {
         switchBumper: function(event,target) {
           return this._command("switchBumper",{itemId:target.dataset.itemId,person:this._input("firer"),armed:target.dataset.arm==="true"});
         },
+        configureRadarSeeking: function(event,target) {return this._command("configureRadarSeeking",{itemId:target.dataset.itemId,seeking:target.dataset.seeking==="true"});},
+        switchSeeker: function(event,target) {return this._command("switchSeeker",{itemId:target.dataset.itemId,person:this._input("firer"),armed:target.dataset.arm==="true"});},
         scanRadar: function() {return this._command("scanRadar");},
         connectRadar: function(event,target) {
           return this._command("connectRadar",{itemId:target.dataset.itemId,weaponId:this._input("radarWeapon_"+target.dataset.itemId)});
@@ -2529,6 +2532,8 @@ function recordSheet(Base) {
         armoredHubs:vehicle&&inspector?(rows=>rows.some(row=>row.fitted)||worldPublications().has(HUB_SOURCE.publication)?rows:[])(hubRows(document.system.design,document.items.contents,ARMOR[document.system.design.armorType]?.[1]??1)):[],
         // Laser guidance (Compendium 1990 p. 83): the vehicle's lasers and rocket weapons, on the same terms.
         laserGuidance:vehicle&&inspector?(rows=>rows.some(row=>row.guided)||worldPublications().has(GUIDANCE_SOURCE.publication)?rows:[])(document.items.filter(item=>item.system.location!=="cargo"&&(canGuide(item)||canBeGuided(item))).map(item=>({id:item.id,name:item.name,laser:canGuide(item),guided:canGuide(item)?guidingLaser(item.system):guidedRocket(item.system)}))):[],
+        // Radar-seeking rockets (p. 83): the vehicle's rocket weapons, on the same terms.
+        radarSeekers:vehicle&&inspector?(rows=>rows.some(row=>row.seeking)||worldPublications().has(SEEKER_SOURCE.publication)?rows:[])(document.items.filter(item=>item.system.location!=="cargo"&&(seekingRocket(item)||canSeekRadar(item))).map(item=>({id:item.id,name:item.name,seeking:seekingRocket(item),armed:item.system.seekerArmed===true}))):[],
         // Leave the removal control available when a draft edit invalidates the fitting.
         pintles:vehicle&&inspector?document.items.filter(item=>item.type==="weapon"&&(item.system.pintle||
           !state.active&&!document.system.initialized&&mayAddEquipment(document,game.user)&&worldPublications().has(PINTLE_SOURCE.publication)&&
@@ -3021,7 +3026,7 @@ export function radarPanel(car) {
   const items=car.items.contents,links=items.filter(radarLink);
   const miles=radarMiles(items);
   if(!miles&&!links.length)return null;
-  const weapons=items.filter(item=>responseWeapon(item,car.system,items));
+  const weapons=items.filter(item=>radarSeeker(item)||responseWeapon(item,car.system,items));
   const taken=new Set(links.map(radarWeaponId));
   return {miles,links:links.map(link=>{
     const id=radarWeaponId(link);
