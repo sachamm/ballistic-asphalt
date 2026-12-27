@@ -25,6 +25,7 @@ export const ATTACK_NUMBERS={
   personalSearchlight:{label:"Personal target searchlight number"},
   grenadeX:{label:"Grenade target X (tabletop inches)"},
   grenadeY:{label:"Grenade target Y (tabletop inches)"},
+  throwOffset:{label:"Throw target height (feet)",blankZero:true},
   grenadeModifier:{label:"Grenade modifier",blankZero:true},
   grenadeDelay:{label:"Grenade timer (seconds)"},
   speed:{label:"New speed (mph)"},
@@ -35,7 +36,7 @@ export const ATTACK_NUMBERS={
   exitSquareY:{label:"Exit square Y (tabletop inches)"}
 };
 
-const GROUPS={attack:["modifier","tire","searchlightNumber","groundX","groundY"],areaSweep:["modifier"],fireGrenadeLauncher:["groundX","groundY","modifier","grenadeDelay"],personalAttack:["personalModifier","personalTire","personalSearchlight"],fireTripod:["personalModifier","personalTire"],operateSearchlight:["modifier"],throwGrenade:["grenadeX","grenadeY","grenadeModifier"],throwOutGrenade:["grenadeX","grenadeY","grenadeModifier"],pickUpGrenade:["grenadeX","grenadeY","grenadeModifier"],firePersonalGrenadeLauncher:["grenadeX","grenadeY","grenadeModifier","grenadeDelay"],setGrenadeTimer:["grenadeDelay"],speed:["speed"],hazard:["difficulty"],injurePerson:["injuryAmount"],move:Object.keys(MOVEMENT_NUMBERS),pedestrianPace:["pedestrianSpeed"],disembark:["exitSquareX","exitSquareY"],jumpFromVehicle:["exitSquareX","exitSquareY"]};
+const GROUPS={attack:["modifier","tire","searchlightNumber","groundX","groundY"],areaSweep:["modifier"],fireGrenadeLauncher:["groundX","groundY","modifier","grenadeDelay"],personalAttack:["personalModifier","personalTire","personalSearchlight"],fireTripod:["personalModifier","personalTire"],operateSearchlight:["modifier"],throwGrenade:["grenadeX","grenadeY","throwOffset","grenadeModifier"],throwOutGrenade:["grenadeX","grenadeY","throwOffset","grenadeModifier"],pickUpGrenade:["grenadeX","grenadeY","throwOffset","grenadeModifier"],firePersonalGrenadeLauncher:["grenadeX","grenadeY","grenadeModifier","grenadeDelay"],setGrenadeTimer:["grenadeDelay"],speed:["speed"],hazard:["difficulty"],injurePerson:["injuryAmount"],move:Object.keys(MOVEMENT_NUMBERS),pedestrianPace:["pedestrianSpeed"],disembark:["exitSquareX","exitSquareY"],jumpFromVehicle:["exitSquareX","exitSquareY"]};
 export function attackNumberGroup(action) {return [...(GROUPS[action]??[])];}
 
 export function attackNumberKeys(action,{targetType,hasAim=true,kind,pace,exitAutomatic=false,fuse}={}) {

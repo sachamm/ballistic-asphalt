@@ -56,14 +56,14 @@ export function counterElevation(token) {
 }
 
 // Issue #229: the ground distance of a grenade's throw or launch line inside clouds, from `height` above the firing
-// counter (#225 heights), and `climbed` feet more for a climber, down to the target square at that counter's elevation. No field reader, no clouds.
-export function groundTargetCloudDistance({scene,scale,roadZones,state,token,origin,target,height,climbed=0}) {
+// counter (#225 heights), and `climbed` feet more for a climber, down to the target square at the specified offset from the counter's elevation. No field reader, no clouds.
+export function groundTargetCloudDistance({scene,scale,roadZones,state,token,origin,target,height,climbed=0,targetOffset=0}) {
   if(!roadZones)return 0;
   const floor=counterElevation(token);
-  return cloudLineDistance({...origin,z:floor+climbed+height},{...target,z:floor+targetHeight({ground:true})},sceneCloudVolumes(scene,scale,roadZones,{state}));
+  return cloudLineDistance({...origin,z:floor+climbed+height},{...target,z:floor+targetOffset+targetHeight({ground:true})},sceneCloudVolumes(scene,scale,roadZones,{state}));
 }
-export function groundTargetHotSmokeDistance({scene,scale,roadZones,state,token,origin,target,height,climbed=0}) {
+export function groundTargetHotSmokeDistance({scene,scale,roadZones,state,token,origin,target,height,climbed=0,targetOffset=0}) {
   if(!roadZones)return 0;
   const floor=counterElevation(token);
-  return cloudLineDistance({...origin,z:floor+climbed+height},{...target,z:floor+targetHeight({ground:true})},sceneHotSmokeVolumes(scene,scale,roadZones,{state}));
+  return cloudLineDistance({...origin,z:floor+climbed+height},{...target,z:floor+targetOffset+targetHeight({ground:true})},sceneHotSmokeVolumes(scene,scale,roadZones,{state}));
 }
