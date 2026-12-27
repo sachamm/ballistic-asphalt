@@ -17232,6 +17232,7 @@ weighs 200 lb more and takes 4 more spaces, all of them cargo spaces. The rules 
 - The page names no action for changing over. During an encounter it is a firing action for the driver or a gunner,
   and it is free between encounters. What the idle plant feeds is set between encounters.
 - Both plants share the power plant compartment and are hit there. One in the cargo area is hit with the cargo.
+  A blast inside the vehicle reaches both. A plant-shorting rocket empties each plant it damages.
 - A part that is lost with the power plant is lost only when both plants are destroyed. With the running one
   destroyed, the electronics go on if the idle one feeds them, on its charge alone. Otherwise they wait for the change.
 - For the fight record, a vehicle that can still change over to a charged plant can move and fire its lasers.
@@ -17241,5 +17242,6 @@ weighs 200 lb more and takes 4 more spaces, all of them cargo spaces. The rules 
   encounters the vehicle can change back to its own plant even when that is destroyed, so that it can be replaced.
 - One second plant is the limit. It does not go with a gas engine, extra or high-output power cells, or acceleration
   capacitors, whose prices and effects are all set for one plant.
+- With a heavy-duty transmission, neither plant can be the largest car plant.
 
 **Not built.** A second plant in a cycle, an oversized vehicle, a trailer, a boat, a hovercraft or a helicopter.
