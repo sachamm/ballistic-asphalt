@@ -200,10 +200,13 @@ test("Blade rules: to-hit bonus, Compendium sword, and parrying another blade at
   assert.equal(saved.pending.length,1);
   assert.equal(saved.pending[0].bladeParry.margin,3);
 
-  // Attacker's owner cannot roll defender's bladeParry; defender's owner parries and cancels queued hit!
+  // Attacker's owner cannot roll defender's bladeParry; stunned defender cannot parry; defender's owner parries and cancels queued hit!
   defender.testUserPermission=(user)=>user.isGM;
   await assert.rejects(asOwner("bladeParry",defender),/Own the character record/);
   defender.testUserPermission=(user)=>user===owner||user.isGM;
+  defender.system.personalEffects={stunned:5};
+  await assert.rejects(asOwner("bladeParry",defender),/incapacitated or stunned/);
+  defender.system.personalEffects={stunned:0};
   sequenceRoll([[4,4]]); // 8 + 3 blade - 3 margin = 8 >= 7 -> parried!
   const parry=await asOwner("bladeParry",defender);
   assert.match(parry,/parried — queued damage cancelled/);
@@ -368,11 +371,12 @@ test("Full Swimming rules: speed tiers, water clothing GE, encumbrance sinking, 
   assert.match(swTurn,/swimming at 5 mph/);
   await command("finishPedestrianMove",swimmer);
 
-  // Sinking swimmer (too much GE) is refused entry into deep water, and triggers drowning at surface
+  // Sinking swimmer (too much GE) is refused entry into deep water even when wearing swim fins, and triggers drowning at surface
   await command("end");
   const heavy=driver("Heavy");
   heavy.system.campaign=campaignOf([{key:"swimming",level:0}]); // 2.5 mph base
   game.actors.push(heavy);
+  await command("setupPersonal",heavy,{preset:"swimFins",initialMode:"worn"});
   await command("setupPersonal",heavy,{preset:"bodyArmor"});
   await command("wearPersonalArmor",heavy,{itemId:heavy.items.at(-1).id}); // +2 water GE
   await command("setupPersonal",heavy,{preset:"tools"}); // +6 GE -> total 8 water GE (-5 mph -> sinking!)
@@ -444,6 +448,29 @@ test("tripod Archery + Acrobatics defense and premature/half/double Explosives m
   assert.match(prem,/Premature detonation/);
   await phases(1);
   assert.equal(sapper.system.health.value,3-4,"premature detonation injured sapper immediately");
+
+  // Mishap 5 = half damage scales structural fixed-obstacle damage before applying it
+  await command("end");
+  sapper.system.health.value=3;
+  sapper.system.medical={};
+  victim.system.health.value=3;
+  victim.system.medical={};
+  await command("setupPersonal",sapper,{preset:"limpetMine"});
+  const mine3=sapper.items.at(-1);
+  const block=new RegionDocument();
+  block.name="Wall block";block.documentName="Region";block.uuid=`Scene.scene.Region.${block.id}`;
+  Object.assign(block.source,{name:"Wall block",shapes:[{type:"rectangle",x:200,y:300,width:50,height:50,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:10}}}});
+  block.update=async update=>{for(const [path,value] of Object.entries(update))mergePath(block.source,path,value);return block;};
+  block.unsetFlag=async(scope,key)=>{delete block.source.flags?.[scope]?.[key];return block;};
+  scene.regions.push(block);
+  await command("start");
+  await command("finishPedestrianMove",sapper);
+  await command("finishPedestrianMove",victim);
+  sequenceRoll([[2,2],[2,3],4]); // fail check (4), mishap 5 (half damage), burst 4 -> 2 structural damage!
+  const halfPlaced=await command("emplaceExplosive",sapper,{itemId:mine3.id,delay:1,explosivesCheck:true});
+  assert.match(halfPlaced,/half normal damage/);
+  await phases(5);
+  assert.equal(block.source.flags["ballistic-asphalt"].terrain.dp,8,"half-damage mishap halved structural damage from 4 to 2 (10 -> 8 DP)");
 });
 
 test("Classic-only mode leaves skills hidden and Classic behavior unchanged",async()=>{

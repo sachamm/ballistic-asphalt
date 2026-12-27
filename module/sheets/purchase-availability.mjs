@@ -50,7 +50,7 @@ export function purchaseAvailabilityText({vehicle,user,state,selection,actors,re
     // The dispatcher then requires an owned vehicle before the service runs.
     const owned=vehicle.testUserPermission?.(user,"OWNER")?null:{reason:"You must own this vehicle.",remedy:""};
     const result=mechanicAdmission(mechanic)??owned??purchaseBlocker({
-      kind,vehicle,user,active:state.active,preset:selection.preset,mount:selection.mount,sidecar:selection.sidecar,corner:selection.corner,tools:selection.tools,
+      kind,vehicle,user,active:state.active,preset:selection.preset,mount:selection.mount,sidecar:selection.sidecar,corner:selection.corner,dpLost:selection.dpLost,tools:selection.tools,
       items:vehicle.items.contents,system:vehicle.system,mechanic,designFor,accessoryPart,accessoryQuote,allowed:worldPublications()
     });
     return {...EMPTY,[kind]:result?`${PREFIX[kind]}${sentence(result)}`:""};
@@ -61,6 +61,6 @@ export function purchaseAvailabilityText({vehicle,user,state,selection,actors,re
 }
 
 // The controls whose values change the explanations, keyed as `selection`.
-export const PURCHASE_INPUTS=Object.freeze({preset:"preset",mount:"purchaseMount",corner:"purchaseCorner",mechanic:"mechanic",tools:"serviceTools"});
+export const PURCHASE_INPUTS=Object.freeze({preset:"preset",mount:"purchaseMount",corner:"purchaseCorner",dpLost:"purchaseDpLost",mechanic:"mechanic",tools:"serviceTools"});
 // The button each explanation describes.
 export const PURCHASE_ACTIONS=Object.freeze({weapon:"purchaseWeapon",accessory:"purchaseAccessory"});

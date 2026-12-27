@@ -4,7 +4,8 @@
 // The parts that came off are then deleted from the cycle, which is a second write to other documents, so the entry
 // keeps a `removing` marker (the parts' ids) until they are gone: running the removal again finishes it without
 // another roll, and the entry cannot be installed, transferred or sold meanwhile.
-import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
+import {jobMinutes,maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
+import {mechanicWork} from "../rules/work-crew.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 import {LINK_KINDS} from "../rules/equipment.mjs";
 import {portableShopReport} from "../rules/portable-shop.mjs";
@@ -31,6 +32,7 @@ export async function removeSidecar(actor,payload,person,roll,recalculate) {
   assertArmorWithinRecord(actor.system);
   const skill=characterSkill(person.system,"mechanic"),wounded=person.system.health.value===2;
   maintenanceRequirements({skill,difficulty:"easy",tools:payload.tools,wounded});
+  const work=mechanicWork(actor.system.service?.log,{target:"sidecar",mechanicId:person.id,minutes:jobMinutes(skill),newHour:payload.newHour===true});
   const {tools,portableShop}=await resolvePortableShop(actor,person,payload.tools,roll);
   const attempt=maintenanceAttempt({skill,difficulty:"easy",tools,dice:(await roll("2d6")).total,wounded});
   // Read again after the rolls; the update is built from this read with no wait before it is saved.
@@ -39,7 +41,7 @@ export async function removeSidecar(actor,payload,person,roll,recalculate) {
   assertArmorWithinRecord(actor.system);
   const service=serviceCopy(actor),txId=nextTransactionId(),effects={},shop=portableShopReport(portableShop);
   service.minutes+=attempt.minutes;
-  const record={operation:"removeSidecar",mechanicId:person.id,tools,...(portableShop?{portableShop}:{}),success:attempt.success,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes};
+  const record={operation:"removeSidecar",mechanicId:person.id,...work,tools,...(portableShop?{portableShop}:{}),success:attempt.success,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes};
   let entry=null;
   if(attempt.success) {
     const parts=sidecarParts(actor.items.contents),itemIds=parts.map(item=>item.id);

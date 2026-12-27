@@ -123,8 +123,8 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   // When Compendium 1990 is allowed, trained Swimming (p. 42) enables deep-water movement at skill/encumbrance speed.
   const from=pedestrianTerrainAt(regions,geometry.pose),to=pedestrianTerrainAt(regions,preview);
   const hasFins=wearsSwimFins(actor.items.contents)||Boolean(wornTank(actor.items.contents,actor.system));
-  const skillSwim=!hasFins&&worldPublications().has(COMPENDIUM_PUBLICATION)?characterSwimProfile(actor):null;
-  const water=waterStepEffect(from,to,{swimFins:hasFins,swim:skillSwim});
+  const skillSwim=worldPublications().has(COMPENDIUM_PUBLICATION)?characterSwimProfile(actor):null;
+  const water=waterStepEffect(from,to,{swimFins:hasFins&&!skillSwim?.trained,swim:skillSwim});
   if(water.refusal)throw new Error(water.refusal);
   const ditchRefusal=ditchStepRefusal(ditchesLeft(from,to),data.ditchClimb,{encounter:state.id,now:phaseStamp(state),pose:geometry.pose});
   if(ditchRefusal)throw new Error(ditchRefusal);

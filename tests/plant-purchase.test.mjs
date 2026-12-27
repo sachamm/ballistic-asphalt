@@ -125,3 +125,12 @@ test("the purchase is resolved by the active GM's query handler, refusing a non-
   assert.match(await resolveGmQuery({action:"purchasePlant",actorUuid:a.uuid,payload},{user:gm}),/fully charged \(250 power units\)/);
   assert.equal(plants(a).length,1);assert.equal(fundsBalance(a.system.service),1000);
 });
+
+test("a damaged power unit costs its salvage value and is fitted with its damage (Classic p. 52, #37)",async()=>{
+  const {a,payload}=await carWithoutPlant();
+  const report=await command("purchasePlant",a,{...payload,dpLost:2});
+  assert.match(report,/damaged \(2 DP lost\), at its salvage value: \$1400/,"$2000 less a tenth of the price for the first DP and two tenths for the second");
+  assert.equal(fundsBalance(a.system.service),1600);
+  assert.deepEqual(plants(a)[0].system.durability,{value:8,max:10});
+  await assert.rejects(command("purchasePlant",a,{...payload,dpLost:2}),/Salvage the installed power unit/);
+});

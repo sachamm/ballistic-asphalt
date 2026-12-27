@@ -54,7 +54,8 @@ test("jettisoning breaks the spanning link in the vehicle update that drops the 
   assert.equal(cycle.system.sidecar.attached,true);
   await assert.rejects(command("configureLink",cycle,{itemId:spanning.id,members:[own1.id,side.id]}),{message:BROKEN_LINK_MESSAGE});
   rider.system.skills={...rider.system.skills,mechanic:3};
-  await assert.rejects(command("service",cycle,{operation:"repair",target:spanning.id,person:rider.id,tools:"garage"}),{message:BROKEN_LINK_MESSAGE});
+  // A repair fits a new link and is paid for (Classic p. 41); nothing less mends it.
+  await assert.rejects(command("service",cycle,{operation:"repair",target:spanning.id,person:rider.id,tools:"garage"}),/Repair parts require \$50/);
   await assert.rejects(command("service",cycle,{operation:"juryRig",target:spanning.id,person:rider.id,tools:"garage"}),{message:BROKEN_LINK_MESSAGE});
   assert.equal(spanning.system.durability.value,0);
 });

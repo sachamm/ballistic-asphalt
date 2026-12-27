@@ -345,7 +345,9 @@ async function detonateLimpet(charge,scene,state,deps,point,coverOrigin,attached
   }
 
   const collapses=[];
-  const obstacleReports=await blastFixedObstacles({id:charge.id,position:point,coverOrigin,level:charge.level,type:"fragmentation"},scene,blastRoll.total,{collapses,collapseDeps:deps,dice:blastRoll.dice,segments,scale:scene.grid.size*15/scene.grid.distance,live:new Set((state.explosives??[]).map(e=>e.id))});
+  const mishapScale=Number.isFinite(charge.damageMultiplier)&&charge.damageMultiplier!==1?charge.damageMultiplier:1;
+  const structuralRoll=Math.floor(blastRoll.total*mishapScale);
+  const obstacleReports=await blastFixedObstacles({id:charge.id,position:point,coverOrigin,level:charge.level,type:"fragmentation"},scene,structuralRoll,{collapses,collapseDeps:deps,dice:blastRoll.dice,segments,scale:scene.grid.size*15/scene.grid.distance,live:new Set((state.explosives??[]).map(e=>e.id))});
   reports.push(...obstacleReports);
   for(const {target,collapse} of collapses) {
     const fallen=collapseHits(scene,collapse,{tokenPose:deps.tokenPose,aboard,riders:(actor,token)=>cycleRiders(actor,token,state)});

@@ -90,6 +90,7 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
   if(action==="bladeParry") {
     requireAllowedSource("Blade parry",compendiumSkillSource("blade"),worldPublications());
     checkReady(actor,"blade",state);
+    if(!controlsAvailable(actor.system))throw new Error("An incapacitated or stunned character cannot parry.");
     if(actor.system.onFoot===false)throw new Error("Parry blade attacks while on foot.");
     const level=characterSkill(actor.system,"blade");
     if(level<0)throw new Error("Blade skill at base level or better is required to parry.");

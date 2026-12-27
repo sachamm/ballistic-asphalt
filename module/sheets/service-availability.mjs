@@ -44,7 +44,7 @@ export function serviceAvailabilityText({vehicle,user,active,encounterRules,sele
     // The dispatcher then requires an owned vehicle before the service runs.
     const owned=vehicle.testUserPermission?.(user,"OWNER")?null:{reason:"You must own this vehicle.",remedy:""};
     const result=admissionBlocker([shop?null:mechanic,destination?.actor??destination])??owned??serviceBlocker({
-      vehicle,user,active,operation:selection.operation,target:selection.target,tire:Number(selection.tire??0)-1,tools:selection.tools,venue:selection.venue||"own",
+      vehicle,user,active,operation:selection.operation,target:selection.target,tire:Number(selection.tire??0)-1,tools:selection.tools,newHour:selection.newHour===true,venue:selection.venue||"own",
       items:vehicle.items.contents,system:vehicle.system,mechanic,destination,vehicleUuid:vehicle.uuid,designFor,publications
     });
     return result?`${PREFIX}${sentence(result)}`:"";
@@ -54,5 +54,6 @@ export function serviceAvailabilityText({vehicle,user,active,encounterRules,sele
   }
 }
 
-// The form controls whose values change the explanation.
+// The form controls whose values change the explanation; the "new hour of work" checkbox is read as true or false.
+export const SERVICE_NEW_HOUR="serviceNewHour";
 export const SERVICE_INPUTS=Object.freeze({mechanic:"mechanic",target:"serviceTarget",operation:"serviceOperation",destination:"serviceDestination",tire:"serviceTire",tools:"serviceTools",venue:"serviceVenue"});

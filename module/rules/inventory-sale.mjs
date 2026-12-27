@@ -90,6 +90,24 @@ export function inventorySaleQuote(entry,vehicle) {
   return {listPrice,condition,repairCost,salvageValue,price:roundCurrency(salvageValue*SALE_FRACTION)};
 }
 
+// Buying a used, damaged part (Classic p. 52): it costs its salvage value, its list price less the shop price of its
+// repair, where a sale pays only half of that. `quote` is the part's ordinary purchase quote and `dpLost` the DP it has
+// already lost (0 or blank: a new part at its normal price). The retrofit charge, where the normal quote has one, is a
+// tenth of the lower price (a fixed charge stays as it is), and ammunition is paid for in full. Returns {part, quote}:
+// the part with its remaining DP, and the quote with `listPrice`, `repairCost` and `dpLost` added.
+export function damagedPurchase(part,quote,dpLost,{tankRepair=false}={}) {
+  const lost=finite(dpLost===undefined||dpLost===null||dpLost===""?0:Number(dpLost),"DP already lost",{min:0,integer:true});
+  if(!lost)return {part,quote};
+  const max=Number(part?.system?.durability?.max)||0;
+  if(max<=1)throw new Error(`${part?.name||"This part"} has no partial damage, so it is bought new.`);
+  if(lost>=max)throw new Error(`${part.name} has ${max} DP. A part with none left is destroyed and cannot be bought; enter up to ${max-1} DP lost.`);
+  const used={...part,system:{...part.system,durability:{...part.system.durability,value:max-lost}}};
+  const repairCost=salvageRepairCost(used,quote.base,saleCondition(used),{tankRepair}),base=salvageValueOf(quote.base,repairCost);
+  if(!(base>0))throw new Error(`${part.name} with ${lost} DP lost would cost as much to repair as a new one, so it has no salvage value to buy it at.`);
+  const surcharge=quote.surcharge===roundCurrency(quote.base*0.1)?roundCurrency(base*0.1):quote.surcharge;
+  return {part:used,quote:{...quote,base,surcharge,total:roundCurrency(base+surcharge+(quote.ammunition??0)),listPrice:quote.base,repairCost,dpLost:lost}};
+}
+
 // A stored sidecar with armor or mounted parts (issue #23; Sacha, 2026-12-23) sells as the sum of its pieces, each
 // valued as it would be on its own: the frame (with its suspension and wheel; no DP rating), each facing's plastic and
 // metal armor less the shop price of its missing points, and each mounted part as that part would sell. Each line is
