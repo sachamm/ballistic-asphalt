@@ -699,6 +699,33 @@ test("sample-library payload builders normalize Foundry v14 schemas, restore art
   assert.equal(buildVehicleActorData({ key: "hl", name: "Heli Gear", design: { body: "heliSmall", retractableLandingGear: true } }).system.design.wheels, 3);
   assert.equal(buildVehicleActorData({ key: "f1", name: "Formula", design: { body: "formulaOne" } }).system.design.suspension, "heavy");
 
+  // Zero-wheel craft retain initialized state without tires; wheeled vehicles still require non-empty tires
+  const heliInitEmpty = buildVehicleActorData({ key: "h-init", name: "Heli Init", initialized: true, tires: [], design: { body: "heliSmall" } });
+  assert.equal(heliInitEmpty.system.initialized, true);
+  assert.deepEqual(heliInitEmpty.system.tires, []);
+
+  const heliInitOmitted = buildVehicleActorData({ key: "h-init2", name: "Heli Init 2", initialized: true, design: { body: "heliSmall" } });
+  assert.equal(heliInitOmitted.system.initialized, true);
+  assert.deepEqual(heliInitOmitted.system.tires, []);
+
+  const boatInitEmpty = buildVehicleActorData({ key: "b-init", name: "Boat Init", initialized: true, tires: [], design: { body: "dinghy" } });
+  assert.equal(boatInitEmpty.system.initialized, true);
+  assert.deepEqual(boatInitEmpty.system.tires, []);
+
+  const heliGearNoTires = buildVehicleActorData({ key: "hg-0", name: "Heli Gear 0", initialized: true, tires: [], design: { body: "heliSmall", retractableLandingGear: true } });
+  assert.equal(heliGearNoTires.system.initialized, false);
+  const heliGearTires = [{ value: 4, max: 4 }];
+  const heliGearWithTires = buildVehicleActorData({ key: "hg-1", name: "Heli Gear 1", initialized: true, tires: heliGearTires, design: { body: "heliSmall", retractableLandingGear: true } });
+  assert.equal(heliGearWithTires.system.initialized, true);
+  assert.deepEqual(heliGearWithTires.system.tires, heliGearTires);
+
+  const carNoTires = buildVehicleActorData({ key: "c-0", name: "Car 0", initialized: true, tires: [], design: { body: "compact" } });
+  assert.equal(carNoTires.system.initialized, false);
+  const carTires = [{ value: 6, max: 6 }];
+  const carWithTires = buildVehicleActorData({ key: "c-1", name: "Car 1", initialized: true, tires: carTires, design: { body: "compact" } });
+  assert.equal(carWithTires.system.initialized, true);
+  assert.deepEqual(carWithTires.system.tires, carTires);
+
   // formatStat never coerces "" or false into "0"
   const brochure = buildBrochureJournalData({
     key: "v1", name: "Mesa <Pocket>",

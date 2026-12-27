@@ -294,7 +294,8 @@ export function buildVehicleActorData(sample, { items = [], stats = null, crew =
     sample.marketing?.brochureCopy ?? ""
   ].filter(Boolean);
   const powerMax = Number(stats?.powerUnits ?? stats?.powerCapacity ?? 0);
-  const initialized = Boolean(sample.initialized && Array.isArray(sample.tires) && sample.tires.length > 0);
+  const needsTires = Number(design.wheels ?? 0) > 0;
+  const initialized = Boolean(sample.initialized && (!needsTires || (Array.isArray(sample.tires) && sample.tires.length > 0)));
 
   return {
     name: sample.name,
@@ -319,7 +320,7 @@ export function buildVehicleActorData(sample, { items = [], stats = null, crew =
     },
     system: {
       initialized,
-      ...(initialized ? { tires: clone(sample.tires) } : {}),
+      ...(initialized ? { tires: needsTires ? clone(sample.tires) : [] } : {}),
       acceleration: Number(stats?.acceleration ?? 0),
       topSpeed: Number(stats?.topSpeed ?? 0),
       handlingClass: Number(stats?.handlingClass ?? 0),
