@@ -47,6 +47,7 @@ import {BASE_FACINGS,CAB_FACINGS,bodyFacings,isBackHalf,isBedFacing,isLongBody,t
 import {CAB_DOORS_COST,BUSES_OFFERED,BUS_BODIES,BUS_NEEDS_TRUCK_PLANT,TRUCK_PLANT_NEEDS_BUS,TRUCK_ENGINE_NEEDS_BUS,busBodyRow,isTruckPlant,BUS_REFUSED_KINDS,BUS_PASSENGER_SPACES,BUS_PASSENGER_WEIGHT,LUXURY_BUS_PASSENGER_SPACES,LUXURY_BUS_PASSENGER_WEIGHT,LUXURY_BUS_PASSENGER_COST,OVERSIZED_HANDLING_CLASS,OVERSIZED_WHEELS,TRUCK_PLANTS,TRUCK_TIRES,isBusBody,oversizedAcceleration,oversizedTopSpeed,TRUCKS_OFFERED,TRUCK_CABS,TRUCK_REFUSED_KINDS,TRUCK_NEEDS_TRUCK_PLANT,OPEN_BED_BOX_SPACES,TIPPER_WEAPON_SPACES,CREW_SPACES,isTruckCab,truckCabRow,truckBedSums,openBedBoxSums} from "./oversized.mjs";
 import {BOATS_OFFERED,BOAT_HULLS,WATERCRAFT_FRAMES,BOAT_PLANTS,BOAT_LOCKED,BOAT_TURRET_CAPACITY,isBoatHull,isWatercraftFrame,isWaterBody,isBoatPlant,boatBodyRow,watercraftBodyRow,builtBoat,boatDesign,watercraftDesign,boatWeaponMountError} from "./boats.mjs";
 import {HOVERCRAFT_OFFERED,HOVER_BODIES,HOVER_LOCKED,HOVER_TURRET_CAPACITY,isHoverBody,isOversizedHover,hoverBodyRow,hoverDefaultPlant,builtHovercraft,hoverDesign,hoverWeaponMountError} from "./hovercraft.mjs";
+import {bombLoad,isBomb} from "./aerial-ordnance.mjs";
 import {HELICOPTERS_OFFERED,HELICOPTER_BODIES,HELICOPTER_PLANTS,HELI_BATTERY_UNITS,HELICOPTER_LOCKED,HELICOPTER_TURRET_CAPACITY,GRASSHOPPER_SPEC,isHelicopterBody,isHelicopterPlant,helicopterBodyRow,helicopterDefaultPlant,builtHelicopter,helicopterDesign,grasshopperSpec,helicopterWeaponMountError} from "./helicopters.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
@@ -353,6 +354,7 @@ export function construction(options) {
     errors.push("Fit each laser reserve separately beside the main power plant.");
   if((options.items??[]).some(item=>(item.system??item).kind==="torpedoDecoy"&&(item.system??item).location!=="cargo"&&
     (vehicleFamily(body)!=="boat"||(item.system??item).mount!=="rear")))errors.push("Fit a floating decoy at a boat's stern.");
+  errors.push(...bombLoad(body,options.items??[]).errors);
   errors.push(...chuteErrors(options),...foilErrors(body,options.items??[]));
   errors.push(...crewSealErrors(options.items??[],body));
   errors.push(...validateLowTechMounts({body,armor:options.armor,metal:options.metal,items:options.items??[]}));
@@ -1514,6 +1516,7 @@ function helicopterConstruction({
   let wings;
   try {wings=wingPair(body,weaponWingSize,wingArmor);} catch(error){errors.push(error.message);}
   itemCost+=wings?.cost??0; itemWeight+=wings?.weight??0;
+  const rack=bombLoad(body,items).capacity;
   let backWeaponSpaces = 0, sideBottomCargoSpaces = 0, stretcherSeats = 0, batteries = 0;
   const equipmentKinds = [];
   const mountSpaces = {};
@@ -1580,6 +1583,7 @@ function helicopterConstruction({
       }
       if (item.type === "weapon" && !podded(item)) {
         const mount = data.mount ?? "front";
+        if(rack&&isBomb(data))continue; // External load already counted in weight and price.
         const mountErr = helicopterWeaponMountError(body, data.kind, mount);
         if (mountErr) errors.push(mountErr);
         if (isBackHalf(mount)) errors.push("Helicopters have six standard armor facings and no back-half weapon mounts.");

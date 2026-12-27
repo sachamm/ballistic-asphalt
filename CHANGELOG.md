@@ -32,6 +32,9 @@
   carried detonator transmitter (using the existing radio roll, range penalty,
   and retry cooldown rules).
 
+- Added helicopter bomb drops, cluster bursts and external rack capacity.
+  Vehicle anti-aircraft missiles now distinguish flying and grounded targets (#28).
+
 - Sunday Drivers residuals (2nd ed. 1982, pp. 3–5, 11, 22; `#27` Pack V4):
   optional `sunday-drivers-1982` world publication setting; pedestrian-carried
   mines ($50, 2 GE, 5 lb) and spikes ($20, 2 GE, 5 lb) with on-foot
