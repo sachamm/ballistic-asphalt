@@ -253,7 +253,7 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "preset": "tools",
         "quantity": 1,
-        "notes": "Stowed in primary vehicle"
+        "notes": "Stowed in Civic Wagon trunk"
       }
     ],
     "carInventory": [
@@ -417,7 +417,7 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "preset": "tools",
         "quantity": 1,
-        "notes": "Stowed in primary vehicle"
+        "notes": "Stowed in Red Clay bed toolbox"
       }
     ],
     "carInventory": [
@@ -521,7 +521,7 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "preset": "tools",
         "quantity": 1,
-        "notes": "Stowed in primary vehicle"
+        "notes": "Stowed in Quiet Mile road car"
       }
     ],
     "carInventory": [
@@ -722,7 +722,7 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "preset": "tools",
         "quantity": 1,
-        "notes": "Stowed in primary vehicle"
+        "notes": "Stowed in Ironclad cargo bay"
       }
     ],
     "carInventory": [
@@ -1012,7 +1012,7 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "preset": "tools",
         "quantity": 1,
-        "notes": "Stowed in primary vehicle"
+        "notes": "Stowed in Arroyo Fox desert support bay"
       }
     ],
     "carInventory": [
@@ -1121,7 +1121,7 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "preset": "tools",
         "quantity": 1,
-        "notes": "Stowed in primary vehicle"
+        "notes": "Stowed in Milepost Queen cab bay"
       }
     ],
     "carInventory": [
@@ -1346,7 +1346,7 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "preset": "tools",
         "quantity": 1,
-        "notes": "Stowed in primary vehicle"
+        "notes": "Stowed in Canyon Hook utility bay"
       }
     ],
     "carInventory": [
@@ -1574,7 +1574,7 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "preset": "tools",
         "quantity": 1,
-        "notes": "Stowed in primary vehicle"
+        "notes": "Stowed in Old Sledge sleeper cab"
       }
     ],
     "carInventory": [
@@ -1892,7 +1892,7 @@ export const DELUXE_DRIVERS = deepFreeze([
         },
         {
           "month": 44,
-          "note": "Petrel command rating: Certified on the Kestrel Petrel heavy utility airframe out of High Mesa Field for multi-casualty corridor rescues."
+          "note": "Petrel command rating: Certified on the Kestrel Petrel standard utility airframe out of High Mesa Field for multi-casualty corridor rescues."
         },
         {
           "month": 61,
@@ -1921,7 +1921,7 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "preset": "tools",
         "quantity": 1,
-        "notes": "Stowed in primary vehicle"
+        "notes": "Stowed in Dust-Off Two maintenance locker"
       }
     ],
     "carInventory": [
@@ -2031,7 +2031,7 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "preset": "tools",
         "quantity": 1,
-        "notes": "Stowed in primary vehicle"
+        "notes": "Stowed in Paddock Box workshop trailer"
       }
     ],
     "carInventory": [
@@ -2158,7 +2158,7 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "preset": "tools",
         "quantity": 1,
-        "notes": "Stowed in primary vehicle"
+        "notes": "Stowed in Arroyo Hound service bay"
       }
     ],
     "carInventory": [
@@ -2281,7 +2281,7 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "preset": "tools",
         "quantity": 1,
-        "notes": "Stowed in primary vehicle"
+        "notes": "Stowed in North Star sleeper cab"
       }
     ],
     "carInventory": [
@@ -2639,7 +2639,7 @@ export const DELUXE_DRIVERS = deepFreeze([
       {
         "preset": "tools",
         "quantity": 1,
-        "notes": "Stowed in primary vehicle"
+        "notes": "Stowed in Ballast Four ordnance locker"
       }
     ],
     "carInventory": [

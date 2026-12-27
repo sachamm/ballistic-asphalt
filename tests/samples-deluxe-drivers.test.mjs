@@ -14,6 +14,8 @@ import {grenadeItemRefusal} from "../module/rules/grenade-readiness.mjs";
 import {personalLauncherRounds} from "../module/rules/personal-grenade-launcher.mjs";
 import {characterSkill} from "../module/rules/characters.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
+import {isCarTrailer} from "../module/rules/car-trailers.mjs";
+import {isSemiTrailer} from "../module/rules/big-rigs.mjs";
 import {DELUXE_SKILLS, verifyDeluxeDriver} from "./support/deluxe-1985-verifier.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -223,6 +225,15 @@ test("all 25 drivers round-trip through buildDriverActorData and importSampleDri
       };
     };
 
+    const resolveVehicle = key => {
+      const meta = VEHICLE_META[key];
+      return meta ? { sample: { key: meta.key, name: meta.name, design: { body: meta.body } }, items: [] } : null;
+    };
+
+    let totalVehicleImports = 0;
+    let trailerGunnersVerified = 0;
+    let driverCount = 0;
+
     for (const driver of DELUXE_DRIVERS) {
       const verified = verifyDeluxeDriver(driver, { knownVehicleKeys: new Set(DELUXE_VEHICLE_KEYS) });
       const payload = buildDriverActorData(driver);
@@ -231,9 +242,25 @@ test("all 25 drivers round-trip through buildDriverActorData and importSampleDri
       assert.equal(payload.system.wornArmor, "");
       const result = await importSampleDriver(driver, {
         user: { isGM: true },
-        resolvePersonalItem
+        includeVehicles: true,
+        resolvePersonalItem,
+        resolveVehicle
       });
+      driverCount++;
       const actor = result.actor;
+      assert.equal(result.vehicles.length, driver.carInventory.length, `${driver.key} imported vehicle count`);
+      totalVehicleImports += result.vehicles.length;
+      driver.carInventory.forEach((inv, idx) => {
+        const body = VEHICLE_META[inv.vehicleKey].body;
+        const isTrailer = isCarTrailer(body) || isSemiTrailer(body);
+        const importedCrew = result.vehicles[idx].system.crew;
+        if (isTrailer && inv.role === "driver") {
+          assert.deepEqual(importedCrew, [], `${driver.key}/${inv.vehicleKey} trailer must not receive a driver seat`);
+        } else {
+          assert.deepEqual(importedCrew, [{ actorId: actor.id, role: inv.role }], `${driver.key}/${inv.vehicleKey} crew mismatch`);
+          if (isTrailer && inv.role === "gunner") trailerGunnersVerified++;
+        }
+      });
       assert.equal(actor.embedded.length, driver.personalGear.length, `${driver.key} personal gear count`);
       assert.equal(actor.img, driver.portrait, `${driver.key} portrait was not restored after preCreateActor`);
       assert(
@@ -292,7 +319,10 @@ test("all 25 drivers round-trip through buildDriverActorData and importSampleDri
         }
       }
     }
-    assert.equal(created.length, 25);
+    assert.equal(driverCount, 25);
+    assert.equal(totalVehicleImports, 60);
+    assert.equal(trailerGunnersVerified, 2, "expected both carTrailer and semiTrailer gunner crew assignments preserved");
+    assert.equal(created.length, 85);
   } finally {
     globalThis.Actor = prevActor;
     globalThis.game = prevGame;
