@@ -94,6 +94,9 @@ test("a critical hit on the side goes past the cycle's own armor and not the pod
   Object.assign(f.a.system.design,{windShell:true,windShellArmor:1});
   await f.hit(2,{ignoresArmor:true,pod:true});
   assert.deepEqual([f.a.system.design.windShell,f.left.system.guardArmor.value,f.outside.system.durability.value],[true,1,1]);
+  // The same shot at the side, not at the pod, still meets the pod on its die.
+  assert.match(await f.hit(1,{ignoresArmor:true}),/pod die 1: the left pod is struck, its armor absorbs 1/);
+  assert.deepEqual([f.a.system.design.windShell,f.left.system.guardArmor.value],[true,0]);
 });
 test("a shot aimed at the pod strikes it with no die, and darts do nothing to it",async()=>{
   const f=await cycle();dice(6,6);
