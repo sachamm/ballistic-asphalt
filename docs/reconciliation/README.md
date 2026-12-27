@@ -90,8 +90,8 @@ In this order, because each step unlocks more entries than the next. Page refere
    sit on top in place of a turret, and pods can carry an ejection system (p. 83). Lost pods leave obstacle counters
    (#593). The three-space turret that carries its gunner (p. 82) and fixed/pop-up targeting-laser turrets (p. 85) are
    entered; four-space turret presets are not entered yet.
-9. **Construction options:** the lightweight frame, streamlining, sloped armor, radar-proof armor, platinum catalysts
-   and superconductors are entered (pp. 50–51), and so are the plastic-core tire (p. 54), heavy-duty brakes, overdrive
+9. **Construction options:** the lightweight frame, streamlining, sloped armor, platinum catalysts and
+   superconductors are entered (pp. 50–51), and so are the plastic-core tire (p. 54), heavy-duty brakes, overdrive
    and the heavy-duty transmission (pp. 89–90), extra power cells (initial build and later Very Hard refit) and the
    acceleration capacitor (pp. 51–52). Heavy-duty shock absorbers (p. 86) are entered.
 10. **Radar and night sight:** the infrared sight, radar and long-range radar are entered (pp. 89–90), and so are
@@ -137,7 +137,7 @@ each one with the step it belongs to.
 | Fixed artillery piece and recharging prices by vehicle size: entered. Fortified truck stop as a scenario: Part (map missing) | After the list | Truck Stop, section 10 |
 | Street scenery: chain across a street, lamp post, tree, overhead walkway, building partitions: entered | After the list, with map scenery ([#311](https://github.com/sachamm/ballistic-asphalt/issues/311)) | Sunday Drivers, pp. 3–5 |
 | Mines and spikes carried by a person; hidden movement on foot; faster turns out of contact: entered | After the list | Sunday Drivers, pp. 11–12 |
-| Critical hits, as a world option; a second power plant (not built) | After the list | Deluxe, pp. 18, 30 |
+| Critical hits as a world option and a second power plant: not built | After the list | Deluxe, pp. 18, 30 |
 | Tire chains: entered in the Catalog from Hell's form (p. 89); Deluxe's cheaper, weightless form is not | 9, with the new tires | Deluxe, p. 32 |
 | Reuse and patching of metal armor; low-tech campaign setting with its two gun mounts: entered | After the list | Dueltrack, pp. 12, 14–17 |
 

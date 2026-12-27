@@ -53,7 +53,7 @@ weapons.
 | Vehicle shotgun | New | – | Yes | 76 |
 | Blast cannon | New | – | Yes | 76 |
 | Bomb, cluster bomb | New | Aircraft; two burst rings | Yes (helicopters and grasshoppers, with cluster bursts and external racks) | 76 |
-| Mine thrower | New | Mine counter laid on a ground square within 2", or thrown directly at a vehicle | Yes (ordinary, improved and napalm mines, on squares within 2" or directly at vehicles) | 77 |
+| Mine thrower | New | Mine counter laid on a ground square within 2", or thrown directly at a vehicle | Yes (ordinary, improved and napalm mines on squares within 2" or directly at vehicles) | 77 |
 | Oil gun, paint gun | New | Ground target that places a slick; direct hit coats a vehicle | Yes | 77 |
 | Illumination launcher | New | Night penalty removed over the whole map | Yes | 77 |
 | Tank gun | New | Oversized vehicle, front or back only | Yes (with sabot, shaped-charge and squash-head shells) | 77 |
@@ -190,7 +190,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Infrared sight | New | Removes night penalties; draws power | Yes; power is drawn on trips | 89 |
 | Rocket boosters; jump jets | New | One-use acceleration by weight; climb rate in the air | Yes (body and paired pod boosters, frame-risk checks and jump-jet flight climb/descent) | 89, 91 |
 | Ramming bomb | New | Explosion sized by spaces, damage by distance | Yes (ramming and radio-triggered bombs with distance blast bands) | 89–90 |
-| Radar, long-range radar, detector, jammer | New | Radar rules; power drain over time | Part: both sets, jammer power in encounters, detection and jamming of homing and automatic targeting radar. No long-distance spotting or detector-linked fire | 90 |
+| Radar, long-range radar, detector, jammer | New | Radar rules; power drain over time | Part: both sets, jammer power in encounters, detection and jamming of homing and automatic targeting radar, and detector-linked fire via radar-seeking rockets (p. 83). No long-distance spotting | 90 |
 | Paint-proof windshield | New | Exemption from paint clouds | Yes | 90 |
 | Sealed crew compartment | New | Air supply and protection until penetration | Yes, [crew seal and reserve air](../../tests/crew-seal.test.mjs) on enclosed land vehicles | 90 |
 | Training paint ammunition | New | Rounds that do no damage | Yes | 90 |
@@ -230,7 +230,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Skill costs, awards, contests, repair chart, prestige, wealth | Same | – | Yes | 39–43 |
 | Skills in both books: Area Knowledge, Climbing, Computer Tech, Cyclist, Driver, Fast-Talk, Gunner, Handgunner, Luck, Martial Arts, Mechanic, Paramedic, Running, Security, Streetwise | Same | – | Yes | 40–42 |
 | Skills that change play: Acrobatics, Archery, Blade, Bodybuilding, Explosives, Stealth | New | Each has its own numbers: to-hit, damage, extra DP | Yes (wired into combat, parry, DP/weight, explosive mishaps, stealth and movement) | 40–42 |
-| Swimming | New | Speed by skill, water clothing and load penalties, deep-water turns and breath-holding | Yes (alongside life-jacket and diving-tank checks) | 42 |
+| Swimming | New | Swimming movement, water clothing and encumbrance, deep-water turns and breath-holding | Yes (speed by skill, water clothing and load/sinking penalties, 90° deep-water turns, underwater breath-holding, plus life-jacket and diving-tank checks) | 42 |
 | Vehicle skills: boat, helicopter, hovercraft, oversized | New | Go with the matching family in #28 | Yes (`boatPilot`, `helicopterPilot`, `hoverPilot`, `trucker`) | 40–42 |
 | Referee skills: Animal Husbandry, Communications, Engineering, Espionage, Hobbies, Journalism, Law, Leadership, Navigation, Politics, Science, Survival, Teaching, Theft | New | A named skill and the ordinary skill roll | Yes | 40–42 |
 | Clone and memory-storage service | New | Fees, monthly updates, skill rollback | Yes (growth, programming, upkeep/arrears/blanking, permanent memory storage, dead-body checks and GM-confirmed activation/rollback) | 43–44 |
@@ -240,8 +240,8 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 
 ## Vehicle families for #28
 
-All eight vehicle families below are built, tested and enabled in construction and play (`*_OFFERED = true`). Live
-Foundry v14 tabletop verification remains tracked on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
+Every vehicle family and rules group below is built, tested and enabled in construction and play (`*_OFFERED = true`).
+Live Foundry v14 tabletop verification remains tracked on [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
 
 | Entry | Needs | Support | Page |
 | --- | --- | --- | --- |
