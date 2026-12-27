@@ -125,10 +125,10 @@
   - A body-freezing unit (Vehicle Guide 2 p. 56) carries one dead person, whose
     150 lb count in every kind of craft.
   - A second electric power plant (Deluxe p. 30), beside the first or in the
-    cargo area. Change over when one runs down, or let it feed the lasers. A
-    blast inside the vehicle reaches both plants, a plant-shorting rocket
-    empties each one it damages, and neither can be the largest car plant with
-    a heavy-duty transmission.
+    cargo area. Change over when one runs down, or let it feed the lasers and
+    other electronics. A blast inside the vehicle reaches both plants, a
+    plant-shorting rocket empties each one it damages, and neither can be the
+    largest car plant with a heavy-duty transmission.
 
 - Mounts and fittings from the 1990 Compendium (`#27`):
   - Metal hubs (p. 85): on a vehicle with metal armor, up to two points of

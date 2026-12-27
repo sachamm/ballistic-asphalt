@@ -137,7 +137,7 @@ each one with the step it belongs to.
 | Fixed artillery piece and recharging prices by vehicle size: entered. Fortified truck stop as a scenario: Part (map missing) | After the list | Truck Stop, section 10 |
 | Street scenery: chain across a street, lamp post, tree, overhead walkway, building partitions: entered | After the list, with map scenery ([#311](https://github.com/sachamm/ballistic-asphalt/issues/311)) | Sunday Drivers, pp. 3–5 |
 | Mines and spikes carried by a person; hidden movement on foot; faster turns out of contact: entered | After the list | Sunday Drivers, pp. 11–12 |
-| Critical hits as a world option (Part: not against buildings and other objects) and a second power plant (Part: cars, pickups, vans, campers and trikes): entered | After the list | Deluxe, pp. 18, 30 |
+| Critical hits as a world option: Part (not against buildings and other objects). Second power plant: Part (cars, pickups, vans, campers and trikes) | After the list | Deluxe, pp. 18, 30 |
 | Tire chains: entered in both forms, the Catalog from Hell's (p. 89) and Deluxe's cheaper, weightless one | 9, with the new tires | Deluxe, p. 32 |
 | Body-freezing unit for one dead person: entered. The page gives no rule for reviving them ([audit](../guide-atlas-audit.md)) | After the list | Vehicle Guide, volume 2, p. 56 |
 | Reuse and patching of metal armor; low-tech campaign setting with its two gun mounts: entered | After the list | Dueltrack, pp. 12, 14–17 |
