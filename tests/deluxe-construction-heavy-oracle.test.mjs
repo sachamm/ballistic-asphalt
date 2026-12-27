@@ -231,6 +231,19 @@ test("Deluxe oversized design uses Math.round for weight and cost and rejects no
   assert.ok(invalid.errors.some(err => err.includes("truckGasSmall")));
   assert.ok(invalid.errors.some(err => err.includes("plasticCore")));
   assert.ok(invalid.errors.some(err => err.includes("Luxury bus seating")));
+
+  const badFacing = deluxeOversizedDesign({
+    body: "cabOverEngine",
+    plant: "truckSmall",
+    tire: "standard",
+    bed: "box",
+    armor: { roofTypo: 10 },
+    bedArmor: { backTypo: 5 },
+    crew: 1
+  });
+  assert.equal(badFacing.valid, false);
+  assert.ok(badFacing.errors.some(err => err.includes("roofTypo")));
+  assert.ok(badFacing.errors.some(err => err.includes("backTypo")));
 });
 
 test("Deluxe car trailers (13) apply Deluxe reefer math and reject tanker, dumper, and hitch armor", () => {
@@ -342,6 +355,22 @@ test("Deluxe tractors (4) and semis (5) reject semiDualFlatbed, 5th-wheel guard,
   assert.equal(semiChoices.flag("emergencyPlate"), false);
   assert.equal(semiChoices.flag("assaultRamp"), true);
   assert.throws(() => deluxeSemiTrailerDesignerChoices({ body: "semiDualFlatbed" }), RangeError);
+
+  for (const mod of ["radial", "offroad", "slick", "snowTire"]) {
+    const modTractor = deluxeTractorValidation({
+      body: "tractorLongnose",
+      plant: "truckLarge",
+      tire: "solid",
+      [mod]: true
+    });
+    assert.equal(modTractor.valid, false, `tractor should reject ${mod}`);
+    const modSemi = deluxeSemiTrailerValidation({
+      body: "semiVan",
+      tire: "solid",
+      [mod]: true
+    });
+    assert.equal(modSemi.valid, false, `semitrailer should reject ${mod}`);
+  }
 });
 
 test("Deluxe helicopters (4 bodies, 4 plants, 7 accessories + skids + hangGlider) reject Compendium extras", () => {
@@ -440,8 +469,35 @@ test("Deluxe helicopters (4 bodies, 4 plants, 7 accessories + skids + hangGlider
   const choices = deluxeHelicopterDesignerChoices({ body: "heliStandard" });
   assert.equal(choices.wheels, 0);
   assert.equal(choices.flag("pontoons"), true);
+  assert.equal(choices.flag("stowaway"), false);
   assert.equal(choices.flag("cacr"), false);
   assert.equal(choices.flag("retractableLandingGear"), false);
+
+  const oneManChoices = deluxeHelicopterDesignerChoices({ body: "heliOneMan" });
+  assert.equal(oneManChoices.flag("stowaway"), true);
+
+  const preservedStowaway = deluxeHelicopterDesignerChoices({ body: "heliStandard", stowaway: true });
+  assert.equal(preservedStowaway.flag("stowaway"), true);
+
+  const lonePilotTurret = deluxeHelicopterDesign({
+    body: "heliOneMan",
+    plant: "heliMini",
+    crew: 1,
+    turretGunner: true,
+    used: 4
+  });
+  assert.equal(lonePilotTurret.valid, false);
+  assert.equal(lonePilotTurret.usedSpaces, 14);
+  assert.ok(lonePilotTurret.errors.some(err => err.includes("turret gunner")));
+
+  const pilotPlusGunner = deluxeHelicopterDesign({
+    body: "heliSmall",
+    plant: "heliSmall",
+    crew: 2,
+    turretGunner: true
+  });
+  assert.equal(pilotPlusGunner.valid, true, pilotPlusGunner.errors.join("; "));
+  assert.equal(pilotPlusGunner.usedSpaces, 12);
 });
 
 test("Deluxe car-only convertible helicopter allows only midsize/luxury, no turrets, listed top speed, 5 mph ground accel", () => {

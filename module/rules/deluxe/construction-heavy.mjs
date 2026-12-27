@@ -263,7 +263,14 @@ export function deluxeOversizedDesign({
     errors.push(`A ${body} can mount at most ${deluxeBusMaxTurrets(body)} turret${deluxeBusMaxTurrets(body) === 1 ? "" : "s"}.`);
   }
   const carried = !bus && bed ? DELUXE_TRUCK_BEDS[choice(bed, DELUXE_TRUCK_BED_KEYS, "load bed")] : null;
-  const bodyPoints = sumArmorPoints(armor, bus ? bodyFacings(body) : BASE_FACINGS, "Armor");
+  const bodyPlaces = bus ? bodyFacings(body) : BASE_FACINGS;
+  for (const [place, val] of Object.entries(armor ?? {})) {
+    const pts = finite(val ?? 0, `Armor (${place})`, { min: 0, integer: true });
+    if (pts > 0 && !bodyPlaces.includes(place)) {
+      errors.push(`Armor facing "${place}" is not valid for ${body}.`);
+    }
+  }
+  const bodyPoints = sumArmorPoints(armor, bodyPlaces, "Armor");
   const bedPlaces = !carried
     ? []
     : bed === "open"
@@ -272,6 +279,12 @@ export function deluxeOversizedDesign({
         ? BASE_FACINGS.filter(place => place !== "top")
         : BASE_FACINGS;
 
+  for (const [place, val] of Object.entries(bedArmor ?? {})) {
+    const pts = finite(val ?? 0, `Bed armor (${place})`, { min: 0, integer: true });
+    if (pts > 0 && !BASE_FACINGS.includes(place)) {
+      errors.push(`Bed armor facing "${place}" is not valid.`);
+    }
+  }
   if (carried && sumArmorPoints(bedArmor, BASE_FACINGS.filter(place => !bedPlaces.includes(place)), "Bed armor") > 0) {
     errors.push(bed === "open" ? "An open bed is armored underneath only." : "A tipping bed has no top to armor.");
   }
@@ -523,6 +536,10 @@ export function deluxeTractorValidation({
   windjammerRetract = false,
   steelbelt = false,
   tireFireproof = false,
+  radial = false,
+  offroad = false,
+  slick = false,
+  snowTire = false,
   streamlined = false,
   sloped = false,
   lightFrame = false
@@ -539,7 +556,7 @@ export function deluxeTractorValidation({
   if (!isDeluxeTruckTire(tire)) {
     errors.push(`Truck tire "${tire}" is not available in Original (Deluxe 1985).`);
   } else {
-    errors.push(...deluxeTruckTire(tire, { steelbelt, fireproof: tireFireproof }).errors);
+    errors.push(...deluxeTruckTire(tire, { steelbelt, fireproof: tireFireproof, radial, offroad, slick, snowTire }).errors);
   }
   if (!isDeluxeArmorType(armorType)) {
     errors.push(`Armor type "${armorType}" is not available in Original (Deluxe 1985).`);
@@ -568,6 +585,10 @@ export function deluxeSemiTrailerValidation({
   emergencyPlate = false,
   steelbelt = false,
   tireFireproof = false,
+  radial = false,
+  offroad = false,
+  slick = false,
+  snowTire = false,
   streamlined = false,
   sloped = false,
   lightFrame = false
@@ -579,7 +600,7 @@ export function deluxeSemiTrailerValidation({
   if (!isDeluxeTruckTire(tire)) {
     errors.push(`Truck tire "${tire}" is not available in Original (Deluxe 1985).`);
   } else {
-    errors.push(...deluxeTruckTire(tire, { steelbelt, fireproof: tireFireproof }).errors);
+    errors.push(...deluxeTruckTire(tire, { steelbelt, fireproof: tireFireproof, radial, offroad, slick, snowTire }).errors);
   }
   if (!isDeluxeArmorType(armorType)) {
     errors.push(`Armor type "${armorType}" is not available in Original (Deluxe 1985).`);
@@ -675,9 +696,13 @@ export const DELUXE_HELICOPTER_DESIGN_FLAGS = Object.freeze(["stowaway", "pontoo
 
 export function deluxeHelicopterDesignerChoices(design = {}) {
   if (!isDeluxeHelicopterBody(design.body)) throw new RangeError(`Not a Deluxe helicopter body: ${design.body}`);
+  const flagAllowed = name => {
+    if (name === "stowaway") return design.body === "heliOneMan";
+    return name === "pontoons";
+  };
   return {
     plant: keepOffered(DELUXE_HELICOPTER_PLANT_KEYS, design.plant),
-    flag: name => DELUXE_HELICOPTER_DESIGN_FLAGS.includes(name) || Boolean(design[name]),
+    flag: name => flagAllowed(name) || Boolean(design[name]),
     wheels: 0
   };
 }
@@ -786,6 +811,9 @@ export function deluxeHelicopterDesign({
   }
 
   if (crew < 1) errors.push("A helicopter requires at least one pilot.");
+  if (turretGunner && crew < 2) {
+    errors.push("A turret gunner requires at least two crew members (a pilot plus a gunner).");
+  }
   const crewWeight = (crew + passengers) * 150;
   const stowawayCost = stowaway ? HELICOPTER_ACCESSORIES.stowaway.cost : 0;
   const pontoonCost = pontoons ? HELICOPTER_ACCESSORIES.pontoons.cost : 0;
@@ -800,7 +828,8 @@ export function deluxeHelicopterDesign({
   if (baseCargo > 0 && forcedCargoBack + sideBottomCargoSpaces > baseCargo) {
     errors.push("Cargo-mounted helicopter weapons exceed available cargo space.");
   }
-  const usedSpaces = plantSpaces + crew * 2 - (turretGunner ? 2 : 0) + used + mainBack + cargoOverflow;
+  const gunnerSpaceReduction = turretGunner && crew >= 2 ? 2 : 0;
+  const usedSpaces = plantSpaces + crew * 2 - gunnerSpaceReduction + used + mainBack + cargoOverflow;
 
   const weight = Math.round(baseWeight + plantWeight + hullArmorWeight + pontoonWeight + crewWeight + otherWeight);
   const cost = Math.round(baseCost + stowawayCost + plantCost + hullArmorCost + pontoonCost + otherCost);
