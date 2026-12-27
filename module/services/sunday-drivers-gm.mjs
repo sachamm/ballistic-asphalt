@@ -25,7 +25,8 @@ import {confirmedWrite} from "./evening-out.mjs";
 const recordsOf=state=>Array.isArray(state.hiddenFoot)?state.hiddenFoot:[];
 
 function nearestHostileInches(token,scene,tokenPose) {
-  const ownPose=tokenPose(token).pose,ownDisp=token.disposition??0,ownLevel=levelOf(token);
+  const shape=tokenPose(token),ownPose=shape.pose,scale=shape.scale,ownDisp=token.disposition??0,ownLevel=levelOf(token);
+  const walls=wallsAt(token);
   let nearest=Infinity;
   for(const other of scene.tokens.contents) {
     if(other.id===token.id||!other.actor||other.hidden)continue;
@@ -34,7 +35,9 @@ function nearestHostileInches(token,scene,tokenPose) {
     if(other.actor.system.destroyed)continue;
     const hostile=ownDisp!==0&&(other.disposition??0)!==0?other.disposition!==ownDisp:other.actor.uuid!==token.actor?.uuid;
     if(!hostile)continue;
-    const dist=Math.hypot(tokenPose(other).pose.x-ownPose.x,tokenPose(other).pose.y-ownPose.y);
+    const otherPose=tokenPose(other).pose;
+    if(wallBlocksSight(walls,{x:ownPose.x*scale,y:ownPose.y*scale},{x:otherPose.x*scale,y:otherPose.y*scale}))continue;
+    const dist=Math.hypot(otherPose.x-ownPose.x,otherPose.y-ownPose.y);
     if(dist<nearest)nearest=dist;
   }
   return nearest;
@@ -110,7 +113,16 @@ export async function fastForwardOutOfContact(actor,payload={},state,user,{token
     const a=tok.actor;
     if(!a||!state.participants.includes(a.uuid)||a.system.destroyed)continue;
     if(a.type==="driver"&&a.system.onFoot===false)continue;
-    if(a.type==="vehicle"&&(a.system.fire?.burning||a.system.burning))throw new Error(`Play out turns normally while ${a.name} is on fire.`);
+    if(a.type==="vehicle") {
+      if(a.system.fire?.burning||a.system.burning)throw new Error(`Play out turns normally while ${a.name} is on fire.`);
+      if(a.system.turnState?.crash?.kind)throw new Error(`Play out turns normally while ${a.name} is in a crash or spin.`);
+      if(Number.isFinite(a.system.handling)&&Number.isFinite(a.system.handlingClass)&&a.system.handling<a.system.handlingClass) {
+        throw new Error(`Play out turns normally while ${a.name} is recovering handling status.`);
+      }
+      if(a.system.tow?.tractorUuid||a.system.tow?.trailerUuid) {
+        throw new Error(`Play out turns normally while ${a.name} is hitched to a trailer.`);
+      }
+    }
     if(a.type==="driver") {
       const ped=a.system.pedestrian??{};
       if(ped.pace==="sprint"||resting(ped)||ped.standingUntil||ped.ditchClimb||a.system.boarding?.encounter||a.system.personalOperation?.encounter) {
@@ -119,6 +131,9 @@ export async function fastForwardOutOfContact(actor,payload={},state,user,{token
       if(ped.climb?.roof&&ped.climb.encounter===state.id) {
         roofRiders.push({tok,vehicleUuid:ped.climb.roof.vehicle,forward:ped.climb.roof.forward??0,right:ped.climb.roof.right??0});
         continue;
+      }
+      if(ped.climb&&ped.climb.encounter===state.id) {
+        throw new Error(`Play out turns normally while ${a.name} is climbing.`);
       }
     }
     const shape=tokenPose(tok);

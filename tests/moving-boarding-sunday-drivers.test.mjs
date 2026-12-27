@@ -162,11 +162,51 @@ test("Moving-vehicle climbing, dropping, being noticed, moving atop, attacking w
   assert.match(down,/swung down from Cargo Pickup.*without injury/);
   assert.equal(climber.system.pedestrian.climb,null);
 
-  // Drop onto moving vehicle requires elevation above vehicle roof AND being within drop reach
+  // Drop onto moving vehicle requires elevation above vehicle roof AND being within drop reach;
+  // advance 1 turn first since swingDown ended this turn's boarding actions
+  truck.system.speed=0;
+  sequenceRoll([3]);
+  for(let i=0;i<5;i++)await command("next");
+  truck.system.speed=20;
   await assert.rejects(command("boardMovingVehicle",climber,{mode:"drop",targetUuid:truckTok.uuid}),/elevated position above its roof/);
   const climberTok=scene.tokens.contents.find(t=>t.actor?.uuid===climber.uuid);
   climberTok.elevation=20;climberTok.x=800; // elevated, but too far away (>0.75" + 0.25" Acrobatics)
   await assert.rejects(command("boardMovingVehicle",climber,{mode:"drop",targetUuid:truckTok.uuid}),/within .* of the vehicle footprint/);
+
+  // Pre-review P2 regressions:
+  // 1) Elevated pedestrian cannot bypass drop table via climb mode!
+  climberTok.x=250;climberTok.y=200; // adjacent horizontally, but 20 ft up!
+  await assert.rejects(command("boardMovingVehicle",climber,{mode:"climb",targetUuid:truckTok.uuid}),/ground level; use drop mode/);
+  // 2) Drop failure onto tractor applies double impact damage, marks prone/stoppedTurn, and refuses immediate retry!
+  const rigDriver=driver("RigDriver");
+  const tractor=vehicle("Cabover",rigDriver);
+  tractor.system.design.body="tractorCabover";tractor.system.speed=30;
+  game.actors.push(rigDriver,tractor);
+  const tractorTok=token(tractor,250,200,0);
+  saved.participants.push(tractor.uuid);
+  climber.system.health.value=6;climber.system.health.max=6;
+  sequenceRoll([[1,1],[1]]); // 2d6=2 fails drop vs 5; failure impact doubled by tractor (leaves climber conscious so retry guard is exercised)
+  const dropFail=await command("boardMovingVehicle",climber,{mode:"drop",targetUuid:tractorTok.uuid});
+  assert.match(dropFail,/failed drop onto Cabover.*x2 \(tractor\)/);
+  assert.equal(climber.system.pedestrian.prone,true);
+  await assert.rejects(command("boardMovingVehicle",climber,{mode:"drop",targetUuid:tractorTok.uuid}),/cannot attempt boarding|already moved or attempted boarding/);
+  // 3) Impossible >=45 mph climb is refused without rolling or taking fall damage!
+  climber.system.pedestrian={pace:"stationary"};climber.system.health.value=3;climber.system.medical={};
+  climberTok.elevation=0;climberTok.x=225;climberTok.y=200;
+  tractor.system.speed=45;
+  await assert.rejects(command("boardMovingVehicle",climber,{mode:"climb",targetUuid:tractorTok.uuid}),/impossible \(45 mph or faster\)/);
+  assert.equal(climber.system.health.value,3);
+  // 4) moveOnTop validates phase & direction BEFORE rolling so invalid phase/zero direction never falls off!
+  climber.system.pedestrian={pace:"stationary",prone:true,climb:{encounter:saved.id,region:`roof:${truckTok.uuid}`,name:truck.name,height:10,top:10,roof:{vehicle:truckTok.uuid,foot:climberTok.uuid,forward:0,right:0,noticed:true,readyAt:0}}};
+  saved.phase=2; // invalid phase for rate 2 (phases 1 & 5)
+  sequenceRoll([[1,1]]); // would fail if rolled!
+  await assert.rejects(command("boardMovingVehicle",climber,{mode:"moveOnTop",squaresPerTurn:2,dForward:1}),/phases 1, 5/);
+  assert.ok(climber.system.pedestrian.climb.roof,"rider stayed on roof because validation ran before rolling");
+  saved.phase=5;
+  await assert.rejects(command("boardMovingVehicle",climber,{mode:"moveOnTop",squaresPerTurn:1,dForward:0,dRight:0}),/Choose a rooftop step direction/);
+  // Valid rooftop move after readyAt clears lingering prone flag from a prior drop!
+  await command("boardMovingVehicle",climber,{mode:"moveOnTop",squaresPerTurn:1,dForward:1});
+  assert.equal(climber.system.pedestrian.prone,false,"prone flag cleared once acting atop roof");
 
   // End-to-end vehicle-to-vehicle transfer uses rider's actual roof offset, and non-GM gapInches cannot bypass geometry
   resetGameplay();

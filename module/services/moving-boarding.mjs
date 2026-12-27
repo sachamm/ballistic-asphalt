@@ -5,13 +5,14 @@
 import {
   MOVING_BOARDING_SOURCE,ROOFTOP_STAND_PHASES,V2V_DROP_MAX_INCHES,
   validateMovingBoardingMode,climbMovingCheck,dropOntoMovingCheck,
-  vehicleToVehicleMode,beingNoticedCheck,canMoveAtopVehicle,
+  vehicleToVehicleMode,beingNoticedChance,beingNoticedCheck,canMoveAtopVehicle,
   rooftopMoveCheck,rooftopHazardStayOnCheck,rooftopWeaponAttackCheck,swingDownCheck
 } from "../rules/moving-boarding.mjs";
 import {acrobaticsJumpBonus} from "../rules/compendium-skills.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {conscious,controlsAvailable} from "../rules/personal-effects.mjs";
+import {resting} from "../rules/pedestrians.mjs";
 import {weaponUseRefusal} from "../rules/weapon-use.mjs";
 import {climbRecord} from "../rules/climbing.mjs";
 import {phaseStamp,zoneDistance} from "../rules/hazards.mjs";
@@ -21,6 +22,7 @@ import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {worldPublications} from "./publications.mjs";
 import {vehicleBodyHeight} from "./climb-height.mjs";
+import {levelOf} from "./evening-out.mjs";
 import {placeBehind} from "./roof-landing.mjs";
 import {injurePerson} from "./medical.mjs";
 import {savePerson} from "./person-update.mjs";
@@ -48,6 +50,13 @@ function hitchedToOccupiedTractor(vehicle,state,occupants) {
   return tractor?.type==="vehicle"&&vehicleOccupied(tractor,state,occupants);
 }
 
+async function resolveNotice({body,occupied,hitched,modifier,roll}) {
+  const base=beingNoticedChance({body,occupied,hitchedOccupiedTractor:hitched});
+  const effective=Math.max(0,Math.min(6,base+modifier));
+  const dieRoll=effective>0&&effective<6?(await roll("1d6")).total:null;
+  return beingNoticedCheck({body,occupied,hitchedOccupiedTractor:hitched,dieRoll,modifier});
+}
+
 export async function boardMovingVehicle(actor,payload={},state,user,deps) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to attempt moving-vehicle boarding.");
   requireAllowedSource("Climbing or moving atop a moving vehicle",MOVING_BOARDING_SOURCE,worldPublications());
@@ -62,8 +71,10 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
   const foot=await tokenFor(actor,payload.tokenUuid,user);
   const acroLevel=characterSkill(actor.system,"acrobatics");
   const now=phaseStamp(state);
+  const turnKey=`${state.id}:${state.turn}`,phaseKeyNow=`${state.id}:${state.turn}:${state.phase}`;
   const ped=foundry.utils.deepClone(actor.system.pedestrian??{});
-  const currentRoof=climbRecord(ped,state)?.roof??null;
+  const activeClimb=climbRecord(ped,state);
+  const currentRoof=activeClimb?.roof??null;
 
   // --- Hazard / maneuver stay-on roll while riding on top (p. 46) ---
   if(mode==="hazardCheck") {
@@ -77,12 +88,19 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
     const check=rooftopHazardStayOnCheck({speed,hazard,maneuver,dice:rolled});
     if(!check.required)return `${actor.name}: D${hazard} hazard / D${maneuver} maneuver does not require a rooftop stay-on roll.`;
     if(check.success)return `${actor.name}: rooftop stay-on roll 2d6 ${check.dice} vs ${check.target} (${speed} mph): stays aboard ${vehTok.actor.name}.`;
-    const nextPed={...ped,climb:null,prone:true,pace:"stationary",stoppedTurn:`${state.id}:${state.turn}`};
+    const nextPed={...ped,climb:null,prone:true,pace:"stationary",stoppedTurn:turnKey};
     await savePerson(actor,{"system.pedestrian":replace(nextPed)},()=>!actor.system.pedestrian?.climb?.roof,"thrown from vehicle roof");
     await placeBehind(foot,tokenPose(vehTok),{tokenPose,updatePose});
     const fall=await applyFallDamage(actor,check.failureImpact,state,roll,"thrown off moving vehicle");
     return `${actor.name}: rooftop stay-on roll 2d6 ${check.dice} vs ${check.target} failed — thrown off ${vehTok.actor.name} (${fall.text}).`;
   }
+
+  // Shared gating for voluntary boarding / rooftop actions
+  if(actor.system.boarding?.encounter||actor.system.personalOperation?.encounter) {
+    throw new Error("Finish the pending boarding or personal equipment action first.");
+  }
+  if(resting(ped))throw new Error("Finish resting before acting again.");
+  if(ped.standingUntil>now)throw new Error("Finish standing up before acting again.");
 
   // --- Move about on top of a moving vehicle (p. 45) ---
   if(mode==="moveOnTop") {
@@ -96,7 +114,10 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
     if(!canMoveAtopVehicle(body))throw new Error("There is no room to move about on top of this vehicle (oversized vehicle or pickup bed only).");
 
     const rate=finite(payload.squaresPerTurn??1,"Squares per turn",{min:1,max:3,integer:true});
-    const turnKey=`${state.id}:${state.turn}`,phaseKeyNow=`${state.id}:${state.turn}:${state.phase}`;
+    const df=finite(payload.dForward??0,"Forward rooftop step",{min:-1,max:1,integer:true})*0.25;
+    const dr=finite(payload.dRight??0,"Sideways rooftop step",{min:-1,max:1,integer:true})*0.25;
+    if(df===0&&dr===0)throw new Error("Choose a rooftop step direction.");
+
     const sameMoveTurn=currentRoof.moveTurn===turnKey;
     if(sameMoveTurn&&currentRoof.moveRate&&currentRoof.moveRate!==rate) {
       throw new Error(`Rooftop movement rate is locked to ${currentRoof.moveRate} sq/turn for this turn.`);
@@ -109,10 +130,12 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
       throw new Error(`Rooftop movement allowance (${rate} sq/turn) is already spent this turn.`);
     }
     const speed=Math.abs(vehTok.actor.system.speed??0);
+    // Validate phase eligibility BEFORE rolling dice.
+    rooftopMoveCheck({squaresPerTurn:rate,phase:state.phase,dice:rate>1?7:null,speed});
     const rolled=rate>1?(await roll("2d6")).total:null;
     const check=rooftopMoveCheck({squaresPerTurn:rate,phase:state.phase,dice:rolled,speed});
     if(!check.success) {
-      const nextPed={...ped,climb:null,prone:true,pace:"stationary",stoppedTurn:`${state.id}:${state.turn}`};
+      const nextPed={...ped,climb:null,prone:true,pace:"stationary",stoppedTurn:turnKey,lastBoardPhase:phaseKeyNow};
       await savePerson(actor,{"system.pedestrian":replace(nextPed)},()=>!actor.system.pedestrian?.climb?.roof,"falling off vehicle roof");
       await placeBehind(foot,tokenPose(vehTok),{tokenPose,updatePose});
       const fall=await applyFallDamage(actor,check.failureImpact,state,roll,"fell moving atop vehicle");
@@ -120,13 +143,10 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
     }
 
     const shape=tokenPose(vehTok);
-    const df=finite(payload.dForward??0,"Forward rooftop step",{min:-1,max:1,integer:true})*0.25;
-    const dr=finite(payload.dRight??0,"Sideways rooftop step",{min:-1,max:1,integer:true})*0.25;
-    if(df===0&&dr===0)throw new Error("Choose a rooftop step direction.");
     const nextForward=Math.max(-shape.length/2,Math.min(shape.length/2,(currentRoof.forward??0)+df));
     const nextRight=Math.max(-shape.width/2,Math.min(shape.width/2,(currentRoof.right??0)+dr));
     const nextClimb={...ped.climb,roof:{...currentRoof,forward:nextForward,right:nextRight,moveTurn:turnKey,moveRate:rate,turnMoved:alreadyMoved+1,lastMovePhase:phaseKeyNow}};
-    const nextPed={...ped,climb:nextClimb};
+    const nextPed={...ped,prone:false,climb:nextClimb};
     await savePerson(actor,{"system.pedestrian":replace(nextPed)},()=>actor.system.pedestrian?.climb?.roof?.forward===nextForward&&actor.system.pedestrian?.climb?.roof?.right===nextRight,"moving on vehicle roof");
     const pt=counterPoint(shape.pose,nextForward,nextRight);
     await updatePose(foot,{...tokenPose(foot).pose,...pt},tokenPose(foot).scale);
@@ -144,7 +164,6 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
     }
     const vehTok=foot.parent.tokens.find(t=>t.uuid===currentRoof.vehicle);
     if(!vehTok?.actor)throw new Error("The carried vehicle token was not found.");
-    const turnKey=`${state.id}:${state.turn}`;
     if(actor.system.lastFired===turnKey)throw new Error("This character has already used this turn's firing action.");
     const weapon=vehTok.actor.items.get(payload.targetItemId);
     if(!weapon||weapon.type!=="weapon"||weapon.system.location==="cargo"||(weapon.system.durability?.value??0)<=0) {
@@ -154,7 +173,8 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
     const defaultSide=facings.includes(weapon.system.mount)?weapon.system.mount:"top";
     const side=choice(payload.side??defaultSide,facings,"vehicle facing");
     const check=rooftopWeaponAttackCheck({bypassDie:(await roll("1d6")).total});
-    await savePerson(actor,{"system.lastFired":turnKey},()=>actor.system.lastFired===turnKey,"attacking vehicle weapon from on top");
+    const nextPed={...ped,prone:false};
+    await savePerson(actor,{"system.lastFired":turnKey,"system.pedestrian":replace(nextPed)},()=>actor.system.lastFired===turnKey,"attacking vehicle weapon from on top");
     const heading=travelHeadingOf(tokenPose(vehTok).pose,vehTok.actor.system.speed);
     const hit=check.bypassesArmor
       ?{actorUuid:vehTok.actor.uuid,directItemId:weapon.id,side,amount:check.damage,dice:[check.bypassDie],travelHeading:heading,cause:"rooftop hand attack (bypassed armor)"}
@@ -170,20 +190,27 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
     if(currentRoof.readyAt&&now<currentRoof.readyAt) {
       throw new Error(`Finish reaching the top or standing up (${currentRoof.readyAt-now} phases remaining).`);
     }
+    if(ped.lastBoardPhase===phaseKeyNow||ped.movedPhase===phaseKeyNow) {
+      throw new Error("This pedestrian already moved or attempted boarding in this phase.");
+    }
+    if(ped.stoppedTurn===turnKey) {
+      throw new Error("This pedestrian cannot attempt boarding or swinging down again this turn.");
+    }
     const vehTok=foot.parent.tokens.find(t=>t.uuid===currentRoof.vehicle);
     if(!vehTok?.actor)throw new Error("The carried vehicle token was not found.");
     const speed=Math.abs(vehTok.actor.system.speed??0);
     const body=vehTok.actor.system.design?.body??"";
     const fromSide=payload.fromSide===true;
-    const pre=swingDownCheck({speed,body,fromSide,acrobaticsLevel:acroLevel,dice:7,modifier:finite(payload.modifier??0,"Modifier",{integer:true})});
-    const dice=!pre.impossible&&!pre.automatic?(await roll("2d6")).total:null;
-    const check=swingDownCheck({speed,body,fromSide,acrobaticsLevel:acroLevel,dice,modifier:finite(payload.modifier??0,"Modifier",{integer:true})});
+    const mod=finite(payload.modifier??0,"Modifier",{integer:true});
+    const pre=swingDownCheck({speed,body,fromSide,acrobaticsLevel:acroLevel,dice:7,modifier:mod});
+    if(pre.impossible)throw new Error(`At ${pre.effectiveSpeed} mph effective speed, swinging down safely is impossible (45 mph or faster).`);
+    const dice=!pre.automatic?(await roll("2d6")).total:null;
+    const check=swingDownCheck({speed,body,fromSide,acrobaticsLevel:acroLevel,dice,modifier:mod});
     const occupied=vehicleOccupied(vehTok.actor,state,occupants);
     const hitched=!occupied&&hitchedToOccupiedTractor(vehTok.actor,state,occupants);
-    const noticeRoll=occupied||hitched?(await roll("1d6")).total:null;
-    const notice=beingNoticedCheck({body,occupied,hitchedOccupiedTractor:hitched,dieRoll:noticeRoll,modifier:finite(payload.noticeModifier??0,"Notice modifier",{integer:true})});
+    const notice=await resolveNotice({body,occupied,hitched,modifier:finite(payload.noticeModifier??0,"Notice modifier",{integer:true}),roll});
 
-    const nextPed={...ped,climb:null,prone:!check.success,pace:"stationary",stoppedTurn:`${state.id}:${state.turn}`};
+    const nextPed={...ped,climb:null,prone:!check.success,pace:"stationary",stoppedTurn:turnKey,lastBoardPhase:phaseKeyNow};
     await savePerson(actor,{"system.pedestrian":replace(nextPed)},()=>!actor.system.pedestrian?.climb?.roof,"swinging down from vehicle");
     await placeBehind(foot,tokenPose(vehTok),{tokenPose,updatePose});
     const noticeText=notice.noticed?"noticed":"unnoticed";
@@ -191,7 +218,18 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
       return `${actor.name}: swung down from ${vehTok.actor.name} (${speed} mph) without injury (${check.automatic?"automatic":`2d6 ${check.dice} + ${check.modifier} = ${check.total} vs ${check.target}`}; ${noticeText}).`;
     }
     const fall=await applyFallDamage(actor,check.failureImpact,state,roll,"failed swing down");
-    return `${actor.name}: failed swinging down from ${vehTok.actor.name} (${check.impossible?"impossible speed":`2d6 ${check.dice} + ${check.modifier} = ${check.total} vs ${check.target}`}; ${noticeText}; ${fall.text}).`;
+    return `${actor.name}: failed swinging down from ${vehTok.actor.name} (2d6 ${check.dice} + ${check.modifier} = ${check.total} vs ${check.target}; ${noticeText}; ${fall.text}).`;
+  }
+
+  // Remaining modes are boarding transfers: check readyAt (for v2v) and once-per-phase/turn gating
+  if(mode==="vehicleToVehicle"&&currentRoof?.readyAt&&now<currentRoof.readyAt) {
+    throw new Error(`Finish reaching the top or standing up (${currentRoof.readyAt-now} phases remaining).`);
+  }
+  if(ped.lastBoardPhase===phaseKeyNow||ped.movedPhase===phaseKeyNow) {
+    throw new Error("This pedestrian already moved or attempted boarding in this phase.");
+  }
+  if(ped.stoppedTurn===turnKey) {
+    throw new Error("This pedestrian cannot attempt boarding or swinging down again this turn.");
   }
 
   // --- Climb onto, Drop onto, or Vehicle-to-Vehicle onto a target moving vehicle (p. 45) ---
@@ -223,11 +261,18 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
     v2v=true;
   } else if(mode==="climb") {
     if(currentRoof)throw new Error("Already on top of a vehicle; use vehicle-to-vehicle transfer or swing down first.");
+    if(ped.prone)throw new Error("Stand up before climbing onto a moving vehicle.");
+    const pedFeet=Math.max(foot.toObject?.(true)?.elevation??foot.elevation??0,activeClimb?.top??0);
+    const vehBase=targetTok.toObject?.(true)?.elevation??targetTok.elevation??0;
+    if(levelOf(foot)!==levelOf(targetTok)||pedFeet>vehBase+1e-8||Boolean(activeClimb)) {
+      throw new Error("Climb onto a moving vehicle only from its ground level; use drop mode from an elevated position.");
+    }
     const dist=zoneDistance(footShape.pose,{pose:targetShape.pose,length:targetShape.length,width:targetShape.width});
     if(dist>0.5+1e-8)throw new Error("Stand in an adjacent square to climb onto a moving vehicle.");
   } else if(mode==="drop") {
     if(currentRoof)throw new Error("Already on top of a vehicle; use vehicle-to-vehicle transfer or swing down first.");
-    const pedFeet=Math.max(foot.toObject?.(true)?.elevation??foot.elevation??0,climbRecord(ped,state)?.top??0);
+    if(ped.prone)throw new Error("Stand up before dropping onto a moving vehicle.");
+    const pedFeet=Math.max(foot.toObject?.(true)?.elevation??foot.elevation??0,activeClimb?.top??0);
     const vehTop=(targetTok.toObject?.(true)?.elevation??targetTok.elevation??0)+vehicleBodyHeight(targetTok);
     if(pedFeet<=vehTop)throw new Error("Drop onto a moving vehicle only from an elevated position above its roof.");
     const dist=zoneDistance(footShape.pose,{pose:targetShape.pose,length:targetShape.length,width:targetShape.width});
@@ -240,7 +285,8 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
   if(useMode==="climb") {
     const fromSide=payload.fromSide===true;
     const pre=climbMovingCheck({speed:effectiveSpeed,body,fromSide,acrobaticsLevel:acroLevel,dice:7,modifier:mod,vehicleToVehicle:v2v});
-    const dice=!pre.impossible&&(!pre.automatic||v2v)?(await roll("2d6")).total:null;
+    if(pre.impossible)throw new Error(`At ${pre.effectiveSpeed} mph effective speed, climbing onto a moving vehicle is impossible (45 mph or faster).`);
+    const dice=!pre.automatic||v2v?(await roll("2d6")).total:null;
     check=climbMovingCheck({speed:effectiveSpeed,body,fromSide,acrobaticsLevel:acroLevel,dice,modifier:mod,vehicleToVehicle:v2v});
   } else {
     const dice=(await roll("2d6")).total;
@@ -248,18 +294,16 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
   }
 
   if(!check.success) {
-    const nextPed={...ped,climb:null,prone:true,pace:"stationary",stoppedTurn:`${state.id}:${state.turn}`};
+    const nextPed={...ped,climb:null,prone:true,pace:"stationary",stoppedTurn:turnKey,lastBoardPhase:phaseKeyNow};
     await savePerson(actor,{"system.pedestrian":replace(nextPed)},()=>!actor.system.pedestrian?.climb?.roof,"failed moving boarding");
     await placeBehind(foot,targetShape,{tokenPose,updatePose});
     const fall=await applyFallDamage(actor,check.failureImpact,state,roll,`failed ${mode} onto moving vehicle`);
-    const rollText=check.impossible?`effective speed ${check.effectiveSpeed} mph is impossible`:`2d6 ${check.dice} + ${check.modifier} = ${check.total} vs ${check.target}`;
-    return `${actor.name}: failed ${mode} onto ${targetVeh.name} (${rollText}; ${fall.text}).`;
+    return `${actor.name}: failed ${mode} onto ${targetVeh.name} (2d6 ${check.dice} + ${check.modifier} = ${check.total} vs ${check.target}; ${fall.text}).`;
   }
 
   const occupied=vehicleOccupied(targetVeh,state,occupants);
   const hitched=!occupied&&hitchedToOccupiedTractor(targetVeh,state,occupants);
-  const noticeRoll=occupied||hitched?(await roll("1d6")).total:null;
-  const notice=beingNoticedCheck({body,occupied,hitchedOccupiedTractor:hitched,dieRoll:noticeRoll,modifier:finite(payload.noticeModifier??0,"Notice modifier",{integer:true})});
+  const notice=await resolveNotice({body,occupied,hitched,modifier:finite(payload.noticeModifier??0,"Notice modifier",{integer:true}),roll});
 
   const height=vehicleBodyHeight(targetTok);
   const climb={
@@ -277,7 +321,7 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
       readyAt:now+ROOFTOP_STAND_PHASES
     }
   };
-  const nextPed={...ped,climb,prone:useMode==="drop",pace:"stationary",stoppedTurn:`${state.id}:${state.turn}`};
+  const nextPed={...ped,climb,prone:useMode==="drop",pace:"stationary",stoppedTurn:turnKey,lastBoardPhase:phaseKeyNow};
   await savePerson(actor,{"system.pedestrian":replace(nextPed)},()=>actor.system.pedestrian?.climb?.roof?.vehicle===targetTok.uuid,"boarding moving vehicle");
   await updatePose(foot,{...footShape.pose,x:targetShape.pose.x,y:targetShape.pose.y},footShape.scale);
   const rollText=check.automatic&&!v2v?"automatic (<= 10 mph)":`2d6 ${check.dice}${check.modifier?` ${check.modifier>=0?"+":""}${check.modifier}`:""} = ${check.total} vs ${check.target}`;
