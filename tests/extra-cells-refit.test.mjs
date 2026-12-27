@@ -44,6 +44,16 @@ test("a mechanic adds the cells to a finished vehicle: price, weight, spaces, da
   assert.equal(f.a.system.design.extraCells,true);
 });
 
+test("clearing the design's choice does not let the cells be bought twice",async()=>{
+  dice(12);
+  const f=await setup();
+  await f.order();const points=f.plant.system.durability.max;
+  f.a.system.design.extraCells=false;
+  assert.deepEqual(f.rows(),[]);
+  await assert.rejects(f.order(),/they cannot be taken out/);
+  assert.equal(f.plant.system.durability.max,points);
+});
+
 test("it is a Very Hard job: a failed roll takes time, costs nothing and changes nothing",async()=>{
   dice(2);
   const f=await setup();

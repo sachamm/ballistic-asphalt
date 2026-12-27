@@ -68,6 +68,17 @@ test("the side table's weapon is never one in a pod, and the ends and the rider 
   assert.equal(f.left.system.guardArmor.value,3);
 });
 
+test("an empty rocket magazine in a pod is lost once the pod's armor is breached",async()=>{
+  const f=await cycle(1);
+  await command("end");
+  Object.assign(f.outside.system,{rocketMagazine:true,ammunition:{value:0,max:1},durability:{value:2,max:2}});
+  await command("start");dice(1,6);
+  await f.hit(1);
+  assert.equal(f.outside.system.durability.value,2,"the armor held");
+  assert.match(await f.hit(1),/the empty .* is lost/);
+  assert.equal(f.outside.system.durability.value,0);
+});
+
 test("a shot aimed at the pod strikes it with no die, and darts do nothing to it",async()=>{
   const f=await cycle();dice(6,6);
   assert.match(await f.hit(2,{pod:true}),/cycle: the left pod is struck, its armor absorbs 2/);
