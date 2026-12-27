@@ -16,7 +16,7 @@ import {metalRepairMultiplier,sectionMetalFinish} from "./metal-finish.mjs";
 import {capacitorsCounted,capacitorDamage,capacitorRepair} from "./capacitor.mjs";
 import {conscious} from "./personal-effects.mjs";
 import {brokenLink,isLinkKind,BROKEN_LINK_MESSAGE} from "./equipment.mjs";
-import {mechanicWork} from "./work-crew.mjs";
+import {mechanicWork,stockWorkTarget} from "./work-crew.mjs";
 import {burnedWreckRefusal} from "./burned-wreck.mjs";
 import {mechanicRefusal,refitRefusal} from "./refit-access.mjs";
 import {facingArmorRepair,isFacingArmorTarget} from "./armor-repair.mjs";
@@ -214,7 +214,7 @@ function componentChecks({action,target,items,system,mechanic,tools,venue="own",
 function crewChecks({system,target,mechanic,newHour}) {
   const saved=(system.service?.salvaged??[]).find((part,index)=>`stock:${part.inventoryId??`legacy-${index}`}`===target);
   if(saved?.installing)return;
-  mechanicWork(system.service?.log,{target,mechanicId:mechanic.id??mechanic._id,minutes:jobMinutes(characterSkill(mechanic.system,"mechanic")),newHour});
+  mechanicWork(system.service?.log,{target:stockWorkTarget(system.service,target),mechanicId:mechanic.id??mechanic._id,minutes:jobMinutes(characterSkill(mechanic.system,"mechanic")),newHour});
 }
 
 // Returns null when nothing these checks cover would refuse the selection, or

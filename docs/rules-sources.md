@@ -11634,7 +11634,8 @@ the GM only where automation is not yet feasible, with the reason stated.
 
 **Source.** Sacha's ruling of December 25, 2026: find a simple way to automate race starts and laps. Dueltrack
 (1986) pp. 28-30 describes the rolling and standing starts and leaves the counting to the referee, so the
-bookkeeping here is our own. The controls show where the world's GM allows Dueltrack.
+bookkeeping here is our own. The controls showed only where the world's GM allows Dueltrack until December 26, 2026;
+racing laps is also in Classic (p. 5), so they no longer do.
 
 **What the GM does.** Draws a Region across the track. In an encounter, on a sheet, picks that Region, the number
 of laps and the racing direction over the line (degrees: 0 up the scene, 90 right), and presses Start race. End race
@@ -16653,7 +16654,8 @@ more than three on the same item at the same time.
 - A mechanic of that crew whose next job does not fit in the hour opens the next one, alone at first. "New hour of
   work" on the sheet opens it for anyone, for example when a fourth mechanic takes over the next day.
 - *Ours:* a wheel guard's or part's armor is work on that part, and the plastic and metal of one facing are one item.
-  All the tires changed as a set are one item. A shop's repair is the shop's own work and is not counted.
+  Stored armor going back on is work on its facing. All the tires changed as a set are one item. A shop's repair is the
+  shop's own work and is not counted.
 - Log entries made before this change hold no crew. Nothing needs migrating.
 
 **Damaged parts (p. 52).** A damaged part may be bought for its salvage value: its list price less what repairing it
@@ -16702,6 +16704,47 @@ table has no repair classification, a damaged component still requires
 GM adjudication. Carrying a stretcher, raft, winch or cargo parachute
 records its price, mass and capacity use. Rescue and cargo operations
 remain table decisions.
+
+## Classic race, chase and Luck gaps, December 26, 2026 (Issue #37)
+
+Read from the page images of Classic (2014), closing `character.catchall-luck`, `scenario.race-course-completion` and
+`scenario.pursuit-debris-scatter` from the #34 rules check. *Ours* marks a reading that follows Sacha's standing
+instruction to take our recommendation on edge cases.
+
+**The open roll with Luck (pp. 38, 41).** When no skill covers what a character tries, the player rolls two dice, and
+the higher the better. Luck adds to that roll and to nothing else. The sheet's "Roll with no skill" button reports the
+dice, Luck, the modifier and the total. The page gives no number to beat, so no success or failure is stated.
+
+- *Ours, and open:* base-level Luck adds nothing, +1 adds 1, and so on, because p. 38 says a base-level skill gives
+  neither a penalty nor a bonus. Page 41 says each level of Luck adds one, which could also be read as +1 at base
+  level. Untrained Luck takes nothing off, since anyone may make this roll.
+- *Ours:* the usual -2 while wounded to 2 DP applies.
+
+**Races over a set course (p. 5).** The first to complete the course wins, whatever condition its vehicle is in.
+
+- *Checkpoints (ours, optional).* The GM may name up to eight Regions that each lap must pass in order. A crossing of
+  the line without them does not count, and the report names the one missed. The vehicle can go back for it. Backing
+  over the line undoes the last crossing, counted or not.
+- *Same-phase finishers.* Reading 154 stands: they share a place unless the GM ticks the box when starting the race.
+  Then the one that had covered the smaller part of its phase's path when it reached the line is placed first. Two at
+  the line together are still level.
+- The race controls no longer need Dueltrack, since racing laps is in Classic. The race award still does.
+- A race saved before this change has no checkpoints and no tie-break.
+
+**Highway chases (pp. 5-6).** On the lead car's sheet the GM rolls for a road fork: under 90 degrees a 1-2 takes the
+right road, 3-4 the left and 5-6 leaves the choice to the leader. At a wider angle there is no roll and it takes the
+straighter road. On a 6 the pursuer may drop six debris counters in front of the lead car, and any that lands closer
+than 6 inches to it is dropped again.
+
+- *Ours:* the page does not name exactly 90 degrees; it takes the straighter road.
+- *Ours:* the counters fall around a point ahead of the car, 9 inches from its front unless the GM changes it, with the
+  spread Sacha chose for an exploding car (December 24, 2026). The 6 inches run from counter edge to counter edge.
+  Drops off the scene or on another counter are made again, up to 25 times each.
+
+**Not built here.** The stock scenarios of p. 62 are the publisher's own text and are not copied.
+
+Rules: `module/rules/characters.mjs`, `race-laps.mjs`, `pursuit.mjs`, `debris-scatter.mjs`. Tests:
+`tests/classic-scenarios.test.mjs`. No live Foundry check was made; the steps are on #186.
 
 ## Counter arcs and hand throws (#37)
 

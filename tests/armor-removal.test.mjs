@@ -13,6 +13,7 @@ import {ARMOR_EXCEEDS_RECORD} from "../module/rules/record-locks.mjs";
 import {armorRemovalPlan,storedArmorFit,storedArmorInstall} from "../module/rules/armor-removal.mjs";
 import {metalUnit,plasticUnit} from "../module/rules/armor-type-change.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
+import {CREW_FULL,stockWorkTarget} from "../module/rules/work-crew.mjs";
 beforeEach(()=>{resetGameplay();ui.notifications.warn=()=>{};});
 
 const FACINGS=["front","rear","left","right","top","underbody"];
@@ -260,4 +261,18 @@ test("the removal plan reads only whole points and the layer's own price",()=>{
   assert.deepEqual([plan.taken,plan.intact,plan.max,plan.value],[3,3,4,4]);
   assert.equal(plan.entry.name,"Stored fireproof armor (front, 3 points)");
   assert.equal(plan.entry.system.cost,Math.round(plasticUnit(system.design,"body","fireproof").cost*3*100)/100);
+});
+
+test("putting stored armor back is work on its facing, so a fourth mechanic waits for the next hour (Classic p. 41, #37)",async()=>{
+  const {a,payload}=await car(),others=["Two","Three","Four"].map(name=>{const person=driver(name);person.system.mechanic=3;game.actors.push(person);return person;});
+  await takeOff(a,payload);
+  for(const person of others.slice(0,2))await takeOff(a,{...payload,person:person.id},{points:1});
+  const [entry]=stored(a),fourth={...payload,person:others[2].id},before=a.system.service.log.length;
+  await assert.rejects(putOn(a,fourth,entry),{message:CREW_FULL});
+  assert.equal(a.system.service.log.length,before);
+  await putOn(a,{...fourth,newHour:true},entry);
+  assert.equal(a.system.service.log.at(-1).workItem,"armor:front");
+  assert.equal(stockWorkTarget({salvaged:[{inventoryId:"side",storedArmor:{section:"sidecar",facing:"left"}},{storedArmor:{section:"body",facing:"rear"}}]},"stock:side"),"sidecar:left");
+  assert.equal(stockWorkTarget({salvaged:[{storedArmor:{section:"body",facing:"rear"}}]},"stock:legacy-0"),"armor:rear");
+  assert.equal(stockWorkTarget({salvaged:[{inventoryId:"gun"}]},"stock:gun"),"stock:gun");
 });
