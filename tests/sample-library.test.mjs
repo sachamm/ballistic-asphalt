@@ -512,6 +512,48 @@ test("deluxe-1985-verifier enforces Deluxe construction math, rules parity, and 
     assert(badCrossBody.errors.some(e => e.includes(needle)), `expected "${needle}" in ${badCrossBody.errors.join("; ")}`);
   }
   assert(deluxeConstruction({ design: { body: "cabOverEngine", cabDoors: true, plant: "truckRegular" } }).errors.some(e => e.includes("Cab doors")));
+
+  // Codex P2: turret/rocketPlatform placement is order-independent when mixing explicit & auto mounts
+  const splitPlatformAndTurretReversed = deluxeConstruction({
+    design: { body: "cabOverEngine", bed: "box", chassis: "heavy", plant: "truckRegular", tire: "reinforced" },
+    crew: 1,
+    items: [{ preset: "turret2" }, { preset: "rocketPlatform3", mount: "turret" }]
+  });
+  assert.equal(splitPlatformAndTurretReversed.valid, true, splitPlatformAndTurretReversed.errors.join("; "));
+  assert.equal(splitPlatformAndTurretReversed.usedSpaces, splitPlatformAndTurret.usedSpaces);
+  assert.equal(splitPlatformAndTurretReversed.cargoUsed, 2);
+
+  // Codex P3: automatic two-platform split (rocketPlatform3 is 0 interior/cargo spaces, $150/200 lb each)
+  const bareBoxTruck = deluxeConstruction({
+    design: { body: "cabOverEngine", bed: "box", chassis: "heavy", plant: "truckRegular", tire: "reinforced" },
+    crew: 1
+  });
+  const splitTwoPlatforms = deluxeConstruction({
+    design: { body: "cabOverEngine", bed: "box", chassis: "heavy", plant: "truckRegular", tire: "reinforced" },
+    crew: 1,
+    items: [{ preset: "rocketPlatform3", quantity: 2 }]
+  });
+  assert.equal(splitTwoPlatforms.valid, true, splitTwoPlatforms.errors.join("; "));
+  assert.equal(splitTwoPlatforms.usedSpaces, 12);
+  assert.equal(splitTwoPlatforms.cargoUsed, 0);
+  assert.equal(splitTwoPlatforms.cost, bareBoxTruck.cost + 300);
+  assert.equal(splitTwoPlatforms.weight, bareBoxTruck.weight + 400);
+
+  // Seat 2 P2-1: array-coerced design.body rejected cleanly without throwing RangeError
+  for (const coerced of [["bus40"], ["semiTanker"], ["cycleLight"], ["heliOneMan"], ["trailer10Van"]]) {
+    const res = deluxeConstruction({ design: { body: coerced } });
+    assert.equal(res.valid, false);
+    assert(res.errors.some(e => e.includes("Unsupported Deluxe 1985 body")), `expected body guard for ${JSON.stringify(coerced)}: ${res.errors.join("; ")}`);
+  }
+
+  // Seat 2 P2-2: unpowered trailers reject design.plant
+  for (const [tBody, tPlant] of [["trailer10Van", "car1"], ["trailerMini", "cycle1"], ["semiVan", "truckRegular"], ["semiFlatbed", "truckRegular"]]) {
+    assert(deluxeConstruction({ design: { body: tBody, plant: tPlant } }).errors.some(e => e.includes("Trailers cannot mount a power plant.")), `expected plant ban for ${tBody}`);
+  }
+
+  // Seat 2 P3-1: rearTires disallowed flags rejected even when rearTires.tire is omitted
+  assert(deluxeConstruction({ design: { body: "compact", plant: "car1", rearTires: { slick: true } } }).errors.some(e => e.includes('Rear tire option "slick"')));
+  assert(deluxeConstruction({ design: { body: "cycleMedium", plant: "cycle2", rearTires: { slick: true } } }).errors.some(e => e.includes("Rear tire overrides are only allowed on cars.")));
 });
 
 test("deluxe-1985-verifier enforces 10 core skills, canonical skills, bodyArmorType, GE limits, malformed input safety, and BaseWall defaults", () => {

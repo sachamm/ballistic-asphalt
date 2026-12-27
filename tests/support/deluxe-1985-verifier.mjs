@@ -285,17 +285,23 @@ function checkDisallowedDesignFlags(design, errors) {
   if (design.sidecarMetalFinish && design.sidecarMetalFinish !== "plain") {
     errors.push(`Sidecar metal finish "${design.sidecarMetalFinish}" is not allowed in Deluxe 1985.`);
   }
-  if (!isDeluxeCarBody(design.body ?? "") && design.rearTires?.tire) {
-    errors.push("Rear tire overrides are only allowed on cars.");
-  }
   if (design.trailerConversion && design.trailerConversion !== "reefer") {
     errors.push(`Trailer conversion "${design.trailerConversion}" is not allowed in Deluxe 1985.`);
   }
-  if (design.rearTires?.tire) {
-    for (const key of ["steelbelt", "tireFireproof", "slick", "snowTire", "radial", "offroad"]) {
-      if (design.rearTires[key]) errors.push(`Rear tire option "${key}" is not allowed in Deluxe 1985.`);
+  if (design.rearTires !== undefined && design.rearTires !== null) {
+    if (typeof design.rearTires !== "object" || Array.isArray(design.rearTires)) {
+      errors.push("design.rearTires must be an object.");
+    } else {
+      const hasAnyRearOverride = Boolean(design.rearTires.tire) ||
+        ["steelbelt", "tireFireproof", "slick", "snowTire", "radial", "offroad"].some(k => Boolean(design.rearTires[k]));
+      if (!isDeluxeCarBody(design.body ?? "") && hasAnyRearOverride) {
+        errors.push("Rear tire overrides are only allowed on cars.");
+      }
+      for (const key of ["steelbelt", "tireFireproof", "slick", "snowTire", "radial", "offroad"]) {
+        if (design.rearTires[key]) errors.push(`Rear tire option "${key}" is not allowed in Deluxe 1985.`);
+      }
+      if (design.rearTires.tire === "plasticCore") errors.push("Plastic-core tires are not allowed in Deluxe 1985.");
     }
-    if (design.rearTires.tire === "plasticCore") errors.push("Plastic-core tires are not allowed in Deluxe 1985.");
   }
 }
 
@@ -340,7 +346,11 @@ export function deluxeConstruction(entry) {
     return { valid: false, errors, cost: 0, weight: 0, maxLoad: 0, spaces: 0, usedSpaces: 0, cargoSpaces: 0, cargoUsed: 0, acceleration: 0, topSpeed: 0, handlingClass: 0, powerUnits: DELUXE_POWER_UNITS };
   }
   const d = entry.design ?? {};
-  const body = d.body ?? "";
+  if (typeof d.body !== "string") {
+    errors.push(`Unsupported Deluxe 1985 body "${String(d.body ?? "")}".`);
+    return { valid: false, errors, cost: 0, weight: 0, maxLoad: 0, spaces: 0, usedSpaces: 0, cargoSpaces: 0, cargoUsed: 0, acceleration: 0, topSpeed: 0, handlingClass: 0, powerUnits: DELUXE_POWER_UNITS };
+  }
+  const body = d.body;
   if (DELUXE_DISALLOWED_BODIES.has(body)) {
     errors.push(`Body "${body}" is not available in Deluxe 1985.`);
     return { valid: false, errors, cost: 0, weight: 0, maxLoad: 0, spaces: 0, usedSpaces: 0, cargoSpaces: 0, cargoUsed: 0, acceleration: 0, topSpeed: 0, handlingClass: 0, powerUnits: DELUXE_POWER_UNITS };
@@ -353,7 +363,7 @@ export function deluxeConstruction(entry) {
   if (isGrasshopper && !validGrasshopperBody) {
     errors.push("Deluxe 1985 Grasshopper fits midsize or luxury cars only.");
   }
-  if (!isGrasshopper && (d.plant === "car5" || isGasEngine(d.plant ?? ""))) {
+  if (!isGrasshopper && (d.plant === "car5" || (typeof d.plant === "string" && isGasEngine(d.plant)))) {
     errors.push(`Power plant "${d.plant}" is not available in Deluxe 1985.`);
   }
   if (d.armorType && !own(DELUXE_ARMOR_TYPES, d.armorType)) {
@@ -789,6 +799,7 @@ export function deluxeConstruction(entry) {
   if (frontWheels > 0 && !isSemiTrailer(body)) errors.push("trailerFrontWheels applies to 40-foot semi-trailers only.");
   if (d.pontoons && !isHelicopterBody(body)) errors.push("Pontoons apply to helicopters only.");
   if (d.stowaway && !isHelicopterBody(body)) errors.push("Stowaway kit applies to the one-seat helicopter only.");
+  if (d.plant && isTrailerBody(body)) errors.push("Trailers cannot mount a power plant.");
   if (d.grasshopperPlant && !isGrasshopper) errors.push("grasshopperPlant requires design.grasshopper = true.");
 
   // Trailer hitches on towing vehicles (Deluxe 1985 pp. 40-43; cycles limited to light hitch).
@@ -864,6 +875,18 @@ export function deluxeConstruction(entry) {
   // Equipment & weapons pass (explicit allowlist).
   const facingSpaces = {};
   let hasSpoiler = false, hasAirdam = false, hasRamplate = false, hasTireChains = false;
+  let explicitFrontSlots = 0, explicitBackSlots = 0;
+  let autoFrontUsed = 0, autoBackUsed = 0;
+  for (const spec of items) {
+    if (!spec || typeof spec !== "object" || typeof spec.preset !== "string") continue;
+    if (!DELUXE_ALLOWED_PRESETS.has(spec.preset) || !Object.hasOwn(INSTALLABLE_PRESETS, spec.preset)) continue;
+    const p = INSTALLABLE_PRESETS[spec.preset];
+    if (p.system?.kind !== "turret") continue;
+    const q = spec.quantity === undefined ? 1 : (typeof spec.quantity === "number" && Number.isInteger(spec.quantity) && spec.quantity > 0 ? spec.quantity : 0);
+    if (q === 0) continue;
+    if (spec.mount === "turret") explicitFrontSlots += q;
+    else if (spec.mount === "turretBack") explicitBackSlots += q;
+  }
   for (const spec of items) {
     const info = itemPresetInfo(spec, errors);
     if (!info) { errors.push(`Unknown preset "${String(spec?.preset)}".`); continue; }
@@ -1041,6 +1064,8 @@ export function deluxeConstruction(entry) {
         errors.push(`Turret/platform "${key}" uses invalid mount "${String(spec.mount)}".`);
       }
       let placedOnCarrier = false;
+      const frontFreeForAuto = explicitFrontSlots + autoFrontUsed === 0;
+      const backFreeForAuto = maxTurrets >= 2 && explicitBackSlots + autoBackUsed === 0;
       if (key === "rocketPlatform3") {
         if (!(body === "van" || oversized)) {
           errors.push("Deluxe rocket platform fits vans or oversized vehicles only.");
@@ -1052,12 +1077,14 @@ export function deluxeConstruction(entry) {
           }
           placedOnCarrier = isTruckBody(body);
           backSlotCount += qty;
-        } else if (autoMount && qty === 2 && maxTurrets >= 2 && frontSlotCount === 0 && backSlotCount === 0) {
+        } else if (autoMount && qty === 2 && frontFreeForAuto && backFreeForAuto) {
           if (isTruckBody(body) && inCargo) {
             errors.push(`Ten-wheel cab rocket platform "${key}" cannot use location "cargo".`);
           }
           frontSlotCount += 1;
           backSlotCount += 1;
+          autoFrontUsed += 1;
+          autoBackUsed += 1;
           rocketPlatformCount += qty;
           rocketPlatformCap += Number(system.capacity ?? 3) * qty;
           cost += Number(system.cost ?? 0) * qty;
@@ -1065,14 +1092,16 @@ export function deluxeConstruction(entry) {
           if (isTruckBody(body)) { usedSpaces += Number(system.spaces ?? 0); cargoUsed += Number(system.spaces ?? 0); }
           else spcAdd(Number(system.spaces ?? 0) * qty);
           continue;
-        } else if (autoMount && frontSlotCount >= 1 && backSlotCount === 0 && maxTurrets >= 2) {
+        } else if (autoMount && !frontFreeForAuto && backFreeForAuto) {
           placedOnCarrier = isTruckBody(body);
           backSlotCount += qty;
+          autoBackUsed += qty;
         } else {
           if (isTruckBody(body) && inCargo) {
             errors.push(`Ten-wheel cab rocket platform "${key}" cannot use location "cargo".`);
           }
           frontSlotCount += qty;
+          if (autoMount) autoFrontUsed += qty;
         }
         rocketPlatformCount += qty;
         rocketPlatformCap += Number(system.capacity ?? 3) * qty;
@@ -1082,8 +1111,8 @@ export function deluxeConstruction(entry) {
         }
         const cap = Number(system.capacity ?? 1);
         if (cap > maxTurretCap) errors.push(`Turret capacity ${cap} exceeds body limit ${maxTurretCap}.`);
-        const slot = spec.mount === "turretBack" ? "back" : "front";
-        if (slot === "back") {
+        const autoMount = !spec.mount;
+        if (spec.mount === "turretBack") {
           if (maxTurrets < 2 || isHelicopterBody(body)) {
             errors.push(`Body "${body}" cannot mount a rear turret (turretBack).`);
           }
@@ -1095,15 +1124,17 @@ export function deluxeConstruction(entry) {
             backMannedCount += qty;
             backTurretUsed += 2 * qty;
           }
-        } else if (qty === 2 && !spec.mount && maxTurrets >= 2 && frontSlotCount === 0 && backSlotCount === 0) {
+        } else if (autoMount && qty === 2 && frontFreeForAuto && backFreeForAuto) {
           if (isTruckBody(body) && inCargo) {
             errors.push(`Ten-wheel cab turret "${key}" cannot use location "cargo".`);
           }
           frontTurretCount += 1;
           frontSlotCount += 1;
+          autoFrontUsed += 1;
           frontTurretCap += cap;
           backTurretCount += 1;
           backSlotCount += 1;
+          autoBackUsed += 1;
           backTurretCap += cap;
           if (system.manned) {
             frontMannedCount += 1; frontTurretUsed += 2;
@@ -1114,10 +1145,11 @@ export function deluxeConstruction(entry) {
           if (isTruckBody(body)) { usedSpaces += Number(system.spaces ?? 0); cargoUsed += Number(system.spaces ?? 0); }
           else spcAdd(Number(system.spaces ?? 0) * qty);
           continue;
-        } else if (!spec.mount && frontSlotCount >= 1 && backSlotCount === 0 && maxTurrets >= 2) {
+        } else if (autoMount && !frontFreeForAuto && backFreeForAuto) {
           placedOnCarrier = isTruckBody(body);
           backTurretCount += qty;
           backSlotCount += qty;
+          autoBackUsed += qty;
           backTurretCap += cap * qty;
           if (system.manned) {
             backMannedCount += qty;
@@ -1130,6 +1162,7 @@ export function deluxeConstruction(entry) {
           frontTurretCount += qty;
           frontSlotCount += qty;
           frontTurretCap += cap * qty;
+          if (autoMount) autoFrontUsed += qty;
           if (system.manned) {
             frontMannedCount += qty;
             frontTurretUsed += 2 * qty;
