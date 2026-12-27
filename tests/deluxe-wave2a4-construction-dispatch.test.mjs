@@ -8,8 +8,9 @@ import {PRESETS,INSTALLABLE_PRESETS,searchEquipment} from "../module/data/equipm
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {auditEquipmentPresets} from "../module/rules/equipment-gating.mjs";
 import {construction,weaponEffectiveMaxDp,wheelProfile} from "../module/rules/construction.mjs";
+import {PLANTS} from "../module/rules/power-plants.mjs";
 import {powerRatePer10Miles,powerRange,rechargeCost,tripPower} from "../module/rules/power-supply.mjs";
-import {plantUnits} from "../module/rules/second-plant.mjs";
+import {plantUnits,secondPlantSystem} from "../module/rules/second-plant.mjs";
 import {offeredArmorTypes} from "../module/rules/armor-types.mjs";
 import {facingArmorRepair} from "../module/rules/armor-repair.mjs";
 import {aerodynamicDifficulty,aimingBonus,equipmentHandling,volleyAimingBonuses} from "../module/rules/equipment.mjs";
@@ -22,6 +23,7 @@ import {STOCK_DESIGNS,evaluateStockDesign,requireAllowedStockDesign,stockDesignA
 const D = {ruleset: DELUXE_RULESET};
 const dc = opts => construction({...opts, ruleset: DELUXE_RULESET});
 const MID = {body: "midsize", plant: "car3", tire: "resistant"};
+const NOT_DELUXE = /not available in Original \(Deluxe 1985\)/;
 
 test("catalog has all 10 new 4-space turret/cupola/universal presets and Deluxe presets with unique names", () => {
   const keys = [
@@ -161,15 +163,15 @@ test("stock designs key statsCache by ruleset and verify Deluxe-legal designs in
 
 test("Deluxe review regressions", () => {
   const md = {body: "midsize", tire: "resistant"};
-  assert.throws(() => tireUnitProfile(md, {tire: "resistant", steelbelt: true}, D), /not available in Original \(Deluxe 1985\)/);
-  assert.throws(() => partPurchaseQuote({type: "component", system: {kind: "tire", tireSpec: {tire: "resistant", steelbelt: true}}}, {design: md, ...D}), /not available in Original \(Deluxe 1985\)/);
-  assert.throws(() => tireUnitProfile({body: "minibus", tire: "standard"}, {tire: "standard", steelbelt: true}, D), /not available in Original \(Deluxe 1985\)/);
-  assert.throws(() => tireUnitProfile({body: "minibus", tire: "plasticCore"}, {tire: "plasticCore"}, D), /not available in Original \(Deluxe 1985\)/);
+  assert.throws(() => tireUnitProfile(md, {tire: "resistant", steelbelt: true}, D), NOT_DELUXE);
+  assert.throws(() => partPurchaseQuote({type: "component", system: {kind: "tire", tireSpec: {tire: "resistant", steelbelt: true}}}, {design: md, ...D}), NOT_DELUXE);
+  assert.throws(() => tireUnitProfile({body: "minibus", tire: "standard"}, {tire: "standard", steelbelt: true}, D), NOT_DELUXE);
+  assert.throws(() => tireUnitProfile({body: "minibus", tire: "plasticCore"}, {tire: "plasticCore"}, D), NOT_DELUXE);
   assert.equal(tireUnitProfile({body: "minibus", tire: "solid"}, {tire: "solid"}, D).dp, 18);
   const radarSpoiler = structuredClone(PRESETS.spoiler);
   radarSpoiler.system.armorType = "radarproof";
   assert.equal(dc({...MID, items: [radarSpoiler]}).valid, false);
-  assert.throws(() => partPurchaseQuote(radarSpoiler, {design: {body: "midsize", armorType: "plastic"}, ...D}), /not available in Original \(Deluxe 1985\)/);
+  assert.throws(() => partPurchaseQuote(radarSpoiler, {design: {body: "midsize", armorType: "plastic"}, ...D}), NOT_DELUXE);
   const badPersonal = structuredClone(PERSONAL_PRESETS.irGoggles);
   badPersonal.flags["ballistic-asphalt"].alsoIn = [{publication: "classic-2014", page: 46}];
   const audit = auditEquipmentPresets({}, {badPersonal});
@@ -178,11 +180,9 @@ test("Deluxe review regressions", () => {
   const mkG = (id, c) => ({id, type: "component", system: {...structuredClone(PRESETS.wheelguard.system), guardCorner: c, guardConfigured: true, guardArmor: {value: 5, max: 5}, guardMetal: {value: 0, max: 0}}});
   const [g1, g2] = [mkG("g1", "rear-left"), mkG("g2", "rear-right")];
   const act = {id: "a1", type: "component", system: {...structuredClone(PRESETS.guardActuator.system), guardMembers: ["g1", "g2"]}};
-  const cBase = construction({...MID, items: [g1, g2]});
-  const cAct = construction({...MID, items: [g1, g2, act]});
+  const cBase = construction({...MID, items: [g1, g2]}), cAct = construction({...MID, items: [g1, g2, act]});
   assert.deepEqual([cAct.cost - cBase.cost, cAct.weight - cBase.weight, cAct.usedSpaces - cBase.usedSpaces], [250, 50, 1]);
-  const dBase = dc({...MID, items: [g1, g2]});
-  const dAct = dc({...MID, items: [g1, g2, act]});
+  const dBase = dc({...MID, items: [g1, g2]}), dAct = dc({...MID, items: [g1, g2, act]});
   assert.equal(dAct.valid, true, dAct.errors.join("; "));
   assert.deepEqual([dAct.cost - dBase.cost, dAct.weight - dBase.weight, dAct.usedSpaces - dBase.usedSpaces], [500, 100, 2]);
   const actQuote = partPurchaseQuote(act, {design: {body: "midsize", armorType: "plastic", wheels: 4}, ...D});
@@ -195,10 +195,13 @@ test("Deluxe review regressions", () => {
   assert.throws(() => partPurchaseQuote(PRESETS.deluxeRocketPlatform, {design: {body: "heliStandard", armorType: "plastic"}, ...D}), /Rocket platform capacity/);
   assert.equal(dc({body: "minibus", plant: "truckSmall", tire: "solid", wheels: 10, rearTires: {tire: "plasticCore"}}).valid, false);
   assert.equal(dc({body: "minibus", plant: "truckSmall", tire: "solid", wheels: 10, wheelTires: [{index: 2, tire: "standard", steelbelt: true}]}).valid, false);
+  const resCar5 = {id: "rp1", type: "component", system: secondPlantSystem("car5", PLANTS.car5, D)};
+  assert.equal(dc({body: "van", plant: "car3", tire: "solid", items: [resCar5]}).valid, false);
+  assert.equal(dc({body: "van", plant: "car3", tire: "solid", secondPlantRunning: "car5"}).valid, false);
+  assert.throws(() => partPurchaseQuote(resCar5, {design: {body: "van", plant: "car3", armorType: "plastic"}, ...D}), NOT_DELUXE);
   for (const armorType of [undefined, ""]) {
     const wgItem = {id: "wg", type: "component", system: {kind: "wheelguard", guardCorner: "rear-left", guardConfigured: true, ...(armorType !== undefined ? {armorType} : {}), guardArmor: {value: 5, max: 5}, guardMetal: {value: 0, max: 0}, durability: {value: 1, max: 1}}};
-    const b = dc({...MID, armorType: "fireproof"});
-    const w = dc({...MID, armorType: "fireproof", items: [wgItem]});
+    const b = dc({...MID, armorType: "fireproof"}), w = dc({...MID, armorType: "fireproof", items: [wgItem]});
     const q = partPurchaseQuote(wgItem, {design: {body: "midsize", armorType: "fireproof", wheels: 4}, ...D});
     assert.deepEqual([w.cost - b.cost, w.weight - b.weight], [q.base, q.weight]);
   }

@@ -794,15 +794,15 @@ function vehicleConstruction({ ruleset = CLASSIC_RULESET, lowTech = false, secon
     }
     if(!deluxeArmorTypeAllowed(armorType))errors.push(`Armor type "${armorType}" is not available in Original (Deluxe 1985).`);
     if(metalPoints>0)errors.push("Metal armor is not available in Original (Deluxe 1985).");
-    if(!carTrailer&&!oversized&&!(grasshopper&&heliPlant)) {
-      if(isGasEngine(plant)||!deluxeLightPlantAllowed(plant,body)) {
-        errors.push(`Power plant "${plant}" is not available in Original (Deluxe 1985).`);
-      }
-    } else if(oversized) {
-      if(isGasEngine(plant)||!isDeluxeTruckPlant(plant)) {
-        errors.push(`Power plant "${plant}" is not available in Original (Deluxe 1985).`);
-      }
-    }
+    const deluxePlantAllowed=p=>!oversized?(!isGasEngine(p)&&deluxeLightPlantAllowed(p,body)):(!isGasEngine(p)&&isDeluxeTruckPlant(p));
+    const checkedPlants=new Set();
+    const checkDeluxePlant=p=>{
+      if(!p||checkedPlants.has(p))return;
+      checkedPlants.add(p);
+      if(!deluxePlantAllowed(p))errors.push(`Power plant "${p}" is not available in Original (Deluxe 1985).`);
+    };
+    if(!carTrailer&&!(grasshopper&&heliPlant))checkDeluxePlant(plant);
+    if(!carTrailer)checkDeluxePlant(secondPlantRunning);
     if(truckTires) {
       const truckTireErrors=new Set();
       for(const spec of specs) {
@@ -821,6 +821,7 @@ function vehicleConstruction({ ruleset = CLASSIC_RULESET, lowTech = false, secon
     for(const item of items) {
       const part=item.system??item;
       if(part.location==="cargo")continue;
+      if((part.kind==="reservePlant"||part.kind==="plant")&&part.plantType&&!carTrailer)checkDeluxePlant(part.plantType);
       const accErr=deluxeAccessoryRefusal(item);
       if(accErr)errors.push(accErr);
       if(item.type==="weapon") {
