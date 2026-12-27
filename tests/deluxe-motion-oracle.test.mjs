@@ -79,6 +79,15 @@ test("2.5 mph intermediate speeds use ceil(s/5)*5 phases with 0.25 or 0.75 repla
   }
   assert.throws(() => deluxeMovementSchedule(11), /2\.5 mph/);
   assert.throws(() => deluxeMovementSchedule(NaN), /Speed/);
+
+  // Explicit halfMovePhase selection moves the fractional move to an earlier eligible phase.
+  assert.deepEqual(deluxeMovementSchedule(25, { halfMovePhase: 3 }), [0, 0, 0.5, 0, 0, 0, 1, 0, 1, 0]);
+  assert.deepEqual(deluxeMovementSchedule(25, { halfMovePhase: 7 }), [0, 0, 1, 0, 0, 0, 0.5, 0, 1, 0]);
+  assert.deepEqual(deluxeMovementSchedule(125, { halfMovePhase: 3 }), [1, 1, 1.5, 1, 1, 2, 1, 1, 2, 1]);
+  assert.throws(() => deluxeMovementSchedule(25, { halfMovePhase: 2 }), /not an eligible/);
+  assert.throws(() => deluxeMovementSchedule(25, { halfMovePhase: 10 }), /not an eligible/);
+  assert.throws(() => deluxeMovementSchedule(25, { halfMovePhase: 11 }), /Half-move phase/);
+  assert.throws(() => deluxeMovementSchedule(25, { halfMovePhase: 0 }), /Half-move phase/);
 });
 
 test("deluxeNextPhase advances 1..10 and wraps Phase 10 to next turn Phase 1", () => {
@@ -146,6 +155,17 @@ test("phaseAllowancePlan supports flexible half-move election, forced oddPhase, 
   assert.equal(fiveP5.forcedFractional, true);
   assert.equal(fiveP5.canElectHalfMove, false);
   assert.equal(fiveP5.skidCap, 0.5);
+
+  // Fixed-fractional speeds (2.5, 5, 105 mph) always enforce their fractional allowance and skidCap
+  // even when an earlier-turn half-move was recorded before a mid-turn deceleration.
+  for (const [fixedSpeed, expectedAllowance] of [[5, 0.5], [2.5, 0.25], [105, 1.5]]) {
+    const fixedAfterEarly = phaseAllowancePlan(fixedSpeed, enc(1, 5), { halfMovePhase: "enc1:1:3" });
+    assert.equal(fixedAfterEarly.allowance, expectedAllowance, `allowance at ${fixedSpeed} mph`);
+    assert.equal(fixedAfterEarly.halfMoveThisPhase, true, `halfMoveThisPhase at ${fixedSpeed} mph`);
+    assert.equal(fixedAfterEarly.forcedFractional, true, `forcedFractional at ${fixedSpeed} mph`);
+    assert.equal(fixedAfterEarly.skidCap, 0.5, `skidCap at ${fixedSpeed} mph`);
+    assert.equal(fixedAfterEarly.halfMovePhase, "enc1:1:5", `halfMovePhase at ${fixedSpeed} mph`);
+  }
 
   // Even-speed transition is a clean no-op even if halfMove: true or prior halfMovePhase is present.
   const even = phaseAllowancePlan(30, enc(1, 6), { halfMovePhase: "enc1:1:3" }, { halfMove: true });

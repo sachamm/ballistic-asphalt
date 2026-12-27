@@ -220,15 +220,20 @@ export function phaseAllowancePlan(speed, state, turnState = {}, { halfMove = fa
   } else if (!isEligible) {
     baseAllowance = fullAllowance;
     nextHalfMovePhase = halfTakenEarlierThisTurn ? savedHalfKey : null;
+  } else if (profile.fixedFractional) {
+    baseAllowance = fullAllowance - profile.fractionalDelta;
+    halfMoveThisPhase = true;
+    forcedFractional = true;
+    nextHalfMovePhase = key;
   } else if (halfTakenEarlierThisTurn) {
     baseAllowance = fullAllowance;
     nextHalfMovePhase = savedHalfKey;
   } else if (halfTakenThisPhase) {
     baseAllowance = fullAllowance - profile.fractionalDelta;
     halfMoveThisPhase = true;
-    forcedFractional = profile.fixedFractional || state.phase === profile.oddPhase;
+    forcedFractional = state.phase === profile.oddPhase;
     nextHalfMovePhase = key;
-  } else if (profile.fixedFractional || state.phase >= profile.oddPhase) {
+  } else if (state.phase >= profile.oddPhase) {
     baseAllowance = fullAllowance - profile.fractionalDelta;
     halfMoveThisPhase = true;
     forcedFractional = true;
@@ -288,8 +293,8 @@ export function deluxeReverseLimit(body = "midsize") {
 }
 
 export function deluxeBrakingCrashTable({ body = "", vehicleClass = null, towing = false } = {}) {
-  if (vehicleClass === "bus" || BUS_BODIES.has(body) || /^bus/i.test(body)) return 2;
   if (towing || TRAILER_OR_RIG_CLASSES.has(vehicleClass) || /^(?:tractor|semi|trailer|carTrailer)/i.test(body)) return 3;
+  if (vehicleClass === "bus" || BUS_BODIES.has(body) || /^bus/i.test(body)) return 2;
   return 1;
 }
 
@@ -368,6 +373,13 @@ export function deluxeManeuverDifficulty({ kind, angle, drift, speed, reverse = 
     finite(resolvedAngle, "Angle", { min: -360, max: 360 });
     if (Math.abs(resolvedAngle) !== spec.angle) {
       throw new RangeError(`Deluxe "${kind}" requires an exact ±${spec.angle}° angle.`);
+    }
+  } else if (kind === "pivot") {
+    if (angle !== undefined) finite(angle, "Angle", { min: -360, max: 360 });
+  } else if (kind === "bootlegger") {
+    if (angle !== undefined) {
+      finite(angle, "Angle", { min: -360, max: 360 });
+      if (angle === 0) throw new RangeError('Deluxe "bootlegger" requires a nonzero left or right turn direction.');
     }
   } else if (angle !== undefined) {
     finite(angle, "Angle", { min: -360, max: 360 });

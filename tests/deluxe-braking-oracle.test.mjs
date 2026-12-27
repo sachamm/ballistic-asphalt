@@ -59,6 +59,11 @@ test("Deluxe >30 mph braking routes direct crashes to Table 2 (bus), Table 3 (tr
     assert.equal(brake.tireDamage, "2d6");
     assert.equal(brake.crashTable, expected);
   }
+  // Towing takes precedence over bus (Table 3); solo ten-wheel cabs stay on Table 1.
+  assert.equal(deluxeBrakingCrashTable({ body: "bus40", towing: true }), 3);
+  assert.equal(deluxeBrakingCrashTable({ body: "cabOverEngine" }), 1);
+  assert.equal(deluxeBrakingCrashTable({ body: "cabLongHood" }), 1);
+  assert.equal(deluxeBrakingCrashTable({ body: "cabOverEngine", towing: true }), 3);
 });
 
 test("Deluxe speed changes are Phase-1-only before movementStarted and enforce flat 20 mph / 0 cycle reverse", () => {
@@ -197,6 +202,15 @@ test("Deluxe maneuvers are strictly discrete and reject Classic-only maneuvers a
   assert.throws(() => deluxeManeuverDifficulty({ kind: "eveningOut", drift: 0.25 }), /nonzero lateral shift/);
   assert.equal(deluxeManeuverDifficulty({ kind: "swerve", angle: 15, drift: 0 }), 1);
   assert.equal(deluxeManeuverDifficulty({ kind: "drift", drift: 0.25, angle: 0 }), 1);
+
+  // Rotational maneuvers (pivot, bootlegger) accept valid angles while still rejecting nonzero drift.
+  assert.equal(deluxeManeuverDifficulty({ kind: "pivot", speed: 5, angle: 90 }), 0);
+  assert.equal(deluxeManeuverDifficulty({ kind: "pivot", speed: 5, angle: -180 }), 0);
+  assert.throws(() => deluxeManeuverDifficulty({ kind: "pivot", speed: 5, angle: 400 }), /Angle/);
+  assert.equal(deluxeManeuverDifficulty({ kind: "bootlegger", speed: 25, angle: -1 }), 7);
+  assert.equal(deluxeManeuverDifficulty({ kind: "bootlegger", speed: 25, angle: 180 }), 7);
+  assert.throws(() => deluxeManeuverDifficulty({ kind: "bootlegger", speed: 25, angle: 0 }), /nonzero/);
+  assert.throws(() => deluxeManeuverDifficulty({ kind: "bootlegger", speed: 25, angle: -400 }), /Angle/);
 
   // Bootlegger helper checks speed range and eligible bodies.
   const boot = deluxeBootlegger({ speed: 25, turnStartSpeed: 30, body: "midsize", angle: -1 });
