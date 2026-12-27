@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // 2036 Catalog Update (1986), p. 33: homing beacon (limpet beacon) service.
+import {counterBlocked,radioBlocked} from "./radio-blocker.mjs";
 import {LIMPET_BEACON_BONUS,limpetBeaconItem,limpetBeaconDiverts,activeLimpetBeacons,limpetBeaconsOnPath,limpetBeaconToHitBonus} from "../rules/limpet-beacon.mjs";
 import {EMPLACE_MAX_REACH} from "../rules/personal-explosives.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
@@ -66,12 +67,17 @@ export async function toggleLimpetBeacon(actor,payload,state,user,deps) {
   return `${actor.name}: switched the homing beacon on ${veh.actor.name}'s ${beacon.side} facing ${next?"on":"off"}.`;
 }
 
+// The to-hit bonus of a beacon on a vehicle: none where a radio blocker drowns the beacon out (Compendium 1990 p. 87).
+export const limpetBonus=(state,uuid,options)=>{
+  const bonus=limpetBeaconToHitBonus(state,uuid,options);
+  return bonus&&radioBlocked(foundry.utils.fromUuidSync(uuid),state)?0:bonus;
+};
 export function liveLimpetBeacons(state,scene,level,tokenPose) {
   if(!scene)return [];
   const levels=blastLevels(level),out=[];
   for(const b of activeLimpetBeacons(state,{scene:scene.id})) {
     const tok=scene.tokens.contents.find(t=>t.actor?.type==="vehicle"&&t.actor.uuid===b.vehicleUuid&&!t.actor.system.destroyed&&fieldReachesLevel(levels,levelOf(t)));
-    if(!tok)continue;
+    if(!tok||counterBlocked(state,tok))continue;
     out.push({...b,token:tok,point:attachedSurfacePoint(tok,b.side,tokenPose).point,pose:tokenPose(tok).pose});
   }
   return out;
@@ -92,7 +98,7 @@ export async function resolveGuidedLimpetDiversion({beacons,from,to,firingVehicl
 }
 
 export async function guidedShotLimpet(state,{scene,level,tokenPose,beam,from,to,firingVehicleUuid=null,targetVehicleUuid=null,roll}) {
-  const base=targetVehicleUuid?limpetBeaconToHitBonus(state,targetVehicleUuid,{scene:scene.id,level}):0;
+  const base=targetVehicleUuid?limpetBonus(state,targetVehicleUuid,{scene:scene.id,level}):0;
   if(!beam)return {bonus:base,diverted:null,trail:[],note:""};
   const beacons=liveLimpetBeacons(state,scene,level,tokenPose);
   if(!beacons.length)return {bonus:base,diverted:null,trail:[],note:""};

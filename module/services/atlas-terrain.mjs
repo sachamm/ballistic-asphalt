@@ -166,7 +166,7 @@ export async function shootCeiling(actor,payload,state,user,{
   owned,requireEncounter,phaseKey,assertMovementComplete,tokenFor,tokenPose,localState,crewActor,
   controllerId,requireWeaponPower,requireWeaponMount,operationalItems,exposedPedestrians,travelHeadingOf,
   roll,rollReport,saveEncounter,turnKey,recordCrewAction,wallsAt,arenaWallFireRefusal,wallBlocksSight,
-  sceneClouds,sceneHotClouds,lowestPoint,counterElevation,jammerOn,searchlightConditions
+  sceneClouds,sceneHotClouds,lowestPoint,counterElevation,radarDown,searchlightConditions
 }) {
   requireAllowedSource("A shootable ceiling",CEILING_SOURCE,worldPublications());
   if(actor?.type!=="vehicle")throw new Error("Shoot a ceiling from a vehicle.");
@@ -221,7 +221,7 @@ export async function shootCeiling(actor,payload,state,user,{
   if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared,hotSmokeDistance:hotObscured}).blocked)throw new Error(hotSmokeBlocksIr(hotObscured)&&data.infrared?"Hot smoke blocks this infrared laser.":"A smoke, paint or gas cloud blocks this laser.");
 
   const irBlocked=hotSmokeBlocksIr(hotObscured);
-  const sensors=vehicleSensors(actor.items.contents,{jamming:jammerOn(actor,state)});
+  const sensors=vehicleSensors(actor.items.contents,{jamming:radarDown(actor,state)});
   const gunnerIr=!irBlocked&&wornVision(gunner).some(item=>visionFeatures(item.system.personalVision).infrared&&!item.system.painted);
   const vegetation=vegetationShotEffect(source,muzzle,targetPoint,{laser:energy,radarOrIr:sensors.radar||(!irBlocked&&sensors.infrared)||gunnerIr,tokenPose,regions});
   if(vegetation.blocked)throw new Error(vegetation.blocked);

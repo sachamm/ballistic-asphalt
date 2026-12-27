@@ -16915,6 +16915,25 @@ Both act on radar sweeps, on the lock of a radar-guided missile, and on automati
 
 Tests: `tests/radar-hiding.test.mjs`.
 
+## Radio blocker (Compendium, second edition, 1990, pp. 87-88; issue #27)
+
+Preset `radioBlocker`: $5,000, 200 lb, 2 spaces, 1 DP; two power units a minute. While it is on, within 3 miles no
+radio is received, no limpet beacon is heard, and no radar set or radar sensor works. Within 1 mile, radar-guided
+missiles and vehicles driven by radio are out of control. Its own vehicle is not spared. Rules are in
+`module/rules/radio-blocker.mjs`; the pages were read from their images.
+
+**Decisions.** *Decided December 26, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+- It is switched, powered and shut down exactly as the radar jammer is, but needs two power units left.
+- Three miles is 1,056 inches, so in play it reaches the whole scene. Its reach is measured between counters.
+- A radar-guided missile within a mile, or one that flies into it, comes down there, as one that has lost its sight does. None can be
+  launched there.
+- A vehicle driven by radio has no driver while a blocker is within a mile of it. Its operator has it back when the
+  blocker goes off or falls behind.
+- Radio detonators, radio fuses, remotely fired mines and the remote ignition are radio reception.
+- A signal sent by wire, a laser link and a person speaking are not affected.
+
+Tests: `tests/radio-blocker.test.mjs`.
+
 ### Compendium (1990) pp. 40–42 — Combat and physical skills (issue #27)
 
 Gated behind `compendium-2e-1990` (`module/rules/compendium-skills.mjs`,

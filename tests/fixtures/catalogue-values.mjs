@@ -317,6 +317,7 @@ export const VEHICLE_ENTRIES=[
     antiTheft:[1000,0,0,1],
     radarCoatFront:[0,0,0,1],radarCoatRear:[0,0,0,1],radarCoatLeft:[0,0,0,1],radarCoatRight:[0,0,0,1],radarCoatTop:[0,0,0,1],radarCoatUnderbody:[0,0,0,1],
     radarCoatLeftBack:[0,0,0,1],radarCoatRightBack:[0,0,0,1],radarCoatTopBack:[0,0,0,1],radarCoatUnderbodyBack:[0,0,0,1],
+    radioBlocker:[5000,200,2,1],
     atadLaser:[4000,0,0,1],
     atadRadar:[4000,0,0,1]
   }},
