@@ -67,7 +67,11 @@ function terms(table,key,preset) {
   if(Object.hasOwn(table,key))return table[key];
   for(const [pattern,own] of MADE_FROM) {
     const base=pattern.exec(key)?.[1];
-    if(base)return [...own,...terms(table,`${base[0].toLowerCase()}${base.slice(1)}`)];
+    if(!base)continue;
+    const from=`${base[0].toLowerCase()}${base.slice(1)}`;
+    // Made from a weapon sold with a load, it answers to the load's terms as well.
+    const load=Object.hasOwn(table,from)?null:Object.keys(LOADS).find(name=>from.endsWith(name[0].toUpperCase()+name.slice(1)));
+    return [...own,...(load?[...terms(table,from.slice(0,-load.length)),...LOADS[load]]:terms(table,from))];
   }
   return [];
 }

@@ -52,6 +52,13 @@ test("names are unique within each list, and each label ends with its book and p
   assert.equal(presetListLabel(PRESETS.gun),"Machine gun · Classic p. 55");assert.equal(presetListLabel({name:"Homemade"}),"Homemade");
 });
 
+test("a magazine of a loaded rocket is found by the load's terms too",()=>{
+  for(const [base,term] of [["rocketArmorPiercing","AP"],["miniRocketTraining","Paint pellet ammunition"]])for(const size of [1,2,3]) {
+    const key=`${base}Magazine${size}`;
+    assert.ok(vehicleTerms(key,PRESETS[key]).includes(term),key);assert.ok(find(term).includes(key),key);
+  }
+});
+
 test("a short form finds the entries it stands for and not every name with those letters",()=>{
   const rr=find("rr");assert.ok(rr.includes("recoilless"));
   assert.ok(rr.every(key=>vehicleTerms(key,INSTALLABLE_PRESETS[key]).some(term=>/\bRR\b/.test(term))),rr.join(" "));
