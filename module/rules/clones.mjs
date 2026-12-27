@@ -3,8 +3,15 @@
 // memory-storage service (fees, monthly updates, body readability, rollback/revival).
 // Pure deterministic rules only; no Foundry globals.
 import {choice,finite} from "./validation.mjs";
+import {CLASSIC_RULESET,DELUXE_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
 
 export const CLONE_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:43});
+export const CLONE_DELUXE_SOURCE=Object.freeze({publication:DELUXE_RULESET,page:28});
+export const CLONE_SOURCES=Object.freeze([CLONE_SOURCE,CLONE_DELUXE_SOURCE]);
+
+export function cloneAllowed(allowed,{ruleset=CLASSIC_RULESET}={}) {
+  return isDeluxeRuleset(ruleset)||Boolean(allowed instanceof Set&&CLONE_SOURCES.some(source=>allowed.has(source.publication)));
+}
 export const CLONE_GROW_COST=10000;
 export const CLONE_GROW_MONTHS=1;
 export const CLONE_FIRST_PROGRAM_COST=1000;

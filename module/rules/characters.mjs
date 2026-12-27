@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {choice,finite} from "./validation.mjs";
 import {requireAllowedSource} from "./publications.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {DELUXE_ADVANCEMENT_POINTS,DELUXE_CORE_SKILLS,DELUXE_FREE_SKILLS,deluxeAdvancementPlan} from "./deluxe/combat.mjs";
 
 const CLASSIC_SKILLS={driving:"Driving",gunnery:"Gunnery",cyclist:"Cyclist",handgunner:"Personal weapons",mechanic:"Mechanic",running:"Running",climbing:"Climbing",areaKnowledge:"Area knowledge",computerTech:"Computer tech",fastTalk:"Fast-talk",luck:"Luck",martialArts:"Martial arts",paramedic:"Paramedic",security:"Security",streetwise:"Streetwise"};
 // Compendium, second edition (1990), pp. 40-42: optional skills from the
@@ -15,20 +17,41 @@ export const OPTIONAL_SKILLS=Object.freeze(Object.fromEntries(Object.entries({
   navigation:["Navigation",42],politics:["Politics",42],science:["Science",42],stealth:["Stealth",42],survival:["Survival",42],swimming:["Swimming",42],teaching:["Teaching",42],theft:["Theft",42],trucker:["Trucker",42]
 }).map(([key,[label,page,requires]])=>[key,Object.freeze({label,source:Object.freeze({publication:"compendium-2e-1990",page}),...(requires?{requires}:{})})])));
 export const SKILLS={...CLASSIC_SKILLS,...Object.fromEntries(Object.entries(OPTIONAL_SKILLS).map(([key,{label}])=>[key,label]))};
-// A skill's source label; null for the base publication's skills.
-export const skillSource=key=>OPTIONAL_SKILLS[key]?.source??null;
-const offered=(key,allowed)=>!skillSource(key)||(allowed instanceof Set&&allowed.has(skillSource(key).publication));
+const CLASSIC_ONLY_SKILL_SOURCE=Object.freeze({publication:"classic-2014",page:40});
+// A skill's source label; null for the active ruleset's core skills.
+export const skillSource=(key,{ruleset=CLASSIC_RULESET}={})=>{
+  if(isDeluxeRuleset(ruleset)) {
+    if(DELUXE_CORE_SKILLS.includes(key))return null;
+    return OPTIONAL_SKILLS[key]?.source??CLASSIC_ONLY_SKILL_SOURCE;
+  }
+  return OPTIONAL_SKILLS[key]?.source??null;
+};
+const offered=(key,allowed,{ruleset=CLASSIC_RULESET}={})=>{
+  if(isDeluxeRuleset(ruleset)) {
+    if(DELUXE_CORE_SKILLS.includes(key))return true;
+    const source=OPTIONAL_SKILLS[key]?.source;
+    return Boolean(source&&allowed instanceof Set&&allowed.has(source.publication));
+  }
+  const source=skillSource(key);
+  return !source||(allowed instanceof Set&&allowed.has(source.publication));
+};
 // The skills a world offers to learn. `allowed` is its set of publications
 // (module/rules/publications.mjs); without one, only the base skills.
-export const offeredSkills=allowed=>Object.keys(SKILLS).filter(key=>offered(key,allowed));
+export const offeredSkills=(allowed,{ruleset=CLASSIC_RULESET}={})=>Object.keys(SKILLS).filter(key=>offered(key,allowed,{ruleset}));
 // A hidden skill can still be rolled, and earn points, by a character who has it.
-export const usableSkills=(system,allowed)=>Object.keys(SKILLS).filter(key=>offered(key,allowed)||characterSkill(system,key)>=0);
-function requireOffered(key,allowed) {
-  if(!offered(key,allowed))requireAllowedSource(SKILLS[key],skillSource(key),allowed instanceof Set?allowed:new Set());
+export const usableSkills=(system,allowed,{ruleset=CLASSIC_RULESET}={})=>Object.keys(SKILLS).filter(key=>offered(key,allowed,{ruleset})||characterSkill(system,key,{ruleset})>=0);
+function requireOffered(key,allowed,{ruleset=CLASSIC_RULESET}={}) {
+  if(!offered(key,allowed,{ruleset})) {
+    const source=skillSource(key,{ruleset});
+    if(isDeluxeRuleset(ruleset)&&source===CLASSIC_ONLY_SKILL_SOURCE) {
+      throw new Error(`${SKILLS[key]} is not a core skill in Original (Deluxe 1985).`);
+    }
+    requireAllowedSource(SKILLS[key],source,allowed instanceof Set?allowed:new Set());
+  }
 }
-export function requireUsableSkill(system,key,allowed) {
+export function requireUsableSkill(system,key,allowed,{ruleset=CLASSIC_RULESET}={}) {
   choice(key,Object.keys(SKILLS),"skill");
-  if(characterSkill(system,key)<0)requireOffered(key,allowed);
+  if(characterSkill(system,key,{ruleset})<0)requireOffered(key,allowed,{ruleset});
   return key;
 }
 const prerequisite=(key,levelOf)=>{
@@ -36,13 +59,14 @@ const prerequisite=(key,levelOf)=>{
   if(needs&&!(levelOf(needs)>=0))throw new Error(`${SKILLS[key]} requires ${SKILLS[needs]} at base level or better.`);
 };
 const FREE_SKILLS=["running","climbing","areaKnowledge"];
-export function startingSkills(allocations,{allowed}={}) {
+export function startingSkills(allocations,{allowed,ruleset=CLASSIC_RULESET}={}) {
   if(!allocations||typeof allocations!=="object"||Array.isArray(allocations))throw new Error("Choose starting skill levels.");
-  for(const key of Object.keys(allocations)){choice(key,Object.keys(SKILLS),"skill");requireOffered(key,allowed);}
-  const levels=Object.fromEntries(offeredSkills(allowed).map(key=>[key,FREE_SKILLS.includes(key)?0:-1]));
+  const freeSkills=isDeluxeRuleset(ruleset)?DELUXE_FREE_SKILLS:FREE_SKILLS;
+  for(const key of Object.keys(allocations)){choice(key,Object.keys(SKILLS),"skill");requireOffered(key,allowed,{ruleset});}
+  const levels=Object.fromEntries(offeredSkills(allowed,{ruleset}).map(key=>[key,freeSkills.includes(key)?0:-1]));
   let spent=0;
   for(const [key,value]of Object.entries(allocations)) {
-    const baseline=FREE_SKILLS.includes(key)?0:-1;
+    const baseline=freeSkills.includes(key)?0:-1;
     levels[key]=finite(value,`${SKILLS[key]} starting level`,{min:baseline,max:3,integer:true});
     spent+=(value-baseline)*10;
   }
@@ -51,23 +75,34 @@ export function startingSkills(allocations,{allowed}={}) {
   return {levels,spent};
 }
 
-export function characterSkill(system,key) {
+export function characterSkill(system,key,{ruleset=CLASSIC_RULESET}={}) {
   choice(key,Object.keys(SKILLS),"skill");
   if(["driving","gunnery","mechanic"].includes(key))return system[key]??(key==="mechanic"?-1:0);
-  return system.campaign?.skills?.find(skill=>skill.key===key)?.level??(FREE_SKILLS.includes(key)?0:-1);
+  const freeSkills=isDeluxeRuleset(ruleset)?DELUXE_FREE_SKILLS:FREE_SKILLS;
+  return system.campaign?.skills?.find(skill=>skill.key===key)?.level??(freeSkills.includes(key)?0:-1);
 }
 
-export function vehicleGunnery(system) {
-  const level=characterSkill(system,"gunnery");
+export function vehicleGunnery(system,{ruleset=CLASSIC_RULESET}={}) {
+  const level=characterSkill(system,"gunnery",{ruleset});
   return (level<0?-3:level)-(system.health?.value===2?2:0);
 }
 
 // `allowed` is the world's set of publications. `levelOf(key)` gives the
 // character's other skill levels, for a skill that requires another.
-export function advancementPlan({skill,level,general=0,specific=0,funds=0,months=0,allowed,levelOf=()=>-1}) {
+export function advancementPlan({skill,level,general=0,specific=0,funds=0,months=0,allowed,levelOf=()=>-1,ruleset=CLASSIC_RULESET}) {
   choice(skill,Object.keys(SKILLS),"skill");finite(level,"Skill level",{min:-1,integer:true});
-  requireOffered(skill,allowed);prerequisite(skill,levelOf);
+  requireOffered(skill,allowed,{ruleset});prerequisite(skill,levelOf);
   for(const [name,value] of Object.entries({general,specific,funds,months}))finite(value,name,{min:0,integer:name!=="funds"});
+  if(isDeluxeRuleset(ruleset)) {
+    if(DELUXE_CORE_SKILLS.includes(skill))return deluxeAdvancementPlan({skill,level,general,specific,funds,months});
+    const points=DELUXE_ADVANCEMENT_POINTS;
+    const cost=level<0?1000:0,requiredMonths=level<0?3:0;
+    if(general+specific<points)throw new Error(`Improvement requires ${points} eligible skill points.`);
+    if(funds<cost)throw new Error(`Learning this skill requires $${cost}.`);
+    if(months<requiredMonths)throw new Error(`Learning this skill requires ${requiredMonths} available downtime months.`);
+    const usedSpecific=Math.min(specific,points);
+    return {level:level+1,general:general-(points-usedSpecific),specific:specific-usedSpecific,funds:funds-cost,months:months-requiredMonths,monthsUsed:requiredMonths,pointsSpent:points,cost};
+  }
   if(skill==="mechanic") {
     if(level>=3)throw new Error("Mechanic advancement ends at level +3.");
     const years=[1,2,3,5][level+1],requiredMonths=years*12;

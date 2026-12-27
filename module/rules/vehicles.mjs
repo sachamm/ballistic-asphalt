@@ -11,6 +11,8 @@ import {isBoatHull,isWatercraftFrame,isWaterBody,boatCounterSize} from "./boats.
 import {isHoverBody,isOversizedHover,hoverCounterSize} from "./hovercraft.mjs";
 import {isHelicopterBody,helicopterCounterSize} from "./helicopters.mjs";
 import {counterLayout,isLongBody,isYachtBody,longCounterArcs,longCounterOffset,LONG_AIM_PLACES,TRUCK_EXTRA_FACINGS} from "./armor-locations.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {deluxeUntrainedTruckerModifier} from "./deluxe/combat.mjs";
 
 // Racing bodies (Compendium 1990 p. 75): the handling class their fixed racing suspension gives, and how many
 // people they seat besides the driver. Lift-body drag racer and rail dragster are gated in BODIES by DRAG_RACERS_OFFERED.
@@ -37,14 +39,18 @@ export function vehicleSkill(design) {
   if(family==="watercraft")return "cyclist";
   return family==="cycle"||(family==="trike"&&!design.reversed)?"cyclist":"driving";
 }
-export function drivingAbility(design,person) {
+export function drivingAbility(design,person,{ruleset=CLASSIC_RULESET}={}) {
   const key=vehicleSkill(design);
-  const level=characterSkill(person,key);
+  const level=characterSkill(person,key,{ruleset});
   const injury=person.health.value===2?2:0;
-  // Compendium 1990 p. 42: Trucker gives its bonus with no penalty; without Trucker, Driving avoids the extra -2 HC
-  // (-2 HC with Driver, -4 HC without either), while Trucker skill bonuses still require Trucker itself.
+  // Compendium 1990 p. 42 & Deluxe 1985 p. 26: Trucker gives its bonus with no penalty; without Trucker, Driving
+  // avoids the extra -2 HC (-2 with Driver, -4 without either), while Trucker skill bonuses still require Trucker.
   if(key==="trucker") {
-    const penalty=level>=0?0:characterSkill(person,"driving")>=0?2:4;
+    if(isDeluxeRuleset(ruleset)) {
+      const mod=deluxeUntrainedTruckerModifier({truckerLevel:level,drivingLevel:characterSkill(person,"driving",{ruleset})});
+      return {key,skill:Math.max(0,mod)-injury,penalty:mod<0?-mod:0};
+    }
+    const penalty=level>=0?0:characterSkill(person,"driving",{ruleset})>=0?2:4;
     return {key,skill:Math.max(0,level)-injury,penalty};
   }
   return {key,skill:Math.max(0,level)-injury,penalty:level<0?(key==="cyclist"?3:2):0};

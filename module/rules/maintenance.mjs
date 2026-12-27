@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {choice, finite} from "./validation.mjs";
 import {isLinkKind} from "./equipment.mjs";
+import {CLASSIC_RULESET, isDeluxeRuleset} from "./ruleset.mjs";
+import {DELUXE_ARMOR_REPAIR_MULTIPLIERS, deluxeArmorRepairMultiplier} from "./deluxe/construction-light.mjs";
 
 // Dedicated repair procedure, Classic (2014), p. 41. Rows run from untrained to +3.
 const TARGETS = [[2,11,null,null,null],[1,9,11,12,null],[1,7,9,11,14],[1,5,7,9,11],[1,3,5,7,11]];
@@ -10,6 +12,13 @@ const TOOLS = {improvised:-2,mini:-1,basic:0,portable:1,garage:2};
 // Radar-proof armor (Compendium 1990 p. 50) has no printed repair price: it doubles the armor it is made from, as its
 // construction price does.
 export const ARMOR_REPAIR_MULTIPLIERS={plastic:1,fireproof:2,reflective:2,reflectiveFireproof:4,radarproof:2,fireproofRadarproof:4};
+
+export function armorRepairMultiplier(armorType="plastic",{ruleset=CLASSIC_RULESET}={}) {
+  if(isDeluxeRuleset(ruleset)&&Object.hasOwn(DELUXE_ARMOR_REPAIR_MULTIPLIERS,armorType)) {
+    return deluxeArmorRepairMultiplier(armorType);
+  }
+  return ARMOR_REPAIR_MULTIPLIERS[choice(armorType,Object.keys(ARMOR_REPAIR_MULTIPLIERS),"armor type")];
+}
 
 // Classic p. 52, in our words: a repair's printed price covers parts and labor. The vehicle's own mechanic saves a
 // third of it; a shop charges all of it and mends the whole loss at once.
@@ -33,13 +42,15 @@ export function serviceVenue(venue,action) {
 
 // `shop`: the shop's price for restoring every missing point; otherwise one roll's work (1 DP, or 3 armor points)
 // at the do-it-yourself price.
-export function repairPartsCost({value,max,armor=false,armorMultiplier=1,originalCost=0,shop=false}) {
+export function repairPartsCost({value,max,armor=false,armorMultiplier=null,armorType="plastic",originalCost=0,shop=false,ruleset=CLASSIC_RULESET}) {
   finite(value,"Current durability",{min:0,integer:true});finite(max,"Installed durability",{min:1,integer:true});
-  finite(originalCost,"Original component price",{min:0});finite(armorMultiplier,"Armor price multiplier",{min:Number.EPSILON});
+  finite(originalCost,"Original component price",{min:0});
+  const resolvedMultiplier=armorMultiplier??(armor?armorRepairMultiplier(armorType,{ruleset}):1);
+  finite(resolvedMultiplier,"Armor price multiplier",{min:Number.EPSILON});
   if(value>max)throw new Error("Current durability exceeds its installed value.");
   if(!armor&&originalCost===0)throw new Error("Record the original component price before repairing it.");
   const missing=max-value,restored=shop?missing:Math.min(missing,armor?3:1),share=shop?SHOP_SHARE:OWN_WORK_SHARE;
-  const quote=damage=>Math.round((armor?damage*50*armorMultiplier:(damage?2*damage-1:0)*originalCost/10)*share*100);
+  const quote=damage=>Math.round((armor?damage*50*resolvedMultiplier:(damage?2*damage-1:0)*originalCost/10)*share*100);
   return {restored,cost:(quote(missing)-quote(missing-restored))/100};
 }
 

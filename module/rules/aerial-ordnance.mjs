@@ -5,9 +5,20 @@ import {backSectionStart,counterLayout,isTruckBody,longCounterOffset,mountLayout
 import {counterPoint} from "./geometry.mjs";
 import {finite} from "./validation.mjs";
 import {grenadeLanding} from "./grenades.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
+import {DELUXE_BOMB_SPEC,DELUXE_TARGET_MODIFIERS,deluxeBombScatter,deluxeBombScatterBand} from "./deluxe/combat.mjs";
 
 export const isBomb=data=>["bomb","clusterBomb"].includes(data.kind);
 export const samThreshold=airborne=>airborne?AIRCRAFT_WEAPONS.sam.toHitAir:AIRCRAFT_WEAPONS.sam.toHitGround;
+export const bombGroundModifier=({ruleset=CLASSIC_RULESET}={})=>isDeluxeRuleset(ruleset)?DELUXE_TARGET_MODIFIERS.ground:4;
+export function bombScatterBand(altitude,{ruleset=CLASSIC_RULESET}={}) {
+  if(isDeluxeRuleset(ruleset))return deluxeBombScatterBand(altitude);
+  return null;
+}
+export function bombScatter({altitude,diceRoll,directionDie,sideDie=null,side=null,ruleset=CLASSIC_RULESET}={}) {
+  if(isDeluxeRuleset(ruleset))return deluxeBombScatter({altitude,diceRoll,directionDie,sideDie,side});
+  return null;
+}
 export const BOMB_RACK=HELICOPTER_PRESETS.bombRack;
 const active=items=>items.map(i=>i.system??i).filter(d=>d.location!=="cargo");
 export function bombLoad(body,items) {
@@ -40,8 +51,14 @@ export function bombRelease(system,items) {
     throw new Error("Open the working bomb bay before dropping an internal bomb.");
   return finite(h.altitude,"Release altitude",{min:0});
 }
-export function bombImpact(origin,altitude,offset) {
+export function bombImpact(origin,altitude,offset,{ruleset=CLASSIC_RULESET}={}) {
   if(!offset)return {x:origin.x,y:origin.y};
+  if(isDeluxeRuleset(ruleset)) {
+    const vector=offset.offset??offset;
+    const along=finite(vector.along??0,"Bomb scatter along");
+    const across=finite(vector.across??0,"Bomb scatter across");
+    return counterPoint(origin,along,across);
+  }
   // For a vertical drop, use the aircraft's heading for left/right and
   // the altitude for the short-range scatter limits, even at zero map range.
   return grenadeLanding(counterPoint(origin,-altitude),origin,offset);
@@ -56,9 +73,27 @@ function roofAt(point,{body,bed,length,width,pose}) {
   const join=backSectionStart(counterLayout(body,length,width,bed));
   return longCounterOffset(pose,point).forward<join-1e-8?"topBack":"top";
 }
-export function bombEffects(kind,point,targets,aimed) {
+export function bombEffects(kind,point,targets,aimed,{ruleset=CLASSIC_RULESET}={}) {
   const spec=AIRCRAFT_WEAPONS[kind];
   const distances=targets.map(t=>({...t,distance:bombDistance(point,t)}));
+  if(isDeluxeRuleset(ruleset)&&kind==="bomb") {
+    const direct=distances.find(t=>t.id===aimed&&t.distance<1e-8)??distances.find(t=>t.distance<1e-8);
+    const hits=[];
+    const seen=new Set();
+    if(direct) {
+      if(direct.actor)seen.add(direct.actor);
+      hits.push({...direct,side:roofAt(point,direct),formula:DELUXE_BOMB_SPEC.damage,direct:true});
+    }
+    for(const t of distances.sort((a,b)=>a.distance-b.distance)) {
+      if(t===direct)continue;
+      if(t.actor&&seen.has(t.actor))continue;
+      if(t.distance<=DELUXE_BOMB_SPEC.burstRadius+1e-8) {
+        if(t.actor)seen.add(t.actor);
+        hits.push({...t,formula:DELUXE_BOMB_SPEC.damage});
+      }
+    }
+    return hits;
+  }
   const direct=distances.find(t=>t.id===aimed&&t.distance<1e-8)??distances.find(t=>t.distance<1e-8);
   const hits=direct?[{...direct,side:roofAt(point,direct),formula:spec.damage,direct:true}]:[];
   if(kind!=="clusterBomb")return hits;
