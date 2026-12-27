@@ -38,7 +38,7 @@ import {carriedTires,wheelSpecs,wheelSpec,allTires,tireFact} from "../rules/tire
 import {builtTires} from "../rules/tire-change.mjs";
 import {builtArmor,installedArmorView} from "../rules/record-locks.mjs";
 import {projectTokenPosition} from "../rules/token-position.mjs";
-import {awayFrom,impactMovement} from "../rules/vehicle-impact.mjs";
+import {awayFrom,impactMovement,defaultPivot,pivotChoices,pushesAgainst,PIVOT_LABELS} from "../rules/vehicle-impact.mjs";
 import {rememberVehicles,observePlacement,isNewBlow,meetingOrder} from "./vehicle-meetings.mjs";
 import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs";
 import {runOverChance,runOverRoll,runOverShares} from "../rules/run-over.mjs";
@@ -78,6 +78,8 @@ import {characterAction} from "./characters.mjs";
 import {tireLossEvents,tireCondition} from "../rules/tires.mjs";
 import {readTripMass,createTripMass,collisionMass} from "../rules/trip-mass.mjs";
 import {collisionPlanText,collisionOverlay,ramFormula} from "../rules/collision-preview.mjs";
+import {burningTires,firesOut,settledTires,tireFireChanges,tireFireTurn,tiresAfterFire,tiresToCheck,vehicleAlight} from "../rules/tire-fire.mjs";
+import {interiorGroups} from "../rules/interior-layout.mjs";
 import {vehicleFamily,drivingAbility,vehicleArc,salvoArcs,wheelPositions,isRacingBody,RACING_SOURCE,counterSize} from "../rules/vehicles.mjs";
 import {dragsterEnginePosition,isDragster,isFunnyCar,shellArmorExposed} from "../rules/drag-racing.mjs";
 import {CAR_TRAILER_SOURCE,TRAILER_HITCHES,isCarTrailer,isFlatbedTrailer,trailerTongueDP} from "../rules/car-trailers.mjs";
@@ -1654,8 +1656,9 @@ async function engulfVehicle(actor,effect,state,{control,heading,inherit,at,onLo
     const before=tire.value;tire.value=Math.max(0,before-through.tire);
     reports.push(`${actor.name}, tire ${index+1}: ${effect.label??"flame"} ${rollReport(effect.engulf,result)}${amount-through.tire?`, ${amount-through.tire} stopped by its ${stopped.join(" and ")}`:""}${lost.length?`, its decoy ${lost.map(item=>item.system.kind==="wheelguard"?"shroud":"hub").join(" and ")} destroyed`:""}; ${before-tire.value} damage`);
   }
+  const scorched=tireFireChanges(actor.system,tires.flatMap((tire,index)=>tire.value<actor.system.tires[index].value?[index]:[]),{modifier:effect.fireModifier,expires:state.turn+effect.burnDuration},{bodyFire:false});
   const items=[...changed].map(id=>{const item=actor.items.get(id),left=armorLeft.get(id);return itemChange(id,{"system.guardArmor.value":left.plastic,...(item.system.kind==="wheelguard"?{"system.guardMetal.value":left.metal}:{}),"system.durability.value":left.plastic+left.metal>0?1:0});});
-  reports.push(...await updateTires(actor,tires,state,heading,{control,onLoss,inherit,hit:{progress:null,items,value:{}}}));
+  reports.push(...await updateTires(actor,tires,state,heading,{control,onLoss,inherit,hit:{progress:null,items,value:{},effects:scorched}}));
   if(changed.size)await settleExternalWebs(actor);
   // Every facing is rolled first: the fire modifier goes on the weakest facing that takes damage.
   const burns=[];for(const side of bodyFacings(actor.system.design.body)){const result=await roll(effect.engulf);burns.push({side,result,amount:Math.max(0,result.total)});}
@@ -1747,11 +1750,13 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   if(tireStrike&&!detonation) {
     const prevTires=actor.system.tires.map(t=>t.value);
     summaries.push(...await damageTires(actor,effect.tireDamage,{wheelEffects,spikes:zone.data.kind==="spikes",control:fieldControl,heading:headingOf(at),inherit:inheritAt(at),onLoss}));
+    // Burning oil can light the tires it scorched even where fireproof armor keeps its fire off the vehicle (Classic p. 31).
+    if(!effect.tireFire&&effect.fireModifier){const lit=tireFireChanges(actor.system,actor.system.tires.flatMap((tire,index)=>tire.value<prevTires[index]?[index]:[]),{modifier:effect.fireModifier,expires:state.turn+effect.burnDuration},{bodyFire:false});if(Object.keys(lit).length)await actor.update(lit);}
     if(effect.tireFire) {
-      const burned=actor.system.tires.some((tire,index)=>tire.value<prevTires[index]&&!wheelSpec(actor.system.design,index).tireFireproof);
-      if(burned) {
-        await actor.update({"system.turnState.fireEffects":[...(actor.system.turnState.fireEffects??[]),{modifier:effect.fireModifier,expires:state.turn+effect.burnDuration}]});
-        summaries.push(`${actor.name}: incendiary tire spikes fire modifier +${effect.fireModifier} through turn ${state.turn+effect.burnDuration}`);
+      const lit=tireFireChanges(actor.system,actor.system.tires.flatMap((tire,index)=>tire.value<prevTires[index]?[index]:[]),{modifier:effect.fireModifier,expires:state.turn+effect.burnDuration});
+      if(Object.keys(lit).length) {
+        await actor.update(lit);
+        summaries.push(`${actor.name}: incendiary tire spikes fire modifier +${effect.fireModifier}${"system.turnState.tireFireEffects" in lit?" on the damaged tires":""} through turn ${state.turn+effect.burnDuration}`);
       } else if(actor.system.tires.some((tire,index)=>tire.value<prevTires[index])) {
         summaries.push(`${actor.name}: fireproof tires stop incendiary spike fire`);
       }
@@ -1927,9 +1932,9 @@ function movementObstacles(token,geometry,state) {
   return vehiclesNear(token,state).map(({document,...other})=>{
     const row=contacts.find(record=>record.tokens.includes(token.uuid)&&record.tokens.includes(document.uuid));
     if(!row?.impact||row.actors[row.tokens.indexOf(token.uuid)]!==token.actor.uuid||row.actors[row.tokens.indexOf(document.uuid)]!==document.actor.uuid||row.status!=="applied"||!countersTouch(geometry,other)||isNewBlow(row,token,geometry,other))return other;
-    const a=row.tokens[0]===token.uuid,{mover,type,sideA,sideB,finish,push,over}=row.impact;
+    const a=row.tokens[0]===token.uuid,{mover,type,sideA,sideB,finish,push,over}=row.impact,side=a?sideB:sideA;
     const current=row.turn===state.turn&&row.phase===state.phase&&mover===(a?"A":"B");
-    return {...other,episode:{token:document.uuid,type,side:a?sideB:sideA,finish:current&&finish,push:current&&push,over:over===(a?"B":"A")}};
+    return {...other,episode:{token:document.uuid,type,side,finish:current&&finish,push:current&&push,...(current&&push?{pivot:row.impact.pivot??defaultPivot(geometry,other,type,side)}:{}),over:over===(a?"B":"A")}};
   });
 }
 
@@ -1938,14 +1943,14 @@ function movementObstacles(token,geometry,state) {
 function planPushes(token,pushes,state) {
   if(!pushes?.length)return [];
   if(pushes.length>1)throw new Error("Resolve one push at a time. Shorten the move to the next contact.");
-  return pushes.map(({token:id,end})=>{
+  return pushes.map(({token:id,end,path=[]})=>{
     const other=token.parent.tokens.contents.find(t=>t.uuid===id);
     if(!other)throw new Error("The counter being pushed has left the scene.");
     const source=readTokenGeometry(other),shape=tokenPose(other,source),projection=captureTokenPosition(other,shape);
     const {patch,preview}=projectTokenPosition(end,projection);
     verifyTokenPosition(other,end,projection,patch);
     verifyNativeTokenMovement(other,patch);
-    const ground=sweptPoses(shape.pose,preview);
+    const ground=[...path,...sweptPoses(path.at(-1)??shape.pose,preview)];
     const met=vehicleMet({ground},shape,vehiclesNear(other,state).filter(candidate=>candidate.document.uuid!==token.uuid));
     if(met)throw new Error("The push reaches "+met.name+". Position the counters there and resolve that pair first.");
     // A push starts clear of the obstacle. Sweep every surviving section
@@ -2551,7 +2556,7 @@ function hitInputs(actor,hit,state) {
   const seated=!hit.collision&&(surface==="top"||hit.turret)&&mannedTurret&&reached.includes(turretPlace(mannedTurret))?turretGunnerId(installed,actor.system.crew):"",seatedIndex=seated?crew.findIndex(entry=>entry.id===`crew:${seated}`):-1;
   const cupola=seatedIndex<0?null:crew.splice(seatedIndex,1);
   // Nobody and no power unit is in a truck's bed.
-  const internals=(bedHit?[cargo]:[plants,crew,cargo,rearPlants]).filter(group=>group.length);
+  const internals=bedHit?[cargo].filter(group=>group.length):interiorGroups(data.design,{powerPlant:plants,crew,cargo,rearPlant:rearPlants});
   // Compendium 1990 p. 75: while a lift-body drag racer's hinged body shell is raising, open, or lowering,
   // it has no front or side armor; the armor stays intact on the lifted shell.
   // A cargo opening also bypasses the plate on exit. Its side can have
@@ -2712,11 +2717,13 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
     tires[tireIndex].value=Math.max(0,before-intercepted.amount);
     excess=Math.max(0,intercepted.amount-before);
     if(hit.wheelDamage&&before>0&&!tires[tireIndex].value)Object.assign(tires[tireIndex],{wheelLost:true,missing:true});
+    // A fire weapon that harmed the tire: the fire is saved with the damage (Classic pp. 31, 48-49). Napalm has its own rule (napalmTireFire).
+    const effects=tireFireChanges(actor.system,!hit.napalm&&tires[tireIndex].value<before?[tireIndex]:[],{modifier:hit.fireModifier,expires:state.turn+(hit.burnDuration??0)});
     // The plan names the tire and shroud it changes, before and after, so a retry finding either changed stops.
     const shroud=intercepted.guard?actor.items.get(intercepted.guard._id):null,armorOf=system=>({plastic:system.guardArmor.value,metal:system.guardMetal.value});
     const hubItem=intercepted.hub?actor.items.get(intercepted.hub._id):null;
     const plan={tire:{index:tireIndex,corner:tires[tireIndex].corner,before,after:tires[tireIndex].value},guard:shroud?{id:shroud.id,before:armorOf(shroud.system),after:armorOf(intercepted.guard.system)}:null,...(hubItem?{hub:{id:hubItem.id,before:{plastic:hubItem.system.guardArmor.value},after:{plastic:intercepted.hub.system.guardArmor.value}}}:{})};
-    tireReports=await updateTires(actor,tires,state,hit.travelHeading,{onLoss:hit.onLoss,at:hit.controlAt??null,inherit:hit.inherit!==false,hit:{progress,found,items:[intercepted.guard,intercepted.hub].filter(Boolean),value:{amount:intercepted.amount,summary:intercepted.summary,...plan}}});
+    tireReports=await updateTires(actor,tires,state,hit.travelHeading,{onLoss:hit.onLoss,at:hit.controlAt??null,inherit:hit.inherit!==false,hit:{progress,found,effects,items:[intercepted.guard,intercepted.hub].filter(Boolean),value:{amount:intercepted.amount,summary:intercepted.summary,...plan}}});
   }
   if(intercepted.guard||intercepted.hub)await settleExternalWebs(actor);
   // A shot that harms only people and tires, stopped whole by a shroud or hub, did no damage: no hazard.
@@ -3103,9 +3110,9 @@ const clearFoamHits=(state,uuid)=>{if(!state?.foamHits||!Object.hasOwn(state.foa
 async function applyFoamHit(vehicle,hit,progress) {
   if(vehicle.type!=="vehicle")throw new Error(`${vehicle.name} is not a vehicle, so foam cannot be applied; nothing was applied. ${RECONCILE}`);
   if(stepDone(vehicle,progress,"foam")!==undefined)return `${vehicle.name}: foam from this grenade already applied`;
-  const out=hit.foam.extinguish===true&&vehicle.system.burning===true,until=hit.foam.foamedUntil,painted=vehicle.system.turnState?.paintedUntil??0;
+  const out=hit.foam.extinguish===true&&(hit.inside?vehicle.system.burning===true:vehicleAlight(vehicle.system)),until=hit.foam.foamedUntil,painted=vehicle.system.turnState?.paintedUntil??0;
   const foamed=Number.isFinite(until)&&until>painted;
-  await stepUpdate(vehicle,progress,"foam",{...(out?{"system.burning":false}:{}),...(foamed?{"system.turnState.paintedUntil":until}:{})},`${vehicle.name}'s foam`);
+  await stepUpdate(vehicle,progress,"foam",{...(out?hit.inside?{"system.burning":false}:firesOut(vehicle.system):{}),...(foamed?{"system.turnState.paintedUntil":until}:{})},`${vehicle.name}'s foam`);
   const parts=[hit.foam.extinguish===true?(out?"fire put out":"no longer burning"):null,Number.isFinite(until)?(foamed?`windows foamed, -2 to hit through turn ${until}`:"windows already coated at least as long"):null].filter(Boolean);
   return `${vehicle.name}: ${hit.cause??"foam grenade"}; ${parts.join("; ")}.`;
 }
@@ -3131,7 +3138,7 @@ async function resolveQueueHead(state,summaries,context=()=>({}),{contact=false}
       const shield=target.type==="driver"&&hit.gunshield&&hit.weapon&&!hit.coat&&!hit.foam&&!hit.needleDrug&&!hit.gas&&!hit.personalEffects?await pintleHit(await fromUuid(hit.shieldVehicle),hit,progress,roll):null;
       if(shield?.shieldDamage)summaries.push("Standing mount shield absorbed "+shield.shieldDamage+".");
       if(!hit.webLight&&(!shield||shield.overflow))summaries.push(hit.coat?await applyCoatHit(target,hit,progress):hit.foam?await applyFoamHit(target,hit,progress):hit.needleDrug?await applyNeedleHit(target,hit,state):hit.gas||hit.personalEffects?await applyEffectHit(target,hit,progress):target.type==="driver"?await protectedInjury(target,shield?.overflow??hit.amount,state,{...(hit.collision?{physicalImpact:true}:{weaponHit:true}),fromFront:hit.fromFront===true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,livePose:poseOf,cause:hit.collision?hit.cause??"collision":"weapon hit"},progress):await damageVehicle(target,{...hit,...context(hit)},state,undefined,progress));
-      if(target?.type==="vehicle"&&hit.foam&&target.system.burning!==true)clearFoamHits(state,target.uuid);
+      if(target?.type==="vehicle"&&hit.foam&&!vehicleAlight(target.system))clearFoamHits(state,target.uuid);
       if(hit.laser===true&&target.type==="vehicle"&&target.items.contents.some(laserWeb))
         webLocation=struckLocation(target.system,target.items.contents,hit,progress.record,progress.directWheel??stepResult(progress,"tire"));
       // Optional Road Atlas 3 (p. 46) Tag scoreboard: damaging the marked target passes the mark (#311).
@@ -3731,6 +3738,12 @@ async function advancePhase(user,payload) {
     summaries.push(...gas.reports);
     const ignitionRoll=(await roll("2d6")).total,extinguisherRoll=(await roll("1d6")).total,explosionRoll=(await roll("1d6")).total;
     const fire=fireEndTurn({componentIgnited,burning:actor.system.burning,ignited:gas.ignited,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll,extinguisher:gas.extinguisher,extinguisherRoll,explosive:gas.explosive,explosionChance:gas.explosionChance,explosionRoll});
+    // Tires alight on their own (Classic pp. 31, 48-49). The vehicle's one extinguisher die serves them as well.
+    const tireChecks=[];for(const entry of tiresToCheck(actor.system,state.turn)){const die=await roll("2d6");tireChecks.push({...entry,total:die.total});summaries.push(`${actor.name}, tire ${entry.index+1}: fire check ${rollReport("2d6",die)} against ${entry.modifier}: ${die.total<=entry.modifier?"it catches fire":"no fire"}`);}
+    const tiresAlight=tireFireTurn(actor.system,{rolls:tireChecks,exploded:fire.exploded,extinguisher:extinguisher?.system.capacity??0,extinguisherRoll}),tireFire=tiresAlight.burning.length>0||burningTires(actor.system).length>0;
+    const tireNames=list=>`${list.length===1?"tire":"tires"} ${list.map(index=>index+1).join(", ")}`;
+    if(tiresAlight.extinguished)summaries.push(`${actor.name}: the fire extinguisher, 1d6 = ${extinguisherRoll}, puts out burning ${tireNames(tiresAlight.out)}`);
+    else if(tiresAlight.burning.length)summaries.push(`${actor.name}: ${tireNames(tiresAlight.burning)} burning${fire.damage?", with the vehicle's own fire":", 1 point each"}`);
     // Keep the vehicle's one explosion die. A gas engine can still wreck
     // the vehicle on a 1, and exposed loads retain their ordinary risk.
     const vents=ventsOn(fire,gas,exposed,explosionRoll)?
@@ -3757,8 +3770,8 @@ async function advancePhase(user,payload) {
     if(state.explosionPending?.[actor.uuid]&&mark===stamp&&actor.system.destroyed===true)await confirmExplosion();
     const newExplosion=fire.exploded&&!state.exploded?.[actor.uuid]&&!mark.startsWith(`${state.id}:`);
     if(newExplosion){state.explosionPending={...(state.explosionPending??{}),[actor.uuid]:actor.name};await saveEncounter(state);}
-    const wasBurning=actor.system.burning===true;
-    const update={"system.burning":fire.burning,"system.destroyed":actor.system.destroyed||fire.exploded,...(fire.exploded?{"system.burnedOut":true}:{}),"system.turnState.fireEffects":effects.filter(effect=>effect.expires>state.turn),"system.turnState.stoppedTurn":actor.system.speed===0&&(actor.system.turnState.stoppedTurn||state.turn*5+5-(actor.system.turnState.stopStamp??state.turn*5+5)>=5),"system.turnState.firePenalty":actor.system.turnState.crash?actor.system.turnState.firePenalty:0,...gasUpdate};
+    const wasAlight=vehicleAlight(actor.system);
+    const update={"system.burning":fire.burning,"system.destroyed":actor.system.destroyed||fire.exploded,...(fire.exploded?{"system.burnedOut":true}:{}),"system.turnState.fireEffects":effects.filter(effect=>effect.expires>state.turn),...(actor.system.turnState.tireFireEffects?.length?{"system.turnState.tireFireEffects":actor.system.turnState.tireFireEffects.filter(effect=>effect.expires>state.turn)}:{}),"system.turnState.stoppedTurn":actor.system.speed===0&&(actor.system.turnState.stoppedTurn||state.turn*5+5-(actor.system.turnState.stopStamp??state.turn*5+5)>=5),"system.turnState.firePenalty":actor.system.turnState.crash?actor.system.turnState.firePenalty:0,...gasUpdate};
     if(newExplosion)update["system.turnState.explosion"]=stamp;
     const pendingEjectors=ejectors.filter(item=>!vents.some(vent=>vent.item===item));
     if(fire.burning&&pendingEjectors.length) {
@@ -3825,7 +3838,7 @@ async function advancePhase(user,payload) {
     summaries.push(...await heliEndTurn(actor,state,update,{roll,engineOut,driverOut:!driver||driver.system.health.value<2,driver,designFor,faultedPerformance}));
     if(offGround(actor.system.turnState))delete update["system.speed"];
     await actor.update(update);
-    if(!fire.burning||(!wasBurning&&fire.burning))clearFoamHits(state,actor.uuid);
+    if(!wasAlight||!fire.burning&&!tiresAlight.burning.length)clearFoamHits(state,actor.uuid);
     if(fire.burning&&!fire.exploded)for(const item of pendingEjectors) {
       const ejected=due.includes(item);
       if(ejected?ammunitionSupply(item.system).ammunition.value>0:item.system.ejectorTurn!==state.id+":"+(state.turn+1))
@@ -3862,7 +3875,7 @@ async function advancePhase(user,payload) {
     if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);
     if(fire.damage&&!fire.exploded){await burnWheelguards(actor);await settleExternalWebs(actor);}
     await refreshHandlingEquipment(actor);
-    if(fire.damage)await updateTires(actor,actor.system.tires.map(tire=>({...tire.toObject?.()??tire,value:Math.max(0,tire.value-1)})),state);
+    if(fire.damage||tireFire)summaries.push(...await updateTires(actor,tiresAfterFire(actor.system.tires,{burning:tiresAlight.burning,vehicleFire:Boolean(fire.damage)}),state));
   }
   if(state.phase===5&&!fireDone)await recordEndTurnFire(state,summaries.slice(fireFrom));
   // Explosions hit those around them once every vehicle's fire is settled. A retry resolves what is left above.
@@ -3945,7 +3958,7 @@ async function advancePhase(user,payload) {
     if(scheduled&&!offGround(actor.system.turnState)&&scheduled.at<=phaseStamp(state)){await actor.update({"system.speed":Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-scheduled.amount),"system.turnState.deceleration":null});await refreshHandlingEquipment(actor);}
     // After the scheduled loss, which can be what stops it.
     if(actor?.type==="vehicle")summaries.push(...await settleStoppedCrash(actor,state),...await settleCycleBalance(actor,state));
-    if(actor?.type==="vehicle"&&actor.system.burning!==true)clearFoamHits(state,actor.uuid);
+    if(actor?.type==="vehicle"&&!vehicleAlight(actor.system))clearFoamHits(state,actor.uuid);
   }
   if(state.phase===1)for(const uuid of state.participants) {
     const actor=await fromUuid(uuid);
@@ -4224,7 +4237,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="usePortableExtinguisher") {
     const state=encounter(),report=await usePortableExtinguisher(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roll});
     const target=payload?.targetUuid?await fromUuid(payload.targetUuid):null;
-    if(target?.actor?.type==="vehicle"&&target.actor.system.burning!==true&&clearFoamHits(state,target.actor.uuid))await saveEncounter(state);
+    if(target?.actor?.type==="vehicle"&&!vehicleAlight(target.actor.system)&&clearFoamHits(state,target.actor.uuid))await saveEncounter(state);
     return report;
   }
   if(action==="refillPortableExtinguisher")return refillPortableExtinguisher(actor,payload,encounter(),user);
@@ -4527,6 +4540,26 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   if(action==="removeCrew") {if(state.active)throw new Error("Assign crew between encounters.");const clearSidecar=actor.system.sidecar?.passengerId===payload.person?{"system.sidecar.passengerId":""}:{};await actor.update({"system.crew":actor.system.crew.filter(member=>member.actorId!==payload.person).map(member=>({...member.toObject?.()??member})),...clearSidecar});return "Crew assignment removed.";}
   if(action==="damage") {requireGM(user);return damageVehicle(actor,payload,state);}
+  // The struck vehicle's driver picks the corner it turns about while it is pushed (Classic pp. 19-20).
+  if(action==="conformPivot") {
+    owned(actor,user);
+    const state=encounter();requireEncounter(actor,state);
+    if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");
+    const due=pushesAgainst(readContacts(state.collisionContacts),actor.uuid,state).find(entry=>entry.key===payload.contact);
+    if(!due)throw new Error("No vehicle can push this one now.");
+    const pivot=choice(payload.pivot,due.choices,"push pivot");
+    state.collisionContacts=state.collisionContacts.map(row=>row.key===due.key?{...row,impact:{...row.impact,pivot}}:row);
+    await saveEncounter(state);
+    return `${actor.name}, if pushed: ${PIVOT_LABELS[pivot].toLowerCase()}.`;
+  }
+  if(action==="tireFire") {
+    requireGM(user);
+    const index=finite(payload.tire,"Tire index",{min:0,max:actor.system.tires.length-1,integer:true}),burning=payload.burning===true,tire=actor.system.tires[index];
+    if(burning&&(tire.missing||tire.wheelLost||!(tire.value>0)))throw new Error("There is no tire left there to burn.");
+    if((tire.burning===true)===burning)throw new Error("This tire already has that recorded state.");
+    if(await actor.update({"system.tires":actor.system.tires.map((entry,at)=>({...entry.toObject?.()??entry,...(at===index?{burning}:{})}))})===undefined)throw new Error("The tire's fire was not saved; nothing changed.");
+    return `${actor.name}: ${tire.label} ${burning?"set alight":"fire put out"} by the GM.`;
+  }
   if(action==="wheel") {
     requireGM(user);
     const index=finite(payload.tire,"Wheel index",{min:0,max:actor.system.tires.length-1,integer:true});
@@ -5134,7 +5167,9 @@ async function damageTires(actor,baseFormula,{half:baseHalf=false,wheelEffects=n
 }
 
 // options.events replays a saved tire step without writing; options.hit {progress, items, value} makes the write that step (shroud change in the same update), then the crash and each hazard run once; options.control resolves tire-loss hazards at a contact pose; options.onLoss is told of a control loss.
-async function updateTires(actor,tires,state,heading,options) {
+async function updateTires(actor,changed,state,heading,options) {
+  // A tire burned or shot away is no longer on fire.
+  const tires=changed&&settledTires(changed);
   const {control,onLoss,hit}=options??{},progress=hit?.progress??null;
   // Compendium 1990 p. 17: tire loss on a coupled car trailer routes hazards and Table 3 crashes to the towing vehicle.
   const towedBy=towingActorOf(actor);
@@ -5159,7 +5194,7 @@ async function updateTires(actor,tires,state,heading,options) {
         ?trailerTireLoss({leftRemaining,rightRemaining,lostFirstOfPair})
         :trailerTireLoss({leftRemaining:Math.max(1,leftRemaining),rightRemaining:Math.max(1,rightRemaining),lostFirstOfPair});
       trailerEvents={classChange:loss.crashTable===3?-3:0,handlingLost:false,forcedCrash:loss.crashTable===3,hazards:loss.hazard>0?[{corner:"trailer",difficulty:loss.hazard}]:[]};
-      await stepUpdate(actor,progress,"tire",{"system.tires":tires,...(hit?.items?.length?{items:hit.items}:{})},`${actor.name}: the trailer tire damage`,{...hit?.value,events:trailerEvents},hit?.found);
+      await stepUpdate(actor,progress,"tire",{"system.tires":tires,...hit?.effects,...(hit?.items?.length?{items:hit.items}:{})},`${actor.name}: the trailer tire damage`,{...hit?.value,events:trailerEvents},hit?.found);
     }
     const summaries=[];
     if(state.active&&state.participants.includes(towedBy.uuid)) {
@@ -5182,7 +5217,7 @@ async function updateTires(actor,tires,state,heading,options) {
   const summaries=[];
   // A shroud change's handling refresh applies first, in the same update, so a wheel loss's -6 stands.
   const shroud=hit?.items?.length?handlingEquipmentFields(actor,withChanges(operationalItems(actor),hit.items)):null,handlingClass=shroud?.["system.handlingClass"]??actor.system.handlingClass;
-  if(!options?.events)await stepUpdate(actor,progress,"tire",{...shroud,"system.tires":tires,"system.handlingClass":handlingClass+result.classChange,...(result.handlingLost?{"system.handling":-6}:{}),...(hit?.items?.length?{items:hit.items}:{})},`${actor.name}: the tire damage`,{...hit?.value,events:result},hit?.found);
+  if(!options?.events)await stepUpdate(actor,progress,"tire",{...shroud,...hit?.effects,"system.tires":tires,"system.handlingClass":handlingClass+result.classChange,...(result.handlingLost?{"system.handling":-6}:{}),...(hit?.items?.length?{items:hit.items}:{})},`${actor.name}: the tire damage`,{...hit?.value,events:result},hit?.found);
   // A replay refreshes too: a write from before the refresh joined it may have destroyed the shroud.
   if(options?.events)await refreshHandlingEquipment(actor);
   if(result.stripped)summaries.push(`${actor.name}: a plastic-core tire is down to its core; handling class 1 lower until it is replaced`);
@@ -6237,7 +6272,7 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false,
       const foam=paintProtected?{}:{foamedUntil:state.turn+3};
       const extRolls=[];
       let nextPrior=null;
-      if(targetVeh.system.burning===true) {
+      if(vehicleAlight(targetVeh.system)) {
         const tracked=foamCounts.get(targetVeh.uuid);
         if(tracked?.extinguished) {
           nextPrior=0;
@@ -6922,7 +6957,7 @@ async function settlePlacedField(scene,data,at,state,foamEffect=null) {
     }
     for(const tok of scene.tokens?.contents??[]) {
       const veh=tok.actor;
-      if(veh?.type!=="vehicle"||veh.system.destroyed||veh.system.burning!==true)continue;
+      if(veh?.type!=="vehicle"||veh.system.destroyed||!vehicleAlight(veh.system))continue;
       if(veh.uuid===cfg.handledVehicle||veh.uuid===cfg.skipSelf)continue;
       if(!fieldReachesLevel(foamZone.levels,levelOf(tok)))continue;
       const shape=tokenPose(tok);
@@ -7759,6 +7794,9 @@ async function collide(actor,payload,state,user) {
   state.collisionContacts=markContactApplied(state.collisionContacts,actor.uuid,target.actor.uuid);
   const record=state.collisionContacts.find(row=>row.key===contactKey(actor.uuid,target.actor.uuid));
   record.impact={shapes:[sourceShape,targetShape],type:selected.type,sideA,sideB,mover,...movement,over};
+  const pushed=movement.push&&!over?mover==="A"?{actor:target.actor,shapes:[sourceShape,targetShape],side:sideB}:{actor,shapes:[targetShape,sourceShape],side:sideA}:null;
+  if(pushed)record.impact.pivot=defaultPivot(...pushed.shapes,selected.type,pushed.side);
+  const pivotNote=pushed&&pivotChoices(pushed.side).length>1?` If it is pushed, ${pushed.actor.name} does this: ${PIVOT_LABELS[record.impact.pivot].toLowerCase()}. Its driver may choose otherwise on its sheet before the push.`:"";
   if(state.vehicleMeetings)state.vehicleMeetings=state.vehicleMeetings.filter(row=>row.key!==record.key);
   try{await saveEncounter(state);}
   catch(error){throw amendError(error,text=>`${text} The collision was fully applied (final speeds ${finalSpeedA}/${finalSpeedB} mph), but its record still reads as interrupted; do not reapply any of its effects.`,COLLISION_STOPPED);}
@@ -7766,7 +7804,7 @@ async function collide(actor,payload,state,user) {
   const sideswipe=selected.type==="sideswipe"?` (${selected.opposite?"opposite":"same"} direction)`:"";
   const derived=selected.derived.filter(field=>field!=="opposite"||selected.type==="sideswipe");
   const geometryReport=geometry?` Counter geometry: ${geometry.type}${geometry.type==="sideswipe"?` (${geometry.opposite?"opposite":"same"} direction)`:""}, facings ${placeLabel(geometry.faceA,actor.system.design.body)}/${placeLabel(geometry.faceB,target.actor.system.design.body)}.${derived.length?` Taken from geometry: ${derived.join(", ")}.`:""}${selected.differences.length?` GM selection differs on ${selected.differences.map(entry=>{const show=value=>entry.field==="opposite"?`${value?"opposite":"same"} direction`:entry.field==="rammer"?(value==="A"?actor.name:target.actor.name):value;return `${entry.field} (${show(entry.selected)}; geometry ${show(entry.geometry)})`;}).join(", ")}.`:""}`:"";
-  return `${selected.type}${sideswipe}: ${result.speed} mph impact on facings ${placeA}/${placeB}; ${spikeReport?`${spikeReport}; `:""}${result.damageA}/${result.damageB} damage, final speeds ${finalSpeedA}/${finalSpeedB} mph.${overReport}${massiveReport}${stunReport} Mass inputs ${massReport(massA)} / ${massReport(massB)}.${geometryReport} Continued contact is recorded and will not count as a new collision. ${over?"The counters are left as they are: the larger vehicle passes over the smaller.":movementReport(actor,target.actor,mover,selected.type,result,over,false,massive.applies?movement:null).trim()}${flightReports.join("")}`;
+  return `${selected.type}${sideswipe}: ${result.speed} mph impact on facings ${placeA}/${placeB}; ${spikeReport?`${spikeReport}; `:""}${result.damageA}/${result.damageB} damage, final speeds ${finalSpeedA}/${finalSpeedB} mph.${overReport}${massiveReport}${stunReport} Mass inputs ${massReport(massA)} / ${massReport(massB)}.${geometryReport} Continued contact is recorded and will not count as a new collision. ${over?"The counters are left as they are: the larger vehicle passes over the smaller.":movementReport(actor,target.actor,mover,selected.type,result,over,false,massive.applies?movement:null).trim()}${pivotNote}${flightReports.join("")}`;
 }
 // The remaining sections of the fixed-obstacle Region on the token's scene,
 // in tabletop inches. None when it is absent, untagged, out of the token's

@@ -1800,14 +1800,13 @@ implementation decisions.
   other flank. A fishtail from that check swings the rear away from contact.
   A stopped vehicle cannot continue. End a disallowed move using the phase
   allowance at the new speed, without counting waived inches as travel.
-- **Conforming, Figures 9-10.** During a continuing straight push the struck
-  counter moves with the rammer. For a T-bone pivot the nearer end away,
-  taking the front on a central hit, around the opposite end's corner.
-  Turn only as far as the advancing counter requires. A hit with no further
-  rammer movement gives no free displacement. Block a push through another
-  vehicle or a fixed obstacle. The GM positions the pair at an intervening
-  contact. Choosing a different pivot, pushes during a maneuver, and road
-  effects on the displaced vehicle remain outside this implementation.
+- **Conforming, Figures 9-10.** During a continuing push the struck counter
+  moves with the rammer, turning about a corner of the struck side when it
+  was T-boned; see "Classic layout, tire fire and conforming gaps". A hit
+  with no further rammer movement gives no free displacement. Block a push
+  through another vehicle or a fixed obstacle. The GM positions the pair at
+  an intervening contact. Road effects on the displaced vehicle remain
+  outside this implementation.
 - **Fresh impacts, p. 20.** Save the two shapes after resolution and after
   a push. A turn or inward translation that increases overlap by more than
   half a pixel diagonal (the Token rounding limit) is a new blow.
@@ -9122,9 +9121,9 @@ The coordinator's readings (not Sacha's words). *Decided December 25, 2026, unde
 - A foam grenade inside a vehicle does not foam that vehicle's own windows.
 
 Implementation choices:
-- The fires the system records are a vehicle's `burning` flag and burning-oil
-  fields, so those are what "all fire" takes in. It records no burning tires,
-  people or buildings; a pending ignition chance (`fireEffects`) is not a
+- The fires the system records are a vehicle's `burning` flag, its burning
+  tires and burning-oil fields, so those are what "all fire" takes in. It
+  records no burning people or buildings; a pending ignition chance (`fireEffects`) is not a
   fire and is left alone.
 - The fire that allows the roll is a burning vehicle's counter or a burning-oil
   field within 1/2" of the blast, with no cover check. The square reaches
@@ -16726,6 +16725,54 @@ than 6 inches to it is dropped again.
 
 Rules: `module/rules/characters.mjs`, `race-laps.mjs`, `pursuit.mjs`, `debris-scatter.mjs`. Tests:
 `tests/classic-scenarios.test.mjs`. No live Foundry check was made; the steps are on #186.
+
+## Classic layout, tire fire and conforming gaps, December 26, 2026 (Issue #37)
+
+Read on the page images of Classic (2014), in our own words. "Ours" marks an implementer's reading.
+
+**Interior layout (p. 29).** The crew, the power plant and the cargo space stand one behind another in any order the
+designer likes, never side by side. A shot through the front or back meets them in that order. From the side, top or
+underbody one is picked at random, as before.
+
+- The design has a list of the six orders. A design saved without one keeps the order the system always used: power
+  plant, crew, cargo. The choice is fixed when the vehicle is built.
+- *Ours:* cycles are not offered it, because p. 26 gives them a hit table of their own, nor trailers, which have no crew
+  or power plant. In a truck's cab the third place is the fuel tank. A dragster's rear engine stays last.
+
+**Burning tires (pp. 31, 48-49).** Fireproof armor keeps a fire off the vehicle but not off its tires. A fire weapon that
+harms an ordinary tire on such a vehicle can set that tire alight while the vehicle stays unlit.
+
+- At the end of the turn each such tire rolls two dice against the fire modifiers on it. A burning tire loses a point a
+  turn. The vehicle's own fire extinguisher puts burning tires out, and a portable one cannot.
+- Sacha's ruling on #34 (comment 8085742300) about fireproof armor and a burning vehicle is unchanged.
+- *Ours:* on a vehicle without fireproof armor, a fire hit on a tire counts against the whole vehicle, like a hit on
+  its body. Before this change an aimed hit on a tire carried no fire at all.
+- *Ours:* fireproof tires never burn, and a hit stopped by a wheelguard or hub starts nothing.
+- *Ours:* the extinguisher makes its one roll a turn, for the vehicle and the tires together, and a success puts out
+  both. A gas engine's harder fire does not weaken it against tires.
+- *Ours:* while the vehicle burns, its fire already takes a point from every tire, so a burning tire loses no second
+  one. A burning tire cannot make the vehicle explode or spread to it.
+- *Ours:* flames under a car (burning oil, a flame cloud, incendiary spikes) work the same way on the tires they harm.
+  Napalm mines keep their own rule, which sets the whole vehicle alight and not a tire.
+- *Ours:* foam that reaches a vehicle puts out its tires too. A foam grenade that goes off inside does not.
+- A new, salvaged or refitted tire is unlit. The GM can mark a tire alight or put out on the sheet.
+
+**Conforming placement (pp. 19-20, Figure 10).** A pushed vehicle turns about one of the two corners of the struck side or
+end, which its driver may choose, and only as far as the rammer needs.
+
+- After a collision that lets the rammer push on, the struck vehicle's sheet offers its corners until the phase ends. The
+  owner or the GM may set one before the push. Otherwise the end nearer the blow gives way, the front on a central hit.
+- This corrects the usual result as well: the vehicle used to turn about a corner of its far side, and now turns about
+  the struck side's corner, as the figure shows.
+- *Ours:* a push on the front or rear goes straight back unless the driver picks a corner of that end.
+- *Ours:* a corner in the rammer's own path, or within 0.02 inch of it, gives no turn: the vehicle is carried along.
+- *Ours:* the rammer may push on through an ordinary maneuver as well as a straight move. The struck counter follows
+  the rammer's path in steps of at most 0.05 inch. A bootlegger, a sideways stop or a steer into a skid still stops at
+  the contact.
+
+Rules: `module/rules/interior-layout.mjs`, `tire-fire.mjs`, `vehicle-impact.mjs`. Tests:
+`tests/interior-layout.test.mjs`, `tests/tire-fire.test.mjs`, `tests/conforming-pivot.test.mjs`. No live Foundry check was
+made; the steps are on #186.
 
 ## Counter arcs and hand throws (#37)
 

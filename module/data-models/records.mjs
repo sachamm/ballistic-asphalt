@@ -5,6 +5,7 @@ import {RawRulesField} from "./rules-field.mjs";
 import {RawLedgerField} from "./ledger-field.mjs";
 import {FUNDS_LEDGER_VERSION,migrateFundsRecord} from "../rules/funds-ledger.mjs";
 import {checkVehicleSave,clearCreatedService} from "../services/record-locks.mjs";
+import {INTERIOR_ORDERS} from "../rules/interior-layout.mjs";
 import {ARMOR_RECORD_FACINGS} from "../rules/armor-locations.mjs";
 const { NumberField, StringField, SchemaField, ArrayField, BooleanField, ObjectField, AnyField } = foundry.data.fields;
 
@@ -120,6 +121,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         driverSide: new StringField({initial: "", blank: true, choices: ["", "left", "right"]}),
         budget: number({min: 0}),
         steelbelt: flag(), radial: flag(), offroad: flag(), tireFireproof: flag(), slick: flag(), snowTire: flag(), reversed: flag(), streamlined: flag(), sloped: flag(), cabExtension:count(),lightFrame:flag(), windShell: flag(), windShellArmor: count(), windShellState: state(), platinumCatalysts: flag(), superconductors: flag(), extraCells: flag(), highOutputCells: flag(),
+        // The front-to-back order of power plant, crew and cargo (Classic p. 29). Blank is the order used before it could be chosen.
+        interiorOrder: new StringField({initial: "", blank: true, choices: ["", ...INTERIOR_ORDERS]}),
         // Which of a bus's two turrets is set higher (Compendium 1990 p. 64): the front one unless the builder says the back.
         higherTurret: new StringField({initial: "turret", choices: ["turret", "turretBack"]}),
         // Luxury bus passenger seats (Truck Stop 1983 sec. 3: 3 spaces, 200 lb, $500 each).
@@ -190,7 +193,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         sidecarMetalFinish: new StringField({initial: "plain", choices: ["plain", "reflective"]})
       }),
       crew: new ArrayField(new SchemaField({actorId: text(),role: new StringField({initial: "driver"})})),
-      tires: new ArrayField(new SchemaField({label: text(),corner: text(),value: count(),max: count(),missing:flag(),wheelLost:flag()})),
+      tires: new ArrayField(new SchemaField({label: text(),corner: text(),value: count(),max: count(),missing:flag(),wheelLost:flag(),burning:flag()})),
       // A long vehicle is armored in ten places (module/rules/armor-locations.mjs; issue #28). The four back halves are
       // extra fields that stay at zero on every other vehicle; nothing is migrated. A ten-wheel truck has two more,
       // the back of its cab and the front of its bed, added the same way.
