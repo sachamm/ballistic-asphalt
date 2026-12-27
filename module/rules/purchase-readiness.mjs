@@ -52,9 +52,9 @@ function stockChecks({part,quote,items,system,mechanic,tools,designFor}) {
 
 function weaponChecks({preset,mount,sidecar,items,system,allowed}) {
   const part=structuredClone(requireAllowedPreset(INSTALLABLE_PRESETS[choice(preset,Object.keys(INSTALLABLE_PRESETS).filter(campaignPreset),"weapon preset")],allowed));
-  requireCraftFit(part,system.design,allowed);
   if(part.type!=="weapon")refuse("Choose a supported weapon preset for campaign installation.");
   part.system.mount=fixedCraftMount(part.system.kind)??choice(mount,vehiclePurchaseMounts(system.design?.body,system.design?.bed),"weapon mount");part.system.location="equipment";
+  requireCraftFit(part,system.design,allowed);
   if(sidecar) {
     if(!system.design?.sidecar)refuse("This vehicle has no sidecar.");
     if(system.sidecar?.attached===false)refuse("The sidecar is detached. Reattach it before buying parts.");

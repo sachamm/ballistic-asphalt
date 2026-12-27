@@ -16699,7 +16699,7 @@ the shoreline transition. In the water use dinghy movement, stern-first
 turn geometry, base HC 1 and boat power factors, including the gas-engine
 speed factor. Use normal boat sea-state and flooding checks. A grasshopper
 uses flight performance in the air. Its deployed hull resumes water
-handling when it lands. Apply Boat Pilot while afloat and the original
+handling when it lands only if the fitted conversion still works. Apply Boat Pilot while afloat and the original
 vehicle skill on retraction. Limit travel to the new mode's maximum
 speed. Losing the hull restores land handling at the phase boundary.
 Allow immediate retraction for shore service between encounters. Removing the conversion requires retracting it.

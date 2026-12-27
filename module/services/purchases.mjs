@@ -150,9 +150,9 @@ export const usedPart=(part,quote,payload)=>damagedPurchase(part,quote,payload.d
 export async function purchaseWeapon(actor,payload,state,user,roll,designFor,recalculate) {
   const context=purchaseContext(actor,payload,state,user);
   const part=foundry.utils.deepClone(requireAllowedPreset(INSTALLABLE_PRESETS[choice(payload.preset,Object.keys(INSTALLABLE_PRESETS).filter(campaignPreset),"weapon preset")],worldPublications()));
-  requireCraftFit(part,actor.system.design,worldPublications());
   if(part.type!=="weapon")throw new Error("Choose a supported weapon preset for campaign installation.");
   part.system.mount=fixedCraftMount(part.system.kind)??choice(payload.mount,vehiclePurchaseMounts(actor.system.design.body,actor.system.design.bed),"weapon mount");part.system.location="equipment";
+  requireCraftFit(part,actor.system.design,worldPublications());
   mountOnSidecar(actor,part,payload);
   const original=actor.system.originalWeapons?.recorded?foundry.utils.deepClone(actor.system.originalWeapons):weaponPlan(actor.items.contents,{legacy:true});
   const bought=usedPart(part,weaponPurchaseQuote(part,original,actor.items.contents),payload);

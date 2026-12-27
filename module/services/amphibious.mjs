@@ -5,6 +5,7 @@ import {installedWorking} from "../rules/equipment.mjs";
 import {worldPublications} from "./publications.mjs";
 
 const enabled=actor=>worldPublications().has("compendium-2e-1990")&&amphibiousHost(actor.system.design?.body)&&installedWorking(actor.items.contents,"amphibiousMod");
+export const workingWaterHull=actor=>Boolean(actor.system.amphibious?.water&&enabled(actor));
 const pending=(system,state)=>Boolean(state?.active&&state.id&&system.amphibious?.pending===state.id);
 
 export function hullControl(actor,state) {
@@ -37,7 +38,14 @@ export async function startHullChange(actor,state,user,{owned,requireEncounter,h
 
 export async function finishHullChange(actor,state,performancePatch) {
   const saved=actor.system.amphibious;
-  if(actor.system.destroyed||actor.system.turnState?.heli?.airborne)return "";
+  if(actor.system.destroyed)return "";
+  if(actor.system.turnState?.heli?.airborne) {
+    if(!saved?.water||enabled(actor))return "";
+    // Clear the failed hull without replacing flight performance with land stats.
+    await actor.update({"system.amphibious":{water:false,pending:null,due:null}});
+    if(actor.system.amphibious?.water)throw new Error("Hull loss was not saved.");
+    return actor.name+" loses its amphibious hull in flight.";
+  }
   if(saved?.water&&!enabled(actor)) {
     await saveMode(actor,false,performancePatch);
     return actor.name+" loses amphibious handling. Check the current terrain.";
