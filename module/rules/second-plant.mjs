@@ -71,7 +71,7 @@ export function planPlantSwitch(system,items,{service=false}={}) {
   if(data(to).durability.value<1&&!(service&&!secondPlantItem(to)))throw new Error("The other power plant is destroyed.");
   if(plantDrowned(from))throw new Error("Both power plants are drowned out until the vehicle's plant dries.");
   const charge=({value=0,max=0}={})=>({value:Math.max(0,value),max:Math.max(0,max)}),old=charge(system.power),next=charge(data(to).power);
-  const side=(running,idle,power,held)=>({power,items:[{_id:idOf(running),"system.kind":"plant"},{_id:idOf(idle),"system.kind":IDLE_PLANT,"system.power.value":held.value,"system.power.max":held.max}]});
+  const side=(running,idle,power,held)=>({power,items:[{_id:idOf(running),system:{kind:"plant"}},{_id:idOf(idle),system:{kind:IDLE_PLANT,power:{...held}}}]});
   return {from,to,after:side(to,from,next,old),before:side(from,to,old,next)};
 }
 // Taking either plant out or buying one needs the vehicle's own plant running, as its records name that one.

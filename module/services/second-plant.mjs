@@ -9,7 +9,7 @@ import {plantLabel} from "./design-labels.mjs";
 const typeOf=(actor,item)=>item.system.plantType||actor.system.design.plant;
 const labelOf=(actor,item)=>plantLabel(typeOf(actor,item));
 const holds=(actor,plan)=>()=>actor.system.power.value===plan.power.value&&actor.system.power.max===plan.power.max&&
-  plan.items.every(change=>actor.items.get(change._id)?.system.kind===change["system.kind"]);
+  plan.items.every(change=>actor.items.get(change._id)?.system.kind===change.system.kind);
 const write=(actor,plan)=>()=>actor.update({"system.power.value":plan.power.value,"system.power.max":plan.power.max,items:plan.items});
 
 // `person`: whose firing action it is during an encounter; null between encounters.
