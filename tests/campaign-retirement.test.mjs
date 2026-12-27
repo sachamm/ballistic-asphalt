@@ -12,7 +12,7 @@ test("the system registers no campaign review menu and ships no review view",asy
   const entry=await text("ballistic-asphalt.mjs");
   assert.doesNotMatch(entry,/campaignReview|CampaignReview|campaign-review/);
   for(const path of ["module/sheets/campaign-review.mjs","templates/campaign-review.hbs"])assert.equal(await exists(path),false,path);
-  assert.doesNotMatch(await text("styles/ballistic-asphalt.css"),/campaign-review/);
+  assert.doesNotMatch((await Promise.all(JSON.parse(await text("system.json")).styles.map(text))).join("\n"),/campaign-review/);
 });
 
 // Retired in dependency order, each module with its tests and fixtures. Later removals extend this list.

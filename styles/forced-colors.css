@@ -1,0 +1,25 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Forced colors (Windows High Contrast). This file loads last, and its one block overrides the palette in the
+   files before it. Browsers replace author colors and drop box-shadow in this mode, so each state keeps a
+   system-color edge, outline or border style that does not depend on hue. */
+@media (forced-colors: active) {
+  .ballistic-asphalt :is(.window-content,.record-body) button { color: ButtonText; background: ButtonFace; border-color: ButtonText; }
+  .ballistic-asphalt :is(.window-content,.record-body) button:disabled { color: GrayText; border-color: GrayText; border-style: dashed; }
+  .ballistic-asphalt :is(.window-content,.record-body) :is(input,select,textarea):disabled { color: GrayText; border-color: GrayText; border-style: dashed; }
+  .ballistic-asphalt :is(.window-content,.record-body) button:focus,
+  .ballistic-asphalt :is(.window-content,.record-body) :is(button,input,select,textarea,summary,[data-focus-key]):focus-visible,
+  .ballistic-asphalt :is(.window-content,.record-body) [data-practice-status]:focus,
+  .ballistic-asphalt :is(.window-content,.record-body) .ba-banner:focus { outline: 3px solid Highlight; outline-offset: 3px; box-shadow: none; }
+  .ballistic-asphalt:where(.application,.record-sheet,#ba-practice-setup):not(.minimized) > .window-content:focus-visible { outline: 3px solid Highlight; outline-offset: -3px; box-shadow: none; }
+  .ballistic-asphalt > p.ba-error { color: CanvasText; background: Canvas; border-inline-start: 3px solid CanvasText; }
+  .ballistic-asphalt.ba-card summary:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; box-shadow: none; }
+  .ballistic-asphalt :is(.window-content,.record-body) :is(input,select,textarea)[aria-invalid="true"] { border: 3px double CanvasText; }
+  .ballistic-asphalt :is(.window-content,.record-body) [data-practice-error]:not(:empty),
+  .ballistic-asphalt :is(.window-content,.record-body) :is(p,div):is(.ba-danger,.ba-error):not(:empty),
+  .ballistic-asphalt :is(.window-content,.record-body) .ba-save-errors:not(:empty) { color: CanvasText; background: Canvas; border-inline-start: 3px solid CanvasText; padding-inline-start: 0.5rem; }
+  .ballistic-asphalt .ba-banner { color: CanvasText; background: Canvas; border: 1px solid CanvasText; border-inline-start-width: 5px; }
+  .ballistic-asphalt :is(.window-content,.record-body) :is([data-input="boardingHarness"],[data-link-member]) { background: Canvas; border-color: ButtonText; }
+  .ballistic-asphalt :is(.window-content,.record-body) :is([data-input="boardingHarness"],[data-link-member]):checked::after { border-color: CanvasText; }
+  .ballistic-asphalt :is(.window-content,.record-body) :is([data-input="boardingHarness"],[data-link-member]):disabled,
+  .ballistic-asphalt :is(.window-content,.record-body) :is([data-input="boardingHarness"],[data-link-member]):checked:disabled::after { border-color: GrayText; }
+}

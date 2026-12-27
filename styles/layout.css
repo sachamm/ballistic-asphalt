@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Reflow: no system window grows wider or taller than the viewport at high browser zoom. */
+/* :where keeps the id from out-ranking core sizing; minimized title bars keep their compact size. */
+.ballistic-asphalt:where(.application,.record-sheet,#ba-practice-setup):not(.minimized) { max-width: calc(100vw - 1rem); min-width: min(18rem, calc(100vw - 1rem)); max-height: calc(100dvh - 1rem); }
+/* A height-capped window scrolls its content instead of clipping it below the viewport. */
+.ballistic-asphalt:where(.application,.record-sheet,#ba-practice-setup):not(.minimized) > .window-content { min-height: 0; overflow-y: auto; }
+/* Narrow-container rules below measure the window's content, or a record body inside it. */
+.ballistic-asphalt :is(.window-content,.record-body) { container-type: inline-size; }
+.ballistic-asphalt .record-body { overflow-y: auto; min-width: 0; overflow-wrap: anywhere; padding: 1rem; color: var(--color-form-label, var(--color-text-primary)); }
+.ballistic-asphalt :is(.window-content,.record-body) :is(h1,h2,h3,h4,h5,h6,legend) { color: inherit; }
+.ballistic-asphalt .record-body > fieldset { border: 0; padding: 0; margin: 0; }
+.ballistic-asphalt .record-name,
+.ballistic-asphalt .record-notes { display: grid; gap: 0.4rem; margin-bottom: 1rem; }
+.ballistic-asphalt .record-name input { font-size: 1.3rem; }
+.ballistic-asphalt .record-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0.6rem; margin-bottom: 1rem; }
+.ballistic-asphalt .record-groups fieldset { min-width: 0; margin: 0; padding: 0.5rem; }
+.ballistic-asphalt .record-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(4rem, 6rem); align-items: center; gap: 0.5rem; margin: 0.3rem 0; }
+.ballistic-asphalt .record-field input { width: 100%; }
+@container (max-width: 26rem) {
+  .ballistic-asphalt .record-field { grid-template-columns: minmax(0, 1fr); }
+}
+/* At narrow widths and high zoom, read-only label/value pairs stack instead of squeezing into two columns. */
+@container (max-width: 20rem) {
+  .ballistic-asphalt :is(.window-content,.record-body) .ba-readonly-values { display: block; }
+  .ballistic-asphalt :is(.window-content,.record-body) .ba-readonly-values dd { margin: 0 0 0.5rem; }
+}

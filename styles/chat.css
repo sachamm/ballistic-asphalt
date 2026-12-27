@@ -1,0 +1,8 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Chat cards. A refusal carries its own surface and edge so it stays readable on any chat theme; long identifiers wrap. */
+.chat-message :is(.ba-result,.ba-command) { overflow-wrap: anywhere; }
+.ballistic-asphalt > p.ba-error { --ba-error-bg: #202936; --ba-error-text: #ffb4a8; --ba-error-edge: #ffb4a8; color: var(--ba-error-text); background: var(--ba-error-bg); border-inline-start: 3px solid var(--ba-error-edge); padding: 0.4rem 0.5rem; overflow-wrap: anywhere; }
+:is(.theme-light .ballistic-asphalt:where(:not(.theme-dark)),.ballistic-asphalt.theme-light) > p.ba-error { --ba-error-bg: #faf2de; --ba-error-text: #a02a21; --ba-error-edge: #a02a21; }
+/* A card's disclosure is outside any sheet window, so it carries its own target size and the same two-band focus ring. */
+.ballistic-asphalt.ba-card summary { cursor: pointer; min-height: 1.75rem; padding-block: 0.25rem; scroll-margin-block: 8px; }
+.ballistic-asphalt.ba-card summary:focus-visible { outline: 3px solid #faf2de; outline-offset: 3px; box-shadow: 0 0 0 3px #202936; }

@@ -1,0 +1,54 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+.ballistic-asphalt .ba-banner { display: grid; gap: 0.35rem; background: #202936; color: #faf2de; padding: 1rem; border-left: 5px solid #d67c28; margin-bottom: 1rem; scroll-margin-block: 4px; }
+.ballistic-asphalt .ba-kicker { color: #f0ac52; letter-spacing: 0.18em; font-size: 0.8rem; margin: 0; }
+.ballistic-asphalt .ba-panel { border: 1px solid var(--color-border-light-primary); padding: 0.8rem; margin: 0 0 1rem; border-radius: 5px; }
+.ballistic-asphalt .ba-panel h2 { font-size: 1.1rem; margin: 0 0 0.7rem; }
+.ballistic-asphalt .ba-panel summary { font-size: 1.05rem; font-weight: bold; cursor: pointer; margin-bottom: 0.7rem; }
+.ballistic-asphalt .ba-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0.7rem; align-items: end; margin-bottom: 0.7rem; }
+.ballistic-asphalt .ba-attack-field { min-width: 0; }
+.ballistic-asphalt :is(.window-content,.record-body) .ba-attack-field [data-attack-error] { color: inherit; }
+.ballistic-asphalt :is(.window-content,.record-body) [data-attack-error="injuryAmount"] { scroll-margin-block: 8px; }
+.ballistic-asphalt :is(.window-content,.record-body) :is([data-input="injuryAmount"],[data-input="personalInjuryKind"]) { min-width: 0; color: var(--ba-button-text); background: var(--ba-button-bg); border: 1px solid var(--ba-button-edge); }
+.ballistic-asphalt :is(.window-content,.record-body) [data-reload-error] { color: inherit; }
+.ballistic-asphalt :is([data-attack-error],[data-reload-error]):empty { display: none; }
+.ballistic-asphalt .ba-controls input:not([type="checkbox"]),.ballistic-asphalt .ba-controls select { width: 100%; }
+.ballistic-asphalt .ba-buttons,.ballistic-asphalt .ba-options,.ballistic-asphalt .ba-stats { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.7rem 0; }
+.ballistic-asphalt .ba-buttons button { flex: 1 1 min(100%, 9.5rem); }
+.ballistic-asphalt .ba-stats span { border: 1px solid var(--color-border-light-primary); border-radius: 4px; padding: 0.4rem; }
+.ballistic-asphalt .ba-danger,.ballistic-asphalt .ba-error { color: #e26755; font-weight: bold; }
+:is(.theme-light .ballistic-asphalt:where(:not(.theme-dark)),.ballistic-asphalt.theme-light) :is(.ba-danger,.ba-error) { color: #a02a21; }
+.ballistic-asphalt .ba-banner .ba-danger { color: #ffb4a8; }
+/* Warning paragraphs carry their own opaque surface, so their contrast does not depend on the window behind them. */
+.ballistic-asphalt :is(.window-content,.record-body) :is(p,div):is(.ba-danger,.ba-error):not(:empty,[data-attack-error]) { color: var(--ba-error-text); background: var(--ba-error-bg); border-inline-start: 3px solid var(--ba-error-edge); padding: 0.4rem 0.5rem; }
+.ballistic-asphalt .ba-readonly-notes { white-space: pre-wrap; }
+.ballistic-asphalt [data-movement-preview] { overflow-wrap: anywhere; }
+.ballistic-asphalt .ba-save-errors:not(:empty) { border: 1px solid var(--color-border-light-primary); padding: 0.8rem; margin-bottom: 1rem; }
+.ballistic-asphalt .ba-save-errors p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ballistic-asphalt .ba-save-errors button { margin-block: 0.25rem; }
+.ballistic-asphalt .ba-readonly-values { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 0.4rem; }
+.ballistic-asphalt .ba-readonly-values dd { margin: 0; }
+.ballistic-asphalt .ba-list { list-style: none; padding: 0; }
+.ballistic-asphalt .ba-list li { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding: 0.4rem 0; border-bottom: 1px solid var(--color-border-light-primary); }
+.ballistic-asphalt .ba-list li > span:first-child,.ballistic-asphalt .ba-list .ba-item { flex: 1; min-width: 0; text-align: start; }
+.ballistic-asphalt .ba-list button { width: auto; }
+.ballistic-asphalt .ba-list li:has(> .ba-kit-change) > .ba-item { flex-basis: 100%; }
+.ballistic-asphalt .ba-list li[data-equipment-link] > .ba-item { flex-basis: 100%; }
+.ballistic-asphalt .ba-link-config,.ballistic-asphalt .ba-linked-deployment,.ballistic-asphalt .ba-link-issue { flex: 1 1 100%; min-width: 0; }
+.ballistic-asphalt .ba-link-config,.ballistic-asphalt .ba-linked-deployment { display: grid; grid-template-columns: minmax(0,1fr); gap: 0.5rem; }
+.ballistic-asphalt fieldset.ba-link-config { min-inline-size: 0; }
+.ballistic-asphalt .ba-link-config legend { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.ballistic-asphalt .ba-link-config button,.ballistic-asphalt .ba-linked-deployment button { max-width: 100%; }
+.ballistic-asphalt .ba-kit-change { flex: 1 1 100%; min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); gap: 0.5rem; justify-items: start; }
+.ballistic-asphalt .ba-kit-change p { margin: 0; }
+.ballistic-asphalt .ba-kit-change button { max-width: 100%; }
+.ballistic-asphalt .record-equipment ul { list-style: none; padding: 0; }
+.ballistic-asphalt .record-equipment li { margin-bottom: 0.4rem; }
+.ballistic-asphalt .record-equipment button { width: 100%; text-align: start; }
+/* Empty live regions stay in the accessibility tree so later text is announced. */
+.ballistic-asphalt .ba-practice-setup :is([data-practice-status],[data-practice-error]):empty { margin: 0; }
+/* Terrain Region groups stack labels, controls and hints vertically so Foundry's flex .form-group never squeezes selects below 24px (#34, #590). */
+.ballistic-asphalt .ba-terrain-region .form-group:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; margin-bottom: 0.75rem; }
+.ballistic-asphalt .ba-terrain-region .form-group :is(input:not([type="checkbox"]),select) { width: 100%; min-width: 0; }
+.ballistic-asphalt .ba-terrain-region .form-group .hint { margin: 0; }
+/* Field and request errors sit on an opaque surface, so text and edge contrast is known in both themes. */
+.ballistic-asphalt :is(.window-content,.record-body) [data-practice-error]:not(:empty) { color: var(--ba-error-text); background: var(--ba-error-bg); border-inline-start: 3px solid var(--ba-error-edge); padding: 0.4rem 0.5rem; white-space: pre-wrap; }
