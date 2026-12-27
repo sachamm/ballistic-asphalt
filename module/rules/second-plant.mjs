@@ -57,11 +57,12 @@ export function plantGroups(items) {
   return {front:rear?[]:rest,rear:rear?rest:[],cargo};
 }
 
+// The idle plant, while it works: it drowns out and dries with the running one.
+const workingIdle=items=>{const idle=idlePlant(items);return idle&&data(idle).durability?.value>0&&!plantDrowned(runningPlant(items))?idle:null;};
 // The idle plant when it is set to feed the lasers and other electronics, or null.
-export function feedingPlant(items) {
-  const second=secondPlant(items),idle=idlePlant(items);
-  return second&&idle&&data(second).feedsElectronics===true&&data(idle).durability?.value>0?idle:null;
-}
+export const feedingPlant=items=>data(secondPlant(items))?.feedsElectronics===true?workingIdle(items):null;
+// The charge the vehicle would have by changing over to its idle plant.
+export const backupCharge=items=>Math.max(0,data(workingIdle(items))?.power?.value??0);
 
 // Changing over: the idle plant runs on its own charge and the other keeps what it had left. `service`: between
 // encounters, when the vehicle's own plant can be put back even destroyed, so that it can be replaced.

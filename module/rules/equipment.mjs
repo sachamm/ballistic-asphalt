@@ -7,6 +7,7 @@ import {cycleSidecarLinkAllowed} from "./cycles-trikes.mjs";
 import {vehicleFamily} from "./vehicles.mjs";
 import {plantDrowned} from "./drowning.mjs";
 import {gasEngineOf} from "./gasoline.mjs";
+import {feedingPlant} from "./second-plant.mjs";
 const itemId=item=>item?.id??item?._id;
 export const AIMING_KINDS=["aimingComputer","singleComputer","neuralAim","vehicleComputer"];
 export const LINK_KINDS=["weaponLink","smartLink"];
@@ -53,9 +54,12 @@ export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personal
 // A drowned power unit (Classic p. 24) is undamaged but gives no power, so it
 // does not count as working.
 export const installedWorking=(items,kind)=>items.some(item=>item.system.kind===kind&&item.system.location!=="cargo"&&item.system.durability.value>0&&!plantDrowned(item));
+// Whether the parts that need a working power unit have one: the running plant, or an idle one set to feed them
+// (Deluxe 1985 p. 30, second-plant.mjs).
+export const electricWorking=items=>installedWorking(items,"plant")||feedingPlant(items)!==null;
 // What powers beam weapons: the power unit, or on a combustion-engined vehicle a working beam battery (Compendium
 // 1990 p. 83; issue #28). The battery is lost with the engine (dependentDestructions).
-export const beamPowerWorking=items=>installedWorking(items,"plant")&&(!gasEngineOf(items)||installedWorking(items,"laserBattery"));
+export const beamPowerWorking=items=>electricWorking(items)&&(!gasEngineOf(items)||installedWorking(items,"laserBattery"));
 export const beamPowerRefusal=items=>gasEngineOf(items)&&installedWorking(items,"plant")?["Laser fire on a combustion-engined vehicle requires a working laser battery.","Repair or install a laser battery between encounters."]:["Laser fire requires an operational installed power unit.","Repair or install a power unit between encounters."];
 // The supplied side is the adjudicated physical body facing, not a collision role.
 export const ramplateAtContact=(items,side)=>side==="front"&&installedWorking(items.filter(item=>item.system.mount==="front"),"ramplate");
@@ -116,7 +120,7 @@ export function aimingBonus({items,crew,personId,weapon,legacy=0,automatic=false
   if(!aids.length)return legacy;
   const position=crewPosition(crew.find(member=>member.actorId===personId));
   if(!position)return 0;
-  const powered=installedWorking(items,"plant");
+  const powered=electricWorking(items);
   return Math.max(0,...aids.filter(item=>{
     const data=item.system;
     if(data.durability.value<=0||data.aimingPosition!==position||(data.requiresPlant&&!powered))return false;

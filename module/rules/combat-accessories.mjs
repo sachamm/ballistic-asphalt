@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Catalog from Hell (1992) pp. 61, 73, 76–77 and 140.
-import {installedWorking} from "./equipment.mjs";
+import {electricWorking,installedWorking} from "./equipment.mjs";
 import {crewSealView} from "./crew-seal.mjs";
 import {magazineFeeds} from "./ammunition.mjs";
 import {roundsPrice} from "./mixed-loads.mjs";
@@ -69,7 +69,7 @@ export function detectHazard(actor,{distance,hazard,linked},state) {
 }
 
 export function communicationReport(source,target,face) {
-  const powered=actor=>actor?.type==="vehicle"&&!actor.system.destroyed&&["plant","laserCodec"].every(kind=>installedWorking(actor.items,kind));
+  const powered=actor=>actor?.type==="vehicle"&&!actor.system.destroyed&&electricWorking(actor.items)&&installedWorking(actor.items,"laserCodec");
   if(!powered(source)||!powered(target)||!target.items.some(item=>active(item,"laserReceiver")&&item.system.mount===face))
     return " Laser communication unavailable.";
   return " Laser communication established on the "+face+" facing.";

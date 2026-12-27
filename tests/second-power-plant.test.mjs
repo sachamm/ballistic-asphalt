@@ -2,17 +2,17 @@
 // A second power plant (Deluxe, 1985, p. 30; issue #27). The rule was read from the page image.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,token,command,scene} from "./support/gameplay-fixture.mjs";
+import {saved,resetGameplay,driver,vehicle,token,command,phases,scene} from "./support/gameplay-fixture.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {construction,performance} from "../module/rules/construction.mjs";
 import {PLANTS} from "../module/rules/power-plants.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
-import {plantDependentLosses} from "../module/rules/equipment.mjs";
+import {aimingBonus,beamPowerWorking,electricWorking,plantDependentLosses} from "../module/rules/equipment.mjs";
 import {electronicsDrain,electronicsPower} from "../module/rules/laser-reserve.mjs";
 import {cellsRefusal} from "../module/rules/plant-boosters.mjs";
 import {serviceBlocker} from "../module/rules/service-readiness.mjs";
 import {plantPurchaseRequest} from "../module/services/purchases.mjs";
-import {planPlantSwitch,plantGroups,plantServiceRefusal} from "../module/rules/second-plant.mjs";
+import {backupCharge,planPlantSwitch,plantGroups,plantServiceRefusal} from "../module/rules/second-plant.mjs";
 import {secondPlantPanel} from "../module/services/second-plant.mjs";
 import {designFor} from "../module/services/gameplay.mjs";
 beforeEach(resetGameplay);
@@ -114,12 +114,38 @@ test("the idle plant can feed the electronics, and never the wheels",async()=>{
   await assert.rejects(command("service",car,{operation:"rechargeReserve",target:other().id}),/./,"it is not charged as a battery");
   other().system.durability.value=0;
   assert.equal(electronicsPower(car.system,car.items.contents),250,"a destroyed one feeds nothing");
-  other().system.durability.value=1;own().system.durability.value=0;car.system.power.value=0;
+  other().system.durability.value=1;own().system.durability.value=0;
   assert.equal(electronicsPower(car.system,car.items.contents),150,"it goes on when the running one is destroyed");
   // After changing over the vehicle's own plant is the one that feeds.
   own().system.durability.value=10;car.system.power.value=60;
   await command("switchPlant",car,{});
   assert.equal(electronicsPower(car.system,car.items.contents),150+60);
+});
+test("with the running plant destroyed, the electronics work only on an idle one that feeds them",async()=>{
+  const {car,own,other}=await twin(),items=()=>car.items.contents,computer={id:"c",type:"component",system:{kind:"aimingComputer",requiresPlant:true,location:"equipment",capacity:1,aimingPosition:"driver",durability:{value:1}}};
+  const bonus=()=>aimingBonus({items:[...items(),computer],crew:[{actorId:"d",role:"driver"}],personId:"d",weapon:{id:"w",system:{kind:"gun"}}}),works=()=>[electricWorking(items()),beamPowerWorking(items()),bonus()];
+  assert.deepEqual(works(),[true,true,1]);
+  car.system.power.value=90;own().system.durability.value=0;
+  assert.deepEqual(works(),[false,false,0]);
+  other().system.feedsElectronics=true;
+  assert.deepEqual(works(),[true,true,1]);
+  // The wreck's own charge is out of reach.
+  assert.deepEqual(electronicsDrain(car.system,items(),3).updates,[{_id:other().id,system:{power:{value:147}}}]);
+  assert.throws(()=>electronicsDrain(car.system,items(),151),/Insufficient/);
+  assert.throws(()=>electronicsDrain(car.system,items(),0,1),/Insufficient/,"it never drives the wheels");
+  // Both drown out together.
+  own().system.durability.value=10;own().system.drowned={wet:true,stamp:"s"};
+  assert.deepEqual([electricWorking(items()),electronicsPower(car.system,items()),backupCharge(items())],[false,90,0]);
+});
+test("a vehicle that can still change over counts as able to move and fire in the fight record",async()=>{
+  const {car,own,other}=await twin(),works=()=>saved.fight.now.vehicles.find(entry=>entry.key===car.uuid).working;
+  await command("preset",car,{preset:"laser"});
+  token(car,400,800,0);canvas.scene=scene;await command("start");await phases(1);
+  assert.equal(works(),true);
+  own().system.durability.value=0;await phases(1);
+  assert.equal(works(),true);
+  other().system.power.value=0;await phases(1);
+  assert.equal(works(),false);
 });
 test("either plant is taken out only while the vehicle's own is running",async()=>{
   const {d,car,own,other}=await twin();

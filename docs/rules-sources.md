@@ -17229,7 +17229,9 @@ weighs 200 lb more and takes 4 more spaces, all of them cargo spaces. The rules 
 - The page names no action for changing over. During an encounter it is a firing action for the driver or a gunner,
   and it is free between encounters. What the idle plant feeds is set between encounters.
 - Both plants share the power plant compartment and are hit there. One in the cargo area is hit with the cargo.
-- A part that needs a working power plant keeps working while either plant does.
+- A part that is lost with the power plant is lost only when both plants are destroyed. With the running one
+  destroyed, the electronics go on if the idle one feeds them, on its charge alone. Otherwise they wait for the change.
+- For the fight record, a vehicle that can still change over to a charged plant can move and fire its lasers.
 - Only the running plant is recharged and gives the vehicle its range. Change over to charge the other.
 - While the running plant is drowned out, the vehicle cannot change over.
 - A mechanic takes either plant out only while the vehicle's own is running, because the design names that one. Between
