@@ -421,10 +421,14 @@ export function stockDesignAllowed(entry,allowed,{ruleset=CLASSIC_RULESET}={}) {
   return true;
 }
 
-export function requireAllowedStockDesign(entry,allowed) {
+export function requireAllowedStockDesign(entry,allowed,{ruleset=CLASSIC_RULESET}={}) {
   for(const {name,source,sources} of stockDesignSources(entry)) {
     if(sources&&sources.length>1)requireAnySource(name,sources,source,allowed);
     else requireAllowedSource(name,source,allowed);
+  }
+  if(isDeluxeRuleset(ruleset)) {
+    const stats=cachedStockDesignStats(entry,DELUXE_RULESET);
+    if(!stats.valid)throw new Error(`${entry.name} is not valid under Original (Deluxe 1985): ${stats.errors.join(" ")}`);
   }
   return entry;
 }

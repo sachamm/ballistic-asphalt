@@ -814,6 +814,7 @@ function vehicleConstruction({ ruleset = CLASSIC_RULESET, lowTech = false, secon
       }
       if(AERO_KINDS.includes(part.kind)) {
         if(part.aeroMetal)errors.push("Metal armor is not available in Original (Deluxe 1985).");
+        if(!deluxeArmorTypeAllowed(part.armorType??"plastic"))errors.push(`Armor type "${part.armorType}" is not available in Original (Deluxe 1985).`);
         const aeroErr=deluxeAeroRefusal({kind:part.kind,body,suspension,oversized});
         if(aeroErr)errors.push(aeroErr);
       }

@@ -18,7 +18,8 @@ import {aerodynamicDifficulty,aimingBonus,equipmentHandling,volleyAimingBonuses}
 import {wheelguardConstruction} from "../module/rules/wheelguards.mjs";
 import {bodyPlatformCapacity,turretGunnerRefusal,vehiclePurchaseMounts} from "../module/rules/turrets.mjs";
 import {stealthRefusal} from "../module/rules/stealth.mjs";
-import {STOCK_DESIGNS,evaluateStockDesign,stockDesignAllowed,stockDesignChoices,stockDesignSources} from "../module/data/stock-designs.mjs";
+import {partPurchaseQuote,tireUnitProfile} from "../module/rules/purchases.mjs";
+import {STOCK_DESIGNS,evaluateStockDesign,requireAllowedStockDesign,stockDesignAllowed,stockDesignChoices,stockDesignSources} from "../module/data/stock-designs.mjs";
 
 const D = {ruleset: DELUXE_RULESET};
 
@@ -200,14 +201,45 @@ test("stock designs key statsCache by ruleset and verify Deluxe-legal designs in
   assert.ok(deluxeKeys.includes("tarmacPacer"), "tarmacPacer must be Deluxe-legal");
   assert.ok(deluxeChoices.length >= 11, `Expected at least 11 Deluxe-legal stock designs, got ${deluxeChoices.length}: ${deluxeKeys.join(", ")}`);
 
-  // Verify statsCache does not collide between Classic and Deluxe.
+  // Verify statsCache does not collide between Classic and Deluxe via stockDesignChoices.
+  const classicChoices = stockDesignChoices({allowed: allowedPublications({}), ruleset: CLASSIC_RULESET});
+  const classicPacer = classicChoices.find(c => c.value === "tarmacPacer");
+  const deluxePacer = deluxeChoices.find(c => c.value === "tarmacPacer");
+  assert.ok(classicPacer && deluxePacer);
+  assert.notEqual(classicPacer.label, deluxePacer.label);
   const classicStats = evaluateStockDesign(STOCK_DESIGNS.tarmacPacer, {ruleset: CLASSIC_RULESET});
   const deluxeStats = evaluateStockDesign(STOCK_DESIGNS.tarmacPacer, {ruleset: DELUXE_RULESET});
   assert.equal(deluxeStats.valid, true);
   assert.equal(deluxeStats.powerCapacity, 200);
   assert.notEqual(classicStats.powerCapacity, deluxeStats.powerCapacity);
   assert.equal(stockDesignAllowed(STOCK_DESIGNS.tarmacPacer, deluxeAllowed, D), true);
+  assert.equal(requireAllowedStockDesign(STOCK_DESIGNS.tarmacPacer, deluxeAllowed, D), STOCK_DESIGNS.tarmacPacer);
+  // Deluxe-incompatible stock design (sedan) rejected consistently by both listing and authorization.
+  const allPubs = allowedPublications({"classic-2014": true, "compendium-2e-1990": true}, D);
+  assert.equal(stockDesignAllowed(STOCK_DESIGNS.brimstoneSaloon, allPubs, D), false);
+  assert.throws(() => requireAllowedStockDesign(STOCK_DESIGNS.brimstoneSaloon, allPubs, D), /not valid under Original \(Deluxe 1985\)/);
   assert.ok(stockDesignSources(STOCK_DESIGNS.depotShuttle).some(s => s.sources?.some(src => src.publication === DELUXE_RULESET)));
   assert.equal(basePublicationFor(DELUXE_RULESET), DELUXE_RULESET);
   assert.ok(allowedFamilies(deluxeAllowed, DELUXE_RULESET).has("helicopter"));
+});
+
+test("Deluxe purchase and construction reject prohibited tire options, aero armor types, and bad personal alsoIn", () => {
+  // Car and truck tire purchases reject disallowed Deluxe flags/types.
+  assert.throws(() => tireUnitProfile({body: "midsize", tire: "resistant"}, {tire: "resistant", steelbelt: true}, D), /not available in Original \(Deluxe 1985\)/);
+  assert.throws(() => tireUnitProfile({body: "minibus", tire: "standard"}, {tire: "standard", steelbelt: true}, D), /not available in Original \(Deluxe 1985\)/);
+  assert.throws(() => tireUnitProfile({body: "minibus", tire: "plasticCore"}, {tire: "plasticCore"}, D), /not available in Original \(Deluxe 1985\)/);
+  assert.equal(tireUnitProfile({body: "minibus", tire: "solid"}, {tire: "solid"}, D).dp, 18);
+
+  // Prohibited aero armor type rejected in both construction and purchase.
+  const radarSpoiler = structuredClone(PRESETS.spoiler);
+  radarSpoiler.system.armorType = "radarproof";
+  assert.equal(construction({body: "midsize", plant: "car3", tire: "resistant", items: [radarSpoiler], ruleset: DELUXE_RULESET}).valid, false);
+  assert.throws(() => partPurchaseQuote(radarSpoiler, {design: {body: "midsize", armorType: "plastic"}, ruleset: DELUXE_RULESET}), /not available in Original \(Deluxe 1985\)/);
+
+  // Personal preset alsoIn audit rejects invalid or classic-2014 on non-Classic entries.
+  const badPersonal = structuredClone(PERSONAL_PRESETS.irGoggles);
+  badPersonal.flags["ballistic-asphalt"].alsoIn = [{publication: "classic-2014", page: 46}];
+  const audit = auditEquipmentPresets({}, {badPersonal});
+  assert.equal(audit.ok, false);
+  assert.deepEqual(audit.invalidGateEntries, ["personal:badPersonal"]);
 });

@@ -31,7 +31,8 @@ import {SLOPE_ARMOR_COST,LIGHT_FRAME_COST} from "./body-options.mjs";
 import {boostedPlantCost,cellsPlant,highOutputPlant} from "./plant-boosters.mjs";
 import {fuelTank,gasEngine,gasEngineSize,gasEngineSource,isGasEngine,isTruckEngine,TRUCK_ENGINE_NAMES} from "./gasoline.mjs";
 import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
-import {deluxeAccessoryRefusal,deluxeAeroCostWeight,deluxeAeroRefusal,deluxeArmorTypeAllowed} from "./deluxe/construction-light.mjs";
+import {deluxeAccessoryRefusal,deluxeAeroCostWeight,deluxeAeroRefusal,deluxeArmorTypeAllowed,deluxeCarTireAllowed} from "./deluxe/construction-light.mjs";
+import {deluxeTruckTire,isDeluxeTruckTire} from "./deluxe/construction-heavy.mjs";
 
 const roundCurrency=value=>Math.round(value*100)/100;
 const activePlan=plan=>plan&&plan.recorded!==false?plan:null;
@@ -104,6 +105,15 @@ export function tireUnitProfile(design,spec={},{index=null,axle=null,ruleset=CLA
   const small=axle==="rear"&&isDragster(body)?false:frontDragster?true:isSmallWheel(body,index??(axle==="front"?0:2));
   // Buses and truck cabs use truck tires (Compendium 1990 pp. 60-61): their own prices, with steel belts and fireproofing only.
   const truck=isOversizedBody(body);
+  if(isDeluxeRuleset(ruleset)) {
+    if(truck) {
+      if(!isDeluxeTruckTire(tire))throw new Error(`Truck tire "${tire}" is not available in Original (Deluxe 1985).`);
+      const truckErrs=deluxeTruckTire(tire,{steelbelt,fireproof:tireFireproof,radial,offroad,slick,snowTire}).errors;
+      if(truckErrs.length)throw new Error(truckErrs.join(" "));
+    } else if(!deluxeCarTireAllowed({tire,steelbelt,radial,offroad,slick,snowTire,tireFireproof})) {
+      throw new Error("Tire specification is not available in Original (Deluxe 1985).");
+    }
+  }
   if(truck&&(radial||offroad||slick||snowTire))throw new Error("Truck tires are not made as radial, off-road, racing or snow tires.");
   if(truck&&tire===PLASTIC_CORE&&tireFireproof)throw new Error("A plastic-core truck tire cannot be fireproofed.");
   const {cost,weight,dp}=wheelProfile({tire,steelbelt,radial,offroad,slick,snowTire,tireFireproof},small,truck,{ruleset});
