@@ -6029,7 +6029,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const trikeTopAutoTurret=trikeTopShot&&exposedTurret(target.actor.items.contents);
   const previousTurn=`${state.id}:${state.turn-1}`;
   // A miss that carries on wasn't aimed at this target, so it earns no sustained fire.
-  const sustained=passed===null&&data.lastTarget===target.uuid&&data.lastFired===previousTurn?data.sustained:0;
+  const sustainedTarget=object?.aim?object.uuid:target.uuid;
+  const sustained=passed===null&&data.lastTarget===sustainedTarget&&data.lastFired===previousTurn?data.sustained:0;
   const offFacing=!ground&&!pedestrian&&!trikeTopShot&&!partTarget?(longTarget?longAimModifier(side,longTarget.point,longTarget.size):inArc(second,first,side)?0:-2):0;
   const targetSpeed=pedestrian?footSpeed(target.actor):Math.abs((reference??target).actor.system.speed);
   const relative=ground&&!reference?0:counterTargetSpeed(
@@ -6114,7 +6115,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
     if(beaconBonus)rollModifiers.limpetBeacon=beaconBonus;
   }
   // A direct hit on a solid counter has neither an actor damage record nor the ground's +4 and scatter.
-  if(directObject)return keyed({round,type:"aimed",gunnerId:automatic?null:gunner?.id??null,object,target:object,weapon,payload,automatic,energy,shotCount,source,
+  if(directObject)return keyed({round,type:"aimed",sustained,gunnerId:automatic?null:gunner?.id??null,object,target:object,weapon,payload,automatic,energy,shotCount,source,
     first,muzzle,second,impact,range:distance,arc:true,radius,burstPoint,bystanders,obscured,hotObscured,modifiers:rollModifiers,
     ...(makesFlameSmoke(data)?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{})});
   const launch=guidance?{kind:guidance,penalty:closePenalty(distance),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:muzzle.x,y:muzzle.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorOnline(target.actor.items.contents)&&!jammerOn(target.actor,state)}:null;
@@ -6458,7 +6459,8 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
     const obstacle=object.kind==="fixedObstacle"&&damage>0?{scene:source.parent,object,damage}:null;
     const beacons=object.beacon&&damage>0?[{...object.beacon,amount:damage}]:[];
     const effect=training?"training round":lit?"target lit":!bagHit?"miss":obstacle||object.aim||beacons.length?`${damage} damage`:"no damage to the counter";
-    return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits,fields,obstacle,beacons,
+    const aimed=!automatic&&object.aim;
+    return {weapon,patch:{...spent,"system.lastTarget":aimed?object.uuid:"","system.sustained":aimed?nextSustained(shot.sustained,weapon.system):0},cost,hits,fields,obstacle,beacons,
       report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${object.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${effect}${hits.length?`; ${burstReports.join("; ")}; ${queueStatus(hits,queued)}`:""}.${shot.smoke?flameSmokeText(placed):""}`};
   }
   // A burst weapon aimed at the ground leaves nothing on the scene: its burst's hits are queued (issue #574).

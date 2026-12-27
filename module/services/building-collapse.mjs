@@ -10,7 +10,8 @@ import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {levelOf} from "./evening-out.mjs";
 import {boardInches,producedRegionId,uniformDraw} from "./debris-production.mjs";
 import {buildingSpan} from "../rules/structural-fire.mjs";
-import {levelFloor,counterElevation} from "./cloud-lines.mjs";
+import {levelFloor} from "./cloud-lines.mjs";
+import {lowestPoint} from "./climb-height.mjs";
 import {terrainRegionSources,terrainTagRecord,configureTerrainRegion} from "./terrain-regions.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
 
@@ -30,7 +31,7 @@ function insideHeight(collapse,token) {
   if(!span)return fieldReachesLevel(blastLevels(level),id);
   // Unknown levels on older scenes cannot establish a second floor.
   if(id!=null&&id!==level&&!token.parent?.levels?.get?.(id))return false;
-  const feet=Math.max(counterElevation(token),levelFloor(token.parent,id));
+  const feet=Math.max(lowestPoint(token),levelFloor(token.parent,id));
   return feet>=span.low&&feet<span.high;
 }
 

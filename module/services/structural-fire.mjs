@@ -20,7 +20,7 @@ import {lowestPoint} from "./climb-height.mjs";
 import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
 
-function sections(scene,scale,token,elevation=null,intact=false) {
+function sections(scene,scale,token,elevation=null,intact=false,legacy=null) {
   const sources=terrainRegionSources(scene,elevation===null?token:null).filter(s=>{
     if(!s.terrain?.collapseAt)return false;
     if(elevation===null){
@@ -28,7 +28,8 @@ function sections(scene,scale,token,elevation=null,intact=false) {
       return !span||z>=span.low&&z<span.high;
     }
     const region=scene.regions.get(s.id),span=collapseSpan(scene,region,s.terrain);
-    if(!span||elevation<span.low||elevation>=span.high)return false;
+    if(!span)return legacy?.has(s.id)??false;
+    if(elevation<span.low||elevation>=span.high)return false;
     const levels=region.levels;
     if(!levels?.size)return true;
     return [...levels].some(id=>regionElevationIncludes(scene.levels?.get(id)?.elevation,elevation));
@@ -49,16 +50,23 @@ const length=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 // the intact outline only to find the foot of that opening on a miss.
 export function windowBase(token,origin,target,scale,height) {
   const scene=token.parent,ray=rayTo(origin,target),range=length(origin,target);
-  const walls=intact=>sections(scene,scale,token,height,intact).filter(s=>!scene.regions.get(s.id).hidden);
+  // For walls without height data use the same source-level filter as ordinary aim.
+  const legacy=new Set(terrainRegionSources(scene,token).map(s=>s.id));
+  const walls=intact=>sections(scene,scale,token,height,intact,legacy).filter(s=>!scene.regions.get(s.id).hidden);
   const hit=firstWall(walls(true),ray,0,range);
   if(!hit||range-hit.distance>0.375||firstWall(walls(false),ray,0,range))
     throw new Error("Aim just inside a building opening for a window throw.");
   const region=scene.regions.get(hit.section.id),span=collapseSpan(scene,region,hit.section);
-  const elevation=span?.low??0;
+  const sourceLevel=levelOf(token),elevation=span?.low??levelFloor(scene,sourceLevel);
   const floors=region.levels?.size?[...region.levels]:[...(scene.levels?.keys()??[])];
-  const floor=floors.filter(id=>levelFloor(scene,id)<=elevation)
-    .sort((a,b)=>levelFloor(scene,b)-levelFloor(scene,a))[0];
-  return {point:shotPoint(ray,Math.max(0,hit.distance-1e-5)),elevation,level:floor??levelOf(token)??null};
+  function floorAt(z) {
+    if(!span)return sourceLevel;
+    const candidates=floors.filter(id=>levelFloor(scene,id)<=z&&regionElevationIncludes(scene.levels?.get(id)?.elevation,z));
+    // Prefer the current level when parallel maps have the same floor.
+    candidates.sort((a,b)=>levelFloor(scene,b)-levelFloor(scene,a)||Number(b===sourceLevel)-Number(a===sourceLevel));
+    return candidates[0]??sourceLevel;
+  }
+  return {point:shotPoint(ray,Math.max(0,hit.distance-1e-5)),elevation,level:floorAt(elevation),destinationLevel:floorAt(height)};
 }
 
 export function structureAim(source,muzzle,at,kind,scale) {
