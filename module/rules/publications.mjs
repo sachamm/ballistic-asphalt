@@ -62,6 +62,12 @@ export function requireAllowedSource(name,source,allowed) {
   const id=source.publication;
   throw new Error(`${name} comes from ${PUBLICATIONS[id]?.label??id}, which this world does not allow. The GM can allow it in the system settings.`);
 }
+// For a rule that more than one book has: any of `sources` will do. `usual` names the book when there are none.
+export function requireAnySource(name,sources,usual,allowed) {
+  const books=[...new Set((sources.length?sources:[usual]).map(source=>source.publication))];
+  if(books.some(id=>allowedSet(allowed).has(id)))return;
+  throw new Error(`${name} comes from ${books.map(id=>PUBLICATIONS[id]?.label??id).join(" or ")}, which this world does not allow. The GM can allow it in the system settings.`);
+}
 export function requireAllowedPreset(preset,allowed) {
   const withdrawn=withdrawalOf(preset);
   if(withdrawn)throw new Error(`${preset.name} is not sold: ${withdrawn}`);

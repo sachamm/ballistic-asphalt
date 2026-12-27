@@ -4,6 +4,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {armorStruck,criticalEffect,criticalHit,criticalRoll,criticalWeapon,handCriticalDamage} from "../module/rules/critical-hits.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
+import {criticalOn,sideOpen} from "../module/services/critical-hits.mjs";
 import {resetGameplay,scene,driver,vehicle,token,command} from "./support/gameplay-fixture.mjs";
 
 beforeEach(resetGameplay);
@@ -24,6 +25,9 @@ test("armor where the hit lands is ignored; with none the damage is doubled",()=
   assert.deepEqual(["front","rear","left"].map(side=>criticalEffect(armorStruck(system,[],{side}))),["ignore","ignore","double"]);
   assert.equal(criticalEffect(armorStruck(system,[],{side:"front",tire:0})),"double","a tire has no armor");
   assert.equal(armorStruck({design:{body:"cycleHeavy"},armor:{left:{value:9}}},[],{side:"left"}),0,"a cycle has no side armor");
+  const shelled={design:{body:"cycleHeavy",windShell:true,windShellArmor:1},armor:{}};
+  assert.deepEqual(["left","top","underbody"].map(side=>armorStruck(shelled,[],{side})),[3,3,3],"a closed wind shell covers these faces");
+  assert.equal(criticalEffect(armorStruck(system,[],{side:"front"},side=>side==="front")),"double","armor that protects nothing now is not armor");
   assert.deepEqual(criticalHit({amount:4},"double"),{amount:8,critical:"double"});
   assert.deepEqual(criticalHit({amount:4},"ignore"),{amount:4,ignoresArmor:true,critical:"ignore"});
   assert.deepEqual(criticalHit({amount:4},""),{amount:4});
@@ -70,6 +74,18 @@ test("in play the option is off by default, needs its book, and other rolls are 
     assert.doesNotMatch(String(await f.fire()),/critical/);
     assert.deepEqual([pending()[0].amount,pending()[0].ignoresArmor],[3,undefined]);
   }
+});
+test("armor lifted, opened or blown away counts as none for the side it left bare",()=>{
+  const state={active:true,id:"race",turn:3};
+  const racer={design:{body:"funnyCar"},doors:{shell:"open"}},car={design:{body:"midsize"}};
+  assert.deepEqual(["front","left","top"].map(side=>sideOpen(racer,[],side,state)),[true,true,false]);
+  const seat={system:{kind:"ejectionSeat",ejectionState:{spent:true}}};
+  assert.deepEqual([sideOpen(car,[seat],"top",state,{top:true}),sideOpen(car,[seat],"top",state),sideOpen(car,[],"top",state,{top:true})],[true,false,false]);
+});
+test("a gunner behind a standing mount's shield is hit as usual",async()=>{
+  const p=driver("Gunner");game.actors.push(p);
+  assert.equal(await criticalOn({actorUuid:p.uuid},{}),"double");
+  assert.equal(await criticalOn({actorUuid:p.uuid,gunshield:"mount"},{}),"");
 });
 test("in play a cycle hit from the front keeps its armor too",async()=>{
   const f=await duel({body:"cycleHeavy"});await f.fire();dice(8);

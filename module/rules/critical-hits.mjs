@@ -21,7 +21,8 @@ export const criticalWeapon=data=>data?.kind!=="grenadeLauncher"&&data?.kind!=="
 
 const points=face=>Math.max(0,face?.value??0)+Math.max(0,face?.metal??0);
 // The armor at the place this hit strikes. Null for a part with armor of its own that has its own damage rules.
-export function armorStruck(system,items,hit) {
+// `open(side)`: whether that side's armor protects nothing now (an open shell, cargo opening or hatch).
+export function armorStruck(system,items,hit,open=()=>false) {
   if(hit.tire!==undefined)return 0;
   const part=[hit.searchlight,hit.rack,hit.station,hit.carrier,hit.foil,hit.chute,hit.directItemId].find(Boolean);
   if(part)return items.find(item=>item.id===part)?.system.guardArmor?.value>0?null:0;
@@ -30,8 +31,8 @@ export function armorStruck(system,items,hit) {
   if(hit.sidecar)return points(system.sidecarArmor?.[side]);
   if(hit.bedBox)return points(system.bedBoxArmor?.[side]);
   if(hit.pod===true)return workingPodOn(items,facingSurface(side))?.system.guardArmor?.value??0;
-  if(isCycleBody(system.design.body)&&["left","right"].includes(side))return windShellClosed(system.design)?windShellDP(system.design):0;
-  return points(system.armor?.[side]);
+  if(isCycleBody(system.design.body)&&!hit.turret&&["left","right","top","underbody"].includes(side))return windShellClosed(system.design)?windShellDP(system.design):0;
+  return open(side)?0:points(system.armor?.[side]);
 }
 // What a critical hit does to a target with this much armor: "ignore" its armor, "double" the damage, or "" nothing.
 export const criticalEffect=armor=>armor===null?"":armor>0?"ignore":"double";

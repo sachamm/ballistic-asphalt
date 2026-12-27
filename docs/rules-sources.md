@@ -17173,6 +17173,8 @@ and works only while the world allows Deluxe (1985). The rules are in `module/ru
   shot aimed at a person, a cyclist too, ignores what that person wears.
 - The effect is settled when the shot is rolled, from the armor there at that moment.
 - A closed wind shell on a cycle, and a weapon pod's own armor, are the armor for a hit on that part.
+- Armor that protects nothing at that moment is no armor, so the damage is doubled: a drag racer's raised shell, an open
+  cargo side or bomb bay, and a top whose hatch an ejection seat blew out.
 - Component armor is inside the vehicle and still counts. Decoys, shrouds and hubs are not armor of the tire.
 - A radar coat and a wind shell are passed by. They are not harmed.
 - "Half damage" is rounded down, as elsewhere.

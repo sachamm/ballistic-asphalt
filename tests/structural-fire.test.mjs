@@ -155,6 +155,7 @@ for(const tripod of [false,true])for(const aim of ["building","lamppost","openin
   else if(aim==="lamppost")assert.ok(terrain(r).dp<8,report);
   else assert.equal(terrain(r).breaches.length,1,report);
   if(aim==="opening")assert.ok(saved.pending.length,report);
+  else if(tripod&&aim!=="miss")assert.match(report,/[1-9]\d* damage to the structure/);
 });
 
 test("a throw from street level can enter a raised window",async()=>{

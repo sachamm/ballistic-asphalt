@@ -49,7 +49,7 @@ import {counterCollisionGeometry,selectCollision,findContact,recordContact,prune
 import { finite, choice } from "../rules/validation.mjs";
 import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
 import { DEFAULT_PRACTICE_DESIGN, STOCK_DESIGNS, bodyDisplayName, requireAllowedStockDesign, stockDesignActorData, stockDesignItems } from "../data/stock-designs.mjs";
-import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
+import {requireAllowedPreset,requireAllowedSource,requireAnySource} from "../rules/publications.mjs";
 import {registerRamConcussion,rollRamConcussion,applyRamConcussion} from "./ram-concussion.mjs";
 import {registerLowTechCampaign,lowTechCampaignOn,configureLowTechMount,rotateRingMount} from "./low-tech-campaign.mjs";
 import {articulatedMountModifier,lowTechBodySkin,lowTechPassThrough,lowTechInteriorBurstCrew,mountedOnLowTechMount,ringMountBlocksOtherVehicular} from "../rules/low-tech-campaign.mjs";
@@ -88,7 +88,7 @@ import {collisionPlanText,collisionOverlay,ramFormula} from "../rules/collision-
 import {burningTires,firesOut,settledTires,tireFireChanges,tireFireTurn,tiresAfterFire,tiresToCheck,vehicleAlight} from "../rules/tire-fire.mjs";
 import {interiorGroups} from "../rules/interior-layout.mjs";
 import {vehicleFamily,drivingAbility,vehicleArc,salvoArcs,wheelPositions,isRacingBody,RACING_SOURCE,counterSize} from "../rules/vehicles.mjs";
-import {dragsterEnginePosition,isDragster,isFunnyCar,shellArmorExposed} from "../rules/drag-racing.mjs";
+import {dragsterEnginePosition,isDragster,isFunnyCar} from "../rules/drag-racing.mjs";
 import {CAR_TRAILER_SOURCE,TRAILER_HITCHES,isCarTrailer,isFlatbedTrailer,trailerTongueDP} from "../rules/car-trailers.mjs";
 import {BIG_RIG_SOURCE,SEMI_FLATBED_SPILL_DIFFICULTY,isBigRigBody,isFullTrailer,isSemiFlatbed,isSemiTrailer,isTractorBody} from "../rules/big-rigs.mjs";
 import {TOWING_REVERSE_LIMIT,towingBrakingConsequence,towingCollisionWeight,trailerTireLoss} from "../rules/trailer-movement.mjs";
@@ -175,7 +175,7 @@ import {isWaterBody,isBoatHull,isWatercraftFrame} from "../rules/boats.mjs";
 import {DECOY_KIND,launchDecoy} from "../rules/torpedo-decoy.mjs";
 import {HOVER_ACTIONS,hoverAction,hoverEndTurn,preserveHoverState,hoverAccelerationRefusal,hoverManeuverModifier,hoverHandlingPenalty} from "./hovercraft.mjs";
 import {isHoverBody} from "../rules/hovercraft.mjs";
-import {HELICOPTER_ACTIONS,isAirCapable,helicopterAction,heliEndTurn,preserveHelicopterState,heliSpeedRefusal,heliRecomputeClimbForSpeed,heliHandlingBonus,heliManeuverModifier,heliHazardReduction,heliEffectiveTopSpeed,heliEffectivePerformance,heliBombBayOpen,heliRetractedWheelRefusal,heliResolveHazard,heliResolveManeuver,heliForcedCrash} from "./helicopters.mjs";
+import {HELICOPTER_ACTIONS,isAirCapable,helicopterAction,heliEndTurn,preserveHelicopterState,heliSpeedRefusal,heliRecomputeClimbForSpeed,heliHandlingBonus,heliManeuverModifier,heliHazardReduction,heliEffectiveTopSpeed,heliEffectivePerformance,heliRetractedWheelRefusal,heliResolveHazard,heliResolveManeuver,heliForcedCrash} from "./helicopters.mjs";
 import {isHelicopterBody,helicopterClimbDeduction,helicopterDecelerateCheck} from "../rules/helicopters.mjs";
 import {ejectPods,placeLostPod} from "./pod-ejection.mjs";
 import {targetRack,damageRack,loadRack} from "./cargo-racks.mjs";
@@ -194,7 +194,7 @@ import {damageFakeTurret} from "./fake-turret.mjs";
 import {configurePintle,pintleHit} from "./pintle.mjs";
 import {operateSunroof} from "./sunroof.mjs";
 import {moveCargoDoor} from "./cargo-door.mjs";
-import {escapeTargetModifier,topArmorLostToEjection} from "../rules/escape-gear.mjs";
+import {escapeTargetModifier} from "../rules/escape-gear.mjs";
 import {configureEjectionSeat,fireEjectionSeat,finishEjectionSeats,advanceEscapeFlights,clearEncounterEscapeState,launchHangGlider,maneuverHangGlider,gliderTurbulence} from "./escape-gear.mjs";
 import {targetPanel,deployPanels} from "./solar-panel.mjs";
 import {scatteredVolatile} from "../rules/ammo-box.mjs";
@@ -271,8 +271,8 @@ import {WIND_SHELL_SOURCE} from "../rules/wind-shell.mjs";
 import {finishWindShell,interceptWindShell,slowAfterShellLoss} from "./wind-shell.mjs";
 import {interceptCoat} from "./radar-coat.mjs";
 import {emptyMagazine} from "../rules/rocket-magazine.mjs";
-import {criticalText} from "../rules/critical-hits.mjs";
-import {isCritical,registerCriticalHits,withCritical} from "./critical-hits.mjs";
+import {criticalText,handCriticalDamage} from "../rules/critical-hits.mjs";
+import {isCritical,registerCriticalHits,sideOpen,withCritical} from "./critical-hits.mjs";
 import {coatOn,workingCoats} from "../rules/radar-hiding.mjs";
 import {RADAR_PROOF_SOURCE,radarProofType} from "../rules/armor-types.mjs";
 import {damageSidecar,sidecarAttached,damageCycleWeaponHit,rollCycleSide,targetRider,jettisonSidecarAction,cycleBladePassAction} from "./cycles-trikes.mjs";
@@ -2593,7 +2593,7 @@ function hitInputs(actor,hit,state) {
   const cargoOpen=cargoSideOpen(installed,data.design.body,side,state);
   // A critical hit goes past the first armor it meets: the pod's when the pod was aimed at, otherwise this side's.
   const critical=hit.ignoresArmor===true&&!pod;
-  const bypassed=[side,opposite].filter(f=>critical&&f===side||shellArmorExposed(data.design.body,data.doors,f)||cargoSideOpen(installed,data.design.body,f,state)||(f==="underbody"&&heliBombBayOpen(data))||(f===side&&!hit.turret&&facingSurface(f)==="top"&&topArmorLostToEjection(installed)));
+  const bypassed=[side,opposite].filter(f=>critical&&f===side||sideOpen(data,installed,f,state,{top:f===side&&!hit.turret}));
   const face=f=>bypassed.includes(f)?{plastic:0,metal:0,metalMax:0}:{plastic:data.armor[f].value,metal:data.armor[f].metal,metalMax:data.armor[f].metalMax};
   const turret=sideMount?installed.filter(item=>item.type==="weapon"&&item.system.sponson&&item.system.mount===side).map(component):reached.flatMap(weapons);
   // Top and underbody hits normally see just the turret above the interior.
@@ -3293,7 +3293,7 @@ async function buildVehicle(actor,state) {
   for(const [key,name] of Object.entries({...BOOSTER_NAMES,extraCells:EXTRA_CELLS_NAME}))if(!actor.system.initialized&&actor.system.design[key])requireAllowedSource(name,PLANT_BOOSTER_SOURCE,worldPublications());
   // High-output cells are from the 2036 Catalog Update (p. 22).
   if(!actor.system.initialized&&actor.system.design.highOutputCells){requireAllowedSource(HIGH_OUTPUT_NAME,HIGH_OUTPUT_SOURCE,worldPublications());if(isGasEngine(actor.system.design.plant))throw new Error(HIGH_OUTPUT_FAMILY);}
-  if(!actor.system.initialized&&Number(actor.system.design.luxuryPassengers??0)>0&&!luxurySeatSources(actor.system.design.body).some(source=>worldPublications().has(source.publication)))requireAllowedSource("Luxury bus seating",TRUCK_STOP_SOURCE,worldPublications());
+  if(!actor.system.initialized&&Number(actor.system.design.luxuryPassengers??0)>0)requireAnySource("Luxury bus seating",luxurySeatSources(actor.system.design.body),TRUCK_STOP_SOURCE,worldPublications());
   const original=originalConstruction(actor.system.design,actor.system.originalConstruction,actor.system.initialized||actor.items.some(item=>item.system.kind==="plant"));
   // A built vehicle keeps its power unit type unless a paid purchase changes it.
   const installedPlant=actor.system.initialized?installedPlantType(actor.system.design,actor.system.installedPlant):actor.system.design.plant;
@@ -6516,7 +6516,9 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false,
     if(shot.object||shot.opening&&amount<=0)damage+=amount;
     else {
       const plainHit={actorUuid:targetActor,weapon:true,...(data.personal?{handWeapon:true,antiVehicle:data.vehicleEffect==="full"||data.vehicleEffect==="half"}:{}),...(soft?{softOnly:true}:{}),...(pedestrian&&!roofPerson(payload.targetType)&&hitFromFront(tokenPose(shot.target).pose,tokenPose(source).pose)?{fromFront:true}:{}),...contact(attack.pod==="pod"),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),...(data.napalm?{napalm:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading};
-      const hit=critical?await withCritical(plainHit,rider?game.actors.get(rider.id??rider)??null:null):plainHit;
+      const hit=critical?await withCritical(plainHit,state,rider?game.actors.get(rider.id??rider)??null:null):plainHit;
+      // A person's weapon fired from a vehicle follows the hand weapons' rule against another vehicle's body.
+      if(hit.critical&&data.personal&&!pedestrian&&!rider&&tire===undefined)hit.amount=handCriticalDamage({rolled:rolledAmount,effect:hit.critical,vehicleEffect:data.vehicleEffect??"none"});
       if(hit.critical)attack.critical=hit.critical;
       damage+=hit.amount;hits.push(hit);
     }

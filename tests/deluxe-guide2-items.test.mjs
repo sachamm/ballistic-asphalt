@@ -12,7 +12,7 @@ import {partPurchaseQuote} from "../module/rules/purchases.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {tireChainsFitted} from "../module/rules/tire-chains.mjs";
 import {luxurySeatSources} from "../module/rules/truck-stop.mjs";
-import {bodyFreezerPanel} from "../module/services/body-freezer.mjs";
+import {bodyFreezerPanel,freezeBody} from "../module/services/body-freezer.mjs";
 import {designFor} from "../module/services/gameplay.mjs";
 beforeEach(resetGameplay);
 
@@ -46,7 +46,7 @@ test("a minibus takes luxury seats from either book, a longer bus only from Truc
     const d=driver("Bus driver"),bus=vehicle("Bus",d);Object.assign(bus.system.design,{body,plant:"truckMedium",tire:"standard",wheels:10,luxuryPassengers:2});
     game.actors.push(d,bus);allow(...books);await command("build",bus);return bus;
   };
-  await assert.rejects(build("minibus"),/Truck Stop \(1983\)/);
+  await assert.rejects(build("minibus"),/Truck Stop \(1983\) or .*Deluxe/);
   await assert.rejects(build("bus30","deluxe-1985"),/Truck Stop \(1983\)/);
   const bus=await build("minibus","deluxe-1985"),seats=designFor(bus);
   bus.system.design.luxuryPassengers=0;const bare=designFor(bus);
@@ -78,6 +78,13 @@ test("a body leaves its seat for the unit, keeps its 150 lb, and comes out again
   await assert.rejects(command("crew",car,{person:dead.id,role:"passenger"}),/Take it out first/);
   await command("thawBody",car,{itemId:unit.id});
   assert.deepEqual([unit.system.assignedCrew,designFor(car).weight],["",before-150]);
+});
+test("a trailer with no maximum load of its own still takes a body",async()=>{
+  const {dead,car,unit}=await hearse();car.system.crew.pop();
+  const limits={weight:5000,maxLoad:0},put=()=>freezeBody(car,{itemId:unit.id,person:dead.id},{active:false},game.user,{designFor:()=>limits});
+  limits.maxLoad=5100;await assert.rejects(put(),/maximum load/);
+  limits.maxLoad=0;await put();
+  assert.equal(unit.system.assignedCrew,dead.id);
 });
 test("the unit refuses the living, a body another vehicle has, and a wrecked unit",async()=>{
   const {d,dead,car,unit}=await hearse(),other=driver("Other"),rival=vehicle("Rival",other);game.actors.push(other,rival);

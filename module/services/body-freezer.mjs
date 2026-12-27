@@ -20,7 +20,8 @@ export async function freezeBody(actor,payload,state,user,{designFor}) {
   if(!person||person.type!=="driver"||!person.testUserPermission(user,"OBSERVER"))throw new Error("Choose an accessible driver record.");
   const {unit,update}=planFreezeBody(actor.items.contents,person,{itemId:payload.itemId,holder:holderOf(actor,person.id)});
   const seated=aboard(actor,person.id),stats=designFor(actor);
-  if(!seated&&stats.weight+BODY_WEIGHT>stats.maxLoad)throw new Error(`The body would take the vehicle over its maximum load (${stats.weight+BODY_WEIGHT} lb > ${stats.maxLoad} lb).`);
+  // A trailer has no maximum load of its own.
+  if(!seated&&stats.maxLoad>0&&stats.weight+BODY_WEIGHT>stats.maxLoad)throw new Error(`The body would take the vehicle over its maximum load (${stats.weight+BODY_WEIGHT} lb > ${stats.maxLoad} lb).`);
   // The seat is given up in the same write.
   const changes={items:[update],...(seated?{"system.crew":actor.system.crew.filter(member=>member.actorId!==person.id).map(member=>({...member.toObject?.()??member}))}:{}),...(actor.system.sidecar?.passengerId===person.id?{"system.sidecar.passengerId":""}:{})};
   const {saved,error}=await confirmedWrite(()=>actor.update(changes),()=>frozenBody(actor.items.get(unit.id))===person.id&&!aboard(actor,person.id));

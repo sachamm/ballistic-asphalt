@@ -601,7 +601,8 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       const reach = softOnly(data) ? softReach({pedestrian: Boolean(person || roofTarget), tire: tire !== undefined, cycle: !person && isCycleBody(target.actor.system.design?.body ?? ""), sidecar: hitSidecar, part: part === "turret" || part === "pintle"}) : "all";
       if (reach === "none") {damageRolls.push(`${formula} [${damage.dice.join(", ")}] = ${damage.total}: ${SOFT_NOTHING}`); continue;}
       damageRolls.push(`${formula} [${damage.dice.join(", ")}] = ${damage.total}`);
-      if (!object && amount > 0) {
+      if (object) totalDamage += amount;
+      else if (amount > 0) {
         const plainHit = {
           actorUuid: roofTarget ?? target.actor.uuid, ...mountHit,
           weapon: true,
@@ -629,7 +630,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
           travelHeading
         };
         const critical = (person || roofTarget || tire !== undefined || !softOnly(data)) && isCritical(attack, data);
-        const hit = critical ? await withCritical(plainHit, rider ? game.actors.get(rider) ?? null : null) : plainHit;
+        const hit = critical ? await withCritical(plainHit, state, rider ? game.actors.get(rider) ?? null : null) : plainHit;
         if (hit.critical) damageRolls.push(criticalText(hit.critical));
         totalDamage += hit.amount;
         hits.push(hit);
