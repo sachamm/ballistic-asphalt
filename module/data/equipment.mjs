@@ -361,7 +361,7 @@ for(const key of ["radarMissile","wireMissile","plantShortRocket","variablePod"]
 PRESETS.antiTheft = {name:"Anti-theft system",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:87}}},system:{kind:"antiTheft",cost:1000,weight:0,spaces:0,linkMembers:[],antiTheftArmed:false,durability:{value:1,max:1}}};
 PRESETS.laserWeb = {name:"Laser response sensor",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:86}}},system:{kind:"laserWeb",cost:100,weight:0,spaces:0,mount:"front",linkMembers:[],durability:{value:1,max:1}}};
 PRESETS.radarJammer = {name:"Radar jammer",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"radarJammer",cost:3000,weight:0,spaces:0,requiresPlant:true,durability:{value:1,max:1}}};
-PRESETS.radioBlocker = {name:"Radio and radar blocker",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:87},military:true}},system:{kind:"radioBlocker",cost:5000,weight:200,spaces:2,durability:{value:1,max:1}}};
+PRESETS.radioBlocker = {name:"Radio and radar blocker",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:87},military:true}},system:{kind:"radioBlocker",cost:5000,weight:200,spaces:2,requiresPlant:true,durability:{value:1,max:1}}};
 // Paint-proof windshield (p. 90): a paint cloud does nothing to the vehicle (module/rules/paint-proofing.mjs).
 // Compendium (1990), p. 86. The visible port belongs to a fitting with no firing mechanism.
 PRESETS.fakeTurret = {name:"Fake turret",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:83}}},system:{kind:"fakeTurret",mount:"turret",cost:250,weight:50,spaces:0,durability:{value:1,max:1}}};

@@ -3147,9 +3147,9 @@ function guidedView(actor,state) {
     const target=foundry.utils.fromUuidSync(missile.target);
     return {name:missile.name,target:target?.name||target?.actor?.name||"a counter that is gone",x:Number(missile.pose.x.toFixed(2)),y:Number(missile.pose.y.toFixed(2)),left:MISSILE_PHASES-missile.flown};
   });
-  const device=({meter,running})=>{
+  const device=({meter,running,drain})=>{
     const use=actor.system.turnState?.[meter];
-    return {on:running(actor,state),powered:jammerPowered(actor),seconds:(use?.encounter===state.id?use.phases??0:0)/5};
+    return {on:running(actor,state),powered:jammerPowered(actor,{drain}),seconds:(use?.encounter===state.id?use.phases??0:0)/5};
   };
   const blocker=deviceFitted(actor.items.contents,BLOCKER_KIND);
   if(!fitted&&!blocker&&!missiles.length)return null;

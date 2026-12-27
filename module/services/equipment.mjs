@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {afloat} from "../rules/amphibious.mjs";
 import {readEncounter} from "./encounter-store.mjs";
+import {radioBlocked} from "./radio-blocker.mjs";
+import {ownRadarJammed} from "../rules/vehicle-sensors.mjs";
 import {pilotDriving,pilotPenalty} from "../rules/autopilot.mjs";
 import {fittedFeed,sharedLosses} from "../rules/shared-magazine.mjs";
 import {atadSensors} from "../rules/automatic-targeting.mjs";
@@ -42,10 +44,10 @@ export function handlingEquipmentFields(actor,items,options) {
   // Like an untrained driver's penalty, keep this separate from the car's built class.
   const prior=actor.system.turnState?.driverPenalty??0;
   // A workshop refresh may still see the last encounter's switch. A projected
-  // switch update supplies its own jamming state before the vehicle write.
-  if(!options&&actor.system.autopilot?.engaged&&(actor.system.turnState?.jammer?.on||actor.system.turnState?.radioBlocker?.on)) {
-    const state=readEncounter();
-    options={encounterId:state.active?state.id:null};
+  // switch update supplies its own jamming state before the vehicle write. Another vehicle's radio blocker jams too.
+  if(!options&&actor.system.autopilot?.engaged) {
+    const state=readEncounter(),encounterId=state.active?state.id:null;
+    options={encounterId,jamming:ownRadarJammed(actor.system,items,encounterId)||radioBlocked(actor,state)};
   }
   const penalty=actor.system.autopilot?.engaged?(pilotDriving(actor.system,items,options)?pilotPenalty(items):0):prior;
   const landChange=bonus-(actor.system.equipmentHandling??0)+tireCondition(tires,{family,activeSuspension:actor.system.activeSuspension??false}).penalty-tireCondition(tires,{family,activeSuspension:active}).penalty;

@@ -199,7 +199,7 @@ import {targetCarrier,damageCarrier,configureCarrier} from "./car-top-carrier.mj
 import {insideCargo,cargoSpacesOf} from "../rules/cargo-racks.mjs";
 import {incomingFire,respondingGunners} from "../rules/gunner-response.mjs";
 import {connectRadar,scanRadar,radarHiding,radarSearch,settleRadarContacts} from "./radar.mjs";
-import {RADIO_BLOCKED,blockedAt,counterBlocked} from "./radio-blocker.mjs";
+import {RADIO_BLOCKED,blockedAt,blockedOn,counterBlocked} from "./radio-blocker.mjs";
 import {BLOCKER_CONTROL_MILES} from "../rules/radio-blocker.mjs";
 import {contactKey as radarContactKey,recordContact as recordRadarContact} from "../rules/radar-hiding.mjs";
 import {detectorOnline,radarResponses} from "../rules/radar.mjs";
@@ -209,7 +209,7 @@ import {computerGunners,gunnerOrder,gunnerWeapons,gunnerFireRefusal,orderEnd,sha
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {guidedMissile,closePenalty,missileModifiers,missileStep,missileSpent,firerMoved,radarBearing,jammerBlocks,RADAR_GUIDED,WIRE_GUIDED,MISSILE_SPEED} from "../rules/guided-missiles.mjs";
 import {overworkChange,strainAtTurnEnd,plantBlast} from "./plant-overspeed.mjs";
-import {switchJammer,jammerOn,radarDown,settleJammer,SWITCHED_DEVICES} from "./radar-jammer.mjs";
+import {switchJammer,jammerOn,radarDown,refreshPilots,settleJammer,SWITCHED_DEVICES} from "./radar-jammer.mjs";
 import {burstCloud} from "../rules/distance-rockets.mjs";
 import {chaffModifier} from "../rules/chaff.mjs";
 import {idleTimer,programTimer,timerDue,timerText,timerExpenditure} from "../rules/weapon-timer.mjs";
@@ -3960,6 +3960,7 @@ async function advancePhase(user,payload) {
       summaries.push(actor.name+(device===SWITCHED_DEVICES.radarJammer?": check jammer use with the GM before continuing.":`: check ${device.label} use with the GM before continuing.`));
     }
   }
+  await refreshPilots(state);
   if(watched.length) {
     await answerLosses(watched,state,summaries);
     watched=watchLosses(state);
@@ -6823,8 +6824,8 @@ async function detonateMines(actor,payload,state,user,radio=null) {
   const source=radio?.source??await tokenFor(actor,payload.tokenUuid,user),scene=source.parent,{scale}=tokenPose(source);
   const zone=roadZones(scene,scale,state).find(entry=>entry.drawing.id===payload.fieldId);
   if(!zone||!MINE_KINDS.includes(zone.data.kind))throw new Error("Choose a mine field on this scene.");
-  if(blockedAt(state,scene,zone.pose))throw new Error(RADIO_BLOCKED);
   if(!["remote","dual"].includes(zone.data.trigger)||zone.data.layer!==actor.uuid)throw new Error("Only the vehicle that laid remote-controlled mines can set them off.");
+  if(blockedAt(state,scene,zone.pose))throw new Error(RADIO_BLOCKED);
   const key=mineFieldKey(scene,zone.drawing);
   // The drawing's flags alone are not trusted: the field must match a deployment recorded in this encounter.
   if(!(state.remoteMines??[]).some(entry=>matchesRemoteDeployment(entry,{key,layer:actor.uuid,kind:zone.data.kind,trigger:zone.data.trigger})))throw new Error("These mines have no remote-control deployment recorded in this encounter for this vehicle.");
@@ -7511,6 +7512,9 @@ async function missileFlight(state,afterSave=[]) {
     // field, once a missile; on a 1 or 2 it hits those mines and bursts there.
     if(missile.kind===RADAR_GUIDED) {
       const stretchEnd=step.arrived?shot.second:{x:step.x,y:step.y};
+      // Flying on into a blocker's mile, it goes out of control where it enters.
+      const entered=blockedOn(state,source.parent,missile.pose,stretchEnd,BLOCKER_CONTROL_MILES);
+      if(entered){missile.pose=entered;await lost("goes out of control near a radio blocker");continue;}
       let drawn=null;
       for(const beacon of beaconsOnPath(source.parent,missile.pose,stretchEnd,state,levelOf(source)).filter(entry=>!(missile.beacons??[]).includes(entry.key))) {
         missile.beacons=[...(missile.beacons??[]),beacon.key];

@@ -16923,9 +16923,9 @@ missiles and vehicles driven by radio are out of control. Its own vehicle is not
 `module/rules/radio-blocker.mjs`; the pages were read from their images.
 
 **Decisions.** *Decided December 26, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
-- It is switched, powered and shut down exactly as the radar jammer is.
+- It is switched, powered and shut down exactly as the radar jammer is, but needs two power units left.
 - Three miles is 1,056 inches, so in play it reaches the whole scene. Its reach is measured between counters.
-- A radar-guided missile within a mile comes down where it is, as one that has lost its sight does. None can be
+- A radar-guided missile within a mile, or one that flies into it, comes down there, as one that has lost its sight does. None can be
   launched there.
 - A vehicle driven by radio has no driver while a blocker is within a mile of it. Its operator has it back when the
   blocker goes off or falls behind.

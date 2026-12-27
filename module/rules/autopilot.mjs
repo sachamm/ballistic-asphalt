@@ -30,7 +30,7 @@ export function autopilotRefusal(system,items,{encounterId,jamming=ownRadarJamme
   if(!parts.some(navigator)||!has("mapCard"))return "Connect a working navigation computer with a local or regional map card.";
   const sensors=vehicleSensors(parts,{jamming});
   if(!sensors.infrared&&!sensors.radar)return jamming
-    ?"The onboard jammer blocks radar. Switch it off or use a working infrared sight."
+    ?"A radar jammer or radio blocker stops the radar. Switch off the vehicle's own, or use a working infrared sight."
     :"The autopilot needs radar or an infrared sight.";
   return "";
 }

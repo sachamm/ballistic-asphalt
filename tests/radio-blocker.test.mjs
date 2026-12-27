@@ -123,3 +123,52 @@ test("a remotely driven car cannot be steered while a blocker is within a mile o
   await command("next");
   await assert.rejects(command("move",car,{kind:"bend",angle:15,distance:1}),/driverless/);
 });
+
+test("it needs two power units: with fewer it does not switch on, and it shuts down with no draw it cannot pay",async()=>{
+  const f=await field(20),[car]=f.cars;
+  car.system.power.value=1;
+  await assert.rejects(f.on(),/needs power/);
+  car.system.power.value=3;
+  await f.on();
+  car.system.turnState.radioBlockerUse={encounter:encounter().id,through:-1,phases:299};
+  assert.match(String(await phases(1)),/used 2 power units.*shut down without a working supply/s);
+  assert.deepEqual([car.system.power.value,car.system.turnState.radioBlocker],[1,null]);
+  assert.equal(blockerOn(car,encounter()),false);
+});
+
+test("a radar-guided missile that flies into the blocker's mile goes out of control where it enters",async()=>{
+  const f=await field(MILE-20,{far:["radarMissile"]}),[blocker,near,far]=f.cars,missile=far.items.contents.find(item=>item.system.missileGuidance==="radar");
+  // The launcher stands thirty inches beyond the target, outside the mile; the target is inside it.
+  f.tokens[2].y=(MILE+10)*100;
+  await f.on();
+  const before=near.system.armor.rear.value,reports=[];
+  reports.push(String(await command("attack",far,{itemId:missile.id,tokenUuid:f.tokens[2].uuid,targetUuid:f.tokens[1].uuid,person:f.people[2].id,side:"rear"})));
+  assert.match(reports[0],/the missile is away/);
+  for(let i=0;i<10&&encounter().missiles.length;i++)reports.push(String(await phases(1)));
+  assert.match(reports.at(-1),/goes out of control near a radio blocker/);
+  assert.equal(near.system.armor.rear.value,before);
+  assert.equal(blockerOn(blocker,encounter()),true);
+  // From the front of the blocker's middle the mile ends at that many inches; it fell no more than a quarter inch in.
+  const y=Number(reports.at(-1).match(/comes down at \([\d.]+, ([\d.]+)\)/)[1]);
+  assert.ok(y>MILE-1&&y<=MILE+1,`${y}`);
+});
+
+test("another vehicle's blocker stops an autopilot that steers by radar, and its handling follows",async()=>{
+  const f=await field(20,{near:["navigationUnit","mapCard","autopilot","radar","radarJammer"]}),[,car]=f.cars;
+  await command("end");
+  await command("programAutopilot",car,{route:"Mill Road to the docks",cruise:40,turning:15,passing:55,positionFix:true});
+  await command("start");
+  const driving=car.system.turnState.driverPenalty,base=car.system.handlingClass+driving;
+  assert.ok(driving>0);
+  await f.on();
+  assert.deepEqual([car.system.turnState.driverPenalty,car.system.handlingClass],[0,base],"no computer drives it");
+  // Its own jammer going off changes nothing while the blocker reaches it.
+  await command("switchJammer",car,{person:f.people[1].id,on:true});
+  await phases(5);
+  await command("switchJammer",car,{person:f.people[1].id,on:false});
+  assert.equal(car.system.handlingClass,base);
+  // Out of reach, the next phase end gives it back.
+  f.tokens[0].y=-4*MILE*100;
+  await phases(1);
+  assert.deepEqual([car.system.turnState.driverPenalty,car.system.handlingClass],[driving,base-driving]);
+});

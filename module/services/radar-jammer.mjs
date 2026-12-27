@@ -3,16 +3,17 @@ import {electronicsPower,electronicsDrain,drainPatch,reserveSaved} from "../rule
 // The radar jammer in play (issue #27; Compendium 1990 p. 90). Switching it on or off is a firing action with no
 // dice: the firing action is recorded with a read-back, then the jammer's record is one update of the vehicle, read
 // back. If that update does not land, the firing action is given back.
-import {handlingEquipmentFields,operationalItems} from "./equipment.mjs";
+import {handlingEquipmentFields,operationalItems,refreshHandlingEquipment} from "./equipment.mjs";
 import {deviceRunning} from "../rules/vehicle-sensors.mjs";
 import {BLOCKER_DRAIN,BLOCKER_KIND} from "../rules/radio-blocker.mjs";
-import {blockerOn,radioBlocked} from "./radio-blocker.mjs";
+import {blockedByOthers,blockerOn,radioBlocked} from "./radio-blocker.mjs";
+import {failureText,gmNotice} from "./gm-notice.mjs";
 import {beamPowerWorking} from "../rules/equipment.mjs";
 import {JAMMER_KIND,deviceFitted,jammerTick,jammerRecordOn,jammerRefusal} from "../rules/guided-missiles.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 
-// A gas engine supplies the jammer through a laser battery (p. 83).
-export const jammerPowered=actor=>!actor.system.destroyed&&electronicsPower(actor.system,actor.items.contents)>=1&&beamPowerWorking(actor.items.contents);
+// A gas engine supplies the jammer through a laser battery (p. 83). `drain`: the power units of its next minute.
+export const jammerPowered=(actor,{drain=1}={})=>!actor.system.destroyed&&electronicsPower(actor.system,actor.items.contents)>=drain&&beamPowerWorking(actor.items.contents);
 export const jammerOn=(actor,state)=>Boolean(actor?.type==="vehicle"&&state?.id&&deviceRunning(actor.system,actor.items.contents,state.id,{record:"jammer",kind:JAMMER_KIND}));
 // Whether a vehicle's own radar and radar sensors are out: its jammer is on, or a radio blocker reaches it.
 export const radarDown=(actor,state)=>jammerOn(actor,state)||actor?.type==="vehicle"&&radioBlocked(actor,state);
@@ -25,11 +26,21 @@ export const SWITCHED_DEVICES=Object.freeze({
 });
 
 const sentence=text=>text[0].toUpperCase()+text.slice(1);
-// Whether the vehicle's other device keeps its radar out as this one goes off.
-const otherRunning=(actor,state,device)=>Object.values(SWITCHED_DEVICES).some(other=>other!==device&&other.running(actor,state));
+// Whether the vehicle's other device, or another vehicle's blocker, keeps its radar out as this one goes off.
+const otherRunning=(actor,state,device)=>Object.values(SWITCHED_DEVICES).some(other=>other!==device&&other.running(actor,state))||blockedByOthers(actor,state);
 // Change handling in the same update as the switch, including automatic shutoff.
 function pilotFields(actor,jamming) {
   return actor.system.autopilot?.engaged?handlingEquipmentFields(actor,operationalItems(actor),{jamming}):null;
+}
+
+// A blocker reaches other vehicles' autopilots too: each car that drives itself has its handling refreshed when one is
+// switched and at each phase end. One that is not saved is refreshed at the next.
+export async function refreshPilots(state) {
+  for(const uuid of state.participants??[]) {
+    const car=foundry.utils.fromUuidSync(uuid);
+    if(car?.type!=="vehicle"||car.system.autopilot?.engaged!==true||car.system.destroyed)continue;
+    try{await refreshHandlingEquipment(car);}catch(error){gmNotice(car.name+": "+failureText(error)+".");}
+  }
 }
 
 // Keep the meter apart from the switch so that switching off cannot erase
@@ -39,7 +50,7 @@ export async function settleJammer(actor,state,device=SWITCHED_DEVICES.radarJamm
   if(!jammerRecordOn(local?.[record],state.id))return [];
   const active=device.running(actor,state),tick=active?jammerTick(local[meter],state):null;
   if(active&&!tick)return [];
-  const cost=(tick?.cost??0)*device.drain,remaining=electronicsPower(actor.system,actor.items.contents)-cost,stop=!active||remaining<1;
+  const cost=(tick?.cost??0)*device.drain,remaining=electronicsPower(actor.system,actor.items.contents)-cost,stop=!active||remaining<device.drain;
   const plan=electronicsDrain(actor.system,actor.items.contents,cost),patch=drainPatch(plan);
   if(tick)patch["system.turnState."+meter]=tick.meter;
   if(stop)Object.assign(patch,{["system.turnState."+record]:null},pilotFields(actor,otherRunning(actor,state,device)));
@@ -72,7 +83,7 @@ export async function switchJammer(actor,payload,state,{crewActor,barredPassenge
   if(person.system.lastFired===turnKey(state))throw new Error("This crew member has already used this turn's firing action.");
   const refusal=jammerRefusal({fitted:deviceFitted(actor.items.contents,device.kind),on:device.running(actor,state),wanted:payload.on,label});
   if(refusal)throw new Error(refusal);
-  if(payload.on&&!jammerPowered(actor))throw new Error(`The ${label} needs power and a working supply. A combustion engine also needs a laser battery.`);
+  if(payload.on&&!jammerPowered(actor,device))throw new Error(`The ${label} needs power and a working supply. A combustion engine also needs a laser battery.`);
   const record=payload.on?{encounter:state.id,on:true}:null,key=turnKey(state),prior=person.system.lastFired??null;
   const fired=await confirmedWrite(()=>person.update({"system.lastFired":key}),()=>person.system.lastFired===key);
   if(!fired.saved)throw Object.assign(new Error(`The firing action was not recorded${fired.error?` (${rejectionText(fired.error)})`:""}; the ${label} was not switched.`),{publicMessage:`The firing action was not recorded; the ${label} was not switched. The GM has the reason.`});
@@ -82,6 +93,7 @@ export async function switchJammer(actor,payload,state,{crewActor,barredPassenge
     const back=await confirmedWrite(()=>person.update({"system.lastFired":prior}),()=>(person.system.lastFired??null)===prior);
     throw Object.assign(new Error(`${actor.name}: switching the ${label} was not saved${switched.error?` (${rejectionText(switched.error)})`:""}; nothing changed${back.saved?" and the firing action is still available":", but the firing action may still show as used"}.`),{publicMessage:`${actor.name}: switching the ${label} was not saved; nothing changed. The GM has the reason.`});
   }
+  if(device===SWITCHED_DEVICES.radioBlocker)await refreshPilots(state);
   return payload.on
     ?`${actor.name}: ${person.name} switches the ${label} on (firing action). ${device.note}`
     :`${actor.name}: ${person.name} switches the ${label} off (firing action).`;
