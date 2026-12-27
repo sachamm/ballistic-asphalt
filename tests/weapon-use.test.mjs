@@ -120,7 +120,7 @@ for(const name of ["setupPedestrianDischarger","buyPedestrianDischarger","change
 for(const name of ["heliTakeoff","heliAltitude","heliSystemToggle","heliDamagePart","heliCrash"])NOT_WEAPON_USE.add(name);
 
 // The open Luck roll and the GM's highway chase controls (#37).
-for(const name of ["luckRoll","pursuitDebris","roadFork"])NOT_WEAPON_USE.add(name);
+for(const name of ["conformPivot","luckRoll","pursuitDebris","roadFork","tireFire"])NOT_WEAPON_USE.add(name);
 
 test("every dispatcher action is classified as weapon use or not",()=>{
   const services=new URL("../module/services/",import.meta.url);

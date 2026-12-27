@@ -147,7 +147,7 @@ export function vehicleUpdateRefusal(actor,changes,user,options={}) {
   if(!actor.system?.initialized)return null;
   if(touches(paths,BUILT_FITTINGS))return LOCKED_VEHICLE_RECORD;
   // Structural/towing design choices and GM-commanded windjammer state are locked against non-GM hand edits after the build.
-  if(touches(paths,["design.rearTires","design.enginePosition","design.luxuryPassengers","design.trailerConversion","design.hitch","design.hitchRelease","design.hitchArmor","design.trailerFrontWheels","design.kingpin","design.fifthWheelGuard","design.sleeperAreas","design.wheelRamps","design.assaultRamp","design.emergencyPlate","design.windjammer","design.windjammerArmor","design.windjammerRetract","design.windjammerState"]))return LOCKED_VEHICLE_RECORD;
+  if(touches(paths,["design.rearTires","design.enginePosition","design.interiorOrder","design.luxuryPassengers","design.trailerConversion","design.hitch","design.hitchRelease","design.hitchArmor","design.trailerFrontWheels","design.kingpin","design.fifthWheelGuard","design.sleeperAreas","design.wheelRamps","design.assaultRamp","design.emergencyPlate","design.windjammer","design.windjammerArmor","design.windjammerRetract","design.windjammerState"]))return LOCKED_VEHICLE_RECORD;
   if(embeddedChange(changes)||touches(paths,VEHICLE_RECORD_FIELDS))return LOCKED_VEHICLE_RECORD;
   if(paths.some(path=>/^(armor|sidecarArmor|bedBoxArmor)(\.|$)/.test(path))||touches(paths,[...CALCULATED_VEHICLE_FIELDS,...LIVE_VEHICLE_FIELDS]))return LOCKED_VEHICLE_FIELD;
   return null;

@@ -312,10 +312,10 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   if(attempt.success) {
     if(operation==="salvageTire") {
       service.salvaged.push(removedTireEntry(tire,fittedDesign,foundry.utils.randomID()+"-"+service.log.length,tireLabel(wheelSpec(fittedDesign,index).tire),index));
-      tire.value=0;tire.missing=true;
-    } else if(operation==="replaceTire") {tire.value=tire.max=stats.wheelProfiles[index].dp;tire.missing=false;}
+      tire.value=0;tire.missing=true;tire.burning=false;
+    } else if(operation==="replaceTire") {tire.value=tire.max=stats.wheelProfiles[index].dp;tire.missing=false;tire.burning=false;}
     else {
-      if(stock.system.kind==="tire") {tire.value=stock.system.durability.value;tire.max=stock.system.durability.max;tire.missing=false;service.salvaged.splice(index,1);
+      if(stock.system.kind==="tire") {tire.value=stock.system.durability.value;tire.max=stock.system.durability.max;tire.missing=false;tire.burning=false;service.salvaged.splice(index,1);
         actorEffects["system.design.wheelTires"]=fittedDesign.wheelTires;
         actorEffects["system.installedTires"]={...tireRecord(fittedDesign),wheelTires:fittedDesign.wheelTires};
       }

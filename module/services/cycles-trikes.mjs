@@ -327,7 +327,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     parts.push(`side 2d6=${sideRoll.total} hit ${targetWeapon.name} (${loss} damage)`);
   } else if (loc.kind === "tire") {
     const tirePick = await randomIndex(Math.max(1, data.tires.length));
-    const {report, contact, excess: tireExcess} = await damageTireDetailed(actor, tirePick, {...hit, amount: remaining, wheelDamage: true, controlAmount: 0}, state);
+    const {report, contact, excess: tireExcess} = await damageTireDetailed(actor, tirePick, {...hit, amount: remaining, wheelDamage: true, controlAmount: 0, fireModifier: 0}, state);
     // An end shot reaching this table has already struck the end armor.
     if(side==="left"||side==="right")onDirectWheel?.(contact);
     excess = tireExcess;

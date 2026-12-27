@@ -289,7 +289,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
     refusal or plan (type, facings, ram dice, damage factors, speeds after, hazards).
   - [x] Resolve exterior overflow, approach arcs, a new blow during contact,
     movement after a hit and ordered pairs in a pile-up (#580, #581, #582, Q73).
-    Straight pushes pivot T-boned vehicles. See the limits in rules-sources.md.
+    Pushes turn the struck vehicle about a corner its driver may choose, on straight moves
+    and ordinary maneuvers. See the limits in rules-sources.md.
   - [x] Draw the same plan on the canvas while the GM panel is open: both impact faces,
     the contact point and an outcome label, client-side only (live rendering check pending).
   - [ ] Fixed-obstacle limits: an outside edit that lands inside one of the

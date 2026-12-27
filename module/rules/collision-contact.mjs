@@ -4,6 +4,7 @@
 // phases in which the same vehicles remain in contact are not new collisions.
 import { obbContact, classifyCollision } from "./collision-geometry.mjs";
 import { choice } from "./validation.mjs";
+import { PUSH_PIVOTS } from "./vehicle-impact.mjs";
 import { RECORD_FACINGS, longCounterOffset, contactPlace, contactPlaces } from "./armor-locations.mjs";
 
 export const AUTOMATIC = "auto";
@@ -110,7 +111,9 @@ const validShape=shape=>Number.isFinite(shape?.length)&&shape.length>0&&Number.i
 const validImpact=impact=>impact&&Array.isArray(impact.shapes)&&impact.shapes.length===2&&impact.shapes.every(validShape)
   &&COLLISION_TYPES.includes(impact.type)&&["A","B"].includes(impact.mover)&&[null,"A","B"].includes(impact.over)
   &&typeof impact.push==="boolean"&&typeof impact.finish==="boolean"&&(!impact.push||impact.finish)
-  &&[impact.sideA,impact.sideB].every(side=>RECORD_FACINGS.includes(side));
+  &&[impact.sideA,impact.sideB].every(side=>RECORD_FACINGS.includes(side))
+  // The corner a pushed vehicle turns about (Classic pp. 19-20). Absent on records saved before it could be chosen.
+  &&(impact.pivot===undefined||PUSH_PIVOTS.includes(impact.pivot));
 
 /** Validate the saved list. A malformed record stops mutation for GM review. */
 export function readContacts(records) {

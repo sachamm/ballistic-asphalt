@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {obbContact,detectSweptContact,separateCounters} from "./collision-geometry.mjs";
-import {turnAtCorner,normalizeAngle} from "./geometry.mjs";
+import {normalizeAngle,sweptPoses} from "./geometry.mjs";
 
 // Classic pp. 20-21. The phasing vehicle can be either participant,
 // independent of which sheet the GM used to put the rammer first.
@@ -40,44 +40,74 @@ export function arrivalFraction(before,after,other) {
     startB:other.pose,lengthB:other.length,widthB:other.width,iterations:32}).t??1;
 }
 
-// Pivot the end nearest the blow away, around a corner at the other end.
-// Use only the turn needed to clear the advancing counter. Once broadside
-// rotation is exhausted, carry the vehicle the rest of the way with it.
-export function conformToAdvance(rammer,struck,end,type,side) {
-  const contact=obbContact(rammer,struck);
-  const delta={x:end.x-rammer.pose.x,y:end.y-rammer.pose.y};
-  const carried={...struck.pose,x:struck.pose.x+delta.x,y:struck.pose.y+delta.y};
-  if(!contact.contact||type!=="t-bone"||!awayFrom(side))return carried;
-  const angle=struck.pose.rotation*Math.PI/180,point=contact.contactPoint;
+// Conforming placement (Classic pp. 19-20 and Figure 10), in our words: a vehicle pushed ahead gives way by turning about
+// one of the two corners of the side or end that was struck, only as far as the pusher needs. Its driver may say which.
+const CORNERS={frontLeft:[1,-1],frontRight:[1,1],rearLeft:[-1,-1],rearRight:[-1,1]};
+export const STRAIGHT_PUSH="straight";
+export const PUSH_PIVOTS=Object.freeze([STRAIGHT_PUSH,...Object.keys(CORNERS)]);
+export const PIVOT_LABELS=Object.freeze({straight:"Pushed straight back",frontLeft:"Turn about the front left corner",frontRight:"Turn about the front right corner",rearLeft:"Turn about the rear left corner",rearRight:"Turn about the rear right corner"});
+const struckEnd=side=>["front","bedFront"].includes(side)?1:["rear","cabBack"].includes(side)?-1:0;
+// The choices for a push against this facing. Only a T-boned side must turn; any other push may also go straight back,
+// the usual result, even on a side the GM named for another kind of collision.
+export function pivotChoices(side,type) {
+  const flank=awayFrom(side),end=struckEnd(side);
+  if(flank)return [...(type==="t-bone"?[]:[STRAIGHT_PUSH]),...(flank>0?["frontRight","rearRight"]:["frontLeft","rearLeft"])];
+  return end?[STRAIGHT_PUSH,...(end>0?["frontLeft","frontRight"]:["rearLeft","rearRight"])]:[STRAIGHT_PUSH];
+}
+// Without a choice: a blow on a side takes the nearer end away, the front on a central hit, so the vehicle turns about
+// the struck side's other corner. A push on an end goes straight back.
+export function defaultPivot(rammer,struck,type,side) {
+  if(type!=="t-bone"||!awayFrom(side))return STRAIGHT_PUSH;
+  const point=obbContact(rammer,struck).contactPoint??rammer.pose,angle=struck.pose.rotation*Math.PI/180;
   const front=(point.x-struck.pose.x)*Math.sin(angle)-(point.y-struck.pose.y)*Math.cos(angle)>=-1e-7;
-  const sign=awayFrom(side)*(front?-1:1);
-  const pivot=degrees=>turnAtCorner(struck.pose,sign*degrees,struck.length,struck.width,!front);
-  // Work in short steps so a long follow-through cannot emerge on the
-  // far side of a stationary counter without ever moving it.
-  const distance=Math.hypot(delta.x,delta.y);
-  if(distance>0.125+1e-7){
-    const steps=Math.ceil(distance/0.125);
-    let from=rammer,pose=struck.pose;
-    for(let i=1;i<=steps;i++){
-      const next={...end,x:rammer.pose.x+delta.x*i/steps,y:rammer.pose.y+delta.y*i/steps};
-      if(!obbContact(from,{...struck,pose}).contact)break;
-      pose=conformToAdvance(from,{...struck,pose},next,type,side);
-      from={...from,pose:next};
+  return pivotChoices(side,type)[front?1:0];
+}
+// Pushes due in this phase against a vehicle: the pairs whose rammer may still finish its move into it.
+export function pushesAgainst(contacts,uuid,{turn,phase}) {
+  return (contacts??[]).flatMap(row=>{
+    const impact=row.impact,struck=impact?.mover==="A"?1:0;
+    if(!impact?.push||impact.over||impact.shapes?.length!==2||row.status!=="applied"||row.turn!==turn||row.phase!==phase||row.actors[struck]!==uuid)return [];
+    const side=struck?impact.sideB:impact.sideA,shapes=impact.shapes;
+    return [{key:row.key,rammer:row.actors[1-struck],choices:pivotChoices(side,impact.type),pivot:impact.pivot??defaultPivot(shapes[1-struck],shapes[struck],impact.type,side)}];
+  });
+}
+
+const along=(pose,forward,right)=>{const a=pose.rotation*Math.PI/180;return {x:pose.x+forward*Math.sin(a)+right*Math.cos(a),y:pose.y-forward*Math.cos(a)+right*Math.sin(a)};};
+// A point fixed to a counter, after the counter moves from one pose to another.
+function carriedPoint(point,from,to) {
+  const turn=(to.rotation-from.rotation)*Math.PI/180,dx=point.x-from.x,dy=point.y-from.y;
+  return {x:to.x+dx*Math.cos(turn)-dy*Math.sin(turn),y:to.y+dx*Math.sin(turn)+dy*Math.cos(turn)};
+}
+// A corner this close to the pusher's path (inches) is carried along: turning about it would only spin the vehicle.
+const PATH_EDGE=0.02;
+function inPath({pose,length,width},point) {
+  const a=pose.rotation*Math.PI/180,dx=point.x-pose.x,dy=point.y-pose.y;
+  return Math.abs(dx*Math.cos(a)+dy*Math.sin(a))<width/2+PATH_EDGE&&Math.abs(dx*Math.sin(a)-dy*Math.cos(a))<length/2-1e-7;
+}
+// Follow the pusher along its path in short steps, so a long move or a turn cannot come out on the far side of the
+// struck counter without moving it. Returns the struck counter's last pose and those it passed through.
+export function conformToAdvance(rammer,struck,path,side,pivot) {
+  const corner=CORNERS[pivot],sign=corner?corner[0]*corner[1]*(awayFrom(side)?1:-1):0,poses=[];
+  let from=rammer.pose,pose=struck.pose;
+  const step=next=>{
+    const moving={...rammer,pose:next},meets=at=>obbContact(moving,{...struck,pose:at}).overlapping;
+    if(!meets(pose))return;
+    const held=corner&&along(pose,corner[0]*struck.length/2,corner[1]*struck.width/2);
+    if(held&&!inPath(moving,held)) {
+      const turned=degrees=>{const rotation=normalizeAngle(pose.rotation+sign*degrees),at=along({x:0,y:0,rotation},corner[0]*struck.length/2,corner[1]*struck.width/2);return {...pose,x:held.x-at.x,y:held.y-at.y,rotation};};
+      let low=0,high=1;
+      while(high<90&&meets(turned(high)))low=high++;
+      if(!meets(turned(high))) {
+        for(let i=0;i<32;i++){const mid=(low+high)/2;if(meets(turned(mid)))low=mid;else high=mid;}
+        pose=turned(low);return;
+      }
     }
-    return pose;
-  }
-  const moving={...rammer,pose:end};
-  const intersects=degrees=>obbContact(moving,{...struck,pose:pivot(degrees)}).overlapping;
-  if(!intersects(0))return struck.pose;
-  let low=0,high=1;
-  while(high<90&&intersects(high))low=high++;
-  if(intersects(high))return separateCounters(moving,{...struck,pose:pivot(high)},{shareA:0}).poseB;
-  for(let i=0;i<32;i++){
-    const mid=(low+high)/2;
-    if(intersects(mid))low=mid;
-    else high=mid;
-  }
-  return pivot(low);
+    const point=obbContact({...rammer,pose:from},{...struck,pose}).contactPoint??from,to=carriedPoint(point,from,next);
+    pose={...pose,x:pose.x+to.x-point.x,y:pose.y+to.y-point.y};
+    if(meets(pose))pose={...pose,...separateCounters(moving,{...struck,pose},{shareA:0}).poseB};
+  };
+  for(const end of path)for(const next of sweptPoses(from,end)){step(next);from=next;poses.push(pose);}
+  return {end:pose,path:poses};
 }
 
 

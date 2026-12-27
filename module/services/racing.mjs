@@ -86,7 +86,7 @@ export async function pitStop(actor,payload,state,user,{roll,designFor,refresh})
   const now=read();
   if(now.facts!==first.facts)throw new Error(`${actor.name}: its tires, fuel or crew changed while the pit stop's dice were rolled; nothing was applied.`);
   const timed=pitStopSeconds(now.plan.tasks,dice),until=state.turn+timed.seconds;
-  for(const index of now.positions)Object.assign(now.tires[index],{value:now.stats.wheelProfiles[index].dp,max:now.stats.wheelProfiles[index].dp,missing:false});
+  for(const index of now.positions)Object.assign(now.tires[index],{value:now.stats.wheelProfiles[index].dp,max:now.stats.wheelProfiles[index].dp,missing:false,burning:false});
   const names=now.positions.map(index=>now.tires[index].label),work=[...(now.fuel?[`${now.fuel.gallons} gallons of fuel`]:[]),...(names.length?[`new tires: ${names.join(", ")}`]:[])].join("; ");
   const service=serviceOf(actor);
   service.log.push({operation:"pitStop",target:work,cost:now.cost,seconds:timed.seconds,dice,crew:now.crew.length,minutes:0,success:true});

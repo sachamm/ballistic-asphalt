@@ -2,6 +2,7 @@
 import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {portableFireSource,portableExtinguisherSuccess} from "../rules/portable-extinguishers.mjs";
 import {gasEngineOf} from "../rules/gasoline.mjs";
+import {burningTires} from "../rules/tire-fire.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {meleeAdjacent} from "../rules/melee.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
@@ -33,6 +34,8 @@ export async function usePortableExtinguisher(actor,payload,state,user,{tokenFor
   if(actor.system.lastFired===key)throw new Error("This character has already used this turn's firing action.");
   const item=extinguisherFor(actor,payload.itemId);if(item.system.charges.value<=0)throw new Error("This portable extinguisher is empty.");
   const target=await fromUuid(payload.targetUuid),vehicle=target?.actor,foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));
+  // A portable extinguisher is for a vehicle's own fire; it cannot put out a burning tire.
+  if(vehicle?.type==="vehicle"&&!vehicle.system.burning&&burningTires(vehicle.system).length)throw new Error("Only this vehicle's tires are burning. A portable extinguisher cannot put out a tire; its own fire extinguisher or foam can.");
   if(target?.documentName!=="Token"||vehicle?.type!=="vehicle"||!vehicle.system.burning)throw new Error("Target a burning vehicle in this scene.");
   // The encounter's scene (#158): recorded at start, or the GM's viewed scene for an encounter saved without one.
   const onScene=encounterSceneId(state);if(onScene&&target.parent.id!==onScene)throw new Error("Target a burning vehicle on the encounter's scene.");

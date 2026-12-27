@@ -604,7 +604,7 @@ export async function changeTireType(actor,payload,state,user,roll,designFor,rec
     for(const [key,value] of Object.entries(again.layout))effects[`system.design.${key}`]=value;
     // The new set is the installed one (the tire lock, issue #23).
     effects["system.installedTires"]=again.layout;
-    effects["system.tires"]=actor.system.tires.map((tire,index)=>!again.positions.includes(index)?(tire.toObject?.()??tire):({...(tire.toObject?.()??tire),value:again.unit.dp,max:again.unit.dp,missing:false,wheelLost:false}));
+    effects["system.tires"]=actor.system.tires.map((tire,index)=>!again.positions.includes(index)?(tire.toObject?.()??tire):({...(tire.toObject?.()??tire),value:again.unit.dp,max:again.unit.dp,missing:false,wheelLost:false,burning:false}));
     service.log.push({operation:"changeTires",target:label,txId,mechanicId:person.id,...work,tools:used,...(portableShop?{portableShop}:{}),cost:again.total,unitCost:again.unit.cost,retrofitCost:0,stored:stored.map(entry=>entry.inventoryId),success:true,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes});
   } else service.log.push({operation:"changeTires",target:label,mechanicId:person.id,...work,tools:used,...(portableShop?{portableShop}:{}),cost:0,success:false,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes});
   const saved=await privately(`The tire change was not saved, so nothing was charged`,()=>applyFundsTransaction(actor,{txId,delta:attempt.success?-again.total:0,kind:"purchase",label,insufficient},{"system.service":service,...effects}));

@@ -158,9 +158,10 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
     // A slide or withdrawal starts in contact but never presses farther in.
     const closes=groundPath.some(pose=>renewedImpact([geometry,other],[{...geometry,pose},other]));
     if(!closes)return false;
-    if(!other.episode.push||payload.kind!=="straight")return true;
-    const end=conformToAdvance(geometry,other,preview,other.episode.type,other.episode.side);
-    pushes.push({token:other.episode.token,end:contactPixel({...geometry,pose:preview},other,end)});
+    // A push may go on through an ordinary maneuver, not through a special one or a steer into a skid.
+    if(!other.episode.push||special||skid)return true;
+    const {side,pivot}=other.episode,pushed=conformToAdvance(geometry,other,groundPath,side,pivot);
+    pushes.push({token:other.episode.token,end:contactPixel({...geometry,pose:preview},other,pushed.end),path:pushed.path});
     return false;
   });
   const met=travel?vehicleMet(travel,{length:geometry.length,width:geometry.width,elevation,height},blocking):null;

@@ -59,6 +59,7 @@ import {fireBombInArea,FIRE_BOMB_BURN_PHASES} from "../rules/dueltrack-weapons.m
 import {fieldReachesLevel,fieldLevelData,blastLevels,levelsMeet} from "../rules/field-levels.mjs";
 import {grenadeSource,noteQueued} from "./fight-record.mjs";
 import {levelOf} from "./evening-out.mjs";
+import {vehicleAlight} from "../rules/tire-fire.mjs";
 import {arenaWallSegments,lowWallShields} from "./scene-walls.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 function ready(actor,itemId) {
@@ -616,7 +617,7 @@ function recordedFoamRoll(scene,grenade) {
  * Foam (Classic pp. 33, 36; Sacha, 2026-12-24, Q5, "follow the book"). With a
  * fire within 1/2", one 1d6 for the grenade: on a 1 every burning vehicle and
  * every burning-oil field in the 1" square around the blast is put out. The
- * fires the system records are a vehicle's burning flag and burning-oil
+ * fires the system records are a vehicle's own, its tires' and burning-oil
  * fields. Separately, every vehicle within 1/2" with no solid object between
  * has its windows foamed: the paint penalty, the rest of this turn and three
  * more, not added to paint. Vehicle writes are queued hits (one marked update
@@ -640,7 +641,7 @@ async function foam(grenade,scene,state,deps,{inside=null}={}) {
     return {token,actor:token.actor,shape,distance:zoneDistance(point,{pose:shape.pose,length:shape.length,width:shape.width})};
   });
   const fields=(deps.roadZones?deps.roadZones(scene,scale,state):[]).filter(zone=>zone.data.kind==="burningOil"&&levelsMeet(levels,zone.levels));
-  const burning=vehicles.filter(entry=>entry.actor.system.burning===true);
+  const burning=vehicles.filter(entry=>vehicleAlight(entry.actor.system));
   const near=FOAM_GRENADE.fireRadius+1e-8,kept=recordedFoamRoll(scene,grenade);
   const fireNear=burning.some(entry=>entry.distance<=near)||fields.some(zone=>fieldDistance(point,zone)<=near);
   const targets=new Map(),parts=[];
