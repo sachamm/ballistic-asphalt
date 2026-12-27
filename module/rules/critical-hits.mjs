@@ -24,8 +24,8 @@ export const criticalWeapon=data=>data?.kind!=="grenadeLauncher"&&data?.kind!=="
 const points=face=>Math.max(0,face?.value??0)+Math.max(0,face?.metal??0);
 // The armor at the place this hit strikes. Null for a part with armor of its own that has its own damage rules.
 // `open(side)`: whether that side's armor protects nothing now (an open shell, cargo opening or hatch).
-export function armorStruck(system,items,hit,open=()=>false) {
-  if(hit.building||hit.lamppost||hit.kind==="building"||hit.kind==="lamppost")return 0;
+export function armorStruck(system,items,hit,open=()=>false,{ruleset=CLASSIC_RULESET}={}) {
+  if((hit.building||hit.lamppost||hit.kind==="building"||hit.kind==="lamppost")&&isDeluxeRuleset(ruleset))return 0;
   if(hit.tire!==undefined)return 0;
   const part=[hit.searchlight,hit.rack,hit.station,hit.carrier,hit.foil,hit.chute,hit.directItemId].find(Boolean);
   if(part) {

@@ -37,9 +37,18 @@ export function fieldFloors(levels,floors=new Map()) {
   const own=[...(levels??[])],everywhere=!own.length||(floors.size>1&&[...floors.keys()].every(id=>own.includes(id)));
   return everywhere?[0]:[...new Set(own.map(id=>{const floor=floors.get(id);return Number.isFinite(floor)?floor:0;}))];
 }
+const ZONE_KEY=Symbol("cloudZone");
 // Each cloud's volumes, one from each floor it lies on. `zones`: {polygon, levels, id?}; `floors` as above.
 export function cloudVolumes(zones,floors=new Map()) {
-  return zones.flatMap(({polygon,levels,id})=>fieldFloors(levels,floors).map(bottom=>({polygon,bottom,top:bottom+CLOUD_DEPTH_FT,...(id!==undefined?{id}:{})})));
+  return zones.flatMap((zone,index)=>{
+    const {polygon,levels,id}=zone;
+    const token=id??Symbol(`zone-${index}`);
+    return fieldFloors(levels,floors).map(bottom=>{
+      const volume={polygon,bottom,top:bottom+CLOUD_DEPTH_FT,...(id!==undefined?{id}:{})};
+      Object.defineProperty(volume,ZONE_KEY,{value:token,enumerable:false});
+      return volume;
+    });
+  });
 }
 
 // The fractions of the line where its height z(t)=z0+(z1-z0)t lies within [bottom, top].
@@ -75,15 +84,17 @@ export function cloudLineCount(start,end,volumes) {
   const z0=finite(start.z,"Line of fire start height"),z1=finite(end.z,"Line of fire end height");
   const length=Math.hypot(end.x-start.x,end.y-start.y);
   if(!length)return 0;
-  const seenIds=new Set();
+  const seenKeys=new Set();
   let count=0;
-  for(const {polygon,bottom,top,id} of volumes) {
-    if(id!==undefined&&seenIds.has(id))continue;
+  for(const volume of volumes) {
+    const {polygon,bottom,top,id}=volume;
+    const key=id!==undefined?id:volume[ZONE_KEY];
+    if(key!==undefined&&seenKeys.has(key))continue;
     const band=heightInterval(z0,z1,bottom,top);
     if(!band)continue;
     const crosses=polygonIntervals(start,end,polygon).some(([from,to])=>Math.min(to,band[1])-Math.max(from,band[0])>1e-12);
     if(!crosses)continue;
-    if(id!==undefined)seenIds.add(id);
+    if(key!==undefined)seenKeys.add(key);
     count+=1;
   }
   return count;
@@ -92,5 +103,6 @@ export function cloudLineCount(start,end,volumes) {
 // Ruleset-dispatched visibility penalty from cloud volumes (-2 per counter in Deluxe, -1 per 0.5" in Classic).
 export function cloudLinePenalty(start,end,volumes,{ruleset=CLASSIC_RULESET}={}) {
   if(isDeluxeRuleset(ruleset))return deluxeCloudCounterModifier(cloudLineCount(start,end,volumes));
-  return -cloudSteps(cloudLineDistance(start,end,volumes));
+  const steps=cloudSteps(cloudLineDistance(start,end,volumes));
+  return steps?-steps:0;
 }

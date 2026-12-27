@@ -95,12 +95,15 @@ test("combat.mjs: full target speed, zero firer maneuver/hazard, no ground +4, m
 });
 
 test("combat.mjs: reflective armor floor halving, fireTakes, Deluxe flat/cumulative fire, and Tank Gun explosive", () => {
-  // Reflective armor halves laser damage rounding down (5 -> 2).
+  // Reflective armor halves laser damage rounding down (5 -> 2), including empty armorType with reflective: true.
   const hit = penetrateArmor({ amount: 5, plastic: 4, laser: true, armorType: "reflective", ...D });
   assert.equal(hit.plasticLoss, 2);
   assert.equal(hit.plastic, 2);
   assert.equal(hit.remaining, 0);
   assert.equal(hit.absorbedByReflective, true);
+  const emptyTypeHit = penetrateArmor({ amount: 5, plastic: 4, laser: true, reflective: true, armorType: "", ...D });
+  assert.equal(emptyTypeHit.plasticLoss, 2);
+  assert.equal(emptyTypeHit.absorbedByReflective, true);
 
   // fireTakes returns false for laser hits absorbed by intact reflective armor in Deluxe.
   assert.equal(fireTakes({ laser: true, fireModifier: 1 }, { armorType: "reflective", breached: false, plasticBefore: 4, ...D }), false);
@@ -115,6 +118,7 @@ test("combat.mjs: reflective armor floor halving, fireTakes, Deluxe flat/cumulat
   const flatYes = fireEndTurn({ burning: false, thermalDamage: 25, flatFireRoll: 3, ...D });
   assert.equal(flatYes.fireChance, 3);
   assert.equal(flatYes.burning, true);
+  assert.throws(() => fireEndTurn({ burning: false, thermalDamage: 12, ignitionRoll: 13, ...D }));
 
   const tableYes = fireEndTurn({
     burning: false,
@@ -125,6 +129,29 @@ test("combat.mjs: reflective armor floor halving, fireTakes, Deluxe flat/cumulat
   });
   assert.equal(tableYes.totalModifier, 4);
   assert.equal(tableYes.burning, true);
+
+  // Breached fireproof armor in deluxeHits still ignites when fireproof: true; unbreached does not.
+  const breachedFireproof = fireEndTurn({
+    burning: false,
+    fireproof: true,
+    deluxeFireTable: true,
+    deluxeHits: [{ code: "FT", armorType: "fireproof", breached: true, plasticBefore: 2 }],
+    ignitionRoll: 4,
+    ...D
+  });
+  assert.equal(breachedFireproof.totalModifier, 4);
+  assert.equal(breachedFireproof.burning, true);
+
+  const intactFireproof = fireEndTurn({
+    burning: false,
+    fireproof: true,
+    deluxeFireTable: true,
+    deluxeHits: [{ code: "FT", armorType: "fireproof", breached: false, plasticBefore: 5 }],
+    ignitionRoll: 2,
+    ...D
+  });
+  assert.equal(intactFireproof.totalModifier, 0);
+  assert.equal(intactFireproof.burning, false);
 
   // Classic fireEndTurn default preserved.
   const classicFire = fireEndTurn({ burning: false, ignition: 4, ignitionRoll: 4 });
@@ -153,8 +180,14 @@ test("cloud-lines.mjs: cloudLineCount and Deluxe -2 per counter vs Classic half-
 
   assert.equal(cloudLineCount(start, end, volumes), 2);
   assert.equal(cloudLinePenalty(start, end, volumes, D), -4);
-  // Classic: 4 inches inside clouds => 8 half-inch steps => -8.
+  // Classic: 4 inches inside clouds => 8 half-inch steps => -8; no cloud => +0 (not -0).
   assert.equal(cloudLinePenalty(start, end, volumes), -8);
+  assert.ok(Object.is(cloudLinePenalty(start, end, []), 0));
+
+  // Multi-floor zone without explicit id is counted once, not twice.
+  const floors = new Map([["L1", 0], ["L2", 10]]);
+  const multiFloor = cloudVolumes([{ polygon: square(1, 5), levels: ["L1", "L2"] }], floors);
+  assert.equal(cloudLineCount({ x: 0, y: 0, z: 2 }, { x: 6, y: 0, z: 15 }, multiFloor), 1);
 });
 
 test("shot-conditions.mjs: badRoad/offRoad -1 and Night + Weather stacking in Deluxe", () => {
@@ -226,7 +259,7 @@ test("critical-hits.mjs: double structural damage on buildings and lampposts in 
   assert.equal(structuralCriticalDamage(7, { kind: "building", critical: true, ...D }), 14);
   assert.equal(structuralCriticalDamage(5, { kind: "lamppost", critical: true, ...D }), 10);
   assert.equal(structuralCriticalDamage(7, { kind: "building", critical: true }), 7);
-  assert.equal(armorStruck({ design: { body: "midsize" } }, [], { kind: "building" }), 0);
+  assert.equal(armorStruck({ design: { body: "midsize" } }, [], { kind: "building" }, () => false, D), 0);
 });
 
 test("component-fire.mjs: Deluxe component and thermal fire chance combination", () => {

@@ -111,7 +111,8 @@ const CLASSIC_TARGET_LOCATION_MODIFIERS = Object.freeze({
   convertible: -5, rider: -3, bedBox: 0, fifthWheel: -6, landingLegs: -5, emergencyPlate: -5
 });
 const CLASSIC_TARGET_CHOICES = Object.freeze(["body", "tire", "turret", "ground", "pedestrian", "searchlight", "pod", ...FOIL_TARGETS, "chute", "rack", "carrier", "station", "solarPanel", "pintle", "sunroof", "convertible", "rider", "bedBox", "fifthWheel", "landingLegs", "emergencyPlate"]);
-const DELUXE_TARGET_CHOICES = Object.freeze([...new Set([...CLASSIC_TARGET_CHOICES, ...Object.keys(DELUXE_TARGET_MODIFIERS)])]);
+// Exclude "sidecar" here so sidecar shots use target: "body" + targetSizeModifier({ targetType: "sidecar" }) without double-counting.
+const DELUXE_TARGET_CHOICES = Object.freeze([...new Set([...CLASSIC_TARGET_CHOICES, ...Object.keys(DELUXE_TARGET_MODIFIERS).filter(key => key !== "sidecar")])]);
 
 export function attackModifiers({ range, firerSpeed = 0, targetSpeed = 0, effectiveSpeed = targetSpeed, skill = 0, computer = 0, maneuver = 0, hazard = 0, sustained = 0, sustainedMax = 2, target = "body", size = 0, visibility = 0, other = 0, ruleset = CLASSIC_RULESET }) {
   [range, firerSpeed, targetSpeed, effectiveSpeed, maneuver, hazard].forEach(value => nonnegative(value, "Attack input"));
@@ -203,7 +204,7 @@ export function penetrateArmor({ amount, plastic = 0, metal = 0, laser = false, 
   finite(metalLossFrom, "Metal armor loss threshold", { min: 0, max: 6, integer: true });
   if (dice.some(value => !Number.isInteger(value) || value < 1 || value > 6)) throw new Error("Damage dice must be d6 results.");
   if (isDeluxeRuleset(ruleset)) {
-    const resolvedArmorType = armorType ?? (reflective ? "reflective" : "plastic");
+    const resolvedArmorType = armorType || (reflective ? "reflective" : "plastic");
     if (metal === 0 && !collision && fireproofLess === 0 && DELUXE_ARMOR_TYPES.includes(resolvedArmorType)) {
       const result = deluxeReflectiveDamage({ amount, plastic, laser, armorType: resolvedArmorType });
       return {
@@ -292,7 +293,7 @@ export function fireEndTurn({ burning, ignition = 0, ignitionRoll = 12, extingui
   finite(explosionChance, "Explosion chance", { min: 1, max: 6, integer: true });
   if (isDeluxeRuleset(ruleset)) {
     if (!deluxeFireTable) {
-      const roll = flatFireRoll ?? (Number.isInteger(ignitionRoll) && ignitionRoll >= 1 && ignitionRoll <= 6 ? ignitionRoll : 6);
+      const roll = flatFireRoll !== null ? flatFireRoll : (ignitionRoll === 12 ? 6 : ignitionRoll);
       const flat = deluxeFlatFireCheck({ thermalDamage, exposedComponentHit, exposedComponentThermal, roll });
       burning ||= ignited === true || componentIgnited || flat.ignited;
       const extinguished = burning && extinguisher > 0 && extinguisherRoll <= extinguisher;
@@ -301,8 +302,8 @@ export function fireEndTurn({ burning, ignition = 0, ignitionRoll = 12, extingui
     }
     finite(ignitionRoll, "Ignition roll", { min: 2, max: 12, integer: true });
     if (Array.isArray(deluxeHits)) {
-      const cumulative = deluxeCumulativeFireCheck({ hits: deluxeHits, ongoingModifier: ignition, roll: ignitionRoll });
-      burning ||= ignited === true || componentIgnited || (!fireproof && cumulative.ignited);
+      const cumulative = deluxeCumulativeFireCheck({ hits: deluxeHits, ongoingModifier: fireproof ? 0 : ignition, roll: ignitionRoll });
+      burning ||= ignited === true || componentIgnited || cumulative.ignited;
       const extinguished = burning && extinguisher > 0 && extinguisherRoll <= extinguisher;
       burning &&= !extinguished;
       return { burning, extinguished, damage: burning ? 1 : 0, exploded: burning && explosive && explosionRoll <= explosionChance, totalModifier: cumulative.totalModifier };
