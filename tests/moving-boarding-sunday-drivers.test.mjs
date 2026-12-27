@@ -4,6 +4,7 @@
 // on foot and faster out-of-contact turns) (#27).
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {
   climbMovingTarget,climbMovingCheck,dropOntoMovingTarget,dropOntoMovingCheck,
   vehicleToVehicleMode,beingNoticedChance,beingNoticedCheck,
@@ -344,4 +345,20 @@ test("Sunday Drivers GM tools: hidden movement on foot (p. 12) and fast-forward 
   await command("start");
   roofFoe.system.pedestrian={pace:"stationary",climb:{encounter:saved.id,region:`roof:${pTok.uuid}`,name:pickup.name,height:10,top:10,roof:{vehicle:pTok.uuid,foot:rTok.uuid,forward:0,right:0,noticed:true,readyAt:0}}};
   await assert.rejects(command("fastForwardOutOfContact",pickup,{maxTurns:3}),/already have line of sight.*HostPickup.*RoofFoe/);
+});
+
+test("record-sheet template keeps balanced Handlebars blocks and exposes moving-boarding and Sunday Drivers GM panels",()=>{
+  const src=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  assert.match(src,/data-moving-boarding/);
+  assert.match(src,/data-sunday-drivers-gm/);
+  const stack=[];
+  for(const match of src.matchAll(/\{\{(#|\/)(if|unless|each|with)\b/g)) {
+    const [,kind,tag]=match;
+    if(kind==="#")stack.push(tag);
+    else assert.equal(stack.pop(),tag,`balanced {{/${tag}}}`);
+  }
+  assert.deepEqual(stack,[],"all Handlebars blocks balanced in templates/record-sheet.hbs");
+  const openSections=(src.match(/<section\b/g)??[]).length;
+  const closeSections=(src.match(/<\/section>/g)??[]).length;
+  assert.equal(openSections,closeSections,"balanced <section> tags in templates/record-sheet.hbs");
 });

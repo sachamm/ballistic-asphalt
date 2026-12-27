@@ -249,6 +249,7 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
     }
     const fromTok=foot.parent.tokens.find(t=>t.uuid===currentRoof.vehicle);
     if(!fromTok?.actor||fromTok.uuid===targetTok.uuid)throw new Error("Target a different moving vehicle for vehicle-to-vehicle transfer.");
+    if(levelOf(fromTok)!==levelOf(targetTok))throw new Error("Target a vehicle on the same level for vehicle-to-vehicle transfer.");
     const fromShape=tokenPose(fromTok);
     const riderPoint=counterPoint(fromShape.pose,currentRoof.forward??0,currentRoof.right??0);
     const gap=zoneDistance(riderPoint,{pose:targetShape.pose,length:targetShape.length,width:targetShape.width});
