@@ -88,7 +88,6 @@ for(const [name,setup,reason] of [
   ["nobody is on the line",f=>{f.second.x=700;},/nobody else is in the line of fire/],
   ["the next car is out of range",f=>{f.weapon.system.maxRange=6;},/Second is beyond the weapon's range/],
   ["the next car is higher up",f=>{f.second.elevation=10;},/nobody else is in the line of fire/],
-  ["the aimed target is higher up",f=>{f.target.elevation=10;},/not fired level/],
   ["a wall stands between the two cars",()=>{CONFIG.Canvas.polygonBackends.sight.testCollision=(origin,destination)=>Math.abs(origin.y-destination.y)>500;},/can't reach Second: A wall blocks/]
 ])test(`a miss goes no further when ${name}`,async()=>{
   const f=await range({setup});const rolled=dice(2),report=await command("attack",f.a,f.payload);
@@ -219,4 +218,13 @@ for(const kind of ["hand","tripod"])test(`a hit another player queues while a ${
     if(!queued){queued=true;const other=encounter();other.pending.push({actorUuid:f.b.uuid,weapon:true,side:"front",amount:1,dice:[1]});await saveEncounter(other);}
     this.total=totals.shift();this.dice=[{results:[{result:this.total,active:true}]}];return this;}};
   await f.fire();assert.deepEqual(saved.pending.map(hit=>[hit.actorUuid,hit.amount]).sort(),[[f.b.uuid,1],[f.c.uuid,5]].sort());
+});
+
+test("a vertical miss uses one die instead of rolling to hit the next level car",async()=>{
+  for(const [height,die,expected] of [[10,1,/1 story higher/],[10,4,/2 stories higher/],[10,6,/clear of the building/],[-10,3,/overshoot 3 in/]]){
+    resetGameplay();
+    const f=await range({setup:f=>{f.target.elevation=height;}}),rolled=dice(2,die);
+    assert.match(await command("attack",f.a,f.payload),expected);
+    assert.equal(rolled.left(),0);assert.equal(saved.pending.length,0);
+  }
 });

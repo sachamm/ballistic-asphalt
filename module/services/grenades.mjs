@@ -51,6 +51,7 @@ import {reasonedError,amendError} from "./gm-notice.mjs";
 import {savePerson,tryPerson,itemPatch} from "./person-update.mjs";
 import {beforeOperation,holdOperation} from "./personal-operations.mjs";
 import {recordCrewAction} from "./linked-deployments.mjs";
+import {windowBase} from "./structural-fire.mjs";
 import {collapseHits,scatterCollapse} from "./building-collapse.mjs";
 import {blastFixedObstacles,recordedBlastRoll,recordedBlastPosition,recordedBlastCover} from "./grenade-obstacles.mjs";
 import {grenadeItemRefusal,occupiedVehicleRefusal,vehicleThrowRefusal,vehicleTimerRefusal} from "../rules/grenade-readiness.mjs";
@@ -130,7 +131,8 @@ async function aimOnFoot(actor,payload,state,user,deps,check) {
   const rangeModifier=grenadeRangeModifier(range);
   if(scene.width&&target.x*pose.scale>scene.width||scene.height&&target.y*pose.scale>scene.height)throw new Error("Choose a target square within the scene.");
   // Nobody up a climb can set one down on the ground: it is thrown.
-  const placed=!climbed&&!targetOffset&&grenadePlacement(origin,target);
+  if(payload.windowThrow)target.windowBase=windowBase(token,origin,target,pose.scale,counterElevation(token)+targetOffset);
+  const placed=!payload.windowThrow&&!climbed&&!targetOffset&&grenadePlacement(origin,target);
   if(placed&&grenadeFirstImpact(origin,target,obstacles(scene,deps.tokenPose,null,blastLevels(levelOf(token)))))throw new Error("A solid object blocks placement into that adjacent square.");
   // Issue #229: the throw line is traced in 3D from a pedestrian's 5 ft.
   const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state,token,origin,target,climbed,targetOffset,height:firingHeight({pedestrian:true})});
@@ -203,6 +205,7 @@ async function aimFromVehicle(actor,payload,state,user,deps,check) {
   if(scene.width&&target.x*shape.scale>scene.width||scene.height&&target.y*shape.scale>scene.height)throw new Error("Choose a target square within the scene.");
   if(!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver"&&!windShellClosed(carrier.system.design))&&!inArc(shape.pose,target,choice(payload.firingSide||"left",["left","right"],"firing side")))throw new Error("Throw through the selected vehicle side arc.");
   const targetOffset=finite(payload.targetOffset??0,"Throw target height");
+  if(payload.windowThrow)target.windowBase=windowBase(token,origin,target,shape.scale,counterElevation(token)+targetOffset);
   const plan=vehicleGrenadeThrow(origin,target,{speed:carrier.system.speed??0,differenceFeet:targetOffset});
   if(!plan.inRange)throw new Error("Thrown grenades reach at most five inches.");
   // Issue #229: thrown from inside the vehicle, from half its height (#37).
@@ -328,17 +331,23 @@ async function land(grenade,scene,deps,salvoRolls=null) {
     const profile=grenadeDeviation({dice:attack.total,total,required,fromVehicle:Boolean(grenade.fromVehicle)});
     grenade.landingDice=attack.total;grenade.landingTotal=total;
     if(profile.disaster) {
-      delete grenade.landingElevation;
+      delete grenade.landingElevation;delete grenade.target.windowBase;
       const carrier=scene.tokens.contents.find(token=>token.actor?.uuid===grenade.vehicle),pose=carrier?deps.tokenPose(carrier).pose:grenade.origin;
       grenade.position={x:pose.x,y:pose.y};grenade.insideVehicle=grenade.vehicle;grenade.status="landed";grenade.landingReport=`landing natural ${attack.total}, dropped inside the throwing vehicle`;
       return `${grenade.type} grenade: ${grenade.landingReport}; ${grenade.fuse==="impact"?"its impact fuse sets it off at once":grenade.fuse==="radio"?"an occupant may throw it out before it is triggered by radio":"an occupant may throw it out before its timer runs out"}.`;
     }
     if(grenade.landingElevation!=null){grenade.elevation=grenade.landingElevation;delete grenade.landingElevation;}
-    if(!profile.exact) {
+    if(grenade.target.windowBase&&!profile.exact&&total<required) {
+      position=grenade.target.windowBase.point;
+      grenade.elevation=grenade.target.windowBase.elevation;
+      grenade.level=grenade.target.windowBase.level;
+      report="window miss, total "+total+" vs "+required+", at the base of the wall";
+    }else if(!profile.exact) {
       const strayed=await rollDeviation(deps.roll,profile);
       position=grenadeLanding(grenade.origin,grenade.target,strayed.offset);report=`landing ${shared?"shared salvo ":""}2d6 ${attack.total}, total ${total} vs ${required}; ${strayed.text}`;
     }else report=`landing ${shared?"shared salvo ":""}natural 12, total ${total}; exact square`;
   }
+  delete grenade.target.windowBase;
   // Each phase of the actual path meets the other counters where they stood during
   // that flight phase; walls are checked along the whole path.
   const levels=blastLevels(grenade.level),solid=walls(scene,levels),flight=grenadeFlightImpacts(grenade.origin,position,grenade,{snapshots:grenade.flightCounters,current:vehicleCounters(scene,deps.tokenPose,grenade.vehicle??grenade.actor,levels),walls:solid});
@@ -438,7 +447,7 @@ async function blast(grenade,scene,state,deps) {
     const angle=targetBearing(shape.pose,point),side=own?grenade.mount:angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";let total=amount;
     for(const [index,tire]of actor.system.tires.entries()) {
       const tp=tirePoint(shape.pose,tire.corner,shape.length,shape.width);
-      const tireHeight=feet?Math.abs((grenade.elevation??0)+feet-counterElevation(token))/FEET_PER_INCH:0;
+      const tireHeight=Math.abs((grenade.elevation??0)+feet-lowestPoint(token))/FEET_PER_INCH;
       const tireInReach=profile.squareSize
         ?Math.abs(tp.x-point.x)<=profile.squareSize/2+1e-8&&Math.abs(tp.y-point.y)<=profile.squareSize/2+1e-8&&tireHeight<=profile.squareSize/2+1e-8
         :Math.hypot(tp.x-point.x,tp.y-point.y,tireHeight)<=radius+1e-8;

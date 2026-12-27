@@ -160,8 +160,10 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
     return [...reports,"fixed obstacles near the blast could not be checked (the GM has the reason); the GM applies any blast damage to them"];
   }
   const planned=[];
-  // Apply the hit side first. A veto on that side must not cut its neighbour.
-  for(const target of [...reached].sort((a,b)=>Number(!!a.shared)-Number(!!b.shared))) {
+  // Finish direct gear damage before collapse captures its snapshot.
+  // A veto on the hit side must still prevent the shared cut.
+  const order=t=>t.shared?2:t.building?1:0;
+  for(const target of [...reached].sort((a,b)=>order(a)-order(b))) {
     if(target.shared&&!recordOf(scene.regions.get(target.shared),grenade.id))continue;
     const region=scene.regions?.get?.(target.id),snapshot=snapshots.get(target.id);if(!region||!snapshot||applied.has(target.id))continue;
     let outcome=null,result="",skip="",collapse=null;

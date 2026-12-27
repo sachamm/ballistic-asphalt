@@ -20,6 +20,9 @@
   penalties/sinking, 90° per-step turn enforcement in deep water, deep-water
   swimming movement, and underwater breath-holding timer alongside existing
   life-jacket and diving-tank checks).
+- Aim at building walls or lampposts, shoot at someone leaning out, and
+  resolve missed shots by story. Shared walls open on both sides. Collapse
+  reaches upper floors and loose objects. Blast reach counts elevation (#37).
 
 - Classic (2014) gaps found by the rules check (#37):
   - Repair damage now replaces a broken or destroyed weapon link or smart link,
