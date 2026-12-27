@@ -3,7 +3,7 @@
 // The fixture's dice show 3.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {scene,driver,vehicle,token,gun,command,phases,resetGameplay,owner} from "./support/gameplay-fixture.mjs";
+import {scene,driver,vehicle,token,command,phases,resetGameplay} from "./support/gameplay-fixture.mjs";
 import {encounter,execute,phaseKey} from "../module/services/gameplay.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {canSeekRadar,seekerBonus,seekerPrice,NO_RADAR_PENALTY} from "../module/rules/radar-seeking.mjs";
@@ -61,6 +61,16 @@ test("fitting them needs the book, adds the price once and takes it off exactly"
   await assert.rejects(set(true),/between encounters/);
 });
 
+test("taking the seekers off frees a detector link that was only for them",async()=>{
+  for(const [mount,kept] of [["turret",0],["front",1]]) {
+    const f=await field(10,{armed:false});
+    f.tube.system.mount=mount;
+    await command("configureRadarSeeking",f.a,{itemId:f.tube.id,seeking:false});
+    assert.deepEqual([f.tube.system.radarSeeking,f.link.system.linkMembers.length],[false,kept],mount);
+    resetGameplay();
+  }
+});
+
 test("the switch needs a working detector and link, and is a firing action in an encounter",async()=>{
   const f=await field(10,{armed:false});
   f.link.system.durability.value=0;
@@ -70,7 +80,6 @@ test("the switch needs a working detector and link, and is a firing action in an
   assert.match(String(await command("switchSeeker",f.a,{itemId:f.tube.id,armed:true,person:f.p.id})),/radar-seeking fire on/);
   await assert.rejects(command("switchSeeker",f.a,{itemId:f.tube.id,armed:false,person:f.p.id}),/already acted/);
   await assert.rejects(execute({action:"switchSeeker",actorUuid:f.a.uuid,payload:{phase:phaseKey(encounter()),itemId:f.tube.id,armed:false,person:f.p.id}},{id:"stranger",isGM:false}),/./);
-  assert.ok(owner);
 });
 
 test("it fires by itself at a car whose radar swept this phase, with the range bonus and no crew action",async()=>{
@@ -177,5 +186,4 @@ test("a radio blocker over the launcher silences it",async()=>{
   const before=f.rounds();
   assert.doesNotMatch(String(await phases(1)),/Radar-seeking fire: /);
   assert.equal(f.rounds(),before);
-  assert.ok(gun);
 });

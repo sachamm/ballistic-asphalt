@@ -2,6 +2,7 @@
 // Radar-seeking rockets in play (Compendium 1990 p. 83; issue #27): building them, their switch, and what counts as a
 // radar source. The shot they fire at the end of a phase is in gameplay.mjs with the other automatic fire.
 import {canSeekRadar,linkedSeekers,seekerPrice,seekingRocket,SEEKER_SOURCE} from "../rules/radar-seeking.mjs";
+import {responseWeapon} from "../rules/laser-web.mjs";
 import {guidancePriceField} from "../rules/laser-guidance.mjs";
 import {atadConnected,atadUnit} from "../rules/automatic-targeting.mjs";
 import {RADAR_GUIDED} from "../rules/guided-missiles.mjs";
@@ -22,7 +23,7 @@ export async function configureRadarSeeking(actor,payload,state,{allowed=true}={
   if(!item||item.system.location==="cargo"||!seekingRocket(item)&&!canSeekRadar(item))throw new Error("Choose an installed rocket weapon with no other guidance.");
   if(typeof payload.seeking!=="boolean")throw new Error("Say whether the weapon's rockets home on radar.");
   if(payload.seeking===seekingRocket(item))return `${item.name}: its rockets ${payload.seeking?"already home":"do not home"} on radar.`;
-  let patch,report;
+  let patch,report,unlinked=[];
   if(payload.seeking) {
     requireAllowedSource("Radar-seeking rockets",SEEKER_SOURCE,worldPublications());
     const {field,amount}=seekerPrice(item);
@@ -31,9 +32,11 @@ export async function configureRadarSeeking(actor,payload,state,{allowed=true}={
   } else {
     const field=guidancePriceField(item);
     patch={"system.radarSeeking":false,"system.seekerArmed":false,"system.seekerCost":0,[`system.${field}`]:Math.max(0,(item.system[field]??0)-(item.system.seekerCost??0))};
+    // A detector link joined only for the rockets lets go of the weapon.
+    if(!responseWeapon(item,actor.system,actor.items.contents))unlinked=actor.items.contents.filter(link=>link.system.kind==="radarLink"&&(link.system.linkMembers??[]).includes(item.id));
     report=`${item.name}: its rockets no longer home on radar.`;
   }
-  const saved=await confirmedWrite(()=>item.update(patch),()=>item.system.radarSeeking===payload.seeking);
+  const saved=await confirmedWrite(()=>actor.update({items:[{_id:item.id,...patch},...unlinked.map(link=>({_id:link.id,"system.linkMembers":[]}))]}),()=>item.system.radarSeeking===payload.seeking&&unlinked.every(link=>!link.system.linkMembers.length));
   if(!saved.saved)throw new Error("The radar-seeking rockets were not confirmed saved.");
   return report;
 }

@@ -16938,7 +16938,6 @@ hand, it has the ordinary range modifiers, and 2 off against anything that sends
 
 Tests: `tests/radar-seeking.test.mjs`.
 
-
 ## Radio blocker (Compendium, second edition, 1990, pp. 87-88; issue #27)
 
 Preset `radioBlocker`: $5,000, 200 lb, 2 spaces, 1 DP; two power units a minute. While it is on, within 3 miles no
