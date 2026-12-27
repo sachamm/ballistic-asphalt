@@ -16,7 +16,7 @@ import {vehicleHeightFeet} from "../rules/cloud-lines.mjs";
 import {tumbleOf} from "../rules/vehicle-heights.mjs";
 import {oversizedTerrain} from "../rules/oversized.mjs";
 import {arrivalContacts,detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
-import {obstacleRange,sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,COUNTED_KINDS,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterAtPoint,dryCells,waterSubmerges,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
+import {obstacleRange,sceneTerrainRegions,clearsBreachLip,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,COUNTED_KINDS,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterAtPoint,dryCells,waterSubmerges,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 import {slickDamage} from "../rules/racing-slicks.mjs";
 import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
@@ -181,7 +181,8 @@ export function planTerrainRegions(actor,token,path,state,{tokenPose,arrival=fal
   // landing checks, but don't apply road travel or stall events to the craft.
   const afloat=isWaterBody(sailingBody(actor?.system));
   const all=detectTerrainRegions(path,{length:geometry.length,width:geometry.width},regions)
-    .filter(contact=>contact.kind!=="rubble"&&!(afloat&&contact.kind==="water"));
+    .filter(contact=>contact.kind!=="rubble"&&!(afloat&&contact.kind==="water"))
+    .filter(contact=>contact.kind!=="fixedObstacle"||!clearsBreachLip(contact.region,path,geometry,savedPositionTolerance(geometry.scale)));
   const rubble=rubbleContacts(path,geometry,regions);
   const detected=[...all,...rubble].sort((a,b)=>a.firstContactIndex-b.firstContactIndex||regions.indexOf(a.region)-regions.indexOf(b.region));
   const contacts=arrival?arrivalContacts(detected):detected;
