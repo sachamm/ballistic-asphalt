@@ -3,7 +3,7 @@ import {requireAllowedSource} from "../rules/publications.mjs";
 import {RACING_SOURCE,raceAward} from "../rules/racing.mjs";
 import {conscious,controlsAvailable} from "../rules/personal-effects.mjs";
 import {choice,finite} from "../rules/validation.mjs";
-import {SKILLS,characterSkill,requireUsableSkill,startingSkills,advancementPlan,skillCheck,skillContest,VEHICLE_SKILLS,CONTEST_KINDS,climbingTask,climbGradeText,campaignTransaction} from "../rules/characters.mjs";
+import {SKILLS,characterSkill,requireUsableSkill,startingSkills,advancementPlan,skillCheck,catchAllRoll,skillContest,VEHICLE_SKILLS,CONTEST_KINDS,climbingTask,climbGradeText,campaignTransaction} from "../rules/characters.mjs";
 import {resting} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {medicalEquipmentBonus} from "../rules/personal-tools.mjs";
@@ -73,6 +73,13 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
     const {level,equipmentBonus,adjustment}=checkTerms(actor,skill);
     const result=skillCheck({dice:(await roll("2d6")).total,level,modifier:modifier+(task?.modifier??0)+car.modifier+adjustment});
     return `${actor.name}, ${SKILLS[skill]}${task?` (${task.text})`:car.text}: ${checkText(result,modifier,equipmentBonus)}; ${result.success?"success":"failure"}.`;
+  }
+  if(action==="luckRoll") {
+    // Classic pp. 38 and 41: the open roll for something no skill covers. Nothing is saved; the GM judges the total.
+    checkReady(actor,"luck",state);
+    const modifier=finite(payload.modifier??0,"Roll modifier"),{level,adjustment}=checkTerms(actor,"luck");
+    const result=catchAllRoll({dice:(await roll("2d6")).total,luck:level,modifier:modifier+adjustment});
+    return `${actor.name}, no skill applies: 2d6 ${result.dice}, Luck +${result.bonus}, additional modifier ${modifier}${adjustment?`, wounded ${adjustment}`:""}, total ${result.total}. Higher is better; the GM judges the result.`;
   }
   if(action==="skillContest") {
     // Classic p. 39: the referee calls a contest between two characters and

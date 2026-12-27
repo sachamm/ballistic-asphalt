@@ -539,15 +539,8 @@ const bearing=(blast,at)=>{
   return `${inches(distance)} ${COMPASS[Math.round(heading/45)%8]}`;
 };
 
-/**
- * The drops for one wreck, in inches on its counter's scene and floor. The
- * counters on the table are every vehicle and pedestrian counter on that
- * level (the wreck included) and every debris and obstacle Region on that
- * level and elevation; counters already placed for this scatter are kept
- * (`kept`), and only the rest are dropped. `planned` lists the counters
- * other wrecks' saved drops will place, by scene, level and elevation.
- */
-function scatterPlan(token,{tokenPose,uniform,kept,planned}) {
+// The counters on one counter's floor, for a scatter to avoid, with the scale, level and elevation they are on.
+export function tableCounters(token,tokenPose) {
   const scene=token.parent,shape=tokenPose(token),position=token.toObject(true),level=position.level??null;
   const blockers=[];
   for(const other of scene.tokens) {
@@ -557,7 +550,19 @@ function scatterPlan(token,{tokenPose,uniform,kept,planned}) {
   // Only debris and obstacle Regions are counters; one whose shape cannot be read is reported.
   const {regions,unsupported}=sceneTerrainRegions(terrainRegionSources(scene,token).filter(source=>["debris","obstacle"].includes(source.terrain?.kind)),shape.scale);
   for(const region of regions)blockers.push(region.points);
-  const unread=unsupported.length,elevation=Number.isFinite(position.elevation)?position.elevation:0;
+  return {scene,shape,blockers,level,unread:unsupported.length,elevation:Number.isFinite(position.elevation)?position.elevation:0};
+}
+
+/**
+ * The drops for one wreck, in inches on its counter's scene and floor. The
+ * counters on the table are every vehicle and pedestrian counter on that
+ * level (the wreck included) and every debris and obstacle Region on that
+ * level and elevation; counters already placed for this scatter are kept
+ * (`kept`), and only the rest are dropped. `planned` lists the counters
+ * other wrecks' saved drops will place, by scene, level and elevation.
+ */
+function scatterPlan(token,{tokenPose,uniform,kept,planned}) {
+  const {scene,shape,blockers,level,unread,elevation}=tableCounters(token,tokenPose);
   for(const other of planned)if(other.sceneId===scene.id&&other.level===level&&other.elevation===elevation)blockers.push(...other.corners);
   const blast={x:shape.pose.x,y:shape.pose.y},missing=kept.filter(keep=>!keep).length;
   const {placed}=placeScatter({center:blast,bounds:boardInches(scene,shape.scale),blockers,uniform,count:missing});
@@ -568,15 +573,15 @@ function scatterPlan(token,{tokenPose,uniform,kept,planned}) {
 const dropCorners=at=>counterCorners({x:at.x,y:at.y,rotation:at.rotation},PRODUCED_COUNTER.debris.long,PRODUCED_COUNTER.debris.short);
 // The counters a saved plan places, in inches, for the next wreck to avoid.
 const plannedCounters=plan=>({sceneId:plan.sceneId,level:plan.level,elevation:plan.elevation,corners:(plan.counters??[]).filter(at=>at&&at!=="kept").map(dropCorners)});
-function scatterRequest(plan,at,{name,state,source}) {
+export function scatterRequest(plan,at,{name,state,source,label=`Debris from ${name}'s explosion (turn ${state.turn})`,placement="scatter"}) {
   const corners=dropCorners(at);
   return {
     _id:producedRegionId(source),
-    name:`Debris from ${name}'s explosion (turn ${state.turn})`,
+    name:label,
     shapes:[{type:"polygon",points:corners.flatMap(point=>[point.x*plan.scale,point.y*plan.scale])}],
     elevation:{bottom:plan.elevation,top:plan.elevation,topInclusive:true},
     ...(plan.level!=null?{levels:[plan.level]}:{}),
-    flags:{[ID]:{terrain:{kind:"debris"},producedBy:{source,placement:"scatter"}}}
+    flags:{[ID]:{terrain:{kind:"debris"},producedBy:{source,placement}}}
   };
 }
 

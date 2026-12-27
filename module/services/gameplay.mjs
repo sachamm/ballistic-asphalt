@@ -3,6 +3,9 @@ import {electronicsPower,reserveItem} from "../rules/laser-reserve.mjs";
 import {reflectiveMetal} from "../rules/metal-finish.mjs";
 import {counterChoiceBlocker,encounterCandidates,encounterSceneBlocker,gmViewBlocker} from "../rules/counter-choice.mjs";
 import { movementSchedule, nextPhase, changeSpeed } from "../rules/movement.mjs";
+import {planBomb,rollBomb} from "./aerial-ordnance.mjs";
+import {activeEscapeFlight} from "../rules/escape-gear.mjs";
+import {isBomb,samThreshold} from "../rules/aerial-ordnance.mjs";
 import {planVehicleMove} from "../rules/move-plan.mjs";
 import {captureTokenPosition,verifyTokenPosition,readTokenGeometry,verifyTokenGeometry} from "./token-position.mjs";
 import {verifyNativeTokenMovement} from "./native-token-movement.mjs";
@@ -205,6 +208,7 @@ import {connectAtad,setAtadRange,setIffCode,targetingObjects,hitTargetingObstacl
 import {slopeSpeed,SLOPE_SOURCE} from "../rules/slope.mjs";
 import {boostBottlePart,directionLimit} from "../rules/engine-boost.mjs";
 import {pitCrewAction,pitStop,pitRefusal} from "./racing.mjs";
+import {roadForkCommand,dropPursuitDebris} from "./pursuit-debris.mjs";
 import {startRace,endRace,correctRace,raceAtPhaseEnd} from "./race-laps.mjs";
 import {accessoryPlan,armorPlan,bedBoxArmorPlan,magazinePlan,sidecarArmorPlan,weaponPlan} from "../rules/purchases.mjs";
 import {BACK_TURRET,TURRET_MOUNTS,turretFace,turretBlockedEnd,turretBlockedMessage,decoyContact,aimedTurretPlace,exposedTurret,gunnerTurret,installedTurret,isTurretMount,turretPlace,requireWeaponMount,turretGunnerBonus,turretGunnerId,turretGunnerRefusal} from "../rules/turrets.mjs";
@@ -4109,6 +4113,15 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     const vehicle=await fromUuid(actorUuid);
     return bystanderDriverCommand(vehicle,payload,state,{roll,rollReport,topSpeedOf:v=>speedLimits(v,state).topSpeed});
   }
+  // A highway chase (Classic pp. 5-6): the die for a road fork, and the debris a pursuer drops ahead of the lead car.
+  if(action==="roadFork"||action==="pursuitDebris") {
+    requireGM(user);const state=encounter();
+    if(!state.active)throw new Error("Run a highway chase during an encounter.");
+    if(payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");
+    const lead=await fromUuid(actorUuid);
+    if(action==="roadFork")return roadForkCommand(lead,payload,{roll});
+    return dropPursuitDebris(lead,payload,state,{counter:encounterCounter,tokenPose});
+  }
   if(action==="start") return startEncounter(user);
   if(action==="practice")return createPractice(user,payload);
   if(action==="next") return phaseEnds(()=>advancePhase(user,payload));
@@ -4233,7 +4246,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="maneuverHangGlider")return maneuverHangGlider(actor,payload,encounter(),user,{roll,scene:encounterScene(encounter())});
   if(action==="gliderTurbulence")return gliderTurbulence(actor,payload,encounter(),user,{roll});
   if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll,{onPftExplode:layDirectPftExplosionSmoke});
-  if(["startingSkills","recordCampaign","improveSkill","skillCheck","skillContest","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose})});
+  if(["startingSkills","recordCampaign","improveSkill","skillCheck","luckRoll","skillContest","campaignTransaction","raceAward"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll,{gradeAt:person=>climbGradeAt(person,encounterScene(encounter()),{tokenPose})});
   if(action==="dropCarriedHazard")return dropCarriedHazard(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,rollReport});
   if(action==="resolveStreetScenery")return resolveStreetScenery(actor,payload,encounter(),user,{roll,rollReport,saveEncounter,applyHazard:async(target,hazard)=>{const st=encounter(),tok=encounterCounters(target,st)[0]??null;const heading=tok?travelHeadingOf(tokenPose(tok).pose,target.system.speed):0;await applyControl(target,hazard,2,st,heading,{token:tok});}});
   owned(actor,user);
@@ -4707,6 +4720,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   if(action==="automatic") {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon")throw new Error("Choose a weapon.");
+    if(isBomb(weapon.system)&&!weapon.system.automatic)throw new Error("Release bombs by hand over a target.");
     if(navalLauncher(weapon.system)&&!weapon.system.automatic)throw new Error(NAVAL_LAUNCH_ONLY);
     if(weapon.system.pintle&&!weapon.system.automatic)throw new Error("Fire the standing mount by hand.");
     if((isTurretMount(weapon.system.mount)||weapon.system.sponson)&&!weapon.system.automatic)throw new Error("A turret cannot use automatic fire.");
@@ -5730,6 +5744,12 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   if(local.firePenalty===null&&!automatic)throw new Error("The crash prevents aimed fire this turn.");
   // A sensor's object uses a ground point for geometry only. The dispatcher supplies it, never the client.
   const source=ownedToken(actor,docs.source,user),ground=Boolean(object)||payload.targetType==="ground";
+  if(isBomb(data)) {
+    if(automatic||feed||object||passed)throw new Error("Release bombs by hand over a target.");
+    const drop=planBomb(actor,source,docs.target,payload,state,{tokenPose,skill:vehicleGunnery(gunner.system),
+      computer:computerOverride??0,maneuver:local.maneuver??0,hazard:hazardInPhase(local),penalty:local.firePenalty??0});
+    return keyed({...drop,weapon,round,payload,gunnerId:gunner.id});
+  }
   // An illumination shell (Compendium 1990, p. 77) has no target and no to-hit roll: it goes up over the firer.
   if(areaLightShell(data)){const counter=tokenPose(source);return keyed({round,type:"flare",whole:true,weapon,payload,automatic,source,scale:counter.scale,point:{x:counter.pose.x,y:counter.pose.y}});}
   const lineCounters=data.burstCloud?1:smokeLineLength(data);
@@ -6004,7 +6024,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const beamPath=energy&&!ground&&guidingLaser(data)?{
     from:{x:muzzle.x,y:muzzle.y,z:firerHeight},to:{x:impact.x,y:impact.y,z:aimedHeight},infrared:!!data.infrared
   }:null;
-  return keyed({round,gunnerId:automatic?null:gunner?.id??null,...(beamPath?{beamPath}:{}),...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,...(line.opening?{opening:line.opening}:{}),...(missPlan?{missPlan}:{}),burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),...(reference?{speedReference:reference.uuid}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,mountHit:turretAimed||trikeTopAutoTurret?decoyContact(target.actor.items.contents,turretAimed||"turret"):pintleContact(target?.actor,payload.targetType,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state),targetActor:roofTarget??targetActor?.uuid??null,pedestrian:pedestrian||Boolean(roofTarget),targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(sideAim?{turretPlace:namedTurret,aimedFace:namedTurret}:turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,aimedFoil,chuteTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,hotObscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
+  const sam=data.kind==="sam"?{samToHit:samThreshold(!ground&&Boolean(target.actor.system.turnState?.heli?.airborne||counterInFlight(target)||activeEscapeFlight(target.actor.system,state)))}:{};
+  return keyed({...sam,round,gunnerId:automatic?null:gunner?.id??null,...(beamPath?{beamPath}:{}),...(makesFlameSmoke(data)&&passed===null?{smoke:flameSmoke(tokenPose(source),impact,muzzle,firingRay.rotation)}:{}),launch,missile:missile?{id:missile.id,kind:missile.kind,gunner:missile.gunner??null}:null,carry,...(line.opening?{opening:line.opening}:{}),...(missPlan?{missPlan}:{}),burstPoint,bystanders,...(groundBurst?{groundBurst:true}:{}),...(reference?{speedReference:reference.uuid}:{}),type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,muzzle,impact,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,mountHit:turretAimed||trikeTopAutoTurret?decoyContact(target.actor.items.contents,turretAimed||"turret"):pintleContact(target?.actor,payload.targetType,roofTarget&&occupants(target.actor,state).find(p=>p.uuid===roofTarget),state),targetActor:roofTarget??targetActor?.uuid??null,pedestrian:pedestrian||Boolean(roofTarget),targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),...(sideAim?{turretPlace:namedTurret,aimedFace:namedTurret}:turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET,aimedFace:turretFace(targetActor.system.design.body,BACK_TURRET)}:{}),lightTarget,aimedFoil,chuteTarget,rackTarget,stationTarget,carrierTarget,...(rider?{rider:rider.id}:{}),tire,side,first,muzzle,second,impact,range:distance,arc:true,radius,obscured,hotObscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
 
 // Where a miss goes next (Classic p. 37), planned with the shot so its key holds it: a second shot, {none: why not},
@@ -6065,6 +6086,7 @@ async function rollShot(shot,state,{beam=false,offset=0,foamCounts=new Map()}={}
     }
     return {groups};
   }
+  if(shot.type==="bomb")return rollBomb(shot,roll,rollDeviation);
   if(["fixed","line","flare"].includes(shot.type))return {};
   // A guided missile is not rolled for at firing. A jammer on its target has its die now (Compendium 1990 p. 90).
   if(shot.launch)return {jam:shot.launch.jammed?(await roll("1d6")).total:null};
@@ -6100,7 +6122,7 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false,
   for(let i=0;i<count;i++) {
     const index=indices?.[i]??offset+i;
     const adjusted=(sweep||data.variablePod)&&index?{...modifiers,salvo:-index}:modifiers;
-    attacks.push(guided?guidedAttack({beam,dice:beam?(await roll("2d6")).total:null,inArc:arc,range,maxRange:data.maxRange,bonus:targetLimpetBonus}):attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers:adjusted,inArc:arc,range,maxRange:data.maxRange}));
+    attacks.push(guided?guidedAttack({beam,dice:beam?(await roll("2d6")).total:null,inArc:arc,range,maxRange:data.maxRange,bonus:targetLimpetBonus}):attackResult({dice:(await roll("2d6")).total,toHit:shot.samToHit??data.toHit,modifiers:adjusted,inArc:arc,range,maxRange:data.maxRange}));
   }
   // Beacon mines a guided rocket passes may draw it off (Compendium 1990 p. 80): one die for each field it passes, in
   // order; on a 1 or 2 it hits those mines, not its target. Rockets of one volley fly together: each is rolled against
@@ -6295,6 +6317,7 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
     const heard=launch.detector?" "+radarWarning(name,shot,"a missile's homing radar"):"";
     return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost:0,hits:[],fields:[],flight,report:()=>`${actor.name}, ${weapon.name} → ${name}: the missile is away.${jam} It flies ${MISSILE_SPEED} inches at the end of each phase and is rolled for when it reaches its target${launch.penalty?` (${launch.penalty} for a target this near)`:""}.${heard}`};
   }
+  if(shot.type==="bomb")return {weapon,patch:spent,cost,hits:rolled.hits,fields:[],report:()=>actor.name+", "+weapon.name+" "+rolled.report};
   if(shot.type==="fixed")return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields:shot.smoke?[flameSmokeField(shot.source,shot.smoke,state)]:[],report:({placed})=>`${actor.name}, ${weapon.name}: unaimed shot spent; ${shot.reason}.${shot.smoke?flameSmokeText(placed):""}`};
   if(shot.type==="flare"&&shot.whole) {
     // A small marker over the firer carries the shell's record; it goes when the encounter does.
@@ -6469,6 +6492,7 @@ async function prepareAutomaticShot(actor,weapon,state,user,tokenUuid) {
   return planAutomaticShot(actor,weapon,state,user,await tokenFor(actor,tokenUuid,user));
 }
 function planAutomaticShot(actor,weapon,state,user,token,{contact=false}={}) {
+  if(isBomb(weapon.system))throw new Error("Release bombs by hand over a target.");
   if(navalLauncher(weapon.system))throw new Error(NAVAL_LAUNCH_ONLY);
   // A contact switch can go off before the remaining counters move.
   if(!contact)assertMovementSettled(state);

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {burnedWreckRefusal} from "../rules/burned-wreck.mjs";
 import {guidanceModifier} from "../rules/radio-control.mjs";
 import {requirePintleGunner} from "../rules/pintle.mjs";
 import {cargoSideOpen} from "../rules/cargo-door.mjs";
@@ -783,6 +784,7 @@ export async function resolveGrenades(state,deps,{endPhase=false}={}) {
 export async function loadGrenadeLauncher(actor,payload,state,user,{designFor,recalculate,allowed}={}) {
   if(actor?.type!=="vehicle"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this vehicle to load its grenade launcher.");
   if(state.active)throw new Error("Load grenade launcher magazines between encounters.");
+  const wreck=burnedWreckRefusal(actor.system,"reload");if(wreck)throw new Error(wreck);
   const weapon=actor.items.get(payload.itemId);
   if(weapon?.type!=="weapon"||weapon.system.kind!=="grenadeLauncher")throw new Error("Choose a vehicle grenade launcher.");
   if(weapon.system.durability.value<=0)throw new Error("The weapon is destroyed.");

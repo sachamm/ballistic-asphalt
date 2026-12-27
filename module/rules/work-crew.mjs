@@ -22,6 +22,13 @@ export function workItemKey(target) {
   return parts.join(":");
 }
 
+// Stored armor going back on is work on its facing, like taking it off or mending it there. Any other stored part is an
+// item of its own. `target` is a service target ("stock:<inventory id>"), `service` the vehicle's service record.
+export function stockWorkTarget(service,target) {
+  const entry=(service?.salvaged??[]).find((part,index)=>`stock:${part.inventoryId??`legacy-${index}`}`===target),armor=entry?.storedArmor;
+  return armor?.facing?`${!armor.section||armor.section==="body"?"armor":armor.section}:${armor.facing}`:target;
+}
+
 // The item's current working hour, from the log: a map of mechanic id to the minutes already put in.
 export function currentCrew(log,item) {
   const crew=new Map(),entries=Array.isArray(log)?log:[];
