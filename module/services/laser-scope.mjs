@@ -26,7 +26,7 @@ import {sceneCloudVolumes,sceneHotSmokeVolumes} from "./cloud-lines.mjs";
 import {hotSmokeBlocksIr} from "../rules/sand-and-hot-smoke.mjs";
 import {climbRange,lowestPoint} from "./climb-height.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
-import {vehicleFamily} from "../rules/vehicles.mjs";
+import {vehicleFamily,counterDimensions} from "../rules/vehicles.mjs";
 import {vegetationShotEffect} from "./atlas-terrain.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
 import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
@@ -165,7 +165,7 @@ export async function aimLaserScope(actor,payload,state,user,{tokenFor,tokenPose
   const poses=new Map(),poseOf=token=>{if(!poses.has(token))poses.set(token,tokenPose(token));return poses.get(token);};
   const {range,distance,hotCrossed,vegetation}=chooseLine(counterParts(tokenPose(target)),spot=>{
     const impact=justInside(spot,second),range=lineLength(muzzle,spot),distance=climbRange(source,target,range);
-    if(firingSide&&!inArc(first,spot,firingSide))throw outOfArc("Fire through the selected vehicle side arc.");
+    if(firingSide&&!inArc(first,spot,firingSide,counterDimensions(carrier.system.design.body)))throw outOfArc("Fire through the selected vehicle side arc.");
     if(distance>maxRange)throw new Error(`Target exceeds the maximum range of ${maxRange} inches.`);
     const origin={x:muzzle.x*scale,y:muzzle.y*scale},destination={x:impact.x*scale,y:impact.y*scale};
     const wallRefusal=arenaWallFireRefusal(wallsAt(source),origin,destination,{part:person?"pedestrian":"body",target:person?wallStance(target.actor.system):{},firer:carrier?{}:wallStance(actor.system)});

@@ -242,8 +242,8 @@ test("only the vehicle's owner or the GM gets a firing arc; anyone else gets the
 });
 
 test("the firing arc is the rules' own answer for every kind of mount, and the readout says what is drawn",()=>{
-  // The four faces of an ordinary counter.
-  for(const [mount,range] of [["front","90° (315° to 45° clockwise from the nose)"],["right","90° (45° to 135° clockwise from the nose)"],["rear","90° (135° to 225° clockwise from the nose)"],["left","90° (225° to 315° clockwise from the nose)"]]) {
+  // The four faces of a standard 1"x0.5" car counter follow its opposite-corner diagonals (±26.565° front/rear, ±63.435° sides; issue #839).
+  for(const [mount,range] of [["front","53.1° (333.4° to 26.6° clockwise from the nose)"],["right","126.9° (26.6° to 153.4° clockwise from the nose)"],["rear","53.1° (153.4° to 206.6° clockwise from the nose)"],["left","126.9° (206.6° to 333.4° clockwise from the nose)"]]) {
     const plan=armed({body:"midsize"},{mount}).plan();
     assert.equal(covers(plan.text),range);assert.equal(plan.overlay.arcs.length,1);assert.match(plan.text,new RegExp(`^${FIRING_ARC_NOTE} Test gun, ${mount}: at 12 in\\.`));
   }
@@ -253,8 +253,8 @@ test("the firing arc is the rules' own answer for every kind of mount, and the r
   assert.match(armed({body:"midsize"},{mount:"left",sponson:true}).plan().text,/Test gun, left sponson:/);
   assert.equal(covers(armed({body:"midsize"},{mount:"rear",pintle:true}).plan().text),"180° (90° to 270° clockwise from the nose)");
   assert.match(armed({body:"midsize"},{mount:"rear",pintle:true}).plan().text,/Test gun, rear pintle:/);
-  assert.equal(covers(armed({body:"trike"},{mount:"left"}).plan().text),"180° (225° to 45° clockwise from the nose)");
-  assert.equal(covers(armed({body:"trike"},{mount:"right"}).plan().text),"180° (315° to 135° clockwise from the nose)");
+  assert.equal(covers(armed({body:"trike"},{mount:"left"}).plan().text),"180° (206.6° to 26.6° clockwise from the nose)");
+  assert.equal(covers(armed({body:"trike"},{mount:"right"}).plan().text),"180° (333.4° to 153.4° clockwise from the nose)");
   // A sidecar's turret fires through the half circle on the sidecar's side; a cycle has no side mounts at all.
   for(const [side,range] of [["right","180° (0° to 180° clockwise from the nose)"],["left","180° (180° to 0° clockwise from the nose)"]]) {
     const plan=armed({body:"cycleHeavy",sidecar:"heavySidecar",sidecarSide:side},{mount:"turret",onSidecar:true},{extra:{sidecar:{attached:true,side}}}).plan();
@@ -286,11 +286,11 @@ test("the firing arc is the rules' own answer for every kind of mount, and the r
 });
 
 test("a turret's blocked end is hatched and named, and the range bands are the attack's own",()=>{
-  // A hovercraft with three thrust fans cannot fire a top weapon to the rear; with two it can.
+  // A hovercraft with three thrust fans cannot fire a top weapon to the rear (1"x0.5" counter rear arc is 53.1°); with two it can.
   const blocked=armed({body:"hoverStandard",thrustFans:3},{mount:"turret"}).plan(),open=armed({body:"hoverStandard",thrustFans:2},{mount:"turret"}).plan();
-  assert.equal(covers(blocked.text),"270° (225° to 135° clockwise from the nose)");
+  assert.equal(covers(blocked.text),"306.9° (206.6° to 153.4° clockwise from the nose)");
   assert.match(blocked.text,/ Blocked toward the rear \(hatched\): A hovercraft with three or four thrust fans cannot fire top-mounted weapons into its rear arc\. /);
-  assert.equal(blocked.overlay.blocked.length,1);assert.ok(blocked.overlay.hatches.length>=10);
+  assert.equal(blocked.overlay.blocked.length,1);assert.ok(blocked.overlay.hatches.length>=9);
   // Every hatch lies in the rear quarter, pointing away from the counter.
   for(const [x1,y1,x2,y2] of blocked.overlay.hatches){assert.ok(y1>=10&&y2>y1,"behind a counter that faces up the page");assert.ok(Math.abs(x2-10)<=y2-10+1e-6);}
   assert.equal(covers(open.text),"all around");assert.match(open.text,/ No blocked end\. /);assert.deepEqual([open.overlay.blocked,open.overlay.hatches],[[],[]]);
@@ -302,11 +302,11 @@ test("a turret's blocked end is hatched and named, and the range bands are the a
   assert.match(open.text,/ Range changes to hit: 0 to 1 in\. \+4; 1 to 4 in\. 0; 4 to 8 in\. -1; 8 to 12 in\. -2\.$/);
   assert.equal(open.overlay.bands.length,3);
   const short=armed({body:"midsize"},{mount:"front",maxRange:6}).plan();
-  assert.match(short.text,/at 6 in\. the arc covers 90°/);assert.match(short.text,/ Range changes to hit: 0 to 1 in\. \+4; 1 to 4 in\. 0; 4 to 6 in\. -1\. Maximum range 6 in\.$/);
+  assert.match(short.text,/at 6 in\. the arc covers 53\.1°/);assert.match(short.text,/ Range changes to hit: 0 to 1 in\. \+4; 1 to 4 in\. 0; 4 to 6 in\. -1\. Maximum range 6 in\.$/);
   assert.equal(short.overlay.bands.length,2);
-  // A band ring lies on its radius, across the arc only.
+  // A band ring lies on its radius, across the arc only (53 integer-degree rays from -26° to +26°).
   for(const [index,radius] of [[0,1],[1,4]])for(let at=0;at<short.overlay.bands[index].length;at+=2)assert.ok(Math.abs(Math.hypot(short.overlay.bands[index][at]-10,short.overlay.bands[index][at+1]-10)-radius)<1e-9);
-  assert.equal(short.overlay.bands[1].length/2,91);
+  assert.equal(short.overlay.bands[1].length/2,53);
 });
 
 test("a corner mount previews its drop zone; other mounts with nothing to show say so",()=>{

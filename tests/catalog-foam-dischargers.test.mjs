@@ -123,7 +123,8 @@ test("in play ground-aimed foam rocket extinguishes burning oil, and paint-proof
   await a.createEmbeddedDocuments("Item",[structuredClone(PRESETS.microLauncherFoamRocket)]);
   const mml=a.items.at(-1);
   const src=token(a,400,1200,0),tgt=token(b,400,800,180);canvas.scene=scene;
-  const burn=roadDrawing({x:200,y:900,rotation:0,shape:{width:50,height:50},flags:hazard({kind:"burningOil",sourceKind:"burningOil",ignites:0,burnsOut:25,expiresPhase:325})});
+  // Place burning oil within the 1"x0.5" car's ±26.565° front diagonal arc (issue #839).
+  const burn=roadDrawing({x:300,y:900,rotation:0,shape:{width:50,height:50},flags:hazard({kind:"burningOil",sourceKind:"burningOil",ignites:0,burnsOut:25,expiresPhase:325})});
   await command("start");
 
   // Direct hit on vehicle with paint-proof windshield: no blinding.
@@ -134,9 +135,9 @@ test("in play ground-aimed foam rocket extinguishes burning oil, and paint-proof
   await phases(5);
   assert.equal(b.system.turnState.paintedUntil??0,0);
 
-  // Ground-aimed foam rocket onto burning oil at (2.25, 9.25): rolls 1 -> extinguishes burning oil!
+  // Ground-aimed foam rocket onto burning oil at (3.25, 9.25): rolls 1 -> extinguishes burning oil!
   fixedDice(1,12);
-  const gndReport=String(await command("attack",a,{itemId:mml.id,tokenUuid:src.uuid,person:p.id,targetType:"ground",groundX:2.25,groundY:9.25}));
+  const gndReport=String(await command("attack",a,{itemId:mml.id,tokenUuid:src.uuid,person:p.id,targetType:"ground",groundX:3.25,groundY:9.25}));
   assert.match(gndReport,/0\.5 by 0\.5 inch foam counter placed/);
   assert.match(gndReport,/Foam extinguished burning oil/);
   assert.ok(burn.getFlag(ID,"hazard").burnsOut<=10,"burning oil extinguished immediately");

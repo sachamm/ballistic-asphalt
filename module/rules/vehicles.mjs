@@ -58,11 +58,17 @@ export function salvoArcs(mount,body,{sponson=false}={}) {
   }
   return vehicleFamily(body)==="trike"&&["left","right"].includes(mount)?[mount,"front"]:[null];
 }
+// Counter {length, width} in tabletop inches for a vehicle body's diagonal arc checks.
+export function counterDimensions(body) {
+  if(typeof body!=="string"||!body)return undefined;
+  const size=counterSize(body);
+  return {length:size.height,width:size.width};
+}
 export function vehicleArc(source,target,mount,body,{onSidecar=false,sidecarSide="right",blockedEnd="",salvoArc=null,pintle=false,sponson=false}={}) {
   const splitSides=isLongBody(body)||isYachtBody(body)||isOversizedHover(body);
+  const size=counterSize(body),dimensions={length:size.height,width:size.width};
   if(salvoArc) {
-    const size=splitSides?counterSize(body):null;
-    if(size?!longCounterArcs(longCounterOffset(source,target),counterLayout(body,size.height,size.width)).includes(salvoArc):!inArc(source,target,salvoArc))return false;
+    if(splitSides?!longCounterArcs(longCounterOffset(source,target),counterLayout(body,size.height,size.width)).includes(salvoArc):!inArc(source,target,salvoArc,dimensions))return false;
   }
   if(sponson)return ["left","right","rear"].includes(mount)&&inArc(source,target,mount,90);
   if(pintle)return inArc(source,target,mount,90);
@@ -71,16 +77,15 @@ export function vehicleArc(source,target,mount,body,{onSidecar=false,sidecarSide
   // cab cannot fire back past a bed that stands behind it (module/rules/turrets.mjs).
   if(blockedEnd&&(mount==="turret"||mount==="turretBack")) {
     const ends=Array.isArray(blockedEnd)?blockedEnd:[blockedEnd];
-    const size=splitSides?counterSize(body):null;
-    if(ends.some(end=>size?longCounterArcs(longCounterOffset(source,target),counterLayout(body,size.height,size.width)).includes(end):inArc(source,target,end)))return false;
+    if(ends.some(end=>splitSides?longCounterArcs(longCounterOffset(source,target),counterLayout(body,size.height,size.width)).includes(end):inArc(source,target,end,dimensions)))return false;
   }
   // A weapon on a long vehicle or yacht fires through the arc of the place it is mounted on (Compendium 1990 pp. 59, 64, 66):
   // the front, the rear, or the front or back half of a side.
   // On a truck that is the arc of the cab's or the bed's own place (p. 61).
-  if(splitSides&&mount!=="turret"&&mount!=="turretBack"){const size=counterSize(body);return longCounterArcs(longCounterOffset(source,target),counterLayout(body,size.height,size.width)).includes(mount);}
+  if(splitSides&&mount!=="turret"&&mount!=="turretBack")return longCounterArcs(longCounterOffset(source,target),counterLayout(body,size.height,size.width)).includes(mount);
   const family=vehicleFamily(body);
   if((family==="cycle"||family==="watercraft")&&!["front","rear"].includes(mount))return false;
-  return inArc(source,target,mount)||(family==="trike"&&["left","right"].includes(mount)&&inArc(source,target,"front"));
+  return inArc(source,target,mount,dimensions)||(family==="trike"&&["left","right"].includes(mount)&&inArc(source,target,"front",dimensions));
 }
 export function wheelPositions(design,wheels) {
   if(isSemiTrailer(design?.body)) {

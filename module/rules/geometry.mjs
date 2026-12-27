@@ -60,13 +60,42 @@ export function overlaps(first, second) {
 export function targetBearing(source, target) {
   return normalizeAngle(Math.atan2(target.x - source.x, source.y - target.y) * 180 / Math.PI - source.rotation);
 }
-export function inArc(source, target, mount, halfWidth=45) {
+
+// Corner-to-corner diagonal arc half-width in degrees for a rectangular counter of `length` by `width`
+// (Deluxe 1985 p. 14; Classic 1990 p. 25; Compendium 2e 1990 pp. 28, 64; Classic 2014 p. 25).
+// Front and rear span ±atan2(width, length); left and right span ±atan2(length, width).
+export function arcHalfWidth(mount, length, width) {
+  finite(length, "Counter length", { min: Number.EPSILON });
+  finite(width, "Counter width", { min: Number.EPSILON });
+  if (mount === "front" || mount === "rear") return Math.atan2(width, length) * 180 / Math.PI;
+  if (mount === "left" || mount === "right") return Math.atan2(length, width) * 180 / Math.PI;
+  return 0;
+}
+
+// Which of a rectangular counter's four diagonal arcs holds `target` (defaults to ±45° when no dimensions are given).
+export function arcFacing(source, target, dimensions) {
+  const angle = targetBearing(source, target);
+  const front = dimensions?.length !== undefined || dimensions?.width !== undefined
+    ? arcHalfWidth("front", dimensions.length, dimensions.width)
+    : 45;
+  return angle < front || angle > 360 - front ? "front" : angle < 180 - front ? "right" : angle < 180 + front ? "rear" : "left";
+}
+
+export function inArc(source, target, mount, halfWidth = 45) {
   // Either of a bus's two turrets (module/rules/turrets.mjs).
   if (mount === "turret" || mount === "turretBack") return true;
   const heading = { front: 0, right: 90, rear: 180, left: 270 }[mount];
   if (heading === undefined) return false;
+  let limit;
+  if (halfWidth && typeof halfWidth === "object") {
+    if (halfWidth.halfWidth !== undefined) limit = finite(halfWidth.halfWidth, "Arc half-width", { min: 0 });
+    else if (halfWidth.length !== undefined || halfWidth.width !== undefined) limit = arcHalfWidth(mount, halfWidth.length, halfWidth.width);
+    else limit = 45;
+  } else {
+    limit = finite(halfWidth, "Arc half-width", { min: 0 });
+  }
   const angle = normalizeAngle(targetBearing(source, target) - heading + 180) - 180;
-  return Math.abs(angle) <= halfWidth + 1e-8;
+  return Math.abs(angle) <= limit + 1e-8;
 }
 
 export function sweptPoses(start,end,step=0.05) {

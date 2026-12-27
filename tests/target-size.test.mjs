@@ -119,11 +119,11 @@ for(const path of ["vehicle","hand","tripod"])test(`${path}: a shot at a tire or
   }
 });
 
-// The target turned 30 degrees off the firer: the firer is in its front arc and sees its left side too.
+// The target turned 20 degrees off the firer: the firer is inside its 1"x0.5" ±26.565° front diagonal arc and sees its left side too (issue #839).
 for(const path of ["vehicle","hand","tripod"])test(`${path}: from the front arc, a shot at the side has the side's size`,async()=>{
   for(const [extra,size] of [[{side:"front"},-2],[{side:"left"},-1],[{},-2],[{side:"left",targetType:"tire"},-1],[{side:"left",targetType:"turret"},-2]]) {
     resetGameplay();
-    const f=await range(path,"compact","front",{parts:extra.targetType==="turret"?["turret1"]:[]});f.target.rotation=210;
+    const f=await range(path,"compact","front",{parts:extra.targetType==="turret"?["turret1"]:[]});f.target.rotation=200;
     const found=modifiersOf(await f.fire(extra));
     assert.equal(found.size,size,JSON.stringify(extra));
     // The -2 for a facing seen at an angle is unchanged.
