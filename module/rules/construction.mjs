@@ -37,6 +37,8 @@ import {areaLightMountError} from "./flares.mjs";
 import {CARRIER_KIND,carrierConstruction,carrierErrors,carrierTopSpeed,fittedCarrier,inCarrier} from "./car-top-carrier.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight,isAutoGrenadeLauncher} from "./grenade-launcher.mjs";
 import {restrictedMountRefusal} from "./restricted-mounts.mjs";
+import {ARMOR} from "./armor-types.mjs";
+import {COAT_KIND,coatBuild,coatErrors,isCoat} from "./radar-hiding.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
 import {DRAG_BODIES,DRAG_RACERS_OFFERED,DRAGSTER_FRONT_WEAPON_SPACES,DRAGSTER_FRONT_WEAPON_REFUSAL,ENGINE_POSITIONS,FRONT_SLICK_REFUSAL,dragBodyRow,dragRacerAcceleration,isDragRacer,isDragster,isSmallWheel} from "./drag-racing.mjs";
@@ -147,7 +149,6 @@ export function wheelProfile({tire,steelbelt,radial,offroad,slick,snowTire,tireF
 export const FACINGS = BASE_FACINGS;
 // Compendium 1990 p. 90: passenger bunks go only in a van or a larger vehicle (including tractors and enclosed or dump trailers).
 export const BUNK_BODIES = Object.freeze(["van", ...(BUSES_OFFERED ? Object.keys(BUS_BODIES) : []), ...Object.keys(TRUCK_CABS), ...(RIGS_OFFERED ? [...Object.keys(TRACTOR_BODIES), ...Object.keys(SEMI_TRAILERS).filter(body => !isSemiFlatbed(body))] : [])]);
-export const ARMOR = { plastic: [1,1], fireproof: [2,1], reflective: [1.1,1.1], reflectiveFireproof: [2.5,1.1] };
 
 // The built chassis and suspension, and (issue #23; Sacha, 2026-12-23) the built sidecar frame and sidecar
 // suspension, which after the first build change only through a paid campaign job that updates this record in the
@@ -384,6 +385,8 @@ export function construction(options) {
   if((!isBoatHull(options.body)&&(options.externalKeel||installed.some(data=>["propSilencer","depthCharge"].includes(data.kind)||data.naval?.type&&(!isHelicopterBody(options.body)||data.naval.wireGuided)||data.naval?.blueGreen)))||
      (!isHelicopterBody(options.body)&&(options.weaponWingSize||options.wingArmor||installed.some(data=>data.wingSide||data.kind==="rotorCamera"))))
     return {...stats,valid:false,errors:[...stats.errors,"Fit the accessory on its own boat or helicopter body."]};
+  if((isHelicopterBody(options.body)||isWaterBody(options.body)||isHoverBody(options.body))&&items.some(isCoat))
+    return {...stats,valid:false,errors:[...stats.errors,...coatErrors(options,items)]};
   if (!coverFamily(vehicleFamily(options.body??"midsize")) && options.items?.some(item=>(item.system??item).weaponCover&&(item.system??item).location!=="cargo"))
     return {...stats,valid:false,errors:[...stats.errors,"Weapon concealment requires a land vehicle."]};
   return stats;
@@ -612,6 +615,9 @@ function vehicleConstruction({ lowTech = false, cabExtension = 0, camperShell = 
     // Body blades (p. 57) price as three plastic armor points of the body,
     // whatever armor the vehicle carries.
     const bladeWeight=data.kind==="bodyBlades"?3*armorWeight*ARMOR.plastic[1]:0,bladeCost=data.kind==="bodyBlades"?3*armorCost*ARMOR.plastic[0]:0;
+    // A radar coat (Compendium 1990 p. 87) is priced and weighed from one point of its location's plastic armor; one
+    // shot away weighs nothing.
+    const coat=data.kind===COAT_KIND&&data.location!=="cargo"?coatBuild(body,data.mount??"front",{cost:armorCost,weight:(data.durability?.value??1)>0?armorWeight:0}):{cost:0,weight:0};
     // Heavy-duty brakes (Compendium 1990 p. 89) are bought for every wheel.
     // Overdrive (p. 90) is bought the same way. A heavy-duty transmission (p. 89) costs what the body does with its chassis.
     const brakeCost=data.location==="cargo"||data.onSidecar?0:data.kind===HEAVY_BRAKES_KIND?heavyBrakesCost(wheels):data.kind===OVERDRIVE_KIND?overdriveCost(wheels):data.kind===TRANSMISSION_KIND?transmissionCost(frameCost,chassisCost):0;
@@ -650,8 +656,8 @@ function vehicleConstruction({ lowTech = false, cabExtension = 0, camperShell = 
       if (!avail.available) guardErrors.push(`${item.name ?? data.kind} is not available in a low-tech campaign.`);
       else if (avail.costMultiplier > 1) rarityExtraCost = (nonnegative(data.cost ?? 0, "Equipment cost") + primaryAmmoCost) * (avail.costMultiplier - 1);
     }
-    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + decoyWeight + spikeWeight + bladeWeight + cageWeight + shockWeight + aeroWeight + guard.weight + primaryAmmoWeight) * count;
-    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + rarityExtraCost + ramCost + decoyCost + spikeCost + bladeCost + cageCost + brakeCost + shockCost + aeroCost + guard.cost + primaryAmmoCost) * count;
+    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + decoyWeight + spikeWeight + coat.weight + bladeWeight + cageWeight + shockWeight + aeroWeight + guard.weight + primaryAmmoWeight) * count;
+    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + rarityExtraCost + ramCost + decoyCost + spikeCost + coat.cost + bladeCost + cageCost + brakeCost + shockCost + aeroCost + guard.cost + primaryAmmoCost) * count;
     const cover = item.type==="weapon" ? installedCover(data) : {cost:0,weight:0,space:0};
     cost += cover.cost * count;
     fittedGearCost += cover.cost * count;
@@ -999,6 +1005,7 @@ function vehicleConstruction({ lowTech = false, cabExtension = 0, camperShell = 
   if ((body === "pickup" || body === "van") && chassis === "extraHeavy" && wheels !== 6) errors.push("This chassis requires six wheels.");
   // A bus takes a turret of up to four spaces (Compendium 1990 p. 82). Car trailers use their p. 59 size caps.
   const turretCapacity = smallTrailer ? trailerTurretCapacity(body, trailerConversion) : semiTrailer ? semiTurretCapacity(body) : bodyTurretCapacity(body);
+  errors.push(...coatErrors({body,windShell,bed},items));
   const receivers=new Set();
   for(const item of items) {
     const part=item.system??item;

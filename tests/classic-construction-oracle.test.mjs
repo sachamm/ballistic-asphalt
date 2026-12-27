@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {BODIES,PLANTS,TIRES,ARMOR,construction,performance} from "../module/rules/construction.mjs";
+import {BODIES,PLANTS,TIRES,construction,performance} from "../module/rules/construction.mjs";
+import {ARMOR} from "../module/rules/armor-types.mjs";
 import {CAR_BODY_ROWS,CAR_POWER_ROWS,CAR_TIRE_ROWS,CAR_ARMOR_FACTORS,BASE_CAR,CHASSIS_CASES,SUSPENSION_CASES,TIRE_OPTION_CASES,PERFORMANCE_CASES,LOADED_CASES,CARGO_SPARE_CASE} from "./fixtures/classic-2014-construction.mjs";
 test("source car body, electric unit, ordinary tire and nonmetal armor numbers match every selected printed row",()=>{
   for(const [expected,actual,count]of [[CAR_BODY_ROWS,BODIES,9],[CAR_POWER_ROWS,PLANTS,6],[CAR_TIRE_ROWS,TIRES,4],[CAR_ARMOR_FACTORS,ARMOR,4]]) {

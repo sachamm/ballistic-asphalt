@@ -2,7 +2,7 @@
 // Campaign jobs for external fittings (#592). Only positive changes to a
 // particular part are billable. Removing a part cannot pay for new armor.
 import {FOIL_KIND,foilJob,fittedFoils} from "./oversized-foils.mjs";
-import {ARMOR} from "./construction.mjs";
+import {ARMOR} from "./armor-types.mjs";
 import {HUB_KIND,HUB_SOURCE,hubConstruction,hubPositions,installedHubs} from "./armored-hubs.mjs";
 import {DECOY_GUARD} from "./wheelguards.mjs";
 import {POD_KIND,POD_SOURCE,POD_SIDES,POD_TOP,POD_MOUNTS,POD_ARMOR_MAX,POD_ARMOR_COST,POD_EJECTOR_COST,

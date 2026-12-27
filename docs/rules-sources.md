@@ -13140,7 +13140,7 @@ Source: Compendium, second edition (1990), pp. 77 and 90. Each number was read f
 
 **Not built.**
 - Armor-piercing missiles, and missiles on rocket platforms, in rocket weapon pods and in rocket magazines.
-- The radar-proof coating (p. 87), automatic targeting (p. 87) and the surface-to-air missile (p. 77).
+- The surface-to-air missile (p. 77). Radar-proof armor and the radar coat are under "Hiding from radar" below.
 
 ### Radar power and warnings, December 26, 2026 (issue #27)
 
@@ -13260,7 +13260,6 @@ Source: Compendium, second edition (1990), pp. 87 and 89. Each number was read f
 
 **Not built.**
 - Sonar sensors, which work only between a unit and a target both in water (boats, #28).
-- The radar-proof coating (p. 87) that also hides a vehicle from radar sensors.
 - The personal identifier for someone on foot, and the sonar identifier for torpedoes.
 - A cloud between the sensor and something already inside does not make it "come in" again when the cloud clears.
 
@@ -16868,6 +16867,45 @@ Its sabot, shaped-charge and squash-head shells (pp. 80-81) are sold for it. It 
 *Decided December 26, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.* A tank gun
 carried as cargo is held to no mount. A pod, a pintle and a sidecar are refused with the turret.
 
+## Hiding from radar (Compendium, second edition, 1990, pp. 50 and 87; issue #27)
+
+Two separate items. Rules are in `module/rules/radar-hiding.mjs`; both were read from the page images.
+
+**Radar-proof armor** (p. 50) is two more kinds of plastic armor: twice the price of plain or of fireproof armor, at
+the same weight. A vehicle whose outside armor is all radar-proof is found by a searching radar only on a 6 on one
+die. Each armor location with nothing left on it adds 1. A radar searches once in ten turns. Once it has found the
+vehicle it keeps it until the contact is broken. The next search is then due ten turns after the last one.
+
+**The radar coat** (p. 87) is bought for one armor location at a time (`radarCoatFront` and its fellows). It costs ten
+points of the body's plastic armor and weighs one. It is one more point on that location, over any armor, and is
+gone with the first hit there. Radar gets no hold on the vehicle unless it can see a location without a coat, or an
+unarmored item outside. A turret needs the roof coated even against ground radar.
+
+Both act on radar sweeps, on the lock of a radar-guided missile, and on automatic targeting by radar.
+
+**Decisions.** *Decided December 26, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+- Every armor location with no armor left adds 1 to the search, one that never had any included.
+- Metal armor anywhere, ordinary sidecar, fan or wheelguard armor, or an armored weapon pod or carrier ends the
+  protection. The last two have no radar-proof kind here.
+- A search made to launch a missile uses the firing action and the weapon's shot for the turn if it fails, as the
+  jammer's die does. The missile stays on its launcher.
+- A contact is broken when the searcher's radar is out, a wall, solid terrain or another level comes between them,
+  or they are more than 3 miles apart. This is checked as each phase ends. Each vehicle keeps its own contacts.
+- Between encounters nothing is remembered, so every sweep has its die.
+- A coat takes one point of any hit on its location: fire, a collision, or a weapon. A burning vehicle loses them all
+  with the fire's first point. Accessories on a coated side are covered.
+- A coat that has been shot away weighs nothing. It cannot be repaired or patched; it is bought again.
+- On a cycle the coat lies over the wind shell, which it needs, and is struck first.
+- Helicopters are refused, as printed. Boats and hovercraft are refused too: the page prices the coat from a land
+  body's armor locations. An open load bed or a flatbed is exposed cargo and is refused.
+- Radar never sees the back of a truck's cab or the front of its load bed.
+- Exposed items: a rocket platform, a rocket pod, an earth station that is not stowed, a cargo rack and what is on
+  it, a roof carrier with no armor, and cargo in a pickup's open back.
+- What the radar sees depends on where it stands: past the counter's front, back or side line. It sees the roof when
+  it is higher than the vehicle.
+- A radar set's help to its own vehicle's aim is lost against a vehicle its radar cannot find. Area sweeps and
+  thrown grenades aim at the ground and are not affected.
+
 Tests: `tests/tank-gun.test.mjs`,
 `tests/mine-thrower.test.mjs`.
 
@@ -16920,3 +16958,6 @@ Gated behind `compendium-2e-1990` (`module/rules/compendium-skills.mjs`,
   above 9 GE / 30%; below 0 mph sinks), 90° per-step direction-change limit
   enforced during deep-water swimming, deep-water pedestrian movement, and
   `30 + 10×level` second underwater breath-holding tracked in `waterExposure`.
+
+`tests/mine-thrower.test.mjs`,
+`tests/radar-hiding.test.mjs`.
