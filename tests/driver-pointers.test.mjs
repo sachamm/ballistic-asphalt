@@ -206,6 +206,21 @@ test("ordinary _preUpdate enforces ownership on child, current parent and destin
   assert.equal(checkActorPointerSave(bossA,{"system.employerId":"d-crew"},{},alice),false);
   assert.equal(warns.at(-1),POINTER_CYCLE);
 
+  // Batch Actor.updateDocuments reciprocal/3-node employer cycles are rejected; acyclic batches pass.
+  const batchA=makeActor({id:"batch-a",type:"driver",ownerIds:["alice"],system:{employerId:""}});
+  const batchB=makeActor({id:"batch-b",type:"driver",ownerIds:["alice"],system:{employerId:""}});
+  const batchC=makeActor({id:"batch-c",type:"driver",ownerIds:["alice"],system:{employerId:""}});
+  actors.push(batchA,batchB,batchC);
+  const reciprocalUpdates=[{_id:"batch-a","system.employerId":"batch-b"},{_id:"batch-b","system.employerId":"batch-a"}];
+  assert.equal(checkActorPointerSave(batchA,reciprocalUpdates[0],{updates:reciprocalUpdates},alice),false);
+  assert.equal(warns.at(-1),POINTER_CYCLE);
+  const triCycleUpdates=[{_id:"batch-a","system.employerId":"batch-b"},{_id:"batch-b","system.employerId":"batch-c"},{_id:"batch-c","system.employerId":"batch-a"}];
+  assert.equal(checkActorPointerSave(batchA,triCycleUpdates[0],{updates:triCycleUpdates},alice),false);
+  assert.equal(warns.at(-1),POINTER_CYCLE);
+  const acyclicUpdates=[{_id:"batch-a","system.employerId":"batch-b"},{_id:"batch-b","system.employerId":"batch-c"}];
+  assert.equal(checkActorPointerSave(batchA,acyclicUpdates[0],{updates:acyclicUpdates},alice),true);
+  assert.equal(checkActorPointerSave(batchB,acyclicUpdates[1],{updates:acyclicUpdates},alice),true);
+
   // Active encounter locks participating vehicle ownerDriverId and seated active crew employerId.
   encounterState={active:true,participants:["Actor.v-car"]};
   assert.equal(checkActorPointerSave(car,{"system.ownerDriverId":"d-b"},{},alice),false);

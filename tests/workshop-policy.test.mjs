@@ -197,6 +197,14 @@ test("requestGmQueryReport extracts result.text for both complete and partial st
     const unexpectedMsg=await requestGmQueryReport("workshopSave",car.uuid,{operationId:"op6"});
     assert.equal(unexpectedMsg.flags["ballistic-asphalt"].status,"failed");
     assert.match(unexpectedMsg.content,/ba-card--error.*Unsupported query outcome/);
+
+    // Non-string malformed statuses (null, numeric) also fail closed instead of falling through to complete.
+    for(const malformedStatus of [null,500,false]) {
+      gm.query=async()=>({status:malformedStatus,text:"Save failed"});
+      const malformedMsg=await requestGmQueryReport("workshopSave",car.uuid,{operationId:`op-${String(malformedStatus)}`});
+      assert.equal(malformedMsg.flags["ballistic-asphalt"].status,"failed",`malformed status ${String(malformedStatus)} must not report complete`);
+      assert.match(malformedMsg.content,/ba-card--error.*Unsupported query outcome/);
+    }
   } finally {
     globalThis.ChatMessage=prevChat;
     delete gm.query;
@@ -290,19 +298,30 @@ test("ballistic-asphalt.mjs never auto-opens FightAwards on fightEnded, posts GM
       assert.equal(posted.length,2);
       assert.deepEqual(opened,[]);
 
-      // renderChatMessageHTML removes the button for non-GMs and wires click forwarding for GMs.
+      // renderChatMessageHTML requires authentic GM-authored fightSummary flag, ignores unrelated/forged messages,
+      // removes the button for non-GMs, and uses the flag's fightId (not arbitrary dataset markup) for GM clicks.
       const renderHandlers=hookLists.on.get("renderChatMessageHTML")??[];
       assert.equal(renderHandlers.length,1);
+      const gmMessage={author:gm,getFlag:(scope,key)=>scope==="ballistic-asphalt"&&key==="fightSummary"?{fightId:"fight-42"}:undefined};
+      const unrelatedMessage={author:gm,getFlag:()=>undefined};
+      const forgedPlayerMessage={author:owner,getFlag:(scope,key)=>scope==="ballistic-asphalt"&&key==="fightSummary"?{fightId:"forged"}:undefined};
+
+      for(const untrusted of [unrelatedMessage,forgedPlayerMessage]) {
+        const untrustedBtn={dataset:{fightId:"forged"},remove(){throw new Error("Untrusted message button must be ignored");},addEventListener(){throw new Error("Untrusted message must not bind click");}};
+        game.user=gm;
+        renderHandlers[0](untrusted,{querySelector:selector=>selector==='[data-action="openFightAwards"]'?untrustedBtn:null});
+      }
+
       let removed=false;
       const nonGmBtn={dataset:{fightId:"fight-42"},remove(){removed=true;},addEventListener(){throw new Error("Non-GM must not bind click");}};
       game.user=owner;
-      renderHandlers[0]({},{querySelector:selector=>selector==='[data-action="openFightAwards"]'?nonGmBtn:null});
+      renderHandlers[0](gmMessage,{querySelector:selector=>selector==='[data-action="openFightAwards"]'?nonGmBtn:null});
       assert.equal(removed,true);
 
       let clickHandler=null;
-      const gmBtn={dataset:{fightId:"fight-42"},remove(){throw new Error("GM must keep button");},addEventListener(type,fn){if(type==="click")clickHandler=fn;}};
+      const gmBtn={dataset:{fightId:"tampered-attr"},remove(){throw new Error("GM must keep button");},addEventListener(type,fn){if(type==="click")clickHandler=fn;}};
       game.user=gm;
-      renderHandlers[0]({},{querySelector:selector=>selector==='[data-action="openFightAwards"]'?gmBtn:null});
+      renderHandlers[0](gmMessage,{querySelector:selector=>selector==='[data-action="openFightAwards"]'?gmBtn:null});
       assert.equal(typeof clickHandler,"function");
       clickHandler();
       assert.deepEqual(opened,["fight-42"]);

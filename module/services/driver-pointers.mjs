@@ -42,7 +42,7 @@ export function pointerFieldFor(actor) {
   return POINTER_FIELDS[actor?.type]??null;
 }
 
-export function validatePointerTarget(actor,targetId,user,{actors}={}) {
+export function validatePointerTarget(actor,targetId,user,{actors,pendingEmployers}={}) {
   const field=pointerFieldFor(actor);
   if(!field)return null;
   if(targetId==="")return null;
@@ -58,13 +58,28 @@ export function validatePointerTarget(actor,targetId,user,{actors}={}) {
     while(cursor) {
       if(seen.has(cursor.id))return POINTER_CYCLE;
       seen.add(cursor.id);
-      const nextId=cursor._source?.system?.employerId??cursor.system?.employerId??"";
+      const nextId=pendingEmployers?.has(cursor.id)
+        ?pendingEmployers.get(cursor.id)
+        :(cursor._source?.system?.employerId??cursor.system?.employerId??"");
       if(!nextId||typeof nextId!=="string")break;
       if(seen.has(nextId))return POINTER_CYCLE;
       cursor=worldActors?.get?.(nextId)??null;
     }
   }
   return null;
+}
+
+function pendingBatchEmployers(options,worldActors) {
+  if(!Array.isArray(options?.updates)||!options.updates.length)return null;
+  const pending=new Map();
+  for(const entry of options.updates) {
+    if(!entry||typeof entry!=="object"||typeof entry._id!=="string"||!entry._id)continue;
+    const doc=worldActors?.get?.(entry._id);
+    if(doc?.type!=="driver")continue;
+    const {touched,next}=readPointerChange(entry,"employerId");
+    if(touched)pending.set(doc.id,next);
+  }
+  return pending.size?pending:null;
 }
 
 function isSeatedActiveCrew(actor,state,worldActors) {
@@ -186,7 +201,8 @@ export function pointerUpdateRefusal(actor,changes,user,options={},{actors,encou
     const prevParent=worldActors?.get?.(current);
     if(prevParent&&!isOwner(prevParent,requester))return POINTER_REQUIRES_OWNER;
   }
-  const targetError=validatePointerTarget(actor,next,requester,{actors:worldActors});
+  const pendingEmployers=actor.type==="driver"?pendingBatchEmployers(options,worldActors):null;
+  const targetError=validatePointerTarget(actor,next,requester,{actors:worldActors,pendingEmployers});
   if(targetError)return targetError;
   // Deletion recovery bypasses the encounter lock only for a GM clearing a link whose referenced Driver was deleted.
   const authorizedDeletionRecovery=options?.[SYSTEM_ID]?.deletionRecovery===true

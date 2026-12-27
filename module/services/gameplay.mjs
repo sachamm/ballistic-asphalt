@@ -771,7 +771,7 @@ export async function configureTerrainFromApi(region,data,...rest) {
 }
 function gmQueryOutcome(result) {
   if(result&&typeof result==="object"&&!Array.isArray(result)) {
-    if(typeof result.status==="string") {
+    if(Object.hasOwn(result,"status")&&result.status!==undefined) {
       if(result.status==="failed"||result.status==="blocked") {
         const report=typeof result.text==="string"&&result.text?result.text:"The request stopped. Review the record with the GM before retrying.";
         return {status:result.status,refusal:true,report};

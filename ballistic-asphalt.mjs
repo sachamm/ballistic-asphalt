@@ -50,8 +50,11 @@ Hooks.on(`${SYSTEM_ID}.fightEnded`,fight=>{
 Hooks.on("renderChatMessageHTML",(message,html)=>{
   const button=html?.querySelector?.('[data-action="openFightAwards"]');
   if(!button)return;
+  const fightSummary=message?.getFlag?.(SYSTEM_ID,"fightSummary");
+  const fightId=typeof fightSummary?.fightId==="string"?fightSummary.fightId:"";
+  if(!fightId||!message?.author?.isGM)return;
   if(!game.user?.isGM){button.remove();return;}
-  button.addEventListener("click",()=>FightAwards.open(button.dataset.fightId||null));
+  button.addEventListener("click",()=>FightAwards.open(fightId));
 });
 Hooks.on("preCreateActor",initializeActorCounter);
 Hooks.on("drawRegion",drawWallOpenings);
