@@ -4,6 +4,7 @@
 // unknown until it fires. A multi-fire rocket pod counts as a single rocket.
 // The classes are the pp. 55-56 weapon headings.
 import {coverClosed} from "./weapon-covers.mjs";
+import {portPatched} from "./port-patch.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {weaponType} from "./equipment.mjs";
 import {burstChargeOf} from "./dischargers.mjs";
@@ -111,7 +112,7 @@ export function declaredWeaponPorts(items,{revealDecoys=false}={}) {
     const {type,data}=entry;
     const decoy=type==="component"&&data.kind==="fakeWeapon";
     if((type!=="weapon"&&!decoy)||data.location==="cargo"||data.personal===true)return null;
-    if(!decoy&&coverClosed(data))return null;
+    if(!decoy&&(coverClosed(data)||portPatched(data)))return null;
     if(decoy&&data.durability?.value<=0)return null;
     // An explicit zero (or negative) quantity records no weapon.
     if(Number.isInteger(data.quantity)&&data.quantity<=0)return null;

@@ -86,6 +86,10 @@
     metal on a wheel's outside.
   - A turret for one targeting laser (p. 85), fixed or pop-up: for a car of
     any size, or a sidecar, with no other turret.
+  - A cover over one weapon's firing port (p. 82): other players do not see
+    the weapon listed until its first shot blows the cover away.
+  - A second driver position (p. 89): a gunner can take the controls, or the
+    driver take them back, as a firing action.
 
 - Radar-seeking rockets from the 1990 Compendium (p. 83; `#27`): any rocket
   weapon, joined to a radar detector and switched on, fires by itself at a

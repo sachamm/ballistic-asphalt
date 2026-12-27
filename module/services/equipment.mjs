@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {afloat} from "../rules/amphibious.mjs";
+import {planSecondDriver} from "../rules/second-driver.mjs";
 import {readEncounter} from "./encounter-store.mjs";
 import {blockedByOthers} from "./radio-blocker.mjs";
 import {ownRadarJammed} from "../rules/vehicle-sensors.mjs";
@@ -130,6 +131,15 @@ export async function assignTurretGunner(actor,payload,state) {
   await turret.update(update);
   if((turret.system.assignedCrew??"")!==person)throw new Error(`${turret.name}: the gunner was not saved; nothing changed.`);
   return `${turret.name}: ${person?`${game.actors.get(person)?.name??"the gunner"} is in the turret`:"no gunner is in the turret"}.`;
+}
+
+// Whose station has the second set of controls (Compendium 1990 p. 89).
+export async function assignSecondDriver(actor,payload,state) {
+  if(state.active)throw new Error("Choose the second driver between encounters.");
+  const {unit,person,update}=planSecondDriver(actor.items.contents,actor.system.crew,payload);
+  await unit.update(update);
+  if(unit.system.assignedCrew!==person)throw new Error(`${unit.name}: the gunner was not saved; nothing changed.`);
+  return `${unit.name}: at ${game.actors.get(person)?.name??"the gunner"}'s station.`;
 }
 
 export async function settleDependents(actor,options) {

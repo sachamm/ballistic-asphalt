@@ -16941,6 +16941,44 @@ turret" is our name for the page's smallest turret. Rules are in `module/rules/t
 
 Tests: `tests/laser-turret.test.mjs`.
 
+## Cover over a firing port (Compendium, second edition, 1990, p. 82; issue #27)
+
+$100 and 10 lb, no space, on one weapon. While it is on, other players' list of the vehicle's weapons leaves the weapon
+out. The weapon's first shot blows it away. A mechanic puts on a new one as an Easy job. It is fitted from "Vehicle
+fittings" on the vehicle's sheet. Rules are in `module/rules/port-patch.mjs`; the page was read from its image.
+
+**Decisions.** *Decided December 26, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+- Any one weapon installed in the vehicle takes one: fixed, in a turret, in a pod or on a sidecar, droppers included. A
+  gun on a pintle, a hand weapon and a bomb have no port to cover.
+- The weapon's own shot is not affected. A shot that is refused, or a missile that finds no target and stays on its
+  launcher, leaves the cover on.
+- A blown cover weighs nothing but stays in the vehicle's price. Its replacement costs $100. A first one on a vehicle
+  already built adds the ten-percent refitting charge (p. 52).
+- Enemy fire does not strip it, and it stops no damage.
+- It hides the weapon on the sheet only. Foundry sends every client the whole vehicle.
+
+Tests: `tests/port-patch.test.mjs`.
+
+## Second driver position (Compendium, second edition, 1990, p. 89; issue #27)
+
+Preset `secondDriver`: $1,000, 50 lb, no space. One gunner's station also has the vehicle's controls. Passing the
+controls either way is a firing action. The driver's own seat can always take them back, even with the switch at the
+gunner's station destroyed. Rules are in `module/rules/second-driver.mjs`; the page was read from its image.
+
+**Decisions.** *Decided December 26, 2026, under Sacha's standing instruction to follow our recommendation on edge cases.*
+- The page gives no damage points. It has the usual single one.
+- Whoever takes the controls spends the firing action: the gunner to have them, the driver to have them back.
+- The second driver drives as the driver does: no added difficulty, brakes and accelerator included, from a stop as well,
+  and with weapons and controls in the same turn. The limits on someone who takes over from an ordinary seat
+  (Classic p. 30) do not apply. The vehicle uses the second driver's own skill, with no reflex bonus.
+- With the switch destroyed the gunner cannot take the controls. One who already has them keeps them.
+- If the second driver is put out and the driver can drive, the driver has the controls again when the phase ends, at no
+  cost.
+- With several gunners aboard, its station is chosen between encounters. With one, it is that gunner's.
+- A vehicle takes one, and needs a gunner.
+
+Tests: `tests/second-driver.test.mjs`.
+
 ## Radar-seeking rockets (Compendium, second edition, 1990, p. 83; issue #27)
 
 Any rocket weapon can have rockets that home on radar, at $100 a rocket: on the weapon for a single rocket, on each
