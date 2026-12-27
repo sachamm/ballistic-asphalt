@@ -122,15 +122,23 @@
     // A stand-in for one of Foundry's own elements, outside any window the system styles: its focus ring is the host's.
     const hostOwned=element.hasAttribute("data-host")&&!element.closest(".application.ballistic-asphalt");
     // Check whether an unrelated painted overlay covers the focused element's visible rectangle (SC 2.4.11).
+    // Walks hit ancestors up to the common ancestor with the focused control and checks effective ancestor opacity.
     // Note: elementFromPoint() respects pointer-events, so a pointer-events:none visual overlay is outside this heuristic.
     let obscured=false,obscuredBy=null;
     const visLeft=Math.max(rect.left,clip.left),visRight=Math.min(rect.right,clip.right),visTop=Math.max(rect.top,clip.top),visBottom=Math.min(rect.bottom,clip.bottom);
     if((whole||caretOnly)&&visRight-visLeft>=2&&visBottom-visTop>=2) {
       const label=element.closest("label"),same=hit=>!hit||element===hit||element.contains(hit)||hit.contains(element)||(label&&label.contains(hit));
-      const painted=hit=>{const s=getComputedStyle(hit),bg=parseColor(s.backgroundColor);return Boolean((bg&&bg.a>0)||s.backgroundImage!=="none"||ownText(hit));};
+      const effectiveOpacity=node=>{let op=1;for(let cur=node;cur&&cur.nodeType===1;cur=cur.parentElement){const s=getComputedStyle(cur);if(s.visibility==="hidden")return 0;op*=parseFloat(s.opacity);if(op<=0)return 0;}return op;};
+      const paintedCover=hit=>{
+        for(let node=hit;node&&node.nodeType===1&&!node.contains(element);node=node.parentElement) {
+          const s=getComputedStyle(node),bg=parseColor(s.backgroundColor);
+          if(((bg&&bg.a>0)||s.backgroundImage!=="none"||ownText(node))&&effectiveOpacity(node)>0)return node;
+        }
+        return null;
+      };
       const pts=[[visLeft+1,visTop+1],[(visLeft+visRight)/2,(visTop+visBottom)/2],[visRight-1,visBottom-1]];
-      const hits=pts.map(([x,y])=>document.elementFromPoint(x,y));
-      if(hits.every(hit=>hit&&!same(hit)&&painted(hit))){obscured=true;obscuredBy=name(hits[1]??hits[0]);}
+      const covers=pts.map(([x,y])=>{const hit=document.elementFromPoint(x,y);return hit&&!same(hit)?paintedCover(hit):null;});
+      if(covers.every(Boolean)){obscured=true;obscuredBy=name(covers[1]??covers[0]);}
     }
     return {index:element.dataset.baTab===undefined?null:Number(element.dataset.baTab),hostOwned,element:name(element),
       outline:{style:style.outlineStyle,width,offset,color:outline?hex(outline):null},band:band?hex(band):null,

@@ -48,11 +48,26 @@ export function licenseLineProblems(name,text) {
 }
 
 function hasExternalUseHref(text) {
-  for(const match of text.matchAll(/<\s*use\b[^>]*\b(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))/gi)) {
-    const target=(match[1]??match[2]??match[3]??"").trim();
-    if(!target.startsWith("#"))return true;
+  for(const [tag] of text.matchAll(/<\s*use\b[^>]*>/gi)) {
+    for(const match of tag.matchAll(/(?<![\w:-])(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))/gi)) {
+      const target=(match[1]??match[2]??match[3]??"").trim();
+      if(!target.startsWith("#"))return true;
+    }
   }
   return false;
+}
+
+function extractSvgSnippets(text) {
+  const snippets=[];
+  let depth=0,start=-1;
+  for(const match of text.matchAll(/<\s*(\/?)\s*svg\b[^>]*>/gi)) {
+    const closing=match[1]==="/",selfClosing=!closing&&/\/\s*>$/.test(match[0]);
+    if(selfClosing){if(depth===0)snippets.push(match[0]);}
+    else if(!closing){if(depth===0)start=match.index;depth++;}
+    else if(depth>0){depth--;if(depth===0){snippets.push(text.slice(start,match.index+match[0].length));start=-1;}}
+  }
+  if(depth>0&&start>=0)snippets.push(text.slice(start));
+  return snippets;
 }
 
 const INLINE_SVG_PATTERNS=[
@@ -75,8 +90,7 @@ export function staticSvgAndColorIssues(name,text) {
   if((isCss||isInlineSvgModule)&&/\bcurrentColor\b/i.test(text))
     problems.push(`${name}: must not use currentColor (use opaque CSS tokens or semantic classes)`);
   if(isInlineSvgModule) {
-    const matched=[...text.matchAll(/<\s*svg\b[\s\S]*?<\/\s*svg\s*>/gi)].map(match=>match[0]);
-    const snippets=name==="module/sheets/icons.mjs"?[text]:matched;
+    const snippets=name==="module/sheets/icons.mjs"?[text]:extractSvgSnippets(text);
     const targets=snippets.length?snippets:[text];
     const patterns=snippets.length?INLINE_SVG_PATTERNS:FALLBACK_SVG_PATTERNS;
     for(const snippet of targets) {
