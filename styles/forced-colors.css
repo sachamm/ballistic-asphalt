@@ -1,0 +1,131 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Forced colors (Windows High Contrast). Sole trailing @media (forced-colors: active) block.
+   Browsers replace author colors and drop box-shadow in this mode, so each state keeps a
+   CSS system-color edge, outline, fill, stroke or border style that does not depend on hue. */
+@media (forced-colors: active) {
+  .ballistic-asphalt .record-body button,
+  .ballistic-asphalt .ba-btn { color: ButtonText; background: ButtonFace; border-color: ButtonText; }
+  .ballistic-asphalt .record-body button:disabled,
+  .ballistic-asphalt .ba-btn:disabled { color: GrayText; background: ButtonFace; border-color: GrayText; border-style: dashed; }
+  .ballistic-asphalt .record-body :is(input,select,textarea):disabled,
+  .ballistic-asphalt .ba-field:disabled { color: GrayText; border-color: GrayText; border-style: dashed; }
+  .ballistic-asphalt .ba-field { color: FieldText; background: Field; border-color: ButtonText; }
+  .ballistic-asphalt .record-body button:focus,
+  .ballistic-asphalt .record-body :is(button,input,select,textarea,summary,[data-focus-key]):focus-visible,
+  .ballistic-asphalt .record-body [data-practice-status]:focus,
+  .ballistic-asphalt .record-body .ba-banner:focus,
+  .ballistic-asphalt :is(.ba-btn,.ba-field):focus-visible,
+  .ballistic-asphalt .ba-tablist [role="tab"]:focus-visible,
+  .ballistic-asphalt [role="tabpanel"]:focus-visible,
+  .ballistic-asphalt.ba-card summary:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; box-shadow: none; }
+  .ballistic-asphalt:where(.application,.record-sheet,#ba-practice-setup):not(.minimized) > .window-content:focus-visible { outline: 3px solid Highlight; outline-offset: -3px; box-shadow: none; }
+  .ballistic-asphalt > p.ba-error { color: CanvasText; background: Canvas; border-inline-start: 3px solid CanvasText; }
+  .ballistic-asphalt .record-body :is(input,select,textarea)[aria-invalid="true"] { border: 3px double CanvasText; }
+  .ballistic-asphalt .record-body [data-practice-error]:not(:empty),
+  .ballistic-asphalt .record-body :is(p,div):is(.ba-danger,.ba-error):not(:empty),
+  .ballistic-asphalt .record-body .ba-save-errors:not(:empty) { color: CanvasText; background: Canvas; border-inline-start: 3px solid CanvasText; padding-inline-start: 0.5rem; }
+  .ballistic-asphalt .ba-banner { color: CanvasText; background: Canvas; border: 1px solid CanvasText; border-inline-start-width: 5px; }
+  .ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member]) { background: Canvas; border-color: ButtonText; }
+  .ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member]):checked::after { border-color: CanvasText; }
+  .ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member]):disabled,
+  .ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member]):checked:disabled::after { border-color: GrayText; }
+  /* Inline icons (.ba-icon and .ba-icon__dot) mapped to CSS system colors. */
+  .ballistic-asphalt .ba-icon { fill: none; stroke: CanvasText; }
+  .ballistic-asphalt .ba-icon .ba-icon__dot { fill: CanvasText; stroke: none; }
+  .ballistic-asphalt button .ba-icon { stroke: ButtonText; }
+  .ballistic-asphalt button .ba-icon .ba-icon__dot { fill: ButtonText; }
+  .ballistic-asphalt button:disabled .ba-icon { stroke: GrayText; }
+  .ballistic-asphalt button:disabled .ba-icon .ba-icon__dot { fill: GrayText; }
+  .ballistic-asphalt [role="tab"] .ba-icon { stroke: ButtonText; }
+  .ballistic-asphalt [role="tab"] .ba-icon .ba-icon__dot { fill: ButtonText; }
+  .ballistic-asphalt [role="tab"][aria-selected="true"] .ba-icon { stroke: SelectedItemText; }
+  .ballistic-asphalt [role="tab"][aria-selected="true"] .ba-icon .ba-icon__dot { fill: SelectedItemText; }
+  /* APG tabs. */
+  .ballistic-asphalt .ba-tablist { border-color: CanvasText; }
+  .ballistic-asphalt .ba-tablist [role="tab"] { background: ButtonFace; color: ButtonText; border-color: ButtonText; }
+  .ballistic-asphalt .ba-tablist [role="tab"][aria-selected="true"] { background: SelectedItem; color: SelectedItemText; border-color: Highlight; }
+  /* Status badges, metal badges, gauges and phase forecast pips. */
+  .ballistic-asphalt .ba-badge--ok { background: Canvas; color: CanvasText; border: 1.5px solid CanvasText; }
+  .ballistic-asphalt .ba-badge--warn { background: Canvas; color: CanvasText; border: 2px dashed CanvasText; }
+  .ballistic-asphalt .ba-badge--crit,
+  .ballistic-asphalt .ba-forced-crash { background: Canvas; color: CanvasText; border: 3px double CanvasText; }
+  .ballistic-asphalt .ba-badge--info { background: Canvas; color: CanvasText; border: 2px dotted CanvasText; }
+  .ballistic-asphalt .ba-badge--dead { background: Canvas; color: GrayText; border: 2px dashed GrayText; }
+  .ballistic-asphalt .ba-badge--metal { background: Canvas; color: CanvasText; border: 3px double CanvasText; }
+  .ballistic-asphalt .ba-gauge { background: Canvas; border-color: CanvasText; }
+  .ballistic-asphalt .ba-gauge__fill { background: Highlight; }
+  .ballistic-asphalt .ba-phase-pip__ring { fill: Canvas; stroke: CanvasText; }
+  .ballistic-asphalt .ba-phase-pip__dot--move { fill: Highlight; stroke: Highlight; }
+  .ballistic-asphalt .ba-phase-pip__dot--zero { fill: none; stroke: CanvasText; }
+  .ballistic-asphalt .ba-phase-pip__dot--spent { fill: GrayText; stroke: GrayText; }
+  .ballistic-asphalt .ba-phase-pip__dot--unavailable { fill: none; stroke: GrayText; }
+  /* Tactical Bar, Tray, Drawer and Side-Elevation cross-section inset. */
+  .ballistic-asphalt.ba-tactical-bar,
+  body.ba-bar-docked [data-ba-dock-bar],
+  body.ba-bar-docked [data-ba-dock-panel],
+  .ballistic-asphalt .ba-tactical-tray,
+  .ballistic-asphalt.ba-participant-drawer { background: Canvas; color: CanvasText; border-color: CanvasText; }
+  .ballistic-asphalt .ba-drawer-blocker,
+  .ballistic-asphalt .ba-drawer-row { background: Canvas; color: CanvasText; border-color: CanvasText; }
+  .ballistic-asphalt .ba-elevation-inset,
+  .ballistic-asphalt .ba-elevation-svg { background: Canvas; color: CanvasText; border-color: CanvasText; }
+  .ballistic-asphalt .ba-elevation__ground { stroke: CanvasText; }
+  .ballistic-asphalt .ba-elevation__path { stroke: Highlight; }
+  .ballistic-asphalt .ba-elevation__water { stroke: CanvasText; }
+  .ballistic-asphalt .ba-elevation__danger { stroke: CanvasText; }
+  .ballistic-asphalt .ba-elevation__ok { stroke: Highlight; }
+  .ballistic-asphalt .ba-elevation__label { color: CanvasText; }
+  /* Driver Hub, Blueprint wireframe, proportional slots, rails, crates and drag targets. */
+  .ballistic-asphalt .ba-driver-hub,
+  .ballistic-asphalt .ba-hub-card,
+  .ballistic-asphalt .ba-blueprint,
+  .ballistic-asphalt .ba-blueprint__visual { background: Canvas; color: CanvasText; border-color: CanvasText; }
+  .ballistic-asphalt .ba-wireframe__hull { fill: Canvas; stroke: CanvasText; }
+  .ballistic-asphalt .ba-wireframe__hull--selected { stroke: Highlight; }
+  .ballistic-asphalt .ba-wireframe__label { fill: CanvasText; }
+  .ballistic-asphalt .ba-wireframe__armor--ok,
+  .ballistic-asphalt .ba-wireframe__armor--warn,
+  .ballistic-asphalt .ba-wireframe__armor--danger,
+  .ballistic-asphalt .ba-wireframe__armor--zero,
+  .ballistic-asphalt .ba-wireframe__armor--metal { stroke: CanvasText; }
+  .ballistic-asphalt .ba-arc-inset { background: Canvas; border-color: CanvasText; }
+  .ballistic-asphalt .ba-arc__wedge--active { fill: Canvas; stroke: Highlight; }
+  .ballistic-asphalt .ba-arc__wedge--blocked { stroke: CanvasText; }
+  .ballistic-asphalt .ba-slot-track { background: Canvas; border-color: CanvasText; }
+  .ballistic-asphalt .ba-slot-fill { background: ButtonFace; color: ButtonText; border-color: ButtonText; }
+  .ballistic-asphalt .ba-slot-tick { border-color: CanvasText; }
+  .ballistic-asphalt .ba-slot-over { background: Canvas; color: CanvasText; border: 2px dashed CanvasText; }
+  .ballistic-asphalt .ba-rail,
+  .ballistic-asphalt .ba-rail__pill { background: Canvas; color: CanvasText; border: 1.5px solid CanvasText; }
+  .ballistic-asphalt .ba-crate { background: ButtonFace; color: ButtonText; border-color: ButtonText; }
+  .ballistic-asphalt .ba-crate__arrow { color: Highlight; }
+  .ballistic-asphalt .ba-bay--hover { background: Canvas; border: 2px solid Highlight; }
+  .ballistic-asphalt .ba-bay--drag-valid { background: SelectedItem; color: SelectedItemText; border: 2px solid Highlight; }
+  .ballistic-asphalt .ba-bay--drag-invalid { background: Canvas; color: GrayText; border: 2px dashed GrayText; }
+  /* Equipment Catalogue and arc/mount inline SVG glyphs. */
+  .ballistic-asphalt .ba-catalogue,
+  .ballistic-asphalt .ba-catalogue-search,
+  .ballistic-asphalt .ba-catalogue-footer,
+  .ballistic-asphalt .ba-catalogue-card,
+  .ballistic-asphalt .ba-catalogue-compare { background: Canvas; color: CanvasText; border-color: CanvasText; }
+  .ballistic-asphalt .ba-cat-badge,
+  .ballistic-asphalt .ba-cat-military { background: Canvas; color: CanvasText; border: 1px solid CanvasText; }
+  .ballistic-asphalt .ba-cat-delta--ok,
+  .ballistic-asphalt .ba-cat-delta--warn,
+  .ballistic-asphalt .ba-cat-delta--crit { color: CanvasText; }
+  .ballistic-asphalt .ba-cat-glyph__hull { fill: Canvas; stroke: CanvasText; }
+  .ballistic-asphalt .ba-cat-glyph__arc { fill: Canvas; stroke: Highlight; }
+  .ballistic-asphalt .ba-cat-glyph__blocked { stroke: CanvasText; }
+  /* Chat cards and provenance. */
+  .ballistic-asphalt.ba-card { color: CanvasText; background: Canvas; border: 1px solid CanvasText; border-inline-start-width: 3px; }
+  .ballistic-asphalt.ba-card--error,
+  .ballistic-asphalt.ba-card--interrupted { border: 0; background: Canvas; }
+  .ballistic-asphalt.ba-card h3,
+  .ballistic-asphalt .ba-card__kicker,
+  .ballistic-asphalt .ba-card__summary,
+  .ballistic-asphalt .ba-card__timing,
+  .ballistic-asphalt.ba-card summary { color: CanvasText; }
+  .ballistic-asphalt .ba-card__provenance { background: Canvas; color: CanvasText; border: 1px solid CanvasText; }
+  .ballistic-asphalt .ba-card__provenance dt,
+  .ballistic-asphalt .ba-card__provenance dd { color: CanvasText; }
+}

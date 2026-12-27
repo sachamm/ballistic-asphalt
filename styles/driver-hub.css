@@ -1,0 +1,11 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Driver Hub sheet layout: Team & Garage cards, Personal Gear list, Health & Skills and Notes. */
+.ballistic-asphalt .ba-driver-hub { container-type: inline-size; display: grid; gap: 0.75rem; min-width: 0; background: var(--ba-surface-canvas); color: var(--ba-text-primary); padding: 0.75rem; }
+.ballistic-asphalt .ba-hub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0.75rem; min-width: 0; }
+.ballistic-asphalt .ba-hub-card { display: grid; gap: 0.4rem; padding: 0.75rem; background: var(--ba-surface-base); color: var(--ba-text-primary); border: 1px solid var(--ba-border-subtle); border-radius: 5px; min-width: 0; overflow-wrap: anywhere; }
+.ballistic-asphalt .ba-hub-card__header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; }
+.ballistic-asphalt .ba-hub-card__meta { color: var(--ba-text-muted); font-variant-numeric: tabular-nums; margin: 0; }
+.ballistic-asphalt .ba-hub-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+@container (max-width: 32rem) {
+  .ballistic-asphalt .ba-hub-grid { grid-template-columns: minmax(0, 1fr); }
+}

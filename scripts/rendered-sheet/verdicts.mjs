@@ -71,26 +71,62 @@ function layoutRun({layout}) {
   return {failures,measurements:5+layout.outside.length+layout.sideways.length+layout.clipped.length+layout.small.length};
 }
 
-function ringFailures(stop,{dual}) {
+function ringFailures(stop,{dual,prefix=""}) {
   const failures=[],{outline}=stop;
-  if(outline.style==="none"||outline.width<NEED.focusWidth)failures.push(`${stop.element}: focus outline is ${outline.width}px ${outline.style}`);
+  if(outline.style==="none"||outline.width<NEED.focusWidth)failures.push(`${prefix}${stop.element}: focus outline is ${outline.width}px ${outline.style}`);
   // Two adjoining bands that contrast with each other stay visible on any surface.
-  else if(dual&&!(stop.bands>=NEED.bands)&&!(stop.ring>=NEED.ring))failures.push(`${stop.element}: focus ring ${outline.color} is ${stop.ring}:1 on ${stop.behind} with no contrasting second band`);
-  if(!stop.inView)failures.push(`${stop.element}: is not scrolled into view when focused`);
-  else if(!stop.caretOnly&&!stop.oversize)for(const side of ["top","bottom","left","right"])if(stop.ringClear[side]<stop.ringClear.reach-0.5&&stop.ringClear[side]>=-1)failures.push(`${stop.element}: focus ring is clipped at the ${side} (${stop.ringClear[side]}px of ${stop.ringClear.reach}px)`);
+  else if(dual&&!(stop.bands>=NEED.bands)&&!(stop.ring>=NEED.ring))failures.push(`${prefix}${stop.element}: focus ring ${outline.color} is ${stop.ring}:1 on ${stop.behind} with no contrasting second band`);
+  if(!stop.inView)failures.push(`${prefix}${stop.element}: is not scrolled into view when focused`);
+  else if(stop.obscured)failures.push(`${prefix}${stop.element}: focus target is obscured by ${stop.obscuredBy||"another element"}`);
+  else if(!stop.caretOnly&&!stop.oversize)for(const side of ["top","bottom","left","right"])if(stop.ringClear[side]<stop.ringClear.reach-0.5&&stop.ringClear[side]>=-1)failures.push(`${prefix}${stop.element}: focus ring is clipped at the ${side} (${stop.ringClear[side]}px of ${stop.ringClear.reach}px)`);
   return failures;
 }
-function keyboardRun({expected,forward,backward},{dual=true}={}) {
-  const failures=[],order=forward.map(stop=>stop.index);
-  const wanted=expected.map((_,index)=>index);
-  if(JSON.stringify(order)!==JSON.stringify(wanted)) {
-    const missed=wanted.filter(index=>!order.includes(index));
-    failures.push(missed.length?`Tab skips ${missed.length} of ${wanted.length} controls, first: ${expected[missed[0]]}`:`Tab order differs from document order (${order.slice(0,12).join(", ")}…)`);
+function isCompleteStop(stop) {
+  if(!stop||typeof stop!=="object")return false;
+  if(typeof stop.element!=="string"||!stop.element)return false;
+  if(stop.hostOwned)return true;
+  if(!stop.outline||typeof stop.outline!=="object"||typeof stop.outline.style!=="string"||typeof stop.outline.width!=="number")return false;
+  if(typeof stop.inView!=="boolean"||typeof stop.obscured!=="boolean")return false;
+  if(stop.inView&&!stop.obscured&&!stop.caretOnly&&!stop.oversize) {
+    if(!stop.ringClear||typeof stop.ringClear!=="object")return false;
+    for(const key of ["top","bottom","left","right","reach"])if(typeof stop.ringClear[key]!=="number")return false;
   }
-  if(JSON.stringify(backward)!==JSON.stringify([...wanted].reverse()))failures.push("Shift+Tab does not walk the same controls in reverse");
-  // A stop on one of the host's own elements is counted and reported; its focus ring is Foundry's to draw.
-  for(const stop of forward)if(!stop.hostOwned)failures.push(...ringFailures(stop,{dual}));
-  return {failures,measurements:expected.length*2+forward.length*3,caretOnly:forward.filter(stop=>stop.caretOnly).map(stop=>stop.element),hostStops:forward.filter(stop=>stop.hostOwned).map(stop=>stop.element)};
+  return true;
+}
+function keyboardRun({expected,forward,backward},{dual=true}={}) {
+  const failures=[],stopIndex=entry=>entry&&typeof entry==="object"?entry.index:entry;
+  const forwardOrder=forward.map(stopIndex),backwardOrder=backward.map(stopIndex);
+  const wanted=expected.map((_,index)=>index);
+  if(JSON.stringify(forwardOrder)!==JSON.stringify(wanted)) {
+    const missed=wanted.filter(index=>!forwardOrder.includes(index));
+    failures.push(missed.length?`Tab skips ${missed.length} of ${wanted.length} controls, first: ${expected[missed[0]]}`:`Tab order differs from document order (${forwardOrder.slice(0,12).join(", ")}…)`);
+  }
+  const wantedReverse=[...wanted].reverse();
+  if(JSON.stringify(backwardOrder)!==JSON.stringify(wantedReverse)) {
+    const missed=wantedReverse.filter(index=>!backwardOrder.includes(index));
+    failures.push(missed.length?`Shift+Tab skips ${missed.length} of ${wanted.length} controls, first: ${expected[missed[0]]}`:"Shift+Tab does not walk the same controls in reverse");
+  }
+  const validStops=[];
+  const checkStops=(stops,prefix)=>{
+    for(const [position,stop] of stops.entries()) {
+      if(!isCompleteStop(stop)) {
+        const label=stop&&typeof stop==="object"&&stop.element?stop.element:expected[stopIndex(stop)]??`stop ${position}`;
+        failures.push(`${prefix}${label}: missing focus measurements`);
+        continue;
+      }
+      validStops.push(stop);
+      // A stop on one of the host's own elements is counted and reported; its focus ring is Foundry's to draw.
+      if(!stop.hostOwned)failures.push(...ringFailures(stop,{dual,prefix}));
+    }
+  };
+  checkStops(forward,"");
+  checkStops(backward,"Shift+Tab ");
+  return {
+    failures,
+    measurements:expected.length*2+validStops.length*3,
+    caretOnly:[...new Set(validStops.filter(stop=>stop.caretOnly).map(stop=>stop.element))],
+    hostStops:[...new Set(validStops.filter(stop=>stop.hostOwned).map(stop=>stop.element))]
+  };
 }
 
 function nativeKeysRun({summary,buttonClicks}) {

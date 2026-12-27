@@ -1,0 +1,53 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Shared UI components: banners, panels, semantic icons, status badges, gauges, phase pips and alerts. */
+.ballistic-asphalt .ba-icon { display: inline-block; vertical-align: -0.125em; flex: 0 0 auto; fill: none; stroke: var(--ba-text-primary); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ballistic-asphalt .ba-icon .ba-icon__dot { fill: var(--ba-text-primary); stroke: none; }
+.ballistic-asphalt button .ba-icon { stroke: var(--ba-button-text); }
+.ballistic-asphalt button .ba-icon .ba-icon__dot { fill: var(--ba-button-text); }
+.ballistic-asphalt button:disabled .ba-icon { stroke: var(--ba-button-disabled-text); }
+.ballistic-asphalt button:disabled .ba-icon .ba-icon__dot { fill: var(--ba-button-disabled-text); }
+.ballistic-asphalt [role="tab"] .ba-icon { stroke: var(--ba-tab-text); }
+.ballistic-asphalt [role="tab"] .ba-icon .ba-icon__dot { fill: var(--ba-tab-text); }
+.ballistic-asphalt [role="tab"][aria-selected="true"] .ba-icon { stroke: var(--ba-tab-active-text); }
+.ballistic-asphalt [role="tab"][aria-selected="true"] .ba-icon .ba-icon__dot { fill: var(--ba-tab-active-text); }
+.ballistic-asphalt .ba-banner { display: grid; gap: 0.35rem; background: #202936; color: #faf2de; padding: 1rem; border-left: 5px solid #d67c28; margin-bottom: 1rem; scroll-margin-block: 4px; }
+.ballistic-asphalt .ba-kicker { color: #f0ac52; letter-spacing: 0.18em; font-size: 0.8rem; margin: 0; }
+.ballistic-asphalt .ba-panel { border: 1px solid var(--color-border-light-primary); padding: 0.8rem; margin: 0 0 1rem; border-radius: 5px; }
+.ballistic-asphalt .ba-panel h2 { font-size: 1.1rem; margin: 0 0 0.7rem; }
+.ballistic-asphalt .ba-panel summary { font-size: 1.05rem; font-weight: bold; cursor: pointer; margin-bottom: 0.7rem; }
+.ballistic-asphalt .ba-stats span { border: 1px solid var(--color-border-light-primary); border-radius: 4px; padding: 0.4rem; }
+.ballistic-asphalt .ba-danger,.ballistic-asphalt .ba-error { color: #e26755; font-weight: bold; }
+:is(.theme-light .ballistic-asphalt:where(:not(.theme-dark)),.ballistic-asphalt.theme-light) :is(.ba-danger,.ba-error) { color: #a02a21; }
+.ballistic-asphalt .ba-banner .ba-danger { color: #ffb4a8; }
+/* Warning paragraphs carry their own opaque surface, so their contrast does not depend on the window behind them. */
+.ballistic-asphalt .record-body :is(p,div):is(.ba-danger,.ba-error):not(:empty,[data-attack-error]) { color: var(--ba-error-text); background: var(--ba-error-bg); border-inline-start: 3px solid var(--ba-error-edge); padding: 0.4rem 0.5rem; }
+.ballistic-asphalt .ba-readonly-notes { white-space: pre-wrap; }
+.ballistic-asphalt [data-movement-preview] { overflow-wrap: anywhere; }
+.ballistic-asphalt .ba-save-errors:not(:empty) { border: 1px solid var(--color-border-light-primary); padding: 0.8rem; margin-bottom: 1rem; }
+.ballistic-asphalt .ba-save-errors p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ballistic-asphalt .ba-save-errors button { margin-block: 0.25rem; }
+/* Field and request errors sit on an opaque surface, so text and edge contrast is known in both themes. */
+.ballistic-asphalt .record-body [data-practice-error]:not(:empty) { color: var(--ba-error-text); background: var(--ba-error-bg); border-inline-start: 3px solid var(--ba-error-edge); padding: 0.4rem 0.5rem; white-space: pre-wrap; }
+/* Semantic status pills and metal armor badge with distinct non-color border styles. */
+.ballistic-asphalt .ba-badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.45rem; border-radius: 4px; font-size: 0.85rem; font-weight: bold; font-variant-numeric: tabular-nums; }
+.ballistic-asphalt .ba-badge--ok { background: var(--ba-status-ok-bg); color: var(--ba-status-ok-text); border: 1.5px solid var(--ba-status-ok-edge); }
+.ballistic-asphalt .ba-badge--warn { background: var(--ba-status-warn-bg); color: var(--ba-status-warn-text); border: 2px dashed var(--ba-status-warn-edge); }
+.ballistic-asphalt .ba-badge--crit { background: var(--ba-status-crit-bg); color: var(--ba-status-crit-text); border: 3px double var(--ba-status-crit-edge); }
+.ballistic-asphalt .ba-badge--info { background: var(--ba-status-info-bg); color: var(--ba-status-info-text); border: 2px dotted var(--ba-status-info-edge); }
+.ballistic-asphalt .ba-badge--dead { background: var(--ba-status-dead-bg); color: var(--ba-status-dead-text); border: 2px dashed var(--ba-status-dead-edge); }
+.ballistic-asphalt .ba-badge--metal { background: var(--ba-metal-bg); color: var(--ba-metal-text); border: 3px double var(--ba-metal-edge); }
+.ballistic-asphalt .ba-forced-crash { background: var(--ba-status-crit-bg); color: var(--ba-status-crit-text); border: 3px double var(--ba-status-crit-edge); padding: 0.5rem 0.65rem; border-radius: 4px; }
+/* Gauges. */
+.ballistic-asphalt .ba-gauge { display: block; width: 100%; height: 0.65rem; background: var(--ba-gauge-track); border: 1px solid var(--ba-gauge-border); border-radius: 3px; overflow: hidden; }
+.ballistic-asphalt .ba-gauge__fill { display: block; height: 0.65rem; }
+.ballistic-asphalt .ba-gauge__fill--ok { background: var(--ba-gauge-fill-ok); }
+.ballistic-asphalt .ba-gauge__fill--warn { background: var(--ba-gauge-fill-warn); }
+.ballistic-asphalt .ba-gauge__fill--danger { background: var(--ba-gauge-fill-danger); }
+/* 16x16 inline SVG phase forecast pips (styled via opaque CSS tokens). */
+.ballistic-asphalt .ba-phase-pips { display: inline-flex; align-items: center; gap: 0.25rem; }
+.ballistic-asphalt .ba-phase-pip { display: inline-block; width: 1rem; height: 1rem; flex: 0 0 auto; }
+.ballistic-asphalt .ba-phase-pip__ring { fill: var(--ba-surface-inset); stroke: var(--ba-border-subtle); stroke-width: 1.5; }
+.ballistic-asphalt .ba-phase-pip__dot--move { fill: var(--ba-accent-primary); stroke: var(--ba-accent-primary); }
+.ballistic-asphalt .ba-phase-pip__dot--zero { fill: none; stroke: var(--ba-border-subtle); stroke-width: 1.5; }
+.ballistic-asphalt .ba-phase-pip__dot--spent { fill: var(--ba-status-dead-edge); stroke: var(--ba-status-dead-edge); }
+.ballistic-asphalt .ba-phase-pip__dot--unavailable { fill: none; stroke: var(--ba-status-dead-edge); stroke-width: 1.5; stroke-dasharray: 2 2; }

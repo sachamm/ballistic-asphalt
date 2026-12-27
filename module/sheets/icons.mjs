@@ -5,7 +5,7 @@
 // is hidden from assistive technology, so the control or text beside it must carry the meaning.
 // Vehicle glyphs are seen from above with the front at the top, like the counters.
 
-const dot=(x,y,r=1)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" stroke="none"/>`;
+const dot=(x,y,r=1)=>`<circle class="ba-icon__dot" cx="${x}" cy="${y}" r="${r}"/>`;
 
 /** The drawing inside each glyph, keyed by glyph name. */
 export const ICON_SHAPES=Object.freeze({
@@ -58,13 +58,14 @@ export const ICON_NAMES=Object.freeze(Object.keys(ICON_SHAPES));
 export const hasIcon=name=>typeof name==="string"&&Object.hasOwn(ICON_SHAPES,name);
 
 /**
- * The markup for one glyph. It takes the text color of its surroundings and is `size` CSS pixels square.
- * The name must be one of ICON_NAMES and the size a positive number, so nothing a user typed can reach the markup.
+ * The markup for one glyph. Colors and stroke styling come from the `.ba-icon` and `.ba-icon__dot` CSS classes,
+ * and the glyph is `size` CSS pixels square. The name must be one of ICON_NAMES and the size a positive number,
+ * so nothing a user typed can reach the markup.
  */
 export function icon(name,{size=16}={}) {
   if(!hasIcon(name))throw new Error(`Unknown icon: ${String(name)}`);
   if(typeof size!=="number"||!Number.isFinite(size)||size<=0)throw new Error("Icon size must be a positive number.");
-  return `<svg class="ba-icon ba-icon-${name}" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICON_SHAPES[name]}</svg>`;
+  return `<svg class="ba-icon ba-icon-${name}" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" focusable="false">${ICON_SHAPES[name]}</svg>`;
 }
 
 /** The glyph name for each result of vehicleFamily(), plus the larger road bodies and people on foot. */

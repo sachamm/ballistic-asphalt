@@ -11,8 +11,9 @@ const exists=path=>access(new URL(`../${path}`,import.meta.url)).then(()=>true,(
 test("the system registers no campaign review menu and ships no review view",async()=>{
   const entry=await text("ballistic-asphalt.mjs");
   assert.doesNotMatch(entry,/campaignReview|CampaignReview|campaign-review/);
-  for(const path of ["module/sheets/campaign-review.mjs","templates/campaign-review.hbs"])assert.equal(await exists(path),false,path);
-  assert.doesNotMatch(await text("styles/ballistic-asphalt.css"),/campaign-review/);
+  for(const path of ["module/sheets/campaign-review.mjs","templates/campaign-review.hbs","styles/ballistic-asphalt.css"])assert.equal(await exists(path),false,path);
+  const manifest=JSON.parse(await text("system.json"));
+  for(const style of manifest.styles)assert.doesNotMatch(await text(style),/campaign-review/,style);
 });
 
 // Retired in dependency order, each module with its tests and fixtures. Later removals extend this list.

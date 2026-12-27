@@ -21,6 +21,17 @@ export function findBrowser() {
 }
 
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const KEY_CODES=Object.freeze({Tab:"Tab",Enter:"Enter"," ":"Space",Escape:"Escape",ArrowDown:"ArrowDown"});
+const VIRTUAL_KEY_CODES=Object.freeze({Tab:9,Enter:13," ":32,Escape:27,ArrowDown:40});
+
+export function keyEventBase(key,{shift=false}={}) {
+  return {
+    key,
+    code:Object.hasOwn(KEY_CODES,key)?KEY_CODES[key]:key,
+    windowsVirtualKeyCode:Object.hasOwn(VIRTUAL_KEY_CODES,key)?VIRTUAL_KEY_CODES[key]:0,
+    modifiers:shift?8:0
+  };
+}
 
 export async function launch(executable=findBrowser()) {
   if(!executable)throw new Error("No Chromium-family browser was found. Set BA_BROWSER to its executable.");
@@ -84,7 +95,7 @@ export async function launch(executable=findBrowser()) {
   return {
     send,evaluate,executable,product:version.product,
     async load(html){const loaded=once("Page.loadEventFired");try{const {frameTree}=await send("Page.getFrameTree");await send("Page.setDocumentContent",{frameId:frameTree.frame.id,html});await Promise.race([loaded.fired,sleep(500)]);}finally{loaded.cancel();}await evaluate("document.fonts.ready.then(()=>true)");},
-    async key(key,{shift=false}={}){const base={key,code:key,windowsVirtualKeyCode:{Tab:9,Enter:13," ":32,Escape:27,ArrowDown:40}[key]??0,modifiers:shift?8:0};await send("Input.dispatchKeyEvent",{type:key===" "||key==="Enter"?"keyDown":"rawKeyDown",...base,...(key===" "?{text:" "}:key==="Enter"?{text:"\r"}:{})});await send("Input.dispatchKeyEvent",{type:"keyUp",...base});},
+    async key(key,{shift=false}={}){const base=keyEventBase(key,{shift});await send("Input.dispatchKeyEvent",{type:key===" "||key==="Enter"?"keyDown":"rawKeyDown",...base,...(key===" "?{text:" "}:key==="Enter"?{text:"\r"}:{})});await send("Input.dispatchKeyEvent",{type:"keyUp",...base});},
     async close(){try{await Promise.race([send("Browser.close"),sleep(2000)]);}catch{}socket.close();for(let waited=0;child.exitCode===null&&waited<5000;waited+=50)await sleep(50);if(child.exitCode===null)child.kill();await removeProfile();}
   };
 }

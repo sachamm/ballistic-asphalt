@@ -46,3 +46,110 @@ export function licenseLineProblems(name,text) {
   if(name.startsWith(".github/")||!/\.(?:mjs|cjs|js|hbs|css|html|svg)$/i.test(name))return[];
   return text.split("\n",5).some(line=>line.includes("SPDX-License-Identifier: GPL-3.0-only"))?[]:[`${name}: add an SPDX-License-Identifier line`];
 }
+
+function findTagEnd(text,start) {
+  let quote="";
+  for(let i=start+1;i<text.length;i++) {
+    const ch=text[i];
+    if(quote){if(ch===quote)quote="";}
+    else if(ch==='"'||ch==="'")quote=ch;
+    else if(ch===">")return i;
+  }
+  return text.length;
+}
+
+function parseTagAttributes(body) {
+  const attrs=[];
+  let i=0;
+  while(i<body.length) {
+    while(i<body.length&&/[\s/]/.test(body[i]))i++;
+    if(i>=body.length)break;
+    const nameStart=i;
+    while(i<body.length&&!/[\s=/>"']/.test(body[i]))i++;
+    const name=body.slice(nameStart,i);
+    if(!name){i++;continue;}
+    while(i<body.length&&/\s/.test(body[i]))i++;
+    let value="";
+    if(body[i]==="=") {
+      i++;
+      while(i<body.length&&/\s/.test(body[i]))i++;
+      if(body[i]==='"'||body[i]==="'") {
+        const quote=body[i++];
+        const valStart=i;
+        while(i<body.length&&body[i]!==quote)i++;
+        value=body.slice(valStart,i);
+        if(i<body.length)i++;
+      } else {
+        const valStart=i;
+        while(i<body.length&&!/[\s>]/.test(body[i]))i++;
+        value=body.slice(valStart,i);
+        if(value.endsWith("/")&&i>=body.length)value=value.slice(0,-1);
+      }
+    }
+    attrs.push([name.toLowerCase(),value]);
+  }
+  return attrs;
+}
+
+function hasExternalUseHref(text) {
+  const open=/<\s*use(?=[\s/>])/gi;
+  let match;
+  while((match=open.exec(text))!==null) {
+    const end=findTagEnd(text,match.index);
+    const body=text.slice(match.index+match[0].length,end);
+    for(const [name,value] of parseTagAttributes(body)) {
+      if((name==="href"||name==="xlink:href")&&!value.trim().startsWith("#"))return true;
+    }
+    open.lastIndex=Math.min(text.length,end+1);
+  }
+  return false;
+}
+
+function extractSvgSnippets(text) {
+  const snippets=[];
+  const tag=/<\s*(\/?)\s*svg(?=[\s/>])/gi;
+  let depth=0,start=-1,match;
+  while((match=tag.exec(text))!==null) {
+    const end=findTagEnd(text,match.index);
+    const rawEnd=end<text.length?end+1:text.length;
+    const raw=text.slice(match.index,rawEnd);
+    const closing=match[1]==="/",selfClosing=!closing&&/\/\s*>$/.test(raw);
+    if(selfClosing){if(depth===0)snippets.push(raw);}
+    else if(!closing){if(depth===0)start=match.index;depth++;}
+    else if(depth>0){depth--;if(depth===0){snippets.push(text.slice(start,rawEnd));start=-1;}}
+    tag.lastIndex=rawEnd;
+  }
+  if(depth>0&&start>=0)snippets.push(text.slice(start));
+  return snippets;
+}
+
+const INLINE_SVG_PATTERNS=[
+  [/<\s*script\b/i,"inline <script> element"],
+  [/\son[a-z]+\s*=/i,"inline event handler attribute"],
+  [/\bdata:/i,"data: URI"]
+];
+const FALLBACK_SVG_PATTERNS=[
+  [/<\s*script\b/i,"inline <script> element"],
+  [/<[a-z][^>]*\son[a-z]+\s*=/i,"inline event handler attribute"],
+  [/\bdata:/i,"data: URI"]
+];
+
+/** Static hygiene guards on stylesheets and inline SVG modules: no currentColor and no active/external SVG markup. */
+export function staticSvgAndColorIssues(name,text) {
+  const problems=[];
+  const isCss=name.startsWith("styles/")&&name.endsWith(".css");
+  const isInlineSvgModule=name==="module/sheets/icons.mjs"
+    ||((name.startsWith("module/")&&name.endsWith(".mjs")||name.startsWith("templates/")&&name.endsWith(".hbs"))&&/<\s*svg\b/i.test(text));
+  if((isCss||isInlineSvgModule)&&/\bcurrentColor\b/i.test(text))
+    problems.push(`${name}: must not use currentColor (use opaque CSS tokens or semantic classes)`);
+  if(isInlineSvgModule) {
+    const snippets=name==="module/sheets/icons.mjs"?[text]:extractSvgSnippets(text);
+    const targets=snippets.length?snippets:[text];
+    const patterns=snippets.length?INLINE_SVG_PATTERNS:FALLBACK_SVG_PATTERNS;
+    for(const snippet of targets) {
+      for(const [pattern,label] of patterns)if(pattern.test(snippet))problems.push(`${name}: inline SVG contains forbidden ${label}`);
+      if(hasExternalUseHref(snippet))problems.push(`${name}: inline SVG contains forbidden external <use href> reference`);
+    }
+  }
+  return problems;
+}

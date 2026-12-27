@@ -1,0 +1,53 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Window clamping, container reflow grids and shared structural layout rules. */
+/* :where keeps the id from out-ranking core sizing; minimized title bars keep their compact size. */
+.ballistic-asphalt:where(.application,.record-sheet,#ba-practice-setup):not(.minimized) { max-width: calc(100vw - 1rem); min-width: min(18rem, calc(100vw - 1rem)); max-height: calc(100dvh - 1rem); }
+/* A height-capped window scrolls its content instead of clipping it below the viewport. */
+.ballistic-asphalt:where(.application,.record-sheet,#ba-practice-setup):not(.minimized) > .window-content { min-height: 0; overflow-y: auto; scroll-padding-block: 0.75rem; }
+.ballistic-asphalt .record-body { container-type: inline-size; overflow-y: auto; min-width: 0; overflow-wrap: anywhere; padding: 1rem; color: var(--color-form-label, var(--color-text-primary)); scroll-padding-block: 0.75rem; }
+.ballistic-asphalt .record-body :is(h1,h2,h3,h4,h5,h6,legend) { color: inherit; }
+/* Visually hidden assistive text remains in the accessibility tree without affecting layout. */
+.ballistic-asphalt .ba-sr-only { position: absolute; width: 1px; height: auto; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.ballistic-asphalt .ba-tabular { font-variant-numeric: tabular-nums; }
+.ballistic-asphalt .ba-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0.7rem; align-items: end; margin-bottom: 0.7rem; }
+.ballistic-asphalt .ba-buttons,.ballistic-asphalt .ba-options,.ballistic-asphalt .ba-stats { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.7rem 0; }
+.ballistic-asphalt .ba-buttons button { flex: 1 1 min(100%, 9.5rem); }
+.ballistic-asphalt .ba-readonly-values { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 0.4rem; }
+.ballistic-asphalt .ba-readonly-values dd { margin: 0; }
+.ballistic-asphalt .ba-list { list-style: none; padding: 0; }
+.ballistic-asphalt .ba-list li { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding: 0.4rem 0; border-bottom: 1px solid var(--color-border-light-primary); }
+.ballistic-asphalt .ba-list li > span:first-child,.ballistic-asphalt .ba-list .ba-item { flex: 1; min-width: 0; text-align: start; }
+.ballistic-asphalt .ba-list button { width: auto; }
+.ballistic-asphalt .ba-list li:has(> .ba-kit-change) > .ba-item { flex-basis: 100%; }
+.ballistic-asphalt .ba-list li[data-equipment-link] > .ba-item { flex-basis: 100%; }
+.ballistic-asphalt .ba-link-config,.ballistic-asphalt .ba-linked-deployment,.ballistic-asphalt .ba-link-issue { flex: 1 1 100%; min-width: 0; }
+.ballistic-asphalt .ba-link-config,.ballistic-asphalt .ba-linked-deployment { display: grid; grid-template-columns: minmax(0,1fr); gap: 0.5rem; }
+.ballistic-asphalt fieldset.ba-link-config { min-inline-size: 0; }
+.ballistic-asphalt .ba-link-config legend { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.ballistic-asphalt .ba-link-config button,.ballistic-asphalt .ba-linked-deployment button { max-width: 100%; }
+.ballistic-asphalt .ba-kit-change { flex: 1 1 100%; min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); gap: 0.5rem; justify-items: start; }
+.ballistic-asphalt .ba-kit-change p { margin: 0; }
+.ballistic-asphalt .ba-kit-change button { max-width: 100%; }
+.ballistic-asphalt .record-body > fieldset { border: 0; padding: 0; margin: 0; }
+.ballistic-asphalt .record-name,
+.ballistic-asphalt .record-notes { display: grid; gap: 0.4rem; margin-bottom: 1rem; }
+.ballistic-asphalt .record-name input { font-size: 1.3rem; }
+.ballistic-asphalt .record-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0.6rem; margin-bottom: 1rem; }
+.ballistic-asphalt .record-groups fieldset { min-width: 0; margin: 0; padding: 0.5rem; }
+.ballistic-asphalt .record-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(4rem, 6rem); align-items: center; gap: 0.5rem; margin: 0.3rem 0; }
+.ballistic-asphalt .record-field input { width: 100%; }
+@container (max-width: 26rem) {
+  .ballistic-asphalt .record-field { grid-template-columns: minmax(0, 1fr); }
+}
+/* At narrow widths and high zoom, read-only label/value pairs stack instead of squeezing into two columns. */
+@container (max-width: 20rem) {
+  .ballistic-asphalt .record-body .ba-readonly-values { display: block; }
+  .ballistic-asphalt .record-body .ba-readonly-values dd { margin: 0 0 0.5rem; }
+}
+.ballistic-asphalt .record-equipment ul { list-style: none; padding: 0; }
+.ballistic-asphalt .record-equipment li { margin-bottom: 0.4rem; }
+.ballistic-asphalt .record-equipment button { width: 100%; text-align: start; }
+/* Terrain Region groups stack labels, controls and hints vertically so Foundry's flex .form-group never squeezes selects below 24px (#34, #590). */
+.ballistic-asphalt .ba-terrain-region .form-group:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; margin-bottom: 0.75rem; }
+.ballistic-asphalt .ba-terrain-region .form-group :is(input:not([type="checkbox"]),select) { width: 100%; min-width: 0; }
+.ballistic-asphalt .ba-terrain-region .form-group .hint { margin: 0; }

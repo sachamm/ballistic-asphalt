@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import {readFileSync,readdirSync} from "node:fs";
 import {parseColor,composite,luminance,contrast,ratioOf,partnerRange,grayAt,hex} from "../scripts/rendered-sheet/color.mjs";
 import {evaluateRun,summarize,walkStops,NEED} from "../scripts/rendered-sheet/verdicts.mjs";
+import {findBrowser,keyEventBase,launch} from "../scripts/rendered-sheet/cdp.mjs";
 import {FIXTURES} from "../scripts/rendered-sheet/fixtures.mjs";
 import {WINDOWS} from "../scripts/rendered-sheet/window-fixtures.mjs";
 
@@ -109,17 +110,19 @@ test("layout verdicts: no sideways scrolling, nothing outside the viewport, no s
   ]){const found=failuresOf({check:"layout",layout:layout(overrides)});assert.equal(found.length,1,JSON.stringify(found));assert.match(found[0],pattern);}
 });
 
-const stop=(index,overrides={})=>({index,element:`control ${index}`,outline:{style:"solid",width:3,offset:3,color:"#faf2de"},band:"#202936",bands:13.14,behind:"#1c1f26",ring:14.78,inView:true,caretOnly:false,oversize:false,ringClear:{top:40,bottom:40,left:16,right:16,reach:6},...overrides});
+const stop=(index,overrides={})=>({index,element:`control ${index}`,outline:{style:"solid",width:3,offset:3,color:"#faf2de"},band:"#202936",bands:13.14,behind:"#1c1f26",ring:14.78,inView:true,caretOnly:false,obscured:false,obscuredBy:null,oversize:false,ringClear:{top:40,bottom:40,left:16,right:16,reach:6},...overrides});
 test("keyboard verdicts: every control in document order, both ways, with a visible unclipped ring",()=>{
-  const walk=(forward,backward=[2,1,0])=>({check:"keyboard",expected:["a","b","c"],forward,backward});
+  const walk=(forward,backward=[stop(2),stop(1),stop(0)])=>({check:"keyboard",expected:["a","b","c"],forward,backward});
   assert.deepEqual(failuresOf(walk([stop(0),stop(1),stop(2)])),[]);
   assert.match(failuresOf(walk([stop(0),stop(2)]))[0],/^Tab skips 1 of 3 controls, first: b$/);
   assert.match(failuresOf(walk([stop(1),stop(0),stop(2)]))[0],/^Tab order differs/);
-  assert.match(failuresOf(walk([stop(0),stop(1),stop(2)],[2,0,1]))[0],/Shift\+Tab/);
+  assert.match(failuresOf(walk([stop(0),stop(1),stop(2)],[stop(2),stop(0),stop(1)]))[0],/Shift\+Tab/);
+  assert.match(failuresOf(walk([stop(0),stop(1),stop(2)],[stop(2),stop(0)]))[0],/^Shift\+Tab skips 1 of 3 controls, first: b$/);
   assert.match(failuresOf(walk([stop(0,{outline:{style:"none",width:0,offset:0,color:null}}),stop(1),stop(2)]))[0],/focus outline is 0px none/);
   assert.match(failuresOf(walk([stop(0,{bands:null,ring:1.4}),stop(1),stop(2)]))[0],/no contrasting second band/);
   assert.deepEqual(failuresOf(walk([stop(0,{bands:null,ring:3}),stop(1),stop(2)])),[],"one band that reaches 3:1 is enough");
   assert.match(failuresOf(walk([stop(0,{inView:false}),stop(1),stop(2)]))[0],/not scrolled into view/);
+  assert.match(failuresOf(walk([stop(0,{obscured:true,obscuredBy:"div.sticky"}),stop(1),stop(2)]))[0],/obscured by div\.sticky/);
   assert.match(failuresOf(walk([stop(0,{ringClear:{top:40,bottom:40,left:16,right:2,reach:6}}),stop(1),stop(2)]))[0],/clipped at the right \(2px of 6px\)/);
   // A control larger than the visible area cannot show its whole ring, but must still be in view.
   assert.deepEqual(failuresOf(walk([stop(0,{oversize:true,ringClear:{top:-300,bottom:-200,left:16,right:16,reach:6}}),stop(1),stop(2)])),[]);
@@ -129,7 +132,38 @@ test("keyboard verdicts: every control in document order, both ways, with a visi
   assert.deepEqual([caret.failures,caret.caretOnly],[[],["control 2"]]);
   assert.match(summarize([{...caret,run:{check:"keyboard"}}]).notes[0],/^1 Tab stops on a multi-line field \(control 2\)/);
   // In forced colors one system-colored outline is the whole indicator.
-  assert.deepEqual(failuresOf({...walk([stop(0,{bands:null,ring:1}),stop(1),stop(2)]),check:"forced-focus"}),[]);
+  assert.deepEqual(failuresOf({...walk([stop(0,{bands:null,ring:1}),stop(1),stop(2)],[stop(2),stop(1),stop(0,{bands:null,ring:1})]),check:"forced-focus"}),[]);
+});
+
+test("bidirectional keyboard verdicts catch reverse-only failures in both normal and forced-colors runs",()=>{
+  const cleanForward=[stop(0),stop(1),stop(2)];
+  const reverseRun=(check,backward)=>failuresOf({check,expected:["a","b","c"],forward:cleanForward,backward});
+  // Reverse-only failures in normal mode.
+  assert.match(reverseRun("keyboard",[stop(2),stop(1,{outline:{style:"none",width:0,offset:0,color:null}}),stop(0)])[0],/^Shift\+Tab control 1: focus outline is 0px none$/);
+  assert.match(reverseRun("keyboard",[stop(2),stop(1,{bands:null,ring:1.5}),stop(0)])[0],/^Shift\+Tab control 1: focus ring .* no contrasting second band$/);
+  assert.match(reverseRun("keyboard",[stop(2),stop(1,{inView:false}),stop(0)])[0],/^Shift\+Tab control 1: is not scrolled into view when focused$/);
+  assert.match(reverseRun("keyboard",[stop(2),stop(1,{obscured:true,obscuredBy:"header.bar"}),stop(0)])[0],/^Shift\+Tab control 1: focus target is obscured by header\.bar$/);
+  assert.match(reverseRun("keyboard",[stop(2),stop(1,{ringClear:{top:2,bottom:40,left:16,right:16,reach:6}}),stop(0)])[0],/^Shift\+Tab control 1: focus ring is clipped at the top \(2px of 6px\)$/);
+  // Reverse-only failures in forced-colors mode (outline, visibility, obscuration, clipping fail; dual-band contrast does not).
+  assert.match(reverseRun("forced-focus",[stop(2),stop(1,{outline:{style:"none",width:0,offset:0,color:null}}),stop(0)])[0],/^Shift\+Tab control 1: focus outline is 0px none$/);
+  assert.match(reverseRun("forced-focus",[stop(2),stop(1,{inView:false}),stop(0)])[0],/^Shift\+Tab control 1: is not scrolled into view when focused$/);
+  assert.match(reverseRun("forced-focus",[stop(2),stop(1,{obscured:true,obscuredBy:"header.bar"}),stop(0)])[0],/^Shift\+Tab control 1: focus target is obscured by header\.bar$/);
+  assert.match(reverseRun("forced-focus",[stop(2),stop(1,{ringClear:{top:40,bottom:1,left:16,right:16,reach:6}}),stop(0)])[0],/^Shift\+Tab control 1: focus ring is clipped at the bottom \(1px of 6px\)$/);
+  assert.deepEqual(reverseRun("forced-focus",[stop(2),stop(1,{bands:null,ring:1}),stop(0)]),[]);
+  // A reverse-only host-owned stop is checked for order without judging its focus ring.
+  const hostReverse=evaluateRun({check:"keyboard",expected:["a","b","c"],forward:cleanForward,backward:[stop(2),stop(1),stop(0,{outline:{style:"auto",width:1,offset:0,color:"#101010"},hostOwned:true,element:"section.window-content"})]});
+  assert.deepEqual(hostReverse.failures,[]);
+  assert.deepEqual(hostReverse.hostStops,["section.window-content"]);
+});
+
+test("CDP key event payload sends physical Space with key ' ', code 'Space' and windowsVirtualKeyCode 32",()=>{
+  assert.deepEqual(keyEventBase(" "),{key:" ",code:"Space",windowsVirtualKeyCode:32,modifiers:0});
+  assert.deepEqual(keyEventBase(" ",{shift:true}),{key:" ",code:"Space",windowsVirtualKeyCode:32,modifiers:8});
+  assert.deepEqual(keyEventBase("Tab"),{key:"Tab",code:"Tab",windowsVirtualKeyCode:9,modifiers:0});
+  assert.deepEqual(keyEventBase("Tab",{shift:true}),{key:"Tab",code:"Tab",windowsVirtualKeyCode:9,modifiers:8});
+  assert.deepEqual(keyEventBase("Enter"),{key:"Enter",code:"Enter",windowsVirtualKeyCode:13,modifiers:0});
+  assert.deepEqual(keyEventBase("Escape"),{key:"Escape",code:"Escape",windowsVirtualKeyCode:27,modifiers:0});
+  assert.deepEqual(keyEventBase("ArrowDown"),{key:"ArrowDown",code:"ArrowDown",windowsVirtualKeyCode:40,modifiers:0});
 });
 
 test("native key verdicts and totals",()=>{
@@ -235,7 +269,7 @@ test("the terrain form's fixture fills everything its template reads",()=>{
 });
 
 test("a Tab stop on the host's own element is counted and reported, and its ring is not judged",()=>{
-  const walk=forward=>({check:"keyboard",expected:["a","b","c"],forward,backward:[2,1,0]});
+  const walk=forward=>({check:"keyboard",expected:["a","b","c"],forward,backward:[...forward].reverse()});
   const browserRing={outline:{style:"auto",width:1,offset:0,color:"#101010"}};
   // On a window the system styles, a 1px browser ring fails as before.
   assert.match(failuresOf(walk([stop(0,browserRing),stop(1),stop(2)]))[0],/focus outline is 1px auto/);
@@ -245,4 +279,65 @@ test("a Tab stop on the host's own element is counted and reported, and its ring
   assert.match(failuresOf(walk([stop(1),stop(0,{hostOwned:true}),stop(2)]))[0],/Tab order differs/);
   const summary=summarize([{...hosted,run:{check:"keyboard"}}]);
   assert.match(summary.notes.at(-1),/^1 Tab stops were on a stand-in for one of Foundry's own elements \(section\.window-content\)\. Its focus ring is Foundry's and was not judged\.$/);
+});
+
+test("keyboard verdicts reject numeric-only or incomplete stop records instead of skipping checks",()=>{
+  const cleanForward=[stop(0),stop(1),stop(2)];
+  const cleanBackward=[stop(2),stop(1),stop(0)];
+  for(const check of ["keyboard","forced-focus"]) {
+    const numericReverse=failuresOf({check,expected:["a","b","c"],forward:cleanForward,backward:[2,1,0]});
+    assert.deepEqual(numericReverse,["Shift+Tab c: missing focus measurements","Shift+Tab b: missing focus measurements","Shift+Tab a: missing focus measurements"]);
+    const incompleteReverse=failuresOf({check,expected:["a","b","c"],forward:cleanForward,backward:[stop(2),{index:1,element:"control 1"},stop(0)]});
+    assert.deepEqual(incompleteReverse,["Shift+Tab control 1: missing focus measurements"]);
+    const numericForward=failuresOf({check,expected:["a","b","c"],forward:[0,1,2],backward:cleanBackward});
+    assert.deepEqual(numericForward,["a: missing focus measurements","b: missing focus measurements","c: missing focus measurements"]);
+    const missingRingClear=failuresOf({check,expected:["a","b","c"],forward:cleanForward,backward:[stop(2),stop(1,{ringClear:null}),stop(0)]});
+    assert.deepEqual(missingRingClear,["Shift+Tab control 1: missing focus measurements"]);
+  }
+});
+
+test("baFocused() distinguishes translucent overlays from opaque and stacked-opaque covers in headless Chrome",{skip:!findBrowser()},async()=>{
+  const pageScript=`${readFileSync(new URL("../scripts/rendered-sheet/color.mjs",import.meta.url),"utf8").replace(/^export /gm,"")}\n${readFileSync(new URL("../scripts/rendered-sheet/page-audit.js",import.meta.url),"utf8")}`;
+  const browser=await launch();
+  try{
+    await browser.send("Emulation.setFocusEmulationEnabled",{enabled:true});
+    await browser.send("Emulation.setDeviceMetricsOverride",{width:640,height:360,deviceScaleFactor:1,mobile:false});
+    const measure=async overlayHtml=>{
+      const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
+        body{margin:0;background:#101216;color:#faf2de;font:16px/1.4 sans-serif;}
+        .wrap{position:relative;padding:24px;}
+        button{position:relative;z-index:1;width:160px;height:44px;background:#202936;color:#faf2de;border:1px solid #f0ac52;outline:3px solid #faf2de;outline-offset:3px;box-shadow:0 0 0 6px #202936;}
+        .overlay{position:fixed;inset:0;z-index:10;}
+        .partial{position:fixed;top:0;left:0;width:48px;height:48px;z-index:10;}
+      </style></head><body data-host><div class="wrap" data-audit-root><button type="button" id="target">Fire</button>${overlayHtml}</div></body></html>`;
+      await browser.load(html);
+      await browser.evaluate(`(()=>{${pageScript}\n})();true`);
+      await browser.evaluate("baTabbables();document.getElementById('target').focus();true");
+      return browser.evaluate("baFocused()");
+    };
+    const clear=await measure("");
+    assert.equal(clear.obscured,false);assert.equal(clear.obscuredBy,null);
+    const whisperScrim=await measure(`<div class="overlay scrim-whisper" style="background:rgba(0,0,0,0.01)"></div>`);
+    assert.equal(whisperScrim.obscured,false,"rgba(0,0,0,0.01) wash leaves the focused control visible");
+    assert.equal(whisperScrim.obscuredBy,null);
+    const halfScrim=await measure(`<div class="overlay scrim-half" style="background:rgba(0,0,0,0.45)"></div>`);
+    assert.equal(halfScrim.obscured,false,"translucent 0.45 scrim leaves the focused control visible");
+    const dimAncestor=await measure(`<div class="overlay dim-parent" style="opacity:0.2"><div class="overlay solid-child" style="background:#1c1f26"></div></div>`);
+    assert.equal(dimAncestor.obscured,false,"opaque child inside opacity:0.2 ancestor is translucent");
+    const zeroAncestor=await measure(`<div class="overlay hidden-parent" style="opacity:0"><div class="overlay solid-child" style="background:#1c1f26"></div></div>`);
+    assert.equal(zeroAncestor.obscured,false,"opacity:0 ancestor does not obscure focus");
+    const partialOpaque=await measure(`<div class="partial corner-bar" style="background:#1c1f26"></div>`);
+    assert.equal(partialOpaque.obscured,false,"partial cover does not completely obscure the focused control");
+    const solidOpaque=await measure(`<div class="overlay solid-bar" style="background:#1c1f26"></div>`);
+    assert.equal(solidOpaque.obscured,true,"opaque overlay completely obscures the focused control");
+    assert.equal(solidOpaque.obscuredBy,"div.overlay.solid-bar");
+    const nearOpaque=await measure(`<div class="overlay heavy-veil" style="background:rgba(28,31,38,0.92)"></div>`);
+    assert.equal(nearOpaque.obscured,true,"0.92 alpha overlay effectively obscures the focused control");
+    assert.equal(nearOpaque.obscuredBy,"div.overlay.heavy-veil");
+    const stackedTranslucent=await measure(`<div class="overlay layer-a" style="background:rgba(0,0,0,0.6)"></div><div class="overlay layer-b" style="background:rgba(0,0,0,0.7)"></div>`);
+    assert.equal(stackedTranslucent.obscured,true,"stacked translucent overlays compositing to 0.88 alpha obscure the control");
+    const glassOverSticky=await measure(`<div class="overlay sticky-cover" style="background:#1c1f26"></div><div class="overlay glass-wash" style="background:rgba(0,0,0,0.01)"></div>`);
+    assert.equal(glassOverSticky.obscured,true,"translucent layer above an opaque cover still reports the opaque cover");
+    assert.equal(glassOverSticky.obscuredBy,"div.overlay.sticky-cover");
+  }finally{await browser.close();}
 });

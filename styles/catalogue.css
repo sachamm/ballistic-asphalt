@@ -1,0 +1,28 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Equipment Catalogue window: non-sticky tab bar, sticky search & footer (static on short/narrow),
+   cards, badges, deltas, compare strip and arc/mount inline SVG glyphs. */
+.ballistic-asphalt .ba-catalogue { container-type: inline-size; display: grid; gap: 0.65rem; min-width: 0; background: var(--ba-surface-canvas); color: var(--ba-text-primary); padding: 0.75rem; scroll-padding-block: 4rem; }
+.ballistic-asphalt .ba-catalogue-search { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.4rem 0.5rem; background: var(--ba-surface-raised); border: 1px solid var(--ba-border-subtle); border-radius: 4px; }
+.ballistic-asphalt .ba-catalogue-footer { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.45rem 0.6rem; background: var(--ba-surface-raised); border-top: 2px solid var(--ba-border-strong); }
+.ballistic-asphalt .ba-catalogue-list { display: grid; gap: 0.5rem; list-style: none; margin: 0; padding: 0; }
+.ballistic-asphalt .ba-catalogue-card { content-visibility: auto; contain-intrinsic-size: auto 5.5rem; display: grid; gap: 0.35rem; padding: 0.6rem; background: var(--ba-surface-base); color: var(--ba-text-primary); border: 1px solid var(--ba-border-subtle); border-radius: 5px; min-width: 0; overflow-wrap: anywhere; }
+.ballistic-asphalt .ba-cat-badge { display: inline-flex; align-items: center; padding: 0.1rem 0.4rem; background: var(--ba-cat-badge-bg); color: var(--ba-cat-badge-text); border: 1px solid var(--ba-cat-badge-text); border-radius: 4px; font-size: 0.8rem; font-weight: bold; }
+.ballistic-asphalt .ba-cat-military { display: inline-flex; align-items: center; padding: 0.1rem 0.4rem; background: var(--ba-cat-military-bg); color: var(--ba-cat-military-text); border: 1px solid var(--ba-cat-military-text); border-radius: 4px; font-size: 0.8rem; font-weight: bold; }
+.ballistic-asphalt .ba-cat-delta--ok { color: var(--ba-cat-delta-ok); font-weight: bold; font-variant-numeric: tabular-nums; }
+.ballistic-asphalt .ba-cat-delta--warn { color: var(--ba-cat-delta-warn); font-weight: bold; font-variant-numeric: tabular-nums; }
+.ballistic-asphalt .ba-cat-delta--crit { color: var(--ba-cat-delta-crit); font-weight: bold; font-variant-numeric: tabular-nums; }
+.ballistic-asphalt .ba-catalogue-compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0.5rem; padding: 0.5rem; background: var(--ba-surface-inset); border: 1px solid var(--ba-border-subtle); border-radius: 4px; }
+/* Inline SVG arc/mount glyphs (styled via CSS classes, remapped in forced-colors.css). */
+.ballistic-asphalt .ba-cat-glyph { display: inline-block; width: 1.5rem; height: 1.5rem; flex: 0 0 auto; vertical-align: middle; }
+.ballistic-asphalt .ba-cat-glyph__hull { fill: var(--ba-svg-hull-fill); stroke: var(--ba-svg-hull-stroke); stroke-width: 1.5; }
+.ballistic-asphalt .ba-cat-glyph__arc { fill: var(--ba-arc-active-fill); stroke: var(--ba-arc-active-stroke); stroke-width: 1.5; }
+.ballistic-asphalt .ba-cat-glyph__blocked { fill: none; stroke: var(--ba-arc-blocked-stroke); stroke-width: 1.5; stroke-dasharray: 2 2; }
+@media (max-height: 36rem) {
+  .ballistic-asphalt .ba-catalogue-search,
+  .ballistic-asphalt .ba-catalogue-footer { position: static; }
+}
+@container (max-width: 32rem) {
+  .ballistic-asphalt .ba-catalogue-search,
+  .ballistic-asphalt .ba-catalogue-footer { position: static; }
+  .ballistic-asphalt .ba-catalogue-compare { grid-template-columns: minmax(0, 1fr); }
+}

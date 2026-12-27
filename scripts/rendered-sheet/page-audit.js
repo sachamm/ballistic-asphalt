@@ -35,7 +35,7 @@
   window.baContrast=({forced=false}={})=>{
     const samples=[];
     for(const element of sheet().querySelectorAll("*")) {
-      if(!(ownText(element)||control(element))||!shown(element)||element.tagName==="OPTION")continue;
+      if(!(ownText(element)||control(element))||!shown(element)||element.tagName==="OPTION"||element.closest(".ba-sr-only"))continue;
       const style=getComputedStyle(element),text=parseColor(style.color),behind=backdrop(element);
       if(!text)continue;
       const color=text.a<1?composite(text,behind.color):text,size=parseFloat(style.fontSize),bold=Number(style.fontWeight)>=700;
@@ -65,7 +65,7 @@
     const width=document.documentElement.clientWidth,height=window.innerHeight,app=document.querySelector(".application"),content=app.querySelector(".window-content"),box=app.getBoundingClientRect();
     const outside=[],sideways=[],clipped=[],small=[];
     for(const element of [app,...app.querySelectorAll("*")]) {
-      if(!shown(element)||element.tagName==="OPTION")continue;
+      if(!shown(element)||element.tagName==="OPTION"||element.closest(".ba-sr-only"))continue;
       const rect=element.getBoundingClientRect(),style=getComputedStyle(element);
       if(rect.right>width+1||rect.left<-1)outside.push({element:name(element),left:Math.round(rect.left),right:Math.round(rect.right)});
       if(element.scrollWidth>element.clientWidth+1&&["auto","scroll"].includes(style.overflowX)&&!control(element)) {
@@ -121,11 +121,54 @@
     const line=parseFloat(style.lineHeight)||parseFloat(style.fontSize)*1.2,caretOnly=!whole&&element.tagName==="TEXTAREA"&&rect.top>=clip.top-1&&rect.top+line+parseFloat(style.paddingTop)<=clip.bottom+1&&rect.left>=clip.left-1&&rect.right<=clip.right+1;
     // A stand-in for one of Foundry's own elements, outside any window the system styles: its focus ring is the host's.
     const hostOwned=element.hasAttribute("data-host")&&!element.closest(".application.ballistic-asphalt");
+    // Check whether unrelated painted overlays completely obscure the focused element's visible rectangle (SC 2.4.11).
+    // Composites effective layer alpha across hit elements above the control (accounting for ancestor opacity and
+    // background alpha) so translucent washes stay passing while opaque or stacked near-opaque covers fail.
+    // Note: elementsFromPoint() respects pointer-events, so a pointer-events:none visual overlay is outside this heuristic.
+    let obscured=false,obscuredBy=null;
+    const visLeft=Math.max(rect.left,clip.left),visRight=Math.min(rect.right,clip.right),visTop=Math.max(rect.top,clip.top),visBottom=Math.min(rect.bottom,clip.bottom);
+    if((whole||caretOnly)&&visRight-visLeft>=2&&visBottom-visTop>=2) {
+      const label=element.closest("label"),same=hit=>!hit||element===hit||element.contains(hit)||hit.contains(element)||(label&&label.contains(hit));
+      const OPAQUE_COVER_ALPHA=0.85;
+      const nodeOpacity=s=>{const value=parseFloat(s.opacity);return Number.isFinite(value)?Math.max(0,Math.min(1,value)):1;};
+      const nodeAlpha=(node,s)=>{
+        if(s.visibility!=="visible")return 0;
+        if(s.backgroundImage!=="none"||ownText(node))return 1;
+        const bg=parseColor(s.backgroundColor);
+        return bg?Math.max(0,Math.min(1,bg.a)):0;
+      };
+      const paintedCover=hits=>{
+        const seen=new Set();
+        let totalAlpha=0,cover=null;
+        for(const hit of hits) {
+          if(same(hit))break;
+          if(seen.has(hit))continue;
+          let layerAlpha=0,layerCover=null;
+          for(let node=hit;node&&node.nodeType===1&&!node.contains(element);node=node.parentElement) {
+            const alreadySeen=seen.has(node);
+            seen.add(node);
+            const s=getComputedStyle(node),own=alreadySeen?0:nodeAlpha(node,s),prev=layerAlpha;
+            layerAlpha=(1-(1-layerAlpha)*(1-own))*nodeOpacity(s);
+            if(own>0&&(prev<OPAQUE_COVER_ALPHA||!layerCover))layerCover=node;
+            if(layerAlpha<=0)layerCover=null;
+          }
+          if(layerAlpha>0) {
+            const prevTotal=totalAlpha;
+            totalAlpha=1-(1-totalAlpha)*(1-layerAlpha);
+            if(layerCover&&(prevTotal<OPAQUE_COVER_ALPHA||!cover))cover=layerCover;
+          }
+        }
+        return totalAlpha>=OPAQUE_COVER_ALPHA?cover:null;
+      };
+      const pts=[[visLeft+1,visTop+1],[(visLeft+visRight)/2,(visTop+visBottom)/2],[visRight-1,visBottom-1]];
+      const covers=pts.map(([x,y])=>paintedCover(document.elementsFromPoint(x,y)));
+      if(covers.every(Boolean)){obscured=true;obscuredBy=name(covers[1]??covers[0]);}
+    }
     return {index:element.dataset.baTab===undefined?null:Number(element.dataset.baTab),hostOwned,element:name(element),
       outline:{style:style.outlineStyle,width,offset,color:outline?hex(outline):null},band:band?hex(band):null,
       bands:outline&&band?Math.round(contrast(outline,band)*100)/100:null,
       behind:hex(backdrop(element.parentElement??element).color),ring:outline?Math.round(contrast(outline,backdrop(element.parentElement??element).color)*100)/100:null,
-      inView:whole||caretOnly,caretOnly,
+      inView:whole||caretOnly,caretOnly,obscured,obscuredBy,
       oversize:tall||wide,ringClear:{top:Math.round((rect.top-clip.top)*10)/10,bottom:Math.round((clip.bottom-rect.bottom)*10)/10,left:Math.round((rect.left-clip.left)*10)/10,right:Math.round((clip.right-rect.right)*10)/10,reach}};
   };
 
