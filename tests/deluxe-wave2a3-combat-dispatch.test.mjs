@@ -28,7 +28,10 @@ import { componentFireChance, componentFireMark, turnFireChance } from "../modul
 import { concussionExposure, concussionOutcome } from "../module/rules/concussion-grenade.mjs";
 import { grenadeRoundFlight } from "../module/rules/grenade-launcher.mjs";
 import {
+  activeTripodShield,
   eligibleTripodPresets,
+  tripodCarryBulk,
+  tripodCoverDP,
   tripodMagazine,
   tripodMountSpec,
   tripodReloadPhases,
@@ -201,6 +204,14 @@ test("cloud-lines.mjs: cloudLineCount and Deluxe -2 per counter vs Classic half-
     { id: null, polygon: square(3, 4), levels: [] }
   ]);
   assert.equal(cloudLineCount(start, end, nullIds), 2);
+
+  // Purely vertical 3D shots count clouds they pass through; outside, tangent, or zero-length return 0.
+  const centered = cloudVolumes([{ id: "v1", polygon: square(-1, 1), levels: [] }]);
+  assert.equal(cloudLineCount({ x: 0, y: 0, z: 5 }, { x: 0, y: 0, z: 20 }, centered), 1);
+  assert.equal(cloudLinePenalty({ x: 0, y: 0, z: 5 }, { x: 0, y: 0, z: 20 }, centered, D), -2);
+  assert.equal(cloudLineCount({ x: 5, y: 0, z: 5 }, { x: 5, y: 0, z: 20 }, centered), 0);
+  assert.equal(cloudLineCount({ x: 0, y: 0, z: 10 }, { x: 0, y: 0, z: 20 }, centered), 0);
+  assert.equal(cloudLineCount({ x: 0, y: 0, z: 5 }, { x: 0, y: 0, z: 5 }, centered), 0);
 });
 
 test("shot-conditions.mjs: badRoad/offRoad -1 and Night + Weather stacking in Deluxe", () => {
@@ -336,6 +347,26 @@ test("personal-tripods.mjs: TRR/TMG only, 2 DP, 50% cover, 20-ph reload, $155/$5
   assert.equal(tripodShieldInterception({ amount: 3, shieldDP: 2, die: 3, ...D }).intercepted, true);
   assert.equal(tripodShieldInterception({ amount: 3, shieldDP: 2, die: 4, ...D }).intercepted, false);
   assert.equal(tripodShieldInterception({ amount: 3, shieldDP: 2, die: 4 }).intercepted, true);
+
+  // Generated Deluxe tripod keeps 5 GE carry bulk (no gunshield surcharge) while serving as active 2 DP built-in cover.
+  const carriedTmg = tripodWeapon("gun", D);
+  assert.equal(tripodCarryBulk(carriedTmg), 5);
+  assert.equal(tripodCoverDP(carriedTmg, D), 2);
+  assert.equal(tripodCoverDP(carriedTmg), 0);
+
+  const deployedTmg = tripodWeapon("gun", { wearMode: "laidDown", ...D });
+  deployedTmg.system.storagePose = { scene: "s1", x: 2, y: 2 };
+  const operator = { system: { onFoot: true, pedestrian: {} }, items: [deployedTmg] };
+  const shield = activeTripodShield(operator, { scene: "s1", x: 2, y: 2 }, null, D);
+  assert.equal(shield, deployedTmg);
+  assert.equal(activeTripodShield(operator, { scene: "s1", x: 2, y: 2 }, null), null);
+
+  const hitCover = tripodShieldInterception({ amount: 3, item: shield, die: 1, ...D });
+  assert.equal(hitCover.intercepted, true);
+  assert.equal(hitCover.shieldDamage, 2);
+  assert.equal(hitCover.remainingShieldDP, 0);
+  assert.equal(hitCover.overflow, 1);
+  assert.equal(tripodShieldInterception({ amount: 3, item: shield, die: 4, ...D }).intercepted, false);
 });
 
 test("personal-equipment.mjs & anti-aircraft-pft.mjs: PFT full vehicle damage and 5 sq/turn cap in Deluxe", () => {

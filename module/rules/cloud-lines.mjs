@@ -83,7 +83,7 @@ export function cloudLineDistance(start,end,volumes) {
 export function cloudLineCount(start,end,volumes) {
   const z0=finite(start.z,"Line of fire start height"),z1=finite(end.z,"Line of fire end height");
   const length=Math.hypot(end.x-start.x,end.y-start.y);
-  if(!length)return 0;
+  if(!Number.isFinite(length)||(length<1e-12&&Math.abs(z1-z0)<1e-12))return 0;
   const seenKeys=new Set();
   let count=0;
   for(const volume of volumes) {

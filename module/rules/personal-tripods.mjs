@@ -259,32 +259,37 @@ export function tripodGunnery(system) {
   return (level < 0 ? -2 : level) - (system.health?.value === 2 ? 2 : 0);
 }
 
-export function tripodShieldInterception({amount, shieldDP = 0, die = 6, vehicleEffect = "full", ruleset = CLASSIC_RULESET}) {
+export function tripodCoverDP(item, {ruleset = CLASSIC_RULESET} = {}) {
+  return isDeluxeRuleset(ruleset) ? (item?.system?.durability?.value ?? 0) : (item?.system?.tripodShield?.value ?? 0);
+}
+
+export function tripodShieldInterception({amount, shieldDP, item = null, die = 6, vehicleEffect = "full", ruleset = CLASSIC_RULESET}) {
   finite(amount, "Incoming damage", {min: 0, integer: true});
-  finite(shieldDP, "Tripod gunshield armor", {min: 0, integer: true});
+  const effectiveShieldDP = shieldDP ?? (item ? tripodCoverDP(item, {ruleset}) : 0);
+  finite(effectiveShieldDP, "Tripod gunshield armor", {min: 0, integer: true});
   finite(die, "Tripod gunshield interception die", {min: 1, max: 6, integer: true});
   choice(vehicleEffect, ["none", "half", "full"], "vehicle damage effect");
   const covered = isDeluxeRuleset(ruleset) ? deluxeTripodCover(die) : die <= 4;
-  if (shieldDP <= 0 || amount <= 0 || !covered) {
-    return {intercepted: false, effective: amount, shieldDamage: 0, remainingShieldDP: shieldDP, overflow: amount};
+  if (effectiveShieldDP <= 0 || amount <= 0 || !covered) {
+    return {intercepted: false, effective: amount, shieldDamage: 0, remainingShieldDP: effectiveShieldDP, overflow: amount};
   }
   const effective = vehicleEffect === "full" ? amount : vehicleEffect === "half" ? Math.floor(amount / 2) : 0;
-  const shieldDamage = Math.min(effective, shieldDP);
+  const shieldDamage = Math.min(effective, effectiveShieldDP);
   return {
     intercepted: true,
     effective,
     shieldDamage,
-    remainingShieldDP: shieldDP - shieldDamage,
+    remainingShieldDP: effectiveShieldDP - shieldDamage,
     overflow: effective - shieldDamage
   };
 }
 
 // `state`: the encounter, for a tripod or an operator up a climb. The shield covers only someone at its own height.
-export function activeTripodShield(person, pose = null, state = null) {
+export function activeTripodShield(person, pose = null, state = null, {ruleset = CLASSIC_RULESET} = {}) {
   if (!person || person.system?.onFoot === false || !pose?.scene) return null;
   return person.items.find(item => {
     if (!tripodItem(item) || item.system.wearMode !== "laidDown") return false;
-    if ((item.system.durability?.value ?? 0) <= 0 || (item.system.tripodShield?.value ?? 0) <= 0) return false;
+    if ((item.system.durability?.value ?? 0) <= 0 || tripodCoverDP(item, {ruleset}) <= 0) return false;
     const where = item.system.storagePose;
     if (!where?.scene || where.scene !== pose.scene) return false;
     if (Math.max(Math.abs(where.x - pose.x), Math.abs(where.y - pose.y)) > 0.25 + 1e-8) return false;
