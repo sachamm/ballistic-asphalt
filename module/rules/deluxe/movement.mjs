@@ -82,6 +82,7 @@ export const DELUXE_ROOFTOP_PHASES = Object.freeze({
 });
 
 const BUS_BODIES = new Set(["minibus", "bus30", "bus40"]);
+const TRUCK_CAB_BODIES = new Set(["cabOverEngine", "cabLongHood"]);
 const TRAILER_OR_RIG_CLASSES = new Set(["trailer", "rig", "tractor", "semi"]);
 
 function validateSpeed(speed) {
@@ -96,7 +97,7 @@ function isCycleBody(body) {
 
 function isOversizedVehicleBody(body) {
   if (typeof body !== "string") return false;
-  return BUS_BODIES.has(body) || /^(?:tractor|semi|bus)/i.test(body);
+  return BUS_BODIES.has(body) || TRUCK_CAB_BODIES.has(body) || /^(?:tractor|semi|bus)/i.test(body);
 }
 
 function speedProfile(speed) {

@@ -17245,3 +17245,36 @@ weighs 200 lb more and takes 4 more spaces, all of them cargo spaces. The rules 
 - With a heavy-duty transmission, neither plant can be the largest car plant.
 
 **Not built.** A second plant in a cycle, an oversized vehicle, a trailer, a boat, a hovercraft or a helicopter.
+
+## Deluxe 1985 movement, braking, discrete maneuvers and pedestrians (Deluxe, 1985; issue #830)
+
+Deluxe (1985), `car-wars-book.pdf` printed pp. 8–10, 23–24, 26, 38, 41, 47, 49 and back cover. Pure rules live in
+`module/rules/deluxe/movement.mjs`, verified by `tests/deluxe-motion-oracle.test.mjs` and
+`tests/deluxe-braking-oracle.test.mjs`.
+
+- **10-phase movement chart (pp. 8, 49, back cover):** Exact lookup tables cover `0..100 mph` (including `5 mph` fixed
+  `0.5"` on Phase 5, `25 mph` on Phases 3, 7 and 9, and `30 mph` on Phases 3, 6 and 9) and `105..200 mph` (including
+  `125 mph` double phases on Phases 3, 6 and 9). Speeds above `200 mph` add `1"` per phase for each full `100 mph`
+  above `100`. Odd speeds allow electing the fractional move on any eligible active phase up to `oddPhase`, with a
+  `0.5"` skid cap only on the fractional phase and an optional `1"` maneuver still permitted on a `1.5"` move.
+- **185 mph erratum (p. 8 vs. back cover):** The printed chart places the diamond mark for `185 mph` on Phase 9, while
+  the p. 8 text places the fractional move on the final active phase. The implementation follows the p. 8 prose
+  (`oddPhase: 10`) and retains `printedDiamondPhase: 9` as recorded erratum metadata.
+- **Intermediate 2.5 mph steps (pp. 38, 47):** Intermediate speeds use the active phases of `ceil(speed / 5) * 5`,
+  replacing one `1"` step with `0.25"` (`speed % 10 === 2.5`) or `0.75"` (`speed % 10 === 7.5`); `2.5 mph` moves on
+  Phase 5.
+- **Speed changes, reverse and hard braking (pp. 8, 39, 41, 47):** Speed changes are restricted to Phase 1 before
+  movement begins and do not consume a vehicle's maneuver flag. Reverse is capped at a flat `20 mph` for non-cycles
+  and `0 mph` for cycles (no cycle push-reverse). Hard braking is safe through `15 mph` (`D0`), `D3` at `20 mph`,
+  `D5` at `25 mph`, `D7` plus `1d6` per tire at `30 mph`, and automatic loss of control with `2d6` per tire at
+  `35–45 mph` (routed to Crash Table 2 for buses, Crash Table 3 for trailers and rigs, and Crash Table 1 otherwise).
+  An optional hybrid `+5 mph` brake-shift (`shift: 5`) is supported when later-edition ABS or heavy-duty brake
+  equipment is mixed into a Deluxe world.
+- **Discrete maneuvers only (pp. 9–10):** Only the discrete Deluxe maneuvers are accepted (`swerve` ±15° D1,
+  `hardSwerve` ±30° D3, `bend` ±45° D3, `tightBend` ±90° D6, `drift` ±0.25" D1, `steepDrift` ±0.5" D3, `pivot` at
+  `5 mph` D0, `eveningOut` D0, and two-phase `bootlegger` at `20–35 mph` D7 excluding cycles and oversized vehicles
+  including ten-wheel truck cabs). Controlled skids, controlled swerves, T-stops, non-discrete angles and cross-axis
+  geometry are rejected.
+- **Pedestrians (pp. 23–24, 26):** Standard on-foot movement looks up `speed * 4` on the 10-phase chart at `0.25"` per
+  active phase. Crawling uses Phases 4 and 7 (Phase 4 in water), rooftop movement uses `[10]`, `[5, 10]` and
+  `[3, 6, 9]`, and sprinting lasts `100` phases.

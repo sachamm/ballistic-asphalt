@@ -10,6 +10,7 @@ import {
   deluxeNextPhase,
   deluxeMovementSchedule,
   phaseAllowancePlan,
+  deluxeBootlegger,
   deluxePedestrianSchedule
 } from "../module/rules/deluxe/movement.mjs";
 import {
@@ -204,4 +205,9 @@ test("deluxePedestrianSchedule matches 10-phase standard, crawl, water crawl, ro
   assert.deepEqual(deluxePedestrianSchedule(5, { rooftop: true }), DELUXE_PEDESTRIAN_SPECIAL_CASES.rooftop2);
   assert.deepEqual(deluxePedestrianSchedule(7.5, { rooftop: true }), DELUXE_PEDESTRIAN_SPECIAL_CASES.rooftop3);
   assert.throws(() => deluxePedestrianSchedule(10, { rooftop: true }), /Rooftop/);
+});
+
+test("deluxeBootlegger rejects ten-wheel truck cab bodies as oversized", () => {
+  assert.throws(() => deluxeBootlegger({ speed: 25, body: "cabOverEngine", angle: 1 }), /Oversized/);
+  assert.throws(() => deluxeBootlegger({ speed: 25, body: "cabLongHood", angle: -1 }), /Oversized/);
 });
