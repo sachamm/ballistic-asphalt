@@ -4,9 +4,7 @@ import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {isAvCrossbow,isFireBomb} from "../rules/dueltrack-weapons.mjs";
 import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
-import {characterUsesWeightEncumbrance} from "./weight-encumbrance.mjs";
-import {evaluateWeightLoadout} from "../rules/weight-encumbrance.mjs";
-import {characterSkill} from "../rules/characters.mjs";
+import {characterUsesWeightEncumbrance,weightAdditionRefusal} from "./weight-encumbrance.mjs";
 import {personalLoad,personalClip,personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {grenadeFuseConfig,GRENADE_RADIO_TRIGGER_SOURCE} from "../rules/grenades.mjs";
 import {RADIO_SOURCE} from "../rules/radio-control.mjs";
@@ -37,7 +35,12 @@ export async function personalEquipment(actor,action,payload,state,user) {
     // A launcher clip is priced with a full load (Classic p. 45), so every grenade is named in firing order.
     const launcher=personalLauncherItem(weapon),clip=personalClip(weapon.system.personalProfile,payload.clipType??"standard",{rounds:payload.rounds??[]});
     if(launcher&&clip.system.ammunition.value!==clip.system.ammunition.max)throw new Error(`List the clip's ${clip.system.ammunition.max} grenades in load order.`);
-    if(personalLoad([...actor.items.contents,clip],personalCarryLimit(actor.system))>personalCarryLimit(actor.system))throw new Error(`The spare exceeds the ${personalCarryLimit(actor.system)}-GE carrying limit.`);
+    if(characterUsesWeightEncumbrance(actor.system)) {
+      const refusal=weightAdditionRefusal(actor,clip);
+      if(refusal)throw new Error(refusal);
+    } else if(personalLoad([...actor.items.contents,clip],personalCarryLimit(actor.system))>personalCarryLimit(actor.system)) {
+      throw new Error(`The spare exceeds the ${personalCarryLimit(actor.system)}-GE carrying limit.`);
+    }
     if(action==="buyPersonalClip")await chargeCampaign(actor,{cost:clip.system.cost,kind:"personalPurchase",name:clip.name,insufficient:`Insufficient campaign funds; loaded spare costs $${clip.system.cost}.`});
     await addPersonItem(actor,clip,action==="buyPersonalClip"?clip.system.cost:0);return `${actor.name}: ${clip.name} added${action==="buyPersonalClip"?` for $${clip.system.cost}`:" during setup"}.`;
   }
@@ -89,8 +92,8 @@ export async function personalEquipment(actor,action,payload,state,user) {
     preset.system.wearMode="worn";preset.system.ge=preset.system.kind==="diverSled"?(["surface","diving"].includes(actor.system.waterExposure?.mode)?2:6):["personalBackpack","personalSwimFins"].includes(preset.system.kind)?0:3;
   }
   if(characterUsesWeightEncumbrance(actor.system)) {
-    const check=evaluateWeightLoadout([...actor.items.contents,preset],{bodybuildingLevel:characterSkill(actor.system,"bodybuilding")});
-    if(!check.valid)throw new Error(check.issues[0]);
+    const refusal=weightAdditionRefusal(actor,preset);
+    if(refusal)throw new Error(refusal);
   } else if(personalLoad([...actor.items.contents,preset],personalCarryLimit(actor.system))>personalCarryLimit(actor.system)) {
     throw new Error(`This loadout exceeds the ${personalCarryLimit(actor.system)===6?"six":5}-GE carrying limit.`);
   }

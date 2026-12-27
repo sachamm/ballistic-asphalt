@@ -15,9 +15,10 @@ import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {characterSwimProfile} from "../module/services/aquatic-gear.mjs";
-import {WEIGHT_ENCUMBRANCE_SETTING} from "../module/services/weight-encumbrance.mjs";
+import {WEIGHT_ENCUMBRANCE_SETTING,characterWeightLoadout} from "../module/services/weight-encumbrance.mjs";
+import {pedestrianAllowance} from "../module/rules/pedestrians.mjs";
 import {reopened} from "./support/data-model.mjs";
-import {resetGameplay,scene,driver,token,command} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,scene,driver,vehicle,token,command} from "./support/gameplay-fixture.mjs";
 
 const COMP="compendium-2e-1990";
 const allow=(...books)=>{
@@ -109,11 +110,14 @@ test("Clone bank & memory storage: fees, monthly updates, body readability, roll
   const memRevive=await command("cloneService",citizen,{job:"revive",cloneId:thirdAuto,source:"memoryUnit"});
   assert.match(memRevive,/permanent memory storage unit.*\$5000/);
   assert.equal(citizen.system.health.value,3);
+  assert.equal(fundsBalance(citizen.system.campaign),19000,"ledger debit preserved alongside campaign rollback");
 
   // Schema round-trip preserves clone record and encumbranceMode
   const savedSystem=await reopened("driver",citizen.system);
   assert.equal(savedSystem.clone.revivals,3);
   assert.equal(savedSystem.encumbranceMode,"ge");
+  assert.equal(savedSystem.holsters,0);
+  assert.equal(savedSystem.slings,0);
 });
 
 test("Optional weight-based encumbrance: printed weights, Bodybuilding shift, speed penalties, rest every other turn, and swimming % (p. 49)",async()=>{
@@ -203,4 +207,38 @@ test("Optional weight-based encumbrance: printed weights, Bodybuilding shift, sp
   assert.equal(characterSwimProfile(porter).weightMode,false);
   game.settings.get=(s,k)=>k===WEIGHT_ENCUMBRANCE_SETTING?"weight":prevGet(s,k);
   assert.equal(characterSwimProfile(porter).weightMode,true);
+
+  // Pre-review regressions: persisted holsters/slings allow rifle + pistol, migrated invalid loadout doesn't block no-handed armor,
+  // seated car driver flags worn backpack, and swimming doesn't double-apply land weight penalty!
+  resetGameplay();
+  allow();
+  const trooper=driver("Trooper");
+  game.actors.push(trooper);
+  await command("setupPersonal",trooper,{preset:"rifle"}); // 10 lb, 2H
+  await command("setEncumbranceMode",trooper,{mode:"weight"});
+  await assert.rejects(command("setupPersonal",trooper,{preset:"heavyPistol"}),/Ready hands can hold/);
+  assert.match(await command("setEncumbranceMode",trooper,{holsters:1,slings:1}),/1 holsters, 1 slings/);
+  assert.equal(trooper.system.holsters,1);
+  assert.equal(trooper.system.slings,1);
+  await command("setupPersonal",trooper,{preset:"heavyPistol"}); // 3 lb, 1H -> holstered!
+  await command("setupPersonal",trooper,{preset:"shotgun"}); // 8 lb, 2H -> slung!
+  const loadout=characterWeightLoadout(trooper);
+  assert.equal(loadout.valid,true);
+  assert.equal(loadout.totalWeightLbs,21.5,"10 rifle + 3 pistol + 8 shotgun + 0.25 holster + 0.25 sling");
+  // Migrated GE-valid rifle + pistol with 0 holsters: adding no-handed armor still succeeds, adding another 2H rifle fails
+  await command("setEncumbranceMode",trooper,{holsters:0,slings:0});
+  assert.equal(characterWeightLoadout(trooper).valid,false);
+  await command("setupPersonal",trooper,{preset:"bodyArmor"}); // no-handed armor allowed!
+  await assert.rejects(command("setupPersonal",trooper,{preset:"assaultRifle"}),/Ready hands can hold/);
+  // Seated car driver wearing a backpack triggers driving-backpack warning automatically
+  const sedan=vehicle("Sedan",trooper);
+  game.actors.push(sedan);
+  await command("setupPersonal",trooper,{preset:"backpack",initialMode:"worn"});
+  trooper.system.onFoot=false;
+  trooper.system.seatedVehicle=sedan.id;
+  assert.ok(characterWeightLoadout(trooper).issues.some(msg=>msg.includes("while driving")));
+  // Swimming in weight mode is not double-penalized by land weightPenaltyMph
+  const swimmer=driver("Swimmer");
+  swimmer.system.pedestrian={pace:"run",speed:12.5};
+  assert.equal(pedestrianAllowance(swimmer.system,{id:"e",turn:1,phase:3},{swimSpeed:5,weightPenaltyMph:10}),0.25,"swimSpeed 5 mph moves 0.25 in on phase 3 even when land weightPenaltyMph is 10");
 });

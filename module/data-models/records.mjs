@@ -234,6 +234,8 @@ export class DriverData extends foundry.abstract.TypeDataModel {
       wornFireSuit:text(),waterExposure:state(),
       clone:state(),
       encumbranceMode:new StringField({initial:"ge",choices:["ge","weight"]}),
+      holsters:number({integer:true,min:0,max:6,initial:0}),
+      slings:number({integer:true,min:0,max:2,initial:0}),
       lastFired: text(),
       computer: number({min: 0,max: 3,integer: true}),
       mechanic: number({min:-1,max:3,integer:true,initial:-1}),

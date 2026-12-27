@@ -127,7 +127,8 @@ export function itemCarryClass(item) {
 
 export function itemWeightLbs(item) {
   const data=item?.system??{};
-  const qty=finite(data.quantity??1,"Item quantity",{min:0,integer:true});
+  const rawQty=Number(data.quantity??1);
+  const qty=Number.isFinite(rawQty)&&rawQty>0?Math.trunc(rawQty):0;
   if(qty===0)return 0;
   const profile=data.personalProfile??"",base=baseProfile(profile);
   let unit=0;
@@ -158,7 +159,8 @@ export function itemWeightLbs(item) {
 
   // Compendium p. 49 add-ons:
   if(data.kind==="personalGrenadeLauncher"||base==="grenadeLauncher") {
-    unit+=finite(data.ammunition?.value??0,"Loaded grenades",{min:0,integer:true});
+    const rawLoaded=Number(data.ammunition?.value??0);
+    if(Number.isFinite(rawLoaded)&&rawLoaded>0)unit+=Math.trunc(rawLoaded);
   }
   if(data.armorSpikes)unit+=1;
   if(data.laserScope)unit+=1;
@@ -257,6 +259,22 @@ export function evaluateWeightLoadout(items=[],{bodybuildingLevel=-1,holsters=0,
     valid:issues.length===0,
     issues
   };
+}
+
+export function weightLoadoutAdditionRefusal(beforeItems=[],afterItems=[],options={}) {
+  const after=evaluateWeightLoadout(afterItems,options);
+  if(after.valid)return null;
+  const before=evaluateWeightLoadout(beforeItems,options);
+  if(after.overLimit&&after.totalWeightLbs>before.totalWeightLbs) {
+    return after.issues.find(msg=>msg.includes("exceeds the solo"))??after.issues[0];
+  }
+  const introduced=after.issues.find(msg=>!before.issues.includes(msg));
+  if(introduced)return introduced;
+  const handIssue=after.issues.find(msg=>msg.startsWith("Ready hands can hold"));
+  if(handIssue&&(after.readyOneHanded>before.readyOneHanded||after.readyTwoHanded>before.readyTwoHanded))return handIssue;
+  const packIssue=after.issues.find(msg=>msg.startsWith("Only one backpack"));
+  if(packIssue&&after.wornBackpacks>before.wornBackpacks)return packIssue;
+  return null;
 }
 
 export function normalizeEncumbranceMode(mode) {

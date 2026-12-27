@@ -232,9 +232,14 @@
     {{#if weightEncumbrance}}
     <section class="ba-panel" data-weight-encumbrance>
       <h2>Weight-based encumbrance (optional)</h2>
-      <p>Mode: {{#if weightEncumbrance.active}}Weight-based · Total carried: {{weightEncumbrance.totalWeightLbs}} lb (effective {{weightEncumbrance.effectiveWeightLbs}} lb after +{{weightEncumbrance.extraCarryLbs}} lb Bodybuilding) · Speed penalty: −{{weightEncumbrance.penaltyMph}} mph{{#if weightEncumbrance.restEveryOtherTurn}} · Rest every other turn{{/if}}{{else}}Standard GE (Classic){{/if}}.</p>
+      <p>Mode: {{#if weightEncumbrance.active}}Weight-based · Total carried: {{weightEncumbrance.totalWeightLbs}} lb (effective {{weightEncumbrance.effectiveWeightLbs}} lb after +{{weightEncumbrance.extraCarryLbs}} lb Bodybuilding) · Speed penalty: −{{weightEncumbrance.penaltyMph}} mph{{#if weightEncumbrance.restEveryOtherTurn}} · Rest every other turn{{/if}} · Holsters: {{weightEncumbrance.holsters}}/6 · Slings: {{weightEncumbrance.slings}}/2{{else}}Standard GE (Classic){{/if}}.</p>
       {{#if weightEncumbrance.issues.length}}<ul data-weight-issues>{{#each weightEncumbrance.issues}}<li>{{this}}</li>{{/each}}</ul>{{/if}}
       {{#unless encounterActive}}
+      <div class="ba-controls">
+        <label>Holsters (0–6, 0.25 lb ea)<input type="number" min="0" max="6" step="1" value="{{weightEncumbrance.holsters}}" data-input="encumbranceHolsters"></label>
+        <label>Slings (0–2, 0.25 lb ea)<input type="number" min="0" max="2" step="1" value="{{weightEncumbrance.slings}}" data-input="encumbranceSlings"></label>
+        <button type="button" data-action="setEncumbranceMode">Save holsters &amp; slings</button>
+      </div>
       <div class="ba-buttons">
         <button type="button" data-action="setEncumbranceMode" data-mode="ge">Use standard GE</button>
         <button type="button" data-action="setEncumbranceMode" data-mode="weight">Use weight-based encumbrance</button>

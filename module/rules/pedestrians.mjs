@@ -37,7 +37,7 @@ export function pedestrianTarget(system,{inRubble=false,fire=true,found=0}={}) {
 export const rubbleBraced=(system,{inRubble=false}={})=>inRubbleCover(system.pedestrian??{},inRubble)?1:0;
 export const restRequired=data=>Math.ceil((data.sprintPhases??0)/2);
 export const resting=data=>(data.pace==="rest"&&(data.restPhases??0)<restRequired(data));
-export const normalRunningSpeed=(system,{weightPenaltyMph=0}={})=>Math.max(0,Math.min(25,12.5+2.5*Math.max(0,characterSkill(system,"running")))-personalSpeedPenalty(system)-Math.max(0,weightPenaltyMph));
+export const normalRunningSpeed=(system,{weightPenaltyMph=0}={})=>{const raw=Math.max(0,Math.min(25,12.5+2.5*Math.max(0,characterSkill(system,"running"))))-personalSpeedPenalty(system);return weightPenaltyMph>0?Math.max(0,raw-weightPenaltyMph):raw;};
 // Classic p. 23: a pedestrian carrying an obstacle moves one square per turn.
 export function pedestrianSpeed(system,state=null,{weightPenaltyMph=0}={}) {
   const flight=activeEscapeFlight(system,state);
@@ -51,7 +51,7 @@ function uncappedSpeed(system,{weightPenaltyMph=0}={}) {
   if(data.pace==="crawl")return data.prone?(personalImpairment(system).crawlOnly?7.5:5):0;
   if(personalImpairment(system).crawlOnly)return 0;
   if(data.prone)return 0;
-  return data.pace==="sprint"?Math.max(0,Math.min(25-personalSpeedPenalty(system)-Math.max(0,weightPenaltyMph),base+5)):Math.min(base,data.speed??base);
+  return data.pace==="sprint"?(weightPenaltyMph>0?Math.max(0,Math.min(25-personalSpeedPenalty(system)-Math.max(0,weightPenaltyMph),base+5)):Math.min(25-personalSpeedPenalty(system),base+5)):Math.min(base,data.speed??base);
 }
 // Half speed in water over 1½ ft (Sacha's house rule, 2026-12-24, #278): the pace's speed is halved and rounded down
 // to the chart's 2.5 mph steps, but never below 2.5 mph, so a slowed pedestrian always has a square in some phase.
@@ -95,7 +95,7 @@ function uncappedAllowance(system,state,halved=false,swimSpeed=null,towing=false
     }
     return personalImpairment(system).crawlOnly?movementSchedule(speed(7.5)*4)[state.phase-1]/4:(halved?[2]:[2,4]).includes(state.phase)?0.25:0;
   }
-  if(swimSpeed>0){const effective=towing&&own>0?swimSpeed:Math.min(swimSpeed,own);return effective>0?movementSchedule(effective*4)[state.phase-1]/4:0;}
+  if(swimSpeed>0){const landPace=pedestrianSpeed(system);const effective=towing&&landPace>0?swimSpeed:Math.min(swimSpeed,landPace);return effective>0?movementSchedule(effective*4)[state.phase-1]/4:0;}
   return movementSchedule(speed(own)*4)[state.phase-1]/4;
 }
 export const pedestrianSpent=(system,state)=>system.pedestrian?.phase===pedestrianPhase(state)?system.pedestrian.spent??0:0;
