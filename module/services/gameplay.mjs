@@ -256,6 +256,7 @@ import {pairIgnition,sendIgnition} from "./remote-ignition.mjs";
 import {boardingAction,stopPickUp,finishBoarding,finishIgnition,jumpFromVehicle,linkedFoot} from "./boarding.mjs";
 import {openDoorDamage} from "../rules/boarding.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
+import {isTankGun} from "../rules/restricted-mounts.mjs";
 import {MINE_BURST_RADIUS} from "../rules/area-sweeps.mjs";
 import {areaSweep,selectSweepCasualties} from "./area-sweeps.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
@@ -6518,9 +6519,10 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
   const {attacks,damage,burstReports,training=false,lit,carried=null}=rolled,own=rolled.hits,hits=[...own,...(carried?.hits??[])],{automatic,ground,target,source,point,modifiers}=shot,scale=tokenPose(source).scale;
   if(tuningLaser(weapon)&&(lit||attacks.some(attack=>attack.hit))&&!ground&&target?.uuid)
     spent["system.naval.beam"]={turn:turnKey(state),target:target.uuid};
-  const message=data.commLaser&&lit&&(shot.payload.targetType??"body")==="body"&&!shot.targetingSidecar?
+  let message=data.commLaser&&lit&&(shot.payload.targetType??"body")==="body"&&!shot.targetingSidecar?
     communicationReport(actor,target.actor,shot.side):"";
   const bagField=groundFieldOf(data),bagHit=attacks.some(attack=>attack.hit);
+  if(isTankGun(data)&&shot.radius&&bagHit&&!training)message+=` ${shot.radius}-inch burst radius.`;
   if(shot.object) {
     const object=shot.object,fields=shot.smoke?[flameSmokeField(source,shot.smoke,state)]:[];
     const obstacle=object.kind==="fixedObstacle"&&damage>0?{scene:source.parent,object,damage}:null;
