@@ -16,7 +16,7 @@ export async function wearPersonalArmor(actor,payload,state,user) {
   const type=choice(armor?.system.armorProtection??"legacy",PERSONAL_ARMOR_TYPES,"body armor profile");
   if(!armoredVestCompatible({bodyArmorType:type})&&actor.items.some(item=>item.system.kind==="personalVest"&&item.system.vestArmored&&item.system.wearMode==="worn"))throw new Error("Take off the armored vest before wearing heavy or impact body armor.");
   if(!flakJacketCompatible({bodyArmorType:type})&&actor.items.some(item=>flakJacketItem(item)&&item.system.wearMode==="worn"))throw new Error("Take off the flak jacket before wearing improved body armor.");
-  assertCarriedLoadLegal(actor,actor.items.contents,{system:{...actor.system,bodyArmorType:type},geError:"Reduce the carried load before wearing this bulky armor (five-GE limit)."});
+  assertCarriedLoadLegal(actor,actor.items.contents,{mode:"addition",system:{...actor.system,bodyArmorType:type},geError:"Reduce the carried load before wearing this bulky armor (five-GE limit)."});
   const prior=actor.items.get(actor.system.wornArmor);
   if((divingGear(prior)||divingGear(armor))&&actor.system.waterExposure?.mode&&actor.system.waterExposure.mode!=="dry")
     throw new Error("Change diving gear ashore.");

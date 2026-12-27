@@ -153,6 +153,8 @@ export function itemWeightLbs(item) {
     const shieldLbs=(data.tripodShield?.max??0)*4;
     const weaponOnlyWeight=Math.max(0,totalMountedWeight-shieldLbs);
     unit=25+weaponOnlyWeight*0.5+shieldLbs;
+  } else if(data.kind==="tripodMagazine") {
+    unit=Number.isFinite(data.weight)&&data.weight>0?data.weight:(data.ge??0)*2;
   } else if(Object.hasOwn(PRINTED_WEIGHT_TABLE,profile)) {
     unit=PRINTED_WEIGHT_TABLE[profile].weight;
   } else if(Object.hasOwn(PRINTED_WEIGHT_TABLE,base)) {
@@ -164,7 +166,7 @@ export function itemWeightLbs(item) {
   }
 
   // Compendium p. 49 add-ons:
-  if(data.kind==="personalGrenadeLauncher"||base==="grenadeLauncher") {
+  if(data.kind!=="tripodMagazine"&&(data.kind==="personalGrenadeLauncher"||base==="grenadeLauncher")) {
     const rawLoaded=Number(data.ammunition?.value??0);
     if(Number.isFinite(rawLoaded)&&rawLoaded>0)unit+=Math.trunc(rawLoaded);
   }
@@ -240,24 +242,36 @@ export function evaluateWeightLoadout(items=[],{bodybuildingLevel=-1,holsters=0,
   totalWeight=Math.round(totalWeight*1000)/1000;
 
   const issues=[];
+  const drivingBackpack=Boolean(driving&&!onCycle&&wornBackpacks>0);
   if(wornBackpacks>1)issues.push("Only one backpack item may be worn at a time.");
-  if(driving&&!onCycle&&wornBackpacks>0)issues.push("Backpacks cannot be worn while driving (except on a motorcycle).");
+  if(drivingBackpack)issues.push("Backpacks cannot be worn while driving (except on a motorcycle).");
 
   // Holsters hold one-handed items; slings hold two-handed items. Ready hands hold 1 two-handed OR 2 one-handed.
   const handOne=Math.max(0,readyOneHanded-holsters);
   const handTwo=Math.max(0,readyTwoHanded-slings);
-  if(handTwo>1||(handTwo===1&&handOne>0)||handOne>2) {
+  const handOverflow=handTwo>1||(handTwo===1&&handOne>0)||handOne>2;
+  if(handOverflow) {
     issues.push("Ready hands can hold at most one two-handed item or two one-handed items (use holsters, slings, vest, or backpack for extras).");
   }
 
+  const containerOverWeights={};
+  const bulkyStored=[];
   for(const [containerId,lbs] of containerWeights.entries()) {
     const container=personal.find(item=>item.id===containerId);
     if(!container)continue;
     const limit=container.system.kind==="personalBackpack"?BACKPACK_WEIGHT_LIMIT_LBS:container.system.kind==="personalVest"?VEST_WEIGHT_LIMIT_LBS:Infinity;
-    if(lbs>limit+1e-6)issues.push(`${container.name} holds ${lbs} lb, exceeding its ${limit}-lb limit.`);
+    if(lbs>limit+1e-6) {
+      const msg=`${container.name} holds ${lbs} lb, exceeding its ${limit}-lb limit.`;
+      issues.push(msg);
+      containerOverWeights[containerId]={lbs,limit,msg};
+    }
     for(const held of personal.filter(item=>item.system.storedIn===containerId)) {
       const carry=itemCarryClass(held);
-      if(!["oneHanded","noHanded"].includes(carry))issues.push(`${held.name} is too bulky for ${container.name} (one- or no-handed items only).`);
+      if(!["oneHanded","noHanded"].includes(carry)) {
+        const msg=`${held.name} is too bulky for ${container.name} (one- or no-handed items only).`;
+        issues.push(msg);
+        bulkyStored.push({key:`${containerId}:${held.id??held.name}`,msg});
+      }
     }
   }
 
@@ -271,6 +285,10 @@ export function evaluateWeightLoadout(items=[],{bodybuildingLevel=-1,holsters=0,
     wornBackpacks,
     readyOneHanded,
     readyTwoHanded,
+    drivingBackpack,
+    handOverflow,
+    containerOverWeights,
+    bulkyStored,
     valid:issues.length===0,
     issues
   };
@@ -280,15 +298,25 @@ export function weightLoadoutAdditionRefusal(beforeItems=[],afterItems=[],option
   const after=evaluateWeightLoadout(afterItems,options);
   if(after.valid)return null;
   const before=evaluateWeightLoadout(beforeItems,options);
-  if(after.overLimit&&after.totalWeightLbs>before.totalWeightLbs) {
+  if(after.overLimit&&(!before.overLimit||after.totalWeightLbs>before.totalWeightLbs+1e-6)) {
     return after.issues.find(msg=>msg.includes("exceeds the solo"))??after.issues[0];
   }
-  const introduced=after.issues.find(msg=>!before.issues.includes(msg));
-  if(introduced)return introduced;
-  const handIssue=after.issues.find(msg=>msg.startsWith("Ready hands can hold"));
-  if(handIssue&&(after.readyOneHanded>before.readyOneHanded||after.readyTwoHanded>before.readyTwoHanded))return handIssue;
-  const packIssue=after.issues.find(msg=>msg.startsWith("Only one backpack"));
-  if(packIssue&&after.wornBackpacks>before.wornBackpacks)return packIssue;
+  if(after.wornBackpacks>1&&after.wornBackpacks>before.wornBackpacks) {
+    return "Only one backpack item may be worn at a time.";
+  }
+  if(after.drivingBackpack&&(!before.drivingBackpack||after.wornBackpacks>before.wornBackpacks)) {
+    return "Backpacks cannot be worn while driving (except on a motorcycle).";
+  }
+  if(after.handOverflow&&(!before.handOverflow||after.readyOneHanded>before.readyOneHanded||after.readyTwoHanded>before.readyTwoHanded)) {
+    return "Ready hands can hold at most one two-handed item or two one-handed items (use holsters, slings, vest, or backpack for extras).";
+  }
+  for(const [cid,info] of Object.entries(after.containerOverWeights)) {
+    const prev=before.containerOverWeights[cid];
+    if(!prev||info.lbs>prev.lbs+1e-6)return info.msg;
+  }
+  const priorBulky=new Set(before.bulkyStored.map(entry=>entry.key));
+  const addedBulky=after.bulkyStored.find(entry=>!priorBulky.has(entry.key));
+  if(addedBulky)return addedBulky.msg;
   return null;
 }
 

@@ -20,7 +20,7 @@ export const BODY_FRESH_HOURS=24;
 export const BODY_FROZEN_HOURS=168;
 
 export function emptyCloneRecord() {
-  return {clones:[],nextId:1,memoryUnit:null,revivals:0,log:[]};
+  return {clones:[],nextId:1,elapsedMonths:0,memoryUnit:null,revivals:0,log:[]};
 }
 
 export function normalizeCloneRecord(record) {
@@ -28,9 +28,11 @@ export function normalizeCloneRecord(record) {
   const clones=Array.isArray(src.clones)?src.clones.map(c=>({...c})):[];
   const minNext=clones.length+1;
   const nextId=Number.isSafeInteger(src.nextId)&&src.nextId>=minNext?src.nextId:minNext;
+  const elapsedMonths=Number.isSafeInteger(src.elapsedMonths)&&src.elapsedMonths>=0?src.elapsedMonths:0;
   return {
     clones,
     nextId,
+    elapsedMonths,
     memoryUnit:src.memoryUnit&&typeof src.memoryUnit==="object"?structuredClone(src.memoryUnit):null,
     revivals:Number.isSafeInteger(src.revivals)&&src.revivals>=0?src.revivals:0,
     log:Array.isArray(src.log)?src.log.map(entry=>({...entry})):[]

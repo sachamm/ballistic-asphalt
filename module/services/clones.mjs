@@ -12,7 +12,7 @@ import {worldPublications} from "./publications.mjs";
 import {savePerson} from "./person-update.mjs";
 
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
-const campaignMonth=actor=>Number.isSafeInteger(actor?.system?.campaign?.months)?actor.system.campaign.months:0;
+const campaignMonth=actor=>normalizeCloneRecord(actor?.system?.clone).elapsedMonths;
 
 export function clonePanel(actor) {
   const allowed=worldPublications().has(CLONE_SOURCE.publication);

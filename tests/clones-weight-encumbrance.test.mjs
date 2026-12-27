@@ -9,7 +9,7 @@ import {
   bodyReadable,planGrowClone,planCloneMonthlyAction,planProgramMemoryUnit,planCloneRevival
 } from "../module/rules/clones.mjs";
 import {
-  itemWeightLbs,itemCarryClass,weightSpeedPenalty,evaluateWeightLoadout
+  itemWeightLbs,itemCarryClass,weightSpeedPenalty,evaluateWeightLoadout,weightLoadoutAdditionRefusal
 } from "../module/rules/weight-encumbrance.mjs";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
@@ -65,21 +65,23 @@ test("Clone bank & memory storage: fees, monthly updates, body readability, roll
   await assert.rejects(command("cloneService",citizen,{job:"grow"}),/which this world does not allow/);
 
   allow();
-  assert.match(await command("cloneService",citizen,{job:"grow",cloneId:"alpha"}),/\$10000.*month 13/);
+  assert.match(await command("cloneService",citizen,{job:"grow",cloneId:"alpha"}),/\$10000.*month 1/);
   assert.equal(fundsBalance(citizen.system.campaign),50000);
-  // Instant growTick before 1 campaign month passes is refused!
+  // Instant growTick before 1 elapsed month passes is refused!
   await assert.rejects(command("cloneService",citizen,{job:"monthly",cloneId:"alpha",monthlyAction:"growTick"}),/still growing/);
-  // Advance 1 campaign month -> clone matures!
+  // Advance 1 campaign month -> clone matures! Spending training downtime via improveSkill MUST NOT rewind elapsed clone clock!
   await command("recordCampaign",citizen,{kind:"months",amount:1,note:"One month passes"});
+  await command("improveSkill",citizen,{skill:"fastTalk"}); // spends 3 training months from campaign.months (13 -> 10)
+  assert.equal(clonePanel(citizen).clones.find(c=>c.id==="alpha").matured,true,"spending downtime does not rewind elapsed clone clock");
   await command("cloneService",citizen,{job:"monthly",cloneId:"alpha",monthlyAction:"growTick"});
   await command("cloneService",citizen,{job:"monthly",cloneId:"alpha",monthlyAction:"firstProgram"});
-  assert.equal(fundsBalance(citizen.system.campaign),49000);
+  assert.equal(fundsBalance(citizen.system.campaign),48000); // 50k - 1k fastTalk training - 1k firstProgram
   // Upkeep in the same month as programming is refused (no charge, no phantom aging); next month upkeep keeps backup intact!
   await assert.rejects(command("cloneService",citizen,{job:"monthly",cloneId:"alpha",monthlyAction:"upkeep"}),/already current/);
   await command("recordCampaign",citizen,{kind:"months",amount:1,note:"One month upkeep"});
   assert.match(await command("cloneService",citizen,{job:"monthly",cloneId:"alpha",monthlyAction:"upkeep"}),/paid \$1000 monthly upkeep/);
   assert.equal(citizen.system.clone.clones[0].programmed,true,"backup stays intact after 1 month of upkeep");
-  assert.equal(fundsBalance(citizen.system.campaign),48000);
+  assert.equal(fundsBalance(citizen.system.campaign),47000);
 
   // Advance skill AFTER programming, then die: programming while dead is refused, and revive rolls back!
   citizen.system.driving=2;
@@ -105,7 +107,7 @@ test("Clone bank & memory storage: fees, monthly updates, body readability, roll
   const bodyRev=await command("cloneService",citizen,{job:"revive",cloneId:"beta",source:"body",damageTaken:6,hoursSinceDeath:12,transportFee:5000});
   assert.match(bodyRev,/all memories and skills retained/);
   assert.equal(citizen.system.driving,3,"body transfer retained skill gains");
-  assert.equal(fundsBalance(citizen.system.campaign),28000); // 48k - 10k grow - 10k (5k read + 5k transport)
+  assert.equal(fundsBalance(citizen.system.campaign),27000); // 47k - 10k grow - 10k (5k read + 5k transport)
 
   // Campaign time advancing >1 month without upkeep/reprogramming flags arrears, blanks memory, and refuses programmedClone revival!
   await command("recordCampaign",citizen,{kind:"funds",amount:50000,note:"Backup funds"});
@@ -143,7 +145,7 @@ test("Clone bank & memory storage: fees, monthly updates, body readability, roll
   const memRevive=await command("cloneService",citizen,{job:"revive",cloneId:thirdAuto,source:"memoryUnit"});
   assert.match(memRevive,/permanent memory storage unit.*\$5000/);
   assert.equal(citizen.system.health.value,3);
-  assert.equal(fundsBalance(citizen.system.campaign),25000,"ledger debit preserved alongside campaign rollback");
+  assert.equal(fundsBalance(citizen.system.campaign),24000,"ledger debit preserved alongside campaign rollback");
 
   // Schema round-trip preserves clone record and encumbranceMode
   const savedSystem=await reopened("driver",citizen.system);
@@ -340,4 +342,16 @@ test("Optional weight-based encumbrance: printed weights, Bodybuilding shift, sp
   await command("pedestrianPace",bystander,{pace:"stationary"});
   const colMsg=await command("movePedestrian",runner,{dx:1,dy:0});
   assert.match(colMsg,/15 mph/);
+
+  // 7) Tripod grenade-launcher magazine keeps persisted 15-lb weight (no hand-weapon 11-lb override or double grenade count)
+  const tripodGlMag={id:"tglm",type:"equipment",name:"Tripod GL Mag",system:{personal:true,kind:"tripodMagazine",personalProfile:"grenadeLauncher",weight:15,ammunition:{value:5,max:10},quantity:1}};
+  assert.equal(itemWeightLbs(tripodGlMag),15);
+
+  // 8) Retrieving an item from an over-limit backpack shrinks the container violation and is allowed!
+  const overPack={id:"op",type:"equipment",name:"Backpack",system:{personal:true,kind:"personalBackpack",personalProfile:"backpack",wearMode:"worn",quantity:1}};
+  const inPackA={id:"pa",type:"weapon",name:"Heavy Pistol A",system:{personal:true,kind:"personalWeapon",personalProfile:"heavyPistol",storedIn:"op",quantity:1}};
+  const inPackB={id:"pb",type:"equipment",name:"Spare Gear",system:{personal:true,kind:"personalArmor",weight:27,storedIn:"op",quantity:1}};
+  const beforeOver=[overPack,inPackA,inPackB]; // 30 lb in 20-lb pack!
+  const afterRetrieve=[overPack,{...inPackA,system:{...inPackA.system,storedIn:""}},inPackB]; // 27 lb in pack -> shrunk!
+  assert.equal(weightLoadoutAdditionRefusal(beforeOver,afterRetrieve,{holsters:1}),null,"shrinking over-limit backpack weight is allowed");
 });
