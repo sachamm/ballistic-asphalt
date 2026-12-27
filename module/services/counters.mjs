@@ -1,10 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {counterSize,vehicleFamily} from "../rules/vehicles.mjs";
+import {counterSize,isRacingBody,vehicleFamily} from "../rules/vehicles.mjs";
 import {pedestrianSize} from "../rules/pedestrians.mjs";
+import {isSemiTrailer,isTractorBody} from "../rules/big-rigs.mjs";
+import {isCarTrailer} from "../rules/car-trailers.mjs";
+import {isTruckBody} from "../rules/armor-locations.mjs";
+import {isBusBody} from "../rules/oversized.mjs";
 
-const vehicleArt="systems/ballistic-asphalt/assets/vehicle.svg";
-const cycleArt="systems/ballistic-asphalt/assets/cycle.svg";
-const artwork=body=>vehicleFamily(body)==="cycle"?cycleArt:vehicleArt;
+const art=name=>`systems/ballistic-asphalt/assets/${name}.svg`;
+// The default counter picture for each kind of vehicle. Personal watercraft share the boat picture.
+const FAMILY_ART=Object.freeze({car:art("vehicle"),cycle:art("cycle"),trike:art("trike"),boat:art("boat"),watercraft:art("boat"),hovercraft:art("hovercraft"),helicopter:art("helicopter")});
+const BUS_ART=art("bus"),TRUCK_ART=art("truck"),TRACTOR_ART=art("tractor"),TRAILER_ART=art("trailer");
+/** Every counter picture the system assigns by itself. Any other picture is the user's own choice and is left alone. */
+export const SYSTEM_VEHICLE_ART=new Set([...Object.values(FAMILY_ART),BUS_ART,TRUCK_ART,TRACTOR_ART,TRAILER_ART]);
+/** The default counter picture for a body. Racing bodies have no picture of their own and use the car. */
+export function artwork(body) {
+  if(isTractorBody(body))return TRACTOR_ART;
+  if(isSemiTrailer(body)||isCarTrailer(body))return TRAILER_ART;
+  if(isTruckBody(body))return TRUCK_ART;
+  if(isBusBody(body))return BUS_ART;
+  if(isRacingBody(body))return FAMILY_ART.car;
+  return FAMILY_ART[vehicleFamily(body)]??FAMILY_ART.car;
+}
 
 export function initializeActorCounter(actor,data) {
   if(actor.type==="driver"){const img="systems/ballistic-asphalt/assets/pedestrian.svg";actor.updateSource({img,prototypeToken:{name:data.name,actorLink:true,...pedestrianSize(),texture:{src:img}}});return;}
@@ -30,15 +46,14 @@ export async function resizePedestrianCounters(actor) {
 }
 export async function resizeVehicleCounters(actor) {
   const body=actor.system.design.body,nominal=counterSize(body),update={"prototypeToken.width":nominal.width,"prototypeToken.height":nominal.height};
-  if([vehicleArt,cycleArt].includes(actor.img)) {
-    update.img=artwork(body);
-    if([vehicleArt,cycleArt].includes(actor.prototypeToken?.texture?.src))update["prototypeToken.texture.src"]=artwork(body);
-  }
+  // Each picture is judged separately, so a custom portrait does not pin a default counter picture, nor the reverse.
+  if(SYSTEM_VEHICLE_ART.has(actor.img))update.img=artwork(body);
+  if(SYSTEM_VEHICLE_ART.has(actor.prototypeToken?.texture?.src))update["prototypeToken.texture.src"]=artwork(body);
   await actor.update(update);
   for(const token of actor.getActiveTokens(false,true)) {
     const size=counterSize(body,token.parent.grid.distance),grid=token.parent.grid.size;
     const changes={...size,x:token.x+(token.width-size.width)*grid/2,y:token.y+(token.height-size.height)*grid/2};
-    if([vehicleArt,cycleArt].includes(token.texture?.src))changes["texture.src"]=artwork(body);
+    if(SYSTEM_VEHICLE_ART.has(token.texture?.src))changes["texture.src"]=artwork(body);
     if(size.width===token.width&&size.height===token.height&&(!changes["texture.src"]||changes["texture.src"]===token.texture.src))continue;
     await token.update(changes,{animate:false});
   }

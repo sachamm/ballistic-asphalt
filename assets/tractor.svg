@@ -1,0 +1,16 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" width="150" height="450" viewBox="0 0 150 450">
+  <rect x="52" y="180" width="46" height="256" rx="4" fill="#19202a" stroke="#242b38" stroke-width="5"/>
+  <path d="M36 300h78M36 376h78" stroke="#19202a" stroke-width="12"/>
+  <rect x="8" y="52" width="20" height="56" rx="5" fill="#111827"/><rect x="122" y="52" width="20" height="56" rx="5" fill="#111827"/>
+  <rect x="4" y="270" width="34" height="60" rx="6" fill="#111827"/><rect x="112" y="270" width="34" height="60" rx="6" fill="#111827"/>
+  <rect x="4" y="346" width="34" height="60" rx="6" fill="#111827"/><rect x="112" y="346" width="34" height="60" rx="6" fill="#111827"/>
+  <path d="M21 270v60M21 346v60M129 270v60M129 346v60" stroke="#242b38" stroke-width="3"/>
+  <path d="M38 10h74l14 28v152H24V38z" fill="#d67c28" stroke="#242b38" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M38 48h74l-5 30H43z" fill="#25374b" stroke="#efb86a" stroke-width="4"/>
+  <rect x="40" y="100" width="70" height="72" rx="6" fill="none" stroke="#242b38" stroke-width="4"/>
+  <path d="M40 18h16M94 18h16" stroke="#fff1bf" stroke-width="7"/>
+  <circle cx="14" cy="176" r="7" fill="#19202a" stroke="#efb86a" stroke-width="3"/><circle cx="136" cy="176" r="7" fill="#19202a" stroke="#efb86a" stroke-width="3"/>
+  <circle cx="75" cy="338" r="30" fill="#25374b" stroke="#efb86a" stroke-width="4"/>
+  <path d="M75 338v30" stroke="#19202a" stroke-width="9" stroke-linecap="round"/>
+</svg>

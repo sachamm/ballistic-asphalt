@@ -16,3 +16,12 @@ person that made it. Run `sha256sum <file>` for the last column.
 | `assets/road-sharp-left.svg` | SVG markup written by Antigravity for Sacha | 2026-12-26 | #311 | Nothing | GPL-3.0-only | `95ba0670fcf61ebedc7b5dcaa2543cf30e09a1779076636bbfd32ad41d85d560` |
 | `assets/road-sharp-right.svg` | SVG markup written by Antigravity for Sacha | 2026-12-26 | #311 | Nothing | GPL-3.0-only | `a4c532b7c1070115917e6f0bf26d3056abb3bfc2d224a759463c368ea0c9b102` |
 | `assets/road-straight.svg` | SVG markup written by Antigravity for Sacha | 2026-12-26 | #311 | Nothing | GPL-3.0-only | `ec5d0226998acdafc834d057d6b6f5e6e7cc8a0d1db0e7a4c02f42a6aefc4341` |
+| `assets/trike.svg` | SVG markup written by Claude Code for Sacha | 2026-12-27 | #819 | Nothing | GPL-3.0-only | `9ccde57a43dfd97d54ee7695e4304d0574ef15239cfcb99c935a46c614d3acd1` |
+| `assets/bus.svg` | SVG markup written by Claude Code for Sacha | 2026-12-27 | #819 | Nothing | GPL-3.0-only | `d9c429d5821e2cc06fb5e42caeff33a6eb0a1a689c0fa4009b9cdf67efeced9e` |
+| `assets/truck.svg` | SVG markup written by Claude Code for Sacha | 2026-12-27 | #819 | Nothing | GPL-3.0-only | `7fa305bafebf72feabb519d5e434068e77411b119f041d18dbb529ac6cab8254` |
+| `assets/tractor.svg` | SVG markup written by Claude Code for Sacha | 2026-12-27 | #819 | Nothing | GPL-3.0-only | `52071b8326fb9c80ed80228c56fb3f98f3706225838e53f9ac633d4790b5e713` |
+| `assets/trailer.svg` | SVG markup written by Claude Code for Sacha | 2026-12-27 | #819 | Nothing | GPL-3.0-only | `0c8d49450e1d809150327689b31e6483a0d367c413665a923504c176f4946608` |
+| `assets/boat.svg` | SVG markup written by Claude Code for Sacha | 2026-12-27 | #819 | Nothing | GPL-3.0-only | `1248a31bdf25803dda719686caa0b3dee1b4d6f5bf0456e2b37ae2b882bd1923` |
+| `assets/hovercraft.svg` | SVG markup written by Claude Code for Sacha | 2026-12-27 | #819 | Nothing | GPL-3.0-only | `9c646e44c5e134af76da6af70d35337d9d944851c3b051f861d2b10399990072` |
+| `assets/helicopter.svg` | SVG markup written by Claude Code for Sacha | 2026-12-27 | #819 | Nothing | GPL-3.0-only | `044c0b54e87eb08ac22ba3ed97d4ef8f423c9309f78428f14875faed239d255d` |
+| `assets/component.svg` | SVG markup written by Claude Code for Sacha | 2026-12-27 | #819 | Nothing | GPL-3.0-only | `24ac702d85458b5fd8e010cf8d535046e57f3400e4a875aca1a000e59e7a40f7` |
