@@ -180,6 +180,14 @@ test("Deluxe piecewise Range Table matches all 7 anchors, <40, intermediate, >10
   assert.throws(() => deluxePowerRatePer10Miles(0), RangeError);
   assert.throws(() => deluxeTripPower(0, 60), RangeError);
   assert.throws(() => deluxePowerRange(-1, 60), RangeError);
+  assert.throws(() => deluxePowerRange(1.8, 40), RangeError);
+  // Round-trip consistency: any positive integer range returned by deluxePowerRange fits within the PU budget.
+  for (const [pu, speed, opts] of [[200, 55, {}], [200, 60, {}], [200, 100, { helicopter: true }], [15, 40, {}], [1, 40, {}]]) {
+    const miles = deluxePowerRange(pu, speed, opts);
+    if (miles > 0) {
+      assert.ok(deluxeTripPower(miles, speed, opts) <= pu, `round-trip ${pu} PU at ${speed} mph`);
+    }
+  }
 });
 
 test("Deluxe discrete car tires enforce 6 valid types and -1 HC axle mismatch penalty", () => {
@@ -215,6 +223,17 @@ test("Deluxe discrete car tires enforce 6 valid types and -1 HC axle mismatch pe
   assert.equal(deluxeTireMismatchPenalty(splitFour), -1);
   const unevenFront = [{ tire: "resistant" }, { tire: "solid" }, { tire: "solid" }, { tire: "solid" }];
   assert.equal(deluxeTireMismatchPenalty(unevenFront), -1);
+  const matchedSix = Array(6).fill({ tire: "solid", offroad: true });
+  assert.equal(deluxeTireMismatchPenalty(matchedSix), 0);
+  const sixthTireDiffers = [
+    { tire: "solid", offroad: true },
+    { tire: "solid", offroad: true },
+    { tire: "solid", offroad: true },
+    { tire: "solid", offroad: true },
+    { tire: "solid", offroad: true },
+    { tire: "solid" }
+  ];
+  assert.equal(deluxeTireMismatchPenalty(sixthTireDiffers), -1);
 });
 
 test("Deluxe armor allows 4 plastic types only, 3x fireproof repair, Math.round totals, and stated-formula rates", () => {

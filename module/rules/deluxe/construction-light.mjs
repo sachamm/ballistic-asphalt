@@ -202,7 +202,7 @@ export function deluxeTripPower(miles, speed, opts = {}) {
 }
 
 export function deluxePowerRange(powerUnits, speed, opts = {}) {
-  nonnegative(powerUnits, "Power units");
+  finite(powerUnits, "Power units", { min: 0, integer: true });
   const rate = deluxePowerRatePer10Miles(speed, opts);
   if (powerUnits === 0) return 0;
   return Math.floor((powerUnits * 10) / rate + 1e-9);
@@ -458,6 +458,8 @@ export const DELUXE_DISALLOWED_ACCESSORY_KEYS = Object.freeze([
   "activeSuspension",
   "decoyRamplate",
   "bumperSpikes",
+  "bumperSpikesFront",
+  "bumperSpikesRear",
   "armoredSearchlight"
 ]);
 

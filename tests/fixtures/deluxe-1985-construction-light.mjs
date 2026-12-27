@@ -186,6 +186,8 @@ export const ACCESSORY_ORACLE = Object.freeze({
     "activeSuspension",
     "decoyRamplate",
     "bumperSpikes",
+    "bumperSpikesFront",
+    "bumperSpikesRear",
     "armoredSearchlight"
   ]),
   allowedKeys: Object.freeze([
