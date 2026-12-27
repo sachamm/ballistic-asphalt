@@ -273,7 +273,8 @@ const DELUXE_PERSONAL_ALSO_IN={
 };
 for(const [key,page] of Object.entries(DELUXE_PERSONAL_ALSO_IN)) {
   const preset=PERSONAL_PRESETS[key];
-  if(preset&&preset.flags?.["ballistic-asphalt"]?.source?.publication!=="deluxe-1985") {
+  if(!preset)throw new Error(`Unknown personal preset "${key}" in DELUXE_PERSONAL_ALSO_IN.`);
+  if(preset.flags?.["ballistic-asphalt"]?.source?.publication!=="deluxe-1985") {
     preset.flags["ballistic-asphalt"].alsoIn=[{publication:"deluxe-1985",page}];
   }
 }

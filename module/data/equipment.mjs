@@ -815,13 +815,15 @@ const DELUXE_VEHICLE_ALSO_IN = {
 };
 for (const [key, page] of Object.entries(DELUXE_VEHICLE_ALSO_IN)) {
   const preset = PRESETS[key];
-  if (preset && preset.flags?.["ballistic-asphalt"]?.source?.publication !== DELUXE) {
+  if (!preset) throw new Error(`Unknown preset "${key}" in DELUXE_VEHICLE_ALSO_IN.`);
+  if (preset.flags?.["ballistic-asphalt"]?.source?.publication !== DELUXE) {
     preset.flags["ballistic-asphalt"].alsoIn = [{publication: DELUXE, page}];
   }
 }
 for (const [key, page] of Object.entries({jettisonJoining: 36, cycleBlades: 36})) {
   const preset = CYCLE_ACCESSORIES[key];
-  if (preset && preset.flags?.["ballistic-asphalt"]?.source?.publication !== DELUXE) {
+  if (!preset) throw new Error(`Unknown cycle accessory "${key}" in Deluxe alsoIn map.`);
+  if (preset.flags?.["ballistic-asphalt"]?.source?.publication !== DELUXE) {
     preset.flags["ballistic-asphalt"].alsoIn = [{publication: DELUXE, page}];
   }
 }

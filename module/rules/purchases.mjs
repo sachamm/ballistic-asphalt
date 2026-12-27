@@ -31,7 +31,7 @@ import {SLOPE_ARMOR_COST,LIGHT_FRAME_COST} from "./body-options.mjs";
 import {boostedPlantCost,cellsPlant,highOutputPlant} from "./plant-boosters.mjs";
 import {fuelTank,gasEngine,gasEngineSize,gasEngineSource,isGasEngine,isTruckEngine,TRUCK_ENGINE_NAMES} from "./gasoline.mjs";
 import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
-import {deluxeAccessoryRefusal,deluxeAeroCostWeight,deluxeAeroRefusal,deluxeArmorTypeAllowed,deluxeCarTireAllowed} from "./deluxe/construction-light.mjs";
+import {deluxeAccessoryRefusal,deluxeAeroCostWeight,deluxeAeroRefusal,deluxeArmorTypeAllowed,deluxeCarTireAllowed,deluxeRetractableWheelguardSpec} from "./deluxe/construction-light.mjs";
 import {deluxeTruckTire,isDeluxeTruckTire} from "./deluxe/construction-heavy.mjs";
 
 const roundCurrency=value=>Math.round(value*100)/100;
@@ -645,6 +645,12 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
       base=roundCurrency(25*armorCost*aeroFactors[0]);
       weight=roundCurrency(10*armorWeight*aeroFactors[1]);
     }
+  } else if(deluxe&&kind==="guardActuator") {
+    const guardCount=Array.isArray(data.guardMembers)&&data.guardMembers.length?data.guardMembers.length:2;
+    const spec=deluxeRetractableWheelguardSpec(body,guardCount);
+    if(!spec.allowed)throw new Error(spec.error);
+    base=roundCurrency(spec.cost);
+    weight=roundCurrency(spec.weight);
   } else if(kind==="wheelguard") {
     const metalOnly=(data.guardArmor?.max??0)===0&&(data.guardMetal?.max??0)>0;
     const rawGuardType=metalOnly&&data.armorType==="metal"?(design.armorType||"plastic"):(data.armorType||design.armorType||"plastic");
@@ -684,7 +690,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     base=roundCurrency(tank.cost);
     weight=roundCurrency(tank.weight);
   } else if(kind==="tire") {
-    const tireProfile=tireUnitProfile(design,item.tireSpec??data.tireSpec??{});
+    const tireProfile=tireUnitProfile(design,item.tireSpec??data.tireSpec??{},{ruleset});
     base=tireProfile.cost;
     weight=tireProfile.weight;
     const key=tireKey(tireProfile.spec);

@@ -21,6 +21,7 @@ import {STOCK_DESIGNS,evaluateStockDesign,requireAllowedStockDesign,stockDesignA
 
 const D = {ruleset: DELUXE_RULESET};
 const dc = opts => construction({...opts, ruleset: DELUXE_RULESET});
+const MID = {body: "midsize", plant: "car3", tire: "resistant"};
 
 test("catalog has all 10 new 4-space turret/cupola/universal presets and Deluxe presets with unique names", () => {
   const keys = [
@@ -59,50 +60,43 @@ test("power-supply dispatches Deluxe range table and flat recharges while preser
 });
 
 test("light vehicle construction dispatches Deluxe bodies, plants, tires, armor, HC cap, aero, and accessories", () => {
-  assert.equal(dc({body: "midsize", plant: "car3", tire: "resistant"}).valid, true);
+  assert.equal(dc(MID).valid, true);
   assert.equal(dc({body: "sedan", plant: "car3", tire: "resistant"}).valid, false);
   assert.equal(dc({body: "camper", plant: "car4", tire: "resistant"}).valid, false);
   assert.equal(dc({body: "pickup", chassis: "extraHeavy", wheels: 6, plant: "car4", tire: "solid"}).valid, true);
-  assert.equal(dc({body: "midsize", wheels: 6, plant: "car3", tire: "resistant"}).valid, false);
-
+  assert.equal(dc({...MID, wheels: 6}).valid, false);
   const sub1 = dc({body: "subcompact", plant: "car1", tire: "standard"});
   assert.equal(sub1.topSpeed, 80);
   assert.equal(sub1.powerCapacity, 200);
-  assert.equal(dc({body: "midsize", plant: "car3", tire: "resistant"}).topSpeed, 100);
+  assert.equal(dc(MID).topSpeed, 100);
   assert.equal(dc({body: "van", plant: "car6", tire: "solid"}).topSpeed, 120);
-  const hybridCar5 = dc({body: "midsize", plant: "car5", tire: "resistant"});
+  const hybridCar5 = dc({...MID, plant: "car5"});
   assert.equal(hybridCar5.valid, false);
   assert.ok(hybridCar5.topSpeed > 0);
-
   assert.equal(dc({body: "subcompact", suspension: "heavy", plant: "car1", tire: "standard"}).handlingClass, 3);
   assert.equal(dc({body: "subcompact", suspension: "heavy", plant: "car1", tire: "resistant", radial: true}).handlingClass, 3);
-
-  assert.equal(dc({body: "midsize", plant: "car3", tire: "resistant", steelbelt: true}).valid, false);
-  const mismatch = dc({body: "midsize", plant: "car3", tire: "resistant", rearTires: {tire: "solid"}});
+  assert.equal(dc({...MID, steelbelt: true}).valid, false);
+  const mismatch = dc({...MID, rearTires: {tire: "solid"}});
   assert.equal(mismatch.tireMismatch, true);
   assert.equal(mismatch.handlingClass, 2);
   assert.equal(wheelProfile({tire: "solid"}, false, true, D).dp, 18);
-
   assert.deepEqual(offeredArmorTypes("plastic", true, D), ["plastic", "fireproof", "reflective", "reflectiveFireproof"]);
-  assert.equal(dc({body: "midsize", plant: "car3", tire: "resistant", armorType: "radarproof"}).valid, false);
-  assert.equal(dc({body: "midsize", plant: "car3", tire: "resistant", metal: {front: 2}}).valid, false);
+  assert.equal(dc({...MID, armorType: "radarproof"}).valid, false);
+  assert.equal(dc({...MID, metal: {front: 2}}).valid, false);
   assert.equal(facingArmorRepair({design: {body: "midsize", armorType: "fireproof"}, armor: {front: {value: 5, max: 10}}}, "armor:front", D).multiplier, 3);
-
-  const baseCar = dc({body: "midsize", plant: "car3", tire: "resistant"});
-  const withSpoiler = dc({body: "midsize", plant: "car3", tire: "resistant", items: [PRESETS.spoiler], speed: 70});
+  const baseCar = dc(MID);
+  const withSpoiler = dc({...MID, items: [PRESETS.spoiler], speed: 70});
   assert.deepEqual([withSpoiler.cost - baseCar.cost, withSpoiler.weight - baseCar.weight, withSpoiler.handlingClass], [500, 100, baseCar.handlingClass]);
   assert.equal(equipmentHandling([PRESETS.spoiler], {}, 70, {body: "midsize"}, D), 0);
   assert.equal(aerodynamicDifficulty([PRESETS.spoiler], 60, D), -1);
   assert.equal(aerodynamicDifficulty([PRESETS.spoiler, PRESETS.airdam], 60, D), -2);
   assert.equal(dc({body: "midsize", suspension: "offroad", plant: "car3", tire: "solid", offroad: true, items: [PRESETS.airdam]}).valid, false);
   assert.equal(dc({body: "trikeHeavy", chassis: "standard", reversed: true, plant: "cycle4", tire: "resistant", items: [PRESETS.airdam]}).valid, false);
-
-  assert.equal(dc({body: "midsize", plant: "car3", tire: "resistant", armor: {front: 10}, items: [PRESETS.ramplate, PRESETS.brushcutter]}).valid, true);
+  assert.equal(dc({...MID, armor: {front: 10}, items: [PRESETS.ramplate, PRESETS.brushcutter]}).valid, true);
   assert.equal(weaponEffectiveMaxDp({durability: {value: 3, max: 3}, magazines: [{id: "m1"}]}, D), 4);
   assert.equal(weaponEffectiveMaxDp({durability: {value: 3, max: 3}, magazines: [{id: "m1"}]}), 3);
-
   for (const key of ["smartLink", "singleComputer", "vehicleComputer", "rollCage", "safetySeat", "brakeControl", "activeSuspension", "decoyRamplate", "bumperSpikesFront", "armoredSearchlight"]) {
-    assert.equal(dc({body: "midsize", plant: "car3", tire: "resistant", armor: {front: 10}, items: [PRESETS[key]]}).valid, false, key);
+    assert.equal(dc({...MID, armor: {front: 10}, items: [PRESETS[key]]}).valid, false, key);
   }
 
   const wg = wheelguardConstruction({body: "midsize", armorType: "plastic", wheels: 4}, {guardCorner: "rear-left", armorType: "fireproof", guardArmor: {value: 10, max: 10}, guardMetal: {value: 0, max: 0}}, [1, 1], D);
@@ -165,50 +159,48 @@ test("stock designs key statsCache by ruleset and verify Deluxe-legal designs in
   assert.ok(allowedFamilies(deluxeAllowed, DELUXE_RULESET).has("helicopter"));
 });
 
-test("Deluxe review regressions: tires, aero armor, actuators, oversized engines, heli platform, wheelguards, stock default", () => {
-  assert.throws(() => tireUnitProfile({body: "midsize", tire: "resistant"}, {tire: "resistant", steelbelt: true}, D), /not available in Original \(Deluxe 1985\)/);
+test("Deluxe review regressions", () => {
+  const md = {body: "midsize", tire: "resistant"};
+  assert.throws(() => tireUnitProfile(md, {tire: "resistant", steelbelt: true}, D), /not available in Original \(Deluxe 1985\)/);
+  assert.throws(() => partPurchaseQuote({type: "component", system: {kind: "tire", tireSpec: {tire: "resistant", steelbelt: true}}}, {design: md, ...D}), /not available in Original \(Deluxe 1985\)/);
   assert.throws(() => tireUnitProfile({body: "minibus", tire: "standard"}, {tire: "standard", steelbelt: true}, D), /not available in Original \(Deluxe 1985\)/);
   assert.throws(() => tireUnitProfile({body: "minibus", tire: "plasticCore"}, {tire: "plasticCore"}, D), /not available in Original \(Deluxe 1985\)/);
   assert.equal(tireUnitProfile({body: "minibus", tire: "solid"}, {tire: "solid"}, D).dp, 18);
-
   const radarSpoiler = structuredClone(PRESETS.spoiler);
   radarSpoiler.system.armorType = "radarproof";
-  assert.equal(dc({body: "midsize", plant: "car3", tire: "resistant", items: [radarSpoiler]}).valid, false);
+  assert.equal(dc({...MID, items: [radarSpoiler]}).valid, false);
   assert.throws(() => partPurchaseQuote(radarSpoiler, {design: {body: "midsize", armorType: "plastic"}, ...D}), /not available in Original \(Deluxe 1985\)/);
-
   const badPersonal = structuredClone(PERSONAL_PRESETS.irGoggles);
   badPersonal.flags["ballistic-asphalt"].alsoIn = [{publication: "classic-2014", page: 46}];
   const audit = auditEquipmentPresets({}, {badPersonal});
   assert.equal(audit.ok, false);
   assert.deepEqual(audit.invalidGateEntries, ["personal:badPersonal"]);
-
-  const g1 = {id: "g1", type: "component", system: {...structuredClone(PRESETS.wheelguard.system), guardCorner: "rear-left", guardConfigured: true, guardArmor: {value: 5, max: 5}, guardMetal: {value: 0, max: 0}}};
-  const g2 = {id: "g2", type: "component", system: {...structuredClone(PRESETS.wheelguard.system), guardCorner: "rear-right", guardConfigured: true, guardArmor: {value: 5, max: 5}, guardMetal: {value: 0, max: 0}}};
+  const mkG = (id, c) => ({id, type: "component", system: {...structuredClone(PRESETS.wheelguard.system), guardCorner: c, guardConfigured: true, guardArmor: {value: 5, max: 5}, guardMetal: {value: 0, max: 0}}});
+  const [g1, g2] = [mkG("g1", "rear-left"), mkG("g2", "rear-right")];
   const act = {id: "a1", type: "component", system: {...structuredClone(PRESETS.guardActuator.system), guardMembers: ["g1", "g2"]}};
-  const cBase = construction({body: "midsize", plant: "car3", tire: "resistant", items: [g1, g2]});
-  const cAct = construction({body: "midsize", plant: "car3", tire: "resistant", items: [g1, g2, act]});
+  const cBase = construction({...MID, items: [g1, g2]});
+  const cAct = construction({...MID, items: [g1, g2, act]});
   assert.deepEqual([cAct.cost - cBase.cost, cAct.weight - cBase.weight, cAct.usedSpaces - cBase.usedSpaces], [250, 50, 1]);
-  const dBase = dc({body: "midsize", plant: "car3", tire: "resistant", items: [g1, g2]});
-  const dAct = dc({body: "midsize", plant: "car3", tire: "resistant", items: [g1, g2, act]});
+  const dBase = dc({...MID, items: [g1, g2]});
+  const dAct = dc({...MID, items: [g1, g2, act]});
   assert.equal(dAct.valid, true, dAct.errors.join("; "));
   assert.deepEqual([dAct.cost - dBase.cost, dAct.weight - dBase.weight, dAct.usedSpaces - dBase.usedSpaces], [500, 100, 2]);
-
+  const actQuote = partPurchaseQuote(act, {design: {body: "midsize", armorType: "plastic", wheels: 4}, ...D});
+  assert.deepEqual([actQuote.base, actQuote.weight, actQuote.total], [500, 100, 550]);
+  assert.throws(() => partPurchaseQuote(PRESETS.guardActuator, {design: {body: "cycleLight", armorType: "plastic", wheels: 2}, ...D}), /retractable wheel guards/);
+  assert.throws(() => partPurchaseQuote(PRESETS.guardActuator, {design: {body: "trikeHeavy", armorType: "plastic", wheels: 3}, ...D}), /retractable wheel guards/);
   const tank = {id: "t1", type: "component", system: {kind: "fuelTank", gas: {tank: "economy", gallons: 10}, durability: {value: 1, max: 1}}};
   assert.equal(dc({body: "minibus", plant: "truckGasSmall", tire: "standard", wheels: 10, items: [tank]}).valid, false);
-
   assert.equal(dc({body: "heliStandard", plant: "heliStandard", items: [PRESETS.deluxeRocketPlatform]}).valid, false);
   assert.throws(() => partPurchaseQuote(PRESETS.deluxeRocketPlatform, {design: {body: "heliStandard", armorType: "plastic"}, ...D}), /Rocket platform capacity/);
-
   assert.equal(dc({body: "minibus", plant: "truckSmall", tire: "solid", wheels: 10, rearTires: {tire: "plasticCore"}}).valid, false);
   assert.equal(dc({body: "minibus", plant: "truckSmall", tire: "solid", wheels: 10, wheelTires: [{index: 2, tire: "standard", steelbelt: true}]}).valid, false);
-
   for (const armorType of [undefined, ""]) {
     const wgItem = {id: "wg", type: "component", system: {kind: "wheelguard", guardCorner: "rear-left", guardConfigured: true, ...(armorType !== undefined ? {armorType} : {}), guardArmor: {value: 5, max: 5}, guardMetal: {value: 0, max: 0}, durability: {value: 1, max: 1}}};
-    const b = dc({body: "midsize", plant: "car3", tire: "resistant", armorType: "fireproof"});
-    const w = dc({body: "midsize", plant: "car3", tire: "resistant", armorType: "fireproof", items: [wgItem]});
+    const b = dc({...MID, armorType: "fireproof"});
+    const w = dc({...MID, armorType: "fireproof", items: [wgItem]});
     const q = partPurchaseQuote(wgItem, {design: {body: "midsize", armorType: "fireproof", wheels: 4}, ...D});
     assert.deepEqual([w.cost - b.cost, w.weight - b.weight], [q.base, q.weight]);
   }
-
   assert.ok(stockDesignChoices(D).some(c => c.value === "tarmacPacer"));
 });
