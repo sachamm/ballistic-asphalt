@@ -240,7 +240,7 @@
 								<ul class="ba-salvo-groups">
 									{{#each tray.fire.salvo.groups}}
 										<li class="ba-salvo-group" data-salvo-group="{{groupId}}">
-											<span class="ba-tabular">#{{index}} · {{count}} rocket(s) · {{penaltyLabel}}</span>
+											<span class="ba-tabular">#{{index}} {{targetUuid}} ({{targetType}} {{side}}) · {{count}} rocket(s) · {{penaltyLabel}}</span>
 											{{#unless isPrimary}}
 												<button type="button" class="ba-btn ba-btn--compact" data-action="barSalvoMoveUp" data-group-id="{{groupId}}" data-keyboard-focus="true"{{#unless canMoveUp}} disabled{{/unless}}>Move up</button>
 												<button type="button" class="ba-btn ba-btn--compact" data-action="barSalvoMoveDown" data-group-id="{{groupId}}" data-keyboard-focus="true"{{#unless canMoveDown}} disabled{{/unless}}>Move down</button>

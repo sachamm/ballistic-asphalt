@@ -322,12 +322,15 @@ function buildMoveSection({actor,state,obligations,moveDraft={},descriptors=[],p
 }
 
 function normalizeSalvoContext(salvoComposer,salvoInput,weapons=[]) {
-  if(salvoComposer&&typeof salvoComposer.toPayload==="function") {
-    const groups=salvoComposer.groups.map((g,idx)=>({
-      index:idx+1,groupId:g.groupId,isPrimary:Boolean(g.isPrimary),targetUuid:String(g.targetUuid??""),
-      targetType:String(g.targetType??"body"),side:g.side??"",count:Number(g.count??1),offset:Number(g.offset??idx),
-      penaltyLabel:idx===0?"0":`-${idx}`,canMoveUp:!g.isPrimary&&idx>1,canMoveDown:!g.isPrimary&&idx<salvoComposer.groups.length-1
-    }));
+  const composer=typeof salvoComposer?.toPayload==="function";
+  const rows=composer?salvoComposer.groups:salvoInput?.groups;
+  const groups=(Array.isArray(rows)?rows:[]).map((g,idx,arr)=>({
+    index:idx+1,groupId:String(g.groupId??`salvo-${idx+1}`),isPrimary:idx===0||Boolean(g.isPrimary),
+    targetUuid:String(g.targetUuid??""),targetType:String(g.targetType??"body"),side:g.side??"",
+    count:Number(g.count??g.salvo??1),offset:Number(g.offset??idx),penaltyLabel:idx===0?"0":`-${idx}`,
+    canMoveUp:idx>1,canMoveDown:idx>0&&idx<arr.length-1
+  }));
+  if(composer) {
     const v=typeof salvoComposer.validate==="function"?salvoComposer.validate(salvoInput?.validationOptions??{}):{valid:true,errors:[],invalidGroupIds:[],laserGuidanceEnabled:false};
     return {
       enabled:true,groups,totalRockets:salvoComposer.totalRockets,maxRockets:Number(salvoInput?.maxRockets??6),
@@ -337,12 +340,6 @@ function normalizeSalvoContext(salvoComposer,salvoInput,weapons=[]) {
     };
   }
   if(salvoInput?.enabled) {
-    const groups=(Array.isArray(salvoInput.groups)?salvoInput.groups:[]).map((g,idx,arr)=>({
-      index:idx+1,groupId:String(g.groupId??`salvo-${idx+1}`),isPrimary:idx===0||Boolean(g.isPrimary),
-      targetUuid:String(g.targetUuid??""),targetType:String(g.targetType??"body"),side:g.side??"",
-      count:Number(g.count??g.salvo??1),offset:Number(g.offset??idx),penaltyLabel:idx===0?"0":`-${idx}`,
-      canMoveUp:idx>1,canMoveDown:idx>0&&idx<arr.length-1
-    }));
     return {
       enabled:true,groups,totalRockets:Number(salvoInput.totalRockets??groups.reduce((s,g)=>s+g.count,0)),
       maxRockets:Number(salvoInput.maxRockets??6),armedPick:salvoInput.armedPick??null,
@@ -372,7 +369,7 @@ function buildFireSection({items=[],weaponsInput=null,targetSnapshot=null,descri
   const volley=normalizeSalvoContext(salvoComposer,salvo,sourceWeapons);
   const weapons=sourceWeapons.map(w=>{
     const outOfAmmo=Number.isFinite(w.ammo)&&w.ammo<=0&&w.maxAmmo>0;
-    const reason=w.disabledReason||(w.inArc===false&&"Target outside firing arc.")||overrides.notice||
+    const reason=w.disabledReason||((w.inArc??targetSnapshot?.inArc)===false&&"Target outside firing arc.")||overrides.notice||
       (w.isSalvoCapable&&(!volley.valid||volley.needsAimReview)&&"Review salvo targets.")||(outOfAmmo?"Out of ammunition.":(!attackDesc?.available?attackDesc?.availability?.reason??"":""));
     const available=Boolean(!reason&&movementComplete&&(attackDesc?.available??true));
     return {
@@ -503,7 +500,7 @@ function buildCrewTabsContext({sheetId=TACTICAL_BAR_APP_ID,actor,state=null,acti
   return {selectedId,tabs,visibleTabs,overflowTabs,overflowCount:overflowTabs.length,showOverflow:overflowTabs.length>0,overflowLabel:overflowTabs.length>0?`+${overflowTabs.length}`:""};
 }
 
-function buildRow2Verbs({modeResult,descriptors=[],gmQueue,row2Folding,actor,operator,viewerIsGM=false,pendingPush=null,hiddenBlocking=false}) {
+function buildRow2Verbs({jump,modeResult,descriptors=[],gmQueue,row2Folding,actor,operator,viewerIsGM=false,pendingPush=null,hiddenBlocking=false}) {
   const byId=new Map(descriptors.map(d=>[d.id,d])),mode=modeResult.mode,verbs=[];
   const pushVerb=(id,label,traySection,action="barOpenTraySection",{available=true,disabledReason="",primary=true,badge=""}={})=>{
     verbs.push({id,label,traySection,action,available,disabled:!available,disabledReason:sanitizeHiddenRepeat(disabledReason,hiddenBlocking),primary,badge});
@@ -541,7 +538,7 @@ function buildRow2Verbs({modeResult,descriptors=[],gmQueue,row2Folding,actor,ope
       const disabledReason=remoteRefusal||(desc&&!desc.available?desc.availability.reason:"");
       pushVerb(id,label,"move","barSelectVerb",{available:!disabledReason&&Boolean(desc?desc.available:!remoteRefusal),disabledReason,primary:false});
     }
-    if(operator?.remoteLinked||operator?.isRemoteOperated)pushVerb("jumpFromVehicle","Jump from vehicle","on-foot","barJumpFromVehicle",{available:false,disabledReason:REMOTE_OPERATOR_PHYSICAL_REFUSAL,primary:false});
+    if(jump.offered||operator?.remoteLinked||operator?.isRemoteOperated)pushVerb("jumpFromVehicle","Jump from vehicle","on-foot","barOpenTraySection",{available:jump.available,disabledReason:jump.disabledReason,primary:false});
   }
   const maxVisible=Math.max(1,Number(row2Folding?.visibleVerbs??verbs.length));
   const visibleVerbs=verbs.filter(v=>v.primary).slice(0,maxVisible),visibleIds=new Set(visibleVerbs.map(v=>v.id));
@@ -556,7 +553,7 @@ export function buildTacticalBarContext(input={}) {
     actor=null,items=[],actors=[],participants=[],obligations:providedObligations=null,actingToken=null,targetSnapshot=null,
     actingCrewId=null,crewActors=null,isVehicleOwner=false,isSenderOwner=false,radioBlocked=false,
     gateEntry:providedGateEntry=null,commandGate=null,gateAction=null,now=null,layout:providedLayout=null,layoutInput={},
-    drawerOpen=false,drawerId=DEFAULT_DRAWER_ID,panelOpen=false,activePanel=null,activeTraySection=null,trayOpen=false,
+    drawerOpen:requestedDrawer=false,drawerId=DEFAULT_DRAWER_ID,panelOpen=false,activePanel=null,activeTraySection=null,trayOpen=false,
     moreOpen=false,crewOverflowOpen=false,allActionsOpen=false,gmMenuOpen=false,
     phaseDebrisStatusValue="fresh",phaseDebrisLedger=null,phaseDebrisUnreadable=false,phaseDebrisAffectedRecords=[],
     forcedState=null,pendingPush=null,collision=null,salvoComposer=null,salvo=null,pointPicker=null,
@@ -578,10 +575,11 @@ export function buildTacticalBarContext(input={}) {
   const hiddenBlocking=Boolean(active&&!isGM&&(obligations?.hiddenBlocking||participants.some(p=>Boolean(p?.hidden)&&!p?.system?.destroyed&&projectParticipantMovement(p,state).remaining>EPS)));
   const hiddenNotice=hiddenBlocking?HIDDEN_MOVER_NOTICE:"";
 
-  const effectivePanel=activePanel||(drawerOpen?"drawer":(trayOpen?"tray":null));
+  const effectivePanel=activePanel||(requestedDrawer?"drawer":(trayOpen?"tray":null));
+  const drawerOpen=effectivePanel==="drawer";
   const open=Boolean(panelOpen||["drawer","tray","gm"].includes(effectivePanel));
   const crewCount=actor?.type==="driver"?1:Math.max(1,effectiveCrewActors.length||1);
-  const layout=providedLayout??computeTacticalBarLayout({...layoutInput,isGM,crewCount,isPedestrian:actor?.type==="driver",drawerOpen:Boolean(drawerOpen),panelOpen:open});
+  const layout=providedLayout??computeTacticalBarLayout({...layoutInput,isGM,crewCount,isPedestrian:actor?.type==="driver",drawerOpen,panelOpen:open});
   const isDocked=layout.mode==="docked",collapsedDockBar=Boolean(isDocked&&layout.docked?.collapsedDockBar);
   const expandedPanel=isDocked?(layout.docked?.expandedPanel??computeExpandedDockPanel({viewportWidthPx:layoutInput.viewportWidthPx??320,viewportHeightPx:layoutInput.viewportHeightPx??256,rootPx:layoutInput.rootPx??16,cameraDock:layoutInput.cameraDock??null,panelOpen:open})):null;
   const recovery=expandedPanel?.recovery??resolveSpaceRecoveryControls({docked:false,panelOpen:false});
@@ -616,7 +614,7 @@ export function buildTacticalBarContext(input={}) {
 
   const row1={
     shortName:shortIdentity(fullName,20),fullName,actorUuid:String(actor?.uuid??""),tokenUuid:String(actingToken?.uuid??""),gateBadge,
-    orderButton:{label:"Order",ariaLabel:"Order — Toggle turn order",expanded:Boolean(drawerOpen),controlsId:drawerOpen?String(drawerId):""},
+    orderButton:{label:"Order",ariaLabel:"Order — Toggle turn order",expanded:drawerOpen,controlsId:drawerOpen?String(drawerId):""},
     showGmTrigger:isGM,gmMenuOpen:Boolean(gmMenuOpen),showPhasePips:phasePips.visible&&visibleRow1Set.has("phasePips"),
     showWireframe:actor?.type==="vehicle"&&visibleRow1Set.has("wireframe"),showStatusChip:Boolean(actor)&&visibleRow1Set.has("statusChip"),
     phasePips,statusChipText,showMore:Boolean(row1Folding.showMore),moreOpen:Boolean(moreOpen&&row1Folding.showMore),
@@ -624,20 +622,21 @@ export function buildTacticalBarContext(input={}) {
     foldedStatusChip:Boolean(actor)&&foldedRow1Set.has("statusChip"),folding:row1Folding
   };
   const crewTabs=buildCrewTabsContext({sheetId,actor,state,actingCrewId,operator,row2Folding});
-  const verbs=buildRow2Verbs({modeResult,descriptors:actionSummary.actions,gmQueue:gmQueueContext,row2Folding,actor,operator,viewerIsGM:isGM,pendingPush:collision?.pendingPush??pendingPush,hiddenBlocking});
+  const onFoot=buildOnFootSection({actor,state,descriptors:actionSummary.actions,operator,jumpInfo,returnVehicle,hiddenBlocking});
+  const verbs=buildRow2Verbs({jump:onFoot.jump,modeResult,descriptors:actionSummary.actions,gmQueue:gmQueueContext,row2Folding,actor,operator,viewerIsGM:isGM,pendingPush:collision?.pendingPush??pendingPush,hiddenBlocking});
   const row2={crewTabs,crewOverflowOpen:Boolean(crewOverflowOpen&&crewTabs.showOverflow),verbs:verbs.visibleVerbs,overflowVerbs:verbs.overflowVerbs,showAllActions:verbs.showAllActions,allActionsOpen:Boolean(allActionsOpen&&verbs.showAllActions),folding:row2Folding};
 
   const allowed=[...row2.verbs,...row2.overflowVerbs].some(v=>v.traySection===activeTraySection&&v.action==="barOpenTraySection"&&v.available);
   const requested=activeTraySection==="gm-queue"?isGM&&activeTraySection:allowed&&activeTraySection;
   const defaultTraySection=requested||(modeResult.mode==="gm-recovery"?"gm-queue":modeResult.mode==="forced-state"?"forced":modeResult.mode==="pending-push"?"collision":modeResult.mode==="on-foot"?"on-foot":modeResult.mode==="fire"?"fire":"move");
   const isPanelOpen=isDocked&&open;
-  const isDrawerPanel=Boolean(isDocked&&effectivePanel==="drawer");
+  const isDrawerPanel=Boolean(isDocked&&drawerOpen);
   const effectiveTrayOpen=Boolean(active&&!isDocked&&trayOpen);
   const showPanelContainer=Boolean(isDocked?isPanelOpen:effectiveTrayOpen);
   const showTraySection=Boolean(active&&(isDocked?(isPanelOpen&&!isDrawerPanel):effectiveTrayOpen));
   const showDockedLauncherInPanel=Boolean(isDocked&&collapsedDockBar&&!active&&isPanelOpen&&launcherContext.visible);
   const showRestingBarContent=Boolean(!collapsedDockBar&&(active||launcherContext.visible));
-  const dockPanelHeading=effectivePanel==="drawer"?"Turn order":(!active?"Encounter Launcher":(defaultTraySection==="gm-queue"?"GM Resolution Queue":`${fullName} — ${MODE_LABELS[modeResult.mode]??"Actions"}`));
+  const dockPanelHeading=drawerOpen?"Turn order":(!active?"Encounter Launcher":(defaultTraySection==="gm-queue"?"GM Resolution Queue":`${fullName} — ${MODE_LABELS[modeResult.mode]??"Actions"}`));
 
   return {
     sheetId,active,isInactive:!active,isGM,mode:modeResult.mode,modePriorityLevel:modeResult.priorityLevel,modePriorityOrder:MODE_PRIORITY_ORDER,
@@ -647,7 +646,7 @@ export function buildTacticalBarContext(input={}) {
     panelOpen:isPanelOpen,activePanel:effectivePanel,isDrawerPanel,trayOpen:effectiveTrayOpen,
     showPanelContainer,showTraySection,showDockedLauncherInPanel,showRestingBarContent,
     showPanelRows:showDockedLauncherInPanel||(collapsedDockBar&&active&&isPanelOpen),
-    drawerOpen:Boolean(drawerOpen),drawerId:String(drawerId),dockPanelHeading,
+    drawerOpen,drawerId:String(drawerId),dockPanelHeading,
     dockRestoreLabel:"Tactical Bar",dockRestoreAriaLabel:isPanelOpen?"Tactical Bar — Collapse panel":"Tactical Bar — Open panel",
     spaceRecovery:{
       insufficientSpace:Boolean(recovery.insufficientSpace),reason:recovery.reason??null,
@@ -674,7 +673,7 @@ export function buildTacticalBarContext(input={}) {
       speed:buildSpeedSection({actor,items,state,speedDraft,descriptors:actionSummary.actions}),
       move:buildMoveSection({actor,state,obligations,moveDraft,descriptors:actionSummary.actions,phaseEndWaiting:Boolean(gmQueueContext.showConfirmPhaseEnd||gmQueueContext.showDiscardAndRerun),viewerIsGM:isGM,hiddenBlocking}),
       fire:buildFireSection({items,weaponsInput:weapons,targetSnapshot,descriptors:actionSummary.actions,salvoComposer,salvo,overrideLedger,overrideState,movementComplete:Boolean(actionSummary.movementComplete)}),
-      onFoot:buildOnFootSection({actor,state,descriptors:actionSummary.actions,operator,jumpInfo,returnVehicle,hiddenBlocking}),
+      onFoot,
       collision:buildCollisionSection({collision,pendingPush,pointPicker,viewerIsGM:isGM}),
       gmQueue:gmQueueContext,
       forced:{active:Boolean(forcedState?.active),kind:String(forcedState?.kind??"forced"),label:String(forcedState?.label??"Forced maneuver"),summary:String(forcedState?.summary??"Resolve forced state before ordinary movement or fire.")}

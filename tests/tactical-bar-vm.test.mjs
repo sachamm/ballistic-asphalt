@@ -510,6 +510,14 @@ test("Fire cards, salvo and override revalidation",()=>{
   ok(ready({salvoComposer:salvo}));
   ok(!ready({salvo:{enabled:true,valid:false}}));
   ok(!ready({targetSnapshot:{inArc:false}}));
+  const off={targetSnapshot:{inArc:false}};
+  ok(!ready({...off,weapons:[{}]}));
+  ok(ready({...off,weapons:[{inArc:true}]}));
+  ok(renderHbs(HBS_SOURCE,ctx).includes("Actor.t1 (body front)"));
+  const jumping=fire({jumpInfo:{offered:true},activeTraySection:"on-foot",allActionsOpen:true});
+  const html=renderHbs(HBS_SOURCE,jumping);
+  ok(html.includes('data-verb="jumpFromVehicle"'));
+  ok(html.includes('data-action="barJumpFromVehicle"'));
   equal(ctx.tray.fire.salvo.enabled,true);
   equal(ctx.tray.fire.salvo.groups.length,2);
   equal(ctx.tray.fire.salvo.totalRockets,4);
@@ -610,7 +618,7 @@ test("Remote operator banner, sender and refusals",()=>{
   const ctx=bar({
     state,user:player,actor:drone,actors:[op,sender,drone],participants:[sender,drone],
     isVehicleOwner:true,isSenderOwner:true,
-    jumpInfo:{offered:true,side:"left"},allActionsOpen:true
+    jumpInfo:{offered:true,side:"left"},allActionsOpen:true,activeTraySection:"on-foot",trayOpen:true
   });
   equal(ctx.operator.isRemoteOperated,true);
   equal(ctx.operator.physicalOccupants.length,0);
@@ -618,6 +626,7 @@ test("Remote operator banner, sender and refusals",()=>{
   equal(ctx.operator.focusSenderTarget,"Actor.sender1");
   equal(ctx.operator.receiverPhysicalControlsAllowed,false);
 
+  ok(!renderHbs(HBS_SOURCE,ctx).includes('data-action="barJumpFromVehicle"'));
   equal(ctx.tray.onFoot.jump.disabled,true);
   equal(ctx.tray.onFoot.jump.disabledReason,REMOTE_OPERATOR_PHYSICAL_REFUSAL);
   for(const actionId of ["takeControl","switchDriver","programAutopilot"]) {
@@ -822,7 +831,7 @@ test("Render collapsed dock, drawer, recovery and hidden notice",()=>{
   const state={active:true,id:"enc1",turn:1,phase:1,participants:["Actor.hidden1","Actor.v1"]};
   const ctx=bar({
     state,user:player,actor:playerCar,participants:[hiddenFoe,playerCar],
-    panelOpen:true,activePanel:"drawer",drawerOpen:true,
+    activePanel:"drawer",
     layoutInput:{
       viewportWidthPx:320,viewportHeightPx:256,rootPx:16,
       cameraDock:{visible:true,orientation:"horizontal",side:"bottom",minimized:false,rect:{left:0,top:31,right:320,bottom:256,width:320,height:225}}
@@ -831,6 +840,8 @@ test("Render collapsed dock, drawer, recovery and hidden notice",()=>{
   const html=renderHbs(HBS_SOURCE,ctx);
   equal(parseRootElements(html),1);
   ok(html.includes("data-ba-dock-panel"));
+  ok(ctx.row1.orderButton.expanded);
+  equal(ctx.row1.orderButton.controlsId,DEFAULT_DRAWER_ID);
   ok(html.includes("data-drawer-slot"));
   ok(html.includes("data-ba-dock-bar"));
   ok(html.includes("data-ba-dock-restore"));
