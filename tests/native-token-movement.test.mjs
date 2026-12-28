@@ -3,7 +3,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {verifyNativeTokenMovement} from "../module/services/native-token-movement.mjs";
-import {prepareVehicleMove,previewMove,movementPreviewFeedback,phaseKey} from "../module/services/gameplay.mjs";
+import {prepareVehicleMove,previewMove,viewerMovePreview,movementPreviewFeedback,phaseKey} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,RegionDocument} from "./support/gameplay-fixture.mjs";
 import {worldSnapshot} from "./support/architecture-capture.mjs";
 beforeEach(resetGameplay);
@@ -50,6 +50,17 @@ test("final ordinary consumer rechecks native constraints after the last prepare
 
 test("Preview rechecks native constraints before creating a graphic",async()=>{
   const {car,counter,payload}=await fixture(),Token=foundry.canvas.placeables.Token,original=Token.prototype.constrainMovementPath,before=worldSnapshot();let calls=0;Token.prototype.constrainMovementPath=function(path,options){if(++calls===2)return[[],true];return original.call(this,path,options);};try{await assert.rejects(previewMove(car,payload,gm),/constraint/);assert.equal(calls,2);assert.equal(movementPreviewFeedback(car.uuid).status,"rejected");assert.deepEqual(worldSnapshot(),before);assert.equal(counter.y,500);}finally{Token.prototype.constrainMovementPath=original;}
+});
+
+test("the Tactical Bar's GM preview refuses an endpoint Foundry would not keep; a player's does not hint at it (#950)",async()=>{
+  const {car,counter,payload}=await fixture();game.ballisticAsphalt??={};
+  assert.equal((await viewerMovePreview(car,payload,gm)).ok,true);
+  counter.object.constraint=[[],true];
+  const refused=await viewerMovePreview(car,payload,gm);
+  assert.equal(refused.ok,false);assert.equal(refused.committable,false);assert.match(refused.publicMessage,/native movement constraint/);
+  const player={id:"native-player",isGM:false};
+  car.testUserPermission=counter.testUserPermission=()=>true;
+  assert.equal((await viewerMovePreview(car,payload,player)).ok,true);
 });
 
 test("unchanged native admission preserves prepared pose and allowance",async()=>{

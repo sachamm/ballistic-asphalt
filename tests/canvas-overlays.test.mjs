@@ -127,7 +127,7 @@ async function meeting() {
   for(const person of [seen,unseen]){person.width=0.25;person.height=0.25;}
   unseen.hidden=true;
   await command("start");
-  return {car,source,payload:{kind:"straight",distance:1,phase:phaseKey(encounter()),tokenUuid:source.uuid}};
+  return {car,source,seen,payload:{kind:"straight",distance:1,phase:phaseKey(encounter()),tokenUuid:source.uuid}};
 }
 const field=(kind,at,hidden)=>roadDrawing({x:at.x*100-25,y:at.y*100-25,rotation:0,hidden,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind,created:1,checked:[]}}}});
 
@@ -381,6 +381,12 @@ test("the Tactical Bar's preview is planned only from what its user can see, and
   const seen=await viewerMovePreview(f.car,f.payload,owner,{origin:"bar"});
   assert.equal(seen.ok,true);assert.deepEqual(seen.pedestrians,["Walker"]);assert.equal(typeof seen.difficulty,"number");
   assert.equal(controls.children.length,1);
+  // Someone outside the player's vision is not hidden, but is not named or marked for them either.
+  f.seen.object.isVisible=false;
+  const unseen=await viewerMovePreview(f.car,f.payload,owner,{origin:"bar"});
+  assert.equal(unseen.ok,true);assert.deepEqual(unseen.pedestrians,[]);assert.ok(unseen.hazards.every(row=>row.kind!=="pedestrian"));
+  assert.ok((await viewerMovePreview(f.car,f.payload,gm,{origin:"bar"})).pedestrians.includes("Walker"));
+  delete f.seen.object.isVisible;
   // A hidden vehicle in the path stops the GM's preview; a player's neither stops nor hints at it.
   const ghost=vehicle("Ghost",driver("Ghost pilot")),shadow=token(ghost,200,400,0);shadow.hidden=true;game.actors.push(ghost);
   const own=await viewerMovePreview(f.car,f.payload,owner,{origin:"bar"});
