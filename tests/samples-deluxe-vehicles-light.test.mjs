@@ -146,6 +146,22 @@ test("all 24 light vehicles pass verifyDeluxeVehicle, core construction parity, 
       passengers: vehicle.passengers ?? 0
     });
     assert.equal(core.valid, true, `${vehicle.key} core construction: ${core.errors.join("; ")}`);
+    assert.equal(divisionForCost(core.cost), vehicle.division, vehicle.key);
+    for (const field of ["maxLoad", "spaces", "usedSpaces", "cargoSpaces", "cargoUsed", "acceleration"]) {
+      assert.equal(core[field], stats[field], vehicle.key + " " + field);
+    }
+
+    // Deluxe charges $500 and 100 lb per plastic aero part. The general
+    // engine prices these midsize parts at 25 cost and 10 weight units
+    // of body armor ($400 and 80 lb). Only these two builds fit them.
+    const aeroCount = vehicle.key === "v-mid-pursuit-d20" ? 2 : vehicle.key === "v-mid-recon-d25" ? 1 : 0;
+    assert.equal(core.cost + 100 * aeroCount, stats.cost, vehicle.key + " cost");
+    assert.equal(core.weight + 20 * aeroCount, stats.weight, vehicle.key + " weight");
+
+    // Core adds a subcompact handling bonus and computes speed from
+    // power and weight. Deluxe uses the plant's fixed speed rating.
+    const bonus = vehicle.design.body === "subcompact" ? 1 : 0;
+    assert.equal(core.handlingClass, stats.handlingClass + bonus, vehicle.key + " handling");
   }
 
   // Mandatory cross-wave hitch, sidecar, reversed trike, and medical van contracts
