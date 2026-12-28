@@ -455,7 +455,7 @@ function bindDrafts({ui,input,context}) {
   }
   if(ui.actionScope&&ui.actionScope!==scope) {
     const dirty=ui.speedDraft||ui.moveDraft||ui.fireDraft||ui.exitDraft||ui.pointDraft||ui.pointPicker||
-      ui.autopilotDraft||ui.overrideLedger.hasOverrides||ui.salvoComposer?.secondaries.length||ui.invalidFields?.size;
+      ui.autopilotDraft||ui.overrideLedger.hasOverrides||ui.salvo||ui.salvoComposer?.hasEdits||ui.invalidFields?.size;
     invalidatePreview(ui);
     for(const key of ["speedDraft","moveDraft","fireDraft","exitDraft","pointDraft","pointPicker","salvo","rammerConfirmed","preview","autopilotDraft","invalidFields"])delete ui[key];
     ui.overrideLedger.resetToMap();
@@ -570,7 +570,7 @@ async function send(args,{command,actorUuid,payload}) {
     applyOverrides(ui,command,payload);
   }
   if(input.state?.active)payload.phase=phaseKey(input.state);
-  const lock=gate.begin({action:command,actorUuid,authorId:input.user.id,now:input.now??Date.now()});
+  const lock=gate.begin({action:command,actorUuid,sourceActorUuid:input.actor?.uuid,authorId:input.user.id,now:input.now??Date.now()});
   check(lock.ok,lock.reason);
   const {key,token}=lock;
   const {actionScope,moveDraft,speedDraft,contactScope,previewGeneration}=ui;

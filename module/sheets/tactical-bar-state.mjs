@@ -87,7 +87,7 @@ export class CommandGate {
   getEntry(key){const e=this._entries.get(key);return e?{...e}:null;}
   allEntries(){return [...this._entries.values()].map(e=>({...e}));}
 
-  begin({action,actorUuid="",vehicleUuid="",driverUuid="",authorId="",stage="submitting",now=Date.now()}={}) {
+  begin({action,actorUuid="",sourceActorUuid="",vehicleUuid="",driverUuid="",authorId="",stage="submitting",now=Date.now()}={}) {
     const key=commandGateKey({action,actorUuid,vehicleUuid,driverUuid});
     if(!key)return {ok:false,key:"",token:null,reason:"Missing command gate target key.",entry:null};
     const existing=this._entries.get(key);
@@ -96,7 +96,7 @@ export class CommandGate {
     }
     const ts=Number.isFinite(now)?now:Date.now(),token=this._nextToken++;
     const entry={
-      key,token,action:String(action??""),actorUuid:String(actorUuid||vehicleUuid||driverUuid||""),authorId:String(authorId??""),
+      key,token,sourceActorUuid,action:String(action??""),actorUuid:String(actorUuid||vehicleUuid||driverUuid||""),authorId:String(authorId??""),
       messageId:null,status:ACTIVE_STATUS_SET.has(stage)?stage:"submitting",startedAt:ts,updatedAt:ts,
       error:"",partialDispatched:false,canOpenReport:false
     };
@@ -229,6 +229,10 @@ export class SalvoComposer {
   get groups(){return [{...this._primary,isPrimary:true,count:this._primary.salvo,offset:0},...this._secondaries.map(g=>({...g,isPrimary:false}))];}
   get totalRockets(){return this._primary.salvo+this._secondaries.reduce((s,g)=>s+g.count,0);}
   get armedPick(){return this._armedPick?{...this._armedPick}:null;}
+  get hasEdits(){
+    return !this._primaryFollowsMap||this._primary.salvo!==1||this._primary.targetType!=="body"||
+      this._secondaries.length>0||Boolean(this._armedPick);
+  }
   get needsAimReview(){return this._needsAimReview;}
 
   // The initial target comes from the map. A pick or promotion owns the aim until the composer resets.

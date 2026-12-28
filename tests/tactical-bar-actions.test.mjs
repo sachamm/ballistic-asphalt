@@ -510,3 +510,41 @@ test("explicit primary picks stay fixed even when initially identical to the map
     equal(f.calls[0]?.[2].targetUuid,target);
   }
 });
+
+test("oil from actual items drops without a selected enemy",async()=>{
+  const oil={id:"oil",type:"weapon",system:{kind:"oil",mount:"back",durability:{value:1},ammunition:{value:3,max:3}}};
+  const f=stopped(fixture({items:[oil],weapons:undefined,targetSnapshot:null}));
+  await f.click("barFireWeapon",{weaponId:"oil"});
+  deepEqual(f.calls,[["attack","Actor.v",{itemId:"oil",person:"d",tokenUuid:source,phase}]]);
+});
+
+test("a pending jump keeps its crew gate and recovery controls on the vehicle",async()=>{
+  const f=fixture({jumpInfo:{offered:true},status:"pending",now:10});
+  const gate=f.ui.commandGate;
+  gate.begin({action:"jumpFromVehicle",actorUuid:"Actor.previous",sourceActorUuid:"Actor.v",now:1});
+  gate.markStage("Actor.previous","complete");
+  f.ui.exitDraft={side:"right",exitSquareX:1.125,exitSquareY:2.125};
+  await f.click("barJumpFromVehicle");
+  const badge=()=>buildTacticalBarContext({...f.input,...f.ui}).row1.gateBadge;
+  equal(badge().gateKey,"Actor.d");
+  equal(badge().messageId,"m1");
+  f.input.now=16000;
+  equal(badge().showUnlock,true);
+  await f.click("barUnlockGate",{gateKey:"Actor.d"});
+  equal(f.ui.commandGate.isLocked("Actor.d"),false);
+});
+
+test("scope changes refuse fire after primary-only or guidance edits",async()=>{
+  for(const edit of ["salvoCount","salvoTarget","laser"]){
+    const f=stopped(fixture({salvo:{validationOptions:{hasTunedLinkedGuidingLaser:true}}}));
+    f.input.weapons[0].isSalvoCapable=true;
+    if(edit==="laser")await f.click("barSalvoToggleLaser");
+    else await f.change(edit,edit==="salvoCount"?"3":target,{groupId:f.ui.salvoComposer.primary.groupId});
+    f.input.state.phase=2;
+    await f.click("barFireWeapon",{weaponId:"w"});
+    equal(f.calls.length,0,edit);
+    match(f.notes.at(-1),/Review the action/);
+    equal(f.ui.salvoComposer.primary.salvo,1);
+    equal(f.ui.salvo,undefined);
+  }
+});
