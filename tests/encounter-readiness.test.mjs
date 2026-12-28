@@ -130,14 +130,14 @@ test("the blockers do not change the records they read",async()=>{
   assert.equal(snapshot(),before);
 });
 
-test("both record-sheet encounter panels link each GM control to its sentence",()=>{
+test("the character sheet's encounter panel links each GM control to its sentence",()=>{
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   for(const action of ["start","next","end"]) {
     const wired=template.split(`data-action="${action}"{{#if gmEncounterHelp.${action}.text}} aria-describedby="{{gmEncounterHelp.${action}.id}}"{{/if}}>`).length-1;
-    assert.equal(wired,2,`${action} is wired on the character and vehicle panels`);
+    assert.equal(wired,1,`${action} is wired on the character panel; a vehicle's is in the Tactical Bar`);
   }
   // The sentences follow the buttons, so toggling one never moves a button.
-  assert.equal(template.split(`End encounter</button>{{/unless}}</div>{{#each gmEncounterHelp}}<p id="{{id}}" class="ba-action-unavailable" data-gm-encounter-unavailable="{{@key}}"{{#unless text}} hidden{{/unless}}>{{text}}</p>{{/each}}{{/if}}`).length-1,2);
+  assert.equal(template.split(`End encounter</button>{{/unless}}</div>{{#each gmEncounterHelp}}<p id="{{id}}" class="ba-action-unavailable" data-gm-encounter-unavailable="{{@key}}"{{#unless text}} hidden{{/unless}}>{{text}}</p>{{/each}}{{/if}}`).length-1,1);
 });
 
 test("Resolve damage & next phase explains: a pedestrian with steps left, naming its own remedy",async()=>{

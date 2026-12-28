@@ -3,7 +3,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {vehicleSpeedBlocker,vehicleAccelerationBlocker,vehicleMoveBlocker,vehicleManeuverBlocker,vehicleHazardBlocker,speedTurnKey,movementPhaseKey,phaseTurnState} from "../module/rules/movement-readiness.mjs";
-import {movementAvailabilityContext} from "../module/sheets/movement-availability.mjs";
+import {maneuverCommandContext} from "../module/sheets/maneuver-availability.mjs";
 import {phaseKey} from "../module/services/gameplay.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved} from "./support/gameplay-fixture.mjs";
@@ -75,7 +75,7 @@ test("acceleration is explained without hiding braking, and matches the service 
 const moveCases=[
   ["destroyed vehicle",f=>{f.car.system.destroyed=true;},/^$/],
   ["pending special maneuver",f=>thisPhase(f.car,{special:{kind:"tStop"}}),/Continue special maneuver/],
-  ["pending crash",f=>thisPhase(f.car,{crash:{kind:"roll"}}),/Resolve next crash movement/],
+  ["pending crash",f=>thisPhase(f.car,{crash:{kind:"roll"}}),/Resolve forced state in the Tactical Bar/],
   ["full allowance used",f=>thisPhase(f.car,{spent:1}),/^Each phase's movement comes from the vehicle's current speed on the movement chart\.$/],
   ["stopped vehicle",f=>{f.car.system.speed=0;},/until its speed changes/],
 ];
@@ -166,8 +166,9 @@ test("no remedy predicts a later phase, turn or reachable speed",async()=>{
   ];
   for(const prepare of states){
     resetGameplay();const f=await encounterFixture();await prepare(f);
-    const view=movementAvailabilityContext({sheetId:"s",...input(f.car)});
-    for(const [key,value] of Object.entries(view))if(key.endsWith("Unavailable"))assert.doesNotMatch(value,PREDICTION,`${key}: ${value}`);
+    for(const explain of [vehicleSpeedBlocker,vehicleAccelerationBlocker,vehicleMoveBlocker,vehicleManeuverBlocker,vehicleHazardBlocker]){
+      const value=Object.values(explain(input(f.car))??{}).join(" ");assert.doesNotMatch(value,PREDICTION,`${explain.name}: ${value}`);
+    }
   }
 });
 
@@ -193,43 +194,17 @@ test("movement order is left to the service and never predicted",async()=>{
 test("the explanations read records without changing them",async()=>{
   const f=await encounterFixture();thisPhase(f.car,{spent:1,crash:{kind:"roll",notBefore:phaseStamp(saved)+1}});f.pilot.system.boarding={encounter:saved.id};
   const before=structuredClone({car:f.car.system,pilot:f.pilot.system,state:saved});
-  movementAvailabilityContext({sheetId:"s",...input(f.car)});
   for(const explain of [vehicleSpeedBlocker,vehicleAccelerationBlocker,vehicleMoveBlocker,vehicleManeuverBlocker,vehicleHazardBlocker])explain(input(f.car));
   assert.deepEqual({car:f.car.system,pilot:f.pilot.system,state:saved},before);
 });
 
-test("sheet context gives stable, sheet-unique description ids only for unavailable controls",async()=>{
-  const f=await encounterFixture(),view=(sheetId="sheet",state=saved)=>movementAvailabilityContext({sheetId,...input(f.car),state});
-  const empty={speedUnavailable:"",speedHelpId:"",accelerationUnavailable:"",accelerationHelpId:"",moveUnavailable:"",moveHelpId:"",maneuverUnavailable:"",maneuverHelpId:"",hazardUnavailable:"",hazardHelpId:"",waterLimit:"",waterHelpId:""};
-  assert.deepEqual(view(),empty);
-  thisPhase(f.car,{maneuvered:true});
-  const maneuver=view();
-  assert.equal(maneuver.maneuverUnavailable,"Only one maneuver is allowed per phase. Straight movement is still allowed this phase.");
-  assert.equal(maneuver.maneuverHelpId,"sheet-maneuver-unavailable");assert.notEqual(view("other").maneuverHelpId,maneuver.maneuverHelpId);
-  f.car.system.turnState.spent=1;
-  const spent=view();assert.match(spent.moveUnavailable,/insufficient movement/);assert.equal(spent.moveHelpId,"sheet-move-unavailable");assert.equal(spent.maneuverUnavailable,"","a blocked move is not explained twice");
-  f.car.items.splice(0);assert.match(view().accelerationUnavailable,/power unit/);
-  saved.movementStarted=true;const started=view();assert.match(started.speedUnavailable,/before movement starts/);assert.equal(started.accelerationUnavailable,"","a blocked speed change is not explained twice");
-  f.car.system.destroyed=true;const wreck=view();
-  for(const key of ["speed","move","hazard"])assert.equal(wreck[`${key}Unavailable`],"This vehicle is destroyed.");
-  assert.deepEqual(view("sheet",{...saved,active:false}),empty,"no commands between encounters");
-  assert.deepEqual(view("sheet",{...saved,participants:[]}),empty,"no commands for a non-participant");
-  f.car.system.destroyed=false;f.car.system.speed=7;assert.deepEqual(view(),empty,"malformed records are left to the service");
-});
-
-test("the record sheet links each unavailable movement or hazard control to its visible explanation",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  for(const [key,text] of [["speed","Change speed unavailable now"],["acceleration","Acceleration unavailable now"],["maneuver","Maneuvers other than straight unavailable now"],["move","Commit movement unavailable now"],["hazard","Hazard rolls unavailable now"]])
-    assert.match(template,new RegExp(`\\{\\{#if ${key}Unavailable\\}\\}<p id="\\{\\{${key}HelpId\\}\\}" class="ba-action-unavailable"[^>]*>${text}: \\{\\{${key}Unavailable\\}\\}</p>\\{\\{/if\\}\\}`));
-  assert.match(template,/data-action="speed" aria-describedby="\{\{attackErrorPrefix\}\}-speed-help\{\{#if speedUnavailable\}\} \{\{speedHelpId\}\}\{\{\/if\}\}\{\{#if accelerationUnavailable\}\} \{\{accelerationHelpId\}\}\{\{\/if\}\}\{\{#if waterLimit\}\} \{\{waterHelpId\}\}\{\{\/if\}\}">Change speed<\/button>/);
-  assert.match(template,/<select data-input="maneuver"\{\{#if maneuverUnavailable\}\} aria-describedby="\{\{maneuverHelpId\}\}\{\{#if waterLimit\}\} \{\{waterHelpId\}\}\{\{\/if\}\}"\{\{else\}\}\{\{#if waterLimit\}\} aria-describedby="\{\{waterHelpId\}\}"\{\{\/if\}\}\{\{\/if\}\}>/);
-  assert.match(template,/\{\{#if waterLimit\}\}<p id="\{\{waterHelpId\}\}" class="ba-action-unavailable" data-water-limit>\{\{waterLimit\}\}<\/p>\{\{\/if\}\}/);
-  assert.match(template,/data-action="move" aria-describedby="\{\{movementPreviewHelpId\}\} \{\{movementPreviewStatusId\}\}\{\{#if moveUnavailable\}\} \{\{moveHelpId\}\}\{\{\/if\}\}">Commit movement<\/button>/);
-  assert.match(template,/data-action="hazard"\{\{#if hazardUnavailable\}\} aria-describedby="\{\{hazardHelpId\}\}"\{\{\/if\}\}>Resolve hazard<\/button>/);
-  assert.match(template,/data-action="smallTreeHazard" aria-describedby="\{\{attackErrorPrefix\}\}-small-tree-help\{\{#if hazardUnavailable\}\} \{\{hazardHelpId\}\}\{\{\/if\}\}">Small tree<\/button>/);
-  assert.doesNotMatch(template,/\{\{\{(speed|acceleration|maneuver|move|hazard)Unavailable\}\}\}/,"explanations stay escaped");
-  const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
-  assert.match(sheet,/\.\.\.this\._movementAvailabilityView\(state\),/);
-  assert.match(sheet,/movementAvailabilityContext\(\{sheetId:this\.id,vehicle:document\.system,vehicleUuid:document\.uuid,items:document\.items\.contents,driver:this\._assignedDriver\(\),state,water:this\._waterNames\(\)\}\)/);
-  assert.match(sheet,/_assignedDriver\(\) \{/);
+test("the record sheet explains an unavailable hazard roll beside its buttons",async()=>{
+  const f=await encounterFixture(),view=(sheetId="sheet",state=saved)=>maneuverCommandContext({sheetId,vehicle:f.car.system,vehicleUuid:f.car.uuid,state}).hazard;
+  assert.deepEqual(view(),{unavailable:"",helpId:""});
+  f.car.system.destroyed=true;
+  assert.deepEqual(view(),{unavailable:"This vehicle is destroyed.",helpId:"sheet-hazard-unavailable"});assert.notEqual(view("other").helpId,view().helpId);
+  assert.equal(view("sheet",{...saved,active:false}).unavailable,"","no commands between encounters");
+  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),when="{{#if maneuverCommandHelp.hazard.unavailable}}",id="{{maneuverCommandHelp.hazard.helpId}}";
+  for(const text of [`${when}<p id="${id}" class="ba-action-unavailable" data-hazard-unavailable>Hazard rolls unavailable now: {{maneuverCommandHelp.hazard.unavailable}}</p>{{/if}}`,
+    `data-action="hazard"${when} aria-describedby="${id}"{{/if}}>Resolve hazard</button>`,`-small-tree-help${when} ${id}{{/if}}">Small tree</button>`])assert.ok(template.includes(text),text);
 });

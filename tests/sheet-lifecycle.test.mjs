@@ -2,7 +2,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {movementInputView} from "../module/sheets/movement-inputs.mjs";
 import {attackNumberGroup,attackNumberKeys,personalInjuryKindView,PERSONAL_INJURY_KINDS} from "../module/sheets/attack-inputs.mjs";
 import {PERSONAL_INJURY_INPUT_CASES,PERSONAL_INJURY_KIND_READOUT_CASES,PERSONAL_INJURY_KIND_LABELS} from "./fixtures/personal-injury-inputs.mjs";
 
@@ -306,29 +305,6 @@ test("newer focused text scrolling during held rendering wins over consumed rest
   const {sheet,input}=renderFixture(),dom={activeElement:input};Object.assign(input,{type:"text",id:"scrolled-action",scrollTop:0,scrollLeft:0,setSelectionRange(){this.scrollTop=this.scrollLeft=0;}});sheet.element.ownerDocument=dom;sheet.element.querySelector=s=>s==="#scrolled-action"?input:null;sheet._recordSelection={selector:"#scrolled-action",start:2,end:6,scrollTop:15,scrollLeft:8};let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=sheet._onRender({},{});assert.equal(input.scrollTop,15);input.scrollTop=30;input.scrollLeft=16;release();await rendering;assert.deepEqual([input.scrollTop,input.scrollLeft],[30,16]);
 });
 
-test("movement feedback binds once, deduplicates status text and removes its hook on close",async()=>{
-  const previous=globalThis.Hooks,registered=new Map(),removed=[];let sequence=0,writes=0,value="";
-  globalThis.Hooks={on:(event,callback)=>{const id=++sequence;registered.set(id,{event,callback});return id;},off:(event,id)=>{removed.push({event,id});registered.delete(id);}};
-  const sheet=new BallisticActorSheet(),root=new EventTarget(),status={};Object.defineProperty(status,"textContent",{get:()=>value,set:next=>{writes++;value=next;}});Object.assign(root,{querySelector:selector=>selector==="[data-movement-preview]"?status:null,querySelectorAll:()=>[]});sheet.element=root;let text="Preview available.";sheet._movementPreviewText=()=>text;
-  try{
-    for(let i=0;i<10;i++)await sheet._onRender({},{});
-    assert.equal(sequence,1);assert.equal(writes,1);text="Scene changed. Preview again.";registered.get(1).callback();assert.equal(value,text);assert.equal(writes,2);registered.get(1).callback();assert.equal(writes,2);
-    sheet.isEditable=false;await sheet.close();assert.equal(registered.size,0);assert.deepEqual(removed,[{event:"ballisticAsphaltMovementPreview",id:1}]);
-  }finally{globalThis.Hooks=previous;}
-});
-test("movement feedback projection denies observers, lost ownership and unsupported rules",()=>{
-  const sheet=new BallisticActorSheet();sheet.document={uuid:"Actor.preview",system:{},getActiveTokens:()=>[]};
-  assert.match(sheet._movementPreviewText(),/Choose movement/);
-  sheet.isEditable=false;assert.equal(sheet._movementPreviewText(),"Movement preview is unavailable for this record.");sheet.isEditable=true;
-  sheet.document.testUserPermission=()=>false;assert.equal(sheet._movementPreviewText(),"Movement preview is unavailable for this record.");sheet.document.testUserPermission=()=>true;
-  sheet.document.system.rules={profileId:"unknown",profileVersion:999};assert.equal(sheet._movementPreviewText(),"Movement preview is unavailable for this record.");
-});
-
-test("movement feedback rejects newly malformed falsy metadata before a rerender updates support state",()=>{
-  const sheet=new BallisticActorSheet();sheet._rulesSupported=true;sheet.document={uuid:"Actor.preview",system:{},getActiveTokens:()=>[],testUserPermission:()=>true};
-  for(const rules of [null,false,0,""]) {sheet.document.system.rules=rules;assert.equal(sheet._movementPreviewText(),"Movement preview is unavailable for this record.");assert.equal(sheet.document.system.rules,rules);}
-});
-
 function tripEntryFixture(sheet=new BallisticActorSheet()) {
   const input=new EventTarget(),attributes=new Map(),error={textContent:""},root=new EventTarget();
   Object.assign(input,{dataset:{input:"tripMass"},type:"number",tagName:"INPUT",value:"",disabled:false,matches:()=>input.disabled,setAttribute:(k,v)=>attributes.set(k,v),removeAttribute:k=>attributes.delete(k),focus:()=>{input.focused=true;}});
@@ -601,7 +577,7 @@ async function withSourceEnvironment(run) {
 }
 test("ambiguous source rejects map commands before named drafts are saved",()=>withSourceEnvironment(async({requests,errors})=>{
   const {sheet,input,select,dom}=sourceFixture();await sheet._onRender({},{});input.value="Local source draft";input.dispatchEvent(new Event("input"));
-  for(const action of ["move","attack","collision","crash","continueSpecial"])await sheet._command(action);
+  for(const action of ["move","attack","ejectPods","continueSpecial"])await sheet._command(action);
   assert.deepEqual(errors,[]);assert.match(sheet._sourceError,/Several counters/);assert.equal(sheet._lastActionRequest.error,sheet._sourceError);assert.equal(sheet._lastActionRequest.stage,"not-sent");assert.equal(requests.length,0);assert.deepEqual(sheet.events,[]);assert.equal(sheet.document.name,"Original");assert.equal(sheet._recordDrafts.entries.get("name").value,"Local source draft");assert.equal(dom.activeElement,select);
 }));
 for(const change of ["choice","controlled","hidden","unowned","multiple","scene"])test(`a ${change} source change during save preserves the saved record but sends no action`,()=>withSourceEnvironment(async({requests,errors})=>{
@@ -633,12 +609,12 @@ test("a source choice entered during delayed base rendering survives the normal 
   const {sheet,b,select}=sourceFixture();let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));release();await rendering;assert.equal(sheet._sourceChoice,b.document.uuid);assert.equal(select.value,b.document.uuid);
 }));
 test("source hooks bind once, coalesce refreshes and detach after closing",()=>withSourceEnvironment(async({hooks})=>{
-  const {sheet,b,select}=sourceFixture();let refreshes=0;const refresh=sheet._refreshSceneSources.bind(sheet);sheet._refreshSceneSources=()=>{refreshes++;return refresh();};for(let i=0;i<8;i++)await sheet._onRender({},{});assert.equal(hooks.size,15,"14 source hooks (counter, scene and Region changes) and one driver refresh");
+  const {sheet,b,select}=sourceFixture();let refreshes=0;const refresh=sheet._refreshSceneSources.bind(sheet);sheet._refreshSceneSources=()=>{refreshes++;return refresh();};for(let i=0;i<8;i++)await sheet._onRender({},{});assert.equal(hooks.size,14,"counter, scene and Region changes");
   let before=refreshes;select.value=b.document.uuid;select.dispatchEvent(new Event("change"));assert.equal(refreshes,before+1);before=refreshes;const callbacks=[...hooks.values()].map(h=>h.callback);callbacks.slice(0,4).forEach(f=>f());await Promise.resolve();assert.equal(refreshes,before+1);
   sheet.isEditable=false;await sheet.close();assert.equal(hooks.size,0);assert.equal(sheet._sourceChoice,undefined);before=refreshes;callbacks.forEach(f=>f());await Promise.resolve();assert.equal(refreshes,before);
 }));
 test("a failed close restores source hooks and preserves the explicit choice",()=>withSourceEnvironment(async({hooks})=>{
-  const {sheet,b,select}=sourceFixture();await sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));sheet.submit=async()=>{throw Error("Original held save failure");};await assert.rejects(sheet.close(),/held save failure/);assert.equal(sheet.rendered,true);assert.equal(sheet._sourceChoice,b.document.uuid);assert.equal(hooks.size,15,"14 source hooks (counter, scene and Region changes) and one driver refresh");sheet.isEditable=false;await sheet.close();assert.equal(hooks.size,0);
+  const {sheet,b,select}=sourceFixture();await sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));sheet.submit=async()=>{throw Error("Original held save failure");};await assert.rejects(sheet.close(),/held save failure/);assert.equal(sheet.rendered,true);assert.equal(sheet._sourceChoice,b.document.uuid);assert.equal(hooks.size,14,"counter, scene and Region changes");sheet.isEditable=false;await sheet.close();assert.equal(hooks.size,0);
 }));
 for(const unsupported of [false,true])test(`${unsupported?"unsupported":"observer"} source selection remains disabled after base rendering`,()=>withSourceEnvironment(async()=>{
   const {sheet,select,status,a,b}=sourceFixture();if(unsupported)sheet._rulesSupported=false;else sheet.isEditable=false;
@@ -660,17 +636,6 @@ test("an unavailable source error clears when the same explicit counter becomes 
 test("a distinct source-changed error is retained in the shared initial-markup presentation",()=>withSourceEnvironment(async()=>{
   const {sheet,a,b,status,attrs}=sourceFixture();sheet._sourceChoice=b.document.uuid;assert.throws(()=>sheet._requireSourceCounter(a.document.uuid),/changed while saving/);const view=sheet._sourcePresentation();assert.match(view.status,/changed while saving.*Source counter:/);assert.equal(view.invalid,true);assert.equal(status.textContent,view.status);assert.equal(attrs.get("aria-invalid"),"true");await sheet._onRender({},{});assert.equal(status.textContent,view.status);assert.equal(sheet._sourcePresentation().status,view.status);
 }));
-test("changing the sheet source during actual preview preparation prevents a late graphic",()=>withSourceEnvironment(async()=>{
-  const {sheet,select}=sourceFixture(),keys=["foundry","game","canvas","CONFIG","fromUuid","Roll","Hooks","ui","PIXI"],prior=Object.fromEntries(keys.map(k=>[k,globalThis[k]]));let release;
-  try{
-    const support=await import("./support/gameplay-fixture.mjs"),service=await import("../module/services/gameplay.mjs");support.resetGameplay();const pilot=support.driver("Original preview source pilot"),car=support.vehicle("Original preview source car",pilot);game.actors.push(pilot,car);car.system.speed=10;const a=support.token(car,0,400,0),b=support.token(car,600,400,0);canvas.scene=support.scene;await support.command("start");sheet.document=car;
-    const tokens=[a,b].map((document,i)=>({document,actor:car,isVisible:true,isOwner:true,controlled:i===0}));sheet._sceneSourceState=()=>({ready:true,permitted:true,sceneId:support.scene.id,actorUuid:car.uuid,tokens,choice:sheet._sourceChoice,grid:support.scene.grid,displayModes:{}});sheet._moveInput=()=>({kind:"straight",distance:1});const listeners=new AbortController();sheet._bindSceneSources({signal:listeners.signal});
-    let started;const ready=new Promise(resolve=>{started=resolve;}),gate=new Promise(resolve=>{release=resolve;}),resolve=fromUuid;globalThis.fromUuid=async uuid=>{if(uuid===a.uuid){started();await gate;}return resolve(uuid);};let graphics=0;globalThis.PIXI={Graphics:class{constructor(){graphics++;}}};
-    const before=JSON.stringify({actors:game.actors.map(a=>a.toObject()),tokens:support.scene.tokens.map(t=>t.toObject()),state:support.saved});
-    const preview=BallisticActorSheet.DEFAULT_OPTIONS.actions.preview.call(sheet);await ready;select.value=b.uuid;select.dispatchEvent(new Event("change"));release();await preview;
-    assert.equal(graphics,0);assert.notEqual(service.movementPreviewFeedback(car.uuid,{origin:sheet.id})?.status,"ready");assert.equal(sheet._tokenUuid(),b.uuid);assert.equal(JSON.stringify({actors:game.actors.map(a=>a.toObject()),tokens:support.scene.tokens.map(t=>t.toObject()),state:support.saved}),before);listeners.abort();service.clearPreview("Original test finished",{origin:sheet.id});
-  }finally{release?.();Object.assign(globalThis,prior);}
-}));
 for(const stage of ["save","create"])test(`a ${stage} failure retains its notification even if its code resembles source admission`,()=>withSourceEnvironment(async({errors})=>{
   const {sheet,a}=sourceFixture();a.controlled=true;const error=Object.assign(new Error(`Original ${stage} failure`),{code:"source-unavailable"});
   if(stage==="save")sheet.submit=async()=>{throw error;};else ChatMessage.create=async()=>{throw error;};
@@ -681,7 +646,7 @@ test("an older source-field error cannot suppress a different action's save fail
 }));
 
 async function withGrenadeInputs(run) {return withActionFeedback(async f=>{f.sheet.document.type="driver";f.sheet.document.testUserPermission=()=>true;const inputs=attachAttackInputs(f);await f.sheet._onRender({},{});return run({...f,...inputs});});}
-async function withSpeedInputs(run) {return withActionFeedback(async f=>{f.sheet.document.type="vehicle";f.sheet.document.testUserPermission=()=>true;const inputs=attachAttackInputs(f);inputs.numbers.speed.value="0";await f.sheet._onRender({},{});return run({...f,...inputs});});}
+async function withHazardInputs(run) {return withActionFeedback(async f=>{f.sheet.document.type="vehicle";f.sheet.document.testUserPermission=()=>true;const inputs=attachAttackInputs(f);inputs.numbers.speed.value="0";await f.sheet._onRender({},{});return run({...f,...inputs});});}
 
 async function withInjuryInputs(run) {return withActionFeedback(async f=>{
   const {sheet,dom}=f;sheet.document.type="driver";sheet.document.testUserPermission=()=>true;sheet._usesSceneTarget=()=>false;
@@ -718,7 +683,7 @@ for(const c of PERSONAL_INJURY_INPUT_CASES)test(`prepared personal injury input:
     input.value="";await apply();const error=notices.injuryAmount.textContent;if(c.case.endsWith("action")){await sheet._command("skipMovement");assert.equal(messages.size,1);assert.equal([...messages.values()][0].command.action,"skipMovement");assert.equal(notices.injuryAmount.textContent,error);}else{await sheet.close();assert.equal(sheet.rendered,false);assert.deepEqual(sheet.events,["submit","saved","closed"]);}return;
   }
   if(c.case==="draft-during-held-render"){
-    input.value="2";edit("injuryAmount");numbers.speed.value="12.5";edit("speed");input.value="1";let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=sheet._onRender({},{});assert.equal(input.value,"2");input.value="5";edit("injuryAmount");await apply();release();await rendering;assert.equal([...messages.values()][0].command.payload.amount,5);assert.equal(input.value,"5");assert.equal(numbers.speed.value,"12.5");assert(!sheet.events.includes("autosave"));return;
+    input.value="2";edit("injuryAmount");numbers.modifier.value="12.5";edit("modifier");input.value="1";let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=sheet._onRender({},{});assert.equal(input.value,"2");input.value="5";edit("injuryAmount");await apply();release();await rendering;assert.equal([...messages.values()][0].command.payload.amount,5);assert.equal(input.value,"5");assert.equal(numbers.modifier.value,"12.5");assert(!sheet.events.includes("autosave"));return;
   }
   if(c.case==="amount-during-held-save"||c.case==="programmatic-amount-change-during-held-save"){
     input.value="5";let release;sheet.submit=()=>new Promise(resolve=>{release=resolve;});const operation=apply();assert.equal(messages.size,0);input.value="9";if(c.case==="amount-during-held-save")edit("injuryAmount");release();await operation;assert.equal([...messages.values()][0].command.payload.amount,5);if(c.case==="amount-during-held-save")assert.equal(sheet._controlValues.get("injuryAmount"),"9");return;
@@ -783,35 +748,35 @@ for(const c of PERSONAL_INJURY_KIND_READOUT_CASES)test(`prepared personal injury
   assert.fail(`Unimplemented prepared injury readout case: ${c.case}`);
 }));
 
-for(const failure of ["blank","incomplete","range","step"])test(`hazard ${failure} rejects before saving or requesting and focuses its explanation`,()=>withSpeedInputs(async({sheet,numbers,notices,attributes,dom,messages,errors})=>{
+for(const failure of ["blank","incomplete","range","step"])test(`hazard ${failure} rejects before saving or requesting and focuses its explanation`,()=>withHazardInputs(async({sheet,numbers,notices,attributes,dom,messages,errors})=>{
   const input=numbers.difficulty;input.value=["blank","incomplete"].includes(failure)?"":failure==="range"?"21":"0.5";input.validity={valid:failure==="blank",badInput:failure==="incomplete"};await BallisticActorSheet.DEFAULT_OPTIONS.actions.hazard.call(sheet);assert.equal(messages.size,0);assert.deepEqual(sheet.events,[]);assert.equal(dom.activeElement,input);assert.match(notices.difficulty.textContent,/Hazard difficulty/);assert.equal(attributes.difficulty.get("aria-invalid"),"true");assert.deepEqual(errors,[]);
 }));
 
-test("unfinished hazard intent survives replacement and unrelated validation until genuine correction",()=>withSpeedInputs(async({sheet,numbers,notices,edit,messages})=>{
+test("unfinished hazard intent survives replacement and unrelated validation until genuine correction",()=>withHazardInputs(async({sheet,numbers,notices,edit,messages})=>{
   numbers.difficulty.value="";numbers.difficulty.validity={valid:false,badInput:true};edit("difficulty");numbers.difficulty.validity={valid:true,badInput:false};await sheet._onRender({},{});edit("maneuver");await BallisticActorSheet.DEFAULT_OPTIONS.actions.hazard.call(sheet);assert.equal(messages.size,0);assert.match(notices.difficulty.textContent,/previous entry was incomplete/);sheet._validateAttackInputs("setGrenadeTimer",{});assert(sheet._attackBadInputs.has("difficulty"));assert.match(notices.difficulty.textContent,/previous entry was incomplete/);numbers.difficulty.value="0";edit("difficulty");assert.equal(notices.difficulty.textContent,"");await BallisticActorSheet.DEFAULT_OPTIONS.actions.hazard.call(sheet);assert.equal([...messages.values()][0].command.payload.difficulty,0);
 }));
 
-for(const value of ["0","1","20"])test(`explicit hazard ${value} retains its literal payload`,()=>withSpeedInputs(async({sheet,numbers,messages})=>{
+for(const value of ["0","1","20"])test(`explicit hazard ${value} retains its literal payload`,()=>withHazardInputs(async({sheet,numbers,messages})=>{
   numbers.difficulty.value=value;await BallisticActorSheet.DEFAULT_OPTIONS.actions.hazard.call(sheet);assert.equal([...messages.values()][0].command.payload.difficulty,Number(value));
 }));
 
-test("hazard input during held rendering keeps its value and sibling speed draft",()=>withSpeedInputs(async({sheet,numbers,edit,messages})=>{
-  numbers.speed.value="12.5";edit("speed");let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=sheet._onRender({},{});numbers.difficulty.value="3";edit("difficulty");await BallisticActorSheet.DEFAULT_OPTIONS.actions.hazard.call(sheet);release();await rendering;assert.equal([...messages.values()][0].command.payload.difficulty,3);assert.equal(numbers.difficulty.value,"3");assert.equal(numbers.speed.value,"12.5");
+test("hazard input during held rendering keeps its value and a sibling draft",()=>withHazardInputs(async({sheet,numbers,edit,messages})=>{
+  numbers.modifier.value="12.5";edit("modifier");let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=sheet._onRender({},{});numbers.difficulty.value="3";edit("difficulty");await BallisticActorSheet.DEFAULT_OPTIONS.actions.hazard.call(sheet);release();await rendering;assert.equal([...messages.values()][0].command.payload.difficulty,3);assert.equal(numbers.difficulty.value,"3");assert.equal(numbers.modifier.value,"12.5");
 }));
 
-test("unused invalid hazard remains independent and does not block record close",()=>withSpeedInputs(async({sheet,numbers,edit,notices})=>{
+test("unused invalid hazard remains independent and does not block record close",()=>withHazardInputs(async({sheet,numbers,edit,notices})=>{
   numbers.difficulty.value="";numbers.difficulty.validity={valid:false,badInput:true};edit("difficulty");numbers.difficulty.validity={valid:true,badInput:false};await BallisticActorSheet.DEFAULT_OPTIONS.actions.hazard.call(sheet);sheet._validateAttackInputs("speed",{});assert.match(notices.difficulty.textContent,/previous entry was incomplete/);await sheet.close();assert.equal(sheet.rendered,false);
 }));
 
-for(const missing of ["absent","disabled"])test(`${missing} hazard control rejects before saving and retains notification fallback`,()=>withSpeedInputs(async({sheet,numbers,messages,errors})=>{
+for(const missing of ["absent","disabled"])test(`${missing} hazard control rejects before saving and retains notification fallback`,()=>withHazardInputs(async({sheet,numbers,messages,errors})=>{
   if(missing==="absent")delete numbers.difficulty;else numbers.difficulty.disabled=true;await BallisticActorSheet.DEFAULT_OPTIONS.actions.hazard.call(sheet);assert.deepEqual(sheet.events,[]);assert.equal(messages.size,0);assert.match(errors[0],/Hazard difficulty: this control is unavailable/);
 }));
 
-for(const stage of ["save","create"])test(`foreign ${stage} hazard-shaped failures keep notifications`,()=>withSpeedInputs(async({sheet,errors})=>{
+for(const stage of ["save","create"])test(`foreign ${stage} hazard-shaped failures keep notifications`,()=>withHazardInputs(async({sheet,errors})=>{
   const error=Object.assign(new Error(`Original hazard ${stage} failure`),{code:"hazard-input",field:"difficulty"});if(stage==="save")sheet.submit=async()=>{throw error;};else ChatMessage.create=async()=>{throw error;};await BallisticActorSheet.DEFAULT_OPTIONS.actions.hazard.call(sheet);assert.deepEqual(errors,[error.message]);
 }));
 
-test("hazard ownership loss hides retained local errors on replacement",()=>withSpeedInputs(async({sheet,numbers,notices,attributes})=>{
+test("hazard ownership loss hides retained local errors on replacement",()=>withHazardInputs(async({sheet,numbers,notices,attributes})=>{
   numbers.difficulty.value="";await BallisticActorSheet.DEFAULT_OPTIONS.actions.hazard.call(sheet);assert.match(notices.difficulty.textContent,/Hazard difficulty/);sheet.document.testUserPermission=()=>false;await sheet._onRender({},{});assert.equal(notices.difficulty.textContent,"");assert.equal(attributes.difficulty.has("aria-invalid"),false);
 }));
 async function withDriverInputs(run) {return withActionFeedback(async f=>{
@@ -874,103 +839,14 @@ test("invalid driver action drafts do not block unrelated record close",()=>with
   numbers.pedestrianSpeed.value="";numbers.pedestrianSpeed.validity={valid:false,badInput:true};edit("pedestrianSpeed");
   await BallisticActorSheet.DEFAULT_OPTIONS.actions.pedestrianPace.call(sheet);await sheet.close();assert.equal(sheet.rendered,false);assert(sheet.events.includes("saved"));
 }));
-async function withMovementInputs(run) {return withActionFeedback(async f=>{
-  const {sheet,dom}=f;sheet.document.type="vehicle";sheet.document.testUserPermission=()=>true;sheet._usesSceneSource=()=>false;sheet._tokenUuid=()=>undefined;const inputs=attachAttackInputs(f),{numbers,attributes}=inputs;
-  for(const [key,value]of Object.entries({distance:"1",angle:"15",drift:"0.25",skid:"0.25",road:"0"})){
-    const n=numbers[key];n.value=value;n.nativeBadInput=false;Object.defineProperty(n,"validity",{get(){const v=Number(n.value),a=attributes[key],min=a.has("min")?Number(a.get("min")):-Infinity,max=a.has("max")?Number(a.get("max")):Infinity,step=a.get("step")??"any",base=Number.isFinite(min)?min:0;return{badInput:n.nativeBadInput,valid:!n.nativeBadInput&&(n.value===""||Number.isFinite(v)&&v>=min&&v<=max&&(step==="any"||Math.abs((v-base)/Number(step)-Math.round((v-base)/Number(step)))<1e-9))};}});
-  }
-  const select=numbers.maneuver=Object.assign(new EventTarget(),{dataset:{input:"maneuver"},value:"straight",type:"select-one",tagName:"SELECT",disabled:false,options:["straight","bend","swerve","pivot","drift","controlledSkid","controlledSwerve","bootlegger","tStop"].map(value=>({value})),ownerDocument:dom,focus(){dom.activeElement=select;},matches:s=>s===":disabled"?select.disabled:s.includes("[data-input]")});
-  const help={textContent:"",ownerDocument:dom,focus(){dom.activeElement=help;},matches:()=>false},label={textContent:""},previewStatus={textContent:"",isConnected:true,ownerDocument:dom,matches:()=>false,focus(){dom.activeElement=previewStatus;}},query=sheet.element.querySelector;sheet.element.querySelector=s=>s==="[data-movement-input-help]"?help:s==="[data-movement-angle-label]"?label:s==="[data-movement-preview]"?previewStatus:query(s);
-  const edit=key=>{numbers[key]?.dispatchEvent(new Event("input"));inputs.edit(key);},kind=value=>{select.value=value;edit("maneuver");};await sheet._onRender({},{});return run({...f,...inputs,select,help,label,previewStatus,edit,kind});
-});}
-for(const [maneuver,key,value,bad]of [["straight","distance","",false],["straight","distance","",true],["straight","distance","0.1",false],["bend","angle","",false],["bend","angle","0",false],["bend","angle","91",false],["pivot","distance","1",false],["drift","drift","",false],["drift","drift","0",false],["drift","drift","0.6",false],["controlledSkid","skid","0.6",false],["controlledSkid","skid","",false],["bend","road","",true],["bend","road","1.5",false]])test(`${maneuver} ${key} invalid movement entry rejects before save/request with associated focus`,()=>withMovementInputs(async({sheet,numbers,kind,edit,messages,errors,dom,notices,attributes})=>{
-  kind(maneuver);numbers[key].value=value;numbers[key].nativeBadInput=bad;edit(key);await BallisticActorSheet.DEFAULT_OPTIONS.actions.move.call(sheet);assert.equal(messages.size,0);assert.deepEqual(sheet.events,[]);assert.deepEqual(errors,[]);assert.equal(dom.activeElement,numbers[key]);assert.equal(attributes[key].get("aria-invalid"),"true");assert.equal(notices[key].textContent,sheet._lastActionRequest.error);
+for(const loss of ["closed","disconnected","unassociated","disabled","ownership","rules"])test(`hazard ${loss} presentation retains notification fallback`,()=>withHazardInputs(async({sheet,numbers,attributes,errors})=>{
+  numbers.difficulty.value="";const refresh=sheet._refreshActionFeedback.bind(sheet);sheet._refreshActionFeedback=()=>{refresh();if(sheet._lastActionRequest?.stage!=="not-sent")return;if(loss==="closed")sheet.rendered=false;if(loss==="disconnected")numbers.difficulty.isConnected=false;if(loss==="unassociated")attributes.difficulty.set("aria-describedby","other");if(loss==="disabled")numbers.difficulty.disabled=true;if(loss==="ownership")sheet.document.testUserPermission=()=>false;if(loss==="rules")sheet.document.system.rules=null;};await sheet._command("hazard");assert.deepEqual(errors,[sheet._lastActionRequest.error]);
 }));
-for(const [maneuver,values]of [["straight",{distance:"0.3"}],["bend",{distance:"1",angle:"31.25",road:""}],["drift",{distance:"1",drift:"-0.1",road:"-2"}],["pivot",{distance:"0.25",angle:"0",road:"0"}],["bootlegger",{distance:"1",angle:"1000"}],["tStop",{distance:"1",angle:"-1000"}],["controlledSwerve",{distance:"1",angle:"15",skid:"0.75",road:"11"}]])test(`${maneuver} preserves its accepted consumed UI values literally`,()=>withMovementInputs(async({sheet,numbers,kind,edit,messages})=>{
-  kind(maneuver);for(const [key,value]of Object.entries(values)){numbers[key].value=value;edit(key);}await BallisticActorSheet.DEFAULT_OPTIONS.actions.move.call(sheet);assert.equal(messages.size,1);const payload=[...messages.values()][0].command.payload;for(const [key,value]of Object.entries(values))assert.equal(payload[key],Number(value));
+test("current local error scrolling reveals the notice then preserves the focused field",()=>withHazardInputs(async({sheet,numbers,notices,dom,errors})=>{
+  const calls=[];numbers.difficulty.value="";numbers.difficulty.scrollIntoView=options=>calls.push(["field",options]);notices.difficulty.scrollIntoView=options=>calls.push(["notice",options]);await sheet._command("hazard");assert.deepEqual(calls,[["field",{block:"nearest"}],["notice",{block:"nearest"}],["field",{block:"nearest"}]]);assert.equal(dom.activeElement,numbers.difficulty);assert.deepEqual(errors,[]);
 }));
-test("movement kind changes retain inactive text/latches and normalize only their payload values",()=>withMovementInputs(async({sheet,numbers,kind,edit,messages,notices})=>{
-  kind("bend");numbers.angle.value="";numbers.angle.nativeBadInput=true;edit("angle");await sheet._command("move",sheet._moveInput());assert(notices.angle.textContent);kind("straight");assert.equal(numbers.angle.disabled,true);assert.equal(notices.angle.textContent,"");assert(sheet._attackBadInputs.has("angle"));await BallisticActorSheet.DEFAULT_OPTIONS.actions.move.call(sheet);assert.equal(messages.size,1);assert.equal([...messages.values()][0].command.payload.angle,0);assert.equal(sheet._controlValues.get("angle"),"");numbers.angle.nativeBadInput=false;await sheet._onRender({},{});kind("bend");assert.equal(numbers.angle.value,"");await sheet._command("move",sheet._moveInput());assert.match(notices.angle.textContent,/previous entry was incomplete/);assert.equal(messages.size,1);numbers.angle.value="31.25";edit("angle");assert(!sheet._attackBadInputs.has("angle"));
-}));
-test("inactive movement errors cannot block speed or be cleared by unrelated target edits",()=>withMovementInputs(async({sheet,numbers,edit,messages,notices})=>{
-  numbers.distance.value="";edit("distance");await sheet._command("move",sheet._moveInput());const error=notices.distance.textContent;edit("targetType");assert.equal(notices.distance.textContent,error);numbers.speed.value="0";edit("speed");await BallisticActorSheet.DEFAULT_OPTIONS.actions.speed.call(sheet);assert.equal(messages.size,1);assert.equal(notices.distance.textContent,error);await sheet.close();assert.equal(sheet.rendered,false);
-}));
-test("invalid Preview is synchronous local feedback and preserves the last gameplay request",()=>withMovementInputs(async({sheet,numbers,edit,messages,dom})=>{
-  const previous=sheet._lastActionRequest={action:"speed",stage:"unconfirmed",messageId:"original-report"};numbers.distance.value="";edit("distance");await BallisticActorSheet.DEFAULT_OPTIONS.actions.preview.call(sheet);assert.equal(sheet._lastActionRequest,previous);assert.equal(messages.size,0);assert.deepEqual(sheet.events,[]);assert.equal(dom.activeElement,numbers.distance);
-}));
-test("fresh invalid Preview has a local status without shared preview identity and correction clears it",()=>withMovementInputs(async({sheet,numbers,edit,previewStatus,errors})=>{
-  numbers.distance.value="";edit("distance");await BallisticActorSheet.DEFAULT_OPTIONS.actions.preview.call(sheet);assert.match(previewStatus.textContent,/Movement unavailable: Movement distance/);assert(sheet._movementInputPreviewError);assert.deepEqual(errors,[]);numbers.distance.value="0.3";edit("distance");assert.equal(sheet._movementInputPreviewError,undefined);assert(!previewStatus.textContent.includes("enter a value"));
-}));
-for(const unavailable of [false,true])test(`invalid Preview uses ${unavailable?"notification fallback when field and status are unavailable":"visible status when its field notice is disconnected"}`,()=>withMovementInputs(async({sheet,numbers,edit,notices,previewStatus,errors,dom})=>{
-  numbers.distance.value="";edit("distance");notices.distance.isConnected=false;if(unavailable)previewStatus.hidden=true;const previous=sheet._lastActionRequest={stage:"unconfirmed",messageId:"original-history"};await BallisticActorSheet.DEFAULT_OPTIONS.actions.preview.call(sheet);assert.equal(sheet._lastActionRequest,previous);if(unavailable)assert.equal(errors.length,1);else{assert.deepEqual(errors,[]);assert.equal(dom.activeElement,previewStatus);assert.match(previewStatus.textContent,/Movement unavailable/);}
-}));
-test("closed Preview makes no local status, error or focus updates",()=>withMovementInputs(async({sheet,numbers,edit,previewStatus,errors,dom,notices})=>{
-  numbers.distance.value="";edit("distance");sheet.rendered=false;const before={status:previewStatus.textContent,error:notices.distance.textContent,focus:dom.activeElement};await BallisticActorSheet.DEFAULT_OPTIONS.actions.preview.call(sheet);assert.deepEqual({status:previewStatus.textContent,error:notices.distance.textContent,focus:dom.activeElement},before);assert.deepEqual(errors,[]);
-}));
-test("matching initial maneuver help and label are not rewritten during retained renders",()=>withMovementInputs(async({sheet,kind,help,label})=>{
-  kind("bootlegger");const view=movementInputView("bootlegger");assert.equal(help.textContent,view.hint);assert.equal(label.textContent,view.angleLabel);Object.defineProperty(help,"textContent",{get:()=>view.hint,set(){throw Error("Rewrote unchanged help");}});Object.defineProperty(label,"textContent",{get:()=>view.angleLabel,set(){throw Error("Rewrote unchanged label");}});await sheet._onRender({},{});
-}));
-for(const mode of ["own ready","other ready","held invalid","held kind","held newer","held close"])test(`actual Preview ${mode} respects local input feedback and latest attempt`,()=>withMovementInputs(async({sheet,numbers,edit,kind,previewStatus,messages,errors})=>{
-  const keys=["foundry","game","canvas","CONFIG","fromUuid","Roll","Hooks","ui","PIXI"],prior=Object.fromEntries(keys.map(k=>[k,globalThis[k]]));let release,previewPromise,service;
-  try{
-    const support=await import("./support/gameplay-fixture.mjs");service=await import("../module/services/gameplay.mjs");support.resetGameplay();const pilot=support.driver("Original input-preview pilot"),car=support.vehicle("Original input-preview car",pilot);game.actors.push(pilot,car);car.system.speed=10;const source=support.token(car,0,400,0);canvas.scene=support.scene;await support.command("start");canvas.ready=true;canvas.controls={addChild(){}};Hooks.off=()=>{};let graphics=0,destroyed=0,rolls=0;globalThis.PIXI={Graphics:class{constructor(){graphics++;}lineStyle(){}beginFill(){}drawPolygon(){}endFill(){}destroy(){destroyed++;}}};const evaluate=Roll.prototype.evaluate;Roll.prototype.evaluate=async function(...args){rolls++;return evaluate.apply(this,args);};
-    sheet.document=car;sheet._requireSourceCounter=()=>source.uuid;sheet._tokenUuid=()=>source.uuid;const history=sheet._lastActionRequest={stage:"unconfirmed",messageId:"Original gameplay history"};service.clearPreview("Original test start");const snapshot=()=>JSON.stringify({actors:game.actors.map(a=>a.toObject()),tokens:support.scene.tokens.map(t=>t.toObject()),state:support.saved}),before=snapshot();
-    if(mode==="own ready"||mode==="other ready"){
-      if(mode==="own ready")await BallisticActorSheet.DEFAULT_OPTIONS.actions.preview.call(sheet);else await service.previewMove(car,{kind:"straight",distance:1,tokenUuid:source.uuid,phase:service.phaseKey(support.saved)},game.user,{origin:"original-other-sheet"});
-      const graphic=game.ballisticAsphalt.preview;assert(graphic);numbers.distance.value="";await BallisticActorSheet.DEFAULT_OPTIONS.actions.preview.call(sheet);assert.match(previewStatus.textContent,/Movement unavailable: Movement distance/);
-      if(mode==="own ready"){assert.equal(game.ballisticAsphalt.preview,null);assert.equal(destroyed,1);}else{assert.equal(game.ballisticAsphalt.preview,graphic);assert.equal(destroyed,0);assert.equal(service.movementPreviewFeedback(car.uuid,{origin:"original-other-sheet"}).status,"ready");}
-    }else{
-      const resolve=fromUuid;let started,held=false;const ready=new Promise(r=>started=r),gate=new Promise(r=>release=r);globalThis.fromUuid=async uuid=>{if(uuid===source.uuid&&!held){held=true;started();await gate;}return resolve(uuid);};const old=previewPromise=BallisticActorSheet.DEFAULT_OPTIONS.actions.preview.call(sheet);await ready;
-      if(mode==="held invalid"){numbers.distance.value="";await BallisticActorSheet.DEFAULT_OPTIONS.actions.preview.call(sheet);}
-      if(mode==="held kind")kind("bend");
-      if(mode==="held newer"){numbers.distance.value="0.3";edit("distance");await BallisticActorSheet.DEFAULT_OPTIONS.actions.preview.call(sheet);}
-      if(mode==="held close")await sheet.close();
-      const text=previewStatus.textContent;release();await old;
-      if(mode==="held newer"){assert.equal(graphics,1);assert.equal(service.movementPreviewFeedback(car.uuid,{origin:sheet.id}).status,"ready");assert.equal(service.movementPreviewFeedback(car.uuid,{origin:sheet.id}).spent,.3);}else{assert.equal(graphics,0);assert.notEqual(service.movementPreviewFeedback(car.uuid,{origin:sheet.id})?.status,"ready");assert.equal(previewStatus.textContent,text);}
-      if(mode==="held invalid")assert.match(previewStatus.textContent,/Movement unavailable: Movement distance/);
-    }
-    assert.equal(sheet._lastActionRequest,mode==="held close"?undefined:history);assert.equal(messages.size,0);assert.deepEqual(errors,[]);assert.equal(rolls,0);assert.equal(snapshot(),before);
-    service.clearPreview("Original test finished");
-  }finally{release?.();await previewPromise?.catch(()=>{});service?.clearPreview("Original test cleanup");Object.assign(globalThis,prior);}
-}));
-test("movement input and kind edits during held rendering keep active values and sibling drafts",()=>withMovementInputs(async({sheet,numbers,kind,edit,messages})=>{
-  numbers.distance.value="0.3";edit("distance");numbers.speed.value="12.5";edit("speed");let release;sheet.waitForRender=new Promise(resolve=>release=resolve);const rendering=sheet._onRender({},{});kind("drift");numbers.distance.value="1";edit("distance");numbers.drift.value="0.1";edit("drift");await BallisticActorSheet.DEFAULT_OPTIONS.actions.move.call(sheet);release();await rendering;const payload=[...messages.values()][0].command.payload;assert.equal(payload.kind,"drift");assert.equal(payload.drift,.1);assert.equal(numbers.drift.value,"0.1");assert.equal(numbers.angle.disabled,true);assert.equal(numbers.speed.value,"12.5");assert(!sheet.events.includes("autosave"));
-}));
-test("a newly inactive focused field moves focus to the maneuver selector",()=>withMovementInputs(async({numbers,kind,dom,select})=>{
-  kind("bend");dom.activeElement=numbers.angle;kind("straight");assert.equal(numbers.angle.disabled,true);assert.equal(dom.activeElement,select);
-}));
-test("movement owner loss quarantines action drafts and focuses readable help",()=>withMovementInputs(async({sheet,numbers,edit,dom,help})=>{
-  numbers.distance.value="0.3";edit("distance");numbers.distance.value="1";let release;sheet.waitForRender=new Promise(resolve=>release=resolve);const rendering=sheet._onRender({},{});assert.equal(numbers.distance.value,"0.3");dom.activeElement=numbers.distance;sheet.document.testUserPermission=()=>false;release();await rendering;assert.equal(numbers.distance.value,"1");assert.equal(numbers.distance.disabled,true);assert.equal(sheet._controlValues.get("distance"),"0.3");assert.equal(dom.activeElement,help);
-}));
-for(const stage of ["save","create"])test(`foreign ${stage} movement-like errors keep notification fallback`,()=>withMovementInputs(async({sheet,errors})=>{
-  const error=Object.assign(new Error(`Original movement ${stage} fault`),{code:"movement-input",field:"distance"});if(stage==="save")sheet.submit=async()=>{throw error;};else ChatMessage.create=async()=>{throw error;};await sheet._command("move",sheet._moveInput());assert.deepEqual(errors,[error.message]);
-}));
-for(const failure of ["blank","incomplete","range","step"])test(`speed ${failure} rejects before saving or sending, with current associated focus`,()=>withSpeedInputs(async({sheet,numbers,dom,messages,errors,attributes,notices})=>{
-  numbers.speed.value=["blank","incomplete"].includes(failure)?"":failure==="range"?"302.5":"1";numbers.speed.validity={valid:failure==="blank",badInput:failure==="incomplete"};const stages=[];numbers.speed.focus=()=>{dom.activeElement=numbers.speed;stages.push(sheet._lastActionRequest.stage);};await BallisticActorSheet.DEFAULT_OPTIONS.actions.speed.call(sheet);assert.equal(messages.size,0);assert.deepEqual(sheet.events,[]);assert.deepEqual(errors,[]);assert.deepEqual(stages,["not-sent"]);assert.equal(attributes.speed.get("aria-invalid"),"true");assert(numbers.speed.getAttribute("aria-describedby").includes(notices.speed.id));assert.equal(notices.speed.textContent,sheet._lastActionRequest.error);
-}));
-test("speed incomplete intent survives replacement and unrelated actions until genuine correction",()=>withSpeedInputs(async({sheet,numbers,edit,messages,notices})=>{
-  numbers.speed.value="";numbers.speed.validity={valid:false,badInput:true};edit("speed");numbers.speed.validity={valid:true,badInput:false};await sheet._onRender({},{});await sheet._command("speed");const error=notices.speed.textContent;assert.match(error,/previous entry was incomplete/);assert.equal(messages.size,0);edit("targetType");assert.equal(notices.speed.textContent,error);await sheet._command("hazard",{difficulty:1});assert.equal(messages.size,1);assert(sheet._attackBadInputs.has("speed"));assert.equal(notices.speed.textContent,error);numbers.speed.value="0";edit("speed");assert(!sheet._attackBadInputs.has("speed"));assert.equal(notices.speed.textContent,"");await BallisticActorSheet.DEFAULT_OPTIONS.actions.speed.call(sheet);assert.equal([...messages.values()].at(-1).command.payload.speed,0);
-}));
-for(const value of ["0","2.5","-2.5","300","-300"])test(`explicit speed ${value} passes UI admission literally`,()=>withSpeedInputs(async({sheet,numbers,messages})=>{
-  numbers.speed.value=value;await BallisticActorSheet.DEFAULT_OPTIONS.actions.speed.call(sheet);assert.equal(messages.size,1);assert.equal([...messages.values()][0].command.payload.speed,Number(value));
-}));
-test("speed validation leaves unrelated numeric errors/latches untouched and does not gate close",()=>withSpeedInputs(async({sheet,numbers,edit,notices})=>{
-  numbers.grenadeX.value="";numbers.grenadeX.validity={valid:false,badInput:true};edit("grenadeX");await sheet._command("throwGrenade");const error=notices.grenadeX.textContent;await sheet._command("speed",{speed:0});assert(sheet._attackBadInputs.has("grenadeX"));assert.equal(notices.grenadeX.textContent,error);numbers.speed.value="";await sheet._command("speed");await sheet.close();assert.equal(sheet.rendered,false);assert(sheet.events.includes("saved"));
-}));
-test("a held render projects the speed and preserves input/Tab change alongside sibling drafts",()=>withSpeedInputs(async({sheet,numbers,edit,messages})=>{
-  numbers.speed.value="12.5";edit("speed");numbers.modifier.value="0.5";edit("modifier");numbers.speed.value="0";numbers.modifier.value="0";let release;sheet.waitForRender=new Promise(resolve=>release=resolve);const rendering=sheet._onRender({},{});assert.equal(numbers.speed.value,"12.5");numbers.speed.value="15";edit("speed");sheet._onChangeForm({}, {target:numbers.speed});await BallisticActorSheet.DEFAULT_OPTIONS.actions.speed.call(sheet);release();await rendering;assert.equal([...messages.values()][0].command.payload.speed,15);assert.equal(numbers.speed.value,"15");assert.equal(numbers.modifier.value,"0.5");assert(!sheet.events.includes("autosave"));
-}));
-for(const loss of ["closed","disconnected","unassociated","disabled","ownership","rules"])test(`speed ${loss} presentation retains notification fallback`,()=>withSpeedInputs(async({sheet,numbers,attributes,errors})=>{
-  numbers.speed.value="";const refresh=sheet._refreshActionFeedback.bind(sheet);sheet._refreshActionFeedback=()=>{refresh();if(sheet._lastActionRequest?.stage!=="not-sent")return;if(loss==="closed")sheet.rendered=false;if(loss==="disconnected")numbers.speed.isConnected=false;if(loss==="unassociated")attributes.speed.set("aria-describedby","other");if(loss==="disabled")numbers.speed.disabled=true;if(loss==="ownership")sheet.document.testUserPermission=()=>false;if(loss==="rules")sheet.document.system.rules=null;};await sheet._command("speed");assert.deepEqual(errors,[sheet._lastActionRequest.error]);
-}));
-for(const stage of ["save","create"])test(`foreign ${stage} speed-like error retains notification`,()=>withSpeedInputs(async({sheet,errors})=>{
-  const error=Object.assign(new Error(`Original speed ${stage} error`),{code:"speed-input",field:"speed"});if(stage==="save")sheet.submit=async()=>{throw error;};else ChatMessage.create=async()=>{throw error;};await sheet._command("speed",{speed:0});assert.deepEqual(errors,[error.message]);
-}));
-test("current local error scrolling reveals the notice then preserves the focused field",()=>withSpeedInputs(async({sheet,numbers,notices,dom,errors})=>{
-  const calls=[];numbers.speed.value="";numbers.speed.scrollIntoView=options=>calls.push(["field",options]);notices.speed.scrollIntoView=options=>calls.push(["notice",options]);await sheet._command("speed");assert.deepEqual(calls,[["field",{block:"nearest"}],["notice",{block:"nearest"}],["field",{block:"nearest"}]]);assert.equal(dom.activeElement,numbers.speed);assert.deepEqual(errors,[]);
-}));
-test("a local explanation scroll failure keeps notification fallback",()=>withSpeedInputs(async({sheet,numbers,notices,errors})=>{
-  numbers.speed.value="";notices.speed.scrollIntoView=()=>{throw new Error("Original notice scroll failure");};await sheet._command("speed");assert.deepEqual(errors,[sheet._lastActionRequest.error]);
+test("a local explanation scroll failure keeps notification fallback",()=>withHazardInputs(async({sheet,numbers,notices,errors})=>{
+  numbers.difficulty.value="";notices.difficulty.scrollIntoView=()=>{throw new Error("Original notice scroll failure");};await sheet._command("hazard");assert.deepEqual(errors,[sheet._lastActionRequest.error]);
 }));
 for(const key of ["grenadeX","grenadeY","grenadeModifier","grenadeDelay"])for(const failure of ["blank","incomplete","native-invalid"]){
   if(key==="grenadeModifier"&&failure==="blank")continue;
@@ -1561,7 +1437,7 @@ test("a fire button sends the missed-shot choice only when its box is ticked",()
   assert.deepEqual(sent.map(payload=>payload.carryMiss),[true,undefined,undefined]);assert.equal("carryMiss" in sent[1],false);
 });
 
-test("an open sheet offers the choice at equal speeds once a better rival's driver is knocked out",async()=>{
+test("an open sheet says it may choose at equal speeds once a better rival's driver is knocked out",async()=>{
   const previous={Hooks:globalThis.Hooks,settings:game.settings,user:game.user,actors:game.actors,fromUuidSync:foundry.utils.fromUuidSync};
   let update;globalThis.Hooks={on:(event,callback)=>{if(event==="updateActor")update=callback;return 1;},off:()=>{}};
   const people=[],cars=[["Top",6],["Middle",4],["Low",2]].map(([name,total])=>{
@@ -1573,12 +1449,12 @@ test("an open sheet offers the choice at equal speeds once a better rival's driv
   game.settings={get:(scope,key)=>key==="encounter"?state:{}};game.user={isGM:true};game.actors={get:id=>people.find(person=>person.id===id)};
   foundry.utils.fromUuidSync=uuid=>cars.find(car=>car.uuid===uuid);
   try{
-    const hold={hidden:true},panel={querySelector:selector=>selector==="[data-phase-hold]"?hold:null},sheet=new BallisticActorSheet();
+    const own={textContent:"",hidden:false},panel={querySelector:selector=>selector==="[data-phase-own]"?own:null},sheet=new BallisticActorSheet();
     sheet.id="sheet";sheet.document=cars[1];sheet.element={querySelector:selector=>selector==="[data-phase-status]"?panel:null};
-    assert.equal(sheet._phaseStatusView().hold,false,"it waits for Top");sheet._bindPhaseStatus();
+    own.textContent=sheet._phaseStatusView().own;assert.match(own.textContent,/after Top\.$/,"it waits for Top");sheet._bindPhaseStatus();
     people[0].system.health.value=1;
-    update(bystander);await Promise.resolve();assert.equal(hold.hidden,true,"someone outside the fight changes nothing");
-    update(people[0]);await Promise.resolve();assert.equal(hold.hidden,false);
+    update(bystander);await Promise.resolve();assert.match(own.textContent,/after Top\.$/,"someone outside the fight changes nothing");
+    update(people[0]);await Promise.resolve();assert.match(own.textContent,/moves now or lets them go first\.$/);
   }finally{globalThis.Hooks=previous.Hooks;game.settings=previous.settings;game.user=previous.user;game.actors=previous.actors;foundry.utils.fromUuidSync=previous.fromUuidSync;}
 });
 

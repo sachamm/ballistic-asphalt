@@ -26,7 +26,8 @@ saved-data and vault boundaries.
 2. Open Game Settings → Configure Settings → Ballistic Asphalt → Create practice
    scene. The menu adds two original cars, two drivers and an empty arena.
 3. Open the **Tactical Bar** and select **Start scene encounter**. Open the bar
-   with its car button in the scene controls or with Alt+T. It opens for everyone when an encounter
+   with its car button in the scene controls, with Alt+T, or with **Open the
+   Tactical Bar** on a vehicle sheet. It opens for everyone when an encounter
    starts, unless a player turned that off. The rest of the encounter is played
    from the bar: it follows the counter you select. An active GM resolves shared gameplay
    commands. All participating vehicles need a driver.

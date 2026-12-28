@@ -105,10 +105,10 @@ try{
   // Native keys on a disclosure and a button, once: Enter and Space toggle a summary; Enter and Space click a button.
   await open("vehicle in an encounter (GM)",{theme:"dark",view:VIEWS["1280 × 720 at 100%"],details:false});
   const keys=await (async()=>{
-    await browser.evaluate(`(()=>{window.baClicks=0;const summary=document.querySelector("details:not([open]) > summary");summary.focus();const button=document.querySelector('button[data-action="preview"]');button.addEventListener("click",event=>{event.preventDefault();window.baClicks++;});return true;})()`);
+    await browser.evaluate(`(()=>{window.baClicks=0;const summary=document.querySelector("details:not([open]) > summary");summary.focus();const button=document.querySelector('button[data-action="openTacticalBar"]');button.addEventListener("click",event=>{event.preventDefault();window.baClicks++;});return true;})()`);
     const read=()=>browser.evaluate("document.activeElement.parentElement.open");
     const states=[await read()];await browser.key("Enter");states.push(await read());await browser.key(" ");states.push(await read());
-    await browser.evaluate(`document.querySelector('button[data-action="preview"]').focus();true`);
+    await browser.evaluate(`document.querySelector('button[data-action="openTacticalBar"]').focus();true`);
     await browser.key("Enter");await browser.key(" ");
     return {summary:states,buttonClicks:await browser.evaluate("window.baClicks")};
   })();

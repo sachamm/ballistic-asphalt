@@ -47,7 +47,7 @@ test("a bootlegger is explained phase by phase with the service's own refusals u
 const specialCases=[
   ["destroyed vehicle",f=>{thisPhase(f.car,{special:{kind:"tStop",notBefore:0}});f.car.system.destroyed=true;},/^$/],
   ["nothing pending",()=>{},/^$/],
-  ["pending crash",f=>thisPhase(f.car,{special:{kind:"tStop",notBefore:0},crash:dueSkid()}),/^Use Resolve next crash movement; resolving a crash ends the special maneuver\.$/],
+  ["pending crash",f=>thisPhase(f.car,{special:{kind:"tStop",notBefore:0},crash:dueSkid()}),/^Use Resolve forced state in the Tactical Bar; resolving a crash ends the special maneuver\.$/],
   ["continued this phase",f=>thisPhase(f.car,{special:{kind:"tStop",notBefore:phaseStamp(saved)+1}}),/at most once per phase/],
   ["phase movement used",f=>thisPhase(f.car,{special:{kind:"tStop",notBefore:0},spent:1}),/movement chart/],
 ];
@@ -115,45 +115,39 @@ test("no remedy predicts a later phase, turn or speed",async()=>{
   const states=[...specialCases,...crashCases].map(([,prepare])=>prepare);
   for(const prepare of states){
     resetGameplay();const f=await encounterFixture();await prepare(f);
-    const view=maneuverCommandContext({sheetId:"s",vehicle:f.car.system,vehicleUuid:f.car.uuid,state:saved,gm:true});
     for(const explained of [specialContinuationBlocker(input(f.car)),crashResolutionBlocker(input(f.car)),waiveMovementBlocker(input(f.car))])if(explained)assert.doesNotMatch(explained.remedy,PREDICTION,explained.remedy);
-    for(const {unavailable} of Object.values(view))assert.equal(typeof unavailable,"string");
   }
 });
 
 test("the explanations read records without changing them",async()=>{
   const f=await encounterFixture();thisPhase(f.car,{special:{kind:"tStop",notBefore:phaseStamp(saved)+1},crash:dueSkid(),skidPhase:phaseKey(saved)});
   const before=structuredClone({car:f.car.system,state:saved});
-  maneuverCommandContext({sheetId:"s",vehicle:f.car.system,vehicleUuid:f.car.uuid,state:saved,gm:true});
+  maneuverCommandContext({sheetId:"s",vehicle:f.car.system,vehicleUuid:f.car.uuid,state:saved});
   for(const explain of [specialContinuationBlocker,crashResolutionBlocker,waiveMovementBlocker])explain(input(f.car));
   assert.deepEqual({car:f.car.system,state:saved},before);
 });
 
 test("sheet context gives sheet-unique description ids only for unavailable controls",async()=>{
-  const f=await encounterFixture(),view=(sheetId="sheet",state=saved,gm=true)=>maneuverCommandContext({sheetId,vehicle:f.car.system,vehicleUuid:f.car.uuid,state,gm});
-  const blank={unavailable:"",helpId:""},empty={continueSpecial:blank,crash:blank,waive:blank};
+  const f=await encounterFixture(),view=(sheetId="sheet",state=saved)=>maneuverCommandContext({sheetId,vehicle:f.car.system,vehicleUuid:f.car.uuid,state});
+  const blank={unavailable:"",helpId:""},empty={continueSpecial:blank,hazard:blank};
   thisPhase(f.car,{special:{kind:"tStop",notBefore:0},crash:dueSkid()});
   const pending=view();
-  assert.deepEqual(pending.crash,blank,"a due crash needs no explanation");assert.deepEqual(pending.waive,blank);
-  assert.equal(pending.continueSpecial.unavailable,"Resolve the pending crash instead. Use Resolve next crash movement; resolving a crash ends the special maneuver.");
+  assert.equal(pending.continueSpecial.unavailable,"Resolve the pending crash instead. Use Resolve forced state in the Tactical Bar; resolving a crash ends the special maneuver.");
   assert.equal(pending.continueSpecial.helpId,"sheet-continueSpecial-unavailable");assert.notEqual(view("other").continueSpecial.helpId,pending.continueSpecial.helpId);
-  f.car.system.turnState.skidPhase=phaseKey(saved);
-  assert.deepEqual(view().crash,{unavailable:"A vehicle may skid only once per phase. This vehicle has already skidded this phase.",helpId:"sheet-crash-unavailable"});
-  assert.deepEqual(view("sheet",saved,false).waive,{unavailable:"Only the GM can perform this action.",helpId:"sheet-waive-unavailable"});
   f.car.system.destroyed=true;const wreck=view();
-  for(const key of ["continueSpecial","crash","waive"])assert.equal(wreck[key].unavailable,"This vehicle is destroyed.");
+  for(const key of ["continueSpecial","hazard"])assert.equal(wreck[key].unavailable,"This vehicle is destroyed.");
   assert.deepEqual(view("sheet",{...saved,active:false}),empty,"no commands between encounters");
   assert.deepEqual(view("sheet",{...saved,participants:[]}),empty,"no commands for a non-participant");
-  f.car.system.destroyed=false;f.car.system.turnState.skidPhase="";f.car.system.speed=7;assert.deepEqual(view(),empty,"malformed records are left to the service");
+  f.car.system.destroyed=false;f.car.system.turnState.crash=null;f.car.system.speed=7;assert.deepEqual(view(),empty,"malformed records are left to the service");
 });
 
 test("the record sheet links each unavailable pending-movement control to its visible explanation",()=>{
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  for(const [key,text,data] of [["continueSpecial","Continue special maneuver unavailable now","continue-special"],["crash","Resolve next crash movement unavailable now","crash"],["waive","Waive remaining movement unavailable now","waive"]])
+  for(const [key,text,data] of [["continueSpecial","Continue special maneuver unavailable now","continue-special"]])
     assert.match(template,new RegExp(`\\{\\{#if maneuverCommandHelp\\.${key}\\.unavailable\\}\\}<p id="\\{\\{maneuverCommandHelp\\.${key}\\.helpId\\}\\}" class="ba-action-unavailable" data-${data}-unavailable>${text}: \\{\\{maneuverCommandHelp\\.${key}\\.unavailable\\}\\}</p>\\{\\{/if\\}\\}`));
-  for(const [action,key,label] of [["continueSpecial","continueSpecial","Continue special maneuver"],["crash","crash","Resolve next crash movement"],["skip","waive","Waive remaining movement"]])
+  for(const [action,key,label] of [["continueSpecial","continueSpecial","Continue special maneuver"]])
     assert.match(template,new RegExp(`data-action="${action}"\\{\\{#if maneuverCommandHelp\\.${key}\\.unavailable\\}\\} aria-describedby="\\{\\{maneuverCommandHelp\\.${key}\\.helpId\\}\\}"\\{\\{/if\\}\\}>${label}</button>`));
   assert.doesNotMatch(template,/\{\{\{maneuverCommandHelp/,"explanations stay escaped");
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
-  assert.match(sheet,/maneuverCommandHelp:vehicle&&this\._rulesSupported!==false\?maneuverCommandContext\(\{sheetId:this\.id,vehicle:document\.system,vehicleUuid:document\.uuid,state,gm:game\.user\.isGM\}\):null,/);
+  assert.match(sheet,/maneuverCommandHelp:vehicle&&this\._rulesSupported!==false\?maneuverCommandContext\(\{sheetId:this\.id,vehicle:document\.system,vehicleUuid:document\.uuid,state\}\):null,/);
 });

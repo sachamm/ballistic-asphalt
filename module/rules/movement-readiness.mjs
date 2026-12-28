@@ -30,7 +30,7 @@ export const movementPhaseKey=state=>`${state.id}:${state.turn}:${state.phase}`;
 
 const blocker=(reason,remedy="")=>({reason,remedy});
 const SPECIAL_REMEDY="Use Continue special maneuver on each phase with movement until it ends.";
-const CRASH_REMEDY="Use Resolve next crash movement first.";
+const CRASH_REMEDY="Use Resolve forced state in the Tactical Bar first.";
 // Maneuver explanations are shown only while straight movement is admitted.
 const STRAIGHT_REMEDY="Straight movement is still allowed this phase.";
 
