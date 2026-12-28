@@ -144,7 +144,7 @@ test("weapon fire omits derived facts and facing, preserves edits until map reva
   equal(f.calls.length,0);equal(f.ui.overrideLedger.hasOverrides,true);
   await f.click("barOverrideKeep");
   await f.click("barFireWeapon",{weaponId:"w"});
-  deepEqual(f.calls,[["attack","Actor.v",{itemId:"w",person:"d",targetType:"body",targetUuid:target,tokenUuid:source,
+  deepEqual(f.calls,[["attack","Actor.v",{itemId:"w",person:"d",single:true,targetType:"body",targetUuid:target,tokenUuid:source,
     phase,modifier:-1,overrideProvenance:[{field:"modifier",mapValue:2,usedValue:-1,reason:"smoke"}]}]]);
 });
 test("promote, review and fire a split pod with a map-derived primary facing",async()=>{
@@ -417,4 +417,24 @@ test("drops use the source counter without a target or leftover aim fields",asyn
   f.ui.fireDraft={targetType:"ground",groundX:99,groundY:42};
   await f.click("barFireWeapon",{weaponId:"oil"});
   deepEqual(f.calls,[["attack","Actor.v",{itemId:"oil",person:"d",tokenUuid:source,phase}]]);
+});
+
+test("confirmed ground aim replaces the salvo primary body target",async()=>{
+  const f=stopped(fixture());
+  f.input.weapons[0].isSalvoCapable=true;
+  f.ui.pointPicker=new KeyboardPointPicker({mode:"ground",x:1.125,y:2.125});
+  await f.click("barPointConfirm");
+  await f.click("barFireWeapon",{weaponId:"w"});
+  deepEqual(f.calls,[["attack","Actor.v",{itemId:"w",person:"d",single:true,salvo:1,
+    targetType:"ground",groundX:1.125,groundY:2.125,tokenUuid:source,phase}]]);
+});
+
+test("laser toggle retains eligibility and fires the explicit guidance link",async()=>{
+  const f=stopped(fixture({salvo:{validationOptions:{hasTunedLinkedGuidingLaser:true},
+    guidance:{linkId:"link",laserId:"laser"}}}));
+  f.input.weapons[0].isSalvoCapable=true;
+  await f.click("barSalvoToggleLaser");
+  await f.click("barFireWeapon",{weaponId:"w"});
+  deepEqual(f.calls,[["attack","Actor.v",{itemId:"link",aimedWeaponId:"laser",person:"d",salvo:1,
+    targetType:"body",targetUuid:target,tokenUuid:source,phase}]]);
 });

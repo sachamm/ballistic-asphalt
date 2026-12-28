@@ -101,7 +101,7 @@ function firePayload({ui,input,context},weapon) {
       check(linkId&&laserId,"Choose an eligible guiding laser and link.");
       Object.assign(payload,{itemId:linkId,aimedWeaponId:laserId});
     } else payload.single=true;
-  }
+  } else if(!personal)payload.single=true;
   // Omission lets gameplay compute facing from the live counters, including after promotion.
   if(draft.side&&draft.side!=="auto")payload.side=draft.side;
   if(payload.targetType==="ground") {
@@ -246,7 +246,7 @@ async function salvoAction({action,target,ui,input,context,deps}) {
     }
     case "barSalvoToggleLaser":
       check(fire.salvo.laserGuidanceEnabled);
-      ui.salvo={laserGuided:!fire.salvo.laserGuided};break;
+      ui.salvo={...input.salvo,laserGuided:!fire.salvo.laserGuided};break;
     case "barSalvoMoveUp": result=composer.moveSecondaryUp(groupId);break;
     case "barSalvoMoveDown": result=composer.moveSecondaryDown(groupId);break;
     case "barSalvoRemoveGroup":
@@ -290,7 +290,10 @@ async function pointAction({ui,input,target,action,event,deps}) {
     case "barPointConfirm": {
       const p=picker.toPayload();
       if(["jump","exit"].includes(p.mode))ui.exitDraft={side:p.side,exitSquareX:p.exitX,exitSquareY:p.exitY};
-      else if(p.mode==="ground")ui.fireDraft={...ui.fireDraft,targetType:"ground",groundX:p.x,groundY:p.y};
+      else if(p.mode==="ground") {
+        ui.fireDraft={...ui.fireDraft,targetType:"ground",groundX:p.x,groundY:p.y};
+        if(ui.salvoComposer&&!ui.salvoComposer.needsAimReview)ui.salvoComposer.setPrimaryAim({targetType:"ground",tire:null});
+      }
       else ui.pointDraft=p;
       const prefix={jump:"exitSquare",exit:"exitSquare",ground:"ground"}[p.mode];
       if(prefix)for(const axis of ["X","Y"])ui.invalidFields?.delete(prefix+axis);
