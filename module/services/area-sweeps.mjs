@@ -11,7 +11,7 @@ import {turretGunnerBonus,turretGunnerRefusal,isTurretMount,turretBlockedEnd,tur
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {radarDown} from "./radar-jammer.mjs";
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
-import {attackModifiers,attackResult,spendShot,counterTargetSpeed,beamThroughCloud,cloudSteps,trainingRound} from "../rules/combat.mjs";
+import {attackModifiers,attackResult,spendShot,counterTargetSpeed,beamThroughCloud,trainingRound} from "../rules/combat.mjs";
 import {explosiveRound} from "../rules/explosive-rounds.mjs";
 // A sweep with explosive rounds has one burst over the whole swept area (Compendium 1990 p. 80). That burst is not built.
 const sweepBurstNote=data=>explosiveRound(data)?" Explosive rounds: the single burst over the swept area is not worked out here; the GM applies it.":"";
@@ -22,7 +22,7 @@ import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {pedestrianSpeed} from "../rules/pedestrians.mjs";
 import {pedestrianPosture} from "./terrain-regions.mjs";
-import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
+import {cloudLineDistance,cloudLinePenalty,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes,sceneHotSmokeVolumes} from "./cloud-lines.mjs";
 import {hotSmokeBlocksIr} from "../rules/sand-and-hot-smoke.mjs";
 import {climbRange,lowestPoint} from "./climb-height.mjs";
@@ -43,7 +43,6 @@ import {recordCrewAction,saveVehicle} from "./linked-deployments.mjs";
 import {amendError,failureText} from "./gm-notice.mjs";
 import {makesFlameSmoke} from "../rules/flame-smoke.mjs";
 import {isHeavyRotary,heavyRotaryFireHazard} from "../rules/heavy-rotary.mjs";
-import {cloudLinePenalty} from "../rules/cloud-lines.mjs";
 import {activeRuleset} from "./ruleset.mjs";
 
 // The sweep's expenditure as ordinary fire saves it (#35): the weapon's ammunition and stamp and the vehicle's power in one vehicle update,
@@ -170,7 +169,8 @@ export async function areaSweep(actor, payload, state, user, {
     const second = tokenPose(target).pose;
     const height3d = lowestPoint(target) + targetHeight({pedestrian: true});
     // Any part of the target's counter will do: its middle first.
-    const {range, distance, over, obscured, hotObscured} = chooseLine(counterParts(tokenPose(target)), spot => {
+    const start = {...first, ...muzzle, z: firerHeight};
+    const {range, distance, over, obscured, hotObscured, end} = chooseLine(counterParts(tokenPose(target)), spot => {
       // Arc and range go by the spot itself; the line ends a hair inside the counter.
       const impact = justInside(spot, second), range = lineLength(muzzle, spot), distance = climbRange(source, target, range);
       if(data.sponson&&Math.abs(height3d-firerHeight)>15*range+1e-8)throw outOfArc("A side or rear turret is limited to 45 degrees vertically.");
@@ -188,12 +188,13 @@ export async function areaSweep(actor, payload, state, user, {
       // The sweep's own targets stand together and don't shield one another.
       // A turret weapon may fire over a vehicle shorter than itself and its target, at -2 (Catalog From Hell p. 154).
       const {over} = requireOpenLine({source, target, ray, range: lineLength(muzzle, impact), state, poseOf: tokenPose, except: sweepIds, turret: isTurretMount(data.mount)});
-      const obscured = cloudLineDistance({...first, ...muzzle, z: firerHeight}, {...second, ...impact, z: height3d}, clouds);
-      const hotObscured = cloudLineDistance({...first, ...muzzle, z: firerHeight}, {...second, ...impact, z: height3d}, hotClouds);
+      const end = {...second, ...impact, z: height3d};
+      const obscured = cloudLineDistance(start, end, clouds);
+      const hotObscured = cloudLineDistance(start, end, hotClouds);
       if (energy && beamThroughCloud({distance: obscured, infrared: data.infrared, hotSmokeDistance: hotObscured}).blocked) {
         throw new Error(hotSmokeBlocksIr(hotObscured) && data.infrared ? "Hot smoke blocks this infrared laser." : "A smoke, paint or gas cloud blocks this laser.");
       }
-      return {range, distance, over, obscured, hotObscured, worse: over ? 1 : 0};
+      return {range, distance, over, obscured, hotObscured, end, worse: over ? 1 : 0};
     });
     // Classic pp. 37, 58: as for a single target.
     const height = shotHeightModifier(source, target, {range, mount: data.mount, items: actor.items.contents});
@@ -205,7 +206,8 @@ export async function areaSweep(actor, payload, state, user, {
       y: second.y,
       ownerId: ownerKey(target.actor),
       posture,
-      second, counter: tokenPose(target),
+      cloudPenalty: cloudLinePenalty(start, end, clouds, {ruleset}),
+      counter: tokenPose(target),
       range: distance,
       obscured,
       hotObscured,
@@ -244,7 +246,7 @@ export async function areaSweep(actor, payload, state, user, {
       hazard: hazardInPhase(local),
       sustained: 0,
       target: "pedestrian",
-      visibility: sightPenalty(gunner.system, lit.blinded) + lit.night + vision.paint + cloudLinePenalty({...first, ...muzzle, z: firerHeight}, {...entry.second, z: lowestPoint(foundry.utils.fromUuidSync(entry.id)) + targetHeight({pedestrian: true})}, clouds, {ruleset}),
+      visibility: sightPenalty(gunner.system, lit.blinded) + lit.night + vision.paint + entry.cloudPenalty,
       other: extraMod+seaStateFireModifier(actor,state)+guidanceModifier(actor.system) + entry.posture.modifier + (local.firePenalty ?? 0) + airborneFireModifier(local) + paintPenalty(local, state.turn) + spikePenalty,
       ruleset
     });

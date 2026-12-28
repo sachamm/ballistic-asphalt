@@ -11,6 +11,27 @@ import {scene, driver, vehicle, token, command, roadDrawing, resetGameplay} from
 
 beforeEach(() => resetGameplay());
 
+for (const ruleset of ["classic-2014", "deluxe-1985"]) for (const maxRange of [2.3, 3])
+test(`${ruleset} sweep checks smoke on the selected line at range ${maxRange}`, async () => {
+  resetGameplay({ruleset});
+  canvas.scene = scene;
+  const pilot = driver("Pilot"), car = vehicle("Car", pilot), first = driver("First"), next = driver("Next");
+  for (const p of [first, next]) p.system.pedestrian = {pace: "stationary"};
+  game.actors.push(pilot, car, first, next);
+  token(car, 0, 500, 0);
+  const targets = [token(first, 0, 250, 0), token(next, 50, 275, 0)];
+  for (const target of targets) Object.assign(target, {width: 0.25, height: 0.25});
+  const [gun] = await car.createEmbeddedDocuments("Item", [structuredClone(PRESETS.gun)]);
+  gun.system.maxRange = maxRange;
+  await command("start");
+  // Smoke covers the first center (2.38 inches away), beyond its reachable near edge.
+  roadDrawing({x: 8, y: 258, rotation: 0, shape: {width: 10, height: 10},
+    flags: {"ballistic-asphalt": {hazard: {kind: "smoke", created: 1, checked: []}}}});
+  // A roll of six just hits in clear air with both stationary bonuses and the pedestrian penalty.
+  const report = await command("areaSweep", car, {itemId: gun.id, targetUuids: targets.map(t => t.uuid), modifier: 2});
+  assert.match(report, maxRange < 2.38 ? /2\/2 hits/ : /1\/2 hits/);
+});
+
 test("area-effect eligibility, damage halving/flamethrower exception, cluster span and contiguous casualty selection follow Classic p. 28", () => {
   assert.equal(AREA_SWEEP_MAX_SPAN, 1);
   assert.equal(MINE_BURST_RADIUS, 1);
