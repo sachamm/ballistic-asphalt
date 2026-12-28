@@ -1,4 +1,34 @@
-# Legacy rules admission contract
+# Ruleset selection and legacy admission
+
+## Choosing an edition
+
+The world setting `ballistic-asphalt.ruleset` selects the mechanics used for
+construction and new encounters. Both editions use a one-second turn.
+
+| World value | Edition | Phases per turn | Vehicle ignition |
+| --- | --- | ---: | --- |
+| `deluxe-1985` (default) | Original (Deluxe 1985) | 10 | Flat check by default, optional cumulative table |
+| `classic-2014` | Classic (2014) | 5 | Cumulative procedure |
+
+An unset world starts with Deluxe. The hidden `rulesetConfigured` flag starts
+false and records an explicit selection. It does not select the edition.
+`deluxeFireTable` starts false and is exposed for Deluxe only. It is read at
+turn end and has its own setting, outside the encounter snapshot. Choose it
+before play to keep the procedure consistent throughout the encounter.
+
+End the encounter before changing editions. During play the setting hooks
+reject creation of the ruleset setting, a change of edition or an invalid
+selection. Deletion is checked as a return to the default, so it cannot
+switch an active Classic encounter to Deluxe. A same-edition update can pass
+the hook. The explicit `applyWorldRuleset` helper rejects any active encounter.
+These guards cover the edition key alone.
+
+The selected edition supplies the base publication. Allowing extra books
+expands the catalogue without changing the clock. Changing editions does
+not convert installed equipment or certify a design. Check the design and
+its sources again before using it under the new rules.
+
+## Saved records
 
 The existing alpha preserves a mix of partially implemented mechanics and explicit
 numeric-completion rulings. It is not a certified Classic profile. Additive
@@ -14,7 +44,7 @@ numeric-completion rulings. It is not a certified Classic profile. Additive
 
 The separate [Classic source manifest](classic-source-manifest.json) is a source
 audit candidate only. Its authenticated errata identifiers and checked locators
-do not make `classic-2014` available for runtime admission or convert legacy data.
+do not authorize `classic-2014` as a document `profileId` or convert legacy data.
 
 Missing historical metadata is admitted only as this unverified legacy state.
 Native model initialization adds the metadata without recalculating armor, health,
@@ -34,12 +64,14 @@ Unknown schema, profile,
 equipment or metadata fields reject before gameplay writes. A claimed certified
 status also rejects. No conversion into `classic-2014` is exposed yet.
 
-New encounters persist this context with empty optional-rule selections and
-`informationMode: public`. The context is saved independently of future preset
-changes. Unsupported/private encounter contexts reject. Older active alpha
-encounters without metadata retain their implicit legacy interpretation; restarting
-creates the explicit context. There is no automatic replay or conversion of pending
-work under newer semantics.
+New encounters save the world selection in `state.rules.ruleset` alongside
+the legacy context, empty `options` and `informationMode: public`. A stored
+edition takes precedence in `activeRuleset`. Unknown nonempty identifiers
+reject, as do private encounter contexts. For older encounters without an
+edition, the service falls back to the world, while standalone
+`validateEncounterRules` defaults the missing edition to Deluxe. Missing
+metadata cannot identify the original clock. Review pending work with the
+GM before restarting. No phase stamps are automatically converted or replayed.
 
 New chat requests carry command version 1; unsupported versions reject before
 gameplay. Historical versionless alpha requests retain their legacy admission.

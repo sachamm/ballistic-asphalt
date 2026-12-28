@@ -3773,11 +3773,60 @@ been copied into the scaffold. No rulebook files belong in this repository.
 
 ## Edition decisions
 
-The first profile uses **Car Wars Classic, 2014**, the publisher's 64-page PDF:
+The original Classic baseline uses **Car Wars Classic, 2014**, the publisher's 64-page PDF:
 https://www.sjgames.com/car-wars/games/classic/img/car-wars-classic-rules.pdf
 
 Printed page numbers match PDF page numbers. The reference is kept outside Git.
-Pocket Box and Deluxe procedures are not silently mixed into this profile.
+The [world edition](rules-profiles.md) now defaults to Original (Deluxe 1985).
+Earlier Classic entries describe their own baseline. The [Deluxe comparison](reconciliation/deluxe-1985.md)
+identifies differences and remaining limits through #901. Neither choice certifies legacy data.
+
+### Deluxe backend decisions (#827, #903)
+
+References below use printed pages of the 1985 Deluxe Edition rulebook
+(`car-wars-book` in the external library). Add two for the scan page.
+
+- **Clock and speed** (p. 8, compare Classic p. 7). Both clocks measure a second.
+  Deluxe permits a speed decision in phase 1 before movement. For an ordinary
+  5 mph increment between multiples of ten, the player can choose an eligible
+  fractional move. The planner forces it at the last opportunity. Above 100 mph
+  this means shortening an eligible double move. The choice of world default
+  and the save format are project decisions.
+- **Crash consequences** (p. 11). The three-asterisk result bars further
+  automatic fire for the turn. This is distinct from the numerical penalties
+  for aimed fire. The backend carries the restriction into automatic shot checks.
+- **Vehicle ignition** (p. 19). Deluxe normally checks qualifying thermal damage
+  accumulated during the current turn on one die. The optional `deluxeFireTable`
+  uses cumulative modifiers and a two-dice check instead. Damaged components
+  can still trigger ignition. The switch does not select a different procedure
+  for Classic or enable a building-fire variant.
+
+### Structural impacts with LAW and VLAW (#889, #903)
+
+Deluxe p. 25, notes i and j, gives each weapon a pedestrian burst within
+two inches. The LAW uses one die and the VLAW half a die. The service rounds
+the latter up. The direct hit has its own damage roll. Page 17 distinguishes
+the object struck from bystanders and shields people behind intact cover.
+Page 22 treats a shot intercepted after a miss as an impact and discusses
+openings separately.
+
+**Reading.** A wall can stop the projectile and still leave a pedestrian on
+the near side exposed. The wall takes direct damage only. The exclusion of
+walls from secondary damage on p. 17 does not cancel the pedestrian burst.
+Apply the same reading when a missed shot actually strikes a wall. A miss
+that leaves the map supplies no impact point. The cited passages do not
+settle whether a breach created by this very shot removes cover for its
+own burst. Leave that ordering to the GM pending a ruling.
+
+**Implementation gap.** In `module/services/personal-combat.mjs` the Deluxe
+burst branch handles hits on people and vehicles but excludes direct object
+targets. The separate miss path calls `resolveMiss` with a generic radius.
+The stock `lightAntiTank` and `compactAntiTank` presets supply no generic
+burst flag, so `burstSpecification` returns zero there. Neither path supplies
+the expected pedestrian burst at the wall. The grenade obstacle check does
+not verify these weapons. Check both paths with exposed and shielded bystanders,
+including a VLAW odd roll, before claiming coverage. This is a project
+interpretation and a backend gap, without a verified publisher correction.
 
 ## Implementation references
 
@@ -6196,7 +6245,7 @@ payload adoption remain unimplemented; this does not certify a Classic profile.
 
 ### Original (Deluxe 1985) personal effects and 10-phase timing (issue #852)
 
-**Source:** Deluxe Car Wars (1985), Guidebook 1, pp. 25–26 (grenades, concussion, stun, and personal effect timing) and the 10-phase turn clock (`10` phases per second versus Classic's `5` phases per second).
+**Source:** Deluxe Edition (1985), printed pp. 8 (clock), 21 (grenade timers), 24 (rooftop movement) and 25 (personal effects). Compare Classic (2014), p. 7.
 
 - **Concussion and stun (`module/rules/personal-effects.mjs`, `module/rules/deluxe/combat.mjs`):** Intact vehicle armor grants a `+3` cover bonus on concussion rolls (`DELUXE_CONCUSSION_INTACT_ARMOR_BONUS = 3`) rather than Classic's immunity; breached armor grants no automatic bonus beyond any supplied cover bonus. Stunned characters retain access to controls (`controlsAvailable: true`), taking `-3` to-hit and `-2` pedestrian movement squares / `-5 mph` (`DELUXE_STUNNED_PENALTIES`) rather than Classic's controls-disabled stun. Concussion unconscious and stun intervals (`600 s` unconscious on `<= 2`; `60 s` unconscious and `180 s` stunned on `3`; `10 s` unconscious and `130 s` stunned on `4`; `30 s` stunned on `5`; `10 s` stunned on `6`) and flash, irritant, reload, and deployment clocks scale at `10` phases per second via `phasesPerTurn(ruleset)`.
 - **Grenades and 10-phase timed modules (`module/rules/grenades.mjs`, `module/rules/moving-boarding.mjs`, `module/rules/airborne.mjs`, and timed rule helpers):** Thrown grenade flight and timer setting scale to `10` phases (`1` second), and timer delays accept `0..5` seconds (allowing `0`-second detonation at the end of the current turn, phase `10`). Timed rule helpers replace hardcoded 5-phase constants with `phasesPerTurn(ruleset)` (`5` under `classic-2014`, `10` under `deluxe-1985`) to preserve real-time durations in seconds, and Deluxe rooftop movement maps `1`, `2`, and `3` squares per turn to phases `[10]`, `[5, 10]`, and `[3, 6, 9]`.
@@ -13179,7 +13228,14 @@ Source: Compendium, second edition (1990), pp. 77 and 90. Each number was read f
 
 ### Original (Deluxe 1985) guided missiles (issue #852)
 
-**Source:** Deluxe Car Wars (1985), Guidebook 1, pp. 29–30 and 32 (weapon tables and guided-missile rules).
+**Source:** Deluxe Edition (1985), printed p. 15, weapon entries and notes c and d (guidance, arming and travel), and p. 17 (targeting missiles in flight).
+
+**Open discrepancy (#903).** Note c penalizes radar guidance at short range.
+For example, a 16-inch launch falls two full four-inch steps short of 24 inches,
+for a modifier of −2. In Deluxe, `closePenalty(16, {ruleset: "deluxe-1985"})`
+returns zero and `missileModifiers` clears the close-range term even for radar.
+Note d supports zero for wire guidance. Keep the two cases separate when
+reviewing the implementation.
 
 - **Radar-guided missile (RGM):** Reloadable 2-shot launcher (`$5,000`, `200 lb`, `2 spaces`, `1 DP`), with reload rounds at `$1,000` and `100 lb` per shot. On arrival, the attack ignores visibility penalties and takes no firer gunnery or computer bonuses.
 - **Wire-guided missile (WGM):** Reloadable 2-shot launcher (`$2,500`, `200 lb`, `2 spaces`, `2 DP`), with reload rounds at `$400` and `15 lb` per shot. The firing vehicle must remain stationary (`0 mph`) at launch and throughout guided flight. The warhead requires `12"` of flight distance to arm (shorter impacts are duds), and the attack takes `0` range and close-range penalties while retaining visibility modifiers and the firer's guidance bonus.
@@ -17199,8 +17255,9 @@ and works only while the world allows Deluxe (1985). The rules are in `module/ru
 - A radar coat and a wind shell are passed by. They are not harmed. A hit aimed at a pod passes only the pod's armor, so a
   coat on the side behind it still counts.
 - "Half damage" is rounded down, as elsewhere.
-- Buildings, walls and other objects are struck as usual. A shot at someone behind a window can be critical if any of
-  its damage gets through to them.
+- In Deluxe, `structuralCriticalDamage` doubles a flagged critical for a building or lamppost (p. 18).
+  Other object kinds and Classic structural damage pass through unchanged. A shot at someone behind a
+  window can be critical if damage reaches them. This is separate from burst exposure.
 
 **Left as before.** These have no critical hits: area sweeps, bombs, gyroslugger rounds, a personal guided missile once
 it is in flight, melee, and shots at the ground. A part with armor of its own that has its own damage rules (a cargo

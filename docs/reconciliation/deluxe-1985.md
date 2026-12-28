@@ -8,7 +8,37 @@ Setup (p. 7) and the scenarios (pp. 53–57) were read as extracted text. Printe
 Sample vehicles were not recalculated. The short starter rules (pp. 3–6) are a cut-down version of the same game and were
 not compared.
 
-This was the whole game in 1985. The Compendium replaced it, so its numbers belong only to a profile of the 1985 rules.
+## What the backend selects
+
+The comparison below records differences between books. A matching entry
+alone gives no evidence that every service uses it. For #827 through #901,
+the [world ruleset](../rules-profiles.md) selects Original (Deluxe 1985) by
+default or Classic (2014) explicitly. The publication list separately controls
+access to equipment. Enabling Deluxe equipment in Classic keeps five phases.
+
+| Area | Implemented boundary |
+| --- | --- |
+| Movement and control | The ten-phase planner handles braking, maneuver eligibility and the fractional move. Speed changes close when movement begins in phase 1. Control and crash results use the Deluxe rules, including the automatic-fire restriction on p. 11. |
+| Combat and time | Target modifiers, guided missiles, personal effects and vehicle ignition have edition-specific paths. Turn-end work falls on phase 10 or 5. For example, the two-second tripod reload on p. 25 spans 20 Deluxe phases. Phase advance dispatches completion of a due tripod reload. |
+| Construction and campaign | Light and heavy construction, armor repairs and character advancement have Deluxe calculations. The family filter includes cars, cycles and trikes, adds trucks, buses, trailers, tractors, semis and helicopters for Deluxe, and requires the Compendium for racing, dragster, boat, watercraft and hovercraft families. Stock and practice choices still undergo source and design checks. |
+
+### Open questions and acceptance
+
+- The [structural burst investigation](../rules-sources.md#structural-impacts-with-law-and-vlaw-889-903)
+  finds missing LAW/VLAW pedestrian effects for direct wall hits and misses
+  stopped by walls. Cover after a simultaneous breach needs adjudication.
+- The Deluxe radar missile currently loses its short-range penalty along
+  with the wire-guided missile. Printed p. 15 distinguishes the two. See
+  the [guided missile example](../rules-sources.md#original-deluxe-1985-guided-missiles-issue-852).
+- For an old encounter with no edition, the world fallback can differ from
+  the default of a standalone helper. For example, `phaseStamp(state)` assumes
+  Classic without a stored edition. Review pending timers before continuing
+  such a save. No migration or exhaustive service audit is implied.
+- Paired integration, isolation, stock and service checks belong to #902.
+  Setup, badges and sheet controls for ten phases and elective half moves
+  remain in #828. Native play, save/reload and manual source conformance
+  still need separate verification. The book comparison and backend tests
+  cannot establish those results.
 
 ## Same as Classic
 
@@ -82,7 +112,7 @@ readings of all three are in [rules-sources.md](../rules-sources.md).
 
 | Entry | Needs | Support | Page |
 | --- | --- | --- | --- |
-| Critical hits, as an option: a natural 12, or 11–12 when any roll hits, goes past armor or doubles damage | A world option and a new step in the attack | Part: a world setting, off by default, for shots at vehicles and people. Buildings, lampposts and other objects are struck as usual, though the page includes them | 18 |
+| Critical hits can bypass armor or increase damage | Optional world setting and attack resolution | Part. Off by default. Includes vehicle and personal targets. Deluxe doubles flagged structural criticals for buildings and lampposts. Other object kinds retain ordinary damage. | 18 |
 | Second power plant, also in a cargo area at extra cost | Two plants on one vehicle and a switch between them | Part: electric plants in cars, pickups, vans, campers and trikes, with the switch, the cargo-area version and an idle plant that can feed the electronics. None in a cycle, an oversized vehicle, a trailer, a boat, a hovercraft or a helicopter | 30 |
 | Tire chains | A tire accessory that lowers the ice penalty and removes the snow one | Yes, as light tire chains. The Catalog from Hell's heavier form (p. 89) is a separate part, and a vehicle takes one set of either kind | 32 |
 | Luxury seating in a mini-bus | Passenger space (#28); [Truck Stop](truck-stop.md) has it for long buses | Yes: a mini-bus can have it when either book is allowed. Longer buses still need Truck Stop | 38 |
