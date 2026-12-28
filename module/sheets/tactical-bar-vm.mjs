@@ -6,6 +6,9 @@ import {computeTacticalBarLayout,computeRow1Folding,computeRow2Folding,computeEx
 import {COMMAND_GATE_TIMEOUT_MS,ENCOUNTER_GATE_KEY,MAP_CHANGED_REVALIDATING_NOTICE,MODE_PRIORITY_ORDER,PHASE5_DISCARD_WARNING,REMOTE_GUIDANCE_CONTROL_REFUSAL,REMOTE_OPERATOR_PHYSICAL_REFUSAL,commandGateKey,isPhaseEndBlockingAction,phaseEndRecoveryControls,projectOccupantsAndOperator,remoteReceiverControlRefusal,resolveTacticalMode,serializeCollisionOverridePayload} from "./tactical-bar-state.mjs";
 import {actionFeedbackText,actionStatusLabel} from "./action-feedback.mjs";
 import {CONTROLLED_SKID_COSTS,HIDDEN_MOVER_NOTICE,brakeLadderFor,encounterActionDescriptors,movementWarnings,projectParticipantMovement,projectPhaseObligations} from "./view-models/encounter-actions.mjs";
+import {refitStock} from "../rules/armor-type-change.mjs";
+import {installedWorking} from "../rules/equipment.mjs";
+import {pendingHitKey} from "../services/component-hits.mjs";
 import {movementSchedule} from "../rules/movement.mjs";
 import {endEncounterBlocker,nextPhaseBlocker,outstandingRecovery,startEncounterBlocker} from "../rules/encounter-readiness.mjs";
 import {PIVOT_LABELS,pivotChoices} from "../rules/vehicle-impact.mjs";
@@ -146,7 +149,7 @@ export function buildInactiveLauncherContext({state=null,user={isGM:false},scene
   const occupancy=analyzeCandidateOccupancy(effectiveCandidates,actors);
   const allConflicts=[...occupancy.conflicts,...normalizeTextList(launcher.conflicts)];
   const autoPaidArmor=eligible
-    .filter(a=>a.type==="vehicle"&&Array.isArray(a.system?.refitStock?.armor)&&a.system.refitStock.armor.length>0)
+    .filter(a=>a.type==="vehicle"&&a.system?.initialized&&(a.system.service?.armorStock??[]).filter(refitStock).reduce((n,e)=>n+(e.remainingPoints??0),0))
     .map(a=>({
       id:`paid-armor:${a.uuid||a.name}`,kind:"paid-armor",
       text:`${a.name||a.uuid} has paid but uninstalled armor stock that must be installed or cleared before starting.`,
@@ -251,7 +254,7 @@ function buildSpeedSection({actor,items,state,speedDraft={},descriptors=[]}) {
   const speedDesc=descriptors.find(d=>d.id==="speed")??null;
   const ladder=brakeLadderFor(sys,items,state);
   const towing=Boolean(speedDraft.towing??sys.towing?.trailerId??sys.tow?.trailerId);
-  const brakeControl=Boolean(speedDraft.brakeControl??items.some(i=>(i.system??i).kind==="brakeControl"));
+  const brakeControl=installedWorking(items.filter(i=>i.system?.durability),"brakeControl");
   const available=Boolean(speedDesc?.available??(!state?.movementStarted));
   const ladderRows=(ladder.rows??[]).map(row=>({
     decel:row.decel,label:`-${row.decel} mph`,difficulty:`D${row.difficulty}`,tireDamage:String(row.tireDamage??"0"),
@@ -285,6 +288,9 @@ function buildMoveSection({actor,state,obligations,moveDraft={},descriptors=[],p
 
   const slots=MOVE_SLOT_DEFS.filter(def=>!def.gmOnly||viewerIsGM).map(def=>{
     let available=Boolean(moveDesc?.available),disabledReason=moveDesc?.availability?.reason??"";
+    if(available&&def.id!=="straight"&&moveDesc.previewSpec?.maneuverAllowed===false) {
+      available=false;disabledReason=warnings.find(w=>w.code==="straight-only")?.message;
+    }
     if(def.id==="pivot") {
       available=Boolean(pivotDesc?.available);
       disabledReason=pivotDesc?.availability?.reason??(Math.abs(speed)===2.5&&!isOversizedBody(body)?"A 2.5 mph pivot is legal only for oversized bodies.":"");
@@ -362,8 +368,8 @@ function normalizeOverrideContext(overrideLedger,overrideState) {
 function buildFireSection({items=[],weaponsInput=null,targetSnapshot=null,descriptors=[],salvoComposer=null,salvo=null,overrideLedger=null,overrideState=null,movementComplete=false}) {
   const attackDesc=descriptors.find(d=>d.id==="attack"||d.id==="personalAttack")??null;
   const sourceWeapons=Array.isArray(weaponsInput)?weaponsInput:items.filter(item=>item?.type==="weapon").map((item,idx)=>{
-    const sys=item.system??{},ammo=Number(sys.ammo?.value??sys.ammo??0),maxAmmo=Number(sys.ammo?.max??ammo);
-    return {id:String(item.id??item._id??`weapon-${idx+1}`),name:String(item.name??`Weapon ${idx+1}`),mount:String(sys.mount??"front"),ammo,maxAmmo,toHit:sys.toHit??null,damage:String(sys.damage??""),isSalvoCapable:Boolean(sys.salvo||sys.kind==="variableRocketPod"),inArc:targetSnapshot?.inArc!==false,disabledReason:""};
+    const sys=item.system??{},ammo=Number(sys.ammunition?.value??0),maxAmmo=Number(sys.ammunition?.max??ammo);
+    return {id:String(item.id??item._id??`weapon-${idx+1}`),name:String(item.name??`Weapon ${idx+1}`),mount:String(sys.mount??"front"),ammo,maxAmmo,toHit:sys.toHit??null,damage:String(sys.damage??""),isSalvoCapable:Boolean(sys.variablePod),inArc:targetSnapshot?.inArc!==false,disabledReason:""};
   });
   const overrides=normalizeOverrideContext(overrideLedger,overrideState);
   const volley=normalizeSalvoContext(salvoComposer,salvo,sourceWeapons);
@@ -462,7 +468,7 @@ function buildGmQueueSection({state=null,user={isGM:false},participants=[],phase
   const nextBlock=active&&isGM?nextPhaseBlocker({user,state,participants}):null;
   const endBlock=active&&isGM?endEncounterBlocker({user,state}):null;
   const pendingSweeps=isGM?(Array.isArray(gmQueue.pendingSweeps)?gmQueue.pendingSweeps:(state?.pendingSweeps??[])).map((s,i)=>({id:String(s.id??s.sweepId??`sweep-${i+1}`),count:Number(s.count??1),label:`Waiting for casualty choice (${Number(s.count??1)} standing next to each other)`})):[];
-  const pendingHits=isGM?(Array.isArray(gmQueue.pendingHits)?gmQueue.pendingHits:(state?.pending??[])).map((h,i)=>({key:String(h.key??h.id??`hit-${i+1}`),label:String(h.label??h.summary??`Queued hit ${i+1}`)})):[];
+  const pendingHits=isGM?(Array.isArray(gmQueue.pendingHits)?gmQueue.pendingHits:(state?.pending??[])).map((h,i)=>({key:i||!state?.pending?.length?"":pendingHitKey(state),label:String(h.label??h.summary??`Queued hit ${i+1}`)})):[];
   const reconcileNotes=isGM?(Array.isArray(gmQueue.reconcileNotes)?gmQueue.reconcileNotes:(state?.reconcile??[])).map((r,i)=>({id:String(r.id??`reconcile-${i+1}`),label:String(r.summary??r.label??"Unreconciled action / hit")})):[];
   const activeLegacyConflicts=isGM?normalizeTextList(gmQueue.activeLegacyConflicts):[];
   const canAdvance=Boolean(isGM&&active&&!nextBlock&&!isPhaseEndBlockingAction(phaseDebrisStatusValue,"next")&&!recovery.showConfirmPhaseEnd&&!recovery.showDiscardAndRerun);
@@ -588,8 +594,10 @@ export function buildTacticalBarContext(input={}) {
   const gateEntry=providedGateEntry??(commandGate&&typeof commandGate.getEntry==="function"?(commandGate.getEntry(gateKey)??commandGate.getEntry(ENCOUNTER_GATE_KEY)):null);
 
   const launcherContext=buildInactiveLauncherContext({state,user,scene,candidates,actors,launcher});
+  const row2Folding=layout.row2??computeRow2Folding({availableWidthPx:layout.localAvailableWidthPx??768,rootPx:layoutInput.rootPx??16,crewCount,isPedestrian:actor?.type==="driver"});
+  const crewTabs=buildCrewTabsContext({sheetId,actor,state,actingCrewId,operator,row2Folding});
   const actionSummary=active&&actor
-    ?encounterActionDescriptors({state,actor,items,crewActors:effectiveCrewActors,actingCrewId,targetSnapshot,waterNames:moveDraft.waterNames??[],pendingRequest:gateEntry,gm:isGM,user,participants})
+    ?encounterActionDescriptors({state,actor,items,crewActors:effectiveCrewActors,actingCrewId:crewTabs.selectedId,targetSnapshot,waterNames:moveDraft.waterNames??[],pendingRequest:gateEntry,gm:isGM,user,participants})
     :{mode:"inactive",actions:[],movementComplete:false,movementStarted:Boolean(state?.movementStarted),status:"inactive"};
   const gmQueueContext=buildGmQueueSection({state,user,participants,phaseDebrisStatusValue,phaseDebrisLedger,phaseDebrisUnreadable,phaseDebrisAffectedRecords,gmQueue});
 
@@ -604,7 +612,6 @@ export function buildTacticalBarContext(input={}) {
 
   const gateBadge=buildGateBadgeContext({state,mode:modeResult.mode,gateEntry,hasActiveGM,gmViewingOtherScene,boundScene,now});
   const row1Folding=layout.row1??computeRow1Folding({availableWidthPx:layout.localAvailableWidthPx??768,rootPx:layoutInput.rootPx??16,isGM});
-  const row2Folding=layout.row2??computeRow2Folding({availableWidthPx:layout.localAvailableWidthPx??768,rootPx:layoutInput.rootPx??16,crewCount,isPedestrian:actor?.type==="driver"});
   const visibleRow1Set=new Set(row1Folding.visible??[]),foldedRow1Set=new Set(row1Folding.folded??[]);
   const phasePips=buildPhasePipsContext({actor,state});
   const movement=active&&actor?projectParticipantMovement(actor,state):{speed:0,allowance:0,spent:0,remaining:0};
@@ -621,7 +628,6 @@ export function buildTacticalBarContext(input={}) {
     foldedPhasePips:phasePips.visible&&foldedRow1Set.has("phasePips"),foldedWireframe:actor?.type==="vehicle"&&foldedRow1Set.has("wireframe"),
     foldedStatusChip:Boolean(actor)&&foldedRow1Set.has("statusChip"),folding:row1Folding
   };
-  const crewTabs=buildCrewTabsContext({sheetId,actor,state,actingCrewId,operator,row2Folding});
   const onFoot=buildOnFootSection({actor,state,descriptors:actionSummary.actions,operator,jumpInfo,returnVehicle,hiddenBlocking});
   const verbs=buildRow2Verbs({jump:onFoot.jump,modeResult,descriptors:actionSummary.actions,gmQueue:gmQueueContext,row2Folding,actor,operator,viewerIsGM:isGM,pendingPush:collision?.pendingPush??pendingPush,hiddenBlocking});
   const row2={crewTabs,crewOverflowOpen:Boolean(crewOverflowOpen&&crewTabs.showOverflow),verbs:verbs.visibleVerbs,overflowVerbs:verbs.overflowVerbs,showAllActions:verbs.showAllActions,allActionsOpen:Boolean(allActionsOpen&&verbs.showAllActions),folding:row2Folding};
