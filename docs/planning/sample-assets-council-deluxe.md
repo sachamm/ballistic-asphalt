@@ -65,11 +65,76 @@ Round 1 sample assets library (`deluxe-1985`, 90 total assets).
 
 ---
 
+## Wave R1-2A ? Light vehicles (#865)
+
+All 24 designs passed on a2e382680b89ac01bccbebabcd06285367da081c.
+After Neon reached its quota, three independent Astra 6.3 High reviewers
+applied the same thresholds. Rules count for 40%, gameplay and marketing
+for 30%, and artwork and technical fit for 30%. The weighted mean was 9.9734
+and the lowest score was 9.955. Every vehicle met the 9.90 floor,
+earned 10.00 for rules and scored at least 9.85 on each other seat.
+
+| Key | Vehicle | Rules | Gameplay | Art and import | Weighted |
+| --- | --- | ---: | ---: | ---: | ---: |
+| v-sub-commuter-d5 | Mesa Pocket 4 | 10.00 | 9.95 | 9.95 | 9.970 |
+| v-sub-arena-d5 | Foundry Rivet S | 10.00 | 9.95 | 9.95 | 9.970 |
+| v-cmp-courier-d5 | Mesa City Post | 10.00 | 9.95 | 9.95 | 9.970 |
+| v-cmp-duel-d10 | Foundry Quarryman | 10.00 | 9.95 | 10.00 | 9.985 |
+| v-cmp-patrol-d10 | Sentinel Warder C | 10.00 | 9.95 | 10.00 | 9.985 |
+| v-mid-commuter-d10 | Foundry Ridgeway-4 | 10.00 | 9.90 | 9.95 | 9.955 |
+| v-mid-arena-d15 | Foundry Anvil GT | 10.00 | 9.98 | 10.00 | 9.994 |
+| v-mid-pursuit-d20 | Sentinel Pursuer M | 10.00 | 9.90 | 10.00 | 9.970 |
+| v-mid-recon-d25 | Mesa Dusthound XR | 10.00 | 9.85 | 10.00 | 9.955 |
+| v-lux-exec-d20 | Meridian Sovereign | 10.00 | 9.95 | 9.95 | 9.970 |
+| v-lux-escort-d30 | Meridian Consulate | 10.00 | 9.90 | 9.95 | 9.955 |
+| v-wgn-utility-d15 | Foundry Homestead | 10.00 | 9.95 | 10.00 | 9.985 |
+| v-pkp-farm-d15 | Mesa Workhand 6 | 10.00 | 9.95 | 9.95 | 9.970 |
+| v-van-med-d20 | Sentinel Mercy Van | 10.00 | 9.95 | 10.00 | 9.985 |
+| v-cyc-courier-d5 | Cairn Dispatch 1 | 10.00 | 9.95 | 9.95 | 9.970 |
+| v-cyc-street-d5 | Cairn Sparrow | 10.00 | 9.95 | 9.95 | 9.970 |
+| v-cyc-scout-d10 | Cairn Ridgeback | 10.00 | 9.95 | 10.00 | 9.985 |
+| v-cyc-sidecar-d10 | Cairn Tandem Lt | 10.00 | 9.98 | 10.00 | 9.994 |
+| v-cyc-heavy-d15 | Cairn Breakwall | 10.00 | 9.98 | 9.95 | 9.979 |
+| v-trk-lt-d5 | Cairn Tripod | 10.00 | 9.90 | 9.95 | 9.955 |
+| v-trk-med-d10 | Mesa Dune Dart | 10.00 | 9.95 | 10.00 | 9.985 |
+| v-trk-rev-d15 | Cairn Wedge R | 10.00 | 9.98 | 9.95 | 9.979 |
+| v-trk-hvy-d20 | Sentinel Three-Point | 10.00 | 9.95 | 9.95 | 9.970 |
+| v-trk-xl-d25 | Foundry Rampart Trike | 10.00 | 9.95 | 9.90 | 9.955 |
+
+### Review and verification
+
+- Rules reviewers caught invalid weapon links, tool storage and crew targeting
+  claims. The recheck confirmed the one-third power threshold and corrected
+  payload and trailer limits against Deluxe 1985 pp. 34 and 41.
+- Gameplay review checked 31 driver assignments, loaded acceleration, separate
+  sidecar limits and the instructions for mixed fire. The Ridgeway-4 accelerates
+  at 10 mph/turn unloaded. The Dusthound XR keeps that rate through 95 lb of
+  added load, then drops to 5. The Consulate cannot tow the planned Vault-20.
+- The visual reviewer inspected all 24 images at 34d5a4b3 after revisions to
+  the Wedge, Anvil and Breakwall. The final review confirmed identical artwork
+  and provenance, 30 configured wheelguards and 15 driver targeting assignments.
+- All 15 sample tests passed. Foundry v14.371 schemas accepted 24 vehicles and
+  145 items. All 24 built in a gameplay fixture with the settings below.
+  Document creation was simulated. No live Foundry world was tested.
+
+### GM setup and current runtime limits
+
+Enable the Compendium publication for the first build of the Meridian Consulate,
+Foundry Homestead, Mesa Workhand 6 and Cairn Dispatch 1. The current runtime
+gates their hitches on that setting. Initialize each vehicle and assign crew.
+On the Wedge R, assign the front rotary gun and micro-missile launcher to
+the weapon link after import. Only the selected weapon receives the aiming bonus.
+
+The general engine recalculates top speed and power capacity, adds a subcompact
+handling bonus and uses different aerodynamic equipment costs and weights.
+The rules score covers Deluxe construction. Full runtime parity remains unverified.
+
+---
+
 ## Pending Round 1 Waves
 
 | Wave | Scope | Assets | Status |
 | --- | --- | ---: | :---: |
-| Wave R1-2A | Light vehicles (14 cars, 5 cycles/sidecars, 5 trikes) | 24 | Pending |
 | Wave R1-2B | Heavy & air vehicles (5 ten-wheelers, 4 buses, 4 car trailers, 3 tractors, 4 40' semis, 4 helicopters, 1 hybrid) | 25 | Pending |
 | Wave R1-3A | Battlemaps Part A (4 arenas, 3 road encounters) | 7 | Pending |
 | Wave R1-3B | Battlemaps Part B (2 truck stops, 3 military bases, 4 off-road scenes) | 9 | Pending |
