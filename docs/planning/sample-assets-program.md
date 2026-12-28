@@ -233,6 +233,8 @@ refrigeration conversion also differs between editions.
 | Total spaces | 41 | 39 |
 | Maximum loaded weight | 10,710 lb | 11,900 lb |
 
+The Deluxe runtime currently accepts 35 freight spaces. Keep to the brochure's
+34 even when the builder accepts the extra space.
 For a build playable under both sets of limits, use at most 39 total spaces
 and keep the loaded trailer at or below 10,710 lb.
 
