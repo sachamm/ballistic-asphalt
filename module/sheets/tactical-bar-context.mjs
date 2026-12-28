@@ -37,7 +37,7 @@ import {DROPPED_KINDS} from "../rules/equipment.mjs";
 import {vehicleWeaponFireBlocker} from "../rules/weapon-readiness.mjs";
 import {participantLabel, sceneTokenCandidates} from "./scene-targets.mjs";
 import {filterVisibleRegions} from "./preview-core.mjs";
-import {oppositeDirections, rammerContact} from "./tactical-bar-inputs.mjs";
+import {oppositeDirections, rammerTicked} from "./tactical-bar-inputs.mjs";
 import {projectOccupantsAndOperator} from "./tactical-bar-state.mjs";
 
 const list=value=>value?.contents??(value instanceof Map?[...value.values()]:Array.from(value??[]));
@@ -247,7 +247,7 @@ function collisionPlan({source,collision,ui,services}) {
   // Counters can change while the bar is being drawn; the rest of it must still appear.
   try{return services.collisionPreview(source.actor,{tokenUuid:collision.tokenAUuid,targetUuid:collision.tokenBUuid,
     type:collision.boundaryDecision?.selectedType??chosen("type")??"auto",sideA:chosen("sideA")??"auto",sideB:chosen("sideB")??"auto",
-    opposite:oppositeDirections(chosen("direction")),rammerConfirmed:Boolean(ui.rammerConfirmed)&&ui.rammerContact===rammerContact(pair)});}
+    opposite:oppositeDirections(chosen("direction")),rammerConfirmed:rammerTicked(ui,pair)});}
   catch(error){return {ready:false,text:`The collision could not be previewed: ${error?.message??error}`};}
 }
 

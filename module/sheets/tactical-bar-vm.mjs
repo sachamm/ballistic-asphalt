@@ -19,7 +19,7 @@ import {isDeluxeRuleset,phasesPerTurn} from "../rules/ruleset.mjs";
 import {COLLISION_TYPES,contactAdmission} from "../rules/collision-contact.mjs";
 import {isOversizedBody} from "../rules/oversized.mjs";
 import {helicopterClimbDeduction} from "../rules/helicopters.mjs";
-import {aimInputs,collisionInputs,currentErrors,grenadeInputs,moveInputs,paceInputs,previewReadout,rammerContact,salvoRows,weaponModifier} from "./tactical-bar-inputs.mjs";
+import {aimInputs,collisionInputs,currentErrors,grenadeInputs,moveInputs,paceInputs,previewReadout,rammerTicked,salvoRows,weaponModifier} from "./tactical-bar-inputs.mjs";
 import {phaseTurnState} from "../rules/movement-readiness.mjs";
 
 const EPS=1e-8;
@@ -487,8 +487,7 @@ function buildCollisionSection({collision=null,pendingPush=null,pointPicker=null
     tokenBUuid:String(collision?.tokenBUuid??""),geometryRevision:collision?.geometryRevision??boundary?.geometryRevision??null};
   return {
     hasPair,
-    // Only the drawn checkbox: the dispatcher drops an answer given for another contact.
-    rammerChecked:Boolean(collision?.rammerConfirmed||rammerConfirmed&&rammerFor===rammerContact(pair)),
+    rammerChecked:rammerTicked({rammerConfirmed,rammerContact:rammerFor},{...pair,rammerConfirmed:collision?.rammerConfirmed}),
     // An ordinary contact has nothing to classify: the GM resolves it straight away.
     showGmResolve:activeStage==="gm-resolution"||Boolean(canGmResolve&&hasPair&&!apart&&activeStage==="contact"&&admission==="new"),
     planText:String(collision?.plan?.text??""),overlay:collision?.plan?.overlay??null,

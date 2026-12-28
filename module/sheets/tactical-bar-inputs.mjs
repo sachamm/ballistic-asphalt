@@ -126,6 +126,8 @@ export function paceInputs({actor,draft=null,errors={}}={}) {
 export const oppositeDirections=direction=>direction==="same"?false:direction==="opposite"?true:direction??"auto";
 /** The one contact a "this vehicle rammed" answer was given for. */
 export const rammerContact=c=>JSON.stringify([c.contactKey,c.tokenAUuid,c.tokenBUuid,c.geometryRevision??null]);
+// The box, the preview and the command all read this, so a tick counts only for the contact it was made for.
+export const rammerTicked=(ui,c)=>Boolean(c.rammerConfirmed||ui.rammerConfirmed&&ui.rammerContact===rammerContact(c));
 const MAP=["auto","From the map"],FACES=[MAP,["front","Front"],["right","Right"],["rear","Rear"],["left","Left"]];
 const TYPE_LABELS={"head-on":"Head-on","rear-end":"Rear-end","t-bone":"T-bone",sideswipe:"Sideswipe"};
 export function collisionInputs({ledger=null,boundary=false,places={}}={}) {

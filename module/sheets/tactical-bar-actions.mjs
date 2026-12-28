@@ -138,7 +138,7 @@ function collisionPayload({input,context,ui}) {
   const {payload,provenance}=serializeCollisionOverridePayload({boundaryDecision:b,overrides,mapDefaults:input.collision.mapDefaults});
   const {direction,...selection}=payload;
   const opposite=oppositeDirections(direction??input.collision.opposite);
-  return {...selection,targetUuid:c.tokenBUuid,opposite,rammerConfirmed:ui.rammerConfirmed??c.rammerConfirmed,
+  return {...selection,targetUuid:c.tokenBUuid,opposite,rammerConfirmed:c.rammerChecked,
     ...(b?{boundaryDecision:b}:{}),...(provenance.length?{overrideProvenance:provenance}:{})};
 }
 
