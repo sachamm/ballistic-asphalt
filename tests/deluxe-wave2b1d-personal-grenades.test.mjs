@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,setSaved,phases,driver,vehicle,gm,token} from "./support/gameplay-fixture.mjs";
+import {RegionDocument,resetGameplay,setSaved,phases,driver,vehicle,gm,token} from "./support/gameplay-fixture.mjs";
 import {personalAttack} from "../module/services/personal-combat.mjs";
 import {tripodEquipment,reloadTripod,finishTripodReload,fireTripod} from "../module/services/personal-tripods.mjs";
 import {personalEquipment} from "../module/services/personal-equipment.mjs";
-import {throwGrenade,pickUpGrenade,setGrenadeTimer,finishGrenadeSetting,fireGrenadeLauncher} from "../module/services/grenades.mjs";
+import {resolveGrenades,throwGrenade,pickUpGrenade,setGrenadeTimer,finishGrenadeSetting,fireGrenadeLauncher} from "../module/services/grenades.mjs";
 import {takeGrenadeFromBox} from "../module/services/grenade-box.mjs";
 import {blastFixedObstacles} from "../module/services/grenade-obstacles.mjs";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
@@ -361,4 +361,55 @@ test("A prone firer cannot shoot a guided missile over a low wall without peekin
   source.parent.regions={contents:[lowWall],get:id=>id===lowWall.id?lowWall:null};
   state.missiles=[{id:"m-wall",name:"WallMissile",pose:{x:3,y:1.5},target:actor.uuid}];
   await assert.rejects(fire({targetMissileId:"m-wall"}),/low wall/i);
+});
+
+test("A driver cannot fire forward at a missile through a lowered convertible top",async()=>{
+  const pilot=driver("Pilot"),car=vehicle("Convertible",pilot);
+  Object.assign(pilot.system,{onFoot:false,seatedVehicle:car.uuid});
+  game.actors.push(pilot,car);
+  const source=token(car,100,400,0);
+  const state=dx({participants:[car.uuid],missiles:[{id:"front",target:car.uuid,pose:{x:1.25,y:1}}]});
+  await car.createEmbeddedDocuments("Item",[{type:"component",name:"Top",system:{kind:"convertibleTop",topMove:{down:true,encounter:state.id,due:0}}}]);
+  const [gun]=await pilot.createEmbeddedDocuments("Item",[structuredClone(PERSONAL_PRESETS.rifle)]);
+  const ammo=gun.system.ammunition.value;
+  const deps={tokenFor:async()=>source,tokenPose:poseOf,assertMovementComplete:async()=>{},localState:()=>({}),roadZones:()=>[],roll:()=>assert.fail("unexpected roll"),encounter:()=>state};
+  await assert.rejects(personalAttack(pilot,{carrierTokenUuid:source.uuid,itemId:gun.id,phase:"dx1:1:1",targetMissileId:"front"},state,gm,deps),/cannot fire forward/);
+  assert.equal(gun.system.ammunition.value,ammo);
+  assert.equal(pilot.system.lastFired,"");
+});
+
+for(const laser of [true,false])test("Missile shots through brush "+(laser?"block lasers before rolling":"apply the brush modifier"),async()=>{
+  const {actor,source,state,deps,fire}=await personalShot(laser?"laserRifle":"rifle");
+  const get=game.settings.get;
+  game.settings.get=(scope,key)=>key==="publication-road-atlases"||get(scope,key);
+  const brush=new RegionDocument();
+  brush.name="Brush";brush.documentName="Region";
+  Object.assign(brush.source,{name:brush.name,flags:{"ballistic-asphalt":{terrain:{kind:"brush"}}},shapes:[{type:"rectangle",x:145,y:130,width:110,height:40,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}]});
+  source.parent.regions.push(brush);
+  state.missiles=[{id:"incoming",name:"Incoming",pose:{x:2.8,y:1.5},target:actor.uuid}];
+  const shoot=()=>fire({targetMissileId:"incoming"});
+  if(!laser)return assert.match(await shoot(),/"brush":-1/);
+  const gun=actor.items.contents[0],power=gun.system.personalPower.value;
+  deps.roll=()=>assert.fail("unexpected roll");
+  await assert.rejects(shoot(),/Lasers cannot fire through light brush/);
+  assert.equal(gun.system.personalPower.value,power);
+  assert.equal(actor.system.lastFired,"");
+});
+
+for(const [label,make,perTurn] of [["Deluxe",dx,10],["Classic",cl,5]])test(label+" interior concussion, flash and tear gas use encounter phase durations",async()=>{
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);
+  Object.assign(pilot.system,{onFoot:false,seatedVehicle:car.uuid});
+  game.actors.push(pilot,car);
+  const source=token(car,100,100,0);
+  canvas.scene=source.parent;
+  const grenades=["concussion","flash","irritant"].map(type=>({id:type,type,actor:pilot.uuid,scene:source.parent.id,insideVehicle:car.uuid,fuse:"impact",status:"landed",landsAt:0,detonatesAt:0,position:{x:1.25,y:1.5}}));
+  const state=make({turn:2,phase:2,participants:[car.uuid],nightCombat:true,grenades});
+  await resolveGrenades(state,{tokenPose:poseOf,roll:rolls([[3]])});
+  assert.deepEqual(state.pending.map(hit=>hit.actorUuid),[pilot.uuid,pilot.uuid,pilot.uuid]);
+  const [injury,concussion,flash]=state.pending;
+  assert.equal(injury.amount,1);
+  assert.equal(concussion.personalEffects.unconscious,60*perTurn);
+  assert.equal(concussion.personalEffects.stunned,180*perTurn);
+  assert.equal(flash.personalEffects.blind,perTurn);
+  assert.deepEqual(state.insideGas,[{vehicle:car.uuid,expiresPhase:61*perTurn+1}]);
 });

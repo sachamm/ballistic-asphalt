@@ -140,9 +140,24 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
     if(payload.carryMiss)requireBuildingScenario(state);
     const sourceShape=tokenPose(source),first=sourceShape.pose,sourceDims=carrier?counterDimensions(carrier.system.design.body):undefined,local=loose?{firePenalty:loose.crash?.firePenalty}:carrier?localState(carrier,state):{};
     // Classic p. 25: from aboard, the line starts at the middle of the side fired through; a cycle's driver and someone on foot fire from the middle.
-    const roof=carrier&&handOpening(carrier,actor,state);
+    const roof=carrier&&handOpening(carrier,actor,state,{ruleset});
     const firingSide=carrier&&!roof&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")?choice(payload.firingSide??"left",["left","right"],"firing side"):null;
     const muzzle=firingPoint(sourceShape,firingSide??"");
+    const checkArc=spot=>{
+      if(roof==="driver"&&inArc(first,spot,"front",sourceDims))throw outOfArc("The driver cannot fire forward through a lowered convertible top.");
+      if(windShellClosed(carrier?.system.design)&&!["left","right"].some(side=>inArc(first,spot,side,sourceDims)))throw outOfArc("Fire through a wind shell side arc.");
+      if(firingSide&&!inArc(first,spot,firingSide,sourceDims))throw outOfArc("Fire through the selected vehicle side arc.");
+    };
+    const vegetationAt=(impact,hotCrossed)=>{
+      const irGoggles=!hotSmokeBlocksIr(hotCrossed)&&wornVision(actor).some(item=>visionFeatures(item.system.personalVision).infrared&&!item.system.painted);
+      const vegetation=vegetationShotEffect(source,muzzle,impact,{laser:Boolean(data.personalBeam),radarOrIr:irGoggles,tokenPose});
+      if(vegetation.blocked)throw new Error(vegetation.blocked);
+      return vegetation;
+    };
+    const applyVegetation=(modifiers,vegetation)=>{
+      if(vegetation?.rangeModifier!==null&&vegetation?.rangeModifier!==undefined)modifiers.range=vegetation.rangeModifier;
+      if(vegetation?.brushModifier)modifiers.brush=vegetation.brushModifier;
+    };
     // The shot at `target`, read only. `carried` is where a miss at another target (`passed`) enters this one's counter
     // (Classic p. 37): it hits the body, on the first shot's line, and wasn't aimed, so it earns no sustained fire.
     const aim=(target,carried=null)=>{
@@ -150,7 +165,7 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
         const missile=(state.missiles??[]).find(entry=>entry.id===targetMissileId);
         if(!missile)throw new Error("Choose an active guided missile in flight.");
         const second={x:missile.pose.x,y:missile.pose.y,rotation:0},scale=tokenPose(source).scale,range=lineLength(muzzle,second),maxRange=Math.min(20,data.maxRange??20);
-        if(firingSide&&!inArc(first,second,firingSide,sourceDims))throw outOfArc("Fire through the selected vehicle side arc.");
+        checkArc(second);
         if(range>maxRange)throw new Error(`Target exceeds this weapon's maximum range of ${maxRange} inches.`);
         const origin={x:muzzle.x*scale,y:muzzle.y*scale},destination={x:second.x*scale,y:second.y*scale};
         const wallRefusal=arenaWallFireRefusal(wallsAt(source),origin,destination,{part:"body",target:{},firer:carrier?{}:wallStance(actor.system)});
@@ -159,10 +174,12 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
         requireOpenLine({source,target:null,ray:{...first,...muzzle,rotation:lineHeading(muzzle,second,lineHeading(first,muzzle,first.rotation))},range,state,poseOf:tokenPose});
         const start3d={...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier,mount:roof==="sunroof"?"sunroof":""})},end3d={...second,z:lowestPoint(source)},clouds=sceneCloudVolumes(source.parent,scale,roadZones,{state}),hotClouds=sceneHotSmokeVolumes(source.parent,scale,roadZones,{state}),crossed=cloudLineDistance(start3d,end3d,clouds),hotCrossed=cloudLineDistance(start3d,end3d,hotClouds);
         if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke, paint or gas cloud blocks this personal laser.");
+        const vegetation=vegetationAt(second,hotCrossed);
         const speed=loose?loose.speed:carrier?Math.abs(carrier.system.speed):footSpeed(actor);
         if(local.specialAimBlocked&&speed||local.firePenalty===null)throw new Error("The vehicle's current movement prevents aimed fire.");
         const part=missile.target===source.uuid||missile.target===actor.uuid||Boolean(carrier&&missile.target===carrier.uuid)?"missileTarget":"missileOther",vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=searchlightConditions(state,{night:vision.night,firerVehicleUuid:carrier?.uuid??"",firer:actor});
         const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed:0,effectiveSpeed:0,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),target:part,visibility:sightPenalty(actor.system,lit.blinded,{ruleset})+lit.night+vision.paint+cloudLinePenalty(start3d,end3d,clouds,{ruleset}),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0),ruleset});
+        applyVegetation(modifiers,vegetation);
         const surface=carrier?firingSurface(loose?{system:{turnState:{},conditions:{}}}:carrier,source,{state,tokenPose,roadZones}):0;
         if(surface)modifiers.surface=surface;
         const braced=foot?rubbleBraced(actor.system,{inRubble:pedestrianInRubble(source,{tokenPose})}):(carrier&&speed===0?DELUXE_BRACED_BONUS:0);
@@ -184,9 +201,7 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
       const {range,distance,ray,crossed,hotCrossed,vegetation,opening,impact}=chooseLine(object?[second]:carried?[carried.point]:counterParts(tokenPose(target)),spot=>{
         // Arc and range go by the spot itself; the line ends a hair inside the counter.
         const impact=carried?spot:justInside(spot,second),range=carried?.range??lineLength(muzzle,spot),distance=object?range:climbRange(source,target,range);
-        if(roof==="driver"&&!carried&&inArc(first,spot,"front",sourceDims))throw outOfArc("The driver cannot fire forward through a lowered convertible top.");
-        if(!carried&&windShellClosed(carrier?.system.design)&&!["left","right"].some(side=>inArc(first,spot,side,sourceDims)))throw outOfArc("Fire through a wind shell side arc.");
-        if(firingSide&&!carried&&!inArc(first,spot,firingSide,sourceDims))throw outOfArc("Fire through the selected vehicle side arc.");
+        if(!carried)checkArc(spot);
         const maxRange=Math.min(20,data.maxRange??20);
         if(distance>maxRange)throw new Error(maxRange<20?`Target exceeds this weapon's maximum range of ${maxRange} inches.`:"Hand weapons have a maximum range of twenty inches.");
         const opening=person&&!stunWeapon&&!needleWeapon&&!data.laserGuided?openingCover(source,target,muzzle,impact,scale):null;
@@ -202,9 +217,7 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
         const crossed=cloudLineDistance({...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier,mount:roof==="sunroof"?"sunroof":""})},{...second,...impact,z:object?lowestPoint(source):lowestPoint(target)+targetHeight({pedestrian:person,part,vehicle:target.actor})},clouds);
         const hotCrossed=cloudLineDistance({...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier,mount:roof==="sunroof"?"sunroof":""})},{...second,...impact,z:object?lowestPoint(source):lowestPoint(target)+targetHeight({pedestrian:person,part,vehicle:target.actor})},hotClouds);
         if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke, paint or gas cloud blocks this personal laser.");
-        const irGoggles=!hotSmokeBlocksIr(hotCrossed)&&wornVision(actor).some(item=>visionFeatures(item.system.personalVision).infrared&&!item.system.painted);
-        const vegetation=vegetationShotEffect(source,muzzle,impact,{laser:Boolean(data.personalBeam),radarOrIr:irGoggles,tokenPose});
-        if(vegetation.blocked)throw new Error(vegetation.blocked);
+        const vegetation=vegetationAt(impact,hotCrossed);
         return {range,distance,ray,crossed,hotCrossed,vegetation,opening,impact};
       });
       // A long vehicle is aimed at by the half of its side (Compendium 1990 pp. 59, 64; issue #28).
@@ -247,8 +260,7 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
       if(chuteTarget?.open)modifiers.location=2;
       if(turretAimed===SIDECAR_TURRET)modifiers.location=-3;
       if(lowTechCampaignOn()&&["sunroof","convertible"].includes(part))modifiers.location=LOW_TECH_OCCUPANT_TO_HIT;
-      if(vegetation?.rangeModifier!==null&&vegetation?.rangeModifier!==undefined)modifiers.range=vegetation.rangeModifier;
-      if(vegetation?.brushModifier)modifiers.brush=vegetation.brushModifier;
+      applyVegetation(modifiers,vegetation);
       if(waterTire)modifiers.water=waterTire;
       // Classic p. 37: a higher target is harder to hit; hand weapons have no elevation limit.
       const height=object?0:shotHeightModifier(source,target,{range,handWeapon:true});
