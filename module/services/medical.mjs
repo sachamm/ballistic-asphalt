@@ -18,6 +18,8 @@ import {activePortableFlamethrower,pftInterception,pftExplosionHeading,PFT_STRIK
 import {stepDone,stepUpdate,itemChange,stepBase} from "./component-hits.mjs";
 import {drivenVehicle} from "./driver-injury.mjs";
 import {savePerson,tryPerson} from "./person-update.mjs";
+import {isDeluxeRuleset,phasesPerTurn} from "../rules/ruleset.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 const copy=value=>foundry.utils.deepClone(value??{});
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const statusText=(health,medical)=>medicalStatus(health,medical).replace(/^./,letter=>letter.toLowerCase());
@@ -30,13 +32,14 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
   const step=`injury-${person.id}`;
   if(stepDone(person,progress,step)!==undefined)return `${person.name}: the injury from this hit was already applied.`;
   const gear=new Map(),change=(item,paths)=>gear.set(item.id,{...gear.get(item.id),...paths});
+  const ruleset=activeRuleset(state),phases=phasesPerTurn(ruleset);
   const incoming=amount,suit=!bypassArmor?wornFireSuit(person):null;let shieldReport="",riotShieldReport="",suitReport="",kitReport="",pftReport="",pftExploded=false,jacketReport="",vestReport="";
-  const shield=!bypassArmor&&weaponHit&&amount>0?activeTripodShield(person,pose,state):null;
+  const shield=!bypassArmor&&weaponHit&&amount>0?activeTripodShield(person,pose,state,{ruleset}):null;
   if(shield) {
     const die=finite(tripodShieldInterceptionDie??(await new Roll("1d6").evaluate()).total,"Tripod gunshield interception die",{min:1,max:6,integer:true});
-    const intercepted=tripodShieldInterception({amount,shieldDP:shield.system.tripodShield.value,die,vehicleEffect});
+    const intercepted=tripodShieldInterception({amount,item:shield,die,vehicleEffect,ruleset});
     if(intercepted.intercepted) {
-      if(intercepted.shieldDamage)change(shield,{"system.tripodShield.value":intercepted.remainingShieldDP});
+      if(intercepted.shieldDamage)change(shield,isDeluxeRuleset(ruleset)?{"system.durability.value":intercepted.remainingShieldDP}:{"system.tripodShield.value":intercepted.remainingShieldDP});
       amount=intercepted.overflow;
       shieldReport=`tripod gunshield 1d6 ${die}, ${intercepted.shieldDamage} shield damage (${intercepted.remainingShieldDP} DP left), ${amount} overflow`;
     } else {
@@ -105,9 +108,9 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
   let tankReport="";
   if(tank) {
     const result=tankDie??(await new Roll("1d6").evaluate()).total;
-    const leak=rupture(tank.system,amount,result);
+    const leak=rupture(tank.system,amount,result,{ruleset});
     if(leak)change(tank,{"system.leaking":true,"system.airPhases":leak.airPhases});
-    tankReport="Tank check "+result+(leak?". Leak, "+(leak.airPhases/5).toFixed(1)+" seconds of air left. ":". No new leak. ");
+    tankReport="Tank check "+result+(leak?". Leak, "+(leak.airPhases/phases).toFixed(1)+" seconds of air left. ":". No new leak. ");
   }
   const protectionRoll=!bypassArmor&&vehicleFire&&person.system.bodyArmorType==="improved"&&person.system.bodyArmor.value>0?(await new Roll("1d6").evaluate()).total:null;
   const protectedHit=protectedPersonalInjury(person.system,amount,{bypassArmor,physicalImpact,vehicleFire,fireRoll:protectionRoll??6});
@@ -135,11 +138,11 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
 }
 
 export async function expireMedical(state) {
-  const reports=[];
+  const reports=[],phases=phasesPerTurn(activeRuleset(state)),deadline=20*phases,now=phaseStamp(state,phases);
   for(const person of game.actors.filter(actor=>actor.type==="driver")) {
     const medical=copy(person.system.medical);
-    if(person.system.health.value!==0||medical.stable||medical.dead||medical.injury?.encounter!==state.id||phaseStamp(state)-medical.injury.at<=100)continue;
-    medical.dead=true;medical.log=[...(medical.log??[]),{action:"deadline",encounter:state.id,at:phaseStamp(state)}];
+    if(person.system.health.value!==0||medical.stable||medical.dead||medical.injury?.encounter!==state.id||now-medical.injury.at<=deadline)continue;
+    medical.dead=true;medical.log=[...(medical.log??[]),{action:"deadline",encounter:state.id,at:now}];
     await person.update({"system.medical":replace(medical)});reports.push(`${person.name}: twenty-turn rescue window expired.`);
   }
   return reports;
@@ -165,9 +168,10 @@ export async function medicalAction(patient,action,payload,state,user,roll,{onPf
     if(helper.system.personalOperation?.encounter)throw new Error("The helper must finish the pending personal equipment action before treatment.");
     if(state.active&&state.participants.includes(helper.uuid)&&(resting(helper.system.pedestrian??{})||helper.system.pedestrian?.standingUntil>phaseStamp(state)))throw new Error("The helper must finish resting or standing before treatment.");
     if(payload.inContact!==true)throw new Error("Confirm that the helper has reached the casualty.");
-    firstAidEligibility({health:patient.system.health.value,medical,encounter:state.id,at:phaseStamp(state)});
+    const ruleset=activeRuleset(state);
+    firstAidEligibility({health:patient.system.health.value,medical,encounter:state.id,at:phaseStamp(state),ruleset});
     const equipmentBonus=medicalEquipmentBonus(helper.items.contents);
-    const result=firstAid({health:patient.system.health.value,medical,encounter:state.id,at:phaseStamp(state),dice:(await roll("2d6")).total,level:characterSkill(helper.system,"paramedic"),modifier:equipmentBonus,wounded:helper.system.health.value===2});
+    const result=firstAid({health:patient.system.health.value,medical,encounter:state.id,at:phaseStamp(state),dice:(await roll("2d6")).total,level:characterSkill(helper.system,"paramedic"),modifier:equipmentBonus,wounded:helper.system.health.value===2,ruleset});
     Object.assign(medical,{attempted:patient.system.health.value===0||medical.attempted,stable:result.stable,dead:result.dead,responsive:result.responsive});
     medical.log=[...(medical.log??[]),{action,helper:helper.id,equipmentBonus,dice:result.dice,total:result.total,success:result.success,encounter:state.id,at:phaseStamp(state)}];
     // The roll is made; the casualty's record is read back (#35). Unsaved, nothing changed and the attempt does not count.
@@ -186,11 +190,11 @@ export async function medicalAction(patient,action,payload,state,user,roll,{onPf
   }
   if(action==="recoverPerson") {
     if(state.active)throw new Error("Record recovery time between encounters.");
-    const result=recovery({health:patient.system.health.value,max:patient.system.health.max,medical,days:payload.days,carriedDays:medical.carriedDays??0});
+    const ruleset=activeRuleset(state),result=recovery({health:patient.system.health.value,max:patient.system.health.max,medical,days:payload.days,carriedDays:medical.carriedDays??0,ruleset});
     Object.assign(medical,{carriedDays:result.carriedDays,responsive:false});
     medical.log=[...(medical.log??[]),{action,days:payload.days,health:result.health}];
     await patient.update({"system.health.value":result.health,"system.medical":replace(medical)});
-    await advancePersonalEffects(patient,payload.days*86400*5,{note:"Natural recovery days"});
+    await advancePersonalEffects(patient,payload.days*86400*phasesPerTurn(ruleset),{note:"Natural recovery days"});
     return `${patient.name}: ${result.health} DP after ${payload.days} recovery days; ${result.carriedDays} days toward the next point.`;
   }
   if(action==="adjudicateMedical") {

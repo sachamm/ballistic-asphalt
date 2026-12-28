@@ -38,6 +38,8 @@ import {worldPublications} from "./publications.mjs";
 import {terrainRegionSources} from "./terrain-regions.mjs";
 import {levelOf} from "./evening-out.mjs";
 import {savePerson,itemPatch} from "./person-update.mjs";
+import {cloudLinePenalty} from "../rules/cloud-lines.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 const EPSILON=1e-9;
 
@@ -233,11 +235,12 @@ export async function shootCeiling(actor,payload,state,user,{
   lit.night=radarSight(lit.night,sensors);
 
   const computer=aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner.id,weapon,legacy:gunner.system.computer??0,automatic:false});
-  const modifiers=attackModifiers({
+  const ruleset=activeRuleset(state),modifiers=attackModifiers({
     range,firerSpeed:Math.abs(actor.system.speed),targetSpeed:0,effectiveSpeed:0,skill:vehicleGunnery(gunner.system),
     computer,maneuver:firingManeuver(data,local.maneuver),hazard:hazardInPhase(local),
-    visibility:sightPenalty(gunner.system,lit.blinded)+lit.night+vision.paint-cloudSteps(obscured),
-    other:CEILING_TO_HIT_BONUS+guidanceModifier(actor.system)+finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+(local.firePenalty??0)+airborneFireModifier(local)+paintPenalty(local,state.turn)
+    visibility:sightPenalty(gunner.system,lit.blinded)+lit.night+vision.paint+cloudLinePenalty({...geometry.pose,...muzzle,z:firerHeight},{...targetPoint,z:firerHeight},clouds,{ruleset}),
+    other:CEILING_TO_HIT_BONUS+guidanceModifier(actor.system)+finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+(local.firePenalty??0)+airborneFireModifier(local)+paintPenalty(local,state.turn),
+    ruleset
   });
   const turretSeat=turretGunnerBonus(actor.items.contents,actor.system.crew,gunner.id,weapon);
   if(turretSeat)modifiers.gunnerTurret=turretSeat;

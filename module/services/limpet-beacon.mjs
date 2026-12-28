@@ -17,6 +17,7 @@ import {levelOf} from "./evening-out.mjs";
 import {savePerson,itemPatch} from "./person-update.mjs";
 import {reasonedError} from "./gm-notice.mjs";
 import {walls,attachedSurfacePoint,vehicleSegments,distanceToFacing} from "./personal-explosives.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 function verifyAdjacentFacing(token,origin,levels,vehicleToken,side,tokenPose,verb) {
   const anchor=attachedSurfacePoint(vehicleToken,side,tokenPose);
@@ -29,7 +30,7 @@ function verifyAdjacentFacing(token,origin,levels,vehicleToken,side,tokenPose,ve
 async function limpetContext(actor,payload,state,user,deps,verb) {
   const pose=await personalEquipmentContext(actor,payload,state,user,deps);
   if(!state.active||!pose.scene)throw new Error(`${verb} a homing beacon from an on-foot participant in the current encounter.`);
-  if(!controlsAvailable(actor.system))throw new Error("Cannot operate equipment controls.");
+  if(!controlsAvailable(actor.system,{ruleset:activeRuleset(state)}))throw new Error("Cannot operate equipment controls.");
   const token=await deps.tokenFor(actor,payload.tokenUuid,user),scene=token.parent,levels=blastLevels(levelOf(token));
   return {pose,token,scene,levels,turnKey:`${state.id}:${state.turn}`};
 }

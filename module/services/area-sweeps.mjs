@@ -43,6 +43,8 @@ import {recordCrewAction,saveVehicle} from "./linked-deployments.mjs";
 import {amendError,failureText} from "./gm-notice.mjs";
 import {makesFlameSmoke} from "../rules/flame-smoke.mjs";
 import {isHeavyRotary,heavyRotaryFireHazard} from "../rules/heavy-rotary.mjs";
+import {cloudLinePenalty} from "../rules/cloud-lines.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 // The sweep's expenditure as ordinary fire saves it (#35): the weapon's ammunition and stamp and the vehicle's power in one vehicle update,
 // read back. A refused update fires nothing; one saved in part is reported for the GM and marked `committed`.
@@ -123,7 +125,8 @@ export async function areaSweep(actor, payload, state, user, {
   const turretRefusal = turretGunnerRefusal(actor.items.contents, actor.system.crew, gunner.id, weapon);
   if (turretRefusal) throw new Error(turretRefusal);
   const turretSeat = turretGunnerBonus(actor.items.contents, actor.system.crew, gunner.id, weapon);
-  if (!controlsAvailable(gunner.system)) throw new Error("This crew member cannot operate weapon controls.");
+  const ruleset = activeRuleset(state);
+  if (!controlsAvailable(gunner.system, {ruleset})) throw new Error("This crew member cannot operate weapon controls.");
   const local = localState(actor, state);
   if (local.specialAimBlocked && actor.system.speed !== 0) throw new Error("This maneuver prevents aimed fire until the vehicle stops.");
   if (local.firePenalty === null) throw new Error("The crash prevents aimed fire this turn.");
@@ -225,7 +228,7 @@ export async function areaSweep(actor, payload, state, user, {
     const irBlocked = hotSmokeBlocksIr(entry.hotObscured);
     const vision = personalVision(gunner, {night: state.nightCombat, irBlocked});
     vision.night = sensedNight(vision.night, sensors, {irBlocked});
-    const relative = counterTargetSpeed(sourceShape, entry.counter, Math.abs(actor.system.speed), entry.speed);
+    const relative = counterTargetSpeed(sourceShape, entry.counter, Math.abs(actor.system.speed), entry.speed, {ruleset});
     // Classic p. 59: a tracked target takes no darkness penalty, and a gunner
     // whose vehicle's occupants are blinded fires at -10 (sweeps are never automatic).
     const lit = searchlightConditions(state, {night: vision.night, targetActorUuid: entry.actorUuid, firerVehicleUuid: actor.uuid, targetToken: foundry.utils.fromUuidSync(entry.id), firer: gunner});
@@ -241,8 +244,9 @@ export async function areaSweep(actor, payload, state, user, {
       hazard: hazardInPhase(local),
       sustained: 0,
       target: "pedestrian",
-      visibility: sightPenalty(gunner.system, lit.blinded) + lit.night + vision.paint - cloudSteps(entry.obscured),
-      other: extraMod+seaStateFireModifier(actor,state)+guidanceModifier(actor.system) + entry.posture.modifier + (local.firePenalty ?? 0) + airborneFireModifier(local) + paintPenalty(local, state.turn) + spikePenalty
+      visibility: sightPenalty(gunner.system, lit.blinded) + lit.night + vision.paint + cloudLinePenalty({...first, ...muzzle, z: firerHeight}, {...entry.second, z: lowestPoint(foundry.utils.fromUuidSync(entry.id)) + targetHeight({pedestrian: true})}, clouds, {ruleset}),
+      other: extraMod+seaStateFireModifier(actor,state)+guidanceModifier(actor.system) + entry.posture.modifier + (local.firePenalty ?? 0) + airborneFireModifier(local) + paintPenalty(local, state.turn) + spikePenalty,
+      ruleset
     });
     if (entry.height) modifiers.height = entry.height;
     if (entry.over) modifiers.shootOver = SHOOT_OVER_MODIFIER;

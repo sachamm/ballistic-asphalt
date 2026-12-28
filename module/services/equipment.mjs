@@ -26,6 +26,7 @@ import {POD_KIND,POD_SOURCE,POD_SIDES,POD_TOP,POD_MOUNTS,POD_ARMOR_MAX,bodyPodCa
 import {GUIDANCE_SOURCE,canGuide,canBeGuided,guidancePrice,guidancePriceField,guidingLaser,guidedRocket} from "../rules/laser-guidance.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 import {brokenBumpers} from "../rules/bumper-trigger.mjs";
 
@@ -40,14 +41,15 @@ export async function refreshHandlingEquipment(actor) {
 }
 // The handling refresh for these items (a planned change applied), as update fields; null when nothing changes.
 export function handlingEquipmentFields(actor,items,options) {
-  const active=installedWorking(items,"activeSuspension"),bonus=equipmentHandling(items,actor.system.conditions,actor.system.speed,actor.system.design);
+  const encounterState=readEncounter(),ruleset=activeRuleset(encounterState);
+  const active=installedWorking(items,"activeSuspension"),bonus=equipmentHandling(items,actor.system.conditions,actor.system.speed,actor.system.design,{ruleset});
   const tires=actor.system.tires,family=vehicleFamily(actor.system.design.body);
   // Like an untrained driver's penalty, keep this separate from the car's built class.
   const prior=actor.system.turnState?.driverPenalty??0;
   // A workshop refresh may still see the last encounter's switch. A projected
   // switch update supplies its own jamming state before the vehicle write. Another vehicle's radio blocker jams too.
   if(!options&&actor.system.autopilot?.engaged) {
-    const state=readEncounter(),encounterId=state.active?state.id:null;
+    const state=encounterState,encounterId=state.active?state.id:null;
     options={encounterId,jamming:ownRadarJammed(actor.system,items,encounterId)||blockedByOthers(actor,state)};
   }
   const penalty=actor.system.autopilot?.engaged?(pilotDriving(actor.system,items,options)?pilotPenalty(items):0):prior;
@@ -66,7 +68,7 @@ export async function configureWheelguard(actor,payload,state) {
   const decoy=item.system.guardFake===true;
   const plastic=decoy?1:finite(payload.plastic,"Wheel guard armor",{min:0,integer:true}),metal=decoy?0:finite(payload.metal,"Wheel guard metal",{min:0,integer:true});
   const proposed={...item.system,guardCorner:payload.corner,armorType:decoy?item.system.armorType:actor.system.design.armorType,guardArmor:{max:plastic},guardMetal:{max:metal}};
-  wheelguardConstruction(actor.system.design,proposed,ARMOR[actor.system.design.armorType]);
+  wheelguardConstruction(actor.system.design,proposed,ARMOR[actor.system.design.armorType],{ruleset:activeRuleset(state)});
   if(metal&&!Object.values(actor.system.armor).some(face=>face.metalMax>0))throw new Error("Metal wheel guards require metal armor on the vehicle.");
   {const refusal=guardPositionRefusal(actor.system.design,actor.items.contents,payload.corner,item.id);if(refusal)throw new Error(refusal);}
   // A guard keeps its pair of wheels where the corner has it free; otherwise it takes the first free pair there.

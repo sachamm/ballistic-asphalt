@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {phaseStamp} from "../rules/hazards.mjs";
+import {phasesPerTurn} from "../rules/ruleset.mjs";
 import {startCrewOperation,mechanismWrite} from "./crew-operation.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 const clearOperation=()=>new foundry.data.operators.ForcedReplacement({});
 // Both mechanisms spend one firing action and complete after five phases.
 // A retractable blade shares the position and pending-operation fields only.
@@ -27,13 +29,14 @@ export async function deployTurret(actor,payload,state,person) {
   if(turret.system.turretOperation?.encounter)throw new Error("This turret is already moving.");
   if(turret.system.turretRaised===payload.raised)throw new Error("The turret is already in that position.");
   if(person.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This crew member has already acted this turn.");
-  const key=`${state.id}:${state.turn}`,at=phaseStamp(state)+5,operation=()=>turret.system.turretOperation;
+  const ruleset=activeRuleset(state),phases=phasesPerTurn(ruleset);
+  const key=`${state.id}:${state.turn}`,at=phaseStamp(state)+phases,operation=()=>turret.system.turretOperation;
   await startCrewOperation({name:turret.name,
     start:()=>turret.update({"system.turretOperation":new foundry.data.operators.ForcedReplacement({encounter:state.id,at,raised:payload.raised})}),
     started:()=>operation()?.encounter===state.id&&operation().at===at&&operation().raised===payload.raised,
     cancel:()=>turret.update({"system.turretOperation":clearOperation()}),idle:()=>!operation()?.encounter,
     spend:()=>person.update({"system.lastFired":key}),spent:()=>person.system.lastFired===key});
-  return `${turret.name}: ${payload.raised?"raising":"concealing"}; completes in five phases.`;
+  return `${turret.name}: ${payload.raised?"raising":"concealing"}; completes in ${phases===5?"five":phases} phases.`;
 }
 
 export async function finishTurretOperations(actor,state,{reset=false}={}) {

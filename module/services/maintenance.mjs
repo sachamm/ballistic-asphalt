@@ -9,7 +9,7 @@ import {metalRepairMultiplier,sectionMetalFinish} from "../rules/metal-finish.mj
 import {conscious} from "../rules/personal-effects.mjs";
 import {assertOwnedMechanic,assertRefitRequester} from "../rules/refit-access.mjs";
 import {choice,finite} from "../rules/validation.mjs";
-import {jobMinutes,maintenanceAttempt,maintenanceRequirements,serviceDifficulty,serviceVenue,restoreDurability,linkReplacement,repairPartsCost,shopRepairCost,bayFee,ARMOR_REPAIR_MULTIPLIERS} from "../rules/maintenance.mjs";
+import {jobMinutes,maintenanceAttempt,maintenanceRequirements,serviceDifficulty,serviceVenue,restoreDurability,linkReplacement,repairPartsCost,shopRepairCost,bayFee,armorRepairMultiplier} from "../rules/maintenance.mjs";
 import {replaceAllArmor} from "./armor-replacement.mjs";
 import {plantPrice} from "../rules/construction.mjs";
 import {LASER_BATTERY,fuelTankItem,fuelTankPrice,isGasEngine} from "../rules/gasoline.mjs";
@@ -46,6 +46,7 @@ import {replaceEjectionSeat} from "./escape-gear.mjs";
 import {installMetalPlate,patchMetalArmor,salvageMetalPlate} from "./dueltrack-metal.mjs";
 import {lowTechCampaignOn} from "./low-tech-campaign.mjs";
 import {lowTechWeaponCostMultiplier} from "../rules/low-tech-campaign.mjs";
+import {worldRuleset} from "./ruleset.mjs";
 
 // What a service job is work on: a part, tire or armor facing. Armor jobs name their facing instead of a target, and an
 // engine fault is work on its engine.
@@ -110,7 +111,8 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   // (component armor, a hub, a pod or a car-top carrier, #592).
   let facing=null;
   // A refusal that names its remedy says it in the service's message too.
-  if(facingArmor)try{facing=partArmor?partArmorRepair(actor.items.contents,actor.system.design,payload.target):facingArmorRepair(actor.system,payload.target);}catch(error){if(typeof error?.remedy==="string"&&error.remedy)throw new Error(`${error.message} ${error.remedy}`);throw error;}
+  const ruleset=worldRuleset();
+  if(facingArmor)try{facing=partArmor?partArmorRepair(actor.items.contents,actor.system.design,payload.target):facingArmorRepair(actor.system,payload.target,{ruleset});}catch(error){if(typeof error?.remedy==="string"&&error.remedy)throw new Error(`${error.message} ${error.remedy}`);throw error;}
   const item=facingArmor?null:actor.items.get(guardTarget?guardTarget[1]:payload.target);
   if(!armor&&!item)throw new Error("Choose an installed component or armor facing.");
   // A part saved by a surge protector is only without power (Compendium 1990 p. 92): there is nothing to repair or replace.
@@ -171,13 +173,13 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
     if(item&&(item.system.quantity??1)!==1)throw new Error("Split grouped components into individual records before repairing them.");
     const originalCost=armor?0:plantItem(item)?plantItemPrice(item,plantPrice(actor.system.design.plant,actor.system.design.engineMods??[])):fuelTankItem(item)?fuelTankPrice(item):item.system.cost+(item.type==="weapon"?retainedFittings(item.system).cost:0)+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0)+roundSelectors(item.system)*ROUND_SELECTOR.cost;
     const armorType=guardTarget?item.system.armorType:actor.system.design.armorType;
-    const armorMultiplier=facing?facing.multiplier:guardLayer==="metal"?metalRepairMultiplier(sectionMetalFinish(actor.system.design,"body")):ARMOR_REPAIR_MULTIPLIERS[armorType];
+    const armorMultiplier=facing?facing.multiplier:guardLayer==="metal"?metalRepairMultiplier(sectionMetalFinish(actor.system.design,"body")):armorRepairMultiplier(armorType,{ruleset});
     // A fuel tank's point costs a tenth of the empty tank's price (Dueltrack p. 9), not the general repair price; a shop
     // charges that for every missing point.
     // The damage a surge capacitor did to its plant is repaired at half price (Compendium 1990 p. 51).
     cost=tank?Math.round(tankRepairCost(originalCost)*(shop?resource.max-resource.value:1)*100)/100
       :shop&&!armor?shopRepairCost({...resource,originalCost,discounted:capacitorDamage(item),share:capacitorRepair(item).share})
-      :Math.round(repairPartsCost({...resource,armor,originalCost,armorMultiplier,shop}).cost*(armor?1:capacitorRepair(item).share)*100)/100;
+      :Math.round(repairPartsCost({...resource,armor,originalCost,armorMultiplier,armorType,shop,ruleset}).cost*(armor?1:capacitorRepair(item).share)*100)/100;
     if(cost>0&&funds()<cost)throw new Error(`Repair parts require $${cost} from the vehicle's service funds.`);
   }
   // The bay is hired for the job's time whatever the roll (p. 52: $50 an hour); its parts are paid only on a success.

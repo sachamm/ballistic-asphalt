@@ -7,6 +7,7 @@ import {zoneContact} from "../rules/hazards.mjs";
 import {personHeightFeet,vehicleHeightFeet} from "../rules/cloud-lines.mjs";
 import {canShootOver} from "../rules/vehicle-heights.mjs";
 import {lowestPoint} from "./climb-height.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 // Refuses a shot whose line another vehicle or an on-foot participant blocks. `except` holds token ids that don't
 // count (the targets of one sweep), `only` limits which counters do.
@@ -28,10 +29,12 @@ export function requireOpenLine({source,target=null,ray,range,state,poseOf,excep
   return {over:Boolean(first(others.filter(clears)))};
 }
 
-// -1 when the vehicle a weapon is fired from is on oil or gravel; nothing for one in the air.
+// -1 when the vehicle a weapon is fired from is on oil or gravel (or bad road/off-road in Deluxe); nothing for one in the air.
 export function firingSurface(vehicle,token,{state,tokenPose,roadZones}) {
+  const ruleset=activeRuleset(state);
   const airborne=offGround(vehicle.system.turnState);
-  const gravel=roadConditions(vehicle.system.conditions).surface==="gravel",shape=tokenPose(token);
+  const surface=roadConditions(vehicle.system.conditions).surface;
+  const gravel=surface==="gravel",badRoad=surface==="offroad"||surface==="badRoad",shape=tokenPose(token);
   const oil=!airborne&&!gravel&&roadZones(token.parent,shape.scale,state,{token}).some(zone=>["oil","burningOil"].includes(zone.data.kind)&&zoneContact([shape.pose],shape.length,shape.width,zone));
-  return firingSurfaceModifier({gravel,oil,airborne});
+  return firingSurfaceModifier({gravel,oil,badRoad,airborne,ruleset});
 }

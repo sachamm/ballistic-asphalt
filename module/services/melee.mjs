@@ -27,8 +27,10 @@ import {reasonedError} from "./gm-notice.mjs";
 import {heightsTouch} from "./climb-height.mjs";
 import {heliRetractedWheelRefusal} from "./helicopters.mjs";
 import {targetRider} from "./cycles-trikes.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter,occupants}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this pedestrian to make a melee attack.");
+  const ruleset=activeRuleset(state);
   const pikeMode=payload.pikeMode?choice(payload.pikeMode,["standard","setCharge","charge"],"pike mode"):"standard";
   const mountedCharge=pikeMode==="charge";
   const key=`${state.id}:${state.turn}`;
@@ -45,7 +47,7 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
     if(actor.system.lastFired===key)throw new Error("This character has already used this turn's firing action.");
   } else {
     if(!state.active||!state.participants.includes(actor.uuid)||actor.system.onFoot===false||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use an on-foot participant in the current encounter phase.");
-    if(!controlsAvailable(actor.system)||actor.system.boarding?.encounter||actor.system.personalOperation?.encounter||resting(data)||data.standingUntil>phaseStamp(state))throw new Error("This character cannot make a melee attack while incapacitated or busy.");
+    if(!controlsAvailable(actor.system,{ruleset})||actor.system.boarding?.encounter||actor.system.personalOperation?.encounter||resting(data)||data.standingUntil>phaseStamp(state))throw new Error("This character cannot make a melee attack while incapacitated or busy.");
     if(["sprint","crawl"].includes(data.pace))throw new Error("Finish sprinting or crawling before melee.");
     if(actor.system.lastFired===key&&!previous.count)throw new Error("This character has already used this turn's firing action.");
     if(previous.count>=arts.attacks)throw new Error("No melee attacks remain this turn.");
@@ -133,7 +135,7 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
     if(!hasParryBlade(target.actor.items.contents))throw new Error("The defender needs an available edged weapon to parry.");
   }
   const targetLocation=riderTarget?"rider":weaponStrike?(tire!==undefined?"tire":"body"):"pedestrian";
-  const modifiers=attackModifiers({visibility:personalImpairment(actor.system).penalty+lit.night+vision.paint,range:0.25,firerSpeed:carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system),targetSpeed:person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed),target:targetLocation,size:weaponStrike&&!riderTarget?targetSizeModifier({body:target.actor.system.design.body,firerArc:side}):0,skill:mode==="blade"?bladeSkillModifier(actor.system,{includeWound:false,useBladeSkill}).total:arts.toHit,other:finite(payload.modifier??0,"Melee modifier",{min:-30,max:30})+posture.modifier-(actor.system.health.value===2?2:0)});
+  const modifiers=attackModifiers({visibility:personalImpairment(actor.system,{ruleset}).penalty+lit.night+vision.paint,range:0.25,firerSpeed:carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system),targetSpeed:person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed),target:targetLocation,size:weaponStrike&&!riderTarget?targetSizeModifier({body:target.actor.system.design.body,firerArc:side,ruleset}):0,skill:mode==="blade"?bladeSkillModifier(actor.system,{includeWound:false,useBladeSkill}).total:arts.toHit,other:finite(payload.modifier??0,"Melee modifier",{min:-30,max:30})+posture.modifier-(actor.system.health.value===2?2:0),ruleset});
   modifiers.range=0;
   const required=pikeProfile?pikeProfile.toHit:mode==="blade"?held.system.toHit:2;
   const attack=person||weaponStrike?attackResult({dice:(await roll("2d6")).total,toHit:required,modifiers}):{hit:true};

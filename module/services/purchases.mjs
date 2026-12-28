@@ -45,6 +45,7 @@ import {armorTypeChangePlan,builtArmorTypes,changeKeys,storedArmorEntry} from ".
 import {sectionMetalFinish} from "../rules/metal-finish.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 import {failureText,gmNotice,privately} from "./gm-notice.mjs";
+import {worldRuleset} from "./ruleset.mjs";
 
 // Tires, ammunition and magazines have their own replacement and reload services.
 const SEPARATE_SERVICE_KINDS=["tire","ammunition","magazine"];
@@ -114,7 +115,7 @@ export function accessoryPurchasePart(actor,payload) {
 }
 
 export function accessoryPurchaseQuote(actor,part) {
-  return partPurchaseQuote(part,{design:actor.system.design,armor:actor.system.armor,originalAccessories:originalAccessoryPlan(actor),installed:actor.items.contents,originalPlant:originalPlantType(actor)});
+  return partPurchaseQuote(part,{design:actor.system.design,armor:actor.system.armor,originalAccessories:originalAccessoryPlan(actor),installed:actor.items.contents,originalPlant:originalPlantType(actor),ruleset:worldRuleset()});
 }
 
 // The work record of a job on what is already fitted: refused for a fourth mechanic in the same hour (Classic p. 41).

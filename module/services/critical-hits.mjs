@@ -8,6 +8,8 @@ import {topArmorLostToEjection} from "../rules/escape-gear.mjs";
 import {wornArmoredVest,wornFlakJacket} from "../rules/personal-vests.mjs";
 import {heliBombBayOpen} from "./helicopters.mjs";
 import {worldPublications} from "./publications.mjs";
+import {isDeluxeRuleset} from "../rules/ruleset.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 const ID="ballistic-asphalt";
 
 export function registerCriticalHits(onChange) {
@@ -30,9 +32,14 @@ export const sideOpen=(system,items,side,state,{top=false}={})=>shellArmorExpose
 // Someone behind a standing mount's shield is hit as usual: the shield has damage rules of its own.
 export async function criticalOn(hit,state,rider=null) {
   if(hit.gunshield)return "";
+  const ruleset=activeRuleset(state);
+  if(isDeluxeRuleset(ruleset)&&(hit.building||hit.lamppost||hit.kind==="building"||hit.kind==="lamppost")) {
+    const kind=hit.kind||(hit.building?"building":"lamppost");
+    return criticalEffect(0,{structural:true,kind,ruleset});
+  }
   const target=await fromUuid(hit.actorUuid),person=rider??(target?.type==="driver"?target:null);
-  if(person)return criticalEffect(armored(person)?1:0);
+  if(person)return criticalEffect(armored(person)?1:0,{ruleset});
   return target?.type==="vehicle"?criticalEffect(armorStruck(target.system,target.items.contents,hit,
-    side=>sideOpen(target.system,target.items.contents,side,state,{top:!hit.turret}))):"";
+    side=>sideOpen(target.system,target.items.contents,side,state,{top:!hit.turret}),{ruleset}),{ruleset}):"";
 }
 export const withCritical=async(hit,state,rider=null)=>criticalHit(hit,await criticalOn(hit,state,rider));
