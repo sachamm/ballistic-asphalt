@@ -19,6 +19,8 @@ import {planFallStart,planFallImpact} from "../module/services/falls.mjs";
 import {planJumpTakeoff} from "../module/services/jumping.mjs";
 import {boardMovingVehicle} from "../module/services/moving-boarding.mjs";
 import {vehicleSkillChoice,skillVehicleOptions} from "../module/services/vehicle-skill.mjs";
+import {advanceNeedleDrugs,applyNeedleHit,clearEncounterNeedleDrugs} from "../module/services/cfh-personal-weapons.mjs";
+import {controlsAvailable} from "../module/rules/personal-effects.mjs";
 import {fireGyroslugger} from "../module/services/gyrosluggers.mjs";
 
 const enc=(ruleset,{id="enc-1",turn=1,phase=1,participants=[]}={})=>({active:true,id,turn,phase,movementStarted:false,pending:[],participants,rules:{ruleset}});
@@ -175,6 +177,42 @@ test("vehicle-skill: vehicleSkillChoice and skillVehicleOptions work in Deluxe e
   const state=enc(DELUXE_RULESET,{participants:[car.uuid]});
   assert.equal(vehicleSkillChoice(person,"driving",null,state).modifier,1);
   assert.equal(skillVehicleOptions(person,state)[0].modifier,"+1");
+});
+
+test("Deluxe needle failure blocks equipment independently of concussion until the next check or cleanup",async()=>{
+  const ruleset=DELUXE_RULESET;
+  resetGameplay({ruleset});
+  const person=driver("Shooter"),state=enc(ruleset,{participants:[person.uuid]});
+  person.system.health={value:5,max:5};
+  person.system.personalEffects={stunned:30};
+  const hit={needleDrug:"soporific"};
+  await applyNeedleHit(person,hit,state);
+  const check=total=>advanceNeedleDrugs(state,{roll:async()=>({total})});
+  assert.match((await check(7))[0],/cannot act this turn/);
+  person.system.onFoot=true;
+  const [weapon]=await person.createEmbeddedDocuments("Item",[{name:"GS1",type:"weapon",system:{
+    personal:true,kind:"personalGyroslugger",personalProfile:"gyroslugger",toHit:8,
+    durability:{value:1,max:1},ammunition:{value:1,max:2},rounds:["smoke"],ge:2
+  }}]);
+  const tok=token(person,200,200,0),placed=[];
+  scene.createEmbeddedDocuments=async(_type,docs)=>{placed.push(...docs);return docs;};
+  const shot={phase:"enc-1:1:1",itemId:weapon.id,ground:true,preset:true,x:3,y:2,tokenUuid:tok.uuid};
+  const deps={tokenFor:async()=>tok,tokenPose:poseOf,assertMovementComplete:async()=>{},
+    roll:async()=>({total:7,dice:[3,4]}),saveEncounter:async()=>{}};
+  await assert.rejects(fireGyroslugger(person,shot,state,owner,deps),/cannot act/);
+  assert.equal(weapon.system.ammunition.value,1);
+  assert.equal(placed.length,0);
+  await applyNeedleHit(person,hit,state);
+  assert.deepEqual(await check(12),[]);
+  assert.equal(controlsAvailable(person.system,{ruleset}),false);
+  state.turn++;
+  assert.match((await check(12))[0],/may act this turn/);
+  assert.equal(controlsAvailable(person.system,{ruleset}),true);
+  state.turn++;
+  await check(7);
+  assert.equal(controlsAvailable(person.system,{ruleset}),false);
+  await clearEncounterNeedleDrugs([person],state);
+  assert.equal(controlsAvailable(person.system,{ruleset}),true);
 });
 
 test("gyrosluggers: fireGyroslugger smoke cloud placement sets 600-phase Deluxe vs 300-phase Classic expiry",async()=>{

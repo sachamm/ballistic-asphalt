@@ -2,6 +2,7 @@
 // Laser targeting scope, riot shield and portable searchlight (Compendium, second edition, 1990, pp. 46-47; issue #27).
 // Numbers read from printed pp. 46-47 and 91.
 import {test,beforeEach} from "node:test";
+import {DELUXE_RULESET} from "../module/rules/ruleset.mjs";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
@@ -87,6 +88,25 @@ test("riot shield in play: -1 to hand-weapon fire, intercepts front hits on 1-4 
   const phase11=String(await command("next"));
   assert.doesNotMatch(phase11,/riot shield/);
   assert.deepEqual([shield.system.durability.value,defender.system.health.value],[4,1]);
+});
+
+for(const guide of [false,true])test("Deluxe stunned operator aiming "+(guide?"laser guidance":"portable searchlight"),async()=>{
+  resetGameplay({ruleset:DELUXE_RULESET});allow();
+  const person=driver("Lookout"),pilot=driver("Pilot"),car=vehicle("Target",pilot);
+  person.system.onFoot=true;
+  game.actors.push(person,pilot,car);
+  token(person,0,0,0);const target=token(car,0,200,0);canvas.scene=scene;
+  await command("setupPersonal",person,{preset:guide?"rifle":"portableSearchlight"});
+  const itemId=person.items.at(-1).id;
+  if(guide){
+    await command("setupLaserScope",person,{itemId});
+    await command("configurePersonalGuidance",person,{itemId,role:"laser",paid:false});
+  }else await command("setNightCombat",null,{enabled:true});
+  await command("start");await command("finishPedestrianMove",person);await command("skipMovement",car);
+  person.system.personalEffects={stunned:10};
+  const report=await command(guide?"aimLaserScope":"operatePortableSearchlight",person,{itemId,targetUuid:target.uuid,guide,mode:"blind",modifier:3});
+  assert.match(report,/total 4 vs [67]: miss/);
+  assert.match(report,/"visibility":-3/);
 });
 
 test("laser targeting scope pure rules: $500, 0 GE, +1 to hit, personal guidance eligibility",()=>{

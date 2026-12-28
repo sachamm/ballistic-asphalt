@@ -8,13 +8,15 @@ import {advanceWaterGear,aquaticPanel,waterGear} from "../module/services/aquati
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {resetGameplay,scene,driver,vehicle,gun,token,command,phases,saved,owner,RegionDocument} from "./support/gameplay-fixture.mjs";
 
+import {DELUXE_RULESET} from "../module/rules/ruleset.mjs";
 let person;
-beforeEach(()=>{
-  resetGameplay();
+beforeEach(()=>setup());
+function setup(options){
+  resetGameplay(options);
   person=driver("Swimmer");game.actors.push(person);
   const get=game.settings.get;
   game.settings.get=(s,k)=>k===publicationSettingKey("catalog-2039-1989")||get(s,k);
-});
+}
 const gear=(job,extra={})=>command("waterGear",person,{job,...extra});
 const position=mode=>gear("immersion",{mode});
 const pass=(seconds,weather="calm")=>gear("time",{seconds,weather});
@@ -68,6 +70,18 @@ test("a leaking tank loses air each phase aboard a participating vehicle",async(
   assert.ok(saved.participants.includes(car.uuid)&&!saved.participants.includes(person.uuid));
   await phases(2);assert.equal(tank.system.airPhases,48);
 });
+for(const preset of ["divingGear","armoredDivingGear"])test("Deluxe four-hour setup and refill: "+preset,async()=>{
+  setup({ruleset:DELUXE_RULESET});
+  const tank=await fit(preset);
+  assert.equal(tank.system.airPhases,144000);
+  assert.equal(aquaticPanel(person,{}).rows[0].seconds,14400);
+  await position("diving");await pass(14399);
+  assert.equal(tank.system.airPhases,10);
+  assert.match(await pass(1),/no tank air/);
+  await position("dry");await gear("refill",{itemId:tank.id});
+  assert.equal(tank.system.airPhases,144000);
+});
+
 test("four-hour tank clock pauses at the surface and exhaustion leaves a diver submerged",async()=>{
   const tank=await fit("divingGear");
   assert.equal(personalLoad(person.items.contents),3);

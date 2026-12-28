@@ -249,7 +249,7 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   // All normal modifiers except darkness: the operator's own impairment, paint
   // and any searchlight blinding them still count; the night entry does not.
   const ownBlinding=searchlightConditions(state,{firerVehicleUuid:actor.uuid,firer:operator}).blinded;
-  const visibility=sightPenalty(operator.system,ownBlinding)+personalVision(operator,{night:false}).paint+cloudLinePenalty({...first,z:counterElevation(source)+firingHeight({mount:light.system.mount,vehicle:source.actor})},{...second,z:lowestPoint(target)+targetHeight({pedestrian,vehicle:target.actor})},sceneCloudVolumes(source.parent,scale,roadZones),{ruleset});
+  const visibility=sightPenalty(operator.system,ownBlinding,{ruleset})+personalVision(operator,{night:false}).paint+cloudLinePenalty({...first,z:counterElevation(source)+firingHeight({mount:light.system.mount,vehicle:source.actor})},{...second,z:lowestPoint(target)+targetHeight({pedestrian,vehicle:target.actor})},sceneCloudVolumes(source.parent,scale,roadZones),{ruleset});
   const modifiers=attackModifiers({range:climbRange(source,target,range),firerSpeed,targetSpeed,effectiveSpeed:relative,skill:vehicleGunnery(operator.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),target:pedestrian?"pedestrian":"body",size,visibility,other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+guidanceModifier(actor.system)+(local.firePenalty??0)+paintPenalty(local,state.turn),ruleset});
   // Classic p. 59 applies the normal modifiers, so p. 37's height penalty too. A light is not a weapon: no elevation limit.
   const height=heightModifier(lowestPoint(target)-counterElevation(source));
@@ -347,7 +347,7 @@ export async function operatePortableSearchlight(actor,payload,state,user,{asser
   const relative=counterTargetSpeed(tokenPose(source),tokenPose(target),firerSpeed,targetSpeed,{ruleset});
   const size=pedestrian?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,ruleset});
   const ownBlinding=searchlightConditions(state,{firerVehicleUuid:carrier?.uuid??"",firer:actor}).blinded;
-  const visibility=sightPenalty(actor.system,ownBlinding)+personalVision(actor,{night:false}).paint+cloudLinePenalty({...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier})},{...second,z:lowestPoint(target)+targetHeight({pedestrian,vehicle:target.actor})},sceneCloudVolumes(source.parent,scale,roadZones),{ruleset});
+  const visibility=sightPenalty(actor.system,ownBlinding,{ruleset})+personalVision(actor,{night:false}).paint+cloudLinePenalty({...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier})},{...second,z:lowestPoint(target)+targetHeight({pedestrian,vehicle:target.actor})},sceneCloudVolumes(source.parent,scale,roadZones),{ruleset});
   const modifiers=attackModifiers({range:climbRange(source,target,range),firerSpeed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),target:pedestrian?"pedestrian":"body",size,visibility,other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(carrier&&firerSpeed?(role==="driver"?-3:-1):0)+(local.firePenalty??0),ruleset});
   const height=heightModifier(lowestPoint(target)-lowestPoint(source));
   if(height)modifiers.height=height;
