@@ -15,19 +15,34 @@ const encounters = {
   "cm-arena-relay": "brush",
   "cm-road-cedar-cut": "woods",
   "cm-road-subsidence": "hole",
-  "cm-road-gravity-run": "slope"
+  "cm-road-gravity-run": "slope",
+  "cm-stop-emberline": "fixedObstacle",
+  "cm-stop-rimehook": "fixedObstacle",
+  "cm-mil-cinder-vault": "pit",
+  "cm-mil-pineglass": "woods",
+  "cm-mil-dock": "water",
+  "cm-off-cinder": "pit",
+  "cm-off-seedfall": "woods",
+  "cm-off-tide": "water",
+  "cm-off-reed": "paved"
 };
 
-test("Classic arena and road scenarios resolve by category, ruleset and key", () => {
+test("Classic maps resolve by category, ruleset, name and key", () => {
   assert.equal(Object.keys(byKey).length, maps.length);
-  for (const category of ["arena", "road"]) {
+  for (const m of maps) {
+    const criteria = {category: m.category, ruleset: "classic-2014", query: m.name};
+    assert.deepEqual(filterSampleMaps(maps, criteria), [m], m.key);
+    assert.deepEqual(filterSampleMaps(maps, {...criteria, ruleset: "deluxe-1985"}), []);
+    assert.equal(byKey[m.key], m);
+    assert.ok(Object.isFrozen(m.regions) && Object.isFrozen(m.scenario.objectives));
+  }
+  assert.equal(maps.length, Object.keys(encounters).length);
+  for (const [category, prefix] of Object.entries({
+    arena: "arena", road: "road", stop: "stop", military: "mil", offroad: "off"
+  })) {
     const matches = filterSampleMaps(maps, {category, ruleset: "classic-2014"});
-    const expected = Object.keys(encounters).filter(key => key.startsWith("cm-" + category + "-"));
+    const expected = Object.keys(encounters).filter(key => key.startsWith("cm-" + prefix + "-"));
     assert.deepEqual(matches.map(m => m.key).sort(), expected.sort());
-    for (const m of matches) {
-      assert.equal(byKey[m.key], m);
-      assert.ok(Object.isFrozen(m.regions) && Object.isFrozen(m.scenario.objectives));
-    }
   }
 });
 
@@ -39,7 +54,7 @@ checkMapCatalog(maps, "classic", ({map, scene, regions}) => {
   const required = scene.flags["ballistic-asphalt"].requiredPublications;
   for (const id of required) assert.ok(Object.hasOwn(PUBLICATIONS, id), id);
   const kinds = new Set(regions.map(r => r.kind));
-  if (Object.hasOwn(encounters, map.key)) assert.ok(kinds.has(encounters[map.key]), map.key);
+  assert.ok(kinds.has(encounters[map.key]), map.key);
   if (kinds.has("slope")) assert.ok(required.includes(SLOPE_SOURCE.publication));
   if (ATLAS_TERRAIN_KINDS.some(kind => kinds.has(kind)) || regions.some(r => r.steepSideways)) {
     assert.ok(required.includes(ROAD_ATLAS_SOURCE.publication));

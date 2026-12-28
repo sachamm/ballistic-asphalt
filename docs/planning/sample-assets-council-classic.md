@@ -261,3 +261,39 @@ a gameplay fixture. A GM tracks scoring, handles breaches and resolves
 falls. Routes assume successful control rolls and no interference.
 Subsidence uses the engine's existing short-move and overlap conventions.
 Live imports, multiplayer outcomes and competitive balance remain untested.
+
+## R2-3B - Classic truck stops, military bases and off-road sites - #945
+
+Five Astra High authors built these encounters. Independent Astra High
+reviewers assessed the first version at `d6515275`. The visual recheck at
+`cb7cb78b` confirmed the new Tideglass passage markers and higher contrast
+Reedlight starts. Gameplay passed the Rimehook retirement clarification
+and the Cinder Bloom and Reedlight route checks at `69594e9e`.
+
+Rules, gameplay and technical reviewers cleared the three revised guides
+at `d7420a92`. The truck stops apply Classic pp. 27-28 and Truck Stop
+section 10 to shots at pavement. The burst interrupts inspection or socket
+scoring under the original scenario rules. It does not damage vehicles.
+At Needle Sound the GM moves amphibious cars manually while afloat, waives
+remaining movement and resolves control losses once on Boat Crash Table 5.
+Automated movement can still queue a road skid that a separate boat roll
+cannot clear.
+
+| Map | Rules | Gameplay | Visual and technical | Weighted |
+| --- | ---: | ---: | ---: | ---: |
+| Emberline Truck Exchange | 10.00 | 9.94 | 9.96 | 9.970 |
+| Rimehook Overnight | 10.00 | 9.93 | 9.95 | 9.964 |
+| Cinder Vault | 10.00 | 9.94 | 9.97 | 9.973 |
+| Pineglass Station | 10.00 | 9.92 | 9.95 | 9.961 |
+| Needle Sound Naval Station | 10.00 | 9.91 | 9.97 | 9.964 |
+| Cinder Bloom | 10.00 | 9.91 | 9.94 | 9.955 |
+| Seedfall | 10.00 | 9.94 | 9.96 | 9.970 |
+| Tideglass Narrows | 10.00 | 9.92 | 9.95 | 9.961 |
+| Reedlight Census | 10.00 | 9.90 | 9.97 | 9.961 |
+
+The weighted mean is 9.96433 and the minimum is 9.955. Offline Foundry
+14.371 validation covered nine Scenes and Journals, 67 Regions and 328 Walls.
+Tests exercise both journal macros and the scoring interruption, including
+a delayed scanner approach and a six-point socket route under two direct
+hits. Route timing assumes successful handling and no opposing interference.
+No live import or opposed multiplayer session was run.
