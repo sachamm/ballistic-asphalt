@@ -172,6 +172,8 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
     // The shot at `target`, read only. `carried` is where a miss at another target (`passed`) enters this one's counter
     // (Classic p. 37): it hits the body, on the first shot's line, and wasn't aimed, so it earns no sustained fire.
     const aim=(target,carried=null)=>{
+      const compendiumOn=worldPublications().has(COMPENDIUM_PUBLICATION);
+      const skillMod=compendiumOn&&isArcheryWeapon(weapon)?archerySkillModifier(actor.system).total:personalGunnery(actor.system);
       if(targetMissileId) {
         const missile=(state.missiles??[]).find(entry=>entry.id===targetMissileId);
         if(!missile)throw new Error("Choose an active guided missile in flight.");
@@ -189,7 +191,7 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
         const speed=loose?loose.speed:carrier?Math.abs(carrier.system.speed):footSpeed(actor);
         if(local.specialAimBlocked&&speed||local.firePenalty===null)throw new Error("The vehicle's current movement prevents aimed fire.");
         const part=missile.target===source.uuid||missile.target===actor.uuid||Boolean(carrier&&missile.target===carrier.uuid)?"missileTarget":"missileOther",vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=searchlightConditions(state,{night:vision.night,firerVehicleUuid:carrier?.uuid??"",firer:actor});
-        const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed:0,effectiveSpeed:0,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),target:part,visibility:sightPenalty(actor.system,lit.blinded,{ruleset})+lit.night+vision.paint+cloudLinePenalty(start3d,end3d,clouds,{ruleset}),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0),ruleset});
+        const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed:0,effectiveSpeed:0,skill:skillMod,maneuver:local.maneuver??0,hazard:hazardInPhase(local),target:part,visibility:sightPenalty(actor.system,lit.blinded,{ruleset})+lit.night+vision.paint+cloudLinePenalty(start3d,end3d,clouds,{ruleset}),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0),ruleset});
         applyVegetation(modifiers,vegetation);
         const surface=carrier?firingSurface(loose?{system:{turnState:{},conditions:{}}}:carrier,source,{state,tokenPose,roadZones}):0;
         if(surface)modifiers.surface=surface;
@@ -263,8 +265,6 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
       const vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)});
       const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:target?.actor.uuid??"",firerVehicleUuid:carrier?.uuid??"",targetToken:target,firer:actor});
       const sizeMod=object||person||roofTarget?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:part,ruleset});
-      const compendiumOn=worldPublications().has(COMPENDIUM_PUBLICATION);
-      const skillMod=compendiumOn&&isArcheryWeapon(weapon)?archerySkillModifier(actor.system).total:personalGunnery(actor.system);
       const modifiers=attackModifiers({range:distance,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:skillMod,maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained,target:person?"pedestrian":part,size:sizeMod,visibility:sightPenalty(actor.system,lit.blinded,{ruleset})+lit.night+vision.paint+cloudLinePenalty({...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier,mount:roof==="sunroof"?"sunroof":""})},{...second,...impact,z:object?lowestPoint(source):lowestPoint(target)+targetHeight({pedestrian:person,part,vehicle:target.actor})},clouds,{ruleset}),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!object&&!person&&!component?(long?long.modifier:inArc(second,first,side,targetDims)?0:-2):0),ruleset});
       structureModifiers(modifiers,object?.aim);
       if(chuteTarget?.open)modifiers.location=2;

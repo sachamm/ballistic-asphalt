@@ -442,3 +442,47 @@ for(const scope of [true,false])test("Missile fire applies the firer's "+(scope?
   assert.match(report,scope?/"laserScope":1/:/"riotShield":-1/);
   assert.doesNotMatch(report,/riotShieldTarget/);
 });
+
+for(const [profile,compendium,expected] of [["bow",true,3],["bow",false,1],["rifle",true,1]]) {
+  test("Deluxe missile shot with "+profile+" and Compendium "+(compendium?"enabled":"disabled")+" uses skill "+expected,async()=>{
+    const get=game.settings.get;
+    game.settings.get=(scope,key)=>key==="publication-compendium-2e-1990"?compendium:key==="publication-dueltrack-1986"||get(scope,key);
+    const {actor,state,fire}=await personalShot(profile);
+    actor.system.campaign={skills:[{key:"archery",level:3},{key:"handgunner",level:1}]};
+    state.missiles=[{id:"incoming",name:"Incoming",pose:{x:2.5,y:1.5},target:actor.uuid}];
+    const report=await fire({targetMissileId:"incoming"});
+    assert.match(report,new RegExp('"skill":'+expected+'[,}]'));
+  });
+}
+
+test("Deluxe zero-delay throw lands and detonates once at the end of phase ten",async()=>{
+  const thrower=driver("Thrower"),target=driver("Target");
+  thrower.system.onFoot=target.system.onFoot=true;
+  game.actors.push(thrower,target);
+  const source=token(thrower,100,100,0);
+  token(target,300,100,0);
+  canvas.scene=source.parent;
+  const state=dx({participants:[thrower.uuid,target.uuid]});
+  await personalEquipment(thrower,"setupPersonal",{preset:"blastGrenade",grenadeDelay:0},dx({active:false}),gm);
+  const grenade=thrower.items.contents.find(item=>item.system.kind==="personalGrenade");
+  const deps={tokenFor:async()=>source,tokenPose:poseOf,assertMovementComplete:async()=>{},roadZones:()=>[],roll:rolls([[6,6],[4]]),saveEncounter:async()=>{}};
+  await throwGrenade(thrower,{itemId:grenade.id,x:3.25,y:1.5,phase:"dx1:1:1",tokenUuid:source.uuid},state,gm,deps);
+  const [{id,landsAt,detonatesAt}]=state.grenades;
+  assert.deepEqual([landsAt,detonatesAt],[10,9]);
+  for(;state.phase<10;state.phase++)await resolveGrenades(state,deps,{endPhase:true});
+  await resolveGrenades(state,deps);
+  assert.equal(state.grenades[0].status,"flying");
+  assert.equal(state.pending.length,0);
+  await resolveGrenades(state,deps,{endPhase:true});
+  assert.equal(state.grenades.length,0);
+  const [completed]=state.grenadeHistory;
+  assert.equal(completed.id,id);
+  assert.equal(completed.completedAt,9);
+  assert.equal(completed.landingDice,12);
+  assert.equal(completed.blastRoll,4);
+  assert.ok(state.pending.some(hit=>hit.actorUuid===target.uuid&&hit.amount>0));
+  const queued=state.pending.length;
+  await resolveGrenades(state,{...deps,roll:()=>assert.fail("duplicate detonation")},{endPhase:true});
+  assert.equal(state.pending.length,queued);
+  assert.equal(state.grenadeHistory.length,1);
+});
