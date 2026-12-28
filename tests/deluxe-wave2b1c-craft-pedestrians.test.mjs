@@ -251,14 +251,21 @@ test("trailers service uses 1d6 CT2, Deluxe jackknife, and 10-phase stamps", asy
     formulas.push(f);
     return {total: 5}; // 5 > 3 holds jackknife
   };
-  const followNotes = await followCoupledTrailer(car, carTok, {distance: 0, cause: "maneuver"}, state, {
+  const followDeps = {
     encounterCounter: a => (a.uuid === tr.uuid ? trTok : carTok),
     tokenPose: t => ({pose: {x: t.x / 100, y: t.y / 100, rotation: t.rotation}, length: 1, width: 0.5, scale: 100}),
     updatePose: async () => {},
     roll,
     refreshPerformance: async () => {}
-  });
+  };
+  const followNotes = await followCoupledTrailer(car, carTok, {distance: 0, cause: "maneuver"}, state, followDeps);
   assert.ok(followNotes.some(n => /break check 1d6 5: coupling holds/.test(n)));
+  assert.equal(formulas.length, 1);
+
+  // Repeating a sub-inch maneuver in the same Deluxe phase does not double-roll the jackknife break check
+  const repeatNotes = await followCoupledTrailer(car, carTok, {distance: 0, cause: "maneuver"}, state, followDeps);
+  assert.equal(formulas.length, 1);
+  assert.ok(!repeatNotes.some(n => /break check/.test(n)));
 
   // detachTrailerInPlay rolls 1d6 for CT2 when loose trailer fails control at 70 mph (Deluxe HC -1 target 2)
   car.system.speed = 70;

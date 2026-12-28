@@ -353,9 +353,9 @@ export async function followCoupledTrailer(towActor,towToken,movePayload,state,d
     }
   }
   // Two sub-inch moves in the same phase do not double-count or double-roll jackknife checks (Compendium pp. 17-18).
-  const alreadyCheckedThisPhase=jackknifed&&cause==="maneuver"&&samePhase&&priorPhases>0;
+  const alreadyCheckedThisPhase=jackknifed&&cause==="maneuver"&&samePhase&&(isDeluxeRuleset(ruleset)||priorPhases>0);
   const previewCheck=alreadyCheckedThisPhase
-    ?{jackknifed:true,phases:priorPhases,armorDestroyed:true,rollDue:false,breaks:false}
+    ?{jackknifed:true,phases:priorPhases,armorDestroyed:!isDeluxeRuleset(ruleset),rollDue:false,breaks:false}
     :jackknifeCheck({jackknifed,cause,priorPhases,semi,ruleset});
   const finalCheck=previewCheck.needsRoll?jackknifeCheck({jackknifed,cause,priorPhases,semi,roll:(await deps.roll("1d6")).total,ruleset}):previewCheck;
   const towPatch={"system.tow.jackknifePhases":finalCheck.phases,"system.tow.jackknifeLastPhase":finalCheck.jackknifed?currentPhase:""};
