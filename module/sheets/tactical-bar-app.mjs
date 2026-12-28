@@ -1,0 +1,506 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {HOOK_REGISTRY_EVENTS, SheetLifecycleMixin, announceLiveText} from "./sheet-lifecycle.mjs";
+import {TACTICAL_BAR_APP_ID, TACTICAL_BAR_TEMPLATE, buildTacticalBarContext} from "./tactical-bar-vm.mjs";
+import {CommandGate, SalvoComposer, OverrideLedger} from "./tactical-bar-state.mjs";
+import {
+  applyTacticalBarLayout, bindLayoutObservers, clearTacticalBarLayout, measureLayoutEnvironment, minimizeCameraDock
+} from "./tactical-bar-layout.mjs";
+import {ParticipantDrawerApp, buildParticipantDrawerContext, closeDrawerSafely} from "./participant-drawer.mjs";
+
+const disclosures = {
+  barToggleMore: ["moreOpen", "[data-row1-overflow] button"],
+  barToggleGmMenu: ["gmMenuOpen", '[data-tray-section="gm-queue"]'],
+  barToggleCrewOverflow: ["crewOverflowOpen", "[data-crew-overflow] button"],
+  barToggleAllActions: ["allActionsOpen", "[data-all-actions-overflow] button"]
+};
+const layoutHooks = new Set(["renderCameraViews", "closeCameraViews", "renderChatInput", "collapseSidebar",
+  "collapseSceneNavigation", "renderSceneNavigation", "clientSettingChanged"]);
+const owner = "[data-ba-app-root]";
+const controls = "button, input, select, textarea, summary, [tabindex]";
+const enabled = el => el && !el.disabled && !el.matches(":disabled") && !el.closest('[hidden], [inert], [aria-disabled="true"]');
+const identity = el => JSON.stringify([el.tagName, el.name, el.closest("details")?.className,
+  Object.entries(el.dataset).filter(([key]) => key !== "keyboardFocus").sort()]);
+const report = error => {
+  console.error("Tactical Bar", error);
+  globalThis.ui?.notifications?.error?.("The Tactical Bar could not complete that action.");
+};
+
+function drawerData(input) {
+  return {
+    state: input.state, participants: input.participants, obligations: input.obligations,
+    viewerIsGM: Boolean(input.user?.isGM), blockers: input.blockers,
+    activeTokenUuid: input.actingToken?.uuid, activeActorUuid: input.actor?.uuid,
+    targetedTokenUuid: input.targetSnapshot?.tokenUuid, targetedActorUuid: input.targetSnapshot?.uuid,
+    phaseEndWaiting: input.phaseEndWaiting
+  };
+}
+
+function focus(el) {
+  if (!enabled(el)) return false;
+  el.focus({preventScroll: true});
+  el.scrollIntoView?.({block: "nearest", inline: "nearest"});
+  return true;
+}
+
+function navigateTabs(event, tab) {
+  const list = tab.closest('[role="tablist"]');
+  if (!list) return;
+  const tabs = [...list.querySelectorAll('[role="tab"]')].filter(enabled);
+  const vertical = list.getAttribute("aria-orientation") === "vertical";
+  const rtl = list.ownerDocument.defaultView.getComputedStyle(list).direction === "rtl";
+  const step = vertical ? {ArrowUp: -1, ArrowDown: 1} : {ArrowLeft: rtl ? 1 : -1, ArrowRight: rtl ? -1 : 1};
+  const index = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+    : (tabs.indexOf(tab) + step[event.key] + tabs.length) % tabs.length;
+  if (!tabs[index]) return;
+  event.preventDefault();
+  event.stopPropagation();
+  for (const item of tabs) item.tabIndex = item === tabs[index] ? 0 : -1;
+  focus(tabs[index]);
+}
+
+export function createTacticalBarClass(Base) {
+  let instance;
+  return class TacticalBar extends SheetLifecycleMixin(Base) {
+    static DEFAULT_OPTIONS = {
+      id: TACTICAL_BAR_APP_ID, tag: "div", classes: ["ballistic-asphalt", "ba-tactical-bar"],
+      window: {frame: false, positioned: false}
+    };
+    static PARTS = {barContent: {template: TACTICAL_BAR_TEMPLATE}};
+    static get instance() { return instance; }
+    static getInstance(options) { return instance ?? new this(options); }
+    static open(options) { return this.getInstance(options).render({force: true}); }
+
+    constructor({getInput, dispatch, Drawer = ParticipantDrawerApp, ...options} = {}) {
+      if (instance) return instance;
+      if (typeof getInput !== "function" || typeof dispatch !== "function") {
+        throw new TypeError("Tactical Bar requires getInput and dispatch.");
+      }
+      super(options);
+      this.getInput = getInput;
+      this.dispatch = dispatch;
+      this.Drawer = Drawer;
+      this.ui = {commandGate: new CommandGate(), salvoComposer: new SalvoComposer(), overrideLedger: new OverrideLedger()};
+      this.drawer = null;
+      this._themes = new Set();
+      this._events = new WeakSet();
+      instance = this;
+    }
+
+    async render(options = {}) {
+      if (this._shutdown && !options.rebindAfterFailedClose) await this._shutdown;
+      if (instance && instance !== this) return instance.render(options);
+      instance = this;
+      return super.render(options);
+    }
+
+    async _renderFrame(options) {
+      const frame = await super._renderFrame(options);
+      frame.classList.remove("application");
+      frame.setAttribute("data-ba-app-root", "");
+      frame.setAttribute("data-keyboard-focus", "true");
+      frame.setAttribute("role", "region");
+      frame.setAttribute("aria-label", "Tactical Bar");
+      frame.tabIndex = -1;
+      return frame;
+    }
+
+    _insertElement(element) {
+      const doc = element.ownerDocument;
+      const bottom = doc.querySelector("#ui-bottom");
+      if (bottom) bottom.insertBefore(element, bottom.querySelector("#hotbar"));
+      else doc.body.appendChild(element);
+    }
+
+    _measure() {
+      const doc = this.element?.ownerDocument ?? globalThis.document;
+      const env = measureLayoutEnvironment({doc, win: doc?.defaultView, barElement: this.element,
+        drawerElement: this.drawer?.element, drawerOpen: this.ui.drawerOpen});
+      const previousState = this._layout?.stateSnapshot;
+      const reEvaluateUnlatch = previousState && (["viewportWidthPx", "viewportHeightPx", "uiScale"]
+        .some(key => env[key] !== previousState[key]) || this._rootPx !== env.rootPx ||
+        this._camera !== JSON.stringify(env.cameraDock) || (this.context?.drawerOpen && !this.ui.drawerOpen));
+      return {...env, previousState, reEvaluateUnlatch};
+    }
+
+    async _snapshot() {
+      let live = await this.getInput({ui: this.ui, app: this});
+      const scope = JSON.stringify([live.user?.id, live.user?.isGM, live.state?.active, live.state?.id,
+        live.actor?.uuid, live.actingToken?.uuid]);
+      if (this._actorScope && this._actorScope !== scope) {
+        // A changed counter must not inherit the previous counter's aim or drafts.
+        this._resetDrafts();
+        delete this.ui.actingCrewId;
+        this._clearDisclosures();
+        if (!this.ui.drawerOpen || !live.state?.active) this._panel(null);
+        live = await this.getInput({ui: this.ui, app: this});
+      }
+      this._actorScope = scope;
+      // Only drafts and presentation state may override the live provider.
+      const input = {...live, layout: undefined, layoutInput: {...live.layoutInput, ...this._measure()}};
+      for (const key of ["actingCrewId", "commandGate", "gateAction", "salvoComposer", "overrideLedger", "pointPicker",
+        "activePanel", "panelOpen", "trayOpen", "activeTraySection", "drawerOpen", "moreOpen", "crewOverflowOpen",
+        "allActionsOpen", "gmMenuOpen"]) {
+        if (Object.hasOwn(this.ui, key)) input[key] = this.ui[key];
+      }
+      for (const key of ["moveDraft", "speedDraft", "salvo", "launcher", "collision"]) {
+        if (this.ui[key]) input[key] = {...live[key], ...this.ui[key]};
+      }
+      return {input, context: buildTacticalBarContext(input)};
+    }
+
+    async _prepareContext(options) {
+      const base = await super._prepareContext(options);
+      const {input, context} = await this._snapshot();
+      this._input = input;
+      return {...base, ...context};
+    }
+
+    async _preRender(context, options) {
+      await super._preRender?.(context, options);
+      const active = this.element?.ownerDocument.activeElement;
+      this._priorFocus = active?.closest(owner) === this.element && active ? identity(active) : null;
+      this._drawerFocus = !!this.drawer?.element?.contains(active);
+      if (this._drawerFocus) this.drawer._captureFocusIdentity?.();
+    }
+
+    _applyLayout(context) {
+      const doc = this.element.ownerDocument;
+      const args = {doc, barElement: this.element, themeTracker: this._themes};
+      this.element.hidden = context.hidden;
+      if (context.hidden) {
+        this._panel(null);
+        this._clearDisclosures();
+        clearTacticalBarLayout(args);
+        this._layout = null;
+        return;
+      }
+      applyTacticalBarLayout(context.layout, args);
+      this._layout = context.layout;
+      this._rootPx = this._input.layoutInput.rootPx;
+      this._camera = JSON.stringify(this._input.layoutInput.cameraDock);
+    }
+
+    _bindObservers() {
+      const registry = this.hookRegistry;
+      if (registry === this._boundRegistry) return;
+      this._boundRegistry = registry;
+      const doc = this._layoutDocument = this.element.ownerDocument;
+      const update = () => this.refresh().catch(report);
+      registry.onMany(HOOK_REGISTRY_EVENTS.filter(name => !layoutHooks.has(name)), update, {coalesce: true});
+      bindLayoutObservers({
+        hookRegistry: registry, doc, win: doc.defaultView, barElement: this.element,
+        onLayoutChange: () => registry.schedule(update),
+        getDockFocusState: () => ({isDocked: this.context.isDocked, isPanelOpen: this.context.panelOpen,
+          isTinyViewport: this.context.layout.tinyViewport}),
+        onCollapsePanel: () => {
+          this._panel(null);
+          this._clearDisclosures();
+          update();
+        }
+      });
+    }
+
+    async _onRender(context, options) {
+      await super._onRender(context, options);
+      if (this._closing || this._disposed || !this.element) return;
+      const root = this.element;
+      this.context = context;
+      // Keep the dock panel outside the replaceable Handlebars part.
+      const panel = root.querySelector(".ba-tactical-bar-part [data-ba-dock-panel]");
+      if (this._panelElement !== panel) this._panelElement?.remove();
+      this._panelElement = panel;
+      if (panel) root.insertBefore(panel, root.firstChild);
+      this._applyLayout(context);
+      this._bindObservers();
+      this._bindControls();
+      await this._syncDrawer(context);
+      if (this._closing || this._disposed || this.context !== context) return;
+      this._restoreFocus();
+      // A newly mounted drawer can narrow the desktop before any resize event.
+      if (context.drawerOpen && context.isDesktop) {
+        const rect = this._measure().rightObstructions.participantDrawer;
+        if (JSON.stringify(rect) !== JSON.stringify(this._input.layoutInput.rightObstructions.participantDrawer)) {
+          this.hookRegistry.schedule(() => this.refresh().catch(report));
+        }
+      }
+    }
+
+    _bindControls() {
+      const root = this.element;
+      const bind = (type, fn) => this.domScope.on(root, type, event => {
+        if (event.target.closest(owner) !== root || this._events.has(event)) return;
+        this._events.add(event);
+        fn(event);
+      });
+      const pointer = event => {
+        event.stopPropagation();
+        const target = event.target.closest("[data-action]");
+        if ((event.button ?? 0) !== 0 || !enabled(target) || target.closest(owner) !== root || target.matches("input, select, textarea")) return;
+        this._route(target.dataset.action, event, target).catch(report);
+      };
+      bind("click", pointer);
+      bind("auxclick", pointer);
+      bind("change", event => {
+        const target = event.target;
+        if (!enabled(target) || !target.matches("input, select, textarea")) return;
+        event.stopPropagation();
+        this._route(target.dataset.action || "barChange", event, target).catch(report);
+      });
+      bind("keydown", event => this._keydown(event));
+      bind("focusin", event => event.target.scrollIntoView?.({block: "nearest", inline: "nearest"}));
+      for (const details of root.querySelectorAll("details")) {
+        if (details.closest(owner) !== root) continue;
+        const key = details.matches("[data-launcher-checklist]") ? "checklistOpen" : "exactOpen";
+        if (key in this.ui) details.open = this.ui[key];
+        this.domScope.on(details, "toggle", () => { this.ui[key] = details.open; });
+      }
+      const verbs = root.querySelector("[data-verb-bar]");
+      const tabs = root.querySelectorAll('[role="tab"]');
+      if (verbs && tabs.length) {
+        verbs.id = TACTICAL_BAR_APP_ID + "-verbs";
+        verbs.setAttribute("role", "tabpanel");
+        if (!verbs.querySelector("button:not(:disabled)")) {
+          verbs.tabIndex = 0;
+          verbs.dataset.keyboardFocus = "true";
+        }
+        for (const tab of tabs) {
+          tab.setAttribute("aria-controls", verbs.id);
+          if (tab.getAttribute("aria-selected") === "true") verbs.setAttribute("aria-labelledby", tab.id);
+        }
+      }
+    }
+
+    _keydown(event) {
+      const {key, target} = event;
+      if (key === "Tab" || key === "Enter" || key === " " || event.code === "Space") {
+        event.stopPropagation();
+        return; // Leave focus traversal and activation to native controls.
+      }
+      if (target.matches('[role="tab"]')) navigateTabs(event, target);
+      const picker = target.closest("[data-point-picker]");
+      if (picker && ["ArrowUp", "ArrowRight", "ArrowDown", "ArrowLeft", "Escape"].includes(key)) {
+        event.preventDefault();
+        event.stopPropagation();
+        const button = picker.querySelector(key === "Escape" ? '[data-action="barPointCancel"]'
+          : '[data-direction="' + key.slice(5).toLowerCase() + '"]');
+        if (enabled(button)) this._route(button.dataset.action, event, button).catch(report);
+        return;
+      }
+      if (key !== "Escape") return;
+      const action = Object.keys(disclosures).find(name => this.ui[disclosures[name][0]]) ??
+        (this.context.drawerOpen ? "barToggleOrder" : this.context.showPanelContainer ? "barCloseTray" : null);
+      if (!action) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this._route(action, event, target).catch(report);
+    }
+
+    _resetDrafts() {
+      for (const key of ["speedDraft", "moveDraft", "salvo", "collision", "pointPicker", "activeTraySection",
+        "exactOpen", "gateAction"]) delete this.ui[key];
+      this.ui.salvoComposer = new SalvoComposer();
+      this.ui.overrideLedger = new OverrideLedger();
+    }
+
+    _clearDisclosures() {
+      for (const [key] of Object.values(disclosures)) this.ui[key] = false;
+    }
+
+    _panel(name, section = null) {
+      Object.assign(this.ui, {activePanel: name, activeTraySection: section,
+        drawerOpen: name === "drawer", trayOpen: name === "tray", panelOpen: !!name});
+    }
+
+    async _route(action, event, target) {
+      if (!/^bar[A-Z]/.test(action) || this._disposed || this._closing) return;
+      const {input, context} = await this._snapshot();
+      if (this._disposed || this._closing || !this.element) return;
+      if (context.hidden || target.closest(owner) !== this.element ||
+          !this.element.contains(target) || context.row1.actorUuid !== this.context.row1.actorUuid ||
+          context.active !== this.context.active || context.row1.tokenUuid !== this.context.row1.tokenUuid ||
+          input.state?.id !== this._input.state?.id || context.isGM !== this.context.isGM) return this.refresh();
+      if (Object.hasOwn(disclosures, action)) {
+        const [key, selector] = disclosures[action];
+        if (key === "gmMenuOpen" && !context.isGM) return;
+        const open = !this.ui[key];
+        this._clearDisclosures();
+        this.ui[key] = open;
+        this._nextFocus = open ? selector : '[data-action="' + action + '"]';
+      } else switch (action) {
+        case "barToggleOrder": return this.toggleDrawer();
+        case "barToggleDockPanel":
+          this._panel(context.panelOpen ? null : "tray");
+          this._nextFocus = context.panelOpen ? "[data-ba-dock-restore]" : "[data-ba-panel-heading]";
+          break;
+        case "barCollapseDockPanel":
+        case "barCloseTray":
+          this._clearDisclosures();
+          this._panel(null);
+          this._nextFocus = this._trayOpener ?? "[data-ba-dock-restore]";
+          break;
+        case "barOpenTraySection":
+          if (!context.isGM && target.dataset.traySection === "gm-queue") return;
+          this._trayOpener = {id: identity(target)};
+          this._clearDisclosures();
+          this._panel("tray", target.dataset.traySection);
+          this._nextFocus = '[data-action="barCloseTray"]';
+          break;
+        case "barSelectCrew":
+          if (!context.row2.crewTabs.tabs.some(tab => tab.id === target.dataset.crewId)) return;
+          if (target.dataset.crewId !== context.row2.crewTabs.selectedId) this._resetDrafts();
+          this.ui.actingCrewId = target.dataset.crewId;
+          this._clearDisclosures();
+          this._nextFocus = '[role="tab"][aria-selected="true"]';
+          break;
+        case "barMinimizeCameraDock":
+          if (!context.spaceRecovery.canMinimizeCameraDock) return;
+          this._nextFocus = "[data-ba-panel-heading]";
+          return minimizeCameraDock({doc: this.element.ownerDocument, barElement: this.element,
+            triggerElement: target, onAfterMinimize: () => this.refresh()});
+        default:
+          return this.dispatch({action, event, target, ui: this.ui, app: this, input, context, refresh: () => this.refresh()});
+      }
+      return this.refresh();
+    }
+
+    _restoreFocus() {
+      const root = this.element;
+      const active = root.ownerDocument.activeElement;
+      const next = this._nextFocus;
+      this._nextFocus = null;
+      if ((this._drawerFocus && this.drawer) || (active && active !== root.ownerDocument.body &&
+          active.isConnected && active.closest(owner) !== root && !next)) return;
+      const key = next?.id ?? this._priorFocus;
+      const exact = key && [...root.querySelectorAll(controls)].find(el => el.closest(owner) === root && identity(el) === key);
+      if (typeof next === "string" && focus(root.querySelector(next))) return;
+      if (next || key) {
+        if (!focus(exact)) this.focusBar();
+      }
+    }
+
+    focusBar() {
+      return focus(this.element?.querySelector("[data-ba-dock-restore]")) ||
+        focus(this.element?.querySelector('[data-action="barToggleOrder"]')) ||
+        focus(this.element?.querySelector("summary")) || focus(this.element);
+    }
+
+    toggleDrawer() {
+      if (!this.context?.active || this._disposed || this._closing) return;
+      this._clearDisclosures();
+      if (this.ui.drawerOpen) {
+        this._panel(this.context.collapsedDockBar ? "tray" : null);
+        this._nextFocus = '[data-action="barToggleOrder"]';
+      } else {
+        this.ui.salvoComposer.suspendForDrawer();
+        this._panel("drawer");
+      }
+      return this.refresh();
+    }
+
+    async _syncDrawer(context) {
+      if (!context.active || !context.drawerOpen) {
+        const old = this.drawer;
+        this.drawer = null;
+        if (!context.active && this.ui.drawerOpen) this._panel(null);
+        await closeDrawerSafely(old);
+        return;
+      }
+      const mode = context.isDocked ? "narrow" : "desktop";
+      const opener = this.element.querySelector('[data-action="barToggleOrder"]');
+      const first = !this.drawer;
+      if (first) {
+        this.drawer = new this.Drawer({
+          layoutMode: mode, document: this.element.ownerDocument,
+          onClose: ({drawer}) => {
+            if (this.drawer !== drawer || this._closing || this._disposed) return;
+            this.drawer = null;
+            this.toggleDrawer()?.catch(report);
+          },
+          onTargetParticipant: detail => this._participant(detail, true).catch(report),
+          onFocusParticipant: detail => this._participant(detail, false).catch(report),
+          onResolveBlocker: () => {
+            if (!this.context.isGM) return;
+            this._panel("tray", "gm-queue");
+            this._nextFocus = '[data-action="barCloseTray"]';
+            this.refresh().catch(report);
+          }
+        });
+      }
+      const drawer = this.drawer;
+      drawer.setOpener(opener);
+      drawer.setData(drawerData(this._input));
+      drawer.reparent(mode, {dockPanel: this._panelElement});
+      await drawer.render({force: true, focusOnOpen: first || this._drawerFocus});
+      if (this._disposed || this._closing || this.drawer !== drawer) await closeDrawerSafely(drawer);
+    }
+
+    async focusNextMover() {
+      const {input} = await this._snapshot();
+      const next = buildParticipantDrawerContext(drawerData(input)).nextOwedMover;
+      if (next) return this._participant(next, false);
+    }
+
+    async _participant({uuid, tokenUuid}, targeting) {
+      const {input, context} = await this._snapshot();
+      if (this._closing || this._disposed || !context.active) return;
+      const rows = buildParticipantDrawerContext(drawerData(input)).rows;
+      if (!rows.some(row => row.uuid === uuid && row.tokenUuid === tokenUuid)) return;
+      const canvas = globalThis.canvas;
+      const token = canvas?.tokens?.placeables?.find(t => t.actor?.uuid === uuid &&
+        (!tokenUuid || t.document?.uuid === tokenUuid));
+      if (!token?.document || (!context.isGM && (token.document.hidden || token.visible === false))) return;
+      if (!targeting) {
+        if (token.isOwner) token.control({releaseOthers: true});
+        if (token.center) await canvas.animatePan?.({x: token.center.x, y: token.center.y});
+        return;
+      }
+      if (!token.document.id || !canvas.tokens.setTargets) return;
+      await canvas.tokens.setTargets([token.document.id], {mode: "replace"});
+      if (!this.ui.salvoComposer.armedPick || !this.ui.drawerOpen || this._disposed || this._closing) return;
+      const {groupId, pickResult} = this.ui.salvoComposer.resumeFromDrawer({pickedTargetUuid: uuid});
+      if (!pickResult?.ok) return this.announce(pickResult?.reason);
+      this._panel("tray", "fire");
+      await this.refresh();
+      if (!this.element || this._disposed) return;
+      const group = [...this.element.querySelectorAll("[data-salvo-group]")].find(el => el.dataset.salvoGroup === groupId);
+      if (group) {
+        group.tabIndex = -1;
+        group.dataset.keyboardFocus = "true";
+        focus(group);
+      }
+    }
+
+    announce(text) { return announceLiveText(this.element, text); }
+
+    async refresh() {
+      if (!this._disposed && !this._closing && this.element) return this.render({force: true});
+    }
+
+    async close(options = {}) {
+      if (this._shutdown) return this._shutdown;
+      if (this._disposed) return this;
+      this._shutdown = super.close({...options, animate: false});
+      try {
+        const result = await this._shutdown;
+        await this._drawerClose;
+        return result;
+      } finally {
+        this._shutdown = null;
+      }
+    }
+
+    _onDisposeLifecycle() {
+      if (instance === this) instance = null;
+      const drawer = this.drawer;
+      this.drawer = null;
+      this._drawerClose = closeDrawerSafely(drawer);
+      clearTacticalBarLayout({doc: this._layoutDocument ?? this.element?.ownerDocument,
+        barElement: this.element, themeTracker: this._themes});
+      this._layoutDocument = this._boundRegistry = this._layout = this._input = this.context = this._panelElement = null;
+    }
+  };
+}
+
+const api = globalThis.foundry?.applications?.api;
+export const TacticalBarApp = createTacticalBarClass(api?.HandlebarsApplicationMixin && api.ApplicationV2
+  ? api.HandlebarsApplicationMixin(api.ApplicationV2) : class {});
