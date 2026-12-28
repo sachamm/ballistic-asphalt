@@ -201,6 +201,36 @@ creation costs 10 points, `$1,000`, and 3 downtime months.
 48. `v-hel-trn-unl` — Kestrel Albatross (transport helicopter, Unlimited, military airlift)
 49. `v-ghp-lux-d60` — Kestrel Nomad Air (luxury Grasshopper hybrid, Div 60, executive/tactical)
 
+#### Building the heavy and air samples in Foundry
+
+For the full set, enable **Compendium, second edition (1990)** and **Truck Stop
+(1983)** in the world's publication settings before the first build. These are
+the sources the current general engine checks for equipment and vehicle types.
+The sample designs and their brochure figures use Deluxe 1985. Assign the
+listed crew and passengers, including any luxury seats, before building.
+
+- The Dispatch 1 can pull the Pod-3 with 335 lb of parcels on an otherwise
+  stock bike. The Homestead and Deck-10 share 885 lb of extra load.
+- Use the Glacier for the Vault-20 or Frost-25. The Consulate can escort the
+  Vault but lacks the power to tow it. Check acceleration after adding freight.
+- All three tractors can pull each of the four 40-foot trailers as supplied.
+  The Citadel and Bulwark have front wheels. Trailers have no propulsion
+  charge of their own.
+
+The general engine recalculates speed, powered vehicle capacity and truck
+tire durability. The Nomad Air's road acceleration rises from 5 to 15 mph
+per turn in that engine. Its flight acceleration stays at 5. The Frost-25's
+refrigeration conversion also differs between editions.
+
+| Frost-25 | Deluxe 1985 brochure | General engine |
+| --- | ---: | ---: |
+| Price | $28,950 | $28,630 |
+| Total spaces | 41 | 39 |
+| Maximum loaded weight | 10,710 lb | 11,900 lb |
+
+For a build playable under both sets of limits, use at most 39 total spaces
+and keep the loaded trailer at or below 10,710 lb.
+
 ### 16 Sample Tactical Battlemaps (Base/Deluxe Terrain Only)
 
 **Part A — Wave R1-3A (4 Arenas + 3 Road Encounters)**

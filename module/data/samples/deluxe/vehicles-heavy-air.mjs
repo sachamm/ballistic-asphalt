@@ -53,7 +53,7 @@ export const HEAVY_AIR = [
       "modelYear": "2034",
       "brochureCopy": "The best time to find a washout is while the drill rig is still in the yard. Send the Kestrel Pipit up the canyon at first light. Your pilot can check both approaches to Timberline Creek and bring back a case of core samples in the spare cabin space.\n\nFor the long haul, take the Pipit apart in fifteen minutes and give it thirteen cargo spaces on the truck. At the next survey camp, the same one-seat scout doubles as a dispatch ship, with a light laser in the nose for the trip back through the pass.",
       "highlights": [
-        "Stowaway kit for a 15-minute breakdown into a 13-space freight load",
+        "Stowaway kit for a 15-minute breakdown into a 13-space, 4,500 lb freight load without the pilot",
         "Radar and infrared sight for scouting beyond the road network",
         "Forward light laser and a targeting computer at the pilot's station",
         "One free interior space and 350 lb of lift capacity remaining with the pilot aboard"
@@ -112,7 +112,7 @@ export const HEAVY_AIR = [
       "headline": "Bring Both Patients Out on the First Flight",
       "tagline": "Two stretchers, one call to dispatch.",
       "modelYear": "2034",
-      "brochureCopy": "At Dry Wash the nearest place to land can be a long carry from the wreck. The Kestrel Goshawk brings a searchlight and a rescue winch to the scene. Put a medic and a second rescuer in the cabin and you still have a stretcher on each skid for the flight to the clinic.\n\nOn a quiet shift, take the survey contract. With the pilot and all four passengers accounted for, the Goshawk has two interior spaces and 1,050 pounds to spare. That leaves room for the field crew's instruments without taking the rescue gear off the ship.",
+      "brochureCopy": "At Dry Wash the nearest place to land can be a long carry from the wreck. The Kestrel Goshawk brings a searchlight and a rescue winch to the scene. Put a medic and a second rescuer in the cabin and you still have a stretcher on each skid for the flight to the clinic.\n\nOn a quiet shift, take the survey contract. The pilot, two cabin passengers and two patients on external stretchers leave two interior spaces and 1,050 pounds to spare. That leaves room for the field crew's instruments without taking the rescue gear off the ship.",
       "highlights": [
         "Two skid stretchers plus two cabin passengers and a pilot",
         "Rescue winch, searchlight and radar fitted as standard",

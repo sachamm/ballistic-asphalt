@@ -117,7 +117,7 @@ export const HEAVY_RIGS = [
       "headline": "The Night Shift Starts at Milepost Junction",
       "tagline": "Take the bunk and the tools with you.",
       "modelYear": "2034",
-      "brochureCopy": "Ask a freight boss what a loose fitting costs. At the yard it costs a few minutes. A hundred miles down the line it can cost a delivery bonus. The Linehaul 60 packs a portable shop case in the sleeper cab so the tools go wherever the trouble turns up.\n\nOn the Capital Depot run, put a gunner on the roof rotary and leave the driver the forward launcher. Couple a Citadel-40 and its rear smoke unit can cover a withdrawal. Even with both crews aboard, the pair leaves 35,065 lb on the plant rating for the manifest.",
+      "brochureCopy": "Ask a freight boss what a loose fitting costs. At the yard it costs a few minutes. A hundred miles down the line it can cost a delivery bonus. The Linehaul 60 packs one portable shop case in the sleeper cab. That gives you a 25% chance of finding the part you need.\n\nOn the Capital Depot run, put a gunner on the roof rotary and leave the driver the forward launcher. Couple a Citadel-40 and its rear smoke unit can cover a withdrawal. Even with both crews aboard, the pair leaves 35,065 lb on the plant rating for the manifest.",
       "highlights": [
         "Large truck plant rated for 60,000 lb of combined weight",
         "One sleeper area, a driver station and a separate gunner station",
@@ -184,7 +184,7 @@ export const HEAVY_RIGS = [
       "modelYear": "2034",
       "brochureCopy": "The gates at Fort Redoubt open one lane at a time. That leaves the lead cab in the clear while the rest of the column threads the concrete. Sentinel gives the Garrison Tractor a high-resolution targeting computer at the wheel and a separate gunner to watch the approaches.\n\nPut the forward machine gun on the lane ahead and let the roof autocannon follow movement along the wall. For fuel duty, the Garrison and a Refinery-40 weigh 28,750 lb together before loading. Both carry fireproof armor, right down to the panels facing the pavement.",
       "highlights": [
-        "Heavy chassis with a 13,200 lb cab limit and one sleeper area",
+        "Heavy chassis with a 13,200 lb cab limit and one sleeper area. All 24 spaces are occupied, so stow personal tool kits separately.",
         "196 points of fireproof plastic armor, including 58 up front",
         "10-round turret autocannon and a fixed forward machine gun with 20 rounds",
         "Large truck plant with 31,250 lb of rating left when coupled to an empty Refinery-40"
