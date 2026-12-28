@@ -58,7 +58,35 @@ const chat=()=>`<ol class="chat-log" data-audit-root data-host style="list-style
   card(pendingCard("personalAttack"),"Synthetic player")
 ].join("")}</ol>`;
 
+const participantDrawer=()=>({
+  sheetId:id("participant-drawer"),
+  heading:"Turn order",
+  phaseLabel:"Turn 1 · Phase 2",
+  nextOwedMover:{uuid:"Actor.red",tokenUuid:"Scene.s.Token.red",name:"Red car"},
+  blocker:{
+    id:"next-phase-blocker",
+    summary:"Red car still has movement to resolve. The GM may explicitly waive it.",
+    actionable:true,
+    action:"openMove",
+    actionLabel:"Open move",
+    hasDetails:true,
+    expanded:false,
+    items:[
+      {summary:"Red car still has movement to resolve."},
+      {summary:`Blue car with a fairly long name still has movement to resolve. ${LONG}`}
+    ]
+  },
+  showHiddenNotice:true,
+  hiddenNotice:"GM is resolving an action first.",
+  rows:[
+    {position:1,uuid:"Actor.red",tokenUuid:"Scene.s.Token.red",name:"Red car",metaLabel:"50 mph",statusLabel:'Owed 1"',isActive:true,isTargeted:false,owesMovement:true},
+    {position:2,uuid:"Actor.blue",tokenUuid:"Scene.s.Token.blue",name:"Blue car with a fairly long name",metaLabel:"30 mph",statusLabel:'Owed 0.5"',isActive:false,isTargeted:true,owesMovement:true}
+  ],
+  emptyMessage:"No participants in turn order."
+});
+
 export const WINDOWS={
+  "participant drawer":{template:"participant-drawer.hbs",classes:"ballistic-asphalt ba-participant-drawer",form:false,width:300,context:()=>participantDrawer()},
   "item sheet: weapon (GM)":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({burstReference:"Burst effect: 1-inch radius, half damage to vehicles.",hardwareStatus:"raised",bodyPriced:true,bodyPrice:{cost:1200,weight:150}})},
   "item sheet: aerodynamic part, locked in an encounter":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({encounterActive:true,aerodynamicItem:true,aeroMaterials:options("Plastic","Fireproof"),aeroMetal:true,bodyPriced:true,guardNeedsConfiguration:true,turretElevation:"Turret elevation: raised by 1 foot."})},
   "item sheet: worn armor (observer, read-only)":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({editable:false,gm:false,wornArmorItem:true,personalFullLoad:true})},
