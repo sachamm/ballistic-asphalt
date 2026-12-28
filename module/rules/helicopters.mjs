@@ -183,17 +183,14 @@ export function helicopterAcceleration(power, weight) {
 }
 
 export function helicopterTopSpeed(power, weight, {cacr = false, gearRetracted = false, plant = null, ruleset = CLASSIC_RULESET} = {}) {
-  if (isDeluxeRuleset(ruleset) && plant && Object.hasOwn(DELUXE_HELI_TOP_SPEEDS, plant)) {
-    const plantPower = HELICOPTER_PLANTS[plant][4];
-    if (weight !== null && weight !== undefined) {
-      finite(weight, "Weight", {min: Number.EPSILON});
-      if (weight > plantPower) return 0;
-    }
-    return DELUXE_HELI_TOP_SPEEDS[plant];
-  }
   nonnegative(power, "Power factors");
   finite(weight, "Weight", {min: Number.EPSILON});
   if (power < weight) return 0;
+  if (isDeluxeRuleset(ruleset) && plant && Object.hasOwn(DELUXE_HELI_TOP_SPEEDS, plant)) {
+    const plantPower = HELICOPTER_PLANTS[plant][4];
+    if (weight > plantPower) return 0;
+    return DELUXE_HELI_TOP_SPEEDS[plant];
+  }
   let top = Math.floor(((300 * power) / (power + weight)) / 2.5) * 2.5;
   if (gearRetracted) top += HELICOPTER_ACCESSORIES.retractableLandingGear.speedBonus;
   if (cacr) top = Math.min(HELICOPTER_ACCESSORIES.cacr.maxSpeed, top);

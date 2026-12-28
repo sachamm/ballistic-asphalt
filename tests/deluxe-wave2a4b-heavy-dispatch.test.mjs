@@ -4,7 +4,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {CLASSIC_RULESET, DELUXE_RULESET} from "../module/rules/ruleset.mjs";
-import {PRESETS} from "../module/data/equipment.mjs";
+import {allowedPublications, presetAllowed} from "../module/rules/publications.mjs";
+import {INSTALLABLE_PRESETS, PRESETS} from "../module/data/equipment.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {
   HELICOPTER_PRESETS,
@@ -53,10 +54,13 @@ const D = {ruleset: DELUXE_RULESET};
 const NOT_DELUXE = /not available in Original \(Deluxe 1985\)/;
 
 test("helicopters.mjs dispatches Deluxe top speeds, design rules, climb phases, crash table, choices, and presets", () => {
-  // Listed Deluxe top speeds vs Classic formula
+  // Listed Deluxe top speeds vs Classic formula (enforcing available power lift threshold)
   assert.equal(helicopterTopSpeed(5000, 3000, {plant: "heliMini", ...D}), 180);
   assert.equal(helicopterTopSpeed(8000, 4000, {plant: "heliSmall", ...D}), 200);
   assert.equal(helicopterTopSpeed(5000, 5100, {plant: "heliMini", ...D}), 0);
+  assert.equal(helicopterTopSpeed(0, 3000, {plant: "heliMini", ...D}), 0);
+  assert.equal(helicopterTopSpeed(2000, 3000, {plant: "heliMini", ...D}), 0);
+  assert.throws(() => helicopterTopSpeed(-100, 3000, {plant: "heliMini", ...D}));
   assert.equal(helicopterTopSpeed(5000, 3000, {plant: "heliMini", ...C}), Math.floor(((300 * 5000) / 8000) / 2.5) * 2.5);
   assert.deepEqual(helicopterPerformance(5000, 3000, {plant: "heliMini", ...D}), {acceleration: 10, topSpeed: 180});
 
@@ -278,4 +282,10 @@ test("craft-equipment.mjs allows Deluxe helicopter accessories and bombs without
     assert.match(craftRefusal({kind}, heli, deluxeOnly), /Compendium/, `Deluxe still refuses ${kind}`);
   }
   assert.match(craftRefusal({kind: "sonar"}, {body: "boatRunabout"}, deluxeOnly), /Compendium/);
+
+  // Publication gating distinguishes Deluxe 2d6 bomb from Compendium 4d6 bomb
+  const deluxePubs = allowedPublications({}, D);
+  assert.ok(INSTALLABLE_PRESETS.deluxeBomb && INSTALLABLE_PRESETS.bomb);
+  assert.equal(presetAllowed(INSTALLABLE_PRESETS.deluxeBomb, deluxePubs), true);
+  assert.equal(presetAllowed(INSTALLABLE_PRESETS.bomb, deluxePubs), false);
 });
