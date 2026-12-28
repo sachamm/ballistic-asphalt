@@ -657,7 +657,8 @@ export function deluxeConstruction(entry) {
     const reefer = d.trailerConversion === "reefer" && isVanTrailer(body);
     baseCost = bc; baseWeight = bw;
     maxLoad = Math.round((reefer ? Math.floor(bl * 0.9) : bl) * (1 + chassis[1]));
-    spaces = reefer ? Math.floor(bs * 0.9) : bs;
+    // Deluxe p. 40 rounds down the loss before subtracting it from capacity.
+    spaces = reefer ? bs - Math.floor(bs / 10) : bs;
     armorCostRate = ac; armorWeightRate = aw;
     cost += bc + bc * chassis[0] + (reefer ? bc * 0.8 : 0);
     weight += reefer ? Math.round(bw * 1.15) : bw;

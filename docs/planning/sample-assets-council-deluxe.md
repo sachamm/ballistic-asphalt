@@ -131,10 +131,63 @@ The rules score covers Deluxe construction. Full runtime parity remains unverifi
 
 ---
 
+## Wave R1-2B — Heavy vehicles and aircraft (#894)
+
+All 25 designs passed with no open council blockers. Independent Astra 6.3
+High reviewers covered the three seats while Neon was unavailable. The
+weighted mean was 9.9804 and the lowest score was 9.961.
+
+| Key | Vehicle | Rules | Gameplay | Art and import | Weighted |
+| --- | --- | ---: | ---: | ---: | ---: |
+| v-10w-open-d30 | Crossroads Flatline | 10.00 | 9.95 | 10.00 | 9.985 |
+| v-10w-box-d40 | Crossroads Haulbox | 10.00 | 9.96 | 9.96 | 9.976 |
+| v-10w-chilled-d40 | Crossroads Glacier | 10.00 | 9.98 | 9.99 | 9.991 |
+| v-10w-tank-d60 | Crossroads Cistern | 10.00 | 9.94 | 9.94 | 9.964 |
+| v-10w-tipper-d60 | Crossroads Quarry Tipper | 10.00 | 9.98 | 9.99 | 9.991 |
+| v-bus-mini-d25 | Highline Hopper | 10.00 | 9.93 | 9.96 | 9.967 |
+| v-bus-mini-lux-d30 | Meridian Parlor Mini | 10.00 | 9.92 | 9.95 | 9.961 |
+| v-bus-30-d40 | Highline Express 30 | 10.00 | 9.94 | 9.95 | 9.967 |
+| v-bus-40-d80 | Highline Flagship 40 | 10.00 | 9.97 | 9.98 | 9.985 |
+| v-trl-mini-d5 | Crossroads Pod-3 | 10.00 | 9.97 | 10.00 | 9.991 |
+| v-trl-flat-d10 | Crossroads Deck-10 | 10.00 | 9.98 | 10.00 | 9.994 |
+| v-trl-van-d20 | Crossroads Vault-20 | 10.00 | 9.96 | 9.99 | 9.985 |
+| v-trl-reefer-d30 | Crossroads Frost-25 | 10.00 | 9.98 | 9.97 | 9.985 |
+| v-trc-cab-d40 | Crossroads Draught Cab | 10.00 | 9.94 | 9.98 | 9.976 |
+| v-trc-long-d60 | Crossroads Linehaul 60 | 10.00 | 9.98 | 9.91 | 9.967 |
+| v-trc-mil-d80 | Sentinel Garrison Tractor | 10.00 | 9.97 | 9.99 | 9.988 |
+| v-semi-flat-d30 | Crossroads Deck-40 | 10.00 | 9.96 | 9.99 | 9.985 |
+| v-semi-van-d60 | Crossroads Citadel-40 | 10.00 | 9.98 | 9.98 | 9.988 |
+| v-semi-tank-d80 | Crossroads Refinery-40 | 10.00 | 9.97 | 9.99 | 9.988 |
+| v-semi-dump-d100 | Sentinel Bulwark-40 | 10.00 | 9.98 | 9.94 | 9.976 |
+| v-hel-one-d40 | Kestrel Pipit | 10.00 | 9.97 | 9.97 | 9.982 |
+| v-hel-small-d60 | Kestrel Goshawk | 10.00 | 9.97 | 10.00 | 9.991 |
+| v-hel-std-d100 | Kestrel Petrel | 10.00 | 9.98 | 9.95 | 9.979 |
+| v-hel-trn-unl | Kestrel Albatross | 10.00 | 9.97 | 9.93 | 9.970 |
+| v-ghp-lux-d60 | Kestrel Nomad Air | 10.00 | 9.96 | 9.97 | 9.979 |
+
+### Review history and limits
+
+- The first pass at aaaf2e40 identified rescue winch installations, cargo
+  guidance and six illustrations for revision. Gameplay and visual reviewers
+  reassessed all 25 at 12fc9e3c. The sample files survived the base refresh
+  unchanged.
+- At 2290807b reviewers confirmed the Goshawk's purchased door and 550 lb
+  of spare lift, plus the three right-side winch mounts. The Petrel artwork
+  passed at 2cfb4b05 after moving the visible winch to starboard.
+- At f57082bc rules and gameplay reviewers confirmed the Frost-25's corrected
+  35 Deluxe freight spaces. The cross-edition limit is 32 spaces and 2,163 lb.
+  Artwork scores carry forward for unchanged images.
+- Foundry v14.371 schemas accepted 25 vehicles and 102 equipment items.
+  Local gameplay fixtures covered occupied builds and 16 towing combinations.
+  Document creation was simulated. No live world was tested. See the
+  [program guide](sample-assets-program.md) for publication settings,
+  manual helicopter door handling and differences between rulesets.
+
+---
+
 ## Pending Round 1 Waves
 
 | Wave | Scope | Assets | Status |
 | --- | --- | ---: | :---: |
-| Wave R1-2B | Heavy & air vehicles (5 ten-wheelers, 4 buses, 4 car trailers, 3 tractors, 4 40' semis, 4 helicopters, 1 hybrid) | 25 | Pending |
 | Wave R1-3A | Battlemaps Part A (4 arenas, 3 road encounters) | 7 | Pending |
 | Wave R1-3B | Battlemaps Part B (2 truck stops, 3 military bases, 4 off-road scenes) | 9 | Pending |
