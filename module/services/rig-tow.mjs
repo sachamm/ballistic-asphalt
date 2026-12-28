@@ -80,7 +80,7 @@ export async function rollBigTrailerCT2(tr,speed,state,travelHeading,roll,label)
 }
 
 export async function detachBigRigTrailer(tow,tr,state,{reason,explosive=false,hitchDamageFormula=null,trailerRoll=false,ignition=false,travelHeading=0,direction=1,roll,damageVehicle}) {
-  const speed=tow.system.speed??0,abs=Math.abs(speed),priorT=structuredClone(tow.system.tow??{}),notes=[];
+  const ruleset=activeRuleset(state),speed=tow.system.speed??0,abs=Math.abs(speed),priorT=structuredClone(tow.system.tow??{}),notes=[];
   const nextT={...priorT,trailerUuid:"",jackknifePhases:0,jackknifeLastPhase:""};
   if(hitchDamageFormula) {
     const dmg=Math.max(0,(await roll(hitchDamageFormula)).total);
@@ -97,11 +97,11 @@ export async function detachBigRigTrailer(tow,tr,state,{reason,explosive=false,h
     const ph=`${state.id}:${state.turn}:${state.phase}`,used=tow.system.turnState?.phase===ph?Math.max(0,Number(tow.system.turnState.spent??0)):0;
     if(used>0){upd["system.turnState.phase"]=ph;upd["system.turnState.spent"]=Math.max(tr.system.turnState?.phase===ph?Math.max(0,Number(tr.system.turnState.spent??0)):0,used);}
   }
-  if(trailerRoll&&loose)upd["system.turnState.crash"]=replace({kind:"roll",total:14,angle:90,distance:0,deceleration:20,damage:"1d6",ignition:Boolean(ignition),firePenalty:null,direction:direction<0?-1:1,travelHeading,notBefore:phaseStamp(state,activeRuleset(state))+1,remaining:0});
+  if(trailerRoll&&loose)upd["system.turnState.crash"]=replace({kind:"roll",total:14,angle:90,distance:0,deceleration:20,damage:"1d6",ignition:Boolean(ignition),firePenalty:null,direction:direction<0?-1:1,travelHeading,notBefore:phaseStamp(state,ruleset)+1,remaining:0});
   if(!(await confirmedWrite(()=>tr.update(upd),()=>!tr.system.tow?.towedBy)).saved){await tow.update({"system.tow":replace(priorT)}).catch(()=>{});throw new Error("Trailer detachment failed: trailer record was not saved; coupling state restored.");}
   if(!loose){notes.push(`${tr.name} released at rest (${reason})`);return notes;}
   const checkCtrl=async(opts,label)=>{
-    const c=looseBigTrailerControl({speed,...opts}),r=c.needsRoll?looseBigTrailerControl({speed,...opts,roll:(await roll("1d6")).total}):c;
+    const c=looseBigTrailerControl({speed,...opts,ruleset}),r=c.needsRoll?looseBigTrailerControl({speed,...opts,roll:(await roll("1d6")).total,ruleset}):c;
     if(r.success)notes.push(`${label}: ${c.needsRoll?`1d6 vs ${r.target}, `:""}kept straight`);
     else notes.push(await rollBigTrailerCT2(tr,speed,state,travelHeading,roll,`${label} failed`));
   };

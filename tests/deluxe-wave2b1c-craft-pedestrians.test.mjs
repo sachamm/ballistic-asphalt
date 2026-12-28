@@ -24,11 +24,14 @@ import {cycleBladePassAction, damageSidecar} from "../module/services/cycles-tri
 import {advanceSidecars} from "../module/services/loose-sidecar.mjs";
 import {
   footAllowance,
+  footSpeed,
   startPedestrian,
   advancePedestrian,
   pedestrianAction
 } from "../module/services/pedestrians.mjs";
 import {walkCycle} from "../module/services/walk-cycle.mjs";
+import {hoverAction} from "../module/services/hovercraft.mjs";
+import {tipBed} from "../module/services/tipping-bed.mjs";
 import {
   resetGameplay,
   scene,
@@ -422,4 +425,72 @@ test("pedestrians and walk-cycle services honor 10-phase clocks and schedules in
     fallDeps: {encounter: () => walkState, roll: async () => ({total: 1})}
   });
   assert.match(walkMsg, /walked ParkedBike one square forward/);
+});
+
+test("footSpeed preserves pace in Deluxe when given encounter state", () => {
+  const ped = driver("PaceRunner");
+  ped.system.onFoot = true;
+  ped.system.campaign = {skills: [{key: "running", level: 1}]};
+  const state = deluxeState({turn: 1, phase: 4, participants: [ped.uuid]});
+
+  ped.system.pedestrian = {pace: "stationary", prone: false};
+  assert.equal(footSpeed(ped, state), 0);
+
+  ped.system.pedestrian = {pace: "crawl", prone: true};
+  assert.equal(footSpeed(ped, state), 5);
+
+  ped.system.pedestrian = {pace: "run", speed: 12.5, prone: false};
+  assert.equal(footSpeed(ped, state), 12.5);
+
+  ped.system.pedestrian = {pace: "sprint", prone: false};
+  assert.equal(footSpeed(ped, state), 20);
+});
+
+test("hovercraft and tipping-bed services honor Deluxe ruleset and 10-phase stamps", async () => {
+  const pilot = driver("Hover Pilot");
+  const craft = vehicle("Skimmer", pilot);
+  craft.system.design = {...craft.system.design, body: "hoverSmall", thrustFans: 3};
+  craft.system.speed = 60;
+  // At 60 mph, a D2 hoverRotate drops handling from 1 to -1: safe in Deluxe (first non-safe HC is -2),
+  // whereas Classic requires a 1d6 control roll at HC -1.
+  craft.system.handling = 1;
+  game.actors.push(pilot, craft);
+
+  const hoverState = deluxeState({turn: 1, phase: 7, participants: [craft.uuid]});
+  let hoverRolls = 0;
+  const hoverMsg = await hoverAction(craft, "hoverRotate", {angle: 45}, hoverState, owner, {
+    owned: () => {},
+    requireGM: () => {},
+    requireEncounter: () => {},
+    crewActor: () => pilot,
+    roll: async () => { hoverRolls++; return {total: 1}; }
+  });
+  assert.equal(hoverRolls, 0);
+  assert.match(hoverMsg, /handling -1\)\./);
+
+  // Tipping-bed outside operator check uses 10-phase phaseStamp(state, ruleset) on phase 8
+  const trucker = driver("Truck Driver");
+  const helper = driver("Yard Hand");
+  helper.system.onFoot = true;
+  helper.system.pedestrian = {encounter: "enc-dx", prone: false, pace: "stationary", standingUntil: 10};
+  const truck = vehicle("Dumper", trucker);
+  truck.system.design = {...truck.system.design, body: "cabLongHood", bed: "tipper"};
+  truck.system.speed = 0;
+  game.actors.push(trucker, helper, truck);
+  const truckTok = token(truck, 400, 400, 0);
+  const helperTok = token(helper, 340, 400, 0);
+
+  const tipState = deluxeState({turn: 1, phase: 8, participants: [truck.uuid, helper.uuid]});
+  await assert.rejects(
+    tipBed(truck, {phase: "enc-dx:1:8", control: "left", person: helper.id, mode: "raise"}, tipState, owner, {
+      owned: () => {},
+      requireEncounter: () => {},
+      phaseKey: s => `${s.id}:${s.turn}:${s.phase}`,
+      assertMovementComplete: async () => {},
+      tokenFor: async () => truckTok,
+      tokenPose: t => ({pose: {x: t.x / 100, y: t.y / 100, rotation: t.rotation}, length: 1.5, width: 0.5, scale: 100}),
+      linkedFoot: () => helperTok
+    }),
+    /Finish resting or standing before operating the tipping bed/
+  );
 });
