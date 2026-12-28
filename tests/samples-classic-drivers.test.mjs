@@ -168,7 +168,7 @@ test("Classic GM imports preserve campaigns, equipment, portraits and inventory 
     assert.equal(fundsBalance(system.campaign), d.campaign.funds, d.key);
     assert.deepEqual(system.campaign.log, d.campaign.log);
     assert.deepEqual(system.campaign.skills, d.campaign.skills);
-    assert.equal(items.length, d.personalGear.length);
+    assert.deepEqual(items.map(({ id, ...item }) => item), d.personalGear.map(resolvePersonalItem), d.key);
     assert.equal(system.campaign.months, 0);
     assert.deepEqual(flags.vehicleGear, d.vehicleGear ?? []);
     for (const gear of d.vehicleGear ?? []) {
