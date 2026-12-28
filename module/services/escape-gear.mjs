@@ -306,7 +306,6 @@ export async function launchHangGlider(person, payload, state, user, {tokenFor} 
     if (tokenFor) tok = await tokenFor(person, payload.tokenUuid, user);
     altitudeFeet = tok ? lowestPoint(tok) : climbHeight(person.system.pedestrian, state);
   }
-  const ruleset = activeRuleset(state);
   const flight = hangGliderLaunch({
     altitudeFeet,
     heading: Number(payload.heading ?? 0),

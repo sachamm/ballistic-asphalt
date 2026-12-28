@@ -170,7 +170,7 @@ export async function finishGyroReload(actor,operation) {
 }
 
 async function placeGyroCloud(scene,point,kind,level,state,scale) {
-  const size=GYRO_CLOUD_SIZE*scale;
+  const ruleset=activeRuleset(state),size=GYRO_CLOUD_SIZE*scale;
   const created=await scene.createEmbeddedDocuments("Drawing",[{
     x:point.x*scale-size/2,
     y:point.y*scale-size/2,

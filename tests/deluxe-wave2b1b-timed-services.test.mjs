@@ -19,6 +19,7 @@ import {planFallStart,planFallImpact} from "../module/services/falls.mjs";
 import {planJumpTakeoff} from "../module/services/jumping.mjs";
 import {boardMovingVehicle} from "../module/services/moving-boarding.mjs";
 import {vehicleSkillChoice,skillVehicleOptions} from "../module/services/vehicle-skill.mjs";
+import {fireGyroslugger} from "../module/services/gyrosluggers.mjs";
 
 const enc=(ruleset,{id="enc-1",turn=1,phase=1,participants=[]}={})=>({active:true,id,turn,phase,movementStarted:false,pending:[],participants,rules:{ruleset}});
 function poseOf(tok) {
@@ -174,4 +175,18 @@ test("vehicle-skill: vehicleSkillChoice and skillVehicleOptions work in Deluxe e
   const state=enc(DELUXE_RULESET,{participants:[car.uuid]});
   assert.equal(vehicleSkillChoice(person,"driving",null,state).modifier,1);
   assert.equal(skillVehicleOptions(person,state)[0].modifier,"+1");
+});
+
+test("gyrosluggers: fireGyroslugger smoke cloud placement sets 600-phase Deluxe vs 300-phase Classic expiry",async()=>{
+  for(const [ruleset,duration] of [[DELUXE_RULESET,600],[CLASSIC_RULESET,300]]) {
+    resetGameplay({ruleset});
+    const person=driver("Shooter");person.system.onFoot=true;
+    await person.createEmbeddedDocuments("Item",[{name:"GS1",type:"weapon",system:{personal:true,kind:"personalGyroslugger",personalProfile:"gyroslugger",toHit:8,durability:{value:1,max:1},ammunition:{value:1,max:2},rounds:["smoke"],ge:2}}]);
+    const weapon=person.items.contents[0],tok=token(person,200,200,0),state=enc(ruleset,{turn:2,phase:3,participants:[person.uuid]});
+    const placed=[];scene.createEmbeddedDocuments=async(_t,docs)=>{placed.push(...docs);return docs;};
+    const report=await fireGyroslugger(person,{phase:`${state.id}:2:3`,itemId:weapon.id,ground:true,preset:true,x:3,y:2,tokenUuid:tok.uuid},state,owner,{tokenFor:async()=>tok,tokenPose:poseOf,assertMovementComplete:async()=>{},roll:async()=>({total:7,dice:[3,4]}),saveEncounter:async()=>{}});
+    assert.match(report,/smoke cloud placed/);
+    assert.equal(placed.length,1);
+    assert.equal(placed[0].flags["ballistic-asphalt"].hazard.expiresPhase,phaseStamp(state,ruleset)+duration);
+  }
 });

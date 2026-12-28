@@ -52,7 +52,6 @@ export async function finishHullChange(actor,state,performancePatch) {
     await saveMode(actor,false,performancePatch);
     return actor.name+" loses amphibious handling. Check the current terrain.";
   }
-  const ruleset=activeRuleset(state);
   if(!pending(actor.system,state)||phaseStamp(state)<saved.due)return "";
   const water=!saved.water&&enabled(actor);
   await saveMode(actor,water,performancePatch);
