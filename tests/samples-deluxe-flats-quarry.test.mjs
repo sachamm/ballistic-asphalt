@@ -55,8 +55,9 @@ test("Flats basalt screens block shots across all four rocks but leave the timin
   assert.deepEqual(edges, []);
   const rocks = regions.filter(r => r.kind === "fixedObstacle");
   assert.equal(rocks.length, 4);
-  assert.equal(flats.walls.length, 24);
+  assert.equal(flats.walls.filter(w => w.move === 20).length, 24);
   for (const rock of rocks) {
+    assert.equal(rock.dp, 150);
     assert.equal(rock.points.length, 6);
     for (const [i, a] of rock.points.entries()) {
       const b = rock.points[(i + 1) % rock.points.length];
@@ -81,6 +82,22 @@ test("Flats basalt screens block shots across all four rocks but leave the timin
 });
 
 const straight = n => Array.from({length: n}, () => ({kind: "straight"}));
+
+test("all six rubble footprints screen ground-level shots without adding drop edges", () => {
+  for (const map of [flats, quarry]) {
+    const {regions} = terrain(map);
+    const rubble = regions.filter(r => r.kind === "rubble");
+    assert.equal(rubble.length, map === flats ? 4 : 2);
+    const screens = map.walls.filter(w => w.move === 0 && w.sight === 20);
+    assert.equal(screens.length, rubble.reduce((sum, r) => sum + r.points.length, 0));
+    for (const {points, name} of rubble) for (const [i, a] of points.entries()) {
+      const b = points[(i + 1) % points.length];
+      const c = [a.x, a.y, b.x, b.y].map(n => Math.round(n * 100));
+      assert(screens.some(w => w.dir === 0 && w.c.every((v, j) => v === c[j])), name);
+    }
+    assert(map.scenario.tacticalNotes.some(note => note.includes("elevated sight")));
+  }
+});
 
 test("Flats drivers can take the seam or bypass it, clock a speed and bank it in time", () => {
   for (const spawn of flats.spawns) for (const bypass of [false, true]) {

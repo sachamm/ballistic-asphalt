@@ -8,6 +8,7 @@ import {detectTerrainRegions} from "../module/rules/terrain.mjs";
 import {wallsOnLine} from "../module/rules/arena-walls.mjs";
 import {movementSchedule} from "../module/rules/movement.mjs";
 import {planVehicleMove} from "../module/rules/move-plan.mjs";
+import {counterCorners} from "../module/rules/geometry.mjs";
 import {jumpLaunch} from "../module/rules/jumping.mjs";
 
 const [fort, depot, pool] = MILITARY;
@@ -101,10 +102,13 @@ test("both cars can raid either side of the fuel bunker and the perimeter road s
 
 test("both prototypes can take the yard bonus or launch and land in their own live lane", () => {
   const {regions} = terrain(pool);
+  const runs = [];
   for (const spawn of pool.spawns) {
     const west = spawn.id === "west";
-    const bends = west ? {2: -45, 14: 45, 35: 45, 46: -45} : {2: 45, 20: -45, 34: -45, 46: 45};
+    const bends = west ? {2: -45, 14: 45, 31: 45, 40: -45} : {2: 45, 18: -45, 33: -45, 39: 45};
     const path = drive(pool, spawn, 40, 16, bends, p => west ? p.x >= 44 : p.x <= 4);
+    assert.equal(path.length - 1, 47);
+    runs.push(path);
     assert(path.some(p => Math.abs(p.x - 24) < 0.5 && p.y > 10 && p.y < 14));
     assert(path.at(-1).y > 18 && path.at(-1).y < 28);
 
@@ -121,6 +125,15 @@ test("both prototypes can take the yard bonus or launch and land in their own li
       const landing = {...lip, x: lip.x + (west ? inches : -inches)};
       assert(landing.x > 13 && landing.x < 35);
       assert.deepEqual(detectTerrainRegions([landing, finish], {}, regions), []);
+    }
+  }
+  // Test each movement order against the other car before and after its move.
+  for (const [moving, other] of [runs, runs.toReversed()]) {
+    for (let i = 1; i < moving.length; i++) {
+      for (const pose of [other[i - 1], other[i]]) {
+        const occupied = {kind: "fixedObstacle", points: counterCorners(pose)};
+        assert.deepEqual(detectTerrainRegions(moving.slice(i - 1, i + 1), {}, [occupied]), [], "move " + i);
+      }
     }
   }
 });

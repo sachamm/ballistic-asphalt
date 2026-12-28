@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Both trails are bare earth. Only the gravel bars replace the off-road surface.
+// Deluxe 1985 p. 58 differs from the shared builder's shallow-water treatment.
+const waterNote = "Deluxe water adjustment for the GM: apply a total loss of 5 mph per turn in water, even with off-road suspension. Count any automatic loss toward that total. The Dusthound can spend 5 mph of acceleration to maintain speed. Do not allow shots targeting tires in water, even if the engine offers a modified shot.";
+
 function crossing(key, name, width, height) {
   return {
     key, name, width, height, category: "offroad", ruleset: "deluxe-1985",
@@ -63,6 +66,7 @@ const wash = {
       "First delivery wins. Resolve the whole phase before scoring. The scout must still be upright and able to drive. Break a same-phase tie by most remaining front armor, then split the fee. If neither delivers by the end of turn 14, the print expires and both lose."
     ],
     tacticalNotes: [
+      waterNote,
       "Turn out early to clear the fin. Its shadow offers no protection once you pass the eastern tip. Cut back across the gravel for a shot at the other scout or hold a straight line through the one-foot stream before turning home.",
       "The red outcrops block sight and movement. The pale pebble bars are gravel. All other ground, including the tire tracks, is off-road. Paint, instruments and plants add no cover or hazards.",
       "The GM records scans and finishes, handles rock contacts and holds finishers at the line through phase end. A car leaving the map elsewhere retires without scoring."
@@ -121,6 +125,7 @@ const creek = {
       "End after turn 13 or when all cars retire. Highest score wins. Break ties by the earliest first delivery, then the earliest link, comparing turn and phase. If still tied, share the contract. With no link neither company gets paid."
     ],
     tacticalNotes: [
+      waterNote,
       "Match speeds before the bank. A partner who rushes through can leave you waiting in the open. The pale water between the marker pairs is 1.5 ft deep. Both dark pools are 5 ft deep and stall even these cars.",
       "The four narrow drains beside the dirt trail are 3 ft wide and have no ramps. Only the corner rock shelves block sight and travel. All dry ground is off-road. The vegetation, instruments and lights are scenery.",
       "The GM tracks links and points, resolves stops and rock contacts, and holds deliveries at the line through phase end. Retire delivered cars after scoring. Cars that leave the map elsewhere retire without delivery. No towing, radio attacks or transfers between cars."

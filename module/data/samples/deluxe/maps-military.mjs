@@ -83,7 +83,7 @@ export const MILITARY = [
         "Leaving the board before delivery retires the car. If nobody delivers by the end of turn 13, a patrol wins only if it has a scan and is the last active car. Otherwise the gate locks and the rivals draw. A disabled or retired car is inactive."
       ],
       tacticalNotes: [
-        "Keep straight between the guardhouse and scanner island. Wait until the rear clears the short median before cutting across. The striped rails stop cars but leave shots open.",
+        "Vary your pace to open a firing window before the scanner island masks your rival. Keep straight between the guardhouse and scanner island. Wait until the rear clears the short median before cutting across. The striped rails stop cars but leave shots open.",
         "All roofs and the curtain walls are heavy cover. The GM tracks scans by hand, corrects collision positions if needed and adjusts native Walls at breaches. Mark openings over the static artwork."
       ]
     }
@@ -102,7 +102,7 @@ export const MILITARY = [
         "A car leaving the board retires. Keep points already earned. Stop after turn 12 or when neither can drive on the board. Most points wins. Break ties by turns holding the rival pad, then share the flight."
       ],
       tacticalNotes: [
-        "Cut between the fuel bunker and either pump house for a quick raid. The outer loop takes longer but offers a shot over the striped rails. The central vault and both pump houses block fire.",
+        "At 30 mph a direct raid can take until turn 11. Accelerate early to contest more scoring turns. Cut between the fuel bunker and either pump house for a quick raid. The outer loop takes longer but offers a shot over the striped rails. The central vault and both pump houses block fire.",
         "The GM scores each turn by hand. Flight, fuel explosions and refueling are outside this ground duel. Treat all pad paint as pavement. Correct contact positions if needed and adjust native Walls for breaches. The roofs stay on the background."
       ]
     }
@@ -115,7 +115,7 @@ export const MILITARY = [
     ],
     summary: "A procurement team wants telemetry from two prototypes. Take a jump on the live range or thread the empty fleet bays for a higher bid.",
     scenario: {
-      brief: "Center two identical armed cars in the white brackets at 40 mph. West runs east and East runs west. Only the red rectangle between the ramp lips is a firing zone. A gunner may fire only with their own car center inside it, including in flight.",
+      brief: "Center two identical armed cars in the white brackets at 40 mph. West runs east and East runs west. Only the red rectangle between the ramp lips is a firing zone. Drivers and gunners may fire only with their own car center inside it, including in flight.",
       objectives: [
         "Bank two points by reaching the far white finish stripe in your starting direction. West finishes at x 4400 and East at x 400, between y 1800 and 2800. Add one for landing a jump from your near ramp or two for crossing the gold stripe at x 2400 between y 1000 and 1400 in the parking yard in your starting direction before finishing. Take only the higher bonus. A car that never finishes scores zero.",
         "The GM judges stripes by counter center, records the finish phase and retires finishers after phase damage. Leaving the board early retires a car without a finish. End after turn 16 or when both cars are finished, retired or disabled. Highest score wins. Break ties by earlier finish, then draw."

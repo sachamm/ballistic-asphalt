@@ -2,7 +2,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {CROSSINGS} from "../module/data/samples/deluxe/maps-crossings.mjs";
-import {verifyDeluxeMap} from "./support/deluxe-1985-verifier.mjs";
+import {DELUXE_LIGHT_VEHICLE_BY_KEY} from "../module/data/samples/deluxe/vehicles-light.mjs";
+import {buildScenarioJournalData} from "../module/services/sample-library.mjs";
+import {verifyDeluxeVehicle, verifyDeluxeMap} from "./support/deluxe-1985-verifier.mjs";
 import {counterCorners} from "../module/rules/geometry.mjs";
 import {lineCrossesPolygon} from "../module/rules/arena-walls.mjs";
 import {movementSchedule} from "../module/rules/movement.mjs";
@@ -36,16 +38,28 @@ function run(map, spawn, speed, count, bends = {}) {
   assert.equal(schedule.length, 10);
   assert(schedule.some(Boolean));
   const path = [{...point(spawn.x, spawn.y), rotation: spawn.rotation}];
-  let stamp = 0;
+  const scout = verifyDeluxeVehicle(DELUXE_LIGHT_VEHICLE_BY_KEY["v-mid-recon-d25"]);
+  const guide = buildScenarioJournalData(map).pages[0].text.content;
+  assert.match(guide, /5 mph per turn in water, even with off-road suspension/);
+  assert.match(guide, /Do not allow shots targeting tires in water/);
+  let stamp = 0, wetTurns = 0;
+  let currentSpeed = speed;
   while (path.length <= count) {
     const phase = stamp % schedule.length + 1;
     const turn = Math.floor(stamp / schedule.length) + 1;
+    // Model the GM's Deluxe adjustment and spend acceleration before the next schedule.
+    if (phase === 1 && turn > 1 && waterUnder(regions, [path.at(-1)], car).length) {
+      wetTurns++;
+      currentSpeed -= 5;
+      currentSpeed += Math.min(5, scout.acceleration);
+    }
+    assert.equal(currentSpeed, speed);
     const distance = schedule[phase - 1];
     stamp++;
     if (!distance) continue;
     const angle = bends[path.length];
     const plan = planVehicleMove({
-      speed, body: "midsize", phase, stamp: stamp - 1, ruleset: map.ruleset,
+      speed: currentSpeed, body: "midsize", phase, stamp: stamp - 1, ruleset: map.ruleset,
       local: {spent: 0, maneuvered: false, phase: `drive:${turn}:${phase}`},
       geometry: {...car, pose: path.at(-1)}, conditions: {weather: "dry", bank: "flat", surface: "offroad"},
       terrainRegions: sources, unmarkedGround: map.unmarkedGround
@@ -62,7 +76,7 @@ function run(map, spawn, speed, count, bends = {}) {
   assert.equal(events.stop, null);
   const water = events.steps.filter(s => s.code === "water-travel");
   assert.equal(water.length, 1);
-  assert.equal(water[0].effect.speedLossPerTurn, 0);
+  assert(wetTurns > 0, spawn.id);
   assert.equal(water[0].effect.depthFeet, map === wash ? 1 : 1.5);
   return {path, contacts, stamp};
 }
