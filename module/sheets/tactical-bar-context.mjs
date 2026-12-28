@@ -71,9 +71,12 @@ function selection(map,ui,roster,user) {
   const token=tokenUuid?map.tokens.find(t=>t.document.uuid===tokenUuid):
     actorUuid?only(map.tokens.filter(matches)):only(map.controlled);
   if(token&&map.tokens.includes(token)&&matches(token))return {source:token,selected:token.actor};
-  // A deliberate actor-only selection can still change speed without a counter.
-  const actor=actorUuid&&!tokenUuid&&!map.tokens.some(t=>t.actor.uuid===actorUuid)&&roster.get(actorUuid);
-  return {source:null,selected:eligible(actor)&&(!map.ready||user.isGM)?actor:null};
+  // Only speed-style vehicle actions can survive an explicit actor pin with
+  // no counter. Never use this path to recover a stale token or choose among
+  // duplicate counters. An invisible scene counter is not a missing counter.
+  const actor=actorUuid&&!tokenUuid&&roster.get(actorUuid);
+  const placed=map.ready&&list(map.scene.tokens).some(t=>t.actor?.uuid===actorUuid);
+  return {source:null,selected:!placed&&actor?.type==="vehicle"&&eligible(actor)?actor:null};
 }
 
 function movementRow(actor,token,map,state,user,actors,services) {
@@ -350,9 +353,13 @@ export function createTacticalBarInput(deps={}) {
     const operator=vehicle&&projectOccupantsAndOperator({vehicle,actors:[...actors.values()],state,
       isVehicleOwner:true,isSenderOwner,radioBlocked});
     const crew=operator?(operator.remoteLinked?(operator.commandOperator?[operator.commandOperator]:[]):operator.physicalOccupants):[];
-    const crewActors=crew.filter(person=>owns(person,user)).map(record);
-    const person=crew.find(p=>p.id===ui.actingCrewId&&owns(p,user))??crew.find(p=>owns(p,user));
-    const related=[...crewActors];
+    const ownedCrew=crew.filter(person=>owns(person,user));
+    const person=ui.actingCrewId?ownedCrew.find(p=>p.id===ui.actingCrewId):ownedCrew[0];
+    const crewSelectionStale=Boolean(vehicle&&ui.actingCrewId&&!person);
+    // Keep the remaining stations visible for reselection, but withhold the
+    // actionable roster from descriptors until an explicit station is valid.
+    const related=ownedCrew.map(record);
+    const crewActors=crewSelectionStale?[]:[...related];
     if(isSenderOwner)related.push(record(sender));
     if(vehicle&&!user.isGM) {
       // Preserve the link restriction without exposing an unseen sender's ID.
@@ -371,7 +378,7 @@ export function createTacticalBarInput(deps={}) {
     const waterNames=vehicle&&source&&filterVisibleRegions(regions,user).length===regions.length?
       services.vehicleWaterNames(source.document):[];
     return {...base,state:safeState,actor,items,actors:related,participants,obligations,actingToken,targetSnapshot,
-      isVehicleOwner:Boolean(selected),isSenderOwner,radioBlocked,crewActors,actingCrewId:person?.id??actor?.id,
+      isVehicleOwner:Boolean(selected),isSenderOwner,radioBlocked,crewActors,crewSelectionStale,actingCrewId:vehicle?person?.id??null:actor?.id??null,
       returnVehicle:home?identity(home):null,jumpInfo:jumpInput(person,vehicle,source,user,state,map,ui),
       forcedState:forcedMode(actor,state),weapons:weaponRows(actor,items,state,source,targetSnapshot),
       waterNames,moveDraft:{...ui.moveDraft,waterNames},viewerIsGM:Boolean(user.isGM),

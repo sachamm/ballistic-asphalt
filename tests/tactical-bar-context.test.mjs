@@ -273,3 +273,42 @@ test("explicit jump squares reject bad geometry and occupied visible squares",as
   ui.pointPicker.x=3;
   assert.match((await get({ui})).jumpInfo.disabledReason,/quarter-inch/);
 });
+
+test("an explicit station that loses ownership never redirects a jump or attack to another occupant",async()=>{
+  const {get,car,driver,actor,enemy}=setup();
+  const other=actor("other","driver");
+  car.system.crew.push({role:"gunner",actorId:other.id});
+  const ui={actingCrewId:driver.id};
+  assert.equal((await get({ui})).jumpInfo.personUuid,driver.uuid);
+  driver.testUserPermission=()=>false;
+  car.system.speed=enemy.system.speed=0;
+  const stale=await get({ui});
+  assert.equal(stale.actingCrewId,null);
+  assert.equal(stale.crewSelectionStale,true);
+  assert.equal(stale.jumpInfo,null);
+  assert.equal(bar(stale).tray.fire.available,false);
+  assert.equal(bar(stale).row2.crewTabs.tabs[0].id,other.id);
+  ui.actingCrewId=other.id;
+  assert.equal((await get({ui})).jumpInfo.personUuid,other.uuid);
+  other.system.onFoot=true;
+  assert.equal((await get({ui})).actingCrewId,null);
+});
+
+test("actor-only pin survives no canvas, missing counter and wrong scene but cannot substitute for hidden or stale tokens",async()=>{
+  const {get,canvas,car,source,scene}=setup();
+  const ui={actingActorUuid:car.uuid};
+  canvas.ready=false;
+  assert.equal((await get({ui})).actor.uuid,car.uuid);
+  canvas.ready=true;
+  source.document.hidden=true;
+  assert.equal((await get({ui})).actor,null);
+  scene.tokens.delete(source.document.id);
+  assert.equal((await get({ui})).actor.uuid,car.uuid);
+  canvas.scene={id:"other"};
+  const other=await get({ui});
+  assert.equal(other.actor.uuid,car.uuid);
+  assert.equal(other.actingToken,null);
+  assert.equal(other.targetSnapshot,null);
+  ui.actingTokenUuid=source.document.uuid;
+  assert.equal((await get({ui})).actor,null);
+});
