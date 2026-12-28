@@ -245,7 +245,10 @@ async function salvoAction({action,target,ui,input,context,deps}) {
       ui.salvo={laserGuided:!fire.salvo.laserGuided};break;
     case "barSalvoMoveUp": result=composer.moveSecondaryUp(groupId);break;
     case "barSalvoMoveDown": result=composer.moveSecondaryDown(groupId);break;
-    case "barSalvoRemoveGroup": result=composer.removeGroup(groupId);break;
+    case "barSalvoRemoveGroup":
+      result=composer.removeGroup(groupId);
+      if(result.ok)ui.invalidFields?.delete("salvoCount:"+groupId);
+      break;
     case "barSalvoPromote": {
       const ask=composer.setAsPrimary(groupId);
       check(ask.requiresConfirmation,ask.reason);
@@ -306,11 +309,17 @@ function editMove({ui,context,target,action,input}) {
   }
 }
 
+function invalidatePreview(ui) {
+  ui.preview=null;
+  ui.previewGeneration=(ui.previewGeneration??0)+1;
+  return ui.previewGeneration;
+}
+
 async function preview({ui,input,context,deps},explicit=false) {
   const {move}=context.tray;
   const draft=ui.moveDraft??{};
   const kind=draft.kind??move.selectedSlot;
-  ui.preview=null;
+  const generation=invalidatePreview(ui);
   if(kind==="special"&&!draft.special&&!explicit)return;
   const selection={...move,...draft,selectedSlot:kind,showEvenOut:kind==="evenOut",allowsAttachedSkid:["bend","swerve"].includes(kind)};
   const payload={...movePayload(selection,draft,ui.overrideLedger.getOverride("road")?.usedValue),
@@ -323,7 +332,7 @@ async function preview({ui,input,context,deps},explicit=false) {
     return;
   }
   const result=await plan({snapshot,payload,viewer:input.user,viewerEligibility:input.viewerEligibility,filterOptions:deps.previewFilters});
-  if(ui.moveDraft===draft||!ui.moveDraft)ui.preview=result;
+  if(ui.previewGeneration===generation)ui.preview=result;
   return result;
 }
 
@@ -425,15 +434,25 @@ async function participantCommand(args) {
 function bindDrafts({ui,input,context}) {
   const {actor,state,actingToken,scene,targetSnapshot}=input;
   const scope=JSON.stringify([state?.id,state?.turn,state?.phase,scene?.id,actor?.uuid,actingToken?.uuid,context.row2.crewTabs.selectedId]);
+  const c=context.tray.collision;
+  const contact=JSON.stringify([scope,c.contactKey,c.tokenAUuid,c.tokenBUuid,c.geometryRevision]);
+  if(ui.contactScope!==contact) {
+    delete ui.rammerConfirmed;
+    if(ui.overrideLedger.scope?.command==="collision")ui.overrideLedger.resetToMap();
+    ui.contactScope=contact;
+  }
   if(ui.actionScope&&ui.actionScope!==scope) {
+    const dirty=ui.speedDraft||ui.moveDraft||ui.fireDraft||ui.exitDraft||ui.pointDraft||ui.pointPicker||
+      ui.autopilotDraft||ui.overrideLedger.hasOverrides||ui.salvoComposer?.secondaries.length||ui.invalidFields?.size;
+    invalidatePreview(ui);
     for(const key of ["speedDraft","moveDraft","fireDraft","exitDraft","pointDraft","pointPicker","salvo","rammerConfirmed","preview","autopilotDraft","invalidFields"])delete ui[key];
     ui.overrideLedger.resetToMap();
     ui.salvoComposer=new SalvoComposer({initialPrimary:{targetUuid:targetSnapshot?.uuid}});
     ui.actionScope=scope;
-    check(false,"Acting counter, crew or phase changed. Review the action again.");
+    check(!dirty,"Acting counter, crew or phase changed. Review the action again.");
   }
   ui.actionScope=scope;
-  if(context.cancelIncompatiblePreviews)ui.preview=null;
+  if(context.cancelIncompatiblePreviews)invalidatePreview(ui);
   if(context.cancelIncompatibleOverrides)ui.overrideLedger.resetToMap();
   const saved=ui.overrideLedger.scope;
   if(saved&&state?.active)applyScope(ui,input,context,saved.command,saved.weaponId);
@@ -489,10 +508,11 @@ async function localAction(args) {
     }
   } else if(action==="barChange"||action==="barInput"||event?.type==="change") {
     const field=data.field??data.input??data.baInput??target.name;
+    const fieldKey=field==="salvoCount"?"salvoCount:"+data.groupId:field;
     ui.invalidFields??=new Set();
-    try {editField(args,field);ui.invalidFields.delete(field);}
+    try {editField(args,field);ui.invalidFields.delete(fieldKey);}
     catch(error) {
-      if([...movementFields,...BLANK_ZERO_FIELDS,"speed","exitSquareX","exitSquareY","groundX","groundY","tire","searchlightNumber","salvoCount"].includes(field))ui.invalidFields.add(field);
+      if([...movementFields,...BLANK_ZERO_FIELDS,"speed","exitSquareX","exitSquareY","groundX","groundY","tire","searchlightNumber","salvoCount"].includes(field))ui.invalidFields.add(fieldKey);
       throw error;
     }
     if(movementFields.includes(field)||field==="road")await preview(args);
@@ -520,7 +540,8 @@ async function send(args,{command,actorUuid,payload}) {
   check(input.hasActiveGM!==false,"An active GM is required.");
   if(actorUuid) {
     const fields={speed:["speed"],move:movementNumberKeys(payload.kind),jumpFromVehicle:["exitSquareX","exitSquareY"],
-      attack:["modifier","salvoCount"],personalAttack:["personalModifier"]}[command]??[];
+      attack:["modifier"],personalAttack:["personalModifier"]}[command]??[];
+    if(payload.salvo!=null)for(const group of ui.salvoComposer.groups)fields.push("salvoCount:"+group.groupId);
     if(payload.targetType==="ground")fields.push("groundX","groundY");
     if(payload.targetType==="tire")fields.push("tire");
     if(payload.targetType==="searchlight")fields.push("searchlightNumber");
@@ -533,6 +554,9 @@ async function send(args,{command,actorUuid,payload}) {
   const lock=gate.begin({action:command,actorUuid,authorId:input.user.id,now:input.now??Date.now()});
   check(lock.ok,lock.reason);
   const {key,token}=lock;
+  const {actionScope,moveDraft,speedDraft,contactScope,previewGeneration}=ui;
+  const ledger=ui.overrideLedger;
+  const submittedOverrides=JSON.stringify(ledger.snapshot());
   ui.gateAction=command;
   if(args.app?.hookRegistry?.track) {
     const timer=setTimeout(()=>{
@@ -553,9 +577,15 @@ async function send(args,{command,actorUuid,payload}) {
     const result=gate.attachCreatedMessage(key,current,options);
     if(result?.ignored)return result;
     if(message?.id) {
-      if(ui.overrideLedger.scope?.command===command)ui.overrideLedger.onSubmissionOutcome({status:"confirmed-create"});
-      if(command==="speed")delete ui.speedDraft;
-      if(command==="move"||command==="evenOut"){delete ui.moveDraft;ui.preview=null;}
+      if(actionScope===ui.actionScope) {
+        if(ledger===ui.overrideLedger&&ledger.scope?.command===command&&JSON.stringify(ledger.snapshot())===submittedOverrides)
+          ledger.onSubmissionOutcome({status:"confirmed-create"});
+        if(command==="speed"&&ui.speedDraft===speedDraft)delete ui.speedDraft;
+        if((command==="move"||command==="evenOut")&&ui.moveDraft===moveDraft&&ui.previewGeneration===previewGeneration) {
+          delete ui.moveDraft;invalidatePreview(ui);
+        }
+        if(command==="collision"&&contactScope===ui.contactScope)delete ui.rammerConfirmed;
+      }
       if(command==="conformPivot")ui.pivotRequest={messageId:message.id,contact:payload.contact,phase:payload.phase,pivot:payload.pivot};
       if(command==="jumpFromVehicle")ui.jumpRequest={messageId:message.id,actorUuid,vehicleUuid:input.actor.uuid,phase:payload.phase};
     }
@@ -641,7 +671,7 @@ export function createTacticalBarDispatch(overrides={}) {
         request={command,payload,actorUuid:""};
       } else if(action==="barSelectSweep") {
         const id=target.dataset.sweepId;
-        const choice=await deps.chooseSweep?.(id,input)??ui.sweepSelection?.[id];
+        const choice=deps.chooseSweep?await deps.chooseSweep(id,input):ui.sweepSelection?.[id];
         request={command:"selectSweepCasualties",...sweepCommand(input,choice,id)};
       } else {
         check(input.actor&&context.active);

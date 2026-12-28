@@ -267,3 +267,70 @@ test("only the current reconciliation entry is acknowledged and recovery never a
   await f.click("barConfirmPhaseEnd");
   deepEqual(f.calls,[["acknowledgeReconciliation","",{id:"live",phase}],["confirmPhaseEnd","",{phase}]]);
 });
+
+test("rammer confirmation belongs to one contact at one geometry revision",async()=>{
+  const f=fixture({user:gm,collision:{...collision}});
+  for(const change of [{geometryRevision:"rev2"},{tokenBUuid:"other",contact:"new"}]) {
+    await f.change("rammerConfirmed","",{}, {checked:true});
+    equal(f.ui.rammerConfirmed,true);
+    Object.assign(f.input.collision,change);
+    await f.click("barResolveCollision");
+    equal(f.calls.at(-1)[2].rammerConfirmed,false);
+  }
+});
+test("editing a different rocket count does not erase an error, removing the bad group does",async()=>{
+  const f=stopped(fixture());
+  f.input.weapons[0].isSalvoCapable=true;
+  await f.click("barSalvoAddGroup");
+  const groupId=f.ui.salvoComposer.secondaries[0].groupId;
+  await f.change("salvoCount","",{groupId});
+  await f.change("salvoCount","2",{groupId:f.ui.salvoComposer.primary.groupId});
+  await f.click("barFireWeapon",{weaponId:"w"});
+  equal(f.calls.length,0);
+  await f.click("barSalvoRemoveGroup",{groupId});
+  await f.click("barFireWeapon",{weaponId:"w"});
+  equal(f.calls.length,1);
+});
+test("cancelling the casualty chooser never falls back to a saved choice",async()=>{
+  const f=fixture({user:gm},{chooseSweep:async()=>null});
+  f.input.state.pendingSweeps=[{id:"sweep",attackerUuid:f.car.uuid,hits:1,actors:{a:"p",b:"q"},
+    targets:[{id:"a",x:0,y:0},{id:"b",x:.25,y:0}]}];
+  f.ui.sweepSelection={sweep:{selectedTargetUuids:["a"]}};
+  await f.click("barSelectSweep",{sweepId:"sweep"});
+  equal(f.calls.length,0);
+});
+test("a delayed preview cannot replace a newer plan or return after commit",async()=>{
+  const pending=[];
+  const f=fixture({}, {runViewerSafePreview:()=>new Promise(resolve=>pending.push(resolve))});
+  const a=f.click("barSelectMoveSlot",{moveSlot:"bend"});
+  const b=f.change("road","1");
+  await new Promise(resolve=>setImmediate(resolve));
+  pending[1]({id:2});await b;
+  pending[0]({id:1});await a;
+  equal(f.ui.preview.id,2);
+  const c=f.change("road","2");
+  await new Promise(resolve=>setImmediate(resolve));
+  await f.click("barCommitMove");
+  pending[2]({id:3});await c;
+  equal(f.ui.preview,null);
+});
+test("a late create cannot clear the next counter's movement, preview or overrides",async()=>{
+  const started=Promise.withResolvers(),reply=Promise.withResolvers();
+  const f=fixture({}, {requestAction(){started.resolve();return reply.promise;},runViewerSafePreview:()=>({ok:true})});
+  await f.click("barSelectMoveSlot",{moveSlot:"bend"});
+  await f.change("road","1");
+  const send=f.click("barCommitMove");
+  await started.promise;
+  const next=structuredClone(f.car);
+  next.uuid="Actor.b";next.id="b";
+  f.driver.system.seatedVehicle=next.uuid;
+  Object.assign(f.input,{actor:next,actors:[next,f.driver],participants:[next],
+    actingToken:{...f.input.actingToken,uuid:"second",actorUuid:next.uuid}});
+  f.input.state.participants=[next.uuid];
+  await f.click("barSelectMoveSlot",{moveSlot:"bend"});
+  await f.click("barSelectMoveSlot",{moveSlot:"bend"});
+  await f.change("road","2");
+  reply.resolve(f.report("move",f.car.uuid));await send;
+  equal(f.ui.moveDraft.kind,"bend");equal(f.ui.preview.ok,true);
+  equal(f.ui.overrideLedger.getOverride("road").usedValue,2);
+});
