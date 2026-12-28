@@ -56,6 +56,7 @@ const ENCOUNTER_WIDE_SET=new Set(ENCOUNTER_WIDE_ACTIONS);
 const PERSONAL_ACTION_SET=new Set(PERSONAL_GATE_ACTIONS);
 const TERMINAL_STATUS_SET=new Set(TERMINAL_REPORT_STATUSES);
 const ACTIVE_STATUS_SET=new Set(ACTIVE_GATE_STATUSES);
+const LOCKING_STATUS_SET=new Set([...ACTIVE_GATE_STATUSES,"unconfirmed","outcome-unknown"]);
 const BLANK_ZERO_SET=new Set(BLANK_ZERO_FIELDS);
 const REMOTE_CONTROL_SET=new Set(REMOTE_REFUSED_CONTROL_ACTIONS);
 const REMOTE_PHYSICAL_SET=new Set(REMOTE_REFUSED_PHYSICAL_ACTIONS);
@@ -80,7 +81,7 @@ export class CommandGate {
     this._timeoutMs=Math.max(1,Number(timeoutMs)||COMMAND_GATE_TIMEOUT_MS);
     this._entries=new Map();
   }
-  isLocked(key){const e=this._entries.get(key);return Boolean(e&&ACTIVE_STATUS_SET.has(e.status));}
+  isLocked(key){const e=this._entries.get(key);return Boolean(e&&LOCKING_STATUS_SET.has(e.status));}
   getEntry(key){const e=this._entries.get(key);return e?{...e}:null;}
   allEntries(){return [...this._entries.values()].map(e=>({...e}));}
 
@@ -88,7 +89,7 @@ export class CommandGate {
     const key=commandGateKey({action,actorUuid,vehicleUuid,driverUuid});
     if(!key)return {ok:false,key:"",reason:"Missing command gate target key.",entry:null};
     const existing=this._entries.get(key);
-    if(existing&&ACTIVE_STATUS_SET.has(existing.status)) {
+    if(existing&&LOCKING_STATUS_SET.has(existing.status)) {
       return {ok:false,key,reason:"Another action is currently in progress for this target.",entry:{...existing}};
     }
     const ts=Number.isFinite(now)?now:Date.now();
@@ -122,13 +123,13 @@ export class CommandGate {
   attachCreatedMessage(key,message,{request=null,evaluateReport=actionReportView,now=Date.now(),onPartial=null}={}) {
     const e=this._entries.get(key);if(!e)return null;
     const ts=Number.isFinite(now)?now:Date.now();
-    if(!message?.id){e.status="unconfirmed";e.updatedAt=ts;return {entry:{...e},released:true,terminal:false,partialEvent:null};}
+    if(!message?.id){e.status="unconfirmed";e.updatedAt=ts;return {entry:{...e},released:false,terminal:false,partialEvent:null};}
     e.messageId=message.id;
     const req=request??{action:e.action,actorUuid:e.actorUuid,authorId:e.authorId,messageId:message.id};
     const view=evaluateReport(message,req);
     e.status=view.status;e.canOpenReport=Boolean(view.canOpen);e.updatedAt=ts;
     const partialEvent=this._emitPartialOnce(e,onPartial);
-    return {entry:{...e},released:!ACTIVE_STATUS_SET.has(e.status),terminal:TERMINAL_STATUS_SET.has(e.status),partialEvent};
+    return {entry:{...e},released:!LOCKING_STATUS_SET.has(e.status),terminal:TERMINAL_STATUS_SET.has(e.status),partialEvent};
   }
 
   resolveGmQuery(key,{status="complete",messageId=null,error="",now=Date.now()}={},options={}) {
@@ -137,7 +138,7 @@ export class CommandGate {
     e.status=TERMINAL_STATUS_SET.has(status)||["unconfirmed","outcome-unknown","not-sent"].includes(status)?status:"unsupported";
     e.error=String(error??"");e.updatedAt=Number.isFinite(now)?now:Date.now();
     const partialEvent=this._emitPartialOnce(e,options?.onPartial);
-    return {entry:{...e},released:!ACTIVE_STATUS_SET.has(e.status),terminal:TERMINAL_STATUS_SET.has(e.status),partialEvent};
+    return {entry:{...e},released:!LOCKING_STATUS_SET.has(e.status),terminal:TERMINAL_STATUS_SET.has(e.status),partialEvent};
   }
 
   onChatMessageUpdate(message,{evaluateReport=actionReportView,now=Date.now(),onPartial=null}={}) {
@@ -147,7 +148,7 @@ export class CommandGate {
       if(e.messageId!==message.id)continue;
       const view=evaluateReport(message,{action:e.action,actorUuid:e.actorUuid,authorId:e.authorId,messageId:e.messageId});
       e.status=view.status;e.canOpenReport=Boolean(view.canOpen);e.updatedAt=ts;
-      updates.push({key:e.key,entry:{...e},released:!ACTIVE_STATUS_SET.has(e.status),partialEvent:this._emitPartialOnce(e,onPartial)});
+      updates.push({key:e.key,entry:{...e},released:!LOCKING_STATUS_SET.has(e.status),partialEvent:this._emitPartialOnce(e,onPartial)});
     }
     return updates;
   }

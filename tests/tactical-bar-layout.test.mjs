@@ -164,7 +164,7 @@ test("tray fallback enforces >= 1rem hysteresis before reverting on minor jitter
   assert.equal(entered.mode,"desktop");
   assert.equal(entered.density,"compact");
 
-  const jitter=computeTacticalBarLayout({viewportWidthPx:1280,viewportHeightPx:720,uiScale:1,rootPx:16,hotbarStackHeightPx:178,previousState:entered.stateSnapshot});
+  const jitter=computeTacticalBarLayout({viewportWidthPx:1280,viewportHeightPx:724,uiScale:1,rootPx:16,hotbarStackHeightPx:178,previousState:entered.stateSnapshot});
   assert.equal(jitter.density,"compact");
 
   const recovered=computeTacticalBarLayout({viewportWidthPx:1280,viewportHeightPx:720,uiScale:1,rootPx:16,hotbarStackHeightPx:168,previousState:jitter.stateSnapshot});
@@ -407,17 +407,23 @@ test("bindLayoutObservers ignores BA-owned body style writes, reacts to --ui-sca
     querySelector:sel=>sel==="#interface"?{classList:mockClassList()}:sel==="#players"?{classList:mockClassList()}:sel==="#sidebar"?new EventTarget():null
   });
   const win=Object.assign(new EventTarget(),{matchMedia:()=>Object.assign(new EventTarget(),{matches:false})});
-  const registry=new HookRegistry({hooks:hooksApi,doc,win,raf:null}),reasons=[];
-  bindLayoutObservers({hookRegistry:registry,doc,win,onLayoutChange:({reason})=>reasons.push(reason),MutationObserver:FakeMutationObserver,ResizeObserver:FakeResizeObserver});
+  const registry=new HookRegistry({hooks:hooksApi,doc,win,raf:null}),reasons=[],themeReasons=[];
+  bindLayoutObservers({hookRegistry:registry,doc,win,onLayoutChange:({reason})=>reasons.push(reason),onThemeChange:({reason})=>themeReasons.push(reason),MutationObserver:FakeMutationObserver,ResizeObserver:FakeResizeObserver});
 
   const bodyObs=mutObservers.find(o=>o.target===doc.body),htmlObs=mutObservers.find(o=>o.target===doc.documentElement);
   bodyStyle.setProperty("--ba-dock-height","44px");
   bodyObs.trigger();
+  const settingHook=[...hooks.values()].find(h=>h.e==="clientSettingChanged");
+  settingHook.cb("other","uiConfig");
   return Promise.resolve().then(()=>{
     assert.deepEqual(reasons,[]);
+    assert.deepEqual(themeReasons,[]);
+    settingHook.cb("core","uiConfig");
     bodyStyle.setProperty("--ui-scale","1.25");bodyObs.trigger();
     htmlStyle.setProperty("font-size","20px");htmlObs.trigger();
   }).then(()=>{
+    assert.ok(reasons.includes("core.uiConfig"));
+    assert.ok(themeReasons.includes("core.uiConfig"));
     assert.ok(reasons.includes("body.--ui-scale"));
     assert.ok(reasons.includes("html.fontSize"));
     registry.dispose();

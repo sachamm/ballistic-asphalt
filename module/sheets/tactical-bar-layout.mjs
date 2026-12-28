@@ -153,7 +153,7 @@ export function resolveSpaceRecoveryControls({
   if(cam.visible&&cam.orientation==="vertical"&&(vw<VERTICAL_DOCK_MIN_VIEWPORT_REM*root||remainingWidthPx<VERTICAL_DOCK_MIN_REMAINING_REM*root)) {
     return make(true,vw<VERTICAL_DOCK_MIN_VIEWPORT_REM*root?"vertical-camera-dock-narrow-viewport":"vertical-camera-dock-narrow-remaining",false,true,true);
   }
-  if(!cam.visible&&freePx<minFreePx)return make(true,"viewport-height",false,true,false);
+  if(freePx<minFreePx)return make(true,"viewport-height",false,true,false);
   return make(false,null,false,false,false);
 }
 
@@ -290,13 +290,7 @@ export function computeTacticalBarLayout({
   const wasDrawerLatched=Boolean(previousState?.drawerFallbackLatched);
   const wasCompact=previousState?.density==="compact"&&preferredDensity!=="compact";
   const wasTrayDocked=wasDocked&&previousState?.fallbackReason==="tray-height";
-  const envChanged=Boolean(previousState&&(
-    (Number.isFinite(previousState.viewportWidthPx)&&previousState.viewportWidthPx!==vw)||
-    (Number.isFinite(previousState.viewportHeightPx)&&previousState.viewportHeightPx!==vh)||
-    (Number.isFinite(previousState.uiScale)&&previousState.uiScale!==scale)||
-    (previousState.cameraKey!==undefined&&previousState.cameraKey!==cam.key)
-  ));
-  const shouldUnlatch=Boolean(reEvaluateUnlatch||(wasDrawerLatched&&!drawerOpen)||envChanged);
+  const shouldUnlatch=Boolean(reEvaluateUnlatch||(wasDrawerLatched&&!drawerOpen));
 
   let mode="desktop",density=preferredDensity==="compact"?"compact":"standard",fallbackReason=null,drawerFallbackLatched=false;
   if(viewportDocked) {
@@ -372,8 +366,8 @@ export function computeTacticalBarLayout({
 
 export function setStylePropertyIfChanged(style,name,value) {
   if(!style?.setProperty)return false;
-  const next=String(value??"");
-  if((style.getPropertyValue?.(name)??"")===next)return false;
+  const next=String(value??"").trim();
+  if(String(style.getPropertyValue?.(name)??"").trim()===next)return false;
   style.setProperty(name,next);
   return true;
 }
@@ -615,9 +609,9 @@ export function bindLayoutObservers({
     "renderCameraViews","closeCameraViews","renderChatInput","collapseSidebar",
     "collapseSceneNavigation","renderSceneNavigation","canvasReady","canvasTearDown"
   ],()=>trigger("hook"),{coalesce:true});
-  hookRegistry.on("clientSettingChanged",(ns,key)=>{
-    if(ns==="core"&&key==="uiConfig"){onThemeChange?.({reason:"core.uiConfig"});trigger("core.uiConfig");}
-  },{coalesce:true});
+  hookRegistry.on("clientSettingChanged",()=>{
+    onThemeChange?.({reason:"core.uiConfig"});trigger("core.uiConfig");
+  },{filter:(ns,key)=>ns==="core"&&key==="uiConfig",coalesce:true});
 
   hookRegistry.onWindowResize(()=>trigger("window.resize"),{win,coalesce:true});
   hookRegistry.onMediaQuery(`(min-width: ${DESKTOP_MIN_WIDTH_REM}rem)`,()=>trigger("media-width"),{win,coalesce:true});

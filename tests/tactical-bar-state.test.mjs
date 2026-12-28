@@ -115,12 +115,15 @@ test("CommandGate enforces single in-flight lock, synchronous post-create termin
   const lost=gate.onActiveGmChange({hasActiveGM:false,now:3000});
   assert.equal(lost.length,1);
   assert.equal(lost[0].entry.status,"unconfirmed");
+  assert.equal(gate.isLocked(ENCOUNTER_GATE_KEY),true);
+  assert.equal(gate.begin({action:"next",authorId:"gm",now:3100}).ok,false);
   assert.equal(gate.canManualUnlock(ENCOUNTER_GATE_KEY,{now:3000}),true);
 
   // Manual Check Chat & unlock releases and clears.
   const unlocked=gate.checkChatAndUnlock(ENCOUNTER_GATE_KEY);
   assert.equal(unlocked.unlocked,true);
   assert.equal(unlocked.previousStatus,"unconfirmed");
+  assert.equal(gate.isLocked(ENCOUNTER_GATE_KEY),false);
   assert.equal(gate.getEntry(ENCOUNTER_GATE_KEY),null);
 
   // > 15s timeout transitions to unconfirmed and enables manual unlock; <= 15s stays pending.
