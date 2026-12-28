@@ -66,6 +66,49 @@ The campaign history display omits the month labels stored with each note.
 
 ## R2-2A · Classic light vehicles · #937
 
+### Council scores
+
+Five Astra High authors built the 26 designs. The independent reviewers
+evaluated the original fleet at `a227d2de`. Rules review confirmed the
+corrections to the Metronome and Scree. Gameplay and technical reviewers
+rechecked the six revised entries at `7a60b223` and carried forward the
+other 20 scores. The weighted mean is 9.97185 and the minimum is 9.943.
+
+| Vehicle key | Rules | Gameplay | Visual and technical | Weighted |
+| --- | ---: | ---: | ---: | ---: |
+| `cv-spool` | 10.00 | 9.91 | 9.94 | 9.955 |
+| `cv-bobbin` | 10.00 | 9.94 | 9.98 | 9.976 |
+| `cv-chime` | 10.00 | 9.94 | 9.94 | 9.964 |
+| `cv-metronome` | 10.00 | 9.94 | 9.87 | 9.943 |
+| `cv-dab` | 10.00 | 9.93 | 9.98 | 9.973 |
+| `cv-glaze` | 10.00 | 9.92 | 9.99 | 9.973 |
+| `cv-proof` | 10.00 | 9.97 | 9.96 | 9.979 |
+| `cv-crumb` | 10.00 | 9.96 | 9.97 | 9.979 |
+| `cv-carat` | 10.00 | 9.96 | 9.90 | 9.958 |
+| `cv-inlay` | 10.00 | 9.95 | 9.98 | 9.979 |
+| `cv-wick` | 10.00 | 9.97 | 9.96 | 9.979 |
+| `cv-mantle` | 10.00 | 9.95 | 9.91 | 9.958 |
+| `cv-slip` | 10.00 | 9.96 | 9.96 | 9.976 |
+| `cv-burr` | 10.00 | 9.93 | 9.92 | 9.955 |
+| `cv-ravel` | 10.00 | 9.98 | 9.98 | 9.988 |
+| `cv-seam` | 10.00 | 9.94 | 9.97 | 9.973 |
+| `cv-enamel` | 10.00 | 9.94 | 9.97 | 9.973 |
+| `cv-frit` | 10.00 | 9.97 | 9.92 | 9.967 |
+| `cv-cleat` | 10.00 | 9.95 | 9.95 | 9.970 |
+| `cv-arc` | 10.00 | 9.96 | 9.99 | 9.985 |
+| `cv-haze` | 10.00 | 9.98 | 9.94 | 9.976 |
+| `cv-gorge` | 10.00 | 9.94 | 9.99 | 9.979 |
+| `cv-scree` | 10.00 | 9.93 | 9.96 | 9.967 |
+| `cv-larch` | 10.00 | 9.95 | 9.95 | 9.970 |
+| `cv-flare` | 10.00 | 9.96 | 9.99 | 9.985 |
+| `cv-umbra` | 10.00 | 9.97 | 9.99 | 9.988 |
+
+The sample suite passed 82 tests. Local Foundry v14.371 validated 26 vehicle
+models and 129 installed items. Mock imports included dealer journals.
+The visual reviewer inspected every 768 by 512 illustration and its credit.
+The Carat's rear gun and the Frit's far-side gun are outside the camera view.
+Live encounter testing and catalog UI discovery remain unverified.
+
 ### GM setup
 
 Use Classic 2014 with Compendium, second edition, enabled. The Scree uses a
