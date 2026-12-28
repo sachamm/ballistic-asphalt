@@ -227,9 +227,9 @@ test("Emberline admits each scanner after opening and a return to the finish lan
     if (!side) {
       assert(path[21].x < 25 && path[22].x >= 25);
       // Throttle back until the lockout expires, then take the middle scanner by turn 10.
-      const delayed = drive(map, spawn, [30, ...repeat(7, 20), ...repeat(9, 30)], []);
+      const delayed = drive(map, spawn, [30, ...repeat(5, 20), ...repeat(10, 30)], []);
       assert(delayed.ends[7].x < 25 && delayed.ends[9].x >= 25);
-      assert(delayed.ends[16].x >= 46.5);
+      assert(delayed.ends[15].x >= 46.5);
     }
     assert.equal(path.findIndex(p => p.x >= 46.5), finish);
     assert(Math.abs(crossing(path, "x", 46.5) - 15) <= 3);
@@ -265,6 +265,9 @@ test("Rimehook can score six without interference and avoid the first blast via 
     const {ends} = drive(map, spawn, repeat(15, 30), bends.map(a => a * side));
     assert.deepEqual(score(ends), [[6, 2], [8, 3], [12, 5], [15, 6]]);
     assert.deepEqual(score(ends, [6]), [[8, 1], [12, 3], [15, 4]]);
+    // Lose three inches early so the first middle reading falls after the turn-six blast.
+    const recovery = drive(map, spawn, [30, 20, 20, 20, ...repeat(12, 30)], bends.map(a => a * side));
+    assert.deepEqual(score(recovery.ends, [6, 16]), [[7, 2], [9, 3], [13, 5], [16, 6]]);
     const outer = [0, 45, 30, ...repeat(6), -30, -45].map(a => a * side);
     const alternate = drive(map, spawn, repeat(7, 30), outer);
     assert(Math.hypot(alternate.ends[5].x - 18, alternate.ends[5].y - 21) > 3.7);
