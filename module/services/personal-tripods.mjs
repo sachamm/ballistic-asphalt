@@ -73,7 +73,7 @@ import {worldPublications} from "./publications.mjs";
 import {isAvCrossbow,avCrossbowRangeModifier} from "../rules/dueltrack-weapons.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 import {COMPENDIUM_PUBLICATION,acrobaticsDefenseModifier,archerySkillModifier} from "../rules/compendium-skills.mjs";
-import {criticalText} from "../rules/critical-hits.mjs";
+import {criticalText,structuralCriticalDamage} from "../rules/critical-hits.mjs";
 import {isCritical,withCritical} from "./critical-hits.mjs";
 
 const replace = value => new foundry.data.operators.ForcedReplacement(value);
@@ -443,6 +443,7 @@ export async function fireTripod(actor, payload, state, user, {structuralDeps, t
 
 function prepareTripodShot({data, aimed, shotCount, actor, state, source, target, foot, carrier, payload, spot: sharedSpot,
   tokenPose, localState, roadZones, occupants, roll, burstHits, layFlameSmoke}) {
+  const ruleset = activeRuleset(state);
   const energy = data.energyCost > 0;
   if (!aimed) payload = {...payload, targetType: "body", side: undefined, modifier: 0, carryMiss: false};
   const projectedSpikes = data.personalProfile === "spikeProjector";
@@ -530,7 +531,6 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       const speed = carrier ? Math.abs(carrier.system.speed) : pedestrianSpeed(actor.system);
       const targetSpeed = object ? 0 : person ? pedestrianSpeed(target.actor.system) : Math.abs(target.actor.system.speed);
       const firerArc = facing(second, first, targetDims);
-      const ruleset = activeRuleset(state);
       const relative = object ? 0 : counterTargetSpeed(sourceShape, tokenPose(target), speed, targetSpeed, {ruleset});
       if ((local.specialAimBlocked && speed) || local.firePenalty === null) throw new Error("The vehicle's current movement prevents aimed fire.");
       const sustained = aimed && !carried && data.lastFired === `${state.id}:${state.turn - 1}` && data.lastTarget === (object??target).uuid ? data.sustained ?? 0 : 0;
@@ -643,14 +643,18 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       const rolledAmount = energy ? beamThroughCloud({distance: crossedCloud, infrared: data.infrared, hotSmokeDistance: hotCrossed, damage: damage.total, dice: damage.dice.length, bonusLoss: cloudBonusLoss(data)}).damage : damage.total;
       const split=opening?openingHit(rolledAmount,opening.dp,attack.total-attack.required):null;
       if(split)structures.push({wall:opening,amount:split.wall,note:"Opening hit, "+split.person+" through"});
-      if(object)structures.push({wall:object,amount:rolledAmount});
       const amount = split?.person===0 ? 0 : person || roofTarget ? onFootDamage(Math.max(1, split?.person??rolledAmount), data) : rolledAmount;
       // A weapon that harms only people and tires does nothing to armor or any other part (Compendium 1990 p. 76).
       const hitSidecar = turretAimed===SIDECAR_TURRET||amount > 0 && sidecarSplit && wholeCycleSidecarSplit((await roll("1d6")).total) === "sidecar";
       const reach = softOnly(data) ? softReach({pedestrian: Boolean(person || roofTarget), tire: tire !== undefined, cycle: !person && isCycleBody(target.actor.system.design?.body ?? ""), sidecar: hitSidecar, part: part === "turret" || part === "pintle"}) : "all";
       if (reach === "none") {damageRolls.push(`${formula} [${damage.dice.join(", ")}] = ${damage.total}: ${SOFT_NOTHING}`); continue;}
       damageRolls.push(`${formula} [${damage.dice.join(", ")}] = ${damage.total}`);
-      if (object) totalDamage += amount;
+      if (object) {
+        const critical = isDeluxeRuleset(ruleset) && isCritical(attack, data);
+        structures.push({wall: object, amount: rolledAmount, critical});
+        if (critical) damageRolls.push(criticalText("double"));
+        totalDamage += structuralCriticalDamage(rolledAmount, {kind: object.aim, critical, ruleset});
+      }
       else if (amount > 0) {
         const plainHit = {
           actorUuid: roofTarget ?? target.actor.uuid, ...mountHit,

@@ -137,6 +137,31 @@ test("an upward miss hits a wall two stories higher if it extends that high",asy
   assert.deepEqual(saved.pending,[]);
 });
 
+for(const tripod of [false,true])for(const structure of ["building","lamppost"])for(const ruleset of ["classic-2014","deluxe-1985"])
+test(`${ruleset} ${tripod?"tripod":"hand weapon"} natural 12 against a ${structure}`,async()=>{
+  resetGameplay({ruleset});canvas.scene=scene;
+  const get=game.settings.get;
+  game.settings.get=(scope,key)=>["publication-deluxe-1985","criticalHits"].includes(key)?true:get(scope,key);
+  const wall=box(300,800,250,200,structure==="building"?5:8,structure==="building"?4:null);
+  const p=driver("Firer");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,400,1200,0);
+  await command(tripod?"setupTripod":"setupPersonal",p,{preset:tripod?"gun":"antiVehicleRifle"});
+  const itemId=p.items.at(-1).id;
+  if(tripod)await command("changeTripod",p,{itemId,mode:"laidDown"});
+  await command("setBuildingScenario",null,{enabled:true});await command("start");
+  globalThis.Roll=class extends Roll {
+    async evaluate(){
+      await super.evaluate();
+      if(this.formula==="2d6"){this.total=12;for(const die of this.dice[0].results)die.result=6;}
+      return this;
+    }
+  };
+  const report=await command(tripod?"fireTripod":"personalAttack",p,{itemId,modifier:20,targetType:"ground",structure,groundX:4.25,groundY:9});
+  const deluxe=ruleset==="deluxe-1985";
+  if(structure==="building")assert.equal(terrain(wall).breaches.length,deluxe?1:0,report);
+  else assert.equal(terrain(wall).dp,deluxe?2:5,report);
+  if(tripod)assert.match(report,deluxe?/6 damage to the structure/:/3 damage to the structure/);
+});
+
 for(const tripod of [false,true])for(const aim of ["building","lamppost","opening","miss"])test((tripod?"tripod":"hand weapon")+" against "+aim,async()=>{
   const r=box(300,800,250,200,aim==="lamppost"?8:2,aim==="lamppost"?null:4);
   const p=driver("Firer");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,400,1200,0);
