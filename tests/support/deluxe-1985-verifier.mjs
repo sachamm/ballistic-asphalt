@@ -1462,7 +1462,8 @@ export function deluxeConstruction(entry) {
     ...(validGrasshopperBody ? { airAcceleration } : {}),
     topSpeed,
     handlingClass: hc,
-    powerUnits: DELUXE_POWER_UNITS
+    // Neither trailer family has a plant or a battery in the Deluxe preset set.
+    powerUnits: isTrailerBody(body) ? 0 : DELUXE_POWER_UNITS
   };
 }
 

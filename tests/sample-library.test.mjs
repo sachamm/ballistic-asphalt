@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {construction} from "../module/rules/construction.mjs";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -999,6 +1000,23 @@ test("sample-library payload builders normalize Foundry v14 schemas, restore art
       }
     }), /Unresolved vehicleKey "t1"/);
     assert.equal(created.deleted.length, delBeforeMulti + 3, "driver and first created vehicle both rolled back");
+
+    // Check the actual create payload, before any gameplay initialization can repair it.
+    for (const [design, expected] of [
+      [{ body: "trailerMini", tire: "standard", wheels: 2 }, 0],
+      [{ body: "semiVan", tire: "reinforced", wheels: 8 }, 0],
+      [{ body: "compact", plant: "car2", tire: "standard", wheels: 4 }, 200]
+    ]) {
+      const sample = { key: design.body, name: design.body, design, crew: design.plant ? 1 : 0 };
+      const stats = deluxeConstruction(sample);
+      assert(stats.valid, stats.errors.join(", "));
+      assert.equal(stats.powerUnits, expected, design.body);
+      const core = construction({ ...design, crew: sample.crew });
+      assert(core.valid, core.errors.join(", "));
+      assert.equal(core.powerCapacity, expected, design.body);
+      await importSampleVehicle(sample, { user: gm, stats });
+      assert.deepEqual(created.actors.at(-1).data.system.power, { value: expected, max: expected }, design.body);
+    }
 
     // 6. Active game.user non-GM blocks caller passing spoofed { isGM: true }
     globalThis.game = { user: { isGM: false } };
