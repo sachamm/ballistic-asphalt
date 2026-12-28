@@ -143,6 +143,17 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
     const roof=carrier&&handOpening(carrier,actor,state,{ruleset});
     const firingSide=carrier&&!roof&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")?choice(payload.firingSide??"left",["left","right"],"firing side"):null;
     const muzzle=firingPoint(sourceShape,firingSide??"");
+    const applyFirerEquipment=modifiers=>{
+      // Compendium p. 46: folding stock gives +1 to hit for unfolded pistols, -1 for folded long arms.
+      const stockMod=foldingStockToHitModifier(weapon);
+      if(stockMod)modifiers.foldingStock=stockMod;
+      // Compendium p. 46: laser targeting scope gives +1 to hit (not stacked when self-guiding).
+      const scopeMod=data.laserGuided?0:laserScopeModifier(weapon);
+      if(scopeMod)modifiers.laserScope=scopeMod;
+      // Compendium p. 47: firing hand weapons while carrying a riot shield on foot is at -1 to hit.
+      const shieldMod=riotShieldFirePenalty(actor,{onFoot:foot});
+      if(shieldMod)modifiers.riotShield=shieldMod;
+    };
     const checkArc=spot=>{
       if(roof==="driver"&&inArc(first,spot,"front",sourceDims))throw outOfArc("The driver cannot fire forward through a lowered convertible top.");
       if(windShellClosed(carrier?.system.design)&&!["left","right"].some(side=>inArc(first,spot,side,sourceDims)))throw outOfArc("Fire through a wind shell side arc.");
@@ -184,8 +195,7 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
         if(surface)modifiers.surface=surface;
         const braced=foot?rubbleBraced(actor.system,{inRubble:pedestrianInRubble(source,{tokenPose})}):(carrier&&speed===0?DELUXE_BRACED_BONUS:0);
         if(braced)modifiers.braced=braced;
-        const stockMod=foldingStockToHitModifier(weapon);
-        if(stockMod)modifiers.foldingStock=stockMod;
+        applyFirerEquipment(modifiers);
         return {missile,part,range,distance:range,crossed,sustained:0,modifiers,automaticHit:false,toHit:data.toHit,first,second,muzzle};
       }
       const object=!target?structureAim(source,muzzle,{x:payload.groundX,y:payload.groundY},payload.structure,tokenPose(source).scale):null;
@@ -273,15 +283,7 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
       // Classic p. 37: a pedestrian firing from rubble is braced.
       const braced=foot?rubbleBraced(actor.system,{inRubble:pedestrianInRubble(source,{tokenPose})}):(isDeluxeRuleset(ruleset)&&carrier&&speed===0?DELUXE_BRACED_BONUS:0);
       if(braced)modifiers.braced=braced;
-      // Compendium p. 46: folding stock gives +1 to hit for unfolded pistols, -1 for folded long arms.
-      const stockMod=foldingStockToHitModifier(weapon);
-      if(stockMod)modifiers.foldingStock=stockMod;
-      // Compendium p. 46: laser targeting scope gives +1 to hit (not stacked when self-guiding).
-      const scopeMod=data.laserGuided?0:laserScopeModifier(weapon);
-      if(scopeMod)modifiers.laserScope=scopeMod;
-      // Compendium p. 47: firing hand weapons while carrying a riot shield on foot is at -1 to hit.
-      const shieldMod=riotShieldFirePenalty(actor,{onFoot:foot});
-      if(shieldMod)modifiers.riotShield=shieldMod;
+      applyFirerEquipment(modifiers);
       // Compendium p. 86: -6 to hit climbing ejection seat; -2 to hit descending parachutist.
       const escapeMod=person?escapeTargetModifier(target.actor.system,state):0;
       if(escapeMod)modifiers.escapeFlight=escapeMod;

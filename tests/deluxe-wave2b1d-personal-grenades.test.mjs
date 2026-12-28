@@ -413,3 +413,32 @@ for(const [label,make,perTurn] of [["Deluxe",dx,10],["Classic",cl,5]])test(label
   assert.equal(flash.personalEffects.blind,perTurn);
   assert.deepEqual(state.insideGas,[{vehicle:car.uuid,expiresPhase:61*perTurn+1}]);
 });
+
+for(const [label,make,penalty] of [["Deluxe",dx,0],["Classic",cl,-3]])test(label+" vehicle throws and launchers handle a current-phase D3 hazard",async()=>{
+  const gunner=driver("Gunner"),van=vehicle("Van",gunner);
+  Object.assign(gunner.system,{onFoot:false,seatedVehicle:van.uuid});
+  van.system.crew=[{actorId:gunner.id,role:"gunner"}];
+  game.actors.push(gunner,van);
+  const source=token(van,100,100,0),state=make({participants:[van.uuid]}),phase=state.id+":1:1";
+  const [launcher]=await van.createEmbeddedDocuments("Item",[
+    {name:"GL",type:"weapon",system:{kind:"grenadeLauncher",mount:"front",toHit:7,maxRange:20,ammunition:{value:1,max:1},grenadeRounds:["fragmentation"],durability:{value:2,max:2}}}
+  ]);
+  await personalEquipment(gunner,"setupPersonal",{preset:"blastGrenade",grenadeDelay:1},make({active:false}),gm);
+  const frag=gunner.items.contents.find(item=>item.system.kind==="personalGrenade");
+  const deps={tokenFor:async()=>source,tokenPose:poseOf,assertMovementComplete:async()=>{},roadZones:()=>[],
+    localState:()=>({phase,hazard:{phase,difficulty:3}}),crewActor:()=>gunner,vehicleArc:()=>true,requireWeaponMount:()=>{},aimingBonus:()=>0,saveEncounter:async()=>{}};
+  await fireGrenadeLauncher(van,{itemId:launcher.id,person:gunner.id,x:1.25,y:0.2,delay:1,phase,tokenUuid:source.uuid},state,gm,deps);
+  gunner.system.lastFired="";
+  await throwGrenade(gunner,{itemId:frag.id,firingSide:"right",x:3,y:1.5,phase,carrierTokenUuid:source.uuid},state,gm,deps);
+  assert.deepEqual(state.grenades.map(entry=>entry.modifiers.hazard),[penalty,penalty]);
+});
+
+for(const scope of [true,false])test("Missile fire applies the firer's "+(scope?"laser scope bonus":"on-foot riot shield penalty"),async()=>{
+  const {actor,state,fire}=await personalShot();
+  if(scope)actor.items.contents[0].system.laserScope=true;
+  else await actor.createEmbeddedDocuments("Item",[structuredClone(PERSONAL_PRESETS.riotShield)]);
+  state.missiles=[{id:"incoming",name:"Incoming",pose:{x:2.5,y:1.5},target:actor.uuid}];
+  const report=await fire({targetMissileId:"incoming"});
+  assert.match(report,scope?/"laserScope":1/:/"riotShield":-1/);
+  assert.doesNotMatch(report,/riotShieldTarget/);
+});

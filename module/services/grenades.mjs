@@ -195,6 +195,12 @@ function occupiedVehicle(actor,state,purpose="throwing a grenade from it") {
   if(refusal)throw new Error(refusal);
   return {carrier,role};
 }
+function vehicleFirePenalties(local,ruleset) {
+  if(isDeluxeRuleset(ruleset))return {maneuver:0,hazard:0};
+  const hazard=hazardInPhase(local);
+  return {maneuver:-(local.maneuver??0)||0,...(hazard?{hazard:-hazard}:{})};
+}
+
 // Classic p. 35 vehicle throw: -2 while the vehicle moves, no adjacent placement,
 // +4 point-blank still applies, natural 2-3 drops the grenade inside the vehicle.
 // The aim every throw from a vehicle shares: the thrower's checks, then check(carrier) for what is thrown, then the target, arc, range and modifiers.
@@ -218,7 +224,7 @@ async function aimFromVehicle(actor,payload,state,user,deps,check) {
   const hotCrossed=groundTargetHotSmokeDistance({scene,scale:shape.scale,roadZones:deps.roadZones,state,token,origin,target,targetOffset,height:firingHeight({vehicle:carrier})});
   const ruleset=grenadeRuleset(state);
   const vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:carrier.uuid,tokenPose:deps.tokenPose,firer:actor});
-  const modifiers={range:plan.modifiers.range,vehicle:plan.modifiers.vehicle,...throwHeight(targetOffset),skill:grenadeSkill(actor.system),maneuver:isDeluxeRuleset(ruleset)?0:-(local.maneuver??0)||0,...(hazardInPhase(local)?{hazard:-hazardInPhase(local)}:{}),visibility:sightPenalty(actor.system,lit.blinded,{ruleset})+lit.night+vision.paint+groundTargetCloudPenalty({scene,scale:shape.scale,roadZones:deps.roadZones,state,token,origin,target,targetOffset,height:firingHeight({vehicle:carrier}),ruleset}),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)};
+  const modifiers={range:plan.modifiers.range,vehicle:plan.modifiers.vehicle,...throwHeight(targetOffset),skill:grenadeSkill(actor.system),...vehicleFirePenalties(local,ruleset),visibility:sightPenalty(actor.system,lit.blinded,{ruleset})+lit.night+vision.paint+groundTargetCloudPenalty({scene,scale:shape.scale,roadZones:deps.roadZones,state,token,origin,target,targetOffset,height:firingHeight({vehicle:carrier}),ruleset}),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)};
   // Thrown from a vehicle in flight: -2, as for its own weapons.
   const airborne=airborneFireModifier(local);if(airborne)modifiers.airborne=airborne;
   return {checked,carrier,token,scene,origin,target,plan,modifiers,airborne,lit};
@@ -890,8 +896,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
     range:range<1?4:-Math.floor(range/4),
     skill:vehicleGunnery(gunner.system),
     computer,
-    maneuver:isDeluxeRuleset(ruleset)?0:-(local.maneuver??0),
-    ...(hazardInPhase(local)?{hazard:-hazardInPhase(local)}:{}),
+    ...vehicleFirePenalties(local,ruleset),
     visibility:sightPenalty(gunner.system,lit.blinded,{ruleset})+lit.night+vision.paint+groundTargetCloudPenalty({scene,scale:shape.scale,roadZones,state,token:source,origin,target,height:firingHeight({mount:data.mount,vehicle:actor}),ruleset}),
     // A vehicle weapon: airborne -2.
     other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)+guidanceModifier(actor.system)+airborneFireModifier(local)+paintPenalty(local,state.turn)
