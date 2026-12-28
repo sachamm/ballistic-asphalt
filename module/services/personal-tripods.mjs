@@ -56,6 +56,7 @@ import {firingPoint,counterParts,justInside,lineLength,chooseLine,lineHeading,ou
 import {chargeCampaign} from "./funds.mjs";
 import {addPersonItem,itemPatch,savePerson,tryPerson} from "./person-update.mjs";
 import {beforeOperation,holdOperation} from "./personal-operations.mjs";
+import {encounterCounters} from "./encounter-scene.mjs";
 import {cloudLinePenalty} from "../rules/cloud-lines.mjs";
 import {isDeluxeRuleset} from "../rules/ruleset.mjs";
 import {activeRuleset,worldRuleset} from "./ruleset.mjs";
@@ -255,7 +256,7 @@ export async function reloadTripod(actor, payload, state, user, deps) {
   return `${actor.name}: loaded ${transfer} round${transfer === 1 ? "" : "s"} into ${weapon.name} from ${magazine.name}${state.active ? "; firing action used" : ""}.`;
 }
 
-export async function finishTripodReload(actor, operation, state) {
+export async function finishTripodReload(actor, operation, state, {tokenPose} = {}) {
   const unsaved = await tryPerson(actor, {"system.personalOperation": replace({})}, () => !actor.system.personalOperation?.encounter);
   if (unsaved) return {pending: `${actor.name}: the end of reloading the tripod ${unsaved}; it stays pending and is tried again at the next phase end.`};
   try {
@@ -264,6 +265,15 @@ export async function finishTripodReload(actor, operation, state) {
     if (!tripodItem(weapon) || weapon.system.durability.value <= 0) throw new Error("the tripod weapon is no longer operational");
     if (!tripodMagazineItem(magazine) || magazine.system.durability.value <= 0) throw new Error("the tripod magazine is no longer available");
     const {index, data} = selectedMember(weapon, {member: operation.member ?? 0});
+    if (!tripodMagazineMatches(data.personalProfile, magazine.system.personalProfile)) throw new Error("the external magazine no longer matches this tripod weapon");
+    if (data.wearMode !== "laidDown") throw new Error("the tripod weapon is no longer deployed");
+    if (state?.active && tokenPose) {
+      const counter = encounterCounters(actor, state)[0];
+      if (!counter) throw new Error("the character has no encounter counter on the scene");
+      const shape = tokenPose(counter), pose = {scene: counter.parent.id, level: levelOf(counter), ...climbPose(counter), x: shape.pose.x, y: shape.pose.y, scale: shape.scale};
+      checkReach(weapon, pose, "tripod weapon");
+      if (magazine.system.wearMode === "laidDown") checkReach(magazine, pose, "tripod magazine");
+    }
     const missing = data.ammunition.max - data.ammunition.value;
     if (missing <= 0 || (magazine.system.ammunition?.value ?? 0) <= 0) throw new Error("no rounds could be transferred");
     const launcher = tripodLauncherItem(weapon) ? planTripodLauncherReload(weapon.system, magazine.system) : null, worth = launcher ? tripodLauncherMagazineLoad(launcher.magazine) : null;

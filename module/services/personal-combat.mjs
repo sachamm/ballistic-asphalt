@@ -153,13 +153,18 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
         if(range>maxRange)throw new Error(`Target exceeds this weapon's maximum range of ${maxRange} inches.`);
         if(wallBlocksSight(wallsAt(source),{x:muzzle.x*scale,y:muzzle.y*scale},{x:second.x*scale,y:second.y*scale}))throw new Error("A wall blocks the line of fire.");
         requireOpenLine({source,target:null,ray:{...first,...muzzle,rotation:lineHeading(muzzle,second,lineHeading(first,muzzle,first.rotation))},range,state,poseOf:tokenPose});
-        const start3d={...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier,mount:roof==="sunroof"?"sunroof":""})},end3d={...second,z:lowestPoint(source)},clouds=sceneCloudVolumes(source.parent,scale,roadZones),crossed=cloudLineDistance(start3d,end3d,clouds);
+        const start3d={...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier,mount:roof==="sunroof"?"sunroof":""})},end3d={...second,z:lowestPoint(source)},clouds=sceneCloudVolumes(source.parent,scale,roadZones,{state}),hotClouds=sceneHotSmokeVolumes(source.parent,scale,roadZones,{state}),crossed=cloudLineDistance(start3d,end3d,clouds),hotCrossed=cloudLineDistance(start3d,end3d,hotClouds);
         if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke, paint or gas cloud blocks this personal laser.");
         const speed=loose?loose.speed:carrier?Math.abs(carrier.system.speed):footSpeed(actor);
         if(local.specialAimBlocked&&speed||local.firePenalty===null)throw new Error("The vehicle's current movement prevents aimed fire.");
-        const part=missile.target===source.uuid||Boolean(carrier&&missile.target===carrier.uuid)?"missileTarget":"missileOther",vision=personalVision(actor,{night:state.nightCombat}),lit=searchlightConditions(state,{night:vision.night,firerVehicleUuid:carrier?.uuid??"",firer:actor});
+        const part=missile.target===source.uuid||Boolean(carrier&&missile.target===carrier.uuid)?"missileTarget":"missileOther",vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=searchlightConditions(state,{night:vision.night,firerVehicleUuid:carrier?.uuid??"",firer:actor});
         const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed:0,effectiveSpeed:0,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),target:part,visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint+cloudLinePenalty(start3d,end3d,clouds,{ruleset}),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0),ruleset});
-        if(carrier&&speed===0)modifiers.braced=DELUXE_BRACED_BONUS;
+        const surface=carrier?firingSurface(loose?{system:{turnState:{},conditions:{}}}:carrier,source,{state,tokenPose,roadZones}):0;
+        if(surface)modifiers.surface=surface;
+        const braced=foot?rubbleBraced(actor.system,{inRubble:pedestrianInRubble(source,{tokenPose})}):(carrier&&speed===0?DELUXE_BRACED_BONUS:0);
+        if(braced)modifiers.braced=braced;
+        const stockMod=foldingStockToHitModifier(weapon);
+        if(stockMod)modifiers.foldingStock=stockMod;
         return {missile,part,range,distance:range,crossed,sustained:0,modifiers,automaticHit:false,toHit:data.toHit,first,second,muzzle};
       }
       const object=!target?structureAim(source,muzzle,{x:payload.groundX,y:payload.groundY},payload.structure,tokenPose(source).scale):null;

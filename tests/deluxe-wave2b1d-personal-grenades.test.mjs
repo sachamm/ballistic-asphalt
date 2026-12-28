@@ -76,9 +76,18 @@ test("personal-combat Deluxe braced, cloudLinePenalty, LAW/VLAW bursts, PFT flam
   const cloudRep=await fire({itemId:rifle.id,targetUuid:gTok.uuid},s,{...deps,roadZones:()=>smokeCloud});
   assert.match(cloudRep,/"visibility":-2/);
 
-  // targetMissileId hit/destroy, unnamed miss/hit, blocked line of fire, and Classic refusal
+  // targetMissileId hit/destroy, folded stock, hot-smoke IR blocking, unnamed miss/hit, blocked line of fire, and Classic refusal
   assert.match(await fire({itemId:rifle.id,targetMissileId:"m1"},s,{...deps,roll:rolls([[6,6],3])}),/guided missile destroyed/);
   assert.equal(s.missiles.length,0);
+  await rifle.update({"system.foldingStock":true,"system.stockFolded":true});
+  await sh.createEmbeddedDocuments("Item",[{name:"IR",type:"component",system:{personal:true,kind:"personalVision",personalVision:"irGoggles",wearMode:"worn",durability:{value:1,max:1}}}]);
+  const hotSmoke=[{data:{kind:"smoke",hotSmoke:true},pose:{x:2.1,y:1.5,rotation:0},width:0.5,length:0.5,levels:new Set()}];
+  s.missiles=[{id:"m-mod",name:"HotMissile",pose:{x:3,y:1.5},target:car.uuid}];
+  const nightState={...s,nightCombat:true};
+  const modRep=await fire({itemId:rifle.id,targetMissileId:"m-mod"},nightState,{...deps,encounter:()=>nightState,roadZones:()=>hotSmoke,roll:rolls([[1,1]])});
+  assert.match(modRep,/"foldingStock":-1/);
+  assert.match(modRep,/"visibility":-5/);
+  await rifle.update({"system.foldingStock":false,"system.stockFolded":false});
   s.missiles=[{id:"m2",pose:{x:3,y:1.5},target:car.uuid}];
   assert.match(await fire({itemId:rifle.id,targetMissileId:"m2"},s,{...deps,roll:rolls([[1,1]])}),/Guided missile/);
   assert.match(await fire({itemId:rifle.id,targetMissileId:"m2"},s,{...deps,roll:rolls([[6,6],3])}),/Guided missile.*guided missile destroyed/);
@@ -104,7 +113,18 @@ test("personal-tripods Deluxe setup, 20-phase reload, finishTripodReload, and fi
   game.scenes={get:id=>id===tok.parent.id?tok.parent:null};
   assert.match(await reloadTripod(p,{itemId:tr.id,magazineId:mag.id,phase:"dx1:1:1",tokenUuid:tok.uuid},s,gm,{tokenFor:async()=>tok,tokenPose:poseOf,assertMovementComplete:async()=>{}}),/20 phases/);
   assert.equal(p.system.personalOperation.at,20);
-  assert.match(await finishTripodReload(p,p.system.personalOperation,s),/loaded 1 round/);
+  // Stowing or moving out of reach before completion cancels the delayed reload
+  await tr.update({"system.wearMode":"carried"});
+  assert.match(await finishTripodReload(p,p.system.personalOperation,s,{tokenPose:poseOf}),/no longer deployed/);
+  assert.equal(tr.system.ammunition.value,9);
+  await tr.update({"system.wearMode":"laidDown"});
+  tok.x=500;
+  await p.update({"system.personalOperation":{kind:"tripodReload",owner:p.uuid,encounter:s.id,weapon:tr.id,magazine:mag.id,member:0,at:20}});
+  assert.match(await finishTripodReload(p,p.system.personalOperation,s,{tokenPose:poseOf}),/Stand beside the deployed tripod weapon/);
+  assert.equal(tr.system.ammunition.value,9);
+  tok.x=100;
+  await p.update({"system.personalOperation":{kind:"tripodReload",owner:p.uuid,encounter:s.id,weapon:tr.id,magazine:mag.id,member:0,at:20}});
+  assert.match(await finishTripodReload(p,p.system.personalOperation,s,{tokenPose:poseOf}),/loaded 1 round/);
   assert.equal(tr.system.ammunition.value,10);
 
   // Launcher magazine reload in firing order
@@ -182,6 +202,10 @@ test("grenades and grenade-box Deluxe delay 0, 10-phase flight, timer setting, l
   game.actors.push(gunner,van);
   const vTok=token(van,100,100,0),vs=dx({participants:[van.uuid]});
   const glDeps={tokenFor:async()=>vTok,tokenPose:poseOf,assertMovementComplete:async()=>{},roadZones:()=>[],localState:()=>({}),crewActor:()=>gunner,vehicleArc:()=>true,requireWeaponMount:()=>{},aimingBonus:()=>0,saveEncounter:async()=>{}};
+  // Zero-delay timed round runs out before 10-phase flight lands; refused without spending ammo
+  await assert.rejects(fireGrenadeLauncher(van,{itemId:gl.id,person:gunner.id,x:1.25,y:0.2,delay:0,phase:"dx1:1:1",tokenUuid:vTok.uuid},vs,gm,glDeps),/0-second timer runs out/);
+  assert.equal(gl.system.ammunition.value,2);
+  assert.equal(gunner.system.lastFired,"");
   const glRep=await fireGrenadeLauncher(van,{itemId:gl.id,person:gunner.id,x:1.25,y:0.2,delay:1,phase:"dx1:1:1",tokenUuid:vTok.uuid},vs,gm,glDeps);
   assert.equal(vs.grenades[0].landsAt,10);
   assert.equal(vs.grenades[0].detonatesAt,19);
