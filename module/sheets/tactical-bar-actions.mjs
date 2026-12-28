@@ -233,7 +233,6 @@ async function salvoAction({action,target,ui,input,context,deps}) {
   const {groupId}=target.dataset,fire=context.tray.fire;
   check(fire.salvo.enabled);
   const composer=ui.salvoComposer??=new SalvoComposer({initialPrimary:{targetUuid:fire.targetUuid}});
-  if(!composer.primary.targetUuid&&fire.targetUuid)composer.setGroupTarget(composer.primary.groupId,fire.targetUuid);
   let result;
   switch(action) {
     case "barSalvoAddGroup": result=composer.addGroup({targetUuid:fire.targetUuid});break;
@@ -461,18 +460,11 @@ function bindDrafts({ui,input,context}) {
     for(const key of ["speedDraft","moveDraft","fireDraft","exitDraft","pointDraft","pointPicker","salvo","rammerConfirmed","preview","autopilotDraft","invalidFields"])delete ui[key];
     ui.overrideLedger.resetToMap();
     ui.salvoComposer=new SalvoComposer({initialPrimary:{targetUuid:targetSnapshot?.uuid}});
-    ui.salvoMapTargetUuid=targetSnapshot?.uuid??"";
     ui.actionScope=scope;
     check(!dirty,"Acting counter, crew or phase changed. Review the action again.");
   }
   ui.actionScope=scope;
-  // Only the map-bound primary follows targeting. Explicit picks and promotions keep their aim.
-  const primary=ui.salvoComposer?.primary,mapTarget=targetSnapshot?.uuid??"";
-  if(primary&&!ui.salvoComposer.needsAimReview&&
-    (!primary.targetUuid||ui.salvoMapTargetUuid===undefined||primary.targetUuid===ui.salvoMapTargetUuid)){
-    ui.salvoComposer.setGroupTarget(primary.groupId,mapTarget);
-  }
-  ui.salvoMapTargetUuid=mapTarget;
+  ui.salvoComposer?.syncMapTarget(targetSnapshot?.uuid);
   if(context.cancelIncompatiblePreviews)invalidatePreview(ui);
   if(context.cancelIncompatibleOverrides)ui.overrideLedger.resetToMap();
   const saved=ui.overrideLedger.scope;

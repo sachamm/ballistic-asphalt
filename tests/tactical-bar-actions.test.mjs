@@ -477,3 +477,36 @@ test("a replacement guiding link supplies the current laser and link IDs",async(
   equal(f.calls[0]?.[2].itemId,"replacement");
   equal(f.calls[0]?.[2].aimedWeaponId,"new-laser");
 });
+
+test("a promoted primary stays explicit when map targeting passes through it",async()=>{
+  const other="Scene.s.Token.other";
+  const f=stopped(fixture({targets:[{uuid:target},{uuid:other}]}));
+  f.input.weapons[0].isSalvoCapable=true;
+  await f.click("barSalvoArmPick");
+  await f.click("barSalvoPick",{targetUuid:other});
+  const groupId=f.ui.salvoComposer.secondaries[0].groupId;
+  await f.click("barSalvoPromote",{groupId});
+  await f.click("barSalvoConfirmAim");
+  f.input.targetSnapshot={uuid:other,inArc:true};
+  await f.change("salvoCount","2",{groupId});
+  f.input.targetSnapshot={uuid:"Scene.s.Token.third",inArc:true};
+  await f.click("barFireWeapon",{weaponId:"w"});
+  equal(f.calls[0]?.[2].targetUuid,other);
+  deepEqual(f.calls[0]?.[2].salvoTargets,[{targetUuid:target,count:1}]);
+});
+
+test("explicit primary picks stay fixed even when initially identical to the map target",async()=>{
+  for(const drawer of [false,true]){
+    const f=stopped(fixture({targets:[{uuid:target}]}));
+    f.input.weapons[0].isSalvoCapable=true;
+    const composer=f.ui.salvoComposer,groupId=composer.primary.groupId;
+    if(drawer){
+      await f.click("barSalvoArmPick",{groupId});
+      composer.suspendForDrawer();
+      ok(composer.resumeFromDrawer({pickedTargetUuid:target}).pickResult.ok);
+    }else await f.change("salvoTarget",target,{groupId});
+    f.input.targetSnapshot={uuid:"Scene.s.Token.next",inArc:true};
+    await f.click("barFireWeapon",{weaponId:"w"});
+    equal(f.calls[0]?.[2].targetUuid,target);
+  }
+});

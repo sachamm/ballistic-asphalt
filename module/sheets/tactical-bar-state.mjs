@@ -216,6 +216,7 @@ export class SalvoComposer {
       targetType:String(initialPrimary?.targetType??"body"),side:initialPrimary?.side??"front",
       tire:initialPrimary?.tire??null,salvo:this._clampCount(initialPrimary?.salvo??1)
     };
+    this._primaryFollowsMap=true;
     this._secondaries=[];this._armedPick=null;this._suspendedDrawerContext=null;this._needsAimReview=false;
   }
 
@@ -230,9 +231,14 @@ export class SalvoComposer {
   get armedPick(){return this._armedPick?{...this._armedPick}:null;}
   get needsAimReview(){return this._needsAimReview;}
 
+  // The initial target comes from the map. A pick or promotion owns the aim until the composer resets.
+  syncMapTarget(targetUuid) {
+    if(this._primaryFollowsMap)this._primary.targetUuid=String(targetUuid??"");
+  }
+
   setPrimaryAim({targetUuid,targetType,side,tire,salvo}={}) {
     if(salvo!==undefined&&!this.setGroupCount(this._primary.groupId,salvo).ok)return this.primary;
-    if(targetUuid!==undefined)this._primary.targetUuid=String(targetUuid??"");
+    if(targetUuid!==undefined)this.setGroupTarget(this._primary.groupId,targetUuid);
     if(targetType!==undefined)this._primary.targetType=String(targetType??"body");
     if(side!==undefined)this._primary.side=side;
     if(tire!==undefined)this._primary.tire=tire;
@@ -259,7 +265,11 @@ export class SalvoComposer {
 
   setGroupTarget(groupId,targetUuid) {
     const clean=String(targetUuid??"");
-    if(this._primary.groupId===groupId){this._primary.targetUuid=clean;return {ok:true,group:this.primary};}
+    if(this._primary.groupId===groupId){
+      this._primaryFollowsMap=false;
+      this._primary.targetUuid=clean;
+      return {ok:true,group:this.primary};
+    }
     const g=this._secondaries.find(x=>x.groupId===groupId);
     if(!g)return {ok:false,group:null};
     g.targetUuid=clean;
@@ -294,6 +304,7 @@ export class SalvoComposer {
     if(!confirmed)return {ok:false,requiresConfirmation:true,prompt:"Set as Primary resets aim to body. Review target part and facing before firing."};
     const promoted=this._secondaries[idx];
     const demoted={groupId:this._primary.groupId,targetUuid:this._primary.targetUuid,count:this._primary.salvo,offset:idx+1,targetType:"body",side:undefined};
+    this._primaryFollowsMap=false;
     this._primary={groupId:promoted.groupId,targetUuid:promoted.targetUuid,targetType:"body",side:undefined,tire:null,salvo:promoted.count};
     this._secondaries.splice(idx,1,demoted);
     this._reindex();this._needsAimReview=true;
