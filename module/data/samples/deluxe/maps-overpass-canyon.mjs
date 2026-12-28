@@ -65,13 +65,13 @@ const overpass = {
     brief: "The lockmaster sold tonight’s only freight slot twice. Two dispatchers have sent the original paper receipts to opposite ends of the port. The first receipt through a scanner gets its ship out before the tide turns.",
     objectives: [
       "Give each team a matching pair of armed cars. Measure centers in pixels from the upper left. Face east-mail (500, 1340) and east-wing (800, 1210) east. Face west-mail (5900, 860) and west-wing (5600, 990) west. Start together at 50 mph. Only the mail cars carry receipts.",
-      "Scan by crossing the far pair of white bars on the deck in the delivery direction with the mail car’s center (eastbound x 6100, westbound x 300). Score at phase end if the car is upright, on the deck and still able to drive.",
-      "First scan wins. For same-phase scans, compare remaining total exterior armor on the mail cars, then the wings. A car lost overboard counts as zero. If neither scans in 16 turns, the eligible mail car closest to its scanner wins. Equal results or two lost deliveries are a draw."
+      "Scan as soon as the mail car center reaches or passes the far white bars on the deck in the delivery direction (eastbound x 6100, westbound x 300). Score at phase end if the car is upright, on the deck and still able to drive.",
+      "First scan wins. For same-phase scans, compare remaining total exterior armor on the mail cars, then the wings. A wing retires safely when its front reaches either highway end. Record its exterior armor at exit for ties. It cannot return or fire. A car lost overboard counts as zero. If neither scans in 16 turns, the eligible mail car closest to its scanner wins. Equal results or two lost deliveries are a draw."
     ],
     tacticalNotes: [
       "Cross early with the wing to set a head-on trap, or stay behind the high median until the second opening and force a late swerve. The outer lane passes both supports, but the shoulder pinches almost shut there.",
       "Play only the lower highway. The cutaway ramp and its shadow give no overhead route or cover. The concrete abutments are solid. Use the heavy obstacle Regions for the median and mark any breaches over the printed art.",
-      "The exposed deck lips drop 30 ft. The GM resolves landings, retires fallen cars, tracks scans and time, and adjudicates movement beyond a scanner. Paint, lights and surface stains are visual cues only."
+      "The exposed deck lips drop 30 ft. The GM resolves landings, retires fallen cars, tracks scans and time, and handles any remaining mail car movement beyond a scanner. Paint, lights and surface stains are visual cues only."
     ]
   }
 };

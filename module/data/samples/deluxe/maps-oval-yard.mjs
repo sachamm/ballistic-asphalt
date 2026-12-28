@@ -145,7 +145,7 @@ function scrapyard() {
       brief: "Two couriers have each been sold the same exit clearance. Place matched cars at rest on the striped gates, west facing east and east facing west. Each driver needs the other gate. Weapons are live from the start.",
       objectives: [
         "Cross the opposite striped gate going outward, eastbound for the west car and westbound for the east car. Use the car center and only the painted span from y = 1300 to 1700.",
-        "First crossing wins. If neither has crossed after 15 turns, the closer car center to its target gate midpoint wins, measured in a straight line.",
+        "First crossing wins. If neither has crossed after 15 turns, only cars still able to drive qualify. If neither qualifies, nobody wins. If both qualify, the car whose center is closer to its target gate midpoint wins, measured in a straight line. A sole qualifier wins outright.",
         "For a same-phase finish or equal distance, more remaining front armor wins. If still tied, split the purse."
       ],
       tacticalNotes: [

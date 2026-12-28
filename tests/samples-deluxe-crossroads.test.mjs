@@ -2,7 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {CROSSROADS} from "../module/data/samples/deluxe/maps-crossroads.mjs";
-import {movementPreview} from "../module/rules/geometry.mjs";
+import {movementSchedule} from "../module/rules/movement.mjs";
+import {planVehicleMove} from "../module/rules/move-plan.mjs";
 import {sceneTerrainRegions} from "../module/rules/terrain-scene.mjs";
 import {detectTerrainRegions, evaluateTerrainContacts} from "../module/rules/terrain.mjs";
 import {wallsOnLine} from "../module/rules/arena-walls.mjs";
@@ -20,10 +21,23 @@ test("all four couriers can collect the recording and clear their left exit", ()
   assert.deepEqual(map.spawns.map(s => s.id).sort(), Object.keys(exits).sort());
   for (const {id, x, y, rotation} of map.spawns) {
     const path = [{x: x / 100, y: y / 100, rotation}];
-    // Check geometry independently of acceleration and handling rolls.
-    for (let step = 0; step < 34; step++) {
-      const move = step >= 15 && step < 18 ? {kind: "bend", angle: -30} : {kind: "straight"};
-      path.push(movementPreview(path.at(-1), move));
+    const speeds = [40, 40, 40, 40, 45, 50, 50, 50];
+    let move = 0;
+    for (const [turn, speed] of speeds.entries()) {
+      const schedule = movementSchedule(speed, {ruleset: map.ruleset});
+      for (const [i, distance] of schedule.entries()) {
+        if (!distance || exits[id](path.at(-1))) continue;
+        move++;
+        const maneuver = move === 16 || move === 18 ? {kind: "bend", angle: -45} : {kind: "straight"};
+        const plan = planVehicleMove({
+          speed, body: "midsize", turn: turn + 1, phase: i + 1, stamp: turn * 10 + i, ruleset: map.ruleset,
+          local: {spent: 0, maneuvered: false, phase: "drive:" + (turn + 1) + ":" + (i + 1)},
+          geometry: {pose: path.at(-1), length: 1, width: 0.5, scale: 100},
+          conditions: {weather: "dry", bank: "flat", surface: "paved"},
+          terrainRegions: sources, unmarkedGround: map.unmarkedGround
+        }, {...maneuver, distance, halfMove: distance === 0.5});
+        path.push(plan.preview);
+      }
     }
     assert(path.some(p => Math.abs(p.x - 18) < 2 && Math.abs(p.y - 18) < 2), id);
     assert(exits[id](path.at(-1)), id);
