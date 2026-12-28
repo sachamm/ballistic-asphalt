@@ -513,3 +513,15 @@ test("OverrideLedger handles dirty-state map-default revalidation and lifecycle 
   assert.equal(ledger.hasOverrides,false);
   assert.equal(ledger.dirtyRevalidationRequired,false);
 });
+
+test("restored overrides are flagged when the map value changed while the request was out (#950)",()=>{
+  const ledger=new OverrideLedger();
+  ledger.open({scope:{command:"move"},mapDefaults:{road:0}});ledger.setOverride("road",-2,{reason:"ice"});
+  const sent=ledger.snapshot();
+  ledger.onSubmissionOutcome({status:"complete"});
+  ledger.restore(sent);
+  assert.deepEqual(ledger.snapshot(),sent);
+  ledger.onSubmissionOutcome({status:"complete"});ledger.updateMapDefaults({road:-1});ledger.applyNewMapValue("road");
+  ledger.restore(sent);
+  assert.equal(ledger.getOverride("road").usedValue,-2);assert.equal(ledger.canSubmit().ok,false);
+});

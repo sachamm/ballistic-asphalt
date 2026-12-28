@@ -92,6 +92,11 @@ body.ba-bar-docked [data-ba-dock-panel] .ba-drawer-part { overflow: visible; }
 .ballistic-asphalt .ba-drawer-part { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; overflow: hidden; }
 .ballistic-asphalt .ba-drawer-header,
 .ballistic-asphalt .ba-drawer-hidden-notice { flex: 0 0 auto; }
+.ballistic-asphalt .ba-drawer-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem 0.6rem; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--ba-border-subtle); }
+.ballistic-asphalt .ba-drawer-title-group,
+.ballistic-asphalt .ba-drawer-header-actions,
+.ballistic-asphalt .ba-drawer-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; min-width: 0; }
+.ballistic-asphalt .ba-drawer-heading { margin: 0; border: 0; font-size: 1.05rem; line-height: 1.3; }
 .ballistic-asphalt .ba-drawer-blocker { flex: 0 0 auto; padding: 0.4rem 0.6rem; background: var(--ba-surface-raised); border-bottom: 1px solid var(--ba-border-subtle); }
 .ballistic-asphalt .ba-drawer-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0.4rem 0.6rem; scroll-padding-block: 0.5rem; }
 .ballistic-asphalt .ba-drawer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; padding: 0.35rem 0; border-bottom: 1px solid var(--ba-border-subtle); }
@@ -166,6 +171,13 @@ body.ba-bar-docked [data-ba-dock-panel][hidden] { display: none; }
 .ballistic-asphalt .ba-tray-subheading { margin: 0; font-size: 0.95rem; color: var(--ba-text-primary); }
 .ballistic-asphalt .ba-tray-minor-heading { margin: 0; font-size: 0.9rem; color: var(--ba-text-primary); }
 .ballistic-asphalt .ba-tray-note { margin: 0; color: var(--ba-text-muted); }
+.ballistic-asphalt .ba-tray-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem; min-width: 0; }
+.ballistic-asphalt .ba-tray-field { display: grid; gap: 0.15rem; min-width: 0; max-width: 100%; color: var(--ba-text-primary); font-size: 0.85rem; }
+.ballistic-asphalt .ba-tray-field input[type="number"] { width: 7rem; max-width: 100%; }
+.ballistic-asphalt .ba-tray-field select { max-width: 100%; }
+.ballistic-asphalt .ba-counter-picker { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; font-weight: bold; }
+.ballistic-asphalt .ba-counter-picker select { max-width: 14rem; }
+.ballistic-asphalt .ba-counter-picker--chosen select { max-width: 8.5rem; }
 .ballistic-asphalt .ba-tray-reason,
 .ballistic-asphalt .ba-tray-warning { margin: 0; padding: 0.35rem 0.5rem; border-radius: 4px; background: var(--ba-status-warn-bg); color: var(--ba-status-warn-text); border-inline-start: 3px solid var(--ba-status-warn-edge); }
 .ballistic-asphalt .ba-speed-stepper,

@@ -1,5 +1,8 @@
 {{!-- SPDX-License-Identifier: GPL-3.0-only --}}
 {{!-- Tactical Bar, Inactive GM Encounter Launcher, Contextual Action Tray, and Docked Panel/Drawer Slot (Spec v10.1 §§3.1-3.4, 7.4). --}}
+{{#*inline "numberField"}}
+	<label class="ba-tray-field"><span>{{label}}</span><input type="number" data-field="{{field}}" data-keyboard-focus="true" value="{{value}}" step="{{step}}"{{#if hasMin}} min="{{min}}"{{/if}}{{#if hasMax}} max="{{max}}"{{/if}}{{#if weaponId}} data-weapon-id="{{weaponId}}"{{/if}}{{#if groupId}} data-group-id="{{groupId}}"{{/if}}{{#if invalid}} aria-invalid="true"{{/if}}>{{#if invalid}}<span class="ba-tray-warning" data-field-error="{{field}}">{{error}}</span>{{/if}}</label>
+{{/inline}}
 {{#*inline "barRows"}}
 	{{#if isInactive}}
 		{{#if launcher.visible}}
@@ -23,8 +26,10 @@
 
 	{{#if active}}
 		<div class="ba-tactical-row ba-tactical-row--primary" data-tactical-row="1">
-			<span class="ba-tactical-name" title="{{row1.fullName}}" data-acting-name>{{row1.shortName}}</span>
-			<span class="ba-badge {{row1.gateBadge.badgeClass}}" data-gate-badge data-gate-status="{{row1.gateBadge.status}}">{{row1.gateBadge.clockLabel}} · {{row1.gateBadge.statusLabel}}</span>
+			{{#if row1.counterPicker.show}}
+				<label class="ba-counter-picker{{#if row1.counterPicker.chosen}} ba-counter-picker--chosen{{/if}}">{{#unless row1.counterPicker.chosen}}Act for {{/unless}}<select data-field="counter" data-keyboard-focus="true"{{#if row1.counterPicker.chosen}} aria-label="Act for" title="{{row1.fullName}}"{{/if}}>{{#unless row1.counterPicker.chosen}}<option value="" selected>Choose a counter</option>{{/unless}}{{#each row1.counterPicker.options}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+			{{else}}<span class="ba-tactical-name" title="{{row1.fullName}}" data-acting-name>{{row1.shortName}}</span>{{/if}}
+			<span class="ba-badge {{row1.gateBadge.badgeClass}}" data-gate-badge data-gate-status="{{row1.gateBadge.status}}"{{#if row1.gateBadge.refusal}} title="{{row1.gateBadge.refusal}}"{{/if}}>{{row1.gateBadge.clockLabel}} · {{row1.gateBadge.statusLabel}}</span>
 			{{#if row1.gateBadge.hasAvailabilityNotice}}<span class="ba-badge ba-badge--warn" data-gate-availability>{{row1.gateBadge.availabilityNotice}}</span>{{/if}}
 			{{#if row1.gateBadge.showOpenReport}}<button type="button" class="ba-btn ba-btn--compact" data-action="barOpenReport" data-message-id="{{row1.gateBadge.messageId}}" data-keyboard-focus="true">Open report</button>{{/if}}
 			{{#if row1.gateBadge.showUnlock}}<button type="button" class="ba-btn ba-btn--compact" data-action="barUnlockGate" data-gate-key="{{row1.gateBadge.gateKey}}" data-keyboard-focus="true">Check Chat &amp; unlock</button>{{/if}}
@@ -56,6 +61,8 @@
 		{{/if}}
 
 		{{#if hasGlobalStatusNotice}}<p class="ba-global-notice" data-global-status-notice>{{globalStatusNotice}}</p>{{/if}}
+
+		{{#if row2.crewTabs.notice}}<p class="ba-global-notice" role="status" data-crew-notice>{{row2.crewTabs.notice}}</p>{{/if}}
 
 		<div class="ba-tactical-row ba-tactical-row--secondary" data-tactical-row="2">
 			<div class="ba-tablist ba-crew-tabs" role="tablist" aria-label="Crew stations">
@@ -118,6 +125,7 @@
 					</div>
 					<button type="button" class="ba-btn ba-btn--compact" data-action="barCloseTray" data-keyboard-focus="true" aria-label="Close action tray">Close</button>
 				</div>
+				{{#if row1.gateBadge.refusal}}<p class="ba-tray-warning" role="status" data-refusal>Refused: {{row1.gateBadge.refusal}}</p>{{/if}}
 
 				{{#if operator.showOperatorBanner}}
 					<div class="ba-remote-banner" data-remote-operator-banner>
@@ -137,9 +145,11 @@
 								<button type="button" class="ba-btn ba-btn--compact" data-action="barSpeedStep" data-step="-2.5" data-keyboard-focus="true"{{#unless tray.speed.canDecrement}} disabled{{/unless}}>-2.5 mph</button>
 								<button type="button" class="ba-btn ba-btn--compact" data-action="barSpeedStep" data-step="2.5" data-keyboard-focus="true"{{#unless tray.speed.canIncrement}} disabled{{/unless}}>+2.5 mph</button>
 								<button type="button" class="ba-btn ba-btn--compact" data-action="barSpeedStep" data-step="5" data-keyboard-focus="true"{{#unless tray.speed.canIncrement}} disabled{{/unless}}>+5 mph</button>
+								<label class="ba-tray-field"><span>New speed (mph)</span><input type="number" step="2.5" data-field="speed" data-keyboard-focus="true" value="{{tray.speed.entry}}"{{#if tray.speed.error}} aria-invalid="true"{{/if}}{{#unless tray.speed.available}} disabled{{/unless}}>{{#if tray.speed.error}}<span class="ba-tray-warning" data-field-error="speed">{{tray.speed.error}}</span>{{/if}}</label>
 								<button type="button" class="ba-btn" data-action="barApplySpeed" data-keyboard-focus="true"{{#unless tray.speed.available}} disabled{{/unless}}>Apply speed</button>
 							</div>
 						</div>
+						<p class="ba-tray-note">{{tray.speed.limitNote}}</p>
 						{{#unless tray.speed.available}}<p class="ba-tray-reason">{{tray.speed.disabledReason}}</p>{{/unless}}
 						<div class="ba-brake-ladder" data-brake-ladder="{{tray.speed.brakeLadder.family}}">
 							{{#if tray.speed.brakeLadder.note}}<p class="ba-tray-note">{{tray.speed.brakeLadder.note}}</p>{{/if}}
@@ -164,6 +174,12 @@
 								<button type="button" class="ba-btn ba-btn--compact{{#if selected}} is-selected{{/if}}" data-action="{{action}}" data-move-slot="{{id}}" data-keyboard-focus="true" aria-pressed="{{#if selected}}true{{else}}false{{/if}}"{{#if disabled}} disabled title="{{disabledReason}}"{{/if}}>{{label}}</button>
 							{{/each}}
 						</div>
+						{{#if tray.move.inputs.isSpecial}}
+							<label class="ba-tray-field"><span>Special maneuver</span><select data-field="special" data-keyboard-focus="true"><option value="">Choose one</option>{{#each tray.move.inputs.specials}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+						{{/if}}
+						{{#with tray.move.inputs.step}}<label class="ba-tray-field"><span>{{label}}</span><select data-field="{{field}}" data-keyboard-focus="true">{{#each options}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>{{/with}}
+						{{#if tray.move.inputs.fields.length}}<div class="ba-tray-fields" data-move-fields>{{#each tray.move.inputs.fields}}{{> numberField}}{{/each}}</div>{{/if}}
+						{{#if tray.move.inputs.hint}}<p class="ba-tray-note">{{tray.move.inputs.hint}}</p>{{/if}}
 						{{#if tray.move.allowsAttachedSkid}}
 							<div class="ba-skid-panel" data-attached-skid>
 								<h4 class="ba-tray-minor-heading">Attached controlled skid</h4>
@@ -182,21 +198,27 @@
 							<div class="ba-even-out" data-even-out>
 								<span class="ba-tray-note">Even out (D0): choose -1, 0, or +1 per axis</span>
 								<div class="ba-even-out-controls">
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barEvenOutAxis" data-axis="x" data-delta="-1" data-keyboard-focus="true">X -1</button>
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barEvenOutAxis" data-axis="x" data-delta="0" data-keyboard-focus="true">X 0</button>
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barEvenOutAxis" data-axis="x" data-delta="1" data-keyboard-focus="true">X +1</button>
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barEvenOutAxis" data-axis="y" data-delta="-1" data-keyboard-focus="true">Y -1</button>
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barEvenOutAxis" data-axis="y" data-delta="0" data-keyboard-focus="true">Y 0</button>
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barEvenOutAxis" data-axis="y" data-delta="1" data-keyboard-focus="true">Y +1</button>
+									{{#each tray.move.evenOutAxes}}<button type="button" class="ba-btn ba-btn--compact{{#if selected}} is-selected{{/if}}" data-action="barEvenOutAxis" data-axis="{{axis}}" data-delta="{{delta}}" data-keyboard-focus="true" aria-pressed="{{#if selected}}true{{else}}false{{/if}}">{{label}}</button>{{/each}}
 								</div>
 							</div>
+						{{/if}}
+						{{#if tray.move.inputs.showRoad}}
+							<details class="ba-exact-overrides" data-exact-overrides data-exact-key="move">
+								<summary data-keyboard-focus="true">Exact</summary>
+								<p class="ba-tray-note">Road and weather are read from the map. Add only what the map does not show.</p>
+								{{#with tray.move.inputs.road}}{{> numberField}}{{/with}}
+								<button type="button" class="ba-btn ba-btn--compact" data-action="barOverrideReset" data-field="road" data-keyboard-focus="true">Reset to map</button>
+							</details>
+						{{/if}}
+						{{#if tray.move.preview}}
+							<div class="{{#if tray.move.preview.ok}}ba-tray-note{{else}}ba-tray-warning{{/if}}" data-move-preview role="status">Preview: {{tray.move.preview.text}}{{#each tray.move.preview.notes}}<br>{{this}}{{/each}}</div>
 						{{/if}}
 						{{#if tray.move.hasWarnings}}
 							<ul class="ba-tray-warnings" data-move-warnings>
 								{{#each tray.move.warnings}}<li class="ba-tray-warning" data-warning-code="{{code}}">{{message}}</li>{{/each}}
 							</ul>
 						{{/if}}
-						<div class="ba-tray-commit"><button type="button" class="ba-btn" data-action="barCommitMove" data-keyboard-focus="true"{{#unless tray.move.canCommit}} disabled{{/unless}}>Commit move</button></div>
+						<div class="ba-tray-commit">{{#if tray.move.canPreview}}<button type="button" class="ba-btn" data-action="barPreviewMove" data-keyboard-focus="true">Preview on map</button>{{/if}}<button type="button" class="ba-btn" data-action="barCommitMove" data-keyboard-focus="true"{{#unless tray.move.canCommit}} disabled{{/unless}}>Commit move</button></div>
 					</div>
 				{{/if}}
 
@@ -214,6 +236,13 @@
 								</div>
 							</div>
 						{{/if}}
+						<p class="ba-tray-note" data-fire-target>Target: {{tray.fire.targetLabel}}</p>
+						<div class="ba-tray-fields" data-aim-fields>
+							<label class="ba-tray-field"><span>Target part</span><select data-field="targetType" data-keyboard-focus="true">{{#each tray.fire.aim.parts}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+							{{#if tray.fire.aim.showSide}}<label class="ba-tray-field"><span>Target facing</span><select data-field="side" data-keyboard-focus="true">{{#each tray.fire.aim.sides}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>{{/if}}
+							{{#each tray.fire.aim.fields}}{{> numberField}}{{/each}}
+							{{#if tray.fire.aim.isGround}}<button type="button" class="ba-btn ba-btn--compact" data-action="barPointOpen" data-mode="ground" data-keyboard-focus="true">Pick the point</button>{{/if}}
+						</div>
 						{{#if tray.fire.hasWeapons}}
 							<ul class="ba-weapon-list" data-weapon-list>
 								{{#each tray.fire.weapons}}
@@ -222,6 +251,12 @@
 											<span class="ba-weapon-card__name">{{name}}</span>
 											<span class="ba-badge ba-badge--info ba-tabular">Ammo {{ammoLabel}}</span>
 											{{#each mapChips}}<span class="ba-map-chip">{{this}}</span>{{/each}}
+											{{#if showReason}}<span class="ba-tray-note" data-weapon-reason>{{disabledReason}}</span>{{/if}}
+											<details class="ba-exact-overrides" data-exact-overrides data-exact-key="weapon-{{id}}">
+												<summary data-keyboard-focus="true" aria-label="Exact modifier for {{name}}">Exact</summary>
+												<p class="ba-tray-note">Range, facing and cover are read from the map. Add only what the map does not show.</p>
+												{{#with modifier}}{{> numberField}}{{/with}}
+											</details>
 										</div>
 										<button type="button" class="ba-btn ba-btn--compact" data-action="barFireWeapon" data-weapon-id="{{id}}" data-keyboard-focus="true"{{#if disabled}} disabled title="{{disabledReason}}"{{/if}}>Fire</button>
 									</li>
@@ -241,7 +276,9 @@
 								<ul class="ba-salvo-groups">
 									{{#each tray.fire.salvo.groups}}
 										<li class="ba-salvo-group" data-salvo-group="{{groupId}}">
-											<span class="ba-tabular">#{{index}} {{targetUuid}} ({{targetType}} {{side}}) · {{count}} rocket(s) · {{penaltyLabel}}</span>
+											<span class="ba-tabular">#{{index}} {{targetName}} ({{targetType}} {{side}}) · {{count}} rocket(s) · {{penaltyLabel}}</span>
+											{{#with countField}}{{> numberField}}{{/with}}
+											{{#unless isPrimary}}<label class="ba-tray-field"><span>Target</span><select data-field="salvoTarget" data-group-id="{{groupId}}" data-keyboard-focus="true">{{#each targets}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>{{/unless}}
 											{{#unless isPrimary}}
 												<button type="button" class="ba-btn ba-btn--compact" data-action="barSalvoMoveUp" data-group-id="{{groupId}}" data-keyboard-focus="true"{{#unless canMoveUp}} disabled{{/unless}}>Move up</button>
 												<button type="button" class="ba-btn ba-btn--compact" data-action="barSalvoMoveDown" data-group-id="{{groupId}}" data-keyboard-focus="true"{{#unless canMoveDown}} disabled{{/unless}}>Move down</button>
@@ -253,34 +290,54 @@
 								</ul>
 							</div>
 						{{/if}}
-						<details class="ba-exact-overrides" data-exact-overrides>
-							<summary data-keyboard-focus="true">Exact overrides</summary>
-							<p class="ba-tray-note">Live map defaults stay authoritative unless an authorized situational modifier is entered.</p>
-						</details>
 					</div>
 				{{/if}}
 
 				{{#if tray.isOnFoot}}
 					<div class="ba-tray-section" data-tray-section="on-foot">
 						<h3 class="ba-tray-subheading">On Foot</h3>
-						<p class="ba-tray-note ba-tabular">Remaining: {{tray.onFoot.remainingInches}} of {{tray.onFoot.allowanceInches}} ({{tray.onFoot.speedMph}} mph)</p>
+						{{#if tray.onFoot.isPedestrian}}<p class="ba-tray-note ba-tabular">Remaining: {{tray.onFoot.remainingInches}} of {{tray.onFoot.allowanceInches}} ({{tray.onFoot.speedMph}} mph). Pace: {{tray.onFoot.pace.current}}{{#if tray.onFoot.pace.prone}}, prone{{/if}}.</p>
+						<div class="ba-tray-fields" data-pedestrian-pace>
+							<label class="ba-tray-field"><span>Pace</span><select data-field="pace" data-keyboard-focus="true">{{#each tray.onFoot.pace.paces}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+							{{#with tray.onFoot.pace.running}}{{> numberField}}{{/with}}
+							<button type="button" class="ba-btn ba-btn--compact" data-action="barSetPace" data-keyboard-focus="true">Set pace</button>
+							<button type="button" class="ba-btn ba-btn--compact" data-action="barPosture" data-keyboard-focus="true">{{#if tray.onFoot.pace.prone}}Stand up{{else}}Drop prone{{/if}}</button>
+						</div>
 						<div class="ba-compass" data-pedestrian-compass role="group" aria-label="On foot step compass">
 							{{#each tray.onFoot.compass}}
 								<button type="button" class="ba-btn" data-action="{{action}}" data-dx="{{dx}}" data-dy="{{dy}}" data-keyboard-focus="true" aria-label="{{ariaLabel}}"{{#if disabled}} disabled title="{{disabledReason}}"{{/if}}>{{label}}</button>
 							{{/each}}
-						</div>
+						</div>{{/if}}
 						<div class="ba-on-foot-actions">
-							<button type="button" class="ba-btn ba-btn--compact" data-action="barSelectVerb" data-verb="walkCycle" data-keyboard-focus="true"{{#if tray.onFoot.walkCycle.disabled}} disabled title="{{tray.onFoot.walkCycle.disabledReason}}"{{/if}}>Walk cycle</button>
+							{{#if tray.onFoot.isPedestrian}}<button type="button" class="ba-btn ba-btn--compact" data-action="barSelectVerb" data-verb="walkCycle" data-keyboard-focus="true"{{#if tray.onFoot.walkCycle.disabled}} disabled title="{{tray.onFoot.walkCycle.disabledReason}}"{{/if}}>Walk cycle</button><button type="button" class="ba-btn ba-btn--compact" data-action="barSelectVerb" data-verb="walkCycle" data-direction="back" data-keyboard-focus="true"{{#if tray.onFoot.walkCycle.disabled}} disabled title="{{tray.onFoot.walkCycle.disabledReason}}"{{/if}}>Push cycle back</button>{{/if}}
 							{{#if tray.onFoot.jump.offered}}<button type="button" class="ba-btn ba-btn--compact" data-action="barJumpFromVehicle" data-keyboard-focus="true"{{#if tray.onFoot.jump.disabled}} disabled title="{{tray.onFoot.jump.disabledReason}}"{{/if}}>Jump from vehicle ({{tray.onFoot.jump.side}}, {{tray.onFoot.jump.injuryLabel}})</button>{{/if}}
 							{{#if tray.onFoot.returnToVehicle}}<button type="button" class="ba-btn ba-btn--compact" data-action="barReturnToVehicle" data-vehicle-uuid="{{tray.onFoot.returnToVehicle.uuid}}" data-keyboard-focus="true">{{tray.onFoot.returnToVehicle.label}}</button>{{/if}}
 						</div>
+						{{#if tray.onFoot.jump.offered}}
+							{{#if tray.onFoot.jump.disabledReason}}<p class="ba-tray-reason">{{tray.onFoot.jump.disabledReason}}</p>{{/if}}
+							<div class="ba-tray-fields" data-landing-square><span class="ba-tray-note">Landing square: {{tray.onFoot.landing}}</span><button type="button" class="ba-btn ba-btn--compact" data-action="barPointOpen" data-mode="jump" data-keyboard-focus="true">Choose side and square</button></div>
+						{{/if}}
+						{{#if tray.onFoot.grenade.hasItems}}
+							<div class="ba-tray-section" data-grenade-throw>
+								<h4 class="ba-tray-minor-heading">Throw a grenade</h4>
+								{{#if tray.onFoot.grenade.disabledReason}}<p class="ba-tray-reason">{{tray.onFoot.grenade.disabledReason}}</p>{{/if}}
+								<div class="ba-tray-fields">
+									{{#each tray.onFoot.grenade.fields}}{{> numberField}}{{/each}}
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barPointOpen" data-mode="grenade" data-keyboard-focus="true">Pick the point</button>
+									{{#if tray.onFoot.grenade.canUseTarget}}<button type="button" class="ba-btn ba-btn--compact" data-action="barGrenadeAtTarget" data-keyboard-focus="true">Use {{tray.onFoot.grenade.targetName}}'s position</button>{{/if}}
+								</div>
+								<details class="ba-exact-overrides" data-exact-overrides data-exact-key="grenade"><summary data-keyboard-focus="true">Exact</summary>{{#each tray.onFoot.grenade.exact}}{{> numberField}}{{/each}}</details>
+								<div class="ba-on-foot-actions">{{#each tray.onFoot.grenade.items}}<button type="button" class="ba-btn" data-action="barThrowGrenade" data-item-id="{{id}}" data-keyboard-focus="true"{{#if disabled}} disabled title="{{disabledReason}}"{{/if}}>Throw {{name}}</button>{{/each}}</div>
+							</div>
+						{{/if}}
 					</div>
 				{{/if}}
 
 				{{#if tray.isCollision}}
 					<div class="ba-tray-section" data-tray-section="collision" data-collision-stage="{{tray.collision.stage}}">
 						<h3 class="ba-tray-subheading">Collision &amp; Targeting</h3>
-						<p class="ba-tray-note">{{tray.collision.admissionLabel}}</p>
+						{{#if tray.collision.hasPair}}<p class="ba-tray-note">{{tray.collision.admissionLabel}}</p>{{else}}{{#unless tray.collision.pendingPush.dueThisPhase}}<p class="ba-tray-note">Target the counter this one touches to resolve a collision.</p>{{/unless}}{{/if}}
+						{{#if tray.collision.showWaitingForGm}}<p class="ba-tray-note">The GM resolves this contact.</p>{{/if}}
 						{{#if tray.collision.isBoundaryStage}}
 							<div class="ba-collision-boundary" data-collision-boundary>
 								{{#if tray.collision.boundaryDecision}}<p class="ba-tray-note">{{tray.collision.boundaryDecision.attribution}}</p>{{/if}}
@@ -291,9 +348,15 @@
 								</div>{{/if}}
 							</div>
 						{{/if}}
-						{{#if tray.collision.isGmResolutionStage}}
+						{{#if tray.collision.showGmResolve}}
 							<div class="ba-collision-gm" data-collision-gm>
 								{{#if tray.collision.boundaryDecision}}<p class="ba-tray-note">{{tray.collision.boundaryDecision.attribution}}</p>{{/if}}
+								<label class="ba-tray-field"><span>This vehicle rammed (border case)</span><input type="checkbox" data-field="rammerConfirmed" data-keyboard-focus="true"{{#if tray.collision.rammerChecked}} checked{{/if}}></label>
+								<details class="ba-exact-overrides" data-exact-overrides data-exact-key="collision">
+									<summary data-keyboard-focus="true">Exact</summary>
+									<p class="ba-tray-note">Type, faces and direction are read from the counters.</p>
+									<div class="ba-tray-fields">{{#each tray.collision.overrideFields}}<label class="ba-tray-field"><span>{{label}}</span><select data-field="{{field}}" data-keyboard-focus="true">{{#each options}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>{{/each}}</div>
+								</details>
 								<button type="button" class="ba-btn" data-action="barResolveCollision" data-keyboard-focus="true"{{#unless tray.collision.canGmResolve}} disabled{{/unless}}>Resolve collision</button>
 							</div>
 						{{/if}}
@@ -309,28 +372,29 @@
 								{{/if}}
 							</div>
 						{{/if}}
-						{{#if tray.collision.pointPicker.active}}
-							<div class="ba-point-picker" data-point-picker="{{tray.collision.pointPicker.mode}}">
-								<h4 class="ba-tray-minor-heading">Keyboard Point Picker ({{tray.collision.pointPicker.readout}})</h4>
-								<div class="ba-point-picker-controls">
-									{{#if tray.collision.pointPicker.isExitMode}}
-										<button type="button" class="ba-btn ba-btn--compact" data-action="barPointSetSide" data-side="left" data-keyboard-focus="true">Left side</button>
-										<button type="button" class="ba-btn ba-btn--compact" data-action="barPointSetSide" data-side="right" data-keyboard-focus="true">Right side</button>
-										<button type="button" class="ba-btn ba-btn--compact" data-action="barPointAuto" data-keyboard-focus="true">Auto placement</button>
-									{{/if}}
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barPointSetStep" data-step="0.25" data-keyboard-focus="true">Step 0.25"</button>
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barPointSetStep" data-step="0.5" data-keyboard-focus="true">Step 0.5"</button>
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barPointSetStep" data-step="1" data-keyboard-focus="true">Step 1.0"</button>
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barPointNudge" data-direction="up" data-keyboard-focus="true">Nudge Up</button>
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barPointNudge" data-direction="down" data-keyboard-focus="true">Nudge Down</button>
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barPointNudge" data-direction="left" data-keyboard-focus="true">Nudge Left</button>
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barPointNudge" data-direction="right" data-keyboard-focus="true">Nudge Right</button>
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barPointPreview" data-keyboard-focus="true">Preview</button>
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barPointConfirm" data-keyboard-focus="true">Use this point</button>
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barPointCancel" data-keyboard-focus="true">Cancel</button>
-								</div>
-							</div>
-						{{/if}}
+					</div>
+				{{/if}}
+
+				{{#if tray.collision.pointPicker.active}}
+					<div class="ba-point-picker" data-point-picker="{{tray.collision.pointPicker.mode}}">
+						<h4 class="ba-tray-minor-heading">Keyboard Point Picker ({{tray.collision.pointPicker.readout}})</h4>
+						<div class="ba-point-picker-controls">
+							{{#if tray.collision.pointPicker.isExitMode}}
+								<button type="button" class="ba-btn ba-btn--compact" data-action="barPointSetSide" data-side="left" data-keyboard-focus="true">Left side</button>
+								<button type="button" class="ba-btn ba-btn--compact" data-action="barPointSetSide" data-side="right" data-keyboard-focus="true">Right side</button>
+								<button type="button" class="ba-btn ba-btn--compact" data-action="barPointAuto" data-keyboard-focus="true">Auto placement</button>
+							{{/if}}
+							<button type="button" class="ba-btn ba-btn--compact" data-action="barPointSetStep" data-step="0.25" data-keyboard-focus="true">Step 0.25"</button>
+							<button type="button" class="ba-btn ba-btn--compact" data-action="barPointSetStep" data-step="0.5" data-keyboard-focus="true">Step 0.5"</button>
+							<button type="button" class="ba-btn ba-btn--compact" data-action="barPointSetStep" data-step="1" data-keyboard-focus="true">Step 1.0"</button>
+							<button type="button" class="ba-btn ba-btn--compact" data-action="barPointNudge" data-direction="up" data-keyboard-focus="true">Nudge Up</button>
+							<button type="button" class="ba-btn ba-btn--compact" data-action="barPointNudge" data-direction="down" data-keyboard-focus="true">Nudge Down</button>
+							<button type="button" class="ba-btn ba-btn--compact" data-action="barPointNudge" data-direction="left" data-keyboard-focus="true">Nudge Left</button>
+							<button type="button" class="ba-btn ba-btn--compact" data-action="barPointNudge" data-direction="right" data-keyboard-focus="true">Nudge Right</button>
+							<button type="button" class="ba-btn ba-btn--compact" data-action="barPointPreview" data-keyboard-focus="true">Preview</button>
+							<button type="button" class="ba-btn ba-btn--compact" data-action="barPointConfirm" data-keyboard-focus="true">Use this point</button>
+							<button type="button" class="ba-btn ba-btn--compact" data-action="barPointCancel" data-keyboard-focus="true">Cancel</button>
+						</div>
 					</div>
 				{{/if}}
 

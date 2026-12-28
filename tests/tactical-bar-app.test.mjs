@@ -310,6 +310,35 @@ test("manual activation, RTL tab wrap, native keys, tray return and picker isola
   assert.equal(calls[0].event.shiftKey,true);
 });
 
+test("choosing a counter from the list acts for it and ignores one that is not offered", async t => {
+  const {app,live} = fixture(t);
+  app.ui.actingChoices = live.actingChoices = [{value:"Scene.s.Token.a",tokenUuid:"Scene.s.Token.a",label:"A"}];
+  live.actor = null;
+  await app.render();
+  const root = app.element, picker = root.add("select", {"data-field":"counter"});
+  picker.value = "Scene.s.Token.other";
+  emit(root,picker,"change");
+  await settle();
+  assert.equal(app.ui.actingTokenUuid,undefined);
+  picker.value = "Scene.s.Token.a";
+  emit(root,picker,"change");
+  await settle();
+  assert.equal(app.ui.actingTokenUuid,"Scene.s.Token.a");
+  // A vehicle without a counter is acted for by its record, and the map selection is let go so it cannot take over.
+  const oldCanvas = globalThis.canvas, controlled = [];
+  controlled.push({release: () => controlled.pop()});
+  globalThis.canvas = {tokens: {controlled, placeables: []}};
+  t.after(() => { globalThis.canvas = oldCanvas; });
+  app.ui.actingChoices = live.actingChoices = [...live.actingChoices,{value:"Actor.b",actorUuid:"Actor.b",label:"B"}];
+  await app.render();
+  picker.value = "Actor.b";
+  emit(root,picker,"change");
+  await settle();
+  assert.equal(app.ui.actingActorUuid,"Actor.b");
+  assert.equal(app.ui.actingTokenUuid,undefined);
+  assert.equal(controlled.length,0);
+});
+
 test("same-size camera changes, camera recovery and collapse on external focus", async t => {
   const {app,win,doc,button,mount,hooks} = fixture(t);
   win.innerHeight = 256;
@@ -398,7 +427,7 @@ test("drawer targeting revalidates token visibility and keeps pending salvo grou
   emit(root,target);
   await settle();
   assert.deepEqual(targets,[["a"]]);
-  assert.deepEqual(replacement.groups.map(g=>g.targetUuid),["Actor.primary","Actor.a"]);
+  assert.deepEqual(replacement.groups.map(g=>g.targetUuid),["Actor.primary",live.actor.tokenUuid]);
   assert.equal(app.drawer,null);
   assert.equal(app.ui.activeTraySection,"fire");
 });

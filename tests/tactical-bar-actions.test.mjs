@@ -6,13 +6,14 @@ import {createTacticalBarDispatch} from "../module/sheets/tactical-bar-actions.m
 import {buildTacticalBarContext} from "../module/sheets/tactical-bar-vm.mjs";
 import {CommandGate,KeyboardPointPicker,OverrideLedger,SalvoComposer} from "../module/sheets/tactical-bar-state.mjs";
 
+const rulesOf=ruleset=>({schemaVersion:1,profileId:"legacy-alpha",profileVersion:1,equipmentVersion:0,conformance:"unverified",informationMode:"public",options:{},ruleset});
 const phase="e:1:1",source="Scene.s.Token.car",target="Scene.s.Token.foe";
 function fixture(overrides={},deps={}) {
   const driver={id:"d",uuid:"Actor.d",type:"driver",name:"Driver",system:{onFoot:false,seatedVehicle:"Actor.v",health:{value:3,max:3},skills:{driving:1,gunner:1}}};
   const car={id:"v",uuid:"Actor.v",type:"vehicle",name:"Car",system:{built:true,acceleration:10,topSpeed:100,speed:30,handling:3,design:{body:"midsize"},
     crew:[{actorId:"d",role:"driver"}],turnState:{phase,spent:0,maneuvered:false}}};
   const input={actor:car,actors:[driver,car],crewActors:[driver],participants:[car],isVehicleOwner:true,
-    user:{id:"u",isGM:false},scene:{id:"s"},state:{id:"e",phase:1,turn:1,active:true,scene:"s",participants:[car.uuid]},
+    user:{id:"u",isGM:false},scene:{id:"s"},state:{id:"e",phase:1,turn:1,active:true,scene:"s",participants:[car.uuid],rules:rulesOf("classic-2014")},
     actingToken:{uuid:source,actorType:"vehicle",actorUuid:car.uuid},targetSnapshot:{uuid:target,range:6.5,facing:"back",inArc:true},
     weapons:[{id:"w",name:"Weapon",ammo:4,maxAmmo:6}],...overrides};
   const calls=[],notes=[],partials=[],messages=new Map(),prompts=[];
@@ -121,6 +122,38 @@ test("move and preview use same controlled skid, road provenance, no derived fac
   equal(payload.tokenUuid,source);equal(payload.phase,phase);
   deepEqual(payload.overrideProvenance,[{field:"road",mapValue:1,usedValue:2,reason:"wet"}]);
   equal(f.ui.overrideLedger.hasOverrides,false);
+});
+test("a Deluxe 1985 move names the edition's maneuver and carries nothing it refuses",async()=>{
+  const f=fixture();
+  f.input.state={...f.input.state,phase:3,rules:rulesOf("deluxe-1985")};
+  f.car.system.turnState.phase="e:1:3";
+  await f.click("barSelectMoveSlot",{moveSlot:"bend"});
+  await f.change("angle","-90");
+  await f.click("barCommitMove");
+  const sent=f.calls.at(-1)[2];
+  equal(sent.kind,"tightBend");equal(sent.angle,-90);
+  ok(!("drift" in sent)&&!("skid" in sent));
+  await f.click("barSelectMoveSlot",{moveSlot:"swerve"});
+  await f.click("barCommitMove");
+  deepEqual([f.calls.at(-1)[2].kind,f.calls.at(-1)[2].angle],["swerve",15]);
+});
+test("a thrown grenade lands at the drafted point, and only a person on foot can throw one",async()=>{
+  const person={id:"p",uuid:"Actor.p",type:"driver",name:"Pat",footSpeed:0,footAllowance:0,system:{health:{value:3,max:3},pedestrian:{pace:"walk",encounter:"e"}}};
+  const items=[{id:"g",name:"Grenade",type:"equipment",system:{kind:"personalGrenade",charges:{value:1}}}];
+  const f=fixture({actor:person,items,actors:[person],crewActors:[],participants:[person],weapons:[]});
+  f.input.state={...f.input.state,participants:[person.uuid]};
+  f.input.actingToken={uuid:source,actorType:"driver",actorUuid:person.uuid,pose:{x:1,y:2,rotation:0}};
+  await f.click("barThrowGrenade",{itemId:"g"});
+  equal(f.calls.length,0);
+  await f.click("barPointOpen",{mode:"grenade"});
+  await f.click("barPointNudge",{direction:"right"});
+  await f.click("barPointConfirm");
+  await f.change("grenadeModifier","-1");
+  await f.click("barThrowGrenade",{itemId:"g"});
+  deepEqual(f.calls.at(-1),["throwGrenade",person.uuid,{itemId:"g",x:1.25,y:2,modifier:-1,tokenUuid:source,phase}]);
+  const g=fixture({items});
+  await g.click("barPointOpen",{mode:"grenade"});
+  equal(g.ui.pointPicker,undefined);
 });
 test("Even out commits grid directions through the separate service",async()=>{
   const f=fixture();
@@ -594,4 +627,141 @@ test("movement buttons clear only the invalid fields they replace",async()=>{
   await f.click("barCommitMove");
   equal(f.calls[0]?.[2].distance,1);
   equal(f.calls[0]?.[2].skid,.5);
+});
+
+test("a refused move gives back what was entered and says why; an accepted one clears it",async()=>{
+  const f=fixture({status:"pending"},{runViewerSafePreview:()=>({ok:true})});
+  await f.change("distance","0.75");
+  await f.click("barCommitMove");
+  equal(f.ui.moveDraft,undefined);
+  Object.assign(f.messages.get("m1"),{status:"failed",content:'<div><p class="ba-error">Foe &amp; Co is in the way.</p></div>'});
+  await f.click("barOpenTraySection",{traySection:"move"});
+  equal(f.ui.moveDraft.distance,.75);
+  equal(f.ui.commandGate.getEntry("Actor.v").refusal,"Foe & Co is in the way.");
+  await f.click("barCommitMove");
+  f.messages.get("m2").status="complete";
+  await f.click("barOpenTraySection",{traySection:"move"});
+  equal(f.ui.moveDraft,undefined);
+  equal(f.ui.commandGate.getEntry("Actor.v").refusal,"");
+});
+
+test("nudging away from automatic placement starts beside the chosen door",async()=>{
+  const f=fixture({actingToken:{uuid:source,actorType:"vehicle",actorUuid:"Actor.v",pose:{x:10,y:5,rotation:180},length:1,width:.5},jumpInfo:{offered:true,side:"left"}});
+  f.ui.pointPicker=new KeyboardPointPicker({mode:"jump",side:"left",auto:true});
+  await f.click("barPointNudge",{direction:"up"});
+  // Facing down the map, the left door is on the east side.
+  equal(f.ui.pointPicker.x,10.375);
+  ok(Math.abs(f.ui.pointPicker.y-5)<=.125);
+  const {y}=f.ui.pointPicker;
+  await f.click("barPointNudge",{direction:"up"});
+  equal(f.ui.pointPicker.y,y-.25);
+});
+
+test("someone on foot sets a pace and posture",async()=>{
+  const walker={id:"d",uuid:"Actor.d",type:"driver",name:"Walker",runningLimit:12.5,system:{onFoot:true,health:{value:3,max:3},skills:{},pedestrian:{pace:"stationary"}}};
+  const f=fixture({actor:walker,participants:[walker],crewActors:[],state:{id:"e",phase:1,turn:1,active:true,scene:"s",participants:["Actor.d"],rules:rulesOf("classic-2014")},
+    actingToken:{uuid:source,actorType:"driver",actorUuid:"Actor.d"}});
+  await f.change("pace","run");
+  await f.change("runSpeed","7.5");
+  await f.click("barSetPace");
+  await f.click("barPosture");
+  walker.system.pedestrian.prone=true;
+  await f.click("barPosture");
+  deepEqual(f.calls.map(([action,,payload])=>[action,payload.pace,payload.speed]),[["pedestrianPace","run",7.5],["dropProne",undefined,undefined],["standUp",undefined,undefined]]);
+  equal(f.ui.paceDraft,undefined);
+  const g=fixture();
+  equal((await g.click("barSetPace")).ok,false);
+});
+
+test("the jump's square closes when the jump is done and stays open when it is refused",async()=>{
+  for(const [status,open] of [["complete",false],["failed",true]]) {
+    const f=fixture({jumpInfo:{offered:true},status:"pending"});
+    f.ui.pointPicker=new KeyboardPointPicker({mode:"jump",side:"right",x:1.125,y:2.125});
+    f.ui.exitDraft={side:"right",exitSquareX:1.125,exitSquareY:2.125};
+    await f.click("barJumpFromVehicle");
+    equal(Boolean(f.ui.pointPicker),true);
+    f.messages.get("m1").status=status;
+    await f.click("barOpenTraySection",{traySection:"on-foot"});
+    equal(Boolean(f.ui.pointPicker),open);
+    equal(Boolean(f.ui.exitDraft),open);
+    equal(f.ui.returnVehicleUuid,open?undefined:"Actor.v");
+  }
+});
+
+test("a refused grenade throw or pace gives back what was entered; an accepted one clears it, and a newer entry is kept",async()=>{
+  const person={id:"p",uuid:"Actor.p",type:"driver",name:"Pat",runningLimit:12.5,footSpeed:0,footAllowance:0,system:{onFoot:true,health:{value:3,max:3},skills:{},pedestrian:{pace:"walk",encounter:"e"}}};
+  const items=[{id:"g",name:"Grenade",type:"equipment",system:{kind:"personalGrenade",charges:{value:1}}}];
+  const make=()=>{
+    const f=fixture({actor:person,items,actors:[person],crewActors:[],participants:[person],weapons:[],status:"pending",
+      actingToken:{uuid:source,actorType:"driver",actorUuid:person.uuid,pose:{x:1,y:2,rotation:0}}});
+    f.input.state={...f.input.state,participants:[person.uuid]};return f;
+  };
+  const cases=[["grenadeDraft",{x:3,y:4},{x:5,y:6},f=>f.click("barThrowGrenade",{itemId:"g"})],["paceDraft",{pace:"run",speed:7.5},{pace:"rest"},f=>f.click("barSetPace")]];
+  for(const [field,draft,newer,send] of cases)for(const [status,typed,expected] of [["failed",null,draft],["blocked",null,draft],["complete",null,undefined],["failed",newer,newer]]) {
+    const f=make();f.ui[field]=draft;
+    await send(f);
+    equal(f.calls.length,1);equal(f.ui[field],undefined);
+    if(typed)f.ui[field]=typed;
+    f.messages.get("m1").status=status;
+    await f.click("barOpenTraySection",{traySection:"on-foot"});
+    deepEqual(f.ui[field],expected,`${field} after ${status}`);
+  }
+});
+
+test("a refused request gives back its situational modifiers, so a retry is the same request",async()=>{
+  const ready={runViewerSafePreview:()=>({ok:true})};
+  const move=async status=>{
+    const f=fixture({status:"pending"},ready);
+    await f.click("barSelectMoveSlot",{moveSlot:"bend"});await f.change("angle","30");await f.change("road","-2");
+    await f.click("barCommitMove");
+    equal(f.calls[0][2].road,-2);equal(f.ui.overrideLedger.hasOverrides,false);
+    f.messages.get("m1").status=status;
+    return f;
+  };
+  for(const status of ["failed","blocked"]) {
+    const f=await move(status);
+    await f.click("barOpenTraySection",{traySection:"move"});
+    await f.click("barCommitMove");
+    deepEqual(f.calls[1],f.calls[0]);
+  }
+  const done=await move("complete");
+  await done.click("barOpenTraySection",{traySection:"move"});
+  equal(done.ui.overrideLedger.hasOverrides,false);
+  // A modifier changed, cleared or given up for another action since then is not overwritten.
+  for(const [value,expected] of [["1",1],["",undefined]]) {
+    const f=fixture({status:"pending"},ready);
+    await f.click("barSelectMoveSlot",{moveSlot:"bend"});await f.change("angle","30");await f.change("road","-2");await f.click("barCommitMove");
+    await f.change("road",value);
+    f.messages.get("m1").status="failed";
+    await f.click("barOpenTraySection",{traySection:"move"});
+    equal(f.ui.overrideLedger.getOverride("road")?.usedValue,expected);
+  }
+  // So does a grenade's, also when the thrower carries a single weapon.
+  const person={id:"p",uuid:"Actor.p",type:"driver",name:"Pat",footSpeed:0,footAllowance:0,system:{onFoot:true,health:{value:3,max:3},skills:{},pedestrian:{pace:"walk",encounter:"e"}}};
+  const g=fixture({actor:person,items:[{id:"g",name:"Grenade",type:"equipment",system:{kind:"personalGrenade",charges:{value:1}}}],actors:[person],crewActors:[],participants:[person],
+    weapons:[{id:"w",name:"Pistol",ammo:4,maxAmmo:6}],status:"pending",actingToken:{uuid:source,actorType:"driver",actorUuid:person.uuid,pose:{x:1,y:2,rotation:0}}});
+  g.input.state={...g.input.state,participants:[person.uuid]};
+  g.ui.grenadeDraft={x:3,y:4};
+  await g.change("grenadeModifier","-1");await g.change("throwOffset","2");
+  await g.click("barThrowGrenade",{itemId:"g"});
+  deepEqual([g.calls[0][2].modifier,g.calls[0][2].targetOffset],[-1,2]);
+  g.messages.get("m1").status="failed";
+  await g.click("barOpenTraySection",{traySection:"on-foot"});
+  await g.click("barThrowGrenade",{itemId:"g"});
+  deepEqual(g.calls[1],g.calls[0]);
+});
+
+test("a running speed that cannot be read stops the pace command, and a grenade takes the target's square",async()=>{
+  const walker={id:"d",uuid:"Actor.d",type:"driver",name:"Walker",runningLimit:12.5,system:{onFoot:true,health:{value:3,max:3},skills:{},pedestrian:{pace:"run",speed:5}}};
+  const f=fixture({actor:walker,participants:[walker],crewActors:[],state:{id:"e",phase:1,turn:1,active:true,scene:"s",participants:["Actor.d"],rules:rulesOf("classic-2014")},
+    actingToken:{uuid:source,actorType:"driver",actorUuid:"Actor.d"}});
+  await f.change("runSpeed","fast");
+  await f.click("barSetPace");
+  equal(f.calls.length,0);
+  await f.change("pace","rest");
+  await f.click("barSetPace");
+  deepEqual(f.calls.map(([action,,payload])=>[action,payload.pace]),[["pedestrianPace","rest"]]);
+  f.input.targetSnapshot={uuid:"Scene.s.Token.t",isVisible:true,pose:{x:4.12345,y:7,rotation:0}};
+  await f.click("barGrenadeAtTarget");
+  deepEqual(f.ui.grenadeDraft,{x:4.12,y:7});
 });

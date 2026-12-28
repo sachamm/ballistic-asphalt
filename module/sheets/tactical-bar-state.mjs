@@ -616,11 +616,13 @@ const scopeKeyOf=(s={})=>JSON.stringify([s.crewActorUuid,s.weaponId,s.tokenUuid,
 
 /** Override lifecycle & dirty-state map-default revalidation (Spec §2.5). */
 export class OverrideLedger {
-  constructor(){this._scope=null;this._scopeKey="";this._mapDefaults={};this._overrides=new Map();this._staleFields=new Map();}
+  constructor(){this._scope=null;this._scopeKey="";this._mapDefaults={};this._overrides=new Map();this._staleFields=new Map();this._revision=0;}
   get scope(){return this._scope?{...this._scope}:null;}
   get dirtyRevalidationRequired(){return this._staleFields.size>0;}
   get notice(){return this._staleFields.size>0?MAP_CHANGED_REVALIDATING_NOTICE:"";}
   get hasOverrides(){return this._overrides.size>0;}
+  /** Changes with every edit, reset or change of scope. */
+  get revision(){return this._revision;}
 
   open({scope={},mapDefaults={}}={}) {
     this._scope={
@@ -628,13 +630,13 @@ export class OverrideLedger {
       targetUuid:String(scope.targetUuid??""),command:String(scope.command??""),sceneId:String(scope.sceneId??""),phaseKey:String(scope.phaseKey??"")
     };
     this._scopeKey=scopeKeyOf(this._scope);this._mapDefaults=clonePlain(mapDefaults)??{};
-    this._overrides.clear();this._staleFields.clear();
+    this._overrides.clear();this._staleFields.clear();this._revision++;
     return this.snapshot();
   }
 
   setOverride(field,usedValue,{reason=""}={}) {
     const entry={field,mapValue:this._mapDefaults[field],usedValue,reason:String(reason??"")};
-    this._overrides.set(field,entry);this._staleFields.delete(field);
+    this._overrides.set(field,entry);this._staleFields.delete(field);this._revision++;
     return {...entry};
   }
   getOverride(field){const e=this._overrides.get(field);return e?{...e}:null;}
@@ -665,6 +667,7 @@ export class OverrideLedger {
     this._staleFields.delete(field);return true;
   }
   resetToMap(field=null) {
+    this._revision++;
     if(field===null){this._overrides.clear();this._staleFields.clear();return true;}
     const removedOverride=this._overrides.delete(field);
     const removedStale=this._staleFields.delete(field);
@@ -680,8 +683,15 @@ export class OverrideLedger {
     const merged={...(this._scope??{}),...nextScope},nextKey=scopeKeyOf(merged);
     if(nextKey===this._scopeKey)return {cleared:false};
     this._scope=merged;this._scopeKey=nextKey;this._mapDefaults=clonePlain(mapDefaults)??{};
-    this._overrides.clear();this._staleFields.clear();
+    this._overrides.clear();this._staleFields.clear();this._revision++;
     return {cleared:true};
+  }
+  /** Puts back the overrides of a refused request. Map values that changed meanwhile are flagged for review. */
+  restore({mapDefaults={},overrides=[]}={}) {
+    const current=this._mapDefaults;
+    this._mapDefaults=clonePlain(mapDefaults)??{};
+    for(const {field,usedValue,reason} of overrides)this.setOverride(field,usedValue,{reason});
+    this.updateMapDefaults(current);
   }
   snapshot() {
     return {

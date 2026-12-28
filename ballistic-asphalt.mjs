@@ -13,11 +13,13 @@ import {terrainTagRecord} from "./module/services/terrain-regions.mjs";
 import {addEdgeWallFields,checkEdgeWallCreate,checkEdgeWallUpdate} from "./module/sheets/edge-wall-config.mjs";
 import {checkItemPresence,checkItemUpdate,checkVehicleUpdate} from "./module/services/record-locks.mjs";
 import {addUnmarkedGroundField} from "./module/sheets/scene-surface-config.mjs";
+import {registerTacticalBar} from "./module/sheets/tactical-bar-register.mjs";
 
 export const SYSTEM_ID = "ballistic-asphalt";
 
 Hooks.once("init", () => {
   registerGameplay();
+  registerTacticalBar();
   class FightAwardsMenu extends foundry.applications.api.ApplicationV2 {
     async render(){FightAwards.open();return this;}
   }
