@@ -15,6 +15,7 @@ import { personalCarryLimit } from "../module/rules/personal-armor.mjs";
 import { grenadeItemRefusal } from "../module/rules/grenade-readiness.mjs";
 import { filterSampleDrivers, importSampleDriver } from "../module/services/sample-library.mjs";
 
+import { wornJacket } from "../module/rules/aquatic-gear.mjs";
 import { WATERCRAFT_FRAMES } from "../module/rules/boats.mjs";
 import { vehicleSkill } from "../module/rules/vehicles.mjs";
 import { waterEncumbranceGE, swimStatus } from "../module/rules/compendium-skills.mjs";
@@ -174,7 +175,14 @@ test("Classic GM imports preserve campaigns, equipment, portraits and inventory 
       const level = characterSkill(system, "swimming");
       assert.ok(swimStatus({ level, ge }).speed > 0, d.key);
     }
-    if (items.some(i => i.system.kind === "personalLifeJacket")) {
+    if (d.carInventory.some(i => ["cv-teal", "cv-skim", "cv-firn"].includes(i.vehicleKey))) {
+      const jacket = items.find(i => i.system.kind === "personalLifeJacket");
+      assert.ok(jacket, d.key);
+      // Jackets import carried. Simulate putting one on before boarding.
+      assert.equal(wornJacket(items, system), undefined);
+      const worn = structuredClone(jacket);
+      worn.system.wearMode = "worn";
+      assert.equal(wornJacket([worn], system), worn);
       assert.match(system.notes, /Wear the life jacket before/);
     }
     const limit = personalCarryLimit(system);

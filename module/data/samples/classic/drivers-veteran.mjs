@@ -235,13 +235,16 @@ export const VETERAN = [
       ]
     },
     personalGear: [
-      { preset: "bodyArmor" }, { preset: "rifle" }, { preset: "nightGoggles" },
+      { preset: "bodyArmor" }, { preset: "lifeJacket" }, { preset: "nightGoggles" },
       { preset: "miniTools" }, { preset: "radio" }, { preset: "foamGrenade" }
+    ],
+    vehicleGear: [
+      { preset: "rifle", quantity: 1, notes: "Secured in the dry locker beneath the Firn patrol seat." }
     ],
     carInventory: [
       {
         vehicleKey: "cv-firn", role: "driver", nickname: "Skate Key", condition: "Patrol-ready",
-        notes: "Nell runs the Talus Firn hovercraft along the race boundary. A wax pencil track on the side window records where the ice last split."
+        notes: "Wear the life jacket before boarding either hovercraft. Nell runs the Talus Firn hovercraft along the race boundary. A wax pencil track on the side window records where the ice last split."
       },
       {
         vehicleKey: "cv-flake", role: "driver", nickname: "Milk Float", condition: "Skirt resewn",
