@@ -30,6 +30,8 @@ function fixture(overrides={},deps={}) {
   });
   const click=(action,dataset={},props={})=>{
     const live={...input,...ui};
+    // TacticalBarApp merges nested salvo preferences over fresh encounter data.
+    if(ui.salvo)live.salvo={...input.salvo,...ui.salvo};
     return dispatch({action,target:{dataset,...props},input:live,context:buildTacticalBarContext(live),ui,app:input.app,refresh:async()=>{ui.renders=(ui.renders??0)+1;}});
   };
   const change=(field,value,data={},props={})=>click("barChange",{field,...data},{value,...props});
@@ -437,4 +439,41 @@ test("laser toggle retains eligibility and fires the explicit guidance link",asy
   await f.click("barFireWeapon",{weaponId:"w"});
   deepEqual(f.calls,[["attack","Actor.v",{itemId:"link",aimedWeaponId:"laser",person:"d",salvo:1,
     targetType:"body",targetUuid:target,tokenUuid:source,phase}]]);
+});
+
+test("salvo follows a changed map target even when the previous counter stays visible",async()=>{
+  const f=stopped(fixture({targets:[{uuid:target}]}));
+  f.input.weapons[0].isSalvoCapable=true;
+  await f.change("salvoCount","2",{groupId:f.ui.salvoComposer.primary.groupId});
+  f.input.targetSnapshot={uuid:"Scene.s.Token.next",inArc:true};
+  await f.click("barFireWeapon",{weaponId:"w"});
+  equal(f.calls[0]?.[2].targetUuid,f.input.targetSnapshot.uuid);
+  equal(f.calls[0]?.[2].salvo,2);
+});
+
+test("losing a guiding link after toggling refuses stale guided fire and allows opting out",async()=>{
+  const f=stopped(fixture({salvo:{validationOptions:{hasTunedLinkedGuidingLaser:true},
+    guidance:{linkId:"old",laserId:"laser"}}}));
+  f.input.weapons[0].isSalvoCapable=true;
+  await f.click("barSalvoToggleLaser");
+  f.input.salvo={validationOptions:{hasTunedLinkedGuidingLaser:false}};
+  await f.click("barFireWeapon",{weaponId:"w"});
+  equal(f.calls.length,0);
+  match(f.notes.at(-1),/eligible linked/);
+  await f.click("barSalvoToggleLaser");
+  await f.click("barFireWeapon",{weaponId:"w"});
+  equal(f.calls[0]?.[2].itemId,"w");
+  equal(f.calls[0]?.[2].single,true);
+});
+
+test("a replacement guiding link supplies the current laser and link IDs",async()=>{
+  const f=stopped(fixture({salvo:{validationOptions:{hasTunedLinkedGuidingLaser:true},
+    guidance:{linkId:"old",laserId:"laser"}}}));
+  f.input.weapons[0].isSalvoCapable=true;
+  await f.click("barSalvoToggleLaser");
+  deepEqual(f.ui.salvo,{laserGuided:true});
+  f.input.salvo.guidance={linkId:"replacement",laserId:"new-laser"};
+  await f.click("barFireWeapon",{weaponId:"w"});
+  equal(f.calls[0]?.[2].itemId,"replacement");
+  equal(f.calls[0]?.[2].aimedWeaponId,"new-laser");
 });
