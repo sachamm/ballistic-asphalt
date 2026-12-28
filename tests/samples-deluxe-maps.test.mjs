@@ -22,6 +22,7 @@ const offroad = ["m-off-dry-wash", "m-off-timberline-creek", "m-off-alkali-flats
 test("all sixteen planned encounters are available by key and category", () => {
   for (const [category, keys] of Object.entries({arena: arenas, road: roads, stop: stops, military, offroad})) {
     const matches = filterSampleMaps(maps, {category, ruleset: "deluxe-1985"});
+    assert(matches.every(m => m.category === category && m.ruleset === "deluxe-1985"), category);
     assert.deepEqual(matches.filter(m => keys.includes(m.key)).map(m => m.key), keys);
     for (const map of matches) assert.equal(byKey[map.key], map);
   }
