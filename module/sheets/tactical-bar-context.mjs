@@ -5,7 +5,7 @@ import {encounter, boundaryCollisionPreview, tokenPose, vehicleWaterNames} from 
 import {phaseDebrisStatus} from "../services/debris-production.mjs";
 import {analyzeParticipantConflicts, buildRepairRosterPreview} from "../services/occupancy-reconciliation.mjs";
 import {guidanceOperator} from "../services/remote-guidance.mjs";
-import {footAllowance, footSpeed} from "../services/pedestrians.mjs";
+import {footAllowance, footSpeed, runningLimit} from "../services/pedestrians.mjs";
 import {carriedByActor} from "../services/rigs.mjs";
 import {towingActorOf} from "../services/trailers.mjs";
 import {projectPhaseObligations} from "../rules/movement-obligations.mjs";
@@ -92,6 +92,7 @@ function movementRow(actor,token,map,state,user,actors,services) {
   const row={...identity(actor),name,hidden,tokenUuid:token?.document.uuid,system:actor.system};
   if(actor.type==="driver") {
     row.footSpeed=services.footSpeed(actor,state);
+    row.runningLimit=services.runningLimit(actor,state);
     row.footAllowance=services.footAllowance(actor,state);
   } else {
     row.towed=Boolean(services.towingActorOf(actor));
@@ -197,14 +198,14 @@ function targetInput(map,source,roster) {
 
 // Each weapon has its own origin. Only supply a common range chip when all
 // mounts agree. The service still resolves obstruction, sight and legal hits.
-function weaponRows(actor,items,state,source,target) {
+function weaponRows(actor,items,state,source,target,ground=false) {
   if(actor?.type!=="vehicle")return undefined;
   const from=poseOf(source),design=actor.system.design??{};
   const weapons=items.filter(item=>item.type==="weapon").map(item=>{
     const data=item.system;
     const dropped=DROPPED_KINDS.includes(data.kind);
     const row={dropped,id:item.id,name:item.name,mount:data.mount,toHit:data.toHit,damage:data.damage,
-      isSalvoCapable:Boolean(data.variablePod),disabledReason:!from?missing:!dropped&&!target?"Choose one visible scene target.":""};
+      isSalvoCapable:Boolean(data.variablePod),disabledReason:!from?missing:!dropped&&!target&&!ground?"Choose one visible scene target.":""};
     try {
       if(data.kind!=="laser") {
         const ammo=ammunitionSupply(data).ammunition;
@@ -212,7 +213,7 @@ function weaponRows(actor,items,state,source,target) {
         row.maxAmmo=ammo?.max;
       }
       row.disabledReason||=vehicleWeaponFireBlocker({weapon:item,items,vehicle:actor.system,state})?.reason??"";
-      if(from&&target&&!dropped) {
+      if(from&&target&&!dropped&&!ground) {
         const origin=firingPoint(from,data.pintle?"sunroof":data.mount,mountLayout(design.body));
         const options={sponson:data.sponson,pintle:data.pintle,onSidecar:Boolean(data.onSidecar),
           sidecarSide:actor.system.sidecar?.side??design.sidecarSide??"right",blockedEnd:turretBlockedEnd(items,design,data.mount)};
@@ -253,7 +254,10 @@ function collisionInput({source,target,map,user,users,state,ui,services}) {
   try{live=services.boundaryCollisionPreview(source.actor,{tokenUuid:a.uuid,targetUuid:b.uuid},state);}
   catch{return {collision:null};}
   if(!live||live.tokenAUuid!==a.uuid||live.tokenBUuid!==b.uuid||live.contact!==contact)return {collision:null};
-  if(!live.geometry?.border)return {collision:{...collision,geometryRevision:live.geometryRevision}};
+  // Counters have collision geometry only while they touch.
+  if(!live.geometry)return {collision:{...collision,touching:false}};
+  const {type,faceA,faceB}=live.geometry;
+  if(!live.geometry.border)return {collision:{...collision,derived:{type,faceA,faceB},geometryRevision:live.geometryRevision}};
   const defender=u=>{
     const controls=t=>owns(t.actor,u)&&owns(t.document,u);
     return live.geometry.rammer==="A"?controls(map.target):live.geometry.rammer==="B"?controls(source):controls(map.target)||controls(source);
@@ -272,6 +276,8 @@ function jumpInput(person,vehicle,source,user,state,map,ui) {
   const side=picker?.side==="right"?"right":"left";
   const info={offered:true,side,personUuid:person.uuid,targetUuid:source?.document.uuid,landingSquare:"Auto"};
   const refuse=disabledReason=>({...info,disabledReason});
+  // A poor choice of square is corrected in the open tray, so it must not close it.
+  const wrongSquare=disabledReason=>({...info,disabledReason,wrongSquare:true});
   const s=person.system,v=vehicle.system,stamp=phaseStamp(state);
   if(!source||!poseOf(source))return refuse(missing);
   if(!owns(person,user)||!owns(source.document,user))return refuse("Own the person, vehicle and counter to jump. Ask the owner or GM.");
@@ -293,12 +299,12 @@ function jumpInput(person,vehicle,source,user,state,map,ui) {
     const bounds=scene.dimensions?.sceneRect??scene;
     const inside=(value,start,size)=>!size||((value-.125)*shape.scale>=(start??0)&&(value+.125)*shape.scale<=(start??0)+size);
     if(![x,y].every(n=>n>=.125&&Number.isInteger((n-.125)*4))||!inside(x,bounds.x,bounds.width)||
-      !inside(y,bounds.y,bounds.height)||!besideDoor({x,y},shape.pose,side,shape.length,shape.width))return refuse("Choose a quarter-inch square beside the door on this scene.");
+      !inside(y,bounds.y,bounds.height)||!besideDoor({x,y},shape.pose,side,shape.length,shape.width))return wrongSquare("Choose a quarter-inch square beside the door on this scene.");
     const box=counterCorners({x,y,rotation:0},.25-1e-8,.25-1e-8);
     for(const token of map.tokens) {
       if(token.actor.uuid===person.uuid||token.actor.type==="driver"&&token.actor.system.onFoot===false)continue;
       const other=poseOf(token);
-      if(other&&overlaps(box,counterCorners(other.pose,other.length-1e-8,other.width-1e-8)))return refuse("The exit square is occupied.");
+      if(other&&overlaps(box,counterCorners(other.pose,other.length-1e-8,other.width-1e-8)))return wrongSquare("The exit square is occupied.");
     }
     info.landingSquare=`${x}, ${y}`;
   }
@@ -311,7 +317,7 @@ function jumpInput(person,vehicle,source,user,state,map,ui) {
  * to a different controlled actor. The application owns drafts and selection.
  */
 export function createTacticalBarInput(deps={}) {
-  const services={footSpeed,footAllowance,towingActorOf,carriedByActor,guidanceOperator,
+  const services={footSpeed,footAllowance,runningLimit,towingActorOf,carriedByActor,guidanceOperator,
     boundaryCollisionPreview,phaseDebrisStatus,vehicleWaterNames,...deps};
   return async function getInput({ui={},app}={}) {
     const game=deps.getGame?deps.getGame():deps.game??globalThis.game;
@@ -391,7 +397,10 @@ export function createTacticalBarInput(deps={}) {
     return {...base,state:safeState,actor,items,actors:related,participants,obligations,actingToken,targetSnapshot,
       isVehicleOwner:Boolean(selected),isSenderOwner,radioBlocked,crewActors,crewSelectionStale,actingCrewId:vehicle?person?.id??null:actor?.id??null,
       returnVehicle:home?identity(home):null,jumpInfo:jumpInput(person,vehicle,source,user,state,map,ui),
-      forcedState:forcedMode(actor,state),weapons:weaponRows(actor,items,state,source,targetSnapshot),
+      forcedState:forcedMode(actor,state),weapons:weaponRows(actor,items,state,source,targetSnapshot,ui.fireDraft?.targetType==="ground"),
+      // The visible participants a split salvo may add as targets.
+      targets:sceneTokenCandidates(map.snapshot).filter(row=>row.value!==source?.document.uuid&&
+        roster.has(map.tokens.find(t=>t.document.uuid===row.value)?.actor.uuid)).map(row=>({uuid:row.value,name:row.label})),
       waterNames,moveDraft:{...ui.moveDraft,waterNames},viewerIsGM:Boolean(user.isGM),
       activeTokenUuid:actingToken?.uuid,activeActorUuid:actor?.uuid,targetedTokenUuid:targetSnapshot?.uuid,
       targetedActorUuid:targetSnapshot?.actorUuid,...recovery(state,user,roster,actors,services),

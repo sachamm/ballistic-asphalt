@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {choosePace,halvedPedestrianSpeed,pedestrianActionRefusal,stepExhausted,NO_STEP_LEFT,pedestrianAllowance,pedestrianCanMove,pedestrianSpent,pedestrianPhase,pedestrianSpeed,pedestrianStep,tickPedestrian} from "../rules/pedestrians.mjs";
+import {choosePace,halvedPedestrianSpeed,normalRunningSpeed,pedestrianActionRefusal,stepExhausted,NO_STEP_LEFT,pedestrianAllowance,pedestrianCanMove,pedestrianSpent,pedestrianPhase,pedestrianSpeed,pedestrianStep,tickPedestrian} from "../rules/pedestrians.mjs";
 import {rubbleUnder,rubbleStepRefusal} from "../rules/pedestrian-rubble.mjs";
 import {sledItem} from "../rules/personal-storage.mjs";
 import {deployedSled} from "../rules/aquatic-gear.mjs";
@@ -13,6 +13,8 @@ export function footSpeed(actor,state=null) {
   const speed=pedestrianSpeed(actor.system,state,{weightPenaltyMph,ruleset});
   return speed>0&&actor.system.pedestrian?.pace!=="crawl"&&towSpeed(actor)||(carriesPortableFlamethrower(actor.items.contents)?halvedPedestrianSpeed(speed):speed);
 }
+// The fastest this person can choose to run, with what they carry.
+export const runningLimit=(actor,state)=>normalRunningSpeed(actor.system,{weightPenaltyMph:weightSpeedPenaltyMph(actor),ruleset:activeRuleset(state)});
 export function footAllowance(actor,state) {
   const ruleset=activeRuleset(state),swimSpeed=towSpeed(actor),weightPenaltyMph=weightSpeedPenaltyMph(actor);
   return pedestrianAllowance(actor.system,state,swimSpeed?{towing:true,swimSpeed,weightPenaltyMph,ruleset}:{halved:carriesPortableFlamethrower(actor.items.contents),weightPenaltyMph,ruleset});

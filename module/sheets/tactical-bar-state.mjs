@@ -5,6 +5,7 @@
 // 5-field blankZero validator, and OverrideLedger (Spec v10.1 §§2.4–2.5, 3.2–3.4, #866).
 import {actionFeedbackText,actionReportView} from "./action-feedback.mjs";
 import {controllerId} from "../rules/substitute-driver.mjs";
+import {representedOnFoot} from "../rules/pedestrians.mjs";
 
 export const ENCOUNTER_GATE_KEY="__encounter__";
 export const COMMAND_GATE_TIMEOUT_MS=15_000;
@@ -76,6 +77,13 @@ export function commandGateKey({action,actorUuid="",vehicleUuid="",driverUuid=""
   return String(vehicleUuid||actorUuid||"");
 }
 
+// The reason a refused request gives in its own Chat card, as plain text.
+const ENTITIES={amp:"&",lt:"<",gt:">",quot:'"',"#39":"'","#x27":"'",nbsp:" "};
+function refusalOf(message,status) {
+  if(!["failed","blocked"].includes(status))return "";
+  return String(message?.content??"").replace(/<[^>]*>/g," ").replace(/&(#?\w+);/g,(all,name)=>ENTITIES[name]??all).replace(/\s+/g," ").trim();
+}
+
 /** Per-target CommandGate: single in-flight lock, synchronous post-create terminal check, single `partial` dispatch, active-GM loss & >15s timeout -> `unconfirmed`. */
 export class CommandGate {
   constructor({timeoutMs=COMMAND_GATE_TIMEOUT_MS}={}) {
@@ -87,7 +95,7 @@ export class CommandGate {
   getEntry(key){const e=this._entries.get(key);return e?{...e}:null;}
   allEntries(){return [...this._entries.values()].map(e=>({...e}));}
 
-  begin({action,actorUuid="",sourceActorUuid="",vehicleUuid="",driverUuid="",authorId="",stage="submitting",now=Date.now()}={}) {
+  begin({action,actorUuid="",sourceActorUuid="",vehicleUuid="",driverUuid="",authorId="",phase="",stage="submitting",now=Date.now()}={}) {
     const key=commandGateKey({action,actorUuid,vehicleUuid,driverUuid});
     if(!key)return {ok:false,key:"",token:null,reason:"Missing command gate target key.",entry:null};
     const existing=this._entries.get(key);
@@ -98,7 +106,7 @@ export class CommandGate {
     const entry={
       key,token,sourceActorUuid,action:String(action??""),actorUuid:String(actorUuid||vehicleUuid||driverUuid||""),authorId:String(authorId??""),
       messageId:null,status:ACTIVE_STATUS_SET.has(stage)?stage:"submitting",startedAt:ts,updatedAt:ts,
-      error:"",partialDispatched:false,canOpenReport:false
+      error:"",refusal:"",phase:String(phase??""),partialDispatched:false,canOpenReport:false
     };
     this._entries.set(key,entry);
     return {ok:true,key,token,reason:"",entry:{...entry}};
@@ -131,7 +139,7 @@ export class CommandGate {
     e.messageId=message.id;
     const req=request??{action:e.action,actorUuid:e.actorUuid,authorId:e.authorId,messageId:message.id};
     const view=evaluateReport(message,req);
-    e.status=view.status;e.canOpenReport=Boolean(view.canOpen);e.updatedAt=ts;
+    e.status=view.status;e.refusal=view.canOpen?refusalOf(message,view.status):"";e.canOpenReport=Boolean(view.canOpen);e.updatedAt=ts;
     const partialEvent=this._emitPartialOnce(e,onPartial);
     return {entry:{...e},released:!LOCKING_STATUS_SET.has(e.status),terminal:TERMINAL_STATUS_SET.has(e.status),partialEvent};
   }
@@ -153,7 +161,7 @@ export class CommandGate {
     for(const e of this._entries.values()) {
       if(e.messageId!==message.id)continue;
       const view=evaluateReport(message,{action:e.action,actorUuid:e.actorUuid,authorId:e.authorId,messageId:e.messageId});
-      e.status=view.status;e.canOpenReport=Boolean(view.canOpen);e.updatedAt=ts;
+      e.status=view.status;e.refusal=view.canOpen?refusalOf(message,view.status):"";e.canOpenReport=Boolean(view.canOpen);e.updatedAt=ts;
       updates.push({key:e.key,entry:{...e},released:!LOCKING_STATUS_SET.has(e.status),partialEvent:this._emitPartialOnce(e,onPartial)});
     }
     return updates;
@@ -494,7 +502,8 @@ export function resolveTacticalMode({
   if(isGM&&hasGmRec)return make("gm-recovery",1,{globalStatusNotice:""});
   if(forcedState?.active)return make("forced-state",2,{forcedKind:forcedState.kind??"forced",cancelIncompatiblePreviews:true,cancelIncompatibleOverrides:true});
   if(pendingPush?.dueThisPhase&&pendingPush?.isStruckDriver)return make("pending-push",3,{pivotStatus:pendingPush.pivotSaved?"Pivot saved — awaiting rammer movement":"Push choice due this phase"});
-  if(actingPerson?.onFoot||actingToken?.actorType==="driver"||(actingPerson?.type==="driver"&&actingPerson?.system?.onFoot===true))return make("on-foot",4);
+  // A driver assigned to a vehicle keeps the default onFoot:true; only a person represented on the map is on foot.
+  if(actingPerson?.onFoot||actingToken?.actorType==="driver"||(actingPerson?.type==="driver"&&representedOnFoot(actingPerson.system??{},Boolean(encounterState?.participants?.includes(actingPerson.uuid)))))return make("on-foot",4);
   if(movementComplete)return make("fire",5);
   return make("move",6);
 }
@@ -518,7 +527,7 @@ export function projectOccupantsAndOperator({vehicle=null,actors=[],state=null,i
   }
   const byId=new Map(actors.filter(a=>a?.id).map(a=>[a.id,a]));
   const participants=Array.isArray(state?.participants)?state.participants:[];
-  const isOutside=p=>Boolean(p?.system?.onFoot===true||(state?.active&&p?.system?.onFoot!==false&&participants.includes(p.uuid)));
+  const isOutside=p=>representedOnFoot(p?.system??{},Boolean(state?.active&&participants.includes(p.uuid)));
   const sys=vehicle.system??{};
   const sidecarPid=sys.sidecar?.attached&&!sys.sidecar?.jettisoned&&sys.sidecar?.passengerId?sys.sidecar.passengerId:"";
 

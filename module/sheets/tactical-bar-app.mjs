@@ -6,6 +6,7 @@ import {
   applyTacticalBarLayout, bindLayoutObservers, clearTacticalBarLayout, measureLayoutEnvironment, minimizeCameraDock
 } from "./tactical-bar-layout.mjs";
 import {ParticipantDrawerApp, buildParticipantDrawerContext, closeDrawerSafely} from "./participant-drawer.mjs";
+import {setActingPin} from "./tactical-bar-counter.mjs";
 
 const disclosures = {
   barToggleMore: ["moreOpen", "[data-row1-overflow] button"],
@@ -75,7 +76,7 @@ export function createTacticalBarClass(Base) {
     static getInstance(options) { return instance ?? new this(options); }
     static open(options) { return this.getInstance(options).render({force: true}); }
 
-    constructor({getInput, dispatch, Drawer = ParticipantDrawerApp, ...options} = {}) {
+    constructor({getInput, dispatch, Drawer = ParticipantDrawerApp, clearPreview = null, ...options} = {}) {
       if (instance) return instance;
       if (typeof getInput !== "function" || typeof dispatch !== "function") {
         throw new TypeError("Tactical Bar requires getInput and dispatch.");
@@ -84,6 +85,7 @@ export function createTacticalBarClass(Base) {
       this.getInput = getInput;
       this.dispatch = dispatch;
       this.Drawer = Drawer;
+      this.clearPreview = clearPreview;
       this.ui = {commandGate: new CommandGate(), salvoComposer: new SalvoComposer(), overrideLedger: new OverrideLedger()};
       this.drawer = null;
       this._themes = new Set();
@@ -144,7 +146,7 @@ export function createTacticalBarClass(Base) {
       const input = {...live, layout: undefined, layoutInput: {...live.layoutInput, ...this._measure()}};
       for (const key of ["actingCrewId", "commandGate", "gateAction", "salvoComposer", "overrideLedger", "pointPicker",
         "activePanel", "panelOpen", "trayOpen", "activeTraySection", "drawerOpen", "moreOpen", "crewOverflowOpen",
-        "allActionsOpen", "gmMenuOpen"]) {
+        "allActionsOpen", "gmMenuOpen", "actingChoices", "preview", "fireDraft", "grenadeDraft", "paceDraft", "exitDraft", "rammerConfirmed", "rammerContact", "invalidFields", "fieldErrors"]) {
         if (Object.hasOwn(this.ui, key)) input[key] = this.ui[key];
       }
       for (const key of ["moveDraft", "speedDraft", "salvo", "launcher", "collision"]) {
@@ -218,6 +220,8 @@ export function createTacticalBarClass(Base) {
       this._panelElement = panel;
       if (panel) root.insertBefore(panel, root.firstChild);
       this._applyLayout(context);
+      // A drawn move belongs to the draft it was planned for.
+      if (!this.ui.preview) this.clearPreview?.();
       this._bindObservers();
       this._bindControls();
       await this._syncDrawer(context);
@@ -257,9 +261,15 @@ export function createTacticalBarClass(Base) {
       bind("focusin", event => event.target.scrollIntoView?.({block: "nearest", inline: "nearest"}));
       for (const details of root.querySelectorAll("details")) {
         if (details.closest(owner) !== root) continue;
-        const key = details.matches("[data-launcher-checklist]") ? "checklistOpen" : "exactOpen";
-        if (key in this.ui) details.open = this.ui[key];
-        this.domScope.on(details, "toggle", () => { this.ui[key] = details.open; });
+        if (details.matches("[data-launcher-checklist]")) {
+          if ("checklistOpen" in this.ui) details.open = this.ui.checklistOpen;
+          this.domScope.on(details, "toggle", () => { this.ui.checklistOpen = details.open; });
+          continue;
+        }
+        // Each tray's exact fields open on their own.
+        const key = details.dataset.exactKey ?? "";
+        details.open = Boolean(this.ui.exactOpen?.[key]);
+        this.domScope.on(details, "toggle", () => { this.ui.exactOpen = {...this.ui.exactOpen, [key]: details.open}; });
       }
       const verbs = root.querySelector("[data-verb-bar]");
       const tabs = root.querySelectorAll('[role="tab"]');
@@ -304,7 +314,7 @@ export function createTacticalBarClass(Base) {
 
     _resetDrafts() {
       for (const key of ["speedDraft", "moveDraft", "launcher", "checklistOpen", "salvo", "collision", "pointPicker", "activeTraySection",
-        "exactOpen", "gateAction"]) delete this.ui[key];
+        "exactOpen", "gateAction", "preview", "fireDraft", "grenadeDraft", "paceDraft", "exitDraft", "rammerConfirmed", "invalidFields", "fieldErrors"]) delete this.ui[key];
       this.ui.salvoComposer = new SalvoComposer();
       this.ui.overrideLedger = new OverrideLedger();
     }
@@ -341,6 +351,7 @@ export function createTacticalBarClass(Base) {
           break;
         case "barCollapseDockPanel":
         case "barCloseTray":
+          this.ui.preview = null;
           this._clearDisclosures();
           this._panel(null);
           this._nextFocus = this._trayOpener ?? "[data-ba-dock-restore]";
@@ -359,6 +370,15 @@ export function createTacticalBarClass(Base) {
           this._clearDisclosures();
           this._nextFocus = '[role="tab"][aria-selected="true"]';
           break;
+        case "barSelectCounter": {
+          const choice = context.row1.counterPicker.options.find(row => row.value === target.value);
+          if (!choice) return;
+          setActingPin(this.ui, choice);
+          const token = globalThis.canvas?.tokens?.placeables?.find(t => t.document?.uuid === choice.tokenUuid);
+          if (token?.isOwner) token.control({releaseOthers: true});
+          this._nextFocus = '[role="tab"][aria-selected="true"]';
+          break;
+        }
         case "barMinimizeCameraDock":
           if (!context.spaceRecovery.canMinimizeCameraDock) return;
           this._nextFocus = "[data-ba-panel-heading]";
@@ -469,7 +489,7 @@ export function createTacticalBarClass(Base) {
       await canvas.tokens.setTargets([token.document.id], {mode: "replace"});
       if (this._renderedEncounterId !== encounterId || input.state?.id !== encounterId) return;
       if (!this.ui.salvoComposer.armedPick || !this.ui.drawerOpen || this._disposed || this._closing) return;
-      const {groupId, pickResult} = this.ui.salvoComposer.resumeFromDrawer({pickedTargetUuid: uuid});
+      const {groupId, pickResult} = this.ui.salvoComposer.resumeFromDrawer({pickedTargetUuid: token.document.uuid});
       if (!pickResult?.ok) return this.announce(pickResult?.reason);
       this._panel("tray", "fire");
       await this.refresh();
@@ -503,6 +523,7 @@ export function createTacticalBarClass(Base) {
 
     _onDisposeLifecycle() {
       if (instance === this) instance = null;
+      this.clearPreview?.();
       const drawer = this.drawer;
       this.drawer = null;
       this._drawerClose = closeDrawerSafely(drawer);

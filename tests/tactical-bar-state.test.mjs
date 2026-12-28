@@ -324,7 +324,7 @@ test("projectOccupantsAndOperator and remoteReceiverControlRefusal strictly sepa
   const alice={id:"d1",uuid:"Actor.d1",name:"Alice",type:"driver",system:{onFoot:false,seatedVehicle:"Actor.sender"}};
   const bob={id:"d2",uuid:"Actor.d2",name:"Bob",type:"driver",system:{onFoot:false,seatedVehicle:"Actor.car"}};
   const sidecarRider={id:"d3",uuid:"Actor.d3",name:"Cara",type:"driver",system:{onFoot:false,seatedVehicle:"Actor.car"}};
-  const onFoot={id:"d4",uuid:"Actor.d4",name:"Dan",type:"driver",system:{onFoot:true,seatedVehicle:""}};
+  const onFoot={id:"d4",uuid:"Actor.d4",name:"Dan",type:"driver",system:{onFoot:true,seatedVehicle:"",pedestrian:{encounter:"e1"}}};
   const otherCar={id:"d5",uuid:"Actor.d5",name:"Eve",type:"driver",system:{onFoot:false,seatedVehicle:"Actor.other"}};
 
   const normalCar={

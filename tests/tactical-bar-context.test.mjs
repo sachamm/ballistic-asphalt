@@ -200,6 +200,12 @@ test("boundary choices are bound to geometry and live defender authority",async(
   assert.equal(c.serializedPayload.sideA,"auto");
   live.geometryRevision="r2";
   assert.equal(bar(await get()).tray.collision.serializedPayload.type,"auto");
+  // Counters have geometry only while they touch.
+  const touching=live.geometry;live.geometry=null;
+  assert.equal((await get()).collision.touching,false);
+  live.geometry={type:"head-on",faceA:"front",faceB:"rear"};
+  assert.deepEqual((await get()).collision.derived,live.geometry);
+  live.geometry=touching;
   live.geometryRevision="r1";
   source.document.testUserPermission=()=>false;
   assert.equal((await get()).collision.boundaryDecision,null);
@@ -301,7 +307,10 @@ test("an explicit station that loses ownership never redirects a jump or attack 
   assert.equal(bar(stale).row2.crewTabs.tabs[0].id,other.id);
   ui.actingCrewId=other.id;
   assert.equal((await get({ui})).jumpInfo.personUuid,other.uuid);
+  // Every assigned driver has onFoot:true until they first leave a vehicle: that alone is not on foot.
   other.system.onFoot=true;
+  assert.equal((await get({ui})).actingCrewId,other.id);
+  other.system.pedestrian={...other.system.pedestrian,encounter:"e"};
   assert.equal((await get({ui})).actingCrewId,null);
 });
 

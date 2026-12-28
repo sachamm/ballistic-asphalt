@@ -11,7 +11,7 @@ import {WEAPON_CONCEALMENT_NOTICE} from "../module/sheets/weapon-concealment.mjs
 import {FACE_STROKES} from "../module/rules/collision-preview.mjs";
 import {counterCorners} from "../module/rules/geometry.mjs";
 import {counterSize,vehicleArc} from "../module/rules/vehicles.mjs";
-import {previewMove,clearPreview,drawVehicleMovePreview,movementPreviewFeedback,phaseKey,encounter} from "../module/services/gameplay.mjs";
+import {previewMove,viewerMovePreview,clearPreview,drawVehicleMovePreview,movementPreviewFeedback,phaseKey,encounter} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,gm,owner,roadDrawing} from "./support/gameplay-fixture.mjs";
 
 // A stand-in for the PIXI calls the overlays make, recording what was drawn.
@@ -374,4 +374,24 @@ test("a range ring that goes all the way round is closed; one across part of the
   const rings=overlay=>{showFiringArcOverlay({ready:true,overlay},{origin:"rings"});const calls=drawn.at(-1).calls,starts=calls.flatMap((call,index)=>call[0]==="moveTo"?[index]:[]);clearFiringArcOverlay({origin:"rings"});
     return overlay.bands.map((band,index)=>{const last=calls[(starts[index+1]??calls.findIndex((call,at)=>at>starts[index]&&call[0]==="lineStyle"))-1];return last[1]===band[0]*100&&last[2]===band[1]*100;});};
   assert.deepEqual(rings(armed({body:"midsize"},{mount:"turret"}).plan().overlay),[true,true,true]);assert.deepEqual(rings(armed({body:"midsize"},{mount:"front"}).plan().overlay),[false,false,false]);
+});
+
+test("the Tactical Bar's preview is planned only from what its user can see, and explains a refusal without naming anyone (#950)",async()=>{
+  const f=await meeting();game.ballisticAsphalt={};
+  const seen=await viewerMovePreview(f.car,f.payload,owner,{origin:"bar"});
+  assert.equal(seen.ok,true);assert.deepEqual(seen.pedestrians,["Walker"]);assert.equal(typeof seen.difficulty,"number");
+  assert.equal(controls.children.length,1);
+  // A hidden vehicle in the path stops the GM's preview; a player's neither stops nor hints at it.
+  const ghost=vehicle("Ghost",driver("Ghost pilot")),shadow=token(ghost,200,400,0);shadow.hidden=true;game.actors.push(ghost);
+  const own=await viewerMovePreview(f.car,f.payload,owner,{origin:"bar"});
+  assert.equal(own.ok,true);
+  // The bar shows these; the plan and its snapshot stay in the client.
+  assert.doesNotMatch(JSON.stringify([own.hazards,own.pedestrians,own.label,own.badge]),/Ghost|Lurker/);
+  const all=await viewerMovePreview(f.car,f.payload,gm,{origin:"bar"});
+  assert.equal(all.ok,false);
+  shadow.hidden=false;
+  const met=await viewerMovePreview(f.car,f.payload,owner,{origin:"bar"});
+  assert.equal(met.ok,false);assert.match(met.publicMessage,/contacts another counter/);assert.doesNotMatch(met.publicMessage,/Ghost/);
+  assert.equal(controls.children.length,0,"a refused preview draws nothing");
+  assert.equal((await viewerMovePreview(f.car,{...f.payload,phase:"old"},owner)).ok,false);
 });

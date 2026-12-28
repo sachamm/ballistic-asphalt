@@ -398,7 +398,7 @@ test("drawer targeting revalidates token visibility and keeps pending salvo grou
   emit(root,target);
   await settle();
   assert.deepEqual(targets,[["a"]]);
-  assert.deepEqual(replacement.groups.map(g=>g.targetUuid),["Actor.primary","Actor.a"]);
+  assert.deepEqual(replacement.groups.map(g=>g.targetUuid),["Actor.primary",live.actor.tokenUuid]);
   assert.equal(app.drawer,null);
   assert.equal(app.ui.activeTraySection,"fire");
 });

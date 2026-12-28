@@ -4,9 +4,13 @@ import {validateCasualtySelection} from "../rules/area-sweeps.mjs";
 import {actionReportView} from "./action-feedback.mjs";
 import {movementInputLimits,movementNumberKeys,movementValueError,movementInputPayload} from "./movement-inputs.mjs";
 import {runViewerSafePreview} from "./preview-core.mjs";
+import {isDeluxeRuleset} from "../rules/ruleset.mjs";
+import {doorSquare} from "../rules/boarding.mjs";
+import {aimPayload,deluxeStep,rammerContact} from "./tactical-bar-inputs.mjs";
 import {sweepCasualtyViews,sweepCasualtyPayload} from "./sweep-casualties.mjs";
+import {straightDistance} from "./tactical-bar-vm.mjs";
 import {
-  CommandGate,OverrideLedger,SalvoComposer,BLANK_ZERO_FIELDS,COMMAND_GATE_TIMEOUT_MS,
+  CommandGate,KeyboardPointPicker,OverrideLedger,SalvoComposer,BLANK_ZERO_FIELDS,COMMAND_GATE_TIMEOUT_MS,
   isPhaseEndBlockingAction,remoteReceiverControlRefusal,serializeCollisionOverridePayload,
   validateNumericField,validatePairedExitSquares
 } from "./tactical-bar-state.mjs";
@@ -40,7 +44,7 @@ function targetAllowed(input,uuid) {
     !t.isPreview&&t.actor?.uuid!==input.actor?.uuid&&input.state.participants.includes(t.actor?.uuid)&&
     (input.user.isGM||t.isVisible===true&&!t.document.hidden&&!t.document.isSecret))??false;
 }
-function movePayload(move,draft,road) {
+function movePayload(move,draft,road,ruleset) {
   if(move.showEvenOut)return {dx:number("dx",move.evenOutX,{integer:true,min:-1,max:1}),dy:number("dy",move.evenOutY,{integer:true,min:-1,max:1})};
   let kind=move.selectedSlot;
   if(kind==="special") {
@@ -48,6 +52,8 @@ function movePayload(move,draft,road) {
     check(["bootlegger","tStop"].includes(kind),"Choose a special maneuver first.");
   }
   if(move.allowsAttachedSkid&&move.skid>0)kind=kind==="swerve"||kind==="controlledSwerve"?"controlledSwerve":"controlledSkid";
+  const deluxe=isDeluxeRuleset(ruleset),step=deluxe?deluxeStep(kind,move):null;
+  if(step)move={...move,[step.key]:step.value};
   const limits=movementInputLimits(kind),values={};
   for(const key of movementNumberKeys(kind)) {
     const value=key==="road"?road:move[key];
@@ -58,6 +64,9 @@ function movePayload(move,draft,road) {
   }
   const payload=movementInputPayload(kind,values);
   if(road===undefined||!movementNumberKeys(kind).includes("road"))delete payload.road;
+  if(step)payload.kind=step.kind;
+  // The attached skid is not a Deluxe maneuver.
+  if(deluxe)delete payload.skid;
   return payload;
 }
 
@@ -112,6 +121,8 @@ function firePayload({ui,input,context},weapon) {
   } else check(targetAllowed(input,payload.targetUuid),missing);
   if(payload.targetType==="tire"&&payload.tire==null)payload.tire=number("tire",draft.tire,{min:1,integer:true})-1;
   if(payload.targetType==="searchlight")payload.searchlight=number("searchlightNumber",draft.searchlightNumber,{min:1,integer:true})-1;
+  if(payload.targetType==="convertible")payload.crewPosition=number("crewPosition",draft.crewPosition,{min:1,integer:true});
+  Object.assign(payload,aimPayload(payload.targetType));
   return payload;
 }
 
@@ -213,13 +224,21 @@ function editField({target,ui,input,context},field) {
     }
   } else if(field==="rammerConfirmed") {
     check(input.user.isGM);ui.rammerConfirmed=target.checked===true;
+    ui.rammerContact=rammerContact(context.tray.collision);
   } else if(["exitSquareX","exitSquareY"].includes(field)) {
     check(!validity?.badInput);
     ui.exitDraft={...ui.exitDraft,[field]:value};
-  } else if(["groundX","groundY","tire","searchlightNumber","targetType","side"].includes(field)) {
-    const next=["targetType","side"].includes(field)?value:numeric(field);
+  } else if(["groundX","groundY","tire","searchlightNumber","crewPosition","targetType","side"].includes(field)) {
+    const next=["targetType","side"].includes(field)?value:numeric(field,["groundX","groundY"].includes(field)?{}:{min:1,integer:true});
     ui.fireDraft={...ui.fireDraft,[field]:next};
     if(field==="targetType"&&ui.salvoComposer&&!ui.salvoComposer.needsAimReview)ui.salvoComposer.setPrimaryAim({targetType:value});
+  } else if(field==="pace") {
+    check(context.tray.onFoot.pace?.paces.some(row=>row.value===value));
+    ui.paceDraft={...ui.paceDraft,pace:value};
+  } else if(field==="runSpeed") {
+    ui.paceDraft={...ui.paceDraft,speed:numeric(field,{min:0})};
+  } else if(["grenadeX","grenadeY"].includes(field)) {
+    ui.grenadeDraft={...ui.grenadeDraft,[field==="grenadeX"?"x":"y"]:numeric(field)};
   } else if(field==="salvoCount") {
     const result=ui.salvoComposer?.setGroupCount(data.groupId,numeric(field,{min:1,max:6,integer:true}));
     check(result?.ok,result?.reason);
@@ -270,6 +289,21 @@ async function salvoAction({action,target,ui,input,context,deps}) {
   return result;
 }
 
+function openPicker({ui,input,context,target}) {
+  const mode=target.dataset.mode,pose=input.targetSnapshot?.pose??input.actingToken?.pose;
+  check(["ground","grenade","jump"].includes(mode)&&visible(input.actingToken,input.user),missing);
+  check(mode!=="ground"||input.actor.type==="vehicle");
+  check(mode!=="grenade"||input.actor.type==="driver");
+  check(mode!=="jump"||context.tray.onFoot.jump.offered);
+  invalidatePreview(ui);
+  if(mode==="jump")ui.pointPicker=new KeyboardPointPicker({mode,side:ui.exitDraft?.side??context.tray.onFoot.jump.side,
+    ...(Number.isFinite(ui.exitDraft?.exitSquareX)?{x:ui.exitDraft.exitSquareX,y:ui.exitDraft.exitSquareY}:{auto:true})});
+  else {
+    const draft=mode==="grenade"?ui.grenadeDraft:{x:ui.fireDraft?.groundX,y:ui.fireDraft?.groundY};
+    ui.pointPicker=new KeyboardPointPicker({mode,x:draft?.x??pose?.x??0,y:draft?.y??pose?.y??0});
+  }
+}
+
 async function pointAction({ui,input,target,action,event,deps}) {
   const picker=ui.pointPicker;
   check(picker);
@@ -279,7 +313,13 @@ async function pointAction({ui,input,target,action,event,deps}) {
     case "barPointSetSide": picker.setSide(data.side);break;
     case "barPointAuto": picker.clearToAuto();break;
     case "barPointSetStep": picker.setStep(Number(data.step));break;
-    case "barPointNudge": picker.nudge(data.direction??event?.key,{shift:event?.shiftKey});break;
+    case "barPointNudge": {
+      // Leaving automatic placement starts beside the chosen door, not at the corner of the map.
+      const vehicle=picker.auto&&input.actingToken,square=vehicle?.pose&&doorSquare(vehicle.pose,picker.side,vehicle.length,vehicle.width);
+      if(square)picker.setPoint(square.x,square.y);
+      else picker.nudge(data.direction??event?.key,{shift:event?.shiftKey});
+      break;
+    }
     case "barPointPreview": {
       check(deps.previewPoint,"Point preview unavailable.");
       const result=await deps.previewPoint(picker.toPayload(),input);
@@ -293,8 +333,9 @@ async function pointAction({ui,input,target,action,event,deps}) {
         ui.fireDraft={...ui.fireDraft,targetType:"ground",groundX:p.x,groundY:p.y};
         if(ui.salvoComposer&&!ui.salvoComposer.needsAimReview)ui.salvoComposer.setPrimaryAim({targetType:"ground",tire:null});
       }
+      else if(p.mode==="grenade")ui.grenadeDraft={x:p.x,y:p.y};
       else ui.pointDraft=p;
-      const prefix={jump:"exitSquare",exit:"exitSquare",ground:"ground"}[p.mode];
+      const prefix={jump:"exitSquare",exit:"exitSquare",ground:"ground",grenade:"grenade"}[p.mode];
       if(prefix)for(const axis of ["X","Y"])ui.invalidFields?.delete(prefix+axis);
       ui.pointPicker=null;break;
     }
@@ -310,7 +351,7 @@ function editMove({ui,context,target,action,input}) {
     const slot=move.slots.find(s=>s.id===data.moveSlot&&s.action===action);
     check(slot?.available,slot?.disabledReason);
     const pivot=input.actor.system.turnState?.heli?.airborne||Math.abs(input.actor.system.speed)===2.5?0:.25;
-    ui.moveDraft={...draft,kind:slot.id,skid:0,distance:slot.id==="pivot"?pivot:slot.id==="straight"?.25:1};
+    ui.moveDraft={...draft,kind:slot.id,skid:0,distance:slot.id==="pivot"?pivot:slot.id==="straight"?straightDistance(input.actor,input.state):1};
     ui.invalidFields?.delete("distance");
     ui.invalidFields?.delete("skid");
   } else if(action==="barSelectSkid") {
@@ -336,8 +377,8 @@ async function preview({ui,input,context,deps},explicit=false) {
   const kind=draft.kind??move.selectedSlot;
   const generation=invalidatePreview(ui);
   if(kind==="special"&&!draft.special&&!explicit)return;
-  const selection={...move,...draft,selectedSlot:kind,showEvenOut:kind==="evenOut",allowsAttachedSkid:["bend","swerve"].includes(kind)};
-  const payload={...movePayload(selection,draft,ui.overrideLedger.getOverride("road")?.usedValue),
+  const selection={...move,...draft,selectedSlot:kind,showEvenOut:kind==="evenOut",allowsAttachedSkid:move.allowsAttachedSkid&&["bend","swerve"].includes(kind)};
+  const payload={...movePayload(selection,draft,ui.overrideLedger.getOverride("road")?.usedValue,input.state.rules?.ruleset),
     phase:phaseKey(input.state),tokenUuid:input.actingToken?.uuid};
   check(visible(input.actingToken,input.user),missing);
   const snapshot=input.previewSnapshot??input.movementSnapshot??await deps.getPreviewSnapshot?.({input,payload});
@@ -346,7 +387,7 @@ async function preview({ui,input,context,deps},explicit=false) {
     check(!explicit,"Movement preview unavailable.");
     return;
   }
-  const result=await plan({snapshot,payload,viewer:input.user,viewerEligibility:input.viewerEligibility,filterOptions:deps.previewFilters});
+  const result=await plan({snapshot,payload,actorUuid:input.actor?.uuid,viewer:input.user,viewerEligibility:input.viewerEligibility,filterOptions:deps.previewFilters});
   if(ui.previewGeneration===generation)ui.preview=result;
   return result;
 }
@@ -385,7 +426,7 @@ async function participantCommand(args) {
       check(move.canCommit&&input.viewerEligibility!=="exploratory"&&!ui.preview?.exploratory);
       const command=move.showEvenOut?"evenOut":"move";
       const ledger=applyScope(ui,input,context,command);
-      return make(command,movePayload(move,ui.moveDraft??{},ledger.getOverride("road")?.usedValue));
+      return make(command,movePayload(move,ui.moveDraft??{},ledger.getOverride("road")?.usedValue,state.rules?.ruleset));
     }
     case "barFireWeapon": {
       const weapon=fire.weapons.find(w=>w.id===data.weaponId);
@@ -399,6 +440,24 @@ async function participantCommand(args) {
       check(!vehicle&&onFoot.compass.some(s=>!s.isCenter&&s.available&&s.dx===dx&&s.dy===dy));
       return make("movePedestrian",{dx,dy});
     }
+    case "barThrowGrenade": {
+      const grenade=onFoot.grenade,item=grenade?.items.find(row=>row.id===data.itemId);
+      check(!vehicle&&item&&grenade.available,grenade?.disabledReason);
+      const ledger=applyScope(ui,input,context,"throwGrenade");
+      check(!ledger.dirtyRevalidationRequired,ledger.notice);
+      const used=field=>ledger.getOverride(field)?.usedValue??0,targetOffset=used("throwOffset");
+      check(ui.grenadeDraft,"Choose where the grenade lands.");
+      return make("throwGrenade",{itemId:item.id,x:number("grenadeX",ui.grenadeDraft.x),y:number("grenadeY",ui.grenadeDraft.y),
+        modifier:used("grenadeModifier"),...(targetOffset?{targetOffset}:{})});
+    }
+    case "barSetPace": {
+      const pace=onFoot.pace;
+      check(!vehicle&&pace);
+      return make("pedestrianPace",{pace:pace.pace,...(pace.pace==="run"?{speed:number("runSpeed",pace.speed)}:{})});
+    }
+    case "barPosture":
+      check(!vehicle&&onFoot.pace);
+      return make(onFoot.pace.prone?"standUp":"dropProne");
     case "barFinishPedestrianMove":
       check(!vehicle&&onFoot.compass.some(s=>s.isCenter&&s.available));
       return make("finishPedestrianMove");
@@ -457,10 +516,10 @@ function bindDrafts({ui,input,context}) {
     ui.contactScope=contact;
   }
   if(ui.actionScope&&ui.actionScope!==scope) {
-    const dirty=ui.speedDraft||ui.moveDraft||ui.fireDraft||ui.exitDraft||ui.pointDraft||ui.pointPicker||
+    const dirty=ui.speedDraft||ui.moveDraft||ui.fireDraft||ui.grenadeDraft||ui.paceDraft||ui.exitDraft||ui.pointDraft||ui.pointPicker||
       ui.autopilotDraft||ui.overrideLedger.hasOverrides||ui.salvo||ui.salvoComposer?.hasEdits||ui.invalidFields?.size;
     invalidatePreview(ui);
-    for(const key of ["speedDraft","moveDraft","fireDraft","exitDraft","pointDraft","pointPicker","salvo","rammerConfirmed","preview","autopilotDraft","invalidFields"])delete ui[key];
+    for(const key of ["speedDraft","moveDraft","fireDraft","grenadeDraft","paceDraft","exitDraft","pointDraft","pointPicker","salvo","rammerConfirmed","preview","autopilotDraft","invalidFields","fieldErrors"])delete ui[key];
     ui.overrideLedger.resetToMap();
     ui.salvoComposer=new SalvoComposer({initialPrimary:{targetUuid:targetSnapshot?.uuid}});
     ui.actionScope=scope;
@@ -535,11 +594,22 @@ async function localAction(args) {
     ui.invalidFields??=new Set();
     try {editField(args,field);ui.invalidFields.delete(fieldKey);}
     catch(error) {
-      if([...movementFields,...BLANK_ZERO_FIELDS,"speed","exitSquareX","exitSquareY","groundX","groundY","tire","searchlightNumber","salvoCount"].includes(field))ui.invalidFields.add(fieldKey);
+      if([...movementFields,...BLANK_ZERO_FIELDS,"speed","exitSquareX","exitSquareY","groundX","groundY","grenadeX","grenadeY","tire","searchlightNumber","crewPosition","salvoCount"].includes(field)) {
+        ui.invalidFields.add(fieldKey);
+        // The refused text stays in its field to be corrected.
+        ui.fieldErrors={...ui.fieldErrors,[fieldKey]:{value:target.value,error:error instanceof Refusal?error.message:"Enter a valid value."}};
+      }
       throw error;
     }
     if(movementFields.includes(field)||field==="road"||field==="special")await preview(args);
   } else if(action.startsWith("barSalvo"))await salvoAction(args);
+  else if(action==="barPointOpen")openPicker(args);
+  else if(action==="barGrenadeAtTarget") {
+    const pose=input.targetSnapshot?.pose;
+    check(actor.type==="driver"&&pose,"Choose one visible scene target.");
+    ui.grenadeDraft={x:Math.round(pose.x*100)/100,y:Math.round(pose.y*100)/100};
+    for(const axis of ["X","Y"])ui.invalidFields?.delete("grenade"+axis);
+  }
   else if(action.startsWith("barPoint"))await pointAction(args);
   else return false;
   return true;
@@ -563,18 +633,19 @@ async function send(args,{command,actorUuid,payload}) {
   check(input.hasActiveGM!==false,"An active GM is required.");
   if(actorUuid) {
     const fields={speed:["speed"],move:movementNumberKeys(payload.kind),jumpFromVehicle:["exitSquareX","exitSquareY"],
-      attack:["modifier"],personalAttack:["personalModifier"]}[command]??[];
+      attack:["modifier"],personalAttack:["personalModifier"],throwGrenade:["grenadeX","grenadeY","grenadeModifier","throwOffset"]}[command]??[];
     if(payload.salvo!=null)for(const group of ui.salvoComposer.groups)fields.push("salvoCount:"+group.groupId);
     if(payload.targetType==="ground")fields.push("groundX","groundY");
     if(payload.targetType==="tire")fields.push("tire");
     if(payload.targetType==="searchlight")fields.push("searchlightNumber");
+    if(payload.targetType==="convertible")fields.push("crewPosition");
     for(const field of fields)check(!ui.invalidFields?.has(field),"Correct "+field+" before submitting.");
     check(!isPhaseEndBlockingAction(input.phaseDebrisStatusValue,command),"Finish phase recovery first.");
     if(input.actingToken?.uuid&&command!=="jumpFromVehicle"&&command!=="selectSweepCasualties")payload.tokenUuid=input.actingToken.uuid;
     applyOverrides(ui,command,payload);
   }
   if(input.state?.active)payload.phase=phaseKey(input.state);
-  const lock=gate.begin({action:command,actorUuid,sourceActorUuid:input.actor?.uuid,authorId:input.user.id,now:input.now??Date.now()});
+  const lock=gate.begin({action:command,actorUuid,sourceActorUuid:input.actor?.uuid,authorId:input.user.id,phase:input.state?.active?phaseKey(input.state):"",now:input.now??Date.now()});
   check(lock.ok,lock.reason);
   const {key,token}=lock;
   const {actionScope,moveDraft,speedDraft,contactScope,previewGeneration}=ui;
@@ -605,15 +676,22 @@ async function send(args,{command,actorUuid,payload}) {
         const sameMove=ui.moveDraft===moveDraft&&ui.previewGeneration===previewGeneration;
         if((!movement||sameMove)&&ledger===ui.overrideLedger&&ledger.scope?.command===command&&JSON.stringify(ledger.snapshot())===submittedOverrides)
           ledger.onSubmissionOutcome({status:"confirmed-create"});
-        if(command==="speed"&&ui.speedDraft===speedDraft)delete ui.speedDraft;
+        const keep=(field,draft)=>{ui.submittedDraft={key,messageId:message.id,scope:actionScope,field,draft};};
+        if(command==="speed"&&speedDraft&&ui.speedDraft===speedDraft) {
+          keep("speedDraft",speedDraft);delete ui.speedDraft;
+        }
         if(movement&&sameMove) {
+          if(moveDraft)keep("moveDraft",moveDraft);
           delete ui.moveDraft;invalidatePreview(ui);
         }
         if(command==="collision"&&contactScope===ui.contactScope)delete ui.rammerConfirmed;
+        if(command==="throwGrenade")delete ui.grenadeDraft;
+        if(command==="pedestrianPace")delete ui.paceDraft;
       }
       if(command==="conformPivot")ui.pivotRequest={messageId:message.id,contact:payload.contact,phase:payload.phase,pivot:payload.pivot};
       if(command==="jumpFromVehicle")ui.jumpRequest={messageId:message.id,actorUuid,vehicleUuid:input.actor.uuid,phase:payload.phase};
     }
+    settleDraft(ui);
     if(query&&!result.terminal)return gate.resolveGmQuery(key,{status:"unsupported"},options);
     return result;
   } catch(error) {
@@ -632,12 +710,23 @@ function reconcile(ui,input,deps) {
   }
   gate.onActiveGmChange({hasActiveGM:input.hasActiveGM!==false});
   gate.evaluateTimeouts({now:input.now??Date.now()});
-  recordPivot(ui);
+  recordPivot(ui);settleDraft(ui);
+}
+
+// A refused move or speed gives back what was entered, so it can be corrected instead of typed again.
+function settleDraft(ui) {
+  const sent=ui.submittedDraft,entry=sent&&ui.commandGate.getEntry(sent.key);
+  if(!sent||entry?.messageId===sent.messageId&&["pending","running"].includes(entry.status))return;
+  if(entry?.messageId===sent.messageId&&["failed","blocked"].includes(entry.status)&&sent.scope===ui.actionScope)ui[sent.field]??=sent.draft;
+  delete ui.submittedDraft;
 }
 
 function recordPivot(ui) {
   const gate=ui.commandGate,pending=ui.pivotRequest;
-  if(pending&&gate.allEntries().some(e=>e.messageId===pending.messageId&&e.status==="complete"))ui.savedPivot=pending;
+  const complete=request=>request&&gate.allEntries().some(e=>e.messageId===request.messageId&&e.status==="complete");
+  if(complete(pending))ui.savedPivot=pending;
+  // Whoever jumped can be sent back to the vehicle they left.
+  if(complete(ui.jumpRequest))ui.returnVehicleUuid=ui.jumpRequest.vehicleUuid;
 }
 
 // Use the app's disposable registry. A pending badge can disable the only
@@ -649,7 +738,7 @@ function bindReports({app,ui,refresh,deps},registries) {
   const gate=ui.commandGate;
   registry.on("updateChatMessage",message=>{
     if(!gate.onChatMessageUpdate(message,{onPartial:deps.onPartial}).length)return;
-    recordPivot(ui);
+    recordPivot(ui);settleDraft(ui);
     registry.schedule(refresh);
   });
   registry.on("deleteChatMessage",message=>{
