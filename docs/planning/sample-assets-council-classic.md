@@ -55,11 +55,86 @@ and the lowest score was 9.937. All rules scores were 10.00.
 
 ### GM notes
 
-The 56 inventory references reserve future vehicle designs. They do not
-establish construction legality, prices or towing capacity. Import these
-drivers without creating vehicles until the corresponding builds are available.
+The driver roster reserves 56 vehicle keys. R2-2A supplies 26 of those designs.
+Keep vehicle creation off when importing a driver whose inventory includes
+a design that has yet to be built.
 
 Etta, Benjie and Nell must equip their carried life jackets before boarding.
 Nell is an untrained swimmer. With her jacket worn, the first drowning check
 falls at one hour. The sheet can still show the unaided swimming warning.
 The campaign history display omits the month labels stored with each note.
+
+## R2-2A · Classic light vehicles · #937
+
+### Council scores
+
+Five Astra High authors built the 26 designs. The independent reviewers
+evaluated the original fleet at `a227d2de`. Rules review confirmed the
+corrections to the Metronome and Scree. Gameplay and technical reviewers
+rechecked the six revised entries at `7a60b223` and carried forward the
+other 20 scores. The weighted mean is 9.97185 and the minimum is 9.943.
+
+| Vehicle key | Rules | Gameplay | Visual and technical | Weighted |
+| --- | ---: | ---: | ---: | ---: |
+| `cv-spool` | 10.00 | 9.91 | 9.94 | 9.955 |
+| `cv-bobbin` | 10.00 | 9.94 | 9.98 | 9.976 |
+| `cv-chime` | 10.00 | 9.94 | 9.94 | 9.964 |
+| `cv-metronome` | 10.00 | 9.94 | 9.87 | 9.943 |
+| `cv-dab` | 10.00 | 9.93 | 9.98 | 9.973 |
+| `cv-glaze` | 10.00 | 9.92 | 9.99 | 9.973 |
+| `cv-proof` | 10.00 | 9.97 | 9.96 | 9.979 |
+| `cv-crumb` | 10.00 | 9.96 | 9.97 | 9.979 |
+| `cv-carat` | 10.00 | 9.96 | 9.90 | 9.958 |
+| `cv-inlay` | 10.00 | 9.95 | 9.98 | 9.979 |
+| `cv-wick` | 10.00 | 9.97 | 9.96 | 9.979 |
+| `cv-mantle` | 10.00 | 9.95 | 9.91 | 9.958 |
+| `cv-slip` | 10.00 | 9.96 | 9.96 | 9.976 |
+| `cv-burr` | 10.00 | 9.93 | 9.92 | 9.955 |
+| `cv-ravel` | 10.00 | 9.98 | 9.98 | 9.988 |
+| `cv-seam` | 10.00 | 9.94 | 9.97 | 9.973 |
+| `cv-enamel` | 10.00 | 9.94 | 9.97 | 9.973 |
+| `cv-frit` | 10.00 | 9.97 | 9.92 | 9.967 |
+| `cv-cleat` | 10.00 | 9.95 | 9.95 | 9.970 |
+| `cv-arc` | 10.00 | 9.96 | 9.99 | 9.985 |
+| `cv-haze` | 10.00 | 9.98 | 9.94 | 9.976 |
+| `cv-gorge` | 10.00 | 9.94 | 9.99 | 9.979 |
+| `cv-scree` | 10.00 | 9.93 | 9.96 | 9.967 |
+| `cv-larch` | 10.00 | 9.95 | 9.95 | 9.970 |
+| `cv-flare` | 10.00 | 9.96 | 9.99 | 9.985 |
+| `cv-umbra` | 10.00 | 9.97 | 9.99 | 9.988 |
+
+The sample suite passed 82 tests. Local Foundry v14.371 validated 26 vehicle
+models and 129 installed items. Mock imports included dealer journals.
+The visual reviewer inspected every 768 by 512 illustration and its credit.
+The Carat's rear gun and the Frit's far-side gun are outside the camera view.
+Live encounter testing and catalog UI discovery remain unverified.
+
+### GM setup
+
+Use Classic 2014 with Compendium, second edition, enabled. The Scree uses a
+long-distance radio, radar and a map table. It needs no Sunday Drivers equipment.
+Its four-wheel extra-heavy camper follows Classic and the system construction
+rules. The later Catalog from Hell six-wheel camper rule is outside this build.
+
+The sample import service takes resolved items, calculated stats and crew.
+Resolve each item with `resolveClassicVehicleItem` so gas tanks include fuel.
+Assign a driver and initialize the vehicle before play. Brochure figures
+include the following extra occupants. Leaving seats empty changes the load.
+
+| Vehicle | Additional occupants |
+| --- | --- |
+| Spool | Two passengers |
+| Metronome, Proof, Mantle, Burr, Cleat | One passenger each |
+| Gorge | One gunner |
+| Scree | One gunner and one passenger |
+| Larch | Three passengers |
+
+For the Metronome's night inspection lap, the driver operates the light
+while the observer calls out hazards. The Gorge and Scree assign the targeting
+computer to the driver. Reassign it between encounters if the gunner needs
+the bonus. It does not improve smoke or chaff deployment.
+
+Allow for propulsion limits when loading. With the listed occupants the
+Spool can move 15 lb more. Before extra freight, the Mantle can tow 1,359 lb
+and the Cleat 3,645 lb. Subtract each pound of extra onboard gear from the
+available towing allowance. Check the hitch and trailer separately.
