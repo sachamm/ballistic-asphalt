@@ -4,14 +4,19 @@ import {isHelicopterBody} from "./helicopters.mjs";
 import {amphibiousHost} from "./amphibious.mjs";
 
 const marine=["torpedoDecoy","bilgePump","depthFinder","lifeRaft","oars","seaAnchor","sonar"];
-const helicopter=["bombBay","bombRack","skidStretcher","winch","vehicularParachute"];
+const deluxeHelicopter=["bombBay","skidStretcher","winch","vehicularParachute"];
+const helicopter=[...deluxeHelicopter,"bombRack"];
 export function craftRefusal(data,design,allowed) {
   const {kind}=data,body=design?.body;
   if(kind==="diverSled")return "Equip the towing sled on a character.";
   const boat=isBoatHull(body),heli=isHelicopterBody(body);
   if(allowed&&kind==="torpedoDecoy"&&!allowed.has("catalog-2039-1989"))return "Enable the 2039 Update for floating decoys.";
-  if(allowed&&!allowed.has("compendium-2e-1990")&&(helicopter.includes(kind)||["amphibiousMod","sam","bomb","clusterBomb"].includes(kind)||data.naval?.type))
-    return "Enable the Compendium for this fitting.";
+  const deluxeAllowed=Boolean(allowed?.has("deluxe-1985"));
+  if(allowed&&!allowed.has("compendium-2e-1990")) {
+    const deluxeOk=deluxeAllowed&&(deluxeHelicopter.includes(kind)||kind==="bomb");
+    if(!deluxeOk&&(helicopter.includes(kind)||["amphibiousMod","sam","bomb","clusterBomb"].includes(kind)||data.naval?.type))
+      return "Enable the Compendium for this fitting.";
+  }
   if(marine.includes(kind)||data.naval?.blueGreen) {
     if(allowed&&!allowed.has("compendium-2e-1990"))return "Enable Compendium boats before fitting marine equipment.";
     if(body&&!boat)return "Fit marine equipment on a boat.";

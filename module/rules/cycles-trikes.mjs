@@ -8,6 +8,8 @@ import {TURRET_FRAMES,SIDECAR_PLATES,elevationCost,isLaserTurret,outwardArc} fro
 import {inArc,targetBearing} from "./geometry.mjs";
 import {grenadeLauncherFeeds, grenadeRoundsCost, grenadeRoundsWeight, isAutoGrenadeLauncher} from "./grenade-launcher.mjs";
 import {restrictedMountRefusal} from "./restricted-mounts.mjs";
+import {CLASSIC_RULESET, isDeluxeRuleset} from "./ruleset.mjs";
+import {deluxeArmorTypeAllowed, deluxeSidecarArmorErrors} from "./deluxe/construction-light.mjs";
 
 // Classic Car Wars (2014) pp. 26-27, 52-54: cycles, sidecars, and trikes.
 export const SIDECAR_FRAMES = {
@@ -34,8 +36,12 @@ export function isCycleBody(body = "") {
 // stop like any reverse travel.
 export const CYCLE_PUSH_SPEED = 2.5;
 export const CYCLE_REVERSE_REFUSAL = "Cycles have no powered reverse; the rider can push a cycle backward only at 2.5 mph.";
-export function cyclePushTarget(target) {
+export function cyclePushTarget(target, {ruleset = CLASSIC_RULESET} = {}) {
   finite(target, "Speed");
+  if (isDeluxeRuleset(ruleset)) {
+    if (target < 0) throw new Error("Cycles have no reverse in Original (Deluxe 1985).");
+    return target;
+  }
   if (target < 0 && target !== -CYCLE_PUSH_SPEED) throw new Error(CYCLE_REVERSE_REFUSAL);
   return target;
 }
@@ -61,8 +67,10 @@ export function sidecarConstruction({
   tireCost = 50,
   tireWeight = 15,
   items = [],
-  passenger = false
+  passenger = false,
+  ruleset = CLASSIC_RULESET
 } = {}) {
+  const deluxe = isDeluxeRuleset(ruleset);
   choice(frame, Object.keys(SIDECAR_FRAMES), "sidecar frame");
   choice(side, ["left", "right"], "sidecar side");
   choice(suspension, Object.keys(SIDECAR_SUSPENSIONS), "sidecar suspension");
@@ -70,12 +78,21 @@ export function sidecarConstruction({
   if (!sidecarAllowedForBody(body)) {
     errors.push("Only medium and heavy cycles can pull a sidecar.");
   }
+  if (deluxe) {
+    errors.push(...deluxeSidecarArmorErrors(armor));
+    if (!deluxeArmorTypeAllowed(armorType)) {
+      errors.push(`Sidecar armor type "${armorType}" is not available in Original (Deluxe 1985).`);
+    }
+  }
   const spec = SIDECAR_FRAMES[frame];
   const susp = SIDECAR_SUSPENSIONS[suspension];
   const [costFactor, weightFactor] = armorFactors;
   const facings = ["front", "rear", "left", "right", "top", "underbody"];
   const armorPoints = facings.reduce((sum, face) => sum + finite(armor[face] ?? 0, "Sidecar armor", {min: 0, integer: true}), 0);
   const metalPoints = facings.reduce((sum, face) => sum + finite(metal[face] ?? 0, "Sidecar metal armor", {min: 0, integer: true}), 0);
+  if (deluxe && metalPoints > 0) {
+    errors.push("Metal armor is not available in Original (Deluxe 1985).");
+  }
 
   let weight = spec.weight + nonnegative(tireWeight, "Sidecar tire weight") + armorPoints * spec.armorWeight * weightFactor + metalPoints * spec.armorWeight * 5 + (passenger ? 150 : 0);
   let cost = elevationCost(spec) + spec.cost * (1 + susp.costFactor) + nonnegative(tireCost, "Sidecar tire cost") + armorPoints * spec.armorCost * costFactor + metalPoints * spec.armorCost * metalFactors(metalFinish)[0];
@@ -245,12 +262,14 @@ export function sidecarPassThrough(die, sidecarSpaces = 2) {
 }
 
 // Classic p. 53: cycle blades (+2 pedestrian ram damage; 50% adjacent pass for 1 per 20 mph + D2 hazard).
-export function cycleBladeOutcome({speed = 0, die = 6, ram = false} = {}) {
+// Deluxe 1985: adjacent pass damage is 1 at <= 20 mph, else Math.ceil(speed / 10) - 1.
+export function cycleBladeOutcome({speed = 0, die = 6, ram = false, ruleset = CLASSIC_RULESET} = {}) {
   nonnegative(speed, "Cycle speed");
   if (ram) return {hit: true, bonusDamage: 2, hazard: 0};
   finite(die, "Cycle blade die", {min: 1, max: 6, integer: true});
   const hit = die <= 3;
-  return {hit, damage: hit ? Math.floor(speed / 20) : 0, hazard: hit ? 2 : 0};
+  const damage = !hit ? 0 : isDeluxeRuleset(ruleset) ? (speed <= 20 ? 1 : Math.ceil(speed / 10) - 1) : Math.floor(speed / 20);
+  return {hit, damage, hazard: hit ? 2 : 0};
 }
 
 // Classic p. 53: detached sidecar turn deceleration (5 mph per turn).

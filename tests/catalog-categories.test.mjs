@@ -15,14 +15,14 @@ test("withdrawn presets return null from classifyCatalogPreset",()=>{
   assert.equal(classifyCatalogPreset({name:"Old item",type:"component",flags:{"ballistic-asphalt":{withdrawn:"no longer offered"}},system:{kind:"rollCage"}}),null);
 });
 
-test("exhaustive 1-to-1 classification over all 544 active INSTALLABLE_PRESETS across 9 Vehicle tabs",()=>{
+test("exhaustive 1-to-1 classification over all 545 active INSTALLABLE_PRESETS across 9 Vehicle tabs",()=>{
   assert.equal(VEHICLE_CATALOG_TABS.length,9);
   assert.equal(VEHICLE_CATALOG_TABS[0].id,"all");
   assert.equal(catalogTabsFor("vehicle"),VEHICLE_CATALOG_TABS);
 
   const validTabIds=new Set(VEHICLE_CATALOG_TABS.slice(1).map(t=>t.id));
   const active=Object.entries(INSTALLABLE_PRESETS).filter(([,p])=>!withdrawalOf(p));
-  assert.equal(active.length,544);
+  assert.equal(active.length,545);
 
   const counts=Object.fromEntries([...validTabIds].map(id=>[id,0]));
   for(const [key,preset] of active) {
@@ -33,7 +33,7 @@ test("exhaustive 1-to-1 classification over all 544 active INSTALLABLE_PRESETS a
     counts[info.tabId]++;
   }
   const total=Object.values(counts).reduce((a,b)=>a+b,0);
-  assert.equal(total,544);
+  assert.equal(total,545);
   for(const [tabId,count] of Object.entries(counts))assert(count>0,`Empty vehicle tab: ${tabId}`);
 
   // Dedicated-command tag on reservePlant & fuelTank in Tab 9.
@@ -47,7 +47,7 @@ test("exhaustive 1-to-1 classification over all 544 active INSTALLABLE_PRESETS a
   // Variant folding groups ammunition and magazine variants cleanly.
   const groups=groupCatalogPresets(active,{targetType:"vehicle"});
   assert(groups.length<active.length,"Variant folding should reduce card count");
-  assert.equal(groups.reduce((sum,g)=>sum+g.entries.length,0),544);
+  assert.equal(groups.reduce((sum,g)=>sum+g.entries.length,0),545);
 });
 
 test("exhaustive 1-to-1 classification over all 137 PERSONAL_PRESETS across 9 Driver tabs",()=>{
