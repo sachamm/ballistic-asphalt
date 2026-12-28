@@ -1,0 +1,382 @@
+{{!-- SPDX-License-Identifier: GPL-3.0-only --}}
+{{!-- Tactical Bar, Inactive GM Encounter Launcher, Contextual Action Tray, and Docked Panel/Drawer Slot (Spec v10.1 §§3.1-3.4, 7.4). --}}
+{{#*inline "barRows"}}
+	{{#if isInactive}}
+		{{#if launcher.visible}}
+			<div class="ba-tactical-row ba-launcher-row" data-tactical-launcher>
+				<span class="ba-launcher-summary" data-launcher-summary>{{launcher.sceneSummary}}</span>
+				{{#if launcher.showViewScene}}<button type="button" class="ba-btn ba-btn--compact" data-action="barViewScene" data-keyboard-focus="true">View scene</button>{{/if}}
+				{{#if launcher.showConflictDiagnostic}}
+					<button type="button" class="ba-btn ba-btn--compact" data-action="barOpenConflictDiagnostic" data-keyboard-focus="true">Inspect occupancy conflict</button>
+					<button type="button" class="ba-btn ba-btn--compact" data-action="barOpenRepairRoster" data-keyboard-focus="true">Repair Roster</button>
+				{{/if}}
+				{{#if launcher.showLegacyReconciliation}}<button type="button" class="ba-btn ba-btn--compact" data-action="barOpenLegacyReconciliation" data-keyboard-focus="true">Legacy reconciliation</button>{{/if}}
+				<details class="ba-launcher-checklist" data-launcher-checklist{{#if launcher.checklistExpanded}} open{{/if}}>
+					<summary data-keyboard-focus="true">Readiness checklist ({{launcher.checklistCount}})</summary>
+					{{#if launcher.hasRefusals}}<ul class="ba-launcher-refusals" data-launcher-refusals>{{#each launcher.refusals}}<li class="ba-tray-warning">{{text}} {{remedy}}</li>{{/each}}</ul>{{/if}}
+					{{#if launcher.hasWarnings}}<ul class="ba-launcher-warnings" data-launcher-warnings>{{#each launcher.warnings}}<li class="ba-tray-note">{{text}}</li>{{/each}}</ul>{{/if}}
+				</details>
+				<button type="button" class="ba-btn" data-action="barStartEncounter" data-keyboard-focus="true"{{#unless launcher.canStart}} disabled title="{{launcher.startDisabledReason}}"{{/unless}}>{{launcher.startLabel}}</button>
+			</div>
+		{{/if}}
+	{{/if}}
+
+	{{#if active}}
+		<div class="ba-tactical-row ba-tactical-row--primary" data-tactical-row="1">
+			<span class="ba-tactical-name" title="{{row1.fullName}}" data-acting-name>{{row1.shortName}}</span>
+			<span class="ba-badge {{row1.gateBadge.badgeClass}}" data-gate-badge data-gate-status="{{row1.gateBadge.status}}">{{row1.gateBadge.clockLabel}} · {{row1.gateBadge.statusLabel}}</span>
+			{{#if row1.gateBadge.hasAvailabilityNotice}}<span class="ba-badge ba-badge--warn" data-gate-availability>{{row1.gateBadge.availabilityNotice}}</span>{{/if}}
+			{{#if row1.gateBadge.showOpenReport}}<button type="button" class="ba-btn ba-btn--compact" data-action="barOpenReport" data-message-id="{{row1.gateBadge.messageId}}" data-keyboard-focus="true">Open report</button>{{/if}}
+			{{#if row1.gateBadge.showUnlock}}<button type="button" class="ba-btn ba-btn--compact" data-action="barUnlockGate" data-gate-key="{{row1.gateBadge.gateKey}}" data-keyboard-focus="true">Check Chat &amp; unlock</button>{{/if}}
+			<button type="button" class="ba-btn ba-btn--compact" data-action="barToggleOrder" data-keyboard-focus="true" aria-expanded="{{#if row1.orderButton.expanded}}true{{else}}false{{/if}}"{{#if row1.orderButton.controlsId}} aria-controls="{{row1.orderButton.controlsId}}"{{/if}} aria-label="{{row1.orderButton.ariaLabel}}">{{row1.orderButton.label}}</button>
+			{{#if row1.showGmTrigger}}<button type="button" class="ba-btn ba-btn--compact" data-action="barToggleGmMenu" aria-controls="{{sheetId}}-gm" data-keyboard-focus="true" aria-expanded="{{#if row1.gmMenuOpen}}true{{else}}false{{/if}}">GM</button>
+			<div id="{{sheetId}}-gm"{{#unless row1.gmMenuOpen}} hidden{{/unless}}><button type="button" class="ba-btn" data-action="barOpenTraySection" data-tray-section="gm-queue" data-keyboard-focus="true">GM Queue</button></div>{{/if}}
+			{{#if row1.showPhasePips}}
+				<div class="ba-phase-pips" data-phase-pips title="{{row1.phasePips.summary}} {{row1.phasePips.caveat}}">
+					{{#each row1.phasePips.pips}}
+						<span class="ba-phase-pip-item" title="{{label}}">
+							<svg class="ba-phase-pip" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle class="ba-phase-pip__ring" cx="8" cy="8" r="6.5"/><circle class="{{dotClass}}" cx="8" cy="8" r="3"/></svg>
+							<span class="ba-sr-only">{{label}}</span>
+						</span>
+					{{/each}}
+					<span class="ba-phase-pips-caption">{{row1.phasePips.caption}} {{row1.phasePips.caveat}}</span>
+				</div>
+			{{/if}}
+			{{#if row1.showWireframe}}<button type="button" class="ba-btn ba-btn--compact" data-action="barOpenWireframe" data-keyboard-focus="true">Wireframe</button>{{/if}}
+			{{#if row1.showStatusChip}}<span class="ba-status-chip ba-tabular" data-status-chip>{{row1.statusChipText}}</span>{{/if}}
+			{{#if row1.showMore}}<button type="button" class="ba-btn ba-btn--compact" data-action="barToggleMore" data-keyboard-focus="true" aria-expanded="{{#if row1.moreOpen}}true{{else}}false{{/if}}">More</button>{{/if}}
+		</div>
+
+		{{#if row1.moreOpen}}
+			<div class="ba-overflow-menu" data-row1-overflow>
+				{{#if row1.foldedPhasePips}}<p class="ba-tray-note">{{row1.phasePips.summary}} {{row1.phasePips.caveat}}</p>{{/if}}
+				{{#if row1.foldedWireframe}}<button type="button" class="ba-btn ba-btn--compact" data-action="barOpenWireframe" data-keyboard-focus="true">Wireframe</button>{{/if}}
+				{{#if row1.foldedStatusChip}}<span class="ba-status-chip ba-tabular">{{row1.statusChipText}}</span>{{/if}}
+			</div>
+		{{/if}}
+
+		{{#if hasGlobalStatusNotice}}<p class="ba-global-notice" data-global-status-notice>{{globalStatusNotice}}</p>{{/if}}
+
+		<div class="ba-tactical-row ba-tactical-row--secondary" data-tactical-row="2">
+			<div class="ba-tablist ba-crew-tabs" role="tablist" aria-label="Crew stations">
+				{{#each row2.crewTabs.visibleTabs}}
+					<button type="button" id="{{tabId}}" role="tab" data-action="barSelectCrew" data-crew-id="{{id}}" data-keyboard-focus="true" aria-selected="{{#if selected}}true{{else}}false{{/if}}" tabindex="{{tabIndex}}">{{name}}{{#if fired}} ({{firedLabel}}){{/if}}</button>
+				{{/each}}
+			</div>
+			{{#if row2.crewTabs.showOverflow}}<button type="button" class="ba-btn ba-btn--compact" data-action="barToggleCrewOverflow" data-keyboard-focus="true" aria-expanded="{{#if row2.crewOverflowOpen}}true{{else}}false{{/if}}">{{row2.crewTabs.overflowLabel}}</button>{{/if}}
+			{{#if operator.showOperatorBanner}}
+				<span class="ba-remote-pill" data-remote-operator-pill>{{operator.operatorBanner}}</span>
+				{{#if operator.showFocusSender}}<button type="button" class="ba-btn ba-btn--compact" data-action="barFocusSender" data-sender-uuid="{{operator.focusSenderTarget}}" data-keyboard-focus="true">Focus sender</button>{{/if}}
+			{{/if}}
+			<div class="ba-verb-bar" data-verb-bar>
+				{{#each row2.verbs}}
+					<button type="button" class="ba-btn ba-btn--compact" data-action="{{action}}" data-verb="{{id}}" data-tray-section="{{traySection}}" data-keyboard-focus="true"{{#if disabled}} disabled title="{{disabledReason}}"{{/if}}>{{label}}</button>
+				{{/each}}
+				{{#if row2.showAllActions}}<button type="button" class="ba-btn ba-btn--compact" data-action="barToggleAllActions" data-keyboard-focus="true" aria-expanded="{{#if row2.allActionsOpen}}true{{else}}false{{/if}}">All actions</button>{{/if}}
+			</div>
+		</div>
+
+		{{#if row2.crewOverflowOpen}}
+			<div class="ba-overflow-menu" data-crew-overflow>
+				{{#each row2.crewTabs.overflowTabs}}<button type="button" class="ba-btn ba-btn--compact" data-action="barSelectCrew" data-crew-id="{{id}}" data-keyboard-focus="true">{{name}}{{#if fired}} ({{firedLabel}}){{/if}}</button>{{/each}}
+			</div>
+		{{/if}}
+
+		{{#if row2.allActionsOpen}}
+			<div class="ba-overflow-menu" data-all-actions-overflow>
+				{{#each row2.overflowVerbs}}<button type="button" class="ba-btn ba-btn--compact" data-action="{{action}}" data-verb="{{id}}" data-tray-section="{{traySection}}" data-keyboard-focus="true"{{#if disabled}} disabled title="{{disabledReason}}"{{/if}}>{{label}}</button>{{/each}}
+			</div>
+		{{/if}}
+	{{/if}}
+{{/inline}}
+<div class="ba-tactical-bar-part{{#if isCompact}} ba-density-compact{{/if}}{{#if isDocked}} is-docked{{else}} is-desktop{{/if}}" data-tactical-bar-mode="{{mode}}" data-tactical-bar-layout="{{#if isDocked}}docked{{else}}desktop{{/if}}">
+	{{#unless hidden}}
+	<div class="ba-dock-panel" data-ba-dock-panel{{#unless showPanelContainer}} hidden{{/unless}}>
+		{{#if isDocked}}
+			<div class="ba-dock-panel-header">
+				<h2 id="{{sheetId}}-panel-heading" class="ba-dock-panel-heading" data-ba-panel-heading tabindex="-1" data-keyboard-focus="true">{{dockPanelHeading}}</h2>
+				<div class="ba-dock-panel-actions">
+					{{#if spaceRecovery.insufficientSpace}}
+						<div class="ba-recovery-bar" data-ba-space-recovery>
+							{{#if spaceRecovery.canMinimizeCameraDock}}<button type="button" class="ba-btn ba-btn--compact" data-action="barMinimizeCameraDock" data-keyboard-focus="true">Minimize camera dock</button>{{/if}}
+							{{#if spaceRecovery.canCollapsePanel}}<button type="button" class="ba-btn ba-btn--compact" data-action="barCollapseDockPanel" data-ba-collapse-panel="true" data-keyboard-focus="true">Collapse panel</button>{{/if}}
+						</div>
+					{{/if}}
+					<button type="button" class="ba-btn ba-btn--compact" data-action="barCollapseDockPanel" data-ba-collapse-panel="true" data-keyboard-focus="true" aria-label="Close Tactical Bar panel">Close</button>
+				</div>
+			</div>
+		{{/if}}
+
+		{{#if showPanelRows}}{{> barRows}}{{/if}}
+
+		{{#if showTraySection}}
+			<section class="ba-tactical-tray" data-tactical-tray aria-label="Tactical actions">
+				<div class="ba-tray-header">
+					<div class="ba-tray-title-group">
+						<h2 id="{{sheetId}}-tray-heading" class="ba-tray-heading">{{tray.heading}}</h2>
+						<span class="ba-badge {{row1.gateBadge.badgeClass}}">{{row1.gateBadge.clockLabel}} · {{row1.gateBadge.statusLabel}}</span>
+					</div>
+					<button type="button" class="ba-btn ba-btn--compact" data-action="barCloseTray" data-keyboard-focus="true" aria-label="Close action tray">Close</button>
+				</div>
+
+				{{#if operator.showOperatorBanner}}
+					<div class="ba-remote-banner" data-remote-operator-banner>
+						<span class="ba-remote-banner__text">{{operator.operatorBanner}}</span>
+						{{#if operator.showFocusSender}}<button type="button" class="ba-btn ba-btn--compact" data-action="barFocusSender" data-sender-uuid="{{operator.focusSenderTarget}}" data-keyboard-focus="true">Focus sender</button>{{/if}}
+					</div>
+				{{/if}}
+
+				{{#if tray.isSpeed}}
+					<div class="ba-tray-section" data-tray-section="speed">
+						<h3 class="ba-tray-subheading">Speed &amp; Braking</h3>
+						<div class="ba-speed-stepper">
+							<span class="ba-tabular" data-speed-current>Current: {{tray.speed.currentSpeed}} mph</span>
+							<span class="ba-tabular" data-speed-draft>Draft: {{tray.speed.targetSpeed}} mph ({{tray.speed.deltaLabel}})</span>
+							<div class="ba-speed-controls">
+								<button type="button" class="ba-btn ba-btn--compact" data-action="barSpeedStep" data-step="-5" data-keyboard-focus="true"{{#unless tray.speed.canDecrement}} disabled{{/unless}}>-5 mph</button>
+								<button type="button" class="ba-btn ba-btn--compact" data-action="barSpeedStep" data-step="-2.5" data-keyboard-focus="true"{{#unless tray.speed.canDecrement}} disabled{{/unless}}>-2.5 mph</button>
+								<button type="button" class="ba-btn ba-btn--compact" data-action="barSpeedStep" data-step="2.5" data-keyboard-focus="true"{{#unless tray.speed.canIncrement}} disabled{{/unless}}>+2.5 mph</button>
+								<button type="button" class="ba-btn ba-btn--compact" data-action="barSpeedStep" data-step="5" data-keyboard-focus="true"{{#unless tray.speed.canIncrement}} disabled{{/unless}}>+5 mph</button>
+								<button type="button" class="ba-btn" data-action="barApplySpeed" data-keyboard-focus="true"{{#unless tray.speed.available}} disabled{{/unless}}>Apply speed</button>
+							</div>
+						</div>
+						{{#unless tray.speed.available}}<p class="ba-tray-reason">{{tray.speed.disabledReason}}</p>{{/unless}}
+						<div class="ba-brake-ladder" data-brake-ladder="{{tray.speed.brakeLadder.family}}">
+							{{#if tray.speed.brakeLadder.note}}<p class="ba-tray-note">{{tray.speed.brakeLadder.note}}</p>{{/if}}
+							{{#if tray.speed.brakeLadder.brakeControlNote}}<p class="ba-tray-note">{{tray.speed.brakeLadder.brakeControlNote}}</p>{{/if}}
+							{{#if tray.speed.brakeLadder.towingWarning}}<p class="ba-tray-warning">{{tray.speed.brakeLadder.towingWarning}}</p>{{/if}}
+							{{#if tray.speed.brakeLadder.hasRows}}
+								<ul class="ba-brake-list">
+									{{#each tray.speed.brakeLadder.rows}}
+										<li class="ba-brake-row ba-tabular"><span>{{label}}</span><span>{{difficulty}}</span><span>{{tireNote}}</span></li>
+									{{/each}}
+								</ul>
+							{{/if}}
+						</div>
+					</div>
+				{{/if}}
+
+				{{#if tray.isMove}}
+					<div class="ba-tray-section" data-tray-section="move">
+						<h3 class="ba-tray-subheading">Move</h3>
+						<div class="ba-move-slots" data-move-slots>
+							{{#each tray.move.slots}}
+								<button type="button" class="ba-btn ba-btn--compact{{#if selected}} is-selected{{/if}}" data-action="{{action}}" data-move-slot="{{id}}" data-keyboard-focus="true" aria-pressed="{{#if selected}}true{{else}}false{{/if}}"{{#if disabled}} disabled title="{{disabledReason}}"{{/if}}>{{label}}</button>
+							{{/each}}
+						</div>
+						{{#if tray.move.allowsAttachedSkid}}
+							<div class="ba-skid-panel" data-attached-skid>
+								<h4 class="ba-tray-minor-heading">Attached controlled skid</h4>
+								<p class="ba-tray-note">{{tray.move.skidNote}}</p>
+								<div class="ba-skid-options">
+									{{#each tray.move.skidOptions}}
+										<button type="button" class="ba-btn ba-btn--compact{{#if selected}} is-selected{{/if}}" data-action="barSelectSkid" data-skid-distance="{{value}}" data-keyboard-focus="true" aria-pressed="{{#if selected}}true{{else}}false{{/if}}">{{label}} ({{difficultyAdd}})</button>
+									{{/each}}
+								</div>
+								<ul class="ba-skid-costs">
+									{{#each tray.move.skidOptions}}<li class="ba-tabular">{{label}}: {{difficultyAdd}} · {{aimSummary}} · {{speedSummary}} · {{tireSummary}}</li>{{/each}}
+								</ul>
+							</div>
+						{{/if}}
+						{{#if tray.move.showEvenOut}}
+							<div class="ba-even-out" data-even-out>
+								<span class="ba-tray-note">Even out (D0): choose -1, 0, or +1 per axis</span>
+								<div class="ba-even-out-controls">
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barEvenOutAxis" data-axis="x" data-delta="-1" data-keyboard-focus="true">X -1</button>
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barEvenOutAxis" data-axis="x" data-delta="0" data-keyboard-focus="true">X 0</button>
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barEvenOutAxis" data-axis="x" data-delta="1" data-keyboard-focus="true">X +1</button>
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barEvenOutAxis" data-axis="y" data-delta="-1" data-keyboard-focus="true">Y -1</button>
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barEvenOutAxis" data-axis="y" data-delta="0" data-keyboard-focus="true">Y 0</button>
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barEvenOutAxis" data-axis="y" data-delta="1" data-keyboard-focus="true">Y +1</button>
+								</div>
+							</div>
+						{{/if}}
+						{{#if tray.move.hasWarnings}}
+							<ul class="ba-tray-warnings" data-move-warnings>
+								{{#each tray.move.warnings}}<li class="ba-tray-warning" data-warning-code="{{code}}">{{message}}</li>{{/each}}
+							</ul>
+						{{/if}}
+						<div class="ba-tray-commit"><button type="button" class="ba-btn" data-action="barCommitMove" data-keyboard-focus="true"{{#unless tray.move.canCommit}} disabled{{/unless}}>Commit move</button></div>
+					</div>
+				{{/if}}
+
+				{{#if tray.isFire}}
+					<div class="ba-tray-section" data-tray-section="fire">
+						<h3 class="ba-tray-subheading">Fire</h3>
+						{{#unless tray.fire.available}}<p class="ba-tray-reason">{{tray.fire.disabledReason}}</p>{{/unless}}
+						{{#if tray.fire.overrides.dirtyRevalidationRequired}}
+							<div class="ba-override-revalidation" data-override-revalidation>
+								<p class="ba-tray-warning">{{tray.fire.overrides.notice}}</p>
+								<div class="ba-override-actions">
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barOverrideApplyMap" data-keyboard-focus="true">Apply new map value</button>
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barOverrideKeep" data-keyboard-focus="true">Keep override</button>
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barOverrideReset" data-keyboard-focus="true">Reset to map</button>
+								</div>
+							</div>
+						{{/if}}
+						{{#if tray.fire.hasWeapons}}
+							<ul class="ba-weapon-list" data-weapon-list>
+								{{#each tray.fire.weapons}}
+									<li class="ba-weapon-card" data-weapon-id="{{id}}">
+										<div class="ba-weapon-card__info">
+											<span class="ba-weapon-card__name">{{name}}</span>
+											<span class="ba-badge ba-badge--info ba-tabular">Ammo {{ammoLabel}}</span>
+											{{#each mapChips}}<span class="ba-map-chip">{{this}}</span>{{/each}}
+										</div>
+										<button type="button" class="ba-btn ba-btn--compact" data-action="barFireWeapon" data-weapon-id="{{id}}" data-keyboard-focus="true"{{#if disabled}} disabled title="{{disabledReason}}"{{/if}}>Fire</button>
+									</li>
+								{{/each}}
+							</ul>
+						{{/if}}
+						{{#if tray.fire.salvo.enabled}}
+							<div class="ba-salvo-composer" data-salvo-composer>
+								<div class="ba-salvo-header">
+									<h4 class="ba-tray-minor-heading">Salvo Composer ({{tray.fire.salvo.totalRockets}}/{{tray.fire.salvo.maxRockets}})</h4>
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barSalvoAddGroup" data-keyboard-focus="true">Add target</button>
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barSalvoArmPick" data-keyboard-focus="true">Pick on map</button>
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barSalvoToggleLaser" data-keyboard-focus="true" aria-pressed="{{#if tray.fire.salvo.laserGuided}}true{{else}}false{{/if}}"{{#unless tray.fire.salvo.laserGuidanceEnabled}} disabled{{/unless}}>Laser guidance</button>
+								</div>
+								{{#if tray.fire.salvo.needsAimReview}}<p class="ba-tray-warning">Review the new primary.</p><button type="button" class="ba-btn" data-action="barSalvoConfirmAim" data-keyboard-focus="true">Confirm body aim and map facing</button>{{/if}}
+								{{#if tray.fire.salvo.errors.length}}<ul class="ba-tray-warnings">{{#each tray.fire.salvo.errors}}<li class="ba-tray-warning">{{this}}</li>{{/each}}</ul>{{/if}}
+								<ul class="ba-salvo-groups">
+									{{#each tray.fire.salvo.groups}}
+										<li class="ba-salvo-group" data-salvo-group="{{groupId}}">
+											<span class="ba-tabular">#{{index}} {{targetUuid}} ({{targetType}} {{side}}) · {{count}} rocket(s) · {{penaltyLabel}}</span>
+											{{#unless isPrimary}}
+												<button type="button" class="ba-btn ba-btn--compact" data-action="barSalvoMoveUp" data-group-id="{{groupId}}" data-keyboard-focus="true"{{#unless canMoveUp}} disabled{{/unless}}>Move up</button>
+												<button type="button" class="ba-btn ba-btn--compact" data-action="barSalvoMoveDown" data-group-id="{{groupId}}" data-keyboard-focus="true"{{#unless canMoveDown}} disabled{{/unless}}>Move down</button>
+												<button type="button" class="ba-btn ba-btn--compact" data-action="barSalvoPromote" data-group-id="{{groupId}}" data-keyboard-focus="true">Set as Primary</button>
+												<button type="button" class="ba-btn ba-btn--compact" data-action="barSalvoRemoveGroup" data-group-id="{{groupId}}" data-keyboard-focus="true">Remove</button>
+											{{/unless}}
+										</li>
+									{{/each}}
+								</ul>
+							</div>
+						{{/if}}
+						<details class="ba-exact-overrides" data-exact-overrides>
+							<summary data-keyboard-focus="true">Exact overrides</summary>
+							<p class="ba-tray-note">Live map defaults stay authoritative unless an authorized situational modifier is entered.</p>
+						</details>
+					</div>
+				{{/if}}
+
+				{{#if tray.isOnFoot}}
+					<div class="ba-tray-section" data-tray-section="on-foot">
+						<h3 class="ba-tray-subheading">On Foot</h3>
+						<p class="ba-tray-note ba-tabular">Remaining: {{tray.onFoot.remainingInches}} of {{tray.onFoot.allowanceInches}} ({{tray.onFoot.speedMph}} mph)</p>
+						<div class="ba-compass" data-pedestrian-compass role="group" aria-label="On foot step compass">
+							{{#each tray.onFoot.compass}}
+								<button type="button" class="ba-btn" data-action="{{action}}" data-dx="{{dx}}" data-dy="{{dy}}" data-keyboard-focus="true" aria-label="{{ariaLabel}}"{{#if disabled}} disabled title="{{disabledReason}}"{{/if}}>{{label}}</button>
+							{{/each}}
+						</div>
+						<div class="ba-on-foot-actions">
+							<button type="button" class="ba-btn ba-btn--compact" data-action="barSelectVerb" data-verb="walkCycle" data-keyboard-focus="true"{{#if tray.onFoot.walkCycle.disabled}} disabled title="{{tray.onFoot.walkCycle.disabledReason}}"{{/if}}>Walk cycle</button>
+							{{#if tray.onFoot.jump.offered}}<button type="button" class="ba-btn ba-btn--compact" data-action="barJumpFromVehicle" data-keyboard-focus="true"{{#if tray.onFoot.jump.disabled}} disabled title="{{tray.onFoot.jump.disabledReason}}"{{/if}}>Jump from vehicle ({{tray.onFoot.jump.side}}, {{tray.onFoot.jump.injuryLabel}})</button>{{/if}}
+							{{#if tray.onFoot.returnToVehicle}}<button type="button" class="ba-btn ba-btn--compact" data-action="barReturnToVehicle" data-vehicle-uuid="{{tray.onFoot.returnToVehicle.uuid}}" data-keyboard-focus="true">{{tray.onFoot.returnToVehicle.label}}</button>{{/if}}
+						</div>
+					</div>
+				{{/if}}
+
+				{{#if tray.isCollision}}
+					<div class="ba-tray-section" data-tray-section="collision" data-collision-stage="{{tray.collision.stage}}">
+						<h3 class="ba-tray-subheading">Collision &amp; Targeting</h3>
+						<p class="ba-tray-note">{{tray.collision.admissionLabel}}</p>
+						{{#if tray.collision.isBoundaryStage}}
+							<div class="ba-collision-boundary" data-collision-boundary>
+								{{#if tray.collision.boundaryDecision}}<p class="ba-tray-note">{{tray.collision.boundaryDecision.attribution}}</p>{{/if}}
+								{{#if tray.collision.isDefender}}<div class="ba-collision-types">
+									{{#each tray.collision.boundaryOptions}}
+										<button type="button" class="ba-btn ba-btn--compact{{#if selected}} is-selected{{/if}}" data-action="barSelectBoundaryType" data-collision-type="{{value}}" data-keyboard-focus="true" aria-pressed="{{#if selected}}true{{else}}false{{/if}}">{{label}}</button>
+									{{/each}}
+								</div>{{/if}}
+							</div>
+						{{/if}}
+						{{#if tray.collision.isGmResolutionStage}}
+							<div class="ba-collision-gm" data-collision-gm>
+								{{#if tray.collision.boundaryDecision}}<p class="ba-tray-note">{{tray.collision.boundaryDecision.attribution}}</p>{{/if}}
+								<button type="button" class="ba-btn" data-action="barResolveCollision" data-keyboard-focus="true"{{#unless tray.collision.canGmResolve}} disabled{{/unless}}>Resolve collision</button>
+							</div>
+						{{/if}}
+						{{#if tray.collision.pendingPush.dueThisPhase}}
+							<div class="ba-collision-push" data-collision-push>
+								<p class="ba-tray-note">{{tray.collision.pendingPush.statusText}}</p>
+								{{#if tray.collision.pendingPush.canChoose}}
+									<div class="ba-push-choices">
+										{{#each tray.collision.pendingPush.options}}
+											<button type="button" class="ba-btn ba-btn--compact{{#if selected}} is-selected{{/if}}" data-action="barSelectPushPivot" data-pivot="{{value}}" data-keyboard-focus="true" aria-pressed="{{#if selected}}true{{else}}false{{/if}}">{{label}}</button>
+										{{/each}}
+									</div>
+								{{/if}}
+							</div>
+						{{/if}}
+						{{#if tray.collision.pointPicker.active}}
+							<div class="ba-point-picker" data-point-picker="{{tray.collision.pointPicker.mode}}">
+								<h4 class="ba-tray-minor-heading">Keyboard Point Picker ({{tray.collision.pointPicker.readout}})</h4>
+								<div class="ba-point-picker-controls">
+									{{#if tray.collision.pointPicker.isExitMode}}
+										<button type="button" class="ba-btn ba-btn--compact" data-action="barPointSetSide" data-side="left" data-keyboard-focus="true">Left side</button>
+										<button type="button" class="ba-btn ba-btn--compact" data-action="barPointSetSide" data-side="right" data-keyboard-focus="true">Right side</button>
+										<button type="button" class="ba-btn ba-btn--compact" data-action="barPointAuto" data-keyboard-focus="true">Auto placement</button>
+									{{/if}}
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barPointSetStep" data-step="0.25" data-keyboard-focus="true">Step 0.25"</button>
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barPointSetStep" data-step="0.5" data-keyboard-focus="true">Step 0.5"</button>
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barPointSetStep" data-step="1" data-keyboard-focus="true">Step 1.0"</button>
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barPointNudge" data-direction="up" data-keyboard-focus="true">Nudge Up</button>
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barPointNudge" data-direction="down" data-keyboard-focus="true">Nudge Down</button>
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barPointNudge" data-direction="left" data-keyboard-focus="true">Nudge Left</button>
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barPointNudge" data-direction="right" data-keyboard-focus="true">Nudge Right</button>
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barPointPreview" data-keyboard-focus="true">Preview</button>
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barPointConfirm" data-keyboard-focus="true">Use this point</button>
+									<button type="button" class="ba-btn ba-btn--compact" data-action="barPointCancel" data-keyboard-focus="true">Cancel</button>
+								</div>
+							</div>
+						{{/if}}
+					</div>
+				{{/if}}
+
+				{{#if tray.isForced}}
+					<div class="ba-tray-section ba-forced-crash" data-tray-section="forced">
+						<h3 class="ba-tray-subheading">{{tray.forced.label}}</h3>
+						<p class="ba-tray-note">{{tray.forced.summary}}</p>
+						<button type="button" class="ba-btn" data-action="barCommitMove" data-keyboard-focus="true"{{#unless tray.forced.canCommit}} disabled{{/unless}}>Resolve forced state</button>
+					</div>
+				{{/if}}
+
+				{{#if tray.isGmQueue}}
+					{{#if tray.gmQueue.visible}}
+						<div class="ba-tray-section" data-tray-section="gm-queue">
+							<h3 class="ba-tray-subheading">GM Resolution Queue</h3>
+							{{#if tray.gmQueue.advanceNotice}}<p class="ba-tray-note" data-gm-advance-notice>{{tray.gmQueue.advanceNotice}}</p>{{/if}}
+							{{#if tray.gmQueue.hasPhase5Warning}}<p class="ba-tray-warning" data-phase5-warning>{{tray.gmQueue.phase5Warning}}</p>{{/if}}
+							{{#if tray.gmQueue.unreadableDetails}}<ul class="ba-tray-warnings" data-manual-verification-checklist>{{#each tray.gmQueue.manualVerificationChecklist}}<li>{{this}}</li>{{/each}}</ul>{{/if}}
+							<div class="ba-gm-queue-actions">
+								{{#if tray.gmQueue.showConfirmPhaseEnd}}<button type="button" class="ba-btn" data-action="barConfirmPhaseEnd" data-keyboard-focus="true">Confirm phase end applied</button>{{/if}}
+								{{#if tray.gmQueue.showDiscardAndRerun}}<button type="button" class="ba-btn" data-action="barDiscardPhaseDebris" data-keyboard-focus="true">Discard and re-run</button>{{/if}}
+								<button type="button" class="ba-btn" data-action="barNextPhase" data-keyboard-focus="true"{{#unless tray.gmQueue.canAdvance}} disabled title="{{tray.gmQueue.advanceBlocker}}"{{/unless}}>Resolve damage &amp; next phase</button>
+								<button type="button" class="ba-btn" data-action="barEndEncounter" data-keyboard-focus="true"{{#unless tray.gmQueue.canEnd}} disabled title="{{tray.gmQueue.endBlocker}}"{{/unless}}>End encounter</button>
+							</div>
+							{{#if tray.gmQueue.pendingSweeps.length}}<ul class="ba-gm-queue-list" data-gm-pending-sweeps>{{#each tray.gmQueue.pendingSweeps}}<li><span>{{label}}</span><button type="button" class="ba-btn ba-btn--compact" data-action="barSelectSweep" data-sweep-id="{{id}}" data-keyboard-focus="true">Select casualties</button></li>{{/each}}</ul>{{/if}}
+							{{#if tray.gmQueue.pendingHits.length}}<ul class="ba-gm-queue-list" data-gm-pending-hits>{{#each tray.gmQueue.pendingHits}}<li><span>{{label}}</span>{{#if key}}<button type="button" class="ba-btn ba-btn--compact" data-action="barDiscardPendingHit" data-hit-key="{{key}}" data-keyboard-focus="true">Discard hit</button>{{/if}}</li>{{/each}}</ul>{{/if}}
+							{{#if tray.gmQueue.reconcileNotes.length}}<ul class="ba-gm-queue-list" data-gm-reconcile-notes>{{#each tray.gmQueue.reconcileNotes}}<li><span>{{label}}</span><button type="button" class="ba-btn ba-btn--compact" data-action="barAcknowledgeReconcile" data-reconcile-id="{{id}}" data-keyboard-focus="true">Acknowledge</button></li>{{/each}}</ul>{{/if}}
+							{{#if tray.gmQueue.hasActiveLegacyConflicts}}<button type="button" class="ba-btn ba-btn--compact" data-action="barOpenLegacyReconciliation" data-keyboard-focus="true">Legacy reconciliation</button>{{/if}}
+						</div>
+					{{/if}}
+				{{/if}}
+			</section>
+		{{/if}}
+
+		<div class="ba-drawer-slot" data-drawer-slot{{#unless isDrawerPanel}} hidden{{/unless}}></div>
+	</div>
+
+	<div class="ba-dock-bar{{#if collapsedDockBar}} is-collapsed{{/if}}" data-ba-dock-bar>
+		{{#if collapsedDockBar}}
+			<button type="button" class="ba-btn ba-dock-restore" data-ba-dock-restore data-action="barToggleDockPanel" data-keyboard-focus="true" aria-expanded="{{#if panelOpen}}true{{else}}false{{/if}}" aria-label="{{dockRestoreAriaLabel}}">{{dockRestoreLabel}}</button>
+		{{/if}}
+
+		{{#if showRestingBarContent}}{{> barRows}}{{/if}}
+	</div>
+
+	{{/unless}}
+	{{#if showHiddenNotice}}<p class="ba-hidden-mover-notice" data-hidden-mover-notice>{{hiddenNotice}}</p>{{/if}}
+	<p class="ba-sr-only" data-sheet-announcer role="status" aria-live="polite" aria-atomic="true"></p>
+</div>

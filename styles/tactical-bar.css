@@ -112,3 +112,79 @@ body.ba-bar-docked [data-ba-dock-panel] .ba-drawer-part { overflow: visible; }
 .ballistic-asphalt .ba-elevation__danger { fill: none; stroke: var(--ba-elevation-danger); stroke-width: 2.5; }
 .ballistic-asphalt .ba-elevation__ok { fill: none; stroke: var(--ba-elevation-ok); stroke-width: 2; }
 .ballistic-asphalt .ba-elevation__label { color: var(--ba-text-primary); font-variant-numeric: tabular-nums; margin: 0.35rem 0 0; }
+/* Tactical Bar view-model, Inactive GM Launcher, Action Tray sections and docked space recovery. */
+body.ba-bar-docked [data-ba-dock-panel][hidden] { display: none; }
+.ballistic-asphalt .ba-tactical-bar-part { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; overflow-wrap: anywhere; }
+.ballistic-asphalt .ba-dock-panel-header,
+.ballistic-asphalt .ba-tray-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--ba-border-subtle); background: var(--ba-surface-raised); }
+.ballistic-asphalt .ba-dock-panel-heading,
+.ballistic-asphalt .ba-tray-heading { margin: 0; font-size: 1rem; color: var(--ba-text-primary); }
+.ballistic-asphalt .ba-dock-panel-actions,
+.ballistic-asphalt .ba-tray-title-group,
+.ballistic-asphalt .ba-recovery-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; min-width: 0; }
+.ballistic-asphalt .ba-dock-restore { width: 100%; min-height: 2.75rem; justify-content: center; font-weight: bold; }
+.ballistic-asphalt .ba-launcher-row,
+.ballistic-asphalt .ba-launcher-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; min-width: 0; }
+.ballistic-asphalt .ba-launcher-panel { display: grid; gap: 0.5rem; padding: 0.5rem; background: var(--ba-surface-base); color: var(--ba-text-primary); }
+.ballistic-asphalt .ba-launcher-summary { flex: 1 1 min(100%, 12rem); min-width: 0; font-weight: bold; color: var(--ba-text-primary); }
+.ballistic-asphalt .ba-launcher-checklist,
+.ballistic-asphalt .ba-exact-overrides { min-width: 0; background: var(--ba-surface-raised); border: 1px solid var(--ba-border-subtle); border-radius: 4px; padding: 0.25rem 0.5rem; }
+.ballistic-asphalt .ba-tactical-bar-part summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; color: var(--ba-text-primary); font-weight: bold; scroll-margin-block: 8px; }
+.ballistic-asphalt .ba-tactical-bar-part summary:focus-visible,
+.ballistic-asphalt .ba-dock-panel-heading:focus-visible { outline: 3px solid var(--ba-border-strong); outline-offset: 3px; }
+.ballistic-asphalt .ba-launcher-refusals,
+.ballistic-asphalt .ba-launcher-warnings,
+.ballistic-asphalt .ba-tray-warnings,
+.ballistic-asphalt .ba-brake-list,
+.ballistic-asphalt .ba-skid-costs,
+.ballistic-asphalt .ba-weapon-list,
+.ballistic-asphalt .ba-salvo-groups,
+.ballistic-asphalt .ba-gm-queue-list { list-style: none; margin: 0.35rem 0 0; padding: 0; display: grid; gap: 0.3rem; }
+.ballistic-asphalt .ba-crew-tabs { margin-bottom: 0; border-bottom: 0; }
+.ballistic-asphalt .ba-verb-bar,
+.ballistic-asphalt .ba-overflow-menu,
+.ballistic-asphalt .ba-speed-controls,
+.ballistic-asphalt .ba-move-slots,
+.ballistic-asphalt .ba-skid-options,
+.ballistic-asphalt .ba-even-out-controls,
+.ballistic-asphalt .ba-override-actions,
+.ballistic-asphalt .ba-salvo-header,
+.ballistic-asphalt .ba-on-foot-actions,
+.ballistic-asphalt .ba-collision-types,
+.ballistic-asphalt .ba-push-choices,
+.ballistic-asphalt .ba-point-picker-controls,
+.ballistic-asphalt .ba-gm-queue-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; min-width: 0; }
+.ballistic-asphalt .ba-overflow-menu { padding: 0.4rem; background: var(--ba-surface-raised); border: 1px solid var(--ba-border-subtle); border-radius: 4px; }
+.ballistic-asphalt .ba-status-chip,
+.ballistic-asphalt .ba-map-chip { display: inline-flex; align-items: center; padding: 0.2rem 0.45rem; border-radius: 4px; background: var(--ba-surface-inset); color: var(--ba-text-primary); border: 1px solid var(--ba-border-subtle); font-size: 0.85rem; }
+.ballistic-asphalt .ba-phase-pips-caption { font-size: 0.8rem; color: var(--ba-text-muted); }
+.ballistic-asphalt .ba-remote-banner,
+.ballistic-asphalt .ba-remote-pill { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; padding: 0.25rem 0.5rem; border-radius: 4px; background: var(--ba-status-info-bg); color: var(--ba-status-info-text); border: 2px dotted var(--ba-status-info-edge); }
+.ballistic-asphalt .ba-hidden-mover-notice,
+.ballistic-asphalt .ba-global-notice { margin: 0; padding: 0.35rem 0.5rem; border-radius: 4px; background: var(--ba-status-warn-bg); color: var(--ba-status-warn-text); border: 2px dashed var(--ba-status-warn-edge); }
+.ballistic-asphalt .ba-tray-section { display: grid; gap: 0.5rem; padding-top: 0.4rem; min-width: 0; }
+.ballistic-asphalt .ba-tray-subheading { margin: 0; font-size: 0.95rem; color: var(--ba-text-primary); }
+.ballistic-asphalt .ba-tray-minor-heading { margin: 0; font-size: 0.9rem; color: var(--ba-text-primary); }
+.ballistic-asphalt .ba-tray-note { margin: 0; color: var(--ba-text-muted); }
+.ballistic-asphalt .ba-tray-reason,
+.ballistic-asphalt .ba-tray-warning { margin: 0; padding: 0.35rem 0.5rem; border-radius: 4px; background: var(--ba-status-warn-bg); color: var(--ba-status-warn-text); border-inline-start: 3px solid var(--ba-status-warn-edge); }
+.ballistic-asphalt .ba-speed-stepper,
+.ballistic-asphalt .ba-brake-ladder,
+.ballistic-asphalt .ba-skid-panel,
+.ballistic-asphalt .ba-even-out,
+.ballistic-asphalt .ba-override-revalidation,
+.ballistic-asphalt .ba-salvo-composer,
+.ballistic-asphalt .ba-collision-boundary,
+.ballistic-asphalt .ba-collision-gm,
+.ballistic-asphalt .ba-collision-push,
+.ballistic-asphalt .ba-point-picker { display: grid; gap: 0.4rem; padding: 0.45rem; background: var(--ba-surface-raised); border: 1px solid var(--ba-border-subtle); border-radius: 4px; min-width: 0; }
+.ballistic-asphalt .ba-brake-row,
+.ballistic-asphalt .ba-weapon-card,
+.ballistic-asphalt .ba-salvo-group,
+.ballistic-asphalt .ba-gm-queue-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem; padding: 0.35rem 0.45rem; background: var(--ba-surface-base); border: 1px solid var(--ba-border-subtle); border-radius: 4px; min-width: 0; }
+.ballistic-asphalt .ba-weapon-card__info { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; min-width: 0; }
+.ballistic-asphalt .ba-weapon-card__name { font-weight: bold; color: var(--ba-text-primary); }
+.ballistic-asphalt .ba-btn.is-selected { background: var(--ba-tab-active-bg); color: var(--ba-tab-active-text); border: 2px solid var(--ba-tab-active-indicator); font-weight: bold; }
+.ballistic-asphalt .ba-drawer-slot { min-width: 0; }
+.ballistic-asphalt .ba-drawer-slot[hidden] { display: none; }
+body.ba-bar-docked [data-ba-dock-bar].is-collapsed { border: 0; padding: 0; height: 2.75rem; }

@@ -66,7 +66,38 @@
   .ballistic-asphalt .ba-tactical-tray,
   .ballistic-asphalt.ba-participant-drawer { background: Canvas; color: CanvasText; border-color: CanvasText; }
   .ballistic-asphalt .ba-drawer-blocker,
-  .ballistic-asphalt .ba-drawer-row { background: Canvas; color: CanvasText; border-color: CanvasText; }
+  .ballistic-asphalt .ba-drawer-row,
+  .ballistic-asphalt .ba-dock-panel-header,
+  .ballistic-asphalt .ba-tray-header,
+  .ballistic-asphalt .ba-launcher-panel,
+  .ballistic-asphalt .ba-launcher-checklist,
+  .ballistic-asphalt .ba-exact-overrides,
+  .ballistic-asphalt .ba-overflow-menu,
+  .ballistic-asphalt .ba-status-chip,
+  .ballistic-asphalt .ba-map-chip,
+  .ballistic-asphalt .ba-speed-stepper,
+  .ballistic-asphalt .ba-brake-ladder,
+  .ballistic-asphalt .ba-skid-panel,
+  .ballistic-asphalt .ba-even-out,
+  .ballistic-asphalt .ba-override-revalidation,
+  .ballistic-asphalt .ba-salvo-composer,
+  .ballistic-asphalt .ba-collision-boundary,
+  .ballistic-asphalt .ba-collision-gm,
+  .ballistic-asphalt .ba-collision-push,
+  .ballistic-asphalt .ba-point-picker,
+  .ballistic-asphalt .ba-brake-row,
+  .ballistic-asphalt .ba-weapon-card,
+  .ballistic-asphalt .ba-salvo-group,
+  .ballistic-asphalt .ba-gm-queue-list li { background: Canvas; color: CanvasText; border-color: CanvasText; }
+  .ballistic-asphalt .ba-remote-banner,
+  .ballistic-asphalt .ba-remote-pill { background: Canvas; color: CanvasText; border: 2px dotted CanvasText; }
+  .ballistic-asphalt .ba-hidden-mover-notice,
+  .ballistic-asphalt .ba-global-notice,
+  .ballistic-asphalt .ba-tray-reason,
+  .ballistic-asphalt .ba-tray-warning { background: Canvas; color: CanvasText; border-color: CanvasText; }
+  .ballistic-asphalt .ba-btn.is-selected { background: SelectedItem; color: SelectedItemText; border-color: Highlight; }
+  .ballistic-asphalt .ba-tactical-bar-part summary:focus-visible,
+  .ballistic-asphalt .ba-dock-panel-heading:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; box-shadow: none; }
   .ballistic-asphalt .ba-elevation-inset,
   .ballistic-asphalt .ba-elevation-svg { background: Canvas; color: CanvasText; border-color: CanvasText; }
   .ballistic-asphalt .ba-elevation__ground { stroke: CanvasText; }
