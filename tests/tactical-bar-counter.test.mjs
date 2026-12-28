@@ -18,7 +18,7 @@ test("a player is offered only counters they own and can see, and a vehicle with
     secret=actor("Secret"),parked=actor("Parked");
   const all=table([car,foe,wreck,seated,walker,secret,parked],[counter(car),counter(foe),counter(wreck),counter(walker),counter(secret,"Secret",{hidden:true})]);
   const labels=user=>actingChoices({...all,user}).map(row=>row.label);
-  assert.deepEqual(labels(player),["Car counter","Walker counter","Secret (no counter in view)","Parked (no counter in view)"]);
+  assert.deepEqual(labels(player),["Car counter","Walker counter","Parked (no counter in view)"]);
   assert.deepEqual(labels(gm),["Car counter","Foe counter","Walker counter","Secret counter","Parked (no counter in view)"]);
   assert.deepEqual(actingChoices({...all,user:player,state:{active:false}}),[]);
   // Counters on another scene are not acted for.
@@ -42,7 +42,7 @@ test("one selected counter is followed, and deselecting keeps it",()=>{
   assert.equal(ui.actingTokenUuid,tokens[1].document.uuid);
 });
 
-test("a player's only counter is chosen for them, a GM's is not, and a lost counter is never swapped for another",()=>{
+test("a player's only counter is chosen for them, a GM's is not, and losing one clears it before the last one left is taken",()=>{
   const a=actor("A"),one=table([a],[counter(a)]),mine={},theirs={};
   followActingCounter(mine,{...one,user:player});
   assert.equal(mine.actingTokenUuid,"Scene.s.Token.A");
@@ -51,6 +51,8 @@ test("a player's only counter is chosen for them, a GM's is not, and a lost coun
   setActingPin(mine,{tokenUuid:"Scene.s.Token.gone"});
   followActingCounter(mine,{...one,user:player});
   assert.equal(mine.actingTokenUuid,undefined);
+  followActingCounter(mine,{...one,user:player});
+  assert.equal(mine.actingTokenUuid,"Scene.s.Token.A");
   setActingPin(mine,{actorUuid:"Actor.A"});
   followActingCounter(mine,{...one,state:{active:false},user:player});
   assert.equal(mine.actingActorUuid,undefined);
