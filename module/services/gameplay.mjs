@@ -1155,9 +1155,10 @@ async function updatePose(token, pose, scale,extra={}) {
   await token.update({...posePatch(token,pose,scale),...extra},{animate: false});
 }
 // The road fields on a scene. With `token`, only those reaching that counter's scene level (#204); `levels` is the field's own, empty for every level.
-function roadZones(scene,scale,state=encounter(),{token}={}) {
+// `sees` (previewSight) leaves out fields one user may not see before sand is laid over the rest.
+function roadZones(scene,scale,state=encounter(),{token,sees=null}={}) {
   const level=token?levelOf(token):undefined;
-  const all=(scene.drawings?.contents??[]).flatMap(drawing=>{
+  const all=(scene.drawings?.contents??[]).filter(drawing=>!sees||sees.field(drawing)).flatMap(drawing=>{
     const raw=drawing.getFlag(ID,"hazard"),data=raw&&hazardState(raw,state),levels=Array.from(drawing.levels??[]);
     return data?[{drawing,data,levels,pose:{x:(drawing.x+drawing.shape.width/2)/scale,y:(drawing.y+drawing.shape.height/2)/scale,rotation:drawing.rotation},length:drawing.shape.height/scale,width:drawing.shape.width/scale}]:[];
   });
@@ -2124,7 +2125,7 @@ function movementSceneInputs(token,geometry,state,sees=null) {
   // Terrain Regions (#13) are admitted as their saved shapes and terrain flags,
   // so a Region edited during preparation refuses the move like a Drawing edit.
   // The scene's unmarked-ground setting (#245) is admitted the same way.
-  return copyMovementData({unmarkedGround:sceneUnmarkedGround(token.parent),atlasAllowed:atlasTerrainAllowed(),zones:roadZones(token.parent,geometry.scale,state,{token}).filter(zone=>!sees||sees.field(zone.drawing)).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind,...(zone.data.dry?{dry:zone.data.dry}:{}),...(layerSpared(zone.data,token.actor?.uuid)?{flush:true}:{})})),terrainRegions:terrainRegionSources(token.parent,token).filter(source=>source.terrain!==undefined&&source.terrain!==null&&(!sees||sees.region(token.parent.regions?.get(source.id)))),obstacles:movementObstacles(token,geometry,state,sees),
+  return copyMovementData({unmarkedGround:sceneUnmarkedGround(token.parent),atlasAllowed:atlasTerrainAllowed(),zones:roadZones(token.parent,geometry.scale,state,{token,sees}).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind,...(zone.data.dry?{dry:zone.data.dry}:{}),...(layerSpared(zone.data,token.actor?.uuid)?{flush:true}:{})})),terrainRegions:terrainRegionSources(token.parent,token).filter(source=>source.terrain!==undefined&&source.terrain!==null&&(!sees||sees.region(token.parent.regions?.get(source.id)))),obstacles:movementObstacles(token,geometry,state,sees),
     // The scene's edges (#37): from where this move goes over one, the vehicle is falling.
     ...(support=>support?{support}:{})(token.actor?.type==="vehicle"?edgeSupport(token.actor,token,geometry.scale):null),...(counterElevation(token)?{elevation:counterElevation(token)}:{}),...(token.actor?.type==="vehicle"?{height:vehicleBodyHeight(token)}:{})});
 }
@@ -2261,7 +2262,7 @@ function fieldsUnderPath(token,path,state,user) {
   if(!path?.length)return [];
   try {
     const {scale,length,width}=tokenPose(token),samples=sampleMovementPath(path).map(pose=>counterCorners(pose,length-1e-6,width-1e-6));
-    return roadZones(token.parent,scale,state,{token}).filter(zone=>(user.isGM||!zone.drawing.hidden)&&samples.some(corners=>overlaps(corners,counterCorners(zone.pose,zone.length,zone.width))))
+    return roadZones(token.parent,scale,state,{token,sees:previewSight(user)}).filter(zone=>samples.some(corners=>overlaps(corners,counterCorners(zone.pose,zone.length,zone.width))))
       .map(zone=>Object.freeze({kind:"field",name:roadNames[zone.data.kind]??"road field",x:zone.pose.x,y:zone.pose.y}));
   } catch(error) {
     // The pins are advisory: a field that cannot be read is still met by the move itself.

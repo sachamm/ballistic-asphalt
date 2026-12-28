@@ -418,3 +418,21 @@ test("a vehicle outside the player's vision neither holds up their preview nor a
   // The move itself still keeps the order.
   await assert.rejects(command("move",car,payload));
 });
+
+test("hidden sand neither trims nor removes a visible field in a player's preview (#950)",async()=>{
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);car.system.speed=10;game.actors.push(pilot,car);
+  const source=token(car,200,500,0);await command("start");game.ballisticAsphalt={};
+  const payload={kind:"straight",distance:1,phase:phaseKey(encounter()),tokenUuid:source.uuid};
+  const oil=result=>({zones:result.snapshot.zones.filter(zone=>zone.kind==="oil"),pins:result.hazards.map(({name})=>name)});
+  const first=await viewerMovePreview(car,payload,owner),at={x:first.pose.x,y:first.pose.y};
+  field("oil",at,false);
+  const before=oil(await viewerMovePreview(car,payload,owner));
+  assert.equal(before.zones.length,1);assert.equal(before.zones[0].dry,undefined);assert.deepEqual(before.pins,["oil"]);
+  for(const offset of [0.25,0]) {
+    field("sand",{x:at.x+offset,y:at.y},true);
+    assert.deepEqual(oil(await viewerMovePreview(car,payload,owner)),before,offset?"partly covered":"wholly covered");
+  }
+  // The GM's preview is planned with it.
+  const all=await viewerMovePreview(car,payload,gm);
+  assert.deepEqual(oil(all).zones,[]);assert.ok(!oil(all).pins.includes("oil"));
+});
