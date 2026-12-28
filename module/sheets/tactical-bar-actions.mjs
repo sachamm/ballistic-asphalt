@@ -213,7 +213,7 @@ function editField({target,ui,input,context},field) {
     const command=collision?"collision":field==="road"?"move":field==="personalModifier"?"personalAttack":
       ["grenadeModifier","throwOffset"].includes(field)?"throwGrenade":"attack";
     const onlyWeapon=context.tray.fire.weapons.length===1?context.tray.fire.weapons[0].id:"";
-    const ledger=applyScope(ui,input,context,command,collision||command==="move"?"":data.weaponId??ui.fireDraft?.weaponId??onlyWeapon);
+    const ledger=applyScope(ui,input,context,command,["collision","move","throwGrenade"].includes(command)?"":data.weaponId??ui.fireDraft?.weaponId??onlyWeapon);
     if(collision) {
       if(value==="auto")ledger.resetToMap(field);
       else ledger.setOverride(field,value,{reason:data.reason});
@@ -650,7 +650,7 @@ async function send(args,{command,actorUuid,payload}) {
   const {key,token}=lock;
   const {actionScope,moveDraft,speedDraft,grenadeDraft,paceDraft,contactScope,previewGeneration}=ui;
   const ledger=ui.overrideLedger;
-  const submittedOverrides=JSON.stringify(ledger.snapshot());
+  const overrides=ledger.snapshot(),submittedOverrides=JSON.stringify(overrides);
   ui.gateAction=command;
   if(args.app?.hookRegistry?.track) {
     const timer=setTimeout(()=>{
@@ -674,9 +674,14 @@ async function send(args,{command,actorUuid,payload}) {
       if(actionScope===ui.actionScope) {
         const movement=command==="move"||command==="evenOut";
         const sameMove=ui.moveDraft===moveDraft&&ui.previewGeneration===previewGeneration;
-        if((!movement||sameMove)&&ledger===ui.overrideLedger&&ledger.scope?.command===command&&JSON.stringify(ledger.snapshot())===submittedOverrides)
+        if((!movement||sameMove)&&ledger===ui.overrideLedger&&ledger.scope?.command===command&&JSON.stringify(ledger.snapshot())===submittedOverrides) {
           ledger.onSubmissionOutcome({status:"confirmed-create"});
-        const keep=(field,draft)=>{ui.submittedDraft={key,messageId:message.id,scope:actionScope,field,draft};};
+          if(overrides.overrides.length)ui.submittedDraft={key,messageId:message.id,scope:actionScope,overrides,ledger,revision:ledger.revision};
+        }
+        const keep=(field,draft)=>{
+          const sent=ui.submittedDraft?.messageId===message.id?ui.submittedDraft:{key,messageId:message.id,scope:actionScope};
+          ui.submittedDraft={...sent,field,draft};
+        };
         if(command==="speed"&&speedDraft&&ui.speedDraft===speedDraft) {
           keep("speedDraft",speedDraft);delete ui.speedDraft;
         }
@@ -721,7 +726,12 @@ function reconcile(ui,input,deps) {
 function settleDraft(ui) {
   const sent=ui.submittedDraft,entry=sent&&ui.commandGate.getEntry(sent.key);
   if(!sent||entry?.messageId===sent.messageId&&["pending","running"].includes(entry.status))return;
-  if(entry?.messageId===sent.messageId&&["failed","blocked"].includes(entry.status)&&sent.scope===ui.actionScope)ui[sent.field]??=sent.draft;
+  if(entry?.messageId===sent.messageId&&["failed","blocked"].includes(entry.status)&&sent.scope===ui.actionScope) {
+    const newer=sent.field&&ui[sent.field]!==undefined;
+    if(sent.field&&!newer)ui[sent.field]=sent.draft;
+    // Its situational modifiers go with it, unless the entry or the modifiers have been changed since.
+    if(!newer&&sent.overrides&&sent.ledger===ui.overrideLedger&&sent.revision===sent.ledger.revision)sent.ledger.restore(sent.overrides);
+  }
   delete ui.submittedDraft;
 }
 

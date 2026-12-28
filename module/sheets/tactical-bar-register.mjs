@@ -65,10 +65,10 @@ export function registerTacticalBar({hooks=globalThis.Hooks,App=TacticalBarApp,c
     return true;
   };
   const toggleBar=()=>tooEarly()?Promise.resolve():(isOpen()?closeBar():openBar()).catch(failed);
-  // Keyboard commands other than the toggle act on an open bar and leave the key to others without one.
+  // Keyboard commands other than the toggle act on an open bar and leave the key to others without one, or while it is hidden.
   const withBar=run=>()=>{
     const bar=current();
-    if(!bar?.rendered)return false;
+    if(!isOpen())return false;
     Promise.resolve(run(bar)).catch(failed);
     return true;
   };

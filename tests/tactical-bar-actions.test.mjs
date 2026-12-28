@@ -708,6 +708,49 @@ test("a refused grenade throw or pace gives back what was entered; an accepted o
   }
 });
 
+test("a refused request gives back its situational modifiers, so a retry is the same request",async()=>{
+  const ready={runViewerSafePreview:()=>({ok:true})};
+  const move=async status=>{
+    const f=fixture({status:"pending"},ready);
+    await f.click("barSelectMoveSlot",{moveSlot:"bend"});await f.change("angle","30");await f.change("road","-2");
+    await f.click("barCommitMove");
+    equal(f.calls[0][2].road,-2);equal(f.ui.overrideLedger.hasOverrides,false);
+    f.messages.get("m1").status=status;
+    return f;
+  };
+  for(const status of ["failed","blocked"]) {
+    const f=await move(status);
+    await f.click("barOpenTraySection",{traySection:"move"});
+    await f.click("barCommitMove");
+    deepEqual(f.calls[1],f.calls[0]);
+  }
+  const done=await move("complete");
+  await done.click("barOpenTraySection",{traySection:"move"});
+  equal(done.ui.overrideLedger.hasOverrides,false);
+  // A modifier changed, cleared or given up for another action since then is not overwritten.
+  for(const [value,expected] of [["1",1],["",undefined]]) {
+    const f=fixture({status:"pending"},ready);
+    await f.click("barSelectMoveSlot",{moveSlot:"bend"});await f.change("angle","30");await f.change("road","-2");await f.click("barCommitMove");
+    await f.change("road",value);
+    f.messages.get("m1").status="failed";
+    await f.click("barOpenTraySection",{traySection:"move"});
+    equal(f.ui.overrideLedger.getOverride("road")?.usedValue,expected);
+  }
+  // So does a grenade's, also when the thrower carries a single weapon.
+  const person={id:"p",uuid:"Actor.p",type:"driver",name:"Pat",footSpeed:0,footAllowance:0,system:{onFoot:true,health:{value:3,max:3},skills:{},pedestrian:{pace:"walk",encounter:"e"}}};
+  const g=fixture({actor:person,items:[{id:"g",name:"Grenade",type:"equipment",system:{kind:"personalGrenade",charges:{value:1}}}],actors:[person],crewActors:[],participants:[person],
+    weapons:[{id:"w",name:"Pistol",ammo:4,maxAmmo:6}],status:"pending",actingToken:{uuid:source,actorType:"driver",actorUuid:person.uuid,pose:{x:1,y:2,rotation:0}}});
+  g.input.state={...g.input.state,participants:[person.uuid]};
+  g.ui.grenadeDraft={x:3,y:4};
+  await g.change("grenadeModifier","-1");await g.change("throwOffset","2");
+  await g.click("barThrowGrenade",{itemId:"g"});
+  deepEqual([g.calls[0][2].modifier,g.calls[0][2].targetOffset],[-1,2]);
+  g.messages.get("m1").status="failed";
+  await g.click("barOpenTraySection",{traySection:"on-foot"});
+  await g.click("barThrowGrenade",{itemId:"g"});
+  deepEqual(g.calls[1],g.calls[0]);
+});
+
 test("a running speed that cannot be read stops the pace command, and a grenade takes the target's square",async()=>{
   const walker={id:"d",uuid:"Actor.d",type:"driver",name:"Walker",runningLimit:12.5,system:{onFoot:true,health:{value:3,max:3},skills:{},pedestrian:{pace:"run",speed:5}}};
   const f=fixture({actor:walker,participants:[walker],crewActors:[],state:{id:"e",phase:1,turn:1,active:true,scene:"s",participants:["Actor.d"],rules:rulesOf("classic-2014")},

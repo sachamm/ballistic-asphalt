@@ -66,6 +66,10 @@ test("the Scene Controls, the settings menu and the keyboard reach the same bar"
   assert.equal(f.api.isOpen(),true);
   f.keys.get("focusTacticalBar").onDown();f.keys.get("toggleParticipantDrawer").onDown();
   assert.deepEqual([f.bar.focused,f.bar.drawers],[1,1]);
+  f.bar.element.hidden=true;
+  for(const key of ["focusTacticalBar","toggleParticipantDrawer"])assert.equal(f.keys.get(key).onDown(),false,"a hidden bar leaves the key to others");
+  assert.deepEqual([f.bar.focused,f.bar.drawers],[1,1]);
+  f.bar.element.hidden=false;
   f.keys.get("toggleTacticalBar").onDown();await settle();
   assert.equal(f.api.isOpen(),false);
 });
