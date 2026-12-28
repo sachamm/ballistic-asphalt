@@ -10,7 +10,7 @@ import { resolveClassicVehicleItem as resolveItem } from "../module/data/samples
 import { divisionForCost } from "../module/data/samples/deluxe/catalog-roster.mjs";
 import { requireAllowedStockDesign } from "../module/data/stock-designs.mjs";
 import { PUBLICATIONS } from "../module/rules/publications.mjs";
-import { aimingBonus } from "../module/rules/equipment.mjs";
+import { aimingBonus, planAimingAssignment } from "../module/rules/equipment.mjs";
 import { barredPassenger } from "../module/rules/substitute-driver.mjs";
 import { construction } from "../module/rules/construction.mjs";
 import { isGasEngine } from "../module/rules/gasoline.mjs";
@@ -107,6 +107,15 @@ test("Pace car and field brochures identify the crew who can use the equipment",
     assert.ok(weapon, key);
     assert.equal(aimingBonus({ items, crew, weapon, personId: "pilot" }), 2, key);
     assert.equal(aimingBonus({ items, crew, weapon, personId: "second" }), 0, key);
+    const aid = items.find(item => item.system.aimingPosition === "driver");
+    aid.id = "targeting";
+    const { update } = planAimingAssignment(items, crew, { itemId: aid.id, person: "second" });
+    for (const [path, value] of Object.entries(update)) aid.system[path.slice("system.".length)] = value;
+    assert.equal(aimingBonus({ items, crew, weapon, personId: "second" }), 2, key);
+    assert.equal(aimingBonus({ items, crew, weapon, personId: "pilot" }), 0, key);
+    const dispenser = items.find(item => item.system.mount === "rear");
+    assert.ok(dispenser, key);
+    assert.equal(aimingBonus({ items, crew, weapon: dispenser, personId: "second" }), 0, key);
   }
 });
 
@@ -120,6 +129,7 @@ test("Classic light designs rebuild at the advertised division with independent 
     const { system } = buildVehicleActorData(v, { items });
     const stats = evaluate(v, system, items);
     assert.ok(stats.valid, v.key + " " + stats.errors.join(", "));
+    if (v.key === "cv-scree") assert.equal(stats.cost, 46740);
     assert.equal(divisionForCost(stats.cost), v.division, v.key + " $" + stats.cost);
     assert.ok(stats.weight <= stats.maxLoad && stats.acceleration > 0 && stats.topSpeed > 0, v.key);
     if (isGasEngine(system.design.plant)) {

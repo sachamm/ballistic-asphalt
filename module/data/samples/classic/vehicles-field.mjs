@@ -66,7 +66,7 @@ export const FIELD = [
       highlights: [
         "Long-range radar, navigation computer and map card",
         "Two-space turret with a 3d6 laser and a separate gunner position in the cabin",
-        "The driver gets the targeting bonus. Reassign the computer to the gunner for turret duty. The ten-shot chaff dispenser gets no bonus.",
+        "The driver gets the targeting bonus. Between encounters, reassign the computer to the gunner for turret duty. The ten-shot chaff dispenser gets no bonus.",
         "Six cargo spaces and 589 lb available with all three people aboard"
       ]
     }
@@ -167,7 +167,7 @@ export const FIELD = [
       highlights: [
         "Turreted medium pulse laser and a ten-shot rear smokescreen",
         "Radar, navigation computer, map card and long-distance radio",
-        "39 points of front armor. For laser duty, switch the targeting computer from driver to gunner. Rear smoke gets no bonus.",
+        "39 points of front armor. Switch the targeting computer from driver to gunner between encounters. Rear smoke gets no bonus.",
         "Active suspension and 1,053 lb of payload with both crew aboard"
       ]
     }

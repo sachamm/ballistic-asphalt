@@ -113,6 +113,8 @@ Live encounter testing and catalog UI discovery remain unverified.
 
 Use Classic 2014 with Compendium, second edition, enabled. The Scree uses a
 long-distance radio, radar and a map table. It needs no Sunday Drivers equipment.
+Its four-wheel extra-heavy camper follows Classic and the system construction
+rules. The later Catalog from Hell six-wheel camper rule is outside this build.
 
 The sample import service takes resolved items, calculated stats and crew.
 Resolve each item with `resolveClassicVehicleItem` so gas tanks include fuel.
