@@ -1,5 +1,9 @@
 # Ballistic Asphalt UI/UX Architecture & Redesign Plan
 
+> **Historical — superseded on 2026-12-27.** The [UI/UX workbench specification (v10.1)](ui-ux-workbench-spec.md)
+> replaces this Phases 0–5 plan as the current design, including Principle 2 and the `Service` tab.
+> The original v5 text follows unchanged, for the work already built from it (#818–#821).
+
 > **Planning status (v5):** Council-authored specification for evolving Ballistic
 > Asphalt's Foundry VTT v14 presentation layer from the single-scroll alpha sheet
 > into a modular, glanceable, WCAG 2.2 AA accessible, 100% rules-faithful
