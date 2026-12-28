@@ -101,7 +101,7 @@ export const SWITCHBANK_LANTERN = [
     scenario: {
       brief: "The winning crew gets first pick of the salvage barges at dawn. Enable Road Atlases. Start two matched cars in the white brackets at 30 mph, West facing east and East facing west. Fire is open from the first phase. Use normal visibility under the deck lights.",
       objectives: [
-        "At turn end the GM awards one bid for holding a gold circle alone. Count car centers inside or on the middle of the gold line. The dots identify the circles and have no point value. To score again, hold a different circle. Passing through between turn ends earns nothing.",
+        "At turn end the GM awards one bid for holding a gold circle alone. Count car centers inside or on the middle of the gold line. The dots identify the circles and have no point value. To score again, hold a different circle from the last one you scored. You can then return to the earlier circle. Passing through between turn ends earns nothing.",
         "After damage each phase, before scoring, eliminate any car that fell in a pit or whose center left the perimeter. An incapacitated driver or damage preventing powered travel also puts a car out. A sole survivor wins immediately. Otherwise the first to four bids wins.",
         "If both reach four together, both go out or turn 12 ends without a winner, compare bids, then distinct circles scored, then remaining front armor points. If still tied, split the haul."
       ],

@@ -80,7 +80,9 @@ export const GLASSHOUSE_RELAY = [
       ],
       tacticalNotes: [
         "The cyan outline marks the ceiling over road, from (1600, 1100) to (2400, 1700) in pixels. Flank through the north or south aisle to fire down the gap between the tanks. Foliage inside the tanks adds no separate terrain.",
-        "Use shootCeiling with a direct-fire vehicle weapon. Aim in tabletop inches, for example (20, 14) for the middle. The 1-inch square gets +5 to hit. A single hit for at least 5 damage queues 1d6 damage to the top armor of each car overlapping that square. Driving through alone does nothing. The trays stay targetable.",
+        "After movement, select the firing car and use this Foundry script macro with an active GM. Replace WEAPON_ID with the installed direct-fire weapon ID. The driver fires at the center by default.",
+        "const api = game.ballisticAsphalt, s = api.encounter(), t = canvas.tokens.controlled[0].document; await api.requestAction('shootCeiling', t.actor.uuid, {tokenUuid: t.uuid, itemId: 'WEAPON_ID', phase: [s.id, s.turn, s.phase].join(':'), x: 20, y: 14});",
+        "Change x and y to target a different tray. Aim in tabletop inches, for example (20, 14) for the middle. The 1-inch square gets +5 to hit. A single hit for at least 5 damage queues 1d6 damage to the top armor of each car overlapping that square. Driving through alone does nothing. The trays stay targetable.",
         "The tanks are 40 DP each. " + repairs + " Adjust the matching native Wall for any breach in the 80 DP gallery wall."
       ]
     }
@@ -97,7 +99,7 @@ export const GLASSHOUSE_RELAY = [
       objectives: [
         "Choose either the north or south ring first. Then take the rival's home ring, the unused north or south ring and finally your own home ring. Each car chooses independently. Ignore out-of-order visits.",
         "The GM logs entries in travel order when a car center crosses into a white ring. Each radius is 220 pixels. Centers from the upper left are West (900, 1600), North (2200, 600), East (3500, 1600) and South (2200, 2600).",
-        "After damage each phase, retire any car unable to drive or whose center left the map. A sole survivor wins before checking finishes. Otherwise the first to complete the circuit wins. For simultaneous finishes, both cars out or time up after turn 24, compare rings taken in order, then remaining front armor, then declare a draw."
+        "After damage each phase, retire any car unable to drive or whose center left the map. A sole survivor wins before checking finishes. Otherwise the first to complete the circuit wins. Finishes in the same phase are simultaneous, regardless of movement order. For simultaneous finishes, both cars out or time up after turn 24, compare rings taken in order, then remaining front armor, then declare a draw."
       ],
       tacticalNotes: [
         "All ground is off-road, including the tire paths and rings. Cut through the four olive patches to screen a turn or stay wide to keep a shot open. Light brush adds no movement cost. Each full inch of it gives direct fire -1 to hit. Working radar or infrared cancels the penalty. Brush still blocks lasers.",

@@ -57,7 +57,7 @@ export const GRAVITY = [{
     objectives: [
       "Run two heats with identical armed cars and matched crews. Start eastbound at 50 mph on the marked centers, in pixels from the upper left. Put the pilot at (850, 1040) and the pursuer at (250, 1160). Swap roles and restore cars, crews and road between heats.",
       "Deliver on the pilot's first eastbound center crossing of the double white line at x 5100, y 1220 to 1700, at 40 mph or less. A faster pass or a pass on the shoulder fails. Alternatively, recover by stopping with the pilot center inside the yellow gravel box (x 4200 to 4800, y 890 to 1070).",
-      "Resolve damage before scoring at phase end. The pilot must still be upright, on the shelf and able to drive, and must remain stopped for recovery. End the heat on delivery, recovery, a missed pass, the pilot's elimination or exit, or completion of turn 14. All other outcomes are failures.",
+      "Resolve damage before scoring at phase end. Eliminate the pilot if the car falls off the shelf, the driver is incapacitated or damage prevents powered travel. The pilot must still be upright, on the shelf and able to drive, and must remain stopped for recovery. End the heat on delivery, recovery, a missed pass, the pilot's elimination or exit, or completion of turn 14. All other outcomes are failures.",
       "Compare each player's heat as pilot. Delivery beats recovery, which beats failure. For equal successes the earlier turn and phase win. For two failures compare the furthest east the pilot center reached on the shelf, capped at x 5100. Break remaining ties by total surviving pilot car exterior armor, then draw."
     ],
     tacticalNotes: [

@@ -101,6 +101,9 @@ test("Relay allows either ring order from each home, with brush screening direct
   const map = byKey["cm-arena-relay"];
   const regions = terrain(map);
   const obstacles = regions.filter(r => r.kind !== "brush");
+  const phases = movementSchedule(30);
+  const timeline = Array.from({length: 24}, (_, turn) =>
+    phases.flatMap((distance, phase) => Array(distance).fill([turn + 1, phase + 1]))).flat();
   for (const start of map.spawns) for (const first of [6, 26]) {
     const home = start.x / 100;
     let car = {x: home, y: 16, rotation: start.rotation};
@@ -118,7 +121,10 @@ test("Relay allows either ring order from each home, with brush screening direct
         assert(++moves <= 66, start.id);
       }
     }
+    assert.equal(moves, 66);
+    assert.deepEqual(timeline[moves - 1], [22, 5]);
   }
+  assert.match(map.scenario.objectives.join(" "), /same phase are simultaneous/);
   const from = {x: 11, y: 11}, to = {x: 18.5, y: 11};
   assert.equal(brushLineEffect(from, to, regions).modifier, -4);
   assert.equal(brushLineEffect(from, to, regions, {radarOrIr: true}).modifier, 0);
