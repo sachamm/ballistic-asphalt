@@ -6,6 +6,8 @@ import {assertCarriedLoadLegal,characterUsesWeightEncumbrance} from "./weight-en
 import {choice} from "../rules/validation.mjs";
 import {representedOnFoot} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {phasesPerTurn} from "../rules/ruleset.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 import {savePerson,tryPerson,itemPatch} from "./person-update.mjs";
 import {beforeOperation,holdOperation} from "./personal-operations.mjs";
 import {gearContextRefusal,backpackPositionRefusal,backpackLoadRefusal,vestPositionRefusal} from "../rules/gear-readiness.mjs";
@@ -88,12 +90,13 @@ export async function movePersonalStorage(actor,payload,state,user,deps) {
     await store();
     return `${actor.name}: ${parts.item.name} ${parts.pack?`stored in ${parts.pack.name}`:"retrieved"}; access die ${seconds}, ${seconds} seconds recorded between encounters.`;
   }
-  const key=`${state.id}:${state.turn}`,at=phaseStamp(state)+seconds*5,before=beforeOperation([actor]);
+  const ruleset=activeRuleset(state),perTurn=phasesPerTurn(ruleset);
+  const key=`${state.id}:${state.turn}`,at=phaseStamp(state)+seconds*perTurn,before=beforeOperation([actor]);
   const operation={kind:"backpackStorage",owner:actor.uuid,encounter:state.id,item:parts.item.id,pack:target,previous:parts.item.system.storedIn??"",pose,at};
   await savePerson(actor,{"system.personalOperation":replace(operation),"system.lastFired":key,"system.pedestrian.pace":"stationary"},
     ()=>actor.system.personalOperation?.kind==="backpackStorage"&&actor.system.personalOperation.item===parts.item.id&&actor.system.personalOperation.at===at&&actor.system.lastFired===key,"the start of the backpack access");
   await holdOperation(before,operation,state);
-  return `${actor.name}: backpack access die ${seconds}; completes in ${seconds*5} phases, retaining the old storage position until then.`;
+  return `${actor.name}: backpack access die ${seconds}; completes in ${seconds*perTurn} phases, retaining the old storage position until then.`;
 }
 export async function finishPersonalStorage(actor,operation,state,{tokenPose}={}) {
   let report,moved=null;

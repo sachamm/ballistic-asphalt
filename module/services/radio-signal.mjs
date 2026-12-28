@@ -16,6 +16,7 @@ import {confirmedWrite} from "./evening-out.mjs";
 import {lowestPoint} from "./climb-height.mjs";
 import {FEET_PER_INCH} from "../rules/jumping.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 export async function radioSignal(person,payload,state,user,deps) {
   requireAllowedSource("Detonator transmitter",RADIO_SOURCE,worldPublications());
@@ -25,9 +26,9 @@ export async function radioSignal(person,payload,state,user,deps) {
   if(!host)throw new Error("Choose a single operator counter.");
   const source=await deps.tokenFor(host,host===person?payload.tokenUuid:null,user),scene=source.parent;
   const {pose}=deps.tokenPose(source);
-  const turn=fireTurnKey(state);
+  const turn=fireTurnKey(state),ruleset=activeRuleset(state);
   const ready=()=>{
-    if(!controlsAvailable(person.system)||person.system.lastFired===turn)throw new Error("The operator needs a firing action.");
+    if(!controlsAvailable(person.system,{ruleset})||person.system.lastFired===turn)throw new Error("The operator needs a firing action.");
     if(!carriedRadio(person.items.contents,"radioSender"))throw new Error("Carry a working detonator transmitter.");
   };
   ready();

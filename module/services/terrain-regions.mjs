@@ -11,6 +11,8 @@ import {edgeClimbs} from "../rules/edges.mjs";
 import {wheelPositions} from "../rules/vehicles.mjs";
 import {readFalling} from "../rules/falls.mjs";
 import {readAirborne} from "../rules/airborne.mjs";
+import {phasesPerTurn} from "../rules/ruleset.mjs";
+import {activeRuleset,worldRuleset} from "./ruleset.mjs";
 import {catalogApex,catalogBase,isCatalogFlight} from "../rules/catalog-airborne.mjs";
 import {vehicleHeightFeet} from "../rules/cloud-lines.mjs";
 import {tumbleOf} from "../rules/vehicle-heights.mjs";
@@ -109,11 +111,11 @@ export function terrainRegionSources(scene,token,reaches=null) {
 // the GM resolves a wall hit on the way down with the same collision controls.
 // A jump or vault rises instead: up to a quarter of its length times the slope of its launch, with the vehicle's
 // own height on top.
-export function collisionRegionSources(scene,token) {
-  const turnState=token?.actor?.system?.turnState??{};
+export function collisionRegionSources(scene,token,state=null) {
+  const turnState=token?.actor?.system?.turnState??{},ruleset=state?activeRuleset(state):worldRuleset();
   let fall=null,flight=null;
-  try{fall=readFalling(turnState.falling);}catch{fall=null;}
-  try{flight=readAirborne(turnState.airborne);}catch{flight=null;}
+  try{fall=readFalling(turnState.falling,{ruleset});}catch{fall=null;}
+  try{flight=readAirborne(turnState.airborne,{ruleset});}catch{flight=null;}
   const vault=turnState.crash?.kind==="vault"&&turnState.crash.started?turnState.crash:null;
   // A Catalog jump (#37) rises to its highest phase and may come down below its takeoff.
   const catalog=isCatalogFlight(flight)?flight:null;
@@ -512,7 +514,7 @@ export async function settleWaterDeceleration(actor,{tokenPose,counter,state}) {
     if(result.loss===0||result.speed===actor.system.speed)return [];
     if(record()!==snapshot)return [`${actor.name}, ${names}: water speed loss not applied; the vehicle changed meanwhile, GM applies it`];
     const before=actor.system.speed,prior=JSON.parse(JSON.stringify(actor.system.turnState??{})),special=prior.special??null,stopped=result.speed===0;
-    const stopStamp=state.turn*5+state.phase-1;
+    const stopStamp=state.turn*phasesPerTurn(activeRuleset(state))+state.phase-1;
     const patch={"system.speed":result.speed,...(stopped?{"system.turnState.stopStamp":stopStamp,"system.turnState.stoppedTurn":false}:{}),...(stopped&&special?{"system.turnState.special":null,"system.turnState.specialAimBlocked":false}:{})};
     try{await actor.update(patch);}
     catch(error){console.warn("ballistic-asphalt | water speed loss write rejected",error);}

@@ -32,9 +32,11 @@ import {cloudSteps} from "../rules/combat.mjs";
 import {inArc} from "../rules/geometry.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {phasesPerTurn} from "../rules/ruleset.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
 import {vehicleFamily,counterDimensions} from "../rules/vehicles.mjs";
 import {choice, finite} from "../rules/validation.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 import {worldPublications} from "./publications.mjs";
 import {chargeCampaign} from "./funds.mjs";
 import {savePerson, tryPerson, itemPatch} from "./person-update.mjs";
@@ -99,9 +101,10 @@ export async function attachRifleGrenade(actor, payload, state, user, deps) {
     throw new Error("Own this character to attach a rifle grenade.");
   }
   requireAllowedPreset(SOURCE_GATE, worldPublications());
+  const ruleset = activeRuleset(state);
   const weapon = actor.items.get(payload.itemId);
   const grenade = actor.items.get(payload.grenadeId);
-  const plan = planRifleGrenadeAttach(weapon, grenade);
+  const plan = planRifleGrenadeAttach(weapon, grenade, {ruleset});
   const addedGe = plan.grenadeData.ge ?? 1;
   if (!state.active) {
     const nextWeaponGe = (weapon.system.ge ?? 0) + addedGe;
@@ -130,7 +133,7 @@ export async function attachRifleGrenade(actor, payload, state, user, deps) {
     return `${actor.name}: attached ${grenade.name} to ${weapon.name}${payload.paid ? ` (+$${RIFLE_GRENADE_SURCHARGE})` : ""}; normal rifle fire is blocked until launched or removed.`;
   }
   const pose = await personalEquipmentContext(actor, payload, state, user, deps, true, true);
-  if (!controlsAvailable(actor.system)) throw new Error("This character cannot act.");
+  if (!controlsAvailable(actor.system, {ruleset})) throw new Error("This character cannot act.");
   const now = phaseStamp(state);
   const op = {
     kind: "rifleGrenadeAttach",
@@ -154,7 +157,7 @@ export async function attachRifleGrenade(actor, payload, state, user, deps) {
     `starting rifle-grenade attachment on ${weapon.name}`
   );
   await holdOperation(before, op, state);
-  return `${actor.name}: attaching ${grenade.name} to ${weapon.name} (completes in 3 seconds / 15 phases).`;
+  return `${actor.name}: attaching ${grenade.name} to ${weapon.name} (completes in 3 seconds / ${plan.phases} phases).`;
 }
 
 // Remove an attached rifle grenade (instant between encounters, or 1 second / 5 phases during encounter).
@@ -162,8 +165,9 @@ export async function removeRifleGrenade(actor, payload, state, user, deps) {
   if (actor?.type !== "driver" || !actor.testUserPermission(user, "OWNER")) {
     throw new Error("Own this character to remove a rifle grenade.");
   }
+  const ruleset = activeRuleset(state);
   const weapon = actor.items.get(payload.itemId);
-  const plan = planRifleGrenadeRemove(weapon);
+  const plan = planRifleGrenadeRemove(weapon, {ruleset});
   if (!state.active) {
     const removed = plan.grenadeData;
     const restoredGe = removed.ge ?? 1;
@@ -193,7 +197,7 @@ export async function removeRifleGrenade(actor, payload, state, user, deps) {
     return `${actor.name}: removed ${removed.name} from ${weapon.name}; normal rifle fire restored.`;
   }
   const pose = await personalEquipmentContext(actor, payload, state, user, deps, true, true);
-  if (!controlsAvailable(actor.system)) throw new Error("This character cannot act.");
+  if (!controlsAvailable(actor.system, {ruleset})) throw new Error("This character cannot act.");
   const now = phaseStamp(state);
   const op = {
     kind: "rifleGrenadeRemove",
@@ -216,7 +220,7 @@ export async function removeRifleGrenade(actor, payload, state, user, deps) {
     `starting rifle-grenade removal from ${weapon.name}`
   );
   await holdOperation(before, op, state);
-  return `${actor.name}: removing ${plan.grenadeData.name} from ${weapon.name} (completes in 1 second / 5 phases).`;
+  return `${actor.name}: removing ${plan.grenadeData.name} from ${weapon.name} (completes in 1 second / ${plan.phases} phases).`;
 }
 
 async function restoreRemovedGrenade(actor, grenadeData) {
@@ -333,7 +337,8 @@ export async function fireRifleGrenade(actor, payload, state, user, deps) {
   if (!state.active || payload.phase !== `${state.id}:${state.turn}:${state.phase}`) {
     throw new Error("Use the current encounter phase.");
   }
-  if (!controlsAvailable(actor.system)) throw new Error("This character cannot operate weapon controls.");
+  const ruleset = activeRuleset(state);
+  if (!controlsAvailable(actor.system, {ruleset})) throw new Error("This character cannot operate weapon controls.");
   if (actor.system.personalOperation?.encounter || actor.system.boarding?.encounter) {
     throw new Error("Finish the pending action before launching a rifle grenade.");
   }
@@ -414,15 +419,16 @@ export async function fireRifleGrenade(actor, payload, state, user, deps) {
     + (foot ? riotShieldFirePenalty(actor, {onFoot: true}) : 0);
   const shot = planRifleGrenadeShot(weapon, {
     origin, target, climbed,
-    skill: personalGunnery(actor.system),
-    visibility: sightPenalty(actor.system, lit.blinded) + lit.night + vision.paint - cloudSteps(crossed),
+    skill: personalGunnery(actor.system, {ruleset}),
+    visibility: sightPenalty(actor.system, lit.blinded, {ruleset}) + lit.night + vision.paint - cloudSteps(crossed),
     other: otherMod,
     delay: payload.delay,
     fuse: payload.fuse,
-    aboard
+    aboard,
+    ruleset
   });
 
-  const schedule = grenadeSchedule(state, {delay: shot.delay, fuse: shot.fuse, placed: false});
+  const schedule = grenadeSchedule(state, {delay: shot.delay, fuse: shot.fuse, placed: false, ruleset});
   const grenade = {
     id: `${state.id}:${weapon.uuid}:rg:${state.turn}:${state.phase}`,
     actor: actor.uuid,
@@ -497,6 +503,7 @@ export async function applyNeedleHit(person, hit, state) {
 export async function advanceNeedleDrugs(state, {roll}) {
   const reports = [];
   if (!state?.active) return reports;
+  const ruleset = activeRuleset(state), perTurn = phasesPerTurn(ruleset);
   const visited = new Set();
   for (const uuid of [...(state.participants ?? [])]) {
     const actor = await fromUuid(uuid);
@@ -516,7 +523,7 @@ export async function advanceNeedleDrugs(state, {roll}) {
       }
       const needsSleepRoll = aff.drug === "soporific" && Math.max(0, (aff.remaining ?? 0) - 1) <= 0;
       const sleepDie = needsSleepRoll ? (await roll("1d6")).total : 3;
-      const step = advanceNeedleDrug(aff, {health: person.system.health?.value ?? 3, sleepDie});
+      const step = advanceNeedleDrug(aff, {health: person.system.health?.value ?? 3, sleepDie, ruleset});
       const nextAffliction = {...step.affliction, lastTurn: state.turn};
       const patch = {"system.needleDrug": replace(nextAffliction)};
       if (step.outcome === "dead") {
@@ -557,7 +564,7 @@ export async function advanceNeedleDrugs(state, {roll}) {
       const checkRoll = await roll("2d6");
       const check = needleActCheck({dice: checkRoll.total, drug: aff.drug});
       if (!check.canAct) {
-        const eff = afflictionUpdate(person, effectDurations({stunned: 5}), {cause: `${aff.drug} needle act check failed (${check.total} vs 7)`});
+        const eff = afflictionUpdate(person, effectDurations({stunned: perTurn}), {cause: `${aff.drug} needle act check failed (${check.total} vs 7)`});
         Object.assign(patch, eff.update);
       }
       await savePerson(person, patch, () => person.system.needleDrug?.lastTurn === state.turn, `${person.name}'s needle progression`);

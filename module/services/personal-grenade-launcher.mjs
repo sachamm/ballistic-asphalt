@@ -27,7 +27,9 @@ import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 import {privateFailure,failureText} from "./gm-notice.mjs";
 import {levelRecord} from "./grenades.mjs";
 import {tripodGunnery,tripodLauncherItem,tripodLauncherMagazineItem,tripodLauncherMagazineLoad} from "../rules/personal-tripods.mjs";
+import {phasesPerTurn} from "../rules/ruleset.mjs";
 import {checkReach} from "./personal-tripods.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 // Key-order-independent fingerprint of a document's system data without the fields a step
 // writes, so any other edit made while a command runs (range, to-hit, storage, durability,
@@ -261,11 +263,13 @@ async function fireLauncher(actor,payload,state,user,deps) {
     // Issue #229: launched from a pedestrian's 5 ft, or half a vehicle's height (#37), traced in 3D to the target square.
     const lineArgs={scene,scale:pose.scale,roadZones:deps.roadZones,state:current,token,origin,target,climbed:climbedFeet(token),height:firingHeight({pedestrian:!seat,vehicle:carrier,mount:roof==="sunroof"?"sunroof":""})};
     const crossed=groundTargetCloudDistance(lineArgs),hotCrossed=groundTargetHotSmokeDistance(lineArgs);
+    const ruleset=activeRuleset(current);
     const vision=personalVision(actor,{night:current.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=grenadeSearchlight(current,{scene,point:target,night:vision.night,...(carrier?{firerVehicleUuid:carrier.uuid}:{}),tokenPose:deps.tokenPose,firer:actor});
-    return {...planPersonalLauncherShot(planned,{origin,target,climbed:climbedFeet(token),skill:tripod?tripodGunnery(actor.system):personalGunnery(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+laserScopeModifier(item)+(!tripod&&!seat?riotShieldFirePenalty(actor,{onFoot:true}):0),delay:payload.delay??1,fuse:payload.fuse,aboard:fromVehicle}),lit};
+    return {...planPersonalLauncherShot(planned,{origin,target,climbed:climbedFeet(token),skill:tripod?tripodGunnery(actor.system):personalGunnery(actor.system,{ruleset}),visibility:sightPenalty(actor.system,lit.blinded,{ruleset})+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+laserScopeModifier(item)+(!tripod&&!seat?riotShieldFirePenalty(actor,{onFoot:true}):0),delay:payload.delay??1,fuse:payload.fuse,aboard:fromVehicle}),lit};
   };
+  const ruleset=activeRuleset(state),perTurn=phasesPerTurn(ruleset);
   const shot=aim(state),landing=plan=>stable({round:plan.round,fuse:plan.fuse,delay:plan.delay,required:plan.required,modifiers:plan.modifiers});
-  const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,...(carrier?{vehicle:carrier.uuid}:{}),...(tripod?{tripod:true}:{}),scene:scene.id,...levelRecord(token),type:shot.round,required:shot.required,fuse:shot.fuse,origin,target,placed:false,modifiers:shot.modifiers,...grenadeSchedule(state,{delay:shot.delay,fuse:shot.fuse,placed:false}),status:"flying"};
+  const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,...(carrier?{vehicle:carrier.uuid}:{}),...(tripod?{tripod:true}:{}),scene:scene.id,...levelRecord(token),type:shot.round,required:shot.required,fuse:shot.fuse,origin,target,placed:false,modifiers:shot.modifiers,...grenadeSchedule(state,{delay:shot.delay,fuse:shot.fuse,placed:false,ruleset}),status:"flying"};
   const recorded=current=>(current?.grenades??[]).some(entry=>entry.id===grenade.id);
   if(recorded(state))throw new Error("This launcher already has a grenade recorded this phase.");
   // A firing action spent meanwhile must refuse the shot, never look like a no-op write.
@@ -309,5 +313,5 @@ async function fireLauncher(actor,payload,state,user,deps) {
   // other failure's text goes to the GM's notice (issue #190).
   if(!saved)await recover(saveError?.code==="encounter-conflict"?saveError:saveError&&saveError.code!=="encounter-unconfirmed"?privateFailure(saveError,"The launched grenade's encounter save failed"):new Error("The launched grenade was not confirmed saved in the encounter."),steps);
   if(!recorded(state))state.grenades=[...(state.grenades??[]),grenade];
-  return `${actor.name}, ${item.name}: launched ${shot.round} grenade${carrier?` from ${carrier.name}${shot.modifiers.vehicle?` (moving vehicle ${shot.modifiers.vehicle})`:""}`:""}${grenadeLightNote(shot.lit)} (to hit ${shot.required}, landing roll in five phases; ${shot.fuse==="impact"?"impact fuse":`${shot.delay}-second timer`}).`;
+  return `${actor.name}, ${item.name}: launched ${shot.round} grenade${carrier?` from ${carrier.name}${shot.modifiers.vehicle?` (moving vehicle ${shot.modifiers.vehicle})`:""}`:""}${grenadeLightNote(shot.lit)} (to hit ${shot.required}, landing roll in ${perTurn===5?"five":perTurn} phases; ${shot.fuse==="impact"?"impact fuse":`${shot.delay}-second timer`}).`;
 }

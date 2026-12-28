@@ -15,9 +15,10 @@ import {savePerson,tryPerson} from "./person-update.mjs";
 import {beforeOperation,holdOperation} from "./personal-operations.mjs";
 import {countersOn,encounterCounters} from "./encounter-scene.mjs";
 import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
-function available(person,state) {
-  if(person?.type!=="driver"||!controlsAvailable(person.system))throw new Error("Choose a conscious character.");
+function available(person,state,ruleset=activeRuleset(state)) {
+  if(person?.type!=="driver"||!controlsAvailable(person.system,{ruleset}))throw new Error("Choose a conscious character.");
   const ped=person.system.pedestrian??{};
   if(person.system.personalOperation?.encounter||person.system.boarding?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state))throw new Error("Finish the pending action, standing or rest before reloading.");
   if(person.system.lastFired===personalTurnKey(state))throw new Error("This character has already used this turn's firing action.");
@@ -52,7 +53,8 @@ function reloadParts(person,operation) {
 export async function beginPersonalReload(person,payload,state,user,{assertMovementComplete,tokenPose}) {
   if(!person?.testUserPermission(user,"OWNER"))throw new Error("Own this character to reload.");
   if(!state.active||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
-  available(person,state);occupiedVehicle(person,state);
+  const ruleset=activeRuleset(state);
+  available(person,state,ruleset);occupiedVehicle(person,state);
   const {weapon,spec}=reloadParts(person,{weapon:payload.itemId,clip:payload.clipId});
   const foot=representedOnFoot(person.system,state.participants.includes(person.uuid));
   if(spec.requiresDeployed) {
@@ -69,10 +71,10 @@ export async function beginPersonalReload(person,payload,state,user,{assertMovem
   if(payload.person) {
     if(!spec.helperAllowed)throw new Error("A helper shortens only the bazooka reload (or the anti-vehicle crossbow reload).");
     helper=game.actors.get(payload.person);if(helper?.id===person.id||!helper?.testUserPermission(user,"OWNER"))throw new Error("Choose another owned helper.");
-    available(helper,state);if(!canHelp(person,helper,state,tokenPose))throw new Error("The helper must be adjacent or seated in the same vehicle.");
+    available(helper,state,ruleset);if(!canHelp(person,helper,state,tokenPose))throw new Error("The helper must be adjacent or seated in the same vehicle.");
   }
   await assertMovementComplete(state);
-  const phases=singleShotReloadSpec(weapon.system.personalProfile,{helper:Boolean(helper)}).phases;
+  const phases=singleShotReloadSpec(weapon.system.personalProfile,{helper:Boolean(helper),ruleset}).phases;
   const operation={encounter:state.id,owner:person.uuid,weapon:weapon.id,clip:payload.clipId,helper:helper?.uuid??"",at:phaseStamp(state)+phases};
   // The reloader and a helper are two characters, so two updates, each read back (#35): the reloader first, and if the helper's part
   // cannot be saved the reloader's is taken back, so the reload either starts for both or for neither.
@@ -94,12 +96,12 @@ export async function beginPersonalReload(person,payload,state,user,{assertMovem
 }
 // The due reload the GM's record gives, whatever the characters' own copies say (personal-operations.mjs).
 export async function finishPersonalReload(person,operation,state,{tokenPose}={}) {
-  const helper=operation.helper?await fromUuid(operation.helper):null;
+  const helper=operation.helper?await fromUuid(operation.helper):null,ruleset=activeRuleset(state);
   let report,kept="";
   const clear=actor=>tryPerson(actor,{"system.personalOperation":replace({})},()=>!actor.system.personalOperation?.encounter&&!actor.system.personalOperation?.owner);
   try {
 
-    if(!controlsAvailable(person.system)||helper&&!controlsAvailable(helper.system))throw new Error("a reloader is incapacitated");
+    if(!controlsAvailable(person.system,{ruleset})||helper&&!controlsAvailable(helper.system,{ruleset}))throw new Error("a reloader is incapacitated");
     if(operation.helper&&!helper||helper&&!canHelp(person,helper,state,tokenPose))throw new Error("the helper is no longer available");
     const {weapon,clip,expected,spec}=reloadParts(person,operation),shell=spec.singleShot,oldType=weapon.system.clipType||"standard",oldCapacity=weapon.system.ammunition.max,oldRounds=weapon.system.ammunition.value;
     if(spec.requiresDeployed&&weapon.system.wearMode!=="laidDown")throw new Error("the tripod weapon is no longer deployed");

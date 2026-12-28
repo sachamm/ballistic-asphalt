@@ -14,6 +14,7 @@ import {advancePoint,chargeBands,depthSetting,launchRound,navalStep,roundPositio
 import {requireWeaponMount,turretGunnerRefusal} from "../rules/turrets.mjs";
 import {tuningLaser} from "./air-marine-fittings.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 export async function fireNaval(actor,p,state,deps) {
   const {crewActor,barredPassenger,turnKey,tokenPose,counter,roll,rollDeviation,saveEncounter,seaStateFireModifier}=deps;
@@ -23,8 +24,8 @@ export async function fireNaval(actor,p,state,deps) {
     data.location==="cargo"||data.durability.value<=0||data.ammunition.value!==1||(data.quantity??1)!==1)
     throw new Error("Select one working loaded naval weapon.");
   requireWeaponMount(actor.items.contents,data,actor.system,state);
-  const person=crewActor(actor,p.person,"driver"),key=turnKey(state);
-  const refusal=turretGunnerRefusal(actor.items.contents,actor.system.crew,person.id,item);
+  const person=crewActor(actor,p.person,"driver"),key=turnKey(state),ruleset=activeRuleset(state);
+  const refusal=turretGunnerRefusal(actor.items.contents,actor.system.crew,person.id,item,{ruleset});
   if(refusal)throw new Error(refusal);
   if(barredPassenger(actor.system,person.id))throw new Error("This passenger cannot fire.");
   if(person.system.lastFired===key||data.lastFired===key)throw new Error("The firing action has already been used.");
@@ -138,7 +139,8 @@ export async function advanceNaval(state,deps) {
         if(token&&token.parent?.id===state.scene)beam=tokenPose(token).pose;
       }
     }
-    const next=round.kind==="torpedo"&&scene?await flyTorpedo(round,launcher,beam,state,deps,reports):navalStep(round,{beam});
+    const ruleset=activeRuleset(state);
+    const next=round.kind==="torpedo"&&scene?await flyTorpedo(round,launcher,beam,state,deps,reports):navalStep(round,{beam,ruleset});
     if(!next)continue;
     next.moved=phaseKey(state);
     const b=round.bounds;

@@ -16,6 +16,8 @@ import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {assertCarriedLoadLegal} from "./weight-encumbrance.mjs";
 import {resting} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {phasesPerTurn} from "../rules/ruleset.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 import {worldPublications} from "./publications.mjs";
 import {lowTechCampaignOn} from "./low-tech-campaign.mjs";
 import {lowTechWeaponCostMultiplier} from "../rules/low-tech-campaign.mjs";
@@ -152,14 +154,15 @@ export async function takeMagazineFromBox(person,payload,state,user,{assertMovem
     return `${person.name}: ${access.plan.label} taken from ${access.box.name} in ${access.vehicle.name}.${note}`;
   }
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
-  const key=`${state.id}:${state.turn}`,at=phaseStamp(state)+5;
+  const ruleset=activeRuleset(state),perTurn=phasesPerTurn(ruleset);
+  const key=`${state.id}:${state.turn}`,at=phaseStamp(state)+perTurn;
   if(person.system.lastFired===key)throw new Error("This character has already used this turn's firing action.");
   await assertMovementComplete(state);
   const operation={kind:AMMO_BOX_MAGAZINE_KIND,owner:person.uuid,encounter:state.id,vehicle:access.vehicle.uuid,item:access.box.id,profile:access.plan.profile,clipType:access.plan.clipType,at},before=beforeOperation([person]);
   await savePerson(person,{"system.personalOperation":replace(operation),"system.lastFired":key},
     ()=>person.system.personalOperation?.kind===AMMO_BOX_MAGAZINE_KIND&&person.system.personalOperation.at===at&&person.system.lastFired===key,"the start of taking a magazine from cargo");
   await holdOperation(before,operation,state);
-  return `${person.name}: taking ${access.plan.label} from ${access.box.name} in ${access.vehicle.name}; it is in hand in five phases.`;
+  return `${person.name}: taking ${access.plan.label} from ${access.box.name} in ${access.vehicle.name}; it is in hand in ${perTurn===5?"five":perTurn} phases.`;
 }
 
 // Phase end: clear the operation first so a magazine is never handed over twice.

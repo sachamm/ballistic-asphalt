@@ -12,6 +12,8 @@ import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 import {placeScatter,SCATTER_COUNT,SCATTER_MAX_DROPS} from "../rules/debris-scatter.mjs";
 import {terrainRegionSources} from "./terrain-regions.mjs";
 import {BASE_FACINGS as SIDES,bodyFacings} from "../rules/armor-locations.mjs";
+import {isLastPhase} from "../rules/ruleset.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 const ID="ballistic-asphalt";
 const PLACEMENT_NAMES={front:"in front of",rear:"behind",left:"on the left of",right:"on the right of"};
@@ -273,7 +275,8 @@ export async function discardPhaseDebris(state) {
   // The vehicles are saved first (an interrupted discard is finished from
   // this list, not from marks it may already have cleared), then their
   // encounter records go, then their marks.
-  if(state.phase===5) {
+  const lastPhase=isLastPhase(state,activeRuleset(state));
+  if(lastPhase) {
     const stamp=phaseStamp(state);
     let vehicles=status==="discarding"?ledger.vehicles:null;
     if(!vehicles) {
@@ -293,7 +296,7 @@ export async function discardPhaseDebris(state) {
   }
   const problem=await saveLedger({discarded:phaseStamp(state),digest:discardDigest(phaseStamp(state))});
   if(problem)throw new Error(`The debris record could not be discarded (${problem}); try again.`);
-  return `Debris record discarded: the next advance works this phase end's debris out again from the phase start; check its report against the Regions already placed.${state.phase===5?` ${RERUN_WARNING}.`:""}`;
+  return `Debris record discarded: the next advance works this phase end's debris out again from the phase start; check its report against the Regions already placed.${lastPhase?` ${RERUN_WARNING}.`:""}`;
 }
 
 // A replayed report checks each Region it says is in place; one missing or

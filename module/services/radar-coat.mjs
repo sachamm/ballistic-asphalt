@@ -7,6 +7,7 @@ import {vehicleFamily} from "../rules/vehicles.mjs";
 import {fireTakes} from "../rules/combat.mjs";
 import {windShellClosed} from "../rules/wind-shell.mjs";
 import {itemChange,stepBase,stepDone,stepResult,stepUpdate} from "./component-hits.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 export async function interceptCoat(actor,hit,state,progress) {
   const key="radarCoat";
@@ -16,7 +17,7 @@ export async function interceptCoat(actor,hit,state,progress) {
   const read=a=>[coatOn(a.items.contents,hit.side)?.id??"",a.system.turnState?.fireEffects??[]],[id,effects]=read(actor);
   if(!id)return null;
   // The coat stops the damage point, not the fire. A hit that goes on has its fire check on the damage route.
-  const {armorType,tireFireproof}=actor.system.design,burns=hit.amount<=1&&fireTakes(hit,{armorType,tireFireproof});
+  const {armorType,tireFireproof}=actor.system.design,burns=hit.amount<=1&&fireTakes(hit,{armorType,tireFireproof,ruleset:activeRuleset(state)});
   const result={loss:1,report:`The ${hit.side} radar coat took 1 and is gone.`};
   await stepUpdate(actor,progress,key,{items:[itemChange(id,{"system.durability.value":0})],...(burns?{"system.turnState.fireEffects":[...effects,{modifier:hit.fireModifier,expires:state.turn+(hit.burnDuration??0)}]}:{})},"Radar coat damage",result,progress?stepBase(actor,read):null);
   return result;

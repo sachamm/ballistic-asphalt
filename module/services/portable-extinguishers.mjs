@@ -12,6 +12,7 @@ import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 import {savePerson,tryPerson,itemPatch} from "./person-update.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {reasonedError} from "./gm-notice.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 function extinguisherFor(actor,id) {
   const item=actor.items.get(id);
   if(item?.system.kind!=="personalExtinguisher"||!item.system.personal||item.system.durability.value<=0||(item.system.quantity??1)!==1)throw new Error("Choose an available carried portable extinguisher.");return item;
@@ -29,8 +30,8 @@ export async function refillPortableExtinguisher(actor,payload,state,user) {
 export async function usePortableExtinguisher(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roll}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to use carried equipment.");
   if(!state.active||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
-  const ped=actor.system.pedestrian??{},key=`${state.id}:${state.turn}`;
-  if(!controlsAvailable(actor.system)||actor.system.boarding?.encounter||actor.system.personalOperation?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state))throw new Error("This character is incapacitated or busy with another action.");
+  const ped=actor.system.pedestrian??{},key=`${state.id}:${state.turn}`,ruleset=activeRuleset(state);
+  if(!controlsAvailable(actor.system,{ruleset})||actor.system.boarding?.encounter||actor.system.personalOperation?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state))throw new Error("This character is incapacitated or busy with another action.");
   if(actor.system.lastFired===key)throw new Error("This character has already used this turn's firing action.");
   const item=extinguisherFor(actor,payload.itemId);if(item.system.charges.value<=0)throw new Error("This portable extinguisher is empty.");
   const target=await fromUuid(payload.targetUuid),vehicle=target?.actor,foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));

@@ -12,6 +12,7 @@ import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {personalFiringVehicles} from "../rules/personal-readiness.mjs";
 import {looseSeat} from "../rules/loose-sidecar.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 import {worldPublications} from "./publications.mjs";
 import {chargeCampaign} from "./funds.mjs";
 import {savePerson,tryPerson,itemPatch} from "./person-update.mjs";
@@ -52,7 +53,8 @@ export async function toggleFoldingStock(actor,payload,state,user,{assertMovemen
     return `${actor.name}: ${weapon.name} stock ${plan.folded?"folded":"unfolded"} (${plan.ge} GE) between encounters.`;
   }
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
-  if(!controlsAvailable(actor.system))throw new Error("This character cannot act.");
+  const ruleset=activeRuleset(state);
+  if(!controlsAvailable(actor.system,{ruleset}))throw new Error("This character cannot act.");
   const ped=actor.system.pedestrian??{};
   if(actor.system.personalOperation?.encounter||actor.system.boarding?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state))throw new Error("Finish the pending action, standing or rest before folding or unfolding a stock.");
   const foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));

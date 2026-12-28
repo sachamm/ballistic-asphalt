@@ -10,11 +10,12 @@ import {powerSupplyRefusal} from "../rules/power-supply.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {itemChange} from "./component-hits.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 // The panel a shot is aimed at, chosen before any roll or write. Stowed or still coming out, none can be aimed at.
 export function targetPanel(actor,state) {
   if(!workingPanels(actor.items.contents).length)throw new Error("The target has no working solar panel.");
-  const panel=exposedPanel(actor.items.contents,state);
+  const panel=exposedPanel(actor.items.contents,state,{ruleset:activeRuleset(state)});
   if(!panel)throw new Error("The target's solar panels are not out: stowed, they are behind the top armor.");
   return panel;
 }
@@ -26,10 +27,11 @@ export async function deployPanels(actor,payload,state,person,{rejectionText=err
   if(typeof payload.out!=="boolean")throw new Error("Choose put out or take in.");
   const panels=workingPanels(actor.items.contents);
   if(!panels.length)throw new Error("This vehicle has no working solar panel.");
-  const from=payload.out?"stowed":"deployed",moving=panels.filter(panel=>panelStatus(panel,state)===from);
-  if(!moving.length)throw new Error(panels.some(panel=>["deploying","retracting"].includes(panelStatus(panel,state)))?"The solar panels are still moving; wait until they are out or in."
+  const ruleset=activeRuleset(state);
+  const from=payload.out?"stowed":"deployed",moving=panels.filter(panel=>panelStatus(panel,state,{ruleset})===from);
+  if(!moving.length)throw new Error(panels.some(panel=>["deploying","retracting"].includes(panelStatus(panel,state,{ruleset})))?"The solar panels are still moving; wait until they are out or in."
     :payload.out?"The solar panels are already out.":"The solar panels are already stowed.");
-  const record=panelMoveRecord(state,payload.out),ids=moving.map(panel=>panel.id);
+  const record=panelMoveRecord(state,payload.out,{ruleset}),ids=moving.map(panel=>panel.id);
   const isSaved=()=>ids.every(id=>{const now=actor.items.get(id)?.system.panelDeploy;return now?.encounter===record.encounter&&now.at===record.at&&now.out===record.out;});
   const saved=await confirmedWrite(()=>actor.update({items:ids.map(id=>itemChange(id,{"system.panelDeploy":new foundry.data.operators.ForcedReplacement({...record})}))}),isSaved);
   if(!saved.saved)throw new Error(`${actor.name}: the solar panels were not ${payload.out?"put out":"taken in"}${saved.error?` (${rejectionText(saved.error)})`:""}; check them before trying again.`);

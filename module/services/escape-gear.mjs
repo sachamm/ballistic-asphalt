@@ -31,6 +31,7 @@ import {lowestPoint} from "./climb-height.mjs";
 import {savePerson, itemPatch} from "./person-update.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {injurePerson} from "./medical.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 const replace = value => new foundry.data.operators.ForcedReplacement(value);
 const clone = value => foundry.utils.deepClone(value ?? {});
@@ -63,13 +64,16 @@ export async function fireEjectionSeat(actor, payload, state, person, {turnKey, 
     ? actor.items.get(payload.itemId)
     : actor.items.contents.find(item => ejectionSeatItem(item) && item.system.assignedCrew === person.id);
   if (!seat) throw new Error(`${person.name} does not have an assigned ejection seat in ${actor.name}.`);
+  const ruleset = activeRuleset(state);
+  const now = phaseStamp(state);
   const nextState = ejectionSeatTriggerPlan(seat, {
     encounter: state.id,
-    now: phaseStamp(state),
+    now,
     personId: person.id,
     heading,
     speed: actor.system.speed ?? 0,
-    altitude
+    altitude,
+    ruleset
   });
   const priorSeatState = clone(seat.system.ejectionState);
   const seatWrite = await confirmedWrite(
@@ -83,7 +87,7 @@ export async function fireEjectionSeat(actor, payload, state, person, {turnKey, 
     await seat.update({"system.ejectionState": replace(priorSeatState)}).catch(() => {});
     throw error;
   }
-  return `${actor.name}: ${person.name} triggered ${seat.name}; unabortable ejection in 3 phases (phase stamp ${nextState.pending.due}).`;
+  return `${actor.name}: ${person.name} triggered ${seat.name}; unabortable ejection in ${nextState.pending.due - now} phases (phase stamp ${nextState.pending.due}).`;
 }
 
 // Processes any due ejection seats on a vehicle at phase end. Fires even if
@@ -91,8 +95,9 @@ export async function fireEjectionSeat(actor, payload, state, person, {turnKey, 
 export async function finishEjectionSeats(vehicle, state, {tokenPose, scene, headingOf} = {}) {
   const reports = [];
   if (!state?.active || vehicle?.type !== "vehicle") return reports;
+  const ruleset = activeRuleset(state);
   for (const seat of vehicle.items.contents.filter(ejectionSeatItem)) {
-    if (!ejectionDue(seat, state)) continue;
+    if (!ejectionDue(seat, state, {ruleset})) continue;
     const pending = seat.system.ejectionState.pending;
     const person = game.actors.get(pending.personId);
     const mode = ejectionSeatMode(seat);
@@ -127,7 +132,8 @@ export async function finishEjectionSeats(vehicle, state, {tokenPose, scene, hea
         heading,
         baseAltitude,
         vehicleUuid: vehicle.uuid,
-        seatId: seat.id
+        seatId: seat.id,
+        ruleset
       });
       await savePerson(
         person,
@@ -175,6 +181,7 @@ export async function finishEjectionSeats(vehicle, state, {tokenPose, scene, hea
 export async function advanceEscapeFlights(state, {roll, newTurn = false, scene = null} = {}) {
   const reports = [];
   if (!state?.active) return reports;
+  const ruleset = activeRuleset(state);
   const now = phaseStamp(state);
   const visited = new Set();
   const syncElevation = async (person, altitude) => {
@@ -188,7 +195,7 @@ export async function advanceEscapeFlights(state, {roll, newTurn = false, scene 
     visited.add(person.uuid);
     const flight = person.system.escapeFlight;
     if (!flight?.active || flight.encounter !== state.id) continue;
-    const {flight: next, event} = advanceEscapeFlight(flight, {now, newTurn});
+    const {flight: next, event} = advanceEscapeFlight(flight, {now, newTurn, ruleset});
     if (event === "freefallImpact") {
       const fallRoll = await roll(EJECTION_FALL_DAMAGE_FORMULA);
       const damage = Math.max(0, fallRoll.total);
@@ -336,6 +343,7 @@ export async function maneuverHangGlider(person, payload, state, user, {roll, sc
   if (requestedUpdraft > 0 && !user.isGM) {
     throw new Error("Only the GM can declare a hang glider updraft.");
   }
+  const ruleset = activeRuleset(state);
   const flight = activeEscapeFlight(person.system, state);
   const plan = planHangGliderMove(flight, {
     maneuver: payload.maneuver ?? "straight",
@@ -347,7 +355,8 @@ export async function maneuverHangGlider(person, payload, state, user, {roll, sc
     dive: payload.dive === true,
     now: phaseStamp(state),
     turnKey: `${state.id}:${state.turn}`,
-    phase: state.phase
+    phase: state.phase,
+    ruleset
   });
   let controlNote = "";
   let lostControl = false;

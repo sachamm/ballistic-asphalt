@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {planLinkedDeployment,sameValue} from "../rules/linked-deployments.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {phasesPerTurn} from "../rules/ruleset.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {privateFailure,amendError} from "./gm-notice.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 // `withWeapons`: a mixed link's mechanisms; `stamped`: after this action's own crew stamp.
 export function prepareLinkedDeployment(actor,payload,state,person,{withWeapons=false,stamped=false}={}) {
  if(!withWeapons&&!stamped&&person.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This crew member has already acted this turn.");
- const plan=planLinkedDeployment(actor.items.contents.map(item=>item.toObject(true)),payload.itemId,{design:actor.system.design,encounterId:state.id,stamp:phaseStamp(state),raised:payload.raised,withWeapons});
+ const ruleset=activeRuleset(state);
+ const plan=planLinkedDeployment(actor.items.contents.map(item=>item.toObject(true)),payload.itemId,{design:actor.system.design,encounterId:state.id,stamp:phaseStamp(state),raised:payload.raised,withWeapons,ruleset});
  if((!actor.system.design?.sidecar||!actor.system.sidecar?.attached)&&plan.updates.some(u=>actor.items.get(u._id)?.system?.onSidecar)) {
   throw new Error("Equipment on a detached sidecar cannot be deployed.");
  }
@@ -58,5 +61,6 @@ export async function recordCrewAction(person,state) {
 export async function startLinkedDeployment(actor,plan,person,state,revalidate) {
  try{await recordCrewAction(person,state);}catch(error){throw amendError(error,text=>`${text.replace(/\.$/,"")}; no mechanism was started.`);}
  try{revalidate();await startLinkedMechanisms(actor,plan);}catch(error){if(!error?.committed)throw amendError(error,text=>`${text.replace(/\.$/,"")}; no mechanism was started. This firing action is used.`);throw error;}
- return `${actor.name}: ${plan.updates.length} linked mechanisms started together; completes in five phases. Each mechanism retains its current position while waiting.`;
+ const perTurn=phasesPerTurn(activeRuleset(state));
+ return `${actor.name}: ${plan.updates.length} linked mechanisms started together; completes in ${perTurn===5?"five":perTurn} phases. Each mechanism retains its current position while waiting.`;
 }

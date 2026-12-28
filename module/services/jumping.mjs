@@ -14,6 +14,7 @@ import {readFalling} from "../rules/falls.mjs";
 // The shared write-then-read-back helper (also used by evening-out).
 import {confirmedWrite,sameSnapshot} from "./evening-out.mjs";
 import {sameFacts} from "./component-hits.mjs";
+import {activeRuleset,worldRuleset} from "./ruleset.mjs";
 
 // Read-only admission, safe to run before any derived handling refresh.
 export function jumpLandingInputs(payload={}) {
@@ -36,11 +37,12 @@ export function takeoffAngle(payload,ramp) {
 // Read-only takeoff admission. Movement still left in the takeoff phase
 // begins the flight.
 export function planJumpTakeoff(actor,payload,local,state,ramp=null) {
-  if(readAirborne(actor.system.turnState?.airborne))throw new Error("This vehicle is already in flight; it cannot start another jump.");
-  if(readFalling(actor.system.turnState?.falling))throw new Error("This vehicle is falling; resolve the fall impact before recording a takeoff.");
+  const ruleset=activeRuleset(state);
+  if(readAirborne(actor.system.turnState?.airborne,{ruleset}))throw new Error("This vehicle is already in flight; it cannot start another jump.");
+  if(readFalling(actor.system.turnState?.falling,{ruleset}))throw new Error("This vehicle is falling; resolve the fall impact before recording a takeoff.");
   if(local.special||local.crash)throw new Error("Resolve the pending special maneuver or crash before recording a takeoff.");
   const {angle}=takeoffAngle(payload,ramp);
-  return jumpTakeoff({speed:actor.system.speed,angle,at:{turn:state.turn,phase:state.phase},spent:local.spent??0});
+  return jumpTakeoff({speed:actor.system.speed,angle,at:{turn:state.turn,phase:state.phase},spent:local.spent??0,ruleset});
 }
 
 // The tires as the landing checks them, from the facts it read.
@@ -56,9 +58,10 @@ const tireEntries=facts=>facts.tires.map((tire,index)=>{
 // accelerate or decelerate, so it lands at the speed it launched.
 // A flight's unique id; records saved before ids existed fall back to the takeoff phase.
 export const flightKey=record=>record?.id??(record?.takeoff?`${record.takeoff.turn}:${record.takeoff.phase}`:null);
-export function planJumpLanding(actor,payload) {
+export function planJumpLanding(actor,payload,state=null) {
   // A hit in the air changes where the jump ends (flightAtSpeed); settleFlightReach saves that before a landing.
-  const saved=readAirborne(actor.system.turnState?.airborne),airborne=saved?flightAtSpeed(saved,actor.system.speed):null;
+  const ruleset=state?activeRuleset(state):worldRuleset();
+  const saved=readAirborne(actor.system.turnState?.airborne,{ruleset}),airborne=saved?flightAtSpeed(saved,actor.system.speed):null;
   // A request made for a recorded flight names it, so a repeated request
   // after that flight has landed never runs the unrecorded shortcut.
   if(payload.flight!==undefined&&payload.flight!==null&&(!airborne||flightKey(airborne)!==payload.flight))throw new Error("This landing request is for a flight that has already landed or been replaced; refresh the sheet.");
@@ -76,8 +79,8 @@ export function planJumpLanding(actor,payload) {
 }
 
 // Saves where a jump now ends after a hit in the air, so the saved record agrees with the landing made from it.
-export async function settleFlightReach(actor) {
-  const saved=readAirborne(actor.system.turnState?.airborne),next=saved?flightAtSpeed(saved,actor.system.speed):null;
+export async function settleFlightReach(actor,state=null) {
+  const saved=readAirborne(actor.system.turnState?.airborne,{ruleset:state?activeRuleset(state):worldRuleset()}),next=saved?flightAtSpeed(saved,actor.system.speed):null;
   if(!saved||next===saved||saved.landing)return;
   // With where on its arc the hit came (reachFrom, reachArc), when the arc is known, so its height stays known.
   const arc=next.reachFrom===undefined?{}:{reachFrom:next.reachFrom,reachArc:next.reachArc};
@@ -221,7 +224,7 @@ const readPath=(document,path)=>path.split(".").reduce((value,key)=>value?.[key]
 // the facts changed; a removed record means the landing is done. A landing
 // without a recorded takeoff is the same update without the record.
 export async function resolveJumpLanding(actor,payload,state,rules) {
-  const plan=planJumpLanding(actor,payload),saved=plan.airborne?.landing??null,recorded=Boolean(plan.airborne);
+  const plan=planJumpLanding(actor,payload,state),saved=plan.airborne?.landing??null,recorded=Boolean(plan.airborne);
   // The flight this landing is for (none for the shortcut), checked again before each write.
   const flightNow=()=>{const value=actor.system.turnState?.airborne;if(value==null)return null;const {landing:_,...rest}=value;return JSON.parse(JSON.stringify(rest));};
   const flight=flightNow(),sameFlight=()=>{if(!sameFacts(flightNow(),flight))throw new Error("The flight changed during the landing (it was replaced, landed or removed); nothing was applied. Refresh the sheet.");};
