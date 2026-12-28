@@ -41,7 +41,7 @@ export const refusalText=failure=>String(failure?.publicMessage??failure?.messag
 const lines=value=>(Array.isArray(value)?value:value===undefined||value===null?[]:[value]).map(line=>String(line)).filter(line=>line!=="");
 const paragraphs=(texts,escape,attributes="")=>texts.map(text=>`<p${attributes}>${escape(text)}</p>`).join("");
 const structured=value=>value!==null&&typeof value==="object"&&!Array.isArray(value)&&Object.hasOwn(value,"summary");
-const provenanceField=value=>value===undefined||value===null||typeof value==="object"?"":String(value).trim();
+const provenanceField=value=>["string","number","boolean"].includes(typeof value)?String(value).trim():"";
 
 function normalizeProvenance(value) {
   const list=Array.isArray(value)?value:(value&&typeof value==="object"?[value]:[]);

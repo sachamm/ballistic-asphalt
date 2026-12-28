@@ -228,13 +228,18 @@ test("resultCard renders HTML-escaped override provenance lists when present and
       +'<dl class="ba-card__provenance"><dt>Map said</dt><dd>[0]</dd><dt>Used</dt><dd>[+1]</dd><dt>Reason</dt><dd>[Banked]</dd></dl>'
     )
   );
-  // Nested Error object in provenance reason must never leak its message.
+  // Nested Error object and function values in provenance fields must never leak source or messages.
   const objectReason=resultCard("Adjusted.",{
     action:"move",
     provenance:{mapValue:"0",usedValue:"+1",reason:new Error("private GM failure")}
   });
   assert.doesNotMatch(objectReason,/private GM failure/);
   assert.match(objectReason,/<dt>Reason<\/dt><dd>Not stated<\/dd>/);
+  const fnValue=resultCard("Adjusted.",{
+    action:"move",
+    provenance:{mapValue:()=>"secret",usedValue:()=>"secret",reason:()=>"secret"}
+  });
+  assert.doesNotMatch(fnValue,/secret|ba-card__provenance|<dl/);
 
   // Refusal cards keep .ballistic-asphalt > p.ba-error unchanged.
   assert.match(refusalCard("Override refused."),/^<div class="ballistic-asphalt ba-card ba-card--error"><p class="ba-error">Override refused\.<\/p><\/div>$/);

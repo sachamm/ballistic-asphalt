@@ -80,26 +80,32 @@ export function filterVisibleDrawings(drawings,viewer,options={}) {
 // Honors module/services/obstacle-carrying.mjs availableTo(region, user, gm)
 // for Foundry RegionDocuments and applies the same hidden/visibility/ownership
 // rules to wrapper records and plain region snapshots.
+function isRegionRecordAccessible(record,viewer,checkAvailable) {
+  if(typeof record.toObject==="function") {
+    if(!checkAvailable(record,viewer,false))return false;
+  } else {
+    const access=record.ownership?.[viewer?.id];
+    if(record.visibility===1||(typeof access==="number"&&access<=0))return false;
+    if(record.visibility===3) {
+      if(typeof record.testUserPermission==="function") {
+        if(!record.testUserPermission(viewer,"OBSERVER"))return false;
+      } else {
+        const level=typeof access==="number"?access:(record.ownership?.default??0);
+        if(!(Number.isFinite(level)&&level>=2))return false;
+      }
+    }
+  }
+  return true;
+}
+
 export function isRegionVisibleToViewer(region,viewer,{availableTo:checkAvailable=availableTo,regionById}={}) {
   if(!region||typeof region!=="object")return false;
   if(isViewerGm(viewer))return true;
   if(isRecordFlagHidden(region))return false;
   const target=region.region&&typeof region.region==="object"?region.region:region;
   if(target!==region&&isRecordFlagHidden(target))return false;
-  if(typeof target.toObject==="function") {
-    if(!checkAvailable(target,viewer,false))return false;
-  } else {
-    const access=target.ownership?.[viewer?.id];
-    if(target.visibility===1||(typeof access==="number"&&access<=0))return false;
-    if(target.visibility===3) {
-      if(typeof target.testUserPermission==="function") {
-        if(!target.testUserPermission(viewer,"OBSERVER"))return false;
-      } else {
-        const level=typeof access==="number"?access:(target.ownership?.default??0);
-        if(!(Number.isFinite(level)&&level>=2))return false;
-      }
-    }
-  }
+  if(!isRegionRecordAccessible(region,viewer,checkAvailable))return false;
+  if(target!==region&&!isRegionRecordAccessible(target,viewer,checkAvailable))return false;
   if(isReferencedEntityHidden([region.uuid,region.id,target.uuid,target.id],viewer,regionById,(entry,v)=>isRegionVisibleToViewer(entry,v,{availableTo:checkAvailable})))return false;
   return true;
 }
@@ -305,6 +311,14 @@ function indexSnapshotEntities(snapshot) {
     if(!Array.isArray(list))continue;
     for(const region of list)addRegion(region);
   }
+  if(Array.isArray(snapshot.hazards)) {
+    for(const hazard of snapshot.hazards) {
+      if(hazard?.drawing&&typeof hazard.drawing==="object")addDrawing(hazard.drawing);
+      if(hazard?.token&&typeof hazard.token==="object")addToken(hazard.token);
+      if(hazard?.pedestrian&&typeof hazard.pedestrian==="object")addToken(hazard.pedestrian);
+      if(hazard?.region&&typeof hazard.region==="object")addRegion(hazard.region);
+    }
+  }
   return {tokenMap,drawingMap,regionMap};
 }
 
@@ -356,7 +370,7 @@ export function filterPreviewSnapshot(snapshot,viewer,options={}) {
           entry.id
         ],viewer,tokenByUuid,(e,v)=>isTokenVisibleToViewer(e,v));
       }
-      return true;
+      return false;
     });
   }
   return next;
@@ -394,15 +408,8 @@ export function runViewerSafePreview({snapshot,payload,viewer=null,exploratory,v
   let exploratoryMode=exploratory===true||viewerEligibility==="exploratory";
   let safeSnapshot=null;
   let gathering=true;
-  try {
-    const filtered=filterPreviewSnapshot(snapshot,viewer,filterOptions);
-    gathering=false;
-    exploratoryMode=isExploratoryPreview({snapshot:filtered,exploratory,viewerEligibility});
+  const makeSuccess=plan=>{
     const badge=exploratoryMode?EXPLORATORY_PREVIEW_BADGE:"";
-    safeSnapshot=exploratoryMode?{...filtered,participants:[]}:filtered;
-    const plan=gm&&useRawPreviewMove===true&&typeof rawPreviewMove==="function"
-      ?rawPreviewMove(safeSnapshot,payload)
-      :planMove(safeSnapshot,payload);
     return {
       ok:true,
       status:"ready",
@@ -413,7 +420,8 @@ export function runViewerSafePreview({snapshot,payload,viewer=null,exploratory,v
       label:badge,
       snapshot:safeSnapshot
     };
-  } catch(error) {
+  };
+  const makeRejection=error=>{
     const badge=exploratoryMode?EXPLORATORY_PREVIEW_BADGE:"";
     const publicMessage=formatPreviewPublicMessage(error,{allowPlanRejectionCodes:!gathering});
     return {
@@ -427,6 +435,21 @@ export function runViewerSafePreview({snapshot,payload,viewer=null,exploratory,v
       ...(gm?{gmDiagnostic:String(error?.message??error)}:{}),
       snapshot:safeSnapshot
     };
+  };
+  try {
+    const filtered=filterPreviewSnapshot(snapshot,viewer,filterOptions);
+    gathering=false;
+    exploratoryMode=isExploratoryPreview({snapshot:filtered,exploratory,viewerEligibility});
+    safeSnapshot=exploratoryMode?{...filtered,participants:[]}:filtered;
+    const plan=gm&&useRawPreviewMove===true&&typeof rawPreviewMove==="function"
+      ?rawPreviewMove(safeSnapshot,payload)
+      :planMove(safeSnapshot,payload);
+    if(plan!==null&&(typeof plan==="object"||typeof plan==="function")&&typeof plan.then==="function") {
+      return Promise.resolve(plan).then(makeSuccess,makeRejection);
+    }
+    return makeSuccess(plan);
+  } catch(error) {
+    return makeRejection(error);
   }
 }
 
@@ -480,10 +503,10 @@ export class PreviewScheduler {
   get pendingKey(){return this._pendingKey;}
 
   _resolveDoc(){return this._doc??globalThis.document??null;}
-  _resolveRaf(){return this._rafApi!==undefined?this._rafApi:globalThis.requestAnimationFrame;}
-  _resolveCancelRaf(){return this._cancelRafApi!==undefined?this._cancelRafApi:globalThis.cancelAnimationFrame;}
-  _resolveSetTimer(){return this._setTimerApi!==undefined?this._setTimerApi:globalThis.setTimeout;}
-  _resolveClearTimer(){return this._clearTimerApi!==undefined?this._clearTimerApi:globalThis.clearTimeout;}
+  _resolveRaf(){return this._rafApi!==undefined?this._rafApi:(typeof globalThis.requestAnimationFrame==="function"?cb=>globalThis.requestAnimationFrame(cb):null);}
+  _resolveCancelRaf(){return this._cancelRafApi!==undefined?this._cancelRafApi:(typeof globalThis.cancelAnimationFrame==="function"?id=>globalThis.cancelAnimationFrame(id):null);}
+  _resolveSetTimer(){return this._setTimerApi!==undefined?this._setTimerApi:(typeof globalThis.setTimeout==="function"?(cb,delay)=>globalThis.setTimeout(cb,delay):null);}
+  _resolveClearTimer(){return this._clearTimerApi!==undefined?this._clearTimerApi:(typeof globalThis.clearTimeout==="function"?id=>globalThis.clearTimeout(id):null);}
 
   _clearTimer() {
     if(this._timerId!==null) {
@@ -630,7 +653,7 @@ export function guardPreUpdateTokenRotation(token,changes,options,_userId,{state
   return false;
 }
 
-export function registerNonGmTokenDragGuard({hooks=globalThis.Hooks,getEncounter=()=>null,getUser=()=>globalThis.game?.user??null,notify=null}={}) {
+export function registerNonGmTokenDragGuard({hooks=globalThis.Hooks,getEncounter=()=>null,getUser=userId=>(userId?globalThis.game?.users?.get?.(userId):null)??globalThis.game?.user??null,notify=null}={}) {
   if(!hooks?.on)return {active:false,dispose(){}};
   let active=true;
   const moveId=hooks.on("preMoveToken",(token,movement,operation,user)=>

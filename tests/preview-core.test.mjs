@@ -725,3 +725,98 @@ test("pre-review round-2 regressions: duplicate partial tokens/drawings preserve
   assert.equal(shouldGuardNonGmTokenDrag({token:{id:"bare",parent:{id:"scene-1"}},state:{active:true,scene:"scene-1",participants:["Actor.car1"]},user:PLAYER}),true);
   assert.equal(shouldGuardNonGmTokenDrag({token:{id:"bare",parent:{id:"scene-1"},actor:{uuid:"Actor.any"}},state:{active:true,scene:"scene-1",participants:[]},user:PLAYER}),true);
 });
+
+test("review regressions: hazard entity indexing, Region wrapper restrictions, async rawPreviewMove, receiver-bound scheduler globals, nullish pedestrians, and drag-guard userId lookup",async()=>{
+  // 1. Entities embedded only in snapshot.hazards are indexed before cross-list filtering, and nullish pedestrians are dropped.
+  const secretToken={id:"hz-tok",uuid:"Scene.s1.Token.secret",name:"Secret Rig",hidden:true,x:99,y:88};
+  const secretDrawing={id:"hz-drw",uuid:"Scene.s1.Drawing.secret",hidden:true};
+  const secretRegion=makeRegionDoc({id:"hz-reg",name:"Secret Region",visibility:1,hidden:false});
+  const hzFiltered=filterPreviewSnapshot({
+    hazards:[{token:secretToken,drawing:secretDrawing,region:secretRegion}],
+    participants:[{uuid:"Actor.secret",name:"Secret Rig",tokenUuid:secretToken.uuid}],
+    pushes:[{tokenUuid:secretToken.uuid,end:{x:1,y:2,rotation:0},path:[]}],
+    zones:[{drawingId:secretDrawing.id,kind:"oil",pose:{x:1,y:2,rotation:0},length:1,width:1}],
+    obstacles:[{regionId:secretRegion.id,name:"Secret Obstacle",pose:{x:1,y:2,rotation:0},length:1,width:1}],
+    pedestrians:[null,undefined,{name:"Visible Ped"}]
+  },PLAYER);
+  assert.equal(hzFiltered.hazards.length,0);
+  assert.equal(hzFiltered.participants.length,0);
+  assert.equal(hzFiltered.pushes.length,0);
+  assert.equal(hzFiltered.zones.length,0);
+  assert.equal(hzFiltered.obstacles.length,0);
+  assert.deepEqual(hzFiltered.pedestrians.map(p=>p.name),["Visible Ped"]);
+
+  // 2. Region wrapper visibility and ownership restrictions apply before unwrapping nested public region.
+  const publicRegion=makeRegionDoc({id:"r-open",name:"Open Region",visibility:0,hidden:false});
+  const visRestricted={visibility:1,region:publicRegion};
+  const ownRestricted={ownership:{p1:0},region:publicRegion};
+  assert.equal(isRegionVisibleToViewer(visRestricted,PLAYER),false);
+  assert.equal(isRegionVisibleToViewer(ownRestricted,PLAYER),false);
+  assert.equal(isRegionVisibleToViewer(visRestricted,GM),true);
+  assert.equal(filterPreviewSnapshot({terrainRegions:[visRestricted],obstacles:[{regionId:"r-open"}]},PLAYER).obstacles.length,0);
+  assert.equal(filterPreviewSnapshot({terrainRegions:[ownRestricted],obstacles:[{regionId:"r-open"}]},PLAYER).terrainRegions.length,0);
+
+  // 3. Async GM rawPreviewMove is awaited before reporting ok/ready and rejections use the neutral error path.
+  const asyncOk=await runViewerSafePreview({
+    snapshot:minimalMoveSnapshot(),
+    payload:{kind:"straight",distance:1},
+    viewer:GM,
+    useRawPreviewMove:true,
+    rawPreviewMove:async()=>({resolved:true})
+  });
+  assert.equal(asyncOk.ok,true);
+  assert.equal(asyncOk.status,"ready");
+  assert.deepEqual(asyncOk.plan,{resolved:true});
+  const asyncFail=await runViewerSafePreview({
+    snapshot:minimalMoveSnapshot(),
+    payload:{kind:"straight",distance:1},
+    viewer:GM,
+    useRawPreviewMove:true,
+    rawPreviewMove:async()=>{throw new Error("boom secret");}
+  });
+  assert.equal(asyncFail.ok,false);
+  assert.equal(asyncFail.status,"rejected");
+  assert.equal(asyncFail.publicMessage,PREVIEW_UNAVAILABLE_PUBLIC_MESSAGE);
+  assert.equal(asyncFail.gmDiagnostic,"boom secret");
+
+  // 4. PreviewScheduler default globalThis timer/rAF fallbacks preserve globalThis receiver (no Illegal invocation).
+  const savedRaf=globalThis.requestAnimationFrame,savedCancelRaf=globalThis.cancelAnimationFrame;
+  const savedSetTimeout=globalThis.setTimeout,savedClearTimeout=globalThis.clearTimeout;
+  const savedDoc=globalThis.document;
+  let rafCb=null,timerCb=null,rafCancelled=0,timerCleared=0;
+  try {
+    globalThis.document={hidden:false};
+    globalThis.requestAnimationFrame=function(cb){if(this!==globalThis)throw new TypeError("Illegal invocation");rafCb=cb;return 11;};
+    globalThis.cancelAnimationFrame=function(id){if(this!==globalThis)throw new TypeError("Illegal invocation");rafCancelled=id;};
+    globalThis.setTimeout=function(cb){if(this!==globalThis)throw new TypeError("Illegal invocation");timerCb=cb;return 22;};
+    globalThis.clearTimeout=function(id){if(this!==globalThis)throw new TypeError("Illegal invocation");timerCleared=id;};
+    const sched=createPreviewScheduler({onReplan(){}});
+    sched.scheduleDebounced({pointerX:1,pointerY:2,snapshotRevision:1},150);
+    sched.cancel();
+    assert.equal(timerCleared,22);
+    assert.equal(typeof timerCb,"function");
+    sched.schedule({pointerX:3,pointerY:4,snapshotRevision:2});
+    sched.cancel();
+    assert.equal(rafCancelled,11);
+    assert.equal(typeof rafCb,"function");
+  } finally {
+    globalThis.requestAnimationFrame=savedRaf;globalThis.cancelAnimationFrame=savedCancelRaf;
+    globalThis.setTimeout=savedSetTimeout;globalThis.clearTimeout=savedClearTimeout;
+    globalThis.document=savedDoc;
+  }
+
+  // 5. registerNonGmTokenDragGuard default getUser resolves userId from game.users.
+  const savedGame=globalThis.game;
+  const handlers=new Map();
+  const fakeHooks={on(ev,fn){handlers.set(ev,fn);return ev;},off(ev){handlers.delete(ev);}};
+  try {
+    globalThis.game={user:PLAYER,users:new Map([["gm-1",GM],["p1",PLAYER]])};
+    const guard=registerNonGmTokenDragGuard({hooks:fakeHooks,getEncounter:()=>({active:true,scene:"s1",participants:["Actor.c1"]})});
+    const tok={id:"t1",parent:{id:"s1"},actor:{uuid:"Actor.c1"},rotation:0};
+    assert.equal(handlers.get("preUpdateToken")(tok,{rotation:90},{},"gm-1"),undefined);
+    assert.equal(handlers.get("preUpdateToken")(tok,{rotation:90},{},"p1"),false);
+    guard.dispose();
+  } finally {
+    globalThis.game=savedGame;
+  }
+});
