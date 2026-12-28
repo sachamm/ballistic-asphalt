@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Plan with plain Region data. Only open a wall after the firing action saves.
+import {blastLevels} from "../rules/field-levels.mjs";
 import {beamThroughCloud} from "../rules/combat.mjs";
 import {cloudLineDistance} from "../rules/cloud-lines.mjs";
 import {cloudBonusLoss} from "../rules/twin-laser.mjs";
@@ -48,6 +49,14 @@ function wallRecord(scene,hit) {
 const rayTo=(origin,at)=>({...origin,rotation:targetBearing({...origin,rotation:0},at)});
 const length=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
+function wallLevel(scene,region,z,sourceLevel) {
+  const floors=region.levels?.size?[...region.levels]:[...(scene.levels?.keys()??[])];
+  const candidates=floors.filter(id=>levelFloor(scene,id)<=z&&regionElevationIncludes(scene.levels?.get(id)?.elevation,z));
+  // Prefer the current level when parallel maps have the same floor.
+  candidates.sort((a,b)=>levelFloor(scene,b)-levelFloor(scene,a)||Number(b===sourceLevel)-Number(a===sourceLevel));
+  return candidates[0]??sourceLevel;
+}
+
 // The X/Y for a window throw lies just inside an existing gap. Reconstruct
 // the intact outline only to find the foot of that opening on a miss.
 export function windowBase(token,origin,target,scale,height) {
@@ -60,14 +69,7 @@ export function windowBase(token,origin,target,scale,height) {
     throw new Error("Aim just inside a building opening for a window throw.");
   const region=scene.regions.get(hit.section.id),span=collapseSpan(scene,region,hit.section);
   const sourceLevel=levelOf(token),elevation=span?.low??levelFloor(scene,sourceLevel);
-  const floors=region.levels?.size?[...region.levels]:[...(scene.levels?.keys()??[])];
-  function floorAt(z) {
-    if(!span)return sourceLevel;
-    const candidates=floors.filter(id=>levelFloor(scene,id)<=z&&regionElevationIncludes(scene.levels?.get(id)?.elevation,z));
-    // Prefer the current level when parallel maps have the same floor.
-    candidates.sort((a,b)=>levelFloor(scene,b)-levelFloor(scene,a)||Number(b===sourceLevel)-Number(a===sourceLevel));
-    return candidates[0]??sourceLevel;
-  }
+  const floorAt=z=>span?wallLevel(scene,region,z,sourceLevel):sourceLevel;
   return {point:shotPoint(ray,Math.max(0,hit.distance-1e-5)),elevation,level:floorAt(elevation),destinationLevel:floorAt(height)};
 }
 
@@ -148,7 +150,11 @@ export async function resolveMiss(plan,roll,formula,burst=null) {
   const amount=miss.beam?beamThroughCloud({...miss.beam,damage:damage.total,dice:damage.dice.length}).damage:damage?.total??0;
   if(miss.wall&&burst?.radius){
     const {scene,radius,state,burstHits,half,hits,reports}=burst;
-    const result=await burstHits(scene,miss.wall.point,radius,state,{ground:miss.wall.elevation??miss.elevation,half});
+    const ground=miss.wall.elevation??miss.elevation;
+    const options={ground,half};
+    if(burst.level!=null)options.levels=blastLevels(miss.kind==="up"
+      ?wallLevel(scene,scene.regions.get(miss.wall.id),ground,burst.level):burst.level);
+    const result=await burstHits(scene,miss.wall.point,radius,state,options);
     hits.push(...result.hits);reports.push(...result.reports);
   }
   return {wall:miss.wall,amount,note:"Miss "+(die?"die "+die+", ":"")+note+(miss.wall?", wall damage "+amount:"")};
