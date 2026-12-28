@@ -69,7 +69,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "modelYear": "2034",
       "brochureCopy": "Built in Redstone Basin for drivers who just want groceries, spare parts, and themselves home in one piece, the Mesa Pocket 4 keeps operating costs low without cutting corners on survival. Its heavy subcompact chassis and improved suspension soak up rough pavement while leaving a full open interior space and over two hundred pounds of spare payload for daily hauling.\n\nWhen trouble pulls up behind you, the Pocket 4 does not pick a fight—it breaks contact. Seventy points of molded plastic armor, four puncture-resistant tires, rear wheelguards, and a ten-shot rear smokescreen turn a routine commute into a dependable round trip.",
       "highlights": [
-        "70 points of plastic armor (18F / 14R / 13L / 13R / 5T / 7U) plus 5-point plastic rear wheelguards",
+        "70 points of plastic armor (18F / 14R / 13L / 13Rt / 5T / 7U) plus 5-point plastic rear wheelguards",
         "Rear 10-shot smokescreen for clean disengagements without sacrificing forward cabin visibility",
         "Heavy chassis, improved suspension (HC 2), and 4 puncture-resistant tires rated to 80 mph",
         "1 open interior space and 215 lb of spare payload capacity for groceries, luggage, or shop parts"
@@ -141,7 +141,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "brochureCopy": "Foundry Motor Works stamped the Rivet S for hungry newcomers who want a real arena chassis without mortgaging their garage. Heavy suspension locks in a full Handling Class 3 so you can hug the inside wall past wider cars, while a twenty-round forward machine gun keeps pressure on any opponent who opens a flank.\n\nEvery pound on the heavy chassis earns its keep under the stadium lights. Forty-seven points of plastic armor, puncture-resistant rubber on all four corners, five-point rear wheelguards, and a ten-shot rear smokescreen let you survive a bad bounce and still roll back into the paddock under your own power.",
       "highlights": [
         "Forward-mounted machine gun (20 rounds) paired with a 10-shot rear smokescreen",
-        "47 points of plastic armor (17F / 8R / 8L / 8R / 3T / 3U) plus 5-point rear wheelguards",
+        "47 points of plastic armor (17F / 8R / 8L / 8Rt / 3T / 3U) plus 5-point rear wheelguards",
         "Heavy suspension (HC 3) and 4 puncture-resistant tires for tight inside-wall arena lines",
         "Small electric plant delivering 80 mph top speed and 5 mph/turn acceleration under the $5,000 cap"
       ]
@@ -196,7 +196,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
         "Medium electric plant achieving 90 mph top speed and nimble 10 mph/turn acceleration",
         "2 open interior spaces and 904 lb of spare load margin for parcels or a stowed mechanic tool kit",
         "Forward 10-shot micro-missile launcher paired with a 10-shot rear smokescreen",
-        "41 points of plastic armor (11F / 8R / 8L / 8R / 3T / 3U), improved suspension (HC 2), and 4 PR tires"
+        "41 points of plastic armor (11F / 8R / 8L / 8Rt / 3T / 3U), improved suspension (HC 2), and 4 PR tires"
       ]
     }
   },
@@ -267,7 +267,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "brochureCopy": "The Foundry Quarryman is Steel Valley's benchmark Division 10 compact duelist, engineered to carve tight corners without giving up punch. A large electric plant pushes this heavy-chassis frame to 100 mph with crisp 10 mph per turn acceleration, while heavy suspension delivers full Handling Class 3 for late-braking drifts.\n\nUp front, a twenty-round rotary machine gun guided by a targeting computer punishes any rival who drifts wide. Backed by 131 points of plastic armor, eight-point rear wheelguards, puncture-resistant tires, and an onboard fire extinguisher, the Quarryman stays in the heat until the last buzzer.",
       "highlights": [
         "Forward rotary machine gun (20 rounds) backed by a targeting computer (+1 to hit)",
-        "131 points of plastic armor (35F / 24R / 26L / 26R / 10T / 10U) plus 8-point rear wheelguards",
+        "131 points of plastic armor (35F / 24R / 26L / 26Rt / 10T / 10U) plus 8-point rear wheelguards",
         "Large electric plant and heavy suspension delivering 100 mph top speed, 10 mph/turn accel, and HC 3",
         "Onboard fire extinguisher and 4 puncture-resistant tires packaged cleanly under the $10,000 cap"
       ]
@@ -347,7 +347,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "brochureCopy": "Sentinel Fleet Systems built the Warder C for municipal precincts patrolling tight strip crossroads where larger interceptors run out of room. A large electric plant and heavy suspension deliver 100 mph top speed, 10 mph/turn acceleration, and Handling Class 3 for crisp pursuit lines.\n\nArmament stays disciplined: a one-space roof turret mounts a twenty-round machine gun guided by a targeting computer for clean tire-shot interdiction, backed by a searchlight, fire extinguisher, eight-point rear wheelguards, and 139 points of plastic armor.",
       "highlights": [
         "1-space roof turret with 20-round machine gun and targeting computer (+1 to hit) for 360-degree tracking",
-        "139 points of plastic armor (35F / 26R / 28L / 28R / 12T / 10U) plus 8-point rear wheelguards",
+        "139 points of plastic armor (35F / 26R / 28L / 28Rt / 12T / 10U) plus 8-point rear wheelguards",
         "Large electric plant and heavy suspension delivering 100 mph top speed, 10 mph/turn accel, and HC 3",
         "Dedicated searchlight, onboard fire extinguisher, and 4 puncture-resistant tires for night patrol duty"
       ]
@@ -423,7 +423,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
         "3 open interior spaces and 1,285 lb of spare payload capacity for passengers, luggage, or stowed tools",
         "Large electric plant and heavy suspension delivering 100 mph top speed, 10 mph/turn accel, and HC 3",
         "Forward 20-round machine gun, 10-shot rear smokescreen, and onboard fire extinguisher",
-        "84 points of plastic armor (22F / 18R / 16L / 16R / 6T / 6U), 4 PR tires, and 6-point rear wheelguards"
+        "84 points of plastic armor (22F / 18R / 16L / 16Rt / 6T / 6U), 4 PR tires, and 6-point rear wheelguards"
       ]
     }
   },
@@ -502,7 +502,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "brochureCopy": "Foundry Motor Works forged the Anvil GT for Division 15 main events where a single blown corner decides the purse. A super electric plant on a heavy chassis with heavy suspension delivers 100 mph top speed, 10 mph/turn acceleration, and Handling Class 3 for tight banked turns under fire.\n\nIts dual-arc battery leaves no safe flank: a front rotary machine gun shreds armor head-on while a two-space roof turret swings a ten-shot rocket launcher across 360 degrees, both backed by a targeting computer, 127 points of plastic armor, ten-point rear wheelguards, and a fire extinguisher.",
       "highlights": [
         "Forward rotary machine gun (20 rounds) plus 2-space roof turret with 10-shot rocket launcher and targeting computer",
-        "127 points of plastic armor (36F / 24R / 24L / 24R / 11T / 8U) plus 10-point plastic rear wheelguards",
+        "127 points of plastic armor (36F / 24R / 24L / 24Rt / 11T / 8U) plus 10-point plastic rear wheelguards",
         "Super electric plant and heavy suspension delivering 100 mph top speed, 10 mph/turn accel, and HC 3",
         "Onboard fire extinguisher and 4 puncture-resistant tires tuned for Division 15 arena endurance"
       ]
@@ -614,7 +614,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "highlights": [
         "Two-space roof turret with rotary machine gun, targeting computer, radar, searchlight, and rear tear-gas smoke",
         "108 points of plastic armor (32 F / 22 R / 20 L / 20 Rt / 8 T / 6 U) plus four 10-pt wheel guards",
-        "Heavy suspension, radial tires, front air dam, and rear spoiler delivering Handling Class 3",
+        "Heavy suspension and radial tires (HC 3), plus a front air dam and rear spoiler for maneuvers at 60 mph and up",
         "100 mph top speed and 10 mph/turn acceleration with onboard fire extinguisher"
       ]
     }
@@ -663,13 +663,6 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
         "mount": "turret"
       },
       {
-        "preset": "weaponLink"
-      },
-      {
-        "preset": "smoke",
-        "mount": "rear"
-      },
-      {
         "preset": "brushcutter",
         "mount": "front"
       },
@@ -693,12 +686,12 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "headline": "Fast Where the Pavement Ends",
       "tagline": "Built to read the ridge before the dust settles.",
       "modelYear": "Series IV",
-      "brochureCopy": "Forged in Redstone Basin for desert trials and outback scouting, the Mesa Dusthound XR mates an extra-heavy midsize chassis to off-road suspension and four solid off-road tires. A heavy electric plant sustains 10 mph-per-turn acceleration and a 100 mph top speed with 580 lb of spare load for field tools and spares.\n\nA linked machine gun and micro-missile launcher ride in a two-space roof turret backed by radar, infrared sight, and a targeting computer. A front brushcutter clears scrub, rear smoke breaks contact, and 130 points of plastic armor plus a fire extinguisher shrug off badlands hazards.",
+      "brochureCopy": "Forged in Redstone Basin for desert trials and outback scouting, the Mesa Dusthound XR mates an extra-heavy midsize chassis to off-road suspension and four solid off-road tires. A super electric plant sustains 10 mph-per-turn acceleration and a 100 mph top speed with 655 lb of load margin and one interior space for a field tool kit.\n\nFrom the two-space roof turret, choose the machine gun for a running fight or the micro-missile launcher for a hard target. Radar, infrared sight, and a targeting computer help you pick the shot. A front brushcutter clears scrub, and 130 points of plastic armor plus a fire extinguisher shrug off badlands hazards.",
       "highlights": [
-        "Two-space roof turret with linked machine gun and micro-missile launcher, plus rear smokescreen",
+        "Two-space roof turret with independently fired machine gun and micro-missile launcher",
         "Full recon sensor suite: infrared sight, radar, and targeting computer",
         "Off-road suspension (HC 2), four solid off-road tires, front brushcutter, and rear spoiler",
-        "130 points of plastic armor (36 F / 26 R / 25 L / 25 Rt / 10 T / 8 U), 100 mph / 10 accel, 580 lb spare load"
+        "130 points of plastic armor (36 F / 26 R / 25 L / 25 Rt / 10 T / 8 U), 100 mph / 10 accel, 655 lb spare load"
       ]
     }
   },
@@ -1243,7 +1236,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
         "Cycle-2 electric drive with 100 mph top speed and 10 mph/turn acceleration at 799 lb",
         "Heavy suspension and radial tires delivering razor-sharp Handling Class 3 agility",
         "Front-mounted micro-missile launcher (10 shots) guided by a built-in targeting computer",
-        "Streamlined 16-point plastic armor shell (10 front, 6 rear) balanced for pit-circuit duels"
+        "Contoured 16-point plastic armor shell (10 front, 6 rear) balanced for pit-circuit duels"
       ]
     }
   },
@@ -1373,7 +1366,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
     "manufacturer": "cairn",
     "ruleset": "deluxe-1985",
     "image": "systems/ballistic-asphalt/assets/samples/deluxe/vehicles/v-cyc-heavy-d15.jpg",
-    "roleSummary": "Division 15 heavy escort cycle with fireproof-armored right-hand heavy sidecar, linked rocket launcher and light laser.",
+    "roleSummary": "Division 15 heavy escort cycle with a nose rocket launcher and a separate light laser on its fireproof-armored right sidecar.",
     "crew": 1,
     "gunners": 0,
     "passengers": 0,
@@ -1417,9 +1410,6 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
         "preset": "aimComputer"
       },
       {
-        "preset": "weaponLink"
-      },
-      {
         "preset": "radar"
       },
       {
@@ -1430,9 +1420,9 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "headline": "Hold the Flank, Shatter the Blockade",
       "tagline": "Heavy escort ordnance built to ride ahead of the pack.",
       "modelYear": "Mark II",
-      "brochureCopy": "When high-value convoys need fast flank security, the Cairn Breakwall answers with heavy-frame authority. Its cycle-4 plant drives the 1,997-pound heavy cycle and right-mounted heavy sidecar to 100 mph at 10 mph/turn acceleration, while heavy cycle suspension, improved sidecar suspension, and 12-DP off-road solid tires lock in Handling Class 3.\n\nA targeting computer, radar, and weapon link coordinate a nose rocket launcher with a sidecar-mounted light laser, backed by rear spikes, cycle blades, and 47 total points of fireproof armor.",
+      "brochureCopy": "When high-value convoys need fast flank security, the Cairn Breakwall answers with heavy-frame authority. Its cycle-4 plant drives the 1,997-pound heavy cycle and right-mounted heavy sidecar to 100 mph at 10 mph/turn acceleration, while heavy cycle suspension, improved sidecar suspension, and 12-DP off-road solid tires lock in Handling Class 3.\n\nTrack the approach on radar, then use the targeting computer to line up the nose rocket launcher or the sidecar light laser. The two fire independently. Rear spikes, cycle blades, and 47 points of fireproof armor cover the withdrawal.",
       "highlights": [
-        "Linked forward rocket launcher (10 shots) and right-sidecar light laser with targeting computer and radar",
+        "Independent forward rocket launcher (10 shots) and right-sidecar light laser, plus targeting computer and radar",
         "Heavy cycle suspension and improved sidecar suspension on three 12-DP off-road solid tires (HC 3)",
         "47 total points of fireproof armor (23 cycle, 24 open-top heavy sidecar) plus rear spikes and cycle blades",
         "Cycle-4 electric drive sustaining 100 mph top speed and 10 mph/turn acceleration with 2 spare sidecar spaces"
@@ -1631,10 +1621,10 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "headline": "Two Wheels Forward, Full Throttle Into the Apex",
       "tagline": "Corner like a blade. Strike like forged iron.",
       "modelYear": "Mark II",
-      "brochureCopy": "Cairn's Iron Ridge racing shop flipped the three-wheeler to build the Wedge R: a reversed two-front, one-rear arena trike delivering Handling Class 3 stability on heavy suspension and three solid tires. Its wide forward track bites into late-braking drifts while a ten-point rear wheelguard shields the lone drive wheel.\n\nA high-resolution targeting computer aims a linked front rotary machine gun and micro-missile launcher straight into exposed flanks. At close quarters, a sloped ramplate over twenty points of nose armor, full body blades, and a rear smokescreen let bold drivers control every Division 15 turn.",
+      "brochureCopy": "Cairn's Iron Ridge racing shop flipped the three-wheeler to build the Wedge R: a reversed two-front, one-rear arena trike delivering Handling Class 3 stability on heavy suspension and three solid tires. Its wide forward track bites into late-braking drifts while a ten-point rear wheelguard shields the lone drive wheel.\n\nPick the rotary machine gun or micro-missile launcher for the high-resolution sight. In a linked salvo, only the selected weapon gets the aiming bonus. The other fires straight ahead, unaimed. At close quarters, a welded ramplate over twenty points of nose armor, full body blades, and a rear smokescreen let bold drivers control every Division 15 turn.",
       "highlights": [
         "Reversed 2-front / 1-rear medium trike with heavy suspension (HC 3), 3 solid tires, and 10-pt rear wheelguard",
-        "Linked front rotary machine gun (20 rounds) and micro-missile launcher (10 rounds) with hi-res targeting computer",
+        "Linked rotary machine gun (20 rounds) and micro-missile launcher (10 rounds), one aimed per salvo",
         "Front ramplate, body blades, and rear smokescreen (10 charges) for close-quarters arena brawls",
         "54 points of plastic armor (20 front, 10 rear, 9 sides, 3 top/underbody), 100 mph top speed, 10 mph/turn accel"
       ]
@@ -1774,10 +1764,10 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "headline": "A Rolling Redoubt on Three Solid Wheels",
       "tagline": "Two crew, three solid wheels, zero ground surrendered.",
       "modelYear": "Series IV",
-      "brochureCopy": "Forged in Steel Valley for high-risk freight columns, the Foundry Rampart Trike turns an extra-heavy reversed frame into a two-crew escort gun platform. Its two-front, one-rear stance rides on heavy suspension and three solid tires for Handling Class 3 stability, clad in ninety points of fireproof armor with a fireproof ramplate and ten-point rear wheelguard.\n\nThe driver lines up a nose autocannon while a gunner sweeps the flanks from a one-space machine-gun turret, both backed by a high-resolution targeting computer. A rear smokescreen and relentless Division 25 ordnance keep every convoy moving.",
+      "brochureCopy": "Forged in Steel Valley for high-risk freight columns, the Foundry Rampart Trike turns an extra-heavy reversed frame into a two-crew escort gun platform. Its two-front, one-rear stance rides on heavy suspension and three solid tires for Handling Class 3 stability, clad in ninety points of fireproof armor with a fireproof ramplate and ten-point rear wheelguard.\n\nThe driver uses a dedicated high-resolution targeting computer to line up the nose autocannon. The gunner covers the flanks manually from a one-space machine-gun turret. A rear smokescreen and relentless Division 25 ordnance keep every convoy moving.",
       "highlights": [
         "Reversed 2-front / 1-rear XL trike with heavy suspension (HC 3), 3 solid tires, and 10-pt fireproof rear wheelguard",
-        "Two-crew layout (driver + gunner) with front autocannon (10 rounds), 1-space turret machine gun (20 rounds), and hi-res targeting computer",
+        "Driver with hi-res targeting computer and front autocannon (10 rounds), gunner with turret machine gun (20 rounds)",
         "90 points of fireproof plastic armor (28 front, 16 rear/sides, 8 top, 6 underbody) plus fireproof front ramplate",
         "Rear smokescreen (10 charges), 100 mph top speed, and 5 mph/turn acceleration under full escort load"
       ]

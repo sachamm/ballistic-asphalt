@@ -8,6 +8,9 @@ import {DELUXE_MANUFACTURERS, DELUXE_VEHICLE_ROSTER, divisionForCost} from "../m
 import {DELUXE_DRIVERS} from "../module/data/samples/deluxe/drivers.mjs";
 import {DELUXE_LIGHT_VEHICLES, DELUXE_LIGHT_VEHICLE_BY_KEY} from "../module/data/samples/deluxe/vehicles-light.mjs";
 import {INSTALLABLE_PRESETS} from "../module/data/equipment.mjs";
+import {fitMagazineHardware} from "../module/rules/purchases.mjs";
+import {linkedWeapons} from "../module/rules/equipment.mjs";
+import {fireLinkBlocker} from "../module/rules/link-readiness.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {wheelPositions} from "../module/rules/vehicles.mjs";
 import {buildBrochureJournalData, buildVehicleActorData, importSampleVehicle} from "../module/services/sample-library.mjs";
@@ -30,10 +33,7 @@ function resolveItem(spec) {
   if (spec.guardCorner !== undefined) item.system.guardCorner = spec.guardCorner;
   if (spec.guardArmor !== undefined) item.system.guardArmor = structuredClone(spec.guardArmor);
   if (spec.retractable !== undefined) item.system.retractable = spec.retractable;
-  if (spec.extraMag) {
-    const max = item.system.ammunition?.max ?? 0;
-    item.system.magazines = [{ id: "mag-1", ammunition: { value: max, max } }];
-  }
+  if (spec.extraMag) item.system = fitMagazineHardware(item, "magazine", "mag-1");
   return item;
 }
 
@@ -192,6 +192,29 @@ test("all 24 light vehicles pass verifyDeluxeVehicle, core construction parity, 
   for (const spec of medVan.items) {
     const kind = INSTALLABLE_PRESETS[spec.preset]?.system?.kind;
     assert(allowedMedKinds.has(kind), `v-van-med-d20 must not carry lethal item "${spec.preset}" (kind "${kind}")`);
+  }
+});
+
+test("Dusthound has tool storage and the Wedge is the only light design with a legal linked salvo", () => {
+  const recon = verifyDeluxeVehicle(DELUXE_LIGHT_VEHICLE_BY_KEY["v-mid-recon-d25"]);
+  assert.equal(recon.spaces - recon.usedSpaces, 1);
+  assert.equal(recon.maxLoad - recon.weight, 655);
+
+  const links = DELUXE_LIGHT_VEHICLES.filter(v => v.items.some(i => i.preset === "weaponLink"));
+  assert.deepEqual(links.map(v => v.key), ["v-trk-rev-d15"]);
+  const [vehicle] = links;
+  // Simulate the GM assigning the two front weapons after embedding gives them IDs.
+  const items = vehicle.items.map((spec, i) => ({ ...resolveItem(spec), id: "item-" + i }));
+  const link = items.find(i => i.system.kind === "weaponLink");
+  link.system.linkMembers = items.filter(i => i.type === "weapon" && i.system.mount === "front").map(i => i.id);
+  assert.equal(link.system.linkMembers.length, 2);
+  const payload = buildVehicleActorData(vehicle, { items, stats: verifyDeluxeVehicle(vehicle) });
+  for (const id of link.system.linkMembers) {
+    link.system.linkAimedWeapon = id;
+    const group = linkedWeapons(items, link.id, { trike: true, operational: true });
+    assert.equal(group.aimedWeaponId, id);
+    assert.equal(group.unaimed.length, 1);
+    assert.equal(fireLinkBlocker({ link, items, vehicle: payload, state: {}, trike: true }), null);
   }
 });
 
