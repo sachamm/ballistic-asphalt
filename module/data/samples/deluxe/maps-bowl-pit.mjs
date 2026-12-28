@@ -93,7 +93,7 @@ export const BOWL_PIT = [
       ],
       tacticalNotes: [
         "Hold the outside lane for a clear run through each turn. A driver cutting inside the rails can line up a broadside across them. The rails stop movement but leave the shot open.",
-        "The orange rim marks the debris boundary. The glowing scrap threatens tires but adds no fire damage. The rest of the infield is road. The GM positions cars at contact for fixed obstacle collisions and adjusts native Walls to match any breach in the perimeter. The background stays fixed."
+        "The orange rim marks the debris boundary. The glowing scrap threatens tires but adds no fire damage. The rest of the infield is road. The GM corrects collision positions only if needed and adjusts native Walls to match any breach in the perimeter. The background stays fixed."
       ]
     }
   },
@@ -114,7 +114,7 @@ export const BOWL_PIT = [
       ],
       tacticalNotes: [
         "Use the outside aisles to swing back behind a pillar. The narrow seam between the ramps gives a straight ground route. The cyan chevrons point up each 20-degree ramp. At the bright lip with the car center still on the deck, the GM records takeoff and later resolves landing on level pavement. The ramp does not launch a car automatically.",
-        "The pink steel squares have 12 DP each. Their striped aprons are flat paint. Position cars at contact for fixed obstacle collisions. When a pillar breaks, check that its terrain tag is gone, delete its four native Walls and mark the opening over the static art. Adjust perimeter Walls for any breaches too."
+        "The pink steel squares have 12 DP each. Their striped aprons are flat paint. Correct collision positions only if needed. When a pillar breaks, check that its terrain tag is gone, delete its four native Walls and mark the opening over the static art. Adjust perimeter Walls for any breaches too."
       ]
     }
   }

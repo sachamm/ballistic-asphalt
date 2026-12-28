@@ -93,7 +93,7 @@ export const CROSSROADS = [{
     tacticalNotes: [
       "Accelerate on the approach or you may run out of time on the exit. Leave room to swing across the oncoming lanes. A rival can hold the far crosswalk under fire from well outside the box.",
       "Use the two gaps in each block's striped curb to cut through the service lane. Entering a curb risks a D3 hazard. The garden screens at the outer corners block movement and sight.",
-      "Corner shops collapse at four breaches, smaller shops at three. The GM places counters at impact. The roofs are static artwork. Check the current Regions for openings, cover and rubble. The GM tracks downloads, finishes and ties by hand."
+      "Corner shops collapse at four breaches, smaller shops at three. The GM corrects collision positions only if needed. The roofs are static artwork. Check the current Regions for openings, cover and rubble. The GM tracks downloads, finishes and ties by hand."
     ]
   }
 }];

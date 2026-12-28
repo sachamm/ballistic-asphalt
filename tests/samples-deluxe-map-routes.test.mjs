@@ -7,6 +7,7 @@ import {sceneTerrainRegions} from "../module/rules/terrain-scene.mjs";
 import {detectTerrainRegions, pointInPolygon} from "../module/rules/terrain.mjs";
 import {edgeFromWall, edgeCrossing, traceEdgeSupport} from "../module/rules/edges.mjs";
 import {movementSchedule} from "../module/rules/movement.mjs";
+import {buildScenarioJournalData} from "../module/services/sample-library.mjs";
 import {planVehicleMove} from "../module/rules/move-plan.mjs";
 
 function readTerrain(map) {
@@ -104,4 +105,31 @@ test("both starting directions offer a ramp bypass on the oval and a clear outsi
       [3520,310,90],[3690,480,180],[3690,1390,180],[3800,1500,90]]), []);
     assert.deepEqual(contacts(yard, [[400,1500,90],[3800,1500,90]]), ["debris","fixedObstacle","debris"]);
   }
+});
+
+test("Overpass simultaneous scans retain both departing wings' armor for the tiebreak", () => {
+  const map = OVERPASS_CANYON[0];
+  const schedule = movementSchedule(50, {ruleset: map.ruleset});
+  // Eleven complete turns and the first phase of turn twelve at starting speed.
+  const before = 11 * schedule.reduce((sum, distance) => sum + distance, 0);
+  const finish = before + schedule[0];
+  assert.equal(finish, 56);
+  assert.equal(map.spawns.length, 4);
+  for (const {id, x, rotation} of map.spawns) {
+    const east = rotation === 90;
+    const center = inches => x + (east ? 1 : -1) * inches * map.grid.size;
+    if (id.endsWith("mail")) {
+      assert.equal(center(finish), east ? 6100 : 300);
+    } else {
+      const end = east ? map.width : 0;
+      assert(Math.abs(center(before) - end) > map.grid.size / 2);
+      assert.equal(center(finish), end);
+    }
+  }
+  // The GM adjudicates this scenario from the imported journal.
+  const guide = buildScenarioJournalData(map).pages[0].text.content;
+  assert.match(guide, /reaches or passes.*eastbound x 6100, westbound x 300/);
+  assert.match(guide, /same-phase scans.*mail cars, then the wings/);
+  assert.match(guide, /retires safely.*exterior armor at exit for ties.*cannot return or fire/);
+  assert.match(guide, /lost overboard counts as zero/);
 });

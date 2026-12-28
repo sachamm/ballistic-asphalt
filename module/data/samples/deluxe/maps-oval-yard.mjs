@@ -89,7 +89,7 @@ function splitOval() {
       tacticalNotes: [
         "The curves are flat. Set your lane before the short dividers. An inside pass saves distance but puts you in crossfire at the gap.",
         "The amber plates on the inner lanes mark 20-degree ramps. Leave space to land before the bend. The GM records takeoff at the lip with the center on the plate and resolves landing. Crossing alone does not launch a car.",
-        "The raised shells are heavy walls, with ground-level pedestrian refuges in the facing recesses. Roofs are out of play. The GM tracks checks, places counters at contact and adjusts the native Walls and static map markings for breaches."
+        "The raised shells are heavy walls, with ground-level pedestrian refuges in the facing recesses. Roofs are out of play. The GM tracks checks, corrects collision positions only if needed and adjusts the native Walls and static map markings for breaches."
       ]
     }
   };
@@ -151,7 +151,7 @@ function scrapyard() {
       tacticalNotes: [
         "The loose metal in the gate alleys and along the crusher is debris. Brake before the narrow dogleg. Heaps of broken concrete at the mills and sheds are rubble.",
         "Turn early for a clear outer run. It costs distance but leaves room to line up a shot down the fence. The crusher blocks a direct shot between the starts.",
-        "The GM judges crossings, positions cars at contact and opens native Walls to match any breaches. Mark changes over the static art. The crusher stays locked off. Its rollers, the roof machinery and the buried rails have no separate effects."
+        "The GM judges crossings, corrects collision positions only if needed and opens native Walls to match any breaches. Mark changes over the static art. The crusher stays locked off. Its rollers, the roof machinery and the buried rails have no separate effects."
       ]
     }
   };
