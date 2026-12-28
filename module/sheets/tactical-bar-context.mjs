@@ -1,0 +1,396 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Read-only Foundry adapter. Resolve documents afresh on every render and dispatch.
+// No placeables, Documents, or world collections cross the VM boundary.
+import {encounter, boundaryCollisionPreview, tokenPose, vehicleWaterNames} from "../services/gameplay.mjs";
+import {phaseDebrisStatus} from "../services/debris-production.mjs";
+import {analyzeParticipantConflicts, buildRepairRosterPreview} from "../services/occupancy-reconciliation.mjs";
+import {guidanceOperator} from "../services/remote-guidance.mjs";
+import {footAllowance, footSpeed} from "../services/pedestrians.mjs";
+import {carriedByActor} from "../services/rigs.mjs";
+import {towingActorOf} from "../services/trailers.mjs";
+import {projectPhaseObligations} from "../rules/movement-obligations.mjs";
+import {controllerId} from "../rules/substitute-driver.mjs";
+import {originalConstruction, installedPlantType} from "../rules/construction.mjs";
+import {builtArmorTypes} from "../rules/armor-type-change.mjs";
+import {builtTires} from "../rules/tire-change.mjs";
+import {builtArmor, installedArmorView} from "../rules/record-locks.mjs";
+import {validateRulesContext} from "../rules/profiles.mjs";
+import {phaseStamp} from "../rules/hazards.mjs";
+import {vehicleJumpImpact, besideDoor} from "../rules/boarding.mjs";
+import {conscious} from "../rules/personal-effects.mjs";
+import {resting} from "../rules/pedestrians.mjs";
+import {climbRecord} from "../rules/climbing.mjs";
+import {windShellClosed} from "../rules/wind-shell.mjs";
+import {isFunnyCar, shellOpen} from "../rules/drag-racing.mjs";
+import {contactKey, readContacts} from "../rules/collision-contact.mjs";
+import {pushesAgainst} from "../rules/vehicle-impact.mjs";
+import {validateBoundaryDecision} from "../rules/boundary-collision.mjs";
+import {arcFacing, counterCorners, overlaps} from "../rules/geometry.mjs";
+import {counterDimensions, vehicleArc} from "../rules/vehicles.mjs";
+import {counterLayout, isLongBody, longCounterOffset, longDefaultPlace, mountLayout} from "../rules/armor-locations.mjs";
+import {counterParts, firingPoint, lineLength} from "../rules/line-of-fire.mjs";
+import {turretBlockedEnd} from "../rules/turrets.mjs";
+import {ammunitionSupply} from "../rules/ammunition.mjs";
+import {DROPPED_KINDS} from "../rules/equipment.mjs";
+import {vehicleWeaponFireBlocker} from "../rules/weapon-readiness.mjs";
+import {participantLabel, sceneTokenCandidates} from "./scene-targets.mjs";
+import {filterVisibleRegions} from "./preview-core.mjs";
+import {projectOccupantsAndOperator} from "./tactical-bar-state.mjs";
+
+const list=value=>value?.contents??(value instanceof Map?[...value.values()]:Array.from(value??[]));
+const plain=value=>structuredClone(value?.toObject?.()??value);
+const owns=(doc,user)=>Boolean(doc&&user&&(user.isGM||(doc.testUserPermission?.(user,"OWNER")??(user===globalThis.game?.user&&doc.isOwner))));
+const identity=({id,uuid,type,name})=>({id,uuid,type,name});
+const record=doc=>({...identity(doc),system:plain(doc.system)});
+const equipment=actor=>list(actor.items).map(record);
+const only=rows=>rows.length===1?rows[0]:null;
+const missing="Token missing on scene — place or reselect counter";
+
+function liveMap(canvas,user,state,displayModes) {
+  const scene=canvas?.scene;
+  const ready=Boolean(scene?.id&&canvas.ready&&(!state.active||!state.scene||state.scene===scene.id));
+  const tokens=ready?list(canvas.tokens?.placeables).filter(t=>{
+    const d=t.document;
+    return d?.uuid&&d.parent?.id===scene.id&&!t.isPreview&&t.actor?.uuid&&
+      (!scene.tokens?.get||scene.tokens.get(d.id)===d)&&(!d.actor||d.actor.uuid===t.actor.uuid)&&
+      (user.isGM||(!d.hidden&&!d.isSecret&&t.isVisible===true));
+  }):[];
+  const snapshot={ready,sceneId:scene?.id,tokens,isGM:user.isGM,displayModes};
+  const targeted=only(list(user.targets));
+  const target=tokens.includes(targeted)?targeted:null;
+  const labels=new Map(sceneTokenCandidates(snapshot).map(row=>[row.value,row.label]));
+  const label=t=>user.isGM?t.document.name:labels.get(t.document.uuid);
+  return {scene,ready,tokens,snapshot,target:target&&(user.isGM||labels.has(target.document.uuid))?target:null,label,
+    controlled:list(canvas?.tokens?.controlled??tokens.filter(t=>t.controlled))};
+}
+
+function selection(map,ui,roster,user) {
+  const tokenUuid=ui.actingTokenUuid??ui.selectedTokenUuid;
+  const actorUuid=ui.actingActorUuid??ui.selectedActorUuid;
+  const eligible=a=>a&&owns(a,user)&&!a.system.destroyed&&(a.type==="vehicle"||a.type==="driver"&&a.system.onFoot!==false);
+  const matches=t=>roster.get(t.actor.uuid)===t.actor&&eligible(t.actor)&&(!actorUuid||actorUuid===t.actor.uuid);
+  const placements=actorUuid&&!tokenUuid&&map.ready?list(map.scene.tokens).filter(t=>t.actor?.uuid===actorUuid):[];
+  if(placements.length>1)return {source:null,selected:null};
+  const token=tokenUuid?map.tokens.find(t=>t.document.uuid===tokenUuid):
+    actorUuid?only(map.tokens.filter(matches)):only(map.controlled);
+  if(token&&map.tokens.includes(token)&&matches(token))return {source:token,selected:token.actor};
+  // Only speed-style vehicle actions can survive an explicit actor pin with
+  // no counter. Never use this path to recover a stale token or choose among
+  // duplicate counters. An invisible scene counter is not a missing counter.
+  const actor=actorUuid&&!tokenUuid&&roster.get(actorUuid);
+  const placed=placements.length>0;
+  return {source:null,selected:!placed&&actor?.type==="vehicle"&&eligible(actor)?actor:null};
+}
+
+function movementRow(actor,token,map,state,user,actors,services) {
+  const hidden=user.isGM?Boolean(token?.document.hidden):!token;
+  const name=user.isGM?actor.name:hidden?"":participantLabel(actor,map.snapshot);
+  const row={...identity(actor),name,hidden,tokenUuid:token?.document.uuid,system:actor.system};
+  if(actor.type==="driver") {
+    row.footSpeed=services.footSpeed(actor,state);
+    row.footAllowance=services.footAllowance(actor,state);
+  } else {
+    row.towed=Boolean(services.towingActorOf(actor));
+    row.carried=Boolean(services.carriedByActor(actor));
+    row.driver=actor.system.guidance?.senderId?services.guidanceOperator(actor,state):actors.get(controllerId(actor.system));
+  }
+  return row;
+}
+
+// Keep hidden entries only inside the canonical ordering projection. Even visible
+// opponents expose movement fields only, never their equipment, crew or notes.
+function participant(row,full) {
+  const {system,driver,...out}=row;
+  if(full)return {...out,system:plain(system),driver:driver?record(driver):null};
+  const {speed,destroyed,turnState={},pedestrian={}}=system;
+  const {phase,spent,heldMove,heli,halfMovePhase}=turnState;
+  out.system=row.type==="driver"?{destroyed,pedestrian:{phase:pedestrian.phase,spent:pedestrian.spent,
+    encounter:pedestrian.encounter,stamp:pedestrian.stamp}}:{speed,destroyed,turnState:plain({phase,spent,heldMove,heli,halfMovePhase})};
+  return out;
+}
+
+function conflictNotes(diagnostic) {
+  return diagnostic.conflicts.map(c=>({...c,text:[c.kind,c.personName||c.itemName,c.documentUuid,
+    c.vehicleUuids.join(", "),...c.collisionStatus.map(pair=>pair.status??pair.admission)].filter(Boolean).join(" · ")}));
+}
+
+function launcherInput(scene,actors,ui) {
+  const proposed=scene?list(scene.tokens).map(t=>t.actor).filter(a=>a?.type==="vehicle"||
+    a?.type==="driver"&&a.system.onFoot!==false):[...actors.values()].filter(a=>a.type==="vehicle");
+  const participants=[...new Map(proposed.filter(a=>!a.system.destroyed).map(a=>[a.uuid,a])).values()];
+  const proposedState={active:false,id:"",turn:1,phase:1,participants:participants.map(a=>a.uuid),collisionContacts:[]};
+  const options={participants,state:proposedState,actors};
+  const diagnostic=analyzeParticipantConflicts(options);
+  const repairPreview=buildRepairRosterPreview({...options,sceneId:scene?.id??null});
+  const records=new Set(participants);
+  for(const a of participants) {
+    for(const member of a.system.crew??[])records.add(actors.get(member.actorId));
+    if(a.system.sidecar?.attached)records.add(actors.get(a.system.sidecar.passengerId));
+  }
+  const recordMismatches=[],unsupportedRecords=[];
+  for(const a of participants.filter(a=>a.type==="vehicle")) {
+    const s=a.system;
+    try {
+      if(s.initialized||s.originalConstruction?.chassis)originalConstruction(s.design,s.originalConstruction,true);
+      if(!s.initialized)continue;
+      builtArmorTypes(s.design,s.armorTypes);
+      builtTires(s.design,s.installedTires);
+      builtArmor(installedArmorView(s),s.installedArmor);
+      installedPlantType(s.design,s.installedPlant);
+    } catch(error){recordMismatches.push({id:a.uuid,text:`${a.name}: ${error.message}`});}
+  }
+  for(const a of actors.values())if(a.type==="driver"&&(a.system.boarding?.encounter||a.system.personalOperation?.encounter))records.add(a);
+  for(const a of records)if(a)for(const doc of [a,...list(a.items)]) {
+    try{validateRulesContext(doc.system.rules);}
+    catch(error){unsupportedRecords.push({id:doc.uuid,text:`${doc.name}: ${error.message}`});}
+  }
+  return {candidates:participants.map(a=>({...record(a),items:equipment(a)})),
+    actors:[...records].filter(Boolean).map(record),diagnostic:plain(diagnostic),repairPreview:plain(repairPreview),
+    launcher:{checklistExpanded:Boolean(ui.launcher?.checklistExpanded),conflicts:conflictNotes(diagnostic),recordMismatches,unsupportedRecords}};
+}
+
+function recovery(state,user,roster,actors,services) {
+  const {status,ledger}=services.phaseDebrisStatus(state);
+  if(!user.isGM)return {phaseDebrisStatusValue:status};
+  const participants=[...roster.values()];
+  const diagnostic=analyzeParticipantConflicts({participants,state,actors});
+  const affected=ledger?.vehicles??(ledger?.step==="fire"?participants.filter(a=>a.type==="vehicle").map(a=>a.uuid):[]);
+  return {phaseDebrisStatusValue:status,phaseDebrisLedger:plain(ledger??null),phaseDebrisUnreadable:status==="damaged",
+    phaseDebrisAffectedRecords:[...affected],diagnostic:plain(diagnostic),gmQueue:{activeLegacyConflicts:conflictNotes(diagnostic)}};
+}
+
+function forcedMode(actor,state) {
+  const local=actor?.system.turnState;
+  if(!local)return null;
+  if(local.crash&&!(local.crash.notBefore>phaseStamp(state)))return {active:true,kind:"crash",label:local.crash.kind||"Crash"};
+  for(const kind of ["falling","airborne","edgeSlide","special"])if(local[kind])return {active:true,kind,label:local[kind].kind??kind};
+  return null;
+}
+
+function poseOf(token) {
+  if(!token)return null;
+  try {
+    const shape=tokenPose(token.document);
+    return [shape.pose.x,shape.pose.y,shape.pose.rotation,shape.length,shape.width].every(Number.isFinite)&&
+      shape.length>0&&shape.width>0?shape:null;
+  } catch{return null;}
+}
+
+function targetInput(map,source,roster) {
+  const t=map.target;
+  if(!t||!["vehicle","driver"].includes(t.actor.type)||t===source||roster.get(t.actor.uuid)!==t.actor||t.actor.uuid===source?.actor.uuid||
+    (t.actor.type==="driver"&&t.actor.system.onFoot===false))return null;
+  const shape=poseOf(t),from=poseOf(source);
+  if(!shape)return null;
+  const target={uuid:t.document.uuid,actorUuid:t.actor.uuid,name:map.label(t),actorType:t.actor.type,...shape};
+  if(from&&t.actor.type==="vehicle") {
+    const {body,bed}=t.actor.system.design??{};
+    target.facing=isLongBody(body)?longDefaultPlace(longCounterOffset(shape.pose,from.pose),
+      counterLayout(body,shape.length,shape.width,bed)):arcFacing(shape.pose,from.pose,counterDimensions(body));
+  }
+  return target;
+}
+
+// Each weapon has its own origin. Only supply a common range chip when all
+// mounts agree. The service still resolves obstruction, sight and legal hits.
+function weaponRows(actor,items,state,source,target) {
+  if(actor?.type!=="vehicle")return undefined;
+  const from=poseOf(source),design=actor.system.design??{};
+  const weapons=items.filter(item=>item.type==="weapon").map(item=>{
+    const data=item.system;
+    const dropped=DROPPED_KINDS.includes(data.kind);
+    const row={dropped,id:item.id,name:item.name,mount:data.mount,toHit:data.toHit,damage:data.damage,
+      isSalvoCapable:Boolean(data.variablePod),disabledReason:!from?missing:!dropped&&!target?"Choose one visible scene target.":""};
+    try {
+      if(data.kind!=="laser") {
+        const ammo=ammunitionSupply(data).ammunition;
+        row.ammo=ammo?.value;
+        row.maxAmmo=ammo?.max;
+      }
+      row.disabledReason||=vehicleWeaponFireBlocker({weapon:item,items,vehicle:actor.system,state})?.reason??"";
+      if(from&&target&&!dropped) {
+        const origin=firingPoint(from,data.pintle?"sunroof":data.mount,mountLayout(design.body));
+        const options={sponson:data.sponson,pintle:data.pintle,onSidecar:Boolean(data.onSidecar),
+          sidecarSide:actor.system.sidecar?.side??design.sidecarSide??"right",blockedEnd:turretBlockedEnd(items,design,data.mount)};
+        const part=counterParts(target).find(p=>vehicleArc(from.pose,p,data.mount,design.body,options));
+        row.inArc=Boolean(part);
+        if(part)row.range=lineLength(origin,part);
+      }
+    } catch(error){row.disabledReason=error.message;}
+    return row;
+  });
+  if(target&&weapons.length&&weapons.every(w=>Number.isFinite(w.range)&&w.range===weapons[0].range))target.range=weapons[0].range;
+  return weapons;
+}
+
+function collisionInput({source,target,map,user,users,state,ui,services}) {
+  if(source?.actor.type!=="vehicle")return {};
+  let contacts;
+  try{contacts=readContacts(state.collisionContacts);}
+  catch{return {globalWaitingNotice:"GM review of collision contacts is required."};}
+  const seen=new Set(map.tokens.map(t=>t.document.uuid));
+  // Linked counters share a vehicle, but only the struck counter owes the push.
+  const involved=contacts.filter(c=>c.tokens[c.actors.indexOf(source.actor.uuid)]===source.document.uuid&&
+    (user.isGM||c.tokens.every(uuid=>seen.has(uuid))));
+  const [due]=pushesAgainst(involved,source.actor.uuid,state);
+  // Gameplay stores the default on impact too. Only a confirmed local choice
+  // distinguishes a saved pivot from an untouched default.
+  const pendingPush=due?{contact:due.key,dueThisPhase:true,isStruckDriver:owns(source.actor,user),
+    choices:due.choices,selectedPivot:due.pivot,pivotSaved:ui.savedPivot?.contact===due.key&&
+      ui.savedPivot.phase===`${state.id}:${state.turn}:${state.phase}`&&ui.savedPivot.pivot===due.pivot}:null;
+  if(pendingPush||!target||!poseOf(source))return {pendingPush};
+  const a=source.document,b=map.target.document;
+  const contact=contactKey(source.actor.uuid,target.actorUuid);
+  const prior=contacts.find(c=>c.key===contact);
+  const collision={contact,tokenAUuid:a.uuid,tokenBUuid:b.uuid,priorContact:prior?{status:prior.status}:null,
+    mapDefaults:{type:"auto",sideA:"auto",sideB:"auto"}};
+  if(target.actorType!=="vehicle")return {collision};
+  let live;
+  try{live=services.boundaryCollisionPreview(source.actor,{tokenUuid:a.uuid,targetUuid:b.uuid},state);}
+  catch{return {collision:null};}
+  if(!live||live.tokenAUuid!==a.uuid||live.tokenBUuid!==b.uuid||live.contact!==contact)return {collision:null};
+  if(!live.geometry?.border)return {collision:{...collision,geometryRevision:live.geometryRevision}};
+  const defender=u=>{
+    const controls=t=>owns(t.actor,u)&&owns(t.document,u);
+    return live.geometry.rammer==="A"?controls(map.target):live.geometry.rammer==="B"?controls(source):controls(map.target)||controls(source);
+  };
+  const decision=live.pendingDecision;
+  const chooser=decision&&users.get(decision.defenderId);
+  const checked=decision&&validateBoundaryDecision(decision,{...live,defenderAuthorized:defender(chooser)});
+  return {collision:{...collision,isDefender:defender(user),geometry:{border:true},geometryRevision:live.geometryRevision,
+    boundaryDecision:checked?.valid?checked.decision:null,defenderName:checked?.valid?chooser.name:"",
+    stage:checked?.valid?"gm-resolution":"boundary"}};
+}
+
+function jumpInput(person,vehicle,source,user,state,map,ui) {
+  if(!person||vehicle?.type!=="vehicle"||vehicle.system.guidance?.senderId)return null;
+  const picker=ui.pointPicker?.mode==="jump"?ui.pointPicker:null;
+  const side=picker?.side==="right"?"right":"left";
+  const info={offered:true,side,personUuid:person.uuid,targetUuid:source?.document.uuid,landingSquare:"Auto"};
+  const refuse=disabledReason=>({...info,disabledReason});
+  const s=person.system,v=vehicle.system,stamp=phaseStamp(state);
+  if(!source||!poseOf(source))return refuse(missing);
+  if(!owns(person,user)||!owns(source.document,user))return refuse("Own the person, vehicle and counter to jump. Ask the owner or GM.");
+  if(person.isToken&&person.token?.parent?.id!==map.scene.id)return refuse("This person's counter is on another scene.");
+  if(!s.health||!conscious(s))return refuse("This character cannot act.");
+  if(s.boarding?.encounter||s.personalOperation?.encounter||climbRecord(s.pedestrian,state)||
+    resting(s.pedestrian??{})||s.pedestrian?.standingUntil>stamp)return refuse("Finish the current action, climb or rest first.");
+  if(state.collapseTraps?.[vehicle.uuid]>stamp)return refuse("Rubble traps the occupants.");
+  if(windShellClosed(v.design??{}))return refuse("Open the wind shell first.");
+  if(isFunnyCar(v.design?.body)&&!shellOpen(v.doors))return refuse("Raise the body shell first.");
+  if(list(vehicle.items).some(({system:i})=>i.kind==="safetySeat"&&i.location!=="cargo"&&i.assignedCrew===person.id&&
+    i.durability?.value>0&&i.seatHarness))return refuse("Use the timed exit to release the harness.");
+  try{info.injuryDice=vehicleJumpImpact(v.speed,{surface:v.conditions?.surface,ruleset:state.rules?.ruleset}).formula;}
+  catch(error){return refuse(error.message);}
+  // Never probe invisible obstacles. Automatic placement and final rounded
+  // pixel clearance belong to the boarding service.
+  if(picker&&!picker.auto) {
+    const {x,y}=picker,shape=poseOf(source),scene=map.scene;
+    const bounds=scene.dimensions?.sceneRect??scene;
+    const inside=(value,start,size)=>!size||((value-.125)*shape.scale>=(start??0)&&(value+.125)*shape.scale<=(start??0)+size);
+    if(![x,y].every(n=>n>=.125&&Number.isInteger((n-.125)*4))||!inside(x,bounds.x,bounds.width)||
+      !inside(y,bounds.y,bounds.height)||!besideDoor({x,y},shape.pose,side,shape.length,shape.width))return refuse("Choose a quarter-inch square beside the door on this scene.");
+    const box=counterCorners({x,y,rotation:0},.25-1e-8,.25-1e-8);
+    for(const token of map.tokens) {
+      if(token.actor.uuid===person.uuid||token.actor.type==="driver"&&token.actor.system.onFoot===false)continue;
+      const other=poseOf(token);
+      if(other&&overlaps(box,counterCorners(other.pose,other.length-1e-8,other.width-1e-8)))return refuse("The exit square is occupied.");
+    }
+    info.landingSquare=`${x}, ${y}`;
+  }
+  return info;
+}
+
+/**
+ * Inject getGame/getCanvas/encounter/resolveUuid for isolated clients and tests.
+ * ui may pin actingTokenUuid or actingActorUuid. A stale pin never falls back
+ * to a different controlled actor. The application owns drafts and selection.
+ */
+export function createTacticalBarInput(deps={}) {
+  const services={footSpeed,footAllowance,towingActorOf,carriedByActor,guidanceOperator,
+    boundaryCollisionPreview,phaseDebrisStatus,vehicleWaterNames,...deps};
+  return async function getInput({ui={},app}={}) {
+    const game=deps.getGame?deps.getGame():deps.game??globalThis.game;
+    const canvas=deps.getCanvas?deps.getCanvas():Object.hasOwn(deps,"canvas")?deps.canvas:globalThis.canvas;
+    const user=game.user;
+    const state=(deps.encounter??encounter)();
+    const actors=new Map(list(game.actors).map(a=>[a.id,a]));
+    const users=new Map(list(game.users).map(u=>[u.id,u]));
+    users.set(user.id,user);
+    const gm=game.users?.activeGM??[...users.values()].find(u=>u.isGM&&u.active);
+    const map=liveMap(canvas,user,state,deps.displayModes??globalThis.CONST?.TOKEN_DISPLAY_MODES??{});
+    const scene=map.scene?{id:map.scene.id,name:map.scene.name}:null;
+    const base={user:{id:user.id,name:user.name,isGM:Boolean(user.isGM)},scene,hasActiveGM:Boolean(gm),
+      gmViewingOtherScene:Boolean(state.scene&&gm&&(gm.id===user.id?scene?.id:gm.viewedScene)!==state.scene),
+      collision:null,pendingPush:null,now:Date.now(),actor:null,actingToken:null,targetSnapshot:null,participants:[],actors:[],items:[],crewActors:[],candidates:[]};
+    if(!state.active)return {...base,state:{active:false},...(user.isGM?launcherInput(map.scene,actors,ui):{})};
+
+    const byUuid=new Map([...actors.values(),...map.tokens.map(t=>t.actor)].map(a=>[a.uuid,a]));
+    const resolve=deps.resolveUuid??globalThis.foundry?.utils?.fromUuidSync??(uuid=>byUuid.get(uuid));
+    const roster=new Map();
+    for(const uuid of state.participants??[]) {
+      let a;
+      try{a=resolve(uuid);}catch{continue;}
+      if(a?.uuid===uuid&&["vehicle","driver"].includes(a.type))roster.set(uuid,a);
+    }
+    const {source,selected}=selection(map,ui,roster,user);
+    const rows=[...roster.values()].map(a=>movementRow(a,source?.actor===a?source:map.tokens.find(t=>t.actor===a),
+      map,state,user,actors,services));
+    const projected=projectPhaseObligations({state,participants:rows,viewerIsGM:user.isGM});
+    const visibleIds=new Set(rows.filter(r=>user.isGM||!r.hidden).map(r=>r.uuid));
+    const incomplete=(state.participants??[]).some(uuid=>!roster.has(uuid));
+    const obligations={...projected,movementComplete:!incomplete&&projected.movementComplete,
+      mayHold:uuid=>visibleIds.has(uuid)&&projected.mayHold(uuid),
+      orderRefusalFor:(uuid,options)=>visibleIds.has(uuid)?projected.orderRefusalFor(uuid,options):null};
+    const participants=rows.filter(r=>user.isGM||!r.hidden).map(r=>participant(r,user.isGM));
+    const actor=selected?participant(rows.find(r=>r.uuid===selected.uuid),true):null;
+    if(actor) {
+      actor.name=source?.document.name??selected.name;
+      if(!user.isGM)delete actor.driver;
+    }
+    const actingToken=source?{uuid:source.document.uuid,id:source.document.id,name:source.document.name,
+      actorUuid:selected.uuid,actorType:selected.type,isOwner:owns(source.document,user),...poseOf(source)}:null;
+    const targetSnapshot=targetInput(map,source,roster);
+    const items=selected?equipment(selected):[];
+    const vehicle=selected?.type==="vehicle"?selected:null;
+    const sender=actors.get(vehicle?.system.guidance?.senderId);
+    const senderVisible=sender&&roster.has(sender.uuid)&&(user.isGM||map.tokens.some(t=>t.actor===sender));
+    const isSenderOwner=Boolean(senderVisible&&owns(sender,user));
+    const radioBlocked=Boolean(vehicle?.system.guidance?.senderId&&(!isSenderOwner||!services.guidanceOperator(vehicle,state)));
+    const operator=vehicle&&projectOccupantsAndOperator({vehicle,actors:[...actors.values()],state,
+      isVehicleOwner:true,isSenderOwner,radioBlocked});
+    const crew=operator?(operator.remoteLinked?(operator.commandOperator?[operator.commandOperator]:[]):operator.physicalOccupants):[];
+    const ownedCrew=crew.filter(person=>owns(person,user));
+    const person=ui.actingCrewId?ownedCrew.find(p=>p.id===ui.actingCrewId):ownedCrew[0];
+    const crewSelectionStale=Boolean(vehicle&&ui.actingCrewId&&!person);
+    // Keep the remaining stations visible for reselection, but withhold the
+    // actionable roster from descriptors until an explicit station is valid.
+    const related=ownedCrew.map(record);
+    const crewActors=crewSelectionStale?[]:[...related];
+    if(isSenderOwner)related.push(record(sender));
+    if(vehicle&&!user.isGM) {
+      // Preserve the link restriction without exposing an unseen sender's ID.
+      if(actor.system.guidance?.senderId&&!isSenderOwner)actor.system.guidance={senderId:"unavailable"};
+    }
+    const returnId=ui.returnVehicleUuid??ui.returnVehicle?.uuid;
+    const home=actor?.type==="driver"&&participants.find(p=>p.uuid===returnId&&p.type==="vehicle"&&owns(roster.get(p.uuid),user));
+    const safeState=user.isGM?plain(state):{
+      active:true,id:state.id,turn:state.turn,phase:state.phase,scene:state.scene,revision:state.revision,
+      movementStarted:Boolean(state.movementStarted),rules:plain(state.rules),participants:participants.map(p=>p.uuid)
+    };
+    // The VM also computes its own roster completeness gate. A single unresolved
+    // reference blocks fire irrespective of how many unseen movers remain.
+    if(!user.isGM&&(incomplete||obligations.hiddenBlocking))safeState.participants.push(null);
+    const regions=list(map.scene?.regions);
+    const waterNames=vehicle&&source&&filterVisibleRegions(regions,user).length===regions.length?
+      services.vehicleWaterNames(source.document):[];
+    return {...base,state:safeState,actor,items,actors:related,participants,obligations,actingToken,targetSnapshot,
+      isVehicleOwner:Boolean(selected),isSenderOwner,radioBlocked,crewActors,crewSelectionStale,actingCrewId:vehicle?person?.id??null:actor?.id??null,
+      returnVehicle:home?identity(home):null,jumpInfo:jumpInput(person,vehicle,source,user,state,map,ui),
+      forcedState:forcedMode(actor,state),weapons:weaponRows(actor,items,state,source,targetSnapshot),
+      waterNames,moveDraft:{...ui.moveDraft,waterNames},viewerIsGM:Boolean(user.isGM),
+      activeTokenUuid:actingToken?.uuid,activeActorUuid:actor?.uuid,targetedTokenUuid:targetSnapshot?.uuid,
+      targetedActorUuid:targetSnapshot?.actorUuid,...recovery(state,user,roster,actors,services),
+      ...collisionInput({source,target:targetSnapshot,map,user,users,state,ui,services})};
+  };
+}

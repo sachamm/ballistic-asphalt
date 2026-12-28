@@ -1,0 +1,382 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {createTacticalBarInput} from "../module/sheets/tactical-bar-context.mjs";
+import {buildTacticalBarContext as bar} from "../module/sheets/tactical-bar-vm.mjs";
+
+function setup(isGM=false) {
+  const player={id:"p",name:"Player",isGM:false,active:true,targets:new Set()};
+  const gm={id:"g",name:"GM",active:true,isGM:true,viewedScene:"s",targets:new Set()};
+  const user=isGM?gm:player;
+  const actors=new Map(),users=new Map([[player.id,player],[gm.id,gm]]);
+  users.activeGM=gm;
+  const scene={id:"s",name:"Street",tokens:new Map(),grid:{size:100,distance:15},width:1200,height:1200};
+  const canvas={scene,ready:true,tokens:{placeables:[],controlled:[]}};
+  const state={active:true,id:"e",scene:"s",turn:1,phase:1,participants:[],pending:[]};
+  function actor(id,type="vehicle",owner=true) {
+    const system=type==="vehicle"?{design:{body:"midsize"},speed:30,built:true,crew:[],turnState:{},handling:3,
+      acceleration:10,topSpeed:100,tires:[]}:{onFoot:false,health:{value:3},pedestrian:{pace:"walk"}};
+    const a={id,uuid:"Actor."+id,name:"Private "+id,type,system,items:{contents:[]},testUserPermission:u=>u===player&&owner};
+    actors.set(id,a);
+    return a;
+  }
+  function place(a,y) {
+    const id="t"+a.id;
+    const document={id,actor:a,parent:scene,uuid:"Scene.s.Token."+id,documentName:"Token",name:"Counter "+id,
+      displayName:50,testUserPermission:a.testUserPermission,x:300,y,
+      toObject(){return {x:this.x,y:this.y,width:.5,height:1,rotation:0};}};
+    const t={document,actor:a,isVisible:true,isOwner:a.testUserPermission(user)};
+    scene.tokens.set(id,document);
+    canvas.tokens.placeables.push(t);
+    state.participants.push(a.uuid);
+    return t;
+  }
+  const car=actor("a"),driver=actor("d","driver"),enemy=actor("b","vehicle",false);
+  car.system.crew=[{actorId:driver.id,role:"driver"}];
+  const source=place(car,500),target=place(enemy,200);
+  canvas.tokens.controlled=[source];
+  user.targets.add(target);
+  const deps={game:{user,actors,users},getCanvas:()=>canvas,encounter:()=>state,displayModes:{ALWAYS:50},
+    phaseDebrisStatus:()=>({status:"fresh"}),boundaryCollisionPreview:()=>null};
+  const get=createTacticalBarInput(deps);
+  return {deps,get,actor,place,user,gm,scene,canvas,state,car,driver,enemy,source,target};
+}
+
+test("live counter, station, persisted geometry, targeting and snapshots refresh without mutating UI",async()=>{
+  const {get,source,target,car,driver,user,state}=setup();
+  const ui=Object.freeze({actingCrewId:driver.id});
+  const first=await get({ui});
+  assert.equal(first.actingToken.uuid,source.document.uuid);
+  assert.equal(first.targetSnapshot.uuid,target.document.uuid);
+  assert.equal(first.targetSnapshot.facing,"rear");
+  assert.equal(first.targetSnapshot.pose.y,2.5);
+  assert.equal(bar(first).row2.crewTabs.selectedId,driver.id);
+  assert.equal(first.jumpInfo.offered,true);
+  assert.equal(first.jumpInfo.targetUuid,source.document.uuid);
+  car.system.speed=0;
+  target.document.y=300;
+  state.revision=3;
+  const next=await get({ui});
+  assert.equal(first.actor.system.speed,30);
+  assert.equal(next.targetSnapshot.pose.y,3.5);
+  assert.match(next.jumpInfo.disabledReason,/ordinary exit/);
+  assert.equal(next.state.revision,3);
+  user.targets.add(source);
+  assert.equal((await get()).targetSnapshot,null);
+});
+
+test("hidden movers block fire without exposing names, count, references, queues or inventory",async()=>{
+  const {get,car,target,state,actor,place}=setup();
+  target.document.hidden=true;
+  car.system.speed=0;
+  state.pending=[{label:"private damage"}];
+  state.reconcile=[{text:"private injury"}];
+  const other=place(actor("classified"),100);
+  other.isVisible=false;
+  const input=await get();
+  assert.equal(input.obligations.hiddenBlocking,true);
+  assert.equal(input.obligations.movers.length,0);
+  assert.equal(input.participants.length,1);
+  assert.equal(input.targetSnapshot,null);
+  assert.equal(bar(input).showHiddenNotice,true);
+  assert.equal(bar(input).tray.fire.movementComplete,false);
+  assert.doesNotMatch(JSON.stringify(input),/classified|Actor\.b|Token\.tb|Private b|private damage|private injury/);
+  target.actor.system.speed=other.actor.system.speed=0;
+  assert.equal(bar(await get()).tray.fire.movementComplete,true);
+});
+
+test("visible opponents expose token labels only and cannot become acting records",async()=>{
+  const {get,enemy,target,canvas}=setup();
+  enemy.system.notes="top secret";
+  enemy.items.contents.push({name:"secret weapon"});
+  target.document.displayName=0;
+  const input=await get();
+  assert.equal(input.targetSnapshot.name,"Vehicle");
+  assert.doesNotMatch(JSON.stringify(input),/Private b|Counter tb|secret/);
+  canvas.tokens.controlled=[target];
+  assert.equal((await get()).actor,null);
+  target.document.isSecret=true;
+  assert.equal((await get()).targetSnapshot,null);
+});
+
+test("pins, ownership, deleted documents and wrong scenes fail closed",async()=>{
+  const {get,source,target,scene,car,canvas,gm}=setup();
+  assert.equal((await get({ui:{actingTokenUuid:"stale"}})).actor,null);
+  scene.tokens.set(target.document.id,{...target.document});
+  assert.equal((await get()).targetSnapshot,null);
+  car.testUserPermission=()=>false;
+  assert.equal((await get()).actor,null);
+  car.testUserPermission=()=>true;
+  source.isPreview=true;
+  assert.equal((await get()).actingToken,null);
+  canvas.scene={id:"other"};
+  gm.viewedScene="other";
+  const input=await get();
+  assert.equal(input.gmViewingOtherScene,true);
+  assert.equal(input.actor,null);
+});
+
+test("no canvas preserves GM world launcher and actor-only speed selection, never a fabricated token",async()=>{
+  const {deps,state,car,driver,enemy}=setup(true);
+  enemy.system.destroyed=true;
+  const get=createTacticalBarInput({...deps,getCanvas:()=>null});
+  const active=await get({ui:{actingActorUuid:car.uuid}});
+  assert.equal(active.actor.uuid,car.uuid);
+  assert.equal(active.actingToken,null);
+  assert.equal(active.targetSnapshot,null);
+  assert.match(active.jumpInfo.disabledReason,/Token missing/);
+  state.active=false;
+  driver.system.onFoot=true;
+  const launch=bar(await get()).launcher;
+  assert.equal(launch.isWorldVehiclesOnly,true);
+  assert.equal(launch.candidateCount,1);
+  deps.game.user={id:"p",isGM:false};
+  assert.equal(bar(await get()).hidden,true);
+});
+
+test("GM diagnostics use proposed participants and refresh reservations, repair, unsupported records and active conflicts",async()=>{
+  const {get,state,driver,enemy}=setup(true);
+  state.active=false;
+  enemy.system.crew=[{actorId:driver.id,role:"driver"}];
+  const input=await get();
+  assert.equal(input.diagnostic.doubleOccupancy.length,1);
+  assert.equal(input.repairPreview.remedies.length,1);
+  assert.equal(bar(input).launcher.canStart,false);
+  state.active=true;
+  assert.equal(bar(await get()).tray.gmQueue.hasActiveLegacyConflicts,true);
+  state.active=false;
+  driver.system.seatedVehicle=enemy.uuid;
+  assert.equal(bar(await get()).launcher.canStart,true);
+  driver.system.rules={schemaVersion:7};
+  assert.equal(bar(await get()).launcher.canStart,false);
+});
+
+test("recovery is available without an acting counter, recomputed, and GM details stay private",async()=>{
+  const {deps,state,canvas}=setup(true);
+  canvas.tokens.controlled=[];
+  state.phase=5;
+  let result={status:"fireStarted",ledger:{step:"fire",vehicles:["ledger-private"]}};
+  const get=createTacticalBarInput({...deps,phaseDebrisStatus:()=>result});
+  const first=await get();
+  assert.equal(bar(first).mode,"gm-recovery");
+  assert.deepEqual(first.phaseDebrisAffectedRecords,["ledger-private"]);
+  deps.game.user=deps.game.users.get("p");
+  assert.doesNotMatch(JSON.stringify(await get()),/ledger-private/);
+  deps.game.user=deps.game.users.activeGM;
+  result={status:"damaged"};
+  assert.equal(bar(await get()).tray.gmQueue.unreadableDetails,true);
+  result={status:"fresh"};
+  assert.equal(bar(await get()).tray.gmQueue.showDiscardAndRerun,false);
+});
+
+test("remote endpoint, operator, shared identity and sender ownership are read again",async()=>{
+  const {deps,car,enemy,driver}=setup();
+  enemy.testUserPermission=()=>true;
+  enemy.system.crew=car.system.crew;
+  car.system.crew=[];
+  car.system.guidance={senderId:enemy.id,operatorId:driver.id};
+  driver.system.seatedVehicle=enemy.uuid;
+  let connected=true;
+  const get=createTacticalBarInput({...deps,guidanceOperator:()=>connected?driver:null});
+  const input=await get();
+  assert.equal(input.jumpInfo,null);
+  assert.equal(bar(input).operator.sharedFiringActionKey,driver.uuid);
+  assert.equal(bar(input).operator.authorized,true);
+  connected=false;
+  assert.equal(bar(await get()).operator.authorized,false);
+  connected=true;
+  enemy.testUserPermission=()=>false;
+  assert.equal(bar(await get()).operator.authorized,false);
+});
+
+test("boundary choices are bound to geometry and live defender authority",async()=>{
+  const {deps,source,target,user}=setup();
+  const live={encounterId:"e",phase:"e:1:1",contact:"Actor.a|Actor.b",tokenAUuid:source.document.uuid,
+    tokenBUuid:target.document.uuid,geometryRevision:"r1",geometry:{border:true,rammer:"B"}};
+  live.pendingDecision={...live,defenderId:user.id,selectedType:"t-bone"};
+  const get=createTacticalBarInput({...deps,boundaryCollisionPreview:()=>live});
+  const c=bar(await get()).tray.collision;
+  assert.equal(c.serializedPayload.type,"t-bone");
+  assert.equal(c.serializedPayload.sideA,"auto");
+  live.geometryRevision="r2";
+  assert.equal(bar(await get()).tray.collision.serializedPayload.type,"auto");
+  live.geometryRevision="r1";
+  source.document.testUserPermission=()=>false;
+  assert.equal((await get()).collision.boundaryDecision,null);
+});
+
+test("phase-scoped push, forced crash and confirmed driver choice",async()=>{
+  const {get,state,source,target,car,canvas,scene}=setup();
+  const key="Actor.a|Actor.b",shape={pose:{x:0,y:0,rotation:0},length:1,width:.5};
+  state.collisionContacts=[{key,actors:["Actor.a","Actor.b"],tokens:[source.document.uuid,target.document.uuid],
+    turn:1,phase:1,status:"applied",impact:{type:"rear-end",shapes:[shape,shape],sideA:"rear",sideB:"front",
+      mover:"B",finish:true,push:true,over:null}}];
+  const input=await get();
+  assert.equal(bar(input).mode,"pending-push");
+  assert.equal(input.pendingPush.pivotSaved,false);
+  const ui={savedPivot:{contact:key,phase:"e:1:1",pivot:input.pendingPush.selectedPivot}};
+  assert.equal((await get({ui})).pendingPush.pivotSaved,true);
+  const document={...source.document,id:"other",uuid:"Scene.s.Token.other"};
+  const other={...source,document};
+  scene.tokens.set(document.id,document);
+  canvas.tokens.placeables.push(other);
+  canvas.tokens.controlled=[other];
+  const unrelated=await get();
+  assert.equal(unrelated.actingToken.uuid,document.uuid);
+  assert.equal(unrelated.pendingPush,null);
+  assert.notEqual(bar(unrelated).mode,"pending-push");
+  canvas.tokens.controlled=[source];
+  assert.equal((await get()).pendingPush.contact,key);
+  car.system.turnState.crash={kind:"spin"};
+  assert.equal(bar(await get()).mode,"forced-state");
+  state.phase++;
+  assert.equal((await get()).pendingPush,null);
+});
+
+test("mounted refusals, on-foot transfer, return and effective movement",async()=>{
+  const {deps,driver,car,place,canvas}=setup();
+  const get=createTacticalBarInput({...deps,footSpeed:()=>5,footAllowance:()=>.25});
+  driver.system.boarding={encounter:"e"};
+  assert.match((await get()).jumpInfo.disabledReason,/Finish/);
+  driver.system.boarding=null;
+  driver.system.onFoot=true;
+  const foot=place(driver,800);
+  assert.equal((await get()).jumpInfo,null);
+  canvas.tokens.controlled=[foot];
+  const input=await get({ui:{returnVehicleUuid:car.uuid}});
+  assert.equal(input.actor.footAllowance,.25);
+  assert.equal(input.returnVehicle.uuid,car.uuid);
+  assert.equal(bar(input).mode,"on-foot");
+});
+
+test("launcher warns about interrupted construction and includes only viewed counter candidates",async()=>{
+  const {get,state,car,actor}=setup(true);
+  state.active=false;
+  actor("world-only");
+  car.system.initialized=true;
+  car.system.originalConstruction={chassis:"invalid"};
+  const input=await get();
+  assert.equal(input.candidates.length,2);
+  assert.equal(input.launcher.recordMismatches.length,1);
+  assert.equal(bar(input).launcher.canStart,false);
+});
+
+test("mount geometry uses persisted counter positions and goes stale with the map target",async()=>{
+  const {get,car,target}=setup();
+  car.items.contents.push({id:"laser",name:"Laser",type:"weapon",system:{kind:"laser",mount:"front",durability:{value:3}}});
+  const first=await get();
+  assert.equal(first.weapons[0].inArc,true);
+  assert.equal(first.weapons[0].range,2.5);
+  assert.equal(first.targetSnapshot.range,2.5);
+  target.document.y=800;
+  assert.equal((await get()).weapons[0].inArc,false);
+  target.isVisible=false;
+  assert.match((await get()).weapons[0].disabledReason,/visible scene target/);
+});
+
+test("explicit jump squares reject bad geometry and occupied visible squares",async()=>{
+  const {get,target}=setup();
+  const ui={pointPicker:{mode:"jump",side:"left",x:2.875,y:5.375}};
+  assert.equal((await get({ui})).jumpInfo.landingSquare,"2.875, 5.375");
+  target.document.x=275;
+  target.document.y=500;
+  assert.match((await get({ui})).jumpInfo.disabledReason,/occupied/);
+  ui.pointPicker.x=3;
+  assert.match((await get({ui})).jumpInfo.disabledReason,/quarter-inch/);
+});
+
+test("an explicit station that loses ownership never redirects a jump or attack to another occupant",async()=>{
+  const {get,car,driver,actor,enemy}=setup();
+  const other=actor("other","driver");
+  car.system.crew.push({role:"gunner",actorId:other.id});
+  const ui={actingCrewId:driver.id};
+  assert.equal((await get({ui})).jumpInfo.personUuid,driver.uuid);
+  driver.testUserPermission=()=>false;
+  car.system.speed=enemy.system.speed=0;
+  const stale=await get({ui});
+  assert.equal(stale.actingCrewId,null);
+  assert.equal(stale.crewSelectionStale,true);
+  assert.equal(stale.jumpInfo,null);
+  assert.equal(bar(stale).tray.fire.available,false);
+  assert.equal(bar(stale).row2.crewTabs.tabs[0].id,other.id);
+  ui.actingCrewId=other.id;
+  assert.equal((await get({ui})).jumpInfo.personUuid,other.uuid);
+  other.system.onFoot=true;
+  assert.equal((await get({ui})).actingCrewId,null);
+});
+
+test("actor-only pin survives no canvas, missing counter and wrong scene but cannot substitute for hidden or stale tokens",async()=>{
+  const {get,canvas,car,source,scene}=setup();
+  const ui={actingActorUuid:car.uuid};
+  canvas.ready=false;
+  assert.equal((await get({ui})).actor.uuid,car.uuid);
+  canvas.ready=true;
+  source.document.hidden=true;
+  assert.equal((await get({ui})).actor,null);
+  scene.tokens.delete(source.document.id);
+  assert.equal((await get({ui})).actor.uuid,car.uuid);
+  canvas.scene={id:"other"};
+  const other=await get({ui});
+  assert.equal(other.actor.uuid,car.uuid);
+  assert.equal(other.actingToken,null);
+  assert.equal(other.targetSnapshot,null);
+  ui.actingTokenUuid=source.document.uuid;
+  assert.equal((await get({ui})).actor,null);
+});
+
+test("an actor pin cannot choose between visible and hidden linked counters",async()=>{
+  const {get,scene,source,car}=setup();
+  const duplicate={...source.document,id:"duplicate",uuid:"Scene.s.Token.duplicate",hidden:true};
+  scene.tokens.set(duplicate.id,duplicate);
+  const ui={actingActorUuid:car.uuid};
+  const ambiguous=await get({ui});
+  assert.equal(ambiguous.actingToken,null);
+  assert.equal(ambiguous.actor,null);
+  assert.doesNotMatch(JSON.stringify(ambiguous),/duplicate/);
+  ui.actingTokenUuid=source.document.uuid;
+  assert.equal((await get({ui})).actingToken.uuid,source.document.uuid);
+});
+
+test("missing participant resolution keeps firing closed without exposing the missing reference",async()=>{
+  const {get,state,car,enemy}=setup();
+  car.system.speed=enemy.system.speed=0;
+  state.participants.push("Actor.missingParticipant");
+  const input=await get();
+  assert.equal(input.obligations.movementComplete,false);
+  assert.equal(bar(input).tray.fire.movementComplete,false);
+  assert.doesNotMatch(JSON.stringify(input),/missingParticipant/);
+  state.participants.pop();
+  assert.equal(bar(await get()).tray.fire.movementComplete,true);
+});
+
+test("private crew redaction preserves reflex priority and the saved fractional phase",async()=>{
+  const {get,actor,car,enemy,driver}=setup();
+  const other=actor("other","driver",false);
+  enemy.system.crew=[{actorId:other.id,role:"driver"}];
+  enemy.system.turnState.halfMovePhase=3;
+  for(const [vehicle,person,total] of [[car,driver,6],[enemy,other,3]]){
+    vehicle.system.turnState.reflexCheck={version:1,status:"rolled",encounterId:"e",driverUuid:person.uuid,total};
+  }
+  const input=await get();
+  const rival=input.participants.find(p=>p.uuid===enemy.uuid);
+  assert.equal(rival.system.turnState.halfMovePhase,3);
+  assert.equal(rival.system.turnState.reflexCheck,undefined);
+  assert.equal(rival.driver,undefined);
+  const enabled=(ctx,id)=>ctx.tray.move.slots.find(s=>s.id===id).available;
+  assert.ok(enabled(bar(input),"holdMovement"));
+  car.system.turnState.reflexCheck.total=2;
+  assert.equal(enabled(bar(await get()),"straight"),false);
+});
+
+test("a rear oil jet drops relative to its counter with or without a target",async()=>{
+  const {get,car,enemy,user}=setup();
+  car.system.speed=enemy.system.speed=0;
+  car.items.contents.push({id:"oil",type:"weapon",system:{kind:"oil",mount:"rear",durability:{value:1},ammunition:{value:2,max:2}}});
+  for(const targeted of [true,false]){
+    if(!targeted)user.targets.clear();
+    const row=bar(await get()).tray.fire.weapons[0];
+    assert.ok(row.dropped);
+    assert.ok(row.available,row.disabledReason);
+    assert.equal(row.range,undefined);
+  }
+});

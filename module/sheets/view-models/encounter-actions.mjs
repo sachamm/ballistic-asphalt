@@ -207,6 +207,7 @@ export function encounterActionDescriptors({
   items=[],
   crewActors=[],
   actingCrewId=null,
+  phaseObligations=null,
   filteredSceneSnapshot=null,
   targetSnapshot=null,
   waterNames=[],
@@ -230,7 +231,7 @@ export function encounterActionDescriptors({
   const effectiveParticipants=Array.isArray(participants)
     ?(actor&&!actorInSnapshot?[...participants,actor]:participants)
     :(actor?[actor]:[]);
-  const obligations=active?projectPhaseObligations({state,participants:effectiveParticipants,viewerIsGM:Boolean(gm)}):null;
+  const obligations=active?phaseObligations??projectPhaseObligations({state,participants:effectiveParticipants,viewerIsGM:Boolean(gm)}):null;
   const movementComplete=Boolean(hasCompleteSnapshot&&obligations&&obligations.movementComplete);
   const movementStarted=Boolean(state?.movementStarted);
 
