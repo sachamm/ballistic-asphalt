@@ -59,6 +59,12 @@ test("heavy and airborne designs retain division and weight through actor constr
     assert.equal(actor.img, v.image);
     assert.equal(actor.system.design.wheels, v.design.wheels);
     const html = buildBrochureJournalData(v, { stats }).pages[0].text.content;
+    if (v.family === "semiTrailer") {
+      const label = v.gunners ? "Weight before freight" : "Empty weight";
+      assert.ok(html.includes(label + ":</strong> " + stats.weight.toLocaleString("en-US") + " lb"), v.key);
+      assert.match(html, /coupled tractor and load/);
+      assert.doesNotMatch(html, /Top speed \/ Acceleration|Handling class:|\/ 0 lb/);
+    }
     assert(html.includes(v.image) && html.includes(stats.cost.toLocaleString("en-US")), v.key);
     assert.doesNotMatch(html, /\b(?:NaN|undefined)\b/);
   }

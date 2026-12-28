@@ -112,7 +112,8 @@ test("Classic heavy fleet initializes with advertised occupants, stats and illus
     if (isSemiTrailer(v.design.body)) {
       assert.ok(html.includes("Empty weight:</strong> " + stats.weight.toLocaleString("en-US") + " lb"), v.key);
       assert.match(html, /tractor power plant limits the combined weight/);
-      assert.doesNotMatch(html, /\/ 0 lb/);
+      assert.match(html, /coupled tractor and load/);
+      assert.doesNotMatch(html, /Top speed \/ Acceleration|Handling class:|\/ 0 lb/);
     }
     const path = "assets/samples/classic/vehicles/" + v.key + ".jpg";
     assert.equal(v.image, "systems/ballistic-asphalt/" + path);
