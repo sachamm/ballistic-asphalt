@@ -226,9 +226,11 @@ test("Emberline admits each scanner after opening and a return to the finish lan
     assert.equal(Math.hypot(path[21].x - 25, path[21].y - 15) <= 3, side === 0);
     if (!side) {
       assert(path[21].x < 25 && path[22].x >= 25);
-      // Throttle back until the lockout expires, then take the middle scanner by turn 10.
-      const delayed = drive(map, spawn, [30, ...repeat(5, 20), ...repeat(10, 30)], []);
-      assert(delayed.ends[7].x < 25 && delayed.ends[9].x >= 25);
+      // Take a direct-hit lockout on turn seven, then scan on the first move of turn nine.
+      const delayed = drive(map, spawn, [...repeat(5, 30), ...repeat(3, 20), ...repeat(8, 30)], []);
+      assert(Math.hypot(delayed.ends[6].x - 25, delayed.ends[6].y - 15) <= 3);
+      assert(delayed.ends[7].x < 25 && delayed.path[22].x >= 25);
+      assert(Math.abs(crossing(delayed.path, "x", 25) - 15) <= 1.6);
       assert(delayed.ends[15].x >= 46.5);
     }
     assert.equal(path.findIndex(p => p.x >= 46.5), finish);
