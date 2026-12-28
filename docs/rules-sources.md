@@ -3818,15 +3818,12 @@ that leaves the map supplies no impact point. The cited passages do not
 settle whether a breach created by this very shot removes cover for its
 own burst. Leave that ordering to the GM pending a ruling.
 
-**Implementation gap.** In `module/services/personal-combat.mjs` the Deluxe
-burst branch handles hits on people and vehicles but excludes direct object
-targets. The separate miss path calls `resolveMiss` with a generic radius.
-The stock `lightAntiTank` and `compactAntiTank` presets supply no generic
-burst flag, so `burstSpecification` returns zero there. Neither path supplies
-the expected pedestrian burst at the wall. The grenade obstacle check does
-not verify these weapons. Check both paths with exposed and shielded bystanders,
-including a VLAW odd roll, before claiming coverage. This is a project
-interpretation and a backend gap, without a verified publisher correction.
+**Backend (#911).** Deluxe personal fire uses the impact point for a direct
+structural hit or a carried miss intercepted by a building. The pedestrian
+burst uses the existing cover and level checks before structural changes
+are written. A clear miss produces no burst. Same-shot breach timing remains
+a GM decision. This reading is a project interpretation without a verified
+publisher correction.
 
 ## Implementation references
 

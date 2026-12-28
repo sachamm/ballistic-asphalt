@@ -327,11 +327,15 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
     const structures=[];
     const vehicleEffect=isDeluxeRuleset(ruleset)&&data.personalProfile==="portableFlamethrower"?"full":data.vehicleEffect??"none";
     let amount=0,damage,hit=null,extraHits=[],burstNote="",specialNote="",criticalNote="";
+    const deluxeLawBurst=isDeluxeRuleset(ruleset)&&["lightAntiTank","compactAntiTank"].includes(data.personalProfile);
+    const lawRadius=deluxeLawBurst?(data.personalProfile==="lightAntiTank"?DELUXE_LAW_SPEC:DELUXE_VLAW_SPEC).burstRadius:0;
+    const halfLaw=deluxeLawBurst&&data.personalProfile==="compactAntiTank";
     if(!result.hit&&missPlan){
-      const reports=[],half=explosiveRound(data);
-      const radius=antiAircraftMissileItem(weapon)?ANTI_AIRCRAFT_BURST_RADIUS:half?EXPLOSIVE_ROUND_RADIUS:burstSpecification(data).radius;
+      const reports=[],half=deluxeLawBurst?halfLaw:explosiveRound(data);
+      const radius=lawRadius||(antiAircraftMissileItem(weapon)?ANTI_AIRCRAFT_BURST_RADIUS:
+        half?EXPLOSIVE_ROUND_RADIUS:burstSpecification(data).radius);
       structures.push(await resolveMiss(missPlan,roll,data.doubleBarrel?String(2*barrels):data.damage,
-        {scene:source.parent,radius,state,burstHits,half,hits:extraHits,reports}));
+        {scene:source.parent,radius,state,burstHits,half,hits:extraHits,reports,...(deluxeLawBurst?{level:levelOf(target)}:{})}));
       if(reports.length)burstNote=" "+reports.join("; ");
     }
     if(result.hit&&missile) {
@@ -391,12 +395,11 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
       const divTok=diverted.token,divVeh=divTok.actor,divSide=facing(tokenPose(divTok).pose,muzzle);
       hit={actorUuid:divVeh.uuid,weapon:true,handWeapon:true,antiVehicle:vehicleEffect==="full"||vehicleEffect==="half",side:divSide,...(data.burst?{burst:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect,travelHeading:travelHeadingOf(divTok,divVeh.system.speed)};
     }
-    const deluxeLawBurst=isDeluxeRuleset(ruleset)&&["lightAntiTank","compactAntiTank"].includes(data.personalProfile);
-    if(result.hit&&!missile&&!object&&(antiAircraftMissileItem(weapon)||deluxeLawBurst)&&burstHits) {
-      const hitDist=!person?reachesCounter(ray,{...tokenPose(target),pose:second}):NaN;
-      const burstPoint=!person&&Number.isFinite(hitDist)?movementPreview(ray,{distance:hitDist}):second;
-      const burstRadius=antiAircraftMissileItem(weapon)?ANTI_AIRCRAFT_BURST_RADIUS:(data.personalProfile==="lightAntiTank"?DELUXE_LAW_SPEC.burstRadius:DELUXE_VLAW_SPEC.burstRadius);
-      const burst=await burstHits(source.parent,burstPoint,burstRadius,state,{levels:blastLevels(levelOf(target)),ignoreOriginVehicle:!person,half:deluxeLawBurst&&data.personalProfile==="compactAntiTank",...(deluxeLawBurst&&person?{primary:target.actor.uuid,pose:second,feet:climbedFeet(target)}:{})});
+    if(result.hit&&!missile&&(deluxeLawBurst||!object&&antiAircraftMissileItem(weapon))&&burstHits) {
+      const hitDist=!object&&!person?reachesCounter(ray,{...tokenPose(target),pose:second}):NaN;
+      const burstPoint=object?.point??(Number.isFinite(hitDist)?movementPreview(ray,{distance:hitDist}):second);
+      const burstRadius=lawRadius||ANTI_AIRCRAFT_BURST_RADIUS;
+      const burst=await burstHits(source.parent,burstPoint,burstRadius,state,{levels:blastLevels(levelOf(object?source:target)),ignoreOriginVehicle:!object&&!person,half:halfLaw,...(deluxeLawBurst&&person?{primary:target.actor.uuid,pose:second,feet:climbedFeet(target)}:{})});
       extraHits=burst.hits;
       if(burst.reports.length)burstNote=` Burst: ${burst.reports.join("; ")}.`;
     }

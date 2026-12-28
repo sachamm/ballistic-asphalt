@@ -299,3 +299,49 @@ test("collapse takes gear DP after direct blast damage",async()=>{
   await scatterCollapse(scene,target,collapse,grenade.id);
   assert.equal(terrain(gear).dp,4);
 });
+
+for(const preset of ["lightAntiTank","compactAntiTank"])for(const aim of ["direct","intercept","clear","classic direct","classic intercept"])
+test(preset+" structural burst "+aim,async()=>{
+  const classic=aim.startsWith("classic"),direct=aim.endsWith("direct");
+  resetGameplay({ruleset:classic?"classic-2014":"deluxe-1985"});canvas.scene=scene;
+  scene.levels.set("parallel",{});
+  const wall=aim==="clear"?null:box(300,400,250,200,30);
+  function pedestrian(name,x,y){
+    const actor=driver(name);
+    actor.system.pedestrian={pace:"stationary",cover:"open"};
+    game.actors.push(actor);
+    return Object.assign(token(actor,x,y,0),{width:0.25,height:0.25});
+  }
+  const shooter=pedestrian("Firer",412,1200),near=pedestrian("Near",560,650);
+  pedestrian("Behind",450,540);
+  pedestrian("Parallel",500,660).level="parallel";
+  pedestrian("Distant",670,620);
+  const target=direct?null:pedestrian("Missed",412,900);
+  await command("setupPersonal",shooter.actor,{preset});
+  await command("setBuildingScenario",null,{enabled:true});
+  await command("start");
+  const args=direct?{targetType:"ground",structure:"building",groundX:4.25,groundY:4.1,modifier:20}
+    :{targetType:"body",targetUuid:target.uuid,carryMiss:true,modifier:-20};
+  const report=await command("personalAttack",shooter.actor,{itemId:shooter.actor.items.at(-1).id,...args});
+  assert.deepEqual(saved.pending.map(h=>[h.actorUuid,h.amount,h.personalBurst]),classic||!wall?[]:
+    [[near.actor.uuid,preset==="lightAntiTank"?3:2,true]],report);
+  if(wall&&!direct)assert.match(report,preset==="lightAntiTank"?/wall damage 6/:/wall damage 3/);
+  if(wall)assert.equal(terrain(wall).breaches.length,0);
+});
+
+test("an upward wall interception selects the impact floor above the missed target",async()=>{
+  const {resolveMiss}=await import("../module/services/structural-fire.mjs");
+  const region=box(300,400,250,200,30,4,40);
+  scene.levels.set("upper",{elevation:{bottom:30,top:40}});
+  const point={x:4,y:6},wall={id:region.id,point,elevation:30};
+  const plan={kind:"vertical",outcomes:[null,null,{...buildingMiss(0,10,3),wall}]};
+  let impact;
+  await resolveMiss(plan,async()=>({total:3,dice:[3]}),"1d6",{
+    scene,level:"defaultLevel0000",radius:2,half:true,hits:[],reports:[],
+    burstHits:async(_scene,at,radius,_state,options)=>{
+      impact={at,radius,options};
+      return {hits:[],reports:[]};
+    }
+  });
+  assert.deepEqual(impact,{at:point,radius:2,options:{ground:30,half:true,levels:["upper"]}});
+});
