@@ -13230,12 +13230,12 @@ Source: Compendium, second edition (1990), pp. 77 and 90. Each number was read f
 
 **Source:** Deluxe Edition (1985), printed p. 15, weapon entries and notes c and d (guidance, arming and travel), and p. 17 (targeting missiles in flight).
 
-**Open discrepancy (#903).** Note c penalizes radar guidance at short range.
-For example, a 16-inch launch falls two full four-inch steps short of 24 inches,
-for a modifier of −2. In Deluxe, `closePenalty(16, {ruleset: "deluxe-1985"})`
-returns zero and `missileModifiers` clears the close-range term even for radar.
-Note d supports zero for wire guidance. Keep the two cases separate when
-reviewing the implementation.
+**Launch range (#903, #908).** Under note c, radar guidance loses one point
+per full four inches short of 24 inches at launch. A 16-inch shot carries −2
+through flight to the arrival roll. Under note d, wire guidance carries zero.
+Neither uses the ordinary range modifier on the final approach. See
+`tests/deluxe-wave2a2-timed.test.mjs` for boundaries and
+`tests/deluxe-wave2b2-dispatch.test.mjs` for launch and arrival in both editions.
 
 - **Radar-guided missile (RGM):** Reloadable 2-shot launcher (`$5,000`, `200 lb`, `2 spaces`, `1 DP`), with reload rounds at `$1,000` and `100 lb` per shot. On arrival, the attack ignores visibility penalties and takes no firer gunnery or computer bonuses.
 - **Wire-guided missile (WGM):** Reloadable 2-shot launcher (`$2,500`, `200 lb`, `2 spaces`, `2 DP`), with reload rounds at `$400` and `15 lb` per shot. The firing vehicle must remain stationary (`0 mph`) at launch and throughout guided flight. The warhead requires `12"` of flight distance to arm (shorter impacts are duds), and the attack takes `0` range and close-range penalties while retaining visibility modifiers and the firer's guidance bonus.

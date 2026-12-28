@@ -22,14 +22,14 @@ access to equipment. Enabling Deluxe equipment in Classic keeps five phases.
 | Combat and time | Target modifiers, guided missiles, personal effects and vehicle ignition have edition-specific paths. Turn-end work falls on phase 10 or 5. For example, the two-second tripod reload on p. 25 spans 20 Deluxe phases. Phase advance dispatches completion of a due tripod reload. |
 | Construction and campaign | Light and heavy construction, armor repairs and character advancement have Deluxe calculations. The family filter includes cars, cycles and trikes, adds trucks, buses, trailers, tractors, semis and helicopters for Deluxe, and requires the Compendium for racing, dragster, boat, watercraft and hovercraft families. Stock and practice choices still undergo source and design checks. |
 
+At 16 inches the [guided missile example](../rules-sources.md#original-deluxe-1985-guided-missiles-issue-852)
+applies −2 at arrival for radar and zero for wire guidance (p. 15, #908).
+
 ### Open questions and acceptance
 
 - The [structural burst investigation](../rules-sources.md#structural-impacts-with-law-and-vlaw-889-903)
   finds missing LAW/VLAW pedestrian effects for direct wall hits and misses
   stopped by walls. Cover after a simultaneous breach needs adjudication.
-- The Deluxe radar missile currently loses its short-range penalty along
-  with the wire-guided missile. Printed p. 15 distinguishes the two. See
-  the [guided missile example](../rules-sources.md#original-deluxe-1985-guided-missiles-issue-852).
 - For an old encounter with no edition, the world fallback can differ from
   the default of a standalone helper. For example, `phaseStamp(state)` assumes
   Classic without a stored edition. Review pending timers before continuing

@@ -139,7 +139,10 @@ test("guided-missiles: Deluxe 2-shot RGM/WGM mechanics and 10-phase jammer clock
   assert.equal(wgmArmed(4, {ruleset: CLASSIC_RULESET}), true);
 
   assert.equal(closePenalty(8), -4);
-  assert.equal(closePenalty(8, {ruleset: DELUXE_RULESET}), 0);
+  for (const [distance, penalty] of [[0, -6], [8, -4], [16, -2], [16.01, -1], [20, -1], [20.01, 0], [24, 0], [28, 0]]) {
+    assert.equal(closePenalty(distance, {ruleset: DELUXE_RULESET, kind: RADAR_GUIDED}), penalty);
+    assert.equal(closePenalty(distance, {ruleset: DELUXE_RULESET, kind: WIRE_GUIDED}), 0);
+  }
 
   const wgmMods = missileModifiers({range: -3, visibility: -2, speed: -1}, {
     kind: WIRE_GUIDED,

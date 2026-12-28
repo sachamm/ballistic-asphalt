@@ -86,9 +86,10 @@ export function missileTargetModifier({isTarget=false,ruleset=CLASSIC_RULESET}={
   return isTarget?-6:-10;
 }
 // The roll's penalty for a target that was near when the missile was fired.
-export function closePenalty(range,{ruleset=CLASSIC_RULESET}={}) {
+export function closePenalty(range,{kind=RADAR_GUIDED,ruleset=CLASSIC_RULESET}={}) {
   finite(range,"Range",{min:0});
-  if(isDeluxeRuleset(ruleset))return 0;
+  // Deluxe (1985), p. 15, notes c and d exempt only wire guidance.
+  if(isDeluxeRuleset(ruleset)&&kind===WIRE_GUIDED)return 0;
   return range>=CLOSE_RANGE?0:0-Math.floor((CLOSE_RANGE-range)/CLOSE_STEP);
 }
 // The modifiers of a missile's roll, from those an ordinary shot along its last stretch would have. Range and
@@ -97,18 +98,15 @@ export function closePenalty(range,{ruleset=CLASSIC_RULESET}={}) {
 // firer had when it left (`bonus`).
 export function missileModifiers(modifiers,{kind,penalty=0,bonus=0,ruleset=CLASSIC_RULESET}) {
   if(!GUIDANCE_KINDS.includes(kind))throw new Error("Unknown missile guidance.");
-  if(isDeluxeRuleset(ruleset)) {
-    const {range,skill,computer,sustained,stationaryFirer,maneuver,...kept}=modifiers;
-    return {
-      ...kept,
-      ...(kind===WIRE_GUIDED?{range:0}:{}),
-      visibility:kind===RADAR_GUIDED?0:kept.visibility??0,
-      closeRange:0,
-      ...(kind===WIRE_GUIDED?{guidance:finite(bonus,"Guidance bonus")}:{})
-    };
-  }
+  const exempt=isDeluxeRuleset(ruleset)&&kind===WIRE_GUIDED;
   const {range,skill,computer,sustained,stationaryFirer,maneuver,...kept}=modifiers;
-  return {...kept,visibility:kind===RADAR_GUIDED?0:kept.visibility??0,closeRange:finite(penalty,"Close-range penalty",{max:0}),...(kind===WIRE_GUIDED?{guidance:finite(bonus,"Guidance bonus")}:{})};
+  return {
+    ...kept,
+    ...(exempt?{range:0}:{}),
+    visibility:kind===RADAR_GUIDED?0:kept.visibility??0,
+    closeRange:exempt?0:finite(penalty,"Close-range penalty",{max:0}),
+    ...(kind===WIRE_GUIDED?{guidance:finite(bonus,"Guidance bonus")}:{})
+  };
 }
 // One phase of flight from `from` toward `to` (points in inches). Arrived when the target is within one phase's
 // flight; otherwise the new position.
