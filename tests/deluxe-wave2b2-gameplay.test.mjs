@@ -149,3 +149,18 @@ test("Original checks the family before a first build writes vehicle data",async
   assert.equal(car.items.length,0);
   assert.ok(!car.system.initialized);
 });
+
+test("Original counts napalm tire damage once toward this turn's flat ignition",async()=>{
+  const car=await start(original);
+  saved.pending.push(
+    {actorUuid:car.uuid,weapon:true,side:"front",amount:19,flamethrower:true,fireModifier:4,travelHeading:0},
+    {actorUuid:car.uuid,weapon:true,side:"front",tire:0,amount:6,napalm:true,fireModifier:4,burnDuration:3,travelHeading:0}
+  );
+  await command("next");
+  const effects=car.system.turnState.fireEffects;
+  assert.deepEqual(effects.map(effect=>effect.thermalDamage),[19,6]);
+  assert.equal(effects[1].thermalTurn,1);
+  await phases(9);
+  // A die of three succeeds at 25 points and fails at 19.
+  assert.equal(car.system.burning,true);
+});

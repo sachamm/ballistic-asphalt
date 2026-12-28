@@ -3016,7 +3016,8 @@ async function napalmTireFire(actor,hit,state,progress) {
   const design=actor.system.design,step="tireFire";
   if(!hit.napalm||!fireTakes(hit,{...edition(state),armorType:design.armorType,tireFireproof:allTires(design,"tireFireproof")}))return "";
   const expires=state.turn+(hit.burnDuration??0),read=a=>a.system.turnState?.fireEffects??[];
-  if(stepDone(actor,progress,step)===undefined)await stepUpdate(actor,progress,step,{"system.turnState.fireEffects":[...read(actor),{modifier:hit.fireModifier,expires}]},`${actor.name}: the napalm's fire`,{},progress?stepBase(actor,read):null);
+  const effect={modifier:hit.fireModifier,expires,...(deluxe(state)?{thermalDamage:hit.amount,thermalTurn:state.turn}:{})};
+  if(stepDone(actor,progress,step)===undefined)await stepUpdate(actor,progress,step,{"system.turnState.fireEffects":[...read(actor),effect]},`${actor.name}: the napalm's fire`,{},progress?stepBase(actor,read):null);
   return `napalm fire modifier +${hit.fireModifier} through turn ${expires}`;
 }
 async function damagePastShell(actor, hit, state, prepared, progress=null) {
