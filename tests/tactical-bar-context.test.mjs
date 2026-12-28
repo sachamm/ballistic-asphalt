@@ -389,6 +389,28 @@ test("actor-only pins check the bound scene while the canvas is missing or shows
   }
 });
 
+test("an ended encounter's old scene and a deleted scene do not affect actor pins (#920)",async()=>{
+  for(const isGM of [false,true]) {
+    const {deps,state,car,source,scene}=setup(isGM);
+    const other={id:"other",tokens:new Map()};
+    deps.game.scenes=new Map([[scene.id,scene]]);
+    const get=createTacticalBarInput({...deps,getCanvas:()=>({ready:true,scene:other,tokens:{placeables:[],controlled:[]}})});
+    const ui={actingActorUuid:car.uuid};
+    source.document.hidden=true;
+    state.active=false;
+    // No pin is read without an encounter, whatever scene the last one used.
+    const ended=await get({ui});
+    assert.equal(ended.state.active,false);
+    assert.equal(ended.actor,null);
+    assert.equal(ended.scene.id,"other");
+    state.active=true;
+    deps.game.scenes=new Map();
+    const input=await get({ui});
+    assert.equal(input.actor.uuid,car.uuid);
+    assert.equal(input.actingToken,null);
+  }
+});
+
 test("missing participant resolution keeps firing closed without exposing the missing reference",async()=>{
   const {get,state,car,enemy}=setup();
   car.system.speed=enemy.system.speed=0;
