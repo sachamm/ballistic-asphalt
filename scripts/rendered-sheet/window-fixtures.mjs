@@ -85,7 +85,42 @@ const participantDrawer=()=>({
   emptyMessage:"No participants in turn order."
 });
 
+const tacticalBar=()=>({
+  sheetId:id("tactical-bar"),active:true,isGM:true,mode:"move",isDesktop:true,
+  trayOpen:true,showPanelContainer:true,showTraySection:true,showRestingBarContent:true,
+  row1:{
+    shortName:"Red car",fullName:"Red car with a fairly long name",
+    gateBadge:{clockLabel:"T1·P1 · M",status:"ready",statusLabel:"Move",badgeClass:"ba-badge--info"},
+    orderButton:{label:"Order",ariaLabel:"Order — Toggle turn order",expanded:false},
+    showGmTrigger:true,gmMenuOpen:false,showPhasePips:true,showWireframe:true,showStatusChip:true,
+    phasePips:{
+      caption:"at current speed",summary:'P1 1", P2 0", P3 1", P4 0", P5 1" at current speed',
+      pips:[1,2,3,4,5].map(p=>({phase:p,dotClass:p%2?"ba-phase-pip__dot--move":"ba-phase-pip__dot--zero",label:`Phase ${p}: ${p%2?1:0}"`}))
+    },
+    statusChipText:'30 mph · HS 3 · Rem 1"'
+  },
+  row2:{
+    crewTabs:{visibleTabs:[{id:"driver1",tabId:id("tactical-bar-crew-driver1"),name:"Ann",selected:true,tabIndex:0}]},
+    verbs:[
+      {id:"speed",label:"Speed",traySection:"speed",action:"barOpenTraySection"},
+      {id:"move",label:"Move",traySection:"move",action:"barOpenTraySection"},
+      {id:"fire",label:"Fire",traySection:"fire",action:"barOpenTraySection",disabled:true,disabledReason:"Complete all movement for this phase before firing."}
+    ],
+  },
+  tray:{
+    heading:"Red car",isMove:true,
+    move:{
+      slots:[
+        {id:"straight",label:"Straight",action:"barSelectMoveSlot",selected:true},
+        {id:"bend",label:"Bend",action:"barSelectMoveSlot",selected:false}
+      ],
+      canCommit:true
+    }
+  },
+});
+
 export const WINDOWS={
+  "tactical bar":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar",form:false,width:680,context:tacticalBar},
   "participant drawer":{template:"participant-drawer.hbs",classes:"ballistic-asphalt ba-participant-drawer",form:false,width:300,context:()=>participantDrawer()},
   "item sheet: weapon (GM)":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({burstReference:"Burst effect: 1-inch radius, half damage to vehicles.",hardwareStatus:"raised",bodyPriced:true,bodyPrice:{cost:1200,weight:150}})},
   "item sheet: aerodynamic part, locked in an encounter":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({encounterActive:true,aerodynamicItem:true,aeroMaterials:options("Plastic","Fireproof"),aeroMetal:true,bodyPriced:true,guardNeedsConfiguration:true,turretElevation:"Turret elevation: raised by 1 foot."})},

@@ -1,0 +1,828 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Pure unit, static contract, and lightweight template-render tests for Slice 1 Wave 2A-2
+// Tactical Bar view-model, template, and stylesheets (#888). Zero Foundry globals.
+import {test} from "node:test";
+import {equal,match,ok,deepEqual,doesNotMatch} from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {
+  BAR_ACTION_PREFIX,
+  BAR_RESERVED_ACTIONS,
+  COLLISION_STAGES,
+  DEFAULT_DRAWER_ID,
+  MOVE_SLOT_DEFS,
+  NO_SCENE_VIEWED_LABEL,
+  ON_FOOT_COMPASS_CELLS,
+  TACTICAL_BAR_APP_ID,
+  TACTICAL_BAR_ROOT_ATTR,
+  TACTICAL_BAR_TEMPLATE,
+  UNBOUND_SCENE_LABEL,
+  buildGateBadgeContext,
+  buildInactiveLauncherContext,
+  buildPhasePipsContext,
+  buildTacticalBarContext as bar
+} from "../module/sheets/tactical-bar-vm.mjs";
+import {
+  CommandGate,
+  KeyboardPointPicker,
+  MAP_CHANGED_REVALIDATING_NOTICE,
+  OverrideLedger,
+  PHASE5_DISCARD_WARNING,
+  REMOTE_GUIDANCE_CONTROL_REFUSAL,
+  REMOTE_OPERATOR_PHYSICAL_REFUSAL,
+  SalvoComposer
+} from "../module/sheets/tactical-bar-state.mjs";
+import {DRAWER_DOCK_PANEL_SELECTOR,DRAWER_DOCK_SLOT_SELECTOR} from "../module/sheets/participant-drawer.mjs";
+import {HIDDEN_MOVER_NOTICE} from "../module/sheets/view-models/encounter-actions.mjs";
+
+const VM_SOURCE=readFileSync(new URL("../module/sheets/tactical-bar-vm.mjs",import.meta.url),"utf8");
+const HBS_SOURCE=readFileSync(new URL("../templates/tactical-bar.hbs",import.meta.url),"utf8");
+const CSS_SOURCE=readFileSync(new URL("../styles/tactical-bar.css",import.meta.url),"utf8");
+const FORCED_CSS_SOURCE=readFileSync(new URL("../styles/forced-colors.css",import.meta.url),"utf8");
+
+const gm={id:"gm1",isGM:true},player={id:"p1",isGM:false};
+const crewed=(actor,...crew)=>({actor,actors:[...crew,actor],participants:[actor]});
+
+function makeDriver(id,name,{onFoot=false,seatedVehicle="",lastFired="",speed=5,spent=0,destroyed=false,hidden=false}={}) {
+  return {
+    id,
+    uuid:`Actor.${id}`,
+    name,
+    type:"driver",
+    hidden,
+    system:{
+      onFoot,
+      seatedVehicle,
+      lastFired,
+      destroyed,
+      health:{value:3,max:3},
+      skills:{driving:1,gunner:1},
+      pedestrian:{pace:"walk",encounter:"enc1",stamp:0,spent},
+      speed
+    }
+  };
+}
+
+function makeVehicle(id,name,{
+  body="midsize",speed=30,handling=3,handlingStatus=3,acceleration=10,topSpeed=100,
+  crew=[],sidecar=null,guidance=null,destroyed=false,built=true,hidden=false,
+  spent=0,maneuvered=false,phase="enc1:1:1",heli=null,boat=null,refitStock=null,items=[],towing=null
+}={}) {
+  return {
+    id,
+    uuid:`Actor.${id}`,
+    name,
+    type:"vehicle",
+    hidden,
+    items,
+    system:{
+      speed,
+      handling,
+      handlingStatus,
+      acceleration,
+      topSpeed,
+      destroyed,
+      built,
+      design:{body},
+      crew,
+      ...(sidecar?{sidecar}:{}),
+      ...(guidance?{guidance}:{}),
+      ...(refitStock?{refitStock}:{}),
+      ...(towing?{towing}:{}),
+      turnState:{phase,spent,maneuvered,...(heli?{heli}:{}),...(boat?{boat}:{})}
+    }
+  };
+}
+
+// Lightweight recursive Handlebars renderer for templates/tactical-bar.hbs render-contract tests.
+// The template uses only dotted paths, this, if, unless and each.
+function renderHbs(template,context) {
+  const tokens=template.replace(/\{\{!--[\s\S]*?--\}\}/g,"").split(/(\{\{[^}]+\}\})/);
+  const root=[],stack=[];
+  let body=root;
+  for(const token of tokens) {
+    if(!token.startsWith("{{")){body.push(token);continue;}
+    const expr=token.slice(2,-2).trim();
+    if(expr.startsWith("#")){
+      const [kind,path]=expr.slice(1).split(/\s+/);
+      ok(["if","unless","each"].includes(kind));
+      const block={kind,path,yes:[],no:[]};
+      body.push(block);
+      stack.push(body);
+      body=block.yes;
+    }else if(expr==="else")body=stack.at(-1).at(-1).no;
+    else if(expr.startsWith("/")){
+      body=stack.pop();
+      equal(body.at(-1).kind,expr.slice(1));
+    }else body.push({path:expr});
+  }
+  equal(stack.length,0);
+  const render=(nodes,ctx)=>nodes.map(node=>{
+    if(typeof node==="string")return node;
+    const {path,kind,yes,no}=node;
+    const value=path==="this"?ctx:path.split(".").reduce((obj,key)=>obj?.[key],ctx);
+    if(!kind)return value??"";
+    const present=Array.isArray(value)?value.length>0:Boolean(value);
+    if(kind==="each"&&present)return value.map(item=>render(yes,item)).join("");
+    return render(present!==(kind==="unless")?yes:no,ctx);
+  }).join("");
+  return render(root,context);
+}
+
+function parseRootElements(html) {
+  const cleaned=html.replace(/<!--[\s\S]*?-->/g,"").trim();
+  const tagRe=/<(\/?)([a-zA-Z][a-zA-Z0-9-]*)([^>]*)>/g;
+  const voidTags=new Set(["area","base","br","col","embed","hr","img","input","link","meta","param","source","track","wbr","circle","path","rect","line","polygon","polyline"]);
+  let depth=0,roots=0,m;
+  const stack=[];
+  while((m=tagRe.exec(cleaned))!==null) {
+    const [,slash,rawTag,attrs]=m;
+    const tag=rawTag.toLowerCase();
+    const selfClose=/\/\s*$/.test(attrs)||voidTags.has(tag);
+    if(slash) {
+      const popped=stack.pop();
+      equal(popped,tag,`Balanced HTML tags: expected </${popped}>, got </${tag}>`);
+      depth--;
+    } else {
+      if(depth===0)roots++;
+      if(!selfClose){stack.push(tag);depth++;}
+    }
+  }
+  equal(stack.length,0,`Unclosed HTML tags: ${stack.join(", ")}`);
+  return roots;
+}
+
+test("Launcher without a scene offers world vehicles and View scene",()=>{
+  const car=makeVehicle("v1","Patrol Sedan",{built:true});
+  const ctx=bar({
+    state:{active:false},
+    user:gm,
+    scene:null,
+    candidates:[car],
+    actors:[car]
+  });
+  equal(ctx.active,false);
+  equal(ctx.isInactive,true);
+  equal(ctx.launcher.visible,true);
+  equal(ctx.launcher.sceneSummary,NO_SCENE_VIEWED_LABEL);
+  equal(ctx.launcher.isWorldVehiclesOnly,true);
+  equal(ctx.launcher.showViewScene,true);
+  equal(ctx.launcher.canStart,true);
+  equal(ctx.launcher.startLabel,"Start scene encounter");
+});
+
+test("Scene launcher warns about reservations and unbuilt cars",()=>{
+  const driver=makeDriver("d1","Alex",{onFoot:false,seatedVehicle:"Actor.v1"});
+  const carA=makeVehicle("v1","Car A",{crew:[{actorId:"d1",role:"driver"}],built:true});
+  const carB=makeVehicle("v2","Car B",{crew:[{actorId:"d1",role:"driver"}],built:false});
+  const ctx=buildInactiveLauncherContext({
+    state:{active:false},
+    user:gm,
+    scene:{id:"s1",name:"Arena Alpha"},
+    candidates:[carA,carB],
+    actors:[driver,carA,carB]
+  });
+  equal(ctx.hasScene,true);
+  match(ctx.sceneSummary,/Arena Alpha/);
+  equal(ctx.hasOccupancyConflict,false);
+  equal(ctx.canStart,true);
+  ok(ctx.warnings.some(w=>w.text==="Alex also has a reserved place in Car B."));
+  ok(ctx.warnings.some(w=>w.kind==="unbuilt"&&w.text.includes("Car B")));
+});
+
+test("Launcher flags occupancy, shared gear, armor and legacy conflicts",()=>{
+  const driver=makeDriver("d1","Sam",{onFoot:false,seatedVehicle:""});
+  const sharedGun={uuid:"Item.shared1",name:"Machine Gun"};
+  const carA=makeVehicle("v1","Car A",{crew:[{actorId:"d1",role:"driver"}],items:[sharedGun],refitStock:{armor:[{points:5}]}});
+  const carB=makeVehicle("v2","Car B",{crew:[{actorId:"d1",role:"driver"}],items:[sharedGun]});
+  const ctx=buildInactiveLauncherContext({
+    state:{active:false},
+    user:gm,
+    scene:{id:"s1",name:"Arena Alpha"},
+    candidates:[carA,carB],
+    actors:[driver,carA,carB],
+    launcher:{legacyConflicts:["Legacy double occupancy in saved encounter."]}
+  });
+  equal(ctx.canStart,false);
+  equal(ctx.hasOccupancyConflict,true);
+  equal(ctx.showConflictDiagnostic,true);
+  equal(ctx.showRepairRoster,true);
+  equal(ctx.showLegacyReconciliation,true);
+  ok(ctx.refusals.some(r=>r.kind==="physical-occupancy"));
+  ok(ctx.refusals.some(r=>r.kind==="shared-equipment"));
+  ok(ctx.refusals.some(r=>r.kind==="paid-armor"));
+});
+
+test("Non-GM launcher is hidden",()=>{
+  const ctx=bar({state:{active:false},user:player,scene:null});
+  equal(ctx.launcher.visible,false);
+  equal(ctx.launcher.canStart,false);
+  equal(ctx.showRestingBarContent,false);
+});
+
+test("Gate recovery, timeout unlock and scene availability",()=>{
+  const gate=new CommandGate({timeoutMs:15_000});
+  const started=gate.begin({action:"attack",actorUuid:"Actor.v1",vehicleUuid:"Actor.v1",now:1000});
+  equal(started.ok,true);
+  gate.resolveGmQuery("Actor.v1",{status:"partial",messageId:"msg-1",now:1500});
+  const partialBadge=buildGateBadgeContext({
+    state:{active:true,id:"enc1",turn:3,phase:2,scene:"s1"},
+    mode:"fire",
+    gateEntry:gate.getEntry("Actor.v1"),
+    hasActiveGM:true,
+    boundScene:true
+  });
+  equal(partialBadge.clockLabel,"T3·P2 · F");
+  equal(partialBadge.statusLabel,"Recovery required");
+  equal(partialBadge.tone,"warn");
+  match(partialBadge.feedbackText,/Recovery required/);
+
+  const gate2=new CommandGate({timeoutMs:15_000});
+  gate2.begin({action:"move",actorUuid:"Actor.v2",vehicleUuid:"Actor.v2",now:1000});
+  gate2.evaluateTimeouts({now:20_000});
+  const unconfirmed=buildGateBadgeContext({
+    state:{active:true,id:"enc1",turn:1,phase:1},
+    mode:"move",
+    gateEntry:gate2.getEntry("Actor.v2"),
+    hasActiveGM:false,
+    boundScene:false
+  });
+  equal(unconfirmed.statusLabel,"Unconfirmed — check Chat");
+  equal(unconfirmed.showUnlock,true);
+  equal(unconfirmed.availabilityNotice,"Waiting for active GM");
+
+  const otherScene=buildGateBadgeContext({
+    state:{active:true,id:"enc1",turn:1,phase:1,scene:"s1"},
+    mode:"move",
+    hasActiveGM:true,
+    gmViewingOtherScene:true,
+    boundScene:true
+  });
+  equal(otherScene.availabilityNotice,"GM is viewing another scene");
+
+  const unbound=buildGateBadgeContext({
+    state:{active:true,id:"enc1",turn:1,phase:1,scene:""},
+    mode:"move",
+    hasActiveGM:true,
+    boundScene:false
+  });
+  equal(unbound.availabilityNotice,UNBOUND_SCENE_LABEL);
+  equal(unbound.isUnboundScene,true);
+});
+
+test("Order disclosure and More folding",()=>{
+  const d1=makeDriver("d1","Driver One",{seatedVehicle:"Actor.v1"});
+  const car=makeVehicle("v1","Long Vehicle Name Exceeding Twenty Chars",{speed:15,crew:[{actorId:"d1",role:"driver"}]});
+  const state={active:true,id:"enc1",turn:2,phase:1,scene:"s1",participants:["Actor.v1"]};
+
+  const closedCtx=bar({
+    state,user:player,...crewed(car,d1),
+    drawerOpen:false,drawerId:DEFAULT_DRAWER_ID,
+    layoutInput:{viewportWidthPx:1280,viewportHeightPx:720}
+  });
+  equal(closedCtx.row1.orderButton.expanded,false);
+  equal(closedCtx.row1.orderButton.controlsId,"");
+  ok(closedCtx.row1.shortName.length<=20);
+
+  const openFoldedCtx=bar({
+    state,user:gm,...crewed(car,d1),
+    drawerOpen:true,drawerId:DEFAULT_DRAWER_ID,moreOpen:true,
+    layoutInput:{
+      viewportWidthPx:1280,viewportHeightPx:720,
+      leftObstructions:{sceneControls:{left:0,top:0,right:380,bottom:720,width:380,height:720}},
+      rightObstructions:{sidebarTabs:{left:920,top:0,right:1280,bottom:720,width:360,height:720}}
+    }
+  });
+  equal(openFoldedCtx.row1.orderButton.expanded,true);
+  equal(openFoldedCtx.row1.orderButton.controlsId,DEFAULT_DRAWER_ID);
+  equal(openFoldedCtx.row1.showMore,true);
+  equal(openFoldedCtx.row1.foldedPhasePips,true);
+});
+
+test("15 mph phase schedule, towing and climb caveats",()=>{
+  const car=makeVehicle("v1","Road Sedan",{speed:15});
+  const pips=buildPhasePipsContext({actor:car,state:{active:true,id:"enc1",turn:1,phase:1}});
+  deepEqual(pips.pips.map(p=>p.inches),[1,0,0.5,0,0]);
+  equal(pips.caption,"at current speed");
+
+  const towedCar={...car,towed:true};
+  const towedPips=buildPhasePipsContext({actor:towedCar,state:{active:true,id:"enc1",turn:1,phase:1}});
+  ok(towedPips.pips.every(p=>p.state==="unavailable"));
+  match(towedPips.caveat,/Towed or carried/);
+});
+
+test("Six tactical modes in priority order",()=>{
+  const d1=makeDriver("d1","Driver",{seatedVehicle:"Actor.v1"});
+  const car=makeVehicle("v1","Car",{speed:30,crew:[{actorId:"d1",role:"driver"}]});
+  const state={active:true,id:"enc1",turn:1,phase:1,participants:["Actor.v1"]};
+
+  const gmRec=bar({
+    state,user:gm,...crewed(car,d1),
+    phaseDebrisStatusValue:"fireStarted"
+  });
+  equal(gmRec.mode,"gm-recovery");
+  equal(gmRec.modePriorityLevel,1);
+
+  const nonGmWaiting=bar({
+    state,user:player,...crewed(car,d1),
+    phaseDebrisStatusValue:"fireStarted"
+  });
+  equal(nonGmWaiting.mode,"move");
+  match(nonGmWaiting.globalStatusNotice,/Waiting for GM/);
+
+  const forced=bar({
+    state,user:player,...crewed(car,d1),
+    forcedState:{active:true,kind:"crash",label:"Crash Table Roll"}
+  });
+  equal(forced.mode,"forced-state");
+  equal(forced.modePriorityLevel,2);
+  equal(forced.cancelIncompatiblePreviews,true);
+  equal(forced.cancelIncompatibleOverrides,true);
+
+  const push=bar({
+    state,user:player,...crewed(car,d1),
+    pendingPush:{dueThisPhase:true,isStruckDriver:true,side:"left",type:"t-bone",pivotSaved:false}
+  });
+  equal(push.mode,"pending-push");
+  equal(push.modePriorityLevel,3);
+
+  const ped=makeDriver("d2","Runner",{onFoot:true});
+  const onFoot=bar({
+    state:{...state,participants:["Actor.d2"]},
+    user:player,actor:ped,actors:[ped],participants:[ped]
+  });
+  equal(onFoot.mode,"on-foot");
+  equal(onFoot.modePriorityLevel,4);
+
+  const carDone=makeVehicle("v1","Car",{speed:30,spent:1,phase:"enc1:1:1",crew:[{actorId:"d1",role:"driver"}]});
+  const fire=bar({
+    state,user:player,...crewed(carDone,d1)
+  });
+  equal(fire.mode,"fire");
+  equal(fire.modePriorityLevel,5);
+
+  const move=bar({
+    state,user:player,...crewed(car,d1)
+  });
+  equal(move.mode,"move");
+  equal(move.modePriorityLevel,6);
+});
+
+test("Crew tab breakpoints, overflow and Fired badge",()=>{
+  const d1=makeDriver("d1","Driver",{seatedVehicle:"Actor.v1",lastFired:"enc1:1"});
+  const d2=makeDriver("d2","Gunner A",{seatedVehicle:"Actor.v1"});
+  const d3=makeDriver("d3","Gunner B",{seatedVehicle:"Actor.v1"});
+  const car=makeVehicle("v1","Van",{
+    speed:30,
+    crew:[{actorId:"d1",role:"driver"},{actorId:"d2",role:"gunner"},{actorId:"d3",role:"gunner"}]
+  });
+  const state={active:true,id:"enc1",turn:1,phase:1,participants:["Actor.v1"]};
+
+  const narrowDesktop=bar({
+    state,user:player,...crewed(car,d1,d2,d3),
+    crewOverflowOpen:true,
+    layoutInput:{
+      viewportWidthPx:1280,viewportHeightPx:720,
+      leftObstructions:{sceneControls:{left:0,top:0,right:260,bottom:720,width:260,height:720}},
+      rightObstructions:{sidebarTabs:{left:1020,top:0,right:1280,bottom:720,width:260,height:720}}
+    }
+  });
+  equal(narrowDesktop.row2.crewTabs.visibleTabs.length,2);
+  equal(narrowDesktop.row2.crewTabs.overflowCount,1);
+  equal(narrowDesktop.row2.crewTabs.overflowLabel,"+1");
+  equal(narrowDesktop.row2.crewTabs.visibleTabs[0].fired,true);
+  equal(narrowDesktop.row2.crewTabs.visibleTabs[0].firedLabel,"Fired");
+
+  const wideDesktop=bar({
+    state,user:player,...crewed(car,d1,d2,d3),
+    layoutInput:{viewportWidthPx:1920,viewportHeightPx:1080}
+  });
+  equal(wideDesktop.row2.crewTabs.visibleTabs.length,3);
+  equal(wideDesktop.row2.crewTabs.showOverflow,false);
+});
+
+test("Speed draft and vehicle-specific brake ladders",()=>{
+  const d1=makeDriver("d1","Driver",{seatedVehicle:"Actor.v1"});
+  const rig=makeVehicle("v1","Rig",{speed:50,crew:[{actorId:"d1",role:"driver"}],towing:{trailerId:"Actor.t1"}});
+  const items=[{system:{kind:"heavyBrakes",location:"body",durability:{value:5}}},{system:{kind:"brakeControl"}}];
+  const state={active:true,id:"enc1",turn:1,phase:1,movementStarted:false,participants:["Actor.v1"]};
+
+  const ctx=bar({
+    state,user:player,actor:rig,items,actors:[d1,rig],participants:[rig],
+    activeTraySection:"speed",trayOpen:true,speedDraft:{targetSpeed:35}
+  });
+  equal(ctx.tray.speed.available,true);
+  equal(ctx.tray.speed.delta,-15);
+  equal(ctx.tray.speed.brakeLadder.family,"ground");
+  equal(ctx.tray.speed.brakeLadder.heavyBrakes,true);
+  match(ctx.tray.speed.brakeLadder.towingWarning,/2d6 tire damage/);
+  match(ctx.tray.speed.brakeLadder.brakeControlNote,/cancels ordinary braking/);
+
+  const dHeli=makeDriver("dh1","Pilot",{seatedVehicle:"Actor.h1"});
+  const heli=makeVehicle("h1","Chopper",{body:"heliSmall",speed:40,crew:[{actorId:"dh1",role:"driver"}]});
+  const heliCtx=bar({
+    state:{...state,participants:["Actor.h1"]},user:player,...crewed(heli,dHeli),
+    activeTraySection:"speed",trayOpen:true
+  });
+  equal(heliCtx.tray.speed.brakeLadder.family,"helicopter");
+  equal(heliCtx.tray.speed.brakeLadder.maxFree,10);
+  equal(heliCtx.tray.speed.brakeLadder.maxCrashRoll,15);
+});
+
+test("Nine moves, attached skid, forfeiture and oversized pivot",()=>{
+  const d1=makeDriver("d1","Driver",{seatedVehicle:"Actor.v1"});
+  const car65=makeVehicle("v1","Fast Car",{speed:65,spent:0,maneuvered:false,phase:"enc1:1:3",crew:[{actorId:"d1",role:"driver"}]});
+  const stateP3={active:true,id:"enc1",turn:1,phase:3,participants:["Actor.v1"]};
+
+  // 65 mph P3 (1.5" allowance): 0.5" straight first warns maneuver forfeiture!
+  const warnCtx=bar({
+    state:stateP3,user:gm,...crewed(car65,d1),
+    activeTraySection:"move",trayOpen:true,moveDraft:{kind:"straight",distance:0.5}
+  });
+  equal(warnCtx.tray.move.slots.length,9);
+  equal(warnCtx.tray.move.allowsAttachedSkid,false);
+  ok(warnCtx.tray.move.warnings.some(w=>w.code==="forfeit-maneuver"));
+
+  const carAfterBend=makeVehicle("v1","Fast Car",{speed:65,spent:1,maneuvered:true,phase:"enc1:1:3",crew:[{actorId:"d1",role:"driver"}]});
+  const okCtx=bar({
+    state:stateP3,user:player,...crewed(carAfterBend,d1),
+    activeTraySection:"move",trayOpen:true,moveDraft:{kind:"straight",distance:0.5}
+  });
+  equal(okCtx.tray.move.warnings.some(w=>w.code==="forfeit-maneuver"),false);
+
+  const skidCtx=bar({
+    state:stateP3,user:player,...crewed(car65,d1),
+    activeTraySection:"move",trayOpen:true,moveDraft:{kind:"bend",distance:1,skid:1}
+  });
+  equal(skidCtx.tray.move.allowsAttachedSkid,true);
+  equal(skidCtx.tray.move.skidOptions.length,4);
+  match(skidCtx.tray.move.skidOptions[3].aimSummary,/barred/);
+  ok(skidCtx.tray.move.warnings.some(w=>w.code==="controlled-skid"));
+
+  const dSlow=makeDriver("ds1","Compact Driver",{seatedVehicle:"Actor.v2"});
+  const slowCar=makeVehicle("v2","Compact",{body:"midsize",speed:2.5,spent:0,phase:"enc1:1:1",crew:[{actorId:"ds1",role:"driver"}]});
+  const slowCarCtx=bar({
+    state:{active:true,id:"enc1",turn:1,phase:1,participants:["Actor.v2"]},
+    user:player,...crewed(slowCar,dSlow),
+    activeTraySection:"move",trayOpen:true
+  });
+  const carPivot=slowCarCtx.tray.move.slots.find(s=>s.id==="pivot");
+  equal(carPivot.disabled,true);
+  match(carPivot.disabledReason,/oversized/i);
+
+  const dBus=makeDriver("d2","Bus Driver",{seatedVehicle:"Actor.b1"});
+  const slowBus=makeVehicle("b1","Bus 40",{body:"bus40",speed:2.5,spent:0,phase:"enc1:1:1",crew:[{actorId:"d2",role:"driver"}]});
+  const slowBusCtx=bar({
+    state:{active:true,id:"enc1",turn:1,phase:1,participants:["Actor.b1"]},
+    user:player,...crewed(slowBus,dBus),
+    activeTraySection:"move",trayOpen:true
+  });
+  const busPivot=slowBusCtx.tray.move.slots.find(s=>s.id==="pivot");
+  equal(busPivot.disabled,false);
+});
+
+test("Fire cards, salvo and override revalidation",()=>{
+  const d1=makeDriver("d1","Gunner",{seatedVehicle:"Actor.v1"});
+  const car=makeVehicle("v1","Rocket Car",{speed:30,spent:1,phase:"enc1:1:1",crew:[{actorId:"d1",role:"driver"}]});
+  const items=[{id:"w1",type:"weapon",name:"Variable Rocket Pod",system:{mount:"front",ammo:{value:6,max:6},salvo:true}}];
+  const salvo=new SalvoComposer({initialPrimary:{targetUuid:"Actor.t1",targetType:"body",side:"front",salvo:2}});
+  salvo.addGroup({targetUuid:"Actor.t2",count:2});
+  const ledger=new OverrideLedger();
+  ledger.open({scope:{command:"attack",tokenUuid:"Token.1"},mapDefaults:{modifier:0}});
+  ledger.setOverride("modifier",-2,{reason:"Smoke"});
+  ledger.updateMapDefaults({modifier:-1});
+
+  const ctx=bar({
+    state:{active:true,id:"enc1",turn:1,phase:1,participants:["Actor.v1"]},
+    user:player,actor:car,items,actors:[d1,car],participants:[car],
+    targetSnapshot:{uuid:"Actor.t1",name:"Bandit",range:6.5,inArc:true,facing:"front"},
+    salvoComposer:salvo,overrideLedger:ledger,activeTraySection:"fire",trayOpen:true
+  });
+  equal(ctx.tray.fire.available,true);
+  equal(ctx.tray.fire.weapons.length,1);
+  equal(ctx.tray.fire.weapons[0].available,true);
+  equal(ctx.tray.fire.salvo.enabled,true);
+  equal(ctx.tray.fire.salvo.groups.length,2);
+  equal(ctx.tray.fire.salvo.totalRockets,4);
+  equal(ctx.tray.fire.overrides.dirtyRevalidationRequired,true);
+  equal(ctx.tray.fire.overrides.notice,MAP_CHANGED_REVALIDATING_NOTICE);
+});
+
+test("Relative compass and low-speed jump",()=>{
+  const ped=makeDriver("d1","Runner",{onFoot:true});
+  const ctx=bar({
+    state:{active:true,id:"enc1",turn:1,phase:1,participants:["Actor.d1"]},
+    user:player,actor:ped,actors:[ped],participants:[ped],
+    jumpInfo:{offered:true,side:"left",landingSquare:'X 2.125", Y 3.375"',injuryDice:0},
+    returnVehicle:{uuid:"Actor.v1",name:"Road Buggy"},
+    activeTraySection:"on-foot",trayOpen:true
+  });
+  equal(ctx.tray.onFoot.compass.length,9);
+  equal(ctx.tray.onFoot.usesRelativeStepsOnly,true);
+  for(const cell of ctx.tray.onFoot.compass) {
+    ok(cell.dx>=-1&&cell.dx<=1&&cell.dy>=-1&&cell.dy<=1);
+  }
+  equal(ctx.tray.onFoot.jump.injuryLabel,"no injury roll");
+  equal(ctx.tray.onFoot.returnToVehicle.label,"Return to Road Buggy");
+});
+
+test("Collision stages and point snapping",()=>{
+  const picker=new KeyboardPointPicker({mode:"exit",x:12.1,y:8.4,side:"left"});
+  const ctx=bar({
+    state:{active:true,id:"enc1",turn:1,phase:1,participants:["Actor.v1"]},
+    user:gm,actor:makeVehicle("v1","Car A"),participants:[makeVehicle("v1","Car A")],
+    collision:{
+      stage:"gm-resolution",
+      geometry:{border:true},
+      defenderName:"Riley",
+      boundaryDecision:{
+        encounterId:"enc1",phase:1,contact:"Actor.v1|Actor.v2",
+        tokenAUuid:"Token.A",tokenBUuid:"Token.B",defenderId:"user2",
+        geometryRevision:7,selectedType:"t-bone"
+      },
+      pendingPush:{dueThisPhase:true,isStruckDriver:true,side:"left",type:"t-bone",pivotSaved:true}
+    },
+    pointPicker:picker,activeTraySection:"collision",trayOpen:true
+  });
+  equal(ctx.tray.collision.stage,"gm-resolution");
+  equal(ctx.tray.collision.serializedPayload.type,"t-bone");
+  equal(ctx.tray.collision.serializedPayload.sideA,"auto");
+  equal(ctx.tray.collision.serializedPayload.sideB,"auto");
+  match(ctx.tray.collision.boundaryDecision.attribution,/t-bone.*Riley/);
+  equal(ctx.tray.collision.pendingPush.statusText,"Pivot saved — awaiting rammer movement");
+  deepEqual(ctx.tray.collision.pendingPush.options.map(o=>o.value),["frontLeft","rearLeft"]);
+  equal(ctx.tray.collision.pointPicker.x,12.125);
+  equal(ctx.tray.collision.pointPicker.y,8.375);
+});
+
+test("Phase-end recovery matrix and phase 5 warning",()=>{
+  const car=makeVehicle("v1","Car",{speed:30,spent:1,phase:"enc1:1:5"});
+  const baseState={active:true,id:"enc1",turn:1,phase:5,participants:["Actor.v1"]};
+  const matrix=[
+    {status:"fresh",confirm:false,discard:false,warn:false},
+    {status:"use",confirm:false,discard:false,warn:false},
+    {status:"debrisStarted",confirm:false,discard:false,warn:false},
+    {status:"fireDone",confirm:false,discard:false,warn:false},
+    {status:"discarded",confirm:false,discard:false,warn:false},
+    {status:"fireStarted",confirm:true,discard:true,warn:true},
+    {status:"damaged",confirm:false,discard:true,warn:true},
+    {status:"discarding",confirm:false,discard:true,warn:true}
+  ];
+  for(const row of matrix) {
+    const ctx=bar({
+      state:baseState,user:gm,actor:car,participants:[car],
+      phaseDebrisStatusValue:row.status,activeTraySection:"gm-queue",trayOpen:true
+    });
+    equal(ctx.tray.gmQueue.showConfirmPhaseEnd,row.confirm,`confirm for ${row.status}`);
+    equal(ctx.tray.gmQueue.showDiscardAndRerun,row.discard,`discard for ${row.status}`);
+    equal(ctx.tray.gmQueue.hasPhase5Warning,row.warn,`phase5 warning for ${row.status}`);
+    if(row.warn)equal(ctx.tray.gmQueue.phase5Warning,PHASE5_DISCARD_WARNING);
+    equal(ctx.tray.gmQueue.autoAdvance,false);
+  }
+
+  const unreadable=bar({
+    state:baseState,user:gm,actor:car,participants:[car],
+    phaseDebrisStatusValue:"damaged",phaseDebrisUnreadable:true,activeTraySection:"gm-queue",trayOpen:true
+  });
+  equal(unreadable.tray.gmQueue.unreadableDetails,true);
+  ok(unreadable.tray.gmQueue.manualVerificationChecklist.length>=2);
+});
+
+test("Remote operator banner, sender and refusals",()=>{
+  const op=makeDriver("op1","Remote Ace",{onFoot:false,seatedVehicle:"Actor.sender1"});
+  const sender=makeVehicle("sender1","Command Van",{crew:[{actorId:"op1",role:"gunner"}]});
+  const drone=makeVehicle("drone1","RC Drone",{
+    speed:30,crew:[],guidance:{senderId:"sender1",operatorId:"op1"}
+  });
+  const state={active:true,id:"enc1",turn:1,phase:1,participants:["Actor.sender1","Actor.drone1"]};
+  const ctx=bar({
+    state,user:player,actor:drone,actors:[op,sender,drone],participants:[sender,drone],
+    isVehicleOwner:true,isSenderOwner:true,
+    jumpInfo:{offered:true,side:"left"},allActionsOpen:true
+  });
+  equal(ctx.operator.isRemoteOperated,true);
+  equal(ctx.operator.physicalOccupants.length,0);
+  equal(ctx.operator.operatorBanner,"Remote operator — aboard Command Van");
+  equal(ctx.operator.focusSenderTarget,"Actor.sender1");
+  equal(ctx.operator.receiverPhysicalControlsAllowed,false);
+
+  equal(ctx.tray.onFoot.jump.disabled,true);
+  equal(ctx.tray.onFoot.jump.disabledReason,REMOTE_OPERATOR_PHYSICAL_REFUSAL);
+  for(const actionId of ["takeControl","switchDriver","programAutopilot"]) {
+    const verb=ctx.row2.overflowVerbs.find(v=>v.id===actionId);
+    ok(verb,`overflow verb ${actionId} present`);
+    equal(verb.disabled,true,`${actionId} disabled on linked receiver`);
+    equal(verb.disabledReason,REMOTE_GUIDANCE_CONTROL_REFUSAL);
+  }
+});
+
+test("Dock collapse and camera recovery breakpoints",()=>{
+  const car=makeVehicle("v1","Car",{speed:30});
+  const state={active:true,id:"enc1",turn:1,phase:1,participants:["Actor.v1"]};
+
+  const normalCam=bar({
+    state,user:player,actor:car,participants:[car],panelOpen:true,
+    layoutInput:{
+      viewportWidthPx:320,viewportHeightPx:256,rootPx:16,
+      cameraDock:{visible:true,orientation:"horizontal",side:"bottom",minimized:false,rect:{left:0,top:31,right:320,bottom:256,width:320,height:225}}
+    }
+  });
+  equal(normalCam.isDocked,true);
+  equal(normalCam.collapsedDockBar,true);
+  equal(normalCam.panelOpen,true);
+  equal(normalCam.spaceRecovery.insufficientSpace,true);
+  equal(normalCam.spaceRecovery.canMinimizeCameraDock,true);
+  equal(normalCam.spaceRecovery.canCollapsePanel,true);
+
+  const minCam=bar({
+    state,user:player,actor:car,participants:[car],panelOpen:true,
+    layoutInput:{
+      viewportWidthPx:320,viewportHeightPx:256,rootPx:32,
+      cameraDock:{visible:true,orientation:"horizontal",side:"bottom",minimized:true,rect:{left:0,top:176,right:320,bottom:256,width:320,height:80}}
+    }
+  });
+  equal(minCam.spaceRecovery.insufficientSpace,true);
+  equal(minCam.spaceRecovery.canMinimizeCameraDock,false);
+  equal(minCam.spaceRecovery.canCollapsePanel,true);
+
+  const shortWide=bar({
+    state,user:player,actor:car,participants:[car],panelOpen:true,
+    layoutInput:{viewportWidthPx:1366,viewportHeightPx:650,rootPx:16}
+  });
+  equal(shortWide.isDocked,true);
+  equal(shortWide.isCompact,true);
+  equal(shortWide.collapsedDockBar,false);
+  equal(shortWide.spaceRecovery.insufficientSpace,false);
+});
+
+test("Hidden movers are redacted only for players",()=>{
+  const hiddenAmbush=makeVehicle("secret99","Shadow Ambush Car",{speed:60,hidden:true});
+  const playerCar=makeVehicle("v1","Player Sedan",{speed:30});
+  const state={active:true,id:"enc1",turn:1,phase:1,participants:["Actor.secret99","Actor.v1"]};
+
+  const playerCtx=bar({
+    state,user:player,actor:playerCar,participants:[hiddenAmbush,playerCar],trayOpen:true
+  });
+  equal(playerCtx.showHiddenNotice,true);
+  equal(playerCtx.hiddenNotice,HIDDEN_MOVER_NOTICE);
+  const serialized=JSON.stringify(playerCtx);
+  equal(serialized.includes("Shadow Ambush Car"),false,"Hidden name must not leak to player VM");
+  equal(serialized.includes("secret99"),false,"Hidden UUID must not leak to player VM");
+
+  const gmCtx=bar({
+    state,user:gm,actor:playerCar,participants:[hiddenAmbush,playerCar],trayOpen:true
+  });
+  equal(gmCtx.showHiddenNotice,false);
+  equal(gmCtx.hiddenNotice,"");
+});
+
+test("VM license, exports and global isolation",()=>{
+  const header=VM_SOURCE.split("\n",5);
+  ok(header.some(line=>line.includes("SPDX-License-Identifier: GPL-3.0-only")));
+  doesNotMatch(VM_SOURCE,/^\s*export\s*\{/m,"No barrel export { }");
+  doesNotMatch(VM_SOURCE,/^\s*export\s*\*/m,"No export *");
+  doesNotMatch(VM_SOURCE,/^\s*export\s+default\b/m,"No export default");
+  const codeWithoutComments=VM_SOURCE.replace(/\/\/[^\n]*/g,"").replace(/\/\*[\s\S]*?\*\//g,"");
+  for(const forbidden of [/\bgame\./,/\bui\./,/\bcanvas\./,/\bfoundry\./,/\bHooks\./,/\bdocument\./,/\bwindow\./,/\bglobalThis\./]) {
+    doesNotMatch(codeWithoutComments,forbidden,`Zero Foundry/DOM global (${forbidden}) in tactical-bar-vm.mjs`);
+  }
+  equal(BAR_ACTION_PREFIX,"bar");
+  deepEqual(BAR_RESERVED_ACTIONS,["close","tab","toggleControls"]);
+  equal(TACTICAL_BAR_APP_ID,"ba-tactical-bar");
+  equal(TACTICAL_BAR_ROOT_ATTR,"data-ba-app-root");
+  equal(TACTICAL_BAR_TEMPLATE,"systems/ballistic-asphalt/templates/tactical-bar.hbs");
+  equal(MOVE_SLOT_DEFS.length,9);
+  equal(ON_FOOT_COMPASS_CELLS.length,9);
+  equal(COLLISION_STAGES.length,4);
+});
+
+test("Template actions, focus, announcer and accessible names",()=>{
+  const header=HBS_SOURCE.split("\n",5);
+  ok(header.some(line=>line.includes("SPDX-License-Identifier: GPL-3.0-only")));
+
+  doesNotMatch(HBS_SOURCE,/<\s*output\b/i,"Zero <output> elements allowed");
+
+  const announcers=[...HBS_SOURCE.matchAll(/<[^>]*data-sheet-announcer[^>]*>/g)];
+  equal(announcers.length,1,"Exactly 1 data-sheet-announcer");
+  match(announcers[0][0],/role="status"/);
+  match(announcers[0][0],/aria-live="polite"/);
+  match(announcers[0][0],/aria-atomic="true"/);
+
+  ok(HBS_SOURCE.includes("data-ba-dock-panel"),`Contains ${DRAWER_DOCK_PANEL_SELECTOR}`);
+  ok(HBS_SOURCE.includes("data-drawer-slot"),`Contains ${DRAWER_DOCK_SLOT_SELECTOR}`);
+
+  for(const match of HBS_SOURCE.matchAll(/data-action="([^"]+)"/g)) {
+    const val=match[1];
+    if(val.includes("{{"))continue;
+    ok(val.startsWith(BAR_ACTION_PREFIX),`Action "${val}" must start with "${BAR_ACTION_PREFIX}"`);
+    equal(BAR_RESERVED_ACTIONS.includes(val),false,`Action "${val}" must not use reserved Foundry action`);
+  }
+
+  for(const tagMatch of HBS_SOURCE.matchAll(/<(button|summary)\b([^>]*)>/gi)) {
+    match(tagMatch[2],/data-keyboard-focus="true"/,`<${tagMatch[1]}> missing data-keyboard-focus="true": ${tagMatch[0]}`);
+  }
+
+  for(const svgMatch of HBS_SOURCE.matchAll(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi)) {
+    match(svgMatch[0],/aria-hidden="true"/);
+    match(svgMatch[0],/focusable="false"/);
+    doesNotMatch(svgMatch[0],/currentColor|#[0-9a-f]{3,6}|<script|\son[a-z]+=/i);
+  }
+
+  for(const btnMatch of HBS_SOURCE.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/gi)) {
+    const [,attrs,inner]=btnMatch;
+    const ariaMatch=/aria-label="([^"]+)"/.exec(attrs);
+    if(!ariaMatch||ariaMatch[1].includes("{{"))continue;
+    const visibleText=inner.replace(/<[^>]+>/g,"").replace(/\{\{[^}]+\}\}/g,"").replace(/\s+/g," ").trim();
+    if(visibleText) {
+      ok(
+        ariaMatch[1].toLowerCase().includes(visibleText.toLowerCase()),
+        `WCAG 2.5.3 Label-in-Name violation: aria-label="${ariaMatch[1]}" must include visible "${visibleText}"`
+      );
+    }
+  }
+});
+
+test("Token styles, drawer, elevation and forced colors",()=>{
+  const stripped=CSS_SOURCE.replace(/\/\*[\s\S]*?\*\//g,"");
+  doesNotMatch(stripped,/#[0-9a-f]{3,8}\b/i,"Zero hardcoded hex colors in styles/tactical-bar.css");
+  doesNotMatch(stripped,/!important\b/i,"Zero !important in styles/tactical-bar.css");
+  doesNotMatch(stripped,/\bcurrentColor\b/i,"Zero currentColor in styles/tactical-bar.css");
+  ok(CSS_SOURCE.includes(".ballistic-asphalt.ba-participant-drawer"),"Preserves .ba-participant-drawer");
+  ok(CSS_SOURCE.includes(".ballistic-asphalt .ba-drawer-part"),"Preserves .ba-drawer-part");
+  ok(CSS_SOURCE.includes(".ballistic-asphalt .ba-elevation-inset"),"Preserves .ba-elevation-inset");
+  ok(FORCED_CSS_SOURCE.includes("@media (forced-colors: active)"));
+  doesNotMatch(FORCED_CSS_SOURCE,/!important\b/i);
+  doesNotMatch(FORCED_CSS_SOURCE,/\bcurrentColor\b/i);
+});
+
+test("Render launcher with occupancy conflict",()=>{
+  const driver=makeDriver("d1","Sam",{onFoot:false,seatedVehicle:""});
+  const carA=makeVehicle("v1","Car A",{crew:[{actorId:"d1",role:"driver"}]});
+  const carB=makeVehicle("v2","Car B",{crew:[{actorId:"d1",role:"driver"}]});
+  const ctx=bar({
+    state:{active:false},user:gm,scene:null,
+    candidates:[carA,carB],actors:[driver,carA,carB],
+    launcher:{legacyConflicts:["Legacy conflict"]}
+  });
+  const html=renderHbs(HBS_SOURCE,ctx);
+  equal(parseRootElements(html),1,"Exactly 1 root element");
+  ok(html.includes(NO_SCENE_VIEWED_LABEL));
+  ok(html.includes('data-action="barViewScene"'));
+  ok(html.includes('data-action="barOpenConflictDiagnostic"'));
+  ok(html.includes('data-action="barOpenLegacyReconciliation"'));
+  ok(html.includes('data-action="barStartEncounter"'));
+  equal((html.match(/data-sheet-announcer/g)??[]).length,1);
+});
+
+test("Render desktop disclosure, badge, tabs and names",()=>{
+  const d1=makeDriver("d1","Driver One",{seatedVehicle:"Actor.v1"});
+  // Speed 40 mph -> schedule [1, 1, 1, 0, 1], so Phase 2 owes 1" movement ("T3·P2 · M")
+  const car=makeVehicle("v1","Patrol Coupe",{speed:40,phase:"enc1:3:2",crew:[{actorId:"d1",role:"driver"}]});
+  const state={active:true,id:"enc1",turn:3,phase:2,scene:"s1",participants:["Actor.v1"]};
+  const ctx=bar({
+    state,user:gm,...crewed(car,d1),
+    drawerOpen:true,drawerId:DEFAULT_DRAWER_ID,trayOpen:true,activeTraySection:"move",
+    moveDraft:{kind:"bend",distance:1,skid:0.5}
+  });
+  const html=renderHbs(HBS_SOURCE,ctx);
+  equal(parseRootElements(html),1,"Exactly 1 root element");
+  ok(html.includes('data-action="barToggleOrder"'));
+  ok(html.includes('aria-expanded="true"'));
+  ok(html.includes(`aria-controls="${DEFAULT_DRAWER_ID}"`));
+  ok(html.includes("T3·P2 · M"));
+  ok(html.includes('data-attached-skid'));
+  ok(html.includes('data-action="barSelectSkid"'));
+  ok(html.includes('role="tablist"'));
+  ok(html.includes('role="tab"'));
+  equal((html.match(/data-sheet-announcer/g)??[]).length,1);
+  for(const btn of html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/gi)) {
+    const aria=/aria-label="([^"]+)"/.exec(btn[1]);
+    if(!aria)continue;
+    const visible=btn[2].replace(/<[^>]+>/g,"").replace(/\s+/g," ").trim();
+    if(visible)ok(aria[1].toLowerCase().includes(visible.toLowerCase()),`Rendered Label-in-Name: "${aria[1]}" includes "${visible}"`);
+  }
+});
+
+test("Render collapsed dock, drawer, recovery and hidden notice",()=>{
+  const hiddenFoe=makeVehicle("hidden1","Secret Raider",{speed:60,hidden:true});
+  const playerCar=makeVehicle("v1","Patrol Car",{speed:30});
+  const state={active:true,id:"enc1",turn:1,phase:1,participants:["Actor.hidden1","Actor.v1"]};
+  const ctx=bar({
+    state,user:player,actor:playerCar,participants:[hiddenFoe,playerCar],
+    panelOpen:true,activePanel:"drawer",drawerOpen:true,
+    layoutInput:{
+      viewportWidthPx:320,viewportHeightPx:256,rootPx:16,
+      cameraDock:{visible:true,orientation:"horizontal",side:"bottom",minimized:false,rect:{left:0,top:31,right:320,bottom:256,width:320,height:225}}
+    }
+  });
+  const html=renderHbs(HBS_SOURCE,ctx);
+  equal(parseRootElements(html),1,"Exactly 1 root element");
+  ok(html.includes("data-ba-dock-panel"));
+  ok(html.includes("data-drawer-slot"));
+  ok(html.includes("data-ba-dock-bar"));
+  ok(html.includes("data-ba-dock-restore"));
+  ok(html.includes('data-action="barMinimizeCameraDock"'));
+  ok(html.includes('data-action="barCollapseDockPanel"'));
+  equal((html.match(new RegExp(HIDDEN_MOVER_NOTICE.replace(".","\\."),"g"))??[]).length,1,"Single neutral hidden-mover notice");
+  equal(html.includes("Secret Raider"),false,"Zero hidden actor name leakage in rendered HTML");
+  equal((html.match(/data-sheet-announcer/g)??[]).length,1);
+});

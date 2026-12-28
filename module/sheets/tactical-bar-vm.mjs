@@ -1,0 +1,680 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Pure zero-Foundry view-model builder for the Tactical Bar, inactive GM Encounter Launcher,
+// contextual Action Tray, docked panel/drawer slot, and space-recovery controls
+// (UI/UX Workbench Spec v10.1 §§2.1-2.5, 3.1-3.4, 4.2, 7.2; #888).
+import {computeTacticalBarLayout,computeRow1Folding,computeRow2Folding,computeExpandedDockPanel,resolveSpaceRecoveryControls} from "./tactical-bar-layout.mjs";
+import {COMMAND_GATE_TIMEOUT_MS,ENCOUNTER_GATE_KEY,MAP_CHANGED_REVALIDATING_NOTICE,MODE_PRIORITY_ORDER,PHASE5_DISCARD_WARNING,REMOTE_GUIDANCE_CONTROL_REFUSAL,REMOTE_OPERATOR_PHYSICAL_REFUSAL,commandGateKey,isPhaseEndBlockingAction,phaseEndRecoveryControls,projectOccupantsAndOperator,remoteReceiverControlRefusal,resolveTacticalMode,serializeCollisionOverridePayload} from "./tactical-bar-state.mjs";
+import {actionFeedbackText,actionStatusLabel} from "./action-feedback.mjs";
+import {CONTROLLED_SKID_COSTS,HIDDEN_MOVER_NOTICE,brakeLadderFor,encounterActionDescriptors,movementWarnings,projectParticipantMovement,projectPhaseObligations} from "./view-models/encounter-actions.mjs";
+import {movementSchedule} from "../rules/movement.mjs";
+import {endEncounterBlocker,nextPhaseBlocker,outstandingRecovery,startEncounterBlocker} from "../rules/encounter-readiness.mjs";
+import {PIVOT_LABELS,pivotChoices} from "../rules/vehicle-impact.mjs";
+import {COLLISION_TYPES,contactAdmission} from "../rules/collision-contact.mjs";
+import {isOversizedBody} from "../rules/oversized.mjs";
+import {helicopterClimbDeduction} from "../rules/helicopters.mjs";
+import {phaseTurnState} from "../rules/movement-readiness.mjs";
+
+const EPS=1e-8;
+export const TACTICAL_BAR_APP_ID="ba-tactical-bar";
+export const TACTICAL_BAR_TEMPLATE="systems/ballistic-asphalt/templates/tactical-bar.hbs";
+export const TACTICAL_BAR_ROOT_ATTR="data-ba-app-root";
+export const BAR_ACTION_PREFIX="bar";
+export const BAR_RESERVED_ACTIONS=Object.freeze(["close","tab","toggleControls"]);
+export const NO_SCENE_VIEWED_LABEL="No scene viewed — world vehicles only";
+export const UNBOUND_SCENE_LABEL="No fixed encounter scene";
+export const DEFAULT_DRAWER_ID="ba-participant-drawer";
+
+export const MOVE_SLOT_DEFS=Object.freeze([
+  Object.freeze({slot:1,id:"straight",label:"Straight",action:"barSelectMoveSlot",allowsSkid:false}),
+  Object.freeze({slot:2,id:"bend",label:"Bend",action:"barSelectMoveSlot",allowsSkid:true}),
+  Object.freeze({slot:3,id:"drift",label:"Drift",action:"barSelectMoveSlot",allowsSkid:false}),
+  Object.freeze({slot:4,id:"swerve",label:"Swerve",action:"barSelectMoveSlot",allowsSkid:true}),
+  Object.freeze({slot:5,id:"pivot",label:"Pivot",action:"barSelectMoveSlot",allowsSkid:false}),
+  Object.freeze({slot:6,id:"evenOut",label:"Even out",action:"barSelectMoveSlot",allowsSkid:false}),
+  Object.freeze({slot:7,id:"holdMovement",label:"Let others go first",action:"barHoldMovement",allowsSkid:false}),
+  Object.freeze({slot:8,id:"special",label:"Special / Stop",action:"barSelectMoveSlot",allowsSkid:false}),
+  Object.freeze({slot:9,id:"skipMovement",label:"Waive movement",action:"barSkipMovement",allowsSkid:false,gmOnly:true})
+]);
+
+export const ON_FOOT_COMPASS_CELLS=Object.freeze([
+  Object.freeze({id:"nw",label:"NW",ariaLabel:"NW — Step north-west",dx:-1,dy:-1,isCenter:false}),
+  Object.freeze({id:"n",label:"N",ariaLabel:"N — Step north",dx:0,dy:-1,isCenter:false}),
+  Object.freeze({id:"ne",label:"NE",ariaLabel:"NE — Step north-east",dx:1,dy:-1,isCenter:false}),
+  Object.freeze({id:"w",label:"W",ariaLabel:"W — Step west",dx:-1,dy:0,isCenter:false}),
+  Object.freeze({id:"stay",label:"Done",ariaLabel:"Done — Decline remaining steps",dx:0,dy:0,isCenter:true}),
+  Object.freeze({id:"e",label:"E",ariaLabel:"E — Step east",dx:1,dy:0,isCenter:false}),
+  Object.freeze({id:"sw",label:"SW",ariaLabel:"SW — Step south-west",dx:-1,dy:1,isCenter:false}),
+  Object.freeze({id:"s",label:"S",ariaLabel:"S — Step south",dx:0,dy:1,isCenter:false}),
+  Object.freeze({id:"se",label:"SE",ariaLabel:"SE — Step south-east",dx:1,dy:1,isCenter:false})
+]);
+
+export const COLLISION_STAGES=Object.freeze(["contact","boundary","gm-resolution","pending-push"]);
+
+const MODE_SHORT_CODES=Object.freeze({"gm-recovery":"GM","forced-state":"F!","pending-push":"P","on-foot":"FT",fire:"F",move:"M"});
+const MODE_LABELS=Object.freeze({"gm-recovery":"GM Recovery","forced-state":"Forced State","pending-push":"Push Pivot","on-foot":"On Foot",fire:"Fire",move:"Move"});
+const COLLISION_TYPE_LABELS=Object.freeze({"head-on":"Head-on","rear-end":"Rear-end","t-bone":"T-bone",sideswipe:"Sideswipe"});
+const SKID_DISTANCES=Object.freeze([
+  Object.freeze({value:0.25,label:'1/4"'}),Object.freeze({value:0.5,label:'1/2"'}),
+  Object.freeze({value:0.75,label:'3/4"'}),Object.freeze({value:1,label:'1"'})
+]);
+
+const round2=v=>Math.round(Number(v||0)*100)/100;
+const formatInches=v=>`${round2(v)}"`;
+const shortIdentity=(name,max=20)=>{const full=String(name??"").trim()||"No counter selected";return full.length>max?`${full.slice(0,max-1)}…`:full;};
+const sanitizeHiddenRepeat=(reason,hiddenBlocking)=>{const text=String(reason??"");return hiddenBlocking&&text===HIDDEN_MOVER_NOTICE?"Waiting on turn order.":text;};
+
+function statusToneFor(status) {
+  if(status==="complete"||status==="ready")return "ok";
+  if(["partial","unconfirmed","outcome-unknown","not-sent"].includes(status))return "warn";
+  if(["failed","blocked","unsupported"].includes(status))return "crit";
+  if(["checking","saving","submitting","pending","running"].includes(status))return "info";
+  return "dead";
+}
+
+function normalizeTextList(items) {
+  return (Array.isArray(items)?items:[]).filter(Boolean).map((entry,index)=>typeof entry==="string"
+    ?{id:`item-${index+1}`,text:entry,kind:"note"}
+    :{id:String(entry.id??`item-${index+1}`),text:String(entry.text??entry.reason??entry.message??""),remedy:String(entry.remedy??""),kind:String(entry.kind??"note"),code:String(entry.code??""),vehicleUuids:Array.isArray(entry.vehicleUuids)?[...entry.vehicleUuids]:[]}
+  ).filter(entry=>entry.text);
+}
+
+function analyzeCandidateOccupancy(candidates,actors) {
+  const vehicles=(Array.isArray(candidates)?candidates:[]).filter(a=>a?.type==="vehicle"&&!a.system?.destroyed);
+  const byId=new Map((Array.isArray(actors)?actors:[]).filter(a=>a?.id).map(a=>[a.id,a]));
+  const occupantVehicles=new Map(),reservationVehicles=new Map(),equipmentOwners=new Map();
+  const conflicts=[],reservationNotes=[];
+
+  for(const vehicle of vehicles) {
+    const projected=projectOccupantsAndOperator({vehicle,actors,state:null});
+    for(const person of projected.physicalOccupants) {
+      const list=occupantVehicles.get(person.uuid)??[];list.push(vehicle);occupantVehicles.set(person.uuid,list);
+    }
+    const crewIds=new Set([
+      ...(vehicle.system?.crew??[]).map(m=>m?.actorId).filter(Boolean),
+      ...(vehicle.system?.sidecar?.attached&&!vehicle.system?.sidecar?.jettisoned&&vehicle.system?.sidecar?.passengerId?[vehicle.system.sidecar.passengerId]:[])
+    ]);
+    for(const id of crewIds) {
+      const person=byId.get(id);if(!person)continue;
+      const list=reservationVehicles.get(person.uuid)??[];list.push(vehicle);reservationVehicles.set(person.uuid,list);
+    }
+    for(const item of vehicle.items??[]) {
+      const key=item?.uuid??item?.sourceUuid??"";if(!key)continue;
+      const list=equipmentOwners.get(key)??[];list.push({vehicle,item});equipmentOwners.set(key,list);
+    }
+  }
+
+  for(const [personUuid,list] of occupantVehicles.entries()) {
+    if(list.length<2)continue;
+    const person=actors.find(a=>a?.uuid===personUuid);
+    const names=list.map(v=>v.name||v.uuid).join(" and ");
+    conflicts.push({
+      id:`occupancy:${personUuid}`,kind:"physical-occupancy",personUuid,personName:String(person?.name??personUuid),
+      vehicleUuids:list.map(v=>v.uuid),
+      text:`${person?.name??personUuid} is physically occupying multiple candidate vehicles (${names}).`,
+      remedy:"Open the occupancy conflict diagnostic or Repair Roster to choose one starting vehicle."
+    });
+  }
+  for(const [itemUuid,entries] of equipmentOwners.entries()) {
+    if(entries.length<2)continue;
+    const names=entries.map(e=>e.vehicle.name||e.vehicle.uuid).join(" and ");
+    conflicts.push({
+      id:`equipment:${itemUuid}`,kind:"shared-equipment",itemUuid,vehicleUuids:entries.map(e=>e.vehicle.uuid),
+      text:`Shared equipment record (${entries[0].item?.name??itemUuid}) appears on multiple candidate vehicles (${names}).`,
+      remedy:"Open the conflict diagnostic to separate the shared equipment record before starting."
+    });
+  }
+  for(const [personUuid,list] of reservationVehicles.entries()) {
+    if(list.length<2||(occupantVehicles.get(personUuid)?.length??0)>=2)continue;
+    const person=actors.find(a=>a?.uuid===personUuid);
+    const occupied=occupantVehicles.get(personUuid)?.[0]??null;
+    for(const other of list.filter(v=>!occupied||v.uuid!==occupied.uuid)) {
+      reservationNotes.push({
+        id:`reservation:${personUuid}:${other.uuid}`,kind:"reservation-note",personUuid,vehicleUuid:other.uuid,
+        text:`${person?.name??personUuid} also has a reserved place in ${other.name||other.uuid}.`
+      });
+    }
+  }
+  return {conflicts,reservationNotes};
+}
+
+/** Pure builder for the Inactive GM Encounter Launcher (Spec §§3.1, 4.2). */
+export function buildInactiveLauncherContext({state=null,user={isGM:false},scene=null,candidates=[],actors=[],launcher={}}={}) {
+  const isGM=Boolean(user?.isGM),hasScene=Boolean(scene&&scene.id);
+  const effectiveCandidates=Array.isArray(launcher.candidates)?launcher.candidates:(Array.isArray(candidates)?candidates:[]);
+  const eligible=effectiveCandidates.filter(a=>a&&!a.system?.destroyed);
+  const vehicleCount=eligible.filter(a=>a.type==="vehicle").length;
+  const pedestrianCount=eligible.filter(a=>a.type==="driver").length;
+  const sceneSummary=hasScene
+    ?`Viewed scene: ${scene.name||scene.id} (${vehicleCount} vehicle${vehicleCount===1?"":"s"}, ${pedestrianCount} pedestrian${pedestrianCount===1?"":"s"})`
+    :NO_SCENE_VIEWED_LABEL;
+
+  const startBlock=startEncounterBlocker({user,state:state??{active:false},candidates:effectiveCandidates,scene:hasScene});
+  const occupancy=analyzeCandidateOccupancy(effectiveCandidates,actors);
+  const allConflicts=[...occupancy.conflicts,...normalizeTextList(launcher.conflicts)];
+  const autoPaidArmor=eligible
+    .filter(a=>a.type==="vehicle"&&Array.isArray(a.system?.refitStock?.armor)&&a.system.refitStock.armor.length>0)
+    .map(a=>({
+      id:`paid-armor:${a.uuid||a.name}`,kind:"paid-armor",
+      text:`${a.name||a.uuid} has paid but uninstalled armor stock that must be installed or cleared before starting.`,
+      remedy:"Install pending paid armor or clear the pending paid armor record first."
+    }));
+  const paidArmorIssues=launcher.paidArmorIssues?normalizeTextList(launcher.paidArmorIssues):autoPaidArmor;
+  const legacyConflicts=normalizeTextList(launcher.legacyConflicts);
+
+  const refusals=[
+    ...(startBlock?[{id:"start-blocker",kind:"admission",text:startBlock.reason,remedy:startBlock.remedy||""}]:[]),
+    ...allConflicts,
+    ...paidArmorIssues.map(item=>({...item,kind:"paid-armor"})),
+    ...normalizeTextList(launcher.recordMismatches).map(item=>({...item,kind:"record-mismatch"})),
+    ...normalizeTextList(launcher.unsupportedRecords).map(item=>({...item,kind:"unsupported-rules"}))
+  ];
+  const warnings=[
+    ...eligible.filter(a=>a.type==="vehicle"&&a.system?.built===false).map(a=>({
+      id:`unbuilt:${a.uuid||a.name}`,kind:"unbuilt",text:`${a.name||a.uuid} is unbuilt and will join without a working power unit.`
+    })),
+    ...occupancy.reservationNotes,
+    ...normalizeTextList(launcher.warnings)
+  ];
+  const hasOccupancyConflict=allConflicts.length>0;
+  const hasLegacyReconciliation=Boolean(launcher.showLegacyReconciliation||legacyConflicts.length>0);
+
+  return {
+    visible:isGM,isGM,hasScene,isWorldVehiclesOnly:!hasScene,
+    sceneId:hasScene?String(scene.id):"",sceneName:hasScene?String(scene.name||scene.id):"",
+    sceneSummary,showViewScene:!hasScene,candidateCount:eligible.length,vehicleCount,pedestrianCount,
+    candidates:eligible.map(a=>({uuid:String(a.uuid??""),name:String(a.name??""),type:a.type==="driver"?"driver":"vehicle",unbuilt:a.type==="vehicle"&&a.system?.built===false})),
+    refusals,warnings,hasRefusals:refusals.length>0,hasWarnings:warnings.length>0,
+    checklistCount:refusals.length+warnings.length,checklistExpanded:Boolean(launcher.checklistExpanded||refusals.length>0),
+    hasOccupancyConflict,conflicts:allConflicts,showConflictDiagnostic:isGM&&hasOccupancyConflict,
+    showRepairRoster:isGM&&hasOccupancyConflict,hasLegacyReconciliation,legacyConflicts,
+    showLegacyReconciliation:isGM&&hasLegacyReconciliation,canStart:isGM&&refusals.length===0,
+    startLabel:"Start scene encounter",startDisabledReason:refusals[0]?.text??""
+  };
+}
+
+/** Pure builder for the compact Row 1 GateBadge (Spec §§3.1-3.2). */
+export function buildGateBadgeContext({state=null,mode="move",gateEntry=null,hasActiveGM=true,gmViewingOtherScene=false,boundScene=false,now=null}={}) {
+  const active=Boolean(state?.active),modeCode=MODE_SHORT_CODES[mode]??"M";
+  const clockLabel=active?`T${state.turn}·P${state.phase} · ${modeCode}`:"Inactive";
+  const rawStatus=gateEntry?.status??(active?"ready":"inactive");
+  const hasGateStatus=Boolean(gateEntry&&gateEntry.status);
+  const statusLabel=hasGateStatus?actionStatusLabel(rawStatus):(active?MODE_LABELS[mode]??"Ready":"Inactive");
+  const feedbackText=gateEntry?actionFeedbackText({action:gateEntry.action,actorUuid:gateEntry.actorUuid,stage:gateEntry.status,error:gateEntry.error},gateEntry.status):"";
+  const timedOut=Boolean(gateEntry&&Number.isFinite(now)&&Number.isFinite(gateEntry.startedAt)&&["checking","saving","submitting","pending","running"].includes(gateEntry.status)&&(now-gateEntry.startedAt>COMMAND_GATE_TIMEOUT_MS));
+  const showUnlock=Boolean(gateEntry&&(gateEntry.status==="unconfirmed"||gateEntry.status==="outcome-unknown"||timedOut));
+  const showOpenReport=Boolean(gateEntry?.canOpenReport&&gateEntry?.messageId);
+
+  let availabilityNotice="";
+  if(active&&!hasActiveGM)availabilityNotice="Waiting for active GM";
+  else if(active&&boundScene&&gmViewingOtherScene)availabilityNotice="GM is viewing another scene";
+  else if(active&&!boundScene)availabilityNotice=UNBOUND_SCENE_LABEL;
+
+  const tone=hasGateStatus?statusToneFor(rawStatus):(availabilityNotice&&availabilityNotice!==UNBOUND_SCENE_LABEL?"warn":(mode==="gm-recovery"||mode==="forced-state"?"crit":"info"));
+  return {
+    clockLabel,modeCode,modeLabel:MODE_LABELS[mode]??"Move",status:rawStatus,statusLabel,feedbackText,
+    tone,badgeClass:`ba-badge--${tone}`,hasGateEntry:Boolean(gateEntry),gateKey:gateEntry?.key??"",
+    messageId:gateEntry?.messageId??"",showUnlock,showOpenReport,availabilityNotice,
+    hasAvailabilityNotice:Boolean(availabilityNotice),isUnboundScene:active&&!boundScene
+  };
+}
+
+/** Pure builder for the 5-phase forecast pip strip (Spec §§2.2, 3.1, 7.2). */
+export function buildPhasePipsContext({actor=null,state=null}={}) {
+  if(!state?.active||!actor)return {visible:false,caption:"at current speed",caveat:"",summary:"",pips:[]};
+  const currentPhase=Number(state.phase)||1,isVehicle=actor.type==="vehicle",towedOrCarried=Boolean(actor.towed||actor.carried);
+  let schedule=[0,0,0,0,0],unavailable=false;
+  if(isVehicle&&!towedOrCarried) {
+    try{schedule=movementSchedule(Number(actor.system?.speed??0),{ruleset:state?.rules?.ruleset});}catch{unavailable=true;}
+  } else if(!isVehicle) {
+    const projected=projectParticipantMovement(actor,state);
+    schedule=Array.from({length:5},(_,idx)=>idx+1===currentPhase?projected.allowance:0);
+  } else unavailable=true;
+
+  const local=isVehicle?phaseTurnState(actor.system?.turnState,state):null;
+  const climbDeduct=isVehicle?helicopterClimbDeduction(actor.system?.turnState?.heli,currentPhase,`${state.id}:${state.turn}`):0;
+  const pips=schedule.map((rawInches,index)=>{
+    const phase=index+1,isCurrent=phase===currentPhase,inches=isCurrent?Math.max(0,rawInches-climbDeduct):rawInches;
+    let pipState="zero";
+    if(unavailable)pipState="unavailable";
+    else if(phase<currentPhase)pipState=rawInches>EPS?"spent":"zero";
+    else if(isCurrent&&local&&Number(local.spent??0)>=inches-EPS&&inches>EPS)pipState="spent";
+    else if(inches>EPS)pipState="move";
+    const label=unavailable?`Phase ${phase}: unavailable`:`Phase ${phase}: ${formatInches(inches)}${pipState==="spent"?" (spent)":""}`;
+    return {phase,inches:round2(inches),inchesText:unavailable?"—":formatInches(inches),state:pipState,isCurrent,dotClass:`ba-phase-pip__dot--${pipState}`,label};
+  });
+  const caveat=[
+    ...(towedOrCarried?["Towed or carried vehicle: forecast unavailable."]:[]),
+    ...(climbDeduct>EPS?[`Helicopter climb deduction (-${formatInches(climbDeduct)}) applied this phase.`]:[])
+  ].join(" ");
+  return {visible:true,caption:"at current speed",caveat,summary:`${pips.map(p=>`P${p.phase} ${p.inchesText}`).join(", ")} at current speed`,pips};
+}
+
+function buildSpeedSection({actor,items,state,speedDraft={},descriptors=[]}) {
+  const sys=actor?.system??{};
+  const currentSpeed=Number(speedDraft.currentSpeed??sys.speed??0);
+  const targetSpeed=Number(speedDraft.targetSpeed??currentSpeed);
+  const delta=round2(targetSpeed-currentSpeed);
+  const speedDesc=descriptors.find(d=>d.id==="speed")??null;
+  const ladder=brakeLadderFor(sys,items,state);
+  const towing=Boolean(speedDraft.towing??sys.towing?.trailerId??sys.tow?.trailerId);
+  const brakeControl=Boolean(speedDraft.brakeControl??items.some(i=>(i.system??i).kind==="brakeControl"));
+  const available=Boolean(speedDesc?.available??(!state?.movementStarted));
+  const ladderRows=(ladder.rows??[]).map(row=>({
+    decel:row.decel,label:`-${row.decel} mph`,difficulty:`D${row.difficulty}`,tireDamage:String(row.tireDamage??"0"),
+    tireNote:row.tireDamage&&row.tireDamage!=="0"?(brakeControl?"0 (cancelled by brake control)":`${row.tireDamage} tire dmg`):"No tire dmg"
+  }));
+  return {
+    available,disabledReason:speedDesc?.availability?.reason??(state?.movementStarted?"Change speed before movement starts in this phase.":""),
+    timing:"before-movement",currentSpeed,targetSpeed,delta,
+    deltaLabel:delta===0?"No change":(delta>0?`+${delta} mph`:`${delta} mph`),
+    acceleration:Number(speedDraft.acceleration??sys.acceleration??5),topSpeed:Number(speedDraft.topSpeed??sys.topSpeed??100),
+    canDecrement:available,canIncrement:available,
+    brakeLadder:{
+      family:ladder.family,note:ladder.note??"",heavyBrakes:Boolean(ladder.heavyBrakes),shift:Number(ladder.shift??0),
+      maxFree:ladder.maxFree??null,maxCrashRoll:ladder.maxCrashRoll??null,maxDecel:ladder.maxDecel??null,vectorDecel:Boolean(ladder.vectorDecel),
+      towingWarning:towing?"Towing rig: hard braking adds Crash Table 3 roll; braking over 30 mph deals 2d6 tire damage not cancelled by brake control.":"",
+      brakeControlNote:brakeControl?"Brake control installed: cancels ordinary braking tire damage (does not cancel towing 2d6 tire damage above 30 mph).":"",
+      rows:ladderRows,hasRows:ladderRows.length>0
+    }
+  };
+}
+
+function buildMoveSection({actor,state,obligations,moveDraft={},descriptors=[],phaseEndWaiting=false,viewerIsGM=false,hiddenBlocking=false}) {
+  const sys=actor?.system??{},body=sys.design?.body??"midsize",speed=Number(sys.speed??0);
+  const selectedSlot=String(moveDraft.kind??"straight"),distance=Number(moveDraft.distance??0.25),skid=Number(moveDraft.skid??0);
+  const byId=new Map(descriptors.map(d=>[d.id,d]));
+  const moveDesc=byId.get("move"),pivotDesc=byId.get("pivot"),holdDesc=byId.get("holdMovement"),skipDesc=byId.get("skipMovement");
+  const mayHold=Boolean(!phaseEndWaiting&&obligations?.mayHold?.(actor?.uuid));
+  const allowsAttachedSkid=["bend","swerve","controlledSkid","controlledSwerve"].includes(selectedSlot);
+  const effectiveKind=allowsAttachedSkid&&skid>0?(selectedSlot==="swerve"||selectedSlot==="controlledSwerve"?"controlledSwerve":"controlledSkid"):selectedSlot;
+  const warnings=[...movementWarnings({vehicle:sys,state,kind:effectiveKind,distance,skid}),...(moveDesc?.warnings??[]).map(w=>({code:w.code,message:w.message}))];
+
+  const slots=MOVE_SLOT_DEFS.filter(def=>!def.gmOnly||viewerIsGM).map(def=>{
+    let available=Boolean(moveDesc?.available),disabledReason=moveDesc?.availability?.reason??"";
+    if(def.id==="pivot") {
+      available=Boolean(pivotDesc?.available);
+      disabledReason=pivotDesc?.availability?.reason??(Math.abs(speed)===2.5&&!isOversizedBody(body)?"A 2.5 mph pivot is legal only for oversized bodies.":"");
+    } else if(def.id==="holdMovement") {
+      available=mayHold&&Boolean(holdDesc?.available??true);
+      disabledReason=mayHold?(holdDesc?.availability?.reason??""):"Only available when leading an equal-speed reflex choice before phase end.";
+    } else if(def.id==="skipMovement") {
+      available=viewerIsGM&&Boolean(skipDesc?.available);
+      disabledReason=skipDesc?.availability?.reason??"No remaining movement to waive.";
+    }
+    return {
+      slot:def.slot,id:def.id,label:def.label,action:def.action,allowsSkid:def.allowsSkid,
+      selected:selectedSlot===def.id||(def.id==="bend"&&selectedSlot==="controlledSkid")||(def.id==="swerve"&&selectedSlot==="controlledSwerve"),
+      available,disabled:!available,disabledReason:sanitizeHiddenRepeat(disabledReason,hiddenBlocking)
+    };
+  });
+
+  const skidOptions=SKID_DISTANCES.map(opt=>{
+    const c=CONTROLLED_SKID_COSTS[opt.value];
+    return {
+      value:opt.value,label:opt.label,selected:Math.abs(skid-opt.value)<EPS,difficultyAdd:`+D${c.difficulty}`,
+      aimSummary:c.aimBarred?"Aimed fire barred for rest of turn":`${c.aimPenalty} aimed fire`,
+      speedSummary:`-${c.speedLostNextPhase} mph next phase`,
+      tireSummary:c.tireDamage>0?`${c.tireDamage} tire dmg on completion`:"0 tire dmg",note:c.note
+    };
+  });
+
+  return {
+    selectedSlot,distance,angle:Number(moveDraft.angle??15),drift:Number(moveDraft.drift??0.25),skid,slots,
+    allowsAttachedSkid,skidOptions,
+    skidNote:"Attached controlled skid is legal only inside Bend or Swerve. Forced skid resolves in the next phase with movement and tire damage applies when the skid completes.",
+    showEvenOut:selectedSlot==="evenOut",evenOutX:Number(moveDraft.evenOutX??0),evenOutY:Number(moveDraft.evenOutY??0),
+    warnings,hasWarnings:warnings.length>0,canCommit:Boolean(moveDesc?.available)
+  };
+}
+
+function normalizeSalvoContext(salvoComposer,salvoInput,weapons=[]) {
+  if(salvoComposer&&typeof salvoComposer.toPayload==="function") {
+    const groups=salvoComposer.groups.map((g,idx)=>({
+      index:idx+1,groupId:g.groupId,isPrimary:Boolean(g.isPrimary),targetUuid:String(g.targetUuid??""),
+      targetType:String(g.targetType??"body"),side:g.side??"",count:Number(g.count??1),offset:Number(g.offset??idx),
+      penaltyLabel:idx===0?"0":`-${idx}`,canMoveUp:!g.isPrimary&&idx>1,canMoveDown:!g.isPrimary&&idx<salvoComposer.groups.length-1
+    }));
+    const v=typeof salvoComposer.validate==="function"?salvoComposer.validate(salvoInput?.validationOptions??{}):{valid:true,errors:[],invalidGroupIds:[],laserGuidanceEnabled:false};
+    return {
+      enabled:true,groups,totalRockets:salvoComposer.totalRockets,maxRockets:Number(salvoInput?.maxRockets??6),
+      armedPick:salvoComposer.armedPick,needsAimReview:Boolean(salvoComposer.needsAimReview),
+      valid:Boolean(v.valid),errors:v.errors??[],invalidGroupIds:v.invalidGroupIds??[],
+      laserGuidanceEnabled:Boolean(v.laserGuidanceEnabled),laserGuided:Boolean(salvoInput?.laserGuided)
+    };
+  }
+  if(salvoInput?.enabled) {
+    const groups=(Array.isArray(salvoInput.groups)?salvoInput.groups:[]).map((g,idx,arr)=>({
+      index:idx+1,groupId:String(g.groupId??`salvo-${idx+1}`),isPrimary:idx===0||Boolean(g.isPrimary),
+      targetUuid:String(g.targetUuid??""),targetType:String(g.targetType??"body"),side:g.side??"",
+      count:Number(g.count??g.salvo??1),offset:Number(g.offset??idx),penaltyLabel:idx===0?"0":`-${idx}`,
+      canMoveUp:idx>1,canMoveDown:idx>0&&idx<arr.length-1
+    }));
+    return {
+      enabled:true,groups,totalRockets:Number(salvoInput.totalRockets??groups.reduce((s,g)=>s+g.count,0)),
+      maxRockets:Number(salvoInput.maxRockets??6),armedPick:salvoInput.armedPick??null,
+      needsAimReview:Boolean(salvoInput.needsAimReview),valid:salvoInput.valid!==false&&!(salvoInput.errors?.length),
+      errors:Array.isArray(salvoInput.errors)?salvoInput.errors:[],invalidGroupIds:Array.isArray(salvoInput.invalidGroupIds)?salvoInput.invalidGroupIds:[],
+      laserGuidanceEnabled:Boolean(salvoInput.laserGuidanceEnabled),laserGuided:Boolean(salvoInput.laserGuided)
+    };
+  }
+  return {enabled:weapons.some(w=>w.isSalvoCapable),groups:[],totalRockets:0,maxRockets:6,armedPick:null,needsAimReview:false,valid:true,errors:[],invalidGroupIds:[],laserGuidanceEnabled:false,laserGuided:false};
+}
+
+function normalizeOverrideContext(overrideLedger,overrideState) {
+  const snap=overrideLedger&&typeof overrideLedger.snapshot==="function"?overrideLedger.snapshot():(overrideState??null);
+  if(!snap)return {hasOverrides:false,dirtyRevalidationRequired:false,notice:"",overrides:[],staleFields:[]};
+  const overrides=Array.isArray(snap.overrides)?snap.overrides:[],staleFields=Array.isArray(snap.staleFields)?snap.staleFields:[];
+  const dirty=Boolean(snap.dirtyRevalidationRequired||staleFields.length>0);
+  return {hasOverrides:overrides.length>0,dirtyRevalidationRequired:dirty,notice:dirty?(snap.notice||MAP_CHANGED_REVALIDATING_NOTICE):"",overrides,staleFields};
+}
+
+function buildFireSection({items=[],weaponsInput=null,targetSnapshot=null,descriptors=[],salvoComposer=null,salvo=null,overrideLedger=null,overrideState=null,movementComplete=false}) {
+  const attackDesc=descriptors.find(d=>d.id==="attack"||d.id==="personalAttack")??null;
+  const sourceWeapons=Array.isArray(weaponsInput)?weaponsInput:items.filter(item=>item?.type==="weapon").map((item,idx)=>{
+    const sys=item.system??{},ammo=Number(sys.ammo?.value??sys.ammo??0),maxAmmo=Number(sys.ammo?.max??ammo);
+    return {id:String(item.id??item._id??`weapon-${idx+1}`),name:String(item.name??`Weapon ${idx+1}`),mount:String(sys.mount??"front"),ammo,maxAmmo,toHit:sys.toHit??null,damage:String(sys.damage??""),isSalvoCapable:Boolean(sys.salvo||sys.kind==="variableRocketPod"),inArc:targetSnapshot?.inArc!==false,disabledReason:""};
+  });
+  const weapons=sourceWeapons.map(w=>{
+    const outOfAmmo=Number.isFinite(w.ammo)&&w.ammo<=0&&w.maxAmmo>0;
+    const reason=w.disabledReason||(outOfAmmo?"Out of ammunition.":(!attackDesc?.available?attackDesc?.availability?.reason??"":""));
+    const available=Boolean(!reason&&movementComplete&&(attackDesc?.available??true));
+    return {
+      ...w,available,disabled:!available,disabledReason:reason,
+      ammoLabel:Number.isFinite(w.maxAmmo)&&w.maxAmmo>0?`${w.ammo}/${w.maxAmmo}`:"—",
+      mapChips:[
+        ...(targetSnapshot?.range!==undefined?[`Range ${formatInches(targetSnapshot.range)} (Read from map)`]:[]),
+        ...(w.mount?[`Mount: ${w.mount}`]:[]),
+        ...(targetSnapshot?.facing?[`Target facing: ${targetSnapshot.facing}`]:[])
+      ]
+    };
+  });
+  return {
+    timing:"after-movement",movementComplete:Boolean(movementComplete),available:Boolean(attackDesc?.available),
+    disabledReason:attackDesc?.availability?.reason??(!movementComplete?"Complete all movement for this phase before firing.":""),
+    targetName:String(targetSnapshot?.name??""),targetUuid:String(targetSnapshot?.uuid??""),
+    weapons,hasWeapons:weapons.length>0,salvo:normalizeSalvoContext(salvoComposer,salvo,weapons),
+    overrides:normalizeOverrideContext(overrideLedger,overrideState)
+  };
+}
+
+function buildOnFootSection({actor,state,descriptors=[],operator=null,jumpInfo=null,returnVehicle=null,hiddenBlocking=false}) {
+  const stepDesc=descriptors.find(d=>d.id==="movePedestrian")??null,walkDesc=descriptors.find(d=>d.id==="walkCycle")??null;
+  const projected=actor&&state?.active?projectParticipantMovement(actor,state):{remaining:0,allowance:0,spent:0,speed:0};
+  const stepAvailable=Boolean(stepDesc?.available);
+  const compass=ON_FOOT_COMPASS_CELLS.map(cell=>({
+    ...cell,action:cell.isCenter?"barFinishPedestrianMove":"barPedestrianStep",
+    available:cell.isCenter?Boolean(projected.remaining>EPS):stepAvailable,
+    disabled:cell.isCenter?!(projected.remaining>EPS):!stepAvailable,
+    disabledReason:cell.isCenter?"No remaining steps to decline.":sanitizeHiddenRepeat(stepDesc?.availability?.reason??"",hiddenBlocking)
+  }));
+  const jumpDisabledReason=(operator?.remoteLinked||operator?.isRemoteOperated?REMOTE_OPERATOR_PHYSICAL_REFUSAL:"")||String(jumpInfo?.disabledReason??"");
+  const jumpAvailable=Boolean(jumpInfo?.offered&&!jumpDisabledReason);
+  return {
+    remainingInches:formatInches(projected.remaining),allowanceInches:formatInches(projected.allowance),speedMph:round2(projected.speed),
+    compass,usesRelativeStepsOnly:true,
+    walkCycle:{available:Boolean(walkDesc?.available),disabled:!walkDesc?.available,disabledReason:sanitizeHiddenRepeat(walkDesc?.availability?.reason??"",hiddenBlocking)},
+    jump:{offered:Boolean(jumpInfo?.offered),available:jumpAvailable,disabled:!jumpAvailable,disabledReason:jumpDisabledReason,side:jumpInfo?.side==="right"?"right":"left",landingSquare:String(jumpInfo?.landingSquare??"Auto"),injuryLabel:jumpInfo?.injuryDice?String(jumpInfo.injuryDice):"no injury roll"},
+    returnToVehicle:returnVehicle?{uuid:String(returnVehicle.uuid??""),name:String(returnVehicle.name??"Vehicle"),label:`Return to ${returnVehicle.name||"Vehicle"}`}:null
+  };
+}
+
+function normalizePointPickerContext(pointPicker) {
+  if(!pointPicker)return {active:false,mode:"ground",x:null,y:null,side:"left",step:0.25,auto:false,isExitMode:false,readout:""};
+  if(typeof pointPicker.toPayload==="function") {
+    return {active:true,mode:pointPicker.mode,x:pointPicker.x,y:pointPicker.y,side:pointPicker.side,step:pointPicker.step,auto:pointPicker.auto,isExitMode:pointPicker.mode==="exit"||pointPicker.mode==="jump",readout:pointPicker.formatReadout()};
+  }
+  const mode=String(pointPicker.mode??"ground"),isExitMode=mode==="exit"||mode==="jump",side=pointPicker.side==="right"?"right":"left",auto=Boolean(isExitMode&&pointPicker.auto);
+  return {active:Boolean(pointPicker.active),mode,x:pointPicker.x??null,y:pointPicker.y??null,side,step:Number(pointPicker.step??0.25),auto,isExitMode,readout:String(pointPicker.readout??(auto?`Auto (${side})`:`X ${pointPicker.x??0}", Y ${pointPicker.y??0}"`))};
+}
+
+function buildCollisionSection({collision=null,pendingPush=null,pointPicker=null,viewerIsGM=false}) {
+  const pushSource=collision?.pendingPush??pendingPush??null;
+  const activeStage=COLLISION_STAGES.includes(collision?.stage)?collision.stage:(pushSource?.dueThisPhase?"pending-push":(collision?.boundaryDecision||collision?.geometry?.border?"boundary":"contact"));
+  const admission=contactAdmission(collision?.priorContact??null),boundary=collision?.boundaryDecision??null;
+  const serialized=serializeCollisionOverridePayload({boundaryDecision:boundary,overrides:collision?.overrides??{},mapDefaults:collision?.mapDefaults??{type:"auto",sideA:"auto",sideB:"auto"}});
+  const boundaryOptions=(Array.isArray(collision?.availableTypes)&&collision.availableTypes.length?collision.availableTypes:COLLISION_TYPES).map(type=>({value:type,label:COLLISION_TYPE_LABELS[type]??type,selected:boundary?.selectedType===type}));
+  const rawPivotChoices=pushSource?.dueThisPhase?(Array.isArray(pushSource.choices)&&pushSource.choices.length?pushSource.choices:pivotChoices(pushSource.side??"front",pushSource.type??"rear-end")):[];
+  const pushOptions=rawPivotChoices.map(pivot=>({value:pivot,label:PIVOT_LABELS[pivot]??pivot,selected:pushSource?.selectedPivot===pivot}));
+
+  return {
+    stage:activeStage,isContactStage:activeStage==="contact",isBoundaryStage:activeStage==="boundary",
+    isGmResolutionStage:activeStage==="gm-resolution",isPendingPushStage:activeStage==="pending-push",
+    admission,admissionLabel:admission==="interrupted"?"Interrupted collision recovery":(admission==="continued"?"Continued contact":"New contact"),
+    contactKey:String(collision?.contact??pushSource?.contact??""),tokenAUuid:String(collision?.tokenAUuid??""),tokenBUuid:String(collision?.tokenBUuid??""),
+    geometryRevision:collision?.geometryRevision??boundary?.geometryRevision??null,isBoundary:Boolean(collision?.geometry?.border||boundary),
+    isDefender:Boolean(collision?.isDefender),defenderName:String(collision?.defenderName??boundary?.defenderName??""),
+    boundaryDecision:boundary?{
+      encounterId:String(boundary.encounterId??""),phase:boundary.phase??null,contact:String(boundary.contact??""),
+      tokenAUuid:String(boundary.tokenAUuid??""),tokenBUuid:String(boundary.tokenBUuid??""),defenderId:String(boundary.defenderId??""),
+      geometryRevision:boundary.geometryRevision??null,selectedType:String(boundary.selectedType??""),
+      attribution:boundary.selectedType?`Waiting for GM collision (type: ${boundary.selectedType}, chosen by ${collision?.defenderName??boundary.defenderName??boundary.defenderId})`:"Defender classifying boundary collision"
+    }:null,
+    boundaryOptions,serializedPayload:serialized.payload,overrideProvenance:serialized.provenance,
+    rammerConfirmed:Boolean(collision?.rammerConfirmed),opposite:Boolean(collision?.opposite),
+    canGmResolve:Boolean(viewerIsGM&&(!collision?.geometry?.border||boundary?.selectedType)),
+    pendingPush:{
+      dueThisPhase:Boolean(pushSource?.dueThisPhase),isStruckDriver:Boolean(pushSource?.isStruckDriver),pivotSaved:Boolean(pushSource?.pivotSaved),
+      statusText:pushSource?.dueThisPhase?(pushSource.pivotSaved?"Pivot saved — awaiting rammer movement":"Push choice due this phase"):"",
+      options:pushOptions,canChoose:Boolean(pushSource?.dueThisPhase&&pushSource?.isStruckDriver&&pushOptions.length>0)
+    },
+    pointPicker:normalizePointPickerContext(pointPicker)
+  };
+}
+
+function buildGmQueueSection({state=null,user={isGM:false},participants=[],phaseDebrisStatusValue="fresh",phaseDebrisLedger=null,phaseDebrisUnreadable=false,phaseDebrisAffectedRecords=[],gmQueue={}}={}) {
+  const isGM=Boolean(user?.isGM),active=Boolean(state?.active);
+  const recovery=phaseEndRecoveryControls(state,user,{phaseDebrisStatusValue,ledger:phaseDebrisLedger,unreadable:phaseDebrisUnreadable,affectedRecords:phaseDebrisAffectedRecords});
+  const nextBlock=active&&isGM?nextPhaseBlocker({user,state,participants}):null;
+  const endBlock=active&&isGM?endEncounterBlocker({user,state}):null;
+  const pendingSweeps=isGM?(Array.isArray(gmQueue.pendingSweeps)?gmQueue.pendingSweeps:(state?.pendingSweeps??[])).map((s,i)=>({id:String(s.id??s.sweepId??`sweep-${i+1}`),count:Number(s.count??1),label:`Waiting for casualty choice (${Number(s.count??1)} standing next to each other)`})):[];
+  const pendingHits=isGM?(Array.isArray(gmQueue.pendingHits)?gmQueue.pendingHits:(state?.pending??[])).map((h,i)=>({key:String(h.key??h.id??`hit-${i+1}`),label:String(h.label??h.summary??`Queued hit ${i+1}`)})):[];
+  const reconcileNotes=isGM?(Array.isArray(gmQueue.reconcileNotes)?gmQueue.reconcileNotes:(state?.reconcile??[])).map((r,i)=>({id:String(r.id??`reconcile-${i+1}`),label:String(r.summary??r.label??"Unreconciled action / hit")})):[];
+  const activeLegacyConflicts=isGM?normalizeTextList(gmQueue.activeLegacyConflicts):[];
+  const canAdvance=Boolean(isGM&&active&&!nextBlock&&!isPhaseEndBlockingAction(phaseDebrisStatusValue,"next")&&!recovery.showConfirmPhaseEnd&&!recovery.showDiscardAndRerun);
+  const advanceNotice=canAdvance?"Ready to advance — Resolve damage & next phase":(nextBlock?.reason??(recovery.showConfirmPhaseEnd||recovery.showDiscardAndRerun?`Phase end paused at ${recovery.storedStep||recovery.status}.`:""));
+  return {
+    visible:isGM,recovery,showConfirmPhaseEnd:recovery.showConfirmPhaseEnd,showDiscardAndRerun:recovery.showDiscardAndRerun,
+    phase5Warning:recovery.phase5Warning,hasPhase5Warning:Boolean(recovery.phase5Warning),unreadableDetails:recovery.unreadableDetails,
+    manualVerificationChecklist:recovery.manualVerificationChecklist,permittedPrerequisites:recovery.permittedPrerequisites,
+    pendingSweeps,pendingHits,reconcileNotes,activeLegacyConflicts,hasActiveLegacyConflicts:activeLegacyConflicts.length>0,
+    outstandingRecovery:active?outstandingRecovery(state):[],canAdvance,advanceBlocker:nextBlock?.reason??"",advanceNotice,
+    canEnd:Boolean(isGM&&active&&!endBlock),endBlocker:endBlock?.reason??"",autoAdvance:false
+  };
+}
+
+function buildCrewTabsContext({sheetId=TACTICAL_BAR_APP_ID,actor,state=null,actingCrewId=null,operator,row2Folding}) {
+  const turnKey=state?.active?`${state.id}:${state.turn}`:"",stations=[];
+  if(actor?.type==="driver") {
+    stations.push({id:String(actor.id??actor.uuid??"pedestrian"),uuid:String(actor.uuid??""),name:String(actor.name??"Pedestrian"),role:"On foot",fired:Boolean(turnKey&&actor.system?.lastFired===turnKey),isRemote:false});
+  } else if(operator?.isRemoteOperated&&operator.commandOperator) {
+    const op=operator.commandOperator;
+    stations.push({id:String(op.id??op.uuid),uuid:String(op.uuid??""),name:String(op.name??"Remote operator"),role:"Remote operator",fired:Boolean(turnKey&&op.system?.lastFired===turnKey),isRemote:true});
+  } else {
+    const crewRoles=new Map((actor?.system?.crew??[]).map(m=>[m.actorId,m.role]));
+    const sidecarId=actor?.system?.sidecar?.attached&&!actor?.system?.sidecar?.jettisoned?actor?.system?.sidecar?.passengerId:"";
+    for(const person of operator?.physicalOccupants??[]) {
+      stations.push({id:String(person.id??person.uuid),uuid:String(person.uuid??""),name:String(person.name??"Crew"),role:person.id===sidecarId?"Sidecar":(crewRoles.get(person.id)??"Crew"),fired:Boolean(turnKey&&person.system?.lastFired===turnKey),isRemote:false});
+    }
+  }
+  const selectedId=actingCrewId&&stations.some(s=>s.id===actingCrewId)?actingCrewId:(stations[0]?.id??"");
+  const limit=Math.max(1,Number(row2Folding?.visibleCrewTabs??stations.length??1));
+  const tabs=stations.map((st,i)=>({...st,tabId:`${sheetId}-crew-${st.id}`,selected:st.id===selectedId,tabIndex:st.id===selectedId?0:-1,visible:i<limit,firedLabel:st.fired?"Fired":""}));
+  const visibleTabs=tabs.filter(t=>t.visible),overflowTabs=tabs.filter(t=>!t.visible);
+  return {selectedId,tabs,visibleTabs,overflowTabs,overflowCount:overflowTabs.length,showOverflow:overflowTabs.length>0,overflowLabel:overflowTabs.length>0?`+${overflowTabs.length}`:""};
+}
+
+function buildRow2Verbs({modeResult,descriptors=[],gmQueue,row2Folding,actor,operator,viewerIsGM=false,pendingPush=null,hiddenBlocking=false}) {
+  const byId=new Map(descriptors.map(d=>[d.id,d])),mode=modeResult.mode,verbs=[];
+  const pushVerb=(id,label,traySection,action="barOpenTraySection",{available=true,disabledReason="",primary=true,badge=""}={})=>{
+    verbs.push({id,label,traySection,action,available,disabled:!available,disabledReason:sanitizeHiddenRepeat(disabledReason,hiddenBlocking),primary,badge});
+  };
+  if(mode==="gm-recovery") {
+    if(gmQueue.showConfirmPhaseEnd)pushVerb("confirmPhaseEnd","Confirm phase end","gm-queue","barConfirmPhaseEnd");
+    if(gmQueue.showDiscardAndRerun)pushVerb("discardPhaseDebris","Discard & re-run","gm-queue","barDiscardPhaseDebris");
+    pushVerb("gmQueue","GM Queue","gm-queue");
+    pushVerb("nextPhase","Resolve damage & next phase","gm-queue","barNextPhase",{available:gmQueue.canAdvance,disabledReason:gmQueue.advanceBlocker});
+    if(modeResult.prerequisitesActionable)for(const p of modeResult.permittedPrerequisites){const d=byId.get(p);if(d)pushVerb(`prereq-${p}`,d.label,p==="movePedestrian"||p==="finishPedestrianMove"?"on-foot":"move","barOpenTraySection",{available:d.available,disabledReason:d.availability.reason,primary:false});}
+  } else if(mode==="forced-state") {
+    pushVerb("forcedResolve","Resolve forced state","forced");pushVerb("collision","Collision","collision");
+  } else if(mode==="pending-push") {
+    pushVerb("choosePushPivot",pendingPush?.pivotSaved?"Pivot saved":"Choose push pivot","collision");
+    pushVerb("move","Move","move","barOpenTraySection",{available:Boolean(byId.get("move")?.available),disabledReason:byId.get("move")?.availability?.reason??""});
+  } else if(mode==="on-foot") {
+    for(const [id,label,sec,dId] of [["step","Step","on-foot","movePedestrian"],["fire","Fire","fire","personalAttack"],["grenade","Grenade","collision","throwGrenade"],["walkCycle","Walk cycle","on-foot","walkCycle"]]) {
+      const d=byId.get(dId);pushVerb(id,label,sec,"barOpenTraySection",{available:Boolean(d?.available),disabledReason:d?.availability?.reason??""});
+    }
+  } else if(mode==="fire") {
+    const fire=byId.get("attack"),speed=byId.get("speed");
+    pushVerb("fire","Fire","fire","barOpenTraySection",{available:Boolean(fire?.available),disabledReason:fire?.availability?.reason??""});
+    pushVerb("collision","Collision","collision");
+    pushVerb("speed","Speed","speed","barOpenTraySection",{available:Boolean(speed?.available),disabledReason:speed?.availability?.reason??""});
+    if(viewerIsGM)pushVerb("gmQueue","GM Queue","gm-queue");
+  } else {
+    for(const [id,label,sec,dId] of [["speed","Speed","speed","speed"],["move","Move","move","move"],["pivot","Pivot","move","pivot"],["fire","Fire","fire","attack"]]) {
+      const d=byId.get(dId);pushVerb(id,label,sec,"barOpenTraySection",{available:Boolean(d?.available),disabledReason:d?.availability?.reason??""});
+    }
+    pushVerb("collision","Collision","collision","barOpenTraySection",{primary:false});
+  }
+  if(actor?.type==="vehicle") {
+    for(const [id,label] of [["takeControl","Take control"],["switchDriver","Switch driver"],["programAutopilot","Program autopilot"]]) {
+      const remoteRefusal=remoteReceiverControlRefusal(actor,id,{isRemoteOperated:operator?.isRemoteOperated}),desc=byId.get(id);
+      const disabledReason=remoteRefusal||(desc&&!desc.available?desc.availability.reason:"");
+      pushVerb(id,label,"move","barSelectVerb",{available:!disabledReason&&Boolean(desc?desc.available:!remoteRefusal),disabledReason,primary:false});
+    }
+    if(operator?.remoteLinked||operator?.isRemoteOperated)pushVerb("jumpFromVehicle","Jump from vehicle","on-foot","barJumpFromVehicle",{available:false,disabledReason:REMOTE_OPERATOR_PHYSICAL_REFUSAL,primary:false});
+  }
+  const maxVisible=Math.max(1,Number(row2Folding?.visibleVerbs??verbs.length));
+  const visibleVerbs=verbs.filter(v=>v.primary).slice(0,maxVisible),visibleIds=new Set(visibleVerbs.map(v=>v.id));
+  const overflowVerbs=verbs.filter(v=>!visibleIds.has(v.id));
+  return {visibleVerbs,overflowVerbs,showAllActions:Boolean(row2Folding?.showAllActions||overflowVerbs.length>0)};
+}
+
+/** Pure zero-Foundry view-model builder for TacticalBarApp & templates/tactical-bar.hbs. */
+export function buildTacticalBarContext(input={}) {
+  const {
+    sheetId=TACTICAL_BAR_APP_ID,state=null,user={id:"",name:"",isGM:false},scene=null,hasActiveGM=true,gmViewingOtherScene=false,
+    actor=null,items=[],actors=[],participants=[],obligations:providedObligations=null,actingToken=null,targetSnapshot=null,
+    actingCrewId=null,crewActors=null,isVehicleOwner=false,isSenderOwner=false,radioBlocked=false,
+    gateEntry:providedGateEntry=null,commandGate=null,gateAction=null,now=null,layout:providedLayout=null,layoutInput={},
+    drawerOpen=false,drawerId=DEFAULT_DRAWER_ID,panelOpen=false,activePanel=null,activeTraySection=null,trayOpen=false,
+    moreOpen=false,crewOverflowOpen=false,allActionsOpen=false,gmMenuOpen=false,
+    phaseDebrisStatusValue="fresh",phaseDebrisLedger=null,phaseDebrisUnreadable=false,phaseDebrisAffectedRecords=[],
+    forcedState=null,pendingPush=null,collision=null,salvoComposer=null,salvo=null,pointPicker=null,
+    overrideLedger=null,overrideState=null,speedDraft={},moveDraft={},weapons=null,jumpInfo=null,returnVehicle=null,
+    launcher={},gmQueue={},candidates=[],globalWaitingNotice=""
+  }=input;
+
+  const isGM=Boolean(user?.isGM),active=Boolean(state?.active),boundScene=Boolean(state?.scene);
+  const operator=actor?.type==="vehicle"
+    ?projectOccupantsAndOperator({vehicle:actor,actors,state,isVehicleOwner,isSenderOwner,radioBlocked})
+    :{actingVehicleUuid:null,operatorVehicleUuid:null,physicalOccupants:[],commandOperator:actor?.type==="driver"?actor:null,isRemoteOperated:false,remoteLinked:false,operatorBanner:"",focusSenderTarget:null,receiverPhysicalControlsAllowed:true,authorized:Boolean(isVehicleOwner||isGM),sharedFiringActionKey:actor?.uuid??null};
+  const effectiveCrewActors=Array.isArray(crewActors)?crewActors:(operator.isRemoteOperated&&operator.commandOperator?[operator.commandOperator]:operator.physicalOccupants);
+
+  const providedHasHiddenLeak=Boolean(!isGM&&providedObligations?.movers?.some(m=>Boolean(m?.hidden)));
+  const obligations=active
+    ?(providedObligations&&!providedHasHiddenLeak&&!(!isGM&&providedObligations.hiddenBlocking===undefined&&participants.some(p=>p?.hidden))
+      ?providedObligations:projectPhaseObligations({state,participants,viewerIsGM:isGM}))
+    :null;
+  const hiddenBlocking=Boolean(active&&!isGM&&(obligations?.hiddenBlocking||participants.some(p=>Boolean(p?.hidden)&&!p?.system?.destroyed&&projectParticipantMovement(p,state).remaining>EPS)));
+  const hiddenNotice=hiddenBlocking?HIDDEN_MOVER_NOTICE:"";
+
+  const crewCount=actor?.type==="driver"?1:Math.max(1,effectiveCrewActors.length||1);
+  const layout=providedLayout??computeTacticalBarLayout({...layoutInput,isGM,crewCount,isPedestrian:actor?.type==="driver",drawerOpen:Boolean(drawerOpen),panelOpen:Boolean(panelOpen)});
+  const isDocked=layout.mode==="docked",collapsedDockBar=Boolean(isDocked&&layout.docked?.collapsedDockBar);
+  const expandedPanel=isDocked?(layout.docked?.expandedPanel??computeExpandedDockPanel({viewportWidthPx:layoutInput.viewportWidthPx??320,viewportHeightPx:layoutInput.viewportHeightPx??256,rootPx:layoutInput.rootPx??16,cameraDock:layoutInput.cameraDock??null,panelOpen:Boolean(panelOpen)})):null;
+  const recovery=expandedPanel?.recovery??resolveSpaceRecoveryControls({docked:false,panelOpen:false});
+
+  const gateKey=gateAction?commandGateKey({action:gateAction,actorUuid:actor?.uuid??"",vehicleUuid:actor?.type==="vehicle"?actor.uuid:"",driverUuid:actor?.type==="driver"?actor.uuid:""}):(actor?.uuid||ENCOUNTER_GATE_KEY);
+  const gateEntry=providedGateEntry??(commandGate&&typeof commandGate.getEntry==="function"?(commandGate.getEntry(gateKey)??commandGate.getEntry(ENCOUNTER_GATE_KEY)):null);
+
+  const launcherContext=buildInactiveLauncherContext({state,user,scene,candidates,actors,launcher});
+  const actionSummary=active&&actor
+    ?encounterActionDescriptors({state,actor,items,crewActors:effectiveCrewActors,actingCrewId,targetSnapshot,waterNames:moveDraft.waterNames??[],pendingRequest:gateEntry,gm:isGM,user,participants})
+    :{mode:"inactive",actions:[],movementComplete:false,movementStarted:Boolean(state?.movementStarted),status:"inactive"};
+  const gmQueueContext=buildGmQueueSection({state,user,participants,phaseDebrisStatusValue,phaseDebrisLedger,phaseDebrisUnreadable,phaseDebrisAffectedRecords,gmQueue});
+
+  const modeResult=active
+    ?resolveTacticalMode({
+      actingToken,actingPerson:actor?.type==="driver"?actor:operator.commandOperator,
+      viewerAuthority:{isGM,isOwner:Boolean(operator.authorized||isVehicleOwner)},
+      blockerScope:{hasGmRecovery:Boolean(gmQueueContext.showConfirmPhaseEnd||gmQueueContext.showDiscardAndRerun),globalWaitingNotice},
+      encounterState:state,phaseDebrisStatusValue,forcedState,pendingPush:collision?.pendingPush??pendingPush,movementComplete:Boolean(actionSummary.movementComplete)
+    })
+    :{mode:"inactive",priorityLevel:0,globalStatusNotice:"",permittedPrerequisites:[],prerequisitesActionable:false,cancelIncompatiblePreviews:false,cancelIncompatibleOverrides:false,pivotStatus:null};
+
+  const gateBadge=buildGateBadgeContext({state,mode:modeResult.mode,gateEntry,hasActiveGM,gmViewingOtherScene,boundScene,now});
+  const row1Folding=layout.row1??computeRow1Folding({availableWidthPx:layout.localAvailableWidthPx??768,rootPx:layoutInput.rootPx??16,isGM});
+  const row2Folding=layout.row2??computeRow2Folding({availableWidthPx:layout.localAvailableWidthPx??768,rootPx:layoutInput.rootPx??16,crewCount,isPedestrian:actor?.type==="driver"});
+  const visibleRow1Set=new Set(row1Folding.visible??[]),foldedRow1Set=new Set(row1Folding.folded??[]);
+  const phasePips=buildPhasePipsContext({actor,state});
+  const movement=active&&actor?projectParticipantMovement(actor,state):{speed:0,allowance:0,spent:0,remaining:0};
+  const handlingStatus=actor?.type==="vehicle"?Number(actor.system?.handlingStatus??actor.system?.handling??0):null;
+  const statusChipText=actor?.type==="driver"?`${round2(movement.speed)} mph · Rem ${formatInches(movement.remaining)}`:`${round2(movement.speed)} mph · HS ${handlingStatus??0} · Rem ${formatInches(movement.remaining)}`;
+  const fullName=String(actingToken?.name??actor?.name??"No counter selected");
+
+  const row1={
+    shortName:shortIdentity(fullName,20),fullName,actorUuid:String(actor?.uuid??""),tokenUuid:String(actingToken?.uuid??""),gateBadge,
+    orderButton:{label:"Order",ariaLabel:"Order — Toggle turn order",expanded:Boolean(drawerOpen),controlsId:drawerOpen?String(drawerId):""},
+    showGmTrigger:isGM,gmMenuOpen:Boolean(gmMenuOpen),showPhasePips:phasePips.visible&&visibleRow1Set.has("phasePips"),
+    showWireframe:actor?.type==="vehicle"&&visibleRow1Set.has("wireframe"),showStatusChip:Boolean(actor)&&visibleRow1Set.has("statusChip"),
+    phasePips,statusChipText,showMore:Boolean(row1Folding.showMore),moreOpen:Boolean(moreOpen&&row1Folding.showMore),
+    foldedPhasePips:phasePips.visible&&foldedRow1Set.has("phasePips"),foldedWireframe:actor?.type==="vehicle"&&foldedRow1Set.has("wireframe"),
+    foldedStatusChip:Boolean(actor)&&foldedRow1Set.has("statusChip"),folding:row1Folding
+  };
+  const crewTabs=buildCrewTabsContext({sheetId,actor,state,actingCrewId,operator,row2Folding});
+  const verbs=buildRow2Verbs({modeResult,descriptors:actionSummary.actions,gmQueue:gmQueueContext,row2Folding,actor,operator,viewerIsGM:isGM,pendingPush:collision?.pendingPush??pendingPush,hiddenBlocking});
+  const row2={crewTabs,crewOverflowOpen:Boolean(crewOverflowOpen&&crewTabs.showOverflow),verbs:verbs.visibleVerbs,overflowVerbs:verbs.overflowVerbs,showAllActions:verbs.showAllActions,allActionsOpen:Boolean(allActionsOpen&&verbs.showAllActions),folding:row2Folding};
+
+  const defaultTraySection=activeTraySection||(modeResult.mode==="gm-recovery"?"gm-queue":modeResult.mode==="forced-state"?"forced":modeResult.mode==="pending-push"?"collision":modeResult.mode==="on-foot"?"on-foot":modeResult.mode==="fire"?"fire":"move");
+  const effectivePanel=activePanel||(drawerOpen?"drawer":(trayOpen?"tray":null));
+  const isPanelOpen=Boolean(isDocked&&(panelOpen||effectivePanel==="drawer"||effectivePanel==="tray"||effectivePanel==="gm"));
+  const isDrawerPanel=Boolean(isDocked&&effectivePanel==="drawer");
+  const effectiveTrayOpen=Boolean(active&&!isDocked&&trayOpen);
+  const showPanelContainer=Boolean(isDocked?isPanelOpen:effectiveTrayOpen);
+  const showTraySection=Boolean(active&&(isDocked?(isPanelOpen&&!isDrawerPanel):effectiveTrayOpen));
+  const showDockedLauncherInPanel=Boolean(isDocked&&collapsedDockBar&&!active&&isPanelOpen&&launcherContext.visible);
+  const showRestingBarContent=Boolean(!collapsedDockBar&&(active||launcherContext.visible));
+  const dockPanelHeading=effectivePanel==="drawer"?"Turn order":(!active?"Encounter Launcher":(defaultTraySection==="gm-queue"?"GM Resolution Queue":`${fullName} — ${MODE_LABELS[modeResult.mode]??"Actions"}`));
+
+  return {
+    sheetId,active,isInactive:!active,isGM,mode:modeResult.mode,modePriorityLevel:modeResult.priorityLevel,modePriorityOrder:MODE_PRIORITY_ORDER,
+    globalStatusNotice:modeResult.globalStatusNotice,hasGlobalStatusNotice:Boolean(modeResult.globalStatusNotice),
+    cancelIncompatiblePreviews:Boolean(modeResult.cancelIncompatiblePreviews),cancelIncompatibleOverrides:Boolean(modeResult.cancelIncompatibleOverrides),
+    density:layout.density,isCompact:layout.density==="compact",isDocked,isDesktop:!isDocked,collapsedDockBar,
+    panelOpen:isPanelOpen,activePanel:effectivePanel,isDrawerPanel,trayOpen:effectiveTrayOpen,
+    showPanelContainer,showTraySection,showDockedLauncherInPanel,showRestingBarContent,
+    drawerOpen:Boolean(drawerOpen),drawerId:String(drawerId),dockPanelHeading,
+    dockRestoreLabel:"Tactical Bar",dockRestoreAriaLabel:isPanelOpen?"Tactical Bar — Collapse panel":"Tactical Bar — Open panel",
+    spaceRecovery:{
+      insufficientSpace:Boolean(recovery.insufficientSpace),reason:recovery.reason??null,
+      canMinimizeCameraDock:Boolean(recovery.canMinimizeCameraDock),canCollapsePanel:Boolean(recovery.canCollapsePanel),
+      controls:(recovery.controls??[]).map(ctrl=>({...ctrl,barAction:ctrl.action==="minimizeCameraDock"?"barMinimizeCameraDock":"barCollapseDockPanel"})),
+      requiresFocusCollapseForCamera:Boolean(recovery.requiresFocusCollapseForCamera)
+    },
+    layout,launcher:launcherContext,
+    operator:{
+      actingVehicleUuid:operator.actingVehicleUuid,operatorVehicleUuid:operator.operatorVehicleUuid,
+      physicalOccupants:operator.physicalOccupants.map(p=>({id:String(p.id??""),uuid:String(p.uuid??""),name:String(p.name??"")})),
+      commandOperator:operator.commandOperator?{id:String(operator.commandOperator.id??""),uuid:String(operator.commandOperator.uuid??""),name:String(operator.commandOperator.name??"")}:null,
+      isRemoteOperated:Boolean(operator.isRemoteOperated),remoteLinked:Boolean(operator.remoteLinked),
+      operatorBanner:String(operator.operatorBanner??""),showOperatorBanner:Boolean(operator.remoteLinked||operator.isRemoteOperated),
+      focusSenderTarget:operator.focusSenderTarget,showFocusSender:Boolean(operator.focusSenderTarget),
+      receiverPhysicalControlsAllowed:Boolean(operator.receiverPhysicalControlsAllowed),authorized:Boolean(operator.authorized),
+      sharedFiringActionKey:operator.sharedFiringActionKey
+    },
+    row1,row2,
+    tray:{
+      section:defaultTraySection,heading:fullName,
+      isSpeed:defaultTraySection==="speed",isMove:defaultTraySection==="move",isFire:defaultTraySection==="fire",
+      isOnFoot:defaultTraySection==="on-foot",isCollision:defaultTraySection==="collision",isGmQueue:defaultTraySection==="gm-queue",isForced:defaultTraySection==="forced",
+      speed:buildSpeedSection({actor,items,state,speedDraft,descriptors:actionSummary.actions}),
+      move:buildMoveSection({actor,state,obligations,moveDraft,descriptors:actionSummary.actions,phaseEndWaiting:Boolean(gmQueueContext.showConfirmPhaseEnd||gmQueueContext.showDiscardAndRerun),viewerIsGM:isGM,hiddenBlocking}),
+      fire:buildFireSection({items,weaponsInput:weapons,targetSnapshot,descriptors:actionSummary.actions,salvoComposer,salvo,overrideLedger,overrideState,movementComplete:Boolean(actionSummary.movementComplete)}),
+      onFoot:buildOnFootSection({actor,state,descriptors:actionSummary.actions,operator,jumpInfo,returnVehicle,hiddenBlocking}),
+      collision:buildCollisionSection({collision,pendingPush,pointPicker,viewerIsGM:isGM}),
+      gmQueue:gmQueueContext,
+      forced:{active:Boolean(forcedState?.active),kind:String(forcedState?.kind??"forced"),label:String(forcedState?.label??"Forced maneuver"),summary:String(forcedState?.summary??"Resolve forced state before ordinary movement or fire.")}
+    },
+    showHiddenNotice:hiddenBlocking,hiddenNotice
+  };
+}
