@@ -118,6 +118,8 @@ export function paceInputs({actor,draft=null,errors={}}={}) {
 }
 
 /** The one contact a "this vehicle rammed" answer was given for. */
+/** A sideswipe's direction as the collision command takes it. */
+export const oppositeDirections=direction=>direction==="same"?false:direction==="opposite"?true:direction??"auto";
 export const rammerContact=c=>JSON.stringify([c.contactKey,c.tokenAUuid,c.tokenBUuid,c.geometryRevision??null]);
 const MAP=["auto","From the map"],FACES=[MAP,["front","Front"],["right","Right"],["rear","Rear"],["left","Left"]];
 const TYPE_LABELS={"head-on":"Head-on","rear-end":"Rear-end","t-bone":"T-bone",sideswipe:"Sideswipe"};

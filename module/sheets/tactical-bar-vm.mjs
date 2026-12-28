@@ -256,7 +256,7 @@ export function buildPhasePipsContext({actor=null,state=null}={}) {
   return {visible:true,caption:"at current speed",caveat,summary:`${pips.map(p=>`P${p.phase} ${p.inchesText}`).join(", ")} at current speed`,pips};
 }
 
-function buildSpeedSection({actor,items,state,speedDraft={},descriptors=[],errors={}}) {
+function buildSpeedSection({actor,items,state,speedDraft={},canPushPlant=false,descriptors=[],errors={}}) {
   const sys=actor?.system??{};
   const currentSpeed=Number(speedDraft.currentSpeed??sys.speed??0);
   const targetSpeed=Number(speedDraft.targetSpeed??currentSpeed);
@@ -276,6 +276,8 @@ function buildSpeedSection({actor,items,state,speedDraft={},descriptors=[],error
     deltaLabel:delta===0?"No change":(delta>0?`+${delta} mph`:`${delta} mph`),
     limitNote:`Up to ${sys.acceleration??5} mph faster each turn; top speed ${sys.topSpeed??100} mph.`,
     acceleration:Number(speedDraft.acceleration??sys.acceleration??5),topSpeed:Number(speedDraft.topSpeed??sys.topSpeed??100),
+    canPushPlant:Boolean(canPushPlant),pushPlant:Boolean(canPushPlant&&speedDraft.pushPlant),
+    pushingPlant:Boolean(state?.id&&sys.turnState?.overwork?.encounter===state.id),
     canDecrement:available,canIncrement:available,entry:errors.speed?String(errors.speed.value??""):String(targetSpeed),error:errors.speed?.error??"",
     brakeLadder:{
       family:ladder.family,note:ladder.note??"",heavyBrakes:Boolean(ladder.heavyBrakes),shift:Number(ladder.shift??0),
@@ -489,6 +491,7 @@ function buildCollisionSection({collision=null,pendingPush=null,pointPicker=null
     rammerChecked:Boolean(collision?.rammerConfirmed||rammerConfirmed&&rammerFor===rammerContact(pair)),
     // An ordinary contact has nothing to classify: the GM resolves it straight away.
     showGmResolve:activeStage==="gm-resolution"||Boolean(canGmResolve&&hasPair&&!apart&&activeStage==="contact"&&admission==="new"),
+    planText:String(collision?.plan?.text??""),overlay:collision?.plan?.overlay??null,
     showWaitingForGm:Boolean(!viewerIsGM&&hasPair&&!apart&&activeStage==="contact"),
     overrideFields:collisionInputs({ledger:overrideLedger,boundary:Boolean(boundary)}),
     stage:activeStage,isContactStage:activeStage==="contact",isBoundaryStage:activeStage==="boundary",
@@ -638,7 +641,7 @@ export function buildTacticalBarContext(input={}) {
     forcedState=null,pendingPush=null,collision=null,salvoComposer=null,salvo=null,pointPicker=null,
     overrideLedger=null,overrideState=null,speedDraft={},moveDraft={},weapons=null,jumpInfo=null,returnVehicle=null,
     launcher={},gmQueue={},candidates=[],globalWaitingNotice="",actingChoices=[],
-    preview=null,paceDraft=null,fireDraft=null,exitDraft=null,grenadeDraft=null,rammerConfirmed=false,rammerContact:rammerFor="",invalidFields=null,fieldErrors=null,targets=[]
+    preview=null,paceDraft=null,fireDraft=null,exitDraft=null,grenadeDraft=null,rammerConfirmed=false,canPushPlant=false,rammerContact:rammerFor="",invalidFields=null,fieldErrors=null,targets=[]
   }=input;
 
   const isGM=Boolean(user?.isGM),active=Boolean(state?.active),boundScene=Boolean(state?.scene);
@@ -768,7 +771,7 @@ export function buildTacticalBarContext(input={}) {
       section,heading:fullName,
       isSpeed:section==="speed",isMove:section==="move",isFire:section==="fire",
       isOnFoot:section==="on-foot",isCollision:section==="collision",isGmQueue:section==="gm-queue",isForced:section==="forced",
-      speed:buildSpeedSection({actor,items,state,speedDraft,descriptors:summary.actions,errors}),
+      speed:buildSpeedSection({actor,items,state,speedDraft,canPushPlant,descriptors:summary.actions,errors}),
       move:buildMoveSection({road:overrideLedger?.scope?.command==="move"?overrideLedger.getOverride("road")?.usedValue:undefined,errors,preview,align,actor,state,obligations,moveDraft,descriptors:summary.actions,phaseEndWaiting:Boolean(queueVM.showConfirmPhaseEnd||queueVM.showDiscardAndRerun),viewerIsGM:isGM,hiddenBlocking}),
       fire:buildFireSection({actor,state,items,weaponsInput:weapons,targetSnapshot,descriptors:summary.actions,salvoComposer,salvo,overrideLedger,overrideState,movementComplete:Boolean(summary.movementComplete),fireDraft,targets,errors}),
       onFoot,

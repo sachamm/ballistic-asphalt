@@ -150,6 +150,11 @@
 							</div>
 						</div>
 						<p class="ba-tray-note">{{tray.speed.limitNote}}</p>
+						{{#if tray.speed.canPushPlant}}
+							<label class="ba-tray-field"><span>Push past forward top speed</span><input type="checkbox" data-field="pushPlant" data-keyboard-focus="true"{{#if tray.speed.pushPlant}} checked{{/if}}{{#unless tray.speed.available}} disabled{{/unless}}></label>
+							<p class="ba-tray-note">Normal acceleration still applies. Holding excess speed risks plant damage or an engine fault every turn. A ruined electric plant can explode.</p>
+						{{/if}}
+						{{#if tray.speed.pushingPlant}}<p class="ba-tray-warning" data-pushing-plant>The power plant is overworked. Slow down to avoid the next strain roll.</p>{{/if}}
 						{{#unless tray.speed.available}}<p class="ba-tray-reason">{{tray.speed.disabledReason}}</p>{{/unless}}
 						<div class="ba-brake-ladder" data-brake-ladder="{{tray.speed.brakeLadder.family}}">
 							{{#if tray.speed.brakeLadder.note}}<p class="ba-tray-note">{{tray.speed.brakeLadder.note}}</p>{{/if}}
@@ -357,6 +362,7 @@
 									<p class="ba-tray-note">Type, faces and direction are read from the counters.</p>
 									<div class="ba-tray-fields">{{#each tray.collision.overrideFields}}<label class="ba-tray-field"><span>{{label}}</span><select data-field="{{field}}" data-keyboard-focus="true">{{#each options}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>{{/each}}</div>
 								</details>
+								{{#if tray.collision.planText}}<p class="ba-tray-note" data-collision-plan>{{tray.collision.planText}}</p>{{/if}}
 								<button type="button" class="ba-btn" data-action="barResolveCollision" data-keyboard-focus="true"{{#unless tray.collision.canGmResolve}} disabled{{/unless}}>Resolve collision</button>
 							</div>
 						{{/if}}

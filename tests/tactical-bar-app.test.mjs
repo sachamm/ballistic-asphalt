@@ -326,6 +326,23 @@ test("choosing a counter from the list acts for it and ignores one that is not o
   assert.equal(app.ui.actingTokenUuid,"Scene.s.Token.a");
 });
 
+test("the collision drawing follows the GM's open collision tray and leaves with the bar", async t => {
+  const {app,live} = fixture(t), shown = [], overlay = {sceneId:"s"};
+  app.showCollision = value => shown.push(value);
+  live.collision = {contact:"Actor.a|Actor.b",tokenAUuid:"Scene.s.Token.a",tokenBUuid:"Scene.s.Token.b",plan:{text:"Plan",overlay}};
+  Object.assign(app.ui, {trayOpen:true,activePanel:"tray",activeTraySection:"collision"});
+  await app.render();
+  assert.equal(shown.at(-1),overlay);
+  Object.assign(app.ui, {trayOpen:false,activePanel:null});
+  await app.render();
+  assert.equal(shown.at(-1),null);
+  Object.assign(app.ui, {trayOpen:true,activePanel:"tray"});
+  await app.render();
+  assert.equal(shown.at(-1),overlay);
+  await app.close();
+  assert.equal(shown.at(-1),null);
+});
+
 test("same-size camera changes, camera recovery and collapse on external focus", async t => {
   const {app,win,doc,button,mount,hooks} = fixture(t);
   win.innerHeight = 256;
