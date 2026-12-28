@@ -25,28 +25,21 @@ export const UNBOUND_SCENE_LABEL="No fixed encounter scene";
 export const DEFAULT_DRAWER_ID="ba-participant-drawer";
 
 export const MOVE_SLOT_DEFS=Object.freeze([
-  Object.freeze({slot:1,id:"straight",label:"Straight",action:"barSelectMoveSlot",allowsSkid:false}),
-  Object.freeze({slot:2,id:"bend",label:"Bend",action:"barSelectMoveSlot",allowsSkid:true}),
-  Object.freeze({slot:3,id:"drift",label:"Drift",action:"barSelectMoveSlot",allowsSkid:false}),
-  Object.freeze({slot:4,id:"swerve",label:"Swerve",action:"barSelectMoveSlot",allowsSkid:true}),
-  Object.freeze({slot:5,id:"pivot",label:"Pivot",action:"barSelectMoveSlot",allowsSkid:false}),
-  Object.freeze({slot:6,id:"evenOut",label:"Even out",action:"barSelectMoveSlot",allowsSkid:false}),
-  Object.freeze({slot:7,id:"holdMovement",label:"Let others go first",action:"barHoldMovement",allowsSkid:false}),
-  Object.freeze({slot:8,id:"special",label:"Special / Stop",action:"barSelectMoveSlot",allowsSkid:false}),
-  Object.freeze({slot:9,id:"skipMovement",label:"Waive movement",action:"barSkipMovement",allowsSkid:false,gmOnly:true})
-]);
+  ["straight","Straight"],["bend","Bend"],["drift","Drift"],["swerve","Swerve"],
+  ["pivot","Pivot"],["evenOut","Even out"],["holdMovement","Let others go first","barHoldMovement"],
+  ["special","Special / Stop"],["skipMovement","Waive movement","barSkipMovement"]
+].map(([id,label,action="barSelectMoveSlot"],i)=>Object.freeze({
+  slot:i+1,id,label,action,allowsSkid:id==="bend"||id==="swerve",...(id==="skipMovement"?{gmOnly:true}:{})
+})));
 
 export const ON_FOOT_COMPASS_CELLS=Object.freeze([
-  Object.freeze({id:"nw",label:"NW",ariaLabel:"NW — Step north-west",dx:-1,dy:-1,isCenter:false}),
-  Object.freeze({id:"n",label:"N",ariaLabel:"N — Step north",dx:0,dy:-1,isCenter:false}),
-  Object.freeze({id:"ne",label:"NE",ariaLabel:"NE — Step north-east",dx:1,dy:-1,isCenter:false}),
-  Object.freeze({id:"w",label:"W",ariaLabel:"W — Step west",dx:-1,dy:0,isCenter:false}),
-  Object.freeze({id:"stay",label:"Done",ariaLabel:"Done — Decline remaining steps",dx:0,dy:0,isCenter:true}),
-  Object.freeze({id:"e",label:"E",ariaLabel:"E — Step east",dx:1,dy:0,isCenter:false}),
-  Object.freeze({id:"sw",label:"SW",ariaLabel:"SW — Step south-west",dx:-1,dy:1,isCenter:false}),
-  Object.freeze({id:"s",label:"S",ariaLabel:"S — Step south",dx:0,dy:1,isCenter:false}),
-  Object.freeze({id:"se",label:"SE",ariaLabel:"SE — Step south-east",dx:1,dy:1,isCenter:false})
-]);
+  "north-west","north","north-east","west","","east","south-west","south","south-east"
+].map((dir,i)=>{
+  const id=dir?dir.split("-").map(d=>d[0]).join(""):"stay";
+  const label=dir?id.toUpperCase():"Done";
+  const ariaLabel=label+" \u2014 "+(dir?"Step "+dir:"Decline remaining steps");
+  return Object.freeze({id,label,ariaLabel,dx:i%3-1,dy:Math.floor(i/3)-1,isCenter:!dir});
+}));
 
 export const COLLISION_STAGES=Object.freeze(["contact","boundary","gm-resolution","pending-push"]);
 
@@ -139,6 +132,7 @@ function analyzeCandidateOccupancy(candidates,actors) {
 
 /** Pure builder for the Inactive GM Encounter Launcher (Spec §§3.1, 4.2). */
 export function buildInactiveLauncherContext({state=null,user={isGM:false},scene=null,candidates=[],actors=[],launcher={}}={}) {
+  if(!user?.isGM)return {visible:false,canStart:false,candidates:[],warnings:[],refusals:[]};
   const isGM=Boolean(user?.isGM),hasScene=Boolean(scene&&scene.id);
   const effectiveCandidates=Array.isArray(launcher.candidates)?launcher.candidates:(Array.isArray(candidates)?candidates:[]);
   const eligible=effectiveCandidates.filter(a=>a&&!a.system?.destroyed);
@@ -374,9 +368,12 @@ function buildFireSection({items=[],weaponsInput=null,targetSnapshot=null,descri
     const sys=item.system??{},ammo=Number(sys.ammo?.value??sys.ammo??0),maxAmmo=Number(sys.ammo?.max??ammo);
     return {id:String(item.id??item._id??`weapon-${idx+1}`),name:String(item.name??`Weapon ${idx+1}`),mount:String(sys.mount??"front"),ammo,maxAmmo,toHit:sys.toHit??null,damage:String(sys.damage??""),isSalvoCapable:Boolean(sys.salvo||sys.kind==="variableRocketPod"),inArc:targetSnapshot?.inArc!==false,disabledReason:""};
   });
+  const overrides=normalizeOverrideContext(overrideLedger,overrideState);
+  const volley=normalizeSalvoContext(salvoComposer,salvo,sourceWeapons);
   const weapons=sourceWeapons.map(w=>{
     const outOfAmmo=Number.isFinite(w.ammo)&&w.ammo<=0&&w.maxAmmo>0;
-    const reason=w.disabledReason||(outOfAmmo?"Out of ammunition.":(!attackDesc?.available?attackDesc?.availability?.reason??"":""));
+    const reason=w.disabledReason||(w.inArc===false&&"Target outside firing arc.")||overrides.notice||
+      (w.isSalvoCapable&&(!volley.valid||volley.needsAimReview)&&"Review salvo targets.")||(outOfAmmo?"Out of ammunition.":(!attackDesc?.available?attackDesc?.availability?.reason??"":""));
     const available=Boolean(!reason&&movementComplete&&(attackDesc?.available??true));
     return {
       ...w,available,disabled:!available,disabledReason:reason,
@@ -392,21 +389,22 @@ function buildFireSection({items=[],weaponsInput=null,targetSnapshot=null,descri
     timing:"after-movement",movementComplete:Boolean(movementComplete),available:Boolean(attackDesc?.available),
     disabledReason:attackDesc?.availability?.reason??(!movementComplete?"Complete all movement for this phase before firing.":""),
     targetName:String(targetSnapshot?.name??""),targetUuid:String(targetSnapshot?.uuid??""),
-    weapons,hasWeapons:weapons.length>0,salvo:normalizeSalvoContext(salvoComposer,salvo,weapons),
-    overrides:normalizeOverrideContext(overrideLedger,overrideState)
+    weapons,hasWeapons:weapons.length>0,salvo:volley,overrides
   };
 }
 
 function buildOnFootSection({actor,state,descriptors=[],operator=null,jumpInfo=null,returnVehicle=null,hiddenBlocking=false}) {
   const stepDesc=descriptors.find(d=>d.id==="movePedestrian")??null,walkDesc=descriptors.find(d=>d.id==="walkCycle")??null;
   const projected=actor&&state?.active?projectParticipantMovement(actor,state):{remaining:0,allowance:0,spent:0,speed:0};
-  const stepAvailable=Boolean(stepDesc?.available);
-  const compass=ON_FOOT_COMPASS_CELLS.map(cell=>({
-    ...cell,action:cell.isCenter?"barFinishPedestrianMove":"barPedestrianStep",
-    available:cell.isCenter?Boolean(projected.remaining>EPS):stepAvailable,
-    disabled:cell.isCenter?!(projected.remaining>EPS):!stepAvailable,
-    disabledReason:cell.isCenter?"No remaining steps to decline.":sanitizeHiddenRepeat(stepDesc?.availability?.reason??"",hiddenBlocking)
-  }));
+  // The current descriptor list shares the step gate with Done.
+  const finish=descriptors.find(d=>d.id==="finishPedestrianMove")??stepDesc;
+  const compass=ON_FOOT_COMPASS_CELLS.map(cell=>{
+    const desc=cell.isCenter?finish:stepDesc;
+    const done=cell.isCenter&&projected.remaining<=EPS;
+    const available=!done&&Boolean(desc?.available);
+    return {...cell,action:cell.isCenter?"barFinishPedestrianMove":"barPedestrianStep",available,disabled:!available,
+      disabledReason:done?"No remaining steps to decline.":sanitizeHiddenRepeat(desc?.availability?.reason,hiddenBlocking)};
+  });
   const jumpDisabledReason=(operator?.remoteLinked||operator?.isRemoteOperated?REMOTE_OPERATOR_PHYSICAL_REFUSAL:"")||String(jumpInfo?.disabledReason??"");
   const jumpAvailable=Boolean(jumpInfo?.offered&&!jumpDisabledReason);
   return {
@@ -498,6 +496,8 @@ function buildCrewTabsContext({sheetId=TACTICAL_BAR_APP_ID,actor,state=null,acti
   }
   const selectedId=actingCrewId&&stations.some(s=>s.id===actingCrewId)?actingCrewId:(stations[0]?.id??"");
   const limit=Math.max(1,Number(row2Folding?.visibleCrewTabs??stations.length??1));
+  const index=stations.findIndex(s=>s.id===selectedId);
+  if(index>=limit)stations.splice(limit-1,0,...stations.splice(index,1));
   const tabs=stations.map((st,i)=>({...st,tabId:`${sheetId}-crew-${st.id}`,selected:st.id===selectedId,tabIndex:st.id===selectedId?0:-1,visible:i<limit,firedLabel:st.fired?"Fired":""}));
   const visibleTabs=tabs.filter(t=>t.visible),overflowTabs=tabs.filter(t=>!t.visible);
   return {selectedId,tabs,visibleTabs,overflowTabs,overflowCount:overflowTabs.length,showOverflow:overflowTabs.length>0,overflowLabel:overflowTabs.length>0?`+${overflowTabs.length}`:""};
@@ -578,10 +578,12 @@ export function buildTacticalBarContext(input={}) {
   const hiddenBlocking=Boolean(active&&!isGM&&(obligations?.hiddenBlocking||participants.some(p=>Boolean(p?.hidden)&&!p?.system?.destroyed&&projectParticipantMovement(p,state).remaining>EPS)));
   const hiddenNotice=hiddenBlocking?HIDDEN_MOVER_NOTICE:"";
 
+  const effectivePanel=activePanel||(drawerOpen?"drawer":(trayOpen?"tray":null));
+  const open=Boolean(panelOpen||["drawer","tray","gm"].includes(effectivePanel));
   const crewCount=actor?.type==="driver"?1:Math.max(1,effectiveCrewActors.length||1);
-  const layout=providedLayout??computeTacticalBarLayout({...layoutInput,isGM,crewCount,isPedestrian:actor?.type==="driver",drawerOpen:Boolean(drawerOpen),panelOpen:Boolean(panelOpen)});
+  const layout=providedLayout??computeTacticalBarLayout({...layoutInput,isGM,crewCount,isPedestrian:actor?.type==="driver",drawerOpen:Boolean(drawerOpen),panelOpen:open});
   const isDocked=layout.mode==="docked",collapsedDockBar=Boolean(isDocked&&layout.docked?.collapsedDockBar);
-  const expandedPanel=isDocked?(layout.docked?.expandedPanel??computeExpandedDockPanel({viewportWidthPx:layoutInput.viewportWidthPx??320,viewportHeightPx:layoutInput.viewportHeightPx??256,rootPx:layoutInput.rootPx??16,cameraDock:layoutInput.cameraDock??null,panelOpen:Boolean(panelOpen)})):null;
+  const expandedPanel=isDocked?(layout.docked?.expandedPanel??computeExpandedDockPanel({viewportWidthPx:layoutInput.viewportWidthPx??320,viewportHeightPx:layoutInput.viewportHeightPx??256,rootPx:layoutInput.rootPx??16,cameraDock:layoutInput.cameraDock??null,panelOpen:open})):null;
   const recovery=expandedPanel?.recovery??resolveSpaceRecoveryControls({docked:false,panelOpen:false});
 
   const gateKey=gateAction?commandGateKey({action:gateAction,actorUuid:actor?.uuid??"",vehicleUuid:actor?.type==="vehicle"?actor.uuid:"",driverUuid:actor?.type==="driver"?actor.uuid:""}):(actor?.uuid||ENCOUNTER_GATE_KEY);
@@ -628,8 +630,7 @@ export function buildTacticalBarContext(input={}) {
   const allowed=[...row2.verbs,...row2.overflowVerbs].some(v=>v.traySection===activeTraySection&&v.action==="barOpenTraySection"&&v.available);
   const requested=activeTraySection==="gm-queue"?isGM&&activeTraySection:allowed&&activeTraySection;
   const defaultTraySection=requested||(modeResult.mode==="gm-recovery"?"gm-queue":modeResult.mode==="forced-state"?"forced":modeResult.mode==="pending-push"?"collision":modeResult.mode==="on-foot"?"on-foot":modeResult.mode==="fire"?"fire":"move");
-  const effectivePanel=activePanel||(drawerOpen?"drawer":(trayOpen?"tray":null));
-  const isPanelOpen=Boolean(isDocked&&(panelOpen||effectivePanel==="drawer"||effectivePanel==="tray"||effectivePanel==="gm"));
+  const isPanelOpen=isDocked&&open;
   const isDrawerPanel=Boolean(isDocked&&effectivePanel==="drawer");
   const effectiveTrayOpen=Boolean(active&&!isDocked&&trayOpen);
   const showPanelContainer=Boolean(isDocked?isPanelOpen:effectiveTrayOpen);

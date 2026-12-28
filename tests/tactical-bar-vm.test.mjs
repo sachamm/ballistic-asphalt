@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Pure unit, static contract, and lightweight template-render tests for Slice 1 Wave 2A-2
-// Tactical Bar view-model, template, and stylesheets (#888). Zero Foundry globals.
 import {test} from "node:test";
 import {equal,match,ok,deepEqual,doesNotMatch} from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -383,7 +381,7 @@ test("Crew tab breakpoints, overflow and Fired badge",()=>{
 
   const narrowDesktop=bar({
     state,user:player,...crewed(car,d1,d2,d3),
-    crewOverflowOpen:true,
+    crewOverflowOpen:true,actingCrewId:d3.id,
     layoutInput:{
       viewportWidthPx:1280,viewportHeightPx:720,
       leftObstructions:{sceneControls:{left:0,top:0,right:260,bottom:720,width:260,height:720}},
@@ -391,6 +389,7 @@ test("Crew tab breakpoints, overflow and Fired badge",()=>{
     }
   });
   equal(narrowDesktop.row2.crewTabs.visibleTabs.length,2);
+  equal(narrowDesktop.row2.crewTabs.visibleTabs.find(t=>!t.tabIndex).id,d3.id);
   equal(narrowDesktop.row2.crewTabs.overflowCount,1);
   equal(narrowDesktop.row2.crewTabs.overflowLabel,"+1");
   equal(narrowDesktop.row2.crewTabs.visibleTabs[0].fired,true);
@@ -497,15 +496,20 @@ test("Fire cards, salvo and override revalidation",()=>{
   ledger.setOverride("modifier",-2,{reason:"Smoke"});
   ledger.updateMapDefaults({modifier:-1});
 
-  const ctx=bar({
+  const fire=opts=>bar({
     state:{active:true,id:"enc1",turn:1,phase:1,participants:["Actor.v1"]},
     user:player,actor:car,items,actors:[d1,car],participants:[car],
     targetSnapshot:{uuid:"Actor.t1",name:"Bandit",range:6.5,inArc:true,facing:"front"},
-    salvoComposer:salvo,overrideLedger:ledger,activeTraySection:"fire",trayOpen:true
+    activeTraySection:"fire",trayOpen:true,...opts
   });
+  const ctx=fire({salvoComposer:salvo,overrideLedger:ledger});
   equal(ctx.tray.fire.available,true);
   equal(ctx.tray.fire.weapons.length,1);
-  equal(ctx.tray.fire.weapons[0].available,true);
+  ok(ctx.tray.fire.weapons[0].disabled);
+  const ready=opts=>fire(opts).tray.fire.weapons[0].available;
+  ok(ready({salvoComposer:salvo}));
+  ok(!ready({salvo:{enabled:true,valid:false}}));
+  ok(!ready({targetSnapshot:{inArc:false}}));
   equal(ctx.tray.fire.salvo.enabled,true);
   equal(ctx.tray.fire.salvo.groups.length,2);
   equal(ctx.tray.fire.salvo.totalRockets,4);
@@ -522,6 +526,8 @@ test("Relative compass and low-speed jump",()=>{
     returnVehicle:{uuid:"Actor.v1",name:"Road Buggy"},
     activeTraySection:"on-foot",trayOpen:true
   });
+  const blocked=bar({actor:ped,user:player,state:{active:true,id:"e",turn:1,phase:1,participants:[ped.uuid]},gateEntry:{status:"pending"}});
+  ok(blocked.tray.onFoot.compass[4].disabled);
   equal(ctx.tray.onFoot.compass.length,9);
   equal(ctx.tray.onFoot.usesRelativeStepsOnly,true);
   for(const cell of ctx.tray.onFoot.compass) {
@@ -627,7 +633,7 @@ test("Dock collapse and camera recovery breakpoints",()=>{
   const state={active:true,id:"enc1",turn:1,phase:1,participants:["Actor.v1"]};
 
   const normalCam=bar({
-    state,user:player,actor:car,participants:[car],panelOpen:true,
+    state,user:player,actor:car,participants:[car],trayOpen:true,
     layoutInput:{
       viewportWidthPx:320,viewportHeightPx:256,rootPx:16,
       cameraDock:{visible:true,orientation:"horizontal",side:"bottom",minimized:false,rect:{left:0,top:31,right:320,bottom:256,width:320,height:225}}
@@ -667,7 +673,7 @@ test("Hidden movers are redacted only for players",()=>{
   const state={active:true,id:"enc1",turn:1,phase:1,participants:["Actor.secret99","Actor.v1"]};
 
   const playerCtx=bar({
-    state,user:player,actor:playerCar,participants:[hiddenAmbush,playerCar],trayOpen:true
+    state,user:player,actor:playerCar,candidates:[hiddenAmbush],participants:[hiddenAmbush,playerCar],trayOpen:true
   });
   equal(playerCtx.showHiddenNotice,true);
   equal(playerCtx.hiddenNotice,HIDDEN_MOVER_NOTICE);
@@ -771,7 +777,7 @@ test("Render launcher with occupancy conflict",()=>{
     launcher:{legacyConflicts:["Legacy conflict"]}
   });
   const html=renderHbs(HBS_SOURCE,ctx);
-  equal(parseRootElements(html),1,"Exactly 1 root element");
+  equal(parseRootElements(html),1);
   ok(html.includes(NO_SCENE_VIEWED_LABEL));
   ok(html.includes('data-action="barViewScene"'));
   ok(html.includes('data-action="barOpenConflictDiagnostic"'));
@@ -787,11 +793,12 @@ test("Render desktop disclosure, badge, tabs and names",()=>{
   const state={active:true,id:"enc1",turn:3,phase:2,scene:"s1",participants:["Actor.v1"]};
   const ctx=bar({
     state,user:gm,...crewed(car,d1),
-    drawerOpen:true,drawerId:DEFAULT_DRAWER_ID,trayOpen:true,activeTraySection:"move",
+    gmMenuOpen:true,drawerOpen:true,drawerId:DEFAULT_DRAWER_ID,trayOpen:true,activeTraySection:"move",
     moveDraft:{kind:"bend",distance:1,skid:0.5}
   });
   const html=renderHbs(HBS_SOURCE,ctx);
-  equal(parseRootElements(html),1,"Exactly 1 root element");
+  equal(parseRootElements(html),1);
+  match(html,/id="[^"]+-gm"><button[^>]+>GM Queue/);
   ok(html.includes('data-action="barToggleOrder"'));
   ok(html.includes('aria-expanded="true"'));
   ok(html.includes(`aria-controls="${DEFAULT_DRAWER_ID}"`));
@@ -822,7 +829,7 @@ test("Render collapsed dock, drawer, recovery and hidden notice",()=>{
     }
   });
   const html=renderHbs(HBS_SOURCE,ctx);
-  equal(parseRootElements(html),1,"Exactly 1 root element");
+  equal(parseRootElements(html),1);
   ok(html.includes("data-ba-dock-panel"));
   ok(html.includes("data-drawer-slot"));
   ok(html.includes("data-ba-dock-bar"));

@@ -29,7 +29,8 @@
 			{{#if row1.gateBadge.showOpenReport}}<button type="button" class="ba-btn ba-btn--compact" data-action="barOpenReport" data-message-id="{{row1.gateBadge.messageId}}" data-keyboard-focus="true">Open report</button>{{/if}}
 			{{#if row1.gateBadge.showUnlock}}<button type="button" class="ba-btn ba-btn--compact" data-action="barUnlockGate" data-gate-key="{{row1.gateBadge.gateKey}}" data-keyboard-focus="true">Check Chat &amp; unlock</button>{{/if}}
 			<button type="button" class="ba-btn ba-btn--compact" data-action="barToggleOrder" data-keyboard-focus="true" aria-expanded="{{#if row1.orderButton.expanded}}true{{else}}false{{/if}}"{{#if row1.orderButton.controlsId}} aria-controls="{{row1.orderButton.controlsId}}"{{/if}} aria-label="{{row1.orderButton.ariaLabel}}">{{row1.orderButton.label}}</button>
-			{{#if row1.showGmTrigger}}<button type="button" class="ba-btn ba-btn--compact" data-action="barToggleGmMenu" data-keyboard-focus="true" aria-expanded="{{#if row1.gmMenuOpen}}true{{else}}false{{/if}}">GM</button>{{/if}}
+			{{#if row1.showGmTrigger}}<button type="button" class="ba-btn ba-btn--compact" data-action="barToggleGmMenu" aria-controls="{{sheetId}}-gm" data-keyboard-focus="true" aria-expanded="{{#if row1.gmMenuOpen}}true{{else}}false{{/if}}">GM</button>
+			<div id="{{sheetId}}-gm"{{#unless row1.gmMenuOpen}} hidden{{/unless}}><button type="button" class="ba-btn" data-action="barOpenTraySection" data-tray-section="gm-queue" data-keyboard-focus="true">GM Queue</button></div>{{/if}}
 			{{#if row1.showPhasePips}}
 				<div class="ba-phase-pips" data-phase-pips title="{{row1.phasePips.summary}} {{row1.phasePips.caveat}}">
 					{{#each row1.phasePips.pips}}
