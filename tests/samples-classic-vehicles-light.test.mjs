@@ -9,7 +9,6 @@ import { CLASSIC_LIGHT_VEHICLES as fleet, CLASSIC_LIGHT_VEHICLE_BY_KEY as byKey 
 import { resolveClassicVehicleItem as resolveItem } from "../module/data/samples/classic/vehicle-items.mjs";
 import { divisionForCost } from "../module/data/samples/deluxe/catalog-roster.mjs";
 import { requireAllowedStockDesign } from "../module/data/stock-designs.mjs";
-import { PUBLICATIONS } from "../module/rules/publications.mjs";
 import { aimingBonus, planAimingAssignment } from "../module/rules/equipment.mjs";
 import { barredPassenger } from "../module/rules/substitute-driver.mjs";
 import { construction } from "../module/rules/construction.mjs";
@@ -65,9 +64,8 @@ function evaluate(v, system, items) {
   });
 }
 
-test("Classic light designs need only Classic, Compendium and the Catalogs", () => {
-  const allowed = new Set(["classic-2014", "compendium-2e-1990",
-    ...Object.keys(PUBLICATIONS).filter(id => id.startsWith("catalog-"))]);
+test("Classic light designs need only Classic and the Compendium", () => {
+  const allowed = new Set(["classic-2014", "compendium-2e-1990"]);
   for (const v of fleet) {
     assert.doesNotThrow(() => requireAllowedStockDesign(v, allowed, { ruleset: v.ruleset }), v.key);
   }
