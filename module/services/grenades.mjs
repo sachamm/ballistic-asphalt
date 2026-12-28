@@ -25,7 +25,7 @@ import {gasInside} from "../rules/tear-gas.mjs";
 import {loadGrenadeFeed,consumeGrenadeSalvo,grenadeRoundFlight,isAutoGrenadeLauncher,parseGrenadeRound,AUTO_GRENADE_LAUNCHER_SOURCE,HIGH_VELOCITY_GRENADE_SOURCE} from "../rules/grenade-launcher.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
-import {cloudSteps,spendShot} from "../rules/combat.mjs";
+import {spendShot} from "../rules/combat.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
@@ -36,7 +36,7 @@ import {grenadeSearchlight,grenadeLightNote} from "./searchlights.mjs";
 import {operationalItems} from "./equipment.mjs";
 import {phaseStamp,hazardTiming,hazardState,zoneDistance,zoneContact,tirePoint} from "../rules/hazards.mjs";
 import {firingHeight,cloudLineDistance} from "../rules/cloud-lines.mjs";
-import {counterElevation,groundTargetCloudDistance,groundTargetHotSmokeDistance,sceneCloudVolumes,levelFloor} from "./cloud-lines.mjs";
+import {counterElevation,groundTargetHotSmokeDistance,sceneCloudVolumes,levelFloor} from "./cloud-lines.mjs";
 import {hotSmokeBlocksIr} from "../rules/sand-and-hot-smoke.mjs";
 import {climbedFeet,lowestPoint,reachTo} from "./climb-height.mjs";
 import {FEET_PER_INCH} from "../rules/jumping.mjs";
@@ -63,6 +63,11 @@ import {grenadeSource,noteQueued} from "./fight-record.mjs";
 import {levelOf} from "./evening-out.mjs";
 import {vehicleAlight} from "../rules/tire-fire.mjs";
 import {arenaWallSegments,lowWallShields} from "./scene-walls.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset,phasesPerTurn,scalePhases} from "../rules/ruleset.mjs";
+import {groundTargetCloudPenalty} from "./cloud-lines.mjs";
+import {activeRuleset} from "./ruleset.mjs";
+const grenadeRuleset=state=>state?.rules?.ruleset||typeof globalThis.game?.settings?.get==="function"?activeRuleset(state):CLASSIC_RULESET;
+const phaseWord=phases=>phases===5?"five":phases;
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 function ready(actor,itemId) {
   const item=actor.items.get(itemId),refusal=grenadeItemRefusal(item);
@@ -123,7 +128,7 @@ function throwDestination(token,payload) {
 async function aimOnFoot(actor,payload,state,user,deps,check) {
   const pose=await personalEquipmentContext(actor,payload,state,user,deps);
   if(!state.active||!pose.scene)throw new Error("Throw grenades from an on-foot participant in the current encounter.");
-  if(!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");
+  if(!controlsAvailable(actor.system,{ruleset:grenadeRuleset(state)}))throw new Error("This character cannot operate weapon controls.");
   const token=await deps.tokenFor(actor,payload.tokenUuid,user),scene=token.parent,origin={x:pose.x,y:pose.y};
   const checked=check(pose,token);if(checked?.settled)return {checked,token,scene,origin};
   const target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})},climbed=climbedFeet(token);
@@ -136,21 +141,21 @@ async function aimOnFoot(actor,payload,state,user,deps,check) {
   const placed=!payload.windowThrow&&!climbed&&!targetOffset&&grenadePlacement(origin,target);
   if(placed&&grenadeFirstImpact(origin,target,obstacles(scene,deps.tokenPose,null,blastLevels(levelOf(token)))))throw new Error("A solid object blocks placement into that adjacent square.");
   // Issue #229: the throw line is traced in 3D from a pedestrian's 5 ft.
-  const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state,token,origin,target,climbed,targetOffset,height:firingHeight({pedestrian:true})});
   const hotCrossed=groundTargetHotSmokeDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state,token,origin,target,climbed,targetOffset,height:firingHeight({pedestrian:true})});
-  const vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,tokenPose:deps.tokenPose,firer:actor}),modifiers={range:rangeModifier,...throwHeight(difference),skill:grenadeSkill(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})};
+  const ruleset=grenadeRuleset(state),vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,tokenPose:deps.tokenPose,firer:actor}),modifiers={range:rangeModifier,...throwHeight(difference),skill:grenadeSkill(actor.system),visibility:sightPenalty(actor.system,lit.blinded,{ruleset})+lit.night+vision.paint+groundTargetCloudPenalty({scene,scale:pose.scale,roadZones:deps.roadZones,state,token,origin,target,climbed,targetOffset,height:firingHeight({pedestrian:true}),ruleset}),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})};
   return {checked,token,scene,origin,target,placed,modifiers,lit};
 }
 export async function throwGrenade(actor,payload,state,user,deps) {
   if(state.active&&actor?.type==="driver"&&!representedOnFoot(actor.system,state.participants.includes(actor.uuid)))return throwFromVehicle(actor,payload,state,user,deps);
   const {checked:item,token,scene,origin,target,placed,modifiers,lit}=await aimOnFoot(actor,payload,state,user,deps,()=>ready(actor,payload.itemId));
-  const fuse=item.system.grenadeFuse??"timer",schedule=grenadeSchedule(state,{delay:item.system.grenadeDelay??1,fuse,placed});
+  const fuse=item.system.grenadeFuse??"timer",schedule=grenadeSchedule(state,{delay:item.system.grenadeDelay??1,fuse,placed,ruleset:grenadeRuleset(state)});
   const lp=limpetMineItem(item)?limpetProfile(item):null;
   const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,...(fuse==="radio"?{radioOwner:actor.uuid}:{}),scene:scene.id,...levelRecord(token),...throwDestination(token,payload),type:item.system.grenadeType,fuse,...(lp?.fireModifier?{fireModifier:lp.fireModifier,burnDuration:lp.burnDuration}:{}),origin,target,placed,modifiers,...schedule,status:"flying"};
   await spendGrenade(actor,item,`${state.id}:${state.turn}`,{"system.pedestrian.pace":"stationary"});
   state.grenades=[...(state.grenades??[]),grenade];await saveFlight(()=>deps.saveEncounter(state),actor.name,`${item.name} was thrown`);
   const reports=await resolveGrenades(state,deps);await saveFlight(()=>deps.saveEncounter(state),actor.name,`${item.name} was ${placed?"placed":"thrown"}`,"what it did next");
-  return `${actor.name}: ${item.name} ${placed?"placed without a landing roll":"thrown; landing roll in five phases"}${placed?"":grenadeLightNote(lit)}; ${grenade.fuse==="impact"?"impact fuse":grenade.fuse==="radio"?"radio trigger":`${item.system.grenadeDelay??1}-second timer`}. ${reports.join("; ")}`;
+  const flightPhases=schedule.landsAt-schedule.activatedAt;
+  return `${actor.name}: ${item.name} ${placed?"placed without a landing roll":`thrown; landing roll in ${phaseWord(flightPhases)} phases`}${placed?"":grenadeLightNote(lit)}; ${grenade.fuse==="impact"?"impact fuse":grenade.fuse==="radio"?"radio trigger":`${item.system.grenadeDelay??1}-second timer`}. ${reports.join("; ")}`;
 }
 // A person on foot may pick up a live timed grenade in reach and throw it with
 // one action (Sacha, 2026-12-23): no roll to pick it up, a normal throw, and
@@ -178,18 +183,24 @@ export async function pickUpGrenade(actor,payload,state,user,deps) {
     await deps.saveEncounter(state);
     return `${actor.name}: picked up the ${grenade.type} grenade, but its timer runs out at the end of this phase, before it can be thrown; it goes off in ${actor.name}'s hands.`;
   }
-  const {origin,target,placed,modifiers,lit}=aimed;
-  Object.assign(grenade,{...throwDestination(token,payload),origin,target,placed,modifiers,activatedAt:now,landsAt:now+(placed?0:GRENADE_FLIGHT_PHASES),status:"flying"});
+  const {origin,target,placed,modifiers,lit}=aimed,flightPhases=scalePhases(GRENADE_FLIGHT_PHASES,grenadeRuleset(state));
+  Object.assign(grenade,{...throwDestination(token,payload),origin,target,placed,modifiers,activatedAt:now,landsAt:now+(placed?0:flightPhases),status:"flying"});
   await deps.saveEncounter(state);
   const reports=await resolveGrenades(state,deps);await deps.saveEncounter(state);
   const left=grenade.detonatesAt-now;
-  return `${actor.name}: picked up the ${grenade.type} grenade and ${placed?"placed it without a landing roll":`threw it${left<GRENADE_FLIGHT_PHASES?"":"; landing roll in five phases"}${grenadeLightNote(lit)}`}; its timer keeps running${!placed&&left<GRENADE_FLIGHT_PHASES?` and runs out before it lands, so it comes down, with its landing roll, and goes off at the end of the phase ${left} phase${left===1?"":"s"} from now`:""}.${reports.length?` ${reports.join("; ")}`:""}`;
+  return `${actor.name}: picked up the ${grenade.type} grenade and ${placed?"placed it without a landing roll":`threw it${left<flightPhases?"":`; landing roll in ${phaseWord(flightPhases)} phases`}${grenadeLightNote(lit)}`}; its timer keeps running${!placed&&left<flightPhases?` and runs out before it lands, so it comes down, with its landing roll, and goes off at the end of the phase ${left} phase${left===1?"":"s"} from now`:""}.${reports.length?` ${reports.join("; ")}`:""}`;
 }
 function occupiedVehicle(actor,state,purpose="throwing a grenade from it") {
   const {refusal,carrier,role}=occupiedVehicleRefusal(actor,state,game.actors,purpose);
   if(refusal)throw new Error(refusal);
   return {carrier,role};
 }
+function vehicleFirePenalties(local,ruleset) {
+  if(isDeluxeRuleset(ruleset))return {maneuver:0,hazard:0};
+  const hazard=hazardInPhase(local);
+  return {maneuver:-(local.maneuver??0)||0,...(hazard?{hazard:-hazard}:{})};
+}
+
 // Classic p. 35 vehicle throw: -2 while the vehicle moves, no adjacent placement,
 // +4 point-blank still applies, natural 2-3 drops the grenade inside the vehicle.
 // The aim every throw from a vehicle shares: the thrower's checks, then check(carrier) for what is thrown, then the target, arc, range and modifiers.
@@ -210,22 +221,23 @@ async function aimFromVehicle(actor,payload,state,user,deps,check) {
   const plan=vehicleGrenadeThrow(origin,target,{speed:carrier.system.speed??0,differenceFeet:targetOffset});
   if(!plan.inRange)throw new Error("Thrown grenades reach at most five inches.");
   // Issue #229: thrown from inside the vehicle, from half its height (#37).
-  const crossed=groundTargetCloudDistance({scene,scale:shape.scale,roadZones:deps.roadZones,state,token,origin,target,targetOffset,height:firingHeight({vehicle:carrier})});
   const hotCrossed=groundTargetHotSmokeDistance({scene,scale:shape.scale,roadZones:deps.roadZones,state,token,origin,target,targetOffset,height:firingHeight({vehicle:carrier})});
+  const ruleset=grenadeRuleset(state);
   const vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:carrier.uuid,tokenPose:deps.tokenPose,firer:actor});
-  const modifiers={range:plan.modifiers.range,vehicle:plan.modifiers.vehicle,...throwHeight(targetOffset),skill:grenadeSkill(actor.system),maneuver:-(local.maneuver??0)||0,...(hazardInPhase(local)?{hazard:-hazardInPhase(local)}:{}),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)};
+  const modifiers={range:plan.modifiers.range,vehicle:plan.modifiers.vehicle,...throwHeight(targetOffset),skill:grenadeSkill(actor.system),...vehicleFirePenalties(local,ruleset),visibility:sightPenalty(actor.system,lit.blinded,{ruleset})+lit.night+vision.paint+groundTargetCloudPenalty({scene,scale:shape.scale,roadZones:deps.roadZones,state,token,origin,target,targetOffset,height:firingHeight({vehicle:carrier}),ruleset}),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)};
   // Thrown from a vehicle in flight: -2, as for its own weapons.
   const airborne=airborneFireModifier(local);if(airborne)modifiers.airborne=airborne;
   return {checked,carrier,token,scene,origin,target,plan,modifiers,airborne,lit};
 }
 async function throwFromVehicle(actor,payload,state,user,deps) {
   const {checked:item,carrier,token,scene,origin,target,plan,modifiers,airborne,lit}=await aimFromVehicle(actor,payload,state,user,deps,()=>ready(actor,payload.itemId));
-  const fuse=item.system.grenadeFuse??"timer",schedule=grenadeSchedule(state,{delay:item.system.grenadeDelay??1,fuse,placed:false});
+  const fuse=item.system.grenadeFuse??"timer",schedule=grenadeSchedule(state,{delay:item.system.grenadeDelay??1,fuse,placed:false,ruleset:grenadeRuleset(state)});
   const lp=limpetMineItem(item)?limpetProfile(item):null;
   const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,...(fuse==="radio"?{radioOwner:actor.uuid}:{}),vehicle:carrier.uuid,fromVehicle:true,scene:scene.id,...levelRecord(token),...throwDestination(token,payload),type:item.system.grenadeType,fuse,...(lp?.fireModifier?{fireModifier:lp.fireModifier,burnDuration:lp.burnDuration}:{}),origin,target,placed:false,modifiers,...schedule,status:"flying"};
   await spendGrenade(actor,item,`${state.id}:${state.turn}`);
   state.grenades=[...(state.grenades??[]),grenade];await saveFlight(()=>deps.saveEncounter(state),actor.name,`${item.name} was thrown`);
-  return `${actor.name}: ${item.name} thrown from ${carrier.name}${plan.moving?" (moving vehicle -2)":""}${airborne?" (airborne -2)":""}${grenadeLightNote(lit)}; landing roll in five phases; ${fuse==="impact"?"impact fuse":fuse==="radio"?"radio trigger":`${item.system.grenadeDelay??1}-second timer`}.`;
+  const flightPhases=schedule.landsAt-schedule.activatedAt;
+  return `${actor.name}: ${item.name} thrown from ${carrier.name}${plan.moving?" (moving vehicle -2)":""}${airborne?" (airborne -2)":""}${grenadeLightNote(lit)}; landing roll in ${phaseWord(flightPhases)} phases; ${fuse==="impact"?"impact fuse":fuse==="radio"?"radio trigger":`${item.system.grenadeDelay??1}-second timer`}.`;
 }
 // A live timed grenade dropped inside a vehicle (Classic p. 35, natural 2 or 3)
 // may be grabbed and thrown out by one of its occupants before its timer runs
@@ -239,9 +251,9 @@ export async function throwOutGrenade(actor,payload,state,user,deps) {
   const key=`${state.id}:${state.turn}`;
   await savePerson(actor,{"system.lastFired":key},()=>actor.system.lastFired===key,"the action of throwing the grenade out");
   // The new flight starts now; the timer it was armed with keeps running.
-  const now=phaseStamp(state),before=structuredClone(grenade);
+  const now=phaseStamp(state),before=structuredClone(grenade),flightPhases=scalePhases(GRENADE_FLIGHT_PHASES,grenadeRuleset(state));
   for(const key of ["insideVehicle","position","coverOrigin","landingDice","landingTotal","landingReport","flightCounters","required","level","elevation","landingElevation"])delete grenade[key];
-  Object.assign(grenade,{actor:actor.uuid,vehicle:carrier.uuid,fromVehicle:true,scene:scene.id,...levelRecord(token),...throwDestination(token,payload),origin,target,placed:false,modifiers,activatedAt:now,landsAt:now+GRENADE_FLIGHT_PHASES,status:"flying",thrownOut:true});
+  Object.assign(grenade,{actor:actor.uuid,vehicle:carrier.uuid,fromVehicle:true,scene:scene.id,...levelRecord(token),...throwDestination(token,payload),origin,target,placed:false,modifiers,activatedAt:now,landsAt:now+flightPhases,status:"flying",thrownOut:true});
   // Unsaved, the encounter still has the grenade lying inside the vehicle with its timer running: say so, and keep this copy the same.
   try{await deps.saveEncounter(state);}
   catch(error) {
@@ -250,10 +262,10 @@ export async function throwOutGrenade(actor,payload,state,user,deps) {
     throw Object.assign(reasonedError(error,reason=>`${actor.name}: the action is used, but throwing the grenade out was not saved (${reason}). The grenade is still recorded inside ${carrier.name} with its timer running: do not repeat the action; the GM moves or resolves it by hand.`),{committed:true});
   }
   if(grenade.fuse==="radio") {
-    return `${actor.name}: grabbed the ${grenade.type} grenade inside ${carrier.name} and threw it out${plan.moving?" (moving vehicle -2)":""}${airborne?" (airborne -2)":""}${grenadeLightNote(lit)}; landing roll in five phases; radio trigger remains live.`;
+    return `${actor.name}: grabbed the ${grenade.type} grenade inside ${carrier.name} and threw it out${plan.moving?" (moving vehicle -2)":""}${airborne?" (airborne -2)":""}${grenadeLightNote(lit)}; landing roll in ${phaseWord(flightPhases)} phases; radio trigger remains live.`;
   }
   const left=grenade.detonatesAt-now;
-  return `${actor.name}: grabbed the ${grenade.type} grenade inside ${carrier.name} and threw it out${plan.moving?" (moving vehicle -2)":""}${airborne?" (airborne -2)":""}${grenadeLightNote(lit)}; landing roll in five phases; its timer keeps running${left<GRENADE_FLIGHT_PHASES?` and runs out before it lands, so it comes down and goes off at the end of ${left===0?"this phase":`the phase ${left} phase${left===1?"":"s"} from now`}`:""}.`;
+  return `${actor.name}: grabbed the ${grenade.type} grenade inside ${carrier.name} and threw it out${plan.moving?" (moving vehicle -2)":""}${airborne?" (airborne -2)":""}${grenadeLightNote(lit)}; landing roll in ${phaseWord(flightPhases)} phases; its timer keeps running${left<flightPhases?` and runs out before it lands, so it comes down and goes off at the end of ${left===0?"this phase":`the phase ${left} phase${left===1?"":"s"} from now`}`:""}.`;
 }
 // A grenade leaves its thrower in one update of the character (the grenade is their Item), read back (#35): unsaved, nothing was thrown.
 const spendGrenade=(actor,item,key,extra={})=>savePerson(actor,{"system.lastFired":key,...extra,items:[itemPatch(item,{"system.charges.value":0,"system.ge":0})]},()=>item.system.charges?.value===0&&actor.system.lastFired===key,`the throw of ${item.name}`);
@@ -262,7 +274,7 @@ async function saveFlight(save,who,what,lost="its flight") {
   try{await save();}
   catch(error){throw Object.assign(reasonedError(error,reason=>`${who}: ${what}, but ${lost} was not saved (${reason}). Do not repeat it: the GM resolves this grenade by hand.`),{committed:true});}
 }
-const timerPlan=(item,payload,state)=>grenadeTimerSetting(state,{fuse:item.system.grenadeFuse??"timer",delay:payload.delay,currentDelay:item.system.grenadeDelay??1});
+const timerPlan=(item,payload,state)=>grenadeTimerSetting(state,{fuse:item.system.grenadeFuse??"timer",delay:payload.delay,currentDelay:item.system.grenadeDelay??1,ruleset:grenadeRuleset(state)});
 // One actor write records the operation and spends the firing action together.
 // Re-read it so a hook-cancelled update is reported rather than claimed.
 async function startTimerSetting(actor,item,plan,state,extra={}) {
@@ -274,10 +286,10 @@ async function startTimerSetting(actor,item,plan,state,extra={}) {
 }
 export async function setGrenadeTimer(actor,payload,state,user,deps) {
   if(state.active&&actor?.type==="driver"&&!representedOnFoot(actor.system,state.participants.includes(actor.uuid)))return setTimerInVehicle(actor,payload,state,user,deps);
-  const pose=await personalEquipmentContext(actor,payload,state,user,deps);if(state.active&&!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");const item=ready(actor,payload.itemId),plan=timerPlan(item,payload,state);
+  const pose=await personalEquipmentContext(actor,payload,state,user,deps);if(state.active&&!controlsAvailable(actor.system,{ruleset:grenadeRuleset(state)}))throw new Error("This character cannot operate weapon controls.");const item=ready(actor,payload.itemId),plan=timerPlan(item,payload,state);
   if(!state.active){await savePerson(actor,{items:[itemPatch(item,{"system.grenadeDelay":plan.delay})]},()=>item.system.grenadeDelay===plan.delay,"the grenade's new timer");return `${actor.name}: grenade timer set to ${plan.delay} seconds; one-second setting action recorded between encounters.`;}
   await startTimerSetting(actor,item,plan,state,pose.scene?{"system.pedestrian.pace":"stationary"}:{});
-  return `${actor.name}: setting grenade timer; completes in five phases without activating it.`;
+  return `${actor.name}: setting grenade timer; completes in ${phaseWord(phasesPerTurn(grenadeRuleset(state)))} phases without activating it.`;
 }
 // Classic p. 34: changing the delay takes one second, and any occupant may use a
 // hand weapon in a turn without vehicle fire. A driver may too (Sacha,
@@ -292,12 +304,12 @@ async function setTimerInVehicle(actor,payload,state,user,deps) {
   const item=ready(actor,payload.itemId),plan=timerPlan(item,payload,state);
   await deps.assertMovementComplete(state);
   await startTimerSetting(actor,item,plan,state);
-  return `${actor.name}: setting grenade timer in ${carrier.name}; completes in five phases without activating it.`;
+  return `${actor.name}: setting grenade timer in ${carrier.name}; completes in ${phaseWord(phasesPerTurn(grenadeRuleset(state)))} phases without activating it.`;
 }
-export async function finishGrenadeSetting(actor,operation) {
+export async function finishGrenadeSetting(actor,operation,state=null) {
   let report,set=null;
   try {
-    if(!controlsAvailable(actor.system))throw new Error("unfinished timer setting interrupted");
+    if(!controlsAvailable(actor.system,{ruleset:grenadeRuleset(state)}))throw new Error("unfinished timer setting interrupted");
     const item=ready(actor,operation.item);if(item.system.grenadeFuse!=="timer"||item.system.grenadeDelay!==operation.previous)throw new Error("the grenade fuse changed");
     set=item;report=`${actor.name}: timer now ${operation.delay} seconds; grenade remains inactive.`;
   }catch(error){report=`${actor.name}: timer setting cancelled; ${error.message}.`;}
@@ -473,7 +485,7 @@ async function blast(grenade,scene,state,deps) {
   return {roll:damage.total,hits,report:`${grenadeLabel(grenade)}: 1d6 [${damage.dice.join(", ")}] = ${damage.total}; ${reports.length?reports.join("; "):"no exposed targets in blast reach"}.`};
 }
 const EFFECT_NAMES={unconscious:"unconscious",stunned:"stunned",blind:"blind",gasSevere:"severe gas",gasMild:"mild gas"};
-const effectText=effects=>PERSONAL_EFFECTS.filter(key=>effects[key]>0).map(key=>`${EFFECT_NAMES[key]} ${effects[key]/5} s`).join(", ")||"no effect";
+const effectText=(effects,ruleset)=>PERSONAL_EFFECTS.filter(key=>effects[key]>0).map(key=>`${EFFECT_NAMES[key]} ${effects[key]/phasesPerTurn(ruleset)} s`).join(", ")||"no effect";
 const BONUS_TEXT={3:" +3 for an opening, peeking cover or breached armor",5:" +5 for solid cover"};
 const GM_REASONS={"unknown armor":"the armor on the side the blast hits could not be read","cycle occupant":"aboard a cycle but neither a rider nor its attached sidecar's passenger"};
 /**
@@ -487,18 +499,18 @@ const GM_REASONS={"unknown armor":"the armor on the side the blast hits could no
  */
 async function concussion(grenade,scene,state,deps,{inside=null}={}) {
   const point=grenade.position,origin=grenade.coverOrigin??point,levels=blastLevels(grenade.level),hits=[],reports=[],gm=[],seen=new Set();
-  const cause="concussion grenade",feet=heldFeet(grenade,scene);
+  const cause="concussion grenade",feet=heldFeet(grenade,scene),ruleset=grenadeRuleset(state);
   const expose=async(person,exposure,extra={})=>{
     if(exposure.status==="clear")return;
     if(exposure.status==="gm"){gm.push(`${person.name} (${GM_REASONS[exposure.reason]??exposure.reason})`);return;}
-    const roll=await deps.roll("1d6"),effects=concussionOutcome(exposure,roll.total),parts=[];
+    const roll=await deps.roll("1d6"),effects=concussionOutcome(exposure,roll.total,{ruleset}),parts=[];
     if(exposure.injury){hits.push({actorUuid:person.uuid,amount:exposure.injury,dice:[],personalBurst:true,cause,...extra});parts.push(`${exposure.injury} personal damage queued`);}
     if(Object.values(effects).some(value=>value>0))hits.push({actorUuid:person.uuid,personalEffects:effects,effectRoll:roll.total,...(exposure.bonus?{effectBonus:exposure.bonus}:{}),phaseOffset:1,cause,...extra});
-    parts.push(`effect 1d6 [${roll.dice.join(", ")}] = ${roll.total}${BONUS_TEXT[exposure.bonus]??""}: ${effectText(effects)}`);
+    parts.push(`effect 1d6 [${roll.dice.join(", ")}] = ${roll.total}${BONUS_TEXT[exposure.bonus]??""}: ${effectText(effects,ruleset)}`);
     reports.push(`${person.name}: ${parts.join("; ")}`);
   };
   if(inside) {
-    for(const person of vehicleOccupants(inside.actor,inside,state))await expose(person,concussionExposure({kind:"inside",distance:0}),{inside:inside.actor.uuid});
+    for(const person of vehicleOccupants(inside.actor,inside,state))await expose(person,concussionExposure({kind:"inside",distance:0,ruleset}),{inside:inside.actor.uuid});
   } else {
     // Blast shielding (walls, windows included, and vehicles) decides the
     // 1-point burst, as for other grenade bursts (p. 28). The roll's bonus:
@@ -521,9 +533,9 @@ async function concussion(grenade,scene,state,deps,{inside=null}={}) {
         // The holder has no cover against their own grenade. The GM's marks:
         // safe +5 and no burst injury; peeking +3 and no burst injury (p. 28,
         // as other bursts); rubble nothing (Sacha, 2026-12-24).
-        if(grenade.heldBy===actor.uuid){await expose(actor,concussionExposure({kind:"onFoot",distance}));continue;}
+        if(grenade.heldBy===actor.uuid){await expose(actor,concussionExposure({kind:"onFoot",distance,ruleset}));continue;}
         const marked=actor.system.pedestrian?.cover??"open",bonus=Math.max(lineBonus(token,shape.pose),marked==="safe"?5:marked==="peeking"?3:0);
-        await expose(actor,concussionExposure({kind:"onFoot",distance,bonus,shielded:["safe","peeking"].includes(marked)||shieldedFrom(token,shape.pose)}));
+        await expose(actor,concussionExposure({kind:"onFoot",distance,bonus,shielded:["safe","peeking"].includes(marked)||shieldedFrom(token,shape.pose),ruleset}));
         continue;
       }
       const distance=reachTo(token,zoneDistance(point,{pose:shape.pose,length:shape.length,width:shape.width}),{feet,ground:grenade.elevation??0});
@@ -531,7 +543,7 @@ async function concussion(grenade,scene,state,deps,{inside=null}={}) {
       const riders=cycleRiders(actor,token,state).filter(rider=>!seen.has(rider.uuid)),bonus=lineBonus(token,shape.pose);
       for(const rider of riders) {
         seen.add(rider.uuid);
-        await expose(rider,concussionExposure({kind:"rider",distance,bonus,shielded:shieldedFrom(token,shape.pose)}),{rider:actor.uuid});
+        await expose(rider,concussionExposure({kind:"rider",distance,bonus,shielded:shieldedFrom(token,shape.pose),ruleset}),{rider:actor.uuid});
       }
       // The armor on the side the blast hits (the side blast damage takes); a
       // sidecar passenger's is the sidecar's own armor on that side.
@@ -542,7 +554,7 @@ async function concussion(grenade,scene,state,deps,{inside=null}={}) {
         if(seen.has(person.uuid))continue;seen.add(person.uuid);
         const sidecar=passenger&&person.id===passenger;
         if(cycle&&!sidecar){await expose(person,{status:"gm",reason:"cycle occupant"});continue;}
-        await expose(person,concussionExposure({kind:"occupant",distance,bonus,armor:!sidecar&&cargoSideOpen(actor.items.contents,actor.system.design.body,side,state)?"breached":armorOf(sidecar?actor.system.sidecarArmor:actor.system.armor)}));
+        await expose(person,concussionExposure({kind:"occupant",distance,bonus,armor:!sidecar&&cargoSideOpen(actor.items.contents,actor.system.design.body,side,state)?"breached":armorOf(sidecar?actor.system.sidecarArmor:actor.system.armor),ruleset}));
       }
     }
   }
@@ -564,10 +576,12 @@ async function flash(grenade,scene,state,deps,{inside=null}={}) {
   const where=inside?` went off inside ${inside.actor.name}`:"";
   if(state.nightCombat!==true)return {hits:[],report:`flash grenade${where}: daylight, no effect (night only).`};
   const point=grenade.position,origin=grenade.coverOrigin??point,levels=blastLevels(grenade.level),hits=[],reports=[],seen=new Set(),cause="flash grenade",feet=heldFeet(grenade,scene);
+  const ruleset=grenadeRuleset(state),phases=phasesPerTurn(ruleset);
   const blind=(person,exposure,extra={})=>{
     if(exposure.status!=="blinded")return;
-    hits.push({actorUuid:person.uuid,personalEffects:exposure.effects,phaseOffset:1,cause,...extra});
-    reports.push(`${person.name}: blinded ${exposure.effects.blind/5} s${exposure.effects.blind>5?" (light-intensifier goggles)":""}`);
+    const scaled=scalePhases(exposure.effects.blind,ruleset);
+    hits.push({actorUuid:person.uuid,personalEffects:{...exposure.effects,blind:scaled},phaseOffset:1,cause,...extra});
+    reports.push(`${person.name}: blinded ${scaled/phases} s${scaled>phases?" (light-intensifier goggles)":""}`);
   };
   const goggles=person=>wornVision(person).some(item=>visionFeatures(item.system.personalVision).goggles);
   if(inside) {
@@ -701,7 +715,7 @@ async function detonateInside(grenade,scene,state,deps) {
   const pose=deps.tokenPose(token).pose;grenade.position={x:pose.x,y:pose.y};
   if(STATUS_BURSTS[grenade.type]){const planned=await STATUS_BURSTS[grenade.type](grenade,scene,state,deps,{inside:token});state.pending.push(...planned.hits);return planned.report;}
   // Tear gas fills the vehicle (Sacha, 2026-12-25): everyone aboard rolls at this phase end and once a turn while it lasts.
-  if(grenade.type==="irritant"){state.insideGas=gasInside(state.insideGas,carrier.uuid,state);return `irritant grenade went off inside ${carrier.name}: tear gas fills it for one minute; while it lasts, everyone aboard without a gas mask rolls once a turn. No cloud is placed outside.`;}
+  if(grenade.type==="irritant"){state.insideGas=gasInside(state.insideGas,carrier.uuid,state,{ruleset:grenadeRuleset(state)});return `irritant grenade went off inside ${carrier.name}: tear gas fills it for one minute; while it lasts, everyone aboard without a gas mask rolls once a turn. No cloud is placed outside.`;}
   if(!interiorBlastPayload(grenade.type))return `${grenade.type} grenade went off inside ${carrier.name}; it does no blast damage, so nothing is damaged; GM resolves any other effect inside (no automatic cloud).`;
   const damage=await deps.roll("1d6"),cause="grenade blast inside the vehicle",hits=[],reports=[];
   for(const person of vehicleOccupants(carrier,token,state)) {
@@ -769,7 +783,7 @@ export async function resolveGrenades(state,deps,{endPhase=false}={}) {
   for(const grenade of state.grenades??[]) {
     const scene=game.scenes?.get(grenade.scene)??(canvas.scene?.id===grenade.scene?canvas.scene:null);
     if(!scene){reports.push("Grenade waiting for its recorded scene to become available.");continue;}
-    const phaseStatus=grenadePhaseStatus(grenade,state,{endPhase});
+    const phaseStatus=grenadePhaseStatus(grenade,state,{endPhase,ruleset:grenadeRuleset(state)});
     // End of phase: movement is final, so record where the other counters stand
     // for the next share of this grenade's flight.
     if(endPhase&&grenade.status==="flying"&&!phaseStatus.shouldLand){const sampled=recordGrenadeFlightCounters(grenade.flightCounters,grenade,phaseStatus.now,vehicleCounters(scene,deps.tokenPose,grenade.vehicle??grenade.actor,blastLevels(grenade.level)));if(sampled.step!==null)grenade.flightCounters=sampled.snapshots;}
@@ -844,7 +858,8 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   if(barredSidecarRider(actor.system,gunner.id)&&!data.onSidecar)throw new Error("A sidecar passenger can only fire sidecar-mounted weapons.");
   // The gunner in a gunner's turret fires its weapons only, at +1 (Compendium 1990 p. 82).
   const turretRefusal=turretGunnerRefusal(actor.items.contents,actor.system.crew,gunner.id,weapon);if(turretRefusal)throw new Error(turretRefusal);
-  if(!controlsAvailable(gunner.system))throw new Error("This crew member cannot operate weapon controls.");
+  const ruleset=grenadeRuleset(state);
+  if(!controlsAvailable(gunner.system,{ruleset}))throw new Error("This crew member cannot operate weapon controls.");
   const local=localState(actor,state);
   if(local.specialAimBlocked&&actor.system.speed!==0)throw new Error("This maneuver prevents aimed fire until the vehicle stops.");
   if(local.firePenalty===null)throw new Error("The crash prevents aimed fire this turn.");
@@ -857,21 +872,20 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   const target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
   if(scene.width&&target.x*shape.scale>scene.width||scene.height&&target.y*shape.scale>scene.height)throw new Error("Choose a target square within the scene.");
   const range=Math.hypot(target.x-origin.x,target.y-origin.y),maxRange=data.maxRange??1000;
-  const flights=consumed.rounds.map(entry=>grenadeRoundFlight(entry.grade,range,{auto,maxRange}));
+  const flights=consumed.rounds.map(entry=>grenadeRoundFlight(entry.grade,range,{auto,maxRange,ruleset}));
   if(data.sponson&&climbedFeet(source)+firingHeight({mount:data.mount,vehicle:actor})>range*FEET_PER_INCH+1e-8)
     throw new Error("A side or rear turret cannot aim down by more than 45 degrees.");
   if(!vehicleArc(shape.pose,target,data.mount,actor.system.design.body,{sponson:data.sponson,pintle:data.pintle,onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right",blockedEnd:turretBlockedEnd(actor.items.contents,actor.system.design,data.mount)}))throw new Error(!data.onSidecar&&isTurretMount(data.mount)?turretBlockedMessage(actor.system.design):"The target is outside the weapon's firing arc.");
   const badFuse=payload.fuse!==undefined?consumed.rounds.find(entry=>entry.fuse!==payload.fuse):null;
   if(badFuse)throw new Error(`Round ${badFuse.token} uses a ${badFuse.fuse} fuse; load impact-fused rounds explicitly.`);
-  const delay=finite(payload.delay??1,"Grenade delay",{min:1,max:5,integer:true});
-  const schedules=consumed.rounds.map((entry,index)=>grenadeSchedule(state,{delay,fuse:entry.fuse,placed:false,flightPhases:flights[index].flightPhases}));
+  const delay=finite(payload.delay??1,"Grenade delay",{min:isDeluxeRuleset(ruleset)?0:1,max:5,integer:true});
+  const schedules=consumed.rounds.map((entry,index)=>grenadeSchedule(state,{delay,fuse:entry.fuse,placed:false,flightPhases:flights[index].flightPhases,ruleset}));
   for(let index=0;index<schedules.length;index++) {
     if(consumed.rounds[index].fuse==="timer"&&schedules[index].detonatesAt<schedules[index].landsAt) {
       throw new Error(`A ${delay}-second timer runs out before ${consumed.rounds[index].token} reaches a target ${Number(range.toFixed(1))} inches away (${flights[index].flightPhases} phases of flight); choose a longer timer, an impact fuse, or a closer target.`);
     }
   }
   // Issue #229: launched from the weapon's mount height (half the vehicle's height, or its roof from a turret; #37).
-  const crossed=groundTargetCloudDistance({scene,scale:shape.scale,roadZones,state,token:source,origin,target,height:firingHeight({mount:data.mount,vehicle:actor})});
   const hotCrossed=groundTargetHotSmokeDistance({scene,scale:shape.scale,roadZones,state,token:source,origin,target,height:firingHeight({mount:data.mount,vehicle:actor})});
   const irBlocked=hotSmokeBlocksIr(hotCrossed);
   // The vehicle's infrared sight and radar help its launcher as they do its other weapons (Compendium 1990 pp. 89-90; Catalog from Hell p. 38).
@@ -882,9 +896,8 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
     range:range<1?4:-Math.floor(range/4),
     skill:vehicleGunnery(gunner.system),
     computer,
-    maneuver:-(local.maneuver??0),
-    ...(hazardInPhase(local)?{hazard:-hazardInPhase(local)}:{}),
-    visibility:sightPenalty(gunner.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),
+    ...vehicleFirePenalties(local,ruleset),
+    visibility:sightPenalty(gunner.system,lit.blinded,{ruleset})+lit.night+vision.paint+groundTargetCloudPenalty({scene,scale:shape.scale,roadZones,state,token:source,origin,target,height:firingHeight({mount:data.mount,vehicle:actor}),ruleset}),
     // A vehicle weapon: airborne -2.
     other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)+guidanceModifier(actor.system)+airborneFireModifier(local)+paintPenalty(local,state.turn)
   };
@@ -924,7 +937,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   await saveFlight(()=>saveEncounter(state),`${actor.name}, ${weapon.name}`,count===1?`a ${consumed.round} grenade was launched`:`a ${count}-grenade salvo was launched`);
   if(count===1&&!auto) {
     const fuse=consumed.fuse;
-    return `${actor.name}, ${weapon.name}: launched ${consumed.round} grenade${grenadeLightNote(lit)} (to hit ${data.toHit}, landing in five phases; ${fuse==="impact"?"impact fuse":`${delay}-second timer`}).`;
+    return `${actor.name}, ${weapon.name}: launched ${consumed.round} grenade${grenadeLightNote(lit)} (to hit ${data.toHit}, landing in ${phaseWord(flights[0].flightPhases)} phase${flights[0].flightPhases===1?"":"s"}; ${fuse==="impact"?"impact fuse":`${delay}-second timer`}).`;
   }
   const phaseLabel=phases=>`${phases} phase${phases===1?"":"s"}`;
   const parts=consumed.rounds.map((entry,index)=>`${entry.token} (landing in ${phaseLabel(flights[index].flightPhases)}; ${entry.fuse==="impact"?"impact fuse":`${delay}-second timer`})`);

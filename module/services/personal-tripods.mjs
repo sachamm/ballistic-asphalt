@@ -8,7 +8,7 @@ import {hitFromFront} from "../rules/riot-shield.mjs";
 import {tireWaterTargeting,pedestrianPosture,pedestrianInRubble} from "./terrain-regions.mjs";
 import {controlsAvailable,conscious,sightPenalty} from "../rules/personal-effects.mjs";
 import {damageFormula,cloudBonusLoss} from "../rules/twin-laser.mjs";
-import {attackModifiers,attackResult,spendShot,counterTargetSpeed,rocketPodSize,beamThroughCloud,cloudSteps,onFootDamage,sustainedLimit,nextSustained,trainingRound} from "../rules/combat.mjs";
+import {attackModifiers,attackResult,spendShot,counterTargetSpeed,rocketPodSize,beamThroughCloud,onFootDamage,sustainedLimit,nextSustained,trainingRound} from "../rules/combat.mjs";
 import {softOnly,softReach,SOFT_NOTHING} from "../rules/soft-targets.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
 import {isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
@@ -43,7 +43,7 @@ import {choice,finite} from "../rules/validation.mjs";
 import {
   tripodItem,tripodMagazineItem,tripodBatteryItem,tripodGearItem,chargedTripodBatteries,tripodModes,
   tripodMembers,tripodPower,tripodAimed,tripodWeapon,tripodMagazine,tripodCarryBulk,tripodGunnery,tripodLauncherItem,tripodLauncherMagazineLoad,TRIPOD_LAUNCHER_FIRE,
-  tripodMagazineMatches,tripodWireMissileReloadItem,TWGM_PROFILE,TWGM_SOURCE
+  tripodMagazineMatches,tripodWireMissileReloadItem,tripodReloadPhases,TWGM_PROFILE,TWGM_SOURCE
 } from "../rules/personal-tripods.mjs";
 import {guidedMissile,WIRE_GUIDED,closePenalty,MISSILE_SPEED} from "../rules/guided-missiles.mjs";
 import {guidedShotLimpet} from "./limpet-beacon.mjs";
@@ -54,7 +54,12 @@ import {searchlightConditions} from "./searchlights.mjs";
 import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
 import {firingPoint,counterParts,justInside,lineLength,chooseLine,lineHeading,outOfArc,reachesCounter} from "../rules/line-of-fire.mjs";
 import {chargeCampaign} from "./funds.mjs";
-import {addPersonItem,itemPatch,savePerson} from "./person-update.mjs";
+import {addPersonItem,itemPatch,savePerson,tryPerson} from "./person-update.mjs";
+import {beforeOperation,holdOperation} from "./personal-operations.mjs";
+import {encounterCounters} from "./encounter-scene.mjs";
+import {cloudLinePenalty} from "../rules/cloud-lines.mjs";
+import {isDeluxeRuleset} from "../rules/ruleset.mjs";
+import {activeRuleset,worldRuleset} from "./ruleset.mjs";
 import {wallBlocksSight,wallsAt,arenaWallFireRefusal} from "./scene-walls.mjs";
 import {wallStance} from "../rules/arena-walls.mjs";
 import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
@@ -113,7 +118,8 @@ export async function tripodEquipment(actor, action, payload, state, user, {toke
     for (const key of [payload.preset].flat()) if (typeof key === "string" && Object.hasOwn(PRESETS, key)) requireAllowedPreset(PRESETS[key], worldPublications());
     const item = tripodWeapon(payload.preset, {
       gunshieldArmor: payload.gunshieldArmor ?? 0,
-      wearMode: payload.initialMode ?? "carried"
+      wearMode: payload.initialMode ?? "carried",
+      ruleset: worldRuleset()
     });
     if (item.system.wearMode === "laidDown") {
       const pose = initialPose();
@@ -133,7 +139,7 @@ export async function tripodEquipment(actor, action, payload, state, user, {toke
     if (!tripodItem(weapon)) throw new Error("Select an owned tripod weapon for the extra magazine.");
     const profile = selectedMember(weapon, payload).data.personalProfile;
     if (profile === TWGM_PROFILE) requireAllowedSource("Tripod wire-guided missile reload", TWGM_SOURCE, worldPublications());
-    const mag = tripodMagazine(profile, {wearMode: payload.initialMode ?? "carried"});
+    const mag = tripodMagazine(profile, {wearMode: payload.initialMode ?? "carried", ruleset: worldRuleset()});
     if (mag.system.wearMode === "laidDown") {
       const pose = initialPose();
       if (!pose.scene) throw new Error("Place this character on a scene before deploying tripod equipment.");
@@ -221,6 +227,16 @@ export async function reloadTripod(actor, payload, state, user, deps) {
     if (data.wearMode !== "laidDown") throw new Error("Deploy the tripod weapon before reloading from an external magazine.");
     checkReach(weapon, pose, "tripod weapon");
     if (magazine.system.wearMode === "laidDown") checkReach(magazine, pose, "tripod magazine");
+    const ruleset = activeRuleset(state), reloadPhases = tripodReloadPhases({ruleset});
+    if (isDeluxeRuleset(ruleset) && reloadPhases > 0) {
+      const key = `${state.id}:${state.turn}`, at = phaseStamp(state) + reloadPhases;
+      const operation = {kind: "tripodReload", owner: actor.uuid, encounter: state.id, weapon: weapon.id, magazine: magazine.id, member: index, at};
+      const before = beforeOperation([actor]);
+      await savePerson(actor, {"system.personalOperation": replace(operation), "system.lastFired": key, "system.pedestrian.pace": "stationary"},
+        () => actor.system.personalOperation?.kind === "tripodReload" && actor.system.personalOperation.at === at && actor.system.lastFired === key, `reloading ${weapon.name}`);
+      await holdOperation(before, operation, state);
+      return `${actor.name}: reloading ${weapon.name} from ${magazine.name}; completes in ${reloadPhases} phases.`;
+    }
   }
   // A launcher's grenades move in firing order, and the magazine is worth what is left in it.
   const launcher = tripodLauncherItem(weapon) ? planTripodLauncherReload(weapon.system, magazine.system) : null, worth = launcher ? tripodLauncherMagazineLoad(launcher.magazine) : null;
@@ -240,12 +256,45 @@ export async function reloadTripod(actor, payload, state, user, deps) {
   return `${actor.name}: loaded ${transfer} round${transfer === 1 ? "" : "s"} into ${weapon.name} from ${magazine.name}${state.active ? "; firing action used" : ""}.`;
 }
 
+export async function finishTripodReload(actor, operation, state, {tokenPose} = {}) {
+  const unsaved = await tryPerson(actor, {"system.personalOperation": replace({})}, () => !actor.system.personalOperation?.encounter);
+  if (unsaved) return {pending: `${actor.name}: the end of reloading the tripod ${unsaved}; it stays pending and is tried again at the next phase end.`};
+  try {
+    if (!controlsAvailable(actor.system, {ruleset: activeRuleset(state)})) throw new Error("the character cannot act");
+    const weapon = actor.items.get(operation.weapon), magazine = actor.items.get(operation.magazine);
+    if (!tripodItem(weapon) || weapon.system.durability.value <= 0) throw new Error("the tripod weapon is no longer operational");
+    if (!tripodMagazineItem(magazine) || magazine.system.durability.value <= 0) throw new Error("the tripod magazine is no longer available");
+    const {index, data} = selectedMember(weapon, {member: operation.member ?? 0});
+    if (!tripodMagazineMatches(data.personalProfile, magazine.system.personalProfile)) throw new Error("the external magazine no longer matches this tripod weapon");
+    if (data.wearMode !== "laidDown") throw new Error("the tripod weapon is no longer deployed");
+    if (state?.active && tokenPose) {
+      const counter = encounterCounters(actor, state)[0];
+      if (!counter) throw new Error("the character has no encounter counter on the scene");
+      const shape = tokenPose(counter), pose = {scene: counter.parent.id, level: levelOf(counter), ...climbPose(counter), x: shape.pose.x, y: shape.pose.y, scale: shape.scale};
+      checkReach(weapon, pose, "tripod weapon");
+      if (magazine.system.wearMode === "laidDown") checkReach(magazine, pose, "tripod magazine");
+    }
+    const missing = data.ammunition.max - data.ammunition.value;
+    if (missing <= 0 || (magazine.system.ammunition?.value ?? 0) <= 0) throw new Error("no rounds could be transferred");
+    const launcher = tripodLauncherItem(weapon) ? planTripodLauncherReload(weapon.system, magazine.system) : null, worth = launcher ? tripodLauncherMagazineLoad(launcher.magazine) : null;
+    const transfer = Math.min(missing, magazine.system.ammunition.value), loaded = data.ammunition.value + transfer, left = magazine.system.ammunition.value - transfer;
+    const update = index ? {"system.tripodLinked": weapon.system.tripodLinked.map((entry, i) => i === index - 1 ? {...entry, rounds: loaded} : {...entry})} : {"system.ammunition.value": loaded};
+    const spentTwgmReload = tripodWireMissileReloadItem(magazine) && left === 0;
+    await savePerson(actor, {items: [itemPatch(weapon, {...update, ...(launcher ? {"system.grenadeRounds": launcher.weapon} : {})}), itemPatch(magazine, {"system.ammunition.value": left, ...(spentTwgmReload ? {"system.ge": 0} : {}), ...(launcher ? {"system.grenadeRounds": launcher.magazine, "system.cost": worth.cost, "system.weight": worth.weight} : {})})]},
+      () => selectedMember(weapon, {member: index}).data.ammunition.value === loaded && magazine.system.ammunition.value === left && (!spentTwgmReload || magazine.system.ge === 0) && (!launcher || JSON.stringify([weapon.system.grenadeRounds, magazine.system.grenadeRounds, magazine.system.cost, magazine.system.weight]) === JSON.stringify([launcher.weapon, launcher.magazine, worth.cost, worth.weight])), `completing the reload of ${weapon.name}`);
+    return `${actor.name}: loaded ${transfer} round${transfer === 1 ? "" : "s"} into ${weapon.name} from ${magazine.name}.`;
+  } catch (error) {
+    return `${actor.name}: tripod reload cancelled; ${error.message}.`;
+  }
+}
+
 export async function fireTripod(actor, payload, state, user, {structuralDeps, tokenFor, tokenPose, assertMovementComplete, roadZones, localState, roll, saveEncounter, burstHits, encounter = () => state, layFlameSmoke, occupants}) {
   if (actor?.type !== "driver" || !actor.testUserPermission(user, "OWNER")) {
     throw new Error("Own this character to fire a tripod weapon.");
   }
   if (!state.active || payload.phase !== `${state.id}:${state.turn}:${state.phase}`) throw new Error("Use the current encounter phase.");
-  if (!controlsAvailable(actor.system)) throw new Error("This character cannot act.");
+  const ruleset = activeRuleset(state);
+  if (!controlsAvailable(actor.system, {ruleset})) throw new Error("This character cannot act.");
   if (actor.system.personalOperation?.encounter) throw new Error("Finish the pending personal equipment action before firing.");
   const ped = actor.system.pedestrian ?? {};
   if (actor.system.boarding?.encounter || ped.standingUntil > phaseStamp(state) || resting(ped)) {
@@ -481,9 +530,9 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
       const speed = carrier ? Math.abs(carrier.system.speed) : pedestrianSpeed(actor.system);
       const targetSpeed = object ? 0 : person ? pedestrianSpeed(target.actor.system) : Math.abs(target.actor.system.speed);
       const firerArc = facing(second, first, targetDims);
-      const relative = object ? 0 : counterTargetSpeed(sourceShape, tokenPose(target), speed, targetSpeed);
+      const ruleset = activeRuleset(state);
+      const relative = object ? 0 : counterTargetSpeed(sourceShape, tokenPose(target), speed, targetSpeed, {ruleset});
       if ((local.specialAimBlocked && speed) || local.firePenalty === null) throw new Error("The vehicle's current movement prevents aimed fire.");
-      const cloudMeasures = cloudSteps(crossedCloud);
       const sustained = aimed && !carried && data.lastFired === `${state.id}:${state.turn - 1}` && data.lastTarget === (object??target).uuid ? data.sustained ?? 0 : 0;
       const vision = personalVision(actor, {night: state.nightCombat, irBlocked: hotSmokeBlocksIr(hotCrossed)});
       // Classic p. 59: a tracked target takes no darkness penalty; a tripod gunner
@@ -501,9 +550,10 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
         sustained,
         sustainedMax: sustainedLimit(data),
         target: person ? "pedestrian" : part,
-        size: object || person || roofTarget ? 0 : targetSizeModifier({body: target.actor.system.design.body, firerArc, side, targetType: part}),
-        visibility: sightPenalty(actor.system, lit.blinded) + lit.night + vision.paint - cloudMeasures,
-        other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!object && !person && !roofPerson(part) && part !== "pintle" && part !== "turret" ? (long ? long.modifier : inArc(second, first, side, targetDims) ? 0 : -2) : 0) + (projectedSpikes ? -4 : 0)
+        size: object || person || roofTarget ? 0 : targetSizeModifier({body: target.actor.system.design.body, firerArc, side, targetType: part, ruleset}),
+        visibility: sightPenalty(actor.system, lit.blinded, {ruleset}) + lit.night + vision.paint + cloudLinePenalty({...first, ...muzzle, z: lowestPoint(source) + firingHeight({pedestrian: !carrier, vehicle: carrier})}, {...second, ...impact, z: object ? lowestPoint(source) : lowestPoint(target) + targetHeight({pedestrian: person, part, vehicle: target.actor})}, clouds, {ruleset}),
+        other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!object && !person && !roofPerson(part) && part !== "pintle" && part !== "turret" ? (long ? long.modifier : inArc(second, first, side, targetDims) ? 0 : -2) : 0) + (projectedSpikes ? -4 : 0),
+        ruleset
       });
       // Compendium p. 40: subtract half of target's Acrobatics skill (round down) when fired on.
       const acroMod = compendiumOn && !object && person && target?.actor && conscious(target.actor.system) ? acrobaticsDefenseModifier(characterSkill(target.actor.system, "acrobatics")) : 0;
