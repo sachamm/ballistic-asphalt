@@ -649,6 +649,9 @@ export const VEHICLE_ENTRIES=[
   }},
   {publication:"deluxe-1985",page:44,rows:{
     deluxeTankGun:[10000,1200,10,10,7,"6d6",10,100,20]
+  }},
+  {publication:"deluxe-1985",page:52,rows:{
+    deluxeBomb:[100,100,1,2,9,"2d6",1,0,0]
   }}
 ];
 

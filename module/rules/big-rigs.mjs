@@ -6,6 +6,10 @@ import {choice,die,finite,nonnegative} from "./validation.mjs";
 import {metalFactors} from "./metal-finish.mjs";
 import {BASE_FACINGS,LONG_FACINGS} from "./armor-locations.mjs";
 import {controlTarget} from "./handling.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset,phasesPerTurn} from "./ruleset.mjs";
+
+const DELUXE_TRUCK_TIRE_KEYS=Object.freeze(["standard","reinforced","resistant","solid"]);
+const DELUXE_SEMI_KEYS=Object.freeze(["semiFlatbed","semiVan","semiReefer","semiTanker","semiDumper"]);
 
 export const RIGS_OFFERED=true;
 export const BIG_RIG_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:62});
@@ -70,10 +74,12 @@ export const KINGPIN_NAMES=Object.freeze({
 });
 export const WHEEL_RAMPS=Object.freeze({cost:300,weight:200,spaces:0});
 export const ASSAULT_RAMP=Object.freeze({cost:1000,weight:100,spaces:1,closePhases:5});
+export const assaultRampClosePhases=(ruleset=CLASSIC_RULESET)=>phasesPerTurn(ruleset);
 export const EMERGENCY_PLATE=Object.freeze({cost:1500,weight:800,spaces:2,dp:8,looseHC:-6,looseDecel:30,targetMod:-5,retractSeconds:10});
 export const WINDJAMMER=Object.freeze({cost:500,weight:70,spaces:0});
 export const WINDJAMMER_ARMOR=Object.freeze({cost:18,weight:9,maxPoints:10});
 export const WINDJAMMER_RETRACT=Object.freeze({cost:200,weight:30,spaces:1,phases:5});
+export const windjammerRetractPhases=(ruleset=CLASSIC_RULESET)=>phasesPerTurn(ruleset);
 export const WINDJAMMER_MILEAGE=Object.freeze([[40,7],[55,8],[60,10],[70,12],[80,14],[90,16],[100,18],[110,20]]);
 export const ULTRA_SLOW_SPEED=2.5;
 export const ULTRA_SLOW_MODES=Object.freeze(["straight","forwardPivot","inPlacePivot"]);
@@ -112,10 +118,11 @@ export const semiTurretCapacity=body=>!isSemiTrailer(body)||isSemiFlatbed(body)|
 export const semiMaxTurrets=body=>semiTurretCapacity(body)>0?2:0;
 const sumPoints=(armor,places,name)=>places.reduce((sum,face)=>sum+finite(armor?.[face]??0,name,{min:0,integer:true}),0);
 
-export function fifthWheelGuardConstruction({body="",fifthWheelGuard=0}={},{factors=[1,1]}={}) {
+export function fifthWheelGuardConstruction({body="",fifthWheelGuard=0}={},{factors=[1,1],ruleset=CLASSIC_RULESET}={}) {
   const errors=[];
   finite(fifthWheelGuard,"Fifth wheel guard armor",{min:0,integer:true});
   if(fifthWheelGuard===0)return {cost:0,weight:0,points:0,errors};
+  if(isDeluxeRuleset(ruleset))return {cost:0,weight:0,points:0,errors:["Fifth-wheel guard armor is not available in Original (Deluxe 1985)."]};
   if(!isTractorBody(body)){errors.push("A fifth wheel guard can only be mounted on a tractor.");return {cost:0,weight:0,points:0,errors};}
   const weight=Math.round(fifthWheelGuard*FIFTH_WHEEL_GUARD.weight*factors[1]*100)/100;
   const cost=Math.round(fifthWheelGuard*FIFTH_WHEEL_GUARD.cost*factors[0]*100)/100;
@@ -171,16 +178,20 @@ export function vehicleCargoSpaces({body="",spaces,sidecar=false,sidecarSpaces=0
   if(body.startsWith("trike"))return spaces+6;
   return spaces+10;
 }
-export function emergencyPlateConstruction({body="",trailerFrontWheels=0,emergencyPlate=false}={}) {
+export function emergencyPlateConstruction({body="",trailerFrontWheels=0,emergencyPlate=false}={},{ruleset=CLASSIC_RULESET}={}) {
   if(!emergencyPlate)return {cost:0,weight:0,spaces:0,dp:0,errors:[]};
+  if(isDeluxeRuleset(ruleset))return {cost:0,weight:0,spaces:0,dp:0,errors:["Semi-trailer emergency plates are not available in Original (Deluxe 1985)."]};
   if(!isSemiTrailer(body)||Number(trailerFrontWheels??0)>0) {
     return {cost:0,weight:0,spaces:0,dp:0,errors:["A semi-trailer emergency plate can only be mounted on a semi-trailer (without front wheels)."]};
   }
   return {cost:EMERGENCY_PLATE.cost,weight:EMERGENCY_PLATE.weight,spaces:EMERGENCY_PLATE.spaces,dp:EMERGENCY_PLATE.dp,errors:[]};
 }
-export function windjammerConstruction({body="",windjammer=false,windjammerArmor=0,windjammerRetract=false,hasSpoiler=false}={},{factors=[1,1]}={}) {
+export function windjammerConstruction({body="",windjammer=false,windjammerArmor=0,windjammerRetract=false,hasSpoiler=false}={},{factors=[1,1],ruleset=CLASSIC_RULESET}={}) {
   const errors=[];
   finite(windjammerArmor,"Windjammer armor",{min:0,integer:true});
+  if(isDeluxeRuleset(ruleset)&&(windjammer||windjammerArmor>0||windjammerRetract)) {
+    return {cost:0,weight:0,spaces:0,armorCost:0,armorWeight:0,errors:["Windjammers are not available in Original (Deluxe 1985)."]};
+  }
   if(!windjammer) {
     if(windjammerArmor>0)errors.push("Windjammer armor requires a windjammer.");
     if(windjammerRetract)errors.push("A windjammer retract mechanism requires a windjammer.");
@@ -256,8 +267,18 @@ export function semiTankerLocationMeetsMinimum(plastic=0,metal=0) {
   return p>=SEMI_TANKER_MIN_PLASTIC||m>=SEMI_TANKER_MIN_METAL||(p+m*5)>=SEMI_TANKER_MIN_PLASTIC;
 }
 const kept=(offered,current)=>current===undefined||current===""||offered.includes(current)?[...offered]:[...offered,current];
-export function tractorDesignerChoices(design={}) {
+export function tractorDesignerChoices(design={},{ruleset=CLASSIC_RULESET}={}) {
   if(!isTractorBody(design.body))throw new RangeError(`Not a tractor body: ${design.body}`);
+  if(isDeluxeRuleset(ruleset)) {
+    return {
+      chassis:kept(TRACTOR_CHASSIS,design.chassis),
+      suspension:kept(["heavy"],design.suspension),
+      plant:kept(TRACTOR_PLANTS,design.plant),
+      tire:kept(DELUXE_TRUCK_TIRE_KEYS,design.tire),
+      flag:name=>Boolean(design[name]),
+      wheels:TRACTOR_WHEELS
+    };
+  }
   return {
     chassis:kept(TRACTOR_CHASSIS,design.chassis),
     suspension:kept(["heavy"],design.suspension),
@@ -266,9 +287,22 @@ export function tractorDesignerChoices(design={}) {
     wheels:TRACTOR_WHEELS
   };
 }
-export function semiTrailerDesignerChoices(design={}) {
+export function semiTrailerDesignerChoices(design={},{ruleset=CLASSIC_RULESET}={}) {
   if(!isSemiTrailer(design.body))throw new RangeError(`Not a 40-foot trailer body: ${design.body}`);
   const front=Number(design.trailerFrontWheels??0);
+  if(isDeluxeRuleset(ruleset)) {
+    if(!DELUXE_SEMI_KEYS.includes(design.body))throw new RangeError(`Not a Deluxe 40-foot trailer body: ${design.body}`);
+    const deluxeFlagAllowed=name=>name==="bedBox"?design.body==="semiFlatbed":name==="wheelRamps"?(design.body==="semiFlatbed"||isSemiVanLike(design.body)):name==="assaultRamp"?isSemiVanLike(design.body):false;
+    return {
+      chassis:kept(["standard"],design.chassis),
+      suspension:kept(["heavy"],design.suspension),
+      kingpin:kept(Object.keys(KINGPINS),design.kingpin||"standard"),
+      frontWheels:kept(FULL_TRAILER_FRONT_OPTIONS,front),
+      tire:kept(DELUXE_TRUCK_TIRE_KEYS,design.tire),
+      flag:name=>deluxeFlagAllowed(name)||Boolean(design[name]),
+      wheels:semiTrailerWheels(front)
+    };
+  }
   const flagAllowed=name=>{
     if(name==="bedBox")return isSemiFlatbed(design.body);
     if(name==="wheelRamps")return isSemiFlatbed(design.body)||isSemiVanLike(design.body);
@@ -285,8 +319,9 @@ export function semiTrailerDesignerChoices(design={}) {
     wheels:semiTrailerWheels(front)
   };
 }
-export function semiTrailerErrors({body,chassis,suspension,tire,radial,offroad,slick,snowTire,tireFireproof,platinumCatalysts,superconductors,extraCells,highOutputCells,sidecar,reversed,trailerConversion,hitch,hitchRelease,hitchArmor,armor={},metal={},bedBox=false,items=[],fitted=[],totalWeaponSpaces=0,tankerOk=semiTankerLocationMeetsMinimum,droppedKinds=[]}) {
+export function semiTrailerErrors({body,chassis,suspension,tire,radial,offroad,slick,snowTire,tireFireproof,platinumCatalysts,superconductors,extraCells,highOutputCells,sidecar,reversed,trailerConversion,hitch,hitchRelease,hitchArmor,armor={},metal={},bedBox=false,items=[],fitted=[],totalWeaponSpaces=0,tankerOk=semiTankerLocationMeetsMinimum,droppedKinds=[],ruleset=CLASSIC_RULESET}) {
   const errors=[];
+  if(isDeluxeRuleset(ruleset)&&!DELUXE_SEMI_KEYS.includes(body))errors.push(`40-foot trailer body "${body}" is not available in Original (Deluxe 1985).`);
   if(radial||offroad||slick||snowTire)errors.push("Truck tires are not made as radial, off-road, racing or snow tires.");
   if(tire==="plasticCore"&&tireFireproof)errors.push("A plastic-core truck tire cannot be fireproofed.");
   if(chassis!=="standard")errors.push("A 40-foot trailer has no chassis upgrade; leave chassis at standard.");
