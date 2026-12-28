@@ -13,7 +13,7 @@ import {fireLinkBlocker} from "../module/rules/link-readiness.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {wheelPositions} from "../module/rules/vehicles.mjs";
 import {buildBrochureJournalData, buildVehicleActorData, importSampleVehicle} from "../module/services/sample-library.mjs";
-import {verifyDeluxeVehicle} from "./support/deluxe-1985-verifier.mjs";
+import {verifyDeluxeVehicle, deluxeLightAcceleration, DELUXE_CAR_PLANTS, DELUXE_CYCLE_PLANTS} from "./support/deluxe-1985-verifier.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const MFR_NAME = Object.fromEntries(Object.values(DELUXE_MANUFACTURERS).map(m => [m.key, m.name]));
@@ -178,6 +178,48 @@ test("all 24 light vehicles pass verifyDeluxeVehicle, core construction parity, 
   }
 });
 
+test("light vehicle brochures respect the loaded acceleration and propulsion limits", () => {
+  for (const [key, allowance, acceleration] of [
+    ["v-sub-commuter-d5", 85, 5],
+    ["v-lux-escort-d30", 1270, 5],
+    ["v-wgn-utility-d15", 2635, 5],
+    ["v-pkp-farm-d15", 1473, 5],
+    ["v-cmp-courier-d5", 4, 10],
+    ["v-mid-commuter-d10", 5, 10],
+    ["v-cyc-heavy-d15", 3, 10]
+  ]) {
+    const vehicle = DELUXE_LIGHT_VEHICLE_BY_KEY[key];
+    const plant = vehicle.design.plant;
+    const power = (DELUXE_CAR_PLANTS[plant] ?? DELUXE_CYCLE_PLANTS[plant])[4];
+    const stats = verifyDeluxeVehicle(vehicle);
+    const weight = stats.weight + allowance;
+    assert.equal(deluxeLightAcceleration(power, weight), acceleration, key);
+    assert.equal(deluxeLightAcceleration(power, weight + 1), acceleration - 5, key);
+    const html = buildBrochureJournalData(vehicle, { stats }).pages[0].text.content;
+    assert(html.includes(allowance.toLocaleString("en-US") + " lb"), key);
+  }
+  const commuter = DELUXE_LIGHT_VEHICLE_BY_KEY["v-sub-commuter-d5"];
+  const overloaded = verifyDeluxeVehicle({ ...commuter, items: [...commuter.items, { preset: "gun", mount: "front" }] });
+  assert.equal(overloaded.acceleration, 0);
+  assert(overloaded.errors.some(error => error.includes("underpowered")));
+});
+
+test("sidecar brochures compare each frame against its own weight limit", () => {
+  for (const [key, cycle, sidecar] of [
+    ["v-cyc-sidecar-d10", "1,095 / 1,100", "250 / 400"],
+    ["v-cyc-heavy-d15", "1,263 / 1,300", "734 / 750"]
+  ]) {
+    const vehicle = DELUXE_LIGHT_VEHICLE_BY_KEY[key];
+    const stats = verifyDeluxeVehicle(vehicle);
+    const html = buildBrochureJournalData(vehicle, { stats }).pages[0].text.content;
+    assert(html.includes("Motorcycle:</strong> " + cycle + " lb"));
+    assert(html.includes("Sidecar:</strong> " + sidecar + " lb"));
+    const { weight, maxLoad } = stats;
+    const fallback = buildBrochureJournalData(vehicle, { stats: { weight, maxLoad } }).pages[0].text.content;
+    assert(fallback.includes("Combined weight:</strong> " + weight.toLocaleString("en-US") + " lb"));
+  }
+});
+
 test("Dusthound has tool storage and the Wedge is the only light design with a legal linked salvo", () => {
   const recon = verifyDeluxeVehicle(DELUXE_LIGHT_VEHICLE_BY_KEY["v-mid-recon-d25"]);
   assert.equal(recon.spaces - recon.usedSpaces, 1);
@@ -321,6 +363,12 @@ test("all 24 light vehicles round-trip through buildVehicleActorData, buildBroch
           assert.equal(bonus("pilot"), spec.preset === "aimComputer" ? 1 : 2, vehicle.key);
           assert.equal(bonus("second"), 0, vehicle.key);
         }
+      }
+      if (vehicle.key === "v-trk-rev-d15") {
+        const link = res.actor.embedded.find(item => item.system.kind === "weaponLink");
+        assert.deepEqual(link.system.linkMembers ?? [], []);
+        assert.match(res.actor.system.notes, /After import, the GM must assign/);
+        assert.match(res.journal.pages[0].text.content, /After import, the GM must add/);
       }
       assert.equal(res.actor.img, vehicle.image, `${vehicle.key} artwork not restored`);
       assert.equal(res.actor.system.sidecar.attached, Boolean(vehicle.design.sidecar), `${vehicle.key} sidecar attached flag`);

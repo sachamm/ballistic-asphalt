@@ -91,12 +91,12 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "headline": "Honest Daily Steel for Unpredictable Streets",
       "tagline": "Small footprint, honest armor, zero commuter drama.",
       "modelYear": "2034",
-      "brochureCopy": "Built in Redstone Basin for drivers who just want groceries, spare parts, and themselves home in one piece, the Mesa Pocket 4 keeps operating costs low without cutting corners on survival. Its heavy subcompact chassis and improved suspension soak up rough pavement while leaving a full open interior space and over two hundred pounds of spare payload for daily hauling.\n\nWhen trouble pulls up behind you, the Pocket 4 does not pick a fight—it breaks contact. Seventy points of molded plastic armor, four puncture-resistant tires, rear wheelguards, and a ten-shot rear smokescreen turn a routine commute into a dependable round trip.",
+      "brochureCopy": "Built in Redstone Basin for drivers who just want groceries, spare parts, and themselves home in one piece, the Mesa Pocket 4 keeps operating costs low without cutting corners on survival. Its heavy subcompact chassis and improved suspension soak up rough pavement while leaving a full open interior space and 85 lb of usable payload for daily hauling.\n\nWhen trouble pulls up behind you, the Pocket 4 does not pick a fight—it breaks contact. Seventy points of molded plastic armor, four puncture-resistant tires, rear wheelguards, and a ten-shot rear smokescreen turn a routine commute into a dependable round trip.",
       "highlights": [
         "70 points of plastic armor (18F / 14R / 13L / 13Rt / 5T / 7U) plus 5-point plastic rear wheelguards",
         "Rear 10-shot smokescreen for clean disengagements without sacrificing forward cabin visibility",
         "Heavy chassis, improved suspension (HC 2), and 4 puncture-resistant tires rated to 80 mph",
-        "1 open interior space and 215 lb of spare payload capacity for groceries, luggage, or shop parts"
+        "1 open interior space and 85 lb of usable payload for groceries, luggage, or shop parts"
       ]
     }
   },
@@ -182,7 +182,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
     "manufacturer": "mesa",
     "ruleset": "deluxe-1985",
     "image": "systems/ballistic-asphalt/assets/samples/deluxe/vehicles/v-cmp-courier-d5.jpg",
-    "roleSummary": "Nimble Division 5 armored parcel compact with 10 mph/turn acceleration, front micro-missiles, rear smoke, and open trunk capacity.",
+    "roleSummary": "Nimble Division 5 armored parcel compact with 10 mph/turn unloaded acceleration, front micro-missiles, rear smoke, and open trunk capacity.",
     "crew": 1,
     "gunners": 0,
     "passengers": 0,
@@ -217,9 +217,9 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "headline": "Fast Routes, Intact Parcels, Room to Spare",
       "tagline": "Quick on the throttle, roomy in the hatch.",
       "modelYear": "2034",
-      "brochureCopy": "Built by Mesa Fabrication for district couriers and field technicians, the City Post pairs a medium electric plant with a lean curb weight that holds 10 mph/turn acceleration up to 90 mph. Two open interior spaces and 904 lb of spare load leave ample room for bonded parcels or a mechanic tool kit.\n\nWhen suburban corridors turn hostile, the City Post makes its own exit. Forty-one points of plastic armor, puncture-resistant tires, a ten-shot front micro-missile launcher, and a rear smokescreen deter ambushers and clear the lane.",
+      "brochureCopy": "Built by Mesa Fabrication for district couriers and field technicians, the City Post reaches 90 mph on a medium electric plant. Acceleration is 10 mph/turn empty and 5 mph/turn once parcels weigh more than 4 lb. Two open interior spaces and 904 lb of spare load leave ample room for bonded parcels or a mechanic tool kit.\n\nWhen suburban corridors turn hostile, the City Post makes its own exit. Forty-one points of plastic armor, puncture-resistant tires, a ten-shot front micro-missile launcher, and a rear smokescreen deter ambushers and clear the lane.",
       "highlights": [
-        "Medium electric plant achieving 90 mph top speed and nimble 10 mph/turn acceleration",
+        "Medium electric plant achieving 90 mph top speed and 10 mph/turn unloaded acceleration",
         "2 open interior spaces and 904 lb of spare load margin for parcels or a stowed mechanic tool kit",
         "Forward 10-shot micro-missile launcher paired with a 10-shot rear smokescreen",
         "41 points of plastic armor (11F / 8R / 8L / 8Rt / 3T / 3U), improved suspension (HC 2), and 4 PR tires"
@@ -297,7 +297,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "highlights": [
         "Forward rotary machine gun (20 rounds) backed by a targeting computer (+1 to hit)",
         "131 points of plastic armor (35F / 24R / 26L / 26Rt / 10T / 10U) plus 8-point rear wheelguards",
-        "Large electric plant and heavy suspension delivering 100 mph top speed, 10 mph/turn accel, and HC 3",
+        "Large electric plant and heavy suspension delivering 100 mph, 10 mph/turn unloaded and HC 3",
         "Onboard fire extinguisher and 4 puncture-resistant tires packaged cleanly under the $10,000 cap"
       ]
     }
@@ -452,7 +452,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "headline": "Quiet Miles Between Sanctioned Towns",
       "tagline": "Steady highway poise with room for the long trip.",
       "modelYear": "2034",
-      "brochureCopy": "For inter-city commuters and circuit regulars traveling between meets, the Foundry Ridgeway-4 delivers calm highway manners without feeling stripped down. Its heavy-chassis midsize frame and large electric plant cruise at 100 mph with 10 mph/turn acceleration and Handling Class 3, leaving three open interior spaces and 1,285 lb of spare payload for passengers, luggage, or a tool kit.\n\nPractical defense comes standard: 84 points of plastic armor, puncture-resistant tires, six-point rear wheelguards, a front machine gun, rear smoke, and a fire extinguisher.",
+      "brochureCopy": "For inter-city commuters and circuit regulars traveling between meets, the Foundry Ridgeway-4 delivers calm highway manners without feeling stripped down. Its heavy-chassis midsize frame and large electric plant deliver 100 mph and Handling Class 3. Three interior spaces take up to 1,285 lb. Acceleration is 10 mph/turn unloaded and 5 mph/turn with a passenger or more than 5 lb of luggage.\n\nPractical defense comes standard: 84 points of plastic armor, puncture-resistant tires, six-point rear wheelguards, a front machine gun, rear smoke, and a fire extinguisher.",
       "highlights": [
         "3 open interior spaces and 1,285 lb of spare payload capacity for passengers, luggage, or stowed tools",
         "Large electric plant and heavy suspension delivering 100 mph top speed, 10 mph/turn accel, and HC 3",
@@ -536,7 +536,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "headline": "Main-Event Armament on a Razor-Sharp Line",
       "tagline": "Heavy punches delivered from every corner of the bowl.",
       "modelYear": "Series IV",
-      "brochureCopy": "Foundry Motor Works forged the Anvil GT for Division 15 main events where a single blown corner decides the purse. A super electric plant on a heavy chassis with heavy suspension delivers 100 mph top speed, 10 mph/turn acceleration, and Handling Class 3 for tight banked turns under fire.\n\nIts dual-arc battery leaves no safe flank: a front rotary machine gun shreds armor head-on while a two-space roof turret swings a ten-shot rocket launcher across 360 degrees, both backed by a targeting computer, 127 points of plastic armor, ten-point rear wheelguards, and a fire extinguisher.",
+      "brochureCopy": "Foundry Motor Works forged the Anvil GT for Division 15 main events where a single blown corner decides the purse. A super electric plant on a heavy chassis with heavy suspension delivers 100 mph top speed, 10 mph/turn acceleration, and Handling Class 3 for tight banked turns under fire.\n\nThe solo driver chooses one shot at a time. Rake the straight with the front rotary machine gun or swing the ten-shot rocket launcher through a full circle in its two-space turret. A targeting computer, 127 points of plastic armor, ten-point rear wheelguards and a fire extinguisher complete the build.",
       "highlights": [
         "Forward rotary machine gun (20 rounds) plus 2-space roof turret with 10-shot rocket launcher and targeting computer",
         "127 points of plastic armor (36F / 24R / 24L / 24Rt / 11T / 8U) plus 10-point plastic rear wheelguards",
@@ -958,7 +958,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "headline": "Diplomatic Authority in Every Arc",
       "tagline": "Armored poise designed to command the broadside.",
       "modelYear": "Mark II",
-      "brochureCopy": "Engineered by Meridian Coachbuilders for high-threat diplomatic details and Division 30 broadside duels, the Consulate anchors its extra-heavy luxury frame on heavy suspension and radial tires for Handling Class 3 poise with four 10-point wheel guards. A factory heavy hitch with quick release tows 12,000 lb support trailers or drops dead weight in an ambush.\n\nIts two-space roof turret houses a 3d6 laser paired with a high-resolution targeting computer for 360-degree precision, backed by a front machine gun, rear smoke and paint, improved extinguisher, one VIP seat, and 165 points of plastic armor.",
+      "brochureCopy": "Engineered by Meridian Coachbuilders for high-threat diplomatic details and Division 30 broadside duels, the Consulate anchors its extra-heavy luxury frame on heavy suspension and radial tires for Handling Class 3 poise with four 10-point wheel guards. The quick-release hitch is rated for 12,000 lb. At the listed weight the plant can pull a 1,270 lb trailer. Every pound of extra cargo cuts that allowance by a pound.\n\nIts two-space roof turret houses a 3d6 laser paired with a high-resolution targeting computer for 360-degree precision, backed by a front machine gun, rear smoke and paint, improved extinguisher, one VIP seat, and 165 points of plastic armor.",
       "highlights": [
         "Two-space roof turret with 3d6 laser, front machine gun, rear smoke and paint, and high-res targeting computer",
         "165 points of plastic armor (44 F / 34 R / 33 L / 33 Rt / 11 T / 10 U) plus four 10-pt wheel guards",
@@ -1044,7 +1044,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "headline": "Haul the Load, Hold the Highway",
       "tagline": "Steel Valley's armored workhorse for cargo and tow.",
       "modelYear": "2034",
-      "brochureCopy": "Stamped at Foundry Motor Works for regional parcel runners and working families, the Homestead combines an extra-heavy wagon chassis, heavy suspension, and puncture-proof solid tires with a 100 mph electric drive. Six unobstructed rear cargo spaces, a 1,435 lb spare load margin, and a 6,000 lb standard trailer hitch haul tool kits, crates, and flatbed loads without breaking stride.\n\nA front machine gun with an extra magazine and targeting computer answers roadblocks, while rear oil and smoke dispensers, 100 points of plastic armor, rear 10-point wheel guards, and a fire extinguisher protect both cab and cargo.",
+      "brochureCopy": "Stamped at Foundry Motor Works for regional parcel runners and working families, the Homestead combines an extra-heavy wagon chassis, heavy suspension, and puncture-proof solid tires with a 100 mph electric drive. Pack up to 1,435 lb into six free cargo spaces. The standard hitch is rated for 6,000 lb, but the plant allows 2,635 lb of trailer weight before cargo. Subtract the cargo weight from that allowance.\n\nA front machine gun with an extra magazine and targeting computer answers roadblocks, while rear oil and smoke dispensers, 100 points of plastic armor, rear 10-point wheel guards, and a fire extinguisher protect both cab and cargo.",
       "highlights": [
         "Front machine gun with extra magazine and targeting computer, plus rear oil jet and smokescreen",
         "Six open cargo spaces, 1,435 lb spare payload margin, one passenger seat, and 6,000 lb standard hitch",
@@ -1099,12 +1099,12 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
     ],
     "marketing": {
       "headline": "Six Wheels of Redstone Grit",
-      "tagline": "Six-wheel tandem grit built for real ranch tonnage.",
+      "tagline": "Six wheels for the last mile to the barn.",
       "modelYear": "2034",
-      "brochureCopy": "Built by Mesa Fabrication for back-country grain hauls and washboard ranch tracks, the Workhand 6 rides on an extra-heavy six-wheel chassis, full off-road suspension, and six puncture-proof solid off-road tires. Every one of its 11 open bed spaces stays clear for freight and a bolted steel toolbox, backed by 3,273 lb of spare payload and a 12,000 lb heavy hitch.\n\nA welded front brushcutter parts scrub and fence-line debris, while a forward micro-missile launcher deters highway hijackers before they close. Fifty-two points of plastic armor, a cab fire extinguisher, and a 100 mph drive keep every harvest moving.",
+      "brochureCopy": "Built by Mesa Fabrication for back-country grain hauls and washboard ranch tracks, the Workhand 6 rides on an extra-heavy six-wheel chassis, full off-road suspension, and six puncture-proof solid off-road tires. Load the 11 open bed spaces or hook up a trailer. The heavy hitch is rated for 12,000 lb, but cargo and trailer together can weigh up to 1,473 lb. Handling drops from HC 2 to HC 1 above 5,500 lb on the truck itself.\n\nA welded front brushcutter parts scrub and fence-line debris, while a forward micro-missile launcher deters highway hijackers before they close. Fifty-two points of plastic armor, a cab fire extinguisher, and a 100 mph drive keep every harvest moving.",
       "highlights": [
         "Extra-heavy 6-wheel pickup chassis with off-road suspension (HC 2) and six solid off-road tires",
-        "11 unobstructed open-bed cargo spaces, 3,273 lb spare payload margin, and 12,000 lb heavy hitch",
+        "11 unobstructed open-bed cargo spaces, 1,473 lb shared cargo and trailer allowance, 12,000 lb-rated hitch",
         "Front micro-missile launcher, welded front brushcutter, and onboard cab fire extinguisher",
         "52 points of plastic armor (16 F / 10 R / 9 L / 9 Rt / 4 T / 4 U) and 100 mph top speed"
       ]
@@ -1243,9 +1243,9 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "headline": "Beat the Clock, Ditch the Tail",
       "tagline": "Built for tight alleys, hard deadlines, and clean getaways.",
       "modelYear": "2034",
-      "brochureCopy": "Built at Iron Ridge for solo urban runners, the Dispatch 1 pairs Cairn's nimble light frame with a cycle-2 electric plant and heavy suspension. Radial tires push handling to class 3 so couriers can thread crowded cross-streets at up to 100 mph without losing composure.\n\nA factory light rear hitch with reusable quick-release coupling handles mini parcel trailers with ease, letting riders drop ballast and recover it later. When highway scavengers close in, 25 points of plastic armor and a rear paint spray buy the breathing room needed to finish the run.",
+      "brochureCopy": "Built at Iron Ridge for solo urban runners, the Dispatch 1 pairs Cairn's nimble light frame with a cycle-2 electric plant and heavy suspension. Radial tires push handling to class 3 so couriers can thread crowded cross-streets at up to 100 mph without losing composure.\n\nWith no free interior space and just 5 lb to spare on the bike, parcels ride in a mini trailer. A reusable quick release lets riders drop the trailer and recover it later. When highway scavengers close in, 25 points of plastic armor and a rear paint spray buy the breathing room needed to finish the run.",
       "highlights": [
-        "Cycle-2 electric plant delivering 100 mph top speed and 10 mph/turn acceleration",
+        "Cycle-2 electric plant delivering 100 mph top speed and 10 mph/turn acceleration without a trailer",
         "Heavy suspension with puncture-resistant radial tires for crisp Handling Class 3 cornering",
         "Factory light rear trailer hitch with reusable quick-release coupling for mini parcel pods",
         "25 points of plastic armor (15 front, 10 rear) paired with a 25-shot rear paint spray"
@@ -1351,7 +1351,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "headline": "Where Pavement Ends, Iron Ridge Begins",
       "tagline": "High-clearance scouting built for washouts and switchbacks.",
       "modelYear": "Series IV",
-      "brochureCopy": "Tested on the shale grades above Iron Ridge, the Cairn Ridgeback turns dry washes and quarry trails into private expressways. Long-travel off-road suspension and 12-DP off-road solid tires shrug off jagged rock while maintaining Handling Class 2 and a 100 mph road sprint.\n\nA forward brushcutter and cycle blades clear scrub and discourage boarders, while on-board radar spots ambushers before the crest. When contact is unavoidable, a computer-aimed machine gun clears the line ahead and a rear tear-gas smokescreen seals the canyon behind.",
+      "brochureCopy": "Tested on the shale grades above Iron Ridge, the Cairn Ridgeback turns dry washes and quarry trails into private expressways. Long-travel off-road suspension and 12-DP off-road solid tires shrug off jagged rock while maintaining Handling Class 2 and a 100 mph road sprint.\n\nA forward brushcutter and cycle blades clear scrub and discourage boarders, while radar picks up exposed traffic in poor visibility. When contact is unavoidable, a computer-aimed machine gun clears the line ahead and a rear tear-gas smokescreen seals the canyon behind.",
       "highlights": [
         "Off-road suspension (HC 2) paired with puncture-proof 12-DP off-road solid cycle tires",
         "Forward machine gun with targeting computer plus rear 10-shot tear-gas smokescreen",
@@ -1487,7 +1487,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
         "Independent forward rocket launcher (10 shots) and right-sidecar light laser, plus targeting computer and radar",
         "Heavy cycle suspension and improved sidecar suspension on three 12-DP off-road solid tires (HC 3)",
         "47 total points of fireproof armor (23 cycle, 24 open-top heavy sidecar) plus rear spikes and cycle blades",
-        "Cycle-4 electric drive sustaining 100 mph top speed and 10 mph/turn acceleration with 2 spare sidecar spaces"
+        "Two free sidecar spaces hold just 16 lb in total. Add more than 3 lb to the rig and acceleration falls to 5 mph/turn."
       ]
     }
   },
@@ -1622,7 +1622,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
     "manufacturer": "cairn",
     "ruleset": "deluxe-1985",
     "image": "systems/ballistic-asphalt/assets/samples/deluxe/vehicles/v-trk-rev-d15.jpg",
-    "roleSummary": "Aggressive Division 15 reversed medium arena trike built for late-braking drifts, linked forward armament, and ramming wedges.",
+    "roleSummary": "Division 15 reversed arena trike. After import, the GM must assign the front rotary gun and micro-missile launcher to the weapon link.",
     "crew": 1,
     "gunners": 0,
     "passengers": 0,
@@ -1685,7 +1685,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "headline": "Two Wheels Forward, Full Throttle Into the Apex",
       "tagline": "Corner like a blade. Strike like forged iron.",
       "modelYear": "Mark II",
-      "brochureCopy": "Cairn's Iron Ridge racing shop flipped the three-wheeler to build the Wedge R: a reversed two-front, one-rear arena trike delivering Handling Class 3 stability on heavy suspension and three solid tires. Its wide forward track bites into late-braking drifts while a ten-point rear wheelguard shields the lone drive wheel.\n\nPick the rotary machine gun or micro-missile launcher for the high-resolution sight. In a linked salvo, only the selected weapon gets the aiming bonus. The other fires straight ahead, unaimed. At close quarters, a welded ramplate over twenty points of nose armor, full body blades, and a rear smokescreen let bold drivers control every Division 15 turn.",
+      "brochureCopy": "Cairn's Iron Ridge racing shop flipped the three-wheeler to build the Wedge R: a reversed two-front, one-rear arena trike delivering Handling Class 3 stability on heavy suspension and three solid tires. Its wide forward track bites into late-braking drifts while a ten-point rear wheelguard shields the lone drive wheel.\n\nAfter import, the GM must add the front rotary machine gun and micro-missile launcher to the weapon link. Select either weapon for the high-resolution targeting computer. In a linked salvo, only the selected weapon gets the aiming bonus. The other fires straight ahead, unaimed. At close quarters, a welded ramplate over twenty points of nose armor, full body blades, and a rear smokescreen let bold drivers control every Division 15 turn.",
       "highlights": [
         "Reversed 2-front / 1-rear medium trike with heavy suspension (HC 3), 3 solid tires, and 10-pt rear wheelguard",
         "Linked rotary machine gun (20 rounds) and micro-missile launcher (10 rounds), one aimed per salvo",
