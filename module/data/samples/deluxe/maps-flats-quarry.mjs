@@ -54,6 +54,21 @@ function basinHalf(end, transform) {
   ];
 }
 
+// Use the same footprint for collision damage and native sight screening.
+const basin = [...basinHalf("West", points => points), ...basinHalf("East", opposite)];
+function rockWalls(obstacle) {
+  const {points} = obstacle.shapes[0];
+  const walls = [];
+  for (let i = 0; i < points.length; i += 2) {
+    const next = (i + 2) % points.length;
+    walls.push({
+      c: [points[i], points[i + 1], points[next], points[next + 1]],
+      dir: 0, move: 20, sight: 20, light: 20, sound: 20, door: 0, ds: 0
+    });
+  }
+  return walls;
+}
+
 const flats = {
   ...offroad("m-off-alkali-flats", "Alkali Flats & Sinkholes", 5400, 3000),
   summary: "A timing loop lies between two ruptured brine pumps. Skim the cracked salt at full throttle or crowd the oncoming car into a seam.",
@@ -61,8 +76,8 @@ const flats = {
     {id: "sunrise", x: 400, y: 1300, rotation: 90},
     {id: "sunset", x: 5000, y: 1700, rotation: 270}
   ],
-  regions: [...basinHalf("West", points => points), ...basinHalf("East", opposite)],
-  walls: [],
+  regions: basin,
+  walls: basin.filter(r => r.flags["ballistic-asphalt"].terrain.kind === "fixedObstacle").flatMap(rockWalls),
   scenario: {
     brief: "The basin closes for good at sundown. Two crews want the last land speed record, and each has a gunner to make it stick. The recorder only accepts a reading if the car makes it back to the pits on the far shore.",
     objectives: [
@@ -72,8 +87,8 @@ const flats = {
     ],
     tacticalNotes: [
       "The three-foot seams cross the straight runs. Each is a D1 hazard at 45 mph or more and D3 from 25 to under 45 mph. Below 25 mph the car falls in. Slip around the inner tip to miss the seam, but expect opposing traffic there.",
-      "Treat the four wide depressions as unramped ditches. The dark basalt blocks are fixed obstacles. The shale fans and ruined pump fields are impassable rubble. Everything else is off-road, including the timing loop.",
-      "The GM records speeds and finishes, resolves ditch recoveries and marks destroyed rocks. Ignore stains, tire tracks, small salt cracks and lights. The timing gear supplies no cover."
+      "Treat the four wide depressions as unramped ditches. The dark basalt blocks are fixed obstacles that block sight. The shale fans and ruined pump fields are impassable rubble. Everything else is off-road, including the timing loop.",
+      "The GM records speeds and finishes, resolves ditch recoveries and marks destroyed rocks on the static artwork. When a rock is destroyed, check that its terrain tag is gone and delete its six native Walls. Ignore stains, tire tracks, small salt cracks and lights. The timing gear supplies no cover."
     ]
   }
 };

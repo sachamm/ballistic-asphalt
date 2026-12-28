@@ -18,7 +18,7 @@ function terrain(map) {
   const sources = map.regions.map((r, i) => ({...r, id: String(i), terrain: r.flags["ballistic-asphalt"].terrain}));
   const {regions, unsupported} = sceneTerrainRegions(sources, 100);
   assert.deepEqual(unsupported, []);
-  const edges = map.walls.map((w, i) => edgeFromWall({...w, id: String(i), flag: w.flags["ballistic-asphalt"].edge}, 100));
+  const edges = map.walls.map((w, i) => edgeFromWall({...w, id: String(i), flag: w.flags?.["ballistic-asphalt"]?.edge}, 100)).filter(Boolean);
   return {sources, regions, edges};
 }
 
@@ -49,6 +49,36 @@ function route(map, spawn, speed, moves) {
   const contacts = detectTerrainRegions(poses, size, regions);
   return {poses, turnEnds, pose, contacts, turn: 1 + Math.floor(stamp / 10)};
 }
+
+test("Flats basalt screens block shots across all four rocks but leave the timing lanes open", () => {
+  const {regions, edges} = terrain(flats);
+  assert.deepEqual(edges, []);
+  const rocks = regions.filter(r => r.kind === "fixedObstacle");
+  assert.equal(rocks.length, 4);
+  assert.equal(flats.walls.length, 24);
+  for (const rock of rocks) {
+    assert.equal(rock.points.length, 6);
+    for (const [i, a] of rock.points.entries()) {
+      const b = rock.points[(i + 1) % rock.points.length];
+      const segment = [a.x, a.y, b.x, b.y].map(n => Math.round(n * 100));
+      const wall = flats.walls.find(w => w.c.every((n, j) => n === segment[j]));
+      assert(wall && wall.sight === 20 && wall.move === 20 && wall.dir === 0, rock.name);
+    }
+  }
+  // Intersect horizontal shots with both sides of each closed sight screen.
+  function crossings(left, right, y) {
+    return flats.walls.filter(({c: [x1, y1, x2, y2], sight}) => {
+      if (!sight || (y1 > y) === (y2 > y)) return false;
+      const x = x1 + (x2 - x1) * (y - y1) / (y2 - y1);
+      return left < x && x < right;
+    }).length;
+  }
+  for (const [left, right, y] of [[1050, 1775, 2000], [1700, 2300, 950]]) {
+    assert.equal(crossings(left, right, y), 2);
+    assert.equal(crossings(5400 - right, 5400 - left, 3000 - y), 2);
+  }
+  for (const y of [1300, 1500, 1700]) assert.equal(crossings(300, 5100, y), 0);
+});
 
 const straight = n => Array.from({length: n}, () => ({kind: "straight"}));
 
