@@ -102,7 +102,7 @@ export const STOPS = [
       objectives: [
         "At turn end score a socket if your car center is in its white ring and the other center is outside that ring. Include the rim. Each radius is 170 pixels. From the upper left the outer sockets at (950, 2100) and (2650, 2100) pay one point each. The middle at (1800, 2100) pays two.",
         "You must score a different socket before scoring the same one again. Leaving it empty or sharing it does not reset this restriction. Both cars may score in the same turn.",
-        retire + " If both retire, skip scoring. Otherwise score together and finish when either reaches six or turn 18 ends. Compare points, then the number of distinct sockets each crew scored, then draw."
+        retire + " If both retire in the same phase, end play immediately without further scoring and use the comparison below. Otherwise score together and finish when either reaches six or turn 18 ends. Compare points, then the number of distinct sockets each crew scored, then draw."
       ],
       tacticalNotes: [
         "Aim for the middle for two points, or turn early into an outer lane behind the 35 DP battery racks to avoid the first shot. Cut across the center between the racks to change sockets. The dashed red circle shows the burst on a direct hit. The west transformer has 50 DP and the cold stores and bunkhouses have 12 DP walls. Water beyond the seawalls is out of play.",

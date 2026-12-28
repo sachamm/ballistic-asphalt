@@ -103,12 +103,24 @@ const mirror = (moves, sign) => Object.fromEntries(Object.entries(moves).map(([n
 
 test("Cinder Bloom permits matching or opposite gates from either start", () => {
   const map = maps["cm-off-cinder"];
-  for (const [i, spawn] of map.spawns.entries()) for (const premium of [true, false]) {
+  for (const [i, spawn] of map.spawns.entries()) for (const route of ["standard", "premium", "accelerated"]) {
+    const premium = route !== "standard";
     const moves = premium ? {9: 15, 10: 15, 26: -15, 27: -15}
       : {6: -15, 8: -15, 17: 15, 18: 15, 22: 15, 23: 15, 32: -15, 33: -15};
-    const speeds = premium ? repeat(13, 30) : [30, ...repeat(9, 40)];
+    const speeds = route === "accelerated" ? [30, 30, 30, 40, 50, 50, 40, 30, 40, 50]
+      : premium ? repeat(13, 30) : [30, ...repeat(9, 40)];
     const {path} = drive(map, spawn, speeds, mirror(moves, i ? -1 : 1));
-    const gates = [31.5, 12.5].map(y => crossing(path, "y", y));
+    const timing = speeds.flatMap((speed, turn) => movementSchedule(speed).flatMap((distance, phase) =>
+      Array(distance).fill({speed, turn: turn + 1, phase: phase + 1})));
+    const atLine = y => timing[path.findIndex(p => p.y <= y) - 1];
+    const gates = [31.5, 12.5].map(y => {
+      if (premium) assert(atLine(y).speed <= 30);
+      return crossing(path, "y", y);
+    });
+    if (route !== "premium") {
+      const {turn, phase} = atLine(4);
+      assert.deepEqual([turn, phase], [10, 5]);
+    }
     assert(gates.every(x => (x >= 8 && x <= 13) || (x >= 19 && x <= 24)));
     assert.equal((gates[0] < 16) !== (gates[1] < 16), premium);
     assert(Math.abs(crossing(path, "y", 4) - 16) <= 9);
@@ -161,15 +173,19 @@ test("Tideglass deep bypass trades four inches for avoiding the soft sill", () =
   }
 });
 
-test("Reedlight hover pilots can face the hub or either flank while sliding", () => {
+test("Reedlight hover pilots can win via the hub or go directly to either flank", () => {
   const map = maps["cm-off-reed"], {regions, travel} = course(map);
   const bearings = {North: [180], South: [0], West: [90], East: [270], Hub: [90, 270]};
-  for (const [i, spawn] of map.spawns.entries()) for (const side of [0, -1, 1]) {
+  for (const [i, spawn] of map.spawns.entries()) for (const side of [-1, 1]) for (const viaHub of [true, false]) {
     let p = start(spawn), heading = p.rotation;
-    const tagged = new Set();
-    for (let n = 1; n <= (side ? 21 : 16); n++) {
-      const angle = side * 30 * ([6, 7].includes(n) ? 1 : [18, 19].includes(n) ? -1 : 0);
-      const rotate = side ? (n === 20 ? -side * 90 : 0) : (n === 14 ? 90 : 0);
+    const tagged = new Map();
+    // Rotate onto the hub, realign, then round the far end of the filter in two quarter turns.
+    const bends = viaHub ? [20, 21, 22, 29, 30, 31] : [6, 7];
+    const reverseBends = viaHub ? [] : [18, 19];
+    const rotations = viaHub ? {14: 90, 15: -90, 36: 90} : {20: -90};
+    for (let n = 1; n <= (viaHub ? 36 : 21); n++) {
+      const angle = side * 30 * (bends.includes(n) ? 1 : reverseBends.includes(n) ? -1 : 0);
+      const rotate = side * (rotations[n] ?? 0);
       const kind = angle ? "bend" : rotate ? "rotate" : "straight";
       const difficulty = rotate ? 2 : maneuverDifficulty({speed: 30, kind, angle});
       assert(hoverManeuverLimit("hoverSmall", kind, difficulty, {flushBend: !!angle}).allowed);
@@ -183,10 +199,17 @@ test("Reedlight hover pilots can face the hub or either flank while sliding", ()
         if (rotate) p = travel(p, {...p, rotation: (p.rotation + rotate + 360) % 360});
         p = travel(p, {...offset({...p, rotation: heading}, 1), rotation: p.rotation});
       }
-      for (const r of regions) if (pointInPolygon(p, r.points) && bearings[r.name].includes(p.rotation)) tagged.add(r.name);
+      for (const r of regions) {
+        if (!tagged.has(r.name) && pointInPolygon(p, r.points) && bearings[r.name].includes(p.rotation)) tagged.set(r.name, n);
+      }
     }
-    assert(tagged.has(i ? "South" : "North"));
-    assert(tagged.has(!side ? "Hub" : side * (i ? -1 : 1) > 0 ? "West" : "East"));
+    assert.equal(tagged.get(i ? "South" : "North"), 5);
+    const flank = side * (i ? -1 : 1) > 0 ? "West" : "East";
+    if (viaHub) {
+      assert.equal(tagged.get("Hub"), 14);
+      assert.equal(tagged.get(flank), 36);
+      assert.equal(tagged.size, 3);
+    } else assert(tagged.has(flank));
   }
 });
 
