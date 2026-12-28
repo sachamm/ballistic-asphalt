@@ -6,15 +6,15 @@ import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {scene,driver,vehicle,token,command,phases,resetGameplay,saved,setRuleset,roadDrawing} from "./support/gameplay-fixture.mjs";
 
 for(const ruleset of [original,classic]) {
-  test(ruleset+" advances a guided round at the frozen encounter's speed",async()=>{
+  for(const kind of ["radar","wire"])test(ruleset+" advances and resolves "+kind+" guidance under frozen rules",async()=>{
     resetGameplay({ruleset});
     const get=game.settings.get;
     game.settings.get=(scope,key)=>key===publicationSettingKey("compendium-2e-1990")||get(scope,key);
     const pilot=driver("Pilot"),other=driver("Other"),car=vehicle("Launcher",pilot),target=vehicle("Target",other);
     game.actors.push(pilot,other,car,target);
-    const source=token(car,400,3000,0),destination=token(target,400,500,0);
+    const source=token(car,400,2100,0),destination=token(target,400,500,0);
     canvas.scene=scene;
-    await command("preset",car,{preset:"radarMissile"});
+    await command("preset",car,{preset:kind+"Missile"});
     const weapon=car.items.at(-1);
     weapon.system.mount="front";
     await command("build",car);
@@ -24,9 +24,18 @@ for(const ruleset of [original,classic]) {
     const report=await command("attack",car,{person:pilot.id,itemId:weapon.id,tokenUuid:source.uuid,targetUuid:destination.uuid,side:"rear"});
     const distance=ruleset===classic?4:2;
     assert.match(String(report),new RegExp("flies "+distance+" inches"));
+    const penalty=ruleset===original&&kind==="wire"?0:-2;
+    assert.equal(saved.missiles[0].penalty,penalty);
+    assert.equal(String(report).includes("-2 for a target this near"),penalty===-2);
     const start=saved.missiles[0].pose.y;
     await command("next");
     assert.equal(start-saved.missiles[0].pose.y,distance);
+    const arrival=String(await phases(16/distance-1));
+    assert.match(arrival,/reaches Target/);
+    const mods=JSON.parse(arrival.match(/modifiers (\{[^}]*\})/)[1]);
+    assert.equal(mods.closeRange,penalty);
+    assert.equal(mods.range??0,0);
+    assert.equal(saved.missiles.length,0);
   });
 
   test(ruleset+" expires a flare on its stored phase boundary",async()=>{
