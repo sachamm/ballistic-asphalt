@@ -301,7 +301,10 @@ test("an explicit station that loses ownership never redirects a jump or attack 
   assert.equal(bar(stale).row2.crewTabs.tabs[0].id,other.id);
   ui.actingCrewId=other.id;
   assert.equal((await get({ui})).jumpInfo.personUuid,other.uuid);
+  // Every assigned driver has onFoot:true until they first leave a vehicle: that alone is not on foot.
   other.system.onFoot=true;
+  assert.equal((await get({ui})).actingCrewId,other.id);
+  other.system.pedestrian={...other.system.pedestrian,encounter:"e"};
   assert.equal((await get({ui})).actingCrewId,null);
 });
 
@@ -386,6 +389,21 @@ test("actor-only pins check the bound scene while the canvas is missing or shows
     scene.tokens.clear();
     assert.equal((await get({ui})).actor.uuid,car.uuid);
     assert.equal((await get({ui:{...ui,actingTokenUuid:source.document.uuid}})).actor,null);
+  }
+});
+
+test("actor-only pins check the viewed scene when the encounter is bound to none (#950)",async()=>{
+  for(const ready of [false,true]) {
+    const make=()=>{const f=setup();f.state.scene="";f.canvas.ready=ready;return f;};
+    for(const field of ["hidden","isSecret"]) {
+      const f=make();f.source.document[field]=true;
+      assert.equal((await f.get({ui:{actingActorUuid:f.car.uuid}})).actor,null,`${field}, ready=${ready}`);
+    }
+    const twice=make(),copy={...twice.source.document,id:"copy",uuid:"Scene.s.Token.copy"};
+    twice.scene.tokens.set(copy.id,copy);
+    assert.equal((await twice.get({ui:{actingActorUuid:twice.car.uuid}})).actor,null,`ambiguous, ready=${ready}`);
+    const plain=make();
+    assert.equal((await plain.get({ui:{actingActorUuid:plain.car.uuid}})).actor.uuid,plain.car.uuid);
   }
 });
 

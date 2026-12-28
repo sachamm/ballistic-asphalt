@@ -62,7 +62,7 @@ function liveMap(canvas,user,state,displayModes,scenes) {
   const label=t=>user.isGM?t.document.name:labels.get(t.document.uuid);
   // Counter documents exist before the canvas draws and while another scene is
   // viewed. Pins are checked against them, not against drawn counters.
-  const bound=!state.scene||scene?.id===state.scene?scene:scenes?.get?.(state.scene);
+  const bound=(!state.scene||scene?.id===state.scene)?scene:scenes?.get?.(state.scene);
   return {scene,bound,ready,tokens,snapshot,target:target&&(user.isGM||labels.has(target.document.uuid))?target:null,label,
     controlled:list(canvas?.tokens?.controlled??tokens.filter(t=>t.controlled))};
 }

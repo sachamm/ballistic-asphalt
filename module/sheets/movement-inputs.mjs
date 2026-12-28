@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Consumed sheet fields for existing alpha movement, not a rules eligibility plan.
 export const MOVEMENT_NUMBERS={distance:{label:"Movement distance (inches)"},angle:{label:"Turn angle or direction"},drift:{label:"Drift (inches)"},skid:{label:"Controlled skid (inches)"},road:{label:"Additional road modifier",blankZero:true}};
-const SPECIAL=["bootlegger","tStop"],TURNS=["bend","swerve","pivot","controlledSkid","controlledSwerve"];
+const SPECIAL=["bootlegger","tStop"],TURNS=["bend","swerve","pivot","controlledSkid","controlledSwerve","tightBend","hardSwerve"];
 const CHOICES=[["straight","Straight"],["bend","Bend"],["drift","Drift"],["swerve","Swerve"],["pivot","Pivot"],["controlledSkid","Bend and controlled skid"],["controlledSwerve","Swerve and controlled skid"],["bootlegger","Bootlegger reversal"],["tStop","Sideways emergency stop"]];
 export function movementNumberKeys(kind="straight") {
   // Turning into the skid takes nothing from the form: the angle is the one to correct.
   if(kind==="turnIntoSkid")return [];
   if(SPECIAL.includes(kind))return ["distance","angle"];
-  if(kind==="drift")return ["distance","drift","road"];
+  if(["drift","steepDrift"].includes(kind))return ["distance","drift","road"];
   if(TURNS.includes(kind))return ["distance","angle",...(["controlledSkid","controlledSwerve"].includes(kind)?["skid"]:[]),"road"];
   return ["distance"];
 }
@@ -21,7 +21,8 @@ export function movementValueError(kind,key,value) {
   return null;
 }
 export function movementInputPayload(kind,values) {
-  const used=new Set(movementNumberKeys(kind)),payload={kind,distance:values.distance,angle:0,drift:.25,skid:.25,road:0};
+  // A drift the maneuver does not take is left out: Deluxe 1985 refuses one on a straight move.
+  const used=new Set(movementNumberKeys(kind)),payload={kind,distance:values.distance,angle:0,skid:.25,road:0};
   for(const key of used)payload[key]=values[key];
   return payload;
 }

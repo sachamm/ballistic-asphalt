@@ -305,7 +305,7 @@ import {advanceWaterGear,waterGear} from "./aquatic-gear.mjs";
 import {tankFacts} from "../rules/aquatic-gear.mjs";
 import {changePortableKit,changeSwimFins,finishPersonalGear} from "./personal-gear.mjs";
 import {adoptOperations,clearCopy,heldPeople,registerPersonalOperations,resetOperations,restoreCopies,restoreCopy,runOperation} from "./personal-operations.mjs";
-import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,dropFromHelpless,orphanedEntry,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
+import {availableTo,obstacleAction,pickUpChoices,finishRecordedObstacleOperations,dropFromHelpless,orphanedEntry,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,endTurnRecovered,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,incompleteExplosionNote} from "./debris-production.mjs";
 import {aboardUuids,cycleRiders,throwGrenade,throwOutGrenade,pickUpGrenade,levelRecord,setGrenadeTimer,resolveGrenades,detonateRadioGrenade,loadGrenadeLauncher,fireGrenadeLauncher,rollDeviation} from "./grenades.mjs";
 import {guidanceModifier} from "../rules/radio-control.mjs";
@@ -335,6 +335,7 @@ import {createCommandGate,withCommandLock,finishedCommands,recordFinished} from 
 import {closeInterruptedCommands,interruptedNotice} from "./stranded-commands.mjs";
 import {pendingCard,resultCard,refusalCard,refusalText,cardTiming} from "./chat-cards.mjs";
 import {showMovementOverlay,clearMovementOverlay,movementOverlayLabel} from "../sheets/movement-overlay.mjs";
+import {runViewerSafePreview} from "../sheets/preview-core.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {BOOTLEGGER_IMPACT_SPEED,PEDESTRIAN_COLLISION_TYPES} from "../rules/pedestrian-collision.mjs";
 import {pedestriansOnPath,planPedestrianHit,pedestrianPlanText,hitPedestrian} from "./pedestrian-collision.mjs";
@@ -1154,9 +1155,10 @@ async function updatePose(token, pose, scale,extra={}) {
   await token.update({...posePatch(token,pose,scale),...extra},{animate: false});
 }
 // The road fields on a scene. With `token`, only those reaching that counter's scene level (#204); `levels` is the field's own, empty for every level.
-function roadZones(scene,scale,state=encounter(),{token}={}) {
+// `sees` (previewSight) leaves out fields one user may not see before sand is laid over the rest.
+function roadZones(scene,scale,state=encounter(),{token,sees=null}={}) {
   const level=token?levelOf(token):undefined;
-  const all=(scene.drawings?.contents??[]).flatMap(drawing=>{
+  const all=(scene.drawings?.contents??[]).filter(drawing=>!sees||sees.field(drawing)).flatMap(drawing=>{
     const raw=drawing.getFlag(ID,"hazard"),data=raw&&hazardState(raw,state),levels=Array.from(drawing.levels??[]);
     return data?[{drawing,data,levels,pose:{x:(drawing.x+drawing.shape.width/2)/scale,y:(drawing.y+drawing.shape.height/2)/scale,rotation:drawing.rotation},length:drawing.shape.height/scale,width:drawing.shape.width/scale}]:[];
   });
@@ -1918,6 +1920,12 @@ function participantHiddenFrom(other,state,user) {
   const counters=encounterCounters(other,state);
   return counters.length>0&&counters.every(token=>token.hidden===true);
 }
+// Whether none of a participant's counters can be seen, for a preview planned from what its user sees.
+function participantUnseen(other,state,user,sees) {
+  if(!other||!sees||other.testUserPermission?.(user,"OWNER"))return false;
+  const counters=encounterCounters(other,state);
+  return counters.length>0&&!counters.some(sees.counter);
+}
 function redactHiddenOrderError(error,entries,mover) {
   if(!error||!["movement-order","movement-choice"].includes(error.code))return error;
   const [first]=entries.filter(other=>other.remaining>0&&movesBefore(other,mover))
@@ -2056,9 +2064,9 @@ const movedThisPhase=(actor,state)=>{
 };
 // The other vehicles' counters on the scene, for contact: saved shape and elevation, and how high one falling is now.
 // A towing vehicle and its coupled trailer move as one linked rig and do not block each other as obstacles.
-function vehiclesNear(token,state) {
+function vehiclesNear(token,state,sees=null) {
   const partnerUuid=(coupledTrailerActor(token.actor)??towingActorOf(token.actor))?.uuid??null;
-  return token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle"&&other.actor.uuid!==partnerUuid&&!carriedByActor(other.actor)).map(other=>{
+  return token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle"&&other.actor.uuid!==partnerUuid&&!carriedByActor(other.actor)&&(!sees||sees.counter(other))).map(other=>{
     const elevation=counterElevation(other),{turnState={},speed}=other.actor.system;
     let falling;try{falling=readFalling(turnState.falling,edition(state));}catch{throw new Error(`${other.actor.name}'s saved fall record is unsupported; the GM reviews it before any counter moves past it.`);}
     const allowance=falling?vehicleAllowance(other.actor,state,speed):0,moved=falling&&allowance>0&&turnState.phase===phaseKey(state)?Math.min(1,(turnState.spent??0)/allowance):0;
@@ -2071,9 +2079,9 @@ function vehiclesNear(token,state) {
 }
 // The first of them a divided move runs into, or null.
 const vehicleInWay=(token,travel,state)=>{const {length,width}=tokenPose(token);return vehicleMet(travel,{length,width,elevation:counterElevation(token),height:vehicleBodyHeight(token)},vehiclesNear(token,state));};
-function movementObstacles(token,geometry,state) {
+function movementObstacles(token,geometry,state,sees=null) {
   const contacts=readContacts(encounter().collisionContacts);
-  return vehiclesNear(token,state).map(({document,...other})=>{
+  return vehiclesNear(token,state,sees).map(({document,...other})=>{
     const row=contacts.find(record=>record.tokens.includes(token.uuid)&&record.tokens.includes(document.uuid));
     if(!row?.impact||row.actors[row.tokens.indexOf(token.uuid)]!==token.actor.uuid||row.actors[row.tokens.indexOf(document.uuid)]!==document.actor.uuid||row.status!=="applied"||!countersTouch(geometry,other)||isNewBlow(row,token,geometry,other))return other;
     const a=row.tokens[0]===token.uuid,{mover,type,sideA,sideB,finish,push,over}=row.impact,side=a?sideB:sideA;
@@ -2084,7 +2092,8 @@ function movementObstacles(token,geometry,state) {
 
 // Both endpoints must be legal before either counter moves. Do not push
 // through a third vehicle or a solid Region to make room for the rammer.
-function planPushes(token,pushes,state) {
+// `sees` (previewSight) plans a player's preview: only what they can see stops the push, and Foundry's own check waits for the move.
+function planPushes(token,pushes,state,sees=null) {
   if(!pushes?.length)return [];
   if(pushes.length>1)throw new Error("Resolve one push at a time. Shorten the move to the next contact.");
   return pushes.map(({token:id,end,path=[]})=>{
@@ -2093,14 +2102,14 @@ function planPushes(token,pushes,state) {
     const source=readTokenGeometry(other),shape=tokenPose(other,source),projection=captureTokenPosition(other,shape);
     const {patch,preview}=projectTokenPosition(end,projection);
     verifyTokenPosition(other,end,projection,patch);
-    verifyNativeTokenMovement(other,patch);
+    if(!sees)verifyNativeTokenMovement(other,patch);
     // Every stretch between two of its poses is swept as well, so nothing small is passed over.
     const ground=[...path,preview].flatMap((pose,index)=>sweptPoses(path[index-1]??shape.pose,pose));
-    const met=vehicleMet({ground},shape,vehiclesNear(other,state).filter(candidate=>candidate.document.uuid!==token.uuid));
+    const met=vehicleMet({ground},shape,vehiclesNear(other,state,sees).filter(candidate=>candidate.document.uuid!==token.uuid));
     if(met)throw new Error("The push reaches "+met.name+". Position the counters there and resolve that pair first.");
     // A push starts clear of the obstacle. Sweep every surviving section
     // rather than selecting a section in contact at the starting pose.
-    const entries=collisionRegionSources(other.parent,other).filter(entry=>FIXED_OBSTACLE_KINDS.includes(entry.terrain?.kind));
+    const entries=collisionRegionSources(other.parent,other).filter(entry=>FIXED_OBSTACLE_KINDS.includes(entry.terrain?.kind)&&(!sees||sees.region(other.parent.regions?.get(entry.id))));
     const {regions,unsupported:[problem]}=sceneTerrainRegions(entries,shape.scale);
     if(problem)throw new Error(`${problem.name}: ${problem.reason}`);
     for(const obstacle of regions) {
@@ -2112,20 +2121,27 @@ function planPushes(token,pushes,state) {
     return {other,source,patch,preview};
   });
 }
-function movementSceneInputs(token,geometry,state) {
+// Players are not shown Walls, so of the edges only those this vehicle is already over are known to them.
+function edgesSeen(support,sees) {
+  if(!support||!sees)return support;
+  const known=Object.values(support.off),edges=support.edges.filter(edge=>known.includes(edge.id));
+  return edges.length?{...support,edges}:null;
+}
+// `sees` leaves out what one user may not see (previewSight); a move is always checked against everything.
+function movementSceneInputs(token,geometry,state,sees=null) {
   // Terrain Regions (#13) are admitted as their saved shapes and terrain flags,
   // so a Region edited during preparation refuses the move like a Drawing edit.
   // The scene's unmarked-ground setting (#245) is admitted the same way.
-  return copyMovementData({unmarkedGround:sceneUnmarkedGround(token.parent),atlasAllowed:atlasTerrainAllowed(),zones:roadZones(token.parent,geometry.scale,state,{token}).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind,...(zone.data.dry?{dry:zone.data.dry}:{}),...(layerSpared(zone.data,token.actor?.uuid)?{flush:true}:{})})),terrainRegions:terrainRegionSources(token.parent,token).filter(source=>source.terrain!==undefined&&source.terrain!==null),obstacles:movementObstacles(token,geometry,state),
+  return copyMovementData({unmarkedGround:sceneUnmarkedGround(token.parent),atlasAllowed:atlasTerrainAllowed(),zones:roadZones(token.parent,geometry.scale,state,{token,sees}).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind,...(zone.data.dry?{dry:zone.data.dry}:{}),...(layerSpared(zone.data,token.actor?.uuid)?{flush:true}:{})})),terrainRegions:terrainRegionSources(token.parent,token).filter(source=>source.terrain!==undefined&&source.terrain!==null&&(!sees||sees.region(token.parent.regions?.get(source.id)))),obstacles:movementObstacles(token,geometry,state,sees),
     // The scene's edges (#37): from where this move goes over one, the vehicle is falling.
-    ...(support=>support?{support}:{})(token.actor?.type==="vehicle"?edgeSupport(token.actor,token,geometry.scale):null),...(counterElevation(token)?{elevation:counterElevation(token)}:{}),...(token.actor?.type==="vehicle"?{height:vehicleBodyHeight(token)}:{})});
+    ...(support=>support?{support}:{})(token.actor?.type==="vehicle"?edgesSeen(edgeSupport(token.actor,token,geometry.scale),sees):null),...(counterElevation(token)?{elevation:counterElevation(token)}:{}),...(token.actor?.type==="vehicle"?{height:vehicleBodyHeight(token)}:{})});
 }
 function verifyMovementScene(token,geometry,readSet) {
   if(!sameMovementData(movementSceneInputs(token,geometry,readSet.state),readSet.expected))throw new Error("Scene movement inputs changed during preparation; preview again.");
 }
 // Separate live admission/snapshot gathering from pure calculation. The context
 // retains document references for the existing adapter; it is not a durable plan.
-export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
+export async function gatherVehicleMove(actor,payload,user,state=encounter(),{sees=null}={}) {
   owned(actor,user);
   validateEncounterRules(state.rules);for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
   requireEncounter(actor,state);
@@ -2137,10 +2153,10 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
   for(const uuid of orderState.participants) {
     const other=await fromUuid(uuid),entry=movementOrderEntry(other,actor,orderState,user);
     participantReadSet.records.push({uuid,document:other??null,entry:entry?{...entry}:null});
-    if(entry)participants.push(entry);
+    if(entry&&!participantUnseen(other,orderState,user,sees))participants.push(entry);
   }
   const own=ownMovementInputs(actor,orderState),local=own.local,ownInputReadSet={state:orderState,expected:copyMovementData(own)};
-  const sceneInputs=movementSceneInputs(token,geometry,orderState),sceneInputReadSet={state:orderState,expected:copyMovementData(sceneInputs)};
+  const sceneInputs=movementSceneInputs(token,geometry,orderState,sees),sceneInputReadSet={state:orderState,expected:copyMovementData(sceneInputs)};
   const snapshot={...edition(orderState),speed:own.speed,body:own.body,reversed:own.reversed,slick:own.slick,towing:own.towing,trailerReady:own.trailerReady,hitchArmor:own.hitchArmor,fifthWheelGuard:own.fifthWheelGuard,phase:orderState.phase,stamp:phaseStamp(orderState),local,geometry,conditions:own.conditions,items:own.items,participants,driverAvailable:own.driverAvailable,driverBusy:own.driverBusy,driverBlinded:own.driverBlinded,substituteRefusal:own.substituteRefusal,substituteDifficulty:own.substituteDifficulty,wheelDisabled:own.wheelDisabled,reflexes:own.reflexes,...sceneInputs};
   snapshot.positionProjection=positionProjection;
   return {token,geometry,local,snapshot,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet};
@@ -2177,11 +2193,7 @@ export async function previewMove(actor, payload, user = game.user,{origin,isCur
     verifyOwnMovement(actor,prepared.ownInputReadSet);
     verifyMovementScene(prepared.token,prepared.geometry,prepared.sceneInputReadSet);
     verifyNativeTokenMovement(prepared.token,prepared.tokenPatch);
-    // Who the move would hit (#15) and the road fields under its path; a hidden counter or field is named, and marked on the canvas, only for the GM.
-    const people=prepared.airborne&&!prepared.travel?.air?[]:peopleHit(actor,prepared.token,prepared.travel??{ground:prepared.path},state).filter(({pedestrian})=>user.isGM||!pedestrian.hidden);
-    const pedestrians=Object.freeze(people.map(({pedestrian})=>pedestrian.name??pedestrian.actor.name));
-    const hazards=Object.freeze([...people.map(({pedestrian},index)=>{const {x,y}=tokenPose(pedestrian).pose;return Object.freeze({kind:"pedestrian",name:pedestrians[index],x,y});}),
-      ...fieldsUnderPath(prepared.token,prepared.airborne&&!prepared.travel?.air?null:prepared.travel?prepared.travel.ground:prepared.path,state,user)]);
+    const {pedestrians,hazards}=previewHazards(actor,prepared,state,user);
     const result=drawVehicleMovePreview(prepared,{origin,hazards});
     setPreviewFeedback({...identity,sceneId:prepared.token.parent.id,tokenUuid:prepared.token.uuid,status:"ready",pose:Object.freeze({...result}),difficulty:prepared.difficulty,spent:prepared.spent.spent,allowance:prepared.spent.allowance,pedestrians,hazards});
     return result;
@@ -2190,6 +2202,57 @@ export async function previewMove(actor, payload, user = game.user,{origin,isCur
     if(generation===previewGeneration)setPreviewFeedback({...identity,status:"rejected",message});
     throw error;
   }
+}
+// Who the move would hit (#15) and the road fields under its path; a counter or field this user cannot see is named, and marked on the canvas, only for the GM.
+function previewHazards(actor,prepared,state,user) {
+  const sees=previewSight(user);
+  const people=prepared.airborne&&!prepared.travel?.air?[]:peopleHit(actor,prepared.token,prepared.travel??{ground:prepared.path},state).filter(({pedestrian})=>!sees||sees.counter(pedestrian));
+  const pedestrians=Object.freeze(people.map(({pedestrian})=>pedestrian.name??pedestrian.actor.name));
+  const hazards=Object.freeze([...people.map(({pedestrian},index)=>{const {x,y}=tokenPose(pedestrian).pose;return Object.freeze({kind:"pedestrian",name:pedestrians[index],x,y});}),
+    ...fieldsUnderPath(prepared.token,prepared.airborne&&!prepared.travel?.air?null:prepared.travel?prepared.travel.ground:prepared.path,state,user)]);
+  return {pedestrians,hazards};
+}
+// What a player's preview may be planned from: counters (and so the movement order), road fields and Regions they can see.
+const previewSight=user=>user.isGM?null:{
+  counter:token=>!token.hidden&&token.object?.isVisible!==false,
+  field:drawing=>!drawing?.hidden,
+  region:region=>Boolean(region)&&availableTo(region,user,false)
+};
+/**
+ * The Tactical Bar's preview (#950): the move planned from what this user can see and drawn for this client only.
+ * It never refuses by throwing: the result carries `publicMessage`, which names nothing the user cannot see.
+ * Returns null when a newer preview or an encounter change replaced it.
+ */
+export async function viewerMovePreview(actor,payload,user=game.user,{origin}={}) {
+  clearPreview();
+  const generation=previewGeneration,state=encounter(),sees=previewSight(user);
+  const plan=(snapshot,planMove)=>runViewerSafePreview({snapshot,payload,viewer:user,exploratory:false,...(planMove?{planMove}:{})});
+  let gathered;
+  try{gathered=await gatherVehicleMove(actor,payload,user,state,{sees});}
+  catch(error){return generation===previewGeneration?plan({},()=>{throw error;}):null;}
+  if(generation!==previewGeneration)return null;
+  const result=plan(gathered.snapshot,(snapshot,input)=>{
+    try{return planVehicleMove(snapshot,input);}
+    catch(error){
+      // The planner's own reasons are safe to show unless they name a counter, whose name may be private.
+      const names=[...snapshot.obstacles,...snapshot.participants].map(({name})=>name).filter(Boolean);
+      if(!error.code&&!names.some(name=>error.message.includes(name)))error.publicMessage=error.message;
+      throw error;
+    }
+  });
+  if(!result.ok)return result;
+  // The same admission as the move itself. Foundry's own endpoint check reads walls and Regions a player may not see, so
+  // only the GM's preview reports it early; a player's move meets it on submission.
+  try {
+    verifyTokenPosition(gathered.token,result.plan.continuousPreview,gathered.snapshot.positionProjection,result.plan.tokenPatch);
+    if(!sees)verifyNativeTokenMovement(gathered.token,result.plan.tokenPatch);
+    planPushes(gathered.token,result.plan.pushes,state,sees);
+  } catch(error) {
+    return plan({},()=>{error.publicMessage=sees?"This move or its push cannot end there. Shorten it, or ask the GM to resolve the contact first.":error.message;throw error;});
+  }
+  const prepared={...gathered,...result.plan},{pedestrians,hazards}=previewHazards(actor,prepared,state,user);
+  if(canvas.scene?.id===gathered.token.parent.id)drawVehicleMovePreview(prepared,{origin,hazards});
+  return {...result,pose:result.plan.preview,difficulty:result.plan.difficulty,spent:result.plan.spent.spent,allowance:result.plan.spent.allowance,pedestrians,hazards};
 }
 // Synchronous canvas command submission, separate from snapshot/rule timing.
 // This does not wait for GPU work or the next displayed browser frame.
@@ -2209,7 +2272,7 @@ function fieldsUnderPath(token,path,state,user) {
   if(!path?.length)return [];
   try {
     const {scale,length,width}=tokenPose(token),samples=sampleMovementPath(path).map(pose=>counterCorners(pose,length-1e-6,width-1e-6));
-    return roadZones(token.parent,scale,state,{token}).filter(zone=>(user.isGM||!zone.drawing.hidden)&&samples.some(corners=>overlaps(corners,counterCorners(zone.pose,zone.length,zone.width))))
+    return roadZones(token.parent,scale,state,{token,sees:previewSight(user)}).filter(zone=>samples.some(corners=>overlaps(corners,counterCorners(zone.pose,zone.length,zone.width))))
       .map(zone=>Object.freeze({kind:"field",name:roadNames[zone.data.kind]??"road field",x:zone.pose.x,y:zone.pose.y}));
   } catch(error) {
     // The pins are advisory: a field that cannot be read is still met by the move itself.

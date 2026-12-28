@@ -13,6 +13,14 @@ export function besideDoor(person,vehicle,side,length=1,width=0.5) {
   const right=dx*Math.cos(radians)+dy*Math.sin(radians),forward=dx*Math.sin(radians)-dy*Math.cos(radians),sign=side==="left"?-1:1;
   return Math.abs(forward)<=length/2+0.125+1e-8&&right*sign>=width/2-1e-8&&right*sign<=width/2+0.25+1e-8;
 }
+/** The quarter-inch square nearest the middle of that side's door, or null when a diagonal vehicle leaves none. */
+export function doorSquare(vehicle,side,length=1,width=0.5) {
+  const radians=vehicle.rotation*Math.PI/180,out=(side==="left"?-1:1)*(width/2+0.125);
+  const x=vehicle.x+out*Math.cos(radians),y=vehicle.y+out*Math.sin(radians),snap=value=>Math.round((value-0.125)*4)/4+0.125;
+  const near=[];
+  for(const dx of [0,-0.25,0.25])for(const dy of [0,-0.25,0.25])near.push({x:snap(x)+dx,y:snap(y)+dy});
+  return near.filter(point=>besideDoor(point,vehicle,side,length,width)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0]??null;
+}
 export function openDoorDamage(amount,{open=false,area=false,dice=6}={}) {
   finite(amount,"Damage",{min:0,integer:true});
   if(!open)return {armor:amount,direct:0};

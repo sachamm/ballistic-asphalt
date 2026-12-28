@@ -14,12 +14,16 @@ test("only pivot allows a zero angle and active drift rejects its existing near-
   assert.equal(movementValueError("pivot","angle",0),null);for(const kind of ["bend","swerve","controlledSkid","controlledSwerve","bootlegger","tStop"])assert.match(movementValueError(kind,"angle",0),/nonzero/);assert.match(movementValueError("drift","drift",0),/nonzero/);assert.match(movementValueError("drift","drift",Number.EPSILON/2),/nonzero/);assert.equal(movementValueError("drift","drift",-.1),null);
 });
 test("unused raw movement values are not read and receive stable payload defaults",()=>{
-  const values={distance:.3};for(const key of ["angle","drift","skid","road"])Object.defineProperty(values,key,{get(){throw Error("Read unused "+key);}});assert.deepEqual(movementInputPayload("straight",values),{kind:"straight",distance:.3,angle:0,drift:.25,skid:.25,road:0});
-  const cached={distance:1,angle:1000,drift:NaN,skid:.6,road:1.5},before={...cached};assert.deepEqual(movementInputPayload("bootlegger",cached),{kind:"bootlegger",distance:1,angle:1000,drift:.25,skid:.25,road:0});assert.deepEqual(cached,before);
+  const values={distance:.3};for(const key of ["angle","drift","skid","road"])Object.defineProperty(values,key,{get(){throw Error("Read unused "+key);}});assert.deepEqual(movementInputPayload("straight",values),{kind:"straight",distance:.3,angle:0,skid:.25,road:0});
+  const cached={distance:1,angle:1000,drift:NaN,skid:.6,road:1.5},before={...cached};assert.deepEqual(movementInputPayload("bootlegger",cached),{kind:"bootlegger",distance:1,angle:1000,skid:.25,road:0});assert.deepEqual(cached,before);
 });
 const input=speed=>({speed,body:"midsize",phase:1,stamp:0,local:{spent:0,maneuvered:false,turnStartSpeed:speed},geometry:{pose:{x:5,y:5,rotation:0},length:1,width:.5},conditions:{surface:"paved",weather:"dry",bank:"flat"}});
 for(const [kind,speed,values]of [["straight",10,{distance:.3}],["bend",30,{distance:1,angle:31.25,road:0}],["drift",30,{distance:1,drift:.1,road:0}],["pivot",5,{distance:.25,angle:0,road:0}],["bootlegger",30,{distance:1,angle:1000}],["bend",30,{distance:1,angle:15,road:11}]])test(`existing pure planner still accepts consumed ${kind} fractions/direction/domain`,()=>{
   const plan=planVehicleMove(input(speed),movementInputPayload(kind,values));assert.equal(plan.version,1);assert(Number.isFinite(plan.preview.x));
+});
+test("the Deluxe planner takes the sheet's own straight move, bend and swerve",()=>{
+  for(const [kind,values]of [["straight",{distance:1}],["bend",{distance:1,angle:45,road:0}],["swerve",{distance:1,angle:-15,road:0}],["drift",{distance:1,drift:.25,road:0}]])
+    assert.doesNotThrow(()=>planVehicleMove({...input(30),phase:3,stamp:2,ruleset:"deluxe-1985"},movementInputPayload(kind,values)),kind);
 });
 test("sheet normalization leaves direct API incidental validation intact",()=>{
   const raw={kind:"straight",distance:.3,angle:15,drift:.25,road:1.5};assert.throws(()=>planVehicleMove(input(10),raw),/Road modifier/);assert.doesNotThrow(()=>planVehicleMove(input(10),movementInputPayload("straight",raw)));

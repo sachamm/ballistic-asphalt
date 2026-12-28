@@ -11,8 +11,9 @@ import {WEAPON_CONCEALMENT_NOTICE} from "../module/sheets/weapon-concealment.mjs
 import {FACE_STROKES} from "../module/rules/collision-preview.mjs";
 import {counterCorners} from "../module/rules/geometry.mjs";
 import {counterSize,vehicleArc} from "../module/rules/vehicles.mjs";
-import {previewMove,clearPreview,drawVehicleMovePreview,movementPreviewFeedback,phaseKey,encounter} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,gm,owner,roadDrawing} from "./support/gameplay-fixture.mjs";
+import {createTripMass} from "../module/rules/trip-mass.mjs";
+import {previewMove,viewerMovePreview,clearPreview,drawVehicleMovePreview,movementPreviewFeedback,phaseKey,encounter} from "../module/services/gameplay.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,gm,owner,roadDrawing,RegionDocument,Collection} from "./support/gameplay-fixture.mjs";
 
 // A stand-in for the PIXI calls the overlays make, recording what was drawn.
 let drawn,controls;
@@ -127,7 +128,7 @@ async function meeting() {
   for(const person of [seen,unseen]){person.width=0.25;person.height=0.25;}
   unseen.hidden=true;
   await command("start");
-  return {car,source,payload:{kind:"straight",distance:1,phase:phaseKey(encounter()),tokenUuid:source.uuid}};
+  return {car,source,seen,payload:{kind:"straight",distance:1,phase:phaseKey(encounter()),tokenUuid:source.uuid}};
 }
 const field=(kind,at,hidden)=>roadDrawing({x:at.x*100-25,y:at.y*100-25,rotation:0,hidden,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind,created:1,checked:[]}}}});
 
@@ -374,4 +375,101 @@ test("a range ring that goes all the way round is closed; one across part of the
   const rings=overlay=>{showFiringArcOverlay({ready:true,overlay},{origin:"rings"});const calls=drawn.at(-1).calls,starts=calls.flatMap((call,index)=>call[0]==="moveTo"?[index]:[]);clearFiringArcOverlay({origin:"rings"});
     return overlay.bands.map((band,index)=>{const last=calls[(starts[index+1]??calls.findIndex((call,at)=>at>starts[index]&&call[0]==="lineStyle"))-1];return last[1]===band[0]*100&&last[2]===band[1]*100;});};
   assert.deepEqual(rings(armed({body:"midsize"},{mount:"turret"}).plan().overlay),[true,true,true]);assert.deepEqual(rings(armed({body:"midsize"},{mount:"front"}).plan().overlay),[false,false,false]);
+});
+
+test("the Tactical Bar's preview is planned only from what its user can see, and explains a refusal without naming anyone (#950)",async()=>{
+  const f=await meeting();game.ballisticAsphalt={};
+  const seen=await viewerMovePreview(f.car,f.payload,owner,{origin:"bar"});
+  assert.equal(seen.ok,true);assert.deepEqual(seen.pedestrians,["Walker"]);assert.equal(typeof seen.difficulty,"number");
+  assert.equal(controls.children.length,1);
+  // Someone outside the player's vision is not hidden, but is not named or marked for them either.
+  f.seen.object.isVisible=false;
+  const unseen=await viewerMovePreview(f.car,f.payload,owner,{origin:"bar"});
+  assert.equal(unseen.ok,true);assert.deepEqual(unseen.pedestrians,[]);assert.ok(unseen.hazards.every(row=>row.kind!=="pedestrian"));
+  assert.ok((await viewerMovePreview(f.car,f.payload,gm,{origin:"bar"})).pedestrians.includes("Walker"));
+  delete f.seen.object.isVisible;
+  // A hidden vehicle in the path stops the GM's preview; a player's neither stops nor hints at it.
+  const ghost=vehicle("Ghost",driver("Ghost pilot")),shadow=token(ghost,200,400,0);shadow.hidden=true;game.actors.push(ghost);
+  const own=await viewerMovePreview(f.car,f.payload,owner,{origin:"bar"});
+  assert.equal(own.ok,true);
+  // The planning record stays in the client; nothing the bar can show names anyone hidden.
+  assert.doesNotMatch(JSON.stringify({...own,plan:null,snapshot:null}),/Ghost|Lurker/);
+  const all=await viewerMovePreview(f.car,f.payload,gm,{origin:"bar"});
+  assert.equal(all.ok,false);
+  shadow.hidden=false;
+  const met=await viewerMovePreview(f.car,f.payload,owner,{origin:"bar"});
+  assert.equal(met.ok,false);assert.match(met.publicMessage,/contacts another counter/);assert.doesNotMatch(met.publicMessage,/Ghost/);
+  assert.equal(controls.children.length,0,"a refused preview draws nothing");
+  assert.equal((await viewerMovePreview(f.car,{...f.payload,phase:"old"},owner)).ok,false);
+});
+
+test("a vehicle outside the player's vision neither holds up their preview nor appears in it (#950)",async()=>{
+  const pilot=driver("Pilot"),rival=driver("Rival"),car=vehicle("Car",pilot),racer=vehicle("Racer",rival);
+  car.system.speed=10;racer.system.speed=60;game.actors.push(pilot,rival,car,racer);
+  const source=token(car,200,500,0),far=token(racer,1500,500,0);
+  racer.testUserPermission=user=>user.isGM===true;
+  await command("start");game.ballisticAsphalt={};
+  const payload={kind:"straight",distance:1,phase:phaseKey(encounter()),tokenUuid:source.uuid};
+  const seen=await viewerMovePreview(car,payload,owner);
+  assert.equal(seen.ok,false,"a faster vehicle in view moves first");assert.doesNotMatch(seen.publicMessage,/Racer/);
+  far.object.isVisible=false;
+  const unseen=await viewerMovePreview(car,payload,owner);
+  assert.equal(unseen.ok,true);assert.doesNotMatch(JSON.stringify(unseen.snapshot),/Racer/);
+  assert.equal((await viewerMovePreview(car,payload,gm)).ok,false);
+  // The move itself still keeps the order.
+  await assert.rejects(command("move",car,payload));
+});
+
+test("hidden sand neither trims nor removes a visible field in a player's preview (#950)",async()=>{
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);car.system.speed=10;game.actors.push(pilot,car);
+  const source=token(car,200,500,0);await command("start");game.ballisticAsphalt={};
+  const payload={kind:"straight",distance:1,phase:phaseKey(encounter()),tokenUuid:source.uuid};
+  const oil=result=>({zones:result.snapshot.zones.filter(zone=>zone.kind==="oil"),pins:result.hazards.map(({name})=>name)});
+  const first=await viewerMovePreview(car,payload,owner),at={x:first.pose.x,y:first.pose.y};
+  field("oil",at,false);
+  const before=oil(await viewerMovePreview(car,payload,owner));
+  assert.equal(before.zones.length,1);assert.equal(before.zones[0].dry,undefined);assert.deepEqual(before.pins,["oil"]);
+  for(const offset of [0.25,0]) {
+    field("sand",{x:at.x+offset,y:at.y},true);
+    assert.deepEqual(oil(await viewerMovePreview(car,payload,owner)),before,offset?"partly covered":"wholly covered");
+  }
+  // The GM's preview is planned with it.
+  const all=await viewerMovePreview(car,payload,gm);
+  assert.deepEqual(oil(all).zones,[]);assert.ok(!oil(all).pins.includes("oil"));
+});
+
+test("a player's preview knows no scene edge except one their vehicle is already over (#950)",async()=>{
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);car.system.speed=10;game.actors.push(pilot,car);
+  const source=token(car,200,500,0);await command("start");game.ballisticAsphalt={};
+  const payload={kind:"straight",distance:1,phase:phaseKey(encounter()),tokenUuid:source.uuid};
+  const plain=await viewerMovePreview(car,payload,owner);
+  scene.walls=new Collection();
+  const edge=(id,y)=>{const data={_id:id,c:[0,y,1000,y],dir:2,levels:[],move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:1}}};scene.walls.push({id,toObject:()=>structuredClone(data)});};
+  edge("ahead",450);edge("under",500);
+  const mine=await viewerMovePreview(car,payload,owner);
+  assert.equal(mine.snapshot.support,undefined);assert.deepEqual(mine.plan.travel,plain.plan.travel);
+  const all=await viewerMovePreview(car,payload,gm);
+  assert.deepEqual(all.snapshot.support.edges.map(({id})=>id),["ahead","under"]);
+  car.system.turnState={...car.system.turnState,edgeCorner:{scene:scene.id,corner:"front-left",edge:"under"}};
+  const over=await viewerMovePreview(car,payload,owner);
+  assert.deepEqual(over.snapshot.support.edges.map(({id})=>id),["under"]);
+});
+
+test("a preview that would push a vehicle into something is refused, and a player's hints at nothing hidden (#950)",async()=>{
+  const make=(name,x,y,rotation)=>{const pilot=driver(name+" pilot"),actor=vehicle(name,pilot);game.actors.push(pilot,actor);return token(actor,x,y,rotation);};
+  const a=make("A",150,500,0),b=make("B",150,400,180),wall=new RegionDocument();
+  Object.assign(wall.source,{name:"Wall",shapes:[{type:"rectangle",x:0,y:350,width:600,height:20,rotation:0,anchorX:0,anchorY:0,hole:false,gridBased:false}],
+    flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",wall:"heavy",dp:80,breaches:[{x:50,y:370,angle:0,width:50}]}}}});
+  scene.regions.push(wall);canvas.scene=scene;await command("start");game.ballisticAsphalt={};
+  for(const [counter,speed] of [[a,40],[b,0]])Object.assign(counter.actor.system,{speed,handling:6,tripMass:createTripMass({id:"trip",mass:5000},counter.actor.system.rules)});
+  await command("collision",a.actor,{type:"auto",sideA:"auto",sideB:"auto",tokenUuid:a.uuid,targetUuid:b.uuid});
+  const payload={kind:"straight",distance:0.5,phase:phaseKey(encounter()),tokenUuid:a.uuid};
+  const all=await viewerMovePreview(a.actor,payload,gm);
+  assert.equal(all.ok,false);assert.equal(all.committable,false);assert.match(all.publicMessage,/The push reaches Wall/);
+  const mine=await viewerMovePreview(a.actor,payload,owner);
+  assert.equal(mine.ok,false);assert.match(mine.publicMessage,/cannot end there/);assert.doesNotMatch(mine.publicMessage,/Wall/);
+  assert.equal(controls.children.length,0,"a refused preview draws nothing");
+  wall.source.hidden=true;wall.hidden=true;
+  assert.equal((await viewerMovePreview(a.actor,payload,owner)).ok,true);
+  assert.equal((await viewerMovePreview(a.actor,payload,gm)).ok,false);
 });
