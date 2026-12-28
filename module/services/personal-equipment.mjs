@@ -16,6 +16,7 @@ import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {armoredVestCompatible} from "../rules/personal-vests.mjs";
 import {chargeCampaign} from "./funds.mjs";
 import {savePerson,tryPerson,itemPatch,addPersonItem,removePersonItem} from "./person-update.mjs";
+import {worldRuleset} from "./ruleset.mjs";
 export async function personalEquipment(actor,action,payload,state,user) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change the loadout.");
   if(state.active)throw new Error("Change personal loadouts between encounters.");
@@ -83,7 +84,7 @@ export async function personalEquipment(actor,action,payload,state,user) {
       requireAllowedSource("Radio trigger for grenade",GRENADE_RADIO_TRIGGER_SOURCE,allowed);
       requireAllowedSource("Radio detonator",RADIO_SOURCE,allowed);
     }
-    const config=grenadeFuseConfig({fuse:wantRadio?"radio":wantImpact?"impact":"timer",delay:payload.grenadeDelay??1,baseCost:preset.system.cost});
+    const config=grenadeFuseConfig({fuse:wantRadio?"radio":wantImpact?"impact":"timer",delay:payload.grenadeDelay??1,baseCost:preset.system.cost,ruleset:worldRuleset()});
     preset.system.grenadeDelay=config.delay;preset.system.grenadeFuse=config.fuse;preset.system.cost=config.totalCost;
   }
   if(["personalBackpack","personalVest","personalPortableMedikit","personalFieldRadio","personalSwimFins","diverSled"].includes(preset.system.kind)&&payload.initialMode==="worn") {

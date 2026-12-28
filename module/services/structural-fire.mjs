@@ -19,6 +19,8 @@ import {levelFloor} from "./cloud-lines.mjs";
 import {lowestPoint} from "./climb-height.mjs";
 import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
+import {structuralCriticalDamage} from "../rules/critical-hits.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 function sections(scene,scale,token,elevation=null,intact=false,legacy=null) {
   const sources=terrainRegionSources(scene,elevation===null?token:null).filter(s=>{
@@ -175,7 +177,7 @@ export function sharedImpacts(scene,source,scale,id,run,impact,elevation=null) {
 // Shared walls are opened only after the near side is confirmed. Each side
 // checks its own threshold. An opening in rubble never propagates further.
 export async function applyStructuralFire(source,effects,hits,deps) {
-  const {scale}=deps.tokenPose(source),scene=source.parent,notes=[],planned=[],saved=new Map();
+  const {scale}=deps.tokenPose(source),scene=source.parent,notes=[],planned=[],saved=new Map(),ruleset=activeRuleset(deps?.state);
   async function open(wall,through=false) {
     const region=scene.regions.get(wall.id);
     if(!region||terrainTagRecord(region)!==(saved.get(wall.id)??wall.snapshot))throw new Error("the wall changed");
@@ -200,9 +202,10 @@ export async function applyStructuralFire(source,effects,hits,deps) {
     return true;
   }
   const posts=new Map();
-  for(const {wall,amount,note,shared=false,through=false} of effects) {
+  for(const {wall,amount:rawAmount,note,shared=false,through=false,critical=false} of effects) {
     if(note)notes.push(note);
     if(!wall)continue;
+    const amount=critical&&Number.isFinite(rawAmount)?structuralCriticalDamage(rawAmount,{kind:wall.aim??wall.kind??"building",critical,ruleset}):rawAmount;
     if(wall.aim==="lamppost") {
       if(amount>0){
         const hit=posts.get(wall.id)??{scene,object:wall,damage:0};

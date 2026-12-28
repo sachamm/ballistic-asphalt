@@ -27,6 +27,8 @@ import {gmNotice,failureText} from "./gm-notice.mjs";
 import {lowerCounter} from "./falls.mjs";
 import {takeoffAngle} from "./jumping.mjs";
 import {worldPublications} from "./publications.mjs";
+import {isDeluxeRuleset} from "../rules/ruleset.mjs";
+import {activeRuleset,worldRuleset} from "./ruleset.mjs";
 
 const ID="ballistic-asphalt",KEY="catalogJumps",KEPT=50,BOOK=PUBLICATIONS[CATALOG_FLIGHT].label;
 const inches=value=>`${Math.round(value*1000)/1000}"`;
@@ -39,20 +41,22 @@ export function registerCatalogJumps(onChange) {
   game.settings.register(ID,KEY,{
     name:`Jumps and falls from ${BOOK} (optional rule)`,
     hint:`When on, jumps, falls and drops over an edge follow ${BOOK}, pp. 150-154. A ramp costs speed and gives a climb; a vehicle in the air rises and falls phase by phase; the landing's damage and hazard come from how fast it is coming down and how it is pitched. A vehicle goes over an edge once more than half its wheel positions are off it, with a D6 hazard for each one that goes off before that. When off, jumps use Classic's distances and falls use Classic's fall table. A jump or fall already under way finishes under the rules it began with.`,
-    scope:"world",config:worldPublications().has(CATALOG_FLIGHT),type:Boolean,default:false,onChange
+    scope:"world",config:!isDeluxeRuleset(worldRuleset())&&worldPublications().has(CATALOG_FLIGHT),type:Boolean,default:false,onChange
   });
 }
 // A setting that cannot be read counts as off.
 const switchedOn=()=>{try{return game.settings.get(ID,KEY)===true;}catch{return false;}};
 /** The rules a jump or fall recorded now begins under. */
-export const jumpRules=()=>flightRuleSet({enabled:switchedOn(),allowed:worldPublications()});
-export const catalogJumpsOn=()=>jumpRules()===CATALOG_FLIGHT;
+export const jumpRules=(state=null)=>flightRuleSet({enabled:switchedOn(),allowed:worldPublications(),ruleset:activeRuleset(state)});
+export const catalogJumpsOn=(state=null)=>jumpRules(state)===CATALOG_FLIGHT;
 /** The saved flight when it is a Catalog one, else null. An unreadable record throws, as everywhere. */
 export const catalogFlightOf=actor=>{const record=readAirborne(actor.system.turnState?.airborne);return isCatalogFlight(record)?record:null;};
+const refuseDeluxeCatalog=state=>{if(isDeluxeRuleset(activeRuleset(state)))throw new Error("Catalog From Hell jump and fall rules are not used under Original (Deluxe 1985).");};
 
 const dropOf=payload=>payload.drop===undefined||payload.drop===null||payload.drop===""?0:finite(Number(payload.drop),"Landing ground below the takeoff",{min:-MAX_JUMP_DROP,max:MAX_JUMP_DROP});
 // Read-only takeoff admission.
 export function planCatalogTakeoff(actor,payload,local,state,ramp=null) {
+  refuseDeluxeCatalog(state);
   if(readAirborne(actor.system.turnState?.airborne))throw new Error("This vehicle is already in flight; it cannot start another jump.");
   if(readFalling(actor.system.turnState?.falling))throw new Error("This vehicle is falling; resolve the fall impact before recording a takeoff.");
   if(local.special||local.crash)throw new Error("Resolve the pending special maneuver or crash before recording a takeoff.");
@@ -62,6 +66,7 @@ export function planCatalogTakeoff(actor,payload,local,state,ramp=null) {
 
 // Read-only admission for a fall the GM records: the vehicle leaves its support now, `payload.height` inches up.
 export function planCatalogFall(actor,payload,state) {
+  refuseDeluxeCatalog(state);
   if(readFalling(actor.system.turnState?.falling))throw new Error("A fall is already recorded for this vehicle; resolve its impact first.");
   if(readAirborne(actor.system.turnState?.airborne))throw new Error("This vehicle is already in the air; resolve its landing first.");
   // One with wheel positions recorded over an edge (stuck there, say) falls from that edge.
@@ -109,7 +114,7 @@ export async function recordCatalogTakeoff(actor,payload,local,state,counter=nul
 // Read-only landing admission. `moved`: the vehicle has finished this phase's movement.
 export function planCatalogLanding(actor,payload,state,moved) {
   const record=catalogFlightOf(actor);
-  if(!record)throw new Error(`With the ${BOOK} jump rules on, a landing is worked out from its flight: record the takeoff or the fall first.`);
+  if(!record){refuseDeluxeCatalog(state);throw new Error(`With the ${BOOK} jump rules on, a landing is worked out from its flight: record the takeoff or the fall first.`);}
   // The landing is marked done by the flight's id.
   if(typeof record.id!=="string"||!record.id)throw new Error("The saved flight record has no id; the GM reviews this vehicle's turn state before the landing is resolved.");
   if(payload.flight!==undefined&&payload.flight!==null&&payload.flight!==record.id)throw new Error("This landing request is for a flight that has already landed or been replaced; refresh the sheet.");

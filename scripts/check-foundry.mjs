@@ -172,6 +172,22 @@ const armoredVest=new ComponentData({...PERSONAL_PRESETS.armoredVest.system,wear
 const paintedOptics=new ComponentData({...PERSONAL_PRESETS.nightMask.system,wearMode:"worn",painted:true});
 const spentGrenade=new ComponentData({...PERSONAL_PRESETS.smokeGrenade.system,grenadeFuse:"impact",grenadeDelay:4,charges:{value:0,max:1},ge:0});
 assert.equal(new ComponentData(spentGrenade.toObject()).grenadeFuse,"impact");assert.equal(spentGrenade.grenadeDelay,4);assert.equal(spentGrenade.charges.value,0);
+// Wave 2B-1a Deluxe schema boundaries: airPhases max 144000, streamerPhase max 10, grenadeDelay min 0 (initial 1), originalConstruction.ruleset text.
+assert.equal(new ComponentData({}).grenadeDelay,1);
+assert.equal(new ComponentData({grenadeDelay:0}).validate(),true);
+assert.equal(new ComponentData({grenadeDelay:0}).grenadeDelay,0);
+assert.ok(ComponentData.schema.getField("grenadeDelay").validate(-1));
+assert.ok(ComponentData.schema.getField("grenadeDelay").validate(6));
+assert.equal(new ComponentData({airPhases:144000}).validate(),true);
+assert.equal(new ComponentData({airPhases:144000}).airPhases,144000);
+assert.ok(ComponentData.schema.getField("airPhases").validate(144001));
+assert.equal(new WeaponData({streamerPhase:10}).validate(),true);
+assert.equal(new WeaponData({streamerPhase:10}).streamerPhase,10);
+assert.ok(WeaponData.schema.getField("streamerPhase").validate(11));
+assert.equal(new VehicleData({}).originalConstruction.ruleset,"");
+const deluxeOrigin=new VehicleData({originalConstruction:{ruleset:"deluxe-1985"}});
+assert.equal(deluxeOrigin.validate(),true);
+assert.equal(new VehicleData(deluxeOrigin.toObject()).originalConstruction.ruleset,"deluxe-1985");
 assert.equal(new ComponentData(paintedOptics.toObject()).personalVision,"combined");assert.equal(paintedOptics.painted,true);
 assert.equal(new ComponentData(armoredVest.toObject()).vestArmored,true);assert.equal(armoredVest.durability.value,1);
 assert.equal(new ComponentData(wornVest.toObject()).wearMode,"worn");assert.equal(wornVest.ge,3);

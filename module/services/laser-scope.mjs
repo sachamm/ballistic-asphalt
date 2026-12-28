@@ -37,6 +37,7 @@ import {choice,finite} from "../rules/validation.mjs";
 import {worldPublications} from "./publications.mjs";
 import {chargeCampaign} from "./funds.mjs";
 import {savePerson,tryPerson,itemPatch} from "./person-update.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 const SOURCE_GATE={flags:{"ballistic-asphalt":{source:LASER_SCOPE_SOURCE}}};
 const facing=(source,target)=>{const angle=targetBearing(source,target);return angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";};
@@ -110,7 +111,8 @@ export async function configurePersonalGuidance(actor,payload,state,user,{paid=f
 export async function aimLaserScope(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to aim a laser targeting scope.");
   if(!state.active||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
-  if(!controlsAvailable(actor.system))throw new Error("This character cannot act.");
+  const ruleset=activeRuleset(state);
+  if(!controlsAvailable(actor.system,{ruleset}))throw new Error("This character cannot act.");
   if(actor.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action before aiming.");
   const ped=actor.system.pedestrian??{};
   if(actor.system.boarding?.encounter||ped.standingUntil>phaseStamp(state)||resting(ped))throw new Error("Finish boarding, standing or resting before aiming.");
@@ -192,11 +194,11 @@ export async function aimLaserScope(actor,payload,state,user,{tokenFor,tokenPose
   // Laser guidance: to-hit 6, NO extra +1 scope bonus (Compendium p. 46).
   const speed=loose?loose.speed:carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system),targetSpeed=person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
   const firerArc=facing(second,first);
-  const relative=counterTargetSpeed(tokenPose(source),tokenPose(target),speed,targetSpeed);
+  const relative=counterTargetSpeed(tokenPose(source),tokenPose(target),speed,targetSpeed,{ruleset});
   const vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)});
   const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:target.actor.uuid,firerVehicleUuid:carrier?.uuid??"",targetToken:target,firer:actor});
-  const sizeMod=person?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side:firerArc,targetType:"body"});
-  const modifiers=attackModifiers({range:distance,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:tripod?tripodGunnery(actor.system):personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained:prevSustained,target:person?"pedestrian":"body",size:sizeMod,visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint,other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed&&!tripod?(role==="driver"?-3:-1):0)+(local.firePenalty??0)});
+  const sizeMod=person?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side:firerArc,targetType:"body",ruleset});
+  const modifiers=attackModifiers({range:distance,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:tripod?tripodGunnery(actor.system):personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained:prevSustained,target:person?"pedestrian":"body",size:sizeMod,visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint,other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed&&!tripod?(role==="driver"?-3:-1):0)+(local.firePenalty??0),ruleset});
   if(vegetation?.rangeModifier!==null&&vegetation?.rangeModifier!==undefined)modifiers.range=vegetation.rangeModifier;
   if(vegetation?.brushModifier)modifiers.brush=vegetation.brushModifier;
   const height=shotHeightModifier(source,target,{range,handWeapon:!tripod});

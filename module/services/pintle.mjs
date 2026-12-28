@@ -5,6 +5,7 @@ import {worldPublications} from "./publications.mjs";
 import {tripodShieldInterception} from "../rules/personal-tripods.mjs";
 import {stepBase,stepDice,stepDone,stepResult,stepUpdate,itemChange,isCount} from "./component-hits.mjs";
 import {mechanismWrite} from "./crew-operation.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 export async function configurePintle(actor,{itemId,fitted,shield=0},state,allowed) {
   if(actor.type!=="vehicle"||state.active||!allowed||actor.system.initialized)
@@ -29,8 +30,8 @@ export async function configurePintle(actor,{itemId,fitted,shield=0},state,allow
 
 // One vehicle write covers both the gunshield and the gun. For an exposed
 // gunner, keep the overflow for the separate injury step on the character.
-export async function pintleHit(actor,hit,progress,roll) {
-  const id=hit.pintle??hit.gunshield,step="pintle";
+export async function pintleHit(actor,hit,progress,roll,state=null) {
+  const id=hit.pintle??hit.gunshield,step="pintle",ruleset=activeRuleset(state);
   if(!actor||actor.type!=="vehicle")throw new Error("The standing mount vehicle is missing.");
   if(stepDone(actor,progress,step)) {
     const saved=stepResult(progress,step);
@@ -46,7 +47,7 @@ export async function pintleHit(actor,hit,progress,roll) {
   const dice=stepDice(progress,step,roll);
   const die=shieldDP&&hit.amount?(await dice("1d6")).total:6;
   const {shieldDamage,overflow}=tripodShieldInterception({amount:hit.amount,shieldDP,die,
-    vehicleEffect:hit.gunshield?hit.vehicleEffect??"full":"full"});
+    vehicleEffect:hit.gunshield?hit.vehicleEffect??"full":"full",ruleset});
   const loss=hit.pintle?Math.min(dp,overflow):0;
   const patch={...(shieldDamage?{"system.tripodShield.value":shieldDP-shieldDamage}:{}),...(loss?{"system.durability.value":dp-loss}:{})};
   const result={id,overflow,loss,shieldDamage};

@@ -5,6 +5,8 @@ import {worldPublications} from "./publications.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {startLinkedMechanisms} from "./linked-deployments.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
+import {phasesPerTurn} from "../rules/ruleset.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 export async function configureLaserWeb(actor,payload,state,allowed) {
   if(state.active)throw new Error("Set up laser sensors between encounters.");
@@ -42,10 +44,11 @@ export async function configureLaserWeb(actor,payload,state,allowed) {
 export async function startWebDeployments(actor,location,state) {
   const orders=webDeployments(actor.system,actor.items.contents,location);
   if(!orders.length)return [];
-  const at=phaseStamp(state)+5;
+  const ruleset=activeRuleset(state),phases=phasesPerTurn(ruleset);
+  const at=phaseStamp(state)+phases;
   const updates=orders.map(({itemId,field,raised})=>({_id:itemId,["system."+field]:{encounter:state.id,at,raised}}));
   const reports=orders.map(({itemId,raised})=>"Laser response: "+actor.items.get(itemId).name+
-    (raised?" raising":" lowering")+", due in five phases.");
+    (raised?" raising":" lowering")+`, due in ${phases===5?"five":phases} phases.`);
   await startLinkedMechanisms(actor,{updates});
   return reports;
 }

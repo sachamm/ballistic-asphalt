@@ -16,6 +16,7 @@ import {CLONE_SOURCE,normalizeCloneRecord} from "../rules/clones.mjs";
 import {worldPublications} from "./publications.mjs";
 import {injurePerson} from "./medical.mjs";
 import {pendingHitKey} from "./component-hits.mjs";
+import {activeRuleset,worldRuleset} from "./ruleset.mjs";
 const settle=value=>Math.round(value*1e6)/1e6;
 
 // The readiness every skill check needs, for one character.
@@ -24,13 +25,13 @@ function checkReady(person,skill,state) {
   if(person.system.boarding?.encounter)throw new Error("Finish the pending door or boarding action first.");
   if(state.active&&state.participants.includes(person.uuid)&&(resting(person.system.pedestrian??{})||person.system.pedestrian?.standingUntil>phaseStamp(state)))throw new Error("Finish resting or standing before attempting another action.");
   if(!conscious(person.system))throw new Error("An unconscious character cannot attempt this check.");
-  if(["driving","gunnery","handgunner","cyclist"].includes(skill)&&!controlsAvailable(person.system))throw new Error("This character cannot operate vehicle or weapon controls.");
+  if(["driving","gunnery","handgunner","cyclist"].includes(skill)&&!controlsAvailable(person.system,{ruleset:activeRuleset(state)}))throw new Error("This character cannot operate vehicle or weapon controls.");
 }
 // The character's own terms for a check: skill level, medical equipment for
 // Paramedic, and -2 while wounded to 2 DP.
-export function checkTerms(person,skill) {
+export function checkTerms(person,skill,state=null) {
   const equipmentBonus=skill==="paramedic"?medicalEquipmentBonus(person.items.contents):0;
-  return {level:characterSkill(person.system,skill),equipmentBonus,adjustment:equipmentBonus-(person.system.health.value===2?2:0)};
+  return {level:characterSkill(person.system,skill,{ruleset:activeRuleset(state)}),equipmentBonus,adjustment:equipmentBonus-(person.system.health.value===2?2:0)};
 }
 // Classic p. 39: a vehicle skill takes the handling class of the vehicle its user is driving, less 2.
 function vehicleTerms(person,skill,given,state,user) {
@@ -66,7 +67,8 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
   const funds=()=>fundsBalance(actor.system.campaign);
   campaign.prestige??=0;
   if(action==="skillCheck") {
-    const skill=requireUsableSkill(actor.system,payload.skill,worldPublications());
+    const ruleset=activeRuleset(state);
+    const skill=requireUsableSkill(actor.system,payload.skill,worldPublications(),{ruleset});
     checkReady(actor,skill,state);
     const modifier=finite(payload.modifier??0,"Skill modifier");
     // Classic p. 40 task difficulty.
@@ -75,7 +77,7 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
     const task=skill==="climbing"?climbTask(actor,taskKey,user,gradeAt):null;
     const car=vehicleTerms(actor,skill,payload.skillVehicle,state,user);
     const stealth=skill==="stealth"?stealthCheckTerms({onFoot:actor.system.onFoot!==false,underObservation:payload.underObservation===true,lighting:payload.stealthLighting??"poor",terrain:payload.stealthTerrain??"standard",camouflage:payload.stealthCamouflage===true}):null;
-    const {level,equipmentBonus,adjustment}=checkTerms(actor,skill);
+    const {level,equipmentBonus,adjustment}=checkTerms(actor,skill,state);
     const result=skillCheck({dice:(await roll("2d6")).total,level,modifier:modifier+(task?.modifier??0)+car.modifier+(stealth?.total??0)+adjustment});
     const context=task?` (${task.text})`:stealth?` (${stealth.lighting.label} ${stealth.lighting.modifier}, ${stealth.terrain.label} ${stealth.terrain.modifier>=0?"+":""}${stealth.terrain.modifier}${stealth.camouflage?`, camouflage +${stealth.camouflage}`:""})`:car.text;
     let extra="";
@@ -129,11 +131,12 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
     const opponent=game.actors.get(payload.opponent);
     if(opponent?.type!=="driver")throw new Error("Choose the opposing character.");
     if(opponent.id===actor.id)throw new Error("A character cannot contest against themselves.");
-    const sides=[[actor,payload.skill,payload.modifier],[opponent,payload.opponentSkill,payload.opponentModifier]].map(([person,key,value])=>({person,skill:requireUsableSkill(person.system,key,worldPublications()),modifier:finite(value??0,"Skill modifier",{integer:true})}));
+    const ruleset=activeRuleset(state);
+    const sides=[[actor,payload.skill,payload.modifier],[opponent,payload.opponentSkill,payload.opponentModifier]].map(([person,key,value])=>({person,skill:requireUsableSkill(person.system,key,worldPublications(),{ruleset}),modifier:finite(value??0,"Skill modifier",{integer:true})}));
     // Name the side that can't take part, since either may be refused.
     for(const side of sides)try{checkReady(side.person,side.skill,state);}catch(error){throw new Error(`${side.person.name}: ${error.message}`);}
     const cars=sides.map((side,i)=>vehicleTerms(side.person,side.skill,i?payload.opponentVehicle:payload.skillVehicle,state,user));
-    const terms=sides.map(side=>checkTerms(side.person,side.skill)),dice=[];
+    const terms=sides.map(side=>checkTerms(side.person,side.skill,state)),dice=[];
     for(let i=0;i<2;i++)dice.push((await roll("2d6")).total);
     const contest=skillContest({kind,sides:sides.map((side,i)=>({dice:dice[i],level:terms[i].level,modifier:side.modifier+cars[i].modifier+terms[i].adjustment}))});
     const lines=sides.map((side,i)=>`${side.person.name}, ${SKILLS[side.skill]}${cars[i].text}: ${checkText(contest.results[i],side.modifier,terms[i].equipmentBonus)}${kind==="ordinary"?`, ${contest.results[i].success?"success":"failure"}`:""}`);
@@ -144,7 +147,7 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
   if(action==="startingSkills") {
     if(!user.isGM)throw new Error("Only the GM initializes a starting character.");
     if(campaign.log.length||campaign.skills.length||campaign.skillPoints.length||campaign.general||campaign.months||campaign.prestige||actor.system.lastFired)throw new Error("Use a new character without campaign advancement or combat history.");
-    const plan=startingSkills(payload.allocations,{allowed:worldPublications()});
+    const plan=startingSkills(payload.allocations,{allowed:worldPublications(),ruleset:worldRuleset()});
     const update={};
     for(const key of ["driving","gunnery","mechanic"])update[`system.${key}`]=plan.levels[key];
     campaign.skills=Object.entries(plan.levels).filter(([key])=>!["driving","gunnery","mechanic"].includes(key)).map(([key,level])=>({key,level}));
@@ -192,7 +195,7 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
     const amount=finite(payload.amount,"Amount",{integer:kind!=="funds"});
     const note=String(payload.note??"").trim();if(!note)throw new Error("Describe the campaign award or transaction.");
     if(kind==="specific") {
-      const key=requireUsableSkill(actor.system,payload.skill,worldPublications());
+      const key=requireUsableSkill(actor.system,payload.skill,worldPublications(),{ruleset:worldRuleset()});
       if(["running","mechanic"].includes(key))throw new Error("This skill does not earn skill-specific points.");
       const entry=campaign.skillPoints.find(entry=>entry.key===key)??{key,points:0};
       if(entry.points+amount<0)throw new Error("The skill-point balance cannot be negative.");
@@ -213,9 +216,10 @@ export async function characterAction(actor,action,payload,state,user,roll,{grad
     return `${actor.name}: campaign entry recorded.`;
   }
   if(action!=="improveSkill")throw new Error("Unknown character action.");
+  const ruleset=worldRuleset();
   const key=choice(payload.skill,Object.keys(SKILLS),"skill"),specific=campaign.skillPoints.find(entry=>entry.key===key);
-  const prevLevel=characterSkill(actor.system,key);
-  const balance=funds(),plan=advancementPlan({skill:key,level:prevLevel,general:campaign.general,specific:specific?.points??0,funds:balance,months:campaign.months,allowed:worldPublications(),levelOf:other=>characterSkill(actor.system,other)});
+  const prevLevel=characterSkill(actor.system,key,{ruleset});
+  const balance=funds(),plan=advancementPlan({skill:key,level:prevLevel,general:campaign.general,specific:specific?.points??0,funds:balance,months:campaign.months,allowed:worldPublications(),levelOf:other=>characterSkill(actor.system,other,{ruleset}),ruleset});
   Object.assign(campaign,{general:plan.general,months:plan.months});
   if(specific)specific.points=plan.specific;
   const update={"system.campaign":campaign};

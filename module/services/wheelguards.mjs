@@ -9,6 +9,8 @@ import {itemChange} from "./component-hits.mjs";
 import {SOFT_NOTHING} from "../rules/soft-targets.mjs";
 import {hubForTire,hubFaces,hubIntercept,isMetalHub} from "../rules/armored-hubs.mjs";
 import {startCrewOperation,mechanismWrite} from "./crew-operation.mjs";
+import {isDeluxeRuleset,phasesPerTurn} from "../rules/ruleset.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 const clearOperation=()=>new foundry.data.operators.ForcedReplacement({});
 function actuatorFor(actor,id) {
@@ -19,7 +21,7 @@ function actuatorFor(actor,id) {
 
 export async function configureGuardPair(actor,payload,state) {
   if(state.active)throw new Error("Configure retractable wheel guards between encounters.");
-  const item=actuatorFor(actor,payload.itemId),guards=wheelguardPair(actor.items.contents,payload.members,actor.system.design);
+  const item=actuatorFor(actor,payload.itemId),guards=wheelguardPair(actor.items.contents,payload.members,actor.system.design,{ruleset:activeRuleset(state)});
   if(typeof payload.raised!=="boolean")throw new Error("Choose the pair's initial position.");
   if(actor.items.some(other=>other.id!==item.id&&other.system.kind==="guardActuator"&&other.system.location!=="cargo"&&other.system.guardMembers?.some(id=>payload.members.includes(id))))throw new Error("A wheel guard already belongs to another actuator pair.");
   const old=(item.system.guardMembers??[]).filter(id=>!payload.members.includes(id)&&actor.items.get(id)?.system.kind==="wheelguard");
@@ -33,20 +35,21 @@ export async function configureGuardPair(actor,payload,state) {
 }
 
 export async function deployGuardPair(actor,payload,state,person) {
-  const item=actuatorFor(actor,payload.itemId),guards=wheelguardPair(actor.items.contents,item.system.guardMembers,actor.system.design);
+  const ruleset=activeRuleset(state),phases=phasesPerTurn(ruleset);
+  const item=actuatorFor(actor,payload.itemId),guards=isDeluxeRuleset(ruleset)?wheelguardPair(actor.items.contents,item.system.guardMembers,actor.system.design,{ruleset}):wheelguardPair(actor.items.contents,item.system.guardMembers,actor.system.design);
   if(item.system.durability.value<=0)throw new Error("The retractable wheel guards are disabled.");
   if(guards.some(guard=>guard.system.durability.value<=0))throw new Error("Replace the destroyed wheel guard before operating this pair.");
   if(typeof payload.raised!=="boolean")throw new Error("Choose raise or retract.");
   if(item.system.guardOperation?.encounter)throw new Error("This pair is already moving.");
   if(guards.every(guard=>guard.system.guardRaised===payload.raised))throw new Error("This pair is already in that position.");
   if(person.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This crew member has already acted this turn.");
-  const key=`${state.id}:${state.turn}`,at=phaseStamp(state)+5,operation=()=>item.system.guardOperation;
+  const key=`${state.id}:${state.turn}`,at=phaseStamp(state)+phases,operation=()=>item.system.guardOperation;
   await startCrewOperation({name:item.name,
     start:()=>item.update({"system.guardOperation":new foundry.data.operators.ForcedReplacement({encounter:state.id,at,raised:payload.raised})}),
     started:()=>operation()?.encounter===state.id&&operation().at===at&&operation().raised===payload.raised,
     cancel:()=>item.update({"system.guardOperation":clearOperation()}),idle:()=>!operation()?.encounter,
     spend:()=>person.update({"system.lastFired":key}),spent:()=>person.system.lastFired===key});
-  return `${item.name}: ${payload.raised?"raising":"retracting"}; completes in five phases.`;
+  return `${item.name}: ${payload.raised?"raising":"retracting"}; completes in ${phases===5?"five":phases} phases.`;
 }
 
 export async function finishGuardOperations(actor,state,{reset=false}={}) {
@@ -105,7 +108,7 @@ export async function removeEquipment(actor,itemId,state,{notes=[],refresh=true}
 }
 
 // The shroud's interception of a tire hit; it writes nothing, as the caller saves the shroud's change with the tire's in one update, so a retry never rolls or damages it twice.
-export async function interceptWheelguard(actor,index,hit,roll) {
+export async function interceptWheelguard(actor,index,hit,roll,state=null) {
   const guard=guardForTire(actor.items.contents,actor.system.tires,index);
   if(!guard||!hit.wheelDamage||hit.amount===0)return {amount:hit.amount,summary:""};
   const dice=(await roll("1d6")).total;
@@ -114,7 +117,7 @@ export async function interceptWheelguard(actor,index,hit,roll) {
   if(guard.system.guardFake)return {amount:hit.amount,summary:`fake wheel guard destroyed (${dice}), nothing stopped`,guard:itemChange(guard.id,{"system.guardArmor.value":0,"system.guardMetal.value":0,"system.durability.value":0})};
   // A weapon that harms only people and tires is stopped by the shroud and does nothing to it (Compendium 1990 p. 76).
   if(hit.softOnly)return {amount:0,summary:`wheel guard intercepted (${dice}); ${SOFT_NOTHING}`,guard:itemChange(guard.id,{"system.guardArmor.value":guard.system.guardArmor.value,"system.guardMetal.value":guard.system.guardMetal.value,"system.durability.value":guard.system.durability.value})};
-  const data=guard.system,result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:data.guardMetal.value,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),metalReflective:reflectiveMetal(sectionMetalFinish(actor.system.design,"body")),dice:hit.dice??[],burst:hit.burst,fireproofLess:fireproofLessFor(hit,data.armorType),metalLossFrom:hit.metalLossFrom??0});
+  const data=guard.system,result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:data.guardMetal.value,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),metalReflective:reflectiveMetal(sectionMetalFinish(actor.system.design,"body")),dice:hit.dice??[],burst:hit.burst,fireproofLess:fireproofLessFor(hit,data.armorType),metalLossFrom:hit.metalLossFrom??0,armorType:data.armorType,ruleset:activeRuleset(state)});
   return {amount:result.remaining,summary:`wheel guard intercepted (${dice}), absorbed ${result.absorbed}`,guard:itemChange(guard.id,{"system.guardArmor.value":result.plastic,"system.guardMetal.value":result.metal,"system.durability.value":result.plastic+result.metal>0?1:0})};
 }
 

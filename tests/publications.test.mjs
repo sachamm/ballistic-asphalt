@@ -11,8 +11,8 @@ import {
   BASE_PUBLICATION,OPTIONAL_PUBLICATIONS,PUBLICATIONS,allowedFamilies,allowedPublications,allSourcesOf,alsoInOf,
   basePublicationFor,presetAllowed,presetListLabel,publicationSettingKey,requireAllowedPreset,sourceLabel,sourceOf,validSource
 } from "../module/rules/publications.mjs";
-import {worldPublications} from "../module/services/publications.mjs";
-import {resetGameplay,driver,vehicle,command,gm} from "./support/gameplay-fixture.mjs";
+import {worldAllowedFamilies,worldPublications} from "../module/services/publications.mjs";
+import {resetGameplay,setRuleset,driver,vehicle,command,gm} from "./support/gameplay-fixture.mjs";
 
 const OTHER="compendium-2e-1990";
 const labelled=(preset,publication,page)=>{const copy=structuredClone(preset);copy.name=`Test ${preset.name}`;copy.flags["ballistic-asphalt"].source={publication,page};delete copy.flags["ballistic-asphalt"].alsoIn;return copy;};
@@ -90,7 +90,18 @@ test("the world setting is off by default and read per publication",()=>{
   allow("yes");
   assert.deepEqual([...worldPublications()],[BASE_PUBLICATION]);
   game.settings.get=()=>{throw new Error("not registered");};
+  assert.deepEqual([...worldPublications()],["deluxe-1985"]);
+});
+
+test("worldPublications and worldAllowedFamilies respect the active world ruleset",()=>{
   assert.deepEqual([...worldPublications()],[BASE_PUBLICATION]);
+  assert.deepEqual([...worldAllowedFamilies()].sort(),["car","cycle","trike"]);
+  setRuleset("deluxe-1985");
+  assert.deepEqual([...worldPublications()],["deluxe-1985"]);
+  assert.deepEqual([...worldAllowedFamilies()].sort(),["bus","car","cycle","helicopter","semi","tractor","trailer","trike","truck"]);
+  allow(true);
+  assert.deepEqual([...worldPublications()],["deluxe-1985",OTHER]);
+  assert.equal(worldAllowedFamilies().has("boat"),true);
 });
 
 async function fixture() {

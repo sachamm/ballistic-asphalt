@@ -36,6 +36,8 @@ import {isCount,stepDone,stepResult,stepUpdate,itemChange,stepBase} from "./comp
 import {sightInWeather} from "../rules/shot-conditions.mjs";
 import {gmNotice} from "./gm-notice.mjs";
 import {flareLit,areaLit} from "../rules/flares.mjs";
+import {cloudLinePenalty} from "../rules/cloud-lines.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 const SCOPE="ballistic-asphalt";
 // A scene's flare markers (Compendium 1990, p. 81), as their records.
@@ -114,14 +116,15 @@ function tintedWearers(target) {
 // `scene`: the scene fired on, read for an illumination shell; the target's own scene when not given.
 // `firer`: the person firing, read for tinted goggles.
 export function searchlightConditions(state,{night=0,targetActorUuid="",firerVehicleUuid="",automatic=false,targetToken=null,scene=targetToken?.parent??null,firer=null}={}) {
-  if(state.nightCombat!==true)return {night:sightInWeather(night,state.firingWeather),blinded:0,tracked:false,glowing:false,flareLit:false,areaLit:false,polarized:false};
+  const ruleset=activeRuleset(state);
+  if(state.nightCombat!==true)return {night:sightInWeather(night,state.firingWeather,{ruleset}),blinded:0,tracked:false,glowing:false,flareLit:false,areaLit:false,polarized:false};
   const lights=encounterLights(state),effects=searchlightEffects(lights,{turn:turnOf(state),targetActorUuid,firerVehicleUuid}),polarized=tintPolarized(state,firerVehicleUuid,lights)||tintedGogglesDark(state,firer,firerVehicleUuid,lights);
   // A vehicle that drove through glow paint this encounter (Compendium 1990, p. 80).
   const glowing=Boolean(targetActorUuid)&&foundry.utils.fromUuidSync(targetActorUuid)?.system?.turnState?.glowing===true;
   const inFlare=flareLitToken(state,targetToken);
   const whole=areaLitScene(state,scene);
   const lit=searchlightVisibility({night,tracked:effects.tracked,blinded:effects.blinded,automatic,glowing,flareLit:inFlare,areaLit:whole,polarized});
-  return {...lit,night:sightInWeather(lit.night,state.firingWeather),tracked:effects.tracked,glowing,flareLit:inFlare,areaLit:whole,polarized:polarized&&!automatic};
+  return {...lit,night:sightInWeather(lit.night,state.firingWeather,{ruleset}),tracked:effects.tracked,glowing,flareLit:inFlare,areaLit:whole,polarized:polarized&&!automatic};
 }
 
 // Read-side visibility for a grenade, which is aimed at a point (Classic p. 35),
@@ -130,7 +133,8 @@ export function searchlightConditions(state,{night=0,targetActorUuid="",firerVeh
 // removed as for any other attack on it. The thrower or gunner takes the
 // blinded -10 when its own vehicle's occupants are blinded this turn.
 export function grenadeSearchlight(state,{scene,point,night=0,firerVehicleUuid="",tokenPose,firer=null}={}) {
-  if(state?.nightCombat!==true)return {night:sightInWeather(night,state?.firingWeather),blinded:0,tracked:false,flareLit:false,areaLit:false,polarized:false};
+  const ruleset=activeRuleset(state);
+  if(state?.nightCombat!==true)return {night:sightInWeather(night,state?.firingWeather,{ruleset}),blinded:0,tracked:false,flareLit:false,areaLit:false,polarized:false};
   const lights=encounterLights(state),turn=turnOf(state);
   const tracked=(scene?.tokens?.contents??[]).some(token=>{
     const uuid=token.actor?.uuid;
@@ -144,7 +148,7 @@ export function grenadeSearchlight(state,{scene,point,night=0,firerVehicleUuid="
   const whole=areaLitScene(state,scene);
   const polarized=tintPolarized(state,firerVehicleUuid,lights)||tintedGogglesDark(state,firer,firerVehicleUuid,lights);
   const lit=searchlightVisibility({night,tracked,blinded,flareLit:inFlare,areaLit:whole,polarized});
-  return {...lit,night:sightInWeather(lit.night,state.firingWeather),tracked,flareLit:inFlare,areaLit:whole,polarized};
+  return {...lit,night:sightInWeather(lit.night,state.firingWeather,{ruleset}),tracked,flareLit:inFlare,areaLit:whole,polarized};
 }
 
 // Report text for a grenade's searchlight adjustments.
@@ -212,7 +216,8 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   await assertMovementComplete(state);
   const operator=crewActor(actor,payload.person,"driver");
   // crewActor already refuses this; checked here too so the operator gate does not rely on the helper.
-  if(!controlsAvailable(operator.system))throw new Error("This crew member cannot operate the searchlight.");
+  const ruleset=activeRuleset(state);
+  if(!controlsAvailable(operator.system,{ruleset}))throw new Error("This crew member cannot operate the searchlight.");
   if(barredPassenger(actor.system,operator.id))throw new Error("Passengers cannot operate vehicle equipment.");
   const local=localState(actor,state);
   if(local.firePenalty===null)throw new Error("The crash prevents aimed use this turn.");
@@ -239,13 +244,13 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   if(mode==="blind"&&smoke>1e-9)throw new Error("A searchlight cannot blind through smoke.");
   const targetSpeed=pedestrian?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed),firerSpeed=Math.abs(actor.system.speed);
   const firerArc=facing(second,first);
-  const relative=counterTargetSpeed(tokenPose(source),tokenPose(target),firerSpeed,targetSpeed);
-  const size=pedestrian?0:targetSizeModifier({body:target.actor.system.design.body,firerArc});
+  const relative=counterTargetSpeed(tokenPose(source),tokenPose(target),firerSpeed,targetSpeed,{ruleset});
+  const size=pedestrian?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,ruleset});
   // All normal modifiers except darkness: the operator's own impairment, paint
   // and any searchlight blinding them still count; the night entry does not.
   const ownBlinding=searchlightConditions(state,{firerVehicleUuid:actor.uuid,firer:operator}).blinded;
-  const visibility=sightPenalty(operator.system,ownBlinding)+personalVision(operator,{night:false}).paint-cloudSteps(obscured);
-  const modifiers=attackModifiers({range:climbRange(source,target,range),firerSpeed,targetSpeed,effectiveSpeed:relative,skill:vehicleGunnery(operator.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),target:pedestrian?"pedestrian":"body",size,visibility,other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+guidanceModifier(actor.system)+(local.firePenalty??0)+paintPenalty(local,state.turn)});
+  const visibility=sightPenalty(operator.system,ownBlinding)+personalVision(operator,{night:false}).paint+cloudLinePenalty({...first,z:counterElevation(source)+firingHeight({mount:light.system.mount,vehicle:source.actor})},{...second,z:lowestPoint(target)+targetHeight({pedestrian,vehicle:target.actor})},sceneCloudVolumes(source.parent,scale,roadZones),{ruleset});
+  const modifiers=attackModifiers({range:climbRange(source,target,range),firerSpeed,targetSpeed,effectiveSpeed:relative,skill:vehicleGunnery(operator.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),target:pedestrian?"pedestrian":"body",size,visibility,other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+guidanceModifier(actor.system)+(local.firePenalty??0)+paintPenalty(local,state.turn),ruleset});
   // Classic p. 59 applies the normal modifiers, so p. 37's height penalty too. A light is not a weapon: no elevation limit.
   const height=heightModifier(lowestPoint(target)-counterElevation(source));
   if(height)modifiers.height=height;
@@ -284,7 +289,8 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
 export async function operatePortableSearchlight(actor,payload,state,user,{assertMovementComplete,tokenFor,tokenPose,roadZones,localState,roll}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to operate a portable searchlight.");
   if(!state.active||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
-  if(!controlsAvailable(actor.system))throw new Error("This character cannot act.");
+  const ruleset=activeRuleset(state);
+  if(!controlsAvailable(actor.system,{ruleset}))throw new Error("This character cannot act.");
   if(actor.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action first.");
   const ped=actor.system.pedestrian??{};
   if(actor.system.boarding?.encounter||ped.standingUntil>phaseStamp(state)||resting(ped))throw new Error("Finish boarding, standing or resting first.");
@@ -338,11 +344,11 @@ export async function operatePortableSearchlight(actor,payload,state,user,{asser
   const targetSpeed=pedestrian?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
   const firerSpeed=loose?loose.speed:carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system);
   const firerArc=facing(second,first);
-  const relative=counterTargetSpeed(tokenPose(source),tokenPose(target),firerSpeed,targetSpeed);
-  const size=pedestrian?0:targetSizeModifier({body:target.actor.system.design.body,firerArc});
+  const relative=counterTargetSpeed(tokenPose(source),tokenPose(target),firerSpeed,targetSpeed,{ruleset});
+  const size=pedestrian?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,ruleset});
   const ownBlinding=searchlightConditions(state,{firerVehicleUuid:carrier?.uuid??"",firer:actor}).blinded;
-  const visibility=sightPenalty(actor.system,ownBlinding)+personalVision(actor,{night:false}).paint-cloudSteps(obscured);
-  const modifiers=attackModifiers({range:climbRange(source,target,range),firerSpeed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),target:pedestrian?"pedestrian":"body",size,visibility,other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(carrier&&firerSpeed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)});
+  const visibility=sightPenalty(actor.system,ownBlinding)+personalVision(actor,{night:false}).paint+cloudLinePenalty({...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier})},{...second,z:lowestPoint(target)+targetHeight({pedestrian,vehicle:target.actor})},sceneCloudVolumes(source.parent,scale,roadZones),{ruleset});
+  const modifiers=attackModifiers({range:climbRange(source,target,range),firerSpeed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),target:pedestrian?"pedestrian":"body",size,visibility,other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(carrier&&firerSpeed?(role==="driver"?-3:-1):0)+(local.firePenalty??0),ruleset});
   const height=heightModifier(lowestPoint(target)-lowestPoint(source));
   if(height)modifiers.height=height;
   const dice=(await roll("2d6")).total;

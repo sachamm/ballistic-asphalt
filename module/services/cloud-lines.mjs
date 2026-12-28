@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Issue #225: the scene reads behind a 3D line-of-fire check through clouds. The geometry is in rules/cloud-lines.mjs.
-import {cloudLineDistance,cloudVolumes,targetHeight} from "../rules/cloud-lines.mjs";
+import {cloudLineDistance,cloudLinePenalty,cloudVolumes,targetHeight} from "../rules/cloud-lines.mjs";
 import {zonePolygons} from "../rules/hazards.mjs";
 import {isHotSmokeField} from "../rules/sand-and-hot-smoke.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 // Tear gas affects weapon and laser fire as smoke does (Classic p. 36).
 // A flame cloud blocks fire as a paint cloud does, alight or not (Compendium 1990 p. 79).
@@ -61,6 +62,11 @@ export function groundTargetCloudDistance({scene,scale,roadZones,state,token,ori
   if(!roadZones)return 0;
   const floor=counterElevation(token);
   return cloudLineDistance({...origin,z:floor+climbed+height},{...target,z:floor+targetOffset+targetHeight({ground:true})},sceneCloudVolumes(scene,scale,roadZones,{state}));
+}
+export function groundTargetCloudPenalty({scene,scale,roadZones,state,token,origin,target,height,climbed=0,targetOffset=0,ruleset}) {
+  if(!roadZones)return 0;
+  const floor=counterElevation(token);
+  return cloudLinePenalty({...origin,z:floor+climbed+height},{...target,z:floor+targetOffset+targetHeight({ground:true})},sceneCloudVolumes(scene,scale,roadZones,{state}),{ruleset:ruleset??activeRuleset(state)});
 }
 export function groundTargetHotSmokeDistance({scene,scale,roadZones,state,token,origin,target,height,climbed=0,targetOffset=0}) {
   if(!roadZones)return 0;
