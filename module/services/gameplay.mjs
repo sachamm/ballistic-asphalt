@@ -1919,6 +1919,12 @@ function participantHiddenFrom(other,state,user) {
   const counters=encounterCounters(other,state);
   return counters.length>0&&counters.every(token=>token.hidden===true);
 }
+// Whether none of a participant's counters can be seen, for a preview planned from what its user sees.
+function participantUnseen(other,state,user,sees) {
+  if(!other||!sees||other.testUserPermission?.(user,"OWNER"))return false;
+  const counters=encounterCounters(other,state);
+  return counters.length>0&&!counters.some(sees.counter);
+}
 function redactHiddenOrderError(error,entries,mover) {
   if(!error||!["movement-order","movement-choice"].includes(error.code))return error;
   const [first]=entries.filter(other=>other.remaining>0&&movesBefore(other,mover))
@@ -2139,7 +2145,7 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter(),{se
   for(const uuid of orderState.participants) {
     const other=await fromUuid(uuid),entry=movementOrderEntry(other,actor,orderState,user);
     participantReadSet.records.push({uuid,document:other??null,entry:entry?{...entry}:null});
-    if(entry)participants.push(entry);
+    if(entry&&!participantUnseen(other,orderState,user,sees))participants.push(entry);
   }
   const own=ownMovementInputs(actor,orderState),local=own.local,ownInputReadSet={state:orderState,expected:copyMovementData(own)};
   const sceneInputs=movementSceneInputs(token,geometry,orderState,sees),sceneInputReadSet={state:orderState,expected:copyMovementData(sceneInputs)};
@@ -2198,7 +2204,7 @@ function previewHazards(actor,prepared,state,user) {
     ...fieldsUnderPath(prepared.token,prepared.airborne&&!prepared.travel?.air?null:prepared.travel?prepared.travel.ground:prepared.path,state,user)]);
   return {pedestrians,hazards};
 }
-// What a player's preview may be planned from: counters, road fields and Regions they can see.
+// What a player's preview may be planned from: counters (and so the movement order), road fields and Regions they can see.
 const previewSight=user=>user.isGM?null:{
   counter:token=>!token.hidden&&token.object?.isVisible!==false,
   field:drawing=>!drawing?.hidden,

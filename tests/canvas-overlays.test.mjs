@@ -401,3 +401,20 @@ test("the Tactical Bar's preview is planned only from what its user can see, and
   assert.equal(controls.children.length,0,"a refused preview draws nothing");
   assert.equal((await viewerMovePreview(f.car,{...f.payload,phase:"old"},owner)).ok,false);
 });
+
+test("a vehicle outside the player's vision neither holds up their preview nor appears in it (#950)",async()=>{
+  const pilot=driver("Pilot"),rival=driver("Rival"),car=vehicle("Car",pilot),racer=vehicle("Racer",rival);
+  car.system.speed=10;racer.system.speed=60;game.actors.push(pilot,rival,car,racer);
+  const source=token(car,200,500,0),far=token(racer,1500,500,0);
+  racer.testUserPermission=user=>user.isGM===true;
+  await command("start");game.ballisticAsphalt={};
+  const payload={kind:"straight",distance:1,phase:phaseKey(encounter()),tokenUuid:source.uuid};
+  const seen=await viewerMovePreview(car,payload,owner);
+  assert.equal(seen.ok,false,"a faster vehicle in view moves first");assert.doesNotMatch(seen.publicMessage,/Racer/);
+  far.object.isVisible=false;
+  const unseen=await viewerMovePreview(car,payload,owner);
+  assert.equal(unseen.ok,true);assert.doesNotMatch(JSON.stringify(unseen.snapshot),/Racer/);
+  assert.equal((await viewerMovePreview(car,payload,gm)).ok,false);
+  // The move itself still keeps the order.
+  await assert.rejects(command("move",car,payload));
+});
