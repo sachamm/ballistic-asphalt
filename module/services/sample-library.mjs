@@ -12,7 +12,7 @@ import {isCarTrailer, trailerWheels} from "../rules/car-trailers.mjs";
 import {isTractorBody, isSemiTrailer, semiTrailerWheels} from "../rules/big-rigs.mjs";
 import {isCycleBody, isTrikeBody} from "../rules/cycles-trikes.mjs";
 import {isHelicopterBody} from "../rules/helicopters.mjs";
-import {isWaterBody} from "../rules/boats.mjs";
+import {isWaterBody, JET_DRIVE} from "../rules/boats.mjs";
 import {isHoverBody} from "../rules/hovercraft.mjs";
 import {artwork} from "./counters.mjs";
 
@@ -360,6 +360,13 @@ export function buildBrochureJournalData(sample, { stats = null, manufacturerNam
       const occupied = sample.crew || sample.gunners || sample.passengers;
       return weightLine(occupied ? "Weight before freight" : "Empty weight", stats.weight) +
         "<li>The tractor power plant limits the combined weight of tractor, trailer and freight.</li>";
+    }
+    if (stats.jetDrive && Number.isFinite(stats.power) && Number.isFinite(stats.maxLoad)) {
+      const poweredLimit = Math.floor(stats.power / JET_DRIVE.minPowerWeightRatio);
+      if (poweredLimit < stats.maxLoad) {
+        return weightLine("Weight / jet drive limit", stats.weight, poweredLimit) +
+          weightLine("Hull limit", stats.maxLoad);
+      }
     }
     if (!sample.design?.sidecar) return weightLine("Weight", stats.weight, stats.maxLoad);
     const sidecarWeight = stats.sidecarWeight ?? stats.sidecar?.weight;

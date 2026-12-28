@@ -184,3 +184,50 @@ using the winch. See Compendium 2e pp. 73 and 91.
 
 For Snag and Ash, switch the jammer off before using radar. Each change of
 jammer state costs a firing action (Compendium 2e p. 90).
+
+## R2-2C · Classic marine vehicles · #941
+
+### Council scores
+
+Five Astra High authors built these designs. Independent reviewers inspected
+the fleet at `fc475ff9`. At `7314cdfb` the council confirmed Ebb's driver
+receives the targeting bonus, Plover's galley is ashore and Awl's loaded
+speed accounts for Anika's gear. Rules and technical reviewers retained
+their scores for the other 12 designs. Gameplay reassessed all 15. The
+weighted mean is 9.96280 and the minimum is 9.949.
+
+| Vehicle key | Rules | Gameplay | Visual and technical | Weighted |
+| --- | ---: | ---: | ---: | ---: |
+| `cv-teal` | 10.00 | 9.88 | 9.95 | 9.949 |
+| `cv-plover` | 10.00 | 9.93 | 9.94 | 9.961 |
+| `cv-skim` | 10.00 | 9.94 | 9.94 | 9.964 |
+| `cv-shoe` | 10.00 | 9.91 | 9.97 | 9.964 |
+| `cv-awl` | 10.00 | 9.88 | 9.95 | 9.949 |
+| `cv-gimbal` | 10.00 | 9.94 | 9.97 | 9.973 |
+| `cv-weir` | 10.00 | 9.95 | 9.95 | 9.970 |
+| `cv-spill` | 10.00 | 9.92 | 9.95 | 9.961 |
+| `cv-firn` | 10.00 | 9.94 | 9.96 | 9.970 |
+| `cv-flake` | 10.00 | 9.91 | 9.96 | 9.961 |
+| `cv-oar` | 10.00 | 9.93 | 9.94 | 9.961 |
+| `cv-skeg` | 10.00 | 9.89 | 9.94 | 9.949 |
+| `cv-surge` | 10.00 | 9.92 | 9.97 | 9.967 |
+| `cv-ebb` | 10.00 | 9.94 | 9.95 | 9.967 |
+| `cv-neap` | 10.00 | 9.95 | 9.97 | 9.976 |
+
+### Operating notes
+
+Count personal gear separately from each craft's occupied weight. With
+Compendium weight accounting, Etta has 1.5 lb left on Teal after her armor,
+life jacket, radio and compact tools. Anika has 46 lb left on Awl with her
+armor, radio and portable medical kit. That gear brings Awl to 854 lb and
+reduces its top speed from 90 to 87.5 mph. The pickup crew takes the swimmer.
+Oren has 2 lb left on Skeg with armor and radio. His rescue kit stays on Oar.
+Recheck the load before changing riders or adding gear.
+
+Skeg rises onto its foils at 35 mph and settles below that speed. Oar's
+jet drive limits the whole boat to 28,000 lb despite its 40,000 lb hull
+rating. Shoe and Flake lose half their acceleration when they start using
+the final 500 lb of payload. With Benjie's 20 lb of personal gear aboard,
+Shoe maintains 5 mph per turn through 1,465 lb of freight. With Nell's
+17.5 lb aboard, Flake does so through 4,757.5 lb. Track deck assignments
+and camera operation at the table.
