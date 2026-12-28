@@ -300,12 +300,13 @@ test("collapse takes gear DP after direct blast damage",async()=>{
   assert.equal(terrain(gear).dp,4);
 });
 
-for(const preset of ["lightAntiTank","compactAntiTank"])for(const aim of ["direct","intercept","clear","classic direct","classic intercept"])
+for(const preset of ["lightAntiTank","compactAntiTank"])for(const aim of ["direct","intercept","clear","classic direct","classic intercept","elevated direct","climbing direct","elevated intercept"])
 test(preset+" structural burst "+aim,async()=>{
   const classic=aim.startsWith("classic"),direct=aim.endsWith("direct");
+  const climbing=aim==="climbing direct",elevated=climbing||aim.startsWith("elevated");
   resetGameplay({ruleset:classic?"classic-2014":"deluxe-1985"});canvas.scene=scene;
   scene.levels.set("parallel",{});
-  const wall=aim==="clear"?null:box(300,400,250,200,30);
+  const wall=aim==="clear"?null:box(300,400,250,200,30,4,elevated?60:10);
   function pedestrian(name,x,y){
     const actor=driver(name);
     actor.system.pedestrian={pace:"stationary",cover:"open"};
@@ -317,9 +318,16 @@ test(preset+" structural burst "+aim,async()=>{
   pedestrian("Parallel",500,660).level="parallel";
   pedestrian("Distant",670,620);
   const target=direct?null:pedestrian("Missed",412,900);
+  if(elevated){
+    shooter.elevation=climbing?2.5:40;
+    if(target)target.elevation=40;
+    near.elevation=40;
+    pedestrian("Street",560,650).elevation=0;
+  }
   await command("setupPersonal",shooter.actor,{preset});
   await command("setBuildingScenario",null,{enabled:true});
   await command("start");
+  if(climbing)shooter.actor.system.pedestrian.climb={encounter:saved.id,height:37.5,top:60};
   const args=direct?{targetType:"ground",structure:"building",groundX:4.25,groundY:4.1,modifier:20}
     :{targetType:"body",targetUuid:target.uuid,carryMiss:true,modifier:-20};
   const report=await command("personalAttack",shooter.actor,{itemId:shooter.actor.items.at(-1).id,...args});
