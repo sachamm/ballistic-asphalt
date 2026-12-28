@@ -154,13 +154,26 @@ test("GM imports preserve installed parts, art and priced Classic brochures", as
     const items = v.items.map(resolveItem);
     const stats = evaluate(v, buildVehicleActorData(v, { items }).system, items);
     const manufacturerName = v.name.split(" ")[0];
+    const crew = [
+      { actorId: "pilot", role: "driver" },
+      ...Array.from({ length: v.gunners }, (_, i) => ({ actorId: "gunner-" + i, role: "gunner" })),
+      ...Array.from({ length: v.passengers }, (_, i) => ({ actorId: "rider-" + i, role: "passenger" }))
+    ];
     const { actor, journal } = await importSampleVehicle(v, {
-      user: { isGM: true }, items, stats, manufacturerName, createBrochure: true
+      user: { isGM: true }, items, stats, crew, manufacturerName, createBrochure: true
     });
     assert.deepEqual(actor.items, items, v.key);
     assert.equal(actor.img, v.image);
     assert.equal(actor.flags["ballistic-asphalt"].sampleRuleset, "classic-2014");
-    assert.equal(evaluate(v, actor.system, actor.items).cost, stats.cost);
+    assert.deepEqual(actor.system.crew, crew, v.key);
+    const count = role => actor.system.crew.filter(member => member.role === role).length;
+    const loaded = evaluate({
+      ruleset: v.ruleset, crew: count("driver"), gunners: count("gunner"), passengers: count("passenger")
+    }, actor.system, actor.items);
+    assert.ok(loaded.valid, v.key);
+    for (const field of ["cost", "weight", "usedSpaces", "acceleration", "topSpeed", "handlingClass"]) {
+      assert.equal(loaded[field], stats[field], v.key + " " + field);
+    }
     assert.equal(actor.system.topSpeed, stats.topSpeed);
     assert.equal(actor.system.handlingClass, stats.handlingClass);
     const m = v.marketing;
