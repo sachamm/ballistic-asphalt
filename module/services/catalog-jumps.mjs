@@ -113,9 +113,8 @@ export async function recordCatalogTakeoff(actor,payload,local,state,counter=nul
 
 // Read-only landing admission. `moved`: the vehicle has finished this phase's movement.
 export function planCatalogLanding(actor,payload,state,moved) {
-  refuseDeluxeCatalog(state);
   const record=catalogFlightOf(actor);
-  if(!record)throw new Error(`With the ${BOOK} jump rules on, a landing is worked out from its flight: record the takeoff or the fall first.`);
+  if(!record){refuseDeluxeCatalog(state);throw new Error(`With the ${BOOK} jump rules on, a landing is worked out from its flight: record the takeoff or the fall first.`);}
   // The landing is marked done by the flight's id.
   if(typeof record.id!=="string"||!record.id)throw new Error("The saved flight record has no id; the GM reviews this vehicle's turn state before the landing is resolved.");
   if(payload.flight!==undefined&&payload.flight!==null&&payload.flight!==record.id)throw new Error("This landing request is for a flight that has already landed or been replaced; refresh the sheet.");

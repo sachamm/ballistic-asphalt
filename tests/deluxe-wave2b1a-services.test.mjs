@@ -44,6 +44,9 @@ test("publications, catalog-jumps, critical-hits, structural-fire, shot-conditio
   assert.throws(()=>planCatalogTakeoff(car,{angle:30},{},s),/Original \(Deluxe 1985\)/);
   assert.throws(()=>planCatalogFall(car,{height:2},s),/Original \(Deluxe 1985\)/);
   assert.throws(()=>planCatalogLanding(car,{},s,true),/Original \(Deluxe 1985\)/);
+  car.system.turnState={airborne:{...planCatalogFall(car,{height:1},c),id:"f1"}};
+  assert.equal(planCatalogLanding(car,{},{...s,turn:1,phase:5},true).record.id,"f1");
+  car.system.turnState={};
   assert.equal(await criticalOn({kind:"building",amount:4},s),"double");
   assert.equal(await criticalOn({lamppost:true,amount:3},s),"double");
   assert.equal(await criticalOn({kind:"building",amount:4},c),"");
@@ -106,6 +109,12 @@ test("personal-tripods and medical Deluxe cover, reload, rescue, and recovery",a
   assert.match(await reloadTripod(p,{itemId:tr.id,magazineId:mag.id,phase:"dx1:1:1",tokenUuid:tok.uuid},s,gm,{tokenFor:async()=>tok,tokenPose:poseOf,assertMovementComplete:async()=>{}}),/20 phases/);
   assert.equal(p.system.personalOperation.at,20);
   assert.match(await finishTripodReload(p,p.system.personalOperation,s),/loaded 1 round/);assert.equal(tr.system.ammunition.value,10);
+  await p.createEmbeddedDocuments("Item",[{name:"GL",type:"weapon",system:{personal:true,kind:"tripodWeapon",personalProfile:"grenadeLauncher",wearMode:"laidDown",durability:{value:2,max:2},ammunition:{value:1,max:3},grenadeRounds:["fragmentation"]}},{name:"GLMag",type:"component",system:{personal:true,kind:"tripodMagazine",personalProfile:"grenadeLauncher",wearMode:"carried",durability:{value:1,max:1},ammunition:{value:3,max:3},grenadeRounds:["smoke","flash","fragmentation"],cost:100,weight:10}}]);
+  const gl=p.items.contents.find(i=>i.name==="GL"),glMag=p.items.contents.find(i=>i.name==="GLMag");
+  await p.update({"system.personalOperation":{kind:"tripodReload",owner:p.uuid,encounter:s.id,weapon:gl.id,magazine:glMag.id,member:0,at:20}});
+  assert.match(await finishTripodReload(p,p.system.personalOperation,s),/loaded 2 rounds/);
+  assert.deepEqual(gl.system.grenadeRounds,["fragmentation","smoke","flash"]);
+  assert.equal(glMag.system.grenadeRounds.length,1);
   await injurePerson(p,1,s,{weaponHit:true,tripodShieldInterceptionDie:2,pose:{scene:tok.parent.id,x:1.25,y:1.5}});
   assert.equal(tr.system.durability.value,1);assert.equal(p.system.health.value,3);
   await p.update({"system.health.value":0,"system.medical":{injury:{encounter:"dx1",at:0},stable:false,dead:false}});
@@ -123,11 +132,18 @@ test("personal-combat Deluxe braced, LAW burst, and targetMissileId",async()=>{
   const cTok=token(car,100,100,0),gTok=token(tg,300,100,0),s=dx({participants:[car.uuid,tg.uuid],missiles:[{id:"m1",name:"Missile",pose:{x:3,y:1.5},target:car.uuid}]});
   let burst=null;
   const deps={structuralDeps:()=>({tokenPose:poseOf,state:s}),tokenFor:async()=>cTok,tokenPose:poseOf,assertMovementComplete:async()=>{},roadZones:()=>[],localState:()=>({}),roll:rolls([[6,6],[4,4]]),saveEncounter:async()=>{},encounter:()=>s,occupants:()=>[],burstHits:async(_sc,pt,rad,_st,opts)=>{burst={rad,opts};return {hits:[{actorUuid:tg.uuid,amount:3,personalBurst:true}],reports:["burst 3"]};}};
-  assert.match(await personalAttack(sh,{itemId:law.id,targetUuid:gTok.uuid,firingSide:"right",phase:"dx1:1:1",carrierTokenUuid:cTok.uuid},s,gm,deps),/"braced":1/);
+  const fire=(p,st=s,d=deps)=>{sh.system.lastFired="";rifle.system.lastFired="";return personalAttack(sh,{firingSide:"right",phase:`${st.id}:1:1`,carrierTokenUuid:cTok.uuid,...p},st,gm,d);};
+  assert.match(await fire({itemId:law.id,targetUuid:gTok.uuid}),/"braced":1/);
   assert.equal(burst?.rad,2);assert.equal(burst?.opts?.half,false);
-  sh.system.lastFired="";assert.match(await personalAttack(sh,{itemId:rifle.id,targetMissileId:"m1",firingSide:"right",phase:"dx1:1:1",carrierTokenUuid:cTok.uuid},s,gm,{...deps,roll:rolls([[6,6],3])}),/guided missile destroyed/);
+  assert.match(await fire({itemId:rifle.id,targetMissileId:"m1"},s,{...deps,roll:rolls([[6,6],3])}),/guided missile destroyed/);
   assert.equal(s.missiles.length,0);
-  sh.system.lastFired="";await assert.rejects(personalAttack(sh,{itemId:rifle.id,targetMissileId:"m1",firingSide:"right",phase:"cl1:1:1",carrierTokenUuid:cTok.uuid},cl({participants:[car.uuid],missiles:[{id:"m1",name:"M",pose:{x:3,y:1.5},target:car.uuid}]}),gm,deps),/Original \(Deluxe 1985\)/);
+  s.missiles=[{id:"m2",pose:{x:3,y:1.5},target:car.uuid}];
+  assert.match(await fire({itemId:rifle.id,targetMissileId:"m2"},s,{...deps,roll:rolls([[1,1]])}),/Guided missile/);
+  assert.match(await fire({itemId:rifle.id,targetMissileId:"m2"},s,{...deps,roll:rolls([[6,6],3])}),/Guided missile.*guided missile destroyed/);
+  const blk=vehicle("Blocker",driver("B"));game.actors.push(blk);token(blk,200,100,0);
+  s.missiles=[{id:"m3",name:"Blocked",pose:{x:3,y:1.5},target:car.uuid}];s.participants.push(blk.uuid);
+  await assert.rejects(fire({itemId:rifle.id,targetMissileId:"m3"}),/blocks the firing line/);
+  await assert.rejects(fire({itemId:rifle.id,targetMissileId:"m1"},cl({participants:[car.uuid],missiles:[{id:"m1",name:"M",pose:{x:3,y:1.5},target:car.uuid}]})),/Original \(Deluxe 1985\)/);
 });
 
 test("maintenance, power-supply, characters, and fight-awards Deluxe",async()=>{

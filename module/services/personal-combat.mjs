@@ -152,14 +152,13 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
         if(firingSide&&!inArc(first,second,firingSide,sourceDims))throw outOfArc("Fire through the selected vehicle side arc.");
         if(range>maxRange)throw new Error(`Target exceeds this weapon's maximum range of ${maxRange} inches.`);
         if(wallBlocksSight(wallsAt(source),{x:muzzle.x*scale,y:muzzle.y*scale},{x:second.x*scale,y:second.y*scale}))throw new Error("A wall blocks the line of fire.");
-        const start3d={...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier,mount:roof==="sunroof"?"sunroof":""})},end3d={...second,z:lowestPoint(source)};
-        const clouds=sceneCloudVolumes(source.parent,scale,roadZones),crossed=cloudLineDistance(start3d,end3d,clouds),cloudPenalty=cloudLinePenalty(start3d,end3d,clouds,{ruleset});
+        requireOpenLine({source,target:null,ray:{...first,...muzzle,rotation:lineHeading(muzzle,second,lineHeading(first,muzzle,first.rotation))},range,state,poseOf:tokenPose});
+        const start3d={...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier,mount:roof==="sunroof"?"sunroof":""})},end3d={...second,z:lowestPoint(source)},clouds=sceneCloudVolumes(source.parent,scale,roadZones),crossed=cloudLineDistance(start3d,end3d,clouds);
         if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke, paint or gas cloud blocks this personal laser.");
         const speed=loose?loose.speed:carrier?Math.abs(carrier.system.speed):footSpeed(actor);
         if(local.specialAimBlocked&&speed||local.firePenalty===null)throw new Error("The vehicle's current movement prevents aimed fire.");
-        const part=missile.target===source.uuid||Boolean(carrier&&missile.target===carrier.uuid)?"missileTarget":"missileOther";
-        const vision=personalVision(actor,{night:state.nightCombat}),lit=searchlightConditions(state,{night:vision.night,firerVehicleUuid:carrier?.uuid??"",firer:actor});
-        const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed:0,effectiveSpeed:0,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),target:part,visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint+cloudPenalty,other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0),ruleset});
+        const part=missile.target===source.uuid||Boolean(carrier&&missile.target===carrier.uuid)?"missileTarget":"missileOther",vision=personalVision(actor,{night:state.nightCombat}),lit=searchlightConditions(state,{night:vision.night,firerVehicleUuid:carrier?.uuid??"",firer:actor});
+        const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed:0,effectiveSpeed:0,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),target:part,visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint+cloudLinePenalty(start3d,end3d,clouds,{ruleset}),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0),ruleset});
         if(carrier&&speed===0)modifiers.braced=DELUXE_BRACED_BONUS;
         return {missile,part,range,distance:range,crossed,sustained:0,modifiers,automaticHit:false,toHit:data.toHit,first,second,muzzle};
       }
@@ -401,5 +400,5 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
   }
   const silencedNote=hasSilencer(weapon)?` Suppressed (audible within ${SILENCER_HEARING_RANGE}", no muzzle flash).`:"";
   const carriedReport=!rolled.missed||!carry?"":carry.none?` The miss goes no further: ${carry.none}.`:` The miss carries on to ${carry.target.name??carry.target.actor.name}: ${carriedOn.report}`;
-  return `${actor.name}, ${weapon.name} → ${shot.missile?.name??shot.object?.name??target.name??target.actor.name}: ${rolled.report}${silencedNote}${smokeNote}${carriedReport}${notes.length?" "+notes.join(". "):""}`;
+  return `${actor.name}, ${weapon.name} → ${shot.missile?(shot.missile.name??"Guided missile"):(shot.object?.name??target.name??target.actor.name)}: ${rolled.report}${silencedNote}${smokeNote}${carriedReport}${notes.length?" "+notes.join(". "):""}`;
 }

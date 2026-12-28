@@ -21,8 +21,7 @@ function actuatorFor(actor,id) {
 
 export async function configureGuardPair(actor,payload,state) {
   if(state.active)throw new Error("Configure retractable wheel guards between encounters.");
-  const ruleset=activeRuleset(state);
-  const item=actuatorFor(actor,payload.itemId),guards=wheelguardPair(actor.items.contents,payload.members,actor.system.design,{ruleset});
+  const item=actuatorFor(actor,payload.itemId),guards=wheelguardPair(actor.items.contents,payload.members,actor.system.design,{ruleset:activeRuleset(state)});
   if(typeof payload.raised!=="boolean")throw new Error("Choose the pair's initial position.");
   if(actor.items.some(other=>other.id!==item.id&&other.system.kind==="guardActuator"&&other.system.location!=="cargo"&&other.system.guardMembers?.some(id=>payload.members.includes(id))))throw new Error("A wheel guard already belongs to another actuator pair.");
   const old=(item.system.guardMembers??[]).filter(id=>!payload.members.includes(id)&&actor.items.get(id)?.system.kind==="wheelguard");
@@ -118,8 +117,7 @@ export async function interceptWheelguard(actor,index,hit,roll,state=null) {
   if(guard.system.guardFake)return {amount:hit.amount,summary:`fake wheel guard destroyed (${dice}), nothing stopped`,guard:itemChange(guard.id,{"system.guardArmor.value":0,"system.guardMetal.value":0,"system.durability.value":0})};
   // A weapon that harms only people and tires is stopped by the shroud and does nothing to it (Compendium 1990 p. 76).
   if(hit.softOnly)return {amount:0,summary:`wheel guard intercepted (${dice}); ${SOFT_NOTHING}`,guard:itemChange(guard.id,{"system.guardArmor.value":guard.system.guardArmor.value,"system.guardMetal.value":guard.system.guardMetal.value,"system.durability.value":guard.system.durability.value})};
-  const ruleset=activeRuleset(state);
-  const data=guard.system,result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:data.guardMetal.value,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),metalReflective:reflectiveMetal(sectionMetalFinish(actor.system.design,"body")),dice:hit.dice??[],burst:hit.burst,fireproofLess:fireproofLessFor(hit,data.armorType),metalLossFrom:hit.metalLossFrom??0,armorType:data.armorType,ruleset});
+  const data=guard.system,result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:data.guardMetal.value,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),metalReflective:reflectiveMetal(sectionMetalFinish(actor.system.design,"body")),dice:hit.dice??[],burst:hit.burst,fireproofLess:fireproofLessFor(hit,data.armorType),metalLossFrom:hit.metalLossFrom??0,armorType:data.armorType,ruleset:activeRuleset(state)});
   return {amount:result.remaining,summary:`wheel guard intercepted (${dice}), absorbed ${result.absorbed}`,guard:itemChange(guard.id,{"system.guardArmor.value":result.plastic,"system.guardMetal.value":result.metal,"system.durability.value":result.plastic+result.metal>0?1:0})};
 }
 

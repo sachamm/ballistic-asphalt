@@ -266,12 +266,12 @@ export async function finishTripodReload(actor, operation, state) {
     const {index, data} = selectedMember(weapon, {member: operation.member ?? 0});
     const missing = data.ammunition.max - data.ammunition.value;
     if (missing <= 0 || (magazine.system.ammunition?.value ?? 0) <= 0) throw new Error("no rounds could be transferred");
-    const transfer = Math.min(missing, magazine.system.ammunition.value);
-    const loaded = data.ammunition.value + transfer, left = magazine.system.ammunition.value - transfer;
-    const update = index ? {"system.tripodLinked": weapon.system.tripodLinked.map((entry, i) =>
-      i === index - 1 ? {...entry, rounds: loaded} : {...entry})} : {"system.ammunition.value": loaded};
-    await savePerson(actor, {items: [itemPatch(weapon, update), itemPatch(magazine, {"system.ammunition.value": left})]},
-      () => selectedMember(weapon, {member: index}).data.ammunition.value === loaded && magazine.system.ammunition.value === left, `completing the reload of ${weapon.name}`);
+    const launcher = tripodLauncherItem(weapon) ? planTripodLauncherReload(weapon.system, magazine.system) : null, worth = launcher ? tripodLauncherMagazineLoad(launcher.magazine) : null;
+    const transfer = Math.min(missing, magazine.system.ammunition.value), loaded = data.ammunition.value + transfer, left = magazine.system.ammunition.value - transfer;
+    const update = index ? {"system.tripodLinked": weapon.system.tripodLinked.map((entry, i) => i === index - 1 ? {...entry, rounds: loaded} : {...entry})} : {"system.ammunition.value": loaded};
+    const spentTwgmReload = tripodWireMissileReloadItem(magazine) && left === 0;
+    await savePerson(actor, {items: [itemPatch(weapon, {...update, ...(launcher ? {"system.grenadeRounds": launcher.weapon} : {})}), itemPatch(magazine, {"system.ammunition.value": left, ...(spentTwgmReload ? {"system.ge": 0} : {}), ...(launcher ? {"system.grenadeRounds": launcher.magazine, "system.cost": worth.cost, "system.weight": worth.weight} : {})})]},
+      () => selectedMember(weapon, {member: index}).data.ammunition.value === loaded && magazine.system.ammunition.value === left && (!spentTwgmReload || magazine.system.ge === 0) && (!launcher || JSON.stringify([weapon.system.grenadeRounds, magazine.system.grenadeRounds, magazine.system.cost, magazine.system.weight]) === JSON.stringify([launcher.weapon, launcher.magazine, worth.cost, worth.weight])), `completing the reload of ${weapon.name}`);
     return `${actor.name}: loaded ${transfer} round${transfer === 1 ? "" : "s"} into ${weapon.name} from ${magazine.name}.`;
   } catch (error) {
     return `${actor.name}: tripod reload cancelled; ${error.message}.`;
