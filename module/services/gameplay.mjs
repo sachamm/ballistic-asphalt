@@ -2112,7 +2112,7 @@ export async function prepareVehicleMove(actor,payload,user,state=encounter()) {
   verifyMovementScene(token,geometry,sceneInputReadSet);
   let plan;
   try{plan=planVehicleMove(snapshot,payload);}
-  catch(error){throw redactHiddenOrderError(error,snapshot.participants,{speed:Math.abs(snapshot.speed),onFoot:false,reflexes:snapshot.reflexes});}
+  catch(error){throw redactHiddenOrderError(error,snapshot.participants,{speed:Math.abs(snapshot.speed),onFoot:false,...orderStanding(actor,state)});}
   verifyTokenPosition(token,plan.continuousPreview,snapshot.positionProjection,plan.tokenPatch);
   verifyNativeTokenMovement(token,plan.tokenPatch);
   const pushing=planPushes(token,plan.pushes,state);
@@ -8309,14 +8309,14 @@ async function collide(actor,payload,state,user) {
     const {heading,plan}=planPedestrianCollision(actor,source,target,payload,state);
     return `${(await hitPedestrian(actor,source,target,plan,state,{heading},pedestrianDeps())).join("; ")}. Continued contact is recorded and will not count as a new collision.${aloftNote(actor)}`;
   }
-  const hasBoundaryInput=payload.boundaryDecision!==undefined||payload.geometryRevision!==undefined||payload.useBoundaryDecision===true;
+  const hasBoundaryInput=payload.boundaryDecision!=null||payload.geometryRevision!=null||payload.useBoundaryDecision===true;
   let acceptedBoundary=null,effectivePayload=payload;
   if(hasBoundaryInput) {
     const pairKey=target?.actor?.uuid?contactKey(actor.uuid,target.actor.uuid):"";
     const candidate=payload.boundaryDecision??(pairKey?state.boundaryCollisions?.[pairKey]:null);
     const liveDequeue=boundaryLiveContext(actor,source,target,state,candidate?.defenderId);
     if(!liveDequeue)throw new Error("Boundary collision decision invalidated (token-mismatch): the collision counters are unavailable.");
-    if(payload.geometryRevision!==undefined&&candidate&&payload.geometryRevision!==candidate.geometryRevision)throw new Error("Boundary collision decision invalidated (geometry-changed): payload geometry revision does not match the recorded decision.");
+    if(payload.geometryRevision!=null&&candidate&&payload.geometryRevision!==candidate.geometryRevision)throw new Error("Boundary collision decision invalidated (geometry-changed): payload geometry revision does not match the recorded decision.");
     acceptedBoundary=assertBoundaryDecision(candidate,liveDequeue);
     assertBoundaryDecisionCurrent(acceptedBoundary,state);
     if(payload.type!==undefined&&payload.type!=="auto"&&payload.type!==acceptedBoundary.selectedType)throw new Error("Boundary collision decision invalidated (type-mismatch): requested collision type does not match the defender's recorded choice.");
@@ -8387,7 +8387,9 @@ async function collide(actor,payload,state,user) {
   // "applied" (all effects saved) or a phase end, so an interrupted collision
   // never applies twice. Later saves of this encounter object carry the record.
   state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,target.actor.uuid],tokens:[source.uuid,target.uuid],scene:source.parent.id,turn:state.turn,phase:state.phase});
-  if(acceptedBoundary&&state.boundaryCollisions?.[acceptedBoundary.contact])delete state.boundaryCollisions[acceptedBoundary.contact];
+  const pairBoundaryKey=contactKey(actor.uuid,target.actor.uuid);
+  if(state.boundaryCollisions?.[pairBoundaryKey])delete state.boundaryCollisions[pairBoundaryKey];
+  if(acceptedBoundary&&acceptedBoundary.contact!==pairBoundaryKey&&state.boundaryCollisions?.[acceptedBoundary.contact])delete state.boundaryCollisions[acceptedBoundary.contact];
   await saveEncounter(state);
   const movement=massive.applies?{finish:mover===massive.heavy?massive.heavyFinishes:false,push:mover===massive.heavy&&massive.push}:impactMovement(selected.type,result,mover,over),flightReports=[];
   // Each vehicle is struck by the other (issue #590).

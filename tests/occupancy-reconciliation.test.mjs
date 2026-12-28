@@ -3,6 +3,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {
   analyzeParticipantConflicts,
+  applyRepairRoster,
   buildActiveReconciliationPreview,
   buildRepairRosterPreview,
   reservationNoteText
@@ -287,6 +288,17 @@ test("active reconciliation verifies reservation and shared-equipment removals o
 
   // Restore Car B update and verify retry succeeds cleanly.
   carB.update=origUpdate;
+  // Cancelled driver update must roll back Car B reservation removal so conflict & retry remain intact.
+  const origPersonUpdate=p.update.bind(p);
+  p.update=async()=>undefined;
+  await assert.rejects(
+    reconcileOccupancyConflict({confirm:true,expectedRevision:freshPreview.preview.revision,choices:{[p.uuid]:carA.uuid},removeConflictingReservation:true},gm),
+    /Physical occupancy assignment for Legacy Driver could not be confirmed saved/
+  );
+  assert.equal(p.system.seatedVehicle,undefined,"driver remains unmutated");
+  assert.equal(carB.system.crew.some(m=>m.actorId===p.id),true,"crew reservation rolled back after cancelled driver update");
+  assert.equal(diagnoseEncounterConflicts().ok,false,"conflict stays visible for retry");
+  p.update=origPersonUpdate;
   const retried=await reconcileOccupancyConflict({confirm:true,expectedRevision:freshPreview.preview.revision,choices:{[p.uuid]:carA.uuid},removeConflictingReservation:true},gm);
   assert.equal(retried.applied,true);
   assert.equal(p.system.seatedVehicle,carA.uuid);
@@ -309,6 +321,15 @@ test("active reconciliation verifies reservation and shared-equipment removals o
     reconcileOccupancyConflict({confirm:true,expectedRevision:itemPreview.preview.revision,removeSharedEquipmentFrom:{[shared.uuid]:vB.uuid}},gm),
     /Shared equipment removal for Shared gadget on Veh B could not be confirmed saved/
   );
+
+  // Invalid removeSharedEquipmentFrom target throws; clean applyRepairRoster returns applied:false.
+  assert.throws(
+    ()=>buildActiveReconciliationPreview({state:encounter(),participants:[vA,vB],removeSharedEquipmentFrom:{[shared.uuid]:"Actor.missing"}}),
+    /Choose one of the conflicting vehicles to remove Shared gadget from/
+  );
+  const cleanPreview=buildRepairRosterPreview({participants:[carA],state:{active:false}});
+  const cleanApply=applyRepairRoster({participants:[carA],state:{active:false},expectedRevision:cleanPreview.revision,user:gm});
+  assert.equal((await cleanApply).applied,false);
 });
 
 test("active legacy double-occupancy reconciliation NEVER replays interrupted (applying) or applied collisions",async()=>{
@@ -439,5 +460,17 @@ test("movementOrderEntry aligns with helicopter climb deductions and redacts hid
   // Player's slower car can now move cleanly because the helicopter's phase-1 movement is fully spent on climb!
   const moveReport=await execute({action:"move",actorUuid:playerCar.uuid,payload:{phase:phaseKey(encounter()),tokenUuid:playerTok.uuid,kind:"straight",distance:0.5}},owner);
   assert.match(moveReport,/Player Car/);
+  // Hidden same-speed vehicle with higher reflexes redacts movement-choice refusal too.
+  hiddenCar.system.speed=20;
+  hiddenCar.system.turnState.reflexCheck={version:1,encounterId:saved.id,status:"rolled",driverUuid:h.uuid,total:9};
+  playerCar.system.turnState.reflexCheck={version:1,encounterId:saved.id,status:"rolled",driverUuid:p.uuid,total:3};
+  await assert.rejects(
+    execute({action:"move",actorUuid:playerCar.uuid,payload:{phase:phaseKey(encounter()),tokenUuid:playerTok.uuid,kind:"straight",distance:0.5}},owner),
+    error=>{
+      assert.equal(error.message,"GM is resolving an action first.");
+      assert.doesNotMatch(error.message,/Shadow/);
+      return true;
+    }
+  );
   assert.ok(heliTok);
 });

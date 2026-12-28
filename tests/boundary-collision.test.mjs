@@ -434,3 +434,13 @@ test("boundary geometry reads long-truck target design body and bed layout and u
   assert.equal(vanPreview.border,true);
   assert.notEqual(vanPreview.geometryRevision,flatPreview.geometryRevision,"long-truck target bed layout is reflected in boundary geometryRevision");
 });
+
+test("explicit null boundary fields act as absent and manual GM collision clears stale boundaryCollisions",async()=>{
+  const {a,source,target}=await boundaryFixture();
+  const preview=boundaryCollisionPreview(a,{tokenUuid:source.uuid,targetUuid:target.uuid});
+  await recordBoundaryCollision(a,{tokenUuid:source.uuid,targetUuid:target.uuid,phase:preview.phase,geometryRevision:preview.geometryRevision,selectedType:"sideswipe"},owner);
+  assert.ok(saved.boundaryCollisions[preview.contact]);
+  const report=await command("collision",a,{tokenUuid:source.uuid,targetUuid:target.uuid,type:"t-bone",sideA:"auto",sideB:"auto",boundaryDecision:null,geometryRevision:null});
+  assert.match(report,/^t-bone/);
+  assert.equal(saved.boundaryCollisions[preview.contact],undefined,"manual GM resolution clears stale boundary decision");
+});

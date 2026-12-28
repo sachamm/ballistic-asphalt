@@ -368,7 +368,7 @@ export async function applyRepairRoster({
     });
   }
   const after=analyzeParticipantConflicts({participants,state,occupantsOf,equipmentIdsOf,actors});
-  return {applied:true,revisionBefore:preview.revision,preview,changes,after};
+  return {applied:changes.length>0,revisionBefore:preview.revision,preview,changes,after};
 }
 
 // Deterministic digest of live encounter & affected document state for active reconciliation.
@@ -524,6 +524,7 @@ export function buildActiveReconciliationPreview({
 
   for(const conflict of diagnostic.sharedEquipment) {
     const removeFrom=removeSharedEquipmentFrom?.[conflict.documentUuid]??null;
+    if(removeFrom&&!conflict.vehicleUuids.includes(removeFrom))throw new Error(`Choose one of the conflicting vehicles to remove ${conflict.itemName} from.`);
     for(const contact of conflict.collisionStatus) {
       if(!contact.status||seenContactKeys.has(contact.key))continue;
       seenContactKeys.add(contact.key);
@@ -546,7 +547,7 @@ export function buildActiveReconciliationPreview({
       itemName:conflict.itemName,
       vehicleUuids:conflict.vehicleUuids,
       vehicleNames:conflict.vehicleNames,
-      removeFromVehicleUuid:removeFrom&&conflict.vehicleUuids.includes(removeFrom)?removeFrom:null,
+      removeFromVehicleUuid:removeFrom,
       dependentRecords:conflict.collisionStatus.filter(entry=>entry.status).map(entry=>({kind:"collision-contact",...entry}))
     });
   }
@@ -638,9 +639,9 @@ export async function reconcileOccupancyConflict(payload={},state,user,{
       const person=lookupActor(actors,plan.personId)??resolvedParticipants.find(entry=>entry?.uuid===plan.personUuid);
       if(!person)throw new Error(`Driver record ${plan.personName} is no longer available.`);
       const targetUuid=plan.retainedAssignment.vehicleUuid;
-      if(payload.removeConflictingReservation===true) {
-        const removedBackups=[];
-        try {
+      const removedBackups=[];
+      try {
+        if(payload.removeConflictingReservation===true) {
           for(const removal of plan.conflictingRemoval) {
             const other=vehicleByUuid.get(removal.vehicleUuid);
             if(!other)continue;
@@ -654,16 +655,16 @@ export async function reconcileOccupancyConflict(payload={},state,user,{
             }
             removedBackups.push({other,prevCrew,prevSidecar});
           }
-        } catch(error) {
-          for(const {other,prevCrew,prevSidecar} of removedBackups.reverse()) {
-            await other.update({"system.crew":prevCrew,...(prevSidecar?{"system.sidecar.passengerId":prevSidecar}:{})}).catch(()=>{});
-          }
-          throw error;
         }
-      }
-      await person.update({"system.onFoot":false,"system.seatedVehicle":targetUuid});
-      if(person.system.onFoot!==false||person.system.seatedVehicle!==targetUuid) {
-        throw new Error(`Physical occupancy assignment for ${person.name} could not be confirmed saved.`);
+        await person.update({"system.onFoot":false,"system.seatedVehicle":targetUuid});
+        if(person.system.onFoot!==false||person.system.seatedVehicle!==targetUuid) {
+          throw new Error(`Physical occupancy assignment for ${person.name} could not be confirmed saved.`);
+        }
+      } catch(error) {
+        for(const {other,prevCrew,prevSidecar} of removedBackups.reverse()) {
+          await other.update({"system.crew":prevCrew,...(prevSidecar?{"system.sidecar.passengerId":prevSidecar}:{})}).catch(()=>{});
+        }
+        throw error;
       }
       appliedChanges.push({
         kind:"double-occupancy",
