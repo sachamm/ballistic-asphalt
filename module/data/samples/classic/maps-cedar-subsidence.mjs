@@ -58,7 +58,7 @@ const cedar = {
     brief: "The scaler weighed a load twice and found six tons missing. The mill wants the original ticket. Someone at the yard wants the car that carries it run off the road.",
     objectives: [
       "Use identical armed cars and equally skilled drivers. Set centers in pixels from the upper left, both facing east. Start the scaler at (800, 1200) at 40 mph and the tail at (300, 1200) at 50 mph. Play two heats, switching roles and restoring cars, crews and terrain.",
-      "Take the ticket through either fork. The scaler's center must pass east through the white stripe on that fork (x 2600, y 620 to 980 or 1420 to 1780), then reach the double white finish eastbound (x 4800, y 1020 to 1380). Count the delivery only if the scaler is upright and able to drive after damage in the finish phase.",
+      "Take the ticket through either fork. The scaler's center must pass east through the white stripe on that fork (x 2600, y 620 to 980 or 1420 to 1780), then cross the eastern stripe of the double white finish eastbound (x 4800, y 1020 to 1380). Count the delivery only if the scaler is upright and able to drive after damage in the finish phase.",
       "End the heat on delivery, retirement or permanent disablement of the scaler, or at the end of turn 16. Retire a car if its center leaves the map before it finishes. Losing the tail leaves the scaler free to run. A delivery beats a failure. The earlier delivery wins by turn, then phase. For two failures, prefer a valid fork crossing, then the farthest east center reached while still in play. Break ties by remaining total exterior armor on the scaler, then draw."
     ],
     tacticalNotes: [

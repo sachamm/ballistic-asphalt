@@ -95,7 +95,7 @@ export const GLASSHOUSE_RELAY = [
       {id: "east", x: 3500, y: 1600, rotation: 270}
     ],
     scenario: {
-      brief: "The 2034 dawn transmission starts at the gun. Enable Road Atlases and declare an arena fight. Use two matched armed off-road cars at 30 mph. Start on the white brackets in the home rings, West facing east and East facing west. Both may fire immediately.",
+      brief: "The 2034 dawn transmission starts at the gun. Enable Road Atlases and declare an arena fight. Use two matched armed off-road cars at 30 mph. Before starting the encounter, confirm both cars have off-road surface conditions for the initial wear checks. Start on the white brackets in the home rings, West facing east and East facing west. Both may fire immediately.",
       objectives: [
         "Choose either the north or south ring first. Then take the rival's home ring, the unused north or south ring and finally your own home ring. Each car chooses independently. Ignore out-of-order visits.",
         "The GM logs entries in travel order when a car center crosses into a white ring. Each radius is 220 pixels. Centers from the upper left are West (900, 1600), North (2200, 600), East (3500, 1600) and South (2200, 2600).",
