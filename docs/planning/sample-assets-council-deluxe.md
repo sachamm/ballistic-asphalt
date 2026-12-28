@@ -185,9 +185,40 @@ weighted mean was 9.9804 and the lowest score was 9.961.
 
 ---
 
+## Wave R1-3A — Arenas and road encounters (#916)
+
+All seven maps passed independent Astra 6.3 High review while Neon was
+unavailable. The weighted mean was 9.9580 and the lowest score was 9.943.
+No council blockers remain.
+
+| Key | Map | Rules | Gameplay | Art and import | Weighted |
+| --- | --- | ---: | ---: | ---: | ---: |
+| m-arena-foundry-bowl | Foundry Bowl | 10.00 | 9.95 | 9.97 | 9.976 |
+| m-arena-crossfire-pit | Crossfire Pit | 10.00 | 9.90 | 9.98 | 9.964 |
+| m-arena-split-oval | Split-Deck Oval | 10.00 | 9.95 | 9.96 | 9.973 |
+| m-arena-scrapyard-gauntlet | Scrapyard Gauntlet | 10.00 | 9.90 | 9.95 | 9.955 |
+| m-road-overpass-ambush | Interstate Overpass Ambush | 10.00 | 9.90 | 9.91 | 9.943 |
+| m-road-canyon-switchback | Canyon Switchback Pass | 10.00 | 9.95 | 9.88 | 9.949 |
+| m-road-strip-crossroads | Suburban Strip Crossroads | 10.00 | 9.85 | 9.97 | 9.946 |
+
+The initial review at f169089b found incomplete artwork credits and
+ambiguous tie scoring on Interstate Overpass Ambush. At 1f9e083b the
+visual reviewer verified the procedural drawing tools and all seven
+unchanged JPEGs. Rules and gameplay reviewers confirmed the revised
+scenario guides and legal Crossroads maneuvers at 91e46578.
+
+Strict Foundry v14.371 schema checks covered seven scenes, seven journals,
+123 Regions and 416 Walls. Local tests covered all 55 drop directions,
+road routes, arena clearances and building collapse. The GM tracks scoring
+and updates native Walls for breaches where indicated. The road encounters
+at the port and canyon use coordinate-based starts. Route checks assume
+successful handling rolls and clear paths. Live multiplayer balance remains
+untested.
+
+---
+
 ## Pending Round 1 Waves
 
 | Wave | Scope | Assets | Status |
 | --- | --- | ---: | :---: |
-| Wave R1-3A | Battlemaps Part A (4 arenas, 3 road encounters) | 7 | Pending |
 | Wave R1-3B | Battlemaps Part B (2 truck stops, 3 military bases, 4 off-road scenes) | 9 | Pending |
