@@ -159,7 +159,7 @@ export const ROOKIE = [
       },
       {
         vehicleKey: "cv-plover", role: "driver", nickname: "Potluck", condition: "Deck resealed",
-        notes: "The harbor office lends out the Sounding Plover for service calls. Each watch leaves a hot meal in the galley."
+        notes: "The harbor office lends out the Sounding Plover for service calls. Each watch leaves a hot meal in the office galley."
       }
     ],
     backstory: "At fifty-six Etta Kwan is the oldest rookie on the launch roster. For years she repaired every bell that came ashore at Gannet Harbor without once going past the breakwater. Then the port put the bench shop up for sale and offered to train the staff for sea duty. On her first day afloat in January 2034 she laughed so hard at the roll of the deck that the pilot made her sit down. She still laughs when she's scared.\n\nFog has swallowed the grain pier. Two bells are answering to Red Six, one out by the shoal where a salvage tug is waiting with its lights off. A loaded barge will be in earshot in ten minutes. Etta can slip out alone on the Teal to silence the decoy or take the Plover and a crew to guide the barge in. The tug skipper is her son-in-law."

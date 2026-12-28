@@ -13,6 +13,7 @@ import { divisionForCost } from "../module/data/samples/deluxe/catalog-roster.mj
 import { requireAllowedStockDesign } from "../module/data/stock-designs.mjs";
 import { vehicleSkill, vehicleFamily } from "../module/rules/vehicles.mjs";
 import { characterSkill } from "../module/rules/characters.mjs";
+import { aimingBonus } from "../module/rules/equipment.mjs";
 import { construction } from "../module/rules/construction.mjs";
 import { filterSampleVehicles, importSampleVehicle } from "../module/services/sample-library.mjs";
 import { afloat } from "../module/rules/amphibious.mjs";
@@ -92,6 +93,13 @@ test("Classic marine designs import with occupants and initialize at brochure sp
     assert.equal(actor.img, v.image);
     await command("build", actor);
     assert.equal(actor.system.initialized, true, v.key);
+    if (["cv-ebb", "cv-firn", "cv-surge"].includes(v.key)) {
+      const weapon = actor.items.find(i => i.type === "weapon");
+      assert.ok(weapon, v.key);
+      const seats = actor.system.crew;
+      const personId = seats.find(member => member.role === "driver").actorId;
+      assert.equal(aimingBonus({ items: actor.items, crew: seats, personId, weapon }), 2, v.key);
+    }
     if (v.family === "hovercraft") {
       const [fans, endDP, sideDP = endDP] = {
         "cv-skim": [2, 24], "cv-shoe": [3, 36], "cv-firn": [2, 30],
@@ -211,10 +219,10 @@ test("Loaded tenders slow down for the final 500 lb and reject excess freight", 
 test("Single-rider craft leave room for controls and the assigned riders' gear", () => {
   // Personal gear is separate from the published vehicle weight. Awl also carries
   // the rescue kit. Skeg's owner stores his kit on Oar instead.
-  for (const [key, gear, loaded, speed, acceleration] of [
-    ["cv-teal", 15.5, 348.5, 77.5, 10],
-    ["cv-awl", 36, 854, 90, 10],
-    ["cv-skeg", 11, 898, 122.5, 20]
+  for (const [key, gear, loaded, stockSpeed, loadedSpeed, acceleration] of [
+    ["cv-teal", 15.5, 348.5, 77.5, 77.5, 10],
+    ["cv-awl", 36, 854, 90, 87.5, 10],
+    ["cv-skeg", 11, 898, 122.5, 122.5, 20]
   ]) {
     const v = CLASSIC_VEHICLE_BY_KEY[key];
     assert.equal(v.passengers + v.gunners, 0);
@@ -229,7 +237,14 @@ test("Single-rider craft leave room for controls and the assigned riders' gear",
     assert.equal(carried, gear, key);
     assert.equal(stats.weight + carried, loaded, key);
     assert.ok(loaded <= stats.maxLoad, key);
-    assert.equal(stats.topSpeed, speed, key);
-    assert.equal(stats.acceleration, acceleration, key);
+    assert.equal(stats.topSpeed, stockSpeed, key);
+    const baggage = { type: "component", name: "Rider equipment",
+      system: { location: "cargo", weight: carried, spaces: 0, quantity: 1 } };
+    const underway = construction({ ...v.design, ruleset: v.ruleset, armor: v.armor,
+      crew: 1, items: [...v.items.map(resolveClassicVehicleItem), baggage] });
+    assert.ok(underway.valid, key + " " + underway.errors.join(", "));
+    assert.equal(underway.weight, Math.ceil(loaded), key);
+    assert.equal(underway.topSpeed, loadedSpeed, key);
+    assert.equal(underway.acceleration, acceleration, key);
   }
 });

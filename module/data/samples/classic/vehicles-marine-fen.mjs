@@ -88,7 +88,7 @@ export const FEN = [
       { preset: "longRangeRadio" },
       { preset: "turret2", mount: "turret" },
       { preset: "mediumLaser", mount: "turret" },
-      { preset: "precisionAimComputer" },
+      { preset: "precisionAimComputer", aimingPosition: "driver" },
       { preset: "vehicleCamera", mount: "front" }
     ],
     marketing: {

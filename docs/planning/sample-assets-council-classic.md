@@ -192,7 +192,8 @@ jammer state costs a firing action (Compendium 2e p. 90).
 Count personal gear separately from each craft's occupied weight. With
 Compendium weight accounting, Etta has 1.5 lb left on Teal after her armor,
 life jacket, radio and compact tools. Anika has 46 lb left on Awl with her
-armor, radio and portable medical kit. The pickup crew takes the swimmer.
+armor, radio and portable medical kit. That gear brings Awl to 854 lb and
+reduces its top speed from 90 to 87.5 mph. The pickup crew takes the swimmer.
 Oren has 2 lb left on Skeg with armor and radio. His rescue kit stays on Oar.
 Recheck the load before changing riders or adding gear.
 

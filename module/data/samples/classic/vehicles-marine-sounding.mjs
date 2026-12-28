@@ -22,7 +22,7 @@ export const SOUNDING = [
       headline: "Four bowls go out on the early watch",
       tagline: "Leave the pot for the late one.",
       modelYear: "2034",
-      brochureCopy: "A bell sounds different with a cracked skirt. At Gannet Harbor the person who can hear the difference used to stay ashore and wait for somebody to bring the bell in. Now the whole bench crew goes out on the Plover.\n\nEase up to the shoal on twin screws, watch the depth finder and pick out the split with the bow light. Call the parts counter on the 25-mile radio. By the time you tie up, the next watch can have a replacement on the cart. All they ask is that you leave them something hot in the galley.",
+      brochureCopy: "A bell sounds different with a cracked skirt. At Gannet Harbor the person who can hear the difference used to stay ashore and wait for somebody to bring the bell in. Now the whole bench crew goes out on the Plover.\n\nEase up to the shoal on twin screws, watch the depth finder and pick out the split with the bow light. Call the parts counter on the 25-mile radio. By the time you tie up, the next watch can have a replacement on the cart. All they ask is that you leave them something hot in the harbor office galley.",
       highlights: [
         "One pilot and three passengers under a full roof, with a four-person life raft",
         "1,380 lb of load capacity left with all four aboard and nine regular spaces free",
