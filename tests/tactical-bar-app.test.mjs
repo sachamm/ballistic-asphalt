@@ -273,13 +273,17 @@ test("manual activation, RTL tab wrap, native keys, tray return and picker isola
   const {app,button,doc,calls} = fixture(t);
   await app.render();
   const root = app.element;
-  const tabs = root.querySelectorAll('[role="tab"]');
+  let tabs = root.querySelectorAll('[role="tab"]');
   assert.equal(tabs.length,2);
   tabs[0].parentElement.dir = "rtl";
   tabs[0].focus();
   emit(root,tabs[0],"keydown",{key:"ArrowRight"});
   assert.equal(doc.activeElement,tabs[1]);
   assert.equal(app.ui.actingCrewId,undefined);
+  await app.refresh();
+  tabs = root.querySelectorAll('[role="tab"]');
+  assert.equal(doc.activeElement,tabs[1]);
+  assert.deepEqual(tabs.map(tab=>tab.tabIndex),[-1,0]);
   for (const [key,code] of [[" ","Space"],["Tab","Tab"],["Enter","Enter"]]) {
     assert.equal(emit(root,tabs[1],"keydown",{key,code}).defaultPrevented,false);
   }
@@ -375,17 +379,26 @@ test("drawer targeting revalidates token visibility and keeps pending salvo grou
   composer.armTargetPick({mode:"add"});
   await app.toggleDrawer();
   const root = app.drawer.element;
-  const target = root.querySelector('[data-action="drawerTarget"]');
+  let target = root.querySelector('[data-action="drawerTarget"]');
+  live.state.id = "second";
+  emit(root,target);
+  await settle();
+  assert.deepEqual(targets,[]);
+  assert.equal(app._renderedEncounterId,"second");
+  target = root.querySelector('[data-action="drawerTarget"]');
+  const replacement = app.ui.salvoComposer;
+  replacement.setPrimaryAim({targetUuid:"Actor.primary"});
+  replacement.armTargetPick({mode:"add"});
   token.visible = false;
   emit(root,target);
   await settle();
   assert.deepEqual(targets,[]);
-  assert.equal(composer.groups.length,1);
+  assert.equal(replacement.groups.length,1);
   token.visible = true;
   emit(root,target);
   await settle();
   assert.deepEqual(targets,[["a"]]);
-  assert.deepEqual(composer.groups.map(g=>g.targetUuid),["Actor.primary","Actor.a"]);
+  assert.deepEqual(replacement.groups.map(g=>g.targetUuid),["Actor.primary","Actor.a"]);
   assert.equal(app.drawer,null);
   assert.equal(app.ui.activeTraySection,"fire");
 });

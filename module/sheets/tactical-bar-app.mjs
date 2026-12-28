@@ -39,6 +39,11 @@ function focus(el) {
   if (!enabled(el)) return false;
   el.focus({preventScroll: true});
   if (el.ownerDocument.activeElement !== el) return false;
+  if (el.matches('[role="tab"]')) {
+    for (const tab of el.closest('[role="tablist"]').querySelectorAll('[role="tab"]')) {
+      tab.tabIndex = tab === el ? 0 : -1;
+    }
+  }
   el.scrollIntoView?.({block: "nearest", inline: "nearest"});
   return true;
 }
@@ -55,7 +60,6 @@ function navigateTabs(event, tab) {
   if (!tabs[index]) return;
   event.preventDefault();
   event.stopPropagation();
-  for (const item of tabs) item.tabIndex = item === tabs[index] ? 0 : -1;
   focus(tabs[index]);
 }
 
@@ -445,7 +449,8 @@ export function createTacticalBarClass(Base) {
 
     async _participant({uuid, tokenUuid}, targeting) {
       const {input, context} = await this._snapshot();
-      if (this._closing || this._disposed || !context.active) return;
+      if (this._closing || this._disposed) return;
+      if (!context.active || input.state?.id !== this._renderedEncounterId) return this.refresh();
       const rows = buildParticipantDrawerContext(drawerData(input)).rows;
       if (!rows.some(row => row.uuid === uuid && row.tokenUuid === tokenUuid)) return;
       const canvas = globalThis.canvas;
