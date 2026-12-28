@@ -2,6 +2,7 @@
 // Dedicated frameless Participant Drawer ApplicationV2 (UI/UX Workbench Spec v10.1 §§3.1, 7.4, 7.5; #868).
 import {SheetLifecycleMixin,announceLiveText} from "./sheet-lifecycle.mjs";
 import {HIDDEN_MOVER_NOTICE,projectParticipantMovement,projectPhaseObligations} from "./view-models/encounter-actions.mjs";
+import {movesBefore} from "../rules/movement-order.mjs";
 
 const EPS=1e-8;
 export const DRAWER_APP_ID="ba-participant-drawer";
@@ -218,11 +219,11 @@ export function buildParticipantDrawerContext({
   const redactNames=names=>Array.isArray(names)
     ?(gm?[...names]:names.filter(name=>!hiddenMoverNames.has(name)||visibleNames.has(name)))
     :[];
+  const hiddenActiveMovers=rawMovers.filter(m=>(Boolean(m.hidden)||hiddenMoverUuids.has(m.uuid))&&Number(m.remaining??0)>EPS);
   const moverWaitsForHidden=mover=>{
     if(gm||!mover)return false;
     if(mover.waitsForHidden)return true;
-    const rawIdx=rawMovers.indexOf(mover);
-    if(firstHiddenMoverIndex>=0&&rawIdx>firstHiddenMoverIndex)return true;
+    if(hiddenActiveMovers.some(other=>other.uuid!==mover.uuid&&movesBefore(other,mover)))return true;
     return Array.isArray(mover.waitsFor)&&mover.waitsFor.some(name=>hiddenMoverNames.has(name)&&!visibleNames.has(name));
   };
 

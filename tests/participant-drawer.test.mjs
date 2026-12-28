@@ -3,6 +3,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {findBrowser,launch} from "../scripts/rendered-sheet/cdp.mjs";
 import {
   DRAWER_APP_ID,
   DRAWER_APP_ROOT_ATTR,
@@ -1235,4 +1236,86 @@ test("review regressions: world-actor selection fallback, inactive hidden gating
   await drawer.render({force:true});
   assert.equal(env.doc.activeElement?.getAttribute("data-drawer-focus-key"),"drawerToggleBlocker","fallback lands on summary focus key");
   await drawer.close({animate:false});
+});
+
+test("Codex PR #877 regressions: hidden movement dependencies use movesBefore predicates and desktop .ba-drawer-part constrains .ba-drawer-list scrolling",async()=>{
+  // 1. Precomputed GM obligations (with participants AND obligations-only): equal-speed unrecorded reflexes
+  // never mark visible car as waiting merely because a hidden mover sorts earlier.
+  const state={active:true,id:"enc-ord",turn:1,phase:1,participants:["Actor.h40","Actor.v40"]};
+  const h40=makeVehicle("Actor.h40","Hidden Twin",40,{hidden:true});
+  const v40=makeVehicle("Actor.v40","Visible Twin",40,{hidden:false});
+  const eqObligations={
+    movers:[
+      {uuid:"Actor.h40",tokenUuid:"Scene.s.Token.h40",name:"Hidden Twin",onFoot:false,hidden:true,speed:40,allowance:1,spent:0,remaining:1,reflexes:"unrecorded",held:false,waitsFor:[],waitsForHidden:false},
+      {uuid:"Actor.v40",tokenUuid:"Scene.s.Token.v40",name:"Visible Twin",onFoot:false,hidden:false,speed:40,allowance:1,spent:0,remaining:1,reflexes:"unrecorded",held:false,waitsFor:[],waitsForHidden:false}
+    ],
+    hiddenBlocking:true
+  };
+  const directEq=buildParticipantDrawerContext({state,participants:[h40,v40],viewerIsGM:false});
+  for(const list of [[h40,v40],[]]) {
+    const ctx=buildParticipantDrawerContext({state,participants:list,obligations:eqObligations,viewerIsGM:false});
+    assert.equal(ctx.rows[0].waitsForHidden,false,"equal speed unrecorded reflexes do not wait on hidden mover");
+    assert.equal(ctx.nextOwedMover?.uuid,"Actor.v40");
+    assert.equal(ctx.nextOwedMover?.uuid,directEq.nextOwedMover?.uuid);
+  }
+
+  // Faster hidden mover and higher non-held reflexes block visible mover; held higher reflexes do not.
+  const cases=[
+    [{speed:60,reflexes:"unrecorded",held:false},{speed:40,reflexes:"unrecorded",held:false},true,null],
+    [{speed:40,reflexes:9,held:false},{speed:40,reflexes:3,held:false},true,null],
+    [{speed:40,reflexes:9,held:true},{speed:40,reflexes:3,held:false},false,"Actor.v40"]
+  ];
+  for(const [hOrd,vOrd,expectWait,expectNext] of cases) {
+    const ob={
+      movers:[
+        {uuid:"Actor.h40",tokenUuid:"Scene.s.Token.h40",name:"Hidden",onFoot:false,hidden:true,allowance:1,spent:0,remaining:1,waitsFor:[],waitsForHidden:false,...hOrd},
+        {uuid:"Actor.v40",tokenUuid:"Scene.s.Token.v40",name:"Visible",onFoot:false,hidden:false,allowance:1,spent:0,remaining:1,waitsFor:[],waitsForHidden:false,...vOrd}
+      ],
+      hiddenBlocking:true
+    };
+    const ctx=buildParticipantDrawerContext({state,participants:[],obligations:ob,viewerIsGM:false});
+    assert.equal(ctx.rows[0].waitsForHidden,expectWait);
+    assert.equal(ctx.nextOwedMover?.uuid??null,expectNext);
+  }
+
+  // 2. CSS contract and live Chromium check: desktop .ba-drawer-part constrains .ba-drawer-list so it scrolls.
+  const css=readFileSync(new URL("../styles/tactical-bar.css",import.meta.url),"utf8");
+  const tokensCss=readFileSync(new URL("../styles/tokens.css",import.meta.url),"utf8");
+  const hbs=readFileSync(new URL("../templates/participant-drawer.hbs",import.meta.url),"utf8");
+  assert.match(css,/\.ballistic-asphalt\s+\.ba-drawer-part\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*min-height:\s*0;[^}]*overflow:\s*hidden;/);
+  assert.match(css,/body\.ba-bar-docked\s+\[data-ba-dock-panel\]\s+\.ba-drawer-part\s*\{\s*overflow:\s*visible;\s*\}/);
+
+  const many=Array.from({length:20},(_,i)=>makeVehicle(`Actor.r${i+1}`,`Car ${i+1}`,60-i*2.5,{hidden:false}));
+  const drawerCtx=buildParticipantDrawerContext({
+    state:{active:true,id:"enc-scroll",turn:1,phase:1,participants:many.map(a=>a.uuid)},
+    participants:many,
+    viewerIsGM:false
+  });
+  const htmlBody=renderProductionHbs(hbs,drawerCtx);
+  const exe=findBrowser();
+  assert.ok(exe,"Chromium browser available for drawer scroll verification");
+  const browser=await launch(exe);
+  try {
+    await browser.send("Emulation.setDeviceMetricsOverride",{width:1280,height:720,deviceScaleFactor:1,mobile:false});
+    await browser.load(`<!doctype html><html><head><style>${tokensCss}\n${css}</style></head><body class="theme-dark"><div id="interface" style="position:fixed;inset:0;display:flex;flex-direction:column;"><div id="ui-right-column-1" style="position:fixed;right:0;top:0;bottom:0;width:300px;display:flex;flex-direction:column;"><div id="ba-participant-drawer" class="ballistic-asphalt ba-participant-drawer" data-ba-app-root>${htmlBody}</div></div></div></body></html>`);
+    const m=await browser.evaluate(`(()=>{
+      const drawer=document.getElementById("ba-participant-drawer").getBoundingClientRect();
+      const header=document.querySelector(".ba-drawer-header").getBoundingClientRect();
+      const blocker=document.querySelector(".ba-drawer-blocker").getBoundingClientRect();
+      const list=document.querySelector(".ba-drawer-list");
+      return {
+        listClientHeight:list.clientHeight,
+        listScrollHeight:list.scrollHeight,
+        headerBottom:header.bottom,
+        blockerBottom:blocker.bottom,
+        drawerBottom:drawer.bottom
+      };
+    })()`);
+    assert.ok(m.listClientHeight>0,`list clientHeight ${m.listClientHeight} > 0`);
+    assert.ok(m.listScrollHeight>m.listClientHeight,`list scrolls (${m.listScrollHeight} > ${m.listClientHeight})`);
+    assert.ok(m.headerBottom<=m.drawerBottom+1,"header stays within drawer bounds");
+    assert.ok(m.blockerBottom<=m.drawerBottom+1,"blocker stays within drawer bounds");
+  } finally {
+    await browser.close();
+  }
 });
