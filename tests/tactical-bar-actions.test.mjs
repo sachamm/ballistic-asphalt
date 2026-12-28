@@ -688,6 +688,26 @@ test("the jump's square closes when the jump is done and stays open when it is r
   }
 });
 
+test("a refused grenade throw or pace gives back what was entered; an accepted one clears it, and a newer entry is kept",async()=>{
+  const person={id:"p",uuid:"Actor.p",type:"driver",name:"Pat",runningLimit:12.5,footSpeed:0,footAllowance:0,system:{onFoot:true,health:{value:3,max:3},skills:{},pedestrian:{pace:"walk",encounter:"e"}}};
+  const items=[{id:"g",name:"Grenade",type:"equipment",system:{kind:"personalGrenade",charges:{value:1}}}];
+  const make=()=>{
+    const f=fixture({actor:person,items,actors:[person],crewActors:[],participants:[person],weapons:[],status:"pending",
+      actingToken:{uuid:source,actorType:"driver",actorUuid:person.uuid,pose:{x:1,y:2,rotation:0}}});
+    f.input.state={...f.input.state,participants:[person.uuid]};return f;
+  };
+  const cases=[["grenadeDraft",{x:3,y:4},{x:5,y:6},f=>f.click("barThrowGrenade",{itemId:"g"})],["paceDraft",{pace:"run",speed:7.5},{pace:"rest"},f=>f.click("barSetPace")]];
+  for(const [field,draft,newer,send] of cases)for(const [status,typed,expected] of [["failed",null,draft],["blocked",null,draft],["complete",null,undefined],["failed",newer,newer]]) {
+    const f=make();f.ui[field]=draft;
+    await send(f);
+    equal(f.calls.length,1);equal(f.ui[field],undefined);
+    if(typed)f.ui[field]=typed;
+    f.messages.get("m1").status=status;
+    await f.click("barOpenTraySection",{traySection:"on-foot"});
+    deepEqual(f.ui[field],expected,`${field} after ${status}`);
+  }
+});
+
 test("a running speed that cannot be read stops the pace command, and a grenade takes the target's square",async()=>{
   const walker={id:"d",uuid:"Actor.d",type:"driver",name:"Walker",runningLimit:12.5,system:{onFoot:true,health:{value:3,max:3},skills:{},pedestrian:{pace:"run",speed:5}}};
   const f=fixture({actor:walker,participants:[walker],crewActors:[],state:{id:"e",phase:1,turn:1,active:true,scene:"s",participants:["Actor.d"],rules:rulesOf("classic-2014")},

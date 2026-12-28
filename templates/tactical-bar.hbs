@@ -27,7 +27,7 @@
 	{{#if active}}
 		<div class="ba-tactical-row ba-tactical-row--primary" data-tactical-row="1">
 			{{#if row1.counterPicker.show}}
-				<label class="ba-counter-picker">Act for <select data-field="counter" data-keyboard-focus="true"><option value="" selected>Choose a counter</option>{{#each row1.counterPicker.options}}<option value="{{value}}">{{label}}</option>{{/each}}</select></label>
+				<label class="ba-counter-picker{{#if row1.counterPicker.chosen}} ba-counter-picker--chosen{{/if}}">{{#unless row1.counterPicker.chosen}}Act for {{/unless}}<select data-field="counter" data-keyboard-focus="true"{{#if row1.counterPicker.chosen}} aria-label="Act for" title="{{row1.fullName}}"{{/if}}>{{#unless row1.counterPicker.chosen}}<option value="" selected>Choose a counter</option>{{/unless}}{{#each row1.counterPicker.options}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>
 			{{else}}<span class="ba-tactical-name" title="{{row1.fullName}}" data-acting-name>{{row1.shortName}}</span>{{/if}}
 			<span class="ba-badge {{row1.gateBadge.badgeClass}}" data-gate-badge data-gate-status="{{row1.gateBadge.status}}"{{#if row1.gateBadge.refusal}} title="{{row1.gateBadge.refusal}}"{{/if}}>{{row1.gateBadge.clockLabel}} · {{row1.gateBadge.statusLabel}}</span>
 			{{#if row1.gateBadge.hasAvailabilityNotice}}<span class="ba-badge ba-badge--warn" data-gate-availability>{{row1.gateBadge.availabilityNotice}}</span>{{/if}}

@@ -1007,3 +1007,17 @@ test("Even-out buttons show which step is chosen on each axis",()=>{
 	equal(tray.move.evenOutAxes.filter(a=>a.selected).map(a=>a.label).join(),"X +1,Y 0");
 	equal(tray.move.evenOutAxes.length,6);
 });
+
+test("the counter list stays while a vehicle without a counter is one of the choices (#950)",()=>{
+	const car=carOf("v1","Car"),base={state:phase1("Actor.v1","Actor.v2"),user:player,actor:car,actors:[car],participants:[car]};
+	const picker=actingChoices=>bar({...base,actingChoices}).row1.counterPicker;
+	const bare=id=>({value:`Actor.${id}`,actorUuid:`Actor.${id}`,label:id}),drawn=id=>({value:`Scene.s.Token.${id}`,tokenUuid:`Scene.s.Token.${id}`,label:id});
+	const both=picker([bare("v1"),bare("v2")]);
+	equal(both.show,true);equal(both.chosen,true);
+	deepEqual(both.options.map(row=>row.selected),[true,false]);
+	equal(picker([bare("v1")]).show,false,"one choice needs no list");
+	equal(picker([drawn("v1"),drawn("v2")]).show,false,"counters on the map are chosen there");
+	const none=bar({...base,actor:null,actingChoices:[drawn("v1"),drawn("v2")]}).row1.counterPicker;
+	equal(none.show,true);equal(none.chosen,false);ok(none.options.every(row=>!row.selected));
+	match(HBS,/\{\{#if selected\}\} selected\{\{\/if\}\}/);
+});

@@ -707,7 +707,9 @@ export function buildTacticalBarContext(input={}) {
   const errors=currentErrors(fieldErrors??{},invalidFields);
   const row1={
     shortName:shortIdentity(fullName,20),fullName,
-    counterPicker:{show:Boolean(active&&!actor&&actingChoices.length),options:actingChoices.map(({value,tokenUuid,actorUuid,label})=>({value,tokenUuid,actorUuid,label}))},
+    // A counter on the map is chosen by selecting it. A vehicle without one can only be reached, or left, through this list.
+    counterPicker:{show:Boolean(active&&actingChoices.length&&(!actor||actingChoices.length>1&&actingChoices.some(row=>!row.tokenUuid))),chosen:Boolean(actor),
+      options:actingChoices.map(({value,tokenUuid,actorUuid,label})=>({value,tokenUuid,actorUuid,label,selected:Boolean(actor)&&value===(actingToken?.uuid??actor.uuid)}))},
     actorUuid:String(actor?.uuid??""),tokenUuid:String(actingToken?.uuid??""),gateBadge,
     orderButton:{label:"Order",ariaLabel:"Order — Toggle turn order",expanded:drawerOpen,controlsId:drawerOpen?String(drawerId):""},
     showGmTrigger:isGM,gmMenuOpen:Boolean(gmMenuOpen),showPhasePips:phasePips.visible&&shown.has("phasePips"),

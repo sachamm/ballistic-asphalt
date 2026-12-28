@@ -648,7 +648,7 @@ async function send(args,{command,actorUuid,payload}) {
   const lock=gate.begin({action:command,actorUuid,sourceActorUuid:input.actor?.uuid,authorId:input.user.id,phase:input.state?.active?phaseKey(input.state):"",now:input.now??Date.now()});
   check(lock.ok,lock.reason);
   const {key,token}=lock;
-  const {actionScope,moveDraft,speedDraft,contactScope,previewGeneration}=ui;
+  const {actionScope,moveDraft,speedDraft,grenadeDraft,paceDraft,contactScope,previewGeneration}=ui;
   const ledger=ui.overrideLedger;
   const submittedOverrides=JSON.stringify(ledger.snapshot());
   ui.gateAction=command;
@@ -685,8 +685,12 @@ async function send(args,{command,actorUuid,payload}) {
           delete ui.moveDraft;invalidatePreview(ui);
         }
         if(command==="collision"&&contactScope===ui.contactScope)delete ui.rammerConfirmed;
-        if(command==="throwGrenade")delete ui.grenadeDraft;
-        if(command==="pedestrianPace")delete ui.paceDraft;
+        if(command==="throwGrenade"&&grenadeDraft&&ui.grenadeDraft===grenadeDraft) {
+          keep("grenadeDraft",grenadeDraft);delete ui.grenadeDraft;
+        }
+        if(command==="pedestrianPace"&&paceDraft&&ui.paceDraft===paceDraft) {
+          keep("paceDraft",paceDraft);delete ui.paceDraft;
+        }
       }
       if(command==="conformPivot")ui.pivotRequest={messageId:message.id,contact:payload.contact,phase:payload.phase,pivot:payload.pivot};
       if(command==="jumpFromVehicle")ui.jumpRequest={messageId:message.id,actorUuid,vehicleUuid:input.actor.uuid,phase:payload.phase};
@@ -713,7 +717,7 @@ function reconcile(ui,input,deps) {
   recordPivot(ui);settleDraft(ui);
 }
 
-// A refused move or speed gives back what was entered, so it can be corrected instead of typed again.
+// A refused move, speed, pace or grenade throw gives back what was entered, so it can be corrected instead of typed again.
 function settleDraft(ui) {
   const sent=ui.submittedDraft,entry=sent&&ui.commandGate.getEntry(sent.key);
   if(!sent||entry?.messageId===sent.messageId&&["pending","running"].includes(entry.status))return;

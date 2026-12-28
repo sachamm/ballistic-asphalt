@@ -177,6 +177,7 @@ body.ba-bar-docked [data-ba-dock-panel][hidden] { display: none; }
 .ballistic-asphalt .ba-tray-field select { max-width: 100%; }
 .ballistic-asphalt .ba-counter-picker { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; font-weight: bold; }
 .ballistic-asphalt .ba-counter-picker select { max-width: 14rem; }
+.ballistic-asphalt .ba-counter-picker--chosen select { max-width: 8.5rem; }
 .ballistic-asphalt .ba-tray-reason,
 .ballistic-asphalt .ba-tray-warning { margin: 0; padding: 0.35rem 0.5rem; border-radius: 4px; background: var(--ba-status-warn-bg); color: var(--ba-status-warn-text); border-inline-start: 3px solid var(--ba-status-warn-edge); }
 .ballistic-asphalt .ba-speed-stepper,

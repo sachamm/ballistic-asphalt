@@ -324,6 +324,19 @@ test("choosing a counter from the list acts for it and ignores one that is not o
   emit(root,picker,"change");
   await settle();
   assert.equal(app.ui.actingTokenUuid,"Scene.s.Token.a");
+  // A vehicle without a counter is acted for by its record, and the map selection is let go so it cannot take over.
+  const oldCanvas = globalThis.canvas, controlled = [];
+  controlled.push({release: () => controlled.pop()});
+  globalThis.canvas = {tokens: {controlled, placeables: []}};
+  t.after(() => { globalThis.canvas = oldCanvas; });
+  app.ui.actingChoices = live.actingChoices = [...live.actingChoices,{value:"Actor.b",actorUuid:"Actor.b",label:"B"}];
+  await app.render();
+  picker.value = "Actor.b";
+  emit(root,picker,"change");
+  await settle();
+  assert.equal(app.ui.actingActorUuid,"Actor.b");
+  assert.equal(app.ui.actingTokenUuid,undefined);
+  assert.equal(controlled.length,0);
 });
 
 test("same-size camera changes, camera recovery and collapse on external focus", async t => {

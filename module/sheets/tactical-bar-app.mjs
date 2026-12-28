@@ -373,6 +373,8 @@ export function createTacticalBarClass(Base) {
         case "barSelectCounter": {
           const choice = context.row1.counterPicker.options.find(row => row.value === target.value);
           if (!choice) return;
+          // A counter still selected on the map would take the bar back from a vehicle that has none.
+          if (!choice.tokenUuid) for (const held of [...globalThis.canvas?.tokens?.controlled ?? []]) held.release?.();
           setActingPin(this.ui, choice);
           const token = globalThis.canvas?.tokens?.placeables?.find(t => t.document?.uuid === choice.tokenUuid);
           if (token?.isOwner) token.control({releaseOthers: true});
