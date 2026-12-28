@@ -311,10 +311,13 @@ function editMove({ui,context,target,action,input}) {
     check(slot?.available,slot?.disabledReason);
     const pivot=input.actor.system.turnState?.heli?.airborne||Math.abs(input.actor.system.speed)===2.5?0:.25;
     ui.moveDraft={...draft,kind:slot.id,skid:0,distance:slot.id==="pivot"?pivot:slot.id==="straight"?.25:1};
+    ui.invalidFields?.delete("distance");
+    ui.invalidFields?.delete("skid");
   } else if(action==="barSelectSkid") {
     const skid=number("skid",data.skidDistance);
     check(move.allowsAttachedSkid&&move.skidOptions.some(o=>o.value===skid));
     ui.moveDraft={...draft,skid:move.skid===skid?0:skid};
+    ui.invalidFields?.delete("skid");
   } else {
     check(move.showEvenOut&&["x","y"].includes(data.axis));
     ui.moveDraft={...draft,[data.axis==="x"?"evenOutX":"evenOutY"]:number("delta",data.delta,{min:-1,max:1,integer:true})};
@@ -506,6 +509,7 @@ async function localAction(args) {
     const step=number("step",data.step),speed=context.tray.speed;
     check(actor.type==="vehicle"&&speed.available&&[2.5,5].includes(Math.abs(step)),speed.disabledReason);
     ui.speedDraft={targetSpeed:(ui.speedDraft?.targetSpeed??speed.targetSpeed)+step};
+    ui.invalidFields?.delete("speed");
   } else if(["barSelectMoveSlot","barSelectSkid","barEvenOutAxis"].includes(action)) {
     editMove(args);
     await preview(args);
@@ -597,10 +601,12 @@ async function send(args,{command,actorUuid,payload}) {
     if(result?.ignored)return result;
     if(message?.id) {
       if(actionScope===ui.actionScope) {
-        if(ledger===ui.overrideLedger&&ledger.scope?.command===command&&JSON.stringify(ledger.snapshot())===submittedOverrides)
+        const movement=command==="move"||command==="evenOut";
+        const sameMove=ui.moveDraft===moveDraft&&ui.previewGeneration===previewGeneration;
+        if((!movement||sameMove)&&ledger===ui.overrideLedger&&ledger.scope?.command===command&&JSON.stringify(ledger.snapshot())===submittedOverrides)
           ledger.onSubmissionOutcome({status:"confirmed-create"});
         if(command==="speed"&&ui.speedDraft===speedDraft)delete ui.speedDraft;
-        if((command==="move"||command==="evenOut")&&ui.moveDraft===moveDraft&&ui.previewGeneration===previewGeneration) {
+        if(movement&&sameMove) {
           delete ui.moveDraft;invalidatePreview(ui);
         }
         if(command==="collision"&&contactScope===ui.contactScope)delete ui.rammerConfirmed;

@@ -548,3 +548,50 @@ test("scope changes refuse fire after primary-only or guidance edits",async()=>{
     equal(f.ui.salvo,undefined);
   }
 });
+
+test("a late move preserves the same counter's revised bend and previewed road override",async()=>{
+  const started=Promise.withResolvers(),reply=Promise.withResolvers(),requests=[];
+  const f=fixture({mapDefaults:{road:0}},{
+    requestAction(command,actor,payload){
+      requests.push(payload);started.resolve();
+      return requests.length===1?reply.promise:f.report(command,actor);
+    },
+    runViewerSafePreview:({payload})=>({...payload,ok:true})
+  });
+  await f.click("barSelectMoveSlot",{moveSlot:"bend"});
+  await f.change("road","2",{reason:"wet"});
+  const pending=f.click("barCommitMove");
+  await started.promise;
+  await f.change("angle","-30");
+  reply.resolve(f.report("move",f.car.uuid));await pending;
+  equal(f.ui.preview.angle,-30);
+  equal(f.ui.preview.road,2);
+  await f.click("barCommitMove");
+  equal(requests[1]?.angle,-30);
+  equal(requests[1].road,2);
+  deepEqual(requests[1].overrideProvenance,requests[0].overrideProvenance);
+  equal(f.ui.overrideLedger.hasOverrides,false);
+});
+
+test("speed steps replace bad speed input without erasing unrelated errors",async()=>{
+  const f=fixture();
+  await f.change("speed","",{},{validity:{badInput:true}});
+  f.ui.invalidFields.add("distance");
+  await f.click("barSpeedStep",{step:"5"});
+  await f.click("barApplySpeed");
+  equal(f.calls[0]?.[2].speed,35);
+  deepEqual([...f.ui.invalidFields],["distance"]);
+});
+
+test("movement buttons clear only the invalid fields they replace",async()=>{
+  const f=fixture({},{runViewerSafePreview:()=>({ok:true})});
+  for(const field of ["distance","skid","angle"])await f.change(field,"",{},{validity:{badInput:true}});
+  await f.click("barSelectMoveSlot",{moveSlot:"bend"});
+  deepEqual([...f.ui.invalidFields],["angle"]);
+  await f.change("angle","30");
+  await f.change("skid","",{},{validity:{badInput:true}});
+  await f.click("barSelectSkid",{skidDistance:"0.5"});
+  await f.click("barCommitMove");
+  equal(f.calls[0]?.[2].distance,1);
+  equal(f.calls[0]?.[2].skid,.5);
+});
