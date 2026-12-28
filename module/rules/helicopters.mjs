@@ -186,10 +186,13 @@ export function helicopterTopSpeed(power, weight, {cacr = false, gearRetracted =
   nonnegative(power, "Power factors");
   finite(weight, "Weight", {min: Number.EPSILON});
   if (power < weight) return 0;
-  if (isDeluxeRuleset(ruleset) && plant && Object.hasOwn(DELUXE_HELI_TOP_SPEEDS, plant)) {
-    const plantPower = HELICOPTER_PLANTS[plant][4];
-    if (weight > plantPower) return 0;
-    return DELUXE_HELI_TOP_SPEEDS[plant];
+  if (isDeluxeRuleset(ruleset)) {
+    const resolvedPlant = plant ?? Object.keys(DELUXE_HELI_TOP_SPEEDS).find(key => HELICOPTER_PLANTS[key][4] === power) ?? null;
+    if (resolvedPlant && Object.hasOwn(DELUXE_HELI_TOP_SPEEDS, resolvedPlant)) {
+      const plantPower = HELICOPTER_PLANTS[resolvedPlant][4];
+      if (weight > plantPower) return 0;
+      return DELUXE_HELI_TOP_SPEEDS[resolvedPlant];
+    }
   }
   let top = Math.floor(((300 * power) / (power + weight)) / 2.5) * 2.5;
   if (gearRetracted) top += HELICOPTER_ACCESSORIES.retractableLandingGear.speedBonus;

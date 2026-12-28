@@ -56,11 +56,14 @@ const NOT_DELUXE = /not available in Original \(Deluxe 1985\)/;
 test("helicopters.mjs dispatches Deluxe top speeds, design rules, climb phases, crash table, choices, and presets", () => {
   // Listed Deluxe top speeds vs Classic formula (enforcing available power lift threshold)
   assert.equal(helicopterTopSpeed(5000, 3000, {plant: "heliMini", ...D}), 180);
+  assert.equal(helicopterTopSpeed(5000, 3000, D), 180); // omitted plant infers heliMini from unique 5000 PF
+  assert.equal(helicopterTopSpeed(8000, 4000, D), 200); // omitted plant infers heliSmall from unique 8000 PF
   assert.equal(helicopterTopSpeed(8000, 4000, {plant: "heliSmall", ...D}), 200);
   assert.equal(helicopterTopSpeed(5000, 5100, {plant: "heliMini", ...D}), 0);
   assert.equal(helicopterTopSpeed(0, 3000, {plant: "heliMini", ...D}), 0);
   assert.equal(helicopterTopSpeed(2000, 3000, {plant: "heliMini", ...D}), 0);
   assert.throws(() => helicopterTopSpeed(-100, 3000, {plant: "heliMini", ...D}));
+  assert.equal(helicopterTopSpeed(6000, 3000, {plant: "hybridPlant", ...D}), Math.floor(((300 * 6000) / 9000) / 2.5) * 2.5);
   assert.equal(helicopterTopSpeed(5000, 3000, {plant: "heliMini", ...C}), Math.floor(((300 * 5000) / 8000) / 2.5) * 2.5);
   assert.deepEqual(helicopterPerformance(5000, 3000, {plant: "heliMini", ...D}), {acceleration: 10, topSpeed: 180});
 
