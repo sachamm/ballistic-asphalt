@@ -240,6 +240,28 @@ and keep the loaded trailer at or below 10,710 lb.
 
 ### 16 Sample Tactical Battlemaps (Base/Deluxe Terrain Only)
 
+#### Importing a tactical map
+
+In a Deluxe test world, a GM can use this Script macro to create a new
+Scene and a matching scenario Journal Entry. Replace the key with any
+entry below. Each run creates a separate copy and leaves the active Scene
+unchanged.
+
+~~~js
+const {DELUXE_MAP_BY_KEY} = await import("./systems/ballistic-asphalt/module/data/samples/deluxe/maps.mjs");
+const {importSampleMap} = await import("./systems/ballistic-asphalt/module/services/sample-library.mjs");
+const sample = DELUXE_MAP_BY_KEY["m-mil-fort-redoubt"];
+await importSampleMap(sample, {user: game.user, createScenarioJournal: true});
+console.table(sample.spawns);
+~~~
+
+Open the scenario guide for starting speeds and victory conditions. Place
+vehicle tokens separately. The console table gives counter centers in pixels
+from the upper left and headings in degrees clockwise from north. Keep the
+original dimensions, zero padding and 100-pixel grid at 15 feet per square.
+Changing the background scale alone will separate the markings from their
+terrain. The GM tracks scoring and marks breaches over the static artwork.
+
 **Part A — Wave R1-3A (4 Arenas + 3 Road Encounters)**
 1. `m-arena-foundry-bowl` — Foundry Bowl (classic walled oval with corner barriers & center hazard)
 2. `m-arena-crossfire-pit` — Crossfire Pit (compact indoor arena with four destructible pillars & ramps)

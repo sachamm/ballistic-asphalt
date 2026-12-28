@@ -4,13 +4,16 @@ Independent council quality tracking for Ballistic Asphalt's 100% clean-room
 Round 1 sample assets library (`deluxe-1985`, 90 total assets).
 
 - **Program tracking:** `#836` (`docs/planning/sample-assets-program.md`)
-- **Council configuration:** 3-seat Gemini Neon (Medium) audit panel per user
-  directive:
+- **Council configuration** uses three independent review seats. The wave records identify the reviewers and the authorized Astra fallback.
   - **Seat 2 — Rules Compliance (40%):** Hard gate **`10.00 / 10.00`**
   - **Seat 3 — Gameplay Realism, Balance & Narrative (30%):** Floor **`>= 9.85 / 10.00`**
   - **Seat 4 — Clean-Room Provenance, Visual Alignment & Foundry v14 Technical (30%):** Floor **`>= 9.85 / 10.00`**
   - **Weighted Approval Floor:** **`>= 9.90 / 10.00`** with **`0`** open blockers
 - **Formula:** `Weighted = 0.40 * Seat 2 + 0.30 * Seat 3 + 0.30 * Seat 4`
+
+All 90 assets cleared the individual gates. The lowest weighted score was 9.943.
+Council approval covers the sample content. Integration and live playtesting
+are separate from this assessment.
 
 ---
 
@@ -217,8 +220,34 @@ untested.
 
 ---
 
-## Pending Round 1 Waves
+## Wave R1-3B — Truck stops, military sites and off-road encounters (#923)
 
-| Wave | Scope | Assets | Status |
-| --- | --- | ---: | :---: |
-| Wave R1-3B | Battlemaps Part B (2 truck stops, 3 military bases, 4 off-road scenes) | 9 | Pending |
+All nine passed independent Astra 6.3 High review at 59ecdd72. The
+weighted mean was 9.9667 and the lowest score was 9.958.
+
+| Key | Map | Rules | Gameplay | Art and import | Weighted |
+| --- | --- | ---: | ---: | ---: | ---: |
+| m-stop-iron-mesa | Iron Mesa Fuel & Rig Plaza | 10.00 | 9.95 | 9.96 | 9.973 |
+| m-stop-crossroads-oasis | Crossroads Oasis Compound | 10.00 | 9.94 | 9.95 | 9.967 |
+| m-mil-fort-redoubt | Fort Redoubt Checkpoint | 10.00 | 9.90 | 9.96 | 9.958 |
+| m-mil-heliport-depot | Heliport Supply Depot | 10.00 | 9.94 | 9.96 | 9.970 |
+| m-mil-proving-grounds | Proving Grounds Motor Pool | 10.00 | 9.91 | 9.97 | 9.964 |
+| m-off-dry-wash | Dry Wash Badlands | 10.00 | 9.93 | 9.95 | 9.964 |
+| m-off-timberline-creek | Timberline Creek Crossing | 10.00 | 9.92 | 9.95 | 9.961 |
+| m-off-alkali-flats | Alkali Flats & Sinkholes | 10.00 | 9.95 | 9.94 | 9.967 |
+| m-off-quarry-ridge | Quarry Rim Ridge Trail | 10.00 | 9.95 | 9.97 | 9.976 |
+
+The council identified missing sight screens, underspecified boulder
+behavior and differences between Deluxe and the shared water rules.
+The revised maps have 24 basalt Walls and 38 sight-only rubble Walls.
+The GM applies the Deluxe water slowdown and tire targeting restriction,
+handles displaced boulders and judges elevated sight over rubble.
+After review, 893155b3 clarified exact depletion in the journal and
+added a regression for impacts below, at and above 150 DP. That value
+is a scenario choice for the large boulders.
+
+Route tests assume successful control rolls and no hostile damage.
+On Timberline's straight approaches Copper links earlier. Ice South
+can match its timing with two quarter-inch drifts east before the ford.
+Strict Foundry v14.371 schema checks covered all 16 scenes and journals,
+226 Regions and 862 Walls. Live multiplayer balance remains untested.
