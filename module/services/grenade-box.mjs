@@ -13,8 +13,6 @@ import {applyFundsTransaction} from "./funds.mjs";
 import {savePerson,tryPerson,addPersonItem,itemPatch} from "./person-update.mjs";
 import {beforeOperation,holdOperation} from "./personal-operations.mjs";
 import {gmNotice} from "./gm-notice.mjs";
-import {phasesPerTurn} from "../rules/ruleset.mjs";
-import {activeRuleset} from "./ruleset.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 
 export async function addGrenadeBox(actor,payload,state,user,{allowed=false,designFor,refresh}) {
@@ -73,14 +71,14 @@ export async function takeGrenadeFromBox(person,payload,state,user,{assertMoveme
     return `${person.name}: ${access.label} taken from the box in ${access.vehicle.name}.${note}`;
   }
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
-  const phases=phasesPerTurn(activeRuleset(state)),key=`${state.id}:${state.turn}`,at=phaseStamp(state)+phases;
+  const key=`${state.id}:${state.turn}`,at=phaseStamp(state)+5;
   if(person.system.lastFired===key)throw new Error("This character has already used this turn's firing action.");
   await assertMovementComplete(state);
   const operation={kind:GRENADE_BOX_KIND,owner:person.uuid,encounter:state.id,vehicle:access.vehicle.uuid,item:access.box.id,round:payload.round,at},before=beforeOperation([person]);
   await savePerson(person,{"system.personalOperation":replace(operation),"system.lastFired":key},
     ()=>person.system.personalOperation?.kind===GRENADE_BOX_KIND&&person.system.personalOperation.at===at&&person.system.lastFired===key,"the start of taking a grenade from cargo");
   await holdOperation(before,operation,state);
-  return `${person.name}: taking a grenade from the cargo of ${access.vehicle.name}; it is in hand in ${phases===5?"five":phases} phases.`;
+  return `${person.name}: taking a grenade from the cargo of ${access.vehicle.name}; it is in hand in five phases.`;
 }
 
 // Phase end. The operation is cleared first, so a grenade is never handed over twice.
