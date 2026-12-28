@@ -1,5 +1,8 @@
 # Ballistic Asphalt UI/UX Council Record
 
+> **Historical — superseded on 2026-12-27.** The [UI/UX workbench specification (v10.1)](ui-ux-workbench-spec.md)
+> replaces the plan reviewed here, and has its own tournament and audit records. The original record follows unchanged. Its v5 hash identifies the plan before this notice was added.
+
 Record of the six-seat UI/UX Creation Council and separate six-seat Independent
 Review Council convened on December 27, 2026 to design
 [the UI/UX architecture and redesign plan](ui-ux-plan.md).

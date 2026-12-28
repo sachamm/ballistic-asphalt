@@ -5,6 +5,9 @@ Execution of the reviewed plan is tracked in [implementation status](implementat
 The [system implementation plan](planning/system-implementation.md) gives the current
 order, dependencies and acceptance of the remaining work.
 
+The [UI/UX workbench specification](planning/ui-ux-workbench-spec.md) gives the current
+interface design. It supersedes the earlier [Phases 0–5 plan](planning/ui-ux-plan.md).
+
 The [implementation plan](implementation-plan.md) describes the next rules,
 architecture and UX work, including criteria for retaining or refactoring the
 alpha. Its future completion gates do not change the delivered status below.
