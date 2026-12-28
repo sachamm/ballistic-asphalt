@@ -127,6 +127,11 @@ export function closeDrawerSafely(drawer,options={}) {
   return Promise.resolve(drawer.close({...options,animate:false})).catch(()=>null);
 }
 
+function matchesSelection({tokenUuid,actorUuid,selectedTokenUuid,selectedActorUuid}) {
+  if(selectedTokenUuid)return Boolean(tokenUuid&&tokenUuid===selectedTokenUuid);
+  return Boolean(selectedActorUuid&&actorUuid&&actorUuid===selectedActorUuid);
+}
+
 // Pure zero-Foundry view-model builder for the Participant Drawer.
 // Strictly redacts hidden participants (name, count, and sorted position) for non-GM viewers.
 export function buildParticipantDrawerContext({
@@ -160,14 +165,19 @@ export function buildParticipantDrawerContext({
   const hiddenUuids=new Set(list.filter(actor=>Boolean(actor?.hidden)).map(actor=>actor.uuid));
   const rawMovers=Array.isArray(projected?.movers)?projected.movers.filter(Boolean):[];
   const hiddenMoverUuids=new Set([...hiddenUuids,...rawMovers.filter(m=>Boolean(m.hidden)).map(m=>m.uuid)]);
+  const hiddenTokenUuids=new Set([
+    ...list.filter(actor=>Boolean(actor?.hidden)||(actor?.uuid&&hiddenMoverUuids.has(actor.uuid))).map(actor=>String(actor.tokenUuid??actor.token?.uuid??"")).filter(Boolean),
+    ...rawMovers.filter(m=>Boolean(m.hidden)||hiddenMoverUuids.has(m.uuid)).map(m=>String(m.tokenUuid??"")).filter(Boolean)
+  ]);
   const hiddenMoverNames=new Set([
-    ...list.filter(actor=>Boolean(actor?.hidden)&&actor?.name).map(actor=>String(actor.name)),
-    ...rawMovers.filter(m=>Boolean(m.hidden)&&m?.name).map(m=>String(m.name))
+    ...list.filter(actor=>(Boolean(actor?.hidden)||(actor?.uuid&&hiddenMoverUuids.has(actor.uuid)))&&actor?.name).map(actor=>String(actor.name)),
+    ...rawMovers.filter(m=>(Boolean(m.hidden)||hiddenMoverUuids.has(m.uuid))&&m?.name).map(m=>String(m.name))
   ]);
   const visibleNames=new Set([
-    ...list.filter(actor=>!actor?.hidden&&actor?.name).map(actor=>String(actor.name)),
+    ...list.filter(actor=>!actor?.hidden&&!(actor?.uuid&&hiddenMoverUuids.has(actor.uuid))&&actor?.name).map(actor=>String(actor.name)),
     ...rawMovers.filter(m=>!m?.hidden&&!hiddenMoverUuids.has(m.uuid)&&m?.name).map(m=>String(m.name))
   ]);
+  const hiddenExclusiveNames=[...hiddenMoverNames].filter(name=>!visibleNames.has(name));
   const firstHiddenMoverIndex=rawMovers.findIndex(m=>Boolean(m.hidden)||hiddenMoverUuids.has(m.uuid));
   const moverOrder=new Map();
   const visibleMovers=[];
@@ -177,10 +187,32 @@ export function buildParticipantDrawerContext({
     visibleMovers.push(mover);
   }
 
-  const hiddenBlocking=!gm&&Boolean(
+  const textMentionsHidden=value=>{
+    const text=String(value??"");
+    if(!text)return false;
+    for(const uuid of hiddenMoverUuids)if(uuid&&text.includes(uuid))return true;
+    for(const tokenUuid of hiddenTokenUuids)if(tokenUuid&&text.includes(tokenUuid))return true;
+    for(const name of hiddenExclusiveNames)if(name&&text.includes(name))return true;
+    return false;
+  };
+  const blockerReferencesHidden=entry=>{
+    if(!entry)return false;
+    if(entry.hidden)return true;
+    for(const ref of [entry.targetUuid,entry.participantUuid,entry.actorUuid,entry.uuid]) {
+      if(ref&&hiddenMoverUuids.has(String(ref)))return true;
+    }
+    if(entry.tokenUuid&&hiddenTokenUuids.has(String(entry.tokenUuid)))return true;
+    return textMentionsHidden(entry.summary)
+      ||textMentionsHidden(entry.reason)
+      ||textMentionsHidden(entry.actionLabel)
+      ||textMentionsHidden(entry.id);
+  };
+
+  let hiddenBlocking=!gm&&Boolean(
     projected?.hiddenBlocking
     ||rawMovers.some(m=>(Boolean(m.hidden)||hiddenMoverUuids.has(m.uuid))&&Number(m.remaining??0)>EPS)
-    ||list.some(actor=>Boolean(actor?.hidden)&&!actor?.system?.destroyed&&projectParticipantMovement(actor,state).remaining>EPS)
+    ||list.some(actor=>(Boolean(actor?.hidden)||(actor?.uuid&&hiddenMoverUuids.has(actor.uuid)))&&!actor?.system?.destroyed&&projectParticipantMovement(actor,state).remaining>EPS)
+    ||(Array.isArray(blockers)&&blockers.some(entry=>blockerReferencesHidden(entry)))
   );
   const hiddenNotice=hiddenBlocking?HIDDEN_MOVER_NOTICE:"";
   const redactNames=names=>Array.isArray(names)
@@ -198,7 +230,7 @@ export function buildParticipantDrawerContext({
   const seenUuids=new Set();
   for(let index=0;index<list.length;index++) {
     const actor=list[index];
-    if(!gm&&actor.hidden)continue;
+    if(!gm&&(actor.hidden||(actor.uuid&&hiddenMoverUuids.has(actor.uuid))))continue;
     if(actor.uuid&&seenUuids.has(actor.uuid))continue;
     if(actor.uuid)seenUuids.add(actor.uuid);
     const mover=moverOrder.get(actor.uuid)??null;
@@ -211,8 +243,8 @@ export function buildParticipantDrawerContext({
     const speed=mover?mover.speed:movement.speed;
     const owesMovement=active&&!destroyed&&remaining>EPS;
     const tokenUuid=String(actor.tokenUuid??actor.token?.uuid??"");
-    const isActive=Boolean((activeTokenUuid&&tokenUuid===activeTokenUuid)||(activeActorUuid&&actor.uuid===activeActorUuid));
-    const isTargeted=Boolean((targetedTokenUuid&&tokenUuid===targetedTokenUuid)||(targetedActorUuid&&actor.uuid===targetedActorUuid));
+    const isActive=matchesSelection({tokenUuid,actorUuid:actor.uuid,selectedTokenUuid:activeTokenUuid,selectedActorUuid:activeActorUuid});
+    const isTargeted=matchesSelection({tokenUuid,actorUuid:actor.uuid,selectedTokenUuid:targetedTokenUuid,selectedActorUuid:targetedActorUuid});
     const waitsFor=redactNames(mover?.waitsFor);
     const waitsForHidden=moverWaitsForHidden(mover);
     let statusLabel="No movement";
@@ -266,8 +298,8 @@ export function buildParticipantDrawerContext({
         spent:Number(mover.spent??0),
         remaining:Number(mover.remaining??0),
         owesMovement:Number(mover.remaining??0)>EPS,
-        isActive:Boolean((activeTokenUuid&&tokenUuid===activeTokenUuid)||(activeActorUuid&&mover.uuid===activeActorUuid)),
-        isTargeted:Boolean((targetedTokenUuid&&tokenUuid===targetedTokenUuid)||(targetedActorUuid&&mover.uuid===targetedActorUuid)),
+        isActive:matchesSelection({tokenUuid,actorUuid:mover.uuid,selectedTokenUuid:activeTokenUuid,selectedActorUuid:activeActorUuid}),
+        isTargeted:matchesSelection({tokenUuid,actorUuid:mover.uuid,selectedTokenUuid:targetedTokenUuid,selectedActorUuid:targetedActorUuid}),
         waitsFor:redactNames(mover.waitsFor),
         waitsForHidden:moverWaitsForHidden(mover),
         metaLabel:formatSpeed(mover.speed,mover.onFoot),
@@ -298,7 +330,7 @@ export function buildParticipantDrawerContext({
   const normalizedBlockers=[];
   for(const entry of Array.isArray(blockers)?blockers:[]) {
     if(!entry)continue;
-    if(!gm&&entry.hidden)continue;
+    if(!gm&&blockerReferencesHidden(entry))continue;
     const summary=String(entry.summary??entry.reason??"").trim();
     if(!summary)continue;
     if(!gm&&hiddenBlocking&&summary===HIDDEN_MOVER_NOTICE)continue;
@@ -321,10 +353,7 @@ export function buildParticipantDrawerContext({
   }
   if(projected?.nextPhaseBlocker?.reason) {
     const rawReason=String(projected.nextPhaseBlocker.reason);
-    const mentionsHidden=!gm&&(
-      firstHiddenMoverIndex===0
-      ||[...hiddenMoverNames].some(name=>!visibleNames.has(name)&&rawReason.includes(name))
-    );
+    const mentionsHidden=!gm&&(firstHiddenMoverIndex===0||textMentionsHidden(rawReason));
     const reason=mentionsHidden?HIDDEN_MOVER_NOTICE:rawReason;
     if(!(hiddenBlocking&&reason===HIDDEN_MOVER_NOTICE)&&!normalizedBlockers.some(item=>item.summary===reason)) {
       normalizedBlockers.push({
@@ -654,7 +683,9 @@ export function createParticipantDrawerClass(Base=HeadlessApplicationBase) {
     }
 
     setOpener(openerButton) {
-      this.openerButton=openerButton??null;
+      const next=openerButton??null;
+      if(this.openerButton&&this.openerButton!==next)syncDrawerOpener(this.openerButton,null);
+      this.openerButton=next;
       syncDrawerOpener(this.openerButton,this);
     }
 

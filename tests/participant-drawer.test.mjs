@@ -404,12 +404,15 @@ test("buildParticipantDrawerContext strictly redacts hidden participants (name, 
     makeVehicle("Actor.h2","Stealth Tail",0,{hidden:true})
   ];
 
-  // Non-GM view: faster hidden mover blocks visible movers.
+  // Non-GM view: faster hidden mover blocks visible movers, including unflagged blocker referencing hidden name.
   const playerCtx=buildParticipantDrawerContext({
     state,
     participants,
     viewerIsGM:false,
-    blockers:[{id:"b-hidden",summary:"Secret Ambush Car waits",hidden:true}]
+    blockers:[
+      {id:"b-hidden",summary:"Secret Ambush Car waits",hidden:true},
+      {id:"b-unflagged",summary:"Secret Ambush Car still owes movement",actionable:true,action:"openMove",actionLabel:"Focus Secret Ambush Car"}
+    ]
   });
   const serialized=JSON.stringify(playerCtx);
   assert.equal(playerCtx.visibleCount,2);
@@ -439,6 +442,25 @@ test("buildParticipantDrawerContext strictly redacts hidden participants (name, 
   assert.equal(fallbackJson.includes("Secret Ambush Car"),false);
   assert.equal(fallbackJson.includes("Actor.h1"),false);
   assert.notEqual(redactedFallback.blocker.summary,HIDDEN_MOVER_NOTICE);
+
+  // Mixed visibility metadata: participant record lacks hidden flag, while precomputed GM obligations mark it hidden.
+  const mixedParticipants=[
+    makeVehicle("Actor.h1","Secret Ambush Car",60,{hidden:false}),
+    makeVehicle("Actor.v1","Sedan Alpha",50,{hidden:false})
+  ];
+  const mixedCtx=buildParticipantDrawerContext({
+    state,
+    participants:mixedParticipants,
+    obligations:gmProjected,
+    viewerIsGM:false,
+    blockers:[{id:"b-mixed",summary:"Waiting on Secret Ambush Car"}]
+  });
+  const mixedJson=JSON.stringify(mixedCtx);
+  assert.equal(mixedCtx.visibleCount,1);
+  assert.deepEqual(mixedCtx.rows.map(r=>[r.position,r.name]),[[1,"Sedan Alpha"]]);
+  assert.equal(mixedJson.includes("Secret Ambush Car"),false);
+  assert.equal(mixedJson.includes("Actor.h1"),false);
+  assert.equal(mixedCtx.showHiddenNotice,true);
 
   // Non-GM view when visible mover is faster than hidden mover: visible mover is nextOwedMover, still zero leaks.
   const visibleFirst=[
@@ -526,6 +548,21 @@ test("lifecycle across 3 re-renders and 2 desktop<->narrow breakpoint crossings 
   assert.equal(drawer.element.hasAttribute(DRAWER_APP_ROOT_ATTR),true);
   assert.equal(drawer.element.getAttribute("role"),"region");
   assert.equal(drawer.element.getAttribute("aria-label"),DRAWER_DEFAULT_REGION_LABEL);
+  assert.equal(env.openerBtn.getAttribute("aria-expanded"),"true");
+  assert.equal(env.openerBtn.getAttribute("aria-controls"),DRAWER_APP_ID);
+
+  // Switching opener while open clears the previous opener's aria-expanded/aria-controls cleanly.
+  const altOpener=env.doc.createElement("button");
+  altOpener.setAttribute("type","button");
+  env.dockBar.appendChild(altOpener);
+  drawer.setOpener(altOpener);
+  assert.equal(env.openerBtn.getAttribute("aria-expanded"),"false");
+  assert.equal(env.openerBtn.hasAttribute("aria-controls"),false);
+  assert.equal(altOpener.getAttribute("aria-expanded"),"true");
+  assert.equal(altOpener.getAttribute("aria-controls"),DRAWER_APP_ID);
+  drawer.setOpener(env.openerBtn);
+  assert.equal(altOpener.getAttribute("aria-expanded"),"false");
+  assert.equal(altOpener.hasAttribute("aria-controls"),false);
   assert.equal(env.openerBtn.getAttribute("aria-expanded"),"true");
   assert.equal(env.openerBtn.getAttribute("aria-controls"),DRAWER_APP_ID);
 
@@ -885,6 +922,30 @@ test("defaultFocusParticipant and defaultTargetParticipant resolve explicit toke
     animatePan:pos=>panned.push(pos)
   };
   try {
+    // Explicit tokenUuid takes precedence over shared actorUuid for isActive and isTargeted indicators.
+    const linkedCtx=buildParticipantDrawerContext({
+      state,
+      participants,
+      viewerIsGM:false,
+      activeTokenUuid:"Scene.s.Token.first",
+      activeActorUuid:"Actor.shared",
+      targetedTokenUuid:"Scene.s.Token.first",
+      targetedActorUuid:"Actor.shared"
+    });
+    assert.equal(linkedCtx.rows[0].isActive,false,"must not highlight second token when first linked token is active");
+    assert.equal(linkedCtx.rows[0].isTargeted,false,"must not highlight second token when first linked token is targeted");
+    const matchingCtx=buildParticipantDrawerContext({
+      state,
+      participants,
+      viewerIsGM:false,
+      activeTokenUuid:"Scene.s.Token.second",
+      activeActorUuid:"Actor.shared",
+      targetedTokenUuid:"Scene.s.Token.second",
+      targetedActorUuid:"Actor.shared"
+    });
+    assert.equal(matchingCtx.rows[0].isActive,true);
+    assert.equal(matchingCtx.rows[0].isTargeted,true);
+
     const drawer=new ParticipantDrawerApp({
       document:env.doc,
       openerButton:env.openerBtn,
@@ -917,6 +978,177 @@ test("defaultFocusParticipant and defaultTargetParticipant resolve explicit toke
     if(prevCanvas===undefined)delete globalThis.canvas;
     else globalThis.canvas=prevCanvas;
   }
+});
+
+// Minimal Handlebars + HTML parser for exercising the real production templates/participant-drawer.hbs in Node.
+function renderProductionHbs(templateSource,context) {
+  const get=(scopes,path)=>{
+    const parts=path.trim().split(".");
+    for(let i=scopes.length-1;i>=0;i--) {
+      let cur=scopes[i],ok=true;
+      for(const part of parts){if(cur&&typeof cur==="object"&&part in cur)cur=cur[part];else{ok=false;break;}}
+      if(ok)return cur;
+    }
+    return undefined;
+  };
+  const truthy=v=>Array.isArray(v)?v.length>0:Boolean(v);
+  const clean=templateSource.replace(/\{\{!--[\s\S]*?--\}\}/g,"");
+  function evalBlock(src,scopes) {
+    let out="",i=0;
+    while(i<src.length) {
+      const open=src.indexOf("{{",i);
+      if(open<0){out+=src.slice(i);break;}
+      out+=src.slice(i,open);
+      const close=src.indexOf("}}",open);
+      const expr=src.slice(open+2,close).trim();
+      i=close+2;
+      if(expr.startsWith("#if ")||expr.startsWith("#unless ")||expr.startsWith("#each ")) {
+        const kind=expr.slice(1,expr.indexOf(" "));
+        const key=expr.slice(expr.indexOf(" ")+1).trim();
+        const blockStack=[kind];
+        let cursor=i,elseAt=-1;
+        while(blockStack.length>0) {
+          const nextOpen=src.indexOf("{{",cursor);
+          if(nextOpen<0)throw new Error(`Unclosed Handlebars block #${blockStack.at(-1)}`);
+          const nextClose=src.indexOf("}}",nextOpen);
+          if(nextClose<0)throw new Error("Unclosed Handlebars tag");
+          const token=src.slice(nextOpen+2,nextClose).trim();
+          const openMatch=/^#(if|unless|each)\s/.exec(token);
+          if(openMatch)blockStack.push(openMatch[1]);
+          else if(token===`/${blockStack.at(-1)}`)blockStack.pop();
+          else if(token==="else"&&blockStack.length===1)elseAt=nextOpen;
+          cursor=nextClose+2;
+          if(blockStack.length===0) {
+            const bodyEnd=elseAt>=0?elseAt:nextOpen;
+            const mainBody=src.slice(i,bodyEnd);
+            const elseBody=elseAt>=0?src.slice(src.indexOf("}}",elseAt)+2,nextOpen):"";
+            const val=get(scopes,key);
+            if(kind==="each") {
+              if(Array.isArray(val)&&val.length)for(const item of val)out+=evalBlock(mainBody,[...scopes,item]);
+              else out+=evalBlock(elseBody,scopes);
+            } else {
+              const cond=kind==="unless"?!truthy(val):truthy(val);
+              out+=evalBlock(cond?mainBody:elseBody,scopes);
+            }
+            i=cursor;
+          }
+        }
+      } else {
+        const val=get(scopes,expr);
+        if(val!==undefined&&val!==null)out+=String(val);
+      }
+    }
+    return out;
+  }
+  return evalBlock(clean,[context]).trim();
+}
+
+function parseHtmlIntoMiniDom(doc,html) {
+  const roots=[],stack=[];
+  const tokenRe=/<(\/?)([a-z][a-z0-9-]*)([^>]*)>|([^<]+)/gi;
+  for(const match of html.matchAll(tokenRe)) {
+    const [,closing,tag,rawAttrs,text]=match;
+    if(text!==undefined) {
+      const trimmed=text.replace(/\s+/g," ");
+      if(trimmed.trim()&&stack.length)stack.at(-1)._textContent+=(stack.at(-1)._textContent?"":"")+trimmed.trim();
+      continue;
+    }
+    if(closing){stack.pop();continue;}
+    const el=doc.createElement(tag);
+    for(const attr of rawAttrs.matchAll(/([a-zA-Z_:][-a-zA-Z0-9_:.]*)(?:="([^"]*)")?/g)) {
+      const name=attr[1],val=attr[2]??"";
+      if(name==="class")for(const c of val.split(/\s+/).filter(Boolean))el.classList.add(c);
+      else el.setAttribute(name,val);
+    }
+    if(stack.length)stack.at(-1).appendChild(el);
+    else roots.push(el);
+    if(!rawAttrs.trim().endsWith("/"))stack.push(el);
+  }
+  return roots;
+}
+
+test("behavioral workflow rendered directly from production templates/participant-drawer.hbs verifies single root, action dispatch, focus restoration, and single hidden notice",async()=>{
+  const env=buildWorkbenchDom();
+  const hbs=readFileSync(new URL("../templates/participant-drawer.hbs",import.meta.url),"utf8");
+  const state={active:true,id:"enc1",turn:2,phase:3,participants:["Actor.h1","Actor.v1","Actor.v2"]};
+  const participants=[
+    makeVehicle("Actor.v1","Lead Sedan",50,{hidden:false}),
+    makeVehicle("Actor.h1","Hidden Car",30,{hidden:true}),
+    makeVehicle("Actor.v2","Rear Car",20,{hidden:false})
+  ];
+  let renderedRootCount=0;
+  class ProductionHbsBase {
+    static DEFAULT_OPTIONS={};
+    static PARTS={};
+    constructor(options={}) {
+      const defaults=this.constructor.DEFAULT_OPTIONS??{};
+      this.options={...defaults,...options,classes:[...(defaults.classes??[])],window:{...(defaults.window??{})},actions:{...(defaults.actions??{})}};
+      this.id=this.options.id;this.rendered=false;this.element=null;this.parts={};this._document=options.document;
+    }
+    async _prepareContext(){return {};}
+    async _preRender(){}
+    async _renderFrame(){const el=this._document.createElement("div");el.id=this.id;for(const c of this.options.classes)el.classList.add(c);return el;}
+    _insertElement(el){this._document.body.appendChild(el);return el;}
+    async _onRender(){}
+    _onClose(){}
+    async render(options={}) {
+      const ctx=await this._prepareContext(options);
+      await this._preRender(ctx,options);
+      if(!this.element){this.element=await this._renderFrame(options);this._insertElement(this.element);}
+      const html=renderProductionHbs(hbs,ctx);
+      const roots=parseHtmlIntoMiniDom(this._document,html);
+      renderedRootCount=roots.length;
+      this.element.replaceChildren(...roots);
+      this.parts={drawerContent:roots[0]};
+      this.rendered=true;
+      await this._onRender(ctx,options);
+      return this;
+    }
+    async close(options={}){this.rendered=false;this.element?.remove();this._onClose(options);this.element=null;return this;}
+  }
+
+  const ProductionDrawer=createParticipantDrawerClass(ProductionHbsBase);
+  const focused=[],targeted=[],toggled=[],resolved=[];
+  const drawer=new ProductionDrawer({
+    document:env.doc,
+    openerButton:env.openerBtn,
+    getData:()=>({
+      state,
+      participants,
+      viewerIsGM:false,
+      blockers:[
+        {id:"b1",summary:"Lead Sedan owes movement.",actionable:true,action:"openMove",actionLabel:"Open move"},
+        {id:"b2",summary:"Rear Car owes movement."}
+      ]
+    }),
+    onFocusParticipant:d=>focused.push(d),
+    onTargetParticipant:d=>targeted.push(d),
+    onToggleBlocker:d=>toggled.push(d.expanded),
+    onResolveBlocker:d=>resolved.push(d)
+  });
+
+  await drawer.render({force:true});
+  assert.equal(renderedRootCount,1,"production .hbs template renders a single root element");
+  assert.equal(drawer.element.textContent.split(HIDDEN_MOVER_NOTICE).length-1,1,"production .hbs template renders HIDDEN_MOVER_NOTICE exactly once");
+
+  const rearTarget=drawer.element.querySelector('[data-drawer-focus-key="row:Actor.v2:drawerTarget"]');
+  assert.ok(rearTarget);
+  rearTarget.focus();
+  await drawer.render({force:true});
+  assert.equal(env.doc.activeElement?.getAttribute("data-drawer-focus-key"),"row:Actor.v2:drawerTarget","focus restores on real .hbs markup");
+
+  drawer.element.querySelector('[data-action="drawerNextMover"]').dispatchEvent(new MiniEvent("click",{bubbles:true,button:0}));
+  drawer.element.querySelector('[data-drawer-focus-key="row:Actor.v2:drawerTarget"]').dispatchEvent(new MiniEvent("click",{bubbles:true,button:0}));
+  drawer.element.querySelector('[data-action="drawerResolveBlocker"]').dispatchEvent(new MiniEvent("click",{bubbles:true,button:0}));
+  const details=drawer.element.querySelector("[data-drawer-blocker-details]");
+  details.open=true;
+  details.dispatchEvent(new MiniEvent("toggle",{bubbles:false}));
+  assert.deepEqual(focused.map(f=>[f.uuid,f.source]),[["Actor.v1","drawerNextMover"]]);
+  assert.deepEqual(targeted.map(t=>t.uuid),["Actor.v2"]);
+  assert.deepEqual(resolved.map(r=>[r.blockerId,r.action]),[["b1","openMove"]]);
+  assert.deepEqual(toggled,[true]);
+
+  await drawer.close({animate:false});
 });
 
 test("placeDrawerElement handles missing desktop/narrow containers gracefully",()=>{
