@@ -13,7 +13,11 @@ async function collisionFixture({barrier,sharedCrew=false,alias=false}={}) {
   if(barrier) {
     const actor=barrier==="a"?a:b;await gun(actor);await gun(actor);const weapons=actor.items.filter(item=>item.type==="weapon");weapons[0].system.durability.value=1;actor.system.armor.front.value=0;
   }
-  await command("start");a.system.speed=20;b.system.speed=0;a.system.equipmentHandling=1;
+  if(sharedCrew){p.system.onFoot=false;p.system.seatedVehicle=a.uuid;}
+  await command("start");
+  // Recreate a legacy/invalid mid-encounter double-occupancy state so the collision preflight test exercises its guard.
+  if(sharedCrew)p.system.seatedVehicle="";
+  a.system.speed=20;b.system.speed=0;a.system.equipmentHandling=1;
   return {a,b,ta,tb,payload:{tokenUuid:ta.uuid,targetUuid:tb.uuid,type:"head-on"}};
 }
 function instrument() {

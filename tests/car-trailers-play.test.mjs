@@ -361,8 +361,9 @@ test("pre-review fixes: damageHitch requires GM, non-consecutive jackknife reset
 
   // P2-1: jump landing on a non-towing car with an existing stronger crash retains that crash over a milder wheel-loss crash.
   await command("end");
-  const jumper=makeCar("Jumper",alice,{hitch:""});
-  game.actors.push(jumper);
+  const jumperPilot=driver("Jumper Pilot");
+  const jumper=makeCar("Jumper",jumperPilot,{hitch:""});
+  game.actors.push(jumperPilot,jumper);
   await command("build",jumper);
   token(jumper,600,600,0);
   await command("start");
@@ -386,12 +387,12 @@ test("pre-review fixes: damageHitch requires GM, non-consecutive jackknife reset
 
 test("Codex P2 fixes: trailer path contacts, detach preserves spent movement, collision syncs rig speed, queued trailer tire replay",async()=>{
   canvas.scene=scene;
-  const alice=driver("Hal");
+  const alice=driver("Hal"),bystanderPilot=driver("Bystander Pilot"),rammerPilot=driver("Rammer Pilot");
   const car=makeCar("Rig Lead",alice,{hitch:"standard",hitchRelease:"quickRelease",hitchArmor:0});
   const tr=makeTrailer("Rig Tail",alice,"trailer6Van");
-  const bystander=makeCar("Bystander",alice,{hitch:""});
-  const rammer=makeCar("Rammer 2",alice,{hitch:""});
-  game.actors.push(alice,car,tr,bystander,rammer);
+  const bystander=makeCar("Bystander",bystanderPilot,{hitch:""});
+  const rammer=makeCar("Rammer 2",rammerPilot,{hitch:""});
+  game.actors.push(alice,bystanderPilot,rammerPilot,car,tr,bystander,rammer);
   await command("build",car);
   await command("build",tr);
   await command("build",bystander);

@@ -95,10 +95,11 @@ test("build, couple/uncouple, HC 0->1, linked follow, guard D3 cap, 2.5 mph pivo
 
 test("releaseTrailer kingpins, emergency plate vs full trailer loose resolution & weapon fire rules",async()=>{
   canvas.scene=scene;
-  const alice=trucker("Alice"),bob=driver("Bob"),tractor=makeTractor("Rig One",alice),stdSemi=makeSemi("Std Semi",alice,"semiVan",{kingpin:"standard"}),plateSemi=makeSemi("Plate Semi",alice,"semiVan",{kingpin:"quickRelease",emergencyPlate:true}),fullTr=makeSemi("Full Trailer",alice,"semiVan",{kingpin:"explosive",trailerFrontWheels:4}),targetCar=vehicle("Target",bob);
+  const alice=trucker("Alice"),bob=driver("Bob"),targetPilot=driver("Target Driver"),tractor=makeTractor("Rig One",alice),stdSemi=makeSemi("Std Semi",alice,"semiVan",{kingpin:"standard"}),plateSemi=makeSemi("Plate Semi",alice,"semiVan",{kingpin:"quickRelease",emergencyPlate:true}),fullTr=makeSemi("Full Trailer",alice,"semiVan",{kingpin:"explosive",trailerFrontWheels:4}),targetCar=vehicle("Target",targetPilot);
   const gunIds={};
   for(const tr of [plateSemi,fullTr]){tr.system.crew=[{actorId:bob.id,role:"gunner"}];const [mg]=await tr.createEmbeddedDocuments("Item",[mgItem()]);gunIds[tr.name]=mg.id;}
-  game.actors.push(alice,bob,tractor,stdSemi,plateSemi,fullTr,targetCar);
+  bob.system.onFoot=false;bob.system.seatedVehicle=plateSemi.uuid;
+  game.actors.push(alice,bob,targetPilot,tractor,stdSemi,plateSemi,fullTr,targetCar);
   for(const a of [tractor,stdSemi,plateSemi,fullTr])await command("build",a);
   const tTok=token(tractor,300,300,0),sTok=token(stdSemi,300,450,0),pTok=token(plateSemi,500,450,0),tgtTok=token(targetCar,300,650,0);
   const skipAll=async(...list)=>{for(const a of list)await command("skipMovement",a);};
@@ -119,7 +120,7 @@ test("releaseTrailer kingpins, emergency plate vs full trailer loose resolution 
   assert.match(await command("damageFifthWheel",plateSemi,{target:"emergencyPlate",amount:8}),/plate destroyed.*plate fails at 10 mph/i);
   assert.deepEqual([plateSemi.system.tow.emergencyPlateBroken,plateSemi.system.tow.kingpinBroken],[true,true]);assert.ok(plateSemi.system.armor.underbody.value<ub0);
   await command("end");
-  alice.system.lastFired="";await plateSemi.update({"system.speed":0,"system.tow.loose":false});
+  alice.system.lastFired="";bob.system.seatedVehicle=fullTr.uuid;await plateSemi.update({"system.speed":0,"system.tow.loose":false});
   await command("coupleTrailer",tractor,{trailerUuid:fullTr.uuid});
   const fTok=token(fullTr,300,450,0);await command("start");
   await tractor.update({"system.speed":30,"system.turnState.turnStartSpeed":30});await fullTr.update({"system.speed":30});
@@ -136,10 +137,10 @@ test("releaseTrailer kingpins, emergency plate vs full trailer loose resolution 
 
 test("retractable windjammer (5 phases), assault ramp drop/close & rampCargo",async()=>{
   canvas.scene=scene;
-  const alice=trucker("Alice"),bob=driver("Bob"),tractor=makeTractor("Wind Rig",alice,{body:"tractorSleeperLongnose",windjammer:true,windjammerArmor:6,windjammerRetract:true}),van=makeSemi("Assault Van",alice,"semiVan",{assaultRamp:true}),van2=makeSemi("Second Van",alice,"semiVan",{wheelRamps:true}),cargoCar=vehicle("Cargo Car",alice);
+  const alice=trucker("Alice"),bob=driver("Bob"),carol=driver("Carol"),tractor=makeTractor("Wind Rig",alice,{body:"tractorSleeperLongnose",windjammer:true,windjammerArmor:6,windjammerRetract:true}),van=makeSemi("Assault Van",alice,"semiVan",{assaultRamp:true}),van2=makeSemi("Second Van",alice,"semiVan",{wheelRamps:true}),cargoCar=vehicle("Cargo Car",carol);
   await tractor.createEmbeddedDocuments("Item",[{name:"Turret",type:"component",system:{kind:"turret",capacity:2,location:"equipment",cost:1500,weight:200,spaces:2,durability:{value:4,max:4}}},mgItem("front",20)]);
   const gun=tractor.items.find(i=>i.type==="weapon");
-  game.actors.push(alice,bob,tractor,van,van2,cargoCar);
+  game.actors.push(alice,bob,carol,tractor,van,van2,cargoCar);
   await command("build",tractor);await command("build",van);await command("build",van2);await command("coupleTrailer",tractor,{trailerUuid:van.uuid});
   assert.equal(windjammerBlocksFrontTurret(tractor.system.design),true);
   assert.equal(turretBlockedEnd(tractor.items.contents,tractor.system.design,"turret"),"front");
