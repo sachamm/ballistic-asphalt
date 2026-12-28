@@ -399,7 +399,11 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
       const hitDist=!object&&!person?reachesCounter(ray,{...tokenPose(target),pose:second}):NaN;
       const burstPoint=object?.point??(Number.isFinite(hitDist)?movementPreview(ray,{distance:hitDist}):second);
       const burstRadius=lawRadius||ANTI_AIRCRAFT_BURST_RADIUS;
-      const burst=await burstHits(source.parent,burstPoint,burstRadius,state,{levels:blastLevels(levelOf(object?source:target)),ignoreOriginVehicle:!object&&!person,half:halfLaw,...(deluxeLawBurst&&person?{primary:target.actor.uuid,pose:second,feet:climbedFeet(target)}:{})});
+      const burst=await burstHits(source.parent,burstPoint,burstRadius,state,{
+        levels:blastLevels(levelOf(object?source:target)),ignoreOriginVehicle:!object&&!person,half:halfLaw,
+        ...(object?{ground:lowestPoint(source)}:{}),
+        ...(deluxeLawBurst&&person?{primary:target.actor.uuid,pose:second,feet:climbedFeet(target)}:{})
+      });
       extraHits=burst.hits;
       if(burst.reports.length)burstNote=` Burst: ${burst.reports.join("; ")}.`;
     }
