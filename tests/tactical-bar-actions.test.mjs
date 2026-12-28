@@ -381,3 +381,40 @@ test("discard late point preview results after nudge, cancel, confirm or picker 
     equal(f.ui.preview,null);
   }
 });
+
+test("changing special maneuver replaces even an outstanding preview",async()=>{
+  const first=Promise.withResolvers();
+  const f=fixture({},{runViewerSafePreview:({payload})=>payload.kind==="bootlegger"?first.promise:payload});
+  await f.click("barSelectMoveSlot",{moveSlot:"special"});
+  const old=f.change("special","bootlegger");
+  await new Promise(resolve=>setImmediate(resolve));
+  await f.change("special","tStop");
+  first.resolve({kind:"bootlegger"});
+  await old;
+  equal(f.ui.preview?.kind,"tStop");
+});
+
+test("confirmed map points replace invalid manual coordinates without clearing other errors",async()=>{
+  for(const mode of ["jump","ground"]){
+    const f=stopped(fixture({jumpInfo:{offered:true}}));
+    const prefix=mode==="jump"?"exitSquare":"ground";
+    for(const axis of ["X","Y"]){
+      await f.change(prefix+axis,"",{}, {validity:{badInput:true}});
+      ok(f.ui.invalidFields.has(prefix+axis));
+    }
+    f.ui.invalidFields.add("speed");
+    f.ui.pointPicker=new KeyboardPointPicker({mode,x:1.125,y:2.125,side:"right"});
+    await f.click("barPointConfirm");
+    deepEqual([...f.ui.invalidFields],["speed"]);
+    if(mode==="jump")await f.click("barJumpFromVehicle");
+    else await f.click("barFireWeapon",{weaponId:"w"});
+    equal(f.calls.length,1,f.notes.join(" "));
+  }
+});
+
+test("drops use the source counter without a target or leftover aim fields",async()=>{
+  const f=stopped(fixture({weapons:[{id:"oil",dropped:true}],targetSnapshot:null}));
+  f.ui.fireDraft={targetType:"ground",groundX:99,groundY:42};
+  await f.click("barFireWeapon",{weaponId:"oil"});
+  deepEqual(f.calls,[["attack","Actor.v",{itemId:"oil",person:"d",tokenUuid:source,phase}]]);
+});

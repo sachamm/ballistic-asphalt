@@ -81,6 +81,10 @@ function firePayload({ui,input,context},weapon) {
   if(!personal) {
     check(person,"Select a crew member first.");
     payload.person=person;
+    if(weapon.dropped){
+      check(visible(input.actingToken,input.user),missing);
+      return {itemId:weapon.id,person};
+    }
   }
   if(weapon.isSalvoCapable) {
     const composer=ui.salvoComposer;
@@ -288,6 +292,8 @@ async function pointAction({ui,input,target,action,event,deps}) {
       if(["jump","exit"].includes(p.mode))ui.exitDraft={side:p.side,exitSquareX:p.exitX,exitSquareY:p.exitY};
       else if(p.mode==="ground")ui.fireDraft={...ui.fireDraft,targetType:"ground",groundX:p.x,groundY:p.y};
       else ui.pointDraft=p;
+      const prefix={jump:"exitSquare",exit:"exitSquare",ground:"ground"}[p.mode];
+      if(prefix)for(const axis of ["X","Y"])ui.invalidFields?.delete(prefix+axis);
       ui.pointPicker=null;break;
     }
     case "barPointCancel": ui.pointPicker=null;break;
@@ -525,7 +531,7 @@ async function localAction(args) {
       if([...movementFields,...BLANK_ZERO_FIELDS,"speed","exitSquareX","exitSquareY","groundX","groundY","tire","searchlightNumber","salvoCount"].includes(field))ui.invalidFields.add(fieldKey);
       throw error;
     }
-    if(movementFields.includes(field)||field==="road")await preview(args);
+    if(movementFields.includes(field)||field==="road"||field==="special")await preview(args);
   } else if(action.startsWith("barSalvo"))await salvoAction(args);
   else if(action.startsWith("barPoint"))await pointAction(args);
   else return false;
