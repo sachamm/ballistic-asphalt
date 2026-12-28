@@ -100,11 +100,12 @@ test("Personal watercraft assignments match the runtime skill for every frame", 
 });
 
 test("Classic rookies can be created with the starting skill budget", () => {
+  // Classic uses the Compendium supplement for Boat Pilot, Swimming and Trucker.
   const allowed = new Set(["compendium-2e-1990"]);
   for (const d of CLASSIC_DRIVERS_BY_TIER.rookie) {
     const choices = Object.fromEntries(d.campaign.skills.map(({ key, level }) => [key, level]));
     const { driving, gunnery, mechanic } = d;
-    const { spent } = startingSkills({ ...choices, driving, gunnery, mechanic }, { allowed });
+    const { spent } = startingSkills({ ...choices, driving, gunnery, mechanic }, { allowed, ruleset: d.ruleset });
     assert.equal(spent, 30, d.key);
   }
 });
@@ -122,7 +123,7 @@ test("Classic portraits have unique JPEGs and matching provenance", () => {
     hashes.add(hash);
     const rows = sources.filter(line => line.includes(path));
     assert.equal(rows.length, 1, path);
-    assert.ok(rows[0].includes(hash), path);
+    assert.equal(rows[0].split("|").at(-2).trim(), "`" + hash + "`", path);
   }
   assert.equal(hashes.size, 25);
 });
