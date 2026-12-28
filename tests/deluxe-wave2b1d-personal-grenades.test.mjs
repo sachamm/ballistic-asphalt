@@ -77,6 +77,11 @@ test("personal-combat Deluxe braced, cloudLinePenalty, LAW/VLAW bursts, PFT flam
   assert.match(cloudRep,/"visibility":-2/);
 
   // targetMissileId hit/destroy, 0-damage hit, on-foot actor.uuid target, structure conflict, folded stock, hot-smoke IR blocking, unnamed miss/hit, blocked line of fire, and Classic refusal
+  // Without a stationary target bonus, even a natural 12 leaves this untrained shooter one short.
+  const untrained=await fire({itemId:rifle.id,targetMissileId:"m1"},s,{...deps,roll:rolls([[6,6]])});
+  assert.match(untrained,/total 6 vs 7: miss/);
+  assert.equal(s.missiles.length,1);
+  sh.system.campaign={skills:[{key:"handgunner",level:0}]};
   assert.match(await fire({itemId:rifle.id,targetMissileId:"m1"},s,{...deps,roll:rolls([[6,6],3])}),/guided missile destroyed/);
   assert.equal(s.missiles.length,0);
   s.missiles=[{id:"m-zero",name:"ToughMissile",pose:{x:3,y:1.5},target:car.uuid}];
@@ -404,12 +409,13 @@ for(const [label,make,perTurn] of [["Deluxe",dx,10],["Classic",cl,5]])test(label
   canvas.scene=source.parent;
   const grenades=["concussion","flash","irritant"].map(type=>({id:type,type,actor:pilot.uuid,scene:source.parent.id,insideVehicle:car.uuid,fuse:"impact",status:"landed",landsAt:0,detonatesAt:0,position:{x:1.25,y:1.5}}));
   const state=make({turn:2,phase:2,participants:[car.uuid],nightCombat:true,grenades});
-  await resolveGrenades(state,{tokenPose:poseOf,roll:rolls([[3]])});
+  const [report]=await resolveGrenades(state,{tokenPose:poseOf,roll:rolls([[3]])});
   assert.deepEqual(state.pending.map(hit=>hit.actorUuid),[pilot.uuid,pilot.uuid,pilot.uuid]);
   const [injury,concussion,flash]=state.pending;
   assert.equal(injury.amount,1);
   assert.equal(concussion.personalEffects.unconscious,60*perTurn);
   assert.equal(concussion.personalEffects.stunned,180*perTurn);
+  assert.ok(report.includes(`unconscious ${concussion.personalEffects.unconscious/perTurn} s, stunned ${concussion.personalEffects.stunned/perTurn} s`),report);
   assert.equal(flash.personalEffects.blind,perTurn);
   assert.deepEqual(state.insideGas,[{vehicle:car.uuid,expiresPhase:61*perTurn+1}]);
 });
@@ -485,4 +491,30 @@ test("Deluxe zero-delay throw lands and detonates once at the end of phase ten",
   await resolveGrenades(state,{...deps,roll:()=>assert.fail("duplicate detonation")},{endPhase:true});
   assert.equal(state.pending.length,queued);
   assert.equal(state.grenadeHistory.length,1);
+});
+
+for(const falling of [true,false])test((falling?"Falling":"Grounded")+" carrier applies the same firing modifier to missile and stationary targets",async()=>{
+  const shooter=driver("Shooter"),car=vehicle("Car",shooter),target=vehicle("Target",driver("Pilot"));
+  Object.assign(shooter.system,{onFoot:false,seatedVehicle:car.uuid});
+  game.actors.push(shooter,car,target);
+  const source=token(car,100,100,0),other=token(target,400,100,0);
+  car.system.speed=20;
+  const [rifle]=await shooter.createEmbeddedDocuments("Item",[structuredClone(PERSONAL_PRESETS.rifle)]);
+  const state=dx({participants:[car.uuid,target.uuid],missiles:[
+    {id:"incoming",pose:{x:3,y:1.5},target:car.uuid},
+    {id:"passing",pose:{x:3,y:1.5},target:target.uuid}
+  ]});
+  const deps={tokenFor:async()=>source,tokenPose:poseOf,assertMovementComplete:async()=>{},roadZones:()=>[],
+    localState:()=>falling?{falling:{}}:{},roll:rolls([[1,1]]),encounter:()=>state,saveEncounter:async()=>{},occupants:()=>[]};
+  for(const [aim,location] of [[{targetUuid:other.uuid},null],[{targetMissileId:"incoming"},-6],[{targetMissileId:"passing"},-10]]){
+    shooter.system.lastFired="";rifle.system.lastFired="";
+    const report=await personalAttack(shooter,{itemId:rifle.id,carrierTokenUuid:source.uuid,firingSide:"right",phase:"dx1:1:1",...aim},state,gm,deps);
+    const modifiers=JSON.parse(report.match(/modifiers (\{[^}]+\})/)[1]);
+    assert.equal(modifiers.airborne??0,falling?-2:0);
+    assert.equal(modifiers.stationaryTarget,aim.targetMissileId?0:1);
+    if(aim.targetMissileId){
+      assert.equal(modifiers.location,location);
+      assert.equal(modifiers.speed,0);
+    }
+  }
 });

@@ -485,7 +485,7 @@ async function blast(grenade,scene,state,deps) {
   return {roll:damage.total,hits,report:`${grenadeLabel(grenade)}: 1d6 [${damage.dice.join(", ")}] = ${damage.total}; ${reports.length?reports.join("; "):"no exposed targets in blast reach"}.`};
 }
 const EFFECT_NAMES={unconscious:"unconscious",stunned:"stunned",blind:"blind",gasSevere:"severe gas",gasMild:"mild gas"};
-const effectText=effects=>PERSONAL_EFFECTS.filter(key=>effects[key]>0).map(key=>`${EFFECT_NAMES[key]} ${effects[key]/5} s`).join(", ")||"no effect";
+const effectText=(effects,ruleset)=>PERSONAL_EFFECTS.filter(key=>effects[key]>0).map(key=>`${EFFECT_NAMES[key]} ${effects[key]/phasesPerTurn(ruleset)} s`).join(", ")||"no effect";
 const BONUS_TEXT={3:" +3 for an opening, peeking cover or breached armor",5:" +5 for solid cover"};
 const GM_REASONS={"unknown armor":"the armor on the side the blast hits could not be read","cycle occupant":"aboard a cycle but neither a rider nor its attached sidecar's passenger"};
 /**
@@ -506,7 +506,7 @@ async function concussion(grenade,scene,state,deps,{inside=null}={}) {
     const roll=await deps.roll("1d6"),effects=concussionOutcome(exposure,roll.total,{ruleset}),parts=[];
     if(exposure.injury){hits.push({actorUuid:person.uuid,amount:exposure.injury,dice:[],personalBurst:true,cause,...extra});parts.push(`${exposure.injury} personal damage queued`);}
     if(Object.values(effects).some(value=>value>0))hits.push({actorUuid:person.uuid,personalEffects:effects,effectRoll:roll.total,...(exposure.bonus?{effectBonus:exposure.bonus}:{}),phaseOffset:1,cause,...extra});
-    parts.push(`effect 1d6 [${roll.dice.join(", ")}] = ${roll.total}${BONUS_TEXT[exposure.bonus]??""}: ${effectText(effects)}`);
+    parts.push(`effect 1d6 [${roll.dice.join(", ")}] = ${roll.total}${BONUS_TEXT[exposure.bonus]??""}: ${effectText(effects,ruleset)}`);
     reports.push(`${person.name}: ${parts.join("; ")}`);
   };
   if(inside) {

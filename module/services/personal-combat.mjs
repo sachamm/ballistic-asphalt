@@ -143,7 +143,15 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
     const roof=carrier&&handOpening(carrier,actor,state,{ruleset});
     const firingSide=carrier&&!roof&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")?choice(payload.firingSide??"left",["left","right"],"firing side"):null;
     const muzzle=firingPoint(sourceShape,firingSide??"");
-    const applyFirerEquipment=modifiers=>{
+    const applyFirerModifiers=(modifiers,speed)=>{
+      // Fired from aboard a vehicle in flight: -2, as for its own weapons.
+      const airborne=carrier?airborneFireModifier(local):0;
+      if(airborne)modifiers.airborne=airborne;
+      const surface=carrier?firingSurface(loose?{system:{turnState:{},conditions:{}}}:carrier,source,{state,tokenPose,roadZones}):0;
+      if(surface)modifiers.surface=surface;
+      // Classic p. 37: a pedestrian firing from rubble is braced.
+      const braced=foot?rubbleBraced(actor.system,{inRubble:pedestrianInRubble(source,{tokenPose})}):(isDeluxeRuleset(ruleset)&&carrier&&speed===0?DELUXE_BRACED_BONUS:0);
+      if(braced)modifiers.braced=braced;
       // Compendium p. 46: folding stock gives +1 to hit for unfolded pistols, -1 for folded long arms.
       const stockMod=foldingStockToHitModifier(weapon);
       if(stockMod)modifiers.foldingStock=stockMod;
@@ -192,12 +200,10 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
         if(local.specialAimBlocked&&speed||local.firePenalty===null)throw new Error("The vehicle's current movement prevents aimed fire.");
         const part=missile.target===source.uuid||missile.target===actor.uuid||Boolean(carrier&&missile.target===carrier.uuid)?"missileTarget":"missileOther",vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=searchlightConditions(state,{night:vision.night,firerVehicleUuid:carrier?.uuid??"",firer:actor});
         const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed:0,effectiveSpeed:0,skill:skillMod,maneuver:local.maneuver??0,hazard:hazardInPhase(local),target:part,visibility:sightPenalty(actor.system,lit.blinded,{ruleset})+lit.night+vision.paint+cloudLinePenalty(start3d,end3d,clouds,{ruleset}),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0),ruleset});
+        // In-flight missiles use their dedicated location penalty without a stationary bonus or speed penalty.
+        modifiers.stationaryTarget=0;
         applyVegetation(modifiers,vegetation);
-        const surface=carrier?firingSurface(loose?{system:{turnState:{},conditions:{}}}:carrier,source,{state,tokenPose,roadZones}):0;
-        if(surface)modifiers.surface=surface;
-        const braced=foot?rubbleBraced(actor.system,{inRubble:pedestrianInRubble(source,{tokenPose})}):(carrier&&speed===0?DELUXE_BRACED_BONUS:0);
-        if(braced)modifiers.braced=braced;
-        applyFirerEquipment(modifiers);
+        applyFirerModifiers(modifiers,speed);
         return {missile,part,range,distance:range,crossed,sustained:0,modifiers,automaticHit:false,toHit:data.toHit,first,second,muzzle};
       }
       const object=!target?structureAim(source,muzzle,{x:payload.groundX,y:payload.groundY},payload.structure,tokenPose(source).scale):null;
@@ -275,15 +281,7 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
       // Classic p. 37: a higher target is harder to hit; hand weapons have no elevation limit.
       const height=object?0:shotHeightModifier(source,target,{range,handWeapon:true});
       if(height)modifiers.height=height;
-      // Fired from aboard a vehicle in flight: -2, as for its own weapons.
-      const airborne=carrier?airborneFireModifier(local):0;
-      if(airborne)modifiers.airborne=airborne;
-      const surface=carrier?firingSurface(loose?{system:{turnState:{},conditions:{}}}:carrier,source,{state,tokenPose,roadZones}):0;
-      if(surface)modifiers.surface=surface;
-      // Classic p. 37: a pedestrian firing from rubble is braced.
-      const braced=foot?rubbleBraced(actor.system,{inRubble:pedestrianInRubble(source,{tokenPose})}):(isDeluxeRuleset(ruleset)&&carrier&&speed===0?DELUXE_BRACED_BONUS:0);
-      if(braced)modifiers.braced=braced;
-      applyFirerEquipment(modifiers);
+      applyFirerModifiers(modifiers,speed);
       // Compendium p. 86: -6 to hit climbing ejection seat; -2 to hit descending parachutist.
       const escapeMod=person?escapeTargetModifier(target.actor.system,state):0;
       if(escapeMod)modifiers.escapeFlight=escapeMod;
