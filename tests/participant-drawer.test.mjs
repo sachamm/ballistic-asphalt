@@ -1305,6 +1305,32 @@ test("Codex PR #877 regressions: hidden movement dependencies use movesBefore pr
     viewerIsGM:false
   });
   assert.deepEqual(mixedCtx.rows.map(r=>r.name),["Visible C"]);
+  // Prototype getters (Foundry Actor.uuid/id/token) survive obligations-only hidden overlay for GM & non-GM.
+  class ProtoActor {
+    constructor(name,speed,system){this.name=name;this.type="vehicle";this.system=system;}
+    get id(){return "proto1";}
+    get uuid(){return "Actor.proto1";}
+    get token(){return {uuid:"Scene.s.Token.proto1"};}
+  }
+  const protoActor=new ProtoActor("Proto Hidden",40,{speed:40,destroyed:false,turnState:{phase:"enc-proto:1:1",spent:0,maneuvered:false}});
+  assert.equal(Object.hasOwn(protoActor,"uuid"),false);
+  const protoInput={
+    state:{active:true,id:"enc-proto",turn:1,phase:1,participants:["Actor.a","Actor.proto1","Actor.c"]},
+    participants:[makeVehicle("Actor.a","Hidden A",50,{hidden:true}),protoActor,makeVehicle("Actor.c","Visible C",20,{hidden:false})],
+    obligations:{movers:[{uuid:"Actor.proto1",name:"Proto Hidden",hidden:true,speed:40,allowance:1,spent:0,remaining:1}]},
+    blockers:[{id:"b-proto",summary:"Blocked on Scene.s.Token.proto1"}],
+    activeTokenUuid:"Scene.s.Token.proto1",
+    targetedTokenUuid:"Scene.s.Token.proto1"
+  };
+  const gmProto=buildParticipantDrawerContext({...protoInput,viewerIsGM:true});
+  const gmProtoRow=gmProto.rows.find(r=>r.uuid==="Actor.proto1");
+  assert.ok(gmProtoRow,"GM row preserves prototype uuid getter");
+  assert.deepEqual([gmProtoRow.tokenUuid,gmProtoRow.isActive,gmProtoRow.isTargeted,gmProtoRow.hidden],["Scene.s.Token.proto1",true,true,true]);
+  assert.match(gmProtoRow.statusLabel,/^Hidden · /);
+  const playerProto=buildParticipantDrawerContext({...protoInput,viewerIsGM:false});
+  assert.deepEqual(playerProto.rows.map(r=>r.name),["Visible C"]);
+  assert.equal(playerProto.showHiddenNotice,true);
+  assert.equal(playerProto.blocker.items.length,0,"blocker referencing proto token UUID is redacted");
 
   // 2. CSS contract and live Chromium check: desktop .ba-drawer-part constrains .ba-drawer-list so it scrolls.
   const css=readFileSync(new URL("../styles/tactical-bar.css",import.meta.url),"utf8");

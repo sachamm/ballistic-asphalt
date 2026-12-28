@@ -163,33 +163,36 @@ export function buildParticipantDrawerContext({
 
   const obligationMovers=Array.isArray(obligations?.movers)?obligations.movers.filter(Boolean):[];
   const obligationHiddenUuids=new Set(obligationMovers.filter(m=>Boolean(m.hidden)).map(m=>m.uuid).filter(Boolean));
-  const mergedList=obligationHiddenUuids.size
-    ?list.map(actor=>(!actor.hidden&&actor.uuid&&obligationHiddenUuids.has(actor.uuid))?{...actor,hidden:true}:actor)
+  const hasHiddenActor=list.some(actor=>Boolean(actor?.hidden)||Boolean(actor?.uuid&&obligationHiddenUuids.has(actor.uuid)));
+  const projectParticipants=()=>obligationHiddenUuids.size
+    ?list.map(actor=>(!actor.hidden&&actor.uuid&&obligationHiddenUuids.has(actor.uuid))
+      ?Object.create(actor,{hidden:{value:true,enumerable:true,configurable:true,writable:true}})
+      :actor)
     :list;
   const projected=active
-    ?(obligations&&!(!gm&&mergedList.some(actor=>actor.hidden))
+    ?(obligations&&!(!gm&&hasHiddenActor)
       ?obligations
-      :projectPhaseObligations({state,participants:mergedList,viewerIsGM:gm}))
+      :projectPhaseObligations({state,participants:projectParticipants(),viewerIsGM:gm}))
     :null;
 
   const hiddenUuids=new Set([
-    ...mergedList.filter(actor=>Boolean(actor?.hidden)).map(actor=>actor.uuid).filter(Boolean),
+    ...list.filter(actor=>Boolean(actor?.hidden)).map(actor=>actor.uuid).filter(Boolean),
     ...obligationHiddenUuids
   ]);
   const rawMovers=Array.isArray(projected?.movers)?projected.movers.filter(Boolean):[];
   const hiddenMoverUuids=new Set([...hiddenUuids,...rawMovers.filter(m=>Boolean(m.hidden)).map(m=>m.uuid).filter(Boolean)]);
   const hiddenTokenUuids=new Set([
-    ...mergedList.filter(actor=>Boolean(actor?.hidden)||(actor?.uuid&&hiddenMoverUuids.has(actor.uuid))).map(actor=>String(actor.tokenUuid??actor.token?.uuid??"")).filter(Boolean),
+    ...list.filter(actor=>Boolean(actor?.hidden)||(actor?.uuid&&hiddenMoverUuids.has(actor.uuid))).map(actor=>String(actor.tokenUuid??actor.token?.uuid??"")).filter(Boolean),
     ...obligationMovers.filter(m=>Boolean(m.hidden)||(m.uuid&&hiddenMoverUuids.has(m.uuid))).map(m=>String(m.tokenUuid??"")).filter(Boolean),
     ...rawMovers.filter(m=>Boolean(m.hidden)||(m.uuid&&hiddenMoverUuids.has(m.uuid))).map(m=>String(m.tokenUuid??"")).filter(Boolean)
   ]);
   const hiddenMoverNames=new Set([
-    ...mergedList.filter(actor=>(Boolean(actor?.hidden)||(actor?.uuid&&hiddenMoverUuids.has(actor.uuid)))&&actor?.name).map(actor=>String(actor.name)),
+    ...list.filter(actor=>(Boolean(actor?.hidden)||(actor?.uuid&&hiddenMoverUuids.has(actor.uuid)))&&actor?.name).map(actor=>String(actor.name)),
     ...obligationMovers.filter(m=>(Boolean(m.hidden)||(m.uuid&&hiddenMoverUuids.has(m.uuid)))&&m?.name).map(m=>String(m.name)),
     ...rawMovers.filter(m=>(Boolean(m.hidden)||(m.uuid&&hiddenMoverUuids.has(m.uuid)))&&m?.name).map(m=>String(m.name))
   ]);
   const visibleNames=new Set([
-    ...mergedList.filter(actor=>!actor?.hidden&&!(actor?.uuid&&hiddenMoverUuids.has(actor.uuid))&&actor?.name).map(actor=>String(actor.name)),
+    ...list.filter(actor=>!actor?.hidden&&!(actor?.uuid&&hiddenMoverUuids.has(actor.uuid))&&actor?.name).map(actor=>String(actor.name)),
     ...rawMovers.filter(m=>!m?.hidden&&!(m.uuid&&hiddenMoverUuids.has(m.uuid))&&m?.name).map(m=>String(m.name))
   ]);
   const hiddenExclusiveNames=[...hiddenMoverNames].filter(name=>!visibleNames.has(name));
@@ -226,7 +229,7 @@ export function buildParticipantDrawerContext({
   let hiddenBlocking=active&&!gm&&Boolean(
     projected?.hiddenBlocking
     ||rawMovers.some(m=>(Boolean(m.hidden)||(m.uuid&&hiddenMoverUuids.has(m.uuid)))&&Number(m.remaining??0)>EPS)
-    ||mergedList.some(actor=>(Boolean(actor?.hidden)||(actor?.uuid&&hiddenMoverUuids.has(actor.uuid)))&&!actor?.system?.destroyed&&projectParticipantMovement(actor,state).remaining>EPS)
+    ||list.some(actor=>(Boolean(actor?.hidden)||(actor?.uuid&&hiddenMoverUuids.has(actor.uuid)))&&!actor?.system?.destroyed&&projectParticipantMovement(actor,state).remaining>EPS)
     ||(Array.isArray(blockers)&&blockers.some(entry=>blockerReferencesHidden(entry)))
   );
   const hiddenNotice=hiddenBlocking?HIDDEN_MOVER_NOTICE:"";
@@ -243,9 +246,10 @@ export function buildParticipantDrawerContext({
 
   const visibleEntries=[];
   const seenUuids=new Set();
-  for(let index=0;index<mergedList.length;index++) {
-    const actor=mergedList[index];
-    if(!gm&&(actor.hidden||(actor.uuid&&hiddenMoverUuids.has(actor.uuid))))continue;
+  for(let index=0;index<list.length;index++) {
+    const actor=list[index];
+    const rowHidden=Boolean(actor.hidden)||Boolean(actor.uuid&&hiddenMoverUuids.has(actor.uuid));
+    if(!gm&&rowHidden)continue;
     if(actor.uuid&&seenUuids.has(actor.uuid))continue;
     if(actor.uuid)seenUuids.add(actor.uuid);
     const mover=moverOrder.get(actor.uuid)??null;
@@ -267,7 +271,7 @@ export function buildParticipantDrawerContext({
     else if(owesMovement)statusLabel=`Owed ${formatInches(remaining)}`;
     else if(active&&allowance>EPS&&spent>EPS)statusLabel="Done";
     else if(!active)statusLabel="Inactive";
-    if(gm&&actor.hidden)statusLabel=`Hidden · ${statusLabel}`;
+    if(gm&&rowHidden)statusLabel=`Hidden · ${statusLabel}`;
 
     visibleEntries.push({
       uuid:String(actor.uuid??""),
@@ -276,7 +280,7 @@ export function buildParticipantDrawerContext({
       name:String(actor.name??""),
       type:actor.type==="driver"?"driver":"vehicle",
       onFoot,
-      hidden:gm?Boolean(actor.hidden):false,
+      hidden:gm?rowHidden:false,
       destroyed,
       speed,
       allowance,
