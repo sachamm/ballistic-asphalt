@@ -206,7 +206,7 @@ test("boundary choices are bound to geometry and live defender authority",async(
 });
 
 test("phase-scoped push, forced crash and confirmed driver choice",async()=>{
-  const {get,state,source,target,car}=setup();
+  const {get,state,source,target,car,canvas,scene}=setup();
   const key="Actor.a|Actor.b",shape={pose:{x:0,y:0,rotation:0},length:1,width:.5};
   state.collisionContacts=[{key,actors:["Actor.a","Actor.b"],tokens:[source.document.uuid,target.document.uuid],
     turn:1,phase:1,status:"applied",impact:{type:"rear-end",shapes:[shape,shape],sideA:"rear",sideB:"front",
@@ -216,6 +216,17 @@ test("phase-scoped push, forced crash and confirmed driver choice",async()=>{
   assert.equal(input.pendingPush.pivotSaved,false);
   const ui={savedPivot:{contact:key,phase:"e:1:1",pivot:input.pendingPush.selectedPivot}};
   assert.equal((await get({ui})).pendingPush.pivotSaved,true);
+  const document={...source.document,id:"other",uuid:"Scene.s.Token.other"};
+  const other={...source,document};
+  scene.tokens.set(document.id,document);
+  canvas.tokens.placeables.push(other);
+  canvas.tokens.controlled=[other];
+  const unrelated=await get();
+  assert.equal(unrelated.actingToken.uuid,document.uuid);
+  assert.equal(unrelated.pendingPush,null);
+  assert.notEqual(bar(unrelated).mode,"pending-push");
+  canvas.tokens.controlled=[source];
+  assert.equal((await get()).pendingPush.contact,key);
   car.system.turnState.crash={kind:"spin"};
   assert.equal(bar(await get()).mode,"forced-state");
   state.phase++;

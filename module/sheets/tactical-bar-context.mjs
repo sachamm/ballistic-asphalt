@@ -227,8 +227,10 @@ function collisionInput({source,target,map,user,users,state,ui,services}) {
   try{contacts=readContacts(state.collisionContacts);}
   catch{return {globalWaitingNotice:"GM review of collision contacts is required."};}
   const seen=new Set(map.tokens.map(t=>t.document.uuid));
-  const due=pushesAgainst(contacts,source.actor.uuid,state).find(entry=>user.isGM||
-    contacts.find(c=>c.key===entry.key).tokens.every(uuid=>seen.has(uuid)));
+  // Linked counters share a vehicle, but only the struck counter owes the push.
+  const involved=contacts.filter(c=>c.tokens[c.actors.indexOf(source.actor.uuid)]===source.document.uuid&&
+    (user.isGM||c.tokens.every(uuid=>seen.has(uuid))));
+  const [due]=pushesAgainst(involved,source.actor.uuid,state);
   // Gameplay stores the default on impact too. Only a confirmed local choice
   // distinguishes a saved pivot from an untouched default.
   const pendingPush=due?{contact:due.key,dueThisPhase:true,isStruckDriver:owns(source.actor,user),
