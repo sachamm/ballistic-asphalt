@@ -373,6 +373,10 @@ test("pseudo-locale expands words by +40% while preserving placeholders, entitie
   const hbsOut=pseudoLocalize(hbs);
   assert.ok(hbsOut.startsWith("{{!-- keep comment --}}{{! don't break apostrophe }}<h2>{{#if ok}}")&&hbsOut.endsWith(" {{name}}{{/if}}</h2>"),"Handlebars expressions and comments stay intact");
   assert.notEqual(hbsOut,hbs,"template literal text between Handlebars expressions is expanded");
+  const attrHbs='<button title="{{localize "Speed > limit"}}">Fire</button>';
+  const attrHbsOut=pseudoLocalize(attrHbs);
+  assert.ok(attrHbsOut.startsWith('<button title="{{localize "Speed > limit"}}">')&&attrHbsOut.endsWith("</button>"),"Handlebars expression with quotes and > inside attribute stays intact");
+  assert.notEqual(attrHbsOut,attrHbs,"button label text after attribute Handlebars expression is expanded");
 });
 
 test("localize helper resolves nested keys and interpolates Foundry-style {placeholders}",()=>{
@@ -412,6 +416,7 @@ test("WCAG 1.4.12 text-spacing verdicts enforce minimums and vertical clipping",
   assert.deepEqual(failuresOf({check:"text-spacing",textSpacing:cleanSpacing}),[]);
   assert.deepEqual(failuresOf({check:"layout",layout:layout(),textSpacing:cleanSpacing}),[]);
   assert.deepEqual(failuresOf({check:"text-spacing",textSpacing:{...cleanSpacing,active:false}}),["WCAG 1.4.12 text-spacing overrides were not active in the page"]);
+  assert.deepEqual(failuresOf({check:"text-spacing",textSpacing:{...cleanSpacing,checked:0}}),["WCAG 1.4.12 text-spacing probe measured 0 visible text elements"]);
   const bad=failuresOf({check:"layout",layout:layout(),textSpacing:{
     active:true,checked:4,paragraphs:1,
     lineHeight:[{element:"p",ratio:1.2},{element:"p.desc",ratio:"normal"}],
@@ -501,16 +506,46 @@ test("multi-part :where() stand-ins let real stylesheet backgrounds win and WCAG
     assert.ok(measured.letterSpacingEm>=0.12-0.005,`letter-spacing ${measured.letterSpacingEm}em >= 0.12em`);
     assert.ok(measured.wordSpacingEm>=0.16-0.005,`word-spacing ${measured.wordSpacingEm}em >= 0.16em`);
     assert.ok(measured.paragraphSpacingEm>=2-0.02,`paragraph spacing ${measured.paragraphSpacingEm}em >= 2em`);
-    // Competing higher-specificity `!important` rule yielding computed line-height "normal" must fail the WCAG 1.4.12 probe.
+    // Competing higher-specificity `!important` rule yielding computed line-height "normal" must fail the WCAG 1.4.12 probe,
+    // and a zero-height overflow:hidden container with visible text must be caught as vertically clipped.
     const blockedHtml=buildPageHtml(
-      '<div data-audit-root><p class="ba-blocked-lh">Competing normal line height</p></div>',
+      '<div data-audit-root><p class="ba-blocked-lh">Competing normal line height</p><div class="ba-zero-clip"><p>Collapsed text</p></div></div>',
       {theme:"dark",textSpacing:true},
       {classes:"ballistic-asphalt",form:false,width:560},
-      ".ba-blocked-lh{line-height:normal!important;}"
+      ".ba-blocked-lh{line-height:normal!important;}.ba-zero-clip{height:0;overflow:hidden;}"
     );
     await browser.load(blockedHtml);
     const probe=await browser.evaluate(TEXT_SPACING_PROBE);
     const blockedFailures=failuresOf({check:"text-spacing",textSpacing:probe});
     assert.ok(blockedFailures.some(msg=>msg.includes("ba-blocked-lh")&&msg.includes("normal")),`expected unverified normal line-height failure, got: ${blockedFailures.join("; ")}`);
+    assert.ok(blockedFailures.some(msg=>msg.includes("ba-zero-clip")&&msg.includes("clipped vertically")),`expected zero-height vertical clip failure, got: ${blockedFailures.join("; ")}`);
   }finally{await browser.close();}
+});
+
+test("record-sheet _focusErrorControl persists details open state via detailsStateKey across dynamic summary text",async t=>{
+  const hadFoundry=Object.hasOwn(globalThis,"foundry"),prevFoundry=globalThis.foundry;
+  t.after(()=>{if(hadFoundry)globalThis.foundry=prevFoundry;else delete globalThis.foundry;});
+  class StubSheet {}
+  globalThis.foundry={...(prevFoundry??{}),applications:{...(prevFoundry?.applications??{}),api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:StubSheet,ItemSheetV2:StubSheet}}};
+  const {BallisticActorSheet}=await import("../module/sheets/record-sheet.mjs");
+  const sheet=new BallisticActorSheet();
+  const makeDetails=(summaryText,focusKey,open)=>{
+    const summary={textContent:summaryText,dataset:focusKey?{focusKey}:{},getAttribute:name=>name==="data-focus-key"?focusKey:null};
+    return {tagName:"DETAILS",open,querySelector:selector=>selector==="summary"?summary:null,parentElement:null};
+  };
+  const root={ownerDocument:{activeElement:null,defaultView:{getComputedStyle:()=>({display:"block",visibility:"visible",opacity:"1"})}}};
+  const details=makeDetails("Weapons (1)","weapons",false);
+  details.parentElement=root;
+  const target={
+    isConnected:true,hidden:false,parentElement:details,ownerDocument:root.ownerDocument,
+    matches:()=>false,getClientRects:()=>[{width:80,height:24}],
+    focus(){root.ownerDocument.activeElement=target;},scrollIntoView(){}
+  };
+  sheet.element=root;
+  assert.equal(sheet._focusErrorControl(target),true);
+  assert.equal(details.open,true,"collapsed ancestor details is opened");
+  assert.equal(sheet._detailsState.get("weapons"),true,"open state is keyed by data-focus-key rather than summary text");
+  const rerenderedDetails=makeDetails("Weapons (2)","weapons",false);
+  sheet._restoreDetails({querySelectorAll:selector=>selector==="details"?[rerenderedDetails]:[]});
+  assert.equal(rerenderedDetails.open,true,"rerendered details stays open even when dynamic summary text changes");
 });

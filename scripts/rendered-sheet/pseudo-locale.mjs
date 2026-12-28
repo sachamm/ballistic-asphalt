@@ -39,6 +39,13 @@ function findMustacheEnd(source, start) {
 function findTagEnd(source, start) {
   let quote = "";
   for (let i = start + 1; i < source.length; i++) {
+    if (source[i] === "{" && source[i + 1] === "{") {
+      const mustacheEnd = findMustacheEnd(source, i);
+      if (mustacheEnd >= 0) {
+        i = mustacheEnd;
+        continue;
+      }
+    }
     const ch = source[i];
     if (quote) {
       if (ch === quote) quote = "";

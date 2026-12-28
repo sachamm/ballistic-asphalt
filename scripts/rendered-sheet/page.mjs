@@ -54,8 +54,9 @@ export const TEXT_SPACING_PROBE=`(()=>{
     }
   }
   for(const el of app?[app,...app.querySelectorAll("*")]:[]) {
-    if(!shown(el)||el.closest(".ba-sr-only")||["INPUT","SELECT","TEXTAREA","OPTION"].includes(el.tagName))continue;
+    if(el.closest(".ba-sr-only,[hidden]")||["INPUT","SELECT","TEXTAREA","OPTION"].includes(el.tagName))continue;
     const s=getComputedStyle(el);
+    if(s.display==="none"||s.visibility!=="visible"||!el.getClientRects().length)continue;
     if(["hidden","clip"].includes(s.overflowY)&&el.scrollHeight>el.clientHeight+1)verticalClipped.push({element:label(el),scroll:el.scrollHeight,client:el.clientHeight});
   }
   return {active,checked,paragraphs,lineHeight,letterSpacing,wordSpacing,paragraphSpacing,verticalClipped};
