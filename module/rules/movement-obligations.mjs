@@ -62,7 +62,7 @@ export function projectParticipantMovement(participant,state,{ruleset=state?.rul
     return {speed,allowance:0,spent:0,remaining:0,advancedOn:false,exempt:true};
   }
   const local=phaseTurnState(participant.system?.turnState,state);
-  const climbDeduct=helicopterClimbDeduction(participant.system?.turnState?.heli,state.phase,`${state.id}:${state.turn}`);
+  const climbDeduct=helicopterClimbDeduction(participant.system?.turnState?.heli,state.phase,`${state.id}:${state.turn}`,{ruleset});
   const allowance=phaseAllowancePlan(participant.system?.speed??0,state,local,{ruleset,climbDeduct}).allowance;
   const spent=Number(local.spent??0);
   const rawRemaining=Math.max(0,allowance-spent);

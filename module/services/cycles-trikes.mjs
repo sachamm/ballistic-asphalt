@@ -26,6 +26,7 @@ import {plantShorted} from "../rules/plant-short.mjs";
 import {heightsTouch} from "./climb-height.mjs";
 import {emptyMagazine} from "../rules/rocket-magazine.mjs";
 import {windShellClosed} from "../rules/wind-shell.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
 
@@ -107,6 +108,7 @@ export async function damageSidecar(actor, hit, state, {roll, randomIndex, injur
 // The sidecar's own damage: armor, fire and items, with the passenger's share
 // worked out (applied after, as its own step).
 async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryProtection, protectionGear, occupants, amount, side, suppressFire, progress}) {
+  const ruleset = activeRuleset(state);
   const sc = actor.system.sidecar;
   // A queued hit's picks and dice are kept before the write and replayed on retry.
   const dice = progress ? stepDice(progress, "sidecar", roll) : null;
@@ -134,7 +136,9 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
     metalReflective: reflectiveMetal(actor.system.design.sidecarMetalFinish),
     dice: hit.dice ?? [],
     burst: Boolean(hit.burst),
-    metalLossFrom: hit.metalLossFrom ?? 0
+    metalLossFrom: hit.metalLossFrom ?? 0,
+    armorType,
+    ruleset
   });
   const armorLeft = ignoring ? {plastic: face.value ?? 0, metal: face.metal ?? 0} : {plastic: armor.plastic, metal: armor.metal};
   sidecarArmor[side] = {...face, value: armorLeft.plastic, metal: armorLeft.metal};
@@ -187,7 +191,7 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
     reports.push(`the empty ${item.name} is lost`);
   }
   const update = {"system.sidecarArmor": sidecarArmor};
-  if (!suppressFire && fireTakes(hit, {armorType, tireFireproof: actor.system.design.tireFireproof, breached: armor.remaining > 0})) {
+  if (!suppressFire && fireTakes(hit, {armorType, tireFireproof: actor.system.design.tireFireproof, breached: armor.remaining > 0, plasticBefore: face.value ?? 0, ruleset})) {
     update["system.turnState.fireEffects"] = [...(actor.system.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
   }
   markComponentFire(actor, hit, state, itemUpdates, update);
@@ -271,6 +275,7 @@ async function strikeCyclePod(actor, side, amount, hit, roll) {
 export async function damageCycleWeaponHit(actor, hit, state, {
   roll, randomIndex, damageTireDetailed, onDirectWheel, occupants, hasController, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment
 }) {
+  const ruleset = activeRuleset(state);
   const side = hit.side ?? "front";
   const amount = finite(hit.amount, "Cycle damage", {min: 0, integer: true});
   if (amount === 0) return `${actor.name} cycle: 0 damage.`;
@@ -284,7 +289,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
   const ignoring = hit.ignoresArmor === true;
   // Nothing reached the cycle itself: the armor or a pod took it all.
   const stopped = async () => {
-    if (!hit.softOnly && fireTakes(hit, {armorType: data.design.armorType, tireFireproof: data.design.tireFireproof})) {
+    if (!hit.softOnly && fireTakes(hit, {armorType: data.design.armorType, tireFireproof: data.design.tireFireproof, plasticBefore: data.armor[side]?.value ?? 1, ruleset})) {
       update["system.turnState.fireEffects"] = [...(data.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
     }
     if (itemUpdates.length) markComponentFire(actor, hit, state, itemUpdates, update);
@@ -328,7 +333,9 @@ export async function damageCycleWeaponHit(actor, hit, state, {
       metalReflective: reflectiveMetal(data.design.metalFinish),
       dice: hit.dice ?? [],
       burst: Boolean(hit.burst),
-      metalLossFrom: hit.metalLossFrom ?? 0
+      metalLossFrom: hit.metalLossFrom ?? 0,
+      armorType: data.design.armorType,
+      ruleset
     });
     if (!ignoring) {
       update[`system.armor.${side}.value`] = armor.plastic;
@@ -413,7 +420,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     const next = change["system.durability.value"] ?? change.system?.durability?.value;
     return item && next !== undefined && next < item.system.durability.value && ["plant", "fuelTank"].includes(item.system.kind);
   });
-  const baseFire = fireTakes(hit, {armorType: data.design.armorType, tireFireproof: data.design.tireFireproof, breached: remaining > 0})
+  const baseFire = fireTakes(hit, {armorType: data.design.armorType, tireFireproof: data.design.tireFireproof, breached: remaining > 0, plasticBefore: data.armor[side]?.value ?? 0, ruleset})
     ? {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}
     : null;
   const fire = engineTankDamaged
@@ -568,7 +575,7 @@ export async function cycleBladePassAction(actor, payload, state, user, {
   }
   const check = await roll("1d6");
   state.cycleBladePasses = [...(state.cycleBladePasses ?? []), passKey];
-  const outcome = cycleBladeOutcome({speed, die: check.total, ram: false});
+  const outcome = cycleBladeOutcome({speed, die: check.total, ram: false, ruleset: activeRuleset(state)});
   if (!outcome.hit) {
     await saveEncounter(state);
     return `${actor.name} ${blades} -> ${target.name ?? target.actor.name}: 1d6 = ${check.total} (miss).`;

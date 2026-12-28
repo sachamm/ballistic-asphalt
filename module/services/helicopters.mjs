@@ -8,6 +8,8 @@ import {
   helicopterDivePullout, helicopterFreeFallSpeed, helicopterCrashResult, rotorFailureCheck
 } from "../rules/helicopters.mjs";
 import {movementSchedule} from "../rules/movement.mjs";
+import {isDeluxeRuleset, phasesPerTurn} from "../rules/ruleset.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 import {isWaterBody} from "../rules/boats.mjs";
 import {isHoverBody} from "../rules/hovercraft.mjs";
 import {characterSkill} from "../rules/characters.mjs";
@@ -20,6 +22,7 @@ import {sameFacts} from "./component-hits.mjs";
 
 const replace = value => new foundry.data.operators.ForcedReplacement(value);
 const quarter = value => Math.round(value * 4) / 4;
+const crashFormula = ruleset => isDeluxeRuleset(ruleset) ? "1d6" : "2d6";
 
 export const HELICOPTER_ACTIONS = Object.freeze(["heliTakeoff", "heliAltitude", "heliSystemToggle", "heliDamagePart", "heliCrash"]);
 export const isAirCapable = design => isHelicopterBody(design?.body) || Boolean(design?.grasshopper);
@@ -126,12 +129,13 @@ export function heliSpeedRefusal(actor, controller, targetSpeed) {
 export function heliRecomputeClimbForSpeed(actor, targetSpeed, state, {turnKey, spent = 0}) {
   const heli = actor?.system?.turnState?.heli;
   if (!heli || heli.climbTurn !== turnKey(state) || !(heli.climbInches > 0)) return null;
-  const existing = Array.isArray(heli.climbDeductions) ? heli.climbDeductions : [0, 0, 0, 0, 0];
+  const ruleset = activeRuleset(state), totalPhases = phasesPerTurn(ruleset);
+  const existing = Array.isArray(heli.climbDeductions) ? heli.climbDeductions : Array(totalPhases).fill(0);
   let alreadyPaid = 0;
   for (let p = 1; p < state.phase; p++) alreadyPaid += Number(existing[p - 1] ?? 0) || 0;
   const unpaidForward = Math.max(0, quarter(heli.climbInches * 2 - alreadyPaid));
   if (unpaidForward <= 0) return null;
-  const {deductions} = helicopterClimbDeductions({schedule: movementSchedule(targetSpeed), phase: state.phase, spent, climbInches: unpaidForward / 2});
+  const {deductions} = helicopterClimbDeductions({schedule: movementSchedule(targetSpeed, {ruleset}), phase: state.phase, spent, climbInches: unpaidForward / 2, ruleset});
   for (let p = 1; p < state.phase; p++) deductions[p - 1] = Number(existing[p - 1] ?? 0) || 0;
   return deductions;
 }
@@ -199,10 +203,11 @@ export function helicopterSheetStatus(system) {
   };
 }
 
-async function applyCrashTable4({actor, heli, speed, difficulty, skill = 0, modifier = 0, roll}) {
-  const dice = (await roll("2d6")).total;
-  const result = helicopterCrashResult({dice, speed, difficulty, skill, modifier});
-  const notes = [`Crash Table 4 (2d6=${dice}, total ${result.total}: ${result.kind})`];
+async function applyCrashTable4({actor, heli, speed, difficulty, skill = 0, modifier = 0, roll, ruleset}) {
+  const formula = crashFormula(ruleset);
+  const dice = (await roll(formula)).total;
+  const result = helicopterCrashResult({dice, speed, difficulty, skill, modifier, ruleset});
+  const notes = [`Crash Table 4 (${formula}=${dice}, total ${result.total}: ${result.kind})`];
   let grounded = false;
   if (result.altitudeLoss > 0 && heli.airborne) {
     heli.altitude = Math.max(0, quarter(heli.altitude - result.altitudeLoss));
@@ -251,18 +256,18 @@ function groundedOutcome(actor, handling, {designFor, faultedPerformance} = {}) 
   return {patch, handling: nextHandling};
 }
 
-async function resolveHeliControl({actor, speed, handling, difficulty, skill = 0, roll, heli, isHazard = true}) {
+async function resolveHeliControl({actor, speed, handling, difficulty, skill = 0, roll, heli, isHazard = true, ruleset}) {
   const effectiveDiff = isHazard ? Math.max(0, difficulty - heliHazardReduction(actor)) : difficulty;
   if (effectiveDiff <= 0) return {handling, crash: null, grounded: false, note: ""};
-  const req = controlRequirement({speed, handling, difficulty: effectiveDiff});
+  const req = controlRequirement({speed, handling, difficulty: effectiveDiff, ruleset});
   let success = true, controlRoll = null;
   if (req.target >= 7) success = false;
   else if (req.target > 0) {
     controlRoll = (await roll("1d6")).total;
-    success = controlCheck({speed, handling, difficulty: effectiveDiff, roll: controlRoll}).success;
+    success = controlCheck({speed, handling, difficulty: effectiveDiff, roll: controlRoll, ruleset}).success;
   }
   if (success) return {handling: req.handling, crash: null, grounded: false, note: req.target > 0 ? `; control 1d6=${controlRoll} vs ${req.target} passed` : ""};
-  const crashOutcome = await applyCrashTable4({actor, heli, speed, difficulty: effectiveDiff, skill, roll});
+  const crashOutcome = await applyCrashTable4({actor, heli, speed, difficulty: effectiveDiff, skill, roll, ruleset});
   const nextHandling = crashOutcome.result.kind === "spinout" || crashOutcome.result.rotorsFail || heli.rotorsFailed ? -6 : req.handling;
   return {
     handling: nextHandling, crash: crashOutcome.result, grounded: crashOutcome.grounded,
@@ -295,10 +300,11 @@ const firePenaltyText = fp => fp === null ? "; no aimed fire" : fp < 0 ? `; fire
 
 // Resolve an airborne helicopter/grasshopper hazard via control check + Crash Table 4 and preserve `turnState.hazard`.
 export async function heliResolveHazard(actor, difficulty, state, {driver = null, roll, phase = "", designFor, faultedPerformance}) {
+  const ruleset = activeRuleset(state);
   const heli = heliStateOf(actor), heliTail = heliHazardReduction(actor), effectiveHazard = Math.max(0, difficulty - heliTail);
   if (heliTail > 0 && effectiveHazard === 0) return `${actor.name}: improved tail assembly absorbs the D${difficulty} hazard at ${Math.abs(actor.system.speed ?? 0)} mph.`;
   const skill = driver ? Math.max(0, characterSkill(driver.system, "helicopterPilot")) : 0;
-  const ctrl = await resolveHeliControl({actor, speed: Math.abs(actor.system.speed ?? 0), handling: actor.system.handling ?? 0, difficulty, skill, roll, heli, isHazard: true});
+  const ctrl = await resolveHeliControl({actor, speed: Math.abs(actor.system.speed ?? 0), handling: actor.system.handling ?? 0, difficulty, skill, roll, heli, isHazard: true, ruleset});
   const nextHazard = effectiveHazard > 0 && state?.active && phase ? hazardRecord(actor.system.turnState, phase, effectiveHazard) : null;
   const finalHandling = await saveHeliOutcome(actor, heli, {
     grounded: ctrl.grounded, rawHandling: ctrl.handling, firePenalty: ctrl.crash ? ctrl.crash.firePenalty : undefined,
@@ -311,8 +317,9 @@ export async function heliResolveHazard(actor, difficulty, state, {driver = null
 
 // Resolve an airborne helicopter/grasshopper maneuver check via Crash Table 4 (never ground Crash Table 1 skid).
 export async function heliResolveManeuver(actor, difficulty, state, {driver = null, roll, designFor, faultedPerformance}) {
+  const ruleset = activeRuleset(state);
   const heli = heliStateOf(actor), skill = driver ? Math.max(0, characterSkill(driver.system, "helicopterPilot")) : 0;
-  const ctrl = await resolveHeliControl({actor, speed: Math.abs(actor.system.speed ?? 0), handling: actor.system.handling ?? 0, difficulty, skill, roll, heli, isHazard: false});
+  const ctrl = await resolveHeliControl({actor, speed: Math.abs(actor.system.speed ?? 0), handling: actor.system.handling ?? 0, difficulty, skill, roll, heli, isHazard: false, ruleset});
   const finalHandling = await saveHeliOutcome(actor, heli, {
     grounded: ctrl.grounded, rawHandling: ctrl.handling, firePenalty: ctrl.crash ? ctrl.crash.firePenalty : undefined,
     label: "airborne maneuver outcome", deps: {designFor, faultedPerformance}
@@ -321,13 +328,13 @@ export async function heliResolveManeuver(actor, difficulty, state, {driver = nu
 }
 
 // Forced Crash Table 4 roll (e.g. helicopter decelerating > 10 mph up to 15 mph; p. 26).
-export async function heliForcedCrash(actor, {speed, difficulty = 3, skill = 0, modifier = 0, extraPatch = {}, roll, designFor, faultedPerformance}) {
+export async function heliForcedCrash(actor, {speed, difficulty = 3, skill = 0, modifier = 0, extraPatch = {}, roll, designFor, faultedPerformance, state = null, ruleset = activeRuleset(state)}) {
   const heli = heliStateOf(actor), cleanExtra = {...extraPatch};
   if (cleanExtra["system.turnState.heli.climbDeductions"] !== undefined) {
     heli.climbDeductions = cleanExtra["system.turnState.heli.climbDeductions"];
     delete cleanExtra["system.turnState.heli.climbDeductions"];
   }
-  const outcome = await applyCrashTable4({actor, heli, speed, difficulty, skill, modifier, roll});
+  const outcome = await applyCrashTable4({actor, heli, speed, difficulty, skill, modifier, roll, ruleset});
   if (outcome.grounded) {
     delete heli.climbTurn; delete heli.climbInches; delete heli.climbDeductions;
     if ("system.turnState.stopStamp" in cleanExtra) cleanExtra["system.turnState.stopStamp"] = null;
@@ -358,7 +365,7 @@ export async function helicopterAction(actor, action, payload, state, user, deps
   else deps.owned(actor, user);
   deps.requireEncounter(actor, state);
 
-  const heli = heliStateOf(actor), key = deps.turnKey(state);
+  const heli = heliStateOf(actor), key = deps.turnKey(state), ruleset = activeRuleset(state), totalPhases = phasesPerTurn(ruleset);
 
   if (action === "heliTakeoff") {
     const controller = resolveFlightController(actor, payload, state, deps);
@@ -414,19 +421,19 @@ export async function helicopterAction(actor, action, payload, state, user, deps
       const motiveErr = deps.motiveCheck ? deps.motiveCheck(actor) : "";
       if (motiveErr) throw new Error(motiveErr);
       const climbInches = nonnegative(payload.amount ?? 0.25, "Climb distance");
-      const schedule = movementSchedule(nextSpeed), currentSpent = deps.spent ? deps.spent(actor, state) : 0;
+      const schedule = movementSchedule(nextSpeed, {ruleset}), currentSpent = deps.spent ? deps.spent(actor, state) : 0;
       let res, deductions;
       if (gm && payload.forwardInches !== undefined) {
         res = helicopterClimb({altitude: next.altitude, forwardInches: nonnegative(payload.forwardInches, "Forward movement"), climbInches});
         let needed = climbInches * 2;
-        deductions = [0, 0, 0, 0, 0];
-        for (let p = state.phase; p <= 5 && needed > 1e-9; p++) {
+        deductions = Array(totalPhases).fill(0);
+        for (let p = state.phase; p <= totalPhases && needed > 1e-9; p++) {
           const take = Math.min(Math.max(0, (schedule[p - 1] ?? 0) - (p === state.phase ? currentSpent : 0)), needed);
           deductions[p - 1] = quarter(take);
           needed -= take;
         }
       } else {
-        const plan = helicopterClimbDeductions({schedule, phase: state.phase, spent: currentSpent, climbInches});
+        const plan = helicopterClimbDeductions({schedule, phase: state.phase, spent: currentSpent, climbInches, ruleset});
         deductions = plan.deductions;
         res = helicopterClimb({altitude: next.altitude, forwardInches: plan.available, climbInches});
       }
@@ -449,7 +456,7 @@ export async function helicopterAction(actor, action, payload, state, user, deps
       let ctrlNote = "";
       if (res.newSpeed >= 20) {
         const diveDiff = Math.max(0, 1 + heliManeuverModifier({system: {...actor.system, speed: res.newSpeed}}));
-        const ctrl = await resolveHeliControl({actor, speed: res.newSpeed, handling: nextHandling, difficulty: diveDiff, skill, roll: deps.roll, heli: next, isHazard: false});
+        const ctrl = await resolveHeliControl({actor, speed: res.newSpeed, handling: nextHandling, difficulty: diveDiff, skill, roll: deps.roll, heli: next, isHazard: false, ruleset});
         nextHandling = ctrl.handling; crash = ctrl.crash; ctrlNote = ctrl.note;
       }
       if (res.hitGround || !next.airborne) {
@@ -478,7 +485,7 @@ export async function helicopterAction(actor, action, payload, state, user, deps
       if (onWater && !workingWaterHull(actor) && !design.pontoons && !isWaterBody(body) && !isHoverBody(body)) throw new Error("Landing on water requires pontoons or an amphibious hull.");
       let bellyNote = "";
       if (design.retractableLandingGear && next.gearState !== "extended") {
-        const ctrl = await resolveHeliControl({actor, speed: Math.abs(nextSpeed), handling: nextHandling, difficulty: 3, skill, roll: deps.roll, heli: next});
+        const ctrl = await resolveHeliControl({actor, speed: Math.abs(nextSpeed), handling: nextHandling, difficulty: 3, skill, roll: deps.roll, heli: next, ruleset});
         nextHandling = ctrl.handling; crash = ctrl.crash;
         bellyNote = ` (belly landing with gear ${next.gearState}, D3 hazard${ctrl.note})`;
       }
@@ -616,7 +623,7 @@ export async function helicopterAction(actor, action, payload, state, user, deps
       try { skill = Math.max(0, characterSkill(deps.crewActor(actor, payload.person, "driver").system, "helicopterPilot")); } catch { /* pilotless */ }
     }
     const ctrl = hazard > 0
-      ? await resolveHeliControl({actor, speed: Math.abs(actor.system.speed ?? 0), handling: actor.system.handling ?? 0, difficulty: hazard, skill, roll: deps.roll, heli: next})
+      ? await resolveHeliControl({actor, speed: Math.abs(actor.system.speed ?? 0), handling: actor.system.handling ?? 0, difficulty: hazard, skill, roll: deps.roll, heli: next, ruleset})
       : {handling: actor.system.handling ?? 0, crash: null, grounded: false, note: ""};
     await saveHeliOutcome(actor, next, {
       grounded: ctrl.grounded, rawHandling: next.rotorsFailed ? -6 : ctrl.handling, firePenalty: ctrl.crash ? ctrl.crash.firePenalty : undefined,
@@ -634,7 +641,7 @@ export async function helicopterAction(actor, action, payload, state, user, deps
       difficulty: finite(payload.difficulty ?? 3, "Difficulty", {min: 0, integer: true}),
       skill: finite(payload.skill ?? 0, "Skill", {integer: true}),
       modifier: finite(payload.modifier ?? 0, "Modifier", {integer: true}),
-      roll: deps.roll
+      roll: deps.roll, ruleset
     });
     const rawHandling = outcome.result.kind === "spinout" || outcome.result.rotorsFail || next.rotorsFailed ? -6 : (actor.system.handling ?? 0);
     await saveHeliOutcome(actor, next, {
@@ -653,7 +660,7 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
   const saved = actor.system.turnState?.heli;
   if (!isHelicopterBody(design?.body) && (!saved || (!saved.airborne && saved.flightPhase === "parked"))) return [];
 
-  const heli = heliStateOf(actor), reports = [];
+  const heli = heliStateOf(actor), reports = [], ruleset = activeRuleset(state);
   let changed = false;
   const rawSpeed = update["system.speed"] ?? actor.system.speed ?? 0, sign = Math.sign(rawSpeed) || 1;
   let speed = Math.abs(rawSpeed);
@@ -751,7 +758,7 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
       speed = Math.max(0, speed - 5);
       heli.altitude = Math.max(0, quarter(heli.altitude - 0.5));
       update["system.speed"] = speed === 0 ? 0 : sign * speed; changed = true;
-      const crashOutcome = await applyCrashTable4({actor, heli, speed, difficulty: 3, skill: pilotSkill, roll});
+      const crashOutcome = await applyCrashTable4({actor, heli, speed, difficulty: 3, skill: pilotSkill, roll, ruleset});
       update["system.turnState.firePenalty"] = crashOutcome.result.firePenalty;
       if (crashOutcome.result.kind === "spinout" || crashOutcome.result.rotorsFail || heli.rotorsFailed) update["system.handling"] = -6;
       const cause = engineOut ? "engine-out autorotation" : "uncontrolled flight (no conscious pilot)";
