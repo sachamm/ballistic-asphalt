@@ -1,7 +1,8 @@
 # Architecture
 
 Target Foundry VTT v14 with native ES modules and no compilation or external
-runtime dependencies. The first rules profile is Classic (2014).
+runtime dependencies. The rules backend supports Original (Deluxe 1985)
+and Classic (2014) under the same unverified document profile.
 
 - system.json declares package identity, assets and document types.
 - ballistic-asphalt.mjs registers lifecycle hooks, models, sheets and the practice menu.
@@ -81,10 +82,37 @@ The GM positions vehicles at contact. Ordinary movement plans include pushes
 and sliding, with the second counter saved after the moving one. A
 failed second write requires GM recovery and does not replay the first move.
 
-Pocket Box and Deluxe variations require explicit profiles rather than silently
-changing Classic mechanics. Publisher references remain outside Git and packages.
+## Ruleset dispatch
 
-API references:
+`registerGameplay()` binds the [world settings and switch guards](rules-profiles.md)
+through `module/services/ruleset.mjs`. Encounter start snapshots the edition.
+The encounter store includes it in the epoch used to detect stale writes.
+Gameplay passes the active edition into pure rules, or the world choice outside
+play. Callers must supply it explicitly. Some older APIs such as
+`movementSchedule` default to Classic, while `resolveRuleset()` defaults to Deluxe.
+
+- `module/rules/ruleset.mjs` owns phase counts and time conversions. A phase
+  stamp counts from zero, so stamp 10 is turn 2 phase 1 in Deluxe and turn 3
+  phase 1 in Classic. Convert elapsed seconds with the selected clock. An
+  edition-specific movement schedule cannot be obtained by scaling every slot.
+- `move-plan.mjs` passes the requested half move and climb deduction to
+  `phaseAllowancePlan`. Gameplay saves the Deluxe allowance and half-move
+  phase with the move. Crash resolution uses 1d6 in Deluxe and 2d6 in Classic.
+  Deluxe automatic fire checks the crash restriction again before committing.
+- `runPhaseLocked` serializes phase advance, discarded hits and reconciliation
+  acknowledgements on a local semaphore and checks active GM authority on entry.
+  `drainPendingHits` processes queue heads with driver injury and loss checks.
+  A second drain on the last phase handles hits added during turn-end work.
+  This lock provides no cross-client transaction or automatic recovery.
+- Construction uses the world publication set. Deluxe family checks and
+  stock-design validation also apply when selecting designs for play. Practice
+  checks both entries before creating actors, using `tarmacPacer` for each
+  unspecified entry.
+
+See the [Deluxe comparison and open rulings](reconciliation/deluxe-1985.md)
+for the scope through #901. Publisher references remain outside Git and packages.
+
+## API references
 
 - https://foundryvtt.com/article/system-development/
 - https://foundryvtt.com/api/v14/classes/foundry.abstract.TypeDataModel.html
