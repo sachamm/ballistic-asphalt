@@ -96,7 +96,11 @@ export const HEAVY_AIR = [
         "preset": "skidStretcher"
       },
       {
-        "preset": "winch"
+        "preset": "cargoDoorRight"
+      },
+      {
+        "preset": "winch",
+        "mount": "right"
       },
       {
         "preset": "searchlight"
@@ -112,12 +116,12 @@ export const HEAVY_AIR = [
       "headline": "Bring Both Patients Out on the First Flight",
       "tagline": "Two stretchers, one call to dispatch.",
       "modelYear": "2034",
-      "brochureCopy": "At Dry Wash the nearest place to land can be a long carry from the wreck. The Kestrel Goshawk brings a searchlight and a rescue winch to the scene. Put a medic and a second rescuer in the cabin and you still have a stretcher on each skid for the flight to the clinic.\n\nOn a quiet shift, take the survey contract. The pilot, two cabin passengers and two patients on external stretchers leave two interior spaces and 1,050 pounds to spare. That leaves room for the field crew's instruments without taking the rescue gear off the ship.",
+      "brochureCopy": "At Dry Wash the nearest place to land can be a long carry from the wreck. The Kestrel Goshawk brings a searchlight and a rescue winch to the scene. Put a medic and a second rescuer in the cabin and you still have a stretcher on each skid for the flight to the clinic.\n\nOn a quiet shift, take the survey contract. The pilot, two cabin passengers and two patients on external stretchers leave two interior spaces and 550 pounds to spare. That leaves room for the field crew's instruments without taking the rescue gear off the ship.",
       "highlights": [
         "Two skid stretchers plus two cabin passengers and a pilot",
-        "Rescue winch, searchlight and radar fitted as standard",
+        "Right-side cargo door with rescue winch, searchlight and radar fitted as standard",
         "200 points of fireproof armor with 50 underneath, plus an improved extinguisher",
-        "Two open interior spaces and 1,050 lb of spare lift at full occupancy"
+        "Two open interior spaces and 550 lb of spare lift at full occupancy"
       ]
     }
   },
@@ -176,7 +180,8 @@ export const HEAVY_AIR = [
         "preset": "improvedExtinguisher"
       },
       {
-        "preset": "winch"
+        "preset": "winch",
+        "mount": "right"
       }
     ],
     "marketing": {
@@ -240,7 +245,8 @@ export const HEAVY_AIR = [
         "preset": "improvedExtinguisher"
       },
       {
-        "preset": "winch"
+        "preset": "winch",
+        "mount": "right"
       }
     ],
     "marketing": {

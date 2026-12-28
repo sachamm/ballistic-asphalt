@@ -217,6 +217,11 @@ listed crew and passengers, including any luxury seats, before building.
   The Citadel and Bulwark have front wheels. Trailers have no propulsion
   charge of their own.
 
+The Goshawk includes a purchased right cargo door. The Petrel and Albatross
+have that door as standard under Deluxe. All three winches mount on the right.
+The current cargo-door controls exclude helicopters, so handle opening and
+closing these doors at the table.
+
 The general engine recalculates speed, powered vehicle capacity and truck
 tire durability. The Nomad Air's road acceleration rises from 5 to 15 mph
 per turn in that engine. Its flight acceleration stays at 5. The Frost-25's

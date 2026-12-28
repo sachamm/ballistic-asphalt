@@ -52,6 +52,25 @@ test("Compendium and Truck Stop suffice for all heavy builds with advertised occ
   }
 });
 
+test("rescue winches use the right door and the Goshawk pays for its opening", async () => {
+  for (const key of ["v-hel-small-d60", "v-hel-std-d100", "v-hel-trn-unl"]) {
+    setup();
+    const actor = await build(key);
+    const mounts = kind => [...actor.items].filter(i => i.system.kind === kind).map(i => i.system.mount);
+    assert.deepEqual(mounts("winch"), ["right"], key);
+    assert.deepEqual(mounts("cargoDoor"), key === "v-hel-small-d60" ? ["right"] : [], key);
+  }
+  const sample = catalog.get("v-hel-small-d60");
+  const stats = verifyDeluxeVehicle(sample);
+  assert.equal(stats.cost, 48300);
+  assert.equal(stats.weight, 7450);
+  assert.equal(stats.maxLoad - stats.weight, 550);
+  assert.equal(stats.spaces - stats.usedSpaces, 2);
+  const brochure = buildBrochureJournalData(sample, { stats });
+  assert.match(brochure.pages[0].text.content, /550 pounds to spare/);
+  assert.match(brochure.pages[0].text.content, /550 lb of spare lift/);
+});
+
 test("car trailer pairings and all twelve tractor combinations couple with positive acceleration and uncouple", async () => {
   const pairs = [
     ["v-cyc-courier-d5", "v-trl-mini-d5"],
