@@ -423,3 +423,49 @@ test("in-place encounter replacement only refreshes and restores live launcher d
   assert.equal(app.ui.actingCrewId,"e");
   assert.equal(app._input.launcher.checklistExpanded,false);
 });
+
+test("a refresh cannot transfer a delayed drawer click to the next encounter", async t => {
+  const {app,live} = fixture(t);
+  const prior = globalThis.canvas;
+  t.after(() => { globalThis.canvas = prior; });
+  const calls = [];
+  const uuid = live.actor.uuid, tokenUuid = live.actor.tokenUuid;
+  const token = {actor:live.actor, document:{uuid:tokenUuid,id:"a"}, visible:true,
+    isOwner:true, control:()=>calls.push("control")};
+  globalThis.canvas = {tokens:{placeables:[token], setTargets:()=>calls.push("target")}};
+  await app.render();
+  await app.toggleDrawer();
+  for (const targeting of [true,false]) {
+    const delayed = Promise.withResolvers();
+    app.getInput = () => delayed.promise;
+    const action = app._participant({uuid,tokenUuid}, targeting);
+    app.getInput = async () => live;
+    live.state.id += "-new";
+    await app.refresh();
+    assert.equal(app._renderedEncounterId,live.state.id);
+    delayed.resolve(live);
+    await action;
+    assert.deepEqual(calls,[]);
+  }
+});
+
+test("a late drawer render is disposed after its bar closes", async t => {
+  const {app,column} = fixture(t);
+  const started = Promise.withResolvers(), resume = Promise.withResolvers();
+  app.Drawer = class extends app.Drawer {
+    async render(options) {
+      started.resolve(this);
+      await resume.promise;
+      return super.render(options);
+    }
+  };
+  await app.render();
+  const opening = app.toggleDrawer();
+  const drawer = await started.promise;
+  await app.close();
+  resume.resolve();
+  await opening;
+  assert.equal(app.drawer,null);
+  assert.equal(drawer.rendered,false);
+  assert.ok(!drawer.element || !column.contains(drawer.element));
+});

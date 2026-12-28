@@ -448,9 +448,12 @@ export function createTacticalBarClass(Base) {
     }
 
     async _participant({uuid, tokenUuid}, targeting) {
+      // A refresh can replace both the rendered encounter and the provider's state mid-click.
+      const encounterId = this._renderedEncounterId;
       const {input, context} = await this._snapshot();
       if (this._closing || this._disposed) return;
-      if (!context.active || input.state?.id !== this._renderedEncounterId) return this.refresh();
+      if (this._renderedEncounterId !== encounterId) return;
+      if (!context.active || input.state?.id !== encounterId) return this.refresh();
       const rows = buildParticipantDrawerContext(drawerData(input)).rows;
       if (!rows.some(row => row.uuid === uuid && row.tokenUuid === tokenUuid)) return;
       const canvas = globalThis.canvas;
@@ -464,6 +467,7 @@ export function createTacticalBarClass(Base) {
       }
       if (!token.document.id || !canvas.tokens.setTargets) return;
       await canvas.tokens.setTargets([token.document.id], {mode: "replace"});
+      if (this._renderedEncounterId !== encounterId || input.state?.id !== encounterId) return;
       if (!this.ui.salvoComposer.armedPick || !this.ui.drawerOpen || this._disposed || this._closing) return;
       const {groupId, pickResult} = this.ui.salvoComposer.resumeFromDrawer({pickedTargetUuid: uuid});
       if (!pickResult?.ok) return this.announce(pickResult?.reason);
