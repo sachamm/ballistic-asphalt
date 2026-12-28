@@ -4,6 +4,7 @@
 // physical-occupant vs. remote-operator projection, phase-end recovery controls,
 // 5-field blankZero validator, and OverrideLedger (Spec v10.1 §§2.4–2.5, 3.2–3.4, #866).
 import {actionFeedbackText,actionReportView} from "./action-feedback.mjs";
+import {controllerId} from "../rules/substitute-driver.mjs";
 
 export const ENCOUNTER_GATE_KEY="__encounter__";
 export const COMMAND_GATE_TIMEOUT_MS=15_000;
@@ -300,8 +301,9 @@ export class SalvoComposer {
   }
 
   armTargetPick({mode="add",groupId=null,returnFocusSelector=null}={}) {
+    const isReplace=mode==="replace";
     const gid=groupId??this._primary.groupId;
-    this._armedPick={mode:mode==="replace"?"replace":"add",groupId:gid,returnFocusSelector:returnFocusSelector??`[data-salvo-group="${gid}"]`};
+    this._armedPick={mode:isReplace?"replace":"add",groupId:gid,returnFocusSelector:returnFocusSelector??(isReplace?`[data-salvo-group="${gid}"]`:null)};
     return this.armedPick;
   }
   cancelTargetPick(){this._armedPick=null;}
@@ -312,7 +314,7 @@ export class SalvoComposer {
     let targetGroupId=pick.groupId;
     if(pick.mode==="add") {
       const added=this.addGroup({targetUuid,count:1});
-      if(!added.ok)return {ok:false,reason:added.reason,groupId:null,focusReturnTarget:pick.returnFocusSelector};
+      if(!added.ok)return {ok:false,reason:added.reason,groupId:null,focusReturnTarget:pick.returnFocusSelector||`[data-salvo-group="${pick.groupId}"]`};
       targetGroupId=added.group.groupId;
     } else if(!this.setGroupTarget(pick.groupId,targetUuid).ok) {
       return {ok:false,reason:"Armed salvo group no longer exists.",groupId:null,focusReturnTarget:pick.returnFocusSelector};
@@ -367,9 +369,10 @@ export class SalvoComposer {
   }
 
   toPayload() {
+    const salvoTargets=this._secondaries.map(g=>({targetUuid:g.targetUuid,count:g.count}));
     return {
       targetUuid:this._primary.targetUuid,targetType:this._primary.targetType,side:this._primary.side,tire:this._primary.tire,salvo:this._primary.salvo,
-      groups:[{...this._primary,count:this._primary.salvo,offset:0},...this._secondaries.map(g=>({...g}))]
+      ...(salvoTargets.length?{salvoTargets}:{})
     };
   }
 }
@@ -524,15 +527,16 @@ export function projectOccupantsAndOperator({vehicle=null,actors=[],state=null,i
     const commandOperator=validLink?cand:null;
     return {
       actingVehicleUuid:vehicle.uuid,operatorVehicleUuid:sender?.uuid??null,physicalOccupants,commandOperator,
-      isRemoteOperated:true,remoteLinked:true,
-      operatorBanner:sender?`Remote operator — aboard ${sender.name}`:"Remote operator — sender unavailable",
+      isRemoteOperated:Boolean(commandOperator),remoteLinked:true,
+      operatorBanner:commandOperator?`Remote operator — aboard ${sender.name}`:(sender?`Remote link inactive — ${sender.name}`:"Remote operator — sender unavailable"),
       focusSenderTarget:sender?.uuid??null,receiverPhysicalControlsAllowed:false,
       authorized:Boolean(isVehicleOwner&&isSenderOwner&&commandOperator),sharedFiringActionKey:commandOperator?.uuid??null
     };
   }
 
-  const driverEntry=(sys.crew??[]).find(m=>m.role==="driver");
-  const commandOperator=(driverEntry?physicalOccupants.find(p=>p.id===driverEntry.actorId):null)??physicalOccupants[0]??null;
+  const activeControllerId=controllerId(sys);
+  const commandOperator=(activeControllerId?physicalOccupants.find(p=>p.id===activeControllerId):null)
+    ??(sys.autopilot?.engaged?null:physicalOccupants[0]??null);
   return {
     actingVehicleUuid:vehicle.uuid,operatorVehicleUuid:vehicle.uuid,physicalOccupants,commandOperator,
     isRemoteOperated:false,remoteLinked:false,operatorBanner:"",focusSenderTarget:null,

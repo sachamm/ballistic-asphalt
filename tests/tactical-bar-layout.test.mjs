@@ -616,3 +616,27 @@ test("measureLayoutEnvironment measures visible interactive #scene-navigation de
   assert.equal(env.leftObstructions.sceneNavigation[0].bottom,40);
   assert.equal(env.hotbarStackHeightPx,180);
 });
+
+test("PR #879 regressions: zero/hidden barRect, open-tray estBarTop, pedestrian crew clamp, and theme class diff",()=>{
+  const z={left:0,top:0,right:0,bottom:0,width:0,height:0};
+  const hiddenBar={hidden:true,classList:mockClassList(),dataset:{},getBoundingClientRect:()=>z};
+  const doc={documentElement:{dir:"ltr",style:mockStyle()},body:{style:mockStyle()},querySelector:()=>null};
+  const win={innerWidth:1920,innerHeight:1080,getComputedStyle:()=>({fontSize:"16px",direction:"ltr",display:"none",visibility:"hidden",opacity:"0"})};
+  assert.equal(measureLayoutEnvironment({doc,win,barElement:hiddenBar}).barRect,null);
+  assert.equal(computeTacticalBarLayout({viewportWidthPx:1920,viewportHeightPx:1080,barRect:z}).mode,"desktop");
+  const nav={left:56,top:0,right:380,bottom:60,width:324,height:60};
+  const closed=computeTacticalBarLayout({viewportWidthPx:1280,viewportHeightPx:720,barRect:{left:400,top:450,right:1000,bottom:510,width:600,height:60},leftObstructions:{sceneNavigation:[nav]}});
+  const open=computeTacticalBarLayout({viewportWidthPx:1280,viewportHeightPx:720,barRect:{left:400,top:252,right:1000,bottom:510,width:600,height:258},leftObstructions:{sceneNavigation:[nav]}});
+  assert.equal(open.leftLimitPx,closed.leftLimitPx);
+  assert.equal(open.mode,"desktop");
+  const ped=computeRow2Folding({isPedestrian:true,crewCount:4});
+  assert.deepEqual([ped.showCrewOverflow,ped.overflowCrewCount],[false,0]);
+  let adds=0,rems=0;
+  const set=new Set();
+  const src={classList:["themed","theme-dark"]};
+  const tgt={classList:{contains:c=>set.has(c),add:c=>{adds++;set.add(c);},remove:c=>{rems++;set.delete(c);},[Symbol.iterator]:()=>set.values()}};
+  const tracked=syncThemeClasses(src,tgt);
+  assert.deepEqual([adds,rems],[2,0]);
+  syncThemeClasses(src,tgt,tracked);
+  assert.deepEqual([adds,rems],[2,0]);
+});

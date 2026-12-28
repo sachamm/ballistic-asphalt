@@ -102,7 +102,7 @@ export function computeRow2Folding({
   crewTabRem=5.5,overflowRem=2.75,verbRem=5,allActionsRem=6.25
 }={}) {
   const root=Math.max(1,finiteOr(rootPx,16)),budget=Math.max(0,finiteOr(availableWidthPx,0));
-  const totalCrew=Math.max(1,Math.floor(finiteOr(crewCount,1)));
+  const totalCrew=isPedestrian?1:Math.max(1,Math.floor(finiteOr(crewCount,1)));
   const multiCrew=!isPedestrian&&totalCrew>1;
   const maxVerbs=Number.isFinite(verbCount)?Math.max(1,Math.floor(verbCount)):(multiCrew?3:4);
   const crewTabPx=Math.max(1,finiteOr(crewTabRem,5.5))*root;
@@ -230,12 +230,12 @@ export function computeTacticalBarLayout({
 
   const hotbarPx=Number.isFinite(hotbarStackHeightPx)?Math.max(0,hotbarStackHeightPx):144*scale;
   const occupiedTop=Math.max(0,finiteOr(occupiedTopBottomPx,0));
-  const gapPx=TRAY_GAP_REM*root*scale,liveBarRect=normalizeRect(barRect);
+  const gapPx=TRAY_GAP_REM*root*scale,rawBarRect=normalizeRect(barRect),liveBarRect=rawBarRect&&rawBarRect.width>0&&rawBarRect.height>0?rawBarRect:null;
   const viewportDocked=vw<DESKTOP_MIN_WIDTH_REM*root||vh<DESKTOP_MIN_HEIGHT_REM*root;
   const shortWide=vw>=DESKTOP_MIN_WIDTH_REM*root&&vh<DESKTOP_MIN_HEIGHT_REM*root;
   const tinyViewport=(vw<=20*root&&vh<=16*root)||vh<20*root;
 
-  const estBarTop=liveBarRect&&!wasDocked?liveBarRect.top:(effInterface.bottom-hotbarPx-STANDARD_BAR_HEIGHT_PX*scale);
+  const estBarTop=liveBarRect&&!wasDocked?(liveBarRect.bottom-STANDARD_BAR_HEIGHT_PX*scale):(effInterface.bottom-hotbarPx-STANDARD_BAR_HEIGHT_PX*scale);
   const estTrayTop=Math.max(effInterface.top,estBarTop-gapPx-TRAY_MAX_HEIGHT_REM*root*scale);
   const bandBottom=effInterface.bottom-hotbarPx;
 
@@ -382,13 +382,9 @@ export function removeStylePropertyIfPresent(style,name) {
 
 export function syncThemeClasses(source,target,tracked=new Set()) {
   if(!target?.classList)return tracked;
-  stripThemeClasses(target,tracked);
-  for(const cls of [...(source?.classList??[])]) {
-    if((cls==="themed"||cls.startsWith("theme-"))&&!target.classList.contains?.(cls)) {
-      target.classList.add(cls);
-      tracked.add(cls);
-    }
-  }
+  const desired=new Set([...(source?.classList??[])].filter(cls=>cls==="themed"||cls.startsWith("theme-")));
+  for(const cls of [...tracked])if(!desired.has(cls)){target.classList.remove(cls);tracked.delete(cls);}
+  for(const cls of desired)if(!target.classList.contains?.(cls)){target.classList.add(cls);tracked.add(cls);}
   return tracked;
 }
 
@@ -472,7 +468,7 @@ export function measureLayoutEnvironment({
     viewportWidthPx:vw,viewportHeightPx:vh,rootPx,uiScale,direction,documentDirection,
     interfaceRect:iface?normalizeRect(iface.getBoundingClientRect?.()):null,
     uiBottomRect:uiBottom?normalizeRect(uiBottom.getBoundingClientRect?.()):null,
-    barRect:barElement?normalizeRect(barElement.getBoundingClientRect?.()):null,
+    barRect:visibleRect(barElement),
     hotbarStackHeightPx,occupiedTopBottomPx,
     leftObstructions:{
       sceneControls:sceneControlRects,sceneNavigation:sceneNavRects,

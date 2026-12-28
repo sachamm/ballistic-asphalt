@@ -3,6 +3,7 @@
 // validators in module/sheets/tactical-bar-state.mjs (Spec v10.1 §§2.4–2.5, 3.2–3.4, #866).
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {podSalvo} from "../module/rules/ammunition.mjs";
 import {
   BLANK_ZERO_FIELDS,
   COMMAND_GATE_TIMEOUT_MS,
@@ -221,6 +222,19 @@ test("SalvoComposer handles Primary full aim, Secondary body-only groups 2..6, r
   assert.equal(resumed.focusReturnTarget,`[data-salvo-group="${g3.groupId}"]`);
   assert.equal(salvo.secondaries.find(g=>g.groupId===g3.groupId).targetUuid,"Token.C");
   assert.equal(salvo.groups.length,3);
+  // Default add pick focuses the newly created group.
+  salvo.armTargetPick({mode:"add"});
+  const addedPick=salvo.applyPickedTarget("Token.D");
+  assert.equal(addedPick.ok,true);
+  assert.equal(addedPick.focusReturnTarget,`[data-salvo-group="${addedPick.groupId}"]`);
+  // Split salvo serializes secondaries under salvoTargets matching podSalvo().
+  const splitPayload=salvo.toPayload();
+  assert.equal(splitPayload.groups,undefined);
+  assert.deepEqual(splitPayload.salvoTargets,salvo.secondaries.map(g=>({targetUuid:g.targetUuid,count:g.count})));
+  const parsed=podSalvo({variablePod:true,ammunition:{value:6,max:6},magazines:[]},splitPayload);
+  assert.equal(parsed.total,salvo.totalRockets);
+  assert.equal(parsed.groups.length,salvo.groups.length);
+  assert.equal(new SalvoComposer({targetUuid:"Token.A",salvo:2}).toPayload().salvoTargets,undefined);
 });
 
 test("KeyboardPointPicker snaps exit/jump to 0.125 + n*0.25, nudges ground/grenade/flare +X right +Y down, and refuses movePedestrian",()=>{
@@ -345,6 +359,13 @@ test("projectOccupantsAndOperator and remoteReceiverControlRefusal strictly sepa
 
   // Missing sender ownership denies authorization.
   assert.equal(projectOccupantsAndOperator({vehicle:receiver,actors:[alice,sender,receiver],state,isVehicleOwner:true,isSenderOwner:false}).authorized,false);
+  // Blocked link keeps remoteLinked true while marking isRemoteOperated false and banner inactive.
+  const blocked=projectOccupantsAndOperator({vehicle:receiver,actors:[alice,sender,receiver],state,isVehicleOwner:true,isSenderOwner:true,radioBlocked:true});
+  assert.deepEqual([blocked.remoteLinked,blocked.isRemoteOperated,blocked.commandOperator,blocked.operatorBanner],[true,false,null,"Remote link inactive — Command Van"]);
+  // Substitute controller overrides original driver for commandOperator and sharedFiringActionKey.
+  const subCar={id:"car",uuid:"Actor.car",name:"Backup Car",type:"vehicle",system:{crew:[{actorId:"d2",role:"driver"},{actorId:"d3",role:"gunner"}],turnState:{substitute:{person:"d3",seat:"backup"}}}};
+  const subProj=projectOccupantsAndOperator({vehicle:subCar,actors:[bob,sidecarRider],isVehicleOwner:true});
+  assert.deepEqual([subProj.commandOperator?.uuid,subProj.sharedFiringActionKey],["Actor.d3","Actor.d3"]);
 
   // Refusals on linked remote receiver.
   for(const action of ["takeControl","switchDriver","programAutopilot"]) {
