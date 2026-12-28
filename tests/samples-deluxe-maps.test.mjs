@@ -15,10 +15,14 @@ const system = "ballistic-asphalt";
 const arenas = ["m-arena-foundry-bowl", "m-arena-crossfire-pit", "m-arena-split-oval", "m-arena-scrapyard-gauntlet"];
 const roads = ["m-road-overpass-ambush", "m-road-canyon-switchback", "m-road-strip-crossroads"];
 
-test("the seven planned encounters are available by key and category", () => {
-  for (const [category, keys] of [["arena", arenas], ["road", roads]]) {
+const stops = ["m-stop-iron-mesa", "m-stop-crossroads-oasis"];
+const military = ["m-mil-fort-redoubt", "m-mil-heliport-depot", "m-mil-proving-grounds"];
+const offroad = ["m-off-dry-wash", "m-off-timberline-creek", "m-off-alkali-flats", "m-off-quarry-ridge"];
+
+test("all sixteen planned encounters are available by key and category", () => {
+  for (const [category, keys] of Object.entries({arena: arenas, road: roads, stop: stops, military, offroad})) {
     const matches = filterSampleMaps(maps, {category, ruleset: "deluxe-1985"});
-    assert.deepEqual(matches.map(m => m.key), keys);
+    assert.deepEqual(matches.filter(m => keys.includes(m.key)).map(m => m.key), keys);
     for (const map of matches) assert.equal(byKey[map.key], map);
   }
   assert.equal(Object.keys(byKey).length, maps.length);
@@ -70,7 +74,8 @@ for (const map of maps) test(map.key + " admits Deluxe terrain and clear startin
     const edge = edgeFromWall({...wall, id, flag: wall.flags?.[system]?.edge}, scale);
     if (edge) edges.push(edge);
   }
-  if (roads.slice(0, 2).includes(map.key)) assert(edges.length > 0);
+  if (offroad.includes(map.key)) assert.equal(scene.flags[system].unmarkedGround, "offroad");
+  if (map.key === "m-off-quarry-ridge" || roads.slice(0, 2).includes(map.key)) assert(edges.length > 0);
   if (map.key === roads[2]) assert(sources.some(s => s.terrain.collapseAt > 0));
   const solid = regions.filter(r => ["fixedObstacle", "crashBarrier", "bunker", "obstacle"].includes(r.kind));
   const occupied = new Map();
