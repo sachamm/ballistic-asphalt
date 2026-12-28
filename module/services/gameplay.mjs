@@ -48,6 +48,8 @@ import {rememberVehicles,observePlacement,isNewBlow,meetingOrder} from "./vehicl
 import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs";
 import {runOverChance,runOverRoll,runOverShares} from "../rules/run-over.mjs";
 import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts,countersTouch,assertContactCapacity,contactAdmission,markContactApplied,contactKey,FIXED_OBSTACLE_CONTACT,regionReference} from "../rules/collision-contact.mjs";
+import {assertBoundaryDecision,computeBoundaryGeometryRevision,createBoundaryDecision,readBoundaryDecision} from "../rules/boundary-collision.mjs";
+import {analyzeParticipantConflicts,applyRepairRoster,buildRepairRosterPreview,physicalCollisionDocuments,reconcileOccupancyConflict as runOccupancyReconciliation} from "./occupancy-reconciliation.mjs";
 import { finite, choice } from "../rules/validation.mjs";
 import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
 import { DEFAULT_PRACTICE_DESIGN, STOCK_DESIGNS, bodyDisplayName, requireAllowedStockDesign, stockDesignActorData, stockDesignItems } from "../data/stock-designs.mjs";
@@ -294,7 +296,7 @@ import {addSilencer} from "./silencer.mjs";
 import {addRifleGrenadeAdapter,attachRifleGrenade,removeRifleGrenade,finishRifleGrenadeOperation,fireRifleGrenade,applyNeedleHit,advanceNeedleDrugs,clearEncounterNeedleDrugs} from "./cfh-personal-weapons.mjs";
 import {activeRiotShield,hitFromFront} from "../rules/riot-shield.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
-import {breakReflexTies,choosesBefore,driverReflexes,holdKey,movementHeld,movementOrderRefusal} from "../rules/movement-order.mjs";
+import {breakReflexTies,choiceRank,choosesBefore,driverReflexes,holdKey,movementHeld,movementOrderRefusal,movesBefore} from "../rules/movement-order.mjs";
 import {waiveMovement} from "../rules/movement-readiness.mjs";
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {activeTripodShield} from "../rules/personal-tripods.mjs";
@@ -612,7 +614,7 @@ function prepareSpeedChange(actor,payload,state) {
   return {local,speed,limits,strain,climbDeductions};
 }
 const movementSpeed=actor=>actor.type==="driver"?footSpeed(actor):Math.abs(actor.system.speed);
-const movementLeft=(actor,state)=>actor.type==="driver"?footAllowance(actor,state)-pedestrianSpent(actor.system,state):(towingActorOf(actor)||carriedByActor(actor))?0:Math.max(0,movementSchedule(actor.system.speed)[state.phase-1]-helicopterClimbDeduction(actor.system.turnState?.heli,state.phase,turnKey(state)))-localState(actor,state).spent;
+const movementLeft=(actor,state)=>actor.type==="driver"?(pedestrianMovedOn(actor,state)?0:footAllowance(actor,state)-pedestrianSpent(actor.system,state)):(towingActorOf(actor)||carriedByActor(actor))?0:Math.max(0,movementSchedule(actor.system.speed)[state.phase-1]-helicopterClimbDeduction(actor.system.turnState?.heli,state.phase,turnKey(state)))-localState(actor,state).spent;
 // Car Wars dice are d6s. The one exception is the plain percentile roll for
 // a rule stated as a percentage chance (the portable-shop part search, p. 59).
 function validateRollFormula(formula) {
@@ -856,7 +858,7 @@ export function registerGameplay() {
     if(token.actor?.type==="vehicle"&&primaryGM())void followRoofs({tokenPose,updatePose,encounter});
   });
   let storage;try{storage=globalThis.localStorage;}catch{/* Retain single-client support when browser storage is disabled. */}
-  if(CONFIG.queries){CONFIG.queries[GM_QUERY]=resolveGmQuery;CONFIG.queries[TERRAIN_QUERY]=resolveTerrainQuery;}
+  if(CONFIG.queries){CONFIG.queries[GM_QUERY]=resolveGmQuery;CONFIG.queries[TERRAIN_QUERY]=resolveTerrainQuery;CONFIG.queries[BOUNDARY_COLLISION_QUERY]=resolveBoundaryCollisionQuery;CONFIG.queries[OCCUPANCY_RECONCILIATION_QUERY]=resolveOccupancyReconciliationQuery;}
   const commandGate=(messageId,task)=>createCommandGate({locks:globalThis.navigator?.locks,storage,world:game.world?.id??"world",user:game.user.id})(messageId,task);
   // When a GM's page loads, it closes the requests that GM user left half-resolved (#35); they are never resumed. The scan takes its turn on the
   // queue and holds the command lock, so no command of this browser runs during it.
@@ -873,27 +875,41 @@ export function registerGameplay() {
     })).catch(error=>{ui.notifications.error(error.message);console.error("Ballistic Asphalt interrupted requests",error);});
   });
   // Open sheets re-render when the encounter or its phase-end record changes
-  // (the GM's recovery controls follow the record).
-  const refreshSheets=()=>{
+  // (the GM's recovery controls follow the record). Hook-managed Workbench
+  // surfaces subscribe to the emitted hooks directly and skip redundant dual
+  // `{ force: true }` re-renders.
+  const hookManagedApp=app=>Boolean(app?._lifecycleHooks&&!app._lifecycleHooks.disposed);
+  const renderLegacyApps=apps=>{
+    for(const app of new Set(apps))if(app?.rendered&&!hookManagedApp(app))app.render({force:true});
+  };
+  const emitRefresh=(kind="encounter")=>{
     clearPreview();
+    if(kind==="settings")Hooks.callAll?.("ballisticAsphaltSettingsChanged");
+    else Hooks.callAll?.("ballisticAsphaltEncounterChanged",encounter());
     const actors=new Set([...game.actors,...(canvas.scene?.tokens.contents??[]).map(token=>token.actor).filter(Boolean)]);
     const records=[...actors,...(game.items??[]),...[...actors].flatMap(actor=>actor.items.contents)];
-    for (const record of records) for (const app of Object.values(record.apps)) if (app.rendered) app.render({force: true});
+    renderLegacyApps(records.flatMap(record=>Object.values(record.apps??{})));
   };
+  const refreshSheets=()=>emitRefresh("encounter");
+  const refreshSettings=()=>emitRefresh("settings");
   game.settings.register(ID,"encounter",{scope: "world",config: false,type: Object,default: {active: false,id: "",turn: 1,phase: 1,participants: [],pending: []},onChange: refreshSheets});
   // Registered in Slice 0C; exposed in Configure Settings (config: true) once Slice 3 wires Workshop editing commands (#841).
-  game.settings.register(ID,WORKSHOP_POLICY_SETTING,{name:"Workshop editing policy",hint:"Choose whether players can repair and refit owned vehicles between encounters, or whether built vehicles require GM unlock.",scope:"world",config:false,type:String,choices:WORKSHOP_POLICY_CHOICES,default:WORKSHOP_POLICY_DEFAULT,onChange:refreshSheets});
+  game.settings.register(ID,WORKSHOP_POLICY_SETTING,{name:"Workshop editing policy",hint:"Choose whether players can repair and refit owned vehicles between encounters, or whether built vehicles require GM unlock.",scope:"world",config:false,type:String,choices:WORKSHOP_POLICY_CHOICES,default:WORKSHOP_POLICY_DEFAULT,onChange:refreshSettings});
   // Open sheets list only the publications the world allows (#27).
   // The Catalog jump rules' switch is listed only while its book is allowed, so it is registered again on a change.
-  registerPublicationSettings(()=>{try{registerCatalogJumps(refreshSheets);}catch(error){console.warn("ballistic-asphalt | the jump rules setting was not registered again",error);}try{registerLowTechCampaign(refreshSheets);}catch(error){console.warn("ballistic-asphalt | the low-tech campaign setting was not registered again",error);}try{registerWeightEncumbrance(refreshSheets);}catch(error){console.warn("ballistic-asphalt | the weight encumbrance setting was not registered again",error);}try{registerCriticalHits(refreshSheets);}catch(error){console.warn("ballistic-asphalt | the critical hits setting was not registered again",error);}refreshSheets();});
-  registerRamConcussion();registerOpenGroundCover(refreshSheets);
-  registerCatalogJumps(refreshSheets);registerLowTechCampaign(refreshSheets);registerWeightEncumbrance(refreshSheets);registerCriticalHits(refreshSheets);
+  registerPublicationSettings(()=>{try{registerCatalogJumps(refreshSettings);}catch(error){console.warn("ballistic-asphalt | the jump rules setting was not registered again",error);}try{registerLowTechCampaign(refreshSettings);}catch(error){console.warn("ballistic-asphalt | the low-tech campaign setting was not registered again",error);}try{registerWeightEncumbrance(refreshSettings);}catch(error){console.warn("ballistic-asphalt | the weight encumbrance setting was not registered again",error);}try{registerCriticalHits(refreshSettings);}catch(error){console.warn("ballistic-asphalt | the critical hits setting was not registered again",error);}refreshSettings();});
+  registerRamConcussion();registerOpenGroundCover(refreshSettings);
+  registerCatalogJumps(refreshSettings);registerLowTechCampaign(refreshSettings);registerWeightEncumbrance(refreshSettings);registerCriticalHits(refreshSettings);
   // Copies of carried obstacle Regions: GM-writable, player-readable.
   // Open character sheets show obstacle choices, carried state and the GM's
   // corrections. Every trigger goes through refreshObstacleSheets, which
   // rerenders only the sheets of the characters it can change, so an
   // unrelated counter's movement keeps another sheet's selection and drafts.
-  const refreshObstacleSheets=people=>{for(const person of new Set(people))if(person?.type==="driver")for(const app of Object.values(person.apps??{}))if(app.rendered)app.render({force:true});};
+  const refreshObstacleSheets=people=>{
+    const drivers=[...new Set(people)].filter(person=>person?.type==="driver");
+    Hooks.callAll?.("ballisticAsphaltObstaclesChanged",drivers);
+    renderLegacyApps(drivers.flatMap(person=>Object.values(person.apps??{})));
+  };
   // Every world character and every token's character on every scene, so an
   // unlinked counter's open sheet on a scene nobody views is included.
   const everyone=()=>[...game.actors,...(game.scenes?.contents??[canvas.scene]).flatMap(scene=>scene?.tokens?.contents??[]).map(token=>token.actor)];
@@ -1855,18 +1871,35 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   return summaries;
 }
 
-function movementOrderEntry(other,actor,state) {
+const HIDDEN_MOVER_MESSAGE="GM is resolving an action first.";
+function participantHiddenFrom(other,state,user) {
+  if(!other||!user||user.isGM||other.testUserPermission?.(user,"OWNER"))return false;
+  const counters=encounterCounters(other,state);
+  return counters.length>0&&counters.every(token=>token.hidden===true);
+}
+function redactHiddenOrderError(error,entries,mover) {
+  if(!error||!["movement-order","movement-choice"].includes(error.code))return error;
+  const [first]=entries.filter(other=>other.remaining>0&&movesBefore(other,mover))
+    .sort((a,b)=>b.speed-a.speed||Number(Boolean(b.onFoot))-Number(Boolean(a.onFoot))||choiceRank(b)-choiceRank(a));
+  if(!first?.hidden)return error;
+  return Object.assign(new Error(HIDDEN_MOVER_MESSAGE),{code:error.code});
+}
+function movementOrderEntry(other,actor,state,user=null) {
   if(!other||other.uuid===actor.uuid||other.system.destroyed)return null;
   for(const record of ruleDocuments(other))validateRulesContext(record.system.rules);
-  return {name:other.name,speed:movementSpeed(other),onFoot:other.type==="driver",remaining:movementLeft(other,state),...(other.type==="vehicle"?orderStanding(other,state):{})};
+  const hidden=participantHiddenFrom(other,state,user);
+  const towedOrCarried=other.type==="vehicle"&&(Boolean(towingActorOf(other))||Boolean(carriedByActor(other)));
+  const remaining=towedOrCarried?0:movementLeft(other,state);
+  return {name:hidden?"":other.name,speed:towedOrCarried?0:movementSpeed(other),onFoot:other.type==="driver",remaining,...(other.type==="vehicle"?orderStanding(other,state):{}),...(hidden?{hidden:true}:{})};
 }
 // What decides who chooses when to move at equal speeds (Classic p. 8).
 const orderStanding=(vehicle,state)=>({reflexes:driverReflexes(vehicle,vehicle.system.guidance?.senderId?guidanceOperator(vehicle,state):game.actors.get(controllerId(vehicle.system)),state),held:movementHeld(vehicle.system,state)});
-const otherMovers=(actor,state)=>state.participants.map(uuid=>movementOrderEntry(foundry.utils.fromUuidSync(uuid),actor,state)).filter(Boolean);
+const otherMovers=(actor,state,user=null)=>state.participants.map(uuid=>movementOrderEntry(foundry.utils.fromUuidSync(uuid),actor,state,user)).filter(Boolean);
 // Refuses a vehicle's forced movement (a crash, a special maneuver's next stage) out of turn. Read at one moment.
-function requireMovementOrder(actor,state) {
-  const early=movementOrderRefusal(otherMovers(actor,state),{speed:movementSpeed(actor),onFoot:false,...orderStanding(actor,state)});
-  if(early)throw new Error(early.message);
+function requireMovementOrder(actor,state,user=null) {
+  const entries=otherMovers(actor,state,user),mover={speed:movementSpeed(actor),onFoot:false,...orderStanding(actor,state)};
+  const early=movementOrderRefusal(entries,mover);
+  if(early)throw redactHiddenOrderError(Object.assign(new Error(early.message),{code:early.code}),entries,mover);
 }
 // A driver with the better reflexes lets the others at the same speed go first, for the rest of this phase. The
 // vehicle still owes its movement and may make it at any time.
@@ -1878,14 +1911,14 @@ async function holdMovement(actor,state) {
   await actor.update({"system.turnState.heldMove":holdKey(actor.system,state)});
   return `${actor.name} lets the others at ${own.speed} mph go first; its driver has the better reflexes. It still moves this phase, whenever it chooses.`;
 }
-function verifyMoveParticipants(actor,readSet) {
+function verifyMoveParticipants(actor,readSet,user=readSet.user??null) {
   const current=encounter();
   if(phaseKey(current)!==phaseKey(readSet.state))throw new Error("This action belongs to an earlier phase; refresh and try again.");
   if(JSON.stringify(current.participants)!==JSON.stringify(readSet.state.participants))throw new Error("The encounter changed while checking movement order; preview again.");
   for(const read of readSet.records) {
     const other=foundry.utils.fromUuidSync(read.uuid)??null;
     if(other!==read.document)throw new Error(read.uuid===actor.uuid?"The acting vehicle changed; refresh and try again.":"Another participant changed while preparing movement; preview again.");
-    const entry=movementOrderEntry(other,actor,current),same=entry===null?read.entry===null:read.entry!==null&&Object.keys(entry).length===Object.keys(read.entry).length&&Object.keys(entry).every(key=>Object.is(entry[key],read.entry[key]));
+    const entry=movementOrderEntry(other,actor,current,user),same=entry===null?read.entry===null:read.entry!==null&&Object.keys(entry).length===Object.keys(read.entry).length&&Object.keys(entry).every(key=>Object.is(entry[key],read.entry[key]));
     if(!same)throw new Error("Another participant changed while preparing movement; preview again.");
   }
 }
@@ -1972,8 +2005,14 @@ export function vehicleWaterNames(token) {
 export function takeoffMarkerAngle(token) {
   try{const ramp=token?rampUnder(token,{tokenPose}):null;return ramp&&!ramp.conflict&&ramp.angle!=null?ramp.angle:"";}catch{return "";}
 }
-// Whether a vehicle has finished the movement it has in this phase (one with none has).
-const movedThisPhase=(actor,state)=>{if(towingActorOf(actor)||carriedByActor(actor))return true;const {turnState={},speed}=actor.system;return (turnState.phase===phaseKey(state)?turnState.spent??0:0)>=movementSchedule(speed)[state.phase-1]-1e-8;};
+// Whether a participant has finished the movement it has in this phase (one with none has).
+const movedThisPhase=(actor,state)=>{
+  if(actor.type==="driver")return pedestrianMovedOn(actor,state)||movementLeft(actor,state)<=1e-8;
+  if(towingActorOf(actor)||carriedByActor(actor))return true;
+  const {turnState={},speed}=actor.system;
+  const allowance=Math.max(0,movementSchedule(speed)[state.phase-1]-helicopterClimbDeduction(turnState.heli,state.phase,turnKey(state)));
+  return (turnState.phase===phaseKey(state)?turnState.spent??0:0)>=allowance-1e-8;
+};
 // The other vehicles' counters on the scene, for contact: saved shape and elevation, and how high one falling is now.
 // A towing vehicle and its coupled trailer move as one linked rig and do not block each other as obstacles.
 function vehiclesNear(token,state) {
@@ -2052,10 +2091,10 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
   if(towingActorOf(actor))throw new Error("A coupled trailer moves with its towing vehicle and cannot move independently.");
   if(carriedByActor(actor))throw new Error("A vehicle carried aboard a trailer cannot move until unloaded.");
   if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");
-  const orderState={active:true,id:state.id,turn:state.turn,phase:state.phase,participants:[...state.participants],nightCombat:state.nightCombat===true},participantReadSet={state:orderState,records:[]};
+  const orderState={active:true,id:state.id,turn:state.turn,phase:state.phase,participants:[...state.participants],nightCombat:state.nightCombat===true},participantReadSet={state:orderState,user,records:[]};
   const token=await tokenFor(actor,payload.tokenUuid,user),sourceGeometry=readTokenGeometry(token),geometry=tokenPose(token,sourceGeometry),positionProjection=captureTokenPosition(token,geometry),participants=[];
   for(const uuid of orderState.participants) {
-    const other=await fromUuid(uuid),entry=movementOrderEntry(other,actor,orderState);
+    const other=await fromUuid(uuid),entry=movementOrderEntry(other,actor,orderState,user);
     participantReadSet.records.push({uuid,document:other??null,entry:entry?{...entry}:null});
     if(entry)participants.push(entry);
   }
@@ -2071,7 +2110,9 @@ export async function prepareVehicleMove(actor,payload,user,state=encounter()) {
   verifyMoveParticipants(actor,participantReadSet);
   verifyOwnMovement(actor,ownInputReadSet);
   verifyMovementScene(token,geometry,sceneInputReadSet);
-  const plan=planVehicleMove(snapshot,payload);
+  let plan;
+  try{plan=planVehicleMove(snapshot,payload);}
+  catch(error){throw redactHiddenOrderError(error,snapshot.participants,{speed:Math.abs(snapshot.speed),onFoot:false,...orderStanding(actor,state)});}
   verifyTokenPosition(token,plan.continuousPreview,snapshot.positionProjection,plan.tokenPatch);
   verifyNativeTokenMovement(token,plan.tokenPatch);
   const pushing=planPushes(token,plan.pushes,state);
@@ -2104,7 +2145,7 @@ export async function previewMove(actor, payload, user = game.user,{origin,isCur
     setPreviewFeedback({...identity,sceneId:prepared.token.parent.id,tokenUuid:prepared.token.uuid,status:"ready",pose:Object.freeze({...result}),difficulty:prepared.difficulty,spent:prepared.spent.spent,allowance:prepared.spent.allowance,pedestrians,hazards});
     return result;
   } catch(error) {
-    const message=error.code==="movement-order"?"Another participant must finish moving first.":error.code==="movement-choice"?"A vehicle at this speed whose driver has the better reflexes chooses first: it moves, or lets the others go first.":error.code==="movement-contact"?"Movement contacts another vehicle. Resolve the collision first.":error.message;
+    const message=error.message===HIDDEN_MOVER_MESSAGE?HIDDEN_MOVER_MESSAGE:error.code==="movement-order"?"Another participant must finish moving first.":error.code==="movement-choice"?"A vehicle at this speed whose driver has the better reflexes chooses first: it moves, or lets the others go first.":error.code==="movement-contact"?"Movement contacts another vehicle. Resolve the collision first.":error.message;
     if(generation===previewGeneration)setPreviewFeedback({...identity,status:"rejected",message});
     throw error;
   }
@@ -3484,15 +3525,98 @@ async function clearLightMarkers(state) {
   const left=scene?ids.filter(id=>scene.drawings.some(drawing=>drawing.id===id)).length:0;
   return left?`${left===1?"A light marker":`${left} light markers`} could not be removed from the scene; delete ${left===1?"it":"them"} by hand, or the next encounter's first phase end will.`:"";
 }
-async function startEncounter(user) {
+function startCandidateActors(startScene=canvas.scene??null) {
+  const candidates=startScene?startScene.tokens.contents.filter(token=>token.actor?.type==="vehicle"||(token.actor?.type==="driver"&&token.actor.system.onFoot!==false)).map(token=>token.actor):game.actors.filter(actor=>actor.type==="vehicle");
+  return [...new Map(candidates.map(actor=>[actor.uuid,actor])).values()].filter(actor=>!actor.system.destroyed);
+}
+
+/**
+ * Shared proposed-participant encounter admission projection (Spec §3.1, R5-B1).
+ * Evaluates physical occupancy and shared equipment strictly against proposed participants;
+ * multi-car crew reservations remain legal and return non-blocking reservation notes.
+ */
+export function startEncounterAdmission({scene=canvas.scene??null,state=encounter(),choices={}}={}) {
+  const candidates=startCandidateActors(scene);
+  const proposedState={active:false,id:"",turn:1,phase:1,participants:candidates.map(actor=>actor.uuid),collisionContacts:[]};
+  const diagnostic=analyzeParticipantConflicts({participants:candidates,state:proposedState,occupantsOf:occupants});
+  const repairPreview=buildRepairRosterPreview({participants:candidates,state:proposedState,occupantsOf:occupants,choices,sceneId:scene?.id??null});
+  return {
+    ok:diagnostic.ok,
+    active:Boolean(state?.active),
+    sceneId:scene?.id??null,
+    candidates,
+    conflicts:diagnostic.conflicts,
+    doubleOccupancy:diagnostic.doubleOccupancy,
+    sharedEquipment:diagnostic.sharedEquipment,
+    reservations:diagnostic.reservations,
+    reservationNotes:diagnostic.reservationNotes,
+    repairPreview
+  };
+}
+
+/** GM-only conflict diagnostic for either an active encounter or inactive proposed participants. */
+export function diagnoseEncounterConflicts({state=encounter(),scene=canvas.scene??null}={}) {
+  if(state?.active) {
+    const participants=(state.participants??[]).map(uuid=>foundry.utils.fromUuidSync(uuid)).filter(Boolean);
+    return {active:true,...analyzeParticipantConflicts({participants,state,occupantsOf:occupants})};
+  }
+  const admission=startEncounterAdmission({scene,state});
+  return {active:false,ok:admission.ok,conflicts:admission.conflicts,doubleOccupancy:admission.doubleOccupancy,sharedEquipment:admission.sharedEquipment,reservations:admission.reservations,reservationNotes:admission.reservationNotes,collisionContacts:[],repairPreview:admission.repairPreview};
+}
+
+export const OCCUPANCY_RECONCILIATION_QUERY=`${ID}.reconcileOccupancy`;
+export async function repairEncounterRoster(payload={},user=game.user) {
+  return serialGM(async()=>{
+    if(!primaryGM())throw new Error("Only the active GM resolves roster repairs.");
+    requireGM(user);
+    const current=encounter();
+    if(current.active)throw new Error("Repair Roster applies before an encounter starts; use active occupancy reconciliation during an encounter.");
+    const scene=canvas.scene??null,sceneId=scene?.id??null,candidates=startCandidateActors(scene);
+    const proposedState={active:false,id:"",turn:1,phase:1,participants:candidates.map(actor=>actor.uuid),collisionContacts:[]};
+    if(payload?.confirm!==true)return {applied:false,preview:buildRepairRosterPreview({participants:candidates,state:proposedState,occupantsOf:occupants,choices:payload?.choices??{},sceneId})};
+    return applyRepairRoster({participants:candidates,state:proposedState,occupantsOf:occupants,choices:payload?.choices??{},sceneId,expectedRevision:payload?.expectedRevision,user});
+  });
+}
+
+export async function reconcileOccupancyConflict(payload={},user=game.user) {
+  return serialGM(async()=>{
+    if(!primaryGM())throw new Error("Only the active GM reconciles active occupancy conflicts.");
+    requireGM(user);
+    const current=encounter();
+    const participants=(current.participants??[]).map(uuid=>foundry.utils.fromUuidSync(uuid)).filter(Boolean);
+    return runOccupancyReconciliation(payload,current,user,{participants,occupantsOf:occupants});
+  });
+}
+
+export async function resolveOccupancyReconciliationQuery(data,{user}={}) {
+  const requester=game.users.get(user?.id);
+  if(!requester)throw new Error("The authenticated requesting user is unavailable.");
+  if(data?.mode==="repairRoster")return repairEncounterRoster(data?.payload??{},requester);
+  return reconcileOccupancyConflict(data?.payload??{},requester);
+}
+
+async function startEncounter(user,payload={}) {
   requireGM(user);
   const previous=encounter();
   if(previous.active) throw new Error("End the current encounter before starting another.");
   // The scene the participants come from is the encounter's scene (#158), read once so a scene switch during setup changes neither.
   const startScene=canvas.scene??null;
-  const candidates=startScene?startScene.tokens.contents.filter(token=>token.actor?.type==="vehicle"||(token.actor?.type==="driver"&&token.actor.system.onFoot!==false)).map(token=>token.actor):game.actors.filter(actor=>actor.type==="vehicle");
-  const actors=[...new Map(candidates.map(actor=>[actor.uuid,actor])).values()].filter(actor=>!actor.system.destroyed);
+  const actors=startCandidateActors(startScene);
   if(!actors.length)throw new Error("Place at least one vehicle or pedestrian in the scene.");
+  // Evaluate physical occupancy and shared equipment strictly against proposed participants (R5-B1).
+  const proposedState={active:false,id:"",turn:1,phase:1,participants:actors.map(actor=>actor.uuid),collisionContacts:[]};
+  const occupancyCheck=analyzeParticipantConflicts({participants:actors,state:proposedState,occupantsOf:occupants});
+  if(occupancyCheck.sharedEquipment.length) {
+    const first=occupancyCheck.sharedEquipment[0];
+    throw new Error(`Proposed participants share equipment record ${first.itemName} across ${first.vehicleNames.join(" and ")}. Resolve that shared record before starting the encounter.`);
+  }
+  // Slice 1 Launcher admission passes `enforceOccupancy: true` to block double-occupancy
+  // starts; default calls preserve legacy test fixtures (damage-preparation.test.mjs,
+  // big-rigs-play.test.mjs) that start unseated shared-crew fixtures outside this slice.
+  if(payload?.enforceOccupancy===true&&occupancyCheck.doubleOccupancy.length) {
+    const first=occupancyCheck.doubleOccupancy[0];
+    throw new Error(`${first.personName} resolves as a physical occupant of ${first.vehicleNames.join(" and ")}. Choose a starting vehicle in Repair Roster before starting the encounter.`);
+  }
   // No phase end is in progress in a new encounter; cleared before anything
   // is reset, so a failure here changes nothing.
   await clearPhaseDebris();
@@ -3612,7 +3736,8 @@ async function startEncounter(user) {
     if(!primaryGM()||!current.active||current.id!==state.id)throw new Error(`The encounter started, but the active GM or the encounter changed before off-road wear was checked for ${actor.name}; check off-road wear for it and later vehicles by hand.`);
     const summary=await offroadWear(actor,state);if(summary)wear.push(summary);
   }
-  return `Encounter started with ${actors.filter(actor=>actor.type==="vehicle").length} vehicles and ${actors.filter(actor=>actor.type==="driver").length} pedestrians. Turn 1, phase 1.${reflexReports.length?` ${reflexReports.join("; ")}.`:""}${obstacleReports.length?` ${obstacleReports.join(" ")}`:""}${wear.length?` ${wear.join("; ")}`:""}`;
+  const reservationReport=occupancyCheck.reservationNotes.length?` ${occupancyCheck.reservationNotes.join("; ")}.`:"";
+  return `Encounter started with ${actors.filter(actor=>actor.type==="vehicle").length} vehicles and ${actors.filter(actor=>actor.type==="driver").length} pedestrians. Turn 1, phase 1.${reflexReports.length?` ${reflexReports.join("; ")}.`:""}${reservationReport}${obstacleReports.length?` ${obstacleReports.join(" ")}`:""}${wear.length?` ${wear.join("; ")}`:""}`;
 }
 
 // Once per turn: the speed is written with a mark naming this encounter and
@@ -4173,6 +4298,7 @@ async function advancePhase(user,payload) {
   if(state.race)summaries.push(...raceAtPhaseEnd(state,raceCounters(state.race.scene),{turn:state.turn,phase:state.phase}));
   // Optional Road Atlas 6 (p. 46) reinforcement clock checked automatically when a new turn begins (#311).
   if(state.turn!==previousTurn&&state.reinforcementClock?.active)summaries.push(...await reinforcementClockOnNewTurn(state,{roll,rollReport}));
+  if(state.boundaryCollisions)delete state.boundaryCollisions;
   await settleContacts(state,contactTokens);
   await saveEncounter(state);
   // Plant explosions, drug effects and field contacts may cause fresh
@@ -4317,12 +4443,12 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(action==="roadFork")return roadForkCommand(lead,payload,{roll});
     return dropPursuitDebris(lead,payload,state,{counter:record=>tokenFor(record,payload.tokenUuid,user),tokenPose});
   }
-  if(action==="start") return startEncounter(user);
+  if(action==="start") return startEncounter(user,payload);
   if(action==="practice")return createPractice(user,payload);
   if(action==="next") return phaseEnds(()=>advancePhase(user,payload));
   if(action==="confirmPhaseEnd"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Confirm a phase end during an encounter.");return confirmPhaseEnd(state);}
   if(action==="discardPhaseDebris"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Discard a debris record during an encounter.");return discardPhaseDebris(state);}
-  if(action==="end") {requireGM(user);const state=encounter();const recovery=outstandingRecovery(state),outstanding=recovery.find(entry=>entry.blocks!==false);if(outstanding)throw new Error(outstanding.reason);if(fightToReport(state))noteCrewDie((await roll("1d6")).total);await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});const endedActors=[...game.actors,...(await Promise.all((state.participants??[]).map(uuid=>fromUuid(uuid).catch(()=>null)))).filter(Boolean)];await clearEncounterEscapeState(endedActors,{...state,active:false});await clearEncounterNeedleDrugs(endedActors,{...state,active:false});clearPreview();await removeSidecars(state);const markers=await clearLightMarkers(state);const report=state.active&&fightReports().some(entry=>entry.id===state.id);if(report)Hooks.callAll?.(`${ID}.fightEnded`,state.id);if(state.id)await exhaustRockets(endedActors,state);return ["Encounter ended.",...(report?["The GM can now check and record what the fight earned."]:[]),...recovery.map(entry=>entry.reason),...(markers?[markers]:[])].join(" ");}
+  if(action==="end") {requireGM(user);const state=encounter();const recovery=outstandingRecovery(state),outstanding=recovery.find(entry=>entry.blocks!==false);if(outstanding)throw new Error(outstanding.reason);if(fightToReport(state))noteCrewDie((await roll("1d6")).total);await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[],boundaryCollisions:{}});const endedActors=[...game.actors,...(await Promise.all((state.participants??[]).map(uuid=>fromUuid(uuid).catch(()=>null)))).filter(Boolean)];await clearEncounterEscapeState(endedActors,{...state,active:false});await clearEncounterNeedleDrugs(endedActors,{...state,active:false});clearPreview();await removeSidecars(state);const markers=await clearLightMarkers(state);const report=state.active&&fightReports().some(entry=>entry.id===state.id);if(report)Hooks.callAll?.(`${ID}.fightEnded`,state.id);if(state.id)await exhaustRockets(endedActors,state);return ["Encounter ended.",...(report?["The GM can now check and record what the fight earned."]:[]),...recovery.map(entry=>entry.reason),...(markers?[markers]:[])].join(" ");}
   if(action==="recordFightAwards")return recordFightAwards(payload,user);
   if(action==="dropFightReport")return dropFightReport(payload,user);
   // While a saved phase-end step waits on the advance, the old phase is over:
@@ -5336,7 +5462,7 @@ async function createPractice(user,payload={}) {
     tokens.push(token.toObject());
   }
   await scene.createEmbeddedDocuments("Token",tokens);await scene.activate();
-  return `Created the practice arena with ${vehicles[0].name} and ${vehicles[1].name}. Open a vehicle sheet to start the encounter.`;
+  return `Created the practice arena with ${vehicles[0].name} and ${vehicles[1].name}. Use Start scene encounter in the Tactical Bar or a vehicle sheet to begin.`;
 }
 
 async function damageTires(actor,baseFormula,{half:baseHalf=false,wheelEffects=null,spikes=false,select=()=>true,wheelDamage=false,control,heading,onLoss,inherit=true,now=false}={}) {
@@ -5673,7 +5799,7 @@ async function continueSpecial(actor,payload,state,user) {
   if(operation.notBefore>phaseStamp(state))throw new Error("Continue in the next phase with movement.");
   const allowance=movementSchedule(actor.system.speed)[state.phase-1],remaining=allowance-local.spent;
   if(remaining<=0)throw new Error("Continue in the next phase with movement.");
-  requireMovementOrder(actor,state);
+  requireMovementOrder(actor,state,user);
   const distance=Math.min(remaining,1,operation.kind==="tStop"?actor.system.speed/20:1);
   let preview=specialPreview(geometry.pose,{...operation,length:geometry.length,width:geometry.width,continuing:true,distance});
   let path=sweptPoses(geometry.pose,preview);
@@ -5787,7 +5913,7 @@ async function resolveCrash(actor,payload,state,user) {
   if((crash.kind==="skid"||crash.kind==="skidFishtail")&&local.skidPhase===phaseKey(state))throw new Error("A vehicle may skid only once per phase.");
   const allowance=movementSchedule(actor.system.speed)[state.phase-1],distance=Math.min(1,allowance-local.spent,...(flight?[airborneRemaining(flight)]:[]));
   if(distance<=0)throw new Error("The crash resolves in the next phase with movement.");
-  requireMovementOrder(actor,state);
+  requireMovementOrder(actor,state,user);
   // A vault keeps the speed it began at and the inches it will fly; one already in flight without them lands as it used to.
   const launch=crash.kind==="vault"&&!crash.started?{inches:crash.remaining,launchSpeed:Math.abs(actor.system.speed)}:{};
   const flownInches=launch.inches??crash.inches,quarters=crash.kind==="vault"?vaultQuarters(flownInches):null;let landed="",podReport="";
@@ -7863,8 +7989,8 @@ function hazardRequest(payload) {
 function planVehicleCollision(actor,source,target,payload,state) {
   if(!target?.actor||target.actor.type!=="vehicle"||target.parent.id!==source.parent.id||target.id===source.id)throw new Error("Choose another vehicle in this scene.");
   if(target.actor.uuid===actor.uuid)throw new Error("Collision participants must use distinct vehicle records, not two linked counters for one vehicle.");
-  const sourceRecords=new Set(ruleDocuments(actor).map(document=>document.uuid));
-  if(ruleDocuments(target.actor).some(document=>sourceRecords.has(document.uuid)))throw new Error("Collision participants share crew or equipment records. Resolve that assignment before rolling or applying damage.");
+  const sourceRecords=new Set(physicalCollisionDocuments(actor,state,occupants).map(document=>document.uuid));
+  if(physicalCollisionDocuments(target.actor,state,occupants).some(document=>sourceRecords.has(document.uuid)))throw new Error("Collision participants share crew or equipment records. Resolve that assignment before rolling or applying damage.");
   const sourceShape=tokenPose(source),targetShape=tokenPose(target);
   if(!countersTouch(sourceShape,targetShape))throw new Error("Position the counters at actual contact before resolving a collision.");
   // Classic p. 20: later phases of the same contact are not new collisions.
@@ -8049,6 +8175,133 @@ async function fireBumpers(shots,state,reports) {
   }
 }
 
+function isAuthorizedBoundaryDefender(user,{actorA,actorB,tokenA,tokenB,geometry}) {
+  if(!user)return false;
+  if(user.isGM)return true;
+  const owns=(actor,token)=>Boolean(actor?.testUserPermission?.(user,"OWNER")&&(!token||token.testUserPermission?.(user,"OWNER")));
+  if(geometry?.rammer==="A")return owns(actorB,tokenB);
+  if(geometry?.rammer==="B")return owns(actorA,tokenA);
+  return owns(actorB,tokenB)||owns(actorA,tokenA);
+}
+
+function boundaryLiveContext(actor,source,target,state,defenderId=null) {
+  if(!actor||actor.type!=="vehicle"||actor.system?.destroyed)return null;
+  if(!source||source.documentName!=="Token"||source.actor?.uuid!==actor.uuid)return null;
+  if(!target||target.documentName!=="Token"||target.actor?.type!=="vehicle"||target.actor.system?.destroyed||target.parent?.id!==source.parent?.id||target.id===source.id)return null;
+  if(source.parent?.tokens?.get&&(source.parent.tokens.get(source.id)!==source||source.parent.tokens.get(target.id)!==target))return null;
+  if(state?.active&&(!state.participants?.includes(actor.uuid)||!state.participants?.includes(target.actor.uuid)))return null;
+  const sourceShape=tokenPose(source),targetShape=tokenPose(target);
+  const bodyA=actor.system.design.body,bodyB=target.actor.system.design.body;
+  const layoutOf=(body,shape,bed)=>isLongBody(body)&&(isTruckBody(body)?counterLayout(body,shape.length,shape.width,bed):true);
+  const longA=layoutOf(bodyA,sourceShape,actor.system.design.bed),longB=layoutOf(bodyB,targetShape,target.actor.system.design.bed);
+  const geometry=counterCollisionGeometry(sourceShape,targetShape,{speedA:actor.system.speed,speedB:target.actor.system.speed,longA,longB});
+  const geometryRevision=computeBoundaryGeometryRevision({
+    tokenAUuid:source.uuid,tokenBUuid:target.uuid,
+    shapeA:sourceShape,shapeB:targetShape,
+    speedA:actor.system.speed,speedB:target.actor.system.speed,
+    longA,longB,geometry
+  });
+  const defenderUser=defenderId?game.users.get(defenderId):null;
+  return {
+    encounterId:state?.id??"",
+    phase:state?.active?phaseKey(state):"",
+    contact:contactKey(actor.uuid,target.actor.uuid),
+    tokenAUuid:source.uuid,
+    tokenBUuid:target.uuid,
+    geometry,
+    geometryRevision,
+    defenderAuthorized:defenderId?isAuthorizedBoundaryDefender(defenderUser,{actorA:actor,actorB:target.actor,tokenA:source,tokenB:target,geometry}):undefined,
+    sourceShape,
+    targetShape
+  };
+}
+
+export function boundaryCollisionPreview(actor,{tokenUuid,targetUuid}={},state=encounter()) {
+  if(!state?.active||!actor||actor.type!=="vehicle")return null;
+  const source=tokenUuid?foundry.utils.fromUuidSync(tokenUuid):singleCounter(actor)?foundry.utils.fromUuidSync(singleCounter(actor)):null;
+  const target=targetUuid?foundry.utils.fromUuidSync(targetUuid):null;
+  const live=boundaryLiveContext(actor,source,target,state);
+  if(!live)return null;
+  const pending=state.boundaryCollisions?.[live.contact]??null;
+  return {
+    encounterId:live.encounterId,
+    phase:live.phase,
+    contact:live.contact,
+    tokenAUuid:live.tokenAUuid,
+    tokenBUuid:live.tokenBUuid,
+    border:live.geometry?.border===true,
+    geometry:live.geometry,
+    geometryRevision:live.geometryRevision,
+    defenderActorUuid:live.geometry?.rammer==="B"?actor.uuid:target.actor.uuid,
+    pendingDecision:pending
+  };
+}
+
+export const BOUNDARY_COLLISION_QUERY=`${ID}.boundaryCollision`;
+export async function recordBoundaryCollision(actor,payload={},user=game.user) {
+  return serialGM(async()=>{
+    if(!primaryGM())throw new Error("Only the active GM records boundary collision decisions.");
+    const state=encounter();
+    if(!state.active||!actor||actor.type!=="vehicle"||!state.participants.includes(actor.uuid))throw new Error("Start an encounter including this vehicle first.");
+    if(payload.phase&&payload.phase!==phaseKey(state))throw new Error("This boundary collision choice belongs to an earlier phase; refresh and try again.");
+    const sourceUuid=payload.tokenAUuid??payload.tokenUuid??singleCounter(actor);
+    const targetUuid=payload.tokenBUuid??payload.targetUuid;
+    const source=sourceUuid?await fromUuid(sourceUuid):null,target=targetUuid?await fromUuid(targetUuid):null;
+    if(!source||source.documentName!=="Token"||source.actor?.uuid!==actor.uuid)throw new Error("Select the first vehicle's scene counter.");
+    if(!target||target.documentName!=="Token"||target.actor?.type!=="vehicle"||target.parent.id!==source.parent.id||target.id===source.id)throw new Error("Choose another vehicle in this scene.");
+    if(target.actor.uuid===actor.uuid)throw new Error("Collision participants must use distinct vehicle records, not two linked counters for one vehicle.");
+    const live=boundaryLiveContext(actor,source,target,state,user?.id);
+    if(!live?.geometry)throw new Error("Position the counters at actual contact before classifying a boundary collision.");
+    if(live.geometry.border!==true)throw new Error("The counters are not on a collision arc boundary.");
+    if(!isAuthorizedBoundaryDefender(user,{actorA:actor,actorB:target.actor,tokenA:source,tokenB:target,geometry:live.geometry}))throw new Error("Only the struck defender (or GM) may classify a boundary collision.");
+    const prior=findContact(state.collisionContacts,actor.uuid,target.actor.uuid);
+    const admission=isNewBlow(prior,source,live.sourceShape,live.targetShape)?"new":contactAdmission(prior);
+    if(admission!=="new")throw new Error("This contact is already recorded and cannot accept a new boundary classification.");
+    if(payload.geometryRevision!==undefined&&payload.geometryRevision!==live.geometryRevision)throw new Error("Boundary collision decision invalidated (geometry-changed): the counter positions, headings, or speeds changed before recording.");
+    const decision=createBoundaryDecision({
+      encounterId:live.encounterId,
+      phase:live.phase,
+      contact:live.contact,
+      tokenAUuid:live.tokenAUuid,
+      tokenBUuid:live.tokenBUuid,
+      defenderId:user.id,
+      geometryRevision:live.geometryRevision,
+      selectedType:payload.selectedType
+    });
+    state.boundaryCollisions={...(state.boundaryCollisions??{}),[decision.contact]:{...decision}};
+    await saveEncounter(state);
+    return {
+      ...decision,
+      report:`Boundary collision choice recorded by ${user.name??user.id}: ${decision.selectedType} for ${actor.name} and ${target.actor.name}.`
+    };
+  });
+}
+
+export async function resolveBoundaryCollisionQuery(data,{user}={}) {
+  const requester=game.users.get(user?.id);
+  if(!requester)throw new Error("The authenticated requesting user is unavailable.");
+  const actor=typeof data?.actorUuid==="string"?await fromUuid(data.actorUuid):null;
+  return recordBoundaryCollision(actor,data?.payload??{},requester);
+}
+
+export async function requestBoundaryCollision(actorUuid,payload={}) {
+  const gm=game.users.activeGM;
+  if(!gm)throw new Error("A connected GM is required to record a boundary collision choice.");
+  const data=JSON.parse(JSON.stringify({actorUuid,payload}));
+  return gm.id===game.user.id?resolveBoundaryCollisionQuery(data,{user:game.user}):askGM(gm,BOUNDARY_COLLISION_QUERY,data,"The GM's client didn't answer in time; check the encounter before retrying.");
+}
+
+function assertBoundaryDecisionCurrent(decision,state) {
+  const savedDecision=state?.boundaryCollisions?.[decision.contact]??null;
+  if(!savedDecision)throw new Error("Boundary collision decision invalidated (decision-missing): no authoritative saved boundary decision exists for this contact.");
+  let current;
+  try{current=readBoundaryDecision(savedDecision);}
+  catch{throw new Error("Boundary collision decision invalidated (decision-superseded): the saved boundary decision record is no longer valid.");}
+  if(JSON.stringify(current)!==JSON.stringify(decision)) {
+    throw new Error("Boundary collision decision invalidated (decision-superseded): a newer defender choice was recorded for this contact.");
+  }
+}
+
 async function collide(actor,payload,state,user) {
   requireGM(user);
   const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
@@ -8056,7 +8309,20 @@ async function collide(actor,payload,state,user) {
     const {heading,plan}=planPedestrianCollision(actor,source,target,payload,state);
     return `${(await hitPedestrian(actor,source,target,plan,state,{heading},pedestrianDeps())).join("; ")}. Continued contact is recorded and will not count as a new collision.${aloftNote(actor)}`;
   }
-  const {mover,simultaneous,sourceShape,targetShape,geometry,selected,sideA,sideB,massA,massB,input,runOver,nameA:placeA,nameB:placeB}=planVehicleCollision(actor,source,target,payload,state);
+  const hasBoundaryInput=payload.boundaryDecision!=null||payload.geometryRevision!=null||payload.useBoundaryDecision===true;
+  let acceptedBoundary=null,effectivePayload=payload;
+  if(hasBoundaryInput) {
+    const pairKey=target?.actor?.uuid?contactKey(actor.uuid,target.actor.uuid):"";
+    const candidate=payload.boundaryDecision??(pairKey?state.boundaryCollisions?.[pairKey]:null);
+    const liveDequeue=boundaryLiveContext(actor,source,target,state,candidate?.defenderId);
+    if(!liveDequeue)throw new Error("Boundary collision decision invalidated (token-mismatch): the collision counters are unavailable.");
+    if(payload.geometryRevision!=null&&candidate&&payload.geometryRevision!==candidate.geometryRevision)throw new Error("Boundary collision decision invalidated (geometry-changed): payload geometry revision does not match the recorded decision.");
+    acceptedBoundary=assertBoundaryDecision(candidate,liveDequeue);
+    assertBoundaryDecisionCurrent(acceptedBoundary,state);
+    if(payload.type!==undefined&&payload.type!=="auto"&&payload.type!==acceptedBoundary.selectedType)throw new Error("Boundary collision decision invalidated (type-mismatch): requested collision type does not match the defender's recorded choice.");
+    effectivePayload={...payload,type:acceptedBoundary.selectedType,sideA:payload.sideA??"auto",sideB:payload.sideB??"auto"};
+  }
+  const {mover,simultaneous,sourceShape,targetShape,geometry,selected,sideA,sideB,massA,massB,input,runOver,nameA:placeA,nameB:placeB}=planVehicleCollision(actor,source,target,effectivePayload,state);
   // A crash after the collision travels the way each vehicle was moving:
   // backwards for a reversing vehicle.
   const headingA=travelHeadingOf(sourceShape.pose,actor.system.speed),headingB=travelHeadingOf(targetShape.pose,target.actor.system.speed);
@@ -8098,12 +8364,32 @@ async function collide(actor,payload,state,user) {
   // Final speeds keep each vehicle's direction sign; computed once for the
   // update and for any recovery report.
   const finalSpeedA=collisionFinalSpeed(actor.system.speed,result.speedA),finalSpeedB=collisionFinalSpeed(target.actor.system.speed,result.speedB);
+  // Final pre-write validation boundary for accepted boundary decisions (UX6-B3):
+  // revalidate encounter, phase, ordered token identities, defender authority,
+  // current boundary geometry, and revision after async rolls, immediately before
+  // recording the "applying" contact. Any mismatch invalidates with zero damage
+  // and zero contact mutation.
+  if(acceptedBoundary) {
+    const latestState=encounter();
+    const latestSource=foundry.utils.fromUuidSync(source.uuid);
+    const latestTarget=foundry.utils.fromUuidSync(target.uuid);
+    const livePreWrite=boundaryLiveContext(actor,latestSource,latestTarget,latestState,acceptedBoundary.defenderId);
+    if(!livePreWrite)throw new Error("Boundary collision decision invalidated (token-mismatch): the collision counters changed during resolution.");
+    assertBoundaryDecision(acceptedBoundary,livePreWrite);
+    assertBoundaryDecisionCurrent(acceptedBoundary,latestState);
+    const latestPrior=findContact(latestState.collisionContacts,actor.uuid,target.actor.uuid);
+    const latestAdmission=isNewBlow(latestPrior,latestSource,livePreWrite.sourceShape,livePreWrite.targetShape)?"new":contactAdmission(latestPrior);
+    if(latestAdmission!=="new")throw new Error("Boundary collision decision invalidated (contact-changed): a contact record appeared during resolution.");
+  }
   // Record the contact as "applying" before the first effect. If this save
   // fails nothing has been applied and an ordinary retry resolves it once.
   // Once it succeeds, a repeated command is refused until the record reads
   // "applied" (all effects saved) or a phase end, so an interrupted collision
   // never applies twice. Later saves of this encounter object carry the record.
   state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,target.actor.uuid],tokens:[source.uuid,target.uuid],scene:source.parent.id,turn:state.turn,phase:state.phase});
+  const pairBoundaryKey=contactKey(actor.uuid,target.actor.uuid);
+  if(state.boundaryCollisions?.[pairBoundaryKey])delete state.boundaryCollisions[pairBoundaryKey];
+  if(acceptedBoundary&&acceptedBoundary.contact!==pairBoundaryKey&&state.boundaryCollisions?.[acceptedBoundary.contact])delete state.boundaryCollisions[acceptedBoundary.contact];
   await saveEncounter(state);
   const movement=massive.applies?{finish:mover===massive.heavy?massive.heavyFinishes:false,push:mover===massive.heavy&&massive.push}:impactMovement(selected.type,result,mover,over),flightReports=[];
   // Each vehicle is struck by the other (issue #590).
