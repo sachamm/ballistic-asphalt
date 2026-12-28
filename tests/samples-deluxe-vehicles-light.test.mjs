@@ -186,6 +186,7 @@ test("light vehicle brochures respect the loaded acceleration and propulsion lim
     ["v-pkp-farm-d15", 1473, 5],
     ["v-cmp-courier-d5", 4, 10],
     ["v-mid-commuter-d10", 5, 10],
+    ["v-mid-recon-d25", 95, 10],
     ["v-cyc-heavy-d15", 3, 10]
   ]) {
     const vehicle = DELUXE_LIGHT_VEHICLE_BY_KEY[key];

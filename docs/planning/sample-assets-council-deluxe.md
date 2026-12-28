@@ -65,7 +65,7 @@ Round 1 sample assets library (`deluxe-1985`, 90 total assets).
 
 ---
 
-## Wave R1-2A ? Light vehicles (#865)
+## Wave R1-2A — Light vehicles (#865)
 
 All 24 designs passed on a2e382680b89ac01bccbebabcd06285367da081c.
 After Neon reached its quota, three independent Astra 6.3 High reviewers

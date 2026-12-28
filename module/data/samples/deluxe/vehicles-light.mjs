@@ -455,7 +455,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "brochureCopy": "For inter-city commuters and circuit regulars traveling between meets, the Foundry Ridgeway-4 delivers calm highway manners without feeling stripped down. Its heavy-chassis midsize frame and large electric plant deliver 100 mph and Handling Class 3. Three interior spaces take up to 1,285 lb. Acceleration is 10 mph/turn unloaded and 5 mph/turn with a passenger or more than 5 lb of luggage.\n\nPractical defense comes standard: 84 points of plastic armor, puncture-resistant tires, six-point rear wheelguards, a front machine gun, rear smoke, and a fire extinguisher.",
       "highlights": [
         "3 open interior spaces and 1,285 lb of spare payload capacity for passengers, luggage, or stowed tools",
-        "Large electric plant and heavy suspension delivering 100 mph top speed, 10 mph/turn accel, and HC 3",
+        "Large electric plant and heavy suspension delivering 100 mph top speed, 10 mph/turn unloaded, and HC 3",
         "Forward 20-round machine gun, 10-shot rear smokescreen, and onboard fire extinguisher",
         "84 points of plastic armor (22F / 18R / 16L / 16Rt / 6T / 6U), 4 PR tires, and 6-point rear wheelguards"
       ]
@@ -729,12 +729,12 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       "headline": "Fast Where the Pavement Ends",
       "tagline": "Built to read the ridge before the dust settles.",
       "modelYear": "Series IV",
-      "brochureCopy": "Forged in Redstone Basin for desert trials and outback scouting, the Mesa Dusthound XR mates an extra-heavy midsize chassis to off-road suspension and four solid off-road tires. A super electric plant sustains 10 mph-per-turn acceleration and a 100 mph top speed with 655 lb of load margin and one interior space for a field tool kit.\n\nFrom the two-space roof turret, choose the machine gun for a running fight or the micro-missile launcher for a hard target. Radar, infrared sight, and a targeting computer help you pick the shot. A front brushcutter clears scrub, and 130 points of plastic armor plus a fire extinguisher shrug off badlands hazards.",
+      "brochureCopy": "Forged in Redstone Basin for desert trials and outback scouting, the Mesa Dusthound XR mates an extra-heavy midsize chassis to off-road suspension and four solid off-road tires. The super electric plant delivers 100 mph. Pack a field tool kit into the one free space and keep 10 mph/turn acceleration through 95 lb of extra load. From 96 to 655 lb, acceleration is 5 mph/turn.\n\nFrom the two-space roof turret, choose the machine gun for a running fight or the micro-missile launcher for a hard target. Radar, infrared sight, and a targeting computer help you pick the shot. A front brushcutter clears scrub, and 130 points of plastic armor plus a fire extinguisher shrug off badlands hazards.",
       "highlights": [
         "Two-space roof turret with independently fired machine gun and micro-missile launcher",
         "Full recon sensor suite: infrared sight, radar, and targeting computer",
         "Off-road suspension (HC 2), four solid off-road tires, front brushcutter, and rear spoiler",
-        "130 points of plastic armor (36 F / 26 R / 25 L / 25 Rt / 10 T / 8 U), 100 mph / 10 accel, 655 lb spare load"
+        "130 points of plastic armor (36 F / 26 R / 25 L / 25 Rt / 10 T / 8 U), 100 mph, 10 mph/turn through 95 lb added, 5 up to 655 lb"
       ]
     }
   },
