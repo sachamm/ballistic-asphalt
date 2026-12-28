@@ -392,6 +392,21 @@ test("actor-only pins check the bound scene while the canvas is missing or shows
   }
 });
 
+test("actor-only pins check the viewed scene when the encounter is bound to none (#950)",async()=>{
+  for(const ready of [false,true]) {
+    const make=()=>{const f=setup();f.state.scene="";f.canvas.ready=ready;return f;};
+    for(const field of ["hidden","isSecret"]) {
+      const f=make();f.source.document[field]=true;
+      assert.equal((await f.get({ui:{actingActorUuid:f.car.uuid}})).actor,null,`${field}, ready=${ready}`);
+    }
+    const twice=make(),copy={...twice.source.document,id:"copy",uuid:"Scene.s.Token.copy"};
+    twice.scene.tokens.set(copy.id,copy);
+    assert.equal((await twice.get({ui:{actingActorUuid:twice.car.uuid}})).actor,null,`ambiguous, ready=${ready}`);
+    const plain=make();
+    assert.equal((await plain.get({ui:{actingActorUuid:plain.car.uuid}})).actor.uuid,plain.car.uuid);
+  }
+});
+
 test("an ended encounter's old scene and a deleted scene do not affect actor pins (#920)",async()=>{
   for(const isGM of [false,true]) {
     const {deps,state,car,source,scene}=setup(isGM);
