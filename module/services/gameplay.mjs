@@ -2092,7 +2092,8 @@ function movementObstacles(token,geometry,state,sees=null) {
 
 // Both endpoints must be legal before either counter moves. Do not push
 // through a third vehicle or a solid Region to make room for the rammer.
-function planPushes(token,pushes,state) {
+// `sees` (previewSight) plans a player's preview: only what they can see stops the push, and Foundry's own check waits for the move.
+function planPushes(token,pushes,state,sees=null) {
   if(!pushes?.length)return [];
   if(pushes.length>1)throw new Error("Resolve one push at a time. Shorten the move to the next contact.");
   return pushes.map(({token:id,end,path=[]})=>{
@@ -2101,14 +2102,14 @@ function planPushes(token,pushes,state) {
     const source=readTokenGeometry(other),shape=tokenPose(other,source),projection=captureTokenPosition(other,shape);
     const {patch,preview}=projectTokenPosition(end,projection);
     verifyTokenPosition(other,end,projection,patch);
-    verifyNativeTokenMovement(other,patch);
+    if(!sees)verifyNativeTokenMovement(other,patch);
     // Every stretch between two of its poses is swept as well, so nothing small is passed over.
     const ground=[...path,preview].flatMap((pose,index)=>sweptPoses(path[index-1]??shape.pose,pose));
-    const met=vehicleMet({ground},shape,vehiclesNear(other,state).filter(candidate=>candidate.document.uuid!==token.uuid));
+    const met=vehicleMet({ground},shape,vehiclesNear(other,state,sees).filter(candidate=>candidate.document.uuid!==token.uuid));
     if(met)throw new Error("The push reaches "+met.name+". Position the counters there and resolve that pair first.");
     // A push starts clear of the obstacle. Sweep every surviving section
     // rather than selecting a section in contact at the starting pose.
-    const entries=collisionRegionSources(other.parent,other).filter(entry=>FIXED_OBSTACLE_KINDS.includes(entry.terrain?.kind));
+    const entries=collisionRegionSources(other.parent,other).filter(entry=>FIXED_OBSTACLE_KINDS.includes(entry.terrain?.kind)&&(!sees||sees.region(other.parent.regions?.get(entry.id))));
     const {regions,unsupported:[problem]}=sceneTerrainRegions(entries,shape.scale);
     if(problem)throw new Error(`${problem.name}: ${problem.reason}`);
     for(const obstacle of regions) {
@@ -2120,6 +2121,12 @@ function planPushes(token,pushes,state) {
     return {other,source,patch,preview};
   });
 }
+// Players are not shown Walls, so of the edges only those this vehicle is already over are known to them.
+function edgesSeen(support,sees) {
+  if(!support||!sees)return support;
+  const known=Object.values(support.off),edges=support.edges.filter(edge=>known.includes(edge.id));
+  return edges.length?{...support,edges}:null;
+}
 // `sees` leaves out what one user may not see (previewSight); a move is always checked against everything.
 function movementSceneInputs(token,geometry,state,sees=null) {
   // Terrain Regions (#13) are admitted as their saved shapes and terrain flags,
@@ -2127,7 +2134,7 @@ function movementSceneInputs(token,geometry,state,sees=null) {
   // The scene's unmarked-ground setting (#245) is admitted the same way.
   return copyMovementData({unmarkedGround:sceneUnmarkedGround(token.parent),atlasAllowed:atlasTerrainAllowed(),zones:roadZones(token.parent,geometry.scale,state,{token,sees}).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind,...(zone.data.dry?{dry:zone.data.dry}:{}),...(layerSpared(zone.data,token.actor?.uuid)?{flush:true}:{})})),terrainRegions:terrainRegionSources(token.parent,token).filter(source=>source.terrain!==undefined&&source.terrain!==null&&(!sees||sees.region(token.parent.regions?.get(source.id)))),obstacles:movementObstacles(token,geometry,state,sees),
     // The scene's edges (#37): from where this move goes over one, the vehicle is falling.
-    ...(support=>support?{support}:{})(token.actor?.type==="vehicle"?edgeSupport(token.actor,token,geometry.scale):null),...(counterElevation(token)?{elevation:counterElevation(token)}:{}),...(token.actor?.type==="vehicle"?{height:vehicleBodyHeight(token)}:{})});
+    ...(support=>support?{support}:{})(token.actor?.type==="vehicle"?edgesSeen(edgeSupport(token.actor,token,geometry.scale),sees):null),...(counterElevation(token)?{elevation:counterElevation(token)}:{}),...(token.actor?.type==="vehicle"?{height:vehicleBodyHeight(token)}:{})});
 }
 function verifyMovementScene(token,geometry,readSet) {
   if(!sameMovementData(movementSceneInputs(token,geometry,readSet.state),readSet.expected))throw new Error("Scene movement inputs changed during preparation; preview again.");
@@ -2218,10 +2225,10 @@ const previewSight=user=>user.isGM?null:{
  */
 export async function viewerMovePreview(actor,payload,user=game.user,{origin}={}) {
   clearPreview();
-  const generation=previewGeneration,state=encounter();
+  const generation=previewGeneration,state=encounter(),sees=previewSight(user);
   const plan=(snapshot,planMove)=>runViewerSafePreview({snapshot,payload,viewer:user,exploratory:false,...(planMove?{planMove}:{})});
   let gathered;
-  try{gathered=await gatherVehicleMove(actor,payload,user,state,{sees:previewSight(user)});}
+  try{gathered=await gatherVehicleMove(actor,payload,user,state,{sees});}
   catch(error){return generation===previewGeneration?plan({},()=>{throw error;}):null;}
   if(generation!==previewGeneration)return null;
   const result=plan(gathered.snapshot,(snapshot,input)=>{
@@ -2234,11 +2241,14 @@ export async function viewerMovePreview(actor,payload,user=game.user,{origin}={}
     }
   });
   if(!result.ok)return result;
-  // Foundry's own endpoint check reads walls and Regions a player may not see, so only the GM's preview reports it early;
-  // a player's move meets it on submission.
-  if(user.isGM) {
-    try{verifyNativeTokenMovement(gathered.token,result.plan.tokenPatch);}
-    catch(error){return plan({},()=>{error.publicMessage=error.message;throw error;});}
+  // The same admission as the move itself. Foundry's own endpoint check reads walls and Regions a player may not see, so
+  // only the GM's preview reports it early; a player's move meets it on submission.
+  try {
+    verifyTokenPosition(gathered.token,result.plan.continuousPreview,gathered.snapshot.positionProjection,result.plan.tokenPatch);
+    if(!sees)verifyNativeTokenMovement(gathered.token,result.plan.tokenPatch);
+    planPushes(gathered.token,result.plan.pushes,state,sees);
+  } catch(error) {
+    return plan({},()=>{error.publicMessage=sees?"This move or its push cannot end there. Shorten it, or ask the GM to resolve the contact first.":error.message;throw error;});
   }
   const prepared={...gathered,...result.plan},{pedestrians,hazards}=previewHazards(actor,prepared,state,user);
   if(canvas.scene?.id===gathered.token.parent.id)drawVehicleMovePreview(prepared,{origin,hazards});

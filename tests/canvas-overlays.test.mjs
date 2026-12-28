@@ -11,8 +11,9 @@ import {WEAPON_CONCEALMENT_NOTICE} from "../module/sheets/weapon-concealment.mjs
 import {FACE_STROKES} from "../module/rules/collision-preview.mjs";
 import {counterCorners} from "../module/rules/geometry.mjs";
 import {counterSize,vehicleArc} from "../module/rules/vehicles.mjs";
+import {createTripMass} from "../module/rules/trip-mass.mjs";
 import {previewMove,viewerMovePreview,clearPreview,drawVehicleMovePreview,movementPreviewFeedback,phaseKey,encounter} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,gm,owner,roadDrawing} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,gm,owner,roadDrawing,RegionDocument,Collection} from "./support/gameplay-fixture.mjs";
 
 // A stand-in for the PIXI calls the overlays make, recording what was drawn.
 let drawn,controls;
@@ -435,4 +436,40 @@ test("hidden sand neither trims nor removes a visible field in a player's previe
   // The GM's preview is planned with it.
   const all=await viewerMovePreview(car,payload,gm);
   assert.deepEqual(oil(all).zones,[]);assert.ok(!oil(all).pins.includes("oil"));
+});
+
+test("a player's preview knows no scene edge except one their vehicle is already over (#950)",async()=>{
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);car.system.speed=10;game.actors.push(pilot,car);
+  const source=token(car,200,500,0);await command("start");game.ballisticAsphalt={};
+  const payload={kind:"straight",distance:1,phase:phaseKey(encounter()),tokenUuid:source.uuid};
+  const plain=await viewerMovePreview(car,payload,owner);
+  scene.walls=new Collection();
+  const edge=(id,y)=>{const data={_id:id,c:[0,y,1000,y],dir:2,levels:[],move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:1}}};scene.walls.push({id,toObject:()=>structuredClone(data)});};
+  edge("ahead",450);edge("under",500);
+  const mine=await viewerMovePreview(car,payload,owner);
+  assert.equal(mine.snapshot.support,undefined);assert.deepEqual(mine.plan.travel,plain.plan.travel);
+  const all=await viewerMovePreview(car,payload,gm);
+  assert.deepEqual(all.snapshot.support.edges.map(({id})=>id),["ahead","under"]);
+  car.system.turnState={...car.system.turnState,edgeCorner:{scene:scene.id,corner:"front-left",edge:"under"}};
+  const over=await viewerMovePreview(car,payload,owner);
+  assert.deepEqual(over.snapshot.support.edges.map(({id})=>id),["under"]);
+});
+
+test("a preview that would push a vehicle into something is refused, and a player's hints at nothing hidden (#950)",async()=>{
+  const make=(name,x,y,rotation)=>{const pilot=driver(name+" pilot"),actor=vehicle(name,pilot);game.actors.push(pilot,actor);return token(actor,x,y,rotation);};
+  const a=make("A",150,500,0),b=make("B",150,400,180),wall=new RegionDocument();
+  Object.assign(wall.source,{name:"Wall",shapes:[{type:"rectangle",x:0,y:350,width:600,height:20,rotation:0,anchorX:0,anchorY:0,hole:false,gridBased:false}],
+    flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",wall:"heavy",dp:80,breaches:[{x:50,y:370,angle:0,width:50}]}}}});
+  scene.regions.push(wall);canvas.scene=scene;await command("start");game.ballisticAsphalt={};
+  for(const [counter,speed] of [[a,40],[b,0]])Object.assign(counter.actor.system,{speed,handling:6,tripMass:createTripMass({id:"trip",mass:5000},counter.actor.system.rules)});
+  await command("collision",a.actor,{type:"auto",sideA:"auto",sideB:"auto",tokenUuid:a.uuid,targetUuid:b.uuid});
+  const payload={kind:"straight",distance:0.5,phase:phaseKey(encounter()),tokenUuid:a.uuid};
+  const all=await viewerMovePreview(a.actor,payload,gm);
+  assert.equal(all.ok,false);assert.equal(all.committable,false);assert.match(all.publicMessage,/The push reaches Wall/);
+  const mine=await viewerMovePreview(a.actor,payload,owner);
+  assert.equal(mine.ok,false);assert.match(mine.publicMessage,/cannot end there/);assert.doesNotMatch(mine.publicMessage,/Wall/);
+  assert.equal(controls.children.length,0,"a refused preview draws nothing");
+  wall.source.hidden=true;wall.hidden=true;
+  assert.equal((await viewerMovePreview(a.actor,payload,owner)).ok,true);
+  assert.equal((await viewerMovePreview(a.actor,payload,gm)).ok,false);
 });
