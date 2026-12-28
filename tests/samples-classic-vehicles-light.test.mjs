@@ -8,6 +8,10 @@ import { CLASSIC_DRIVERS } from "../module/data/samples/classic/drivers.mjs";
 import { CLASSIC_LIGHT_VEHICLES as fleet, CLASSIC_LIGHT_VEHICLE_BY_KEY as byKey } from "../module/data/samples/classic/vehicles-light.mjs";
 import { resolveClassicVehicleItem as resolveItem } from "../module/data/samples/classic/vehicle-items.mjs";
 import { divisionForCost } from "../module/data/samples/deluxe/catalog-roster.mjs";
+import { requireAllowedStockDesign } from "../module/data/stock-designs.mjs";
+import { PUBLICATIONS } from "../module/rules/publications.mjs";
+import { aimingBonus } from "../module/rules/equipment.mjs";
+import { barredPassenger } from "../module/rules/substitute-driver.mjs";
 import { construction } from "../module/rules/construction.mjs";
 import { isGasEngine } from "../module/rules/gasoline.mjs";
 import { vehicleSkill, isRacingBody, vehicleFamily } from "../module/rules/vehicles.mjs";
@@ -60,6 +64,51 @@ function evaluate(v, system, items) {
     crew: v.crew + v.gunners, gunners: v.gunners, passengers: v.passengers
   });
 }
+
+test("Classic light designs need only Classic, Compendium and the Catalogs", () => {
+  const allowed = new Set(["classic-2014", "compendium-2e-1990",
+    ...Object.keys(PUBLICATIONS).filter(id => id.startsWith("catalog-"))]);
+  for (const v of fleet) {
+    assert.doesNotThrow(() => requireAllowedStockDesign(v, allowed, { ruleset: v.ruleset }), v.key);
+  }
+});
+
+test("Advertised freight and towing limits include propulsion constraints", () => {
+  for (const [key, limit, towing] of [
+    ["cv-spool", 15, false], ["cv-scree", 589, false],
+    ["cv-mantle", 1359, true], ["cv-cleat", 3645, true]
+  ]) {
+    const v = byKey[key];
+    assert.ok(v.marketing.highlights.some(line => line.includes(limit.toLocaleString("en-US") + " lb")), key);
+    for (const weight of [limit, limit + 1]) {
+      const items = v.items.map(resolveItem);
+      const { system } = buildVehicleActorData(v, { items });
+      if (towing) system.design.towedWeight = weight;
+      else items.push({ type: "component", system: { kind: "equipment", weight, cost: 0, spaces: 0 } });
+      const stats = evaluate(v, system, items);
+      assert.equal(stats.valid, weight === limit, key + " at " + weight);
+      if (weight === limit) assert.ok(stats.acceleration > 0, key);
+    }
+  }
+});
+
+test("Pace car and field brochures identify the crew who can use the equipment", () => {
+  const pace = byKey["cv-metronome"];
+  const crew = [{ actorId: "pilot", role: "driver" }, { actorId: "observer", role: "passenger" }];
+  assert.equal(barredPassenger({ crew }, "observer"), true);
+  assert.equal(barredPassenger({ crew }, "pilot"), false);
+  assert.match(pace.marketing.brochureCopy, /night inspection.*driver sweeps the apron with the searchlight/);
+  for (const key of ["cv-scree", "cv-gorge"]) {
+    const items = byKey[key].items.map(resolveItem);
+    // Foundry adds the working plant component when the vehicle is initialized.
+    items.push({ type: "component", system: { kind: "plant", durability: { value: 1 } } });
+    const crew = [{ actorId: "pilot", role: "driver" }, { actorId: "second", role: "gunner" }];
+    const weapon = items.find(i => i.type === "weapon" && i.system.mount === "turret");
+    assert.ok(weapon, key);
+    assert.equal(aimingBonus({ items, crew, weapon, personId: "pilot" }), 2, key);
+    assert.equal(aimingBonus({ items, crew, weapon, personId: "second" }), 0, key);
+  }
+});
 
 test("Classic light designs rebuild at the advertised division with independent equipment", () => {
   assert.throws(() => resolveItem({ preset: "unknownSamplePart" }), /Unknown Classic/);

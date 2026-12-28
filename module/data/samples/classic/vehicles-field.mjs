@@ -30,7 +30,7 @@ export const FIELD = [
       highlights: [
         "Four separate 2-DP cases make up the portable shop",
         "Two cargo spaces and 709 lb free with a passenger aboard and no trailer attached",
-        "Active suspension, solid tires and a standard hitch",
+        "Active suspension, solid tires and a standard hitch. Tow up to 1,359 lb before adding onboard cargo.",
         "Improved fire extinguisher and a ten-shot rear smokescreen"
       ]
     }
@@ -47,7 +47,6 @@ export const FIELD = [
     },
     armor: { front: 32, rear: 27, left: 26, right: 26, top: 19, underbody: 14 },
     items: [
-      { preset: "communicationsCenter" },
       { preset: "longRangeRadio" },
       { preset: "longRadar" },
       { preset: "navigationUnit" },
@@ -63,11 +62,11 @@ export const FIELD = [
       headline: "Which truck is still on the hill?",
       tagline: "Give every call sign a place at the table.",
       modelYear: "2034",
-      brochureCopy: "One magnet per truck. Slide each one across the map table as its driver checks in. When the last engine falls quiet, a single magnet on the wrong side of the pass tells the dispatcher exactly whom to call.\n\nPark the Scree where the long-range radar has a view down the grade. The communications center and radio give the dispatcher a desk on the ridge while the gunner covers the road with the roof laser. If the column has to move again, the map folds away with the last known positions still pinned.",
+      brochureCopy: "One magnet per truck. Slide each one across the map table as its driver checks in. When the last engine falls quiet, a single magnet on the wrong side of the pass tells the dispatcher exactly whom to call.\n\nPark the Scree where the long-range radar has a view down the grade. The dispatcher plots check-ins at the map table as they come over the long-distance radio. The gunner covers the road with the roof laser. If the column has to move again, the map folds away with the last known positions still pinned.",
       highlights: [
         "Long-range radar, navigation computer and map card",
         "Two-space turret with a 3d6 laser and a separate gunner position in the cabin",
-        "High-resolution targeting computer assigned to the driver, rear dispenser with ten chaff loads",
+        "The driver gets the targeting bonus. Reassign the computer to the gunner for turret duty. The ten-shot chaff dispenser gets no bonus.",
         "Six cargo spaces and 589 lb available with all three people aboard"
       ]
     }
@@ -131,7 +130,7 @@ export const FIELD = [
       modelYear: "2034",
       brochureCopy: "A dead launch trailer can put an entire rescue crew in a queue. Bring the Cleat down from the pier with a spotter aboard. The armored searchlight picks out the drawbar in the spray, and the heavy hitch has a quick release for the next changeover.\n\nA tow bar rides in the bed with room left for wet lines and a diver's kit. Keep your own tools dry behind the seat. Inside the tailgate there's a clean strip of paint for marking how far the winter tides came up.",
       highlights: [
-        "Heavy hitch with six points of armor and a quick release",
+        "Heavy hitch with six points of armor and a quick release. Tow up to 3,645 lb before adding onboard cargo.",
         "Solid tires, heavy-duty brakes and an improved fire extinguisher",
         "Armored searchlight, vehicle camera and long-distance radio",
         "Nine cargo spaces and 1,795 lb free with a passenger and tow bar aboard, before towing"
@@ -168,7 +167,7 @@ export const FIELD = [
       highlights: [
         "Turreted medium pulse laser and a ten-shot rear smokescreen",
         "Radar, navigation computer, map card and long-distance radio",
-        "Driver's high-resolution targeting computer and 39 points of front armor",
+        "39 points of front armor. For laser duty, switch the targeting computer from driver to gunner. Rear smoke gets no bonus.",
         "Active suspension and 1,053 lb of payload with both crew aboard"
       ]
     }

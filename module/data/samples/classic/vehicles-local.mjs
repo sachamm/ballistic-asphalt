@@ -21,7 +21,7 @@ export const LOCAL = [
       modelYear: "2034",
       brochureCopy: "At ten past six the bus is full. At a quarter past, the watchman locks the short gate. The Spool slips into the gap by the dye house so you can pick up two friends at the whistle and still have time to wave him good night.\n\nWe gave every inch of the cabin to the three of you. Hang on to your lunch tin. The reinforced tires and anti-lock brakes earn their keep on the wet cobbles, and a single smoke charge under the rear bumper is there for the night somebody follows you home.",
       highlights: [
-        "One driver and two passengers in seven interior spaces",
+        "One driver and two passengers fill seven interior spaces. The plant can move just 15 lb more.",
         "Improved suspension and four reinforced tires",
         "Anti-lock braking and 54 points of plastic armor",
         "One rear smoke discharger to replace after use"

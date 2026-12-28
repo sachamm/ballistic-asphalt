@@ -23,7 +23,7 @@ export const PATROL = [
       headline: "First car out of the pits",
       tagline: "Set a pace the last row can follow.",
       modelYear: "2034",
-      brochureCopy: "Take the passenger seat for a lap. Watch where the old pavement joins the new on the high bank. Sweep the apron with the searchlight and pick out the loose gravel before the first heat. Now swap seats and show the field the line.\n\nArclight gives the Metronome a broad band of color that a rookie can pick out three rows back. There are no guns aboard. Your club gets anti-lock brakes, a fire extinguisher and enough armor at the tail to put a little distance between a nervous starter and a very expensive repair.",
+      brochureCopy: "Take the passenger seat for the night inspection lap. While the driver sweeps the apron with the searchlight, call out any loose gravel where the old pavement joins the new on the high bank. Back in the pits, swap seats and show the field the line.\n\nArclight gives the Metronome a broad band of color that a rookie can pick out three rows back. There are no guns aboard. Your club gets anti-lock brakes, a fire extinguisher and enough armor at the tail to put a little distance between a nervous starter and a very expensive repair.",
       highlights: [
         "Room for a driver and a course observer in the quoted weight",
         "159 points of plastic armor, including 36 at the rear",
