@@ -33,21 +33,44 @@ export function keyEventBase(key,{shift=false}={}) {
   };
 }
 
-export async function launch(executable=findBrowser()) {
+const PORT_TIMEOUT_MS=30_000;
+class PortTimeout extends Error {}
+
+export async function launch(executable=findBrowser(),{spawnBrowser=spawn,now=()=>performance.now()}={}) {
+  // Retry only a stalled launch, after launchOnce has stopped it and removed its profile.
+  try{return await launchOnce(executable,spawnBrowser,now);}
+  catch(error){
+    if(!(error instanceof PortTimeout))throw error;
+    console.warn(error.message,"Retrying once with a fresh profile.");
+    return launchOnce(executable,spawnBrowser,now);
+  }
+}
+
+async function launchOnce(executable,spawnBrowser,now) {
   if(!executable)throw new Error("No Chromium-family browser was found. Set BA_BROWSER to its executable.");
   const profile=mkdtempSync(join(tmpdir(),"ba-rendered-"));
-  const child=spawn(executable,["--headless=new","--remote-debugging-port=0",`--user-data-dir=${profile}`,"--no-first-run","--no-default-browser-check","--disable-extensions","--disable-background-networking","--force-color-profile=srgb","about:blank"],{stdio:"ignore"});
+  const child=spawnBrowser(executable,["--headless=new","--remote-debugging-port=0",`--user-data-dir=${profile}`,"--no-first-run","--no-default-browser-check","--disable-extensions","--disable-background-networking","--force-color-profile=srgb","about:blank"],{stdio:"ignore"});
   const removeProfile=async()=>{for(let attempt=0;attempt<20;attempt++){try{rmSync(profile,{recursive:true,force:true});return;}catch{await sleep(100);}}};
   // A path that cannot be run reports through this event; the wait below then sees no port.
   let spawnError=null;child.on("error",error=>{spawnError=error;});
-  const stop=async()=>{child.kill();for(let waited=0;child.exitCode===null&&!spawnError&&waited<5000;waited+=50)await sleep(50);await removeProfile();};
+  const exited=()=>child.exitCode!==null||child.signalCode!=null;
+  const stop=async()=>{
+    if(!spawnError&&!exited()){
+      child.kill("SIGKILL");
+      for(let waited=0;!exited()&&waited<5000;waited+=50)await sleep(50);
+      if(!exited())throw new Error("Could not stop the browser after startup failed.");
+    }
+    await removeProfile();
+  };
   let socket;
   try{
     const portFile=join(profile,"DevToolsActivePort");let port="";
     // The file appears before its first line is written, so wait for a whole port number.
-    for(let waited=0;!/^\d+$/.test(port);waited+=50) {
+    const deadline=now()+PORT_TIMEOUT_MS;
+    while(!/^\d+$/.test(port)) {
       if(spawnError)throw new Error(`The browser could not be started: ${spawnError.message}`);
-      if(waited>15000||child.exitCode!==null)throw new Error("The browser did not open its debugging port.");
+      if(exited())throw new Error(`Browser exited before opening its debugging port (${child.signalCode??child.exitCode}).`);
+      if(now()>=deadline)throw new PortTimeout(`Browser did not open its debugging port within ${PORT_TIMEOUT_MS} ms.`);
       await sleep(50);
       if(existsSync(portFile)){const lines=readFileSync(portFile,"utf8").split("\n");port=lines.length>1?lines[0].trim():"";}
     }
