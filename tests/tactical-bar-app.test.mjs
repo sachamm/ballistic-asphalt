@@ -70,7 +70,12 @@ class Element extends EventTarget {
     for (const child of [...this.children]) child.remove();
     for (const child of children) this.appendChild(child);
   }
-  focus() { this.ownerDocument.activeElement = this; }
+  focus() {
+    if (this.isConnected && !this.disabled && !this.closest("[hidden]") &&
+        (this.matches("button, input, select, textarea, summary, [tabindex]") || Number.isInteger(this.tabIndex))) {
+      this.ownerDocument.activeElement = this;
+    }
+  }
   getBoundingClientRect() { return this.rect ?? {width:0, height:0}; }
   add(tag, attrs = {}) {
     const el = this.appendChild(new Element(this.ownerDocument, tag));
@@ -133,7 +138,7 @@ function fixture(t) {
       part.classList.add("ba-tactical-bar-part");
       const panel = part.add("div", {"data-ba-dock-panel":""});
       panel.hidden = !context.showPanelContainer;
-      panel.add("h2", {"data-ba-panel-heading":""});
+      panel.add("h2", {"data-ba-panel-heading":"", tabindex:"-1"});
       panel.add("div", {"data-drawer-slot":""});
       const bar = part.add("div", {"data-ba-dock-bar":""});
       const rows = context.collapsedDockBar ? panel : bar;
@@ -316,6 +321,7 @@ test("same-size camera changes, camera recovery and collapse on external focus",
   emit(app.element,button("barToggleDockPanel"));
   await settle();
   assert.equal(app.context.spaceRecovery.canMinimizeCameraDock,true);
+  assert.equal(doc.activeElement,app.element.querySelector("[data-ba-panel-heading]"));
   emit(app.element,button("barMinimizeCameraDock"));
   await settle();
   assert.deepEqual(history,[["client","hideDock",true]]);
@@ -325,6 +331,7 @@ test("same-size camera changes, camera recovery and collapse on external focus",
   await settle();
   assert.equal(doc.body.style.getPropertyValue("--ba-expanded-bottom-offset"),"44px");
   const chat = mount("chat-message");
+  chat.tabIndex = 0;
   chat.focus();
   emit(doc,chat,"focusin");
   await settle();
@@ -381,4 +388,25 @@ test("drawer targeting revalidates token visibility and keeps pending salvo grou
   assert.deepEqual(composer.groups.map(g=>g.targetUuid),["Actor.primary","Actor.a"]);
   assert.equal(app.drawer,null);
   assert.equal(app.ui.activeTraySection,"fire");
+});
+
+test("in-place encounter replacement only refreshes and restores live launcher data", async t => {
+  const {app,live,calls,button} = fixture(t);
+  live.launcher = {checklistExpanded:false};
+  app.ui.launcher = {checklistExpanded:true};
+  await app.render();
+  assert.equal(app._input.launcher.checklistExpanded,true);
+  live.state.id = "replacement";
+  emit(app.element,button("barCommitMove"));
+  await settle();
+  assert.equal(calls.length,0);
+  assert.equal(app._input.launcher.checklistExpanded,false);
+  emit(app.element,button("barCommitMove"));
+  await settle();
+  assert.equal(calls.length,1);
+  app.ui.launcher = {checklistExpanded:true};
+  emit(app.element,app.element.querySelector('[data-crew-id="e"]'));
+  await settle();
+  assert.equal(app.ui.actingCrewId,"e");
+  assert.equal(app._input.launcher.checklistExpanded,false);
 });

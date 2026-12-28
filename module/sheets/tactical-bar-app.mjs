@@ -38,6 +38,7 @@ function drawerData(input) {
 function focus(el) {
   if (!enabled(el)) return false;
   el.focus({preventScroll: true});
+  if (el.ownerDocument.activeElement !== el) return false;
   el.scrollIntoView?.({block: "nearest", inline: "nearest"});
   return true;
 }
@@ -152,6 +153,8 @@ export function createTacticalBarClass(Base) {
       const base = await super._prepareContext(options);
       const {input, context} = await this._snapshot();
       this._input = input;
+      // Providers can mutate the state object without replacing its reference.
+      this._renderedEncounterId = input.state?.id;
       return {...base, ...context};
     }
 
@@ -296,7 +299,7 @@ export function createTacticalBarClass(Base) {
     }
 
     _resetDrafts() {
-      for (const key of ["speedDraft", "moveDraft", "salvo", "collision", "pointPicker", "activeTraySection",
+      for (const key of ["speedDraft", "moveDraft", "launcher", "checklistOpen", "salvo", "collision", "pointPicker", "activeTraySection",
         "exactOpen", "gateAction"]) delete this.ui[key];
       this.ui.salvoComposer = new SalvoComposer();
       this.ui.overrideLedger = new OverrideLedger();
@@ -318,7 +321,7 @@ export function createTacticalBarClass(Base) {
       if (context.hidden || target.closest(owner) !== this.element ||
           !this.element.contains(target) || context.row1.actorUuid !== this.context.row1.actorUuid ||
           context.active !== this.context.active || context.row1.tokenUuid !== this.context.row1.tokenUuid ||
-          input.state?.id !== this._input.state?.id || context.isGM !== this.context.isGM) return this.refresh();
+          input.state?.id !== this._renderedEncounterId || context.isGM !== this.context.isGM) return this.refresh();
       if (Object.hasOwn(disclosures, action)) {
         const [key, selector] = disclosures[action];
         if (key === "gmMenuOpen" && !context.isGM) return;
