@@ -184,3 +184,19 @@ using the winch. See Compendium 2e pp. 73 and 91.
 
 For Snag and Ash, switch the jammer off before using radar. Each change of
 jammer state costs a firing action (Compendium 2e p. 90).
+
+## R2-2C · Classic marine vehicles · #941
+
+### Operating notes
+
+Count personal gear separately from each craft's occupied weight. With
+Compendium weight accounting, Etta has 1.5 lb left on Teal after her armor,
+life jacket, radio and compact tools. Anika has 46 lb left on Awl with her
+armor, radio and portable medical kit. The pickup crew takes the swimmer.
+Oren has 2 lb left on Skeg with armor and radio. His rescue kit stays on Oar.
+Recheck the load before changing riders or adding gear.
+
+Skeg rises onto its foils at 35 mph and settles below that speed. Oar's
+jet drive limits the whole boat to 28,000 lb despite its 40,000 lb hull
+rating. Shoe and Flake lose half their acceleration when they start using
+the final 500 lb of payload.
