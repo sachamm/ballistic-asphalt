@@ -244,9 +244,11 @@ function collisionPlan({source,collision,ui,services}) {
   const chosen=field=>scope?.command==="collision"&&scope.tokenUuid===collision.tokenAUuid&&scope.targetUuid===collision.tokenBUuid?
     ui.overrideLedger.getOverride(field)?.usedValue:undefined;
   const pair={...collision,contactKey:collision.contact};
-  return services.collisionPreview(source.actor,{tokenUuid:collision.tokenAUuid,targetUuid:collision.tokenBUuid,
+  // Counters can change while the bar is being drawn; the rest of it must still appear.
+  try{return services.collisionPreview(source.actor,{tokenUuid:collision.tokenAUuid,targetUuid:collision.tokenBUuid,
     type:collision.boundaryDecision?.selectedType??chosen("type")??"auto",sideA:chosen("sideA")??"auto",sideB:chosen("sideB")??"auto",
-    opposite:oppositeDirections(chosen("direction")),rammerConfirmed:Boolean(ui.rammerConfirmed)&&ui.rammerContact===rammerContact(pair)});
+    opposite:oppositeDirections(chosen("direction")),rammerConfirmed:Boolean(ui.rammerConfirmed)&&ui.rammerContact===rammerContact(pair)});}
+  catch(error){return {ready:false,text:`The collision could not be previewed: ${error?.message??error}`};}
 }
 
 function collisionInput(args) {

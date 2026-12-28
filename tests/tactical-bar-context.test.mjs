@@ -234,6 +234,9 @@ test("the GM sees a contact's outcome for the choices made so far, and nobody el
   car.system.design={body:"cabOverEngine",bed:""};enemy.system.design={body:"bus30"};
   const [,own,opposing]=bar(await get({ui})).tray.collision.overrideFields.map(field=>field.options.map(option=>option.value));
   assert.ok(own.includes("cabBack")&&!own.includes("rear"));assert.ok(opposing.includes("leftBack"));
+  // A preview that fails leaves the rest of the bar drawn.
+  const broken=createTacticalBarInput({...deps,boundaryCollisionPreview:()=>live,collisionPreview:()=>{throw new Error("The counter is gone.");}});
+  assert.match(bar(await broken()).tray.collision.planText,/could not be previewed: The counter is gone\./);
   asked.length=0;
   // The defender classifies a border contact first, and counters apart have no outcome.
   live.geometry={border:true,rammer:"B"};
