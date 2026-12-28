@@ -726,7 +726,13 @@ function recordPivot(ui) {
   const complete=request=>request&&gate.allEntries().some(e=>e.messageId===request.messageId&&e.status==="complete");
   if(complete(pending))ui.savedPivot=pending;
   // Whoever jumped can be sent back to the vehicle they left.
-  if(complete(ui.jumpRequest))ui.returnVehicleUuid=ui.jumpRequest.vehicleUuid;
+  const jump=ui.jumpRequest;
+  if(!complete(jump))return;
+  ui.returnVehicleUuid=jump.vehicleUuid;
+  // The square belonged to that jump; a refused one stays open to be corrected.
+  if(jump.closed)return;
+  jump.closed=true;delete ui.exitDraft;
+  if(ui.pointPicker?.mode==="jump")ui.pointPicker=null;
 }
 
 // Use the app's disposable registry. A pending badge can disable the only

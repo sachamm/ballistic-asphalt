@@ -255,7 +255,7 @@ export function createTacticalBarClass(Base) {
         const target = event.target;
         if (!enabled(target) || !target.matches("input, select, textarea")) return;
         event.stopPropagation();
-        this._route(target.dataset.action || "barChange", event, target).catch(report);
+        this._route(target.dataset.action || (target.dataset.field === "counter" ? "barSelectCounter" : "barChange"), event, target).catch(report);
       });
       bind("keydown", event => this._keydown(event));
       bind("focusin", event => event.target.scrollIntoView?.({block: "nearest", inline: "nearest"}));

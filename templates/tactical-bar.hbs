@@ -27,7 +27,7 @@
 	{{#if active}}
 		<div class="ba-tactical-row ba-tactical-row--primary" data-tactical-row="1">
 			{{#if row1.counterPicker.show}}
-				<label class="ba-counter-picker">Act for <select data-action="barSelectCounter" data-keyboard-focus="true"><option value="" selected>Choose a counter</option>{{#each row1.counterPicker.options}}<option value="{{value}}">{{label}}</option>{{/each}}</select></label>
+				<label class="ba-counter-picker">Act for <select data-field="counter" data-keyboard-focus="true"><option value="" selected>Choose a counter</option>{{#each row1.counterPicker.options}}<option value="{{value}}">{{label}}</option>{{/each}}</select></label>
 			{{else}}<span class="ba-tactical-name" title="{{row1.fullName}}" data-acting-name>{{row1.shortName}}</span>{{/if}}
 			<span class="ba-badge {{row1.gateBadge.badgeClass}}" data-gate-badge data-gate-status="{{row1.gateBadge.status}}"{{#if row1.gateBadge.refusal}} title="{{row1.gateBadge.refusal}}"{{/if}}>{{row1.gateBadge.clockLabel}} · {{row1.gateBadge.statusLabel}}</span>
 			{{#if row1.gateBadge.hasAvailabilityNotice}}<span class="ba-badge ba-badge--warn" data-gate-availability>{{row1.gateBadge.availabilityNotice}}</span>{{/if}}
@@ -61,6 +61,8 @@
 		{{/if}}
 
 		{{#if hasGlobalStatusNotice}}<p class="ba-global-notice" data-global-status-notice>{{globalStatusNotice}}</p>{{/if}}
+
+		{{#if row2.crewTabs.notice}}<p class="ba-global-notice" role="status" data-crew-notice>{{row2.crewTabs.notice}}</p>{{/if}}
 
 		<div class="ba-tactical-row ba-tactical-row--secondary" data-tactical-row="2">
 			<div class="ba-tablist ba-crew-tabs" role="tablist" aria-label="Crew stations">
@@ -196,12 +198,7 @@
 							<div class="ba-even-out" data-even-out>
 								<span class="ba-tray-note">Even out (D0): choose -1, 0, or +1 per axis</span>
 								<div class="ba-even-out-controls">
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barEvenOutAxis" data-axis="x" data-delta="-1" data-keyboard-focus="true">X -1</button>
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barEvenOutAxis" data-axis="x" data-delta="0" data-keyboard-focus="true">X 0</button>
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barEvenOutAxis" data-axis="x" data-delta="1" data-keyboard-focus="true">X +1</button>
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barEvenOutAxis" data-axis="y" data-delta="-1" data-keyboard-focus="true">Y -1</button>
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barEvenOutAxis" data-axis="y" data-delta="0" data-keyboard-focus="true">Y 0</button>
-									<button type="button" class="ba-btn ba-btn--compact" data-action="barEvenOutAxis" data-axis="y" data-delta="1" data-keyboard-focus="true">Y +1</button>
+									{{#each tray.move.evenOutAxes}}<button type="button" class="ba-btn ba-btn--compact{{#if selected}} is-selected{{/if}}" data-action="barEvenOutAxis" data-axis="{{axis}}" data-delta="{{delta}}" data-keyboard-focus="true" aria-pressed="{{#if selected}}true{{else}}false{{/if}}">{{label}}</button>{{/each}}
 								</div>
 							</div>
 						{{/if}}

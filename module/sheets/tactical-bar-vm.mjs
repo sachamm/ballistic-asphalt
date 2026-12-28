@@ -195,7 +195,7 @@ export function buildInactiveLauncherContext({state=null,user={isGM:false},scene
 }
 
 // What the last command said belongs to the phase it was sent in.
-const endedReport=(entry,state)=>Boolean(entry?.phase&&state?.active&&entry.phase!==`${state.id}:${state.turn}:${state.phase}`&&["complete","failed","blocked"].includes(entry.status));
+const endedReport=(entry,state)=>Boolean(entry?.phase!=null&&state?.active&&entry.phase!==`${state.id}:${state.turn}:${state.phase}`&&["complete","failed","blocked"].includes(entry.status));
 
 /** Pure builder for the compact Row 1 GateBadge (Spec §§3.1-3.2). */
 export function buildGateBadgeContext({state=null,mode="move",gateEntry=null,hasActiveGM=true,gmViewingOtherScene=false,boundScene=false,now=null,moveOwed=false}={}) {
@@ -341,6 +341,8 @@ function buildMoveSection({road,errors={},preview=null,align,actor,state,obligat
     allowsAttachedSkid,skidOptions,
     skidNote:"Attached controlled skid is legal only inside Bend or Swerve. Forced skid resolves in the next phase with movement and tire damage applies when the skid completes.",
     showEvenOut:selectedSlot==="evenOut",evenOutX:Number(moveDraft.evenOutX??0),evenOutY:Number(moveDraft.evenOutY??0),
+    evenOutAxes:["x","y"].flatMap(axis=>[-1,0,1].map(delta=>({axis,delta,label:`${axis.toUpperCase()} ${delta>0?"+":""}${delta}`,
+      selected:Number(moveDraft[axis==="x"?"evenOutX":"evenOutY"]??0)===delta}))),
     inputs:moveInputs({kind:selectedSlot,special:String(moveDraft.special??""),road,errors,deluxe,
       move:{distance,angle:Number(moveDraft.angle??15),drift:Number(moveDraft.drift??0.25)}}),
     canPreview:slots.some(s=>s.selected&&s.available&&s.id!=="evenOut"&&s.action==="barSelectMoveSlot"),preview:previewReadout(preview),
@@ -545,7 +547,8 @@ function buildGmQueueSection({state=null,user={isGM:false},participants=[],phase
   };
 }
 
-function buildCrewTabsContext({sheetId=TACTICAL_BAR_APP_ID,actor,state=null,actingCrewId=null,operator,row2Folding}) {
+const CHOOSE_CREW="Choose who acts first.";
+function buildCrewTabsContext({sheetId=TACTICAL_BAR_APP_ID,actor,state=null,actingCrewId=null,crewSelectionStale=false,operator,row2Folding}) {
   const turnKey=state?.active?`${state.id}:${state.turn}`:"",stations=[];
   if(actor?.type==="driver") {
     stations.push({id:String(actor.id??actor.uuid??"pedestrian"),uuid:String(actor.uuid??""),name:String(actor.name??"Pedestrian"),role:"On foot",fired:Boolean(turnKey&&actor.system?.lastFired===turnKey),isRemote:false});
@@ -559,13 +562,16 @@ function buildCrewTabsContext({sheetId=TACTICAL_BAR_APP_ID,actor,state=null,acti
       stations.push({id:String(person.id??person.uuid),uuid:String(person.uuid??""),name:String(person.name??"Crew"),role:person.id===sidecarId?"Sidecar":(crewRoles.get(person.id)??"Crew"),fired:Boolean(turnKey&&person.system?.lastFired===turnKey),isRemote:false});
     }
   }
-  const selectedId=actingCrewId&&stations.some(s=>s.id===actingCrewId)?actingCrewId:(stations[0]?.id??"");
+  // When the chosen crew member has gone, nobody is shown as selected until the user picks again.
+  const mustChoose=crewSelectionStale&&stations.length>0;
+  const notice=!crewSelectionStale?"":mustChoose?"The crew member you were acting for is no longer available. Choose who acts.":"The crew member you were acting for is no longer available, and no other crew member of yours is aboard.";
+  const selectedId=mustChoose?"":actingCrewId&&stations.some(s=>s.id===actingCrewId)?actingCrewId:(stations[0]?.id??"");
   const limit=Math.max(1,Number(row2Folding?.visibleCrewTabs??stations.length??1));
   const index=stations.findIndex(s=>s.id===selectedId);
   if(index>=limit)stations.splice(limit-1,0,...stations.splice(index,1));
-  const tabs=stations.map((st,i)=>({...st,tabId:`${sheetId}-crew-${st.id}`,selected:st.id===selectedId,tabIndex:st.id===selectedId?0:-1,visible:i<limit,firedLabel:st.fired?"Fired":""}));
+  const tabs=stations.map((st,i)=>({...st,tabId:`${sheetId}-crew-${st.id}`,selected:st.id===selectedId,tabIndex:st.id===selectedId||(mustChoose&&i===0)?0:-1,visible:i<limit,firedLabel:st.fired?"Fired":""}));
   const visibleTabs=tabs.filter(t=>t.visible),overflowTabs=tabs.filter(t=>!t.visible);
-  return {selectedId,tabs,visibleTabs,overflowTabs,overflowCount:overflowTabs.length,showOverflow:overflowTabs.length>0,overflowLabel:overflowTabs.length>0?`+${overflowTabs.length}`:""};
+  return {selectedId,mustChoose,notice,tabs,visibleTabs,overflowTabs,overflowCount:overflowTabs.length,showOverflow:overflowTabs.length>0,overflowLabel:overflowTabs.length>0?`+${overflowTabs.length}`:""};
 }
 
 function buildRow2Verbs({align,jump,scope,descriptors=[],gmQueue,row2Folding,actor,operator,viewerIsGM=false,pendingPush=null,hiddenBlocking=false,touching=false}) {
@@ -624,7 +630,7 @@ export function buildTacticalBarContext(input={}) {
   const {
     sheetId=TACTICAL_BAR_APP_ID,state=null,user={id:"",name:"",isGM:false},scene=null,hasActiveGM=true,gmViewingOtherScene=false,
     actor=null,items=[],actors=[],participants=[],obligations:providedObligations=null,actingToken=null,targetSnapshot=null,
-    actingCrewId=null,crewActors=null,isVehicleOwner=false,isSenderOwner=false,radioBlocked=false,
+    actingCrewId=null,crewSelectionStale=false,crewActors=null,isVehicleOwner=false,isSenderOwner=false,radioBlocked=false,
     gateEntry:providedGateEntry=null,commandGate=null,gateAction=null,now=null,layout:providedLayout=null,layoutInput={},
     drawerOpen:requestedDrawer=false,drawerId=DEFAULT_DRAWER_ID,panelOpen=false,activePanel=null,activeTraySection=null,trayOpen=false,
     moreOpen=false,crewOverflowOpen=false,allActionsOpen=false,gmMenuOpen=false,
@@ -672,10 +678,12 @@ export function buildTacticalBarContext(input={}) {
 
 
   const row2Folding=layout.row2??computeRow2Folding({availableWidthPx:layout.localAvailableWidthPx??768,rootPx:layoutInput.rootPx??16,crewCount,isPedestrian:actor?.type==="driver"});
-  const crewTabs=buildCrewTabsContext({sheetId,actor,state,actingCrewId,operator,row2Folding});
+  const crewTabs=buildCrewTabsContext({sheetId,actor,state,actingCrewId,crewSelectionStale,operator,row2Folding});
   const summary=active&&actor
     ?encounterActionDescriptors({state,actor,items,phaseObligations:obligations,crewActors:crewList,actingCrewId:crewTabs.selectedId,targetSnapshot,waterNames:moveDraft.waterNames??[],pendingRequest:gateEntry,gm:isGM,user,participants})
     :{mode:"inactive",actions:[],movementComplete:false,movementStarted:Boolean(state?.movementStarted),status:"inactive"};
+  // Waiving movement is the GM's own act, so it needs no crew member.
+  if(crewTabs.mustChoose)summary.actions=summary.actions.map(d=>d.id==="skipMovement"?d:{...d,available:false,warnings:[],availability:{...d.availability,available:false,reason:CHOOSE_CREW}});
   const queueVM=buildGmQueueSection({state,user,participants,phaseDebrisStatusValue,phaseDebrisLedger,phaseDebrisUnreadable,phaseDebrisAffectedRecords,gmQueue});
 
   const scope=active

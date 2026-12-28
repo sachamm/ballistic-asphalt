@@ -305,13 +305,25 @@ test("an explicit station that loses ownership never redirects a jump or attack 
   assert.equal(stale.jumpInfo,null);
   assert.equal(bar(stale).tray.fire.available,false);
   assert.equal(bar(stale).row2.crewTabs.tabs[0].id,other.id);
+  // The bar passes its own remembered choice along. It must explain itself, show nobody as chosen and offer the rest.
+  const shown=bar({...stale,actingCrewId:driver.id});
+  assert.match(shown.row2.crewTabs.notice,/no longer available\. Choose who acts/);
+  assert.equal(shown.row2.crewTabs.selectedId,"");
+  assert.deepEqual(shown.row2.crewTabs.tabs.map(tab=>[tab.id,tab.selected,tab.tabIndex]),[[other.id,false,0]]);
+  for(const verb of shown.row2.verbs.filter(row=>["move","fire"].includes(row.id)))assert.equal(verb.disabledReason,"Choose who acts first.");
+  assert.equal(shown.tray.move.canCommit,false);
   ui.actingCrewId=other.id;
-  assert.equal((await get({ui})).jumpInfo.personUuid,other.uuid);
+  const chosen=await get({ui});
+  assert.equal(chosen.jumpInfo.personUuid,other.uuid);
+  assert.equal(bar({...chosen,actingCrewId:other.id}).row2.crewTabs.notice,"");
   // Every assigned driver has onFoot:true until they first leave a vehicle: that alone is not on foot.
   other.system.onFoot=true;
   assert.equal((await get({ui})).actingCrewId,other.id);
   other.system.pedestrian={...other.system.pedestrian,encounter:"e"};
-  assert.equal((await get({ui})).actingCrewId,null);
+  const empty=await get({ui});
+  assert.equal(empty.actingCrewId,null);
+  // Nobody is left to pick, so the bar says that instead of asking for a choice.
+  assert.match(bar({...empty,actingCrewId:other.id}).row2.crewTabs.notice,/no other crew member of yours is aboard/);
 });
 
 test("actor-only pin survives no canvas, missing counter and wrong scene but cannot substitute for hidden or stale tokens",async()=>{

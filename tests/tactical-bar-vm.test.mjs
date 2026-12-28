@@ -1000,3 +1000,10 @@ test("Collapsed panel retains navigation, boundary authority and launcher diagno
 		equal(panel.includes("barSelectBoundaryType"),isDefender);
 	}
 });
+
+test("Even-out buttons show which step is chosen on each axis",()=>{
+	const car=carOf("v1","Car",{speed:30,crew:[seat()]}),crew=crewed(car,driverOf("d1","Driver",{seatedVehicle:"Actor.v1"}));
+	const {tray}=bar({state:phase1(),user:player,...crew,moveDraft:{kind:"evenOut",evenOutX:1}});
+	equal(tray.move.evenOutAxes.filter(a=>a.selected).map(a=>a.label).join(),"X +1,Y 0");
+	equal(tray.move.evenOutAxes.length,6);
+});

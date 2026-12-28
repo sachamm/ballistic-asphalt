@@ -672,3 +672,18 @@ test("someone on foot sets a pace and posture",async()=>{
   const g=fixture();
   equal((await g.click("barSetPace")).ok,false);
 });
+
+test("the jump's square closes when the jump is done and stays open when it is refused",async()=>{
+  for(const [status,open] of [["complete",false],["failed",true]]) {
+    const f=fixture({jumpInfo:{offered:true},status:"pending"});
+    f.ui.pointPicker=new KeyboardPointPicker({mode:"jump",side:"right",x:1.125,y:2.125});
+    f.ui.exitDraft={side:"right",exitSquareX:1.125,exitSquareY:2.125};
+    await f.click("barJumpFromVehicle");
+    equal(Boolean(f.ui.pointPicker),true);
+    f.messages.get("m1").status=status;
+    await f.click("barOpenTraySection",{traySection:"on-foot"});
+    equal(Boolean(f.ui.pointPicker),open);
+    equal(Boolean(f.ui.exitDraft),open);
+    equal(f.ui.returnVehicleUuid,open?undefined:"Actor.v");
+  }
+});
