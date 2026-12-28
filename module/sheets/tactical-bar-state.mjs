@@ -195,9 +195,10 @@ export class CommandGate {
     return ACTIVE_STATUS_SET.has(e.status)&&(now-e.startedAt>Math.max(1,Number(timeoutMs)||this._timeoutMs));
   }
 
-  checkChatAndUnlock(key) {
+  checkChatAndUnlock(key,{now=Date.now(),timeoutMs=this._timeoutMs}={}) {
     const e=this._entries.get(key);
     if(!e)return {unlocked:false,key,previousStatus:null,messageId:null};
+    if(!this.canManualUnlock(key,{now,timeoutMs}))return {unlocked:false,key,previousStatus:e.status,messageId:e.messageId};
     this._entries.delete(key);
     return {unlocked:true,key,previousStatus:e.status,messageId:e.messageId};
   }
@@ -229,11 +230,11 @@ export class SalvoComposer {
   get needsAimReview(){return this._needsAimReview;}
 
   setPrimaryAim({targetUuid,targetType,side,tire,salvo}={}) {
+    if(salvo!==undefined&&!this.setGroupCount(this._primary.groupId,salvo).ok)return this.primary;
     if(targetUuid!==undefined)this._primary.targetUuid=String(targetUuid??"");
     if(targetType!==undefined)this._primary.targetType=String(targetType??"body");
     if(side!==undefined)this._primary.side=side;
     if(tire!==undefined)this._primary.tire=tire;
-    if(salvo!==undefined)this._primary.salvo=this._clampCount(salvo);
     this._needsAimReview=false;
     return this.primary;
   }
@@ -647,10 +648,11 @@ export class OverrideLedger {
     if(status==="confirmed-create"||status==="complete"){this._overrides.clear();this._staleFields.clear();return {cleared:true};}
     return {cleared:false};
   }
-  onContextChange(nextScope={}) {
+  onContextChange(nextScope={},{mapDefaults={}}={}) {
     const merged={...(this._scope??{}),...nextScope},nextKey=scopeKeyOf(merged);
     if(nextKey===this._scopeKey)return {cleared:false};
-    this._scope=merged;this._scopeKey=nextKey;this._overrides.clear();this._staleFields.clear();
+    this._scope=merged;this._scopeKey=nextKey;this._mapDefaults=clonePlain(mapDefaults)??{};
+    this._overrides.clear();this._staleFields.clear();
     return {cleared:true};
   }
   snapshot() {

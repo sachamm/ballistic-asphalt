@@ -142,6 +142,7 @@ test("CommandGate enforces single in-flight lock, synchronous post-create termin
   assert.equal(gate.attachCreatedMessage(tKey,makeReportMessage({id:"m-late",action:"move",actorUuid:"Actor.car3",authorId:"u1",status:"complete"}),{token:first.token}).ignored,true);
   assert.equal(gate.resolveGmQuery(tKey,{status:"complete",token:first.token}).ignored,true);
   assert.equal(gate.markStage(tKey,"not-sent",{token:first.token}),null);
+  assert.equal(gate.checkChatAndUnlock(tKey,{now:26_500}).unlocked,false);
   assert.equal(gate.isLocked(tKey),true);
   assert.equal(gate.getEntry(tKey).token,retry.token);
 
@@ -169,6 +170,8 @@ test("SalvoComposer handles Primary full aim, Secondary body-only groups 2..6, r
   assert.equal(g2.offset,1);
   assert.equal(g3.offset,2);
   assert.equal(salvo.totalRockets,5);
+  salvo.setPrimaryAim({targetUuid:"Token.Z",salvo:6});
+  assert.deepEqual(salvo.primary,{groupId:g1Id,targetUuid:"Token.A",targetType:"tire",side:"left",tire:2,salvo:2});
 
   // Reorder secondaries without mutating Primary aim.
   assert.equal(salvo.moveSecondaryUp(g3.groupId).moved,true);
@@ -458,20 +461,17 @@ test("OverrideLedger handles dirty-state map-default revalidation and lifecycle 
   assert.equal(ledger.onSubmissionOutcome({status:"confirmed-create"}).cleared,true);
   assert.equal(ledger.hasOverrides,false);
 
-  // Context changes (token, target, scene, phase, crew, weapon, command) clear overrides immediately.
+  // Context changes clear overrides AND reset/replace mapDefaults atomically.
   for(const change of [
-    {crewActorUuid:"Actor.d2"},
-    {weaponId:"w2"},
-    {tokenUuid:"Scene.s.Token.9"},
-    {targetUuid:"Scene.s.Token.8"},
-    {command:"move"},
-    {sceneId:"s2"},
-    {phaseKey:"enc:1:2"}
+    {crewActorUuid:"Actor.d2"},{weaponId:"w2"},{tokenUuid:"Scene.s.Token.9"},
+    {targetUuid:"Scene.s.Token.8"},{command:"move"},{sceneId:"s2"},{phaseKey:"enc:1:2"}
   ]) {
     ledger.open({scope,mapDefaults:{modifier:0}});
     ledger.setOverride("modifier",-3,{reason:"Test"});
-    assert.equal(ledger.onContextChange(change).cleared,true,JSON.stringify(change));
+    assert.equal(ledger.onContextChange(change,{mapDefaults:{modifier:2}}).cleared,true,JSON.stringify(change));
     assert.equal(ledger.hasOverrides,false);
+    assert.equal(ledger.canSubmit().ok,true);
+    assert.equal(ledger.setOverride("modifier",-1).mapValue,2);
   }
 
   // Single-field resetToMap clears both override AND stale flag so submit is unblocked.

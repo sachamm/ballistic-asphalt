@@ -266,7 +266,8 @@ export function computeTacticalBarLayout({
 
   const availableHorizontalScreenPx=rightLimitPx-leftLimitPx;
   const localAvailableWidthPx=Math.max(0,availableHorizontalScreenPx/scale);
-  const desktopBarScreenWidth=Math.min(DESKTOP_MIN_WIDTH_REM*root*scale,Math.max(0,availableHorizontalScreenPx));
+  const maxBarRem=!isPedestrian&&crewCount>1?56:DESKTOP_MIN_WIDTH_REM;
+  const desktopBarScreenWidth=Math.min(maxBarRem*root*scale,Math.max(0,availableHorizontalScreenPx));
   const localBarWidthPx=desktopBarScreenWidth/scale;
 
   const row1=computeRow1Folding({availableWidthPx:localBarWidthPx,rootPx:root,isGM});
@@ -579,18 +580,22 @@ export async function minimizeCameraDock({
 
   let focusTarget=activeAfter;
   if(focusLost||focusStillOnTrigger) {
-    const next=[
+    const win=doc?.defaultView??globalThis.window;
+    const candidates=[
       panelElement?.querySelector?.('[data-action="collapsePanel"]:not([disabled]):not([hidden])'),
       panelElement?.querySelector?.('[data-ba-panel-heading]'),
       panelElement?.querySelector?.('h2, h3'),
       panelElement,
       barElement?.querySelector?.('[data-ba-dock-restore]:not([disabled]):not([hidden])'),
       barElement?.querySelector?.('[data-ba-dock-bar] button:not([disabled]):not([hidden])')
-    ].find(el=>el&&el.isConnected!==false&&el.hidden!==true)??null;
-    if(next) {
-      if(typeof next.tabIndex==="number"&&next.tabIndex<0&&!next.hasAttribute?.("tabindex"))next.setAttribute?.("tabindex","-1");
-      next.focus?.({preventScroll:false});
-      focusTarget=next;
+    ];
+    focusTarget=null;
+    for(const el of candidates) {
+      if(!el||el.isConnected===false||el.hidden===true||el.disabled===true||el.closest?.("[hidden]"))continue;
+      if(typeof el.getBoundingClientRect==="function"&&!isElementVisible(el,win))continue;
+      if(typeof el.tabIndex==="number"&&el.tabIndex<0&&!el.hasAttribute?.("tabindex"))el.setAttribute?.("tabindex","-1");
+      el.focus?.({preventScroll:false});
+      if(!doc||!("activeElement" in doc)||doc.activeElement===el){focusTarget=el;break;}
     }
   }
   return {minimized:true,reason:null,focusTarget};

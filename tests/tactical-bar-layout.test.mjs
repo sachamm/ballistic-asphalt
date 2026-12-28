@@ -14,12 +14,13 @@ import {BODY_DOCK_CLASS,BODY_DOCK_CSS_VARS,HookRegistry} from "../module/sheets/
 import {findBrowser,launch} from "../scripts/rendered-sheet/cdp.mjs";
 
 const near=(a,b,tol=0.1)=>assert.ok(Math.abs(a-b)<=tol,`${a} not within ${tol} of ${b}`);
+const R=(l,t,w,h)=>({left:l,top:t,right:l+w,bottom:t+h,width:w,height:h});
 
 test("desktop 1280x720, 1366x768, 1920x1080 across UI scales 0.5, 1.0, and 1.25 match spec Tray capacity & clearance",()=>{
   const d1280=computeTacticalBarLayout({
     viewportWidthPx:1280,viewportHeightPx:720,uiScale:1,rootPx:16,
-    leftObstructions:{sceneControls:{left:0,top:0,right:52,bottom:400,width:52,height:400},playersActive:{left:16,top:620,right:216,bottom:700,width:200,height:80}},
-    rightObstructions:{sidebarTabs:{left:1248,top:0,right:1280,bottom:720,width:32,height:720},chatLogVisible:false}
+    leftObstructions:{sceneControls:R(0,0,52,400),playersActive:R(16,620,200,80)},
+    rightObstructions:{sidebarTabs:R(1248,0,32,720),chatLogVisible:false}
   });
   assert.equal(d1280.mode,"desktop");
   assert.equal(d1280.density,"standard");
@@ -42,46 +43,25 @@ test("desktop 1280x720, 1366x768, 1920x1080 across UI scales 0.5, 1.0, and 1.25 
 
   for(const [vw,vh,scale] of [[1366,768,1],[1366,768,1.25],[1920,1080,0.5],[1920,1080,1],[1920,1080,1.25]]) {
     const out=computeTacticalBarLayout({viewportWidthPx:vw,viewportHeightPx:vh,uiScale:scale,rootPx:16});
-    assert.equal(out.mode,"desktop",`${vw}x${vh} @ ${scale}`);
-    assert.ok(out.desktop.trayMaxHeightLocalPx>=160,`${vw}x${vh} @ ${scale}`);
-    assert.ok(out.desktop.widthLocalPx<=768+0.01);
+    assert.equal(out.mode,"desktop");assert.ok(out.desktop.trayMaxHeightLocalPx>=160);assert.ok(out.desktop.widthLocalPx<=768.01);
   }
+  const wide3=computeTacticalBarLayout({viewportWidthPx:1920,viewportHeightPx:1080,uiScale:1,rootPx:16,crewCount:3});
+  assert.equal(wide3.mode,"desktop");assert.equal(wide3.row2.visibleCrewTabs,3);assert.equal(wide3.row2.showCrewOverflow,false);
 });
 
 test("desktop obstruction shift measures #scene-controls, intersecting #scene-navigation, #players-active, expanded #players-inactive, #sidebar-content, #sidebar-tabs, visible chat log, and Drawer",()=>{
   const nonIntersecting=computeTacticalBarLayout({
     viewportWidthPx:1280,viewportHeightPx:720,uiScale:1,rootPx:16,
-    leftObstructions:{
-      sceneControls:{left:0,top:0,right:52,bottom:300,width:52,height:300},
-      sceneNavigation:{left:56,top:0,right:256,bottom:60,width:200,height:60},
-      playersActive:{left:16,top:620,right:216,bottom:700,width:200,height:80},
-      playersInactive:{left:16,top:500,right:260,bottom:620,width:244,height:120},
-      playersExpanded:false
-    },
-    rightObstructions:{
-      sidebarTabs:{left:1248,top:0,right:1280,bottom:720,width:32,height:720},
-      uiRightColumn1:{left:940,top:0,right:1240,bottom:720,width:300,height:720},
-      chatLogVisible:false
-    }
+    leftObstructions:{sceneControls:R(0,0,52,300),sceneNavigation:R(56,0,200,60),playersActive:R(16,620,200,80),playersInactive:R(16,500,244,120),playersExpanded:false},
+    rightObstructions:{sidebarTabs:R(1248,0,32,720),uiRightColumn1:R(940,0,300,720),chatLogVisible:false}
   });
   assert.equal(nonIntersecting.leftLimitPx,232);
   assert.equal(nonIntersecting.rightLimitPx,1232);
 
   const intersecting=computeTacticalBarLayout({
     viewportWidthPx:1280,viewportHeightPx:720,uiScale:1,rootPx:16,
-    leftObstructions:{
-      sceneControls:{left:0,top:0,right:52,bottom:300,width:52,height:300},
-      sceneNavigation:{left:56,top:350,right:256,bottom:560,width:200,height:210},
-      playersActive:{left:16,top:620,right:216,bottom:700,width:200,height:80},
-      playersInactive:{left:16,top:500,right:280,bottom:620,width:264,height:120},
-      playersExpanded:true
-    },
-    rightObstructions:{
-      sidebarContent:{left:948,top:0,right:1248,bottom:720,width:300,height:720},
-      sidebarTabs:{left:1248,top:0,right:1280,bottom:720,width:32,height:720},
-      uiRightColumn1:{left:900,top:0,right:1200,bottom:720,width:300,height:720},
-      chatLogVisible:true
-    }
+    leftObstructions:{sceneControls:R(0,0,52,300),sceneNavigation:R(56,350,200,210),playersActive:R(16,620,200,80),playersInactive:R(16,500,264,120),playersExpanded:true},
+    rightObstructions:{sidebarContent:R(948,0,300,720),sidebarTabs:R(1248,0,32,720),uiRightColumn1:R(900,0,300,720),chatLogVisible:true}
   });
   assert.equal(intersecting.leftLimitPx,296);
   assert.equal(intersecting.rightLimitPx,884);
@@ -92,8 +72,8 @@ test("desktop obstruction shift measures #scene-controls, intersecting #scene-na
 test("LTR uses margin-left, local RTL uses margin-right, and document-level RTL falls back to body-dock when negative or insufficient",()=>{
   const localRtl=computeTacticalBarLayout({
     viewportWidthPx:1366,viewportHeightPx:768,uiScale:1,rootPx:16,direction:"rtl",documentDirection:"ltr",
-    leftObstructions:{playersActive:{left:16,top:660,right:216,bottom:750,width:200,height:90}},
-    rightObstructions:{sidebarContent:{left:1034,top:0,right:1334,bottom:768,width:300,height:768},sidebarTabs:{left:1334,top:0,right:1366,bottom:768,width:32,height:768},chatLogVisible:false}
+    leftObstructions:{playersActive:R(16,660,200,90)},
+    rightObstructions:{sidebarContent:R(1034,0,300,768),sidebarTabs:R(1334,0,32,768),chatLogVisible:false}
   });
   assert.equal(localRtl.mode,"desktop");
   assert.equal(localRtl.desktop.marginLeftLocalPx,0);
@@ -102,15 +82,15 @@ test("LTR uses margin-left, local RTL uses margin-right, and document-level RTL 
 
   const docRtlFits=computeTacticalBarLayout({
     viewportWidthPx:1366,viewportHeightPx:768,uiScale:1,rootPx:16,direction:"rtl",documentDirection:"rtl",
-    leftObstructions:{sceneControls:{left:0,top:0,right:60,bottom:400,width:60,height:400}},
-    rightObstructions:{sidebarTabs:{left:1334,top:0,right:1366,bottom:768,width:32,height:768},chatLogVisible:false}
+    leftObstructions:{sceneControls:R(0,0,60,400)},
+    rightObstructions:{sidebarTabs:R(1334,0,32,768),chatLogVisible:false}
   });
   assert.equal(docRtlFits.mode,"desktop");
 
   const docRtlFallback=computeTacticalBarLayout({
     viewportWidthPx:1280,viewportHeightPx:720,uiScale:1,rootPx:16,direction:"rtl",documentDirection:"rtl",
-    leftObstructions:{sceneControls:{left:560,top:0,right:660,bottom:400,width:100,height:400}},
-    rightObstructions:{sidebarContent:{left:600,top:0,right:900,bottom:720,width:300,height:720},sidebarTabs:{left:900,top:0,right:932,bottom:720,width:32,height:720},chatLogVisible:false}
+    leftObstructions:{sceneControls:R(560,0,100,400)},
+    rightObstructions:{sidebarContent:R(600,0,300,720),sidebarTabs:R(900,0,32,720),chatLogVisible:false}
   });
   assert.equal(docRtlFallback.mode,"docked");
   assert.equal(docRtlFallback.fallbackReason,"rtl-narrow");
@@ -119,29 +99,21 @@ test("LTR uses margin-left, local RTL uses margin-right, and document-level RTL 
 test("Drawer-open fallback latch prevents oscillation and un-latches automatically on Drawer close after adding padding-block-end back",()=>{
   const step1=computeTacticalBarLayout({
     viewportWidthPx:1280,viewportHeightPx:720,uiScale:1.25,rootPx:16,drawerOpen:true,
-    leftObstructions:{playersActive:{left:0,top:600,right:260,bottom:720,width:260,height:120}},
-    rightObstructions:{
-      sidebarContent:{left:900,top:0,right:1240,bottom:720,width:340,height:720},
-      participantDrawer:{left:440,top:200,right:880,bottom:620,width:440,height:420},
-      chatLogVisible:false
-    }
+    leftObstructions:{playersActive:R(0,600,260,120)},
+    rightObstructions:{sidebarContent:R(900,0,340,720),participantDrawer:R(440,200,440,420),chatLogVisible:false}
   });
   assert.equal(step1.mode,"docked");
   assert.equal(step1.drawerFallbackLatched,true);
   assert.equal(step1.fallbackReason,"drawer-narrow");
 
-  // Drawer stays open (moved into [data-ba-dock-panel] so participantDrawer obstruction clears) -> stays latched!
   const step2=computeTacticalBarLayout({
     viewportWidthPx:1280,viewportHeightPx:720,uiScale:1.25,rootPx:16,drawerOpen:true,
-    interfaceRect:{left:0,top:0,right:1280,bottom:676,width:1280,height:676},
-    leftObstructions:{playersActive:{left:0,top:600,right:260,bottom:720,width:260,height:120}},
-    rightObstructions:{sidebarContent:{left:900,top:0,right:1240,bottom:720,width:340,height:720},chatLogVisible:false},
-    previousState:step1.stateSnapshot
+    interfaceRect:R(0,0,1280,676),leftObstructions:{playersActive:R(0,600,260,120)},
+    rightObstructions:{sidebarContent:R(900,0,340,720),chatLogVisible:false},previousState:step1.stateSnapshot
   });
   assert.equal(step2.mode,"docked");
   assert.equal(step2.drawerFallbackLatched,true);
 
-  // Temporary viewport fallback preserves drawerFallbackLatched while Drawer stays open.
   const step2b=computeTacticalBarLayout({
     viewportWidthPx:600,viewportHeightPx:500,uiScale:1.25,rootPx:16,drawerOpen:true,previousState:step2.stateSnapshot
   });
@@ -150,28 +122,23 @@ test("Drawer-open fallback latch prevents oscillation and un-latches automatical
   assert.equal(step2b.drawerFallbackLatched,true);
   const step2c=computeTacticalBarLayout({
     viewportWidthPx:1280,viewportHeightPx:720,uiScale:1.25,rootPx:16,drawerOpen:true,
-    interfaceRect:{left:0,top:0,right:1280,bottom:676,width:1280,height:676},
-    leftObstructions:{playersActive:{left:0,top:600,right:260,bottom:720,width:260,height:120}},
-    rightObstructions:{sidebarContent:{left:900,top:0,right:1240,bottom:720,width:340,height:720},chatLogVisible:false},
-    previousState:step2b.stateSnapshot
+    interfaceRect:R(0,0,1280,676),leftObstructions:{playersActive:R(0,600,260,120)},
+    rightObstructions:{sidebarContent:R(900,0,340,720),chatLogVisible:false},previousState:step2b.stateSnapshot
   });
   assert.equal(step2c.mode,"docked");
   assert.equal(step2c.drawerFallbackLatched,true);
 
-  // On Drawer close (even without explicit reEvaluateUnlatch): restores appliedDockPaddingPx -> compact 160.4px un-latches cleanly.
   const step3=computeTacticalBarLayout({
     viewportWidthPx:1280,viewportHeightPx:720,uiScale:1.25,rootPx:16,drawerOpen:false,
-    interfaceRect:{left:0,top:0,right:1280,bottom:720-step2c.stateSnapshot.appliedDockPaddingPx,width:1280,height:720-step2c.stateSnapshot.appliedDockPaddingPx},
-    leftObstructions:{playersActive:{left:0,top:600,right:200,bottom:720,width:200,height:120}},
-    rightObstructions:{sidebarTabs:{left:1248,top:0,right:1280,bottom:720,width:32,height:720},chatLogVisible:false},
-    previousState:step2c.stateSnapshot
+    interfaceRect:R(0,0,1280,720-step2c.stateSnapshot.appliedDockPaddingPx),
+    leftObstructions:{playersActive:R(0,600,200,120)},
+    rightObstructions:{sidebarTabs:R(1248,0,32,720),chatLogVisible:false},previousState:step2c.stateSnapshot
   });
   assert.equal(step3.mode,"desktop");
   assert.equal(step3.density,"compact");
   assert.equal(step3.drawerFallbackLatched,false);
   near(step3.desktop.trayMaxHeightLocalPx,160.4,0.1);
 
-  // Omitting interfaceRect while previousState.mode === "docked" never inflates #interface above viewport height.
   const noRect=computeTacticalBarLayout({viewportWidthPx:1280,viewportHeightPx:720,uiScale:1,rootPx:16,previousState:step2.stateSnapshot});
   assert.equal(noRect.clearance.interfaceHeightPx,720);
 });
@@ -395,6 +362,17 @@ test("Audit Watchpoint 5: minimizeCameraDock runs public hideDock API and hands 
     triggerElement:minimizeBtn3,onAfterMinimize:()=>{minimizeBtn3.isConnected=false;doc.activeElement=otherBtn;}
   });
   assert.equal(r3.focusTarget,otherBtn);
+
+  // Hidden ancestor on collapse button skips it and falls through to visible heading.
+  const hiddenCol={isConnected:true,hidden:false,disabled:false,closest:s=>s==="[hidden]"?{}:null,focus(){}};
+  const visHead={isConnected:true,hidden:false,tabIndex:-1,hasAttribute:()=>false,setAttribute:()=>{},focus(){doc.activeElement=this;}};
+  const minBtn4={isConnected:true,hidden:false,disabled:false,contains:el=>el===minBtn4};
+  doc.activeElement=minBtn4;
+  const r4=await minimizeCameraDock({
+    gameRef,uiRef,doc,panelElement:{querySelector:sel=>sel.includes("collapsePanel")?hiddenCol:sel.includes("data-ba-panel-heading")?visHead:null},
+    triggerElement:minBtn4,onAfterMinimize:()=>{minBtn4.isConnected=false;doc.activeElement=doc.body;}
+  });
+  assert.equal(r4.focusTarget,visHead);
 });
 
 test("handleDockedFocusCollapse collapses on obscured core controls at every docked viewport and never while focus stays inside BA",()=>{
