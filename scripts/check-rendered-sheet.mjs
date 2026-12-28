@@ -22,7 +22,7 @@ import {dirname,join,resolve} from "node:path";
 import {launch} from "./rendered-sheet/cdp.mjs";
 import {FIXTURES} from "./rendered-sheet/fixtures.mjs";
 import {WINDOWS} from "./rendered-sheet/window-fixtures.mjs";
-import {sheetPages} from "./rendered-sheet/page.mjs";
+import {TEXT_SPACING_PROBE,sheetPages} from "./rendered-sheet/page.mjs";
 import {evaluateRun,summarize,walkStops} from "./rendered-sheet/verdicts.mjs";
 
 const argument=name=>{const index=process.argv.indexOf(`--${name}`);return index<0?null:process.argv[index+1];};
@@ -41,39 +41,6 @@ const VIEWS={
   "1280 × 720 with WCAG 1.4.12 text spacing":{width:1280,height:720,scale:1,textSpacing:true},
   "320 × 480 with WCAG 1.4.12 text spacing":{width:320,height:480,scale:1,textSpacing:true}
 };
-const TEXT_SPACING_PROBE=`(()=>{
-  const root=document.querySelector("[data-audit-root]")??document.querySelector(".record-body")??document.querySelector(".application");
-  const app=document.querySelector(".application");
-  const active=Boolean(document.querySelector("style[data-text-spacing]"));
-  const shown=el=>{const s=getComputedStyle(el),b=el.getBoundingClientRect();return b.width>0&&b.height>0&&s.visibility==="visible"&&s.display!=="none";};
-  const ownText=el=>[...el.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());
-  const label=el=>el.tagName.toLowerCase()+(el.className&&typeof el.className==="string"?"."+el.className.trim().split(/\\s+/).join("."):"");
-  const lineHeight=[],letterSpacing=[],wordSpacing=[],paragraphSpacing=[],verticalClipped=[];
-  let checked=0,paragraphs=0;
-  for(const el of root?[root,...root.querySelectorAll("*")]:[]) {
-    if(!shown(el)||el.closest(".ba-sr-only")||["INPUT","SELECT","TEXTAREA","OPTION"].includes(el.tagName))continue;
-    const s=getComputedStyle(el),fs=parseFloat(s.fontSize);
-    if(!(fs>0))continue;
-    if(ownText(el)) {
-      checked++;
-      const lh=parseFloat(s.lineHeight),ls=parseFloat(s.letterSpacing)||0,ws=parseFloat(s.wordSpacing)||0;
-      if(Number.isFinite(lh)&&lh/fs<1.5-0.02)lineHeight.push({element:label(el),ratio:Math.round((lh/fs)*100)/100});
-      if(ls/fs<0.12-0.005)letterSpacing.push({element:label(el),em:Math.round((ls/fs)*1000)/1000});
-      if(ws/fs<0.16-0.005)wordSpacing.push({element:label(el),em:Math.round((ws/fs)*1000)/1000});
-    }
-    if(el.tagName==="P"&&el.textContent.trim()) {
-      paragraphs++;
-      const mb=parseFloat(s.marginBottom)||0;
-      if(mb/fs<2-0.02)paragraphSpacing.push({element:label(el),em:Math.round((mb/fs)*100)/100});
-    }
-  }
-  for(const el of app?[app,...app.querySelectorAll("*")]:[]) {
-    if(!shown(el)||el.closest(".ba-sr-only")||["INPUT","SELECT","TEXTAREA","OPTION"].includes(el.tagName))continue;
-    const s=getComputedStyle(el);
-    if(["hidden","clip"].includes(s.overflowY)&&el.scrollHeight>el.clientHeight+1)verticalClipped.push({element:label(el),scroll:el.scrollHeight,client:el.clientHeight});
-  }
-  return {active,checked,paragraphs,lineHeight,letterSpacing,wordSpacing,paragraphSpacing,verticalClipped};
-})()`;
 
 const browser=await launch();
 const runs=[];

@@ -62,7 +62,7 @@ function forcedRun({forced,samples,checkboxes}) {
 function textSpacingFailures(spacing) {
   if(!spacing||!spacing.active)return {failures:["WCAG 1.4.12 text-spacing overrides were not active in the page"],measurements:1};
   const failures=[];
-  for(const item of spacing.lineHeight??[])failures.push(`${item.element}: line-height is ${item.ratio}, below ${NEED.lineHeight}`);
+  for(const item of spacing.lineHeight??[])failures.push(typeof item.ratio==="number"?`${item.element}: line-height is ${item.ratio}, below ${NEED.lineHeight}`:`${item.element}: line-height is ${item.ratio} (unverified, expected at least ${NEED.lineHeight})`);
   for(const item of spacing.letterSpacing??[])failures.push(`${item.element}: letter-spacing is ${item.em}em, below ${NEED.letterSpacingEm}em`);
   for(const item of spacing.wordSpacing??[])failures.push(`${item.element}: word-spacing is ${item.em}em, below ${NEED.wordSpacingEm}em`);
   for(const item of spacing.paragraphSpacing??[])failures.push(`${item.element}: paragraph spacing is ${item.em}em, below ${NEED.paragraphSpacingEm}em`);

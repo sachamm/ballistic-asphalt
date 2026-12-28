@@ -15,6 +15,10 @@ function findMustacheEnd(source, start) {
     const close = source.indexOf("--}}", start + 5);
     return close < 0 ? source.length - 1 : close + 3;
   }
+  if (source.startsWith("{{!", start)) {
+    const close = source.indexOf("}}", start + 3);
+    return close < 0 ? source.length - 1 : close + 1;
+  }
   const triple = source.startsWith("{{{", start);
   const closeToken = triple ? "}}}" : "}}";
   let quote = "";

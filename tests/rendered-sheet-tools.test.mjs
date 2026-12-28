@@ -4,14 +4,16 @@
 // browser run itself is a local check (scripts/check-rendered-sheet.mjs).
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync,readdirSync} from "node:fs";
+import {mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 import {parseColor,composite,luminance,contrast,ratioOf,partnerRange,grayAt,hex} from "../scripts/rendered-sheet/color.mjs";
 import {evaluateRun,summarize,walkStops,NEED} from "../scripts/rendered-sheet/verdicts.mjs";
 import {findBrowser,keyEventBase,launch} from "../scripts/rendered-sheet/cdp.mjs";
 import {FIXTURES} from "../scripts/rendered-sheet/fixtures.mjs";
 import {WINDOWS} from "../scripts/rendered-sheet/window-fixtures.mjs";
 import {PSEUDO_EXPANSION,pseudoLocalize,pseudoLocalizeWord} from "../scripts/rendered-sheet/pseudo-locale.mjs";
-import {HOSTS,TEXT_SPACING_CSS,assembleParts,buildPageHtml,formatLocalized} from "../scripts/rendered-sheet/page.mjs";
+import {HOSTS,TEXT_SPACING_CSS,TEXT_SPACING_PROBE,assembleParts,buildPageHtml,formatLocalized,sheetPages} from "../scripts/rendered-sheet/page.mjs";
 
 const walkHbs=(directory,prefix="")=>readdirSync(directory,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?walkHbs(new URL(`${entry.name}/`,directory),`${prefix}${entry.name}/`):entry.name.endsWith(".hbs")?[`${prefix}${entry.name}`]:[]);
 
@@ -367,9 +369,9 @@ test("pseudo-locale expands words by +40% while preserving placeholders, entitie
   const rawOut=pseudoLocalize(withRaw);
   assert.ok(rawOut.startsWith("<style>.a > .b { color: red; }</style><script>const x = 1 > 0;</script><p>"));
   assert.ok(rawOut.includes(" < 20 "),"literal < in plain text is preserved");
-  const hbs="{{!-- keep comment --}}<h2>{{#if ok}}Hello {{name}}{{/if}}</h2>";
+  const hbs="{{!-- keep comment --}}{{! don't break apostrophe }}<h2>{{#if ok}}Hello {{name}}{{/if}}</h2>";
   const hbsOut=pseudoLocalize(hbs);
-  assert.ok(hbsOut.startsWith("{{!-- keep comment --}}<h2>{{#if ok}}")&&hbsOut.endsWith(" {{name}}{{/if}}</h2>"),"Handlebars expressions and comments stay intact");
+  assert.ok(hbsOut.startsWith("{{!-- keep comment --}}{{! don't break apostrophe }}<h2>{{#if ok}}")&&hbsOut.endsWith(" {{name}}{{/if}}</h2>"),"Handlebars expressions and comments stay intact");
   assert.notEqual(hbsOut,hbs,"template literal text between Handlebars expressions is expanded");
 });
 
@@ -387,12 +389,17 @@ test("localize helper resolves nested keys and interpolates Foundry-style {place
 
 test("multi-part assembly uses non-data-host part roots and :where() stand-in rules, with optional text spacing and pseudo-locale",()=>{
   const assembled=assembleParts(
-    [{id:"header",html:'<header class="ba-part-head" data-x="1>0">Title {n}</header>'},{id:"body",html:"<p>One</p><p>Two</p>"}],
+    [
+      {id:"header",classes:"ba-extra",html:'<header data-class="keep" class="ba-part-head" data-x="1>0">Title {n}</header>'},
+      {id:"body",html:"<p>One</p><p>Two</p>"},
+      {id:"siblings",html:"<header>A</header><!-- next --><section>B</section><!-- end -->"}
+    ],
     part=>part.html
   );
   assert.match(assembled,/^<div class="ba-parts" data-audit-root>/);
-  assert.ok(assembled.includes('<header class="ba-part-head" data-x="1>0" data-application-part="header">'));
+  assert.ok(assembled.includes('<header data-class="keep" class="ba-part-head ba-extra" data-x="1>0" data-application-part="header">'));
   assert.ok(assembled.includes('<div data-application-part="body"><p>One</p><p>Two</p></div>'));
+  assert.ok(assembled.includes('<div data-application-part="siblings"><header>A</header><!-- next --><section>B</section><!-- end --></div>'),"comment-separated siblings with a trailing comment are preserved intact");
   assert.doesNotMatch(assembled,/data-host/,"part roots are not marked data-host");
   const html=buildPageHtml(assembled,{theme:"dark",textSpacing:true,pseudoLocale:true},{classes:"ballistic-asphalt",form:false,title:"Multi part"},".ba-part-head{background:#202936;}");
   assert.ok(html.includes(":where(.application [data-application-part])"),"stand-in part surface uses :where()");
@@ -407,18 +414,52 @@ test("WCAG 1.4.12 text-spacing verdicts enforce minimums and vertical clipping",
   assert.deepEqual(failuresOf({check:"text-spacing",textSpacing:{...cleanSpacing,active:false}}),["WCAG 1.4.12 text-spacing overrides were not active in the page"]);
   const bad=failuresOf({check:"layout",layout:layout(),textSpacing:{
     active:true,checked:4,paragraphs:1,
-    lineHeight:[{element:"p",ratio:1.2}],
+    lineHeight:[{element:"p",ratio:1.2},{element:"p.desc",ratio:"normal"}],
     letterSpacing:[{element:"p",em:0.05}],
     wordSpacing:[{element:"p",em:0.08}],
     paragraphSpacing:[{element:"p",em:1}],
     verticalClipped:[{element:"div.box",scroll:48,client:24}]
   }});
-  assert.equal(bad.length,5);
+  assert.equal(bad.length,6);
   assert.match(bad[0],/line-height is 1\.2, below 1\.5/);
-  assert.match(bad[1],/letter-spacing is 0\.05em, below 0\.12em/);
-  assert.match(bad[2],/word-spacing is 0\.08em, below 0\.16em/);
-  assert.match(bad[3],/paragraph spacing is 1em, below 2em/);
-  assert.match(bad[4],/clipped vertically under text spacing \(48px in 24px\)/);
+  assert.match(bad[1],/line-height is normal \(unverified, expected at least 1\.5\)/);
+  assert.match(bad[2],/letter-spacing is 0\.05em, below 0\.12em/);
+  assert.match(bad[3],/word-spacing is 0\.08em, below 0\.16em/);
+  assert.match(bad[4],/paragraph spacing is 1em, below 2em/);
+  assert.match(bad[5],/clipped vertically under text spacing \(48px in 24px\)/);
+});
+
+test("sheetPages isolates Handlebars localize helper state across renderer instances",()=>{
+  const dir=mkdtempSync(join(tmpdir(),"ba-hbs-iso-"));
+  try{
+    const modDir=join(dir,"node_modules","handlebars");
+    mkdirSync(modDir,{recursive:true});
+    writeFileSync(join(dir,"package.json"),'{"name":"hbs-stub"}');
+    writeFileSync(join(modDir,"package.json"),'{"name":"handlebars","main":"index.js"}');
+    writeFileSync(join(modDir,"index.js"),`
+      function makeEnv(){
+        const helpers=Object.create(null);
+        return {
+          registerHelper(name,fn){helpers[name]=fn;},
+          compile(src){
+            return ()=>src.replace(/\\{\\{localize\\s+"([^"]+)"\\}\\}/g,(_,key)=>helpers.localize(key,{hash:{}}));
+          }
+        };
+      }
+      const shared=makeEnv();
+      shared.create=makeEnv;
+      module.exports=shared;
+    `);
+    const pseudoRenderer=sheetPages(dir,{pseudoLocale:true});
+    const plainRenderer=sheetPages(dir,{pseudoLocale:false});
+    const spec={classes:"ballistic-asphalt",form:false,title:"Test",template:"record-sheet.hbs",context:()=>({})};
+    const pseudoHtml=pseudoRenderer.renderFixture(spec);
+    const plainHtml=plainRenderer.renderFixture(spec);
+    const pseudoHtmlAgain=pseudoRenderer.renderFixture(spec);
+    assert.ok(plainHtml.includes("<span>Name</span>"),"plain renderer resolves localized label without expansion");
+    assert.ok(pseudoHtml.includes(`<span>${pseudoLocalize("Name")}</span>`),"pseudo-locale renderer expands localized label");
+    assert.equal(pseudoHtmlAgain,pseudoHtml,"second renderer does not overwrite first renderer's pseudo-locale localize helper");
+  }finally{rmSync(dir,{recursive:true,force:true});}
 });
 
 test("multi-part :where() stand-ins let real stylesheet backgrounds win and WCAG 1.4.12 overrides apply in headless Chrome",{skip:!findBrowser()},async()=>{
@@ -460,5 +501,16 @@ test("multi-part :where() stand-ins let real stylesheet backgrounds win and WCAG
     assert.ok(measured.letterSpacingEm>=0.12-0.005,`letter-spacing ${measured.letterSpacingEm}em >= 0.12em`);
     assert.ok(measured.wordSpacingEm>=0.16-0.005,`word-spacing ${measured.wordSpacingEm}em >= 0.16em`);
     assert.ok(measured.paragraphSpacingEm>=2-0.02,`paragraph spacing ${measured.paragraphSpacingEm}em >= 2em`);
+    // Competing higher-specificity `!important` rule yielding computed line-height "normal" must fail the WCAG 1.4.12 probe.
+    const blockedHtml=buildPageHtml(
+      '<div data-audit-root><p class="ba-blocked-lh">Competing normal line height</p></div>',
+      {theme:"dark",textSpacing:true},
+      {classes:"ballistic-asphalt",form:false,width:560},
+      ".ba-blocked-lh{line-height:normal!important;}"
+    );
+    await browser.load(blockedHtml);
+    const probe=await browser.evaluate(TEXT_SPACING_PROBE);
+    const blockedFailures=failuresOf({check:"text-spacing",textSpacing:probe});
+    assert.ok(blockedFailures.some(msg=>msg.includes("ba-blocked-lh")&&msg.includes("normal")),`expected unverified normal line-height failure, got: ${blockedFailures.join("; ")}`);
   }finally{await browser.close();}
 });

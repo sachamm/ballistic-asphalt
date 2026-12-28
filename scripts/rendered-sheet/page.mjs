@@ -23,6 +23,44 @@ export const HOSTS={
 // 0.16em word spacing, and 2em spacing following paragraphs.
 export const TEXT_SPACING_CSS="*{line-height:1.5!important;letter-spacing:0.12em!important;word-spacing:0.16em!important;}p{margin-bottom:2em!important;}";
 
+// In-page probe run under WCAG 1.4.12 views to verify spacing overrides took
+// effect (including flagging nonnumeric computed line heights like "normal")
+// and did not cause vertical clipping.
+export const TEXT_SPACING_PROBE=`(()=>{
+  const root=document.querySelector("[data-audit-root]")??document.querySelector(".record-body")??document.querySelector(".application");
+  const app=document.querySelector(".application");
+  const active=Boolean(document.querySelector("style[data-text-spacing]"));
+  const shown=el=>{const s=getComputedStyle(el),b=el.getBoundingClientRect();return b.width>0&&b.height>0&&s.visibility==="visible"&&s.display!=="none";};
+  const ownText=el=>[...el.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());
+  const label=el=>el.tagName.toLowerCase()+(el.className&&typeof el.className==="string"?"."+el.className.trim().split(/\\s+/).join("."):"");
+  const lineHeight=[],letterSpacing=[],wordSpacing=[],paragraphSpacing=[],verticalClipped=[];
+  let checked=0,paragraphs=0;
+  for(const el of root?[root,...root.querySelectorAll("*")]:[]) {
+    if(!shown(el)||el.closest(".ba-sr-only")||["INPUT","SELECT","TEXTAREA","OPTION"].includes(el.tagName))continue;
+    const s=getComputedStyle(el),fs=parseFloat(s.fontSize);
+    if(!(fs>0))continue;
+    if(ownText(el)) {
+      checked++;
+      const lh=parseFloat(s.lineHeight),ls=parseFloat(s.letterSpacing)||0,ws=parseFloat(s.wordSpacing)||0;
+      if(!Number.isFinite(lh))lineHeight.push({element:label(el),ratio:s.lineHeight});
+      else if(lh/fs<1.5-0.02)lineHeight.push({element:label(el),ratio:Math.round((lh/fs)*100)/100});
+      if(ls/fs<0.12-0.005)letterSpacing.push({element:label(el),em:Math.round((ls/fs)*1000)/1000});
+      if(ws/fs<0.16-0.005)wordSpacing.push({element:label(el),em:Math.round((ws/fs)*1000)/1000});
+    }
+    if(el.tagName==="P"&&el.textContent.trim()) {
+      paragraphs++;
+      const mb=parseFloat(s.marginBottom)||0;
+      if(mb/fs<2-0.02)paragraphSpacing.push({element:label(el),em:Math.round((mb/fs)*100)/100});
+    }
+  }
+  for(const el of app?[app,...app.querySelectorAll("*")]:[]) {
+    if(!shown(el)||el.closest(".ba-sr-only")||["INPUT","SELECT","TEXTAREA","OPTION"].includes(el.tagName))continue;
+    const s=getComputedStyle(el);
+    if(["hidden","clip"].includes(s.overflowY)&&el.scrollHeight>el.clientHeight+1)verticalClipped.push({element:label(el),scroll:el.scrollHeight,client:el.clientHeight});
+  }
+  return {active,checked,paragraphs,lineHeight,letterSpacing,wordSpacing,paragraphSpacing,verticalClipped};
+})()`;
+
 const VOID_TAGS=new Set(["area","base","br","col","embed","hr","img","input","link","meta","param","source","track","wbr"]);
 
 function escapeAttr(value) {
@@ -40,33 +78,49 @@ function findTagEnd(source,start) {
   return -1;
 }
 
-// Checks whether trimmed HTML (ignoring leading/trailing comments) is one
-// balanced root element so Foundry's data-application-part can live on it
+function skipTrivia(source,start) {
+  let i=start;
+  while(i<source.length) {
+    while(i<source.length&&/\s/.test(source[i]))i++;
+    if(source.startsWith("<!--",i)) {
+      const end=source.indexOf("-->",i+4);
+      if(end<0)return -1;
+      i=end+3;
+      continue;
+    }
+    break;
+  }
+  return i;
+}
+
+// Checks whether HTML (ignoring leading/trailing whitespace and comments) is
+// one balanced root element so Foundry's data-application-part can live on it
 // directly instead of an extra wrapper element.
 function singleRootBounds(html) {
-  const source=html.trim().replace(/^(?:<!--[\s\S]*?-->\s*)+/,"").replace(/(?:\s*<!--[\s\S]*?-->)+$/,"");
-  if(!source.startsWith("<")||source.startsWith("</")||source.startsWith("<!"))return null;
-  const openEnd=findTagEnd(source,0);
+  const openStart=skipTrivia(html,0);
+  if(openStart<0||openStart>=html.length||html[openStart]!=="<"||html.startsWith("</",openStart)||html.startsWith("<!",openStart))return null;
+  const openEnd=findTagEnd(html,openStart);
   if(openEnd<0)return null;
-  const openTag=source.slice(0,openEnd+1);
+  const openTag=html.slice(openStart,openEnd+1);
   const nameMatch=/^<([A-Za-z][A-Za-z0-9-]*)(?=[\s/>])/.exec(openTag);
   if(!nameMatch)return null;
   const rootName=nameMatch[1].toLowerCase();
-  if(/\/\s*>$/.test(openTag)||VOID_TAGS.has(rootName))return openEnd===source.length-1?{source,openEnd,selfClosing:/\/\s*>$/.test(openTag)}:null;
+  const selfClosing=/\/\s*>$/.test(openTag);
+  if(selfClosing||VOID_TAGS.has(rootName))return skipTrivia(html,openEnd+1)===html.length?{openStart,openEnd,selfClosing}:null;
   let depth=1,i=openEnd+1;
-  while(i<source.length) {
-    if(source.startsWith("<!--",i)){const end=source.indexOf("-->",i+4);if(end<0)return null;i=end+3;continue;}
-    if(source[i]==="<"&&/^<\/?[A-Za-z]/.test(source.slice(i,i+3))) {
-      const end=findTagEnd(source,i);
+  while(i<html.length) {
+    if(html.startsWith("<!--",i)){const end=html.indexOf("-->",i+4);if(end<0)return null;i=end+3;continue;}
+    if(html[i]==="<"&&/^<\/?[A-Za-z]/.test(html.slice(i,i+3))) {
+      const end=findTagEnd(html,i);
       if(end<0)return null;
-      const tag=source.slice(i,end+1);
+      const tag=html.slice(i,end+1);
       const closing=tag.startsWith("</");
       const m=/^<\/?([A-Za-z][A-Za-z0-9-]*)(?=[\s/>])/.exec(tag);
       const name=m?.[1]?.toLowerCase();
       if(name===rootName) {
         if(closing)depth--;
         else if(!/\/\s*>$/.test(tag)&&!VOID_TAGS.has(name))depth++;
-        if(depth===0)return end===source.length-1?{source,openEnd,selfClosing:false}:null;
+        if(depth===0)return skipTrivia(html,end+1)===html.length?{openStart,openEnd,selfClosing:false}:null;
       }
       i=end+1;continue;
     }
@@ -79,23 +133,24 @@ function annotatePartRoot(markup,partId,classes="") {
   const bounds=singleRootBounds(markup);
   const attr=`data-application-part="${escapeAttr(partId)}"`;
   if(!bounds)return `<div ${attr}${classes?` class="${escapeAttr(classes)}"`:""}>${markup}</div>`;
-  let open=bounds.source.slice(0,bounds.openEnd+1);
-  const rest=bounds.source.slice(bounds.openEnd+1);
+  const before=markup.slice(0,bounds.openStart);
+  let open=markup.slice(bounds.openStart,bounds.openEnd+1);
+  const rest=markup.slice(bounds.openEnd+1);
   if(classes) {
-    const classAttr=/\bclass=(?:"([^"]*)"|'([^']*)')/i.exec(open);
+    const classAttr=/(\s)class=(?:"([^"]*)"|'([^']*)')/i.exec(open);
     if(classAttr) {
-      const existing=classAttr[1]??classAttr[2]??"";
-      open=open.slice(0,classAttr.index)+`class="${escapeAttr(`${existing} ${classes}`.trim())}"`+open.slice(classAttr.index+classAttr[0].length);
+      const existing=classAttr[2]??classAttr[3]??"";
+      open=open.slice(0,classAttr.index)+`${classAttr[1]}class="${escapeAttr(`${existing} ${classes}`.trim())}"`+open.slice(classAttr.index+classAttr[0].length);
     } else {
       const insertAt=bounds.selfClosing?open.lastIndexOf("/"):open.length-1;
       open=open.slice(0,insertAt)+` class="${escapeAttr(classes)}"`+open.slice(insertAt);
     }
   }
-  if(!/\bdata-application-part\s*=/i.test(open)) {
+  if(!/\sdata-application-part\s*=/i.test(open)) {
     const insertAt=bounds.selfClosing?open.lastIndexOf("/"):open.length-1;
     open=open.slice(0,insertAt)+` ${attr}`+open.slice(insertAt);
   }
-  return open+rest;
+  return before+open+rest;
 }
 
 /** Resolve a localization key in `strings` and interpolate Foundry-style `{placeholder}` values from `hash`. */
@@ -146,7 +201,8 @@ export function buildPageHtml(body,{theme="dark",rootFont="",textSpacing=false,p
 }
 
 export function sheetPages(handlebarsDir,{pseudoLocale:defaultPseudoLocale=false}={}) {
-  const Handlebars=createRequire(pathToFileURL(join(resolve(handlebarsDir),"package.json")))("handlebars");
+  const baseHandlebars=createRequire(pathToFileURL(join(resolve(handlebarsDir),"package.json")))("handlebars");
+  const Handlebars=typeof baseHandlebars.create==="function"?baseHandlebars.create():baseHandlebars;
   const strings=JSON.parse(readFileSync(join(root,"lang/en.json"),"utf8"));
   let activePseudo=false;
   Handlebars.registerHelper("localize",(key,options)=>formatLocalized(strings,key,options?.hash,{pseudoLocale:activePseudo}));
