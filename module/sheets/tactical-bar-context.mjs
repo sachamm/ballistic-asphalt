@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Read-only Foundry adapter. Resolve documents afresh on every render and dispatch.
 // No placeables, Documents, or world collections cross the VM boundary.
-import {encounter, boundaryCollisionPreview, tokenPose, vehicleWaterNames} from "../services/gameplay.mjs";
+import {encounter, boundaryCollisionPreview, collisionPreview, tokenPose, vehicleWaterNames} from "../services/gameplay.mjs";
 import {phaseDebrisStatus} from "../services/debris-production.mjs";
 import {analyzeParticipantConflicts, buildRepairRosterPreview} from "../services/occupancy-reconciliation.mjs";
 import {guidanceOperator} from "../services/remote-guidance.mjs";
 import {footAllowance, footSpeed, runningLimit} from "../services/pedestrians.mjs";
 import {carriedByActor} from "../services/rigs.mjs";
 import {towingActorOf} from "../services/trailers.mjs";
+import {worldPublications} from "../services/publications.mjs";
 import {projectPhaseObligations} from "../rules/movement-obligations.mjs";
 import {controllerId} from "../rules/substitute-driver.mjs";
 import {originalConstruction, installedPlantType} from "../rules/construction.mjs";
@@ -16,6 +17,7 @@ import {builtTires} from "../rules/tire-change.mjs";
 import {builtArmor, installedArmorView} from "../rules/record-locks.mjs";
 import {validateRulesContext} from "../rules/profiles.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {OVERSPEED_SOURCE} from "../rules/plant-overspeed.mjs";
 import {vehicleJumpImpact, besideDoor} from "../rules/boarding.mjs";
 import {conscious} from "../rules/personal-effects.mjs";
 import {resting} from "../rules/pedestrians.mjs";
@@ -27,7 +29,7 @@ import {pushesAgainst} from "../rules/vehicle-impact.mjs";
 import {validateBoundaryDecision} from "../rules/boundary-collision.mjs";
 import {arcFacing, counterCorners, overlaps} from "../rules/geometry.mjs";
 import {counterDimensions, vehicleArc} from "../rules/vehicles.mjs";
-import {counterLayout, isLongBody, longCounterOffset, longDefaultPlace, mountLayout} from "../rules/armor-locations.mjs";
+import {contactPlaces, counterLayout, isLongBody, isTruckBody, placeLabel, longCounterOffset, longDefaultPlace, mountLayout} from "../rules/armor-locations.mjs";
 import {counterParts, firingPoint, lineLength} from "../rules/line-of-fire.mjs";
 import {turretBlockedEnd} from "../rules/turrets.mjs";
 import {ammunitionSupply} from "../rules/ammunition.mjs";
@@ -35,6 +37,7 @@ import {DROPPED_KINDS} from "../rules/equipment.mjs";
 import {vehicleWeaponFireBlocker} from "../rules/weapon-readiness.mjs";
 import {participantLabel, sceneTokenCandidates} from "./scene-targets.mjs";
 import {filterVisibleRegions} from "./preview-core.mjs";
+import {oppositeDirections, rammerTicked} from "./tactical-bar-inputs.mjs";
 import {projectOccupantsAndOperator} from "./tactical-bar-state.mjs";
 
 const list=value=>value?.contents??(value instanceof Map?[...value.values()]:Array.from(value??[]));
@@ -228,7 +231,35 @@ function weaponRows(actor,items,state,source,target,ground=false) {
   return weapons;
 }
 
-function collisionInput({source,target,map,user,users,state,ui,services}) {
+/** The places a contact on this vehicle may be given by name. */
+function placesOn(actor) {
+  const {body,bed}=actor.system.design??{};
+  return contactPlaces(isTruckBody(body)?counterLayout(body,1,1,bed):isLongBody(body)).map(value=>{
+    const label=placeLabel(value,body);return [value,label[0].toUpperCase()+label.slice(1)];});
+}
+
+/** The GM's outcome of resolving this contact as it is now set up, before any dice. */
+function collisionPlan({source,collision,ui,services}) {
+  const {scope}=ui.overrideLedger??{};
+  const chosen=field=>scope?.command==="collision"&&scope.tokenUuid===collision.tokenAUuid&&scope.targetUuid===collision.tokenBUuid?
+    ui.overrideLedger.getOverride(field)?.usedValue:undefined;
+  const pair={...collision,contactKey:collision.contact};
+  // Counters can change while the bar is being drawn; the rest of it must still appear.
+  try{return services.collisionPreview(source.actor,{tokenUuid:collision.tokenAUuid,targetUuid:collision.tokenBUuid,
+    type:collision.boundaryDecision?.selectedType??chosen("type")??"auto",sideA:chosen("sideA")??"auto",sideB:chosen("sideB")??"auto",
+    opposite:oppositeDirections(chosen("direction")),rammerConfirmed:rammerTicked(ui,pair)});}
+  catch(error){return {ready:false,text:`The collision could not be previewed: ${error?.message??error}`};}
+}
+
+function collisionInput(args) {
+  const {source,map,user,ui,services}=args,result=contactInput(args),{collision}=result;
+  // A border contact is the defender's to classify first, and counters apart have nothing to resolve.
+  if(!user.isGM||!collision||collision.touching===false||collision.stage==="boundary")return result;
+  return {...result,collision:{...collision,places:{A:placesOn(source.actor),...(map.target.actor.type==="vehicle"?{B:placesOn(map.target.actor)}:{})},
+    plan:collisionPlan({source,collision,ui,services})}};
+}
+
+function contactInput({source,target,map,user,users,state,ui,services}) {
   if(source?.actor.type!=="vehicle")return {};
   let contacts;
   try{contacts=readContacts(state.collisionContacts);}
@@ -318,7 +349,7 @@ function jumpInput(person,vehicle,source,user,state,map,ui) {
  */
 export function createTacticalBarInput(deps={}) {
   const services={footSpeed,footAllowance,runningLimit,towingActorOf,carriedByActor,guidanceOperator,
-    boundaryCollisionPreview,phaseDebrisStatus,vehicleWaterNames,...deps};
+    boundaryCollisionPreview,collisionPreview,phaseDebrisStatus,vehicleWaterNames,worldPublications,...deps};
   return async function getInput({ui={},app}={}) {
     const game=deps.getGame?deps.getGame():deps.game??globalThis.game;
     const canvas=deps.getCanvas?deps.getCanvas():Object.hasOwn(deps,"canvas")?deps.canvas:globalThis.canvas;
@@ -401,6 +432,7 @@ export function createTacticalBarInput(deps={}) {
       // The visible participants a split salvo may add as targets.
       targets:sceneTokenCandidates(map.snapshot).filter(row=>row.value!==source?.document.uuid&&
         roster.has(map.tokens.find(t=>t.document.uuid===row.value)?.actor.uuid)).map(row=>({uuid:row.value,name:row.label})),
+      canPushPlant:vehicle&&services.worldPublications().has(OVERSPEED_SOURCE.publication),
       waterNames,moveDraft:{...ui.moveDraft,waterNames},viewerIsGM:Boolean(user.isGM),
       activeTokenUuid:actingToken?.uuid,activeActorUuid:actor?.uuid,targetedTokenUuid:targetSnapshot?.uuid,
       targetedActorUuid:targetSnapshot?.actorUuid,...recovery(state,user,roster,actors,services),

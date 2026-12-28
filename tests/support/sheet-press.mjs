@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Presses a vehicle sheet's button the way the live game does: the sheet's own handler as the vehicle's owner, its
-// request card, the createChatMessage hook and the GM's resolver. Import it after the gameplay fixture is reset.
-import {registerGameplay} from "../../module/services/gameplay.mjs";
+// Sends a vehicle owner's action the way the live game does: the sheet's own handler, or the Tactical Bar's request for
+// speed, movement and crashes, then its request card, the createChatMessage hook and the GM's resolver. Import it after the gameplay fixture is reset.
+import {registerGameplay,requestAction,encounter,phaseKey} from "../../module/services/gameplay.mjs";
+import {movementInputPayload} from "../../module/sheets/movement-inputs.mjs";
 import {resetGameplay,scene,hooks,owner,saveAsFoundry,expandKeys} from "./gameplay-fixture.mjs";
 
 class BaseSheet {
@@ -12,7 +13,10 @@ resetGameplay();
 foundry.applications={api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:BaseSheet,ItemSheetV2:BaseSheet}};
 const {BallisticActorSheet}=await import("../../module/sheets/record-sheet.mjs");
 
-// The owner presses a button on the sheet. Only what a browser supplies is
+// What the bar sends for the actions the sheet no longer has.
+const BAR={speed:values=>({speed:values.speed}),move:({maneuver,...values})=>movementInputPayload(maneuver,values),crash:()=>({})};
+
+// The owner presses a button on the sheet or the bar. Only what a browser supplies is
 // stubbed: input values, the submitted form and the canvas selection.
 export async function press(car,button,values={},{target=null,event=null,element=null}={}) {
   registerGameplay();
@@ -38,7 +42,8 @@ export async function press(car,button,values={},{target=null,event=null,element
   game.user=Object.assign(Object.create(owner),{targets:chosen});
   const errors=[],report=globalThis.ui;globalThis.ui={notifications:{error:message=>errors.push(message),warn(){},info(){}}};
   try{
-    await BallisticActorSheet.DEFAULT_OPTIONS.actions[button].call(sheet,event,element);
+    if(BAR[button])await requestAction(button,car.uuid,{...BAR[button](values),tokenUuid:counter.uuid,phase:phaseKey(encounter())});
+    else await BallisticActorSheet.DEFAULT_OPTIONS.actions[button].call(sheet,event,element);
     if(!cards.length)throw new Error(`${button} sent no request: ${sheet._lastActionRequest?.error??errors.join("; ")}`);
     await settled;
   }finally{game.user=gm;globalThis.ui=report;}

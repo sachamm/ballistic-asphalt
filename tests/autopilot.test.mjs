@@ -7,7 +7,7 @@ import {PRESETS} from "../module/data/equipment.mjs";
 import {autopilotRefusal,pilotPenalty,routeProgram} from "../module/rules/autopilot.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
-import {movementAvailabilityContext} from "../module/sheets/movement-availability.mjs";
+import {vehicleManeuverBlocker,vehicleSpeedBlocker} from "../module/rules/movement-readiness.mjs";
 import {controllerId} from "../module/rules/substitute-driver.mjs";
 import {refreshHandlingEquipment} from "../module/services/equipment.mjs";
 
@@ -82,9 +82,9 @@ test("a driverless car steers and changes speed under computer control until the
   await command("start");
   assert.equal(car.system.handlingClass,base-2);
   assert.equal(car.system.turnState.reflexCheck.status,"not-rolled");
-  const help=()=>movementAvailabilityContext({vehicle:car.system,items:car.items.contents,vehicleUuid:car.uuid,state:encounter()});
-  assert.equal(help().speedUnavailable,"");
-  assert.equal(help().maneuverUnavailable,"");
+  const reason=blocker=>blocker({vehicle:car.system,items:car.items.contents,vehicleUuid:car.uuid,state:encounter()})?.reason??"";
+  assert.equal(reason(vehicleSpeedBlocker),"");
+  assert.equal(reason(vehicleManeuverBlocker),"");
   await assert.rejects(configure(car),/between encounters/);
   await assert.rejects(command("speed",car,{speed:60}),/programmed/);
   await command("speed",car,{speed:50});
@@ -93,7 +93,7 @@ test("a driverless car steers and changes speed under computer control until the
   assert.equal(car.system.turnState.spent,1);
   await command("next");
   find("irSight").system.durability.value=0;
-  assert.match(help().maneuverUnavailable,/driverless/);
+  assert.match(reason(vehicleManeuverBlocker),/driverless/);
   await assert.rejects(move(),/driverless/);
   await release(car);
   assert.equal(car.system.handlingClass,base);
@@ -189,20 +189,20 @@ for(const sensor of ["radar","longRadar"])test(sensor+" driving suspends under t
   await configure(car);
   await command("start");
   const toggle=on=>command("switchJammer",car,{person:person.id,on});
-  const help=()=>movementAvailabilityContext({vehicle:car.system,items:car.items.contents,vehicleUuid:car.uuid,state:encounter()});
+  const reason=blocker=>blocker({vehicle:car.system,items:car.items.contents,vehicleUuid:car.uuid,state:encounter()})?.reason??"";
   await toggle(true);
-  assert.match(help().speedUnavailable,/jammer/);
+  assert.match(reason(vehicleSpeedBlocker),/jammer/);
   assert.equal(car.system.handlingClass,base);
   await phases(1);
   await assert.rejects(command("speed",car,{speed:5}),/jammer/);
   car.system.speed=50;
-  assert.match(help().maneuverUnavailable,/driverless/);
+  assert.match(reason(vehicleManeuverBlocker),/driverless/);
   await assert.rejects(command("move",car,{kind:"bend",angle:15,distance:1}),/driverless/);
   car.system.speed=0;
   await phases(4);
   await toggle(false);
   assert.equal(car.system.handlingClass,base-1);
-  assert.equal(help().speedUnavailable,"");
+  assert.equal(reason(vehicleSpeedBlocker),"");
   await command("speed",car,{speed:5});
 });
 

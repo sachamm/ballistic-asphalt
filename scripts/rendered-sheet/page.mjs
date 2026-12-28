@@ -177,7 +177,7 @@ export function assembleParts(parts,renderPart) {
 }
 
 /** Build the synthetic stand-in HTML document for one rendered page. */
-export function buildPageHtml(body,{theme="dark",rootFont="",textSpacing=false,pseudoLocale=false}={},{classes="sheet ballistic-asphalt record-sheet",form=true,hostSized=false,width=720,title="Synthetic record"}={},css="") {
+export function buildPageHtml(body,{theme="dark",rootFont="",textSpacing=false,pseudoLocale=false}={},{classes="sheet ballistic-asphalt record-sheet",form=true,hostSized=false,frameless=false,atBottom=false,width=720,title="Synthetic record"}={},css="") {
   const host=HOSTS[theme];
   if(!host)throw new Error(`Unknown theme: ${theme}`);
   const content=pseudoLocale?pseudoLocalize(body):body;
@@ -191,14 +191,15 @@ export function buildPageHtml(body,{theme="dark",rootFont="",textSpacing=false,p
   :where(.window-header){flex:0 0 auto;padding:0.4rem 0.8rem;border-bottom:1px solid ${host.border};}
   :where(.window-content){flex:1 1 auto;}
   ${hostSized?":where(.application){max-width:calc(100vw - 1rem);max-height:calc(100dvh - 1rem);}:where(.window-content){min-height:0;overflow-y:auto;}":""}
+  ${atBottom?":where(body){display:flex;flex-direction:column;justify-content:flex-end;min-height:calc(100dvh - 0.5rem);}:where(.application){top:auto;}":""}
   :where(.application [data-application-part]){background:${host.surface};color:${host.text};}
   :where(.application :is(input,select,textarea)){font:inherit;color:${host.text};background:${host.field};border:1px solid ${host.border};}
   :where(.application .form-group){display:flex;flex-wrap:nowrap;align-items:center;gap:0.5rem;}
   :where(.application .form-group[hidden]){display:none;}
   :where(.application button){font:inherit;}
   </style><style>${css}</style>${textSpacing?`<style data-text-spacing>${TEXT_SPACING_CSS}</style>`:""}</head>
-  <body class="theme-${theme}" data-host data-host-colors="${Object.values(host).join("|")}"><div class="application ${classes} theme-${theme}" data-host>
-  <header class="window-header" data-host>${windowTitle}</header><section class="window-content" data-host>${form?`<form autocomplete="off">${content}</form>`:content}</section></div></body></html>`;
+  <body class="theme-${theme}" data-host data-host-colors="${Object.values(host).join("|")}"><div class="application ${classes} theme-${theme}" data-host${frameless?" data-audit-root":""}>
+  ${frameless?content:`<header class="window-header" data-host>${windowTitle}</header><section class="window-content" data-host>${form?`<form autocomplete="off">${content}</form>`:content}</section>`}</div></body></html>`;
 }
 
 export function sheetPages(handlebarsDir,{pseudoLocale:defaultPseudoLocale=false}={}) {

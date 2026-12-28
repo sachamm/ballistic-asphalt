@@ -6,7 +6,7 @@ import {movementInputLimits,movementNumberKeys,movementValueError,movementInputP
 import {runViewerSafePreview} from "./preview-core.mjs";
 import {isDeluxeRuleset} from "../rules/ruleset.mjs";
 import {doorSquare} from "../rules/boarding.mjs";
-import {aimPayload,deluxeStep,rammerContact} from "./tactical-bar-inputs.mjs";
+import {aimPayload,deluxeStep,oppositeDirections,rammerContact} from "./tactical-bar-inputs.mjs";
 import {sweepCasualtyViews,sweepCasualtyPayload} from "./sweep-casualties.mjs";
 import {straightDistance} from "./tactical-bar-vm.mjs";
 import {
@@ -137,8 +137,8 @@ function collisionPayload({input,context,ui}) {
   if(b)delete overrides.type;
   const {payload,provenance}=serializeCollisionOverridePayload({boundaryDecision:b,overrides,mapDefaults:input.collision.mapDefaults});
   const {direction,...selection}=payload;
-  const opposite=direction==="same"?false:direction==="opposite"?true:direction??input.collision.opposite??"auto";
-  return {...selection,targetUuid:c.tokenBUuid,opposite,rammerConfirmed:ui.rammerConfirmed??c.rammerConfirmed,
+  const opposite=oppositeDirections(direction??input.collision.opposite);
+  return {...selection,targetUuid:c.tokenBUuid,opposite,rammerConfirmed:c.rammerChecked,
     ...(b?{boundaryDecision:b}:{}),...(provenance.length?{overrideProvenance:provenance}:{})};
 }
 
@@ -203,7 +203,10 @@ function editField({target,ui,input,context},field) {
   if(movementFields.includes(field)) {
     ui.moveDraft={...ui.moveDraft,[field]:numeric(field)};
   } else if(field==="speed") {
-    ui.speedDraft={targetSpeed:numeric(field)};
+    ui.speedDraft={...ui.speedDraft,targetSpeed:numeric(field)};
+  } else if(field==="pushPlant") {
+    check(context.tray.speed.canPushPlant);
+    ui.speedDraft={...ui.speedDraft,pushPlant:target.checked===true};
   } else if(field==="special") {
     check(["bootlegger","tStop"].includes(value));
     ui.moveDraft={...ui.moveDraft,special:value};
@@ -405,7 +408,8 @@ async function participantCommand(args) {
   check(!remote,remote);
   if(action==="barApplySpeed") {
     check(vehicle&&speed.available,speed.disabledReason);
-    return make("speed",{speed:number("speed",ui.speedDraft?.targetSpeed??speed.targetSpeed)});
+    return make("speed",{speed:number("speed",ui.speedDraft?.targetSpeed??speed.targetSpeed),
+      ...(ui.speedDraft?.pushPlant&&speed.canPushPlant?{pushPlant:true}:{})});
   }
   check(visible(actingToken,user)&&(!actingToken.actorUuid||actingToken.actorUuid===actor.uuid)&&
     (user.isGM||actingToken.isOwner!==false)&&(!state.scene||state.scene===input.scene?.id),missing);
@@ -554,6 +558,7 @@ async function localAction(args) {
     barOpenConflictDiagnostic:[user.isGM&&context.launcher.showConflictDiagnostic,deps.openConflictDiagnostic],
     barOpenRepairRoster:[user.isGM&&context.launcher.showRepairRoster,deps.openRepairRoster],
     barOpenLegacyReconciliation:[user.isGM&&(context.launcher.showLegacyReconciliation||context.tray.gmQueue.hasActiveLegacyConflicts),deps.openLegacyReconciliation],
+    barOpenPaidArmor:[user.isGM&&data.vehicleUuid&&context.launcher.refusals?.some(row=>row.kind==="paid-armor"&&row.vehicleUuid===data.vehicleUuid),deps.openPaidArmor],
     barViewScene:[user.isGM&&context.launcher.showViewScene,deps.viewScene],
     barOpenWireframe:[actor?.type==="vehicle",deps.openWireframe],
     barFocusSender:[context.operator.showFocusSender&&data.senderUuid===context.operator.focusSenderTarget,deps.focusSender],
@@ -567,7 +572,7 @@ async function localAction(args) {
   if(action==="barSpeedStep") {
     const step=number("step",data.step),speed=context.tray.speed;
     check(actor.type==="vehicle"&&speed.available&&[2.5,5].includes(Math.abs(step)),speed.disabledReason);
-    ui.speedDraft={targetSpeed:(ui.speedDraft?.targetSpeed??speed.targetSpeed)+step};
+    ui.speedDraft={...ui.speedDraft,targetSpeed:(ui.speedDraft?.targetSpeed??speed.targetSpeed)+step};
     ui.invalidFields?.delete("speed");
   } else if(["barSelectMoveSlot","barSelectSkid","barEvenOutAxis"].includes(action)) {
     editMove(args);

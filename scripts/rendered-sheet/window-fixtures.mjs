@@ -120,8 +120,8 @@ const tacticalBar=()=>({
 });
 
 export const WINDOWS={
-  "tactical bar":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar",form:false,width:680,context:tacticalBar},
-  "participant drawer":{template:"participant-drawer.hbs",classes:"ballistic-asphalt ba-participant-drawer",form:false,width:300,context:()=>participantDrawer()},
+  "tactical bar":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar",form:false,frameless:true,atBottom:true,width:680,context:tacticalBar},
+  "participant drawer":{template:"participant-drawer.hbs",classes:"ballistic-asphalt ba-participant-drawer",form:false,frameless:true,width:300,context:()=>participantDrawer()},
   "item sheet: weapon (GM)":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({burstReference:"Burst effect: 1-inch radius, half damage to vehicles.",hardwareStatus:"raised",bodyPriced:true,bodyPrice:{cost:1200,weight:150}})},
   "item sheet: aerodynamic part, locked in an encounter":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({encounterActive:true,aerodynamicItem:true,aeroMaterials:options("Plastic","Fireproof"),aeroMetal:true,bodyPriced:true,guardNeedsConfiguration:true,turretElevation:"Turret elevation: raised by 1 foot."})},
   "item sheet: worn armor (observer, read-only)":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({editable:false,gm:false,wornArmorItem:true,personalFullLoad:true})},

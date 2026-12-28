@@ -2,7 +2,9 @@
 // Puts the Tactical Bar into the running system (#950): one bar with live context and the real dispatcher, opened by
 // itself, from the Scene Controls, from the settings menu and from the keyboard, and the guard on dragged counters.
 import {encounter} from "../services/gameplay.mjs";
+import {showCollisionOverlay} from "./collision-overlay.mjs";
 import {TacticalBarApp} from "./tactical-bar-app.mjs";
+import {TACTICAL_BAR_APP_ID} from "./tactical-bar-vm.mjs";
 import {createTacticalBarDispatch} from "./tactical-bar-actions.mjs";
 import {createTacticalBarInput} from "./tactical-bar-context.mjs";
 import {followActingCounter} from "./tactical-bar-counter.mjs";
@@ -12,7 +14,7 @@ import {
 } from "./tactical-bar-runtime.mjs";
 import {
   chooseAutopilot, chooseSweep, clearTacticalPreview, confirmAction, focusSender, openConflictDiagnostic,
-  openLegacyReconciliation, openRepairRoster, openReport, openVehicleRecord, previewTacticalMove, returnToVehicle, showPoint, viewScene
+  openLegacyReconciliation, openPaidArmor, openRepairRoster, openReport, openVehicleRecord, previewTacticalMove, returnToVehicle, showPoint, viewScene
 } from "./tactical-bar-services.mjs";
 
 const failed=error=>{
@@ -28,13 +30,14 @@ export function createTacticalBar({App=TacticalBarApp,getInput=createTacticalBar
     confirm:confirmAction,openReport,chooseAutopilot,chooseSweep,runViewerSafePreview:previewTacticalMove,previewPoint:showPoint,
     openConflictDiagnostic:shown(openConflictDiagnostic),openRepairRoster:shown(openRepairRoster),
     openLegacyReconciliation:shown(openLegacyReconciliation),openWireframe:shown(openVehicleRecord),
-    viewScene:shown(viewScene),focusSender,returnToVehicle
+    openPaidArmor:shown(openPaidArmor),viewScene:shown(viewScene),focusSender,returnToVehicle
   });
   const live=async ({ui,app})=>{
     followActingCounter(ui,{state:state(),canvas:globalThis.canvas,user:globalThis.game?.user});
     return getInput({ui,app});
   };
-  return App.getInstance({getInput:live,dispatch,clearPreview:clearTacticalPreview});
+  return App.getInstance({getInput:live,dispatch,clearPreview:clearTacticalPreview,
+    showCollision:overlay=>showCollisionOverlay(overlay,{origin:TACTICAL_BAR_APP_ID})});
 }
 
 /** Call from `init`. Returns the bar's controls, for the public API and tests. */
@@ -64,6 +67,8 @@ export function registerTacticalBar({hooks=globalThis.Hooks,App=TacticalBarApp,c
     sync();
     return true;
   };
+  // Opens the bar from a menu or a sheet's button, or says why there is none yet.
+  const showBar=async options=>tooEarly()?null:openBar(options);
   const toggleBar=()=>tooEarly()?Promise.resolve():(isOpen()?closeBar():openBar()).catch(failed);
   // Keyboard commands other than the toggle act on an open bar and leave the key to others without one, or while it is hidden.
   const withBar=run=>()=>{
@@ -76,7 +81,7 @@ export function registerTacticalBar({hooks=globalThis.Hooks,App=TacticalBarApp,c
   gameRef.settings.registerMenu(TACTICAL_BAR_SYSTEM_ID,"tacticalBar",{
     name:"Tactical Bar",label:"Open the Tactical Bar",icon:"fa-solid fa-car-side",restricted:false,
     hint:"Play an encounter from one bar: speed, movement, firing, collisions and turn order. It opens by itself when an encounter starts.",
-    type:createTacticalBarMenuClass({openBar:async options=>tooEarly()?null:openBar(options)})
+    type:createTacticalBarMenuClass({openBar:showBar})
   });
   registerTacticalBarKeybindings({gameRef,toggleBar:()=>{toggleBar();},
     toggleDrawer:withBar(bar=>bar.toggleDrawer()),focusNextMover:withBar(bar=>bar.focusNextMover()),focusBar:withBar(bar=>bar.focusBar())});
@@ -90,5 +95,5 @@ export function registerTacticalBar({hooks=globalThis.Hooks,App=TacticalBarApp,c
   hooks.on("ballisticAsphaltEncounterChanged",()=>{const bar=current();if(bar)bar.ui.preview=null;});
   createTacticalBarAutoOpen({hooksRef:hooks,getEncounter:state,openBar,getBar:current,isLauncherDismissed:()=>dismissed,
     hasBuiltSceneTokens:canvas=>Boolean(canvas?.scene?.tokens?.some?.(token=>token.actor?.type==="vehicle"&&token.actor.system.initialized))});
-  return {openBar,closeBar,toggleBar,isOpen,current};
+  return {openBar,showBar,closeBar,toggleBar,isOpen,current};
 }

@@ -84,3 +84,11 @@ test("a player's drag of an encounter counter is refused and a saved change drop
   f.fire("ballisticAsphaltEncounterChanged",f.state);
   assert.equal(f.bar.ui.preview,null);
 });
+
+test("opening the bar from a sheet or a macro never closes one that is open",async()=>{
+  const f=setup({active:true});
+  await f.api.showBar();assert.equal(f.api.isOpen(),true);
+  await f.api.showBar();assert.equal(f.api.isOpen(),true);
+  const early=setup({isGM:false});
+  assert.equal(await early.api.showBar(),null);assert.match(early.notes[0],/when the GM starts an encounter/);
+});

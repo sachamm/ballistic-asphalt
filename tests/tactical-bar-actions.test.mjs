@@ -88,6 +88,19 @@ test("uncertain creates stay locked until explicit unlock, active requests canno
   equal(g.ui.commandGate.getEntry("Actor.v").status,"unconfirmed");
   ok(!g.notes.join("").includes("private"));
 });
+test("a vehicle's unfinished paid armor blocks the start and opens on its own sheet",async()=>{
+  const opened=[],f=fixture({actor:null,user:gm,state:{active:false}},{openPaidArmor:({target})=>opened.push(target.dataset.vehicleUuid)});
+  f.car.system.initialized=true;f.car.system.service={armorStock:[{refit:"r",remainingPoints:5}]};f.input.candidates=[f.car];
+  await f.click("barStartEncounter");
+  equal(f.calls.length,0);
+  await f.click("barOpenPaidArmor",{vehicleUuid:"Actor.v"});
+  deepEqual(opened,["Actor.v"]);
+  await f.click("barOpenPaidArmor",{vehicleUuid:"Actor.other"});
+  f.input.user={id:"u",isGM:false};
+  await f.click("barOpenPaidArmor",{vehicleUuid:"Actor.v"});
+  deepEqual(opened,["Actor.v"],"only the GM, and only for a vehicle on the list");
+});
+
 test("GM launcher checks admission and encounter gate with no actor",async()=>{
   const f=fixture({user:gm,state:{active:false},actor:null});
   await f.click("barStartEncounter");equal(f.calls.length,0);
@@ -288,6 +301,23 @@ test("a bad speed input cannot commit the previous draft, and scene changes inva
   await f.change("speed","25");
   f.input.scene.id="elsewhere";
   await f.click("barApplySpeed");equal(f.calls.length,0);equal(f.ui.speedDraft,undefined);
+});
+test("pushing past top speed is offered only where the world allows it, and stays with the chosen speed",async()=>{
+  const f=fixture({canPushPlant:true});
+  await f.change("pushPlant","on",{},{checked:true});
+  await f.change("speed","110");
+  await f.click("barSpeedStep",{step:"2.5"});
+  await f.click("barApplySpeed");
+  const {speed,pushPlant}=f.calls[0][2];
+  deepEqual({speed,pushPlant},{speed:112.5,pushPlant:true});
+  const cleared=fixture({canPushPlant:true});
+  await cleared.change("pushPlant","on",{},{checked:true});
+  await cleared.change("pushPlant","on",{},{checked:false});
+  await cleared.click("barApplySpeed");
+  equal("pushPlant" in cleared.calls[0][2],false);
+  const off=fixture();
+  equal((await off.change("pushPlant","on",{},{checked:true})).ok,false);
+  equal(off.ui.speedDraft,undefined);
 });
 test("a GM can select only contiguous casualties without an acting token",async()=>{
   const f=fixture({user:gm,actor:null,actingToken:null});

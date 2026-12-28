@@ -5593,7 +5593,7 @@ async function createPractice(user,payload={}) {
     tokens.push(token.toObject());
   }
   await scene.createEmbeddedDocuments("Token",tokens);await scene.activate();
-  return `Created the practice arena with ${vehicles[0].name} and ${vehicles[1].name}. Use Start scene encounter in the Tactical Bar or a vehicle sheet to begin.`;
+  return `Created the practice arena with ${vehicles[0].name} and ${vehicles[1].name}. Use Start scene encounter in the Tactical Bar to begin.`;
 }
 
 async function damageTires(actor,baseFormula,{half:baseHalf=false,wheelEffects=null,spikes=false,select=()=>true,wheelDamage=false,control,heading,onLoss,inherit=true,now=false}={}) {

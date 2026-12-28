@@ -7,7 +7,7 @@
     <p>Add two original stock vehicles, their crew, and a simple empty arena to this world. Existing records remain available.</p>
     <p><label>Amber vehicle<select data-input="practiceFirst"{{#if practice.locked}} disabled{{/if}}>{{#each designs}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label></p>
     <p><label>Slate vehicle<select data-input="practiceSecond"{{#if practice.locked}} disabled{{/if}}>{{#each designs}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label></p>
-    <p>Use the vehicle sheets to start the encounter, change speeds before moving, preview a move, target the opposing counter, and fire. Advance the phase to apply queued damage.</p>
+    <p>Use the Tactical Bar to start the encounter, change speeds before moving, preview a move, target the opposing counter, and fire. Advance the phase to apply queued damage.</p>
     <button type="button" data-action="create" aria-describedby="{{sheetId}}-error"{{#if practice.locked}} disabled{{/if}}>Create practice scene and records</button>
   </div>
   <p id="{{sheetId}}-status" data-practice-status role="status" aria-live="polite" aria-atomic="true">{{practice.status}}</p>

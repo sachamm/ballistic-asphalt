@@ -1336,7 +1336,7 @@ test("Codex PR #877 regressions: hidden movement dependencies use movesBefore pr
   const css=readFileSync(new URL("../styles/tactical-bar.css",import.meta.url),"utf8");
   const tokensCss=readFileSync(new URL("../styles/tokens.css",import.meta.url),"utf8");
   const hbs=readFileSync(new URL("../templates/participant-drawer.hbs",import.meta.url),"utf8");
-  assert.match(css,/\.ballistic-asphalt\s+\.ba-drawer-part\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*min-height:\s*0;[^}]*overflow:\s*hidden;/);
+  assert.match(css,/\.ballistic-asphalt\s+\.ba-drawer-part\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*min-height:\s*0;[^}]*overflow:\s*hidden auto;/);
   assert.match(css,/body\.ba-bar-docked\s+\[data-ba-dock-panel\]\s+\.ba-drawer-part\s*\{\s*overflow:\s*visible;\s*\}/);
 
   const many=Array.from({length:20},(_,i)=>makeVehicle(`Actor.r${i+1}`,`Car ${i+1}`,60-i*2.5,{hidden:false}));

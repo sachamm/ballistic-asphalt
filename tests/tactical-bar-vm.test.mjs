@@ -218,7 +218,7 @@ test("Launcher flags occupancy, shared gear, armor and legacy conflicts",()=>{
 	equal(ctx.showLegacyReconciliation,true);
 	ok(ctx.refusals.some(r=>r.kind==="physical-occupancy"));
 	ok(ctx.refusals.some(r=>r.kind==="shared-equipment"));
-	ok(ctx.refusals.some(r=>r.kind==="paid-armor"));
+	ok(ctx.refusals.some(r=>r.kind==="paid-armor"&&r.vehicleUuid==="Actor.v1"));
 });
 
 test("Non-GM launcher is hidden",()=>{
@@ -987,7 +987,7 @@ test("Collapsed panel retains navigation, boundary authority and launcher diagno
 	const render=input=>renderBar(bar({...dock,...input}));
 	doesNotMatch(render({user:player}),/data-ba-dock|Encounter Launcher/);
 	const launcher=render({user:gm,candidates:[car],actors:[driver,car]});
-	match(launcher,/Install pending paid armor/);
+	match(launcher,/under Campaign service on the vehicle.s sheet.*data-action="barOpenPaidArmor"/);
 	match(launcher,/barStartEncounter[^>]* disabled/);
 	car.system.service.armorStock=[{remainingPoints:5},{refit:"r",remainingPoints:0}];
 	ok(!render({user:gm,candidates:[car],actors:[driver,car]}).includes("data-launcher-refusals"));

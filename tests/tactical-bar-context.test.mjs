@@ -3,6 +3,8 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createTacticalBarInput} from "../module/sheets/tactical-bar-context.mjs";
 import {buildTacticalBarContext as bar} from "../module/sheets/tactical-bar-vm.mjs";
+import {OverrideLedger} from "../module/sheets/tactical-bar-state.mjs";
+import {rammerContact} from "../module/sheets/tactical-bar-inputs.mjs";
 
 function setup(isGM=false) {
   const player={id:"p",name:"Player",isGM:false,active:true,targets:new Set()};
@@ -209,6 +211,50 @@ test("boundary choices are bound to geometry and live defender authority",async(
   live.geometryRevision="r1";
   source.document.testUserPermission=()=>false;
   assert.equal((await get()).collision.boundaryDecision,null);
+});
+
+test("the GM sees a contact's outcome for the choices made so far, and nobody else does",async()=>{
+  const {deps,source,target,car,enemy}=setup(true),asked=[];
+  const live={tokenAUuid:source.document.uuid,tokenBUuid:target.document.uuid,contact:"Actor.a|Actor.b",geometryRevision:"r1",
+    geometry:{type:"t-bone",faceA:"front",faceB:"left"}};
+  const get=createTacticalBarInput({...deps,boundaryCollisionPreview:()=>live,
+    collisionPreview:(actor,choice)=>{asked.push([actor.uuid,choice]);return {ready:true,text:"Both roll 2d6.",overlay:{sceneId:"s"}};}});
+  const ui={overrideLedger:new OverrideLedger(),rammerConfirmed:true,rammerContact:"another contact"};
+  const c=bar({...await get({ui}),overrideLedger:ui.overrideLedger}).tray.collision;
+  assert.equal(c.planText,"Both roll 2d6.");assert.deepEqual(c.overlay,{sceneId:"s"});assert.equal(c.showGmResolve,true);
+  assert.deepEqual(asked.pop(),["Actor.a",{tokenUuid:source.document.uuid,targetUuid:target.document.uuid,type:"auto",sideA:"auto",sideB:"auto",
+    opposite:"auto",rammerConfirmed:false}],"a rammer confirmed for another contact does not count");
+  ui.rammerContact=rammerContact(c);
+  ui.overrideLedger.open({scope:{command:"collision",tokenUuid:source.document.uuid,targetUuid:target.document.uuid}});
+  ui.overrideLedger.setOverride("type","sideswipe");ui.overrideLedger.setOverride("direction","opposite");
+  await get({ui});
+  const [,choice]=asked.pop();
+  assert.deepEqual([choice.type,choice.opposite,choice.rammerConfirmed],["sideswipe",true,true]);
+  // A bare truck cab is met from behind on its back; a long vehicle's sides are in halves.
+  car.system.design={body:"cabOverEngine",bed:""};enemy.system.design={body:"bus30"};
+  const [,own,opposing]=bar(await get({ui})).tray.collision.overrideFields.map(field=>field.options.map(option=>option.value));
+  assert.ok(own.includes("cabBack")&&!own.includes("rear"));assert.ok(opposing.includes("leftBack"));
+  // A preview that fails leaves the rest of the bar drawn.
+  const broken=createTacticalBarInput({...deps,boundaryCollisionPreview:()=>live,collisionPreview:()=>{throw new Error("The counter is gone.");}});
+  assert.match(bar(await broken()).tray.collision.planText,/could not be previewed: The counter is gone\./);
+  asked.length=0;
+  // The defender classifies a border contact first, and counters apart have no outcome.
+  live.geometry={border:true,rammer:"B"};
+  assert.equal((await get({ui})).collision.plan,undefined);
+  live.geometry=null;
+  assert.equal((await get({ui})).collision.plan,undefined);
+  const player=setup();
+  live.geometry={type:"t-bone",faceA:"front",faceB:"left"};
+  const theirs=await createTacticalBarInput({...player.deps,boundaryCollisionPreview:()=>live,collisionPreview:()=>asked.push("player")})();
+  assert.equal(theirs.collision.plan,undefined);
+  assert.equal(asked.length,0);
+});
+
+test("pushing past top speed follows the world's allowed sources",async()=>{
+  const {deps}=setup();
+  const read=allowed=>createTacticalBarInput({...deps,worldPublications:()=>new Set(allowed)})();
+  assert.equal(bar(await read([])).tray.speed.canPushPlant,false);
+  assert.equal(bar(await read(["compendium-2e-1990"])).tray.speed.canPushPlant,true);
 });
 
 test("phase-scoped push, forced crash and confirmed driver choice",async()=>{

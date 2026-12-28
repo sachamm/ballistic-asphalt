@@ -6,7 +6,6 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {waterUnder,waterManeuverLimit,waterManeuverRefusal,waterTurnDeceleration} from "../module/rules/terrain-scene.mjs";
-import {movementAvailabilityContext} from "../module/sheets/movement-availability.mjs";
 import {movementSchedule} from "../module/rules/movement.mjs";
 import {phaseKey,previewMove,clearPreview,AMBIGUOUS_COUNTER} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,RegionDocument,Collection,gmNotices} from "./support/gameplay-fixture.mjs";
@@ -179,15 +178,6 @@ test("an unconfirmed water speed write is reported and the turn still ends",asyn
   car.update=async function(patch,...rest){if(Object.keys(patch).length===1&&Object.hasOwn(patch,"system.speed"))return undefined;return update.call(this,patch,...rest);};
   assert.match(await endTurn(car),/Car, Creek: water speed loss of 10 mph was not confirmed saved; GM checks the vehicle's speed/);
   assert.equal(car.system.speed,35);assert.equal(saved.turn,2);
-});
-
-test("the sheet's water note is the first sentence of the service refusal",async()=>{
-  const {car}=await moving();
-  const input={sheetId:"s",vehicle:car.system,vehicleUuid:car.uuid,items:car.items.contents,driver:game.actors.find(actor=>actor.name==="Pilot"),state:saved};
-  const view=movementAvailabilityContext({...input,water:["Creek"]});
-  assert.equal(view.waterLimit,waterManeuverLimit(["Creek"]));assert.equal(view.waterHelpId,"s-water-limit");
-  assert.ok(waterManeuverRefusal(["Creek"],"maneuver",4).startsWith(view.waterLimit));
-  assert.equal(movementAvailabilityContext(input).waterLimit,"");
 });
 
 test("an adverse road modifier does not count toward the cap's original difficulty (pre-review)",async()=>{

@@ -76,7 +76,7 @@ export function createTacticalBarClass(Base) {
     static getInstance(options) { return instance ?? new this(options); }
     static open(options) { return this.getInstance(options).render({force: true}); }
 
-    constructor({getInput, dispatch, Drawer = ParticipantDrawerApp, clearPreview = null, ...options} = {}) {
+    constructor({getInput, dispatch, Drawer = ParticipantDrawerApp, clearPreview = null, showCollision = null, ...options} = {}) {
       if (instance) return instance;
       if (typeof getInput !== "function" || typeof dispatch !== "function") {
         throw new TypeError("Tactical Bar requires getInput and dispatch.");
@@ -86,6 +86,7 @@ export function createTacticalBarClass(Base) {
       this.dispatch = dispatch;
       this.Drawer = Drawer;
       this.clearPreview = clearPreview;
+      this.showCollision = showCollision;
       this.ui = {commandGate: new CommandGate(), salvoComposer: new SalvoComposer(), overrideLedger: new OverrideLedger()};
       this.drawer = null;
       this._themes = new Set();
@@ -222,6 +223,9 @@ export function createTacticalBarClass(Base) {
       this._applyLayout(context);
       // A drawn move belongs to the draft it was planned for.
       if (!this.ui.preview) this.clearPreview?.();
+      const {tray} = context;
+      const collisionShown = context.showTraySection && tray?.isCollision && tray.collision.showGmResolve;
+      this.showCollision?.(collisionShown ? tray.collision.overlay : null);
       this._bindObservers();
       this._bindControls();
       await this._syncDrawer(context);
@@ -526,6 +530,7 @@ export function createTacticalBarClass(Base) {
     _onDisposeLifecycle() {
       if (instance === this) instance = null;
       this.clearPreview?.();
+      this.showCollision?.(null);
       const drawer = this.drawer;
       this.drawer = null;
       this._drawerClose = closeDrawerSafely(drawer);

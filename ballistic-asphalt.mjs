@@ -16,10 +16,11 @@ import {addUnmarkedGroundField} from "./module/sheets/scene-surface-config.mjs";
 import {registerTacticalBar} from "./module/sheets/tactical-bar-register.mjs";
 
 export const SYSTEM_ID = "ballistic-asphalt";
+let tacticalBar;
 
 Hooks.once("init", () => {
   registerGameplay();
-  registerTacticalBar();
+  tacticalBar=registerTacticalBar();
   class FightAwardsMenu extends foundry.applications.api.ApplicationV2 {
     async render(){FightAwards.open();return this;}
   }
@@ -37,7 +38,7 @@ Hooks.once("init", () => {
 });
 
 Hooks.once("ready",()=>{
-  game.ballisticAsphalt={requestAction,encounter,previewMove,clearPreview,designFor,configureTerrainRegion:configureTerrainFromApi,terrainTagRecord,openTerrainRegion:region=>TerrainRegionConfig.open(region)};
+  game.ballisticAsphalt={requestAction,encounter,previewMove,clearPreview,designFor,configureTerrainRegion:configureTerrainFromApi,terrainTagRecord,openTerrainRegion:region=>TerrainRegionConfig.open(region),openTacticalBar:()=>tacticalBar.showBar()};
   migrateLegacyHitCutoff().catch(error=>console.error("ballistic-asphalt | legacy hit migration failed",error));
 });
 // A finished fight never auto-opens FightAwards under either Workshop policy; instead post a non-intrusive GM Chat summary link (#841).
