@@ -67,6 +67,8 @@ export function registerTacticalBar({hooks=globalThis.Hooks,App=TacticalBarApp,c
     sync();
     return true;
   };
+  // Opens the bar from a menu or a sheet's button, or says why there is none yet.
+  const showBar=async options=>tooEarly()?null:openBar(options);
   const toggleBar=()=>tooEarly()?Promise.resolve():(isOpen()?closeBar():openBar()).catch(failed);
   // Keyboard commands other than the toggle act on an open bar and leave the key to others without one.
   const withBar=run=>()=>{
@@ -79,7 +81,7 @@ export function registerTacticalBar({hooks=globalThis.Hooks,App=TacticalBarApp,c
   gameRef.settings.registerMenu(TACTICAL_BAR_SYSTEM_ID,"tacticalBar",{
     name:"Tactical Bar",label:"Open the Tactical Bar",icon:"fa-solid fa-car-side",restricted:false,
     hint:"Play an encounter from one bar: speed, movement, firing, collisions and turn order. It opens by itself when an encounter starts.",
-    type:createTacticalBarMenuClass({openBar:async options=>tooEarly()?null:openBar(options)})
+    type:createTacticalBarMenuClass({openBar:showBar})
   });
   registerTacticalBarKeybindings({gameRef,toggleBar:()=>{toggleBar();},
     toggleDrawer:withBar(bar=>bar.toggleDrawer()),focusNextMover:withBar(bar=>bar.focusNextMover()),focusBar:withBar(bar=>bar.focusBar())});
@@ -93,5 +95,5 @@ export function registerTacticalBar({hooks=globalThis.Hooks,App=TacticalBarApp,c
   hooks.on("ballisticAsphaltEncounterChanged",()=>{const bar=current();if(bar)bar.ui.preview=null;});
   createTacticalBarAutoOpen({hooksRef:hooks,getEncounter:state,openBar,getBar:current,isLauncherDismissed:()=>dismissed,
     hasBuiltSceneTokens:canvas=>Boolean(canvas?.scene?.tokens?.some?.(token=>token.actor?.type==="vehicle"&&token.actor.system.initialized))});
-  return {openBar,closeBar,toggleBar,isOpen,current};
+  return {openBar,showBar,closeBar,toggleBar,isOpen,current};
 }

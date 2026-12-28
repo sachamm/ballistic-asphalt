@@ -61,8 +61,15 @@
   });
 
   // Reflow: nothing wider than the viewport, no sideways scrolling, no clipped text.
+  // The bar's runtime keeps its open tray inside the space above the bar; stand in for that measurement here.
+  window.baFitTray=()=>{
+    const bar=document.querySelector(".application.ba-tactical-bar");if(!bar)return false;
+    bar.style.setProperty("--ba-tray-max-height",`min(20rem, ${Math.max(0,Math.floor(bar.getBoundingClientRect().top)-16)}px)`);
+    return true;
+  };
+
   window.baLayout=()=>{
-    const width=document.documentElement.clientWidth,height=window.innerHeight,app=document.querySelector(".application"),content=app.querySelector(".window-content"),box=app.getBoundingClientRect();
+    const width=document.documentElement.clientWidth,height=window.innerHeight,app=document.querySelector(".application"),content=app.querySelector(".window-content")??app,box=app.getBoundingClientRect();
     const outside=[],sideways=[],clipped=[],small=[];
     for(const element of [app,...app.querySelectorAll("*")]) {
       if(!shown(element)||element.tagName==="OPTION"||element.closest(".ba-sr-only"))continue;
@@ -83,7 +90,7 @@
     return {viewport:{width,height},pageScroll:{width:document.documentElement.scrollWidth,height:document.documentElement.scrollHeight},
       window:{left:Math.round(box.left),right:Math.round(box.right),top:Math.round(box.top),bottom:Math.round(box.bottom)},
       contentScrolls:content.scrollHeight>content.clientHeight+1&&["auto","scroll"].includes(getComputedStyle(content).overflowY),contentFits:content.scrollHeight<=content.clientHeight+1,
-      titleVisible:(()=>{const title=app.querySelector(".window-header").getBoundingClientRect();return title.top>=-1&&title.bottom<=height+1;})(),
+      titleVisible:(()=>{const title=(app.querySelector(".window-header")??app).getBoundingClientRect();return title.top>=-1&&title.bottom<=height+1;})(),
       outside,sideways,clipped,small};
   };
 

@@ -52,6 +52,7 @@ try{
     await browser.load(render(fixture,{theme,rootFont:view.rootFont,textSpacing:Boolean(view.textSpacing),pseudoLocale}));
     await browser.evaluate(`(()=>{${pageScript}\n})();true`);
     if(details)await browser.evaluate("baOpenDetails()");
+    await browser.evaluate("baFitTray()");
   };
   const shot=async label=>{
     if(!shots)return;

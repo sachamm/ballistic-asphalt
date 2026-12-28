@@ -42,7 +42,7 @@ WCAG 1.4.12 text-spacing overrides.
 
 ## What it renders
 
-Seven synthetic contexts in `scripts/rendered-sheet/fixtures.mjs`, each with as many
+Eight synthetic contexts in `scripts/rendered-sheet/fixtures.mjs`, each with as many
 template branches switched on as it can hold, including refusal explanations, field
 errors, disabled controls and long text:
 
@@ -51,12 +51,13 @@ errors, disabled controls and long text:
 - a character on foot in an encounter, as GM and as player;
 - a character between encounters, as GM (equipment and tripod purchase lists).
 
-Ten more pages in `scripts/rendered-sheet/window-fixtures.mjs` cover the system's
+Twelve more pages in `scripts/rendered-sheet/window-fixtures.mjs` cover the system's
 other windows:
 
 - an item's sheet three ways: a weapon as GM, an aerodynamic part locked during an
   encounter, and worn armor as a read-only observer;
 - campaign record review, with a full record and with nothing to show;
+- the Tactical Bar and the participant drawer, without a window frame, as Foundry shows them;
 - the practice window, idle and busy;
 - the terrain form for a Region, idle and saving;
 - the three kinds of chat card the system posts (a report, a refusal and a pending
@@ -68,11 +69,11 @@ Every `<details>` is opened before measuring, so closed sections are covered.
 
 | Check | Runs | Rule |
 | --- | ---: | --- |
-| Contrast | 36 (18 pages × dark, light) | Text the system colors on a surface the system colors reaches 4.5:1, or 3:1 when large. This includes disabled controls. Button edges and custom check marks reach 3:1. |
-| Forced colors | 36 | With `forced-colors: active` emulated: no element opts out, every button keeps an edge, disabled buttons are dashed and differ in color, invalid fields have a 3px double edge, warnings keep a 3px inline-start edge, the banner keeps a frame, no box-shadow remains, and text reaches 4.5:1 in the forced palette. |
-| Layout | 126 (18 pages × 7 views) | No sideways scrolling, nothing outside the viewport, no clipped text, the window ends inside the viewport with its title bar visible and its content scrolling, and every control is at least 24 CSS px each way. The two WCAG 1.4.12 text-spacing views also verify `line-height >= 1.5`, `letter-spacing >= 0.12em`, `word-spacing >= 0.16em`, paragraph `margin-bottom >= 2em`, and no vertical clipping. |
-| Keyboard | 72 | Real Tab and Shift+Tab presses reach every enabled control once, in document order and in reverse (at 1280 × 720 dark/light, 400% zoom dark, and 1280 × 720 WCAG 1.4.12 text spacing dark). A scroll area with nothing focusable inside is a Tab stop too, as it is in current browsers. Each stop is scrolled into view, has an outline of at least 2px, has two contrasting bands, and its ring is not clipped. |
-| Forced-colors focus | 18 | The same walk in forced colors: each stop has an outline of at least 2px. |
+| Contrast | 40 (20 pages × dark, light) | Text the system colors on a surface the system colors reaches 4.5:1, or 3:1 when large. This includes disabled controls. Button edges and custom check marks reach 3:1. |
+| Forced colors | 40 | With `forced-colors: active` emulated: no element opts out, every button keeps an edge, disabled buttons are dashed and differ in color, invalid fields have a 3px double edge, warnings keep a 3px inline-start edge, the banner keeps a frame, no box-shadow remains, and text reaches 4.5:1 in the forced palette. |
+| Layout | 140 (20 pages × 7 views) | No sideways scrolling, nothing outside the viewport, no clipped text, the window ends inside the viewport with its title bar visible and its content scrolling, and every control is at least 24 CSS px each way. The two WCAG 1.4.12 text-spacing views also verify `line-height >= 1.5`, `letter-spacing >= 0.12em`, `word-spacing >= 0.16em`, paragraph `margin-bottom >= 2em`, and no vertical clipping. |
+| Keyboard | 80 | Real Tab and Shift+Tab presses reach every enabled control once, in document order and in reverse (at 1280 × 720 dark/light, 400% zoom dark, and 1280 × 720 WCAG 1.4.12 text spacing dark). A scroll area with nothing focusable inside is a Tab stop too, as it is in current browsers. Each stop is scrolled into view, has an outline of at least 2px, has two contrasting bands, and its ring is not clipped. |
+| Forced-colors focus | 20 | The same walk in forced colors: each stop has an outline of at least 2px. |
 | Native keys | 1 | Enter and Space toggle a `<summary>`, and each clicks a `<button>`. |
 | Designer and equipment search | 1 | With the sheet's own live-totals code and a stand-in for the construction rules: typing in a field updates the totals and problems, each problem marks and describes its field, its button moves to that field by Enter, changing the field clears the problem, and the search keys move to the presets and clear the box. |
 

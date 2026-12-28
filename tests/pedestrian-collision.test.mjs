@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {pedestrianCollision,pedestrianImpact,pedestrianImpactSpeed} from "../module/rules/pedestrian-collision.mjs";
 import {encounter,collisionPreview,previewMove,movementPreviewFeedback,phaseKey} from "../module/services/gameplay.mjs";
 import {fallStartRecord} from "../module/rules/falls.mjs";
-import {movementPreviewText} from "../module/sheets/movement-preview.mjs";
+import {previewReadout} from "../module/sheets/tactical-bar-inputs.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,gm,owner,gmNotices} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
@@ -128,9 +128,9 @@ test("the move preview names who it would hit, a hidden counter only to the GM",
   globalThis.PIXI={Graphics:class {lineStyle(){}beginFill(){}drawPolygon(){}endFill(){}destroy(){}}};canvas.controls={addChild(){}};
   for(const user of [gm,owner]) {
     await previewMove(f.car,{kind:"straight",distance:1,phase:phaseKey(encounter()),tokenUuid:f.source.uuid},user);
-    seen.push(movementPreviewText(movementPreviewFeedback(f.car.uuid)));
+    seen.push(previewReadout({ok:true,...movementPreviewFeedback(f.car.uuid)}).notes.join());
   }
-  assert.match(seen[0],/This path hits .*, on foot/);assert.doesNotMatch(seen[1],/on foot/);
+  assert.match(seen[0],/Person in the path: \w+/);assert.equal(seen[1],"");
 });
 test("the GM's collision control previews and resolves a pedestrian, once",async()=>{
   const f=await meeting({y:4.9}),payload={tokenUuid:f.source.uuid,targetUuid:f.walker.uuid,type:"auto",sideA:"auto",sideB:"auto",opposite:"auto"};

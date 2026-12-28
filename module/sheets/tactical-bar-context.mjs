@@ -29,7 +29,7 @@ import {pushesAgainst} from "../rules/vehicle-impact.mjs";
 import {validateBoundaryDecision} from "../rules/boundary-collision.mjs";
 import {arcFacing, counterCorners, overlaps} from "../rules/geometry.mjs";
 import {counterDimensions, vehicleArc} from "../rules/vehicles.mjs";
-import {counterLayout, isLongBody, longCounterOffset, longDefaultPlace, mountLayout} from "../rules/armor-locations.mjs";
+import {contactPlaces, counterLayout, isLongBody, isTruckBody, placeLabel, longCounterOffset, longDefaultPlace, mountLayout} from "../rules/armor-locations.mjs";
 import {counterParts, firingPoint, lineLength} from "../rules/line-of-fire.mjs";
 import {turretBlockedEnd} from "../rules/turrets.mjs";
 import {ammunitionSupply} from "../rules/ammunition.mjs";
@@ -231,6 +231,13 @@ function weaponRows(actor,items,state,source,target,ground=false) {
   return weapons;
 }
 
+/** The places a contact on this vehicle may be given by name. */
+function placesOn(actor) {
+  const {body,bed}=actor.system.design??{};
+  return contactPlaces(isTruckBody(body)?counterLayout(body,1,1,bed):isLongBody(body)).map(value=>{
+    const label=placeLabel(value,body);return [value,label[0].toUpperCase()+label.slice(1)];});
+}
+
 /** The GM's outcome of resolving this contact as it is now set up, before any dice. */
 function collisionPlan({source,collision,ui,services}) {
   const {scope}=ui.overrideLedger??{};
@@ -243,10 +250,11 @@ function collisionPlan({source,collision,ui,services}) {
 }
 
 function collisionInput(args) {
-  const {source,user,ui,services}=args,result=contactInput(args),{collision}=result;
+  const {source,map,user,ui,services}=args,result=contactInput(args),{collision}=result;
   // A border contact is the defender's to classify first, and counters apart have nothing to resolve.
   if(!user.isGM||!collision||collision.touching===false||collision.stage==="boundary")return result;
-  return {...result,collision:{...collision,plan:collisionPlan({source,collision,ui,services})}};
+  return {...result,collision:{...collision,places:{A:placesOn(source.actor),...(map.target.actor.type==="vehicle"?{B:placesOn(map.target.actor)}:{})},
+    plan:collisionPlan({source,collision,ui,services})}};
 }
 
 function contactInput({source,target,map,user,users,state,ui,services}) {

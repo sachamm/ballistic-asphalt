@@ -4,7 +4,7 @@
 import {test,beforeEach,afterEach} from "node:test";
 import assert from "node:assert/strict";
 import {movementOverlayShapes,movementOverlayLabel,showMovementOverlay,clearMovementOverlay} from "../module/sheets/movement-overlay.mjs";
-import {movementPreviewText} from "../module/sheets/movement-preview.mjs";
+import {previewReadout} from "../module/sheets/tactical-bar-inputs.mjs";
 import {showCollisionOverlay,clearCollisionOverlay,collisionOverlayWanted,syncCollisionOverlay,teardownCollisionOverlay,refreshCollisionOverlay} from "../module/sheets/collision-overlay.mjs";
 import {firingArcPlan,showFiringArcOverlay,clearFiringArcOverlay,watchFiringArcOverlay,FIRING_ARC_PILL,FIRING_ARC_NOTE,FIRING_ARC_REACH,FIRING_ARC_REFRESH_EVENTS,FIRING_ARC_TEARDOWN_EVENTS} from "../module/sheets/firing-arc-overlay.mjs";
 import {WEAPON_CONCEALMENT_NOTICE} from "../module/sheets/weapon-concealment.mjs";
@@ -140,7 +140,7 @@ test("a move preview marks and names only the hazards its user may see, the same
     await previewMove(f.car,f.payload,user,{origin:"sheet-a"});
     const feedback=movementPreviewFeedback(f.car.uuid,{origin:"sheet-a"}),graphic=game.ballisticAsphalt.preview;
     // Four-cornered polygons: the outline twice (halo and line), the chevron, and two per pin.
-    views[user.id]={feedback,text:movementPreviewText(feedback),pins:polygons(graphic).filter(points=>points.length===8).length-3};
+    views[user.id]={feedback,readout:previewReadout({ok:true,...feedback}),pins:polygons(graphic).filter(points=>points.length===8).length-3};
     assert.equal(graphic.eventMode,"none");assert.deepEqual(controls.children,[graphic]);
     assert.equal(graphic.children[0].text,movementOverlayLabel({difficulty:feedback.difficulty,spent:feedback.spent,allowance:feedback.allowance}));
     assert.ok(Object.isFrozen(feedback.hazards)&&feedback.hazards.every(Object.isFrozen));
@@ -148,27 +148,24 @@ test("a move preview marks and names only the hazards its user may see, the same
   // The owner: the walker in plain view and the spikes. Nothing of the hidden counter or the hidden field, in any form.
   assert.deepEqual(views.owner.feedback.hazards.map(({kind,name})=>[kind,name]),[["pedestrian","Walker"],["field","tire spikes"]]);
   assert.deepEqual(views.owner.feedback.pedestrians,["Walker"]);
-  assert.doesNotMatch(JSON.stringify(views.owner.feedback)+views.owner.text,/Lurker|oil/);
+  assert.doesNotMatch(JSON.stringify([views.owner.feedback,views.owner.readout]),/Lurker|oil/);
   assert.equal(views.owner.pins,4);
   // The GM sees all four, each pinned.
   assert.deepEqual(views.gm.feedback.hazards.map(({kind,name})=>[kind,name]),[["pedestrian","Walker"],["pedestrian","Lurker"],["field","tire spikes"],["field","oil"]]);
   assert.equal(views.gm.pins,8);
   // The readout repeats every pin, by name and position, and nothing else.
   for(const view of Object.values(views)) {
-    assert.match(view.text,/This path hits .*, on foot\./);assert.match(view.text,/No movement committed\.$/);
-    const marked=view.text.match(/ Marked on the canvas: (.*?)\. No movement committed\.$/)[1].split("; ");
-    assert.deepEqual(marked,view.feedback.hazards.map(hazard=>`${hazard.name} at X ${Number(hazard.x.toFixed(3))}, Y ${Number(hazard.y.toFixed(3))}`));
+    assert.match(view.readout.text,/Ends at X \S+, Y \S+, facing 0°/);
+    assert.deepEqual(view.readout.notes,view.feedback.hazards.map(hazard=>`${hazard.kind==="pedestrian"?"Person in the path":"In the way"}: ${hazard.name} at X ${Number(hazard.x.toFixed(3))}, Y ${Number(hazard.y.toFixed(3))}`));
   }
-  assert.match(views.owner.text,/ This path crosses tire spikes\. Marked/);assert.match(views.gm.text,/ This path crosses tire spikes, oil\. Marked/);
   // Clearing the preview removes the graphic and the published reference.
   const last=game.ballisticAsphalt.preview;clearPreview();
   assert.equal(last.destroyed,true);assert.deepEqual(last.destroyOptions,{children:true});assert.equal(game.ballisticAsphalt.preview,null);assert.equal(controls.children.length,0);
 });
 
 test("a path that crosses nothing reads as before, and the wrapper still draws a prepared move on its own scene only",async()=>{
-  assert.equal(movementPreviewText({status:"ready",pose:{x:2,y:4,rotation:0},difficulty:0,spent:1,allowance:1}),"Preview available. Center X 2, Y 4 inches; facing 0 degrees. Difficulty D0. Phase movement used if committed: 1 of 1 inches. No movement committed.");
-  assert.equal(movementPreviewText({status:"ready",pose:{x:2,y:4,rotation:0},difficulty:0,spent:1,allowance:1,pedestrians:[],hazards:[{kind:"field",name:"mines",x:2,y:3.5}]}),
-    "Preview available. Center X 2, Y 4 inches; facing 0 degrees. Difficulty D0. Phase movement used if committed: 1 of 1 inches. This path crosses mines. Marked on the canvas: mines at X 2, Y 3.5. No movement committed.");
+  assert.deepEqual(previewReadout({ok:true,pose:{x:2.123456,y:0.00001,rotation:90},difficulty:0,spent:1,allowance:1,pedestrians:[],hazards:[]}),{ok:true,text:'Difficulty D0 · 1" of 1" used this phase · Ends at X 2.123, Y 0, facing 90°',notes:[]});
+  assert.deepEqual(previewReadout({ok:true,difficulty:1,pedestrians:["Walker"],hazards:[{kind:"field",name:"mines"}]}),{ok:true,text:"Difficulty D1",notes:["In the way: mines","Person in the path: Walker"]});
   game.ballisticAsphalt={};
   const prepared={token:{parent:{id:scene.id}},geometry:{scale:100,length:1,width:0.5},preview:{x:2,y:4,rotation:0},path:straight,difficulty:1,spent:{spent:1,allowance:2}};
   assert.equal(drawVehicleMovePreview(prepared),prepared.preview);

@@ -8,7 +8,7 @@
     </div>
     <div class="ba-drawer-header-actions">
       <button type="button"
-        class="ba-drawer-next"
+        class="ba-btn ba-drawer-next"
         data-action="drawerNextMover"
         data-drawer-focus-key="drawerNextMover"
         data-keyboard-focus="true"
@@ -16,7 +16,7 @@
         Next owed mover
       </button>
       <button type="button"
-        class="ba-drawer-close"
+        class="ba-btn ba-drawer-close"
         data-action="drawerClose"
         data-drawer-focus-key="drawerClose"
         data-keyboard-focus="true"
@@ -31,7 +31,7 @@
     <p class="ba-drawer-blocker-summary">{{blocker.summary}}</p>
     {{#if blocker.actionable}}
       <button type="button"
-        class="ba-drawer-blocker-action"
+        class="ba-btn ba-drawer-blocker-action"
         data-action="drawerResolveBlocker"
         data-blocker-id="{{blocker.id}}"
         data-blocker-action="{{blocker.action}}"
@@ -71,7 +71,7 @@
           <span class="ba-drawer-status">{{statusLabel}}</span>
           <div class="ba-drawer-row-actions">
             <button type="button"
-              class="ba-drawer-action-focus"
+              class="ba-btn ba-drawer-action-focus"
               data-action="drawerFocus"
               data-participant-uuid="{{uuid}}"
               data-token-uuid="{{tokenUuid}}"
@@ -81,7 +81,7 @@
               Focus/Control
             </button>
             <button type="button"
-              class="ba-drawer-action-target"
+              class="ba-btn ba-drawer-action-target"
               data-action="drawerTarget"
               data-participant-uuid="{{uuid}}"
               data-token-uuid="{{tokenUuid}}"

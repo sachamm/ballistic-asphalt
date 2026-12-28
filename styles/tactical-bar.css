@@ -89,7 +89,8 @@ body.ba-bar-docked [data-ba-dock-panel] .ba-drawer-part { overflow: visible; }
   border-radius: 6px;
   overflow: hidden;
 }
-.ballistic-asphalt .ba-drawer-part { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; overflow: hidden; }
+/* The list scrolls; the whole part does so only when the header and blocker alone are too tall. */
+.ballistic-asphalt .ba-drawer-part { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; overflow: hidden auto; scroll-padding-block: 0.5rem; }
 .ballistic-asphalt .ba-drawer-header,
 .ballistic-asphalt .ba-drawer-hidden-notice { flex: 0 0 auto; }
 .ballistic-asphalt .ba-drawer-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem 0.6rem; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--ba-border-subtle); }
@@ -134,8 +135,8 @@ body.ba-bar-docked [data-ba-dock-panel][hidden] { display: none; }
 .ballistic-asphalt .ba-launcher-summary { flex: 1 1 min(100%, 12rem); min-width: 0; font-weight: bold; color: var(--ba-text-primary); }
 .ballistic-asphalt .ba-launcher-checklist,
 .ballistic-asphalt .ba-exact-overrides { min-width: 0; background: var(--ba-surface-raised); border: 1px solid var(--ba-border-subtle); border-radius: 4px; padding: 0.25rem 0.5rem; }
-.ballistic-asphalt .ba-tactical-bar-part summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; color: var(--ba-text-primary); font-weight: bold; scroll-margin-block: 8px; }
-.ballistic-asphalt .ba-tactical-bar-part summary:focus-visible,
+.ballistic-asphalt :is(.ba-tactical-bar-part,.ba-drawer-part) summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; color: var(--ba-text-primary); font-weight: bold; scroll-margin-block: 8px; }
+.ballistic-asphalt :is(.ba-tactical-bar-part,.ba-drawer-part) summary:focus-visible,
 .ballistic-asphalt .ba-dock-panel-heading:focus-visible { outline: 3px solid var(--ba-border-strong); outline-offset: 3px; }
 .ballistic-asphalt .ba-launcher-refusals,
 .ballistic-asphalt .ba-launcher-warnings,

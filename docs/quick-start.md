@@ -25,33 +25,40 @@ saved-data and vault boundaries.
 1. Create a disposable Foundry world using Ballistic Asphalt.
 2. Open Game Settings → Configure Settings → Ballistic Asphalt → Create practice
    scene. The menu adds two original cars, two drivers and an empty arena.
-3. Open either vehicle sheet and select **Start scene encounter**. An active GM
-   resolves shared gameplay commands. All participating vehicles need a driver.
+3. Open the **Tactical Bar** and select **Start scene encounter**. Open the bar
+   with its car button in the scene controls or with Alt+T. It opens for everyone when an encounter
+   starts, unless a player turned that off. The rest of the encounter is played
+   from the bar: it follows the counter you select. An active GM resolves shared gameplay
+   commands. All participating vehicles need a driver.
    The encounter runs on the scene the GM was viewing when it started: until it
    ends, commands act only through counters on that scene. While the GM views
    another scene, commands wait (they are refused with that reason) because
    walls, counters and movement are checked on the GM's view; phase ends still
    resolve on the encounter's scene.
-4. At the start of a phase, set a new speed if desired. A vehicle can change speed
-   once per turn. Resolve faster vehicles' movement first. At equal speeds the
+4. At the start of a phase, use **Speed** to set a new speed if desired. A
+   vehicle can change speed once per turn. Resolve faster vehicles' movement first. At equal speeds the
    driver with the better reflex roll moves first, or uses **Let others go
-   first** in the "This phase" panel. If hard braking causes a crash, resolve it
-   as that phase's movement.
-5. Select an owned token. Choose a maneuver and distance, then use **Preview
-   movement** and **Commit movement**. Rotation zero faces the top of the map;
+   first** in the bar's **Move** tray. If hard braking causes a crash, use
+   **Resolve forced state** as that phase's movement.
+5. Select an owned token and open **Move**. Choose a maneuver and distance, then
+   use **Preview on map** and commit the move. Rotation zero faces the top of the map;
    positive turn/drift values go right. Fractional movement remains straight,
    except for a pivot at 5 mph.
-   Controlled skids add a quarter-inch-step distance to a bend or swerve; use the
-   pending-crash control to perform the skid on the next movement phase.
-6. After movement, target the opposing token using Foundry's target tool. Choose
-   a firer, exposed facing and target part, then fire from the equipment list.
-7. The GM uses **Resolve damage & next phase** after movement is complete. Attacks
+   Controlled skids add a quarter-inch-step distance to a bend or swerve; use
+   **Resolve forced state** to perform the skid on the next movement phase.
+6. After movement, target the opposing token using Foundry's target tool. Open
+   **Fire**, choose the firer, exposed facing and target part, then fire.
+7. The GM uses **Resolve damage & next phase** in the bar after movement is complete. Attacks
    declared in that phase resolve together; a target may return fire before its
-   pending damage is applied. Use **Waive remaining movement** for adjudicated
+   pending damage is applied. Use **Waive movement** in the **Move** tray for adjudicated
    exceptions rather than bypassing the phase budget.
-8. Repeat through phase five. Automatic fire and fire effects are processed at
-   the turn boundary, then handling recovers as the next turn begins. End the encounter after pending attacks
-   have resolved.
+8. Repeat through the last phase of the turn. Automatic fire and fire effects are processed at
+   the turn boundary, then handling recovers as the next turn begins. End the
+   encounter from the bar's **GM Queue** after pending attacks have resolved.
+
+Hazards, falls, ramps, boarding, melee, equipment switches, fixed-obstacle, ditch and
+rubble collisions, and the GM damage tool are still on the vehicle and character
+sheets.
 
 ## Design a vehicle
 
@@ -172,20 +179,20 @@ way. Later changes use training or the GM's ordinary record controls.
 The GM damage tool applies a known amount to the chosen facing. Collision tools
 calculate impact damage, speed changes and control consequences; the GM positions
 the counters at contact. A pending crash is
-resolved with its dedicated control before normal maneuver selection resumes.
+resolved with **Resolve forced state** in the Tactical Bar before normal maneuver selection resumes.
 For each impact facing, choose the vehicle's physical body face touching the
 other vehicle. A collision labeled head-on can still involve another body face.
 A ramplate helps only when its installed front face participates; a packed spare
 does not help.
 
 **From counter contact** is the default for the type and both facings. It reads
-them from the saved token positions. Resolve the collision from the ramming
-vehicle's sheet, with the struck vehicle targeted. Choose a type or facing to
+them from the saved token positions. Resolve the collision in the Tactical Bar's
+**Collision** tray, with the ramming vehicle selected and the struck vehicle targeted. Choose a type or facing to
 override the geometry, for example when the defender picks a border case. The
 chat report lists every field where your choice and the geometry differ.
 **Sideswipe direction** works the same way. If the counters show the targeted
-vehicle as the rammer of a T-Bone or Rear-End, resolve the collision from that
-vehicle's sheet, or tick **This vehicle rammed (border case)** to rule otherwise. That
+vehicle as the rammer of a T-Bone or Rear-End, select that vehicle and
+resolve the collision from there, or tick **This vehicle rammed (border case)** to rule otherwise. That
 box clears after each submission. At exactly 45 or 135 degrees ask the defender
 to choose a type. In a pile-up, resolve the first pair the preview identifies,
 then the next. For simultaneous contact the GM chooses which pair goes first.
@@ -197,27 +204,27 @@ the same face does no further damage. Turning or moving farther into the
 other counter can start another impact. If an impact was interrupted, check
 what was saved and adjudicate the rest with the damage tool.
 
-Below the **Vehicle collision** controls, the sheet previews the collision for the
+In the same tray, the bar shows the GM a preview of the collision for the
 targeted counter before anything is rolled. It shows the refusal the command would give
 now (counters apart, continued contact, the other vehicle as rammer), or the plan: type
 and facings, impact speed and ram dice, what each vehicle takes of the roll (the other's
 DM, ramplates and bumper-spike dice), speeds after, control hazards and any choice that
 differs from the counter contact. It updates as you change the selection, the target or
-the counters, and it never writes anything. While the GM adjudication panel is open,
+the counters, and it never writes anything. While the tray is open,
 the same plan is drawn on the canvas for you alone. Your vehicle's impact face is a wide
 orange line and the other vehicle's a narrow blue line over it, each just inside its
 counter, so both show even where overlapping counters put them together. A red dot
 marks the contact point, labelled
 with the type, impact speed, ram dice, speeds after and hazards. It disappears when
-the plan is refused, the panel closes or the sheet closes.
+the plan is refused or the tray closes.
 
 A vehicle that drives, slides or rolls over a person on foot hits them, and the damage and
 control roll are applied at once. The movement preview names anyone on the path. Passing in the
 next square is safe, apart from blades. People in cover, or under a vehicle as it lands, are left to you: position the
-counters, target the person and use the same **Vehicle collision** controls. Move the person's
+counters, target the person and use the same **Collision** tray. Move the person's
 counter clear afterwards.
 
-**Fixed obstacle collision**, in the same GM panel, resolves a vehicle hitting a
+**Fixed obstacle collision**, in the GM panel of the vehicle sheet, resolves a vehicle hitting a
 Region tagged `fixedObstacle` (see Terrain Regions). Position the counter
 touching the Region and choose the obstacle, then **Head-on** or **Sideswipe**:
 - A head-on uses the leading face by default (the rear for a reversing vehicle).
@@ -365,7 +372,7 @@ Regions in the order they are touched:
 - Entering water deeper than 6 inches applies a D2 hazard, and the result lists
   the depth limit. While any part of a maneuver's path is in water, a maneuver
   whose base difficulty is over D3 is refused. So is braking harder than D3
-  while the counter is in water. The vehicle sheet shows this limit while the
+  while the counter is in water. The Tactical Bar explains the refusal while the
   counter is in water. At the end of each turn, a vehicle whose counter is in
   water loses 5 mph per whole half foot of the deepest water it is in (with
   off-road suspension, only water over 1.5 ft counts), so 1.2 ft costs 10 mph.

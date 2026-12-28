@@ -57,9 +57,14 @@ export function previewReadout(preview) {
   const text=String(preview.publicMessage??"");
   if(!preview.ok)return {ok:false,text:text||"This move is not possible.",notes:[]};
   const inches=value=>`${Math.round(Number(value)*100)/100}"`;
+  // The words repeat what the map marks: where the counter ends and each thing in its way.
+  const round=value=>Number(Number(value).toFixed(3)),at=({x,y})=>[x,y].every(Number.isFinite)?` at X ${round(x)}, Y ${round(y)}`:"";
+  const {pose={},hazards=[],pedestrians=[]}=preview,ends=at(pose);
+  const people=pedestrians.map(row=>row.name??row).filter(name=>!hazards.some(row=>row.kind==="pedestrian"&&row.name===name));
   return {ok:true,text:[Number.isFinite(preview.difficulty)?`Difficulty D${preview.difficulty}`:"",
-    Number.isFinite(preview.spent)&&Number.isFinite(preview.allowance)?`${inches(preview.spent)} of ${inches(preview.allowance)} used this phase`:""].filter(Boolean).join(" · ")||text,
-  notes:[...new Set([...(preview.hazards??[]).map(row=>`In the way: ${row.name}`),...(preview.pedestrians??[]).map(row=>`Person in the path: ${row.name??row}`)])]};
+    Number.isFinite(preview.spent)&&Number.isFinite(preview.allowance)?`${inches(preview.spent)} of ${inches(preview.allowance)} used this phase`:"",
+    ends?`Ends${ends}${Number.isFinite(pose.rotation)?`, facing ${round(pose.rotation)}°`:""}`:""].filter(Boolean).join(" · ")||text,
+  notes:[...new Set([...hazards.map(row=>`${row.kind==="pedestrian"?"Person in the path":"In the way"}: ${row.name}${at(row)}`),...people.map(name=>`Person in the path: ${name}`)])]};
 }
 
 export const AIM_PARTS=Object.freeze([
@@ -117,18 +122,20 @@ export function paceInputs({actor,draft=null,errors={}}={}) {
     prone:Boolean(walk.prone),running:pace==="run"?number("runSpeed","Running speed (mph)",speed,{limits:{min:0,max:limit,step:2.5},errors}):null};
 }
 
-/** The one contact a "this vehicle rammed" answer was given for. */
 /** A sideswipe's direction as the collision command takes it. */
 export const oppositeDirections=direction=>direction==="same"?false:direction==="opposite"?true:direction??"auto";
+/** The one contact a "this vehicle rammed" answer was given for. */
 export const rammerContact=c=>JSON.stringify([c.contactKey,c.tokenAUuid,c.tokenBUuid,c.geometryRevision??null]);
 const MAP=["auto","From the map"],FACES=[MAP,["front","Front"],["right","Right"],["rear","Rear"],["left","Left"]];
 const TYPE_LABELS={"head-on":"Head-on","rear-end":"Rear-end","t-bone":"T-bone",sideswipe:"Sideswipe"};
-export function collisionInputs({ledger=null,boundary=false}={}) {
+export function collisionInputs({ledger=null,boundary=false,places={}}={}) {
+  // A long vehicle or truck may be struck on more places than the four faces.
+  const faces=named=>named?.length?[MAP,...named]:FACES;
   const mine=ledger?.scope?.command==="collision",held=field=>mine?ledger.getOverride?.(field)?.usedValue??"auto":"auto";
   return [
     ...(boundary?[]:[{field:"type",label:"Collision type",options:choices([MAP,...COLLISION_TYPES.map(type=>[type,TYPE_LABELS[type]??type])],held("type"))}]),
-    {field:"sideA",label:"Own impact facing",options:choices(FACES,held("sideA"))},
-    {field:"sideB",label:"Opponent impact facing",options:choices(FACES,held("sideB"))},
+    {field:"sideA",label:"Own impact facing",options:choices(faces(places.A),held("sideA"))},
+    {field:"sideB",label:"Opponent impact facing",options:choices(faces(places.B),held("sideB"))},
     {field:"direction",label:"Sideswipe direction",options:choices([MAP,["same","Same direction"],["opposite","Opposite direction"]],held("direction"))}
   ];
 }

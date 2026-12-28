@@ -214,7 +214,7 @@ test("boundary choices are bound to geometry and live defender authority",async(
 });
 
 test("the GM sees a contact's outcome for the choices made so far, and nobody else does",async()=>{
-  const {deps,source,target}=setup(true),asked=[];
+  const {deps,source,target,car,enemy}=setup(true),asked=[];
   const live={tokenAUuid:source.document.uuid,tokenBUuid:target.document.uuid,contact:"Actor.a|Actor.b",geometryRevision:"r1",
     geometry:{type:"t-bone",faceA:"front",faceB:"left"}};
   const get=createTacticalBarInput({...deps,boundaryCollisionPreview:()=>live,
@@ -230,6 +230,11 @@ test("the GM sees a contact's outcome for the choices made so far, and nobody el
   await get({ui});
   const [,choice]=asked.pop();
   assert.deepEqual([choice.type,choice.opposite,choice.rammerConfirmed],["sideswipe",true,true]);
+  // A bare truck cab is met from behind on its back; a long vehicle's sides are in halves.
+  car.system.design={body:"cabOverEngine",bed:""};enemy.system.design={body:"bus30"};
+  const [,own,opposing]=bar(await get({ui})).tray.collision.overrideFields.map(field=>field.options.map(option=>option.value));
+  assert.ok(own.includes("cabBack")&&!own.includes("rear"));assert.ok(opposing.includes("leftBack"));
+  asked.length=0;
   // The defender classifies a border contact first, and counters apart have no outcome.
   live.geometry={border:true,rammer:"B"};
   assert.equal((await get({ui})).collision.plan,undefined);

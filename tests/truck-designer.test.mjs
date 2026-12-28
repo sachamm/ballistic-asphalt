@@ -110,7 +110,6 @@ test("when a truck is in the world, other vehicles and pedestrians gain cabBack 
   const carCtx=await sheetFor(car)._prepareContext({});
   assert.ok(carCtx.targetFacings.some(f=>f.value==="cabBack"));
   assert.ok(carCtx.targetFacings.some(f=>f.value==="bedFront"));
-  assert.ok(carCtx.collisionFacings.some(f=>f.value==="cabBack"));
 
   const pedCtx=await sheetFor(p2)._prepareContext({});
   assert.ok(pedCtx.personalBackHalves.some(f=>f.value==="cabBack"));

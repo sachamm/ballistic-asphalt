@@ -493,7 +493,7 @@ function buildCollisionSection({collision=null,pendingPush=null,pointPicker=null
     showGmResolve:activeStage==="gm-resolution"||Boolean(canGmResolve&&hasPair&&!apart&&activeStage==="contact"&&admission==="new"),
     planText:String(collision?.plan?.text??""),overlay:collision?.plan?.overlay??null,
     showWaitingForGm:Boolean(!viewerIsGM&&hasPair&&!apart&&activeStage==="contact"),
-    overrideFields:collisionInputs({ledger:overrideLedger,boundary:Boolean(boundary)}),
+    overrideFields:collisionInputs({ledger:overrideLedger,boundary:Boolean(boundary),places:collision?.places}),
     stage:activeStage,isContactStage:activeStage==="contact",isBoundaryStage:activeStage==="boundary",
     isGmResolutionStage:activeStage==="gm-resolution",isPendingPushStage:activeStage==="pending-push",
     admission,admissionLabel:apart?`These counters are not touching. A collision is resolved once they touch${viewerIsGM?"; you can drag a counter to the point of contact":""}.`:admission==="interrupted"?"Interrupted collision recovery":(admission==="continued"?"Continued contact":derived?`New contact: ${COLLISION_TYPE_LABELS[derived.type]??derived.type}, ${derived.faceA} against ${derived.faceB}`:"New contact"),

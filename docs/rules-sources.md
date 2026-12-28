@@ -1218,8 +1218,8 @@ too.
   separately, so a stop record saved without its speed, or a speed saved
   without the whole stop record, is reported as such. A failure
   becomes a GM note, and the turn still ends.
-- The vehicle sheet shows the first sentence of the service's refusal while the
-  counter is in water, linked to the maneuver select and the speed button.
+- The Tactical Bar shows the service's refusal on the maneuver or speed change
+  while the counter is in water.
 
 Sacha's rulings, December 24, 2026 (recorded on #13): the first three readings
 are confirmed as built, and in-between depths are now ruled.
@@ -10026,7 +10026,7 @@ Tests: `tests/ammunition-variants.test.mjs`.
 ## Taking over from a driver who is out (Classic p. 30)
 
 While the vehicle moves, someone aboard can take the controls from a driver who
-is killed, unconscious, stunned or gone. "Take control" is on the vehicle sheet.
+is killed, unconscious, stunned or gone. "Take control" is in the Tactical Bar.
 - **Cycle:** only the passenger of an attached sidecar. They can steer but not
   brake or accelerate, so the cycle still slows by 5 mph a turn. They can fire
   any weapon, the cycle's included, but not in a turn in which they steer.
@@ -15267,8 +15267,8 @@ change.
 let either go first.
 - *Who rolls what.* Each driver's reflex roll at the start of the fight (p. 9): one die plus driving skill, with the
   body armor penalty. The whole result is compared, not just the handling bonus, so an 8 beats a 6.
-- *What the choice is.* That driver moves when they like. Until they move, or use **Let others go first** in the "This
-  phase" panel, vehicles at the same speed with slower reflexes wait. Letting them go lasts for the phase, or until the
+- *What the choice is.* That driver moves when they like. Until they move, or use **Let others go first** in the Tactical
+  Bar, vehicles at the same speed with slower reflexes wait. Letting them go lasts for the phase, or until the
   vehicle's speed changes for any reason; the vehicle still owes its movement and can take any inch of it between the others' inches. With three or more at one speed,
   each waits only for those with better reflexes who haven't let them go.
 - Nothing is asked when speeds differ, and nobody is prompted: moving is the choice. The rule also covers crash
