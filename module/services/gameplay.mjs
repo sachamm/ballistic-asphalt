@@ -7247,7 +7247,7 @@ async function saveFiringAction(actor,entries,results,state,{deployment,note,sch
   return note;
 }
 function structuralDeps(state,scene) {
-  return {tokenPose,roll,aboard:aboardUuids(scene,state),riders:(vehicle,token)=>cycleRiders(vehicle,token,state)};
+  return {state,tokenPose,roll,aboard:aboardUuids(scene,state),riders:(vehicle,token)=>cycleRiders(vehicle,token,state)};
 }
 async function commitShots(actor,entries,state,{deployment=null,note="",scheduledAuto=false,response=false,contact=false,feed=null}={}) {
   const contacts=response?[]:incomingFire(entries).map(({defender,attacker})=>({defender,attacker,actor:defender.actor}));
