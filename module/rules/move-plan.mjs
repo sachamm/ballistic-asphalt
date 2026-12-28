@@ -45,7 +45,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   else if(local.special)throw new Error("Continue the pending special maneuver instead of choosing another move.");
   // Classic pp. 15-16: a vehicle in flight only continues straight, and only
   // as far as the jump distance before the GM resolves its landing.
-  const airborne=readAirborne(local.airborne),flight=airborne?airborneMove(flightAtSpeed(airborne,speed),payload,stamp):null;
+  const airborne=readAirborne(local.airborne,{ruleset}),flight=airborne?airborneMove(flightAtSpeed(airborne,speed),payload,stamp):null;
   // A falling vehicle goes straight on too, until its impact is due (p. 16).
   const falling=readFalling(local.falling,{ruleset});if(falling)requireFallMovement(falling,{kind:payload.kind,stamp,ruleset});
   if(wheelDisabled&&payload.kind!=="straight")throw new Error("Missing wheels prevent steering.");

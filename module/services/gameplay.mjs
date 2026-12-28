@@ -276,7 +276,7 @@ import {WIND_SHELL_SOURCE} from "../rules/wind-shell.mjs";
 import {finishWindShell,interceptWindShell,slowAfterShellLoss} from "./wind-shell.mjs";
 import {interceptCoat} from "./radar-coat.mjs";
 import {emptyMagazine} from "../rules/rocket-magazine.mjs";
-import {criticalText,handCriticalDamage} from "../rules/critical-hits.mjs";
+import {criticalText,handCriticalDamage,structuralCriticalDamage} from "../rules/critical-hits.mjs";
 import {isCritical,registerCriticalHits,sideOpen,withCritical} from "./critical-hits.mjs";
 import {coatOn,workingCoats} from "../rules/radar-hiding.mjs";
 import {RADAR_PROOF_SOURCE,radarProofType} from "../rules/armor-types.mjs";
@@ -3776,7 +3776,8 @@ async function startEncounter(user) {
   // weather for firing and the building scenario keep their latest values.
   const started=await mutateEncounter(latest=>{
     if(latest.active||(latest.id??"")!==(previous.id??""))throw new Error("Another encounter started while this one was set up; end it before starting another.");
-    return {...state,nightCombat:latest.nightCombat??false,buildingScenario:latest.buildingScenario===true,firingWeather:latest.firingWeather??"clear"};
+    const weather=latest.firingWeather??"clear";
+    return {...state,nightCombat:latest.nightCombat??false,buildingScenario:latest.buildingScenario===true,firingWeather:weather==="fog"&&!deluxe(state)?"heavyRain":weather};
   });
   Object.assign(state,started);
   rememberVehicles(startScene,tokenPose);
@@ -6769,7 +6770,11 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false,
       structures.push({wall:shot.opening,amount:split.wall,note:"Opening hit, "+split.person+" through to the pedestrian"});
       penetrating=split.person;
     }
-    if(shot.object?.aim)structures.push({wall:shot.object,amount:rolledAmount});
+    if(shot.object?.aim){
+      const critical=!flungMine&&deluxe(state)&&isCritical(attack,data);
+      if(critical)attack.critical="double";
+      structures.push({wall:shot.object,amount:rolledAmount,critical});
+    }
     const baseAmount=pedestrian?((shot.opening||underwater)&&!penetrating?0:onFootDamage(Math.max(1,penetrating),data)):rolledAmount;
     const amount=data.personal&&!pedestrian&&tire===undefined&&data.vehicleEffect==="half"?Math.floor(baseAmount/2):baseAmount;
     let hitSidecar=targetingSidecar;
@@ -6780,7 +6785,8 @@ async function strike(shot,count,state,{beam=false,indices,offset=0,sweep=false,
     if(soft&&softReach({pedestrian,tire:tire!==undefined,cycle:cycleTarget&&["front","rear","left","right"].includes(side),sidecar:hitSidecar,part:Boolean(shot.mountHit?.pintle)||Boolean(lightTarget)||Boolean(rackTarget)||Boolean(stationTarget)||Boolean(carrierTarget)||Boolean(topPod)||trikeTopAutoTurret||payload.targetType==="turret"||payload.targetType==="bedBox"||attack.pod==="pod"})==="none"){harmless++;continue;}
     // Critical hits (Deluxe 1985 p. 18, a world option): decided by the armor the target has there now.
     const critical=!shot.object&&attack.hit&&!flungMine&&!(soft&&!pedestrian&&!rider&&tire===undefined)&&isCritical(attack,data);
-    if(shot.object||shot.opening&&amount<=0)damage+=amount;
+    if(shot.object?.aim&&attack.critical)damage+=structuralCriticalDamage(rolledAmount,{kind:shot.object.aim,critical:true,...edition(state)});
+    else if(shot.object||shot.opening&&amount<=0)damage+=amount;
     else {
       const plainHit={actorUuid:targetActor,weapon:true,...(data.personal?{handWeapon:true,antiVehicle:data.vehicleEffect==="full"||data.vehicleEffect==="half"}:{}),...(soft?{softOnly:true}:{}),...(pedestrian&&!roofPerson(payload.targetType)&&hitFromFront(tokenPose(shot.target).pose,tokenPose(source).pose)?{fromFront:true}:{}),...contact(attack.pod==="pod"),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,...(plantShorting(data)?{plantShort:true}:{}),...(data.napalm?{napalm:true}:{}),fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:metalLossThreshold(data),travelHeading};
       const hit=critical?await withCritical(plainHit,state,rider?game.actors.get(rider.id??rider)??null:null):plainHit;
@@ -8944,6 +8950,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
     const saved=await mutateEncounter(latest=>{if(liveEncounter()!==seen)throw unchanged;return change(latest);},{options:tag});
     for(const name of Object.keys(state))delete state[name];
     Object.assign(state,saved);
+    gameplayClock(state);
   };
   // A save that did not read back as written is judged by the checks after
   // it, which read the saved record and encounter themselves.

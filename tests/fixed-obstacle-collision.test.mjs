@@ -1065,3 +1065,15 @@ test("with the optional rule on, hitting a fixed object can stun the driver and 
   }
   game.settings.get=get;
 });
+
+test("legacy obstacle collision defers control loss on the Original clock",async()=>{
+  resetGameplay({ruleset:"deluxe-1985"});
+  const {car,collide}=await setup();
+  delete saved.rules.ruleset;
+  const original=structuredClone(saved.rules);
+  Object.assign(saved,{turn:2,phase:2});
+  car.system.handling=-6;
+  await collide({type:"head-on",obstacleDm:"1"});
+  assert.equal(car.system.turnState.crash?.notBefore,12);
+  assert.deepEqual(saved.rules,original);
+});

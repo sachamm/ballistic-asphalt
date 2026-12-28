@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,token,scene,RegionDocument,mergePath,command,saved,gun,phases,roadDrawing,mixedLinkCar} from "./support/gameplay-fixture.mjs";
+import {setRuleset,resetGameplay,driver,vehicle,token,scene,RegionDocument,mergePath,command,saved,gun,phases,roadDrawing,mixedLinkCar} from "./support/gameplay-fixture.mjs";
 import {openingHit,buildingMiss} from "../module/rules/structural-fire.mjs";
 
 beforeEach(()=>{resetGameplay();canvas.scene=scene;});
@@ -352,4 +352,38 @@ test("an upward wall interception selects the impact floor above the missed targ
     }
   });
   assert.deepEqual(impact,{at:point,radius:2,options:{ground:30,half:true,levels:["upper"]}});
+});
+
+test("fog carries into Classic as heavy rain and permits firing",async()=>{
+  setRuleset("deluxe-1985");
+  const fire=await setup();
+  await command("setFiringWeather",null,{weather:"fog"});
+  await command("end");
+  assert.equal(saved.firingWeather,"fog");
+  setRuleset("classic-2014");
+  box(300,800,250,200);
+  await command("start");
+  assert.equal(saved.firingWeather,"heavyRain");
+  await fire();
+});
+
+for(const [ruleset,remaining] of [["deluxe-1985",2],["classic-2014",5]])test(`vehicle structural critical uses frozen ${ruleset}`,async()=>{
+  setRuleset(ruleset);
+  const get=game.settings.get;
+  game.settings.get=(scope,key)=>["publication-deluxe-1985","criticalHits"].includes(key)?true:get(scope,key);
+  const post=box(400,880,50,40,8,null),fire=await setup();
+  setRuleset(ruleset==="classic-2014"?"deluxe-1985":"classic-2014");
+  globalThis.Roll=class extends Roll {
+    async evaluate(){
+      await super.evaluate();
+      if(this.formula==="2d6"){
+        this.total=12;
+        for(const die of this.dice[0].results)die.result=6;
+      }
+      return this;
+    }
+  };
+  const report=await fire({structure:"lamppost",modifier:10});
+  assert.equal(terrain(post).dp,remaining,report);
+  assert.match(report,new RegExp((8-remaining)+" damage"));
 });
