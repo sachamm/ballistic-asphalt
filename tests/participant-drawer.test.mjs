@@ -703,15 +703,19 @@ test("nested frameless app isolation dispatches click, descendant SVG click, aux
       const el=this._document.createElement("div");
       el.id=this.id;
       for(const c of this.options.classes)el.classList.add(c);
-      // Foundry ApplicationV2 attaches its own click listener before _onRender runs.
-      el.addEventListener("click",event=>{
+      // Foundry ApplicationV2 attaches click/auxclick/contextmenu action listeners before _onRender runs.
+      const dispatchFrame=event=>{
         const actionEl=event.target?.closest?.("[data-action]");
         if(!actionEl)return;
         const name=actionEl.getAttribute("data-action");
         const entry=this.options.actions[name];
         const fn=typeof entry==="function"?entry:entry?.handler;
-        if(typeof fn==="function")fn.call(this,event,actionEl);
-      });
+        const buttons=Array.isArray(entry?.buttons)?entry.buttons:[0];
+        if(typeof fn==="function"&&buttons.includes(event.button??0))fn.call(this,event,actionEl);
+      };
+      el.addEventListener("click",dispatchFrame);
+      el.addEventListener("auxclick",dispatchFrame);
+      el.addEventListener("contextmenu",dispatchFrame);
       return el;
     }
     async _onRender(){}
@@ -810,6 +814,12 @@ test("nested frameless app isolation dispatches click, descendant SVG click, aux
   targetBtn.dispatchEvent(ctxEvent);
   assert.equal(ctxEvent.defaultPrevented,true);
   assert.deepEqual([drawerTargetCalls.length,barAuxClicks,barContextMenus],[2,0,0]);
+  // Right-click on drawerFocus (auxclick + contextmenu) also invokes exactly once under frame contextmenu dispatch.
+  focusBtn.dispatchEvent(new MiniEvent("auxclick",{bubbles:true,button:2}));
+  const focusCtx=new MiniEvent("contextmenu",{bubbles:true,cancelable:true,button:2});
+  focusBtn.dispatchEvent(focusCtx);
+  assert.equal(focusCtx.defaultPrevented,true);
+  assert.equal(drawerFocusCalls.length,3);
   // Unsupported button=3 on drawerTarget and auxclick button=2 on drawerClose -> 0 invocations on both.
   targetBtn.dispatchEvent(new MiniEvent("auxclick",{bubbles:true,button:3}));
   closeBtn.dispatchEvent(new MiniEvent("auxclick",{bubbles:true,button:2}));
@@ -818,7 +828,7 @@ test("nested frameless app isolation dispatches click, descendant SVG click, aux
   // 4. Native Enter on focused Drawer button -> 1 Drawer, 0 TacticalBar, 0 core side effects.
   focusBtn.focus();
   env.pressKey({key:"Enter",code:"Enter",keyCode:13,windowsVirtualKeyCode:13});
-  assert.deepEqual([drawerFocusCalls.length,barClicks,barKeydowns],[3,0,0]);
+  assert.deepEqual([drawerFocusCalls.length,barClicks,barKeydowns],[4,0,0]);
 
   // 5. Native physical Space (key: " ", code: "Space", windowsVirtualKeyCode: 32) -> 1 Drawer, 0 TacticalBar, 0 pause!
   targetBtn.focus();
@@ -837,7 +847,7 @@ test("nested frameless app isolation dispatches click, descendant SVG click, aux
 
   // 7. Click on sibling TacticalBarApp button -> 1 TacticalBar, 0 Drawer.
   env.openerBtn.dispatchEvent(new MiniEvent("click",{bubbles:true,button:0}));
-  assert.deepEqual([barClicks,drawerFocusCalls.length,drawerTargetCalls.length],[1,3,3]);
+  assert.deepEqual([barClicks,drawerFocusCalls.length,drawerTargetCalls.length],[1,4,3]);
 
   await drawer.close({animate:false});
 });
@@ -1165,6 +1175,10 @@ test("placeDrawerElement handles missing desktop/narrow containers gracefully",(
   const placed=placeDrawerElement(el,{mode:"narrow",doc});
   assert.equal(placed.container,doc.body);
   assert.equal(el.parentElement,doc.body);
+  // Desktop flex styles are cleared when narrow mode falls back to doc.body.
+  el.style.order="99";el.style.flex="1";el.style.minWidth="0";
+  placeDrawerElement(el,{mode:"narrow",doc});
+  assert.deepEqual([el.style.order,el.style.flex,el.style.minWidth],["","",""]);
 });
 
 test("review regressions: world-actor selection fallback, inactive hidden gating, and non-row focus fallback",async()=>{
@@ -1277,6 +1291,20 @@ test("Codex PR #877 regressions: hidden movement dependencies use movesBefore pr
     assert.equal(ctx.rows[0].waitsForHidden,expectWait);
     assert.equal(ctx.nextOwedMover?.uuid??null,expectNext);
   }
+  // Falsy empty UUIDs do not collide; mixed hidden flags across participants + obligations redact both.
+  const emptyUuidCtx=buildParticipantDrawerContext({
+    state:{active:true,id:"enc-falsy",turn:1,phase:1,participants:[]},
+    participants:[makeVehicle("","Hidden Blank",40,{hidden:true}),makeVehicle("","Visible Blank",20,{hidden:false})],
+    viewerIsGM:false
+  });
+  assert.deepEqual(emptyUuidCtx.rows.map(r=>r.name),["Visible Blank"]);
+  const mixedCtx=buildParticipantDrawerContext({
+    state:{active:true,id:"enc-mix",turn:1,phase:1,participants:["Actor.a","Actor.b","Actor.c"]},
+    participants:[makeVehicle("Actor.a","Hidden In List",50,{hidden:true}),makeVehicle("Actor.b","Hidden In Ob",40,{hidden:false}),makeVehicle("Actor.c","Visible C",20,{hidden:false})],
+    obligations:{movers:[{uuid:"Actor.b",name:"Hidden In Ob",hidden:true,speed:40,allowance:1,spent:0,remaining:1}]},
+    viewerIsGM:false
+  });
+  assert.deepEqual(mixedCtx.rows.map(r=>r.name),["Visible C"]);
 
   // 2. CSS contract and live Chromium check: desktop .ba-drawer-part constrains .ba-drawer-list so it scrolls.
   const css=readFileSync(new URL("../styles/tactical-bar.css",import.meta.url),"utf8");

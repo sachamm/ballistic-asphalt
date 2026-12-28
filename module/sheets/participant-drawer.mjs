@@ -68,6 +68,18 @@ export function syncDrawerOpener(openerButton,drawer,{controlsId}={}) {
   return open;
 }
 
+function clearDesktopFlexStyles(element) {
+  if(!element?.style)return;
+  element.style.removeProperty?.("order");
+  element.style.removeProperty?.("flex");
+  element.style.removeProperty?.("min-width");
+  if(!element.style.removeProperty) {
+    element.style.order="";
+    element.style.flex="";
+    element.style.minWidth="";
+  }
+}
+
 export function placeDrawerElement(element,{
   mode="desktop",
   doc=element?.ownerDocument??globalThis.document??null,
@@ -82,16 +94,7 @@ export function placeDrawerElement(element,{
     const panel=dockPanel??doc?.querySelector?.(DRAWER_DOCK_PANEL_SELECTOR)??null;
     const slot=dockSlot??panel?.querySelector?.(DRAWER_DOCK_SLOT_SELECTOR)??doc?.querySelector?.(`${DRAWER_DOCK_PANEL_SELECTOR} ${DRAWER_DOCK_SLOT_SELECTOR}`)??null;
     if(slot) {
-      if(element.style) {
-        element.style.removeProperty?.("order");
-        element.style.removeProperty?.("flex");
-        element.style.removeProperty?.("min-width");
-        if(!element.style.removeProperty) {
-          element.style.order="";
-          element.style.flex="";
-          element.style.minWidth="";
-        }
-      }
+      clearDesktopFlexStyles(element);
       if(element.dataset)element.dataset.drawerLayout="narrow";
       else element.setAttribute?.("data-drawer-layout","narrow");
       if(element.parentElement!==slot)slot.appendChild(element);
@@ -117,6 +120,7 @@ export function placeDrawerElement(element,{
     return {mode:"desktop",container:column};
   }
 
+  clearDesktopFlexStyles(element);
   if(doc?.body&&element.parentElement!==doc.body)doc.body.appendChild(element);
   if(element.dataset)element.dataset.drawerLayout=resolvedMode;
   else element.setAttribute?.("data-drawer-layout",resolvedMode);
@@ -157,33 +161,43 @@ export function buildParticipantDrawerContext({
   const resolvedRegionLabel=regionLabel||localize("BA.Drawer.RegionLabel",DRAWER_DEFAULT_REGION_LABEL);
   const list=Array.isArray(participants)?participants.filter(Boolean):[];
 
+  const obligationMovers=Array.isArray(obligations?.movers)?obligations.movers.filter(Boolean):[];
+  const obligationHiddenUuids=new Set(obligationMovers.filter(m=>Boolean(m.hidden)).map(m=>m.uuid).filter(Boolean));
+  const mergedList=obligationHiddenUuids.size
+    ?list.map(actor=>(!actor.hidden&&actor.uuid&&obligationHiddenUuids.has(actor.uuid))?{...actor,hidden:true}:actor)
+    :list;
   const projected=active
-    ?(obligations&&!(!gm&&list.some(actor=>actor.hidden))
+    ?(obligations&&!(!gm&&mergedList.some(actor=>actor.hidden))
       ?obligations
-      :projectPhaseObligations({state,participants:list,viewerIsGM:gm}))
+      :projectPhaseObligations({state,participants:mergedList,viewerIsGM:gm}))
     :null;
 
-  const hiddenUuids=new Set(list.filter(actor=>Boolean(actor?.hidden)).map(actor=>actor.uuid));
+  const hiddenUuids=new Set([
+    ...mergedList.filter(actor=>Boolean(actor?.hidden)).map(actor=>actor.uuid).filter(Boolean),
+    ...obligationHiddenUuids
+  ]);
   const rawMovers=Array.isArray(projected?.movers)?projected.movers.filter(Boolean):[];
-  const hiddenMoverUuids=new Set([...hiddenUuids,...rawMovers.filter(m=>Boolean(m.hidden)).map(m=>m.uuid)]);
+  const hiddenMoverUuids=new Set([...hiddenUuids,...rawMovers.filter(m=>Boolean(m.hidden)).map(m=>m.uuid).filter(Boolean)]);
   const hiddenTokenUuids=new Set([
-    ...list.filter(actor=>Boolean(actor?.hidden)||(actor?.uuid&&hiddenMoverUuids.has(actor.uuid))).map(actor=>String(actor.tokenUuid??actor.token?.uuid??"")).filter(Boolean),
-    ...rawMovers.filter(m=>Boolean(m.hidden)||hiddenMoverUuids.has(m.uuid)).map(m=>String(m.tokenUuid??"")).filter(Boolean)
+    ...mergedList.filter(actor=>Boolean(actor?.hidden)||(actor?.uuid&&hiddenMoverUuids.has(actor.uuid))).map(actor=>String(actor.tokenUuid??actor.token?.uuid??"")).filter(Boolean),
+    ...obligationMovers.filter(m=>Boolean(m.hidden)||(m.uuid&&hiddenMoverUuids.has(m.uuid))).map(m=>String(m.tokenUuid??"")).filter(Boolean),
+    ...rawMovers.filter(m=>Boolean(m.hidden)||(m.uuid&&hiddenMoverUuids.has(m.uuid))).map(m=>String(m.tokenUuid??"")).filter(Boolean)
   ]);
   const hiddenMoverNames=new Set([
-    ...list.filter(actor=>(Boolean(actor?.hidden)||(actor?.uuid&&hiddenMoverUuids.has(actor.uuid)))&&actor?.name).map(actor=>String(actor.name)),
-    ...rawMovers.filter(m=>(Boolean(m.hidden)||hiddenMoverUuids.has(m.uuid))&&m?.name).map(m=>String(m.name))
+    ...mergedList.filter(actor=>(Boolean(actor?.hidden)||(actor?.uuid&&hiddenMoverUuids.has(actor.uuid)))&&actor?.name).map(actor=>String(actor.name)),
+    ...obligationMovers.filter(m=>(Boolean(m.hidden)||(m.uuid&&hiddenMoverUuids.has(m.uuid)))&&m?.name).map(m=>String(m.name)),
+    ...rawMovers.filter(m=>(Boolean(m.hidden)||(m.uuid&&hiddenMoverUuids.has(m.uuid)))&&m?.name).map(m=>String(m.name))
   ]);
   const visibleNames=new Set([
-    ...list.filter(actor=>!actor?.hidden&&!(actor?.uuid&&hiddenMoverUuids.has(actor.uuid))&&actor?.name).map(actor=>String(actor.name)),
-    ...rawMovers.filter(m=>!m?.hidden&&!hiddenMoverUuids.has(m.uuid)&&m?.name).map(m=>String(m.name))
+    ...mergedList.filter(actor=>!actor?.hidden&&!(actor?.uuid&&hiddenMoverUuids.has(actor.uuid))&&actor?.name).map(actor=>String(actor.name)),
+    ...rawMovers.filter(m=>!m?.hidden&&!(m.uuid&&hiddenMoverUuids.has(m.uuid))&&m?.name).map(m=>String(m.name))
   ]);
   const hiddenExclusiveNames=[...hiddenMoverNames].filter(name=>!visibleNames.has(name));
-  const firstHiddenMoverIndex=rawMovers.findIndex(m=>Boolean(m.hidden)||hiddenMoverUuids.has(m.uuid));
+  const firstHiddenMoverIndex=rawMovers.findIndex(m=>Boolean(m.hidden)||(m.uuid&&hiddenMoverUuids.has(m.uuid)));
   const moverOrder=new Map();
   const visibleMovers=[];
   for(const mover of rawMovers) {
-    if(!gm&&(mover.hidden||hiddenMoverUuids.has(mover.uuid)))continue;
+    if(!gm&&(mover.hidden||(mover.uuid&&hiddenMoverUuids.has(mover.uuid))))continue;
     moverOrder.set(mover.uuid,mover);
     visibleMovers.push(mover);
   }
@@ -211,8 +225,8 @@ export function buildParticipantDrawerContext({
 
   let hiddenBlocking=active&&!gm&&Boolean(
     projected?.hiddenBlocking
-    ||rawMovers.some(m=>(Boolean(m.hidden)||hiddenMoverUuids.has(m.uuid))&&Number(m.remaining??0)>EPS)
-    ||list.some(actor=>(Boolean(actor?.hidden)||(actor?.uuid&&hiddenMoverUuids.has(actor.uuid)))&&!actor?.system?.destroyed&&projectParticipantMovement(actor,state).remaining>EPS)
+    ||rawMovers.some(m=>(Boolean(m.hidden)||(m.uuid&&hiddenMoverUuids.has(m.uuid)))&&Number(m.remaining??0)>EPS)
+    ||mergedList.some(actor=>(Boolean(actor?.hidden)||(actor?.uuid&&hiddenMoverUuids.has(actor.uuid)))&&!actor?.system?.destroyed&&projectParticipantMovement(actor,state).remaining>EPS)
     ||(Array.isArray(blockers)&&blockers.some(entry=>blockerReferencesHidden(entry)))
   );
   const hiddenNotice=hiddenBlocking?HIDDEN_MOVER_NOTICE:"";
@@ -229,8 +243,8 @@ export function buildParticipantDrawerContext({
 
   const visibleEntries=[];
   const seenUuids=new Set();
-  for(let index=0;index<list.length;index++) {
-    const actor=list[index];
+  for(let index=0;index<mergedList.length;index++) {
+    const actor=mergedList[index];
     if(!gm&&(actor.hidden||(actor.uuid&&hiddenMoverUuids.has(actor.uuid))))continue;
     if(actor.uuid&&seenUuids.has(actor.uuid))continue;
     if(actor.uuid)seenUuids.add(actor.uuid);
@@ -915,7 +929,7 @@ export function createParticipantDrawerClass(Base=HeadlessApplicationBase) {
     }
 
     async close(options={}) {
-      if(this._closing&&this._closePromise)return this._closePromise;
+      if(this._closePromise)return this._closePromise;
       const shouldRestoreFocus=Boolean(options?.restoreOpenerFocus||this._hasFocus());
       if(!this.rendered&&!this.element) {
         syncDrawerOpener(this.openerButton,this);
@@ -948,7 +962,7 @@ export function createParticipantDrawerClass(Base=HeadlessApplicationBase) {
 
     static #onDrawerFocus(event,target) {
       if(event?.target?.closest?.("[data-ba-app-root]")!==this.element)return;
-      if(this._handledEvents.has(event))return;
+      if(this._handledEvents.has(event)||event?.type==="contextmenu")return;
       const actionEl=target??event.target?.closest?.("[data-action]")??null;
       if(isDisabledControl(actionEl)||!isPermittedMouseButton(event,[0,1,2]))return;
       this._handledEvents.add(event);
@@ -963,7 +977,7 @@ export function createParticipantDrawerClass(Base=HeadlessApplicationBase) {
 
     static #onDrawerTarget(event,target) {
       if(event?.target?.closest?.("[data-ba-app-root]")!==this.element)return;
-      if(this._handledEvents.has(event))return;
+      if(this._handledEvents.has(event)||event?.type==="contextmenu")return;
       const actionEl=target??event.target?.closest?.("[data-action]")??null;
       if(isDisabledControl(actionEl)||!isPermittedMouseButton(event,[0,1,2]))return;
       this._handledEvents.add(event);
