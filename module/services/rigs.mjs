@@ -3,13 +3,14 @@
 // retractable windjammer, assault ramp, rampCargo & flatbed spill (issue #28, Track B slice 3b; pp. 18-19, 62-64).
 import {
   ASSAULT_RAMP,EMERGENCY_PLATE,FIFTH_WHEEL_DP,LANDING_LEG_DP,SEMI_FLATBED_SPILL_DIFFICULTY,
-  WINDJAMMER_RETRACT,fifthWheelDamage,isFullTrailer,isSemiFlatbed,isSemiTrailer,isTractorBody,
-  looseBigTrailerImpactFormula,semiFlatbedSpill,semiFlatbedSpillChance,vehicleCargoSpaces
+  WINDJAMMER_RETRACT,assaultRampClosePhases,fifthWheelDamage,isFullTrailer,isSemiFlatbed,isSemiTrailer,isTractorBody,
+  looseBigTrailerImpactFormula,semiFlatbedSpill,semiFlatbedSpillChance,vehicleCargoSpaces,windjammerRetractPhases
 } from "../rules/big-rigs.mjs";
 import {SIDECAR_FRAMES} from "../rules/cycles-trikes.mjs";
 import {counterPoint} from "../rules/geometry.mjs";
 import {coupledTrailerPose} from "../rules/trailer-movement.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 import {conscious,controlsAvailable} from "../rules/personal-effects.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
@@ -92,16 +93,17 @@ export async function toggleWindjammer(actor,payload,state,user,deps) {
   if(actor.system.turnState?.windjammerMove?.encounter===state.id)throw new Error("The windjammer is already moving.");
   if(cur===lowered)throw new Error(`The windjammer is already ${lowered?"lowered":"raised"}.`);
   const {person,key}=requireActorCrew(actor,payload,state,deps,"the windjammer");
-  const at=phaseStamp(state)+WINDJAMMER_RETRACT.phases,op=()=>actor.system.turnState?.windjammerMove;
+  const ruleset=activeRuleset(state),phases=windjammerRetractPhases(ruleset);
+  const at=phaseStamp(state,ruleset)+phases,op=()=>actor.system.turnState?.windjammerMove;
   await startCrewOperation({name:"Windjammer",start:()=>actor.update({"system.turnState.windjammerMove":replace({encounter:state.id,at,lowered})}),started:()=>op()?.encounter===state.id&&op().at===at&&op().lowered===lowered,cancel:()=>actor.update({"system.turnState.windjammerMove":clearOp()}),idle:()=>!op()?.encounter,spend:()=>person.update({"system.lastFired":key}),spent:()=>person.system.lastFired===key});
-  return `${actor.name}: ${person.name} begins ${lowered?"lowering":"raising"} the windjammer; completes in ${WINDJAMMER_RETRACT.phases} phases.`;
+  return `${actor.name}: ${person.name} begins ${lowered?"lowering":"raising"} the windjammer; completes in ${phases} phases.`;
 }
 
 const finishTimed=async(actor,state,reset,key,label,apply,check,doneMsg)=>{
   const op=actor?.system?.turnState?.[key];
   if(!op?.encounter)return [];
   if(reset||op.encounter!==state.id){await actor.update({[`system.turnState.${key}`]:clearOp()});return [];}
-  if(op.at>phaseStamp(state))return [];
+  if(op.at>phaseStamp(state,activeRuleset(state)))return [];
   const u=await mechanismWrite(label,()=>apply(op),()=>check(op)&&!actor.system.turnState?.[key]?.encounter);
   return [u?`${actor.name}: ${label.toLowerCase()} state ${u}; completes at a phase end that saves it.`:doneMsg(op)];
 };
@@ -128,9 +130,10 @@ export async function toggleAssaultRamp(actor,payload,state,user,deps) {
   }
   if(!cur)throw new Error("The assault ramp is already closed.");
   if(actor.system.turnState?.assaultRampMove?.encounter===state.id)throw new Error("The assault ramp is already closing.");
-  const at=phaseStamp(state)+ASSAULT_RAMP.closePhases,op=()=>actor.system.turnState?.assaultRampMove;
+  const ruleset=activeRuleset(state),phases=assaultRampClosePhases(ruleset);
+  const at=phaseStamp(state,ruleset)+phases,op=()=>actor.system.turnState?.assaultRampMove;
   await startCrewOperation({name:"Assault ramp",start:()=>actor.update({"system.turnState.assaultRampMove":replace({encounter:state.id,at,open:false})}),started:()=>op()?.encounter===state.id&&op().at===at&&op().open===false,cancel:()=>actor.update({"system.turnState.assaultRampMove":clearOp()}),idle:()=>!op()?.encounter,spend:()=>person.update({"system.lastFired":key}),spent:()=>person.system.lastFired===key});
-  return `${actor.name}: ${person.name} begins closing the assault ramp; completes in ${ASSAULT_RAMP.closePhases} phases.`;
+  return `${actor.name}: ${person.name} begins closing the assault ramp; completes in ${phases} phases.`;
 }
 
 export async function rampCargo(actor,payload,state,user,deps) {

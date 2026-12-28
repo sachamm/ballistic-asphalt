@@ -13,6 +13,8 @@ import {
 import {crashResult} from "../rules/handling.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {movementSchedule} from "../rules/movement.mjs";
+import {isDeluxeRuleset,phasesPerTurn} from "../rules/ruleset.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 import {counterCorners,overlaps,sweptPoses} from "../rules/geometry.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {finite} from "../rules/validation.mjs";
@@ -137,6 +139,7 @@ export async function detachTrailerInPlay(towActor,trailerActor,state,{reason,ex
   if(isTractorBody(towActor.system.design?.body)||isSemiTrailer(trailerActor?.system?.design?.body)) {
     return detachBigRigTrailer(towActor,trailerActor,state,{reason,explosive,hitchDamageFormula,trailerRoll,ignition,travelHeading,direction,roll,damageVehicle});
   }
+  const ruleset=activeRuleset(state),crashFormula=isDeluxeRuleset(ruleset)?"1d6":"2d6";
   const signedSpeed=towActor.system.speed??0,absSpeed=Math.abs(signedSpeed);
   const priorTow=structuredClone(towActor.system.tow??{});
   const notes=[];
@@ -176,7 +179,7 @@ export async function detachTrailerInPlay(towActor,trailerActor,state,{reason,ex
       trUpdate["system.turnState.crash"]=replace({
         kind:"roll",total:14,angle:90,distance:0,deceleration:20,damage:"1d6",
         ignition:Boolean(ignition),firePenalty:null,direction:direction<0?-1:1,
-        travelHeading,notBefore:phaseStamp(state)+1,remaining:0
+        travelHeading,notBefore:phaseStamp(state,ruleset)+1,remaining:0
       });
     }
     const second=await confirmedWrite(()=>trailerActor.update(trUpdate),()=>!trailerActor.system.tow?.towedBy);
@@ -198,19 +201,19 @@ export async function detachTrailerInPlay(towActor,trailerActor,state,{reason,ex
       if(trailerRoll) {
         notes.push(`${trailerActor.name} enters a roll`);
       } else {
-        const ctrl=looseTrailerControl({speed:signedSpeed});
-        const checked=ctrl.needsRoll?looseTrailerControl({speed:signedSpeed,roll:(await roll("1d6")).total}):ctrl;
+        const ctrl=looseTrailerControl({speed:signedSpeed,ruleset});
+        const checked=ctrl.needsRoll?looseTrailerControl({speed:signedSpeed,roll:(await roll("1d6")).total,ruleset}):ctrl;
         if(checked.success) {
           notes.push(`loose trailer control at HC -1: ${ctrl.needsRoll?`1d6 vs ${checked.target}, `:""}kept straight (slows 15 mph/turn)`);
         } else {
-          const ct2Roll=(await roll("2d6")).total;
-          let ct2=crashResult({table:2,dice:ct2Roll,speed:signedSpeed,difficulty:1});
+          const ct2Roll=(await roll(crashFormula)).total;
+          let ct2=crashResult({table:2,dice:ct2Roll,speed:signedSpeed,difficulty:1,ruleset});
           if(ct2.followup===true) {
-            const ct1=crashResult({table:1,dice:(await roll("2d6")).total,speed:signedSpeed,difficulty:1});
+            const ct1=crashResult({table:1,dice:(await roll(crashFormula)).total,speed:signedSpeed,difficulty:1,ruleset});
             ct2={...ct1,fishtail:ct2.angle,firePenalty:ct2.firePenalty};
           }
           const dir=(await roll("1d6")).total<=3?-1:1;
-          const savedCrash={...ct2,direction:dir,travelHeading,notBefore:phaseStamp(state)+1,remaining:ct2.kind==="vault"?(await roll("1d6")).total:0};
+          const savedCrash={...ct2,direction:dir,travelHeading,notBefore:phaseStamp(state,ruleset)+1,remaining:ct2.kind==="vault"?(await roll("1d6")).total:0};
           await trailerActor.update({"system.turnState.crash":replace(savedCrash),"system.turnState.firePenalty":ct2.firePenalty});
           notes.push(`loose trailer control at HC -1: lost control, Crash Table 2 (${ct2Roll}) -> ${ct2.kind}`);
         }
@@ -323,8 +326,9 @@ export async function followCoupledTrailer(towActor,towToken,movePayload,state,d
     if(roadNotes?.length)notes.push(...roadNotes);
   }
   if(fishtailShift>0)notes.push(`${trailer.name} fishtails ${fishtailShift}"`);
+  const ruleset=activeRuleset(state),perTurn=phasesPerTurn(ruleset);
   const cause=movePayload.cause==="fishtail"||fishtailShift>0?"fishtail":"maneuver";
-  const jackknifed=isJackknifed(towShape.pose.rotation,finalPose.rotation,{semi});
+  const jackknifed=isJackknifed(towShape.pose.rotation,finalPose.rotation,{semi,ruleset});
   const currentPhase=deps.phaseKey?deps.phaseKey(state):`${state.id}:${state.turn}:${state.phase}`;
   const rawPrior=towActor.system.tow?.jackknifePhases??0;
   const lastPhase=towActor.system.tow?.jackknifeLastPhase??"";
@@ -335,15 +339,15 @@ export async function followCoupledTrailer(towActor,towToken,movePayload,state,d
     const parts=String(lastPhase).split(":");
     const lastTurn=Number(parts[parts.length-2]),lastP=Number(parts[parts.length-1]);
     const sameEnc=parts.slice(0,-2).join(":")===String(state.id??"");
-    const lastStamp=sameEnc&&Number.isInteger(lastTurn)&&Number.isInteger(lastP)&&lastTurn>=1&&lastP>=1&&lastP<=5?phaseStamp({turn:lastTurn,phase:lastP}):null;
-    const nowStamp=phaseStamp(state);
+    const lastStamp=sameEnc&&Number.isInteger(lastTurn)&&Number.isInteger(lastP)&&lastTurn>=1&&lastP>=1&&lastP<=perTurn?phaseStamp({turn:lastTurn,phase:lastP},ruleset):null;
+    const nowStamp=phaseStamp(state,ruleset);
     if(lastStamp===null||nowStamp<=lastStamp) {
       priorPhases=0;
     } else if(nowStamp-lastStamp>1) {
-      const schedule=movementSchedule(towActor.system.speed??0);
+      const schedule=movementSchedule(towActor.system.speed??0,{ruleset});
       let skippedMovePhase=false;
       for(let s=lastStamp+1;s<nowStamp;s++) {
-        if((schedule[s%5]??0)>0){skippedMovePhase=true;break;}
+        if((schedule[s%perTurn]??0)>0){skippedMovePhase=true;break;}
       }
       if(skippedMovePhase)priorPhases=0;
     }
@@ -352,8 +356,8 @@ export async function followCoupledTrailer(towActor,towToken,movePayload,state,d
   const alreadyCheckedThisPhase=jackknifed&&cause==="maneuver"&&samePhase&&priorPhases>0;
   const previewCheck=alreadyCheckedThisPhase
     ?{jackknifed:true,phases:priorPhases,armorDestroyed:true,rollDue:false,breaks:false}
-    :jackknifeCheck({jackknifed,cause,priorPhases,semi});
-  const finalCheck=previewCheck.needsRoll?jackknifeCheck({jackknifed,cause,priorPhases,semi,roll:(await deps.roll("1d6")).total}):previewCheck;
+    :jackknifeCheck({jackknifed,cause,priorPhases,semi,ruleset});
+  const finalCheck=previewCheck.needsRoll?jackknifeCheck({jackknifed,cause,priorPhases,semi,roll:(await deps.roll("1d6")).total,ruleset}):previewCheck;
   const towPatch={"system.tow.jackknifePhases":finalCheck.phases,"system.tow.jackknifeLastPhase":finalCheck.jackknifed?currentPhase:""};
   if(finalCheck.armorDestroyed&&semi&&(towActor.system.tow?.fifthWheelGuard??0)>0) {
     towPatch["system.tow.fifthWheelGuard"]=0;

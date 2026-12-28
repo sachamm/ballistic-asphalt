@@ -9,6 +9,7 @@ import {conscious,controlsAvailable} from "../rules/personal-effects.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {climbRecord,offGroundRefusal} from "../rules/climbing.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 import {choice} from "../rules/validation.mjs";
 import {offGround} from "../rules/airborne.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
@@ -31,7 +32,7 @@ function checkOutsideOperator(person,vehicle,token,side,state,user,{tokenPose,li
   if(person.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action first.");
   const up=climbRecord(person.system.pedestrian,state);
   if(up)throw new Error(offGroundRefusal(up));
-  if(resting(person.system.pedestrian??{})||person.system.pedestrian?.standingUntil>phaseStamp(state))throw new Error("Finish resting or standing before operating the tipping bed.");
+  if(resting(person.system.pedestrian??{})||person.system.pedestrian?.standingUntil>phaseStamp(state,activeRuleset(state)))throw new Error("Finish resting or standing before operating the tipping bed.");
   if(person.system.pedestrian?.prone)throw new Error("Stand up before operating the tipping bed controls.");
   if(vehicle.system.speed!==0||offGround(vehicle.system.turnState))throw new Error("The bed-side controls can only be used while the truck is stationary on the ground.");
   const foot=linkedFoot(person,token.parent);

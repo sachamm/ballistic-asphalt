@@ -14,6 +14,7 @@ import {installedWorking} from "../rules/equipment.mjs";
 import {choice, finite, nonnegative} from "../rules/validation.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {sameFacts} from "./component-hits.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 const replace = value => new foundry.data.operators.ForcedReplacement(value);
 
@@ -186,16 +187,16 @@ function applyUnderbodyDamage(actor, amount) {
   };
 }
 
-async function resolveHoverControl({speed, handling, difficulty, skill = 0, roll, hover}) {
+async function resolveHoverControl({speed, handling, difficulty, skill = 0, roll, hover, ruleset}) {
   if (difficulty <= 0) return {handling, crash: null, note: ""};
-  const req = controlRequirement({speed, handling, difficulty});
+  const req = controlRequirement({speed, handling, difficulty, ruleset});
   let success = true;
   let controlRoll = null;
   if (req.target >= 7) {
     success = false;
   } else if (req.target > 0) {
     controlRoll = (await roll("1d6")).total;
-    success = controlCheck({speed, handling, difficulty, roll: controlRoll}).success;
+    success = controlCheck({speed, handling, difficulty, roll: controlRoll, ruleset}).success;
   }
   if (success) {
     return {
@@ -228,7 +229,7 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
     deps.requireEncounter(actor, state);
   }
 
-  const hover = hoverStateOf(actor);
+  const hover = hoverStateOf(actor), ruleset = activeRuleset(state);
   const activeToken = deps.counter ? deps.counter(actor) : null;
   const tokenRotation = activeToken ? normalizeAngle(activeToken.toObject?.(true)?.rotation ?? activeToken.rotation ?? 0) : null;
 
@@ -299,7 +300,8 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
       difficulty: res.hazard,
       skill,
       roll: deps.roll,
-      hover: next
+      hover: next,
+      ruleset
     });
     const patch = {
       "system.turnState.hover": replace(next),
@@ -354,7 +356,8 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
       difficulty: limit.difficulty,
       skill,
       roll: deps.roll,
-      hover: next
+      hover: next,
+      ruleset
     });
     const patch = {
       "system.turnState.hover": replace(next),
@@ -434,7 +437,8 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
       difficulty: effectiveHazard,
       skill,
       roll: deps.roll,
-      hover
+      hover,
+      ruleset
     });
     const nextHandling = hcDelta > 0 ? -6 : ctrl.handling;
     const patch = {
@@ -464,7 +468,7 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
   }
 
   if (action === "hoverDamagePart") {
-    const {patch,hcDelta,nextHC,nextHandling,ctrl,ubResult,detail}=await hoverPartDamage(actor,payload,deps,hover);
+    const {patch,hcDelta,nextHC,nextHandling,ctrl,ubResult,detail}=await hoverPartDamage(actor,payload,deps,hover,{ruleset});
     const saved = await confirmedWrite(
       () => actor.update(patch),
       () => sameFacts(actor.system.turnState?.hover ?? null, hover)
@@ -567,7 +571,7 @@ export function hoverEndTurn(actor, state, update, {turnKey, engineOut = false, 
 }
 
 // The command and queued hits commit this same damage plan through their respective save paths.
-export async function hoverPartDamage(actor,payload,deps,hover=hoverStateOf(actor)) {
+export async function hoverPartDamage(actor,payload,deps,hover=hoverStateOf(actor),{ruleset=activeRuleset(null)}={}) {
   const body=actor.system.design.body;
   const part = choice(payload.part, ["thrustFan", "liftFan", "skirt", "verticalStabilizer"], "hovercraft part");
   let hcDelta = 0;
@@ -643,7 +647,7 @@ export async function hoverPartDamage(actor,payload,deps,hover=hoverStateOf(acto
     } catch { /* driverless craft defaults to skill 0 */ }
   }
   const ctrl = hazard > 0
-    ? await resolveHoverControl({speed: Math.abs(actor.system.speed ?? 0), handling: startHandling, difficulty: hazard, skill: damageSkill, roll: deps.roll, hover})
+    ? await resolveHoverControl({speed: Math.abs(actor.system.speed ?? 0), handling: startHandling, difficulty: hazard, skill: damageSkill, roll: deps.roll, hover, ruleset})
     : {handling: startHandling, crash: null, note: ""};
   const nextHandling = dropHandlingToFloor ? -6 : ctrl.handling;
   const patch = {

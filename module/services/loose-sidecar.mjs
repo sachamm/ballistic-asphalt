@@ -3,6 +3,8 @@ import {SIDECAR_SIZE,releasePose,sidecarTravel,sidecarTurn} from "../rules/loose
 import {fieldLevelData} from "../rules/field-levels.mjs";
 import {fireInsulated,fireproofCase} from "../rules/fire-insulation.mjs";
 import {damageModifier} from "../rules/collision.mjs";
+import {isLastPhase} from "../rules/ruleset.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 import {encounterScene,encounterCounters} from "./encounter-scene.mjs";
 
 const ID="ballistic-asphalt";
@@ -60,7 +62,7 @@ async function applyEffect(effect,cycle,entry,state,{roll,injure,damage},reports
 }
 
 export async function advanceSidecars(state,deps) {
-  const reports=[],scene=encounterScene(state);
+  const reports=[],scene=encounterScene(state),lastPhase=isLastPhase(state,activeRuleset(state));
   const detached=state.detachedSidecars??[];
   for(let index=0;index<detached.length;index++) {
     const entry=detached[index];
@@ -96,7 +98,7 @@ export async function advanceSidecars(state,deps) {
     }
     const travel=sidecarTravel(entry,state);
     let next=travel.next;
-    if(state.phase===5&&next.speed>0) {
+    if(lastPhase&&next.speed>0) {
       const dice=(await deps.roll("2d6")).total;
       const {result}=sidecarTurn(next,dice);
       const direction=result.kind==="skid"?1:(await deps.roll("1d6")).total<=3?-1:1;
@@ -114,12 +116,12 @@ export async function advanceSidecars(state,deps) {
     next.advanced=stamp;
     // Save a guard before the first irreversible write. On a partially
     // applied crash, a retry reports the interruption instead of replaying it.
-    if(travel.effects.length||next.burning&&state.phase===5) {
+    if(travel.effects.length||next.burning&&lastPhase) {
       state.detachedSidecars[index]={...next,resolving:true};
       await deps.saveEncounter(state);
     }
     for(const effect of travel.effects)await applyEffect(effect,cycle,next,state,deps,reports);
-    if(next.burning&&state.phase===5) {
+    if(next.burning&&lastPhase) {
       const passenger=game.actors.get(next.passenger);
       const losses=Object.fromEntries(Object.entries(cycle.system.sidecarArmor).map(([face,armor])=>["system.sidecarArmor."+face+".value",Math.max(0,armor.value-1)]));
       const items=cycle.items.contents.filter(item=>item.system.onSidecar&&item.system.durability?.value>0&&!fireInsulated(item.system)&&!fireproofCase(item.system))

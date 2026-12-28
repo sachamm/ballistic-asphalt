@@ -8,16 +8,16 @@ function towSpeed({system,items}) {
   const water=system.waterExposure;
   return water?.sledSpeed>0&&["surface","diving"].includes(water.mode)&&deployedSled(items.contents)?water.sledSpeed:0;
 }
-export function footSpeed(actor) {
-  const weightPenaltyMph=weightSpeedPenaltyMph(actor);
-  const speed=pedestrianSpeed(actor.system,null,{weightPenaltyMph});
+export function footSpeed(actor,state=null) {
+  const ruleset=activeRuleset(state),weightPenaltyMph=weightSpeedPenaltyMph(actor);
+  const speed=pedestrianSpeed(actor.system,state,{weightPenaltyMph,ruleset});
   return speed>0&&actor.system.pedestrian?.pace!=="crawl"&&towSpeed(actor)||(carriesPortableFlamethrower(actor.items.contents)?halvedPedestrianSpeed(speed):speed);
 }
 export function footAllowance(actor,state) {
-  const swimSpeed=towSpeed(actor),weightPenaltyMph=weightSpeedPenaltyMph(actor);
-  return pedestrianAllowance(actor.system,state,swimSpeed?{towing:true,swimSpeed,weightPenaltyMph}:{halved:carriesPortableFlamethrower(actor.items.contents),weightPenaltyMph});
+  const ruleset=activeRuleset(state),swimSpeed=towSpeed(actor),weightPenaltyMph=weightSpeedPenaltyMph(actor);
+  return pedestrianAllowance(actor.system,state,swimSpeed?{towing:true,swimSpeed,weightPenaltyMph,ruleset}:{halved:carriesPortableFlamethrower(actor.items.contents),weightPenaltyMph,ruleset});
 }
-import {pedestrianTerrainAt,waterStepEffect,ditchesLeft,ditchStepRefusal,climbStartRefusal,NO_HALF_STEP_LEFT,NO_SWIM_STEP_LEFT,NO_SKILL_SWIM_STEP_LEFT,HALF_SPEED_NOTE,SWIM_FINS_NOTE,SWIM_SKILL_NOTE,DITCH_CLIMB_PHASES} from "../rules/pedestrian-water.mjs";
+import {pedestrianTerrainAt,waterStepEffect,ditchesLeft,ditchStepRefusal,climbStartRefusal,NO_HALF_STEP_LEFT,NO_SWIM_STEP_LEFT,NO_SKILL_SWIM_STEP_LEFT,HALF_SPEED_NOTE,SWIM_FINS_NOTE,SWIM_SKILL_NOTE,ditchClimbPhases} from "../rules/pedestrian-water.mjs";
 import {wornTank} from "../rules/aquatic-gear.mjs";
 import {wearsSwimFins,SWIM_FINS_SPEED} from "../rules/swim-fins.mjs";
 import {COMPENDIUM_PUBLICATION,swimTurnAllowed} from "../rules/compendium-skills.mjs";
@@ -33,6 +33,8 @@ import {heavyWallStepRefusal} from "../rules/arena-walls.mjs";
 import {besideClimb,pedestrianInRubble,terrainRegionSources} from "./terrain-regions.mjs";
 import {settleStairs} from "../rules/pedestrian-stairs.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {phasesPerTurn} from "../rules/ruleset.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 import {runningStep} from "../rules/foot-collision.mjs";
 import {climbRecord,climbText,offGroundRefusal} from "../rules/climbing.mjs";
 import {heightsTouch} from "./climb-height.mjs";
@@ -64,17 +66,18 @@ export function participantHidden(entry,state,scene,user) {
 }
 
 export async function startPedestrian(actor,state) {
-  const prior=foundry.utils.deepClone(actor.system.pedestrian??{});
+  const ruleset=activeRuleset(state),prior=foundry.utils.deepClone(actor.system.pedestrian??{});
   await resizePedestrianCounters(actor);
-  await actor.update({"system.pedestrian":replace({...prior,encounter:state.id,phase:pedestrianPhase(state),stamp:phaseStamp(state),spent:0,movementTurn:`${state.id}:${state.turn}`,turnMoved:0,turnBudget:0,melee:{},pace:prior.pace??"run",prone:prior.prone??false,standingUntil:null,ditchClimb:null,search:null,trace:[],...(prior.bunker?{bunker:null,cover:"open"}:{})})});
+  await actor.update({"system.pedestrian":replace({...prior,encounter:state.id,phase:pedestrianPhase(state),stamp:phaseStamp(state,ruleset),spent:0,movementTurn:`${state.id}:${state.turn}`,turnMoved:0,turnBudget:0,melee:{},pace:prior.pace??"run",prone:prior.prone??false,standingUntil:null,ditchClimb:null,search:null,trace:[],...(prior.bunker?{bunker:null,cover:"open"}:{})})});
 }
 export async function advancePedestrian(actor,state) {
   const data=actor.system.pedestrian??{};
   if(data.encounter!==state.id)return;
-  const next=settleStairs(tickPedestrian(data,Math.max(0,phaseStamp(state)-(data.stamp??phaseStamp(state)))),state);
-  const stood=Boolean(next.standingUntil&&next.standingUntil<=phaseStamp(state));
+  const ruleset=activeRuleset(state),now=phaseStamp(state,ruleset);
+  const next=settleStairs(tickPedestrian(data,Math.max(0,now-(data.stamp??now)),{ruleset}),state,{ruleset});
+  const stood=Boolean(next.standingUntil&&next.standingUntil<=now);
   if(stood)Object.assign(next,{standingUntil:null,prone:false,pace:"stationary"});
-  await actor.update({"system.pedestrian":replace({...next,phase:pedestrianPhase(state),stamp:phaseStamp(state),spent:0})});
+  await actor.update({"system.pedestrian":replace({...next,phase:pedestrianPhase(state),stamp:now,spent:0})});
   return stood;
 }
 export async function pedestrianAction(actor,action,payload,state,user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove=async()=>[],collisionDeps=null}={}) {
@@ -88,12 +91,14 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   }
   const refusal=pedestrianActionRefusal(actor.system,action,state,{participant});
   if(refusal)throw new Error(refusal);
+  const ruleset=activeRuleset(state),perTurn=phasesPerTurn(ruleset),now=phaseStamp(state,ruleset);
+  const phaseWord=n=>n===5?"five":n===10?"ten":String(n);
   const data=foundry.utils.deepClone(actor.system.pedestrian??{});
   const weightPenaltyMph=weightSpeedPenaltyMph(actor);
   const weightLoad=characterUsesWeightEncumbrance(actor.system)?characterWeightLoadout(actor):null;
   if(action==="pedestrianPace") {
-    await actor.update({"system.pedestrian":replace(choosePace(actor.system,payload,state,{weightPenaltyMph}))});
-    const pft=carriesPortableFlamethrower(actor.items.contents),effective=pft?halvedPedestrianSpeed(pedestrianSpeed(actor.system,null,{weightPenaltyMph})):pedestrianSpeed(actor.system,null,{weightPenaltyMph});
+    await actor.update({"system.pedestrian":replace(choosePace(actor.system,payload,state,{weightPenaltyMph,ruleset}))});
+    const pft=carriesPortableFlamethrower(actor.items.contents),effective=pft?halvedPedestrianSpeed(pedestrianSpeed(actor.system,null,{weightPenaltyMph,ruleset})):pedestrianSpeed(actor.system,null,{weightPenaltyMph,ruleset});
     return `${actor.name}: ${payload.pace}, ${effective} mph${pft&&effective>0?" (halved by portable flamethrower)":""}${weightPenaltyMph?` (-${weightPenaltyMph} mph weight encumbrance)`:""}.`;
   }
   if(action==="finishPedestrianMove") {
@@ -103,19 +108,20 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
     await actor.update({"system.pedestrian":replace({...data,prone:true,pace:"stationary",standingUntil:null})});return `${actor.name}: prone.`;
   }
   if(action==="standUp") {
-    await actor.update({"system.pedestrian":replace({...data,standingUntil:phaseStamp(state)+5,pace:"stationary"})});return `${actor.name}: standing up; completes in five phases.`;
+    await actor.update({"system.pedestrian":replace({...data,standingUntil:now+perTurn,pace:"stationary"})});return `${actor.name}: standing up; completes in ${phaseWord(perTurn)} phases.`;
   }
   // Sacha's house rule (2026-12-24, #278): climbing out of a ditch 2 ft wide or more takes a full turn. The climb is
-  // five phases spent in the ditch without moving, as standing up takes five phases; the next step from this square
+  // one turn spent in the ditch without moving, as standing up takes one turn; the next step from this square
   // may then leave the ditch.
   if(action==="climbDitch") {
     const token=await tokenFor(actor,payload.tokenUuid,user),geometry=tokenPose(token);
     const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
-    const here=pedestrianTerrainAt(regions,geometry.pose),context={encounter:state.id,now:phaseStamp(state),pose:geometry.pose};
+    const here=pedestrianTerrainAt(regions,geometry.pose),context={encounter:state.id,now,pose:geometry.pose};
     const refusal=climbStartRefusal(here,data.ditchClimb,context);
     if(refusal)throw new Error(refusal);
-    await actor.update({"system.pedestrian":replace({...data,ditchClimb:{encounter:state.id,until:phaseStamp(state)+DITCH_CLIMB_PHASES,x:geometry.pose.x,y:geometry.pose.y}})});
-    return `${actor.name}: climbing out of ${here.ditches.map(ditch=>ditch.name).join(", ")}; can step out in five phases.`;
+    const climbPhases=ditchClimbPhases(ruleset);
+    await actor.update({"system.pedestrian":replace({...data,ditchClimb:{encounter:state.id,until:now+climbPhases,x:geometry.pose.x,y:geometry.pose.y}})});
+    return `${actor.name}: climbing out of ${here.ditches.map(ditch=>ditch.name).join(", ")}; can step out in ${phaseWord(climbPhases)} phases.`;
   }
   if(action==="lookForCover")return lookForCover(actor,await tokenFor(actor,payload.tokenUuid,user),payload,state,{...collisionDeps(),tokenPose,inRubble:pedestrianInRubble});
   if(action!=="movePedestrian")throw new Error("Unknown pedestrian action.");
@@ -162,7 +168,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   const skillSwim=!towing&&compendium&&inDeepWater?characterSwimProfile(actor):null;
   const water=waterStepEffect(from,to,{swimFins:towing||(!compendium&&hasFins),swim:skillSwim});
   if(water.refusal)throw new Error(water.refusal);
-  const ditchRefusal=ditchStepRefusal(ditchesLeft(from,to),data.ditchClimb,{encounter:state.id,now:phaseStamp(state),pose:geometry.pose});
+  const ditchRefusal=ditchStepRefusal(ditchesLeft(from,to),data.ditchClimb,{encounter:state.id,now,pose:geometry.pose},{ruleset});
   if(ditchRefusal)throw new Error(ditchRefusal);
   // Arena walls and bunkers (Classic p. 5, #12): a heavy wall can't be climbed, or stepped onto from the top
   // of a climb; a low wall is crossed without
@@ -181,7 +187,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   // Half speed doesn't apply to rubble's one square a turn, which is its own rate.
   const pft=carriesPortableFlamethrower(actor.items.contents);
   const swimming=(towing||Boolean(water.swimming))&&!rubble.length,swimSpeed=swimming?(towing?actor.system.waterExposure.sledSpeed:(water.swimSpeed??SWIM_FINS_SPEED)):null;
-  if(swimming&&!towing&&compendium&&data.lastStep?.swimming&&data.lastStep.encounter===state.id&&(phaseStamp(state)-(data.lastStep.at??-999))<=5) {
+  if(swimming&&!towing&&compendium&&data.lastStep?.swimming&&data.lastStep.encounter===state.id&&(now-(data.lastStep.at??-999))<=perTurn) {
     const prevHeading=Math.atan2(data.lastStep.dx,-data.lastStep.dy)*180/Math.PI;
     const nextHeading=Math.atan2(payload.dx,-payload.dy)*180/Math.PI;
     if(!swimTurnAllowed(prevHeading,nextHeading))throw new Error("Swimmers can change direction up to 90 degrees per move (Compendium p. 42).");
@@ -191,11 +197,11 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   if(weightLoad?.restEveryOtherTurn&&data.heavyMovedTurn===`${state.id}:${state.turn-1}`) {
     throw new Error("Carrying 121–200 lb requires resting every other turn (Compendium p. 49); decline movement this turn.");
   }
-  const allowance=pedestrianAllowance(actor.system,state,{halved,swimSpeed,towing,weightPenaltyMph});
+  const allowance=pedestrianAllowance(actor.system,state,{halved,swimSpeed,towing,weightPenaltyMph,ruleset});
   if(rubble.length) {
-    const refusal=rubbleStepRefusal({phase:state.phase,movedThisTurn:Math.max(sameTurn?data.turnMoved??0:0,spent),declined:data.declinedTurn===movementTurn,canMove:pedestrianCanMove(actor.system,state)});
+    const refusal=rubbleStepRefusal({phase:state.phase,movedThisTurn:Math.max(sameTurn?data.turnMoved??0:0,spent),declined:data.declinedTurn===movementTurn,canMove:pedestrianCanMove(actor.system,state,{ruleset})});
     if(refusal)throw new Error(`${refusal} Rubble: ${rubble.join(", ")}.`);
-  } else if(stepExhausted(actor.system,state,{halved,swimSpeed,towing,weightPenaltyMph})) {
+  } else if(stepExhausted(actor.system,state,{halved,swimSpeed,towing,weightPenaltyMph,ruleset})) {
     if(swimming) {
       const reason=towing?NO_STEP_LEFT:(water.withFins||!water.swimSpeed)?NO_SWIM_STEP_LEFT:NO_SKILL_SWIM_STEP_LEFT(water.swimSpeed);
       throw new Error(`${reason} Water: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}.`);
@@ -207,10 +213,10 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
     const entry=uuid===actor.uuid?actor:await fromUuid(uuid);
     if(!entry||(entry.uuid!==actor.uuid&&entry.system?.destroyed))continue;
     participants.push(entry.type==="driver"
-      ?{uuid:entry.uuid,name:entry.name,type:entry.type,system:entry.system,footSpeed:footSpeed(entry),footAllowance:footAllowance(entry,state),hidden:entry.uuid!==actor.uuid&&participantHidden(entry,state,token.parent,user)}
+      ?{uuid:entry.uuid,name:entry.name,type:entry.type,system:entry.system,footSpeed:footSpeed(entry,state),footAllowance:footAllowance(entry,state),hidden:entry.uuid!==actor.uuid&&participantHidden(entry,state,token.parent,user)}
       :{uuid:entry.uuid,name:entry.name,type:entry.type,system:entry.system,towed:Boolean(towingActorOf(entry)),carried:Boolean(carriedByActor(entry)),hidden:participantHidden(entry,state,token.parent,user)});
   }
-  const orderRefusal=projectPhaseObligations({state,participants,viewerIsGM:Boolean(user?.isGM)})?.orderRefusalFor(actor.uuid);
+  const orderRefusal=projectPhaseObligations({state,participants,viewerIsGM:Boolean(user?.isGM),ruleset})?.orderRefusalFor(actor.uuid);
   if(orderRefusal)throw new Error(orderRefusal.message);
   const left=preview.x-0.125,top=preview.y-0.125;
   if(left<0||top<0||(token.parent.width&&left+0.25>token.parent.width/geometry.scale)||(token.parent.height&&top+0.25>token.parent.height/geometry.scale))throw new Error("The step leaves the scene.");
@@ -234,8 +240,8 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   // A runner's step into someone's square is a collision with the first person it reaches (p. 45; Sacha, 2026-12-25).
   if(struck) {
     const {other,shape}=struck,there=pedestrianTerrainAt(regions,shape.pose),slowed=deep=>speed=>deep?halvedPedestrianSpeed(speed):speed,capped=cap=>base=>base>0?Math.min(cap,base):0;
-    const crawling=actor.system.pedestrian?.pace==="crawl",runnerLand=pedestrianSpeed(actor.system,null,{weightPenaltyMph});
-    const speed=swimming&&!crawling?(towing?swimSpeed:capped(swimSpeed??SWIM_FINS_SPEED)(pedestrianSpeed(actor.system))):slowed(halved)(runnerLand);
+    const crawling=actor.system.pedestrian?.pace==="crawl",runnerLand=pedestrianSpeed(actor.system,null,{weightPenaltyMph,ruleset});
+    const speed=swimming&&!crawling?(towing?swimSpeed:capped(swimSpeed??SWIM_FINS_SPEED)(pedestrianSpeed(actor.system,null,{ruleset}))):slowed(halved)(runnerLand);
     const otherActor=other.actor??other,otherCrawling=otherActor?.system?.pedestrian?.pace==="crawl";
     const otherTowing=otherActor?.items?towSpeed(otherActor):0;
     const otherHasFins=wearsSwimFins(otherActor?.items?.contents??[])||Boolean(wornTank(otherActor?.items?.contents??[],otherActor?.system));
@@ -243,7 +249,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
     const otherWater=waterStepEffect(there,there,{swimFins:Boolean(otherTowing)||(!compendium&&otherHasFins),swim:otherSkillSwim});
     const otherPft=carriesPortableFlamethrower(otherActor?.items?.contents??[]);
     const otherWeightPenalty=otherActor?.type==="driver"?weightSpeedPenaltyMph(otherActor):0;
-    const otherLand=otherActor?.type==="driver"?pedestrianSpeed(otherActor.system,null,{weightPenaltyMph:otherWeightPenalty}):null;
+    const otherLand=otherActor?.type==="driver"?pedestrianSpeed(otherActor.system,null,{weightPenaltyMph:otherWeightPenalty,ruleset}):null;
     const otherSpeed=(otherTowing||otherWater.swimming)&&!otherCrawling?(otherTowing?()=>otherTowing:capped(otherWater.swimSpeed??SWIM_FINS_SPEED)):base=>slowed(otherWater.halved||otherPft)(otherLand!==null?Math.min(base,otherLand):base);
     const saveRunner=record=>actor.update({"system.pedestrian":replace(foundry.utils.deepClone(record))});
     return runInto(actor,token,other,{dx:payload.dx,dy:payload.dy,speed,otherSpeed},state,{...collisionDeps(),tokenPose,saveRunner,saveEncounter});
@@ -262,7 +268,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   const turnMoved=(sameTurn?data.turnMoved??0:0)+0.25;
   // The record and the counter are two documents. Each write is confirmed by reading it back, as for a vehicle's ordinary move (#98, #35): a counter
   // that does not move puts the record back, so nothing is spent and nothing below runs. The counter is compared within the Token's pixel rounding.
-  const priorRecord=foundry.utils.deepClone(data),nextRecord={...data,...(up?{climb:{...up,region:stood.id,name:stood.name}}:{}),...(rubble.length?{rubbleTurn:movementTurn}:{}),...(weightLoad?.restEveryOtherTurn?{heavyMovedTurn:movementTurn}:{}),ditchClimb:null,...(bunker.length?{cover:"safe",bunker:bunker.join(", ")}:{}),movedPhase:pedestrianPhase(state),lastStep:{encounter:state.id,turn:state.turn,at:phaseStamp(state),dx:payload.dx,dy:payload.dy,...(rubble.length?{rubble:true}:{}),...(swimming&&to.depthFeet>3?{swimming:true}:{})},phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved,turnBudget:rubble.length?turnMoved:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system,null,{weightPenaltyMph})/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path],...(fall?{prone:true,pace:"stationary",standingUntil:null,stoppedTurn:movementTurn}:{})};
+  const priorRecord=foundry.utils.deepClone(data),nextRecord={...data,...(up?{climb:{...up,region:stood.id,name:stood.name}}:{}),...(rubble.length?{rubbleTurn:movementTurn}:{}),...(weightLoad?.restEveryOtherTurn?{heavyMovedTurn:movementTurn}:{}),ditchClimb:null,...(bunker.length?{cover:"safe",bunker:bunker.join(", ")}:{}),movedPhase:pedestrianPhase(state),lastStep:{encounter:state.id,turn:state.turn,at:now,dx:payload.dx,dy:payload.dy,...(rubble.length?{rubble:true}:{}),...(swimming&&to.depthFeet>3?{swimming:true}:{})},phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved,turnBudget:rubble.length?turnMoved:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system,null,{weightPenaltyMph,ruleset})/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path],...(fall?{prone:true,pace:"stationary",standingUntil:null,stoppedTurn:movementTurn}:{})};
   if(fall)Object.assign(nextRecord,fallRecord(state,fall.damage,"a fall"));
   if(drop?.climb)nextRecord.climb=drop.climb;
   if(ledge)nextRecord.climb=null;

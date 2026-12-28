@@ -7,6 +7,7 @@ import {FLAME_CLOUD,FLAME_MIST,FLAME_CLOUD_DAMAGE,FLAME_CLOUD_HAZARD,FLAME_CLOUD
 function resolvePerTurn(state, perTurn) {
   if (typeof perTurn === "number") return finite(perTurn, "Phases per turn", { min: 1, integer: true });
   if (typeof perTurn === "string") return phasesPerTurn(perTurn);
+  if (perTurn && typeof perTurn === "object" && typeof perTurn.ruleset === "string") return phasesPerTurn(perTurn.ruleset);
   return phasesPerTurn(state?.rules?.ruleset ?? CLASSIC_RULESET);
 }
 

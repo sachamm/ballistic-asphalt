@@ -25,6 +25,7 @@ import {verifyNativeTokenMovement} from "./native-token-movement.mjs";
 import {pitRefusal} from "./racing.mjs";
 import {amendError} from "./gm-notice.mjs";
 import {footAllowance,footSpeed,participantHidden} from "./pedestrians.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 import {towingActorOf} from "./trailers.mjs";
 import {carriedByActor} from "./rigs.mjs";
 
@@ -34,7 +35,7 @@ const EDGE=1e-8;
 
 // Everything the square's path would run into: scene border, other counters, scene edges, and terrain that
 // either the cycle or the person walking beside it cannot cross (#598). Returns the walker's terrain notes.
-function clearPath(scene,counters,person,state) {
+function clearPath(scene,counters,person,state,ruleset) {
   const names=new Set(counters.map(({token})=>token.id));
   let walkerTerrain={refusal:null,rubble:[],leftDitches:[],waded:[]};
   for(const [index,{token,shape,path}] of counters.entries()) {
@@ -49,7 +50,7 @@ function clearPath(scene,counters,person,state) {
       const blocked=walkedCycleTerrainRefusal(regions,path,shape,{atlasAllowed:atlasTerrainAllowed()});
       if(blocked)throw new Error(blocked);
     } else {
-      walkerTerrain=walkerTerrainCheck(regions,path,{ditchClimb:person.system.pedestrian?.ditchClimb??null,encounter:state.id,now:phaseStamp(state)});
+      walkerTerrain=walkerTerrainCheck(regions,path,{ditchClimb:person.system.pedestrian?.ditchClimb??null,encounter:state.id,now:phaseStamp(state,ruleset)});
       if(walkerTerrain.refusal)throw new Error(walkerTerrain.refusal);
     }
     const starts=counterCorners(shape.pose,shape.length,shape.width),ends=counterCorners(path.at(-1),shape.length,shape.width);
@@ -75,7 +76,7 @@ export async function walkCycle(person,payload,state,user,{tokenFor,tokenPose,oc
   if(!foot||!foot.testUserPermission(user,"OWNER"))throw new Error("Place this character's owned counter beside the cycle first.");
   const shape=tokenPose(token),own=tokenPose(foot);
   if(levelOf(foot)!==levelOf(token)||!["left","right"].some(side=>besideDoor(own.pose,shape.pose,side,shape.length,shape.width)))throw new Error("Stand in a square beside the cycle, on either side of it.");
-  const turn=`${state.id}:${state.turn}`;
+  const turn=`${state.id}:${state.turn}`,ruleset=activeRuleset(state);
   const viewerIsGM=Boolean(user?.isGM);
   const participants=[];
   for(const uuid of state.participants) {
@@ -88,15 +89,15 @@ export async function walkCycle(person,payload,state,user,{tokenFor,tokenPose,oc
       if(other.system.boarding?.encounter&&other.system.boarding.vehicle===cycle.uuid)throw new Error(!viewerIsGM&&hidden?HIDDEN_MOVER_NOTICE:`${other.name} is busy with this cycle.`);
     }
     participants.push(other.type==="driver"
-      ?{uuid:other.uuid,name:other.name,type:other.type,system:other.system,footSpeed:footSpeed(other),footAllowance:footAllowance(other,state),hidden}
+      ?{uuid:other.uuid,name:other.name,type:other.type,system:other.system,footSpeed:footSpeed(other,state),footAllowance:footAllowance(other,state),hidden}
       :{uuid:other.uuid,name:other.name,type:other.type,system:other.system,towed:Boolean(towingActorOf(other)),carried:Boolean(carriedByActor(other)),hidden});
   }
-  const orderRefusal=projectPhaseObligations({state,participants,viewerIsGM})?.orderRefusalFor(person.uuid,{speedOverride:CYCLE_PUSH_SPEED,onFootOverride:true});
+  const orderRefusal=projectPhaseObligations({state,participants,viewerIsGM,ruleset})?.orderRefusalFor(person.uuid,{speedOverride:CYCLE_PUSH_SPEED,onFootOverride:true});
   if(orderRefusal)throw new Error(orderRefusal.message);
   const shift=walkShift(shape.pose.rotation,direction,shape.scale);
   const moved=({pose,scale})=>({...pose,x:pose.x+shift.x/scale,y:pose.y+shift.y/scale});
   const counters=[{token,shape},{token:foot,shape:own}].map(entry=>({...entry,tokenPose,to:moved(entry.shape),path:sweptPoses(entry.shape.pose,moved(entry.shape))}));
-  const walkerTerrain=clearPath(scene,counters,person,state);
+  const walkerTerrain=clearPath(scene,counters,person,state,ruleset);
   const over=()=>steppedEdge(foot,own.pose,counters[1].to,own.scale),edge=over();
   let injury=null;
   if(edge) {
@@ -104,7 +105,7 @@ export async function walkCycle(person,payload,state,user,{tokenFor,tokenPose,oc
     const before=read();
     injury=await rollFall(edge.feet,fallDeps);
     if(before!==read())throw new Error("The walker or cycle changed while the fall was rolled. Try again.");
-    clearPath(scene,counters,person,state);
+    clearPath(scene,counters,person,state,ruleset);
   }
   const patches=counters.map(({token:counter})=>({_id:counter.id,x:counter.x+shift.x,y:counter.y+shift.y}));
   verifyNativeTokenMovement(token,{x:patches[0].x,y:patches[0].y,rotation:token.toObject(true).rotation});

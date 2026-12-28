@@ -9,6 +9,8 @@ import {
 import {coupledTrailerPose} from "../rules/trailer-movement.mjs";
 import {crashResult} from "../rules/handling.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {isDeluxeRuleset} from "../rules/ruleset.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 
 const replace=v=>new foundry.data.operators.ForcedReplacement(v);
@@ -68,11 +70,12 @@ export async function coupleTractorRig(actor,payload,user,deps,{coupledTrailerAc
 }
 
 export async function rollBigTrailerCT2(tr,speed,state,travelHeading,roll,label) {
-  const ct2Roll=(await roll("2d6")).total;
-  let ct2=crashResult({table:2,dice:ct2Roll,speed,difficulty:1});
-  if(ct2.followup===true){const ct1=crashResult({table:1,dice:(await roll("2d6")).total,speed,difficulty:1});ct2={...ct1,fishtail:ct2.angle,firePenalty:ct2.firePenalty};}
+  const ruleset=activeRuleset(state),formula=isDeluxeRuleset(ruleset)?"1d6":"2d6";
+  const ct2Roll=(await roll(formula)).total;
+  let ct2=crashResult({table:2,dice:ct2Roll,speed,difficulty:1,ruleset});
+  if(ct2.followup===true){const ct1=crashResult({table:1,dice:(await roll(formula)).total,speed,difficulty:1,ruleset});ct2={...ct1,fishtail:ct2.angle,firePenalty:ct2.firePenalty};}
   const dir=(await roll("1d6")).total<=3?-1:1;
-  await tr.update({"system.turnState.crash":replace({...ct2,direction:dir,travelHeading,notBefore:phaseStamp(state)+1,remaining:ct2.kind==="vault"?(await roll("1d6")).total:0}),"system.turnState.firePenalty":ct2.firePenalty});
+  await tr.update({"system.turnState.crash":replace({...ct2,direction:dir,travelHeading,notBefore:phaseStamp(state,ruleset)+1,remaining:ct2.kind==="vault"?(await roll("1d6")).total:0}),"system.turnState.firePenalty":ct2.firePenalty});
   return `${label}: Crash Table 2 (${ct2Roll}) -> ${ct2.kind}`;
 }
 
@@ -94,7 +97,7 @@ export async function detachBigRigTrailer(tow,tr,state,{reason,explosive=false,h
     const ph=`${state.id}:${state.turn}:${state.phase}`,used=tow.system.turnState?.phase===ph?Math.max(0,Number(tow.system.turnState.spent??0)):0;
     if(used>0){upd["system.turnState.phase"]=ph;upd["system.turnState.spent"]=Math.max(tr.system.turnState?.phase===ph?Math.max(0,Number(tr.system.turnState.spent??0)):0,used);}
   }
-  if(trailerRoll&&loose)upd["system.turnState.crash"]=replace({kind:"roll",total:14,angle:90,distance:0,deceleration:20,damage:"1d6",ignition:Boolean(ignition),firePenalty:null,direction:direction<0?-1:1,travelHeading,notBefore:phaseStamp(state)+1,remaining:0});
+  if(trailerRoll&&loose)upd["system.turnState.crash"]=replace({kind:"roll",total:14,angle:90,distance:0,deceleration:20,damage:"1d6",ignition:Boolean(ignition),firePenalty:null,direction:direction<0?-1:1,travelHeading,notBefore:phaseStamp(state,activeRuleset(state))+1,remaining:0});
   if(!(await confirmedWrite(()=>tr.update(upd),()=>!tr.system.tow?.towedBy)).saved){await tow.update({"system.tow":replace(priorT)}).catch(()=>{});throw new Error("Trailer detachment failed: trailer record was not saved; coupling state restored.");}
   if(!loose){notes.push(`${tr.name} released at rest (${reason})`);return notes;}
   const checkCtrl=async(opts,label)=>{
