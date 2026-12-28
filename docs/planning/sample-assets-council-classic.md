@@ -141,6 +141,38 @@ available towing allowance. Check the hitch and trailer separately.
 
 ## R2-2B · Classic heavy vehicles and helicopters · #939
 
+### Council scores
+
+Five Astra High authors built the fleet. Three independent reviewers flagged
+two helicopter door errors and the trailer weight display at `132a4403`.
+Fresh reviewers passed all 15 designs at `72ac6282`. The rules reviewer also
+checked `e269aef2`, which clarifies occupied trailer weights and coupled
+performance. The weighted mean is 9.95860 and the minimum is 9.940.
+
+| Vehicle key | Rules | Gameplay | Visual and technical | Weighted |
+| --- | ---: | ---: | ---: | ---: |
+| `cv-breadline` | 10.00 | 9.94 | 9.94 | 9.964 |
+| `cv-tally` | 10.00 | 9.93 | 9.96 | 9.967 |
+| `cv-folio` | 10.00 | 9.91 | 9.91 | 9.946 |
+| `cv-samara` | 10.00 | 9.92 | 9.95 | 9.961 |
+| `cv-stave` | 10.00 | 9.95 | 9.96 | 9.973 |
+| `cv-cask` | 10.00 | 9.91 | 9.95 | 9.958 |
+| `cv-crown` | 10.00 | 9.93 | 9.96 | 9.967 |
+| `cv-quire` | 10.00 | 9.95 | 9.95 | 9.970 |
+| `cv-leaf` | 10.00 | 9.93 | 9.90 | 9.949 |
+| `cv-binding` | 10.00 | 9.91 | 9.91 | 9.946 |
+| `cv-snag` | 10.00 | 9.90 | 9.97 | 9.961 |
+| `cv-ash` | 10.00 | 9.94 | 9.96 | 9.970 |
+| `cv-spine` | 10.00 | 9.92 | 9.96 | 9.964 |
+| `cv-index` | 10.00 | 9.89 | 9.92 | 9.943 |
+| `cv-atlas` | 10.00 | 9.88 | 9.92 | 9.940 |
+
+Use Classic 2014 and Compendium 2e together. The fixtures exercise these
+enabled publications. They do not establish that every disabled source is
+blocked. Track camera positions and individual deck loads at the table.
+The Index and Atlas examples each reach the Spine's 80,000 lb combined
+rating. Reduce freight by the weight of any additional onboard gear.
+
 ### Operating notes
 
 Samara carries a paid right cargo door for its rescue winch. Crown uses the
