@@ -4,7 +4,7 @@
 import {braking,consumeMovement,movementSchedule} from "../../rules/movement.mjs";
 import {phaseTurnState,vehicleAccelerationBlocker,vehicleHazardBlocker,vehicleManeuverBlocker,vehicleMoveBlocker,vehicleSpeedBlocker} from "../../rules/movement-readiness.mjs";
 import {holdKey} from "../../rules/movement-order.mjs";
-import {resting} from "../../rules/pedestrians.mjs";
+import {representedOnFoot,resting} from "../../rules/pedestrians.mjs";
 import {
   HIDDEN_MOVER_NOTICE as SHARED_HIDDEN_MOVER_NOTICE,
   pedestrianMovedOn as sharedPedestrianMovedOn,
@@ -272,7 +272,7 @@ export function encounterActionDescriptors({
     const crewCanAct=(person,{driving=false}={})=>{
       const s=person?.system;
       if(!s||!controlsAvailable({health:{value:3},...s}))return false;
-      if(s.onFoot===true||(s.seatedVehicle&&s.seatedVehicle!==actor.uuid))return false;
+      if(representedOnFoot(s,Boolean(state?.participants?.includes(person.uuid)))||(s.seatedVehicle&&s.seatedVehicle!==actor.uuid))return false;
       if(s.boarding?.encounter||resting(s.pedestrian??{}))return false;
       return driving?!operationBlocksDriving(s):!s.personalOperation?.encounter;
     };

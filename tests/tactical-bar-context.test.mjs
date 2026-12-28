@@ -301,7 +301,10 @@ test("an explicit station that loses ownership never redirects a jump or attack 
   assert.equal(bar(stale).row2.crewTabs.tabs[0].id,other.id);
   ui.actingCrewId=other.id;
   assert.equal((await get({ui})).jumpInfo.personUuid,other.uuid);
+  // Every assigned driver has onFoot:true until they first leave a vehicle: that alone is not on foot.
   other.system.onFoot=true;
+  assert.equal((await get({ui})).actingCrewId,other.id);
+  other.system.pedestrian={...other.system.pedestrian,encounter:"e"};
   assert.equal((await get({ui})).actingCrewId,null);
 });
 
