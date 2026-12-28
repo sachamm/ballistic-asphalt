@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {boardingDuration,besideDoor,openDoorDamage} from "../module/rules/boarding.mjs";
+import {boardingDuration,besideDoor,doorSquare,openDoorDamage} from "../module/rules/boarding.mjs";
 test("boarding timers distinguish door, ordinary and harnessed seat actions",()=>{
   assert.equal(boardingDuration("door"),5);assert.equal(boardingDuration("enter"),5);assert.equal(boardingDuration("exit"),5);
   assert.equal(boardingDuration("enter",{seat:true,harness:true}),25);assert.equal(boardingDuration("exit",{seat:true,harness:true}),15);
@@ -18,6 +18,14 @@ test("open doors split area effects and bypass armor on an actual one-through-th
   assert.deepEqual(openDoorDamage(7,{open:true,dice:3}),{armor:0,direct:7});
   assert.deepEqual(openDoorDamage(7,{open:true,dice:4}),{armor:7,direct:0});
   assert.deepEqual(openDoorDamage(7),{armor:7,direct:0});
+});
+test("the door square is beside the chosen door for every facing that leaves one",()=>{
+  assert.deepEqual(doorSquare({x:10,y:5,rotation:0},"right"),{x:10.375,y:5.125});
+  assert.deepEqual(doorSquare({x:10,y:5,rotation:180},"left"),{x:10.375,y:5.125});
+  for(let rotation=0;rotation<360;rotation+=15)for(const side of ["left","right"]) {
+    const vehicle={x:10,y:5,rotation},point=doorSquare(vehicle,side);
+    if(point){assert.ok(besideDoor(point,vehicle,side));assert.equal((point.x-0.125)%0.25,0);assert.equal((point.y-0.125)%0.25,0);}
+  }
 });
 test("jumping from a moving vehicle uses ram dice for ten mph less at damage modifier one",async()=>{
   const {vehicleJumpImpact,vehicleJumpInjury}=await import("../module/rules/boarding.mjs");

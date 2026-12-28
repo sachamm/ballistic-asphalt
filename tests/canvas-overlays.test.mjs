@@ -385,8 +385,8 @@ test("the Tactical Bar's preview is planned only from what its user can see, and
   const ghost=vehicle("Ghost",driver("Ghost pilot")),shadow=token(ghost,200,400,0);shadow.hidden=true;game.actors.push(ghost);
   const own=await viewerMovePreview(f.car,f.payload,owner,{origin:"bar"});
   assert.equal(own.ok,true);
-  // The bar shows these; the plan and its snapshot stay in the client.
-  assert.doesNotMatch(JSON.stringify([own.hazards,own.pedestrians,own.label,own.badge]),/Ghost|Lurker/);
+  // The planning record stays in the client; nothing the bar can show names anyone hidden.
+  assert.doesNotMatch(JSON.stringify({...own,plan:null,snapshot:null}),/Ghost|Lurker/);
   const all=await viewerMovePreview(f.car,f.payload,gm,{origin:"bar"});
   assert.equal(all.ok,false);
   shadow.hidden=false;
