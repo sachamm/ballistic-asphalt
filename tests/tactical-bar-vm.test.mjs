@@ -29,7 +29,6 @@ import {
 	REMOTE_OPERATOR_PHYSICAL_REFUSAL,
 	SalvoComposer
 } from "../module/sheets/tactical-bar-state.mjs";
-import {DRAWER_DOCK_PANEL_SELECTOR,DRAWER_DOCK_SLOT_SELECTOR} from "../module/sheets/participant-drawer.mjs";
 import {HIDDEN_MOVER_NOTICE} from "../module/sheets/view-models/encounter-actions.mjs";
 
 const VM=readFileSync(new URL("../module/sheets/tactical-bar-vm.mjs",import.meta.url),"utf8");
@@ -40,7 +39,7 @@ const FORCED_CSS=readFileSync(new URL("../styles/forced-colors.css",import.meta.
 const gm={id:"gm1",isGM:true},player={id:"p1",isGM:false};
 const seat=(actorId="d1")=>({actorId,role:"driver"});
 const camera=()=>({visible:true,orientation:"horizontal",side:"bottom",minimized:false,rect:{left:0,top:31,right:320,bottom:256,width:320,height:225}});
-const firstPhase=(...ids)=>({active:true,id:"enc1",turn:1,phase:1,participants:ids.length?ids:["Actor.v1"]});
+const phase1=(...ids)=>({active:true,id:"enc1",turn:1,phase:1,participants:ids.length?ids:["Actor.v1"]});
 const crewed=(actor,...crew)=>({actor,actors:[...crew,actor],participants:[actor]});
 
 function driverOf(id,name,{onFoot=false,seatedVehicle="",lastFired="",speed=5,spent=0,destroyed=false,hidden=false}={}) {
@@ -147,14 +146,14 @@ function parseRootElements(html) {
 		const selfClose=/\/\s*$/.test(attrs)||voidTags.has(tag);
 		if(slash) {
 			const popped=stack.pop();
-			equal(popped,tag,`Balanced HTML tags: expected </${popped}>, got </${tag}>`);
+			equal(popped,tag);
 			depth--;
 		} else {
 			if(depth===0)roots++;
 			if(!selfClose){stack.push(tag);depth++;}
 		}
 	}
-	equal(stack.length,0,`Unclosed HTML tags: ${stack.join(", ")}`);
+	equal(stack.length,0);
 	return roots;
 }
 
@@ -320,9 +319,10 @@ test("15 mph phase schedule, towing and climb caveats",()=>{
 test("Six tactical modes in priority order",()=>{
 	const d1=driverOf("d1","Driver",{seatedVehicle:"Actor.v1"});
 	const car=carOf("v1","Car",{speed:30,crew:[seat()]});
-	const state=firstPhase();
+	const state=phase1();
 
-	const gmRec=bar({activeTraySection:"fire",trayOpen:true,
+	const jump={activeTraySection:"on-foot",trayOpen:true,jumpInfo:{offered:true}};
+	const gmRec=bar({...jump,
 		state,user:gm,...crewed(car,d1),
 		phaseDebrisStatusValue:"fireStarted"
 	});
@@ -330,14 +330,14 @@ test("Six tactical modes in priority order",()=>{
 	equal(gmRec.modePriorityLevel,1);
 	ok(gmRec.tray.isGmQueue);
 
-	const nonGmWaiting=bar({
+	const waiting=bar({
 		state,user:player,...crewed(car,d1),
 		phaseDebrisStatusValue:"fireStarted"
 	});
-	equal(nonGmWaiting.mode,"move");
-	match(nonGmWaiting.globalStatusNotice,/Waiting for GM/);
+	equal(waiting.mode,"move");
+	match(waiting.globalStatusNotice,/Waiting for GM/);
 
-	const force=gateEntry=>bar({gateEntry,activeTraySection:"fire",trayOpen:true,
+	const force=gateEntry=>bar({gateEntry,...jump,
 		state,user:player,...crewed(car,d1),
 		forcedState:{active:true,kind:"crash",label:"Crash Table Roll"}
 	});
@@ -387,7 +387,7 @@ test("Crew tab breakpoints, overflow and Fired badge",()=>{
 		speed:30,
 		crew:[seat(),{actorId:"d2",role:"gunner"},{actorId:"d3",role:"gunner"}]
 	});
-	const state=firstPhase();
+	const state=phase1();
 
 	car.system.turnState.spent=1;
 	const canFire=actingCrewId=>bar({state,user:player,...crewed(car,d1,d2,d3),actingCrewId}).tray.fire.available;
@@ -450,7 +450,7 @@ test("Speed draft and vehicle-specific brake ladders",()=>{
 
 test("Nine moves, attached skid, forfeiture and oversized pivot",()=>{
 	const d1=driverOf("d1","Driver",{seatedVehicle:"Actor.v1"});
-	const coast=bar({state:firstPhase(),actor:carOf("v1","Car",{speed:30}),user:player,moveDraft:{kind:"bend"}}).tray.move;
+	const coast=bar({state:phase1(),actor:carOf("v1","Car",{speed:30}),user:player,moveDraft:{kind:"bend"}}).tray.move;
 	ok(!coast.canCommit&&coast.slots[0].available);
 	const car65=carOf("v1","Fast Car",{speed:65,spent:0,maneuvered:false,phase:"enc1:1:3",crew:[seat()]});
 	const stateP3={active:true,id:"enc1",turn:1,phase:3,participants:["Actor.v1"]};
@@ -464,9 +464,15 @@ test("Nine moves, attached skid, forfeiture and oversized pivot",()=>{
 	equal(warnCtx.tray.move.allowsAttachedSkid,false);
 	ok(warnCtx.tray.move.warnings.some(w=>w.code==="forfeit-maneuver"));
 
-	const carAfterBend=carOf("v1","Fast Car",{speed:65,spent:1,maneuvered:true,phase:"enc1:1:3",crew:[seat()]});
+	const bent=carOf("v1","Fast Car",{speed:65,spent:1,maneuvered:true,phase:"enc1:1:3",crew:[seat()]});
+	const align=()=>bar({state:stateP3,user:player,...crewed(bent,d1),moveDraft:{kind:"evenOut"}}).tray.move.canCommit;
+	ok(!align());
+	Object.assign(bent.system.turnState,{maneuverPhase:"enc1:1:3",maneuverToken:"t"});
+	ok(align());
+	bent.system.turnState.evenedOut="enc1:1:3";
+	ok(!align());
 	const okCtx=bar({
-		state:stateP3,user:player,...crewed(carAfterBend,d1),
+		state:stateP3,user:player,...crewed(bent,d1),
 		activeTraySection:"move",trayOpen:true,moveDraft:{kind:"straight",distance:0.5}
 	});
 	equal(okCtx.tray.move.warnings.some(w=>w.code==="forfeit-maneuver"),false);
@@ -482,26 +488,26 @@ test("Nine moves, attached skid, forfeiture and oversized pivot",()=>{
 
 	const dSlow=driverOf("ds1","Compact Driver",{seatedVehicle:"Actor.v2"});
 	const slowCar=carOf("v2","Compact",{body:"midsize",speed:2.5,crew:[seat("ds1")]});
-	const slowCarCtx=bar({
-		state:firstPhase("Actor.v2"),
+	const compact=bar({
+		state:phase1("Actor.v2"),
 		user:player,...crewed(slowCar,dSlow),
 		activeTraySection:"move",trayOpen:true,moveDraft:{kind:"pivot"}
 	});
-	const carPivot=slowCarCtx.tray.move.slots.find(s=>s.id==="pivot");
+	const carPivot=compact.tray.move.slots.find(s=>s.id==="pivot");
 	equal(carPivot.disabled,true);
-	equal(slowCarCtx.tray.move.canCommit,false);
+	equal(compact.tray.move.canCommit,false);
 	match(carPivot.disabledReason,/oversized/i);
 
 	const dBus=driverOf("d2","Bus Driver",{seatedVehicle:"Actor.b1"});
 	const slowBus=carOf("b1","Bus 40",{body:"bus40",speed:2.5,crew:[seat("d2")]});
-	const slowBusCtx=bar({
-		state:firstPhase("Actor.b1"),
+	const bus=bar({
+		state:phase1("Actor.b1"),
 		user:player,...crewed(slowBus,dBus),
 		activeTraySection:"move",trayOpen:true,moveDraft:{kind:"pivot"}
 	});
-	const busPivot=slowBusCtx.tray.move.slots.find(s=>s.id==="pivot");
+	const busPivot=bus.tray.move.slots.find(s=>s.id==="pivot");
 	equal(busPivot.disabled,false);
-	equal(slowBusCtx.tray.move.canCommit,true);
+	equal(bus.tray.move.canCommit,true);
 });
 
 test("Fire cards, salvo and override revalidation",()=>{
@@ -516,7 +522,7 @@ test("Fire cards, salvo and override revalidation",()=>{
 	ledger.updateMapDefaults({modifier:-1});
 
 	const fire=opts=>bar({
-		state:firstPhase(),
+		state:phase1(),
 		user:player,actor:car,items,actors:[d1,car],participants:[car],
 		targetSnapshot:{uuid:"Actor.t1",name:"Bandit",range:6.5,inArc:true,facing:"front"},
 		activeTraySection:"fire",trayOpen:true,...opts
@@ -550,6 +556,12 @@ test("Fire cards, salvo and override revalidation",()=>{
 	equal(ctx.tray.fire.salvo.groups.length,2);
 	equal(ctx.tray.fire.salvo.groups[1].offset,2);
 	equal(ctx.tray.fire.salvo.totalRockets,4);
+	salvo.setAsPrimary(salvo.secondaries[0].groupId,{confirmed:true});
+	const promoted=()=>fire({salvoComposer:salvo});
+	ok(promoted().tray.fire.weapons[0].disabled);
+	match(renderBar(promoted()),/barSalvoConfirmAim/);
+	salvo.setPrimaryAim();
+	ok(promoted().tray.fire.weapons[0].available);
 	equal(ctx.tray.fire.overrides.dirtyRevalidationRequired,true);
 	equal(ctx.tray.fire.overrides.notice,MAP_CHANGED_REVALIDATING_NOTICE);
 });
@@ -557,7 +569,7 @@ test("Fire cards, salvo and override revalidation",()=>{
 test("Relative compass and low-speed jump",()=>{
 	const ped=driverOf("d1","Runner",{onFoot:true});
 	const ctx=bar({
-		state:firstPhase("Actor.d1"),
+		state:phase1("Actor.d1"),
 		user:player,actor:ped,actors:[ped],participants:[ped],
 		jumpInfo:{offered:true,side:"left",landingSquare:'X 2.125", Y 3.375"',injuryDice:0},
 		returnVehicle:{uuid:"Actor.v1",name:"Road Buggy"},
@@ -577,7 +589,7 @@ test("Relative compass and low-speed jump",()=>{
 test("Collision stages and point snapping",()=>{
 	const picker=new KeyboardPointPicker({mode:"exit",x:12.1,y:8.4,side:"left"});
 	const ctx=bar({
-		state:firstPhase(),
+		state:phase1(),
 		user:gm,actor:carOf("v1","Car A"),participants:[carOf("v1","Car A")],
 		collision:{
 			stage:"gm-resolution",
@@ -607,6 +619,7 @@ test("Collision stages and point snapping",()=>{
 test("Phase-end recovery matrix and phase 5 warning",()=>{
 	const car=carOf("v1","Car",{speed:30,spent:1,phase:"enc1:1:5"});
 	const baseState={active:true,id:"enc1",turn:1,phase:5,participants:["Actor.v1"]};
+	baseState.reconcile=[{id:"x",text:"Apply damage"}];
 	const pending=[{},{}];
 	const hits=gmQueue=>bar({state:{...baseState,pending,resolvedHits:5},user:gm,actor:car,participants:[car],gmQueue}).tray.gmQueue.pendingHits;
 	const queue=hits();
@@ -623,10 +636,11 @@ test("Phase-end recovery matrix and phase 5 warning",()=>{
 			state:baseState,user:gm,actor:car,participants:[car],
 			phaseDebrisStatusValue:status,activeTraySection:"gm-queue",trayOpen:true
 		});
-		equal(ctx.tray.gmQueue.showConfirmPhaseEnd,status==="fireStarted",`confirm for ${status}`);
-		equal(ctx.tray.gmQueue.showDiscardAndRerun,blocked,`discard for ${status}`);
-		equal(ctx.tray.gmQueue.hasPhase5Warning,blocked,`phase5 warning for ${status}`);
+		equal(ctx.tray.gmQueue.showConfirmPhaseEnd,status==="fireStarted");
+		equal(ctx.tray.gmQueue.showDiscardAndRerun,blocked);
+		equal(ctx.tray.gmQueue.hasPhase5Warning,blocked);
 		if(blocked)equal(ctx.tray.gmQueue.phase5Warning,PHASE5_DISCARD_WARNING);
+		equal(ctx.tray.gmQueue.reconcileNotes[0].label,"Apply damage");
 		equal(ctx.tray.gmQueue.canAdvance,!blocked,status);
 		equal(ctx.tray.gmQueue.autoAdvance,false);
 	}
@@ -645,7 +659,7 @@ test("Remote operator banner, sender and refusals",()=>{
 	const drone=carOf("drone1","RC Drone",{
 		speed:30,crew:[],guidance:{senderId:"sender1",operatorId:"op1"}
 	});
-	const state=firstPhase("Actor.sender1","Actor.drone1");
+	const state=phase1("Actor.sender1","Actor.drone1");
 	const ctx=bar({
 		state,user:player,actor:drone,actors:[op,sender,drone],participants:[sender,drone],
 		isVehicleOwner:true,isSenderOwner:true,
@@ -662,15 +676,15 @@ test("Remote operator banner, sender and refusals",()=>{
 	equal(ctx.tray.onFoot.jump.disabledReason,REMOTE_OPERATOR_PHYSICAL_REFUSAL);
 	for(const actionId of ["takeControl","switchDriver","programAutopilot"]) {
 		const verb=ctx.row2.overflowVerbs.find(v=>v.id===actionId);
-		ok(verb,`overflow verb ${actionId} present`);
-		equal(verb.disabled,true,`${actionId} disabled on linked receiver`);
+		ok(verb);
+		equal(verb.disabled,true);
 		equal(verb.disabledReason,REMOTE_GUIDANCE_CONTROL_REFUSAL);
 	}
 });
 
 test("Dock collapse and camera recovery breakpoints",()=>{
 	const car=carOf("v1","Car",{speed:30});
-	const state=firstPhase();
+	const state=phase1();
 
 	const normalCam=bar({
 		state,user:player,actor:car,participants:[car],trayOpen:true,
@@ -708,12 +722,12 @@ test("Dock collapse and camera recovery breakpoints",()=>{
 });
 
 test("Hidden movers are redacted only for players",()=>{
-	const hiddenAmbush=carOf("secret99","Shadow Ambush Car",{speed:60,hidden:true});
-	const playerCar=carOf("v1","Player Sedan",{speed:30});
-	const state=firstPhase("Actor.secret99","Actor.v1");
+	const ambush=carOf("secret99","Shadow Ambush Car",{speed:60,hidden:true});
+	const patrol=carOf("v1","Player Sedan",{speed:30});
+	const state=phase1("Actor.secret99","Actor.v1");
 
 	const playerCtx=bar({
-		state,user:player,actor:playerCar,candidates:[hiddenAmbush],participants:[hiddenAmbush,playerCar],trayOpen:true
+		state,user:player,actor:patrol,candidates:[ambush],participants:[ambush,patrol],trayOpen:true
 	});
 	equal(playerCtx.showHiddenNotice,true);
 	equal(playerCtx.hiddenNotice,HIDDEN_MOVER_NOTICE);
@@ -722,7 +736,7 @@ test("Hidden movers are redacted only for players",()=>{
 	equal(serialized.includes("secret99"),false,"Hidden UUID must not leak to player VM");
 
 	const gmCtx=bar({
-		state,user:gm,actor:playerCar,participants:[hiddenAmbush,playerCar],trayOpen:true
+		state,user:gm,actor:patrol,participants:[ambush,patrol],trayOpen:true
 	});
 	equal(gmCtx.showHiddenNotice,false);
 	equal(gmCtx.hiddenNotice,"");
@@ -736,7 +750,7 @@ test("VM license, exports and global isolation",()=>{
 	doesNotMatch(VM,/^\s*export\s+default\b/m,"No export default");
 	const code=VM.replace(/\/\/[^\n]*/g,"").replace(/\/\*[\s\S]*?\*\//g,"");
 	for(const forbidden of [/\bgame\./,/\bui\./,/\bcanvas\./,/\bfoundry\./,/\bHooks\./,/\bdocument\./,/\bwindow\./,/\bglobalThis\./]) {
-		doesNotMatch(code,forbidden,`Zero Foundry/DOM global (${forbidden}) in tactical-bar-vm.mjs`);
+		doesNotMatch(code,forbidden);
 	}
 	equal(BAR_ACTION_PREFIX,"bar");
 	deepEqual(BAR_RESERVED_ACTIONS,["close","tab","toggleControls"]);
@@ -760,18 +774,18 @@ test("Template actions, focus, announcer and accessible names",()=>{
 	match(announcers[0][0],/aria-live="polite"/);
 	match(announcers[0][0],/aria-atomic="true"/);
 
-	ok(HBS.includes("data-ba-dock-panel"),`Contains ${DRAWER_DOCK_PANEL_SELECTOR}`);
-	ok(HBS.includes("data-drawer-slot"),`Contains ${DRAWER_DOCK_SLOT_SELECTOR}`);
+	ok(HBS.includes("data-ba-dock-panel"));
+	ok(HBS.includes("data-drawer-slot"));
 
 	for(const match of HBS.matchAll(/data-action="([^"]+)"/g)) {
 		const val=match[1];
 		if(val.includes("{{"))continue;
-		ok(val.startsWith(BAR_ACTION_PREFIX),`Action "${val}" must start with "${BAR_ACTION_PREFIX}"`);
-		equal(BAR_RESERVED_ACTIONS.includes(val),false,`Action "${val}" must not use reserved Foundry action`);
+		ok(val.startsWith(BAR_ACTION_PREFIX));
+		equal(BAR_RESERVED_ACTIONS.includes(val),false);
 	}
 
 	for(const tagMatch of HBS.matchAll(/<(button|summary)\b([^>]*)>/gi)) {
-		match(tagMatch[2],/data-keyboard-focus="true"/,`<${tagMatch[1]}> missing data-keyboard-focus="true": ${tagMatch[0]}`);
+		match(tagMatch[2],/data-keyboard-focus="true"/);
 	}
 
 	for(const svgMatch of HBS.matchAll(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi)) {
@@ -852,16 +866,16 @@ test("Render desktop disclosure, badge, tabs and names",()=>{
 		const aria=/aria-label="([^"]+)"/.exec(btn[1]);
 		if(!aria)continue;
 		const visible=btn[2].replace(/<[^>]+>/g,"").replace(/\s+/g," ").trim();
-		if(visible)ok(aria[1].toLowerCase().includes(visible.toLowerCase()),`Rendered Label-in-Name: "${aria[1]}" includes "${visible}"`);
+		if(visible)ok(aria[1].toLowerCase().includes(visible.toLowerCase()));
 	}
 });
 
 test("Render collapsed dock, drawer, recovery and hidden notice",()=>{
 	const hiddenFoe=carOf("hidden1","Secret Raider",{speed:60,hidden:true});
-	const playerCar=carOf("v1","Patrol Car",{speed:30});
-	const state=firstPhase("Actor.hidden1","Actor.v1");
+	const patrol=carOf("v1","Patrol Car",{speed:30});
+	const state=phase1("Actor.hidden1","Actor.v1");
 	const ctx=bar({
-		state,user:player,actor:playerCar,participants:[hiddenFoe,playerCar],
+		state,user:player,actor:patrol,participants:[hiddenFoe,patrol],
 		activePanel:"drawer",
 		layoutInput:{
 			viewportWidthPx:320,viewportHeightPx:256,rootPx:16,
@@ -888,6 +902,7 @@ test("Collapsed panel retains navigation, boundary authority and launcher diagno
 	const car=carOf("v","Car",{speed:30,crew:[seat("d")],armorStock:[{refit:"r",remainingPoints:5}]});
 	const dock={panelOpen:true,layoutInput:{viewportWidthPx:320,viewportHeightPx:256,rootPx:16}};
 	const render=input=>renderBar(bar({...dock,...input}));
+	doesNotMatch(render({user:player}),/data-ba-dock|Encounter Launcher/);
 	const launcher=render({user:gm,candidates:[car],actors:[driver,car]});
 	match(launcher,/Install pending paid armor/);
 	match(launcher,/barStartEncounter[^>]* disabled/);

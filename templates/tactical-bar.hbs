@@ -90,6 +90,7 @@
 	{{/if}}
 {{/inline}}
 <div class="ba-tactical-bar-part{{#if isCompact}} ba-density-compact{{/if}}{{#if isDocked}} is-docked{{else}} is-desktop{{/if}}" data-tactical-bar-mode="{{mode}}" data-tactical-bar-layout="{{#if isDocked}}docked{{else}}desktop{{/if}}">
+	{{#unless hidden}}
 	<div class="ba-dock-panel" data-ba-dock-panel{{#unless showPanelContainer}} hidden{{/unless}}>
 		{{#if isDocked}}
 			<div class="ba-dock-panel-header">
@@ -235,7 +236,7 @@
 									<button type="button" class="ba-btn ba-btn--compact" data-action="barSalvoArmPick" data-keyboard-focus="true">Pick on map</button>
 									<button type="button" class="ba-btn ba-btn--compact" data-action="barSalvoToggleLaser" data-keyboard-focus="true" aria-pressed="{{#if tray.fire.salvo.laserGuided}}true{{else}}false{{/if}}"{{#unless tray.fire.salvo.laserGuidanceEnabled}} disabled{{/unless}}>Laser guidance</button>
 								</div>
-								{{#if tray.fire.salvo.needsAimReview}}<p class="ba-tray-warning">Set as Primary resets aim to body. Review target part and facing before firing.</p>{{/if}}
+								{{#if tray.fire.salvo.needsAimReview}}<p class="ba-tray-warning">Review the new primary.</p><button type="button" class="ba-btn" data-action="barSalvoConfirmAim" data-keyboard-focus="true">Confirm body aim and map facing</button>{{/if}}
 								{{#if tray.fire.salvo.errors.length}}<ul class="ba-tray-warnings">{{#each tray.fire.salvo.errors}}<li class="ba-tray-warning">{{this}}</li>{{/each}}</ul>{{/if}}
 								<ul class="ba-salvo-groups">
 									{{#each tray.fire.salvo.groups}}
@@ -375,6 +376,7 @@
 		{{#if showRestingBarContent}}{{> barRows}}{{/if}}
 	</div>
 
+	{{/unless}}
 	{{#if showHiddenNotice}}<p class="ba-hidden-mover-notice" data-hidden-mover-notice>{{hiddenNotice}}</p>{{/if}}
 	<p class="ba-sr-only" data-sheet-announcer role="status" aria-live="polite" aria-atomic="true"></p>
 </div>
