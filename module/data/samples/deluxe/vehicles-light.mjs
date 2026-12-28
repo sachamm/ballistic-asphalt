@@ -2,6 +2,28 @@
 // Round 1 (Original / Deluxe 1985) light sample vehicles — Wave R1-2A (#865).
 // 24 original designs (14 cars, 5 cycles/sidecars, 5 trikes) with dealer brochure copy.
 
+import {INSTALLABLE_PRESETS} from "../../equipment.mjs";
+import {fitMagazineHardware} from "../../../rules/purchases.mjs";
+
+// Resolve fresh item documents before passing them to importSampleVehicle.
+export function resolveLightVehicleItem(spec) {
+  const base = INSTALLABLE_PRESETS[spec.preset];
+  if (!base) throw new Error(`Missing INSTALLABLE_PRESETS entry "${spec.preset}"`);
+  const item = structuredClone(base);
+  if (spec.mount !== undefined) item.system.mount = spec.mount;
+  if (spec.location !== undefined) item.system.location = spec.location;
+  if (spec.quantity !== undefined) item.system.quantity = spec.quantity;
+  if (spec.onSidecar !== undefined) item.system.onSidecar = spec.onSidecar;
+  if (spec.armorType !== undefined) item.system.armorType = spec.armorType;
+  if (spec.guardConfigured !== undefined) item.system.guardConfigured = spec.guardConfigured;
+  if (spec.aimingPosition !== undefined) item.system.aimingPosition = spec.aimingPosition;
+  if (spec.guardCorner !== undefined) item.system.guardCorner = spec.guardCorner;
+  if (spec.guardArmor !== undefined) item.system.guardArmor = structuredClone(spec.guardArmor);
+  if (spec.retractable !== undefined) item.system.retractable = spec.retractable;
+  if (spec.extraMag) item.system = fitMagazineHardware(item, "magazine", "mag-1");
+  return item;
+}
+
 function deepFreeze(value) {
   if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
   for (const child of Object.values(value)) deepFreeze(child);
@@ -46,6 +68,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "armorType": "plastic",
         "guardCorner": "rear-left",
         "guardArmor": {
@@ -55,6 +78,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "armorType": "plastic",
         "guardCorner": "rear-right",
         "guardArmor": {
@@ -117,6 +141,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "armorType": "plastic",
         "guardCorner": "rear-left",
         "guardArmor": {
@@ -126,6 +151,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "armorType": "plastic",
         "guardCorner": "rear-right",
         "guardArmor": {
@@ -239,10 +265,12 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
         "preset": "extinguisher"
       },
       {
-        "preset": "aimComputer"
+        "preset": "aimComputer",
+        "aimingPosition": "driver"
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "armorType": "plastic",
         "guardCorner": "rear-left",
         "guardArmor": {
@@ -252,6 +280,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "armorType": "plastic",
         "guardCorner": "rear-right",
         "guardArmor": {
@@ -319,10 +348,12 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
         "preset": "extinguisher"
       },
       {
-        "preset": "aimComputer"
+        "preset": "aimComputer",
+        "aimingPosition": "driver"
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "armorType": "plastic",
         "guardCorner": "rear-left",
         "guardArmor": {
@@ -332,6 +363,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "armorType": "plastic",
         "guardCorner": "rear-right",
         "guardArmor": {
@@ -397,6 +429,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "armorType": "plastic",
         "guardCorner": "rear-left",
         "guardArmor": {
@@ -406,6 +439,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "armorType": "plastic",
         "guardCorner": "rear-right",
         "guardArmor": {
@@ -474,10 +508,12 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
         "preset": "extinguisher"
       },
       {
-        "preset": "aimComputer"
+        "preset": "aimComputer",
+        "aimingPosition": "driver"
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "armorType": "plastic",
         "guardCorner": "rear-left",
         "guardArmor": {
@@ -487,6 +523,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "armorType": "plastic",
         "guardCorner": "rear-right",
         "guardArmor": {
@@ -558,7 +595,8 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
         "preset": "extinguisher"
       },
       {
-        "preset": "aimComputer"
+        "preset": "aimComputer",
+        "aimingPosition": "driver"
       },
       {
         "preset": "radar"
@@ -571,6 +609,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "guardCorner": "front-left",
         "guardArmor": {
           "value": 10,
@@ -580,6 +619,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "guardCorner": "front-right",
         "guardArmor": {
           "value": 10,
@@ -589,6 +629,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "guardCorner": "rear-left",
         "guardArmor": {
           "value": 10,
@@ -598,6 +639,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "guardCorner": "rear-right",
         "guardArmor": {
           "value": 10,
@@ -673,7 +715,8 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
         "preset": "radar"
       },
       {
-        "preset": "aimComputer"
+        "preset": "aimComputer",
+        "aimingPosition": "driver"
       },
       {
         "preset": "extinguisher"
@@ -753,10 +796,12 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
         "preset": "soundSystem"
       },
       {
-        "preset": "aimComputer"
+        "preset": "aimComputer",
+        "aimingPosition": "driver"
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "guardCorner": "front-left",
         "guardArmor": {
           "value": 10,
@@ -766,6 +811,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "guardCorner": "front-right",
         "guardArmor": {
           "value": 10,
@@ -775,6 +821,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "guardCorner": "rear-left",
         "guardArmor": {
           "value": 10,
@@ -784,6 +831,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "guardCorner": "rear-right",
         "guardArmor": {
           "value": 10,
@@ -862,10 +910,12 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
         "preset": "improvedExtinguisher"
       },
       {
-        "preset": "precisionAimComputer"
+        "preset": "precisionAimComputer",
+        "aimingPosition": "driver"
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "guardCorner": "front-left",
         "guardArmor": {
           "value": 10,
@@ -875,6 +925,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "guardCorner": "front-right",
         "guardArmor": {
           "value": 10,
@@ -884,6 +935,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "guardCorner": "rear-left",
         "guardArmor": {
           "value": 10,
@@ -893,6 +945,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "guardCorner": "rear-right",
         "guardArmor": {
           "value": 10,
@@ -963,10 +1016,12 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
         "preset": "extinguisher"
       },
       {
-        "preset": "aimComputer"
+        "preset": "aimComputer",
+        "aimingPosition": "driver"
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "guardCorner": "rear-left",
         "guardArmor": {
           "value": 10,
@@ -976,6 +1031,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "guardCorner": "rear-right",
         "guardArmor": {
           "value": 10,
@@ -1119,6 +1175,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "guardCorner": "rear-left",
         "guardArmor": {
           "value": 10,
@@ -1128,6 +1185,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "guardCorner": "rear-right",
         "guardArmor": {
           "value": 10,
@@ -1224,7 +1282,8 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
         "mount": "front"
       },
       {
-        "preset": "aimComputer"
+        "preset": "aimComputer",
+        "aimingPosition": "driver"
       }
     ],
     "marketing": {
@@ -1281,7 +1340,8 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
         "preset": "cycleBlades"
       },
       {
-        "preset": "aimComputer"
+        "preset": "aimComputer",
+        "aimingPosition": "driver"
       },
       {
         "preset": "radar"
@@ -1341,7 +1401,8 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
         "mount": "front"
       },
       {
-        "preset": "aimComputer"
+        "preset": "aimComputer",
+        "aimingPosition": "driver"
       }
     ],
     "marketing": {
@@ -1407,7 +1468,8 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
         "onSidecar": true
       },
       {
-        "preset": "aimComputer"
+        "preset": "aimComputer",
+        "aimingPosition": "driver"
       },
       {
         "preset": "radar"
@@ -1605,10 +1667,12 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
         "mount": "rear"
       },
       {
-        "preset": "precisionAimComputer"
+        "preset": "precisionAimComputer",
+        "aimingPosition": "driver"
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "guardCorner": "rear",
         "guardArmor": {
           "value": 10,
@@ -1674,7 +1738,8 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
         "mount": "rear"
       },
       {
-        "preset": "aimComputer"
+        "preset": "aimComputer",
+        "aimingPosition": "driver"
       },
       {
         "preset": "radar"
@@ -1748,10 +1813,12 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
         "mount": "rear"
       },
       {
-        "preset": "precisionAimComputer"
+        "preset": "precisionAimComputer",
+        "aimingPosition": "driver"
       },
       {
         "preset": "wheelguard",
+        "guardConfigured": true,
         "guardCorner": "rear",
         "guardArmor": {
           "value": 10,

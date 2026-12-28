@@ -6,10 +6,9 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {DELUXE_MANUFACTURERS, DELUXE_VEHICLE_ROSTER, divisionForCost} from "../module/data/samples/deluxe/catalog-roster.mjs";
 import {DELUXE_DRIVERS} from "../module/data/samples/deluxe/drivers.mjs";
-import {DELUXE_LIGHT_VEHICLES, DELUXE_LIGHT_VEHICLE_BY_KEY} from "../module/data/samples/deluxe/vehicles-light.mjs";
+import {DELUXE_LIGHT_VEHICLES, DELUXE_LIGHT_VEHICLE_BY_KEY, resolveLightVehicleItem as resolveItem} from "../module/data/samples/deluxe/vehicles-light.mjs";
 import {INSTALLABLE_PRESETS} from "../module/data/equipment.mjs";
-import {fitMagazineHardware} from "../module/rules/purchases.mjs";
-import {linkedWeapons} from "../module/rules/equipment.mjs";
+import {aimingBonus, linkedWeapons} from "../module/rules/equipment.mjs";
 import {fireLinkBlocker} from "../module/rules/link-readiness.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {wheelPositions} from "../module/rules/vehicles.mjs";
@@ -20,22 +19,6 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const MFR_NAME = Object.fromEntries(Object.values(DELUXE_MANUFACTURERS).map(m => [m.key, m.name]));
 const LIGHT_ROSTER = DELUXE_VEHICLE_ROSTER.slice(0, 24);
 const LIGHT_KEYS = new Set(LIGHT_ROSTER.map(v => v.key));
-
-function resolveItem(spec) {
-  const base = INSTALLABLE_PRESETS[spec.preset];
-  assert(base, `Missing INSTALLABLE_PRESETS entry "${spec.preset}"`);
-  const item = structuredClone(base);
-  if (spec.mount !== undefined) item.system.mount = spec.mount;
-  if (spec.location !== undefined) item.system.location = spec.location;
-  if (spec.quantity !== undefined) item.system.quantity = spec.quantity;
-  if (spec.onSidecar !== undefined) item.system.onSidecar = spec.onSidecar;
-  if (spec.armorType !== undefined) item.system.armorType = spec.armorType;
-  if (spec.guardCorner !== undefined) item.system.guardCorner = spec.guardCorner;
-  if (spec.guardArmor !== undefined) item.system.guardArmor = structuredClone(spec.guardArmor);
-  if (spec.retractable !== undefined) item.system.retractable = spec.retractable;
-  if (spec.extraMag) item.system = fitMagazineHardware(item, "magazine", "mag-1");
-  return item;
-}
 
 function flatArmor(map) {
   return Object.fromEntries(Object.entries(map ?? {}).map(([k, v]) => [k, v?.max ?? 0]));
@@ -323,6 +306,22 @@ test("all 24 light vehicles round-trip through buildVehicleActorData, buildBroch
         manufacturerName
       });
       assert.equal(res.actor.embedded.length, items.length, `${vehicle.key} embedded item count`);
+      const installed = [...res.actor.embedded, { type: "component", system: { kind: "plant", durability: { value: 1 } } }];
+      for (const [index, spec] of vehicle.items.entries()) {
+        const data = res.actor.embedded[index].system;
+        if (spec.preset === "wheelguard") {
+          assert.equal(data.guardConfigured, true, vehicle.key);
+          assert.equal(data.guardCorner, spec.guardCorner);
+          assert.deepEqual(data.guardArmor, spec.guardArmor);
+        }
+        if (["aimComputer", "precisionAimComputer"].includes(spec.preset)) {
+          const crew = [{ role: "driver", actorId: "pilot" }, { role: "gunner", actorId: "second" }];
+          const weapon = installed.find(item => item.type === "weapon");
+          const bonus = personId => aimingBonus({ items: installed, crew, personId, weapon });
+          assert.equal(bonus("pilot"), spec.preset === "aimComputer" ? 1 : 2, vehicle.key);
+          assert.equal(bonus("second"), 0, vehicle.key);
+        }
+      }
       assert.equal(res.actor.img, vehicle.image, `${vehicle.key} artwork not restored`);
       assert.equal(res.actor.system.sidecar.attached, Boolean(vehicle.design.sidecar), `${vehicle.key} sidecar attached flag`);
       assert(res.journal, `${vehicle.key} brochure journal not created`);
