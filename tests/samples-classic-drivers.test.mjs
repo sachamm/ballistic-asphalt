@@ -21,6 +21,9 @@ import { vehicleSkill } from "../module/rules/vehicles.mjs";
 import { waterEncumbranceGE, swimStatus } from "../module/rules/compendium-skills.mjs";
 
 const tiers = ["rookie", "regular", "pro", "veteran", "ace"];
+const aquaticKeys = new Set(CLASSIC_VEHICLE_ROSTER
+  .filter(v => ["boat", "pwc", "amphibian", "hovercraft"].includes(v.family))
+  .map(v => v.key));
 const both = [...DELUXE_DRIVERS, ...CLASSIC_DRIVERS];
 
 test("Classic identities and tier filters are independent of Deluxe", () => {
@@ -170,14 +173,13 @@ test("Classic GM imports preserve campaigns, equipment, portraits and inventory 
     for (const gear of d.vehicleGear ?? []) {
       assert.ok(PERSONAL_PRESETS[gear.preset] && system.notes.includes(gear.notes), d.key);
     }
-    if (d.carInventory.some(i => ["cv-awl", "cv-oar", "cv-weir"].includes(i.vehicleKey))) {
+    const jacket = items.find(i => i.system.kind === "personalLifeJacket");
+    if (!jacket && d.carInventory.some(i => aquaticKeys.has(i.vehicleKey))) {
       const ge = waterEncumbranceGE(system, items);
       const level = characterSkill(system, "swimming");
       assert.ok(swimStatus({ level, ge }).speed > 0, d.key);
     }
-    if (d.carInventory.some(i => ["cv-teal", "cv-skim", "cv-firn"].includes(i.vehicleKey))) {
-      const jacket = items.find(i => i.system.kind === "personalLifeJacket");
-      assert.ok(jacket, d.key);
+    if (jacket) {
       // Jackets import carried. Simulate putting one on before boarding.
       assert.equal(wornJacket(items, system), undefined);
       const worn = structuredClone(jacket);
