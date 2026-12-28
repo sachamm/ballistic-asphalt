@@ -36,8 +36,8 @@ for(const ruleset of [original,classic]) {
     token(car,400,400,0);
     canvas.scene=scene;
     await command("start");
-    const light=roadDrawing({flags:{"ballistic-asphalt":{flare:{x:4,y:4,radius:20,encounter:saved.id,expiresPhase:7}}}});
-    await phases(6);
+    const light=roadDrawing({flags:{"ballistic-asphalt":{flare:{x:4,y:4,radius:20,encounter:saved.id,expiresPhase:12}}}});
+    await phases(11);
     assert.ok(scene.drawings.includes(light));
     await command("next");
     assert.ok(!scene.drawings.includes(light));
@@ -61,7 +61,7 @@ test("Original refuses a moving wire launcher and a short flight never arms",asy
   await assert.rejects(fire(),/Stop before launching/);
   car.system.speed=0;
   await fire();
-  assert.match(String(await phases(3)),/before arming/);
+  assert.match(String(await phases(3)),/reaches its target before arming\./);
   assert.equal(saved.missiles.length,0);
   assert.equal(target.system.armor.rear.value,20);
 });
