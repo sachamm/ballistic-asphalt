@@ -6,7 +6,8 @@ import {edgeCrossing, edgeFromWall, traceEdgeSupport} from "../module/rules/edge
 import {movementSchedule} from "../module/rules/movement.mjs";
 import {planVehicleMove} from "../module/rules/move-plan.mjs";
 import {sceneTerrainRegions, terrainMovementPlan} from "../module/rules/terrain-scene.mjs";
-import {detectTerrainRegions} from "../module/rules/terrain.mjs";
+import {buildScenarioJournalData} from "../module/services/sample-library.mjs";
+import {detectTerrainRegions, fixedObstacleImpact} from "../module/rules/terrain.mjs";
 import {verifyDeluxeMap} from "./support/deluxe-1985-verifier.mjs";
 
 const [flats, quarry] = FLATS_QUARRY;
@@ -82,6 +83,16 @@ test("Flats basalt screens block shots across all four rocks but leave the timin
 });
 
 const straight = n => Array.from({length: n}, () => ({kind: "straight"}));
+
+test("Flats guide distinguishes exact depletion from displacement despite shared tag removal", () => {
+  const rock = terrain(flats).regions.find(r => r.kind === "fixedObstacle");
+  const impact = incomingDamage => fixedObstacleImpact({collisionType: "head-on", incomingDamage, objectDp: rock.dp});
+  assert.equal(impact(149).remainingDp, 1);
+  assert(impact(150).destroyed && impact(151).destroyed);
+  const guide = buildScenarioJournalData(flats).pages[0].text.content;
+  assert.match(guide, /damage exceeds.*displace the boulder.*Region and six native Walls/);
+  assert.match(guide, /exact match.*in place at zero DP.*six Walls and Region outline.*resolve further impacts by hand/);
+});
 
 test("all six rubble footprints screen ground-level shots without adding drop edges", () => {
   for (const map of [flats, quarry]) {

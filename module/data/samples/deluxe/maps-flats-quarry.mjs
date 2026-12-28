@@ -91,7 +91,9 @@ const flats = {
       rubbleNote,
       "The three-foot seams cross the straight runs. Each is a D1 hazard at 45 mph or more and D3 from 25 to under 45 mph. Below 25 mph the car falls in. Slip around the inner tip to miss the seam, but expect opposing traffic there.",
       "Treat the four wide depressions as unramped ditches. The dark basalt blocks are fixed obstacles that block sight. The shale fans and ruined pump fields are impassable rubble. Everything else is off-road, including the timing loop.",
-      "The GM records speeds and finishes and resolves ditch recoveries. Each basalt boulder has 150 DP. If collision damage exceeds its DP, the boulder moves instead of breaking up. The GM marks the new position, moves or restores its obstacle Region and relocates its six native Walls. Ignore the old image. Ignore stains, tire tracks, small salt cracks and lights. The timing gear supplies no cover."
+      "Each basalt boulder starts at 150 DP. Compare collision damage with the DP left before impact. If damage exceeds that value, displace the boulder instead of destroying it. The GM marks its new position and moves its Region and six native Walls together. Ignore the old artwork.",
+      "An exact match leaves the boulder in place at zero DP. Keep its six Walls and Region outline in place. The engine clears the obstacle tag and cannot store zero DP on a fixed obstacle. Mark the Region name with 0 DP, correct the car position if needed and resolve further impacts by hand without adding durability.",
+      "The GM records speeds and finishes and resolves ditch recoveries. Ignore stains, tire tracks, small salt cracks and lights. The timing gear supplies no cover."
     ]
   }
 };
