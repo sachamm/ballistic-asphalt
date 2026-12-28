@@ -618,7 +618,7 @@ export function buildTacticalBarContext(input={}) {
   const row2Folding=layout.row2??computeRow2Folding({availableWidthPx:layout.localAvailableWidthPx??768,rootPx:layoutInput.rootPx??16,crewCount,isPedestrian:actor?.type==="driver"});
   const crewTabs=buildCrewTabsContext({sheetId,actor,state,actingCrewId,operator,row2Folding});
   const summary=active&&actor
-    ?encounterActionDescriptors({state,actor,items,crewActors:crewList,actingCrewId:crewTabs.selectedId,targetSnapshot,waterNames:moveDraft.waterNames??[],pendingRequest:gateEntry,gm:isGM,user,participants})
+    ?encounterActionDescriptors({state,actor,items,phaseObligations:obligations,crewActors:crewList,actingCrewId:crewTabs.selectedId,targetSnapshot,waterNames:moveDraft.waterNames??[],pendingRequest:gateEntry,gm:isGM,user,participants})
     :{mode:"inactive",actions:[],movementComplete:false,movementStarted:Boolean(state?.movementStarted),status:"inactive"};
   const queueVM=buildGmQueueSection({state,user,participants,phaseDebrisStatusValue,phaseDebrisLedger,phaseDebrisUnreadable,phaseDebrisAffectedRecords,gmQueue});
 

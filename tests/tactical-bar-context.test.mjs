@@ -348,3 +348,35 @@ test("missing participant resolution keeps firing closed without exposing the mi
   state.participants.pop();
   assert.equal(bar(await get()).tray.fire.movementComplete,true);
 });
+
+test("private crew redaction preserves reflex priority and the saved fractional phase",async()=>{
+  const {get,actor,car,enemy,driver}=setup();
+  const other=actor("other","driver",false);
+  enemy.system.crew=[{actorId:other.id,role:"driver"}];
+  enemy.system.turnState.halfMovePhase=3;
+  for(const [vehicle,person,total] of [[car,driver,6],[enemy,other,3]]){
+    vehicle.system.turnState.reflexCheck={version:1,status:"rolled",encounterId:"e",driverUuid:person.uuid,total};
+  }
+  const input=await get();
+  const rival=input.participants.find(p=>p.uuid===enemy.uuid);
+  assert.equal(rival.system.turnState.halfMovePhase,3);
+  assert.equal(rival.system.turnState.reflexCheck,undefined);
+  assert.equal(rival.driver,undefined);
+  const enabled=(ctx,id)=>ctx.tray.move.slots.find(s=>s.id===id).available;
+  assert.ok(enabled(bar(input),"holdMovement"));
+  car.system.turnState.reflexCheck.total=2;
+  assert.equal(enabled(bar(await get()),"straight"),false);
+});
+
+test("a rear oil jet drops relative to its counter with or without a target",async()=>{
+  const {get,car,enemy,user}=setup();
+  car.system.speed=enemy.system.speed=0;
+  car.items.contents.push({id:"oil",type:"weapon",system:{kind:"oil",mount:"rear",durability:{value:1},ammunition:{value:2,max:2}}});
+  for(const targeted of [true,false]){
+    if(!targeted)user.targets.clear();
+    const row=bar(await get()).tray.fire.weapons[0];
+    assert.ok(row.dropped);
+    assert.ok(row.available,row.disabledReason);
+    assert.equal(row.range,undefined);
+  }
+});

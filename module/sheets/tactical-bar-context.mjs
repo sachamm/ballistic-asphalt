@@ -31,6 +31,7 @@ import {counterLayout, isLongBody, longCounterOffset, longDefaultPlace, mountLay
 import {counterParts, firingPoint, lineLength} from "../rules/line-of-fire.mjs";
 import {turretBlockedEnd} from "../rules/turrets.mjs";
 import {ammunitionSupply} from "../rules/ammunition.mjs";
+import {DROPPED_KINDS} from "../rules/equipment.mjs";
 import {vehicleWeaponFireBlocker} from "../rules/weapon-readiness.mjs";
 import {participantLabel, sceneTokenCandidates} from "./scene-targets.mjs";
 import {filterVisibleRegions} from "./preview-core.mjs";
@@ -102,9 +103,9 @@ function participant(row,full) {
   const {system,driver,...out}=row;
   if(full)return {...out,system:plain(system),driver:driver?record(driver):null};
   const {speed,destroyed,turnState={},pedestrian={}}=system;
-  const {phase,spent,heldMove,heli}=turnState;
+  const {phase,spent,heldMove,heli,halfMovePhase}=turnState;
   out.system=row.type==="driver"?{destroyed,pedestrian:{phase:pedestrian.phase,spent:pedestrian.spent,
-    encounter:pedestrian.encounter,stamp:pedestrian.stamp}}:{speed,destroyed,turnState:plain({phase,spent,heldMove,heli})};
+    encounter:pedestrian.encounter,stamp:pedestrian.stamp}}:{speed,destroyed,turnState:plain({phase,spent,heldMove,heli,halfMovePhase})};
   return out;
 }
 
@@ -197,8 +198,9 @@ function weaponRows(actor,items,state,source,target) {
   const from=poseOf(source),design=actor.system.design??{};
   const weapons=items.filter(item=>item.type==="weapon").map(item=>{
     const data=item.system;
-    const row={id:item.id,name:item.name,mount:data.mount,toHit:data.toHit,damage:data.damage,
-      isSalvoCapable:Boolean(data.variablePod),disabledReason:!from?missing:!target?"Choose one visible scene target.":""};
+    const dropped=DROPPED_KINDS.includes(data.kind);
+    const row={dropped,id:item.id,name:item.name,mount:data.mount,toHit:data.toHit,damage:data.damage,
+      isSalvoCapable:Boolean(data.variablePod),disabledReason:!from?missing:!dropped&&!target?"Choose one visible scene target.":""};
     try {
       if(data.kind!=="laser") {
         const ammo=ammunitionSupply(data).ammunition;
@@ -206,7 +208,7 @@ function weaponRows(actor,items,state,source,target) {
         row.maxAmmo=ammo?.max;
       }
       row.disabledReason||=vehicleWeaponFireBlocker({weapon:item,items,vehicle:actor.system,state})?.reason??"";
-      if(from&&target) {
+      if(from&&target&&!dropped) {
         const origin=firingPoint(from,data.pintle?"sunroof":data.mount,mountLayout(design.body));
         const options={sponson:data.sponson,pintle:data.pintle,onSidecar:Boolean(data.onSidecar),
           sidecarSide:actor.system.sidecar?.side??design.sidecarSide??"right",blockedEnd:turretBlockedEnd(items,design,data.mount)};
