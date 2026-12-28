@@ -80,6 +80,7 @@ export class CommandGate {
   constructor({timeoutMs=COMMAND_GATE_TIMEOUT_MS}={}) {
     this._timeoutMs=Math.max(1,Number(timeoutMs)||COMMAND_GATE_TIMEOUT_MS);
     this._entries=new Map();
+    this._nextToken=1;
   }
   isLocked(key){const e=this._entries.get(key);return Boolean(e&&LOCKING_STATUS_SET.has(e.status));}
   getEntry(key){const e=this._entries.get(key);return e?{...e}:null;}
@@ -87,23 +88,23 @@ export class CommandGate {
 
   begin({action,actorUuid="",vehicleUuid="",driverUuid="",authorId="",stage="submitting",now=Date.now()}={}) {
     const key=commandGateKey({action,actorUuid,vehicleUuid,driverUuid});
-    if(!key)return {ok:false,key:"",reason:"Missing command gate target key.",entry:null};
+    if(!key)return {ok:false,key:"",token:null,reason:"Missing command gate target key.",entry:null};
     const existing=this._entries.get(key);
     if(existing&&LOCKING_STATUS_SET.has(existing.status)) {
-      return {ok:false,key,reason:"Another action is currently in progress for this target.",entry:{...existing}};
+      return {ok:false,key,token:null,reason:"Another action is currently in progress for this target.",entry:{...existing}};
     }
-    const ts=Number.isFinite(now)?now:Date.now();
+    const ts=Number.isFinite(now)?now:Date.now(),token=this._nextToken++;
     const entry={
-      key,action:String(action??""),actorUuid:String(actorUuid||vehicleUuid||driverUuid||""),authorId:String(authorId??""),
+      key,token,action:String(action??""),actorUuid:String(actorUuid||vehicleUuid||driverUuid||""),authorId:String(authorId??""),
       messageId:null,status:ACTIVE_STATUS_SET.has(stage)?stage:"submitting",startedAt:ts,updatedAt:ts,
       error:"",partialDispatched:false,canOpenReport:false
     };
     this._entries.set(key,entry);
-    return {ok:true,key,reason:"",entry:{...entry}};
+    return {ok:true,key,token,reason:"",entry:{...entry}};
   }
 
-  markStage(key,stage,{error="",now=Date.now()}={}) {
-    const e=this._entries.get(key);if(!e)return null;
+  markStage(key,stage,{error="",now=Date.now(),token=null}={}) {
+    const e=this._entries.get(key);if(!e||(token!==null&&token!==undefined&&e.token!==token))return null;
     e.status=String(stage??"");e.updatedAt=Number.isFinite(now)?now:Date.now();
     if(error)e.error=String(error);
     return {...e};
@@ -120,8 +121,10 @@ export class CommandGate {
     return detail;
   }
 
-  attachCreatedMessage(key,message,{request=null,evaluateReport=actionReportView,now=Date.now(),onPartial=null}={}) {
+  attachCreatedMessage(key,message,{request=null,evaluateReport=actionReportView,now=Date.now(),onPartial=null,token=null}={}) {
     const e=this._entries.get(key);if(!e)return null;
+    const expected=token??request?.token??null;
+    if(expected!==null&&expected!==undefined&&e.token!==expected)return {entry:{...e},ignored:true,released:false,terminal:false,partialEvent:null};
     const ts=Number.isFinite(now)?now:Date.now();
     if(!message?.id){e.status="unconfirmed";e.updatedAt=ts;return {entry:{...e},released:false,terminal:false,partialEvent:null};}
     e.messageId=message.id;
@@ -132,8 +135,10 @@ export class CommandGate {
     return {entry:{...e},released:!LOCKING_STATUS_SET.has(e.status),terminal:TERMINAL_STATUS_SET.has(e.status),partialEvent};
   }
 
-  resolveGmQuery(key,{status="complete",messageId=null,error="",now=Date.now()}={},options={}) {
+  resolveGmQuery(key,{status="complete",messageId=null,error="",now=Date.now(),token=null}={},options={}) {
     const e=this._entries.get(key);if(!e)return null;
+    const expected=token??options?.token??null;
+    if(expected!==null&&expected!==undefined&&e.token!==expected)return {entry:{...e},ignored:true,released:false,terminal:false,partialEvent:null};
     if(messageId)e.messageId=messageId;
     e.status=TERMINAL_STATUS_SET.has(status)||["unconfirmed","outcome-unknown","not-sent"].includes(status)?status:"unsupported";
     e.error=String(error??"");e.updatedAt=Number.isFinite(now)?now:Date.now();
@@ -458,14 +463,16 @@ export function resolveTacticalMode({
 }={}) {
   const isGM=Boolean(viewerAuthority?.isGM);
   const gmRec=phaseEndRecoveryControls(encounterState,{isGM:true},{phaseDebrisStatusValue});
-  const hasGmRec=Boolean(blockerScope?.hasGmRecovery||gmRec.showConfirmPhaseEnd||gmRec.showDiscardAndRerun);
+  const isDiscardedRec=Boolean(encounterState?.active&&phaseDebrisStatusValue==="discarded");
+  const hasGmRec=Boolean(blockerScope?.hasGmRecovery||gmRec.showConfirmPhaseEnd||gmRec.showDiscardAndRerun||isDiscardedRec);
   const notice=!isGM&&(blockerScope?.globalWaitingNotice||hasGmRec)?(blockerScope?.globalWaitingNotice||"Waiting for GM to finish encounter recovery."):"";
   const make=(mode,priorityLevel,extra={})=>({
-    mode,priorityLevel,globalStatusNotice:notice,permittedPrerequisites:[],prerequisitesActionable:false,
+    mode,priorityLevel,globalStatusNotice:notice,
+    permittedPrerequisites:[...gmRec.permittedPrerequisites],prerequisitesActionable:gmRec.permittedPrerequisites.length>0,
     cancelIncompatiblePreviews:false,cancelIncompatibleOverrides:false,pivotStatus:null,
     actingTokenUuid:actingToken?.uuid??null,actingPersonUuid:actingPerson?.uuid??null,...extra
   });
-  if(isGM&&hasGmRec)return make("gm-recovery",1,{globalStatusNotice:"",permittedPrerequisites:gmRec.permittedPrerequisites,prerequisitesActionable:gmRec.permittedPrerequisites.length>0});
+  if(isGM&&hasGmRec)return make("gm-recovery",1,{globalStatusNotice:""});
   if(forcedState?.active)return make("forced-state",2,{forcedKind:forcedState.kind??"forced",cancelIncompatiblePreviews:true,cancelIncompatibleOverrides:true});
   if(pendingPush?.dueThisPhase&&pendingPush?.isStruckDriver)return make("pending-push",3,{pivotStatus:pendingPush.pivotSaved?"Pivot saved — awaiting rammer movement":"Push choice due this phase"});
   if(actingPerson?.onFoot||actingToken?.actorType==="driver"||(actingPerson?.type==="driver"&&actingPerson?.system?.onFoot===true))return make("on-foot",4);
@@ -630,7 +637,9 @@ export class OverrideLedger {
   }
   resetToMap(field=null) {
     if(field===null){this._overrides.clear();this._staleFields.clear();return true;}
-    return this._overrides.delete(field)||this._staleFields.delete(field);
+    const removedOverride=this._overrides.delete(field);
+    const removedStale=this._staleFields.delete(field);
+    return removedOverride||removedStale;
   }
   canSubmit(){return this.dirtyRevalidationRequired?{ok:false,notice:this.notice,staleFields:[...this._staleFields.keys()]}:{ok:true,notice:"",staleFields:[]};}
   onSubmissionOutcome({status}={}) {

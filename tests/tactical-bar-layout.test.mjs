@@ -141,13 +141,30 @@ test("Drawer-open fallback latch prevents oscillation and un-latches automatical
   assert.equal(step2.mode,"docked");
   assert.equal(step2.drawerFallbackLatched,true);
 
+  // Temporary viewport fallback preserves drawerFallbackLatched while Drawer stays open.
+  const step2b=computeTacticalBarLayout({
+    viewportWidthPx:600,viewportHeightPx:500,uiScale:1.25,rootPx:16,drawerOpen:true,previousState:step2.stateSnapshot
+  });
+  assert.equal(step2b.mode,"docked");
+  assert.equal(step2b.fallbackReason,"viewport");
+  assert.equal(step2b.drawerFallbackLatched,true);
+  const step2c=computeTacticalBarLayout({
+    viewportWidthPx:1280,viewportHeightPx:720,uiScale:1.25,rootPx:16,drawerOpen:true,
+    interfaceRect:{left:0,top:0,right:1280,bottom:676,width:1280,height:676},
+    leftObstructions:{playersActive:{left:0,top:600,right:260,bottom:720,width:260,height:120}},
+    rightObstructions:{sidebarContent:{left:900,top:0,right:1240,bottom:720,width:340,height:720},chatLogVisible:false},
+    previousState:step2b.stateSnapshot
+  });
+  assert.equal(step2c.mode,"docked");
+  assert.equal(step2c.drawerFallbackLatched,true);
+
   // On Drawer close (even without explicit reEvaluateUnlatch): restores appliedDockPaddingPx -> compact 160.4px un-latches cleanly.
   const step3=computeTacticalBarLayout({
     viewportWidthPx:1280,viewportHeightPx:720,uiScale:1.25,rootPx:16,drawerOpen:false,
-    interfaceRect:{left:0,top:0,right:1280,bottom:720-step2.stateSnapshot.appliedDockPaddingPx,width:1280,height:720-step2.stateSnapshot.appliedDockPaddingPx},
+    interfaceRect:{left:0,top:0,right:1280,bottom:720-step2c.stateSnapshot.appliedDockPaddingPx,width:1280,height:720-step2c.stateSnapshot.appliedDockPaddingPx},
     leftObstructions:{playersActive:{left:0,top:600,right:200,bottom:720,width:200,height:120}},
     rightObstructions:{sidebarTabs:{left:1248,top:0,right:1280,bottom:720,width:32,height:720},chatLogVisible:false},
-    previousState:step2.stateSnapshot
+    previousState:step2c.stateSnapshot
   });
   assert.equal(step3.mode,"desktop");
   assert.equal(step3.density,"compact");
@@ -368,6 +385,16 @@ test("Audit Watchpoint 5: minimizeCameraDock runs public hideDock API and hands 
   });
   assert.equal(r2.focusTarget,heading);
   assert.equal(heading.focused,true);
+
+  // If user moved focus to another connected control while async minimize ran, do NOT steal focus!
+  const otherBtn={isConnected:true,hidden:false,focused:true};
+  const minimizeBtn3={isConnected:true,hidden:false,disabled:false,contains:el=>el===minimizeBtn3};
+  doc.activeElement=minimizeBtn3;
+  const r3=await minimizeCameraDock({
+    gameRef,uiRef,doc,panelElement:{querySelector:sel=>sel.includes("collapsePanel")?collapseBtn:null},
+    triggerElement:minimizeBtn3,onAfterMinimize:()=>{minimizeBtn3.isConnected=false;doc.activeElement=otherBtn;}
+  });
+  assert.equal(r3.focusTarget,otherBtn);
 });
 
 test("handleDockedFocusCollapse collapses on obscured core controls at every docked viewport and never while focus stays inside BA",()=>{
@@ -597,13 +624,17 @@ test("measureLayoutEnvironment measures visible interactive #scene-navigation de
   });
   const navBtn=makeEl({left:56,top:8,right:240,bottom:40,width:184,height:32});
   const sceneNav=makeEl({left:56,top:0,right:256,bottom:600,width:200,height:600},{selectors:{"button, a, menu, ol, li, [role='button'], [tabindex]":[navBtn]}});
+  const hotbar=makeEl({left:300,top:540,right:900,bottom:700,width:600,height:160});
+  const bodyStyle=mockStyle();
+  bodyStyle.setProperty("--ui-scale","1.25");
   const doc={
     documentElement:{dir:"ltr",style:mockStyle()},
-    body:{style:mockStyle()},
-    querySelector:sel=>sel==="#scene-navigation"?sceneNav:null
+    body:{style:bodyStyle},
+    querySelector:sel=>sel==="#scene-navigation"?sceneNav:sel==="#hotbar"?hotbar:null
   };
-  const win={innerWidth:1280,innerHeight:720,getComputedStyle:()=>({fontSize:"16px",direction:"ltr",display:"block",visibility:"visible",opacity:"1"})};
+  const win={innerWidth:1280,innerHeight:720,getComputedStyle:el=>({fontSize:"16px",direction:"ltr",display:"block",visibility:"visible",opacity:"1",marginBottom:el===hotbar?"16px":"0px"})};
   const env=measureLayoutEnvironment({doc,win});
   assert.equal(env.leftObstructions.sceneNavigation.length,1);
   assert.equal(env.leftObstructions.sceneNavigation[0].bottom,40);
+  assert.equal(env.hotbarStackHeightPx,180);
 });

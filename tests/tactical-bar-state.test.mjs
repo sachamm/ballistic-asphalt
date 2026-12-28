@@ -126,15 +126,24 @@ test("CommandGate enforces single in-flight lock, synchronous post-create termin
   assert.equal(gate.isLocked(ENCOUNTER_GATE_KEY),false);
   assert.equal(gate.getEntry(ENCOUNTER_GATE_KEY),null);
 
-  // > 15s timeout transitions to unconfirmed and enables manual unlock; <= 15s stays pending.
-  const {key:tKey}=gate.begin({action:"move",vehicleUuid:"Actor.car3",authorId:"u1",now:10_000});
-  gate.attachCreatedMessage(tKey,makeReportMessage({id:"m-timeout",action:"move",actorUuid:"Actor.car3",authorId:"u1",status:"pending"}));
+  // > 15s timeout -> manual unlock -> retry B -> late A completion MUST NOT release or overwrite B.
+  const first=gate.begin({action:"move",vehicleUuid:"Actor.car3",authorId:"u1",now:10_000});
+  const tKey=first.key;
+  gate.attachCreatedMessage(tKey,makeReportMessage({id:"m-timeout",action:"move",actorUuid:"Actor.car3",authorId:"u1",status:"pending"}),{token:first.token});
   assert.deepEqual(gate.evaluateTimeouts({now:25_000}),[]);
   assert.equal(gate.canManualUnlock(tKey,{now:25_000}),false);
   const timed=gate.evaluateTimeouts({now:25_001});
   assert.equal(timed.length,1);
   assert.equal(timed[0].entry.status,"unconfirmed");
   assert.equal(gate.canManualUnlock(tKey,{now:25_001}),true);
+  gate.checkChatAndUnlock(tKey);
+  const retry=gate.begin({action:"move",vehicleUuid:"Actor.car3",authorId:"u1",now:26_000});
+  assert.equal(retry.ok,true);
+  assert.equal(gate.attachCreatedMessage(tKey,makeReportMessage({id:"m-late",action:"move",actorUuid:"Actor.car3",authorId:"u1",status:"complete"}),{token:first.token}).ignored,true);
+  assert.equal(gate.resolveGmQuery(tKey,{status:"complete",token:first.token}).ignored,true);
+  assert.equal(gate.markStage(tKey,"not-sent",{token:first.token}),null);
+  assert.equal(gate.isLocked(tKey),true);
+  assert.equal(gate.getEntry(tKey).token,retry.token);
 
   // not-sent immediately unlocks.
   const {key:nsKey}=gate.begin({action:"speed",vehicleUuid:"Actor.car4",authorId:"u1",now:30_000});
@@ -258,6 +267,12 @@ test("scoped 6-level mode priority orders modes accurately and preserves phase-e
   assert.equal(gmRec.prerequisitesActionable,true);
   for(const action of PHASE_END_PREREQUISITE_ACTIONS)assert.equal(isPhaseEndBlockingAction("damaged",action),false);
   assert.equal(isPhaseEndBlockingAction("damaged","attack"),true);
+
+  // Discarded phase-end recovery preserves gm-recovery and all 5 permitted prerequisites.
+  const gmDiscarded=resolveTacticalMode({viewerAuthority:{isGM:true},encounterState:activeState,phaseDebrisStatusValue:"discarded"});
+  assert.equal(gmDiscarded.mode,"gm-recovery");
+  assert.deepEqual(gmDiscarded.permittedPrerequisites,[...PHASE_END_PREREQUISITE_ACTIONS]);
+  assert.equal(gmDiscarded.prerequisitesActionable,true);
 
   // Non-GM viewer is NOT displaced into gm-recovery; gets compact globalStatusNotice instead.
   const playerDuringGmRec=resolveTacticalMode({
@@ -459,7 +474,17 @@ test("OverrideLedger handles dirty-state map-default revalidation and lifecycle 
     assert.equal(ledger.hasOverrides,false);
   }
 
-  // Reset to map clears overrides & stale flags.
+  // Single-field resetToMap clears both override AND stale flag so submit is unblocked.
+  ledger.open({scope,mapDefaults:{modifier:0}});
+  ledger.setOverride("modifier",-2);
+  ledger.updateMapDefaults({modifier:-1});
+  assert.equal(ledger.canSubmit().ok,false);
+  assert.equal(ledger.resetToMap("modifier"),true);
+  assert.equal(ledger.hasOverrides,false);
+  assert.equal(ledger.dirtyRevalidationRequired,false);
+  assert.equal(ledger.canSubmit().ok,true);
+
+  // Reset all to map clears overrides & stale flags.
   ledger.open({scope,mapDefaults:{modifier:0}});
   ledger.setOverride("modifier",-2);
   ledger.updateMapDefaults({modifier:-1});

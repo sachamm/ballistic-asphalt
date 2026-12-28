@@ -295,6 +295,7 @@ export function computeTacticalBarLayout({
   let mode="desktop",density=preferredDensity==="compact"?"compact":"standard",fallbackReason=null,drawerFallbackLatched=false;
   if(viewportDocked) {
     mode="docked";fallbackReason="viewport";if(shortWide)density="compact";
+    drawerFallbackLatched=Boolean(wasDrawerLatched&&drawerOpen);
   } else if(wasDrawerLatched&&drawerOpen) {
     mode="docked";fallbackReason="drawer-narrow";drawerFallbackLatched=true;
   } else if(horizontalInsufficient) {
@@ -424,7 +425,8 @@ export function measureLayoutEnvironment({
 
   let hotbarStackHeightPx=0;
   if(hotbar&&isElementVisible(hotbar,win)) {
-    hotbarStackHeightPx=hotbar.getBoundingClientRect().height+(parseFloat(win?.getComputedStyle?.(hotbar)?.marginBottom)||0);
+    const marginBottom=parseFloat(win?.getComputedStyle?.(hotbar)?.marginBottom)||0;
+    hotbarStackHeightPx=hotbar.getBoundingClientRect().height+marginBottom*uiScale;
   }
   let occupiedTopBottomPx=0;
   for(const child of uiTop?.children??[]) {
@@ -567,19 +569,16 @@ export async function minimizeCameraDock({
   if(typeof gameRef?.webrtc?.settings?.set!=="function"||typeof uiRef?.webrtc?.render!=="function") {
     return {minimized:false,reason:"webrtc-unavailable",focusTarget:null};
   }
-  const activeBefore=doc?.activeElement??null;
-  const triggerWasFocused=Boolean(triggerElement&&(activeBefore===triggerElement||triggerElement.contains?.(activeBefore)));
-
   await gameRef.webrtc.settings.set("client","hideDock",true);
   await uiRef.webrtc.render();
   if(typeof onAfterMinimize==="function")await onAfterMinimize();
 
   const activeAfter=doc?.activeElement??null;
-  const triggerRemoved=Boolean(triggerElement&&(triggerElement.isConnected===false||triggerElement.hidden===true||triggerElement.disabled===true));
-  const focusLost=!activeAfter||activeAfter===doc?.body||activeAfter.isConnected===false;
+  const focusLost=!activeAfter||activeAfter===doc?.body||activeAfter.isConnected===false||activeAfter.hidden===true;
+  const focusStillOnTrigger=Boolean(triggerElement&&(activeAfter===triggerElement||triggerElement.contains?.(activeAfter)));
 
   let focusTarget=activeAfter;
-  if(triggerRemoved||focusLost||(triggerWasFocused&&activeAfter===triggerElement)) {
+  if(focusLost||focusStillOnTrigger) {
     const next=[
       panelElement?.querySelector?.('[data-action="collapsePanel"]:not([disabled]):not([hidden])'),
       panelElement?.querySelector?.('[data-ba-panel-heading]'),
