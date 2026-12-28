@@ -355,6 +355,10 @@ export function buildBrochureJournalData(sample, { stats = null, manufacturerNam
   const weightLine = (label, weight, limit) =>
     `<li><strong>${label}:</strong> ${formatNum(weight)}${Number.isFinite(limit) ? " / " + formatNum(limit) : ""} lb</li>`;
   const weights = () => {
+    if (isSemiTrailer(sample.design?.body)) {
+      return weightLine("Empty weight", stats.weight) +
+        "<li>The tractor power plant limits the combined weight of tractor, trailer and freight.</li>";
+    }
     if (!sample.design?.sidecar) return weightLine("Weight", stats.weight, stats.maxLoad);
     const sidecarWeight = stats.sidecarWeight ?? stats.sidecar?.weight;
     if (!Number.isFinite(stats.cycleWeight) || !Number.isFinite(sidecarWeight)) {

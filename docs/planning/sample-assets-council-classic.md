@@ -138,3 +138,17 @@ Allow for propulsion limits when loading. With the listed occupants the
 Spool can move 15 lb more. Before extra freight, the Mantle can tow 1,359 lb
 and the Cleat 3,645 lb. Subtract each pound of extra onboard gear from the
 available towing allowance. Check the hitch and trailer separately.
+
+## R2-2B · Classic heavy vehicles and helicopters · #939
+
+### Operating notes
+
+Samara carries a paid right cargo door for its rescue winch. Crown uses the
+right door included with its standard airframe. Resolve helicopter doors and
+winch use at the table. Spend a firing action to start opening or closing a
+door. The change takes effect at the end of the following turn. While the
+door is open, the right side has no armor protection. Open the door before
+using the winch. See Compendium 2e pp. 73 and 91.
+
+For Snag and Ash, switch the jammer off before using radar. Each change of
+jammer state costs a firing action (Compendium 2e p. 90).

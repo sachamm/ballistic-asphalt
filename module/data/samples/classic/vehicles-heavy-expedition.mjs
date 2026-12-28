@@ -74,7 +74,7 @@ export const EXPEDITION = [
       headline: "The case you want is always on the bottom",
       tagline: "Reach it from the side.",
       modelYear: "2034",
-      brochureCopy: "At two in the morning a warm line shows up under the schoolyard. By the time a sleepy crew can untie a stack of tripods and dig out the right case, the ground is cold again. Pack the Atlas with the long gear upstairs and every latch on the lower deck facing out.\n\nCheck the bubbles at the corners, slip a shim under the survey table and you're ready for the next reading. All 70 spaces are yours for instruments and supplies. Once you've picked the well site, the Spine can leave the Atlas on its legs and go fetch the drill.",
+      brochureCopy: "At two in the morning a warm line shows up under the schoolyard. By the time a sleepy crew can untie a stack of tripods and dig out the right case, the ground is cold again. Pack the Atlas with the long gear upstairs and every latch on the lower deck facing out.\n\nCheck the bubbles at the corners, slip a shim under the survey table and you're ready for the next reading. You have 50 spaces on the lower deck and 20 on the upper deck. Once you've picked the well site, the Spine can leave the Atlas on its legs and go fetch the drill.",
       highlights: [
         "40-foot dual-level semitrailer with a quick-release kingpin and eight solid rear tires",
         "55 points of fireproof armor on the upper deck and 65 underneath",

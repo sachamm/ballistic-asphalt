@@ -14,6 +14,7 @@ export const AIR = [
       { preset: "largeVehicleCamera" },
       { preset: "longRangeRadio" },
       { preset: "radar" },
+      { preset: "cargoDoorRight" },
       { preset: "winch", mount: "right" },
       { preset: "improvedExtinguisher" }
     ],
@@ -24,9 +25,9 @@ export const AIR = [
       brochureCopy: "Fly the ridge when the shadow of the lookout tower just touches the fire road. Lay this spring's pictures beside last year's and line up the tower roofs. See that stand of white pines a little closer to the tracks? Time to call the switchyard.\n\nThe Samara carries a ten-cube camera for the long survey and a long-distance radio for the short conversation that follows. Leave the passenger seat open on the way up and you can bring the lookout down with you. His kit can come up on the winch.",
       highlights: [
         "One pilot, one passenger and three open interior spaces",
-        "2,175 lb of spare lift with both seats filled",
+        "1,675 lb of spare lift with both seats filled",
         "Ten-cube vehicle camera, radar and long-distance radio",
-        "Right-side rescue winch, improved extinguisher and 140 points of fireproof armor"
+        "Right-side cargo door and rescue winch, improved extinguisher and 140 points of fireproof armor"
       ]
     }
   },
@@ -44,7 +45,8 @@ export const AIR = [
       { preset: "armoredSearchlight", mount: "front" },
       { preset: "longRangeRadio" },
       { preset: "radar" },
-      { preset: "cargoDoorRight" },
+      // Compendium p. 91 includes one side door on the standard airframe.
+      { preset: "cargoDoorRight", system: { cost: 0, weight: 0 } },
       { preset: "improvedExtinguisher" },
       { preset: "armoredSmallCooler" }
     ],
@@ -88,7 +90,7 @@ export const AIR = [
       brochureCopy: "The orchard patrol can spare one aircraft and the grade has two ways down. Send the ground crew to the scales. From the packing sheds the Snag climbs out over the fork, where a pilot can watch the road to market while a gunner follows the bend below.\n\nWe put one autocannon in a universal turret between the skids. The pilot can hold a steady course while the gunner turns with the truck. Ten rounds ride in the magazine. On a good morning the scale crew gets a signature and you bring all ten home.",
       highlights: [
         "One pilot and one gunner with a three-space universal belly turret",
-        "Ten autocannon rounds, infrared sight, long-range radar and radar jammer",
+        "Ten autocannon rounds and an infrared sight. Switch off the jammer to use long-range radar.",
         "Four blades on each rotor for handling class 3, with 8 armor points on the main rotor and 6 on the tail",
         "320 points of fireproof hull armor including 82 underneath"
       ]
@@ -121,7 +123,7 @@ export const AIR = [
       highlights: [
         "Two counter-rotating main rotors with 4 armor points apiece and no tail rotor",
         "Handling class 3 with a pilot and one passenger",
-        "Long-range radar, radar detector, jammer, vehicle camera and long-distance radio",
+        "Radar detector, camera and long-distance radio. Switch off the jammer before scanning with long-range radar.",
         "190 points of fireproof hull armor and 1,235 lb of spare lift with both seats filled"
       ]
     }

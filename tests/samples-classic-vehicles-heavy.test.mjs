@@ -109,6 +109,11 @@ test("Classic heavy fleet initializes with advertised occupants, stats and illus
       assert.ok(html.includes(value), v.key + " " + value);
     }
     assert.doesNotMatch(html, /\b(?:NaN|undefined)\b/);
+    if (isSemiTrailer(v.design.body)) {
+      assert.ok(html.includes("Empty weight:</strong> " + stats.weight.toLocaleString("en-US") + " lb"), v.key);
+      assert.match(html, /tractor power plant limits the combined weight/);
+      assert.doesNotMatch(html, /\/ 0 lb/);
+    }
     const path = "assets/samples/classic/vehicles/" + v.key + ".jpg";
     assert.equal(v.image, "systems/ballistic-asphalt/" + path);
   }
@@ -132,7 +137,7 @@ test("Classic heavy and air illustrations have distinct hashes and matching cred
 
 test("Classic helicopter brochures match occupied lift, cabin space and handling", async () => {
   for (const [key, spareLift, interior, handling] of [
-    ["cv-samara", 2175, 3, 2], ["cv-crown", 5795, 6, 2],
+    ["cv-samara", 1675, 3, 2], ["cv-crown", 6295, 6, 2],
     ["cv-snag", 2622, 2, 3], ["cv-ash", 1235, 1.5, 3]
   ]) {
     setup();
@@ -140,6 +145,12 @@ test("Classic helicopter brochures match occupied lift, cabin space and handling
     assert.equal(stats.maxLoad - stats.weight, spareLift, key);
     assert.equal(stats.spaces - stats.usedSpaces, interior, key);
     assert.equal(stats.handlingClass, handling, key);
+    if (key === "cv-samara" || key === "cv-crown") {
+      const items = byKey[key].items.map(resolveClassicVehicleItem);
+      const doors = items.filter(i => i.system.kind === "cargoDoor");
+      assert.deepEqual(doors.map(i => i.system.mount), ["right"]);
+      assert.equal(stats.cost, key === "cv-samara" ? 47400 : 73200);
+    }
     if (key === "cv-crown") assert.equal(stats.cargoSpaces - stats.cargoUsed, 3);
   }
 });

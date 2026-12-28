@@ -46,9 +46,9 @@ export const BRIDGE = [
       headline: "Which panel goes down first?",
       tagline: "Give each crew its own stack.",
       modelYear: "2034",
-      brochureCopy: "The crew at the east abutment wants the short panels first. The gang out on the span wants the long ones before the wind gets up. With a Leaf you can reach either stack from the side and leave the other tied down.\n\nAt Pearl Mill the steel decking takes up 60 spaces and weighs 24,000 lb. That puts a Quire and Leaf at 40,725 lb with both seats occupied. Lower the landing legs beside the abutment and release the kingpin from the cab. Your tractor can go back to work while the crews sort out lunch.",
+      brochureCopy: "The crew at the east abutment wants the short panels first. The gang out on the span wants the long ones before the wind gets up. With a Leaf you can reach either stack from the side and leave the other tied down.\n\nAt Pearl Mill the steel decking weighs 24,000 lb and takes up 40 spaces below and 20 above. That puts a Quire and Leaf at 40,725 lb with both seats occupied. Lower the landing legs beside the abutment and release the kingpin from the cab. Your tractor can go back to work while the crews sort out lunch.",
       highlights: [
-        "40-foot dual-level flatbed with 70 open spaces and a quick-release kingpin",
+        "40-foot dual-level flatbed with 50 spaces below, 20 above and a quick-release kingpin",
         "5,640 lb empty on eight solid rear tires",
         "50 points of fireproof armor underneath and 30 across the upper deck",
         "Unarmed trailer with no crew required. The pictured deck sections are a sample load."
