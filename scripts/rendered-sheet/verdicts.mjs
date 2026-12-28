@@ -7,7 +7,9 @@
 // need 3:1 (WCAG 1.4.11). A control is at least 24 CSS px each way (2.5.8).
 // Reflow means no sideways scrolling and nothing outside a 320 CSS px
 // viewport (1.4.10), and the same at 200% zoom and with text at 200% (1.4.4).
-export const NEED={edge:3,ring:3,bands:3,target:24,checkbox:20,forcedText:4.5,focusWidth:2};
+// Text spacing (1.4.12) holds line height >= 1.5, letter spacing >= 0.12em,
+// word spacing >= 0.16em and paragraph spacing >= 2em without clipping.
+export const NEED={edge:3,ring:3,bands:3,target:24,checkbox:20,forcedText:4.5,focusWidth:2,lineHeight:1.5,letterSpacingEm:0.12,wordSpacingEm:0.16,paragraphSpacingEm:2};
 
 const range=list=>list.length?`${Math.min(...list)} to ${Math.max(...list)}`:"none";
 
@@ -57,7 +59,18 @@ function forcedRun({forced,samples,checkboxes}) {
   return {failures,measurements:samples.length+forced.buttons+forced.invalid.length+forced.errors.length+checkboxes.length+1};
 }
 
-function layoutRun({layout}) {
+function textSpacingFailures(spacing) {
+  if(!spacing||!spacing.active)return {failures:["WCAG 1.4.12 text-spacing overrides were not active in the page"],measurements:1};
+  const failures=[];
+  for(const item of spacing.lineHeight??[])failures.push(`${item.element}: line-height is ${item.ratio}, below ${NEED.lineHeight}`);
+  for(const item of spacing.letterSpacing??[])failures.push(`${item.element}: letter-spacing is ${item.em}em, below ${NEED.letterSpacingEm}em`);
+  for(const item of spacing.wordSpacing??[])failures.push(`${item.element}: word-spacing is ${item.em}em, below ${NEED.wordSpacingEm}em`);
+  for(const item of spacing.paragraphSpacing??[])failures.push(`${item.element}: paragraph spacing is ${item.em}em, below ${NEED.paragraphSpacingEm}em`);
+  for(const item of spacing.verticalClipped??[])failures.push(`${item.element}: content is clipped vertically under text spacing (${item.scroll}px in ${item.client}px)`);
+  return {failures,measurements:1+(spacing.checked??0)+(spacing.paragraphs??0)+(spacing.verticalClipped?.length??0)};
+}
+
+function layoutRun({layout,textSpacing}) {
   const failures=[],{viewport}=layout;
   if(layout.pageScroll.width>viewport.width)failures.push(`the page scrolls sideways: ${layout.pageScroll.width}px of content in a ${viewport.width}px viewport`);
   if(layout.window.left<0||layout.window.right>viewport.width)failures.push(`the window spans ${layout.window.left} to ${layout.window.right}px in a ${viewport.width}px viewport`);
@@ -68,7 +81,13 @@ function layoutRun({layout}) {
   for(const item of layout.sideways)failures.push(`${item.element}: scrolls sideways (${item.scroll}px in ${item.client}px), from ${item.from?.join("; ")||"its own content"}`);
   for(const item of layout.clipped)failures.push(`${item.element}: content is clipped (${item.scroll}px in ${item.client}px)`);
   for(const item of layout.small)failures.push(`${item.element}: target is ${item.width} × ${item.height}px, below ${NEED.target}px`);
-  return {failures,measurements:5+layout.outside.length+layout.sideways.length+layout.clipped.length+layout.small.length};
+  let measurements=5+layout.outside.length+layout.sideways.length+layout.clipped.length+layout.small.length;
+  if(textSpacing) {
+    const spacing=textSpacingFailures(textSpacing);
+    failures.push(...spacing.failures);
+    measurements+=spacing.measurements;
+  }
+  return {failures,measurements};
 }
 
 function ringFailures(stop,{dual,prefix=""}) {
@@ -161,6 +180,7 @@ export function evaluateRun(run) {
   if(run.check==="contrast")return contrastRun(run);
   if(run.check==="forced-colors")return forcedRun(run);
   if(run.check==="layout")return layoutRun(run);
+  if(run.check==="text-spacing")return textSpacingFailures(run.textSpacing);
   if(run.check==="keyboard")return keyboardRun(run);
   if(run.check==="forced-focus")return keyboardRun(run,{dual:false});
   if(run.check==="native-keys")return nativeKeysRun(run);

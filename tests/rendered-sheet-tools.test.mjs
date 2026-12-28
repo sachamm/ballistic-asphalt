@@ -10,6 +10,10 @@ import {evaluateRun,summarize,walkStops,NEED} from "../scripts/rendered-sheet/ve
 import {findBrowser,keyEventBase,launch} from "../scripts/rendered-sheet/cdp.mjs";
 import {FIXTURES} from "../scripts/rendered-sheet/fixtures.mjs";
 import {WINDOWS} from "../scripts/rendered-sheet/window-fixtures.mjs";
+import {PSEUDO_EXPANSION,pseudoLocalize,pseudoLocalizeWord} from "../scripts/rendered-sheet/pseudo-locale.mjs";
+import {HOSTS,TEXT_SPACING_CSS,assembleParts,buildPageHtml,formatLocalized} from "../scripts/rendered-sheet/page.mjs";
+
+const walkHbs=(directory,prefix="")=>readdirSync(directory,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?walkHbs(new URL(`${entry.name}/`,directory),`${prefix}${entry.name}/`):entry.name.endsWith(".hbs")?[`${prefix}${entry.name}`]:[]);
 
 const rgb=text=>parseColor(text);
 const near=(actual,expected,tolerance=0.005)=>assert.ok(Math.abs(actual-expected)<=tolerance,`${actual} is not within ${tolerance} of ${expected}`);
@@ -201,7 +205,7 @@ test("the synthetic contexts are plain data with unique ids and no saved or real
 // Keyboard and pointer reach the same commands because every command is a
 // native button and the system adds no pointer-only path of its own.
 test("every command control is a native button, and no listener is pointer-only",()=>{
-  const templates=readdirSync(new URL("../templates/",import.meta.url)).filter(name=>name.endsWith(".hbs"));
+  const templates=walkHbs(new URL("../templates/",import.meta.url));
   assert.ok(templates.includes("record-sheet.hbs"));
   let actions=0;
   for(const name of templates) {
@@ -234,15 +238,16 @@ test("a Tab walk ends when focus leaves the page or wraps to its first stop",asy
 
 // Item sheets, the tool windows and chat cards (window-fixtures.mjs).
 test("the other windows' fixtures name real templates, hold plain data and copy the chat markup the system posts",()=>{
-  const templates=new Set(readdirSync(new URL("../templates/",import.meta.url)));
+  const templates=new Set(walkHbs(new URL("../templates/",import.meta.url)));
   assert.ok(Object.keys(WINDOWS).length>=8);
   for(const name of Object.keys(WINDOWS))assert.ok(!Object.hasOwn(FIXTURES,name),`${name} is not also a record-sheet fixture`);
+  const windowTemplates=entry=>[entry.template,...(entry.parts??[]).map(part=>typeof part==="string"?part:part.template)].filter(Boolean);
   // Every template the system ships is rendered by at least one fixture.
-  assert.deepEqual([...new Set(["record-sheet.hbs",...Object.values(WINDOWS).map(entry=>entry.template).filter(Boolean)])].sort(),[...templates].sort());
+  assert.deepEqual([...new Set(["record-sheet.hbs",...Object.values(WINDOWS).flatMap(windowTemplates)])].sort(),[...templates].sort());
   for(const [label,entry] of Object.entries(WINDOWS)) {
     assert.equal(typeof entry.classes,"string",label);assert.ok(entry.width>=280,label);
     if(entry.html){assert.equal(entry.template,undefined,label);continue;}
-    assert.ok(templates.has(entry.template),`${label}: ${entry.template}`);
+    for(const file of windowTemplates(entry))assert.ok(templates.has(file),`${label}: ${file}`);
     const context=entry.context(),text=JSON.stringify(context);
     assert.deepEqual(JSON.parse(text),context,`${label} is plain JSON`);
     const ids=[...text.matchAll(/"(fw-[^"]+)"/g)].map(match=>match[1]);
@@ -339,5 +344,121 @@ test("baFocused() distinguishes translucent overlays from opaque and stacked-opa
     const glassOverSticky=await measure(`<div class="overlay sticky-cover" style="background:#1c1f26"></div><div class="overlay glass-wash" style="background:rgba(0,0,0,0.01)"></div>`);
     assert.equal(glassOverSticky.obscured,true,"translucent layer above an opaque cover still reports the opaque cover");
     assert.equal(glassOverSticky.obscuredBy,"div.overlay.sticky-cover");
+  }finally{await browser.close();}
+});
+
+test("pseudo-locale expands words by +40% while preserving placeholders, entities and tags with quoted >",()=>{
+  assert.equal(PSEUDO_EXPANSION,0.4);
+  for(const word of ["a","GM","mph","Fire","Speed","Driving","BALLISTIC"]) {
+    const expanded=pseudoLocalizeWord(word);
+    assert.ok(expanded.length>=Math.ceil(word.length*1.4),`${word} -> ${expanded} grows by at least 40%`);
+  }
+  const formatted=pseudoLocalize("{field}: saved value {saved}; your edit {draft}.");
+  assert.ok(formatted.includes("{field}")&&formatted.includes("{saved}")&&formatted.includes("{draft}"));
+  assert.ok(formatted.length>"{field}: saved value {saved}; your edit {draft}.".length);
+  const markup='<button type="button" data-x="a>b" title=\'c>d\'>Fire {weapon} &amp; &#39;run&#39;</button><!-- keep <tag> -->';
+  const transformed=pseudoLocalize(markup);
+  assert.ok(transformed.startsWith('<button type="button" data-x="a>b" title=\'c>d\'>'),"tag and quoted > attributes stay intact");
+  assert.ok(transformed.includes("{weapon}"),"placeholder inside tag content stays intact");
+  assert.ok(transformed.includes("&amp;")&&transformed.includes("&#39;"),"HTML entities stay intact");
+  assert.ok(transformed.endsWith("</button><!-- keep <tag> -->"),"closing tag and comment stay intact");
+  assert.notEqual(transformed,markup,"visible words inside tag content are expanded");
+  const withRaw="<style>.a > .b { color: red; }</style><script>const x = 1 > 0;</script><p>Speed < 20 mph</p>";
+  const rawOut=pseudoLocalize(withRaw);
+  assert.ok(rawOut.startsWith("<style>.a > .b { color: red; }</style><script>const x = 1 > 0;</script><p>"));
+  assert.ok(rawOut.includes(" < 20 "),"literal < in plain text is preserved");
+  const hbs="{{!-- keep comment --}}<h2>{{#if ok}}Hello {{name}}{{/if}}</h2>";
+  const hbsOut=pseudoLocalize(hbs);
+  assert.ok(hbsOut.startsWith("{{!-- keep comment --}}<h2>{{#if ok}}")&&hbsOut.endsWith(" {{name}}{{/if}}</h2>"),"Handlebars expressions and comments stay intact");
+  assert.notEqual(hbsOut,hbs,"template literal text between Handlebars expressions is expanded");
+});
+
+test("localize helper resolves nested keys and interpolates Foundry-style {placeholders}",()=>{
+  const strings=JSON.parse(readFileSync(new URL("../lang/en.json",import.meta.url),"utf8"));
+  assert.equal(formatLocalized(strings,"BA.Armor.front"),"Front armor");
+  assert.equal(formatLocalized(strings,"BA.Drafts.Conflict",{field:"Speed",saved:0,draft:40}),"Speed: saved value 0; your edit 40. Choose which value to keep.");
+  assert.equal(formatLocalized(strings,"BA.Drafts.SaveField",{field:"Handling",saved:2}),"Handling: saved value 2; your unsaved edit {draft}.");
+  assert.equal(formatLocalized(strings,"BA.Armor",{front:"ignored"}),"BA.Armor");
+  assert.equal(formatLocalized(strings,"BA.Missing {n}",{n:3}),"BA.Missing 3");
+  const pseudoConflict=formatLocalized(strings,"BA.Drafts.Conflict",{field:"Speed",saved:0,draft:40},{pseudoLocale:true});
+  assert.ok(pseudoConflict.startsWith("Speed: ")&&pseudoConflict.includes(" 0;")&&pseudoConflict.includes(" 40."),"pseudo-locale preserves interpolated placeholder values while expanding template prose");
+  assert.ok(pseudoConflict.length>"Speed: saved value 0; your edit 40. Choose which value to keep.".length);
+});
+
+test("multi-part assembly uses non-data-host part roots and :where() stand-in rules, with optional text spacing and pseudo-locale",()=>{
+  const assembled=assembleParts(
+    [{id:"header",html:'<header class="ba-part-head" data-x="1>0">Title {n}</header>'},{id:"body",html:"<p>One</p><p>Two</p>"}],
+    part=>part.html
+  );
+  assert.match(assembled,/^<div class="ba-parts" data-audit-root>/);
+  assert.ok(assembled.includes('<header class="ba-part-head" data-x="1>0" data-application-part="header">'));
+  assert.ok(assembled.includes('<div data-application-part="body"><p>One</p><p>Two</p></div>'));
+  assert.doesNotMatch(assembled,/data-host/,"part roots are not marked data-host");
+  const html=buildPageHtml(assembled,{theme:"dark",textSpacing:true,pseudoLocale:true},{classes:"ballistic-asphalt",form:false,title:"Multi part"},".ba-part-head{background:#202936;}");
+  assert.ok(html.includes(":where(.application [data-application-part])"),"stand-in part surface uses :where()");
+  assert.ok(html.includes(`<style data-text-spacing>${TEXT_SPACING_CSS}</style>`));
+  assert.ok(html.includes('data-x="1>0"')&&html.includes("{n}"),"pseudo-locale preserves quoted > attributes and placeholders");
+});
+
+test("WCAG 1.4.12 text-spacing verdicts enforce minimums and vertical clipping",()=>{
+  const cleanSpacing={active:true,checked:10,paragraphs:3,lineHeight:[],letterSpacing:[],wordSpacing:[],paragraphSpacing:[],verticalClipped:[]};
+  assert.deepEqual(failuresOf({check:"text-spacing",textSpacing:cleanSpacing}),[]);
+  assert.deepEqual(failuresOf({check:"layout",layout:layout(),textSpacing:cleanSpacing}),[]);
+  assert.deepEqual(failuresOf({check:"text-spacing",textSpacing:{...cleanSpacing,active:false}}),["WCAG 1.4.12 text-spacing overrides were not active in the page"]);
+  const bad=failuresOf({check:"layout",layout:layout(),textSpacing:{
+    active:true,checked:4,paragraphs:1,
+    lineHeight:[{element:"p",ratio:1.2}],
+    letterSpacing:[{element:"p",em:0.05}],
+    wordSpacing:[{element:"p",em:0.08}],
+    paragraphSpacing:[{element:"p",em:1}],
+    verticalClipped:[{element:"div.box",scroll:48,client:24}]
+  }});
+  assert.equal(bad.length,5);
+  assert.match(bad[0],/line-height is 1\.2, below 1\.5/);
+  assert.match(bad[1],/letter-spacing is 0\.05em, below 0\.12em/);
+  assert.match(bad[2],/word-spacing is 0\.08em, below 0\.16em/);
+  assert.match(bad[3],/paragraph spacing is 1em, below 2em/);
+  assert.match(bad[4],/clipped vertically under text spacing \(48px in 24px\)/);
+});
+
+test("multi-part :where() stand-ins let real stylesheet backgrounds win and WCAG 1.4.12 overrides apply in headless Chrome",{skip:!findBrowser()},async()=>{
+  const pageScript=`${readFileSync(new URL("../scripts/rendered-sheet/color.mjs",import.meta.url),"utf8").replace(/^export /gm,"")}\n${readFileSync(new URL("../scripts/rendered-sheet/page-audit.js",import.meta.url),"utf8")}`;
+  const browser=await launch();
+  try{
+    await browser.send("Emulation.setDeviceMetricsOverride",{width:640,height:360,deviceScaleFactor:1,mobile:false});
+    const partsHtml=assembleParts(
+      [
+        {id:"styled",html:'<section class="ba-owned-part"><p class="owned-text">Owned surface text</p></section>'},
+        {id:"plain",html:'<section class="ba-plain-part"><p class="plain-text">Fallback surface text</p></section>'}
+      ],
+      part=>part.html
+    );
+    const authorCss=".ba-owned-part{background:#202936;color:#faf2de;padding:0.5rem;}.ba-plain-part{padding:0.5rem;}p{line-height:1.1;letter-spacing:0;word-spacing:0;margin-bottom:0.25em;}";
+    const html=buildPageHtml(partsHtml,{theme:"dark",textSpacing:true},{classes:"ballistic-asphalt",form:false,width:560},authorCss);
+    await browser.load(html);
+    await browser.evaluate(`(()=>{${pageScript}\n})();true`);
+    const measured=await browser.evaluate(`(()=>{
+      const owned=document.querySelector(".ba-owned-part"),plain=document.querySelector(".ba-plain-part"),p=document.querySelector(".owned-text");
+      const ps=getComputedStyle(p),fs=parseFloat(ps.fontSize);
+      return {
+        ownedBg:getComputedStyle(owned).backgroundColor,
+        plainBg:getComputedStyle(plain).backgroundColor,
+        samples:baContrast(),
+        lineHeightRatio:parseFloat(ps.lineHeight)/fs,
+        letterSpacingEm:(parseFloat(ps.letterSpacing)||0)/fs,
+        wordSpacingEm:(parseFloat(ps.wordSpacing)||0)/fs,
+        paragraphSpacingEm:(parseFloat(ps.marginBottom)||0)/fs
+      };
+    })()`);
+    assert.equal(hex(parseColor(measured.ownedBg)),"#202936","real single-class stylesheet background wins over :where() stand-in");
+    assert.equal(hex(parseColor(measured.plainBg)),HOSTS.dark.surface,"unstyled part root falls back to stand-in host surface");
+    const ownedSample=measured.samples.find(entry=>entry.element.includes("owned-text"));
+    const plainSample=measured.samples.find(entry=>entry.element.includes("plain-text"));
+    assert.equal(ownedSample?.kind,"owned","non-data-host part root with real stylesheet background is audited as owned");
+    assert.equal(plainSample?.kind,"host","unstyled part root with stand-in host surface remains host-classified");
+    assert.ok(measured.lineHeightRatio>=1.5-0.02,`line-height ratio ${measured.lineHeightRatio} >= 1.5`);
+    assert.ok(measured.letterSpacingEm>=0.12-0.005,`letter-spacing ${measured.letterSpacingEm}em >= 0.12em`);
+    assert.ok(measured.wordSpacingEm>=0.16-0.005,`word-spacing ${measured.wordSpacingEm}em >= 0.16em`);
+    assert.ok(measured.paragraphSpacingEm>=2-0.02,`paragraph spacing ${measured.paragraphSpacingEm}em >= 2em`);
   }finally{await browser.close();}
 });

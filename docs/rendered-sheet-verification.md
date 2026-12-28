@@ -16,6 +16,8 @@ is synthetic. No screen reader, real High Contrast theme or person was involved.
 npm install --prefix <tools-dir> handlebars@4.7.8
 # from the repository root
 node scripts/check-rendered-sheet.mjs --handlebars <tools-dir> --report <file.json> --screenshots <dir>
+# with +40% word-length pseudo-locale expansion
+node scripts/check-rendered-sheet.mjs --handlebars <tools-dir> --pseudo-locale --report <file.json>
 ```
 
 - It needs Node 22 or later and a local Chrome, Chromium or Edge. Set `BA_BROWSER` to
@@ -23,13 +25,20 @@ node scripts/check-rendered-sheet.mjs --handlebars <tools-dir> --report <file.js
 - Handlebars is not a repository dependency, so the script takes its location.
 - `--part 1/4` to `--part 4/4` split the pages between four copies that can run at the same time. Give each its own
   report file. All the parts together are the full check.
+- `--pseudo-locale` expands rendered template and localized words by at least `+40%`
+  via `scripts/rendered-sheet/pseudo-locale.mjs` while preserving `{placeholders}`,
+  Handlebars expressions, HTML tags/attributes (including quoted `>` inside attribute
+  values), and record data values.
 - The browser runs headless with a throwaway profile, which is removed on exit. It
   loads no network resource.
 - The exit code is 1 when any measurement fails. The script is not part of
   `scripts/check.mjs` or CI, which have no browser.
 
 `tests/rendered-sheet-tools.test.mjs` runs in CI. It tests the check's color
-arithmetic and every pass/fail rule against inputs built to fail.
+arithmetic, every pass/fail rule against inputs built to fail, the recursive
+`templates/**/*.hbs` command-button guard, `pseudo-locale.mjs`, `{placeholder}`
+`localize` interpolation, multi-part `:where()` stand-in background precedence, and
+WCAG 1.4.12 text-spacing overrides.
 
 ## What it renders
 
@@ -59,17 +68,25 @@ Every `<details>` is opened before measuring, so closed sections are covered.
 
 | Check | Runs | Rule |
 | --- | ---: | --- |
-| Contrast | 34 (17 pages × dark, light) | Text the system colors on a surface the system colors reaches 4.5:1, or 3:1 when large. This includes disabled controls. Button edges and custom check marks reach 3:1. |
-| Forced colors | 34 | With `forced-colors: active` emulated: no element opts out, every button keeps an edge, disabled buttons are dashed and differ in color, invalid fields have a 3px double edge, warnings keep a 3px inline-start edge, the banner keeps a frame, no box-shadow remains, and text reaches 4.5:1 in the forced palette. |
-| Layout | 85 (17 pages × 5 views) | No sideways scrolling, nothing outside the viewport, no clipped text, the window ends inside the viewport with its title bar visible and its content scrolling, and every control is at least 24 CSS px each way. |
-| Keyboard | 51 | Real Tab and Shift+Tab presses reach every enabled control once, in document order and in reverse. A scroll area with nothing focusable inside is a Tab stop too, as it is in current browsers. Each stop is scrolled into view, has an outline of at least 2px, has two contrasting bands, and its ring is not clipped. |
-| Forced-colors focus | 17 | The same walk in forced colors: each stop has an outline of at least 2px. |
+| Contrast | 36 (18 pages × dark, light) | Text the system colors on a surface the system colors reaches 4.5:1, or 3:1 when large. This includes disabled controls. Button edges and custom check marks reach 3:1. |
+| Forced colors | 36 | With `forced-colors: active` emulated: no element opts out, every button keeps an edge, disabled buttons are dashed and differ in color, invalid fields have a 3px double edge, warnings keep a 3px inline-start edge, the banner keeps a frame, no box-shadow remains, and text reaches 4.5:1 in the forced palette. |
+| Layout | 126 (18 pages × 7 views) | No sideways scrolling, nothing outside the viewport, no clipped text, the window ends inside the viewport with its title bar visible and its content scrolling, and every control is at least 24 CSS px each way. The two WCAG 1.4.12 text-spacing views also verify `line-height >= 1.5`, `letter-spacing >= 0.12em`, `word-spacing >= 0.16em`, paragraph `margin-bottom >= 2em`, and no vertical clipping. |
+| Keyboard | 72 | Real Tab and Shift+Tab presses reach every enabled control once, in document order and in reverse (at 1280 × 720 dark/light, 400% zoom dark, and 1280 × 720 WCAG 1.4.12 text spacing dark). A scroll area with nothing focusable inside is a Tab stop too, as it is in current browsers. Each stop is scrolled into view, has an outline of at least 2px, has two contrasting bands, and its ring is not clipped. |
+| Forced-colors focus | 18 | The same walk in forced colors: each stop has an outline of at least 2px. |
 | Native keys | 1 | Enter and Space toggle a `<summary>`, and each clicks a `<button>`. |
 | Designer and equipment search | 1 | With the sheet's own live-totals code and a stand-in for the construction rules: typing in a field updates the totals and problems, each problem marks and describes its field, its button moves to that field by Enter, changing the field clears the problem, and the search keys move to the presets and clear the box. |
 
-The five views are 1280 × 720 at 100%, the same at 200% zoom (640 × 360 CSS px), 1280 ×
-1024 at 400% zoom (320 × 256 CSS px), 320 × 480 at 100%, and 1280 × 720 with text alone
-at 200%.
+The seven views are 1280 × 720 at 100%, the same at 200% zoom (640 × 360 CSS px),
+1280 × 1024 at 400% zoom (320 × 256 CSS px), 320 × 480 at 100%, 1280 × 720 with text
+alone at 200%, 1280 × 720 with WCAG 1.4.12 text spacing, and 320 × 480 with WCAG
+1.4.12 text spacing.
+
+**Multi-part fixtures and stand-in precedence.** `scripts/rendered-sheet/page.mjs`
+supports Foundry-style `localize` `{placeholder}` hash interpolation and multi-part
+fixture assembly (`parts` arrays rendered into non-`data-host` `[data-application-part]`
+roots inside a `[data-audit-root]` wrapper). Stand-in surface rules are wrapped in
+`:where(...)` so real stylesheet backgrounds on part roots win and are audited as owned
+surfaces rather than host-dependent stand-ins.
 
 **Host-dependent pairs.** Where the system sets only one side of a text pair and the
 window behind it sets the other, the check does not pass or fail the pair. It reports
@@ -148,6 +165,14 @@ The system adds no pointer-only path, so there is nothing for a keyboard user to
 
 `tests/rendered-sheet-tools.test.mjs` guards this at source level. It is not evidence
 that a command succeeds in Foundry, and it does not cover Foundry's own canvas tools.
+
+## WCAG 1.4.12 text spacing and `--pseudo-locale`, added December 27, 2026
+
+With the two WCAG 1.4.12 text-spacing layout views (`line-height: 1.5`,
+`letter-spacing: 0.12em`, `word-spacing: 0.16em`, paragraph `margin-bottom: 2em`),
+the extra text-spacing keyboard walk, and `--pseudo-locale` (+40% word expansion),
+Chrome 159.0.8154.113 on Windows 11 ran 290 runs (55,263 measurements) with 0 failures
+in both normal mode and `--pseudo-locale` mode.
 
 ## What this does not establish
 
