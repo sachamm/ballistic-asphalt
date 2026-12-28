@@ -3595,7 +3595,7 @@ export async function resolveOccupancyReconciliationQuery(data,{user}={}) {
   return reconcileOccupancyConflict(data?.payload??{},requester);
 }
 
-async function startEncounter(user,payload={}) {
+async function startEncounter(user) {
   requireGM(user);
   const previous=encounter();
   if(previous.active) throw new Error("End the current encounter before starting another.");
@@ -3610,10 +3610,7 @@ async function startEncounter(user,payload={}) {
     const first=occupancyCheck.sharedEquipment[0];
     throw new Error(`Proposed participants share equipment record ${first.itemName} across ${first.vehicleNames.join(" and ")}. Resolve that shared record before starting the encounter.`);
   }
-  // Slice 1 Launcher admission passes `enforceOccupancy: true` to block double-occupancy
-  // starts; default calls preserve legacy test fixtures (damage-preparation.test.mjs,
-  // big-rigs-play.test.mjs) that start unseated shared-crew fixtures outside this slice.
-  if(payload?.enforceOccupancy===true&&occupancyCheck.doubleOccupancy.length) {
+  if(occupancyCheck.doubleOccupancy.length) {
     const first=occupancyCheck.doubleOccupancy[0];
     throw new Error(`${first.personName} resolves as a physical occupant of ${first.vehicleNames.join(" and ")}. Choose a starting vehicle in Repair Roster before starting the encounter.`);
   }
@@ -4443,7 +4440,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(action==="roadFork")return roadForkCommand(lead,payload,{roll});
     return dropPursuitDebris(lead,payload,state,{counter:record=>tokenFor(record,payload.tokenUuid,user),tokenPose});
   }
-  if(action==="start") return startEncounter(user,payload);
+  if(action==="start") return startEncounter(user);
   if(action==="practice")return createPractice(user,payload);
   if(action==="next") return phaseEnds(()=>advancePhase(user,payload));
   if(action==="confirmPhaseEnd"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Confirm a phase end during an encounter.");return confirmPhaseEnd(state);}

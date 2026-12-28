@@ -501,6 +501,8 @@ test("codex review regressions: movement bounds, heading validation, GM updraft 
   const copyCar = vehicle("SharedCarCopy", synthPilot);
   copyCar.id = baseCar.id;
   copyCar.isToken = true;
+  synthPilot.system.onFoot = false;
+  synthPilot.system.seatedVehicle = copyCar.uuid;
   game.actors.push(synthPilot, baseCar, copyCar);
   await command("preset", copyCar, {preset: "ejectionSeat"});
   const copySeat = copyCar.items.find(item => item.system.kind === "ejectionSeat");

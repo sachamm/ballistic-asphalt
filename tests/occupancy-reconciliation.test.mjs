@@ -51,7 +51,7 @@ test("proposed-participant occupancy treats multi-car crew reservations as legal
   assert.equal(diag.reservationNotes[0],"Alex also has a reserved place in Car B");
 });
 
-test("on-foot pedestrian on scene reserved in two cars is evaluated against proposed participants and is not a conflict",()=>{
+test("on-foot pedestrian on scene reserved in two cars is evaluated against proposed participants and is not a conflict",async()=>{
   const p=driver("Walker"),carA=vehicle("Car A",p),carB=vehicle("Car B",p);
   p.system.onFoot=true;p.system.seatedVehicle="";
   game.actors.push(p,carA,carB);
@@ -65,9 +65,12 @@ test("on-foot pedestrian on scene reserved in two cars is evaluated against prop
     "Walker also has a reserved place in Car A",
     "Walker also has a reserved place in Car B"
   ]);
+
+  const started=await command("start");
+  assert.match(started,/Walker also has a reserved place in Car A; Walker also has a reserved place in Car B/);
 });
 
-test("inactive double-occupancy blocks strict admission, proposes choose-starting-vehicle Repair Roster, and preserves unrelated reservations",async()=>{
+test("inactive double-occupancy blocks default admission, proposes choose-starting-vehicle Repair Roster, and preserves unrelated reservations",async()=>{
   const p=driver("Alex"),carA=vehicle("Car A",p),carB=vehicle("Car B",p),carC=vehicle("Car C",p);
   // Car C is NOT on the scene (unrelated reservation must remain intact).
   game.actors.push(p,carA,carB,carC);
@@ -79,8 +82,9 @@ test("inactive double-occupancy blocks strict admission, proposes choose-startin
   assert.equal(admission.doubleOccupancy.length,1);
   assert.deepEqual(admission.doubleOccupancy[0].vehicleUuids,[carA.uuid,carB.uuid]);
 
-  // Strict admission refuses before starting.
-  await assert.rejects(command("start",null,{enforceOccupancy:true}),/physical occupant of Car A and Car B/);
+  // Default admission refuses before starting without needing any opt-in flag.
+  await assert.rejects(command("start"),/physical occupant of Car A and Car B/);
+  await assert.rejects(command("start",null,{enforceOccupancy:false}),/physical occupant of Car A and Car B/);
   assert.equal(saved.active,false);
 
   // Repair Roster preview proposes choosing starting vehicle while preserving other reservations.
@@ -111,7 +115,7 @@ test("inactive double-occupancy blocks strict admission, proposes choose-startin
   assert.deepEqual(repaired.after.reservationNotes,["Alex also has a reserved place in Car A"]);
 
   // Encounter now starts cleanly with non-blocking reservation note!
-  const started=await command("start",null,{enforceOccupancy:true});
+  const started=await command("start");
   assert.match(started,/Alex also has a reserved place in Car A/);
 });
 
@@ -132,7 +136,7 @@ test("start -> exit A -> board B succeeds and A-B collision resolves occupant ef
   const baseGet=game.settings.get;
   game.settings.get=(scope,key)=>key==="ramConcussion"?true:baseGet(scope,key);
 
-  const startReport=await command("start",null,{enforceOccupancy:true});
+  const startReport=await command("start");
   assert.match(startReport,/Alex also has a reserved place in Car B/);
 
   // Collision at 60 mph (30 mph speed change -> ram concussion check) while Alex is seated in Car A

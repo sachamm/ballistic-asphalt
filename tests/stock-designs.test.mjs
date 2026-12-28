@@ -168,7 +168,7 @@ test("stockDesign command loads a preset onto an unbuilt vehicle, resets stale f
   await assert.rejects(()=>command("stockDesign",car,{design:"copperRivet"}),/before the vehicle's first build/);
 
   // Refused during an active encounter.
-  const fresh=vehicle("Fresh Car",pilot);
+  const fresh=vehicle("Fresh Car",gunner);
   game.actors.push(fresh);
   token(car,0,400,0);
   await command("start");
